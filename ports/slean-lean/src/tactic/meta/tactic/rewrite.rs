@@ -169,12 +169,12 @@ fn throw_pattern_mvar<T>(m: &mut MetaM<'_>, lhs: &Expr, heq_type: &Expr) -> Meta
 fn motive_check_error(
     m: &mut MetaM<'_>,
     motive: &Expr,
-    why: Option<crate::meta::arena::InferFailed>,
+    why: Option<crate::meta::arena::MetaException>,
 ) -> MetaResult<Option<lean_types::lean::message::MessageData>> {
     lean_obj::except::try_catch(
         m,
         |m| match why {
-            Some(f) => crate::meta::arena::throw_infer_failed(m, f),
+            Some(f) => crate::meta::arena::throw_exception(m, f),
             None => crate::meta::check::exports::check(m, motive.clone(), TransparencyMode::All)
                 .map(|_| None),
         },

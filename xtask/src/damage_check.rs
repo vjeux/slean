@@ -280,7 +280,7 @@ impl Report {
     }
 }
 
-/// The byte of `file` at `at` made what `new` says of it: what it was.
+/// The byte of `file` at `at` made what `new` says of it: what it was. An error leaves it as it is.
 fn change(file: &Path, at: u64, new: impl FnOnce(u8) -> u8) -> std::io::Result<u8> {
     use std::io::{Read as _, Seek as _, SeekFrom, Write as _};
     let mut file = std::fs::File::options().read(true).write(true).open(file)?;
@@ -478,15 +478,15 @@ impl Check {
                     )
                 })
                 .collect();
-            let was = made.as_ref().copied().unwrap_or_default();
-            let back = change(&core, at, |_| was);
+            // (the copy is the next one's too: nothing is put back where nothing was changed)
+            let back = made.and_then(|was| change(&core, at, |_| was));
             turn.lock().unwrap_or_else(|e| e.into_inner()).push(tc);
-            match (made, back) {
-                (Ok(_), Ok(_)) => ends,
-                (a, b) => vec![(
-                    format!("core.slean at {at}"),
-                    End::Exit(126, format!("{a:?} {b:?}")),
-                )],
+            match back {
+                Ok(_) => ends,
+                Err(e) => {
+                    let what = format!("core.slean at {at}");
+                    vec![(what, End::Exit(126, e.to_string()))]
+                }
             }
         });
         // (`import Lean`'s answer has other lines: told apart by its file)

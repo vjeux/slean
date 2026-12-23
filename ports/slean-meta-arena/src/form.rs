@@ -3,8 +3,7 @@
 //! objects (`slean_leanobj::form`), about which the ports ask Lean's `Meta`.
 
 use crate::defeq::eqv;
-use crate::{ArenaCtx, Checker, Transparency};
-use slean_kernel::KernelError;
+use crate::{ArenaCtx, Checker, Stop, Transparency};
 use slean_term::form::Form;
 use slean_term::{ExprId, FOREIGN_FVAR, FVarId, Local, NameId};
 
@@ -65,7 +64,7 @@ slean_term::forward_form! {
 }
 
 impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
-    type Error = Box<KernelError>;
+    type Error = Box<Stop>;
 
     fn eqv(&mut self, a: ExprId, b: ExprId) -> bool {
         eqv(self, a, b)

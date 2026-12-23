@@ -17,6 +17,69 @@ const SMALL: &str = r#"{"meta":{"exporter":{"name":"lean4export","version":"3.1.
 /// An export's first line.
 const META: &str = "{\"meta\":{}}\n";
 
+/// The export `text`, read once: its ids are places, or (`renumber`) are turned into them.
+fn read_once(
+    text: &str,
+    threads: usize,
+    opts: ReadOptions,
+    renumber: bool,
+) -> Result<Export, ExportError> {
+    let (src, size) = (SliceSource(text.as_bytes()), text.len() as u64);
+    read_with(&src, size, threads, 2 * threads, opts, renumber)
+}
+
+/// What an expression is, its names, levels and literals by what they are (their ids, which a
+/// parallel read assigns in any order, may differ from one read to another).
+fn shape(s: &Frozen, id: u32) -> impl PartialEq + std::fmt::Debug + use<> {
+    let e = ExprId(id);
+    let (kids, binder) = match s.expr_view(e) {
+        ExprView::App(f, a) => (vec![f, a], None),
+        ExprView::Lam(x, t, b, bi) | ExprView::Pi(x, t, b, bi) => (vec![t, b], Some((x, bi))),
+        ExprView::Let(x, t, v, b, _) => (vec![t, v, b], Some((x, BinderInfo::Default))),
+        ExprView::Proj(_, _, x) | ExprView::MData(_, x) => (vec![x], None),
+        _ => (vec![], None),
+    };
+    let binder = binder.map(|(x, bi)| (s.name_to_string(x), bi));
+    let n = s.expr(e);
+    let own = (n.kind(), n.loose_bvar_range(), n.flags());
+    (own, s.expr_leaf_hash(e), kids, binder)
+}
+
+/// Each constant of an export: its name, its universe parameters, its type and its value.
+fn constants(e: &Export) -> Vec<(String, Vec<String>, ExprId, Option<ExprId>)> {
+    let name = |&n: &NameId| e.store.name_to_string(n);
+    let of = |c: &ConstantVal, value| {
+        let params = c.level_params.iter().map(name).collect();
+        (name(&c.name), params, c.ty, value)
+    };
+    let mut out = Vec::new();
+    for d in &e.decls {
+        match d {
+            ExportDecl::Constant(c) => out.push(of(c.cval(), c.value())),
+            ExportDecl::Inductive { types, ctors, recs } => {
+                out.extend(types.iter().map(|t| of(&t.cval, None)));
+                out.extend(ctors.iter().map(|c| of(&c.cval, None)));
+                out.extend(recs.iter().map(|r| of(&r.cval, None)));
+            }
+        }
+    }
+    out
+}
+
+/// Two reads give the same store, expression for expression, and the same constants.
+fn assert_same(a: &Export, b: &Export, how: &str) {
+    assert_eq!(a.lines, b.lines, "{how}");
+    assert_eq!(a.store.expr_capacity(), b.store.expr_capacity(), "{how}");
+    for id in 0..a.store.expr_capacity() {
+        assert_eq!(
+            shape(&a.store, id),
+            shape(&b.store, id),
+            "expression {id}, {how}"
+        );
+    }
+    assert_eq!(constants(a), constants(b), "{how}");
+}
+
 #[test]
 fn reads_a_small_export() {
     for threads in [1, 3] {
@@ -107,8 +170,9 @@ fn chunk_boundaries_do_not_matter() {
 }
 
 /// spec 014 FR5: names, levels and literals defined all through the file, with many
-/// chunks on several threads: the fast path (chunks fixed up and built while later ones
-/// are parsed) gives the store that one thread gives, node for node.
+/// chunks on several threads (fixed up and built while later ones are parsed): the store is
+/// the one a single thread gives, node for node, and the one made from the same ids turned into
+/// places.
 #[test]
 fn names_and_levels_across_chunks_do_not_matter() {
     let mut text = String::new();
@@ -149,38 +213,19 @@ fn names_and_levels_across_chunks_do_not_matter() {
         "{{\"axiom\":{{\"isUnsafe\":false,\"levelParams\":[],\"name\":{name},\"type\":{}}}}}\n",
         ie - 1
     ));
-    let src = SliceSource(text.as_bytes());
-    let one = read_fast(&src, text.len() as u64, 1, ReadOptions::default())
-        .expect("the fast path, one thread");
-    // What `slean-kcheck --digest` compares: names, levels and literals by their content
-    // hashes, not their ids (which a parallel read assigns in any order).
-    let shape = |s: &slean_term::Frozen, id: u32| {
-        let n = s.expr(ExprId(id));
-        let kids = match s.expr_view(ExprId(id)) {
-            ExprView::App(f, a) => [f.0, a.0, u32::MAX],
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => [t.0, b.0, u32::MAX],
-            ExprView::Let(_, t, v, b, _) => [t.0, v.0, b.0],
-            _ => [u32::MAX; 3],
-        };
-        (
-            n.kind(),
-            s.expr_leaf_hash(ExprId(id)),
-            n.loose_bvar_range(),
-            n.flags(),
-            kids,
-        )
-    };
-    for threads in [3, 8] {
-        let many = read_fast(&src, text.len() as u64, threads, ReadOptions::default())
-            .expect("the fast path");
-        for id in 0..ie as u32 {
-            assert_eq!(
-                shape(&one.store, id),
-                shape(&many.store, id),
-                "expression {id}, {threads} threads"
-            );
-        }
-        assert_eq!(one.decls.len(), many.decls.len());
+    let opts = ReadOptions::default();
+    let one = read_once(&text, 1, opts, false).expect("one thread");
+    for (threads, renumber) in [(3, false), (8, false), (1, true), (3, true), (8, true)] {
+        let many = read_once(&text, threads, opts, renumber).expect("many chunks");
+        assert_same(&one, &many, &format!("{threads} threads, {renumber}"));
+    }
+    // Other ids in the same lines, in no order.
+    let text = with_ids(&text, |id| id.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    for threads in [1, 8] {
+        let any = read_bytes(text.as_bytes(), threads);
+        assert!(any.is_err_and(|e| e.msg.contains("metadata")));
+        let any = read_once(&text, threads, opts, true).expect("any ids");
+        assert_same(&one, &any, &format!("{threads} threads, any ids"));
     }
 }
 
@@ -224,10 +269,9 @@ fn chunks_without_expressions_and_long_lines_are_read() {
             ie += 1;
         }
     }
-    let (size, src) = (text.len() as u64, SliceSource(text.as_bytes()));
-    assert!(chunking(size, 8).0 == 1 << 20 && THEOREMS * 100 > 1 << 20);
-    for threads in [1, 3, 8, 8, 8, 8] {
-        let e = read_fast(&src, size, threads, ReadOptions::default()).expect("the fast path");
+    assert!(chunking(text.len() as u64, 8).0 == 1 << 20 && THEOREMS * 100 > 1 << 20);
+    for (i, threads) in [1, 3, 8, 8, 8, 8].into_iter().enumerate() {
+        let e = read_once(&text, threads, ReadOptions::default(), i % 2 == 1).expect("read");
         assert_eq!(
             e.decls.len() as u64,
             1 + ROUNDS * THEOREMS,
@@ -244,7 +288,7 @@ fn chunks_without_expressions_and_long_lines_are_read() {
 /// spec 014 FR5: the names the parsers intern themselves (while the thread interning records
 /// in file order is behind) are the names that thread would intern: the same expressions and
 /// declaration names at any thread count and either split of the work; and a name defined
-/// twice still sends the read to the general parser, which reports it.
+/// twice is refused either way.
 #[test]
 fn names_interned_by_parsers_do_not_matter() {
     // Names whose prefixes are anonymous, just before, a few lines back or hundreds of names
@@ -290,51 +334,30 @@ fn names_interned_by_parsers_do_not_matter() {
     let src = SliceSource(text.as_bytes());
     let len = text.len() as u64;
     assert!(chunking(len, 3).1 > 8, "several chunks per parser");
-    let shape = |s: &slean_term::Frozen, id: u32| {
-        let n = s.expr(ExprId(id));
-        let kids = match s.expr_view(ExprId(id)) {
-            ExprView::App(f, a) => [f.0, a.0, u32::MAX],
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => [t.0, b.0, u32::MAX],
-            _ => [u32::MAX; 3],
-        };
-        (
-            n.kind(),
-            s.expr_leaf_hash(ExprId(id)),
-            n.loose_bvar_range(),
-            n.flags(),
-            kids,
-        )
-    };
-    let names = |e: &Export| -> Vec<String> {
-        e.decls
-            .iter()
-            .map(|d| match d {
-                ExportDecl::Constant(c) => e.store.name_to_string(c.name()),
-                _ => panic!("only axioms"),
-            })
-            .collect()
-    };
     // The records thread interns every name.
     let base =
-        read_fast_with(&src, len, 1, usize::MAX, ReadOptions::default()).expect("the fast path");
+        read_with(&src, len, 1, usize::MAX, ReadOptions::default(), false).expect("one thread");
     assert_eq!(base.decls.len(), 60);
     for (threads, help_lag) in [(1, 0), (3, 0), (8, 0), (3, 1), (8, usize::MAX)] {
-        let e = read_fast_with(&src, len, threads, help_lag, ReadOptions::default())
-            .expect("the fast path");
-        for id in 0..ie as u32 {
-            assert_eq!(
-                shape(&base.store, id),
-                shape(&e.store, id),
-                "expression {id}, {threads} threads, help after {help_lag} chunks"
-            );
-        }
-        assert_eq!(names(&base), names(&e), "{threads} threads, {help_lag}");
+        let e = read_with(&src, len, threads, help_lag, ReadOptions::default(), false)
+            .expect("many threads");
+        assert_same(&base, &e, &format!("{threads} threads, {help_lag}"));
     }
     let twice = "{\"in\":1,\"str\":{\"pre\":0,\"str\":\"a\"}}\n\
                  {\"in\":1,\"str\":{\"pre\":0,\"str\":\"b\"}}\n\
                  {\"ie\":0,\"sort\":0}\n";
     let src = SliceSource(twice.as_bytes());
-    assert!(read_fast_with(&src, twice.len() as u64, 1, 0, ReadOptions::default()).is_none());
+    assert!(
+        read_with(
+            &src,
+            twice.len() as u64,
+            1,
+            0,
+            ReadOptions::default(),
+            false
+        )
+        .is_err()
+    );
     match read_bytes(twice.as_bytes(), 1) {
         Err(err) => assert!(err.to_string().contains("defined twice"), "{err}"),
         Ok(_) => panic!("a name defined twice must be rejected"),
@@ -353,8 +376,7 @@ fn a_deferred_index_finds_the_leaves() {
     for threads in [1, 3] {
         let plain = read_bytes(SMALL.as_bytes(), threads).expect("read");
         for ahead in [false, true] {
-            let src = SliceSource(SMALL.as_bytes());
-            let deferred = read_fast(&src, SMALL.len() as u64, threads, opts).expect("fast path");
+            let deferred = read_once(SMALL, threads, opts, ahead).expect("read");
             if ahead {
                 deferred.store.build_deferred_index();
             }
@@ -455,8 +477,8 @@ fn runs_of_applications_are_claimed_once() {
 }
 
 /// spec 014 FR21: a file that defines expression ids a second time in later chunks (each chunk's
-/// own ids consecutive) is read by the slow path, which reports it, at any thread count: the fast
-/// path's parsers find the ids claimed instead of writing their slots again.
+/// own ids consecutive) is refused, at any thread count, with the line: the parsers find the ids
+/// claimed instead of writing their slots again.
 #[test]
 fn an_id_defined_in_two_chunks_is_refused() {
     let mut text = String::new();
@@ -474,10 +496,9 @@ fn an_id_defined_in_two_chunks_is_refused() {
     for i in 1..60_000u64 {
         text.push_str(&line(i));
     }
-    let src = SliceSource(text.as_bytes());
     for threads in [1, 4, 8] {
         assert!(
-            read_fast(&src, text.len() as u64, threads, ReadOptions::default()).is_none(),
+            read_once(&text, threads, ReadOptions::default(), false).is_err(),
             "{threads} threads"
         );
         let e = read_bytes(text.as_bytes(), threads)
@@ -501,10 +522,9 @@ fn an_application_defined_in_two_chunks_is_refused() {
             text.push_str(&line(i));
         }
     }
-    let src = SliceSource(text.as_bytes());
     for threads in [1, 4, 8] {
         assert!(
-            read_fast(&src, text.len() as u64, threads, ReadOptions::default()).is_none(),
+            read_once(&text, threads, ReadOptions::default(), false).is_err(),
             "{threads} threads"
         );
         let e = read_bytes(text.as_bytes(), threads)
@@ -515,9 +535,10 @@ fn an_application_defined_in_two_chunks_is_refused() {
     }
 }
 
-/// spec 014 FR21: every reference names an object of an earlier line, on the fast path as on the
-/// slow one: a declaration naming an expression defined after it, and an expression naming one
-/// defined after it (with ids that still look dense), are refused.
+/// spec 014 FR21: every reference names an object of an earlier line: a declaration naming an
+/// expression defined after it, and an expression naming one defined after it, are refused, also where
+/// the ids are places but for two neighbours that changed theirs, so that each reference is to a
+/// smaller id.
 #[test]
 fn a_reference_to_a_later_line_is_refused() {
     let decl_first = r#"{"in":1,"str":{"pre":0,"str":"x"}}
@@ -530,33 +551,60 @@ fn a_reference_to_a_later_line_is_refused() {
 {"ie":0,"sort":0}
 {"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":1}}
 "#;
-    for (text, line) in [(decl_first, 3), (expr_first, 2)] {
-        let src = SliceSource(text.as_bytes());
-        for threads in [1, 3] {
-            assert!(
-                read_fast(&src, text.len() as u64, threads, ReadOptions::default()).is_none(),
-                "{text}"
-            );
-            let e = read_bytes(text.as_bytes(), threads)
+    let swapped = r#"{"in":1,"str":{"pre":0,"str":"x"}}
+{"il":1,"succ":0}
+{"ie":0,"sort":0}
+{"forallE":{"binderInfo":"default","body":0,"name":1,"type":1},"ie":2}
+{"ie":1,"sort":1}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":2}}
+"#;
+    let swapped_binders = r#"{"in":1,"str":{"pre":0,"str":"x"}}
+{"ie":0,"sort":0}
+{"forallE":{"binderInfo":"default","body":0,"name":1,"type":0},"ie":1}
+{"forallE":{"binderInfo":"default","body":2,"name":1,"type":0},"ie":3}
+{"forallE":{"binderInfo":"default","body":1,"name":1,"type":0},"ie":2}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":3}}
+"#;
+    let swapped_applications = r#"{"in":1,"str":{"pre":0,"str":"x"}}
+{"ie":0,"sort":0}
+{"app":{"arg":0,"fn":0},"ie":1}
+{"app":{"arg":2,"fn":0},"ie":3}
+{"app":{"arg":1,"fn":0},"ie":2}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":3}}
+"#;
+    for (text, line) in [
+        (decl_first, 3),
+        (expr_first, 2),
+        (swapped, 4),
+        (swapped_binders, 4),
+        (swapped_applications, 4),
+    ] {
+        for (threads, skip_binder_names) in [(1, false), (3, false), (1, true), (3, true)] {
+            let opts = ReadOptions {
+                skip_binder_names,
+                ..ReadOptions::default()
+            };
+            assert!(read_once(text, threads, opts, false).is_err(), "{text}");
+            let src = SliceSource(text.as_bytes());
+            let e = read_source(&src, text.len() as u64, threads, opts)
                 .err()
                 .expect("a later line");
             assert!(e.msg.contains("undefined expression"), "{}", e.msg);
             assert_eq!(e.line, Some(line), "{text}");
         }
     }
-    // The same files in file order are read, by the fast path.
+    // The same lines in the right order are read.
     let ordered = r#"{"in":1,"str":{"pre":0,"str":"x"}}
 {"ie":0,"sort":0}
 {"forallE":{"binderInfo":"default","body":0,"name":1,"type":0},"ie":1}
 {"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":1}}
 "#;
-    let src = SliceSource(ordered.as_bytes());
-    let e = read_fast(&src, ordered.len() as u64, 1, ReadOptions::default()).expect("fast");
+    let e = read_once(ordered, 1, ReadOptions::default(), false).expect("read");
     assert_eq!(e.decls.len(), 1);
 }
 
-/// An export with every kind of record but `mdata` (which only the general parser reads), its ids
-/// consecutive in file order; the last lines define one more name, level and expression.
+/// An export with every kind of record, its ids places; the last lines define one more name, level and
+/// expression.
 const EVERY_KIND: &str = r#"{"meta":{}}
 {"in":1,"str":{"pre":0,"str":"T"}}
 {"in":2,"str":{"pre":1,"str":"mk"}}
@@ -577,6 +625,7 @@ const EVERY_KIND: &str = r#"{"meta":{}}
 {"ie":8,"natVal":"12"}
 {"ie":9,"natVal":"123456789012345678901234567890"}
 {"ie":10,"strVal":"h\u00e9 \"fn\":9"}
+{"ie":11,"mdata":{"data":{},"expr":10}}
 {"axiom":{"isUnsafe":false,"levelParams":[4],"name":1,"type":0}}
 {"def":{"all":[2,3],"hints":{"regular":1},"levelParams":[4],"name":2,"safety":"safe","type":0,"value":6}}
 {"thm":{"all":[3],"levelParams":[4],"name":3,"type":0,"value":7}}
@@ -585,104 +634,340 @@ const EVERY_KIND: &str = r#"{"meta":{}}
 {"inductive":{"ctors":[{"cidx":0,"induct":1,"isUnsafe":false,"levelParams":[4],"name":2,"numFields":0,"numParams":0,"type":1}],"recs":[{"all":[1],"isUnsafe":false,"k":false,"levelParams":[4],"name":3,"numIndices":0,"numMinors":1,"numMotives":1,"numParams":0,"rules":[{"ctor":2,"nfields":0,"rhs":4}],"type":5}],"types":[{"all":[1],"ctors":[2],"isRec":false,"isReflexive":false,"isUnsafe":false,"levelParams":[4],"name":1,"numIndices":0,"numNested":0,"numParams":0,"type":0}]}}
 {"in":5,"str":{"pre":0,"str":"later"}}
 {"il":5,"succ":4}
-{"ie":11,"sort":5}
+{"ie":12,"sort":5}
 "#;
 
-/// Each place where a line of `text` refers to a name, a level or an expression: the line, what it
-/// refers to, the bytes of the id in the line, and the id the line's next such record would have
-/// (one of a later line, or its own).
-fn references(text: &str) -> Vec<(usize, &'static str, std::ops::Range<usize>, usize)> {
-    let mut defined = [
-        ("name", "\"in\":", 1),
-        ("level", "\"il\":", 1),
-        ("expression", "\"ie\":", 0),
-    ];
+/// Each id in the lines of `text`: its line, what it stands for (0: a name, 1: a level, 2: an
+/// expression), whether the line defines it, and its bytes.
+fn ids(text: &str) -> Vec<(usize, usize, bool, std::ops::Range<usize>)> {
+    let (b, mut line, mut key, mut i) = (text.as_bytes(), 0, "", 0);
     let mut out = Vec::new();
-    for (l, line) in text.lines().enumerate() {
-        let (b, mut key, mut i) = (line.as_bytes(), "", 0);
-        while i < b.len() {
-            let at = i;
-            if b[i] == b'"' {
-                i += 1;
-                while b[i] != b'"' {
-                    i += 1 + usize::from(b[i] == b'\\');
-                }
-                if b.get(i + 1) == Some(&b':') {
-                    key = &line[at + 1..i];
-                }
-            } else if b[i].is_ascii_digit() {
-                while b[i + 1].is_ascii_digit() {
-                    i += 1;
-                }
-                let what = match key {
-                    "pre" | "param" | "name" | "typeName" | "levelParams" | "all" | "ctors"
-                    | "ctor" | "induct" => 0,
-                    "succ" | "max" | "imax" | "sort" | "us" => 1,
-                    "type" | "value" | "body" | "fn" | "arg" | "struct" | "rhs" | "expr" => 2,
-                    _ => 3,
-                };
-                if let Some(&(what, _, next)) = defined.get(what) {
-                    out.push((l, what, at..i + 1, next));
-                }
-            }
+    while i < b.len() {
+        let at = i;
+        if b[i] == b'\n' {
+            line += 1;
+        } else if b[i] == b'"' {
             i += 1;
+            while b[i] != b'"' {
+                i += 1 + usize::from(b[i] == b'\\');
+            }
+            if b.get(i + 1) == Some(&b':') {
+                key = &text[at + 1..i];
+            }
+        } else if b[i].is_ascii_digit() {
+            while b[i + 1].is_ascii_digit() {
+                i += 1;
+            }
+            let found = match key {
+                "in" => Some((0, true)),
+                "il" => Some((1, true)),
+                "ie" => Some((2, true)),
+                "pre" | "param" | "name" | "typeName" | "levelParams" | "all" | "ctors"
+                | "ctor" | "induct" => Some((0, false)),
+                "succ" | "max" | "imax" | "sort" | "us" => Some((1, false)),
+                "type" | "value" | "body" | "fn" | "arg" | "struct" | "rhs" | "expr" => {
+                    Some((2, false))
+                }
+                _ => None,
+            };
+            if let Some((what, defines)) = found {
+                out.push((line, what, defines, at..i + 1));
+            }
         }
-        for (_, id, n) in &mut defined {
-            *n += usize::from(line.contains(*id));
-        }
+        i += 1;
     }
     out
 }
 
+/// `text` with each id but the anonymous name's and level zero's turned into another.
+fn with_ids(text: &str, other: impl Fn(u64) -> u64) -> String {
+    let (mut out, mut done) = (String::with_capacity(2 * text.len()), 0);
+    for (_, what, _, at) in ids(text) {
+        let id: u64 = text[at.clone()].parse().expect("an id");
+        out.push_str(&text[done..at.start]);
+        out.push_str(
+            &match (what, id) {
+                (0 | 1, 0) => 0,
+                _ => other(id),
+            }
+            .to_string(),
+        );
+        done = at.end;
+    }
+    out + &text[done..]
+}
+
+/// Each place where a line of `text` refers to a name, a level or an expression: the line, what it
+/// refers to, the bytes of the id, and the id the line's next such record would have (one of a
+/// later line, or its own).
+fn references(text: &str) -> Vec<(usize, &'static str, std::ops::Range<usize>, usize)> {
+    let all = ids(text);
+    let next = |line, what| {
+        let before = all.iter().filter(|d| d.2 && d.0 < line && d.1 == what);
+        usize::from(what < 2) + before.count()
+    };
+    let refs = all.iter().filter(|d| !d.2);
+    refs.map(|(line, what, _, at)| {
+        let name = ["name", "level", "expression"][*what];
+        (*line, name, at.clone(), next(*line, *what))
+    })
+    .collect()
+}
+
 /// spec 014 FR21: a line may refer only to what an earlier line defines, whatever refers (a name's
 /// prefix, a level, an expression, a declaration of any kind) and whatever it refers to: an id of
-/// a later line, a line's own id and an id no line defines are refused at every such place, by
-/// the fast path (which leaves the file to the general parser) and by the general parser, keeping
-/// binder names or not, as Lean's reader refuses them (`LeanExport/Parse.lean`).
+/// a later line, a line's own id and an id no line defines are refused at every such place, when the
+/// file is read by its ids and when they are turned into places first, keeping binder names or not,
+/// as Lean's reader refuses them (`LeanExport/Parse.lean`).
 #[test]
 fn each_reference_is_to_an_earlier_line() {
-    // `mdata` too, by the general parser alone.
-    let mdata = EVERY_KIND.replace(
-        "{\"ie\":11,\"sort\":5}\n",
-        "{\"ie\":11,\"mdata\":{\"data\":{},\"expr\":10}}\n{\"ie\":12,\"sort\":5}\n",
-    );
-    for (text, has_mdata) in [(EVERY_KIND, false), (&mdata, true)] {
-        let sites = references(text);
-        for what in ["name", "level", "expression"] {
-            assert!(sites.iter().filter(|s| s.1 == what).count() >= 8, "{what}");
+    let sites = references(EVERY_KIND);
+    for what in ["name", "level", "expression"] {
+        assert!(sites.iter().filter(|s| s.1 == what).count() >= 8, "{what}");
+    }
+    for skip_binder_names in [false, true] {
+        let opts = ReadOptions {
+            skip_binder_names,
+            ..ReadOptions::default()
+        };
+        for renumber in [false, true] {
+            assert!(read_once(EVERY_KIND, 2, opts, renumber).is_ok());
         }
-        for skip_binder_names in [false, true] {
+        for (line, what, at, next) in &sites {
+            for id in [*next, 999] {
+                let (before, after) = (&EVERY_KIND[..at.start], &EVERY_KIND[at.end..]);
+                let bad = format!("{before}{id}{after}");
+                let place = format!("line {}, {what} {id}, at byte {}", line + 1, at.start);
+                assert!(read_once(&bad, 2, opts, false).is_err(), "{place}");
+                let src = SliceSource(bad.as_bytes());
+                let e = read_source(&src, bad.len() as u64, 2, opts)
+                    .err()
+                    .expect(&place);
+                assert_eq!(e.line, Some(*line as u64 + 1), "{place}: {}", e.msg);
+                assert_eq!(
+                    e.msg,
+                    format!("reference to undefined {what} {id}"),
+                    "{place}"
+                );
+            }
+        }
+    }
+}
+
+/// spec 014 FR21: a file may give its names, levels and expressions any ids: what is read is the same,
+/// each expression at its place. (`accepts_sparse_and_out_of_order_ids` works one out by hand.)
+#[test]
+fn any_ids_are_read_as_their_places() {
+    type Other = Box<dyn Fn(u64) -> u64>;
+    let mut others: Vec<(String, Other)> = vec![
+        ("the next ones".into(), Box::new(|id| id + 1)),
+        ("every other".into(), Box::new(|id| 2 * id + 1)),
+        ("backwards".into(), Box::new(|id| 5000 - id)),
+        ("the largest".into(), Box::new(|id| u64::MAX - id)),
+        (
+            "in no order".into(),
+            Box::new(|id| id.wrapping_mul(0x9E37_79B9_7F4A_7C15)),
+        ),
+    ];
+    // Places, but for two neighbours that changed theirs.
+    for k in 1..=12 {
+        let other = move |id| match id {
+            _ if id == k => k + 1,
+            _ if id == k + 1 => k,
+            _ => id,
+        };
+        others.push((format!("{k} for {}", k + 1), Box::new(other)));
+    }
+    for skip_binder_names in [false, true] {
+        let opts = ReadOptions {
+            skip_binder_names,
+            ..ReadOptions::default()
+        };
+        let places = read_once(EVERY_KIND, 1, opts, false).expect("places");
+        assert_same(
+            &places,
+            &read_once(EVERY_KIND, 1, opts, true).expect("read"),
+            "the same ids",
+        );
+        for (how, other) in &others {
+            let text = with_ids(EVERY_KIND, other);
+            let (src, size) = (SliceSource(text.as_bytes()), text.len() as u64);
+            for threads in [1, 3] {
+                assert!(read_once(&text, threads, opts, false).is_err(), "{how}");
+                let e = read_source(&src, size, threads, opts).expect(how);
+                assert_same(&places, &e, how);
+            }
+        }
+    }
+}
+
+/// spec 014 FR21: neighbours that changed their ids and don't refer to each other are read, and a
+/// declaration of one is not a declaration of the other: applications and binders, which are written
+/// a run at a time.
+#[test]
+fn neighbours_with_each_others_ids_are_told_apart() {
+    let app = |fun, arg, id| format!(r#"{{"app":{{"arg":{arg},"fn":{fun}}},"ie":{id}}}"#);
+    let pi = |ty, body, id| {
+        format!(
+            r#"{{"forallE":{{"binderInfo":"default","body":{body},"name":1,"type":{ty}}},"ie":{id}}}"#
+        )
+    };
+    for (first, second) in [
+        (app(0, 1, 4), app(1, 0, 3)),
+        (pi(0, 1, 4), pi(1, 0, 3)),
+        (app(0, 1, 4), pi(0, 1, 3)),
+        (pi(0, 1, 4), app(0, 1, 3)),
+    ] {
+        let text = format!(
+            r#"{{"meta":{{}}}}
+{{"in":1,"str":{{"pre":0,"str":"first"}}}}
+{{"in":2,"str":{{"pre":0,"str":"second"}}}}
+{{"il":1,"succ":0}}
+{{"ie":0,"sort":0}}
+{{"ie":1,"sort":1}}
+{{"app":{{"arg":0,"fn":0}},"ie":2}}
+{first}
+{second}
+{{"axiom":{{"isUnsafe":false,"levelParams":[],"name":1,"type":4}}}}
+{{"axiom":{{"isUnsafe":false,"levelParams":[],"name":2,"type":3}}}}
+"#
+        );
+        let kind = |line: &str| match line.starts_with("{\"app\"") {
+            true => ExprKind::App,
+            false => ExprKind::Pi,
+        };
+        for (threads, skip_binder_names) in [(1, false), (3, false), (1, true), (3, true)] {
             let opts = ReadOptions {
                 skip_binder_names,
                 ..ReadOptions::default()
             };
-            let src = SliceSource(text.as_bytes());
-            let fast = read_fast(&src, text.len() as u64, 2, opts);
-            assert_eq!(fast.is_none(), has_mdata, "the file itself");
-            assert!(read_source(&src, text.len() as u64, 2, opts).is_ok());
-            for (line, what, at, next) in &sites {
-                for id in [*next, 999] {
-                    let bad: String = text
-                        .lines()
-                        .enumerate()
-                        .map(|(l, s)| match l == *line {
-                            true => format!("{}{id}{}\n", &s[..at.start], &s[at.end..]),
-                            false => format!("{s}\n"),
-                        })
-                        .collect();
-                    let src = SliceSource(bad.as_bytes());
-                    let size = bad.len() as u64;
-                    let place = format!("line {}, {what} {id}, at byte {}", line + 1, at.start);
-                    assert!(read_fast(&src, size, 2, opts).is_none(), "{place}");
-                    let e = read_source(&src, size, 2, opts).err().expect(&place);
-                    assert_eq!(e.line, Some(*line as u64 + 1), "{place}: {}", e.msg);
-                    assert_eq!(
-                        e.msg,
-                        format!("reference to undefined {what} {id}"),
-                        "{place}"
-                    );
-                }
+            let e = read_source(
+                &SliceSource(text.as_bytes()),
+                text.len() as u64,
+                threads,
+                opts,
+            )
+            .expect("read");
+            let types: Vec<(String, ExprId)> =
+                constants(&e).into_iter().map(|c| (c.0, c.2)).collect();
+            assert_eq!(
+                types,
+                [
+                    ("first".to_string(), ExprId(3)),
+                    ("second".to_string(), ExprId(4)),
+                ]
+            );
+            for ((_, ty), line) in types.iter().zip([&first, &second]) {
+                assert_eq!(e.store.expr(*ty).kind(), kind(line), "{text}");
             }
+            // (the lines of each pair differ in their kinds or in the order of their parts)
+            assert_ne!(shape(&e.store, 3), shape(&e.store, 4));
+            let (ExprView::App(a, b) | ExprView::Pi(_, a, b, _)) = e.store.expr_view(ExprId(3))
+            else {
+                panic!("the first line");
+            };
+            assert_eq!((a, b), (ExprId(0), ExprId(1)), "{text}");
+        }
+    }
+}
+
+/// spec 014 FR21: an id defined twice is refused, with the line of the second definition, wherever
+/// the first one is in the file and whatever the file's ids are: the anonymous name's and level
+/// zero's too, which no line defines.
+#[test]
+fn an_id_defined_twice_is_refused() {
+    let line = EVERY_KIND.lines().count() as u64 + 1;
+    for (what, first) in [("name", 0), ("level", 0), ("expression", 0)]
+        .into_iter()
+        .chain([("name", 3), ("level", 2), ("expression", 5)])
+        .chain([("name", 5), ("level", 5), ("expression", 12)])
+    {
+        let again = match what {
+            "name" => format!(r#"{{"in":{first},"str":{{"pre":0,"str":"again"}}}}"#),
+            "level" => format!(r#"{{"il":{first},"succ":5}}"#),
+            _ => format!(r#"{{"ie":{first},"sort":3}}"#),
+        };
+        let text = format!("{EVERY_KIND}{again}\n");
+        for (id, text) in [
+            (first, text.clone()),
+            (
+                [first, 5000 - first][usize::from(what == "expression" || first > 0)],
+                with_ids(&text, |id| 5000 - id),
+            ),
+        ] {
+            for threads in [1, 3] {
+                assert!(read_once(&text, threads, ReadOptions::default(), false).is_err());
+                let e = read_bytes(text.as_bytes(), threads).err().expect("twice");
+                assert_eq!(e.msg, format!("{what} {id} is defined twice"));
+                assert_eq!(e.line, Some(line), "{what} {id}");
+            }
+        }
+    }
+}
+
+/// spec 014 FR21: the places of ids given in no order, against a table of them: ids small and large
+/// (`IdMap` keeps those from 2^28 on apart), some defined twice, some never.
+#[test]
+fn places_are_what_a_table_of_them_says() {
+    let mut x = 1u64;
+    let mut next = |n: u64| {
+        x = x.wrapping_mul(0x5851_F42D_4C95_7F2D).wrapping_add(1);
+        (x >> 33) % n
+    };
+    for (from, most) in [(0, 20), (0, 300), (DENSE_LIMIT - 50, 300), (0, 1 << 30)] {
+        let mut places = Places::new("name", true);
+        let mut table = HashMap::from([(0u64, 0u64)]);
+        let mut at = 0u64;
+        for _ in 0..5000 {
+            at = match next(4) {
+                0 => from + next(most),
+                1 => at.saturating_sub(1),
+                _ => at + 1,
+            };
+            let mut id = at;
+            let twice = table.contains_key(&at);
+            assert_eq!(places.define(&mut id).is_err(), twice, "{at}");
+            if !twice {
+                assert_eq!(id, table.len() as u64);
+                table.insert(at, id);
+            }
+            let mut other = from + next(most);
+            let place = table.get(&other).copied();
+            assert_eq!(places.refer(&mut other).ok().map(|()| other), place);
+        }
+        for (&id, &place) in &table {
+            assert_eq!(places.of.get(id).map(u64::from), Some(place));
+        }
+    }
+}
+
+/// spec 014 FR21, FR15: a file may write one expression twice (`leanexport` writes each once). Both are
+/// read, each at its place, and whoever looks for it finds one of them, the first.
+#[test]
+fn an_expression_written_twice_is_read_twice() {
+    let text = format!(
+        r#"{META}{{"in":1,"str":{{"pre":0,"str":"x"}}}}
+{{"ie":0,"sort":0}}
+{{"ie":1,"sort":0}}
+{{"ie":2,"lam":{{"binderInfo":"default","body":0,"name":1,"type":1}}}}
+{{"ie":3,"lam":{{"binderInfo":"default","body":0,"name":1,"type":1}}}}
+{{"axiom":{{"isUnsafe":false,"levelParams":[],"name":1,"type":3}}}}
+"#
+    );
+    for defer_index in [false, true] {
+        let opts = ReadOptions {
+            defer_index,
+            ..ReadOptions::default()
+        };
+        for renumber in [false, true] {
+            let e = read_once(&text, 3, opts, renumber).expect("read");
+            assert_eq!(constants(&e)[0].2, ExprId(3));
+            for (a, b) in [(0, 1), (2, 3)] {
+                assert_eq!(shape(&e.store, a), shape(&e.store, b));
+            }
+            let mut local = e.store.local();
+            let sort = local.intern_expr(ExprView::Sort(LevelId::ZERO));
+            assert_eq!(sort, ExprId(0));
         }
     }
 }
@@ -725,8 +1010,8 @@ fn a_reference_to_a_later_chunk_is_refused() {
                     skip_binder_names,
                     ..ReadOptions::default()
                 };
-                let fast = read_fast(&src, size, threads, opts);
-                assert_eq!(fast.is_some(), what.is_none(), "{reference}");
+                let once = read_once(&text, threads, opts, false);
+                assert_eq!(once.is_ok(), what.is_none(), "{reference}");
                 let r = read_source(&src, size, threads, opts);
                 match (r, what) {
                     (Ok(_), None) => {}
@@ -768,8 +1053,8 @@ fn a_file_lean_s_reader_refuses_is_refused() {
         EVERY_KIND.replace(from, to)
     };
     let after = EVERY_KIND.strip_prefix(META).expect("the metadata first");
-    let last = "{\"ie\":11,\"sort\":5}\n";
-    let mdata = |body: &str| with(last, &format!("{{\"ie\":11,\"mdata\":{body}}}\n"));
+    let last = "{\"ie\":12,\"sort\":5}\n";
+    let mdata = |body: &str| with(last, &format!("{{\"ie\":12,\"mdata\":{body}}}\n"));
     for (what, text) in [
         ("no metadata", after.to_string()),
         (
@@ -862,10 +1147,11 @@ fn metadata_is_kept_as_one_empty_map() {
         let ExprView::Pi(_, _, body, _) = e.store.expr_view(inner) else {
             panic!("`P → Prop`");
         };
-        assert_eq!(body, ty(1), "one map, {threads} threads");
-        let ExprView::MData(m, x) = e.store.expr_view(body) else {
-            panic!("the metadata");
-        };
+        let [(m, x), (m1, x1)] = [body, ty(1)].map(|id| match e.store.expr_view(id) {
+            ExprView::MData(m, x) => (m, x),
+            v => panic!("the metadata: {v:?}"),
+        });
+        assert_eq!((m, x), (m1, x1), "one map, {threads} threads");
         assert!(e.store.mdata(m).0.is_empty());
         assert!(matches!(e.store.expr_view(x), ExprView::Sort(_)));
     }
@@ -910,8 +1196,8 @@ fn lean_4_38s_inductive_flags_are_refused() {
     assert!(read_bytes(SMALL.as_bytes(), 2).is_ok());
 }
 
-/// spec 014 FR55: an export read keeps its binders' names and infos, on the fast path and on the
-/// slow one; with `skip_binder_names` it keeps neither (they read back anonymous and the
+/// spec 014 FR55: an export read keeps its binders' names and infos, by its ids or with them turned
+/// into places; with `skip_binder_names` it keeps neither (they read back anonymous and the
 /// default), and still refuses a binder whose name is not a name.
 #[test]
 fn binder_names_are_kept_unless_a_checker_skips_them() {
@@ -927,16 +1213,13 @@ fn binder_names_are_kept_unless_a_checker_skips_them() {
         )
     };
     let good = text(3);
-    let src = SliceSource(good.as_bytes());
-    let size = good.len() as u64;
     for skip in [false, true] {
         let opts = ReadOptions {
             skip_binder_names: skip,
             ..ReadOptions::default()
         };
-        let fast = read_fast(&src, size, 2, opts).expect("fast path");
-        let slow = read_slow(&src, size, 2, !skip).expect("slow path");
-        for e in [&fast, &slow] {
+        for e in [false, true].map(|renumber| read_once(&good, 2, opts, renumber)) {
+            let e = e.expect("read");
             let ExportDecl::Constant(ConstantInfo::Axiom(ax)) = &e.decls[0] else {
                 panic!("expected an axiom");
             };
@@ -961,9 +1244,8 @@ fn binder_names_are_kept_unless_a_checker_skips_them() {
 /// spec 014 FR71: a read without binder names interns a name only once something but a binder
 /// names it (a constant, a declaration, a universe parameter, with their prefixes): the names
 /// only binders give (`n`, `x.y`, and `x.3000000000`, a macro scope's number) are not in the
-/// store, which is otherwise the store of a read that interns every name (its digest); a
-/// binder-only name whose prefix is undefined is still refused (positive control: the same names
-/// when binders are kept).
+/// store, by the file's ids or with them turned into places; a binder-only name whose prefix is
+/// undefined is still refused (positive control: the same names when binders are kept).
 #[test]
 fn a_name_only_binders_give_is_not_interned() {
     let text = |pre_of_y: u32| {
@@ -991,57 +1273,34 @@ fn a_name_only_binders_give_is_not_interned() {
         v
     };
     let good = text(5);
-    let src = SliceSource(good.as_bytes());
-    let size = good.len() as u64;
     let skip = ReadOptions {
         skip_binder_names: true,
         ..ReadOptions::default()
     };
-    let lazy = read_fast(&src, size, 2, skip).expect("fast path");
-    let every = read_slow(&src, size, 2, false).expect("slow path");
-    let kept = read_fast(&src, size, 2, ReadOptions::default()).expect("fast path");
-    let (ln, en, kn) = (names(&lazy), names(&every), names(&kept));
-    for n in ["Nat", "Nat.zero", "u"] {
-        assert!(ln.iter().any(|m| m == n), "{n} is interned: {ln:?}");
+    for renumber in [false, true] {
+        let lazy = read_once(&good, 2, skip, renumber).expect("read");
+        let kept = read_once(&good, 2, ReadOptions::default(), renumber).expect("read");
+        let (ln, kn) = (names(&lazy), names(&kept));
+        for n in ["Nat", "Nat.zero", "u"] {
+            assert!(ln.iter().any(|m| m == n), "{n} is interned: {ln:?}");
+        }
+        for n in ["n", "x", "x.y"] {
+            assert!(
+                !ln.iter().any(|m| m == n),
+                "{n} names only a binder: {ln:?}"
+            );
+            assert!(
+                kn.iter().any(|m| m == n),
+                "{n} is kept with the binders: {kn:?}"
+            );
+        }
+        assert_eq!(kn.len(), ln.len() + 4);
+        let ExportDecl::Constant(ConstantInfo::Axiom(ax)) = &lazy.decls[0] else {
+            panic!("expected an axiom");
+        };
+        assert_eq!(lazy.store.name_to_string(ax.cval.name), "Nat.zero");
+        assert_eq!(lazy.store.name_to_string(ax.cval.level_params[0]), "u");
     }
-    for n in ["n", "x", "x.y"] {
-        assert!(
-            !ln.iter().any(|m| m == n),
-            "{n} names only a binder: {ln:?}"
-        );
-        assert!(
-            en.iter().any(|m| m == n),
-            "{n} is interned by a read of every name: {en:?}"
-        );
-        assert!(
-            kn.iter().any(|m| m == n),
-            "{n} is kept with the binders: {kn:?}"
-        );
-    }
-    assert!(ln.len() < en.len());
-    // The stores agree on everything else: names, levels and literals by their content hashes
-    // (what `slean-kcheck --digest` compares), the binders anonymous in both.
-    let shape = |s: &slean_term::Frozen, id: u32| {
-        let n = s.expr(ExprId(id));
-        (
-            n.kind(),
-            s.expr_leaf_hash(ExprId(id)),
-            n.loose_bvar_range(),
-            n.flags(),
-        )
-    };
-    for id in 0..4 {
-        assert_eq!(
-            shape(&lazy.store, id),
-            shape(&every.store, id),
-            "expression {id}"
-        );
-    }
-    let ExportDecl::Constant(ConstantInfo::Axiom(ax)) = &lazy.decls[0] else {
-        panic!("expected an axiom");
-    };
-    assert_eq!(lazy.store.name_to_string(ax.cval.name), "Nat.zero");
-    assert_eq!(lazy.store.name_to_string(ax.cval.level_params[0]), "u");
     let bad = text(9);
     let src = SliceSource(bad.as_bytes());
     let err = read_source(&src, bad.len() as u64, 2, skip)
@@ -1053,9 +1312,10 @@ fn a_name_only_binders_give_is_not_interned() {
 /// spec 014 FR11, FR21: runs of application and binder lines longer than a batch, with every
 /// binder info, between names (ASCII and not, numeric ones), levels, constants (level lists
 /// shared, and longer than the fix-up's table of lists keeps) and the records no batch takes
-/// (sorts, variables, `let`s, projections): the fast path (binders batched with applications,
-/// names and constants read in windows) gives the store the general parser gives, node for
-/// node, keeping binder names or not.
+/// (sorts, variables, `let`s, projections): the decoders of the exporter's own layout (binders
+/// batched with applications, names and constants read in windows) give the store that the general
+/// parser gives, which reads the same lines with white space in them, node for node, keeping binder
+/// names or not.
 #[test]
 fn batched_lines_read_as_the_general_parser_reads_them() {
     let mut t = String::new();
@@ -1117,43 +1377,22 @@ fn batched_lines_read_as_the_general_parser_reads_them() {
         r#"{{"axiom":{{"isUnsafe":false,"levelParams":[],"name":2,"type":{}}}}}"#,
         ie - 1
     ));
-    let src = SliceSource(t.as_bytes());
-    let size = t.len() as u64;
-    let shape = |s: &slean_term::Frozen, id: u32| {
-        let n = s.expr(ExprId(id));
-        let (kids, binder) = match s.expr_view(ExprId(id)) {
-            ExprView::App(f, a) => ([f.0, a.0, u32::MAX], None),
-            ExprView::Lam(x, t, b, bi) | ExprView::Pi(x, t, b, bi) => {
-                ([t.0, b.0, u32::MAX], Some((s.name_to_string(x), bi)))
-            }
-            ExprView::Let(_, t, v, b, _) => ([t.0, v.0, b.0], None),
-            _ => ([u32::MAX; 3], None),
-        };
-        (
-            n.kind(),
-            s.expr_leaf_hash(ExprId(id)),
-            n.loose_bvar_range(),
-            n.flags(),
-            kids,
-            binder,
-        )
-    };
+    let spaced = t.replace(':', " :");
+    for l in spaced.split_inclusive('\n') {
+        let ar = &mut Arenas::default();
+        assert!(fast::fast_record(l.as_bytes(), ar).is_none(), "{l}");
+        assert!(fast::fast_line(l.trim_end().as_bytes(), ar).is_none());
+        assert!(fast::decl_line(l.trim_end().as_bytes(), ar).is_none());
+    }
     for skip in [false, true] {
         let opts = ReadOptions {
             skip_binder_names: skip,
             ..ReadOptions::default()
         };
-        let slow = read_slow(&src, size, 2, !skip).expect("the general parser");
-        for threads in [1, 3] {
-            let fast = read_fast(&src, size, threads, opts).expect("the fast path");
-            for id in 0..ie as u32 {
-                assert_eq!(
-                    shape(&fast.store, id),
-                    shape(&slow.store, id),
-                    "expression {id}, {threads} threads, binder names skipped: {skip}"
-                );
-            }
-            assert_eq!(fast.decls.len(), slow.decls.len());
+        let general = read_once(&spaced, 2, opts, false).expect("the general parser");
+        for (threads, renumber) in [(1, false), (3, false), (3, true)] {
+            let fast = read_once(&t, threads, opts, renumber).expect("the exporter's layout");
+            assert_same(&fast, &general, &format!("{threads} threads, {skip}"));
         }
     }
 }

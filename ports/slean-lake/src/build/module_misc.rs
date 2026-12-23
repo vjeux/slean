@@ -220,7 +220,7 @@ impl KeptHashes {
     pub(crate) fn of(m: &Obj) -> KeptHashes {
         use lean_types::init::system::file_path::FilePathApi as _;
         let written = |f: &std::path::Path| {
-            let at = crate::plan::obs::metadata(f).ok()?.modified().ok()?;
+            let at = slean_base::file::written(&crate::plan::obs::metadata(f).ok()?).ok()?;
             Some(slean_base::file::time_of(at))
         };
         let read = |f: FilePath| {

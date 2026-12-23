@@ -162,7 +162,7 @@ pub fn told(
 
 /// Whether `p` is a file this process may run.
 fn executable(p: &std::path::Path) -> bool {
-    let Ok(m) = std::fs::metadata(p) else {
+    let Ok(m) = slean_base::observe::metadata(p) else {
         return false;
     };
     #[cfg(unix)]

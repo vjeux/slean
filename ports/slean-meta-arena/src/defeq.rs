@@ -9,13 +9,13 @@
 //! assignments) declines.
 
 use crate::Checker;
+use crate::R;
 use crate::assign::{is_def_eq_mvar_self, is_def_eq_quick_mvar_mvar, process_assignment_prime};
 use crate::funinfo::{default_whnf, fun_info, is_prop_type};
 use crate::level::{is_level_def_eq, is_list_level_def_eq};
 use crate::offset::is_def_eq_offset;
 use crate::terms::head_const;
 use crate::{ArenaCtx, Config, MVarKind, ProjMode, Transparency, decline, inst};
-use slean_kernel::R;
 use slean_kernel::walk::Seen;
 use slean_term::decl::{ConstantInfo, ReducibilityHints};
 use slean_term::{
@@ -217,7 +217,7 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
             let (a, b, w) = (chk.pp(t), chk.pp(s), chk.rec_depth as usize);
             crate::trace(|| format!("{:w$}{a} =?= {b}", ""));
             let r = is_expr_def_eq_aux_go(chk, t, s);
-            crate::trace(|| format!("{:w$}=> {:?}", "", r.as_ref().map_err(|e| e.msg.clone())));
+            crate::trace(|| format!("{:w$}=> {:?}", "", r.as_ref().map_err(|e| e.to_string())));
             return r;
         }
         if C::defeq_tracing(chk) {
@@ -1295,8 +1295,8 @@ fn try_hint_candidate<C: ArenaCtx>(
     let res = check_point(chk, |chk| {
         let Some(ci) = chk.find_or_load_const(c) else {
             // `getConstInfo candidate`
-            let unknown = crate::InferFailure::UnknownConstant(c);
-            return crate::infer::fail(chk, unknown, "tryUnificationHints: an unknown constant");
+            let unknown = crate::Throw::UnknownConstant(c);
+            return crate::error::throw(chk, unknown);
         };
         let lparams: Vec<NameId> = ci.cval().level_params.clone();
         let mut us: Vec<LevelId> = Vec::with_capacity(lparams.len());
@@ -1305,8 +1305,8 @@ fn try_hint_candidate<C: ArenaCtx>(
             us.push(l);
         }
         let Some(value) = chk.constant_value(c) else {
-            let failure = crate::InferFailure::NoValue(c);
-            return crate::infer::fail(chk, failure, "tryUnificationHints: a hint without a value");
+            let failure = crate::Throw::NoValue(c);
+            return crate::error::throw(chk, failure);
         };
         let val = chk.instantiate_level_params(value, &lparams, &us);
         // `lambdaMetaTelescope val`

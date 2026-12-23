@@ -12,8 +12,9 @@
 //! the decoder memoizes by address: each object is decoded once per [`Decoder`].
 
 use crate::error::{Result, corrupt};
-use crate::image::{Image, Int, Nat, Ptr, TAG_STRING, check_child};
+use crate::image::{Image, Ptr, TAG_STRING, check_child};
 use rustc_hash::FxHashMap;
+use slean_base::number::{Integer, Natural};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BinderInfo {
@@ -41,8 +42,8 @@ pub enum DataValue<N> {
     Str(String),
     Bool(bool),
     Name(N),
-    Nat(Nat),
-    Int(Int),
+    Nat(Natural),
+    Int(Integer),
     Syntax(Box<Syntax<N>>),
 }
 
@@ -148,7 +149,7 @@ pub trait TermSink {
         body: Self::Expr,
         non_dep: bool,
     ) -> Self::Expr;
-    fn expr_lit_nat(&mut self, n: &Nat) -> Self::Expr;
+    fn expr_lit_nat(&mut self, n: &Natural) -> Self::Expr;
     fn expr_lit_str(&mut self, s: &str) -> Self::Expr;
     fn expr_mdata(&mut self, m: Self::MData, e: Self::Expr) -> Self::Expr;
     fn expr_proj(&mut self, struct_name: Self::Name, idx: u32, e: Self::Expr) -> Self::Expr;

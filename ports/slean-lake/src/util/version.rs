@@ -16,11 +16,11 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorView as IoErrorView};
 use lean_types::{Boxed, Option as LOption};
 use slean_base::chars::{is_whitespace, trim_ascii};
+use slean_base::number::Natural;
 use std::cmp::Ordering;
 
-/// `String.Slice.toNat?`: decimal digits with single `_` separators between digits, as the
-/// little-endian base-2^64 limbs of a number of any size.
-pub fn decimal_limbs(s: &[u8]) -> Option<Vec<u64>> {
+/// `String.Slice.toNat?`: decimal digits with single `_` separators between digits.
+fn decimal(s: &[u8]) -> Option<Natural> {
     let mut last_was_digit = false;
     for &c in s {
         if c == b'_' {
@@ -37,25 +37,13 @@ pub fn decimal_limbs(s: &[u8]) -> Option<Vec<u64>> {
     if !last_was_digit {
         return None;
     }
-    // Times ten plus each digit.
-    let mut limbs: Vec<u64> = vec![0];
-    for &c in s.iter().filter(|&&c| c != b'_') {
-        let mut carry = u128::from(c - b'0');
-        for l in limbs.iter_mut() {
-            let v = u128::from(*l) * 10 + carry;
-            *l = v as u64;
-            carry = v >> 64;
-        }
-        if carry != 0 {
-            limbs.push(carry as u64);
-        }
-    }
-    Some(limbs)
+    let digits: Vec<u8> = s.iter().copied().filter(|&c| c != b'_').collect();
+    Natural::from_decimal(&digits)
 }
 
 /// `String.Slice.toNat?` as a `Nat`.
 pub fn decimal_nat(s: &[u8]) -> Option<Nat> {
-    decimal_limbs(s).map(|l| Nat::from_limbs(&l))
+    decimal(s).map(|n| Nat::from(&n))
 }
 
 /// `parseVerComponents` from byte `p`: the `.`-separated components made of ASCII letters,
@@ -80,8 +68,8 @@ fn ver_components(s: &str, mut p: usize) -> (Vec<&str>, usize) {
     (cs, p)
 }
 
-/// A version core's numbers, as limbs.
-type Core = [Vec<u64>; 3];
+/// A version core's numbers.
+type Core = [Natural; 3];
 
 /// `SemVerCore.parseM` from byte `p`: three numeric components, or Lake's message.
 fn sem_ver_core_at(s: &str, p: usize) -> Result<(Core, usize), String> {
@@ -90,7 +78,7 @@ fn sem_ver_core_at(s: &str, p: usize) -> Result<(Core, usize), String> {
         let mut v = Vec::with_capacity(3);
         let mut err = None;
         for (what, c) in ["major", "minor", "patch"].iter().zip(&cs) {
-            match decimal_limbs(c.as_bytes()) {
+            match decimal(c.as_bytes()) {
                 Some(n) => v.push(n),
                 None => {
                     err = Some(format!(
@@ -147,7 +135,7 @@ fn run_ver_parse<T>(s: &str, r: Result<(T, usize), String>) -> Result<T, String>
 
 /// A `SemVerCore` object.
 fn sem_ver_core(core: Core) -> Obj {
-    let [a, b, c] = core.map(|l| Nat::from_limbs(&l).into_obj());
+    let [a, b, c] = core.map(|n| Nat::from(&n).into_obj());
     Obj::new_ctor(0, [a, b, c], 0).finish()
 }
 
@@ -662,7 +650,7 @@ mod tests {
     #[test]
     fn versions_parse_as_lake_parses_them() {
         let core = |s: &str| run_ver_parse(s, sem_ver_core_at(s, 0));
-        assert_eq!(core("4.36.0"), Ok([vec![4], vec![36], vec![0]]));
+        assert_eq!(core("4.36.0"), Ok([4u64, 36, 0].map(Natural::from)));
         assert_eq!(
             core("4.36"),
             Err("invalid version core: incorrect number of components: got 2, expected 3".into())
@@ -680,9 +668,10 @@ mod tests {
             special_descr_at("1.2.3-", 5),
             Err("invalid version: '-' suffix cannot be empty".into())
         );
-        assert_eq!(decimal_limbs(b"18446744073709551616"), Some(vec![0, 1]));
-        assert_eq!(decimal_limbs(b"1_0"), Some(vec![10]));
-        assert!(decimal_limbs(b"_1").is_none() && decimal_limbs(b"").is_none());
+        let long = decimal(b"18446744073709551616");
+        assert_eq!(long, Some(Natural::from_limbs(vec![0, 1])));
+        assert_eq!(decimal(b"1_0"), Some(Natural::from(10u64)));
+        assert!(decimal(b"_1").is_none() && decimal(b"").is_none());
         // ComparatorOp's trie matches the longest operator.
         assert_eq!(comparator_op_at("<=1.2.3", 0), Some((1, 2)));
         assert_eq!(comparator_op_at("<1.2.3", 0), Some((0, 1)));
@@ -698,31 +687,9 @@ mod tests {
 // version comparator is `ver_comparator` above (`ComparatorOp`: 0 `<`, 1 `≤`, 2 `>`, 3 `≥`,
 // 4 `=`, 5 `≠`).
 
-/// The limbs of `n + 1`.
-fn limbs_succ(n: &[u64]) -> Vec<u64> {
-    let mut v = n.to_vec();
-    for l in v.iter_mut() {
-        let (r, carry) = l.overflowing_add(1);
-        *l = r;
-        if !carry {
-            return v;
-        }
-    }
-    v.push(1);
-    v
-}
-
-fn limbs_is_zero(n: &[u64]) -> bool {
-    n.iter().all(|&l| l == 0)
-}
-
-fn zero() -> Vec<u64> {
-    vec![0]
-}
-
 /// `parseVerNat what s`.
-fn ver_nat(what: &str, c: &str) -> Result<Vec<u64>, String> {
-    decimal_limbs(c.as_bytes())
+fn ver_nat(what: &str, c: &str) -> Result<Natural, String> {
+    decimal(c.as_bytes())
         .ok_or_else(|| format!("invalid {what} version: expected numeral, got '{c}'"))
 }
 
@@ -730,7 +697,7 @@ fn ver_nat(what: &str, c: &str) -> Result<Vec<u64>, String> {
 enum VerComponent {
     Missing,
     Wild,
-    Num(Vec<u64>),
+    Num(Natural),
 }
 
 /// `parseVerComponent what s?`.
@@ -741,7 +708,7 @@ fn ver_component(what: &str, c: Option<&&str>) -> Result<VerComponent, String> {
     if matches!(*c, "x" | "X" | "*") {
         return Ok(VerComponent::Wild);
     }
-    decimal_limbs(c.as_bytes())
+    decimal(c.as_bytes())
         .map(VerComponent::Num)
         .ok_or_else(|| format!("invalid {what} version: expected numeral or wildcard, got '{c}'"))
 }
@@ -760,7 +727,7 @@ fn append_range(ands: &mut Vec<Obj>, min: Core, max: Core, descr: &str) {
 #[lean_obj::lean_export("Lake.VerComparator.wild", module = "Lake.Util.Version")]
 pub fn wild() -> Obj {
     ver_comparator(
-        of_sem_ver_core(sem_ver_core([zero(), zero(), zero()])),
+        of_sem_ver_core(sem_ver_core([Natural::ZERO, Natural::ZERO, Natural::ZERO])),
         3,
         false,
     )
@@ -784,8 +751,8 @@ fn parse_wild(s: &str, ands: &mut Vec<Obj>, p: usize) -> Result<usize, String> {
     use VerComponent::{Num, Wild};
     match (major, minor, patch) {
         (Num(major), Num(minor), Wild) => {
-            let max = [major.clone(), limbs_succ(&minor), zero()];
-            append_range(ands, [major, minor, zero()], max, "");
+            let max = [major.clone(), &minor + Natural::ONE, Natural::ZERO];
+            append_range(ands, [major, minor, Natural::ZERO], max, "");
         }
         (Wild, _, Num(_)) | (_, Wild, Num(_)) => {
             return Err(
@@ -798,8 +765,8 @@ fn parse_wild(s: &str, ands: &mut Vec<Obj>, p: usize) -> Result<usize, String> {
             );
         }
         (Num(major), Wild, _) => {
-            let max = [limbs_succ(&major), zero(), zero()];
-            append_range(ands, [major, zero(), zero()], max, "");
+            let max = [&major + Natural::ONE, Natural::ZERO, Natural::ZERO];
+            append_range(ands, [major, Natural::ZERO, Natural::ZERO], max, "");
         }
         (Num(_), _, _) => {
             return Err(
@@ -822,38 +789,38 @@ fn parse_caret_tilde(s: &str, ands: &mut Vec<Obj>, p: usize, caret: bool) -> Res
     match cs.len() {
         1 => {
             let major = ver_nat("major", cs[0])?;
-            let max = [limbs_succ(&major), zero(), zero()];
-            append_range(ands, [major, zero(), zero()], max, &descr);
+            let max = [&major + Natural::ONE, Natural::ZERO, Natural::ZERO];
+            append_range(ands, [major, Natural::ZERO, Natural::ZERO], max, &descr);
         }
         2 => {
             let major = ver_nat("major", cs[0])?;
             let minor = ver_nat("minor", cs[1])?;
-            let max = if !caret || limbs_is_zero(&major) {
-                [major.clone(), limbs_succ(&minor), zero()]
+            let max = if !caret || major.is_zero() {
+                [major.clone(), &minor + Natural::ONE, Natural::ZERO]
             } else {
-                [limbs_succ(&major), zero(), zero()]
+                [&major + Natural::ONE, Natural::ZERO, Natural::ZERO]
             };
-            append_range(ands, [major, minor, zero()], max, &descr);
+            append_range(ands, [major, minor, Natural::ZERO], max, &descr);
         }
         3 => {
             let major = ver_nat("major", cs[0])?;
             let minor = ver_nat("minor", cs[1])?;
             let patch = ver_nat("patch", cs[2])?;
             let max = if !caret {
-                [major.clone(), limbs_succ(&minor), zero()]
-            } else if limbs_is_zero(&major) {
-                if limbs_is_zero(&minor) {
-                    if limbs_is_zero(&patch) && descr.is_empty() {
+                [major.clone(), &minor + Natural::ONE, Natural::ZERO]
+            } else if major.is_zero() {
+                if minor.is_zero() {
+                    if patch.is_zero() && descr.is_empty() {
                         return Err("invalid caret range: `^0.0.0` is degenerate; use `=0.0.0` \
                             instead"
                             .into());
                     }
-                    [major.clone(), minor.clone(), limbs_succ(&patch)]
+                    [major.clone(), minor.clone(), &patch + Natural::ONE]
                 } else {
-                    [major.clone(), limbs_succ(&minor), zero()]
+                    [major.clone(), &minor + Natural::ONE, Natural::ZERO]
                 }
             } else {
-                [limbs_succ(&major), zero(), zero()]
+                [&major + Natural::ONE, Natural::ZERO, Natural::ZERO]
             };
             append_range(ands, [major, minor, patch], max, &descr);
         }

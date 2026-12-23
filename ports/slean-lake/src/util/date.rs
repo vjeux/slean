@@ -11,6 +11,7 @@ use lean_types::containers::OptionApi;
 use lean_types::init::data::ord::basic::Ordering;
 use lean_types::init::prelude::{Except, ExceptApi};
 use lean_types::lean::data::json::basic::{Json, JsonApi, JsonView};
+use slean_init::core_data::init::data::string::slice::str_to_nat_q;
 
 /// `maxDay y m`: 29 or 28 for February (leap years), else 30/31 alternating, switching at August.
 pub fn max_day(y: u64, m: u64) -> u64 {
@@ -70,55 +71,12 @@ pub fn of_valid_q(y: Nat, m: Nat, d: Nat) -> Option<Obj> {
     Option::from_option(ok.then(|| date(y, m, d)))
 }
 
-/// `String.toNat?` (`Slice.isNat` and its fold): decimal digits with single `_` separators
-/// between digits, of any size.
-fn to_nat(s: &[u8]) -> std::option::Option<Nat> {
-    let mut last_was_digit = false;
-    for &c in s {
-        if c == b'_' {
-            if !last_was_digit {
-                return None;
-            }
-            last_was_digit = false;
-        } else if c.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return None;
-        }
-    }
-    if !last_was_digit {
-        return None;
-    }
-    let digits = s.iter().filter(|&&c| c != b'_');
-    // In a `u64` while it fits, then as a `Nat`.
-    let mut small: u64 = 0;
-    let mut big: std::option::Option<Nat> = None;
-    let ten = nat(10);
-    for &c in digits {
-        let digit = u64::from(c - b'0');
-        big = match big {
-            Some(n) => Some(n.mul(&ten).add(&nat(digit))),
-            None => match small.checked_mul(10).and_then(|n| n.checked_add(digit)) {
-                Some(n) => {
-                    small = n;
-                    None
-                }
-                None => Some(nat(small).mul(&ten).add(&nat(digit))),
-            },
-        };
-    }
-    Some(big.unwrap_or_else(|| nat(small)))
-}
-
 /// `Lake.Date.ofString?`: three `-`-separated decimal numbers forming a valid date.
 #[lean_obj::lean_export("Lake.Date.ofString?")]
 pub fn of_string_q(t: LString) -> Option<Obj> {
-    let parts: Vec<&[u8]> = t.as_bytes().split(|&c| c == b'-').collect();
-    let [y, m, d] = parts.as_slice() else {
-        return Option::none();
-    };
-    match (to_nat(y), to_nat(m), to_nat(d)) {
-        (Some(y), Some(m), Some(d)) => of_valid_q(y, m, d),
+    let parts: Vec<_> = t.as_str().split('-').map(str_to_nat_q).collect();
+    match <[_; 3]>::try_from(parts).unwrap_or_default() {
+        [Some(y), Some(m), Some(d)] => of_valid_q(y, m, d),
         _ => Option::none(),
     }
 }
@@ -193,19 +151,6 @@ mod tests {
         assert!(
             valid(2026, 12, 31) && !valid(2026, 13, 1) && !valid(2026, 4, 31) && !valid(2026, 1, 0)
         );
-    }
-
-    #[test]
-    fn numbers_as_string_to_nat_reads_them() {
-        let small = |s: &[u8]| to_nat(s).map(|n| n.to_u64());
-        assert_eq!(small(b"2026"), Some(Some(2026)));
-        assert_eq!(small(b"1_000"), Some(Some(1000)));
-        assert_eq!(small(b"_1"), None);
-        assert_eq!(small(b"1_"), None);
-        assert_eq!(small(b"1__0"), None);
-        assert_eq!(small(b""), None);
-        assert_eq!(small(b"12a"), None);
-        assert_eq!(small(b"18446744073709551615"), Some(Some(u64::MAX)));
     }
 }
 

@@ -12,21 +12,21 @@ use super::*;
 /// `Int.Internal.Linear.Expr`
 #[derive(Clone, PartialEq, Eq, Debug)]
 enum IExpr {
-    Num(BigInt),
+    Num(Integer),
     Var(usize),
     Add(Box<IExpr>, Box<IExpr>),
     Sub(Box<IExpr>, Box<IExpr>),
     Neg(Box<IExpr>),
-    MulL(BigInt, Box<IExpr>),
-    MulR(Box<IExpr>, BigInt),
+    MulL(Integer, Box<IExpr>),
+    MulR(Box<IExpr>, Integer),
 }
 
 /// `Int.Internal.Linear.Poly`: `.add k₁ v₁ (… (.num c))` as its monomials in order and its
 /// constant.
 #[derive(Clone, PartialEq, Eq, Debug)]
 struct IPoly {
-    mons: Vec<(BigInt, usize)>,
-    c: BigInt,
+    mons: Vec<(Integer, usize)>,
+    c: Integer,
 }
 
 impl IExpr {
@@ -50,10 +50,10 @@ impl IExpr {
     /// `Expr.toPoly' e`: `go 1 e (.num 0)`, where `go coeff e` puts `e`'s monomials (times
     /// `coeff`) in front of a polynomial and adds its constants to the polynomial's.
     fn to_poly(&self) -> IPoly {
-        fn go(coeff: &BigInt, e: &IExpr, mut p: IPoly) -> IPoly {
+        fn go(coeff: &Integer, e: &IExpr, mut p: IPoly) -> IPoly {
             match e {
                 IExpr::Num(k) => {
-                    if k.sign() == num_bigint::Sign::NoSign {
+                    if k.is_zero() {
                         p
                     } else {
                         add_const(p, coeff * k)
@@ -72,7 +72,7 @@ impl IExpr {
                     go(coeff, a, p)
                 }
                 IExpr::MulL(k, a) | IExpr::MulR(a, k) => {
-                    if k.sign() == num_bigint::Sign::NoSign {
+                    if k.is_zero() {
                         p
                     } else {
                         go(&(coeff * k), a, p)
@@ -83,9 +83,9 @@ impl IExpr {
         }
         let empty = IPoly {
             mons: Vec::new(),
-            c: BigInt::ZERO,
+            c: Integer::ZERO,
         };
-        go(&BigInt::from(1u32), self, empty)
+        go(&Integer::ONE, self, empty)
     }
 
     /// `Expr.norm e`: `e.toPoly'.norm`.
@@ -95,14 +95,14 @@ impl IExpr {
 }
 
 /// `Poly.addConst p k`
-fn add_const(mut p: IPoly, k: BigInt) -> IPoly {
+fn add_const(mut p: IPoly, k: Integer) -> IPoly {
     p.c = k + &p.c;
     p
 }
 
 /// `Poly.insert k v p`: variables in decreasing order, coefficients of one variable fused, a
 /// monomial whose coefficient becomes zero dropped.
-fn poly_insert(k: BigInt, v: usize, p: IPoly) -> IPoly {
+fn poly_insert(k: Integer, v: usize, p: IPoly) -> IPoly {
     let mut mons = p.mons;
     let mut i = 0;
     loop {
@@ -117,7 +117,7 @@ fn poly_insert(k: BigInt, v: usize, p: IPoly) -> IPoly {
         }
         if v == v2 {
             let s = &k + &mons[i].0;
-            if s.sign() == num_bigint::Sign::NoSign {
+            if s.is_zero() {
                 mons.remove(i);
             } else {
                 mons[i].0 = s;
@@ -147,44 +147,44 @@ fn sub_norm(a: &IExpr, b: &IExpr) -> IPoly {
 }
 
 /// `cdiv a b`: `-((-a)/b)`.
-fn cdiv(a: &BigInt, b: &BigInt) -> BigInt {
-    -int_ediv_emod(-a.clone(), b.clone()).0
+fn cdiv(a: &Integer, b: &Integer) -> Integer {
+    -(-a.clone()).ediv_emod(b).0
 }
 
 /// `Poly.div k p`: the coefficients divided by `k` (`/`), the constant by `cdiv`.
-fn poly_div(k: &BigInt, p: &IPoly) -> IPoly {
+fn poly_div(k: &Integer, p: &IPoly) -> IPoly {
     IPoly {
         mons: p
             .mons
             .iter()
-            .map(|(k2, v)| (int_ediv_emod(k2.clone(), k.clone()).0, *v))
+            .map(|(k2, v)| (k2.ediv_emod(k).0, *v))
             .collect(),
         c: cdiv(&p.c, k),
     }
 }
 
 /// `Poly.gcdCoeffs p k` (`gcd a b := Int.ofNat (Int.gcd a b)`): `k` without monomials.
-fn poly_gcd_coeffs(p: &IPoly, k: &BigInt) -> BigInt {
+fn poly_gcd_coeffs(p: &IPoly, k: &Integer) -> Integer {
     let mut k = k.clone();
     for (k2, _) in &p.mons {
-        k = BigInt::from(slean_term::nat_gcd(k2.magnitude(), k.magnitude()));
+        k = k2.magnitude().gcd(k.magnitude()).into();
     }
     k
 }
 
 /// `Poly.gcdCoeffs' p`: `1` without monomials, else the gcd of the coefficients' absolute values,
 /// stopping at `1`.
-fn poly_gcd_coeffs_prime(p: &IPoly) -> BigUint {
+fn poly_gcd_coeffs_prime(p: &IPoly) -> Natural {
     let Some((k0, _)) = p.mons.first() else {
-        return BigUint::from(1u32);
+        return Natural::ONE;
     };
-    let one = BigUint::from(1u32);
+    let one = Natural::ONE;
     let mut k = k0.magnitude().clone();
     for (k2, _) in &p.mons[1..] {
         if k == one {
             return k;
         }
-        k = slean_term::nat_gcd(&k, k2.magnitude());
+        k = k.gcd(k2.magnitude());
     }
     k
 }
@@ -192,7 +192,7 @@ fn poly_gcd_coeffs_prime(p: &IPoly) -> BigUint {
 /// `Poly.toExpr p`: `x` for `1*x`, `k * x` otherwise, added left to right, the constant last
 /// unless it is zero.
 fn poly_to_iexpr(p: &IPoly) -> IExpr {
-    let one = BigInt::from(1u32);
+    let one = Integer::ONE;
     let mut acc: Option<IExpr> = None;
     for (k, x) in &p.mons {
         let m = if *k == one {
@@ -207,13 +207,9 @@ fn poly_to_iexpr(p: &IPoly) -> IExpr {
     }
     match acc {
         None => IExpr::Num(p.c.clone()),
-        Some(e) if p.c.sign() == num_bigint::Sign::NoSign => e,
+        Some(e) if p.c.is_zero() => e,
         Some(e) => IExpr::Add(e.bx(), IExpr::Num(p.c.clone()).bx()),
     }
-}
-
-fn is_zero(k: &BigInt) -> bool {
-    k.sign() == num_bigint::Sign::NoSign
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -230,7 +226,7 @@ fn iexpr_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &IExpr) -> ExprId {
         }
         IExpr::Var(i) => {
             let f = mk_const(chk, "Int.Internal.Linear.Expr.var", &[]);
-            let a = mk_nat_lit(chk, &BigUint::from(*i));
+            let a = mk_nat_lit(chk, &Natural::from(*i));
             chk.st.mk_app(f, a)
         }
         IExpr::Neg(a) => {
@@ -272,7 +268,7 @@ fn ipoly_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, p: &IPoly) -> ExprId {
     let add = mk_const(chk, "Int.Internal.Linear.Poly.add", &[]);
     for (k, v) in p.mons.iter().rev() {
         let k = int_to_expr(chk, k);
-        let v = mk_nat_lit(chk, &BigUint::from(*v));
+        let v = mk_nat_lit(chk, &Natural::from(*v));
         acc = chk.st.mk_apps(add, &[k, v, acc]);
     }
     acc
@@ -366,7 +362,7 @@ fn iexpr_denote<C: ArenaCtx>(chk: &mut Checker<'_, C>, atoms: &[ExprId], e: &IEx
 /// `Poly.denoteExpr (atoms[·]!) p`: `x` for `1*x`, `k * x` otherwise, added left to right, the
 /// constant last unless it is zero.
 fn ipoly_denote<C: ArenaCtx>(chk: &mut Checker<'_, C>, atoms: &[ExprId], p: &IPoly) -> ExprId {
-    let one = BigInt::from(1u32);
+    let one = Integer::ONE;
     let mut acc: Option<ExprId> = None;
     for (k, x) in &p.mons {
         let m = if *k == one {
@@ -382,7 +378,7 @@ fn ipoly_denote<C: ArenaCtx>(chk: &mut Checker<'_, C>, atoms: &[ExprId], p: &IPo
     }
     match acc {
         None => int_to_expr(chk, &p.c),
-        Some(r) if is_zero(&p.c) => r,
+        Some(r) if p.c.is_zero() => r,
         Some(r) => {
             let c = int_to_expr(chk, &p.c);
             mk_int_bin(chk, "add", r, c)
@@ -559,7 +555,7 @@ fn le_cnstr<C: ArithHost>(
     e: ExprId,
 ) -> R<Option<(IExpr, IExpr, Vec<ExprId>)>> {
     let mut st = Atoms::default();
-    let one = || IExpr::Num(BigInt::from(1u32));
+    let one = || IExpr::Num(Integer::ONE);
     let pair = if let Some(a) = match_app(chk, e, "Int.le", 2, true) {
         let l = to_linear_expr(chk, &mut st, a[0])?;
         let r = to_linear_expr(chk, &mut st, a[1])?;
@@ -611,7 +607,7 @@ fn le_cnstr<C: ArithHost>(
 fn dvd_cnstr<C: ArithHost>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
-) -> R<Option<(BigInt, IExpr, Vec<ExprId>)>> {
+) -> R<Option<(Integer, IExpr, Vec<ExprId>)>> {
     let mut st = Atoms::default();
     let Some(a) = match_app(chk, e, "Dvd.dvd", 4, true) else {
         return Ok(None);
@@ -672,7 +668,7 @@ pub(super) fn simp_eq<C: ArithHost>(
     let p = sub_norm(&a, &b);
     let ae = iexpr_to_expr(chk, &a);
     let be = iexpr_to_expr(chk, &b);
-    if p.mons.is_empty() && !is_zero(&p.c) {
+    if p.mons.is_empty() && !p.c.is_zero() {
         let r = mk_const(chk, "False", &[]);
         let h = linear_thm(chk, "Int.Internal.Linear.eq_eq_false", &atoms, &[ae, be]);
         return Ok(Some(answer(chk, e, r, h)));
@@ -682,19 +678,19 @@ pub(super) fn simp_eq<C: ArithHost>(
         let h = linear_thm(chk, "Int.Internal.Linear.eq_eq_true", &atoms, &[ae, be]);
         return Ok(Some(answer(chk, e, r, h)));
     }
-    if poly_to_iexpr(&p) == a && b == IExpr::Num(BigInt::ZERO) {
+    if poly_to_iexpr(&p) == a && b == IExpr::Num(Integer::ZERO) {
         return Ok(None);
     }
-    let one = BigInt::from(1u32);
+    let one = Integer::ONE;
     // `.add 1 x (.add (-1) y (.num 0))`
-    if p.mons.len() == 2 && p.mons[0].0 == one && p.mons[1].0 == -one.clone() && is_zero(&p.c) {
+    if p.mons.len() == 2 && p.mons[0].0 == one && p.mons[1].0 == -one.clone() && p.c.is_zero() {
         let (x, y) = (p.mons[0].1, p.mons[1].1);
         let r = mk_int_eq(chk, atoms[x], atoms[y]);
         if crate::defeq::eqv(chk, r, e) {
             return Ok(None);
         }
-        let xe = mk_nat_lit(chk, &BigUint::from(x));
-        let ye = mk_nat_lit(chk, &BigUint::from(y));
+        let xe = mk_nat_lit(chk, &Natural::from(x));
+        let ye = mk_nat_lit(chk, &Natural::from(y));
         let h = linear_thm(
             chk,
             "Int.Internal.Linear.norm_eq_var",
@@ -712,7 +708,7 @@ pub(super) fn simp_eq<C: ArithHost>(
         if crate::defeq::eqv(chk, r, e) {
             return Ok(None);
         }
-        let xe = mk_nat_lit(chk, &BigUint::from(x));
+        let xe = mk_nat_lit(chk, &Natural::from(x));
         let nke = int_to_expr(chk, &nk);
         let h = linear_thm(
             chk,
@@ -723,16 +719,16 @@ pub(super) fn simp_eq<C: ArithHost>(
         return Ok(Some(answer(chk, e, r, h)));
     }
     let k = poly_gcd_coeffs_prime(&p);
-    let zero = int_to_expr(chk, &BigInt::ZERO);
-    if k == BigUint::from(1u32) {
+    let zero = int_to_expr(chk, &Integer::ZERO);
+    if k == Natural::ONE {
         let dp = ipoly_denote(chk, &atoms, &p);
         let r = mk_int_eq(chk, dp, zero);
         let pe = ipoly_to_expr(chk, &p);
         let h = linear_thm(chk, "Int.Internal.Linear.norm_eq", &atoms, &[ae, be, pe]);
         return Ok(Some(answer(chk, e, r, h)));
     }
-    let ki = BigInt::from(k);
-    if is_zero(&int_ediv_emod(p.c.clone(), ki.clone()).1) {
+    let ki = Integer::from(k);
+    if p.c.ediv_emod(&ki).1.is_zero() {
         let p = poly_div(&ki, &p);
         let dp = ipoly_denote(chk, &atoms, &p);
         let r = mk_int_eq(chk, dp, zero);
@@ -776,7 +772,7 @@ fn simp_le<C: ArithHost>(
     let p = sub_norm(&a, &b);
     let ae = iexpr_to_expr(chk, &a);
     let be = iexpr_to_expr(chk, &b);
-    if p.mons.is_empty() && p.c.sign() == num_bigint::Sign::Plus {
+    if p.mons.is_empty() && p.c > Integer::ZERO {
         let r = mk_const(chk, "False", &[]);
         let h = linear_thm(chk, "Int.Internal.Linear.le_eq_false", &atoms, &[ae, be]);
         return Ok(Some(answer(chk, e, r, h)));
@@ -786,20 +782,20 @@ fn simp_le<C: ArithHost>(
         let h = linear_thm(chk, "Int.Internal.Linear.le_eq_true", &atoms, &[ae, be]);
         return Ok(Some(answer(chk, e, r, h)));
     }
-    if check && poly_to_iexpr(&p) == a && b == IExpr::Num(BigInt::ZERO) {
+    if check && poly_to_iexpr(&p) == a && b == IExpr::Num(Integer::ZERO) {
         return Ok(None);
     }
     let k = poly_gcd_coeffs_prime(&p);
-    let zero = int_to_expr(chk, &BigInt::ZERO);
-    if k == BigUint::from(1u32) {
+    let zero = int_to_expr(chk, &Integer::ZERO);
+    if k == Natural::ONE {
         let dp = ipoly_denote(chk, &atoms, &p);
         let r = mk_int_le(chk, dp, zero);
         let pe = ipoly_to_expr(chk, &p);
         let h = linear_thm(chk, "Int.Internal.Linear.norm_le", &atoms, &[ae, be, pe]);
         return Ok(Some(answer(chk, e, r, h)));
     }
-    let ki = BigInt::from(k);
-    let tight = !is_zero(&int_ediv_emod(p.c.clone(), ki.clone()).1);
+    let ki = Integer::from(k);
+    let tight = !p.c.ediv_emod(&ki).1.is_zero();
     let p = poly_div(&ki, &p);
     let dp = ipoly_denote(chk, &atoms, &p);
     let r = mk_int_le(chk, dp, zero);
@@ -826,7 +822,7 @@ pub(super) fn simp_rel<C: ArithHost>(
     let ExprView::App(_, arg) = chk.st.expr_view(e) else {
         unreachable!("`Not p`")
     };
-    let one = int_to_expr(chk, &BigInt::from(1u32));
+    let one = int_to_expr(chk, &Integer::ONE);
     let mut new: Option<(ExprId, ExprId)> = None;
     for (rel, thm) in [
         ("LE.le", "Int.not_le_eq"),
@@ -880,7 +876,7 @@ pub(super) fn simp_dvd<C: ArithHost>(
     let Some((d, ex, atoms)) = dvd_cnstr(chk, e)? else {
         return Ok(None);
     };
-    if is_zero(&d) {
+    if d.is_zero() {
         return Ok(None);
     }
     let de = int_to_expr(chk, &d);
@@ -889,9 +885,9 @@ pub(super) fn simp_dvd<C: ArithHost>(
     let p = ex.norm();
     let g = poly_gcd_coeffs(&p, &d);
     let exe = iexpr_to_expr(chk, &ex);
-    if is_zero(&int_ediv_emod(p.c.clone(), g.clone()).1) {
+    if p.c.ediv_emod(&g).1.is_zero() {
         let p = poly_div(&g, &p);
-        let d2 = int_ediv_emod(d.clone(), g.clone()).0;
+        let d2 = d.ediv_emod(&g).0;
         if ex == poly_to_iexpr(&p) {
             return Ok(None);
         }
@@ -900,7 +896,7 @@ pub(super) fn simp_dvd<C: ArithHost>(
         let rhs = mk_int_dvd(chk, d2e, dp);
         let pe = ipoly_to_expr(chk, &p);
         let de = int_to_expr(chk, &d);
-        let h = if g == BigInt::from(1u32) {
+        let h = if g == Integer::ONE {
             linear_thm(chk, "Int.Internal.Linear.norm_dvd", &atoms, &[de, exe, pe])
         } else {
             let d2e = int_to_expr(chk, &d2);

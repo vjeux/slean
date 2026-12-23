@@ -116,10 +116,8 @@ impl View for FileObj<'_> {
         self.img.str(self.ptr).is_ok_and(|x| x == s)
     }
     fn mpz_limbs(self) -> Result<Vec<u64>> {
-        match self.img.nat(self.ptr).map_err(olean_err)? {
-            slean_olean::Nat::Small(n) => Ok(vec![n]),
-            slean_olean::Nat::Big(limbs) => Ok(limbs.to_vec()),
-        }
+        let n = self.img.nat(self.ptr).map_err(olean_err)?;
+        Ok(n.limbs().to_vec())
     }
     fn array(self) -> Result<Vec<Self>> {
         let it = self.img.array(self.ptr).map_err(olean_err)?;

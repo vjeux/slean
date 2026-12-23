@@ -2660,7 +2660,10 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
                         );
                         n
                     }
-                    LeanMPZ => crate::nat::alloc_mpz(&crate::nat::mpz_value(src)),
+                    LeanMPZ => crate::nat::alloc_mpz(
+                        crate::nat::mpz_is_neg(src),
+                        crate::nat::mpz_limbs(src),
+                    ),
                     LeanClosure => {
                         let num_fixed = lean_closure_num_fixed(src) as usize;
                         // the code is shared; only the captured values are copied

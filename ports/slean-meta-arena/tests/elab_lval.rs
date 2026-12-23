@@ -2,7 +2,7 @@
 //! host whose environment lookups (`ArenaCtx::lval_target`) name a structure's field and a
 //! method of its namespace.
 
-use slean_kernel::R;
+use slean_meta_arena::R;
 use slean_meta_arena::ctx::ReduceCtx;
 use slean_meta_arena::elab::{ElabTerm, InfoKind, elab_term};
 use slean_meta_arena::elab_lval::{LValKey, LValLookup, LValSel, LValTarget};

@@ -9,16 +9,17 @@
 use std::ops::Deref;
 use std::rc::Rc;
 
-use num_bigint::BigUint;
-use num_traits::Zero;
 use rustc_hash::FxHashMap;
+use slean_base::number::Natural;
 use slean_term::decl::*;
 use slean_term::*;
 
 use crate::ctx::{FOREIGN_FVAR, ReduceCtx, UnkeyedReads};
+use crate::decline;
+use crate::error::R;
 use slean_kernel::builtins::STRING_EXPANSION;
 use slean_kernel::env::Env;
-use slean_kernel::error::*;
+use slean_kernel::error::LocalDecl;
 use slean_kernel::expr::*;
 use slean_kernel::level::LevelOps;
 use slean_kernel::names::Names;
@@ -1557,7 +1558,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if v.is_zero() {
             return self.e.nat_zero;
         }
-        let p = self.st.mk_nat_lit(&(v - 1u32));
+        let p = self.st.mk_nat_lit(&(v - Natural::ONE));
         self.st.mk_app(self.e.nat_succ, p)
     }
 
@@ -1680,9 +1681,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     // -----------------------------------------------------------------------------
 
     /// The value of a natural number literal.
-    pub fn nat_value(&self, e: ExprId) -> Option<BigUint> {
+    pub fn nat_value(&self, e: ExprId) -> Option<Natural> {
         match self.view(e) {
-            ExprView::Nat(slean_term::NatValue::Small(v)) => Some(BigUint::from(v)),
+            ExprView::Nat(slean_term::NatValue::Small(v)) => Some(Natural::from(v)),
             ExprView::Nat(slean_term::NatValue::Big(n)) => Some(self.st.nat(n).clone()),
             _ => None,
         }

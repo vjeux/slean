@@ -3,11 +3,11 @@
 //! numerals, with the structural `Nat` instance tests of `NatInstTesters.lean`.
 
 use crate::Checker;
+use crate::R;
 use crate::defeq::{LB, is_expr_def_eq_aux};
 use crate::terms::name;
 use crate::{ArenaCtx, Transparency, inst};
-use num_bigint::BigUint;
-use slean_kernel::R;
+use slean_base::number::Natural;
 use slean_term::{ExprId, ExprView, LevelView, NameId, NatValue, Terms as _, TermsMut as _};
 
 /// `e.consumeMData` (reads 16-byte `ExprNode` directly, zero cold-table access).
@@ -166,13 +166,13 @@ pub(crate) fn is_inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &str, i: Exp
 }
 
 /// `evalNat e` (structural instance tests).
-pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<BigUint> {
+pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<Natural> {
     let e = consume_mdata(chk, e);
     match chk.st.expr_view(e) {
-        ExprView::Nat(NatValue::Small(n)) => return Some(BigUint::from(n)),
+        ExprView::Nat(NatValue::Small(n)) => return Some(Natural::from(n)),
         ExprView::Nat(NatValue::Big(n)) => return Some(chk.st.nat(n).clone()),
         ExprView::Const(c, _) => {
-            return (c == name(chk, "Nat.zero")).then(|| BigUint::from(0u32));
+            return (c == name(chk, "Nat.zero")).then(|| Natural::ZERO);
         }
         ExprView::App(..) | ExprView::MVar(_) => {}
         _ => return None,
@@ -184,22 +184,16 @@ pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Opti
     let bin = |chk: &mut Checker<'_, C>,
                x: ExprId,
                y: ExprId,
-               op: fn(BigUint, BigUint) -> Option<BigUint>| {
+               op: fn(Natural, Natural) -> Option<Natural>| {
         let x = eval_nat(chk, x)?;
         let y = eval_nat(chk, y)?;
         op(x, y)
     };
-    let add = |x: BigUint, y: BigUint| Some(x + y);
-    let sub = |x: BigUint, y: BigUint| Some(if x >= y { x - y } else { BigUint::from(0u32) });
-    let mul = |x: BigUint, y: BigUint| Some(x * y);
-    let div = |x: BigUint, y: BigUint| {
-        Some(if y == BigUint::from(0u32) {
-            BigUint::from(0u32)
-        } else {
-            x / y
-        })
-    };
-    let rem = |x: BigUint, y: BigUint| Some(if y == BigUint::from(0u32) { x } else { x % y });
+    let add = |x: Natural, y: Natural| Some(x + y);
+    let sub = |x: Natural, y: Natural| Some(x - y);
+    let mul = |x: Natural, y: Natural| Some(x * y);
+    let div = |x: Natural, y: Natural| Some(x / y);
+    let rem = |x: Natural, y: Natural| Some(x % y);
     let pow = |chk: &mut Checker<'_, C>, b: ExprId, n: ExprId| {
         let n = eval_nat(chk, n)?;
         // `guard (← checkExponent n)`: past `exponentiation.threshold`, a warning and no value.
@@ -215,7 +209,7 @@ pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Opti
             }
             eval_nat(chk, a[1])
         }
-        ("Nat.succ", 1) => Some(eval_nat(chk, a[0])? + 1u32),
+        ("Nat.succ", 1) => Some(eval_nat(chk, a[0])? + Natural::ONE),
         ("Nat.add", 2) => bin(chk, a[0], a[1], add),
         ("Add.add", 4) if is_inst(chk, "Add", a[1]) => bin(chk, a[2], a[3], add),
         ("HAdd.hAdd", 6) if is_inst(chk, "HAdd", a[3]) => bin(chk, a[4], a[5], add),
@@ -282,7 +276,7 @@ pub(crate) fn mk_inst_hadd(chk: &mut Checker<'_, impl ArenaCtx>) -> ExprId {
 }
 
 /// `mkNatLit n`: `OfNat.ofNat Nat n (instOfNatNat n)`.
-pub(crate) fn mk_nat_lit(chk: &mut Checker<'_, impl ArenaCtx>, v: &BigUint) -> ExprId {
+pub(crate) fn mk_nat_lit(chk: &mut Checker<'_, impl ArenaCtx>, v: &Natural) -> ExprId {
     let r = chk.st.mk_nat_lit(v);
     let ofnat = name(chk, "OfNat.ofNat");
     let ls = zero_levels(chk, 1);
@@ -309,7 +303,7 @@ pub(crate) fn mk_nat_add(chk: &mut Checker<'_, impl ArenaCtx>, a: ExprId, b: Exp
 pub(crate) fn is_offset<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
-) -> R<Option<(ExprId, BigUint)>> {
+) -> R<Option<(ExprId, Natural)>> {
     let e0 = matched(chk, e);
     let Some(s) = nat_head(chk, e0) else {
         return Ok(None);
@@ -320,7 +314,7 @@ pub(crate) fn is_offset<C: ArenaCtx>(
     let Some((_, a)) = const_app(chk, e0) else {
         return Ok(None);
     };
-    let add = |chk: &mut Checker<'_, C>, x: ExprId, y: ExprId| -> R<Option<(ExprId, BigUint)>> {
+    let add = |chk: &mut Checker<'_, C>, x: ExprId, y: ExprId| -> R<Option<(ExprId, Natural)>> {
         let Some(v) = eval_nat(chk, y) else {
             return Ok(None);
         };
@@ -330,7 +324,7 @@ pub(crate) fn is_offset<C: ArenaCtx>(
     match (s, a.len()) {
         ("Nat.succ", 1) => {
             let (s, k) = get_offset(chk, a[0])?;
-            Ok(Some((s, k + 1u32)))
+            Ok(Some((s, k + Natural::ONE)))
         }
         ("Nat.add", 2) => add(chk, a[0], a[1]),
         ("Add.add", 4) => {
@@ -352,15 +346,15 @@ pub(crate) fn is_offset<C: ArenaCtx>(
 }
 
 /// `getOffset e`
-fn get_offset<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<(ExprId, BigUint)> {
-    Ok(is_offset(chk, e)?.unwrap_or((e, BigUint::from(0u32))))
+fn get_offset<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<(ExprId, Natural)> {
+    Ok(is_offset(chk, e)?.unwrap_or((e, Natural::ZERO)))
 }
 
 /// `mkOffset e k`
-fn mk_offset<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, k: BigUint) -> R<ExprId> {
-    Ok(if k == BigUint::from(0u32) {
+fn mk_offset<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, k: Natural) -> R<ExprId> {
+    Ok(if k == Natural::ZERO {
         e
-    } else if eval_nat(chk, e).is_some_and(|v| v == BigUint::from(0u32)) {
+    } else if eval_nat(chk, e).is_some_and(|v| v == Natural::ZERO) {
         mk_nat_lit(chk, &k)
     } else {
         let lit = mk_nat_lit(chk, &k);
@@ -375,11 +369,11 @@ pub fn cleanup_nat_offset_major<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId
     let Some((a, k)) = is_offset(chk, e)? else {
         return Ok(e);
     };
-    if k == BigUint::from(0u32) {
+    if k == Natural::ZERO {
         return Ok(a);
     }
-    let pred = k - 1u32;
-    let a = if pred == BigUint::from(0u32) {
+    let pred = k - Natural::ONE;
+    let a = if pred == Natural::ZERO {
         a
     } else {
         let lit = mk_nat_lit(chk, &pred);
@@ -489,7 +483,7 @@ pub(crate) fn is_def_eq_offset<C: ArenaCtx>(
 
 /// `withNatValue a k`'s value: `a` instantiated, without free variables or metavariables, its
 /// `whnf` `Nat.zero` or a literal.
-fn with_nat_value<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId) -> R<Option<BigUint>> {
+fn with_nat_value<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId) -> R<Option<Natural>> {
     if !chk.st.expr(a).has_expr_mvar() && chk.st.expr(a).has_fvar() {
         return Ok(None);
     }
@@ -499,8 +493,8 @@ fn with_nat_value<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId) -> R<Option<
     }
     let a = chk.whnf(a)?;
     Ok(match chk.st.expr_view(a) {
-        ExprView::Const(c, _) if c == name(chk, "Nat.zero") => Some(BigUint::from(0u32)),
-        ExprView::Nat(NatValue::Small(n)) => Some(BigUint::from(n)),
+        ExprView::Const(c, _) if c == name(chk, "Nat.zero") => Some(Natural::ZERO),
+        ExprView::Nat(NatValue::Small(n)) => Some(Natural::from(n)),
         ExprView::Nat(NatValue::Big(n)) => Some(chk.st.nat(n).clone()),
         _ => None,
     })
@@ -521,7 +515,7 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
         let Some(a) = with_nat_value(chk, args[0])? else {
             return Ok(None);
         };
-        let r = a + BigUint::from(1u32);
+        let r = a + Natural::ONE;
         return Ok(Some(chk.st.mk_nat_lit(&r)));
     }
     if args.len() != 2 {
@@ -552,39 +546,17 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
     let Some(b) = with_nat_value(chk, args[1])? else {
         return Ok(None);
     };
-    let zero = BigUint::from(0u32);
     let bool_lit = |chk: &mut Checker<'_, C>, v: bool| {
         let n = name(chk, if v { "Bool.true" } else { "Bool.false" });
         let ls = chk.st.intern_levels(&[]);
         chk.st.mk_const(n, ls)
     };
-    let small = |b: &BigUint| -> Option<usize> {
-        u64::try_from(b).ok().and_then(|v| usize::try_from(v).ok())
-    };
     let r = match op {
         "Nat.add" => a + b,
-        "Nat.sub" => {
-            if a >= b {
-                a - b
-            } else {
-                zero
-            }
-        }
-        "Nat.mul" => slean_term::nat_mul(&a, &b),
-        "Nat.div" => {
-            if b == zero {
-                zero
-            } else {
-                a / b
-            }
-        }
-        "Nat.mod" => {
-            if b == zero {
-                a
-            } else {
-                a % b
-            }
-        }
+        "Nat.sub" => a - b,
+        "Nat.mul" => a * b,
+        "Nat.div" => a / b,
+        "Nat.mod" => a % b,
         "Nat.pow" => {
             // `guard (← checkExponent b)`
             if !C::check_exponent(chk, &b, true) {
@@ -592,17 +564,14 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
             }
             C::nat_pow(&a, &b)
         }
-        "Nat.gcd" => slean_term::nat_gcd(&a, &b),
+        "Nat.gcd" => a.gcd(&b),
         "Nat.beq" => return Ok(Some(bool_lit(chk, a == b))),
         "Nat.ble" => return Ok(Some(bool_lit(chk, a <= b))),
         "Nat.land" => a & b,
         "Nat.lor" => a | b,
         "Nat.xor" => a ^ b,
         "Nat.shiftLeft" => C::nat_shift_left(&a, &b),
-        "Nat.shiftRight" => match small(&b) {
-            Some(k) => a >> k,
-            None => zero,
-        },
+        "Nat.shiftRight" => b.to_usize().map_or(Natural::ZERO, |k| &a >> k),
         _ => return Ok(None),
     };
     Ok(Some(chk.st.mk_nat_lit(&r)))

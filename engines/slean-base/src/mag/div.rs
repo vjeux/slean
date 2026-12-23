@@ -1,6 +1,6 @@
 //! Subquadratic division of magnitudes (little-endian `u64` limbs without leading zeros):
 //! Burnikel and Ziegler's recursive division (C. Burnikel and J. Ziegler, "Fast Recursive
-//! Division", MPI-I-98-1-022, 1998) over the Karatsuba multiplication of [`mul_mag`]. Lean's
+//! Division", MPI-I-98-1-022, 1998) over the multiplication of [`mul_mag`]. Lean's
 //! runtime divides big numbers with GMP's `mpz_tdiv_qr`, which is subquadratic too; quotients and
 //! remainders are the same for every input (spec 010 FR2).
 //!
@@ -11,7 +11,7 @@
 //!   quotient's, is the quotient or one above it; one multiplication by the whole divisor decides.
 //!
 //! Schoolbook division (Knuth's algorithm D, `divrem_school`) takes `n · (m − n)` limb products for
-//! an `m`-limb dividend and an `n`-limb divisor; these take a few Karatsuba multiplications of the
+//! an `m`-limb dividend and an `n`-limb divisor; these take a few multiplications of the
 //! quotient's size. lean4's tests/elab/lean_nat_gcd.lean divides a 25k-limb number by a 16.8k-limb
 //! one.
 
@@ -22,7 +22,7 @@ use core::cmp::Ordering as Ord;
 
 /// Divisors and quotients below this many limbs divide by Knuth's algorithm D, which is faster at
 /// those sizes; it is also the recursion's base case.
-const BZ_THRESHOLD: usize = 96;
+pub(super) const BZ_THRESHOLD: usize = 56;
 
 /// Whether [`divrem_large`] divides an `m`-limb dividend by an `n`-limb divisor (`m ≥ n`).
 pub(super) fn subquadratic(m: usize, n: usize) -> bool {
@@ -225,8 +225,8 @@ mod tests {
     #[test]
     fn recursive_division_matches_schoolbook() {
         let mut rng = Rng(0x243f6a8885a308d3);
-        for &n in &[64, 95, 96, 97, 128, 191, 192, 193, 300, 513] {
-            for &extra in &[0, 1, 94, 95, 96, 97, 100, 255, 256, 600] {
+        for &n in &[55, 56, 57, 64, 111, 112, 113, 128, 192, 193, 300, 513] {
+            for &extra in &[0, 1, 54, 55, 56, 57, 100, 255, 256, 600] {
                 for _ in 0..3 {
                     let b = rng.mag(n);
                     let a = rng.mag(n + extra);
@@ -250,6 +250,7 @@ mod tests {
         let mut rng = Rng(0x13198a2e03707344);
         let mut cases: Vec<(Vec<u64>, Vec<u64>, Vec<u64>)> = Vec::new();
         for &(qn, n) in &[
+            (56, 56),
             (96, 96),
             (97, 191),
             (700, 900),

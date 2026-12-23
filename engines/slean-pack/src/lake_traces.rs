@@ -481,30 +481,16 @@ struct Packs {
     own: HashMap<PathBuf, Own>,
 }
 
-/// The build directory of a record's path (`…/.lake/build/…`), its package's name (the directory
-/// holding `.lake`), and its path in the build directory (`/`-separated).
+/// The build directory of a record's path, its package's name and its path in the build directory
+/// ([`slean_base::layout::in_build`]).
 fn split(path: &Path) -> Option<(PathBuf, String, String)> {
     split_if(path, is_record_path)
 }
 
 /// [`split`] for a file of the build directory that `accept` takes (by its path there).
-/// Handles Unix `/`, Windows `\`, and mixed separators alike.
 pub(crate) fn split_if(path: &Path, accept: fn(&str) -> bool) -> Option<(PathBuf, String, String)> {
-    let s = path.to_str()?;
-    let norm: std::borrow::Cow<'_, str> = if s.contains('\\') {
-        std::borrow::Cow::Owned(s.replace('\\', "/"))
-    } else {
-        std::borrow::Cow::Borrowed(s)
-    };
-    const MARKER: &str = "/.lake/build/";
-    let at = norm.rfind(MARKER)?;
-    let rel = norm[at + MARKER.len()..].to_string();
-    if !accept(&rel) {
-        return None;
-    }
-    let pkg_dir = &norm[..at];
-    let pkg = pkg_dir.rsplit('/').next()?.to_string();
-    Some((PathBuf::from(&s[..at + MARKER.len() - 1]), pkg, rel))
+    let found = slean_base::layout::in_build(path)?;
+    accept(&found.file).then_some((found.build, found.package, found.file))
 }
 
 /// The module that `rel` is a file of, or Lake's record of one (`lib/lean/A/B.trace`, `ir/A/B.c.hash`: `A/B`).

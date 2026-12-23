@@ -1,7 +1,7 @@
 //! The kernel's resource limits: the numerals it computes (`LEAN_NAT_MAX_SIZE`, Lean's
 //! `src/kernel/type_checker.cpp`) and the stack its threads get.
 
-use num_bigint::BigUint;
+use slean_base::number::Natural;
 
 /// Upper bound on the bytes of numerals the kernel computes: Lean's `LEAN_NAT_MAX_SIZE`, read once
 /// ([`read_nat_size`]).
@@ -71,14 +71,14 @@ pub const POW_TOO_BIG: &str = "the kernel refused to evaluate `Nat.pow` because 
 
 /// The bytes Lean counts for a numeral (`lean_nat_size_in_bytes`): eight per 64-bit limb, eight
 /// for a small one.
-pub fn nat_bytes(v: &BigUint) -> usize {
-    (v.bits() as usize).div_ceil(64).max(1) * 8
+pub fn nat_bytes(v: &Natural) -> usize {
+    v.limbs().len().max(1) * 8
 }
 
 #[cfg(test)]
 mod nat_size_tests {
     use super::nat_bytes;
-    use num_bigint::BigUint;
+    use slean_base::number::Natural;
 
     /// spec 014 FR15: numerals are measured as Lean measures them (`lean_nat_size_in_bytes`: eight
     /// bytes per 64-bit limb, eight for a small one), so `LEAN_NAT_MAX_SIZE` refuses the numerals
@@ -86,12 +86,12 @@ mod nat_size_tests {
     /// is not).
     #[test]
     fn numerals_are_measured_as_lean_measures_them() {
-        assert_eq!(nat_bytes(&BigUint::from(0u32)), 8);
-        assert_eq!(nat_bytes(&BigUint::from(u64::MAX)), 8);
-        assert_eq!(nat_bytes(&(BigUint::from(1u32) << 64)), 16);
-        assert_eq!(nat_bytes(&((BigUint::from(1u32) << 128) - 1u32)), 16);
-        assert_eq!(nat_bytes(&(BigUint::from(1u32) << 128)), 24);
-        assert_eq!(nat_bytes(&BigUint::from(u64::MAX)), super::WORD_NAT_BYTES);
+        assert_eq!(nat_bytes(&Natural::ZERO), 8);
+        assert_eq!(nat_bytes(&Natural::from(u64::MAX)), 8);
+        assert_eq!(nat_bytes(&(&Natural::ONE << 64)), 16);
+        assert_eq!(nat_bytes(&((&Natural::ONE << 128) - Natural::ONE)), 16);
+        assert_eq!(nat_bytes(&(&Natural::ONE << 128)), 24);
+        assert_eq!(nat_bytes(&Natural::from(u64::MAX)), super::WORD_NAT_BYTES);
     }
 
     /// spec 014 FR31: `LEAN_NAT_MAX_SIZE` is read as Lean's `read_nat_size_env` reads it

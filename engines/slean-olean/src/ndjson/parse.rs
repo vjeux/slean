@@ -254,6 +254,11 @@ impl Arenas {
     pub fn nums(&self, s: NumSpan) -> &[u64] {
         &self.nums[s.start as usize..(s.start + s.len) as usize]
     }
+
+    #[inline]
+    pub fn nums_mut(&mut self, s: NumSpan) -> &mut [u64] {
+        &mut self.nums[s.start as usize..(s.start + s.len) as usize]
+    }
 }
 
 enum Body {

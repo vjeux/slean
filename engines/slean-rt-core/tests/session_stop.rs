@@ -329,6 +329,73 @@ fn closure(f: fn()) -> *mut slean_rt_core::lean::lean_object {
     }
 }
 
+/// spec 044 FR10: threads that fail at the same time say it once: two of one session, which ends as the first does, and
+/// eight of a process without one. Where the first can't say it, as nobody reads its standard error, the session ends all
+/// the same.
+#[test]
+fn failures_at_the_same_time_are_said_once() {
+    let test = "failures_at_the_same_time_are_said_once";
+    let Some(how) = case() else {
+        let out = child(test, "a session's");
+        assert!(
+            out.contains("all well") && out.ends_with("exit status: 0"),
+            "{out}"
+        );
+        for _ in 0..40 {
+            let out = child(test, "a process's");
+            assert_eq!(out.matches("INTERNAL PANIC: boom").count(), 1, "{out}");
+            assert!(out.ends_with("exit status: 1"), "{out}");
+        }
+        return;
+    };
+    start();
+    static TOGETHER: std::sync::Barrier = std::sync::Barrier::new(2);
+    fn one() {
+        TOGETHER.wait();
+        fail("internal")
+    }
+    if how == "a process's" {
+        let all = [(); 8].map(|()| std::thread::spawn(one));
+        for t in all {
+            t.join().unwrap();
+        }
+    }
+    let both = |session: &Arc<Session>| {
+        let r = run_apart(session, || {
+            // SAFETY: an owned closure at the default priority, for a task that nobody waits for.
+            unsafe { slean_rt_core::task::lean_task_spawn_core(closure(one), 0, false) };
+            one()
+        });
+        r.unwrap()
+    };
+    for round in 0..200 {
+        let mut c = captured();
+        assert_eq!(
+            both(&c.session),
+            Err(Ended::Stopped(Stop::Exit(1))),
+            "{round}"
+        );
+        assert_eq!(text(&mut c.err), "INTERNAL PANIC: boom\n", "{round}");
+    }
+    #[cfg(unix)]
+    {
+        use std::os::fd::AsRawFd as _;
+        let (_unread, full) = std::io::pipe().unwrap();
+        // SAFETY: the pipe's own descriptor, and a buffer of its length.
+        unsafe {
+            let fd = full.as_raw_fd();
+            let flags = libc::fcntl(fd, libc::F_GETFL);
+            libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK);
+            while libc::write(fd, [0u8; 64].as_ptr().cast(), 64) > 0 {}
+            libc::fcntl(fd, libc::F_SETFL, flags);
+        }
+        let session = Session::new();
+        session.capture(2, full.into()).unwrap();
+        assert_eq!(both(&session), Err(Ended::Stopped(Stop::Exit(1))));
+    }
+    end();
+}
+
 /// Whoever waits for what a session makes is told when the session is stopped, before its end is known; a
 /// session that ends otherwise tells nobody.
 #[test]

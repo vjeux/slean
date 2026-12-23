@@ -42,5 +42,5 @@ pub mod writer;
 
 pub use error::{Error, Result};
 pub use header::Header;
-pub use image::{Image, Int, Nat, Obj, Part, Ptr};
+pub use image::{Image, Obj, Part, Ptr};
 pub use module::{Import, ModuleData};

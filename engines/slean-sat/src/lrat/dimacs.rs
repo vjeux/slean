@@ -1,6 +1,9 @@
 //! `Std.Sat.CNF.dimacs`'s text written into bytes (spec 028 FR7): the problem `runExternal` gives
 //! the solver.
 
+use slean_base::mag::{add_mag, cmp_mag, to_decimal};
+use std::cmp::Ordering;
+
 /// `Std.Sat.CNF.dimacs cnf` (src/Std/Sat/CNF/Dimacs.lean, Copyright (c) 2024 Lean FRO, LLC,
 /// Apache 2.0), written into bytes (spec 028 FR7): each clause's literals as `atom + 1`, negated
 /// for a negative literal, each followed by a space, then `0` and a newline; the header `p cnf
@@ -59,7 +62,11 @@ impl DimacsWriter {
     /// A literal's `atom + 1` for an atom that is `u64::MAX` or beyond (`limbs`), noted as the
     /// largest atom when it is.
     fn big(&mut self, limbs: &[u64]) {
-        if self.max_big.as_deref().is_none_or(|m| limbs_lt(m, limbs)) {
+        if self
+            .max_big
+            .as_deref()
+            .is_none_or(|m| cmp_mag(m, limbs) == Ordering::Less)
+        {
             self.max_big = Some(limbs.to_vec());
         }
         push_succ_limbs(&mut self.body, limbs);
@@ -96,47 +103,7 @@ fn push_u64(s: &mut Vec<u8>, mut x: u64) {
     s.extend_from_slice(&buf[i..]);
 }
 
-/// Whether the number with little-endian limbs `a` is below the one with limbs `b` (no leading zero
-/// limb in either).
-fn limbs_lt(a: &[u64], b: &[u64]) -> bool {
-    a.len() < b.len() || (a.len() == b.len() && a.iter().rev().lt(b.iter().rev()))
-}
-
 /// Appends the number with little-endian limbs `limbs`, plus one, in decimal.
 fn push_succ_limbs(s: &mut Vec<u8>, limbs: &[u64]) {
-    let mut n = limbs.to_vec();
-    let mut carry = true;
-    for l in n.iter_mut() {
-        let (v, c) = l.overflowing_add(1);
-        *l = v;
-        if !c {
-            carry = false;
-            break;
-        }
-    }
-    if carry {
-        n.push(1);
-    }
-    // Chunks of 19 decimal digits (10^19 < 2^64), least significant first.
-    const CHUNK: u64 = 10_000_000_000_000_000_000;
-    let mut chunks = Vec::new();
-    while n.iter().any(|&l| l != 0) {
-        let mut rem: u128 = 0;
-        for l in n.iter_mut().rev() {
-            let cur = (rem << 64) | *l as u128;
-            *l = (cur / CHUNK as u128) as u64;
-            rem = cur % CHUNK as u128;
-        }
-        chunks.push(rem as u64);
-        while n.last() == Some(&0) {
-            n.pop();
-        }
-    }
-    let mut chunks = chunks.into_iter().rev();
-    push_u64(s, chunks.next().unwrap_or(0));
-    for c in chunks {
-        let d = c.to_string();
-        s.extend(std::iter::repeat_n(b'0', 19 - d.len()));
-        s.extend_from_slice(d.as_bytes());
-    }
+    s.extend_from_slice(to_decimal(&add_mag(limbs, &[1])).as_bytes());
 }

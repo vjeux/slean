@@ -22,7 +22,6 @@ slean-meta-arena = { path = "../slean-meta-arena" }
 slean-term = { path = "../../engines/slean-term" }
 # `exported_env`: an export read by the parallel reader `leanchecker --from-export` uses.
 slean-olean = { path = "../../engines/slean-olean" }
-num-bigint = { workspace = true }
 # spec 043 FR13: the constants a check loads, recorded as reads of the imports' state.
 slean-record = { path = "../../engines/slean-record", features = ["keyed"] }
 

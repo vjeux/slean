@@ -43,7 +43,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
         match loading.loader().eval_native(NameId(arg.a), nat, &self.st) {
             Ok(NativeValue::Bool(true)) => Ok(Some(self.w.bool_true)),
             Ok(NativeValue::Bool(false)) => Ok(Some(self.w.bool_false)),
-            Ok(NativeValue::Nat(x)) => Ok(Some(self.mk_nat(&x))),
+            Ok(NativeValue::Nat(x)) => Ok(Some(self.mk_nat(x))),
             Err(NativeError::Refused(m)) => reject_other(m),
             Err(NativeError::Unavailable(m)) => decline(m),
         }

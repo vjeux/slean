@@ -59,7 +59,7 @@ fn support_masks_are_exact_for_every_kind() {
     let fv = b.mk_fvar(FVarId(3));
     let mv = b.mk_mvar(x);
     let small = b.mk_nat_small(7);
-    let big = b.mk_nat_from_limbs(&[1, 2, 3]);
+    let big = b.mk_nat_lit(&Natural::from_limbs(vec![1, 2, 3]));
     let s = b.mk_str_lit("s");
     let md = b.intern_mdata(KVMap(vec![]));
     let mut terms = vec![c, sort, fv, mv, small, big, s];

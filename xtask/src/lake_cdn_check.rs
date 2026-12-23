@@ -38,7 +38,8 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       The dependency edited in its clone, a module of it failing, repaired, built by stock Lake and by
       slean again, is read and run after each build as with stock Lake alone (spec 017 DEC-12).
       A server that gives a file of the channel wrong, old, cut off, late or not at all, builds that
-      download at once and builds killed meanwhile leave every build right (FR39).
+      download at once and builds killed meanwhile leave every build right (FR39). Nor does it matter where
+      the workspace or the dependency says it keeps its files (spec 031 FR135).
       BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake), LAKE Lean's
       (default $LEAN_SYSROOT/bin/lake).
 ";
@@ -843,10 +844,21 @@ pub fn run(args: &Args) -> Result<(), String> {
         }
     );
     failures.extend(wrong);
-    // 15. An object of several packages, in the directory of each: see [`several_packages`].
+    // 15. Packages that say where they keep what they build (spec 031 FR135): see [`downloads::own_directories`].
+    let wrong = downloads::own_directories::wrong(&setting)?;
+    println!(
+        "15. directories of a package's own     {}",
+        if wrong.is_empty() {
+            "from the channel where the package sets none, else compiled, as stock Lake's"
+        } else {
+            "WRONG"
+        }
+    );
+    failures.extend(wrong);
+    // 16. An object of several packages, in the directory of each: see [`several_packages`].
     let wrong = several_packages::wrong(&lake, &reference, &toolchain, &scratch)?;
     println!(
-        "15. one of several packages changed    {}",
+        "16. one of several packages changed    {}",
         if wrong.is_empty() {
             "found and checked as built by stock Lake, after each of nine changes"
         } else {

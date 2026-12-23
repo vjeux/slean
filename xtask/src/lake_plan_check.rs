@@ -20,7 +20,7 @@ use std::process::Command;
 pub const USAGE: &str =
     "  lake-plan-check --toolchain DIR --stock DIR --workspace WS=FILE [--workspace ...]
              [--strace] [--keep]
-  lake-plan-check --toolchain DIR --stock DIR --fuzz N [--seed S] [--keep]
+  lake-plan-check --toolchain DIR --stock DIR --fuzz N [--seed S] [--strace] [--keep]
       spec 031 FR109: the plan cache of slean's `lake build` (toolchain DIR, holding bin/lake)
       held to stock Lake (--stock DIR) in each built workspace WS, FILE one of its modules (the
       one edited): copies of WS (slean's and stock's, under the system's temporary directory;
@@ -33,7 +33,8 @@ pub const USAGE: &str =
       and fixed modules, deleted, restored, added and reverted modules, touched files, deleted
       outputs, a path dependency's and the lakefile's edits, same-second builds), seed S
       (default 1), each build's output and exit code compared with stock's, and the modules'
-      values read back through `lake env lean` compared too.
+      values read back through `lake env lean` compared too; with --strace, the audit of a workspace
+      it writes that has a job of each kind.
 ";
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -65,7 +66,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             "== fuzz: {steps} changes, seed {seed} ({})",
             scratch.display()
         );
-        let f = crate::lake_plan_fuzz::fuzz(&slean, &stock, steps, seed, &scratch);
+        let mut f = crate::lake_plan_fuzz::fuzz(&slean, &stock, steps, seed, &scratch);
+        if args.has("strace") {
+            f.extend(audit_each_kind(&slean, &stock, &scratch.join("each"))?);
+        }
         if !args.has("keep") {
             let _ = std::fs::remove_dir_all(&scratch);
         }
@@ -595,6 +599,83 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
         }
     }
     fails
+}
+
+/// A workspace with a job of each kind that `lake build` runs: a program, a module whose code is made at once and one
+/// whose code comes later (`leanir`), C of the package's own, and a dependency.
+const EACH_KIND: &[(&str, &str)] = &[
+    (
+        "lakefile.lean",
+        r#"import Lake
+open Lake DSL
+
+package each
+
+require dep from "dep"
+
+@[default_target] lean_lib A where
+  globs := #[.andSubmodules `A]
+
+@[default_target] lean_exe app where
+  root := `Main
+
+target own.o pkg : System.FilePath := do
+  buildO (pkg.buildDir / "c" / "own.o") (← inputTextFile <| pkg.dir / "own.c") #[] #["-fPIC"] "cc"
+
+extern_lib own pkg := do
+  buildStaticLib (pkg.staticLibDir / nameToStaticLib "own") #[← own.o.fetch]
+
+@[default_target] lean_lib Pre where
+  precompileModules := true
+
+@[default_target] lean_lib Post where
+  leanOptions := #[⟨`compiler.postponeCompile, true⟩]
+"#,
+    ),
+    ("own.c", "int own_one(void) { return 1; }\n"),
+    (
+        "A.lean",
+        "import A.B\nimport Dep\ndef a := b + d\n#eval a\n",
+    ),
+    ("A/B.lean", "def b := 1\n"),
+    ("Pre.lean", "def p := 5\n"),
+    ("Post.lean", "module\npublic def post (n : Nat) := n * 3\n"),
+    (
+        "Main.lean",
+        "import A\nimport Pre\nimport Post\ndef main : IO Unit := IO.println s!\"{a} {p} {post 2}\"\n",
+    ),
+    (
+        "dep/lakefile.toml",
+        "name = \"dep\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
+    ),
+    ("dep/Dep.lean", "import Dep.X\ndef d := x\n"),
+    ("dep/Dep/X.lean", "def x := 7\n"),
+];
+
+/// [`audit`] of [`EACH_KIND`], written to `ws` and built.
+fn audit_each_kind(slean: &Path, stock: &Path, ws: &Path) -> Result<Vec<String>, String> {
+    let toolchain = |dir: &str| (format!("{dir}lean-toolchain"), crate::util::TOOLCHAIN_FILE);
+    let files = EACH_KIND.iter().map(|(at, text)| (at.to_string(), *text));
+    for (at, text) in files.chain([toolchain(""), toolchain("dep/")]) {
+        let at = ws.join(at);
+        std::fs::create_dir_all(at.parent().unwrap_or(ws))
+            .and_then(|()| std::fs::write(&at, text))
+            .map_err(|e| format!("{}: {e}", at.display()))?;
+    }
+    let ctx = Ctx {
+        slean_lake: slean.join("bin").join("lake"),
+        stock_lake: stock.join("bin").join("lake"),
+        s: ws.to_path_buf(),
+        t: PathBuf::new(),
+        file: String::new(),
+        log: ws.with_file_name("each.log"),
+    };
+    let first = lake(&ctx, true, &[]);
+    if first.code != 0 {
+        let said = String::from_utf8_lossy(&[first.out, first.err].concat()).into_owned();
+        return Ok(vec![format!("a workspace with each kind of job: {said}")]);
+    }
+    Ok(audit(&ctx))
 }
 
 /// spec 031 FR109's completeness audit: a recording `lake build` under `strace -f`.

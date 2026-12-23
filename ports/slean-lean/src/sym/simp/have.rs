@@ -637,7 +637,7 @@ pub fn simp_have_and_zeta_unused(
         ResultView::Rfl {
             context_dependent, ..
         } => {
-            let e2 = crate::meta::have_telescope::exports::zeta_unused(meta(d), e1.clone())?;
+            let e2 = crate::meta::have_telescope::zeta_unused(meta(d), e1.clone())?;
             if is_same_expr(e1, &e2) {
                 Ok(mk_rfl_result_cd(context_dependent))
             } else {
@@ -654,7 +654,7 @@ pub fn simp_have_and_zeta_unused(
             context_dependent,
             ..
         } => {
-            let e3 = crate::meta::have_telescope::exports::zeta_unused(meta(d), e2.clone())?;
+            let e3 = crate::meta::have_telescope::zeta_unused(meta(d), e2.clone())?;
             if is_same_expr(e2, &e3) {
                 Ok(r.result.clone())
             } else {

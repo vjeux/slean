@@ -315,7 +315,8 @@ fn materialize_deps(n: &mut Native, ws: Obj, manifest: &Obj) -> Result<Obj, Fall
     let root = ws_packages(&ws).get(0).expect("the root").clone();
     validate_manifest(&pkg_entries, pkg_dep_configs(&root))?;
     // `ws.packageOverridesFile`: `.lake/package-overrides.json` (`Manifest.tryLoadEntries`).
-    let overrides = crate::load::resolve::join_rel(&ws_dir_s, ".lake/package-overrides.json");
+    let lake_dir = crate::load::resolve::join_rel(&ws_dir_s, slean_base::layout::LAKE_DIR);
+    let overrides = crate::load::resolve::join_rel(&lake_dir, "package-overrides.json");
     if exists(&overrides) {
         return Err(Fallback::StaleManifest("package overrides".into()));
     }

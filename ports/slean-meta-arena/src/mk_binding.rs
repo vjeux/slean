@@ -1,9 +1,9 @@
 //! `MkBinding` on the arena's terms (Lean v4.36.0's `src/Lean/MetavarContext.lean`): free variables
 //! made the binders of a term, and of what its unassigned metavariables may come to stand for.
 
+use crate::R;
 use crate::assign::{head_beta, lctx_code, local_decl_depends_on, of_lctx_code};
 use crate::{ArenaCtx, Checker, DelayedAssign, MVarKind, beta_rev, decline, ensure_mvar};
-use slean_kernel::R;
 use slean_kernel::error::LocalDecl;
 use slean_kernel::walk::Memo;
 use slean_term::{BinderInfo, ExprId, ExprView, NameId, Terms as _, TermsMut as _};

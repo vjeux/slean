@@ -41,22 +41,23 @@ const LIMIT: Duration = Duration::from_secs(15);
 /// alone, before the engine, as Lean's own quick cases do. Without one, every answer stays
 /// right and only the time shows it: `unfoldDefinition?` asks 87,491 questions here without its
 /// quick case and `isType` 47,399, and `exact?` over all of Mathlib takes nearly twice as long.
-const QUESTIONS: [(&str, u64); 16] = [
-    ("inferType", 195_116),
-    ("isDefEq(mvars)", 94_222),
-    ("whnf", 75_248),
-    ("getLevel", 48_649),
-    ("isDefEq", 27_332),
-    ("synthInstance?", 17_526),
-    ("typeFormerTypeLevel", 9_677),
-    ("isProp", 6_341),
-    ("unfoldDefinition?", 5_206),
-    ("getFunInfo", 1_738),
-    ("isType", 1_534),
-    ("reduceRecMatcher?", 1_228),
-    ("isProof", 998),
-    ("checkedAssign", 815),
-    ("whnfCore", 340),
+const QUESTIONS: [(&str, u64); 17] = [
+    ("inferType", 186_446),
+    ("isDefEq(mvars)", 76_900),
+    ("whnf", 73_430),
+    ("getLevel", 66_261),
+    ("isDefEq", 27_358),
+    ("synthInstance?", 17_182),
+    ("typeFormerTypeLevel", 10_441),
+    ("isProp", 6_485),
+    ("unfoldDefinition?", 5_135),
+    ("isProof", 4_451),
+    ("getFunInfo", 1_733),
+    ("isType", 1_527),
+    ("reduceRecMatcher?", 1_504),
+    ("checkedAssign", 754),
+    ("whnfCore", 348),
+    ("abstractMVars", 321),
     ("reduceMatcher?", 20),
 ];
 

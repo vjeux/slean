@@ -4,7 +4,7 @@
 //! type unified with it ([`apply_coe`]), and the operators applied ([`to_expr_core`]). Where Lean
 //! would insert a coercion (`hasCoe`, `mkCoe`), the native elaborator declines.
 
-use slean_kernel::R;
+use crate::R;
 use slean_term::{ExprId, ExprView, NameId, NameView, Terms as _, TermsMut as _};
 
 use crate::elab::{

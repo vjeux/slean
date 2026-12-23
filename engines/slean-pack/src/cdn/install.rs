@@ -6,6 +6,7 @@
 use crate::cdn::{Entry, PackageRev};
 use crate::install::Source;
 use slean_base::hash::Digest;
+use slean_base::layout::{LEAN_LIB, Layout, Workspace, in_lake_dir};
 use slean_base::part::Part;
 use slean_base::replace::{New, place, replace_with};
 use slean_olean::archive::WritableMap;
@@ -75,11 +76,11 @@ fn manifest(ws: &Path) -> Option<serde_json::Value> {
         .and_then(|t| serde_json::from_str(&t).ok())
 }
 
-/// A Lake workspace's packages by Lake's names (DEC-4: `lake-manifest.json`'s `name` and each
-/// dependency's, in `.lake/packages/<name>` or, for a path dependency, its `dir`), with their
-/// build directories, the workspace's own first. Without a manifest, the lakefile's name and
-/// the directories under `.lake/packages`; the workspace's directory name last of all.
-pub fn packages(ws: &Path) -> Result<Vec<(String, PathBuf)>, String> {
+/// What the packages of the workspace at `ws` are before Lake has read its configuration: those of its manifest, each where
+/// a package lies that sets no directory of its own (spec 031 FR135), by Lake's names (DEC-4). Without a manifest, the
+/// lakefile's name and what is in the packages directory; the workspace's directory name last of all. Lake may
+/// know better once it has read it all: what's fetched by this is put in place only where Lake says the same.
+pub fn expected(ws: &Path) -> Result<Workspace, String> {
     let ws = ws
         .canonicalize()
         .map_err(|e| format!("{}: {e}", ws.display()))?;
@@ -94,7 +95,12 @@ pub fn packages(ws: &Path) -> Result<Vec<(String, PathBuf)>, String> {
         .map(str::to_string)
         .or_else(|| lakefile_name(&ws))
         .unwrap_or(dir_name);
-    let mut out = vec![(root, ws.join(".lake/build"))];
+    let elsewhere = m.as_ref().and_then(|m| m["packagesDir"].as_str());
+    let elsewhere = elsewhere.map_or_else(
+        || in_lake_dir(&ws, slean_base::layout::PACKAGES),
+        |dir| ws.join(dir),
+    );
+    let mut packages = vec![Layout::by_default(&root, &ws)];
     match m.as_ref().and_then(|m| m["packages"].as_array()) {
         Some(deps) => {
             for d in deps {
@@ -103,14 +109,14 @@ pub fn packages(ws: &Path) -> Result<Vec<(String, PathBuf)>, String> {
                 };
                 let dir = match d["dir"].as_str() {
                     Some(dir) if d["type"] == "path" => ws.join(dir),
-                    _ => ws.join(".lake/packages").join(name),
+                    // (`Lake.PackageEntry.materialize`: the name without its quotes)
+                    _ => elsewhere.join(name.replace(['«', '»'], "")),
                 };
-                out.push((name.to_string(), dir.join(".lake/build")));
+                packages.push(Layout::by_default(name, &dir));
             }
         }
         None => {
-            let deps = ws.join(".lake/packages");
-            let mut names: Vec<String> = std::fs::read_dir(&deps)
+            let mut names: Vec<String> = std::fs::read_dir(&elsewhere)
                 .into_iter()
                 .flatten()
                 .flatten()
@@ -118,12 +124,29 @@ pub fn packages(ws: &Path) -> Result<Vec<(String, PathBuf)>, String> {
                 .collect();
             names.sort();
             for n in names {
-                let b = deps.join(&n).join(".lake/build");
-                out.push((n, b));
+                packages.push(Layout::by_default(&n, &elsewhere.join(&n)));
             }
         }
     }
-    Ok(out)
+    Ok(Workspace { dir: ws, packages })
+}
+
+/// The packages of `ws` whose files can come from the channel: those that set no directory of their own
+/// ([`Layout::is_default`]).
+fn served(ws: &Workspace) -> Vec<&Layout> {
+    ws.packages.iter().filter(|p| p.is_default()).collect()
+}
+
+/// The package that the file `key` of an object is of, and the file's path in its build directory. Refused is one that
+/// would lie elsewhere: each of its parts has to be a name.
+fn placed(key: &str) -> Result<(&str, &str), String> {
+    let name = |part: &str| {
+        let mut parts = Path::new(part).components();
+        let first = parts.next();
+        first == Some(std::path::Component::Normal(part.as_ref())) && parts.next().is_none()
+    };
+    let parts = key.split_once('/').filter(|_| key.split('/').all(name));
+    parts.ok_or_else(|| format!("{key}: not the path of a package's file"))
 }
 
 /// The packages a workspace pins (DEC-5): each of `lake-manifest.json`'s packages at its `rev`.
@@ -186,17 +209,21 @@ fn hex(b: &[u8]) -> String {
 
 /// The packages an object is installed into (spec 017 FR45): every package of the workspace's,
 /// past its own, that the entry's pins name, else the workspace's own; the first is where the
-/// object is installed, the others link to it. Their indexes in `packages`.
-fn holders(entry: &Entry, packages: &[(String, PathBuf)]) -> Vec<usize> {
+/// object is installed, the others link to it. Their indexes in `packages`, those that the channel can serve
+/// ([`served`]).
+fn holders(entry: &Entry, ws: &Workspace, packages: &[&Layout]) -> Vec<usize> {
     let pins: std::collections::HashSet<&str> =
         entry.packages.iter().map(|p| p.name.as_str()).collect();
-    let mut holders: Vec<usize> = (1..packages.len())
-        .filter(|&i| pins.contains(packages[i].0.as_str()))
-        .collect();
-    if holders.is_empty() && !packages.is_empty() {
-        holders.push(0);
+    let own = |p: &Layout| p.dir == ws.dir;
+    let of = |is: &dyn Fn(&Layout) -> bool| -> Vec<usize> {
+        let of = packages.iter().enumerate().filter(|(_, p)| is(p));
+        of.map(|(i, _)| i).collect()
+    };
+    let holders = of(&|p| !own(p) && pins.contains(p.name.as_str()));
+    match holders.is_empty() {
+        true => of(&own),
+        false => holders,
     }
-    holders
 }
 
 /// spec 017 FR67: the raw pack that `object`, a compact one fetched for `entry`, decodes to, with `slots` laid out with its
@@ -249,7 +276,7 @@ fn stage_pack(
     let primary = holders.first().ok_or("a workspace with no package")?;
     let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
     let lib_of = |staging: &Path| -> Result<PathBuf, String> {
-        let lib = staging.join("lib/lean");
+        let lib = staging.join(LEAN_LIB);
         std::fs::create_dir_all(&lib).map_err(|e| err(&lib, &e))?;
         Ok(lib.join(PACK_FILE))
     };
@@ -305,7 +332,7 @@ fn write_modules(
         let Some(&t) = traced.get(&stem) else {
             return Ok(());
         };
-        let to = part.at(targets[t].1.join("lib/lean").join(stem));
+        let to = part.at(targets[t].1.join(LEAN_LIB).join(stem));
         std::fs::write(&to, bytes)
             .map_err(|e| crate::adapter::Error::Write(format!("{}: {e}", to.display())))?;
         files[t] += 1;
@@ -381,9 +408,12 @@ fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 impl Staged {
-    /// The build directories it installs into, in the workspace's order.
-    pub fn builds(&self) -> impl Iterator<Item = &Path> {
-        self.dirs.iter().map(|d| d.build.as_path())
+    /// Whether it's prepared for the packages that `ws` has, where that has them.
+    pub fn is_for(&self, ws: &Workspace) -> bool {
+        // (a manifest may have them in another order)
+        use std::collections::BTreeSet;
+        let into: BTreeSet<&PathBuf> = served(ws).into_iter().map(|p| &p.build).collect();
+        into == self.dirs.iter().map(|d| &d.build).collect()
     }
 
     /// Puts the staged files in place: a package's whole staging directory renamed to its build
@@ -440,7 +470,7 @@ impl Drop for Staged {
 /// the ones kept.
 fn merge(staging: &Path, build: &Path) -> Result<(usize, usize), String> {
     let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
-    let pack = Path::new("lib/lean").join(PACK_FILE);
+    let pack = Path::new(LEAN_LIB).join(PACK_FILE);
     if staging.join(&pack).exists() {
         let to = build.join(&pack);
         if let Some(parent) = to.parent() {
@@ -480,8 +510,8 @@ fn merge(staging: &Path, build: &Path) -> Result<(usize, usize), String> {
 }
 
 /// spec 035 FR21: prepares the install of `object` (fetched for `entry`) and its Lake files
-/// (`<package>/lib/lean/...`, `<package>/ir/...`, DEC-4) into `packages` (from [`packages`], the
-/// workspace's own first) in the workspace's `.lake` ([`Staged`]), nothing Lake reads changed
+/// (`<package>/lib/lean/...`, `<package>/ir/...`, DEC-4) into the packages of `ws`, in its `.lake` ([`Staged`]), nothing
+/// Lake reads changed
 /// until it is committed: with [`Mode::Pack`] the object made raw as the package pack of the
 /// packages it holds modules of while the Lake files are unpacked; with [`Mode::Hydrate`], each
 /// module whose trace the Lake files hold gets its `.olean` files beside it.
@@ -489,12 +519,12 @@ pub fn stage(
     object: &Path,
     entry: &Entry,
     lake_files: Option<&Path>,
-    packages: &[(String, PathBuf)],
+    ws: &Workspace,
     mode: Mode,
 ) -> Result<Staged, String> {
     stage_from(
         entry,
-        packages,
+        ws,
         mode,
         object.parent(),
         || Ok(object.to_path_buf()),
@@ -515,12 +545,12 @@ pub fn stage(
 pub fn fetch_stage(
     fetcher: &crate::cdn::Fetcher,
     entry: &Entry,
-    packages: &[(String, PathBuf)],
+    ws: &Workspace,
     mode: Mode,
 ) -> Result<Staged, String> {
     stage_from(
         entry,
-        packages,
+        ws,
         mode,
         Some(&fetcher.cache),
         || fetcher.fetch(entry),
@@ -536,24 +566,20 @@ pub fn fetch_stage(
 /// as soon as it is given; with [`Mode::Hydrate`] the modules' `.olean` files go beside their traces after that.
 fn stage_from(
     entry: &Entry,
-    packages: &[(String, PathBuf)],
+    ws: &Workspace,
     mode: Mode,
     cache: Option<&Path>,
     object: impl FnOnce() -> Result<PathBuf, String> + Send,
     lake_files: impl FnOnce() -> Result<PathBuf, String> + Send,
 ) -> Result<Staged, String> {
-    // The workspace's `.lake`: its own build directory's parent.
-    let lake_dir = packages
-        .first()
-        .and_then(|(_, build)| build.parent())
-        .ok_or("a workspace with no package")?;
-    let (root, lock) = staging_in(lake_dir)?;
+    let packages = &served(ws)[..];
+    let (root, lock) = staging_in(&ws.dir.join(slean_base::layout::LAKE_DIR))?;
     let mut staged = Staged {
         dirs: packages
             .iter()
             .enumerate()
-            .map(|(k, (_, build))| StagedDir {
-                build: build.clone(),
+            .map(|(k, p)| StagedDir {
+                build: p.build.clone(),
                 staging: root.join(k.to_string()),
                 files: 0,
             })
@@ -566,9 +592,9 @@ fn stage_from(
     let targets: Vec<(String, PathBuf)> = packages
         .iter()
         .zip(&staged.dirs)
-        .map(|((name, _), d)| (name.clone(), d.staging.clone()))
+        .map(|(p, d)| (p.name.clone(), d.staging.clone()))
         .collect();
-    let holders = holders(entry, packages);
+    let holders = holders(entry, ws, packages);
     let stagings: Vec<&Path> = holders.iter().map(|&i| targets[i].1.as_path()).collect();
     // spec 035 FR23: an object holding its Lake files installs as a package pack on its own.
     if mode == Mode::Pack && entry.lake_files_in_pack {
@@ -584,9 +610,7 @@ fn stage_from(
             }
         }
         let (modules, files) = lake_files_from_pack(packages, &targets, &stagings)?;
-        staged.pack = holders
-            .first()
-            .map(|&i| packages[i].1.join("lib/lean").join(PACK_FILE));
+        staged.pack = holders.first().map(|&i| packages[i].lib.join(PACK_FILE));
         staged.modules = modules;
         for (d, n) in staged.dirs.iter_mut().zip(files) {
             d.files = n;
@@ -636,15 +660,13 @@ fn stage_from(
         write_modules(&pack, &traced, targets, &mut files)
             .map_err(|e| format!("{}: {e}", entry.project))?;
     } else {
-        staged.pack = holders
-            .first()
-            .map(|&i| packages[i].1.join("lib/lean").join(PACK_FILE));
+        staged.pack = holders.first().map(|&i| packages[i].lib.join(PACK_FILE));
         // spec 017 DEC-10: Lake's records into the pack's slot, but none for a file Lake left in
         // the build directory itself (a local build wins).
         let local = local_builds(packages);
         records.retain(|key, _| unbuilt(key, &local));
         if let Some(&first) = stagings.first() {
-            let pack = first.join("lib/lean").join(PACK_FILE);
+            let pack = first.join(LEAN_LIB).join(PACK_FILE);
             // The `Ilean` section first: `LakeTraces` comes after it.
             let rows = crate::ilean::open(&ilean_section).map_or(0, |s| s.keys().count() as u64);
             crate::lake_traces::fill_slot(
@@ -663,16 +685,16 @@ fn stage_from(
     Ok(staged)
 }
 
-/// Installs `object` (fetched for `entry`) and its Lake files into `packages`: [`stage`], then
+/// Installs `object` (fetched for `entry`) and its Lake files into the packages of `ws`: [`stage`], then
 /// [`Staged::commit`]. Then `lake build` replays them.
 pub fn install(
     object: &Path,
     entry: &Entry,
     lake_files: Option<&Path>,
-    packages: &[(String, PathBuf)],
+    ws: &Workspace,
     mode: Mode,
 ) -> Result<Installed, String> {
-    stage(object, entry, lake_files, packages, mode)?.commit()
+    stage(object, entry, lake_files, ws, mode)?.commit()
 }
 
 /// spec 035 FR21: fetches `entry`'s object and Lake files with `fetcher` and installs them as
@@ -680,10 +702,10 @@ pub fn install(
 pub fn fetch_install(
     fetcher: &crate::cdn::Fetcher,
     entry: &Entry,
-    packages: &[(String, PathBuf)],
+    ws: &Workspace,
     mode: Mode,
 ) -> Result<Installed, String> {
-    fetch_stage(fetcher, entry, packages, mode)?.commit()
+    fetch_stage(fetcher, entry, ws, mode)?.commit()
 }
 
 /// What [`unpack_lake_files`] unpacked: the modules whose traces it holds, how many files went to
@@ -821,16 +843,8 @@ fn unpack_lake_files(
                     continue;
                 }
                 let path = e.path().map_err(|e| err(lake_files, &e))?.into_owned();
-                if !path
-                    .components()
-                    .all(|c| matches!(c, std::path::Component::Normal(_)))
-                {
-                    return Err(format!("{}: not a plain path", path.display()));
-                }
-                let s = path.to_string_lossy().to_string();
-                let Some((pkg, rel)) = s.split_once('/') else {
-                    return Err(format!("{s}: not <package>/..."));
-                };
+                let s = path.to_string_lossy();
+                let (pkg, rel) = placed(&s).map_err(|e| err(lake_files, &e))?;
                 // A package the workspace does not have: nothing of it is installed.
                 let Some(t) = targets.iter().position(|(n, _)| n == pkg) else {
                     continue;
@@ -1002,7 +1016,7 @@ pub(crate) fn with_trailing(
 /// build wins: the pack filled again, never one [`KeptRaw::link`] linked). Returns how many modules it
 /// holds the traces of and how many files went to each target.
 fn lake_files_from_pack(
-    packages: &[(String, PathBuf)],
+    packages: &[&Layout],
     targets: &[(String, PathBuf)],
     stagings: &[&Path],
 ) -> Result<(usize, Vec<usize>), String> {
@@ -1011,7 +1025,7 @@ fn lake_files_from_pack(
     let Some(first) = stagings.first() else {
         return Ok((0, files));
     };
-    let pack = first.join("lib/lean").join(PACK_FILE);
+    let pack = first.join(LEAN_LIB).join(PACK_FILE);
     let mut records = crate::lake_traces::read_pack(&pack)
         .ok_or_else(|| err(&pack, &"the object holds no Lake files (spec 035 FR23)"))?;
     let local = local_builds(packages);
@@ -1019,10 +1033,11 @@ fn lake_files_from_pack(
     let mut changed = false;
     let mut made = std::collections::HashSet::new();
     let keys: Vec<String> = records.keys().cloned().collect();
+    for key in &keys {
+        placed(key).map_err(|e| err(&pack, &e))?;
+    }
     for key in keys {
-        let Some((pkg, rel)) = key.split_once('/') else {
-            continue;
-        };
+        let (pkg, rel) = placed(&key)?;
         // A package the workspace does not have: nothing of it is installed.
         let Some(t) = targets.iter().position(|(n, _)| n == pkg) else {
             continue;
@@ -1110,7 +1125,7 @@ impl KeptRaw {
     /// read for that: a link is a change to a file, so that its version says nothing afterwards.
     fn link(&self, holders: &[&Path]) -> bool {
         let lib_of = |staging: &Path| {
-            let lib = staging.join("lib/lean");
+            let lib = staging.join(LEAN_LIB);
             std::fs::create_dir_all(&lib)
                 .ok()
                 .map(|()| lib.join(PACK_FILE))
@@ -1147,7 +1162,7 @@ impl KeptRaw {
     /// it share its one copy (a package pack is never written once installed). Nothing when the cache is on another file
     /// system. (The seal notes no version of it: it isn't on the disk yet, and would be another after a link anyway.)
     fn keep(&self, first: &Path, digest: &Digest) {
-        let pack = first.join("lib/lean").join(PACK_FILE);
+        let pack = first.join(LEAN_LIB).join(PACK_FILE);
         if replace_with(&self.at, |part| std::fs::hard_link(&pack, part)).is_ok() {
             let said = [seal::holds(digest), self.of.line().clone()];
             let _ = seal::seal(&self.key, &self.at, &said);
@@ -1156,11 +1171,11 @@ impl KeptRaw {
 }
 
 /// The packages whose build directory a local build wrote into (it is not empty), and whose files are read.
-fn local_builds(packages: &[(String, PathBuf)]) -> Vec<&(String, PathBuf)> {
+fn local_builds<'a>(packages: &[&'a Layout]) -> Vec<&'a Layout> {
     let built = |build: &Path| std::fs::read_dir(build).is_ok_and(|mut rd| rd.next().is_some());
+    let packages = packages.iter().copied();
     packages
-        .iter()
-        .filter(|(_, build)| built(build) && !outdated(build))
+        .filter(|p| built(&p.build) && !outdated(&p.build))
         .collect()
 }
 
@@ -1169,7 +1184,7 @@ fn local_builds(packages: &[(String, PathBuf)]) -> Vec<&(String, PathBuf)> {
 pub fn outdated(build: &Path) -> bool {
     use crate::held::{Is, is};
     use slean_base::observe;
-    let mut dir = build.join("lib/lean");
+    let mut dir = build.join(LEAN_LIB);
     let installed = dir.join(PACK_FILE);
     if observe::is_file(&installed) {
         return is(&installed) == Is::Other;
@@ -1205,12 +1220,12 @@ pub fn outdated(build: &Path) -> bool {
 
 /// Whether the file `key` (`<package>/<path in its build directory>`) is not in the build
 /// directory of a package of `local` ([`local_builds`]), whose files win.
-fn unbuilt(key: &str, local: &[&(String, PathBuf)]) -> bool {
+fn unbuilt(key: &str, local: &[&Layout]) -> bool {
     key.split_once('/').is_none_or(|(pkg, rel)| {
         local
             .iter()
-            .find(|(n, _)| n == pkg)
-            .is_none_or(|(_, build)| build.join(rel).symlink_metadata().is_err())
+            .find(|p| p.name == pkg)
+            .is_none_or(|p| p.build.join(rel).symlink_metadata().is_err())
     })
 }
 
@@ -1375,7 +1390,7 @@ mod tests {
                 },
             ],
         };
-        let packages = packages(&ws).unwrap();
+        let packages = expected(&ws).unwrap();
         let done = install(&object, &entry, Some(&lake), &packages, Mode::Pack).unwrap();
         let pkgs = ws.canonicalize().unwrap().join(".lake/packages");
         let lib = pkgs.join("dep/.lake/build/lib/lean");
@@ -1493,7 +1508,7 @@ mod tests {
             &object,
             &entry(&id),
             None,
-            &packages(&ws).unwrap(),
+            &expected(&ws).unwrap(),
             Mode::Pack,
         )
         .unwrap();
@@ -1528,7 +1543,7 @@ mod tests {
             &object,
             &entry(&id),
             None,
-            &packages(&ws).unwrap(),
+            &expected(&ws).unwrap(),
             Mode::Pack,
         )
         .unwrap();
@@ -1555,7 +1570,7 @@ mod tests {
             &object,
             &entry(&"1".repeat(32)),
             None,
-            &packages(&ws).unwrap(),
+            &expected(&ws).unwrap(),
             Mode::Pack,
         )
         .unwrap_err();
@@ -1581,13 +1596,13 @@ mod tests {
         let kept = cache.join(format!("{}.raw.slean", entry.digest));
         // The first: made raw, kept.
         let (one, of_one) = workspace(&d, "one");
-        install(&object, &entry, None, &packages(&one).unwrap(), Mode::Pack).unwrap();
+        install(&object, &entry, None, &expected(&one).unwrap(), Mode::Pack).unwrap();
         assert_eq!(inode(&kept), inode(&of_one), "kept, a link");
         assert!(std::fs::metadata(&kept).unwrap().permissions().readonly());
         // The second: linked, the object not read (gone).
         std::fs::rename(&object, d.join("away.slean")).unwrap();
         let (two, of_two) = workspace(&d, "two");
-        let done = install(&object, &entry, None, &packages(&two).unwrap(), Mode::Pack).unwrap();
+        let done = install(&object, &entry, None, &expected(&two).unwrap(), Mode::Pack).unwrap();
         assert_eq!(inode(&kept), inode(&of_two), "linked");
         assert_eq!((done.modules, done.written), (1, 1));
         let build = two.join(".lake/packages/dep/.lake/build");
@@ -1608,7 +1623,7 @@ mod tests {
             &object,
             &entry,
             None,
-            &packages(&three).unwrap(),
+            &expected(&three).unwrap(),
             Mode::Pack,
         )
         .unwrap();
@@ -1628,7 +1643,7 @@ mod tests {
         let mut other = entry.clone();
         other.content_id = "2".repeat(32);
         let (four, _) = workspace(&d, "four");
-        let e = install(&object, &other, None, &packages(&four).unwrap(), Mode::Pack).unwrap_err();
+        let e = install(&object, &other, None, &expected(&four).unwrap(), Mode::Pack).unwrap_err();
         assert!(e.contains("the index names"), "{e}");
         let _ = std::fs::remove_dir_all(d);
     }
@@ -1647,7 +1662,7 @@ mod tests {
         let kept = object.with_file_name(format!("{}.raw.slean", entry.digest));
         let install_in = |name: &str| {
             let (ws, pack) = workspace(&d, name);
-            install(&object, &entry, None, &packages(&ws).unwrap(), Mode::Pack).unwrap();
+            install(&object, &entry, None, &expected(&ws).unwrap(), Mode::Pack).unwrap();
             std::fs::read(pack).unwrap()
         };
         let right = install_in("first");
@@ -1753,7 +1768,7 @@ mod tests {
             cache: d.join("cache"),
             curl: "curl".into(),
         };
-        let packages = packages(&ws).unwrap();
+        let packages = expected(&ws).unwrap();
         let lib = ws
             .canonicalize()
             .unwrap()
@@ -1821,7 +1836,7 @@ mod tests {
                 rev: "abc".into(),
             }],
         };
-        let packages = packages(&ws).unwrap();
+        let packages = expected(&ws).unwrap();
         let build = ws
             .canonicalize()
             .unwrap()
@@ -1840,11 +1855,7 @@ mod tests {
         drop(staged);
         assert!(!staging.exists(), "an uncommitted install leaves nothing");
         let staged = stage(&object, &entry, Some(&lake), &packages, Mode::Pack).unwrap();
-        assert!(
-            staged
-                .builds()
-                .eq(packages.iter().map(|(_, b)| b.as_path()))
-        );
+        assert!(staged.is_for(&packages));
         // An empty build directory (made first while a build goes on) is renamed over whole.
         std::fs::create_dir_all(&build).unwrap();
         let done = staged.commit().unwrap();
@@ -1931,6 +1942,128 @@ mod tests {
         );
     }
 
+    /// spec 031 FR135: a package whose configuration sets a directory of its own gets nothing from an object, neither there
+    /// nor where Lake's defaults would have it; the others get theirs. And an install prepared for what a manifest says
+    /// is known not to be for such a workspace.
+    #[test]
+    fn a_package_with_directories_of_its_own_gets_nothing() {
+        let d = std::env::temp_dir().join(format!("slean-cdn-own-dirs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("ws")).unwrap();
+        std::fs::write(
+            d.join("ws/lake-manifest.json"),
+            r#"{"name": "root", "packages": [{"name": "dep", "type": "git", "rev": "abc"}, {"name": "dep2", "type": "git", "rev": "def"}]}"#,
+        )
+        .unwrap();
+        let (compact, id) = compact_object();
+        let object = d.join("object.slean");
+        std::fs::write(&object, &compact).unwrap();
+        let lake = lake_files(&d);
+        let pin = |name: &str, rev: &str| PackageRev {
+            name: name.into(),
+            rev: rev.into(),
+        };
+        let entry = Entry {
+            project: "dep".into(),
+            digest: digest_of(&compact),
+            size: compact.len() as u64,
+            content_id: id,
+            roots: vec![],
+            modules: vec!["Dep".into()],
+            modules_asset: None,
+            lake_files: None,
+            lake_files_in_pack: false,
+            packages: vec![pin("dep", "abc"), pin("dep2", "def")],
+        };
+        let by_manifest = expected(&d.join("ws")).unwrap();
+        let mut by_lake = by_manifest.clone();
+        let dep = &mut by_lake.packages[1];
+        dep.build = dep.dir.join("out");
+        dep.lib = dep.build.join(LEAN_LIB);
+        dep.ir = dep.build.join("ir");
+        let early = stage(&object, &entry, Some(&lake), &by_manifest, Mode::Pack).unwrap();
+        assert!(early.is_for(&by_manifest) && !early.is_for(&by_lake));
+        drop(early);
+        let done = install(&object, &entry, Some(&lake), &by_lake, Mode::Pack).unwrap();
+        let [_, dep, dep2] = &by_lake.packages[..] else {
+            panic!("three packages")
+        };
+        assert!(!dep.dir.exists(), "{}", dep.dir.display());
+        assert_eq!(done.modules, 0);
+        assert_eq!(done.pack, Some(dep2.lib.join(PACK_FILE)));
+        assert!(dep2.lib.join(PACK_FILE).is_file());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 035 FR39: an object with a file that would lie outside of its package's build directory is refused, whatever it
+    /// calls it, and nothing of it is put in place.
+    #[test]
+    fn a_file_stays_in_its_package() {
+        for (key, is) in [
+            ("dep/lib/lean/A.trace", Some(("dep", "lib/lean/A.trace"))),
+            (
+                "dep/lib/lean/b.c.trace",
+                Some(("dep", "lib/lean/b.c.trace")),
+            ),
+            ("dep//tmp/x", None),
+            ("dep/lib/lean//tmp/x.trace", None),
+            ("dep/../../x", None),
+            ("dep/./x", None),
+            ("dep/ir/", None),
+            ("/dep/x", None),
+            ("dep", None),
+        ] {
+            assert_eq!(placed(key).ok(), is, "{key}");
+        }
+        let d = std::env::temp_dir().join(format!("slean-cdn-plain-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("ws")).unwrap();
+        std::fs::write(
+            d.join("ws/lake-manifest.json"),
+            r#"{"name": "root", "packages": [{"name": "dep", "type": "git", "rev": "abc"}]}"#,
+        )
+        .unwrap();
+        let outside = d.join("outside");
+        let mut tar = tar::Builder::new(Vec::new());
+        for path in [
+            "dep/lib/lean/Dep.trace",
+            &format!("dep/{}", outside.display()),
+        ] {
+            let mut h = tar::Header::new_gnu();
+            h.set_size(2);
+            h.set_mode(0o644);
+            h.as_gnu_mut().unwrap().name[..path.len()].copy_from_slice(path.as_bytes());
+            h.set_cksum();
+            tar.append(&h, &b"{}"[..]).unwrap();
+        }
+        let lake = d.join("lake.tar.zst");
+        let bytes = zstd::encode_all(&tar.into_inner().unwrap()[..], 1).unwrap();
+        std::fs::write(&lake, bytes).unwrap();
+        let (compact, id) = compact_object();
+        let object = d.join("object.slean");
+        std::fs::write(&object, &compact).unwrap();
+        let entry = Entry {
+            project: "dep".into(),
+            digest: digest_of(&compact),
+            size: compact.len() as u64,
+            content_id: id,
+            roots: vec![],
+            modules: vec!["Dep".into()],
+            modules_asset: None,
+            lake_files: None,
+            lake_files_in_pack: false,
+            packages: vec![PackageRev {
+                name: "dep".into(),
+                rev: "abc".into(),
+            }],
+        };
+        let ws = expected(&d.join("ws")).unwrap();
+        let e = install(&object, &entry, Some(&lake), &ws, Mode::Pack).unwrap_err();
+        assert!(e.contains("outside") && e.contains("not the path"), "{e}");
+        assert!(!outside.exists() && !ws.packages[1].build.exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     /// spec 035 DEC-13, DEC-14: a workspace's packages are Lake's names (the manifest's, else the
     /// lakefile's), path dependencies at their `dir`; its pins are the manifest's revisions.
     #[test]
@@ -1944,34 +2077,45 @@ mod tests {
             "import Lake\npackage «e2e» where\n",
         )
         .unwrap();
-        let p = packages(&ws).unwrap();
-        assert_eq!(p[0].0, "e2e", "the lakefile's name, not the directory's");
-        std::fs::write(
-            ws.join("lake-manifest.json"),
-            r#"{"name": "root", "packages": [
-                {"name": "mathlib", "type": "git", "rev": "abc"},
-                {"name": "local", "type": "path", "dir": "../local", "rev": "def"}]}"#,
-        )
-        .unwrap();
-        let p = packages(&ws).unwrap();
-        let ws = ws.canonicalize().unwrap();
-        assert_eq!(
-            p,
-            [
-                ("root".to_string(), ws.join(".lake/build")),
-                (
-                    "mathlib".to_string(),
-                    ws.join(".lake/packages/mathlib/.lake/build")
-                ),
-                ("local".to_string(), ws.join("../local/.lake/build")),
-            ]
-        );
+        let own = &expected(&ws).unwrap().packages[0];
+        assert_eq!(own.name, "e2e", "the lakefile's name, not the directory's");
+        let manifest = |more: &str| {
+            let text = format!(
+                r#"{{"name": "root", {more}"packages": [
+                {{"name": "mathlib", "type": "git", "rev": "abc"}},
+                {{"name": "«doc-gen4»", "type": "git", "rev": "123"}},
+                {{"name": "local", "type": "path", "dir": "../local", "rev": "def"}}]}}"#
+            );
+            std::fs::write(ws.join("lake-manifest.json"), text).unwrap();
+        };
+        let real = ws.canonicalize().unwrap();
+        // (spec 031 FR135: `packagesDir` is in the manifest, and a package's directory has no quotes)
+        for (more, elsewhere) in [
+            ("", ".lake/packages"),
+            (r#""packagesDir": ".lake/packages", "#, ".lake/packages"),
+            (r#""packagesDir": "deps", "#, "deps"),
+        ] {
+            manifest(more);
+            let elsewhere = real.join(elsewhere);
+            let packages = [
+                Layout::by_default("root", &real),
+                Layout::by_default("mathlib", &elsewhere.join("mathlib")),
+                Layout::by_default("«doc-gen4»", &elsewhere.join("doc-gen4")),
+                Layout::by_default("local", &real.join("../local")),
+            ];
+            let found = expected(&ws).unwrap();
+            assert_eq!((found.dir, found.packages), (real.clone(), packages.into()));
+        }
         assert_eq!(
             pins(&ws).unwrap(),
             [
                 PackageRev {
                     name: "mathlib".into(),
                     rev: "abc".into()
+                },
+                PackageRev {
+                    name: "«doc-gen4»".into(),
+                    rev: "123".into()
                 },
                 PackageRev {
                     name: "local".into(),

@@ -1317,7 +1317,7 @@ pub(crate) fn report_snapshots_fast(
             200,
         );
         // `Nat.toUInt32`: modulo 2^32
-        let delay = crate::compiler::lcnf::constant_fold::nat_to_u64_wrapping(&delay) as u32;
+        let delay = delay.low_u64() as u32;
         let _ = slean_init::system::init::system::io::sleep(delay);
         // `toSnapshotTree doc.initSnap`: the instance gives a `ToSnapshotTreeM` action, run with the
         // identity transformation.

@@ -1,7 +1,7 @@
 //! Binders in the native elaborator (spec 027 FR30, FR31): slean-meta-arena's `elab_binders` on
 //! `fun (x : T) => f x`, `fun x => f x` and `(x : T) → T`, over `T : Type`, `f : T → T`.
 
-use slean_kernel::R;
+use slean_meta_arena::R;
 use slean_meta_arena::ctx::ReduceCtx;
 use slean_meta_arena::elab::{ElabTerm, InfoKind, NO_SCOPE, elab_term};
 use slean_meta_arena::elab_binders::FunBinder;
@@ -573,7 +573,7 @@ fn a_let_with_class_type_declines() {
         };
         let before = chk.ctx.mctx().created_mark();
         let err = elab_term(chk, &term, None, true).expect_err("class-typed let must decline");
-        assert!(err.msg.contains("class"), "unexpected error: {}", err.msg);
+        assert!(err.to_string().contains("class"), "unexpected error: {err}");
         assert_eq!(chk.ctx.mctx().created_mark(), before);
     });
 }

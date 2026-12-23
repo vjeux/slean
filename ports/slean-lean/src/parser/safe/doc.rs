@@ -2380,16 +2380,7 @@ pub fn lookahead_ordered_list_indicator(
 
 /// `String.toNat?` of a run of ASCII digits.
 fn digits_to_nat(digits: &str) -> Option<Nat> {
-    if digits.is_empty() || !digits.bytes().all(|x| x.is_ascii_digit()) {
-        return None;
-    }
-    let ten = Nat::small(10);
-    Some(digits.bytes().fold(Nat::small(0), |acc, x| {
-        slean_rt::nat::big_add(
-            &slean_rt::nat::big_mul(&acc, &ten),
-            &Nat::small((x - b'0') as usize),
-        )
-    }))
+    Nat::from_decimal(digits.as_bytes())
 }
 
 /// `lookaheadUnorderedListIndicator ctxt p`: at an unordered list indicator, `p` of its type, from

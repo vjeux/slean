@@ -172,7 +172,7 @@ fn fixed_fetch(facet: &str) -> Obj {
         "ilean" => ilean_fetch(fp()),
         "irSig" => ir_sig_fetch(
             kw(),
-            s("ir.sig"),
+            s(Part::IrSig.ext()),
             s("No `.ir` generated. Ensure the module system is enabled."),
             fp(),
         ),

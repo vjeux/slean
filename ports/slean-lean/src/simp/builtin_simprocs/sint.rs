@@ -128,7 +128,7 @@ impl Ty {
         (v << s) >> s
     }
     fn of_nat_val(self, n: &Nat) -> i64 {
-        self.trunc(super::uint::nat_low_u64(n) as i64)
+        self.trunc(n.low_u64() as i64)
     }
     fn of_int_val(self, i: &Int) -> i64 {
         self.trunc(int_low_u64(i) as i64)

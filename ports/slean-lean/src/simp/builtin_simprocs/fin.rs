@@ -2,7 +2,6 @@
 //! Apache 2.0): folding of `Fin n` literals (arithmetic modulo `n`, bitwise
 //! operations, `npow`, comparisons, the casts and `Fin.mk`/`Fin.ofNat`/`Fin.pred`).
 
-use super::nat::{nat_land, nat_lor, nat_shift_left, nat_shift_right, nat_xor};
 use super::util::eval_prop_step;
 use super::*;
 use lean_obj::closure::Closure;
@@ -260,7 +259,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Fin.reduceAnd", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_and(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin(m, e, N_HAND.get(), |n, a, b| nat_land(a, b).modulo(n))
+        reduce_bin(m, e, N_HAND.get(), |n, a, b| a.land(b).modulo(n))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Fin.reduceOr",
@@ -270,7 +269,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Fin.reduceOr", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_or(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin(m, e, N_HOR.get(), |n, a, b| nat_lor(a, b).modulo(n))
+        reduce_bin(m, e, N_HOR.get(), |n, a, b| a.lor(b).modulo(n))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Fin.reduceXor",
@@ -280,7 +279,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Fin.reduceXor", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_xor(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin(m, e, N_HXOR.get(), |n, a, b| nat_xor(a, b).modulo(n))
+        reduce_bin(m, e, N_HXOR.get(), |n, a, b| a.lxor(b).modulo(n))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Fin.reduceShiftLeft",
@@ -290,7 +289,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Fin.reduceShiftLeft", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_shift_left(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin(m, e, N_HSHL.get(), |n, a, b| nat_shift_left(a, b).modulo(n))
+        reduce_bin(m, e, N_HSHL.get(), |n, a, b| a.shiftl(b).modulo(n))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Fin.reduceShiftRight",
@@ -300,9 +299,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Fin.reduceShiftRight", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_shift_right(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin(m, e, N_HSHR.get(), |n, a, b| {
-            nat_shift_right(a, b).modulo(n)
-        })
+        reduce_bin(m, e, N_HSHR.get(), |n, a, b| a.shiftr(b).modulo(n))
     }
     #[lean_obj::builtin_simproc(
         decl = "Fin.reduceLT",

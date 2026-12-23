@@ -5,7 +5,6 @@
 
 use slean_base::toolchain::Toolchain;
 pub use slean_pack::held::{Held, hide};
-use std::path::{Path, PathBuf};
 
 /// Whether a build keeps modules as `.slean` files (spec 017 FR45, DEC-6: the default): unless
 /// `.olean` files are asked for (`SLEAN_PACK=0`, `--olean`).

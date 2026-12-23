@@ -93,29 +93,7 @@ impl Nat {
     pub fn to_decimal(&self) -> String {
         match self {
             Nat::Small(n) => n.to_string(),
-            Nat::Big(limbs) => {
-                // Repeated division by 10^19, the largest power of ten below 2^64.
-                const CHUNK: u64 = 10_000_000_000_000_000_000;
-                let mut limbs = limbs.clone();
-                let mut chunks = Vec::new();
-                while !limbs.is_empty() {
-                    let mut rem: u128 = 0;
-                    for l in limbs.iter_mut().rev() {
-                        let cur = (rem << 64) | *l as u128;
-                        *l = (cur / CHUNK as u128) as u64;
-                        rem = cur % CHUNK as u128;
-                    }
-                    chunks.push(rem as u64);
-                    while limbs.last() == Some(&0) {
-                        limbs.pop();
-                    }
-                }
-                let mut s = chunks.pop().unwrap().to_string();
-                for c in chunks.iter().rev() {
-                    s.push_str(&format!("{c:019}"));
-                }
-                s
-            }
+            Nat::Big(limbs) => slean_base::mag::to_decimal(limbs),
         }
     }
 }

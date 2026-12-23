@@ -97,7 +97,7 @@ unsafe fn copy_string(a: *mut lean_object) -> *mut lean_object {
 /// # Safety
 /// `a` is a live big-number object.
 unsafe fn copy_mpz(a: *mut lean_object) -> *mut lean_object {
-    unsafe { crate::nat::alloc_mpz(&crate::nat::mpz_value(a)) }
+    unsafe { crate::nat::alloc_mpz(mpz_is_neg(a), mpz_limbs(a)) }
 }
 
 // ---------------------------------------------------------------------------------------------

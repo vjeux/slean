@@ -30,14 +30,6 @@ fn index(n: &Nat) -> usize {
         .unwrap_or(usize::MAX)
 }
 
-/// `USize.ofNat n`: `n` modulo 2⁶⁴.
-fn usize_of_nat(n: &Nat) -> usize {
-    match n.to_u64() {
-        Some(v) => v as usize,
-        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0) as usize,
-    }
-}
-
 fn shl(i: usize, s: usize) -> usize {
     i.wrapping_shl((s % usize::BITS as usize) as u32)
 }
@@ -253,7 +245,7 @@ fn get_bang_obj(inst: &Inhabited<Obj>, t: &PArr, i: &Nat) -> Obj {
             None => out_of_bounds(inst),
         }
     } else {
-        get_aux_obj(inst, t.root().as_obj(), usize_of_nat(i), t.shift())
+        get_aux_obj(inst, t.root().as_obj(), i.low_u64() as usize, t.shift())
     }
 }
 
@@ -279,7 +271,7 @@ fn set_obj(t: PArr, i: &Nat, a: Obj) -> PArr {
         let j = index(&i.sub(&p.tail_off));
         p.tail = set_bang(p.tail, j, a);
     } else {
-        p.root = set_aux_obj(p.root, usize_of_nat(i), p.shift, a);
+        p.root = set_aux_obj(p.root, i.low_u64() as usize, p.shift, a);
     }
     build(p)
 }
@@ -309,7 +301,7 @@ pub fn modify_(_inst: &Inhabited<Obj>, t: PArr, i: &Nat, f: Obj) -> PArr {
         let j = index(&i.sub(&p.tail_off));
         p.tail = modify(p.tail, j, |v| f.into_apply1(v));
     } else {
-        p.root = modify_aux_obj(&f, p.root, usize_of_nat(i), p.shift);
+        p.root = modify_aux_obj(&f, p.root, i.low_u64() as usize, p.shift);
     }
     build(p)
 }
@@ -356,7 +348,7 @@ fn mk_new_tail_parts(mut p: Parts) -> Parts {
     let limit = shl(1, p.shift.wrapping_add(INIT_SHIFT));
     if p.size <= nat(limit) {
         let tail = std::mem::replace(&mut p.tail, LArray::new());
-        let last = usize_of_nat(&p.size.sub(&nat(1)));
+        let last = p.size.sub(&nat(1)).low_u64() as usize;
         p.root = insert_new_leaf_obj(p.root, last, p.shift, tail);
     } else {
         let tail = std::mem::replace(&mut p.tail, LArray::new());
@@ -508,7 +500,7 @@ fn for_each(t: &PArr, start: &Nat, f: &mut impl FnMut(&Obj)) {
         let from = index(&start.sub(t.tail_off()));
         t.tail().iter().skip(from).for_each(f);
     } else {
-        for_each_from(t.root().as_obj(), usize_of_nat(start), t.shift(), f);
+        for_each_from(t.root().as_obj(), start.low_u64() as usize, t.shift(), f);
         t.tail().iter().for_each(f);
     }
 }

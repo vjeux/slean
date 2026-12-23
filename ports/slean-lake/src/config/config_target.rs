@@ -1260,7 +1260,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lake_leanexeconfig_instconfiginfo_closed_14 "Lake.LeanExeConfig.instConfigInfo._closed_14" = {
         let x_1 = boxed(1);
         let v308_x_1 = c_l_lake_leanexeconfig_instconfiginfo_closed_0();
-        let x_2 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v308_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize };
+        let x_2 = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v308_x_1).low_u64() as usize;
         let x_3 = 0usize;
         let x_4 = c_l_lake_leanexeconfig_fields();
         let x_5 = obj(p_l_lake_leanexeconfig_instconfiginfo_lam_0_0());

@@ -1,10 +1,10 @@
 //! Constructor applications (Lean v4.36.0's `src/Lean/Meta/CtorRecognizer.lean`).
 
+use crate::R;
 use crate::simp_arith::{from_expr, match_app_meta, of_nat_value};
 use crate::{ArenaCtx, Checker, inst};
-use slean_kernel::R;
 use slean_term::decl::ConstantInfo;
-use slean_term::{BigUint, ExprId, ExprView, NameId, Terms as _};
+use slean_term::{ExprId, ExprView, NameId, Natural, Terms as _};
 
 /// `constructorApp? e`'s constructor: `litToCtor` (Lean/Meta/LitValues.lean: a `Nat`, `Int` or
 /// `Fin` literal is its constructor's application), then a constructor applied to all its
@@ -13,7 +13,7 @@ pub fn constructor_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Op
     let e = inst(chk, e);
     // `getNatValue?`
     if let Some(n) = from_expr(chk, e)? {
-        let c = if n == BigUint::ZERO {
+        let c = if n == Natural::ZERO {
             "Nat.zero"
         } else {
             "Nat.succ"
@@ -27,7 +27,7 @@ pub fn constructor_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Op
     if let Some(a) = match_app_meta(chk, e, "Neg.neg", 3)
         && let Some((n, _)) = of_nat_value(chk, a[2], "Int")?
     {
-        let c = if n == BigUint::ZERO {
+        let c = if n == Natural::ZERO {
             "Int.ofNat"
         } else {
             "Int.negSucc"
@@ -57,7 +57,7 @@ pub fn constructor_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Op
 pub(crate) fn fin_value<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
-) -> R<Option<(BigUint, BigUint)>> {
+) -> R<Option<(Natural, Natural)>> {
     let Some((v, ty)) = of_nat_value(chk, e, "Fin")? else {
         return Ok(None);
     };
@@ -65,7 +65,7 @@ pub(crate) fn fin_value<C: ArenaCtx>(
         return Ok(None);
     };
     let bound = crate::funinfo::default_whnf(chk, bound)?;
-    let Some(n) = from_expr(chk, bound)?.filter(|n| *n != BigUint::ZERO) else {
+    let Some(n) = from_expr(chk, bound)?.filter(|n| *n != Natural::ZERO) else {
         return Ok(None);
     };
     let v = v % &n;

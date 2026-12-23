@@ -8,7 +8,7 @@ use crate::mdata::{self, KVMap, SyntaxNode};
 use crate::node::*;
 use crate::terms::{Env, Terms, TermsMut, big_nat_hash, levels_hash_flags};
 use hashbrown::HashTable;
-use num_bigint::BigUint;
+use slean_base::number::Natural;
 use slean_base::sync::{Mutex, MutexGuard};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -239,7 +239,7 @@ pub(crate) struct Data {
     /// The cold fields of the bulk load's (or a pack's) expressions once frozen, by rank: kept
     /// through thaws, beside the cold fields of what is interned after.
     pub(crate) cold_table: Option<crate::cold::ColdTable>,
-    pub(crate) nats: Chunked<BoxEntry<BigUint>>,
+    pub(crate) nats: Chunked<BoxEntry<Natural>>,
     pub(crate) mdatas: Chunked<BoxEntry<KVMap>>,
     pub(crate) syntaxes: Chunked<BoxEntry<SyntaxNode>>,
     /// Ids reserved so far, per kind.
@@ -391,7 +391,7 @@ impl Terms for Data {
         self.lists.get(ls.0).as_slice()
     }
     #[inline(always)]
-    fn nat(&self, n: NatId) -> &BigUint {
+    fn nat(&self, n: NatId) -> &Natural {
         self.nats.get(n.0).get()
     }
     #[inline(always)]
@@ -756,7 +756,7 @@ impl Terms for Store {
         self.data.levels(ls)
     }
     #[inline(always)]
-    fn nat(&self, n: NatId) -> &BigUint {
+    fn nat(&self, n: NatId) -> &Natural {
         self.data.nat(n)
     }
     #[inline(always)]
@@ -877,7 +877,7 @@ impl Terms for Builder<'_> {
         self.store.data.levels(ls)
     }
     #[inline(always)]
-    fn nat(&self, n: NatId) -> &BigUint {
+    fn nat(&self, n: NatId) -> &Natural {
         self.store.data.nat(n)
     }
     #[inline(always)]
@@ -990,7 +990,7 @@ impl TermsMut for Builder<'_> {
         ExprId(id)
     }
 
-    fn intern_big_nat(&mut self, n: BigUint) -> NatId {
+    fn intern_big_nat(&mut self, n: Natural) -> NatId {
         let d = &self.store.data;
         let hash = big_nat_hash(&n);
         let mut owned = Some(n);
@@ -1284,7 +1284,7 @@ impl Frozen {
     }
 
     #[inline]
-    pub(crate) fn find_nat(&self, n: &BigUint, hash: u64) -> Option<NatId> {
+    pub(crate) fn find_nat(&self, n: &Natural, hash: u64) -> Option<NatId> {
         self.find(K_NAT, &self.data.nats, hash, |e| e.get() == n)
             .map(NatId)
     }
@@ -1328,7 +1328,7 @@ impl Terms for Frozen {
         self.data.levels(ls)
     }
     #[inline(always)]
-    fn nat(&self, n: NatId) -> &BigUint {
+    fn nat(&self, n: NatId) -> &Natural {
         self.data.nat(n)
     }
     #[inline(always)]

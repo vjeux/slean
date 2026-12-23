@@ -2533,7 +2533,7 @@ mod tests {
         let lam = b.mk_lam(n7, s, app, BinderInfo::InstImplicit);
         let pi = b.mk_pi(x, s, lam, BinderInfo::Implicit);
         let body = b.mk_app(pi, v1);
-        let big = b.mk_nat_from_limbs(&[1, 2]);
+        let big = b.mk_nat_lit(&slean_term::Natural::from_limbs(vec![1, 2]));
         let small = b.mk_nat_small(42);
         let lit = b.mk_str_lit("héllo");
         let fv = b.mk_fvar(FVarId(3));

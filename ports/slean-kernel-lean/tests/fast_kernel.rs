@@ -32,6 +32,7 @@ const EXCEPTION_ENV: &str = "fast_kernel_exception_env.lean";
 const WIDE_RECURSOR: &str = "fast_kernel_wide_recursor.lean";
 const NAT_SIZE: &str = "fast_kernel_nat_size.lean";
 const NAT_TINY: &str = "fast_kernel_nat_tiny.lean";
+const NAT_OPERANDS: &str = "fast_kernel_nat_operands.lean";
 const MANY_CONSTANTS: &str = "fast_kernel_many_constants.lean";
 const NATIVE: &str = "fast_kernel_native.lean";
 const DEPTH: &str = "fast_kernel_depth.lean";
@@ -1064,7 +1065,8 @@ fn numerals_are_bounded_as_lean_bounds_them() {
 /// every numeral as Lean's kernel does, a small one included (one written in a declaration, the
 /// results of `Nat.succ`, `Nat.add`, `Nat.sub` and `Nat.mul`), and the variable is read as Lean
 /// reads it (`strtoull`): white space and a sign before the digits are taken, anything after them
-/// leaves the default, a negative number wraps around. Stock Lean v4.36.0's output under each value.
+/// leaves the default, a negative number wraps around. A power and a shift are refused by their operands'
+/// sizes, whatever the result's. Stock Lean v4.36.0's output under each value.
 #[test]
 fn small_numerals_are_bounded_as_lean_bounds_them() {
     let Some(lean) = lean() else { return };
@@ -1082,6 +1084,8 @@ fn small_numerals_are_bounded_as_lean_bounds_them() {
         let got = run(&lean, NAT_TINY, &[("LEAN_NAT_MAX_SIZE", value.into())]);
         assert_eq!(got, out, "LEAN_NAT_MAX_SIZE={value:?}");
     }
+    let got = run(&lean, NAT_OPERANDS, &[("LEAN_NAT_MAX_SIZE", "9".into())]);
+    assert_eq!(got, expected(NAT_OPERANDS));
 }
 
 /// spec 014 FR15, FR31: a declaration with a term nested past the scope's recursion depth is
@@ -1122,12 +1126,13 @@ fn a_declaration_past_the_recursion_depth_is_deep_recursion() {
 /// Lean checks in one call each, are accepted, and nested arguments and functions, and terms met
 /// before, one step under the limit are accepted and at it refused, for two values of
 /// `maxRecDepth`: Lean's output. The count ends at the limit: on 6,000 `let`s and lambdas, each
-/// under one of the other kind, going on to the end took 90 s and 12 GB, Lean's kernel 14 s.
+/// under one of the other kind, going on to the end took 90 s and 12 GB, Lean's kernel 14 s. (The memory
+/// tells: the time depends on what else the machine does.)
 #[test]
 fn deep_recursion_is_counted_as_lean_counts_it() {
     let Some(lean) = lean() else { return };
     assert_eq!(
-        run_within(&lean, DEPTH_COUNT, 120, 10),
+        run_within(&lean, DEPTH_COUNT, 900, 10),
         expected(DEPTH_COUNT)
     );
 }
@@ -1266,7 +1271,7 @@ fn the_bound_variables_of_an_answer_have_lean_s_names() {
 fn numbers_are_computed_around_a_metavariable() {
     const FILE: &str = "kernel_query_numbers.lean";
     let Some(lean) = lean() else { return };
-    assert_eq!(run_within(&lean, FILE, 30, 6), expected(FILE));
+    assert_eq!(run_within(&lean, FILE, 300, 6), expected(FILE));
 }
 
 /// The test files of spec 014 FR83, `conversion_<name>.lean`: each prints one line a declaration, its

@@ -4,9 +4,9 @@
 //! tracking ([`Checker::zeta_track`]), at `all` transparency, in `withInferTypeConfig`.
 
 use super::{SimpHost, with_cfg};
+use crate::R;
 use crate::{Checker, Transparency, decline};
 use rustc_hash::{FxHashMap, FxHashSet};
-use slean_kernel::R;
 use slean_kernel::level::LevelOps as _;
 use slean_kernel::walk;
 use slean_term::{ExprId, ExprView, LevelId, Terms as _, TermsMut as _};
@@ -143,8 +143,8 @@ fn check_mvar<C: SimpHost>(chk: &mut Checker<'_, C>, m: &M, mv: ExprId, args: &[
     }
     crate::ensure_mvar(chk, d.pending);
     let Some(lctx) = chk.ctx.mctx().decl(d.pending).map(|d| d.lctx.clone()) else {
-        let unknown = crate::InferFailure::UndeclaredMVar(d.pending);
-        return crate::infer::fail(chk, unknown, "letToHave: an unknown metavariable");
+        let unknown = crate::Throw::UndeclaredMVar(d.pending);
+        return crate::error::throw(chk, unknown);
     };
     for (&fv, &arg) in fvars.iter().zip(args) {
         if C::local_decl_in(chk, &lctx, fv).is_some_and(|d| d.value.is_some()) {

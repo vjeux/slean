@@ -127,12 +127,7 @@ fn many_chars(s: &str, mut i: usize, p: impl Fn(&str, usize) -> R<char>) -> R<St
 
 /// `String.toNat!` of a run of digits (`0` for none: the panic's default).
 pub(super) fn to_nat(digits: &str) -> Nat {
-    let mut n = Nat::from_u64(0);
-    let ten = Nat::from_u64(10);
-    for b in digits.bytes() {
-        n = n.mul(&ten).add(&Nat::from_u64(u64::from(b - b'0')));
-    }
-    n
+    Nat::from_decimal(digits.as_bytes()).unwrap_or_else(|| Nat::small(0))
 }
 
 /// `parseNum size`.

@@ -6,9 +6,9 @@
 
 use super::{Res, Simp, SimpHost, dsimp, get_proof, mk_const, simp, with_new_lemmas};
 use crate::Checker;
+use crate::R;
 use crate::defeq::eqv;
 use rustc_hash::FxHashSet;
-use slean_kernel::R;
 use slean_kernel::walk::{self, Walk};
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
@@ -454,6 +454,7 @@ pub(super) fn simp_have_telescope<C: SimpHost>(
     let id = mk_const(chk, "id", &[LevelId::ZERO]);
     let inner = chk.st.mk_apps(id, &[inner_prop, r.proof]);
     let proof = chk.st.mk_apps(id, &[outer_prop, inner]);
+    C::simp_check_have(chk, [r.expr_result, proof])?;
     Ok(Res {
         expr: r.expr_result,
         proof: Some(proof),

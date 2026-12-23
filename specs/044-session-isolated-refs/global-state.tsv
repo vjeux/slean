@@ -157,6 +157,7 @@ lean-types	init::tactics::ConstructorConfigCfg::config_desc	DESC	static	immutabl
 lean-types	init::tactics::ConstructorConfigCfg::ind	IND	static	immutable	a link-section marker, entry or descriptor: a constant
 lean-types	init::tactics::ImpossibleConfigCfg::config_desc	DESC	static	immutable	a link-section marker, entry or descriptor: a constant
 lean-types	init::tactics::ImpossibleConfigCfg::ind	IND	static	immutable	a link-section marker, entry or descriptor: a constant
+lean-types	compat	EXT_NAMES	once	immutable	registered with the first extension, at start-up: the same function whatever ran before (spec 036 FR4)
 slean-base	panic	CATCHING	thread-local	thread	how many panic catches enclose this thread's running code
 slean-base	panic	SESSION_END	once	immutable	how a process that runs sessions ends only one of them (spec 044 FR10), registered before any session
 slean-base	panic	SINK	thread-local	thread	the buffer a test's panic report is captured in, on the test's thread
@@ -240,13 +241,7 @@ slean-init	tactics::lean_std::tactic::do::syntax::lean_consts	G_L_LEAN_PARSER_TA
 slean-init	tactics::lean_std::tactic::do::syntax::lean_consts	G_L_LEAN_PARSER_TACTIC_SIMPERASE	static	immutable	global! reader of l_Lean_Parser_Tactic_simpErase: a builtin global its module initializer stores once, in the pristine phase
 slean-init	tactics::lean_std::tactic::do::syntax::lean_consts	G_L_LEAN_PARSER_TACTIC_SIMPLEMMA	static	immutable	global! reader of l_Lean_Parser_Tactic_simpLemma: a builtin global its module initializer stores once, in the pristine phase
 slean-init	tactics::lean_std::tactic::do::syntax::lean_consts	G_L_LEAN_PARSER_TACTIC_SIMPSTAR	static	immutable	global! reader of l_Lean_Parser_Tactic_simpStar: a builtin global its module initializer stores once, in the pristine phase
-slean-init	tactics::lean_std::wp::tactic::lean_consts	G_L_LEAN_BINDERIDENT	static	immutable	global! reader of l_Lean_binderIdent: a builtin global its module initializer stores once, in the pristine phase
-slean-init	tactics::lean_std::wp::tactic::lean_consts	G_L_LEAN_CDOTTK	static	immutable	global! reader of l_Lean_cdotTk: a builtin global its module initializer stores once, in the pristine phase
-slean-init	tactics::lean_std::wp::tactic::lean_consts	G_L_LEAN_PARSER_TACTIC_CASEARG	static	immutable	global! reader of l_Lean_Parser_Tactic_caseArg: a builtin global its module initializer stores once, in the pristine phase
-slean-init	tactics::lean_std::wp::tactic::lean_consts	G_L_LEAN_PARSER_TACTIC_OPTCONFIG	static	immutable	global! reader of l_Lean_Parser_Tactic_optConfig: a builtin global its module initializer stores once, in the pristine phase
-slean-init	tactics::lean_std::wp::tactic::lean_consts	G_L_LEAN_PARSER_TACTIC_SIMPERASE	static	immutable	global! reader of l_Lean_Parser_Tactic_simpErase: a builtin global its module initializer stores once, in the pristine phase
-slean-init	tactics::lean_std::wp::tactic::lean_consts	G_L_LEAN_PARSER_TACTIC_SIMPLEMMA	static	immutable	global! reader of l_Lean_Parser_Tactic_simpLemma: a builtin global its module initializer stores once, in the pristine phase
-slean-init	tactics::lean_std::wp::tactic::lean_consts	G_L_LEAN_PARSER_TACTIC_SIMPSTAR	static	immutable	global! reader of l_Lean_Parser_Tactic_simpStar: a builtin global its module initializer stores once, in the pristine phase
+slean-init	tactics::lean_std::tactic::do::syntax::lean_consts	G_L_LEAN_CDOTTK	static	immutable	global! reader of l_Lean_cdotTk: a builtin global its module initializer stores once, in the pristine phase
 slean-ir	abi	FNS	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	abi	HIDDEN	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	abi	MAPPINGS	lock	process	the process's file mappings as /proc/self/maps last gave them, read again when an address is not found
@@ -381,9 +376,7 @@ slean-lake	build::consts::facets_lib_pkg	DATA_KIND_FILE_PATH	static	immutable	gl
 slean-lake	build::consts::facets_lib_pkg	DATA_KIND_UNIT	static	immutable	global! reader of l_Lake_instDataKindUnit: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_lib_pkg	LEAN_LIB_KEYWORD	static	immutable	global! reader of l_Lake_LeanLib_keyword: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_lib_pkg	LIB_DEFAULT	static	immutable	global! reader of l_Lake_LeanLib_defaultFacet: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	build::consts::facets_lib_pkg	LIB_ELAB_ARTS	static	immutable	global! reader of l_Lake_LeanLib_elabArtsFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_lib_pkg	LIB_EXTRA_DEP	static	immutable	global! reader of l_Lake_LeanLib_extraDepFacet: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	build::consts::facets_lib_pkg	LIB_IR_ARTS	static	immutable	global! reader of l_Lake_LeanLib_irArtsFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_lib_pkg	LIB_LEAN_ARTS	static	immutable	global! reader of l_Lake_LeanLib_leanArtsFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_lib_pkg	LIB_MODULES	static	immutable	global! reader of l_Lake_LeanLib_modulesFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_lib_pkg	LIB_SHARED	static	immutable	global! reader of l_Lake_LeanLib_sharedFacet: a builtin global its module initializer stores once, in the pristine phase
@@ -392,7 +385,6 @@ slean-lake	build::consts::facets_lib_pkg	LIB_STATIC_EXPORT	static	immutable	glob
 slean-lake	build::consts::facets_lib_pkg	PACKAGE_KEYWORD	static	immutable	global! reader of l_Lake_Package_keyword: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_lib_pkg	PKG_BARREL	static	immutable	global! reader of l_Lake_Package_reservoirBarrelFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_lib_pkg	PKG_BUILD_CACHE	static	immutable	global! reader of l_Lake_Package_buildCacheFacet: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	build::consts::facets_lib_pkg	PKG_DEFAULT_MODULES	static	immutable	global! reader of l_Lake_Package_defaultModulesFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_lib_pkg	PKG_DEPS	static	immutable	global! reader of l_Lake_Package_depsFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_lib_pkg	PKG_EXTRA_DEP	static	immutable	global! reader of l_Lake_Package_extraDepFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_lib_pkg	PKG_GITHUB_RELEASE	static	immutable	global! reader of l_Lake_Package_gitHubReleaseFacet: a builtin global its module initializer stores once, in the pristine phase
@@ -413,7 +405,6 @@ slean-lake	build::consts::facets_module	FACET_DEPS	static	immutable	global! read
 slean-lake	build::consts::facets_module	FACET_DEP_HASH	static	immutable	global! reader of l_Lake_Module_depHashFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_module	FACET_DEP_TRACE	static	immutable	global! reader of l_Lake_Module_depTraceFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_module	FACET_DYNLIB	static	immutable	global! reader of l_Lake_Module_dynlibFacet: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	build::consts::facets_module	FACET_ELAB_ARTS	static	immutable	global! reader of l_Lake_Module_elabArtsFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_module	FACET_EXPORT_INFO	static	immutable	global! reader of l_Lake_Module_exportInfoFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_module	FACET_HEADER	static	immutable	global! reader of l_Lake_Module_headerFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_module	FACET_ILEAN	static	immutable	global! reader of l_Lake_Module_ileanFacet: a builtin global its module initializer stores once, in the pristine phase
@@ -423,14 +414,12 @@ slean-lake	build::consts::facets_module	FACET_IMPORT_ARTS	static	immutable	globa
 slean-lake	build::consts::facets_module	FACET_IMPORT_INFO	static	immutable	global! reader of l_Lake_Module_importInfoFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_module	FACET_INPUT	static	immutable	global! reader of l_Lake_Module_inputFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_module	FACET_IR	static	immutable	global! reader of l_Lake_Module_irFacet: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	build::consts::facets_module	FACET_IR_ARTS	static	immutable	global! reader of l_Lake_Module_irArtsFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_module	FACET_IR_SIG	static	immutable	global! reader of l_Lake_Module_irSigFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_module	FACET_LEAN	static	immutable	global! reader of l_Lake_Module_leanFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_module	FACET_LEAN_ARTS	static	immutable	global! reader of l_Lake_Module_leanArtsFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_module	FACET_LINK_INFO_EXPORT	static	immutable	global! reader of l_Lake_Module_linkInfoExportFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_module	FACET_LINK_INFO_NO_EXPORT	static	immutable	global! reader of l_Lake_Module_linkInfoNoExportFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_module	FACET_LTAR	static	immutable	global! reader of l_Lake_Module_ltarFacet: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	build::consts::facets_module	FACET_META_EXPORT_INFO	static	immutable	global! reader of l_Lake_Module_metaExportInfoFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_module	FACET_O	static	immutable	global! reader of l_Lake_Module_oFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_module	FACET_OLEAN	static	immutable	global! reader of l_Lake_Module_oleanFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::consts::facets_module	FACET_OLEAN_PRIVATE	static	immutable	global! reader of l_Lake_Module_oleanPrivateFacet: a builtin global its module initializer stores once, in the pristine phase
@@ -470,9 +459,7 @@ slean-lake	build::infos	INPUT_FILE_KEYWORD	static	immutable	global! reader of l_
 slean-lake	build::infos	LEAN_EXE_EXE	static	immutable	global! reader of l_Lake_LeanExe_exeFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	LEAN_EXE_KEYWORD	static	immutable	global! reader of l_Lake_LeanExe_keyword: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	LEAN_LIB_DEFAULT	static	immutable	global! reader of l_Lake_LeanLib_defaultFacet: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	build::infos	LEAN_LIB_ELAB_ARTS	static	immutable	global! reader of l_Lake_LeanLib_elabArtsFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	LEAN_LIB_EXTRA_DEP	static	immutable	global! reader of l_Lake_LeanLib_extraDepFacet: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	build::infos	LEAN_LIB_IR_ARTS	static	immutable	global! reader of l_Lake_LeanLib_irArtsFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	LEAN_LIB_LEAN_ARTS	static	immutable	global! reader of l_Lake_LeanLib_leanArtsFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	LEAN_LIB_MODULES	static	immutable	global! reader of l_Lake_LeanLib_modulesFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	LEAN_LIB_SHARED	static	immutable	global! reader of l_Lake_LeanLib_sharedFacet: a builtin global its module initializer stores once, in the pristine phase
@@ -488,7 +475,6 @@ slean-lake	build::infos	MODULE_DEPS	static	immutable	global! reader of l_Lake_Mo
 slean-lake	build::infos	MODULE_DEP_HASH	static	immutable	global! reader of l_Lake_Module_depHashFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	MODULE_DEP_TRACE	static	immutable	global! reader of l_Lake_Module_depTraceFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	MODULE_DYNLIB	static	immutable	global! reader of l_Lake_Module_dynlibFacet: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	build::infos	MODULE_ELAB_ARTS	static	immutable	global! reader of l_Lake_Module_elabArtsFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	MODULE_EXPORT_INFO	static	immutable	global! reader of l_Lake_Module_exportInfoFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	MODULE_HEADER	static	immutable	global! reader of l_Lake_Module_headerFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	MODULE_ILEAN	static	immutable	global! reader of l_Lake_Module_ileanFacet: a builtin global its module initializer stores once, in the pristine phase
@@ -498,7 +484,6 @@ slean-lake	build::infos	MODULE_IMPORT_ARTS	static	immutable	global! reader of l_
 slean-lake	build::infos	MODULE_IMPORT_INFO	static	immutable	global! reader of l_Lake_Module_importInfoFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	MODULE_INPUT	static	immutable	global! reader of l_Lake_Module_inputFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	MODULE_IR	static	immutable	global! reader of l_Lake_Module_irFacet: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	build::infos	MODULE_IR_ARTS	static	immutable	global! reader of l_Lake_Module_irArtsFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	MODULE_IR_SIG	static	immutable	global! reader of l_Lake_Module_irSigFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	MODULE_KEYWORD	static	immutable	global! reader of l_Lake_Module_keyword: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	MODULE_LEAN	static	immutable	global! reader of l_Lake_Module_leanFacet: a builtin global its module initializer stores once, in the pristine phase
@@ -506,7 +491,6 @@ slean-lake	build::infos	MODULE_LEAN_ARTS	static	immutable	global! reader of l_La
 slean-lake	build::infos	MODULE_LINK_INFO_EXPORT	static	immutable	global! reader of l_Lake_Module_linkInfoExportFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	MODULE_LINK_INFO_NO_EXPORT	static	immutable	global! reader of l_Lake_Module_linkInfoNoExportFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	MODULE_LTAR	static	immutable	global! reader of l_Lake_Module_ltarFacet: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	build::infos	MODULE_META_EXPORT_INFO	static	immutable	global! reader of l_Lake_Module_metaExportInfoFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	MODULE_O	static	immutable	global! reader of l_Lake_Module_oFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	MODULE_OLEAN	static	immutable	global! reader of l_Lake_Module_oleanFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	MODULE_OLEAN_PRIVATE	static	immutable	global! reader of l_Lake_Module_oleanPrivateFacet: a builtin global its module initializer stores once, in the pristine phase
@@ -518,7 +502,6 @@ slean-lake	build::infos	MODULE_PRESETUP	static	immutable	global! reader of l_Lak
 slean-lake	build::infos	MODULE_SETUP	static	immutable	global! reader of l_Lake_Module_setupFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	MODULE_TRANS_IMPORTS	static	immutable	global! reader of l_Lake_Module_transImportsFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	PACKAGE_BUILD_CACHE	static	immutable	global! reader of l_Lake_Package_buildCacheFacet: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	build::infos	PACKAGE_DEFAULT_MODULES	static	immutable	global! reader of l_Lake_Package_defaultModulesFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	PACKAGE_DEPS	static	immutable	global! reader of l_Lake_Package_depsFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	PACKAGE_EXTRA_DEP	static	immutable	global! reader of l_Lake_Package_extraDepFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::infos	PACKAGE_GIT_HUB_RELEASE	static	immutable	global! reader of l_Lake_Package_gitHubReleaseFacet: a builtin global its module initializer stores once, in the pristine phase
@@ -558,7 +541,6 @@ slean-lake	build::targets	DATA_KIND_FILE_PATH_T	static	immutable	global! reader 
 slean-lake	cdn	ANY_BEGUN	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	DISABLED	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	PREFETCH	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	cli::check	INST_TO_STRING_STRING	static	immutable	global! reader of l_instToStringString: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::help	HELP_BUILD	static	immutable	global! reader of l___private_Lake_CLI_Help_0__Lake_helpBuild: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::help	HELP_CACHE_ADD	static	immutable	global! reader of l___private_Lake_CLI_Help_0__Lake_helpCacheAdd: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::help	HELP_CACHE_CLEAN	static	immutable	global! reader of l___private_Lake_CLI_Help_0__Lake_helpCacheClean: a builtin global its module initializer stores once, in the pristine phase
@@ -569,12 +551,10 @@ slean-lake	cli::help	HELP_CACHE_PUT_STAGED	static	immutable	global! reader of l_
 slean-lake	cli::help	HELP_CACHE_SERVICES	static	immutable	global! reader of l___private_Lake_CLI_Help_0__Lake_helpCacheServices: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::help	HELP_CACHE_STAGE	static	immutable	global! reader of l___private_Lake_CLI_Help_0__Lake_helpCacheStage: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::help	HELP_CACHE_UNSTAGE	static	immutable	global! reader of l___private_Lake_CLI_Help_0__Lake_helpCacheUnstage: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	cli::help	HELP_CHECK	static	immutable	global! reader of l___private_Lake_CLI_Help_0__Lake_helpCheck: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::help	HELP_CHECK_BUILD	static	immutable	global! reader of l___private_Lake_CLI_Help_0__Lake_helpCheckBuild: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::help	HELP_CHECK_LINT	static	immutable	global! reader of l___private_Lake_CLI_Help_0__Lake_helpCheckLint: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::help	HELP_CHECK_TEST	static	immutable	global! reader of l___private_Lake_CLI_Help_0__Lake_helpCheckTest: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::help	HELP_CLEAN	static	immutable	global! reader of l___private_Lake_CLI_Help_0__Lake_helpClean: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	cli::help	HELP_COMPARATOR	static	immutable	global! reader of l___private_Lake_CLI_Help_0__Lake_helpComparator: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::help	HELP_ENV	static	immutable	global! reader of l___private_Lake_CLI_Help_0__Lake_helpEnv: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::help	HELP_EXE	static	immutable	global! reader of l___private_Lake_CLI_Help_0__Lake_helpExe: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::help	HELP_INIT	static	immutable	global! reader of l___private_Lake_CLI_Help_0__Lake_helpInit: a builtin global its module initializer stores once, in the pristine phase
@@ -596,7 +576,6 @@ slean-lake	cli::help	HELP_UPDATE	static	immutable	global! reader of l___private_
 slean-lake	cli::help	HELP_UPLOAD	static	immutable	global! reader of l___private_Lake_CLI_Help_0__Lake_helpUpload: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::help	UI_VERSION_STRING	static	immutable	global! reader of l_Lake_uiVersionString: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::help	USAGE	static	immutable	global! reader of l_Lake_usage: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	cli::help::help	HELP_SAMPLY	static	immutable	global! reader of l___private_Lake_CLI_Help_0__Lake_helpSamply: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::init::initialize	BASIC_FILE_CONTENTS	static	immutable	global! reader of l___private_Lake_CLI_Init_0__Lake_basicFileContents: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::init::initialize	CREATE_RELEASE_ACTION_WORKFLOW	static	immutable	global! reader of l___private_Lake_CLI_Init_0__Lake_createReleaseActionWorkflowContents: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::init::initialize	EXE_FILE_CONTENTS	static	immutable	global! reader of l___private_Lake_CLI_Init_0__Lake_exeFileContents: a builtin global its module initializer stores once, in the pristine phase
@@ -610,8 +589,6 @@ slean-lake	cli::main	CACHE_PLATFORM_NONE	static	immutable	global! reader of l_La
 slean-lake	cli::main	CACHE_PLATFORM_SYSTEM	static	immutable	global! reader of l_Lake_CachePlatform_system: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::main	CACHE_TOOLCHAIN_NONE	static	immutable	global! reader of l_Lake_CacheToolchain_none: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::main	LEAN_GITHASH	static	immutable	global! reader of l_Lean_githash: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	cli::main	PACKAGE_DEFAULT_MODULES_FACET	static	immutable	global! reader of l_Lake_Package_defaultModulesFacet: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	cli::main	PACKAGE_KEYWORD	static	immutable	global! reader of l_Lake_Package_keyword: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::main	SEARCH_PATH_REF	static	session-scoped	a Lean global cell (l_Lean_searchPathRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lake	config::config_decl	EXTERN_LIB_CONFIG_KIND	static	immutable	global! reader of l_Lake_ExternLib_configKind: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::config_decl	LEAN_EXE_CONFIG_KIND	static	immutable	global! reader of l_Lake_LeanExe_configKind: a builtin global its module initializer stores once, in the pristine phase
@@ -667,7 +644,6 @@ slean-lake	config::encoding	LAKE_LEAN_CONFIG_MORE_LINK_OBJS_INST_CONFIG_FIELD	st
 slean-lake	config::encoding	LAKE_LEAN_CONFIG_MORE_SERVER_OPTIONS_INST_CONFIG_FIELD	static	immutable	global! reader of l_Lake_LeanConfig_moreServerOptions_instConfigField: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	LAKE_LEAN_CONFIG_PLATFORM_INDEPENDENT_INST_CONFIG_FIELD	static	immutable	global! reader of l_Lake_LeanConfig_platformIndependent_instConfigField: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	LAKE_LEAN_CONFIG_PLUGINS_INST_CONFIG_FIELD	static	immutable	global! reader of l_Lake_LeanConfig_plugins_instConfigField: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	config::encoding	LAKE_LEAN_CONFIG_PRECOMPILE_IMPORTS_INST_CONFIG_FIELD	static	immutable	global! reader of l_Lake_LeanConfig_precompileImports_instConfigField: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	LAKE_LEAN_CONFIG_REQUIRES_MODULE_SYSTEM_INST_CONFIG_FIELD	static	immutable	global! reader of l_Lake_LeanConfig_requiresModuleSystem_instConfigField: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	LAKE_LEAN_CONFIG_WEAK_LEANC_ARGS_INST_CONFIG_FIELD	static	immutable	global! reader of l_Lake_LeanConfig_weakLeancArgs_instConfigField: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	LAKE_LEAN_CONFIG_WEAK_LEAN_ARGS_INST_CONFIG_FIELD	static	immutable	global! reader of l_Lake_LeanConfig_weakLeanArgs_instConfigField: a builtin global its module initializer stores once, in the pristine phase
@@ -694,7 +670,6 @@ slean-lake	config::encoding	LEAN_INST_QUOTE_STRING_STR_LIT_KIND	static	immutable
 slean-lake	config::encoding	LEAN_NAME_INST_BEQ	static	immutable	global! reader of l_Lean_Name_instBEq: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	LEAN_STR_LIT_KIND	static	immutable	global! reader of l_Lean_strLitKind: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	LEAN_T_SYNTAX_INST_COE_STR_LIT_TERM	static	immutable	global! reader of l_Lean_TSyntax_instCoeStrLitTerm: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	config::encoding	STRING_INST_LINEAR_ORDER_PACKAGE	static	immutable	global! reader of l_String_instLinearOrderPackage: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	TOML_ENC_INST_BEQ_FILE_PATH_LAKE	static	immutable	global! reader of l___private_Lake_CLI_Translate_Toml_0__Lake_instBEqFilePath__lake: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	TOML_ENC_INST_TO_TOML_PARTIAL_BUILD_KEY	static	immutable	global! reader of l___private_Lake_CLI_Translate_Toml_0__Lake_instToTomlPartialBuildKey: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	TOML_ENC_INST_TO_TOML_Q_PATH_PAT_DESCR	static	immutable	global! reader of l___private_Lake_CLI_Translate_Toml_0__Lake_instToToml_x3fPathPatDescr: a builtin global its module initializer stores once, in the pristine phase
@@ -714,7 +689,6 @@ slean-lake	config::lean_lib_config::derived	G_L_LAKE_INSTINHABITEDLEANCONFIG_DEF
 slean-lake	config::lean_lib_config::derived	G_L_LAKE_LEANLIB_LEANARTSFACET	static	immutable	global! reader of l_Lake_LeanLib_leanArtsFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::lean_lib_config::derived	G_L_LAKE_MODULE_OEXPORTFACET	static	immutable	global! reader of l_Lake_Module_oExportFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::lean_lib_config::derived	G_L_LAKE_MODULE_OFACET	static	immutable	global! reader of l_Lake_Module_oFacet: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	config::module	POSTPONE_COMPILE	static	immutable	global! reader of l_Lean_Compiler_compiler_postponeCompile: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::module	SHARED_LIB_EXT	static	immutable	global! reader of l_Lake_sharedLibExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::package::lean_consts	G_L_SYSTEM_PLATFORM_TARGET	static	immutable	global! reader of l_System_Platform_target: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::package_config::derived	G_L_LAKE_DEFAULTBINDIR	static	immutable	global! reader of l_Lake_defaultBinDir: a builtin global its module initializer stores once, in the pristine phase
@@ -803,7 +777,6 @@ slean-lake	load::toml::lean_consts	G_L_LAKE_LEANCONFIG_MORELINKOBJS_PROJ	static	
 slean-lake	load::toml::lean_consts	G_L_LAKE_LEANCONFIG_MORESERVEROPTIONS_PROJ	static	immutable	global! reader of l_Lake_LeanConfig_moreServerOptions___proj: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	load::toml::lean_consts	G_L_LAKE_LEANCONFIG_PLATFORMINDEPENDENT_PROJ	static	immutable	global! reader of l_Lake_LeanConfig_platformIndependent___proj: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	load::toml::lean_consts	G_L_LAKE_LEANCONFIG_PLUGINS_PROJ	static	immutable	global! reader of l_Lake_LeanConfig_plugins___proj: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	load::toml::lean_consts	G_L_LAKE_LEANCONFIG_PRECOMPILEIMPORTS_PROJ	static	immutable	global! reader of l_Lake_LeanConfig_precompileImports___proj: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	load::toml::lean_consts	G_L_LAKE_LEANCONFIG_REQUIRESMODULESYSTEM_PROJ	static	immutable	global! reader of l_Lake_LeanConfig_requiresModuleSystem___proj: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	load::toml::lean_consts	G_L_LAKE_LEANCONFIG_WEAKLEANARGS_PROJ	static	immutable	global! reader of l_Lake_LeanConfig_weakLeanArgs___proj: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	load::toml::lean_consts	G_L_LAKE_LEANCONFIG_WEAKLEANCARGS_PROJ	static	immutable	global! reader of l_Lake_LeanConfig_weakLeancArgs___proj: a builtin global its module initializer stores once, in the pristine phase
@@ -882,8 +855,6 @@ slean-lean	compiler::lcnf::phase_ext	DECL_ORDER_EXT	static	immutable	global! rea
 slean-lean	compiler::lcnf::phase_ext	IMPURE_TRANSPARENT_DECLS_EXT	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_impureTransparentDeclsExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::lcnf::phase_ext	MONO_TRANSPARENT_DECLS_EXT	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_monoTransparentDeclsExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::main_startup	COMPILE_DECLS_REF	static	session-scoped	a Lean global cell (l_Lean_compileDeclsRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
-slean-lean	compiler::phase_ext_startup	NAME_BEQ	static	immutable	global! reader of l_Lean_Name_instBEq: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	compiler::phase_ext_startup	NAME_HASHABLE	static	immutable	global! reader of l_Lean_instHashableName: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler_ir::compiler::init_attr	INITIALIZED	lock	session-scoped	a SessionLocal: the modules whose initializers each session ran (spec 044 FR5)
 slean-lean	compiler_ir::compiler::init_attr	INITS_RUN	lock	session-scoped	a SessionLocal: the [init] declarations each session ran (spec 044 FR5)
 slean-lean	compiler_ir::compiler::init_attr	INTERPRETED_MOD_INITS	static	session-scoped	a Lean global cell (l_Lean_interpretedModInits, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
@@ -893,8 +864,6 @@ slean-lean	compiler_ir::compiler::ir::compiler_m	NAMES_AGAIN	atomic	session-scop
 slean-lean	compiler_ir::compiler::lcnf::public_decls_ext	PUBLIC_DECLS_EXT	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_PublicDeclsExt_0__Lean_Compiler_LCNF_publicDeclsExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	core::config_elab	ENGINE	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-lean	data::data::fuzzy_matching	TABLES	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (fuzzyMatchCore's tables)
-slean-lean	data::data::html	NAMED_CHARACTER_REFERENCES	once	immutable	HTML's named character references, parsed once from static data
-slean-lean	data::data::html	NAMED_CHAR_REF_DATA	static	immutable	constant data, no interior mutability
 slean-lean	data::data::name_trie	PART_CMP	thread-local	immutable	spec 003 FR22: NamePart.cmp as a closure over a static function, made once per thread: the same comparator whatever ran before
 slean-lean	data::data::options	OPTION_TAGS	static	immutable	spec 011 FR32: the module whose initializers registered each option; an environment sees only its imports' (a session's registrations are its global cells', FR3)
 slean-lean	data::data::s_set::inst_inhabited	EMPTY	once	immutable	the empty set object, made once
@@ -905,7 +874,6 @@ slean-lean	derived	G_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT	static	immuta
 slean-lean	derived	G_L_LEAN_LSP_INSTINHABITEDRANGE_DEFAULT	static	immutable	global! reader of l_Lean_Lsp_instInhabitedRange_default: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	doc::doc_builtin_startup	HANDLER_EXT	static	immutable	global! reader of l_Lean_Doc_DeferredCheck_handlerExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::assert_exists	ASSERT_EXISTS_EXT	static	immutable	global! reader of l_Lean_Elab_Command_assertExistsExt: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	elab::command_linters::imports	CODE_QUALITY_LOG_EXT	static	immutable	global! reader of l_Lean_Linter_codeQualityLogExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::config_eval::basic	UNSUPPORTED_EXPR_EXCEPTION_ID	static	immutable	global! reader of l_Lean_Elab_ConfigEval_unsupportedExprExceptionId: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::config_eval::derive_eval_config_item	EVAL_EXPR_BOOL	static	immutable	global! reader of l_Lean_Elab_ConfigEval_EvalExpr_instBool: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::config_eval::derive_eval_config_item	EVAL_TERM_BOOL	static	immutable	global! reader of l_Lean_Elab_ConfigEval_EvalTerm_instBool: a builtin global its module initializer stores once, in the pristine phase
@@ -925,14 +893,8 @@ slean-lean	elab::config_eval::extra	VALUE_NAME	static	immutable	global! reader o
 slean-lean	elab::config_eval::extra	VALUE_NAT	static	immutable	global! reader of l_Lean_KVMap_instValueNat: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::config_eval::extra	VALUE_STRING	static	immutable	global! reader of l_Lean_KVMap_instValueString: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::def_view::instance_imports	INHERITED_TRACE_OPTIONS	static	session-scoped	a Lean global cell (l_Lean_inheritedTraceOptions, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
-slean-lean	elab::frontend::code_quality	CODE_QUALITY_LOG_EXT	static	immutable	global! reader of l_Lean_Linter_codeQualityLogExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::guard_msgs	INHABITED_STRING	static	immutable	global! reader of l_String_instInhabited: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::guard_msgs	TO_STRING_STRING	static	immutable	global! reader of l_instToStringString: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	elab::html_syntax	ATTR	static	immutable	global! reader of l_Lean_Html_Syntax_attr: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	elab::html_syntax	COMMENT	static	immutable	global! reader of l_Lean_Html_Syntax_comment: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	elab::html_syntax	TAG_NAME	static	immutable	global! reader of l_Lean_Html_Syntax_tagName: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	elab::html_syntax	TEXT	static	immutable	global! reader of l_Lean_Html_Syntax_text: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	elab::html_syntax::lean_consts	G_L_LEAN_PARSER_STRLIT	static	immutable	global! reader of l_Lean_Parser_strLit: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::identifier_suggestion	IDENTIFIER_SUGGESTIONS_IMPL	static	immutable	global! reader of l___private_Lean_IdentifierSuggestion_0__Lean_identifierSuggestionsImpl: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::session_base	BASES	lock	immutable	spec 044 FR17-FR21: the process's shared import bases, a cache whose every observable result is the same whatever ran before: a session taking or extending one runs its initializers itself (FR18), gets its mutable slots fresh (FR19) and answers as importing cold (FR20)
 slean-lean	env::session_base	TICK	atomic	immutable	spec 044 FR17: the clock of the bases' recency (which one goes first past the bound), never observed by a module
@@ -953,7 +915,6 @@ slean-lean	elab::linter::coe	LINTER_DEPRECATED_COERCIONS	static	immutable	global
 slean-lean	elab::linter::constants	INST_INHABITED_LINTER_SETS_STATE_DEFAULT	static	immutable	global! reader of l_Lean_Linter_instInhabitedLinterSetsState_default: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::linter::constructor_as_variable	LINTER_CTOR_NAME_AS_VARIABLE	static	immutable	global! reader of l_Lean_Linter_linter_constructorNameAsVariable: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::linter::def_prop	LINTER_DEF_PROP	static	immutable	global! reader of l_Lean_Linter_linter_defProp: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	elab::linter::deprecated	ZONE_RULES_UTC	static	immutable	global! reader of l_Std_Time_TimeZone_ZoneRules_UTC: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::linter::docs_on_alt	LINTER_DOCS_ON_ALT	static	immutable	global! reader of l_Lean_Linter_linter_tactic_docsOnAlt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::linter::dup_namespace	DECL_RANGE_EXT	static	immutable	global! reader of l_Lean_declRangeExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::linter::dup_namespace	LINTER_DUP_NAMESPACE	static	immutable	global! reader of l_Lean_Linter_Extra_linter_extra_dupNamespace: a builtin global its module initializer stores once, in the pristine phase
@@ -969,7 +930,6 @@ slean-lean	elab::linter::missing_docs	BUILTIN_HANDLERS_REF	static	session-scoped
 slean-lean	elab::linter::missing_docs	LINTER_MISSING_DOCS	static	immutable	global! reader of l_Lean_Linter_linter_missingDocs: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::linter::missing_docs	MISSING_DOCS_EXT	static	immutable	global! reader of l_Lean_Linter_MissingDocs_missingDocsExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::linter::omit	LINTER_OMIT	static	immutable	global! reader of l_Lean_Linter_linter_omit: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	elab::linter::persistent_lint_log	CODE_QUALITY_LOG_EXT	static	immutable	global! reader of l_Lean_Linter_codeQualityLogExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::linter::persistent_lint_log	LINT_LOG_EXT	static	immutable	global! reader of l_Lean_Linter_lintLogExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::linter::sets	LINTER_SETS_EXT	static	immutable	global! reader of l_Lean_Linter_linterSetsExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::linter::tactic_type_check	LINTER_TACTIC_CHECK_INSTANCES	static	immutable	global! reader of l___private_Lean_Linter_TacticTypeCheck_0__Lean_Linter_linter_tacticCheckInstances: a builtin global its module initializer stores once, in the pristine phase
@@ -995,7 +955,6 @@ slean-lean	elab::proof_cache	NO_HITS	thread-local	thread	how many without_hits c
 slean-lean	elab::proof_cache	PENDING	lock	process	stored entries waiting to be written, each with its own key and blob
 slean-lean	elab::proof_cache	READ_ONLY	atomic	process	the language server's and the REPL's processes only read the cache (spec 017 FR48)
 slean-lean	elab::proof_cache	WRITTEN	atomic	process	bytes the process wrote to the cache since it last collected the directory
-slean-lean	elab::proof_cache::aux_lemmas_ext	AT	once	immutable	an extension's index, found once
 slean-lean	elab::proof_cache::deferred_class	CLASS	lazy	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-lean	elab::proof_cache::dir	DIR	once	immutable	the cache's directory, read once from the process environment or configuration, before any session
 slean-lean	elab::proof_cache::log_to	TO	once	immutable	slean's own debug, log or tuning switch (slean_base::log("proof-cache""): read once from the process environment
@@ -1023,7 +982,6 @@ slean-lean	env::add_decl	ENV_LINTER_SNAPSHOT_EXT	static	immutable	global! reader
 slean-lean	env::attributes	ATTRIBUTE_TAGS	static	immutable	spec 011 FR32: the module whose initializers registered each attribute; an environment sees only its imports'
 slean-lean	env::attributes::derived	G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedAttributeImpl_default: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::attributes::derived	G_L_LEAN_INSTINHABITEDMESSAGEDATA_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedMessageData_default: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	env::attributes::derived	G_L_LEAN_INSTINHABITEDSYNTHNORMMEMOSLOT_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedSynthNormMemoSlot_default: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::claims	OPEN	atomic	subprocess-only	how many recordings of declarations are open (spec 033 FR12): only verify-batch's workers and the REPL's processes open one
 slean-lean	env::claims	RECORDS	lock	subprocess-only	the open recordings of declarations (spec 033 FR12): only verify-batch's workers and the REPL's processes open one
 slean-lean	env::claims::Recording::open	NEXT	atomic	process	a counter naming each recording, which only needs to be unique
@@ -1075,12 +1033,8 @@ slean-lean	env::resolve_name	BUILTIN_PREDICATES	lock	immutable	the functions of 
 slean-lean	env::resolve_name::global	INST_VALUE_BOOL	static	immutable	global! reader of l_Lean_KVMap_instValueBool: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::resolve_name::global	PRIVATE_IN_PUBLIC_WARN	static	immutable	global! reader of l_Lean_ResolveName_backward_privateInPublic_warn: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::scoped_env_extension::derived	G_L_INSTINHABITEDERROR	static	immutable	global! reader of l_instInhabitedError: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	grammar::manual::lean_consts	G_L_LEAN_PARSER_COMMAND_DECLSIG	static	immutable	global! reader of l_Lean_Parser_Command_declSig: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	grammar::manual::lean_consts	G_L_LEAN_PARSER_MAXPREC	static	immutable	global! reader of l_Lean_Parser_maxPrec: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	grind::ac::denote_expr	INST_INHABITED_EXPR	static	immutable	global! reader of l_Lean_instInhabitedExpr: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	grind::arith::comm_ring::pp::lean_consts	G_L_LEAN_INSTINHABITEDEXPR	static	immutable	global! reader of l_Lean_instInhabitedExpr: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	grind::arith::cutsat::util	CUTSAT_EXT	static	immutable	global! reader of l_Lean_Meta_Grind_Arith_Cutsat_cutsatExt: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	grind::bv_decide::types	BV_EXT	static	immutable	global! reader of l_Lean_Meta_Grind_BVDecide_bvExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	grind::ematch_round	PROFILE_ACTIONS_GOAL	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the actions of the profileit calls, each taken by its own closure on this thread (spec 003 FR13)
 slean-lean	grind::handles	PROFILE_BODIES	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the bodies of the profileit calls, each run by its own action on this thread (spec 003 FR13)
 slean-lean	grind::handles	PROFILE_BODIES_GRIND	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the bodies of the profileit calls, each run by its own action on this thread (spec 003 FR13)
@@ -1099,13 +1053,11 @@ slean-lean	lean_globals::lean::elab::doc_string::builtin::postponed	BUILTIN_HAND
 slean-lean	lean_globals::lean::elab::term	BUILTIN_INCREMENTAL_ELABS	static	session-scoped	a Lean global cell (l_Lean_Elab_builtinIncrementalElabs, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::elab::term::term_elab_m	DERIVABLE_REF	static	session-scoped	a Lean global cell (l_Lean_Elab_Term_derivableRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::environment	ENV_EXTENSIONS_REF	static	session-scoped	a Lean global cell (l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
-slean-lean	lean_globals::lean::environment	NUM_TRACKED_EXTS_REF	static	session-scoped	a Lean global cell (l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::environment	PERSISTENT_ENV_EXTENSIONS_REF	static	session-scoped	a Lean global cell (l_Lean_persistentEnvExtensionsRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::importing_flag	IMPORTING_REF	static	session-scoped	a Lean global cell (l___private_Lean_ImportingFlag_0__Lean_importingRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::importing_flag	RUN_INITIALIZERS_REF	static	session-scoped	a Lean global cell (l___private_Lean_ImportingFlag_0__Lean_runInitializersRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::label_attribute	LABEL_EXTENSION_MAP_REF	static	session-scoped	a Lean global cell (l_Lean_labelExtensionMapRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::library_suggestions::sine_qua_non	SINE_QUA_NON_TRIGGERS_REF	static	session-scoped	a Lean global cell (l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_sineQuaNonTriggersRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
-slean-lean	lean_globals::lean::library_suggestions::symbol_frequency	IMPORTED_RELEVANT_CONSTANTS_REF	static	session-scoped	a Lean global cell (l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstantsRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::library_suggestions::symbol_frequency	SYMBOL_FREQUENCY_MAP_REF	static	session-scoped	a Lean global cell (l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_symbolFrequencyMapRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::linter::init	ENV_LINTER_OPTIONS_REF	static	session-scoped	a Lean global cell (l_Lean_Linter_envLinterOptionsRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::meta::eqns	GET_EQNS_FNS_REF	static	session-scoped	a Lean global cell (l___private_Lean_Meta_Eqns_0__Lean_Meta_getEqnsFnsRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
@@ -1141,7 +1093,6 @@ slean-lean	lean_globals::lean::server::file_worker	IMPORTS_LOADED_REF	static	ses
 slean-lean	lean_globals::lean::server::requests	REQUEST_HANDLERS	static	session-scoped	a Lean global cell (l_Lean_Server_requestHandlers, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::server::requests	STATEFUL_REQUEST_HANDLERS	static	session-scoped	a Lean global cell (l_Lean_Server_statefulRequestHandlers, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::server::rpc::basic	FRESH_WITH_RPC_REF_ID	static	session-scoped	a Lean global cell (l_Lean_Server_freshWithRpcRefId, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
-slean-lean	lean_globals::lean::util::path	OLEAN_ROOT_CACHE_REF	static	session-scoped	a Lean global cell (l___private_Lean_Util_Path_0__Lean_oleanRootCacheRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::util::path	SEARCH_PATH_REF	static	session-scoped	a Lean global cell (l_Lean_searchPathRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::util::pp_ext	PP_FNS_REF	static	session-scoped	a Lean global cell (l_Lean_ppFnsRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::util::trace	INHERITED_TRACE_OPTIONS	static	session-scoped	a Lean global cell (l_Lean_inheritedTraceOptions, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
@@ -1374,14 +1325,6 @@ slean-lean	simp::builtin_simprocs::uint	UINT32	static	immutable	constant data, n
 slean-lean	simp::builtin_simprocs::uint	UINT64	static	immutable	constant data, no interior mutability
 slean-lean	simp::builtin_simprocs::uint	UINT8	static	immutable	constant data, no interior mutability
 slean-lean	simp::types	PROFILE_ACTIONS_SIMP	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the actions of the profileit calls, each taken by its own closure on this thread (spec 003 FR13)
-slean-lean	sym::arith::norm::lean_consts	G_L_LEAN_CORE_INSTMONADQUOTATIONCOREM	static	immutable	global! reader of l_Lean_Core_instMonadQuotationCoreM: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	sym::arith::norm::lean_consts	G_L_LEAN_INSTINHABITEDEXPR	static	immutable	global! reader of l_Lean_instInhabitedExpr: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	sym::arith::norm::lean_consts	G_L_LEAN_INSTMONADEXCEPTOFEXCEPTIONCOREM	static	immutable	global! reader of l_Lean_instMonadExceptOfExceptionCoreM: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	sym::arith::norm::lean_consts	G_L_LEAN_META_INSTADDMESSAGECONTEXTMETAM	static	immutable	global! reader of l_Lean_Meta_instAddMessageContextMetaM: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	sym::arith::norm::lean_consts	G_L_LEAN_META_SYM_ARITH_INSTINHABITEDCOMMRING_DEFAULT	static	immutable	global! reader of l_Lean_Meta_Sym_Arith_instInhabitedCommRing_default: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	sym::arith::norm::lean_consts	G_L_LEAN_META_SYM_ARITH_INSTINHABITEDCOMMSEMIRING_DEFAULT	static	immutable	global! reader of l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring_default: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	sym::arith::norm::lean_consts	G_L_LEAN_META_SYM_ARITH_INSTINHABITEDRING_DEFAULT	static	immutable	global! reader of l_Lean_Meta_Sym_Arith_instInhabitedRing_default: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	sym::arith::norm::lean_consts	G_L_LEAN_META_SYM_ARITH_INSTINHABITEDSEMIRING_DEFAULT	static	immutable	global! reader of l_Lean_Meta_Sym_Arith_instInhabitedSemiring_default: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	sym::bv_decide::external_in_process	SEARCH	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-lean	sym::bv_decide::external_in_process::is_bundled	BUNDLED	once	immutable	the bundled solver's path, found once
 slean-lean	sym::bv_decide::normalize	AND_FLATTENING_PASS	static	immutable	global! reader of l_Lean_Meta_Tactic_BVDecide_Normalize_andFlatteningPass: a builtin global its module initializer stores once, in the pristine phase
@@ -1967,12 +1910,9 @@ slean-lean	tactic::elab::tactic::conv::simp	K_SIMP_TRACE	static	immutable	LeanSt
 slean-lean	tactic::elab::tactic::conv::simp	K_TACTIC	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::conv::simp	K_TACTIC_DSIMP	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::conv::simp	K_TACTIC_SIMP	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::elab::tactic::decide	NAME_BOOL	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::decide	NAME_DECIDE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::elab::tactic::decide	NAME_EQ	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::decide	NAME_NATIVE_DECIDE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::decide	NAME_OF_DECIDE_EQ_TRUE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::elab::tactic::decide	NAME_TRUE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::delta	NAME_DELTA	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::discr_tree_key	KIND_KEY_CMD	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::discr_tree_key	KIND_SIMP_KEY_CMD	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
@@ -2342,12 +2282,8 @@ slean-lean	tactic::meta::tactic::cases	MSG_ILL_FORMED	static	immutable	LeanStati
 slean-lean	tactic::meta::tactic::cases	MSG_INDEXED_EXPECTED	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::cases	MSG_IND_EXPECTED	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::cases	MSG_NOT_APPLICABLE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::meta::tactic::cases	MSG_NOT_PROP	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::cases	NAME_AND	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::meta::tactic::cases	NAME_BY_CASES	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::cases	NAME_CASES	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::meta::tactic::cases	NAME_CLASSICAL_BY_CASES	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::meta::tactic::cases	NAME_DITE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::cases	NAME_EQ	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::cases	NAME_EQ_REFL	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::cases	NAME_GENERALIZE_INDICES	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
@@ -2355,13 +2291,13 @@ slean-lean	tactic::meta::tactic::cases	NAME_GENERALIZE_TARGETS	static	immutable	
 slean-lean	tactic::meta::tactic::cases	NAME_H	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::cases	NAME_HEQ	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::cases	NAME_HEQ_REFL	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::meta::tactic::cases	NAME_IS_FALSE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::meta::tactic::cases	NAME_IS_TRUE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::cases	NAME_NAT	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::cases	NAME_NAT_CASES_AUX_ON	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::cases	NAME_NAT_HAS_NOT_BIT	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::cases	NAME_X	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::cases	TRACE_CASES	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
+slean-lean	tactic::meta::tactic::cases	NAME_DECIDABLE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
+slean-lean	tactic::meta::tactic::cases	NAME_H_BY_CASES	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::cleanup	NAME_CLEANUP	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::congr	NAME_CONGR	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::congr	NAME_H_CONGR_THM	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
@@ -2681,6 +2617,7 @@ slean-rt-core	ended	FORGET	once	immutable	registered once at start-up, before an
 slean-rt-core	ended	ONE_ENDED	lock	process	wakes the thread that frees what ended sessions left (spec 044 FR47)
 slean-rt-core	ended::keep	FREEING	once	process	the thread that frees what ended sessions left, started once (spec 044 FR47)
 slean-rt-core	ending	EXIT_HOOKS	lock	process	functions run before the process exits (each registered once, by background work that saves its own data)
+slean-rt-core	ending::first_to_say	SAID	atomic	process	whether a thread has said why the process ends: no session does, which ends alone (spec 044 FR10)
 slean-rt-core	stop	MAIN	thread-local	thread	whether this thread was made to run a session (spec 044 FR10): a flag
 slean-rt-core	runs	OWN_FILES	static	process	the files a process that is one module's run is there to write (spec 044 FR41); a session has its own
 slean-rt-core	runs::imp*	*	*	process	what a build's runs changed outside, and how the build ends when one breaks its process (spec 044 FR40, FR41): the process's machinery
@@ -2815,5 +2752,38 @@ slean-lean	env::session_base	STUB_TEST	once	immutable	how an interpreter stub's 
 slean-lean	meta::arena	NATIVE_WRITTEN	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (what the last question wrote into Meta's state, which its caller files)
 slean-lean	meta::arena::def_eq_answers::Answers::keep	LAST	atomic	process	a counter numbering the kept answers of a question: no two of the process share one
 slean-lean	simp::simproc::own_simproc	OWN	once	immutable	which functions are Lean's own simprocs, by where their code is: the binary's, the same whatever ran before
+slean-lean	compiler_ir::compiler::ir::checker::limits	MAX_CTOR_FIELDS	static	immutable	global! reader of l_Lean_IR_Checker_maxCtorFields: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	compiler_ir::compiler::ir::checker::limits	MAX_CTOR_SCALARS_SIZE	static	immutable	global! reader of l_Lean_IR_Checker_maxCtorScalarsSize: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	compiler_ir::compiler::ir::checker::limits	MAX_CTOR_TAG	static	immutable	global! reader of l_Lean_IR_Checker_maxCtorTag: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	compiler_ir::compiler::ir::checker::limits	USIZE_SIZE	static	immutable	global! reader of l_Lean_IR_Checker_usizeSize: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names	PLAIN	static	immutable	constant data, no interior mutability: the extensions that spec 036 FR4 names
+slean-lean	env::ext_names::globals	AUX_DECL_CACHE	static	immutable	global! reader of l_Lean_Compiler_LCNF_auxDeclCacheExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	AUX_LEMMAS	static	immutable	global! reader of l_Lean_Meta_auxLemmasExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	BASE_TRANSPARENT_DECLS	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_baseTransparentDeclsExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	BASE_TYPE	static	immutable	global! reader of l_Lean_Compiler_LCNF_baseTypeExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	CATEGORY_PARSER_FN	static	immutable	global! reader of l_Lean_Parser_categoryParserFnExtension: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	CBV_THEOREMS_LOOKUP	static	immutable	global! reader of l___private_Lean_Meta_Tactic_Cbv_TheoremsLookup_0__Lean_Meta_Tactic_Cbv_cbvTheoremsLookup: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	CLOSED_TERM_CACHE	static	immutable	global! reader of l_Lean_closedTermCacheExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	DECL_ORDER	static	immutable	global! reader of l_Lean_Compiler_LCNF_declOrderExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	DEF_HEIGHT_OVERRIDE	static	immutable	global! reader of l_Lean_defHeightOverrideExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	EQNS	static	immutable	global! reader of l_Lean_Meta_eqnsExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	IMPURE	static	immutable	global! reader of l_Lean_Compiler_LCNF_impureExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	IMPURE_TRANSPARENT_DECLS	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_impureTransparentDeclsExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	LEAN_OUTPUT	static	immutable	global! reader of l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_leanOutputExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	MATCHER	static	immutable	global! reader of l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_matcherExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	MATCH_EQNS	static	immutable	global! reader of l_Lean_Meta_Match_matchEqnsExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	MOD_DOCSTRING_STATE	static	immutable	global! reader of l___private_Lean_Elab_DocString_0__Lean_Doc_modDocstringStateExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	MONO_TRANSPARENT_DECLS	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_monoTransparentDeclsExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	PARSER_ALIAS	static	immutable	global! reader of l_Lean_Parser_aliasExtension: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	PP	static	immutable	global! reader of l_Lean_ppExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	PUBLIC_DECLS	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_PublicDeclsExt_0__Lean_Compiler_LCNF_publicDeclsExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	RESERVED_NAME_PREDICATES	static	immutable	global! reader of l_Lean_reservedNamePredicatesExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	SIMPLE_GROUND_DECL	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_simpleGroundDeclExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	SPARSE_CASES_ON_CACHE	static	immutable	global! reader of l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_sparseCasesOnCacheExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	STORED_TRACES	static	immutable	global! reader of l___private_Lean_PostprocessTraces_StoredTraces_0__Lean_PostprocessTraces_storedTracesExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::ext_names::globals	STRUCTURE_RESOLUTION	static	immutable	global! reader of l_Lean_structureResolutionExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::log::append_description_widget_if_named	ERROR_DESCRIPTION_WIDGET	static	immutable	global! reader of l_Lean_errorDescriptionWidget: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	grind::arith::cutsat::to_int::lean_consts	G_L_LEAN_INT_MKTYPE	static	immutable	global! reader of l_Lean_Int_mkType: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	meta::whnf::is_native_reduction	H	once	immutable	the hashes of two constant names, computed once: the same whatever ran before
 slean-test-env	slean_toolchain	FOUND	once	subprocess-only	the toolchain a test runs, found once, in the test's own process (no session runs there)
 slean-test-env	stock_toolchain	FOUND	once	subprocess-only	the stock Lean a test compares with, found once, in the test's own process (no session runs there)

@@ -2422,6 +2422,8 @@ pub mod lean {
                     lean_obj::global! {
                         /// `Lean.Meta.Simp.backward.dsimp.proofs`
                         pub static PROOFS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Simp_backward_dsimp_proofs";
+                        /// `Lean.Meta.Simp.debug.simp.check.have`
+                        pub static CHECK_HAVE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Simp_debug_simp_check_have";
                     }
                 }
                 pub mod simp_congr_theorems {
@@ -2444,6 +2446,8 @@ pub mod lean {
                         pub static INST_B_EQ_ORIGIN: lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::simp::simp_theorems::Origin> = "l_Lean_Meta_instBEqOrigin";
                         /// `Lean.Meta.simp.rfl.checkTransparency`
                         pub static CHECK_TRANSPARENCY: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_simp_rfl_checkTransparency";
+                        /// `Lean.Meta.debug.tactic.simp.checkDefEqAttr`
+                        pub static CHECK_DEF_EQ_ATTR: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_debug_tactic_simp_checkDefEqAttr";
                         /// `Lean.Meta.backward.dsimp.useDefEqAttr`
                         pub static USE_DEF_EQ_ATTR: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_dsimp_useDefEqAttr";
                         /// `Lean.Meta.simpGlobalConfig`

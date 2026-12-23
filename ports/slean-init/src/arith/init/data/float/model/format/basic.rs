@@ -1,7 +1,6 @@
 //! `Init.Data.Float.Model.Format.Basic` (src/Init/Data/Float/Model/Format/Basic.lean, Lean
 //! v4.36.0): floating-point formats, by the widths of their mantissa and exponent.
 
-use crate::arith::init::data::nat::log2::log2;
 use crate::arith::num::{int, nat, of_nat, two_pow};
 use lean_obj::{Int, Nat, Obj, Value};
 use lean_types::init::data::float::model::format::basic::Format;
@@ -72,7 +71,7 @@ impl Spec {
 /// `totalExponent mantissa exponent`: `mantissa.log2 + 1 + exponent`, the position of the most
 /// significant digit.
 pub(crate) fn total_exponent(mantissa: &Nat, exponent: &Int) -> Int {
-    of_nat(&log2(mantissa)).add(&int(1)).add(exponent)
+    of_nat(&mantissa.log2()).add(&int(1)).add(exponent)
 }
 
 /// `Nat.cast` specialized in `totalExponent` (`Nat.cast._at_.Float.Model.totalExponent.spec_0`):
