@@ -5,11 +5,13 @@
 
 use core::cmp::Ordering as Ord;
 
+mod decimal;
 mod div;
 mod gcd;
 mod mul;
 mod ntt;
 
+pub use decimal::{from_decimal, to_decimal};
 pub use gcd::gcd_mag;
 
 /// Takes the leading zero limbs off.
@@ -177,32 +179,34 @@ pub fn mul_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
     mul::product(a, b)
 }
 
-/// Divides by a single nonzero limb; returns (quotient, remainder). The divisor is normalized so
-/// each step is a [`div_2by1`] by its reciprocal.
+/// Divides by a single nonzero limb; returns (quotient, remainder).
 pub fn divrem_limb(a: &[u64], d: u64) -> (Vec<u64>, u64) {
-    let s = d.leading_zeros();
-    let dn = d << s;
-    let v = reciprocal(dn);
-    let n = a.len();
-    let mut q = vec![0u64; n];
-    // the limbs of `a << s`, top one first (it is below `dn`, so its quotient limb is zero)
-    let mut r = if s == 0 || n == 0 {
-        0
-    } else {
-        a[n - 1] >> (64 - s)
-    };
-    for i in (0..n).rev() {
-        let limb = if s == 0 {
-            a[i]
-        } else {
-            (a[i] << s) | if i > 0 { a[i - 1] >> (64 - s) } else { 0 }
-        };
-        let (qi, ri) = div_2by1(r, limb, dn, v);
-        q[i] = qi;
-        r = ri;
-    }
+    let mut q = a.to_vec();
+    let r = div_limb(&mut q, d);
     trim(&mut q);
-    (q, r >> s)
+    (q, r)
+}
+
+/// Divides `a` by a nonzero limb; the remainder. The divisor is normalized so that each step is a
+/// [`div_2by1`] by its reciprocal.
+fn div_limb(a: &mut [u64], d: u64) -> u64 {
+    let s = d.leading_zeros();
+    let d = d << s;
+    let v = reciprocal(d);
+    // the limbs of `a << s`, top one first (it is below `d`, so its quotient limb is zero)
+    let mut r = match a.last() {
+        Some(top) if s > 0 => top >> (64 - s),
+        _ => 0,
+    };
+    for i in (0..a.len()).rev() {
+        let below = if s > 0 && i > 0 {
+            a[i - 1] >> (64 - s)
+        } else {
+            0
+        };
+        (a[i], r) = div_2by1(r, a[i] << s | below, d, v);
+    }
+    r >> s
 }
 
 /// `a mod d` for a nonzero limb `d`: [`divrem_limb`]'s steps, without a quotient.
@@ -389,12 +393,41 @@ pub fn shr_mag(a: &[u64], k: usize) -> Vec<u64> {
     r
 }
 
+/// `a &&& b`
+pub fn and_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
+    let mut r: Vec<u64> = a.iter().zip(b).map(|(a, b)| a & b).collect();
+    trim(&mut r);
+    r
+}
+
+/// `a ||| b`
+pub fn or_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
+    let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
+    let mut r = a.to_vec();
+    r.iter_mut().zip(b).for_each(|(r, b)| *r |= b);
+    r
+}
+
+/// `a ^^^ b`
+pub fn xor_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
+    let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
+    let mut r = a.to_vec();
+    r.iter_mut().zip(b).for_each(|(r, b)| *r ^= b);
+    trim(&mut r);
+    r
+}
+
 /// The bits of `a`, 0 for zero.
 pub fn bit_length(a: &[u64]) -> usize {
     match a.last() {
         None => 0,
         Some(&top) => (a.len() - 1) * 64 + (64 - top.leading_zeros() as usize),
     }
+}
+
+/// Whether bit `i` of `a` is set: none is past its end.
+pub fn bit(a: &[u64], i: usize) -> bool {
+    a.get(i / 64).is_some_and(|l| l >> (i % 64) & 1 == 1)
 }
 
 /// `base ^ e`: its odd part by repeated squaring, and a shift for the powers of two, however big

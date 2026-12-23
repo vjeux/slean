@@ -822,43 +822,15 @@ impl Nat {
             Nat::Big(l) => l.to_vec(),
         }
     }
-
-    /// Decimal digits (divide and conquer would be faster for huge numbers; these are rare).
-    pub fn to_decimal(&self) -> String {
-        match self {
-            Nat::Small(n) => n.to_string(),
-            Nat::Big(l) => limbs_to_decimal(l),
-        }
-    }
 }
 
 impl fmt::Display for Nat {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.to_decimal())
-    }
-}
-
-fn limbs_to_decimal(limbs: &[u64]) -> String {
-    const CHUNK: u128 = 10_000_000_000_000_000_000; // 10^19
-    let mut l = limbs.to_vec();
-    let mut parts = Vec::new();
-    while l.iter().any(|&x| x != 0) {
-        let mut rem = 0u128;
-        for x in l.iter_mut().rev() {
-            let cur = (rem << 64) | *x as u128;
-            *x = (cur / CHUNK) as u64;
-            rem = cur % CHUNK;
-        }
-        parts.push(rem as u64);
-        while l.last() == Some(&0) {
-            l.pop();
+        match self {
+            Nat::Small(n) => write!(f, "{n}"),
+            Nat::Big(limbs) => f.write_str(&slean_base::mag::to_decimal(limbs)),
         }
     }
-    let mut s = parts.pop().unwrap_or(0).to_string();
-    for p in parts.iter().rev() {
-        s.push_str(&format!("{p:019}"));
-    }
-    s
 }
 
 /// An integer: `Small` when it fits in an `i64`, else sign and magnitude limbs.
@@ -887,12 +859,8 @@ impl fmt::Display for Int {
         match self {
             Int::Small(n) => write!(f, "{n}"),
             Int::Big { neg, limbs } => {
-                write!(
-                    f,
-                    "{}{}",
-                    if *neg { "-" } else { "" },
-                    limbs_to_decimal(limbs)
-                )
+                let digits = slean_base::mag::to_decimal(limbs);
+                write!(f, "{}{digits}", if *neg { "-" } else { "" })
             }
         }
     }
@@ -904,14 +872,11 @@ mod tests {
 
     #[test]
     fn decimal() {
-        assert_eq!(Nat::from_limbs(&[]).to_decimal(), "0");
-        assert_eq!(Nat::from_limbs(&[5, 0]).to_decimal(), "5");
+        assert_eq!(Nat::from_limbs(&[]).to_string(), "0");
+        assert_eq!(Nat::from_limbs(&[5, 0]).to_string(), "5");
+        assert_eq!(Nat::from_limbs(&[0, 1]).to_string(), "18446744073709551616");
         assert_eq!(
-            Nat::from_limbs(&[0, 1]).to_decimal(),
-            "18446744073709551616"
-        );
-        assert_eq!(
-            Nat::from_limbs(&[u64::MAX, u64::MAX]).to_decimal(),
+            Nat::from_limbs(&[u64::MAX, u64::MAX]).to_string(),
             "340282366920938463463374607431768211455"
         );
     }

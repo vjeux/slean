@@ -1509,6 +1509,7 @@ dependencies = [
 name = "slean-sat"
 version = "0.0.0"
 dependencies = [
+ "slean-base",
  "slean-test-env",
 ]
 

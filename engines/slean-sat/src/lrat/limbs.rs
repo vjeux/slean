@@ -1,41 +1,15 @@
 //! Numbers past 64 bits as Lean keeps them: little-endian 64-bit limbs, no leading zero limb.
 
+use slean_base::mag;
+
 /// The number with the decimal digits `digits`.
 pub(super) fn from_decimal(digits: &[u8]) -> Box<[u64]> {
-    let mut limbs: Vec<u64> = Vec::new();
-    // Nineteen digits at a time: their value fits a limb.
-    for chunk in digits.chunks(19) {
-        let (mut carry, mut scale) = (0u64, 1u64);
-        for d in chunk {
-            carry = carry * 10 + u64::from(d - b'0');
-            scale *= 10;
-        }
-        for l in &mut limbs {
-            let n = u128::from(*l) * u128::from(scale) + u128::from(carry);
-            // the low and the high half
-            (*l, carry) = (n as u64, (n >> 64) as u64);
-        }
-        if carry != 0 {
-            limbs.push(carry);
-        }
-    }
-    limbs.into()
+    mag::from_decimal(digits).unwrap_or_default().into()
 }
 
 /// `n - 1` for `n` not 0.
 pub(super) fn pred(n: &[u64]) -> Vec<u64> {
-    let mut limbs = n.to_vec();
-    for l in &mut limbs {
-        let (less, borrow) = l.overflowing_sub(1);
-        *l = less;
-        if !borrow {
-            break;
-        }
-    }
-    while limbs.last() == Some(&0) {
-        limbs.pop();
-    }
-    limbs
+    mag::sub_mag(n, &[1])
 }
 
 #[cfg(test)]

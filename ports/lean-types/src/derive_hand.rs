@@ -421,18 +421,6 @@ impl Repr for MVarId {
     }
 }
 
-/// A natural number from its decimal digits.
-fn nat_of_decimal(digits: &str) -> Nat {
-    let mut n = Nat::small(0);
-    for chunk in digits.as_bytes().chunks(18) {
-        let s = std::str::from_utf8(chunk).unwrap_or("0");
-        let v: u64 = s.parse().unwrap_or(0);
-        n = n
-            .mul(&Nat::from_u64(10u64.pow(chunk.len() as u32)))
-            .add(&Nat::from_u64(v));
-    }
-    n
-}
 /// `Float.toJson` (Lean/Data/Json/FromToJson/Basic.lean) through `JsonNumber.fromFloat?`
 /// (Lean/Data/Json/Basic.lean): NaN and the infinities are strings, zero is `0` (never `-0`),
 /// and any other number is what `toString x` spells (`lean_float_to_string`, C's `std::to_string`:
@@ -451,8 +439,9 @@ impl ToJson for f64 {
             return nat_json(0);
         }
         let s = format!("{:.6}", x.abs());
-        let digits: String = s.chars().filter(|c| *c != '.').collect();
-        let m = Int::of_nat(&nat_of_decimal(&digits));
+        let digits: Vec<u8> = s.bytes().filter(|c| *c != b'.').collect();
+        let m = slean_base::mag::from_decimal(&digits).unwrap_or_default();
+        let m = Int::of_nat(&Nat::from_limbs(&m));
         let m = if x < 0.0 { m.neg() } else { m };
         Json::num(JsonNumber::mk(m, Nat::small(6)))
     }
