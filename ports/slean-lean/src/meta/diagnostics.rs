@@ -49,7 +49,7 @@ pub fn trace_msg(
 
 /// `diagnostics.threshold.get opts`.
 pub fn threshold(m: &mut MetaM<'_>) -> Nat {
-    crate::core::rt::options::nat_of(
+    crate::data::data::options::get(
         m.options(),
         crate::lean_globals::lean::core_m::THRESHOLD.get(),
     )
@@ -268,7 +268,7 @@ pub fn report_diag(m: &mut MetaM<'_>) -> R<()> {
                 |_, _| true,
             )?
         };
-        let max_pending = crate::core::rt::options::nat_of(
+        let max_pending = crate::data::data::options::get(
             m.options(),
             crate::meta::imports::max_synth_pending_depth_option(),
         );

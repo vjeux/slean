@@ -4,7 +4,6 @@
 
 #![forbid(unsafe_code)]
 
-use crate::core::rt::options::{get_bool, get_nat};
 use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -15,14 +14,6 @@ use lean_types::lean::local_context::LocalDeclView;
 use lean_types::lean::metavar_context::{MetavarDecl, MetavarKind};
 
 type R<T> = MetaResult<T>;
-
-names! {
-    O_AUX_DECLS = "pp.auxDecls";
-    O_IMPL_DETAIL_HYPS = "pp.implementationDetailHyps";
-    O_SHOW_LET_VALUES = "pp.showLetValues";
-    O_SHOW_LET_VALUES_THRESHOLD = "pp.showLetValues.threshold";
-    O_SHOW_LET_VALUES_TACTIC_THRESHOLD = "pp.showLetValues.tactic.threshold";
-}
 
 const INDENT: i64 = 2;
 
@@ -57,12 +48,23 @@ pub fn should_show_let_value(m: &mut MetaM<'_>, tactic: bool, e: &Expr) -> R<boo
         return Ok(true);
     }
     let opts = m.options().clone();
-    if get_bool(&opts, O_SHOW_LET_VALUES.get(), false) {
+    if crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::meta::pp_goal::PP_SHOW_LET_VALUES.get(),
+    ) {
         return Ok(true);
     }
-    let threshold = get_nat(&opts, O_SHOW_LET_VALUES_THRESHOLD.get(), 0).saturating_usize();
+    let threshold = crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::meta::pp_goal::PP_SHOW_LET_VALUES_THRESHOLD.get(),
+    )
+    .saturating_usize();
     let threshold = threshold.max(if tactic {
-        get_nat(&opts, O_SHOW_LET_VALUES_TACTIC_THRESHOLD.get(), 255).saturating_usize()
+        crate::data::data::options::get(
+            &opts,
+            crate::lean_globals::lean::meta::pp_goal::PP_SHOW_LET_VALUES_TACTIC_THRESHOLD.get(),
+        )
+        .saturating_usize()
     } else {
         0
     });
@@ -138,8 +140,14 @@ pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {
         return Ok(text("unknown goal"));
     };
     let opts = m.options().clone();
-    let pp_aux_decls = get_bool(&opts, O_AUX_DECLS.get(), false);
-    let pp_impl_detail_hyps = get_bool(&opts, O_IMPL_DETAIL_HYPS.get(), false);
+    let pp_aux_decls = crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::meta::pp_goal::PP_AUX_DECLS.get(),
+    );
+    let pp_impl_detail_hyps = crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::meta::pp_goal::PP_IMPLEMENTATION_DETAIL_HYPS.get(),
+    );
     let tactic = decl.kind() == MetavarKind::SyntheticOpaque;
     // `{ options := opts }`: both maps start as the empty NameMap, `box(1)` (`Impl.leaf`).
     let state = NameSanitizerState::mk(

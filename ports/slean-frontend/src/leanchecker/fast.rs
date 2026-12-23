@@ -22,13 +22,14 @@ use lean_types::init::prelude::{Name, NameApi as _};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::{List, ListApi as _};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
-use slean_lean::env::pack_read::{Found, find_module};
+use slean_lean::env::pack_read::find_module;
 use slean_olean::closure::{ClosureModule, ModName, imports_of, mod_name_string};
 use slean_olean::decls::{
     ClosureInfos, OrderedDecls, closure_infos_lazy_in, lazy_exprs_estimate, order_decls,
 };
 use slean_olean::image::{Image, Part};
 use slean_olean::module::ModuleData;
+use slean_pack::held::Found;
 use slean_term::decl::{ConstantInfo, ExportDecl};
 use slean_term::{ExprId, ExprView, Frozen, NameId, NatValue, Terms};
 use std::path::PathBuf;
@@ -670,27 +671,31 @@ fn open_module(
     let what = |e: &dyn std::fmt::Display| format!("opening the closure: {e}");
     let component = |p: Name, c: &String| Name::str(p, LString::new(c));
     let m = name.iter().fold(Name::anonymous(), component);
-    let found = find_module(sp, &m)
+    let (olean, found) = find_module(sp, &m)
         .map_err(|e| what(&format!("{}: {}", mod_name_string(name), text_of(e))))?;
     let module = |held, imports| Module {
         name: name.clone(),
         held,
         imports,
     };
-    let path = match found {
-        Found::Files(path) => path,
-        Found::Pack(path, row) => {
-            let p = match opened.get(&path) {
-                Some(&p) => p,
-                None => {
-                    packages.push(Package::open(&path)?);
-                    opened.insert(path, packages.len() - 1);
-                    packages.len() - 1
-                }
-            };
-            return Ok((module(Held::Pack(p, row), packages[p].imports(row)?), None));
-        }
+    let pack = match found {
+        Some(Found::Held(held)) => Some((held.path().to_path_buf(), held.row())),
+        // (its reading says so)
+        Some(Found::Other(own)) => Some((own, 0)),
+        Some(Found::Files(_)) | None => None,
     };
+    if let Some((path, row)) = pack {
+        let p = match opened.get(&path) {
+            Some(&p) => p,
+            None => {
+                packages.push(Package::open(&path)?);
+                opened.insert(path, packages.len() - 1);
+                packages.len() - 1
+            }
+        };
+        return Ok((module(Held::Pack(p, row), packages[p].imports(row)?), None));
+    }
+    let path = olean;
     let image = Image::open_module(&path).map_err(|e| what(&e))?;
     let data = ModuleData::read(&image, image.root()).map_err(|e| what(&e.in_file(&path)))?;
     slean_olean::agree::listed(&image, &data)

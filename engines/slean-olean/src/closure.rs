@@ -28,37 +28,14 @@ pub fn mod_name_string(m: &ModName) -> String {
     slean_base::modname::join(m)
 }
 
-/// Directories searched for `.olean` files, in order (Lean's `LEAN_PATH` / search path).
-#[derive(Clone, Debug, Default)]
-pub struct SearchPath {
-    pub roots: Vec<PathBuf>,
-}
+/// The first `.olean` file of a module that is in such files, as whoever asks finds it (slean-pack's `held`, which this
+/// crate is below).
+pub type Finder<'a> = &'a (dyn Fn(&ModName) -> Option<PathBuf> + Sync);
 
-impl SearchPath {
-    pub fn new(roots: Vec<PathBuf>) -> SearchPath {
-        SearchPath { roots }
-    }
-
-    /// The module `m` in the first root that holds it as `.olean` files: the `.olean` its parts
-    /// are read from (a module a pack holds is read from the pack's rows, spec 017 FR54).
-    pub fn find_module(&self, m: &ModName) -> Result<Option<PathBuf>> {
-        Ok(self.find_olean(m))
-    }
-
-    /// The `.olean` of `m` in the first root that has one.
-    pub fn find_olean(&self, m: &ModName) -> Option<PathBuf> {
-        for r in &self.roots {
-            let mut p = r.clone();
-            for c in m {
-                p.push(c);
-            }
-            let p = Part::Olean.at(p);
-            if p.is_file() {
-                return Some(p);
-            }
-        }
-        None
-    }
+/// The [`Finder`] of a library whose modules are all in `.olean` files in `lib`, as stock Lean's.
+pub fn in_library(lib: &Path) -> impl Fn(&ModName) -> Option<PathBuf> + Sync + use<> {
+    let lib = lib.to_path_buf();
+    move |m| Some(slean_base::modname::file(&lib, m, Part::Olean)).filter(|p| p.is_file())
 }
 
 /// One module of a closure, opened.
@@ -87,8 +64,8 @@ pub fn imports_of(img: &Image, data: &ModuleData) -> Result<Vec<ModName>> {
 }
 
 /// Open the import closure of `roots` with every part of every module (what a non-`module`
-/// file, or `leanexport`, imports), in Lean's module order.
-pub fn open_closure(search: &SearchPath, roots: &[ModName]) -> Result<Vec<ClosureModule>> {
+/// file, or `leanexport`, imports), in Lean's module order, each module where `find` says.
+pub fn open_closure(find: Finder<'_>, roots: &[ModName]) -> Result<Vec<ClosureModule>> {
     let mut seen: FxHashMap<ModName, ()> = FxHashMap::default();
     let mut out = Vec::new();
     // Iterative version of `importModulesCore.go`: (module, imports, next import index).
@@ -117,7 +94,7 @@ pub fn open_closure(search: &SearchPath, roots: &[ModName]) -> Result<Vec<Closur
             continue;
         }
         seen.insert(name.clone(), ());
-        let path = search.find_module(&name)?.ok_or_else(|| {
+        let path = find(&name).ok_or_else(|| {
             Error::Io(
                 PathBuf::from(mod_name_string(&name)),
                 std::io::Error::new(std::io::ErrorKind::NotFound, "module not found"),

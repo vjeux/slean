@@ -433,8 +433,8 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `withoutExporting f`: `f` sees what a `module` keeps to itself, also where others wouldn't.
     fn simp_without_exporting<T>(
         chk: &mut Checker<'_, Self>,
-        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
-    ) -> T;
+        f: impl FnOnce(&mut Checker<'_, Self>) -> R<T>,
+    ) -> R<T>;
     /// `recordSimpTheorem (.decl n)`
     fn simp_record_decl(chk: &mut Checker<'_, Self>, n: NameId);
     /// `trySynthInstance ty` at the call's own local context: the instance, or none (a failure or
@@ -499,9 +499,6 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
 
     /// The trace message `ev`, of a class [`Simp::traces`] turns on.
     fn simp_trace(chk: &mut Checker<'_, Self>, ev: SimpTrace);
-
-    /// The binder name `n` of the telescope metavariable `m`, for the messages that print it.
-    fn simp_trace_mvar_name(chk: &mut Checker<'_, Self>, m: ExprId, n: NameId);
 
     /// The Lean exception `what`, made and kept by the host, as [`crate::lean_exception`]'s error.
     fn simp_throw(chk: &mut Checker<'_, Self>, what: SimpThrow) -> Box<crate::Stop>;
@@ -2163,7 +2160,7 @@ fn depends_on<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, x: ExprId) -> bo
 /// ([`crate::rules::simp_proj_struct`]).
 fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
     let meta_cfg = s.meta_cfg;
-    if let Some(r) = with_cfg(chk, meta_cfg, |chk| reduce_proj(chk, e))? {
+    if let Some(r) = with_cfg(chk, meta_cfg, |chk| chk.reduce_proj(e))? {
         return Ok(Res::of(r));
     }
     crate::rules::simp_proj_struct(chk, s, e)
@@ -2329,8 +2326,7 @@ fn try_simp_congr_theorem<C: SimpHost>(
         let thm_ty = crate::infer::infer_type(chk, thm)?;
         // `thmType.hasBinderNameHint`: each hypothesis's type is resolved before it is processed.
         let hint = has_binder_name_hint(chk, thm_ty);
-        let traced = s.traces.congr || s.traces.discharge;
-        let (xs, bis, ty) = forall_meta_telescope_reducing(chk, thm_ty, traced)?;
+        let (xs, bis, ty) = forall_meta_telescope_reducing(chk, thm_ty)?;
         if c.hypotheses_pos.iter().any(|&p| p as usize >= xs.len()) {
             return Ok(None);
         }
@@ -2970,61 +2966,6 @@ fn fn_type_is_arrow<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId) -> R<bool>
     })
 }
 
-/// `project? c i` (Lean/Meta/WHNF.lean): field `i` of `c`'s `whnf` when it is a constructor
-/// application, a literal first its constructor's (`projectCore?`'s `toCtorIfLit`).
-fn project<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: ExprId, i: u32) -> R<Option<ExprId>> {
-    let w = chk.whnf(c)?;
-    let w = match chk.st.expr_view(w) {
-        // `Nat.zero`, which has no field, or `Nat.succ (n - 1)`.
-        ExprView::Nat(_) => {
-            let Some(n) = crate::simp_arith::raw_nat(chk, w) else {
-                return Ok(None);
-            };
-            if n == slean_term::Natural::ZERO || i != 0 {
-                return Ok(None);
-            }
-            return Ok(Some(chk.st.mk_nat_lit(&(n - slean_term::Natural::ONE))));
-        }
-        // `whnf (String.ofList (toExpr s.toList))`
-        ExprView::Str(s) => {
-            let chars: Vec<char> = chk.st.str(s).chars().collect();
-            let ch = mk_const(chk, name!("Char"), &[]);
-            let of_nat = mk_const(chk, name!("Char.ofNat"), &[]);
-            let cons = mk_const(chk, name!("List.cons"), &[LevelId::ZERO]);
-            let nil = mk_const(chk, name!("List.nil"), &[LevelId::ZERO]);
-            let mut l = chk.st.mk_app(nil, ch);
-            for c in chars.into_iter().rev() {
-                let code = chk.st.mk_nat_small(u64::from(u32::from(c)));
-                let c = chk.st.mk_app(of_nat, code);
-                l = chk.st.mk_apps(cons, &[ch, c, l]);
-            }
-            let of_list = mk_const(chk, name!("String.ofList"), &[]);
-            let s = chk.st.mk_app(of_list, l);
-            chk.whnf(s)?
-        }
-        _ => w,
-    };
-    let (h, args) = chk.spine(w);
-    let ExprView::Const(k, _) = chk.st.expr_view(h) else {
-        return Ok(None);
-    };
-    let Some(info) = chk.find_or_load_const(k) else {
-        return Ok(None);
-    };
-    let slean_term::decl::ConstantInfo::Ctor(cv) = &*info else {
-        return Ok(None);
-    };
-    Ok(args.get(cv.num_params as usize + i as usize).copied())
-}
-
-/// `reduceProj? e` (Lean/Meta/WHNF.lean)
-fn reduce_proj<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
-    match chk.st.expr_view(e) {
-        ExprView::Proj(_, i, c) => project(chk, c, i),
-        _ => Ok(None),
-    }
-}
-
 /// `reduceProjFn? e` (Lean/Meta/Tactic/Simp/Main.lean)
 fn reduce_proj_fn<C: SimpHost>(
     chk: &mut Checker<'_, C>,
@@ -3043,7 +2984,7 @@ fn reduce_proj_fn<C: SimpHost>(
             return Ok(None);
         };
         let (h, args) = chk.spine(e2);
-        match with_cfg(chk, meta_cfg, |chk| reduce_proj(chk, h))? {
+        match with_cfg(chk, meta_cfg, |chk| chk.reduce_proj(h))? {
             Some(f) => Ok(Some(chk.st.mk_apps(f, &args))),
             None => Ok(None),
         }
@@ -3096,7 +3037,7 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
             return Ok(crate::beta_rev(chk, f, &args, false));
         }
         if cfg.proj {
-            if let Some(r) = reduce_proj(chk, e)? {
+            if let Some(r) = chk.reduce_proj(e)? {
                 return Ok(r);
             }
             if let Some(r) = reduce_proj_fn(chk, meta_cfg, e)? {
@@ -3779,11 +3720,10 @@ fn rewrite_no_index<C: SimpHost>(
         if rfl_only && !(thm.rfl || (use_backward && thm.backward_rfl)) {
             continue;
         }
-        let named = s.traces.rewrite || s.traces.unify || s.traces.discharge;
         let r = crate::with_new_mctx_depth(chk, |chk| {
             let val = thm_value(chk, &thm)?;
             let ty = crate::infer::infer_type(chk, val)?;
-            let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty, named)?;
+            let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty)?;
             let ty = inst(chk, ty);
             let ty = chk.whnf(ty)?;
             let Some((_, lhs, _)) = eq_q(chk, ty) else {
@@ -3863,11 +3803,10 @@ fn thm_value<C: SimpHost>(chk: &mut Checker<'_, C>, thm: &SimpThm) -> R<ExprId> 
 }
 
 /// `forallMetaTelescopeReducing type`: a fresh metavariable per binder (synthetic for an
-/// instance-implicit one), its binder infos and the body.
+/// instance-implicit one) with its name, its binder infos and the body.
 fn forall_meta_telescope_reducing<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
-    named: bool,
 ) -> R<(Vec<ExprId>, Vec<slean_term::BinderInfo>, ExprId)> {
     let mut xs = Vec::new();
     let mut bis = Vec::new();
@@ -3887,10 +3826,7 @@ fn forall_meta_telescope_reducing<C: SimpHost>(
                 .ctx
                 .mctx_mut()
                 .mk_fresh_expr_mvar_in(&mut chk.st, d, kind, scope, 0);
-            // `mkFreshExprMVar d k n`: a traced message names it by its binder.
-            if named {
-                C::simp_trace_mvar_name(chk, m, n);
-            }
+            chk.ctx.mctx_mut().name_last_mvar(n);
             xs.push(m);
             bis.push(bi);
             t = b;
@@ -3917,8 +3853,7 @@ fn try_theorem_with_extra_args<C: SimpHost>(
 ) -> R<Option<Res>> {
     // `withNewMCtxDepth` (`incDepth`: universe metavariables of the outer depths read-only too).
     crate::with_new_mctx_depth(chk, |chk| {
-        let named = s.traces.rewrite || s.traces.unify || s.traces.discharge;
-        let t = instantiate_theorem(chk, thm, named)?;
+        let t = instantiate_theorem(chk, thm)?;
         try_theorem_core(chk, s, t.lhs, &t.xs, &t.bis, t.val, t.ty, e, thm, num_extra)
     })
 }
@@ -3933,8 +3868,7 @@ pub fn try_theorem<C: SimpHost>(
     thm: &SimpThm,
 ) -> R<Option<Res>> {
     crate::with_new_mctx_depth(chk, |chk| {
-        let named = s.traces.rewrite || s.traces.unify || s.traces.discharge;
-        let t = instantiate_theorem(chk, thm, named)?;
+        let t = instantiate_theorem(chk, thm)?;
         if let Some(r) = try_theorem_core(chk, s, t.lhs, &t.xs, &t.bis, t.val, t.ty, e, thm, 0)? {
             return Ok(Some(r));
         }
@@ -3969,16 +3903,11 @@ struct ThmInst {
     lhs: ExprId,
 }
 
-/// [`ThmInst`] of `thm`, at the current (new) depth; under `named`, its metavariables named by
-/// their binders for the trace messages.
-fn instantiate_theorem<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    thm: &SimpThm,
-    named: bool,
-) -> R<ThmInst> {
+/// [`ThmInst`] of `thm`, at the current (new) depth.
+fn instantiate_theorem<C: SimpHost>(chk: &mut Checker<'_, C>, thm: &SimpThm) -> R<ThmInst> {
     let val = thm_value(chk, thm)?;
     let ty = crate::infer::infer_type(chk, val)?;
-    let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty, named)?;
+    let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty)?;
     let ty = inst(chk, ty);
     let ty = chk.whnf(ty)?;
     let Some((_, lhs, _)) = eq_q(chk, ty) else {

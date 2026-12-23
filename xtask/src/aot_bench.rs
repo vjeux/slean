@@ -6,6 +6,9 @@
 //! - slean's: each module's object compiled from its IR by Cranelift (spec 017 DEC-10), linked with
 //!   slean's static runtime.
 //!
+//! Lean's tests that are compiled (`tests/compile`) are built and run the same way with `--pile compile`: their code from
+//! slean's own compiler is tested nowhere else, since Lean's suite compiles their C.
+//!
 //! Each build's output at the test size MUST be the expected one, the two builds' outputs at the
 //! benchmark size MUST be equal, and both run interleaved, their median wall times compared.
 
@@ -17,12 +20,13 @@ use std::time::Duration;
 use crate::rt::{Init, normalize, parse_init, run_capture, toolchain_dir, with_suffix};
 use crate::util::{Args, repo_root};
 
-pub const USAGE: &str = "  aot-bench --lean-src <lean4 checkout> [--toolchain DIR] [--filter TEXT] [--runs N] [--keep DIR]
+pub const USAGE: &str = "  aot-bench --lean-src <lean4 checkout> [--pile compile_bench|compile] [--toolchain DIR] [--filter TEXT] [--runs N] [--keep DIR]
       Build each benchmark program of Lean's tests/compile_bench as a Lake executable with stock
       Lean (its C, clang -O3) and with slean's toolchain (default target/slean-toolchain:
-      objects compiled from IR), check each build's output at the test size against the expected
+      objects compiled from IR, which Cranelift's verifier looks at), check each build's output at the test size against the expected
       one and the builds' outputs at the benchmark size against each other, then run both
       interleaved N times (default 5): median wall times, their ratio and its geometric mean.
+      --pile compile takes the programs of tests/compile, which have one size.
 ";
 
 /// One of the two builds.
@@ -56,12 +60,15 @@ fn is_program(pile: &Path, file: &str) -> bool {
 }
 
 /// The module and executable name of the pile's file `file`: its stem, every character Lean's
-/// names would read otherwise (`.`, `-`) an underscore (`binarytrees.st.lean`: `binarytrees_st`).
+/// names would read otherwise (`.`, `-`) an underscore (`binarytrees.st.lean`: `binarytrees_st`), and one before a
+/// number (`534.lean`: `_534`).
 fn exe_name(file: &str) -> String {
     let stem = file.strip_suffix(".lean").unwrap_or(file);
-    stem.chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-        .collect()
+    let number = stem.starts_with(|c: char| c.is_ascii_digit());
+    let name = stem
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' });
+    number.then_some('_').into_iter().chain(name).collect()
 }
 
 /// The Lake package's `lakefile.toml`: one executable per program, each its own root module,
@@ -81,7 +88,8 @@ fn lakefile(programs: &[(Program, Init)]) -> String {
     s
 }
 
-/// Builds `exe` in `b`'s package; for slean's, checks that its module was compiled from its IR.
+/// Builds `exe` in `b`'s package; for slean's, checks that its module was compiled from its IR, which it isn't where
+/// Cranelift's verifier refuses the code.
 pub(crate) fn build_exe(b: &Build, exe: &str) -> Result<PathBuf, String> {
     let path = format!(
         "{}:{}",
@@ -92,6 +100,7 @@ pub(crate) fn build_exe(b: &Build, exe: &str) -> Result<PathBuf, String> {
         .args(["build", "-v", exe])
         .current_dir(&b.dir)
         .env("PATH", path)
+        .env("SLEAN_DEBUG", "cranelift-verify")
         .env("XDG_CACHE_HOME", b.dir.join(".xdg"))
         .output()
         .map_err(|e| format!("{}: lake: {e}", b.name))?;
@@ -144,12 +153,7 @@ fn run_exe(
     let start = std::time::Instant::now();
     let (code, text) = run_capture(cmd, out, timeout, init.max_stack)?;
     let t = start.elapsed();
-    let expected_code = init.exit.as_deref().unwrap_or("0");
-    if code.to_string() != expected_code {
-        return Err(format!(
-            "exit code {code} (expected {expected_code}): {text}"
-        ));
-    }
+    init.exits(code).map_err(|e| format!("{e}: {text}"))?;
     Ok((t, text))
 }
 
@@ -160,14 +164,15 @@ fn median(mut v: Vec<f64>) -> f64 {
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let known = ["lean-src", "toolchain", "filter", "runs", "keep"];
+    let known = ["lean-src", "pile", "toolchain", "filter", "runs", "keep"];
     let args = Args::parse(args, &known)?;
     args.check(&known)?;
     let lean_src = PathBuf::from(
         args.value("lean-src")
             .ok_or_else(|| format!("--lean-src is required\n{USAGE}"))?,
     );
-    let pile = lean_src.join("tests").join("compile_bench");
+    let pile = args.value("pile").unwrap_or("compile_bench");
+    let pile = lean_src.join("tests").join(pile);
     let slean = args
         .value("toolchain")
         .map(PathBuf::from)
@@ -331,6 +336,7 @@ mod tests {
     fn each_benchmark_is_an_executable_of_its_own() {
         assert_eq!(exe_name("binarytrees.st.lean"), "binarytrees_st");
         assert_eq!(exe_name("rbmap_checkpoint2.lean"), "rbmap_checkpoint2");
+        assert_eq!(exe_name("534.lean"), "_534");
         let init = Init {
             lean_args: vec!["-DmaxRecDepth=10000".to_string()],
             ..Init::default()
@@ -389,6 +395,23 @@ mod tests {
         picked.sort();
         assert_eq!(picked, ["qsort.lean"]);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 004 FR60: a program that has to fail is right when it does, with any code or with its own.
+    #[test]
+    fn a_program_may_have_to_fail() {
+        let exits = |want: Option<&str>, code| {
+            let exit = want.map(str::to_string);
+            let init = Init {
+                exit,
+                ..Init::default()
+            };
+            init.exits(code).is_ok()
+        };
+        assert_eq!([0, 1].map(|code| exits(None, code)), [true, false]);
+        let nonzero = [0, 1, 134].map(|code| exits(Some("nonzero"), code));
+        assert_eq!(nonzero, [false, true, true]);
+        assert_eq!([0, 3].map(|code| exits(Some("3"), code)), [false, true]);
     }
 
     /// spec 004 FR60: the median of the runs.

@@ -112,8 +112,6 @@ pub(crate) struct SimpSeed {
     /// Under a `trace.Meta.Tactic.simp.*` class, the messages the call traced, in order, each
     /// with where it was traced.
     trace: Option<Vec<(slean_meta_arena::simp::SimpTrace, TraceAt)>>,
-    /// The binder names of the telescope metavariables the messages may print.
-    trace_names: Vec<(ExprId, NameId)>,
     congr_none: Vec<ExprId>,
     /// Whether a trace option is set (`Options.hasTrace`): the type class searches are Lean's, as
     /// outside simp (spec 023 FR83), and trace as Lean's do.
@@ -350,6 +348,7 @@ fn with_tree<T>(
     let addr = d.addr();
     let mut memo = chk
         .ctx
+        .tables()
         .simp_trees
         .borrow_mut()
         .remove(&addr)
@@ -368,7 +367,7 @@ fn with_tree<T>(
         };
         f(chk, &mut t)
     };
-    let mut trees = chk.ctx.simp_trees.borrow_mut();
+    let mut trees = chk.ctx.tables().simp_trees.borrow_mut();
     if trees.len() >= SIMP_TREES {
         trees.clear();
     }
@@ -553,8 +552,8 @@ impl SimpHost for MetaCtx<'_> {
 
     fn simp_without_exporting<T>(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
-        f: impl FnOnce(&mut slean_meta_arena::Checker<'_, Self>) -> T,
-    ) -> T {
+        f: impl FnOnce(&mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::R<T>,
+    ) -> slean_meta_arena::R<T> {
         foreign::without_exporting(chk, f)
     }
 
@@ -809,10 +808,6 @@ impl SimpHost for MetaCtx<'_> {
         if let Some(t) = &mut seed(chk).trace {
             t.push((ev, at));
         }
-    }
-
-    fn simp_trace_mvar_name(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId, n: NameId) {
-        seed(chk).trace_names.push((m, n));
     }
 
     fn simp_throw(
@@ -1327,13 +1322,11 @@ pub(crate) struct Promoted {
 }
 
 /// The messages a promoted call traced, each with its class, and the context they print in: the
-/// metavariables the run made (named by their binders where a telescope made them), and the
-/// variables of the binders the run was under.
+/// metavariables the run made, and the variables of the binders the run was under.
 struct Traces {
     nodes: Vec<TraceNode>,
     /// The metavariables the run made, in order.
-    mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
-    names: Vec<(lean_types::lean::expr::MVarId, Name)>,
+    mvars: Vec<synth_shadow::TraceMVar>,
     /// The engine's binders' variables the messages' contexts hold, by their numbers.
     locals: FxHashMap<u32, TraceLocal>,
 }
@@ -1518,7 +1511,7 @@ fn promote_at(
             // Lean's exception where the engine stopped, as a native `isDefEq` or `whnf` throws it.
             {
                 use crate::simp::runtime::SimpOps as _;
-                flush_native_effects(sm.meta_m(), stop.map(|s| *s))?;
+                flush_native_effects(sm.meta_m(), stop)?;
             }
             declined(sm, &why)
         }
@@ -1738,7 +1731,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         )
     };
     let options = m.options();
-    let on = |opt| crate::simp::simp_theorems::option_bool(&options, opt);
+    let on = |opt| crate::data::data::options::get(&options, opt);
     use crate::lean_globals::lean::meta::tactic::simp::{main, simp_theorems, simproc};
     let simprocs_on = on(simproc::SIMPROCS.get());
     let has_trace = {
@@ -1759,14 +1752,15 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         arena,
         dec: pdec,
         session,
-        imported,
-        kept: kept_caches,
+        shared,
+        kept: known,
         synth_memo,
         meta_locals,
         spare_mctx,
         ..
     } = &mut *persist;
-    let mut mctx_new = new_meta_ctx(m, pdec, spare_mctx);
+    let shared = &*shared;
+    let mut mctx_new = new_meta_ctx(m, pdec, spare_mctx, shared);
     let diag_on = mctx_new.diag_on;
     let traces = simp_traces(m.inner());
     let base_cfg = mctx_new.acfg;
@@ -1804,7 +1798,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         used: Vec::new(),
         diag: diag_on.then(SeedDiag::default),
         trace: traces_on(&traces).then(Vec::new),
-        trace_names: Vec::new(),
         congr_none: Vec::new(),
         has_trace,
         skip_assigned_instances,
@@ -1839,11 +1832,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
     };
     let mut left = None;
     let _locals_guard = super::guard_persist_locals(meta_locals);
-    // The reference cells the run writes (through the Lean closures it hands terms to: an
-    // `IO.Ref` a tactic captured, the monads' states), journaled until its answer is known. The
-    // engine's own tasks (an environment lookup's) do only what Meta's run would do again; a
-    // closure's are watched by its call's journal ([`foreign::call`]).
-    let journal = slean_rt::refs::journal_begin_unwatched();
     let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
         &kenv,
         &fallback,
@@ -1853,13 +1841,15 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             if !kept {
                 chk.ctx.dec.reset(lctx.clone());
                 *session = None;
-                *imported = Default::default();
-                *kept_caches = None;
+                shared.forget();
+                *known = Default::default();
                 *synth_memo = None;
             }
             chk.ctx.synth_memo = synth_memo.take();
-            *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
-            let mut ran = false;
+            // The previous question's session continues ([`continue_session`]).
+            chk.ctx.tables = Some(&shared.tables);
+            let last = super::same_side(chk, shared, session.take());
+            continue_session(chk, last);
             let out = (|| {
                 chk.ctx.dec.begin(lctx.clone(), Some(before.mctx.clone()));
                 let id = chk.ctx.dec.expr(&mut chk.st, e.as_obj());
@@ -1929,7 +1919,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 ));
                 let base_lctx = chk.ctx.question_lctx(&mut chk.st);
                 let (mdecls, ids) = chk.ctx.take_mvar_decls(&mut chk.st);
-                let ldecls = chk.ctx.take_lmvar_decls();
+                let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars);
                 let (depth, level_assign_depth, mvar_counter) = {
                     use lean_types::lean::metavar_context::MetavarContextApi as _;
                     (
@@ -1939,8 +1929,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     )
                 };
                 chk.ctx.dec.sync_fvar_decls_len();
-                ran = true;
-                continue_session(chk, session);
                 *chk.ctx.arena = slean_meta_arena::MCtx::new(
                     depth,
                     level_assign_depth,
@@ -2049,24 +2037,14 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     l.keep();
                 }
             }
-            if ran {
-                *session = Some(GlueSession::take(chk));
-            }
-            *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
+            *session = Some((chk.take_session(), super::session_env(&mut chk.ctx)));
             *synth_memo = chk.ctx.synth_memo.take();
             left = arena_left(chk);
             out
         },
     );
-    drop(_locals_guard);
+    drop((_locals_guard, fallback));
     super::put_persist(persist, left);
-    // Where the engine's answer stands, what Lean's code wrote stays, and so where the run threw, as
-    // in Lean (an exception puts nothing back). Otherwise every cell is put back (but for what a
-    // task that code spawned wrote): the caller throws the internal error.
-    match &out {
-        Ran::Answer(_) | Ran::Threw { .. } => journal.commit(),
-        Ran::Declined(_) => drop(journal.rollback()),
-    }
     if slean_base::debug("simp-native-stats") {
         let step = match entry {
             Entry::Op(Op::Default { .. }) => " (a default method's step)",
@@ -2117,7 +2095,6 @@ fn native_stop(
     Some(Box::new(NativeEffects {
         trace: Vec::new(),
         trace_mvars: Vec::new(),
-        trace_mvar_names: Vec::new(),
         trace_lmvars: Vec::new(),
         diag_counts: Vec::new(),
         diag_instances: Vec::new(),
@@ -2653,22 +2630,9 @@ fn traced_messages(
             (i, local)
         })
         .collect();
-    let names = seed(chk)
-        .trace_names
-        .clone()
-        .into_iter()
-        .filter_map(|(mv, n)| match chk.st.expr_view(mv) {
-            slean_term::ExprView::MVar(id) => Some((
-                lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, id)),
-                chk.ctx.name_obj(&chk.st, n),
-            )),
-            _ => None,
-        })
-        .collect();
     Ok(Traces {
         nodes,
         mvars: synth_shadow::encode_trace_mvars(chk),
-        names,
         locals,
     })
 }
@@ -2797,7 +2761,6 @@ fn replay_traces(m: &mut MetaM<'_>, t: Traces) -> crate::meta::imports::MetaResu
     let Traces {
         nodes,
         mvars,
-        names,
         locals,
     } = t;
     let ctx = std::cell::RefCell::new(ReplayCtx {
@@ -2805,7 +2768,6 @@ fn replay_traces(m: &mut MetaM<'_>, t: Traces) -> crate::meta::imports::MetaResu
         lctx: m.lctx().clone(),
         mvars: mvars.into_iter(),
         made: 0,
-        names,
         locals,
     });
     replay_nodes(m, &ctx, nodes)
@@ -2817,9 +2779,8 @@ struct ReplayCtx {
     mctx: lean_types::lean::metavar_context::MetavarContext,
     /// Meta's local context.
     lctx: lean_types::lean::local_context::LocalContext,
-    mvars: std::vec::IntoIter<(lean_types::lean::expr::MVarId, u64, Expr)>,
+    mvars: std::vec::IntoIter<synth_shadow::TraceMVar>,
     made: usize,
-    names: Vec<(lean_types::lean::expr::MVarId, Name)>,
     locals: FxHashMap<u32, TraceLocal>,
 }
 
@@ -2837,9 +2798,7 @@ impl ReplayCtx {
             let more: Vec<_> = self.mvars.by_ref().take(at.mvars - self.made).collect();
             self.made = at.mvars;
             let base = self.mctx.clone();
-            self.mctx = m.with_mctx(base, |m| {
-                synth_shadow::trace_mctx(m, more, Vec::new(), &self.names)
-            });
+            self.mctx = m.with_mctx(base, |m| synth_shadow::trace_mctx(m, more, Vec::new()));
         }
         let mut lctx = self.lctx.clone();
         for i in &at.locals {

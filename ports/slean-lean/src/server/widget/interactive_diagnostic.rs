@@ -310,7 +310,7 @@ fn msg_to_interactive_aux_go_trace(
                 .collect();
             let def = crate::lean_globals::lean::message::MAX_TRACE_CHILDREN.get();
             let block_size = match ctx {
-                Some(c) => crate::core::rt::options::nat_of(c.opts(), def),
+                Some(c) => crate::data::data::options::get(c.opts(), def),
                 None => def.def_value().clone(),
             };
             let block_size = block_size.saturating_usize();

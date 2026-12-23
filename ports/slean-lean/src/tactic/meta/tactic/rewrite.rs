@@ -25,7 +25,6 @@ static NAME_REWRITE: LeanStatic<Name> = LeanStatic::new();
 static NAME_CONGR_ARG: LeanStatic<Name> = LeanStatic::new();
 static NAME_EQ_MPR: LeanStatic<Name> = LeanStatic::new();
 static NAME_DECIDABLE: LeanStatic<Name> = LeanStatic::new();
-static OPT_SKIP_ASSIGNED_INSTANCES: LeanStatic<Name> = LeanStatic::new();
 
 fn dotted(parts: &[&str]) -> Name {
     parts.iter().fold(names::anonymous(), |n, s| {
@@ -39,7 +38,6 @@ pub fn init() {
     NAME_CONGR_ARG.set(names::simple("congrArg"));
     NAME_EQ_MPR.set(dotted(&["Eq", "mpr"]));
     NAME_DECIDABLE.set(names::simple("Decidable"));
-    OPT_SKIP_ASSIGNED_INSTANCES.set(dotted(&["tactic", "skipAssignedInstances"]));
 }
 
 /// The `MetaM` context with the rewrite configuration's `transparency` and `offsetCnstrs`
@@ -120,7 +118,10 @@ pub(crate) fn finish_native(
     } else {
         e_new
     };
-    let skip = calls::options_get_bool(&calls::options(m), OPT_SKIP_ASSIGNED_INSTANCES.get(), true);
+    let skip = crate::data::data::options::get(
+        &calls::options(m),
+        crate::lean_globals::lean::meta::tactic::util::SKIP_ASSIGNED_INSTANCES.get(),
+    );
     postprocess_app_mvars(
         m,
         NAME_REWRITE.get(),

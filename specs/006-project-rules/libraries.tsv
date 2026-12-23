@@ -22,7 +22,7 @@ proc-macro2	lean-abi lean-obj-macros	-	the glue to compiled Lean code	spec 016; 
 quote	lean-abi lean-obj-macros	-	the glue to compiled Lean code	spec 016; `xtask abi-verify`
 rayon	slean-base slean-olean	-	on which thread work is done	spec 010 FR58; `xtask concurrency-check`
 serde	slean-olean slean-pack	derive	what an unknown field of the CDN's index means: it's left out	slean-pack `cdn`
-serde_json	slean-driver slean-lake slean-lean slean-olean slean-pack slean-snapshot	preserve_order	what text is JSON, which numbers it has, and the order of a map's keys	nothing yet, where Lean reads the same text by its own rules
+serde_json	slean-driver slean-lake slean-olean slean-pack slean-snapshot	preserve_order	what JSON that slean alone reads and writes says, and `leantar`'s, whose stock is Rust with it	spec 002 FR41: what Lean reads or writes too goes through `slean_base::json`
 sha2	slean-install	-	a download's checksum	spec 035; the published sums
 signal-hook	slean-lake	-	what `lake` does when a signal comes	spec 031 FR125
 smallvec	slean-kernel slean-kernel-lean slean-lean slean-meta-arena slean-term	-	nothing that shows, but its `unsafe` code is in the trusted kernel	SAFETY.md

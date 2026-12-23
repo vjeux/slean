@@ -16,6 +16,7 @@ pub mod lcnf {
     pub mod bind;
     pub mod check;
     pub mod closure;
+    pub(crate) mod code_form;
     pub mod compatible_types;
     pub mod compiler_m;
     pub mod compiler_m_ports;

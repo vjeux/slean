@@ -483,8 +483,7 @@ pub mod handler {
         let opts = m.ctx().to_cold().options().clone();
         let allow = {
             let o = crate::lean_globals::lean::reducibility_attrs::ALLOW_UNSAFE_REDUCIBILITY.get();
-            let def = Value::as_obj(o.def_value()).unbox() == Some(1);
-            crate::data::data::options::get_bool(&opts, o.name(), def)
+            crate::data::data::options::get(&opts, o)
         };
         if allow {
             return Ok(());

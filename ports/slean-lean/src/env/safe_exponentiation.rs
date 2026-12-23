@@ -79,14 +79,8 @@ pub fn check_shift_left(
     if *a == Nat::from_u64(0) {
         return Ok(true);
     }
-    let opt = {
-        lean_obj::global! {
-            pub static THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> =
-                "l_Lean_shiftLeft_threshold";
-        }
-        THRESHOLD.get().clone()
-    };
-    let threshold: Nat = crate::env::core_m_ops::get_recorded_option_nat(m, &opt)?;
+    let opt = crate::lean_globals::lean::util::safe_exponentiation::SHIFT_LEFT_THRESHOLD.get();
+    let threshold: Nat = crate::env::core_m_ops::get_recorded_option_nat(m, opt)?;
     if n <= threshold && fits_32_bits(&n) {
         return Ok(true);
     }

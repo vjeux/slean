@@ -1086,8 +1086,10 @@ pub fn sanitize_names(
     use lean_types::lean_std::data::hash_set::basic::HashSet;
     use lean_types::{Prod, ProdApi as _};
     use slean_rt::containers::HashSetExt;
-    let key = lean_name!("pp.sanitizeNames");
-    if !crate::data::data::options::get_bool(st.options(), &key, true) {
+    if !crate::data::data::options::get(
+        st.options(),
+        crate::lean_globals::lean::hygiene::PP_SANITIZE_NAMES.get(),
+    ) {
         return Prod::new(l, st);
     }
     let mut seen: HashSet<Name> = HashSet::empty();

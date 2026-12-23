@@ -22,14 +22,6 @@ pub(crate) struct ToolchainBins {
     lib_dir: Option<PathBuf>,
 }
 
-impl ToolchainBins {
-    /// Whether it's a build for a push's checks, which unwinds from what ends a release's process: such an
-    /// error it may report, as stock Lean does.
-    pub(crate) fn unwinds(&self) -> bool {
-        crate::startup::gate_build(&self.lean)
-    }
-}
-
 /// Whether the package `dir` cannot pass with the toolchain `slean`, whose library is a pack for each module
 /// (`xtask slean --library-from-source`), not the core pack that releases have.
 fn needs_core_pack(slean: &ToolchainBins, dir: &Path) -> bool {
@@ -212,8 +204,6 @@ pub(crate) enum Kind {
     Verdict,
     /// In its output alone: the exit code and the axioms are stock Lean's.
     Output,
-    /// In checks that ended before they accepted anything; the others are stock Lean's.
-    Ended,
 }
 
 /// How a run of slean's isn't stock Lean's: in what, and what is said of it.
@@ -235,34 +225,19 @@ impl From<String> for Apart {
 /// What slean does otherwise than stock Lean once each function is compiled at its first call: which case, in what, and
 /// why that is no wrong answer. Another verdict is none of it: no case may accept what stock Lean refuses.
 /// One that is as stock Lean's fails.
-const COMPILED_APART: &[(&str, Kind, &str)] = &[
-    (
-        "tests/lean/adversarial/ir/stack_objects.lean",
-        Kind::Output,
-        "it asks whether an object is held once: stock Lean's interpreter holds it once more than compiled code does",
-    ),
-    (
-        "packages/extern_types",
-        Kind::Ended,
-        "an error that compiled code's callee meets ends the process, as in 1.9.0 and 1.10.0, where stock Lean \
-         reports it",
-    ),
-];
+const COMPILED_APART: &[(&str, Kind, &str)] = &[(
+    "tests/lean/adversarial/ir/stack_objects.lean",
+    Kind::Output,
+    "it asks whether an object is held once: stock Lean's interpreter holds it once more than compiled code does",
+)];
 
-/// What the run `way` of the case `name` found, by what [`COMPILED_APART`] says of it, with a slean that
-/// `unwinds` ([`ToolchainBins::unwinds`]) or not.
-pub(crate) fn judged(
-    way: Way,
-    name: &str,
-    found: Result<(), Apart>,
-    unwinds: bool,
-) -> Result<(), String> {
+/// What the run `way` of the case `name` found, by what [`COMPILED_APART`] says of it.
+pub(crate) fn judged(way: Way, name: &str, found: Result<(), Apart>) -> Result<(), String> {
     let listed = COMPILED_APART.iter().find(|(n, ..)| *n == name);
     let known = listed.filter(|_| way == Way::CompiledAtOnce);
     match (found, known) {
         (Err(apart), Some((_, kind, _))) if apart.kind == *kind => Ok(()),
         (Err(apart), _) => Err(format!("{}{}", way.said(), apart.said)),
-        (Ok(()), Some((_, Kind::Ended, _))) if unwinds => Ok(()),
         (Ok(()), Some(_)) => Err(format!(
             "{}as stock Lean: take it out of COMPILED_APART",
             way.said()
@@ -305,23 +280,40 @@ fn tool(program: &Path, cwd: &Path) -> Spec {
         .timeout(RUN_TIMEOUT)
 }
 
+/// `lean F.lean` for the corpus's `file`, in a copy of its directory of its own, `work`, as `slean-tests` runs it: a
+/// file may name itself or one beside it, and what it writes is nobody else's. (Until Dec 23 it ran where the corpus
+/// was started. Three programs that start `lean --run` on themselves said "no such file or directory" with both, and
+/// passed.)
 fn run_lean(
     lean: &Path,
     file: &Path,
-    xdg_cache: &Path,
+    work: &Path,
     extra_env: &[(&str, &str)],
 ) -> Result<(i32, String), String> {
-    let mut spec = tool(lean, Path::new("."))
-        .arg(file)
-        .env("XDG_CACHE_HOME", xdg_cache);
+    let (Some(dir), Some(name)) = (file.parent(), file.file_name()) else {
+        return Err(format!("{}: no file", file.display()));
+    };
+    let copy = work.join("files");
+    crate::util::copy_tree(dir, &copy)?;
+    let mut spec = tool(lean, &copy)
+        .arg(name)
+        .env("XDG_CACHE_HOME", work.join("cache"));
     for (k, v) in extra_env {
         spec = spec.env(k, v);
     }
-    let (code, said) = run_ended(spec, &xdg_cache.with_extension("log"))?;
+    let (code, said) = run_ended(spec, &work.with_extension("log"))?;
+    // (a copy's own path is another one in each run)
+    let said = said.replace(&copy.display().to_string(), "<dir>");
     match two_verdicts(&said) {
         Some(l) => Err(l),
         None => Ok((code, said)),
     }
+}
+
+/// The file that a run of stock Lean's says it doesn't find.
+fn missing_file(output: &str) -> Option<&str> {
+    let (_, rest) = output.split_once("no such file or directory (error code: 2)\n  file: ")?;
+    rest.lines().next()
 }
 
 /// slean's report that its kernel rejected a declaration, then accepted it when it checked it again for
@@ -349,7 +341,7 @@ fn verify_olean_with_stock_leanchecker(
     let src_copy = copy_dir.join(format!("{mod_name}.lean"));
     std::fs::copy(file, &src_copy).map_err(|e| format!("copy {}: {e}", file.display()))?;
     let olean = copy_dir.join(format!("{mod_name}.olean"));
-    let build = tool(&slean.lean, Path::new("."))
+    let build = tool(&slean.lean, &copy_dir)
         .args(["-R".as_ref(), copy_dir.as_os_str(), "-o".as_ref()])
         .args([&olean, &src_copy])
         .env("XDG_CACHE_HOME", copy_dir.join("xdg"));
@@ -415,7 +407,7 @@ fn verify_lean_case(
         ran = run_lean(
             &stock.lean,
             file,
-            &case_tmp.join(format!("xdg_stock_{run}")),
+            &case_tmp.join(format!("stock_{run}")),
             &[],
         );
         if !ran
@@ -429,12 +421,18 @@ fn verify_lean_case(
         name: name.clone(),
         reason: e,
     })?;
+    if let Some(file) = missing_file(&stock_out) {
+        return Err(CaseFailure {
+            name,
+            reason: format!("it asks for {file}, which isn't there: such a case tests nothing"),
+        });
+    }
     let stock_axioms = extract_axiom_lines(&stock_out);
 
     let repeats = force_repeat.unwrap_or(dir.repeat);
     let compared = |way: Way, run: usize| -> Result<(), Apart> {
-        let xdg = case_tmp.join(format!("xdg_slean_{way:?}_{run}"));
-        let (code, out) = run_lean(&slean.lean, file, &xdg, way.env())?;
+        let work = case_tmp.join(format!("slean_{way:?}_{run}"));
+        let (code, out) = run_lean(&slean.lean, file, &work, way.env())?;
         let short = |s: &str, n: usize| s.chars().take(n).collect::<String>();
         if code != stock_code {
             return Err(format!(
@@ -474,7 +472,7 @@ fn verify_lean_case(
     };
     let runs = (1..=repeats).map(|run| (Way::AsItIs, run));
     for (way, run) in runs.chain([(Way::CompiledAtOnce, 1)]) {
-        if let Err(reason) = judged(way, &name, compared(way, run), slean.unwinds()) {
+        if let Err(reason) = judged(way, &name, compared(way, run)) {
             let _ = std::fs::remove_dir_all(&case_tmp);
             let reason = match way {
                 Way::AsItIs => format!("run {run}/{repeats}: {reason}"),
@@ -933,6 +931,14 @@ pub fn run_fuzz(
     let active_seed = seed.unwrap_or(0x51ea_a500_2026_1221u64 ^ (rounds as u64));
     let mut rng = Random::new(active_seed);
     let mut generated: Vec<(String, PathBuf, usize)> = Vec::new();
+    // (each file in a directory of its own, which its runs copy)
+    let put = |name: &str, src: &str| -> Result<PathBuf, String> {
+        let dir = tmp_root.join("files").join(name);
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let p = dir.join(format!("{name}.lean"));
+        std::fs::write(&p, src).map_err(|e| e.to_string())?;
+        Ok(p)
+    };
 
     // 1. A heavy closed constant, a right proof over it and a wrong one
     for r in 0..rounds {
@@ -952,8 +958,7 @@ pub fn run_fuzz(
             spin + target,
             spin + target + 1
         );
-        let p = tmp_root.join(format!("fuzz_heavy_{r}.lean"));
-        std::fs::write(&p, src).map_err(|e| e.to_string())?;
+        let p = put(&format!("fuzz_heavy_{r}"), &src)?;
         generated.push((format!("heavy_{r}"), p, 3));
     }
 
@@ -975,8 +980,7 @@ pub fn run_fuzz(
              #print axioms good_{i}\n\
              #print axioms bad_{i}\n"
         );
-        let p = tmp_root.join(format!("fuzz_codec_{i}.lean"));
-        std::fs::write(&p, src).map_err(|e| e.to_string())?;
+        let p = put(&format!("fuzz_codec_{i}"), &src)?;
         generated.push((format!("codec_{i}"), p, 1));
     }
 
@@ -1012,8 +1016,7 @@ pub fn run_fuzz(
                 ));
             }
         }
-        let p = tmp_root.join(format!("fuzz_ind_{r}.lean"));
-        std::fs::write(&p, src).map_err(|e| e.to_string())?;
+        let p = put(&format!("fuzz_ind_{r}"), &src)?;
         generated.push((format!("ind_d{depth}_k{kind}_r{r}"), p, 1));
     }
 
@@ -1037,8 +1040,7 @@ pub fn run_fuzz(
             u1.max(v1),
             u2.max(v2)
         );
-        let p = tmp_root.join(format!("fuzz_univ_{r}.lean"));
-        std::fs::write(&p, src).map_err(|e| e.to_string())?;
+        let p = put(&format!("fuzz_univ_{r}"), &src)?;
         generated.push((format!("univ_r{r}"), p, 1));
     }
 
@@ -1166,6 +1168,37 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// spec 040 FR92: a case runs in a copy of its directory, by its bare name: it finds itself and the files beside it,
+    /// and what it writes is gone with the copy. Where stock Lean says that a file isn't there, the case tests nothing.
+    #[test]
+    #[cfg(unix)]
+    fn a_case_runs_in_a_copy_of_its_directory() {
+        let dir = std::env::temp_dir().join(format!("slean-case-copy-{}", std::process::id()));
+        let files = dir.join("case");
+        std::fs::create_dir_all(&files).unwrap();
+        std::fs::write(files.join("Case.lean"), "the case\n").unwrap();
+        std::fs::write(files.join("beside.txt"), "beside it\n").unwrap();
+        let lean = dir.join("lean");
+        slean_test_env::script(
+            &lean,
+            "#!/bin/sh\npwd; echo \"$1\"; cat \"$1\" beside.txt; echo more > written; echo more >> \"$1\"\n",
+        );
+        let case = files.join("Case.lean");
+        for run in ["a", "b"] {
+            let said = super::run_lean(&lean, &case, &dir.join(run), &[]).unwrap();
+            assert_eq!(
+                said,
+                (0, "<dir>\nCase.lean\nthe case\nbeside it\n".to_string())
+            );
+        }
+        assert_eq!(std::fs::read_dir(&files).unwrap().count(), 2);
+        std::fs::remove_dir_all(&dir).unwrap();
+        let said = "exit code 1\nno such file or directory (error code: 2)\n  file: Case.lean\n";
+        assert_eq!(super::missing_file(said), Some("Case.lean"));
+        let on_purpose = "error \"no such file or directory (error code: 2)\"\n";
+        assert_eq!(super::missing_file(on_purpose), None);
+    }
+
     /// spec 040 FR92: what ends without a verdict of the kernel or the reader refuses nothing, though it exits
     /// with a refusal's code; what each checker prints when it refuses or accepts is told apart (positive
     /// controls).
@@ -1247,8 +1280,7 @@ mod tests {
 
     /// spec 040 FR111: once each function is compiled at its first call, a listed case must differ from stock Lean in what
     /// the list says, and in nothing else: none may accept what stock Lean refuses. Any other case, and any run as it is,
-    /// must not differ. Each one listed is a case of the corpus. A build that unwinds may also report what ends a release's
-    /// process.
+    /// must not differ. Each one listed is a case of the corpus.
     #[test]
     fn what_differs_once_compiled_is_listed_and_must() {
         let by = |kind: Kind| {
@@ -1256,33 +1288,26 @@ mod tests {
             Err::<(), _>(Apart { kind, said })
         };
         let other = "tests/lean/adversarial/ir/another.lean";
-        for unwinds in [false, true] {
-            let plain = |name, found| judged(Way::AsItIs, name, found, unwinds);
-            let compiled = |name, found| judged(Way::CompiledAtOnce, name, found, unwinds);
-            for kind in [Kind::Verdict, Kind::Output, Kind::Ended] {
-                let e = compiled(other, by(kind)).unwrap_err();
-                assert!(e.contains("compiled at its first call: it differs"), "{e}");
-                for (listed, allowed, _) in COMPILED_APART {
-                    assert!(plain(listed, by(kind)).is_err());
-                    let found = compiled(listed, by(kind));
-                    assert_eq!(found.is_ok(), kind == *allowed, "{listed}: {kind:?}");
-                }
-            }
-            assert_eq!(compiled(other, Ok(())), Ok(()));
+        let plain = |name, found| judged(Way::AsItIs, name, found);
+        let compiled = |name, found| judged(Way::CompiledAtOnce, name, found);
+        for kind in [Kind::Verdict, Kind::Output] {
+            let e = compiled(other, by(kind)).unwrap_err();
+            assert!(e.contains("compiled at its first call: it differs"), "{e}");
             for (listed, allowed, _) in COMPILED_APART {
-                assert_ne!(*allowed, Kind::Verdict, "{listed}");
-                assert_eq!(plain(listed, Ok(())), Ok(()));
-                let same = compiled(listed, Ok(()));
-                if unwinds && *allowed == Kind::Ended {
-                    assert_eq!(same, Ok(()), "{listed}");
-                } else {
-                    let same = same.unwrap_err();
-                    assert!(same.contains("take it out"), "{same}");
-                }
-                let root = crate::util::repo_root();
-                let case = [root.join(listed), root.join("tests/soundness").join(listed)];
-                assert!(case.iter().any(|c| c.exists()), "{listed}");
+                assert!(plain(listed, by(kind)).is_err());
+                let found = compiled(listed, by(kind));
+                assert_eq!(found.is_ok(), kind == *allowed, "{listed}: {kind:?}");
             }
+        }
+        assert_eq!(compiled(other, Ok(())), Ok(()));
+        for (listed, allowed, _) in COMPILED_APART {
+            assert_ne!(*allowed, Kind::Verdict, "{listed}");
+            assert_eq!(plain(listed, Ok(())), Ok(()));
+            let same = compiled(listed, Ok(())).unwrap_err();
+            assert!(same.contains("take it out"), "{same}");
+            let root = crate::util::repo_root();
+            let case = [root.join(listed), root.join("tests/soundness").join(listed)];
+            assert!(case.iter().any(|c| c.exists()), "{listed}");
         }
     }
 

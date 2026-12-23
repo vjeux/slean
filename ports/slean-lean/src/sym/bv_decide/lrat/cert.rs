@@ -10,13 +10,14 @@ use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::message::{MessageData, of_str, of_text};
 use crate::core::rt::trace::{TraceM, default_trace_result, trace, with_trace_node};
 use crate::sym::bv_decide::lrat::trim::{IntAction, trim};
-use lean_obj::{LArray, LString};
-use lean_types::init::prelude::ExceptView;
+use lean_obj::{LArray, LByteArray, LString, Value};
 use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
+use slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::Actions;
+use slean_sat::lrat::{Proof, Reject, Sink, Text};
 
 type Res<T> = Result<T, Exception>;
 
@@ -47,114 +48,71 @@ fn trace_steps(m: &mut CoreM<'_>, n: usize, when: &str) -> Res<()> {
     })
 }
 
-/// `LratCert.load lratPath trimProofs`: the certificate's steps, parsed from the file and,
-/// with `trimProofs`, trimmed.
-pub fn load(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Res<LArray<IntAction>> {
-    let input = slean_init::system::init::system::io::read_bin_file(lrat_path);
-    let proof_input = lift_io(m, input)?;
-    load_input(m, proof_input, trim_proofs)
-}
-
-/// `LratCert.load`'s body after reading the file.
-fn load_input(
+/// `LratCert.load lratPath trimProofs` into `sink`: the certificate's steps, parsed from the file by
+/// slean-sat (spec 028 FR4) and, with `trimProofs`, trimmed.
+fn load_into(
     m: &mut CoreM<'_>,
-    proof_input: lean_types::ByteArray,
+    lrat_path: &FilePath,
     trim_proofs: bool,
-) -> Res<LArray<IntAction>> {
+    sink: &mut impl Sink,
+) -> Res<()> {
+    let input = slean_init::system::init::system::io::read_bin_file(lrat_path);
+    let input = lift_io(m, input)?;
     let proof = with_trace_node(
         m,
         META_TACTIC_SAT.get(),
         default_trace_result,
         |_, _| Ok(of_text("Parsing LRAT file")),
-        |m| match slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::parse_lrat_proof(
-            proof_input,
-        )
-        .view()
-        {
-            ExceptView::Ok { a0 } => Ok(a0.clone()),
-            ExceptView::Error { a0 } => {
-                let err = a0.clone();
-                throw_error(
-                    m,
-                    MessageData::compose(
-                        of_str("SAT solver produced invalid LRAT: "),
-                        of_str(err.as_str()),
-                    ),
-                )
-            }
-            ExceptView::_Phantom(..) => unreachable!(),
+        |m| match Proof::parse(LByteArray::cast_ref(input.as_obj()).as_slice()) {
+            Ok(proof) => Ok(proof),
+            Err(Reject::Lean(e)) => throw_error(
+                m,
+                MessageData::compose(of_str("SAT solver produced invalid LRAT: "), of_str(&e)),
+            ),
+            Err(Reject::Unsupported(u)) => slean_sat_lean::lrat::give_up(u.0),
         },
         true,
         "",
     )?;
+    // Heartbeats for the Rust loops (spec 001 FR5): one per action.
+    lean_obj::charge(proof.len() as u64);
     trace_steps(m, proof.len(), "before trimming")?;
-    let proof = if trim_proofs {
+    let steps = if trim_proofs {
         with_trace_node(
             m,
             META_TACTIC_SAT.get(),
             default_trace_result,
             |_, _| Ok(of_text("Trimming LRAT proof")),
-            |m| match trim(&proof) {
-                Ok(v) => Ok(LArray::from_vec(v)),
-                Err(e) => {
-                    let err =
-                        lean_types::init::system::io_error::Error::user_error(LString::new(&e));
-                    lift_io(m, Err(err))
-                }
+            |m| {
+                let trimmed = trim(&proof, sink);
+                lift_io(
+                    m,
+                    trimmed.map_err(|e| IoError::user_error(LString::new(&e))),
+                )
             },
             true,
             "",
         )?
     } else {
-        proof
+        proof.each(sink).expect("a sink without a limit");
+        proof.len()
     };
-    trace_steps(m, proof.len(), "after trimming")?;
-    Ok(proof)
+    trace_steps(m, steps, "after trimming")
 }
 
-/// `LratCert.ofFile lratPath trimProofs`: the loaded certificate, printed.
-///
-/// perf-sat (spec 028 FR4; an edit in kernel-perf's port, agreed with kernel-perf): slean-sat
-/// parses, trims and prints solvers' proofs over flat buffers (`cert_of_lrat`, the same text as
-/// Lean's `trim` and `lratProofToString`), computed before any trace so that `load`'s trace
-/// nodes and messages then follow in their order around the work already done. Anything it does
-/// not take (a proof Lean's `trim` would panic or fail on, numbers beyond 32 bits, a parse error)
-/// goes through `load` and Lean's printer, which also give Lean's errors.
+/// `LratCert.load lratPath trimProofs`: the certificate's steps.
+pub fn load(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Res<LArray<IntAction>> {
+    let mut actions = Actions::default();
+    load_into(m, lrat_path, trim_proofs, &mut actions)?;
+    Ok(LArray::from_vec(actions.0))
+}
+
+/// `LratCert.ofFile lratPath trimProofs`: the loaded certificate, printed. (As it is trimmed: there is no trimmed proof
+/// in between.)
 pub fn of_file(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Res<LString> {
-    let input = slean_init::system::init::system::io::read_bin_file(lrat_path);
-    let proof_input = lift_io(m, input)?;
-    let bytes =
-        <lean_obj::LByteArray as lean_obj::Value>::cast_ref(lean_obj::Value::as_obj(&proof_input));
-    if let Some(cert) = slean_sat::lrat::cert_of_lrat(bytes.as_slice(), trim_proofs) {
-        // Heartbeats for the Rust loops (spec 001 FR5): one per action.
-        lean_obj::charge(cert.before as u64);
-        let done = |_: &mut CoreM<'_>| -> Res<()> { Ok(()) };
-        with_trace_node(
-            m,
-            META_TACTIC_SAT.get(),
-            default_trace_result,
-            |_, _| Ok(of_text("Parsing LRAT file")),
-            done,
-            true,
-            "",
-        )?;
-        trace_steps(m, cert.before, "before trimming")?;
-        if trim_proofs {
-            with_trace_node(
-                m,
-                META_TACTIC_SAT.get(),
-                default_trace_result,
-                |_, _| Ok(of_text("Trimming LRAT proof")),
-                done,
-                true,
-                "",
-            )?;
-        }
-        trace_steps(m, cert.after, "after trimming")?;
-        return Ok(LString::new(&cert.text));
-    }
-    let proof = load_input(m, proof_input, trim_proofs)?;
-    Ok(slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::lrat_proof_to_string(&proof))
+    let mut text = Text::default();
+    load_into(m, lrat_path, trim_proofs, &mut text)?;
+    Ok(LString::new(&text.into_string()))
 }
 
 // ----- C entries (the compiled signatures' argument forms)
@@ -397,19 +355,13 @@ pub fn inst_to_expr_int_action() -> lean_obj::Obj {
 pub(crate) fn dimacs_bytes(cnf: &lean_obj::Obj) -> Vec<u8> {
     use lean_obj::Value;
     use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi};
-    use slean_sat::lrat::Atom;
+    use slean_sat_lean::lrat::nat;
     let cnf = <CNF<lean_obj::Nat> as Value>::cast_ref(cnf);
     let mut w = slean_sat::lrat::DimacsWriter::new();
     for c in cnf.clauses().iter() {
         let view = c.view();
         let pols = <lean_obj::LByteArray as Value>::cast_ref(view.polarities.as_obj()).as_slice();
-        w.clause_atoms(view.atoms.iter().zip(pols).map(|(a, &p)| {
-            let atom = match a.to_u64() {
-                Some(v) => Atom::Small(v),
-                None => Atom::Big(a.limbs().expect("a big number")),
-            };
-            (atom, p == 1)
-        }));
+        w.clause_atoms(view.atoms.iter().zip(pols).map(|(a, &p)| (nat(a), p == 1)));
     }
     w.finish()
 }

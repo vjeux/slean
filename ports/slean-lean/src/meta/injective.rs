@@ -552,10 +552,10 @@ pub fn mk_injective_theorems(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
         crate::meta::basic_misc::exports::is_inductive_predicate(m, decl_name.clone())?;
     let has_prop_intro =
         crate::env::environment::contains(m.env(), N_EQ_PROP_INTRO.get().clone(), true);
-    let (gen_name, gen_default) = crate::core::rt::imports::bool_option(
+    let gen_inj = crate::data::data::options::get(
+        m.options(),
         crate::lean_globals::lean::meta::injective::GEN_INJECTIVITY.get(),
     );
-    let gen_inj = crate::data::data::options::get_bool(m.options(), &gen_name, gen_default);
     if !(has_prop_intro && gen_inj && !is_ind_pred) {
         return Ok(());
     }

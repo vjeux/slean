@@ -234,14 +234,12 @@ pub fn kabstract<C: ArenaCtx>(
 }
 
 /// What [`rewrite`] answers: the metavariables the rule's telescope made (with their binders'
-/// infos and names), whose unassigned ones are new goals, and the rewrite or why Meta fails it.
+/// infos), whose unassigned ones are new goals, and the rewrite or why Meta fails it.
 pub struct Rewritten {
     /// The telescope's metavariables, in order.
     pub mvars: Vec<ExprId>,
     /// Their binders' infos.
     pub binder_infos: Vec<BinderInfo>,
-    /// Their binders' names (each metavariable's user name).
-    pub binder_names: Vec<NameId>,
     /// The rewrite's result.
     pub outcome: Outcome,
 }
@@ -360,7 +358,7 @@ pub fn rewrite<C: SynthHost>(
     // `forallMetaTelescopeReducing heqType`: a metavariable per binder (synthetic for an instance
     // binder), at the goal's local context, named by the binder.
     let lctx = chk.ctx.mctx().base_lctx.clone();
-    let (mut mvars, mut bis, mut names) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut mvars, mut bis) = (Vec::new(), Vec::new());
     let mut j = 0;
     let mut t = ty;
     let ty = loop {
@@ -377,9 +375,9 @@ pub fn rewrite<C: SynthHost>(
                     .ctx
                     .mctx_mut()
                     .mk_fresh_expr_mvar_in(st, d, kind, lctx.clone(), 0);
+                chk.ctx.mctx_mut().name_last_mvar(n);
                 mvars.push(m);
                 bis.push(bi);
-                names.push(n);
                 t = b;
             }
             _ => {
@@ -415,7 +413,6 @@ pub fn rewrite<C: SynthHost>(
                     return Ok(Rewritten {
                         mvars,
                         binder_infos: bis,
-                        binder_names: names,
                         outcome: Outcome::NotEq { heq, ty },
                     });
                 }
@@ -434,7 +431,6 @@ pub fn rewrite<C: SynthHost>(
         return Ok(Rewritten {
             mvars,
             binder_infos: bis,
-            binder_names: names,
             outcome: Outcome::PatternMVar { lhs, ty: heq_ty },
         });
     }
@@ -447,7 +443,6 @@ pub fn rewrite<C: SynthHost>(
         return Ok(Rewritten {
             mvars,
             binder_infos: bis,
-            binder_names: names,
             outcome: Outcome::NoInstance {
                 pattern: lhs,
                 target: e,
@@ -463,7 +458,6 @@ pub fn rewrite<C: SynthHost>(
     let failed = |outcome| Rewritten {
         mvars: mvars.clone(),
         binder_infos: bis.clone(),
-        binder_names: names.clone(),
         outcome,
     };
     if let Err(err) = crate::rules::check_motive(chk, alpha, e_abst, motive) {
@@ -496,7 +490,6 @@ pub fn rewrite<C: SynthHost>(
     Ok(Rewritten {
         mvars,
         binder_infos: bis,
-        binder_names: names,
         outcome: Outcome::Done {
             e_new,
             eq_proof,

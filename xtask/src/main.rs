@@ -486,7 +486,6 @@ fn main() {
         Some("tactic-prof") => tactic_prof::run(args),
         Some("kbench") => kbench::run(args),
         Some("kbench-build") => kbench::build(args),
-        Some("ir-tests") => ir::run(args),
         Some("ir-heartbeats") => ir::heartbeats(args),
         Some("rt-tests") => rt::run(args),
         Some("rt-bench") => rt::bench(args),

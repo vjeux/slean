@@ -23,7 +23,7 @@ const UINTS: &[(&str, ir::Type)] = &[
 ];
 
 /// Whether the C function `name` has an inline lowering.
-pub(super) fn has_inline(name: &str) -> bool {
+pub(crate) fn has_inline(name: &str) -> bool {
     uint_op(name).is_some()
         || float_op(name).is_some()
         || NAT_AND_ARRAY.contains(&name)

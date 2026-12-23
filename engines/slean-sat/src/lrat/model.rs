@@ -5,8 +5,8 @@
 //! the flat checker against (differential tests and fuzzing) and to describe test cases: [`Case`]
 //! encodes into a [`Problem`] and prints as the input of the Lean differential driver.
 
-use super::dimacs::Atom;
-use super::problem::{Int, Nat, Problem, Unsupported};
+use super::numbers::{Int, Nat};
+use super::problem::{Problem, Unsupported};
 use std::collections::{HashMap, HashSet};
 
 /// `Std.Sat.Literal Nat`.
@@ -46,11 +46,7 @@ pub struct Case {
     pub proof: Vec<Action>,
 }
 
-fn nat(n: u128) -> Nat {
-    u64::try_from(n).map_or(Nat::Big, Nat::Small)
-}
-
-fn limbs(n: u128) -> Vec<u64> {
+pub(super) fn limbs(n: u128) -> Vec<u64> {
     let mut limbs = vec![n as u64, (n >> 64) as u64];
     while limbs.last() == Some(&0) {
         limbs.pop();
@@ -58,43 +54,66 @@ fn limbs(n: u128) -> Vec<u64> {
     limbs
 }
 
-/// The literal `i`, as Lean holds it.
-pub fn int(i: i128) -> Int {
-    i64::try_from(i).map_or_else(
-        |_| Int::Big {
-            positive: i > 0,
-            limbs: limbs(i.unsigned_abs()).into(),
-        },
-        Int::Small,
-    )
+/// Numbers and literals as the checker is given them, which borrows the big ones.
+struct Held(Vec<Vec<u64>>);
+
+impl Held {
+    fn of(ns: impl IntoIterator<Item = u128>) -> Held {
+        Held(ns.into_iter().map(limbs).collect())
+    }
+
+    fn nats(&self) -> impl Iterator<Item = Nat<'_>> {
+        self.0.iter().map(|n| Nat::Big(n).normal())
+    }
+
+    fn ints<'a>(&'a self, of: &'a [i128]) -> impl Iterator<Item = Int<'a>> {
+        self.0
+            .iter()
+            .zip(of)
+            .map(|(limbs, &i)| match i64::try_from(i) {
+                Ok(i) => Int::Small(i),
+                Err(_) => Int::Big {
+                    positive: i > 0,
+                    limbs,
+                },
+            })
+    }
 }
 
 impl Action {
     /// Pushes the step to `p`.
     pub fn encode(&self, p: &mut Problem) -> Result<(), Unsupported> {
+        let of = |ns: &[u128]| Held::of(ns.iter().copied());
+        let literals = |clause: &[i128]| Held::of(clause.iter().map(|i| i.unsigned_abs()));
         match self {
-            Action::AddEmpty { hints, .. } => p.push_add_empty(hints.iter().map(|&h| nat(h))),
-            Action::AddRup { clause, hints, .. } => p.push_add_rup(
-                clause.iter().map(|&i| int(i)),
-                hints.iter().map(|&h| nat(h)),
-            ),
+            Action::AddEmpty { hints, .. } => p.push_add_empty(of(hints).nats()),
+            Action::AddRup { clause, hints, .. } => {
+                let (literals, hints) = (literals(clause), of(hints));
+                p.push_add_rup(literals.ints(clause), hints.nats())
+            }
             Action::AddRat {
                 clause,
                 pivot,
                 hints,
                 rat_hints,
                 ..
-            } => p.push_add_rat(
-                clause.iter().map(|&i| int(i)),
-                (Atom::Big(&limbs(pivot.0)), pivot.1),
-                hints.iter().map(|&h| nat(h)),
-                rat_hints.iter().map(|(id, hs)| {
-                    // (its key: the first group with its hints)
-                    let key = rat_hints.iter().position(|(_, first)| first == hs);
-                    (nat(*id), key, hs.iter().map(|&h| nat(h)))
-                }),
-            ),
-            Action::Del { ids } => p.push_del(ids.iter().map(|&h| nat(h))),
+            } => {
+                let ids = Held::of(rat_hints.iter().map(|(id, _)| *id));
+                let lists: Vec<Held> = rat_hints.iter().map(|(_, hs)| of(hs)).collect();
+                let groups = ids.nats().zip(rat_hints).zip(&lists);
+                let (literals, hints) = (literals(clause), of(hints));
+                p.push_add_rat(
+                    literals.ints(clause),
+                    (Nat::Big(&limbs(pivot.0)), pivot.1),
+                    hints.nats(),
+                    groups.map(|((id, (_, hs)), list)| {
+                        // (its key: the first group with its hints)
+                        let key = rat_hints.iter().position(|(_, first)| first == hs);
+                        (id, key, list.nats())
+                    }),
+                )
+            }
+            Action::Del { ids } => p.push_del(of(ids).nats()),
         }
     }
 }
@@ -132,7 +151,7 @@ impl Case {
                 None => {
                     let lits: Vec<_> = c.iter().map(|&(a, b)| (limbs(a), b)).collect();
                     let held =
-                        p.push_formula_clause(lits.iter().map(|(a, b)| (Atom::Big(a), *b)))?;
+                        p.push_formula_clause(lits.iter().map(|(a, b)| (Nat::Big(a), *b)))?;
                     *over.entry(atoms).or_insert(held)
                 }
             };

@@ -30,7 +30,7 @@ fn required_symbols(
 ) -> Result<Vec<String>, String> {
     let o = obj.join(module.replace('.', "/")).with_extension("o");
     let defs = crate::symbols::object_definitions(&o)?;
-    let init = module.replace('.', "_");
+    let init = slean_ir::name::Name::from_dotted(module).mangle("");
     let is_init = |s: &str| {
         s == format!("initialize_{init}")
             || s == format!("runtime_initialize_{init}")
@@ -52,7 +52,7 @@ fn required_symbols(
     // `___boxed` symbol first, and the original's wrapper would run the renamed original.
     let boxed: Vec<String> = required
         .iter()
-        .map(|s| format!("{s}___boxed"))
+        .map(|s| slean_base::symbol::boxed(s))
         .filter(|b| defs.contains(b))
         .collect();
     required.extend(boxed);
@@ -244,7 +244,7 @@ pub(crate) fn skeleton_parts_from_ir(
         let Decl::Extern { name, ext, .. } = d else {
             continue;
         };
-        let boxed = format!("{}___boxed", env.symbol_stem(name));
+        let boxed = slean_base::symbol::boxed(&env.symbol_stem(name));
         if skip.contains(&boxed) {
             continue;
         }
@@ -514,7 +514,7 @@ pub(crate) fn skeleton_parts(
     let o = obj.join(module.replace('.', "/")).with_extension("o");
     let data = crate::symbols::object_data_symbols(&o)?;
     let undefined = crate::symbols::object_undefined(&o)?;
-    let init = module.replace('.', "_");
+    let init = slean_ir::name::Name::from_dotted(module).mangle("");
     // Each declaration under its C name: the mangled `l_` one, and an `@[export]` definition's
     // export name too (`lean_environment_find`), which other objects reference.
     let mut decls: BTreeMap<String, &Decl> = ir

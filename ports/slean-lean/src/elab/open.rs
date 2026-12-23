@@ -132,7 +132,7 @@ fn check_private_in_public<'a, M: OpenDeclM<'a>>(m: &mut M, r: &Syntax, id: &Nam
     }
     let opts = m.log_options();
     let warn = crate::lean_globals::lean::resolve_name::WARN.get();
-    if !crate::data::data::options::get_bool(&opts, warn.name(), warn.def_value().get()) {
+    if !crate::data::data::options::get(&opts, warn) {
         return Ok(());
     }
     let msg = compose(vec![

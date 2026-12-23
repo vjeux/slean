@@ -229,9 +229,31 @@ impl Problem {
 
 /// `BVLogicalExpr.bitblast root`: the AIG and the reference to its output.
 pub fn bitblast(p: &Problem, root: BoolId) -> (Aig<BvBit>, Fanin) {
-    let mut aig = Aig::new();
-    let out = Blaster::new(p, &mut aig, &mut NoCache).blast_bool(root);
+    let mut aig = Aig::default();
+    let out = bitblast_with_cache(p, root, &mut aig, &mut NoCache);
     (aig, out)
+}
+
+/// `BVLogicalExpr.bitblastWithCache root aig cache` (its `goCache`): the reference to its output in the AIG
+/// extended, its formulas' references and its expressions' bits taken from `cache` when an equal one was blasted
+/// before, and added to it otherwise.
+pub fn bitblast_with_cache<G: AigOps<Atom = BvBit>, C: ExprCache>(
+    p: &Problem,
+    root: BoolId,
+    aig: &mut G,
+    cache: &mut C,
+) -> Fanin {
+    Blaster::new(p, aig, cache).blast_bool(root, true)
+}
+
+/// `bitblastWithCache.go aig root cache`: the same, the root itself neither looked up nor added.
+pub fn bitblast_go<G: AigOps<Atom = BvBit>, C: ExprCache>(
+    p: &Problem,
+    root: BoolId,
+    aig: &mut G,
+    cache: &mut C,
+) -> Fanin {
+    Blaster::new(p, aig, cache).blast_bool(root, false)
 }
 
 /// `BVPred.bitblast aig ⟨pred, cache⟩` (Circuit/Impl/Pred.lean): the predicate's reference, its
@@ -256,6 +278,14 @@ pub trait ExprCache {
     fn get(&mut self, id: BvId) -> Option<Vec<Fanin>>;
     /// `cache.insert expr refs` for the expression `id`.
     fn insert(&mut self, id: BvId, refs: &[Fanin]);
+    /// `cache.get? expr` of a `BVLogicalExpr.Cache` for the formula `id`; a cache of expressions has none.
+    #[inline]
+    fn get_bool(&mut self, _: BoolId) -> Option<Fanin> {
+        None
+    }
+    /// `cache.insert expr ref` of a `BVLogicalExpr.Cache` for the formula `id`.
+    #[inline]
+    fn insert_bool(&mut self, _: BoolId, _: Fanin) {}
 }
 
 /// No cache beyond the bitblast's own memo: a whole formula's (`BVLogicalExpr.bitblast` starts
@@ -278,6 +308,8 @@ struct Blaster<'p, 'a, G: AigOps<Atom = BvBit>, C: ExprCache> {
     cache: &'a mut C,
     /// `BVExpr.Cache` within this bitblast, by expression id.
     memo: Vec<Option<Vec<Fanin>>>,
+    /// `BVLogicalExpr.Cache.map` within this bitblast, by formula id.
+    formulas: Vec<Option<Fanin>>,
 }
 
 impl<'p, 'a, G: AigOps<Atom = BvBit>, C: ExprCache> Blaster<'p, 'a, G, C> {
@@ -287,17 +319,28 @@ impl<'p, 'a, G: AigOps<Atom = BvBit>, C: ExprCache> Blaster<'p, 'a, G, C> {
             aig,
             cache,
             memo: vec![None; p.bv.len()],
+            formulas: vec![None; p.bools.len()],
         }
     }
 
-    /// `bitblastWithCache.go`: the boolean structure, walked as a tree (Lean has no cache at this
-    /// level).
-    fn blast_bool(&mut self, root: BoolId) -> Fanin {
+    /// `bitblastWithCache.goCache`, or `go` where the root isn't `cached`: the boolean structure, each formula of it
+    /// once.
+    fn blast_bool(&mut self, root: BoolId, cached: bool) -> Fanin {
         // A frame is a node whose operands' results accumulate in `vals`.
         let mut stack: Vec<(BoolId, usize)> = vec![(root, 0)];
         let mut vals: Vec<Fanin> = Vec::new();
-        while let Some(top) = stack.last_mut() {
-            let (id, next) = *top;
+        while let Some(&(id, next)) = stack.last() {
+            let cached = cached || stack.len() > 1;
+            if cached && next == 0 {
+                // `goCache`: the cache first, the operands only on a miss.
+                let known = self.formulas[id as usize].or_else(|| self.cache.get_bool(id));
+                if let Some(r) = known {
+                    self.formulas[id as usize] = Some(r);
+                    stack.pop();
+                    vals.push(r);
+                    continue;
+                }
+            }
             let node = self.p.bool_node(id);
             let (kids, nkids): ([BoolId; 3], usize) = match node {
                 BoolNode::Literal(_) | BoolNode::Const(_) => ([0; 3], 0),
@@ -305,12 +348,11 @@ impl<'p, 'a, G: AigOps<Atom = BvBit>, C: ExprCache> Blaster<'p, 'a, G, C> {
                 BoolNode::Gate(_, l, r) => ([l, r, 0], 2),
                 BoolNode::Ite(d, l, r) => ([d, l, r], 3),
             };
+            stack.pop();
             if next < nkids {
-                top.1 += 1;
-                stack.push((kids[next], 0));
+                stack.extend([(id, next + 1), (kids[next], 0)]);
                 continue;
             }
-            stack.pop();
             let out = match node {
                 BoolNode::Literal(pred) => self.blast_pred(pred),
                 BoolNode::Const(b) => Fanin::constant(b),
@@ -332,6 +374,10 @@ impl<'p, 'a, G: AigOps<Atom = BvBit>, C: ExprCache> Blaster<'p, 'a, G, C> {
                     self.aig.mk_if(d, l, r)
                 }
             };
+            if cached {
+                self.cache.insert_bool(id, out);
+                self.formulas[id as usize] = Some(out);
+            }
             vals.push(out);
         }
         vals.pop().expect("the root's value")
@@ -796,6 +842,7 @@ fn blast_cpop<G: AigOps>(aig: &mut G, x: &[Fanin]) -> Vec<Fanin> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::aig::Nodes as _;
 
     fn var(p: &mut Problem, w: u64, idx: u64) -> BvId {
         p.bv(BvNode::Var { w, idx })
@@ -829,7 +876,7 @@ mod tests {
         let (aig, out) = bitblast(&p, e);
         // `x + y = x + y` folds to `true` through `mkBEqCached`'s equal-inputs rule.
         assert_eq!(out, Fanin::constant(true));
-        assert!(aig.len() > 9);
+        assert!(aig.size() > 9);
     }
 
     /// spec 028 FR9: shifts by a symbolic distance stage `2 ^ pow` shifts, saturating past 63

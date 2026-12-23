@@ -1,103 +1,32 @@
 //! `Lean.Compiler.LCNF.Simp` (`src/Lean/Compiler/LCNF/Simp.lean`): the LCNF simplifier. `Decl.simp`
 //! and its modules `Simp/*.lean` run on the flat arena (compiler/lcnf/arena/: spec 023 FR86). This
-//! module keeps `Decl.simp`'s entry, what works on object code (JpCases, FunDeclInfo, with the helpers
-//! they share and `DiscrM`'s maps), and what compiled code finds by symbol.
+//! module keeps `Decl.simp`'s entry, the helpers that need no code, and what compiled code finds by symbol.
 
-use crate::compiler::lcnf::basic::{FKey, alt_code};
-use crate::compiler::lcnf::compiler_m::{CompilerTrace, throw_error};
-// This crate's own ports, called in place.
-use crate::compiler::lcnf::compiler_m_ports::entries as compiler_m;
+use crate::compiler::lcnf::basic::alt_code;
+use crate::compiler::lcnf::compiler_m::CompilerTrace;
 use crate::compiler::lcnf::types::entries as types;
-use crate::core::rt::core_m::CoreOps;
-use lean_obj::{LArray, LString, Nat};
+use crate::core::rt::core_m::CoreOps as _;
+use lean_obj::Nat;
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::inline_attrs::InlineAttributeKind;
-use lean_types::lean::compiler::lcnf::basic::{
-    Arg, Code, CodeView, Decl, FunDecl, LetDecl, LetValue, LetValueView, Param, Purity,
-};
+use lean_types::lean::compiler::lcnf::basic::{Arg, Code, CodeView, Decl, FunDecl, Purity};
 use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::message::MessageData;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::key::Key;
 
-pub mod fun_decl_info;
-pub(crate) mod jp_cases;
+pub(crate) use crate::compiler::lcnf::arena::simp::NameKey;
+
+pub(crate) mod fun_decl_info;
 pub(crate) mod lean_api;
 mod main;
 pub use main::decl_simp;
 
 type Res<T> = Result<T, Exception>;
-
-const PURE: u8 = Purity::Pure as u8;
-
-/// `Simp.CtorInfo`: a constructor application, or a natural number literal (morally one).
-#[derive(Clone)]
-enum CtorInfo {
-    Ctor {
-        val: ConstructorVal,
-        args: LArray<Arg>,
-    },
-    NatVal(Nat),
-}
-
-fn nat_name(s: &str) -> Name {
-    Name::str(
-        Name::str(Name::anonymous(), LString::new("Nat")),
-        LString::new(s),
-    )
-}
-
-impl CtorInfo {
-    /// `CtorInfo.getName`.
-    fn name(&self) -> Name {
-        match self {
-            CtorInfo::Ctor { val, .. } => val.to_constant_val().name().clone(),
-            CtorInfo::NatVal(n) if n.to_u64() == Some(0) => nat_name("zero"),
-            CtorInfo::NatVal(_) => nat_name("succ"),
-        }
-    }
-}
-
-/// A `Name` keyed by Lean's equality.
-#[derive(Clone)]
-pub(crate) struct NameKey(pub(crate) Name);
-
-impl PartialEq for NameKey {
-    fn eq(&self, o: &Self) -> bool {
-        self.0.key_eq(&o.0)
-    }
-}
-
-impl Eq for NameKey {}
-
-impl std::hash::Hash for NameKey {
-    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-        self.0.key_hash().hash(h)
-    }
-}
-
-/// An `Expr` keyed by Lean's structural equality and cached hash (`PersistentExprMap`).
-#[derive(Clone)]
-struct ExprKey(Expr);
-
-impl PartialEq for ExprKey {
-    fn eq(&self, o: &Self) -> bool {
-        self.0.key_eq(&o.0)
-    }
-}
-
-impl Eq for ExprKey {}
-
-impl std::hash::Hash for ExprKey {
-    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-        self.0.key_hash().hash(h)
-    }
-}
 
 /// The trace class of `parts`.
 pub(crate) fn cls(parts: &[&str]) -> Name {
@@ -119,31 +48,6 @@ pub(crate) fn has_inline_attr(decl: &Decl, k: InlineAttributeKind) -> bool {
         .is_some_and(|b| b.get() as u8 == k as u8)
 }
 
-// The local context's lookups are read in place (compiler_m_ports.rs), not through Lean's ABI
-// (`findLetDecl?` & co. as exported entries): no Option boxed per lookup.
-pub(crate) fn find_let_decl(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<LetDecl>> {
-    Ok(crate::compiler::lcnf::compiler_m_ports::find_let_decl(
-        m,
-        Purity::Pure,
-        f,
-    ))
-}
-
-/// `Simp.findFunDecl'?`: `findFunDecl?`, following aliases `let _x.i := _x.j`.
-pub(crate) fn find_fun_decl_follow(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<FunDecl>> {
-    find_fun_decl_follow_pu(m, PURE, f)
-}
-
-/// `findFunDecl'? fvarId` (Simp/Basic.lean): `findFunDecl?`, following `let _x.i := _x.j` aliases.
-fn find_fun_decl_follow_pu(m: &mut CompilerM<'_>, pu: u8, f: &FVarId) -> Res<Option<FunDecl>> {
-    let pu = if pu == PURE {
-        Purity::Pure
-    } else {
-        Purity::Impure
-    };
-    Ok(crate::compiler::lcnf::lctx_store::follow_fun_decl(m, pu, f))
-}
-
 /// `env.find? n` as a constructor.
 pub(crate) fn find_ctor_val(m: &CompilerM<'_>, n: &Name) -> Option<ConstructorVal> {
     let env = m.inner().env();
@@ -163,163 +67,6 @@ pub(crate) fn config_options(
     m: &CompilerM<'_>,
 ) -> lean_types::lean::compiler::lcnf::config_options::ConfigOptions {
     m.ctx().config().clone()
-}
-
-/// `DiscrM`'s context (`Simp/DiscrM.lean`): what each discriminant is known to be in the current
-/// alternative, and the discriminant each such constructor application stands for. Both maps are
-/// scoped as `withReader` scopes them.
-#[derive(Default)]
-struct Discr {
-    discr_ctor_map: FxHashMap<FKey, CtorInfo>,
-    ctor_discr_map: FxHashMap<ExprKey, FVarId>,
-    /// How many of `ctor_discr_map`'s keys apply each constructor: an application of one none
-    /// does is no key, found without building it as an `Expr` (`simpCtorDiscr?`).
-    ctor_heads: FxHashMap<NameKey, u32>,
-}
-
-/// The entries `Discr::enter` replaced, for `Discr::exit`.
-struct DiscrSaved {
-    dkey: FKey,
-    saved_info: Option<CtorInfo>,
-    /// The constructor application's key, with its constructor.
-    ekey: Option<(ExprKey, Name)>,
-    saved_discr: Option<FVarId>,
-}
-
-impl Discr {
-    /// `findCtor?`.
-    fn find_ctor(&self, m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<CtorInfo>> {
-        if let Some(info) = self.discr_ctor_map.get(&FKey(f.clone())) {
-            return Ok(Some(info.clone()));
-        }
-
-        if let Some(decl) = find_let_decl(m, f)? {
-            match decl.value().view() {
-                LetValueView::Lit { value } => match value.view() {
-                    lean_types::lean::compiler::lcnf::basic::LitValueView::Nat { val } => {
-                        return Ok(Some(CtorInfo::NatVal(val.clone())));
-                    }
-                    _ => {}
-                },
-                LetValueView::Const {
-                    decl_name, args, ..
-                } => {
-                    return Ok(find_ctor_val(m, decl_name).map(|val| CtorInfo::Ctor {
-                        val,
-                        args: args.clone(),
-                    }));
-                }
-                _ => {}
-            }
-        }
-
-        Ok(None)
-    }
-
-    /// `withDiscrCtor`'s `updateCtx`: the maps knowing `discr = ctorName fields`, until `exit`.
-    fn enter(
-        &mut self,
-        m: &mut CompilerM<'_>,
-        discr: &FVarId,
-        ctor_name: &Name,
-        fields: &LArray<Param>,
-    ) -> Res<DiscrSaved> {
-        // `getConstInfoCtor`: `isCtor?` or "is not a constructor".
-        let Some(ctor_val) = find_ctor_val(m, ctor_name) else {
-            let msg = crate::m!(
-                "`",
-                crate::data::vocab::message_format::of_const_name_port(ctor_name.clone(), false),
-                "` is not a constructor"
-            );
-            return throw_error(m, msg);
-        };
-        let field_args: Vec<Arg> = fields
-            .iter()
-            .map(|p| Arg::fvar(p.fvar_id().clone()))
-            .collect();
-        let discr_type = compiler_m::get_type(m, discr.clone())?;
-        let ind_info = get_ind_info(m.inner_mut(), &discr_type, ctor_val.induct())?;
-        let dkey = FKey(discr.clone());
-        Ok(match ind_info {
-            Some((us, params)) => {
-                let ctor_args: LArray<Arg> = params.into_iter().chain(field_args).collect();
-                let ctor = LetValue::r#const(
-                    ctor_val.to_constant_val().name().clone(),
-                    us,
-                    ctor_args.clone(),
-                );
-                let info = CtorInfo::Ctor {
-                    val: ctor_val.clone(),
-                    args: ctor_args,
-                };
-                let saved_info = self.discr_ctor_map.insert(dkey.clone(), info);
-                let ekey = ExprKey(
-                    crate::compiler::lcnf::basic_ports::entries::let_value_to_expr(
-                        Purity::Pure,
-                        ctor,
-                    ),
-                );
-                let saved_discr = self.ctor_discr_map.insert(ekey.clone(), discr.clone());
-                let head = ctor_val.to_constant_val().name().clone();
-                if saved_discr.is_none() {
-                    *self.ctor_heads.entry(NameKey(head.clone())).or_insert(0) += 1;
-                }
-                DiscrSaved {
-                    dkey,
-                    saved_info,
-                    ekey: Some((ekey, head)),
-                    saved_discr,
-                }
-            }
-            None => {
-                let args: LArray<Arg> =
-                    std::iter::repeat_n(Arg::erased(), nat(ctor_val.num_params()))
-                        .chain(field_args)
-                        .collect();
-                let info = CtorInfo::Ctor {
-                    val: ctor_val.clone(),
-                    args,
-                };
-                let saved_info = self.discr_ctor_map.insert(dkey.clone(), info);
-                DiscrSaved {
-                    dkey,
-                    saved_info,
-                    ekey: None,
-                    saved_discr: None,
-                }
-            }
-        })
-    }
-
-    /// The maps as they were before the matching `enter`.
-    fn exit(&mut self, s: DiscrSaved) {
-        match s.saved_info {
-            Some(v) => self.discr_ctor_map.insert(s.dkey, v),
-            None => self.discr_ctor_map.remove(&s.dkey),
-        };
-        if let Some((ekey, head)) = s.ekey {
-            match s.saved_discr {
-                Some(v) => {
-                    self.ctor_discr_map.insert(ekey, v);
-                }
-                None => {
-                    self.ctor_discr_map.remove(&ekey);
-                    self.uncount_head(head);
-                }
-            }
-        }
-    }
-
-    /// A key applying `head` left `ctor_discr_map`.
-    fn uncount_head(&mut self, head: Name) {
-        let k = NameKey(head);
-        if let Some(n) = self.ctor_heads.get_mut(&k) {
-            *n -= 1;
-            if *n == 0 {
-                self.ctor_heads.remove(&k);
-            }
-        }
-    }
 }
 
 /// `getIndInfo?`: the universe levels and parameters of `type`, an application of `ind`.
@@ -357,20 +104,18 @@ pub(crate) fn get_ind_info(
     Ok(Some((us.clone(), params)))
 }
 
-/// Entries for the generated exports of Simp/Basic.lean, Simp/DiscrM.lean and
-/// Simp/InlineCandidate.lean's plain functions (`ports.txt`, tactic-do's section).
+/// What compiled code calls by symbol of Simp/Basic.lean.
 pub mod tdo_entries {
     use super::*;
-    use lean_types::lean::compiler::lcnf::basic::Purity;
 
+    /// `findFunDecl'? fvarId`: `findFunDecl?`, following `let _x.i := _x.j` aliases.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.findFunDecl'?", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn find_fun_decl_follow(
         m: &mut CompilerM<'_>,
         pu: Purity,
         f: FVarId,
     ) -> Res<lean_types::Option<FunDecl>> {
-        Ok(lean_types::Option::from_option(
-            super::find_fun_decl_follow_pu(m, pu as u8, &f)?,
-        ))
+        let decl = crate::compiler::lcnf::lctx_store::follow_fun_decl(m, pu, &f);
+        Ok(lean_types::Option::from_option(decl))
     }
 }

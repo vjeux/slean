@@ -54,10 +54,6 @@ pub fn profileit_io_unsafe(
     }
 }
 
-static N_PROFILER: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| lean_name!("profiler"));
-static N_PROFILER_THRESHOLD: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| lean_name!("profiler.threshold"));
-
 /// `get_profiler o` (private, `@[export lean_get_profiler]`): the `profiler` option (default
 /// `false`), which the runtime's timing of `profileit` reads.
 #[lean_obj::lean_export(
@@ -67,7 +63,7 @@ static N_PROFILER_THRESHOLD: lean_obj::LeanLazy<Name> =
     slot
 )]
 pub fn get_profiler(o: Options) -> bool {
-    crate::data::data::options::get_bool(&o, N_PROFILER.get(), false)
+    crate::data::data::options::get(&o, crate::lean_globals::lean::util::profile::PROFILER.get())
 }
 
 /// `profiler.threshold.getSecs o` (`@[export lean_get_profiler_threshold]`): the
@@ -78,6 +74,9 @@ pub fn get_profiler(o: Options) -> bool {
     boxed
 )]
 pub fn profiler_threshold_get_secs(o: Options) -> f64 {
-    let n = crate::data::data::options::get_nat(&o, N_PROFILER_THRESHOLD.get(), 100);
+    let n = crate::data::data::options::get(
+        &o,
+        crate::lean_globals::lean::util::profile::PROFILER_THRESHOLD.get(),
+    );
     slean_init::core_data::init::data::of_scientific::float_of_nat(n) / 1000.0
 }

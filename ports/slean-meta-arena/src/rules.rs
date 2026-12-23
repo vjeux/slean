@@ -88,7 +88,7 @@ pub fn synth_instance_config(outer: Config) -> Config {
         ctx_approx: true,
         const_approx: false,
         config_univ_approx: false,
-        in_type_class_resolution: true,
+        in_type_class_resolution: true.into(),
         ..outer.with_meta_defaults()
     }
 }
@@ -340,7 +340,7 @@ pub(crate) fn check_motive<C: SynthHost>(
     if motive::check_motive(chk, alpha, e_abst)? {
         return Ok(());
     }
-    crate::check::check(chk, motive, crate::Transparency::All)
+    crate::check::check_traced(chk, motive, crate::Transparency::All)
 }
 
 /// `simpProj e` past `reduceProj?` (v4.37.0's `src/Lean/Meta/Tactic/Simp/Main.lean`): the structure simplified

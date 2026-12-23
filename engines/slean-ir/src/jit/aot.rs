@@ -18,13 +18,13 @@ use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, default_libcall_names};
 use cranelift_object::{ObjectBuilder, ObjectModule};
 
-use super::{
-    Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, c_params, cl_ty, ops,
-};
-use crate::code::{FnId, intern};
+use super::convention::{Convention, Target};
+use super::{Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, cl_ty, ops};
+use crate::code::{Code, FnId, Scope, intern};
 use crate::fileenv::ModuleInfo;
 use crate::init_order::{self, Init, Step};
 use crate::name::{IrPhases, Name, module_init_fn_name};
+use crate::native;
 use crate::types::*;
 
 /// The object file of one Lean module being compiled.
@@ -266,11 +266,11 @@ fn emit_ground(
 /// `LeanString`, the tag of string objects.
 const LEAN_STRING_TAG: u8 = 249;
 
-/// Whether `f` is a closed term (`_closed_<n>`, see `Lean.Compiler.ClosedTermCache`): local to
-/// its module and computed on first use. That of a name with macro scopes, an `initialize`'s, has
-/// them after it (`initFn._closed_0._@.M.1._hygCtx._hyg.2`); that of a function made for one has them
-/// before (`each._at_.initFn._@.M.1._hygCtx._hyg.2._spec_1._closed_0`).
-pub(crate) fn is_closed_term(f: &Name) -> bool {
+/// Whether `f` has the name of a closed term (`_closed_<n>`, see `Lean.Compiler.ClosedTermCache`), as Lean's compiler
+/// names what it takes out of a function; [`JitEnv::is_closed_term`] says whether it is one. That of a name with macro
+/// scopes, an `initialize`'s, has them after it (`initFn._closed_0._@.M.1._hygCtx._hyg.2`); that of a function made for
+/// one has them before (`each._at_.initFn._@.M.1._hygCtx._hyg.2._spec_1._closed_0`).
+pub(crate) fn named_as_closed_term(f: &Name) -> bool {
     use crate::name::Comp;
     let closed = |c: Option<&Comp>| matches!(c, Some(Comp::Str(s)) if s.starts_with("_closed"));
     let comps = f.comps();
@@ -328,54 +328,50 @@ impl Jit {
                 Some(ExternEntry::Standard(_, sym)) => {
                     let executable = self.unit().executable;
                     let stem = self.env.symbol_stem(f);
-                    let bsym = crate::name::mangled_boxed_name(&stem);
+                    let bsym = slean_base::symbol::boxed(&stem);
                     // As the interpreter's error when it is called (`call` in ir_interpreter.cpp).
                     let missing = format!(
                         "Could not find native implementation of external declaration '{f}' (symbols '{bsym}' or '{stem}').\nFor declarations from `Init`, `Std`, or `Lean`, you need to set `supportInterpreter := true` in the relevant `lean_exe` statement in your `lakefile.lean`."
                     );
                     // spec 003 FR26: a user's extern is C code. Whether the function it names has the
                     // types it is declared with here, only the C compiler can say.
-                    if !self.env.stock_links(f) {
+                    if decl.c_function().is_none() {
                         return match executable {
                             true => Err(format!("the extern {f} is C code")),
                             false => Ok(Callee::Missing(missing)),
                         };
                     }
-                    if ops::has_inline(sym) {
-                        return Ok(Callee::Inline {
-                            cname: sym.clone(),
-                            decl,
-                        });
-                    }
-                    // A C function: exported by the runtime, else (a static-inline function of
-                    // `lean.h` without an inline lowering in `ops`) the boxed wrapper Lean's
-                    // libraries compiled for the extern, else (Lake's own) the linker's to bind.
-                    if crate::abi::lookup_native(sym).is_null() {
-                        if !crate::abi::lookup_declared(&bsym).is_null() {
-                            let n = decl.params().len();
-                            let mut sig = self.m().make_signature();
-                            if n > crate::abi::LEAN_CLOSURE_MAX_ARGS {
-                                sig.params.push(AbiParam::new(types::I64));
-                            } else {
-                                sig.params.extend((0..n).map(|_| AbiParam::new(types::I64)));
+                    match native::c_function(&decl, Scope::Env) {
+                        Some((sym, native::At::Inline)) => {
+                            let cname = sym.to_string();
+                            return Ok(Callee::Inline { cname, decl });
+                        }
+                        // Exported by the runtime.
+                        Some((_, native::At::Here(_))) => {}
+                        // A static-inline function of `lean.h` without an inline lowering in `ops`: the boxed wrapper
+                        // Lean's libraries compiled for the extern, else (Lake's own) the linker's to bind.
+                        None => {
+                            let wrapper =
+                                |code: Arc<Code>| native::of(&*self.env, &code, None, "aot").boxed;
+                            if self
+                                .env
+                                .given(f)
+                                .is_some_and(|code| !wrapper(code).is_null())
+                            {
+                                let how = self.boxed_convention(decl.params().len());
+                                self.means(&bsym, false);
+                                let func = self.declare_import(&bsym, how.sig())?;
+                                return Ok(Callee::Boxed { func, decl, how });
                             }
-                            sig.returns.push(AbiParam::new(types::I64));
-                            self.means(&bsym, false);
-                            let func = self.declare_import(&bsym, &sig)?;
-                            return Ok(Callee::Boxed { func, decl });
-                        }
-                        if !executable || sym.starts_with("lean_") {
-                            return Ok(Callee::Missing(missing));
+                            if !executable || sym.starts_with("lean_") {
+                                return Ok(Callee::Missing(missing));
+                            }
                         }
                     }
-                    let sig = self.signature(&decl, true);
+                    let how = self.convention(&decl, true);
                     self.means(sym, false);
-                    let func = self.declare_import(sym, &sig)?;
-                    return Ok(Callee::Direct {
-                        func,
-                        decl,
-                        extern_c: true,
-                    });
+                    let func = self.declare_import(sym, how.sig())?;
+                    return Ok(Callee::Direct { func, decl, how });
                 }
                 _ => {
                     return Err(format!(
@@ -386,13 +382,9 @@ impl Jit {
         }
         let sym = self.c_name(&decl);
         self.means_exported(f, &sym);
-        let sig = self.signature(&decl, false);
-        let func = self.declare_import(&sym, &sig)?;
-        Ok(Callee::Direct {
-            func,
-            decl,
-            extern_c: false,
-        })
+        let how = self.convention(&decl, false);
+        let func = self.declare_import(&sym, how.sig())?;
+        Ok(Callee::Direct { func, decl, how })
     }
 
     /// Declares a data object of `size` bytes.
@@ -525,7 +517,7 @@ impl Translator<'_, '_> {
                 _ => self.b.ins().iconst(ty, 0),
             });
         };
-        if is_closed_term(f) {
+        if self.jit.env.is_closed_term(f) {
             return Err(format!("closed term {f} of another module"));
         }
         let sym = self.jit.c_name(&decl);
@@ -723,7 +715,7 @@ impl Order<'_> {
         let inits: Vec<&Init> = info.inits.iter().filter(|(d, _, _)| mine(&d)).collect();
         let constant = |d: &&Name| {
             let code = env.body(d);
-            !is_closed_term(d)
+            !env.is_closed_term(d)
                 && !inits.iter().any(|(i, _, _)| i == *d)
                 && matches!(code.as_deref(), Some(Decl::Fdecl { params, .. }) if params.is_empty())
         };
@@ -810,7 +802,7 @@ fn closure_specialize(
 /// function, or a copy it made), else as `env` gives it.
 fn signature_in(made: &[&FxMap<Name, Arc<Decl>>], f: &Name, env: &dyn JitEnv) -> Option<Signature> {
     match made.iter().find_map(|m| m.get(f)) {
-        Some(d) => Some(Signature::new(d.clone())),
+        Some(d) => Some(Signature::new(d.clone(), |_| false)),
         None => env.signature(f),
     }
 }
@@ -818,7 +810,8 @@ fn signature_in(made: &[&FxMap<Name, Arc<Decl>>], f: &Name, env: &dyn JitEnv) ->
 /// Whether a package declares `d`, not Lean: the package of the module that declares it, as the
 /// symbol of its name says (`mkPackageSymbolPrefix`: `lp_<pkg>_`), not the symbol `@[export]` gives it.
 fn of_package(env: &dyn JitEnv, d: &impl Callable) -> bool {
-    env.symbol_stem(d.name()).starts_with("lp_")
+    env.symbol_stem(d.name())
+        .starts_with(slean_base::symbol::OF_A_PACKAGE)
 }
 
 /// The object of module `info` at `out`; `batch_summary`: the escape summary of the batch it compiles in
@@ -867,7 +860,6 @@ fn compile_module(
         hb_helper: None,
         throw_helper: None,
         static_closures: FxMap::default(),
-        tail_helpers: FxMap::default(),
         mv: FxMap::default(),
         mv_returns: None,
         stack_ctors: Default::default(),
@@ -875,6 +867,7 @@ fn compile_module(
         alloc_charges: Default::default(),
         meant: Default::default(),
         two_meanings: None,
+        agreed: Default::default(),
         cells: Default::default(),
     };
     let mut stats = Stats::default();
@@ -926,7 +919,7 @@ fn compile_module(
         if d.params().is_empty() {
             let ty = d.result_type().clone();
             let sym = jit.c_name(&*d);
-            let closed = is_closed_term(n);
+            let closed = env.is_closed_term(n);
             let linkage = if closed {
                 Linkage::Local
             } else {
@@ -1004,7 +997,9 @@ fn compile_module(
     // spec 046 FR11: a read of a constant whose value is a small scalar built from literals is
     // that literal.
     for d in funcs.iter_mut() {
-        if let Some(rw) = crate::conv::scalar_const::fold(d, &|f: &Name| env.body(f)) {
+        if let Some(rw) =
+            crate::conv::scalar_const::fold(d, &|f| env.body(f), &|f| env.signature(f))
+        {
             *d = Arc::new(rw);
             overlay_decls.insert(d.name().clone(), d.clone());
         }
@@ -1084,7 +1079,7 @@ fn compile_module(
         let decl = Arc::new(if executable {
             crate::opt::rc_opt::optimize_rc(&d_stacked, &|f| {
                 let d = signature_in(&[&all_funcs_map, &overlay_decls], f, &*env)?;
-                d.c_symbol().map(Into::into)
+                d.c_function().map(Into::into)
             })
         } else {
             d_stacked.into_owned()
@@ -1169,7 +1164,7 @@ fn compile_module(
         stats.functions += 1;
     }
     for (d, init, sig) in &consts {
-        jit.define_as(d, *init, sig.clone())?;
+        jit.define_as(d, *init, Convention::of_constant(sig.clone()))?;
     }
     for (n, value, once, ty, sig) in colds {
         define_with(&mut jit, once.cold, sig, &n, |t, _| {
@@ -1189,7 +1184,6 @@ fn compile_module(
             Ok(())
         })?;
     }
-    jit.define_tail_helpers()?;
     define_literal_init(&mut jit, &info)?;
     for (phases, steps) in &plan {
         init_fn(&mut jit, &info, steps, *phases)?;
@@ -1519,7 +1513,7 @@ impl InitFn<'_, '_> {
             .env
             .signature(f)
             .ok_or_else(|| format!("unknown initializer '{f}'"))?;
-        if !c_params(decl.params(), false).is_empty() {
+        if !decl.params().iter().all(|p| matches!(p.ty, IrType::Void)) {
             return Err(format!("initializer {f} takes parameters"));
         }
         let res = self.t.full_app(f, &[], decl.result_type())?;
@@ -1593,9 +1587,12 @@ pub(super) fn define_with(
         b.seal_all_blocks();
         b.finalize(target);
     }
+    if let Some(log) = slean_base::log("code") {
+        log.write(&super::ir_dump::code(&name.to_string(), &ctx.func));
+    }
     jit.m()
         .define_function(func, &mut ctx)
-        .map_err(|e| format!("{e:?}"))?;
+        .map_err(|e| super::not_compiled(name, e))?;
     jit.record_unwind(func, &ctx)?;
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
@@ -1633,7 +1630,7 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         run_sig,
         |t, ps| {
             let (argc, argv) = (ps[0], ps[1]);
-            let Callee::Direct { func, .. } = t.callee(&main)? else {
+            let Callee::Direct { func, how, .. } = t.callee(&main)? else {
                 return Err("main is not a function of this module".into());
             };
             let main_ref = t.func_ref(func);
@@ -1673,7 +1670,8 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             } else {
                 Vec::new()
             };
-            let c = t.b.ins().call(main_ref, &args);
+            let args = t.pass(&how, args);
+            let c = t.call_as(&how, Target::Function(main_ref), &args);
             let res = t.b.inst_results(c)[0];
             t.b.ins().return_(&[res]);
             Ok(())
@@ -1912,7 +1910,7 @@ fn init_fn(
     }
     jit.m()
         .define_function(func, &mut ctx)
-        .map_err(|e| format!("{sym}: {e:?}"))?;
+        .map_err(|e| super::not_compiled(sym, e))?;
     jit.record_unwind(func, &ctx)?;
 
     jit.m().clear_context(&mut ctx);
@@ -2008,7 +2006,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     }
     jit.m()
         .define_function(func, &mut ctx)
-        .map_err(|e| format!("{sym}: {e:?}"))?;
+        .map_err(|e| super::not_compiled(sym, e))?;
     jit.record_unwind(func, &ctx)?;
 
     jit.m().clear_context(&mut ctx);
@@ -2093,7 +2091,7 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     }
     jit.m()
         .define_function(func, &mut ctx)
-        .map_err(|e| format!("_slean_literals_init: {e:?}"))?;
+        .map_err(|e| super::not_compiled("_slean_literals_init", e))?;
     jit.record_unwind(func, &ctx)?;
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
@@ -2443,7 +2441,11 @@ mod tests {
             ("_private.M.0.initFn._@.M.12._hygCtx._hyg.2", false),
             ("M._closed_0.f", false),
         ] {
-            assert_eq!(super::is_closed_term(&Name::printed(n)), closed, "{n}");
+            assert_eq!(
+                super::named_as_closed_term(&Name::printed(n)),
+                closed,
+                "{n}"
+            );
         }
     }
 

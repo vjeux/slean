@@ -252,11 +252,7 @@ pub fn eval_ext(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let (used, gs) = ext_core(t.inner_mut(), &g, &pats, depth, true)?;
     let opts = crate::env::core_m_ops::checked_options(t.inner().inner().inner().context());
     let linter = crate::lean_globals::lean::elab::tactic::r_cases::UNUSED_R_CASES_PATTERN.get();
-    if {
-        use lean_types::lean::data::options::OptionApi as _;
-        crate::core::rt::options::get_bool(&opts, linter.name(), linter.def_value().get())
-    } && used < pats.len()
-    {
+    if { crate::data::data::options::get(&opts, linter) } && used < pats.len() {
         let rest = &pats[used..];
         let unused = crate::data::vocab::message::message_and_list(List::from_vec(
             rest.iter()

@@ -581,10 +581,6 @@ fn save_eqn(m: &mut MetaM<'_>, g: &MVarId, out: &mut Vec<Expr>) -> Res<()> {
     Ok(())
 }
 
-names! {
-    BACKWARD_EQNS_NONRECURSIVE = "backward.eqns.nonrecursive";
-}
-
 /// `mkThmOrUnsafeDef thm`.
 pub(crate) fn mk_thm_or_unsafe_def(
     env: &lean_types::lean::environment::LeanEnvironment,
@@ -644,7 +640,10 @@ pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Opt
         return Ok(lean_types::Option::none());
     }
     let opts = crate::env::core_m_ops::checked_options(m.inner().ctx());
-    if crate::core::rt::options::get_bool(&opts, BACKWARD_EQNS_NONRECURSIVE.get(), true) {
+    if crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::meta::eqns::NONRECURSIVE.get(),
+    ) {
         return Ok(lean_types::Option::some(mk_eqns(m, &decl_name, &[])?));
     }
     let eq1 = crate::meta::eqns::exports::mk_eq_like_name_for(
@@ -659,10 +658,6 @@ pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Opt
         Some(n) => lean_types::Option::some(LArray::from_vec(vec![n.clone()])),
         None => lean_types::Option::none(),
     })
-}
-
-names! {
-    BACKWARD_EQNS_DEEP_RECURSIVE_SPLIT = "backward.eqns.deepRecursiveSplit";
 }
 
 // ------------------------------------------------------------------ `rwMatcherApp?`
@@ -1197,8 +1192,10 @@ pub fn find_match_to_split_q(
 ) -> Res<Option<MatchToSplit>> {
     let outer = m.lctx().clone();
     let opts = crate::env::core_m_ops::checked_options(m.inner().ctx());
-    let deep =
-        crate::core::rt::options::get_bool(&opts, BACKWARD_EQNS_DEEP_RECURSIVE_SPLIT.get(), true);
+    let deep = crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::meta::eqns::DEEP_RECURSIVE_SPLIT.get(),
+    );
     let cx = FindCx {
         outer: &outer,
         deep,

@@ -369,15 +369,6 @@ pub fn lctx_mk_local_decl(
     )
 }
 
-/// `opts.getBool name default`.
-pub fn options_get_bool(
-    opts: &lean_types::lean::data::options::Options,
-    n: &Name,
-    default: bool,
-) -> bool {
-    crate::data::data::options::get_bool(opts, n, default)
-}
-
 /// `Elab.pushInfoLeaf (.ofFVarAliasInfo { id, baseId, userName })` in `MetaM`: the leaf is
 /// pushed when the info state (in `Core.State`) is enabled.
 pub fn push_fvar_alias_info(m: &mut MetaM<'_>, id: &FVarId, base_id: &FVarId, user_name: Name) {

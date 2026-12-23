@@ -7,49 +7,18 @@ use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::data::repr::{Repr, ReprApi};
 use lean_types::{BoxedApi as _, ListApi as _};
-
-/// `Nat.digitChar n`: `0`-`9`, `a`-`f`, else `*`.
-fn digit_char(n: u32) -> char {
-    char::from_digit(n, 16).unwrap_or('*')
-}
-
-/// `Char.quoteCore c inString`: `c` escaped as in a character (or, with `inString`, string)
-/// literal.
-fn quote_core(c: char, in_string: bool, out: &mut String) {
-    match c {
-        '\n' => out.push_str("\\n"),
-        '\t' => out.push_str("\\t"),
-        '\\' => out.push_str("\\\\"),
-        '"' => out.push_str("\\\""),
-        '\'' if !in_string => out.push_str("\\'"),
-        _ if (c as u32) <= 31 || c == '\x7f' => {
-            let n = c as u32;
-            out.push_str("\\x");
-            out.push(digit_char(n / 16));
-            out.push(digit_char(n % 16));
-        }
-        _ => out.push(c),
-    }
-}
+use slean_base::quote;
 
 /// `Char.quote c`: `c` as a character literal.
 #[lean_obj::lean_export("Char.quote", boxed)]
 pub fn char_quote(c: char) -> LString {
-    let mut s = String::from("'");
-    quote_core(c, false, &mut s);
-    s.push('\'');
-    LString::new(&s)
+    LString::new(&quote::char(c))
 }
 
 /// `String.quote s`: `s` as a string literal.
 #[lean_obj::lean_export("String.quote")]
 pub fn string_quote(s: LString) -> LString {
-    let mut out = String::from("\"");
-    for c in s.as_str().chars() {
-        quote_core(c, true, &mut out);
-    }
-    out.push('"');
-    LString::new(&out)
+    LString::new(&quote::string(s.as_str()))
 }
 
 /// `Nat.reprFast n`: the decimal digits of `n`.
@@ -203,7 +172,7 @@ pub fn inst_repr_usize_lam(x: usize, _prec: &lean_obj::Obj) -> lean_obj::Obj {
 #[lean_obj::lean_export("Char.quoteCore", boxed)]
 pub fn char_quote_core(c: char, in_string: bool) -> LString {
     let mut out = String::new();
-    quote_core(c, in_string, &mut out);
+    quote::char_in(c, in_string, &mut out);
     LString::new(&out)
 }
 

@@ -8,6 +8,7 @@
 
 #![forbid(unsafe_code)]
 
+use slean_base::json::string;
 use slean_term::BinderInfo;
 use slean_term::decl::{
     ConstantInfo, ConstantVal, ConstructorVal, DefinitionSafety, ExportDecl, InductiveVal,
@@ -47,43 +48,6 @@ pub fn num(out: &mut Vec<u8>, n: Num<'_>) {
         Num::Small(v) => u64(out, v),
         Num::Digits(d) => out.extend_from_slice(d.as_bytes()),
     }
-}
-
-/// Whether byte `b` of a UTF-8 string is written as itself: `Json.escape` escapes `"`, `\`
-/// and the characters below `0x20`, and writes every other character as it is.
-#[inline(always)]
-fn plain(b: u8) -> bool {
-    b >= 0x20 && b != b'"' && b != b'\\'
-}
-
-/// `s` as a JSON string (`Json.renderString`): `"` and `\` escaped with a backslash, `\n`
-/// and `\r` as such, the other characters below `0x20` as `\u00xx` (lower-case hex), and
-/// every other character, non-ASCII ones included, as it is.
-pub fn str(out: &mut Vec<u8>, s: &str) {
-    out.push(b'"');
-    let b = s.as_bytes();
-    let mut start = 0;
-    for (i, &c) in b.iter().enumerate() {
-        if plain(c) {
-            continue;
-        }
-        out.extend_from_slice(&b[start..i]);
-        match c {
-            b'"' => out.extend_from_slice(b"\\\""),
-            b'\\' => out.extend_from_slice(b"\\\\"),
-            b'\n' => out.extend_from_slice(b"\\n"),
-            b'\r' => out.extend_from_slice(b"\\r"),
-            _ => {
-                const HEX: &[u8; 16] = b"0123456789abcdef";
-                out.extend_from_slice(b"\\u00");
-                out.push(HEX[(c >> 4) as usize]);
-                out.push(HEX[(c & 15) as usize]);
-            }
-        }
-        start = i + 1;
-    }
-    out.extend_from_slice(&b[start..]);
-    out.push(b'"');
 }
 
 /// `b` as JSON.
@@ -155,7 +119,7 @@ pub fn name_str(out: &mut Vec<u8>, id: u64, pre: u64, s: &str) {
     out.extend_from_slice(b",\"str\":{\"pre\":");
     u64(out, pre);
     out.extend_from_slice(b",\"str\":");
-    str(out, s);
+    string(s, out);
     out.extend_from_slice(b"}}");
 }
 
@@ -318,7 +282,7 @@ pub fn expr_str(out: &mut Vec<u8>, id: u64, s: &str) {
     out.extend_from_slice(b"{\"ie\":");
     u64(out, id);
     out.extend_from_slice(b",\"strVal\":");
-    str(out, s);
+    string(s, out);
     out.push(b'}');
 }
 
@@ -519,9 +483,9 @@ pub fn meta(out: &mut Vec<u8>, lean_version: &str, lean_githash: &str) {
     out.extend_from_slice(
         b"{\"meta\":{\"exporter\":{\"name\":\"lean4export\",\"version\":\"3.1.0\"},\"format\":{\"version\":\"3.1.0\"},\"lean\":{\"githash\":",
     );
-    str(out, lean_githash);
+    string(lean_githash, out);
     out.extend_from_slice(b",\"version\":");
-    str(out, lean_version);
+    string(lean_version, out);
     out.extend_from_slice(b"}}}");
 }
 
@@ -632,15 +596,6 @@ mod tests {
             } => {}
             r => panic!("{r:?}"),
         }
-    }
-
-    /// spec 014 FR11: `Json.renderString`'s escapes, byte for byte.
-    #[test]
-    fn strings_as_lean_escapes_them() {
-        assert_eq!(
-            line(|o| str(o, "\"\\\n\r\t\u{0}\u{1f} \u{7f}é😀/")),
-            "\"\\\"\\\\\\n\\r\\u0009\\u0000\\u001f \u{7f}é😀/\"".as_bytes()
-        );
     }
 
     #[test]

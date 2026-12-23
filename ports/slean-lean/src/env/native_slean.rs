@@ -11,7 +11,7 @@
 //! (`--olean`) reads `.olean` files only. `--setup` may name a module's `.slean` or a package pack
 //! as its import artifacts' first path.
 
-use lean_obj::LArray;
+use crate::env::pack_read::Parts;
 use lean_types::Prod;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
@@ -19,11 +19,9 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::CompactedRegion;
 use lean_types::lean::environment::ModuleData;
 use slean_base::part::Part;
-use slean_pack::held::{Is, Own};
+use slean_pack::held::{Found, Held};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-
-type Parts = LArray<Prod<ModuleData, CompactedRegion>>;
 
 /// Registers [`virtual_file`] with slean-rt (the driver at startup, and `lean_initialize` in a
 /// program linked against slean's `libleanshared`).
@@ -80,67 +78,18 @@ fn hash_file(path: &[u8]) -> Option<(Vec<u8>, (i64, u32))> {
     Some((record.data, record.mtime))
 }
 
-/// spec 017 FR54: the parts of module `m`, whose `.olean` `findOLean` resolved to `m_file`, from a
-/// package pack of its directory ((a) above); `None` when none holds it.
-pub fn read_package_held(
-    m: &Name,
-    m_file: &FilePath,
-    ir: bool,
-    limit: usize,
-) -> Option<Result<Parts, IoError>> {
-    let olean = m_file.to_string();
-    // spec 017 DEC-12: a module whose own files are there is none of the package pack's
-    if crate::env::pack_read::own_files(Path::new(olean.as_str())) != Own::Unsaid {
-        return None;
-    }
-    let dir = search_dir(m, olean.as_str())?;
-    let parts = crate::env::pack_read::read_package(Path::new(dir), m, ir, limit)?;
-    Some(parts)
-}
-
-/// The search-path directory of module `m` whose `.olean` path is `olean`: the path without the
-/// module's own `A/B/C.olean`.
-pub(crate) fn search_dir<'a>(m: &Name, olean: &'a str) -> Option<&'a str> {
-    let (stem, _) = Part::split(olean)?;
-    let own = slean_base::modname::stem(&dotted(m)?);
-    stem.get(..stem.len().checked_sub(own.len() + 1)?)
-}
-
-/// spec 017 DEC-9 (P1): the parts of the module whose `.olean` path is `m_file` (its data parts, or
-/// with `ir` its IR parts) from its own `.slean` when that is a module pack (no `.olean` file is
-/// beside it, which the caller asked): built from the pack's rows ([`crate::env::pack_read`]), no
-/// region mapped. `None` otherwise.
-pub fn read_own_pack(m_file: &FilePath, ir: bool, limit: usize) -> Option<Result<Parts, IoError>> {
-    // The callers asked the file system that no `.olean` is there (`module_data::on_disk`).
-    let olean = PathBuf::from(m_file.to_string().as_str());
-    let own = Part::Slean.beside(&olean);
-    match crate::env::fs_view::is(&own) {
-        // (one of another number: its reading says so)
-        Is::Pack | Is::Other => {}
-        Is::Package | Is::None => return None,
-    }
-    note_held(&own);
-    Some(crate::env::pack_read::read_parts(&own, ir, limit))
-}
-
 /// spec 017 FR44: the file `lean --deps` names for module `m`, whose `.olean` `findOLean` resolved
 /// to `m_file`. That is the `.olean` when it is on disk, as stock prints it. Otherwise it is the
 /// file that holds the module natively, where `readModuleData` reads it: its own `.slean`, else
 /// the package pack of its directory (DEC-12). A `make` rule built from the list (`leanmake`'s
 /// `.depend` files) then names a file that exists. `m_file` when nothing holds the module.
-pub fn deps_file(_m: &Name, m_file: &FilePath) -> FilePath {
-    let olean = m_file.to_string();
-    let olean = Path::new(olean.as_str());
-    let pack = match crate::env::pack_read::own_files(olean) {
-        Own::Pack(own) | Own::Other(own) => Some(own),
-        Own::Apart => None,
-        // spec 017 FR54: a module a package pack holds is named by the pack (`lib/lean/core.slean`).
-        Own::Unsaid => crate::env::pack_read::holder_of(olean),
+pub fn deps_file(m: &Name, m_file: &FilePath) -> FilePath {
+    let pack = match crate::env::pack_read::find_at(m_file.clone(), m) {
+        Ok((_, Some(Found::Held(held)))) => held.path().to_path_buf(),
+        Ok((_, Some(Found::Other(own)))) => own,
+        _ => return m_file.clone(),
     };
-    pack.map_or_else(
-        || m_file.clone(),
-        |p| FilePath::mk(lean_obj::LString::new(&p.to_string_lossy())),
-    )
+    FilePath::mk(lean_obj::LString::new(&pack.to_string_lossy()))
 }
 
 /// The `.slean` or store `--setup` names for the module (its import artifacts' first path), if any.
@@ -153,16 +102,16 @@ pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
 /// from the `.slean` `--setup` names for it (its module pack or a package pack): as many as the
 /// import artifacts list (a plain import of a `module` reads no private part).
 pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Parts, IoError> {
-    let name = dotted(m).unwrap_or_default();
     // spec 035 FR22: a package pack
     if crate::env::pack_read::is_package_pack(slean) {
-        let dir = slean.parent().unwrap_or(Path::new(""));
-        return crate::env::pack_read::read_package(dir, m, ir, limit).unwrap_or_else(|| {
-            Err(crate::env::module_data::user_error(&format!(
-                "{}: no module {name}",
-                slean.display()
-            )))
-        });
+        let parts = components(m).unwrap_or_default();
+        let pack = crate::env::pack_read::open_pack(slean)?;
+        let row = slean_pack::held::row_of(&pack, &parts).ok_or_else(|| {
+            let name = slean_base::modname::join(&parts);
+            crate::env::module_data::user_error(&format!("{}: no module {name}", slean.display()))
+        })?;
+        let held = Held::Package(slean.to_path_buf(), row);
+        return crate::env::pack_read::read(&held, ir, limit);
     }
     if !crate::env::pack_read::is_pack_file(slean) {
         return Err(crate::env::module_data::user_error(&format!(
@@ -327,7 +276,7 @@ fn proof_index() -> &'static crate::sync::Mutex<ProofIndex> {
     F.get_or_init(Default::default)
 }
 
-fn note_held(path: &Path) {
+pub(crate) fn note_held(path: &Path) {
     let mut ix = proof_index().lock().unwrap_or_else(|e| e.into_inner());
     // A store holds most of an import's modules: the last file noted is the next, mostly.
     if ix.pending.last().is_some_and(|p| p == path) {

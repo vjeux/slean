@@ -69,25 +69,21 @@ impl<K: Key + BudgetedBEq, V: Value + Clone> MetaCache<K, V> for BudgetedCache<K
     }
 }
 
-/// One of Meta's caches as the question found it, and the entries the question adds, in order. The
-/// engine finds both by its own key `E`, as its own answer `R`.
-struct Tier<C, K, V, E, R> {
+/// One of Meta's caches as the question found it, and the entries the question adds, in order. (What the
+/// question has asked of it, the engine knows: [`slean_meta_arena::Facts`].)
+struct Tier<C, K, V> {
     meta: C,
     /// The keys whose lookup took an entry out of `meta`.
     evicting: Vec<K>,
     filed: Vec<(K, V)>,
-    known: FxHashMap<E, R>,
 }
 
-impl<C: MetaCache<K, V>, K: Key, V: Value, E: Eq + std::hash::Hash + Copy, R: Clone>
-    Tier<C, K, V, E, R>
-{
+impl<C: MetaCache<K, V>, K: Key, V: Value> Tier<C, K, V> {
     fn of(meta: C) -> Self {
         Tier {
             meta,
             evicting: Vec::new(),
             filed: Vec::new(),
-            known: FxHashMap::default(),
         }
     }
 
@@ -98,11 +94,6 @@ impl<C: MetaCache<K, V>, K: Key, V: Value, E: Eq + std::hash::Hash + Copy, R: Cl
             self.evicting.push(k);
         }
         v
-    }
-
-    fn file(&mut self, k: K, v: V, e: E, r: R) {
-        self.filed.push((k, v));
-        self.known.insert(e, r);
     }
 
     /// Files the entries in Meta's cache, the field `field` of `Meta.Cache`: the question's
@@ -130,12 +121,13 @@ impl<C: MetaCache<K, V>, K: Key, V: Value, E: Eq + std::hash::Hash + Copy, R: Cl
         });
     }
 
-    /// Goes by `meta`, Meta's cache as code of Lean's left it.
-    fn take_up(&mut self, meta: &C) {
-        if !self.meta.as_obj().ptr_eq(meta.as_obj()) {
+    /// Goes by `meta`, Meta's cache as code of Lean's left it: whether that is another one.
+    fn take_up(&mut self, meta: &C) -> bool {
+        let other = !self.meta.as_obj().ptr_eq(meta.as_obj());
+        if other {
             self.meta = meta.clone();
-            self.known.clear();
         }
+        other
     }
 }
 
@@ -169,20 +161,14 @@ fn heartbeats_allowed(m: &MetaM<'_>) -> u64 {
 }
 
 /// The tier of the cache of terms `C`: by the configuration and the term.
-type TermTier<C> = Tier<C, ExprConfigCacheKey, Expr, (u64, ExprId), ExprId>;
+type TermTier<C> = Tier<C, ExprConfigCacheKey, Expr>;
 
 /// Meta's caches at the question's start, and the entries the question adds.
 pub(crate) struct MetaTiers {
     /// `Meta.Cache.inferType`: each inference Meta's cache missed whose type has no metavariables.
     infer: TermTier<BudgetedCache<ExprConfigCacheKey, Expr>>,
     whnf: TermTier<PersistentHashMap<ExprConfigCacheKey, Expr>>,
-    fun_info: Tier<
-        PersistentHashMap<InfoCacheKey, FunInfo>,
-        InfoCacheKey,
-        FunInfo,
-        (u64, ExprId, usize),
-        Rc<slean_meta_arena::funinfo::FunInfo>,
-    >,
+    fun_info: Tier<PersistentHashMap<InfoCacheKey, FunInfo>, InfoCacheKey, FunInfo>,
     /// Whether the question follows the inference caches ([`ArenaCtx::follows_lean_caches`]):
     /// an inference question's telescopes take their names on those caches' misses.
     pub(crate) infer_follow: bool,
@@ -200,6 +186,11 @@ thread_local! {
     /// The caches' entries of a promoted question whose answer stands, until Meta's state is
     /// writable again ([`MetaTiers::flush_kept`]).
     static KEPT: RefCell<Option<Box<MetaTiers>>> = const { RefCell::new(None) };
+}
+
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { kept: none(KEPT) }
 }
 
 impl MetaTiers {
@@ -260,12 +251,21 @@ impl MetaTiers {
         def_eq_answers::write(m, std::mem::take(&mut self.def_eq_left));
     }
 
-    /// Meta's caches as code of Lean's that the question ran left them.
-    pub(crate) fn take_up(&mut self, st: &lean_types::lean::meta::basic::State) {
+    /// Meta's caches as code of Lean's that the question ran left them, in `st`.
+    pub(crate) fn take_up(
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+        st: &lean_types::lean::meta::basic::State,
+    ) {
         use lean_types::lean::meta::basic::{CacheApi as _, StateApi as _};
-        self.infer.take_up(st.cache().infer_type());
-        self.fun_info.take_up(st.cache().fun_info());
-        self.whnf.take_up(st.cache().whnf());
+        let Some(t) = &mut chk.ctx.meta_tiers else {
+            return;
+        };
+        let infer = t.infer.take_up(st.cache().infer_type());
+        let fun_info = t.fun_info.take_up(st.cache().fun_info());
+        let whnf = t.whnf.take_up(st.cache().whnf());
+        if infer || fun_info || whnf {
+            chk.metas_changed();
+        }
     }
 }
 
@@ -293,53 +293,48 @@ fn has_own_fvar(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> 
     walk::find(&chk.st, e, |_, n| n.has_fvar(), own)
 }
 
-/// The entry for `e` in the current configuration of one of Meta's caches of terms, or the
-/// question's own, as the engine's term: `None` for a result the decoder cannot express, and for a
-/// term with the checker's own variables that the question did not file itself. Such an entry is
-/// there when code of Lean's that the question ran made it, and its type names those variables as
-/// that code was given them.
+/// The entry for `e` in the current configuration of one of Meta's caches of terms, as the engine's
+/// term: `None` for a result the decoder cannot express, and for a term with the checker's own
+/// variables. Such an entry is there when code of Lean's that the question ran made it, and its type
+/// names those variables as that code was given them.
 fn cached<C: MetaCache<ExprConfigCacheKey, Expr>>(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     tier: fn(&mut MetaTiers) -> &mut TermTier<C>,
 ) -> Option<ExprId> {
     let mut t = chk.ctx.meta_tiers.take()?;
-    let key = (config_key(&chk.ctx), e);
-    let known = tier(&mut t).known.get(&key).copied();
-    let r = known.or_else(|| {
+    let found = (|| {
         if has_own_fvar(chk, e) {
             return None;
         }
         let x = lean_term(chk, e, &mut t.memo)?;
-        let k = ExprConfigCacheKey::mk(x, key.0);
+        let k = ExprConfigCacheKey::mk(x, config_key(&chk.ctx));
         let r = tier(&mut t).find(k)?;
-        let r = chk.ctx.dec.expr(&mut chk.st, r.as_obj());
-        tier(&mut t).known.insert(key, r);
-        Some(r)
-    });
+        Some(chk.ctx.dec.expr(&mut chk.st, r.as_obj()))
+    })();
     chk.ctx.meta_tiers = Some(t);
-    r
+    found
 }
 
 /// Adds `e ↦ r` in the current configuration to one of Meta's caches of terms, with the question's
-/// answer.
+/// answer: `false` for a term Lean has no object for.
 fn file<C: MetaCache<ExprConfigCacheKey, Expr>>(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     r: ExprId,
     tier: fn(&mut MetaTiers) -> &mut TermTier<C>,
-) {
+) -> bool {
     let Some(mut t) = chk.ctx.meta_tiers.take() else {
-        return;
+        return false;
     };
-    if let (Some(x), Some(y)) = (
-        lean_term(chk, e, &mut t.memo),
-        lean_term(chk, r, &mut t.memo),
-    ) {
-        let cfg = config_key(&chk.ctx);
-        tier(&mut t).file(ExprConfigCacheKey::mk(x, cfg), y, (cfg, e), r);
+    let entry = lean_term(chk, e, &mut t.memo).zip(lean_term(chk, r, &mut t.memo));
+    let filed = entry.is_some();
+    if let Some((x, y)) = entry {
+        let k = ExprConfigCacheKey::mk(x, config_key(&chk.ctx));
+        tier(&mut t).filed.push((k, y));
     }
     chk.ctx.meta_tiers = Some(t);
+    filed
 }
 
 /// `checkInferTypeCache e`'s lookup.
@@ -355,8 +350,8 @@ pub(super) fn lean_infer_insert(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     ty: ExprId,
-) {
-    file(chk, e, ty, |t| &mut t.infer);
+) -> bool {
+    file(chk, e, ty, |t| &mut t.infer)
 }
 
 /// `cached? useCache e` (spec 027 FR43), for the closed term `e`; `None` under a custom
@@ -376,10 +371,8 @@ pub(super) fn lean_whnf_insert(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     r: ExprId,
-) {
-    if !chk.ctx.custom_can_unfold() {
-        file(chk, e, r, |t| &mut t.whnf);
-    }
+) -> bool {
+    !chk.ctx.custom_can_unfold() && file(chk, e, r, |t| &mut t.whnf)
 }
 
 /// `checkFunInfoCache`'s lookup: Meta's information about `f` with `n` arguments in the current
@@ -391,17 +384,12 @@ pub(super) fn lean_fun_info_cached(
 ) -> Option<Rc<slean_meta_arena::funinfo::FunInfo>> {
     use lean_types::lean::meta::basic::InfoCacheKeyApi as _;
     let mut t = chk.ctx.meta_tiers.take()?;
-    let key = (config_key(&chk.ctx), f, n);
-    let known = t.fun_info.known.get(&key).cloned();
-    let r = known.or_else(|| {
-        let x = lean_term(chk, f, &mut t.memo)?;
-        let k = InfoCacheKey::mk(key.0, x, nargs(n));
-        let info = Rc::new(dec_fun_info(&t.fun_info.find(k)?)?);
-        t.fun_info.known.insert(key, info.clone());
-        Some(info)
+    let found = lean_term(chk, f, &mut t.memo).and_then(|x| {
+        let k = InfoCacheKey::mk(config_key(&chk.ctx), x, nargs(n));
+        dec_fun_info(&t.fun_info.find(k)?)
     });
     chk.ctx.meta_tiers = Some(t);
-    r
+    found.map(Rc::new)
 }
 
 /// Meta's `FunInfo` as the engine's.
@@ -430,7 +418,6 @@ fn dec_fun_info(i: &FunInfo) -> Option<slean_meta_arena::funinfo::FunInfo> {
         params: params.collect::<Option<_>>()?,
         result_deps: nats(i.result_deps())?,
         full: true,
-        reads: slean_meta_arena::ctx::UnkeyedReads::ANY,
     })
 }
 
@@ -466,27 +453,25 @@ pub(super) fn enc_fun_info(info: &slean_meta_arena::funinfo::FunInfo) -> FunInfo
 }
 
 /// `checkFunInfoCache`'s insertion of Meta's `FunInfo` for `f` with `n` arguments: filed with the
-/// question's answer.
+/// question's answer (`false`: Lean has no object for `f`).
 pub(super) fn lean_fun_info_insert(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     f: ExprId,
     n: usize,
-    info: &Rc<slean_meta_arena::funinfo::FunInfo>,
-) {
+    info: &slean_meta_arena::funinfo::FunInfo,
+) -> bool {
     use lean_types::lean::meta::basic::InfoCacheKeyApi as _;
     let Some(mut t) = chk.ctx.meta_tiers.take() else {
-        return;
+        return false;
     };
-    if let Some(x) = lean_term(chk, f, &mut t.memo) {
-        let cfg = config_key(&chk.ctx);
-        t.fun_info.file(
-            InfoCacheKey::mk(cfg, x, nargs(n)),
-            enc_fun_info(info),
-            (cfg, f, n),
-            info.clone(),
-        );
+    let x = lean_term(chk, f, &mut t.memo);
+    let filed = x.is_some();
+    if let Some(x) = x {
+        let k = InfoCacheKey::mk(config_key(&chk.ctx), x, nargs(n));
+        t.fun_info.filed.push((k, enc_fun_info(info)));
     }
     chk.ctx.meta_tiers = Some(t);
+    filed
 }
 
 /// `maxArgs?`: `getFunInfo`'s `none` for `usize::MAX`.

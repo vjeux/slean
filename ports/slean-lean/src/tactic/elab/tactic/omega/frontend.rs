@@ -107,7 +107,6 @@ names! {
     N_LE_OF_LE_OF_EQ = ["le_of_le_of_eq"];
     N_TRACE_OMEGA = ["omega"];
     N_INIT_OMEGA = ["Init", "Omega"];
-    N_TERMINAL_TACTICS_AS_SORRY = ["debug", "terminalTacticsAsSorry"];
     K_OMEGA = ["Lean", "Parser", "Tactic", "omega"];
     K_OPT_CONFIG = ["Lean", "Parser", "Tactic", "optConfig"];
     N_H1 = ["h₁"];
@@ -2247,8 +2246,10 @@ pub fn omega_tactic(
         }
     }
     crate::tactic::elab::tactic::basic::lift_meta_finishing_tactic(t, move |m, g| {
-        if crate::core::rt::options::get_bool(m.options(), N_TERMINAL_TACTICS_AS_SORRY.get(), false)
-        {
+        if crate::data::data::options::get(
+            m.options(),
+            crate::lean_globals::lean::meta::tactic::util::DEBUG_TERMINAL_TACTICS_AS_SORRY.get(),
+        ) {
             return crate::tactic::meta::tactic::util::admit(m, &g, true);
         }
         let Some(g) =

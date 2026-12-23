@@ -284,11 +284,7 @@ pub fn report_messages(
     num_errors: Nat,
 ) -> Result<Nat, IoError> {
     let end_pos_opt = crate::lean_globals::lean::language::basic::PRINT_MESSAGE_END_POS.get();
-    let include_end_pos = crate::data::data::options::get_bool(
-        opts,
-        end_pos_opt.name(),
-        end_pos_opt.def_value().view(),
-    );
+    let include_end_pos = crate::data::data::options::get(opts, end_pos_opt);
     let max_errors_opt = crate::lean_globals::lean::language::basic::MAX_ERRORS.get();
     let mut num_errors = num_errors;
     for msg in crate::data::data::persistent_array::to_array(msg_log.unreported()).iter() {
@@ -303,7 +299,7 @@ pub fn report_messages(
         if msg.severity() == MessageSeverity::Error {
             num_errors = num_errors.add(&Nat::small(1));
         }
-        let max_errors = crate::core::rt::options::nat_of(opts, max_errors_opt);
+        let max_errors = crate::data::data::options::get(opts, max_errors_opt);
         let max_errors_reached = !max_errors.is_zero() && num_errors > max_errors;
         if max_errors_reached {
             let text = format!(

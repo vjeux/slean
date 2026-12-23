@@ -9,7 +9,7 @@
 //! objects. Running a candidate never touches the captured objects: every branch, and every
 //! later branch from the same state, starts from the same values.
 
-use super::protocol::{CandidateOut, MessageOut, ms};
+use super::protocol::{CandidateOut, MessageOut};
 use crate::meta::basic::MetaOps as _;
 use crate::server::server::file_worker::request_handling::handlers::{
     find_goals_at_q, format_to_string,
@@ -134,10 +134,9 @@ fn max_heartbeats_of(
 ) -> Nat {
     let k = match thousands {
         Some(k) => Nat::from_u64(k),
-        None => crate::core::rt::options::get_nat(
+        None => crate::data::data::options::get(
             opts,
-            &crate::server::support::name(&["maxHeartbeats"]),
-            200_000,
+            crate::lean_globals::lean::core_m::MAX_HEARTBEATS.get(),
         ),
     };
     k.mul(&Nat::small(1000))
@@ -858,7 +857,7 @@ pub fn run_candidate(
         Ok(s) => s,
         Err(e) => {
             out.error = Some(format!("parse error: {e}"));
-            out.elapsed_ms = ms(started.elapsed());
+            out.elapsed = started.elapsed();
             return BranchOutcome { out, child: None };
         }
     };
@@ -1027,7 +1026,7 @@ pub fn run_candidate(
                     .as_str()
                     .to_string()
             });
-            out.elapsed_ms = ms(started.elapsed());
+            out.elapsed = started.elapsed();
             return BranchOutcome { out, child: None };
         }
     };
@@ -1102,6 +1101,6 @@ pub fn run_candidate(
             });
         }
     }
-    out.elapsed_ms = ms(started.elapsed());
+    out.elapsed = started.elapsed();
     BranchOutcome { out, child }
 }

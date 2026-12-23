@@ -73,7 +73,6 @@ names! {
     NS_ORD = ["Lean", "Elab", "Deriving", "Ord"];
     NS_META = ["Lean", "Meta"];
     NS_PARSER_TERM = ["Lean", "Parser", "Term"];
-    OPT_LINEAR_THRESHOLD = ["deriving", "ord", "linear_construction_threshold"];
     N_TRACE_ORD = ["Elab", "Deriving", "ord"];
 }
 
@@ -515,7 +514,11 @@ pub fn mk_match_new(
 /// `deriving.ord.linear_construction_threshold` constructors on.
 pub fn mk_match(m: &mut MetaM<'_>, header: &Header, ind_val: &InductiveVal) -> MetaResult<Syntax> {
     let num_ctors = ind_val.ctors().iter().count();
-    let threshold = crate::core::rt::options::get_nat(m.options(), OPT_LINEAR_THRESHOLD.get(), 10);
+    let threshold = crate::data::data::options::get(
+        m.options(),
+        crate::lean_globals::lean::elab::deriving::ord::DERIVING_ORD_LINEAR_CONSTRUCTION_THRESHOLD
+            .get(),
+    );
     if num_ctors >= threshold.saturating_usize() {
         mk_match_new(m, header, ind_val)
     } else {

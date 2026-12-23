@@ -197,10 +197,10 @@ pub fn add_new_instance(
 ) -> Res<()> {
     let proof = meta_m(m).instantiate_mvars(proof);
     let opts = core(goal(m)).ctx().to_cold().options().clone();
-    let (pname, pdef) = crate::core::rt::imports::bool_option(
+    if crate::data::data::options::get(
+        &opts,
         crate::lean_globals::lean::meta::tactic::grind::types::PROOFS.get(),
-    );
-    if crate::core::rt::options::get_bool(&opts, &pname, pdef) {
+    ) {
         crate::meta::check::exports::check(
             meta_m(m),
             proof.clone(),

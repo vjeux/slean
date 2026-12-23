@@ -396,14 +396,14 @@ fn parts_validated_ahead_are_recorded_with_their_digests() {
 }
 
 /// spec 017 FR28: the workers find the files of the modules a module imports as the import walk
-/// does, on its search path: each imported module's `.olean` with the `.server` and `.private`
-/// parts it has, then its `.ir.sig` and `.ir`, in the order the module names its imports.
+/// does ([`slean_olean::prevalidate::set_finder`]): each imported module's `.olean` with the `.server`
+/// and `.private` parts it has, then its `.ir.sig` and `.ir`, in the order the module names its imports.
 #[test]
-fn a_modules_imports_are_found_on_the_search_path() {
+fn a_modules_imports_are_found_as_the_walk_finds_them() {
     let _serial = serial();
     init();
     let lib = lib_lean();
-    slean_olean::prevalidate::set_search_path(|| vec![lib.clone()]);
+    slean_olean::prevalidate::set_finder(|| slean_olean::closure::in_library(&lib));
     let core = lib.join("Init/Core.olean");
     let img = slean_olean::image::Image::open_module(&core).unwrap();
     let data = slean_olean::module::ModuleData::read(&img, img.root()).unwrap();

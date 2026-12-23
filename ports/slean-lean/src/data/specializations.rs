@@ -10,12 +10,6 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::MVarId;
 use slean_rt::containers::phash_map::PersistentHashMapExt as _;
 
-/// A `Lean.Option α` (Lean/Data/Options.lean): its `name` and `defValue`.
-fn option_parts(opt: &Obj) -> (&Name, &Obj) {
-    let c = opt.ctor().expect("a Lean.Option");
-    (Name::cast_ref(c.field(0)), c.field(1))
-}
-
 /// `Lean.Option.get opts opt` at `Bool` (`opts.get opt.name opt.defValue`, Lean/Data/Options.lean):
 /// the option's value when it is set to a Boolean, else its default.
 #[lean_obj::lean_export(
@@ -28,11 +22,10 @@ fn option_parts(opt: &Obj) -> (&Name, &Obj) {
 )]
 #[lean_obj::lean_export("Lean.Option.get._at_.Lean.Meta.Simp.discharge?'.spec_3", boxed)]
 pub fn option_get_bool(opts: &Obj, opt: &Obj) -> u8 {
-    let (name, def) = option_parts(opt);
-    u8::from(crate::data::data::options::get_bool(
+    let opt = lean_types::lean::data::options::Option::<lean_types::Boxed<bool>>::cast_ref(opt);
+    u8::from(crate::data::data::options::get(
         Options::cast_ref(opts),
-        name,
-        def.unbox() == Some(1),
+        opt,
     ))
 }
 
@@ -48,7 +41,7 @@ pub fn option_get_bool(opts: &Obj, opt: &Obj) -> u8 {
 )]
 pub fn option_get_nat(opts: &Obj, opt: &Obj) -> Obj {
     let opt = lean_types::lean::data::options::Option::<lean_obj::Nat>::cast_ref(opt);
-    crate::data::data::options::nat_of(Options::cast_ref(opts), opt).into_obj()
+    crate::data::data::options::get(Options::cast_ref(opts), opt).into_obj()
 }
 
 /// `PersistentHashMap.empty` (Lean/Data/PersistentHashMap.lean), at any key and value.

@@ -7,11 +7,12 @@
 //! [`ReduceCtx::reduce_app`].
 //!
 //! Facts about terms with metavariables are not cached, since an assignment can change them. A
-//! context whose [`ReduceCtx::unfold_ok`] answers change (another transparency) calls
-//! [`crate::Checker::clear_caches`] first.
+//! context whose [`ReduceCtx::unfold_ok`] answers change (another transparency) has other
+//! [`ReduceCtx::rules`] then.
 
+use slean_base::names::NameLit;
 use slean_term::decl::ConstantInfo;
-use slean_term::{ExprId, FVarId, Local, TermsMut as _};
+use slean_term::{ExprId, FVarId, Local, NameId, TermsMut as _};
 
 use crate::R;
 use crate::checker::{CRef, Checker};
@@ -36,7 +37,7 @@ pub use slean_term::FOREIGN_FVAR;
 /// whatever it is; one with a read is Meta's own cache's to give (spec 027 FR43).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct UnkeyedReads {
-    /// An option (`smartUnfolding`, `exponentiation.threshold`, …).
+    /// An option (`smartUnfolding`, `exponentiation.threshold`, …) or a [`Setting`].
     pub options: u64,
     /// Whether a constant unfolds, which a custom `canUnfold?` predicate decides where there is
     /// one. Meta's `whnf` cache is not used under a predicate; its `inferType` and `funInfo` caches
@@ -45,7 +46,7 @@ pub struct UnkeyedReads {
 }
 
 impl UnkeyedReads {
-    /// An option was read.
+    /// An option or a [`Setting`] was read.
     pub const OPTION: u32 = 1 << 31;
     /// Whether something unfolds was asked.
     pub const UNFOLD: u32 = 1 << 30;
@@ -60,12 +61,40 @@ impl UnkeyedReads {
     }
 }
 
+/// What a question is asked under besides its configuration (`Meta.Context`'s own fields, an option). Meta's caches
+/// aren't keyed by it, and neither is a fact of the engine's ([`crate::facts::Fact`]): whoever reads it says so.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Setting<T>(T);
+
+impl<T> From<T> for Setting<T> {
+    fn from(value: T) -> Self {
+        Setting(value)
+    }
+}
+
+impl<T> Setting<T> {
+    /// The setting; the context of who reads it notes that ([`ReduceCtx::note_unkeyed`]).
+    #[inline(always)]
+    pub fn read(self, ctx: &impl ReduceCtx) -> T {
+        ctx.note_unkeyed(UnkeyedReads::OPTION);
+        self.0
+    }
+
+    /// The setting, for a key ([`Config::settings_key`]).
+    pub(crate) fn in_key(self) -> T {
+        self.0
+    }
+}
+
 /// The context of a [`Checker`]'s reductions. By default it has no metavariables and no variables of
 /// its own, every switch is on, and a definition unfolds to its value.
 pub trait ReduceCtx: Sized {
     /// Terms may contain metavariables (expression or universe ones). Off, none occurs: every
     /// fact is cached by its terms alone and no question declines on one.
     const MVARS: bool = false;
+
+    /// What the reductions go by, all of it: the key of what is kept of them ([`crate::facts::FactKey`]).
+    fn rules(&self) -> crate::facts::Rules;
 
     /// The stack the calling thread has left below the caller, in bytes, when the host knows it
     /// (its threads' sizes are its own): the engine's recursion may use most of it before it
@@ -104,12 +133,15 @@ pub trait ReduceCtx: Sized {
         Ok(None)
     }
 
-    /// Called where the weak head normal form stops at the metavariable `m` with no value
-    /// ([`ReduceCtx::mvar_value`]): an error ends the reduction (a context that cannot tell
-    /// what Meta's `whnfCore` would do with `m`). Asked only with [`ReduceCtx::MVARS`].
-    #[inline(always)]
-    fn stuck_mvar(&mut self, _m: ExprId) -> R<()> {
-        Ok(())
+    /// A term to reduce is a loose bound variable, at which Lean's `whnf` panics.
+    fn loose_bvar<T>(_chk: &mut Checker<'_, Self>) -> R<T> {
+        crate::decline("whnf: a loose bound variable")
+    }
+
+    /// A name of the engine's own vocabulary (`Nat.add`, `instOfNatNat`, ...) in the overlay:
+    /// the host may remember it while the overlay lives.
+    fn static_name(chk: &mut Checker<'_, Self>, name: NameLit) -> NameId {
+        chk.st.mk_name_lit(name)
     }
 
     /// The declaration of a free variable with [`FOREIGN_FVAR`]. Asked only with
@@ -293,6 +325,12 @@ pub trait ReduceCtx: Sized {
     #[inline(always)]
     fn replay_heartbeats(&self, _n: u64) {}
 
+    /// Runs `k` so that nobody sees it did: what it takes, counts and spends is put back, and Meta's caches say
+    /// nothing to it ([`Checker::recheck`]).
+    fn aside<'a, T>(chk: &mut Checker<'a, Self>, k: impl FnOnce(&mut Checker<'a, Self>) -> T) -> T {
+        k(chk)
+    }
+
     /// The `n` names a computation took whose result Meta keeps in its own cache (`whnf` of a
     /// term without free variables): counted as taken on a miss of Meta's caches, so that a
     /// computation around it does not take them again ([`Self::name_counter`]).
@@ -329,17 +367,18 @@ pub trait ReduceCtx: Sized {
     }
 
     /// Meta's `whnf` cache entry for `e` under the current configuration (`cached?`), as the
-    /// question found the cache plus what the question filed in it since ([`Self::lean_whnf_insert`]);
-    /// `None` when the context does not follow that cache. Asked for every term Meta's `useWHNFCache`
-    /// keeps (no free variable, no expression metavariable) that the engine's own cache lacks, before
-    /// it is reduced (spec 027 FR43).
+    /// question found the cache; `None` when the context does not follow that cache. Asked for every term
+    /// Meta's `useWHNFCache` keeps (no free variable, no expression metavariable) that the engine doesn't
+    /// know, before it is reduced (spec 027 FR43).
     fn lean_whnf_cached(_chk: &mut Checker<'_, Self>, _e: ExprId) -> Option<ExprId> {
         None
     }
 
-    /// Records that Meta's `whnf` cache gets `e ↦ r` under the current configuration (`cache
-    /// useCache e r`), with the question's answer (spec 027 FR43).
-    fn lean_whnf_insert(_chk: &mut Checker<'_, Self>, _e: ExprId, _r: ExprId) {}
+    /// Has Meta's `whnf` cache get `e ↦ r` under the current configuration (`cache
+    /// useCache e r`), with the question's answer (spec 027 FR43): whether it does.
+    fn lean_whnf_insert(_chk: &mut Checker<'_, Self>, _e: ExprId, _r: ExprId) -> bool {
+        false
+    }
 
     /// A reduction of the application `e`, whose head `whnf_core` left unchanged and is no
     /// `fun`: a recursor's or a quotient's rule, a matcher, an auxiliary definition, a delayed

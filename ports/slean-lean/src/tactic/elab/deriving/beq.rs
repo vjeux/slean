@@ -89,7 +89,6 @@ names! {
     NS_BEQ = ["Lean", "Elab", "Deriving", "BEq"];
     NS_META = ["Lean", "Meta"];
     NS_PARSER_TERM = ["Lean", "Parser", "Term"];
-    OPT_LINEAR_THRESHOLD = ["deriving", "beq", "linear_construction_threshold"];
     N_TRACE_BEQ = ["Elab", "Deriving", "beq"];
 }
 
@@ -669,7 +668,11 @@ pub fn mk_match(
     aux_fun_name: &Name,
 ) -> MetaResult<Syntax> {
     let num_ctors = ind_val.ctors().iter().count();
-    let threshold = crate::core::rt::options::get_nat(m.options(), OPT_LINEAR_THRESHOLD.get(), 10);
+    let threshold = crate::data::data::options::get(
+        m.options(),
+        crate::lean_globals::lean::elab::deriving::b_eq::DERIVING_BEQ_LINEAR_CONSTRUCTION_THRESHOLD
+            .get(),
+    );
     if num_ctors >= threshold.saturating_usize() {
         mk_match_new(m, header, ind_val, aux_fun_name)
     } else {

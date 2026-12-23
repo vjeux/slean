@@ -196,7 +196,7 @@ pub enum DefEqTraceEvent {
     },
     /// Matching exit of [`DefEqTraceEvent::BindingEnter`].
     BindingExit,
-    /// `withTraceNode `Meta.check` ([`crate::check::check`]).
+    /// `withTraceNode `Meta.check` ([`crate::check::check_traced`]).
     CheckEnter,
     /// Matching exit of [`DefEqTraceEvent::CheckEnter`].
     CheckExit {

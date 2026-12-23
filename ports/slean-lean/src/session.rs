@@ -50,6 +50,49 @@ impl<T: 'static> Field<T> {
     }
 }
 
+/// What the elaborator, the kernel's checks and the recordings keep of this thread for the extent of
+/// calls, noted before an evaluation
+/// (`slean_base::scoped`).
+pub fn note() -> slean_base::scoped::PutBack {
+    let depth = DEPTH.get();
+    let all = [
+        crate::compiler::lcnf::arena::note(),
+        crate::compiler::lcnf::lctx_store::note(),
+        crate::compiler::lcnf::main_decls::note(),
+        crate::elab::import::note(),
+        crate::elab::proof_cache::note(),
+        crate::elab::scoped::note(),
+        crate::elab::term::term_elab_m::note(),
+        crate::env::environment::note(),
+        crate::env::fs_view::note(),
+        crate::env::pack_read::note(),
+        crate::env::session_base::note(),
+        crate::grind::ematch_round::note(),
+        crate::grind::handles::note(),
+        crate::meta::arena::note(),
+        crate::meta::arena::meta_tiers::note(),
+        crate::meta::arena::simp_native::foreign::note(),
+        crate::meta::imports::note(),
+        crate::meta::realize::note(),
+        crate::parser::safe::extension::note(),
+        crate::parser::safe::lams::note(),
+        crate::pp::delab_memo::note(),
+        crate::server::server::completion::completion_collectors::note(),
+        crate::simp::types::note(),
+        crate::tactic::elab::tactic::omega::proof_cache::note(),
+        crate::tactic::elab::tactic::simp::note(),
+        slean_kernel_lean::interrupt::note(),
+        slean_kernel_lean::nbe_bridge::note(),
+        slean_kernel_lean::stack::note(),
+        slean_record::note(),
+    ];
+    slean_base::scoped::PutBack::all(all).then(move || {
+        if DEPTH.replace(depth) != 0 && depth == 0 {
+            reset();
+        }
+    })
+}
+
 impl ElabSession {
     /// Runs `f` as this thread's session: the session's state is reset before `f` runs and after it
     /// returns or unwinds. A nested call runs `f` in the enclosing session.

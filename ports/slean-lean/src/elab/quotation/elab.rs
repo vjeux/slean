@@ -888,16 +888,11 @@ fn check_private_in_public(
     opts: &lean_types::lean::data::options::Options,
     id: &Name,
 ) -> R<()> {
-    use lean_types::lean::data::options::OptionApi as _;
     use lean_types::lean::environment::LeanEnvironmentApi as _;
     let o = crate::lean_globals::lean::resolve_name::WARN.get();
     if env.is_exporting()
         && crate::core::private_name::is_private_name(id)
-        && crate::data::data::options::option_get_bool(
-            opts.clone(),
-            o.name().clone(),
-            o.def_value().get(),
-        )
+        && crate::data::data::options::get(opts, o)
     {
         let msg = MessageData::compose(
             MessageData::compose(
@@ -1074,7 +1069,10 @@ pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
         } => {
             let (raw_val, val, preresolved) = (raw_val.clone(), val.clone(), preresolved.clone());
             let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-            let hygiene = crate::core::rt::options::get_bool(&opts, &name(&["hygiene"]), true);
+            let hygiene = crate::data::data::options::get(
+                &opts,
+                crate::lean_globals::lean::elab::quotation::util::HYGIENE.get(),
+            );
             let q = quot_of(m);
             let syntax_ident = || {
                 q.ident_pre(

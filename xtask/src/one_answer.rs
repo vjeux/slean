@@ -320,9 +320,36 @@ const QUESTIONS: &[Question] = &[
         ],
     },
     Question {
+        name: "symbol",
+        asks: "which symbol does this name have in C?",
+        owner: &["engines/slean-base/src/symbol.rs"],
+        words: &[
+            Is("_00"),
+            Is("___boxed"),
+            Ends("}___boxed"),
+            Is("_00__boxed"),
+            Is("lp_"),
+            Starts("lp_{"),
+            Starts("initialize_{"),
+            Starts("runtime_initialize_{"),
+            Starts("meta_initialize_{"),
+            Ends("initialize_{}"),
+        ],
+    },
+    Question {
         name: "json",
         asks: "what does this JSON say?",
-        owner: &[],
+        // (`serde_json` where slean alone reads what it writes, and in `leantar`, whose stock is Rust with it)
+        owner: &[
+            "engines/slean-base/src/json.rs",
+            "engines/slean-driver/src/lake_worker.rs",
+            "engines/slean-driver/src/verify_batch.rs",
+            "engines/slean-install",
+            "engines/slean-olean/src/leantar",
+            "engines/slean-pack/src/cdn/mod.rs",
+            "engines/slean-snapshot",
+            "ports/slean-lake/src/build/lake_workers.rs",
+        ],
         words: &[In("serde_json")],
     },
     Question {
@@ -357,12 +384,55 @@ const QUESTIONS: &[Question] = &[
         ],
     },
     Question {
+        name: "find-module",
+        asks: "where is this module?",
+        owner: &["engines/slean-pack/src/held.rs"],
+        // Which of its files is the module, and which packs a directory has.
+        words: &[
+            In("slean_pack::held::own_by"),
+            In("slean_pack::held::packages"),
+            In("slean_pack::index::Index::modules"),
+        ],
+    },
+    Question {
         name: "open-pack",
         asks: "which pack is in this file?",
         owner: &["engines/slean-pack/src"],
         words: &[
             In("slean_pack::raw::Pack::of_bytes"),
             In("slean_pack::format::MAGIC"),
+        ],
+    },
+    Question {
+        name: "job",
+        asks: "what is a file of one of Lake's jobs made of?",
+        // The values that say it; what builds a file unless it's up to date, for them and for a lakefile's targets; and
+        // the same for code that Lean's compiler specialized.
+        owner: &[
+            "ports/slean-lake/src/build/inputs.rs",
+            "ports/slean-lake/src/build/common.rs",
+            "ports/slean-lake/src/build/red_args.rs",
+        ],
+        words: &[
+            In("crate::build::common::build_unless_in"),
+            In("crate::build::common::build_file_prime_in"),
+            In("crate::build::common::build_artifact_in"),
+            In("crate::build::common::build_file_artifact_in"),
+            In("crate::build::common::build_unless_up_to_date"),
+            In("crate::build::common::build_unless_up_to_date_q"),
+            In("crate::build::common::build_file_unless_up_to_date_prime"),
+            In("crate::build::common::build_artifact_unless_up_to_date"),
+        ],
+    },
+    Question {
+        name: "option-default",
+        asks: "what is an option worth where nothing sets it?",
+        owner: &["ports/slean-lean/src/data/data/options.rs"],
+        words: &[
+            In("crate::data::data::options::get_bool_q"),
+            In("slean_lean::data::data::options::get_bool_q"),
+            In("crate::data::data::options::find_q"),
+            In("slean_lean::data::data::options::find_q"),
         ],
     },
     Question {

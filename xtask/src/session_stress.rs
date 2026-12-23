@@ -589,7 +589,7 @@ pub(crate) fn outputs(pkg: &Path, names: &[String]) -> Result<BTreeMap<String, V
 /// The parts of module `name` of the search-path directory `lib` (see [`outputs`]), in chain order.
 fn module_parts(lib: &Path, name: &str) -> Result<Vec<(Part, Vec<u8>)>, String> {
     if let Some(held) = slean_pack::held::find(lib, name) {
-        return slean_pack::held::module_files(&held, name);
+        return slean_pack::held::module_files(&held);
     }
     let mut parts = Vec::new();
     for part in Part::LEVELS {

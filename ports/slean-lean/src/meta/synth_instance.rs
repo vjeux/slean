@@ -32,7 +32,7 @@ names! {
 
 /// `SynthInstance.getMaxHeartbeats opts`: `synthInstance.maxHeartbeats.get opts * 1000`.
 pub fn get_max_heartbeats(opts: &Options) -> Nat {
-    let v = crate::core::rt::options::nat_of(opts, lean::synth_instance_max_heartbeats_option());
+    let v = crate::data::data::options::get(opts, lean::synth_instance_max_heartbeats_option());
     v.mul(&Nat::small(1000))
 }
 

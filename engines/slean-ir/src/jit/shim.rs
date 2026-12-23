@@ -10,13 +10,12 @@
 
 use crate::code::{FxMap, FxSet};
 use slean_base::name;
-use slean_base::part::Part;
 use slean_base::toolchain::Toolchain;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::fileenv::{FileEnv, ModuleInfo};
+use crate::fileenv::{FileEnv, ModuleInfo, code_identity};
 use crate::interp::Env;
 use crate::jit::JitEnv;
 use crate::name::{IrPhases, Name};
@@ -50,7 +49,7 @@ pub fn undefined_symbols(path: &Path) -> Result<Vec<String>, String> {
 }
 
 /// The modules a plugin's code comes from, read from the module initializers it calls
-/// (`initialize_<module>`, each `_` a `.`), where the search path has them: as files, or held in a
+/// (`initialize_<module>`), where the search path has them: as files, or held in a
 /// directory's package pack (a release's Lean core, spec 017 FR56). One that calls another
 /// library's gets any of Lean's modules through it, which nothing in it names: all of them then.
 fn imported_modules(undefined: &[String], search_path: &[PathBuf]) -> Vec<Name> {
@@ -153,7 +152,7 @@ pub fn defined_twice<'a>(
     for (s, f) in own {
         if let Some(d) = JitEnv::signature(&env, &f)
             && d.ext().is_none()
-            && !crate::jit::aot::is_closed_term(&f)
+            && !JitEnv::is_closed_term(&env, &f)
             && symbol(&env, &f) == *s
             && let Some(m) = env.declared_by(&f)
         {
@@ -467,43 +466,17 @@ fn build_for(
     Ok(Some((lib, name)))
 }
 
-/// What tells a module's file `file` from any other: the BLAKE3 hash of its bytes, or, for one that is in
-/// a pack and no file, `pk` and what tells the pack from any other.
-fn file_identity(file: &Path) -> Result<String, String> {
-    let held = |e| {
-        let pack = slean_pack::adapter::held_part_identity(file);
-        pack.map(|id| format!("pk{id}"))
-            .ok_or_else(|| format!("{}: {e}", file.display()))
-    };
-    let bytes = std::fs::read(file);
-    bytes.map_or_else(held, |b| {
-        Ok(slean_base::hash::hex(&slean_base::hash::digest(&b)))
-    })
-}
-
 /// What the IR a shim is compiled from is, for its name: the identity of the pack that holds the
 /// toolchain's modules (it changes with any of them), or, in a toolchain of loose files, the hash of
 /// the IR of every module `roots` import, directly or not. Without it, a shim compiled from one
 /// version of a module served the next.
 fn ir_identity(roots: &[Name], search_path: &[PathBuf]) -> Result<String, String> {
-    let of = |m: &Name, part: Part| {
-        let files = search_path
-            .iter()
-            .map(|d| crate::load::module_file(d, m, part));
-        files.map(|p| file_identity(&p)).find(Result::is_ok)
-    };
-    let ir = |m: &Name| {
-        of(m, Part::Ir)
-            .or_else(|| of(m, Part::Olean))
-            .unwrap_or_else(|| Err(format!("{m}: no IR on {search_path:?}")))
-    };
-    let mut hashes = roots.iter().map(&ir).collect::<Result<Vec<_>, _>>()?;
+    let of = |m: &Name| code_identity(m, search_path);
+    let mut hashes = roots.iter().map(of).collect::<Result<Vec<_>, _>>()?;
     if hashes.iter().any(|h| !h.starts_with("pk")) {
         let env = FileEnv::open_modules(roots, search_path)?;
         for (m, _, _) in env.module_headers() {
-            // (its signatures are a file of their own, read too)
-            let sig = of(m, Part::IrSig).transpose()?.unwrap_or_default();
-            hashes.push(format!("{m} {} {sig}", ir(m)?));
+            hashes.push(format!("{m} {}", of(m)?));
         }
     }
     Ok(hashes.join("\n"))
@@ -621,7 +594,7 @@ fn constants_by_module(
     for d in decls {
         let is_constant = (env.body(d))
             .is_some_and(|decl| matches!(&*decl, Decl::Fdecl { .. }) && decl.params().is_empty());
-        if !is_constant || crate::jit::aot::is_closed_term(d) {
+        if !is_constant || JitEnv::is_closed_term(env, d) {
             continue;
         }
         let Some((module, meta)) = env.declaring_module(d)? else {
@@ -832,7 +805,9 @@ mod tests {
         std::fs::create_dir_all(dir.join("Lake/Util")).unwrap();
         std::fs::create_dir_all(dir.join("My_Mod")).unwrap();
         for m in ["Init", "Std", "Lean", "Lake/Util/NativeLib", "My_Mod/1"] {
-            std::fs::write(dir.join(format!("{m}.ir")), b"").unwrap();
+            for part in ["olean", "ir"] {
+                std::fs::write(dir.join(format!("{m}.{part}")), b"").unwrap();
+            }
         }
         let of = |undefined: &[&str]| -> Vec<String> {
             let undefined: Vec<String> = undefined.iter().map(|s| s.to_string()).collect();

@@ -158,11 +158,11 @@ fn goal_pp_enode_decl_value(m: &mut MetaM<'_>, goal: &Goal, e: &Expr) -> Res<Mes
 }
 
 fn grind_debug(m: &mut MetaM<'_>) -> bool {
-    let (name, default) = crate::core::rt::imports::bool_option(
-        crate::lean_globals::lean::meta::tactic::grind::types::DEBUG.get(),
-    );
     let opts = m.inner().ctx().to_cold().options().clone();
-    crate::core::rt::options::get_bool(&opts, &name, default)
+    crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::meta::tactic::grind::types::DEBUG.get(),
+    )
 }
 
 /// `Goal.ppENodeDecl goal e` (private): `#n := value`, its root, flags and target.

@@ -99,7 +99,10 @@ pub fn coe_tsyntax_1_lam_0(stx: &lean_obj::Obj) -> lean_obj::Obj {
 /// quotation pattern: a `Term.paren` node of three arguments).
 pub fn drop_parens(stx: Syntax) -> Syntax {
     use lean_types::init::prelude::SyntaxView;
-    let paren = lean_name!("Lean.Parser.Term.paren");
+    // (Every term's syntax comes here.)
+    names! {
+        PAREN = "Lean.Parser.Term.paren";
+    }
     let mut s = stx;
     loop {
         let inner = match s.view() {
@@ -107,7 +110,7 @@ pub fn drop_parens(stx: Syntax) -> Syntax {
                 if args.len() == 3
                     && slean_init::core_data::init::prelude::syntax_is_of_kind(
                         s.clone(),
-                        &paren,
+                        PAREN.get(),
                     ) =>
             {
                 args.get(1).expect("three arguments").clone()

@@ -1287,15 +1287,6 @@ pub fn is_nanoda_kernel(kernel_name: LString) -> bool {
     kernel_name.as_str().contains("noda")
 }
 
-/// The JSON number of a natural number.
-fn json_nat(n: u64) -> lean_types::lean::data::json::basic::Json {
-    use lean_types::lean::data::json::basic::{Json, JsonApi, JsonNumber, JsonNumberApi};
-    Json::num(JsonNumber::mk(
-        lean_obj::Int::from_i64(n as i64),
-        lean_obj::Nat::from_u64(0),
-    ))
-}
-
 /// `Lake.Check.runExternalKernel kernelName kernelCommand solutionPath`: the kernel run in the
 /// sandbox on the solution (with a nanoda-like configuration file), its verdict recorded as the
 /// step `kernel kernelName`; why it rejected it.
@@ -1307,39 +1298,23 @@ pub fn run_external_kernel(
     ctx: &Obj,
     st: &Obj,
 ) -> Result<LOption<LString>, IoError> {
-    use lean_types::lean::data::json::basic::{Json, JsonApi};
+    use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+    use slean_lean::data::data::json::{compress, jarr, jnat, jobj, jstr};
     let name = kernel_name.as_str().to_string();
     progress_str(&format!("Running {name} kernel on solution"), ctx)?;
     with_temp_file(|config_handle, config_path| {
         let legal = names(ctx, ctx_field::LEGAL_AXIOMS);
-        let axioms: Vec<Json> = legal
-            .iter()
-            .map(|n| Json::str(LString::new(&name_str(n))))
-            .collect();
+        let axioms: Vec<Json> = legal.iter().map(|n| jstr(&name_str(n))).collect();
         let solution = solution_path.to_string().clone();
-        let fields: Vec<Prod<LString, Json>> = vec![
-            Prod::new(LString::new("use_stdin"), Json::bool(false)),
-            Prod::new(
-                LString::new("export_file_path"),
-                Json::str(solution.clone()),
-            ),
-            Prod::new(
-                LString::new("permitted_axioms"),
-                Json::arr(LArray::from_vec(axioms)),
-            ),
-            Prod::new(
-                LString::new("unpermitted_axiom_hard_error"),
-                Json::bool(false),
-            ),
-            Prod::new(LString::new("num_threads"), json_nat(4)),
-            Prod::new(LString::new("nat_extension"), Json::bool(true)),
-            Prod::new(LString::new("string_extension"), Json::bool(true)),
-        ];
-        let obj = {
-            use lean_types::containers::ListApi;
-            slean_lean::data::data::json::mk_obj(&lean_types::List::from_vec(fields))
-        };
-        let text = slean_lean::data::data::json::compress(obj);
+        let text = compress(jobj(vec![
+            ("use_stdin", Json::bool(false)),
+            ("export_file_path", Json::str(solution.clone())),
+            ("permitted_axioms", jarr(axioms)),
+            ("unpermitted_axiom_hard_error", Json::bool(false)),
+            ("num_threads", jnat(lean_obj::Nat::small(4))),
+            ("nat_extension", Json::bool(true)),
+            ("string_extension", Json::bool(true)),
+        ]));
         lean_types::externs::init::system::io::put_str(config_handle, &text)?;
         lean_types::externs::init::system::io::flush(config_handle)?;
         let cmd: Vec<String> = kernel_command

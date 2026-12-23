@@ -9,15 +9,12 @@ use lean_types::lean::declaration::{
 use lean_types::lean::expr::BinderInfo;
 use lean_types::prelude::*;
 use slean_base::names::NameLit;
-
-fn str_json(s: &str) -> Json {
-    Json::str(LString::new(s))
-}
+use slean_lean::data::data::json::{jnat, jobj, jstr};
 
 /// `BinderInfo.toJson`.
 #[lean_obj::lean_export("_private.LeanExport.Basic.0.Lean.BinderInfo.toJson", boxed, repr(x0 = u8))]
 pub fn binder_info_to_json(bi: BinderInfo) -> Json {
-    str_json(match bi {
+    jstr(match bi {
         BinderInfo::Default => "default",
         BinderInfo::Implicit => "implicit",
         BinderInfo::StrictImplicit => "strictImplicit",
@@ -29,15 +26,10 @@ pub fn binder_info_to_json(bi: BinderInfo) -> Json {
 #[lean_obj::lean_export("_private.LeanExport.Basic.0.Lean.ReducibilityHints.toJson", boxed)]
 pub fn reducibility_hints_to_json(h: &ReducibilityHints) -> Json {
     match h.view() {
-        ReducibilityHintsView::Opaque => str_json("opaque"),
-        ReducibilityHintsView::Abbrev => str_json("abbrev"),
+        ReducibilityHintsView::Opaque => jstr("opaque"),
+        ReducibilityHintsView::Abbrev => jstr("abbrev"),
         ReducibilityHintsView::Regular { a0 } => {
-            let n = Json::num(slean_lean::data::data::json::from_nat(Nat::from_u64(
-                a0 as u64,
-            )));
-            let field = lean_types::Prod::new(LString::new("regular"), n);
-            let fields = lean_types::List::cons(field, lean_types::List::nil());
-            slean_lean::data::data::json::mk_obj(&fields)
+            jobj(vec![("regular", jnat(Nat::from_u64(a0 as u64)))])
         }
         ReducibilityHintsView::_Phantom(..) => unreachable!(),
     }
@@ -69,7 +61,7 @@ impl NumField {
 /// `QuotKind.toJson`.
 #[lean_obj::lean_export("_private.LeanExport.Basic.0.Lean.QuotKind.toJson", boxed, repr(x0 = u8))]
 pub fn quot_kind_to_json(k: QuotKind) -> Json {
-    str_json(match k {
+    jstr(match k {
         QuotKind::Type => "type",
         QuotKind::Ctor => "ctor",
         QuotKind::Lift => "lift",
@@ -80,7 +72,7 @@ pub fn quot_kind_to_json(k: QuotKind) -> Json {
 /// `DefinitionSafety.toJson`.
 #[lean_obj::lean_export("_private.LeanExport.Basic.0.Lean.DefinitionSafety.toJson", boxed, repr(x0 = u8))]
 pub fn definition_safety_to_json(s: DefinitionSafety) -> Json {
-    str_json(match s {
+    jstr(match s {
         DefinitionSafety::Unsafe => "unsafe",
         DefinitionSafety::Safe => "safe",
         DefinitionSafety::Partial => "partial",
@@ -201,27 +193,12 @@ lean_obj::global! {
     pub static INST_TO_STRING_STRING: lean_obj::Obj = "l_instToStringString";
 }
 
-pub(crate) fn nat_json(n: Nat) -> Json {
-    Json::num(slean_lean::data::data::json::from_nat(n))
-}
-
-/// `Json.mkObj fields`.
-pub(crate) fn mk_obj(fields: Vec<(&str, Json)>) -> Json {
-    let list = fields
-        .into_iter()
-        .rev()
-        .fold(lean_types::List::nil(), |l, (k, v)| {
-            lean_types::List::cons(lean_types::Prod::new(LString::new(k), v), l)
-        });
-    slean_lean::data::data::json::mk_obj(&list)
-}
-
 /// `IO.println (j.setObjVal! namespaced idx).compress`.
 fn print_entry(j: Json, namespaced: &str, idx: &Nat) -> Result<(), IoError> {
     let j = slean_lean::data::data::json::set_obj_val_bang(
         j,
         LString::new(namespaced),
-        nat_json(idx.clone()),
+        jnat(idx.clone()),
     );
     let line = slean_lean::data::data::json::compress(j);
     let inst = lean_types::init::data::to_string::basic::ToString::from_obj(
@@ -609,7 +586,7 @@ pub(crate) fn dump_names_go<'n>(
 
 pub(crate) fn nats_json(idxs: Vec<Nat>) -> Json {
     Json::arr(lean_obj::LArray::from_vec(
-        idxs.into_iter().map(nat_json).collect(),
+        idxs.into_iter().map(jnat).collect(),
     ))
 }
 
@@ -741,8 +718,8 @@ pub fn kv_map_to_json(kvs: lean_types::lean::data::kv_map::KVMap) -> Json {
     module = "LeanExport.Basic"
 )]
 pub fn export_metadata() -> Json {
-    let s = |x: &str| Json::str(LString::new(x));
-    let lean_meta = mk_obj(vec![
+    let s = jstr;
+    let lean_meta = jobj(vec![
         (
             "version",
             Json::str(
@@ -760,11 +737,11 @@ pub fn export_metadata() -> Json {
             ),
         ),
     ]);
-    let exporter_meta = mk_obj(vec![("name", s("lean4export")), ("version", s("3.1.0"))]);
-    let format_meta = mk_obj(vec![("version", s("3.1.0"))]);
-    mk_obj(vec![(
+    let exporter_meta = jobj(vec![("name", s("lean4export")), ("version", s("3.1.0"))]);
+    let format_meta = jobj(vec![("version", s("3.1.0"))]);
+    jobj(vec![(
         "meta",
-        mk_obj(vec![
+        jobj(vec![
             ("exporter", exporter_meta),
             ("lean", lean_meta),
             ("format", format_meta),

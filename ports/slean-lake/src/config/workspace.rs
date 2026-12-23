@@ -238,8 +238,8 @@ pub fn find_package_by_name_q(name: Name, ws: Obj) -> LOption<Obj> {
 }
 
 /// The packages' directories, each package's prepended (so the last package comes first).
-fn fold_prepend(ws: &Obj, dir: impl Fn(Obj) -> FilePath) -> List<FilePath> {
-    let mut v: Vec<FilePath> = packages(ws).iter().map(|p| dir(p.clone())).collect();
+fn fold_prepend(packages: &LArray<Obj>, dir: impl Fn(Obj) -> FilePath) -> List<FilePath> {
+    let mut v: Vec<FilePath> = packages.iter().map(|p| dir(p.clone())).collect();
     v.reverse();
     List::from_vec(v)
 }
@@ -247,13 +247,18 @@ fn fold_prepend(ws: &Obj, dir: impl Fn(Obj) -> FilePath) -> List<FilePath> {
 /// `Lake.Workspace.binPath`.
 #[lean_obj::lean_export("Lake.Workspace.binPath", boxed)]
 pub fn bin_path(ws: &Obj) -> List<FilePath> {
-    fold_prepend(ws, crate::config::package::bin_dir)
+    fold_prepend(packages(ws), crate::config::package::bin_dir)
 }
 
 /// `Lake.Workspace.leanPath`.
 #[lean_obj::lean_export("Lake.Workspace.leanPath", boxed)]
 pub fn lean_path(ws: &Obj) -> List<FilePath> {
-    fold_prepend(ws, crate::config::package::lean_lib_dir)
+    lean_path_of(packages(ws))
+}
+
+/// [`lean_path`] of a workspace with these packages.
+pub(crate) fn lean_path_of(packages: &LArray<Obj>) -> List<FilePath> {
+    fold_prepend(packages, crate::config::package::lean_lib_dir)
 }
 
 /// `Lake.Workspace.sharedLibPath`: each package's shared library directory, in order.

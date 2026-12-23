@@ -33,17 +33,20 @@
 mod check;
 mod dimacs;
 pub mod format;
-mod limbs;
 pub mod model;
+mod numbers;
 mod parse;
+mod print;
 mod problem;
 pub mod random;
 #[cfg(test)]
 mod tests;
-pub mod trim;
+mod trim;
 
 pub use check::{Checker, Verdict, check};
-pub use dimacs::{Atom, DimacsWriter};
-pub use parse::{Reject, Sink, parse};
-pub use problem::{Held, Int, Nat, Problem, Signs, Unsupported};
-pub use trim::{Cert, IdProof, cert_of_lrat};
+pub use dimacs::DimacsWriter;
+pub use numbers::{Int, Nat, Numbers};
+pub use parse::{Groups, Reject, Sink, Step, parse};
+pub use print::{Binary, Text};
+pub use problem::{Held, Problem, Signs, Unsupported};
+pub use trim::Proof;

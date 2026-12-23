@@ -43,7 +43,6 @@ names! {
     K_CONFIG_ITEM = "Lean.Parser.Tactic.configItem";
     K_VAL_CONFIG_ITEM = "Lean.Parser.Tactic.valConfigItem";
     EMATCH = "ematch";
-    DROP_PARAMS = "grind.debug.dropParams";
 }
 
 fn k_grind_ns(s: &str) -> Name {
@@ -391,7 +390,10 @@ pub fn mk_grind_only_tactics(
         return Ok(LArray::new());
     }
     let opts = crate::env::core_m_ops::checked_options(m.ctx());
-    let params = if crate::core::rt::options::get_bool(&opts, DROP_PARAMS.get(), false) {
+    let params = if crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::meta::tactic::grind::types::DROP_PARAMS.get(),
+    ) {
         Vec::new()
     } else {
         params

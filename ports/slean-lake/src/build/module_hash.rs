@@ -3,8 +3,9 @@
 //! (the artifact cache named a module's file by its public part, and gave back another version of
 //! it whose private part differed). Made here alone, from Lake's hashes.
 
-use serde_json::Value;
+use lean_types::lean::data::json::basic::{Json, JsonView};
 use slean_base::part::Part;
+use slean_lean::data::data::json::{as_text, field};
 
 /// Lake's hash of one part of a module (`.olean`, `.olean.server`, `.olean.private`, `.ir.sig`,
 /// `.ir`) or of its `.ilean`. Two versions of a module may share it: what stands for the module is
@@ -24,10 +25,21 @@ impl PartHash {
     }
 
     /// The part an outputs record names: `<hash>.<extension>`.
-    pub fn of_record(v: &Value) -> Option<(Self, Part)> {
-        let (hash, part) = Part::split(v.as_str()?)?;
+    fn of_record(v: &Json) -> Option<(Part, Self)> {
+        let (hash, part) = Part::split(as_text(v)?)?;
         let hash = crate::build::trace::of_hex_opt(hash.as_bytes())?;
-        Some((Self(hash), part))
+        Some((part, Self(hash)))
+    }
+
+    /// The parts that Lake recorded among a module's `outputs`: its data (`o`), and what stands under `others`.
+    pub fn of_outputs(outputs: &Json, others: &[&str]) -> Option<Vec<(Part, Self)>> {
+        let data = field(outputs, "o")?;
+        let JsonView::Arr { elems } = data.view() else {
+            return None;
+        };
+        let others = others.iter().filter_map(|k| field(outputs, k));
+        let all = elems.iter().cloned().chain(others);
+        all.map(|v| Self::of_record(&v)).collect()
     }
 }
 
@@ -50,17 +62,15 @@ impl ModuleHash {
     /// The module whose build Lake recorded as `outputs` (`ModuleOutputDescrs`: `m`, `o`, `rs`,
     /// `r`, `i`); `None` unless the record lists the `.olean`, the `.ilean` and, for a module of the
     /// module system, the `.olean.server` and `.olean.private`.
-    pub fn of_outputs(outputs: &Value) -> Option<Self> {
-        let oleans = outputs.get("o")?.as_array()?;
-        let others = ["rs", "r", "i"].iter().filter_map(|k| outputs.get(*k));
+    pub fn of_outputs(outputs: &Json) -> Option<Self> {
         let mut parts = [None; 6];
-        for v in oleans.iter().chain(others) {
-            let (hash, part) = PartHash::of_record(v)?;
+        for (part, hash) in PartHash::of_outputs(outputs, &["rs", "r", "i"])? {
             parts[Self::PARTS.iter().position(|p| *p == part)?] = Some(hash);
         }
-        let is_module = outputs
-            .get("m")
-            .map_or(oleans.len() > 1, |m| *m == Value::Bool(true));
+        let is_module = match field(outputs, "m") {
+            Some(m) => matches!(m.view(), JsonView::Bool { b: true }),
+            None => parts[1].is_some() || parts[2].is_some(),
+        };
         let all = parts[0].is_some()
             && parts[5].is_some()
             && (!is_module || (parts[1].is_some() && parts[2].is_some()));
@@ -86,8 +96,9 @@ impl std::fmt::Display for ModuleHash {
 mod tests {
     use super::*;
 
-    fn hash(n: u64, ext: &str) -> Value {
-        serde_json::json!(format!("{n:016x}.{ext}"))
+    /// The hash of the module that Lake recorded as `outputs`.
+    fn of(outputs: &str) -> Option<ModuleHash> {
+        ModuleHash::of_outputs(&crate::build::common::json_of(outputs)?)
     }
 
     /// spec 031 FR60: a module's hash is every part's and its `.ilean`'s: a version that differs in
@@ -95,38 +106,38 @@ mod tests {
     /// another, and so does one that lacks a part.
     #[test]
     fn a_modules_hash_is_of_all_its_parts() {
-        let record = |p: [u64; 6]| {
-            serde_json::json!({
-                "m": true,
-                "o": [hash(p[0], "olean"), hash(p[1], "olean.server"), hash(p[2], "olean.private")],
-                "rs": hash(p[3], "ir.sig"),
-                "r": hash(p[4], "ir"),
-                "i": hash(p[5], "ilean"),
-                "c": hash(7, "c"),
-            })
+        let record = |p: [u64; 6], ir: bool| {
+            let [olean, server, private, sig, ir_, ilean] = p.map(|h| format!("{h:016x}"));
+            let ir = match ir {
+                true => format!(r#""rs":"{sig}.ir.sig","r":"{ir_}.ir","#),
+                false => String::new(),
+            };
+            format!(
+                r#"{{"m":true,"o":["{olean}.olean","{server}.olean.server","{private}.olean.private"],{ir}"i":"{ilean}.ilean","c":"0000000000000007.c"}}"#
+            )
         };
         let base = [0x0546_9c2b_3dd9_b5fc, 2, 3, 4, 5, 6];
-        let of = |p| ModuleHash::of_outputs(&record(p)).unwrap();
+        let whole = |p| of(&record(p, true)).unwrap();
         assert_eq!(
-            of(base).to_string(),
+            whole(base).to_string(),
             "05469c2b3dd9b5fc-0000000000000002-0000000000000003-0000000000000004-\
              0000000000000005-0000000000000006"
         );
         for i in 0..base.len() {
             let mut other = base;
             other[i] = 9;
-            assert_ne!(of(other), of(base), "part {i}");
-            assert_ne!(of(other).to_string(), of(base).to_string(), "part {i}");
+            assert_ne!(whole(other), whole(base), "part {i}");
+            assert_ne!(
+                whole(other).to_string(),
+                whole(base).to_string(),
+                "part {i}"
+            );
         }
-        let mut no_code = record(base);
-        for k in ["rs", "r"] {
-            no_code.as_object_mut().unwrap().remove(k);
-        }
-        assert_ne!(ModuleHash::of_outputs(&no_code).unwrap(), of(base));
+        assert_ne!(of(&record(base, false)).unwrap(), whole(base));
         // A module outside the module system: one `.olean`.
-        let plain = serde_json::json!({"m": false, "o": [hash(1, "olean")], "i": hash(6, "ilean")});
+        let plain = r#"{"m":false,"o":["0000000000000001.olean"],"i":"0000000000000006.ilean"}"#;
         assert_eq!(
-            ModuleHash::of_outputs(&plain).unwrap().to_string(),
+            of(plain).unwrap().to_string(),
             "0000000000000001-0-0-0-0-0000000000000006"
         );
     }
@@ -135,14 +146,14 @@ mod tests {
     #[test]
     fn a_modules_hash_needs_all_its_parts() {
         for v in [
-            serde_json::json!({"m": false, "o": [hash(1, "olean")]}),
-            serde_json::json!({"m": false, "o": [], "i": hash(6, "ilean")}),
-            serde_json::json!({"m": true, "o": [hash(1, "olean")], "i": hash(6, "ilean")}),
-            serde_json::json!({"o": [hash(1, "olean"), hash(2, "olean.server")], "i": hash(6, "ilean")}),
-            serde_json::json!({"m": false, "o": ["../x.olean"], "i": hash(6, "ilean")}),
-            hash(1, "ltar"),
+            r#"{"m":false,"o":["0000000000000001.olean"]}"#,
+            r#"{"m":false,"o":[],"i":"0000000000000006.ilean"}"#,
+            r#"{"m":true,"o":["0000000000000001.olean"],"i":"0000000000000006.ilean"}"#,
+            r#"{"o":["0000000000000001.olean","0000000000000002.olean.server"],"i":"0000000000000006.ilean"}"#,
+            r#"{"m":false,"o":["../x.olean"],"i":"0000000000000006.ilean"}"#,
+            r#""0000000000000001.ltar""#,
         ] {
-            assert_eq!(ModuleHash::of_outputs(&v), None, "{v}");
+            assert_eq!(of(v), None, "{v}");
         }
     }
 }

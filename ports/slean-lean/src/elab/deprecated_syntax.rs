@@ -420,7 +420,8 @@ pub fn entry_text_suffix(entry: SyntaxDeprecationEntry) -> MessageData {
 /// `Linter.getLinterValue linter.deprecated.syntax (← Linter.getLinterOptions)`.
 fn syntax_linter_on(c: &mut CoreM<'_>) -> bool {
     let lo = crate::core::rt::log::get_linter_options(c);
-    crate::elab::linter::init::get_linter_value(&lean_name!("linter.deprecated.syntax"), true, &lo)
+    let option = &crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX;
+    crate::elab::linter::init::get_linter_value(option.get(), &lo)
 }
 
 /// `Linter.logLint Linter.linter.deprecated.syntax stx msg`.

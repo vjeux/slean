@@ -127,16 +127,6 @@ pub fn max_rec_depth_error_message() -> LString {
         .clone()
 }
 
-/// A `Lean.Option Bool`'s name and default (`defValue` is boxed: `Lean.Option` is polymorphic).
-pub fn bool_option(o: &lean_types::lean::data::options::Option<Boxed<bool>>) -> (Name, bool) {
-    (o.name().clone(), o.def_value().get())
-}
-
-/// `Lean.Options.getBool opts name default`.
-pub fn options_get_bool(opts: &Options, name: &Name, default: bool) -> bool {
-    crate::data::data::options::get_bool(opts, name, default)
-}
-
 /// `Lean.Options.find? opts name`.
 pub fn options_find(opts: &Options, name: &Name) -> lean_types::Option<DataValue> {
     crate::data::data::options::find_q(opts, name)

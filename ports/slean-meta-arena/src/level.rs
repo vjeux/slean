@@ -4,7 +4,7 @@
 //! metavariable (`solveSelfMax`, `decLevel?` of one) or postpone a constraint declines.
 
 use crate::Checker;
-use crate::R;
+use crate::error::{R, Throw, throw};
 use crate::{
     ArenaCtx, Config, Flags, MCtx, ProjInfo, ProjMode, ReduceCtx, Transparency, inst_level,
 };
@@ -98,6 +98,21 @@ fn is_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
     matches!(chk.st.level_view(l), LevelView::MVar(_))
 }
 
+/// `LMVarId.getLevel l`: its depth. It throws for one that the metavariable context doesn't declare.
+fn depth<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> R<u32> {
+    crate::ensure_level_mvar(chk, l);
+    match (chk.ctx.mctx().level_depth(l), chk.st.level_view(l)) {
+        (Some(depth), _) => Ok(depth),
+        (None, LevelView::MVar(n)) => throw(chk, Throw::UndeclaredLevel(n)),
+        _ => unreachable!("a universe metavariable"),
+    }
+}
+
+/// `LMVarId.isReadOnly l`.
+fn is_read_only<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> R<bool> {
+    Ok(depth(chk, l)? < chk.ctx.mctx().level_assign_depth)
+}
+
 /// `hasAssignableLevelMVar l`
 pub(crate) fn has_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
     if !chk.st.level(l).has_mvar() {
@@ -106,7 +121,12 @@ pub(crate) fn has_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) 
     match chk.st.level_view(l) {
         LevelView::MVar(_) => {
             crate::ensure_level_mvar(chk, l);
-            chk.ctx.mctx().level_assignable(l)
+            // `isLevelMVarAssignable`
+            let depth = match chk.ctx.mctx().level_depth(l) {
+                Some(depth) => depth,
+                None => C::undeclared_level(chk, l),
+            };
+            depth >= chk.ctx.mctx().level_assign_depth
         }
         LevelView::Succ(a) => has_assignable(chk, a),
         LevelView::Max(a, b) | LevelView::IMax(a, b) => {
@@ -130,8 +150,7 @@ fn dec_level_aux<C: ArenaCtx>(
         LevelView::Zero | LevelView::Param(_) => Ok(None),
         LevelView::Succ(a) => Ok(Some(a)),
         LevelView::MVar(_) => {
-            crate::ensure_level_mvar(chk, v);
-            if !can_assign_mvars || !chk.ctx.mctx().level_assignable(v) {
+            if is_read_only(chk, v)? || !can_assign_mvars {
                 return Ok(None);
             }
             let u = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
@@ -405,23 +424,20 @@ fn solve<C: ArenaCtx>(
 ) -> R<LB> {
     match (chk.st.level_view(u), chk.st.level_view(v)) {
         (LevelView::MVar(_), _) => {
-            crate::ensure_level_mvar(chk, u);
-            if chk.ctx.mctx().level_read_only(u) {
+            if is_read_only(chk, u)? {
                 return Ok(LB::Undef);
             }
-            if is_mvar(chk, v) {
-                crate::ensure_level_mvar(chk, v);
-                if chk.ctx.mctx().level_depth(v) > chk.ctx.mctx().level_depth(u) {
-                    if let Some(tr) = trace {
-                        tr.push(LevelTraceEvent::Step {
-                            prefix: "",
-                            lhs: v,
-                            rhs: u,
-                        });
-                    }
-                    chk.ctx.mctx_mut().assign_level(v, u);
-                    return Ok(LB::True);
+            // `isMVarWithGreaterDepth`
+            if is_mvar(chk, v) && depth(chk, v)? > depth(chk, u)? {
+                if let Some(tr) = trace {
+                    tr.push(LevelTraceEvent::Step {
+                        prefix: "",
+                        lhs: v,
+                        rhs: u,
+                    });
                 }
+                chk.ctx.mctx_mut().assign_level(v, u);
+                return Ok(LB::True);
             }
             if !occurs(chk, u, v) {
                 if let Some(tr) = trace {
@@ -479,7 +495,7 @@ fn solve<C: ArenaCtx>(
             }
         }
         _ => {
-            if chk.ctx.config().univ_approx() {
+            if chk.ctx.config().univ_approx.read(&*chk.ctx) {
                 if try_approx_self_max(chk, u, v, trace.as_deref_mut())
                     || try_approx_max_max(chk, u, v, trace)
                 {
@@ -581,13 +597,23 @@ pub struct LevelOnlyCtx {
     /// Metavariable context for the standalone level check.
     pub mctx: MCtx,
     cfg: Config,
+    /// The universe metavariables at which Lean's `mctx.getLevelDecl` panics, for the caller to report.
+    pub undeclared: Vec<LevelId>,
 }
 
 impl ReduceCtx for LevelOnlyCtx {
     const META_LEVELS: bool = true;
+
+    fn rules(&self) -> crate::Rules {
+        crate::Rules::of(&self.cfg)
+    }
 }
 
 impl ArenaCtx for LevelOnlyCtx {
+    fn undeclared_level(chk: &mut Checker<'_, Self>, l: LevelId) -> u32 {
+        chk.ctx.undeclared.push(l);
+        0
+    }
     fn mctx(&self) -> &MCtx {
         &self.mctx
     }
@@ -667,8 +693,9 @@ pub fn new_level_checker<'a>(
     Checker::with_ctx_on(
         st,
         env,
-        LevelOnlyCtx {
+        Box::new(LevelOnlyCtx {
             mctx: MCtx::default(),
+            undeclared: Vec::new(),
             cfg: Config {
                 transparency: Transparency::Default,
                 beta: true,
@@ -691,12 +718,12 @@ pub fn new_level_checker<'a>(
                 config_univ_approx: univ_approx,
                 can_unfold_at_matcher: false,
                 string_lit_to_ctor: true,
-                in_type_class_resolution: false,
-                univ_approx,
-                synth_pending_depth: 0,
-                max_synth_pending_depth: 2,
+                in_type_class_resolution: false.into(),
+                univ_approx: univ_approx.into(),
+                synth_pending_depth: 0.into(),
+                max_synth_pending_depth: 2.into(),
             },
-        },
+        }),
         seed,
     )
 }
@@ -740,9 +767,9 @@ pub(crate) fn process_postponed<C: ArenaCtx>(
         if n2 < n {
             continue;
         }
-        if !may_postpone && chk.ctx.config().config_univ_approx && !chk.ctx.config().univ_approx {
-            let mut cfg = chk.ctx.config();
-            cfg.univ_approx = true;
+        let mut cfg = chk.ctx.config();
+        if !may_postpone && cfg.config_univ_approx && !cfg.univ_approx.read(&*chk.ctx) {
+            cfg.univ_approx = true.into();
             return C::with_config(chk, cfg, |chk| process_postponed(chk, may_postpone));
         }
         return Ok(may_postpone);
@@ -897,6 +924,10 @@ mod tests {
 
     impl ReduceCtx for StubCtx {
         const META_LEVELS: bool = true;
+
+        fn rules(&self) -> crate::Rules {
+            crate::Rules::default()
+        }
     }
 
     impl ArenaCtx for StubCtx {
@@ -929,10 +960,10 @@ mod tests {
                 config_univ_approx: true,
                 can_unfold_at_matcher: false,
                 string_lit_to_ctor: true,
-                in_type_class_resolution: false,
-                univ_approx: false,
-                synth_pending_depth: 0,
-                max_synth_pending_depth: 2,
+                in_type_class_resolution: false.into(),
+                univ_approx: false.into(),
+                synth_pending_depth: 0.into(),
+                max_synth_pending_depth: 2.into(),
             }
         }
         fn with_config<'c, T>(
@@ -1017,11 +1048,11 @@ mod tests {
             vec![
                 LMVarDecl {
                     level: lu,
-                    depth: 0,
+                    depth: Some(0),
                 },
                 LMVarDecl {
                     level: lv,
-                    depth: 0,
+                    depth: Some(0),
                 },
             ],
             [],
@@ -1068,11 +1099,11 @@ mod tests {
             vec![
                 LMVarDecl {
                     level: lu,
-                    depth: 0,
+                    depth: Some(0),
                 },
                 LMVarDecl {
                     level: lv,
-                    depth: 0,
+                    depth: Some(0),
                 },
             ],
             [],
@@ -1133,11 +1164,11 @@ mod tests {
             vec![
                 LMVarDecl {
                     level: lu,
-                    depth: 0,
+                    depth: Some(0),
                 },
                 LMVarDecl {
                     level: lv,
-                    depth: 0,
+                    depth: Some(0),
                 },
             ],
             std::iter::empty(),

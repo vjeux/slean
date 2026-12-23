@@ -38,27 +38,27 @@ type Assignment = PersistentHashMap<MVarId, Expr>;
 
 /// `getLinterUnusedVariables o`: `linter.unusedVariables` (default `true`).
 pub fn get_linter_unused_variables(o: &LinterOptions) -> bool {
-    crate::elab::linter::init::get_linter_value(&name(&["linter", "unusedVariables"]), true, o)
+    crate::elab::linter::init::get_linter_value(
+        crate::lean_globals::lean::linter::unused_variables::LINTER_UNUSED_VARIABLES.get(),
+        o,
+    )
 }
 
 /// `getLinterUnusedVariablesFunArgs o`.
 pub fn get_linter_unused_variables_fun_args(o: &LinterOptions) -> bool {
     let def = get_linter_unused_variables(o);
-    crate::elab::linter::init::get_bool(
-        o.to_options(),
-        &name(&["linter", "unusedVariables", "funArgs"]),
-        def,
-    )
+    let opt =
+        crate::lean_globals::lean::linter::unused_variables::LINTER_UNUSED_VARIABLES_FUN_ARGS.get();
+    crate::data::data::options::get_q(o.to_options(), opt).unwrap_or(def)
 }
 
 /// `getLinterUnusedVariablesPatternVars o`.
 pub fn get_linter_unused_variables_pattern_vars(o: &LinterOptions) -> bool {
     let def = get_linter_unused_variables(o);
-    crate::elab::linter::init::get_bool(
-        o.to_options(),
-        &name(&["linter", "unusedVariables", "patternVars"]),
-        def,
-    )
+    let opt =
+        crate::lean_globals::lean::linter::unused_variables::LINTER_UNUSED_VARIABLES_PATTERN_VARS
+            .get();
+    crate::data::data::options::get_q(o.to_options(), opt).unwrap_or(def)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -120,7 +120,6 @@ pub fn has_sorry(stx: &Syntax) -> bool {
 struct Cx {
     cmd_stx_range: Range,
     linter_sets: Obj,
-    analyze_tactics: Name,
     decl_id: Name,
 }
 
@@ -358,7 +357,7 @@ fn pre_node(
     let options: &Options = ci.to_command_context_info().options();
     match info.view() {
         InfoView::OfCustomInfo { .. } => {
-            if !crate::elab::linter::init::get_bool(options, &cx.analyze_tactics, false) {
+            if !crate::data::data::options::get(options, crate::lean_globals::lean::linter::unused_variables::LINTER_UNUSED_VARIABLES_ANALYZE_TACTICS.get()) {
                 // `getBodyInfo?` (slean-elab's port: `BodyInfo`, one field, is its `value?`).
                 if let Some(body) = crate::elab::term::term_elab_m::get_body_info_q(info).get() {
                     if let Some(value) = body.get() {
@@ -502,7 +501,6 @@ pub fn collect_references(
     let cx = Cx {
         cmd_stx_range,
         linter_sets,
-        analyze_tactics: name(&["linter", "unusedVariables", "analyzeTactics"]),
         decl_id: name(&["Lean", "Parser", "Command", "declId"]),
     };
     // the state taken out of the reference while the pass updates it (`ST.Ref.take` leaves a

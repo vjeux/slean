@@ -1,0 +1,130 @@
+A command declares functions, starts a task that calls one of them after a while, and its environment is taken back. The next
+commands declare others under the same names while the task sleeps: by a tactic's alternatives that fail, by `#eval`s, whose
+local functions have one name each time, by a file's own definitions. Each task answers with the functions it was started
+with. The functions are called often enough for a compiler that starts on its own. Then the first one's numbers change.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Adv/Dyn.lean
+import Lean
+open Lean Meta Elab Tactic
+
+/-- Tasks that outlive the command that started them. -/
+initialize tasks : IO.Ref (Array (Nat × Task Nat)) ← IO.mkRef #[]
+
+def report : CoreM Unit := do
+  let ts ← tasks.modifyGet fun ts => (ts, #[])
+  logInfo m!"{ts.map fun (v, t) => (v, t.get)}"
+
+/-- Declares `dyn.other n := n + v`, `dyn.helper`, which calls it when it is told to, `dyn.start`, a task that does after a
+while, and `dyn.many`, which starts many that don't. -/
+def declareDyn (v : Nat) (pre : Name := `dyn) : TermElabM Unit := do
+  let add (n : Name) (stx : TermElabM Term) : TermElabM Unit := do
+    let e ← instantiateMVars (← Term.elabTermAndSynthesize (← stx) none)
+    let decl := .defnDecl {
+      name := n, levelParams := [], type := ← inferType e, value := e, hints := .abbrev, safety := .safe }
+    addDecl decl
+    setEnv (← ofExcept (Compiler.setInlineAttribute (← getEnv) n .noinline))
+    compileDecl decl
+  let id (n : Name) := mkIdent n
+  add (pre ++ `other) `(fun n : Nat => n + $(quote v))
+  add (pre ++ `helper) `(fun w n : Nat => if w == 1 then $(id (pre ++ `other)) n else n + 2)
+  add (pre ++ `start)
+    `(fun (w : Nat) (ms : UInt32) => Task.spawn fun _ => dbgSleep ms fun _ => $(id (pre ++ `helper)) w 5)
+  add (pre ++ `many)
+    `(fun k : Nat => (List.range k).foldl (fun a _ => a + ($(id (pre ++ `start)) 0 0).get) 0)
+
+/-- Declares them, has them compiled, and starts a task that needs `dyn.other` first, in a while. -/
+def useDyn (v : Nat) (ms : UInt32 := 400) (pre : Name := `dyn) : TermElabM Unit := do
+  declareDyn v pre
+  let many ← unsafe evalConst (Nat → Nat) (pre ++ `many)
+  unless many 4000 == 28000 do throwError "{many 4000}"
+  let start ← unsafe evalConst (Nat → UInt32 → Task Nat) (pre ++ `start)
+  tasks.modify (·.push (v, start 1 ms))
+
+elab "alt " v:num f:("fails")? : tactic => do
+  useDyn v.getNat (pre := (← Term.getDeclName?).getD `dyn)
+  if f.isSome then throwError "the next one"
+
+elab "report" : tactic => do report
+
+def apart (x : TermElabM Unit) : Command.CommandElabM Unit := do
+  let env ← getEnv
+  Command.liftTermElabM x
+  setEnv env
+--! alone Adv/Dyn.lean
+--! file Adv/Alternatives.lean
+import Adv.Dyn
+theorem inFirst : True := by
+  first | alt 100 fails | alt 200 fails | (alt 300; report; trivial)
+theorem inTry : True := by
+  try alt 400 fails
+  try (alt 500; fail)
+  alt 600
+  report
+  trivial
+example : True := by first | (alt 700; exfalso; assumption) | (alt 800; trivial)
+example : True := by first | (alt 710; exfalso; assumption) | (alt 810; trivial)
+run_cmd Lean.Elab.Command.liftCoreM report
+--! file Adv/Commands.lean
+import Adv.Dyn
+open Lean Elab
+run_cmd apart (useDyn 100)
+run_cmd apart (useDyn 200)
+run_cmd apart (useDyn 300)
+-- the next one stays
+run_cmd Command.liftTermElabM (useDyn 400)
+run_cmd Command.liftCoreM report
+#eval dyn.helper 1 5
+example : dyn.helper 1 5 = 405 := by native_decide
+example : dyn.helper 1 5 ≠ 105 := by native_decide
+--! file Adv/Evals.lean
+import Adv.Dyn
+open Lean
+-- the functions of each `#eval` have the names of the one before
+#eval show IO Unit from do
+  let rec other (n : Nat) : Nat := if n > 1000 then other (n - 1) else n + 100
+  let rec helper (w n : Nat) : Nat := if w == 1 then other n else if n > 100000 then helper w (n - 1) else n + 2
+  let rec start (w : Nat) (ms : UInt32) : Task Nat := Task.spawn fun _ => dbgSleep ms fun _ => helper w 5
+  let rec many : Nat → Nat | 0 => 0 | k + 1 => (start 0 0).get + many k
+  IO.println s!"{many 3000}"
+  tasks.modify (·.push (100, start 1 400))
+#eval show IO Unit from do
+  let rec other (n : Nat) : Nat := if n > 1000 then other (n - 1) else n + 200
+  let rec helper (w n : Nat) : Nat := if w == 1 then other n else if n > 100000 then helper w (n - 1) else n + 2
+  let rec start (w : Nat) (ms : UInt32) : Task Nat := Task.spawn fun _ => dbgSleep ms fun _ => helper w 5
+  let rec many : Nat → Nat | 0 => 0 | k + 1 => (start 0 0).get + many k
+  IO.println s!"{many 3000}"
+  tasks.modify (·.push (200, start 1 400))
+#eval show IO Unit from do
+  let rec other (n : Nat) : Nat := if n > 1000 then other (n - 1) else n + 300
+  let rec helper (w n : Nat) : Nat := if w == 1 then other n else if n > 100000 then helper w (n - 1) else n + 2
+  let rec start (w : Nat) (ms : UInt32) : Task Nat := Task.spawn fun _ => dbgSleep ms fun _ => helper w 5
+  let rec many : Nat → Nat | 0 => 0 | k + 1 => (start 0 0).get + many k
+  IO.println s!"{many 3000}"
+  tasks.modify (·.push (300, start 1 400))
+run_cmd Elab.Command.liftCoreM report
+--! file Adv/Own.lean
+import Adv.Dyn
+open Lean Elab
+run_cmd apart (useDyn 100 (pre := `own))
+-- the file declares the names itself, while the task sleeps
+@[noinline] def own.other (n : Nat) : Nat := n + 7000
+@[noinline] def own.helper (w n : Nat) : Nat := if w == 1 then own.other n else n + 3
+def own.many (k : Nat) : Nat := (List.range k).foldl (fun a i => a + own.helper 0 i) 0
+#eval own.many 5000
+run_cmd Command.liftCoreM report
+#eval own.helper 1 5
+example : own.helper 1 5 = 7005 := by native_decide
+--! probe
+import Adv.Commands
+#eval dyn.helper 1 6
+--! step other numbers
+--! edit Adv/Commands.lean: useDyn 400 ==> useDyn 450
+--! edit Adv/Commands.lean: 1 5 = 405 ==> 1 5 = 455
+--! edit Adv/Alternatives.lean: alt 300 ==> alt 350

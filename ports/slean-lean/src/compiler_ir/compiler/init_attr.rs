@@ -845,11 +845,7 @@ fn runs_runtime_inits(
 
 /// `Elab.inServer` in `opts`.
 fn in_server(opts: &lean_types::lean::data::options::Options) -> bool {
-    crate::data::data::options::get_bool_q(
-        opts,
-        &crate::core::rt::names::name(&["Elab", "inServer"]),
-    )
-    .unwrap_or(false)
+    crate::data::data::options::get(opts, crate::lean_globals::lean::core_m::IN_SERVER.get())
 }
 
 /// spec 044 FR18: the modules whose initializers this process found to do nothing: no native
@@ -934,7 +930,7 @@ fn note_module_inits(module: &Name, init_runtime: bool) -> bool {
         .expect("interpretedModInits: an IO.Ref");
     fn lock(
         m: &crate::sync::Mutex<std::collections::BTreeSet<String>>,
-    ) -> std::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
+    ) -> slean_base::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
         m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
     // this session's records (spec 044 FR5), or the process's
@@ -1040,7 +1036,7 @@ fn run_init_attr_for_mod_inits(
     }
     fn lock(
         m: &crate::sync::Mutex<std::collections::BTreeSet<String>>,
-    ) -> std::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
+    ) -> slean_base::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
         m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
     // `attr.ext.getModuleEntries env modIdx`, then its `.ir` entries not among them.

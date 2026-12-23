@@ -17,10 +17,11 @@ use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
     BVBinOp, BVBinPred, BVExpr, BVExprView, BVPred, BVPredView, BVUnOpView,
 };
 use slean_base::hash::table::FxHashMap;
+use slean_sat::aig::Nodes;
 use slean_sat::bitblast::{
     BinOp, BinPred, BoolId, BoolNode, BvId, BvNode, GateOp, Pred, Problem, UnOp,
 };
-use slean_sat::lrat::Atom;
+use slean_sat::lrat::Nat;
 
 /// `Std.Tactic.BVDecide.BVLogicalExpr`: from v4.37 an inductive of its own (the same
 /// constructors, with a computed `hashCode`) instead of `BoolExpr BVPred`.
@@ -64,6 +65,8 @@ pub struct Reader {
     bool_memo: FxHashMap<usize, BoolId>,
     /// The first object read of each expression, by id.
     objs: Vec<BVExpr>,
+    /// The object read of each formula, by id.
+    bool_objs: Vec<BVLogicalExpr>,
     /// The numbers past 2^63 read that no width bounds: the arenas have `NAMED + i` for the `i`-th.
     big: Vec<LNat>,
     big_ids: FxHashMap<Vec<u64>, u64>,
@@ -300,6 +303,8 @@ impl Reader {
                 BoolExprView::_Phantom(..) => unreachable!(),
             };
             let id = self.p.bool(node);
+            debug_assert_eq!(id as usize, self.bool_objs.len());
+            self.bool_objs.push(e.clone());
             self.bool_memo.insert(addr, id);
         }
         Some(self.bool_memo[&root.as_obj().addr()])
@@ -316,6 +321,11 @@ impl Reader {
     pub fn bv_obj(&self, id: BvId) -> &BVExpr {
         &self.objs[id as usize]
     }
+
+    /// The object read of the formula `id`.
+    pub fn bool_obj(&self, id: BoolId) -> &BVLogicalExpr {
+        &self.bool_objs[id as usize]
+    }
 }
 
 /// `expr` read into slean-sat's arenas, with its root; `None` for a vector past [`LONGEST`].
@@ -325,25 +335,28 @@ pub fn read(expr: &BVLogicalExpr) -> Option<(Reader, BoolId)> {
     Some((r, root))
 }
 
+/// Ends the process, for a vector past [`LONGEST`].
+pub fn too_long() -> ! {
+    crate::lrat::give_up("a bit vector of more than 2^32 bits")
+}
+
 /// The verdict of `verifyBVExpr`, or none (spec 028 FR3).
 fn verify_flat(bv: &BVLogicalExpr, cert: &LString) -> bool {
-    let Some((r, root)) = read(bv) else {
-        crate::lrat::give_up("a bit vector of more than 2^32 bits");
-    };
+    let (r, root) = read(bv).unwrap_or_else(|| too_long());
     let (aig, out) = slean_sat::bitblast::bitblast(r.problem(), root);
     let bytes = cert.as_str().as_bytes();
     // (Every atom of the formula is a node.)
-    let mut prob = slean_sat::lrat::Problem::with_capacity(8 * aig.len(), bytes.len() / 3)
-        .with_atoms(aig.len());
+    let mut prob = slean_sat::lrat::Problem::with_capacity(8 * aig.size(), bytes.len() / 3)
+        .with_atoms(aig.size());
     let mut clauses = 0u64;
     aig.to_cnf(out, |c| {
         clauses += 1;
-        let lits = c.iter().map(|&(v, b)| (Atom::Small(v), b));
+        let lits = c.iter().map(|&(v, b)| (Nat::Small(v), b));
         crate::lrat::known(prob.push_formula_clause(lits));
     });
     // spec 001 FR5: a heartbeat per node and per clause, where Lean's bitblaster allocates
     // several objects for each.
-    lean_obj::charge(aig.len() as u64 + clauses);
+    lean_obj::charge(aig.size() as u64 + clauses);
     crate::lrat::parsed(bytes, &mut prob) && crate::lrat::check_charged(prob)
 }
 

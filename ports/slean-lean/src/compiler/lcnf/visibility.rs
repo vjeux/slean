@@ -87,8 +87,10 @@ fn should_export_body(m: &mut CompilerM<'_>, pu: Purity, decl: &Decl) -> Res<boo
         crate::env::environment::find_async_q(env, decl.to_signature().name().clone(), false)
             .get()
             .is_some_and(|c| c.kind() == lean_types::lean::environment::ConstantKind::Defn);
-    let small =
-        crate::core::rt::options::get_nat(m.inner().options(), &name(&["compiler", "small"]), 1);
+    let small = crate::data::data::options::get(
+        m.inner().options(),
+        crate::lean_globals::lean::compiler::lcnf::config_options::COMPILER_SMALL.get(),
+    );
     Ok(is_defn && crate::compiler::lcnf::basic::size_le(pu, &code, &small))
 }
 
@@ -188,8 +190,14 @@ pub fn check_meta(m: &mut CompilerM<'_>, pu: Purity, orig_decl: &Decl) -> Res<()
     let env = m.inner().env().clone();
     let opts = m.inner().options().clone();
     if !crate::env::environment::header(&env).is_module()
-        || crate::core::rt::options::get_bool(&opts, &name(&["compiler", "inLeanIR"]), false)
-        || !crate::core::rt::options::get_bool(&opts, &name(&["compiler", "checkMeta"]), true)
+        || crate::data::data::options::get(
+            &opts,
+            crate::lean_globals::lean::compiler::options::IN_LEAN_IR.get(),
+        )
+        || !crate::data::data::options::get(
+            &opts,
+            crate::lean_globals::lean::compiler::options::COMPILER_CHECK_META.get(),
+        )
     {
         return Ok(());
     }
@@ -266,10 +274,9 @@ fn check_meta_go(
             }
         }
         let opts = m.inner().options().clone();
-        let relaxed_check = crate::core::rt::options::get_bool(
+        let relaxed_check = crate::data::data::options::get(
             &opts,
-            &name(&["compiler", "relaxedMetaCheck"]),
-            false,
+            crate::lean_globals::lean::compiler::options::COMPILER_RELAXED_META_CHECK.get(),
         ) && !crate::env::environment::is_imported_const(&env, &r);
         let ir_phases =
             crate::compiler_ir::compiler::meta_attr::get_ir_phases(env.clone(), r.clone());
@@ -491,7 +498,10 @@ fn check_template_visibility_go(
         };
         if module_not_exported(&env, &mod_idx) {
             let opts = m.inner().options().clone();
-            if !crate::core::rt::options::get_bool(&opts, &name(&["compiler", "inLeanIR"]), false) {
+            if !crate::data::data::options::get(
+                &opts,
+                crate::lean_globals::lean::compiler::options::IN_LEAN_IR.get(),
+            ) {
                 let msg = crate::m!(
                     "Cannot compile inline/specializing declaration `",
                     of_const_name(&orig),

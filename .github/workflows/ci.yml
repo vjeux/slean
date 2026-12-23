@@ -38,8 +38,8 @@ env:
     --exclude slean-leanchecker --exclude slean-leanir
     --exclude slean-lake --exclude slean-lean --exclude slean-leanexport --exclude slean-olean-abi
   # The tests that read Lean v4.37.0's own toolchain (the branch's release) (`LEAN_SYSROOT`, or `lean` on PATH: its
-  # `.olean` files, its `lean`), which CI does not install: xtask's abi module's (7), slean-cli's (1),
-  # slean-ir's (33), slean-olean's (11) and slean-pack's (3).
+  # `.olean` files, its `lean`), which CI does not install: xtask's abi module's (7), slean-ir's (12),
+  # slean-olean's (9) and slean-pack's (3).
   # A test leaves the list once it reads what slean builds instead.
   STOCK_LEAN_TESTS: >-
     --skip module_packs_give_back_the_module_files
@@ -52,32 +52,11 @@ env:
     --skip abi::tests_safe_views::hot_views_are_inline
     --skip abi::tests_safe_views::in_place_updates_on_request
     --skip abi::tests_safe_views::prop_inductives_get_no_views
-    --skip aot_libraries_bind_lazily_and_interpose
     --skip literals_are_built_at_first_use_without_the_initializer
-    --skip compile_pile
-    --skip compile_pile_aot
-    --skip compile_pile_hot
-    --skip compile_pile_hot_rc_helpers
-    --skip compile_pile_hot_rc_inline
-    --skip compile_pile_jit
-    --skip compile_pile_no_native
-    --skip jit_compiles_a_hot_quick_batch_again
-    --skip jit_compiles_hot_code_only
-    --skip jit_compiles_hot_loops
-    --skip jit_never_compiles_constants
-    --skip jit_pile
-    --skip jit_pile_aot
-    --skip jit_pile_hot
-    --skip jit_pile_jit
-    --skip jit_tiers_under_threads
-    --skip an_export_named_like_a_c_library_function_is_not_bound_to_it
-    --skip an_extern_naming_a_c_library_function_is_refused
-    --skip a_user_extern_without_its_wrapper_still_reports_it
-    --skip jit_calls_an_extern_named_as_its_own_symbol_with_every_parameter
+    --skip an_extern_named_as_its_own_symbol_takes_every_parameter
     --skip live_decls_match_file_decls
     --skip ir_files_match_lean
     --skip olean_files_match_lean
-    --skip an_aot_library_calling_functions_slean_lacks_gets_their_shim
     --skip a_shim_compiles_the_boxed_wrapper_of_what_it_compiles
     --skip a_shim_defines_what_the_process_lacks_and_imports_what_it_has
     --skip closure_calls_use_lean_apply_n_direct
@@ -85,8 +64,6 @@ env:
     --skip runtime_imports_resolve
     --skip jit::extern_boxed_tests::an_extern_without_its_wrapper_calls_its_c_function
     --skip load::refusal_tests::a_corrupted_ir_file_does_not_decode
-    --skip named_constants_are_leanexports
-    --skip whole_environment_is_leanexports
     --skip left_out_proofs_refer_to_their_decoded_constants
     --skip closure_decls_refer_backwards
     --skip closure_order

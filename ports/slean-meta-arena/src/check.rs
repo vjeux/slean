@@ -1,60 +1,86 @@
-//! `Lean.Meta.check` and `Lean.Meta.isTypeCorrect` (Lean v4.36.0's `src/Lean/Meta/Check.lean`;
-//! Copyright (c) 2019 Microsoft Corporation, Apache 2.0) on `slean-term` terms.
-//!
-//! Used by `SynthInstance.applyAbstractResult?` (`synth.rs`, to trigger universe/expr `isDefEq`
-//! side effects implied by an instance with metavariables; slean-lean's top-level resolutions
-//! through its native `check` question) and `ExprDefEq` (`assign.rs`'s `processConstApprox` and
-//! `quasiPatternApprox`).
+//! `Meta.check` (Lean v4.37.0 `src/Lean/Meta/Check.lean`): whether a term is type correct, an exception where it isn't.
+//! One source for both forms of a term ([`crate::form`]). On the engine's terms `rw`'s motive is checked with it, and
+//! what `ExprDefEq` assigns (`assign.rs`'s `processConstApprox` and `quasiPatternApprox`); on Lean's objects
+//! `Meta.check`, `checkApp` and `checkProj` are, which Lean's code calls by name (slean-lean's `meta/check.rs`).
 
-use crate::R;
-use crate::defeq::is_def_eq;
-use crate::funinfo::is_prop_type;
-use crate::infer::{get_level, infer_type};
+use crate::error::R;
+use crate::form::{Bound, MetaForm, Telescope};
 use crate::trace::DefEqTraceEvent;
 use crate::{ArenaCtx, Checker, FxHashSet, Throw, Transparency};
-use slean_term::{ExprId, ExprView, NatValue, Terms as _};
+use slean_term::ExprId;
+use slean_term::form::View;
 
-/// `Meta.check e transparency`: what its `isDefEq`s assign stays, and a type error is Meta's
-/// exception ([`Throw`]).
-pub fn check<C: ArenaCtx>(
+/// `Meta.check e transparency`: what its `isDefEq`s assign stays, and a type error is `Meta`'s exception ([`Throw`]).
+pub fn check<M: MetaForm>(
+    m: &mut M,
+    e: M::Expr,
+    transparency: Transparency,
+) -> Result<(), M::Error> {
+    m.with_transparency(transparency, |m| {
+        let seen = FxHashSet::default();
+        Check { m, seen }.visit(e)
+    })
+}
+
+/// [`check`] on the engine's terms: with `Meta.check`'s trace node (`withTraceNode`), where traces are on. (On Lean's
+/// objects its caller makes that.)
+pub fn check_traced<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     transparency: Transparency,
 ) -> R<()> {
     if !C::defeq_tracing(chk) {
-        return check_at(chk, e, transparency);
+        return check(chk, e, transparency);
     }
     C::defeq_trace_push(chk, DefEqTraceEvent::CheckEnter);
-    let r = check_at(chk, e, transparency);
+    let r = check(chk, e, transparency);
     let e = crate::inst(chk, e);
     let ok = r.is_ok();
     C::defeq_trace_push(chk, DefEqTraceEvent::CheckExit { e, ok });
     r
 }
 
-/// `withTransparency transparency (checkAux e)`
-fn check_at<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, transparency: Transparency) -> R<()> {
-    let mut cfg = chk.ctx.config();
-    cfg.transparency = transparency;
-    C::with_config(chk, cfg, |chk| {
-        let mut st = CheckState {
-            cache: FxHashSet::default(),
-        };
-        st.visit(chk, e)
-    })
-}
-
 /// `Meta.isTypeCorrect e`: `try check e .all; pure true catch _ => pure false`: what Meta's
 /// `check` throws there (a stuck `isDefEq`, an inference failure) is a `false`.
 pub(crate) fn is_type_correct<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
-    match check(chk, e, Transparency::All) {
+    match check_traced(chk, e, Transparency::All) {
         Err(err) if crate::caught(chk, &err) => Ok(false),
         r => r.map(|()| true),
     }
 }
 
-struct CheckState {
-    cache: FxHashSet<ExprId>,
+/// `checkApp f a`, `e` being `f a`.
+pub fn check_app<M: MetaForm>(
+    m: &mut M,
+    e: M::Expr,
+    f: M::Expr,
+    a: M::Expr,
+) -> Result<(), M::Error> {
+    let ft = m.infer_type(f)?;
+    let ft = m.whnf(ft)?;
+    let View::Pi(_, dom, _, _) = m.view(ft) else {
+        return Err(m.throw(Throw::FunctionExpected(e)));
+    };
+    let at = m.infer_type(a)?;
+    if m.is_def_eq(dom, at)? {
+        Ok(())
+    } else {
+        Err(m.throw(Throw::AppTypeMismatch(f, a)))
+    }
+}
+
+/// `checkProj structName idx inner`, `proj` being the projection.
+pub fn check_proj<M: MetaForm>(m: &mut M, proj: M::Expr, inner: M::Expr) -> Result<(), M::Error> {
+    let st = m.infer_type(inner)?;
+    let st = m.whnf(st)?;
+    let pt = m.infer_type(proj)?;
+    // `if (← isProp structType) && !(← isProp projType)`: do-notation runs both actions
+    // before the condition.
+    let (sp, pp) = (m.is_prop(st)?, m.is_prop(pt)?);
+    if sp && !pp {
+        return Err(m.throw(Throw::InvalidProjection(proj, st)));
+    }
+    Ok(())
 }
 
 /// Heartbeats charged per term visited (spec 001 FR5): Lean's `checkCache` allocates for each,
@@ -66,177 +92,86 @@ const HEARTBEATS_PER_TERM: u64 = 16;
 /// object either: Lean's check uses 23 a nested `fun`, 43 a `let`.
 const HEARTBEATS_PER_BINDER: u64 = 10;
 
-impl CheckState {
-    fn visit<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<()> {
-        if !self.cache.insert(e) {
-            return Ok(());
-        }
-        chk.ctx.charge_heartbeats(HEARTBEATS_PER_TERM);
-        match chk.st.expr_view(e) {
-            ExprView::Pi(..) => self.check_forall(chk, e),
-            ExprView::Lam(..) | ExprView::Let(..) => self.check_lambda_let(chk, e),
-            // `checkConstant`: `getConstVal`'s universe parameters.
-            ExprView::Const(c, ls) => {
-                let Some(ci) = chk.find_or_load_const(c) else {
-                    return crate::error::throw(chk, Throw::UnknownConstant(c));
-                };
-                if chk.st.levels(ls).len() == crate::infer::const_val(chk, c, &ci).0.len() {
-                    Ok(())
-                } else {
-                    crate::error::throw(chk, Throw::IncorrectLevels(e))
-                }
-            }
-            ExprView::App(f, a) => {
-                self.visit(chk, f)?;
-                self.visit(chk, a)?;
-                self.check_app(chk, e, f, a)
-            }
-            ExprView::MData(_, inner) => self.visit(chk, inner),
-            ExprView::Proj(_, _, inner) => {
-                self.visit(chk, inner)?;
-                check_proj(chk, e, inner)
-            }
-            ExprView::BVar(_)
-            | ExprView::FVar(_)
-            | ExprView::MVar(_)
-            | ExprView::Sort(_)
-            | ExprView::Nat(NatValue::Small(_))
-            | ExprView::Nat(NatValue::Big(_))
-            | ExprView::Str(_) => Ok(()),
-        }
-    }
-
-    /// `checkApp f a`, `e` being `f a`.
-    fn check_app<C: ArenaCtx>(
-        &mut self,
-        chk: &mut Checker<'_, C>,
-        e: ExprId,
-        f: ExprId,
-        a: ExprId,
-    ) -> R<()> {
-        let ft = infer_type(chk, f)?;
-        let ft = chk.whnf(ft)?;
-        let ExprView::Pi(_, dom, _, _) = chk.st.expr_view(ft) else {
-            return crate::error::throw(chk, Throw::FunctionExpected(e));
-        };
-        let at = infer_type(chk, a)?;
-        if is_def_eq(chk, dom, at)? {
-            Ok(())
-        } else {
-            crate::error::throw(chk, Throw::AppTypeMismatch(f, a))
-        }
-    }
-
-    fn check_forall<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<()> {
-        let mut xs = Vec::new();
-        let mut t = e;
-        while let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
-            if chk.ctx.follows_lean_caches() {
-                chk.ctx.mctx_mut().skip_name();
-            }
-            let x = chk.mk_local_decl(n, d, bi);
-            xs.push(x);
-            t = chk.instantiate_body(b, x);
-        }
-        chk.ctx
-            .charge_heartbeats(HEARTBEATS_PER_BINDER * xs.len() as u64);
-        let open = chk.ctx.mctx().open_locals.len();
-        for &x in &xs {
-            if let Some(c) = crate::assign::lctx_code(chk, x) {
-                chk.ctx.mctx_mut().open_locals.push(c);
-            }
-        }
-        let before_insts = chk.ctx.mctx().open_insts.len();
-        let r = (|| {
-            crate::synth::with_new_local_instances(chk, &xs)?;
-            for &x in &xs {
-                let d = chk.local_decl(x).expect("a binder's variable").ty;
-                get_level(chk, d)?;
-                self.visit(chk, d)?;
-            }
-            get_level(chk, t)?;
-            self.visit(chk, t)
-        })();
-        chk.ctx.mctx_mut().open_insts.truncate(before_insts);
-        chk.ctx.mctx_mut().open_locals.truncate(open);
-        r
-    }
-
-    fn check_lambda_let<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<()> {
-        let mut xs = Vec::new();
-        // Each binder's value (a `let`'s or a `have`'s), checked against its type.
-        let mut vals = Vec::new();
-        let mut t = e;
-        loop {
-            match chk.st.expr_view(t) {
-                ExprView::Lam(n, d, b, bi) => {
-                    if chk.ctx.follows_lean_caches() {
-                        chk.ctx.mctx_mut().skip_name();
-                    }
-                    let x = chk.mk_local_decl(n, d, bi);
-                    xs.push(x);
-                    vals.push(None);
-                    t = chk.instantiate_body(b, x);
-                }
-                ExprView::Let(n, ty, v, b, nondep) => {
-                    if chk.ctx.follows_lean_caches() {
-                        chk.ctx.mctx_mut().skip_name();
-                    }
-                    let x = chk.mk_let_or_have_decl(n, ty, v, nondep);
-                    xs.push(x);
-                    vals.push(Some((v, nondep)));
-                    t = chk.instantiate_body(b, x);
-                }
-                _ => break,
-            }
-        }
-        chk.ctx
-            .charge_heartbeats(HEARTBEATS_PER_BINDER * xs.len() as u64);
-        let open = chk.ctx.mctx().open_locals.len();
-        for &x in &xs {
-            if let Some(c) = crate::assign::lctx_code(chk, x) {
-                chk.ctx.mctx_mut().open_locals.push(c);
-            }
-        }
-        let before_insts = chk.ctx.mctx().open_insts.len();
-        let r = (|| {
-            crate::synth::with_new_local_instances(chk, &xs)?;
-            for (&x, &val) in xs.iter().zip(&vals) {
-                let decl = chk.local_decl(x).expect("a binder's variable");
-                // `ensureType`
-                get_level(chk, decl.ty)?;
-                self.visit(chk, decl.ty)?;
-                if let Some((v, nondep)) = val {
-                    let vt = infer_type(chk, v)?;
-                    if !is_def_eq(chk, decl.ty, vt)? {
-                        let failure = Throw::LetTypeMismatch(v, decl.ty, nondep);
-                        return crate::error::throw(chk, failure);
-                    }
-                    self.visit(chk, v)?;
-                }
-            }
-            self.visit(chk, t)
-        })();
-        chk.ctx.mctx_mut().open_insts.truncate(before_insts);
-        chk.ctx.mctx_mut().open_locals.truncate(open);
-        r
-    }
+/// One call of `check` (`checkAux`).
+struct Check<'m, M: MetaForm> {
+    m: &'m mut M,
+    /// `checkCache`'s terms.
+    seen: FxHashSet<M::Structural>,
 }
 
-/// `checkProj`: the projection `proj` of `inner` takes no data out of a proof.
-pub(crate) fn check_proj<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    proj: ExprId,
-    inner: ExprId,
-) -> R<()> {
-    let st = infer_type(chk, inner)?;
-    let st = chk.whnf(st)?;
-    let pt = infer_type(chk, proj)?;
-    // `if (← isProp structType) && !(← isProp projType)`: do-notation runs both actions
-    // before the condition.
-    let (sp, pp) = (is_prop_type(chk, st)?, is_prop_type(chk, pt)?);
-    if sp && !pp {
-        return crate::error::throw(chk, Throw::InvalidProjection(proj, st));
+impl<M: MetaForm> Check<'_, M> {
+    fn visit(&mut self, e: M::Expr) -> Result<(), M::Error> {
+        if !self.seen.insert(self.m.structural(e)) {
+            return Ok(());
+        }
+        self.m.charge(HEARTBEATS_PER_TERM);
+        match self.m.view(e) {
+            View::Pi(..) => self.under(Telescope::Pi, e),
+            View::Lam(..) | View::Let(..) => self.under(Telescope::LambdaLet, e),
+            // `checkConstant`
+            View::Const(c, ls) => {
+                let params = self.m.num_level_params(c)?;
+                match self.m.levels(ls).count() == params {
+                    true => Ok(()),
+                    false => Err(self.m.throw(Throw::IncorrectLevels(e))),
+                }
+            }
+            View::App(f, a) => {
+                self.visit(f)?;
+                self.visit(a)?;
+                check_app(self.m, e, f, a)
+            }
+            View::MData(_, inner) => self.visit(inner),
+            View::Proj(_, _, inner) => {
+                self.visit(inner)?;
+                check_proj(self.m, e, inner)
+            }
+            View::BVar(_)
+            | View::FVar(_)
+            | View::MVar(_)
+            | View::Sort(_)
+            | View::Nat(_)
+            | View::Str(_) => Ok(()),
+        }
     }
-    Ok(())
+
+    /// `checkForall e`, `checkLambdaLet e`: each binder's type, a `let`'s or `have`'s value against it, then the body,
+    /// all under all of the binders.
+    fn under(&mut self, how: Telescope, e: M::Expr) -> Result<(), M::Error> {
+        let seen = &mut self.seen;
+        self.m.telescope(how, e, |m, binders, body| {
+            let mut check = Check {
+                m,
+                seen: std::mem::take(seen),
+            };
+            let r = check.binders(how, binders, body);
+            *seen = check.seen;
+            r
+        })
+    }
+
+    fn binders(
+        &mut self,
+        how: Telescope,
+        binders: &[Bound<M::Expr>],
+        body: M::Expr,
+    ) -> Result<(), M::Error> {
+        self.m.charge(HEARTBEATS_PER_BINDER * binders.len() as u64);
+        for b in binders {
+            // `ensureType`
+            self.m.get_level(b.ty)?;
+            self.visit(b.ty)?;
+            if let Some((v, nondep)) = b.value {
+                let vt = self.m.infer_type(v)?;
+                if !self.m.is_def_eq(b.ty, vt)? {
+                    return Err(self.m.throw(Throw::LetTypeMismatch(v, b.ty, nondep)));
+                }
+                self.visit(v)?;
+            }
+        }
+        if how == Telescope::Pi {
+            self.m.get_level(body)?;
+        }
+        self.visit(body)
+    }
 }

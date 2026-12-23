@@ -115,27 +115,22 @@ impl Table {
         for e in &self.entries {
             let name = e.module.value();
             let ident = module_ident(&name);
-            let stem = lean_abi::module_initializer(&name);
-            let (rt, mt, init) = (
-                format_ident!("runtime_initialize_{}", stem),
-                format_ident!("meta_initialize_{}", stem),
-                format_ident!("initialize_{}", stem),
-            );
-            let stem_of = |l: &LitStr| lean_abi::module_initializer(&l.value());
+            let initializers =
+                |m: &str| lean_abi::module_initializers(m).map(|s| format_ident!("{}", s));
+            let [rt, mt, init] = initializers(&name);
             let imports: Vec<Tokens> = e
                 .imports
                 .iter()
                 .map(|l| {
-                    let s = stem_of(l);
-                    let (a, b, c) = (
-                        format_ident!("{}", s),
-                        format_ident!("runtime_initialize_{}", s),
-                        format_ident!("initialize_{}", s),
-                    );
+                    let a = format_ident!("{}", lean_abi::module_initializer(&l.value()));
+                    let [b, _, c] = initializers(&l.value());
                     quote!(#a: #b, #c;)
                 })
                 .collect();
-            let phase = |l: &LitStr| format_ident!("runtime_initialize_{}", stem_of(l));
+            let phase = |l: &LitStr| {
+                let [runtime, _, _] = initializers(&l.value());
+                runtime
+            };
             let runtime: Vec<Ident> = e
                 .runtime
                 .as_ref()

@@ -785,51 +785,21 @@ fn fetch_build_archive_in(
     headers: &LArray<LString>,
 ) -> Result<(), crate::util::elog::Failed> {
     use lean_types::init::system::file_path::FilePathApi;
-    let dep_trace =
-        crate::build::trace::of_hash(crate::build::trace::of_string(url), LString::new("<hash>"));
     let trace_file = lean_types::init::system::file_path::FilePath::mk(LString::new(&format!(
         "{}.trace",
         archive.to_string().as_str()
     )));
-    let (ce, gm) = crate::build::common::file_instances_pub();
-    let (us, as_, hs) = (
-        lean_obj::Shared::new(url.clone().into_obj()),
-        lean_obj::Shared::new(archive.clone().into_obj()),
-        lean_obj::Shared::new(headers.clone().into_obj()),
-    );
-    let build = lean_obj::closure::Closure::from_fn(7, move |args| {
-        let pkg_q = LOption::<Obj>::cast_ref(&args[1]).clone();
-        let store = Store::cast_ref(&args[3]);
-        let mut jm = crate::build::job_m::JobM::of(
-            &args[0],
-            &pkg_q,
-            &args[2],
-            store,
-            &args[4],
-            args[5].clone(),
-        );
-        let r = crate::build::actions::download(
-            LString::cast_ref(us.get()).clone(),
-            lean_types::init::system::file_path::FilePath::cast_ref(as_.get()).clone(),
-            LArray::<LString>::cast_ref(hs.get()),
-            jm.log.take(),
-        );
-        let r = jm.log.adopt(r);
-        jm.finish(r)
-    })
-    .into_obj();
-    let old = lean_types::init::system::io::SystemTime::from_obj(crate::build::trace::mtime_zero());
-    let up_to_date = crate::build::common::build_unless_in(
+    let download = crate::build::inputs::Archive {
+        url: lean_obj::Shared::new(url.clone()),
+        headers: lean_obj::Shared::new(headers.clone()),
+    };
+    let up_to_date = crate::build::inputs::own_file(
         jm,
-        &ce,
-        &gm,
-        &archive.clone().into_obj(),
-        &dep_trace,
-        &trace_file,
-        &build,
+        archive,
+        (None, &trace_file),
+        download,
         crate::build::job_m::FETCH,
-        &old,
-        false,
+        &crate::build::trace::mtime_zero(),
     )?;
     let build_dir = crate::config::package::build_dir(p.clone());
     if !(up_to_date && slean_init::system::init::system::io::path_exists(&build_dir)) {

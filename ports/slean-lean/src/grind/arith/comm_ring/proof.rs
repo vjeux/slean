@@ -749,11 +749,11 @@ fn combine_r(pm: &mut PM<'_>, a: &Poly, b: &Poly) -> Res<Poly> {
 
 /// The option `grind.debug`.
 fn grind_debug(pm: &mut PM<'_>) -> bool {
-    let (name, default) = crate::core::rt::imports::bool_option(
-        crate::lean_globals::lean::meta::tactic::grind::types::DEBUG.get(),
-    );
     let opts = meta(goal_of(pm)).inner().ctx().to_cold().options().clone();
-    crate::core::rt::options::get_bool(&opts, &name, default)
+    crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::meta::tactic::grind::types::DEBUG.get(),
+    )
 }
 
 /// `mkMergeHintsOf a b p hs` (private): the expression of the hints `hs` for checking

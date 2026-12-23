@@ -3,7 +3,8 @@
 //! not cross Lean's C frames anyway (`failed to initiate panic, error 5`, the message lost), so
 //! the hook makes every panic a deliberate, reported abort. Code that catches panics on purpose
 //! (a compiler worker reporting a failed module) runs inside [`catching`], where the hook reports
-//! and lets the panic unwind to its `catch_unwind`.
+//! and lets the panic unwind to its `catch_unwind`; in a build that cannot unwind, a release, it ends as
+//! any other: in a process that runs sessions, with the session of its thread (spec 044 FR10).
 
 #![forbid(unsafe_code)]
 
@@ -15,6 +16,10 @@ thread_local! {
     static CATCHING: Cell<u32> = const { Cell::new(0) };
     /// Tests capture the report here instead of stderr.
     static SINK: std::cell::RefCell<Option<Vec<u8>>> = const { std::cell::RefCell::new(None) };
+}
+
+crate::noted! {
+    pub(crate) fn note { catching: cell(CATCHING) }
 }
 
 /// spec 044 FR10: how a process that runs sessions ends only the session of a thread that fails.
@@ -93,14 +98,14 @@ pub fn install_hook() {
         if !captured {
             write_report(report.as_bytes(), info.location().map_or("", |l| l.file()));
         }
-        if CATCHING.with(|c| c.get()) == 0 {
+        if cfg!(panic = "abort") || CATCHING.with(|c| c.get()) == 0 {
             abort();
         }
     }));
 }
 
 /// `std::panic::catch_unwind(f)`, for code that catches panics on purpose: inside, the hook
-/// reports the panic and lets it unwind instead of aborting.
+/// reports the panic and lets it unwind instead of aborting, where the build can unwind.
 pub fn catching<R>(f: impl FnOnce() -> R) -> std::thread::Result<R> {
     CATCHING.with(|c| c.set(c.get() + 1));
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));

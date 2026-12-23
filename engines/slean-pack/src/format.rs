@@ -289,7 +289,8 @@ pub struct ModuleRow {
     pub extra_const_names: u32,
     pub entries: [u32; 3],
     pub ir: [u32; 2],
-    /// A name of one component, that of the package's directory. The anonymous one (0) where the pack doesn't say.
+    /// A name of one component, Lake's name of the package. The anonymous one (0) where the pack doesn't say, a module's own
+    /// and that of Lean's library.
     pub package: u32,
 }
 

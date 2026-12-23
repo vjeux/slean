@@ -222,8 +222,7 @@ fn private_in_public_option(
     o: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
     opts: &lean_types::lean::data::options::Options,
 ) -> bool {
-    use lean_types::lean::data::options::OptionApi as _;
-    crate::data::data::options::option_get_bool(opts.clone(), o.name().clone(), o.def_value().get())
+    crate::data::data::options::get(opts, o)
 }
 
 /// `checkPrivateInPublic id` (`src/Lean/ResolveName.lean`): a warning when `id` is a private
@@ -458,18 +457,24 @@ fn of_except_string<'a, H: TraceM<'a>>(
 }
 
 /// `panic! msg` at a monad whose `Inhabited` default is `throw default` (`CoreM`, `MetaM`,
-/// `TermElabM` and the layers above them): Lean's panic report (`panicCore`), then that default's
-/// exception (`Exception.error default default`).
+/// `TermElabM` and the layers above them): Lean's panic report, then that default's exception
+/// (`Exception.error default default`).
 pub fn panic_throw_default<T>(msg: lean_obj::LString) -> CoreResult<T> {
-    use lean_types::init::prelude::InhabitedApi as _;
+    report_panic(msg);
+    Err(default_exception())
+}
+
+/// The report of a `panic!` (`panicCore`).
+pub fn report_panic(msg: lean_obj::LString) {
     let _: lean_obj::Obj = lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0)),
         msg,
     );
-    Err(
-        crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
-            .get()
-            .default()
-            .clone(),
-    )
+}
+
+/// `Exception`'s `Inhabited` one, `.error default default`: what a monad over `CoreM` goes on with after a panic.
+pub fn default_exception() -> Exception {
+    use lean_types::init::prelude::InhabitedApi as _;
+    let e = &crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION;
+    e.get().default().clone()
 }

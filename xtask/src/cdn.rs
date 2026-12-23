@@ -107,14 +107,12 @@ fn publisher_pins(ws: &Path) -> Result<Vec<slean_pack::cdn::PackageRev>, String>
     Ok(pins)
 }
 
-/// The library directories of a Lake workspace's packages, the workspace's own first, each with the name of the directory
-/// that a workspace which requires the package has it in (`slean_pack::held::Whose`): its name without quotes.
+/// The packages of a Lake workspace that have a library directory, the workspace's own first, each by what its files are
+/// filed under ([`slean_base::layout::Layout::key`]).
 fn package_libs(ws: &Path) -> Result<Vec<(String, PathBuf)>, String> {
     let packages = slean_pack::cdn::install::expected(ws)?.packages;
-    let libs = packages
-        .into_iter()
-        .map(|p| (p.name.replace(['«', '»'], ""), p.lib));
-    Ok(libs.filter(|(_, l)| l.is_dir()).collect())
+    let libs = packages.into_iter().map(|p| (p.key(), p.lib));
+    Ok(libs.filter(|(_, lib)| lib.is_dir()).collect())
 }
 
 /// `cdn build` (FR6): a project's object and Lake files, from its workspace built by a slean
@@ -223,7 +221,7 @@ fn pack_object(
     use rayon::prelude::*;
     // spec 017 FR73: the object says that a slean with this one's number built its modules.
     let core = toolchain.join("lib/lean").join(slean_pack::install::CORE);
-    if slean_pack::held::is(&core) == slean_pack::held::Is::Other {
+    if slean_pack::held::is_another_s(&core) {
         return Err(format!(
             "{}: another slean's: build the object with a toolchain of this source",
             toolchain.display()
@@ -431,7 +429,7 @@ fn lake_files(ws: &Path, modules: &[String], stock_s: bool) -> Result<LakeFiles,
         let Some(package) = packages.iter().find(holds) else {
             continue;
         };
-        let (pkg, build) = (&package.name, &package.build);
+        let (pkg, build) = (package.key(), &package.build);
         let (dir, last) = rel.rsplit_once('/').unwrap_or(("", &rel));
         for sub in ["lib/lean", "ir"] {
             let d = build.join(sub).join(dir);

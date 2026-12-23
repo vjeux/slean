@@ -15,7 +15,6 @@ use lean_types::monad::TacticM;
 use lean_types::prelude::*;
 
 names! {
-    TERMINAL_AS_SORRY = "debug.terminalTacticsAsSorry";
     GRIND = "Lean.Parser.Tactic.grind";
     POS_CONFIG_ITEM = "Lean.Parser.Tactic.posConfigItem";
     SUGGESTIONS = "suggestions";
@@ -31,7 +30,10 @@ pub const GRIND_ONLY_POS: usize = 2;
 /// `checkTerminalAsSorry mvarId`: with `debug.terminalTacticsAsSorry`, the goal admitted.
 pub fn check_terminal_as_sorry(t: &mut TacticM<'_>, mvar_id: MVarId) -> Res<bool> {
     let opts = t.inner().inner().inner().ctx().to_cold().options().clone();
-    if crate::core::rt::options::get_bool(&opts, TERMINAL_AS_SORRY.get(), false) {
+    if crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::meta::tactic::util::DEBUG_TERMINAL_TACTICS_AS_SORRY.get(),
+    ) {
         crate::tactic::meta::tactic::util::exports::admit(
             t.inner_mut().inner_mut(),
             mvar_id,
@@ -262,11 +264,6 @@ pub fn elab_grind_locals(
     Ok(params)
 }
 
-names! {
-    OPT_UNUSED_LEMMA_THRESHOLD = "grind.unusedLemmaThreshold";
-    OPT_GRIND_WARNING = "grind.warning";
-}
-
 /// `grind mvarId config only ps seq? extensions? head? identity`: `grind`, or `grind => seq` on a
 /// goal the protected metavariable context restores when it fails.
 #[allow(clippy::too_many_arguments)]
@@ -301,15 +298,17 @@ pub fn grind(
             identity,
         )?;
         let opts = t.inner().inner().inner().ctx().to_cold().options().clone();
-        let params =
-            if !crate::core::rt::options::get_nat(&opts, OPT_UNUSED_LEMMA_THRESHOLD.get(), 0)
-                .is_zero()
-            {
-                let c = params.config().clone().with_mark_instances(true);
-                params.with_config(c)
-            } else {
-                params
-            };
+        let params = if !crate::data::data::options::get(
+            &opts,
+            crate::lean_globals::lean::meta::tactic::grind::types::UNUSED_LEMMA_THRESHOLD.get(),
+        )
+        .is_zero()
+        {
+            let c = params.config().clone().with_mark_instances(true);
+            params.with_config(c)
+        } else {
+            params
+        };
         let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
             vec![params.into_obj(), seq.into_obj(), head.into_obj()],
             1,
@@ -567,7 +566,10 @@ pub fn eval_grind_core(
         None => Vec::new(),
     };
     let opts = t.inner().inner().inner().ctx().to_cold().options().clone();
-    if crate::core::rt::options::get_bool(&opts, OPT_GRIND_WARNING.get(), false) {
+    if crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::meta::tactic::grind::types::GRIND_WARNING.get(),
+    ) {
         crate::core::rt::log::log_warning_at(
             t,
             r,
@@ -1235,8 +1237,6 @@ fn quote_grind(
 }
 
 names! {
-    OPT_DEBUG_DROP_STEPS = "grind.debug.dropSteps";
-    OPT_DEBUG_BAD_ANCHORS = "grind.debug.badAnchors";
     K_ANCHOR = "Lean.Parser.Tactic.anchor";
     K_HEXNUM = "hexnum";
     TACTIC_NAME_GRIND_TRACE = "grind?";
@@ -1617,7 +1617,10 @@ fn grind_trace_script(
             &ematch,
         )?;
         let opts = core.ctx().to_cold().options().clone();
-        let seq = if crate::core::rt::options::get_bool(&opts, OPT_DEBUG_DROP_STEPS.get(), false) {
+        let seq = if crate::data::data::options::get(
+            &opts,
+            crate::lean_globals::lean::meta::tactic::grind::types::DROP_STEPS.get(),
+        ) {
             // `seq.dropLast`
             let mut v: Vec<TSyntax> = seq.iter().cloned().collect();
             v.pop();
@@ -1635,7 +1638,10 @@ fn grind_trace_script(
             quote_grind(&q, &cfg2, None, Some(ps), Some(seq))
         };
         let tacs = tacs.push(tac);
-        if crate::core::rt::options::get_bool(&opts, OPT_DEBUG_BAD_ANCHORS.get(), false) {
+        if crate::data::data::options::get(
+            &opts,
+            crate::lean_globals::lean::meta::tactic::grind::types::BAD_ANCHORS.get(),
+        ) {
             let bad = bad_anchor(&q);
             let replaced: Vec<TSyntax> = tacs
                 .iter()

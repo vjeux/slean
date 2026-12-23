@@ -685,6 +685,11 @@ thread_local! {
     > = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { actions: stack(RUN_M_ACTIONS) }
+}
+
 /// `runM uri pos completionInfoPos ctx lctx x` (`CancellableM`, the token last).
 pub fn run_m(
     uri: LString,

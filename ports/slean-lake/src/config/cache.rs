@@ -146,14 +146,11 @@ pub fn toolchain_to_string(k: &Obj) -> LString {
 use lean_types::lake::config::cache::{CacheServiceScopeImpl, CacheServiceScopeImplView};
 use lean_types::lean::data::json::basic::Json;
 use lean_types::lean_std::data::tree_map::raw::basic::Raw;
+use slean_lean::data::data::json::jstr;
 
 lean_obj::import! {
     /// `Lake.JsonObject.insertJson`
     pub(crate) fn insert_json(obj0: Raw<LString, Json>, prop1: LString, val2: Json) -> Raw<LString, Json> = "l_Lake_JsonObject_insertJson";
-}
-
-fn json_str(s: &str) -> Json {
-    Json::from_obj(Obj::new_ctor(3, [LString::new(s).into_obj()], 0).finish())
 }
 
 /// `Json.bool b`: constructor 1, its byte.
@@ -220,7 +217,7 @@ pub fn scope_to_json(scope: Obj) -> Json {
     match scope_view(&scope) {
         CacheServiceScopeImplView::None => json_bool(false),
         CacheServiceScopeImplView::Str { s } | CacheServiceScopeImplView::Repo { s } => {
-            json_str(s.as_str())
+            jstr(s.as_str())
         }
     }
 }
@@ -228,7 +225,7 @@ pub fn scope_to_json(scope: Obj) -> Json {
 /// `CacheServiceName.toJson`: its string.
 #[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheServiceName.toJson")]
 pub fn service_name_to_json(name: Obj) -> Json {
-    json_str(LString::cast_ref(&name).as_str())
+    jstr(LString::cast_ref(&name).as_str())
 }
 
 /// `Lake.CacheOutput.ofData data`.
@@ -246,9 +243,9 @@ pub fn cache_output_to_json(out: Obj) -> Json {
     let out = &out;
     let c = out.ctor().expect("a CacheOutput");
     let leaf = Raw::from_obj(Obj::boxed(1));
-    let obj = insert_json(leaf, LString::new("schemaVersion"), json_str("2026-02-25"));
+    let obj = insert_json(leaf, LString::new("schemaVersion"), jstr("2026-02-25"));
     let service = match LOption::<LString>::cast_ref(c.field(1)).get() {
-        Some(s) => json_str(s.as_str()),
+        Some(s) => jstr(s.as_str()),
         None => Json::from_obj(Obj::boxed(0)),
     };
     let mut obj = insert_json(obj, LString::new("service"), service);

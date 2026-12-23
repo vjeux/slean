@@ -279,55 +279,9 @@ fn to_graphviz(entry: lean_obj::Obj) -> LString {
     )
 }
 
-type BVLogicalExpr =
-    lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr;
-type LeanEntry = lean_types::lean_std::sat::aig::basic::Entrypoint<
-    lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
->;
-
-/// A bitblasted `BVLogicalExpr`: slean-sat's flat AIG and its output (spec 028 FR9), with the reader
-/// that knows its variables' indices, or Lean's entrypoint.
-enum Blasted {
-    Flat(
-        slean_sat::aig::Aig<slean_sat::bitblast::BvBit>,
-        slean_sat::aig::Fanin,
-        slean_sat_lean::bitblast::Reader,
-    ),
-    Lean(LeanEntry),
-}
-
-/// Its CNF: Lean's `CNF Nat`, or the flat AIG's as DIMACS text.
-enum Cnf {
-    Lean(lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>),
-    Dimacs(Vec<u8>),
-}
-
-/// `AIG.toCNF entry` by Std's code: slean-init's port.
-fn lean_to_cnf(entry: &LeanEntry) -> lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat> {
-    {
-        use lean_obj::Value;
-        let hashable = crate::sym::bv_decide::instances::hashable_bv_bit();
-        slean_init::sat::lean_std::sat::aig::cnf::to_cnf(
-            ::lean_obj::retype_ref(&hashable),
-            &crate::sym::bv_decide::instances::dec_eq_bv_bit().into_obj(),
-            ::lean_obj::retype(entry.clone()),
-        )
-    }
-}
-
-/// `BVLogicalExpr.bitblast bvExpr` by Std's code: slean-init's port.
-fn std_bitblast(bv_expr: &BVLogicalExpr) -> LeanEntry {
-    slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast(
-            bv_expr.clone(),
-        )
-}
-
 /// The flat AIG's CNF as `Std.Sat.CNF.dimacs` writes it, charging a heartbeat per node and per
 /// clause (spec 001 FR5).
-fn flat_dimacs(
-    aig: &slean_sat::aig::Aig<slean_sat::bitblast::BvBit>,
-    out: slean_sat::aig::Fanin,
-) -> Vec<u8> {
+fn flat_dimacs(aig: &impl slean_sat::aig::Nodes, out: slean_sat::aig::Fanin) -> Vec<u8> {
     let mut w = slean_sat::lrat::DimacsWriter::new();
     let mut clauses = 0u64;
     aig.to_cnf(out, |c| {
@@ -336,52 +290,16 @@ fn flat_dimacs(
         let ok = w.clause(c.iter().copied());
         debug_assert!(ok);
     });
-    lean_obj::charge(aig.len() as u64 + clauses);
+    lean_obj::charge(aig.size() as u64 + clauses);
     w.finish()
-}
-
-/// `BVLogicalExpr.bitblast bvExpr`: the flat bitblaster's (spec 028 FR9), unless it declines the
-/// expression (a vector beyond its arenas) or Lean's AIG is to be drawn (`graphviz`), which
-/// slean-init's port of Std's bitblaster builds.
-fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
-    let flat = if !graphviz {
-        slean_sat_lean::bitblast::read(bv_expr)
-    } else {
-        None
-    };
-    if let Some((reader, root)) = flat {
-        let (aig, out) = slean_sat::bitblast::bitblast(reader.problem(), root);
-        return Blasted::Flat(aig, out, reader);
-    }
-    Blasted::Lean(std_bitblast(bv_expr))
-}
-
-impl Blasted {
-    /// `entry.aig.decls.size`.
-    fn size(&self) -> usize {
-        use lean_types::lean_std::sat::aig::basic::{AIGApi, EntrypointApi};
-        match self {
-            Blasted::Flat(aig, ..) => aig.len(),
-            Blasted::Lean(entry) => entry.aig().decls().len(),
-        }
-    }
-
-    /// `AIG.toCNF entry`.
-    fn cnf(&self) -> Cnf {
-        match self {
-            Blasted::Flat(aig, out, _) => Cnf::Dimacs(flat_dimacs(aig, *out)),
-            Blasted::Lean(entry) => Cnf::Lean(lean_to_cnf(entry)),
-        }
-    }
 }
 
 /// `lratBitblaster ctx goal reflectionResult`: the reflected expression bitblasted to an AIG,
 /// converted to CNF and handed to the external solver; an LRAT certificate closes the goal, a
 /// satisfying assignment becomes the counterexample.
 ///
-/// perf-sat (spec 028 FR9, agreed with tactics): the AIG and the CNF come from slean-sat's flat
-/// bitblaster, node for node and clause for clause Std's, unless the expression has a number
-/// beyond it or the AIG is to be drawn (`graphviz`).
+/// The AIG and the CNF are slean-sat's (spec 028 FR9), node for node and clause for clause Std's. Lean's
+/// own AIG is built only to be drawn (`graphviz`).
 pub fn lrat_bitblaster(
     m: &mut LemmaM<'_>,
     ctx: &TacticContext,
@@ -401,7 +319,7 @@ pub fn lrat_bitblaster(
     use lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResultApi;
     use lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogicalApi;
     use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContextApi;
-    use lean_types::lean_std::sat::aig::basic::EntrypointApi;
+    use slean_sat::aig::Nodes;
     with_trace_node(
         m,
         META_TACTIC_BV.get(),
@@ -410,28 +328,33 @@ pub fn lrat_bitblaster(
         |m| {
             let bv_expr = rr.sat_expr().bv_expr().clone();
             let config = ctx.config().view();
-            let blasted = with_trace_node(
+            let (reader, aig, out) = with_trace_node(
                 m,
                 META_TACTIC_BV.get(),
                 default_trace_result,
                 |_, _| Ok(of_text("Bitblasting BVLogicalExpr to AIG")),
-                |_m| Ok(blast(&bv_expr, config.graphviz)),
+                |_m| {
+                    let read = slean_sat_lean::bitblast::read(&bv_expr);
+                    let (reader, root) =
+                        read.unwrap_or_else(|| slean_sat_lean::bitblast::too_long());
+                    let (aig, out) = slean_sat::bitblast::bitblast(reader.problem(), root);
+                    Ok((reader, aig, out))
+                },
                 true,
                 "",
             )?;
-            let aig_size = blasted.size();
             crate::core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
-                of_str(&format!("AIG has {aig_size} nodes."))
+                of_str(&format!("AIG has {} nodes.", aig.size()))
             })?;
             if config.graphviz {
-                let Blasted::Lean(entry) = &blasted else {
-                    unreachable!("graphviz takes Lean's AIG")
-                };
+                let entry = slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast(
+                    bv_expr.clone(),
+                );
                 let path = slean_init::system::init::system::file_path::join(
                     lean_types::init::system::file_path::FilePath::mk(LString::new(".")),
                     lean_types::init::system::file_path::FilePath::mk(LString::new("aig.gv")),
                 );
-                let gv = to_graphviz(entry.clone().into_obj());
+                let gv = to_graphviz(entry.into_obj());
                 let r = slean_init::system::init::system::io::write_file(&path, &gv);
                 lift_io_lemma(m, r)?;
             }
@@ -440,7 +363,7 @@ pub fn lrat_bitblaster(
                 META_TACTIC_SAT.get(),
                 default_trace_result,
                 |_, _| Ok(of_text("Converting AIG to CNF")),
-                |_m| Ok(blasted.cnf()),
+                |_m| Ok(flat_dimacs(&aig, out)),
                 true,
                 "",
             )?;
@@ -450,20 +373,9 @@ pub fn lrat_bitblaster(
                 default_trace_result,
                 |_, _| Ok(of_text("Obtaining external proof certificate")),
                 |m| {
-                    // The buffer moves into the call: no copy of the DIMACS text.
-                    let lean_cnf;
-                    let input = match cnf {
-                        Cnf::Lean(c) => {
-                            lean_cnf = c;
-                            crate::sym::bv_decide::lrat::cert::CnfInput::Lean(lean_cnf.as_obj())
-                        }
-                        Cnf::Dimacs(bytes) => {
-                            crate::sym::bv_decide::lrat::cert::CnfInput::Dimacs(bytes)
-                        }
-                    };
                     crate::sym::bv_decide::lrat::cert::run_external(
                         m.meta_m_mut().inner_mut(),
-                        input,
+                        crate::sym::bv_decide::lrat::cert::CnfInput::Dimacs(cnf),
                         ctx.solver(),
                         ctx.lrat_path(),
                         config.trim_proofs,
@@ -499,35 +411,17 @@ pub fn lrat_bitblaster(
                     })?;
                     let atoms =
                         crate::sym::bv_decide::reflect::basic::atoms_assignment_map(m.inner_mut());
-                    let equations = match &blasted {
-                        Blasted::Flat(aig, _, reader) => {
-                            crate::sym::bv_decide::counterexample::reconstruct_counter_example_of_bits(
-                                aig.decls
-                                    .iter()
-                                    .enumerate()
-                                    .filter_map(|(idx, d)| match *d {
-                                        slean_sat::aig::Decl::Atom(a) => {
-                                            let b = aig.atoms[a as usize];
-                                            Some((
-                                                idx,
-                                                reader.number_of(b.var),
-                                                lean_obj::Nat::from_u64(b.idx),
-                                            ))
-                                        }
-                                        _ => None,
-                                    }),
-                                assignment,
-                                &atoms,
-                            )
-                        }
-                        Blasted::Lean(entry) => {
-                            crate::sym::bv_decide::counterexample::reconstruct_counter_example(
-                                entry.aig(),
-                                assignment,
-                                &atoms,
-                            )
-                        }
-                    };
+                    let bits = aig.atoms().iter().map(|(node, bit)| {
+                        (
+                            *node as usize,
+                            reader.number_of(bit.var),
+                            lean_obj::Nat::from_u64(bit.idx),
+                        )
+                    });
+                    let equations =
+                        crate::sym::bv_decide::counterexample::reconstruct_counter_example_of_bits(
+                            bits, assignment, &atoms,
+                        );
                     let equations: Vec<_> = equations
                         .iter()
                         .filter(|p| !p.snd().fst().get())

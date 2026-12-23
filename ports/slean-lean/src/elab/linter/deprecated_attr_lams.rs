@@ -167,12 +167,18 @@ pub fn init_fn_lam_3(
     if let Some(new_name) = &new_name_q {
         crate::env::extra_mod_uses::record_extra_mod_use_from_decl(c, new_name, b)?;
         let lo = crate::core::rt::log::get_linter_options(c);
-        if crate::elab::linter::init::get_linter_value(&names(&["linter", "deprecated"]), true, &lo)
-        {
+        if crate::elab::linter::init::get_linter_value(
+            crate::lean_globals::lean::linter::deprecated::DEPRECATED.get(),
+            &lo,
+        ) {
             let env = c.env();
             let target = names(&["linter", "deprecated", "deprecatedTarget"]);
             let opts = crate::env::core_m_ops::checked_options(c.ctx());
-            if crate::core::rt::options::get_bool(&opts, &target, true) {
+            if crate::data::data::options::get(
+                &opts,
+                crate::lean_globals::lean::linter::deprecated::LINTER_DEPRECATED_DEPRECATED_TARGET
+                    .get(),
+            ) {
                 let disable_note = crate::data::vocab::message::message_note(cat(vec![
                     m("This warning can be disabled with `set_option "),
                     crate::data::vocab::message::message_of_name(target.clone()),

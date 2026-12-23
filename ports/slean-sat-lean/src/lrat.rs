@@ -22,33 +22,30 @@ use lean_types::lean_std::tactic::bv_decide::lrat::actions::{Action, ActionView}
 use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};
 use slean_base::hash::table::FxHashMap;
-use slean_sat::lrat::{Atom, Checker, Held, Int, Nat, Problem, Reject, Signs, Unsupported};
+use slean_sat::lrat::{Checker, Held, Int, Nat, Problem, Reject, Signs, Unsupported};
 
 /// `Std.Tactic.BVDecide.LRAT.IntAction`.
 pub type IntAction = Action<LArray<LInt>, LNat>;
 
+/// `n` for slean-sat.
 #[inline]
-fn nat(n: &LNat) -> Nat {
-    n.to_small().map_or(Nat::Big, |v| Nat::Small(v as u64))
-}
-
-#[inline]
-fn atom(n: &LNat) -> Atom<'_> {
+pub fn nat(n: &LNat) -> Nat<'_> {
     match n.to_small() {
-        Some(v) => Atom::Small(v as u64),
-        None => Atom::Big(n.limbs().expect("a big number")),
+        Some(v) => Nat::Small(v as u64),
+        None => Nat::Big(n.limbs().expect("a big number")),
     }
 }
 
+/// `i` for slean-sat.
 #[inline]
-fn int(i: &LInt) -> Int {
+pub fn int(i: &LInt) -> Int<'_> {
     match i.to_small() {
         Some(v) => Int::Small(v),
         None => {
             let (negative, limbs) = i.parts().expect("a big number");
             Int::Big {
                 positive: !negative,
-                limbs: limbs.into(),
+                limbs,
             }
         }
     }
@@ -56,7 +53,7 @@ fn int(i: &LInt) -> Int {
 
 /// Ends the process, for an input whose answer is not known because it takes too much memory (`what`):
 /// as running out of it does.
-pub(crate) fn give_up(what: &'static str) -> ! {
+pub fn give_up(what: &'static str) -> ! {
     slean_rt::alloc::too_big(what)
 }
 
@@ -68,8 +65,8 @@ pub(crate) fn known<T>(r: Result<T, Unsupported>) -> T {
 /// Parses the certificate `bytes` into `p`: whether Lean's parser accepts it.
 pub(crate) fn parsed(bytes: &[u8], p: &mut Problem) -> bool {
     match slean_sat::lrat::parse(bytes, p) {
-        Ok(()) => true,
-        Err(Reject::Syntax(_)) => false,
+        Ok(_) => true,
+        Err(Reject::Lean(_)) => false,
         Err(Reject::Unsupported(u)) => known(Err(u)),
     }
 }
@@ -109,7 +106,7 @@ fn encode_formula(cnf: &CNF<LNat>, p: &mut Problem) -> Result<(), Unsupported> {
             }
             None => {
                 let lits = view.atoms.iter().zip(pols);
-                let held = p.push_formula_clause(lits.map(|(a, &b)| (atom(a), b == 1)))?;
+                let held = p.push_formula_clause(lits.map(|(a, &b)| (nat(a), b == 1)))?;
                 atoms.map(|a| met_atoms.insert(a, held));
                 held
             }
@@ -138,7 +135,7 @@ fn encode_step(a: &IntAction, p: &mut Problem) -> Result<(), Unsupported> {
             let pivot = <Prod<LNat, Boxed<bool>> as Value>::cast_ref(pivot);
             p.push_add_rat(
                 c.iter().map(int),
-                (atom(pivot.fst()), pivot.snd().get()),
+                (nat(pivot.fst()), pivot.snd().get()),
                 rup_hints.iter().map(nat),
                 rat_hints.iter().map(|g| {
                     let hints = g.snd();

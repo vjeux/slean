@@ -942,11 +942,7 @@ pub fn collect_artifacts(
 /// The part files a module's own `.slean` file holds, a module pack, each with its bytes (spec 017 FR45).
 fn slean_parts(path: &Path) -> Result<Vec<(Part, Vec<u8>)>, String> {
     let held = slean_pack::held::Held::Own(path.to_path_buf());
-    let name = path
-        .file_stem()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_default();
-    let mut parts = slean_pack::held::module_files(&held, &name)?;
+    let mut parts = slean_pack::held::module_files(&held)?;
     // spec 017 FR62: and its `.ilean`, which a native build keeps in it.
     if let Some(ilean) = slean_pack::ilean::of_module_pack(path) {
         parts.push((Part::Ilean, ilean));

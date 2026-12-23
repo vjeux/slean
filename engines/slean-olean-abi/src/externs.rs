@@ -421,10 +421,9 @@ thread_local! {
 /// `saveModuleData` and `saveModuleDataParts`) kept in memory instead of written: their paths and
 /// bytes, in the order they were saved. A `.slean` writer encodes them with no scratch file.
 pub fn capture_saves<R>(f: impl FnOnce() -> R) -> (R, Vec<(String, Vec<u8>)>) {
-    let prev = CAPTURED.with(|c| c.replace(Some(Vec::new())));
+    let captured = slean_base::scoped::replace(&CAPTURED, Some(Vec::new()));
     let r = f();
-    let got = CAPTURED.with(|c| c.replace(prev)).unwrap_or_default();
-    (r, got)
+    (r, captured.finish().unwrap_or_default())
 }
 
 /// A region about to be written at `path`: kept by [`capture_saves`] when it runs on this thread

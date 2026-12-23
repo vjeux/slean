@@ -1,6 +1,9 @@
 //! Port of `Lean.Compiler.LCNF.Basic` (`src/Lean/Compiler/LCNF/Basic.lean`): code size measures,
 //! used free variables, recursion marks and argument instantiation.
 
+use crate::compiler::lcnf::code_form::{
+    AltNode, ArgNode, CodeForm, LeanCode, Node, Value as ValueNode,
+};
 use lean_obj::{LArray, Nat};
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, Arg, ArgView, Cases, Code, CodeDecl, CodeDeclView, CodeView, CtorInfo, Decl,
@@ -710,130 +713,146 @@ pub(crate) fn collect_type(e: &Expr, s: FVarIdHashSet) -> FVarIdHashSet {
     lean_used(s, |k| type_fvars(e, k))
 }
 
-/// `collectArg` (private).
-pub(crate) fn arg_fvars(arg: &Arg, k: &mut dyn UsedSink) {
-    match arg.view() {
-        ArgView::Erased => {}
-        ArgView::Fvar { fvar_id } => k.add(fvar_id),
-        ArgView::Type { expr } => type_fvars(expr, k),
-    }
-}
-
 /// `collectArgs` (private).
 pub(crate) fn args_fvars(args: &LArray<Arg>, k: &mut dyn UsedSink) {
-    for a in args.iter() {
-        arg_fvars(a, k);
+    nodes_fvars(LeanCode.args(args), k);
+}
+
+fn nodes_fvars<'a>(args: impl IntoIterator<Item = ArgNode<'a>>, k: &mut dyn UsedSink) {
+    for a in args {
+        match a {
+            ArgNode::Erased => {}
+            ArgNode::Var(x) => k.add(x),
+            ArgNode::Type(e) => type_fvars(e, k),
+        }
     }
 }
 
 /// `collectLetValue` (private).
 pub(crate) fn let_value_fvars(e: &LetValue, k: &mut dyn UsedSink) {
-    match e.view() {
-        LetValueView::Fvar { fvar_id, args } => {
-            k.add(fvar_id);
-            args_fvars(args, k);
-        }
-        LetValueView::Const { args, .. }
-        | LetValueView::Pap { args, .. }
-        | LetValueView::Fap { args, .. }
-        | LetValueView::Ctor { args, .. } => args_fvars(args, k),
-        LetValueView::Proj {
-            r#struct: fvar_id, ..
-        }
-        | LetValueView::Sproj { var: fvar_id, .. }
-        | LetValueView::Uproj { var: fvar_id, .. }
-        | LetValueView::Oproj { var: fvar_id, .. }
-        | LetValueView::Reset { var: fvar_id, .. }
-        | LetValueView::Box { fvar_id, .. }
-        | LetValueView::Unbox { fvar_id }
-        | LetValueView::IsShared { fvar_id } => k.add(fvar_id),
-        LetValueView::Lit { .. } | LetValueView::Erased => {}
-        LetValueView::Reuse { var, args, .. } => {
-            k.add(var);
-            args_fvars(args, k);
-        }
-    }
+    value_fvars(LeanCode, &LeanCode.value(e), k);
 }
 
-/// `collectParams` (private).
-pub(crate) fn params_fvars(ps: &LArray<Param>, k: &mut dyn UsedSink) {
-    for p in ps.iter() {
-        type_fvars(p.r#type(), k);
+fn value_fvars<'a, F: CodeForm<'a>>(form: F, v: &ValueNode<'a, F>, k: &mut dyn UsedSink) {
+    match v {
+        ValueNode::Lit(_) | ValueNode::Erased => {}
+        ValueNode::Proj(_, _, x) => k.add(x),
+        ValueNode::Var(f, args) => {
+            k.add(f);
+            nodes_fvars(form.args(*args), k);
+        }
+        ValueNode::Const(_, _, args) => nodes_fvars(form.args(*args), k),
+        ValueNode::Impure(v) => match v.view() {
+            LetValueView::Pap { args, .. }
+            | LetValueView::Fap { args, .. }
+            | LetValueView::Ctor { args, .. } => args_fvars(args, k),
+            LetValueView::Sproj { var: x, .. }
+            | LetValueView::Uproj { var: x, .. }
+            | LetValueView::Oproj { var: x, .. }
+            | LetValueView::Reset { var: x, .. }
+            | LetValueView::Box { fvar_id: x, .. }
+            | LetValueView::Unbox { fvar_id: x }
+            | LetValueView::IsShared { fvar_id: x } => k.add(x),
+            LetValueView::Reuse { var, args, .. } => {
+                k.add(var);
+                args_fvars(args, k);
+            }
+            LetValueView::Lit { .. }
+            | LetValueView::Erased
+            | LetValueView::Proj { .. }
+            | LetValueView::Const { .. }
+            | LetValueView::Fvar { .. } => let_value_fvars(v, k),
+        },
     }
 }
 
 /// `FunDecl.collectUsed`'s walk.
 pub(crate) fn fun_decl_fvars(decl: &FunDecl, k: &mut dyn UsedSink) {
-    type_fvars(decl.r#type(), k);
-    params_fvars(decl.params(), k);
-    code_fvars(decl.value(), k);
+    fun_fvars(LeanCode, (decl.r#type(), decl.params(), decl.value()), k);
 }
 
-/// `Code.collectUsed`'s walk: each case's last call is a tail call, so the continuation spine is a
-/// loop here.
-pub(crate) fn code_fvars(mut code: &Code, k: &mut dyn UsedSink) {
+fn fun_fvars<'a, F: CodeForm<'a>>(
+    form: F,
+    (ty, params, body): (&'a Expr, F::Params, F::Code),
+    k: &mut dyn UsedSink,
+) {
+    type_fvars(ty, k);
+    for (_, ty) in form.params(params) {
+        type_fvars(ty, k);
+    }
+    code_fvars(form, body, k);
+}
+
+/// `Code.collectUsed`'s walk, over either form of code: each case's last call is a tail call, so the continuation spine
+/// is a loop here.
+pub(crate) fn code_fvars<'a, F: CodeForm<'a>>(form: F, mut code: F::Code, k: &mut dyn UsedSink) {
     loop {
-        match code.view() {
-            CodeView::Let { decl, k: c } => {
-                type_fvars(decl.r#type(), k);
-                let_value_fvars(decl.value(), k);
-                code = c;
+        code = match form.node(code) {
+            Node::Let {
+                ty, value, k: c, ..
+            } => {
+                type_fvars(ty, k);
+                value_fvars(form, &value, k);
+                c
             }
-            CodeView::Jp { decl, k: c } | CodeView::Fun { decl, k: c } => {
-                fun_decl_fvars(decl, k);
-                code = c;
+            Node::Fun {
+                ty,
+                params,
+                body,
+                k: c,
+                ..
+            } => {
+                fun_fvars(form, (ty, params, body), k);
+                c
             }
-            CodeView::Cases { cases } => {
-                k.add(cases.discr());
-                type_fvars(cases.result_type(), k);
-                for alt in cases.alts().iter() {
-                    match alt.view() {
-                        AltView::Default { code: c } | AltView::CtorAlt { code: c, .. } => {
-                            code_fvars(c, k)
-                        }
-                        AltView::Alt {
-                            params, code: c, ..
-                        } => {
-                            params_fvars(params, k);
-                            code_fvars(c, k);
+            Node::Cases { x, ty, alts } => {
+                k.add(x);
+                type_fvars(ty, k);
+                for alt in form.alts(alts) {
+                    match alt {
+                        AltNode::Default(c) | AltNode::CtorAlt(_, c) => code_fvars(form, c, k),
+                        AltNode::Alt(_, params, c) => {
+                            for (_, ty) in form.params(params) {
+                                type_fvars(ty, k);
+                            }
+                            code_fvars(form, c, k);
                         }
                     }
                 }
                 return;
             }
-            CodeView::Return { fvar_id } => return k.add(fvar_id),
-            CodeView::Unreach { r#type } => return type_fvars(r#type, k),
-            CodeView::Jmp { fvar_id, args } => {
-                k.add(fvar_id);
-                return args_fvars(args, k);
+            Node::Return(x) => return k.add(x),
+            Node::Unreach(ty) => return type_fvars(ty, k),
+            Node::Jmp(j, args) => {
+                k.add(j);
+                return nodes_fvars(form.args(args), k);
             }
-            CodeView::Sset {
-                fvar_id, y, k: c, ..
-            }
-            | CodeView::Uset {
-                fvar_id, y, k: c, ..
-            } => {
-                k.add(fvar_id);
-                k.add(y);
-                code = c;
-            }
-            CodeView::Oset {
-                fvar_id, y, k: c, ..
-            } => {
-                k.add(fvar_id);
-                if let ArgView::Fvar { fvar_id: y } = y.view() {
-                    k.add(y);
-                }
-                code = c;
-            }
-            CodeView::Inc { fvar_id, k: c, .. }
-            | CodeView::Dec { fvar_id, k: c, .. }
-            | CodeView::Del { fvar_id, k: c }
-            | CodeView::SetTag { fvar_id, k: c, .. } => {
-                k.add(fvar_id);
-                code = c;
+            Node::Do(i, c) => {
+                instruction_fvars(i, k);
+                c
             }
         }
+    }
+}
+
+/// `Code.collectUsed`'s walk of an instruction that only impure code has, without what follows it.
+fn instruction_fvars(c: &Code, k: &mut dyn UsedSink) {
+    match c.view() {
+        CodeView::Sset { fvar_id, y, .. } | CodeView::Uset { fvar_id, y, .. } => {
+            k.add(fvar_id);
+            k.add(y);
+        }
+        CodeView::Oset { fvar_id, y, .. } => {
+            k.add(fvar_id);
+            if let ArgView::Fvar { fvar_id: y } = y.view() {
+                k.add(y);
+            }
+        }
+        CodeView::Inc { fvar_id, .. }
+        | CodeView::Dec { fvar_id, .. }
+        | CodeView::Del { fvar_id, .. }
+        | CodeView::SetTag { fvar_id, .. } => k.add(fvar_id),
+        _ => {}
     }
 }
 

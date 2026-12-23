@@ -554,9 +554,9 @@ impl ASimp {
             if needed[k] {
                 self.take_skipped(m, &mut skip);
                 out.push(if is_fun {
-                    Decl::Fun(self.int_fun_pub(m, &mut subst, v)?)
+                    Decl::Fun(self.int_fun(m, &mut subst, v)?)
                 } else {
-                    Decl::Let(self.int_let_pub(m, &mut subst, v))
+                    Decl::Let(self.int_let(m, &mut subst, v))
                 });
             } else if is_fun {
                 self.skip_fun(&subst, v, &mut skip);
@@ -575,7 +575,7 @@ impl ASimp {
                 let Kind::Let(Val::Const(n, us, cargs)) = self.a.var(spine[k]).kind.clone() else {
                     unreachable!("a call is a constant application")
                 };
-                let cargs = self.int_args_pub(&subst, cargs);
+                let cargs = self.int_args(&subst, cargs);
                 SpineExit::Call((n, us, self.a.args_of(cargs).to_vec()))
             }
         };

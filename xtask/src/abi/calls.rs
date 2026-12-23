@@ -10,10 +10,11 @@
 
 use rayon::prelude::*;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::part::Part;
 use slean_ir::decode::{Decoder, View};
 use slean_ir::fileenv::FileEnv;
 use slean_ir::interp::Env;
-use slean_ir::load::{FileObj, ext_entries, find_module_file};
+use slean_ir::load::{FileObj, ext_entries, module_file};
 use slean_ir::name::{IrPhases, Name, module_init_fn_name};
 use slean_ir::types::{Decl, Expr, ExternEntry, FnBody, Instr, Terminal};
 use slean_olean::{Image, ModuleData};
@@ -114,12 +115,17 @@ fn uses(b: &FnBody, out: &mut Vec<Use>) {
 /// Resolves `name`'s `.olean` path on `search_path`: the stock toolchain's `.olean` file (spec 036
 /// DEC-4).
 pub(crate) fn resolve_olean(search_path: &[PathBuf], name: &Name) -> Option<PathBuf> {
-    find_module_file(search_path, name, slean_base::part::Part::Olean)
+    stock_file(search_path, name, Part::Olean)
+}
+
+fn stock_file(search_path: &[PathBuf], name: &Name, part: Part) -> Option<PathBuf> {
+    let mut files = search_path.iter().map(|d| module_file(d, name, part));
+    files.find(|p| p.is_file())
 }
 
 /// Resolves `name`'s `.ir` path on `search_path`: the stock toolchain's `.ir` file.
 pub(crate) fn resolve_ir(search_path: &[PathBuf], name: &Name) -> Option<PathBuf> {
-    find_module_file(search_path, name, slean_base::part::Part::Ir)
+    stock_file(search_path, name, Part::Ir)
 }
 
 /// The IR of `module` on `search_path`: its `.ir` for a module-system module (the full IR), else

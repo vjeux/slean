@@ -12,7 +12,6 @@
 
 use crate::owners;
 use crate::util::{self, Args};
-use slean_ir::name::{mangled_boxed_name, package_symbol_prefix};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader};
@@ -238,11 +237,11 @@ impl Symbols {
             let m = s.modules.len() as u32;
             s.owners.push(owners::owner(name));
             s.modules.push(name.clone());
-            let prefix = package_symbol_prefix(ir.package.as_deref());
+            let prefix = slean_base::symbol::package_prefix(ir.package.as_deref());
             for d in &ir.decls {
                 if let slean_ir::types::Decl::Fdecl { name, .. } = d {
                     let sym = name.mangle(&prefix);
-                    s.of_symbol.insert(mangled_boxed_name(&sym), m);
+                    s.of_symbol.insert(slean_base::symbol::boxed(&sym), m);
                     s.of_symbol.insert(sym, m);
                 }
             }

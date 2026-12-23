@@ -375,7 +375,7 @@ pub(crate) fn emit(
         &[lib.to_path_buf()],
     )?;
     let mut e = Emitter {
-        prefix: slean_ir::name::package_symbol_prefix(ir.package.as_deref()),
+        prefix: slean_base::symbol::package_prefix(ir.package.as_deref()),
         decls: ir.decls.iter().map(|d| (d.name().to_string(), d)).collect(),
         fenv: &fenv,
         externs: &externs,

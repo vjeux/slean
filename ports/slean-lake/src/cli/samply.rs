@@ -17,6 +17,7 @@ use lean_types::init::system::io::{
 };
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json::basic::{Json, JsonApi};
+use slean_lean::data::data::json::{jarr, jnat};
 
 lean_obj::import! {
     /// `Lean.Name.Demangle.demangleSymbol`
@@ -97,16 +98,6 @@ fn get_val(j: &Json, k: &str) -> Result<Json, String> {
 /// `j.getNat?.toOption`.
 fn nat_opt(j: &Json) -> Option<Nat> {
     except(slean_lean::data::data::json::get_nat_q(j.clone())).ok()
-}
-
-/// `Json.arr`.
-fn arr(v: Vec<Json>) -> Json {
-    Json::arr(LArray::from_vec(v))
-}
-
-/// `toJson n` of a natural number.
-fn nat_json(n: Nat) -> Json {
-    Json::num(slean_lean::data::data::json::from_nat(n))
 }
 
 /// `Lake.Samply.requireCmd cmd installHint` (private): whether a command is on `PATH`.
@@ -223,7 +214,7 @@ pub fn build_symbolication_request(
     for lib in &libs {
         let debug_name = of_except(get_str(lib, "debugName"))?;
         let breakpad_id = of_except(get_str(lib, "breakpadId"))?;
-        memory_map.push(arr(vec![Json::str(debug_name), Json::str(breakpad_id)]));
+        memory_map.push(jarr(vec![Json::str(debug_name), Json::str(breakpad_id)]));
     }
     let threads = of_except(get_arr(&profile, "threads"))?;
     let mut stacks = Vec::new();
@@ -259,15 +250,15 @@ pub fn build_symbolication_request(
                 continue;
             };
             seen.insert(func_idx.clone());
-            frames.push(arr(vec![nat_json(lib_idx), nat_json(address)]));
+            frames.push(jarr(vec![jnat(lib_idx), jnat(address)]));
             func_map.push(func_idx.clone());
         }
-        stacks.push(arr(frames));
+        stacks.push(jarr(frames));
         func_maps.push(LArray::from_vec(func_map));
     }
     let req = slean_lean::data::data::json::mk_obj(&lean_types::List::from_vec(vec![
-        Prod::new(LString::new("memoryMap"), arr(memory_map)),
-        Prod::new(LString::new("stacks"), arr(stacks)),
+        Prod::new(LString::new("memoryMap"), jarr(memory_map)),
+        Prod::new(LString::new("stacks"), jarr(stacks)),
     ]));
     Ok(Prod::new(req, LArray::from_vec(func_maps)))
 }
@@ -330,8 +321,8 @@ pub fn apply_symbols(
             names[idx] = Nat::from_u64(strings.len() as u64);
             strings.push(name);
         }
-        let names = arr(names.into_iter().map(nat_json).collect());
-        let strings = arr(strings.into_iter().map(Json::str).collect());
+        let names = jarr(names.into_iter().map(jnat).collect());
+        let strings = jarr(strings.into_iter().map(Json::str).collect());
         let func_t =
             slean_lean::data::data::json::set_obj_val_bang(func_t, LString::new("name"), names);
         let t = slean_lean::data::data::json::set_obj_val_bang(
@@ -350,7 +341,7 @@ pub fn apply_symbols(
     let p = slean_lean::data::data::json::set_obj_val_bang(
         profile,
         LString::new("threads"),
-        arr(new_threads),
+        jarr(new_threads),
     );
     let meta = slean_lean::data::data::json::set_obj_val_bang(
         metadata,

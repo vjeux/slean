@@ -29,7 +29,6 @@ use std::collections::HashSet;
 static NAME_ITE: LeanStatic<Name> = LeanStatic::new();
 static NAME_DITE: LeanStatic<Name> = LeanStatic::new();
 static NAME_H: LeanStatic<Name> = LeanStatic::new();
-static NAME_BACKWARD_SPLIT: LeanStatic<Name> = LeanStatic::new();
 static TRACE_SPLIT_DEBUG: LeanStatic<Name> = LeanStatic::new();
 static TRACE_SPLIT_IF: LeanStatic<Name> = LeanStatic::new();
 static TRACE_SPLIT_FAILURE: LeanStatic<Name> = LeanStatic::new();
@@ -45,7 +44,6 @@ pub fn init() {
     NAME_ITE.set(names::simple("ite"));
     NAME_DITE.set(names::simple("dite"));
     NAME_H.set(names::simple("h"));
-    NAME_BACKWARD_SPLIT.set(dotted(&["backward", "split"]));
     TRACE_SPLIT_DEBUG.set(dotted(&["split", "debug"]));
     TRACE_SPLIT_IF.set(dotted(&["Meta", "Tactic", "splitIf"]));
     TRACE_SPLIT_FAILURE.set(dotted(&["split", "failure"]));
@@ -409,7 +407,10 @@ fn get_num_indices(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<lean_obj::
 fn use_new_semantics(m: &MetaM<'_>, use_new: bool) -> bool {
     use crate::core::rt::core_m::CoreOps;
     use_new
-        || !crate::core::rt::options::get_bool(m.inner().options(), NAME_BACKWARD_SPLIT.get(), true)
+        || !crate::data::data::options::get(
+            m.inner().options(),
+            crate::lean_globals::lean::meta::tactic::split_if::BACKWARD_SPLIT.get(),
+        )
 }
 
 pub(crate) fn default_stats() -> lean_types::lean::meta::tactic::simp::types::Stats {

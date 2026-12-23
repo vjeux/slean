@@ -141,6 +141,8 @@ pub struct Prefetch {
     jobs: FxHashMap<usize, std::thread::JoinHandle<Done>>,
     /// The workers' places in the process's thread budget (spec 010 FR58), back once it is done.
     _permits: slean_base::concurrency::Permits<'static>,
+    /// They are joined before the import ends, however it does.
+    _held: slean_base::sync::Held,
 }
 
 /// An empty `IO.FS.Stream.Buffer` in a fresh `IO.Ref`.
@@ -257,6 +259,7 @@ pub fn start(
     Some(Prefetch {
         jobs,
         _permits: permits,
+        _held: slean_base::sync::holding(),
     })
 }
 

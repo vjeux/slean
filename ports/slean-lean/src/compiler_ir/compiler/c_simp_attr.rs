@@ -114,10 +114,6 @@ crate::builtin_options! {
         "enable the `csimpNoncomputable` linter, which warns when a `@[csimp]` theorem replaces a definition that is not marked `noncomputable`.";
 }
 
-names! {
-    LINTER_CSIMP_NONCOMPUTABLE_N = "linter.csimpNoncomputable";
-}
-
 /// `lintComputable fromDeclName` (src/Lean/Compiler/CSimpAttr.lean): with
 /// `linter.csimpNoncomputable` on, the warning that a definition a `@[csimp]` theorem replaces is
 /// not `noncomputable`, so code compiled before the theorem may still call it. Recursors and
@@ -125,9 +121,10 @@ names! {
 fn lint_computable(m: &mut lean_types::monad::CoreM<'_>, from_decl_name: &Name) -> Res<()> {
     use crate::core::rt::core_m::CoreOps as _;
     use crate::core::rt::log::LogM as _;
-    let opt = LINTER_CSIMP_NONCOMPUTABLE_N.get();
+    use lean_types::lean::data::options::OptionApi as _;
+    let opt = crate::lean_globals::lean::compiler::c_simp_attr::LINTER_CSIMP_NONCOMPUTABLE.get();
     let opts = crate::core::rt::log::get_linter_options(m);
-    if !crate::elab::linter::init::get_linter_value(opt, false, &opts) {
+    if !crate::elab::linter::init::get_linter_value(opt, &opts) {
         return Ok(());
     }
     let env = m.env();
@@ -145,7 +142,7 @@ fn lint_computable(m: &mut lean_types::monad::CoreM<'_>, from_decl_name: &Name) 
         "` is replaced by a `@[csimp]` theorem but is not marked `noncomputable`, so code compiled before this theorem may still use the slow definition."
     );
     let r = m.log_ref();
-    crate::core::rt::log::log_lint(m, opt, &r, msg)
+    crate::core::rt::log::log_lint(m, opt.name(), &r, msg)
 }
 
 /// `CSimp.add declName kind`: a constant-replacement theorem's entry added to `ext` (`ext.add`:

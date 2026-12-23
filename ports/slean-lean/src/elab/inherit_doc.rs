@@ -349,10 +349,9 @@ pub fn init_fn_add(
         }
         // Outside the server, we do not have access to all docstrings
         let in_server = {
-            use lean_types::lean::data::options::OptionApi as _;
             let opt = crate::lean_globals::lean::core_m::IN_SERVER.get();
             let opts = crate::env::core_m_ops::checked_options(m.ctx());
-            crate::data::data::options::get_bool(&opts, opt.name(), opt.def_value().view())
+            crate::data::data::options::get(&opts, opt)
         };
         let is_module = {
             use lean_types::lean::environment::EnvironmentHeaderApi as _;

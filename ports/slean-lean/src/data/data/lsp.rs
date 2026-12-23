@@ -267,11 +267,9 @@ pub fn is_lean3_request(s: LString) -> bool {
 // ## Hand-written JSON instances (their functions: the compiler's lambdas take raw objects)
 
 mod hand_json {
-    use lean_obj::{Int, LString, Nat, Obj};
+    use lean_obj::{LString, Nat, Obj};
     use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
-    use lean_types::lean::data::json::basic::{
-        Json, JsonApi as _, JsonNumber, JsonNumberApi as _, JsonView,
-    };
+    use lean_types::lean::data::json::basic::{Json, JsonNumberApi as _, JsonView};
 
     pub(super) fn ok_idx(k: usize) -> Obj {
         Except::<LString, Obj>::ok(Obj::boxed(k)).into_obj()
@@ -283,10 +281,10 @@ mod hand_json {
         Except::<LString, Obj>::error(LString::new(&s)).into_obj()
     }
     pub(super) fn json_nat(n: u64) -> Obj {
-        Json::num(JsonNumber::mk(Int::from_i64(n as i64), Nat::small(0))).into_obj()
+        crate::data::data::json::jnat(Nat::from_u64(n)).into_obj()
     }
     pub(super) fn json_str(s: &str) -> Obj {
-        Json::str(LString::new(s)).into_obj()
+        crate::data::data::json::jstr(s).into_obj()
     }
     /// `j.getNat?` (`Json.num ⟨n, 0⟩`, `n ≥ 0`), as a machine word when small.
     pub(super) fn get_nat(j: &Json) -> Option<u64> {
@@ -946,7 +944,7 @@ pub mod ilean_json {
     use super::*;
     use lean_obj::Obj;
     use lean_types::init::prelude::{Except, ExceptView};
-    use lean_types::lean::data::json::basic::{Json, JsonNumber, JsonView};
+    use lean_types::lean::data::json::basic::{Json, JsonView};
     use lean_types::lean::data::lsp::internal::{Location, RefIdentView, RefInfo};
     use std::cmp::Ordering;
 
@@ -964,9 +962,6 @@ pub mod ilean_json {
             ExceptView::Error { a0 } => Err(a0.clone()),
             _ => unreachable!(),
         }
-    }
-    fn nat_json(n: &Nat) -> Json {
-        Json::num(JsonNumber::mk(lean_obj::Int::of_nat(n), Nat::small(0)))
     }
     fn nat_of(j: &Json) -> R<Nat> {
         res(crate::data::data::json::get_nat_q(j.clone()))
@@ -1058,12 +1053,13 @@ pub mod ilean_json {
     /// `ToJson RefInfo`: `definition` and `usages`, each location a list of its four positions and
     /// its parent declaration when it has one.
     pub(super) fn ref_info_to_json(i: &RefInfo) -> Json {
+        use crate::data::data::json::jnat;
         let location_to_list = |l: &Location| -> Json {
             let mut v = vec![
-                nat_json(l.start_pos_line()),
-                nat_json(l.start_pos_character()),
-                nat_json(l.end_pos_line()),
-                nat_json(l.end_pos_character()),
+                jnat(l.start_pos_line().clone()),
+                jnat(l.start_pos_character().clone()),
+                jnat(l.end_pos_line().clone()),
+                jnat(l.end_pos_character().clone()),
             ];
             if !l.parent_decl().as_str().is_empty() {
                 v.push(Json::str(l.parent_decl().clone()));
@@ -1182,9 +1178,9 @@ pub mod ilean_json {
         let Tree::Obj(fields) = t else {
             return None;
         };
-        // `getObjValAs?`: the field of that name (the last, as the parse keeps it).
+        // `getObjValAs?`: the field of that name (no other has it: Lean's parser takes no such file, nor does the pack's).
         let get = |name: &str| {
-            fields.iter().rev().find_map(|(k, v)| match k {
+            fields.iter().find_map(|(k, v)| match k {
                 TreeKey::Str(n) if *n == name => Some(v),
                 _ => None,
             })
@@ -1271,7 +1267,7 @@ pub mod ilean_json {
                 return None;
             };
             let field = |name: &str| {
-                info.iter().rev().find_map(|(k, v)| match k {
+                info.iter().find_map(|(k, v)| match k {
                     TreeKey::Str(n) if *n == name => Some(v),
                     _ => None,
                 })

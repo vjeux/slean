@@ -1043,7 +1043,7 @@ fn only_unboxed_or_dec(b: &FnBody, target: VarId, bt: &IrType) -> bool {
 }
 
 /// What is known of the functions a body calls, by the C function each is
-/// ([`crate::types::Callable::c_symbol`]).
+/// ([`crate::types::Signature::c_function`]).
 #[derive(Default)]
 struct Calls {
     /// C functions that borrow all their arguments, never read any object's `m_rc`, never decrement any

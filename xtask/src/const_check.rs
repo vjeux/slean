@@ -908,7 +908,7 @@ pub(crate) fn ir_index(
         .flat_map_iter(|f| {
             let mut out = Vec::new();
             if let Ok(ir) = slean_ir::load::read_ir_file(f) {
-                let prefix = slean_ir::name::package_symbol_prefix(ir.package.as_deref());
+                let prefix = slean_base::symbol::package_prefix(ir.package.as_deref());
                 for d in ir.decls {
                     match d {
                         slean_ir::types::Decl::Extern { name, ext, .. } => {
@@ -1323,7 +1323,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 continue;
             }
         };
-        let prefix = slean_ir::name::package_symbol_prefix(ir.package.as_deref());
+        let prefix = slean_base::symbol::package_prefix(ir.package.as_deref());
         let mut ir_eval = IrEval {
             decls: ir
                 .decls
@@ -1384,7 +1384,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     fenv: &fenv,
                     by_symbol: HashMap::new(),
                     externs: &externs,
-                    prefix: slean_ir::name::package_symbol_prefix(other.package.as_deref()),
+                    prefix: slean_base::symbol::package_prefix(other.package.as_deref()),
                     depth: 0,
                 };
                 other_eval.constant(n).map(Term::normalize)

@@ -65,6 +65,10 @@ pub(crate) fn in_task() -> bool {
 // T5. A running task's imp stays live while its closure runs; `CURRENT_TASK` names that task on
 //     the thread running it.
 
+slean_base::noted! {
+    pub(crate) fn note { task: cell(CURRENT_TASK), continuation: cell(BIND_CONT) }
+}
+
 struct TaskPtr(*mut lean_task_object);
 // SAFETY: hands a queued task to the dedicated thread that runs it; T3 governs its fields.
 unsafe impl Send for TaskPtr {}
@@ -991,6 +995,16 @@ impl TaskManager {
             let c = (*imp).m_closure;
             (*imp).m_closure = null_mut();
             lock.unlock();
+            // (a task that runs in the middle of an evaluation: left with it, the task has ended, without a
+            // value)
+            let if_left = crate::second_stack::evaluates().then(|| {
+                let session = session.clone();
+                slean_base::scoped::if_left(move || {
+                    if let Some(m) = tm() {
+                        Self::task_ran(&mut Lock::new(&m.mutex), session);
+                    }
+                })
+            });
             let ctx = crate::task_context::enter(t as usize);
             let bound = crate::session::task_enter(session.as_ref());
             let v = lean_apply_1(c, lean_box(0));
@@ -1000,6 +1014,7 @@ impl TaskManager {
                 lean_mark_mt(v);
             }
             drop(bound);
+            drop(if_left);
             crate::task_context::exit(ctx);
             // If deactivation was delayed by `m_keep_alive`, deactivate after the final execution.
             if !v.is_null() && (*imp).m_keep_alive != 0 {
@@ -1699,7 +1714,6 @@ unsafe fn task_map_core_raw(
     sync: bool,
     keep_alive: bool,
 ) -> lean_obj_res {
-    crate::refs::note_spawn();
     let tell = crate::task_reads::telling();
     // SAFETY: O2, T3: the owned `f` and `t` move into a fresh task depending on `t`, or, without
     // a manager or for a `sync` map of a finished task, `f` is applied to `t`'s value at once.
@@ -1766,7 +1780,6 @@ unsafe fn task_bind_core_raw(
     sync: bool,
     keep_alive: bool,
 ) -> lean_obj_res {
-    crate::refs::note_spawn();
     let tell = crate::task_reads::telling();
     // SAFETY: as `lean_task_map_core`, with `bind`'s closure.
     unsafe {
@@ -2061,7 +2074,6 @@ impl Owned {
     /// [`lean_task_spawn_core`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn task_spawn_core(self, prio: u32, keep_alive: bool) -> Owned {
-        crate::refs::note_spawn();
         let Some(m) = manager() else {
             // no manager: the closure runs now
             return self.apply_unit().task_pure();

@@ -14,11 +14,7 @@ use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::lean::level::Level;
 use lean_types::lean::util::pp_ext::{FormatWithInfos, FormatWithInfosApi, PPFns, PPFnsApi};
 use lean_types::prelude::*;
-use slean_base::names::NameLit;
 
-fn opt(s: NameLit) -> Name {
-    crate::data::names::of(s)
-}
 fn text(s: &str) -> Format {
     Format::text(LString::new(s))
 }
@@ -51,8 +47,14 @@ pub fn pp_context_unrestricted(ctx: PPContext) -> PPContext {
 /// `formatRawTerm ctx stx`: `formatStx` with `pp.raw.maxDepth` and `pp.raw.showInfo`.
 pub fn format_raw_term(ctx: &PPContext, stx: TSyntax) -> Format {
     let o = opts_of(ctx);
-    let depth = crate::data::data::options::get_nat(o, &opt(name!("pp.raw.maxDepth")), 32);
-    let show = crate::data::data::options::get_bool(o, &opt(name!("pp.raw.showInfo")), false);
+    let depth = crate::data::data::options::get(
+        o,
+        crate::lean_globals::lean::util::pp_ext::PP_RAW_MAX_DEPTH.get(),
+    );
+    let show = crate::data::data::options::get(
+        o,
+        crate::lean_globals::lean::util::pp_ext::PP_RAW_SHOW_INFO.get(),
+    );
     slean_init::core_data::init::data::format::syntax::syntax_format_stx(
         Syntax::from_obj(stx.into_obj()),
         lean_types::Option::some(depth),
@@ -98,7 +100,10 @@ fn err_text(e: IoError) -> Format {
 }
 /// The fallback for a failed printer: the raw form after the error under `pp.rawOnError`.
 fn fallback(ctx: &PPContext, what: &str, ex: IoError, raw: impl FnOnce() -> Format) -> Format {
-    if crate::data::data::options::get_bool(opts_of(ctx), &opt(name!("pp.rawOnError")), false) {
+    if crate::data::data::options::get(
+        opts_of(ctx),
+        crate::lean_globals::lean::util::pp_ext::PP_RAW_ON_ERROR.get(),
+    ) {
         let f = app(
             text(&format!("[Error pretty printing {what}: ")),
             err_text(ex),
@@ -116,7 +121,10 @@ fn fallback(ctx: &PPContext, what: &str, ex: IoError, raw: impl FnOnce() -> Form
 /// `ppExprWithInfos ctx e`.
 pub fn pp_expr_with_infos(ctx: PPContext, e: Expr) -> FormatWithInfos {
     let ctx = pp_context_unrestricted(ctx);
-    if crate::data::data::options::get_bool(opts_of(&ctx), &opt(name!("pp.raw")), false) {
+    if crate::data::data::options::get(
+        opts_of(&ctx),
+        crate::lean_globals::lean::util::pp_ext::PP_RAW.get(),
+    ) {
         let r = crate::data::vocab::metavar_context::instantiate::instantiate_mvars_core(
             ctx.mctx().clone(),
             e,
@@ -145,7 +153,10 @@ pub fn pp_const_name_with_infos(ctx: PPContext, n: Name) -> FormatWithInfos {
 /// `ppTerm ctx stx`.
 pub fn pp_term(ctx: PPContext, stx: TSyntax) -> Format {
     let ctx = pp_context_unrestricted(ctx);
-    if crate::data::data::options::get_bool(opts_of(&ctx), &opt(name!("pp.raw")), false) {
+    if crate::data::data::options::get(
+        opts_of(&ctx),
+        crate::lean_globals::lean::util::pp_ext::PP_RAW.get(),
+    ) {
         return format_raw_term(&ctx, stx);
     }
     let fns = pp_fns(&ctx);

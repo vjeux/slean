@@ -27,6 +27,7 @@ pub mod ctx;
 pub mod defeq;
 pub mod discr;
 pub mod error;
+pub mod facts;
 pub mod form;
 pub mod funinfo;
 pub mod grind;
@@ -44,9 +45,10 @@ mod terms;
 pub(crate) mod test_ctx;
 pub mod trace;
 
-pub use checker::{CRef, Caches, Checker, CheckerSeed, Counted, Counts, Session};
-pub use ctx::ReduceCtx;
+pub use checker::{CRef, Checker, CheckerSeed, Counted, Counts, Session};
+pub use ctx::{ReduceCtx, Setting};
 pub use error::{R, Stop, Throw};
+pub use facts::{Facts, Rules};
 pub use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::NameLit;
 use slean_base::number::Natural;
@@ -143,22 +145,51 @@ pub struct Config {
     /// applied, or throws ([`Throw::StringLitToCtor`]).
     pub string_lit_to_ctor: bool,
     /// The context's `inTypeClassResolution`.
-    pub in_type_class_resolution: bool,
+    pub in_type_class_resolution: Setting<bool>,
     /// The context's `univApprox`.
-    pub univ_approx: bool,
+    pub univ_approx: Setting<bool>,
     /// `Meta.Context.synthPendingDepth`: `synthPending` answers `false` without synthesizing
     /// above [`Config::max_synth_pending_depth`].
-    pub synth_pending_depth: u32,
+    pub synth_pending_depth: Setting<u32>,
     /// The `maxSynthPendingDepth` option.
-    pub max_synth_pending_depth: u32,
+    pub max_synth_pending_depth: Setting<u32>,
 }
 
 impl Config {
     /// `Config.toKey` (`src/Lean/Meta/Basic.lean`): the key Meta's caches file results under
-    /// (`configKey`).
+    /// (`configKey`), 25 bits. Each field is named here, so a new one doesn't compile until somebody has said
+    /// whether an answer depends on it.
     pub fn lean_key(&self) -> u64 {
+        let &Config {
+            transparency,
+            beta,
+            iota,
+            zeta,
+            zeta_have,
+            zeta_delta,
+            zeta_unused,
+            proj,
+            eta_struct,
+            proof_irrelevance,
+            assign_synthetic_opaque,
+            fo_approx,
+            ctx_approx,
+            const_approx,
+            quasi_pattern_approx,
+            is_def_eq_stuck_ex,
+            unification_hints,
+            offset_cnstrs,
+            config_univ_approx,
+            can_unfold_at_matcher,
+            string_lit_to_ctor,
+            // (Who reads one notes it; and see `settings_key`.)
+            in_type_class_resolution: Setting { .. },
+            univ_approx: Setting { .. },
+            synth_pending_depth: Setting { .. },
+            max_synth_pending_depth: Setting { .. },
+        } = self;
         // `TransparencyMode`'s constructors: all, default, reducible, instances, none, implicit.
-        let transparency: u64 = match self.transparency {
+        let transparency = match transparency {
             Transparency::All => 0,
             Transparency::Default => 1,
             Transparency::Reducible => 2,
@@ -166,29 +197,40 @@ impl Config {
             Transparency::None => 4,
             Transparency::Implicit => 5,
         };
-        let b = |x: bool| x as u64;
-        transparency
-            | b(self.fo_approx) << 3
-            | b(self.ctx_approx) << 4
-            | b(self.quasi_pattern_approx) << 5
-            | b(self.const_approx) << 6
-            | b(self.is_def_eq_stuck_ex) << 7
-            | b(self.unification_hints) << 8
-            | b(self.proof_irrelevance) << 9
-            | b(self.assign_synthetic_opaque) << 10
-            | b(self.offset_cnstrs) << 11
-            | b(self.iota) << 12
-            | b(self.beta) << 13
-            | b(self.zeta) << 14
-            | b(self.zeta_delta) << 15
-            | b(self.config_univ_approx) << 16
-            | (self.eta_struct as u64) << 17
-            | (self.proj as u64) << 19
-            | b(self.zeta_have) << 21
-            | b(self.zeta_unused) << 22
-            | b(self.can_unfold_at_matcher) << 23
-            | b(self.string_lit_to_ctor) << 24
+        let b = |x: bool| u32::from(x);
+        let key = transparency
+            | b(fo_approx) << 3
+            | b(ctx_approx) << 4
+            | b(quasi_pattern_approx) << 5
+            | b(const_approx) << 6
+            | b(is_def_eq_stuck_ex) << 7
+            | b(unification_hints) << 8
+            | b(proof_irrelevance) << 9
+            | b(assign_synthetic_opaque) << 10
+            | b(offset_cnstrs) << 11
+            | b(iota) << 12
+            | b(beta) << 13
+            | b(zeta) << 14
+            | b(zeta_delta) << 15
+            | b(config_univ_approx) << 16
+            | u32::from(eta_struct) << 17
+            | (proj as u32) << 19
+            | b(zeta_have) << 21
+            | b(zeta_unused) << 22
+            | b(can_unfold_at_matcher) << 23
+            | b(string_lit_to_ctor) << 24;
+        key.into()
     }
+
+    /// The [`Setting`]s that change inside a question, 5 bits, all 0 where a question usually starts:
+    /// `inTypeClassResolution`, `univApprox`, and `synthPendingDepth`, [`Config::DEEP`] for that and more.
+    pub(crate) fn settings_key(&self) -> u32 {
+        u32::from(self.in_type_class_resolution.in_key())
+            | u32::from(self.univ_approx.in_key()) << 1
+            | self.synth_pending_depth.in_key().min(Self::DEEP) << 2
+    }
+
+    pub(crate) const DEEP: u32 = 7;
 
     /// What `withConfigWithKey c` sees: it replaces the whole `Meta.Config`, so every field of it
     /// is at Lean's default (`src/Lean/Meta/Basic.lean`, `structure Config`); the context's
@@ -218,18 +260,6 @@ impl Config {
             string_lit_to_ctor: true,
             ..self
         }
-    }
-
-    /// What the checker's reduction and definitional equality caches depend on, packed: all of
-    /// Meta's `Config` ([`Config::lean_key`], 25 bits: a reduction asks `isDefEq`, which assigns a
-    /// unification hint's metavariables by the approximations) and `inTypeClassResolution`.
-    pub fn reduction_key(&self) -> u32 {
-        self.lean_key() as u32 | (self.in_type_class_resolution as u32) << 25
-    }
-
-    /// The context's `univApprox`.
-    pub fn univ_approx(&self) -> bool {
-        self.univ_approx
     }
 }
 
@@ -322,7 +352,7 @@ pub(crate) fn ensure_level_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelI
 /// index noted ([`MCtx::fvar_ngen`]), so that the variable is named as Meta's is wherever a term
 /// names it: a local hypothesis's origin, `Expr.lt`'s order of atoms, a term handed to Lean (the
 /// type of the auxiliary metavariable `isDefEqMVarSelf` declares under `isDefEqBinding`'s
-/// binders, which the answer's write-back declares in Meta's context, spec 027 FR20).
+/// binders, which the answer's write-back declares in Meta's context, spec 027 FR20), an exception's local context.
 pub(crate) fn fresh_local<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     n: NameId,
@@ -330,16 +360,21 @@ pub(crate) fn fresh_local<C: ArenaCtx>(
     bi: slean_term::BinderInfo,
     value: Option<ExprId>,
 ) -> ExprId {
-    let idx = chk.ctx.mctx().next_name_idx();
-    chk.ctx.mctx_mut().skip_name();
     let x = match value {
         Some(v) => chk.mk_let_decl(n, ty, v),
         None => chk.mk_local_decl(n, ty, bi),
     };
+    take_fvar_name(chk, x);
+    x
+}
+
+/// The name that Meta's generator gives the variable `x`, just opened, taken and noted ([`fresh_local`]).
+pub(crate) fn take_fvar_name<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId) {
+    let idx = chk.ctx.mctx().next_name_idx();
+    chk.ctx.mctx_mut().skip_name();
     if let (Some(i), ExprView::FVar(slean_term::FVarId(k))) = (idx, chk.st.expr_view(x)) {
         chk.ctx.mctx_mut().fvar_ngen.insert(k, i);
     }
-    x
 }
 
 pub(crate) fn is_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> bool {
@@ -771,8 +806,9 @@ pub struct DelayedAssign {
 pub struct LMVarDecl {
     /// The metavariable as a level of the checker's overlay.
     pub level: LevelId,
-    /// Its depth (`LMVarId.getLevel`): read-only below [`MCtx::level_assign_depth`].
-    pub depth: u32,
+    /// Its depth (`LMVarId.getLevel`): read-only below [`MCtx::level_assign_depth`]. `None` for one that the
+    /// question's metavariable context doesn't declare: a program made it up, or its context is gone.
+    pub depth: Option<u32>,
 }
 
 /// A metavariable context's number, its own among every context the process makes (each
@@ -786,6 +822,19 @@ impl Default for MCtxId {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         MCtxId(NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
     }
+}
+
+/// A metavariable the engine made, as a message shows it, whatever became of it.
+#[derive(Clone, Copy, Debug)]
+pub struct Made {
+    /// The metavariable.
+    pub term: ExprId,
+    /// `MetavarDecl.index`: its number.
+    pub index: u64,
+    /// Its type.
+    pub ty: ExprId,
+    /// `MetavarDecl.userName`: its telescope's binder's, or none.
+    pub user_name: NameId,
 }
 
 /// `PostponedEntry`: a universe level constraint `lhs =?= rhs` the engine postponed.
@@ -869,10 +918,10 @@ pub struct MCtx {
     /// The metavariables the engine made, by index (in order).
     created: Vec<u32>,
     created_levels: Vec<u32>,
-    /// `(term, mvarCounter, ty)` of every expression metavariable created during this session
-    /// (append-only, for `trace.Meta.synthInstance` / `trace.Meta.isDefEq` pretty-printing as
-    /// `?m.<index>` with its declared function arity even after rollback).
-    created_indices: Vec<(ExprId, u64, ExprId)>,
+    /// Every expression metavariable created during this session (append-only, for `trace.Meta.synthInstance` /
+    /// `trace.Meta.isDefEq` pretty-printing as `?m.<index>`, or by its name, with its declared function arity even
+    /// after rollback).
+    created_indices: Vec<Made>,
     /// When true, Meta's base `MetavarContext` may hold undecoded expression/delayed assignments
     /// or universe level assignments, so `nothing_assigned()` / `no_level_assigned()` stay false.
     pub has_lazy_expr_assigns: bool,
@@ -1072,6 +1121,17 @@ pub(crate) fn silently<C: ArenaCtx, T>(
     let counts = chk.counts.take();
     let r = f(chk);
     chk.counts = counts;
+    chk.ctx.mctx_mut().silent -= 1;
+    r
+}
+
+/// Runs `f` for nobody ([`ReduceCtx::aside`]): it takes no names, whoever would count them.
+pub fn unnamed<'a, C: ArenaCtx, T>(
+    chk: &mut Checker<'a, C>,
+    f: impl FnOnce(&mut Checker<'a, C>) -> T,
+) -> T {
+    chk.ctx.mctx_mut().silent += 1;
+    let r = f(chk);
     chk.ctx.mctx_mut().silent -= 1;
     r
 }
@@ -1347,7 +1407,7 @@ impl MCtx {
     }
 
     /// Takes the postponed universe level constraints at the current depth (`getResetPostponed`).
-    pub(crate) fn take_postponed(&mut self) -> Vec<Postponed> {
+    pub fn take_postponed(&mut self) -> Vec<Postponed> {
         std::mem::take(&mut self.postponed)
     }
 
@@ -1370,8 +1430,8 @@ impl MCtx {
         self.created.iter().map(|&i| &self.mvars[i as usize])
     }
 
-    /// `(term, mvarCounter, ty)` of every expression metavariable created on this `MCtx` (append-only).
-    pub fn created_mvar_indices(&self) -> &[(ExprId, u64, ExprId)] {
+    /// Every expression metavariable created on this `MCtx` (append-only).
+    pub fn created_mvar_indices(&self) -> &[Made] {
         &self.created_indices
     }
 
@@ -2003,7 +2063,12 @@ impl MCtx {
         let mvar_index = self.mvar_counter;
         self.mvar_counter += 1;
         self.created.push(self.mvars.len() as u32);
-        self.created_indices.push((term, mvar_index, ty));
+        self.created_indices.push(Made {
+            term,
+            index: mvar_index,
+            ty,
+            user_name: NameId::ANONYMOUS,
+        });
         self.by_term.insert(term, self.mvars.len());
         self.mvars.push(MVarDecl {
             term,
@@ -2026,6 +2091,8 @@ impl MCtx {
     /// Names the metavariable just made `n` (`mkFreshExprMVar ty kind n`).
     pub(crate) fn name_last_mvar(&mut self, n: NameId) {
         self.mvars.last_mut().expect("a metavariable").user_name = n;
+        let made = self.created_indices.last_mut();
+        made.expect("a metavariable").user_name = n;
     }
 
     pub(crate) fn mk_fresh_level_mvar_in(&mut self, st: &mut slean_term::Local<'_>) -> LevelId {
@@ -2059,7 +2126,10 @@ impl MCtx {
         let level = st.mk_level_mvar(n);
         self.created_levels.push(self.lmvars.len() as u32);
         self.by_level.insert(level, self.lmvars.len());
-        self.lmvars.push(LMVarDecl { level, depth });
+        self.lmvars.push(LMVarDecl {
+            level,
+            depth: Some(depth),
+        });
         level
     }
 
@@ -2186,32 +2256,14 @@ impl MCtx {
         self.lnext.push(v);
     }
 
-    pub fn level_assignable(&self, l: LevelId) -> bool {
-        self.level_value(l).is_none() && !self.level_read_only(l)
-    }
-
-    /// `LMVarId.isReadOnly`: the universe metavariable `l`'s depth is below
-    /// `levelAssignDepth` (an unknown one is read-only).
-    fn level_read_only(&self, l: LevelId) -> bool {
-        self.by_level
-            .get(&l)
-            .is_none_or(|&i| self.lmvars[i].depth < self.level_assign_depth)
-    }
-
-    /// Whether universe metavariable `l` is already declared on this `MCtx`.
+    /// Whether the universe metavariable `l` was looked up already.
     pub fn has_level_decl(&self, l: LevelId) -> bool {
         self.by_level.contains_key(&l)
     }
 
-    /// Whether the engine made the universe metavariable `l`, and nothing took it back.
-    pub fn made_level(&self, l: LevelId) -> bool {
-        let at = self.by_level.get(&l);
-        at.is_some_and(|&i| self.created_levels.binary_search(&(i as u32)).is_ok())
-    }
-
-    /// The depth of universe metavariable `l` (0 when unknown).
-    pub fn level_depth(&self, l: LevelId) -> u32 {
-        self.by_level.get(&l).map_or(0, |&i| self.lmvars[i].depth)
+    /// The depth of the universe metavariable `l`, `None` where the context doesn't declare it.
+    pub fn level_depth(&self, l: LevelId) -> Option<u32> {
+        self.lmvars[*self.by_level.get(&l)?].depth
     }
 }
 
@@ -2353,6 +2405,12 @@ pub trait ArenaCtx: ReduceCtx {
         false
     }
 
+    /// `(mctx.getLevelDecl l).depth` of the universe metavariable `l`, which the question's metavariable context doesn't
+    /// declare: Lean's `panic!` is reported, and it goes on with a declaration at depth 0.
+    fn undeclared_level(_chk: &mut Checker<'_, Self>, _l: LevelId) -> u32 {
+        0
+    }
+
     /// `getConstVal c` for a theorem: Meta's `findConstVal?` answers an asynchronous theorem's
     /// header signature, which the declaration the environment ends up with need not have (a
     /// theorem whose syntax ends early is added as `sorry`'s). Its universe parameters and type;
@@ -2421,14 +2479,16 @@ pub trait ArenaCtx: ReduceCtx {
     }
 
     /// The type Meta's `inferType` cache holds for `e` under the current configuration
-    /// (`checkInferTypeCache`'s lookup), as the question found it and with what it filed since.
+    /// (`checkInferTypeCache`'s lookup), as the question found it.
     fn lean_infer_cached(_chk: &mut Checker<'_, Self>, _e: ExprId) -> Option<ExprId> {
         None
     }
 
-    /// Records that Meta's `inferType` cache gets `e ↦ ty` under the current configuration
-    /// (`modifyInferTypeCache`), with the question's answer.
-    fn lean_infer_insert(_chk: &mut Checker<'_, Self>, _e: ExprId, _ty: ExprId) {}
+    /// Has Meta's `inferType` cache get `e ↦ ty` under the current configuration
+    /// (`modifyInferTypeCache`), with the question's answer: whether it does.
+    fn lean_infer_insert(_chk: &mut Checker<'_, Self>, _e: ExprId, _ty: ExprId) -> bool {
+        false
+    }
 
     /// Whether `realizeValue` computes values for `c` in a context of its own
     /// (`areRealizationsEnabledForConst`): its names are not the question's.
@@ -2437,8 +2497,7 @@ pub trait ArenaCtx: ReduceCtx {
     }
 
     /// What Meta's `getFunInfoNArgs` cache holds for `f` with `n` arguments under the current
-    /// configuration (`checkFunInfoCache`'s lookup), as the question found it and with what it
-    /// filed since.
+    /// configuration (`checkFunInfoCache`'s lookup), as the question found it.
     fn lean_fun_info_cached(
         _chk: &mut Checker<'_, Self>,
         _f: ExprId,
@@ -2447,14 +2506,15 @@ pub trait ArenaCtx: ReduceCtx {
         None
     }
 
-    /// Records that Meta's `getFunInfoNArgs` cache gets `info` for `f` with `n` arguments under
-    /// the current configuration, with the question's answer.
+    /// Has Meta's `getFunInfoNArgs` cache get `info` for `f` with `n` arguments under
+    /// the current configuration, with the question's answer: whether it does.
     fn lean_fun_info_insert(
         _chk: &mut Checker<'_, Self>,
         _f: ExprId,
         _n: usize,
-        _info: &std::rc::Rc<funinfo::FunInfo>,
-    ) {
+        _info: &funinfo::FunInfo,
+    ) -> bool {
+        false
     }
 
     /// The constants the `Nat` offset and literal reductions look at ([`offset`]), interned by an
@@ -2510,12 +2570,6 @@ pub trait ArenaCtx: ReduceCtx {
     /// The unification hints whose pattern may match `t`: `getMatch` of the hints' tree
     /// (`tryUnificationHints`' candidates, in Lean's order).
     fn unification_hint_candidates(chk: &mut Checker<'_, Self>, t: ExprId) -> R<Vec<NameId>>;
-
-    /// A name of the engine's own vocabulary (`Nat.add`, `instOfNatNat`, ...) in the overlay:
-    /// the host may remember it while the overlay lives.
-    fn static_name(chk: &mut Checker<'_, Self>, name: NameLit) -> NameId {
-        chk.st.mk_name_lit(name)
-    }
 
     /// `checkExponent n (warning := warn)`: whether `2 ^ n` is safe to evaluate, by `exponentiation.threshold`
     /// and [`rules::fits_the_runtime`]; the host records the option's read as Meta does, and logs Lean's warning
@@ -3253,8 +3307,8 @@ mod tests {
         // The second candidate level only, made after the names were taken.
         let l = lazy.mk_reserved_level_mvar_in(&mut st, prefix, first + 1, 2);
         assert_eq!(l, made[1]);
-        assert_eq!(lazy.level_depth(l), 2);
-        assert!(lazy.level_assignable(l));
+        assert_eq!(lazy.level_depth(l), Some(2));
+        assert!(lazy.level_value(l).is_none());
         assert_eq!(lazy.created_lmvars().count(), 1);
     }
 

@@ -5,27 +5,14 @@
 
 #![forbid(unsafe_code)]
 
+use crate::data::data::options::{is_on, marks};
 use crate::lean_globals::lean::pretty_printer::delaborator::options as o;
 use lean_obj::Nat;
-use lean_types::init::prelude::Name;
-use lean_types::lean::data::kv_map::DataValueView;
 use lean_types::lean::data::options::{Option as LeanOption, OptionApi, Options};
-use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi};
 
-/// `opts.get name defValue` at `Bool`.
-pub fn get_bool(opts: &Options, n: &Name, def: bool) -> bool {
-    match crate::data::data::options::find_q(opts, n).get() {
-        Some(v) => match v.view() {
-            DataValueView::OfBool { v } => v,
-            _ => def,
-        },
-        None => def,
-    }
-}
-
 fn b(opt: &LeanOption<Boxed<bool>>, opts: &Options, def: bool) -> bool {
-    get_bool(opts, opt.name(), def)
+    crate::data::data::options::get_q(opts, opt).unwrap_or(def)
 }
 
 fn dv(opt: &LeanOption<Boxed<bool>>) -> bool {
@@ -33,7 +20,7 @@ fn dv(opt: &LeanOption<Boxed<bool>>) -> bool {
 }
 
 fn n(opt: &LeanOption<Nat>, opts: &Options) -> Nat {
-    crate::data::data::options::nat_of(opts, opt)
+    crate::data::data::options::get(opts, opt)
 }
 
 macro_rules! bool_getters {
@@ -200,50 +187,40 @@ analyze_getters! {
     #[lean_obj::lean_export("Lean.getPPAnalyzeExplicitHoles", boxed)] get_pp_analyze_explicit_holes = EXPLICIT_HOLES;
 }
 
-fn analysis(x: &Options, last: &str) -> bool {
-    use lean_types::init::prelude::NameApi;
-    let n = ["pp", "analysis", last]
-        .iter()
-        .fold(Name::anonymous(), |p, s| {
-            Name::str(p, lean_obj::LString::new(s))
-        });
-    get_bool(x, &n, false)
-}
-
 /// `getPPAnalysisSkip`.
 #[lean_obj::lean_export("Lean.getPPAnalysisSkip", boxed)]
 pub fn get_pp_analysis_skip(x: &Options) -> bool {
-    analysis(x, "skip")
+    is_on(x, &marks::PP_ANALYSIS_SKIP)
 }
 /// `getPPAnalysisHole`.
 #[lean_obj::lean_export("Lean.getPPAnalysisHole", boxed)]
 pub fn get_pp_analysis_hole(x: &Options) -> bool {
-    analysis(x, "hole")
+    is_on(x, &marks::PP_ANALYSIS_HOLE)
 }
 /// `getPPAnalysisNamedArg`.
 #[lean_obj::lean_export("Lean.getPPAnalysisNamedArg", boxed)]
 pub fn get_pp_analysis_named_arg(x: &Options) -> bool {
-    analysis(x, "namedArg")
+    is_on(x, &marks::PP_ANALYSIS_NAMED_ARG)
 }
 /// `getPPAnalysisLetVarType`.
 #[lean_obj::lean_export("Lean.getPPAnalysisLetVarType", boxed)]
 pub fn get_pp_analysis_let_var_type(x: &Options) -> bool {
-    analysis(x, "letVarType")
+    is_on(x, &marks::PP_ANALYSIS_LET_VAR_TYPE)
 }
 /// `getPPAnalysisNeedsType`.
 #[lean_obj::lean_export("Lean.getPPAnalysisNeedsType", boxed)]
 pub fn get_pp_analysis_needs_type(x: &Options) -> bool {
-    analysis(x, "needsType")
+    is_on(x, &marks::PP_ANALYSIS_NEEDS_TYPE)
 }
 /// `getPPAnalysisBlockImplicit`.
 #[lean_obj::lean_export("Lean.getPPAnalysisBlockImplicit", boxed)]
 pub fn get_pp_analysis_block_implicit(x: &Options) -> bool {
-    analysis(x, "blockImplicit")
+    is_on(x, &marks::PP_ANALYSIS_BLOCK_IMPLICIT)
 }
 /// `getPPAnalysisNoDot`.
 #[lean_obj::lean_export("Lean.getPPAnalysisNoDot", boxed)]
 pub fn get_pp_analysis_no_dot(x: &Options) -> bool {
-    analysis(x, "noDot")
+    is_on(x, &marks::PP_ANALYSIS_NO_DOT)
 }
 
 // Startup code of `Lean/PrettyPrinter/Delaborator/TopDownAnalyze.lean`: the analysis options'

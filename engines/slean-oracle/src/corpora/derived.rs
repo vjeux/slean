@@ -264,7 +264,7 @@ impl Corpus for SleanTests {
 pub type Version = (u32, u32, u32);
 
 /// The version that `text` begins with, and what follows it.
-fn version(text: &str) -> Option<(Version, &str)> {
+pub fn version(text: &str) -> Option<(Version, &str)> {
     let (v, rest) = text.split_once(' ').unwrap_or((text, ""));
     let mut parts = v.split('.').map(|p| p.parse().ok());
     let (major, minor) = (parts.next()??, parts.next()??);

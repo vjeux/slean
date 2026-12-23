@@ -78,7 +78,10 @@ pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, hint: DeprecationHin
     use lean_types::lean::declaration::ConstantValApi;
     use lean_types::lean::linter::deprecated::DeprecationEntryApi;
     let lo = crate::core::rt::log::get_linter_options(m);
-    if !crate::elab::linter::init::get_linter_value(&name(&["linter", "deprecated"]), true, &lo) {
+    if !crate::elab::linter::init::get_linter_value(
+        crate::lean_globals::lean::linter::deprecated::DEPRECATED.get(),
+        &lo,
+    ) {
         return Ok(());
     }
     let env = m.inner().with_state(|s| {
@@ -428,13 +431,14 @@ pub fn check_deprecated_automation_attr(
     use lean_types::init::prelude::SourceInfoView;
     with_ref_meta(m, r, |m| {
         let lo = crate::core::rt::log::get_linter_options(m);
-        if !crate::elab::linter::init::get_linter_value(&name(&["linter", "deprecated"]), true, &lo)
-        {
+        let options = &crate::lean_globals::lean::linter::deprecated::DEPRECATED;
+        if !crate::elab::linter::init::get_linter_value(options.get(), &lo) {
             return Ok(());
         }
-        let automation_attr = name(&["linter", "deprecated", "automationAttr"]);
+        let automation_attr =
+            &crate::lean_globals::lean::linter::deprecated::LINTER_DEPRECATED_AUTOMATION_ATTR;
         let opts = crate::env::core_m_ops::checked_options(m.inner().ctx());
-        if !crate::core::rt::options::get_bool(&opts, &automation_attr, true) {
+        if !crate::data::data::options::get(&opts, automation_attr.get()) {
             return Ok(());
         }
         // Not `Core.shouldCheckDeprecated`, which is disabled in the declaration being deprecated
@@ -510,7 +514,7 @@ pub fn check_deprecated_automation_attr(
                 s(
                     "Removing the attribute may break proofs that rely on it. If it needs to be kept for now, this warning can be disabled with `set_option ",
                 ),
-                crate::data::vocab::message::message_of_name(automation_attr),
+                crate::data::vocab::message::message_of_name(automation_attr.get().name().clone()),
                 s(" false in`"),
             ])),
         );

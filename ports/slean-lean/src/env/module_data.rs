@@ -26,6 +26,7 @@ use lean_types::{Prod, ProdApi};
 use slean_base::hash::table::FxHashMap;
 use slean_base::part::Part;
 use slean_base::sync::{Arc, OnceLock, RwLock};
+use slean_pack::held::{Found, Held, module_on};
 
 type Entries = LArray<Prod<Name, LArray<Obj>>>;
 type Ext = PersistentEnvExtension<Obj, Obj, Obj>;
@@ -817,18 +818,11 @@ mod unplaced {
 
     /// Records the first pass over `mods` until the guard is dropped.
     pub(super) fn record(mods: &LArray<ModuleData>) -> Guard {
-        let prev = UNPLACED.with(|u| u.replace(Some((key(mods), None))));
-        Guard(prev)
+        slean_base::scoped::replace(&UNPLACED, Some((key(mods), None)))
     }
 
-    pub(super) struct Guard(Option<(Key, Option<Vec<(usize, ImportedEntries)>>)>);
-
-    impl Drop for Guard {
-        fn drop(&mut self) {
-            let prev = self.0.take();
-            UNPLACED.with(|u| *u.borrow_mut() = prev);
-        }
-    }
+    pub(super) type Guard =
+        slean_base::scoped::Replaced<Option<(Key, Option<Vec<(usize, ImportedEntries)>>)>>;
 
     pub(super) fn recording(k: Key) -> bool {
         UNPLACED.with(|u| u.borrow().as_ref().is_some_and(|(key, _)| *key == k))
@@ -905,37 +899,20 @@ pub fn set_imported_ir_entries(
 pub fn read_module_data_parts_of_mod(
     m: Name,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
-    let m_file = crate::data::util::path::find_olean_own(m.clone())?;
-    // spec 017 FR54: a module a package pack of its directory holds.
-    if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, false, usize::MAX)
-    {
-        return parts;
-    }
-    if !on_disk(&m_file) {
-        // spec 017 DEC-9: a module held in its own `.slean`, a module pack.
-        if let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, false, usize::MAX) {
-            return parts;
-        }
-        // a part slean serves only as a file (spec 017 FR45), or none
-        if !slean_init::system::init::system::io::path_exists(&m_file) {
-            return Err(no_object_file(&m_file, &m));
-        }
-    }
-    Ok(read_parts_summarized(&m_file, usize::MAX)?.0)
+    Ok(read_parts_of_mod_summarized(m, usize::MAX)?.0)
 }
 
-/// Lean's error for a module `m` whose `.olean` path `m_file` names no file; or for the pack that may hold it,
-/// when a slean with another number made that (spec 017 FR73).
-fn no_object_file(m_file: &FilePath, m: &Name) -> IoError {
-    let olean = m_file.to_string();
-    if let Some(e) = crate::env::native_slean::search_dir(m, olean.as_str())
-        .and_then(|dir| crate::env::pack_read::in_another_s(std::path::Path::new(dir)))
-    {
+/// Lean's error for a module `m` that is nowhere, whose first `.olean` file would be `olean`; or for the pack that may
+/// hold it, when a slean with another number made that (spec 017 FR73).
+fn no_object_file(olean: &std::path::Path, m: &Name) -> IoError {
+    let parts = crate::env::native_slean::components(m).unwrap_or_default();
+    let dir = slean_base::modname::dir_of(olean, &parts);
+    if let Some(e) = dir.and_then(crate::env::pack_read::in_another_s) {
         return e;
     }
     user_error(&format!(
         "object file '{}' of module {} does not exist",
-        m_file.to_string().as_str(),
+        olean.display(),
         name_string(m)
     ))
 }
@@ -954,20 +931,20 @@ pub fn on_disk(p: &FilePath) -> bool {
 /// [`read_module_data_parts_of_mod`] up to its first `limit` parts (spec 017 FR65: those the
 /// import reads), with the parts' summaries (none for a module read from a `.slean`).
 fn read_parts_of_mod_summarized(m: Name, limit: usize) -> Result<(Parts, PartSummaries), IoError> {
-    let m_file = crate::data::util::path::find_olean_own(m.clone())?;
-    // spec 017 FR54: a module a package pack of its directory holds, read once (asking whether the
-    // pack holds it reads the parts).
-    if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, false, limit) {
-        return Ok((parts?, Vec::new()));
-    }
-    if !on_disk(&m_file) {
-        // spec 017 DEC-9: a module held in its own `.slean`, a module pack.
-        if let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, false, limit) {
-            return Ok((parts?, Vec::new()));
+    let (olean, found) = crate::env::pack_read::find(&m)?;
+    match found {
+        Some(Found::Files(_)) => {
+            let olean = FilePath::mk(lean_obj::LString::new(&olean.to_string_lossy()));
+            read_parts_summarized(&olean, limit)
         }
-        return Ok((read_module_data_parts_of_mod(m)?, Vec::new()));
+        // spec 017 DEC-9, FR54: a module in a pack, its own or its package's.
+        Some(Found::Held(held)) => Ok((
+            crate::env::pack_read::read(&held, false, limit)?,
+            Vec::new(),
+        )),
+        Some(Found::Other(own)) => Err(crate::env::pack_read::made_by_another(&own)),
+        None => Err(no_object_file(&olean, &m)),
     }
-    read_parts_summarized(&m_file, limit)
 }
 
 /// spec 017 FR27: a module's part files and their summaries, the module system's parts when the
@@ -1126,26 +1103,22 @@ fn name_of_components<'a>(
 /// `readIRPartsOfMod mod`: the `.ir.sig` and `.ir` when the signature file exists.
 #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.readIRPartsOfMod", io, boxed)]
 pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
-    let m_file = crate::data::util::path::find_olean_own(m.clone())?;
-    // spec 017 FR54: a module a package pack of its directory holds.
-    if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, true, usize::MAX)
-    {
-        return parts;
-    }
+    let (m_file, found) = crate::env::pack_read::find(&m)?;
+    let m_file = FilePath::mk(lean_obj::LString::new(&m_file.to_string_lossy()));
     let ir_sig_file = part_beside(&m_file, Part::IrSig);
     // (from its directory's names, once an import: spec 044 FR22; `pathExists` was a `statx` per
     // module and import)
-    let sig_on_disk = on_disk(&ir_sig_file);
-    // spec 017 DEC-9: a module held in its own `.slean`, a module pack (its `.olean` missing too),
-    // the file system itself asked ([`on_disk`]).
-    if !sig_on_disk
-        && !on_disk(&m_file)
-        && let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, true, usize::MAX)
-    {
-        return parts;
-    }
-    if !sig_on_disk {
-        return Ok(LArray::new());
+    match found {
+        // spec 017 FR54: a module in its package's pack, which holds all of it.
+        Some(Found::Held(held @ Held::Package(..))) => {
+            return crate::env::pack_read::read(&held, true, usize::MAX);
+        }
+        // spec 017 DEC-9: a module in its own `.slean`, but for one whose code `leanir` wrote apart.
+        Some(Found::Held(held @ Held::Own(_))) if !on_disk(&ir_sig_file) => {
+            return crate::env::pack_read::read(&held, true, usize::MAX);
+        }
+        _ if !on_disk(&ir_sig_file) => return Ok(LArray::new()),
+        _ => {}
     }
     let ir_file = part_beside(&m_file, Part::Ir);
     read_ir_files(&LArray::from_vec(vec![ir_sig_file, ir_file]))
@@ -1269,7 +1242,7 @@ pub fn mark_all_exported(s: ImportState) -> ImportState {
 use lean_types::init::system::st::Ref;
 use lean_types::lean::setup::IRPhases;
 
-type Parts = LArray<Prod<ModuleData, CompactedRegion>>;
+use crate::env::pack_read::Parts;
 
 /// `ImportArtifacts.olean?` and the like: `toArrays[i]?.bind (·[j]?)` (the structure is its one
 /// field at runtime).
@@ -1460,8 +1433,10 @@ impl Core<'_> {
                 continue;
             }
             let olean = crate::data::util::path::find_olean_own(m.clone())?;
-            if slean_pack::held::tried_since(olean.to_string().as_str().as_ref(), pack) {
-                return Err(no_object_file(&olean, m));
+            let olean = olean.to_string();
+            let olean = std::path::Path::new(olean.as_str());
+            if slean_pack::held::tried_since(olean, pack) {
+                return Err(no_object_file(olean, m));
             }
         }
         Ok(())
@@ -1630,11 +1605,9 @@ impl Core<'_> {
         // spec 017 FR28: on a cold import, the modules about to be read validated on workers ahead
         // of this walk, which then finds them recorded.
         if slean_olean::prevalidate::cold() {
-            slean_olean::prevalidate::set_search_path(|| {
-                crate::data::util::path::search_path_dirs()
-                    .into_iter()
-                    .map(std::path::PathBuf::from)
-                    .collect()
+            slean_olean::prevalidate::set_finder(|| {
+                let dirs = crate::data::util::path::search_path_dirs();
+                move |m| module_on(&slean_pack::held::Now, &dirs, m).ok()??.files()
             });
             let chains: Vec<Vec<String>> = imports
                 .iter()
@@ -2854,11 +2827,10 @@ pub fn import_modules_own(
             arts,
         );
     }
-    let profiler = {
-        use lean_types::init::prelude::NameApi;
-        let n = Name::str(Name::anonymous(), lean_obj::LString::new("profiler"));
-        crate::data::data::options::get_bool(&opts, &n, false)
-    };
+    let profiler = crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::util::profile::PROFILER.get(),
+    );
     if !profiler {
         return import_modules_body(
             imports,

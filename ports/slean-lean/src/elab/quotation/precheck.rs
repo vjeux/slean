@@ -192,8 +192,13 @@ pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
 pub fn run_precheck(m: &mut TermM<'_>, stx: &Syntax) -> R<()> {
     use lean_types::lean::elab::quotation::precheck::{Context, ContextApi};
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-    let on = crate::core::rt::options::get_bool(&opts, &name(&["quotPrecheck"]), true)
-        && crate::core::rt::options::get_bool(&opts, &name(&["hygiene"]), true);
+    let on = crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::elab::quotation::precheck::QUOT_PRECHECK.get(),
+    ) && crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::elab::quotation::util::HYGIENE.get(),
+    );
     if !on {
         return Ok(());
     }
@@ -335,11 +340,7 @@ pub fn precheck_ident(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
     for r in rs.iter() {
         let e = r.fst();
         if let ExprView::Fvar { .. } = e.view() {
-            let allow = crate::core::rt::options::get_bool(
-                &options(m),
-                &name(&["quotPrecheck", "allowSectionVars"]),
-                false,
-            );
+            let allow = crate::data::data::options::get(&options(m), crate::lean_globals::lean::elab::quotation::precheck::QUOT_PRECHECK_ALLOW_SECTION_VARS.get());
             if allow && is_section_variable(m.inner(), e) {
                 return Ok(());
             }

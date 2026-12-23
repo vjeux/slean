@@ -6,6 +6,7 @@
 //! public `Lean.Idbg`, unchanged.
 //! The `@[builtin_term_elab]`/`@[builtin_doElem_*]` registrations are compiler-ir's startup code.
 
+use crate::data::data::json::{jnat, jobj, jstr};
 use crate::elab_decl::util::*;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Except, ExceptApi, ExceptView, Name, NameView};
@@ -14,7 +15,7 @@ use lean_types::lean::data::json::basic::{Json, JsonApi, JsonView};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, Literal, LiteralApi, LiteralView};
 use lean_types::lean::level::{Level, LevelApi, LevelView};
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
+use lean_types::{List, ListApi, Option as LOption, OptionApi};
 
 /// `s!"{msg}"` errors of the `Except String` deserializers.
 type JR<T> = Except<LString, T>;
@@ -33,25 +34,6 @@ fn exc<T: Value>(r: Result<T, LString>) -> JR<T> {
         Ok(v) => Except::ok(v),
         Err(e) => Except::error(e),
     }
-}
-
-/// `Json.mkObj kvs`.
-fn obj(kvs: Vec<(&str, Json)>) -> Json {
-    let l: Vec<Prod<LString, Json>> = kvs
-        .into_iter()
-        .map(|(k, v)| Prod::new(LString::new(k), v))
-        .collect();
-    crate::data::data::json::mk_obj(&List::from_vec(l))
-}
-
-/// `(n : Json)` for a natural number.
-fn json_nat(n: Nat) -> Json {
-    Json::num(crate::data::data::json::from_nat(n))
-}
-
-/// `(s : Json)`.
-fn json_str(s: &str) -> Json {
-    Json::str(LString::new(s))
 }
 
 /// `toString j` (`Json.pretty j`, width 80).
@@ -117,18 +99,18 @@ fn str_from_json(j: &Json) -> Result<LString, LString> {
 pub fn name_to_json(n: Name) -> Json {
     match n.view() {
         NameView::Anonymous => Json::null(),
-        NameView::Str { pre, str } => obj(vec![(
+        NameView::Str { pre, str } => jobj(vec![(
             "str",
             Json::arr(LArray::from_vec(vec![
                 name_to_json(pre.clone()),
                 Json::str(str.clone()),
             ])),
         )]),
-        NameView::Num { pre, i } => obj(vec![(
+        NameView::Num { pre, i } => jobj(vec![(
             "num",
             Json::arr(LArray::from_vec(vec![
                 name_to_json(pre.clone()),
-                json_nat(i.clone()),
+                jnat(i.clone()),
             ])),
         )]),
     }
@@ -161,7 +143,7 @@ pub fn name_from_json_q(j: Json) -> JR<Name> {
 /// `binderInfoToJson bi`.
 #[lean_obj::lean_export("Lean.Idbg.binderInfoToJson", boxed, repr(x0 = u8))]
 pub fn binder_info_to_json(bi: BinderInfo) -> Json {
-    json_str(match bi {
+    jstr(match bi {
         BinderInfo::Default => "default",
         BinderInfo::Implicit => "implicit",
         BinderInfo::StrictImplicit => "strictImplicit",
@@ -196,8 +178,8 @@ pub fn binder_info_from_json_q(j: Json) -> JR<lean_types::Boxed<BinderInfo>> {
 #[lean_obj::lean_export("Lean.Idbg.literalToJson")]
 pub fn literal_to_json(l: Literal) -> Json {
     match l.view() {
-        LiteralView::NatVal { val } => obj(vec![("natVal", json_nat(val.clone()))]),
-        LiteralView::StrVal { val } => obj(vec![("strVal", Json::str(val.clone()))]),
+        LiteralView::NatVal { val } => jobj(vec![("natVal", jnat(val.clone()))]),
+        LiteralView::StrVal { val } => jobj(vec![("strVal", Json::str(val.clone()))]),
     }
 }
 
@@ -224,26 +206,26 @@ pub fn literal_from_json_q(j: Json) -> JR<Literal> {
 #[lean_obj::lean_export("Lean.Idbg.levelToJson")]
 pub fn level_to_json(l: Level) -> Json {
     match l.view() {
-        LevelView::Zero => obj(vec![("zero", Json::null())]),
-        LevelView::Succ { a0 } => obj(vec![("succ", level_to_json(a0.clone()))]),
-        LevelView::Max { a0, a1 } => obj(vec![(
+        LevelView::Zero => jobj(vec![("zero", Json::null())]),
+        LevelView::Succ { a0 } => jobj(vec![("succ", level_to_json(a0.clone()))]),
+        LevelView::Max { a0, a1 } => jobj(vec![(
             "max",
             Json::arr(LArray::from_vec(vec![
                 level_to_json(a0.clone()),
                 level_to_json(a1.clone()),
             ])),
         )]),
-        LevelView::Imax { a0, a1 } => obj(vec![(
+        LevelView::Imax { a0, a1 } => jobj(vec![(
             "imax",
             Json::arr(LArray::from_vec(vec![
                 level_to_json(a0.clone()),
                 level_to_json(a1.clone()),
             ])),
         )]),
-        LevelView::Param { a0 } => obj(vec![("param", name_to_json(a0.clone()))]),
+        LevelView::Param { a0 } => jobj(vec![("param", name_to_json(a0.clone()))]),
         LevelView::Mvar { a0 } => {
             use lean_types::lean::level::LevelMVarIdApi;
-            obj(vec![("mvar", name_to_json(a0.name().clone()))])
+            jobj(vec![("mvar", name_to_json(a0.name().clone()))])
         }
     }
 }
@@ -287,7 +269,7 @@ pub fn level_from_json_q(j: Json) -> JR<Level> {
 pub fn expr_to_json(e: Expr) -> Json {
     use lean_types::lean::expr::{FVarIdApi, MVarIdApi};
     let binder = |n: &Name, ty: &Expr, b: &Expr, bi: BinderInfo| {
-        obj(vec![
+        jobj(vec![
             ("name", name_to_json(n.clone())),
             ("type", expr_to_json(ty.clone())),
             ("body", expr_to_json(b.clone())),
@@ -295,13 +277,11 @@ pub fn expr_to_json(e: Expr) -> Json {
         ])
     };
     match e.view() {
-        ExprView::Bvar { de_bruijn_index } => {
-            obj(vec![("bvar", json_nat(de_bruijn_index.clone()))])
-        }
-        ExprView::Fvar { fvar_id } => obj(vec![("fvar", name_to_json(fvar_id.name().clone()))]),
-        ExprView::Mvar { mvar_id } => obj(vec![("mvar", name_to_json(mvar_id.name().clone()))]),
-        ExprView::Sort { u } => obj(vec![("sort", level_to_json(u.clone()))]),
-        ExprView::Const { decl_name, us } => obj(vec![
+        ExprView::Bvar { de_bruijn_index } => jobj(vec![("bvar", jnat(de_bruijn_index.clone()))]),
+        ExprView::Fvar { fvar_id } => jobj(vec![("fvar", name_to_json(fvar_id.name().clone()))]),
+        ExprView::Mvar { mvar_id } => jobj(vec![("mvar", name_to_json(mvar_id.name().clone()))]),
+        ExprView::Sort { u } => jobj(vec![("sort", level_to_json(u.clone()))]),
+        ExprView::Const { decl_name, us } => jobj(vec![
             ("const", name_to_json(decl_name.clone())),
             (
                 "levels",
@@ -310,7 +290,7 @@ pub fn expr_to_json(e: Expr) -> Json {
                 )),
             ),
         ]),
-        ExprView::App { r#fn, arg } => obj(vec![(
+        ExprView::App { r#fn, arg } => jobj(vec![(
             "app",
             Json::arr(LArray::from_vec(vec![
                 expr_to_json(r#fn.clone()),
@@ -322,7 +302,7 @@ pub fn expr_to_json(e: Expr) -> Json {
             binder_type,
             body,
             binder_info,
-        } => obj(vec![(
+        } => jobj(vec![(
             "lam",
             binder(binder_name, binder_type, body, binder_info),
         )]),
@@ -331,7 +311,7 @@ pub fn expr_to_json(e: Expr) -> Json {
             binder_type,
             body,
             binder_info,
-        } => obj(vec![(
+        } => jobj(vec![(
             "forallE",
             binder(binder_name, binder_type, body, binder_info),
         )]),
@@ -341,9 +321,9 @@ pub fn expr_to_json(e: Expr) -> Json {
             value,
             body,
             nondep,
-        } => obj(vec![(
+        } => jobj(vec![(
             "letE",
-            obj(vec![
+            jobj(vec![
                 ("name", name_to_json(decl_name.clone())),
                 ("type", expr_to_json(r#type.clone())),
                 ("value", expr_to_json(value.clone())),
@@ -351,17 +331,17 @@ pub fn expr_to_json(e: Expr) -> Json {
                 ("nondep", Json::bool(nondep)),
             ]),
         )]),
-        ExprView::Lit { a0 } => obj(vec![("lit", literal_to_json(a0.clone()))]),
+        ExprView::Lit { a0 } => jobj(vec![("lit", literal_to_json(a0.clone()))]),
         ExprView::Mdata { expr, .. } => expr_to_json(expr.clone()),
         ExprView::Proj {
             type_name,
             idx,
             r#struct,
-        } => obj(vec![(
+        } => jobj(vec![(
             "proj",
-            obj(vec![
+            jobj(vec![
                 ("typeName", name_to_json(type_name.clone())),
-                ("idx", json_nat(idx.clone())),
+                ("idx", jnat(idx.clone())),
                 ("struct", expr_to_json(r#struct.clone())),
             ]),
         )]),
@@ -704,12 +684,10 @@ pub fn elab_idbg_core(
     // the server's side, in a background snapshot task (not on partial input)
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
     let in_server = {
-        use lean_types::lean::data::options::OptionApi;
-        let o = crate::lean_globals::lean::core_m::IN_SERVER.get().clone();
-        crate::data::data::options::get_bool(&opts, o.name(), o.def_value().get())
+        crate::data::data::options::get(&opts, crate::lean_globals::lean::core_m::IN_SERVER.get())
     };
     if in_server && !crate::data::util::sorry::has_sorry(&abstracted_value) {
-        let json = obj(vec![
+        let json = jobj(vec![
             ("type", expr_to_json(abstracted_type.clone())),
             ("value", expr_to_json(abstracted_value.clone())),
         ]);
@@ -1261,7 +1239,6 @@ fn idbg_run_core(
     use lean_types::lean::core_m::{
         DeclNameGenerator, DeclNameGeneratorApi as _, State, StateApi as _,
     };
-    use lean_types::lean::data::options::OptionApi as _;
     let state = lean_types::lean::core_m::State::mk(
         env,
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
@@ -1316,11 +1293,7 @@ fn idbg_run_core(
         }
     }
     let rec_decl = crate::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
-    let max_rec = crate::data::data::options::get_nat(
-        &empty,
-        rec_decl.name(),
-        rec_decl.def_value().to_u64().unwrap_or(512),
-    );
+    let max_rec = crate::data::data::options::get(&empty, rec_decl);
     let cold = lean_types::lean::core_m::Cold::mk(
         LString::new("<idbg>"),
         crate::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT

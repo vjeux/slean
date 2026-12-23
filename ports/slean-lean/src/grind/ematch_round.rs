@@ -31,16 +31,16 @@ type InstanceMap = HashMap<Name, EMatchTheorem>;
 
 /// `profiler.get (← getOptions)`.
 fn profiler_on(g: &mut GoalM<'_>) -> bool {
-    let (name, default) = crate::core::rt::imports::bool_option(
-        crate::lean_globals::lean::util::profile::PROFILER.get(),
-    );
     let opts = crate::grind::handles::meta(g)
         .inner()
         .ctx()
         .to_cold()
         .options()
         .clone();
-    crate::core::rt::options::get_bool(&opts, &name, default)
+    crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::util::profile::PROFILER.get(),
+    )
 }
 
 /// `EMatch.M.run`'s initial context (`{}`).
@@ -243,6 +243,11 @@ thread_local! {
     static PROFILE_ACTIONS_GOAL: std::cell::RefCell<
         Vec<Box<dyn Fn(&mut GoalM<'_>) -> Result<Obj, Obj>>>,
     > = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { actions: stack(PROFILE_ACTIONS_GOAL) }
 }
 
 /// `profileitM Exception category opts x` in `GoalM`: `x` timed under `category` (Lean's

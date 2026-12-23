@@ -110,6 +110,11 @@ struct Slow {
     wrong: Vec<Value>,
     /// The names `Slow.s0`, `Slow.s1`, … for those a case takes.
     names: Vec<u64>,
+    /// `def first.8463890500 := @Quot`, which every file with `Quot` has right after it. Stock Lean declares what a file holds
+    /// by the hash of the names, and a declaration can name `Quot.mk` and not `Quot`: whether it finds it went by chance, and
+    /// was another in the file up to a declaration than in the whole one (DIFFERENCES.md, "Checking exports"). This name's
+    /// hash is 0x2f4b8d4f, about the least there is, and stock declares what it names before it.
+    first: Value,
 }
 
 /// `T : Type`, `t : T`, `f : T → T → T`, `g h : T → T`, `Q : T → T → Prop` and `q : (x y : T) → Q x y`; the
@@ -178,12 +183,34 @@ fn slow() -> Slow {
         }
     }
     let names = (0..16).map(|k| s.name(ns, &format!("s{k}"))).collect();
+    let first = first_of_all(&mut s);
     Slow {
         prelude: s,
         right,
         wrong,
         names,
+        first,
     }
+}
+
+/// [`Slow::first`], what it needs added to `s`: `Quot.{u}` and its type `{α : Sort u} → (α → α → Prop) → Sort u`.
+fn first_of_all(s: &mut Export) -> Value {
+    let [first, quot, u, x] = ["first", "Quot", "u", "x"].map(|n| s.name(0, n));
+    s.names += 1;
+    let name = s.names;
+    (s.lines).push(json!({"in": name, "num": {"pre": first, "i": 8463890500u64}}).to_string());
+    s.levels += 1;
+    let level = s.levels;
+    s.lines.push(json!({"il": level, "param": u}).to_string());
+    let [sort, prop] = [level, 0].map(|l| s.expr("sort", json!(l)));
+    let [v0, v1] = [0, 1].map(|i| s.expr("bvar", json!(i)));
+    let relation = s.arrow(x, v1, prop);
+    let relation = s.arrow(x, v0, relation);
+    let ty = s.arrow(x, relation, sort);
+    let ty = s.arrow(x, sort, ty);
+    let value = s.expr("const", json!({"name": quot, "us": [level]}));
+    json!({"def": {"all": [name], "hints": "abbrev", "levelParams": [u], "name": name, "safety": "safe",
+    "type": ty, "value": value}})
 }
 
 /// How far the ids of a base's names, levels and expressions move to make room for [`Slow::prelude`]'s.
@@ -422,6 +449,10 @@ fn case(n: u64, bases: &[(Export, Vec<Vec<String>>)], slow: &Slow) -> Case {
         }
         declared.push((lines.len(), names[i].clone()));
         lines.push(broken.get(&i).unwrap_or(&base.lines[at]).clone());
+        if names[i] == ["Quot.ind"] {
+            declared.push((lines.len(), vec!["first.8463890500".into()]));
+            lines.push(slow.first.to_string());
+        }
     }
     Case {
         lines,

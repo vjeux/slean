@@ -30,8 +30,6 @@ type TacticResult<T> = MetaResult<T>;
 static K_SIMP: LeanStatic<Name> = LeanStatic::new();
 static K_SIMP_ARGS: LeanStatic<Name> = LeanStatic::new();
 static K_DSIMP_ARGS: LeanStatic<Name> = LeanStatic::new();
-static OPT_SIMP_TRACE: LeanStatic<Name> = LeanStatic::new();
-static OPT_UNUSED_SIMP_ARGS: LeanStatic<Name> = LeanStatic::new();
 static TAG_NESTED_MAX_REC_DEPTH: LeanStatic<Name> = LeanStatic::new();
 
 /// The module's closed terms, built once at initialization.
@@ -46,8 +44,6 @@ pub fn init() {
     K_SIMP.set(d(&["Lean", "Parser", "Tactic", "simp"]));
     K_SIMP_ARGS.set(d(&["Lean", "Parser", "Tactic", "simpArgs"]));
     K_DSIMP_ARGS.set(d(&["Lean", "Parser", "Tactic", "dsimpArgs"]));
-    OPT_SIMP_TRACE.set(d(&["tactic", "simp", "trace"]));
-    OPT_UNUSED_SIMP_ARGS.set(d(&["linter", "unusedSimpArgs"]));
     TAG_NESTED_MAX_REC_DEPTH.set(d(&["nested", "runtime", "maxRecDepth"]));
     init_rest();
 }
@@ -268,10 +264,9 @@ pub fn dsimp_location_go(
                 None => replace_main_goal(t, &List::nil())?,
                 Some(g) => replace_main_goal(t, &List::from_vec(vec![g.clone()]))?,
             }
-            if crate::core::rt::options::get_bool(
+            if crate::data::data::options::get(
                 crate::meta::basic::MetaOps::options(meta(t)),
-                OPT_SIMP_TRACE.get(),
-                false,
+                crate::lean_globals::lean::elab::tactic::simp::TACTIC_SIMP_TRACE.get(),
             ) {
                 let r = lean_types::lean::core_m::ContextApi::r#ref(meta(t).inner().ctx()).clone();
                 let used = stats.used_theorems().clone();
@@ -1877,7 +1872,10 @@ fn after_simp(
     use crate::core::rt::core_m::CoreOps as _;
     use crate::tactic::runtime::TacticCtxOps as _;
     let opts = meta(t).inner().options().clone();
-    if crate::core::rt::options::get_bool(&opts, OPT_SIMP_TRACE.get(), false) {
+    if crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::elab::tactic::simp::TACTIC_SIMP_TRACE.get(),
+    ) {
         return trace_simp_call(meta(t), stx, stats.used_theorems());
     }
     // `getLinterOptions` at `TacticM`: the core options with the environment's linter sets.
@@ -2364,6 +2362,11 @@ thread_local! {
     /// last): config_eval's handlers are `Send + Sync`, so the handler reads the Lean closure here.
     static EVAL_CONFIG_CLOSURES: std::cell::RefCell<Vec<Obj>> =
         const { std::cell::RefCell::new(Vec::new()) };
+}
+
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { closures: stack(EVAL_CONFIG_CLOSURES) }
 }
 
 /// `evalExprWithElab c : TermElabM Simp.Config` through its derived `EvalExpr` instance

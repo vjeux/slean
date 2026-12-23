@@ -90,14 +90,20 @@ pub fn core_state(env: Obj) -> Obj {
 
 /// `{fileName, fileMap}`: the `Core.Context` of an input, every other field its default.
 pub fn core_context(file_name: Obj, file_map: Obj) -> Obj {
+    let options = slean_lean::lean_globals::lean::data::options::EMPTY.get();
+    let max_heartbeats = slean_lean::env::core_m::get_max_heartbeats(options);
+    let flags = slean_lean::env::core_m::option_flags_of_options(options);
+    context(file_name, file_map, max_heartbeats, flags)
+}
+
+/// [`core_context`] with what it has of the options: their objects are made when `Lean.CoreM` is initialized.
+pub fn context(file_name: Obj, file_map: Obj, max_heartbeats: Nat, flags: u16) -> Obj {
     let options = slean_lean::lean_globals::lean::data::options::EMPTY
         .get()
         .clone();
     // `maxRecDepth := 1000`: `Core.Context.Cold`'s field default, not the `maxRecDepth` option's
     // (512, `defaultMaxRecDepth`), which only a frontend reads into its context.
     let max_rec_depth = Nat::from_u64(1000).into_obj();
-    let max_heartbeats = slean_lean::env::core_m::get_max_heartbeats(&options);
-    let flags = slean_lean::env::core_m::option_flags_of_options(&options);
     // `inheritedTraceOptions := {}`: the field's default, not the trace classes registered as
     // inherited at startup (`Lean.inheritedTraceOptions`, which only a frontend reads into its
     // context).

@@ -65,6 +65,9 @@ pub struct Package {
     /// compared, spec 040 FR64).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub from_source: bool,
+    /// How much memory a process of its builds may hold, in GiB, where the oracle's limit is too little (FR57).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_rss_gb: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
 }

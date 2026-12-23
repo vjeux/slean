@@ -103,7 +103,6 @@ names! {
     NS_DEC_EQ = ["Lean", "Elab", "Deriving", "DecEq"];
     NS_META = ["Lean", "Meta"];
     NS_PARSER_TERM = ["Lean", "Parser", "Term"];
-    OPT_LINEAR_THRESHOLD = ["deriving", "decEq", "linear_construction_threshold"];
     N_TRACE_DEC_EQ = ["Elab", "Deriving", "decEq"];
 }
 
@@ -755,7 +754,7 @@ pub fn mk_match(
     ind_val: &InductiveVal,
 ) -> MetaResult<Syntax> {
     let num_ctors = ind_val.ctors().iter().count();
-    let threshold = crate::core::rt::options::get_nat(m.options(), OPT_LINEAR_THRESHOLD.get(), 10);
+    let threshold = crate::data::data::options::get(m.options(), crate::lean_globals::lean::elab::deriving::dec_eq::DERIVING_DEC_EQ_LINEAR_CONSTRUCTION_THRESHOLD.get());
     if num_ctors >= threshold.saturating_usize() {
         mk_match_new(m, ctx, header, ind_val)
     } else {

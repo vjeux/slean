@@ -45,6 +45,19 @@ pub(crate) struct Init {
     pub(crate) max_stack: bool,
 }
 
+impl Init {
+    /// Whether a run may exit with `code` (`check_exit_is`, `tests/util.sh`), or what it should have.
+    pub(crate) fn exits(&self, code: i32) -> Result<(), String> {
+        let want = self.exit.as_deref().unwrap_or("0");
+        let right = match want {
+            "nonzero" => code != 0,
+            want => want.parse() == Ok(code),
+        };
+        let wrong = || format!("expected exit code {want}, got {code}");
+        right.then_some(()).ok_or_else(wrong)
+    }
+}
+
 fn parse_words(s: &str) -> Result<Vec<String>, String> {
     let s = s.trim();
     let inner = s
@@ -361,16 +374,8 @@ fn run_test_core(ctx: &Ctx, file: &str, test: &Path) -> Result<Outcome, String> 
             )));
         }
     }
-    let want = init.exit.as_deref().unwrap_or("0");
-    let ok = if want == "nonzero" {
-        code != 0
-    } else {
-        want.parse::<i32>().ok() == Some(code)
-    };
-    if !ok {
-        return Ok(Outcome::Fail(format!(
-            "expected exit code {want}, got {code}\n{out}"
-        )));
+    if let Err(e) = init.exits(code) {
+        return Ok(Outcome::Fail(format!("{e}\n{out}")));
     }
     run_hook(ctx, test, ".after.sh")?;
     Ok(Outcome::Pass)

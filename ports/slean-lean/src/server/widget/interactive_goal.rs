@@ -286,15 +286,6 @@ pub(crate) fn sanitize_names(
     r.fst().clone()
 }
 
-/// `pp.auxDecls` and `pp.implementationDetailHyps` (registered in `Lean.Meta.PPGoal`, default
-/// `false`).
-fn pp_names() -> (&'static Name, &'static Name) {
-    static AUX: LeanLazy<Name> = LeanLazy::new(|| support::name(&["pp", "auxDecls"]));
-    static IMPL: LeanLazy<Name> =
-        LeanLazy::new(|| support::name(&["pp", "implementationDetailHyps"]));
-    (AUX.get(), IMPL.get())
-}
-
 /// `Lean.Widget.goalToInteractive mvarId` (MetaM): `Meta.ppGoal` keeping the subexpression
 /// information, hypotheses of equal types bundled.
 #[lean_obj::lean_export("Lean.Widget.goalToInteractive", boxed)]
@@ -302,9 +293,14 @@ pub fn goal_to_interactive(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
 ) -> Result<InteractiveGoal, Exception> {
-    let (aux, impl_) = pp_names();
-    let pp_aux_decls = support::get_bool(m.options(), aux, false);
-    let pp_impl_detail_hyps = support::get_bool(m.options(), impl_, false);
+    let pp_aux_decls = crate::data::data::options::get(
+        m.options(),
+        crate::lean_globals::lean::meta::pp_goal::PP_AUX_DECLS.get(),
+    );
+    let pp_impl_detail_hyps = crate::data::data::options::get(
+        m.options(),
+        crate::lean_globals::lean::meta::pp_goal::PP_IMPLEMENTATION_DETAIL_HYPS.get(),
+    );
     let goal = mvar_id.clone();
     with_goal_ctx(m, &goal, move |m, lctx, mvar_decl| {
         // See `Lean.Meta.ppGoal` about this synthetic opaque heuristic.

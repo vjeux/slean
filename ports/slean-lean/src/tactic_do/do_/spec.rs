@@ -29,7 +29,6 @@ names! {
     WP_WP = "Std.Do.WP.wp";
     TRIPLE = "Std.Do.Triple";
     TRACE_SPEC = "Elab.Tactic.Do.spec";
-    TRACE_SPEC_OPT = "trace.Elab.Tactic.Do.spec";
     PP_UNIVERSES = "pp.universes";
     TRACE_META_IS_DEF_EQ = "trace.Meta.isDefEq";
 }
@@ -146,7 +145,10 @@ pub fn find_spec(
             with_options_meta(
                 m,
                 |o| {
-                    if crate::core::rt::options::get_bool(&o, TRACE_SPEC_OPT.get(), false) {
+                    if crate::data::data::options::is_on(
+                        &o,
+                        &crate::data::data::options::marks::TRACE_DO_SPEC,
+                    ) {
                         let o = crate::core::rt::imports::options_set_bool(
                             o,
                             PP_UNIVERSES.get().clone(),

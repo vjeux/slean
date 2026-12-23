@@ -354,10 +354,7 @@ impl Repr for SubstringRaw {
             byte_idx(self.start_pos()),
             byte_idx(self.stop_pos()),
         );
-        text(&format!(
-            "{}.toRawSubstring",
-            crate::derive::string_quote(s)
-        ))
+        text(&format!("{}.toRawSubstring", slean_base::quote::string(s)))
     }
 }
 /// `Syntax.structEq` (Init/Meta/Defs.lean), `instance : BEq Lean.Syntax := ⟨structEq⟩`: syntax

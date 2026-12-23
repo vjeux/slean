@@ -1,7 +1,7 @@
 //! Integration tests against the reference Lean toolchain's own .olean files
 //! (`$LEAN_SYSROOT`, else `lean --print-prefix`; CI installs Lean v4.36.0).
 
-use slean_olean::closure::{SearchPath, find_oleans, mod_name, mod_name_string, open_closure};
+use slean_olean::closure::{find_oleans, in_library, mod_name, mod_name_string, open_closure};
 use slean_olean::decode::{ConstantInfo, Decoder};
 use slean_olean::image::check_child;
 use slean_olean::term::TermsSink;
@@ -264,7 +264,7 @@ fn prelude_contents() {
 #[test]
 fn closure_order() {
     let lib = lib_lean();
-    let closure = open_closure(&SearchPath::new(vec![lib]), &[mod_name("Init")]).unwrap();
+    let closure = open_closure(&in_library(&lib), &[mod_name("Init")]).unwrap();
     let names: Vec<String> = closure.iter().map(|m| mod_name_string(&m.name)).collect();
     assert_eq!(names.first().map(String::as_str), Some("Init.Prelude"));
     assert_eq!(names.last().map(String::as_str), Some("Init"));
@@ -331,7 +331,7 @@ fn closure_decls_refer_backwards() {
     use slean_term::decl::{ConstantInfo as K, ExportDecl};
     use slean_term::{ExprId, ExprView, NameId};
     use std::collections::HashSet;
-    let search = SearchPath::new(vec![lib_lean()]);
+    let search = in_library(&lib_lean());
     let closure = open_closure(&search, &[mod_name("Init.Core")]).unwrap();
     let infos = slean_olean::decls::closure_infos(&closure).unwrap();
     let t = &infos.store;
