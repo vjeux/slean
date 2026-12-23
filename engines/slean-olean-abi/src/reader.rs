@@ -29,20 +29,10 @@ pub struct Loaded {
     pub is_mmap: bool,
 }
 
-/// The calling thread's `errno` (portable: glibc's `__errno_location`, macOS's `__error`).
+/// What the system says of the last call's failure.
 #[cfg(unix)]
-fn errno() -> libc::c_int {
-    std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
-}
-
-#[cfg(unix)]
-fn strerror() -> String {
-    // SAFETY: `strerror` returns a valid C string.
-    unsafe {
-        CStr::from_ptr(libc::strerror(errno()))
-            .to_string_lossy()
-            .into_owned()
-    }
+fn failure() -> String {
+    slean_base::os_error::text(&std::io::Error::last_os_error())
 }
 
 /// `readn`: read until `buf` is full, end of file or an error (then -1).
@@ -59,7 +49,7 @@ fn readn(fd: libc::c_int, buf: &mut [u8]) -> isize {
             )
         };
         if r < 0 {
-            if errno() == libc::EINTR {
+            if std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
                 continue;
             }
             return -1;
@@ -750,13 +740,13 @@ pub unsafe fn read_file_with(
             // SAFETY: a valid C string.
             let fd = unsafe { libc::open(cpath.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
             if fd < 0 {
-                return Err(format!("failed to open file '{path}': {}", strerror()));
+                return Err(format!("failed to open file '{path}': {}", failure()));
             }
             let fd = Fd(fd);
             // SAFETY: `st` is written by fstat.
             let mut st: libc::stat = unsafe { std::mem::zeroed() };
             if unsafe { libc::fstat(fd.0, &mut st) } == -1 {
-                return Err(format!("failed to stat file '{path}': {}", strerror()));
+                return Err(format!("failed to stat file '{path}': {}", failure()));
             }
             let file_id = FileId::of_stat(&st);
             // (before its bytes are read)
@@ -770,7 +760,7 @@ pub unsafe fn read_file_with(
             let mut header = [0u8; HEADER_SIZE + 16];
             let n = readn(fd.0, &mut header);
             if n < 0 {
-                return Err(format!("failed to read file '{path}': {}", strerror()));
+                return Err(format!("failed to read file '{path}': {}", failure()));
             }
             let (version, base_addr) =
                 region_header(path, &header[..(n as usize).min(HEADER_SIZE)])?;

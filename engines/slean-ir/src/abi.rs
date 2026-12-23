@@ -1332,18 +1332,13 @@ fn elf_load_ranges(phdr: usize, header: &[u8], phdrs: &[u8]) -> Option<Vec<(usiz
 fn dl_open(name: &std::ffi::CStr, flags: c_int) -> Result<*mut c_void, String> {
     #[cfg(unix)]
     {
-        // SAFETY: dlopen with a valid C string; dlerror returns a C string, or null when nothing
-        // failed (a `RTLD_NOLOAD` miss sets no error).
+        // SAFETY: dlopen with a valid C string.
+        // (a `RTLD_NOLOAD` miss sets no error)
         let (h, err) = unsafe {
             let h = dlopen(name.as_ptr(), flags);
-            let err = h.is_null().then(|| {
-                let e = dlerror();
-                if e.is_null() {
-                    "not loaded".to_string()
-                } else {
-                    std::ffi::CStr::from_ptr(e).to_string_lossy().into_owned()
-                }
-            });
+            let err = h
+                .is_null()
+                .then(|| last_dl_error().unwrap_or_else(|| "not loaded".to_string()));
             (h, err)
         };
         match err {
@@ -1354,7 +1349,6 @@ fn dl_open(name: &std::ffi::CStr, flags: c_int) -> Result<*mut c_void, String> {
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;
-        use windows_sys::Win32::Foundation::GetLastError;
         use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
         let s = name.to_string_lossy();
         let wide: Vec<u16> = std::ffi::OsStr::new(s.as_ref())
@@ -1370,12 +1364,30 @@ fn dl_open(name: &std::ffi::CStr, flags: c_int) -> Result<*mut c_void, String> {
             }
         };
         if h.is_null() {
-            // SAFETY: reads thread-local Win32 error code.
-            let code = unsafe { GetLastError() };
-            Err(format!("Win32 error {code}"))
+            Err(last_dl_error().unwrap_or_default())
         } else {
             Ok(h)
         }
+    }
+}
+
+/// Why the last `dlopen` or `dlsym` of this thread failed, if one did (`dlerror`; on Windows, the
+/// number of the thread's last error).
+pub fn last_dl_error() -> Option<String> {
+    #[cfg(unix)]
+    {
+        // SAFETY: `dlerror` returns null or a NUL-terminated message valid until the next dl call on
+        // this thread, copied before any.
+        unsafe {
+            let e = dlerror();
+            (!e.is_null()).then(|| std::ffi::CStr::from_ptr(e).to_string_lossy().into_owned())
+        }
+    }
+    #[cfg(windows)]
+    {
+        // SAFETY: reads the thread's own error number.
+        let code = unsafe { windows_sys::Win32::Foundation::GetLastError() };
+        Some(format!("Windows error {code}"))
     }
 }
 

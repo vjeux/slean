@@ -233,10 +233,7 @@ fn write_atomically(path: &str, bytes: &[u8]) -> Result<(), String> {
     }
     if let Err(e) = std::fs::rename(&tmp, path) {
         let errno = e.raw_os_error().unwrap_or(0);
-        // SAFETY: `strerror` returns a valid C string.
-        let msg = unsafe { CStr::from_ptr(libc::strerror(errno)) }
-            .to_string_lossy()
-            .into_owned();
+        let msg = slean_base::os_error::text(&e);
         return Err(format!("failed to write '{path}': {errno} {msg}"));
     }
     Ok(())

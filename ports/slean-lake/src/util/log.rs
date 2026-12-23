@@ -13,6 +13,7 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::lean::message::MessageSeverity;
+use slean_init::system::init::system::io_error;
 
 /// `Lake.Ansi.chalk colorCode text`: `ESC[1;{colorCode}m{text}ESC[m`.
 #[lean_obj::lean_export("Lake.Ansi.chalk", boxed)]
@@ -776,14 +777,6 @@ fn error_entry(msg: Obj) -> Obj {
     Obj::new_ctor(0, [msg], 1).u8(0, 3).finish()
 }
 
-/// `IO.Error.toString` of an error object.
-fn io_error_string(e: &Obj) -> Obj {
-    slean_init::system::init::system::io_error::to_string(
-        lean_types::init::system::io_error::Error::from_obj(e.clone()),
-    )
-    .into_obj()
-}
-
 /// `Lake.LogIO.instMonadLiftIO._lam_0` (`MonadError.runIO` at `LogIO`): the action's value, or
 /// its error logged as an error entry and the log position of it thrown.
 #[lean_obj::lean_export("Lake.LogIO.instMonadLiftIO._lam_0", erased = [0], world, boxed)]
@@ -793,7 +786,8 @@ pub fn log_io_inst_monad_lift_io_lam_0(x: Obj, log: Obj) -> Obj {
     if c.tag() == 0 {
         Obj::new_ctor(0, [c.field(0).clone(), log], 0).finish()
     } else {
-        let entry = error_entry(io_error_string(c.field(0)));
+        let entry =
+            error_entry(io_error::to_string(Value::from_obj(c.field(0).clone())).into_obj());
         let log = LArray::<Obj>::from_obj(log);
         let pos = Nat::from_u64(log.len() as u64).into_obj();
         Obj::new_ctor(1, [pos, log.push(entry).into_obj()], 0).finish()
@@ -824,7 +818,10 @@ pub fn logger_io_inst_monad_lift_io_lam_0(x: Obj, logger: &Obj) -> Obj {
     } else {
         drop(apply(
             logger,
-            vec![error_entry(io_error_string(c.field(0))), Obj::boxed(0)],
+            vec![
+                error_entry(io_error::to_string(Value::from_obj(c.field(0).clone())).into_obj()),
+                Obj::boxed(0),
+            ],
         ));
         est_error_unit()
     }

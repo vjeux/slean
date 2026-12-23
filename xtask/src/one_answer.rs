@@ -205,10 +205,30 @@ const QUESTIONS: &[Question] = &[
         ],
     },
     Question {
+        name: "system-error",
+        asks: "what does the system say of this error?",
+        owner: &[
+            "engines/slean-base/src/os_error.rs",
+            "engines/slean-rt-core/src/io.rs",
+            "engines/slean-ir/src/abi.rs",
+        ],
+        words: &[
+            In("libc::strerror"),
+            In("libc::strerror_r"),
+            In("libc::dlerror"),
+            In("dlerror"),
+        ],
+    },
+    Question {
         name: "machine-code",
         asks: "where is this function's machine code?",
         owner: &["engines/slean-ir/src/abi.rs"],
-        words: &[In("libc::dlsym"), In("libc::dlopen")],
+        words: &[
+            In("libc::dlsym"),
+            In("libc::dlopen"),
+            In("dlsym"),
+            In("dlopen"),
+        ],
     },
     Question {
         name: "closed-term",

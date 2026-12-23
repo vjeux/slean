@@ -53,6 +53,7 @@ use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::options::Options;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::{List, Option as LOption, Prod};
+use slean_init::system::init::system::io_error;
 
 lean_obj::import! {
     /// `Lake.Manifest.load`
@@ -388,7 +389,7 @@ impl Logger<'_> {
         match r {
             Ok(v) => Ok(v),
             Err(e) => {
-                let msg = slean_init::system::init::system::io_error::to_string(e);
+                let msg = io_error::to_string(e);
                 self.error(msg.as_str())
             }
         }
@@ -630,12 +631,6 @@ fn is_no_file_or_directory(e: &IoError) -> bool {
     matches!(e.view(), ErrorView::NoFileOrDirectory { .. })
 }
 
-fn io_error_string(e: IoError) -> String {
-    slean_init::system::init::system::io_error::to_string(e)
-        .as_str()
-        .to_string()
-}
-
 /// `Lake.reuseManifest ws toUpdate`, in `UpdateT LoggerIO` (`entries` is the state).
 fn reuse_manifest(lg: &Logger, ws: &Obj, to_update: &Obj, entries: &mut Obj) -> Lio<()> {
     let root = ws_root(ws);
@@ -694,7 +689,7 @@ fn reuse_manifest(lg: &Logger, ws: &Obj, to_update: &Obj, entries: &mut Obj) -> 
                     if let Err(e) = rename {
                         return lg.error(&format!(
                             "could not rename workspace packages directory: {}",
-                            io_error_string(e)
+                            io_error::to_string(e).as_str()
                         ));
                     }
                 }
@@ -713,7 +708,7 @@ fn reuse_manifest(lg: &Logger, ws: &Obj, to_update: &Obj, entries: &mut Obj) -> 
             }
             lg.warning(&format!(
                 "{root_name}: ignoring previous manifest because it failed to load: {}",
-                io_error_string(e)
+                io_error::to_string(e).as_str()
             ));
         }
     }
@@ -755,7 +750,7 @@ fn add_dependency_entries(lg: &Logger, dep: &Obj, entries: &mut Obj) {
             lg.warning(&format!(
                 "{}: ignoring manifest because it failed to load: {}",
                 mat_pretty_name(dep),
-                io_error_string(e)
+                io_error::to_string(e).as_str()
             ));
         }
     }
