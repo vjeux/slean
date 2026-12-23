@@ -2921,6 +2921,11 @@ use lean_types::lean::environment::{EnvExtension, PersistentEnvExtensionState};
 /// by the session's own registration of it (`addImportedFn`, its initializers having run in the
 /// session), as `finalizeImport` adds them; `None` when no persistent extension of the session's
 /// is at that index.
+///
+/// As there, before `env` has a realization context: an extension that asks for a value kept with the import gets an
+/// error, and one that keeps the environment it is given (since v4.37 the parsers' does, until an imported parser is
+/// used) holds none of these values. They hold extension states, so with the context the environment held itself,
+/// which no count frees.
 pub(crate) fn imported_state_again(
     env: &LeanEnvironment,
     opts: &lean_types::lean::data::options::Options,
@@ -2937,7 +2942,9 @@ pub(crate) fn imported_state_again(
     let e = EnvExtension::<Obj>::cast_ref(descr.to_env_extension().as_obj());
     let s = fpe_get_state(e, env);
     let s = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s).clone();
-    let ctx = lean_types::lean::environment::Context::mk(env.clone(), opts.clone());
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    let importing = env.clone().with_import_realization_ctx_q(LOption::none());
+    let ctx = lean_types::lean::environment::Context::mk(importing, opts.clone());
     let state =
         lean_obj::closure::decode_est_out(Closure::cast_ref(descr.add_imported_fn()).apply3(
             s.imported_entries().clone().into_obj(),

@@ -22,7 +22,7 @@ fn arr(xs: Vec<Obj>) -> Obj {
 }
 
 fn refreshed(states: &[Obj]) -> Vec<(usize, &'static str)> {
-    slots_to_refresh(states, &HashSet::new(), &[], &|_| false, false)
+    slots_to_refresh(states, &HashSet::new(), &[], &|_| false, false).0
 }
 
 fn slots(states: &[Obj]) -> Vec<usize> {

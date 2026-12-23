@@ -16,6 +16,7 @@ mod cache_of_stock;
 mod directories;
 mod git_answers;
 mod gone_directory;
+mod imports_again;
 mod left_tasks;
 #[cfg(unix)]
 mod long_names;
@@ -7426,6 +7427,20 @@ fn step_125(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 126 of [`run`].
+fn step_126(check: &Check) -> Result<(), String> {
+    // 126. What an import that extends a kept one gives an extension (spec 044 FR19): see [`imports_again`].
+    let dir = check.scratch.join("imports-again");
+    let wrong = imports_again::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        126,
+        "an extension gets at a module's import what `lean` gives it (spec 044 FR19)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -7901,6 +7916,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (123, step_123),
     (124, step_124),
     (125, step_125),
+    (126, step_126),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),
