@@ -56,14 +56,23 @@ fn module_pack(dotted: &str, version: u8) -> Vec<u8> {
     adapter::module_pack(dotted, &img, None, vec![hashes]).unwrap()
 }
 
-/// The modules' own packs `own` of `lib` in one package's pack there, as the CDN has them, and gone.
+/// Where the package `pkg` has its modules, in a new directory.
+fn library(tag: &str) -> PathBuf {
+    let lib = tmp_dir(tag).join("pkg/.lake/build/lib/lean");
+    std::fs::create_dir_all(&lib).unwrap();
+    lib
+}
+
+/// The modules' own packs `own` of the package's library `lib` in one pack there, as the CDN has them, and gone.
 fn gathered(lib: &Path, own: &[&str]) -> PathBuf {
     let packs: Vec<Pack> = own
         .iter()
         .map(|f| Pack::of_bytes(std::fs::read(lib.join(f)).unwrap()).unwrap())
         .collect();
     let pack = lib.join(PACK_FILE);
-    let raw = merge::package(&packs.iter().collect::<Vec<_>>()).unwrap();
+    let package = lib.ancestors().nth(4).unwrap().file_name().unwrap();
+    let package = package.to_str().unwrap();
+    let raw = merge::packages_of(packs.iter().map(|p| (package, p))).unwrap();
     std::fs::write(&pack, raw).unwrap();
     for f in own {
         std::fs::remove_file(lib.join(f)).unwrap();
@@ -75,7 +84,7 @@ fn gathered(lib: &Path, own: &[&str]) -> PathBuf {
 /// (`held_part_identity`) is another in the package's pack that holds the module after.
 #[test]
 fn a_held_part_is_another_in_the_package_s_pack() {
-    let lib = tmp_dir("held-part");
+    let lib = library("held-part");
     std::fs::create_dir_all(lib.join("Pkg")).unwrap();
     for (name, n) in [("A", 1), ("B", 2)] {
         let raw = module_pack(&format!("Pkg.{name}"), n);
@@ -100,7 +109,7 @@ fn a_held_part_is_another_in_the_package_s_pack() {
 fn modules_with_dots_and_digits_in_their_names_are_found() {
     use slean_base::modname;
     use slean_pack::held::{Held, find};
-    let lib = tmp_dir("guillemets");
+    let lib = library("guillemets");
     let dotted = modname::join(&["Fc", "Arxiv", "2607.27197"]);
     let digits = modname::join(&["Fc", "ErdosProblems", "103"]);
     assert_eq!(dotted, "Fc.Arxiv.«2607.27197»");
@@ -138,7 +147,7 @@ fn modules_with_dots_and_digits_in_their_names_are_found() {
 #[test]
 fn a_module_s_content_is_its_own_pack_s() {
     use slean_pack::held::content;
-    let dir = tmp_dir("content");
+    let dir = library("content");
     let (a, mut b) = (module_pack("Pkg.A", 1), module_pack("Pkg.B", 2));
     b[48..80].copy_from_slice(&a[48..80]);
     let write = |name: &str, bytes: &[u8]| {
@@ -170,7 +179,7 @@ fn a_module_s_content_is_its_own_pack_s() {
 #[test]
 fn the_last_written_of_a_module_s_files_is_the_module() {
     use slean_pack::held::{self, Held};
-    let lib = tmp_dir("order");
+    let lib = library("order");
     std::fs::create_dir_all(lib.join("P")).unwrap();
     for (dotted, file) in [("P.M", "P/M.slean"), ("P.N", "P/N.slean")] {
         let raw = module_pack(dotted, 1);
@@ -309,7 +318,7 @@ fn a_module_of_another_number_is_built_again() {
 /// and a module's own of another number stay.
 #[test]
 fn a_package_s_pack_of_another_number_goes() {
-    let lib = tmp_dir("leftover");
+    let lib = library("leftover");
     std::fs::create_dir_all(lib.join("P")).unwrap();
     std::fs::write(lib.join("P/M.slean"), module_pack("P.M", 1)).unwrap();
     let installed = gathered(&lib, &["P/M.slean"]);
