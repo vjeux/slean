@@ -12,6 +12,7 @@ use lean_types::lean::data::options::{
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 use slean_rt::containers::TreeMapExt;
 use slean_rt::containers::name::quick_cmp;
 
@@ -25,32 +26,22 @@ fn map(o: &Options) -> &Map {
 
 /// The option names these entries test, built once (spec 002 FR16: the compiled code's closed
 /// terms), not on every call.
-static N_TRACE: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name("trace"));
-static N_IN_PATTERN: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name("_inPattern"));
-static N_BACKWARD: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name("backward"));
-static N_FORMAT_WIDTH: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name("format.width"));
+static N_TRACE: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| lean_name!("trace"));
+static N_IN_PATTERN: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| lean_name!("_inPattern"));
+static N_BACKWARD: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| lean_name!("backward"));
+static N_FORMAT_WIDTH: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| lean_name!("format.width"));
 static N_FORMAT_INDENT: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| name("format.indent"));
+    lean_obj::LeanLazy::new(|| lean_name!("format.indent"));
 static N_FORMAT_UNICODE: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| name("format.unicode"));
-pub fn name(s: &str) -> Name {
-    s.split('.')
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
-}
-
+    lean_obj::LeanLazy::new(|| lean_name!("format.unicode"));
 /// `mkPrivateName` in module `module`: `_private.<module>.0.<decl>`, the name of a declaration a
 /// `module` file declares outside a `public section` (src/Lean/Modifiers.lean, `privateHeader`).
-pub fn private_name(module: &str, decl: &str) -> Name {
-    let header = module.split('.').fold(
-        Name::str(Name::anonymous(), LString::new("_private")),
-        |n, p| Name::str(n, LString::new(p)),
-    );
-    // An option in the root namespace (`namespace ""`) has no namespace component.
-    decl.split('.')
-        .filter(|p| !p.is_empty())
-        .fold(Name::num(header, lean_obj::Nat::from_u64(0)), |n, p| {
-            Name::str(n, LString::new(p))
-        })
+pub fn private_name(module: NameLit, decl: NameLit) -> Name {
+    use lean_types::names::append;
+    let header = append(lean_name!("_private"), module);
+    append(Name::num(header, lean_obj::Nat::from_u64(0)), decl)
 }
 
 /// `Options.empty`.
@@ -522,7 +513,7 @@ pub mod for_in {
             init,
             opts.map().clone(),
         );
-        Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), r, lam_1_pap(p).into_obj())
+        Closure::from_obj(b).into_apply4(Obj::boxed(0), Obj::boxed(0), r, lam_1_pap(p).into_obj())
     }
 
     /// `Options.instForInProdNameDataValueOfMonad`.
@@ -551,7 +542,7 @@ pub mod for_in {
         pub fn opts_for_in_lam_0(f: Obj, k: Obj, v: Obj, b: Obj) -> Obj {
             use lean_types::ProdApi;
             let p = lean_types::Prod::<Obj, Obj>::new(k, v);
-            Closure::cast_ref(&f).apply2(p.into_obj(), b)
+            Closure::from_obj(f).into_apply2(p.into_obj(), b)
         }
         /// `fun s => pure s.value`.
         #[lean_obj::lean_export(
@@ -559,7 +550,7 @@ pub mod for_in {
         )]
         pub fn opts_for_in_lam_1(p: Obj, step: Obj) -> Obj {
             let v = step.ctor().expect("ForInStep").field(0).clone();
-            Closure::cast_ref(&p).apply2(Obj::boxed(0), v)
+            Closure::from_obj(p).into_apply2(Obj::boxed(0), v)
         }
     }
 }
@@ -744,7 +735,7 @@ pub mod generic {
             )
             .into_obj()
         });
-        Closure::cast_ref(&with_options).apply3(Obj::boxed(0), SET_IN_PATTERN.get().clone(), x)
+        Closure::from_obj(with_options).into_apply3(Obj::boxed(0), SET_IN_PATTERN.get().clone(), x)
     }
 
     /// `instMonadWithOptionsOfMonadFunctor`: `withOptions f x := monadMap (withOptions f) x`.
@@ -772,7 +763,7 @@ pub mod generic {
         #[lean_obj::lean_export("Lean.getBoolOption._redArg._lam_0", boxed)]
         pub fn get_bool_lam_0(k: &Obj, pure: Obj, def_value: u8, opts: &Obj) -> Obj {
             let v = get_bool(Options::cast_ref(opts), Name::cast_ref(k), def_value != 0);
-            Closure::cast_ref(&pure).apply2(Obj::boxed(0), Obj::boxed(v as usize))
+            Closure::from_obj(pure).into_apply2(Obj::boxed(0), Obj::boxed(v as usize))
         }
 
         /// `getNatOption`'s `_lam_0`.
@@ -785,7 +776,7 @@ pub mod generic {
                 Some(DataValueView::OfNat { v }) => v.clone().into_obj(),
                 _ => def_value,
             };
-            Closure::cast_ref(&pure).apply2(Obj::boxed(0), v)
+            Closure::from_obj(pure).into_apply2(Obj::boxed(0), v)
         }
 
         /// `Option.getM`'s `_lam_0`.
@@ -796,7 +787,7 @@ pub mod generic {
                 Options::cast_ref(opts),
                 LeanOption::cast_ref(opt),
             );
-            Closure::cast_ref(&pure).apply2(Obj::boxed(0), v)
+            Closure::from_obj(pure).into_apply2(Obj::boxed(0), v)
         }
 
         /// `withInPattern`'s `_lam_0`: `o.set `_inPattern true`.
@@ -815,13 +806,13 @@ pub mod generic {
         #[lean_obj::lean_export("Lean.instMonadWithOptionsOfMonadFunctor._redArg._lam_1", erased = [2])]
         pub fn with_options_lam_1(with_options: Obj, monad_map: Obj, f: Obj, x: Obj) -> Obj {
             let g = with_options_lam_0_pap(with_options, f);
-            Closure::cast_ref(&monad_map).apply3(Obj::boxed(0), g.into_obj(), x)
+            Closure::from_obj(monad_map).into_apply3(Obj::boxed(0), g.into_obj(), x)
         }
 
         /// Its `_lam_0`: `withOptions f y`.
         #[lean_obj::lean_export("Lean.instMonadWithOptionsOfMonadFunctor._redArg._lam_0", erased = [2])]
         pub fn with_options_lam_0(with_options: Obj, f: Obj, y: Obj) -> Obj {
-            Closure::cast_ref(&with_options).apply3(Obj::boxed(0), f, y)
+            Closure::from_obj(with_options).into_apply3(Obj::boxed(0), f, y)
         }
     }
 }
@@ -936,30 +927,40 @@ pub fn register_builtin_string_option(
 macro_rules! builtin_options {
     // `private "<M>";`: options declared outside a `public section` of module `M`, whose
     // declarations (the `ref`) are private: `_private.<M>.0.<ns>.<name>` (spec 002 FR24).
-    (namespace $ns:literal; private $module:literal; $($(#[$doc:meta])* $init:ident = $name:literal : $ty:ident = $def:expr, $descr:expr;)*) => {$(
+    (namespace $ns:tt; private $module:literal; $($(#[$doc:meta])* $init:ident = $name:literal : $ty:ident = $def:expr, $descr:expr;)*) => {$(
         $(#[$doc])*
         #[doc = concat!("`register_builtin_option ", $name, " : ", stringify!($ty), "` (`namespace ", $ns, "`, private to `", $module, "`): its `initFn`.")]
         pub fn $init() -> Result<
             ::lean_types::lean::data::options::Option<::lean_obj::Obj>,
             ::lean_types::init::system::io_error::Error,
         > {
-            let n = $crate::data::data::options::name($name);
-            let r = $crate::data::data::options::private_name($module, concat!($ns, ".", $name));
+            let n = $crate::lean_name!($name);
+            let r = $crate::data::data::options::private_name(
+                ::slean_base::name!($module),
+                $crate::builtin_options!(@decl $ns, $name),
+            );
             $crate::builtin_options!(@register $ty, n, $def, $descr, r)
         }
     )*};
-    (namespace $ns:literal; $($(#[$doc:meta])* $init:ident = $name:literal : $ty:ident = $def:expr, $descr:expr;)*) => {$(
+    (namespace $ns:tt; $($(#[$doc:meta])* $init:ident = $name:literal : $ty:ident = $def:expr, $descr:expr;)*) => {$(
         $(#[$doc])*
         #[doc = concat!("`register_builtin_option ", $name, " : ", stringify!($ty), "` (`namespace ", $ns, "`): its `initFn`.")]
         pub fn $init() -> Result<
             ::lean_types::lean::data::options::Option<::lean_obj::Obj>,
             ::lean_types::init::system::io_error::Error,
         > {
-            let n = $crate::data::data::options::name($name);
-            let r = $crate::data::data::options::name(concat!($ns, ".", $name));
+            let n = $crate::lean_name!($name);
+            let r = $crate::data::names::of($crate::builtin_options!(@decl $ns, $name));
             $crate::builtin_options!(@register $ty, n, $def, $descr, r)
         }
     )*};
+    // an option's constant in its namespace, or in none
+    (@decl "", $name:literal) => {
+        ::slean_base::name!($name)
+    };
+    (@decl $ns:tt, $name:literal) => {
+        ::slean_base::name!(concat!($ns, ".", $name))
+    };
     (@register Bool, $n:expr, $def:expr, $descr:expr, $r:expr) => {
         $crate::data::data::options::register_builtin_bool_option($n, $def, $descr, $r)
     };

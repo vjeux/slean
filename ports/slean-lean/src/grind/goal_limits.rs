@@ -11,7 +11,6 @@ use crate::grind::handles::{Res, config, grind_ctx, meta, throw_error, trace};
 use crate::grind::meta_calls::{infer_type, is_def_eq};
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use lean_obj::Nat;
 use lean_types::List;
 use lean_types::init::meta_types::TransparencyMode;
@@ -22,8 +21,8 @@ use lean_types::lean::meta::tactic::grind::types::{
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
 
-name! {
-    CLS_GRIND = "grind",
+names! {
+    CLS_GRIND = "grind";
 }
 
 /// `getNumTheoremInstances`.
@@ -39,12 +38,6 @@ pub fn check_max_instances_exceeded(g: &mut GoalM<'_>) -> Res<bool> {
 
 /// `checkMaxCaseSplit`.
 pub fn check_max_case_split(g: &mut GoalM<'_>) -> Res<bool> {
-    // spec 036 FR4: v4.37 counts case splits differently (its Split.State has no `num`): its compiled original.
-
-    check_max_case_split_v436(g)
-}
-
-fn check_max_case_split_v436(g: &mut GoalM<'_>) -> Res<bool> {
     let n = g.with_state(|goal| goal.to_goal_state().split().num().clone());
     Ok(n >= *config(g).splits())
 }

@@ -10,8 +10,9 @@
 pub mod install;
 
 use serde::{Deserialize, Serialize};
+use slean_base::Cache;
+use slean_base::hash::is_hex;
 use std::fs::{File, TryLockError};
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -92,8 +93,7 @@ pub struct Entry {
     pub digest: String,
     /// The object file's size in bytes.
     pub size: u64,
-    /// The pack's content id, its first 16 bytes (lowercase hex), which names its hydrated
-    /// modules (FR1).
+    /// The pack's content id, its first 16 bytes (lowercase hex).
     pub content_id: String,
     /// The closure's roots: display and audit only.
     #[serde(default)]
@@ -139,7 +139,7 @@ pub struct Asset {
 impl Entry {
     /// The object's asset name (FR1).
     pub fn file_name(&self) -> String {
-        format!("{}.slean", self.digest)
+        slean_base::part::Part::Slean.name(&self.digest)
     }
 
     /// The object as an asset (FR1).
@@ -242,29 +242,11 @@ impl Index {
     }
 }
 
-fn is_hex(s: &str, len: usize) -> bool {
-    s.len() == len
-        && s.bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-}
-
 /// A file's size and BLAKE3-256 digest (lowercase hex).
 pub fn digest_file(path: &Path) -> Result<(u64, String), String> {
-    let mut f = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut h = blake3::Hasher::new();
-    let mut buf = vec![0u8; 1 << 20];
-    let mut size = 0u64;
-    loop {
-        let n = f
-            .read(&mut buf)
-            .map_err(|e| format!("{}: {e}", path.display()))?;
-        if n == 0 {
-            break;
-        }
-        h.update(&buf[..n]);
-        size += n as u64;
-    }
-    Ok((size, h.finalize().to_hex().to_string()))
+    let file = slean_olean::file::open(path).and_then(|f| Ok((f.id().size(), f.digest()?)));
+    let (size, digest) = file.map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok((size, slean_base::hash::hex(&digest)))
 }
 
 /// Checks a downloaded object against its index entry (FR1): its size and its digest, which is
@@ -407,12 +389,12 @@ impl Fetcher {
             lock.as_ref(),
             &|p| verify_asset(p, asset),
         )?;
-        std::fs::rename(&part, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
+        slean_base::replace::place(&part, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
         log(&format!(
             "slean-cdn: fetched {what} ({} bytes) from {url}",
             asset.size
         ));
-        gc_cache(&self.cache, &dst);
+        Cache::Cdn.trim(&self.cache, &[&dst]);
         Ok(dst)
     }
 
@@ -450,7 +432,10 @@ fn kept(dst: &Path, asset: &Asset) -> Option<PathBuf> {
         return None;
     }
     match verify_asset(dst, asset) {
-        Ok(()) => Some(dst.to_path_buf()),
+        Ok(()) => {
+            slean_base::cache::mark_used(dst);
+            Some(dst.to_path_buf())
+        }
         Err(e) => {
             log(&format!("slean-cdn: {e}; downloading it again"));
             let _ = std::fs::remove_file(dst);
@@ -653,6 +638,21 @@ pub fn curl_get(curl: &Path, url: &str, max_time: Option<u32>) -> Result<Vec<u8>
     Ok(run(cmd.arg(url), curl, url)?.stdout)
 }
 
+/// The address that `url` leads to, its redirects followed, without what is there.
+pub fn leads_to(curl: &Path, url: &str) -> Result<String, String> {
+    let mut cmd = curl_command(curl, url);
+    cmd.args([
+        "--head",
+        "--retry",
+        "3",
+        "--write-out",
+        "\n%{url_effective}",
+    ]);
+    let said = run(cmd.arg(url), curl, url)?.stdout;
+    let said = String::from_utf8_lossy(&said);
+    Ok(said.lines().last().unwrap_or_default().to_string())
+}
+
 /// Downloads `url` (https or file; http to this machine, [`protocols`]) to `to` with the system's
 /// curl (DEC-2), retrying 3 times, resuming a partial file when `resume` is set.
 pub fn curl(curl: &Path, url: &str, to: &Path, resume: bool) -> Result<(), String> {
@@ -711,22 +711,13 @@ pub fn unreachable(err: &str) -> bool {
     exit_code(err).is_some_and(|c| [5, 6, 7, 28, 35, 52, 55, 56].contains(&c))
 }
 
-/// spec 007 FR9: the CDN cache kept under `SLEAN_TUNE=cdn-max-bytes` (default 20 GiB), its
-/// hydrated objects under half of it, least recently used first; `keep` (an object just fetched)
-/// stays. What goes is fetched or hydrated again when asked for: installs hold copies or links.
-pub fn gc_cache(cache: &Path, keep: &Path) {
-    let max: u64 =
-        slean_base::tune("cdn-max-bytes").unwrap_or_else(|| slean_base::lru::budget("cdn"));
-    slean_base::evict_lru(&cache.join("hydrated"), max / 2, &[]);
-    slean_base::evict_lru(cache, max, &[keep]);
-}
-
-/// slean-config's cache `cdn` (FR4: `$XDG_CACHE_HOME/slean/cdn`, else `~/.cache/slean/cdn`;
-/// spec 007 FR1), or where there is none and none can be made a directory of the user's own among the temporary
+/// The cache of downloads ([`Cache::Cdn`], FR4), or where there is none and none can be made a directory of the user's own among the temporary
 /// files: what lies there is believed by its name, so nobody else may put it there (spec 007 FR11).
 pub fn default_cache() -> Result<PathBuf, String> {
-    let cache = slean_base::cache_dir("cdn").filter(|d| std::fs::create_dir_all(d).is_ok());
-    let temp = || slean_olean::archive::own_temp_dir("slean-cdn");
+    let cache = Cache::Cdn
+        .dir()
+        .filter(|d| std::fs::create_dir_all(d).is_ok());
+    let temp = || slean_olean::archive::own_temp_dir(Cache::Cdn);
     cache.or_else(temp).ok_or_else(|| {
         "no directory of this user's own to download to (set XDG_CACHE_HOME)".to_string()
     })
@@ -765,6 +756,35 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
+    /// spec 035 FR19: where an address leads to is known without what is there, and an error is one.
+    #[test]
+    fn an_address_leads_where_its_redirects_do() {
+        use std::io::{BufRead as _, Write as _};
+        let d = scratch("leads-to");
+        std::fs::write(d.join("v1"), b"a page").unwrap();
+        let page = format!("file://{}", d.join("v1").display());
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("http://{}", server.local_addr().unwrap());
+        let to = page.clone();
+        let answers = std::thread::spawn(move || {
+            for status in ["302 Found", "404 Not Found"] {
+                let (mut asked, _) = server.accept().unwrap();
+                let lines = std::io::BufReader::new(asked.try_clone().unwrap()).lines();
+                let head = lines.map_while(Result::ok).take_while(|l| !l.is_empty());
+                assert!(head.count() > 0);
+                let answer = format!(
+                    "HTTP/1.1 {status}\r\nLocation: {to}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                );
+                asked.write_all(answer.as_bytes()).unwrap();
+            }
+        });
+        let curl = Path::new("curl");
+        assert_eq!(leads_to(curl, &format!("{at}/latest")).unwrap(), page);
+        assert!(leads_to(curl, &format!("{at}/none")).is_err());
+        answers.join().unwrap();
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     /// spec 035 FR15, DEC-16, FR22, spec 017 FR73: a channel's tag names its pack revision, the CDN's
     /// revision and the number of the slean that made its objects.
     #[test]
@@ -794,7 +814,7 @@ mod tests {
 
     /// An object with these bytes, published in `dir`, and its entry.
     fn publish(dir: &Path, project: &str, bytes: &[u8], modules: &[&str]) -> Entry {
-        let digest = blake3::hash(bytes).to_hex().to_string();
+        let digest = slean_base::hash::hex(&slean_base::hash::digest(bytes));
         std::fs::write(dir.join(format!("{digest}.slean")), bytes).unwrap();
         Entry {
             project: project.into(),
@@ -1098,7 +1118,7 @@ mod tests {
         entry.lake_files = Some(Asset {
             name: entry.lake_files_name(),
             size: bytes.len() as u64,
-            digest: blake3::hash(bytes).to_hex().to_string(),
+            digest: slean_base::hash::hex(&slean_base::hash::digest(bytes)),
         });
         let path = f.fetch_lake_files(&entry).unwrap().unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), bytes);

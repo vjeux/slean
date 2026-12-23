@@ -8,17 +8,17 @@
 //! from export!.
 
 use crate::grind::handles::Res;
-use crate::name;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::SimpM;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
+use slean_rt::containers::name::quick_cmp;
 
-name! {
-    EQ = "Eq",
-    NOT = "Not",
+names! {
+    EQ = "Eq";
+    NOT = "Not";
 }
 
 use crate::m;
@@ -31,9 +31,9 @@ use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::GoalM;
 use slean_rt::containers::tree_set::TreeSetExt;
 
-crate::name! {
-    CLS_HOM = "grind.hom",
-    CLS_HOM_PRED = "grind.hom.pred",
+names! {
+    CLS_HOM = "grind.hom";
+    CLS_HOM_PRED = "grind.hom.pred";
 }
 
 pub(crate) fn ext_id() -> usize {
@@ -91,10 +91,6 @@ pub fn get_preds(g: &mut GoalM<'_>) -> Res<Obj> {
 pub fn get_source_types(g: &mut GoalM<'_>) -> Res<TreeSet<Name>> {
     init(g)?;
     Ok(get_state(g)?.source_types().clone())
-}
-
-fn quick_cmp(a: &Name, b: &Name) -> std::cmp::Ordering {
-    slean_rt::containers::name::quick_cmp(a, b)
 }
 
 /// `(e.getAppFn).constName?`.
@@ -342,10 +338,10 @@ pub fn mk_homo_pred_instances(
     Ok(result)
 }
 
-crate::name! {
-    VH_EQ = "Eq",
-    VH_IFF = "Iff",
-    VH_NOT = "Not",
+names! {
+    VH_EQ = "Eq";
+    VH_IFF = "Iff";
+    VH_NOT = "Not";
 }
 
 /// `validateHomoTheorem declName` (`Homo.lean`): every non-instance parameter of a `[grind hom]`

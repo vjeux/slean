@@ -9,8 +9,8 @@
 use crate::abi::safe_views::fty;
 use crate::abi::types::{Field, Inductive, RustTy, Scalar, TypeDb};
 use crate::abi::views::upper_camel;
-use rustc_hash::{FxHashMap, FxHashSet};
-use slean_term::{ExprId, ExprView, Terms};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_term::{ExprId, ExprView, NatValue, Terms};
 use std::rc::Rc;
 
 /// How deep a default value's terms nest before the translation gives up.
@@ -182,7 +182,7 @@ impl TypeDb {
         let (e, env) = self.resolve(e, env);
         let t = self.db.terms();
         let v = match t.expr_view(e) {
-            ExprView::NatSmall(n) => return lit_nat(n, want, boxed),
+            ExprView::Nat(NatValue::Small(n)) => return lit_nat(n, want, boxed),
             ExprView::Str(s) => {
                 return match want {
                     RustTy::Str => Ok(format!("lean_obj::LString::new({:?})", t.str(s))),
@@ -724,7 +724,7 @@ impl TypeDb {
         }
         let (e, env) = self.resolve(e, env);
         let t = self.db.terms();
-        if let ExprView::NatSmall(n) = t.expr_view(e) {
+        if let ExprView::Nat(NatValue::Small(n)) = t.expr_view(e) {
             return Some(n);
         }
         let (head, args) = self.head_args(e);
@@ -739,7 +739,7 @@ impl TypeDb {
         let stop = |n: &str| NAT_OPS.contains(&n) || BRANCHES.contains(&n);
         let (h, _, xs) = self.whnf(e, &env, &stop, depth + 1)?;
         match t.expr_view(h) {
-            ExprView::NatSmall(n) if xs.is_empty() => Some(n),
+            ExprView::Nat(NatValue::Small(n)) if xs.is_empty() => Some(n),
             ExprView::Const(c, _) => {
                 let head = self.name(c);
                 if let Some((b, benv)) = self.branch(&head, &xs, depth + 1) {
@@ -932,7 +932,7 @@ impl TypeDb {
             return None;
         }
         match self.db.constant(rec).ok()? {
-            slean_olean::decode::ConstantInfo::Ctor { induct, .. } => Some(self.name(induct)),
+            slean_term::decl::ConstantInfo::Ctor(c) => Some(self.name(c.induct)),
             _ => None,
         }
     }

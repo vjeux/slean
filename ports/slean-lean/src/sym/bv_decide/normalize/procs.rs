@@ -26,44 +26,44 @@ use slean_rt::containers::HashSetExt;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    BEQ_BEQ = "BEq.beq",
-    BITVEC = "BitVec",
-    BITVEC_OF_NAT = "BitVec.ofNat",
-    BOOL_AND = "Bool.and",
-    BOOL_NOT = "Bool.not",
-    BOOL_APPLY_COND = "Bool.apply_cond",
-    COND = "cond",
-    ITE = "ite",
-    APPLY_ITE = "apply_ite",
-    HMUL = "HMul.hMul",
-    MUL_BEQ_MUL_SC_RIGHT = "Std.Tactic.BVDecide.Normalize.BitVec.mul_beq_mul_short_circuit_right",
-    MUL_BEQ_MUL_SC_LEFT = "Std.Tactic.BVDecide.Normalize.BitVec.mul_beq_mul_short_circuit_left",
-    UINT8_TO_BV = "UInt8.toBitVec",
-    UINT16_TO_BV = "UInt16.toBitVec",
-    UINT32_TO_BV = "UInt32.toBitVec",
-    UINT64_TO_BV = "UInt64.toBitVec",
-    USIZE_TO_BV32 = "USize.toBitVec32",
-    USIZE_TO_BV64 = "USize.toBitVec64",
-    INT8_TO_BV = "Int8.toBitVec",
-    INT16_TO_BV = "Int16.toBitVec",
-    INT32_TO_BV = "Int32.toBitVec",
-    INT64_TO_BV = "Int64.toBitVec",
-    ISIZE_TO_BV32 = "ISize.toBitVec32",
-    ISIZE_TO_BV64 = "ISize.toBitVec64",
-    UINT8_TO_BV_OF_NAT = "UInt8.toBitVec_ofNat",
-    UINT16_TO_BV_OF_NAT = "UInt16.toBitVec_ofNat",
-    UINT32_TO_BV_OF_NAT = "UInt32.toBitVec_ofNat",
-    UINT64_TO_BV_OF_NAT = "UInt64.toBitVec_ofNat",
-    USIZE_TO_BV32_OF_NAT = "USize.toBitVec32_ofNat",
-    USIZE_TO_BV64_OF_NAT = "USize.toBitVec64_ofNat",
-    INT8_TO_BV_OF_NAT = "Int8.toBitVec_ofNat",
-    INT16_TO_BV_OF_NAT = "Int16.toBitVec_ofNat",
-    INT32_TO_BV_OF_NAT = "Int32.toBitVec_ofNat",
-    INT64_TO_BV_OF_NAT = "Int64.toBitVec_ofNat",
-    ISIZE_TO_BV32_OF_NAT = "ISize.toBitVec32_ofNat",
-    ISIZE_TO_BV64_OF_NAT = "ISize.toBitVec64_ofNat",
-    UNIT = "Unit",
+names! {
+    BEQ_BEQ = "BEq.beq";
+    BITVEC = "BitVec";
+    BITVEC_OF_NAT = "BitVec.ofNat";
+    BOOL_AND = "Bool.and";
+    BOOL_NOT = "Bool.not";
+    BOOL_APPLY_COND = "Bool.apply_cond";
+    COND = "cond";
+    ITE = "ite";
+    APPLY_ITE = "apply_ite";
+    HMUL = "HMul.hMul";
+    MUL_BEQ_MUL_SC_RIGHT = "Std.Tactic.BVDecide.Normalize.BitVec.mul_beq_mul_short_circuit_right";
+    MUL_BEQ_MUL_SC_LEFT = "Std.Tactic.BVDecide.Normalize.BitVec.mul_beq_mul_short_circuit_left";
+    UINT8_TO_BV = "UInt8.toBitVec";
+    UINT16_TO_BV = "UInt16.toBitVec";
+    UINT32_TO_BV = "UInt32.toBitVec";
+    UINT64_TO_BV = "UInt64.toBitVec";
+    USIZE_TO_BV32 = "USize.toBitVec32";
+    USIZE_TO_BV64 = "USize.toBitVec64";
+    INT8_TO_BV = "Int8.toBitVec";
+    INT16_TO_BV = "Int16.toBitVec";
+    INT32_TO_BV = "Int32.toBitVec";
+    INT64_TO_BV = "Int64.toBitVec";
+    ISIZE_TO_BV32 = "ISize.toBitVec32";
+    ISIZE_TO_BV64 = "ISize.toBitVec64";
+    UINT8_TO_BV_OF_NAT = "UInt8.toBitVec_ofNat";
+    UINT16_TO_BV_OF_NAT = "UInt16.toBitVec_ofNat";
+    UINT32_TO_BV_OF_NAT = "UInt32.toBitVec_ofNat";
+    UINT64_TO_BV_OF_NAT = "UInt64.toBitVec_ofNat";
+    USIZE_TO_BV32_OF_NAT = "USize.toBitVec32_ofNat";
+    USIZE_TO_BV64_OF_NAT = "USize.toBitVec64_ofNat";
+    INT8_TO_BV_OF_NAT = "Int8.toBitVec_ofNat";
+    INT16_TO_BV_OF_NAT = "Int16.toBitVec_ofNat";
+    INT32_TO_BV_OF_NAT = "Int32.toBitVec_ofNat";
+    INT64_TO_BV_OF_NAT = "Int64.toBitVec_ofNat";
+    ISIZE_TO_BV32_OF_NAT = "ISize.toBitVec32_ofNat";
+    ISIZE_TO_BV64_OF_NAT = "ISize.toBitVec64_ofNat";
+    UNIT = "Unit";
 }
 
 fn c(n: &Name) -> Expr {

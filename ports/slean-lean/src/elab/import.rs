@@ -19,6 +19,7 @@ use lean_types::lean::setup::{Import, ModuleHeader, Plugin};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption, Prod};
+use slean_base::part::Part;
 use slean_init::core_data::init::prelude::syntax_get_arg as get_arg;
 use slean_rt::string as rstr;
 
@@ -571,30 +572,6 @@ type NameSet = TreeSet<Name>;
 /// origHeaderStx?`: a warning for each import of a deprecated module, unless the linter is off,
 /// the `module` keyword says `-- deprecated_module: ignore` (all) or the import does (that one).
 #[allow(clippy::too_many_arguments)]
-/// `<= v4.34` borrowed `start_pos` trampoline for `checkDeprecatedImports` (spec 036 FR4).
-#[allow(dead_code, clippy::too_many_arguments)]
-pub fn check_deprecated_imports_v434(
-    env: &LeanEnvironment,
-    imports: &LArray<Import>,
-    opts: Options,
-    input_ctx: InputContext,
-    start_pos: &PosRaw,
-    messages: MessageLog,
-    header_stx: LOption<TSyntax>,
-    orig_header_stx: LOption<TSyntax>,
-) -> MessageLog {
-    check_deprecated_imports(
-        env,
-        imports,
-        opts,
-        input_ctx,
-        start_pos.clone(),
-        messages,
-        header_stx,
-        orig_header_stx,
-    )
-}
-
 #[lean_obj::lean_export("Lean.Elab.checkDeprecatedImports", boxed)]
 pub fn check_deprecated_imports(
     env: &LeanEnvironment,
@@ -812,42 +789,6 @@ pub fn check_module_name_portability(
 /// `processHeaderCore startPos imports isModule opts messages inputCtx trustLevel plugins leakEnv
 /// mainModule package? arts headerStx? origHeaderStx?`: the imported environment (an empty one,
 /// with an error, when importing fails) and the header's messages.
-/// `<= v4.34` borrowed `start_pos` trampoline for `processHeaderCore` (spec 036 FR4).
-#[allow(dead_code, clippy::too_many_arguments)]
-pub fn process_header_core_v434(
-    start_pos: &PosRaw,
-    imports: LArray<Import>,
-    is_module: bool,
-    opts: Options,
-    messages: MessageLog,
-    input_ctx: InputContext,
-    trust_level: u32,
-    plugins: LArray<Plugin>,
-    leak_env: bool,
-    main_module: Name,
-    package: LOption<LString>,
-    arts: Obj,
-    header_stx: LOption<TSyntax>,
-    orig_header_stx: LOption<TSyntax>,
-) -> Result<Prod<LeanEnvironment, MessageLog>, IoError> {
-    process_header_core(
-        start_pos.clone(),
-        imports,
-        is_module,
-        opts,
-        messages,
-        input_ctx,
-        trust_level,
-        plugins,
-        leak_env,
-        main_module,
-        package,
-        arts,
-        header_stx,
-        orig_header_stx,
-    )
-}
-
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.Elab.processHeaderCore", io, boxed)]
 pub fn process_header_core(
@@ -1049,17 +990,10 @@ pub fn release_packs() {
     // the tables were Rust's, from glibc's arenas, which keep what is freed into them
     slean_rt::alloc::trim_system_heap();
     if slean_base::log("import-census").is_some() {
-        let anon = std::fs::read_to_string("/proc/self/status")
-            .ok()
-            .and_then(|s| {
-                s.lines()
-                    .find(|l| l.starts_with("RssAnon:"))
-                    .map(|l| l.trim_start_matches("RssAnon:").trim().to_string())
-            })
-            .unwrap_or_default();
         slean_base::logln!(
             "import-census",
-            "after the packs' release: anonymous resident {anon}\n{}",
+            "after the packs' release: {} MiB of its own\n{}",
+            slean_base::mem::held().own >> 20,
             slean_rt::alloc::heap_stats()
         );
     }
@@ -1124,7 +1058,7 @@ pub fn check_is_of(env: &LeanEnvironment, asked: &LArray<Import>) -> Result<(), 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum ReadFrom {
     Pack(slean_pack::raw::Key),
-    File(slean_olean::archive::FileId),
+    File(slean_base::file::FileId),
 }
 
 /// What an import made now would read at one path after another: the last one's answer is kept, a package
@@ -1143,10 +1077,7 @@ impl ReadNow {
         let file = std::path::Path::new(path);
         // spec 044 FR22: within an import, asked of the file system once an import; a recorded build's
         // (spec 031 FR106) from the file system, each an event
-        let recorded = slean_base::observe::on().then(|| {
-            let bytes = path.as_bytes();
-            slean_olean::archive::FileId::of_path(bytes)
-        });
+        let recorded = slean_base::observe::on().then(|| slean_base::observe::file_id(path));
         let read = if pack {
             crate::env::pack_read::pack_id(file).map(ReadFrom::Pack)
         } else {
@@ -1178,10 +1109,15 @@ pub(crate) fn module_files(env: &LeanEnvironment) -> Vec<Option<ReadFrom>> {
 pub(crate) fn regions_of(
     env: &LeanEnvironment,
 ) -> Vec<(String, usize, Option<slean_pack::raw::Key>)> {
-    use lean_types::lean::compacted_region::CompactedRegionApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
-    let header = crate::env::environment::header(env);
-    let regions = header.regions();
+    read_from(crate::env::environment::header(env).regions())
+}
+
+/// [`regions_of`] of a list of regions.
+pub(crate) fn read_from(
+    regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>,
+) -> Vec<(String, usize, Option<slean_pack::raw::Key>)> {
+    use lean_types::lean::compacted_region::CompactedRegionApi as _;
     let roots: Vec<&Obj> = regions.iter().map(|r| r.root().as_obj()).collect();
     let packs = crate::env::pack_read::packs_read(&roots);
     let paths = regions
@@ -1237,7 +1173,7 @@ pub(crate) fn stale_file(
     if let Some(changed) = changed_file(env, files) {
         return Some(changed);
     }
-    let read: rustc_hash::FxHashSet<_> = files.iter().flatten().collect();
+    let read: slean_base::hash::table::FxHashSet<_> = files.iter().flatten().collect();
     let mut at = ReadNow::default();
     let modules = crate::env::environment::all_imported_module_names(env);
     modules.iter().find_map(|m| {
@@ -1252,7 +1188,7 @@ pub(crate) fn stale_file(
             .and_then(|olean| {
                 let file = crate::env::native_slean::deps_file(m, &olean);
                 let file = file.to_string();
-                at.at(file.as_str(), file.as_str().ends_with(".slean"))
+                at.at(file.as_str(), Part::Slean.is(file.as_str().as_ref()))
             });
         let same = now.is_some_and(|now| read.contains(&now));
         (!same).then(|| (crate::env::module_data::name_string(m), true))

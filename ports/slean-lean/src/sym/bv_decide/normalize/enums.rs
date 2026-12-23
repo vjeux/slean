@@ -19,9 +19,9 @@ use slean_rt::containers::HashMapExt;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    EQ = "Eq",
-    BITVEC_OF_NAT = "BitVec.ofNat",
+names! {
+    EQ = "Eq";
+    BITVEC_OF_NAT = "BitVec.ofNat";
 }
 
 const ENUM_TO_BIT_VEC_SUFFIX: &str = "enumToBitVec";
@@ -31,7 +31,7 @@ const MATCH_EQ_COND_SUFFIX: &str = "eq_cond_enumToBitVec";
 
 /// `getBitVecSize domainSize`: the bits that index `domainSize` constructors.
 pub fn get_bit_vec_size(domain_size: &Nat) -> Nat {
-    let bv_size = slean_init::arith::init::data::nat::log2::log2(domain_size);
+    let bv_size = domain_size.log2();
     if slean_rt::nat::pow(&Nat::small(2), &bv_size) == *domain_size {
         bv_size
     } else {
@@ -139,23 +139,23 @@ pub fn enum_eq_to_bit_vec_eq(
 
 // ----- The realizers, `mkCondChain`, `enumCases`, `enumsPass` (Enums.lean:41-544)
 
-crate::name! {
-    BIT_VEC = "BitVec",
-    IFF = "Iff",
-    BEQ = "BEq",
-    BEQ_BEQ = "BEq.beq",
-    COND = "cond",
-    LE = "LE",
-    LE_LE = "LE.le",
-    UNIT = "Unit",
-    UNIT_UNIT = "Unit.unit",
-    BIT_VEC_EQ_IFF_EQ_OF_INV = "BitVec.eq_iff_eq_of_inv",
-    BINDER_X = "x",
-    BINDER_Y = "y",
-    BINDER_A = "a",
-    BINDER_H = "h",
-    BINDER_INVERSE = "inverse",
-    TRACE_BV = "Meta.Tactic.bv",
+names! {
+    BIT_VEC = "BitVec";
+    IFF = "Iff";
+    BEQ = "BEq";
+    BEQ_BEQ = "BEq.beq";
+    COND = "cond";
+    pub(crate) LE = "LE";
+    LE_LE = "LE.le";
+    UNIT = "Unit";
+    UNIT_UNIT = "Unit.unit";
+    BIT_VEC_EQ_IFF_EQ_OF_INV = "BitVec.eq_iff_eq_of_inv";
+    BINDER_X = "x";
+    BINDER_Y = "y";
+    BINDER_A = "a";
+    BINDER_H = "h";
+    BINDER_INVERSE = "inverse";
+    TRACE_BV = "Meta.Tactic.bv";
 }
 
 /// The module and private prefix of the panic messages.

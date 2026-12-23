@@ -121,7 +121,7 @@ mod tests {
     /// past the largest finite `Float32`.
     #[test]
     fn naturals_round_to_their_nearest_binary32() {
-        let mut x: u64 = 0x2545_F491_4F6C_DD1D;
+        let mut random = slean_base::random::Random::new(0);
         for n in (0u64..3000).chain([
             (1 << 24) - 1,
             1 << 24,
@@ -130,10 +130,7 @@ mod tests {
             u64::MAX,
         ]) {
             assert_eq!(of_nat(nat(n)), (n as f32).to_bits(), "{n}");
-            x = x
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            let r = x >> (x % 64);
+            let r = random.bits() >> random.below(64);
             assert_eq!(of_nat(nat(r)), (r as f32).to_bits(), "{r}");
         }
         assert_eq!(of_nat(nat(1).shiftl(&nat(128))), f32::INFINITY.to_bits());

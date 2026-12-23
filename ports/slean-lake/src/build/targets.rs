@@ -8,10 +8,7 @@
 //! `InputFileConfig` holds its path, then the byte `text`. An `ExternLibConfig` is its `getPath`
 //! function. A `ModuleLinkInfo` holds `[args, objs, libs]`.
 
-use crate::build::common::{
-    adopt_log, dynlib, job_action, lean_install, map_file_job, map_job_kind, shared_lib_ext,
-    strings,
-};
+use crate::build::common::{dynlib, job_action, lean_install, map_file_job, map_job_kind, strings};
 use crate::build::job_m::{JobM, Store};
 use crate::build::register::with_register_job_rs;
 use crate::util::elog::Failed;
@@ -21,6 +18,7 @@ use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use std::env::consts::DLL_EXTENSION;
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
@@ -66,12 +64,7 @@ fn fetch_info(
     log: Obj,
 ) -> Result<(Obj, Obj), Obj> {
     let r = crate::build::fetch::build_info_fetch(info, fetch.clone(), pkg, stack, store, ctx, log);
-    let c = r.ctor().expect("an EResult");
-    if c.tag() == 0 {
-        Ok((c.field(0).clone(), c.field(1).clone()))
-    } else {
-        Err(r)
-    }
+    crate::util::elog::parts(r)
 }
 
 /// `InputFile.recFetch t`: the input file job (`inputFile`), registered under the target's name.
@@ -148,7 +141,7 @@ pub fn extern_lib_rec_build_static(
         ctx,
         log,
         |log| match fetch_info(info, &fetch, pkg, stack, store, ctx, log) {
-            Ok((job, log)) => eresult(0, Closure::cast_ref(&get_path).apply1(job), log),
+            Ok((job, log)) => eresult(0, Closure::from_obj(get_path).into_apply1(job), log),
             Err(r) => r,
         },
     )
@@ -168,7 +161,7 @@ fn shared_of_static_in(
     crate::build::common::add_pure_strings_trace(m, tr, "pure");
     m.add_trace(crate::build::common::maker_trace());
     m.add_trace(crate::build::common::platform_trace());
-    let dynlib_path = with_extension_t(static_lib.clone(), &LString::new(shared_lib_ext()));
+    let dynlib_path = with_extension_t(static_lib.clone(), &LString::new(DLL_EXTENSION));
     let (dl, sl) = (
         lean_obj::Shared::new(dynlib_path.clone()),
         lean_obj::Shared::new(static_lib),
@@ -206,7 +199,7 @@ fn shared_of_static_in(
             LOption::none(),
             m.log.take(),
         );
-        adopt_log(m, r)
+        m.log.adopt(r)
     });
     crate::build::common::build_file_prime_in(m, dynlib_path.clone(), build, false)?;
     Ok(dynlib_path.into_obj())

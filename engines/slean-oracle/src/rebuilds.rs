@@ -37,6 +37,9 @@
 //! - `--! run PROGRAM ARGUMENTS`, before the first step: a command run after every build in the
 //!   workspace (`lake`, `lean` and `leanc` are the side's, anything else a path), its output and
 //!   exit code compared;
+//! - `--! alone PATH`, before the first step: the module's text needs a process of its own in slean's
+//!   `lake build` (spec 044 FR48 to FR50). Every other module's run MUST share the build's process: what
+//!   one run leaves for the next is what these scenarios are about, and a module by itself finds nothing;
 //! - `--! probe`: the lines up to the next marker are Lean commands run after every build, none of
 //!   which stock Lean may refuse; its `import` lines are imported besides the workspace's modules;
 //! - `--! refused`: the same for commands stock Lean refuses after some of the builds.
@@ -63,6 +66,7 @@ use crate::hash::KeyBuilder;
 use crate::process::{self, Exit, Spec, Usage};
 use crate::toolchain;
 use serde::{Deserialize, Serialize};
+use slean_base::part::Part;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -71,7 +75,7 @@ use std::time::Duration;
 const STEP_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Bump when a run records something else, so that no cached result of the old way is reused.
-const VERSION: u64 = 28;
+const VERSION: u64 = 30;
 
 /// `text` with each of the directories `paths` as its word: under the path given, and under its real
 /// one, which a program that asks where it is gets when a link leads there.
@@ -89,8 +93,7 @@ fn without_paths(text: &str, paths: &[(&Path, &str)]) -> String {
 /// path written into a module file can be rewritten to the other side's.
 const STOCK: &str = "stock";
 
-/// How many modules [`Form::Many`] adds to the workspace: more than slean keeps in files of their own
-/// (`slean_pack::local_pack::COMPACT_THRESHOLD`, 64; spec 017 DEC-13).
+/// How many modules [`Form::Many`] adds to the workspace.
 const MORE_MODULES: usize = 70;
 
 /// The most files a workspace may have for the editor to show them all.
@@ -126,6 +129,8 @@ pub struct Scenario {
     pub first: Turn,
     /// The commands run after every build.
     pub runs: Vec<String>,
+    /// The files of the modules that have a process of their own in slean's builds.
+    pub alone: BTreeSet<String>,
     pub steps: Vec<Step>,
 }
 
@@ -244,6 +249,7 @@ pub fn parse(text: &str) -> Result<Scenario, String> {
         fails: false,
         first: Turn::Slean,
         runs: vec![],
+        alone: BTreeSet::new(),
         steps: vec![],
     };
     // The files' texts as the steps so far leave them.
@@ -339,6 +345,9 @@ pub fn parse(text: &str) -> Result<Scenario, String> {
                 s.packages.push(rest.to_string())
             }
             "run" if s.steps.is_empty() && !rest.is_empty() => s.runs.push(rest.to_string()),
+            "alone" if s.steps.is_empty() && s.files.contains_key(rest) => {
+                s.alone.insert(rest.to_string());
+            }
             "toolchain" => {
                 let turn = match rest {
                     "slean" => Turn::Slean,
@@ -459,6 +468,9 @@ pub struct Seen {
     pub views: BTreeMap<String, String>,
     /// The files of every module, by name: the hash of what each holds.
     pub files: BTreeMap<String, String>,
+    /// The files of the modules that slean's build ran in a process of their own, each with why.
+    #[serde(default)]
+    pub alone: BTreeMap<String, String>,
     /// Whether a limit cut something short, or stock Lean's checker crashed each time it was asked: such a
     /// run is not kept.
     #[serde(default)]
@@ -627,11 +639,22 @@ impl Side<'_> {
             self.dir.join(root)
         };
         let mut seen = Seen::default();
-        let (built, out) = self.run(
-            &format!("{n}-build"),
-            &self.spec(&at, self.bin.join("lake"), &["build"]),
-        )?;
+        let own = self.logs.join(format!("{n}-own-process"));
+        let _ = std::fs::remove_file(&own);
+        let mut build = self.spec(&at, self.bin.join("lake"), &["build"]);
+        if self.slean {
+            build = build.env("SLEAN_LOG", format!("own-process={}", own.display()));
+        }
+        let (built, out) = self.run(&format!("{n}-build"), &build)?;
         seen.see("build", Some(built), build_messages(&out));
+        for line in std::fs::read_to_string(&own).unwrap_or_default().lines() {
+            let (file, why) = line.split_once(": ").unwrap_or((line, ""));
+            let file = file
+                .strip_prefix(&*self.dir.to_string_lossy())
+                .unwrap_or(file);
+            seen.alone
+                .insert(file.trim_start_matches('/').to_string(), why.to_string());
+        }
         let built = built == Exit::Code(0);
         if files.contains_key(&at_root(root, "Main.lean")) {
             // A build that fails leaves the program of the one before.
@@ -747,12 +770,9 @@ impl Side<'_> {
             .map(|p| (format!("{p}/"), format!(".lake/packages/{p}/")));
         for (prefix, package) in std::iter::once(Default::default()).chain(packages) {
             let lib = at.join(format!("{package}.lake/build/lib/lean"));
-            // A package of many modules, or one that came prebuilt, is held in one file, an edited
-            // module's own over it: each is taken out of either.
-            let gathered = std::fs::read_dir(&lib).is_ok_and(|d| {
-                d.flatten()
-                    .any(|e| slean_pack::local_pack::is_package_pack_name(&e.file_name()))
-            });
+            // A package that came prebuilt is held in one file, an edited module's own over it:
+            // each is taken out of either.
+            let gathered = lib.join(slean_pack::cdn::install::PACK_FILE).is_file();
             let from = if gathered {
                 let parts = self.dir.join(format!("../parts-{n}/{prefix}"));
                 for module in &modules {
@@ -1013,17 +1033,17 @@ fn hold_out(lib: &Path, module: &str, to: &Path) -> Result<(), String> {
     if let Some(parent) = base.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    let write = |suffix: &str, bytes: &[u8]| {
-        let file = to.join(format!("{module}{suffix}"));
+    let write = |part: Part, bytes: &[u8]| {
+        let file = part.at(to.join(module));
         std::fs::write(&file, bytes).map_err(|e| format!("{}: {e}", file.display()))
     };
     if let Some(held) = slean_pack::held::find(lib, &name) {
-        for (suffix, bytes) in slean_pack::held::module_files(&held, &name)? {
-            write(suffix, &bytes)?;
+        for (part, bytes) in slean_pack::held::module_files(&held, &name)? {
+            write(part, &bytes)?;
         }
     }
-    if let Some(bytes) = slean_pack::ilean::get(&lib.join(format!("{module}.ilean"))) {
-        write(".ilean", &bytes)?;
+    if let Some(bytes) = slean_pack::ilean::get(&Part::Ilean.at(lib.join(module))) {
+        write(Part::Ilean, &bytes)?;
     }
     Ok(())
 }
@@ -1031,8 +1051,10 @@ fn hold_out(lib: &Path, module: &str, to: &Path) -> Result<(), String> {
 /// A build's messages: Lake's output without the lines of its jobs (which modules a build runs,
 /// and in which order, is slean's choice: DIFFERENCES.md, "`lake build` keeps an importer that read
 /// nothing an edit changed") and the commands of those that failed (`trace: .> … lean …`: each
-/// side's own files and variables), its lines sorted, as jobs end in any order.
+/// side's own files and variables), its lines sorted, as jobs end in any order, and before that the stacks of
+/// panics left out (spec 040 FR102), which can't be told once their lines are sorted among the others.
 fn build_messages(out: &str) -> String {
+    let out = crate::normalize::without_backtraces(out);
     let mut lines: Vec<&str> = out
         .lines()
         .filter(|l| {
@@ -1618,7 +1640,18 @@ fn differences(
         for d in crate::corpus::artifact_differences_in(&r.files, &s.files, store) {
             out.push(format!("{title}: {d}"));
         }
+        for (file, why) in s.alone.iter().filter(|(f, _)| !scenario.alone.contains(*f)) {
+            out.push(format!(
+                "{title}: {file} had a process of its own ({why}), so nothing that another module's run left could \
+                 show there. What needs one belongs into a module by itself, which `--! alone` names"
+            ));
+        }
     }
+    let never = |f: &&String| !run.steps.iter().any(|s| s.alone.contains_key(*f));
+    let never = scenario.alone.iter().filter(never);
+    out.extend(
+        never.map(|f| format!("{f} never had a process of its own, against its `--! alone`")),
+    );
     out
 }
 
@@ -1806,6 +1839,23 @@ mod tests {
         );
     }
 
+    /// spec 040 FR102: nor the stacks of what panics while it runs, whose lines would be sorted among the others.
+    #[test]
+    fn a_builds_messages_have_no_panics_stacks() {
+        let of = |library: &str, at: &str| {
+            let stack =
+                format!("backtrace:\n{library}(f+0x6e) [{at}]\n/lib/libc.so.6(+0x9a) [{at}]\n");
+            let panic = "PANIC at f M:1:2: no\n";
+            format!(
+                "ℹ [1/2] Built Adv.A (1.2s)\n{panic}{stack}{panic}{stack}info: Adv/A.lean:1:0: x\n"
+            )
+        };
+        let stock = build_messages(&of("/lib/libleanshared.so", "0x7f3e"));
+        assert_eq!(stock, build_messages(&of("/bin/lean", "0x56")));
+        let panics = "PANIC at f M:1:2: no\nPANIC at f M:1:2: no\n";
+        assert_eq!(stock, format!("{panics}info: Adv/A.lean:1:0: x"));
+    }
+
     /// spec 040 FR93: an editor's messages do not depend on which jobs a build had, nor on their times.
     #[test]
     fn an_editors_messages_leave_job_numbers_out() {
@@ -1942,5 +1992,42 @@ mod tests {
         assert_eq!(against("exit code 0\n", "exit code 139\n"), 1);
         assert_eq!(against("exit code 139\n", "killed by signal 11\n"), 1);
         assert_eq!(against("exit code 1\n", "exit code 0\n"), 1);
+    }
+
+    /// spec 040 FR93: a module that had a process of its own shared nothing with the others. The scenario names it, and
+    /// names none that did share.
+    #[test]
+    fn a_module_with_a_process_of_its_own_is_named() {
+        let named = TEXT.replace("--! step a :=", "--! alone Adv/A.lean\n--! step a :=");
+        let (unnamed, named) = (parse(TEXT).unwrap(), parse(&named).unwrap());
+        assert_eq!(named.alone, BTreeSet::from(["Adv/A.lean".to_string()]));
+        let run = |alone: &[&str]| RebuildRun {
+            steps: vec![Seen {
+                alone: alone
+                    .iter()
+                    .map(|f| (f.to_string(), "why".to_string()))
+                    .collect(),
+                ..Seen::default()
+            }],
+            usage: Usage::wall(Duration::ZERO),
+        };
+        let told = |s: &Scenario, alone: &[&str]| {
+            differences(s, &run(&[]), &run(alone), Path::new("/nonexistent"))
+        };
+        assert!(told(&unnamed, &[]).is_empty());
+        assert!(told(&named, &["Adv/A.lean"]).is_empty());
+        let d = told(&unnamed, &["Adv/A.lean"]);
+        assert!(
+            d.len() == 1 && d[0].starts_with("the first build: Adv/A.lean had a process"),
+            "{d:?}"
+        );
+        let d = told(&named, &[]);
+        assert!(
+            d.len() == 1 && d[0].starts_with("Adv/A.lean never had"),
+            "{d:?}"
+        );
+        // (a file that isn't there, or one named after the first step)
+        assert!(parse(&TEXT.replace("--! step a :=", "--! alone B.lean\n--! step a :=")).is_err());
+        assert!(parse(&format!("{TEXT}--! alone Adv/B.lean\n")).is_err());
     }
 }

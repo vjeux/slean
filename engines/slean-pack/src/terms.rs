@@ -1,10 +1,11 @@
-//! A pack's term tables (spec 017 DEC-9): names, levels and expressions as slean-term's 24-byte
-//! node rows, strings, level lists, big naturals, metadata maps and syntax trees, written from a
+//! A pack's term tables (spec 017 DEC-9): names, levels and expressions as slean-term's node rows,
+//! strings, level lists, big naturals, metadata maps and syntax trees, written from a
 //! slean-term store whose ids are children first, read back with every index checked where it is
 //! followed, and thawed into a slean-term store with the same ids.
 //!
 //! Sections (row counts in the directory):
-//! - `NAME`, `LEVEL`, `EXPR`: 24-byte rows ([`slean_term::NameNode::to_le_bytes`], ...).
+//! - `NAME`, `LEVEL`: 24-byte rows ([`slean_term::NameNode::to_le_bytes`], ...); `EXPR`:
+//!   [`slean_term::rows`].
 //! - `STR`, `LEVELS`, `NAT`: `len + 1` u32 offsets, then the bytes (UTF-8, u32 level ids,
 //!   little-endian magnitudes).
 //! - `MDATA`, `SYNTAX`: offsets, then one record per metadata map or syntax node (varints: see
@@ -15,10 +16,11 @@ use crate::raw::{Error, Pack};
 use crate::tables::{Most, number};
 use crate::write::Section;
 use slean_term::{
-    BigUint, DataValue, ExprId, ExprView, KVMap, LevelId, LevelNode, LevelView, LevelsId, MDataId,
-    NameId, NameNode, NameView, NatId, NatValue, Preresolved, SourceInfo, StrId, Substring,
-    SyntaxId, SyntaxNode, Terms, TermsMut,
+    DataValue, ExprId, ExprView, KVMap, LevelId, LevelNode, LevelView, LevelsId, MDataId, NameId,
+    NameNode, NameNumber, NameView, NatId, NatValue, Natural, Preresolved, SourceInfo, StrId,
+    Substring, SyntaxId, SyntaxNode, Terms, TermsMut, is_big_name_number,
 };
+use std::borrow::Cow;
 
 fn put_u32(b: &mut Vec<u8>, v: u32) {
     b.extend_from_slice(&v.to_le_bytes());
@@ -260,7 +262,7 @@ pub fn sections<T: Terms>(
         offsets_section(
             SectionKind::Nat,
             most,
-            (0..counts.nats).map(|i| t.nat(NatId(i)).to_bytes_le()),
+            (0..counts.nats).map(|i| t.nat(NatId(i)).to_le_bytes()),
         )?,
         offsets_section(
             SectionKind::MData,
@@ -275,200 +277,8 @@ pub fn sections<T: Terms>(
     ])
 }
 
-/// The order a store's rows are written in, by kind: `store[k]` the store's id of each row written
-/// (new id → store id), `new[k]` the new id of each of the store's rows (`u32::MAX` for a row
-/// written nowhere: an unused slot).
-pub struct RowOrder {
-    pub store: [Vec<u32>; ORDER_KINDS],
-    pub new: [Vec<u32>; ORDER_KINDS],
-}
-
-/// [`RowOrder`]'s kinds, in [`TermMap`]'s order.
-pub const ORDER_KINDS: usize = 8;
-pub const O_STR: usize = 0;
-pub const O_NAME: usize = 1;
-pub const O_LEVEL: usize = 2;
-pub const O_LIST: usize = 3;
-pub const O_NAT: usize = 4;
-pub const O_SYNTAX: usize = 5;
-pub const O_MDATA: usize = 6;
-pub const O_EXPR: usize = 7;
-
-impl RowOrder {
-    /// The new ids of the store's rows.
-    pub fn renumbering(&self) -> slean_term::Renumbering<'_> {
-        slean_term::Renumbering {
-            strs: &self.new[O_STR],
-            names: &self.new[O_NAME],
-            levels: &self.new[O_LEVEL],
-            lists: &self.new[O_LIST],
-            nats: &self.new[O_NAT],
-            mdatas: &self.new[O_MDATA],
-            exprs: &self.new[O_EXPR],
-        }
-    }
-
-    /// The new id of the store's row `x` of kind `k`.
-    fn of(&self, k: usize, x: u32) -> u32 {
-        self.new[k][x as usize]
-    }
-}
-
-/// spec 017 DEC-13: [`sections`] of the store `t` with its rows in the order `o` (each written
-/// under its new id, the ids it holds renumbered): the sections of the store that holds the same
-/// rows under the new ids.
-pub fn sections_renumbered<T: Terms + Sync>(
-    t: &T,
-    o: &RowOrder,
-    most: &Most,
-) -> Result<Vec<Section>, Error> {
-    use slean_base::concurrency::par_map;
-    use slean_base::sync::Mutex;
-    use slean_term::{Cold, ExprKind};
-    use std::convert::Infallible as Never;
-    const CHUNK: usize = 1 << 16;
-    let r = o.renumbering();
-    // `f` of each row of `order`, in chunks on threads, joined in order.
-    fn chunked<R: Send>(order: &[u32], f: impl Fn(&[u32]) -> R + Sync) -> Vec<R> {
-        par_map(order.len().div_ceil(CHUNK), |c| {
-            f(&order[c * CHUNK..((c + 1) * CHUNK).min(order.len())])
-        })
-    }
-    // `f` writing the rows of each chunk of `order` (`len` bytes each) in place in one buffer
-    // (with room for `extra` bytes more), on threads; what each chunk's `f` gives.
-    fn fill<R: Send>(
-        order: &[u32],
-        len: usize,
-        extra: usize,
-        f: impl Fn(&[u32], &mut [u8]) -> R + Sync,
-    ) -> (Vec<u8>, Vec<R>) {
-        let mut b = Vec::with_capacity(order.len() * len + extra);
-        b.resize(order.len() * len, 0);
-        let slots: Vec<_> = b
-            .chunks_mut(CHUNK * len)
-            .map(|c| Mutex::new(Some(c)))
-            .collect();
-        let got = par_map(slots.len(), |c| {
-            let out = slots[c].lock().unwrap_or_else(|e| e.into_inner()).take();
-            f(
-                &order[c * CHUNK..((c + 1) * CHUNK).min(order.len())],
-                out.expect("a chunk"),
-            )
-        });
-        drop(slots);
-        (b, got)
-    }
-    let rows = |order: &[u32], f: &(dyn Fn(u32) -> [u8; 24] + Sync)| {
-        let fill_rows = |xs: &[u32], out: &mut [u8]| {
-            for (&x, row) in xs.iter().zip(out.chunks_exact_mut(24)) {
-                row.copy_from_slice(&f(x));
-            }
-        };
-        fill(order, 24, 0, fill_rows).0
-    };
-    let items = |order: &[u32], f: &(dyn Fn(u32) -> Vec<u8> + Sync)| {
-        let parts = chunked(order, |xs| xs.iter().map(|&x| f(x)).collect::<Vec<_>>());
-        parts.into_iter().flatten()
-    };
-    let ids = IdMaps::<Never> {
-        str: &|x| Ok(StrId(o.of(O_STR, x.0))),
-        name: &|x| Ok(NameId(o.of(O_NAME, x.0))),
-        nat: &|x| Ok(NatId(o.of(O_NAT, x.0))),
-        syntax: &|x| Ok(SyntaxId(o.of(O_SYNTAX, x.0))),
-    };
-    fn never<T>(e: std::convert::Infallible) -> T {
-        match e {}
-    }
-    let [strs, names, levels, lists, nats, syntaxes, mdatas, exprs] = &o.store;
-    // spec 017 DEC-11: the expression rows, then the cold table of those that have cold fields
-    // (room for every row to have them).
-    let n = exprs.len() as u32;
-    let room = slean_term::rows::section_len(n, n) - exprs.len() * slean_term::rows::ROW;
-    let (mut expr_bytes, colds) = fill(exprs, slean_term::rows::ROW, room, |xs, out| {
-        let mut cold = Vec::new();
-        let rows = out.chunks_exact_mut(slean_term::rows::ROW);
-        for (i, (&x, row)) in xs.iter().zip(rows).enumerate() {
-            let node = t.expr(ExprId(x));
-            row.copy_from_slice(&node.renumbered(&r).to_le_bytes());
-            if matches!(
-                node.kind(),
-                ExprKind::Lam | ExprKind::Pi | ExprKind::Let | ExprKind::Proj
-            ) {
-                cold.push((i as u32, t.cold(ExprId(x)).renumbered(node.kind(), &r)));
-            }
-        }
-        cold
-    });
-    let mut cold: Vec<(u32, Cold)> = Vec::new();
-    for (c, cs) in colds.into_iter().enumerate() {
-        let start = (c * CHUNK) as u32;
-        cold.extend(cs.into_iter().map(|(i, k)| (start + i, k)));
-    }
-    slean_term::rows::push_cold_table(&mut expr_bytes, n, &cold);
-    Ok(vec![
-        Section {
-            kind: SectionKind::Name,
-            level: 0,
-            rows: names.len() as u64,
-            bytes: rows(names, &|x| t.name(NameId(x)).renumbered(&r).to_le_bytes()),
-        },
-        Section {
-            kind: SectionKind::Level,
-            level: 0,
-            rows: levels.len() as u64,
-            bytes: rows(levels, &|x| {
-                t.level(LevelId(x)).renumbered(&r).to_le_bytes()
-            }),
-        },
-        Section {
-            kind: SectionKind::Expr,
-            level: 0,
-            rows: exprs.len() as u64,
-            bytes: expr_bytes,
-        },
-        offsets_section(
-            SectionKind::Str,
-            most,
-            items(strs, &|x| t.str(StrId(x)).as_bytes().to_vec()),
-        )?,
-        offsets_section(
-            SectionKind::Levels,
-            most,
-            items(lists, &|x| {
-                t.levels(LevelsId(x))
-                    .iter()
-                    .flat_map(|l| o.of(O_LEVEL, l.0).to_le_bytes())
-                    .collect()
-            }),
-        )?,
-        offsets_section(
-            SectionKind::Nat,
-            most,
-            items(nats, &|x| t.nat(NatId(x)).to_bytes_le()),
-        )?,
-        offsets_section(
-            SectionKind::MData,
-            most,
-            items(mdatas, &|x| {
-                encode_mdata(&ids.kvmap(t.mdata(MDataId(x)).clone()).unwrap_or_else(never))
-            }),
-        )?,
-        offsets_section(
-            SectionKind::Syntax,
-            most,
-            items(syntaxes, &|x| {
-                encode_syntax(
-                    &ids.syntax(t.syntax(SyntaxId(x)).clone())
-                        .unwrap_or_else(never),
-                )
-            }),
-        )?,
-    ])
-}
-
 /// The ids a metadata map or a syntax tree holds, mapped by kind: a pack's own ids to a store's
-/// ([`TermTables::thaw_into`]), or a store's to the order its pack writes them
-/// ([`sections_renumbered`]).
+/// ([`TermTables::thaw_into`]).
 struct IdMaps<'a, E> {
     str: &'a (dyn Fn(StrId) -> Result<StrId, E> + Sync),
     name: &'a (dyn Fn(NameId) -> Result<NameId, E> + Sync),
@@ -686,42 +496,19 @@ impl Rec<'_> {
     }
 }
 
-/// A pack's expression rows (spec 017 DEC-11): the 16-byte rows and their cold table, or the
-/// 24-byte rows of packs written before them, told apart by their length.
-#[derive(Clone, Copy)]
-enum ExprRows<'a> {
-    Split(slean_term::rows::ExprSection<'a>),
-    V2(&'a [u8]),
+/// A pack's expression rows (spec 017 DEC-11), and how many they are.
+fn exprs_of(pack: &Pack) -> Result<(slean_term::rows::ExprSection<'_>, u32), Error> {
+    let short = || Error::Truncated("expression rows");
+    let (b, n) = pack.section(SectionKind::Expr)?;
+    let n = u32::try_from(n).map_err(|_| short())?;
+    let rows = slean_term::rows::ExprSection::parse(b, n).map_err(|_| short())?;
+    Ok((rows, n))
 }
 
-impl<'a> ExprRows<'a> {
-    fn of(pack: &'a Pack) -> Result<(ExprRows<'a>, u32), Error> {
-        let (b, n) = pack.section(SectionKind::Expr)?;
-        let n32 = u32::try_from(n).map_err(|_| Error::Truncated("expression rows"))?;
-        let rows = if (n as usize).checked_mul(24) == Some(b.len()) {
-            ExprRows::V2(b)
-        } else {
-            ExprRows::Split(
-                slean_term::rows::ExprSection::parse(b, n32)
-                    .map_err(|_| Error::Truncated("expression rows"))?,
-            )
-        };
-        Ok((rows, n32))
-    }
-
-    /// Expression `i`'s view as its row says, each id it holds checked by `c` as it is decoded
-    /// (a row of the old layout decoded, then its view's split row: [`slean_term::rows::split_view`]).
-    #[inline]
-    fn view_checked<C: slean_term::RowCheck>(&self, i: u32, c: &C) -> Result<ExprView, C::Error> {
-        match self {
-            ExprRows::Split(s) => s.view_checked(i, c),
-            ExprRows::V2(b) => {
-                let v = slean_term::rows_v2::row_view(row(b, i)).ok_or_else(|| c.malformed())?;
-                let (r, cold) = slean_term::rows::split_view(&v);
-                slean_term::ExprNode::view_row_checked(&r, cold, c)
-            }
-        }
-    }
+/// The big natural of these bytes, little-endian: `None` for one below `2^64`, which a pack holds where it
+/// is used, and for one with a zero byte on top.
+fn big_natural(bytes: &[u8]) -> Option<Natural> {
+    Natural::from_le_bytes(bytes).filter(|n| n.to_u64().is_none())
 }
 
 /// A pack's term tables, read with every index checked.
@@ -729,7 +516,7 @@ impl<'a> ExprRows<'a> {
 pub struct TermTables<'a> {
     names: &'a [u8],
     levels: &'a [u8],
-    exprs: ExprRows<'a>,
+    exprs: slean_term::rows::ExprSection<'a>,
     strs: Offsets<'a>,
     lists: Offsets<'a>,
     nats: Offsets<'a>,
@@ -759,7 +546,7 @@ impl<'a> TermTables<'a> {
     pub fn of(pack: &'a Pack) -> Result<TermTables<'a>, Error> {
         let (names, n_names) = rows_of(pack, SectionKind::Name)?;
         let (levels, n_levels) = rows_of(pack, SectionKind::Level)?;
-        let (exprs, n_exprs) = ExprRows::of(pack)?;
+        let (exprs, n_exprs) = exprs_of(pack)?;
         Ok(TermTables {
             names,
             levels,
@@ -849,13 +636,36 @@ impl<'a> TermTables<'a> {
                 }
                 Self::check_row(SectionKind::Str, s.0, self.strs.len)?;
             }
-            NameView::Num(p, _) => {
+            NameView::Num(p, k) => {
                 if p.0 >= id {
                     return Err(Self::bad(t, id, p.0 as u64));
+                }
+                if let NameNumber::Big(digits) = k
+                    && !is_big_name_number(self.str(digits.0)?)
+                {
+                    return Err(Self::bad(t, id, u64::from(digits.0)));
                 }
             }
         }
         Ok(n)
+    }
+
+    /// The number `n` of a name's component, in decimal.
+    pub fn name_number_digits(&self, n: NameNumber) -> Result<Cow<'a, str>, Error> {
+        Ok(match n {
+            NameNumber::Small(n) => Cow::Owned(n.to_string()),
+            NameNumber::Big(digits) => Cow::Borrowed(self.str(digits.0)?),
+        })
+    }
+
+    /// The number `n` of a component of a name that [`TermTables::name`] gave, in 64-bit limbs, the lowest first,
+    /// the last one not zero.
+    pub fn name_number_limbs(&self, n: NameNumber) -> Result<Vec<u64>, Error> {
+        let digits = match n {
+            NameNumber::Small(_) => "",
+            NameNumber::Big(digits) => self.str(digits.0)?,
+        };
+        Ok(n.limbs(|_| digits))
     }
 
     /// Level `id`: its sublevels earlier levels, its names names of the table.
@@ -921,9 +731,12 @@ impl<'a> TermTables<'a> {
             .collect()
     }
 
-    /// Big natural `id`.
-    pub fn nat(&self, id: u32) -> Result<BigUint, Error> {
-        Ok(BigUint::from_bytes_le(self.nats.get(id)?))
+    /// Big natural `id` ([`big_natural`]).
+    pub fn nat(&self, id: u32) -> Result<Natural, Error> {
+        big_natural(self.nats.get(id)?).ok_or(Error::Range {
+            table: SectionKind::Nat,
+            id: id.into(),
+        })
     }
 
     fn rec(&self, o: &Offsets<'a>, id: u32) -> Result<Rec<'a>, Error> {
@@ -1159,7 +972,15 @@ impl<'a> TermTables<'a> {
                     at(&m.names, SectionKind::Name, p.0)?,
                     at(&m.strs, SectionKind::Str, x.0)?,
                 ),
-                NameView::Num(p, k) => NameView::Num(at(&m.names, SectionKind::Name, p.0)?, k),
+                NameView::Num(p, k) => {
+                    let k = match k {
+                        NameNumber::Small(_) => k,
+                        NameNumber::Big(digits) => {
+                            NameNumber::Big(at(&m.strs, SectionKind::Str, digits.0)?)
+                        }
+                    };
+                    NameView::Num(at(&m.names, SectionKind::Name, p.0)?, k)
+                }
             };
             let n = b.intern_name(v);
             m.names.push(n);
@@ -1232,8 +1053,10 @@ impl<'a> TermTables<'a> {
                 ExprView::Let(x, t, v, body, nd) => {
                     ExprView::Let(n(&m, x)?, e(&m, t)?, e(&m, v)?, e(&m, body)?, nd)
                 }
-                ExprView::NatSmall(k) => ExprView::NatSmall(k),
-                ExprView::NatBig(x) => ExprView::NatBig(at(&m.nats, SectionKind::Nat, x.0)?),
+                ExprView::Nat(NatValue::Small(k)) => ExprView::Nat(NatValue::Small(k)),
+                ExprView::Nat(NatValue::Big(x)) => {
+                    ExprView::Nat(NatValue::Big(at(&m.nats, SectionKind::Nat, x.0)?))
+                }
                 ExprView::Str(x) => ExprView::Str(s(&m, x)?.expect("a string")),
                 ExprView::MData(d, x) => {
                     ExprView::MData(at(&m.mdatas, SectionKind::MData, d.0)?, e(&m, x)?)
@@ -1333,7 +1156,7 @@ mod tests {
                 b.intern_levels(&[LevelId::ZERO; 100]);
             }
             SectionKind::Nat => {
-                b.intern_big_nat(BigUint::from_bytes_le(&[1; 400]));
+                b.mk_nat_lit(&Natural::from_limbs(vec![1; 50]));
             }
             SectionKind::MData => {
                 b.intern_mdata(KVMap(vec![(n, DataValue::Bool(true)); 200]));
@@ -1352,6 +1175,26 @@ mod tests {
         store.freeze()
     }
 
+    /// spec 014 FR92: a number has one form in a pack, so that equal literals are one term: below 2^64 it
+    /// stands where it is used, and its row in the table of big ones is refused, as is one with a zero
+    /// byte on top.
+    #[test]
+    fn a_big_number_has_one_row() {
+        let two_64 = [&[0; 8][..], &[1]].concat();
+        let n = Natural::from_limbs(vec![0, 1]);
+        assert_eq!(big_natural(&two_64), Some(n.clone()));
+        assert_eq!(n.to_le_bytes(), two_64);
+        for bytes in [
+            &[][..],
+            &[5],
+            &[255; 8],
+            &[0; 9],
+            &[&two_64[..], &[0]].concat(),
+        ] {
+            assert_eq!(big_natural(bytes), None, "{bytes:?}");
+        }
+    }
+
     /// spec 017 FR71: a table of strings, level lists, big naturals, metadata or syntax that ends
     /// past the largest offset is an error naming it, for a module's pack and for a package's;
     /// with one byte more it is written as ever.
@@ -1360,22 +1203,6 @@ mod tests {
         for kind in TABLES {
             let f = longest(kind);
             let c = f.counts();
-            // The rows in the store's own order.
-            let ids = [
-                c.strs,
-                c.names,
-                c.levels,
-                c.level_lists,
-                c.nats,
-                c.syntaxes,
-                c.mdatas,
-                c.exprs,
-            ]
-            .map(|n| (0..n).collect::<Vec<u32>>());
-            let order = RowOrder {
-                store: ids.clone(),
-                new: ids,
-            };
             let all = sections(&f, c, &Most::PACK).unwrap();
             let len = |k| {
                 let s = all.iter().find(|s| s.kind == k).unwrap();
@@ -1388,23 +1215,19 @@ mod tests {
                     places,
                     ..Most::PACK
                 };
-                for got in [
-                    sections(&f, c, &most),
-                    sections_renumbered(&f, &order, &most),
-                ] {
-                    if places == end {
-                        let full = Error::Full {
-                            table: kind,
-                            most: end,
-                        };
-                        assert_eq!(got.err(), Some(full));
-                        continue;
-                    }
-                    let got = got.unwrap();
-                    assert_eq!(got.len(), all.len());
-                    for (a, b) in got.iter().zip(&all) {
-                        assert!(a.kind == b.kind && a.bytes == b.bytes, "{:?}", a.kind);
-                    }
+                let got = sections(&f, c, &most);
+                if places == end {
+                    let full = Error::Full {
+                        table: kind,
+                        most: end,
+                    };
+                    assert_eq!(got.err(), Some(full));
+                    continue;
+                }
+                let got = got.unwrap();
+                assert_eq!(got.len(), all.len());
+                for (a, b) in got.iter().zip(&all) {
+                    assert!(a.kind == b.kind && a.bytes == b.bytes, "{:?}", a.kind);
                 }
             }
         }

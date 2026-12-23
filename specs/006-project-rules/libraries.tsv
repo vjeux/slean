@@ -1,0 +1,33 @@
+# spec 006 FR18: what each library that slean ships with decides for it, and what says that the answer is right. Two
+# lines that say "nothing yet" are owed.
+# library	the crates that use it	its features	what it decides	what says that it is right
+blake3	slean-base slean-ir slean-kernel slean-lake slean-lean slean-olean slean-pack	-	the names of what we keep: a pack's content, a cache's key, a seal	spec 007 FR3, spec 017 FR2: its test vectors are the library's own
+cadical-sys	slean-cadical	-	the solver behind `bv_decide`, and how it's built	spec 028 DEC-3; each proof of its is checked
+cranelift-codegen	slean-ir	-	the machine code of a function	spec 015 FR11 for its settings; `oracle ir-fuzz` against stock Lean
+cranelift-frontend	slean-ir	-	as cranelift-codegen	spec 015 FR11
+cranelift-jit	slean-ir	-	where code compiled in place lies	spec 015 FR11
+cranelift-module	slean-ir	-	as cranelift-codegen	spec 015 FR11
+cranelift-native	slean-ir	-	which instructions of this machine's processor code may use	nothing yet: it decides for files that go to other machines too
+cranelift-object	slean-ir	-	the object files of a program	spec 015 FR11; the linker reads them
+cxx	slean-cadical	-	the bridge to the solver's C++	spec 028 DEC-3
+cxx-build	slean-cadical	-	how the solver's C++ is built	spec 028 DEC-3
+getrandom	slean-base	-	the bytes of the user's secret, on Windows	the system's own generator
+hashbrown	slean-ir slean-kernel slean-olean slean-rt-core slean-term	-	nothing that shows: the caller brings the hash and the order isn't read	review
+libc	slean-olean slean-olean-abi slean-os slean-rt-core slean-term	-	the system's calls	spec 010 FR38; specs/044-session-isolated-refs/os-surface.tsv lists them
+memchr	slean-lake slean-olean	-	nothing that shows: where a byte is	review
+memmap2	slean-olean	-	whether a mapped file is shared or private	the `SAFETY` comments where it's mapped
+nix	slean-driver slean-lake slean-lean slean-olean	fs poll process resource signal time user	the system's calls	specs/044-session-isolated-refs/os-surface.tsv lists them
+object	slean-ir	archive coff elf macho pe read_core std	which programs and libraries our linker's step can read	the system's linker reads the same ones
+proc-macro2	lean-abi lean-obj-macros	-	the glue to compiled Lean code	spec 016; `xtask abi-verify`
+quote	lean-abi lean-obj-macros	-	the glue to compiled Lean code	spec 016; `xtask abi-verify`
+rayon	slean-base slean-olean	-	on which thread work is done	spec 010 FR58; `xtask concurrency-check`
+serde	slean-olean slean-pack	derive	what an unknown field of the CDN's index means: it's left out	slean-pack `cdn`
+serde_json	slean-driver slean-lake slean-lean slean-olean slean-pack slean-snapshot	preserve_order	what text is JSON, which numbers it has, and the order of a map's keys	nothing yet, where Lean reads the same text by its own rules
+sha2	slean-cadical slean-install	-	a download's checksum	spec 035; the published sums
+signal-hook	slean-lake	-	what `lake` does when a signal comes	spec 031 FR125
+smallvec	slean-kernel slean-kernel-lean slean-lean slean-meta-arena slean-term	-	nothing that shows, but its `unsafe` code is in the trusted kernel	SAFETY.md
+syn	lean-abi lean-obj-macros	full visit-mut	the glue to compiled Lean code	spec 016; `xtask abi-verify`
+tar	slean-install slean-pack	-	which files an archive unpacks to, with which rights	spec 035: slean checks paths and links itself
+windows-sys	slean-cadical slean-ir slean-olean slean-olean-abi slean-os slean-rt-core slean-start	Win32_Foundation Win32_NetworkManagement_IpHelper Win32_NetworkManagement_Ndis Win32_Networking_WinSock Win32_Security Win32_Security_Cryptography Win32_Storage_FileSystem Win32_System_Console Win32_System_Diagnostics_Debug Win32_System_Environment Win32_System_IO Win32_System_JobObjects Win32_System_Kernel Win32_System_LibraryLoader Win32_System_Memory Win32_System_Performance Win32_System_ProcessStatus Win32_System_SystemInformation Win32_System_Threading Win32_System_WindowsProgramming	the system's calls, on Windows	specs/044-session-isolated-refs/os-surface.tsv lists them
+xxhash-rust	lean-obj slean-olean slean-record	xxh3	whether two versions of a file are the same, for what `lake build` prints again	spec 031 FR90
+zstd	slean-install slean-olean slean-pack	-	the bytes of a `.ltar` file and of a compact pack, and the memory that packing takes	spec 017 FR52; `leantar`'s tests on stock Lean's archives

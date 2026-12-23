@@ -46,17 +46,17 @@ use lean_types::lean::setup::IRPhases;
 use lean_types::monad::{CompilerM, CoreM};
 use lean_types::prelude::*;
 use lean_types::{OptionApi, ProdApi};
-use rustc_hash::FxHashMap as HashMap;
+use slean_base::hash::table::FxHashMap as HashMap;
 
 type Res<T> = Result<T, Exception>;
 
 /// `Lean.Compiler.LCNF.leanMainFn`.
 const LEAN_MAIN_FN: &str = "_lean_main";
 
-crate::static_name! {
+names! {
     C_BACKEND = "c";
     MAIN = "main";
-    LEAN = "Lean";
+    pub(crate) LEAN = "Lean";
 }
 
 /// `unreachable!` in `ImpureType`'s op names (`""`, `String`'s default).
@@ -2121,9 +2121,9 @@ pub fn emit_c_for_decls(m: &mut CoreM<'_>, mod_name: Name, decls: &LArray<Name>)
             None => crate::compiler_ir::hash_map_get_bang_missing(Nat::small(0)),
         }
     };
-    crate::compiler_ir::qsort(
+    slean_base::sort::qsort(
         &mut keyed,
-        &|l: &(Option<Nat>, Decl), r: &(Option<Nat>, Decl)| match (&l.0, &r.0) {
+        |l: &(Option<Nat>, Decl), r: &(Option<Nat>, Decl)| match (&l.0, &r.0) {
             (Some(a), Some(b)) => a < b,
             _ => index(&l.0) < index(&r.0),
         },

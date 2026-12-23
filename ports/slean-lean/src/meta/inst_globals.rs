@@ -20,7 +20,7 @@ use lean_types::init::data::format::basic::Format;
 use lean_types::lean::meta::discr_tree::types::{Key, KeyView};
 use lean_types::lean::to_expr::ToExpr;
 
-crate::static_name! {
+names! {
     N_KEY = "Lean.Meta.DiscrTree.Key";
     N_KEY_CONST = "Lean.Meta.DiscrTree.Key.const";
     N_KEY_FVAR = "Lean.Meta.DiscrTree.Key.fvar";
@@ -314,7 +314,7 @@ pub mod lams {
     pub fn modify_mctx(m: &mut MetaM<'_>, f: Obj) -> MetaResult<Obj> {
         use lean_types::lean::metavar_context::MetavarContext;
         let f = Closure::from_obj(f);
-        m.modify_mctx(|mctx| MetavarContext::from_obj(f.apply(vec![mctx.into_obj()])));
+        m.modify_mctx(|mctx| MetavarContext::from_obj(f.into_apply(vec![mctx.into_obj()])));
         Ok(Obj::boxed(0))
     }
 
@@ -330,7 +330,9 @@ pub mod lams {
     pub fn modify_env(m: &mut MetaM<'_>, f: Obj) -> MetaResult<Obj> {
         let f = Closure::from_obj(f);
         crate::meta::imports::meta_modify_env(m, |env| {
-            lean_types::lean::environment::LeanEnvironment::from_obj(f.apply(vec![env.into_obj()]))
+            lean_types::lean::environment::LeanEnvironment::from_obj(
+                f.into_apply(vec![env.into_obj()]),
+            )
         });
         Ok(Obj::boxed(0))
     }
@@ -660,7 +662,7 @@ pub fn inst_alternative_meta_m_failure(
     let act = crate::meta::generic::meta_action(vec![], |m, _| {
         crate::meta::imports::throw_error_meta(m, crate::m!("failed"))
     });
-    Closure::from_obj(act).apply(vec![
+    Closure::from_obj(act).into_apply(vec![
         ctx.clone(),
         sref.clone(),
         cctx.clone(),

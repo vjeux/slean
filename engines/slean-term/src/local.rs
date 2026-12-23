@@ -8,7 +8,7 @@ use crate::store::{BoxEntry, Frozen, ListEntry, StrEntry};
 use crate::terms::{Env, Terms, TermsMut, big_nat_hash, levels_hash_flags};
 use crate::{EqvMemo, IdTable, SubstMemo};
 use hashbrown::HashTable;
-use num_bigint::BigUint;
+use slean_base::number::Natural;
 
 // The name, level, level list and expression indexes are [`IdTable`]s of local indexes under
 // 32 bits of their object's hash: a table grows by reading its slots alone, where it read every
@@ -41,7 +41,7 @@ pub struct Local<'a> {
     /// The cold fields of `exprs`, one entry each (spec 014 DEC-20).
     colds: Vec<Cold>,
     expr_idx: IdTable,
-    nats: Vec<BoxEntry<BigUint>>,
+    nats: Vec<BoxEntry<Natural>>,
     nat_idx: HashTable<u32>,
     mdatas: Vec<BoxEntry<KVMap>>,
     mdata_idx: HashTable<u32>,
@@ -267,7 +267,7 @@ pub struct LocalParts {
     /// The cold fields of `exprs`, one entry each (spec 014 DEC-20).
     colds: Vec<Cold>,
     expr_idx: IdTable,
-    nats: Vec<BoxEntry<BigUint>>,
+    nats: Vec<BoxEntry<Natural>>,
     nat_idx: HashTable<u32>,
     mdatas: Vec<BoxEntry<KVMap>>,
     mdata_idx: HashTable<u32>,
@@ -404,7 +404,7 @@ impl Terms for Local<'_> {
         }
     }
     #[inline(always)]
-    fn nat(&self, n: NatId) -> &BigUint {
+    fn nat(&self, n: NatId) -> &Natural {
         if n.0 & LOCAL_BIT != 0 {
             self.nats[local_index(n.0)].get()
         } else {
@@ -495,23 +495,12 @@ impl TermsMut for Local<'_> {
     }
 
     fn intern_name(&mut self, v: NameView) -> NameId {
-        let node = match v {
-            NameView::Anonymous => return NameId::ANONYMOUS,
-            NameView::Str(p, s) => NameNode {
-                kind: crate::node::NAME_STR,
-                prefix: p.0,
-                payload: u64::from(s.0),
-                hash: crate::hash::name_str_hash(self.name(p).hash, self.str_hash(s)),
-            },
-            NameView::Num(p, n) => NameNode {
-                kind: crate::node::NAME_NUM,
-                prefix: p.0,
-                payload: n,
-                hash: crate::hash::name_num_hash(self.name(p).hash, n),
-            },
-        };
-        let base_children = node.prefix & LOCAL_BIT == 0
-            && (node.kind != crate::node::NAME_STR || (node.payload as u32) & LOCAL_BIT == 0);
+        if v == NameView::Anonymous {
+            return NameId::ANONYMOUS;
+        }
+        let node = NameNode::build(v, |p| self.name(p).hash, |s| self.str_hash(s));
+        let base_children =
+            node.prefix & LOCAL_BIT == 0 && node.string().is_none_or(|s| !s.is_local());
         if base_children && let Some(id) = self.base.find_name(&node) {
             return id;
         }
@@ -607,7 +596,7 @@ impl TermsMut for Local<'_> {
         }
     }
 
-    fn intern_big_nat(&mut self, n: BigUint) -> NatId {
+    fn intern_big_nat(&mut self, n: Natural) -> NatId {
         let hash = big_nat_hash(&n);
         if let Some(id) = self.base.find_nat(&n, hash) {
             return id;

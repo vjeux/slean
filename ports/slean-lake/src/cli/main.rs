@@ -29,6 +29,8 @@ use lean_types::init::prelude::{Name, NameApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::{List, Option as LOption};
+use slean_base::chars::trim_ascii;
+use slean_init::system::init::system::io_error;
 
 /// The object fields of a `LakeOptions`.
 #[allow(dead_code)]
@@ -230,7 +232,7 @@ fn exit<T>(rc: u32) -> R<T> {
 /// An `IO` action lifted into `MainM` (`MonadError.runIO`): its error is `error (toString e)`.
 fn io<T>(r: Result<T, IoError>) -> R<T> {
     r.or_else(|e| {
-        let msg = slean_init::system::init::system::io_error::to_string(e);
+        let msg = io_error::to_string(e);
         error(msg.as_str())
     })
 }
@@ -410,11 +412,6 @@ fn drop_chars(s: &str, n: usize) -> &str {
         Some((i, _)) => &s[i..],
         None => "",
     }
-}
-
-/// `String.trimAscii`.
-fn trim_ascii(s: &str) -> &str {
-    crate::util::elog::trim_ascii(s)
 }
 
 /// `Lake.getWantsHelp` (private).
@@ -1273,9 +1270,9 @@ fn cdn_fill(opts: &Obj, ws: &Obj) -> Option<crate::cdn::Filling> {
     if byte(opts, lob::NO_BUILD) != 0 {
         return None;
     }
-    let root = std::path::PathBuf::from(crate::config::workspace::dir(ws).to_string().as_str());
-    let toolchain = crate::toolchain::Toolchain::detect(&root).ok()?;
-    Some(crate::cdn::fill_root(&root, &toolchain))
+    let ws = crate::config::workspace::layouts(ws);
+    let release = crate::toolchain::Release::of_workspace(&ws.dir).ok()?;
+    Some(crate::cdn::fill_root(ws, &release))
 }
 
 /// `Lake.lake.build` (private): the targets built, the results on standard output.
@@ -1292,7 +1289,7 @@ fn lake_build_cmd(c: &mut Cli) -> R<()> {
     let filling = cdn_fill(&opts, &ws);
     lake_build_loaded(c, &opts, &ws)?;
     drop(filling);
-    crate::cdn::ended_well();
+    crate::build::ended_well();
     Ok(())
 }
 
@@ -1511,7 +1508,7 @@ fn lake_test_cmd(c: &mut Cli) -> R<()> {
             &ctx,
         ))?;
         if rc == 0 {
-            crate::cdn::ended_well();
+            crate::build::ended_well();
         }
         exit(rc)
     })
@@ -1745,7 +1742,7 @@ fn lake_exe_cmd(c: &mut Cli) -> R<()> {
     let exe_file = run_build(&ws, lean_exe_fetch_pap(exe), build_config(&opts))?;
     // The executable runs on the packages installed.
     drop(filling);
-    crate::cdn::ended_well();
+    crate::build::ended_well();
     let ctx = mk_lake_context(&ws);
     let cmd = FilePath::cast_ref(&exe_file).to_string().clone();
     let rc = io(lake_env(cmd, args.into_obj(), &ctx))?;
@@ -2353,7 +2350,7 @@ fn build_info_fetch(info: Obj) -> Closure {
         let fetch = args.remove(0);
         let mut all = vec![info.get().clone()];
         all.extend(args);
-        Closure::cast_ref(&fetch).apply(all)
+        Closure::from_obj(fetch).into_apply(all)
     })
 }
 
@@ -2896,13 +2893,6 @@ fn is_no_file_or_directory(e: &IoError) -> bool {
     e.as_obj().ctor().map(|c| c.tag()) == Some(11)
 }
 
-/// `toString e` of an I/O error.
-fn io_error_string(e: IoError) -> String {
-    slean_init::system::init::system::io_error::to_string(e)
-        .as_str()
-        .to_string()
-}
-
 /// `Lake.lake.cache.stage` (private): a mappings file's artifacts copied from the cache to a
 /// staging directory.
 fn lake_cache_stage_cmd(c: &mut Cli) -> R<()> {
@@ -2952,7 +2942,10 @@ fn lake_cache_stage_cmd(c: &mut Cli) -> R<()> {
                     ok = false;
                 }
                 Err(e) => {
-                    log_error(&format!("failed to copy artifact: {}", io_error_string(e)));
+                    log_error(&format!(
+                        "failed to copy artifact: {}",
+                        io_error::to_string(e).as_str()
+                    ));
                     ok = false;
                 }
             }
@@ -3032,7 +3025,10 @@ fn lake_cache_unstage_cmd(c: &mut Cli) -> R<()> {
                     ok = false;
                 }
                 Err(e) => {
-                    log_error(&format!("failed to copy artifact: {}", io_error_string(e)));
+                    log_error(&format!(
+                        "failed to copy artifact: {}",
+                        io_error::to_string(e).as_str()
+                    ));
                     ok = false;
                 }
             }
@@ -3149,7 +3145,7 @@ fn logger_error<T>(lg: &Obj, msg: &str) -> Result<T, Obj> {
 
 /// An I/O action at `LoggerIO`: its error logged, then a failure.
 fn logger_io_ex<T>(lg: &Obj, r: Result<T, IoError>) -> Result<T, Obj> {
-    r.or_else(|e| logger_error(lg, &io_error_string(e)))
+    r.or_else(|e| logger_error(lg, io_error::to_string(e).as_str()))
 }
 
 /// `Lake.lake.cache.get.fetchOutputs cache service pkg remoteScope opts platform toolchain

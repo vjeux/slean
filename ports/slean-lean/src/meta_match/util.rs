@@ -22,6 +22,7 @@ use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
 use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
+use slean_base::term_data;
 
 pub type R<T> = MetaResult<T>;
 
@@ -180,20 +181,17 @@ pub fn default_expr() -> Expr {
 
 /// `e.hasExprMVar`.
 pub fn has_expr_mvar(e: &Expr) -> bool {
-    // `Expr.Data.hasExprMVar`: bit 41 of the cached data (Lean/Expr.lean).
-    (e.data() >> 41) & 1 == 1
+    term_data::expr_has_expr_mvar(e.data())
 }
 
 /// `e.hasMVar` (expression or level metavariables).
 pub fn has_mvar(e: &Expr) -> bool {
-    // `hasExprMVar || hasLevelMVar`: bits 41 and 42.
-    (e.data() >> 41) & 3 != 0
+    term_data::expr_has_mvar(e.data())
 }
 
 /// `e.hasFVar`.
 pub fn has_fvar(e: &Expr) -> bool {
-    // `Expr.Data.hasFVar`: bit 40.
-    (e.data() >> 40) & 1 == 1
+    term_data::expr_has_fvar(e.data())
 }
 
 /// `a == b` on expressions (`Expr.eqv`).
@@ -241,7 +239,7 @@ pub fn name_get_prefix(n: &Name) -> Name {
 /// Runs a `MetaM` action built by a generic compiled function at `MetaM`'s instances.
 pub fn run_meta<T: Value>(m: &mut MetaM<'_>, act: Obj) -> R<T> {
     Closure::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map(T::from_obj)
         .map_err(Exception::from_obj)
 }
@@ -327,11 +325,6 @@ pub fn lctx_decls(lctx: &lean_types::lean::local_context::LocalContext) -> Vec<L
     node(decls.root(), &mut out);
     leaves(decls.tail(), &mut out);
     out
-}
-
-/// `FVarIdSet`'s order: `Name.quickCmp` of the names.
-pub fn fvar_id_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
 }
 
 /// `e.isRawNatLit`.

@@ -26,7 +26,6 @@ use crate::tactic_do::do_::proof_mode::m_goal::{
 use crate::tactic_do::util::{
     beta, beta_rev, const_levels, consume_mdata, get_app_args, get_app_fn, is_const_of, mk_app_n,
 };
-use crate::tactic_do_name;
 use lean_obj::closure::Closure;
 use lean_obj::except::LeanException;
 use lean_obj::{LArray, Nat, Obj, Value};
@@ -50,22 +49,22 @@ use lean_types::lean::meta::whnf::ReduceMatcherResultView;
 use lean_types::monad::{DoVCGenFamily, DoVCGenM, MetaM, MetaSimpFamily};
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    WP_WP = "Std.Do.WP.wp",
-    SPRED_IMP = "Std.Do.SPred.imp",
-    PRED_TRANS_APPLY = "Std.Do.PredTrans.apply",
-    POST_SHAPE_ARGS = "Std.Do.PostShape.args",
-    TRACE_VCGEN = "Elab.Tactic.Do.vcgen",
-    E = "e",
-    H = "h",
-    JOIN_PRF = "joinPrf",
-    UNDERSCORE = "_",
-    UNIT = "Unit",
-    UNIT_UNIT = "Unit.unit",
-    EXISTS = "Exists",
-    EXISTS_INTRO = "Exists.intro",
-    SPRED_TRUE_INTRO = "Std.Do.SPred.true_intro",
-    SPRED_ENTAILS_TRANS = "Std.Do.SPred.entails.trans",
+names! {
+    WP_WP = "Std.Do.WP.wp";
+    SPRED_IMP = "Std.Do.SPred.imp";
+    PRED_TRANS_APPLY = "Std.Do.PredTrans.apply";
+    POST_SHAPE_ARGS = "Std.Do.PostShape.args";
+    TRACE_VCGEN = "Elab.Tactic.Do.vcgen";
+    E = "e";
+    pub(crate) H = "h";
+    JOIN_PRF = "joinPrf";
+    UNDERSCORE = "_";
+    UNIT = "Unit";
+    UNIT_UNIT = "Unit.unit";
+    EXISTS = "Exists";
+    EXISTS_INTRO = "Exists.intro";
+    SPRED_TRUE_INTRO = "Std.Do.SPred.true_intro";
+    SPRED_ENTAILS_TRANS = "Std.Do.SPred.entails.trans";
 }
 
 use pm::{meta, with_meta_ctx};
@@ -442,7 +441,7 @@ fn run_alt_ctx(
 ) -> MetaResult<Expr> {
     match alt_ctx {
         AltCtx::Default => <Closure as Value>::from_obj(do_goal)
-            .call(v, vec![])
+            .into_call(v, vec![])
             .map(Expr::from_obj)
             .map_err(Exception::from_obj),
         AltCtx::JoinPoint {
@@ -469,7 +468,7 @@ fn run_alt_ctx(
             ))
         }
         AltCtx::Lean(f) => <Closure as Value>::from_obj(f.clone())
-            .call(
+            .into_call(
                 v,
                 vec![
                     Value::into_obj(Nat::small(idx)),
@@ -552,7 +551,7 @@ pub fn on_split(
         .map_err(Value::into_obj)
     })
     .into_obj();
-    split_with_vcgen(v, info, &goal_expr, &on_alt, true)
+    split_with_vcgen(v, info, &goal_expr, on_alt, true)
 }
 
 /// `info.splitWith resTy onAlt useSplitter` at `VCGenM` (the specialization at `genVCs.onSplit`):
@@ -562,7 +561,7 @@ pub(crate) fn split_with_vcgen(
     v: &mut DoVCGenM<'_>,
     info: &lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo,
     res_ty: &Expr,
-    on_alt: &lean_obj::Obj,
+    on_alt: lean_obj::Obj,
     use_splitter: bool,
 ) -> MetaResult<Expr> {
     use lean_obj::monad::MonadHandle as _;
@@ -574,7 +573,7 @@ pub(crate) fn split_with_vcgen(
         res_ty,
         &|m, name, ty, idx, fvars| {
             lean_obj::monad::Layer::with_state_ref(&ctx, &st, m.reborrow(), |v| {
-                lean_obj::closure::Closure::cast_ref(on_alt)
+                lean_obj::closure::Closure::cast_ref(&on_alt)
                     .call(
                         v,
                         vec![
@@ -780,7 +779,7 @@ pub fn on_join_point(
                 Ok(Value::into_obj(mk_app_n(h, &xs)))
             })
             .into_obj();
-            let phi = split_with_vcgen(v, info, &Expr::sort(Level::zero()), &on_alt, false)?;
+            let phi = split_with_vcgen(v, info, &Expr::sort(Level::zero()), on_alt, false)?;
             let h_name = calls::mk_fresh_user_name(meta(v), H.get().clone())?;
             let (ctx, h) = meta(v).with_local_decl(h_name, BinderInfo::Default, phi, |m, h| {
                 Ok((m.ctx().clone(), h))
@@ -1242,13 +1241,13 @@ pub mod exports {
 // ---------------------------------------------------------------------------------------------
 // The `mvcgen` elaborators.
 
-crate::tactic_do_name! {
-    KIND_MVCGEN = "Lean.Parser.Tactic.mvcgen",
-    KIND_INVARIANT_ALTS = "Lean.Parser.Tactic.invariantAlts",
-    KIND_INVARIANTS_KW = "Lean.Parser.Tactic.invariantsKW",
-    KIND_VC_ALTS = "Lean.Parser.Tactic.vcAlts",
-    KIND_CASE = "Lean.Parser.Tactic.case",
-    KIND_NULL = "null",
+names! {
+    KIND_MVCGEN = "Lean.Parser.Tactic.mvcgen";
+    KIND_INVARIANT_ALTS = "Lean.Parser.Tactic.invariantAlts";
+    KIND_INVARIANTS_KW = "Lean.Parser.Tactic.invariantsKW";
+    KIND_VC_ALTS = "Lean.Parser.Tactic.vcAlts";
+    KIND_CASE = "Lean.Parser.Tactic.case";
+    KIND_NULL = "null";
 }
 
 /// `` `token.«invariants? »` ``: the kind the `invariants?` keyword's token node carries.
@@ -1438,16 +1437,16 @@ fn log_error_at_tactic(
     crate::core::rt::log::log_error_at(t, r, msg)
 }
 
-crate::tactic_do_name! {
-    KIND_INVARIANT_DOT_ALT = "Lean.Parser.Tactic.invariantDotAlt",
-    KIND_INVARIANT_CASE_ALT = "Lean.Parser.Tactic.invariantCaseAlt",
-    KIND_CDOT_TK = "Lean.cdotTk",
-    KIND_CASE_ARG = "Lean.Parser.Tactic.caseArg",
-    KIND_BINDER_IDENT = "Lean.binderIdent",
-    KIND_IDENT = "ident",
-    KIND_EXACT = "Lean.Parser.Tactic.exact",
-    KIND_RENAME_I = "Lean.Parser.Tactic.renameI",
-    KIND_SEQ1 = "Lean.Parser.Tactic.seq1",
+names! {
+    KIND_INVARIANT_DOT_ALT = "Lean.Parser.Tactic.invariantDotAlt";
+    KIND_INVARIANT_CASE_ALT = "Lean.Parser.Tactic.invariantCaseAlt";
+    KIND_CDOT_TK = "Lean.cdotTk";
+    KIND_CASE_ARG = "Lean.Parser.Tactic.caseArg";
+    KIND_BINDER_IDENT = "Lean.binderIdent";
+    KIND_IDENT = "ident";
+    KIND_EXACT = "Lean.Parser.Tactic.exact";
+    KIND_RENAME_I = "Lean.Parser.Tactic.renameI";
+    KIND_SEQ1 = "Lean.Parser.Tactic.seq1";
 }
 
 /// `` `token.«invariants »` ``: the kind of the `invariants` keyword's token node.
@@ -1862,12 +1861,12 @@ pub fn try_goal(v: &mut DoVCGenM<'_>, mvar: &MVarId) -> MetaResult<Option<Expr>>
     })
 }
 
-crate::tactic_do_name! {
-    KIND_TACTIC_TRY = "Lean.Parser.Tactic.tacticTry_",
-    KIND_TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
-    KIND_TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented",
-    KIND_MLEAVE = "Lean.Parser.Tactic.mleave",
-    KIND_MVCGEN_TRIVIAL = "Lean.Parser.Tactic.tacticMvcgen_trivial",
+names! {
+    KIND_TACTIC_TRY = "Lean.Parser.Tactic.tacticTry_";
+    KIND_TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq";
+    KIND_TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented";
+    KIND_MLEAVE = "Lean.Parser.Tactic.mleave";
+    KIND_MVCGEN_TRIVIAL = "Lean.Parser.Tactic.tacticMvcgen_trivial";
 }
 
 /// `` `(tactic| try $tac) `` for a one-atom tactic `tac` of kind `kind`.

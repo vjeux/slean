@@ -16,7 +16,7 @@ use lean_obj::{LString, Obj, Value};
 use lean_types::init::data::format::basic::Format;
 use lean_types::lean::to_expr::{ToExpr, ToExprApi};
 
-crate::static_name! {
+names! {
     N_NAT_LINEAR_EXPR = "Nat.Internal.Linear.Expr";
     N_NAT_LINEAR_EXPR_CNSTR = "Nat.Internal.Linear.ExprCnstr";
     N_INT_LINEAR_POLY = "Int.Internal.Linear.Poly";
@@ -111,7 +111,7 @@ pub mod lams {
         boxed
     )]
     pub fn and_then_simproc(m: &mut SimpM<'_>, s1: Obj, s2: Obj, e: Obj) -> R {
-        let s2 = Closure::from_obj(s2).apply(vec![Obj::boxed(0)]);
+        let s2 = Closure::from_obj(s2).into_apply(vec![Obj::boxed(0)]);
         Ok(crate::simp::rewrite::exports::and_then_e(m, s1, s2, Expr::from_obj(e))?.into_obj())
     }
 
@@ -143,7 +143,7 @@ pub mod lams {
         boxed
     )]
     pub fn and_then_dsimproc(m: &mut SimpM<'_>, s1: Obj, s2: Obj, e: Obj) -> R {
-        let s2 = Closure::from_obj(s2).apply(vec![Obj::boxed(0)]);
+        let s2 = Closure::from_obj(s2).into_apply(vec![Obj::boxed(0)]);
         Ok(crate::simp::rewrite::exports::dand_then_e(m, s1, s2, Expr::from_obj(e))?.into_obj())
     }
 }

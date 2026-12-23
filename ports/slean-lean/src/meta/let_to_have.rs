@@ -14,9 +14,9 @@ use crate::meta::imports::MetaResult;
 use crate::meta::transform::ExprStructEq;
 use lean_obj::{LArray, Nat};
 use lean_types::init::meta_types::TransparencyMode;
-use slean_leanobj::fx::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 
-crate::static_name! {
+names! {
     C_LET_TO_HAVE = "Meta.letToHave";
     C_LET_TO_HAVE_DEBUG = "Meta.letToHave.debug";
 }
@@ -164,7 +164,7 @@ impl L {
         let mut worklist = vec![e.clone()];
         while let Some(w) = worklist.pop() {
             let e = m.instantiate_mvars(w);
-            for id in collect_fvar_ids(&e) {
+            for id in crate::data::util::collect_fvars::fvar_ids(&e) {
                 if visited.insert(id.clone()) {
                     let decl = crate::meta::meta_basic::fvar_id_get_decl(m, &id)?;
                     if crate::data::vocab::local_context::is_let(&decl, false) {
@@ -808,13 +808,6 @@ fn sort_level(t: &Expr) -> Level {
         ExprView::Sort { u } => u.clone(),
         _ => panic!("sortLevel!: a sort expected"),
     }
-}
-
-/// `(collectFVars {} e).fvarIds`.
-fn collect_fvar_ids(e: &Expr) -> Vec<FVarId> {
-    let mut set = FxHashSet::default();
-    crate::meta::have_telescope::collect_fvars(e, &mut set);
-    set.into_iter().collect()
 }
 
 /// `LetToHave.main e`.

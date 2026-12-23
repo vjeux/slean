@@ -36,10 +36,10 @@ pub fn entry_int_to_bit_vec_run(m: &mut PreProcessM<'_>, rfl: Obj) -> Res<Obj> {
     Ok(Obj::boxed(int_to_bit_vec_run(m, rfl)? as usize))
 }
 
-crate::name! {
-    EQ = "Eq",
-    EQ_SYMM = "Eq.symm",
-    NUM_BITS = "System.Platform.numBits",
+names! {
+    EQ = "Eq";
+    EQ_SYMM = "Eq.symm";
+    NUM_BITS = "System.Platform.numBits";
 }
 
 /// `let_expr Eq α lhs rhs := e`: the type and sides of an equality (annotations cleaned up at
@@ -177,11 +177,12 @@ pub fn add_int_to_bit_vec_lemmas(
         vec![thms.into_obj(), discharge.into_obj()],
         1,
         |d, caps, mut args| {
+            let discharge = caps[1].take();
             let e = Expr::from_obj(args.pop().expect("one argument"));
             crate::sym::simp::rewrite::entry_theorems_rewrite(
                 d,
                 lean_types::lean::meta::sym::simp::theorems::Theorems::cast_ref(&caps[0]),
-                caps[1].clone(),
+                discharge,
                 e,
             )
             .map(|r| r.into_obj())

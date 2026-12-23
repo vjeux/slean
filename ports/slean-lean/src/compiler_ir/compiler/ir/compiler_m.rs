@@ -89,7 +89,7 @@ pub fn log_to_string(log: &LArray<LogEntry>) -> LString {
     pretty(log_format(log))
 }
 
-crate::static_name! {
+names! {
     COMPILER_IR = "Compiler.IR";
 }
 
@@ -162,7 +162,7 @@ pub fn decl_lt(a: &Decl, b: &Decl) -> bool {
 #[lean_obj::lean_export("_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.sortDecls")]
 pub fn sort_decls(decls: LArray<Decl>) -> LArray<Decl> {
     let mut v: Vec<Decl> = decls.iter().cloned().collect();
-    crate::compiler_ir::qsort(&mut v, &decl_lt);
+    slean_base::sort::qsort(&mut v, decl_lt);
     LArray::from_vec(v)
 }
 
@@ -191,8 +191,8 @@ fn find_ir_entry<'a>(ir: &'a LArray<Decl>, decl_name: &Name) -> Option<&'a Decl>
 }
 
 /// spec 023 FR76: the declaration named `decl_name` in `decls` (sorted by `Name.quickLt`, so by name
-/// hash first), `hashes` holding each one's name hash in order: the run of equal hash holds it if
-/// any, and only its names are compared (`Name.beq`), as `findAtSorted?` finds it.
+/// hash first), `hashes` holding each one's name hash in order: a name is read only where the hash is the one looked
+/// for. The one that `findAtSorted?` finds, by its steps ([`crate::compiler_ir::bin_search_at`]).
 pub fn find_by_hashes<'a>(
     hashes: &[u64],
     decls: &'a LArray<Decl>,
@@ -200,15 +200,12 @@ pub fn find_by_hashes<'a>(
 ) -> Option<&'a Decl> {
     use slean_rt::containers::Key as _;
     let h = decl_name.key_hash();
-    let start = hashes.partition_point(|&x| x < h);
-    hashes[start..]
-        .iter()
-        .take_while(|&&x| x == h)
-        .enumerate()
-        .find_map(|(k, _)| {
-            let d = decls.get(start + k)?;
-            decl_name_ref(d).key_eq(decl_name).then_some(d)
-        })
+    let at = crate::compiler_ir::bin_search_at(decls.len(), |k| {
+        let its = || quick_cmp(decl_name_ref(decls.get(k).expect("in bounds")), decl_name);
+        Ok::<_, std::convert::Infallible>(hashes[k].cmp(&h).then_with(its))
+    });
+    let Ok(at) = at;
+    decls.get(at?)
 }
 
 /// The declaration `decl_name` of module `mod_idx`: from its `.ir` entries, then its `.olean` ones,
@@ -593,7 +590,7 @@ fn _unused(n: &Name) -> bool {
     matches!(n.view(), NameView::Anonymous)
 }
 
-crate::static_name! {
+names! {
     LEAN_IR_DECL_MAP_EXT = "Lean.IR.declMapExt";
     ALL = "all";
 }
@@ -724,8 +721,9 @@ pub fn init_fn_lam_0(env: Obj, _s: &Obj, entries: Obj) -> Obj {
     let env = LeanEnvironment::from_obj(env);
     let entries = List::<Decl>::from_obj(entries);
     let mut decls: Vec<Decl> = entries.iter().cloned().collect();
-    // `sortDecls`: `qsort` by `Name.quickLt` of the names (distinct, so any sort agrees).
-    decls.sort_by(|a, b| quick_cmp(decl_name_ref(a), decl_name_ref(b)));
+    // `sortDecls`: `qsort`'s own steps, as two may have one name (a function compiled again, or a file's own `g._boxed`
+    // beside the one that Lean makes for `g`).
+    slean_base::sort::qsort(&mut decls, decl_lt);
     let is_module = crate::env::environment::header(&env).is_module();
     let kept: Vec<Decl> = if is_module {
         decls

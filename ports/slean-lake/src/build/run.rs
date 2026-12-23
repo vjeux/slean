@@ -447,8 +447,34 @@ fn all_finished(jobs: &LArray<Obj>) -> bool {
     })
 }
 
+/// Whether every job is done that there is: the ones the monitor knows, and those in the `queue`, registered since it last
+/// looked. Only a job that runs registers another, and one may have done so and ended while it was asked, so the queue is
+/// looked at until nothing was added (only the monitor takes from it). (With the known jobs alone the next scan found new
+/// ones still running, and reported others before them that had been registered after them: in stock Lake's order, that of
+/// their registration, in most builds, and in others not.)
+fn all_done(
+    unfinished: &LArray<Obj>,
+    queue: impl Fn() -> LArray<Obj>,
+    finished: impl Fn(&LArray<Obj>) -> bool,
+) -> bool {
+    if !finished(unfinished) {
+        return false;
+    }
+    let mut asked = 0;
+    loop {
+        let queued = queue();
+        if queued.len() == asked {
+            return true;
+        }
+        if !finished(&queued) {
+            return false;
+        }
+        asked = queued.len();
+    }
+}
+
 /// `Monitor.sleep` in the monitor's loop: the rest of the update period, cut short once every
-/// unfinished job is done (checked every millisecond: spec 031 FR85 step 2.3). Waiting out the
+/// job is done (checked every millisecond: spec 031 FR85 step 2.3). Waiting out the
 /// whole period made every build, a no-op's jobs done in milliseconds included, last at least
 /// one period (100 ms). The output is a stock Lake's: the same reports, the finished jobs'
 /// printed at the next scan as after any period.
@@ -456,7 +482,10 @@ fn sleep_until_done_core(ctx: &Ctx, s: &mut State, unfinished: &LArray<Obj>) {
     // spec 010 FR18: this thread waits out the whole build here: what its heap no longer uses (the
     // lakefile's import left free pages) goes back, as an idle worker's does
     slean_rt::alloc::collect_if_due();
-    sleep_until(rest_of_period(ctx, s), || all_finished(unfinished));
+    let queue = || LArray::from_obj(st_ref_get_c(ctx.jobs));
+    sleep_until(rest_of_period(ctx, s), || {
+        all_done(unfinished, queue, all_finished)
+    });
     s.last_update = lean_obj::Nat::from_u64(slean_rt::io::mono_ms());
 }
 
@@ -850,9 +879,8 @@ pub fn mk_build_context(ws: Obj, cfg: Obj, jobs: Obj, cancel_tk_q: LOption<Cance
             .get()
             .is_none()
     {
-        // spec 031 FR106: observed (no plan watches this variable otherwise).
-        let v = crate::plan::obs::var_os("MACOSX_DEPLOYMENT_TARGET")
-            .and_then(|v| v.into_string().ok())
+        let v = slean_base::env::MACOSX_DEPLOYMENT_TARGET
+            .text()
             .unwrap_or_else(|| "99.0".to_string());
         cfg.make_mut()
             .expect("a BuildConfig")
@@ -1182,10 +1210,44 @@ pub fn lake_run_build(
 
 #[cfg(test)]
 mod tests {
-    use super::sleep_until;
+    use super::{all_done, all_finished, sleep_until};
+    use lean_obj::{LArray, Obj, Value as _};
+    use lean_types::externs::init::system::promise;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
+
+    /// spec 031 FR85 step 2.3: the monitor goes on sleeping while a job runs that was registered after it last looked, or its
+    /// next scan would report the others first, though they were registered later. (`lake setup-file` on a file below an import
+    /// cycle did so about twice in a thousand times on a loaded machine.)
+    #[test]
+    fn the_monitor_waits_for_the_jobs_registered_meanwhile() {
+        slean_rt::task::keep_or_init_task_manager(1, true);
+        let promised = [(); 3].map(|()| promise::new::<Obj>());
+        let job = |i: usize| {
+            let task = promise::result_q(&promised[i]);
+            Obj::new_ctor(0, [task.into_obj(), Obj::boxed(0), Obj::boxed(0)], 0).finish()
+        };
+        let known = LArray::from_vec(vec![job(0)]);
+        let queue = || LArray::from_vec(vec![job(1), job(2)]);
+        for i in [0, 2, 1] {
+            assert!(!all_done(&known, queue, all_finished), "job {i} runs");
+            promise::resolve(Obj::boxed(0), &promised[i]);
+        }
+        assert!(all_done(&known, queue, all_finished));
+
+        // The queue's job registers another and ends, just as it's asked: that one still runs.
+        let queued = std::cell::RefCell::new(vec!["ends as it's asked"]);
+        let asked = |jobs: &LArray<Obj>| {
+            let last = jobs.len() == queued.borrow().len();
+            if jobs.len() == 1 && last {
+                queued.borrow_mut().push("runs");
+            }
+            jobs.len() < 2
+        };
+        let queue = || queued.borrow().iter().map(|_| Obj::boxed(0)).collect();
+        assert!(!all_done(&LArray::new(), queue, asked));
+    }
 
     /// spec 031 FR85 step 2.3: the monitor's sleep ends once every unfinished job is done, not
     /// at the end of its update period (a no-op build lasted at least one period, 100 ms); it

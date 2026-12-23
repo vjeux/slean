@@ -68,9 +68,19 @@ config_proj_fn! {
 #[lean_obj::lean_export("Lake.CacheConfig._fields", module = "Lake.Config.LakeConfig")]
 pub fn cache_config_fields() -> Obj {
     LArray::from_vec(vec![
-        config_field_info("defaultService", "defaultService", true, false),
-        config_field_info("defaultUploadService", "defaultUploadService", true, false),
-        config_field_info("service", "services", true, false),
+        config_field_info(
+            name!("defaultService"),
+            name!("defaultService"),
+            true,
+            false,
+        ),
+        config_field_info(
+            name!("defaultUploadService"),
+            name!("defaultUploadService"),
+            true,
+            false,
+        ),
+        config_field_info(name!("service"), name!("services"), true, false),
     ])
     .into_obj()
 }
@@ -84,12 +94,22 @@ pub fn cache_config_fields() -> Obj {
 #[lean_obj::lean_export("Lake.CacheServiceConfig._fields", module = "Lake.Config.LakeConfig")]
 pub fn cache_service_config_fields() -> Obj {
     LArray::from_vec(vec![
-        config_field_info("name", "name", true, false),
-        config_field_info("kind", "kind", true, false),
-        config_field_info("type", "kind", false, false),
-        config_field_info("apiEndpoint", "apiEndpoint", true, false),
-        config_field_info("artifactEndpoint", "artifactEndpoint", true, false),
-        config_field_info("revisionEndpoint", "revisionEndpoint", true, false),
+        config_field_info(name!("name"), name!("name"), true, false),
+        config_field_info(name!("kind"), name!("kind"), true, false),
+        config_field_info(name!("type"), name!("kind"), false, false),
+        config_field_info(name!("apiEndpoint"), name!("apiEndpoint"), true, false),
+        config_field_info(
+            name!("artifactEndpoint"),
+            name!("artifactEndpoint"),
+            true,
+            false,
+        ),
+        config_field_info(
+            name!("revisionEndpoint"),
+            name!("revisionEndpoint"),
+            true,
+            false,
+        ),
     ])
     .into_obj()
 }
@@ -98,7 +118,13 @@ pub fn cache_service_config_fields() -> Obj {
 #[lean_obj::lean_export("Lake.LakeConfig.instConfigFields", module = "Lake.Config.LakeConfig")]
 #[lean_obj::lean_export("Lake.LakeConfig._fields", module = "Lake.Config.LakeConfig")]
 pub fn lake_config_fields() -> Obj {
-    LArray::from_vec(vec![config_field_info("cache", "cache", true, false)]).into_obj()
+    LArray::from_vec(vec![config_field_info(
+        name!("cache"),
+        name!("cache"),
+        true,
+        false,
+    )])
+    .into_obj()
 }
 
 /// `Lake.CacheConfig.instConfigInfo`.
@@ -191,7 +217,7 @@ pub mod lake_config_lams {
     /// The modify closure of `LakeConfig.cache`: `f cfg`.
     #[lean_obj::lean_export("Lake.LakeConfig.cache._proj._lam_2")]
     pub fn cache_modify(f: Obj, cfg: Obj) -> Obj {
-        lean_obj::closure::Closure::cast_ref(&f).apply(vec![cfg])
+        lean_obj::closure::Closure::from_obj(f).into_apply(vec![cfg])
     }
 
     /// `LakeConfig.cache`'s default (the default `CacheConfig`).

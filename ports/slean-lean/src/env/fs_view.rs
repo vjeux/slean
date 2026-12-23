@@ -12,8 +12,8 @@
 //! directory listed, each file's identity taken. (A directory's identity once answered for its
 //! listing and for its files' identities, for every later import of the process. A file rewritten in
 //! place changes no directory, and one renamed in within the tick of the clock the listing was made
-//! in leaves its time as it was: a process went on with the modules there before, Dec 21.) What a
-//! file holds, its header and its mapping, is kept while its identity is the same. Under a
+//! in leaves its time as it was: a process went on with the modules there before, Dec 21.) A pack is
+//! kept while its file is the same version ([`pack`]). Under a
 //! search-path directory, a directory its parent lacks is not asked of the file system at all: one
 //! listing of an installed package's `lib/lean`, holding only its package pack, answers for every
 //! module of it. A thread outside any import asks every time.
@@ -23,32 +23,15 @@
 //! a program running in the file, or in its import (`initialize`), that asks the search path for a
 //! module gets what is there then ([`now`]), as Lean's does, a module it has just built included.
 
-use rustc_hash::{FxHashMap, FxHashSet};
-use slean_base::sync::{Arc, Mutex, RwLock};
+use slean_base::file::FileId;
+use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::sync::{Arc, Mutex, RwLock, Weak};
 use slean_olean_abi::reader::IMPORT_CLOCK;
+use slean_pack::held::Is;
+use slean_pack::raw::Pack;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-
-/// What tells a file replaced or rewritten since it was read: its device, inode, size and the time
-/// of its last change on Unix (`st_ctime`: a copy that keeps modification times sets an old one),
-/// its size and modification time elsewhere.
-pub type FileIdentity = (u64, u64, u64, Option<std::time::SystemTime>);
-
-/// The [`FileIdentity`] in `meta`.
-pub fn identity_of(meta: &std::fs::Metadata) -> FileIdentity {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt as _;
-        let since = u64::try_from(meta.ctime())
-            .ok()
-            .map(|s| std::time::Duration::new(s, meta.ctime_nsec() as u32));
-        let changed = since.and_then(|d| std::time::UNIX_EPOCH.checked_add(d));
-        (meta.dev(), meta.ino(), meta.len(), changed)
-    }
-    #[cfg(not(unix))]
-    (0, 0, meta.len(), meta.modified().ok())
-}
 
 /// The number of directories [`dir`] listed, for the tests.
 static DIR_READS: AtomicU64 = AtomicU64::new(0);
@@ -94,6 +77,10 @@ pub(crate) fn resolve_path<'a>(p: &'a Path) -> std::borrow::Cow<'a, Path> {
 
 /// An import begins on the calling thread, finding its modules in `roots`.
 pub fn begin_import_in(roots: Vec<PathBuf>) {
+    // (what a proof is kept under says which files the import read: spec 017 FR48)
+    if crate::elab::proof_cache::dir().is_some() {
+        slean_olean_abi::reader::ask_each_file();
+    }
     let roots = roots
         .into_iter()
         .filter(|r| !r.as_os_str().is_empty())
@@ -105,22 +92,6 @@ pub fn begin_import_in(roots: Vec<PathBuf>) {
         let n = IMPORT_CLOCK.fetch_add(1, Ordering::AcqRel) + 1;
         i.since.store(n, Ordering::Release);
         *r = (n, Arc::new(roots));
-    });
-}
-
-/// spec 017 DEC-13: the calling thread's import (its session's) asks the file system again from
-/// now on, as the next import would, its search-path directories kept: a file it saw is gone,
-/// another process having compacted a module pack into its directory's package pack (the package
-/// pack renamed into place, then the module pack deleted). Nothing to do outside an import.
-pub fn recheck() {
-    IMPORTS.with(|i| {
-        if i.since.load(Ordering::Acquire) == 0 {
-            return;
-        }
-        let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
-        let n = IMPORT_CLOCK.fetch_add(1, Ordering::AcqRel) + 1;
-        i.since.store(n, Ordering::Release);
-        r.0 = n;
     });
 }
 
@@ -305,12 +276,9 @@ pub fn is_dir(path: &Path) -> bool {
     dir(&path, e).there
 }
 
-/// Whether the file system (or the process-local in-memory build store, spec 017 DEC-13) has
-/// `path` (following symbolic links): from its directory's names within an import.
+/// Whether the file system has `path` (following symbolic links): from its directory's names within
+/// an import.
 pub fn exists(path: &Path) -> bool {
-    if slean_pack::mem_store::is_enabled() && slean_pack::mem_store::global().contains_path(path) {
-        return true;
-    }
     let path = resolve_path(path);
     let Some(e) = epoch() else {
         return path.exists();
@@ -321,43 +289,14 @@ pub fn exists(path: &Path) -> bool {
     }
 }
 
-/// The identity of the file at `path` (following symbolic links), or `None` when there is none:
-/// asked of the file system once an import.
-pub fn stamp(path: &Path) -> Option<FileIdentity> {
-    // spec 017 DEC-13: an in-memory compiled module pack carries a synthetic generation identity
-    // (high bit set on `ino`, `dev = 0`) that bumps on every in-RAM recompile without touching disk.
-    if slean_pack::mem_store::is_enabled()
-        && let Some((generation, pack)) = slean_pack::mem_store::global().get_by_path(path)
-    {
-        return Some((
-            0,
-            generation | (1u64 << 63),
-            pack.bytes().len() as u64,
-            None,
-        ));
-    }
-    known(&STAMP_FILES, path, |path| {
-        std::fs::metadata(path).ok().map(|m| identity_of(&m))
-    })
+/// What the file at `path` is (following symbolic links), or `None` when there is none:
+/// asked of the file system once an import. An import base asks it of each of its files (spec 044 FR17).
+pub fn file_id(path: &Path) -> Option<FileId> {
+    known(&FILE_IDS, path, |path| FileId::at(path, true))
 }
 
-/// The files' identities for [`stamp`].
-static STAMP_FILES: Facts<(u64, FileIdentity)> = Facts::new();
-
-/// The region files' identities for [`file_id`].
-static FILE_IDS: Facts<(u64, slean_olean::archive::FileId)> = Facts::new();
-
-/// The identity of the file at `path` as a region read records one (`FileId`: size, times, device,
-/// inode; following symbolic links), or `None` when there is none: within an import, asked of the
-/// file system once an import, as [`stamp`]. An import base asks it of each of its files (spec 044
-/// FR17).
-pub fn file_id(path: &Path) -> Option<slean_olean::archive::FileId> {
-    known(&FILE_IDS, path, |path| {
-        std::fs::metadata(path)
-            .ok()
-            .map(|m| slean_olean::archive::FileId::of_metadata(&m))
-    })
-}
+/// The files' identities for [`file_id`].
+static FILE_IDS: Facts<(u64, FileId)> = Facts::new();
 
 /// What `ask` says of the file at `path`, kept in `facts` with the import clock then: asked once an
 /// import. (Its directory's identity does not tell it for later ones: a file rewritten in place,
@@ -390,81 +329,38 @@ fn known<T: Clone>(
     Some(v)
 }
 
-/// Re-stats `path` directly and refreshes [`stamp`]'s and [`file_id`]'s answers for the current
-/// import. Used when an in-place slot write (such as `lake_traces::fill_pack`) grew a pack file.
-pub fn refresh_stamp(path: &Path) -> Option<FileIdentity> {
+/// The pack in the file at `path`, as the import that the calling thread works for sees it: opened once an import
+/// (`slean_pack::install::open`), and for the imports after it the same one while the file is the same version and
+/// somebody has the pack. A process that runs sessions keeps it for good: the next sessions read the same files, and
+/// each unmapping interrupts every processor that runs another of the process's threads.
+pub fn pack(path: &Path) -> Result<Arc<Pack>, Arc<slean_pack::install::Error>> {
+    type Seen = (u64, Weak<Pack>, Option<Arc<Pack>>);
+    static PACKS: Facts<Seen> = Facts::new();
     let path = resolve_path(path);
     let path = path.as_ref();
+    let Some(e) = epoch() else {
+        return slean_pack::install::open(path);
+    };
+    if let Some((at, pack, _)) = PACKS.get(path)
+        && at >= e.since
+        && let Some(pack) = pack.upgrade()
+    {
+        return Ok(pack);
+    }
     let at = IMPORT_CLOCK.load(Ordering::Acquire);
-    let meta = std::fs::metadata(path).ok()?;
-    let id = identity_of(&meta);
-    STAMP_FILES.put(path, (at, id));
-    FILE_IDS.put(path, (at, slean_olean::archive::FileId::of_metadata(&meta)));
-    Some(id)
+    let pack = slean_pack::install::open(path)?;
+    let kept = lean_obj::session::enabled().then(|| pack.clone());
+    PACKS.put(path, (at, Arc::downgrade(&pack), kept));
+    Ok(pack)
 }
 
-/// What a pack file's header says.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct PackHeader {
-    /// A package pack's profile rather than a module pack's.
-    pub package: bool,
-    /// Which pack it is (its content id is at bytes 48..80), `None` when the file stops before that.
-    pub key: Option<slean_pack::raw::Key>,
-    /// Whether this slean reads it: a slean with its number made it (spec 017 FR73).
-    pub ours: bool,
-}
-
-/// The header of the pack at `path`, or `None` when it is no pack (or cannot be read): read once
-/// while the file is unchanged ([`stamp`]).
-pub fn pack_header(path: &Path) -> Option<PackHeader> {
-    if slean_pack::mem_store::is_enabled()
-        && let Some((_, pack)) = slean_pack::mem_store::global().get_by_path(path)
-    {
-        return Some(PackHeader {
-            package: pack.profile == slean_pack::format::Profile::Package as u8,
-            key: Some(pack.key()),
-            ours: true,
-        });
+/// What the file at `path` is (`slean_pack::held::is`), as that import sees it.
+pub fn is(path: &Path) -> Is {
+    match pack(path) {
+        Ok(pack) => Is::of(pack.bytes()),
+        // (no pack, another slean's or a damaged one: its header says which)
+        Err(_) => slean_pack::held::is(&resolve_path(path)),
     }
-    let path = resolve_path(path);
-    let path = path.as_ref();
-    static HEADERS: Facts<(FileIdentity, Option<PackHeader>)> = Facts::new();
-    let identity = stamp(path)?;
-    if let Some((held, h)) = HEADERS.get(path)
-        && held == identity
-    {
-        return h;
-    }
-    let h = read_header(path);
-    HEADERS.put(path, (identity, h));
-    h
-}
-
-fn read_header(path: &Path) -> Option<PackHeader> {
-    use slean_olean::archive::Place;
-    use std::io::Read as _;
-    let mut head = [0u8; slean_pack::format::HEADER_LEN];
-    let mut f = std::fs::File::open(path).ok()?;
-    let mut n = 0;
-    while n < head.len() {
-        match f.read(&mut head[n..]) {
-            Ok(0) => break,
-            Ok(k) => n += k,
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-            Err(_) => return None,
-        }
-    }
-    if !slean_pack::raw::is_pack(&head[..n]) {
-        return None;
-    }
-    Some(PackHeader {
-        package: slean_pack::raw::is_package(&head[..n]),
-        key: head[..n]
-            .get(48..80)
-            .and_then(|id| Some((id.try_into().ok()?, Place::of(&f).ok()?)))
-            .map(|(id, place)| slean_pack::raw::Key::of_file(id, place)),
-        ours: slean_pack::raw::is_ours(&head[..n]),
-    })
 }
 
 /// What `make` computes for `path` from what the calling thread's import sees of the file system

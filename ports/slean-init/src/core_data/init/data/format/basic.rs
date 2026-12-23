@@ -788,7 +788,7 @@ fn be_obj(w: Obj, inst: Obj, mpf: Obj, gs: Obj) -> Obj {
         let to_nat = |o: &Obj| int_of(o).to_nat().into_obj();
         match Format::cast_ref(&f).view() {
             FormatView::Nil => {
-                let x = dict::app1(&end_tags(), tags);
+                let x = dict::app1(end_tags(), tags);
                 return dict::app_bind(&bind, x, then_be());
             }
             FormatView::Tag { a0, a1 } => {
@@ -802,7 +802,7 @@ fn be_obj(w: Obj, inst: Obj, mpf: Obj, gs: Obj) -> Obj {
                     inst,
                     mpf.clone(),
                 );
-                let x = dict::app1(&dict::proj(&mpf, START_TAG), a0.clone().into_obj());
+                let x = dict::app1(dict::proj(&mpf, START_TAG), a0.clone().into_obj());
                 return dict::app_bind(&bind, x, k.into_obj());
             }
             FormatView::Append { a0, a1 } => {
@@ -819,7 +819,7 @@ fn be_obj(w: Obj, inst: Obj, mpf: Obj, gs: Obj) -> Obj {
                 return match s.find('\n') {
                     None => {
                         let k = p_be_lam_3(end_tags(), tags, bind.clone(), then_be());
-                        let x = dict::app1(&dict::proj(&mpf, PUSH_OUTPUT), a0.clone().into_obj());
+                        let x = dict::app1(dict::proj(&mpf, PUSH_OUTPUT), a0.clone().into_obj());
                         dict::app_bind(&bind, x, k.into_obj())
                     }
                     Some(p) => {
@@ -846,7 +846,7 @@ fn be_obj(w: Obj, inst: Obj, mpf: Obj, gs: Obj) -> Obj {
                             k.into_obj(),
                         );
                         let x = dict::app1(
-                            &dict::proj(&mpf, PUSH_OUTPUT),
+                            dict::proj(&mpf, PUSH_OUTPUT),
                             LString::new(&s[..p]).into_obj(),
                         );
                         dict::app_bind(&bind, x, k.into_obj())
@@ -857,9 +857,9 @@ fn be_obj(w: Obj, inst: Obj, mpf: Obj, gs: Obj) -> Obj {
                 if flb == ALL_OR_NONE {
                     let k = p_be_lam_3(end_tags(), tags, bind.clone(), then_be());
                     let x = if should_flatten(&fla) {
-                        dict::app1(&dict::proj(&mpf, PUSH_OUTPUT), LString::new(" ").into_obj())
+                        dict::app1(dict::proj(&mpf, PUSH_OUTPUT), LString::new(" ").into_obj())
                     } else {
-                        dict::app1(&dict::proj(&mpf, PUSH_NEWLINE), to_nat(&indent))
+                        dict::app1(dict::proj(&mpf, PUSH_NEWLINE), to_nat(&indent))
                     };
                     return dict::app_bind(&bind, x, k.into_obj());
                 }
@@ -874,7 +874,7 @@ fn be_obj(w: Obj, inst: Obj, mpf: Obj, gs: Obj) -> Obj {
                     bind.clone(),
                 );
                 let k = p_be_lam_3(end_tags(), tags.clone(), bind.clone(), k.into_obj());
-                let x = dict::app1(&dict::proj(&mpf, PUSH_NEWLINE), to_nat(&indent));
+                let x = dict::app1(dict::proj(&mpf, PUSH_NEWLINE), to_nat(&indent));
                 let break_here = dict::app_bind(&bind, x, k.into_obj());
                 if !should_flatten(&fla) {
                     return break_here;
@@ -899,7 +899,7 @@ fn be_obj(w: Obj, inst: Obj, mpf: Obj, gs: Obj) -> Obj {
             FormatView::Align { force } => {
                 let then = then_be();
                 if should_flatten(&fla) && !force {
-                    let x = dict::app1(&end_tags(), tags);
+                    let x = dict::app1(end_tags(), tags);
                     return dict::app_bind(&bind, x, then);
                 }
                 let k = p_be_lam_9(mpf.clone(), tags, bind.clone(), then);
@@ -941,7 +941,7 @@ pub fn be_lam_0(fla: Obj, flb: u8, gs: Obj, is: Obj) -> Obj {
 /// `be`'s `_lam_1 gs' is w _`: `be w (gs' is)`.
 #[lean_obj::lean_export("_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_1")]
 pub fn be_lam_1(gs_with: Obj, is: Obj, w: Obj, inst: Obj, mpf: Obj, _unit: Obj) -> Obj {
-    be_obj(w, inst, mpf, dict::app1(&gs_with, is))
+    be_obj(w, inst, mpf, dict::app1(gs_with, is))
 }
 
 /// `be`'s `_lam_8 indent pushNewline bind k _`: `pushNewline indent.toNat >>= k`.
@@ -950,14 +950,14 @@ pub fn be_lam_1(gs_with: Obj, is: Obj, w: Obj, inst: Obj, mpf: Obj, _unit: Obj) 
     boxed
 )]
 pub fn be_lam_2(indent: &Obj, push_newline: Obj, bind: Obj, k: Obj, _unit: Obj) -> Obj {
-    let x = dict::app1(&push_newline, int_of(indent).to_nat().into_obj());
+    let x = dict::app1(push_newline, int_of(indent).to_nat().into_obj());
     dict::app_bind(&bind, x, k)
 }
 
 /// `be`'s `_lam_3 f a bind k _`: `f a >>= k`.
 #[lean_obj::lean_export("_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_3")]
 pub fn be_lam_3(f: Obj, a: Obj, bind: Obj, k: Obj, _unit: Obj) -> Obj {
-    dict::app_bind(&bind, dict::app1(&f, a), k)
+    dict::app_bind(&bind, dict::app1(f, a), k)
 }
 
 /// `be`'s `_lam_4 w gs _`: `be w gs`.
@@ -1013,7 +1013,7 @@ pub fn be_lam_6(
     }
     let k = p_be_lam_4(w, inst, mpf, gs);
     let k = p_be_lam_3(end_tags, tags, bind.clone(), k.into_obj());
-    dict::app_bind(&bind, dict::app1(&push_output, space), k.into_obj())
+    dict::app_bind(&bind, dict::app1(push_output, space), k.into_obj())
 }
 
 /// `be`'s `_lam_7 indent bind k₁ k₂ col`: at column `col`, spaces up to `indent` then `k₂`, or a
@@ -1027,10 +1027,10 @@ pub fn be_lam_7(indent: &Obj, mpf: Obj, bind: Obj, k1: Obj, k2: Obj, col: Obj) -
     let indent = int_of(indent);
     if col < *indent {
         let s = LString::new(&spaces(&indent.sub(&col).to_nat())).into_obj();
-        let x = dict::app1(&dict::proj(&mpf, PUSH_OUTPUT), s);
+        let x = dict::app1(dict::proj(&mpf, PUSH_OUTPUT), s);
         dict::app_bind(&bind, x, k2)
     } else {
-        let x = dict::app1(&dict::proj(&mpf, PUSH_NEWLINE), indent.to_nat().into_obj());
+        let x = dict::app1(dict::proj(&mpf, PUSH_NEWLINE), indent.to_nat().into_obj());
         dict::app_bind(&bind, x, k1)
     }
 }
@@ -1038,7 +1038,7 @@ pub fn be_lam_7(indent: &Obj, mpf: Obj, bind: Obj, k1: Obj, k2: Obj, col: Obj) -
 /// `be`'s `_lam_9 tags bind k _`: `endTags tags >>= k`.
 #[lean_obj::lean_export("_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_9")]
 pub fn be_lam_8(mpf: Obj, tags: Obj, bind: Obj, k: Obj, _unit: Obj) -> Obj {
-    let x = dict::app1(&dict::proj(&mpf, END_TAGS), tags);
+    let x = dict::app1(dict::proj(&mpf, END_TAGS), tags);
     dict::app_bind(&bind, x, k)
 }
 
@@ -1074,7 +1074,7 @@ pub fn be_lam_9(
     let is = cons(work_item(rest.into_obj(), indent, tags), is);
     if fla.is_scalar() {
         // `disallow`: no flattening after a hard line break outside a group.
-        return be_obj(w, inst, mpf, dict::app1(&gs_with, is));
+        return be_obj(w, inst, mpf, dict::app1(gs_with, is));
     }
     let x = push_group_obj(flb, is, gs, w.clone(), inst.clone(), mpf.clone());
     dict::app_bind(&bind, x, p_be(w, inst, mpf).into_obj())
@@ -1099,7 +1099,7 @@ pub fn be_lam_12(
 ) -> Obj {
     let tags = nat(tags).add(&Nat::small(1)).into_obj();
     let is = cons(work_item(f, indent, tags), is);
-    be_obj(w, inst, mpf, dict::app1(&gs_with, is))
+    be_obj(w, inst, mpf, dict::app1(gs_with, is))
 }
 
 /// `Std.Format.joinSep xs sep`: the elements' formats, `sep` between them (`nil` for none).

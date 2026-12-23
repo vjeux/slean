@@ -12,7 +12,6 @@ use crate::tactic_do::do_::proof_mode::basic::mvar_id_bang;
 use crate::tactic_do::do_::proof_mode::focus::{focus_result_rest_goal, mgoal_focus_hyp_with_info};
 use crate::tactic_do::do_::proof_mode::m_goal::{mgoal_to_expr, parse_mgoal_q};
 use crate::tactic_do::util::{app_c1, meta};
-use crate::tactic_do_name;
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResultApi;
@@ -20,9 +19,9 @@ use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoalApi;
 use lean_types::monad::TacticM;
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    KIND_MCLEAR = "Lean.Parser.Tactic.mclear",
-    CLEAR_CLEAR = "Std.Do.SPred.Tactic.Clear.clear",
+names! {
+    KIND_MCLEAR = "Lean.Parser.Tactic.mclear";
+    CLEAR_CLEAR = "Std.Do.SPred.Tactic.Clear.clear";
 }
 
 /// `elabMClear`: `mclear h`.

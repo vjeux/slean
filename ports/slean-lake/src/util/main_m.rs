@@ -73,7 +73,7 @@ lean_obj::import! {
 /// `Lake.instMonadMainM._aux_1` (`Functor.map`): `f <$> x`.
 #[lean_obj::lean_export("Lake.instMonadMainM._aux_1", erased = [0, 1], io, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn inst_monad_aux_1(f: Obj, x: Obj) -> Result<Obj, Obj> {
-    run_eio(&x).map(|a| Closure::cast_ref(&f).apply(vec![a]))
+    run_eio(&x).map(|a| Closure::from_obj(f).into_apply(vec![a]))
 }
 
 /// `Lake.instMonadMainM._aux_3` (`Functor.mapConst`): `a <$ x`.
@@ -93,7 +93,7 @@ pub fn inst_monad_aux_5(a: Obj) -> Result<Obj, Obj> {
 pub fn inst_monad_aux_7(f: Obj, x: Obj) -> Result<Obj, Obj> {
     let g = run_eio(&f)?;
     let a = apply_eio(&x, vec![Obj::boxed(0), Obj::boxed(0)])?;
-    Ok(Closure::cast_ref(&g).apply(vec![a]))
+    Ok(Closure::from_obj(g).into_apply(vec![a]))
 }
 
 /// `Lake.instMonadMainM._aux_9` (`SeqLeft.seqLeft`): `x <* y ()`.

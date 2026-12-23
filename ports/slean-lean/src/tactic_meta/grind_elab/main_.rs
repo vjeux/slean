@@ -7,8 +7,6 @@
 //! match syntax quotations).
 //!
 //! Safe code over lean-types handles; entries from export!.
-
-use crate::name;
 use crate::tactic::syntax::{arg, args, atom, get_id, is_of_kind, match_optional};
 use crate::tactic_meta::grind_elab::runtime::Res;
 use crate::tactic_meta::grind_elab::runtime::{stx_is_none as is_none, stx_kind as kind};
@@ -19,12 +17,12 @@ use lean_types::lean::expr::MVarId;
 use lean_types::monad::TacticM;
 use lean_types::prelude::*;
 
-name! {
-    TERMINAL_AS_SORRY = "debug.terminalTacticsAsSorry",
-    GRIND = "Lean.Parser.Tactic.grind",
-    POS_CONFIG_ITEM = "Lean.Parser.Tactic.posConfigItem",
-    SUGGESTIONS = "suggestions",
-    LOCALS = "locals",
+names! {
+    TERMINAL_AS_SORRY = "debug.terminalTacticsAsSorry";
+    GRIND = "Lean.Parser.Tactic.grind";
+    POS_CONFIG_ITEM = "Lean.Parser.Tactic.posConfigItem";
+    SUGGESTIONS = "suggestions";
+    LOCALS = "locals";
 }
 
 /// `grindParamsPos`: the `[..]` child of `grind`.
@@ -107,9 +105,9 @@ pub fn filter_suggestions_and_locals_from_grind_config(config: TSyntax) -> TSynt
     )
 }
 
-crate::name! {
-    TRACE_SUGGESTIONS = "grind.debug.suggestions",
-    TRACE_LOCALS = "grind.debug.locals",
+names! {
+    TRACE_SUGGESTIONS = "grind.debug.suggestions";
+    TRACE_LOCALS = "grind.debug.locals";
 }
 
 /// `parseModifier s` (private here): Param's twin, the same code.
@@ -267,9 +265,9 @@ pub fn elab_grind_locals(
     Ok(params)
 }
 
-crate::name! {
-    OPT_UNUSED_LEMMA_THRESHOLD = "grind.unusedLemmaThreshold",
-    OPT_GRIND_WARNING = "grind.warning",
+names! {
+    OPT_UNUSED_LEMMA_THRESHOLD = "grind.unusedLemmaThreshold";
+    OPT_GRIND_WARNING = "grind.warning";
 }
 
 /// `grind mvarId config only ps seq? extensions?`: `grind`, or `grind => seq` on a goal the
@@ -369,7 +367,7 @@ fn with_protected_mctx(
             crate::grind::util::mvar_id_clear_impl_details(t.inner_mut().inner_mut(), mvar_id)?;
     }
     let k = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(k);
-    match with_protected_mctx_main(t, &config, &mvar_id, &k) {
+    match with_protected_mctx_main(t, &config, &mvar_id, k) {
         Ok(a) => Ok(a),
         Err(ex) => {
             crate::tactic::meta::tactic::util::admit(t.inner_mut().inner_mut(), &mvar_id, true)?;
@@ -383,7 +381,7 @@ fn with_protected_mctx_main(
     t: &mut TacticM<'_>,
     config: &lean_types::init::grind::config::Config,
     mvar_id: &MVarId,
-    k: &lean_obj::closure::Closure,
+    k: lean_obj::closure::Closure,
 ) -> Res<lean_obj::Obj> {
     use crate::meta::basic::MetaOps as _;
     use crate::tactic::runtime::TacticOps as _;
@@ -405,7 +403,7 @@ fn with_protected_mctx_main(
                 )?;
                 let id2 = crate::data::vocab::expr::mvar_id_bang(&mvar2);
                 let a = k
-                    .call(t, vec![lean_obj::Value::into_obj(id2)])
+                    .into_call(t, vec![lean_obj::Value::into_obj(id2)])
                     .map_err(lean_types::lean::exception::Exception::from_obj)?;
                 let val = crate::meta::basic_misc::instantiate_mvars_profiling(
                     t.inner_mut().inner_mut(),
@@ -567,17 +565,17 @@ pub fn eval_grind_core(
     )
 }
 
-crate::name! {
-    INIT_GRIND_TACTICS = "Init.Grind.Tactics",
-    K_OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
-    K_GRIND_SEQ = "Lean.Parser.Tactic.Grind.grindSeq",
-    K_SYM = "Lean.Parser.Tactic.sym",
-    K_LIA = "Lean.Parser.Tactic.lia",
-    K_CUTSAT = "Lean.Parser.Tactic.cutsat",
-    K_GRIND_ORDER = "Lean.Parser.Tactic.grind_order",
-    K_GRIND_LINARITH = "Lean.Parser.Tactic.grind_linarith",
-    K_GROBNER = "Lean.Parser.Tactic.grobner",
-    K_NULL = "null",
+names! {
+    INIT_GRIND_TACTICS = "Init.Grind.Tactics";
+    K_OPT_CONFIG = "Lean.Parser.Tactic.optConfig";
+    K_GRIND_SEQ = "Lean.Parser.Tactic.Grind.grindSeq";
+    K_SYM = "Lean.Parser.Tactic.sym";
+    K_LIA = "Lean.Parser.Tactic.lia";
+    K_CUTSAT = "Lean.Parser.Tactic.cutsat";
+    K_GRIND_ORDER = "Lean.Parser.Tactic.grind_order";
+    K_GRIND_LINARITH = "Lean.Parser.Tactic.grind_linarith";
+    K_GROBNER = "Lean.Parser.Tactic.grobner";
+    K_NULL = "null";
 }
 
 /// `({} : Grind.Config)`: the derived `Inhabited` instance, the structure's declared defaults
@@ -895,8 +893,8 @@ pub fn eval_grobner(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     }
 }
 
-crate::name! {
-    CAT_TACTIC = "tactic",
+names! {
+    CAT_TACTIC = "tactic";
 }
 
 /// `evalCutsat`: the deprecated `cutsat config`, which warns, suggests `lia config` and runs it.
@@ -1027,7 +1025,7 @@ pub fn eval_sym(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
                     t,
                     mvar_id2,
                     lean_types::lean::meta::tactic::grind::main::Params::cast_ref(&caps[0]).clone(),
-                    Syntax::from_obj(caps[1].clone()),
+                    Syntax::from_obj(caps[1].take()),
                 )
                 .map(|()| lean_obj::Obj::boxed(0))
                 .map_err(|e| e.into_obj())
@@ -1050,7 +1048,7 @@ fn sym_protected(
         vec![seq.into_obj(), params.clone().into_obj()],
         0,
         |gt, caps, _| {
-            let seq = Syntax::from_obj(caps[0].clone());
+            let seq = Syntax::from_obj(caps[0].take());
             let params2 =
                 lean_types::lean::meta::tactic::grind::main::Params::cast_ref(&caps[1]).clone();
             let r =
@@ -1094,8 +1092,8 @@ fn sym_protected(
     Ok(())
 }
 
-crate::name! {
-    K_GRIND_TRACE = "Lean.Parser.Tactic.grindTrace",
+names! {
+    K_GRIND_TRACE = "Lean.Parser.Tactic.grindTrace";
 }
 
 /// `[$ps,*]` inside a quotation: `[`, the elements separated by `mkAtom ","` atoms, `]`.
@@ -1227,7 +1225,7 @@ pub fn eval_grind_trace_core(
                     t,
                     mvar_id2,
                     lean_types::lean::meta::tactic::grind::main::Params::cast_ref(&caps[0]).clone(),
-                    Syntax::from_obj(caps[1].clone()),
+                    Syntax::from_obj(caps[1].take()),
                     LArray::<TSyntax>::cast_ref(&caps[2]).clone(),
                 )
                 .map(|tacs| tacs.into_obj())
@@ -1517,25 +1515,25 @@ pub fn elab_reset_grind_attrs(c: &mut lean_types::monad::CommandM<'_>, _stx: &Sy
     crate::elab::command::lift_term_elab_m(c, x.into_obj()).map(drop)
 }
 
-crate::name! {
-    K_GRIND_PATTERN = "Lean.Parser.Command.grindPattern",
-    K_GRIND_PATTERN_CNSTRS = "Lean.Parser.Command.grindPatternCnstrs",
-    K_SCOPED = "Lean.Parser.Term.scoped",
-    K_LOCAL = "Lean.Parser.Term.local",
-    C_NOT_DEF_EQ = "Lean.Parser.Command.GrindCnstr.notDefEq",
-    C_DEF_EQ = "Lean.Parser.Command.GrindCnstr.defEq",
-    C_GEN_LT = "Lean.Parser.Command.GrindCnstr.genLt",
-    C_SIZE_LT = "Lean.Parser.Command.GrindCnstr.sizeLt",
-    C_DEPTH_LT = "Lean.Parser.Command.GrindCnstr.depthLt",
-    C_MAX_INSTS = "Lean.Parser.Command.GrindCnstr.maxInsts",
-    C_IS_VALUE = "Lean.Parser.Command.GrindCnstr.isValue",
-    C_IS_STRICT_VALUE = "Lean.Parser.Command.GrindCnstr.isStrictValue",
-    C_NOT_VALUE = "Lean.Parser.Command.GrindCnstr.notValue",
-    C_NOT_STRICT_VALUE = "Lean.Parser.Command.GrindCnstr.notStrictValue",
-    C_IS_GROUND = "Lean.Parser.Command.GrindCnstr.isGround",
-    C_CHECK = "Lean.Parser.Command.GrindCnstr.check",
-    C_GUARD = "Lean.Parser.Command.GrindCnstr.guard",
-    ATTR_GRIND = "grind",
+names! {
+    K_GRIND_PATTERN = "Lean.Parser.Command.grindPattern";
+    K_GRIND_PATTERN_CNSTRS = "Lean.Parser.Command.grindPatternCnstrs";
+    K_SCOPED = "Lean.Parser.Term.scoped";
+    K_LOCAL = "Lean.Parser.Term.local";
+    C_NOT_DEF_EQ = "Lean.Parser.Command.GrindCnstr.notDefEq";
+    C_DEF_EQ = "Lean.Parser.Command.GrindCnstr.defEq";
+    C_GEN_LT = "Lean.Parser.Command.GrindCnstr.genLt";
+    C_SIZE_LT = "Lean.Parser.Command.GrindCnstr.sizeLt";
+    C_DEPTH_LT = "Lean.Parser.Command.GrindCnstr.depthLt";
+    C_MAX_INSTS = "Lean.Parser.Command.GrindCnstr.maxInsts";
+    C_IS_VALUE = "Lean.Parser.Command.GrindCnstr.isValue";
+    C_IS_STRICT_VALUE = "Lean.Parser.Command.GrindCnstr.isStrictValue";
+    C_NOT_VALUE = "Lean.Parser.Command.GrindCnstr.notValue";
+    C_NOT_STRICT_VALUE = "Lean.Parser.Command.GrindCnstr.notStrictValue";
+    C_IS_GROUND = "Lean.Parser.Command.GrindCnstr.isGround";
+    C_CHECK = "Lean.Parser.Command.GrindCnstr.check";
+    C_GUARD = "Lean.Parser.Command.GrindCnstr.guard";
+    ATTR_GRIND = "grind";
 }
 
 type TermM<'a> = lean_types::monad::TermM<'a>;
@@ -1752,7 +1750,7 @@ pub fn elab_grind_pattern_go(
                 lean_types::Option::<Syntax>::cast_ref(&caps[0])
                     .get()
                     .cloned(),
-                Syntax::from_obj(caps[1].clone()),
+                Syntax::from_obj(caps[1].take()),
                 LArray::<Syntax>::cast_ref(&caps[2])
                     .iter()
                     .cloned()
@@ -1828,13 +1826,13 @@ fn elab_grind_pattern_go_term(
         ],
         2,
         move |m, caps, mut args| {
+            let ext = caps[2].take();
             let _ty = args.pop();
             let xs = LArray::<lean_types::lean::expr::Expr>::from_obj(args.remove(0));
             let terms = LArray::<Syntax>::cast_ref(&caps[0]);
             let cnstrs = lean_types::Option::<Syntax>::cast_ref(&caps[1])
                 .get()
                 .cloned();
-            let ext = caps[2].clone();
             let decl_name = lean_types::init::prelude::Name::cast_ref(&caps[3]);
             let r: Res<()> = (|| {
                 let mut patterns = Vec::new();
@@ -1941,8 +1939,8 @@ fn suggestions_filter_all() -> Obj {
     >(vec![], 1, |_, _, _| Ok(Obj::boxed(1))))
 }
 
-crate::name! {
-    TRACE_GRIND_DEBUG_INJ = "grind.debug.inj",
+names! {
+    TRACE_GRIND_DEBUG_INJ = "grind.debug.inj";
 }
 
 /// `mkGrindParams config only ps mvarId extensions?`: the parameters of a `grind` call (its
@@ -2039,9 +2037,9 @@ pub fn entry_mk_grind_params(
     mk_grind_params(m, config, only, ps, mvar_id, extensions.get().cloned())
 }
 
-crate::name! {
-    K_INIT_GRIND_NORM = "Lean.Parser.Command.initGrindNorm",
-    LEAN_GRIND = "Lean.Grind",
+names! {
+    K_INIT_GRIND_NORM = "Lean.Parser.Command.initGrindNorm";
+    LEAN_GRIND = "Lean.Grind";
 }
 
 /// `elabInitGrindNorm`: `init_grind_norm pre* | post*`, grind's normalization theorems

@@ -8,7 +8,7 @@ use crate::mdata::{self, KVMap, SyntaxNode};
 use crate::node::*;
 use crate::terms::{Env, Terms, TermsMut, big_nat_hash, levels_hash_flags};
 use hashbrown::HashTable;
-use num_bigint::BigUint;
+use slean_base::number::Natural;
 use slean_base::sync::{Mutex, MutexGuard};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -239,7 +239,7 @@ pub(crate) struct Data {
     /// The cold fields of the bulk load's (or a pack's) expressions once frozen, by rank: kept
     /// through thaws, beside the cold fields of what is interned after.
     pub(crate) cold_table: Option<crate::cold::ColdTable>,
-    pub(crate) nats: Chunked<BoxEntry<BigUint>>,
+    pub(crate) nats: Chunked<BoxEntry<Natural>>,
     pub(crate) mdatas: Chunked<BoxEntry<KVMap>>,
     pub(crate) syntaxes: Chunked<BoxEntry<SyntaxNode>>,
     /// Ids reserved so far, per kind.
@@ -391,7 +391,7 @@ impl Terms for Data {
         self.lists.get(ls.0).as_slice()
     }
     #[inline(always)]
-    fn nat(&self, n: NatId) -> &BigUint {
+    fn nat(&self, n: NatId) -> &Natural {
         self.nats.get(n.0).get()
     }
     #[inline(always)]
@@ -613,8 +613,7 @@ impl Store {
     /// spec 017 DEC-9: this store (every name, level, string, level list, big natural, metadata
     /// map and syntax node of a pack, interned in id order, and no expression) frozen with the
     /// expressions `0..n` of the rows `backing[exprs]` (a pack's EXPR section: 16-byte rows and
-    /// their cold table, [`crate::rows`], or the 24-byte rows of packs written before them,
-    /// [`crate::rows_v2`]), each built from its row's fields once its children are (rows refer to
+    /// their cold table, [`crate::rows`]), each built from its row's fields once its children are (rows refer to
     /// earlier rows only: a row that does not, or of a kind no expression has, is refused; a
     /// row's cached data is the build's, not the row's), and every id they hold checked by
     /// [`Frozen::validate`] before the store is handed out (spec 003 FR14); their leaves are
@@ -626,7 +625,6 @@ impl Store {
         n: u32,
         threads: usize,
     ) -> Result<Frozen, String> {
-        use crate::rows_v2::{ROW_V2, row_view};
         let err = |m: &str| format!("expression rows: {m}");
         if self.data.len(K_EXPR) != 0 {
             return Err(err("the store holds expressions already"));
@@ -639,19 +637,8 @@ impl Store {
         if n > LOCAL_BIT {
             return Err(err("too many expressions"));
         }
-        // spec 017 DEC-11: the 16-byte rows and their cold table, or the 24-byte rows of packs
-        // written before them, told apart by their length.
-        let section = if rows.len() == n as usize * ROW_V2 {
-            None
-        } else {
-            Some(crate::rows::ExprSection::parse(rows, n)?)
-        };
-        let row = |i: usize| -> &[u8] {
-            match section {
-                None => &rows[i * ROW_V2..(i + 1) * ROW_V2],
-                Some(_) => &rows[i * crate::rows::ROW..(i + 1) * crate::rows::ROW],
-            }
-        };
+        let section = crate::rows::ExprSection::parse(rows, n)?;
+        let row = |i: usize| &rows[i * crate::rows::ROW..(i + 1) * crate::rows::ROW];
         self.reserve_exprs(n);
         let mut colds = Vec::new();
         {
@@ -660,11 +647,9 @@ impl Store {
                 if row(i).iter().all(|&x| x == 0) {
                     continue;
                 }
-                let v = match &section {
-                    None => row_view(row(i).try_into().expect("a row")),
-                    Some(s) => s.view(i as u32),
-                }
-                .ok_or_else(|| err(&format!("expression {i}: a row no expression has")))?;
+                let v = section
+                    .view(i as u32)
+                    .ok_or_else(|| err(&format!("expression {i}: a row no expression has")))?;
                 let later = |e: ExprId| e.0 as usize >= i;
                 let bad = match v {
                     ExprView::App(f, a) => later(f) || later(a),
@@ -771,7 +756,7 @@ impl Terms for Store {
         self.data.levels(ls)
     }
     #[inline(always)]
-    fn nat(&self, n: NatId) -> &BigUint {
+    fn nat(&self, n: NatId) -> &Natural {
         self.data.nat(n)
     }
     #[inline(always)]
@@ -892,7 +877,7 @@ impl Terms for Builder<'_> {
         self.store.data.levels(ls)
     }
     #[inline(always)]
-    fn nat(&self, n: NatId) -> &BigUint {
+    fn nat(&self, n: NatId) -> &Natural {
         self.store.data.nat(n)
     }
     #[inline(always)]
@@ -1005,7 +990,7 @@ impl TermsMut for Builder<'_> {
         ExprId(id)
     }
 
-    fn intern_big_nat(&mut self, n: BigUint) -> NatId {
+    fn intern_big_nat(&mut self, n: Natural) -> NatId {
         let d = &self.store.data;
         let hash = big_nat_hash(&n);
         let mut owned = Some(n);
@@ -1299,7 +1284,7 @@ impl Frozen {
     }
 
     #[inline]
-    pub(crate) fn find_nat(&self, n: &BigUint, hash: u64) -> Option<NatId> {
+    pub(crate) fn find_nat(&self, n: &Natural, hash: u64) -> Option<NatId> {
         self.find(K_NAT, &self.data.nats, hash, |e| e.get() == n)
             .map(NatId)
     }
@@ -1343,7 +1328,7 @@ impl Terms for Frozen {
         self.data.levels(ls)
     }
     #[inline(always)]
-    fn nat(&self, n: NatId) -> &BigUint {
+    fn nat(&self, n: NatId) -> &Natural {
         self.data.nat(n)
     }
     #[inline(always)]

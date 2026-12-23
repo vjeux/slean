@@ -21,7 +21,8 @@ pub fn cmp_ref_ident(a: &RefIdent, b: &RefIdent) -> Ordering {
     let ord = crate::lean_globals::lean::data::lsp::internal::INST_ORD_REF_IDENT
         .get()
         .clone();
-    let r = Closure::from_obj(ord.into_obj()).apply2(a.clone().into_obj(), b.clone().into_obj());
+    let r =
+        Closure::from_obj(ord.into_obj()).into_apply2(a.clone().into_obj(), b.clone().into_obj());
     match r.unbox() {
         Some(0) => Ordering::Less,
         Some(1) => Ordering::Equal,
@@ -291,7 +292,7 @@ pub fn ilean_load(path: &lean_types::init::system::file_path::FilePath) -> Resul
                 .get()
                 .clone();
             match Except::<LString, Obj>::from_obj(
-                Closure::from_obj(inst.into_obj()).apply1(j.clone().into_obj()),
+                Closure::from_obj(inst.into_obj()).into_apply1(j.clone().into_obj()),
             )
             .view()
             {
@@ -1110,64 +1111,6 @@ pub mod combine {
     pub(crate) use lean_types::lean::data::lsp::internal::{RefIdentApi, RefIdentView};
     pub(crate) use lean_types::lean::server::references::{Reference, ReferenceApi};
 
-    /// `Array.qsort xs lt` (`Init/Data/Array/QSort/Basic.lean`): Lean's median-of-three quicksort,
-    /// which is not stable, so equal elements end up in its order.
-    pub(crate) fn lean_qsort<T>(mut xs: Vec<T>, lt: impl Fn(&T, &T) -> bool) -> Vec<T> {
-        if xs.is_empty() {
-            return xs;
-        }
-        let hi = xs.len() - 1;
-        qsort_sort(&mut xs, &lt, 0, hi);
-        xs
-    }
-
-    /// `qsort.sort as lo hi`: the recursive call on `[lo, mid]`, then (a tail call) `[mid+1, hi]`.
-    pub(crate) fn qsort_sort<T>(
-        xs: &mut [T],
-        lt: &impl Fn(&T, &T) -> bool,
-        mut lo: usize,
-        hi: usize,
-    ) {
-        while lo < hi {
-            let mid = qpartition(xs, lt, lo, hi);
-            if mid >= hi {
-                return;
-            }
-            qsort_sort(xs, lt, lo, mid);
-            lo = mid + 1;
-        }
-    }
-
-    /// `qpartition as lt lo hi`: the pivot (median of `lo`, `mid`, `hi`) moved to `hi`, the smaller
-    /// elements before it; returns the pivot's final index.
-    pub(crate) fn qpartition<T>(
-        xs: &mut [T],
-        lt: &impl Fn(&T, &T) -> bool,
-        lo: usize,
-        hi: usize,
-    ) -> usize {
-        let mid = (lo + hi) / 2;
-        if lt(&xs[mid], &xs[lo]) {
-            xs.swap(lo, mid);
-        }
-        if lt(&xs[hi], &xs[lo]) {
-            xs.swap(lo, hi);
-        }
-        if lt(&xs[mid], &xs[hi]) {
-            xs.swap(mid, hi);
-        }
-        // The pivot stays at `hi` during the loop: `i ≤ k < hi`.
-        let mut i = lo;
-        for k in lo..hi {
-            if lt(&xs[k], &xs[hi]) {
-                xs.swap(i, k);
-                i += 1;
-            }
-        }
-        xs.swap(i, hi);
-        i
-    }
-
     /// The `BEq`/`Hashable` instances of `RefIdent`.
     pub(crate) fn ref_ident_ops() -> (Obj, Obj) {
         (
@@ -1312,7 +1255,7 @@ pub mod combine {
                 LOption::none(),
                 t.clone(),
             );
-            let out = Closure::from_obj(act).apply1(id_map);
+            let out = Closure::from_obj(act).into_apply1(id_map);
             id_map = Prod::<Obj, Obj>::from_obj(out).snd().clone();
         }
         id_map
@@ -1452,14 +1395,14 @@ pub mod combine {
         let o = LOption::<Boxed<bool>>::cast_ref(o);
         match o.get() {
             None => 11,
-            Some(b) => slean_leanobj::statics::mix_hash(if b.get() { 11 } else { 13 }, 13),
+            Some(b) => slean_base::hash::mix_hash(if b.get() { 11 } else { 13 }, 13),
         }
     }
 
     impl KeyOps for DedupKeyOps {
         fn hash(&self, k: &Obj) -> u64 {
             let (id, b, r) = Self::parts(k);
-            let mix = slean_leanobj::statics::mix_hash;
+            let mix = slean_base::hash::mix_hash;
             mix(
                 hash_with(&self.ident.1, id),
                 mix(hash_option_bool(b), hash_with(&self.range.1, r)),
@@ -1506,7 +1449,7 @@ pub mod combine {
             };
             m = hm_insert(&ops, m, key, v.into_obj());
         }
-        let deduped: Vec<Reference> = hm_entries(&m)
+        let mut deduped: Vec<Reference> = hm_entries(&m)
             .into_iter()
             .map(|(_, v)| Reference::from_obj(v))
             .collect();
@@ -1519,7 +1462,8 @@ pub mod combine {
                 .apply2(a.range().clone().into_obj(), b.range().clone().into_obj());
             o.unbox() == Some(0)
         };
-        LArray::from_vec(lean_qsort(deduped, lt))
+        slean_base::sort::qsort(&mut deduped, lt);
+        LArray::from_vec(deduped)
     }
 }
 

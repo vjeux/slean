@@ -22,7 +22,7 @@ fn int(n: i64) -> Int {
 }
 /// `10 ^ k`, by the runtime's `Nat.pow`, which ends the process past `10 ^ (2 ^ 32)`.
 fn pow10(k: &Nat) -> Nat {
-    lean_types::externs::init::prelude::pow(&nat(10), k)
+    nat(10).pow(k)
 }
 /// `String`'s `compare` (by code points, the order of their UTF-8 bytes).
 fn cmp(a: &LString, b: &LString) -> Ordering {
@@ -60,14 +60,7 @@ pub fn shiftr(n: JsonNumber, s: &Nat) -> JsonNumber {
 }
 /// `countDigits n`: decimal digits of `n` (1 for 0).
 fn count_digits(n: &Nat) -> Nat {
-    let (nine, ten) = (nat(9), nat(10));
-    let mut n = n.clone();
-    let mut digits = nat(1);
-    while n > nine {
-        n = n.div(&ten);
-        digits = digits.add(&nat(1));
-    }
-    digits
+    nat(n.to_string().len() as u64)
 }
 fn normalize_parts(n: &JsonNumber) -> (Int, Nat, Int) {
     let (m, e) = (n.mantissa(), n.exponent());
@@ -596,7 +589,7 @@ closed_inst!(
 #[lean_obj::lean_export("_private.Lean.Data.Json.Basic.0.Lean.Json.hash'", boxed)]
 pub fn hash_prime(j: &Json) -> u64 {
     use lean_types::derive::Hashable;
-    let mix = slean_leanobj::statics::mix_hash;
+    let mix = slean_base::hash::mix_hash;
     match j.view() {
         JsonView::Null => 11,
         JsonView::Bool { b } => mix(13, b.hash()),
@@ -1178,7 +1171,7 @@ pub fn escape_lam_0(end_pos: &Obj, s: &Obj, pos: &Obj, acc: Obj, rec: Obj) -> Ob
     };
     let acc = escape_aux(LString::from_obj(acc), c);
     let next = pos.add(&Nat::small(len));
-    lean_obj::closure::Closure::from_obj(rec).apply4(
+    lean_obj::closure::Closure::from_obj(rec).into_apply4(
         next.into_obj(),
         acc.into_obj(),
         Obj::boxed(0),

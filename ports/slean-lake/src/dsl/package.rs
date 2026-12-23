@@ -12,13 +12,14 @@
 use super::decl_util::{
     elab_config_s, expand_attrs_s, mk_config_decl_ident_s, msg, package_decl_name, tsyntax_get_id,
 };
-use super::quote::{self, Quot, name};
+use super::quote::{self, Quot};
 use super::script::{attributes, decl_id, decl_val_simple, lean_opt, opt_child, simple_attr};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi, Syntax};
 use lean_types::lean::elab::command::{ContextApi, StateApi};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
+use slean_base::names::NameLit;
 use slean_lean::core::rt::monad_env::throw_error_at;
 
 lean_obj::global! {
@@ -87,9 +88,9 @@ pub(crate) fn quote_nat(n: &Obj) -> Syntax {
 }
 
 /// `Syntax.mkCApp f args`.
-pub(crate) fn mk_c_app(f: &str, args: Vec<Syntax>) -> Syntax {
+pub(crate) fn mk_c_app(f: NameLit, args: Vec<Syntax>) -> Syntax {
     let app = slean_init::core_data::init::meta::defs::syntax_mk_c_app(
-        name(f),
+        slean_lean::data::names::of(f),
         LArray::from_vec(args).into_obj(),
     );
     Syntax::from_obj(app.into_obj())
@@ -108,7 +109,7 @@ fn mk_ident_from(src: &Syntax, val: Name) -> Syntax {
 }
 
 /// `{f₁ := v₁, …}`: a structure instance of the fields.
-pub(crate) fn struct_inst(q: &Quot, fields: &[(&str, Syntax)]) -> Syntax {
+pub(crate) fn struct_inst(q: &Quot, fields: &[(NameLit, Syntax)]) -> Syntax {
     let empty = q.null(vec![]);
     let mut elems = Vec::new();
     for (i, (f, v)) in fields.iter().enumerate() {
@@ -116,23 +117,32 @@ pub(crate) fn struct_inst(q: &Quot, fields: &[(&str, Syntax)]) -> Syntax {
             elems.push(q.atom(","));
         }
         let lval = q.node(
-            &name("Lean.Parser.Term.structInstLVal"),
-            vec![q.ident(f, &name(f), nil()), empty.clone()],
+            &lean_name!("Lean.Parser.Term.structInstLVal"),
+            vec![
+                q.ident(f.text(), &slean_lean::data::names::of(*f), nil()),
+                empty.clone(),
+            ],
         );
         let def = q.node(
-            &name("Lean.Parser.Term.structInstFieldDef"),
+            &lean_name!("Lean.Parser.Term.structInstFieldDef"),
             vec![q.atom(":="), empty.clone(), v.clone()],
         );
         let rest = q.null(vec![empty.clone(), empty.clone(), def]);
-        elems.push(q.node(&name("Lean.Parser.Term.structInstField"), vec![lval, rest]));
+        elems.push(q.node(
+            &lean_name!("Lean.Parser.Term.structInstField"),
+            vec![lval, rest],
+        ));
     }
     let fields = q.node(
-        &name("Lean.Parser.Term.structInstFields"),
+        &lean_name!("Lean.Parser.Term.structInstFields"),
         vec![q.null(elems)],
     );
-    let ellipsis = q.node(&name("Lean.Parser.Term.optEllipsis"), vec![empty.clone()]);
+    let ellipsis = q.node(
+        &lean_name!("Lean.Parser.Term.optEllipsis"),
+        vec![empty.clone()],
+    );
     q.node(
-        &name("Lean.Parser.Term.structInst"),
+        &lean_name!("Lean.Parser.Term.structInst"),
         vec![
             q.atom("{"),
             empty.clone(),
@@ -157,7 +167,7 @@ pub(crate) fn modifiers(q: &Quot, doc: &Option<Syntax>, attrs: Option<&[Syntax]>
         None => empty.clone(),
     };
     q.node(
-        &name("Lean.Parser.Command.declModifiers"),
+        &lean_name!("Lean.Parser.Command.declModifiers"),
         vec![
             q.null(doc.iter().cloned().collect()),
             attrs,
@@ -174,17 +184,18 @@ pub(crate) fn modifiers(q: &Quot, doc: &Option<Syntax>, attrs: Option<&[Syntax]>
 pub(crate) fn abbrev(q: &Quot, id: Syntax, ty: Option<Syntax>, val: Syntax) -> Syntax {
     let empty = q.null(vec![]);
     let ty = match ty {
-        Some(ty) => {
-            q.null(vec![q.node(
-                &name("Lean.Parser.Term.typeSpec"),
-                vec![q.atom(":"), ty],
-            )])
-        }
+        Some(ty) => q.null(vec![q.node(
+            &lean_name!("Lean.Parser.Term.typeSpec"),
+            vec![q.atom(":"), ty],
+        )]),
         None => empty.clone(),
     };
-    let sig = q.node(&name("Lean.Parser.Command.optDeclSig"), vec![empty, ty]);
+    let sig = q.node(
+        &lean_name!("Lean.Parser.Command.optDeclSig"),
+        vec![empty, ty],
+    );
     q.node(
-        &name("Lean.Parser.Command.abbrev"),
+        &lean_name!("Lean.Parser.Command.abbrev"),
         vec![
             q.atom("abbrev"),
             decl_id(id),
@@ -208,7 +219,7 @@ pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     let bad = |m: &mut CommandM<'_>| {
         throw_error_at::<_, ()>(m, &stx, msg("ill-formed package declaration"))
     };
-    if !quote::is_of_kind(&stx, &name("Lake.DSL.packageCommand")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.DSL.packageCommand")) {
         return bad(m);
     }
     let Some(doc) = opt_child(&quote::arg(&stx, 0)) else {
@@ -228,7 +239,7 @@ pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     m.with_ctx(&ctx, |m| {
         let q = command_quot(m);
         // `(pkgConfig)`
-        let config_id = q.ident("pkgConfig", &name("pkgConfig"), nil());
+        let config_id = q.ident("pkgConfig", &lean_name!("pkgConfig"), nil());
         let id = mk_config_decl_ident_s(m, lean_opt(name_stx))?;
         let orig_name = quote_from(&id, tsyntax_get_id(&id));
         let (ws_idx, pkg_name) = name_ext_state(m);
@@ -237,45 +248,48 @@ pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         } else {
             quote_from(&id, pkg_name)
         };
-        let key_name = mk_c_app("Lean.Name.num", vec![base_name.clone(), quote_nat(&ws_idx)]);
+        let key_name = mk_c_app(
+            name!("Lean.Name.num"),
+            vec![base_name.clone(), quote_nat(&ws_idx)],
+        );
         let ty = mk_c_app(
-            "Lake.PackageConfig",
+            name!("Lake.PackageConfig"),
             vec![key_name.clone(), orig_name.clone()],
         );
         elab_config_s(
             m,
-            name("Lake.PackageConfig"),
+            lean_name!("Lake.PackageConfig"),
             PACKAGE_CONFIG_INFO.get(),
             config_id.clone(),
             ty,
             cfg,
         )?;
         let q = command_quot(m);
-        let mut all_attrs = vec![simple_attr(&q, "package")];
+        let mut all_attrs = vec![simple_attr(&q, name!("package"))];
         all_attrs.extend(expand_attrs_s(lean_opt(attrs)).iter().cloned());
         let id = mk_ident_from(&id, package_decl_name());
         let q = command_quot(m);
         let decl = struct_inst(
             &q,
             &[
-                ("baseName", base_name),
-                ("origName", orig_name),
-                ("keyName", key_name),
-                ("config", config_id),
+                (name!("baseName"), base_name),
+                (name!("origName"), orig_name),
+                (name!("keyName"), key_name),
+                (name!("config"), config_id),
             ],
         );
         // `($[$doc?]? @[$attrs,*] abbrev $id : PackageDecl := $decl)`
         let q = command_quot(m);
-        let pkg_decl = q.ident("PackageDecl", &name("PackageDecl"), {
+        let pkg_decl = q.ident("PackageDecl", &lean_name!("PackageDecl"), {
             use lean_types::ListApi;
             use lean_types::init::prelude::{Preresolved, PreresolvedApi};
             lean_types::List::from_vec(vec![
-                Preresolved::decl(name("Lake.PackageDecl"), lean_types::List::nil()),
-                Preresolved::namespace(name("Lake.PackageDecl")),
+                Preresolved::decl(lean_name!("Lake.PackageDecl"), lean_types::List::nil()),
+                Preresolved::namespace(lean_name!("Lake.PackageDecl")),
             ])
         });
         let cmd = q.node(
-            &name("Lean.Parser.Command.declaration"),
+            &lean_name!("Lean.Parser.Command.declaration"),
             vec![
                 modifiers(&q, &doc, Some(&all_attrs)),
                 abbrev(&q, id.clone(), Some(pkg_decl), decl),
@@ -288,7 +302,7 @@ pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         //   abbrev $nameId := __name__)`
         let q = command_quot(m);
         let empty = q.null(vec![]);
-        let str_lit = |s: &str| q.node(&name("str"), vec![q.atom(s)]);
+        let str_lit = |s: &str| q.node(&lean_name!("str"), vec![q.atom(s)]);
         let since = q.null(vec![
             q.atom("("),
             q.atom("since"),
@@ -297,7 +311,7 @@ pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
             q.atom(")"),
         ]);
         let deprecated = q.node(
-            &name("Lean.deprecated"),
+            &lean_name!("Lean.deprecated"),
             vec![
                 q.atom("deprecated"),
                 empty.clone(),
@@ -307,15 +321,18 @@ pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
             ],
         );
         let attr = q.node(
-            &name("Lean.Parser.Term.attrInstance"),
+            &lean_name!("Lean.Parser.Term.attrInstance"),
             vec![
-                q.node(&name("Lean.Parser.Term.attrKind"), vec![empty.clone()]),
+                q.node(
+                    &lean_name!("Lean.Parser.Term.attrKind"),
+                    vec![empty.clone()],
+                ),
                 deprecated,
             ],
         );
-        let name_const = q.node(&name("Lake.DSL.nameConst"), vec![q.atom("__name__")]);
+        let name_const = q.node(&lean_name!("Lake.DSL.nameConst"), vec![q.atom("__name__")]);
         let cmd = q.node(
-            &name("Lean.Parser.Command.declaration"),
+            &lean_name!("Lean.Parser.Command.declaration"),
             vec![
                 modifiers(&q, &None, Some(&[attr])),
                 abbrev(&q, name_id, None, name_const),
@@ -360,7 +377,7 @@ fn expand_post_update_decl_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
             state,
         )
     };
-    if !quote::is_of_kind(&stx, &name("Lake.DSL.postUpdateDecl")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.DSL.postUpdateDecl")) {
         return fail(state);
     }
     let Some(doc) = opt_child(&quote::arg(&stx, 0)) else {
@@ -376,10 +393,10 @@ fn expand_post_update_decl_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     let v = quote::arg(&stx, 4);
     let mctx = MacroCtx(ctx);
     let opt_node = |q: &Quot, x: &Option<Syntax>| q.null(x.iter().cloned().collect());
-    if quote::is_of_kind(&v, &name("Lake.DSL.declValDo")) {
+    if quote::is_of_kind(&v, &lean_name!("Lake.DSL.declValDo")) {
         // `($[$doc?]? $[$attrs?]? post_update%$kw $[$pkg?]? do $seq $[$wds?:whereDecls]?)`
         let d = quote::arg(&v, 0);
-        if !quote::is_of_kind(&d, &name("Lean.Parser.Term.do")) {
+        if !quote::is_of_kind(&d, &lean_name!("Lean.Parser.Term.do")) {
             return fail(state);
         }
         let seq = quote::arg(&d, 1);
@@ -391,9 +408,9 @@ fn expand_post_update_decl_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
             slean_init::core_data::init::prelude::source_info_from_ref(&kw, true),
             LString::new("post_update"),
         );
-        let body = q.node(&name("Lean.Parser.Term.do"), vec![q.atom("do"), seq]);
+        let body = q.node(&lean_name!("Lean.Parser.Term.do"), vec![q.atom("do"), seq]);
         let out = q.node(
-            &name("Lake.DSL.postUpdateDecl"),
+            &lean_name!("Lake.DSL.postUpdateDecl"),
             vec![
                 opt_node(&q, &doc),
                 opt_node(&q, &attrs),
@@ -404,12 +421,12 @@ fn expand_post_update_decl_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
         );
         return macro_ok(out, state);
     }
-    if !quote::is_of_kind(&v, &name("Lean.Parser.Command.declValSimple")) {
+    if !quote::is_of_kind(&v, &lean_name!("Lean.Parser.Command.declValSimple")) {
         return fail(state);
     }
     // `($[$doc?]? $[$attrs?]? post_update%$kw $[$pkg?]? := $defn $[$wds?:whereDecls]?)`
     let suffix = quote::arg(&v, 2);
-    if !quote::is_of_kind(&suffix, &name("Lean.Parser.Termination.suffix"))
+    if !quote::is_of_kind(&suffix, &lean_name!("Lean.Parser.Termination.suffix"))
         || !matches_null(&quote::arg(&suffix, 0), 0)
         || !matches_null(&quote::arg(&suffix, 1), 0)
     {
@@ -429,44 +446,47 @@ fn expand_post_update_decl_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     let pkg = Syntax::cast_ref(rc.field(0)).clone();
     let state = rc.field(1).clone();
     let q = MacroCtx(&ctx2).quot();
-    let mut all_attrs = vec![simple_attr(&q, "post_update")];
+    let mut all_attrs = vec![simple_attr(&q, name!("post_update"))];
     all_attrs.extend(expand_attrs_s(lean_opt(attrs)).iter().cloned());
     let empty = q.null(vec![]);
-    let hook_id = q.ident("postUpdateHook", &name("postUpdateHook"), nil());
-    let hook_ty = q.ident("PostUpdateHookDecl", &name("PostUpdateHookDecl"), {
+    let hook_id = q.ident("postUpdateHook", &lean_name!("postUpdateHook"), nil());
+    let hook_ty = q.ident("PostUpdateHookDecl", &lean_name!("PostUpdateHookDecl"), {
         use lean_types::ListApi;
         use lean_types::init::prelude::{Preresolved, PreresolvedApi};
         lean_types::List::from_vec(vec![
-            Preresolved::decl(name("Lake.PostUpdateHookDecl"), lean_types::List::nil()),
-            Preresolved::namespace(name("Lake.PostUpdateHookDecl")),
+            Preresolved::decl(
+                lean_name!("Lake.PostUpdateHookDecl"),
+                lean_types::List::nil(),
+            ),
+            Preresolved::namespace(lean_name!("Lake.PostUpdateHookDecl")),
         ])
     });
-    let name_const = q.node(&name("Lake.DSL.nameConst"), vec![q.atom("__name__")]);
+    let name_const = q.node(&lean_name!("Lake.DSL.nameConst"), vec![q.atom("__name__")]);
     let basic_fun = q.node(
-        &name("Lean.Parser.Term.basicFun"),
+        &lean_name!("Lean.Parser.Term.basicFun"),
         vec![q.null(vec![pkg]), empty.clone(), q.atom("=>"), defn],
     );
     let fun = q.node(
-        &name("Lean.Parser.Term.fun"),
+        &lean_name!("Lean.Parser.Term.fun"),
         vec![q.atom("fun"), basic_fun],
     );
-    let val = struct_inst(&q, &[("pkg", name_const), ("fn", fun)]);
+    let val = struct_inst(&q, &[(name!("pkg"), name_const), (name!("fn"), fun)]);
     // `def postUpdateHook : PostUpdateHookDecl := … $[$wds?:whereDecls]?`: the declaration's
     // identifier is quoted, so its `declId` carries the quotation's info.
     let decl_id = q.node(
-        &name("Lean.Parser.Command.declId"),
+        &lean_name!("Lean.Parser.Command.declId"),
         vec![hook_id, empty.clone()],
     );
     let type_spec = q.node(
-        &name("Lean.Parser.Term.typeSpec"),
+        &lean_name!("Lean.Parser.Term.typeSpec"),
         vec![q.atom(":"), hook_ty],
     );
     let sig = q.node(
-        &name("Lean.Parser.Command.optDeclSig"),
+        &lean_name!("Lean.Parser.Command.optDeclSig"),
         vec![empty.clone(), q.null(vec![type_spec])],
     );
     let def = q.node(
-        &name("Lean.Parser.Command.definition"),
+        &lean_name!("Lean.Parser.Command.definition"),
         vec![
             q.atom("def"),
             decl_id,
@@ -476,7 +496,7 @@ fn expand_post_update_decl_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
         ],
     );
     let out = q.node(
-        &name("Lean.Parser.Command.declaration"),
+        &lean_name!("Lean.Parser.Command.declaration"),
         vec![modifiers(&q, &doc, Some(&all_attrs)), def],
     );
     macro_ok(out, state)

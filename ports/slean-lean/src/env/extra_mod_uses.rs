@@ -107,47 +107,9 @@ fn simple_state_local(ext: &Obj, env: &LeanEnvironment, default: Obj) -> Obj {
     )
 }
 
-/// The uses this module recorded so far (its local `extraModUses` state), `module exported meta`
-/// each, sorted: what spec 027 FR37's shadow compares between the two elaborators.
-#[cfg(feature = "elab-shadow")]
-pub(crate) fn local_uses(env: &LeanEnvironment) -> Vec<String> {
-    let ext = crate::lean_globals::lean::extra_mod_uses::EXTRA_MOD_USES
-        .get()
-        .clone();
-    let state = simple_state_local(&ext, env, EMPTY_SET.get().clone());
-    let set =
-        lean_types::lean::data::persistent_hash_set::PersistentHashSet::<Obj>::from_obj(state);
-    let mut out: Vec<String> = crate::data::data::persistent_hash_set::to_list(
-        &::lean_obj::retype(INST_BEQ_EXTRA_MOD_USE.get().clone()),
-        &::lean_obj::retype(
-            crate::lean_globals::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
-                .get()
-                .clone(),
-        ),
-        set,
-    )
-    .iter()
-    .map(|u| {
-        let u = ExtraModUse::cast_ref(u);
-        format!(
-            "{} {} {}",
-            slean_init::core_data::init::data::to_string::name::name_to_string(
-                u.module().clone(),
-                true
-            )
-            .as_str(),
-            u.is_exported(),
-            u.is_meta()
-        )
-    })
-    .collect();
-    out.sort();
-    out
-}
-
 use crate::core::rt::message::of_str as text;
 
-crate::static_name! {
+names! {
     EXTRA_MOD_USES_CLS = "extraModUses";
 }
 /// The states' `Inhabited` defaults (closed terms): `extraModUses`' empty `PHashSet`,
@@ -383,10 +345,10 @@ fn get_env_m(c: &[Obj]) -> Obj {
 fn modify_env_add_entry(c: &[Obj], ext: Obj, entry: Obj) -> Obj {
     let f = Closure::from_fn_with(vec![ext, entry], 1, |caps, args| {
         use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
-        let pext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(caps[0].clone());
+        let pext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(caps[0].take());
         let mode = pext.to_env_extension().async_mode().clone();
         let env = LeanEnvironment::from_obj(args.into_iter().next().expect("an environment"));
-        crate::env::environment::add_entry(pext, env, caps[1].clone(), &mode, Name::anonymous())
+        crate::env::environment::add_entry(pext, env, caps[1].take(), &mode, Name::anonymous())
             .into_obj()
     });
     Closure::cast_ref(MonadEnv::<Obj>::cast_ref(&c[I_ENV]).modify_env()).apply1(f.into_obj())
@@ -417,7 +379,7 @@ fn trace_then(c: &[Obj], then: Obj, msg: fn(&[Obj]) -> MessageData) -> Obj {
             EXTRA_MOD_USES_CLS.get().clone(),
             msg(&c[..c.len() - 1]),
         );
-        Dict::of(&c[I_MONAD]).bind_with(t, vec![then], |c, _| c[0].clone())
+        Dict::of(&c[I_MONAD]).bind_with(t, vec![then], |c, _| c[0].take())
     })
 }
 

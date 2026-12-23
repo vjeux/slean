@@ -5,28 +5,8 @@
 //! a theorem deleted or swapped with the next; blank lines; two imports swapped; the original text
 //! back).
 
+use slean_base::random::Random;
 use std::path::Path;
-
-/// splitmix64: the sessions' random draws, reproducible from their seed.
-pub(crate) struct Rng(pub(crate) u64);
-
-impl Rng {
-    pub(crate) fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        z ^ (z >> 31)
-    }
-
-    pub(crate) fn below(&mut self, n: usize) -> usize {
-        if n == 0 {
-            0
-        } else {
-            (self.next() % n as u64) as usize
-        }
-    }
-}
 
 /// FNV-1a, to give each file its own edits under one seed.
 fn fnv1a(b: &[u8]) -> u64 {
@@ -105,43 +85,6 @@ struct Block {
     last: usize,
 }
 
-/// The block-comment depth after `line`, from `depth` before it: `/-` opens a comment and `-/`
-/// closes one; outside comments, `--` ends the line and string literals are skipped.
-fn comment_depth(line: &str, mut depth: usize) -> usize {
-    let b = line.as_bytes();
-    let mut i = 0;
-    let mut in_str = false;
-    while i < b.len() {
-        if depth == 0 && in_str {
-            match b[i] {
-                b'\\' => i += 2,
-                b'"' => {
-                    in_str = false;
-                    i += 1
-                }
-                _ => i += 1,
-            }
-            continue;
-        }
-        let next = b.get(i + 1).copied();
-        if depth == 0 && b[i] == b'"' {
-            in_str = true;
-            i += 1;
-        } else if depth == 0 && b[i] == b'-' && next == Some(b'-') {
-            break;
-        } else if b[i] == b'/' && next == Some(b'-') {
-            depth += 1;
-            i += 2;
-        } else if depth > 0 && b[i] == b'-' && next == Some(b'/') {
-            depth -= 1;
-            i += 2;
-        } else {
-            i += 1;
-        }
-    }
-    depth
-}
-
 fn indent(line: &str) -> &str {
     &line[..line.len() - line.trim_start().len()]
 }
@@ -199,17 +142,15 @@ fn decl_name(after: &str) -> Option<String> {
 
 fn blocks(lines: &[&str]) -> Vec<Block> {
     // The lines starting a command.
+    let text = lines.join("\n");
     let mut starts = Vec::new();
-    let mut depth = 0;
-    for (i, l) in lines.iter().enumerate() {
-        if depth == 0
-            && !l.is_empty()
-            && !l.starts_with(char::is_whitespace)
-            && !l.starts_with("--")
-        {
-            starts.push(i);
+    let (mut line, mut read) = (0, 0);
+    for t in slean_base::lean_text::tokens(&text) {
+        line += text[read..t.start].matches('\n').count();
+        read = t.start;
+        if t.start == 0 || text[..t.start].ends_with('\n') {
+            starts.push(line);
         }
-        depth = comment_depth(l, depth);
     }
     let mut out: Vec<Block> = Vec::new();
     let mut group_start: Option<usize> = None;
@@ -271,7 +212,7 @@ fn blocks(lines: &[&str]) -> Vec<Block> {
     out
 }
 
-fn pick<'a, T>(v: &'a [T], rng: &mut Rng) -> Option<&'a T> {
+fn pick<'a, T>(v: &'a [T], rng: &mut Random) -> Option<&'a T> {
     (!v.is_empty()).then(|| &v[rng.below(v.len())])
 }
 
@@ -283,7 +224,7 @@ fn apply(
     original: &str,
     k: usize,
     target: Option<&str>,
-    rng: &mut Rng,
+    rng: &mut Random,
 ) -> Option<(String, String)> {
     let lines: Vec<&str> = text.split('\n').collect();
     let bs = blocks(&lines);
@@ -449,11 +390,11 @@ fn edit(
     k: usize,
     kinds: &[(EditKind, &'static str, u64)],
     target: Option<&str>,
-    rng: &mut Rng,
+    rng: &mut Random,
 ) -> (EditKind, String, String) {
     let total: u64 = kinds.iter().map(|(_, _, w)| w).sum();
     for _ in 0..32 {
-        let mut r = rng.next() % total.max(1);
+        let mut r = rng.below(total);
         let kind = kinds
             .iter()
             .find(|(_, _, w)| {
@@ -507,7 +448,7 @@ pub(crate) fn session(
     same_proof: usize,
     kinds: &[(EditKind, &'static str, u64)],
 ) -> Vec<(&'static str, String, String)> {
-    let mut rng = Rng(seed ^ fnv1a(rel.to_string_lossy().as_bytes()));
+    let mut rng = Random::new(seed ^ fnv1a(rel.to_string_lossy().as_bytes()));
     let mut texts: Vec<(&'static str, String, String)> = vec![(
         "original",
         "the original text".to_string(),
@@ -621,7 +562,7 @@ end Foo
     }
 
     fn edited(kind: EditKind, seed: u64) -> Option<String> {
-        let mut rng = Rng(seed);
+        let mut rng = Random::new(seed);
         apply(kind, FILE, FILE, 7, None, &mut rng).map(|(t, _)| t)
     }
 
@@ -691,7 +632,7 @@ end Foo
         assert!(edited(EditKind::Revert, 1).is_none());
         // `--same-proof`: a target keeps the edits in that proof.
         for seed in 0..8 {
-            let mut rng = Rng(seed);
+            let mut rng = Random::new(seed);
             let (t, _) =
                 apply(EditKind::ProofNoop, FILE, FILE, 7, Some("three"), &mut rng).unwrap();
             assert!(t.contains(":= by\n  skip\n  trivial\n"), "{t}");
@@ -702,7 +643,7 @@ end Foo
     #[test]
     fn edit_replay_sessions_are_reproducible() {
         let session = |seed: u64| {
-            let mut rng = Rng(seed);
+            let mut rng = Random::new(seed);
             let mut text = FILE.to_string();
             let mut kinds = Vec::new();
             for k in 1..=200 {
@@ -719,13 +660,12 @@ end Foo
         }
     }
 
-    /// spec 031 FR97: comments nest, `--` ends a line outside them, strings hide both.
+    /// spec 031 FR97: what starts in the first column is a command, but not in a comment or in a string.
     #[test]
-    fn comment_depth_follows_lean() {
-        assert_eq!(comment_depth("/- a /- b -/", 0), 1);
-        assert_eq!(comment_depth("-/", 1), 0);
-        assert_eq!(comment_depth("x -- /- not a comment", 0), 0);
-        assert_eq!(comment_depth("\"/-\" x", 0), 0);
-        assert_eq!(comment_depth("/-- doc -/ theorem x", 0), 0);
+    fn commands_start_outside_comments_and_strings() {
+        let text = "/- a\ndef no := 0\n/- b -/\n-/\n-- /-\n/-- doc\nof x -/\ntheorem x : '\"' = '\"' := rfl\ndef s := \"\n/-\"\ndef t := s";
+        let lines: Vec<&str> = text.split('\n').collect();
+        let heads: Vec<_> = blocks(&lines).iter().map(|b| (b.start, b.head)).collect();
+        assert_eq!(heads, [(5, 7), (8, 8), (10, 10)]);
     }
 }

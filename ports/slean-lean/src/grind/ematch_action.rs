@@ -31,10 +31,10 @@ use std::collections::HashMap;
 /// `EMatch.InstanceMap`: the instantiated theorems by their instances' unique ids.
 type InstanceMap = LeanHashMap<Name, EMatchTheorem>;
 
-crate::name! {
-    K_INSTANTIATE = "Lean.Parser.Tactic.Grind.instantiate",
-    K_THM = "Lean.Parser.Tactic.Grind.thm",
-    K_NULL = "null",
+names! {
+    K_INSTANTIATE = "Lean.Parser.Tactic.Grind.instantiate";
+    K_THM = "Lean.Parser.Tactic.Grind.thm";
+    K_NULL = "null";
 }
 
 fn grind_meta<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
@@ -379,18 +379,18 @@ pub fn instantiate_prime(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> R
     })?;
     let (progress, map) = (r.fst().get(), r.snd().clone());
     if !progress {
-        return call(m, &kna, goal);
+        return call(m, kna, goal);
     }
     if saved.is_none() {
         // Not tracing: drop the pre-round `goal` before invoking `kp` so `goal2` stays exclusive.
         drop(goal);
-        let r = call(m, &kp, goal2)?;
+        let r = call(m, kp, goal2)?;
         return match r.view() {
             ActionResultView::Closed { .. } => Ok(ActionResult::closed(List::nil())),
             _ => Ok(r),
         };
     }
-    let r = call(m, &kp, goal2)?;
+    let r = call(m, kp, goal2)?;
     let ActionResultView::Closed { seq } = r.view() else {
         return Ok(r);
     };
@@ -427,9 +427,9 @@ pub fn instantiate(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<Act
     instantiate_prime(m, goal, kna, k)
 }
 
-fn call(m: &mut GrindM<'_>, k: &Obj, goal: Goal) -> Res<ActionResult> {
-    let r = Closure::cast_ref(k)
-        .call(m, vec![goal.into_obj()])
+fn call(m: &mut GrindM<'_>, k: Obj, goal: Goal) -> Res<ActionResult> {
+    let r = Closure::from_obj(k)
+        .into_call(m, vec![goal.into_obj()])
         .map_err(Exception::from_obj)?;
     Ok(ActionResult::from_obj(r))
 }

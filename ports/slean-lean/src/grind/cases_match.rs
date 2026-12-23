@@ -10,7 +10,6 @@ use crate::grind::handles::Res;
 use crate::grind::meta_calls::get_level;
 use crate::grind::meta_calls::{infer_type, is_def_eq};
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
@@ -21,13 +20,13 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
 
-name! {
-    EQ = "Eq",
-    HEQ = "HEq",
-    EQ_REFL = "Eq.refl",
-    HEQ_REFL = "HEq.refl",
-    FALSE = "False",
-    H = "h",
+names! {
+    EQ = "Eq";
+    HEQ = "HEq";
+    EQ_REFL = "Eq.refl";
+    HEQ_REFL = "HEq.refl";
+    FALSE = "False";
+    pub(crate) H = "h";
 }
 
 /// `isMatchCondCandidate e`: a `∀`-chain of closed-left-hand-side equations (or binders the
@@ -251,8 +250,8 @@ pub fn update_tags(m: &mut MetaM<'_>, mvar_id: MVarId, mvars: &LArray<Expr>) -> 
     Ok(())
 }
 
-crate::name! {
-    CM_TACTIC = "grind.casesMatch",
+names! {
+    CM_TACTIC = "grind.casesMatch";
 }
 
 /// `casesMatch mvarId e`: case analysis on the `match` application `e` through its splitter, the

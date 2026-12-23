@@ -79,7 +79,7 @@ pub(crate) fn missing(root: &Path) -> Option<String> {
 }
 
 /// Lean's own sources at `target/lean4`: there already, or linked to the oracle's checkout.
-fn lean_sources(root: &Path) -> Result<(), String> {
+pub(crate) fn lean_sources(root: &Path) -> Result<(), String> {
     let at = root.join("target/lean4");
     if at.join("tests/elab").is_dir() {
         return Ok(());
@@ -505,6 +505,8 @@ mod tests {
             // `Lean.findSysroot`
             "ports/slean-lean/src/data/util/path.rs",
             "xtask/src/tcb.rs",
+            // which refuses it in slean's own code outside one file
+            "xtask/src/one_answer.rs",
             // `stock_option`, which asks on its next lines
             "xtask/src/util.rs",
         ];

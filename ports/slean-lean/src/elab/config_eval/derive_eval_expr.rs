@@ -11,6 +11,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 
 type R<T> = Result<T, Exception>;
 
@@ -65,7 +66,7 @@ pub mod entries {
     ) -> R<Obj> {
         let f = |m: &mut MetaM<'_>, s: LString, xs: Vec<Expr>| -> R<Obj> {
             lean_obj::closure::Closure::from_obj(eval_expr_impl.clone())
-                .call(
+                .into_call(
                     m,
                     vec![s.into_obj(), lean_obj::LArray::from_vec(xs).into_obj()],
                 )
@@ -201,10 +202,9 @@ fn ns(parts: &[&str]) -> Preresolved {
     Preresolved::namespace(nm(parts))
 }
 
-/// A quotation identifier written `raw` (dotted) with its preresolved names.
-fn qid(q: &Quot, raw: &str, pre: Vec<Preresolved>) -> Syntax {
-    let parts: Vec<&str> = raw.split('.').collect();
-    q.ident_pre(raw, nm(&parts), pre)
+/// A quotation identifier with its preresolved names.
+fn qid(q: &Quot, id: NameLit, pre: Vec<Preresolved>) -> Syntax {
+    q.ident_pre(id.text(), crate::data::names::of(id), pre)
 }
 
 fn app(q: &Quot, f: Syntax, args: Vec<Syntax>) -> Syntax {
@@ -224,7 +224,7 @@ fn explicit(q: &Quot, x: Syntax) -> Syntax {
 fn eval_expr_ident(q: &Quot) -> Syntax {
     qid(
         q,
-        "EvalExpr",
+        name!("EvalExpr"),
         vec![
             decl(&["Lean", "Elab", "ConfigEval", "EvalExpr"]),
             ns(&["Lean", "Elab", "ConfigEval", "EvalExpr"]),
@@ -298,13 +298,13 @@ fn instance_cmd(
     let fields = q.node(
         tk("structInstFields"),
         vec![q.null(vec![
-            struct_inst_field(q, qid(q, "evalExpr", eval_expr_lval_pre), eval_expr),
+            struct_inst_field(q, qid(q, name!("evalExpr"), eval_expr_lval_pre), eval_expr),
             q.null(vec![]),
             struct_inst_field(
                 q,
                 qid(
                     q,
-                    "expectedType?",
+                    name!("expectedType?"),
                     vec![decl(&[
                         "Lean",
                         "Elab",
@@ -344,7 +344,7 @@ fn instance_cmd(
 fn some_paren(q: &Quot, inner: Syntax) -> Syntax {
     app(
         q,
-        qid(q, "some", vec![decl(&["Option", "some"])]),
+        qid(q, name!("some"), vec![decl(&["Option", "some"])]),
         vec![q.paren(OPENS, inner)],
     )
 }
@@ -470,7 +470,7 @@ fn meta_eval_instance_cmd(
                 &q,
                 qid(
                     &q,
-                    "evalMetaEval",
+                    name!("evalMetaEval"),
                     vec![decl(&["Lean", "Elab", "ConfigEval", "evalMetaEval"])],
                 ),
                 vec![
@@ -485,7 +485,7 @@ fn meta_eval_instance_cmd(
         &q,
         app(
             &q,
-            qid(&q, "mkConst", vec![decl(&["Lean", "mkConst"])]),
+            qid(&q, name!("mkConst"), vec![decl(&["Lean", "mkConst"])]),
             vec![explicit(&q, quote_name(&type_name))],
         ),
     );
@@ -636,7 +636,7 @@ fn eval_expr_cmds(
         let ctor_ident = Syntax::from_obj(
             slean_init::core_data::init::meta::defs::mk_c_ident(ctor_name.clone()).into_obj(),
         );
-        let pure_ident = || qid(&q, "pure", vec![decl(&["Pure", "pure"])]);
+        let pure_ident = || qid(&q, name!("pure"), vec![decl(&["Pure", "pure"])]);
         let mut val = app(
             &q,
             pure_ident(),
@@ -655,7 +655,7 @@ fn eval_expr_cmds(
             let getter = q.node(
                 nm(&["term__[_]_!"]),
                 vec![
-                    qid(&q, "args", vec![]),
+                    qid(&q, name!("args"), vec![]),
                     q.node(nm(&["group"]), vec![]),
                     q.atom("["),
                     quote_nat(&Nat::from_u64(idx as u64)),
@@ -669,7 +669,7 @@ fn eval_expr_cmds(
             } else {
                 qid(
                     &q,
-                    "EvalExpr.evalExpr",
+                    name!("EvalExpr.evalExpr"),
                     vec![decl(&[
                         "Lean",
                         "Elab",
@@ -703,24 +703,24 @@ fn eval_expr_cmds(
         let cond = q.node(
             nm(&["term_==_"]),
             vec![
-                qid(&q, "args.size", vec![]),
+                qid(&q, name!("args.size"), vec![]),
                 q.atom("=="),
                 quote_nat(&Nat::from_u64(xs.len() as u64)),
             ],
         );
         let guard = app(
             &q,
-            qid(&q, "guard", vec![decl(&["guard"])]),
+            qid(&q, name!("guard"), vec![decl(&["guard"])]),
             vec![q.paren(OPENS, cond)],
         );
         let val = q.node(nm(&["term_*>_"]), vec![guard, q.atom("*>"), val]);
         expr_cases.push((ctor_s, val));
     }
     let q = crate::elab::syntax::term_quot(t);
-    let discr = qid(&q, "ctor", vec![]);
+    let discr = qid(&q, name!("ctor"), vec![]);
     let on_fail = qid(
         &q,
-        "throwUnsupportedExpr",
+        name!("throwUnsupportedExpr"),
         vec![decl(&[
             "Lean",
             "Elab",
@@ -745,7 +745,7 @@ fn eval_expr_cmds(
                         vec![
                             qid(
                                 &q,
-                                "Expr",
+                                name!("Expr"),
                                 vec![decl(&["Lean", "Expr"]), ns(&["Lean", "Expr"])],
                             ),
                             q.atom("→"),
@@ -753,7 +753,7 @@ fn eval_expr_cmds(
                                 &q,
                                 qid(
                                     &q,
-                                    "MetaM",
+                                    name!("MetaM"),
                                     vec![
                                         decl(&["Lean", "Meta", "MetaM"]),
                                         ns(&["Lean", "Meta", "MetaM"]),
@@ -775,7 +775,7 @@ fn eval_expr_cmds(
                 &q,
                 qid(
                     &q,
-                    "withSimpleEvalExpr",
+                    name!("withSimpleEvalExpr"),
                     vec![
                         decl(&[
                             "Lean",
@@ -802,7 +802,10 @@ fn eval_expr_cmds(
                             q.node(
                                 tk("basicFun"),
                                 vec![
-                                    q.null(vec![qid(&q, "ctor", vec![]), qid(&q, "args", vec![])]),
+                                    q.null(vec![
+                                        qid(&q, name!("ctor"), vec![]),
+                                        qid(&q, name!("args"), vec![]),
+                                    ]),
                                     q.null(vec![]),
                                     q.atom("=>"),
                                     expr_matcher,
@@ -863,7 +866,7 @@ fn eval_expr_cmds(
             &q,
             qid(
                 &q,
-                "Expr.const",
+                name!("Expr.const"),
                 vec![
                     decl(&["Lean", "Expr", "const"]),
                     ns(&["Lean", "Expr", "const"]),

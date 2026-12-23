@@ -1,6 +1,6 @@
 //! Links the `slean` binary. When `SLEAN_INTERNAL_LINK_ARGS` names the link arguments file `cargo
 //! xtask slean` writes (the pure-Rust link flags, the no-op initializers, the gate profile's traps,
-//! Windows' symbol table), it links those; without it, the default version links the whole
+//! Windows' symbol table), it links those; without it, cargo links the whole
 //! pure-Rust binary by itself (spec 002 FR28/FR29: `cargo build --release -p slean-cli`), with no
 //! compiled Lean code at all.
 
@@ -55,19 +55,15 @@ fn main() {
     println!("cargo::rustc-cfg=slean_linked");
 }
 
-/// spec 002 FR28/FR29: with no link arguments from `xtask slean`, the default Lean version links
-/// the whole pure-Rust binary by itself (`cargo build --release -p slean-cli --features
-/// slean-runtime`): no compiled Lean
+/// spec 002 FR28/FR29: with no link arguments from `xtask slean`, cargo links the whole pure-Rust
+/// binary by itself (`cargo build --release -p slean-cli --features slean-runtime`): no compiled Lean
 /// code at all, the system libraries, the executable's symbols exported (found by `dlsym`, spec
 /// 002 FR22), and on Linux the initializers pure Rust needs none of PROVIDEd as a no-op
-/// (`slean_noop_module_initializer`, ports/slean-init/gen/noop-initializers.txt). A non-default
-/// version still links its version's unported modules, and Windows its symbol table, both
-/// through `xtask slean`.
+/// (`slean_noop_module_initializer`, ports/slean-init/gen/noop-initializers.txt). Windows links its
+/// symbol table, through `xtask slean`.
 fn pure_rust_link() {
-    println!("cargo::rerun-if-env-changed=DEP_SLEAN_VERSION_LEAN_MINOR");
-    let minor = std::env::var("DEP_SLEAN_VERSION_LEAN_MINOR").unwrap_or_else(|_| "36".into());
     // slean-rt is the runtime (`--features slean-runtime`, which `xtask slean` builds with).
-    if minor != "36" || std::env::var_os("CARGO_FEATURE_SLEAN_RUNTIME").is_none() {
+    if std::env::var_os("CARGO_FEATURE_SLEAN_RUNTIME").is_none() {
         return;
     }
     let args: &[&str] = match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {

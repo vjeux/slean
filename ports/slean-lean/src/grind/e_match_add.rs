@@ -12,7 +12,6 @@ use crate::grind::handles::{Res, config, core, meta, sym};
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::expr_match::safe::{app_of, spine};
-use crate::name;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -25,10 +24,10 @@ use lean_types::monad::{EMatchM, GoalM, MetaM};
 use lean_types::prelude::*;
 use slean_rt::containers::hash_map::HashMapExt;
 
-name! {
-    EQ = "Eq",
-    EQ_MATCH = "Lean.Grind.EqMatch",
-    GRIND_INST = "_grind_inst",
+names! {
+    EQ = "Eq";
+    EQ_MATCH = "Lean.Grind.EqMatch";
+    GRIND_INST = "_grind_inst";
 }
 
 fn goal<'b, 'a>(m: &'b mut EMatchM<'a>) -> &'b mut GoalM<'a> {
@@ -390,17 +389,11 @@ pub fn assign_unassigned_level_mvars(
             candidates.push((c.clone(), consts));
         }
     }
-    candidates.sort_by(|(c1, cs1), (c2, cs2)| {
+    slean_base::sort::qsort(&mut candidates, |(c1, cs1), (c2, cs2)| {
         if cs1.len() == cs2.len() {
-            if slean_leanobj::expr_lt::quick_lt(c1, c2) {
-                std::cmp::Ordering::Less
-            } else if slean_leanobj::expr_lt::quick_lt(c2, c1) {
-                std::cmp::Ordering::Greater
-            } else {
-                std::cmp::Ordering::Equal
-            }
+            slean_leanobj::expr_lt::quick_lt(c1, c2)
         } else {
-            cs1.len().cmp(&cs2.len())
+            cs1.len() < cs2.len()
         }
     });
     let mut out: Vec<lean_types::Prod<Expr, Expr>> = Vec::new();

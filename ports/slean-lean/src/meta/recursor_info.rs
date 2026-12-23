@@ -13,7 +13,7 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::Nat;
 use lean_types::lean::meta::recursor_info::{RecursorInfo, RecursorUnivLevelPos};
-use slean_leanobj::fx::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 
 type R<T> = MetaResult<T>;
 
@@ -525,7 +525,7 @@ pub fn get_major_pos_q(env: Environment, decl_name: Name) -> Option<Nat> {
     .cloned()
 }
 
-crate::static_name! {
+names! {
     K_ATTR_RECURSOR = "Lean.Parser.Attr.recursor";
 }
 

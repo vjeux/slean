@@ -49,12 +49,13 @@ impl Dict {
         self.pure.apply2(Obj::boxed(0), a)
     }
 
-    /// `x >>= f`: `f` gets `caps` (the continuation's Lean values) borrowed and the result.
+    /// `x >>= f`: `f` gets `caps` (the continuation's Lean values), to take or to look at, and the
+    /// result.
     pub fn bind_with(
         &self,
         x: Obj,
         caps: Vec<Obj>,
-        f: impl Fn(&[Obj], Obj) -> Obj + Send + Sync + 'static,
+        f: impl Fn(&mut [Obj], Obj) -> Obj + Send + Sync + 'static,
     ) -> Obj {
         // (a closure holds a limited number of objects: more go in one array)
         let k = if caps.len() < Closure::MAX {
@@ -62,7 +63,8 @@ impl Dict {
         } else {
             let caps = vec![LArray::from_vec(caps).into_obj()];
             Closure::from_fn_with(caps, 1, move |c, mut args| {
-                f(LArray::<Obj>::cast_ref(&c[0]).as_slice(), args.remove(0))
+                let mut held = LArray::<Obj>::from_obj(c[0].take());
+                f(held.make_mut().as_mut_slice(), args.remove(0))
             })
         };
         self.bind
@@ -87,10 +89,10 @@ impl Dict {
         all.extend(caps);
         self.bind_with(x, all, move |c, acc| {
             Dict::of(&c[0]).fold_with(
-                LArray::<Obj>::from_obj(c[1].clone()),
+                LArray::<Obj>::from_obj(c[1].take()),
                 i + 1,
                 acc,
-                c[2..].to_vec(),
+                c[2..].iter_mut().map(Obj::take).collect(),
                 step,
             )
         })

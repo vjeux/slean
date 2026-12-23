@@ -2,7 +2,8 @@
 //! (`NameMap α := Std.TreeMap Name α Name.quickCmp`, `NameSet`).
 
 use lean_obj::{LString, Nat, Value};
-use lean_types::init::prelude::{Name, NameView};
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{FVarId, FVarIdApi as _, MVarId, MVarIdApi as _};
 use std::cmp::Ordering;
 
 /// `Name.quickCmpAux`: component by component from the last one; anonymous first, numbers
@@ -70,6 +71,18 @@ pub fn quick_cmp(a: &Name, b: &Name) -> Ordering {
     }
 }
 
+/// `FVarIdSet`'s and `FVarIdMap`'s order: `Name.quickCmp` of the names.
+#[inline]
+pub fn fvar_cmp(a: &FVarId, b: &FVarId) -> Ordering {
+    quick_cmp(a.name(), b.name())
+}
+
+/// `MVarIdSet`'s and `MVarIdMap`'s, the same.
+#[inline]
+pub fn mvar_cmp(a: &MVarId, b: &MVarId) -> Ordering {
+    quick_cmp(a.name(), b.name())
+}
+
 /// `Name.quickCmp key k2` for a lookup whose key's hash `hk` is read once ([`hash_of`]): the
 /// same order as [`quick_cmp`], with one hash read per comparison instead of two.
 #[inline]
@@ -80,22 +93,5 @@ pub fn quick_cmp_hashed(key: &Name, hk: u64, k2: &lean_obj::Obj) -> Ordering {
     match hk.cmp(&hash_of(k2)) {
         Ordering::Equal => quick_cmp_aux(key, Name::cast_ref(k2)),
         o => o,
-    }
-}
-
-/// `Name.cmp`: lexicographic from the first component; anonymous first, numbers before strings.
-pub fn cmp(a: &Name, b: &Name) -> Ordering {
-    match (a.view(), b.view()) {
-        (NameView::Anonymous, NameView::Anonymous) => Ordering::Equal,
-        (NameView::Anonymous, _) => Ordering::Less,
-        (_, NameView::Anonymous) => Ordering::Greater,
-        (NameView::Num { pre: p1, i: i1 }, NameView::Num { pre: p2, i: i2 }) => {
-            cmp(p1, p2).then_with(|| i1.cmp(i2))
-        }
-        (NameView::Num { .. }, NameView::Str { .. }) => Ordering::Less,
-        (NameView::Str { .. }, NameView::Num { .. }) => Ordering::Greater,
-        (NameView::Str { pre: p1, str: s1 }, NameView::Str { pre: p2, str: s2 }) => {
-            cmp(p1, p2).then_with(|| s1.as_str().cmp(s2.as_str()))
-        }
     }
 }

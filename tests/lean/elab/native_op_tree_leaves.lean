@@ -1,7 +1,7 @@
 import Lean
 
 /-!
-spec 027 FR28: `binop%`, `unop%` and `binrel%` are elaborated natively as `Lean.Elab.Term.Op` does.
+spec 023 FR114: operator trees (`binop%`, `unop%` and `binrel%`), as `Lean.Elab.Term.Op` elaborates them.
 `toTree` elaborates every leaf, a hole too, without an expected type. Where two leaves' types have no
 coercion either way (`analyze`'s `hasUncomparable`), each operator is applied as it stands. An
 operator whose class has no instance at the maximal type (`hasHomogeneousInstance`) is applied to its

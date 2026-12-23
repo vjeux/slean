@@ -38,10 +38,20 @@ pub fn get_pos(m: &DelabM<'_>) -> Nat {
 
 /// The delaborator keys and node kinds this module names (closed terms in compiled Lean).
 mod kinds {
-    crate::static_name! {
-        BVAR = "bvar"; FVAR = "fvar"; MVAR = "mvar"; SORT = "sort"; APP = "app"; LAM = "lam";
-        FORALL_E = "forallE"; LET_E = "letE"; LIT = "lit"; MDATA = "mdata"; PROJ = "proj";
-        DELAB = "Delab"; OMISSION = "Lean.Parser.Term.omission";
+    names! {
+        pub BVAR = "bvar";
+        pub FVAR = "fvar";
+        pub MVAR = "mvar";
+        pub SORT = "sort";
+        pub APP = "app";
+        pub LAM = "lam";
+        pub FORALL_E = "forallE";
+        pub LET_E = "letE";
+        pub LIT = "lit";
+        pub MDATA = "mdata";
+        pub PROJ = "proj";
+        pub DELAB = "Delab";
+        pub OMISSION = "Lean.Parser.Term.omission";
     }
 }
 
@@ -420,7 +430,7 @@ pub mod entries3 {
 
     fn run(m: &mut DelabM<'_>, d: Obj) -> Result<TSyntax, Exception> {
         lean_obj::closure::Closure::from_obj(d)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map(TSyntax::from_obj)
             .map_err(Exception::from_obj)
     }
@@ -651,7 +661,7 @@ fn first_m(m: &mut DelabM<'_>, ds: &[Obj]) -> R<TSyntax> {
             m,
             |m| {
                 lean_obj::closure::Closure::from_obj(d.clone())
-                    .call(m, Vec::new())
+                    .into_call(m, Vec::new())
                     .map(TSyntax::from_obj)
                     .map_err(Exception::from_obj)
             },
@@ -866,10 +876,10 @@ fn body_uses_suggestion(
     suggestion: &Name,
 ) -> bool {
     let caps = vec![l.clone().into_obj(), suggestion.clone().into_obj()];
-    let p = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, args| {
-        let l2 = lean_types::lean::local_context::LocalContext::from_obj(c[0].clone());
-        let s2 = Name::from_obj(c[1].clone());
-        let e = Expr::from_obj(args[0].clone());
+    let p = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, mut args| {
+        let l2 = lean_types::lean::local_context::LocalContext::from_obj(c[0].take());
+        let s2 = Name::from_obj(c[1].take());
+        let e = Expr::from_obj(args[0].take());
         let hit = matches!(e.view(), ExprView::Fvar { .. })
             && match crate::data::vocab::local_context::find_fvar_q(l2, &e).get() {
                 Some(d) => crate::data::vocab::local_context::user_name(d) == s2,
@@ -895,7 +905,7 @@ pub fn mk_annotated_ident(m: &mut DelabM<'_>, n: Name, e: Expr) -> R<TSyntax> {
 
 fn run_closure(m: &mut DelabM<'_>, x: &Obj) -> R<Obj> {
     lean_obj::closure::Closure::from_obj(x.clone())
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map_err(Exception::from_obj)
 }
 
@@ -975,13 +985,13 @@ pub mod entries5 {
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.getPPOption", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn get_pp_option(m: &mut DelabM<'_>, opt: Obj) -> R<Obj> {
         let opts = get_options_at_curr_pos(m)?;
-        Ok(lean_obj::closure::Closure::from_obj(opt).apply1(opts.into_obj()))
+        Ok(lean_obj::closure::Closure::from_obj(opt).into_apply1(opts.into_obj()))
     }
     /// `whenPPOption`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.whenPPOption", boxed)]
     pub fn when_pp_option(m: &mut DelabM<'_>, opt: Obj, d: Obj) -> R<TSyntax> {
         let opts = get_options_at_curr_pos(m)?;
-        let b = lean_obj::closure::Closure::from_obj(opt).apply1(opts.into_obj());
+        let b = lean_obj::closure::Closure::from_obj(opt).into_apply1(opts.into_obj());
         if b.unbox().unwrap_or(0) != 0 {
             run_closure(m, &d).map(TSyntax::from_obj)
         } else {
@@ -992,7 +1002,7 @@ pub mod entries5 {
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.whenNotPPOption", boxed)]
     pub fn when_not_pp_option(m: &mut DelabM<'_>, opt: Obj, d: Obj) -> R<TSyntax> {
         let opts = get_options_at_curr_pos(m)?;
-        let b = lean_obj::closure::Closure::from_obj(opt).apply1(opts.into_obj());
+        let b = lean_obj::closure::Closure::from_obj(opt).into_apply1(opts.into_obj());
         if b.unbox().unwrap_or(0) != 0 {
             failure(m)
         } else {
@@ -1550,7 +1560,7 @@ pub mod entries8 {
             |m| run_closure(m, &d1),
             |m| {
                 lean_obj::closure::Closure::from_obj(d2)
-                    .call(m, vec![Obj::boxed(0)])
+                    .into_call(m, vec![Obj::boxed(0)])
                     .map_err(Exception::from_obj)
             },
         )
@@ -1570,7 +1580,7 @@ pub mod entries8 {
     ) -> R<Obj> {
         super::with_binding_body_unused_name(m, preserve_name, avoid, |m, stx| {
             lean_obj::closure::Closure::from_obj(d)
-                .call(m, vec![stx.into_obj()])
+                .into_call(m, vec![stx.into_obj()])
                 .map_err(Exception::from_obj)
         })
     }

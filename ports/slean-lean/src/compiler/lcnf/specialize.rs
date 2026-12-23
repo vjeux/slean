@@ -30,7 +30,7 @@ use lean_types::lean::message::MessageData;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_rt::containers::hash_map::HashMapExt;
 
 type Res<T> = Result<T, Exception>;
@@ -55,7 +55,7 @@ fn add_trace(m: &mut CompilerM<'_>, c: &Name, msg: MessageData) -> Res<()> {
 fn inst_msg<T: Value>(inst: &lean_types::lean::message::ToMessageData<T>, x: &T) -> MessageData {
     use lean_types::lean::message::ToMessageDataApi;
     let f = Closure::from_obj(inst.to_message_data().clone());
-    MessageData::from_obj(f.apply(vec![x.as_obj().clone()]))
+    MessageData::from_obj(f.into_apply(vec![x.as_obj().clone()]))
 }
 
 /// `toMessageData (paramsInfo : Array SpecParamInfo)` (`toMessageData as.toList`).
@@ -1011,7 +1011,7 @@ pub fn monad_scope_with_scope(
 ) -> lean_obj::Obj {
     use lean_obj::closure::Closure;
     let c = ctx.ctor().expect("Specialize.Context");
-    let scope = Closure::cast_ref(&f).apply(vec![c.field(0).clone()]);
+    let scope = Closure::from_obj(f).into_apply(vec![c.field(0).clone()]);
     let ctx2 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -1023,7 +1023,7 @@ pub fn monad_scope_with_scope(
         0,
     )
     .finish();
-    Closure::cast_ref(&x).apply(vec![
+    Closure::from_obj(x).into_apply(vec![
         ctx2,
         st.clone(),
         cctx.clone(),

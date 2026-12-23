@@ -11,7 +11,7 @@ pub fn list_flat_map_tr_go(f: Obj, xs: List<Obj>, acc: LArray<Obj>) -> List<Obj>
     let f = Closure::from_obj(f);
     let mut acc = acc;
     for x in xs.iter() {
-        let ys = List::<Obj>::from_obj(f.apply1(x.clone()));
+        let ys = List::<Obj>::from_obj(f.clone().into_apply1(x.clone()));
         for y in ys.iter() {
             acc = acc.push(y.clone());
         }

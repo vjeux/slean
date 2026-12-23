@@ -8,7 +8,7 @@ use lean_obj::closure::Closure;
 use lean_types::init::prelude::BitVec;
 use slean_init::arith::init::data::bit_vec::{basic as bv, basic_aux as bva};
 
-crate::static_name! {
+names! {
     N_BITVEC = "BitVec";
     N_NEG = "Neg.neg";
     N_COMPLEMENT = "Complement.complement";
@@ -16,11 +16,11 @@ crate::static_name! {
     N_HAND = "HAnd.hAnd";
     N_HOR = "HOr.hOr";
     N_HXOR = "HXor.hXor";
-    N_HADD = "HAdd.hAdd";
-    N_HMUL = "HMul.hMul";
-    N_HSUB = "HSub.hSub";
-    N_HDIV = "HDiv.hDiv";
-    N_HMOD = "HMod.hMod";
+    pub(crate) N_HADD = "HAdd.hAdd";
+    pub(crate) N_HMUL = "HMul.hMul";
+    pub(crate) N_HSUB = "HSub.hSub";
+    pub(crate) N_HDIV = "HDiv.hDiv";
+    pub(crate) N_HMOD = "HMod.hMod";
     N_UMOD = "BitVec.umod";
     N_UDIV = "BitVec.udiv";
     N_SMT_UDIV = "BitVec.smtUDiv";
@@ -49,11 +49,11 @@ crate::static_name! {
     N_OF_NAT_BV = "BitVec.ofNat";
     N_EQ = "Eq";
     N_NE = "Ne";
-    N_BEQ = "BEq.beq";
-    N_BNE = "bne";
-    N_LT = "LT.lt";
+    pub(crate) N_BEQ = "BEq.beq";
+    pub(crate) N_BNE = "bne";
+    pub(crate) N_LT = "LT.lt";
     N_LE = "LE.le";
-    N_GT = "GT.gt";
+    pub(crate) N_GT = "GT.gt";
     N_GE = "GE.ge";
     N_ULT = "BitVec.ult";
     N_ULE = "BitVec.ule";
@@ -103,7 +103,7 @@ fn to_expr_prime(m: &mut SimpM<'_>, n: &Nat, a: &BitVec) -> R<Expr> {
         let inst = crate::data::vocab::to_expr::instances::inst_to_expr_bit_vec(n.clone());
         let f = inst.to_expr().clone();
         Ok(Expr::from_obj(
-            Closure::from_obj(f).apply1(a.clone().into_obj()),
+            Closure::from_obj(f).into_apply1(a.clone().into_obj()),
         ))
     } else {
         let ty = Expr::app(
@@ -1146,7 +1146,7 @@ pub mod exports {
         let inst = crate::data::vocab::to_expr::instances::inst_to_expr_fin(size);
         let f = inst.to_expr().clone();
         Ok(TransformStep::done(Expr::from_obj(
-            Closure::from_obj(f).apply1(v.into_obj()),
+            Closure::from_obj(f).into_apply1(v.into_obj()),
         )))
     }
     #[lean_obj::builtin_simproc(

@@ -5,7 +5,7 @@ use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
-use slean_leanobj::fx::FxHashSet as HashSet;
+use slean_base::hash::table::FxHashSet as HashSet;
 use slean_rt::containers::TreeMapExt;
 use slean_rt::containers::name::quick_cmp;
 
@@ -137,7 +137,7 @@ pub fn num_apps(
             }
             acc
         });
-    crate::data::util::misc::lean_qsort(&mut result, &mut |a, b| {
+    slean_base::sort::qsort(&mut result, |a, b| {
         use lean_types::ProdApi as _;
         a.snd() > b.snd()
     });

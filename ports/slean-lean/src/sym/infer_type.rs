@@ -4,8 +4,6 @@
 //!
 //! Safe code over lean-types handles and lean-containers;
 //! its C entries are generated (by its `#[lean_export]` attributes).
-
-use crate::name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
@@ -14,8 +12,8 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-name! {
-    EQ_REFL = "Eq.refl",
+names! {
+    EQ_REFL = "Eq.refl";
 }
 
 /// `withReader (fun c => { c with cacheInferType := false }) x`.

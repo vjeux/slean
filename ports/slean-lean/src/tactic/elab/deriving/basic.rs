@@ -83,7 +83,7 @@ lean_obj::global! {
 /// spec 011 FR32: per class (by its name's number, `name_number`), the module whose initializers registered each of
 /// its handlers, in registration order (the handler list holds them newest first); `None` for a
 /// builtin one.
-type HandlerTags = rustc_hash::FxHashMap<u64, Vec<Option<u64>>>;
+type HandlerTags = slean_base::hash::table::FxHashMap<u64, Vec<Option<u64>>>;
 
 static HANDLER_TAGS: crate::sync::Mutex<Option<HandlerTags>> = crate::sync::Mutex::new(None);
 
@@ -1630,10 +1630,7 @@ fn deriving_cls_name() -> Name {
 
 /// `(s.replace pat rep).trimAscii`.
 fn replace_trim(s: &lean_obj::LString, pat: &str, rep: &str) -> String {
-    s.as_str()
-        .replace(pat, rep)
-        .trim_matches(|c: char| c.is_ascii_whitespace())
-        .to_string()
+    slean_base::chars::trim_ascii(&s.as_str().replace(pat, rep)).to_string()
 }
 
 /// `withDeclNameForAuxNaming name x` at `TermElabM`: `x` with the declaration-name generator's

@@ -53,8 +53,8 @@ lean_obj::import! {
         "l_Lean_Meta_Grind_BVDecide_setCaches"(caches, g..10);
 }
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
+names! {
+    META_TACTIC_BV = "Meta.Tactic.bv";
 }
 
 /// `passPipeline`: the fixpoint passes the configuration enables.
@@ -186,7 +186,7 @@ pub fn entry_run_pipeline(m: &mut PreProcessM<'_>) -> Res<bool> {
 pub fn entry_with_caches(m: &mut PreProcessM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
     with_caches(m, |m| {
         <lean_obj::closure::Closure as lean_obj::Value>::from_obj(x)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     })
 }

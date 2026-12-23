@@ -7,7 +7,6 @@
 //! Safe code over lean-types handles.
 
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::arith::monad::ArithM;
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
@@ -18,36 +17,36 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-name! {
-    HPOW = "HPow",
-    HPOW_HPOW = "HPow.hPow",
-    NAT = "Nat",
-    NPOW = "Lean.Grind.Semiring.npow",
-    NAT_CAST = "NatCast",
-    NAT_CAST_NAT_CAST = "NatCast.natCast",
-    SEMIRING_NAT_CAST = "Lean.Grind.Semiring.natCast",
-    INT_CAST = "IntCast",
-    INT_CAST_INT_CAST = "IntCast.intCast",
-    INT_CAST_DECL = "Int.cast",
-    RING_INT_CAST = "Lean.Grind.Ring.intCast",
-    INST_HADD = "instHAdd",
-    TO_ADD = "Lean.Grind.Semiring.toAdd",
-    HADD = "HAdd",
-    HADD_HADD = "HAdd.hAdd",
-    INST_HMUL = "instHMul",
-    TO_MUL = "Lean.Grind.Semiring.toMul",
-    HMUL = "HMul",
-    HMUL_HMUL = "HMul.hMul",
-    INST_HSUB = "instHSub",
-    TO_SUB = "Lean.Grind.Ring.toSub",
-    HSUB = "HSub",
-    HSUB_HSUB = "HSub.hSub",
-    TO_NEG = "Lean.Grind.Ring.toNeg",
-    NEG = "Neg",
-    NEG_NEG = "Neg.neg",
-    TO_INV = "Lean.Grind.Field.toInv",
-    INV = "Inv",
-    INV_INV = "Inv.inv",
+names! {
+    HPOW = "HPow";
+    HPOW_HPOW = "HPow.hPow";
+    NAT = "Nat";
+    NPOW = "Lean.Grind.Semiring.npow";
+    NAT_CAST = "NatCast";
+    NAT_CAST_NAT_CAST = "NatCast.natCast";
+    SEMIRING_NAT_CAST = "Lean.Grind.Semiring.natCast";
+    INT_CAST = "IntCast";
+    INT_CAST_INT_CAST = "IntCast.intCast";
+    INT_CAST_DECL = "Int.cast";
+    RING_INT_CAST = "Lean.Grind.Ring.intCast";
+    INST_HADD = "instHAdd";
+    TO_ADD = "Lean.Grind.Semiring.toAdd";
+    HADD = "HAdd";
+    HADD_HADD = "HAdd.hAdd";
+    INST_HMUL = "instHMul";
+    TO_MUL = "Lean.Grind.Semiring.toMul";
+    HMUL = "HMul";
+    HMUL_HMUL = "HMul.hMul";
+    INST_HSUB = "instHSub";
+    TO_SUB = "Lean.Grind.Ring.toSub";
+    HSUB = "HSub";
+    HSUB_HSUB = "HSub.hSub";
+    TO_NEG = "Lean.Grind.Ring.toNeg";
+    NEG = "Neg";
+    NEG_NEG = "Neg.neg";
+    TO_INV = "Lean.Grind.Field.toInv";
+    INV = "Inv";
+    INV_INV = "Inv.inv";
 }
 
 pub(crate) fn cl(n: &Name, us: &[&Level]) -> Expr {
@@ -399,7 +398,7 @@ pub mod dict {
         /// `pure a`.
         pub(crate) fn pure(&self, a: Obj) -> Obj {
             let pure = self.monad().to_applicative().to_pure().pure().clone();
-            Closure::cast_ref(&pure).apply2(Obj::boxed(0), a)
+            Closure::from_obj(pure).into_apply2(Obj::boxed(0), a)
         }
         /// `x >>= k`, `k` the continuation over `caps`.
         pub(crate) fn bind(&self, x: Obj, caps: Vec<Obj>, k: K) -> Obj {
@@ -410,7 +409,7 @@ pub mod dict {
                 k(&d, &c[1..], args.pop().expect("one argument"))
             });
             let bind = self.monad().to_bind().bind().clone();
-            Closure::cast_ref(&bind).apply4(Obj::boxed(0), Obj::boxed(0), x, kc.into_obj())
+            Closure::from_obj(bind).into_apply4(Obj::boxed(0), Obj::boxed(0), x, kc.into_obj())
         }
         /// `liftM x` for a `MetaM` action.
         fn lift(&self, x: Obj) -> Obj {
@@ -422,12 +421,12 @@ pub mod dict {
         /// `canonExpr e`.
         fn canon_expr(&self, e: Expr) -> Obj {
             let f = self.canon().canon_expr().clone();
-            Closure::cast_ref(&f).apply1(e.into_obj())
+            Closure::from_obj(f).into_apply1(e.into_obj())
         }
         /// `MonadCanon.synthInstance? ty`.
         pub(crate) fn synth_instance_q(&self, ty: Expr) -> Obj {
             let f = self.canon().synth_instance_q().clone();
-            Closure::cast_ref(&f).apply1(ty.into_obj())
+            Closure::from_obj(f).into_apply1(ty.into_obj())
         }
         /// `throwError msg` through `MonadError m`.
         pub(crate) fn throw_error(&self, msg: MessageData) -> Obj {
@@ -458,7 +457,7 @@ pub mod dict {
                     .modify_semiring()
                     .clone(),
             };
-            Closure::cast_ref(&m).apply1(f)
+            Closure::from_obj(m).into_apply1(f)
         }
     }
 

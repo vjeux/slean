@@ -44,7 +44,7 @@ pub(crate) fn initialize_cases_on() {
 }
 
 /// The name `parts` (`name{"A", "B"}`).
-fn mk_name(parts: &[&str]) -> Name {
+pub(crate) fn mk_name(parts: &[&str]) -> Name {
     parts
         .iter()
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))

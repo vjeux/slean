@@ -109,6 +109,10 @@ impl LevelsId {
 #[repr(transparent)]
 pub struct FVarId(pub u32);
 
+/// The bit of a free variable that somebody else than the checker declares (a question's of
+/// `Meta`'s, spec 027): the ids without it are the checker's own, opened under binders.
+pub const FOREIGN_FVAR: u32 = 1 << 31;
+
 /// How a binder was written (`Lean.BinderInfo`).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 #[repr(u8)]
@@ -125,6 +129,14 @@ pub enum BinderInfo {
 }
 
 impl BinderInfo {
+    /// The one that Lean numbers `b`.
+    pub const fn from_u8(b: u8) -> Option<BinderInfo> {
+        match b {
+            0..4 => Some(BinderInfo::from_bits(b)),
+            _ => None,
+        }
+    }
+
     /// Decodes the two low bits.
     #[inline(always)]
     pub const fn from_bits(b: u8) -> BinderInfo {

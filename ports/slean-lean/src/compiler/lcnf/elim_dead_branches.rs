@@ -26,7 +26,7 @@ use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use rustc_hash::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 use slean_rt::containers::hash_map::HashMapExt;
 use slean_rt::containers::key::Key;
 
@@ -102,14 +102,6 @@ fn find(env: &LeanEnvironment, n: &Name) -> Option<lean_types::lean::declaration
         .cloned()
 }
 
-/// A list's head and tail.
-fn uncons(vs: &List<Value>) -> Option<(&Value, &List<Value>)> {
-    match vs.view() {
-        lean_types::containers::ListView::Cons { head, tail } => Some((head, tail)),
-        lean_types::containers::ListView::Nil => None,
-    }
-}
-
 fn induct_val_of_ctor(ctor_name: &Name, env: &LeanEnvironment) -> Induct {
     // No constructor or no inductive type: Lean's report, and the default `InductiveVal`.
     let none = |line: u32, col: u32| {
@@ -175,7 +167,7 @@ fn zip_merge(env: &LeanEnvironment, vs1: &LArray<Value>, vs2: &LArray<Value>) ->
 
 /// `addChoice`: fuses `v` into `vs`, merging it into a choice of the same constructor.
 fn add_choice(env: &LeanEnvironment, vs: &List<Value>, v: &Value) -> List<Value> {
-    let Some((v1, cs)) = uncons(vs) else {
+    let lean_types::containers::ListView::Cons { head: v1, tail: cs } = vs.view() else {
         return List::cons(v.clone(), List::nil());
     };
     match (v1.view(), v.view()) {
@@ -947,12 +939,12 @@ struct EConst {
 #[derive(Default)]
 struct EDecl {
     vars: Vec<FVarId>,
-    var_ids: rustc_hash::FxHashMap<FVarId, EVar>,
+    var_ids: slean_base::hash::table::FxHashMap<FVarId, EVar>,
     var_fun: Vec<Option<u32>>,
     assign: Vec<Option<Value>>,
     order: Vec<EVar>,
     funs: Vec<EFun>,
-    fun_ids: rustc_hash::FxHashMap<usize, u32>,
+    fun_ids: slean_base::hash::table::FxHashMap<usize, u32>,
     /// The functions' declarations (kept alive: they are recorded by address).
     fun_objs: Vec<lean_types::lean::compiler::lcnf::basic::FunDecl>,
     bodies: Vec<(u32, u32)>,

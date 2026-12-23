@@ -21,12 +21,12 @@ use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
 use std::collections::HashMap;
 
-crate::name! {
-    ELAB_DEFINITION_WF = "Elab.definition.wf",
-    INV_IMAGE = "invImage",
-    NAT = "Nat",
-    NAT_LT_WF_REL = "Nat.lt_wfRel",
-    DEBUG_REPLACE_REC_APPS = "debug.definition.wf.replaceRecApps",
+names! {
+    ELAB_DEFINITION_WF = "Elab.definition.wf";
+    INV_IMAGE = "invImage";
+    NAT = "Nat";
+    NAT_LT_WF_REL = "Nat.lt_wfRel";
+    DEBUG_REPLACE_REC_APPS = "debug.definition.wf.replaceRecApps";
 }
 
 fn cls() -> &'static Name {
@@ -665,16 +665,16 @@ pub fn entry_lctx_id_is_valid(m: &mut MetaM<'_>, id: &FVarId) -> Res<bool> {
 
 // ------------------------------------------------------------------ mkFix
 
-crate::name! {
-    PSUM_CASES_ON = "PSum.casesOn",
-    PSUM_INL = "PSum.inl",
-    PSUM_INR = "PSum.inr",
-    PSIGMA_CASES_ON = "PSigma.casesOn",
-    PSIGMA_MK = "PSigma.mk",
-    WF_NAT_FIX = "WellFounded.Nat.fix",
-    WF_FIX = "WellFounded.fix",
-    WF_RELATION = "WellFoundedRelation",
-    OPAQUE_ID = "Lean.opaqueId",
+names! {
+    PSUM_CASES_ON = "PSum.casesOn";
+    PSUM_INL = "PSum.inl";
+    PSUM_INR = "PSum.inr";
+    PSIGMA_CASES_ON = "PSigma.casesOn";
+    PSIGMA_MK = "PSigma.mk";
+    WF_NAT_FIX = "WellFounded.Nat.fix";
+    WF_FIX = "WellFounded.fix";
+    WF_RELATION = "WellFoundedRelation";
+    OPAQUE_ID = "Lean.opaqueId";
 }
 
 lean_obj::import! {
@@ -947,8 +947,8 @@ pub fn mk_fix(
 
 // ------------------------------------------------------------------ the default `decreasing_by`
 
-crate::name! {
-    TACTIC_DECREASING_TACTIC = "tacticDecreasing_tactic",
+names! {
+    TACTIC_DECREASING_TACTIC = "tacticDecreasing_tactic";
 }
 
 /// `applyDefaultDecrTactic`'s `do applyCleanWfTactic; evalTactic (← `(tactic| decreasing_tactic))`.

@@ -114,8 +114,8 @@ pub fn entry_reflect_bv(m: &mut ReifyM<'_>, g: MVarId) -> Res<ReflectionResult> 
 
 // ----- `closeWithBVReflection`.
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
+names! {
+    META_TACTIC_BV = "Meta.Tactic.bv";
 }
 
 /// `toString` of a `BVLogicalExpr` (`BoolExpr.toString` at `BVPred`'s `ToString`), as
@@ -198,7 +198,7 @@ pub fn close_with_bv_reflection(
                 let proof = ctor.field(0).clone();
                 let cert = ctor.field(1).clone();
                 let prove_false = Closure::from_obj(rr.prove_false().clone())
-                    .call(m, vec![proof])
+                    .into_call(m, vec![proof])
                     .map_err(Exception::from_obj)?;
                 crate::meta::imports::mvar_id_assign(
                     reify_meta(m),
@@ -222,7 +222,7 @@ pub fn entry_close_with_bv_reflection(
 ) -> Res<Except<CounterExample, Obj>> {
     close_with_bv_reflection(m, &g, |meta, g, rr, atoms| {
         let r = Closure::from_obj(unsat_prover)
-            .call(
+            .into_call(
                 meta,
                 vec![
                     g.clone().into_obj(),

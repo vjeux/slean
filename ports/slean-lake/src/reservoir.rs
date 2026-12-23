@@ -3,9 +3,10 @@
 //! of `RegistrySrc`, `RegistryPkg` and `RegistryVer`, the instances over them, the URLs and the
 //! fetches.
 
-use crate::util::elog::{ERROR, Failed, Log, TRACE, error_with_log, trim_ascii};
+use crate::util::elog::{ERROR, Failed, Log, TRACE, error_with_log};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Value};
+use slean_base::chars::trim_ascii;
 
 lean_obj::import! {
     pap fn registry_src_to_json_pap() -> Closure = "l_Lake_RegistrySrc_toJson" / 1;
@@ -89,16 +90,11 @@ pub fn pkg_versions_api_url(lake_env: Obj, owner: &LString, pkg: &LString) -> LS
 /// `{owner}/{pkg}: Reservoir lookup failed` and rethrown.
 fn lookup(log: &mut Log, url: LString, owner: &str, pkg: &str) -> Result<String, Failed> {
     let r = crate::util::url::get_url(url, &crate::util::reservoir::lake_headers(), log.take());
-    let c = r.ctor().expect("an EResult");
-    *log = Log::of(c.field(1).clone());
-    if c.tag() == 0 {
-        return Ok(LString::cast_ref(c.field(0)).as_str().to_string());
+    let body = log.adopt(r);
+    if body.is_err() {
+        log.push(ERROR, &format!("{owner}/{pkg}: Reservoir lookup failed"));
     }
-    let pos = lean_obj::Nat::cast_ref(c.field(0))
-        .to_u64()
-        .unwrap_or(u64::MAX) as usize;
-    log.push(ERROR, &format!("{owner}/{pkg}: Reservoir lookup failed"));
-    Err(Failed(pos))
+    body.map(|b| LString::cast_ref(&b).as_str().to_string())
 }
 
 /// The decoded response (`.data` or `.error status msg`) of a lookup's body `out` by `decode`

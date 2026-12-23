@@ -14,8 +14,9 @@ use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat};
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::lean::expr::BinderInfo;
+use slean_rt::containers::name::fvar_cmp;
 
-crate::static_name! {
+names! {
     N_SEMI_OUT_PARAM = "semiOutParam";
     C_SYNTH_ORDER = "Meta.synthOrder";
 }
@@ -274,10 +275,6 @@ fn has_unused_non_inst_binders(e: &Expr) -> bool {
     }
 }
 
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-    slean_rt::containers::name::quick_cmp(Name::cast_ref(a.as_obj()), Name::cast_ref(b.as_obj()))
-}
-
 /// `checkImpossibleInstance cinfo`.
 pub fn check_impossible_instance(
     m: &mut MetaM<'_>,
@@ -389,7 +386,7 @@ fn instance_ext_add(
     scoped_ext_add(m, ext, entry, attr_kind)
 }
 
-crate::static_name! {
+names! {
     O_WARN_CLASS_DEF_REDUCIBILITY = "warn.classDefReducibility";
 }
 

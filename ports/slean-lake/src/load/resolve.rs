@@ -53,6 +53,7 @@ use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::options::Options;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::{List, Option as LOption, Prod};
+use slean_init::system::init::system::io_error;
 
 lean_obj::import! {
     /// `Lake.Manifest.load`
@@ -355,7 +356,7 @@ impl Logger<'_> {
     pub(crate) fn entry(&self, entry: Obj) {
         // `logEntry e : BaseIO PUnit`, applied to the world.
         let f = Closure::from_obj(self.0.clone());
-        let _ = f.apply2(entry, Obj::boxed(0));
+        let _ = f.into_apply2(entry, Obj::boxed(0));
     }
 
     pub(crate) fn log(&self, level: u8, msg: &str) {
@@ -388,7 +389,7 @@ impl Logger<'_> {
         match r {
             Ok(v) => Ok(v),
             Err(e) => {
-                let msg = slean_init::system::init::system::io_error::to_string(e);
+                let msg = io_error::to_string(e);
                 self.error(msg.as_str())
             }
         }
@@ -411,17 +412,6 @@ impl Logger<'_> {
         } else {
             Err(())
         }
-    }
-}
-
-/// A `LogIO` computation's next step: `r` is its `EResult`; the value, or the failure with the
-/// log so far (to replay), and the log to continue with.
-fn log_step(r: Obj) -> Result<(Obj, Obj), Obj> {
-    let c = ctor(&r);
-    if c.tag() == 0 {
-        Ok((c.field(0).clone(), c.field(1).clone()))
-    } else {
-        Err(r)
     }
 }
 
@@ -506,12 +496,13 @@ pub(crate) fn add_dep_package_log(
     let ws_idx = ws_size(&ws);
     let load_cfg = mk_dep_load_config(&ws, dep, lake_opts, lean_opts, reconfigure);
     let r = (|| {
-        let (load_cfg, log) = log_step(resolve_config_file(
+        let (load_cfg, log) = crate::util::elog::parts(resolve_config_file(
             LString::new(&mat_pretty_name(dep)),
             load_cfg,
             log,
         ))?;
-        let (file_cfg, log) = log_step(load_config_file(load_cfg.clone(), erased(), log))?;
+        let (file_cfg, log) =
+            crate::util::elog::parts(load_config_file(load_cfg.clone(), erased(), log))?;
         let facet_decls = field(&file_cfg, 2).clone();
         let pkg = mk_package(&load_cfg, file_cfg, Nat::from_u64(ws_idx as u64).into_obj());
         let ws = ws_add_package(pkg, ws, erased(), erased());
@@ -630,12 +621,6 @@ fn is_no_file_or_directory(e: &IoError) -> bool {
     matches!(e.view(), ErrorView::NoFileOrDirectory { .. })
 }
 
-fn io_error_string(e: IoError) -> String {
-    slean_init::system::init::system::io_error::to_string(e)
-        .as_str()
-        .to_string()
-}
-
 /// `Lake.reuseManifest ws toUpdate`, in `UpdateT LoggerIO` (`entries` is the state).
 fn reuse_manifest(lg: &Logger, ws: &Obj, to_update: &Obj, entries: &mut Obj) -> Lio<()> {
     let root = ws_root(ws);
@@ -694,7 +679,7 @@ fn reuse_manifest(lg: &Logger, ws: &Obj, to_update: &Obj, entries: &mut Obj) -> 
                     if let Err(e) = rename {
                         return lg.error(&format!(
                             "could not rename workspace packages directory: {}",
-                            io_error_string(e)
+                            io_error::to_string(e).as_str()
                         ));
                     }
                 }
@@ -713,7 +698,7 @@ fn reuse_manifest(lg: &Logger, ws: &Obj, to_update: &Obj, entries: &mut Obj) -> 
             }
             lg.warning(&format!(
                 "{root_name}: ignoring previous manifest because it failed to load: {}",
-                io_error_string(e)
+                io_error::to_string(e).as_str()
             ));
         }
     }
@@ -755,7 +740,7 @@ fn add_dependency_entries(lg: &Logger, dep: &Obj, entries: &mut Obj) {
             lg.warning(&format!(
                 "{}: ignoring manifest because it failed to load: {}",
                 mat_pretty_name(dep),
-                io_error_string(e)
+                io_error::to_string(e).as_str()
             ));
         }
     }
@@ -1111,7 +1096,7 @@ fn run_post_update_hooks(lg: &Logger, pkg: &Obj, ctx: &Obj) -> Lio<()> {
         // empty log and the world, lifted into `LoggerIO` (`ELogT.replayLog`).
         let f = Closure::from_obj(hook.clone());
         let empty_log = LArray::<Obj>::new().into_obj();
-        let r = f.apply(vec![pkg.clone(), ctx.clone(), empty_log, Obj::boxed(0)]);
+        let r = f.into_apply(vec![pkg.clone(), ctx.clone(), empty_log, Obj::boxed(0)]);
         lg.replay(r)?;
     }
     Ok(())
@@ -1320,7 +1305,7 @@ pub fn resolve_state_reuse_dep(
 /// `Lake.UpdateT.run x init` (private): `x.run init` (the state transformer applied).
 #[lean_obj::lean_export("_private.Lake.Load.Resolve.0.Lake.UpdateT.run", erased = [0, 1], red_arg(x2, x3))]
 pub fn update_t_run(x: Obj, init: Obj) -> Obj {
-    lean_obj::closure::Closure::cast_ref(&x).apply(vec![init])
+    lean_obj::closure::Closure::from_obj(x).into_apply(vec![init])
 }
 
 /// `Lake.ToolchainState.replace src tc? fixed self` (private): `{self with src, tc?, fixed}`

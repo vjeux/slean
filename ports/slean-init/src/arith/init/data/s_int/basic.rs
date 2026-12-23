@@ -343,47 +343,27 @@ pub mod lean_consts {
     /// `instInhabitedInt16`
     #[lean_obj::lean_export("instInhabitedInt16", module = "Init.Data.SInt.Basic")]
     pub fn c_l_instinhabitedint16() -> u16 {
-        let v392_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        ({
-            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v392_x_1);
-            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
-        }) as u16
+        0
     }
     /// `instInhabitedInt32`
     #[lean_obj::lean_export("instInhabitedInt32", module = "Init.Data.SInt.Basic")]
     pub fn c_l_instinhabitedint32() -> u32 {
-        let v393_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        ({
-            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v393_x_1);
-            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
-        }) as u32
+        0
     }
     /// `instInhabitedInt64`
     #[lean_obj::lean_export("instInhabitedInt64", module = "Init.Data.SInt.Basic")]
     pub fn c_l_instinhabitedint64() -> u64 {
-        let v394_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        ({
-            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v394_x_1);
-            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
-        }) as u64
+        0
     }
     /// `instInhabitedInt8`
     #[lean_obj::lean_export("instInhabitedInt8", module = "Init.Data.SInt.Basic")]
     pub fn c_l_instinhabitedint8() -> u8 {
-        let v395_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        ({
-            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v395_x_1);
-            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
-        }) as u8
+        0
     }
     /// `instInhabitedISize`
     #[lean_obj::lean_export("instInhabitedISize", module = "Init.Data.SInt.Basic")]
     pub fn c_l_instinhabitedisize() -> usize {
-        let v396_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        ({
-            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v396_x_1);
-            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
-        }) as usize
+        0
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("instLEInt16", module = "Init.Data.SInt.Basic")] pub c_l_instleint16 "instLEInt16" = { boxed(0) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instLEInt32", module = "Init.Data.SInt.Basic")] pub c_l_instleint32 "instLEInt32" = { boxed(0) } }
@@ -465,21 +445,12 @@ pub mod lean_consts {
     /// `Int16.maxValue`
     #[lean_obj::lean_export("Int16.maxValue", module = "Init.Data.SInt.Basic")]
     pub fn c_l_int16_maxvalue() -> u16 {
-        let v604_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(32767));
-        ({
-            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v604_x_1);
-            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
-        }) as u16
+        32767
     }
     /// `Int16.minValue`
     #[lean_obj::lean_export("Int16.minValue", module = "Init.Data.SInt.Basic")]
     pub fn c_l_int16_minvalue() -> u16 {
-        let v605_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(32768));
-        let v606_x_1 = ({
-            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v605_x_1);
-            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
-        }) as u16;
-        f_lean_int16_neg(v606_x_1)
+        f_lean_int16_neg(32768)
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Int16.size", module = "Init.Data.SInt.Basic")] pub c_l_int16_size "Int16.size" = { nat(65536) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Int32.instNeg", module = "Init.Data.SInt.Basic")] pub c_l_int32_instneg "Int32.instNeg" = { obj(p_l_int32_neg_boxed_0()) } }
@@ -487,21 +458,12 @@ pub mod lean_consts {
     /// `Int32.maxValue`
     #[lean_obj::lean_export("Int32.maxValue", module = "Init.Data.SInt.Basic")]
     pub fn c_l_int32_maxvalue() -> u32 {
-        let v609_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2147483647));
-        ({
-            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v609_x_1);
-            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
-        }) as u32
+        2147483647
     }
     /// `Int32.minValue`
     #[lean_obj::lean_export("Int32.minValue", module = "Init.Data.SInt.Basic")]
     pub fn c_l_int32_minvalue() -> u32 {
-        let v610_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2147483648));
-        let v611_x_1 = ({
-            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v610_x_1);
-            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
-        }) as u32;
-        f_lean_int32_neg(v611_x_1)
+        f_lean_int32_neg(2147483648)
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Int32.size", module = "Init.Data.SInt.Basic")] pub c_l_int32_size "Int32.size" = { nat(4294967296) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Int64.instNeg", module = "Init.Data.SInt.Basic")] pub c_l_int64_instneg "Int64.instNeg" = { obj(p_l_int64_neg_boxed_0()) } }
@@ -509,21 +471,12 @@ pub mod lean_consts {
     /// `Int64.maxValue`
     #[lean_obj::lean_export("Int64.maxValue", module = "Init.Data.SInt.Basic")]
     pub fn c_l_int64_maxvalue() -> u64 {
-        let v614_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(9223372036854775807));
-        ({
-            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v614_x_1);
-            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
-        }) as u64
+        9223372036854775807
     }
     /// `Int64.minValue`
     #[lean_obj::lean_export("Int64.minValue", module = "Init.Data.SInt.Basic")]
     pub fn c_l_int64_minvalue() -> u64 {
-        let v616_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(9223372036854775808));
-        let v617_x_1 = ({
-            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v616_x_1);
-            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
-        }) as u64;
-        f_lean_int64_neg(v617_x_1)
+        f_lean_int64_neg(9223372036854775808)
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Int64.size", module = "Init.Data.SInt.Basic")] pub c_l_int64_size "Int64.size" = { obj(lean_obj::Nat::from_limbs(&[0, 1])) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Int8.instNeg", module = "Init.Data.SInt.Basic")] pub c_l_int8_instneg "Int8.instNeg" = { obj(p_l_int8_neg_boxed_0()) } }
@@ -531,21 +484,12 @@ pub mod lean_consts {
     /// `Int8.maxValue`
     #[lean_obj::lean_export("Int8.maxValue", module = "Init.Data.SInt.Basic")]
     pub fn c_l_int8_maxvalue() -> u8 {
-        let v621_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(127));
-        ({
-            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v621_x_1);
-            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
-        }) as u8
+        127
     }
     /// `Int8.minValue`
     #[lean_obj::lean_export("Int8.minValue", module = "Init.Data.SInt.Basic")]
     pub fn c_l_int8_minvalue() -> u8 {
-        let v622_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(128));
-        let v623_x_1 = ({
-            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v622_x_1);
-            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
-        }) as u8;
-        f_lean_int8_neg(v623_x_1)
+        f_lean_int8_neg(128)
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Int8.size", module = "Init.Data.SInt.Basic")] pub c_l_int8_size "Int8.size" = { nat(256) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("ISize.instNeg", module = "Init.Data.SInt.Basic")] pub c_l_isize_instneg "ISize.instNeg" = { obj(p_l_isize_neg_boxed_0()) } }

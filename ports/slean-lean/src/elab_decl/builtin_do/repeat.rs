@@ -108,7 +108,10 @@ pub fn elab_do_repeat(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
     let loop_mk = q.ident(
         "Loop.mk",
         name_of(&["Loop", "mk"]),
-        vec![pre_decl("Lean.Loop.mk"), pre_ns("Lean.Loop.mk")],
+        vec![
+            pre_decl(name!("Lean.Loop.mk")),
+            pre_ns(name!("Lean.Loop.mk")),
+        ],
     );
     let decl = q.node(
         K_DO_FOR_DECL.get(),
@@ -165,7 +168,7 @@ pub fn elab_do_repeat(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
     });
     Ok(Expr::from_obj(
         crate::elab::term::term_elab_m::with_macro_expansion_in_do(m, s, expanded, |m| {
-            crate::elab_decl::dm::run(m, k.as_obj(), vec![])
+            crate::elab_decl::dm::run(m, k.as_obj().clone(), vec![])
         })?,
     ))
 }

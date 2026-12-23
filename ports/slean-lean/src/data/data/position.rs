@@ -4,6 +4,7 @@
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::PosRaw;
 use lean_types::lean::data::position::{FileMap, FileMapApi, Position, PositionApi};
+use slean_base::names::NameLit;
 use std::cmp::Ordering;
 
 fn nat(n: usize) -> Nat {
@@ -27,28 +28,9 @@ fn pos(n: usize) -> PosRaw {
     PosRaw::from_obj(nat(n).into_obj())
 }
 
-/// The bytes and the UTF-16 units of the character at byte `i` of `s` (`i < s.len()`), as
-/// `String.Pos.Raw.get` reads it: where none starts, the default character `'A'`, one of each.
-///
-/// ASCII is a branch of its own, which the processor predicts: with a width computed from the byte
-/// each step of a walk waits for the one before, 6 times slower on ASCII text.
-#[inline(always)]
-pub(crate) fn char_widths(s: &[u8], i: usize) -> (usize, u64) {
-    let c = s[i];
-    if c.is_ascii() {
-        return (1, 1);
-    }
-    match c {
-        0xF0.. => (4, 2),
-        0xE0.. => (3, 1),
-        0xC0.. => (2, 1),
-        _ => (1, 1),
-    }
-}
-
 /// `String.Pos.Raw.next s i` before the end.
 fn next(s: &[u8], i: usize) -> usize {
-    i + char_widths(s, i).0
+    i + slean_base::utf16::char_at(s, i).0
 }
 
 /// Whether a character starts at byte `i` of `s`, or `i` is its end.
@@ -300,15 +282,12 @@ pub mod insts {
         pap fn to_string_lam_0_pap() -> Closure = "l_Lean_Position_instToString___lam__0" / 1;
     }
 
-    fn konst(s: &str) -> Expr {
+    fn konst(s: NameLit) -> Expr {
         use lean_types::ListApi;
-        crate::data::vocab::expr::mk_const(
-            crate::data::vocab::closed::mk_name(s),
-            lean_types::List::nil(),
-        )
+        crate::data::vocab::expr::mk_const(crate::data::names::of(s), lean_types::List::nil())
     }
-    static POSITION_MK: LeanLazy<Expr> = LeanLazy::new(|| konst("Lean.Position.mk"));
-    static T_POSITION: LeanLazy<Expr> = LeanLazy::new(|| konst("Lean.Position"));
+    static POSITION_MK: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("Lean.Position.mk")));
+    static T_POSITION: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("Lean.Position")));
     static TO_EXPR: LeanLazy<Obj> = LeanLazy::new(|| {
         ToExpr::<Obj>::mk(to_expr_lam_0_pap().into_obj(), T_POSITION.get().clone()).into_obj()
     });

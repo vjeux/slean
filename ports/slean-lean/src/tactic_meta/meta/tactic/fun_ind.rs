@@ -32,35 +32,35 @@ use lean_types::monad::{MetaFamily, MetaM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 
-crate::name! {
-    TRACE_FUN_IND = "Meta.FunInd",
-    ITE = "ite",
-    DITE = "dite",
-    COND = "cond",
-    AND = "And",
-    TRUE = "True",
-    P_PROD = "PProd",
-    P_PROD_MK = "PProd.mk",
-    FALSE_ELIM = "False.elim",
-    ABSURD = "absurd",
-    BOOL_DCOND = "Bool.dcond",
-    WELL_FOUNDED_FIX = "WellFounded.fix",
-    WELL_FOUNDED_NAT_FIX = "WellFounded.Nat.fix",
-    WELL_FOUNDED_NAT_FIX_LOWER = "WellFounded.Nat.Fix",
-    P_SIGMA_CASES_ON = "PSigma.casesOn",
-    P_SIGMA_MK = "PSigma.mk",
-    P_SIGMA_FST = "PSigma.fst",
-    P_SIGMA_SND = "PSigma.snd",
-    P_SUM_CASES_ON = "PSum.casesOn",
-    P_SUM_INL = "PSum.inl",
-    P_SUM_INR = "PSum.inr",
-    N_H = "h",
-    N_HYP = "hyp",
-    N_FAKE_NEW_IH = "fakeNewIH",
-    N_R = "r",
-    N_MOTIVE = "motive",
-    N_MINOR = "minor",
-    N_FAKE_IH = "fakeIH",
+names! {
+    TRACE_FUN_IND = "Meta.FunInd";
+    ITE = "ite";
+    DITE = "dite";
+    COND = "cond";
+    AND = "And";
+    TRUE = "True";
+    P_PROD = "PProd";
+    P_PROD_MK = "PProd.mk";
+    FALSE_ELIM = "False.elim";
+    ABSURD = "absurd";
+    BOOL_DCOND = "Bool.dcond";
+    WELL_FOUNDED_FIX = "WellFounded.fix";
+    WELL_FOUNDED_NAT_FIX = "WellFounded.Nat.fix";
+    WELL_FOUNDED_NAT_FIX_LOWER = "WellFounded.Nat.Fix";
+    P_SIGMA_CASES_ON = "PSigma.casesOn";
+    P_SIGMA_MK = "PSigma.mk";
+    P_SIGMA_FST = "PSigma.fst";
+    P_SIGMA_SND = "PSigma.snd";
+    P_SUM_CASES_ON = "PSum.casesOn";
+    P_SUM_INL = "PSum.inl";
+    P_SUM_INR = "PSum.inr";
+    N_H = "h";
+    N_HYP = "hyp";
+    N_FAKE_NEW_IH = "fakeNewIH";
+    N_R = "r";
+    N_MOTIVE = "motive";
+    N_MINOR = "minor";
+    N_FAKE_IH = "fakeIH";
 }
 
 crate::const_exprs! {
@@ -851,7 +851,7 @@ pub fn assert_ihs(m: &mut MetaM<'_>, vals: &[Expr], mvarid: &MVarId) -> MetaResu
     let mut mvarid = mvarid.clone();
     for (i, v) in vals.iter().rev().enumerate() {
         let ty = m.infer_type(v.clone())?;
-        let name = crate::sym::names::make(&format!("ih{}", i + 1));
+        let name = crate::tactic::names::simple(&format!("ih{}", i + 1));
         mvarid =
             crate::tactic::meta::tactic::assert::exports::assert(m, mvarid, name, ty, v.clone())?;
     }
@@ -1737,7 +1737,7 @@ pub fn abstract_independent_mvars(
     let mut decls = Vec::with_capacity(mvars2.len());
     for (i, mvar) in mvars2.iter().enumerate() {
         let ty = crate::tactic::meta::tactic::util::get_type(m, mvar)?;
-        decls.push((crate::sym::names::make(&format!("case{}", i + 1)), ty));
+        decls.push((crate::tactic::names::simple(&format!("case{}", i + 1)), ty));
     }
     with_local_decls_dnd(m, &decls, |m, xs| {
         for (mvar, x) in mvars2.iter().zip(xs.iter()) {
@@ -3038,7 +3038,7 @@ fn derive_induction_structural_body(
                     if infos.len() == 1 {
                         N_MOTIVE.get().clone()
                     } else {
-                        crate::sym::names::make(&format!("motive_{}", i + 1))
+                        crate::tactic::names::simple(&format!("motive_{}", i + 1))
                     }
                 })
                 .collect();
@@ -3905,7 +3905,7 @@ fn matcher_app_transform_meta(
     use lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars;
     fn call(m: &mut MetaM<'_>, f: &Obj, args: Vec<Obj>) -> MetaResult<Obj> {
         Closure::from_obj(f.clone())
-            .call(m, args)
+            .into_call(m, args)
             .map_err(lean_types::lean::exception::Exception::from_obj)
     }
     let p = |m: &mut MetaM<'_>, e: &Expr| -> MetaResult<Expr> {
@@ -3980,7 +3980,7 @@ fn call_m2(
     args.push(cases.into_obj());
     args.push(ihs.into_obj());
     let r = Closure::from_obj(f.clone())
-        .call(m, args)
+        .into_call(m, args)
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let r = Prod::<Obj, Obj>::from_obj(r);
     let inner = Prod::<Obj, Obj>::from_obj(r.fst().clone());

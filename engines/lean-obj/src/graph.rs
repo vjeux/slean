@@ -11,12 +11,13 @@
 //! walks themselves are safe code over its [`Node`]s.
 
 use crate::obj::Obj;
+use slean_base::hash::table::FxHashMap;
 use slean_rt::lean::{
     LeanArray, LeanClosure, LeanMaxCtorTag, LeanRef, LeanScalarArray, LeanString, LeanThunk,
     lean_array_object, lean_closure_object, lean_ctor_obj_cptr, lean_ctor_scalar_cptr, lean_object,
     lean_ref_object, lean_sarray_object, lean_string_object, lean_thunk_get, lean_thunk_object,
 };
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::sync::atomic::Ordering;
 
 /// What an object is made of, borrowed from it ([`node`]): the safe reader of every object kind
@@ -187,7 +188,7 @@ fn node_in(o: &Obj, force: bool) -> Node<'_> {
 
 /// BLAKE3 of `bytes`, truncated to 128 bits.
 fn digest(bytes: &[u8]) -> u128 {
-    u128::from_le_bytes(blake3::hash(bytes).as_bytes()[..16].try_into().unwrap())
+    u128::from_le_bytes(slean_base::hash::digest(bytes)[..16].try_into().unwrap())
 }
 
 /// XXH3-128 of `bytes`: [`Walk::in_memory`]'s digest, for comparisons inside one process. Not
@@ -208,38 +209,12 @@ fn scalar_digest(raw: usize, hash: fn(&[u8]) -> u128) -> u128 {
     hash(&v)
 }
 
-/// Hashes the walk's keys, object addresses and scalar words: a multiply and a rotation, as
-/// rustc-hash's `FxHasher` does (the maps live for one walk and their keys are addresses, so the
-/// default hasher's DoS resistance buys nothing; it was a tenth of a recorded check's cost).
-#[derive(Default, Clone, Copy)]
-struct AddrHasher(u64);
-
-impl std::hash::Hasher for AddrHasher {
-    fn finish(&self) -> u64 {
-        // The bucket index takes the low bits, which aligned addresses leave zero.
-        self.0.rotate_left(26)
-    }
-    fn write(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.write_u64(u64::from(b));
-        }
-    }
-    fn write_u64(&mut self, n: u64) {
-        self.0 = (self.0.rotate_left(5) ^ n).wrapping_mul(0xf135_7aea_2e62_a9c5);
-    }
-    fn write_usize(&mut self, n: usize) {
-        self.write_u64(n as u64);
-    }
-}
-
-type AddrMap<V> = HashMap<usize, V, std::hash::BuildHasherDefault<AddrHasher>>;
-
 /// One walk: its memo (digests by address) and its remaining budget of distinct objects, shared
 /// by every digest it computes.
 pub struct Walk {
-    memo: AddrMap<u128>,
+    memo: FxHashMap<usize, u128>,
     /// Scalars' digests by raw word (each is a BLAKE3 call).
-    scalars: AddrMap<u128>,
+    scalars: FxHashMap<usize, u128>,
     /// The bytes of the nodes being digested, each after its parent's (a node's are popped before
     /// its parent appends its digest), so that a node costs no allocation.
     scratch: Vec<u8>,
@@ -252,28 +227,28 @@ pub struct Walk {
     /// The nodes of a diff's `before` met along the diffed paths (each node walked and its
     /// fields), by address: their path of field indices from `before`'s root, as a range of
     /// [`Walk::paths`].
-    before_paths: AddrMap<(u32, u32)>,
+    before_paths: FxHashMap<usize, (u32, u32)>,
     /// The paths of [`Walk::before_paths`], one after the other.
     paths: Vec<u32>,
     /// Digests of new subtrees in which those nodes are references (see [`Walk::diff`]).
-    ref_memo: AddrMap<u128>,
+    ref_memo: FxHashMap<usize, u128>,
 }
 
 impl Walk {
     /// A walk of at most `budget` distinct objects.
     pub fn new(budget: usize) -> Walk {
         Walk {
-            memo: AddrMap::default(),
-            scalars: AddrMap::default(),
+            memo: FxHashMap::default(),
+            scalars: FxHashMap::default(),
             scratch: Vec::new(),
             budget,
             contents: false,
             closures: false,
             force_thunks: false,
             hash: digest,
-            before_paths: AddrMap::default(),
+            before_paths: FxHashMap::default(),
             paths: Vec::new(),
-            ref_memo: AddrMap::default(),
+            ref_memo: FxHashMap::default(),
         }
     }
 
@@ -302,19 +277,19 @@ impl Walk {
         const ROOM: usize = 1 << 12;
         for m in [&mut self.memo, &mut self.ref_memo] {
             if m.capacity() > ROOM {
-                *m = AddrMap::default();
+                *m = FxHashMap::default();
             } else {
                 m.clear();
             }
         }
         if self.before_paths.capacity() > ROOM {
-            self.before_paths = AddrMap::default();
+            self.before_paths = FxHashMap::default();
         } else {
             self.before_paths.clear();
         }
         self.paths.clear();
         if self.scalars.len() > 1 << 16 {
-            self.scalars = AddrMap::default();
+            self.scalars = FxHashMap::default();
         }
         self.scratch.clear();
         self.budget = budget;
@@ -853,7 +828,7 @@ mod tests {
     #[test]
     fn digests_keep_their_layout() {
         let b3 = |bytes: &[u8]| {
-            u128::from_le_bytes(blake3::hash(bytes).as_bytes()[..16].try_into().unwrap())
+            u128::from_le_bytes(slean_base::hash::digest(bytes)[..16].try_into().unwrap())
         };
         let scalar = |raw: usize| {
             let mut v = Vec::new();

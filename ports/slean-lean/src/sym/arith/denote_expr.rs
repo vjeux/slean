@@ -4,8 +4,6 @@
 //!
 //! Generic, as Lean's are, over the monad's classes ([`crate::sym::arith::monad::ArithM`]):
 //! grind's ring solver calls them at its own monads. Safe code over lean-types handles.
-
-use crate::name;
 use crate::sym::arith::functions::{
     app, cl, get_add_fn, get_int_cast_fn, get_mul_fn, get_nat_cast_fn, get_neg_fn, get_pow_fn,
     get_sub_fn,
@@ -21,10 +19,10 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-name! {
-    OF_NAT = "OfNat",
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    SEMIRING_OF_NAT = "Lean.Grind.Semiring.ofNat",
+names! {
+    OF_NAT = "OfNat";
+    OF_NAT_OF_NAT = "OfNat.ofNat";
+    SEMIRING_OF_NAT = "Lean.Grind.Semiring.ofNat";
 }
 
 /// The `OfNat type n` instance, or the semiring's `ofNat` field.

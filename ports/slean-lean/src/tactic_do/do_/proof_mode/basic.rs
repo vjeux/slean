@@ -12,7 +12,6 @@ use crate::tactic_do::do_::proof_mode::m_goal::{
     empty_hyp, mgoal_strip, mgoal_to_expr, parse_mgoal_q, type_list_mk_type,
 };
 use crate::tactic_do::util::{app_c1, meta, mk_const1};
-use crate::tactic_do_name;
 use lean_types::List;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::tactic::r#do::proof_mode::basic::{MStartResult, MStartResultApi};
@@ -22,10 +21,10 @@ use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    SPRED = "Std.Do.SPred",
-    PROP_AS_SPRED_TAUTOLOGY = "Std.Do.SPred.Tactic.PropAsSPredTautology",
-    START_ENTAILS = "Std.Do.SPred.Tactic.ProofMode.start_entails",
+names! {
+    SPRED = "Std.Do.SPred";
+    PROP_AS_SPRED_TAUTOLOGY = "Std.Do.SPred.Tactic.PropAsSPredTautology";
+    START_ENTAILS = "Std.Do.SPred.Tactic.ProofMode.start_entails";
 }
 
 /// `mkFreshExprMVar ty` (natural, anonymous).

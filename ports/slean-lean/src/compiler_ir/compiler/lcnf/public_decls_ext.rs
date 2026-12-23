@@ -26,10 +26,6 @@ fn ext() -> EnvExtension<Obj> {
     EnvExtension::<Obj>::from_obj(PUBLIC_DECLS_EXT.get().clone())
 }
 
-crate::static_name! {
-    MK_ORDERED_DECL_SET_EXT = "Lean.Compiler.LCNF.mkOrderedDeclSetExt";
-}
-
 /// `mkOrderedDeclSetExt`: `registerEnvExtension (mkInitial := pure ([], {})) (asyncMode := .sync)
 /// (replay? := some …)`, named by `decl_name%` after this definition (as are all five extensions
 /// it makes: publicDeclsExt, declOrderExt and PhaseExt's three transparency sets). Ported so that
@@ -55,7 +51,7 @@ pub fn mk_ordered_decl_set_ext() -> Result<
     )
     .into_obj();
     let mk_initial = Closure::from_fn_with(vec![initial], 1, |caps, _world| {
-        lean_obj::closure::est_out(Ok(caps[0].clone()))
+        lean_obj::closure::est_out(Ok(caps[0].take()))
     });
     let replay = Closure::from_fn(4, |args| {
         let mut args = args.into_iter();

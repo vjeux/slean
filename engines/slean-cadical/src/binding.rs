@@ -502,7 +502,8 @@ mod tests {
         let sig = lean_cadical_signature(lean_box(0));
         // SAFETY: the signature, a fresh Lean string, read before it is released.
         let text = unsafe { CStr::from_ptr(lean_string_cstr(sig) as *const c_char) };
-        assert_eq!(text.to_str(), Ok("cadical-2.1.2"));
+        let name = format!("cadical-{}", slean_base::lean_release::CADICAL);
+        assert_eq!(text.to_str(), Ok(&*name));
         // SAFETY: the string's only reference.
         unsafe { lean_dec_ref(sig) };
 
@@ -586,13 +587,8 @@ mod tests {
     #[test]
     fn the_terminator_asks_the_closure() {
         // Random 3-SAT at the threshold, 200 variables: well past CaDiCaL's first terminator check.
-        let mut seed: u64 = 7;
-        let mut next = move || {
-            seed = seed
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            (seed >> 33) as u32
-        };
+        let mut random = slean_base::random::Random::new(7);
+        let mut next = move || random.bits() as u32;
         let solve = |f: unsafe extern "C-unwind" fn(Obj) -> Obj, next: &mut dyn FnMut() -> u32| {
             let s = lean_cadical_solver_new();
             for _ in 0..852 {

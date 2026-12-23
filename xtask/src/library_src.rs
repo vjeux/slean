@@ -931,13 +931,16 @@ mod tests {
             .arg("37")
             .spawn()
             .unwrap();
-        let under = super::descendants(std::process::id());
-        assert!(
-            under
-                .iter()
-                .any(|(pid, cmd)| *pid == child.id() && cmd.contains("sleep 37")),
-            "{under:?}"
-        );
+        // (the system has no command line of a process whose program is just being loaded)
+        let t = Instant::now();
+        loop {
+            let under = super::descendants(std::process::id());
+            let named = |(pid, cmd): &(u32, String)| *pid == child.id() && cmd == "sleep 37";
+            if under.iter().any(named) {
+                break;
+            }
+            assert!(t.elapsed() < Duration::from_secs(20), "{under:?}");
+        }
         super::kill_pid(child.id());
         assert!(!child.wait().unwrap().success(), "stopped");
         let _ = std::fs::remove_dir_all(&dir);

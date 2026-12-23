@@ -51,10 +51,14 @@ fn add_linter_set_entry(
 /// `insertLinterSet setName linterNames` at a monad with `MonadEnv`: its `modifyEnv` applied to
 /// the entry's addition (the returned value is that action).
 pub fn insert_linter_set(inst: MonadEnv<Obj>, set_name: Name, linter_names: Obj) -> Obj {
-    let f = Closure::from_fn_with(vec![set_name.into_obj(), linter_names], 1, |caps, args| {
-        let env = LeanEnvironment::from_obj(args[0].clone());
-        add_linter_set_entry(env, Name::cast_ref(&caps[0]).clone(), caps[1].clone()).into_obj()
-    });
+    let f = Closure::from_fn_with(
+        vec![set_name.into_obj(), linter_names],
+        1,
+        |caps, mut args| {
+            let env = LeanEnvironment::from_obj(args[0].take());
+            add_linter_set_entry(env, Name::cast_ref(&caps[0]).clone(), caps[1].take()).into_obj()
+        },
+    );
     Closure::cast_ref(inst.modify_env()).apply1(f.into_obj())
 }
 

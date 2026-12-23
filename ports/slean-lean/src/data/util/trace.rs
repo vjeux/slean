@@ -3,30 +3,32 @@
 //! the monad-generic API over the caller's instances (`isTracingEnabledFor`, `addTrace`,
 //! `withTraceNode`, `withTraceNodeBefore`, `addTraceAsMessages`, the trace-result instances).
 
-use crate::data::data::options::{get_bool, get_nat, name};
+use crate::data::data::options::{get_bool, get_nat};
 use lean_obj::{LString, Obj};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView};
 use lean_types::lean::data::options::{OptionDecl, OptionDeclApi, Options, OptionsApi};
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 use slean_init::core_data::init::data::of_scientific::float_of_nat;
 use slean_rt::containers::HashSetExt;
 
 type IoError = lean_types::init::system::io_error::Error;
 
 /// `trace`, the prefix of the trace options (`checkTraceOption`'s closed term).
-static TRACE: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name("trace"));
+static TRACE: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| lean_name!("trace"));
 /// The `trace.profiler*` option names (their `register_builtin_option`s' names), built once.
-static PROFILER: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name("trace.profiler"));
+static PROFILER: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| lean_name!("trace.profiler"));
 static PROFILER_OUTPUT: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| name("trace.profiler.output"));
+    lean_obj::LeanLazy::new(|| lean_name!("trace.profiler.output"));
 static PROFILER_SERVE: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| name("trace.profiler.serve"));
+    lean_obj::LeanLazy::new(|| lean_name!("trace.profiler.serve"));
 static PROFILER_THRESHOLD: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| name("trace.profiler.threshold"));
+    lean_obj::LeanLazy::new(|| lean_name!("trace.profiler.threshold"));
 static PROFILER_USE_HEARTBEATS: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| name("trace.profiler.useHeartbeats"));
+    lean_obj::LeanLazy::new(|| lean_name!("trace.profiler.useHeartbeats"));
 
 fn trace_name(cls: &Name) -> Name {
     slean_init::core_data::init::prelude::name_append(TRACE.get().clone(), cls.clone())
@@ -136,13 +138,9 @@ pub fn init_fn_inherited_trace_options() -> Result<Obj, IoError> {
 
 /// A `register_builtin_option trace.profiler… : <type>` block's `initFn` arguments: the option's
 /// name and its `decl_name%` (`Lean.trace.profiler…`).
-fn profiler_option(parts: &[&str]) -> (Name, Name) {
-    let mut n = String::from("trace.profiler");
-    for p in parts {
-        n.push('.');
-        n.push_str(p);
-    }
-    (name(&n), name(&format!("Lean.{n}")))
+fn profiler_option(name: NameLit) -> (Name, Name) {
+    let of_lean = lean_types::names::append(lean_name!("Lean"), name);
+    (crate::data::names::of(name), of_lean)
 }
 
 /// `register_builtin_option trace.profiler : Bool`.
@@ -152,7 +150,7 @@ fn profiler_option(parts: &[&str]) -> (Name, Name) {
     boxed
 )]
 pub fn init_fn_trace_profiler() -> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
-    let (n, r) = profiler_option(&[]);
+    let (n, r) = profiler_option(name!("trace.profiler"));
     crate::data::data::options::register_builtin_bool_option(
         n,
         false,
@@ -169,7 +167,7 @@ pub fn init_fn_trace_profiler() -> Result<lean_types::lean::data::options::Optio
 )]
 pub fn init_fn_trace_profiler_threshold()
 -> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
-    let (n, r) = profiler_option(&["threshold"]);
+    let (n, r) = profiler_option(name!("trace.profiler.threshold"));
     crate::data::data::options::register_builtin_nat_option(
         n,
         lean_obj::Nat::from_u64(10),
@@ -186,7 +184,7 @@ pub fn init_fn_trace_profiler_threshold()
 )]
 pub fn init_fn_trace_profiler_use_heartbeats()
 -> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
-    let (n, r) = profiler_option(&["useHeartbeats"]);
+    let (n, r) = profiler_option(name!("trace.profiler.useHeartbeats"));
     crate::data::data::options::register_builtin_bool_option(
         n,
         false,
@@ -203,7 +201,7 @@ pub fn init_fn_trace_profiler_use_heartbeats()
 )]
 pub fn init_fn_trace_profiler_output()
 -> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
-    let (n, r) = profiler_option(&["output"]);
+    let (n, r) = profiler_option(name!("trace.profiler.output"));
     crate::data::data::options::register_builtin_string_option(
         n,
         "",
@@ -220,7 +218,7 @@ pub fn init_fn_trace_profiler_output()
 )]
 pub fn init_fn_trace_profiler_serve()
 -> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
-    let (n, r) = profiler_option(&["serve"]);
+    let (n, r) = profiler_option(name!("trace.profiler.serve"));
     crate::data::data::options::register_builtin_bool_option(
         n,
         false,
@@ -237,7 +235,7 @@ pub fn init_fn_trace_profiler_serve()
 )]
 pub fn init_fn_trace_profiler_output_pp()
 -> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
-    let (n, r) = profiler_option(&["output", "pp"]);
+    let (n, r) = profiler_option(name!("trace.profiler.output.pp"));
     crate::data::data::options::register_builtin_bool_option(
         n,
         false,
@@ -268,7 +266,7 @@ pub fn init_fn_debug_trace_class() -> Result<Obj, IoError> {
     r = Name::str(r, LString::new("_hyg"));
     r = Name::num(r, lean_obj::Nat::from_u64(2));
     register_trace_class(
-        lean_obj::Shared::new(name("debug")).into_inner(),
+        lean_obj::Shared::new(lean_name!("debug")).into_inner(),
         false,
         lean_obj::Shared::new(r).into_inner(),
     )
@@ -332,7 +330,6 @@ lean_obj::import! {
     pap fn string_hashable_raw_hash_pap() -> Closure = "l_String_instHashableRaw_hash___boxed" / 1;
     pap fn inst_hashable_prod_pap(a: Obj, b: Obj) -> Closure = "l_instHashableProd___redArg___lam__0___boxed" / 3;
     fn hash_map_insert(beq: Obj, hashable: Obj, m: Obj, k: Obj, v: Obj) -> Obj = "l_Std_DHashMap_Internal_Raw_u2080_insert___redArg";
-    fn array_qsort(as_: Obj, lt: Obj, lo: Obj, hi: Obj) -> Obj = "l_Array_qsort___redArg";
 }
 
 /// `m.getD k d` of a `Std.HashMap` keyed through the `BEq` and `Hashable` instances given
@@ -423,7 +420,7 @@ pub fn modify_traces(inst_trace: MonadTrace<Obj>, f: Obj) -> Obj {
 /// `Lean.setTraceState s`: `modifyTraceState fun _ => s`.
 #[lean_obj::lean_export("Lean.setTraceState", erased = [0], red_arg(x1, x2))]
 pub fn set_trace_state(inst_trace: MonadTrace<Obj>, s: TraceState) -> Obj {
-    let g = Closure::from_fn_with(vec![s.into_obj()], 1, |c, _| c[0].clone()).into_obj();
+    let g = Closure::from_fn_with(vec![s.into_obj()], 1, |c, _| c[0].take()).into_obj();
     modify_trace_state(inst_trace.as_obj(), g)
 }
 
@@ -446,7 +443,7 @@ pub fn get_reset_traces(inst_monad: Monad<Obj>, inst_trace: MonadTrace<Obj>) -> 
         drop(s);
         let reset = modify_trace_state(&c[1], RESET_TRACES.get().clone());
         Dict::of(&c[0]).bind_with(reset, vec![c[0].clone(), old.into_obj()], |c, _| {
-            Dict::of(&c[0]).pure(c[1].clone())
+            Dict::of(&c[0]).pure(c[1].take())
         })
     })
 }
@@ -470,12 +467,13 @@ pub fn is_tracing_enabled_for(
             let get_opts = MonadOptions::<Obj>::cast_ref(&c[1]).get_options().clone();
             d.bind_with(
                 get_opts,
-                vec![c[0].clone(), inherited, c[2].clone()],
+                vec![c[0].clone(), inherited, c[2].take()],
                 |c, opts| {
+                    let cls = Name::from_obj(c[2].take());
                     let enabled = check_trace_option(
                         HashSet::<Name>::cast_ref(&c[1]),
                         Options::cast_ref(&opts),
-                        Name::from_obj(c[2].clone()),
+                        cls,
                     );
                     Dict::of(&c[0]).pure(lean_types::Boxed::new(enabled).into_obj())
                 },
@@ -544,10 +542,12 @@ pub fn add_raw_trace(
     let d = Dict::new(&inst_monad);
     let caps = vec![d.inst(), inst_trace.into_obj(), inst_amc, msg.into_obj()];
     d.bind_with(get_ref(inst_ref.as_obj()), caps, |c, r| {
+        let msg = c[3].take();
         let d = Dict::of(&c[0]);
-        let x = add_message_context(&c[2], c[3].clone());
-        d.bind_with(x, vec![c[1].clone(), r], |c, msg| {
-            push_trace(&c[0], c[1].clone(), msg)
+        let x = add_message_context(&c[2], msg);
+        d.bind_with(x, vec![c[1].take(), r], |c, msg| {
+            let r = c[1].take();
+            push_trace(&c[0], r, msg)
         })
     })
 }
@@ -578,12 +578,14 @@ pub fn add_trace(
         msg.into_obj(),
     ];
     d.bind_with(get_ref(inst_ref.as_obj()), caps, |c, r| {
+        let msg = c[4].take();
         let d = Dict::of(&c[0]);
-        let x = add_message_context(&c[2], c[4].clone());
-        d.bind_with(x, vec![c[1].clone(), r, c[3].clone()], |c, msg| {
-            let data = trace_data(Name::from_obj(c[2].clone()), false, LString::new(""));
+        let x = add_message_context(&c[2], msg);
+        d.bind_with(x, vec![c[1].take(), r, c[3].take()], |c, msg| {
+            let r = c[1].take();
+            let data = trace_data(Name::from_obj(c[2].take()), false, LString::new(""));
             let node = MessageData::trace(data, MessageData::from_obj(msg), LArray::new());
-            push_trace(&c[0], c[1].clone(), node.into_obj())
+            push_trace(&c[0], r, node.into_obj())
         })
     })
 }
@@ -615,13 +617,13 @@ pub fn trace(
         if !lean_types::Boxed::<bool>::from_obj(enabled).get() {
             return d.pure(Obj::boxed(0));
         }
-        let msg = Closure::cast_ref(&c[5]).apply1(Obj::boxed(0));
+        let msg = Closure::from_obj(c[5].take()).into_apply1(Obj::boxed(0));
         add_trace(
             Value::from_obj(c[0].clone()),
-            Value::from_obj(c[1].clone()),
-            Value::from_obj(c[2].clone()),
-            Value::from_obj(c[3].clone()),
-            Name::from_obj(c[4].clone()),
+            Value::from_obj(c[1].take()),
+            Value::from_obj(c[2].take()),
+            Value::from_obj(c[3].take()),
+            Name::from_obj(c[4].take()),
             Value::from_obj(msg),
         )
     })
@@ -656,18 +658,18 @@ pub fn trace_m(
         }
         let caps = vec![
             c[0].clone(),
-            c[1].clone(),
-            c[2].clone(),
-            c[3].clone(),
-            c[4].clone(),
+            c[1].take(),
+            c[2].take(),
+            c[3].take(),
+            c[4].take(),
         ];
-        d.bind_with(c[5].clone(), caps, |c, msg| {
+        d.bind_with(c[5].take(), caps, |c, msg| {
             add_trace(
-                Value::from_obj(c[0].clone()),
-                Value::from_obj(c[1].clone()),
-                Value::from_obj(c[2].clone()),
-                Value::from_obj(c[3].clone()),
-                Name::from_obj(c[4].clone()),
+                Value::from_obj(c[0].take()),
+                Value::from_obj(c[1].take()),
+                Value::from_obj(c[2].take()),
+                Value::from_obj(c[3].take()),
+                Name::from_obj(c[4].take()),
                 Value::from_obj(msg),
             )
         })
@@ -708,24 +710,20 @@ pub fn add_trace_node(
             .map(|e| e.msg().clone())
             .collect();
         let node = MessageData::trace(
-            TraceData::from_obj(c[4].clone()),
-            MessageData::from_obj(c[6].clone()),
+            TraceData::from_obj(c[4].take()),
+            MessageData::from_obj(c[6].take()),
             LArray::from_vec(children),
         );
         let x = add_message_context(&c[2], node.into_obj());
-        d.bind_with(
-            x,
-            vec![c[1].clone(), c[3].clone(), c[5].clone()],
-            |c, msg| {
-                let g = traces_fn(vec![c[1].clone(), c[2].clone(), msg], |c, _| {
-                    Traces::from_obj(c[0].clone()).push(TraceElem::mk(
-                        Syntax::from_obj(c[1].clone()),
-                        MessageData::from_obj(c[2].clone()),
-                    ))
-                });
-                modify_trace_state(&c[0], g)
-            },
-        )
+        d.bind_with(x, vec![c[1].take(), c[3].take(), c[5].take()], |c, msg| {
+            let g = traces_fn(vec![c[1].take(), c[2].take(), msg], |c, _| {
+                Traces::from_obj(c[0].clone()).push(TraceElem::mk(
+                    Syntax::from_obj(c[1].clone()),
+                    MessageData::from_obj(c[2].clone()),
+                ))
+            });
+            modify_trace_state(&c[0], g)
+        })
     });
     // `withRef ref body`: `MonadRef.withRef (replaceRef ref (← getRef)) body`.
     let with_ref = inst_ref.with_ref().clone();
@@ -737,7 +735,7 @@ pub fn add_trace_node(
                 Syntax::cast_ref(&c[0]),
                 Syntax::cast_ref(&old),
             );
-            Closure::cast_ref(&c[1]).apply3(Obj::boxed(0), r.into_obj(), c[2].clone())
+            Closure::from_obj(c[1].take()).into_apply3(Obj::boxed(0), r.into_obj(), c[2].take())
         },
     )
 }
@@ -771,13 +769,13 @@ pub fn with_start_stop(
     d.bind_with(now.clone(), vec![d.inst(), now, act, scale], |c, start| {
         let d = Dict::of(&c[0]);
         d.bind_with(
-            c[2].clone(),
-            vec![c[0].clone(), c[1].clone(), start, c[3].clone()],
+            c[2].take(),
+            vec![c[0].clone(), c[1].take(), start, c[3].take()],
             |c, a| {
                 let d = Dict::of(&c[0]);
                 d.bind_with(
-                    c[1].clone(),
-                    vec![c[0].clone(), c[2].clone(), a, c[3].clone()],
+                    c[1].take(),
+                    vec![c[0].clone(), c[2].take(), a, c[3].take()],
                     |c, stop| {
                         let to_time = |n: &Obj| {
                             let f = float_of_nat(Nat::cast_ref(n).clone());
@@ -794,7 +792,7 @@ pub fn with_start_stop(
                             lean_types::Boxed::new(to_time(&c[1])),
                             lean_types::Boxed::new(to_time(&stop)),
                         );
-                        let r = lean_types::Prod::<Obj, Obj>::new(c[2].clone(), times.into_obj());
+                        let r = lean_types::Prod::<Obj, Obj>::new(c[2].take(), times.into_obj());
                         Dict::of(&c[0]).pure(r.into_obj())
                     },
                 )
@@ -937,7 +935,7 @@ pub fn with_trace_node_post_callback(
     d.bind_with(get_ref(inst_ref.as_obj()), caps, |c, r| {
         let d = Dict::of(&c[0]);
         // `try msg res catch _ => pure m!"<exception thrown while producing trace node message>"`.
-        let m = Closure::cast_ref(&c[6]).apply1(c[7].clone());
+        let m = Closure::from_obj(c[6].take()).into_apply1(c[7].clone());
         let handler = Closure::from_fn_with(vec![c[0].clone()], 1, |c, _| {
             let placeholder = crate::data::vocab::message_format::string_to_message_data_port(
                 LString::new("<exception thrown while producing trace node message>"),
@@ -948,28 +946,28 @@ pub fn with_trace_node_post_callback(
         let m = Closure::cast_ref(except.try_catch()).apply3(Obj::boxed(0), m, handler.into_obj());
         let caps = vec![
             c[0].clone(),
-            c[1].clone(),
-            c[2].clone(),
-            c[3].clone(),
+            c[1].take(),
+            c[2].take(),
+            c[3].take(),
             c[4].clone(),
-            c[5].clone(),
+            c[5].take(),
             c[7].clone(),
-            c[8].clone(),
+            c[8].take(),
             r,
         ];
         d.bind_with(m, caps, |c, m| {
             let d = Dict::of(&c[0]);
             let x = add_trace_node(
                 Value::from_obj(c[0].clone()),
-                Value::from_obj(c[1].clone()),
-                Value::from_obj(c[2].clone()),
-                Value::from_obj(c[3].clone()),
-                Value::from_obj(c[5].clone()),
-                Value::from_obj(c[7].clone()),
-                Value::from_obj(c[8].clone()),
+                Value::from_obj(c[1].take()),
+                Value::from_obj(c[2].take()),
+                Value::from_obj(c[3].take()),
+                Value::from_obj(c[5].take()),
+                Value::from_obj(c[7].take()),
+                Value::from_obj(c[8].take()),
                 Value::from_obj(m),
             );
-            d.bind_with(x, vec![c[0].clone(), c[4].clone(), c[6].clone()], |c, _| {
+            d.bind_with(x, vec![c[0].clone(), c[4].take(), c[6].take()], |c, _| {
                 of_except(&Dict::of(&c[0]), &c[1], &c[2])
             })
         })
@@ -1344,7 +1342,11 @@ pub fn with_trace_node_before(
                             Syntax::cast_ref(&c[0]),
                             Syntax::cast_ref(&old),
                         );
-                        Closure::cast_ref(&c[1]).apply3(Obj::boxed(0), r.into_obj(), c[2].clone())
+                        Closure::from_obj(c[1].take()).into_apply3(
+                            Obj::boxed(0),
+                            r.into_obj(),
+                            c[2].take(),
+                        )
                     },
                 );
                 let mut caps = c.to_vec();
@@ -1409,7 +1411,7 @@ pub fn print_traces(
             LArray::from_vec(items),
             0,
             Obj::boxed(0),
-            vec![c[1].clone()],
+            vec![c[1].take()],
             |d, c, _, msg| {
                 let fmt = message_data_format_pap(msg.clone(), Obj::boxed(0));
                 let fmt = base_io_to_io_pap(Obj::boxed(0), fmt.into_obj());
@@ -1495,10 +1497,10 @@ pub fn add_trace_as_messages(
         if profiler_is_exporting(Options::cast_ref(&opts)) {
             return d.pure(Obj::boxed(0));
         }
-        let reset = get_reset_traces(Value::from_obj(c[0].clone()), Value::from_obj(c[3].clone()));
+        let reset = get_reset_traces(Value::from_obj(c[0].clone()), Value::from_obj(c[3].take()));
         d.bind_with(
             reset,
-            vec![c[0].clone(), c[1].clone(), c[2].clone()],
+            vec![c[0].clone(), c[1].take(), c[2].take()],
             |c, traces| {
                 let d = Dict::of(&c[0]);
                 let traces = Traces::from_obj(traces);
@@ -1514,7 +1516,7 @@ pub fn add_trace_as_messages(
                     LArray::from_vec(items),
                     0,
                     empty_hash_map(),
-                    vec![c[1].clone()],
+                    vec![c[1].take()],
                     |d, c, m, e| {
                         let get = get_ref(&c[0]);
                         d.bind_with(get, vec![d.inst(), m, e.clone()], |c, cur| {
@@ -1561,39 +1563,22 @@ pub fn add_trace_as_messages(
                         })
                     },
                 );
-                d.bind_with(grouped, vec![c[0].clone(), c[2].clone()], |c, m| {
+                d.bind_with(grouped, vec![c[0].clone(), c[2].take()], |c, m| {
                     let d = Dict::of(&c[0]);
-                    let pairs = hash_map_to_array(&m);
-                    let size = pairs.len();
-                    let lt = crate::data::data::lsp::closure_fn(2, |args| {
-                        let start = |p: &Obj| {
-                            let range = p
-                                .ctor()
-                                .expect("a Prod")
-                                .field(0)
-                                .ctor()
-                                .expect("a Prod")
-                                .field(0)
-                                .clone();
-                            lean_types::init::prelude::PosRaw::from_obj(range)
-                                .byte_idx()
-                                .clone()
-                        };
-                        lean_types::Boxed::new(start(&args[0]) < start(&args[1])).into_obj()
-                    });
-                    let hi = Nat::from_u64(size.saturating_sub(1) as u64);
-                    let sorted = array_qsort(
-                        LArray::from_vec(pairs).into_obj(),
-                        lt.into_obj(),
-                        Nat::from_u64(0).into_obj(),
-                        hi.into_obj(),
-                    );
-                    let sorted = LArray::<Obj>::from_obj(sorted);
+                    let mut pairs = hash_map_to_array(&m);
+                    let start = |p: &Obj| {
+                        let range = p.ctor().expect("a Prod").field(0);
+                        let range = range.ctor().expect("a Prod").field(0).clone();
+                        lean_types::init::prelude::PosRaw::from_obj(range)
+                            .byte_idx()
+                            .clone()
+                    };
+                    slean_base::sort::qsort(&mut pairs, |a, b| start(a) < start(b));
                     let logged = d.fold_with(
-                        sorted,
+                        LArray::from_vec(pairs),
                         0,
                         Obj::boxed(0),
-                        vec![c[1].clone()],
+                        vec![c[1].take()],
                         |d, c, _, p| {
                             use lean_types::lean::log::{MonadLog, MonadLogApi as _};
                             let p = p.ctor().expect("a Prod");
@@ -1628,9 +1613,9 @@ pub fn add_trace_as_messages(
                                 caps.push(file_name);
                                 d.bind_with(get_file_map, caps, |c, file_map| {
                                     let msg = crate::elab::exception::mk_message_core(
-                                        LString::from_obj(c[5].clone()),
+                                        LString::from_obj(c[5].take()),
                                         Value::from_obj(file_map),
-                                        MessageData::from_obj(c[2].clone()),
+                                        MessageData::from_obj(c[2].take()),
                                         lean_types::lean::message::MessageSeverity::from_repr(0),
                                         lean_types::init::prelude::PosRaw::cast_ref(&c[3]),
                                         lean_types::init::prelude::PosRaw::cast_ref(&c[4]),
@@ -1663,8 +1648,8 @@ pub fn inst_monad_trace_of_monad_lift(
         1,
         |c, mut args| {
             let f = args.pop().expect("the function");
-            let x = Closure::cast_ref(&c[0]).apply1(f);
-            Closure::cast_ref(&c[1]).apply2(Obj::boxed(0), x)
+            let x = Closure::from_obj(c[0].take()).into_apply1(f);
+            Closure::from_obj(c[1].take()).into_apply2(Obj::boxed(0), x)
         },
     );
     let get = lift(inst_trace.get_trace_state().clone());
@@ -1854,45 +1839,18 @@ impl TraceQuot {
     }
     /// `hygieneInfo` (the hygienic `(`'s identifier, its preresolution the namespace `Lean`).
     fn hygiene_info(&self) -> Syntax {
-        let ns = lean_types::init::prelude::Preresolved::namespace(name("Lean"));
+        let ns = lean_types::init::prelude::Preresolved::namespace(lean_name!("Lean"));
         self.node(
-            name("hygieneInfo"),
+            lean_name!("hygieneInfo"),
             vec![self.ident("", Name::anonymous(), vec![ns])],
         )
     }
     /// `(` as the hygienic parenthesis.
     fn lparen(&self) -> Syntax {
         self.node(
-            name("Lean.Parser.Term.hygienicLParen"),
+            lean_name!("Lean.Parser.Term.hygienicLParen"),
             vec![self.atom("("), self.hygiene_info()],
         )
-    }
-}
-
-/// `quote n` (`Quote Name`): `` `n `` as a name literal when it can be written so, else
-/// `quoteNameMk n`.
-fn quote_name(n: Name) -> Syntax {
-    match slean_init::core_data::init::meta::defs::get_escaped_name_parts_q(
-        lean_types::List::from_vec(vec![]),
-        n.clone(),
-    )
-    .get()
-    {
-        None => {
-            Syntax::from_obj(slean_init::core_data::init::meta::defs::quote_name_mk(n).into_obj())
-        }
-        Some(parts) => {
-            let parts: Vec<String> = parts.iter().map(|s| s.as_str().to_string()).collect();
-            let lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
-                LString::new(&format!("`{}", parts.join("."))),
-                lean_types::init::prelude::SourceInfo::none(),
-            );
-            Syntax::node(
-                lean_types::init::prelude::SourceInfo::none(),
-                name("Lean.Parser.Term.quotedName"),
-                LArray::from_vec(vec![Syntax::from_obj(lit.into_obj())]),
-            )
-        }
     }
 }
 
@@ -1916,101 +1874,112 @@ pub fn expand_trace_macro(
         scope: Nat::from_obj(c.field(2).clone()),
     };
     let is_interpolated = slean_init::core_data::init::prelude::syntax_get_kind(s.clone())
-        == name("interpolatedStrKind");
+        == lean_name!("interpolatedStrKind");
     let msg = if is_interpolated {
-        q.node(name("Lean.termM!_"), vec![q.atom("m!"), s])
+        q.node(lean_name!("Lean.termM!_"), vec![q.atom("m!"), s])
     } else {
         let decl = lean_types::init::prelude::Preresolved::decl(
-            name("Lean.MessageData"),
+            lean_name!("Lean.MessageData"),
             lean_types::List::from_vec(vec![]),
         );
-        let ns = lean_types::init::prelude::Preresolved::namespace(name("Lean.MessageData"));
-        let ty = q.ident("MessageData", name("MessageData"), vec![decl, ns]);
+        let ns = lean_types::init::prelude::Preresolved::namespace(lean_name!("Lean.MessageData"));
+        let ty = q.ident("MessageData", lean_name!("MessageData"), vec![decl, ns]);
         q.node(
-            name("Lean.Parser.Term.typeAscription"),
+            lean_name!("Lean.Parser.Term.typeAscription"),
             vec![
                 q.lparen(),
                 s,
                 q.atom(":"),
-                q.node(name("null"), vec![ty]),
+                q.node(lean_name!("null"), vec![ty]),
                 q.atom(")"),
             ],
         )
     };
-    let null = |args: Vec<Syntax>| q.node(name("null"), args);
-    let cls = q.ident("cls", name("cls"), vec![]);
+    let null = |args: Vec<Syntax>| q.node(lean_name!("null"), args);
+    let cls = q.ident("cls", lean_name!("cls"), vec![]);
     let cls_name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
         &slean_init::core_data::init::prelude::syntax_get_id(id),
     );
     // `let cls := `id`.
     let let_id_decl = q.node(
-        name("Lean.Parser.Term.letIdDecl"),
+        lean_name!("Lean.Parser.Term.letIdDecl"),
         vec![
-            q.node(name("Lean.Parser.Term.letId"), vec![cls.clone()]),
+            q.node(lean_name!("Lean.Parser.Term.letId"), vec![cls.clone()]),
             null(vec![]),
             null(vec![]),
             q.atom(":="),
-            quote_name(cls_name),
+            slean_init::core_data::init::meta::defs::quote_name(&cls_name),
         ],
     );
     let do_let = q.node(
-        name("Lean.Parser.Term.doLet"),
+        lean_name!("Lean.Parser.Term.doLet"),
         vec![
             q.atom("let"),
             null(vec![]),
-            q.node(name("Lean.Parser.Term.letConfig"), vec![null(vec![])]),
-            q.node(name("Lean.Parser.Term.letDecl"), vec![let_id_decl]),
+            q.node(lean_name!("Lean.Parser.Term.letConfig"), vec![null(vec![])]),
+            q.node(lean_name!("Lean.Parser.Term.letDecl"), vec![let_id_decl]),
         ],
     );
-    let item = |x: Syntax| q.node(name("Lean.Parser.Term.doSeqItem"), vec![x, null(vec![])]);
-    let decl = |n: &str| {
-        lean_types::init::prelude::Preresolved::decl(name(n), lean_types::List::from_vec(vec![]))
+    let item = |x: Syntax| {
+        q.node(
+            lean_name!("Lean.Parser.Term.doSeqItem"),
+            vec![x, null(vec![])],
+        )
+    };
+    let decl = |n: NameLit| {
+        lean_types::init::prelude::Preresolved::decl(
+            crate::data::names::of(n),
+            lean_types::List::from_vec(vec![]),
+        )
     };
     // `if (← Lean.isTracingEnabledFor cls) then Lean.addTrace cls msg`.
     let enabled = q.node(
-        name("Lean.Parser.Term.app"),
+        lean_name!("Lean.Parser.Term.app"),
         vec![
             q.ident(
                 "Lean.isTracingEnabledFor",
-                name("Lean.isTracingEnabledFor"),
-                vec![decl("Lean.isTracingEnabledFor")],
+                lean_name!("Lean.isTracingEnabledFor"),
+                vec![decl(name!("Lean.isTracingEnabledFor"))],
             ),
             null(vec![cls.clone()]),
         ],
     );
     let nested = q.node(
-        name("Lean.Parser.Term.nestedAction"),
+        lean_name!("Lean.Parser.Term.nestedAction"),
         vec![
             q.atom("←"),
-            q.node(name("Lean.Parser.Term.doExpr"), vec![enabled]),
+            q.node(lean_name!("Lean.Parser.Term.doExpr"), vec![enabled]),
         ],
     );
     let cond = q.node(
-        name("Lean.Parser.Term.paren"),
+        lean_name!("Lean.Parser.Term.paren"),
         vec![q.lparen(), nested, q.atom(")")],
     );
     let add = q.node(
-        name("Lean.Parser.Term.app"),
+        lean_name!("Lean.Parser.Term.app"),
         vec![
             q.ident(
                 "Lean.addTrace",
-                name("Lean.addTrace"),
-                vec![decl("Lean.addTrace")],
+                lean_name!("Lean.addTrace"),
+                vec![decl(name!("Lean.addTrace"))],
             ),
             null(vec![cls, msg]),
         ],
     );
     let then_seq = q.node(
-        name("Lean.Parser.Term.doSeqIndent"),
+        lean_name!("Lean.Parser.Term.doSeqIndent"),
         vec![null(vec![item(
-            q.node(name("Lean.Parser.Term.doExpr"), vec![add]),
+            q.node(lean_name!("Lean.Parser.Term.doExpr"), vec![add]),
         )])],
     );
     let do_if = q.node(
-        name("Lean.Parser.Term.doIf"),
+        lean_name!("Lean.Parser.Term.doIf"),
         vec![
             q.atom("if"),
-            q.node(name("Lean.Parser.Term.doIfProp"), vec![null(vec![]), cond]),
+            q.node(
+                lean_name!("Lean.Parser.Term.doIfProp"),
+                vec![null(vec![]), cond],
+            ),
             q.atom("then"),
             then_seq,
             null(vec![]),
@@ -2018,10 +1987,13 @@ pub fn expand_trace_macro(
         ],
     );
     let body = q.node(
-        name("Lean.Parser.Term.doSeqIndent"),
+        lean_name!("Lean.Parser.Term.doSeqIndent"),
         vec![null(vec![item(do_let), item(do_if)])],
     );
-    let stx = q.node(name("Lean.Parser.Term.doNested"), vec![q.atom("do"), body]);
+    let stx = q.node(
+        lean_name!("Lean.Parser.Term.doNested"),
+        vec![q.atom("do"), body],
+    );
     Obj::new_ctor(0, [stx.into_obj(), state.into_obj()], 0).finish()
 }
 
@@ -2041,7 +2013,7 @@ macro_rules! builtin_trace_classes {
             name.push("initFn");
             let r = crate::core::rt::names::hygienic_private_name(module, &name, $ctx, 2);
             $crate::data::util::trace::register_trace_class(
-                ::lean_obj::Shared::new($crate::data::data::options::name($cls)).into_inner(),
+                ::lean_obj::Shared::new($crate::lean_name!($cls)).into_inner(),
                 $inh,
                 r,
             )

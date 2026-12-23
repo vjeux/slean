@@ -15,7 +15,6 @@ use crate::grind::goal_types::{
     get_parents, get_root_enode, has_same_type, is_eq_false, is_eqv, is_inconsistent,
 };
 use crate::grind::handles::{Res, meta};
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
@@ -32,8 +31,8 @@ use lean_types::lean::meta::tactic::grind::types::{
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 
-name! {
-    EQ = "Eq",
+names! {
+    EQ = "Eq";
 }
 
 /// `solverExtensionsRef.get`.
@@ -425,8 +424,8 @@ pub fn entry_mk_action_core_go(
         acc = and_also(acc, ext.action().clone()).into_obj();
         i += 1;
     }
-    let r = Closure::cast_ref(&acc)
-        .call(m, vec![goal.into_obj(), kna, kp])
+    let r = Closure::from_obj(acc)
+        .into_call(m, vec![goal.into_obj(), kna, kp])
         .map_err(Exception::from_obj)?;
     Ok(lean_types::lean::meta::tactic::grind::types::ActionResult::from_obj(r))
 }
@@ -636,7 +635,7 @@ pub fn default_action_lam(
     kna: Obj,
     _kp: &Obj,
 ) -> Res<Obj> {
-    lean_obj::closure::Closure::cast_ref(&kna)
-        .call(m, vec![goal])
+    lean_obj::closure::Closure::from_obj(kna)
+        .into_call(m, vec![goal])
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }

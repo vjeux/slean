@@ -28,8 +28,8 @@ use lean_types::lean::meta::tactic::r#try::collect::{
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-crate::name! {
-    EQ_DEF = "eq_def",
+names! {
+    EQ_DEF = "eq_def";
 }
 
 /// The collector's state: `Result`, threaded by `&mut`.
@@ -142,20 +142,6 @@ fn is_e_match_theorem(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<bool> {
         ext,
         decl_name.clone(),
     )
-}
-
-#[allow(dead_code)] // used on <= v4.35 and >= v4.37 where slean-grind is held whole
-/// slean-grind's functions that try? reads: their compiled originals on <= v4.35 and >= v4.37.
-mod v435 {
-    use lean_types::init::prelude::Name;
-    use lean_types::lean::exception::Exception;
-    use lean_types::monad::CoreM;
-    lean_obj::import! {
-        /// `Grind.Extension.isEMatchTheorem ext declName`.
-        pub fn extension_is_e_match_theorem(m: &mut CoreM<'_>, ext0: &lean_obj::Obj, n1: Name) -> core::result::Result<bool, Exception> = "l_Lean_Meta_Grind_Extension_isEMatchTheorem"(ext0, n1, m..2);
-        /// `Grind.isGlobalSplit declName`.
-        pub fn is_global_split(m: &mut CoreM<'_>, n0: &Name) -> core::result::Result<bool, Exception> = "l_Lean_Meta_Grind_isGlobalSplit"(n0, m..2);
-    }
 }
 
 /// `saveEqnCandidate declName`.

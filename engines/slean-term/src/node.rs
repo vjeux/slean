@@ -7,6 +7,7 @@
 
 use crate::hash::{self, ANONYMOUS_NAME_HASH};
 use crate::ids::*;
+use slean_base::number::Natural;
 
 // ---------------------------------------------------------------------------------------
 // Names
@@ -16,6 +17,7 @@ pub(crate) const NAME_HOLE: u8 = 0;
 pub(crate) const NAME_ANON: u8 = 1;
 pub(crate) const NAME_STR: u8 = 2;
 pub(crate) const NAME_NUM: u8 = 3;
+pub(crate) const NAME_BIG: u8 = 4;
 
 /// A name node: `anonymous`, `str prefix s` or `num prefix n`.
 #[derive(Clone, Copy, Debug, Default)]
@@ -23,21 +25,57 @@ pub(crate) const NAME_NUM: u8 = 3;
 pub struct NameNode {
     pub(crate) kind: u8,
     pub(crate) prefix: u32,
-    /// The [`StrId`] of a string component or the number of a numeric one.
+    /// The [`StrId`] of a string component, the number of a numeric one, or the [`StrId`] of the
+    /// digits of one from 2^64 on ([`NameNumber`]).
     pub(crate) payload: u64,
     /// Lean's `Name.hash`.
     pub(crate) hash: u64,
 }
 
-/// A decoded name node.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum NameView {
-    /// `Name.anonymous`
-    Anonymous,
-    /// `Name.str prefix s`
-    Str(NameId, StrId),
-    /// `Name.num prefix n`
-    Num(NameId, u64),
+/// A name's node.
+pub type NameView = crate::form::NameView<NameId, StrId, NameNumber>;
+
+/// The number of a numeric component of a name: any natural number, as in Lean (spec 014 FR78). Within one
+/// store two of them are equal exactly when their numbers are; [`crate::Terms::name_number_cmp`] orders them.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum NameNumber {
+    /// Below 2^64.
+    Small(u64),
+    /// From 2^64 on: its decimal digits. A string and no [`NatId`]: an overlay that drops its terms drops
+    /// its big numbers with them, and keeps its names and strings ([`crate::Local::clear_terms`]).
+    Big(StrId),
+}
+
+impl NameNumber {
+    /// The number, if it's below 2^64.
+    pub fn small(self) -> Option<u64> {
+        match self {
+            NameNumber::Small(n) => Some(n),
+            NameNumber::Big(_) => None,
+        }
+    }
+
+    /// The number in 64-bit limbs, the lowest first, the last one not zero; `digits` reads a string of the
+    /// store it is of.
+    pub fn limbs<'a>(self, digits: impl FnOnce(StrId) -> &'a str) -> Vec<u64> {
+        match self {
+            NameNumber::Small(0) => Vec::new(),
+            NameNumber::Small(n) => vec![n],
+            NameNumber::Big(s) => {
+                let n = Natural::from_decimal(digits(s).as_bytes()).expect("a number in decimal");
+                n.limbs().to_vec()
+            }
+        }
+    }
+}
+
+/// Whether `digits` are what a store has for the number of a name from 2^64 on ([`NameNumber::Big`]): its
+/// decimal digits, and no zero in front. With any other text two names of a store would be one of Lean's.
+pub fn is_big_name_number(digits: &str) -> bool {
+    !digits.is_empty()
+        && digits.bytes().all(|b| b.is_ascii_digit())
+        && !digits.starts_with('0')
+        && digits.parse::<u64>().is_err()
 }
 
 impl NameNode {
@@ -59,7 +97,11 @@ impl NameNode {
     pub fn view(&self) -> NameView {
         match self.kind {
             NAME_STR => NameView::Str(NameId(self.prefix), StrId(self.payload as u32)),
-            NAME_NUM => NameView::Num(NameId(self.prefix), self.payload),
+            NAME_NUM => NameView::Num(NameId(self.prefix), NameNumber::Small(self.payload)),
+            NAME_BIG => {
+                let digits = StrId(self.payload as u32);
+                NameView::Num(NameId(self.prefix), NameNumber::Big(digits))
+            }
             _ => NameView::Anonymous,
         }
     }
@@ -88,13 +130,24 @@ impl NameNode {
                 payload: u64::from(s.0),
                 hash: hash::name_str_hash(prefix_hash(p), str_hash(s)),
             },
-            NameView::Num(p, n) => NameNode {
+            NameView::Num(p, NameNumber::Small(n)) => NameNode {
                 kind: NAME_NUM,
                 prefix: p.0,
                 payload: n,
                 hash: hash::name_num_hash(prefix_hash(p), n),
             },
+            NameView::Num(p, NameNumber::Big(digits)) => NameNode {
+                kind: NAME_BIG,
+                prefix: p.0,
+                payload: u64::from(digits.0),
+                hash: hash::name_num_hash(prefix_hash(p), hash::BIG_NAME_NUMBER_HASH),
+            },
         }
+    }
+
+    /// The string the node holds, a component's or a number's digits.
+    pub(crate) fn string(&self) -> Option<StrId> {
+        matches!(self.kind, NAME_STR | NAME_BIG).then_some(StrId(self.payload as u32))
     }
 }
 
@@ -150,22 +203,8 @@ impl Default for LevelNode {
     }
 }
 
-/// A decoded level node.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum LevelView {
-    /// `0`
-    Zero,
-    /// `l + 1`
-    Succ(LevelId),
-    /// `max a b`
-    Max(LevelId, LevelId),
-    /// `imax a b`
-    IMax(LevelId, LevelId),
-    /// A universe parameter.
-    Param(NameId),
-    /// A universe metavariable (`LMVarId` name).
-    MVar(NameId),
-}
+/// A level's node.
+pub type LevelView = crate::form::LevelView<LevelId, NameId>;
 
 const SEED_LZERO: u64 = 0x5a1e_0001;
 const SEED_LSUCC: u64 = 0x5a1e_0002;
@@ -523,38 +562,18 @@ impl ExprNode {
     }
 }
 
-/// A decoded expression node.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ExprView {
-    /// `#i`
-    BVar(u32),
-    /// A free variable.
-    FVar(FVarId),
-    /// A metavariable (`MVarId` name).
-    MVar(NameId),
-    /// `Sort u`
-    Sort(LevelId),
-    /// `c.{us}`
-    Const(NameId, LevelsId),
-    /// `f a`
-    App(ExprId, ExprId),
-    /// `fun (name : ty) => body`
-    Lam(NameId, ExprId, ExprId, BinderInfo),
-    /// `(name : ty) → body`
-    Pi(NameId, ExprId, ExprId, BinderInfo),
-    /// `let name : ty := val; body` (the flag is `nonDep`)
-    Let(NameId, ExprId, ExprId, ExprId, bool),
-    /// A natural number literal below 2^64.
-    NatSmall(u64),
-    /// A natural number literal of at least 2^64.
-    NatBig(NatId),
-    /// A string literal.
-    Str(StrId),
-    /// `mdata m e`
-    MData(MDataId, ExprId),
-    /// `e.idx` for the structure `name` (`Expr.proj name idx e`).
-    Proj(NameId, u32, ExprId),
-}
+/// A term's node.
+pub type ExprView = crate::form::View<
+    ExprId,
+    LevelId,
+    LevelsId,
+    NameId,
+    FVarId,
+    u32,
+    crate::NatValue,
+    StrId,
+    MDataId,
+>;
 
 /// An expression node's hot fields (spec 014 DEC-20): what the kernel and the elaborator's
 /// engines read as they walk terms. A binder's name and info, a `let`'s name, body and
@@ -815,8 +834,8 @@ impl ExprNode {
             Shape::Let(t, v) => {
                 ExprView::Let(NameId(cold.x), t, v, ExprId(cold.y), self.let_nondep())
             }
-            Shape::NatSmall(v) => ExprView::NatSmall(v),
-            Shape::NatBig(n) => ExprView::NatBig(n),
+            Shape::NatSmall(v) => ExprView::Nat(crate::NatValue::Small(v)),
+            Shape::NatBig(n) => ExprView::Nat(crate::NatValue::Big(n)),
             Shape::Str(s) => ExprView::Str(s),
             Shape::MData(m, e) => ExprView::MData(m, e),
             Shape::Proj(i, e) => ExprView::Proj(NameId(cold.x), i, e),
@@ -924,11 +943,13 @@ impl ExprNode {
                 let n = Self::make(ExprKind::Let, nondep, t.0, val.0, flags, lbr, SUPPORT_NONE);
                 (n, Cold::let_(x, b))
             }
-            ExprView::NatSmall(v) => (
+            ExprView::Nat(crate::NatValue::Small(v)) => (
                 Self::make(ExprKind::NatLit, false, v as u32, (v >> 32) as u32, 0, 0, 0),
                 none,
             ),
-            ExprView::NatBig(id) => (Self::make(ExprKind::NatLit, true, id.0, 0, 0, 0, 0), none),
+            ExprView::Nat(crate::NatValue::Big(id)) => {
+                (Self::make(ExprKind::NatLit, true, id.0, 0, 0, 0, 0), none)
+            }
             ExprView::Str(s) => (Self::make(ExprKind::StrLit, false, s.0, 0, 0, 0, 0), none),
             ExprView::MData(m, e) => {
                 let ne = &env.e(e);
@@ -1050,7 +1071,10 @@ mod tests {
         assert_eq!(check(7, 0, 30, 40, Some([40, 0])), Err("name"));
         assert_eq!(check(9, 0, 3, 4, Some([1, 40])), Err("expr"));
         assert_eq!(check(10, BITS_EXTRA, 40, 0, None), Err("nat"));
-        assert_eq!(check(10, 0, 40, 0, None), Ok(ExprView::NatSmall(40)));
+        assert_eq!(
+            check(10, 0, 40, 0, None),
+            Ok(ExprView::Nat(crate::NatValue::Small(40)))
+        );
         assert_eq!(check(11, 0, 40, 0, None), Err("str"));
         assert_eq!(check(12, 0, 40, 1, None), Err("mdata"));
         assert_eq!(check(4, 0, 40, 0, None), Err("level"));
@@ -1067,13 +1091,8 @@ mod tests {
     /// exactly when the kind has them, for every kind byte, flag bits and cold entry or none.
     #[test]
     fn a_row_s_view_is_its_node_s_view() {
-        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
-        let mut next = move || {
-            seed ^= seed << 13;
-            seed ^= seed >> 7;
-            seed ^= seed << 17;
-            seed
-        };
+        let mut random = slean_base::random::Random::new(0);
+        let mut next = move || random.bits();
         for kind in 0..=16u8 {
             for bits in [0, 0x5, 0xF, BITS_EXTRA, BITS_EXTRA | 0xA, 0x20, 0x80] {
                 for cold in [None, Some([next() as u32, next() as u32])] {
@@ -1126,10 +1145,10 @@ impl NameNode {
         b
     }
 
-    /// The node [`NameNode::to_le_bytes`] wrote; `None` for a kind other than `anonymous`,
-    /// `str` or `num`.
+    /// The node [`NameNode::to_le_bytes`] wrote; `None` for an unknown kind or a hole. Whether the string
+    /// of a number from 2^64 on is one, whoever reads the row has to ask ([`is_big_name_number`]).
     pub fn from_le_bytes(b: &[u8; 24]) -> Option<NameNode> {
-        matches!(b[0], NAME_ANON | NAME_STR | NAME_NUM).then(|| NameNode {
+        matches!(b[0], NAME_ANON | NAME_STR | NAME_NUM | NAME_BIG).then(|| NameNode {
             kind: b[0],
             prefix: get32(b, 4),
             payload: get64(b, 8),
@@ -1284,9 +1303,11 @@ impl ExprNode {
             }
             (10, None) if extra => {
                 c.nat(x)?;
-                ExprView::NatBig(NatId(x))
+                ExprView::Nat(crate::NatValue::Big(NatId(x)))
             }
-            (10, None) => ExprView::NatSmall(u64::from(x) | (u64::from(y) << 32)),
+            (10, None) => {
+                ExprView::Nat(crate::NatValue::Small(u64::from(x) | (u64::from(y) << 32)))
+            }
             (11, None) => {
                 c.str(x)?;
                 ExprView::Str(StrId(x))

@@ -17,7 +17,6 @@ use crate::grind::meta_calls::{infer_type, is_def_eq_d};
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::expr_match::safe::{app_of, spine};
-use crate::name;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
@@ -33,16 +32,16 @@ use lean_types::monad::{EMatchM, GoalM, MetaM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-name! {
-    EQ = "Eq",
-    HEQ = "HEq",
-    NEG_NEG = "Neg.neg",
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    HDIV_HDIV = "HDiv.hDiv",
-    NESTED_PROOF = "Lean.Grind.nestedProof",
-    CAST = "cast",
-    UNIQ_GRIND_EMATCH = "_uniq.grind.ematch",
-    CLS_INSTANCE_ASSIGNMENT = "grind.ematch.instance.assignment",
+names! {
+    EQ = "Eq";
+    HEQ = "HEq";
+    NEG_NEG = "Neg.neg";
+    OF_NAT_OF_NAT = "OfNat.ofNat";
+    HDIV_HDIV = "HDiv.hDiv";
+    NESTED_PROOF = "Lean.Grind.nestedProof";
+    CAST = "cast";
+    UNIQ_GRIND_EMATCH = "_uniq.grind.ematch";
+    CLS_INSTANCE_ASSIGNMENT = "grind.ematch.instance.assignment";
 }
 
 fn goal<'b, 'a>(m: &'b mut EMatchM<'a>) -> &'b mut GoalM<'a> {
@@ -472,8 +471,7 @@ pub fn check_size(m: &mut MetaM<'_>, e: &Expr, threshold: &Nat) -> Res<bool> {
                     }
                     return Ok(true);
                 }
-                let info =
-                    crate::meta::fun_info::exports::get_fun_info_ported(m, f, LOption::none())?;
+                let info = crate::meta::fun_info::exports::get_fun_info(m, f, LOption::none())?;
                 let pinfos: Vec<_> = info.param_info().iter().cloned().collect();
                 for (i, a) in args.iter().enumerate() {
                     if let Some(p) = pinfos.get(i) {
@@ -830,7 +828,8 @@ pub fn collect_consts_with_level_mvars(
     }
     let mut set =
         <lean_types::lean_std::data::hash_set::basic::HashSet<Expr> as HashSetExt<Expr>>::empty();
-    let mut seen: rustc_hash::FxHashSet<usize> = rustc_hash::FxHashSet::default();
+    let mut seen: slean_base::hash::table::FxHashSet<usize> =
+        slean_base::hash::table::FxHashSet::default();
     let mut stack: Vec<Expr> = vec![e];
     while let Some(e) = stack.pop() {
         if !e.has_level_mvar() || !seen.insert(e.obj().addr()) {

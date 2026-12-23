@@ -11,8 +11,8 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-crate::name! {
-    WF_PARAM = "wfParam",
+names! {
+    WF_PARAM = "wfParam";
 }
 
 /// `isWfParam? e`: `x` when `e` is `wfParam x`.
@@ -203,12 +203,12 @@ pub fn get_simp_context(
     )
 }
 
-crate::name! {
-    WF_PREPROCESS = "wf.preprocess",
-    PARAM_PROJ = "Lean.Elab.WF.paramProj",
-    PARAM_MATCHER = "Lean.Elab.WF.paramMatcher",
-    PARAM_LET = "Lean.Elab.WF.paramLet",
-    ELAB_DEFINITION_WF = "Elab.definition.wf",
+names! {
+    WF_PREPROCESS = "wf.preprocess";
+    PARAM_PROJ = "Lean.Elab.WF.paramProj";
+    PARAM_MATCHER = "Lean.Elab.WF.paramMatcher";
+    PARAM_LET = "Lean.Elab.WF.paramLet";
+    ELAB_DEFINITION_WF = "Elab.definition.wf";
 }
 
 /// `preprocess e` (with `wf.preprocess` on): `e`'s `let`s made `have`s, its parameters marked

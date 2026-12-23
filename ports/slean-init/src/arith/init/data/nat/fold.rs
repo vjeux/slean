@@ -13,7 +13,9 @@ pub fn fold_tr_loop(n: &Nat, f: Obj, j: Nat, a: Obj) -> Obj {
     let mut j = j;
     let mut a = a;
     while !j.is_zero() {
-        a = f.apply3(n.sub(&j).into_obj(), Obj::boxed(0), a);
+        a = f
+            .clone()
+            .into_apply3(n.sub(&j).into_obj(), Obj::boxed(0), a);
         j = j.sub(&nat(1));
     }
     a

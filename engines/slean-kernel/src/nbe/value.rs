@@ -67,10 +67,13 @@ pub(crate) enum Tag {
     /// A term with metadata around it (spec 014 FR84): `a` = the metadata, `c` = the term's value.
     /// Another term to Lean's kernel, which looks through metadata only at a head.
     MData,
+    /// What stands where a variable is that no term reads (spec 014 FR20): equal to itself alone, never
+    /// reduced, without a type. It is no constant and has no name, so nothing a file declares can stand for it.
+    Unread,
 }
 
 /// How many kinds of values there are.
-pub(crate) const TAGS: usize = Tag::MData as usize + 1;
+pub(crate) const TAGS: usize = Tag::Unread as usize + 1;
 
 /// A value node (20 bytes).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

@@ -47,8 +47,10 @@ use lean_types::lean::expr::{
 };
 use lean_types::lean::level::{Level, LevelApi, LevelView};
 use lean_types::{List, ListApi, Prod, ProdApi};
+use slean_base::Cache;
+use slean_base::file;
+use slean_base::hash::table::FxHashMap;
 use slean_base::sync::OnceLock;
-use slean_leanobj::fx::FxHashMap;
 use std::path::{Path, PathBuf};
 
 static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -134,24 +136,18 @@ pub fn dir() -> Option<&'static Path> {
         // `lake check`'s sandboxed half (`LAKE_CHECK_EXPORT`, under `bwrap --clearenv`, which
         // drops `SLEAN_PROOF_CACHE`): an audit elaborates every proof, and its `.ilean` files
         // are compared with Lean's.
-        if std::env::var_os("LAKE_CHECK_EXPORT").is_some() {
+        if slean_base::env::LAKE_CHECK_EXPORT.is_set() {
             return None;
         }
-        let v = std::env::var_os("SLEAN_PROOF_CACHE")?;
+        let v = slean_base::env::SLEAN_PROOF_CACHE.get()?;
         let d = match v.to_string_lossy().trim() {
             "" | "0" | "off" | "false" => return None,
-            "1" | "on" | "true" => default_dir()?,
+            "1" | "on" | "true" => Cache::Proofs.dir()?,
             _ => PathBuf::from(v),
         };
         writable(&d).then_some(d)
     })
     .as_deref()
-}
-
-/// slean-config's cache `proofs` (`$XDG_CACHE_HOME/slean/proofs`, else
-/// `$HOME/.cache/slean/proofs`: spec 007 FR1).
-fn default_dir() -> Option<PathBuf> {
-    slean_base::cache_dir("proofs")
 }
 
 /// Whether entries can be written in `d` (created if missing): a read-only home or sandbox
@@ -166,7 +162,7 @@ fn writable(d: &Path) -> bool {
     ok
 }
 
-crate::static_name! {
+names! {
     ELAB_ASYNC = "Elab.async";
     ELAB_IN_SERVER = "Elab.inServer";
     DOC_VERSO = "doc.verso";
@@ -259,57 +255,51 @@ const MAGIC: &[u8] = b"slean-fr6-v7-lean-4.35.0\n";
 
 /// spec 017 FR48: the imports, which a cached body may have read anything of, once a session:
 /// each imported module, in the header's order, by its content where the pack holding it records
-/// it (Lake's hashes of its part files, `slean_pack::held::contents`: a pack's merge or compaction
-/// rewrites its file and keeps them; a module's own pack first, as an import reads it); a pack that
+/// it (Lake's hashes of its part files, `slean_pack::held::content`: its own pack does); a pack that
 /// records none, or is no longer where it was read, by its path and content id; each other
-/// file by its path, size, modification time and inode as this process read it (the cache is the
-/// machine's, DEC-8: a build and the language server read the same files). Named by its file, every
+/// file by its path and its identity as this process read it. Named by its file, every
 /// entry a full `lake build` of Mathlib stored named its imports' packs before the build merged
-/// them into its package pack, and no later build hit one (Dec 21). `None` when what a file was isn't
-/// known.
+/// them into its package pack, and no later build hit one (Dec 21).
+///
+/// `None`, for no proof to be kept or served, when a file's identity doesn't tell of every change (spec 011 FR32: on
+/// tmpfs, in a Docker image, another user's file): only its bytes would, and all of Mathlib's `.olean` files, 5 GB, take
+/// 2.2 s on 176 processors.
 fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u128> {
     static MEMO: lean_obj::session::SessionLocal<crate::sync::Mutex<Option<u128>>> =
         lean_obj::session::SessionLocal::new();
     if let Some(v) = *MEMO.get().lock().unwrap_or_else(|e| e.into_inner()) {
         return Some(v);
     }
-    use crate::elab::import::ReadFrom;
-    use lean_types::lean::compacted_region::CompactedRegionApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     #[allow(unused_imports)]
     use lean_types::prelude::*;
-    use slean_pack::held::{self, Contents};
     let header = crate::env::environment::header(env);
-    let regions = header.regions();
-    let read = crate::elab::import::module_files(env);
     // Each file once (a pack's modules each have regions named after it): its contents, else what
     // tells it from others.
-    let mut seen = rustc_hash::FxHashSet::default();
-    let mut content: rustc_hash::FxHashMap<String, Vec<u8>> = rustc_hash::FxHashMap::default();
-    let mut packages = Vec::new();
+    let mut seen = slean_base::hash::table::FxHashSet::default();
+    let mut content: slean_base::hash::table::FxHashMap<String, Vec<u8>> =
+        slean_base::hash::table::FxHashMap::default();
     let mut files = Vec::new();
-    for (r, read) in regions.iter().zip(read) {
-        let read = read?;
-        let path = r.file_path().to_string().as_str().to_owned();
-        if !seen.insert((path.clone(), read)) {
+    for (path, root, pack) in crate::elab::import::regions_of(env) {
+        let file = match pack {
+            Some(_) => None,
+            None => Some(slean_olean_abi::reader::told_identity(&path, root)?),
+        };
+        if !seen.insert((path.clone(), pack, file)) {
             continue;
         }
-        let told = match read {
-            ReadFrom::Pack(id) => match held::contents(std::path::Path::new(&path), id) {
-                Some(Contents::Module { name, hashes }) => {
+        let told = match pack {
+            Some(id) => match slean_pack::held::content(std::path::Path::new(&path), id) {
+                Some(module) => {
                     // (two versions of it, its data and its IR read from one each: both)
-                    content.entry(name).or_default().extend(hashes);
-                    continue;
-                }
-                Some(Contents::Package(map)) => {
-                    packages.push(map);
+                    let hashes = content.entry(module.name).or_default();
+                    hashes.extend(module.hashes);
                     continue;
                 }
                 None => id.content_id().to_vec(),
             },
-            ReadFrom::File(id) => [id.size, id.mtime as u64, id.mtime_ns, id.dev, id.ino]
-                .iter()
-                .flat_map(|x| x.to_le_bytes())
+            None => (file.iter().flat_map(|id| id.words()))
+                .flat_map(u64::to_le_bytes)
                 .collect(),
         };
         files.push((path, told));
@@ -320,10 +310,7 @@ fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u1
         let name = crate::env::native_slean::dotted(n)?;
         h.update(name.as_bytes());
         h.update(&[0]);
-        let hashes = content
-            .get(&name)
-            .or_else(|| packages.iter().find_map(|m| m.get(&name)));
-        match hashes {
+        match content.get(&name) {
             Some(b) => {
                 h.update(&[1]);
                 h.update(&(b.len() as u64).to_le_bytes());
@@ -337,7 +324,7 @@ fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u1
     h.update(b"files\0");
     for (path, told) in files {
         h.update(path.as_bytes());
-        h.update(&[0]);
+        h.update(&[0, told.len() as u8]);
         h.update(&told);
     }
     let v = u128::from_le_bytes(h.finalize().as_bytes()[..16].try_into().ok()?);
@@ -345,29 +332,14 @@ fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u1
     Some(v)
 }
 
-/// spec 017 FR48: this `lean` binary, by its size and modification time: its tactics make the
-/// proofs it caches.
-fn binary_fp() -> u128 {
-    static FP: OnceLock<u128> = OnceLock::new();
+/// spec 017 FR48: this `lean` binary, by its file's identity: its tactics make the
+/// proofs it caches. `None` when it has none.
+fn binary_fp() -> Option<u128> {
+    static FP: OnceLock<Option<u128>> = OnceLock::new();
     *FP.get_or_init(|| {
-        let Some(md) = std::env::current_exe()
-            .ok()
-            .and_then(|p| std::fs::metadata(p).ok())
-        else {
-            return 0;
-        };
-        let t = md
-            .modified()
-            .ok()
-            .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
-            .map_or(0, |d| d.as_nanos());
-        let mut b = md.len().to_le_bytes().to_vec();
-        b.extend_from_slice(&t.to_le_bytes());
-        u128::from_le_bytes(
-            blake3::hash(&b).as_bytes()[..16]
-                .try_into()
-                .unwrap_or([0; 16]),
-        )
+        let id = slean_olean_abi::libs::library_identity("")?;
+        let of = slean_base::hash::digest(id.as_bytes());
+        of.first_chunk().map(|b| u128::from_le_bytes(*b))
     })
 }
 
@@ -1716,7 +1688,7 @@ fn lookup(dir: &Path, key: &Key) -> Option<Entry> {
         .ok()
         .and_then(|bytes| entry_of_file(&bytes, key))
     {
-        mark_used(&key.path(dir));
+        slean_base::cache::mark_used(&key.path(dir));
         return Some(e);
     }
     // The second tier: the entries an imported module's `.slean` ships (olean/db's
@@ -1839,17 +1811,8 @@ fn file_bytes(key: &Key, enc: &[u8]) -> Vec<u8> {
 /// Writes an encoded entry at `path`, `key`'s; a failure leaves the cache as it was (the write
 /// goes to a temporary file renamed into place).
 fn write_entry(path: &Path, key: &Key, enc: &[u8]) -> bool {
-    let Some(parent) = path.parent() else {
-        return false;
-    };
-    if std::fs::create_dir_all(parent).is_err() {
-        return false;
-    }
-    // (hidden: [`collect`] takes no such file for an entry)
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let tmp = slean_base::replace::beside(&parent.join(format!(".{name}")));
     let bytes = file_bytes(key, enc);
-    let ok = std::fs::write(&tmp, &bytes).is_ok() && std::fs::rename(&tmp, path).is_ok();
+    let ok = slean_base::replace::replace_file(path, &bytes).is_ok();
     if ok {
         note_written(bytes.len() as u64);
     }
@@ -1859,22 +1822,7 @@ fn write_entry(path: &Path, key: &Key, enc: &[u8]) -> bool {
 // -------------------------------------------------------------------------------------------------
 // The local directory's bound (spec 017 DEC-8): least recently used entries go first.
 
-/// The most bytes of entries the local directory keeps: `SLEAN_TUNE=proof-cache-max-gb` gibibytes
-/// (a decimal; default 8; 0 sets no bound).
-fn max_bytes() -> u64 {
-    static MAX: OnceLock<u64> = OnceLock::new();
-    *MAX.get_or_init(|| {
-        slean_base::tune::<f64>("proof-cache-max-gb")
-            .filter(|g| g.is_finite() && *g >= 0.0)
-            .map_or_else(
-                || slean_base::lru::budget("proofs"),
-                |g| (g * (1u64 << 30) as f64) as u64,
-            )
-    })
-}
-
-/// How long a hit leaves its entry's last-use time alone, and how often (machine-wide) a process
-/// that writes an entry collects the directory.
+/// How often (machine-wide) a process that writes an entry collects the directory.
 const USE_GRAIN: std::time::Duration = std::time::Duration::from_secs(3600);
 
 /// Bytes this process wrote since it last collected the directory.
@@ -1884,120 +1832,42 @@ static MARKER_SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBoo
 /// One collection at a time in this process.
 static COLLECTING: crate::sync::Mutex<()> = crate::sync::Mutex::new(());
 
-/// After an entry of `len` bytes was written: once this process wrote a tenth of the bound since
-/// it last collected, it collects the directory (in the writing thread); the first time it
-/// writes, it collects in the background when no process did for an hour (`<dir>/.gc`). The
-/// directory thus exceeds the bound by at most a tenth of it per writing process.
+/// After an entry of `len` bytes was written: once this process wrote a tenth of what the cache may be since it last
+/// collected, it collects the directory (in the writing thread); the first time it writes, it collects in the background
+/// when no process did for an hour (`<dir>/.gc`). The directory thus holds at most a tenth more for each process that writes.
 fn note_written(len: u64) {
     use std::sync::atomic::Ordering::Relaxed;
-    let max = max_bytes();
-    let Some(dir) = dir().filter(|_| max > 0) else {
+    let (Some(dir), Some(most)) = (dir(), Cache::Proofs.most()) else {
         return;
     };
     let written = WRITTEN.fetch_add(len, Relaxed) + len;
     let marker = dir.join(".gc");
-    if written >= (max / 10).max(1) {
+    if written >= (most / 10).max(1) {
         if let Ok(_one) = COLLECTING.try_lock() {
             WRITTEN.store(0, Relaxed);
             let _ = std::fs::write(&marker, b"");
-            collect(dir, max);
+            Cache::Proofs.trim(dir, &[]);
         }
     } else if !MARKER_SEEN.swap(true, Relaxed) {
         let due = std::fs::metadata(&marker)
-            .and_then(|m| m.modified())
+            .and_then(|m| file::written(&m))
             .map_or(true, |t| t.elapsed().is_ok_and(|e| e > USE_GRAIN));
         if due {
             let _ = std::fs::write(&marker, b"");
             std::thread::spawn(move || {
                 if let Ok(_one) = COLLECTING.try_lock() {
-                    collect(dir, max);
+                    Cache::Proofs.trim(dir, &[]);
                 }
             });
         }
     }
 }
 
-/// Removes, while the entries of `dir` hold more than `max` bytes, the least recently used ones
-/// (by modification time: a write, or a hit at most [`USE_GRAIN`] after its last), until they hold
-/// nine tenths of it; also the temporary files of interrupted writes older than [`USE_GRAIN`]. An
-/// entry being read keeps working (its file is open); the next to ask for it elaborates again.
-/// `slean gc` (spec 007 FR9): the proof-term cache kept under its bound now, where it is or where
-/// `SLEAN_PROOF_CACHE=1` would have it.
+/// `slean gc` (spec 007 FR9) where the user has the proofs elsewhere than in their cache (`SLEAN_PROOF_CACHE=<dir>`). An entry
+/// that goes while it's read keeps working (its file is open); the next to ask for it elaborates again.
 pub fn gc() {
-    let max = max_bytes();
-    if max > 0
-        && let Some(d) = dir().map(Path::to_path_buf).or_else(default_dir)
-    {
-        collect(&d, max);
-    }
-}
-
-fn collect(dir: &Path, max: u64) {
-    let stale = |m: &std::fs::Metadata| {
-        m.modified()
-            .ok()
-            .and_then(|t| t.elapsed().ok())
-            .is_some_and(|e| e > USE_GRAIN)
-    };
-    let mut entries: Vec<(std::time::SystemTime, u64, PathBuf)> = Vec::new();
-    let Ok(subs) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for sub in subs.flatten() {
-        let name = sub.file_name();
-        let name = name.to_string_lossy();
-        if name.starts_with('.') {
-            if name.starts_with(".probe.") && sub.metadata().is_ok_and(|m| stale(&m)) {
-                let _ = std::fs::remove_file(sub.path());
-            }
-            continue;
-        }
-        if name.len() != 2 || !sub.file_type().is_ok_and(|t| t.is_dir()) {
-            continue;
-        }
-        let Ok(files) = std::fs::read_dir(sub.path()) else {
-            continue;
-        };
-        for f in files.flatten() {
-            let Ok(m) = f.metadata() else {
-                continue;
-            };
-            if f.file_name().to_string_lossy().starts_with('.') {
-                if stale(&m) {
-                    let _ = std::fs::remove_file(f.path());
-                }
-                continue;
-            }
-            let used = m.modified().unwrap_or(std::time::UNIX_EPOCH);
-            entries.push((used, m.len(), f.path()));
-        }
-    }
-    let mut total: u64 = entries.iter().map(|e| e.1).sum();
-    if total <= max {
-        return;
-    }
-    entries.sort_by_key(|e| e.0);
-    for (_, len, path) in entries {
-        if total <= max / 10 * 9 {
-            break;
-        }
-        if std::fs::remove_file(&path).is_ok() {
-            total -= len;
-        }
-    }
-}
-
-/// Marks the entry at `path` used (its modification time), unless it was marked within
-/// [`USE_GRAIN`].
-fn mark_used(path: &Path) {
-    let now = std::time::SystemTime::now();
-    let recent = std::fs::metadata(path)
-        .and_then(|m| m.modified())
-        .is_ok_and(|t| now.duration_since(t).is_ok_and(|d| d <= USE_GRAIN));
-    if !recent {
-        if let Ok(f) = std::fs::File::options().write(true).open(path) {
-            let _ = f.set_modified(now);
-        }
+    if let Some(dir) = dir() {
+        Cache::Proofs.trim(dir, &[]);
     }
 }
 
@@ -2271,11 +2141,11 @@ fn probe_or_miss(
         scope.extend_from_slice(&(text.len() as u64).to_le_bytes());
         scope.extend_from_slice(text);
         scope.extend_from_slice(&imports.to_le_bytes());
-        scope.extend_from_slice(&binary_fp().to_le_bytes());
+        scope.extend_from_slice(&binary_fp()?.to_le_bytes());
         let mut by_text = scope.clone();
         by_text.push(0);
         let before = src.get(..usize::try_from(s).ok()?)?;
-        by_text.extend_from_slice(blake3::hash(before).as_bytes());
+        by_text.extend_from_slice(&slean_base::hash::digest(before));
         let mut by_reads = scope;
         by_reads.push(1);
         (by_reads, by_text)
@@ -3508,6 +3378,8 @@ fn is_matcher_realization(env: &lean_types::lean::environment::LeanEnvironment, 
 enum Comp {
     Str(String),
     Num(u64),
+    /// A number from 2^64 on: its 64-bit limbs, the lowest first.
+    BigNum(Vec<u64>),
 }
 
 fn comps(n: &Name) -> Vec<Comp> {
@@ -3520,7 +3392,10 @@ fn comps(n: &Name) -> Vec<Comp> {
                 pre.clone()
             }
             NameView::Num { pre, i } => {
-                out.push(Comp::Num(i.to_u64().unwrap_or(u64::MAX)));
+                out.push(match (i.to_u64(), i.limbs()) {
+                    (None, Some(limbs)) => Comp::BigNum(limbs.to_vec()),
+                    (k, _) => Comp::Num(k.expect("a number without limbs is a small one")),
+                });
                 pre.clone()
             }
             _ => break,
@@ -3535,6 +3410,7 @@ fn of_comps(cs: &[Comp]) -> Name {
     cs.iter().fold(Name::anonymous(), |pre, c| match c {
         Comp::Str(s) => Name::str(pre, LString::new(s)),
         Comp::Num(i) => Name::num(pre, Nat::from_u64(*i)),
+        Comp::BigNum(limbs) => Name::num(pre, Nat::from_limbs(limbs)),
     })
 }
 
@@ -4730,7 +4606,7 @@ fn deferred_class() -> lean_obj::external::ExternalClass<DeferredBody> {
     *CLASS
 }
 
-crate::static_name! {
+names! {
     DEFERRED_BODY_TYPE = "Slean.ProofCache.DeferredBody";
 }
 

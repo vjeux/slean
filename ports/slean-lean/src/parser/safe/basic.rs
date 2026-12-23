@@ -16,14 +16,12 @@ use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
+use slean_base::chars::{self, is_id_first};
+use slean_base::lean_text::{self, Text};
 
 // ---------------------------------------------------------------------------------------------
 // Character classes (Init/Data/Char/Basic.lean, Init/Meta/Defs.lean)
 
-#[inline]
-pub fn is_whitespace(c: u32) -> bool {
-    c == b' ' as u32 || c == b'\t' as u32 || c == b'\r' as u32 || c == b'\n' as u32
-}
 #[inline]
 pub fn is_digit(c: u32) -> bool {
     (b'0' as u32..=b'9' as u32).contains(&c)
@@ -35,40 +33,6 @@ pub fn is_alpha(c: u32) -> bool {
 #[inline]
 pub fn is_alphanum(c: u32) -> bool {
     is_alpha(c) || is_digit(c)
-}
-/// `isLetterLike`.
-pub fn is_letter_like(c: u32) -> bool {
-    (0x3b1..=0x3c9).contains(&c) && c != 0x3bb
-        || (0x391..=0x3A9).contains(&c) && c != 0x3A0 && c != 0x3A3
-        || (0x3ca..=0x3fb).contains(&c)
-        || (0x1f00..=0x1ffe).contains(&c)
-        || (0x2100..=0x214f).contains(&c)
-        || (0x1d49c..=0x1d59f).contains(&c)
-        || (0x00c0..=0x00ff).contains(&c) && c != 0x00d7 && c != 0x00f7
-        || (0x0100..=0x017f).contains(&c)
-}
-/// `isSubScriptAlnum`.
-pub fn is_sub_script_alnum(c: u32) -> bool {
-    (0x2080..=0x2089).contains(&c)
-        || (0x2090..=0x209c).contains(&c)
-        || (0x1d62..=0x1d6a).contains(&c)
-        || c == 0x2c7c
-}
-/// `isIdFirst`.
-#[inline]
-pub fn is_id_first(c: u32) -> bool {
-    is_alpha(c) || c == b'_' as u32 || is_letter_like(c)
-}
-/// `isIdRest`.
-#[inline]
-pub fn is_id_rest(c: u32) -> bool {
-    is_alphanum(c)
-        || c == b'_' as u32
-        || c == b'\'' as u32
-        || c == b'!' as u32
-        || c == b'?' as u32
-        || is_letter_like(c)
-        || is_sub_script_alnum(c)
 }
 /// `isIdBeginEscape` (`«`).
 #[inline]
@@ -922,6 +886,17 @@ impl Ctx<'_> {
     fn extract(&self, b: usize, e: usize) -> LString {
         input_extract(self.0, b, e)
     }
+    fn text(&self) -> Text<'_> {
+        input_text(self.0)
+    }
+}
+
+/// `s` behind a token, or with what's wrong with it.
+fn ended(s: ParserState, end: lean_text::End) -> ParserState {
+    match end {
+        Ok(i) => set_pos(s, i),
+        Err(w) => mk_unexpected_error_at(s, w.says, w.at),
+    }
 }
 
 fn cx(c: &ParserContext) -> Ctx<'_> {
@@ -985,126 +960,29 @@ pub fn take_while1_fn(
 /// `finishCommentBlock pushMissingOnError nesting c s`.
 pub fn finish_comment_block(
     push_missing_on_error: bool,
-    mut nesting: usize,
+    nesting: usize,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let x = cx(c);
-    let eoi = |s: ParserState| {
-        mk_unexpected_error(
-            s,
-            LString::new("unterminated comment"),
+    match cx(c).text().comment_end(state_pos(&s), nesting) {
+        Ok(i) => set_pos(s, i),
+        Err(w) => mk_unexpected_error(
+            set_pos(s, w.at),
+            LString::new(w.says),
             List::nil(),
             push_missing_on_error,
-        )
-    };
-    let mut p = state_pos(&s);
-    loop {
-        if x.at_end(p) {
-            return eoi(set_pos(s, p));
-        }
-        let curr = x.get(p);
-        let i = x.next(p);
-        if curr == b'-' as u32 {
-            if x.at_end(i) {
-                return eoi(set_pos(s, p));
-            }
-            if x.get(i) == b'/' as u32 {
-                // "-/" end of comment
-                if nesting == 1 {
-                    return set_pos(s, x.next(i));
-                }
-                nesting -= 1;
-                p = x.next(i);
-            } else {
-                p = i;
-            }
-        } else if curr == b'/' as u32 {
-            if x.at_end(i) {
-                return eoi(set_pos(s, p));
-            }
-            if x.get(i) == b'-' as u32 {
-                nesting += 1;
-                p = x.next(i);
-            } else {
-                p = i;
-            }
-        } else {
-            p = i;
-        }
+        ),
     }
 }
 
-/// `whitespace c s`: consumes whitespace and comments.
-/// `whitespace c s`: skips spaces, newlines, `--` line comments and nested `/- ... -/` block
-/// comments, rejecting tabs and isolated carriage returns.
+/// `whitespace c s`: behind the white space and the comments.
 pub fn whitespace(c: &ParserContext, s: ParserState) -> ParserState {
-    let ic = input_of(c);
-    let x = Ctx(ic);
-    let bytes = ic.input_string().as_bytes();
-    let end = pos_usize(ic.end_pos()).min(bytes.len());
-    let mut i = state_pos(&s);
-    let start = i;
-    let mut s = s;
-    loop {
-        // Fast ASCII scan over spaces, newlines, and `-- ... \n` line comments.
-        while i < end {
-            match bytes[i] {
-                b' ' | b'\n' => i += 1,
-                b'-' if i + 1 < end && bytes[i + 1] == b'-' => {
-                    i += 2;
-                    while i < end && bytes[i] != b'\n' {
-                        i += 1;
-                    }
-                }
-                _ => break,
-            }
-        }
-        if i >= end {
-            break;
-        }
-        let b = bytes[i];
-        if b < 0x80 {
-            if b == b'\t' {
-                return mk_unexpected_error(
-                    set_pos(s, i),
-                    LString::new(
-                        "tabs are not allowed; please configure your editor to expand them",
-                    ),
-                    List::nil(),
-                    false,
-                );
-            } else if b == b'\r' {
-                return mk_unexpected_error(
-                    set_pos(s, i),
-                    LString::new("isolated carriage returns are not allowed"),
-                    List::nil(),
-                    false,
-                );
-            } else if b == b'/' && i + 1 < end && bytes[i + 1] == b'-' {
-                let k = i + 2;
-                let curr = if k < end { bytes[k] } else { b'A' };
-                if curr == b'-' || curr == b'!' {
-                    break; // "/--" and "/-!" doc comment are actual tokens
-                }
-                s = finish_comment_block(false, 1, c, set_pos(s, x.next(k)));
-                if has_error(&s) {
-                    return s;
-                }
-                i = state_pos(&s);
-            } else {
-                break;
-            }
-        } else {
-            let curr = x.get(i);
-            if is_whitespace(curr) {
-                i = x.next(i);
-            } else {
-                break;
-            }
-        }
+    let i = state_pos(&s);
+    match cx(c).text().space_end(i) {
+        Ok(end) if end == i => s,
+        Ok(end) => set_pos(s, end),
+        Err(w) => mk_unexpected_error(set_pos(s, w.at), LString::new(w.says), List::nil(), false),
     }
-    if i == start { s } else { set_pos(s, i) }
 }
 
 /// The atom of `[startPos, stopPos)` with its whitespace (`rawAux`'s and `mkNodeToken`'s info).
@@ -1171,71 +1049,14 @@ pub fn raw_ch(ch: u32, trailing_ws: bool) -> Parser {
 
 /// `hexDigitFn c s`.
 pub fn hex_digit_fn(c: &ParserContext, s: ParserState) -> ParserState {
-    let (x, i) = (cx(c), state_pos(&s));
-    if x.at_end(i) {
-        return mk_eoi_error(s, List::nil());
-    }
-    let curr = x.get(i);
-    let i = x.next(i);
-    if is_hex_digit(curr) {
-        set_pos(s, i)
-    } else {
-        mk_unexpected_error(
-            s,
-            LString::new("invalid hexadecimal numeral"),
-            List::nil(),
-            true,
-        )
-    }
+    let end = cx(c).text().hex_digit_end(state_pos(&s));
+    ended(s, end)
 }
 
 /// `stringGapFn seenNewline c s`.
-pub fn string_gap_fn(mut seen_newline: bool, c: &ParserContext, s: ParserState) -> ParserState {
-    let x = cx(c);
-    let mut i = state_pos(&s);
-    let start = i;
-    let at = |s: ParserState, i: usize| if i == start { s } else { set_pos(s, i) };
-    loop {
-        if x.at_end(i) {
-            return at(s, i); // let strLitFnAux handle the EOI error if !seenNewline
-        }
-        let curr = x.get(i);
-        if curr == b'\n' as u32 {
-            if seen_newline {
-                // Having more than one newline in a string gap is visually confusing
-                return mk_unexpected_error(
-                    at(s, i),
-                    LString::new("unexpected additional newline in string gap"),
-                    List::nil(),
-                    true,
-                );
-            }
-            seen_newline = true;
-            i = x.next(i);
-        } else if is_whitespace(curr) {
-            i = x.next(i);
-        } else if seen_newline {
-            return at(s, i);
-        } else {
-            return mk_unexpected_error(
-                at(s, i),
-                LString::new("expecting newline in string gap"),
-                List::nil(),
-                true,
-            );
-        }
-    }
-}
-
-/// Runs `hexDigitFn` `n` times (`andthenFn hexDigitFn ...`).
-fn hex_digits(n: usize, c: &ParserContext, mut s: ParserState) -> ParserState {
-    for _ in 0..n {
-        s = hex_digit_fn(c, s);
-        if has_error(&s) {
-            break;
-        }
-    }
-    s
+pub fn string_gap_fn(seen_newline: bool, c: &ParserContext, s: ParserState) -> ParserState {
+    let end = cx(c).text().gap_end(state_pos(&s), seen_newline);
+    ended(s, end)
 }
 
 /// `quotedCharCoreFn isQuotable inString c s`.
@@ -1245,37 +1066,14 @@ pub fn quoted_char_core_fn(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let (x, i) = (cx(c), state_pos(&s));
-    if x.at_end(i) {
-        return mk_eoi_error(s, List::nil());
-    }
-    let curr = x.get(i);
-    if is_quotable.test(curr) {
-        set_pos(s, x.next(i))
-    } else if curr == b'x' as u32 {
-        hex_digits(2, c, set_pos(s, x.next(i)))
-    } else if curr == b'u' as u32 {
-        hex_digits(4, c, set_pos(s, x.next(i)))
-    } else if in_string && curr == b'\n' as u32 {
-        string_gap_fn(false, c, s)
-    } else {
-        mk_unexpected_error(
-            s,
-            LString::new("invalid escape sequence"),
-            List::nil(),
-            true,
-        )
-    }
+    let quotable = |c: char| is_quotable.test(c.into());
+    let end = cx(c).text().escape_end(state_pos(&s), in_string, quotable);
+    ended(s, end)
 }
 
 /// `isQuotableCharDefault c`.
 pub fn is_quotable_char_default(c: u32) -> bool {
-    c == b'\\' as u32
-        || c == b'"' as u32
-        || c == b'\'' as u32
-        || c == b'r' as u32
-        || c == b'n' as u32
-        || c == b't' as u32
+    char::from_u32(c).is_some_and(lean_text::is_quotable)
 }
 
 /// `quotedCharFn c s`.
@@ -1334,136 +1132,35 @@ fn scientific_lit_kind() -> Name {
 
 /// `charLitFnAux startPos c s`.
 pub fn char_lit_fn_aux(start_pos: usize, c: &ParserContext, s: ParserState) -> ParserState {
-    let x = cx(c);
-    let i = state_pos(&s);
-    if x.at_end(i) {
-        return mk_eoi_error(s, List::nil());
-    }
-    let curr = x.get(i);
-    let s = set_pos(s, x.next(i));
-    let s = if curr == b'\\' as u32 {
-        quoted_char_fn(c, s)
-    } else {
-        s
-    };
-    if has_error(&s) {
-        return s;
-    }
-    let i = state_pos(&s);
-    let curr = x.get(i);
-    let s = set_pos(s, x.next(i));
-    if curr == b'\'' as u32 {
-        mk_node_token(&char_lit_kind(), start_pos, true, c, s)
-    } else {
-        mk_unexpected_error(
-            s,
-            LString::new("missing end of character literal"),
-            List::nil(),
-            true,
-        )
-    }
+    let end = cx(c).text().char_end(state_pos(&s));
+    mk_node_token(&char_lit_kind(), start_pos, true, c, ended(s, end))
 }
 
 /// `strLitFnAux startPos includeWhitespace c s`.
 pub fn str_lit_fn_aux(
     start_pos: usize,
-    mut include_whitespace: bool,
+    include_whitespace: bool,
     c: &ParserContext,
-    mut s: ParserState,
+    s: ParserState,
 ) -> ParserState {
     let x = cx(c);
-    loop {
-        let i = state_pos(&s);
-        if x.at_end(i) {
-            return mk_unexpected_error_at(s, "unterminated string literal", start_pos);
-        }
-        let curr = x.get(i);
-        s = set_pos(s, x.next(i));
-        if curr == b'"' as u32 {
-            return mk_node_token(&str_lit_kind(), start_pos, include_whitespace, c, s);
-        } else if curr == b'\\' as u32 {
-            s = quoted_string_fn(c, s);
-            if has_error(&s) {
-                return s;
-            }
-            // the recursion after an escape drops the flag (to its default, true)
-            include_whitespace = true;
-        }
-    }
+    let (text, from) = (x.text(), state_pos(&s));
+    let end = text.string_end(start_pos, from);
+    // (in this version the recursion after an escape drops the flag, to its default)
+    let escaped = end.is_ok_and(|end| text.until(from, |c| c == '\\') < end);
+    let whitespace = include_whitespace || escaped;
+    mk_node_token(&str_lit_kind(), start_pos, whitespace, c, ended(s, end))
 }
 
 /// `isRawStrLitStart c i`.
-pub fn is_raw_str_lit_start(c: &ParserContext, mut i: usize) -> bool {
-    let x = cx(c);
-    loop {
-        if x.at_end(i) {
-            return false;
-        }
-        let curr = x.get(i);
-        if curr == b'#' as u32 {
-            i = x.next(i);
-        } else {
-            return curr == b'"' as u32;
-        }
-    }
+pub fn is_raw_str_lit_start(c: &ParserContext, i: usize) -> bool {
+    cx(c).text().is_raw_string(i)
 }
 
 /// `rawStrLitFnAux startPos c s`.
-pub fn raw_str_lit_fn_aux(start_pos: usize, c: &ParserContext, mut s: ParserState) -> ParserState {
-    let x = cx(c);
-    let error_unterminated =
-        |s: ParserState| mk_unexpected_error_at(s, "unterminated raw string literal", start_pos);
-    let str_kind = str_lit_kind();
-    // initState
-    let mut num = 0usize;
-    loop {
-        let i = state_pos(&s);
-        if x.at_end(i) {
-            return error_unterminated(s);
-        }
-        let curr = x.get(i);
-        s = set_pos(s, x.next(i));
-        if curr == b'#' as u32 {
-            num += 1;
-        } else if curr == b'"' as u32 {
-            break;
-        } else {
-            // This should not occur, since we assume `isRawStrLitStart` succeeded.
-            return error_unterminated(s);
-        }
-    }
-    // normalState / closingState
-    let mut closing: Option<usize> = None;
-    loop {
-        let i = state_pos(&s);
-        if x.at_end(i) {
-            return error_unterminated(s);
-        }
-        let curr = x.get(i);
-        s = set_pos(s, x.next(i));
-        match closing {
-            None => {
-                if curr == b'"' as u32 {
-                    if num == 0 {
-                        return mk_node_token(&str_kind, start_pos, true, c, s);
-                    }
-                    closing = Some(0);
-                }
-            }
-            Some(closing_num) => {
-                if curr == b'#' as u32 {
-                    if closing_num + 1 == num {
-                        return mk_node_token(&str_kind, start_pos, true, c, s);
-                    }
-                    closing = Some(closing_num + 1);
-                } else if curr == b'"' as u32 {
-                    closing = Some(0);
-                } else {
-                    closing = None;
-                }
-            }
-        }
-    }
+pub fn raw_str_lit_fn_aux(start_pos: usize, c: &ParserContext, s: ParserState) -> ParserState {
+    let end = cx(c).text().raw_string_end(start_pos, state_pos(&s));
+    mk_node_token(&str_lit_kind(), start_pos, true, c, ended(s, end))
 }
 
 /// `takeDigitsFn isDigit expecting needDigit c s`.
@@ -1707,17 +1404,7 @@ pub fn substring_to_str(ss: &SubstringRaw) -> LString {
 
 /// `isIdCont c s`.
 pub fn is_id_cont(c: &ParserContext, s: &ParserState) -> bool {
-    let x = cx(c);
-    let i = state_pos(s);
-    if x.get(i) != b'.' as u32 {
-        return false;
-    }
-    let i = x.next(i);
-    if x.at_end(i) {
-        return false;
-    }
-    let curr = x.get(i);
-    is_id_first(curr) || is_id_begin_escape(curr)
+    cx(c).text().name_goes_on(state_pos(s))
 }
 
 /// `isToken idStartPos idStopPos tk`.
@@ -1798,43 +1485,26 @@ pub fn ident_fn_aux(
     mut r: Name,
     include_whitespace: bool,
     c: &ParserContext,
-    mut s: ParserState,
+    s: ParserState,
 ) -> ParserState {
     let x = cx(c);
+    let text = x.text();
+    let mut i = state_pos(&s);
     loop {
-        let i = state_pos(&s);
-        if x.at_end(i) {
-            return mk_eoi_error(s, List::nil());
+        if text.at_end(i) {
+            return mk_eoi_error(set_pos(s, i), List::nil());
         }
-        let curr = x.get(i);
-        if is_id_begin_escape(curr) {
-            let start_part = x.next(i);
-            s = take_until_fn(CharPred::Rust(is_id_end_escape), c, set_pos(s, start_part));
-            if x.at_end(state_pos(&s)) {
-                return mk_unexpected_error_at(s, "unterminated identifier escape", start_part);
+        match text.name_part(i) {
+            None => return mk_token_and_fix_pos(start_pos, tk, c, set_pos(s, i)),
+            Some(Err(w)) => return mk_unexpected_error_at(s, w.says, w.at),
+            Some(Ok(part)) => {
+                r = Name::str(r, x.extract(part.start, part.stop));
+                if !text.name_goes_on(part.end) {
+                    let s = set_pos(s, part.end);
+                    return mk_id_result(start_pos, tk, r, include_whitespace, c, s);
+                }
+                i = part.end + 1;
             }
-            let stop_part = state_pos(&s);
-            s = set_pos(s, x.next(stop_part));
-            r = Name::str(r, x.extract(start_part, stop_part));
-            if is_id_cont(c, &s) {
-                let p = state_pos(&s);
-                s = set_pos(s, x.next(p));
-            } else {
-                return mk_id_result(start_pos, tk, r, include_whitespace, c, s);
-            }
-        } else if is_id_first(curr) {
-            let start_part = i;
-            s = take_while_fn(CharPred::Rust(is_id_rest), c, set_pos(s, x.next(i)));
-            let stop_part = state_pos(&s);
-            r = Name::str(r, x.extract(start_part, stop_part));
-            if is_id_cont(c, &s) {
-                let p = state_pos(&s);
-                s = set_pos(s, x.next(p));
-            } else {
-                return mk_id_result(start_pos, tk, r, include_whitespace, c, s);
-            }
-        } else {
-            return mk_token_and_fix_pos(start_pos, tk, c, s);
         }
     }
 }
@@ -2054,8 +1724,9 @@ struct Expected {
 /// One thread's [`Expected`]s, by the symbols' contents (a symbol's string may be freed and its
 /// address reused). Never dropped: its objects are persistent, and a thread's exit must not
 /// release Lean objects.
-type ExpectedMemo =
-    std::mem::ManuallyDrop<rustc_hash::FxHashMap<u64, Vec<(Box<str>, Option<Box<str>>, Expected)>>>;
+type ExpectedMemo = std::mem::ManuallyDrop<
+    slean_base::hash::table::FxHashMap<u64, Vec<(Box<str>, Option<Box<str>>, Expected)>>,
+>;
 
 thread_local! {
     static EXPECTED: std::cell::RefCell<ExpectedMemo> = Default::default();
@@ -2064,7 +1735,7 @@ thread_local! {
 /// The quoted symbol and the expected list of `sym` (with `ascii`, a unicode symbol's).
 fn expected_of(sym: &str, ascii: Option<&str>) -> (LString, List<LString>) {
     use std::hash::{Hash, Hasher};
-    let mut h = rustc_hash::FxHasher::default();
+    let mut h = slean_base::hash::table::FxHasher::default();
     sym.hash(&mut h);
     ascii.hash(&mut h);
     let key = h.finish();
@@ -2103,9 +1774,7 @@ fn expected_of(sym: &str, ascii: Option<&str>) -> (LString, List<LString>) {
 
 /// `sym.trimAscii.copy`.
 pub fn trim_ascii(sym: &LString) -> LString {
-    let t = sym
-        .as_str()
-        .trim_matches(|ch: char| ch.is_ascii_whitespace());
+    let t = chars::trim_ascii(sym.as_str());
     if t.len() == sym.as_str().len() {
         sym.clone()
     } else {

@@ -1,8 +1,8 @@
 module
 
 /-!
-spec 027 FR28: the native elaborator leaves `⟨…⟩` for a structure with a private constructor to
-Lean's elaborator, which refuses it in a public scope (`isInaccessiblePrivateName`), wherever it is
+spec 023 FR114: `⟨…⟩` for a structure with a private constructor
+is refused in a public scope (`isInaccessiblePrivateName`), wherever it is
 nested, and accepts it in a private one.
 -/
 

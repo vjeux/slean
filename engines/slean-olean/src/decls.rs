@@ -8,149 +8,36 @@
 //! declaration order.
 
 use crate::closure::ClosureModule;
-use crate::decode::{self, ConstantInfo as OCI, Decoder};
+use crate::decode::{ConstantInfo, Decoder};
 use crate::error::{Result, corrupt};
 use crate::image::Ptr;
 use crate::term::TermsSink;
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_term::decl::{self, ExportDecl};
 use slean_term::{ExprId, ExprView, Frozen, NameId, NameView, Store, Terms};
 
-type CI = OCI<NameId, ExprId>;
+/// The counts of a file in 32 bits, as a store has them; its names and terms are the store's already.
+struct Counts;
 
-fn small(v: u64, what: &str) -> Result<u32> {
-    u32::try_from(v).map_err(|_| corrupt(format!("{what} {v} exceeds 32 bits")))
-}
-
-fn cval(cv: &decode::ConstantVal<NameId, ExprId>) -> decl::ConstantVal {
-    decl::ConstantVal {
-        name: cv.name,
-        level_params: cv.level_params.clone(),
-        ty: cv.ty,
+impl decl::Parts<NameId, ExprId, u64> for Counts {
+    type Name = NameId;
+    type Expr = ExprId;
+    type Count = u32;
+    type Error = crate::error::Error;
+    fn name(&mut self, n: NameId) -> Result<NameId> {
+        Ok(n)
+    }
+    fn expr(&mut self, e: ExprId) -> Result<ExprId> {
+        Ok(e)
+    }
+    fn count(&mut self, c: u64, what: &'static str) -> Result<u32> {
+        u32::try_from(c).map_err(|_| corrupt(format!("{what} {c} exceeds 32 bits")))
     }
 }
 
-/// Convert a decoded constant to the kernel's representation.
-pub fn to_kernel(c: &CI) -> Result<decl::ConstantInfo> {
-    use decl::ConstantInfo as K;
-    Ok(match c {
-        OCI::Axiom { cv, is_unsafe } => K::Axiom(decl::AxiomVal {
-            cval: cval(cv),
-            is_unsafe: *is_unsafe,
-        }),
-        OCI::Defn {
-            cv,
-            value,
-            hints,
-            safety,
-            all,
-        } => K::Defn(decl::DefinitionVal {
-            cval: cval(cv),
-            value: *value,
-            hints: match hints {
-                decode::ReducibilityHints::Opaque => decl::ReducibilityHints::Opaque,
-                decode::ReducibilityHints::Abbrev => decl::ReducibilityHints::Abbrev,
-                decode::ReducibilityHints::Regular(h) => decl::ReducibilityHints::Regular(*h),
-            },
-            safety: match safety {
-                decode::DefinitionSafety::Unsafe => decl::DefinitionSafety::Unsafe,
-                decode::DefinitionSafety::Safe => decl::DefinitionSafety::Safe,
-                decode::DefinitionSafety::Partial => decl::DefinitionSafety::Partial,
-            },
-            all: all.clone(),
-        }),
-        OCI::Thm { cv, value, all } => K::Thm(decl::TheoremVal {
-            cval: cval(cv),
-            value: *value,
-            all: all.clone(),
-        }),
-        OCI::Opaque {
-            cv,
-            value,
-            is_unsafe,
-            all,
-        } => K::Opaque(decl::OpaqueVal {
-            cval: cval(cv),
-            value: *value,
-            is_unsafe: *is_unsafe,
-            all: all.clone(),
-        }),
-        OCI::Quot { cv, kind } => K::Quot(decl::QuotVal {
-            cval: cval(cv),
-            kind: match kind {
-                decode::QuotKind::Type => decl::QuotKind::Type,
-                decode::QuotKind::Ctor => decl::QuotKind::Ctor,
-                decode::QuotKind::Lift => decl::QuotKind::Lift,
-                decode::QuotKind::Ind => decl::QuotKind::Ind,
-            },
-        }),
-        OCI::Induct {
-            cv,
-            num_params,
-            num_indices,
-            all,
-            ctors,
-            num_nested,
-            is_rec,
-            is_unsafe,
-            is_reflexive,
-        } => K::Induct(decl::InductiveVal {
-            cval: cval(cv),
-            num_params: small(*num_params, "numParams")?,
-            num_indices: small(*num_indices, "numIndices")?,
-            all: all.clone(),
-            ctors: ctors.clone(),
-            num_nested: small(*num_nested, "numNested")?,
-            is_rec: *is_rec,
-            is_unsafe: *is_unsafe,
-            is_reflexive: *is_reflexive,
-        }),
-        OCI::Ctor {
-            cv,
-            induct,
-            cidx,
-            num_params,
-            num_fields,
-            is_unsafe,
-        } => K::Ctor(decl::ConstructorVal {
-            cval: cval(cv),
-            induct: *induct,
-            cidx: small(*cidx, "cidx")?,
-            num_params: small(*num_params, "numParams")?,
-            num_fields: small(*num_fields, "numFields")?,
-            is_unsafe: *is_unsafe,
-        }),
-        OCI::Rec {
-            cv,
-            all,
-            num_params,
-            num_indices,
-            num_motives,
-            num_minors,
-            rules,
-            k,
-            is_unsafe,
-        } => K::Rec(decl::RecursorVal {
-            cval: cval(cv),
-            all: all.clone(),
-            num_params: small(*num_params, "numParams")?,
-            num_indices: small(*num_indices, "numIndices")?,
-            num_motives: small(*num_motives, "numMotives")?,
-            num_minors: small(*num_minors, "numMinors")?,
-            rules: rules
-                .iter()
-                .map(|r| {
-                    Ok(decl::RecursorRule {
-                        ctor: r.ctor,
-                        nfields: small(r.nfields, "nfields")?,
-                        rhs: r.rhs,
-                    })
-                })
-                .collect::<Result<_>>()?,
-            k: *k,
-            is_unsafe: *is_unsafe,
-        }),
-    })
+/// A decoded constant as the kernel takes it.
+pub fn to_kernel(c: ConstantInfo<NameId, ExprId>) -> Result<decl::ConstantInfo> {
+    c.map(&mut Counts)
 }
 
 /// The constants an expression refers to (`visited` is a scratch set).
@@ -193,20 +80,6 @@ pub fn collect_consts(
     }
 }
 
-/// The terms of a kernel constant that are in the store (not a theorem value left out:
-/// `ExprId::NONE`).
-fn exprs_of(c: &decl::ConstantInfo, out: &mut Vec<ExprId>) {
-    out.push(c.cval().ty);
-    if let Some(v) = c.value()
-        && v != ExprId::NONE
-    {
-        out.push(v);
-    }
-    if let decl::ConstantInfo::Rec(r) = c {
-        out.extend(r.rules.iter().map(|x| x.rhs));
-    }
-}
-
 /// A record before ordering: its constants (by index in the module) and what it refers to.
 struct Unit {
     members: Vec<usize>,
@@ -244,27 +117,25 @@ pub fn closure_infos(closure: &[ClosureModule]) -> Result<ClosureInfos> {
         .sum();
     store.reserve_exprs(u32::try_from(bytes / 16).unwrap_or(u32::MAX));
     // spec 010 FR58: on the threads the process's budget lends as the decoding gains from them.
-    let decoded: Vec<Vec<CI>> = slean_base::concurrency::par_map_init_with_mem(
+    let infos: Vec<Vec<decl::ConstantInfo>> = slean_base::concurrency::par_map_init_with_mem(
         closure.len(),
         0,
         || store.builder(),
-        |b, mi| -> Result<Vec<CI>> {
+        |b, mi| -> Result<Vec<decl::ConstantInfo>> {
             let m = &closure[mi];
             let mut sink = TermsSink(b);
             let mut dec = Decoder::new(&m.image, &mut sink);
             (m.data.constants.iter())
-                .map(|&c| dec.constant(c).map_err(|e| e.in_file(&m.path)))
+                .map(|&c| {
+                    dec.constant(c)
+                        .and_then(to_kernel)
+                        .map_err(|e| e.in_file(&m.path))
+                })
                 .collect()
         },
     )
     .into_iter()
     .collect::<Result<_>>()?;
-    let infos: Vec<Vec<decl::ConstantInfo>> =
-        slean_base::concurrency::par_map(decoded.len(), |k| {
-            decoded[k].iter().map(to_kernel).collect::<Result<_>>()
-        })
-        .into_iter()
-        .collect::<Result<_>>()?;
     Ok(ClosureInfos {
         store: store.freeze(),
         infos,
@@ -303,38 +174,38 @@ pub fn closure_infos_lazy_in(
     closure: &[ClosureModule],
     declared_elsewhere: &FxHashSet<NameId>,
 ) -> Result<ClosureInfos> {
-    #[allow(clippy::type_complexity)]
+    /// A module's constants, and the proofs left out: the constant's place among them and where its proof lies.
+    type Lazy = (Vec<decl::ConstantInfo>, Vec<(u32, Ptr)>);
     // spec 010 FR58: on the threads the process's budget lends as the decoding gains from them.
-    let mut decoded: Vec<(Vec<CI>, Vec<(u32, Ptr)>)> =
-        slean_base::concurrency::par_map_init_with_mem(
-            closure.len(),
-            0,
-            || store.builder(),
-            |b, mi| -> Result<(Vec<CI>, Vec<(u32, Ptr)>)> {
-                let m = &closure[mi];
-                let mut sink = TermsSink(b);
-                let mut dec = Decoder::new(&m.image, &mut sink);
-                let mut cs = Vec::with_capacity(m.data.constants.len());
-                let mut left_out = Vec::new();
-                for (i, &c) in m.data.constants.iter().enumerate() {
-                    let (ci, proof) = dec
-                        .constant_opts(c, false)
-                        .map_err(|e| e.in_file(&m.path))?;
-                    if let Some(p) = proof {
-                        left_out.push((i as u32, p));
-                    }
-                    cs.push(ci);
+    let decoded: Vec<Lazy> = slean_base::concurrency::par_map_init_with_mem(
+        closure.len(),
+        0,
+        || store.builder(),
+        |b, mi| -> Result<Lazy> {
+            let m = &closure[mi];
+            let mut sink = TermsSink(b);
+            let mut dec = Decoder::new(&m.image, &mut sink);
+            let mut cs = Vec::with_capacity(m.data.constants.len());
+            let mut left_out = Vec::new();
+            for (i, &c) in m.data.constants.iter().enumerate() {
+                let (ci, proof) = dec
+                    .constant_opts(c, false)
+                    .map_err(|e| e.in_file(&m.path))?;
+                if let Some(p) = proof {
+                    left_out.push((i as u32, p));
                 }
-                Ok((cs, left_out))
-            },
-        )
-        .into_iter()
-        .collect::<Result<_>>()?;
+                cs.push(to_kernel(ci).map_err(|e| e.in_file(&m.path))?);
+            }
+            Ok((cs, left_out))
+        },
+    )
+    .into_iter()
+    .collect::<Result<_>>()?;
     // The names more than one constant declares.
     let mut seen: FxHashMap<NameId, u32> = FxHashMap::default();
     for (cs, _) in &decoded {
         for c in cs {
-            *seen.entry(*c.name()).or_insert(0) += 1;
+            *seen.entry(c.name()).or_insert(0) += 1;
         }
     }
     let shared: FxHashSet<NameId> = seen
@@ -344,11 +215,10 @@ pub fn closure_infos_lazy_in(
         .collect();
     // The shared names' copies get their proofs; the other proofs, the constants they refer to
     // (for `order_decls`).
-    let cells: Vec<slean_base::sync::Mutex<(Vec<CI>, Vec<(u32, Ptr)>)>> =
-        std::mem::take(&mut decoded)
-            .into_iter()
-            .map(slean_base::sync::Mutex::new)
-            .collect();
+    let cells: Vec<slean_base::sync::Mutex<Lazy>> = decoded
+        .into_iter()
+        .map(slean_base::sync::Mutex::new)
+        .collect();
     let proof_refs: Vec<FxHashMap<u32, Vec<NameId>>> =
         slean_base::concurrency::par_map_init_with_mem(
             closure.len(),
@@ -365,7 +235,7 @@ pub fn closure_infos_lazy_in(
                 let mut visited = FxHashSet::default();
                 for &(i, p) in left_out.iter() {
                     let c = &mut cs[i as usize];
-                    if !shared.contains(c.name()) {
+                    if !shared.contains(&c.name()) {
                         let mut rs = Vec::new();
                         visited.clear();
                         dec.const_refs(p, &mut visited, &mut rs)
@@ -377,8 +247,8 @@ pub fn closure_infos_lazy_in(
                         continue;
                     }
                     let proof = dec.expr(p).map_err(|e| e.in_file(&m.path))?;
-                    if let OCI::Thm { value, .. } = c {
-                        *value = proof;
+                    if let decl::ConstantInfo::Thm(t) = c {
+                        t.value = proof;
                     }
                 }
                 *left_out = kept;
@@ -387,26 +257,18 @@ pub fn closure_infos_lazy_in(
         )
         .into_iter()
         .collect::<Result<_>>()?;
-    let decoded: Vec<(Vec<CI>, Vec<(u32, Ptr)>)> = cells
-        .into_iter()
-        .map(|c| c.into_inner().unwrap_or_else(|e| e.into_inner()))
-        .collect();
     let store = store.freeze();
-    let infos: Vec<Vec<decl::ConstantInfo>> =
-        slean_base::concurrency::par_map(decoded.len(), |k| {
-            let (cs, left_out) = &decoded[k];
-            let mut ks: Vec<decl::ConstantInfo> =
-                cs.iter().map(to_kernel).collect::<Result<_>>()?;
-            for &(i, _) in left_out {
-                if let decl::ConstantInfo::Thm(t) = &mut ks[i as usize] {
-                    t.value = ExprId::NONE;
-                }
+    let (mut infos, mut proofs) = (Vec::new(), Vec::new());
+    for cell in cells {
+        let (mut cs, left_out) = cell.into_inner().unwrap_or_else(|e| e.into_inner());
+        for &(i, _) in &left_out {
+            if let decl::ConstantInfo::Thm(t) = &mut cs[i as usize] {
+                t.value = ExprId::NONE;
             }
-            Ok(ks)
-        })
-        .into_iter()
-        .collect::<Result<_>>()?;
-    let proofs = decoded.into_iter().map(|(_, p)| p).collect();
+        }
+        infos.push(cs);
+        proofs.push(left_out);
+    }
     Ok(ClosureInfos {
         store,
         infos,
@@ -468,8 +330,10 @@ pub fn order_decls(
                 .collect();
             let mut unit_of: Vec<usize> = vec![usize::MAX; cs.len()];
             let mut units: Vec<Unit> = Vec::new();
-            // Inductive blocks, keyed by their first type.
+            // Inductive blocks, keyed by their first type, and as the module's constants come to them: of several that
+            // aren't whole the first is named, whatever the table's order is (spec 010 FR81).
             let mut blocks: FxHashMap<NameId, usize> = FxHashMap::default();
+            let mut in_order: Vec<(NameId, usize)> = Vec::new();
             for (ci, k) in kernel.iter().enumerate() {
                 if local_index.get(&k.name()) != Some(&ci) {
                     continue; // a duplicate (of another module's constant, or of this one's)
@@ -512,6 +376,7 @@ pub fn order_decls(
                                     recs: Vec::new(),
                                 },
                             });
+                            in_order.push((key, units.len() - 1));
                             units.len() - 1
                         });
                         units[u].members.push(ci);
@@ -528,7 +393,7 @@ pub fn order_decls(
             }
             // Fill the blocks in the kernel's order: types as in `all`, constructors type by
             // type, recursors `T.rec` for each type then the nested `rec_i`.
-            for (&key, &u) in &blocks {
+            for &(key, u) in &in_order {
                 let member_ids = units[u].members.clone();
                 let ExportDecl::Inductive { types, ctors, recs } = &mut units[u].decl else {
                     unreachable!()
@@ -614,14 +479,12 @@ pub fn order_decls(
             // Same-module references of each unit.
             let mut visited = FxHashSet::default();
             let mut deps: Vec<Vec<usize>> = Vec::with_capacity(units.len());
-            let mut exprs = Vec::new();
             for (u, unit) in units.iter().enumerate() {
                 let mut refs = FxHashSet::default();
                 let mut own: FxHashSet<NameId> = FxHashSet::default();
                 for &ci in &unit.members {
-                    exprs.clear();
-                    exprs_of(&kernel[ci], &mut exprs);
-                    for &e in &exprs {
+                    // (a theorem's value left out is no term)
+                    for e in kernel[ci].exprs().filter(|&e| e != ExprId::NONE) {
                         collect_consts(store, e, &mut visited, &mut refs);
                     }
                     outside_refs(mi, ci, &mut refs);
@@ -737,5 +600,57 @@ fn order_quot(decls: &mut [ExportDecl]) {
         && f < ty
     {
         decls[f..=ty].rotate_right(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slean_term::TermsMut as _;
+
+    /// spec 010 FR81: of a module's inductive blocks that aren't whole, the message names the one that its constants come
+    /// to first, whatever a table's order is.
+    #[test]
+    fn of_two_blocks_that_are_not_whole_the_first_is_named() {
+        let store = Store::new();
+        let (a, b) = {
+            let mut st = store.builder();
+            let ty = st.mk_sort(slean_term::LevelId::ZERO);
+            let mut rec = |of: &str| {
+                let of = st.mk_name_from_dotted(of);
+                let word = st.intern_str("rec");
+                decl::ConstantInfo::Rec(decl::RecursorVal {
+                    cval: decl::ConstantVal {
+                        name: st.intern_name(NameView::Str(of, word)),
+                        level_params: Vec::new(),
+                        ty,
+                    },
+                    all: vec![of],
+                    num_params: 0,
+                    num_indices: 0,
+                    num_motives: 1,
+                    num_minors: 0,
+                    rules: Vec::new(),
+                    k: false,
+                    is_unsafe: false,
+                })
+            };
+            (rec("A"), rec("B"))
+        };
+        let store = store.freeze();
+        let said = |cs: [&decl::ConstantInfo; 2]| {
+            let module = vec![cs.map(Clone::clone).to_vec()];
+            match order_decls(&store, &module, &|_, _, _| {}) {
+                Ok(_) => "right".to_string(),
+                Err(e) => e.to_string(),
+            }
+        };
+        for (cs, first) in [([&a, &b], "recursor of A"), ([&b, &a], "recursor of B")] {
+            let e = said(cs);
+            assert!(
+                e.contains(first) && e.contains("without its inductive block"),
+                "{e}"
+            );
+        }
     }
 }

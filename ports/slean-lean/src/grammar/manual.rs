@@ -1,6 +1,7 @@
 //! Hand-written ports of the grammar constants `cargo xtask grammar-gen` does not generate (a
-//! function value, a lambda or a structure literal in their definitions), from Lean v4.36.0's
-//! `src/Lean/Parser/Term/Basic.lean`, `src/Lean/Parser/Term.lean` and `src/Lean/Parser/Command.lean`
+//! function value, a lambda or a structure literal in their definitions), from Lean v4.35.0's
+//! `src/Lean/Parser/Term/Basic.lean`, `src/Lean/Parser/Term.lean`, `src/Lean/Parser/Command.lean`
+//! and `src/Lean/PrettyPrinter/Delaborator/DeclWithSig.lean`
 //! (Copyright Microsoft Corporation, Apache 2.0). Each builds the parser compiled Lean's
 //! initializer builds, with the same closures (`paps`).
 
@@ -26,6 +27,41 @@ mod paps {
 
 fn s(x: &str) -> LString {
     LString::new(x)
+}
+
+/// `Lean.PrettyPrinter.Delaborator.declSigWithId`:
+/// `leading_parser termParser maxPrec >> declSig` (`Lean/PrettyPrinter/Delaborator/DeclWithSig.lean:18`).
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Delaborator.declSigWithId",
+    module = "Lean.PrettyPrinter.Delaborator.DeclWithSig"
+)]
+pub fn decl_sig_with_id() -> lean_types::lean::parser::types::Parser {
+    let k = name(&["Lean", "PrettyPrinter", "Delaborator", "declSigWithId"]);
+    crate::parser::safe::entries::with_cache(
+        k.clone(),
+        crate::parser::safe::entries::with_antiquot(
+            crate::parser::safe::entries::mk_antiquot(
+                LString::new("declSigWithId"),
+                k.clone(),
+                true,
+                false,
+            ),
+            crate::parser::safe::entries::leading_node(
+                k,
+                Nat::small(1024),
+                crate::parser::safe::entries::andthen(
+                    crate::parser::safe::entries::term_parser(
+                        crate::lean_globals::lean::parser::types::MAX_PREC
+                            .get()
+                            .clone(),
+                    ),
+                    crate::lean_globals::lean::parser::command::DECL_SIG
+                        .get()
+                        .clone(),
+                ),
+            ),
+        ),
+    )
 }
 
 /// `_private.Lean.Parser.Term.Basic.0.Lean.Parser.Term.binderDefaultM := binderDefault`.
@@ -236,10 +272,7 @@ pub fn command_verso_comment_body() -> Parser {
 /// Port entries of the lambdas Lean.Parser.Command's and Lean.Parser.Term's parsers close over
 /// (src/Lean/Parser/Command.lean, src/Lean/Parser/Term.lean), so their closures are native.
 pub mod aux_lams {
-    /// `Char.isWhitespace`: space, tab, carriage return, line feed.
-    fn is_whitespace(c: u32) -> bool {
-        c == 32 || c == 9 || c == 13 || c == 10
-    }
+    use slean_base::chars::is_whitespace;
 
     /// `skipUntil._lam_2`: `Char.isWhitespace` (its `takeWhileFn`'s predicate).
     #[lean_obj::lean_export(

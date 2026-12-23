@@ -99,7 +99,7 @@ pub fn entry_try_catch(d: &mut DSimpM<'_>, f: Obj, e: Expr) -> Res<DResult> {
 
 /// `g ()`: the second dsimproc of `f >> g` / `f <|> g`, a thunk.
 fn force(g: &Obj) -> Obj {
-    lean_obj::closure::Closure::from_obj(g.clone()).apply1(Obj::boxed(0))
+    lean_obj::closure::Closure::from_obj(g.clone()).into_apply1(Obj::boxed(0))
 }
 
 /// `instAndThenDSimproc._lam_0 f g e`: `DSimproc.andThen f (g ()) e`.

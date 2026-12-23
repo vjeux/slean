@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 lean-obj = { path = "../../engines/lean-obj" }
 lean-types = { path = "../lean-types" }
+slean-base = { path = "../../engines/slean-base" }
 slean-sat = { path = "../../engines/slean-sat" }
 # The export glue's runtime entry points and swap machinery (`lean_obj::export!`).
 slean-rt = { path = "../../engines/slean-rt" }

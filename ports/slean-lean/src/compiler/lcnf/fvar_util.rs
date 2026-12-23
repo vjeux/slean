@@ -270,12 +270,12 @@ impl Gen {
     }
 
     fn apply_f(&self, fvar_id: &FVarId) -> Obj {
-        Closure::from_obj(self.f.clone()).apply(vec![fvar_id.clone().into_obj()])
+        Closure::from_obj(self.f.clone()).into_apply(vec![fvar_id.clone().into_obj()])
     }
 
     /// `liftM x` (`MonadLiftT` is a one-field class: its function).
     fn lift(&self, x: Obj) -> Obj {
-        Closure::from_obj(self.lift.clone()).apply(vec![erased(), x])
+        Closure::from_obj(self.lift.clone()).into_apply(vec![erased(), x])
     }
 
     /// `f v₁; …; f vₙ` (`pure ()` when there are none).

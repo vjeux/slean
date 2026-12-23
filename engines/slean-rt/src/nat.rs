@@ -6,9 +6,12 @@
 //! new object: `big_mod` of a smaller big number builds a new one, as `mpz_to_nat` does.
 
 use lean_obj::{Int, Nat, Value};
-use slean_rt_core::nat::{
-    Big, bit_length, cmp_mag, divrem_mag, gcd_mag, mpz_len, mul_mag, pow_mag, shl_mag, shr_mag,
+use slean_base::mag::{
+    add_mag_into, and_mag, bit_length, cmp_mag, divrem_mag, gcd_mag, gcd_words, mul_mag_into,
+    or_mag, pow_mag, shl_mag, shr_mag, sub_mag_into, xor_mag,
 };
+use slean_base::number::{Integer, Natural};
+use slean_rt_core::nat::mpz_len;
 use std::cmp::Ordering;
 
 /// The magnitude of a number: a big number's limbs, borrowed, or a boxed number's (none for 0,
@@ -71,31 +74,16 @@ fn check_bits(bits: usize) {
     mpz_len(bits.div_ceil(64));
 }
 
-fn bitop(a: &[u64], b: &[u64], op: fn(u64, u64) -> u64) -> Vec<u64> {
-    (0..a.len().max(b.len()))
-        .map(|i| {
-            op(
-                a.get(i).copied().unwrap_or(0),
-                b.get(i).copied().unwrap_or(0),
-            )
-        })
-        .collect()
-}
-
 /// `n + 1` for a big `n` (`lean_nat_big_succ`).
 pub fn big_succ(a: &Nat) -> Nat {
     let x = mag(a);
-    build(x.len() + 1, |o| {
-        slean_rt_core::nat::add_mag_into(&x, &[1], o)
-    })
+    build(x.len() + 1, |o| add_mag_into(&x, &[1], o))
 }
 
 /// `a + b` (`lean_nat_big_add`).
 pub fn big_add(a: &Nat, b: &Nat) -> Nat {
     let (x, y) = (mag(a), mag(b));
-    build(x.len().max(y.len()) + 1, |o| {
-        slean_rt_core::nat::add_mag_into(&x, &y, o)
-    })
+    build(x.len().max(y.len()) + 1, |o| add_mag_into(&x, &y, o))
 }
 
 /// `a - b`, truncated at 0 (`lean_nat_big_sub`). As Lean, a boxed number is below any big one;
@@ -108,7 +96,7 @@ pub fn big_sub(a: &Nat, b: &Nat) -> Nat {
     if cmp_mag(&x, &y) == Ordering::Less {
         Nat::small(0)
     } else {
-        build(x.len(), |o| slean_rt_core::nat::sub_mag_into(&x, &y, o))
+        build(x.len(), |o| sub_mag_into(&x, &y, o))
     }
 }
 
@@ -119,9 +107,7 @@ pub fn big_mul(a: &Nat, b: &Nat) -> Nat {
         return Nat::small(0);
     }
     check_bits(bit_length(&x) + bit_length(&y) - 1);
-    build(x.len() + y.len(), |o| {
-        slean_rt_core::nat::mul_mag_into(&x, &y, o)
-    })
+    build(x.len() + y.len(), |o| mul_mag_into(&x, &y, o))
 }
 
 /// `a * b` for two `usize`s whose product overflows a boxed number (`lean_nat_overflow_mul`).
@@ -155,10 +141,10 @@ pub fn big_mod(a: &Nat, b: &Nat) -> Nat {
     of(&divrem_mag(&x, &y).1)
 }
 
-/// `a == b` when one of them is big (`lean_nat_big_eq`).
+/// `a == b` when one of them is big (`lean_nat_big_eq`). (By their signs too: unsafe code can cast an `Int` to `Nat`.)
 pub fn big_eq(a: &Nat, b: &Nat) -> bool {
     match (a.limbs(), b.limbs()) {
-        (Some(x), Some(y)) => x == y,
+        (Some(x), Some(y)) => x == y && a.is_below_zero() == b.is_below_zero(),
         _ => false,
     }
 }
@@ -168,7 +154,7 @@ pub fn big_le(a: &Nat, b: &Nat) -> bool {
     match (a.limbs(), b.limbs()) {
         (None, _) => true,
         (_, None) => false,
-        (Some(x), Some(y)) => cmp_mag(x, y) != Ordering::Greater,
+        (Some(_), Some(_)) => cmp_big(a, b) != Ordering::Greater,
     }
 }
 
@@ -177,23 +163,35 @@ pub fn big_lt(a: &Nat, b: &Nat) -> bool {
     match (a.limbs(), b.limbs()) {
         (None, _) => true,
         (_, None) => false,
-        (Some(x), Some(y)) => cmp_mag(x, y) == Ordering::Less,
+        (Some(_), Some(_)) => cmp_big(a, b) == Ordering::Less,
+    }
+}
+
+/// The order of two big numbers, a number below 0 among them.
+fn cmp_big(a: &Nat, b: &Nat) -> Ordering {
+    match (a.is_below_zero(), b.is_below_zero()) {
+        (false, false) => cmp_mag(&mag(a), &mag(b)),
+        (true, true) => cmp_mag(&mag(b), &mag(a)),
+        (below, _) => match below {
+            true => Ordering::Less,
+            false => Ordering::Greater,
+        },
     }
 }
 
 /// `a &&& b` (`lean_nat_big_land`).
 pub fn big_land(a: &Nat, b: &Nat) -> Nat {
-    of(&bitop(&mag(a), &mag(b), |x, y| x & y))
+    of(&and_mag(&mag(a), &mag(b)))
 }
 
 /// `a ||| b` (`lean_nat_big_lor`).
 pub fn big_lor(a: &Nat, b: &Nat) -> Nat {
-    of(&bitop(&mag(a), &mag(b), |x, y| x | y))
+    of(&or_mag(&mag(a), &mag(b)))
 }
 
 /// `a ^^^ b` (`lean_nat_big_xor`).
 pub fn big_xor(a: &Nat, b: &Nat) -> Nat {
-    of(&bitop(&mag(a), &mag(b), |x, y| x ^ y))
+    of(&xor_mag(&mag(a), &mag(b)))
 }
 
 /// `a <<< b` (`lean_nat_shiftl`): an exponent above `u32::MAX` aborts, as in Lean.
@@ -262,26 +260,14 @@ pub fn powmod(b: &Nat, e: &Nat, m: &Nat) -> Nat {
     if m.to_small() == Some(0) {
         return pow(b, e);
     }
-    let m = mag(m);
-    let mut base = divrem_mag(&mag(b), &m).1;
-    let e = mag(e);
-    let mut result = divrem_mag(&[1], &m).1;
-    for i in 0..bit_length(&e) {
-        if (e[i / 64] >> (i % 64)) & 1 == 1 {
-            result = divrem_mag(&mul_mag(&result, &base), &m).1;
-        }
-        base = divrem_mag(&mul_mag(&base, &base), &m).1;
-    }
-    of(&result)
+    let [b, e, m] = [b, e, m].map(Natural::from);
+    Nat::from(&b.pow_mod(&e, &m))
 }
 
 /// `Nat.gcd a b` (`lean_nat_gcd`).
 pub fn gcd(a: &Nat, b: &Nat) -> Nat {
-    if let (Some(mut x), Some(mut y)) = (a.to_small(), b.to_small()) {
-        while y != 0 {
-            (x, y) = (y, x % y);
-        }
-        return Nat::small(x);
+    if let (Some(x), Some(y)) = (a.to_small(), b.to_small()) {
+        return Nat::small(gcd_words(x as u128, y as u128) as usize);
     }
     of(&gcd_mag(&mag(a), &mag(b)))
 }
@@ -312,125 +298,84 @@ pub fn big_u64_to_nat(n: u64) -> Nat {
 // ---------------------------------------------------------------------------------------------
 // Int
 
-/// `i` as a sign and magnitude.
-fn int_big(i: &Int) -> Big {
-    match i.parts() {
-        Some((neg, m)) => {
-            let mut mag = m.to_vec();
-            while mag.last() == Some(&0) {
-                mag.pop();
-            }
-            Big {
-                neg: neg && !mag.is_empty(),
-                mag,
-            }
-        }
-        None => Big::from_i64(i.to_small().expect("an Int without parts is boxed")),
-    }
-}
-
-fn of_int(b: &Big) -> Int {
-    Int::from_parts(b.neg, &b.mag)
-}
-
 /// `Int.toNat` of a big non-negative integer (`lean_big_int_to_nat`).
 pub fn big_int_to_nat(a: &Int) -> Nat {
-    of(&int_big(a).mag)
+    of(Integer::from(a).magnitude().limbs())
 }
 
 /// A `usize` too big for a boxed `Int` (`lean_big_size_t_to_int`).
 pub fn big_size_t_to_int(n: usize) -> Int {
-    of_int(&Big::from_u64(n as u64))
+    Int::from(&Natural::from(n).into())
 }
 
 /// An `i64` too big for a boxed `Int` (`lean_big_int64_to_int`).
 pub fn big_int64_to_int(n: i64) -> Int {
-    of_int(&Big::from_i64(n))
+    Int::from(&n.into())
 }
 
 /// `-a` for a big `a` (`lean_int_big_neg`).
 pub fn int_big_neg(a: &Int) -> Int {
-    of_int(&int_big(a).neg())
+    Int::from(&-Integer::from(a))
 }
 
 /// `a + b` (`lean_int_big_add`).
 pub fn int_big_add(a: &Int, b: &Int) -> Int {
-    of_int(&int_big(a).add(&int_big(b)))
+    Int::from(&(Integer::from(a) + Integer::from(b)))
 }
 
 /// `a - b` (`lean_int_big_sub`).
 pub fn int_big_sub(a: &Int, b: &Int) -> Int {
-    of_int(&int_big(a).sub(&int_big(b)))
+    Int::from(&(Integer::from(a) - Integer::from(b)))
 }
 
 /// `a * b` (`lean_int_big_mul`).
 pub fn int_big_mul(a: &Int, b: &Int) -> Int {
-    let (x, y) = (int_big(a), int_big(b));
-    check_bits((bit_length(&x.mag) + bit_length(&y.mag)).saturating_sub(1));
-    of_int(&x.mul(&y))
+    let (x, y) = (Integer::from(a), Integer::from(b));
+    check_bits((x.magnitude().bits() + y.magnitude().bits()).saturating_sub(1));
+    Int::from(&(x * y))
 }
 
 /// `Int.div a b` (T-division, rounding toward zero), 0 for `b = 0` (`lean_int_big_div`).
 pub fn int_big_div(a: &Int, b: &Int) -> Int {
-    let d = int_big(b);
-    if d.is_zero() {
-        return b.clone();
-    }
-    of_int(&int_big(a).tdiv_qr(&d).0)
+    Int::from(&Integer::from(a).tdiv_tmod(&Integer::from(b)).0)
 }
 
 /// `Int.mod a b` (T-rounding), `a` itself for `b = 0` (`lean_int_big_mod`).
 pub fn int_big_mod(a: &Int, b: &Int) -> Int {
-    let d = int_big(b);
+    let d = Integer::from(b);
     if d.is_zero() {
         return a.clone();
     }
-    of_int(&int_big(a).tdiv_qr(&d).1)
+    Int::from(&Integer::from(a).tdiv_tmod(&d).1)
 }
 
 /// `a / b` (Euclidean), 0 for `b = 0` (`lean_int_big_ediv`).
 pub fn int_big_ediv(a: &Int, b: &Int) -> Int {
-    let d = int_big(b);
-    if d.is_zero() {
-        return b.clone();
-    }
-    let (mut q, r) = int_big(a).tdiv_qr(&d);
-    if r.neg {
-        q = if !d.neg {
-            q.sub(&Big::from_u64(1))
-        } else {
-            q.add(&Big::from_u64(1))
-        };
-    }
-    of_int(&q)
+    Int::from(&Integer::from(a).ediv_emod(&Integer::from(b)).0)
 }
 
 /// `a % b` (Euclidean), `a` itself for `b = 0` (`lean_int_big_emod`).
 pub fn int_big_emod(a: &Int, b: &Int) -> Int {
-    let d = int_big(b);
+    let d = Integer::from(b);
     if d.is_zero() {
         return a.clone();
     }
-    let (_, mut r) = int_big(a).tdiv_qr(&d);
-    if r.neg {
-        r = if !d.neg { r.add(&d) } else { r.sub(&d) };
-    }
-    of_int(&r)
+    Int::from(&Integer::from(a).ediv_emod(&d).1)
 }
 
 /// `a == b` when one of them is big (`lean_int_big_eq`): a boxed integer never equals a big one.
 pub fn int_big_eq(a: &Int, b: &Int) -> bool {
-    a.parts().is_some() && b.parts().is_some() && int_big(a).cmp(&int_big(b)) == Ordering::Equal
+    a.parts().is_some() && b.parts().is_some() && Integer::from(a) == Integer::from(b)
 }
 
 /// `a ≤ b` when one of them is big (`lean_int_big_le`).
 pub fn int_big_le(a: &Int, b: &Int) -> bool {
-    int_big(a).cmp(&int_big(b)) != Ordering::Greater
+    Integer::from(a) <= Integer::from(b)
 }
 
 /// `a < b` when one of them is big (`lean_int_big_lt`).
 pub fn int_big_lt(a: &Int, b: &Int) -> bool {
-    int_big(a).cmp(&int_big(b)) == Ordering::Less
+    Integer::from(a) < Integer::from(b)
 }
 
 /// `0 ≤ a` for a big `a` (`lean_int_big_nonneg`).
@@ -445,19 +390,11 @@ fn low64(neg: bool, mag: &[u64]) -> u64 {
     if neg { lo.wrapping_neg() } else { lo }
 }
 
-/// Whether a big number's object is negative. A `Nat` is never negative, except an `Int` cast to
-/// `Nat` (`unsafeCast`), whose object keeps its sign, as the `Int` stored in an .olean does.
-fn mpz_neg(a: &Nat) -> bool {
-    Int::from_obj(a.clone().into_obj())
-        .parts()
-        .is_some_and(|(neg, _)| neg)
-}
-
 /// `UInt64.ofNat a` for a big `a` (`lean_uint64_of_big_nat`; the 8-, 16- and 32-bit forms
 /// truncate it): the low 64 bits in two's complement, of the signed value as GMP holds it
 /// (Lean's `mpz::smod64`), so an `Int` cast to `Nat` hashes as in Lean.
 pub fn uint64_of_big_nat(a: &Nat) -> u64 {
-    low64(mpz_neg(a), &mag(a))
+    low64(a.is_below_zero(), &mag(a))
 }
 
 /// `USize.ofNat a` for a big `a` (`lean_usize_of_big_nat`).
@@ -468,8 +405,8 @@ pub fn usize_of_big_nat(a: &Nat) -> usize {
 /// `Int64.ofInt a` for a big `a` (`lean_int64_of_big_int`; the 8-, 16- and 32-bit and `ISize`
 /// forms truncate it).
 pub fn int64_of_big_int(a: &Int) -> i64 {
-    let b = int_big(a);
-    low64(b.neg, &b.mag) as i64
+    let b = Integer::from(a);
+    low64(b.is_below_zero(), b.magnitude().limbs()) as i64
 }
 
 /// `Nat.divExact` on big numbers (`lean_nat_big_div_exact`): the quotient, as [`big_div`].
@@ -595,7 +532,7 @@ pub fn trailing_zeros(a: &Nat) -> Nat {
 /// `Int.trailingZeros a` (`lean_int_trailing_zeros`): of its magnitude (a negative number's two's
 /// complement has the same), 0 for 0.
 pub fn int_trailing_zeros(a: &Int) -> Nat {
-    Nat::small(mag_trailing_zeros(&int_big(a).mag))
+    Nat::small(mag_trailing_zeros(Integer::from(a).magnitude().limbs()))
 }
 
 /// `Nat.extendedGcd a b` (`lean_nat_extended_gcd`): `extendedGcd.go a 1 0 b 0 1`
@@ -605,26 +542,23 @@ pub fn int_trailing_zeros(a: &Int) -> Nat {
 /// both below 2^16), GMP returns the same coefficients: outside those cases the last Euclidean
 /// quotient is at least two, so these satisfy the bounds that make GMP's unique (object.cpp).
 pub fn extended_gcd(a: &Nat, b: &Nat) -> lean_obj::Obj {
-    let row = |m: &[u64]| Big {
-        neg: false,
-        mag: m.to_vec(),
-    };
+    let number = |n: &Nat| Integer::from(Natural::from(n));
     // (r, s, t) and (r', s', t'), as `go r s t r' s' t'`
-    let (mut r, mut s, mut t) = (row(&mag(a)), Big::from_u64(1), Big::from_u64(0));
-    let (mut r2, mut s2, mut t2) = (row(&mag(b)), Big::from_u64(0), Big::from_u64(1));
+    let (mut r, mut s, mut t) = (number(a), Integer::ONE, Integer::ZERO);
+    let (mut r2, mut s2, mut t2) = (number(b), Integer::ZERO, Integer::ONE);
     while !r.is_zero() {
-        let (q, rem) = r2.tdiv_qr(&r);
-        let s_next = s2.sub(&q.mul(&s));
-        let t_next = t2.sub(&q.mul(&t));
+        let (q, rem) = r2.tdiv_tmod(&r);
+        let s_next = s2 - &q * &s;
+        let t_next = t2 - &q * &t;
         (r2, s2, t2) = (std::mem::replace(&mut r, rem), s, t);
         (s, t) = (s_next, t_next);
     }
     lean_obj::Obj::new_ctor(
         0,
         [
-            of(&r2.mag).into_obj(),
-            of_int(&s2).into_obj(),
-            of_int(&t2).into_obj(),
+            Nat::from(r2.magnitude()).into_obj(),
+            Int::from(&s2).into_obj(),
+            Int::from(&t2).into_obj(),
         ],
         0,
     )

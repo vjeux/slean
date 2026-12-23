@@ -9,7 +9,6 @@
 
 #![forbid(unsafe_code)]
 
-use crate::build::key::name_quick_cmp;
 use crate::config::glob::name_eq;
 use lean_obj::{Obj, Value};
 use lean_types::Option as LOption;
@@ -22,7 +21,7 @@ use std::cmp::Ordering;
 pub fn facet_config_map_get_q(name: &Name, map: &Obj) -> LOption<Obj> {
     let mut t = map;
     while let Some(c) = t.ctor().filter(|c| c.tag() == 0) {
-        match name_quick_cmp(name, Name::cast_ref(c.field(1))) {
+        match slean_rt::containers::name::quick_cmp(name, Name::cast_ref(c.field(1))) {
             Ordering::Less => t = c.field(3),
             Ordering::Greater => t = c.field(4),
             Ordering::Equal => return LOption::some(c.field(2).clone()),
@@ -52,7 +51,7 @@ pub fn to_kind_q(_name: &Name, kind: &Name, cfg: Obj) -> LOption<Obj> {
 )]
 #[lean_obj::lean_export("Lake.instTypeNameModuleFacetDecl", module = "Lake.Config.FacetConfig")]
 pub fn inst_type_name_module_facet_decl() -> lean_obj::Obj {
-    lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.ModuleFacetDecl"))
+    lean_obj::Value::into_obj(lean_name!("Lake.ModuleFacetDecl"))
 }
 
 /// `Lake.instTypeNamePackageFacetDecl` (and its `unsafe_1`).
@@ -65,7 +64,7 @@ pub fn inst_type_name_module_facet_decl() -> lean_obj::Obj {
     module = "Lake.Config.FacetConfig"
 )]
 pub fn inst_type_name_package_facet_decl() -> lean_obj::Obj {
-    lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.PackageFacetDecl"))
+    lean_obj::Value::into_obj(lean_name!("Lake.PackageFacetDecl"))
 }
 
 /// `Lake.instTypeNameLibraryFacetDecl` (and its `unsafe_1`).
@@ -78,7 +77,7 @@ pub fn inst_type_name_package_facet_decl() -> lean_obj::Obj {
     module = "Lake.Config.FacetConfig"
 )]
 pub fn inst_type_name_library_facet_decl() -> lean_obj::Obj {
-    lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.LibraryFacetDecl"))
+    lean_obj::Value::into_obj(lean_name!("Lake.LibraryFacetDecl"))
 }
 
 /// `Lake.KFacetConfig.kind_eq._autoParam`: the `by rfl` of the field.
@@ -118,7 +117,7 @@ pub fn k_facet_config_run(
     a6: Obj,
 ) -> Obj {
     let fetch = cfg.ctor().expect("a KFacetConfig").field(1).clone();
-    lean_obj::closure::Closure::cast_ref(&fetch).apply(vec![
+    lean_obj::closure::Closure::from_obj(fetch).into_apply(vec![
         info,
         a1,
         a2.as_obj().clone(),

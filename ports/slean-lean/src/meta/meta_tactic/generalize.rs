@@ -6,13 +6,13 @@ use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
-use crate::meta::meta_tactic::calls;
 use crate::meta::meta_tactic::fvar_subst;
-use crate::meta::meta_tactic::names;
 use crate::meta::meta_tactic::{intro, revert};
 use crate::meta::tactic_util::{
     check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar, throw_tactic_ex,
 };
+use crate::tactic::calls;
+use crate::tactic::names;
 use lean_obj::LeanStatic;
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::meta_types::{Occurrences, OccurrencesApi};
@@ -75,7 +75,7 @@ fn generalize_core(
             calls::assign(
                 m,
                 mvar_id,
-                crate::meta::meta_tactic::expr_util::mk_app_n(mvar_new.clone(), es),
+                crate::tactic::expr_util::mk_app_n(mvar_new.clone(), es),
             );
             return intro::intro_np(m, &mvar_id_of(&mvar_new), args.len());
         }
@@ -115,8 +115,8 @@ fn generalize_core(
             })?;
         let mvar_new = mk_fresh_expr_synthetic_opaque_mvar(m, target_new, tag)?;
         let num_rfls = rfls.len();
-        let app = crate::meta::meta_tactic::expr_util::mk_app_n(
-            crate::meta::meta_tactic::expr_util::mk_app_n(mvar_new.clone(), es),
+        let app = crate::tactic::expr_util::mk_app_n(
+            crate::tactic::expr_util::mk_app_n(mvar_new.clone(), es),
             rfls,
         );
         calls::assign(m, mvar_id, app);

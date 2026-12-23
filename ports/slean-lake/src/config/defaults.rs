@@ -6,6 +6,7 @@
 use crate::config::module::join;
 use lean_obj::LString;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use slean_base::layout::{BUILD, LAKE_DIR, PACKAGES};
 
 fn path(s: &str) -> FilePath {
     FilePath::mk(LString::new(s))
@@ -14,13 +15,13 @@ fn path(s: &str) -> FilePath {
 /// `Lake.defaultLakeDir`.
 #[lean_obj::lean_export("Lake.defaultLakeDir", module = "Lake.Config.Defaults")]
 pub fn default_lake_dir() -> FilePath {
-    path(".lake")
+    path(LAKE_DIR)
 }
 
 /// `Lake.defaultPackagesDir`.
 #[lean_obj::lean_export("Lake.defaultPackagesDir", module = "Lake.Config.Defaults")]
 pub fn default_packages_dir() -> FilePath {
-    path(&join(".lake", "packages"))
+    path(&join(LAKE_DIR, PACKAGES))
 }
 
 /// `Lake.defaultConfigFile`.
@@ -50,7 +51,7 @@ pub fn default_manifest_file() -> FilePath {
 /// `Lake.defaultBuildDir`.
 #[lean_obj::lean_export("Lake.defaultBuildDir", module = "Lake.Config.Defaults")]
 pub fn default_build_dir() -> FilePath {
-    path(&join(".lake", "build"))
+    path(&join(LAKE_DIR, BUILD))
 }
 
 /// `Lake.defaultLeanLibDir`.

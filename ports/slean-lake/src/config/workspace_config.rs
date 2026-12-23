@@ -23,7 +23,7 @@ pub fn packages_dir_set(val: &Obj, _cfg: &Obj) -> Obj {
 /// `modify f cfg := {cfg with packagesDir := f cfg.packagesDir}` (`packagesDir._proj._lam_2`).
 #[lean_obj::lean_export("Lake.WorkspaceConfig.packagesDir._proj._lam_2")]
 pub fn packages_dir_modify(f: Obj, cfg: Obj) -> Obj {
-    Closure::from_obj(f).apply1(cfg)
+    Closure::from_obj(f).into_apply1(cfg)
 }
 
 /// `mkDefault := fun {..} => defaultPackagesDir` (`packagesDir._proj._lam_3`).
@@ -99,7 +99,7 @@ pub mod lean_consts {
         let x_1 = nat(0);
         let v390_x_1 = boxed(1);
         let v389_x_1 = c_l_lake_workspaceconfig_instconfiginfo_closed_0();
-        let v390_x_2 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v389_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize };
+        let v390_x_2 = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v389_x_1).low_u64() as usize;
         let v390_x_3 = 0usize;
         let v390_x_4 = c_l_lake_workspaceconfig_fields();
         let v390_x_5 = obj(p_l_lake_workspaceconfig_instconfiginfo_lam_0_0());

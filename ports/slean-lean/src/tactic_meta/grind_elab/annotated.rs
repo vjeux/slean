@@ -28,8 +28,8 @@ pub fn is_grind_annotated_module(env: LeanEnvironment, mod_idx: &Nat) -> bool {
     crate::tactic_meta::grind_elab::lint::name_set_contains(&state, &module_name)
 }
 
-crate::name! {
-    K_GRIND_ANNOTATED = "Lean.Parser.Command.grindAnnotated",
+names! {
+    K_GRIND_ANNOTATED = "Lean.Parser.Command.grindAnnotated";
 }
 
 /// `elabGrindAnnotated`: `grind_annotated "YYYY-MM-DD"`, the current module marked as annotated

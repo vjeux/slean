@@ -20,7 +20,7 @@ use lean_types::lean::declaration::ConstantInfoView;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     C_WRAP = "Meta.wrapInstance";
     O_WRAP_REUSE = "backward.inferInstanceAs.wrap.reuseSubInstances";
     O_WRAP_INSTANCES = "backward.inferInstanceAs.wrap.instances";
@@ -668,48 +668,6 @@ pub mod exports {
             log_compile_errors,
             is_meta,
             expose_aux,
-        )
-    }
-    /// `<= v4.33` trampoline for `wrapInstance.go` (before `exposeAux` was added in v4.34; spec 036 FR4).
-    #[allow(dead_code, clippy::too_many_arguments)]
-    pub fn go_v433(
-        m: &mut MetaM<'_>,
-        compile: bool,
-        log_compile_errors: bool,
-        is_meta: bool,
-        inst: Expr,
-        expected_type: Expr,
-        is_eta: bool,
-    ) -> R<lean_types::Option<Expr>> {
-        go(
-            m,
-            compile,
-            log_compile_errors,
-            is_meta,
-            false,
-            inst,
-            expected_type,
-            is_eta,
-        )
-    }
-    /// `<= v4.33` trampoline for `wrapInstance` (before `exposeAux` was added in v4.34; spec 036 FR4).
-    #[allow(dead_code)]
-    pub fn wrap_instance_v433(
-        m: &mut MetaM<'_>,
-        inst: Expr,
-        expected_type: Expr,
-        compile: bool,
-        log_compile_errors: bool,
-        is_meta: bool,
-    ) -> R<Expr> {
-        wrap_instance(
-            m,
-            inst,
-            expected_type,
-            compile,
-            log_compile_errors,
-            is_meta,
-            false,
         )
     }
 }

@@ -21,6 +21,7 @@ use lean_types::lean::metavar_context::MetavarDecl;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption};
+use slean_base::names::NameLit;
 
 type TermResult<T> = Result<T, Exception>;
 
@@ -172,9 +173,9 @@ pub fn mk_explicit_binder(ident: TSyntax, r#type: TSyntax) -> Syntax {
 }
 
 /// Runs the action `x` (a Lean `TermElabM` closure) in `m`.
-fn run(m: &mut impl lean_obj::monad::MonadHandle, x: &Obj) -> TermResult<Obj> {
-    Closure::cast_ref(x)
-        .call(m, Vec::new())
+fn run(m: &mut impl lean_obj::monad::MonadHandle, x: Obj) -> TermResult<Obj> {
+    Closure::from_obj(x)
+        .into_call(m, Vec::new())
         .map_err(Exception::from_obj)
 }
 
@@ -185,7 +186,7 @@ fn with_reader(
     x: &Obj,
 ) -> TermResult<Obj> {
     let ctx = f(m.ctx().clone());
-    m.with_ctx(&ctx, |m| run(m, x))
+    m.with_ctx(&ctx, |m| run(m, x.clone()))
 }
 
 /// `withoutSavingRecAppSyntax x`: `x` without storing syntax for recursive applications.
@@ -204,7 +205,7 @@ pub fn without_postponing(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
 /// previous ones restored after (also when `x` throws).
 #[lean_obj::lean_export("Lean.Elab.Term.withLevelNames", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_level_names(m: &mut TermM<'_>, level_names: List<Name>, x: Obj) -> TermResult<Obj> {
-    with_level_names_r(m, level_names, |m| run(m, &x))
+    with_level_names_r(m, level_names, |m| run(m, x))
 }
 
 /// `withLevelNames levelNames x` for a Rust action `x`.
@@ -571,8 +572,8 @@ pub fn with_expected_type(
         ));
         return crate::core::rt::monad_env::throw_error(m, msg);
     };
-    let r = Closure::cast_ref(&x)
-        .call(m, vec![expected_type.into_obj()])
+    let r = Closure::from_obj(x)
+        .into_call(m, vec![expected_type.into_obj()])
         .map_err(Exception::from_obj)?;
     Ok(Expr::from_obj(r))
 }
@@ -593,7 +594,7 @@ fn with_core_ctx<R>(
 /// macro stack, error recovery, fixed elaborators, options, open declarations and level names).
 #[lean_obj::lean_export("Lean.Elab.Term.withSavedContext", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_saved_context(m: &mut TermM<'_>, saved_ctx: SavedContext, x: Obj) -> TermResult<Obj> {
-    with_saved_context_r(m, &saved_ctx, |m| run(m, &x))
+    with_saved_context_r(m, &saved_ctx, |m| run(m, x))
 }
 
 /// `withSavedContext savedCtx x` for a Rust action `x`.
@@ -755,7 +756,7 @@ fn lift_level_m<A: lean_obj::Value>(
 pub fn lift_level_m_entry(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
     lift_level_m(m, |c, s| {
         lean_types::init::prelude::Result::from_obj(
-            Closure::cast_ref(&x).apply(vec![c.into_obj(), s.into_obj()]),
+            Closure::from_obj(x).into_apply(vec![c.into_obj(), s.into_obj()]),
         )
     })
 }
@@ -958,8 +959,8 @@ pub fn with_auto_bound_implicit_forbidden_pred(
         m,
         |c| {
             let old = c.auto_bound_implicit_forbidden().clone();
-            let pred = Closure::from_fn_with(vec![p.clone(), old], 1, |caps, args| {
-                let n = args[0].clone();
+            let pred = Closure::from_fn_with(vec![p.clone(), old], 1, |caps, mut args| {
+                let n = args[0].take();
                 let yes = |f: &Obj, n: Obj| Closure::cast_ref(f).apply1(n).unbox() == Some(1);
                 Obj::boxed((yes(&caps[0], n.clone()) || yes(&caps[1], n)) as usize)
             });
@@ -1011,7 +1012,7 @@ pub fn extra_msg_to_msg(extra_error_msg_q: &LOption<MessageData>) -> MessageData
 /// (info trees included); a postponement rolls back and rethrows.
 #[lean_obj::lean_export("Lean.Elab.Term.observing", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn observing(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
-    Ok(observing_r(m, |m| run(m, &x))?.into_obj())
+    Ok(observing_r(m, |m| run(m, x))?.into_obj())
 }
 
 pub(crate) fn observing_r<T: Value>(
@@ -1366,21 +1367,21 @@ pub fn with_info_context_prime(
     mk_info_on_error: Obj,
 ) -> TermResult<Expr> {
     if m.ctx().in_pattern() {
-        let e = Expr::from_obj(run(m, &x)?);
+        let e = Expr::from_obj(run(m, x)?);
         return Ok(crate::data::vocab::expr3::mk_pattern_with_ref(e, stx));
     }
     crate::elab::info_tree::main::with_info_context_(
         m,
-        |m| Ok(Expr::from_obj(run(m, &x)?)),
+        |m| Ok(Expr::from_obj(run(m, x)?)),
         |m, e| {
-            let r = Closure::cast_ref(&mk_info)
-                .call(m, vec![e.clone().into_obj()])
+            let r = Closure::from_obj(mk_info)
+                .into_call(m, vec![e.clone().into_obj()])
                 .map_err(Exception::from_obj)?;
             Ok(info_or_hole(lean_types::init::core::Sum::from_obj(r)))
         },
         |m| {
             Ok(lean_types::lean::elab::info_tree::types::Info::from_obj(
-                run(m, &mk_info_on_error)?,
+                run(m, mk_info_on_error)?,
             ))
         },
     )
@@ -1401,7 +1402,7 @@ pub fn with_term_info_context_prime(
     is_displayable_term: bool,
 ) -> TermResult<Expr> {
     if m.ctx().in_pattern() {
-        let e = Expr::from_obj(run(m, &x)?);
+        let e = Expr::from_obj(run(m, x)?);
         return Ok(crate::data::vocab::expr3::mk_pattern_with_ref(e, stx));
     }
     let (el2, stx2, ty2, lctx2) = (
@@ -1412,7 +1413,7 @@ pub fn with_term_info_context_prime(
     );
     crate::elab::info_tree::main::with_info_context_(
         m,
-        |m| Ok(Expr::from_obj(run(m, &x)?)),
+        |m| Ok(Expr::from_obj(run(m, x)?)),
         move |m, e| {
             Ok(info_or_hole(mk_term_info(
                 m,
@@ -1443,15 +1444,16 @@ type TermElabEntry = lean_types::lean::keyed_decls_attribute::AttributeEntry<Obj
 /// Direct Rust entry signature of a built-in `TermElab` registered via `#[builtin_term_elab]`.
 pub(crate) type DirectTermElab = fn(&mut TermM<'_>, Syntax, LOption<Expr>) -> TermResult<Expr>;
 
-static DIRECT_TERM_ELABS: crate::sync::RwLock<rustc_hash::FxHashMap<usize, DirectTermElab>> =
-    crate::sync::RwLock::new(rustc_hash::FxHashMap::with_hasher(
-        rustc_hash::FxBuildHasher,
-    ));
+static DIRECT_TERM_ELABS: crate::sync::RwLock<
+    slean_base::hash::table::FxHashMap<usize, DirectTermElab>,
+> = crate::sync::RwLock::new(slean_base::hash::table::FxHashMap::with_hasher(
+    slean_base::hash::table::FxBuildHasher,
+));
 static DIRECT_TERM_ELABS_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 std::thread_local! {
-    static TLS_DIRECT_TERM_ELABS: std::cell::RefCell<(u64, rustc_hash::FxHashMap<usize, DirectTermElab>)> =
-        std::cell::RefCell::new((0, rustc_hash::FxHashMap::default()));
+    static TLS_DIRECT_TERM_ELABS: std::cell::RefCell<(u64, slean_base::hash::table::FxHashMap<usize, DirectTermElab>)> =
+        std::cell::RefCell::new((0, slean_base::hash::table::FxHashMap::default()));
 }
 
 /// Records the exact `Shared` closure object address of a built-in Rust `TermElab` so
@@ -1498,8 +1500,8 @@ pub fn elab_using_elab_fns_aux(
             let r = if let Some(f) = direct {
                 f(m, stx.clone(), expected_type_q.clone())
             } else {
-                Closure::cast_ref(&value)
-                    .call(
+                Closure::from_obj(value)
+                    .into_call(
                         m,
                         vec![stx.clone().into_obj(), expected_type_q.clone().into_obj()],
                     )
@@ -1762,7 +1764,7 @@ pub fn commit_if_no_errors_q(m: &mut TermM<'_>, x: Obj) -> TermResult<LOption<Ob
     try_catch(
         m,
         |m| {
-            let a = run(m, &x)?;
+            let a = run(m, x)?;
             let errors = m
                 .inner()
                 .inner()
@@ -2160,7 +2162,7 @@ pub fn resolve_name_prime(
 /// (stuck ones are kept).
 #[lean_obj::lean_export("Lean.Elab.Term.universeConstraintsCheckpoint", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn universe_constraints_checkpoint(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
-    let a = run(m, &x)?;
+    let a = run(m, x)?;
     crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), true, true)?;
     Ok(a)
 }
@@ -2476,7 +2478,7 @@ pub fn without_macro_stack_at_err(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> 
     );
     let cold = core_ctx.to_cold().clone().with_options(opts);
     let core_ctx = core_ctx.with_to_cold(cold);
-    with_core_ctx(m, &core_ctx, |m| run(m, &x))
+    with_core_ctx(m, &core_ctx, |m| run(m, x))
 }
 
 /// `tryPostponeIfHasMVars expectedType? msg`: the instantiated expected type; when it still has
@@ -2816,15 +2818,15 @@ pub fn elab_implicit_lambda_loop(
         let k = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
             caps,
             1,
-            move |m, caps, args| {
-                let fvar = Expr::from_obj(args[0].clone());
+            move |m, caps, mut args| {
+                let fvar = Expr::from_obj(args[0].take());
                 let ty = slean_leanobj::instantiate::instantiate1(Expr::cast_ref(&caps[0]), &fvar);
                 elab_implicit_lambda_loop(
                     m,
-                    Syntax::from_obj(caps[1].clone()),
+                    Syntax::from_obj(caps[1].take()),
                     catch_ex_postpone,
                     ty,
-                    LArray::<Expr>::from_obj(caps[2].clone()).push(fvar),
+                    LArray::<Expr>::from_obj(caps[2].take()).push(fvar),
                 )
                 .map(Value::into_obj)
                 .map_err(|e| e.into_obj())
@@ -3308,7 +3310,7 @@ pub fn trace_at_cmd_pos(m: &mut TermM<'_>, cls: Name, msg: Obj) -> TermResult<()
     let missing = Syntax::missing();
     with_ref(m, &missing, move |m| {
         crate::core::rt::trace::trace(m, &cls, move || {
-            MessageData::from_obj(Closure::cast_ref(&msg).apply1(lean_obj::Obj::boxed(0)))
+            MessageData::from_obj(Closure::from_obj(msg).into_apply1(lean_obj::Obj::boxed(0)))
         })
     })
 }
@@ -3561,7 +3563,7 @@ pub fn without_modifying_elab_meta_state_with_info(m: &mut TermM<'_>, x: Obj) ->
     let r = crate::elab::info_tree::main::with_save_info_context_meta(
         m,
         |t| t.inner_mut(),
-        |m| run(m, &x),
+        |m| run(m, x),
     );
     m.state().set(s);
     m.inner_mut().state().set(s_meta);
@@ -3582,7 +3584,7 @@ pub fn without_modifying_state_with_info_and_messages_impl(
     let r = crate::elab::info_tree::main::with_save_info_context_meta(
         m,
         |t| t.inner_mut(),
-        |m| run(m, &x),
+        |m| run(m, x),
     );
     let (info_state, messages) = m
         .inner()
@@ -3609,8 +3611,8 @@ pub fn adapt_expander(
     expected_type_q: LOption<Expr>,
 ) -> TermResult<Expr> {
     let stx2 = Syntax::from_obj(
-        Closure::cast_ref(&exp)
-            .call(m, vec![stx.clone().into_obj()])
+        Closure::from_obj(exp)
+            .into_call(m, vec![stx.clone().into_obj()])
             .map_err(Exception::from_obj)?,
     );
     let k = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
@@ -3619,8 +3621,8 @@ pub fn adapt_expander(
         |m, caps, _args| {
             elab_term(
                 m,
-                Syntax::from_obj(caps[0].clone()),
-                LOption::<Expr>::from_obj(caps[1].clone()),
+                Syntax::from_obj(caps[0].take()),
+                LOption::<Expr>::from_obj(caps[1].take()),
                 true,
                 true,
             )
@@ -3655,8 +3657,8 @@ pub fn with_auto_bound_implicit(m: &mut TermM<'_>, k: Obj) -> TermResult<Obj> {
             .clone()
             .with_auto_bound_implicit_context(LOption::some(init_ctx));
         m.with_ctx(&ctx, |m| {
-            Closure::cast_ref(&k)
-                .call(m, vec![])
+            Closure::from_obj(k)
+                .into_call(m, vec![])
                 .map_err(Exception::from_obj)
         })
     }
@@ -3684,7 +3686,7 @@ pub fn with_auto_bound_implicit_loop(
             // withSaveAutoImplicitInfoContext (its specialization in this loop)
             crate::elab::info_tree::main::with_saved_partial_info_context_with(
                 m,
-                |m| run(m, &k2),
+                |m| run(m, k2),
                 |m| {
                     use lean_types::OptionApi as _;
                     use lean_types::lean::elab::auto_bound::AutoBoundImplicitContextApi as _;
@@ -3726,15 +3728,15 @@ pub fn with_auto_bound_implicit_loop(
                 let cont = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
                     vec![k.clone(), ctx.clone().into_obj()],
                     1,
-                    |m, caps, args| {
-                        let x = Expr::from_obj(args[0].clone());
+                    |m, caps, mut args| {
+                        let x = Expr::from_obj(args[0].take());
                         (|| -> TermResult<Obj> {
                             let s2 = save_state(m)?;
                             with_auto_bound_implicit_loop(
                                 m,
-                                caps[0].clone(),
+                                caps[0].take(),
                                 s2,
-                                crate::elab::auto_bound::push(Value::from_obj(caps[1].clone()), x),
+                                crate::elab::auto_bound::push(Value::from_obj(caps[1].take()), x),
                             )
                         })()
                         .map_err(|e| e.into_obj())
@@ -3897,7 +3899,7 @@ pub fn with_decl_name(m: &mut TermM<'_>, name: Name, x: Obj) -> TermResult<Obj> 
         vec![name.clone().into_obj(), x],
         0,
         |m, caps, _args| {
-            with_decl_name_for_aux_naming(m, Name::from_obj(caps[0].clone()), &caps[1])
+            with_decl_name_for_aux_naming(m, Name::from_obj(caps[0].take()), &caps[1])
                 .map_err(|e| e.into_obj())
         },
     );
@@ -3906,7 +3908,7 @@ pub fn with_decl_name(m: &mut TermM<'_>, name: Name, x: Obj) -> TermResult<Obj> 
     m.with_ctx(&ctx, |m| {
         crate::elab::info_tree::main::with_saved_partial_info_context_with(
             m,
-            |m| run(m, &inner.into_obj()),
+            |m| run(m, inner.into_obj()),
             |m| {
                 use lean_types::OptionApi as _;
                 use lean_types::lean::elab::info_tree::types::{
@@ -3972,8 +3974,8 @@ pub fn add_auto_bound_implicits_prime(
 ) -> TermResult<Obj> {
     let xs = add_auto_bound_implicits(m, xs, inlay_hint_pos_q)?;
     if xs.iter().all(|x| crate::data::vocab::expr::is_fvar(x)) {
-        return lean_obj::closure::Closure::cast_ref(&k)
-            .call(m, vec![xs.into_obj(), ty.into_obj()])
+        return lean_obj::closure::Closure::from_obj(k)
+            .into_call(m, vec![xs.into_obj(), ty.into_obj()])
             .map_err(Exception::from_obj);
     }
     let n = xs.len() as u64;
@@ -4003,12 +4005,12 @@ fn for_each_expr_with_exposed_level_mvars_visit_level(
     m: &mut TermM<'_>,
     u: &lean_types::lean::level::Level,
     e: &Expr,
-    f: &Obj,
+    f: Obj,
 ) -> TermResult<()> {
     if crate::data::vocab::level::has_mvar(u) {
         let e2 = crate::elab::term::term_elab_m::expose_level_mvars(m.inner_mut(), e.clone())?;
-        lean_obj::closure::Closure::cast_ref(f)
-            .call(m, vec![e2.into_obj()])
+        lean_obj::closure::Closure::from_obj(f)
+            .into_call(m, vec![e2.into_obj()])
             .map_err(Exception::from_obj)?;
     }
     Ok(())
@@ -4046,10 +4048,10 @@ fn for_each_expr_with_exposed_level_mvars_visit(
             let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
                 vec![body.clone().into_obj(), e.clone().into_obj(), f.clone()],
                 1,
-                |m, caps, args| {
+                |m, caps, mut args| {
                     let b = slean_leanobj::instantiate::instantiate1(
                         Expr::cast_ref(&caps[0]),
-                        &Expr::from_obj(args[0].clone()),
+                        &Expr::from_obj(args[0].take()),
                     );
                     let c2 = exposed_level_mvars_cache();
                     for_each_expr_with_exposed_level_mvars_visit(
@@ -4085,10 +4087,10 @@ fn for_each_expr_with_exposed_level_mvars_visit(
             let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
                 vec![body.clone().into_obj(), e.clone().into_obj(), f.clone()],
                 1,
-                |m, caps, args| {
+                |m, caps, mut args| {
                     let b = slean_leanobj::instantiate::instantiate1(
                         Expr::cast_ref(&caps[0]),
-                        &Expr::from_obj(args[0].clone()),
+                        &Expr::from_obj(args[0].take()),
                     );
                     let c2 = exposed_level_mvars_cache();
                     for_each_expr_with_exposed_level_mvars_visit(
@@ -4119,11 +4121,13 @@ fn for_each_expr_with_exposed_level_mvars_visit(
         ExprView::Proj { r#struct, .. } => {
             for_each_expr_with_exposed_level_mvars_visit(m, r#struct, false, e, f, cache)?
         }
-        ExprView::Sort { u } => for_each_expr_with_exposed_level_mvars_visit_level(m, u, cur, f)?,
+        ExprView::Sort { u } => {
+            for_each_expr_with_exposed_level_mvars_visit_level(m, u, cur, f.clone())?
+        }
         ExprView::Const { us, .. } => {
             let r = if head { cur } else { e };
             for u in us.iter() {
-                for_each_expr_with_exposed_level_mvars_visit_level(m, u, r, f)?;
+                for_each_expr_with_exposed_level_mvars_visit_level(m, u, r, f.clone())?;
             }
         }
         ExprView::App { .. } => {
@@ -4211,21 +4215,21 @@ pub fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Cont
     )
 }
 
-/// The identifier a syntax quotation builds for `` `(c) `` with `c` the dotted name `parts`: the
+/// The identifier a syntax quotation builds for `` `(c) `` with `c` the name `name`: the
 /// raw text, the name under the current macro scope, and (for a global) the declaration it
 /// resolved to when the quotation was elaborated.
 pub fn quoted_ident(
     m: &TermM<'_>,
     info: lean_types::init::prelude::SourceInfo,
-    parts: &[&str],
+    name: NameLit,
     preresolved_decl: bool,
 ) -> Syntax {
     use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi};
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let cold = m.inner().inner().ctx().to_cold().clone();
-    let n = crate::elab::options::name_of(parts);
+    let n = crate::data::names::of(name);
     let raw = slean_init::core_data::init::prelude::string_to_raw_substring_prime(LString::new(
-        &parts.join("."),
+        name.text(),
     ));
     let val = slean_init::core_data::init::prelude::add_macro_scope(
         cold.quot_context().clone(),
@@ -4403,11 +4407,11 @@ pub fn mk_coe(
             caps,
             0,
             |m, caps, _args| {
-                let e2 = Expr::from_obj(caps[0].clone());
-                let et2 = Expr::from_obj(caps[1].clone());
-                let f2 = LOption::<Expr>::from_obj(caps[2].clone());
-                let h2 = LOption::<LString>::from_obj(caps[3].clone());
-                let mk2 = LOption::<Obj>::from_obj(caps[4].clone());
+                let e2 = Expr::from_obj(caps[0].take());
+                let et2 = Expr::from_obj(caps[1].take());
+                let f2 = LOption::<Expr>::from_obj(caps[2].take());
+                let h2 = LOption::<LString>::from_obj(caps[3].take());
+                let mk2 = LOption::<Obj>::from_obj(caps[4].take());
                 (|| -> TermResult<Expr> {
                     use lean_types::ProdApi;
                     use lean_types::lean::data::l_option::LOptionView;
@@ -4502,8 +4506,8 @@ pub fn mk_coe(
                     _ => LOption::none(),
                 };
                 if let Some(mk) = mk_immed_error_msg_q.get().cloned() {
-                    let r = lean_obj::closure::Closure::cast_ref(&mk)
-                        .call(
+                    let r = lean_obj::closure::Closure::from_obj(mk)
+                        .into_call(
                             m.inner_mut(),
                             vec![
                                 msg_q.into_obj(),
@@ -4720,8 +4724,8 @@ fn run_attribute(
     let kind = attr.kind() as usize;
     let dn = decl_name.clone();
     let run = move |m: &mut TermM<'_>| -> TermResult<()> {
-        lean_obj::closure::Closure::cast_ref(&add)
-            .call(
+        lean_obj::closure::Closure::from_obj(add)
+            .into_call(
                 m.inner_mut().inner_mut(),
                 vec![
                     dn.clone().into_obj(),
@@ -4902,7 +4906,7 @@ pub fn wrap_async_as_snapshot_act(
     let term_st = lean_types::lean::elab::term::term_elab_m::TermState::from_obj(term_st);
     let (r, _) = Layer::run(&meta_ctx, meta_st, core.reborrow(), |meta| {
         let (r, _) = Layer::run(&term_ctx, term_st, meta.reborrow(), |term| {
-            lean_obj::closure::Closure::cast_ref(&act).call(term, vec![a])
+            lean_obj::closure::Closure::from_obj(act).into_call(term, vec![a])
         });
         r
     });
@@ -5095,33 +5099,13 @@ pub fn elab_term_aux(
                                         )?
                                     }
                                 }
-                                #[cfg(feature = "elab-shadow")]
-                                _ => crate::elab::elab_shadow::shadow_elab_term(
+                                _ => elab_using_elab_fns_with_kind(
                                     m,
-                                    &stx,
+                                    stx.clone(),
                                     &kind,
-                                    &expected_type_q,
+                                    expected_type_q.clone(),
                                     catch_ex_postpone,
                                 )?,
-                                #[cfg(not(feature = "elab-shadow"))]
-                                _ => {
-                                    if let Some(e) = crate::elab::arena_elab::try_elab_term(
-                                        m,
-                                        &stx,
-                                        &kind,
-                                        &expected_type_q,
-                                    )? {
-                                        e
-                                    } else {
-                                        elab_using_elab_fns_with_kind(
-                                            m,
-                                            stx.clone(),
-                                            &kind,
-                                            expected_type_q.clone(),
-                                            catch_ex_postpone,
-                                        )?
-                                    }
-                                }
                             }
                         }
                     };
@@ -5180,7 +5164,7 @@ pub fn elab_term_aux(
     }
 }
 
-crate::static_name! {
+names! {
     ELAB_STEP = "Elab.step";
     ELAB_STEP_RESULT = "Elab.step.result";
 }
@@ -5303,7 +5287,7 @@ pub fn term_elab_m_run(
     lean_types::Prod<Obj, lean_types::lean::elab::term::term_elab_m::TermState>,
     Exception,
 > {
-    let (a, s2) = term_elab_m_run_with(m, ctx, s, |tm| run(tm, &x))?;
+    let (a, s2) = term_elab_m_run_with(m, ctx, s, |tm| run(tm, x))?;
     Ok(lean_types::Prod::new(a, s2))
 }
 
@@ -5454,8 +5438,8 @@ pub fn elab_fixed_term_elab(
         );
         return throw_error(m, msg);
     };
-    lean_obj::closure::Closure::cast_ref(&fe)
-        .call(m, vec![expected_type_q.into_obj()])
+    lean_obj::closure::Closure::from_obj(fe)
+        .into_call(m, vec![expected_type_q.into_obj()])
         .map(Expr::from_obj)
         .map_err(Exception::from_obj)
 }
@@ -5495,8 +5479,8 @@ pub fn elab_to_syntax_fixed_term_elab(
             crate::core::rt::trace::add_trace(m, &cls, msg)?;
         }
     }
-    lean_obj::closure::Closure::cast_ref(&fixed_term_elab)
-        .call(m, vec![ty_q])
+    lean_obj::closure::Closure::from_obj(fixed_term_elab)
+        .into_call(m, vec![ty_q])
         .map_err(Exception::from_obj)
 }
 
@@ -5531,8 +5515,8 @@ pub fn elab_to_syntax(
     );
     let ctx = ctx.with_fixed_term_elabs(elabs.push(f.into_obj()));
     m.with_ctx(&ctx, |m| {
-        lean_obj::closure::Closure::cast_ref(&k)
-            .call(m, vec![stx.into_obj()])
+        lean_obj::closure::Closure::from_obj(k)
+            .into_call(m, vec![stx.into_obj()])
             .map_err(Exception::from_obj)
     })
 }
@@ -5673,9 +5657,9 @@ pub fn term_elab_m_to_io(
         |m, caps, _| {
             term_elab_m_run(
                 m,
-                caps[0].clone(),
-                Value::from_obj(caps[1].clone()),
-                Value::from_obj(caps[2].clone()),
+                caps[0].take(),
+                Value::from_obj(caps[1].take()),
+                Value::from_obj(caps[2].take()),
             )
             .map(Value::into_obj)
             .map_err(Value::into_obj)
@@ -5717,9 +5701,9 @@ pub fn tactic_finished_snapshot_transform(
             let f = lean_obj::closure::Closure::from_fn_with(
                 vec![trans.clone().into_obj()],
                 1,
-                |caps, args| {
+                |caps, mut args| {
                     let tree =
-                        lean_types::lean::language::basic::SnapshotTree::from_obj(args[0].clone());
+                        lean_types::lean::language::basic::SnapshotTree::from_obj(args[0].take());
                     crate::elab::language::basic::tree_transform(
                         tree,
                         lean_types::lean::language::basic::SnapshotTreeTransform::cast_ref(
@@ -5847,8 +5831,8 @@ pub fn fixed_term_elab_ref_to_fixed_term_elab_impl(
     f: Obj,
     expected_type_q: LOption<Expr>,
 ) -> TermResult<Expr> {
-    Closure::cast_ref(&f)
-        .call(m, vec![expected_type_q.into_obj()])
+    Closure::from_obj(f)
+        .into_call(m, vec![expected_type_q.into_obj()])
         .map(Expr::from_obj)
         .map_err(Exception::from_obj)
 }
@@ -5865,7 +5849,7 @@ pub fn for_each_expr_with_exposed_level_mvars_visit_level_export(
     u: &lean_types::lean::level::Level,
     e: Expr,
 ) -> TermResult<()> {
-    for_each_expr_with_exposed_level_mvars_visit_level(m, u, &e, &f)
+    for_each_expr_with_exposed_level_mvars_visit_level(m, u, &e, f)
 }
 
 pub use crate::core::rt::monad_env::{get_const_val, throw_error};
@@ -5997,7 +5981,7 @@ pub fn with_macro_expansion(
     after: Syntax,
     x: Obj,
 ) -> TermResult<Obj> {
-    with_macro_expansion_r(m, before, after, |m| run(m, &x))
+    with_macro_expansion_r(m, before, after, |m| run(m, x))
 }
 
 /// `withExporting x isExporting` in `TermElabM` (Lean/Environment.lean): `x` with the environment's
@@ -6008,12 +5992,12 @@ pub fn with_exporting(m: &mut TermM<'_>, x: Obj, is_exporting: bool) -> TermResu
     let env = m.inner().inner().with_state(|s| s.env().clone());
     let old = env.is_exporting();
     if !crate::env::environment::header(&env).is_module() || old == is_exporting {
-        return run(m, &x);
+        return run(m, x);
     }
     crate::meta::imports::meta_modify_env(m.inner_mut(), |e| {
         crate::env::environment::set_exporting(e, is_exporting)
     });
-    let r = run(m, &x);
+    let r = run(m, x);
     crate::meta::imports::meta_modify_env(m.inner_mut(), |e| {
         crate::env::environment::set_exporting(e, old)
     });
@@ -6031,7 +6015,7 @@ pub fn throw_named_error<T>(m: &mut TermM<'_>, name: Name, msg: MessageData) -> 
 
 /// Runs the `TermElabM` action `x` (an object).
 pub(crate) fn run_action(m: &mut TermM<'_>, x: &Obj) -> TermResult<Obj> {
-    run(m, x)
+    run(m, x.clone())
 }
 
 /// `liftMacroM`'s instances at `TermElabM`: Core's environment, options, names, reference,
@@ -6259,14 +6243,14 @@ pub fn with_decl_name_for_aux_naming(m: &mut TermM<'_>, name: Name, x: &Obj) -> 
     use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi as _, StateApi as _};
     let ngen = m.inner().inner().with_state(|s| s.aux_decl_n_gen().clone());
     if lean_types::externs::init::prelude::name_beq(ngen.name_prefix(), &name) {
-        return run(m, x);
+        return run(m, x.clone());
     }
     let fresh = DeclNameGenerator::mk(name, lean_obj::Nat::from_u64(1), List::nil());
     m.inner_mut()
         .inner_mut()
         .state()
         .update(|s| s.with_aux_decl_n_gen(fresh));
-    let r = run(m, x);
+    let r = run(m, x.clone());
     m.inner_mut()
         .inner_mut()
         .state()
@@ -6303,8 +6287,8 @@ pub fn with_aux_decl(
     let r = meta.with_lctx(lctx, |meta| {
         crate::meta::scoped::with_new_fvar(meta, fvar, ty, |meta, fvar| {
             let (r, s) = lean_obj::monad::Layer::run(&tctx, st0, meta.reborrow(), |term| {
-                let act = Closure::cast_ref(&k).apply(vec![fvar.into_obj()]);
-                run(term, &act)
+                let act = Closure::from_obj(k).into_apply(vec![fvar.into_obj()]);
+                run(term, act)
             });
             final_state = Some(s);
             r
@@ -6346,8 +6330,8 @@ pub fn with_local_decl(
         kind,
         |meta, fvar| {
             let (r, s) = lean_obj::monad::Layer::run(&tctx, st0, meta.reborrow(), |term| {
-                let act = Closure::cast_ref(&k).apply(vec![fvar.into_obj()]);
-                run(term, &act)
+                let act = Closure::from_obj(k).into_apply(vec![fvar.into_obj()]);
+                run(term, act)
             });
             final_state = Some(s);
             r
@@ -6383,8 +6367,8 @@ pub fn forall_bounded_telescope(
         whnf_type,
         |meta, xs, body| {
             let (r, s) = lean_obj::monad::Layer::run(&tctx, st0, meta.reborrow(), |term| {
-                Closure::cast_ref(&k)
-                    .call(
+                Closure::from_obj(k)
+                    .into_call(
                         term,
                         vec![LArray::from_vec(xs.to_vec()).into_obj(), body.into_obj()],
                     )
@@ -6406,14 +6390,14 @@ fn run_term_cont(
     meta: &mut lean_types::monad::MetaM<'_>,
     tctx: &lean_types::lean::elab::term::term_elab_m::Context,
     st0: lean_types::lean::elab::term::term_elab_m::TermState,
-    k: &Obj,
+    k: Obj,
     args: Vec<Obj>,
     out: &mut Option<lean_types::lean::elab::term::term_elab_m::TermState>,
 ) -> TermResult<Obj> {
     use lean_obj::monad::MonadHandle as _;
     let (r, s) = lean_obj::monad::Layer::run(tctx, st0, meta.reborrow(), |term| {
-        Closure::cast_ref(k)
-            .call(term, args)
+        Closure::from_obj(k)
+            .into_call(term, args)
             .map_err(Exception::from_obj)
     });
     *out = Some(s);
@@ -6440,7 +6424,7 @@ pub fn forall_telescope_reducing(
                 meta,
                 &tctx,
                 st0,
-                &k,
+                k,
                 vec![LArray::from_vec(xs.to_vec()).into_obj(), body.into_obj()],
                 &mut out,
             )
@@ -6465,7 +6449,7 @@ pub fn forall_telescope(m: &mut TermM<'_>, ty: Expr, k: Obj, cleanup: bool) -> T
                 meta,
                 &tctx,
                 st0,
-                &k,
+                k,
                 vec![LArray::from_vec(xs.to_vec()).into_obj(), body.into_obj()],
                 &mut out,
             )
@@ -6487,8 +6471,8 @@ pub fn meta_forall_telescope_reducing(
 ) -> TermResult<Obj> {
     use crate::meta::basic::MetaOps as _;
     m.forall_telescope_reducing(ty, cleanup, whnf_type, |meta, xs, body| {
-        Closure::cast_ref(&k)
-            .call(
+        Closure::from_obj(k)
+            .into_call(
                 meta,
                 vec![LArray::from_vec(xs.to_vec()).into_obj(), body.into_obj()],
             )
@@ -6755,31 +6739,31 @@ pub fn mk_fresh_binder_name_red_arg(inst_monad: Obj, inst_quot: Obj) -> Obj {
         1,
         |caps, args| {
             let main_module = args.into_iter().next().expect("the main module");
-            let k2 = Closure::from_fn_with(vec![caps[0].clone(), main_module], 1, |caps, args| {
+            let k2 = Closure::from_fn_with(vec![caps[0].take(), main_module], 1, |caps, args| {
                 let scp =
                     lean_obj::Nat::from_obj(args.into_iter().next().expect("the macro scope"));
                 let n = slean_init::core_data::init::prelude::add_macro_scope(
-                    Name::from_obj(caps[1].clone()),
+                    Name::from_obj(caps[1].take()),
                     crate::elab::options::name_of(&["x"]),
                     scp,
                 );
-                Closure::cast_ref(&caps[0]).apply(vec![Obj::boxed(0), n.into_obj()])
+                Closure::from_obj(caps[0].take()).into_apply(vec![Obj::boxed(0), n.into_obj()])
             });
-            Closure::cast_ref(&caps[1]).apply(vec![
+            Closure::from_obj(caps[1].take()).into_apply(vec![
                 Obj::boxed(0),
                 Obj::boxed(0),
-                caps[2].clone(),
+                caps[2].take(),
                 k2.into_obj(),
             ])
         },
     );
-    let act = Closure::cast_ref(&to_bind).apply(vec![
+    let act = Closure::from_obj(to_bind).into_apply(vec![
         Obj::boxed(0),
         Obj::boxed(0),
         get_context,
         k.into_obj(),
     ]);
-    Closure::cast_ref(&with_fresh_macro_scope).apply(vec![Obj::boxed(0), act])
+    Closure::from_obj(with_fresh_macro_scope).into_apply(vec![Obj::boxed(0), act])
 }
 
 /// `mkFreshIdent ref canonical` over `Monad m` and `MonadQuotation m` (its `_redArg`):
@@ -6803,10 +6787,10 @@ pub fn mk_fresh_ident_red_arg(inst_monad: Obj, inst_quot: Obj, r: Obj, canonical
                 n,
                 canonical,
             );
-            Closure::cast_ref(&caps[2]).apply(vec![Obj::boxed(0), id.into_obj()])
+            Closure::from_obj(caps[2].take()).into_apply(vec![Obj::boxed(0), id.into_obj()])
         },
     );
-    Closure::cast_ref(&to_bind).apply(vec![Obj::boxed(0), Obj::boxed(0), name, k.into_obj()])
+    Closure::from_obj(to_bind).into_apply(vec![Obj::boxed(0), Obj::boxed(0), name, k.into_obj()])
 }
 
 /// `instMonadMacroAdapterTermElabM`'s `getNextMacroScope` (its `_lam_0`): Core's
@@ -6939,8 +6923,8 @@ pub fn profileit_term(
     decl: Name,
 ) -> TermResult<Obj> {
     if !crate::meta::imports::get_profiler(opts) {
-        return Closure::cast_ref(&x)
-            .call(m, vec![])
+        return Closure::from_obj(x)
+            .into_call(m, vec![])
             .map_err(Exception::from_obj);
     }
     let tctx = m.ctx().clone();
@@ -6956,7 +6940,7 @@ pub fn profileit_term(
         decl,
         move |meta| {
             let mut s = None;
-            let r = run_term_cont(meta, &tctx, st0.clone(), &x, vec![], &mut s);
+            let r = run_term_cont(meta, &tctx, st0.clone(), x.clone(), vec![], &mut s);
             *out2.borrow_mut() = s;
             r.map(Some)
         },
@@ -7084,9 +7068,9 @@ pub fn inst_monad_term_elab_m_bind(
         ]);
         a
     };
-    let r = lean_obj::closure::Closure::from_obj(x).apply(args(None));
+    let r = lean_obj::closure::Closure::from_obj(x).into_apply(args(None));
     match lean_obj::closure::decode_est_out(r) {
-        Ok(a) => lean_obj::closure::Closure::from_obj(f).apply(args(Some(a))),
+        Ok(a) => lean_obj::closure::Closure::from_obj(f).into_apply(args(Some(a))),
         Err(e) => lean_obj::closure::est_out(Err(e)),
     }
 }

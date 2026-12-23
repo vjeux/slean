@@ -132,9 +132,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use slean_ir::Name;
     use slean_ir::c_types;
-    use slean_ir::types::{
-        Callable as _, Decl, DeclInfo, ExternEntry, FnBody, IrType, Param, Terminal,
-    };
+    use slean_ir::types::{Decl, DeclInfo, ExternEntry, FnBody, IrType, Param, Terminal};
     use std::path::Path;
 
     /// spec 003 FR26: the C functions that a package's externs and exports are compared with are those of
@@ -146,39 +144,6 @@ mod tests {
         };
         let args = ["--check", "--stock", &stock.display().to_string()].map(String::from);
         super::run(args.into_iter()).unwrap();
-    }
-
-    /// spec 003 FR26: none of Lean's own externs is refused: each has the type `lean.h` gives its C function.
-    #[test]
-    fn leans_own_externs_have_their_c_functions_types() {
-        let Some(stock) = slean_test_env::stock_lean() else {
-            return;
-        };
-        let lib = stock.join("lib").join("lean");
-        let (mut compared, mut dirs) = (0, vec![(lib.clone(), String::new())]);
-        while let Some((dir, prefix)) = dirs.pop() {
-            for e in std::fs::read_dir(dir).unwrap() {
-                let path = e.unwrap().path();
-                let stem = path.file_stem().unwrap().to_string_lossy();
-                if path.is_dir() {
-                    dirs.push((path.clone(), format!("{prefix}{stem}.")));
-                    continue;
-                }
-                if path.extension().is_none_or(|e| e != "ir") {
-                    continue;
-                }
-                let m = Name::from_dotted(&format!("{prefix}{stem}"));
-                for d in slean_ir::fileenv::FileEnv::externs_and_exports_of(&lib, &m)
-                    .unwrap()
-                    .0
-                {
-                    let Some(f) = d.c_symbol() else { continue };
-                    assert_eq!(c_types::refused(f, &d), None);
-                    compared += usize::from(c_types::in_header(f).is_some());
-                }
-            }
-        }
-        assert!(compared > 400, "{compared} externs of lean.h's functions");
     }
 
     /// The types of C that a parameter or a result of a declaration can have.

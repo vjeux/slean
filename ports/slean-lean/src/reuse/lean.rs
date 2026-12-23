@@ -9,7 +9,6 @@ use crate::reuse::fast::Changed;
 use lean_obj::graph::Walk;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Boxed;
-use lean_types::Option as LOption;
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::kv_map::DataValueView;
@@ -628,9 +627,7 @@ pub fn text_hint(text: &str, cmd: &CommandParsedSnapshot) -> Option<u64> {
     let start = byte_pos(slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false).get()?);
     let end =
         byte_pos(slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false).get()?);
-    let s = text
-        .get(start..end)?
-        .trim_matches(|c: char| c.is_ascii_whitespace());
+    let s = slean_base::chars::trim_ascii(text.get(start..end)?);
     Some(string_hash(&LString::new(s)) & 0xffff_ffff)
 }
 
@@ -937,24 +934,6 @@ pub struct Report<'a> {
     pub num_errors: Nat,
     /// `maxErrors` was passed: the process exits with code 1 after the message saying so.
     pub exited: bool,
-    /// Where the previous run's messages start in `out` ([`Report::spliced`]).
-    pub splice_at: usize,
-    /// The lines the previous run's messages move by (an edit that added or removed lines).
-    pub shift: i64,
-    /// The first and last lines of the edit in the previous text: a position after them moves by
-    /// `shift`, one before them stays (a later command's message can point at an earlier
-    /// declaration), one on them is [`Report::ambiguous`].
-    pub edit_lines: (u64, u64),
-    /// A reused message points into the edited lines: where it goes is unknown.
-    pub ambiguous: bool,
-    /// Check reused positions against `edit_lines` even when no line moved (later commands whose
-    /// previous run was itself a fast report: the lines before them may have changed in place).
-    pub check_lines: bool,
-    /// The first line a moved message may land on (the new text's line of the later commands'
-    /// start; 0: unchecked), asserted in debug builds.
-    pub min_line: u64,
-    /// Whether the previous run's messages are being reported.
-    shifting: bool,
 }
 
 /// The messages of the later commands of the tree `t` as printed now, and what printing them read
@@ -988,13 +967,6 @@ impl<'a> Report<'a> {
             out: String::new(),
             num_errors: Nat::small(0),
             exited: false,
-            splice_at: 0,
-            shift: 0,
-            edit_lines: (0, 0),
-            ambiguous: false,
-            check_lines: false,
-            min_line: 0,
-            shifting: false,
         }
     }
 
@@ -1022,27 +994,6 @@ impl<'a> Report<'a> {
                     .with_severity(MessageSeverity::from_repr(severity.view())),
                 None => msg.clone(),
             };
-            if self.shifting && (self.shift != 0 || self.check_lines) {
-                let (by, lines) = (self.shift, self.edit_lines);
-                let line = msg.pos().line().to_u64().unwrap_or(0);
-                debug_assert!(
-                    self.min_line == 0
-                        || line <= lines.1
-                        || (line as i64 + by) as u64 >= self.min_line,
-                    "a reused message moved before the later commands"
-                );
-                let end = msg.end_pos().get().map(|e| shifted(e, by, lines));
-                let pos = shifted(msg.pos(), by, lines);
-                match (pos, end) {
-                    (Some(pos), None) if msg.end_pos().get().is_none() => {
-                        msg = msg.with_pos(pos);
-                    }
-                    (Some(pos), Some(Some(end))) => {
-                        msg = msg.with_pos(pos).with_end_pos(LOption::some(end));
-                    }
-                    _ => self.ambiguous = true,
-                }
-            }
             if msg.severity() == MessageSeverity::Error {
                 self.num_errors = self.num_errors.add(&Nat::small(1));
             }
@@ -1083,23 +1034,6 @@ impl<'a> Report<'a> {
         }
     }
 
-    /// One command's messages: its own, then its elaboration's, not the commands after it
-    /// (`shifted`: as the previous run's, moved).
-    pub fn command(&mut self, cmd: &CommandParsedSnapshot, shifted: bool) -> bool {
-        let t = command_tree(cmd);
-        self.shifting = shifted;
-        self.messages(t.element().diagnostics().msg_log());
-        let ok = match t.children().get(0) {
-            Some(elab) => {
-                self.tree(elab.task().get());
-                true
-            }
-            None => false,
-        };
-        self.shifting = false;
-        ok
-    }
-
     /// `runAndReport`'s walk of a tree: the node's messages, then its children's in order.
     pub fn tree(&mut self, t: &SnapshotTree) {
         self.messages(t.element().diagnostics().msg_log());
@@ -1108,67 +1042,6 @@ impl<'a> Report<'a> {
                 return;
             }
             self.tree(c.task().get());
-        }
-    }
-
-    /// The report of a file whose commands up to `cut` come from the tree `new` (a header tree)
-    /// and whose later commands are the tree `rest` (the previous run's first command after the
-    /// edit, with the commands after it): `new`'s nodes in `runAndReport`'s order until command
-    /// `cut`, whose next command is replaced by `rest` (`None`: `rest` follows the header).
-    pub fn spliced(&mut self, new: &SnapshotTree, cut: Option<usize>, rest: &SnapshotTree) -> bool {
-        // The header's node, its meta snapshot, then the processed header's.
-        self.messages(new.element().diagnostics().msg_log());
-        let kids = new.children();
-        let Some(meta) = kids.get(0) else {
-            return false;
-        };
-        self.tree(meta.task().get());
-        let Some(processed) = kids.get(1) else {
-            return false;
-        };
-        let processed = processed.task().get();
-        self.messages(processed.element().diagnostics().msg_log());
-        let kids = processed.children();
-        let Some(meta) = kids.get(0) else {
-            return false;
-        };
-        self.tree(meta.task().get());
-        let Some(cut) = cut else {
-            // No new command before the splice: the previous run's commands follow the header.
-            self.splice_at = self.out.len();
-            self.shifting = true;
-            self.tree(rest);
-            self.shifting = false;
-            return true;
-        };
-        let Some(first) = kids.get(1) else {
-            return false;
-        };
-        let mut cmd = first.task().get().clone();
-        let mut k = 0;
-        loop {
-            if self.exited {
-                return true;
-            }
-            // A command's node: its messages, its elaboration, then the next command.
-            self.messages(cmd.element().diagnostics().msg_log());
-            let kids = cmd.children();
-            let Some(elab) = kids.get(0) else {
-                return false;
-            };
-            self.tree(elab.task().get());
-            if k == cut {
-                self.splice_at = self.out.len();
-                self.shifting = true;
-                self.tree(rest);
-                self.shifting = false;
-                return true;
-            }
-            let Some(next) = kids.get(1) else {
-                return false;
-            };
-            cmd = next.task().get().clone();
-            k += 1;
         }
     }
 }
@@ -1187,25 +1060,6 @@ fn name_str(n: &Name) -> String {
     slean_init::core_data::init::meta::defs::name_internal_meta_to_string(n.clone(), true)
         .as_str()
         .to_string()
-}
-
-/// A reused message position in the new text: `by` lines down (up, when negative) after the
-/// edited lines `lines` (first, last), where it was before them, `None` on them.
-fn shifted(
-    p: &lean_types::lean::data::position::Position,
-    by: i64,
-    lines: (u64, u64),
-) -> Option<lean_types::lean::data::position::Position> {
-    use lean_types::lean::data::position::{Position, PositionApi};
-    let line = p.line().to_u64().unwrap_or(0);
-    if line < lines.0 {
-        return Some(p.clone());
-    }
-    if line <= lines.1 {
-        return None;
-    }
-    let moved = (line as i64 + by).max(0) as u64;
-    Some(Position::mk(Nat::from_u64(moved), p.column().clone()))
 }
 
 /// Whether a command logged messages while it was parsed (a parse error, an unterminated comment

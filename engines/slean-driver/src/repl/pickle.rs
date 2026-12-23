@@ -451,7 +451,7 @@ pub fn unpickle_proof(
 /// compatibility mode), gets `saveModuleData`'s stock `.olean`, byte for byte the reference
 /// REPL's; any other path gets a `.slean` that holds the same value (`native_slean::save_object`).
 fn save_pickle(path: &str, key: &Name, data: Obj) -> Result<(), IoError> {
-    if path.ends_with(".olean") || slean_lean::env::module_data::olean_forced() {
+    if slean_base::part::Part::Olean.is(path.as_ref()) || slean_base::olean_only() {
         // (typed as `saveModuleData` takes it; the reference's `pickle` casts so too)
         let data = lean_types::lean::environment::ModuleData::from_obj(data);
         slean_lean::env::module_data::save_module_data(

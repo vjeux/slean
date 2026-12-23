@@ -402,10 +402,7 @@ pub use slean_base::hash::string_hash;
 impl Hashable for Nat {
     /// `UInt64.ofNat n`: the low 64 bits.
     fn hash(&self) -> u64 {
-        match self.to_u64() {
-            Some(n) => n,
-            None => self.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
-        }
+        self.low_u64()
     }
 }
 impl BEq for Nat {

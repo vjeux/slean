@@ -861,7 +861,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     let rust_named = crate::glue_symbols::rust_referenced_symbols(&crate::util::repo_root());
     let t1 = std::time::Instant::now();
     let mut st = slean_term::Local::new(tdb.db.terms());
-    let lean_h_inline: rustc_hash::FxHashSet<String> = {
+    let lean_h_inline: slean_base::hash::table::FxHashSet<String> = {
         let lean_h = resolve_lean_h(&stock);
         crate::abi::calls::skeleton::lean_h_inline_functions(
             &std::fs::read_to_string(&lean_h).map_err(|e| format!("{}: {e}", lean_h.display()))?,
@@ -1001,7 +1001,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 let mut non_native = false;
                 for p in ports {
                     let decl = ir_by_name.get(&p.lean).copied().or_else(|| {
-                        let n = slean_ir::name::Name::from_dotted(&p.lean);
+                        let n = slean_ir::name::Name::printed(&p.lean);
                         ir.decls.iter().find(|d| d.name() == &n)
                     });
                     let is_extern = matches!(decl, Some(slean_ir::types::Decl::Extern { .. }));
@@ -1679,9 +1679,9 @@ fn print_sig(
     st: &mut slean_term::Local,
     name: &str,
 ) {
-    // `parse_escaped`: a private name's `0` is a numeric component (`_private.M.0.f`).
+    // `Name::printed`: a private name's `0` is a numeric component (`_private.M.0.f`).
     let Some(decl) = env
-        .decl(&slean_ir::name::Name::parse_escaped(name))
+        .decl(&slean_ir::name::Name::printed(name))
         .and_then(|d| d.ok())
     else {
         println!("{name}: no IR declaration");
@@ -1848,7 +1848,7 @@ fn verify_lean_types(sysroot: &std::path::Path, keep_going: bool) -> Result<(), 
     }
     // spec 016: the views are only of the types the workspace names and the ones they reach,
     // with the updates it calls.
-    let list = |path: &str| -> rustc_hash::FxHashSet<String> {
+    let list = |path: &str| -> slean_base::hash::table::FxHashSet<String> {
         std::fs::read_to_string(path)
             .unwrap_or_default()
             .lines()
@@ -1982,8 +1982,10 @@ fn derived_hash_eq(
         "Lean.Meta.Origin",
     ];
     let mut glue = String::new();
-    let mut decls_of: std::collections::BTreeMap<String, rustc_hash::FxHashMap<String, Decl>> =
-        Default::default();
+    let mut decls_of: std::collections::BTreeMap<
+        String,
+        slean_base::hash::table::FxHashMap<String, Decl>,
+    > = Default::default();
     let mut names: Vec<String> = tdb.emitted.iter().flatten().cloned().collect();
     names.sort();
     for n in names {
@@ -2107,8 +2109,8 @@ fn derived_hash_eq(
                 format!("{x}.clone()")
             }
         };
-        let hsym = slean_ir::name::Name::from_dotted(&hash_fn).mangle("l_");
-        let bsym = slean_ir::name::Name::from_dotted(&beq_fn).mangle("l_");
+        let hsym = slean_ir::name::Name::printed(&hash_fn).mangle("l_");
+        let bsym = slean_ir::name::Name::printed(&beq_fn).mangle("l_");
         glue.push_str(&format!(
             "    /// `{hash_fn}`\n    #[slot]\n    pub fn {hsym}({}) -> u64 = \"{hsym}\";\n    /// `{beq_fn}`\n    #[slot]\n    pub fn {bsym}({}, {}) -> bool = \"{bsym}\";\n",
             arg(hp[0].borrow, "x"),
@@ -2133,7 +2135,7 @@ fn unreferenced_symbols(ports: &str) -> std::collections::HashSet<String> {
         .map(str::trim)
         .filter_map(|l| {
             let (_, name) = l.strip_prefix("# unreferenced (")?.split_once("): ")?;
-            Some(slean_ir::name::Name::parse_escaped(name.trim()).mangle("l_"))
+            Some(slean_ir::name::Name::printed(name.trim()).mangle("l_"))
         })
         .collect()
 }
@@ -2781,68 +2783,20 @@ fn rust_referenced_symbols(crates: &std::path::Path) -> std::collections::BTreeS
         let Ok(text) = std::fs::read_to_string(f) else {
             continue;
         };
-        // Only what the default Lean version compiles: a `slean_version` gate's other versions
-        // name symbols no default build needs (v4.37's `resolveLocalName` specialization named
-        // 24 compiler-made functions, spec 016).
         let Ok(tokens) = text.parse::<proc_macro2::TokenStream>() else {
             continue;
         };
-        default_version_symbols(tokens, &mut out);
+        symbol_literals(tokens, &mut out);
     }
     out
 }
 
-/// The `"l_…"` symbol literals of `tokens` that the default Lean version compiles: a
-/// `slean_version` gate (`if_ge_4_m!`, `if_lt_4_m!`, `if_else_ge_4_m!({ … } else { … })`) keeps
-/// the default version's code only.
-fn default_version_symbols(
-    tokens: proc_macro2::TokenStream,
-    out: &mut std::collections::BTreeSet<String>,
-) {
+/// The `"l_…"` symbol literals of `tokens`.
+fn symbol_literals(tokens: proc_macro2::TokenStream, out: &mut std::collections::BTreeSet<String>) {
     use proc_macro2::TokenTree;
-    let default_minor: u32 = 36;
-    let toks: Vec<TokenTree> = tokens.into_iter().collect();
-    let mut i = 0;
-    while i < toks.len() {
-        if let TokenTree::Ident(id) = &toks[i]
-            && let Some(TokenTree::Punct(bang)) = toks.get(i + 1)
-            && bang.as_char() == '!'
-            && let Some(TokenTree::Group(g)) = toks.get(i + 2)
-        {
-            let name = id.to_string();
-            let minor = |p: &str| name.strip_prefix(p).and_then(|m| m.parse::<u32>().ok());
-            if let Some(m) = minor("if_else_ge_4_") {
-                // `({ first } else { second })`: the first block from 4.m, the second before.
-                let blocks: Vec<proc_macro2::Group> = g
-                    .stream()
-                    .into_iter()
-                    .filter_map(|t| match t {
-                        TokenTree::Group(b) if b.delimiter() == proc_macro2::Delimiter::Brace => {
-                            Some(b)
-                        }
-                        _ => None,
-                    })
-                    .collect();
-                let pick = if default_minor >= m { 0 } else { 1 };
-                if let Some(b) = blocks.get(pick) {
-                    default_version_symbols(b.stream(), out);
-                }
-                i += 3;
-                continue;
-            }
-            let gate = minor("if_ge_4_")
-                .map(|m| default_minor >= m)
-                .or_else(|| minor("if_lt_4_").map(|m| default_minor < m));
-            if let Some(compiled) = gate {
-                if compiled {
-                    default_version_symbols(g.stream(), out);
-                }
-                i += 3;
-                continue;
-            }
-        }
-        match &toks[i] {
-            TokenTree::Group(g) => default_version_symbols(g.stream(), out),
+    for t in tokens {
+        match t {
+            TokenTree::Group(g) => symbol_literals(g.stream(), out),
             TokenTree::Literal(l) => {
                 let lit = l.to_string();
                 if let Some(sym) = lit.strip_prefix('"').and_then(|l| l.strip_suffix('"'))
@@ -2854,7 +2808,6 @@ fn default_version_symbols(
             }
             _ => {}
         }
-        i += 1;
     }
 }
 

@@ -104,4 +104,36 @@ mod find_by_hashes_tests {
             assert!(find_at_sorted_q_ref(&decls, &n).is_none());
         }
     }
+
+    /// spec 023 FR76: where a module has two declarations of one name, both searches find the one that Lean's steps come
+    /// to first (`Array.binSearchAux`, its first step at `(0 + (n - 1)) / 2`; worked out by hand), which is the first of
+    /// the two in one module and the second in another.
+    #[test]
+    fn of_two_declarations_the_one_that_leans_steps_come_to_is_found() {
+        // The number of declarations, where the first of the two is, and where the one found is.
+        let cases = [
+            (2, 0, 0),
+            (4, 1, 1),
+            (4, 2, 2),
+            (5, 3, 3),
+            (6, 3, 4),
+            (7, 2, 3),
+            (8, 0, 1),
+        ];
+        for (n, first, found) in cases {
+            let mut names: Vec<Name> = (1..n).map(|i| name(&format!("d{i}"))).collect();
+            names.sort_by(quick_cmp);
+            let twice = names[first].clone();
+            names.insert(first, twice.clone());
+            let decls: LArray<Decl> = LArray::from_vec(names.iter().map(decl).collect());
+            let hashes: Vec<u64> = names.iter().map(|n| n.key_hash()).collect();
+            for its in [
+                find_at_sorted_q_ref(&decls, &twice),
+                find_by_hashes(&hashes, &decls, &twice),
+            ] {
+                let at = (0..n).find(|&i| same(its, decls.get(i)));
+                assert_eq!(at, Some(found), "{n} declarations, two from {first} on");
+            }
+        }
+    }
 }

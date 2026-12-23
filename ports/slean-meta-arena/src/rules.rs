@@ -3,10 +3,11 @@
 //! this file and the same callers, so that merging main into a branch cannot change one of them
 //! unseen (spec 036 FR11): a rule that starts to differ moves here.
 
+use crate::R;
 use crate::defeq::{LB, implicit_config_traced, is_expr_def_eq_aux};
 use crate::infer::{ArrowProp, infer_type, is_never_zero};
 use crate::{ArenaCtx, Checker, Config, Transparency};
-use slean_kernel::R;
+use slean_base::name;
 use slean_term::decl::RecursorVal;
 use slean_term::{BinderInfo, ExprId, ExprView, LevelId, LevelView, LevelsId, Terms as _};
 
@@ -46,7 +47,9 @@ pub(crate) fn check_prop<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, _: us
         ExprView::Sort(u) if is_never_zero(chk, u) => ArrowProp::No,
         ExprView::Sort(u) if matches!(chk.st.level_view(u), LevelView::Zero) => ArrowProp::Yes,
         ExprView::App(f, a) => match chk.st.expr_view(f) {
-            ExprView::Const(c, _) if c == C::static_name(chk, "outParam") => check_prop(chk, a, 0),
+            ExprView::Const(c, _) if c == C::static_name(chk, name!("outParam")) => {
+                check_prop(chk, a, 0)
+            }
             _ => ArrowProp::Unknown,
         },
         _ => ArrowProp::Unknown,

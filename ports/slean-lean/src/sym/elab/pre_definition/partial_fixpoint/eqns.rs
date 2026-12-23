@@ -14,17 +14,17 @@ use lean_types::lean::expr::{BinderInfo, Expr, ExprView, MVarId};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-crate::name! {
-    ORDER_FIX = "Lean.Order.fix",
-    ORDER_FIX_EQ = "Lean.Order.fix_eq",
-    LFP_MONO = "Lean.Order.lfp_monotone",
-    LFP_MONO_FIX = "Lean.Order.lfp_monotone_fix",
-    CONGR_FUN = "congrFun",
-    CONGR_ARG = "congrArg",
-    DELTA_LHS_UNTIL_FIX = "deltaLHSUntilFix",
-    ELAB_DEFINITION_PARTIAL_FIXPOINT = "Elab.definition.partialFixpoint",
-    SMART_UNFOLDING = "smartUnfolding",
-    P = "p",
+names! {
+    ORDER_FIX = "Lean.Order.fix";
+    ORDER_FIX_EQ = "Lean.Order.fix_eq";
+    LFP_MONO = "Lean.Order.lfp_monotone";
+    LFP_MONO_FIX = "Lean.Order.lfp_monotone_fix";
+    CONGR_FUN = "congrFun";
+    CONGR_ARG = "congrArg";
+    DELTA_LHS_UNTIL_FIX = "deltaLHSUntilFix";
+    ELAB_DEFINITION_PARTIAL_FIXPOINT = "Elab.definition.partialFixpoint";
+    SMART_UNFOLDING = "smartUnfolding";
+    P = "p";
 }
 
 const MODULE: &str = "Lean.Elab.PreDefinition.PartialFixpoint.Eqns";
@@ -75,9 +75,9 @@ pub fn delta_lhs_until_fix(
             decl_name.clone().into_obj(),
             decl_name_non_rec.clone().into_obj(),
         ];
-        let p = lean_obj::closure::Closure::from_fn_with(captures, 1, |caps, args| {
+        let p = lean_obj::closure::Closure::from_fn_with(captures, 1, |caps, mut args| {
             let (a, b) = (Name::cast_ref(&caps[0]), Name::cast_ref(&caps[1]));
-            let n = Name::from_obj(args[0].clone());
+            let n = Name::from_obj(args[0].take());
             let hit = lean_types::externs::init::prelude::name_beq(&n, a)
                 || lean_types::externs::init::prelude::name_beq(&n, b);
             lean_types::Boxed::new(hit).into_obj()

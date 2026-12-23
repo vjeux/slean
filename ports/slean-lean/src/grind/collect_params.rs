@@ -12,24 +12,24 @@ use lean_types::init::prelude::{Name, SourceInfo, Syntax, SyntaxApi, SyntaxView,
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 
-crate::name! {
-    K_SORRY = "Lean.Parser.Tactic.Grind.sorry",
-    K_NEXT = "Lean.Parser.Tactic.Grind.next",
-    K_SEQ = "Lean.Parser.Tactic.Grind.grindSeq",
-    K_SEQ1 = "Lean.Parser.Tactic.Grind.grindSeq1Indented",
-    K_STEP = "Lean.Parser.Tactic.Grind.grindStep",
-    K_CASES = "Lean.Parser.Tactic.Grind.cases",
-    K_USE = "Lean.Parser.Tactic.Grind.use",
-    K_INSTANTIATE = "Lean.Parser.Tactic.Grind.instantiate",
-    K_THM = "Lean.Parser.Tactic.Grind.thm",
-    K_ANCHOR = "Lean.Parser.Tactic.anchor",
-    K_GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma",
-    K_GRIND_LEMMA_MIN = "Lean.Parser.Tactic.grindLemmaMin",
-    K_GRIND_PARAM = "Lean.Parser.Tactic.grindParam",
-    K_FINISH = "Lean.Parser.Tactic.Grind.finish",
-    K_GRIND = "Lean.Parser.Tactic.grind",
-    K_NUM = "num",
-    K_NULL = "null",
+names! {
+    K_SORRY = "Lean.Parser.Tactic.Grind.sorry";
+    K_NEXT = "Lean.Parser.Tactic.Grind.next";
+    K_SEQ = "Lean.Parser.Tactic.Grind.grindSeq";
+    K_SEQ1 = "Lean.Parser.Tactic.Grind.grindSeq1Indented";
+    K_STEP = "Lean.Parser.Tactic.Grind.grindStep";
+    K_CASES = "Lean.Parser.Tactic.Grind.cases";
+    K_USE = "Lean.Parser.Tactic.Grind.use";
+    K_INSTANTIATE = "Lean.Parser.Tactic.Grind.instantiate";
+    K_THM = "Lean.Parser.Tactic.Grind.thm";
+    K_ANCHOR = "Lean.Parser.Tactic.anchor";
+    K_GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma";
+    K_GRIND_LEMMA_MIN = "Lean.Parser.Tactic.grindLemmaMin";
+    K_GRIND_PARAM = "Lean.Parser.Tactic.grindParam";
+    K_FINISH = "Lean.Parser.Tactic.Grind.finish";
+    K_GRIND = "Lean.Parser.Tactic.grind";
+    K_NUM = "num";
+    K_NULL = "null";
 }
 
 fn k_grind_ns(s: &str) -> Name {

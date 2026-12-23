@@ -29,7 +29,7 @@ pub fn format_deprecated_module_warning(
             LString::new("Error: index out of bounds"),
         );
     }
-    let init = crate::data::vocab::closed::mk_name("Init");
+    let init = lean_name!("Init");
     let mut lines = String::new();
     for imp in md.iter().flat_map(|md| md.imports().iter()) {
         if imp.module() != &init {

@@ -1,5 +1,5 @@
 /-!
-spec 027 FR28: a named argument `(inst := _)` for an `[inst]` parameter MUST elaborate via
+spec 023 FR114: a named argument `(inst := _)` for an `[inst]` parameter MUST elaborate via
 `elabAndAddNewArg` as a plain natural hole (`App.lean:937`), NOT `processInstImplicitArg` /
 `mkInstMVar`, so `rw [← foo (tX := _)]` unifies `tX` instead of failing typeclass synthesis
 (e.g. `Mathlib.Topology.UniformSpace.Equicontinuity` `equicontinuousAt_iInf_dom`).

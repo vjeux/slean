@@ -13,7 +13,6 @@ use crate::grind::theorems::{
     pp as origin_pp,
 };
 use crate::m;
-use crate::name;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -32,9 +31,9 @@ use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-name! {
-    CLS_THEOREM_ACTIVATE = "grind.debug.theorem.activate",
-    CLS_EMATCH = "grind.ematch",
+names! {
+    CLS_THEOREM_ACTIVATE = "grind.debug.theorem.activate";
+    CLS_EMATCH = "grind.ematch";
 }
 
 /// `internalizePattern pattern generation origin` (private): the ground subterms of a pattern

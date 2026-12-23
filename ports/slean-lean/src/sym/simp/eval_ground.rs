@@ -5,8 +5,6 @@
 //! The values, their operations and their `ToExpr` forms are `DSimp/EvalGround.lean`'s port
 //! (`d_simp::eval_ground`); `EvalStepConfig`'s `maxExponent` is a plain argument. Safe code over
 //! lean-types handles; its C entry (`evalGround`) is generated (by its `#[lean_export]` attributes).
-
-use crate::name;
 use crate::sym::d_simp::eval_ground::{
     BinOp, Ty, Val, beq, bin_op, complement, get_val, neg, pow_nat, to_expr, ty_of, type_expr,
 };
@@ -28,19 +26,19 @@ use lean_types::monad::SimpM;
 use lean_types::prelude::*;
 use slean_init::arith::init::data::bit_vec::basic as bv;
 
-name! {
-    EQ_REFL = "Eq.refl",
-    EQ = "Eq",
-    EQ_SELF = "eq_self",
-    EQ_FALSE = "eq_false",
-    STRING = "String",
-    CHAR = "Char",
-    INT = "Int",
-    BITVEC = "BitVec",
-    NOT_TRUE_EQ = "Lean.Sym.not_true_eq",
-    NOT_FALSE_EQ = "Lean.Sym.not_false_eq",
-    TRUE = "True",
-    FALSE = "False",
+names! {
+    EQ_REFL = "Eq.refl";
+    EQ = "Eq";
+    EQ_SELF = "eq_self";
+    EQ_FALSE = "eq_false";
+    STRING = "String";
+    CHAR = "Char";
+    INT = "Int";
+    BITVEC = "BitVec";
+    NOT_TRUE_EQ = "Lean.Sym.not_true_eq";
+    NOT_FALSE_EQ = "Lean.Sym.not_false_eq";
+    TRUE = "True";
+    FALSE = "False";
 }
 
 fn c0(n: &Name) -> Expr {
@@ -255,10 +253,7 @@ fn eval_log2(d: &mut SimpM<'_>, a: &Expr, max_exponent: &Nat) -> Res<SResult> {
     if n > slean_rt::nat::pow(&Nat::small(2), max_exponent) {
         return Ok(rfl());
     }
-    step_val(
-        d,
-        &Val::Nat(slean_init::arith::init::data::nat::log2::log2(&n)),
-    )
+    step_val(d, &Val::Nat(n.log2()))
 }
 
 /// `evalIntGcd a b`.
@@ -450,7 +445,7 @@ fn pred_step(
     b: &Expr,
     r: bool,
 ) -> Res<SResult> {
-    let name = crate::sym::names::make(&format!("{thm}_eq_{}", if r { "true" } else { "false" }));
+    let name = lean_types::names::printed(&format!("{thm}_eq_{r}"));
     let mut h = c0(&name);
     if let Some(n) = extra {
         h = Expr::app(h, n.clone());

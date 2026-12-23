@@ -28,11 +28,11 @@ pub fn with_tracing<R>(
     with_ctx(t, &c, x)
 }
 
-crate::name! {
-    TACTIC_HYGIENIC = "tactic.hygienic",
-    K_SYM_INTROS = "Lean.Parser.Tactic.Grind.symIntros",
-    K_SYM_BY_CONTRA = "Lean.Parser.Tactic.Grind.symByContra",
-    K_NULL = "null",
+names! {
+    TACTIC_HYGIENIC = "tactic.hygienic";
+    K_SYM_INTROS = "Lean.Parser.Tactic.Grind.symIntros";
+    K_SYM_BY_CONTRA = "Lean.Parser.Tactic.Grind.symByContra";
+    K_NULL = "null";
 }
 
 /// `symInit goal`: in `sym =>` mode, the introductions, proof by contradiction and
@@ -108,9 +108,9 @@ pub fn sym_init(
     Ok(lean_types::Prod::new(lean_types::List::from_vec(seq), goal))
 }
 
-crate::name! {
-    K_GRIND_SEQ = "Lean.Parser.Tactic.Grind.grindSeq",
-    CAT_GRIND = "grind",
+names! {
+    K_GRIND_SEQ = "Lean.Parser.Tactic.Grind.grindSeq";
+    CAT_GRIND = "grind";
 }
 
 /// `{ suggestion := .tsyntax (kind := k) tac }`.

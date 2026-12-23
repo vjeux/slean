@@ -21,16 +21,16 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{NonCommRingM, NonCommSemiringM, RingM, SemiringM};
 use lean_types::prelude::*;
 
-crate::name! {
-    HADD_HADD = "HAdd.hAdd",
-    HMUL_HMUL = "HMul.hMul",
-    HSUB_HSUB = "HSub.hSub",
-    HPOW_HPOW = "HPow.hPow",
-    NEG_NEG = "Neg.neg",
-    INT_CAST_INT_CAST = "IntCast.intCast",
-    NAT_CAST_NAT_CAST = "NatCast.natCast",
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    BIT_VEC_OF_NAT = "BitVec.ofNat",
+names! {
+    HADD_HADD = "HAdd.hAdd";
+    HMUL_HMUL = "HMul.hMul";
+    HSUB_HSUB = "HSub.hSub";
+    HPOW_HPOW = "HPow.hPow";
+    NEG_NEG = "Neg.neg";
+    INT_CAST_INT_CAST = "IntCast.intCast";
+    NAT_CAST_NAT_CAST = "NatCast.natCast";
+    OF_NAT_OF_NAT = "OfNat.ofNat";
+    BIT_VEC_OF_NAT = "BitVec.ofNat";
 }
 
 /// `f.appArg!` (Lean's, with its panic) of a canonical function.

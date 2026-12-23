@@ -104,7 +104,10 @@ fn lean_name_from(base: LName, comps: &[Comp]) -> LName {
                     slean_init::core_data::init::prelude::name_mk_str(o, LString::new(s))
                 }
                 Comp::Num(i) => {
-                    slean_init::core_data::init::prelude::name_mk_num(o, Nat::small(*i as usize))
+                    slean_init::core_data::init::prelude::name_mk_num(o, Nat::from_u64(*i))
+                }
+                Comp::Long(i) => {
+                    slean_init::core_data::init::prelude::name_mk_num(o, Nat::from_limbs(i.limbs()))
                 }
             };
         }
@@ -378,7 +381,8 @@ fn name_obj_eq(o: &LObj, comps: &[Comp]) -> bool {
         let v = ctor.field(1);
         let same = match (ctor.tag(), c) {
             (1, Comp::Str(s)) => str_bytes(v) == s.as_bytes(),
-            (2, Comp::Num(n)) => v.unbox().is_some_and(|x| x as u64 == *n),
+            (2, Comp::Num(n)) => Nat::cast_ref(v).to_u64() == Some(*n),
+            (2, Comp::Long(n)) => Nat::cast_ref(v).limbs().is_some_and(|l| l == n.limbs()),
             _ => false,
         };
         if !same {
@@ -2210,7 +2214,7 @@ mod seen_versions_tests {
                 let ir = [olean.with_extension("ir.sig"), olean.with_extension("ir")];
                 let ir = Image::open_chain(&ir).expect("its IR");
                 let p = slean_pack::adapter::module_pack(m, &img, Some(&ir), Vec::new());
-                slean_pack::raw::Pack::open(Arc::new(p.expect("its pack"))).expect("a pack")
+                slean_pack::raw::Pack::of_bytes(p.expect("its pack")).expect("a pack")
             })
             .collect();
         let raw = slean_pack::merge::package(&packs.iter().collect::<Vec<_>>()).expect("one pack");
@@ -2252,10 +2256,7 @@ mod seen_versions_tests {
         }
         let n = names.len();
         std::thread::spawn(move || {
-            let name = |m: &str| {
-                m.split('.')
-                    .fold(LName::anonymous(), |p, c| LName::str(p, LString::new(c)))
-            };
+            let name = lean_types::names::printed;
             let ext = name("Lean.IR.declMapExt");
             for m in names {
                 let name = name(&m);

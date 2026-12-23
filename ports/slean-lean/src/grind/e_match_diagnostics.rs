@@ -22,9 +22,9 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use slean_rt::containers::key::KeyOps;
 
-crate::name! {
-    CLS_THM = "thm",
-    CLS_EMATCH = "ematch",
+names! {
+    CLS_THM = "thm";
+    CLS_EMATCH = "ematch";
 }
 
 pub(crate) struct NodeOps;
@@ -148,32 +148,6 @@ impl Graph {
     }
 }
 
-/// `List.mergeSort xs le` (`Init/Data/List/Sort/Basic.lean`): split in two (the first half
-/// rounded up), sort each, merge taking from the left when `le`.
-fn merge_sort<T: Clone>(xs: Vec<T>, le: &impl Fn(&T, &T) -> bool) -> Vec<T> {
-    if xs.len() < 2 {
-        return xs;
-    }
-    let n = xs.len().div_ceil(2);
-    let mut l = xs;
-    let r = l.split_off(n);
-    let (l, r) = (merge_sort(l, le), merge_sort(r, le));
-    let mut out = Vec::with_capacity(l.len() + r.len());
-    let (mut i, mut j) = (0, 0);
-    while i < l.len() && j < r.len() {
-        if le(&l[i], &r[j]) {
-            out.push(l[i].clone());
-            i += 1;
-        } else {
-            out.push(r[j].clone());
-            j += 1;
-        }
-    }
-    out.extend_from_slice(&l[i..]);
-    out.extend_from_slice(&r[j..]);
-    out
-}
-
 /// `formatCost cost`: one decimal (`(cost * 10).round.toUInt64`).
 pub fn format_cost(cost: f64) -> String {
     let tenths = (cost * 10.0).round() as u64;
@@ -232,10 +206,7 @@ fn mk_cost_messages(
         .into_iter()
         .filter(|(_, i)| costs[*i] >= limit)
         .collect();
-    let nodes = merge_sort(
-        nodes,
-        &|l: &(EMatchDiagNode, usize), r: &(EMatchDiagNode, usize)| costs[r.1] <= costs[l.1],
-    );
+    let nodes = slean_base::sort::merge_sort(nodes, |l, r| costs[r.1] <= costs[l.1]);
     if nodes.is_empty() {
         return Ok((None, costs));
     }
@@ -282,14 +253,11 @@ fn mk_branching_messages(m: &mut MetaM<'_>, g: &Graph, costs: &[f64]) -> Res<Opt
         .filter(|(_, i)| g.children_size(*i) >= limit)
         .collect();
     // `Prod.lexLt (rhs.children.size, cost[rhs]) (lhs.children.size, cost[lhs])`.
-    let nodes = merge_sort(
-        nodes,
-        &|l: &(EMatchDiagNode, usize), r: &(EMatchDiagNode, usize)| {
-            let (a1, b1) = (g.children_size(r.1), costs[r.1]);
-            let (a2, b2) = (g.children_size(l.1), costs[l.1]);
-            a1 < a2 || (a1 == a2 && b1 < b2)
-        },
-    );
+    let nodes = slean_base::sort::merge_sort(nodes, |l, r| {
+        let (a1, b1) = (g.children_size(r.1), costs[r.1]);
+        let (a2, b2) = (g.children_size(l.1), costs[l.1]);
+        a1 < a2 || (a1 == a2 && b1 < b2)
+    });
     if nodes.is_empty() {
         return Ok(None);
     }
@@ -372,16 +340,13 @@ fn counters_with_origin_to_message_data(
     cls: &Name,
     mut data: Vec<(bool, Name, Nat)>,
 ) -> MessageData {
-    crate::grind::main_result::lean_qsort(
-        &mut data,
-        &|a: &(bool, Name, Nat), b: &(bool, Name, Nat)| {
-            if a.2 == b.2 {
-                crate::data::data::name::lt(&a.1, &b.1)
-            } else {
-                a.2 > b.2
-            }
-        },
-    );
+    slean_base::sort::qsort(&mut data, |a: &(bool, Name, Nat), b: &(bool, Name, Nat)| {
+        if a.2 == b.2 {
+            crate::data::data::name::lt(&a.1, &b.1)
+        } else {
+            a.2 > b.2
+        }
+    });
     let msgs: Vec<MessageData> = data
         .into_iter()
         .map(|(is_decl, name, c)| {

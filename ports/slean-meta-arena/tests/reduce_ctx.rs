@@ -1,11 +1,9 @@
-//! The reference checker's reductions under a context other than the kernel's (spec 027 FR22):
-//! a Meta-like context with metavariables, foreign free variables, a transparency and
-//! `zeta`/`zetaDelta` switches, as a native Meta core plugs into `whnf_core`, `whnf`, `infer`
-//! and `is_def_eq`.
+//! The engine's reductions under a context (spec 027 FR22): one like Meta's, with metavariables,
+//! foreign free variables, a transparency and `zeta`/`zetaDelta` switches, as Meta plugs into
+//! `whnf_core` and `whnf`.
 
 use std::collections::{HashMap, HashSet};
 
-use slean_kernel::Failure;
 use slean_kernel::error::LocalDecl;
 use slean_meta_arena::Checker;
 use slean_meta_arena::ctx::{Delta, FOREIGN_FVAR, ReduceCtx};
@@ -56,8 +54,6 @@ struct Meta {
     zeta_have: bool,
     zeta_unused: bool,
     zeta_delta: bool,
-    /// Bodies delta unfolds constants to instead of their values (smart unfolding's).
-    bodies: HashMap<NameId, ExprId>,
     /// Applications the context reduces itself (a matcher's), and the `beta` and `iota`
     /// switches.
     reduce: HashMap<ExprId, ExprId>,
@@ -128,7 +124,11 @@ impl ReduceCtx for Meta {
         self.iota
     }
 
-    fn reduce_app(chk: &mut Checker<'_, Self>, e: ExprId) -> slean_kernel::R<Option<ExprId>> {
+    fn reduce_app(
+        chk: &mut Checker<'_, Self>,
+        e: ExprId,
+        _: bool,
+    ) -> slean_meta_arena::R<Option<ExprId>> {
         if let Some(&(target, own)) = chk.ctx.reduce_by_whnf.get(&e) {
             chk.ctx.beats.set(chk.ctx.beats.get() + own);
             return chk.whnf(target).map(Some);
@@ -144,26 +144,29 @@ impl ReduceCtx for Meta {
         self.beats.set(self.beats.get() + n);
     }
 
-    fn delta(chk: &mut Checker<'_, Self>, e: ExprId) -> slean_kernel::R<Delta> {
+    fn delta(chk: &mut Checker<'_, Self>, e: ExprId) -> slean_meta_arena::R<Delta> {
         if let Some(&n) = chk.ctx.charge.get(&e) {
             chk.ctx.beats.set(chk.ctx.beats.get() + n);
         }
-        Ok(match chk.ctx.delta.get(&e) {
-            None => Delta::Kernel,
-            Some(Some(x)) => Delta::To(*x),
-            Some(None) => Delta::Stop,
-        })
+        match chk.ctx.delta.get(&e) {
+            Some(Some(x)) => return Ok(Delta::To(*x)),
+            Some(None) => return Ok(Delta::Stop),
+            None => {}
+        }
+        let mut args = Vec::new();
+        let head = chk.st.app_head(e);
+        Ok(
+            match (chk.st.expr_view(head), chk.unfold_head_value(e, &mut args)?) {
+                (ExprView::Const(c, _), Some(v)) if !chk.ctx.opaque.contains(&c) => {
+                    Delta::To(chk.st.mk_apps(v, &args))
+                }
+                _ => Delta::Stop,
+            },
+        )
     }
 
     fn lean_whnf_cached(chk: &mut Checker<'_, Self>, e: ExprId) -> Option<ExprId> {
         chk.ctx.lean_whnf.get(&e).copied()
-    }
-
-    fn unfold(chk: &mut Checker<'_, Self>, c: ExprId) -> Option<ExprId> {
-        match chk.st.expr_view(c) {
-            ExprView::Const(n, _) => chk.ctx.bodies.get(&n).copied(),
-            _ => None,
-        }
     }
 }
 
@@ -176,7 +179,6 @@ fn meta() -> Meta {
         zeta_have: true,
         zeta_unused: true,
         zeta_delta: true,
-        bodies: HashMap::new(),
         reduce: HashMap::new(),
         beta: true,
         iota: true,
@@ -220,41 +222,27 @@ fn terms(st: &mut Local<'_>) -> (ExprId, ExprId, ExprId, NameId) {
     (ty, t, f, fname)
 }
 
-fn declines<T: std::fmt::Debug>(r: slean_kernel::R<T>) -> bool {
-    matches!(r, Err(e) if e.failure == Failure::Decline)
-}
-
-/// spec 027 FR22: the kernel's context unfolds every definition; a context's transparency
-/// keeps `f` folded until it allows it again (after clearing the caches).
+/// spec 027 FR22: a context's transparency keeps `f` folded until it allows it again (after clearing
+/// the caches).
 #[test]
 fn transparency_decides_what_unfolds() {
     with_env(|store, env| {
-        let mut k = Checker::new(store, env);
-        k.set_stack_room(64 << 20);
-        let (_, t, f, _) = terms(&mut k.st);
-        let ft = k.st.mk_app(f, t);
-        assert_eq!(k.whnf(ft).unwrap(), t);
-        assert!(k.is_def_eq(ft, t).unwrap());
-
         let mut m = Checker::with_ctx(store, env, meta());
         m.set_stack_room(64 << 20);
         let (_, t, f, fname) = terms(&mut m.st);
         let ft = m.st.mk_app(f, t);
         m.ctx.opaque.insert(fname);
         assert_eq!(m.whnf(ft).unwrap(), ft);
-        assert!(!m.is_def_eq(ft, t).unwrap());
         m.ctx.opaque.clear();
         m.clear_caches();
         assert_eq!(m.whnf(ft).unwrap(), t);
-        assert!(m.is_def_eq(ft, t).unwrap());
     });
 }
 
-/// spec 027 FR22: an assigned metavariable reduces to its value and has its type; a question
-/// an unassigned one decides declines, one it does not decide is answered; a fact about a term
-/// with a metavariable is not cached, so an assignment made later is seen.
+/// spec 027 FR22: an assigned metavariable reduces to its value, an unassigned one stays; a fact about a
+/// term with a metavariable is not cached, so an assignment made later is seen.
 #[test]
-fn metavariables_reduce_decline_and_stay_uncached() {
+fn metavariables_reduce_and_stay_uncached() {
     with_env(|store, env| {
         let mut m = Checker::with_ctx(store, env, meta());
         m.set_stack_room(64 << 20);
@@ -264,20 +252,13 @@ fn metavariables_reduce_decline_and_stay_uncached() {
         m.ctx.mvars.insert(mv, (ty, Some(t)));
         m.ctx.mvars.insert(nv, (ty, None));
         let fm = m.st.mk_app(f, mv);
-        assert_eq!(m.whnf_core(mv, false, false).unwrap(), t);
+        assert_eq!(m.whnf_core(mv).unwrap(), t);
         assert_eq!(m.whnf(fm).unwrap(), t);
-        assert!(m.is_def_eq(fm, t).unwrap());
-        assert_eq!(m.infer(mv).unwrap(), ty);
-        assert_eq!(m.infer(fm).unwrap(), ty);
 
-        assert!(declines(m.is_def_eq(nv, t)));
-        assert!(m.is_def_eq(nv, nv).unwrap());
         let fnv = m.st.mk_app(f, nv);
-        assert!(m.is_def_eq(fnv, fnv).unwrap());
         assert_eq!(m.whnf(fnv).unwrap(), nv);
         m.ctx.mvars.insert(nv, (ty, Some(t)));
         assert_eq!(m.whnf(fnv).unwrap(), t);
-        assert!(m.is_def_eq(fnv, t).unwrap());
     });
 }
 
@@ -410,24 +391,8 @@ fn metas_whnf_cache_is_asked_before_a_closed_term_is_reduced() {
     });
 }
 
-/// spec 027 FR22: a comparison of universes that fails with a universe metavariable in it
-/// declines; one that succeeds is answered.
-#[test]
-fn universe_metavariables_decline_failing_comparisons() {
-    with_env(|store, env| {
-        let mut m = Checker::with_ctx(store, env, meta());
-        m.set_stack_room(64 << 20);
-        let un = m.st.mk_name_from_dotted("u");
-        let u = m.st.mk_level_mvar(un);
-        let one = m.st.mk_succ(LevelId::ZERO);
-        let (su, s1) = (m.st.mk_sort(u), m.st.mk_sort(one));
-        assert!(declines(m.is_def_eq(su, s1)));
-        assert!(m.is_def_eq(su, su).unwrap());
-    });
-}
-
 /// spec 027 FR22: a foreign `let` variable reduces to its value with `zetaDelta` and stays
-/// without it, and has its type; a `let` term reduces with `zeta` and stays without it.
+/// without it; a `let` term reduces with `zeta` and stays without it.
 #[test]
 fn foreign_lets_follow_zeta_delta_and_lets_follow_zeta() {
     with_env(|store, env| {
@@ -446,11 +411,10 @@ fn foreign_lets_follow_zeta_delta_and_lets_follow_zeta() {
             },
         );
         let x = m.st.mk_fvar(FVarId(id));
-        assert_eq!(m.whnf_core(x, false, false).unwrap(), t);
-        assert_eq!(m.infer(x).unwrap(), ty);
+        assert_eq!(m.whnf_core(x).unwrap(), t);
         let b = m.st.mk_bvar(0);
         let l = m.st.mk_let(xn, ty, t, b, false);
-        assert_eq!(m.whnf_core(l, false, false).unwrap(), t);
+        assert_eq!(m.whnf_core(l).unwrap(), t);
 
         let mut m = Checker::with_ctx(store, env, meta());
         m.set_stack_room(64 << 20);
@@ -468,63 +432,10 @@ fn foreign_lets_follow_zeta_delta_and_lets_follow_zeta() {
             },
         );
         let x = m.st.mk_fvar(FVarId(id));
-        assert_eq!(m.whnf_core(x, false, false).unwrap(), x);
+        assert_eq!(m.whnf_core(x).unwrap(), x);
         let b = m.st.mk_bvar(0);
         let l = m.st.mk_let(xn, ty, t, b, false);
-        assert_eq!(m.whnf_core(l, false, false).unwrap(), l);
-    });
-}
-
-/// spec 027 FR23: a checker reused declaration after declaration gives back the room a large
-/// declaration grew its overlay to, and checks the next declaration's terms as before.
-#[test]
-fn a_reset_declaration_gives_back_its_room() {
-    with_env(|store, env| {
-        let mut m = Checker::with_ctx(store, env, meta());
-        m.set_stack_room(64 << 20);
-        let (ty, t, f, _) = terms(&mut m.st);
-        let mut e = t;
-        for _ in 0..100_000 {
-            e = m.st.mk_app(f, e);
-        }
-        assert_eq!(m.infer(e).unwrap(), ty);
-        let large = m.st.local_bytes();
-        assert!(large > 2 << 20, "{large} bytes");
-        m.reset_declaration(1 << 10);
-        assert!(m.st.local_bytes() < 1 << 20, "{} bytes", m.st.local_bytes());
-        let (_, t, f, _) = terms(&mut m.st);
-        let ft = m.st.mk_app(f, t);
-        assert_eq!(m.whnf(ft).unwrap(), t);
-    });
-}
-
-/// spec 027 FR22: a context's unfolding of a constant (smart unfolding's body) replaces the
-/// definition's value, the application's arguments applied to it.
-#[test]
-fn a_context_unfolds_constants_to_its_own_bodies() {
-    with_env(|store, env| {
-        let mut m = Checker::with_ctx(store, env, meta());
-        m.set_stack_room(64 << 20);
-        let (ty, t, f, fname) = terms(&mut m.st);
-        let yn = m.st.mk_name_from_dotted("y");
-        let id = FOREIGN_FVAR | 3;
-        m.ctx.fvars.insert(
-            id,
-            LocalDecl {
-                name: yn,
-                ty,
-                value: None,
-                bi: BinderInfo::Default,
-            },
-        );
-        let y = m.st.mk_fvar(FVarId(id));
-        let fy = m.st.mk_app(f, y);
-        assert_eq!(m.whnf(fy).unwrap(), y);
-        let xn = m.st.mk_name_from_dotted("x");
-        let const_t = m.st.mk_lam(xn, ty, t, BinderInfo::Default);
-        m.ctx.bodies.insert(fname, const_t);
-        m.clear_caches();
-        assert_eq!(m.whnf(fy).unwrap(), t);
+        assert_eq!(m.whnf_core(l).unwrap(), l);
     });
 }
 
@@ -540,20 +451,20 @@ fn beta_and_iota_follow_the_context() {
         let b = m.st.mk_bvar(0);
         let id = m.st.mk_lam(xn, ty, b, BinderInfo::Default);
         let redex = m.st.mk_app(id, t);
-        assert_eq!(m.whnf_core(redex, false, false).unwrap(), t);
+        assert_eq!(m.whnf_core(redex).unwrap(), t);
         m.ctx.beta = false;
         m.clear_caches();
-        assert_eq!(m.whnf_core(redex, false, false).unwrap(), redex);
+        assert_eq!(m.whnf_core(redex).unwrap(), redex);
 
         m.ctx.beta = true;
         m.ctx.opaque.insert(fname);
         let ft = m.st.mk_app(f, t);
         m.ctx.reduce.insert(ft, t);
         m.clear_caches();
-        assert_eq!(m.whnf_core(ft, false, false).unwrap(), t);
+        assert_eq!(m.whnf_core(ft).unwrap(), t);
         m.ctx.iota = false;
         m.clear_caches();
-        assert_eq!(m.whnf_core(ft, false, false).unwrap(), ft);
+        assert_eq!(m.whnf_core(ft).unwrap(), ft);
     });
 }
 
@@ -580,7 +491,7 @@ fn a_head_definition_unfolds_whatever_the_transparency() {
     });
 }
 
-/// spec 027 FR22: a context decides `whnf`'s delta step: the kernel's unfolding, another term
+/// spec 027 FR22: a context decides `whnf`'s delta step: the definition's value, another term
 /// (which `whnf` goes on reducing), or none (the term is the normal form).
 #[test]
 fn a_context_decides_whnfs_delta() {
@@ -640,18 +551,18 @@ fn zeta_have_zeta_unused_and_beta_follow_the_context() {
         // `zeta = true, zeta_have = false`: used `have` stays, unused `have` consumes when `zeta_unused = true`.
         m.ctx.zeta_have = false;
         m.clear_caches();
-        assert_eq!(m.whnf_core(used_have, false, false).unwrap(), used_have);
-        assert_eq!(m.whnf_core(unused_have, false, false).unwrap(), t);
+        assert_eq!(m.whnf_core(used_have).unwrap(), used_have);
+        assert_eq!(m.whnf_core(unused_have).unwrap(), t);
 
         // `zeta = false, zeta_unused = true`: unused `let` still consumes.
         m.ctx.zeta = false;
         m.clear_caches();
-        assert_eq!(m.whnf_core(unused_let, false, false).unwrap(), t);
+        assert_eq!(m.whnf_core(unused_let).unwrap(), t);
 
         // `zeta = false, zeta_unused = false`: unused `let` stays.
         m.ctx.zeta_unused = false;
         m.clear_caches();
-        assert_eq!(m.whnf_core(unused_let, false, false).unwrap(), unused_let);
+        assert_eq!(m.whnf_core(unused_let).unwrap(), unused_let);
 
         // `beta = false`: direct `(fun x => x) t` stays, while `(let g := fun x => x; g) t`
         // reduces because `f0` was not originally a lambda (`WHNF.lean`: `cfg.beta || !f.isLambda`).
@@ -665,7 +576,7 @@ fn zeta_have_zeta_unused_and_beta_follow_the_context() {
         let fn_ty = m.st.mk_pi(xn, ty, ty, BinderInfo::Default);
         let let_id = m.st.mk_let(xn, fn_ty, id, b0, false);
         let indirect = m.st.mk_app(let_id, t);
-        assert_eq!(m.whnf_core(direct, false, false).unwrap(), direct);
-        assert_eq!(m.whnf_core(indirect, false, false).unwrap(), t);
+        assert_eq!(m.whnf_core(direct).unwrap(), direct);
+        assert_eq!(m.whnf_core(indirect).unwrap(), t);
     });
 }

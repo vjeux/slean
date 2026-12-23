@@ -188,45 +188,6 @@ pub fn simple_scoped_env_ext_descr_mk<T0: lean_obj::Value, T1: lean_obj::Value>(
     SimpleScopedEnvExtensionDescr::mk(name, add_entry, initial, finalize_import, export_entry_q)
 }
 
-/// v4.37's default `SimpleScopedEnvExtension.Descr.importGlobals`, `addImportedGlobals (pure
-/// initial) (fun _ a => pure a) addImportedEntry` (src/Lean/ScopedEnvExtension.lean): the
-/// `ImportM σ` closure `fun as ctx w => …` that starts from `initial` and adds each imported
-/// module's global entries in module order with `addImportedEntry`.
-#[allow(dead_code)]
-fn simple_add_imported_globals(initial: Obj, add_imported_entry: Obj) -> Obj {
-    use lean_obj::Value as _;
-    use lean_obj::closure::{Closure, est_out};
-    Closure::from_fn_with(vec![initial, add_imported_entry], 3, |c, a| {
-        let add = Closure::cast_ref(&c[1]);
-        let mut s = c[0].clone();
-        for m in LArray::<Obj>::cast_ref(&a[0]).iter() {
-            for e in LArray::<Obj>::cast_ref(m).iter() {
-                let ec = e.ctor().expect("a ScopedEnvExtension.Entry");
-                // `Entry.global a` is constructor 0, `Entry.scoped ns a` 1.
-                if ec.tag() == 0 {
-                    s = add.apply2(s, ec.field(0).clone());
-                }
-            }
-        }
-        est_out(Ok(s))
-    })
-    .into_obj()
-}
-
-/// v4.37's default `ScopedEnvExtension.Descr.importGlobals`, `addImportedGlobals mkInitial
-/// ofOLeanEntry addImportedEntry` (src/Lean/ScopedEnvExtension.lean), built as compiled Lean builds
-/// it: the compiled `addImportedGlobals` applied to its three erased types and those three fields.
-/// A closure over compiled code is what a compacted region (an `--incr-save` snapshot, an import
-/// image) can hold, where a Rust closure's boxed state is an external object it refuses: the
-/// descriptor lives in the environment's extensions, which every snapshot reaches.
-#[allow(dead_code)]
-fn add_imported_globals(mk_initial: Obj, of_o_lean_entry: Obj, add_imported_entry: Obj) -> Obj {
-    {
-        let _ = (mk_initial, of_o_lean_entry, add_imported_entry);
-        unreachable!("a v4.37 descriptor field")
-    }
-}
-
 /// Construct `Lean.ScopedEnvExtension.Descr`.
 #[allow(clippy::too_many_arguments)]
 #[inline]

@@ -163,11 +163,10 @@ pub fn code_with_infos_merge_pos_map(
     // The position map, merger and monad instance are the closure's captures (spec 003 FR13).
     let kaps = vec![pm, merger, inst.clone().into_obj()];
     let f = lean_obj::closure::Closure::from_fn_with(kaps, 1, |kaps, mut args| {
+        let merger = lean_obj::closure::Closure::from_obj(kaps[1].take());
         let info = SubexprInfo::from_obj(args.pop().expect("the info"));
         match pos_map_get(&kaps[0], info.subexpr_pos()) {
-            Some(a) => {
-                lean_obj::closure::Closure::cast_ref(&kaps[1]).apply2(info.into_obj(), a.clone())
-            }
+            Some(a) => merger.into_apply2(info.into_obj(), a.clone()),
             None => crate::data::monad::Dict::new(
                 lean_types::init::prelude::Monad::<Obj>::cast_ref(&kaps[2]),
             )

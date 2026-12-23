@@ -86,101 +86,12 @@ fn reduce_bool_pred(
     })
 }
 
-/// `n ^ k` (`Nat.pow`, the runtime's `lean_nat_pow`).
-pub(super) fn nat_pow(b: &Nat, n: &Nat) -> Nat {
-    slean_rt::nat::pow(b, n)
-}
-
-fn limbs_of(n: &Nat) -> Vec<u64> {
-    match n.to_u64() {
-        Some(v) => vec![v],
-        None => n.limbs().map(<[u64]>::to_vec).unwrap_or_default(),
-    }
-}
-
-/// `n &&& m` (`Nat.land`).
-pub(super) fn nat_land(a: &Nat, b: &Nat) -> Nat {
-    if let (Some(x), Some(y)) = (a.to_u64(), b.to_u64()) {
-        return Nat::from_u64(x & y);
-    }
-    let (x, y) = (limbs_of(a), limbs_of(b));
-    Nat::from_limbs(
-        &x.iter()
-            .zip(y.iter())
-            .map(|(p, q)| p & q)
-            .collect::<Vec<_>>(),
-    )
-}
-
-fn zip_longest(a: &Nat, b: &Nat, f: impl Fn(u64, u64) -> u64) -> Nat {
-    let (x, y) = (limbs_of(a), limbs_of(b));
-    let n = x.len().max(y.len());
-    let r: Vec<u64> = (0..n)
-        .map(|i| {
-            f(
-                x.get(i).copied().unwrap_or(0),
-                y.get(i).copied().unwrap_or(0),
-            )
-        })
-        .collect();
-    Nat::from_limbs(&r)
-}
-
-/// `n ||| m` (`Nat.lor`).
-pub(super) fn nat_lor(a: &Nat, b: &Nat) -> Nat {
-    if let (Some(x), Some(y)) = (a.to_u64(), b.to_u64()) {
-        return Nat::from_u64(x | y);
-    }
-    zip_longest(a, b, |p, q| p | q)
-}
-
-/// `n ^^^ m` (`Nat.xor`).
-pub(super) fn nat_xor(a: &Nat, b: &Nat) -> Nat {
-    if let (Some(x), Some(y)) = (a.to_u64(), b.to_u64()) {
-        return Nat::from_u64(x ^ y);
-    }
-    zip_longest(a, b, |p, q| p ^ q)
-}
-
-/// `n <<< m` (`Nat.shiftLeft`, the runtime's `lean_nat_shiftl`).
-pub(super) fn nat_shift_left(a: &Nat, b: &Nat) -> Nat {
-    a.shiftl(b)
-}
-
-/// `n >>> m` (`Nat.shiftRight`).
-pub(super) fn nat_shift_right(a: &Nat, b: &Nat) -> Nat {
-    let Some(s) = b.to_u64() else {
-        return Nat::small(0);
-    };
-    if let Some(x) = a.to_u64() {
-        return Nat::from_u64(if s >= 64 { 0 } else { x >> s });
-    }
-    let x = limbs_of(a);
-    let (w, r) = ((s / 64) as usize, (s % 64) as u32);
-    if w >= x.len() {
-        return Nat::small(0);
-    }
-    let src = &x[w..];
-    let out: Vec<u64> = (0..src.len())
-        .map(|i| {
-            let lo = src[i] >> r;
-            let hi = if r == 0 {
-                0
-            } else {
-                src.get(i + 1).map_or(0, |h| h << (64 - r))
-            };
-            lo | hi
-        })
-        .collect();
-    Nat::from_limbs(&out)
-}
-
 /// `Nat.powMod b e m` (the runtime's `lean_nat_powmod`).
 pub(super) fn pow_mod(b: &Nat, e: &Nat, m: &Nat) -> Nat {
     slean_rt::nat::powmod(b, e, m)
 }
 
-crate::static_name! {
+names! {
     N_LOG2 = "Nat.log2";
     N_POW_MOD = "Nat.powMod";
     N_HAND = "HAnd.hAnd";
@@ -202,8 +113,8 @@ crate::static_name! {
     N_INST_LE_NAT = "instLENat";
     N_INST_LT_NAT = "instLTNat";
     N_OF_DECIDE_EQ_TRUE = "of_decide_eq_true";
-    N_EQ_TRUE_OF_DECIDE = "eq_true_of_decide";
-    N_EQ_FALSE_OF_DECIDE = "eq_false_of_decide";
+    pub(crate) N_EQ_TRUE_OF_DECIDE = "eq_true_of_decide";
+    pub(crate) N_EQ_FALSE_OF_DECIDE = "eq_false_of_decide";
     N_DVD = "Dvd.dvd";
     N_NAT_INST_DVD = "Nat.instDvd";
     N_DVD_TRUE = "Nat.dvd_eq_true_of_mod_eq_zero";
@@ -771,7 +682,7 @@ pub mod exports {
             return Ok(dcontinue());
         }
         Ok(TransformStep::done(crate::data::vocab::expr::mk_nat_lit(
-            nat_pow(&n, &k),
+            n.pow(&k),
         )))
     }
 
@@ -784,9 +695,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Nat.reduceLog2", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_log2(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_unary(m, e, N_LOG2.get(), 1, |n| {
-            slean_init::arith::init::data::nat::log2::log2(n)
-        })
+        reduce_unary(m, e, N_LOG2.get(), 1, Nat::log2)
     }
     /// `Nat.reducePowMod`.
     #[lean_obj::builtin_dsimproc(
@@ -839,7 +748,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Nat.reduceAnd", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_and(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin(m, e, N_HAND.get(), 6, nat_land)
+        reduce_bin(m, e, N_HAND.get(), 6, Nat::land)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Nat.reduceXor",
@@ -849,7 +758,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Nat.reduceXor", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_xor(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin(m, e, N_HXOR.get(), 6, nat_xor)
+        reduce_bin(m, e, N_HXOR.get(), 6, Nat::lxor)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Nat.reduceOr",
@@ -859,7 +768,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Nat.reduceOr", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_or(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin(m, e, N_HOR.get(), 6, nat_lor)
+        reduce_bin(m, e, N_HOR.get(), 6, Nat::lor)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Nat.reduceShiftLeft",
@@ -869,7 +778,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Nat.reduceShiftLeft", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_shift_left(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin(m, e, N_HSHL.get(), 6, nat_shift_left)
+        reduce_bin(m, e, N_HSHL.get(), 6, Nat::shiftl)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Nat.reduceShiftRight",
@@ -879,7 +788,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Nat.reduceShiftRight", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_shift_right(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin(m, e, N_HSHR.get(), 6, nat_shift_right)
+        reduce_bin(m, e, N_HSHR.get(), 6, Nat::shiftr)
     }
     /// `Nat.reduceEqDiff`.
     #[lean_obj::builtin_simproc(

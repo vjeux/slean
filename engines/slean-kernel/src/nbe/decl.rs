@@ -263,33 +263,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if value == ExprId::NONE {
             return out;
         }
-        let mut seen: rustc_hash::FxHashSet<ExprId> = rustc_hash::FxHashSet::default();
-        let mut stack = vec![value];
-        while let Some(e) = stack.pop() {
-            if !seen.insert(e) {
-                continue;
-            }
-            match self.ex(e).shape() {
-                Shape::Const(c, _) => {
-                    if !out.contains(&c) {
-                        out.push(c);
-                    }
-                }
-                Shape::App(f, a) => {
-                    stack.push(a);
-                    stack.push(f);
-                }
-                Shape::Lam(t, b) | Shape::Pi(t, b) => {
-                    stack.push(b);
-                    stack.push(t);
-                }
-                Shape::Let(t, v) => {
-                    stack.push(self.st.let_body(e));
-                    stack.push(v);
-                    stack.push(t);
-                }
-                Shape::MData(_, x) | Shape::Proj(_, x) => stack.push(x),
-                _ => {}
+        let mut walk: crate::walk::Walk = crate::walk::Walk::new(value);
+        while let Some(e) = walk.next(&self.st, |_, _| true) {
+            if let Shape::Const(c, _) = self.ex(e).shape()
+                && !out.contains(&c)
+            {
+                out.push(c);
             }
         }
         out
@@ -1009,7 +988,8 @@ enum SavedName {
 #[derive(Clone, PartialEq, Eq)]
 enum NameSeg {
     Str(String),
-    Num(u64),
+    /// A number, in decimal.
+    Num(String),
 }
 
 fn save_name<T: Terms>(st: &T, id: NameId) -> SavedName {
@@ -1026,7 +1006,7 @@ fn save_name<T: Terms>(st: &T, id: NameId) -> SavedName {
                 cur = p;
             }
             NameView::Num(p, k) => {
-                segs.push(NameSeg::Num(k));
+                segs.push(NameSeg::Num(st.name_number_digits(k).into_owned()));
                 cur = p;
             }
         }
@@ -1043,7 +1023,7 @@ fn restore_name<T: TermsMut>(st: &mut T, saved: &SavedName) -> NameId {
             for seg in segs {
                 cur = match seg {
                     NameSeg::Str(s) => st.mk_name_str(cur, s),
-                    NameSeg::Num(k) => st.mk_name_num(cur, *k),
+                    NameSeg::Num(k) => st.mk_name_num_of_digits(cur, k),
                 };
             }
             cur

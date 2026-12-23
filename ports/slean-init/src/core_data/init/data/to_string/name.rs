@@ -2,35 +2,22 @@
 //! (spec 002 FR29). Init/Meta/Defs.lean's private copy (`Name.Internal.Meta.toString`) computes the
 //! same strings and calls these.
 
-use crate::core_data::init::meta::defs::{is_id_first, is_letter_like, is_sub_script_alnum};
 use crate::core_data::init::meta::defs::{name_get_root, name_is_inaccessible_user_name};
 use crate::core_data::init::prelude::name_has_macro_scopes;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Nat, Value};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::prelude::*;
+use slean_base::chars::{self, is_id_first, is_id_first_ascii, is_id_rest_ascii};
 
 type LOption<T> = lean_types::Option<T>;
 
 static ANONYMOUS: LeanLazy<LString> = LeanLazy::new(|| LString::new("[anonymous]"));
 
-/// `isIdFirstAscii`.
-fn is_id_first_ascii(c: u8) -> bool {
-    c.is_ascii_alphabetic() || c == b'_'
-}
-
-/// `isIdRestAscii`.
-fn is_id_rest_ascii(c: u8) -> bool {
-    c.is_ascii_alphanumeric() || matches!(c, b'_' | b'\'' | b'!' | b'?')
-}
-
 /// `Lean.isIdRest`.
 #[lean_obj::lean_export("Lean.isIdRest", boxed)]
 pub fn is_id_rest(c: char) -> bool {
-    c.is_ascii_alphanumeric()
-        || matches!(c, '_' | '\'' | '!' | '?')
-        || is_letter_like(c)
-        || is_sub_script_alnum(c)
+    chars::is_id_rest(c)
 }
 
 /// `needsNoEscape s`: `s` is an identifier as it stands (a non-empty string).

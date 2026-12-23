@@ -42,63 +42,63 @@ pub fn package_decl_name(decl: &Obj) -> Name {
 #[lean_obj::lean_export("Lake.PackageConfig._fields", module = "Lake.Config.PackageConfig")]
 pub fn package_config_fields() -> Obj {
     let own = [
-        ("bootstrap", "bootstrap"),
-        ("extraDepTargets", "extraDepTargets"),
-        ("precompileModules", "precompileModules"),
-        ("moreGlobalServerArgs", "moreGlobalServerArgs"),
-        ("moreServerArgs", "moreGlobalServerArgs"),
-        ("srcDir", "srcDir"),
-        ("buildDir", "buildDir"),
-        ("leanLibDir", "leanLibDir"),
-        ("nativeLibDir", "nativeLibDir"),
-        ("binDir", "binDir"),
-        ("irDir", "irDir"),
-        ("releaseRepo", "releaseRepo"),
-        ("releaseRepo?", "releaseRepo"),
-        ("buildArchive", "buildArchive"),
-        ("buildArchive?", "buildArchive"),
-        ("preferReleaseBuild", "preferReleaseBuild"),
-        ("testDriver", "testDriver"),
-        ("testRunner", "testDriver"),
-        ("testDriverArgs", "testDriverArgs"),
-        ("lintDriver", "lintDriver"),
-        ("lintDriverArgs", "lintDriverArgs"),
-        ("version", "version"),
-        ("versionTags", "versionTags"),
-        ("description", "description"),
-        ("keywords", "keywords"),
-        ("homepage", "homepage"),
-        ("license", "license"),
-        ("licenseFiles", "licenseFiles"),
-        ("readmeFile", "readmeFile"),
-        ("reservoir", "reservoir"),
-        ("enableArtifactCache?", "enableArtifactCache?"),
-        ("enableArtifactCache", "enableArtifactCache?"),
-        ("restoreAllArtifacts?", "restoreAllArtifacts?"),
-        ("restoreAllArtifacts", "restoreAllArtifacts?"),
-        ("libPrefixOnWindows", "libPrefixOnWindows"),
-        ("allowImportAll", "allowImportAll"),
-        ("builtinLint?", "builtinLint?"),
-        ("builtinLint", "builtinLint?"),
-        ("checks", "checks"),
-        ("fixedToolchain", "fixedToolchain"),
+        (name!("bootstrap"), name!("bootstrap")),
+        (name!("extraDepTargets"), name!("extraDepTargets")),
+        (name!("precompileModules"), name!("precompileModules")),
+        (name!("moreGlobalServerArgs"), name!("moreGlobalServerArgs")),
+        (name!("moreServerArgs"), name!("moreGlobalServerArgs")),
+        (name!("srcDir"), name!("srcDir")),
+        (name!("buildDir"), name!("buildDir")),
+        (name!("leanLibDir"), name!("leanLibDir")),
+        (name!("nativeLibDir"), name!("nativeLibDir")),
+        (name!("binDir"), name!("binDir")),
+        (name!("irDir"), name!("irDir")),
+        (name!("releaseRepo"), name!("releaseRepo")),
+        (name!("releaseRepo?"), name!("releaseRepo")),
+        (name!("buildArchive"), name!("buildArchive")),
+        (name!("buildArchive?"), name!("buildArchive")),
+        (name!("preferReleaseBuild"), name!("preferReleaseBuild")),
+        (name!("testDriver"), name!("testDriver")),
+        (name!("testRunner"), name!("testDriver")),
+        (name!("testDriverArgs"), name!("testDriverArgs")),
+        (name!("lintDriver"), name!("lintDriver")),
+        (name!("lintDriverArgs"), name!("lintDriverArgs")),
+        (name!("version"), name!("version")),
+        (name!("versionTags"), name!("versionTags")),
+        (name!("description"), name!("description")),
+        (name!("keywords"), name!("keywords")),
+        (name!("homepage"), name!("homepage")),
+        (name!("license"), name!("license")),
+        (name!("licenseFiles"), name!("licenseFiles")),
+        (name!("readmeFile"), name!("readmeFile")),
+        (name!("reservoir"), name!("reservoir")),
+        (name!("enableArtifactCache?"), name!("enableArtifactCache?")),
+        (name!("enableArtifactCache"), name!("enableArtifactCache?")),
+        (name!("restoreAllArtifacts?"), name!("restoreAllArtifacts?")),
+        (name!("restoreAllArtifacts"), name!("restoreAllArtifacts?")),
+        (name!("libPrefixOnWindows"), name!("libPrefixOnWindows")),
+        (name!("allowImportAll"), name!("allowImportAll")),
+        (name!("builtinLint?"), name!("builtinLint?")),
+        (name!("builtinLint"), name!("builtinLint?")),
+        (name!("checks"), name!("checks")),
+        (name!("fixedToolchain"), name!("fixedToolchain")),
     ];
     let mut fields: Vec<Obj> = own
         .iter()
-        .map(|(name, real)| config_field_info(name, real, name == real, false))
+        .map(|(name, real)| config_field_info(*name, *real, name == real, false))
         .collect();
     // `WorkspaceConfig`'s one field
-    fields.extend(canonical_fields(&["packagesDir"]));
+    fields.extend(canonical_fields(&[name!("packagesDir")]));
     fields.push(config_field_info(
-        "toWorkspaceConfig",
-        "toWorkspaceConfig",
+        name!("toWorkspaceConfig"),
+        name!("toWorkspaceConfig"),
         false,
         true,
     ));
     fields.extend(canonical_fields(&LEAN_CONFIG_FIELDS));
     fields.push(config_field_info(
-        "toLeanConfig",
-        "toLeanConfig",
+        name!("toLeanConfig"),
+        name!("toLeanConfig"),
         false,
         true,
     ));
@@ -122,7 +122,7 @@ pub fn package_config_inst_config_info() -> Obj {
 )]
 #[lean_obj::lean_export("Lake.instTypeNamePackageDecl", module = "Lake.Config.PackageConfig")]
 pub fn inst_type_name_package_decl() -> Obj {
-    crate::util::insts::dotted("Lake.PackageDecl").into_obj()
+    lean_name!("Lake.PackageDecl").into_obj()
 }
 
 // ----- What `configuration` generates for each field: its `ConfigProj` (get, set, modify and

@@ -7,10 +7,10 @@
 //! consumes is added to the heartbeats when it ends.
 
 use crate::abi::add_heartbeats;
-use crate::fx::FxHashSet;
 use crate::level::level_eq;
 use crate::obj::*;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
+use slean_base::hash::table::FxHashSet;
 
 lean_obj::import! {
     /// `DataValue.beqExp` (`src/Lean/Data/KVMap.lean`): owned arguments.

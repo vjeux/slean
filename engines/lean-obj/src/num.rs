@@ -3,6 +3,8 @@
 //! takes its arguments borrowed and returns a new value, as Lean's do.
 
 use crate::obj::{Obj, Value, sealed};
+use slean_base::mag::{bit_length, from_decimal, to_decimal};
+use slean_base::number::{Integer, Natural};
 use slean_rt::lean::*;
 use std::cmp::Ordering;
 
@@ -25,16 +27,64 @@ impl Nat {
         Nat::from_obj(unsafe { Obj::from_raw(lean_uint64_to_nat(n)) })
     }
 
-    /// The value when it fits a `u64`.
+    /// The value when it fits a `u64`. A number below 0 has none: unsafe code can cast an `Int` to `Nat`, and the low
+    /// word of `-(2^64 - 1)` is 1's ([`Nat::low_u64`]).
     #[inline]
     pub fn to_u64(&self) -> Option<u64> {
         if let Some(n) = self.as_obj().unbox() {
             return Some(n as u64);
         }
-        (self.cmp(&Nat::from_u64(u64::MAX)) != Ordering::Greater).then(|| {
-            // SAFETY: a number not above u64::MAX; the runtime reads it borrowed.
-            unsafe { lean_uint64_of_nat(self.as_obj().as_raw()) }
-        })
+        match Int::cast_ref(self.as_obj()).parts() {
+            Some((false, limbs)) if limbs.len() < 2 => Some(limbs.first().copied().unwrap_or(0)),
+            _ => None,
+        }
+    }
+
+    /// Whether the number is below 0: an `Int` that unsafe code cast.
+    pub fn is_below_zero(&self) -> bool {
+        matches!(Int::cast_ref(self.as_obj()).parts(), Some((true, _)))
+    }
+
+    /// The number that `digits` say in decimal: `None` if there is none, or another byte than a digit.
+    pub fn from_decimal(digits: &[u8]) -> Option<Nat> {
+        Some(Nat::from_limbs(&from_decimal(digits)?))
+    }
+
+    /// The number modulo `2^64` (`UInt64.ofNat`).
+    #[inline]
+    pub fn low_u64(&self) -> u64 {
+        // SAFETY: the runtime reads the number borrowed.
+        unsafe { lean_uint64_of_nat(self.as_obj().as_raw()) }
+    }
+
+    /// How many bits the number has, from its highest set one down; 0 has none.
+    pub fn bits(&self) -> u64 {
+        match self.limbs() {
+            Some(limbs) => bit_length(limbs) as u64,
+            None => (u64::BITS - self.low_u64().leading_zeros()).into(),
+        }
+    }
+
+    /// `Nat.testBit`
+    pub fn bit(&self, i: usize) -> bool {
+        match self.limbs() {
+            Some(limbs) => slean_base::mag::bit(limbs, i),
+            None => slean_base::mag::bit(&[self.low_u64()], i),
+        }
+    }
+
+    /// How many of its bits are set.
+    pub fn count_ones(&self) -> u64 {
+        match self.limbs() {
+            Some(limbs) => limbs.iter().map(|l| u64::from(l.count_ones())).sum(),
+            None => self.low_u64().count_ones().into(),
+        }
+    }
+
+    /// `Nat.log2 n`: the index of the highest set bit, 0 for 0.
+    pub fn log2(&self) -> Nat {
+        // SAFETY: the runtime function borrows the number and returns an owned one.
+        Nat::from_obj(unsafe { Obj::from_raw(lean_nat_log2(self.as_obj().as_raw())) })
     }
 
     /// The number, or the largest `usize` for one that does not fit: a limit no count of Rust's reaches.
@@ -239,22 +289,21 @@ impl std::fmt::Debug for Int {
 impl std::fmt::Display for Nat {
     /// Decimal digits (`Nat.repr`), big numbers included.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if let Some(n) = self.to_u64() {
-            return write!(f, "{n}");
+        match self.limbs() {
+            Some(limbs) => f.write_str(&to_decimal(limbs)),
+            None => write!(f, "{}", self.low_u64()),
         }
-        // Base 10^18 limbs, least significant first.
-        let base = Nat::from_u64(1_000_000_000_000_000_000);
-        let mut limbs = Vec::new();
-        let mut n = self.clone();
-        while n.to_u64().is_none() {
-            limbs.push(n.modulo(&base).to_u64().expect("below 10^18"));
-            n = n.div(&base);
-        }
-        write!(f, "{}", n.to_u64().expect("below 2^64 (the loop's test)"))?;
-        for l in limbs.iter().rev() {
-            write!(f, "{l:018}")?;
-        }
-        Ok(())
+    }
+}
+
+impl std::fmt::LowerHex for Nat {
+    /// Hexadecimal digits (`Nat.toDigits 16`), big numbers included.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Some([low @ .., top]) = self.limbs() else {
+            return write!(f, "{:x}", self.low_u64());
+        };
+        write!(f, "{top:x}")?;
+        low.iter().rev().try_for_each(|l| write!(f, "{l:016x}"))
     }
 }
 
@@ -314,38 +363,46 @@ impl Nat {
     }
 }
 
-/// A heap MPZ object for nonzero trimmed limbs `mag` (negative when `neg`), the limbs inline,
-/// counting one heartbeat when it is bigger than a small object (as the runtime's
-/// `alloc_mpz_limbs`).
+/// A heap MPZ object for nonzero trimmed limbs `mag`, negative when `neg`.
 fn alloc_mpz(neg: bool, mag: &[u64]) -> Obj {
-    let n = mag.len();
     assert!(
-        n > 0 && mag[n - 1] != 0,
+        mag.last().is_some_and(|&top| top != 0),
         "alloc_mpz: limbs must be trimmed and nonzero"
     );
-    let len = slean_rt::nat::mpz_len(n);
-    let header = std::mem::size_of::<MpzObject>();
-    let sz = header + 8 * n;
-    // SAFETY: a fresh object of the mpz_object layout with the limbs inline after it (as the
-    // runtime's own big numbers are), its header written as a heap MPZ object's (byte size the
-    // struct's, as Lean's GMP-backed objects report), and size `±n` (the sign in the size).
-    unsafe {
-        let o = if sz <= LEAN_MAX_SMALL_OBJECT_SIZE {
-            // fits: a small object's size
-            lean_alloc_small_object(sz as u32)
-        } else {
-            slean_rt::alloc::lean_inc_heartbeat();
-            lean_alloc_object(sz)
-        };
-        lean_set_st_header(o, LeanMPZ as u32, 0);
-        (*o).m_cs_sz = header as u16;
-        let m = o as *mut MpzObject;
-        let digits = (o as *mut u8).add(header) as *mut u64;
-        std::ptr::copy_nonoverlapping(mag.as_ptr(), digits, n);
-        (*m).alloc = len;
-        (*m).size = if neg { -len } else { len };
-        (*m).digits = digits;
-        Obj::from_raw(o)
+    // SAFETY: a new object, owned.
+    unsafe { Obj::from_raw(slean_rt::nat::alloc_mpz(neg, mag)) }
+}
+
+impl From<&Nat> for Natural {
+    fn from(n: &Nat) -> Natural {
+        match n.to_small() {
+            Some(v) => v.into(),
+            None => Natural::from_limbs(n.limbs().expect("a big number").to_vec()),
+        }
+    }
+}
+
+impl From<&Natural> for Nat {
+    fn from(n: &Natural) -> Nat {
+        Nat::from_limbs(n.limbs())
+    }
+}
+
+impl From<&Int> for Integer {
+    fn from(i: &Int) -> Integer {
+        match i.to_small() {
+            Some(v) => v.into(),
+            None => {
+                let (below_zero, limbs) = i.parts().expect("a big number");
+                Integer::new(below_zero, Natural::from_limbs(limbs.to_vec()))
+            }
+        }
+    }
+}
+
+impl From<&Integer> for Int {
+    fn from(i: &Integer) -> Int {
+        Int::from_parts(i.is_below_zero(), i.magnitude().limbs())
     }
 }
 

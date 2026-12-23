@@ -9,6 +9,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::config::defaults::default_lake_dir;
 use crate::config::module::normalize;
 use crate::util::file_path::join_relative_port;
 use lean_obj::{LString, Nat, Obj, Value};
@@ -98,7 +99,20 @@ pub fn root_dir(pkg: Obj) -> FilePath {
 /// `Lake.Package.lakeDir`: `dir / defaultLakeDir` (`.lake`).
 #[lean_obj::lean_export("Lake.Package.lakeDir")]
 pub fn lake_dir(pkg: Obj) -> FilePath {
-    join_relative_port(fp(field(&pkg, 4)), FilePath::mk(LString::new(".lake")))
+    join_relative_port(fp(field(&pkg, 4)), default_lake_dir())
+}
+
+/// Where the package keeps its files (spec 031 FR135).
+pub fn layout(pkg: &Obj) -> slean_base::layout::Layout {
+    let at = |f: FilePath| std::path::PathBuf::from(f.to_string().as_str());
+    let name = slean_init::core_data::init::data::to_string::name::name_to_string(name(pkg), true);
+    slean_base::layout::Layout {
+        name: name.as_str().to_string(),
+        dir: at(fp(field(pkg, 4))),
+        build: at(build_dir(pkg.clone())),
+        lib: at(lean_lib_dir(pkg.clone())),
+        ir: at(ir_dir(pkg.clone())),
+    }
 }
 
 /// `Lake.Package.manifestFile`: `dir / relManifestFile`.
@@ -387,13 +401,13 @@ pub fn remote_url_q(pkg: &Obj) -> LOption<LString> {
 /// `Lake.Package.relLakeDir`: `.lake`.
 #[lean_obj::lean_export("Lake.Package.relLakeDir", boxed)]
 pub fn rel_lake_dir(_pkg: &Obj) -> FilePath {
-    FilePath::mk(LString::new(".lake"))
+    default_lake_dir()
 }
 
 /// `Lake.Package.relLakeDir._redArg`: `.lake`, whatever the package.
 #[lean_obj::lean_export("Lake.Package.relLakeDir._redArg", world, boxed)]
 pub fn rel_lake_dir_red_arg() -> FilePath {
-    FilePath::mk(LString::new(".lake"))
+    default_lake_dir()
 }
 
 /// `Lake.Package.buildArchiveFile`: the build archive in the Lake directory.
@@ -568,7 +582,7 @@ pub fn inst_inhabited_package() -> Obj {
 )]
 #[lean_obj::lean_export("Lake.instTypeNamePostUpdateHookDecl", module = "Lake.Config.Package")]
 pub fn inst_type_name_post_update_hook_decl() -> Obj {
-    crate::util::insts::dotted("Lake.PostUpdateHookDecl").into_obj()
+    lean_name!("Lake.PostUpdateHookDecl").into_obj()
 }
 
 // ----- The instances' lambdas (the closures' code, exported for the instance paps).
@@ -783,7 +797,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedpackage_default_closed_13 "Lake.instInhabitedPackage.default._closed_13" = {
         let x_1 = boxed(1);
         let v242_x_1 = c_l_lake_instinhabitedpackage_default_closed_10();
-        let x_2 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v242_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize };
+        let x_2 = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v242_x_1).low_u64() as usize;
         let x_3 = 0usize;
         let x_4 = c_l_lake_instinhabitedpackage_default_closed_3();
         f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_instinhabitedpackage_default_spec_1(&x_4, x_3, x_2, x_1.clone())

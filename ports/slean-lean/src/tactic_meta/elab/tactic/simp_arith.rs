@@ -14,16 +14,16 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    CONFIG_ITEM = "Lean.Parser.Tactic.configItem",
-    POS_CONFIG_ITEM = "Lean.Parser.Tactic.posConfigItem",
-    N_ARITH = "arith",
-    N_DECIDE = "decide",
-    TACTIC = "tactic",
-    K_SIMP = "Lean.Parser.Tactic.simp",
-    K_SIMP_AUTO_UNFOLD = "Lean.Parser.Tactic.simpAutoUnfold",
-    K_SIMP_ALL = "Lean.Parser.Tactic.simpAll",
-    K_SIMP_ALL_AUTO_UNFOLD = "Lean.Parser.Tactic.simpAllAutoUnfold",
+names! {
+    CONFIG_ITEM = "Lean.Parser.Tactic.configItem";
+    POS_CONFIG_ITEM = "Lean.Parser.Tactic.posConfigItem";
+    N_ARITH = "arith";
+    N_DECIDE = "decide";
+    TACTIC = "tactic";
+    K_SIMP = "Lean.Parser.Tactic.simp";
+    K_SIMP_AUTO_UNFOLD = "Lean.Parser.Tactic.simpAutoUnfold";
+    K_SIMP_ALL = "Lean.Parser.Tactic.simpAll";
+    K_SIMP_ALL_AUTO_UNFOLD = "Lean.Parser.Tactic.simpAllAutoUnfold";
 }
 
 /// `addConfigItem stx item`: `item` put first in `stx`'s `optConfig`.

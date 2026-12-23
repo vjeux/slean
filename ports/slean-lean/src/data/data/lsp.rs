@@ -454,7 +454,7 @@ pub fn to_json_text_document_content_change_event(e: lean_obj::Obj) -> lean_obj:
                 .clone();
             let r = Json::from_obj(
                 lean_obj::closure::Closure::from_obj(inst.into_obj())
-                    .apply1(range.clone().into_obj()),
+                    .into_apply1(range.clone().into_obj()),
             );
             vec![kv("range", r), kv("text", Json::str(text.clone()))]
         }
@@ -698,7 +698,7 @@ pub fn ref_ident_to_json(
             .clone();
         Value::from_obj(
             lean_obj::closure::Closure::from_obj(inst.into_obj())
-                .apply1(ref_ident_to_json_repr(id.clone()).into_obj()),
+                .into_apply1(ref_ident_to_json_repr(id.clone()).into_obj()),
         )
     }
 }
@@ -718,7 +718,7 @@ pub fn ref_ident_from_json_q(
                 .get()
                 .clone();
         let r = Except::<LString, lean_obj::Obj>::from_obj(
-            lean_obj::closure::Closure::from_obj(inst.into_obj()).apply1(s.into_obj()),
+            lean_obj::closure::Closure::from_obj(inst.into_obj()).into_apply1(s.into_obj()),
         );
         match r.view() {
             ExceptView::Ok { a0 } => {
@@ -840,7 +840,7 @@ pub fn to_json_document_change(c: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::lean::data::json::basic::{Json, JsonApi as _};
     use lean_types::lean::data::lsp::basic::DocumentChangeView;
     let enc = |inst: lean_obj::Obj, v: lean_obj::Obj| {
-        Json::from_obj(lean_obj::closure::Closure::from_obj(inst).apply1(v))
+        Json::from_obj(lean_obj::closure::Closure::from_obj(inst).into_apply1(v))
     };
     let with_kind = |j: Json, k: &str| {
         crate::data::data::json::set_obj_val_bang(
@@ -1450,7 +1450,7 @@ pub fn document_change_from_json(
     use lean_types::init::prelude::{Except, ExceptView};
     use lean_types::lean::data::json::basic::JsonView;
     let dec = |inst: lean_obj::Obj| -> Result<lean_obj::Obj, LString> {
-        let r = lean_obj::closure::Closure::from_obj(inst).apply1(j.clone().into_obj());
+        let r = lean_obj::closure::Closure::from_obj(inst).into_apply1(j.clone().into_obj());
         match Except::<LString, lean_obj::Obj>::from_obj(r).view() {
             ExceptView::Ok { a0 } => Ok(a0.clone()),
             ExceptView::Error { a0 } => Err(a0.clone()),

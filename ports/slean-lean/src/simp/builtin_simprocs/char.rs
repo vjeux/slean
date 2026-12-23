@@ -7,7 +7,7 @@ use super::util::eval_prop_step;
 use super::*;
 use lean_obj::closure::Closure;
 
-crate::static_name! {
+names! {
     N_TO_LOWER = "Char.toLower";
     N_TO_UPPER = "Char.toUpper";
     N_TO_NAT = "Char.toNat";
@@ -21,14 +21,14 @@ crate::static_name! {
     N_VAL = "Char.val";
     N_OF_NAT_AUX = "Char.ofNatAux";
     N_DEFAULT = "Inhabited.default";
-    N_LT = "LT.lt";
+    pub(crate) N_LT = "LT.lt";
     N_LE = "LE.le";
-    N_GT = "GT.gt";
+    pub(crate) N_GT = "GT.gt";
     N_GE = "GE.ge";
     N_EQ = "Eq";
     N_NE = "Ne";
-    N_BEQ = "BEq.beq";
-    N_BNE = "bne";
+    pub(crate) N_BEQ = "BEq.beq";
+    pub(crate) N_BNE = "bne";
     N_DIGIT_CHAR = "Nat.digitChar";
     N_DIGIT_CHAR_NE = "Nat.digitChar_ne";
     N_EQ_FALSE = "eq_false";
@@ -47,7 +47,7 @@ pub(super) fn to_expr(c: u32) -> Expr {
         .get()
         .to_expr()
         .clone();
-    Expr::from_obj(Closure::from_obj(inst).apply1(lean_types::Boxed::new(c).into_obj()))
+    Expr::from_obj(Closure::from_obj(inst).into_apply1(lean_types::Boxed::new(c).into_obj()))
 }
 
 /// `toExpr s` through the compiled `ToExpr String`.
@@ -56,7 +56,7 @@ pub(super) fn string_to_expr(s: &str) -> Expr {
         .get()
         .to_expr()
         .clone();
-    Expr::from_obj(Closure::from_obj(inst).apply1(lean_obj::LString::new(s).into_obj()))
+    Expr::from_obj(Closure::from_obj(inst).into_apply1(lean_obj::LString::new(s).into_obj()))
 }
 
 fn to_expr_u32(v: u32) -> Expr {
@@ -64,7 +64,7 @@ fn to_expr_u32(v: u32) -> Expr {
         .get()
         .to_expr()
         .clone();
-    Expr::from_obj(Closure::from_obj(inst).apply1(lean_types::Boxed::new(v).into_obj()))
+    Expr::from_obj(Closure::from_obj(inst).into_apply1(lean_types::Boxed::new(v).into_obj()))
 }
 
 fn is_upper(c: u32) -> bool {
@@ -204,7 +204,7 @@ pub mod exports {
     #[lean_obj::lean_export("Char.reduceIsWhitespace", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_is_whitespace(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_IS_WHITESPACE.get(), 1, |c| {
-            to_expr_bool(c == 32 || c == 9 || c == 13 || c == 10)
+            to_expr_bool(slean_base::chars::is_whitespace(c))
         })
     }
     #[lean_obj::builtin_dsimproc(

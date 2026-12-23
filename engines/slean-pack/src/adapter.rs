@@ -19,10 +19,9 @@ use crate::raw::{Error as PackError, Pack};
 use crate::tables::{DeclTables, ListTable, Most, ValueTable};
 use crate::terms::TermTables;
 use crate::write::{self, Section};
-use rustc_hash::FxHashMap;
-use slean_olean::decode::{
-    ConstantInfo, ConstantVal, Decoder, DefinitionSafety, QuotKind, RecursorRule, ReducibilityHints,
-};
+use slean_base::hash::table::FxHashMap;
+use slean_base::part::Part;
+use slean_olean::decode::{ConstantInfo, Decoder};
 use slean_olean::encode::{EncNode, Encoder, Hid};
 use slean_olean::image::{
     Image, Ptr, TAG_ARRAY, TAG_MPZ, TAG_REF, TAG_SCALAR_ARRAY, TAG_STRING, TAG_TASK, TAG_THUNK,
@@ -31,6 +30,10 @@ use slean_olean::image::{
 use slean_olean::module::ModuleData;
 use slean_olean::term::TermsSink;
 use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
+use slean_term::decl::{
+    AxiomVal, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal,
+    OpaqueVal, QuotKind, QuotVal, RecursorRule, RecursorVal, ReducibilityHints, TheoremVal,
+};
 use slean_term::{Builder, ExprId, NameId, Store, Terms, TermsMut};
 use std::fmt;
 
@@ -431,52 +434,39 @@ fn const_row(
     module: u32,
 ) -> Result<ConstRow> {
     use const_kind::*;
-    let cv = ci.cv();
+    let cv = ci.cval();
     let lp: Vec<u32> = cv.level_params.iter().map(|n| n.0).collect();
     let level_params = enc.lists.intern(&lp)?;
     let v = &mut enc.values;
     let ctor = |v: &mut ValueTable, k: u8, refs: &[Ref]| v.intern(value_kind::CTOR, k, refs, &[]);
     let (kind, flags, value, extra) = match ci {
-        ConstantInfo::Axiom { is_unsafe, .. } => (AXIOM, *is_unsafe as u8, NONE, NONE),
-        ConstantInfo::Defn {
+        ConstantInfo::Axiom(AxiomVal { is_unsafe, .. }) => (AXIOM, *is_unsafe as u8, NONE, NONE),
+        ConstantInfo::Defn(DefinitionVal {
             value,
             hints,
             safety,
             all,
             ..
-        } => {
+        }) => {
             let all = name_array(v, all)?;
-            let s = match safety {
-                DefinitionSafety::Unsafe => 0,
-                DefinitionSafety::Safe => 1,
-                DefinitionSafety::Partial => 2,
-            };
             let x = ctor(v, DEFN, &[all, Ref::Scalar(hints_scalar(hints))])?;
-            (DEFN, s, value.0, x)
+            (DEFN, *safety as u8, value.0, x)
         }
-        ConstantInfo::Thm { value, all, .. } => {
+        ConstantInfo::Thm(TheoremVal { value, all, .. }) => {
             let all = name_array(v, all)?;
             (THM, 0, value.0, ctor(v, THM, &[all])?)
         }
-        ConstantInfo::Opaque {
+        ConstantInfo::Opaque(OpaqueVal {
             value,
             is_unsafe,
             all,
             ..
-        } => {
+        }) => {
             let all = name_array(v, all)?;
             (OPAQUE, *is_unsafe as u8, value.0, ctor(v, OPAQUE, &[all])?)
         }
-        ConstantInfo::Quot { kind, .. } => {
-            let k = match kind {
-                QuotKind::Type => 0,
-                QuotKind::Ctor => 1,
-                QuotKind::Lift => 2,
-                QuotKind::Ind => 3,
-            };
-            (QUOT, k, NONE, NONE)
-        }
-        ConstantInfo::Induct {
+        ConstantInfo::Quot(QuotVal { kind, .. }) => (QUOT, *kind as u8, NONE, NONE),
+        ConstantInfo::Induct(InductiveVal {
             num_params,
             num_indices,
             all,
@@ -486,7 +476,7 @@ fn const_row(
             is_unsafe,
             is_reflexive,
             ..
-        } => {
+        }) => {
             let (all, ctors) = (name_array(v, all)?, name_array(v, ctors)?);
             let x = ctor(
                 v,
@@ -502,14 +492,14 @@ fn const_row(
             let fl = (*is_rec as u8) | (*is_unsafe as u8) << 1 | (*is_reflexive as u8) << 2;
             (INDUCT, fl, NONE, x)
         }
-        ConstantInfo::Ctor {
+        ConstantInfo::Ctor(ConstructorVal {
             induct,
             cidx,
             num_params,
             num_fields,
             is_unsafe,
             ..
-        } => {
+        }) => {
             let x = ctor(
                 v,
                 CTOR,
@@ -522,7 +512,7 @@ fn const_row(
             )?;
             (CTOR, *is_unsafe as u8, NONE, x)
         }
-        ConstantInfo::Rec {
+        ConstantInfo::Rec(RecursorVal {
             all,
             num_params,
             num_indices,
@@ -532,7 +522,7 @@ fn const_row(
             k,
             is_unsafe,
             ..
-        } => {
+        }) => {
             let all = name_array(v, all)?;
             let rules: Vec<Ref> = rules
                 .iter()
@@ -931,10 +921,10 @@ pub fn const_info(
         }
     };
     Ok(match row.kind {
-        AXIOM => ConstantInfo::Axiom {
-            cv,
+        AXIOM => ConstantInfo::Axiom(AxiomVal {
+            cval: cv,
             is_unsafe: row.flags != 0,
-        },
+        }),
         DEFN => {
             let x = extra()?;
             let [all, h] = x.as_slice() else {
@@ -947,58 +937,49 @@ pub fn const_info(
                     u32::try_from(n - 2).map_err(|_| bad("a definition height"))?,
                 ),
             };
-            let safety = match row.flags {
-                0 => DefinitionSafety::Unsafe,
-                1 => DefinitionSafety::Safe,
-                _ => DefinitionSafety::Partial,
-            };
-            ConstantInfo::Defn {
-                cv,
+            ConstantInfo::Defn(DefinitionVal {
+                cval: cv,
                 value: value()?,
                 hints,
-                safety,
+                safety: DefinitionSafety::from_u8(row.flags)
+                    .ok_or_else(|| bad("a definition's safety"))?,
                 all: names(*all)?,
-            }
+            })
         }
         THM => {
             let x = extra()?;
             let [all] = x.as_slice() else {
                 return Err(bad("a theorem's fields"));
             };
-            ConstantInfo::Thm {
-                cv,
+            ConstantInfo::Thm(TheoremVal {
+                cval: cv,
                 value: value()?,
                 all: names(*all)?,
-            }
+            })
         }
         OPAQUE => {
             let x = extra()?;
             let [all] = x.as_slice() else {
                 return Err(bad("an opaque's fields"));
             };
-            ConstantInfo::Opaque {
-                cv,
+            ConstantInfo::Opaque(OpaqueVal {
+                cval: cv,
                 value: value()?,
                 is_unsafe: row.flags != 0,
                 all: names(*all)?,
-            }
+            })
         }
-        QUOT => ConstantInfo::Quot {
-            cv,
-            kind: match row.flags {
-                0 => QuotKind::Type,
-                1 => QuotKind::Ctor,
-                2 => QuotKind::Lift,
-                _ => QuotKind::Ind,
-            },
-        },
+        QUOT => ConstantInfo::Quot(QuotVal {
+            cval: cv,
+            kind: QuotKind::from_u8(row.flags).ok_or_else(|| bad("a quotient constant's kind"))?,
+        }),
         INDUCT => {
             let x = extra()?;
             let [all, ctors, np, ni, nn] = x.as_slice() else {
                 return Err(bad("an inductive's fields"));
             };
-            ConstantInfo::Induct {
-                cv,
+            ConstantInfo::Induct(InductiveVal {
+                cval: cv,
                 num_params: scalar(*np)?,
                 num_indices: scalar(*ni)?,
                 all: names(*all)?,
@@ -1007,21 +988,21 @@ pub fn const_info(
                 is_rec: row.flags & 1 != 0,
                 is_unsafe: row.flags & 2 != 0,
                 is_reflexive: row.flags & 4 != 0,
-            }
+            })
         }
         CTOR => {
             let x = extra()?;
             let [Ref::Name(induct), cidx, np, nf] = x.as_slice() else {
                 return Err(bad("a constructor's fields"));
             };
-            ConstantInfo::Ctor {
-                cv,
+            ConstantInfo::Ctor(ConstructorVal {
+                cval: cv,
                 induct: NameId(*induct),
                 cidx: scalar(*cidx)?,
                 num_params: scalar(*np)?,
                 num_fields: scalar(*nf)?,
                 is_unsafe: row.flags != 0,
-            }
+            })
         }
         REC => {
             let x = extra()?;
@@ -1046,8 +1027,8 @@ pub fn const_info(
                     rhs: ExprId(*rhs),
                 });
             }
-            ConstantInfo::Rec {
-                cv,
+            ConstantInfo::Rec(RecursorVal {
+                cval: cv,
                 all: names(*all)?,
                 num_params: scalar(*np)?,
                 num_indices: scalar(*ni)?,
@@ -1056,57 +1037,10 @@ pub fn const_info(
                 rules: rs,
                 k: row.flags & 1 != 0,
                 is_unsafe: row.flags & 2 != 0,
-            }
+            })
         }
         k => return Err(bad(&format!("kind {k}"))),
     })
-}
-
-/// Checks that every `NameId` and `ExprId` carried by `ci` lies within `tt`'s tables.
-fn check_const_info(tt: &TermTables<'_>, ci: &ConstantInfo<NameId, ExprId>) -> Result<()> {
-    let check_cv = |cv: &ConstantVal<NameId, ExprId>| -> Result<()> {
-        tt.check_name(cv.name.0)?;
-        for p in &cv.level_params {
-            tt.check_name(p.0)?;
-        }
-        tt.check_expr(cv.ty.0)?;
-        Ok(())
-    };
-    let check_names = |ns: &[NameId]| -> Result<()> {
-        for n in ns {
-            tt.check_name(n.0)?;
-        }
-        Ok(())
-    };
-    match ci {
-        ConstantInfo::Axiom { cv, .. } | ConstantInfo::Quot { cv, .. } => check_cv(cv),
-        ConstantInfo::Defn { cv, value, all, .. }
-        | ConstantInfo::Thm { cv, value, all }
-        | ConstantInfo::Opaque { cv, value, all, .. } => {
-            check_cv(cv)?;
-            tt.check_expr(value.0)?;
-            check_names(all)
-        }
-        ConstantInfo::Induct { cv, all, ctors, .. } => {
-            check_cv(cv)?;
-            check_names(all)?;
-            check_names(ctors)
-        }
-        ConstantInfo::Ctor { cv, induct, .. } => {
-            check_cv(cv)?;
-            tt.check_name(induct.0)?;
-            Ok(())
-        }
-        ConstantInfo::Rec { cv, all, rules, .. } => {
-            check_cv(cv)?;
-            check_names(all)?;
-            for r in rules {
-                tt.check_name(r.ctor.0)?;
-                tt.check_expr(r.rhs.0)?;
-            }
-            Ok(())
-        }
-    }
 }
 
 /// The part files of every module of `pack`, in order (each module's data parts, then its IR
@@ -1131,7 +1065,7 @@ pub fn module_files_of(pack: &Pack, module: u32) -> Result<Vec<(PartInfo, Vec<u8
 }
 
 /// spec 035 FR16: [`module_files`], each file given to `f` once written, in the same order, so
-/// that a caller writing them out holds one at a time (a hydrated Mathlib object held all of them:
+/// that a caller writing them out holds one at a time (an install of Mathlib's object held all of them:
 /// 25 GB). An error of `f` stops it.
 pub fn for_each_module_file(
     pack: &Pack,
@@ -1172,7 +1106,7 @@ fn files_of(
         // Every typed reference the value rows the chain's parts reach hold, encoded ahead: the
         // graph is read-only.
         let mut typed: FxHashMap<u64, Child<Hid>> = FxHashMap::default();
-        let mut seen = rustc_hash::FxHashSet::default();
+        let mut seen = slean_base::hash::table::FxHashSet::default();
         let mut rows: Vec<u32> = chain.iter().flat_map(|p| [p.imports, p.entries]).collect();
         while let Some(v) = rows.pop() {
             if v == NONE || !seen.insert(v) {
@@ -1211,7 +1145,8 @@ fn files_of(
             for id in p.consts.0..p.consts.1 {
                 let row = consts.get(id)?;
                 let ci = const_info(&row, &lists, &values)?;
-                check_const_info(&tt, &ci)?;
+                ci.names().try_for_each(|n| tt.check_name(n.0))?;
+                ci.exprs().try_for_each(|x| tt.check_expr(x.0))?;
                 tt.check_name(row.name)?;
                 cs.push(lift(enc.constant(&ci)?));
                 ns.push(lift(enc.name(NameId(row.name))));
@@ -1272,19 +1207,6 @@ fn files_of(
     Ok(())
 }
 
-/// The suffix of a part file of `level` (spec 017 DEC-9's levels: the data parts, then the IR
-/// parts).
-pub fn part_suffix(level: u8) -> Option<&'static str> {
-    Some(match level {
-        0 => ".olean",
-        1 => ".olean.server",
-        2 => ".olean.private",
-        3 => ".ir.sig",
-        4 => ".ir",
-        _ => return None,
-    })
-}
-
 /// The keys of every module of `pack` ([`slean_base::modname::join`] of its components), in row
 /// order.
 pub fn module_names(pack: &Pack) -> Result<Vec<String>> {
@@ -1312,7 +1234,7 @@ fn dotted_name(tt: &TermTables<'_>, id: u32) -> Result<String> {
                 n = p.0;
             }
             slean_term::NameView::Num(p, k) => {
-                comps.push(k.to_string());
+                comps.push(tt.name_number_digits(k)?.into_owned());
                 n = p.0;
             }
         }
@@ -1331,33 +1253,10 @@ fn dotted_name(tt: &TermTables<'_>, id: u32) -> Result<String> {
 /// content id (the pack's, first 16 bytes).
 pub fn module_identity(pack: &Pack) -> Result<(String, [u8; 16])> {
     let m = pack.modules()?.get(0)?;
-    let tt = TermTables::of(pack)?;
-    let mut comps = Vec::new();
-    let mut n = m.name;
-    let mut steps = 0u32;
-    loop {
-        match tt.name(n)?.view() {
-            slean_term::NameView::Anonymous => break,
-            slean_term::NameView::Str(p, s) => {
-                comps.push(tt.str(s.0)?.to_owned());
-                n = p.0;
-            }
-            slean_term::NameView::Num(p, k) => {
-                comps.push(k.to_string());
-                n = p.0;
-            }
-        }
-        steps += 1;
-        if steps > tt.n_names {
-            return Err(Error::Pack(PackError::Header(
-                "a cyclic module name".into(),
-            )));
-        }
-    }
-    comps.reverse();
+    let name = dotted_name(&TermTables::of(pack)?, m.name)?;
     let mut id = [0u8; 16];
     id.copy_from_slice(&pack.content_id[..16]);
-    Ok((slean_base::modname::join(&comps), id))
+    Ok((name, id))
 }
 
 /// The proof-term cache section of a pack, if it has one (spec 017 FR48 tier 2: entries sorted by
@@ -1366,54 +1265,11 @@ pub fn proof_cache(pack: &Pack) -> Option<&[u8]> {
     pack.section(SectionKind::ProofCache).ok().map(|(b, _)| b)
 }
 
-/// The part hashes section of a pack, if it has one (spec 017 FR50: Lake's hashes of its module's
-/// part files, [`crate::records::part_hashes_record`]'s layout).
-/// The `PartHashes` section bytes of `pack`, if present.
-pub fn part_hashes(pack: &Pack) -> Option<&[u8]> {
-    pack.section(SectionKind::PartHashes).ok().map(|(b, _)| b)
-}
-
-/// spec 017 FR50, DEC-13: Lake's hashes of module `module`'s part files from a pack's
-/// `PartHashes` section (works for both single-module `Profile::Module` packs with `module == 0`
-/// and multi-module `Profile::Package` packs carrying per-module records in row order).
-pub fn part_hashes_of(pack: &Pack, module: u32) -> Option<Vec<(&'static str, u64)>> {
-    let raw = part_hashes(pack)?;
-    let starts = part_hash_record_starts(pack, raw)?;
-    let start = *starts.get(module as usize)? as usize;
-    let end = start + 1 + 9 * usize::from(*raw.get(start)?);
-    crate::records::parse_part_hashes_record(raw.get(start..end)?).ok()
-}
-
-/// Where each module's record starts in the `PartHashes` section `raw` of `pack` (row order), by
-/// the pack: [`part_hashes_of`] reads one module's record without splitting the whole
-/// section each time (each of a package pack's 7,000 modules imported once made the lookups of
-/// their hashes quadratic: seconds).
-fn part_hash_record_starts(pack: &Pack, raw: &[u8]) -> Option<std::sync::Arc<Vec<u32>>> {
-    type Starts = FxHashMap<crate::raw::Key, std::sync::Arc<Vec<u32>>>;
-    static CACHE: slean_base::sync::OnceLock<slean_base::sync::Mutex<Starts>> =
-        slean_base::sync::OnceLock::new();
-    let cache = CACHE.get_or_init(Default::default);
-    if let Some(s) = cache
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get(&pack.key())
-    {
-        return Some(s.clone());
-    }
-    let base = raw.as_ptr() as usize;
-    let starts: Vec<u32> = crate::records::split_part_hashes_records(raw)
-        .ok()?
-        .iter()
-        .map(|r| (r.as_ptr() as usize - base) as u32)
-        .collect();
-    let starts = std::sync::Arc::new(starts);
-    let mut c = cache.lock().unwrap_or_else(|e| e.into_inner());
-    // (a long-lived process sees a package pack again after each rebuild: the old ones go)
-    if c.len() >= 64 {
-        c.clear();
-    }
-    c.insert(pack.key(), starts.clone());
-    Some(starts)
+/// spec 017 FR50: Lake's hashes of a module's part files, as its own pack records them (a package's
+/// pack has none).
+pub fn part_hashes(pack: &Pack) -> Option<Vec<(Part, u64)>> {
+    let (bytes, _) = pack.section(SectionKind::PartHashes).ok()?;
+    crate::records::parse_part_hashes(bytes).ok()
 }
 
 /// A section of opaque bytes (Lake's hashes of the module's part files) to add to a module pack.
@@ -1434,13 +1290,6 @@ pub fn proof_cache_section(bytes: Vec<u8>) -> Section {
         rows: bytes.len() as u64,
         bytes,
     }
-}
-
-/// The pack at `path` (its raw copy when it is compact, [`crate::install::raw_path`]), mapped.
-pub fn open_mapped(path: &std::path::Path) -> Option<Pack> {
-    let raw = crate::install::raw_path(path).ok()?;
-    let map = slean_olean::archive::map_readonly(&raw)?;
-    Pack::of_file(std::sync::Arc::new(map)).ok()
 }
 
 /// Whether the file at `path`, a module's `.ir` or `.ir.sig`, is a pack of its code ([`code_pack`]).
@@ -1481,7 +1330,8 @@ fn module_named(pack: &Pack, tt: &TermTables<'_>, row: u32, dotted: &str) -> boo
 /// pack's objects from its rows instead); the bytes are made in memory, nothing is written.
 pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
     if holds_code(path) {
-        return Some(module_files_of(&open_mapped(path)?, 0).ok()?.pop()?.1);
+        let code = crate::install::open(path).ok()?;
+        return Some(module_files_of(&code, 0).ok()?.pop()?.1);
     }
     let Some((pack, row, level)) = part_holder(path) else {
         slean_base::logln!("held-parts", "{}: no pack holds it", path.display());
@@ -1538,25 +1388,15 @@ fn identity(pack: &Pack, row: u32) -> String {
     }
 }
 
-/// The module part files' suffixes, by level (a module pack `X.slean` stands for level 0).
-const PART_FILE_SUFFIXES: [&str; 5] = [
-    ".olean",
-    ".olean.server",
-    ".olean.private",
-    ".ir.sig",
-    ".ir",
-];
-
-/// The module's path without its part's suffix, and the part's level, of the module part file `s`
-/// (a module pack `X.slean` stands for level 0).
+/// The path of a module without an ending, and the level in a pack of the part file that `s` names (a module pack
+/// `X.slean` stands for level 0).
 fn part_stem(s: &str) -> Option<(&str, u8)> {
-    if let Some(stem) = s.strip_suffix(".slean") {
-        return Some((stem, 0));
-    }
-    PART_FILE_SUFFIXES
-        .iter()
-        .zip(0u8..)
-        .find_map(|(suffix, level)| Some((s.strip_suffix(suffix)?, level)))
+    let (stem, part) = Part::split(s)?;
+    let level = match part {
+        Part::Slean => 0,
+        part => part.level()?,
+    };
+    Some((stem, level))
 }
 
 /// spec 017 FR45: the pack's file, when a pack holds the module part file at `path` and the file
@@ -1591,24 +1431,22 @@ fn package_parts(pack: &Pack) -> Option<std::sync::Arc<PackageParts>> {
     Some(parts)
 }
 
-type PackageParts = rustc_hash::FxHashSet<(u32, u8)>;
+type PackageParts = slean_base::hash::table::FxHashSet<(u32, u8)>;
 
 /// spec 017 FR45: what the `.hash` file beside the module part file at `path` holds in stock Lake's
 /// build of the module, and the pack's file: the hash of a module Lake built, whose pack
 /// has its trace. None for a module `lean -o M.slean` wrote by itself and for Lean's own library:
 /// stock Lean writes no `.hash`, nor does its release have one.
 pub fn held_hash_file(path: &std::path::Path) -> Option<(std::path::PathBuf, u64)> {
-    let (file, pack, row, level) = part_file_held_at(path)?;
-    let lakes = pack.profile != Profile::Module as u8
-        || crate::lake_traces::read_pack(&file)
-            .is_some_and(|records| records.keys().any(|k| k.ends_with(".trace")))
-        || file.with_extension("trace").exists();
+    let (file, pack, _, level) = part_file_held_at(path)?;
+    let mut hashes = part_hashes(&pack)?.into_iter();
+    let lakes = crate::lake_traces::read_pack(&file)
+        .is_some_and(|records| records.keys().any(|k| k.ends_with(".trace")))
+        || Part::Trace.beside(&file).exists();
     if !lakes {
         return None;
     }
-    let suffix = PART_FILE_SUFFIXES[usize::from(level)];
-    let mut hashes = part_hashes_of(&pack, row)?.into_iter();
-    hashes.find_map(|(s, h)| (s == suffix).then_some((file.clone(), h)))
+    hashes.find_map(|(p, h)| (p.level() == Some(level)).then_some((file.clone(), h)))
 }
 
 /// The pack holding the module part file at `path`, the module's row there and the part's level
@@ -1622,8 +1460,7 @@ fn part_holder(path: &std::path::Path) -> Option<(std::sync::Arc<Pack>, u32, u8)
 fn part_file_held_at(
     path: &std::path::Path,
 ) -> Option<(std::path::PathBuf, std::sync::Arc<Pack>, u32, u8)> {
-    let file = path.extension().is_some_and(|x| x != "slean");
-    file.then(|| part_held_at(path))?
+    (!Part::Slean.is(path)).then(|| part_held_at(path))?
 }
 
 /// [`part_holder`], the pack's file first.
@@ -1631,11 +1468,11 @@ fn part_held_at(
     path: &std::path::Path,
 ) -> Option<(std::path::PathBuf, std::sync::Arc<Pack>, u32, u8)> {
     let (stem, level) = part_stem(path.to_str()?)?;
-    let olean = std::path::PathBuf::from(format!("{stem}.olean"));
-    match crate::held::own_of(&olean) {
+    match crate::held::own_of(&Part::Olean.at(stem)) {
         crate::held::Own::Pack(own) => {
-            let pack = open_mapped(&own).filter(|p| p.profile == Profile::Module as u8)?;
-            return Some((own, std::sync::Arc::new(pack), 0, level));
+            let pack = crate::install::open(&own).ok();
+            let pack = pack.filter(|p| p.profile == Profile::Module as u8)?;
+            return Some((own, pack, 0, level));
         }
         crate::held::Own::Apart | crate::held::Own::Other(_) => return None,
         crate::held::Own::Unsaid => {}
@@ -1677,30 +1514,7 @@ pub fn module_row_in(pack: &Pack, dotted: &str) -> Option<u32> {
         .find(|&row| module_named(pack, &tt, row, dotted))
 }
 
-/// The files [`package_pack`] opened, by path: each one's identity then, and the package pack it is.
-type OpenPacks =
-    FxHashMap<std::path::PathBuf, (slean_olean::archive::FileId, Option<std::sync::Arc<Pack>>)>;
-
-static OPEN_PACKS: slean_base::sync::Mutex<Option<OpenPacks>> = slean_base::sync::Mutex::new(None);
-
-/// Drops the opened package packs of `dir` (spec 017 DEC-13: called before and after compacting
-/// `<Pkg>.package.slean`, so that mapped handles are released before a Windows rename). Compares
-/// normalized path components so mixed `/` and `\` separators on Windows still match.
-pub fn invalidate_dir(dir: &std::path::Path) {
-    if let Some(open) = OPEN_PACKS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_mut()
-    {
-        open.retain(|k, _| {
-            k.parent()
-                .is_none_or(|d| d.components().ne(dir.components()))
-        });
-    }
-}
-
-/// The package packs of the directory `dir` (its top-level `*.slean` files whose header says
-/// package pack; a compact one through its raw copy), mapped, by path order. The directory is
+/// The package packs of the directory `dir`, among its top-level `*.slean` files, by path order. The directory is
 /// listed every time: a listing kept for some seconds, as it was, or for as long as the
 /// directory's time says nothing changed, answers for a build or an install made since.
 fn dir_packs(dir: &std::path::Path) -> Vec<(std::path::PathBuf, std::sync::Arc<Pack>)> {
@@ -1710,42 +1524,14 @@ fn dir_packs(dir: &std::path::Path) -> Vec<(std::path::PathBuf, std::sync::Arc<P
     let mut files: Vec<std::path::PathBuf> = rd
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "slean"))
+        .filter(|p| Part::Slean.is(p))
         .collect();
     files.sort();
-    files
-        .into_iter()
-        .filter_map(|p| package_pack(&p).map(|pack| (p, pack)))
-        .collect()
-}
-
-/// The package pack at `path`, mapped, the same one while the file is; `None` for any other file.
-fn package_pack(path: &std::path::Path) -> Option<std::sync::Arc<Pack>> {
-    let id = slean_olean::archive::FileId::of_path(path.as_os_str().as_encoded_bytes())?;
-    if let Some((then, pack)) = OPEN_PACKS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_ref()
-        .and_then(|open| open.get(path))
-        && *then == id
-    {
-        return pack.clone();
-    }
-    let mut head = [0u8; 16];
-    let package = std::fs::File::open(path)
-        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
-        .is_ok()
-        && crate::raw::is_package(&head);
-    let pack = package
-        .then(|| open_mapped(path))
-        .flatten()
-        .map(std::sync::Arc::new);
-    OPEN_PACKS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get_or_insert_with(FxHashMap::default)
-        .insert(path.to_path_buf(), (id, pack.clone()));
-    pack
+    let package = |p: std::path::PathBuf| {
+        let pack = crate::install::open(&p).ok()?;
+        (pack.profile == Profile::Package as u8).then_some((p, pack))
+    };
+    files.into_iter().filter_map(package).collect()
 }
 
 /// spec 035 FR22: the package pack of the directory `dir` (a top-level `*.slean` whose header says
@@ -1783,7 +1569,7 @@ mod tests {
             };
             let bytes =
                 crate::write::to_bytes(Profile::Module, "test", &[parts_section(&[part])]).0;
-            Pack::open(std::sync::Arc::new(bytes)).unwrap()
+            Pack::of_bytes(bytes).unwrap()
         };
         assert_eq!(part_infos(&pack_of((0, 0))).unwrap().len(), 1);
         assert!(part_infos(&pack_of((1, 0))).is_err(), "backwards");
@@ -1825,7 +1611,7 @@ mod tests {
             let index = crate::index::index_section(&[0; 24], &[], &[]).unwrap();
             let sections = [modules, index, parts_section(&parts)];
             let bytes = crate::write::to_bytes(Profile::Package, "test", &sections).0;
-            Pack::open(std::sync::Arc::new(bytes)).is_ok()
+            Pack::of_bytes(bytes).is_ok()
         };
         let whole = [(0, 0, true), (0, 1, true), (0, 2, true)];
         assert!(read(&[(0, 0, false)]) && read(&whole));
@@ -1881,7 +1667,7 @@ mod tests {
                 parts_section(&levels.iter().map(part).collect::<Vec<_>>()),
             ];
             let bytes = crate::write::to_bytes(profile, "test", &sections).0;
-            Pack::open(std::sync::Arc::new(bytes)).is_ok()
+            Pack::of_bytes(bytes).is_ok()
         };
         let code = Profile::Code;
         assert!(read(code, 1, 0, &[3]) && read(code, 1, 0, &[3, 4]));
@@ -1950,7 +1736,7 @@ mod tests {
             sections.push(parts_section(&[part]));
             let bytes = write::to_bytes(Profile::Module, "test", &sections).0;
             let _ = (n_ax, prop);
-            Pack::open(std::sync::Arc::new(bytes)).unwrap()
+            Pack::of_bytes(bytes).unwrap()
         };
 
         // Valid baseline roundtrips cleanly.

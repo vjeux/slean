@@ -69,12 +69,6 @@ pub fn int(i: i128) -> Int {
     )
 }
 
-/// A key of the hints `hs` ([`Problem::push_add_rat`]).
-fn key(hs: &[u128]) -> usize {
-    use std::hash::{BuildHasher as _, BuildHasherDefault, DefaultHasher};
-    BuildHasherDefault::<DefaultHasher>::default().hash_one(hs) as usize
-}
-
 impl Action {
     /// Pushes the step to `p`.
     pub fn encode(&self, p: &mut Problem) -> Result<(), Unsupported> {
@@ -94,9 +88,11 @@ impl Action {
                 clause.iter().map(|&i| int(i)),
                 (Atom::Big(&limbs(pivot.0)), pivot.1),
                 hints.iter().map(|&h| nat(h)),
-                rat_hints
-                    .iter()
-                    .map(|(id, hs)| (nat(*id), Some(key(hs)), hs.iter().map(|&h| nat(h)))),
+                rat_hints.iter().map(|(id, hs)| {
+                    // (its key: the first group with its hints)
+                    let key = rat_hints.iter().position(|(_, first)| first == hs);
+                    (nat(*id), key, hs.iter().map(|&h| nat(h)))
+                }),
             ),
             Action::Del { ids } => p.push_del(ids.iter().map(|&h| nat(h))),
         }

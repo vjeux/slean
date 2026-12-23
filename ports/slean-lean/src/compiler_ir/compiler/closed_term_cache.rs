@@ -82,10 +82,6 @@ pub fn is_closed_term_name(env: LeanEnvironment, n: &Name) -> bool {
         .contains(quick_cmp, n)
 }
 
-crate::static_name! {
-    LEAN_CLOSED_TERM_CACHE_EXT = "Lean.closedTermCacheExt";
-}
-
 /// `builtin_initialize closedTermCacheExt : EnvExtension ClosedTermCache ←
 /// registerEnvExtension (pure {}) (asyncMode := .sync) (replay? := some …)`: its `initFn`, the
 /// defaults spelled out (`name := decl_name%`, `trackGen := false`, `logWrites := false`).

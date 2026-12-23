@@ -18,8 +18,92 @@ fn names_hash_like_lean() {
     assert_eq!(b.name_to_string(n), "_private.0.x");
     assert!(matches!(
         b.name_view(b.name_view(n).prefix()),
-        NameView::Num(_, 0)
+        NameView::Num(_, NameNumber::Small(0))
     ));
+}
+
+/// spec 014 FR78: a name's number is any natural number. Numbers from 2^64 on are other names than
+/// the same numbers cut to 64 bits and than the strings of their digits; Lean hashes them all as 17.
+#[test]
+fn a_name_s_number_has_any_size() {
+    let store = Store::new();
+    let mut b = store.builder();
+    let x = b.mk_name_from_dotted("x");
+    let two_64 = "18446744073709551616";
+    let texts = [
+        "0",
+        "17",
+        "18446744073709551615",
+        two_64,
+        "18446744073709551617",
+        "99999999999999999999",
+        "100000000000000000000",
+        "340282366920938463463374607431768211456",
+    ];
+    let ids = texts.map(|t| b.mk_name_num_of_digits(x, t));
+    for (i, &id) in ids.iter().enumerate() {
+        assert_eq!(b.name_to_string(id), format!("x.{}", texts[i]));
+        assert_eq!(b.mk_name_num_of_digits(x, &format!("00{}", texts[i])), id);
+        assert_eq!(b.mk_name_from_dotted(&format!("x.{}", texts[i])), id);
+        let NameView::Num(p, n) = b.name_view(id) else {
+            panic!("a number");
+        };
+        assert_eq!((p, n.small().is_some()), (x, i < 3));
+        let limbs = b.name_number_limbs(n);
+        assert_eq!(b.mk_name_num_of_limbs(x, &limbs), id);
+        assert_eq!(
+            b.mk_name_num_of_limbs(x, &[&limbs[..], &[0, 0]].concat()),
+            id
+        );
+        for (j, &other) in ids.iter().enumerate() {
+            assert_eq!(id == other, i == j);
+            let NameView::Num(_, m) = b.name_view(other) else {
+                panic!("a number");
+            };
+            assert_eq!(b.name_number_cmp(n, m), i.cmp(&j));
+        }
+    }
+    assert_eq!(b.mk_name_num(x, u64::MAX), ids[2]);
+    assert_eq!(b.mk_name_num_of_limbs(x, &[0, 1]), ids[3]);
+    assert_eq!(b.mk_name_num_of_limbs(x, &[1, 1]), ids[4]);
+    assert_eq!(b.mk_name_num_of_limbs(x, &[0, 0, 1]), ids[7]);
+    assert_ne!(b.mk_name_str(x, two_64), ids[3]);
+    assert_eq!(b.name_hash(ids[3]), hash::lean_mix_hash(b.name_hash(x), 17));
+    assert_eq!(b.name_hash(ids[3]), b.name_hash(ids[4]));
+    // What a file has for such a number is one of these texts and no other of the same number.
+    for (i, t) in texts.iter().enumerate() {
+        assert_eq!(crate::is_big_name_number(t), i >= 3, "{t}");
+        assert!(!crate::is_big_name_number(&format!("0{t}")), "0{t}");
+    }
+    for t in [
+        "",
+        "+18446744073709551616",
+        "1844674407370955161x",
+        "１８４４６７４４０７３７０９５５１６１６",
+    ] {
+        assert!(!crate::is_big_name_number(t), "{t:?}");
+    }
+}
+
+/// spec 014 FR78: an overlay that drops its terms keeps its names, those with a number from 2^64 on
+/// too, whatever big numbers it holds afterwards.
+#[test]
+fn an_overlay_s_long_numbers_outlive_its_terms() {
+    let store = Store::new();
+    let held = store
+        .builder()
+        .mk_name_from_dotted("x.18446744073709551616");
+    let frozen = store.freeze();
+    let mut l = frozen.local();
+    assert_eq!(l.mk_name_from_dotted("x.18446744073709551616"), held);
+    l.mk_nat_lit(&Natural::from_limbs(vec![1, 1]));
+    let n = l.mk_name_from_dotted("x.18446744073709551618");
+    assert!(n.is_local());
+    l.clear_terms();
+    l.mk_nat_lit(&Natural::from_limbs(vec![7, 7]));
+    assert_eq!(l.name_to_string(n), "x.18446744073709551618");
+    assert_eq!(l.mk_name_from_dotted("x.18446744073709551618"), n);
+    assert_ne!(l.mk_name_from_dotted("x.18446744073709551619"), n);
 }
 
 trait Prefix {
@@ -59,12 +143,15 @@ fn hash_consing_and_metadata() {
     assert_eq!(lam, b.mk_lam(x, s, app, BinderInfo::Implicit));
     let f = b.mk_fvar(FVarId(7));
     assert!(b.expr(f).has_fvar());
-    let big = b.mk_nat_from_limbs(&[1, 2]);
-    let big2 = b.mk_nat_lit(&nat_from_limbs(&[1, 2]));
+    let big = b.mk_nat_lit(&Natural::from_limbs(vec![1, 2]));
+    let big2 = b.mk_nat_lit(&Natural::from_limbs(vec![1, 2]));
     assert_eq!(big, big2);
-    assert!(matches!(b.expr_view(big), ExprView::NatBig(_)));
-    let small = b.mk_nat_from_limbs(&[5, 0, 0]);
-    assert_eq!(b.expr_view(small), ExprView::NatSmall(5));
+    assert!(matches!(
+        b.expr_view(big),
+        ExprView::Nat(crate::NatValue::Big(_))
+    ));
+    let small = b.mk_nat_lit(&Natural::from_limbs(vec![5, 0, 0]));
+    assert_eq!(b.expr_view(small), ExprView::Nat(crate::NatValue::Small(5)));
     let lit = b.mk_str_lit("héllo");
     match b.expr_view(lit) {
         ExprView::Str(s) => assert_eq!(b.str(s), "héllo"),
@@ -355,7 +442,7 @@ fn every_node_rebuilds_from_its_structural_fields() {
         b.mk_name_from_dotted("x.y"),
         b.mk_name_from_dotted("Nat.succ"),
     );
-    let n7 = b.intern_name(NameView::Num(x, 7));
+    let n7 = b.mk_name_num(x, 7);
     let pu = b.mk_param(u);
     let su = b.mk_succ(pu);
     let m = b.mk_max(pu, su);
@@ -366,7 +453,7 @@ fn every_node_rebuilds_from_its_structural_fields() {
     let app = b.mk_app(k, v0);
     let lam = b.mk_lam(n7, s, app, BinderInfo::Implicit);
     let body = b.mk_app(lam, v1);
-    let big = b.mk_nat_from_limbs(&[1, 2]);
+    let big = b.mk_nat_lit(&Natural::from_limbs(vec![1, 2]));
     let lit = b.mk_str_lit("héllo");
     let inner = b.mk_app(body, lit);
     let l2 = b.mk_let(x, s, big, inner, false);
@@ -453,7 +540,6 @@ fn an_overlay_keeps_its_substitutions_until_its_terms_go() {
     assert_eq!(memo(&mut l).get(s, k, &ps, &ls), Some(r));
     // Another kind, other levels, other parameters: none kept.
     assert_eq!(memo(&mut l).get(s, Subst::LParams(true), &ps, &ls), None);
-    assert_eq!(memo(&mut l).get(s, Subst::MetaLParams, &ps, &ls), None);
     assert_eq!(memo(&mut l).get(s, k, &ps, &[LevelId::ZERO.raw()]), None);
     assert_eq!(memo(&mut l).get(s, k, &[], &ls), None);
     // A term's bound variables by terms, apart from the levels.
@@ -515,67 +601,5 @@ fn a_store_keeps_its_index_across_freezes_and_thaws() {
         store = frozen
             .thaw()
             .unwrap_or_else(|_| panic!("a store built in memory thaws"));
-    }
-}
-
-/// spec 014 FR92: the arithmetic of long literals is num-bigint's, below and above the lengths at
-/// which other algorithms take over, and `gcd` is Euclid's by num-bigint's division.
-#[test]
-fn long_literals_compute_as_short_ones() {
-    let mut s = 0x9e37_79b9_7f4a_7c15u64;
-    let mut number = |limbs: usize| {
-        let limbs: Vec<u64> = (0..limbs)
-            .map(|_| {
-                s ^= s << 13;
-                s ^= s >> 7;
-                s ^= s << 17;
-                if s % 5 == 0 { 0 } else { s }
-            })
-            .collect();
-        nat_from_limbs(&limbs) + 1u32
-    };
-    let euclid = |a: &BigUint, b: &BigUint| {
-        let (mut a, mut b) = (a.clone(), b.clone());
-        while b.bits() > 0 {
-            (a, b) = (b.clone(), a % b);
-        }
-        a
-    };
-    for (n, m) in [
-        (0, 0),
-        (1, 1),
-        (2, 1),
-        (1, 40),
-        (40, 41),
-        (90, 71),
-        (16383, 16390),
-        (16385, 16384),
-    ] {
-        let (a, b) = (number(n), number(m));
-        assert!(nat_mul(&a, &b) == &a * &b, "{n} and {m} limbs");
-        if n < 100 {
-            let c = number(n / 3);
-            for (a, b) in [(&a * &c, &b * &c), (a.clone(), &a * &b), (a, b)] {
-                assert!(nat_gcd(&a, &b) == euclid(&a, &b), "{n} and {m} limbs");
-                assert!(nat_gcd(&b, &a) == euclid(&a, &b), "{m} and {n} limbs");
-            }
-        }
-    }
-    let zero = BigUint::default();
-    let a = number(9);
-    assert_eq!((nat_gcd(&zero, &a), nat_gcd(&a, &zero)), (a.clone(), a));
-    assert_eq!(nat_gcd(&zero, &zero), zero);
-    for (b, e) in [
-        (0u64, 5),
-        (7, 0),
-        (1, u32::MAX),
-        (2, 3_000_000),
-        (3, 2_100_000),
-    ] {
-        assert!(nat_pow(&b.into(), e) == BigUint::from(b).pow(e), "{b}^{e}");
-    }
-    for (limbs, e) in [(3, 21_000), (100, 700)] {
-        let b = number(limbs);
-        assert!(nat_pow(&b, e) == b.pow(e), "{limbs} limbs, to the {e}");
     }
 }

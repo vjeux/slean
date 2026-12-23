@@ -8,14 +8,14 @@ use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::meta::meta_tactic::calls;
 use crate::meta::meta_tactic::fvar_subst;
-use crate::meta::meta_tactic::names;
 use crate::meta::meta_tactic::{assert, clear, intro, revert};
 use crate::meta::tactic_util::{
     check_not_assigned, get_tag, get_type, get_type_prime, mk_fresh_expr_synthetic_opaque_mvar,
     throw_error, throw_tactic_ex,
 };
+use crate::tactic::calls;
+use crate::tactic::names;
 use lean_obj::LeanStatic;
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -513,7 +513,7 @@ fn intro_subst_eq_fast(
     calls::assign(
         m,
         &g,
-        crate::meta::meta_tactic::expr_util::mk_app_n(c, vec![alpha, a.clone(), motive, e.clone()]),
+        crate::tactic::expr_util::mk_app_n(c, vec![alpha, a.clone(), motive, e.clone()]),
     );
     let s = fvar_subst::insert(fvar_subst::empty(), b_fvar, a);
     Ok((s, mvar_id_of(&e)))

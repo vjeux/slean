@@ -12,7 +12,7 @@ use lean_types::lean::compiler::lcnf::basic::Purity;
 use lean_types::lean::compiler::lcnf::compiler_m::Phase;
 use lean_types::lean::environment::LeanEnvironment;
 
-crate::static_name! {
+names! {
     BASE_EXT = "Lean.Compiler.LCNF.baseExt";
     MONO_EXT = "Lean.Compiler.LCNF.monoExt";
     IMPURE_SIG_EXT = "Lean.Compiler.LCNF.impureSigExt";
@@ -110,10 +110,6 @@ pub fn init_fn_impure_sig_ext() -> Result<Obj, IoError> {
     )
 }
 
-crate::static_name! {
-    IMPURE_EXT = "Lean.Compiler.LCNF.impureExt";
-}
-
 lean_obj::import! {
     /// `replayFn phase` (its type argument erased): the closure the compiled code builds.
     pap fn replay_fn_pap(t: Obj, phase: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_replayFn___boxed" / 6;
@@ -126,7 +122,7 @@ lean_obj::import! {
 /// `EST.Out.ok s` (constructor 0, one field).
 fn pure_initial(s: Obj) -> lean_obj::closure::Closure {
     lean_obj::closure::Closure::from_fn_with(vec![s], 1, |caps, _world| {
-        Obj::new_ctor(0, [caps[0].clone()], 0).finish()
+        Obj::new_ctor(0, [caps[0].take()], 0).finish()
     })
 }
 
@@ -199,7 +195,7 @@ fn entries(state: &Obj) -> Vec<Obj> {
 pub fn sorted_entries(_pu: Purity, state: &Obj, lt: Obj) -> LArray<Obj> {
     let lt = <Closure as lean_obj::Value>::cast_ref(&lt);
     let mut all = entries(state);
-    crate::data::util::misc::lean_qsort(&mut all, &mut |a, b| {
+    slean_base::sort::qsort(&mut all, |a, b| {
         lt.apply2(a.clone(), b.clone()).unbox() == Some(1)
     });
     LArray::from_vec(all)
@@ -208,7 +204,7 @@ pub fn sorted_entries(_pu: Purity, state: &Obj, lt: Obj) -> LArray<Obj> {
 /// `sortedEntries s declLt` (`sigLt`): by `Name.quickLt` of the entries' names.
 fn sorted_by_name(state: &Obj, decl: bool) -> Vec<Obj> {
     let mut all = entries(state);
-    crate::data::util::misc::lean_qsort(&mut all, &mut |a, b| {
+    slean_base::sort::qsort(&mut all, |a, b| {
         slean_rt::containers::name::quick_cmp(entry_name(a, decl), entry_name(b, decl))
             == std::cmp::Ordering::Less
     });
@@ -277,7 +273,7 @@ fn mk_ext(phase: Phase, name: Name, decl: bool) -> Result<Obj, IoError> {
     // `addImportedFn := fun _ => pure {}` (`_lam_5` over `{}`: the imported entries, the import
     // context and the world).
     let add_imported = Closure::from_fn_with(vec![empty], 3, |caps, _args| {
-        Obj::new_ctor(0, [caps[0].clone()], 0).finish()
+        Obj::new_ctor(0, [caps[0].take()], 0).finish()
     });
     // `addEntryFn := fun s e => s.insert e.name e` (`_lam_0`).
     let add_entry = Closure::from_fn(2, move |args| {

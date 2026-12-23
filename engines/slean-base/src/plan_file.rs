@@ -4,7 +4,7 @@
 //! 100 000 of them. Here, std only, for slean-lake (which records and replays them) and xtask
 //! (whose checks read them).
 
-use crate::stamp::Stamp;
+use crate::file::FileId;
 use std::path::Path;
 
 /// What a recorded run observed of one path: its stamp through symbolic links (`stat`) and of
@@ -15,8 +15,8 @@ pub struct FileObs {
     /// Its path: bytes `start..start + len` of the plan's [`Plan::paths`].
     pub start: u32,
     pub len: u32,
-    pub follow: Option<Option<Stamp>>,
-    pub nofollow: Option<Option<Stamp>>,
+    pub follow: Option<Option<FileId>>,
+    pub nofollow: Option<Option<FileId>>,
 }
 
 /// A recorded `lake build` that changed nothing and built nothing (spec 031 FR106): what it was asked,
@@ -29,7 +29,7 @@ pub struct Plan {
     pub cwd: Vec<u8>,
     /// The running executable's path and stamp.
     pub exe: Vec<u8>,
-    pub exe_stamp: Option<Stamp>,
+    pub exe_stamp: Option<FileId>,
     /// When it started (seconds and nanoseconds since the epoch): a stamp younger than two
     /// seconds before this is not trusted (FR108).
     pub start: (i64, u32),
@@ -66,8 +66,8 @@ impl Plan {
     pub fn push_file(
         &mut self,
         path: &[u8],
-        follow: Option<Option<Stamp>>,
-        nofollow: Option<Option<Stamp>>,
+        follow: Option<Option<FileId>>,
+        nofollow: Option<Option<FileId>>,
     ) {
         let start = u32::try_from(self.paths.len()).expect("a plan's paths over 4 GiB");
         self.paths.extend_from_slice(path);
@@ -92,9 +92,9 @@ pub const RACY_NANOS: i64 = 50_000_000;
 /// spec 031 FR108: whether `s` was modified or changed (`max(mtime, ctime)`: a change keeps an old
 /// modification time with `touch -d` or `cp -p`) too shortly before `start` to be trusted, or
 /// after: [`RACY_NANOS`] when either time has nanoseconds, else [`RACY_SECS`].
-pub fn racy(s: &Stamp, start: (i64, u32)) -> bool {
-    let latest = std::cmp::max((s.mtime, s.mtime_nsec), (s.ctime, s.ctime_nsec));
-    let fine = s.mtime_nsec != 0 || s.ctime_nsec != 0;
+pub fn racy(s: &FileId, start: (i64, u32)) -> bool {
+    let latest = s.written_at().max(s.changed_at());
+    let fine = s.written_at().1 != 0 || s.changed_at().1 != 0;
     let window = if fine {
         RACY_NANOS
     } else {
@@ -107,32 +107,18 @@ pub fn racy(s: &Stamp, start: (i64, u32)) -> bool {
 
 const MAGIC: &[u8; 8] = b"SLEANPLN";
 /// The format's version: a plan of another version is not read (Lake runs and records again).
-const VERSION: u32 = 5;
-
-/// A checksum of `bytes`, eight at a time (a Mathlib workspace's plan is about 10 MB, checked on
-/// every `lake build`): a plan whose bytes do not match is not read.
-fn checksum(bytes: &[u8]) -> u64 {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325 ^ bytes.len() as u64;
-    let mut words = bytes.chunks_exact(8);
-    for w in &mut words {
-        let w = u64::from_le_bytes(w.try_into().expect("8 bytes"));
-        h = (h ^ w).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29);
-    }
-    for &b in words.remainder() {
-        h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
-    }
-    h
-}
+const VERSION: u32 = 7;
 
 /// Writes `plan` to `path` (its directory created when missing), through a file beside it.
 pub fn write(path: &Path, plan: &Plan) -> std::io::Result<()> {
     let mut w = Writer(Vec::with_capacity(1 << 20));
     w.encode(plan);
     let body = w.0;
-    let mut out = Vec::with_capacity(body.len() + 20);
+    let mut out = Vec::with_capacity(body.len() + 44);
     out.extend_from_slice(MAGIC);
     out.extend_from_slice(&VERSION.to_le_bytes());
-    out.extend_from_slice(&checksum(&body).to_le_bytes());
+    // (whose digest it hasn't is no plan: a Mathlib workspace's, 10 MB, takes 2 ms)
+    out.extend_from_slice(&crate::hash::digest(&body));
     out.extend_from_slice(&body);
     crate::replace::replace_file(path, &out)
 }
@@ -150,9 +136,8 @@ pub fn decode(bytes: &[u8]) -> Option<Plan> {
     if version != VERSION {
         return None;
     }
-    let sum = u64::from_le_bytes(rest.get(4..12)?.try_into().ok()?);
-    let body = rest.get(12..)?;
-    if checksum(body) != sum {
+    let (digest, body) = rest.get(4..)?.split_first_chunk()?;
+    if crate::hash::digest(body) != *digest {
         return None;
     }
     let mut r = Reader(body);
@@ -191,18 +176,11 @@ impl Writer {
             None => self.u8(0),
         }
     }
-    fn stamp(&mut self, s: &Stamp) {
-        self.u8(s.kind);
-        self.u64(s.size);
-        self.i64(s.mtime);
-        self.u32(s.mtime_nsec);
-        self.i64(s.ctime);
-        self.u32(s.ctime_nsec);
-        self.u64(s.ino);
-        self.u64(s.dev);
+    fn stamp(&mut self, s: &FileId) {
+        s.words().into_iter().for_each(|w| self.u64(w));
     }
     /// An observation: 0 not observed, 1 absent, 2 a stamp.
-    fn seen(&mut self, s: &Option<Option<Stamp>>) {
+    fn seen(&mut self, s: &Option<Option<FileId>>) {
         match s {
             None => self.u8(0),
             Some(None) => self.u8(1),
@@ -318,19 +296,14 @@ impl<'a> Reader<'a> {
             _ => None,
         }
     }
-    fn stamp(&mut self) -> Option<Stamp> {
-        Some(Stamp {
-            kind: self.u8()?,
-            size: self.u64()?,
-            mtime: self.i64()?,
-            mtime_nsec: self.u32()?,
-            ctime: self.i64()?,
-            ctime_nsec: self.u32()?,
-            ino: self.u64()?,
-            dev: self.u64()?,
-        })
+    fn stamp(&mut self) -> Option<FileId> {
+        let mut w = [0; 8];
+        for w in &mut w {
+            *w = self.u64()?;
+        }
+        FileId::of_words(w)
     }
-    fn seen(&mut self) -> Option<Option<Option<Stamp>>> {
+    fn seen(&mut self) -> Option<Option<Option<FileId>>> {
         match self.u8()? {
             0 => Some(None),
             1 => Some(Some(None)),
@@ -423,16 +396,7 @@ mod tests {
     use super::*;
 
     fn sample() -> Plan {
-        let s = Stamp {
-            kind: 1,
-            size: 10,
-            mtime: 1_700_000_000,
-            mtime_nsec: 5,
-            ctime: 1_700_000_001,
-            ctime_nsec: 6,
-            ino: 42,
-            dev: 7,
-        };
+        let s = FileId::of_words([10, 1_700_000_000, 5, 1_700_000_001, 6, 7, 42, 0]).unwrap();
         let mut p = Plan {
             args: vec![b"build".to_vec()],
             cwd: b"/ws".to_vec(),
@@ -461,17 +425,8 @@ mod tests {
         p
     }
 
-    fn stamp(m: (i64, u32), c: (i64, u32)) -> Stamp {
-        Stamp {
-            kind: 1,
-            size: 1,
-            mtime: m.0,
-            mtime_nsec: m.1,
-            ctime: c.0,
-            ctime_nsec: c.1,
-            ino: 1,
-            dev: 1,
-        }
+    fn stamp(m: (i64, u32), c: (i64, u32)) -> FileId {
+        FileId::of_words([1, m.0 as u64, m.1.into(), c.0 as u64, c.1.into(), 1, 1, 0]).unwrap()
     }
 
     /// spec 031 FR108: on a file system of whole seconds, a stamp modified or changed less than two

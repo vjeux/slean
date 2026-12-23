@@ -13,9 +13,7 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, SourceInfo, SubstringRaw, Syntax, SyntaxApi};
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::data::trie::Trie;
-use lean_types::lean::parser::basic::{
-    LeadingIdentBehavior, OrElseOnAntiquotBehavior, PrattParsingTables,
-};
+use lean_types::lean::parser::basic::{LeadingIdentBehavior, PrattParsingTables};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
@@ -999,23 +997,6 @@ pub fn with_antiquot(x0: Parser, x1: Parser) -> Parser {
 #[lean_obj::lean_export("Lean.Parser.withAntiquotAcceptLhs")]
 pub fn with_antiquot_accept_lhs(x0: Parser, x1: Parser) -> Parser {
     b::with_antiquot_accept_lhs(&x0, &x1)
-}
-
-/// `<= v4.34` trampoline for `Lean.Parser.withAntiquotFn` (`isCatAntiquot : Bool`; spec 036 FR4).
-#[allow(dead_code)]
-pub(crate) fn with_antiquot_fn_v434(
-    x0: Obj,
-    x1: Obj,
-    is_cat_antiquot: bool,
-    x3: ParserContext,
-    x4: ParserState,
-) -> ParserState {
-    let behavior = if is_cat_antiquot {
-        OrElseOnAntiquotBehavior::AcceptLhs
-    } else {
-        OrElseOnAntiquotBehavior::TakeLongest
-    };
-    b::with_antiquot_fn(cl(x0), cl(x1), behavior, x3, x4)
 }
 
 /// `Lean.Parser.withAntiquotSpliceAndSuffix`.

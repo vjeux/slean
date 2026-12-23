@@ -9,7 +9,7 @@ pub fn char_to_nat(c: u32) -> lean_obj::Nat {
 
 #[lean_obj::lean_export("Char.isWhitespace", boxed)]
 pub fn char_is_whitespace(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\r' | '\n')
+    slean_base::chars::is_whitespace(c)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

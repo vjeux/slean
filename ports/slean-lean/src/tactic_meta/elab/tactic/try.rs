@@ -31,67 +31,67 @@ use lean_types::lean::meta::try_this::{
 use lean_types::monad::{CoreM, MetaM, TacticM};
 use lean_types::prelude::*;
 
-crate::name! {
-    TRY_RESULT = "Lean.Parser.Tactic.tryResult",
-    FAIL = "Lean.Parser.Tactic.fail",
-    STR_LIT = "str",
-    IMPOSSIBLE = "Lean.Parser.Tactic.impossible",
-    DECIDE = "Lean.Parser.Tactic.decide",
-    INTROS = "Lean.Parser.Tactic.intros",
-    EXACT_Q = "Lean.Parser.Tactic.exact?",
-    ONLY_USER_SUGGESTIONS = "debug.tactic.try.onlyUserSuggestions",
-    BY_TACTIC = "Lean.Parser.Term.byTactic",
-    TERM = "term",
-    CONFIG_ITEM = "Lean.Parser.Tactic.configItem",
-    GRIND_EQ = "Lean.Parser.Attr.grindEq",
-    GRIND_MOD = "Lean.Parser.Attr.grindMod",
-    GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma",
-    GRIND_PARAM = "Lean.Parser.Tactic.grindParam",
-    SIMP_STAR = "Lean.Parser.Tactic.simpStar",
-    TACTIC_RFL = "Lean.Parser.Tactic.tacticRfl",
-    ASSUMPTION = "Lean.Parser.Tactic.assumption",
-    SOLVE_BY_ELIM = "Lean.Parser.Tactic.solveByElim",
-    FUN_INDUCTION = "Lean.Parser.Tactic.funInduction",
-    INDUCTION = "Lean.Parser.Tactic.induction",
-    ELIM_TARGET = "Lean.Parser.Tactic.elimTarget",
-    EXACT = "Lean.Parser.Tactic.exact",
-    EXPOSE_NAMES = "Lean.Parser.Tactic.exposeNames",
-    GROUP = "group",
-    FIRST = "Lean.Parser.Tactic.first",
-    TACTIC_TRY = "Lean.Parser.Tactic.tacticTry_",
-    ATTEMPT_ALL = "Lean.Parser.Tactic.attemptAll",
-    ATTEMPT_ALL_PAR = "Lean.Parser.Tactic.attemptAllPar",
-    FIRST_PAR = "Lean.Parser.Tactic.firstPar",
-    SIMP_ALL = "Lean.Parser.Tactic.simpAll",
-    SIMP_ALL_TRACE = "Lean.Parser.Tactic.simpAllTrace",
-    SIMP_ALL_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpAllTraceArgsRest",
-    DSIMP_ARGS = "Lean.Parser.Tactic.dsimpArgs",
-    SEQ_FOCUS = "Lean.Parser.Tactic.tactic_<;>_",
-    TRY_DEBUG = "try.debug",
-    TRY_DEBUG_CHAIN = "try.debug.chain",
-    TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
-    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented",
-    TACTIC_SEQ_BRACKETED = "Lean.Parser.Tactic.tacticSeqBracketed",
-    CDOT = "Lean.cdot",
-    CDOT_TK = "Lean.cdotTk",
-    PAREN = "Lean.Parser.Tactic.paren",
-    GRIND_TRACE = "Lean.Parser.Tactic.grindTrace",
-    SIMP_TRACE = "Lean.Parser.Tactic.simpTrace",
-    SIMP_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpTraceArgsRest",
-    SIMP_ARGS = "Lean.Parser.Tactic.simpArgs",
-    OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
-    K_TRY_TRACE = "Lean.Parser.Tactic.tryTrace",
-    K_TRY_TRACE_WITH = "Lean.Parser.Tactic.tryTraceWith",
-    TACTIC_SORRY = "Lean.Parser.Tactic.tacticSorry",
-    TACTIC_DONE = "Lean.Parser.Tactic.done",
-    TACTIC_SKIP = "Lean.Parser.Tactic.skip",
-    POS_CONFIG_ITEM = "Lean.Parser.Tactic.posConfigItem",
-    SUGGESTIONS = "suggestions",
-    LOCALS = "locals",
-    SIMP = "Lean.Parser.Tactic.simp",
-    GRIND = "Lean.Parser.Tactic.grind",
-    TACTIC = "tactic",
-    TRY_Q = "try?",
+names! {
+    TRY_RESULT = "Lean.Parser.Tactic.tryResult";
+    FAIL = "Lean.Parser.Tactic.fail";
+    STR_LIT = "str";
+    IMPOSSIBLE = "Lean.Parser.Tactic.impossible";
+    DECIDE = "Lean.Parser.Tactic.decide";
+    INTROS = "Lean.Parser.Tactic.intros";
+    EXACT_Q = "Lean.Parser.Tactic.exact?";
+    ONLY_USER_SUGGESTIONS = "debug.tactic.try.onlyUserSuggestions";
+    BY_TACTIC = "Lean.Parser.Term.byTactic";
+    TERM = "term";
+    CONFIG_ITEM = "Lean.Parser.Tactic.configItem";
+    GRIND_EQ = "Lean.Parser.Attr.grindEq";
+    GRIND_MOD = "Lean.Parser.Attr.grindMod";
+    GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma";
+    GRIND_PARAM = "Lean.Parser.Tactic.grindParam";
+    SIMP_STAR = "Lean.Parser.Tactic.simpStar";
+    TACTIC_RFL = "Lean.Parser.Tactic.tacticRfl";
+    ASSUMPTION = "Lean.Parser.Tactic.assumption";
+    SOLVE_BY_ELIM = "Lean.Parser.Tactic.solveByElim";
+    FUN_INDUCTION = "Lean.Parser.Tactic.funInduction";
+    INDUCTION = "Lean.Parser.Tactic.induction";
+    ELIM_TARGET = "Lean.Parser.Tactic.elimTarget";
+    EXACT = "Lean.Parser.Tactic.exact";
+    EXPOSE_NAMES = "Lean.Parser.Tactic.exposeNames";
+    GROUP = "group";
+    FIRST = "Lean.Parser.Tactic.first";
+    TACTIC_TRY = "Lean.Parser.Tactic.tacticTry_";
+    ATTEMPT_ALL = "Lean.Parser.Tactic.attemptAll";
+    ATTEMPT_ALL_PAR = "Lean.Parser.Tactic.attemptAllPar";
+    FIRST_PAR = "Lean.Parser.Tactic.firstPar";
+    SIMP_ALL = "Lean.Parser.Tactic.simpAll";
+    SIMP_ALL_TRACE = "Lean.Parser.Tactic.simpAllTrace";
+    SIMP_ALL_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpAllTraceArgsRest";
+    DSIMP_ARGS = "Lean.Parser.Tactic.dsimpArgs";
+    SEQ_FOCUS = "Lean.Parser.Tactic.«tactic_<;>_»";
+    TRY_DEBUG = "try.debug";
+    TRY_DEBUG_CHAIN = "try.debug.chain";
+    TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq";
+    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented";
+    TACTIC_SEQ_BRACKETED = "Lean.Parser.Tactic.tacticSeqBracketed";
+    CDOT = "Lean.cdot";
+    CDOT_TK = "Lean.cdotTk";
+    PAREN = "Lean.Parser.Tactic.paren";
+    GRIND_TRACE = "Lean.Parser.Tactic.grindTrace";
+    SIMP_TRACE = "Lean.Parser.Tactic.simpTrace";
+    SIMP_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpTraceArgsRest";
+    SIMP_ARGS = "Lean.Parser.Tactic.simpArgs";
+    OPT_CONFIG = "Lean.Parser.Tactic.optConfig";
+    K_TRY_TRACE = "Lean.Parser.Tactic.tryTrace";
+    K_TRY_TRACE_WITH = "Lean.Parser.Tactic.tryTraceWith";
+    TACTIC_SORRY = "Lean.Parser.Tactic.tacticSorry";
+    TACTIC_DONE = "Lean.Parser.Tactic.done";
+    TACTIC_SKIP = "Lean.Parser.Tactic.skip";
+    POS_CONFIG_ITEM = "Lean.Parser.Tactic.posConfigItem";
+    SUGGESTIONS = "suggestions";
+    LOCALS = "locals";
+    SIMP = "Lean.Parser.Tactic.simp";
+    GRIND = "Lean.Parser.Tactic.grind";
+    TACTIC = "tactic";
+    TRY_Q = "try?";
 }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
@@ -1306,8 +1306,8 @@ pub fn eval_suggest_exact(t: &mut TacticM<'_>) -> TacticResult<TSyntax> {
     t.with_mvar_context_tactic(&g, |t| {
         let tactic = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
             1,
-            |m, args| {
-                let goals = List::<lean_types::lean::expr::MVarId>::from_obj(args[0].clone());
+            |m, mut args| {
+                let goals = List::<lean_types::lean::expr::MVarId>::from_obj(args[0].take());
                 crate::tactic::meta::tactic::library_search::discharger_exports::solve_by_elim(
                     m,
                     List::nil(),
@@ -1871,7 +1871,7 @@ fn eval_suggest_impl_eval(
             t.with_elaborator(decl_name, |t| {
                 use lean_obj::Value as _;
                 let f = lean_obj::closure::Closure::from_obj(value);
-                f.call(
+                f.into_call(
                     t,
                     vec![
                         lean_obj::Value::into_obj(tac.clone()),
@@ -2353,9 +2353,9 @@ fn impossible_by(i: &lean_types::init::prelude::SourceInfo, tac: Syntax) -> Synt
     )
 }
 
-crate::name! {
-    N_TRY_THIS_INFO = "Lean.Meta.Tactic.TryThis.TryThisInfo",
-    N_TACTIC_CAT = "tactic",
+names! {
+    N_TRY_THIS_INFO = "Lean.Meta.Tactic.TryThis.TryThisInfo";
+    N_TACTIC_CAT = "tactic";
 }
 
 /// `expandUserTactic tac goal`: runs a user `try?` tactic on `goal` (in a fresh `TermElabM`, state
@@ -2403,10 +2403,10 @@ fn expand_user_tactic(
                 let mut acc: Vec<TSyntax> = Vec::new();
                 for i in initial_tree_size..PersistentArrayExt::size(&trees) {
                     let tree = PersistentArrayExt::get(&trees, i).expect("in bounds").clone();
-                    let f = Closure::from_fn_with(vec![env.clone().into_obj()], 3, |caps, args| {
+                    let f = Closure::from_fn_with(vec![env.clone().into_obj()], 3, |caps, mut args| {
                         let env = lean_types::lean::environment::LeanEnvironment::cast_ref(&caps[0]);
-                        let mut acc = LArray::<TSyntax>::from_obj(args[2].clone());
-                        let info = lean_types::lean::elab::info_tree::types::Info::from_obj(args[1].clone());
+                        let mut acc = LArray::<TSyntax>::from_obj(args[2].take());
+                        let info = lean_types::lean::elab::info_tree::types::Info::from_obj(args[1].take());
                         if let InfoView::OfCustomInfo { i } = info.view() {
                             if let Some(v) = crate::elab::linter::info_util::dynamic_get(i.value(), N_TRY_THIS_INFO.get()) {
                                 let tti = TryThisInfo::from_obj(v);
@@ -2519,7 +2519,7 @@ fn mk_try_eval_suggest_stx_unsafe(
             };
             let generator = lean_obj::closure::Closure::from_obj(generator);
             let suggestions = generator
-                .call(
+                .into_call(
                     m,
                     vec![
                         lean_obj::Value::into_obj(goal.clone()),
@@ -3073,11 +3073,11 @@ fn eval_try_trace_with(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 /// A `TryTacticM` computation `x` run at `m`.
 fn call_try(
     m: &mut lean_types::monad::TryTacticM<'_>,
-    x: &lean_obj::Obj,
+    x: lean_obj::Obj,
 ) -> TacticResult<lean_obj::Obj> {
     use lean_obj::Value as _;
-    lean_obj::closure::Closure::cast_ref(x)
-        .call(m, vec![])
+    lean_obj::closure::Closure::from_obj(x)
+        .into_call(m, vec![])
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
 
@@ -3617,7 +3617,7 @@ pub mod exports {
     ) -> TacticResult<Obj> {
         crate::tactic_meta::init_ports();
         let ctx = super::with_non_terminal(m.ctx());
-        m.with_ctx(&ctx, |m| super::call_try(m, &x))
+        m.with_ctx(&ctx, |m| super::call_try(m, x))
     }
 
     /// `focus x` (`fun ctx => Tactic.focus (x ctx)`).
@@ -3627,7 +3627,7 @@ pub mod exports {
         let ctx = m.ctx().clone();
         crate::tactic::elab::tactic::basic::focus(m.inner_mut(), |t| {
             let mut m = lean_obj::monad::ReaderLayer::new(&ctx, t.reborrow());
-            super::call_try(&mut m, &x)
+            super::call_try(&mut m, x)
         })
     }
 
@@ -3648,7 +3648,7 @@ pub mod exports {
         let ctx = m.ctx().clone();
         let r = super::observing(m.inner_mut(), |t| {
             let mut m = lean_obj::monad::ReaderLayer::new(&ctx, t.reborrow());
-            super::call_try(&mut m, &x)
+            super::call_try(&mut m, x)
         })?;
         Ok(match r {
             Ok((e, s)) => EResult::ok(e, s),
@@ -3666,7 +3666,7 @@ pub mod exports {
         let ctx = m.ctx().clone();
         super::with_original_heartbeats(m.inner_mut(), &ctx.clone(), |t| {
             let mut m = lean_obj::monad::ReaderLayer::new(&ctx, t.reborrow());
-            super::call_try(&mut m, &x)
+            super::call_try(&mut m, x)
         })
     }
 

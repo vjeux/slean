@@ -66,7 +66,7 @@ pub use run::{check_export_nbe, check_nbe_with_env, check_nbe_with_loader};
 pub use terms::{Query, QueryAnswer, QueryTerms, Stranger};
 
 use hashbrown::HashTable;
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_term::decl::*;
 use slean_term::*;
 use smallvec::SmallVec;
@@ -169,8 +169,6 @@ pub(crate) struct Stats {
     /// Evaluations and misses by term kind (`ExprKind` order).
     pub evals_by_kind: [u64; 16],
     pub misses_by_kind: [u64; 16],
-    /// `Nat` operations computed on big numbers, by operation (`nat_op` order).
-    pub nat_big_ops: [u64; 14],
     pub frames: u64,
     pub trim_builds: u64,
     pub trim_pushes: u64,
@@ -211,9 +209,6 @@ impl Stats {
             *a += b;
         }
         for (a, b) in self.misses_by_kind.iter_mut().zip(&o.misses_by_kind) {
-            *a += b;
-        }
-        for (a, b) in self.nat_big_ops.iter_mut().zip(&o.nat_big_ops) {
             *a += b;
         }
         self.frames += o.frames;
@@ -478,7 +473,7 @@ pub(crate) struct Vk<
     loading: Option<&'a crate::loader::Loading<L>>,
     loaded_consts: FxHashMap<NameId, Option<&'a ConstantInfo>>,
     /// Constants `env` holds whose related constants this session made sure of.
-    related_done: rustc_hash::FxHashSet<NameId>,
+    related_done: slean_base::hash::table::FxHashSet<NameId>,
     /// The declarations [`Worker::check_decoded`] decoded into this session's overlay, by name,
     /// with their order.
     own_consts: FxHashMap<NameId, (&'a ConstantInfo, u32)>,
@@ -543,7 +538,7 @@ pub(crate) struct Vk<
     spine: Vec<V>,
     /// The big natural numbers of the session's values (`Tag::NatBig`: `a` indexes them),
     /// hash-consed by value.
-    big_nats: Vec<num_bigint::BigUint>,
+    big_nats: Vec<Natural>,
     /// The bytes of `big_nats`' digits (spec 014 FR28: a CFSG check's workers held 40 GiB of them,
     /// against 24 GiB of values, gruszka-verify).
     big_bytes: usize,
@@ -705,8 +700,8 @@ struct WellKnown {
     string: V,
     bool_true: V,
     bool_false: V,
-    /// A placeholder for arguments nothing reads.
-    dummy: V,
+    /// What stands for a variable that no term reads ([`Tag::Unread`]).
+    unread: V,
     sort0: V,
     sort1: V,
 }
@@ -1058,7 +1053,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 string: V::NONE,
                 bool_true: V::NONE,
                 bool_false: V::NONE,
-                dummy: V::NONE,
+                unread: V::NONE,
                 sort0: V::NONE,
                 sort1: V::NONE,
             },
@@ -1260,9 +1255,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.w.string = self.mk_const(n.string, LevelsId::EMPTY);
         self.w.bool_true = self.mk_const(n.bool_true, LevelsId::EMPTY);
         self.w.bool_false = self.mk_const(n.bool_false, LevelsId::EMPTY);
-        // A placeholder no declaration can be: the anonymous name, which the checkers refuse to
-        // declare, never resolves, never reduces and is defeq only to itself (spec 014 FR20).
-        self.w.dummy = self.mk_const(NameId::ANONYMOUS, LevelsId::EMPTY);
+        self.w.unread = self.intern(Node::new(Tag::Unread, false, 0, 0, 0, 0));
         self.w.sort0 = self.mk_sort(LevelId::ZERO);
         let one = self.st.mk_succ(LevelId::ZERO);
         self.w.sort1 = self.mk_sort(one);
@@ -1808,12 +1801,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// [`Vk::decl`] of a constant the environment does not hold: the one this session loaded
     /// ([`Vk::ensure_const`]). A name never asked for is a lookup the loader did not answer.
-    /// `NameId::ANONYMOUS` is the checker's own dummy placeholder (spec 014 FR20) and never
-    /// resolves, so looking it up must not mark the check as having missed a loadable constant.
     fn loaded_decl(&self, n: NameId) -> Option<&'a ConstantInfo> {
-        if n == NameId::ANONYMOUS {
-            return None;
-        }
         match self.loaded_consts.get(&n) {
             Some(c) => *c,
             None => {
@@ -1913,12 +1901,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     ) -> R<()> {
         self.clear_own();
         for (k, d) in decls.iter().enumerate().skip(1) {
-            for c in crate::loader::constants_of(d) {
+            for c in d.constants() {
                 let n = c.name();
-                // The anonymous name never resolves (spec 014 FR20, [`crate::Env::add`]).
-                if n == NameId::ANONYMOUS {
-                    continue;
-                }
                 let held = self.env.get(n).is_some()
                     || match loading.loader().load(n, &mut self.st) {
                         Ok(c) => c.is_some(),
@@ -1956,7 +1940,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         };
         if let Some(c) = held {
             self.related_done.insert(n);
-            for m in crate::loader::related(c) {
+            for &m in c.related() {
                 self.ensure_const(m)?;
             }
             return Ok(());
@@ -1970,12 +1954,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[cold]
     #[inline(never)]
     fn load_const(&mut self, n: NameId) -> R<()> {
-        let loading = match self.loading {
-            // The anonymous name never resolves (spec 014 FR20, [`crate::Env::add`]).
-            Some(l) if n != NameId::ANONYMOUS => Some(l),
-            _ => None,
-        };
-        let Some(loading) = loading else {
+        let Some(loading) = self.loading else {
             self.loaded_consts.insert(n, None);
             return Ok(());
         };
@@ -1992,21 +1971,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let Some(c) = c else {
             return Ok(());
         };
-        let mut terms: SmallVec<[ExprId; 4]> = SmallVec::new();
-        terms.push(c.cval().ty);
-        match c {
-            ConstantInfo::Defn(d) => terms.push(d.value),
-            ConstantInfo::Thm(t) => terms.push(t.value),
-            ConstantInfo::Opaque(o) => terms.push(o.value),
-            ConstantInfo::Rec(r) => terms.extend(r.rules.iter().map(|x| x.rhs)),
-            _ => {}
-        }
-        for e in terms {
+        for e in c.exprs() {
             if e != ExprId::NONE && self.st.expr(e).loose_bvar_range() == u32::MAX {
                 return decline(crate::TOO_DEEP);
             }
         }
-        for m in crate::loader::related(c) {
+        for &m in c.related() {
             self.ensure_const(m)?;
         }
         Ok(())
@@ -2090,20 +2060,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.intern(Node::new(Tag::Nat, false, v as u32, (v >> 32) as u32, 0, 0))
     }
 
-    fn mk_nat(&mut self, v: &num_bigint::BigUint) -> V {
-        let mut digits = v.iter_u64_digits();
-        if digits.len() <= 1 {
-            return self.mk_nat_small(digits.next().unwrap_or(0));
-        }
-        let id = self.intern_big(v, |v| v.clone());
-        self.intern(Node::new(Tag::NatBig, false, id, 0, 0, 0))
-    }
-
-    /// [`Vk::mk_nat`] of an owned number (no copy of a big one).
-    fn mk_nat_owned(&mut self, v: num_bigint::BigUint) -> V {
-        let mut digits = v.iter_u64_digits();
-        if digits.len() <= 1 {
-            return self.mk_nat_small(digits.next().unwrap_or(0));
+    fn mk_nat(&mut self, v: Natural) -> V {
+        if let Some(v) = v.to_u64() {
+            return self.mk_nat_small(v);
         }
         let h = Self::big_hash(&v);
         let id = match self.find_big(&v, h) {
@@ -2114,10 +2073,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// The hash of a big number's digits.
-    fn big_hash(v: &num_bigint::BigUint) -> u64 {
+    fn big_hash(v: &Natural) -> u64 {
         const K: u64 = 0xf135_7aea_2e62_a9c5;
         let mut x = 0x2545_f491_4f6c_dd1du64;
-        for d in v.iter_u64_digits() {
+        for d in v.limbs() {
             x = (x.rotate_left(26) ^ d).wrapping_mul(K);
         }
         x
@@ -2126,7 +2085,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The index of `v` (of hash `h`, [`Vk::big_hash`]) in the session's big numbers, if it is
     /// there.
     #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
-    fn find_big(&self, v: &num_bigint::BigUint, h: u64) -> Option<u32> {
+    fn find_big(&self, v: &Natural, h: u64) -> Option<u32> {
         let nats = &self.big_nats;
         self.big_index.find(h, |&i| nats[i as usize] == *v).copied()
     }
@@ -2135,9 +2094,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// so neither this nor the index's growth hashes a number of thousands of digits again
     /// (5 G instructions of the arena's perf/gf3-matrix-product, 609,961-bit numbers).
     #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
-    fn push_big(&mut self, v: num_bigint::BigUint, h: u64) -> u32 {
+    fn push_big(&mut self, v: Natural, h: u64) -> u32 {
         let i = self.number_of(self.big_nats.len());
-        self.big_bytes += (v.bits() as usize).div_ceil(8) + 16;
+        self.big_bytes += v.bits().div_ceil(8) + 16;
         self.big_nats.push(v);
         self.big_hashes.push(h);
         let hashes = &self.big_hashes;
@@ -2145,26 +2104,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         i
     }
 
-    /// The index of `v` in the session's big numbers, added (made by `make`) if new.
-    fn intern_big(
-        &mut self,
-        v: &num_bigint::BigUint,
-        make: impl FnOnce(&num_bigint::BigUint) -> num_bigint::BigUint,
-    ) -> u32 {
-        let h = Self::big_hash(v);
-        match self.find_big(v, h) {
-            Some(i) => i,
-            None => {
-                let owned = make(v);
-                self.push_big(owned, h)
-            }
-        }
-    }
-
     /// The value of a `Tag::NatBig` value.
     #[inline]
     #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
-    fn big(&self, i: u32) -> &num_bigint::BigUint {
+    fn big(&self, i: u32) -> &Natural {
         &self.big_nats[i as usize]
     }
 
@@ -2721,7 +2664,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let rank = below + (word & ((1u64 << b) - 1)).count_ones();
                 self.frame_vals[(n.head.0 + rank) as usize]
             }
-            _ => self.w.dummy,
+            _ => self.w.unread,
         }
     }
 
@@ -2992,7 +2935,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // `frame_hash` as they are pushed: the run's, then those of the frames under it.
         let start = self.frame_vals.len();
         let mut h = FrameHasher::new(k);
-        let dummy = self.w.dummy;
+        let unread = self.w.unread;
         let (mut i, mut e) = (0, env);
         if !n0.frame {
             for j in 0..u32::from(n0.depth).min(k) {
@@ -3001,7 +2944,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 } else {
                     n0.run[j as usize - 1]
                 };
-                let x = if mask >> j & 1 == 1 { v } else { dummy };
+                let x = if mask >> j & 1 == 1 { v } else { unread };
                 h.add(x);
                 self.frame_vals.push(x);
             }
@@ -3013,7 +2956,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let own = if f.sparse { f.len } else { f.own() }.min(k - i);
             for j in 0..own {
                 let x = if mask >> (i + j) & 1 == 0 {
-                    dummy
+                    unread
                 } else if f.sparse {
                     self.sparse_get(&f, j)
                 } else {
@@ -3371,6 +3314,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Tag::Lam | Tag::Expansion => "(fun …)".into(),
             Tag::Let | Tag::LetTyped => "(let …)".into(),
             Tag::Const => self.name_str(NameId(n.a)),
+            Tag::Unread => "_".into(),
             Tag::FVar => format!("x{}", n.a),
             Tag::Proj => format!("{}.{}", self.pp(V::of_field(n.c), depth - 1), n.b + 1),
             Tag::MData => format!("[{}]", self.pp(V::of_field(n.c), depth)),
@@ -3483,7 +3427,7 @@ mod buffers_tests {
         }
         assert!(
             w.decl(NameId::ANONYMOUS).is_none(),
-            "the placeholder never resolves"
+            "no constant of these has the anonymous name"
         );
     }
 
@@ -3558,7 +3502,7 @@ mod buffers_tests {
         let e = w.push_all(EnvId::EMPTY, &vals[..300]).expect("room");
         let sparse = w.trim_node(e, far, &w.ex(far)).expect("room");
         assert!(w.envs[sparse.0 as usize].sparse);
-        let mut held = vec![w.w.dummy; 300];
+        let mut held = vec![w.w.unread; 300];
         (held[0], held[299]) = (vals[0], vals[299]);
         for (base, below) in [(EnvId::EMPTY, Vec::new()), (sparse, held)] {
             let before = w.frame_vals.len();
@@ -3610,6 +3554,41 @@ mod buffers_tests {
                 }
             }
         }
+    }
+
+    /// spec 014 FR20: where the checker said that no term reads a variable, a term that reads it is refused, whether
+    /// it is the variable or holds it; a term that reads the next one isn't.
+    #[test]
+    fn a_term_that_reads_what_no_term_reads_is_refused() {
+        let store = slean_term::Store::new();
+        let mut b = store.builder();
+        let (v0, v1) = (b.mk_bvar(0), b.mk_bvar(1));
+        let (app0, app1) = (b.mk_app(v1, v0), b.mk_app(v1, v1));
+        let (x, sort) = (
+            b.mk_name_str(NameId::ANONYMOUS, "x"),
+            b.mk_sort(LevelId::ZERO),
+        );
+        let v2 = b.mk_bvar(2);
+        let under = |b: &mut slean_term::Builder<'_>, t| b.mk_lam(x, sort, t, BinderInfo::Default);
+        let (lam0, lam1) = (under(&mut b, v1), under(&mut b, v2));
+        drop(b);
+        let store = store.freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let (n, unread) = (w.mk_nat_small(3), w.w.unread);
+        let below = w.push(EnvId::EMPTY, n).expect("room");
+        let e = w.push(below, unread).expect("room");
+        assert_eq!(w.eval(v1, e, Sub::ID).expect("a value"), n);
+        assert!(w.eval(app1, e, Sub::ID).is_ok());
+        for t in [v0, app0] {
+            let why = w.eval(t, e, Sub::ID).unwrap_err();
+            assert!(why.msg.contains("no term reads"), "{}", why.msg);
+        }
+        // A closure isn't evaluated before it's compared: by its key, two that lost different values would be one term.
+        let (c0, c1) = (w.eval(lam0, e, Sub::ID), w.eval(lam1, e, Sub::ID));
+        assert!(w.key(c1.expect("a closure")).is_ok());
+        let why = w.key(c0.expect("a closure")).unwrap_err();
+        assert!(why.msg.contains("no term reads"), "{}", why.msg);
     }
 
     /// spec 014 FR88: the forms of a stuck application that takes one argument after another share
@@ -3687,7 +3666,7 @@ mod buffers_tests {
             let want = if [0, 3, 64, 69].contains(&i) {
                 w.env_get(e, i).expect("a slot")
             } else {
-                w.w.dummy
+                w.w.unread
             };
             assert_eq!(w.env_get(t, i).expect("a slot"), want, "slot {i}");
             let (v, next) = w.env_next(c).expect("a slot");
@@ -3707,14 +3686,14 @@ mod buffers_tests {
         let store = slean_term::Store::new().freeze();
         let env = crate::build_env(&store, &[]).expect("an empty environment");
         let mut w: Vk<'_> = Vk::new(&store, &env);
-        // Past the session's 7 well-known constants.
+        // Past the session's 6 well-known constants.
         for i in 0..10 {
             let n = w.mk_nat_small(i);
             let f = w.w.nat_succ;
             w.mk_app(f, n);
         }
         let kinds = w.value_kinds(3);
-        assert_eq!(kinds, "Nat.succ 1 10, Nat 10, Const 7");
+        assert_eq!(kinds, "Nat.succ 1 10, Nat 10, Const 6");
     }
 
     /// spec 014 FR82, FR24: the environment of a closure that reads a variable past the ranges a node
@@ -3733,7 +3712,7 @@ mod buffers_tests {
         let env = crate::build_env(&store, &[]).expect("an empty environment");
         let mut w: Vk<'_> = Vk::new(&store, &env);
         let [first, last, a, b] = [w.w.nat, w.w.nat_zero, w.w.nat_succ, w.w.string];
-        let mut vals = vec![w.w.dummy; N as usize];
+        let mut vals = vec![w.w.unread; N as usize];
         (vals[0], vals[N as usize - 1]) = (first, last);
         let e =
             (w.push_all(EnvId::EMPTY, &vals.into_iter().rev().collect::<Vec<V>>())).expect("room");
@@ -3840,9 +3819,9 @@ mod buffers_tests {
         // Big numbers, free variables, and sets of variables.
         let (mut w, _) = worker(&|w| w.vals.len() + 5);
         for i in 0..w.most {
-            assert_eq!(w.push_big(num_bigint::BigUint::from(i), u64::from(i)), i);
+            assert_eq!(w.push_big(Natural::from(i), u64::from(i)), i);
         }
-        assert!(ends(|| w.push_big(num_bigint::BigUint::from(1u8), 1)));
+        assert!(ends(|| w.push_big(Natural::ONE, 1)));
         w.lctx.fill(w.most);
         assert!(ends(|| w.open_local(V::NONE, V::NONE)));
         w.wide_sets.resize(w.most as usize, Box::new([]));
@@ -3904,8 +3883,8 @@ mod buffers_tests {
         let mut w: Vk<'_> = Vk::new(&store, &env);
         let before = w.held_bytes()[0];
         // A number of 8 Mbit: 1 MiB of digits.
-        let big = num_bigint::BigUint::from(1u8) << (8u32 << 20);
-        w.mk_nat(&big);
+        let big = &Natural::ONE << (8 << 20);
+        w.mk_nat(big);
         assert!(
             w.held_bytes()[0] >= before + (1 << 20),
             "its digits are counted"
@@ -4047,6 +4026,7 @@ fn tag_name(t: u8) -> &'static str {
         "Let",
         "LetTyped",
         "MData",
+        "Unread",
     ];
     NAMES.get(usize::from(t)).copied().unwrap_or("?")
 }

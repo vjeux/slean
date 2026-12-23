@@ -7,6 +7,7 @@ use lean_types::lean::data::position::PositionApi;
 use lean_types::lean::elab::guard_msgs::{MessageOrdering, WhitespaceMode};
 use lean_types::lean::message::{BaseMessage, BaseMessageApi, MessageData, MessageSeverity};
 use lean_types::{List, ListApi, Option as LOption, OptionApi};
+use slean_base::chars::is_whitespace;
 
 /// `messageToString msg reportPos?`: `severity: text`, prefixed by the range relative to line
 /// `reportPos?` when given, ending in a newline.
@@ -77,11 +78,6 @@ pub fn reveal_trailing_whitespace(s: LString) -> LString {
 #[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.removeTrailingWhitespaceMarker")]
 pub fn remove_trailing_whitespace_marker(s: LString) -> LString {
     LString::new(&s.as_str().replace("⏎\n", "\n"))
-}
-
-/// `Char.isWhitespace`.
-fn is_whitespace(c: char) -> bool {
-    c == ' ' || c == '\t' || c == '\r' || c == '\n'
 }
 
 /// `WhitespaceMode.apply mode s`: exact, newlines as spaces, or whitespace runs collapsed.
@@ -404,10 +400,9 @@ pub fn run_and_collect_messages(
     Ok(msgs)
 }
 
-/// `String.trimAscii`, copied: `s` without leading and trailing `Char.isWhitespace` characters.
+/// `s.trimAscii.copy`.
 fn trim_ascii(s: &str) -> String {
-    s.trim_matches(|c| c == ' ' || c == '\t' || c == '\r' || c == '\n')
-        .to_string()
+    slean_base::chars::trim_ascii(s).to_string()
 }
 
 /// Whether the messages `res` match the docstring `expected` (both whitespace-normalized): equal,
@@ -852,5 +847,5 @@ pub mod lean_consts {
         let v492_x_5 = s("Lean");
         f_l_lean_name_mkstr5(v492_x_5.clone(), v492_x_4.clone(), v492_x_3.clone(), v492_x_2.clone(), v492_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.instImpl._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8", module = "Lean.Elab.GuardMsgs")] pub c_lean_elab_tactic_guardmsgs_instimpl_lean_elab_guardmsgs_1707083452_hygctx_hyg_8 "Lean.Elab.Tactic.GuardMsgs.instImpl._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Elab.Tactic.GuardMsgs.GuardMsgFailure")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.instImpl._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8", module = "Lean.Elab.GuardMsgs")] pub c_lean_elab_tactic_guardmsgs_instimpl_lean_elab_guardmsgs_1707083452_hygctx_hyg_8 "Lean.Elab.Tactic.GuardMsgs.instImpl._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8" = { lean_obj::Value::into_obj(lean_name!("Lean.Elab.Tactic.GuardMsgs.GuardMsgFailure")) } }
 }

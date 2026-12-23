@@ -144,14 +144,15 @@ pub fn log_code_quality_entry(
     };
     use lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntryApi as _;
     let entry = CodeQualityLogEntry::mk(lean_types::Option::none(), e);
-    let f = lean_obj::closure::Closure::from_fn_with(vec![entry.into_obj()], 1, |caps, args| {
-        let env = LeanEnvironment::from_obj(args[0].clone());
-        let ext =
-            PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(CODE_QUALITY_LOG_EXT.get()).clone();
-        let mode = ext.to_env_extension().async_mode().clone();
-        crate::env::environment::add_entry(ext, env, caps[0].clone(), &mode, Name::anonymous())
-            .into_obj()
-    });
+    let f =
+        lean_obj::closure::Closure::from_fn_with(vec![entry.into_obj()], 1, |caps, mut args| {
+            let env = LeanEnvironment::from_obj(args[0].take());
+            let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(CODE_QUALITY_LOG_EXT.get())
+                .clone();
+            let mode = ext.to_env_extension().async_mode().clone();
+            crate::env::environment::add_entry(ext, env, caps[0].take(), &mode, Name::anonymous())
+                .into_obj()
+        });
     lean_obj::closure::Closure::cast_ref(inst.modify_env()).apply1(f.into_obj())
 }
 
@@ -292,7 +293,7 @@ pub fn inst_monad_file_map_reader_t_file_map_base_io() -> Obj {
     Closure::from_fn(1, |mut args| {
         let r = args.pop().expect("one argument");
         // The reader's value travels as the closure's Lean capture (no Rust state).
-        Closure::from_fn_with(vec![r], 1, |caps, _| est_out(Ok(caps[0].clone()))).into_obj()
+        Closure::from_fn_with(vec![r], 1, |caps, _| est_out(Ok(caps[0].take()))).into_obj()
     })
     .into_obj()
 }

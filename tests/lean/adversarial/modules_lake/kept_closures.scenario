@@ -59,6 +59,7 @@ initialize fnExt : PersistentEnvExtension Name (Name × (Nat → Nat)) (List Nam
     addEntryFn := fun (ns, fs) (n, f) => (n :: ns, f :: fs)
     exportEntriesFn := fun (ns, _) => ns.toArray
   }
+--! alone Adv/Ext.lean
 --! file Adv/Helper.lean
 import Adv.Ext
 open Lean
@@ -84,6 +85,7 @@ unsafe def asked : CoreM (List (List Nat)) := do
   for kept in [false, true] do
     all := all ++ [says f (← others kept), says f (← IO.ofExcept (← IO.asTask (others kept)).get)]
   return all
+--! alone Adv/Asked.lean
 --! file Asks1.lean
 import Adv.Helper
 import Adv.Asked
@@ -108,11 +110,8 @@ def Adv.first := 1
 import Lean
 import Adv.Which
 def Adv.second := 2
---! file Adv/Tasks.lean
+--! file Adv/Others.lean
 import Lean
-import Adv.Which
-import Adv.First
-import Adv.Second
 open Lean
 unsafe def Adv.others (leak : Bool) : IO Environment := do
   initSearchPath (← findSysroot)
@@ -123,16 +122,24 @@ unsafe def Adv.tasks (leak : Bool) : IO Unit := do
     let t ← IO.asTask (Adv.others leak)
     let env ← IO.ofExcept t.get
     unless env.contains `Adv.expandWhich && i < 4 do throw (IO.userError "not there")
-def Adv.its : Nat := 1
-#eval Adv.tasks false
-example : which = Adv.its := rfl
-#eval Adv.tasks true
-example : which = Adv.its := rfl
 unsafe def Adv.inOther : IO Unit := do
   let env ← Adv.others true
   let ctx := Parser.mkInputContext "example : which = 2 := rfl\nexample : which = 1 := rfl" "Other"
   let s ← Elab.IO.processCommands ctx {} (Elab.Command.mkState env)
   for m in s.commandState.messages.toList do IO.print (← m.toString)
+--! alone Adv/Others.lean
+--! file Adv/Tasks.lean
+import Lean
+import Adv.Which
+import Adv.First
+import Adv.Second
+import Adv.Others
+open Lean
+def Adv.its : Nat := 1
+#eval Adv.tasks false
+example : which = Adv.its := rfl
+#eval Adv.tasks true
+example : which = Adv.its := rfl
 #eval Adv.inOther
 example : which = Adv.its := rfl
 --! probe

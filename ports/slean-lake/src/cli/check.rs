@@ -12,7 +12,6 @@
 
 #![forbid(unsafe_code)]
 
-use crate::util::elog::trim_ascii;
 use crate::util::proc::spawn_args;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::containers::{OptionApi, ProdApi};
@@ -20,6 +19,8 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io::{OutputApi, SpawnArgs, SpawnArgsApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
 use lean_types::{Option as LOption, Prod};
+use slean_base::chars::trim_ascii;
+use slean_base::layout::LAKE_DIR;
 
 lean_obj::global! {
     pub static INST_TO_STRING_STRING: lean_types::init::data::to_string::basic::ToString<LString> = "l_instToStringString";
@@ -374,7 +375,7 @@ fn join(p: &FilePath, sub: &str) -> FilePath {
 
 /// `.lake` under the project directory, created when missing.
 fn ensure_dot_lake(ctx: &Obj) -> Result<FilePath, IoError> {
-    let dot_lake = join(&project_dir(ctx), ".lake");
+    let dot_lake = join(&project_dir(ctx), LAKE_DIR);
     if !slean_init::system::init::system::io::path_exists(&dot_lake) {
         lean_types::externs::init::system::io::create_dir(&dot_lake)?;
     }
@@ -548,13 +549,6 @@ fn name_str(n: &Name) -> String {
 fn names_str(ns: &LArray<Name>) -> String {
     let v: Vec<String> = ns.iter().map(name_str).collect();
     format!("#[{}]", v.join(", "))
-}
-
-/// `"A.b".toName`-style literals: a name from its dotted components.
-fn name_lit(s: &str) -> Name {
-    use lean_types::init::prelude::NameApi;
-    s.split('.')
-        .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c)))
 }
 
 fn string_to_name(s: &LString) -> Name {
@@ -810,7 +804,7 @@ fn safe_check_export<T>(
             &["PATH", "HOME", "LEAN_ABORT_ON_PANIC"],
             &[("LEAN_ABORT_ON_PANIC", "1"), ("LAKE_CHECK_EXPORT", "1")],
             vec![project_dir.clone(), lean_prefix(ctx), lake_home(ctx)],
-            vec![join(&project_dir, ".lake")],
+            vec![join(&project_dir, LAKE_DIR)],
             forbidden_paths(),
             false,
         );
@@ -848,7 +842,7 @@ fn run_exporter<T>(
             ],
             vec![
                 project_dir.clone(),
-                join(&project_dir, ".lake"),
+                join(&project_dir, LAKE_DIR),
                 lean_prefix(ctx),
                 exporter.clone(),
             ],
@@ -1103,34 +1097,34 @@ pub fn run_kernels(export_path: FilePath, ctx: &Obj) -> Result<(), IoError> {
 pub fn primitive_targets(_ctx: &Obj) -> Result<LArray<Name>, IoError> {
     Ok(LArray::from_vec(
         [
-            "Nat.add",
-            "Nat.sub",
-            "Nat.mul",
-            "Nat.pow",
-            "Nat.gcd",
-            "Nat.div",
-            "Nat.mod",
-            "Nat.beq",
-            "Nat.ble",
-            "Nat.land",
-            "Nat.lor",
-            "Nat.xor",
-            "Nat.shiftLeft",
-            "Nat.shiftRight",
-            "String.ofList",
-            "Char.ofNat",
-            "List",
-            "eagerReduce",
-            "Nat",
-            "String",
-            "String.mk",
-            "Char",
-            "optParam",
-            "autoParam",
-            "semiOutParam",
-            "outParam",
+            name!("Nat.add"),
+            name!("Nat.sub"),
+            name!("Nat.mul"),
+            name!("Nat.pow"),
+            name!("Nat.gcd"),
+            name!("Nat.div"),
+            name!("Nat.mod"),
+            name!("Nat.beq"),
+            name!("Nat.ble"),
+            name!("Nat.land"),
+            name!("Nat.lor"),
+            name!("Nat.xor"),
+            name!("Nat.shiftLeft"),
+            name!("Nat.shiftRight"),
+            name!("String.ofList"),
+            name!("Char.ofNat"),
+            name!("List"),
+            name!("eagerReduce"),
+            name!("Nat"),
+            name!("String"),
+            name!("String.mk"),
+            name!("Char"),
+            name!("optParam"),
+            name!("autoParam"),
+            name!("semiOutParam"),
+            name!("outParam"),
         ]
-        .map(name_lit)
+        .map(slean_lean::data::names::of)
         .to_vec(),
     ))
 }
@@ -1139,10 +1133,16 @@ pub fn primitive_targets(_ctx: &Obj) -> Result<LArray<Name>, IoError> {
 #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.builtinTargets", io, boxed)]
 pub fn builtin_targets(ctx: &Obj) -> Result<LArray<Name>, IoError> {
     let legal = names(ctx, ctx_field::LEGAL_AXIOMS);
-    let sound = name_lit("Quot.sound");
+    let sound = lean_name!("Quot.sound");
     let mut additional = Vec::new();
     if legal.iter().any(|n| *n == sound) {
-        additional.extend(["Quot", "Quot.mk", "Quot.lift", "Quot.ind"].map(name_lit));
+        let quot = [
+            name!("Quot"),
+            name!("Quot.mk"),
+            name!("Quot.lift"),
+            name!("Quot.ind"),
+        ];
+        additional.extend(quot.map(slean_lean::data::names::of));
     }
     Ok(LArray::from_vec(additional))
 }
@@ -1527,9 +1527,13 @@ pub fn resolve_external_kernels(cfg: Obj) -> Result<Obj, IoError> {
 )]
 pub fn standard_axioms() -> LArray<Name> {
     LArray::from_vec(
-        ["propext", "Classical.choice", "Quot.sound"]
-            .map(name_lit)
-            .to_vec(),
+        [
+            name!("propext"),
+            name!("Classical.choice"),
+            name!("Quot.sound"),
+        ]
+        .map(slean_lean::data::names::of)
+        .to_vec(),
     )
 }
 

@@ -16,7 +16,7 @@
 //! position); other parameters are not stored and do not appear.
 
 use crate::abi::types::{Field, Inductive, RustTy, Scalar, TypeDb, rust_ident, snake};
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_term::{ExprId, ExprView, Terms};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -327,8 +327,7 @@ impl TypeDb {
         let computed_syms: Vec<String> = all[..ncomputed]
             .iter()
             .map(|(n, _)| {
-                slean_ir::name::Name::from_dotted(&format!("{type_name}.{n}._override"))
-                    .mangle("l_")
+                slean_ir::name::Name::printed(&format!("{type_name}.{n}._override")).mangle("l_")
             })
             .collect();
         let computed: Vec<(String, Field)> = all[..ncomputed]
@@ -390,7 +389,7 @@ impl TypeDb {
             fields,
             computed,
             override_sym: is_impl.then(|| {
-                slean_ir::name::Name::from_dotted(&format!("{logical_name}._override")).mangle("l_")
+                slean_ir::name::Name::printed(&format!("{logical_name}._override")).mangle("l_")
             }),
             computed_syms,
         }

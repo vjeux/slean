@@ -11,8 +11,10 @@
 //! `{ m_rc: i32 (0 in a region), m_cs_sz: u16, m_other: u8, m_tag: u8 }`.
 
 use crate::error::{Error, Result, corrupt};
-use crate::header::{HEADER_SIZE, Header};
+use crate::header::{Header, Wrong};
 use memmap2::Mmap;
+use slean_base::names::{self, NameLit};
+use slean_base::number::{Integer, Natural};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -107,33 +109,17 @@ impl Part {
     }
 
     fn new(path: PathBuf, bytes: Bytes) -> Result<Part> {
-        let header = Header::parse(&bytes, &path)?;
+        let refused = |wrong| Error::Header(path.clone(), wrong);
+        let header = Header::parse(&bytes).map_err(refused)?;
+        // (only the reader that was given the packs can say what such a part means)
+        if header.pack_refs() {
+            return Err(refused(Wrong::AnotherLean));
+        }
         let bad = |msg: &str| Error::In(path.clone(), Box::new(corrupt(msg)));
-        let (data_start, data_end, closure_offsets) = if header.version == 2 {
-            (HEADER_SIZE, bytes.len(), Vec::new())
-        } else {
-            let size = read_u64(&bytes, HEADER_SIZE).ok_or_else(|| bad("missing data size"))?;
-            let start = HEADER_SIZE + 8;
-            let end = usize::try_from(size)
-                .ok()
-                .and_then(|s| start.checked_add(s))
-                .filter(|&e| e <= bytes.len())
-                .ok_or_else(|| bad("data size exceeds the file"))?;
-            let n = read_u32(&bytes, end).ok_or_else(|| bad("missing closure table"))?;
-            // As many entries as the file holds at most, before any room is made for them
-            // (perf-sat's fuzzing: up to 34 GB asked for).
-            if n as usize > (bytes.len() - end - 4) / 8 {
-                return Err(bad("a closure table longer than its file"));
-            }
-            let mut offs = Vec::with_capacity(n as usize);
-            for i in 0..n as usize {
-                offs.push(
-                    read_u64(&bytes, end + 4 + 8 * i)
-                        .ok_or_else(|| bad("truncated closure table"))?,
-                );
-            }
-            (start, end, offs)
-        };
+        let sections = header.sections(&bytes, None).map_err(bad)?;
+        let (data_start, data_end) = (sections.data.start, sections.data.end);
+        let offsets = bytes[sections.closures].as_chunks().0.iter();
+        let closure_offsets = offsets.map(|o| u64::from_le_bytes(*o)).collect();
         if data_end < data_start + 8 || data_end % 8 != 0 {
             return Err(bad("data section is not a whole number of words"));
         }
@@ -229,8 +215,9 @@ impl Image {
             .module_is_module(img.root())
             .map_err(|e| e.in_file(olean))?;
         if is_module {
-            img.push(Part::open(&add_extension(olean, "server"))?)?;
-            img.push(Part::open(&add_extension(olean, "private"))?)?;
+            for part in &slean_base::part::Part::DATA[1..] {
+                img.push(Part::open(&part.beside(olean))?)?;
+            }
         }
         Ok(img)
     }
@@ -312,7 +299,7 @@ impl Image {
             .ok_or_else(|| corrupt(format!("pointer {p:?} is outside its chain")))?;
         let end = part.data_end;
         let b = &part.bytes[off..end];
-        let size = crate::layout::layout(b, part.header.gmp())
+        let size = crate::layout::layout(b)
             .map_err(|e| corrupt(format!("malformed object at {p:?}: {e}")))?
             .size;
         if size > b.len() {
@@ -323,7 +310,6 @@ impl Image {
         Ok(Obj {
             ptr: p,
             b: &b[..size],
-            gmp: part.header.gmp(),
         })
     }
 
@@ -361,34 +347,32 @@ impl Image {
     }
 
     /// A `Nat`: a boxed scalar or a bignum.
-    pub fn nat(&self, p: Ptr) -> Result<Nat> {
+    pub fn nat(&self, p: Ptr) -> Result<Natural> {
         if let Some(n) = p.unbox() {
-            return Ok(Nat::Small(n));
+            return Ok(Natural::from(n));
         }
         let o = self.obj_tagged(p, TAG_MPZ, "a Nat")?;
         let (neg, limbs) = o.mpz_limbs()?;
         if neg {
             return Err(corrupt(format!("negative Nat at {p:?}")));
         }
-        Ok(Nat::from_limbs(&limbs))
+        Ok(Natural::from_limbs(limbs))
     }
 
     /// A `Nat` that must fit in a `u64`.
     pub fn small_nat(&self, p: Ptr) -> Result<u64> {
-        match self.nat(p)? {
-            Nat::Small(n) => Ok(n),
-            Nat::Big(_) => Err(corrupt(format!("Nat at {p:?} does not fit in 64 bits"))),
-        }
+        let n = self.nat(p)?.to_u64();
+        n.ok_or_else(|| corrupt(format!("Nat at {p:?} does not fit in 64 bits")))
     }
 
     /// An `Int`: a boxed 32-bit scalar or a bignum (`lean_scalar_to_int`).
-    pub fn int(&self, p: Ptr) -> Result<Int> {
+    pub fn int(&self, p: Ptr) -> Result<Integer> {
         if p.is_scalar() {
-            return Ok(Int::Small(((p.0 >> 1) as u32) as i32 as i64));
+            return Ok(Integer::from(((p.0 >> 1) as u32) as i32 as i64));
         }
         let o = self.obj_tagged(p, TAG_MPZ, "an Int")?;
         let (neg, limbs) = o.mpz_limbs()?;
-        Ok(Int::from_sign_limbs(neg, &limbs))
+        Ok(Integer::new(neg, Natural::from_limbs(limbs)))
     }
 
     /// The elements of an `Array`.
@@ -435,7 +419,7 @@ impl Image {
             }
             match o.tag() {
                 1 => out.push(NameComponent::Str(self.str(o.field(1)?)?)),
-                2 => out.push(NameComponent::Num(self.small_nat(o.field(1)?)?)),
+                2 => out.push(NameComponent::Num(self.nat(o.field(1)?)?)),
                 t => return Err(corrupt(format!("expected a Name at {p:?}, found tag {t}"))),
             }
             let next = o.field(0)?;
@@ -463,23 +447,11 @@ impl Image {
         Ok(s)
     }
 
-    /// Whether the `Name` at `p` is the dotted name `dotted` (components without dots).
-    pub fn name_is(&self, p: Ptr, dotted: &str) -> Result<bool> {
+    /// Whether the `Name` at `p` is `want`.
+    pub fn name_is(&self, p: Ptr, want: NameLit) -> Result<bool> {
         let comps = self.name_components(p)?;
-        let mut want = dotted.split('.');
-        for c in &comps {
-            let Some(w) = want.next() else {
-                return Ok(false);
-            };
-            let ok = match c {
-                NameComponent::Str(x) => *x == w,
-                NameComponent::Num(n) => w.parse::<u64>() == Ok(*n),
-            };
-            if !ok {
-                return Ok(false);
-            }
-        }
-        Ok(want.next().is_none() && !comps.is_empty())
+        let same = comps.iter().zip(want.parts()).all(|(c, p)| c.is(p));
+        Ok(same && comps.len() == want.parts().count())
     }
 
     /// `ModuleData.isModule` of the module data at `p`.
@@ -503,18 +475,21 @@ pub fn check_child(parent: Ptr, child: Ptr) -> Result<()> {
     Ok(())
 }
 
-/// `path` with `.ext` appended (`X.olean` → `X.olean.server`).
-pub fn add_extension(path: &Path, ext: &str) -> PathBuf {
-    let mut s = path.as_os_str().to_owned();
-    s.push(".");
-    s.push(ext);
-    PathBuf::from(s)
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum NameComponent<'a> {
     Str(&'a str),
-    Num(u64),
+    Num(Natural),
+}
+
+impl NameComponent<'_> {
+    pub fn is(&self, part: names::Part<'_>) -> bool {
+        match (self, part) {
+            (NameComponent::Str(x), names::Part::Str(s)) => *x == s,
+            (NameComponent::Num(n), names::Part::Num(k)) => n.to_u64() == Some(k),
+            (NameComponent::Num(n), names::Part::Big(digits)) => n.to_string() == digits,
+            _ => false,
+        }
+    }
 }
 
 #[inline]
@@ -522,17 +497,11 @@ fn read_u64(b: &[u8], off: usize) -> Option<u64> {
     Some(u64::from_le_bytes(b.get(off..off + 8)?.try_into().ok()?))
 }
 
-#[inline]
-fn read_u32(b: &[u8], off: usize) -> Option<u32> {
-    Some(u32::from_le_bytes(b.get(off..off + 4)?.try_into().ok()?))
-}
-
 /// A view of one object in an [`Image`]. Its bytes are exactly the object's.
 #[derive(Clone, Copy)]
 pub struct Obj<'a> {
     pub ptr: Ptr,
     b: &'a [u8],
-    gmp: bool,
 }
 
 impl<'a> Obj<'a> {
@@ -729,22 +698,6 @@ impl<'a> Obj<'a> {
     /// Sign and little-endian 64-bit limbs of a bignum.
     pub fn mpz_limbs(&self) -> Result<(bool, Vec<u64>)> {
         self.expect(TAG_MPZ, "a bignum")?;
-        if !self.gmp {
-            // Lean's own mpz: { bool m_sign; size_t m_size; mpn_digit (u32) * m_digits } in
-            // 24 bytes after the header, digits following the object.
-            let neg = self.b[8] != 0;
-            let n = usize::try_from(self.word(16)).map_err(|_| corrupt("mpz size"))?;
-            let bytes = self
-                .b
-                .get(32..32 + 4 * n)
-                .ok_or_else(|| corrupt(format!("bignum at {:?} overflows", self.ptr)))?;
-            let mut limbs = vec![0u64; n.div_ceil(2)];
-            for (i, d) in bytes.as_chunks::<4>().0.iter().enumerate() {
-                let d = u32::from_le_bytes(*d) as u64;
-                limbs[i / 2] |= d << (32 * (i % 2));
-            }
-            return Ok((neg, limbs));
-        }
         // GMP: __mpz_struct { int _mp_alloc; int _mp_size; mp_limb_t * _mp_d } after the
         // header; the compactor puts the limbs right after the object and points _mp_d there.
         let size = i32::from_le_bytes(self.b[12..16].try_into().unwrap());
@@ -840,138 +793,5 @@ impl Iterator for ArrayIter<'_> {
         let p = self.obj.array_get(self.i).ok()?;
         self.i += 1;
         Some(p)
-    }
-}
-
-/// A natural number: `Small` when it fits in 64 bits, else little-endian limbs without
-/// trailing zeros.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum Nat {
-    Small(u64),
-    Big(Box<[u64]>),
-}
-
-impl Nat {
-    pub fn from_limbs(limbs: &[u64]) -> Nat {
-        let n = limbs.iter().rposition(|&l| l != 0).map_or(0, |i| i + 1);
-        match n {
-            0 => Nat::Small(0),
-            1 => Nat::Small(limbs[0]),
-            _ => Nat::Big(limbs[..n].into()),
-        }
-    }
-
-    pub fn limbs(&self) -> Vec<u64> {
-        match self {
-            Nat::Small(0) => Vec::new(),
-            Nat::Small(n) => vec![*n],
-            Nat::Big(l) => l.to_vec(),
-        }
-    }
-
-    /// Decimal digits (divide and conquer would be faster for huge numbers; these are rare).
-    pub fn to_decimal(&self) -> String {
-        match self {
-            Nat::Small(n) => n.to_string(),
-            Nat::Big(l) => limbs_to_decimal(l),
-        }
-    }
-}
-
-impl fmt::Display for Nat {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.to_decimal())
-    }
-}
-
-fn limbs_to_decimal(limbs: &[u64]) -> String {
-    const CHUNK: u128 = 10_000_000_000_000_000_000; // 10^19
-    let mut l = limbs.to_vec();
-    let mut parts = Vec::new();
-    while l.iter().any(|&x| x != 0) {
-        let mut rem = 0u128;
-        for x in l.iter_mut().rev() {
-            let cur = (rem << 64) | *x as u128;
-            *x = (cur / CHUNK) as u64;
-            rem = cur % CHUNK;
-        }
-        parts.push(rem as u64);
-        while l.last() == Some(&0) {
-            l.pop();
-        }
-    }
-    let mut s = parts.pop().unwrap_or(0).to_string();
-    for p in parts.iter().rev() {
-        s.push_str(&format!("{p:019}"));
-    }
-    s
-}
-
-/// An integer: `Small` when it fits in an `i64`, else sign and magnitude limbs.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum Int {
-    Small(i64),
-    Big { neg: bool, limbs: Box<[u64]> },
-}
-
-impl Int {
-    pub fn from_sign_limbs(neg: bool, limbs: &[u64]) -> Int {
-        match Nat::from_limbs(limbs) {
-            Nat::Small(m) if !neg && m <= i64::MAX as u64 => Int::Small(m as i64),
-            Nat::Small(m) if neg && m <= 1 << 63 => Int::Small((m as i64).wrapping_neg()),
-            Nat::Small(0) => Int::Small(0),
-            n => Int::Big {
-                neg,
-                limbs: n.limbs().into(),
-            },
-        }
-    }
-}
-
-impl fmt::Display for Int {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Int::Small(n) => write!(f, "{n}"),
-            Int::Big { neg, limbs } => {
-                write!(
-                    f,
-                    "{}{}",
-                    if *neg { "-" } else { "" },
-                    limbs_to_decimal(limbs)
-                )
-            }
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn decimal() {
-        assert_eq!(Nat::from_limbs(&[]).to_decimal(), "0");
-        assert_eq!(Nat::from_limbs(&[5, 0]).to_decimal(), "5");
-        assert_eq!(
-            Nat::from_limbs(&[0, 1]).to_decimal(),
-            "18446744073709551616"
-        );
-        assert_eq!(
-            Nat::from_limbs(&[u64::MAX, u64::MAX]).to_decimal(),
-            "340282366920938463463374607431768211455"
-        );
-    }
-
-    #[test]
-    fn ints() {
-        assert_eq!(Int::from_sign_limbs(true, &[5]), Int::Small(-5));
-        assert_eq!(Int::from_sign_limbs(true, &[1 << 63]), Int::Small(i64::MIN));
-        assert_eq!(
-            Int::from_sign_limbs(false, &[1 << 63]),
-            Int::Big {
-                neg: false,
-                limbs: vec![1 << 63].into()
-            }
-        );
     }
 }

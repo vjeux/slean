@@ -9,6 +9,7 @@ use crate::build::fetch::build_info_fetch;
 use crate::build::infos;
 use crate::build::job_m::Store;
 use crate::build::register::ensure_job_rs;
+use crate::util::elog::parts;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
@@ -36,16 +37,6 @@ fn job_pure(a: Obj) -> Obj {
     Obj::new_ctor(0, [task, Obj::boxed(0), LString::new("").into_obj()], 1)
         .u8(0, 0)
         .finish()
-}
-
-/// An `EResult`'s value and log, or the failure itself.
-fn parts(r: Obj) -> Result<(Obj, Obj), Obj> {
-    let c = r.ctor().expect("an EResult");
-    if c.tag() == 0 {
-        Ok((c.field(0).clone(), c.field(1).clone()))
-    } else {
-        Err(r)
-    }
 }
 
 /// `Package.recFetchDeps self`: the package's direct dependencies, as a finished job.
@@ -675,7 +666,7 @@ fn fetch_build_archive_in(
             LArray::<LString>::cast_ref(hs.get()),
             jm.log.take(),
         );
-        let r = crate::build::common::adopt_log(&mut jm, r);
+        let r = jm.log.adopt(r);
         jm.finish(r)
     })
     .into_obj();
@@ -697,7 +688,7 @@ fn fetch_build_archive_in(
         jm.update_action(3);
         let r =
             crate::build::actions::untar(archive.clone(), build_dir.clone(), true, jm.log.take());
-        crate::build::common::adopt_log(jm, r)?;
+        jm.log.adopt(r)?;
         let dir = std::path::PathBuf::from(build_dir.to_string().as_str());
         if let Err(e) = mark_archive(&dir, url.as_str()) {
             return Err(jm.log.error(&format!(

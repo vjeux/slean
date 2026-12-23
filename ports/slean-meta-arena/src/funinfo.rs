@@ -2,10 +2,11 @@
 //! Corporation, Apache 2.0) on the checker: what `isDefEqArgs` reads of each parameter.
 
 use crate::Checker;
+use crate::R;
 use crate::ctx::UnkeyedReads;
 use crate::synth::{enter_binders, scoped};
 use crate::{ArenaCtx, Transparency};
-use slean_kernel::R;
+use slean_kernel::walk;
 use slean_term::{BinderInfo, ExprId, ExprView, LevelView, Terms as _, TermsMut as _};
 
 /// The part of Meta's `ParamInfo` definitional equality reads.
@@ -81,6 +82,12 @@ pub(crate) fn full_fun_info<C: ArenaCtx>(
     n: usize,
 ) -> R<std::rc::Rc<FunInfo>> {
     check_cache(chk, f, n, true)
+}
+
+/// `getFunInfoAux f n`'s analysis, which `checkFunInfoCache` runs where Meta's cache and the
+/// environment's realizations have no answer: every field, its telescopes with the generator's names.
+pub fn analyze<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<FunInfo> {
+    crate::lean_miss(chk, |chk| fun_info_at(chk, f, n, true))
 }
 
 /// `checkFunInfoCache f n`: the answer kept for the configuration ([`crate::Caches::fun_info`]);
@@ -274,7 +281,8 @@ fn fun_info_under<C: ArenaCtx>(
     let mut infos: Vec<FullParamInfo> = Vec::with_capacity(params.len());
     let mut ho: Vec<ExprId> = Vec::new();
     for &(dom, bi) in params {
-        let dep_ho_out = !ho.is_empty() && mentions_any(chk, dom, &ho);
+        let dep_ho_out =
+            !ho.is_empty() && walk::find(&chk.st, dom, |_, n| n.has_fvar(), |x| ho.contains(&x));
         let class = crate::synth::is_class(chk, dom)?;
         let is_instance = class.is_some() && bi != BinderInfo::Default;
         let back_deps = if full {
@@ -342,38 +350,14 @@ fn fun_info_under<C: ArenaCtx>(
 }
 
 /// `collectDeps fvars e`: the positions of the variables of `fvars` that `e` mentions, in order.
+///
+/// Lean 4.36.0 walks `e` as a tree, which takes a time exponential in how deep its shared parts nest
+/// (a type with a chain of `letI`, lean4#16928; its next releases walk each part once, lean4#17021).
+/// This walks each part once, with the same answer.
 fn collect_deps<C: ArenaCtx>(chk: &Checker<'_, C>, fvars: &[ExprId], e: ExprId) -> Vec<u32> {
-    let mut deps: Vec<u32> = Vec::new();
-    let mut stack = vec![e];
-    while let Some(x) = stack.pop() {
-        if !chk.st.expr(x).has_fvar() {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            ExprView::FVar(_) => {
-                if let Some(i) = fvars.iter().position(|&v| v == x)
-                    && !deps.contains(&(i as u32))
-                {
-                    deps.push(i as u32);
-                }
-            }
-            ExprView::App(g, a) => {
-                stack.push(a);
-                stack.push(g);
-            }
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                stack.push(b);
-                stack.push(t);
-            }
-            ExprView::Let(_, t, v, b, _) => {
-                stack.push(b);
-                stack.push(v);
-                stack.push(t);
-            }
-            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => stack.push(y),
-            _ => {}
-        }
-    }
+    let mentioned = walk::fvars(&chk.st, e);
+    let position = |x: &ExprId| fvars.iter().position(|v| v == x).map(|i| i as u32);
+    let mut deps: Vec<u32> = mentioned.iter().filter_map(position).collect();
     deps.sort_unstable();
     deps
 }
@@ -385,38 +369,4 @@ fn update_has_fwd_deps(infos: &mut [FullParamInfo], back_deps: &[u32]) {
             p.has_fwd_deps = true;
         }
     }
-}
-
-/// Whether `e` mentions one of the free variables `xs`.
-fn mentions_any<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, xs: &[ExprId]) -> bool {
-    if !chk.st.expr(e).has_fvar() {
-        return false;
-    }
-    let mut stack = vec![e];
-    while let Some(x) = stack.pop() {
-        if !chk.st.expr(x).has_fvar() {
-            continue;
-        }
-        if xs.contains(&x) {
-            return true;
-        }
-        match chk.st.expr_view(x) {
-            ExprView::App(f, a) => {
-                stack.push(f);
-                stack.push(a);
-            }
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                stack.push(t);
-                stack.push(b);
-            }
-            ExprView::Let(_, t, v, b, _) => {
-                stack.push(t);
-                stack.push(v);
-                stack.push(b);
-            }
-            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => stack.push(y),
-            _ => {}
-        }
-    }
-    false
 }

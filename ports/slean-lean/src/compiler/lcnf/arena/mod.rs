@@ -35,7 +35,7 @@ use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean::level::Level;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::key::Key as _;
 
 /// A variable: an index into [`Arena::vars`].
@@ -839,7 +839,7 @@ impl Arena {
     pub fn sync_lctx(&mut self, m: &mut CompilerM<'_>) {
         let pending = std::mem::take(&mut self.pending);
         let mut memo = Memo::default();
-        let mut written = rustc_hash::FxHashSet::default();
+        let mut written = slean_base::hash::table::FxHashSet::default();
         for v in pending {
             let var = &self.vars[v as usize];
             if var.template {

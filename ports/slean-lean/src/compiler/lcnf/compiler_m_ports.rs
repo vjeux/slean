@@ -1015,7 +1015,7 @@ pub mod m_entries {
         let ctx = Context::mk(phase, config);
         let (r, _) = lean_obj::monad::Layer::run(&ctx, s, m.reborrow(), |m2| {
             let mut m3 = m2.reborrow();
-            Closure::cast_ref(&x).call(&mut m3, vec![])
+            Closure::from_obj(x).into_call(&mut m3, vec![])
         });
         r.map_err(Exception::from_obj)
     }
@@ -1179,10 +1179,6 @@ pub mod m_entries {
         pap fn cache_replay_pap(beq: Obj, hash: Obj, inh: Obj) -> Closure = "l_Lean_Compiler_LCNF_CacheExtension_register___redArg___lam__1___boxed" / 7;
         pap fn cache_replay_step_pap(beq: Obj, hash: Obj, map: Obj, inh: Obj) -> Closure = "l_Lean_Compiler_LCNF_CacheExtension_register___redArg___lam__0___boxed" / 6;
         pap fn cache_insert_lam_0_pap(a: Obj, beq: Obj, hash: Obj, b: Obj) -> Closure = "l_Lean_Compiler_LCNF_CacheExtension_insert___redArg___lam__0" / 5;
-    }
-
-    crate::static_name! {
-        CACHE_EXTENSION_REGISTER = "Lean.Compiler.LCNF.CacheExtension.register";
     }
 
     type PHashMap = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Obj, Obj>;

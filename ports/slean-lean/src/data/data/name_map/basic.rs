@@ -390,7 +390,12 @@ pub mod for_in {
         let p = inst_monad.to_applicative().to_pure().pure().clone();
         let b = inst_monad.to_bind().bind().clone();
         let r = for_in_step(inst_monad.into_obj(), k.into_obj(), init, t);
-        Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), r, map_lam_1_pap(p).into_obj())
+        Closure::from_obj(b).into_apply4(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            r,
+            map_lam_1_pap(p).into_obj(),
+        )
     }
 
     /// `NameMap.instForInProdNameOfMonad`: `⟨forIn⟩` over the key-value pairs.
@@ -435,18 +440,18 @@ pub mod for_in {
         pub fn map_lam_0(f: Obj, k: Obj, v: Obj, b: Obj) -> Obj {
             use lean_types::ProdApi;
             let p = lean_types::Prod::<Obj, Obj>::new(k, v);
-            Closure::cast_ref(&f).apply2(p.into_obj(), b)
+            Closure::from_obj(f).into_apply2(p.into_obj(), b)
         }
         /// `fun s => pure s.value`.
         #[lean_obj::lean_export("Lean.NameMap.instForInProdNameOfMonad._aux_1._redArg._lam_1")]
         pub fn map_lam_1(p: Obj, step: Obj) -> Obj {
             let v = step.ctor().expect("ForInStep").field(0).clone();
-            Closure::cast_ref(&p).apply2(Obj::boxed(0), v)
+            Closure::from_obj(p).into_apply2(Obj::boxed(0), v)
         }
         /// `fun k _ b => f k b`.
         #[lean_obj::lean_export("Lean.NameSet.instForInNameOfMonad._aux_1._redArg._lam_0")]
         pub fn set_lam_0(f: Obj, k: Obj, _unit: Obj, b: Obj) -> Obj {
-            Closure::cast_ref(&f).apply2(k, b)
+            Closure::from_obj(f).into_apply2(k, b)
         }
     }
 

@@ -483,7 +483,7 @@ pub fn mk_calc_first_step_view(
             Syntax::atom(info.clone(), LString::new("=")),
             hole,
         );
-        let rfl = crate::elab::term::term_elab_m::quoted_ident(m, info, &["rfl"], true);
+        let rfl = crate::elab::term::term_elab_m::quoted_ident(m, info, name!("rfl"), true);
         return Ok(CalcStepView::mk(stx, tsyn(eq), tsyn(rfl)));
     }
     if slean_init::core_data::init::prelude::syntax_matches_null(rest.clone(), &Nat::from_u64(2)) {

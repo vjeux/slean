@@ -9,6 +9,7 @@
 //! - Simple ground declarations (static objects in C) are such constants too.
 
 use crate::code::FxMap;
+use slean_base::name;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -1196,7 +1197,7 @@ fn compile_module(
     if info.is_module {
         legacy_init_fn(&mut jit, &info)?;
     }
-    if executable && info.decls.contains(&Name::from_dotted("main")) {
+    if executable && info.decls.contains(&Name::from(name!("main"))) {
         main_fn(&mut jit, &info)?;
     }
     let add_heartbeats = jit.define_heartbeats_helper()?;
@@ -1229,7 +1230,8 @@ fn compile_module(
     #[cfg(windows)]
     write_win_unwind(&mut product, &win_unwind).map_err(|e| format!("{}: {e}", info.name))?;
     let bytes = product.emit().map_err(|e| format!("{}: {e}", info.name))?;
-    std::fs::write(out, bytes).map_err(|e| format!("{}: {e}", out.display()))?;
+    slean_base::replace::replace_file(out, &bytes)
+        .map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(stats)
 }
 
@@ -1605,7 +1607,7 @@ pub(super) fn define_with(
 /// the runtime's `lean_run_main` once initialization succeeded, and exits with `main`'s `UInt32`,
 /// else 0, or 1 after reporting its error.
 fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
-    let main = Name::from_dotted("main");
+    let main = Name::from(name!("main"));
     let decl = jit
         .env
         .signature(&main)
@@ -1798,7 +1800,7 @@ fn init_fn(
         .collect();
     let lean_init = if phases == IrPhases::Comptime {
         None
-    } else if info.uses_lean && !Name::from_dotted("Lean").is_prefix_of(&info.name) {
+    } else if info.uses_lean && !Name::from(name!("Lean")).is_prefix_of(&info.name) {
         Some("lean_initialize")
     } else {
         Some("lean_initialize_runtime_module")
@@ -2174,7 +2176,7 @@ pub fn compile_modules(
 
 /// [`link_shared_with`] under this user's key.
 pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
-    link_shared_with(objs, out, &crate::jit::seal::key()?, &[])
+    link_shared_with(objs, out, &slean_olean::seal::key()?, &[])
 }
 
 /// Links object files into the shared library `out` with the system C compiler driver (`cc`) and
@@ -2183,12 +2185,12 @@ pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
 /// own references are bound to its own definitions. The library is linked next to `out` and renamed
 /// into place: a process may have the old one mapped.
 ///
-/// spec 003 FR14: the library is sealed under `key` ([`crate::jit::seal`]) as it is renamed into
+/// spec 003 FR14: the library is sealed under `key` ([`slean_olean::seal`]) as it is renamed into
 /// place, since slean loads a cached library only with its seal.
 pub fn link_shared_with(
     objs: &[PathBuf],
     out: &Path,
-    key: &crate::jit::seal::Key,
+    key: &slean_olean::seal::Key,
     extra: &[String],
 ) -> Result<(), String> {
     // The link's own files, named for this link alone: processes (Lake's jobs) and threads may link
@@ -2207,7 +2209,6 @@ pub fn link_shared_with(
         args.push_str(&format!("\"{p}\"\n"));
     }
     std::fs::write(&rsp, args).map_err(|e| format!("{}: {e}", rsp.display()))?;
-    let tmp = out.with_extension(format!("{tag}.tmp"));
     let mut cc = std::process::Command::new(if cfg!(windows) { "clang" } else { "cc" });
     if cfg!(target_vendor = "apple") {
         // Mach-O (spec 035 FR7): references to the host slean resolve when the library is
@@ -2221,23 +2222,20 @@ pub fn link_shared_with(
     } else {
         cc.args(["-shared", "-Wl,-Bsymbolic"]);
     }
-    let status = cc
-        .args(extra)
-        .arg("-o")
-        .arg(&tmp)
-        .arg(format!("@{}", rsp.display()))
-        .status()
-        .map_err(|e| format!("cc: {e}"))?;
+    cc.args(extra);
+    use std::io::Error;
+    let linked = slean_base::replace::replace_with(out, |part| {
+        let link = cc.arg("-o").arg(part).arg(format!("@{}", rsp.display()));
+        let status = link
+            .status()
+            .map_err(|e| Error::other(format!("cc: {e}")))?;
+        if !status.success() {
+            return Err(Error::other(format!("cc -shared failed: {status}")));
+        }
+        slean_olean::seal::seal_as_with(key, part, out).map_err(Error::other)
+    });
     let _ = std::fs::remove_file(&rsp);
-    if !status.success() {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(format!("cc -shared failed: {status}"));
-    }
-    if let Err(e) = crate::jit::seal::seal_as_with(key, &tmp, out) {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(e);
-    }
-    std::fs::rename(&tmp, out).map_err(|e| format!("{}: {e}", out.display()))
+    linked.map_err(|e| format!("{}: {e}", out.display()))
 }
 
 /// A tag no other link or seal of this process or of another running one uses: the process id and
@@ -2258,7 +2256,7 @@ fn exe_build_id() -> Option<String> {
     Some(uuid.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// The running executable's build identity on Windows: PDB GUID when present, else BLAKE3-128 of
+/// The running executable's build identity on Windows: PDB GUID when present, else the digest of
 /// the executable file (identical across copies of one build, spec 035 FR11).
 #[cfg(target_os = "windows")]
 fn exe_build_id() -> Option<String> {
@@ -2269,13 +2267,7 @@ fn exe_build_id() -> Option<String> {
     {
         return Some(pdb.guid().iter().map(|b| format!("{b:02x}")).collect());
     }
-    let digest = blake3::hash(&data);
-    Some(
-        digest.as_bytes()[..16]
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect(),
-    )
+    Some(slean_base::hash::hex(&slean_base::hash::digest(&data)))
 }
 
 /// The GNU build-id of the running executable (`NT_GNU_BUILD_ID`), as hex: the same for copies
@@ -2358,7 +2350,10 @@ pub fn compiler_key() -> String {
             || {
                 let exe = std::env::current_exe().and_then(std::fs::read);
                 let bytes = exe.expect("the running executable, which has no build-id");
-                format!("blake3 {}", blake3::hash(&bytes).to_hex())
+                format!(
+                    "blake3 {}",
+                    slean_base::hash::hex(&slean_base::hash::digest(&bytes))
+                )
             },
             |id| format!("build-id {id}"),
         );
@@ -2373,7 +2368,10 @@ pub fn compiler_key() -> String {
 /// artifact cache) is named or traced by this id, which nothing else computes.
 pub fn build_id() -> &'static str {
     static ID: slean_base::sync::OnceLock<String> = slean_base::sync::OnceLock::new();
-    ID.get_or_init(|| blake3::hash(compiler_key().as_bytes()).to_hex()[..16].to_string())
+    ID.get_or_init(|| {
+        let digest = slean_base::hash::digest(compiler_key().as_bytes());
+        slean_base::hash::hex(&digest)[..16].to_string()
+    })
 }
 
 #[cfg(test)]
@@ -2382,11 +2380,7 @@ mod tests {
     /// function it is of.
     #[test]
     fn closed_terms_with_macro_scopes_are_known() {
-        use crate::name::{Comp, Name};
-        let name = |s: &str| {
-            let comp = |c: &str| c.parse().map_or_else(|_| Comp::Str(c.into()), Comp::Num);
-            Name::from_comps(s.split('.').map(comp).collect())
-        };
+        use crate::name::Name;
         for (n, closed) in [
             ("M.f._closed_0", true),
             ("_private.M.0.initFn._closed_0._@.M.12._hygCtx._hyg.2", true),
@@ -2397,7 +2391,7 @@ mod tests {
             ("_private.M.0.initFn._@.M.12._hygCtx._hyg.2", false),
             ("M._closed_0.f", false),
         ] {
-            assert_eq!(super::is_closed_term(&name(n)), closed, "{n}");
+            assert_eq!(super::is_closed_term(&Name::printed(n)), closed, "{n}");
         }
     }
 
@@ -2452,7 +2446,7 @@ mod tests {
         for l in links {
             l.join().unwrap().expect("every link succeeds");
         }
-        crate::jit::seal::verify_with(&key, &out).expect("the library verifies");
+        slean_olean::seal::verify_with(&key, &out).expect("the library verifies");
         let left: Vec<_> = std::fs::read_dir(&dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())

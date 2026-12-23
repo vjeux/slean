@@ -18,7 +18,7 @@ use lean_types::prelude::*;
 
 use super::core_m::CoreResult;
 
-crate::static_name! {
+names! {
     TAG_SYNTH_PLACEHOLDER = "Elab.synthPlaceholder";
     TAG_UNSOLVED_GOALS = "Tactic.unsolvedGoals";
     TAG_INDUCTION_WITH_NO_ALTS = "lean.inductionWithNoAlts._namedError";
@@ -362,7 +362,7 @@ pub fn log_exception<'a, H: LogM<'a>>(
     }
 }
 
-crate::static_name! {
+names! {
     LINTER_MESSAGE_TAG = "Lean.Linter._linter";
 }
 

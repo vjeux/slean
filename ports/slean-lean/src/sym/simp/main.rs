@@ -7,7 +7,6 @@
 //! `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
-use crate::name;
 use crate::sym::alpha_share_builder::mk_mdata_s;
 use crate::sym::simp::result::mk_eq_trans_result;
 use crate::sym::simp::simp_m::{
@@ -22,8 +21,8 @@ use lean_types::monad::SimpM;
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;
 
-name! {
-    SIMP_DEBUG_CACHE = "sym.simp.debug.cache",
+names! {
+    SIMP_DEBUG_CACHE = "sym.simp.debug.cache";
 }
 
 /// `simpStep e`: the structural step, on `e`'s children.

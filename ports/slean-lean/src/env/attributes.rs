@@ -17,6 +17,7 @@ use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use lean_types::{Prod, ProdApi};
+use slean_base::names::NameLit;
 use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{TreeMapExt, TreeSetExt};
 use std::cmp::Ordering;
@@ -350,7 +351,7 @@ pub fn attribute_add(
         return throw_unknown_attribute(m, attr_name);
     };
     lean_obj::closure::Closure::from_obj(add)
-        .call(
+        .into_call(
             m,
             vec![
                 decl_name.into_obj(),
@@ -381,7 +382,7 @@ pub fn attribute_erase(
         return throw_unknown_attribute(m, attr_name);
     };
     lean_obj::closure::Closure::from_obj(erase)
-        .call(m, vec![decl_name.into_obj()])
+        .into_call(m, vec![decl_name.into_obj()])
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
 
@@ -390,14 +391,6 @@ pub fn attribute_erase(
 type LExcept<E, A> = lean_types::init::prelude::Except<E, A>;
 type CoreResult<T> = Result<T, lean_types::lean::exception::Exception>;
 
-fn name_of(s: &str) -> Name {
-    let mut n = Name::anonymous();
-    for part in s.split('.') {
-        n = Name::str(n, lean_obj::LString::new(part));
-    }
-    n
-}
-
 /// `Attribute.Builtin.ensureNoArgs stx`.
 pub fn ensure_no_args(
     m: &mut lean_types::monad::CoreM<'_>,
@@ -405,7 +398,9 @@ pub fn ensure_no_args(
 ) -> CoreResult<()> {
     use lean_types::init::prelude::SyntaxView;
     let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
-    let eq = |a: &Name, s: &str| lean_types::externs::init::prelude::name_beq(a, &name_of(s));
+    let eq = |a: &Name, s: NameLit| {
+        lean_types::externs::init::prelude::name_beq(a, &crate::data::names::of(s))
+    };
     let none_at = |i: u64| {
         slean_init::core_data::init::meta::defs::syntax_is_none(
             &slean_init::core_data::init::prelude::syntax_get_arg(
@@ -414,10 +409,10 @@ pub fn ensure_no_args(
             ),
         )
     };
-    if eq(&k, "Lean.Parser.Attr.simple") && none_at(1) && none_at(2) {
+    if eq(&k, name!("Lean.Parser.Attr.simple")) && none_at(1) && none_at(2) {
         return Ok(());
     }
-    if eq(&k, "Lean.Parser.Attr.class") || matches!(stx.view(), SyntaxView::Missing) {
+    if eq(&k, name!("Lean.Parser.Attr.class")) || matches!(stx.view(), SyntaxView::Missing) {
         return Ok(());
     }
     crate::core::rt::monad_env::throw_error_at(
@@ -437,8 +432,10 @@ pub fn get_ident_q(
 ) -> CoreResult<lean_types::Option<lean_types::init::prelude::Syntax>> {
     use lean_types::OptionApi;
     let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
-    let eq = |a: &Name, s: &str| lean_types::externs::init::prelude::name_beq(a, &name_of(s));
-    if eq(&k, "Lean.Parser.Attr.simple") {
+    let eq = |a: &Name, s: NameLit| {
+        lean_types::externs::init::prelude::name_beq(a, &crate::data::names::of(s))
+    };
+    if eq(&k, name!("Lean.Parser.Attr.simple")) {
         let a1 =
             slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::small(1));
         if !slean_init::core_data::init::meta::defs::syntax_is_none(&a1) {
@@ -450,7 +447,7 @@ pub fn get_ident_q(
         }
         return Ok(lean_types::Option::none());
     }
-    if eq(&k, "Lean.Parser.Attr.macro") || eq(&k, "Lean.Parser.Attr.export") {
+    if eq(&k, name!("Lean.Parser.Attr.macro")) || eq(&k, name!("Lean.Parser.Attr.export")) {
         return Ok(lean_types::Option::some(
             slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::small(1)),
         ));
@@ -495,7 +492,7 @@ pub fn get_prio(
     stx: lean_types::init::prelude::Syntax,
 ) -> CoreResult<lean_obj::Nat> {
     let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
-    if lean_types::externs::init::prelude::name_beq(&k, &name_of("Lean.Parser.Attr.simple")) {
+    if lean_types::externs::init::prelude::name_beq(&k, &lean_name!("Lean.Parser.Attr.simple")) {
         return get_attr_param_opt_prio(
             m,
             slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::small(1)),
@@ -649,8 +646,8 @@ pub fn mk_attribute_impl_of_entry(
             name_str(e.builder_id())
         ));
     };
-    let res = lean_obj::closure::Closure::cast_ref(&builder)
-        .apply2(e.r#ref().clone().into_obj(), e.args().clone().into_obj());
+    let res = lean_obj::closure::Closure::from_obj(builder)
+        .into_apply2(e.r#ref().clone().into_obj(), e.args().clone().into_obj());
     let res = LExcept::<lean_obj::LString, AttributeImpl>::from_obj(res);
     // `IO.ofExcept`: the builder's error becomes an `IO.userError`
     match res.view() {
@@ -884,7 +881,7 @@ pub(crate) fn core_throw_error<T>(m: &mut lean_types::monad::CoreM<'_>, msg: Md)
     )
     .apply1(msg.into_obj());
     let msg = lean_obj::closure::Closure::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map_err(Exception::from_obj)?;
     Err(Exception::error(r, Md::from_obj(msg)))
 }
@@ -1137,8 +1134,8 @@ pub fn rta_add_lam(
         let p = crate::env::environment::async_prefix_q(env);
         return throw_attr_not_in_async_ctx(m, &name, &decl, &p);
     }
-    lean_obj::closure::Closure::cast_ref(&validate)
-        .call(m, vec![decl.clone().into_obj()])
+    lean_obj::closure::Closure::from_obj(validate)
+        .into_call(m, vec![decl.clone().into_obj()])
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let entry = decl.clone().into_obj();
     m.state().update(|s| {
@@ -1420,8 +1417,8 @@ pub fn rpafe_add_lam(
     if get_module_idx_for_q(&env, &decl).get().is_some() {
         return throw_attr_decl_in_imported_module(m, &name, &decl);
     }
-    let val = lean_obj::closure::Closure::cast_ref(&get_param)
-        .call(m, vec![decl.clone().into_obj(), stx])
+    let val = lean_obj::closure::Closure::from_obj(get_param)
+        .into_call(m, vec![decl.clone().into_obj(), stx])
         .map_err(Exception::from_obj)?;
     let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
     let mode = ext.to_env_extension().async_mode().clone();
@@ -1442,7 +1439,7 @@ pub fn rpafe_add_lam(
         );
         s.with_env(e).with_cache(empty_cache())
     });
-    match lean_obj::closure::Closure::cast_ref(&after_set).call(m, vec![decl.into_obj(), val]) {
+    match lean_obj::closure::Closure::from_obj(after_set).into_call(m, vec![decl.into_obj(), val]) {
         Ok(r) => Ok(r),
         Err(e) => {
             let ex = Exception::from_obj(e);
@@ -1669,8 +1666,8 @@ pub fn rea_add_lam(
     if get_module_idx_for_q(&env, &decl).get().is_some() {
         return throw_attr_decl_in_imported_module(m, &name, &decl);
     }
-    lean_obj::closure::Closure::cast_ref(&validate)
-        .call(m, vec![decl.clone().into_obj(), val.clone()])
+    lean_obj::closure::Closure::from_obj(validate)
+        .into_call(m, vec![decl.clone().into_obj(), val.clone()])
         .map_err(Exception::from_obj)?;
     let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
     let mode = ext.to_env_extension().async_mode().clone();
@@ -2051,7 +2048,7 @@ pub mod instance_lams {
         let opts = m.ctx().to_cold().options().clone();
         let ctx = lean_types::lean::environment::Context::mk(env, opts);
         // an `ImportM` action: `ReaderT ImportM.Context IO`, applied to its context and the world
-        let r = lean_obj::closure::Closure::from_obj(x).apply2(ctx.into_obj(), Obj::boxed(0));
+        let r = lean_obj::closure::Closure::from_obj(x).into_apply2(ctx.into_obj(), Obj::boxed(0));
         // not a Lean exception: the `IO` error, lifted below.
         match lean_obj::closure::decode_est_out(r) {
             Ok(v) => Ok(v),

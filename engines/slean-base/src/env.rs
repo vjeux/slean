@@ -1,6 +1,10 @@
-//! spec 007 FR3–FR8: the environment variables slean reads, all of them listed here.
+//! spec 007: the variables of the environment that slean reads, each said once, here.
 //!
-//! A user sets one of [`USER_VARS`]: six knobs, and four lists that hold everything else:
+//! What a variable says is asked of its constant, called as it is: `env::LEAN_PATH.get()`. A program's own question
+//! (`IO.getEnv`) is [`any`]'s. Nothing else reads the environment (`cargo xtask one-answer`, spec 006 FR18), so
+//! that each is asked for what the run was given ([`Of`]), and a variable that isn't in a list here can't be read.
+//!
+//! A user sets one of [`USER_VARS`]: five knobs, and four lists that hold everything else:
 //!
 //! - `SLEAN_LOG=<area>[=<file>][,…]` ([`log`]): diagnostics of an area ([`LOG_AREAS`]), on
 //!   stderr or appended to a file; `all` is every area.
@@ -12,10 +16,8 @@
 //!
 //! The lists are read at each call, as the variables they replace were (tests set them in their
 //! own process); a caller on a hot path keeps the answer. What slean passes to its own processes is
-//! named `SLEAN_INTERNAL_*` ([`INTERNAL_VARS`]).
-//! `cargo xtask env-check` refuses a `SLEAN_*` name in the source that is none of these (and not
-//! yet migrated: [`LEGACY_VARS`], which only shrinks), and an area, feature, key or flag that is
-//! not listed.
+//! named `SLEAN_INTERNAL_*` ([`INTERNAL_VARS`]). `cargo xtask env-check` refuses an area, feature, key or flag that is
+//! not listed, and a `SLEAN_*` name in a string that is no variable of these.
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -31,89 +33,204 @@ const fn e(name: &'static str, doc: &'static str) -> Entry {
     Entry { name, doc }
 }
 
-/// spec 007 FR3: the variables a user may set, each documented.
-pub const USER_VARS: &[Entry] = &[
-    e(
-        "SLEAN_PROOF_CACHE",
-        "The proof-term cache of batch elaboration, off unless asked for: `1` keeps it in slean's cache directory, a directory keeps it there.",
-    ),
-    e(
-        "SLEAN_CDN",
-        "Prebuilt dependencies from slean's CDN: a channel, or `0` for none.",
-    ),
-    e(
-        "SLEAN_PACK",
-        "`0` (or `off`, `false`): read and write Lean's and Lake's loose files (`.olean`, `.ilean`, `.c`, traces) as stock Lean does, rather than slean's packs.",
-    ),
-    e(
-        "SLEAN_JIT",
-        "`0`: interpreted code is never compiled to native code just in time.",
-    ),
-    e(
-        "SLEAN_REPL_SERVER",
-        "A socket: `slean repl` sends its session to the shared REPL server there.",
-    ),
-    e(
-        "SLEAN_LOG",
-        "`<area>[=<file>][,…]`: an area's diagnostics on stderr, or appended to the file; `all` is every area.",
-    ),
-    e(
-        "SLEAN_OFF",
-        "`<feature>[,…]`: turns off subsystems that are on by default.",
-    ),
-    e(
-        "SLEAN_TUNE",
-        "`<key>=<value>[,…]`: tuning numbers (thresholds, sizes, thread counts, timeouts).",
-    ),
-    e(
-        "SLEAN_DEBUG",
-        "`<flag>[,…]`: developers' checks and traces.",
-    ),
-];
+/// Whose a variable is: who may have a value of its own for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Of {
+    /// The process's: what it says is settled once for all that runs there. A module's run that was given
+    /// another value gets a process of its own ([`settled_otherwise`]).
+    Process,
+    /// The run's: a module that `lake build` runs in its own process may have been given another value than
+    /// the process has (spec 044 FR8).
+    Run,
+}
 
-/// spec 007 FR7: what slean passes to its own processes and tests (not knobs).
-pub const INTERNAL_VARS: &[Entry] = &[
-    e(
-        "SLEAN_INTERNAL_RUNS",
-        "`<process>:<descriptor>[:<entry>]`: the shared memory in which Lake keeps what its modules' runs changed outside, for a worker and a module's `lean` to note it there (spec 044 FR41).",
-    ),
-    e(
-        "SLEAN_INTERNAL_C_IN_SLEAN",
-        "Set by Lake for a module's `lean -o M.slean -c M.c`: the C goes into the `.slean`, and no `.c` file is written until a target asks for one (spec 017 FR69).",
-    ),
-    e(
-        "SLEAN_INTERNAL_PRINT_PREFIX_PROBE",
-        "Set in the `lean --print-prefix` slean-ir runs to find the toolchain, which then runs none in turn.",
-    ),
-    e(
-        "SLEAN_INTERNAL_LLVM_NATIVES_CHILD",
-        "Marks the child process of slean-compiler-ir's LLVM natives test.",
-    ),
-    e(
-        "SLEAN_INTERNAL_TEST_ALONE",
-        "Marks the process of its own in which a test of slean-base runs that is about what a process shares: the panic hook, the waiting threads (spec 003 FR9, spec 044 FR38).",
-    ),
-    e(
-        "SLEAN_INTERNAL_NATIVE_OBJECT_CHILD",
-        "Marks the child process of slean-ir's test of the symbols of an opened object (spec 015 FR65).",
-    ),
-    e(
-        "SLEAN_INTERNAL_MEMCHECK_CHILD",
-        "Marks the child processes of slean-rt-core's memory-check tests.",
-    ),
-    e(
-        "SLEAN_INTERNAL_TERM_TABLE_PROBE",
-        "Set by slean-term's chunk-table memory test for the child process it measures alone.",
-    ),
-    e(
-        "SLEAN_INTERNAL_TRACE",
-        "A file every slean invocation appends its arguments to: the oracle's record of what ran.",
-    ),
-    e(
-        "SLEAN_INTERNAL_LINK_ARGS",
-        "The link line `cargo xtask stdlib` gives the build scripts of slean's binaries.",
-    ),
-];
+/// spec 007 FR12: a variable that slean reads, said once: its name, whose it is, and what it says.
+#[derive(Debug, Clone, Copy)]
+pub struct Var {
+    pub name: &'static str,
+    c_name: &'static std::ffi::CStr,
+    pub of: Of,
+    pub doc: &'static str,
+}
+
+impl Var {
+    /// What it's set to for what runs here.
+    pub fn get(self) -> Option<OsString> {
+        match self.of {
+            Of::Process => self.in_the_process(),
+            Of::Run => any(self.name.as_ref()),
+        }
+    }
+
+    pub fn is_set(self) -> bool {
+        self.get().is_some()
+    }
+
+    /// Its text; none either where it isn't UTF-8.
+    pub fn text(self) -> Option<String> {
+        self.get()?.into_string().ok()
+    }
+
+    /// What the process has it set to, whatever the run was given ([`of_the_process`]).
+    pub fn in_the_process(self) -> Option<OsString> {
+        of_the_process(self.name.as_ref())
+    }
+
+    /// Whether the process has it set, asked by one that may have no memory left.
+    pub fn is_set_without_memory(self) -> bool {
+        slean_os::has_variable(self.c_name)
+    }
+}
+
+const fn c_name(name: &'static str) -> &'static std::ffi::CStr {
+    match std::ffi::CStr::from_bytes_with_nul(name.as_bytes()) {
+        Ok(name) => name,
+        Err(_) => panic!("a variable's name ends with its only NUL"),
+    }
+}
+
+/// What a run was given for a variable: `Some(None)`, that it isn't set; `None`, nothing.
+type OwnValue = fn(&str) -> Option<Option<String>>;
+
+/// What the run bound to a thread was given. (slean-rt-core sets it with a process's first session: before, none has
+/// a value of its own.)
+static OF_THE_RUN: crate::sync::OnceLock<OwnValue> = crate::sync::OnceLock::new();
+
+/// Runs have values of their own from now on, which `ask` knows.
+pub fn runs_have_their_own(ask: OwnValue) {
+    let _ = OF_THE_RUN.set(ask);
+}
+
+/// The process's directory for temporary files, as the system says it: `TMPDIR` or `/tmp`, and on Windows what
+/// `GetTempPath2` answers. (What a run's own code makes there, as `IO.FS.createTempFile`, goes by the run's `TMPDIR`.)
+pub fn temp_dir() -> PathBuf {
+    std::env::temp_dir()
+}
+
+/// A variable that a program names (`IO.getEnv`), or a file of slean's: what the run was given, else what the process
+/// has. One of slean's own is a [`Var`].
+pub fn any(name: &std::ffi::OsStr) -> Option<OsString> {
+    let own = name
+        .to_str()
+        .and_then(|n| OF_THE_RUN.get().and_then(|ask| ask(n)));
+    match own {
+        Some(value) => value.map(OsString::from),
+        None => of_the_process(name),
+    }
+}
+
+/// What the process has the variable `name` set to, whatever the run was given: for what the system or another program
+/// goes by, which know no runs.
+pub fn of_the_process(name: &std::ffi::OsStr) -> Option<OsString> {
+    std::env::var_os(name)
+}
+
+/// Every variable that the process has set.
+pub fn all() -> std::env::VarsOs {
+    std::env::vars_os()
+}
+
+/// The first variable of `given`, what a run is to have, that is settled for the process ([`Of::Process`]) and has
+/// another value there: the run can't be one of its own.
+pub fn settled_otherwise(given: &[(String, String)]) -> Option<&str> {
+    let otherwise = |(name, value): &&(String, String)| {
+        let var = known(name);
+        let settled = var.map_or(name.starts_with("SLEAN_"), |v| v.of == Of::Process);
+        settled && of_the_process(name.as_ref()).as_deref() != Some(value.as_ref())
+    };
+    given.iter().find(otherwise).map(|(name, _)| name.as_str())
+}
+
+/// The variable of slean's lists called `name`.
+pub fn known(name: &str) -> Option<&'static Var> {
+    let mut all = USER_VARS.iter().chain(INTERNAL_VARS).chain(OTHER_VARS);
+    all.find(|v| v.name == name)
+}
+
+/// Each variable once: a constant called as it is, and its place in a list.
+macro_rules! vars {
+    ($(#[$about:meta])* $list:ident: $($name:ident, $of:ident, $says:literal;)*) => {
+        $(
+            #[doc = $says]
+            pub const $name: Var = Var {
+                name: stringify!($name),
+                c_name: c_name(concat!(stringify!($name), "\0")),
+                of: Of::$of,
+                doc: $says,
+            };
+        )*
+        $(#[$about])*
+        pub const $list: &[Var] = &[$($name),*];
+    };
+}
+
+vars! {
+    /// spec 007 FR3: the variables a user may set, each documented.
+    USER_VARS:
+    SLEAN_PROOF_CACHE, Process, "The proof-term cache of batch elaboration, off unless asked for: `1` keeps it in slean's cache directory, a directory keeps it there.";
+    SLEAN_CDN, Process, "Prebuilt dependencies from slean's CDN: a channel, or `0` for none.";
+    SLEAN_PACK, Process, "`0` (or `off`, `false`): read and write Lean's and Lake's loose files (`.olean`, `.ilean`, `.c`, traces) as stock Lean does, rather than slean's packs.";
+    SLEAN_JIT, Process, "`0`: interpreted code is never compiled to native code just in time.";
+    SLEAN_REPL_SERVER, Process, "A socket: `slean repl` sends its session to the shared REPL server there.";
+    SLEAN_LOG, Process, "`<area>[=<file>][,…]`: an area's diagnostics on stderr, or appended to the file; `all` is every area.";
+    SLEAN_OFF, Process, "`<feature>[,…]`: turns off subsystems that are on by default.";
+    SLEAN_TUNE, Process, "`<key>=<value>[,…]`: tuning numbers (thresholds, sizes, thread counts, timeouts).";
+    SLEAN_DEBUG, Process, "`<flag>[,…]`: developers' checks and traces.";
+}
+
+vars! {
+    /// spec 007 FR7: what slean passes to its own processes and tests (not knobs).
+    INTERNAL_VARS:
+    SLEAN_INTERNAL_RUNS, Process, "`<process>:<descriptor>[:<entry>]`: the shared memory in which Lake keeps what its modules' runs changed outside, for a worker and a module's `lean` to note it there (spec 044 FR41).";
+    SLEAN_INTERNAL_C_IN_SLEAN, Run, "Set by Lake for a module's `lean -o M.slean -c M.c`: the C goes into the `.slean`, and no `.c` file is written until a target asks for one (spec 017 FR69).";
+    SLEAN_INTERNAL_LLVM_NATIVES_CHILD, Process, "Marks the child process of slean-compiler-ir's LLVM natives test.";
+    SLEAN_INTERNAL_TEST_ALONE, Process, "Marks the process of its own in which a test of slean-base runs that is about what a process shares: the panic hook, the waiting threads (spec 003 FR9, spec 044 FR38).";
+    SLEAN_INTERNAL_NATIVE_OBJECT_CHILD, Process, "Marks the child process of slean-ir's test of the symbols of an opened object (spec 015 FR65).";
+    SLEAN_INTERNAL_MEMCHECK_CHILD, Process, "Marks the child processes of slean-rt-core's memory-check tests.";
+    SLEAN_INTERNAL_TERM_TABLE_PROBE, Process, "Set by slean-term's chunk-table memory test for the child process it measures alone.";
+    SLEAN_INTERNAL_TRACE, Process, "A file every slean invocation appends its arguments to: the oracle's record of what ran.";
+    SLEAN_INTERNAL_LINK_ARGS, Process, "The link line `cargo xtask stdlib` gives the build scripts of slean's binaries.";
+}
+
+vars! {
+    /// spec 007 FR12: the variables that slean reads and didn't make up: Lean's, Lake's, elan's, the system's. (Lake's
+    /// `Env` reads its own as Lake does, through [`any`].)
+    OTHER_VARS:
+    LEAN_SYSROOT, Run, "The directory of Lean's toolchain.";
+    LEAN_PATH, Run, "The directories that hold modules.";
+    LEAN_AR, Run, "The program that makes static libraries.";
+    AR, Run, "The same, where neither `LEAN_AR` nor the toolchain has one.";
+    LEAN_NUM_THREADS, Process, "How many threads Lean's runtime has for tasks, and Lake for jobs.";
+    LEAN_STACK_SIZE_KB, Process, "The stack of the threads that Lean's runtime starts.";
+    LEAN_MAIN_USE_THREAD, Process, "`0`: `main` runs on the process's first thread, with its stack.";
+    LEAN_ABORT_ON_PANIC, Process, "A panic ends the process. (Asked when there is no memory left, too: so of the process alone.)";
+    LEAN_ABORT_ON_NONLINEAR, Run, "A copy of what is marked linear ends the process.";
+    LEAN_BACKTRACE, Run, "`0`: a panic's message has no stack.";
+    LEAN_BACKTRACE_RAW, Run, "A panic's stack has the names as the C library gives them.";
+    LEAN_TRACE_TASK_GET_BLOCKED, Process, "Each wait for a task under the profiler is written down.";
+    LEAN_NAT_MAX_SIZE, Process, "The most bytes of a number that the kernel calculates.";
+    LEAN_MANUAL_ROOT, Process, "Where the manual is that Lean's messages link to.";
+    LAKE_CHECK_EXPORT, Process, "Set by `lake check` for the half of it that runs in a sandbox.";
+    HOME, Process, "The user's directory, which holds slean's caches and its secret.";
+    XDG_CACHE_HOME, Process, "The directory of the user's caches.";
+    XDG_CONFIG_HOME, Process, "The directory of the user's configuration.";
+    USERPROFILE, Process, "`HOME`, on Windows.";
+    LOCALAPPDATA, Process, "`XDG_CACHE_HOME`, on Windows.";
+    APPDATA, Process, "`XDG_CONFIG_HOME`, on Windows.";
+    TMPDIR, Run, "Where temporary files go ([`temp_dir`]).";
+    PATH, Run, "Where programs are.";
+    MAKE, Run, "The `make` that `leanmake` runs.";
+    USERNAME, Run, "The user's name, on Windows.";
+    PROCESSOR_IDENTIFIER, Run, "The processor's name, on Windows.";
+    MACOSX_DEPLOYMENT_TARGET, Run, "The oldest macOS that what the C compiler makes is for.";
+    ELAN_HOME, Run, "elan's directory.";
+    GIT_CONFIG_GLOBAL, Run, "The user's git configuration.";
+    GIT_CONFIG_SYSTEM, Run, "The machine's git configuration.";
+    GLIBC_TUNABLES, Process, "The C library's settings, its heap's among them.";
+    MALLOC_ARENA_MAX, Process, "How many arenas the C library's heap has.";
+    MALLOC_MMAP_THRESHOLD_, Process, "From how many bytes on the C library's heap maps a block by itself.";
+    MALLOC_TRIM_THRESHOLD_, Process, "How much free memory the C library's heap keeps.";
+}
 
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
 pub const LOG_AREAS: &[Entry] = &[
@@ -124,10 +241,6 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "incr",
         "A run with `--incr-load`: the edit's commands, whether the commands after them were spliced from the snapshot or why not, and how each extension the edited commands changed was written in either run (spec 043 FR1).",
-    ),
-    e(
-        "elab-shadow",
-        "A build with the elab-shadow feature (spec 027 FR37): `compared <kind>` for each term the native elaborator answered and the ported elaborator elaborated again.",
     ),
     e(
         "held-parts",
@@ -386,11 +499,11 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "cache-max-gb",
-        "The caches' total budget in GiB (default 4.25), shared as slean-config's lru::SHARES say (spec 007 FR9).",
+        "The caches' total budget in GiB (default 4.25), shared as slean-base's `Cache` says (spec 007 FR9).",
     ),
     e(
         "cdn-max-bytes",
-        "The CDN cache's budget, its hydrated objects under half of it (default: its share, 0.5 GiB; spec 007 FR9).",
+        "The CDN cache's budget (default: its share, 0.5 GiB; spec 007 FR9).",
     ),
     e(
         "plugin-shims-max-bytes",
@@ -410,11 +523,7 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     ),
     e(
         "defeq-native-stats",
-        "Counts and times of the native `isDefEq`'s answers on standard error (spec 027 FR20).",
-    ),
-    e(
-        "synth-native-stats",
-        "Counts and times of the native type class resolution's answers on standard error (spec 023 FR83).",
+        "Counts and times of the native `isDefEq`'s answers on standard error (spec 027 FR20), and of the other questions to its engine (`whnf`, `inferType`, `synthInstance?`, …).",
     ),
     e(
         "drop-native-caches",
@@ -478,10 +587,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "The walk of an import base (spec 044 FR19) logs the path to each reference cell it finds each session's (`SLEAN_LOG=env-loader`).",
     ),
     e(
-        "pp-unresolve-check",
-        "Checks each name unresolve answer against the one MetaM computes (a panic on a difference).",
-    ),
-    e(
         "parallel-import-check",
         "Each state a worker computed also computed in the loop and compared (a report on stderr).",
     ),
@@ -499,27 +604,13 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     ),
 ];
 
-/// spec 007 FR8: the variables read before the consolidation, not yet moved under the lists
-/// above. `cargo xtask env-check` allows them, and only them; each migration removes some, and
-/// none is ever added.
-pub const LEGACY_VARS: &[&str] = &[];
-
-/// Whether `name` is a variable slean may read: a user's, an internal one, or not yet migrated.
-pub fn is_known_var(name: &str) -> bool {
-    USER_VARS
-        .iter()
-        .chain(INTERNAL_VARS)
-        .any(|v| v.name == name)
-        || LEGACY_VARS.contains(&name)
-}
-
 fn listed(list: &[Entry], name: &str) -> bool {
     list.iter().any(|x| x.name == name)
 }
 
 /// A comma-separated list variable, read now: its items, trimmed, empty ones left out.
-fn items(var: &str) -> Vec<String> {
-    parse_items(std::env::var_os(var))
+fn items(var: Var) -> Vec<String> {
+    parse_items(var.get())
 }
 
 fn parse_items(v: Option<OsString>) -> Vec<String> {
@@ -591,7 +682,7 @@ pub fn log(area: &str) -> Option<LogTarget> {
         listed(LOG_AREAS, area),
         "SLEAN_LOG area `{area}` is not listed"
     );
-    log_target(&items("SLEAN_LOG"), area)
+    log_target(&items(SLEAN_LOG), area)
 }
 
 /// spec 007 FR4: writes one line to `$area`'s log ([`log`]) when it is on:
@@ -611,7 +702,7 @@ pub fn off(feature: &str) -> bool {
         listed(OFF_FEATURES, feature),
         "SLEAN_OFF feature `{feature}` is not listed"
     );
-    items("SLEAN_OFF").iter().any(|f| f == feature)
+    items(SLEAN_OFF).iter().any(|f| f == feature)
 }
 
 /// Whether a value of `SLEAN_OFF` names `feature` ([`off`] on a given value, for tests).
@@ -638,7 +729,7 @@ pub fn tune<T: std::str::FromStr>(key: &str) -> Option<T> {
         listed(TUNE_KEYS, key),
         "SLEAN_TUNE key `{key}` is not listed"
     );
-    tune_value(&items("SLEAN_TUNE"), key)?.parse().ok()
+    tune_value(&items(SLEAN_TUNE), key)?.parse().ok()
 }
 
 /// [`tune`] on a given value of `SLEAN_TUNE` (another process's environment, or a test's).
@@ -676,7 +767,7 @@ pub fn debug(flag: &str) -> bool {
         listed(DEBUG_FLAGS, flag),
         "SLEAN_DEBUG flag `{flag}` is not listed"
     );
-    items("SLEAN_DEBUG").iter().any(|f| f == flag)
+    items(SLEAN_DEBUG).iter().any(|f| f == flag)
 }
 
 #[cfg(test)]
@@ -685,6 +776,64 @@ mod tests {
 
     fn list(s: &str) -> Vec<String> {
         parse_items(Some(OsString::from(s)))
+    }
+
+    thread_local! {
+        /// What the run that this thread works for was given.
+        static GIVEN: std::cell::RefCell<Vec<(&'static str, Option<&'static str>)>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    fn given(name: &str) -> Option<Option<String>> {
+        GIVEN.with_borrow(|g| {
+            let of = g.iter().find(|(n, _)| *n == name)?;
+            Some(of.1.map(String::from))
+        })
+    }
+
+    /// spec 007 FR12, spec 044 FR8: a variable that a run may have a value of its own for is asked for that one,
+    /// which may be none, and then for the process's. One that is settled for the process is the process's,
+    /// whatever the run was given.
+    #[test]
+    fn a_variable_says_what_the_run_was_given_where_it_may_differ() {
+        runs_have_their_own(given);
+        let path = std::env::var_os("PATH");
+        assert!(path.is_some() && std::env::var_os("LEAN_NUM_THREADS").is_none());
+        assert_eq!(PATH.get(), path);
+        GIVEN.set(vec![
+            ("PATH", None),
+            ("LEAN_PATH", Some("/lib")),
+            ("LEAN_NUM_THREADS", Some("3")),
+        ]);
+        assert_eq!(PATH.get(), None);
+        assert_eq!(any("PATH".as_ref()), None);
+        assert_eq!(PATH.in_the_process(), path);
+        assert_eq!(LEAN_PATH.text().as_deref(), Some("/lib"));
+        assert_eq!(any("LEAN_PATH".as_ref()), Some("/lib".into()));
+        assert!(!LEAN_NUM_THREADS.is_set());
+    }
+
+    /// spec 044 FR12: a run that is given another value for what is settled for the process can't be one of its own:
+    /// any variable of slean's, listed or not, but the one that Lake gives to each module.
+    #[test]
+    fn a_run_with_another_value_for_what_is_settled_needs_a_process() {
+        let ask = |name: &str, value: &str| {
+            let given = [(name.to_string(), value.to_string())];
+            settled_otherwise(&given).map(str::to_string)
+        };
+        for name in ["LEAN_NUM_THREADS", "HOME", "SLEAN_TUNE", "SLEAN_NOT_LISTED"] {
+            assert_eq!(ask(name, "/another"), Some(name.to_string()));
+        }
+        for name in [
+            "LEAN_PATH",
+            "LEAN_BACKTRACE",
+            "SLEAN_INTERNAL_C_IN_SLEAN",
+            "OF_THE_USER",
+        ] {
+            assert_eq!(ask(name, "/another"), None);
+        }
+        let home = std::env::var("HOME").unwrap();
+        assert_eq!(ask("HOME", &home), None);
     }
 
     /// spec 007 FR4: `SLEAN_LOG` names areas, each on stderr or into a file; `all` covers the
@@ -748,15 +897,14 @@ mod tests {
         assert_eq!(tune_value(&l, "missing"), None);
     }
 
-    /// spec 007 FR3, FR7, FR8: every name is listed once, user variables and internal ones are
-    /// documented, and none of them is also a legacy variable.
+    /// spec 007 FR3, FR7, FR12: every name is listed once, and user variables and internal ones are documented.
     #[test]
     fn the_registry_names_each_variable_once() {
         let mut names: Vec<&str> = USER_VARS
             .iter()
             .chain(INTERNAL_VARS)
             .map(|v| v.name)
-            .chain(LEGACY_VARS.iter().copied())
+            .chain(OTHER_VARS.iter().map(|v| v.name))
             .collect();
         let n = names.len();
         names.sort();

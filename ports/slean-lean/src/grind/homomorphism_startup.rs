@@ -123,7 +123,7 @@ pub fn set_methods_lam_0(
     x_11: Obj,
     x_12: Obj,
 ) -> Obj {
-    Closure::from_obj(k).apply(vec![
+    Closure::from_obj(k).into_apply(vec![
         goal,
         x_4,
         x_5,

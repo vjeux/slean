@@ -17,7 +17,6 @@ use crate::grind::handles::{Res, meta, sym, trace};
 use crate::grind::meta_calls::infer_type;
 use crate::grind::order::order_m::{cnstr_pp, to_propagate_pp};
 use crate::m;
-use crate::name;
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
@@ -33,33 +32,33 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
-name! {
-    EQ_TRANS_TRUE = "Lean.Grind.Order.eq_trans_true",
-    EQ_TRANS_FALSE = "Lean.Grind.Order.eq_trans_false",
-    EQ_TRANS_TRUE_P = "Lean.Grind.Order.eq_trans_true'",
-    EQ_TRANS_FALSE_P = "Lean.Grind.Order.eq_trans_false'",
-    NAT_EQ = "Lean.Grind.Order.nat_eq",
-    EQ_MP = "Lean.Grind.Order.eq_mp",
-    EQ_MP_NOT = "Lean.Grind.Order.eq_mp_not",
-    LE_OF_NOT_LT_K = "Lean.Grind.Order.le_of_not_lt_k",
-    LT_OF_NOT_LE_K = "Lean.Grind.Order.lt_of_not_le_k",
-    INT_LT = "Lean.Grind.Order.int_lt",
-    LE_OF_NOT_LT = "Lean.Grind.Order.le_of_not_lt",
-    LT_OF_NOT_LE = "Lean.Grind.Order.lt_of_not_le",
-    LE_OF_NOT_LE = "Lean.Grind.Order.le_of_not_le",
-    OF_NAT_EQ = "Lean.Grind.Order.of_nat_eq",
-    OF_NAT_CAST_EQ = "Lean.Grind.Order.of_natCast_eq",
-    NAT_CAST = "NatCast",
-    LE_OF_EQ_1_K = "Lean.Grind.Order.le_of_eq_1_k",
-    LE_OF_EQ_2_K = "Lean.Grind.Order.le_of_eq_2_k",
-    LE_OF_EQ_1 = "Lean.Grind.Order.le_of_eq_1",
-    LE_OF_EQ_2 = "Lean.Grind.Order.le_of_eq_2",
-    INT = "Int",
-    CLS_PROPAGATE = "grind.debug.order.propagate",
-    CLS_CHECK_EQ_TRUE = "grind.debug.order.check_eq_true",
-    CLS_CHECK_EQ_FALSE = "grind.debug.order.check_eq_false",
-    CLS_ADD_EDGE = "grind.debug.order.add_edge",
-    CLS_ASSERT = "grind.order.assert",
+names! {
+    EQ_TRANS_TRUE = "Lean.Grind.Order.eq_trans_true";
+    EQ_TRANS_FALSE = "Lean.Grind.Order.eq_trans_false";
+    EQ_TRANS_TRUE_P = "Lean.Grind.Order.eq_trans_true'";
+    EQ_TRANS_FALSE_P = "Lean.Grind.Order.eq_trans_false'";
+    NAT_EQ = "Lean.Grind.Order.nat_eq";
+    EQ_MP = "Lean.Grind.Order.eq_mp";
+    EQ_MP_NOT = "Lean.Grind.Order.eq_mp_not";
+    LE_OF_NOT_LT_K = "Lean.Grind.Order.le_of_not_lt_k";
+    LT_OF_NOT_LE_K = "Lean.Grind.Order.lt_of_not_le_k";
+    INT_LT = "Lean.Grind.Order.int_lt";
+    LE_OF_NOT_LT = "Lean.Grind.Order.le_of_not_lt";
+    LT_OF_NOT_LE = "Lean.Grind.Order.lt_of_not_le";
+    LE_OF_NOT_LE = "Lean.Grind.Order.le_of_not_le";
+    OF_NAT_EQ = "Lean.Grind.Order.of_nat_eq";
+    OF_NAT_CAST_EQ = "Lean.Grind.Order.of_natCast_eq";
+    NAT_CAST = "NatCast";
+    LE_OF_EQ_1_K = "Lean.Grind.Order.le_of_eq_1_k";
+    LE_OF_EQ_2_K = "Lean.Grind.Order.le_of_eq_2_k";
+    LE_OF_EQ_1 = "Lean.Grind.Order.le_of_eq_1";
+    LE_OF_EQ_2 = "Lean.Grind.Order.le_of_eq_2";
+    INT = "Int";
+    CLS_PROPAGATE = "grind.debug.order.propagate";
+    CLS_CHECK_EQ_TRUE = "grind.debug.order.check_eq_true";
+    CLS_CHECK_EQ_FALSE = "grind.debug.order.check_eq_false";
+    CLS_ADD_EDGE = "grind.debug.order.add_edge";
+    CLS_ASSERT = "grind.order.assert";
 }
 
 fn app_n(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {

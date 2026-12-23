@@ -1,9 +1,11 @@
 //! spec 017 FR54: a pack's rows read as Lean objects by the IR's decoder ([`View`]), so that an
 //! interpreter environment ([`crate::fileenv::FileEnv`]) reads the IR and the attributes of the
 //! modules a pack holds from the pack itself, no `.olean` bytes made: a package pack of a
-//! search-path directory (a release's `lib/lean/core.slean`, a package's
-//! `<pkg>.package.slean`) or a module's own pack (`lean -o M.slean` under the pack writer).
+//! search-path directory (a release's `lib/lean/core.slean`, the CDN's `cdn.package.slean`) or a
+//! module's own pack (`lean -o M.slean` under the pack writer).
 
+use slean_base::name;
+use slean_base::number::Natural;
 use slean_base::sync::OnceLock;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -12,16 +14,16 @@ use slean_pack::adapter::PartInfo;
 use slean_pack::format::{Ref, value_kind};
 use slean_pack::raw::{Pack, Values};
 use slean_pack::terms::TermTables;
-use slean_term::NameView;
+use slean_term::{NameNumber, NameView};
 
 use crate::abi;
 use crate::decode::{DecodeError, Result, View};
 use crate::name::Name;
 
-/// A pack mapped for the IR's reads, shared by the modules read from it.
+/// A pack as the IR reads it, shared by the modules read from it.
 pub struct PackSrc {
     pub path: PathBuf,
-    pack: Pack,
+    pack: Arc<Pack>,
     /// Its part rows.
     parts: Vec<PartInfo>,
     /// What tells its objects apart from every other source's in a decoder's caches by address.
@@ -34,36 +36,27 @@ pub struct PackSrc {
 type Views<'a> = (TermTables<'a>, Values<'a>);
 
 impl PackSrc {
-    /// The pack at `path` (its raw copy when it is compact: a release's `core.slean`,
-    /// `slean_pack::install::raw_path`), mapped and its parts read once a process while it is used,
-    /// the 8 packs used last kept (by its path and its file's identity: a pack replaced since is
-    /// mapped again), opened outside the lock of the packs (spec 015 FR55: a module loaded from a
+    /// The pack at `path` (`slean_pack::install::open`), its parts read once a process while it is used,
+    /// those of the 8 packs used last kept, read outside the lock of the packs (spec 015 FR55: a module loaded from a
     /// pack opens it, and fifty Lake threads waited fifteen minutes behind its parts read again
     /// under that lock, for every module of a Mathlib build).
     pub fn open(path: &Path) -> std::result::Result<Arc<PackSrc>, String> {
-        type Id = (u64, u64, u64, std::time::SystemTime);
-        static PACKS: crate::open_cache::OpenCache<PathBuf, Id, PackSrc> =
-            crate::open_cache::OpenCache::new(8);
+        static PACKS: slean_base::open_cache::OpenCache<PathBuf, usize, PackSrc> =
+            slean_base::open_cache::OpenCache::new(8);
         static KEYS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", path.display());
-        let raw = slean_pack::install::raw_path(path).map_err(|x| e(&x))?;
-        let open = || -> std::result::Result<PackSrc, String> {
-            let map =
-                slean_olean::archive::map_readonly(&raw).ok_or_else(|| e(&"cannot be mapped"))?;
-            let pack = Pack::of_file(Arc::new(map)).map_err(|x| e(&x))?;
-            let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
+        let pack = slean_pack::install::open(path).map_err(|e| e.to_string())?;
+        // (what is kept holds its pack: while it lives, no other pack is at that address)
+        let at = Arc::as_ptr(&pack) as usize;
+        PACKS.get_or_open(path.to_path_buf(), at, || {
+            let parts = slean_pack::adapter::part_infos(&pack);
             Ok(PackSrc {
                 path: path.to_path_buf(),
+                parts: parts.map_err(|e| format!("{}: {e}", path.display()))?,
                 pack,
-                parts,
                 key: KEYS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
                 views: OnceLock::new(),
             })
-        };
-        match crate::fileenv::file_id(&raw) {
-            Some(id) => PACKS.get_or_open(path.to_path_buf(), id, open),
-            None => open().map(Arc::new),
-        }
+        })
     }
 
     /// What tells this pack's objects apart from every other source's (a pack opened again has
@@ -83,7 +76,7 @@ impl PackSrc {
             let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
             // SAFETY: the views are slices of the file's bytes, which `pack` keeps mapped where they are for as long as
             // `self` lives; they are given out for no longer than a borrow of `self`.
-            let pack: &'static Pack = unsafe { &*std::ptr::from_ref(&self.pack) };
+            let pack: &'static Pack = unsafe { &*Arc::as_ptr(&self.pack) };
             Ok((
                 TermTables::of(pack).map_err(|x| e(&x))?,
                 pack.values().map_err(|x| e(&x))?,
@@ -198,7 +191,7 @@ impl PackSrc {
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
         let consts = self.pack.consts().map_err(|x| e(&x))?;
         let (tt, _) = self.views()?;
-        let main = Name::from_dotted("main");
+        let main = Name::from(name!("main"));
         for i in part.consts.0..part.consts.1 {
             let c = consts.get(i).map_err(|x| e(&x))?;
             if !name_is(tt, c.name, &main)? {
@@ -211,7 +204,7 @@ impl PackSrc {
             if let ExprView::App(_, arg) = ty
                 && let ExprView::Const(n, _) = tt.expr(arg.0).map_err(|x| e(&x))?
             {
-                return name_is(tt, n.0, &Name::from_dotted("UInt32")).map(Some);
+                return name_is(tt, n.0, &Name::from(name!("UInt32"))).map(Some);
             }
             return Ok(Some(false));
         }
@@ -233,14 +226,24 @@ pub(crate) fn name_at(
                 comps.push(Comp::Str(tt.str(s.0)?.into()));
                 id = p.0;
             }
-            NameView::Num(p, n) => {
+            NameView::Num(p, NameNumber::Small(n)) => {
                 comps.push(Comp::Num(n));
+                id = p.0;
+            }
+            NameView::Num(p, NameNumber::Big(digits)) => {
+                comps.push(Comp::of(long_number(tt.str(digits.0)?)?));
                 id = p.0;
             }
         }
     }
     comps.reverse();
     Ok(Name::from_comps(comps))
+}
+
+/// The number with these digits, one of 2^64 or more of a pack's name.
+fn long_number(digits: &str) -> std::result::Result<Natural, slean_pack::raw::Error> {
+    Natural::from_decimal(digits.as_bytes())
+        .ok_or_else(|| slean_pack::raw::Error::Header(format!("a name's number {digits:?}")))
 }
 
 /// Whether the pack's name `id` is `m`, compared component by component from the last.
@@ -257,9 +260,14 @@ pub(crate) fn name_is(
                 id = p.0;
                 tt.str(s.0).map_err(|e| e.to_string())? == &**want
             }
-            (NameView::Num(p, k), Comp::Num(want)) => {
+            (NameView::Num(p, NameNumber::Small(k)), Comp::Num(want)) => {
                 id = p.0;
                 k == *want
+            }
+            (NameView::Num(p, NameNumber::Big(digits)), Comp::Long(want)) => {
+                id = p.0;
+                let digits = tt.str(digits.0).map_err(|e| e.to_string())?;
+                long_number(digits).map_err(|e| e.to_string())? == **want
             }
             _ => false,
         };
@@ -453,7 +461,7 @@ impl View for PackObj<'_> {
             Ref::Name(id) => match (self.name(id)?, i) {
                 (NameView::Str(p, _) | NameView::Num(p, _), 0) => Ok(self.with(Ref::Name(p.0))),
                 (NameView::Str(_, s), 1) => Ok(self.with(Ref::Str(s.0))),
-                (NameView::Num(_, k), 1) => Ok(self.with(Ref::Scalar(k))),
+                (NameView::Num(_, NameNumber::Small(k)), 1) => Ok(self.with(Ref::Scalar(k))),
                 _ => bad(format!("field {i} of a name")),
             },
             _ => bad("expected a constructor object"),

@@ -29,15 +29,15 @@ use lean_types::lean_std::tactic::bv_decide::syntax::{
 use lean_types::monad::GrindTacticM;
 use lean_types::prelude::*;
 
-crate::name! {
-    K_BV_DECIDE = "Lean.Parser.Tactic.Grind.bvDecide",
-    K_BV_NORMALIZE = "Lean.Parser.Tactic.Grind.bvNormalize",
-    K_BV_DECIDE_PUSH = "Lean.Parser.Tactic.Grind.bvDecidePush",
-    K_OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
-    K_BV_TYPES = "Lean.Parser.Tactic.bvTypes",
-    BV_DECIDE = "bv_decide",
-    BV_NORMALIZE = "bv_normalize",
-    BV_DECIDE_PUSH = "bv_decide_push",
+names! {
+    K_BV_DECIDE = "Lean.Parser.Tactic.Grind.bvDecide";
+    K_BV_NORMALIZE = "Lean.Parser.Tactic.Grind.bvNormalize";
+    K_BV_DECIDE_PUSH = "Lean.Parser.Tactic.Grind.bvDecidePush";
+    K_OPT_CONFIG = "Lean.Parser.Tactic.optConfig";
+    K_BV_TYPES = "Lean.Parser.Tactic.bvTypes";
+    BV_DECIDE = "bv_decide";
+    BV_NORMALIZE = "bv_normalize";
+    BV_DECIDE_PUSH = "bv_decide_push";
 }
 
 /// `({} : BVDecideConfig)` (v4.35.0's fields: no `uf`, no `cegarRounds`).
@@ -313,8 +313,8 @@ pub fn eval_bv_push(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     })
 }
 
-crate::name! {
-    CAT_GRIND = "grind",
+names! {
+    CAT_GRIND = "grind";
 }
 
 /// `(grind| <atom> $cfgStx:optConfig $[$typesStx:bvTypes]? <path>?)`, as the compiled quotation
@@ -394,9 +394,9 @@ fn bv_check_warn(cfg: Syntax, tk: Syntax, types: Option<Syntax>) -> Obj {
         0,
         |m, caps, _| {
             use lean_types::lean::core_m::ContextApi as _;
-            let cfg = Syntax::from_obj(caps[0].clone());
-            let tk = Syntax::from_obj(caps[1].clone());
-            let types = lean_types::Option::<Syntax>::from_obj(caps[2].clone())
+            let cfg = Syntax::from_obj(caps[0].take());
+            let tk = Syntax::from_obj(caps[1].take());
+            let types = lean_types::Option::<Syntax>::from_obj(caps[2].take())
                 .get()
                 .cloned();
             let r = m.inner().ctx().r#ref().clone();
@@ -419,10 +419,10 @@ fn bv_check_warn(cfg: Syntax, tk: Syntax, types: Option<Syntax>) -> Obj {
     .into_obj()
 }
 
-crate::name! {
-    K_BV_CHECK = "Lean.Parser.Tactic.Grind.bvCheck",
-    K_STR = "str",
-    BV_CHECK = "bv_check",
+names! {
+    K_BV_CHECK = "Lean.Parser.Tactic.Grind.bvCheck";
+    K_STR = "str";
+    BV_CHECK = "bv_check";
 }
 
 /// `evalBvCheck`: `bv_check config types? "file.lrat"`, the main goal closed by checking the LRAT
@@ -485,9 +485,9 @@ pub fn eval_bv_check(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     replace_main_goal(t, List::nil())
 }
 
-crate::name! {
-    K_BV_TRACE = "Lean.Parser.Tactic.Grind.bvTrace",
-    BV_DECIDE_TRACE = "bv_decide?",
+names! {
+    K_BV_TRACE = "Lean.Parser.Tactic.Grind.bvTrace";
+    BV_DECIDE_TRACE = "bv_decide?";
 }
 
 /// `evalBvTrace`: `bv_decide? config types?`, the goal traced by `bv_decide` and the step that

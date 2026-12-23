@@ -9,8 +9,7 @@
 
 use crate::core::rt::core_m::CoreOps;
 use crate::meta::basic::MetaOps;
-use crate::name;
-use crate::sym::expr_match::safe::{app_of, spine, spine_m};
+use crate::sym::expr_match::safe::{app_of, spine_m};
 use crate::sym::pattern::{mk_pattern_from_decl_with_key, mk_pattern_from_expr_with_key};
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::prelude::Name;
@@ -26,15 +25,15 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-name! {
-    EQ = "Eq",
-    NOT = "Not",
-    IFF = "Iff",
-    FALSE = "False",
-    TRUE = "True",
-    EQ_FALSE = "eq_false",
-    PROPEXT = "propext",
-    EQ_TRUE = "eq_true",
+names! {
+    EQ = "Eq";
+    NOT = "Not";
+    IFF = "Iff";
+    FALSE = "False";
+    TRUE = "True";
+    EQ_FALSE = "eq_false";
+    PROPEXT = "propext";
+    EQ_TRUE = "eq_true";
 }
 
 /// A `DiscrTree Theorem` as the `DiscrTree` of objects the matcher reads.

@@ -27,10 +27,9 @@ pub fn any_expr() -> Expr {
 }
 
 // The names `isErased`, `isAny` and `isVoid` test, built once (each test is on most types).
-crate::static_name! {
+names! {
     LC_ERASED = "lcErased";
     LC_ANY = "lcAny";
-    LC_VOID = "lcVoid";
 }
 
 /// `Expr.isErased`.
@@ -330,12 +329,15 @@ fn with_local_decl(
     caps: Vec<Obj>,
     k: impl Fn(&mut MetaM<'_>, &[Obj], Expr) -> R<Expr> + Send + Sync + 'static,
 ) -> R<Expr> {
-    let c =
-        Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(caps, 1, move |m, c, a| {
-            k(m, c, Expr::from_obj(a[0].clone()))
+    let c = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        caps,
+        1,
+        move |m, c, mut a| {
+            k(m, c, Expr::from_obj(a[0].take()))
                 .map(Value::into_obj)
                 .map_err(Value::into_obj)
-        });
+        },
+    );
     ::lean_obj::retype_result(crate::meta::scoped::exports::with_local_decl_imp(
         m,
         n,

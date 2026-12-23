@@ -3,11 +3,15 @@
 //! its type and proof made in the arena.
 
 use super::{
-    CongrKind, R, SimpHost, contextual, decline, eq_q, get_level, infer_whnf_d, is_app_of,
-    mk_const, mk_eq, mk_eq_refl, open_binder,
+    CongrKind, R, SimpHost, decline, eq_q, get_level, infer_whnf_d, is_app_of, mk_const, mk_eq,
+    mk_eq_refl, open_binder,
 };
 use crate::Checker;
-use slean_term::{BinderInfo, ExprId, ExprView, NameId, NameView, Terms as _, TermsMut as _};
+use slean_base::name;
+use slean_kernel::walk;
+use slean_term::{
+    BinderInfo, ExprId, ExprView, NameId, NameNumber, NameView, Terms as _, TermsMut as _,
+};
 
 /// A congruence theorem (`CongrTheorem`): its type, its proof, and its arguments' kinds.
 pub(super) struct AutoCongr {
@@ -152,7 +156,7 @@ fn bounded_telescope<C: SimpHost>(
     while xs.len() < n {
         match chk.st.expr_view(t) {
             ExprView::Pi(nm, d, b, bi) => {
-                let d = crate::simp_arith::cleanup_annotations(chk, d);
+                let d = chk.cleanup_annotations(d);
                 let x = open_binder(chk, nm, d, bi)?;
                 t = chk.instantiate_rev(b, &[x]);
                 xs.push(x);
@@ -199,7 +203,7 @@ fn replace_fvars<C: SimpHost>(
 fn append_before<C: SimpHost>(chk: &mut Checker<'_, C>, n: NameId, pre: &str) -> NameId {
     enum Part {
         Str(String),
-        Num(u64),
+        Num(NameNumber),
     }
     // The components from `_@` (the last one, `eraseMacroScopes`) to the end.
     let mut scopes = Vec::new();
@@ -231,14 +235,14 @@ fn append_before<C: SimpHost>(chk: &mut Checker<'_, C>, n: NameId, pre: &str) ->
         }
         NameView::Num(p, k) => {
             let p = chk.st.mk_name_str(p, pre);
-            chk.st.mk_name_num(p, k)
+            chk.st.intern_name(NameView::Num(p, k))
         }
         NameView::Anonymous => chk.st.mk_name_str(NameId::ANONYMOUS, pre),
     };
     for part in scopes.iter().rev() {
         r = match part {
             Part::Str(s) => chk.st.mk_name_str(r, s),
-            Part::Num(k) => chk.st.mk_name_num(r, *k),
+            Part::Num(k) => chk.st.intern_name(NameView::Num(r, *k)),
         };
     }
     r
@@ -286,7 +290,14 @@ fn mk_cast<C: SimpHost>(
         .map(|c| crate::assign::of_lctx_code(chk, c))
         .collect();
     let open = chk.ctx.mctx().open_locals.len();
-    let r = cast_steps(chk, x, ty, &steps, ctx, rustc_hash::FxHashMap::default());
+    let r = cast_steps(
+        chk,
+        x,
+        ty,
+        &steps,
+        ctx,
+        slean_base::hash::table::FxHashMap::default(),
+    );
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
 }
@@ -299,9 +310,11 @@ fn cast_steps<C: SimpHost>(
     goal: ExprId,
     steps: &[EqInfo],
     ctx: Vec<ExprId>,
-    mut s: rustc_hash::FxHashMap<ExprId, ExprId>,
+    mut s: slean_base::hash::table::FxHashMap<ExprId, ExprId>,
 ) -> R<ExprId> {
-    let get = |s: &rustc_hash::FxHashMap<ExprId, ExprId>, v: ExprId| *s.get(&v).unwrap_or(&v);
+    let get = |s: &slean_base::hash::table::FxHashMap<ExprId, ExprId>, v: ExprId| {
+        *s.get(&v).unwrap_or(&v)
+    };
     let Some((&step, rest)) = steps.split_first() else {
         return Ok(get(&s, x));
     };
@@ -344,7 +357,7 @@ fn subst_step<C: SimpHost>(
     goal: ExprId,
     rest: &[EqInfo],
     ctx: Vec<ExprId>,
-    mut s: rustc_hash::FxHashMap<ExprId, ExprId>,
+    mut s: slean_base::hash::table::FxHashMap<ExprId, ExprId>,
     e: ExprId,
 ) -> R<ExprId> {
     let Some(ed) = chk.local_decl(e) else {
@@ -356,7 +369,7 @@ fn subst_step<C: SimpHost>(
     let Some(pos) = ctx.iter().position(|&v| v == rhs) else {
         return decline("simp: an automatically generated congruence theorem's equation");
     };
-    if contextual::contains_fvar(chk, lhs, rhs) {
+    if walk::has_fvar(&chk.st, lhs, rhs) {
         return decline("simp: an automatically generated congruence theorem's equation");
     }
     // `collectForwardDeps #[rhs, e]`, in the context's order.
@@ -367,10 +380,8 @@ fn subst_step<C: SimpHost>(
             continue;
         }
         let vty = chk.local_decl(v).expect("a variable").ty;
-        if reverted
-            .iter()
-            .any(|&r| contextual::contains_fvar(chk, vty, r))
-            || contextual::contains_fvar(chk, vty, e)
+        if reverted.iter().any(|&r| walk::has_fvar(&chk.st, vty, r))
+            || walk::has_fvar(&chk.st, vty, e)
         {
             reverted.push(v);
         }
@@ -380,7 +391,7 @@ fn subst_step<C: SimpHost>(
     }
     let ys: Vec<ExprId> = reverted[2..].to_vec();
     let goal_ys = super::mk_forall_fvars(chk, &ys, goal)?;
-    let dep = contextual::contains_fvar(chk, goal_ys, e);
+    let dep = walk::has_fvar(&chk.st, goal_ys, e);
     // `type.replaceFVar a b`, then (`depElim`) `.replaceFVar h (← mkEqRefl b)`
     let mut inner_ty = replace_fvars(chk, goal_ys, &[rhs], &[lhs]);
     if dep {
@@ -495,7 +506,7 @@ fn mk_proof<C: SimpHost>(
 fn mk_subsingleton_elim<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<ExprId> {
     let alpha = crate::infer::infer_type(chk, a)?;
     let u = get_level(chk, alpha)?;
-    let cls = mk_const(chk, "Subsingleton", &[u]);
+    let cls = mk_const(chk, name!("Subsingleton"), &[u]);
     let cls = chk.st.mk_app(cls, alpha);
     let Some(inst) = C::simp_synth_instance(chk, cls)? else {
         return decline("simp: Subsingleton.elim without an instance");
@@ -504,7 +515,7 @@ fn mk_subsingleton_elim<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: Exp
     if !crate::defeq::is_def_eq(chk, bty, alpha)? {
         return decline("simp: Subsingleton.elim's arguments");
     }
-    let k = mk_const(chk, "Subsingleton.elim", &[u]);
+    let k = mk_const(chk, name!("Subsingleton.elim"), &[u]);
     Ok(chk.st.mk_apps(k, &[alpha, inst, a, b]))
 }
 
@@ -537,7 +548,7 @@ fn mk_eq_rec_core<C: SimpHost>(
     h2: ExprId,
     dep: bool,
 ) -> R<ExprId> {
-    if is_app_of(chk, h2, "Eq.refl") {
+    if is_app_of(chk, h2, name!("Eq.refl")) {
         return Ok(h1);
     }
     let hty = infer_whnf_d(chk, h2)?;
@@ -546,15 +557,19 @@ fn mk_eq_rec_core<C: SimpHost>(
     };
     let u2 = get_level(chk, alpha)?;
     let mty = infer_whnf_d(chk, motive)?;
-    let op = if dep { "Eq.rec" } else { "Eq.ndrec" };
+    let op = if dep {
+        name!("Eq.rec")
+    } else {
+        name!("Eq.ndrec")
+    };
     let codomain = |t| match chk.st.expr_view(t) {
         ExprView::Pi(_, _, b, _) => Some(b),
         _ => None,
     };
     let body = codomain(mty).and_then(|b| if dep { codomain(b) } else { Some(b) });
     let Some(ExprView::Sort(u1)) = body.map(|b| chk.st.expr_view(b)) else {
-        let e = crate::InferFailure::InvalidMotive(op, motive);
-        return crate::infer::fail(chk, e, "AppBuilder: invalid motive");
+        let e = crate::Throw::InvalidMotive(op.text(), motive);
+        return crate::error::throw(chk, e);
     };
     let k = mk_const(chk, op, &[u1, u2]);
     Ok(chk.st.mk_apps(k, &[alpha, a, motive, h1, b, h2]))

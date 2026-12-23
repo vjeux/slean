@@ -23,6 +23,7 @@
 
 use crate::error::{Result, corrupt};
 use crate::image::{Image, Ptr};
+use slean_base::names::NameLit;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Import {
@@ -109,8 +110,8 @@ impl ModuleData {
         })
     }
 
-    /// The entries `Array` of the extension named `ext` (dotted, e.g. `Lean.IR.declMapExt`).
-    pub fn entries_of(&self, img: &Image, ext: &str) -> Result<Option<Ptr>> {
+    /// The entries `Array` of the extension named `ext` (`Lean.IR.declMapExt`).
+    pub fn entries_of(&self, img: &Image, ext: NameLit) -> Result<Option<Ptr>> {
         for &(name, arr) in &self.entries {
             if img.name_is(name, ext)? {
                 return Ok(Some(arr));

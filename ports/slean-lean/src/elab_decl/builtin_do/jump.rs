@@ -65,7 +65,7 @@ pub fn elab_do_return(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
     do_elem_cont_elab_as_syntactically_dead_code(m, dec)?;
     Ok(Expr::from_obj(dm::run(
         m,
-        return_cont.k(),
+        return_cont.k().clone(),
         vec![e.into_obj()],
     )?))
 }
@@ -83,7 +83,7 @@ pub fn elab_do_break(m: &mut DoElabM<'_>, _stx: &TSyntax, dec: DoElemCont) -> R<
     };
     // emit dead code warnings
     do_elem_cont_elab_as_syntactically_dead_code(m, dec)?;
-    Ok(Expr::from_obj(dm::run(m, &break_cont, vec![])?))
+    Ok(Expr::from_obj(dm::run(m, break_cont, vec![])?))
 }
 
 /// `elabDoContinue`: `continue`, through the continue continuation.
@@ -99,5 +99,5 @@ pub fn elab_do_continue(m: &mut DoElabM<'_>, _stx: &TSyntax, dec: DoElemCont) ->
     };
     // emit dead code warnings
     do_elem_cont_elab_as_syntactically_dead_code(m, dec)?;
-    Ok(Expr::from_obj(dm::run(m, &continue_cont, vec![])?))
+    Ok(Expr::from_obj(dm::run(m, continue_cont, vec![])?))
 }

@@ -24,6 +24,7 @@ use lean_types::lean::parser::types::{
     Error, ErrorApi, InputContext, InputContextApi, ParserContext, ParserState, ParserStateApi,
 };
 use lean_types::prelude::*;
+use slean_base::chars::is_whitespace;
 
 // ---------------------------------------------------------------------------------------------
 // Helpers
@@ -68,11 +69,6 @@ fn str_lit_kind() -> Name {
 /// `numLitKind`.
 fn num_lit_kind() -> Name {
     qn("num")
-}
-
-/// `Lean.isWhitespace`-style `Char.isWhitespace`: space, tab, carriage return, newline.
-fn is_ws(c: u32) -> bool {
-    matches!(ch(c), ' ' | '\t' | '\r' | '\n')
 }
 
 /// A parser function written in Rust.
@@ -848,7 +844,7 @@ pub fn val(c: &ParserContext, s: ParserState) -> ParserState {
     if x == '"' as u32 {
         let s = b::str_lit_fn_aux(p, false, c, next(s, input(c), p));
         mk_node(s, syn("arg_str"), i)
-    } else if b::is_id_first(x) || b::is_id_begin_escape(x) {
+    } else if slean_base::chars::is_id_first(x) || b::is_id_begin_escape(x) {
         let s = b::raw_ident_fn(false, c, s);
         mk_node(s, syn("arg_ident"), i)
     } else if b::is_digit(x) {
@@ -880,8 +876,12 @@ fn non_empty_line(c: &ParserContext, s: ParserState) -> ParserState {
     atomic_fn(
         |c, s| {
             let s = ch_fn('\n', c, s);
-            let s = ok(s, |s| take_while(|x| is_ws(x) && x != '\n' as u32, c, s));
-            let s = ok(s, |s| satisfy(|x| !is_ws(x), "non-whitespace", c, s));
+            let s = ok(s, |s| {
+                take_while(|x| is_whitespace(x) && x != '\n' as u32, c, s)
+            });
+            let s = ok(s, |s| {
+                satisfy(|x| !is_whitespace(x), "non-whitespace", c, s)
+            });
             ok(s, |s| skip_to_newline(c, s))
         },
         c,
@@ -1365,7 +1365,7 @@ fn no_space_before(x: char, c: &ParserContext, s: ParserState) -> ParserState {
     if p == 0 {
         return s;
     }
-    if is_ws(get(c, input_prev(input(c), p))) {
+    if is_whitespace(get(c, input_prev(input(c), p))) {
         mk_error(s, &format!("'{x}' without preceding space"))
     } else {
         s
@@ -2379,16 +2379,7 @@ pub fn lookahead_ordered_list_indicator(
 
 /// `String.toNat?` of a run of ASCII digits.
 fn digits_to_nat(digits: &str) -> Option<Nat> {
-    if digits.is_empty() || !digits.bytes().all(|x| x.is_ascii_digit()) {
-        return None;
-    }
-    let ten = Nat::small(10);
-    Some(digits.bytes().fold(Nat::small(0), |acc, x| {
-        slean_rt::nat::big_add(
-            &slean_rt::nat::big_mul(&acc, &ten),
-            &Nat::small((x - b'0') as usize),
-        )
-    }))
+    Nat::from_decimal(digits.as_bytes())
 }
 
 /// `lookaheadUnorderedListIndicator ctxt p`: at an unordered list indicator, `p` of its type, from
@@ -3627,13 +3618,13 @@ fn formatter_or_else(
     use lean_types::lean::exception::Exception;
     let s = m.get_state();
     match lean_obj::closure::Closure::from_obj(f1)
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map_err(Exception::from_obj)
     {
         Err(e) if is_pp_backtrack(&e) => {
             m.state().set(s);
             lean_obj::closure::Closure::from_obj(f2)
-                .call(m, Vec::new())
+                .into_call(m, Vec::new())
                 .map_err(Exception::from_obj)
         }
         r => r,
@@ -3649,20 +3640,20 @@ fn parenthesizer_or_else(
     use lean_types::lean::exception::Exception;
     let s = m.get_state();
     match lean_obj::closure::Closure::from_obj(p1)
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map_err(Exception::from_obj)
     {
         Err(e) if is_pp_backtrack(&e) => {
             m.state().set(s);
             lean_obj::closure::Closure::from_obj(p2)
-                .call(m, Vec::new())
+                .into_call(m, Vec::new())
                 .map_err(Exception::from_obj)
         }
         r => r,
     }
 }
 
-/// `ifVerso.formatter f1 f2` (src/Lean/DocString/Parser.lean): `f1 <|> f2`.
+/// `Lean.Doc.Parser.ifVerso.formatter f1 f2` (src/Lean/DocString/Parser.lean): `f1 <|> f2`.
 #[lean_obj::lean_export("Lean.Doc.Parser.ifVerso.formatter", boxed, types(ret = "()"))]
 pub fn if_verso_formatter(
     m: &mut lean_types::monad::FormatterM<'_>,
@@ -3672,7 +3663,7 @@ pub fn if_verso_formatter(
     formatter_or_else(m, f1, f2)
 }
 
-/// `ifVerso.parenthesizer p1 p2`: `p1 <|> p2`.
+/// `Lean.Doc.Parser.ifVerso.parenthesizer p1 p2`: `p1 <|> p2`.
 #[lean_obj::lean_export("Lean.Doc.Parser.ifVerso.parenthesizer", boxed, types(ret = "()"))]
 pub fn if_verso_parenthesizer(
     m: &mut lean_types::monad::ParenthesizerM<'_>,
@@ -3682,7 +3673,7 @@ pub fn if_verso_parenthesizer(
     parenthesizer_or_else(m, p1, p2)
 }
 
-/// `ifVersoModuleDocs.formatter f1 f2`: `f1 <|> f2`.
+/// `Lean.Doc.Parser.ifVersoModuleDocs.formatter f1 f2`: `f1 <|> f2`.
 #[lean_obj::lean_export(
     "Lean.Doc.Parser.ifVersoModuleDocs.formatter",
     boxed,
@@ -3696,7 +3687,7 @@ pub fn if_verso_module_docs_formatter(
     formatter_or_else(m, f1, f2)
 }
 
-/// `ifVersoModuleDocs.parenthesizer p1 p2`: `p1 <|> p2`.
+/// `Lean.Doc.Parser.ifVersoModuleDocs.parenthesizer p1 p2`: `p1 <|> p2`.
 #[lean_obj::lean_export(
     "Lean.Doc.Parser.ifVersoModuleDocs.parenthesizer",
     boxed,

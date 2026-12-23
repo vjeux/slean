@@ -3,6 +3,7 @@
 //! Driven from our own machines through `gh`, as `xtask release` is (spec 035 DEC-1).
 
 use crate::util::Args;
+use slean_base::part::Part;
 use slean_pack::cdn::{Channel, Entry, Index, SCHEMA};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -95,7 +96,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 /// The packages a published workspace pins (DEC-5): its own package at its checkout's commit,
 /// then its manifest's (`slean_pack::cdn::install::pins`).
 fn publisher_pins(ws: &Path) -> Result<Vec<slean_pack::cdn::PackageRev>, String> {
-    let root = slean_pack::cdn::install::packages(ws)?.remove(0).0;
+    let root = slean_pack::cdn::install::expected(ws)?;
+    let root = root.packages[0].name.clone();
     let rev = crate::release::git(ws, &["rev-parse", "HEAD"])?;
     let mut pins = vec![slean_pack::cdn::PackageRev {
         name: root,
@@ -108,18 +110,11 @@ fn publisher_pins(ws: &Path) -> Result<Vec<slean_pack::cdn::PackageRev>, String>
 /// The library directories of a Lake workspace's packages, the workspace's own first, each with the name of the directory
 /// that a workspace which requires the package has it in (`slean_pack::held::Whose`): its name without quotes.
 fn package_libs(ws: &Path) -> Result<Vec<(String, PathBuf)>, String> {
-    let named = slean_pack::cdn::install::packages(ws)?;
-    let (root, _) = named.first().ok_or("a workspace has a package")?;
-    let root = root.replace(['«', '»'], "");
-    let mut libs = vec![(root, ws.join(".lake/build/lib/lean"))];
-    let deps = ws.join(".lake/packages");
-    if deps.is_dir() {
-        for e in crate::release::sorted_entries(&deps)? {
-            let name = e.file_name().to_string_lossy().into_owned();
-            libs.push((name, e.path().join(".lake/build/lib/lean")));
-        }
-    }
-    Ok(libs.into_iter().filter(|(_, l)| l.is_dir()).collect())
+    let packages = slean_pack::cdn::install::expected(ws)?.packages;
+    let libs = packages
+        .into_iter()
+        .map(|p| (p.name.replace(['«', '»'], ""), p.lib));
+    Ok(libs.filter(|(_, l)| l.is_dir()).collect())
 }
 
 /// `cdn build` (FR6): a project's object and Lake files, from its workspace built by a slean
@@ -254,8 +249,7 @@ fn pack_object(
         .into_iter()
         .zip(&oleans)
         .map(|(b, (_, o, _))| {
-            slean_pack::raw::Pack::open(std::sync::Arc::new(b))
-                .map_err(|e| format!("{}: {e}", o.display()))
+            slean_pack::raw::Pack::of_bytes(b).map_err(|e| format!("{}: {e}", o.display()))
         })
         .collect::<Result<_, _>>()?;
     // (each with its package, for whose directory it's installed: FR22)
@@ -264,20 +258,18 @@ fn pack_object(
     drop(opened);
     // FR23: its modules' Lake files in its own sections, so that an install as a package pack
     // fetches it alone.
-    let raw = std::sync::Arc::new(raw);
-    let pack = slean_pack::raw::Pack::open(raw.clone()).map_err(|e| format!("{project}: {e}"))?;
+    let pack = slean_pack::raw::Pack::of_bytes(raw).map_err(|e| format!("{project}: {e}"))?;
     let mut modules =
         slean_pack::adapter::module_names(&pack).map_err(|e| format!("{project}: {e}"))?;
-    drop(pack);
     modules.sort();
     modules.dedup();
     let files = lake_files(ws, &modules, stock_s)?;
-    let raw = slean_pack::cdn::install::with_lake_files(&raw, files.clone())
+    let raw = slean_pack::cdn::install::with_lake_files(pack.bytes(), files.clone())
         .map_err(|e| format!("{project}: {e}"))?;
+    drop(pack);
     names_no_path_of(ws, project, &raw)?;
     let raw_len = raw.len();
-    let raw = slean_pack::raw::Pack::open(std::sync::Arc::new(raw))
-        .map_err(|e| format!("{project}: {e}"))?;
+    let raw = slean_pack::raw::Pack::of_bytes(raw).map_err(|e| format!("{project}: {e}"))?;
     let compact = slean_pack::compact::encode(&raw, slean_pack::compact::RELEASE_LEVEL)
         .map_err(|e| format!("{project}: {e}"))?;
     std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
@@ -325,7 +317,7 @@ fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
     } else {
         bytes
     };
-    let pack = slean_pack::raw::Pack::open(std::sync::Arc::new(raw)).map_err(|e| {
+    let pack = slean_pack::raw::Pack::of_bytes(raw).map_err(|e| {
         at(&format!(
             "not a pack (`cdn build` writes one; spec 035 FR22): {e}"
         ))
@@ -362,7 +354,7 @@ fn get(args: &Args) -> Result<(), String> {
     let ws = ws
         .canonicalize()
         .map_err(|e| format!("{}: {e}", ws.display()))?;
-    let packages = slean_pack::cdn::install::packages(&ws)?;
+    let packages = slean_pack::cdn::install::expected(&ws)?;
     let fetcher = slean_pack::cdn::Fetcher::new(base)?;
     let index = fetcher.fetch_index()?;
     // By name, or (DEC-5) the object for the revisions the workspace's manifest pins.
@@ -408,28 +400,38 @@ fn get(args: &Args) -> Result<(), String> {
     Ok(())
 }
 
-/// The module files an object holds (spec 017 FR50): a module's Lake files are every other file
-/// Lake wrote for it (spec 035 DEC-13).
-const MODULE_EXTS: [&str; 5] = ["olean", "olean.server", "olean.private", "ir", "ir.sig"];
-
-/// Native code Lake builds: never part of the Lake files (spec 035 DEC-13, spec 003 FR14).
-const NATIVE: [&str; 6] = ["c.o", "c.o.export", "c.o.noexport", "o", "so", "dylib"];
+/// Whether `name`, a file of a module in its package's build directory, is one of its Lake files (spec 035 DEC-13): what
+/// Lake wrote for it, but for
+/// - the files that an object holds (spec 017 FR50);
+/// - what Lake gives a run of `lean` or `leanir`: written anew before each, it names every file that the module reads by
+///   its path on this machine, half a megabyte for a module of Mathlib;
+/// - native code and what Lake keeps of it, which Lake compiles again from the C (spec 003 FR14).
+fn is_lake_file(name: &str) -> bool {
+    let native = |p: Part| matches!(p, Part::Object | Part::HidingObject | Part::BitcodeObject);
+    let kept = [".hash", ".trace"].iter().find_map(|k| {
+        let (_, of) = Part::split(name.strip_suffix(k)?)?;
+        native(of).then_some(())
+    });
+    kept.is_none()
+        && Part::split(name).is_none_or(|(_, p)| {
+            p.level().is_none() && !native(p) && !matches!(p, Part::Setup | Part::IrSetup)
+        })
+}
 
 /// The Lake files of `modules` in the built workspace `ws` (spec 035 DEC-13): (path in the archive,
 /// file), sorted. A module is found in the package whose `lib/lean` holds its `.olean`; one that
 /// no package holds (the toolchain's `Init`, `Lean`, ...) has none.
 fn lake_files(ws: &Path, modules: &[String], stock_s: bool) -> Result<LakeFiles, String> {
-    let packages = slean_pack::cdn::install::packages(ws)?;
+    let packages = slean_pack::cdn::install::expected(ws)?.packages;
     let mut listings: std::collections::HashMap<PathBuf, Vec<String>> = Default::default();
     let mut out = Vec::new();
     for m in modules {
-        let rel = m.replace('.', "/");
-        let Some((pkg, build)) = packages
-            .iter()
-            .find(|(_, b)| b.join("lib/lean").join(format!("{rel}.olean")).is_file())
-        else {
+        let rel = slean_base::modname::stem(m);
+        let holds = |p: &&slean_base::layout::Layout| Part::Olean.at(p.lib.join(&rel)).is_file();
+        let Some(package) = packages.iter().find(holds) else {
             continue;
         };
+        let (pkg, build) = (&package.name, &package.build);
         let (dir, last) = rel.rsplit_once('/').unwrap_or(("", &rel));
         for sub in ["lib/lean", "ir"] {
             let d = build.join(sub).join(dir);
@@ -444,25 +446,8 @@ fn lake_files(ws: &Path, modules: &[String], stock_s: bool) -> Result<LakeFiles,
                 };
                 listings.insert(d.clone(), names);
             }
-            let prefix = format!("{last}.");
             for name in &listings[&d] {
-                let Some(ext) = name.strip_prefix(&prefix) else {
-                    continue;
-                };
-                if sub == "lib/lean" && MODULE_EXTS.contains(&ext) {
-                    continue;
-                }
-                // (Lake writes it anew before each run of `lean`; it names every module file the module reads by
-                // its path on this machine, half a megabyte for a module of Mathlib)
-                if ext == "setup.json" {
-                    continue;
-                }
-                // Native code (a precompiled module's `.c.o.export`, its hash and trace) is never
-                // shipped: Lake compiles it again from the `.c` (spec 003 FR14).
-                if NATIVE
-                    .iter()
-                    .any(|n| ext == *n || ext.starts_with(&format!("{n}.")))
-                {
+                if Part::module_of(name) != Some(last) || !is_lake_file(name) {
                     continue;
                 }
                 let inner = if dir.is_empty() {
@@ -472,7 +457,7 @@ fn lake_files(ws: &Path, modules: &[String], stock_s: bool) -> Result<LakeFiles,
                 };
                 let path = d.join(name);
                 let data = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-                let data = if ext == "trace" {
+                let data = if Part::Trace.is(&path) || Part::IrTrace.is(&path) {
                     published_trace(&path, data, stock_s)?
                 } else {
                     data
@@ -955,9 +940,18 @@ mod tests {
             file(&format!(".lake/build/ir/A/B.{ext}"));
         }
         file(".lake/build/lib/lean/A/BC.trace");
+        // (a module named like one of another's files, and what Lake gives `leanir`)
+        for f in [
+            "lib/lean/A/B.c.olean",
+            "lib/lean/A/B.c.trace",
+            "ir/A/B.c.c",
+            "ir/A/B.irsetup.json",
+        ] {
+            file(&format!(".lake/build/{f}"));
+        }
         file(".lake/packages/dep/.lake/build/lib/lean/D.olean");
         file(".lake/packages/dep/.lake/build/lib/lean/D.trace");
-        let modules = ["A.B".to_string(), "D".to_string(), "Init".to_string()];
+        let modules = ["A.B", "A.«B.c»", "D", "Init"].map(String::from);
         let names: Vec<String> = lake_files(&ws, &modules, true)
             .unwrap()
             .into_iter()
@@ -968,7 +962,9 @@ mod tests {
             [
                 "dep/lib/lean/D.trace",
                 "ws/ir/A/B.c",
+                "ws/ir/A/B.c.c",
                 "ws/ir/A/B.c.hash",
+                "ws/lib/lean/A/B.c.trace",
                 "ws/lib/lean/A/B.ilean",
                 "ws/lib/lean/A/B.olean.hash",
                 "ws/lib/lean/A/B.trace",
@@ -1048,7 +1044,10 @@ mod tests {
             plan(&published, &ch, std::slice::from_ref(&lean), &[]).unwrap(),
             []
         );
-        let mathlib = (entry("mathlib@v4.36.0", 'b'), PathBuf::from("/x/m.slean"));
+        let mathlib = (
+            entry(&format!("mathlib@{}", slean_base::lean_release::TAG), 'b'),
+            PathBuf::from("/x/m.slean"),
+        );
         let more = plan(&published, &ch, &[lean.clone(), mathlib.clone()], &[]).unwrap();
         assert_eq!(more.len(), 2, "{more:?}");
         assert!(matches!(&more[0], Action::Upload { name, .. } if *name == mathlib.0.file_name()));

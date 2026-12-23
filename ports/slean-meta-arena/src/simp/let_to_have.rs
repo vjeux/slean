@@ -4,9 +4,11 @@
 //! tracking ([`Checker::zeta_track`]), at `all` transparency, in `withInferTypeConfig`.
 
 use super::{SimpHost, with_cfg};
+use crate::R;
 use crate::{Checker, Transparency, decline};
-use rustc_hash::{FxHashMap, FxHashSet};
-use slean_kernel::R;
+use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_kernel::level::LevelOps as _;
+use slean_kernel::walk;
 use slean_term::{ExprId, ExprView, LevelId, Terms as _, TermsMut as _};
 
 /// `Result`: the transformed term and its type, when computed.
@@ -41,22 +43,8 @@ impl M {
 
 /// `hasDepLet e`: a dependent `let` in `e`.
 fn has_dep_let<C: SimpHost>(chk: &Checker<'_, C>, e: ExprId) -> bool {
-    let mut seen = FxHashSet::default();
-    let mut stack = vec![e];
-    while let Some(x) = stack.pop() {
-        if !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            ExprView::Let(_, _, _, _, false) => return true,
-            ExprView::Let(_, t, v, b, true) => stack.extend([t, v, b]),
-            ExprView::App(f, a) => stack.extend([f, a]),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => stack.extend([t, b]),
-            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => stack.push(y),
-            _ => {}
-        }
-    }
-    false
+    let dep_let = |x| matches!(chk.st.expr_view(x), ExprView::Let(_, _, _, _, false));
+    walk::find(&chk.st, e, |_, _| true, dep_let)
 }
 
 /// `e.approxDepth ≤ d` (`Expr.Data`'s depth: a leaf's 0, a node's one more than its parts').
@@ -120,7 +108,7 @@ fn visit_dep_expr<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<()> {
     let mut work = vec![e];
     while let Some(x) = work.pop() {
         let x = crate::inst(chk, x);
-        for fv in fvars_in_order(chk, x) {
+        for fv in walk::fvars(&chk.st, x) {
             if visited.insert(fv) {
                 let d = crate::infer::fvar_decl(chk, fv)?;
                 // `isLetVar`: a `let`, not a `have`.
@@ -135,31 +123,6 @@ fn visit_dep_expr<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<()> {
         }
     }
     Ok(())
-}
-
-/// `(collectFVars {} e).fvarIds`, in the order `CollectFVars` meets them.
-fn fvars_in_order<C: SimpHost>(chk: &Checker<'_, C>, e: ExprId) -> Vec<ExprId> {
-    let mut out = Vec::new();
-    let mut seen = FxHashSet::default();
-    let mut stack = vec![e];
-    while let Some(x) = stack.pop() {
-        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            ExprView::FVar(_) => {
-                if !out.contains(&x) {
-                    out.push(x);
-                }
-            }
-            ExprView::App(f, a) => stack.extend([a, f]),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => stack.extend([b, t]),
-            ExprView::Let(_, t, v, b, _) => stack.extend([b, v, t]),
-            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => stack.push(y),
-            _ => {}
-        }
-    }
-    out
 }
 
 /// `checkMVar mvarId args`: a delayed-assigned metavariable's arguments for its `let` variables
@@ -180,8 +143,8 @@ fn check_mvar<C: SimpHost>(chk: &mut Checker<'_, C>, m: &M, mv: ExprId, args: &[
     }
     crate::ensure_mvar(chk, d.pending);
     let Some(lctx) = chk.ctx.mctx().decl(d.pending).map(|d| d.lctx.clone()) else {
-        let unknown = crate::InferFailure::UnknownMVar(d.pending);
-        return crate::infer::fail(chk, unknown, "letToHave: an unknown metavariable");
+        let unknown = crate::Throw::UndeclaredMVar(d.pending);
+        return crate::error::throw(chk, unknown);
     };
     for (&fv, &arg) in fvars.iter().zip(args) {
         if C::local_decl_in(chk, &lctx, fv).is_some_and(|d| d.value.is_some()) {
@@ -248,7 +211,7 @@ fn visit_type<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId) -> R<
 /// `visitAppArgs e`: under checking each prefix of the application cached.
 fn visit_app_args<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId) -> R<Res> {
     if m.check() {
-        let (head, args) = super::spine(chk, e);
+        let (head, args) = chk.spine(e);
         if matches!(chk.st.expr_view(head), ExprView::MVar(_)) {
             check_mvar(chk, m, head, &args)?;
         }
@@ -331,7 +294,7 @@ fn visit_foralls<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId) ->
     for &d in doms.iter().rev() {
         let dt = res_type(chk, m, d)?;
         let du = sort_level(chk, dt)?;
-        u = crate::level::mk_level_imax_prime(chk, du, u);
+        u = chk.st.mk_level_imax_prime(du, u);
     }
     let ty = chk.st.mk_sort(u);
     Ok(Res {
@@ -475,7 +438,7 @@ fn visit_proj<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId, s: Re
         return Ok(Res::of(e2));
     }
     let t = crate::infer::infer_type(chk, e2)?;
-    let t = crate::simp_arith::cleanup_annotations(chk, t);
+    let t = chk.cleanup_annotations(t);
     Ok(Res {
         expr: e2,
         ty: Some(t),
@@ -527,7 +490,7 @@ fn visit<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId) -> R<Res> 
         ExprView::Lam(..) | ExprView::Let(..) => {
             check_cache(chk, m, e, |chk, m| visit_lambda_let(chk, m, e))
         }
-        ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_) => {
+        ExprView::Nat(_) | ExprView::Str(_) => {
             let t = crate::infer::infer_type(chk, e)?;
             Ok(Res {
                 expr: e,

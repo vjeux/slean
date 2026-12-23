@@ -41,7 +41,7 @@ pub fn set(tk: &CancelToken) {
 /// `IO.CancelToken.isSet tk` (BaseIO).
 #[lean_obj::lean_export("IO.CancelToken.isSet", world, boxed)]
 pub fn is_set(tk: &CancelToken) -> bool {
-    flag(|| lean_types::externs::init::system::st::r_ref_get_(set_ref(tk))).unbox() == Some(1)
+    slean_rt::wanted::is_set(tk.as_obj())
 }
 
 /// `IO.CancelToken.onSet tk action` (BaseIO): `action` chained synchronously on the promise's
@@ -51,7 +51,7 @@ pub fn is_set(tk: &CancelToken) -> bool {
 pub fn on_set(tk: &CancelToken, action: Obj) {
     let k = Closure::from_fn_with(vec![action], 2, |caps, _args| {
         // `fun _ => action`, run in `BaseIO` (its world argument)
-        Closure::from_obj(caps[0].clone()).apply1(Obj::boxed(0))
+        Closure::from_obj(caps[0].take()).into_apply1(Obj::boxed(0))
     });
     let task = lean_types::externs::init::system::promise::result_q(tk.promise());
     drop(crate::system::init::system::io::base_io_chain_task(

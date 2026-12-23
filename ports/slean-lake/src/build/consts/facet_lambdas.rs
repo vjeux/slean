@@ -2,6 +2,7 @@
 //! ported and exported: the facet configurations in `facets_*` close over these symbols.
 
 use lean_obj::{LString, Obj};
+use slean_base::part::Part;
 
 /// `formatQuery fmt a` for an output whose `QueryText` is empty and whose `QueryJson` is
 /// `null` (`Unit` and the opaque outputs): `""` as text, `"null"` as JSON.
@@ -368,7 +369,7 @@ pub fn module_olean_fetch_lam_1(
     let err = LString::new("No olean generated. This is likely an error in Lean or Lake.");
     fetch_art_core(
         MODULE_ELAB_ARTS.get(),
-        "olean",
+        Part::Olean.ext(),
         olean,
         err,
         false,
@@ -384,25 +385,25 @@ pub fn module_olean_fetch_lam_1(
 }
 
 macro_rules! art_fetches {
-    ($($(#[$doc:meta])* $f:ident = $src:ident, $facet:literal, $pick:ident;)*) => {$(
+    ($($(#[$doc:meta])* $f:ident = $src:ident, $part:ident, $pick:ident;)*) => {$(
         $(#[$doc])*
         #[allow(clippy::too_many_arguments)]
         pub fn $f(_ext: Obj, err: Obj, _kind: Obj, dk: Obj, m: Obj, fetch: Obj, pkg: Obj, stack: Obj, store: Obj, ctx: Obj, log: Obj) -> Obj {
             use lean_obj::Value;
-            fetch_art_core($src.get(), $facet, $pick, LString::from_obj(err), false, dk, m, fetch, &pkg, &stack, &store, &ctx, log)
+            fetch_art_core($src.get(), Part::$part.ext(), $pick, LString::from_obj(err), false, dk, m, fetch, &pkg, &stack, &store, &ctx, log)
         }
     )*};
 }
 
 art_fetches! {
     /// `Lake.Module.oleanServerFacetConfig._lam_1`: `fetchOLeanCore "olean.server" (·.oleanServer?)`.
-    #[lean_obj::lean_export("Lake.Module.oleanServerFacetConfig._lam_1", world, boxed)] module_olean_server_fetch_lam_1 = MODULE_ELAB_ARTS, "olean.server", olean_server;
+    #[lean_obj::lean_export("Lake.Module.oleanServerFacetConfig._lam_1", world, boxed)] module_olean_server_fetch_lam_1 = MODULE_ELAB_ARTS, Server, olean_server;
     /// `Lake.Module.oleanPrivateFacetConfig._lam_1`: `fetchOLeanCore "olean.private" (·.oleanPrivate?)`.
-    #[lean_obj::lean_export("Lake.Module.oleanPrivateFacetConfig._lam_1", world, boxed)] module_olean_private_fetch_lam_1 = MODULE_ELAB_ARTS, "olean.private", olean_private;
+    #[lean_obj::lean_export("Lake.Module.oleanPrivateFacetConfig._lam_1", world, boxed)] module_olean_private_fetch_lam_1 = MODULE_ELAB_ARTS, Private, olean_private;
     /// `Lake.Module.irSigFacetConfig._lam_1`: `fetchIRArtCore "ir.sig" (·.irSig?)`.
-    #[lean_obj::lean_export("Lake.Module.irSigFacetConfig._lam_1", world, boxed)] module_ir_sig_fetch_lam_1 = MODULE_IR_ARTS, "ir.sig", ir_sig;
+    #[lean_obj::lean_export("Lake.Module.irSigFacetConfig._lam_1", world, boxed)] module_ir_sig_fetch_lam_1 = MODULE_IR_ARTS, IrSig, ir_sig;
     /// `Lake.Module.irFacetConfig._lam_1`: `fetchIRArtCore "ir" (·.ir?)`.
-    #[lean_obj::lean_export("Lake.Module.irFacetConfig._lam_1", world, boxed)] module_ir_fetch_lam_1 = MODULE_IR_ARTS, "ir", ir;
+    #[lean_obj::lean_export("Lake.Module.irFacetConfig._lam_1", world, boxed)] module_ir_fetch_lam_1 = MODULE_IR_ARTS, Ir, ir;
 }
 
 /// `Lake.Module.ileanFacetConfig._lam_1`: the elaboration's `.ilean`.
@@ -420,7 +421,7 @@ pub fn module_ilean_fetch_lam_1(
 ) -> Obj {
     fetch_art_core(
         MODULE_ELAB_ARTS.get(),
-        "ilean",
+        Part::Ilean.ext(),
         ilean,
         LString::new(""),
         false,

@@ -81,13 +81,7 @@ fn verdict(m: &mut CoreM<'_>, outcome: Outcome) -> Res<SolverResult> {
             "The external prover produced unexpected output, stdout:\nc UNKNOWN\n\nstderr:\n",
         ),
         Outcome::Timeout => throw_sat_timeout(m),
-        Outcome::Interrupted => {
-            use lean_types::lean::data::kv_map::{KVMap, KVMapApi as _};
-            let id = crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
-                .get()
-                .clone();
-            Err(Exception::internal(id, KVMap::mk(lean_types::List::nil())))
-        }
+        Outcome::Interrupted => Err(crate::core::rt::imports::interrupt_exception()),
     }
 }
 
@@ -121,11 +115,8 @@ pub fn sat_query(
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         m.ctx().to_cold().cancel_tk_q().get().cloned()
     };
-    let mut cancelled = || {
-        token
-            .clone()
-            .is_some_and(slean_init::system::init::system::cancel_token::is_set_export)
-    };
+    let token = token.as_ref().map(lean_obj::Value::as_obj);
+    let mut cancelled = || slean_rt::wanted::should_stop(token, 0).is_some();
     let Some(search) = SEARCH.get() else {
         return Ok(None);
     };

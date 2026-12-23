@@ -7,19 +7,18 @@ use lean_types::List;
 use lean_types::init::prelude::{Name, NameApi, NameView};
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 
 /// `Name.toExprAux.go`'s and `mkStr`'s closed terms (spec 002 FR16): built once, as the compiled
 /// code's `_closed_N` are (a per-call `mkConst` of a parsed name is what made these entries cost
 /// +13 G instructions on core/omega, oracle Dec 10).
 static NAME_STR: lean_obj::LeanLazy<Expr> =
-    lean_obj::LeanLazy::new(|| mk_const(super::closed::mk_name("Lean.Name.str"), List::nil()));
+    lean_obj::LeanLazy::new(|| mk_const(lean_name!("Lean.Name.str"), List::nil()));
 static NAME_NUM: lean_obj::LeanLazy<Expr> =
-    lean_obj::LeanLazy::new(|| mk_const(super::closed::mk_name("Lean.Name.num"), List::nil()));
-static NAME_ANONYMOUS: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| {
-    mk_const(super::closed::mk_name("Lean.Name.anonymous"), List::nil())
-});
-static N_LEAN_NAME: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| super::closed::mk_name("Lean.Name"));
+    lean_obj::LeanLazy::new(|| mk_const(lean_name!("Lean.Name.num"), List::nil()));
+static NAME_ANONYMOUS: lean_obj::LeanLazy<Expr> =
+    lean_obj::LeanLazy::new(|| mk_const(lean_name!("Lean.Name.anonymous"), List::nil()));
+static N_LEAN_NAME: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| lean_name!("Lean.Name"));
 /// `Name.toExprAux.isSimple n sz`.
 fn is_simple(n: &Name, sz: usize) -> bool {
     match n.view() {
@@ -136,14 +135,14 @@ pub fn inst_to_expr_int_mk_nat(n: lean_obj::Nat) -> lean_types::lean::expr::Expr
     static OF_NAT0: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| {
         let zero = crate::lean_globals::lean::level::LEVEL_ZERO.get().clone();
         mk_const(
-            super::closed::mk_name("OfNat.ofNat"),
+            lean_name!("OfNat.ofNat"),
             lean_types::List::from_vec(vec![zero]),
         )
     });
     static INT: lean_obj::LeanLazy<Expr> =
-        lean_obj::LeanLazy::new(|| mk_const(super::closed::mk_name("Int"), List::nil()));
+        lean_obj::LeanLazy::new(|| mk_const(lean_name!("Int"), List::nil()));
     static INST_OF_NAT: lean_obj::LeanLazy<Expr> =
-        lean_obj::LeanLazy::new(|| mk_const(super::closed::mk_name("instOfNat"), List::nil()));
+        lean_obj::LeanLazy::new(|| mk_const(lean_name!("instOfNat"), List::nil()));
     let r = mk_raw_nat_lit(n);
     let inst = lean_types::lean::expr::Expr::app(INST_OF_NAT.get().clone(), r.clone());
     mk_app3(OF_NAT0.get().clone(), INT.get().clone(), r, inst)
@@ -174,15 +173,15 @@ pub mod instances {
         pap fn bit_vec_lam_0_pap(n: Obj) -> Closure = "l_Lean_instToExprBitVec___lam__0" / 2;
     }
 
-    fn name(s: &str) -> Name {
-        super::super::closed::mk_name(s)
-    }
-    fn konst(s: &str) -> Expr {
-        mk_const(name(s), List::nil())
+    fn konst(s: NameLit) -> Expr {
+        mk_const(crate::data::names::of(s), List::nil())
     }
     /// `.const n [0]` (one universe, `Level.ofNat 0`).
-    fn konst0(s: &str) -> Expr {
-        mk_const(name(s), List::cons(Level::zero(), List::nil()))
+    fn konst0(s: NameLit) -> Expr {
+        mk_const(
+            crate::data::names::of(s),
+            List::cons(Level::zero(), List::nil()),
+        )
     }
     fn levels(us: &[&Level]) -> List<Level> {
         us.iter()
@@ -191,30 +190,31 @@ pub mod instances {
     }
 
     // The closed terms (spec 002 FR16): built once.
-    static OF_NAT: LeanLazy<Expr> = LeanLazy::new(|| konst0("OfNat.ofNat"));
-    static NEG: LeanLazy<Expr> = LeanLazy::new(|| konst0("Neg.neg"));
-    static C_FIN: LeanLazy<Expr> = LeanLazy::new(|| konst("Fin"));
-    static FIN_INST_OF_NAT: LeanLazy<Expr> = LeanLazy::new(|| konst("Fin.instOfNat"));
-    static NAT_INST_NE_ZERO_SUCC: LeanLazy<Expr> = LeanLazy::new(|| konst("Nat.instNeZeroSucc"));
-    static C_BIT_VEC: LeanLazy<Expr> = LeanLazy::new(|| konst("BitVec"));
-    static BIT_VEC_OF_NAT: LeanLazy<Expr> = LeanLazy::new(|| konst("BitVec.ofNat"));
-    static C_RAT: LeanLazy<Expr> = LeanLazy::new(|| konst("Rat"));
-    static RAT_INST_NEG: LeanLazy<Expr> = LeanLazy::new(|| konst("Rat.instNeg"));
-    static RAT_INST_OF_NAT: LeanLazy<Expr> = LeanLazy::new(|| konst("Rat.instOfNat"));
-    static C_INT8: LeanLazy<Expr> = LeanLazy::new(|| konst("Int8"));
-    static INT8_INST_OF_NAT: LeanLazy<Expr> = LeanLazy::new(|| konst("Int8.instOfNat"));
-    static C_INT16: LeanLazy<Expr> = LeanLazy::new(|| konst("Int16"));
-    static INT16_INST_OF_NAT: LeanLazy<Expr> = LeanLazy::new(|| konst("Int16.instOfNat"));
-    static C_INT32: LeanLazy<Expr> = LeanLazy::new(|| konst("Int32"));
-    static INT32_INST_OF_NAT: LeanLazy<Expr> = LeanLazy::new(|| konst("Int32.instOfNat"));
-    static C_INT64: LeanLazy<Expr> = LeanLazy::new(|| konst("Int64"));
-    static INT64_INST_OF_NAT: LeanLazy<Expr> = LeanLazy::new(|| konst("Int64.instOfNat"));
-    static N_LIST_TO_ARRAY: LeanLazy<Name> = LeanLazy::new(|| name("List.toArray"));
-    static N_LIST_NIL: LeanLazy<Name> = LeanLazy::new(|| name("List.nil"));
-    static N_LIST_CONS: LeanLazy<Name> = LeanLazy::new(|| name("List.cons"));
-    static N_ARRAY: LeanLazy<Name> = LeanLazy::new(|| name("Array"));
-    static N_PROD: LeanLazy<Name> = LeanLazy::new(|| name("Prod"));
-    static N_PROD_MK: LeanLazy<Name> = LeanLazy::new(|| name("Prod.mk"));
+    static OF_NAT: LeanLazy<Expr> = LeanLazy::new(|| konst0(name!("OfNat.ofNat")));
+    static NEG: LeanLazy<Expr> = LeanLazy::new(|| konst0(name!("Neg.neg")));
+    static C_FIN: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("Fin")));
+    static FIN_INST_OF_NAT: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("Fin.instOfNat")));
+    static NAT_INST_NE_ZERO_SUCC: LeanLazy<Expr> =
+        LeanLazy::new(|| konst(name!("Nat.instNeZeroSucc")));
+    static C_BIT_VEC: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("BitVec")));
+    static BIT_VEC_OF_NAT: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("BitVec.ofNat")));
+    static C_RAT: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("Rat")));
+    static RAT_INST_NEG: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("Rat.instNeg")));
+    static RAT_INST_OF_NAT: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("Rat.instOfNat")));
+    static C_INT8: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("Int8")));
+    static INT8_INST_OF_NAT: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("Int8.instOfNat")));
+    static C_INT16: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("Int16")));
+    static INT16_INST_OF_NAT: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("Int16.instOfNat")));
+    static C_INT32: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("Int32")));
+    static INT32_INST_OF_NAT: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("Int32.instOfNat")));
+    static C_INT64: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("Int64")));
+    static INT64_INST_OF_NAT: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("Int64.instOfNat")));
+    static N_LIST_TO_ARRAY: LeanLazy<Name> = LeanLazy::new(|| lean_name!("List.toArray"));
+    static N_LIST_NIL: LeanLazy<Name> = LeanLazy::new(|| lean_name!("List.nil"));
+    static N_LIST_CONS: LeanLazy<Name> = LeanLazy::new(|| lean_name!("List.cons"));
+    static N_ARRAY: LeanLazy<Name> = LeanLazy::new(|| lean_name!("Array"));
+    static N_PROD: LeanLazy<Name> = LeanLazy::new(|| lean_name!("Prod"));
+    static N_PROD_MK: LeanLazy<Name> = LeanLazy::new(|| lean_name!("Prod.mk"));
 
     /// `mkApp3 (.const ``OfNat.ofNat [0]) ty r (.app inst r)` with `r := mkRawNatLit n`: the
     /// numeral `n` of the type `ty` (its `OfNat` instance `inst`).
@@ -289,8 +289,8 @@ pub mod instances {
             );
             let p = lean_types::Prod::<Obj, Obj>::from_obj(p);
             let f = mk_const(N_PROD_MK.get().clone(), levels(&[&u, &v]));
-            let a = Expr::from_obj(Closure::cast_ref(&to_expr_a).apply1(p.fst().clone()));
-            let b = Expr::from_obj(Closure::cast_ref(&to_expr_b).apply1(p.snd().clone()));
+            let a = Expr::from_obj(Closure::from_obj(to_expr_a).into_apply1(p.fst().clone()));
+            let b = Expr::from_obj(Closure::from_obj(to_expr_b).into_apply1(p.snd().clone()));
             mk_app4(f, ty_a, ty_b, a, b).into_obj()
         }
 
@@ -474,14 +474,14 @@ pub mod insts {
         pap fn preresolved_lam_pap(inst: Obj) -> Closure = "l_Lean_instToExprPreresolved___lam__0" / 2;
     }
 
-    fn name(s: &str) -> Name {
-        super::super::closed::mk_name(s)
+    fn konst(s: NameLit) -> Expr {
+        mk_const(crate::data::names::of(s), List::nil())
     }
-    fn konst(s: &str) -> Expr {
-        mk_const(name(s), List::nil())
-    }
-    fn konst0(s: &str) -> Expr {
-        mk_const(name(s), List::cons(Level::zero(), List::nil()))
+    fn konst0(s: NameLit) -> Expr {
+        mk_const(
+            crate::data::names::of(s),
+            List::cons(Level::zero(), List::nil()),
+        )
     }
     fn inst(f: Closure, ty: &'static LeanLazy<Expr>) -> Obj {
         ToExpr::<Obj>::mk(f.into_obj(), ty.get().clone()).into_obj()
@@ -499,7 +499,7 @@ pub mod insts {
 
     macro_rules! konsts {
         ($($id:ident = $f:ident($s:literal);)*) => {
-            $(static $id: LeanLazy<Expr> = LeanLazy::new(|| $f($s));)*
+            $(static $id: LeanLazy<Expr> = LeanLazy::new(|| $f(name!($s)));)*
         };
     }
     konsts! {
@@ -551,9 +551,9 @@ pub mod insts {
     }
     /// `List.nil.{0} String` and `List.cons.{0} String`.
     static LIST_NIL_STRING: LeanLazy<Expr> =
-        LeanLazy::new(|| mk_app(konst0("List.nil"), T_STRING.get().clone()));
+        LeanLazy::new(|| mk_app(konst0(name!("List.nil")), T_STRING.get().clone()));
     static LIST_CONS_STRING: LeanLazy<Expr> =
-        LeanLazy::new(|| mk_app(konst0("List.cons"), T_STRING.get().clone()));
+        LeanLazy::new(|| mk_app(konst0(name!("List.cons")), T_STRING.get().clone()));
 
     macro_rules! instances {
         ($($id:ident, $(#[$f_lean:meta])* $f:ident = $pap:ident, $ty:ident;)*) => {
@@ -805,15 +805,12 @@ pub mod list_option_insts {
         pap fn option_lam_0_pap(u: Obj, ty: Obj, to_expr: Obj) -> Closure = "l_Lean_instToExprOptionOfToLevel___redArg___lam__0" / 4;
     }
 
-    fn name(s: &str) -> Name {
-        super::super::closed::mk_name(s)
-    }
-    static N_LIST: LeanLazy<Name> = LeanLazy::new(|| name("List"));
-    static N_LIST_NIL: LeanLazy<Name> = LeanLazy::new(|| name("List.nil"));
-    static N_LIST_CONS: LeanLazy<Name> = LeanLazy::new(|| name("List.cons"));
-    static N_OPTION: LeanLazy<Name> = LeanLazy::new(|| name("Option"));
-    static N_OPTION_NONE: LeanLazy<Name> = LeanLazy::new(|| name("Option.none"));
-    static N_OPTION_SOME: LeanLazy<Name> = LeanLazy::new(|| name("Option.some"));
+    static N_LIST: LeanLazy<Name> = LeanLazy::new(|| lean_name!("List"));
+    static N_LIST_NIL: LeanLazy<Name> = LeanLazy::new(|| lean_name!("List.nil"));
+    static N_LIST_CONS: LeanLazy<Name> = LeanLazy::new(|| lean_name!("List.cons"));
+    static N_OPTION: LeanLazy<Name> = LeanLazy::new(|| lean_name!("Option"));
+    static N_OPTION_NONE: LeanLazy<Name> = LeanLazy::new(|| lean_name!("Option.none"));
+    static N_OPTION_SOME: LeanLazy<Name> = LeanLazy::new(|| lean_name!("Option.some"));
 
     fn us(u: &Level) -> List<Level> {
         List::cons(u.clone(), List::nil())
@@ -872,7 +869,7 @@ pub mod list_option_insts {
         match lean_types::Option::<Obj>::cast_ref(&o).get() {
             None => mk_app(mk_const(N_OPTION_NONE.get().clone(), us(&u)), ty).into_obj(),
             Some(x) => {
-                let v = Expr::from_obj(Closure::cast_ref(&to_expr).apply1(x.clone()));
+                let v = Expr::from_obj(Closure::from_obj(to_expr).into_apply1(x.clone()));
                 mk_app_b(mk_const(N_OPTION_SOME.get().clone(), us(&u)), ty, v).into_obj()
             }
         }
@@ -884,7 +881,6 @@ pub mod list_option_insts {
 pub mod rat_inst {
     use super::super::expr::{mk_app_b, mk_const};
     use lean_obj::{Int, LeanLazy, Nat, Obj, Value};
-    use lean_types::init::prelude::Name;
     use lean_types::lean::expr::Expr;
     use lean_types::lean::level::Level;
     use lean_types::lean::level::LevelApi;
@@ -895,20 +891,17 @@ pub mod rat_inst {
         pap fn lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_instToExprRat___lam__0" / 1;
     }
 
-    fn name(s: &str) -> Name {
-        super::super::closed::mk_name(s)
-    }
     fn zeros(n: usize) -> List<Level> {
         (0..n).fold(List::nil(), |acc, _| List::cons(Level::zero(), acc))
     }
     /// `.const Rat []`, `.const HDiv.hDiv [0, 0, 0]` and `instHDiv.{0} Rat Rat.instDiv`.
-    static C_RAT: LeanLazy<Expr> = LeanLazy::new(|| mk_const(name("Rat"), List::nil()));
-    static H_DIV: LeanLazy<Expr> = LeanLazy::new(|| mk_const(name("HDiv.hDiv"), zeros(3)));
+    static C_RAT: LeanLazy<Expr> = LeanLazy::new(|| mk_const(lean_name!("Rat"), List::nil()));
+    static H_DIV: LeanLazy<Expr> = LeanLazy::new(|| mk_const(lean_name!("HDiv.hDiv"), zeros(3)));
     static INST_H_DIV: LeanLazy<Expr> = LeanLazy::new(|| {
         mk_app_b(
-            mk_const(name("instHDiv"), zeros(1)),
+            mk_const(lean_name!("instHDiv"), zeros(1)),
             C_RAT.get().clone(),
-            mk_const(name("Rat.instDiv"), List::nil()),
+            mk_const(lean_name!("Rat.instDiv"), List::nil()),
         )
     });
     static INST: LeanLazy<ToExpr<Obj>> =

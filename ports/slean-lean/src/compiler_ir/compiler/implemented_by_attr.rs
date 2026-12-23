@@ -47,7 +47,7 @@ pub fn set_implemented_by(
     )
 }
 
-crate::static_name! {
+names! {
     IMPLEMENTED_BY = "implemented_by";
     LEAN_COMPILER_IMPLEMENTED_BY_ATTR = "Lean.Compiler.implementedByAttr";
 }

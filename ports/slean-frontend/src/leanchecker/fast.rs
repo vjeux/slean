@@ -21,16 +21,16 @@ use lean_obj::LString;
 use lean_types::init::prelude::{Name, NameApi as _};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::{List, ListApi as _};
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_lean::env::pack_read::{Found, find_module};
 use slean_olean::closure::{ClosureModule, ModName, imports_of, mod_name_string};
 use slean_olean::decls::{
     ClosureInfos, OrderedDecls, closure_infos_lazy_in, lazy_exprs_estimate, order_decls,
 };
-use slean_olean::image::{Image, Part, add_extension};
+use slean_olean::image::{Image, Part};
 use slean_olean::module::ModuleData;
 use slean_term::decl::{ConstantInfo, ExportDecl};
-use slean_term::{ExprId, ExprView, Frozen, NameId, Terms};
+use slean_term::{ExprId, ExprView, Frozen, NameId, NatValue, Terms};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -821,7 +821,7 @@ fn replayed(d: &ExportDecl) -> bool {
 /// spec 014 FR90: refuses a module whose files say two things of it ([`slean_olean::agree`]), and one with a
 /// `.olean.server` beside an `.olean` that is no `module`'s.
 fn agrees(m: &ClosureModule) -> Result<(), No> {
-    let server = add_extension(&m.path, "server");
+    let server = slean_base::part::Part::Server.beside(&m.path);
     if m.image.parts().len() == 1 && server.exists() {
         let (server, path) = (server.display(), m.path.display());
         let e = format!("{server} is a part of no module: {path} has no parts");
@@ -846,7 +846,7 @@ fn read_as_lean_does(m: &ClosureModule, checked: bool, imported: bool) -> Result
         })
     };
     flags(&m.image)?;
-    let (sig, ir) = (m.path.with_extension("ir.sig"), m.path.with_extension("ir"));
+    let [sig, ir] = slean_base::part::Part::CODE.map(|p| p.beside(&m.path));
     if !sig.exists() || !imported && !ir.exists() {
         return Ok(());
     }
@@ -1137,7 +1137,7 @@ fn closure_infos_targets(
     let mut proof_refs = Vec::with_capacity(decoded.len());
     for (cs, left_out, refs) in decoded {
         let mut ks: Vec<ConstantInfo> = cs
-            .iter()
+            .into_iter()
             .map(slean_olean::decls::to_kernel)
             .collect::<Result<_, _>>()
             .map_err(|e| e.to_string())?;
@@ -1198,7 +1198,7 @@ impl slean_kernel::EnvLoader for ClosureLoader {
             let mut dec = slean_olean::decode::Decoder::new(image, &mut sink);
             dec.constant_opts(c, false).map_err(|e| e.to_string())?
         };
-        let mut k = slean_olean::decls::to_kernel(&ci).map_err(|e| e.to_string())?;
+        let mut k = slean_olean::decls::to_kernel(ci).map_err(|e| e.to_string())?;
         if proof.is_some()
             && let ConstantInfo::Thm(t) = &mut k
         {
@@ -1207,7 +1207,7 @@ impl slean_kernel::EnvLoader for ClosureLoader {
         let mut refs = FxHashSet::default();
         let mut visited = FxHashSet::default();
         let mut lit = false;
-        for e in constant_terms(&k) {
+        for e in terms_of(&k) {
             lit |= term_refs(&*local, e, &mut visited, &mut refs);
         }
         if lit && !self.prelude.is_some_and(|q| self.reach.sees(m, q)) {
@@ -1223,19 +1223,9 @@ impl slean_kernel::EnvLoader for ClosureLoader {
     }
 }
 
-/// A constant's terms: its type, its value (a definition's, a theorem's or an opaque
-/// constant's, when held) and a recursor's rules.
-fn constant_terms(c: &ConstantInfo) -> Vec<ExprId> {
-    let mut out = vec![c.cval().ty];
-    match c {
-        ConstantInfo::Defn(d) => out.push(d.value),
-        ConstantInfo::Thm(t) => out.push(t.value),
-        ConstantInfo::Opaque(o) => out.push(o.value),
-        ConstantInfo::Rec(r) => out.extend(r.rules.iter().map(|x| x.rhs)),
-        _ => {}
-    }
-    out.retain(|&e| e != ExprId::NONE);
-    out
+/// A constant's terms, without a value that is left out.
+fn terms_of(c: &ConstantInfo) -> impl Iterator<Item = ExprId> {
+    c.exprs().filter(|&e| e != ExprId::NONE)
 }
 
 /// The copies the reference checks besides the first ones, which the first check covers: with
@@ -1322,40 +1312,13 @@ fn term_refs(
                 out.insert(s);
                 stack.push(b);
             }
-            ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_) => lit = true,
+            ExprView::Nat(NatValue::Small(_))
+            | ExprView::Nat(NatValue::Big(_))
+            | ExprView::Str(_) => lit = true,
             _ => {}
         }
     }
     lit
-}
-
-/// The terms of a record.
-fn record_terms(d: &ExportDecl, out: &mut Vec<ExprId>) {
-    let mut add = |c: &ConstantInfo| {
-        out.push(c.cval().ty);
-        if let Some(v) = c.value()
-            && v != ExprId::NONE
-        {
-            out.push(v);
-        }
-        if let ConstantInfo::Rec(r) = c {
-            out.extend(r.rules.iter().map(|x| x.rhs));
-        }
-    };
-    match d {
-        ExportDecl::Constant(c) => add(c),
-        ExportDecl::Inductive { types, ctors, recs } => {
-            for t in types {
-                add(&ConstantInfo::Induct(t.clone()));
-            }
-            for c in ctors {
-                add(&ConstantInfo::Ctor(c.clone()));
-            }
-            for r in recs {
-                add(&ConstantInfo::Rec(r.clone()));
-            }
-        }
-    }
 }
 
 /// Every record (of `only`, or all) refers only to constants its module's environment holds,
@@ -1363,7 +1326,8 @@ fn record_terms(d: &ExportDecl, out: &mut Vec<ExprId>) {
 /// copies have one proof, its type otherwise (`Err((record, constant, module))`). A record
 /// that holds a literal needs `Init.Prelude` (module `prelude`), which declares what the
 /// kernel's literals are made of (`Nat`, `String`, `Char`, `List`; the constant
-/// `NameId::ANONYMOUS` in the error). The fast kernel itself sees every earlier record of the
+/// `NameId::ANONYMOUS` in the error). Of several constants that a module doesn't hold the error has the one
+/// that comes first by its name (spec 010 FR81). The fast kernel itself sees every earlier record of the
 /// closure, its module's imports or not.
 fn visibility(
     store: &Frozen,
@@ -1386,9 +1350,8 @@ fn visibility(
         if lit && !prelude.is_some_and(|p| reach.sees(from, p)) {
             return Some(NameId::ANONYMOUS);
         }
-        refs.iter()
-            .find(|&&n| !owners.visible(reach, from, n))
-            .copied()
+        let unseen = refs.iter().filter(|&&n| !owners.visible(reach, from, n));
+        unseen.copied().min_by_key(|&n| store.name_to_string(n))
     };
     slean_base::concurrency::par_map_init_with_mem(
         ks.len(),
@@ -1406,7 +1369,7 @@ fn visibility(
             let d = &decls[k];
             terms.clear();
             refs.clear();
-            record_terms(d, terms);
+            d.constants().iter().for_each(|c| terms.extend(terms_of(c)));
             let mut lit = false;
             for &e in terms.iter() {
                 lit |= term_refs(store, e, visited, refs);
@@ -1599,7 +1562,7 @@ mod tests {
         let mut bld = store.builder();
         let zero = bld.intern_level(LevelView::Zero);
         let prop = bld.intern_expr(ExprView::Sort(zero));
-        let lit = bld.intern_expr(ExprView::NatSmall(5));
+        let lit = bld.intern_expr(ExprView::Nat(NatValue::Small(5)));
         let t = bld.mk_name_from_dotted("t");
         drop(bld);
         let store = store.freeze();
@@ -1645,6 +1608,45 @@ mod tests {
             if let Err((rec, n, from)) = r {
                 assert_eq!((rec, n, from), (2, k.b.0, 2));
             }
+        }
+    }
+
+    /// spec 010 FR81: of several constants that a module doesn't hold the error has the first by its name, whatever the
+    /// order is in which a table has them.
+    #[test]
+    fn of_several_constants_the_first_by_its_name_is_said() {
+        const N: usize = 40;
+        for back in [false, true] {
+            let store = Store::new();
+            let mut st = store.builder();
+            let zero = st.intern_level(LevelView::Zero);
+            let prop = st.intern_expr(ExprView::Sort(zero));
+            let none = st.intern_levels(&[]);
+            let mut names: Vec<NameId> = (0..N)
+                .map(|i| st.mk_name_from_dotted(&format!("C{i:02}")))
+                .collect();
+            let first = names[0];
+            if back {
+                names.reverse();
+            }
+            let x = st.mk_name_from_dotted("x");
+            let proof = names.iter().fold(prop, |e, &n| {
+                let c = st.intern_expr(ExprView::Const(n, none));
+                st.intern_expr(ExprView::Lam(x, c, e, slean_term::BinderInfo::Default))
+            });
+            let t = st.mk_name_from_dotted("t");
+            drop(st);
+            let store = store.freeze();
+            // Module 0 declares them all, module 1, which imports nothing, a theorem that names them.
+            let infos = vec![
+                names.iter().map(|&n| axiom(n, prop)).collect(),
+                vec![thm(t, prop, proof)],
+            ];
+            let owners = Owners::of(&store, &infos, |_, _, _| String::new()).unwrap();
+            let decls = vec![ExportDecl::Constant(infos[1][0].clone())];
+            let reach = Reach::new(&[vec![], vec![]]).unwrap();
+            let r = visibility(&store, &decls, &[1], &owners, &reach, None, None);
+            assert_eq!(r, Err((0, first, 1)), "back: {back}");
         }
     }
 }

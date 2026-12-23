@@ -14,6 +14,7 @@
 //! every hand-over.
 
 use core::alloc::{GlobalAlloc, Layout};
+use slean_base::random::Random;
 use slean_rt_core::alloc::{
     MEDIUM_MAX, RustAlloc, after_declaration, alloc_small, collect, free_small,
 };
@@ -117,8 +118,8 @@ unsafe fn check_tag(b: Block) {
 }
 
 /// A fresh tagged block of a size and kind drawn from `r`.
-fn alloc_block(r: &mut u64) -> Block {
-    let x = next(r);
+fn alloc_block(r: &mut Random) -> Block {
+    let x = r.bits();
     let b = if x % 4 == 0 {
         let size = 16 + (x as usize >> 8) % 511 * 8;
         // SAFETY: a Lean object of at most 4096 bytes, a multiple of 8.
@@ -158,13 +159,6 @@ fn free_block(b: Block) {
     }
 }
 
-fn next(r: &mut u64) -> u64 {
-    *r ^= *r << 13;
-    *r ^= *r >> 7;
-    *r ^= *r << 17;
-    *r
-}
-
 fn millis() -> u64 {
     std::env::var("SLEAN_ALLOC_STRESS_MS")
         .ok()
@@ -191,14 +185,14 @@ fn threads_free_each_others_blocks_while_heaps_come_and_go() {
             .map(|t| {
                 let (rings, stop, freed) = (rings.clone(), stop.clone(), freed.clone());
                 std::thread::spawn(move || {
-                    let mut r = 0x5eed_0000_0000_0001u64 ^ ((round * threads + t) as u64) << 20;
+                    let mut r = Random::new((round * threads + t) as u64);
                     let mut kept: Vec<Block> = Vec::new();
                     let mut mine: Vec<Block> = Vec::new();
                     let mut i = 0u64;
                     while !stop.load(Ordering::Relaxed) {
                         i += 1;
                         let b = alloc_block(&mut r);
-                        let x = next(&mut r);
+                        let x = r.bits();
                         if x % 3 == 0 {
                             kept.push(b);
                         } else {
@@ -209,7 +203,7 @@ fn threads_free_each_others_blocks_while_heaps_come_and_go() {
                         }
                         if kept.len() > 256 {
                             // a run freed in an order of its own, some at the end
-                            let k = (next(&mut r) as usize) % kept.len();
+                            let k = r.below(kept.len());
                             free_block(kept.swap_remove(k));
                         }
                         if i % 64 == 0 {

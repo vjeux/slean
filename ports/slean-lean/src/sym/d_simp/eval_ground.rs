@@ -9,8 +9,6 @@
 //! `BitVec.sdiv`, ...); results are built as Lean's `ToExpr` instances build them. The
 //! value layer is shared with `Simp/EvalGround.lean`'s port. Safe code over lean-types
 //! handles; its C entries are generated (by its `#[lean_export]` attributes).
-
-use crate::name;
 use crate::sym::d_simp::d_simp_m::{Res, sym};
 use crate::sym::expr_match::safe::{app_of, spine};
 use crate::sym::expr_ptr::is_same_expr;
@@ -30,122 +28,122 @@ use slean_init::arith::init::data::bit_vec::basic_aux as bva;
 use slean_init::arith::init::data::fin::basic as fin;
 use slean_init::arith::init::data::rat::basic as rat;
 
-name! {
-    NAT = "Nat",
-    INT = "Int",
-    RAT = "Rat",
-    FIN = "Fin",
-    BITVEC = "BitVec",
-    BOOL = "Bool",
-    UINT8 = "UInt8",
-    UINT16 = "UInt16",
-    UINT32 = "UInt32",
-    UINT64 = "UInt64",
-    INT8 = "Int8",
-    INT16 = "Int16",
-    INT32 = "Int32",
-    INT64 = "Int64",
-    OF_NAT = "OfNat.ofNat",
-    NEG_NEG = "Neg.neg",
-    INT_INST_NEG_INT = "Int.instNegInt",
-    INST_OF_NAT = "instOfNat",
-    HDIV = "HDiv.hDiv",
-    INST_HDIV = "instHDiv",
-    RAT_INST_DIV = "Rat.instDiv",
-    RAT_INST_NEG = "Rat.instNeg",
-    RAT_INST_OF_NAT = "Rat.instOfNat",
-    FIN_INST_OF_NAT = "Fin.instOfNat",
-    NAT_INST_NE_ZERO_SUCC = "Nat.instNeZeroSucc",
-    BITVEC_OF_NAT = "BitVec.ofNat",
-    BOOL_TRUE = "Bool.true",
-    BOOL_FALSE = "Bool.false",
-    UINT8_INST_OF_NAT = "UInt8.instOfNat",
-    UINT16_INST_OF_NAT = "UInt16.instOfNat",
-    UINT32_INST_OF_NAT = "UInt32.instOfNat",
-    UINT64_INST_OF_NAT = "UInt64.instOfNat",
-    INT8_INST_OF_NAT = "Int8.instOfNat",
-    INT16_INST_OF_NAT = "Int16.instOfNat",
-    INT32_INST_OF_NAT = "Int32.instOfNat",
-    INT64_INST_OF_NAT = "Int64.instOfNat",
-    INT8_INST_NEG = "Int8.instNeg",
-    INT16_INST_NEG = "Int16.instNeg",
-    INT32_INST_NEG = "Int32.instNeg",
-    INT64_INST_NEG = "Int64.instNeg",
-    HADD = "HAdd.hAdd",
-    HSUB = "HSub.hSub",
-    HMUL = "HMul.hMul",
-    HMOD = "HMod.hMod",
-    HPOW = "HPow.hPow",
-    HAND = "HAnd.hAnd",
-    HXOR = "HXor.hXor",
-    HOR = "HOr.hOr",
-    HSHIFT_LEFT = "HShiftLeft.hShiftLeft",
-    HSHIFT_RIGHT = "HShiftRight.hShiftRight",
-    INV_INV = "Inv.inv",
-    COMPLEMENT = "Complement.complement",
-    NAT_GCD = "Nat.gcd",
-    NAT_SUCC = "Nat.succ",
-    NAT_LOG2 = "Nat.log2",
-    INT_GCD = "Int.gcd",
-    INT_TDIV = "Int.tdiv",
-    INT_FDIV = "Int.fdiv",
-    INT_BDIV = "Int.bdiv",
-    INT_TMOD = "Int.tmod",
-    INT_FMOD = "Int.fmod",
-    INT_BMOD = "Int.bmod",
-    BEQ = "BEq.beq",
-    BNE = "bne",
-    BOOL_AND = "Bool.and",
-    BOOL_OR = "Bool.or",
-    BOOL_NOT = "Bool.not",
-    HAPPEND = "HAppend.hAppend",
-    GET_ELEM = "GetElem.getElem",
-    BV_APPEND = "BitVec.append",
-    BV_SHIFT_LEFT = "BitVec.shiftLeft",
-    BV_USHIFT_RIGHT = "BitVec.ushiftRight",
-    BV_SSHIFT_RIGHT = "BitVec.sshiftRight",
-    BV_SSHIFT_RIGHT_PRIME = "BitVec.sshiftRight'",
-    BV_ROTATE_LEFT = "BitVec.rotateLeft",
-    BV_ROTATE_RIGHT = "BitVec.rotateRight",
-    BV_UDIV = "BitVec.udiv",
-    BV_UMOD = "BitVec.umod",
-    BV_SDIV = "BitVec.sdiv",
-    BV_SMOD = "BitVec.smod",
-    BV_SREM = "BitVec.srem",
-    BV_SMT_UDIV = "BitVec.smtUDiv",
-    BV_SMT_SDIV = "BitVec.smtSDiv",
-    BV_ABS = "BitVec.abs",
-    BV_CLZ = "BitVec.clz",
-    BV_CPOP = "BitVec.cpop",
-    BV_ULT = "BitVec.ult",
-    BV_ULE = "BitVec.ule",
-    BV_SLT = "BitVec.slt",
-    BV_SLE = "BitVec.sle",
-    BV_GET_LSB_D = "BitVec.getLsbD",
-    BV_GET_MSB_D = "BitVec.getMsbD",
-    BV_SET_WIDTH = "BitVec.setWidth",
-    BV_ZERO_EXTEND = "BitVec.zeroExtend",
-    BV_SIGN_EXTEND = "BitVec.signExtend",
-    BV_SET_WIDTH_PRIME = "BitVec.setWidth'",
-    BV_CAST = "BitVec.cast",
-    BV_SHIFT_LEFT_ZERO_EXTEND = "BitVec.shiftLeftZeroExtend",
-    BV_EXTRACT_LSB_PRIME = "BitVec.extractLsb'",
-    BV_REPLICATE = "BitVec.replicate",
-    BV_ALL_ONES = "BitVec.allOnes",
-    BV_TO_NAT = "BitVec.toNat",
-    BV_OF_NAT_CLAMP = "BitVec.ofNatClamp",
-    BV_TO_INT = "BitVec.toInt",
-    BV_OF_INT = "BitVec.ofInt",
-    BV_TO_FIN = "BitVec.toFin",
-    BV_OF_FIN = "BitVec.ofFin",
-    INT8_TO_BITVEC = "Int8.toBitVec",
-    INT16_TO_BITVEC = "Int16.toBitVec",
-    INT32_TO_BITVEC = "Int32.toBitVec",
-    INT64_TO_BITVEC = "Int64.toBitVec",
-    UINT8_TO_BITVEC = "UInt8.toBitVec",
-    UINT16_TO_BITVEC = "UInt16.toBitVec",
-    UINT32_TO_BITVEC = "UInt32.toBitVec",
-    UINT64_TO_BITVEC = "UInt64.toBitVec",
+names! {
+    NAT = "Nat";
+    INT = "Int";
+    RAT = "Rat";
+    FIN = "Fin";
+    BITVEC = "BitVec";
+    BOOL = "Bool";
+    UINT8 = "UInt8";
+    UINT16 = "UInt16";
+    UINT32 = "UInt32";
+    UINT64 = "UInt64";
+    INT8 = "Int8";
+    INT16 = "Int16";
+    INT32 = "Int32";
+    INT64 = "Int64";
+    OF_NAT = "OfNat.ofNat";
+    NEG_NEG = "Neg.neg";
+    INT_INST_NEG_INT = "Int.instNegInt";
+    INST_OF_NAT = "instOfNat";
+    HDIV = "HDiv.hDiv";
+    INST_HDIV = "instHDiv";
+    RAT_INST_DIV = "Rat.instDiv";
+    RAT_INST_NEG = "Rat.instNeg";
+    RAT_INST_OF_NAT = "Rat.instOfNat";
+    FIN_INST_OF_NAT = "Fin.instOfNat";
+    NAT_INST_NE_ZERO_SUCC = "Nat.instNeZeroSucc";
+    BITVEC_OF_NAT = "BitVec.ofNat";
+    BOOL_TRUE = "Bool.true";
+    BOOL_FALSE = "Bool.false";
+    UINT8_INST_OF_NAT = "UInt8.instOfNat";
+    UINT16_INST_OF_NAT = "UInt16.instOfNat";
+    UINT32_INST_OF_NAT = "UInt32.instOfNat";
+    UINT64_INST_OF_NAT = "UInt64.instOfNat";
+    INT8_INST_OF_NAT = "Int8.instOfNat";
+    INT16_INST_OF_NAT = "Int16.instOfNat";
+    INT32_INST_OF_NAT = "Int32.instOfNat";
+    INT64_INST_OF_NAT = "Int64.instOfNat";
+    INT8_INST_NEG = "Int8.instNeg";
+    INT16_INST_NEG = "Int16.instNeg";
+    INT32_INST_NEG = "Int32.instNeg";
+    INT64_INST_NEG = "Int64.instNeg";
+    HADD = "HAdd.hAdd";
+    HSUB = "HSub.hSub";
+    HMUL = "HMul.hMul";
+    HMOD = "HMod.hMod";
+    HPOW = "HPow.hPow";
+    HAND = "HAnd.hAnd";
+    HXOR = "HXor.hXor";
+    HOR = "HOr.hOr";
+    HSHIFT_LEFT = "HShiftLeft.hShiftLeft";
+    HSHIFT_RIGHT = "HShiftRight.hShiftRight";
+    INV_INV = "Inv.inv";
+    COMPLEMENT = "Complement.complement";
+    NAT_GCD = "Nat.gcd";
+    NAT_SUCC = "Nat.succ";
+    NAT_LOG2 = "Nat.log2";
+    INT_GCD = "Int.gcd";
+    INT_TDIV = "Int.tdiv";
+    INT_FDIV = "Int.fdiv";
+    INT_BDIV = "Int.bdiv";
+    INT_TMOD = "Int.tmod";
+    INT_FMOD = "Int.fmod";
+    INT_BMOD = "Int.bmod";
+    BEQ = "BEq.beq";
+    BNE = "bne";
+    BOOL_AND = "Bool.and";
+    BOOL_OR = "Bool.or";
+    BOOL_NOT = "Bool.not";
+    HAPPEND = "HAppend.hAppend";
+    GET_ELEM = "GetElem.getElem";
+    BV_APPEND = "BitVec.append";
+    BV_SHIFT_LEFT = "BitVec.shiftLeft";
+    BV_USHIFT_RIGHT = "BitVec.ushiftRight";
+    BV_SSHIFT_RIGHT = "BitVec.sshiftRight";
+    BV_SSHIFT_RIGHT_PRIME = "BitVec.sshiftRight'";
+    BV_ROTATE_LEFT = "BitVec.rotateLeft";
+    BV_ROTATE_RIGHT = "BitVec.rotateRight";
+    BV_UDIV = "BitVec.udiv";
+    BV_UMOD = "BitVec.umod";
+    BV_SDIV = "BitVec.sdiv";
+    BV_SMOD = "BitVec.smod";
+    BV_SREM = "BitVec.srem";
+    BV_SMT_UDIV = "BitVec.smtUDiv";
+    BV_SMT_SDIV = "BitVec.smtSDiv";
+    BV_ABS = "BitVec.abs";
+    BV_CLZ = "BitVec.clz";
+    BV_CPOP = "BitVec.cpop";
+    BV_ULT = "BitVec.ult";
+    BV_ULE = "BitVec.ule";
+    BV_SLT = "BitVec.slt";
+    BV_SLE = "BitVec.sle";
+    BV_GET_LSB_D = "BitVec.getLsbD";
+    BV_GET_MSB_D = "BitVec.getMsbD";
+    BV_SET_WIDTH = "BitVec.setWidth";
+    BV_ZERO_EXTEND = "BitVec.zeroExtend";
+    BV_SIGN_EXTEND = "BitVec.signExtend";
+    BV_SET_WIDTH_PRIME = "BitVec.setWidth'";
+    BV_CAST = "BitVec.cast";
+    BV_SHIFT_LEFT_ZERO_EXTEND = "BitVec.shiftLeftZeroExtend";
+    BV_EXTRACT_LSB_PRIME = "BitVec.extractLsb'";
+    BV_REPLICATE = "BitVec.replicate";
+    BV_ALL_ONES = "BitVec.allOnes";
+    BV_TO_NAT = "BitVec.toNat";
+    BV_OF_NAT_CLAMP = "BitVec.ofNatClamp";
+    BV_TO_INT = "BitVec.toInt";
+    BV_OF_INT = "BitVec.ofInt";
+    BV_TO_FIN = "BitVec.toFin";
+    BV_OF_FIN = "BitVec.ofFin";
+    INT8_TO_BITVEC = "Int8.toBitVec";
+    INT16_TO_BITVEC = "Int16.toBitVec";
+    INT32_TO_BITVEC = "Int32.toBitVec";
+    INT64_TO_BITVEC = "Int64.toBitVec";
+    UINT8_TO_BITVEC = "UInt8.toBitVec";
+    UINT16_TO_BITVEC = "UInt16.toBitVec";
+    UINT32_TO_BITVEC = "UInt32.toBitVec";
+    UINT64_TO_BITVEC = "UInt64.toBitVec";
 }
 
 // ----- Values of the builtin types (`get…Value?`, their operations, `ToExpr`)
@@ -540,57 +538,6 @@ fn finh(v: &Nat) -> Fin {
     Fin::mk(v.clone())
 }
 
-/// The limbs of a natural number, least significant first.
-fn limbs(n: &Nat) -> Vec<u64> {
-    match n.to_u64() {
-        Some(v) => vec![v],
-        None => n.limbs().map(|l| l.to_vec()).unwrap_or_default(),
-    }
-}
-
-/// `Nat.land`, `Nat.lor` or `Nat.xor` (lean.h's `lean_nat_land`, …).
-fn nat_bitwise(a: &Nat, b: &Nat, f: fn(u64, u64) -> u64, and: bool) -> Nat {
-    let (la, lb) = (limbs(a), limbs(b));
-    let len = if and {
-        la.len().min(lb.len())
-    } else {
-        la.len().max(lb.len())
-    };
-    let v: Vec<u64> = (0..len)
-        .map(|i| {
-            f(
-                la.get(i).copied().unwrap_or(0),
-                lb.get(i).copied().unwrap_or(0),
-            )
-        })
-        .collect();
-    Nat::from_limbs(&v)
-}
-
-/// `Nat.shiftRight a s` (`lean_nat_shiftr`).
-fn nat_shiftr(a: &Nat, s: &Nat) -> Nat {
-    let Some(s) = s.to_u64() else {
-        return Nat::small(0);
-    };
-    let la = limbs(a);
-    let (q, r) = ((s / 64) as usize, (s % 64) as u32);
-    if q >= la.len() {
-        return Nat::small(0);
-    }
-    let src = &la[q..];
-    let mut v = Vec::with_capacity(src.len());
-    for i in 0..src.len() {
-        let lo = src[i] >> r;
-        let hi = if r == 0 {
-            0
-        } else {
-            src.get(i + 1).copied().unwrap_or(0) << (64 - r)
-        };
-        v.push(lo | hi);
-    }
-    Nat::from_limbs(&v)
-}
-
 /// `BitVec.clz x`: v4.37's compiled form is `BitVec.clzFast` (`clz` is noncomputable there, `@[csimp]
 /// clz_eq_clzFast`): `w` on zero, else `w` minus the bit length of `x.toNat`.
 pub(crate) fn bv_clz(
@@ -704,11 +651,11 @@ pub(crate) fn bin_op(op: BinOp, a: &Val, b: &Val) -> Option<Val> {
             Mul => a.mul(b),
             Div => a.div(b),
             Mod => a.modulo(b),
-            And => nat_bitwise(a, b, |x, y| x & y, true),
-            Or => nat_bitwise(a, b, |x, y| x | y, false),
-            Xor => nat_bitwise(a, b, |x, y| x ^ y, false),
+            And => a.land(b),
+            Or => a.lor(b),
+            Xor => a.lxor(b),
             ShiftLeft => nat_shiftl(a, b),
-            ShiftRight => nat_shiftr(a, b),
+            ShiftRight => a.shiftr(b),
         }),
         (Val::Int(a), Val::Int(b)) => Val::Int(match op {
             Add => a.add(b),
@@ -1066,10 +1013,7 @@ pub fn eval_log2(d: &mut DSimpM<'_>, a: &Expr, max_exponent: &Nat) -> Res<DResul
     if n > slean_rt::nat::pow(&Nat::small(2), max_exponent) {
         return Ok(rfl());
     }
-    step(
-        d,
-        &Val::Nat(slean_init::arith::init::data::nat::log2::log2(&n)),
-    )
+    step(d, &Val::Nat(n.log2()))
 }
 
 /// `evalPow maxExponent α β a b`: `evalPowNat` for a `Nat` exponent (any literal base),

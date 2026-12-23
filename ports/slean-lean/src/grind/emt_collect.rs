@@ -24,7 +24,6 @@ mod emt {
 use crate::core::rt::message::indent_d;
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -45,9 +44,9 @@ use slean_rt::containers::hash_set::HashSetExt;
 
 type Res<T> = Result<T, lean_types::lean::exception::Exception>;
 
-name! {
-    CLS_PATTERN = "grind.debug.ematch.pattern",
-    CLS_EMATCH_PATTERN = "grind.ematch.pattern",
+names! {
+    CLS_PATTERN = "grind.debug.ematch.pattern";
+    CLS_EMATCH_PATTERN = "grind.ematch.pattern";
 }
 
 /// `CollectorM`'s context and state with NormalizePattern's.
@@ -981,7 +980,7 @@ pub fn get_pattern_arg_kinds(
     use lean_types::lean::meta::basic::{FunInfoApi, ParamInfoApi};
     let n = num_args.to_u64().unwrap_or(u64::MAX) as usize;
     let pinfos =
-        crate::meta::fun_info::exports::get_fun_info_n_args_ported(m, f.clone(), num_args.clone())?;
+        crate::meta::fun_info::exports::get_fun_info_n_args(m, f.clone(), num_args.clone())?;
     let pinfos: Vec<bool> = pinfos
         .param_info()
         .iter()

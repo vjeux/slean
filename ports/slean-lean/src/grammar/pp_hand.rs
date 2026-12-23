@@ -12,6 +12,8 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::{FormatterFamily, FormatterM, ParenthesizerFamily, ParenthesizerM};
 use lean_types::prelude::*;
+use slean_base::chars::trim_ascii;
+use slean_base::names::NameLit;
 
 fn sep_by_kind() -> Name {
     Name::str(Name::anonymous(), LString::new("sepBy"))
@@ -20,9 +22,7 @@ fn sep_by_kind() -> Name {
 /// `sep.trimAscii.copy ++ "*"`: the separator without its ASCII whitespace (`Char.isWhitespace`:
 /// space, tab, CR, LF), then `*`.
 fn splice_suffix(sep: &LString) -> LString {
-    let t = sep
-        .as_str()
-        .trim_matches(|c: char| matches!(c, ' ' | '\t' | '\r' | '\n'));
+    let t = trim_ascii(sep.as_str());
     LString::new(&format!("{t}*"))
 }
 
@@ -35,7 +35,7 @@ pub fn sep_by_elem_parser_formatter(
     let suffix = splice_suffix(&sep);
     let sym =
         Closure::from_monadic_fn_with::<FormatterFamily>(vec![suffix.into_obj()], 0, |m, c, _| {
-            symbol_formatter(m, LString::from_obj(c[0].clone()))
+            symbol_formatter(m, LString::from_obj(c[0].take()))
                 .map(|()| Obj::boxed(0))
                 .map_err(Value::into_obj)
         });
@@ -53,7 +53,7 @@ pub fn sep_by_elem_parser_parenthesizer(
         vec![suffix.into_obj()],
         0,
         |m, c, _| {
-            symbol_parenthesizer(m, LString::from_obj(c[0].clone()))
+            symbol_parenthesizer(m, LString::from_obj(c[0].take()))
                 .map(|()| Obj::boxed(0))
                 .map_err(Value::into_obj)
         },
@@ -120,10 +120,8 @@ pub fn sep_by_indent_formatter(
 }
 
 /// Whether `stx` is a node of kind `k` (dotted) with `n` arguments (a quotation pattern's check).
-fn is_node(stx: &lean_types::init::prelude::Syntax, k: &str, n: usize) -> bool {
-    let kind = k
-        .split('.')
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
+fn is_node(stx: &lean_types::init::prelude::Syntax, k: NameLit, n: usize) -> bool {
+    let kind = crate::data::names::of(k);
     crate::parser::safe::basic::node_args(stx).len() == n
         && crate::parser::safe::basic::is_of_kind(stx, &kind)
 }
@@ -134,10 +132,10 @@ fn is_node(stx: &lean_types::init::prelude::Syntax, k: &str, n: usize) -> bool {
 pub fn binder_default_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<Obj, Exception> {
     use crate::pp::parenthesizer as p;
     let cur = p::get_cur(m);
-    let is_by = is_node(&cur, "Lean.Parser.Term.binderDefault", 2)
+    let is_by = is_node(&cur, name!("Lean.Parser.Term.binderDefault"), 2)
         && crate::parser::safe::basic::node_args(&cur)
             .get(1)
-            .is_some_and(|v| is_node(v, "Lean.Parser.Term.byTactic", 2));
+            .is_some_and(|v| is_node(v, name!("Lean.Parser.Term.byTactic"), 2));
     let prec = lean_obj::Nat::small(if is_by { 1024 } else { 0 });
     p::visit_args_with(m, |m| {
         p::term_parenthesizer(m, &prec)?;
@@ -159,7 +157,7 @@ pub fn verso_comment_body_formatter(m: &mut FormatterM<'_>) -> Result<Obj, Excep
 /// Runs the formatter `p` (a `Formatter` closure).
 fn run_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> {
     Closure::from_obj(p)
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map(drop)
         .map_err(Exception::from_obj)
 }
@@ -167,28 +165,28 @@ fn run_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> {
 /// Runs the parenthesizer `p` (a `Parenthesizer` closure).
 fn run_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> Result<(), Exception> {
     Closure::from_obj(p)
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map(drop)
         .map_err(Exception::from_obj)
 }
 
-/// `decQuotDepth.formatter p := p`: the formatter of the parser it wraps (the quotation depth
+/// `Lean.Parser.decQuotDepth.formatter p := p`: the formatter of the parser it wraps (the quotation depth
 /// only matters to the parser).
 pub fn dec_quot_depth_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> {
     run_formatter(m, p)
 }
 
-/// `incQuotDepth.formatter p := p`.
+/// `Lean.Parser.incQuotDepth.formatter p := p`.
 pub fn inc_quot_depth_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> {
     run_formatter(m, p)
 }
 
-/// `decQuotDepth.parenthesizer p := p`.
+/// `Lean.Parser.decQuotDepth.parenthesizer p := p`.
 pub fn dec_quot_depth_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> Result<(), Exception> {
     run_parenthesizer(m, p)
 }
 
-/// `incQuotDepth.parenthesizer p := p`.
+/// `Lean.Parser.incQuotDepth.parenthesizer p := p`.
 pub fn inc_quot_depth_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> Result<(), Exception> {
     run_parenthesizer(m, p)
 }

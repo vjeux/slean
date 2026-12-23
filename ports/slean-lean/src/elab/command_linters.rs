@@ -720,7 +720,7 @@ fn promise_result_d<T: Value>(promise: &Promise<T>, dflt: T) -> lean_types::Task
         // A `BaseIO` closure returns its value directly.
         match r.get() {
             Some(v) => v.clone(),
-            None => caps[0].clone(),
+            None => caps[0].take(),
         }
     });
     lean_types::externs::init::system::io::base_io_map_task::<lean_types::Option<T>, T>(
@@ -854,7 +854,7 @@ fn add_info_hole(m: &mut CommandM<'_>, info_promise: &Promise<InfoTree>) -> R<()
             let t = InfoTree::from_obj(args.into_iter().next().expect("the tree"));
             crate::elab::info_tree::basic::push_info_child(
                 t,
-                InfoTree::hole(Value::from_obj(caps[0].clone())),
+                InfoTree::hole(Value::from_obj(caps[0].take())),
             )
             .into_obj()
         });
@@ -1018,20 +1018,21 @@ pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray<Syntax>
         1,
         |m, caps, mut args| {
             let info_st = InfoState::from_obj(args.pop().expect("the info state"));
+            let apart = caps[5].unbox();
             let lint = |m: &mut CommandM<'_>| -> R<()> {
                 install_tree_messages(m, SnapshotTree::cast_ref(&caps[0]), info_st);
                 run_linters(
                     m,
-                    Syntax::from_obj(caps[1].clone()),
-                    lean_types::Option::some(Value::from_obj(caps[2].clone())),
-                    lean_types::Option::some(Value::from_obj(caps[3].clone())),
+                    Syntax::from_obj(caps[1].take()),
+                    lean_types::Option::some(Value::from_obj(caps[2].take())),
+                    lean_types::Option::some(Value::from_obj(caps[3].take())),
                 )?;
-                match lean_types::Option::<LArray<Syntax>>::cast_ref(&caps[4]).get() {
+                match lean_types::Option::<LArray<Syntax>>::from_obj(caps[4].take()).get() {
                     Some(cmds) => run_module_linters(m, cmds.clone(), lean_types::Option::none()),
                     None => Ok(()),
                 }
             };
-            let r = match caps[5].unbox() {
+            let r = match apart {
                 Some(0) => lint(m),
                 _ => slean_record::in_linters(|| lint(m)),
             };
@@ -1051,12 +1052,12 @@ pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray<Syntax>
     let f = Closure::from_fn_with(vec![lint_act, tree_task.into_obj()], 2, |caps, mut args| {
         args.pop();
         let info_st = args.pop().expect("the info state");
-        let g = Closure::from_fn_with(vec![caps[0].clone(), info_st], 2, |caps, _| {
-            Closure::cast_ref(&caps[0]).apply2(caps[1].clone(), Obj::boxed(0))
+        let g = Closure::from_fn_with(vec![caps[0].take(), info_st], 2, |caps, _| {
+            Closure::from_obj(caps[0].take()).into_apply2(caps[1].take(), Obj::boxed(0))
         });
         lean_types::externs::init::system::io::base_io_map_task::<Obj, SnapshotTree>(
             g.into_obj(),
-            lean_types::Task::from_obj(caps[1].clone()),
+            lean_types::Task::from_obj(caps[1].take()),
             Nat::from_u64(0),
             false,
         )
@@ -1137,10 +1138,10 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
             install_tree_messages(m, SnapshotTree::cast_ref(&caps[0]), p.snd().clone());
             let post_st = run_stateful_linters(
                 m,
-                Syntax::from_obj(caps[1].clone()),
+                Syntax::from_obj(caps[1].take()),
                 p.fst().clone(),
-                lean_types::Option::some(Value::from_obj(caps[2].clone())),
-                lean_types::Option::some(Value::from_obj(caps[3].clone())),
+                lean_types::Option::some(Value::from_obj(caps[2].take())),
+                lean_types::Option::some(Value::from_obj(caps[3].take())),
             )
             .map_err(Value::into_obj)?;
             let _ = lean_types::externs::init::system::promise::resolve(
@@ -1168,17 +1169,18 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
             args.pop();
             let info_st = args.pop().expect("the info state");
             let g = Closure::from_fn_with(
-                vec![caps[0].clone(), caps[2].clone(), info_st],
+                vec![caps[0].take(), caps[2].take(), info_st],
                 2,
                 |caps, _| {
                     let h = Closure::from_fn_with(
-                        vec![caps[0].clone(), caps[2].clone()],
+                        vec![caps[0].take(), caps[2].take()],
                         2,
                         |caps, mut args| {
                             args.pop();
                             let prev = args.pop().expect("the previous states");
-                            let pair = lean_types::Prod::<Obj, Obj>::new(prev, caps[1].clone());
-                            Closure::cast_ref(&caps[0]).apply2(pair.into_obj(), Obj::boxed(0))
+                            let pair = lean_types::Prod::<Obj, Obj>::new(prev, caps[1].take());
+                            Closure::from_obj(caps[0].take())
+                                .into_apply2(pair.into_obj(), Obj::boxed(0))
                         },
                     );
                     lean_types::externs::init::system::io::base_io_map_task::<
@@ -1186,7 +1188,7 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
                         SnapshotTree,
                     >(
                         h.into_obj(),
-                        lean_types::Task::from_obj(caps[1].clone()),
+                        lean_types::Task::from_obj(caps[1].take()),
                         Nat::from_u64(0),
                         false,
                     )
@@ -1194,7 +1196,7 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
                 },
             );
             lean_types::externs::init::system::io::base_io_bind_task::<Obj, SnapshotTree>(
-                lean_types::Task::from_obj(caps[1].clone()),
+                lean_types::Task::from_obj(caps[1].take()),
                 g.into_obj(),
                 Nat::from_u64(0),
                 false,
@@ -1258,7 +1260,7 @@ fn stateful_entry(init: Obj, pre: Obj, post: Obj, idx: usize) -> Obj {
             let (stx, prev) = (args.next().expect("stx"), args.next().expect("prev"));
             let idx = Nat::cast_ref(&caps[1]).to_small().unwrap_or(usize::MAX);
             let own = prev_at(&LArray::from_obj(prev.clone()), idx);
-            Closure::cast_ref(&caps[0]).call(m, vec![stx, own, read_prev(prev)])
+            Closure::from_obj(caps[0].take()).into_call(m, vec![stx, own, read_prev(prev)])
         },
     );
     // `fun stx prev preSt => unsafeCast <$> post stx (unsafeCast prev[idx]!) ((preSt[idx]!).map
@@ -1280,7 +1282,7 @@ fn stateful_entry(init: Obj, pre: Obj, post: Obj, idx: usize) -> Obj {
             let read_pre = Closure::from_fn_with(vec![pre_st], 3, |caps, args| {
                 crate::elab::command::stateful_linter_pre_state_impl(&args[2], &caps[0])
             });
-            Closure::cast_ref(&caps[0]).call(
+            Closure::from_obj(caps[0].take()).into_call(
                 m,
                 vec![stx, own, own_pre, read_prev(prev), read_pre.into_obj()],
             )

@@ -7,6 +7,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Obj, Value};
 
 use super::facets_small::facet_config;
+use slean_base::part::Part;
 
 lean_obj::global! {
     /// `Lake.Module.keyword`.
@@ -155,28 +156,28 @@ fn fixed_fetch(facet: &str) -> Obj {
         "importAllArts" => import_arts_fetch(import_all_arts_inner().into_obj(), unit),
         "depTrace" => dep_trace_fetch(dep_trace_inner().into_obj(), unit),
         "depHash" => dep_hash_fetch(dep_hash_inner().into_obj(), unit),
-        "olean" => olean_fetch(s("olean"), kw(), fp()),
+        "olean" => olean_fetch(s(Part::Olean.ext()), kw(), fp()),
         "oleanServer" => olean_server_fetch(
-            s("olean.server"),
+            s(Part::Server.ext()),
             s("No server olean generated. Ensure the module system is enabled."),
             kw(),
             fp(),
         ),
         "oleanPrivate" => olean_private_fetch(
-            s("olean.private"),
+            s(Part::Private.ext()),
             s("No private olean generated. Ensure the module system is enabled."),
             kw(),
             fp(),
         ),
         "ilean" => ilean_fetch(fp()),
         "irSig" => ir_sig_fetch(
-            s("ir.sig"),
+            s(Part::IrSig.ext()),
             s("No `.ir.sig` generated. Ensure the module system is enabled."),
             kw(),
             fp(),
         ),
         "ir" => ir_fetch(
-            s("ir"),
+            s(Part::Ir.ext()),
             s("No `.ir` generated. Ensure the module system is enabled."),
             kw(),
             fp(),

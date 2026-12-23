@@ -27,16 +27,7 @@ use lean_types::lean_std::tactic::bv_decide::syntax::{
 };
 use lean_types::monad::{CoreM, GrindFamily, MetaFamily, MetaM, PreProcessFamily, TacticM, TermM};
 use lean_types::prelude::*;
-
-use crate::core::rt::names::name_dotted;
-
-/// The name `a.b.c` of its dotted components.
-fn name(dotted: &str) -> Name {
-    use lean_types::init::prelude::NameApi;
-    dotted
-        .split('.')
-        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
-}
+use slean_base::names::NameLit;
 
 /// `({} : BVDecideConfig)` (v4.35.0's fields: no `uf`, no `cegarRounds`).
 fn default_bv_decide_config() -> BVDecideConfig {
@@ -94,7 +85,7 @@ fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
 pub fn ensure_bv_decide(c: &mut CoreM<'_>) -> TacticResult<()> {
     use crate::core::rt::core_m::CoreOps;
     let env = c.env();
-    let idx = crate::env::environment::get_module_idx_q(&env, &name_dotted("Std.Tactic.BVDecide"));
+    let idx = crate::env::environment::get_module_idx_q(&env, &lean_name!("Std.Tactic.BVDecide"));
     if idx.get().is_none() {
         return crate::core::rt::monad_env::throw_error(
             c,
@@ -177,7 +168,7 @@ pub fn eval_bv_check(
         if closed {
             // `warn : MetaM Unit`, lifted.
             <Closure as Value>::from_obj(warn.clone())
-                .call(
+                .into_call(
                     p.inner_mut().inner_mut().inner_mut().inner_mut(),
                     Vec::new(),
                 )
@@ -202,7 +193,7 @@ pub fn eval_bv_check(
 /// `$cfg:optConfig $[$types:bvTypes]?` after the tactic's keyword.
 fn cfg_and_types(stx: &Syntax) -> Option<(Syntax, Option<Syntax>)> {
     let cfg = syntax::arg(stx, 1);
-    if !syntax::is_of_kind(&cfg, &name_dotted("Lean.Parser.Tactic.optConfig")) {
+    if !syntax::is_of_kind(&cfg, &lean_name!("Lean.Parser.Tactic.optConfig")) {
         return None;
     }
     let opt = syntax::arg(stx, 2);
@@ -210,7 +201,7 @@ fn cfg_and_types(stx: &Syntax) -> Option<(Syntax, Option<Syntax>)> {
         return Some((cfg, None));
     }
     let types = syntax::arg(&opt, 0);
-    if !syntax::is_of_kind(&types, &name_dotted("Lean.Parser.Tactic.bvTypes")) {
+    if !syntax::is_of_kind(&types, &lean_name!("Lean.Parser.Tactic.bvTypes")) {
         return None;
     }
     Some((cfg, Some(types)))
@@ -258,7 +249,7 @@ fn with_temp_file<R>(
 /// `evalBvDecide`: `bv_decide config types?`, the main goal closed by bitblasting (the LRAT
 /// proof in a temporary file).
 pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    let Some((cfg, types)) = syntax::is_of_kind(stx, &name_dotted("Lean.Parser.Tactic.bvDecide"))
+    let Some((cfg, types)) = syntax::is_of_kind(stx, &lean_name!("Lean.Parser.Tactic.bvDecide"))
         .then(|| cfg_and_types(stx))
         .flatten()
     else {
@@ -290,8 +281,8 @@ pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 |gm, caps, _| {
                     crate::sym::bv_decide::main::entry_bv_decide(
                         gm,
-                        Target::mvar_id_target(MVarId::from_obj(caps[0].clone())),
-                        TacticContext::from_obj(caps[1].clone()),
+                        Target::mvar_id_target(MVarId::from_obj(caps[0].take())),
+                        TacticContext::from_obj(caps[1].take()),
                     )
                     .map(Value::into_obj)
                     .map_err(Value::into_obj)
@@ -313,10 +304,9 @@ pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_types::ProdApi;
     use lean_types::lean::meta::tactic::assert::{Hypothesis, HypothesisApi};
-    let Some((cfg, types)) =
-        syntax::is_of_kind(stx, &name_dotted("Lean.Parser.Tactic.bvNormalize"))
-            .then(|| cfg_and_types(stx))
-            .flatten()
+    let Some((cfg, types)) = syntax::is_of_kind(stx, &lean_name!("Lean.Parser.Tactic.bvNormalize"))
+        .then(|| cfg_and_types(stx))
+        .flatten()
     else {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     };
@@ -343,9 +333,9 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
         |gm, caps, _| {
             use lean_obj::monad::Layer;
             let pctx = lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessContext::from_obj(
-                caps[0].clone(),
+                caps[0].take(),
             );
-            let target = Target::mvar_id_target(MVarId::from_obj(caps[1].clone()));
+            let target = Target::mvar_id_target(MVarId::from_obj(caps[1].take()));
             let (r, s) = Layer::run(&pctx, initial_state(target), gm.reborrow(), |p| {
                 crate::sym::bv_decide::normalize::entry_bv_normalize(&mut p.reborrow())
             });
@@ -534,11 +524,11 @@ fn bv_normalize_stx(ref_: &Syntax, cfg_stx: &Syntax, types: Option<Syntax>) -> S
     let types: Vec<Syntax> = types.into_iter().collect();
     Syntax::node(
         info.clone(),
-        name_dotted("Lean.Parser.Tactic.bvNormalize"),
+        lean_name!("Lean.Parser.Tactic.bvNormalize"),
         LArray::from_vec(vec![
             Syntax::atom(info.clone(), LString::new("bv_normalize")),
             cfg_stx.clone(),
-            Syntax::node(info, name_dotted("null"), LArray::from_vec(types)),
+            Syntax::node(info, lean_name!("null"), LArray::from_vec(types)),
         ]),
     )
 }
@@ -564,7 +554,7 @@ fn bv_check_warn(
         )),
     )?;
     let s = Suggestion::mk(
-        SuggestionText::tsyntax(name_dotted("tactic"), TSyntax::from_obj(stx.into_obj())),
+        SuggestionText::tsyntax(lean_name!("tactic"), TSyntax::from_obj(stx.into_obj())),
         lean_types::Option::none(),
         lean_types::Option::none(),
         lean_types::Option::none(),
@@ -589,11 +579,11 @@ fn bv_check_warn(
 /// preprocessing alone closes it.
 pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let unsupported = crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax::<()>;
-    if !syntax::is_of_kind(stx, &name_dotted("Lean.Parser.Tactic.bvCheck")) {
+    if !syntax::is_of_kind(stx, &lean_name!("Lean.Parser.Tactic.bvCheck")) {
         return unsupported();
     }
     let cfg_stx = syntax::arg(stx, 1);
-    if !syntax::is_of_kind(&cfg_stx, &name_dotted("Lean.Parser.Tactic.optConfig")) {
+    if !syntax::is_of_kind(&cfg_stx, &lean_name!("Lean.Parser.Tactic.optConfig")) {
         return unsupported();
     }
     let tk = syntax::arg(stx, 0);
@@ -602,13 +592,13 @@ pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
         None
     } else {
         let ty = syntax::arg(&opt, 0);
-        if !syntax::is_of_kind(&ty, &name_dotted("Lean.Parser.Tactic.bvTypes")) {
+        if !syntax::is_of_kind(&ty, &lean_name!("Lean.Parser.Tactic.bvTypes")) {
             return unsupported();
         }
         Some(ty)
     };
     let path = syntax::arg(stx, 3);
-    if !syntax::is_of_kind(&path, &name_dotted("str")) {
+    if !syntax::is_of_kind(&path, &lean_name!("str")) {
         return unsupported();
     }
     ensure_bv_decide(core(t))?;
@@ -638,13 +628,13 @@ pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
         vec![tk.into_obj(), cfg_stx.into_obj(), types_obj.into_obj()],
         0,
         |m, caps, _| {
-            let types = lean_types::Option::<Syntax>::from_obj(caps[2].clone())
+            let types = lean_types::Option::<Syntax>::from_obj(caps[2].take())
                 .get()
                 .cloned();
             bv_check_warn(
                 m,
-                &Syntax::from_obj(caps[0].clone()),
-                &Syntax::from_obj(caps[1].clone()),
+                &Syntax::from_obj(caps[0].take()),
+                &Syntax::from_obj(caps[1].take()),
                 types,
             )
             .map(|_| Obj::boxed(0))
@@ -657,9 +647,9 @@ pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
         |gm, caps, _| {
             eval_bv_check(
                 gm,
-                Target::mvar_id_target(MVarId::from_obj(caps[0].clone())),
-                TacticContext::from_obj(caps[1].clone()),
-                caps[2].clone(),
+                Target::mvar_id_target(MVarId::from_obj(caps[0].take())),
+                TacticContext::from_obj(caps[1].take()),
+                caps[2].take(),
             )
             .map(|_| Obj::boxed(0))
             .map_err(Value::into_obj)
@@ -830,9 +820,17 @@ pub fn eval_bv_trace(
 }
 
 /// `node info kind args`.
-fn stx_node(info: &lean_types::init::prelude::SourceInfo, kind: &str, args: Vec<Syntax>) -> Syntax {
+fn stx_node(
+    info: &lean_types::init::prelude::SourceInfo,
+    kind: NameLit,
+    args: Vec<Syntax>,
+) -> Syntax {
     use lean_types::init::prelude::SyntaxApi;
-    Syntax::node(info.clone(), name(kind), LArray::from_vec(args))
+    Syntax::node(
+        info.clone(),
+        crate::data::names::of(kind),
+        LArray::from_vec(args),
+    )
 }
 
 /// `atom info val`.
@@ -852,11 +850,11 @@ fn bv_trace_final_tac(
 ) -> Syntax {
     use lean_types::lean::elab::tactic::bv_decide::TraceResultView;
     let info = slean_init::core_data::init::prelude::source_info_from_ref(ref_, false);
-    let types = stx_node(&info, "null", types.into_iter().collect());
+    let types = stx_node(&info, name!("null"), types.into_iter().collect());
     match result.view() {
         TraceResultView::Normalize => stx_node(
             &info,
-            "Lean.Parser.Tactic.bvNormalize",
+            name!("Lean.Parser.Tactic.bvNormalize"),
             vec![stx_atom(&info, "bv_normalize"), cfg_stx.clone(), types],
         ),
         TraceResultView::Check { path } => {
@@ -867,7 +865,7 @@ fn bv_trace_final_tac(
             );
             stx_node(
                 &info,
-                "Lean.Parser.Tactic.bvCheck",
+                name!("Lean.Parser.Tactic.bvCheck"),
                 vec![
                     stx_atom(&info, "bv_check"),
                     cfg_stx.clone(),
@@ -883,11 +881,11 @@ fn bv_trace_final_tac(
 /// goal without a SAT solver call: `bv_normalize`, or `bv_check` on a recorded LRAT file.
 pub fn eval_bv_trace_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let unsupported = crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax::<()>;
-    if !syntax::is_of_kind(stx, &name_dotted("Lean.Parser.Tactic.bvTrace")) {
+    if !syntax::is_of_kind(stx, &lean_name!("Lean.Parser.Tactic.bvTrace")) {
         return unsupported();
     }
     let cfg_stx = syntax::arg(stx, 1);
-    if !syntax::is_of_kind(&cfg_stx, &name_dotted("Lean.Parser.Tactic.optConfig")) {
+    if !syntax::is_of_kind(&cfg_stx, &lean_name!("Lean.Parser.Tactic.optConfig")) {
         return unsupported();
     }
     let tk = syntax::arg(stx, 0);
@@ -896,7 +894,7 @@ pub fn eval_bv_trace_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
         None
     } else {
         let ty = syntax::arg(&opt, 0);
-        if !syntax::is_of_kind(&ty, &name_dotted("Lean.Parser.Tactic.bvTypes")) {
+        if !syntax::is_of_kind(&ty, &lean_name!("Lean.Parser.Tactic.bvTypes")) {
             return unsupported();
         }
         Some(ty)
@@ -931,15 +929,15 @@ pub fn eval_bv_trace_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
         ],
         0,
         |gm, caps, _| {
-            let types = lean_types::Option::<Syntax>::from_obj(caps[4].clone())
+            let types = lean_types::Option::<Syntax>::from_obj(caps[4].take())
                 .get()
                 .cloned();
             bv_trace_run(
                 gm,
-                MVarId::from_obj(caps[0].clone()),
-                TacticContext::from_obj(caps[1].clone()),
-                &Syntax::from_obj(caps[2].clone()),
-                &Syntax::from_obj(caps[3].clone()),
+                MVarId::from_obj(caps[0].take()),
+                TacticContext::from_obj(caps[1].take()),
+                &Syntax::from_obj(caps[2].take()),
+                &Syntax::from_obj(caps[3].take()),
                 types,
             )
             .map(|_| Obj::boxed(0))
@@ -973,7 +971,7 @@ fn bv_trace_run(
     let ref_ = g.inner().inner().inner().inner().ctx().r#ref().clone();
     let tac = bv_trace_final_tac(&ref_, &r, cfg_stx, types);
     let s = Suggestion::mk(
-        SuggestionText::tsyntax(name_dotted("tactic"), TSyntax::from_obj(tac.into_obj())),
+        SuggestionText::tsyntax(lean_name!("tactic"), TSyntax::from_obj(tac.into_obj())),
         lean_types::Option::none(),
         lean_types::Option::none(),
         lean_types::Option::none(),

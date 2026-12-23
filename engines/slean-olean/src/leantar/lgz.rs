@@ -3,6 +3,8 @@
 
 use crate::leantar::byteorder::{ByteOrder, LE, ReadBytesExt, WriteBytesExt};
 use hashbrown::HashMap;
+use slean_base::hash::{mix_hash, string_hash};
+use slean_base::term_data::{self, Levels};
 use std::io::Read;
 use std::io::Write;
 use std::mem::size_of;
@@ -664,6 +666,7 @@ pub(crate) const PROMISE: u8 = 0x90;
 // only valid in exprish mode
 pub(crate) mod exprish {
     use super::mix_hash;
+    use slean_base::term_data;
 
     pub(crate) const NORMAL: u8 = 0x20;
 
@@ -675,35 +678,11 @@ pub(crate) mod exprish {
     pub(crate) const LEVEL_IMAX: u8 = 0x04;
     pub(crate) const LEVEL_PARAM: u8 = 0x05;
     pub(crate) const LEVEL_MVAR: u8 = 0x06;
-    pub(crate) const fn pack_level_data(h: u32, depth: u32, bits: u8) -> u64 {
-        (h as u64) | ((bits as u64) << 32) | ((depth as u64) << 40)
-    }
-    pub(crate) const fn unpack_level_data(data: u64) -> (u32, u32, u8) {
-        (data as u32, (data >> 40) as u32, (data >> 32) as u8)
-    }
 
-    pub(crate) const LEVEL_ZERO_DATA: u64 = pack_level_data(2221, 0, 0);
-    pub(crate) const fn level_succ_data(data: u64) -> u64 {
-        let (h, depth, bits) = unpack_level_data(data);
-        pack_level_data(mix_hash(2243, h as u64) as u32, depth + 1, bits)
-    }
-    pub(crate) fn level_data_binary(salt: u64, data1: u64, data2: u64) -> u64 {
-        let (h1, depth1, bits1) = unpack_level_data(data1);
-        let (h2, depth2, bits2) = unpack_level_data(data2);
-        let h = mix_hash(salt, mix_hash(h1 as u64, h2 as u64)) as u32;
-        pack_level_data(h, depth1.max(depth2) + 1, bits1 | bits2)
-    }
-    pub(crate) fn level_max_data(data1: u64, data2: u64) -> u64 {
-        level_data_binary(2251, data1, data2)
-    }
-    pub(crate) fn level_imax_data(data1: u64, data2: u64) -> u64 {
-        level_data_binary(2267, data1, data2)
-    }
-    pub(crate) const fn level_param_data(hash: u64) -> u64 {
-        pack_level_data(mix_hash(2239, hash) as u32, 0, 2)
-    }
-    pub(crate) const fn level_mvar_data(hash: u64) -> u64 {
-        pack_level_data(mix_hash(2237, hash) as u32, 0, 1)
+    /// The word that [`LEVEL_MVAR`] stands for, of a name's hash. leangz takes the name's hash for the metavariable's,
+    /// which is `mixHash 0` of it, so it's no word of Lean's: the writer never finds one, and writes such a level out.
+    pub(crate) fn level_mvar_data(hash: u64) -> u64 {
+        term_data::level(mix_hash(2237, hash), 0, true, false).expect("a level of depth 0")
     }
 
     pub(crate) const EXPR_BVAR: u8 = 0x07;
@@ -723,74 +702,12 @@ pub(crate) mod exprish {
     pub(crate) const EXPR_CONST_APP: u8 = 0x40;
     pub(crate) const EXPR_CONST_APP_END: u8 = EXPR_CONST_APP + 0x1f;
 
-    pub(crate) const fn pack_expr_data(h: u64, bvars: u32, depth: u8, bits: u8) -> u64 {
-        (h as u32 as u64) | ((depth as u64) << 32) | ((bits as u64) << 40) | ((bvars as u64) << 44)
-    }
-    pub(crate) const fn unpack_expr_data(data: u64) -> (u64, u32, u8, u8) {
-        (
-            data as u32 as u64,
-            (data >> 44) as u32,
-            (data >> 32) as u8,
-            ((data >> 40) & 15) as u8,
-        )
-    }
-
-    pub(crate) const fn expr_const_data(hash1: u64, hash2: u64, bits2: u8) -> u64 {
-        pack_expr_data(mix_hash(5, mix_hash(hash1, hash2)), 0, 0, bits2 << 2)
-    }
-    pub(crate) const fn expr_bvar_data(n: u64) -> u64 {
-        pack_expr_data(mix_hash(7, n), n as u32 + 1, 0, 0)
-    }
-    pub(crate) const fn expr_sort_data(data: u64) -> u64 {
-        let (h, _, bits) = unpack_level_data(data);
-        pack_expr_data(mix_hash(11, h as u64), 0, 0, bits << 2)
-    }
-    pub(crate) const fn expr_fvar_data(hash: u64) -> u64 {
-        pack_expr_data(mix_hash(13, mix_hash(0, hash)), 0, 0, 1)
-    }
-    pub(crate) const fn expr_mvar_data(hash: u64) -> u64 {
-        pack_expr_data(mix_hash(17, mix_hash(0, hash)), 0, 0, 2)
-    }
-    pub(crate) const fn expr_mdata_data(data: u64) -> u64 {
-        let (h, bvars, depth, bits) = unpack_expr_data(data);
-        let h = mix_hash(depth as u64 + 1, h);
-        pack_expr_data(h, bvars, depth.saturating_add(1), bits)
-    }
-    pub(crate) const fn expr_proj_data(hash1: u64, num2: u64, data3: u64) -> u64 {
-        let (h, bvars, depth, bits) = unpack_expr_data(data3);
-        let h = mix_hash(depth as u64 + 1, mix_hash(hash1, mix_hash(num2, h)));
-        pack_expr_data(h, bvars, depth.saturating_add(1), bits)
-    }
-    pub(crate) fn expr_app_data(data1: u64, data2: u64) -> u64 {
-        let (_, bvars1, depth1, bits1) = unpack_expr_data(data1);
-        let (_, bvars2, depth2, bits2) = unpack_expr_data(data2);
-        let depth = depth1.max(depth2).saturating_add(1);
-        pack_expr_data(
-            mix_hash(data1, data2),
-            bvars1.max(bvars2),
-            depth,
-            bits1 | bits2,
-        )
-    }
-    pub(crate) fn expr_binder_data(data1: u64, data2: u64) -> u64 {
-        let (h1, bvars1, depth1, bits1) = unpack_expr_data(data1);
-        let (h2, bvars2, depth2, bits2) = unpack_expr_data(data2);
-        let depth = depth1.max(depth2);
-        let h = mix_hash(depth as u64 + 1, mix_hash(h1, h2));
-        let bvars = bvars1.max(bvars2.saturating_sub(1));
-        pack_expr_data(h, bvars, depth.saturating_add(1), bits1 | bits2)
-    }
-    pub(crate) fn expr_let_data(data1: u64, data2: u64, data3: u64) -> u64 {
-        let (h1, bvars1, depth1, bits1) = unpack_expr_data(data1);
-        let (h2, bvars2, depth2, bits2) = unpack_expr_data(data2);
-        let (h3, bvars3, depth3, bits3) = unpack_expr_data(data3);
-        let depth = depth1.max(depth2).max(depth3);
-        let h = mix_hash(depth as u64 + 1, mix_hash(h1, mix_hash(h2, h3)));
-        let bvars = bvars1.max(bvars2).max(bvars3.saturating_sub(1));
-        pack_expr_data(h, bvars, depth.saturating_add(1), bits1 | bits2 | bits3)
-    }
-    pub(crate) fn expr_lit_data(hash: u64) -> u64 {
-        pack_expr_data(mix_hash(3, hash), 0, 0, 0)
+    /// `Expr.lam`'s word if `ctor` is its tag, else `Expr.forallE`'s.
+    pub(crate) fn expr_binder_data(ctor: u8, data1: u64, data2: u64) -> u64 {
+        match ctor {
+            6 => term_data::expr_lam(data1, data2),
+            _ => term_data::expr_forall(data1, data2),
+        }
     }
 }
 
@@ -819,49 +736,6 @@ const _: () = {
         i += 1;
     }
 };
-
-pub const fn mix_hash(mut h: u64, mut k: u64) -> u64 {
-    let m: u64 = 0xc6a4a7935bd1e995;
-    let r: u64 = 47;
-    k = k.wrapping_mul(m);
-    k ^= k >> r;
-    k ^= m;
-    h ^= k;
-    h = h.wrapping_mul(m);
-    h
-}
-
-pub fn str_hash(bytes: &[u8]) -> u64 {
-    const M: u64 = 0xc6a4a7935bd1e995;
-    const R: u64 = 47;
-    const SEED: u64 = 11;
-    let mut h: u64 = SEED ^ (bytes.len() as u64).wrapping_mul(M);
-
-    let (data, rest) = bytes.split_at(bytes.len() / 8 * 8);
-    for mut k in data
-        .chunks_exact(8)
-        .map(|c| u64::from_le_bytes(c.try_into().unwrap()))
-    {
-        k = k.wrapping_mul(M);
-        k ^= k >> R;
-        k = k.wrapping_mul(M);
-
-        h ^= k;
-        h = h.wrapping_mul(M);
-    }
-
-    if !rest.is_empty() {
-        let mut buf = [0; 8];
-        buf[..rest.len()].copy_from_slice(rest);
-        h ^= u64::from_le_bytes(buf);
-        h = h.wrapping_mul(M);
-    }
-
-    h ^= h >> R;
-    h = h.wrapping_mul(M);
-    h ^= h >> R;
-    h
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum LgzMode {
@@ -951,7 +825,7 @@ fn get_str_hash(buf: &[u8], offset: u64, ptr: u64) -> Option<u64> {
         let (header, pos) = parse_header(buf, (ptr - offset) as usize);
         if header.tag == tag::STRING {
             let (size, pos) = parse_u64(buf, pos);
-            return Some(str_hash(&buf[pos + 16..][..(size - 1) as usize]));
+            return Some(string_hash(&buf[pos + 16..][..(size - 1) as usize]));
         }
     }
     None
@@ -961,12 +835,15 @@ fn get_level_data(buf: &[u8], offset: u64, ptr: u64) -> Option<u64> {
     if ptr & 1 == 1 {
         if (ptr >> 1) == 0 {
             // Level.zero
-            return Some(exprish::LEVEL_ZERO_DATA);
+            return Some(term_data::LEVEL_ZERO);
         }
     } else {
         let (header, pos) = parse_header(buf, (ptr - offset) as usize);
         if header.sfields() >= 1 {
-            return Some(parse_u64(buf, pos + 8 * header.num_fields as usize).0);
+            let data = parse_u64(buf, pos + 8 * header.num_fields as usize).0;
+            // What isn't empty where Lean leaves six bits empty is none of Lean's words. leangz hands them on
+            // to the levels above, and Lean doesn't.
+            return (data >> 34 & 63 == 0).then_some(data);
         }
     }
     None
@@ -993,8 +870,8 @@ fn get_lit_hash(cfg: Config, buf: &[u8], offset: u64, ptr: u64) -> Option<u64> {
     }
 }
 
-fn get_list_level_data(buf: &[u8], offset: u64, mut ptr: u64) -> (u64, u8) {
-    let (mut hash, mut bits) = (7, 0);
+fn get_list_level_data(buf: &[u8], offset: u64, mut ptr: u64) -> Levels {
+    let mut levels = Levels::NONE;
     while ptr & 1 == 0 {
         let (header, pos) = parse_header(buf, (ptr - offset) as usize);
         if header.tag != 1 {
@@ -1006,13 +883,11 @@ fn get_list_level_data(buf: &[u8], offset: u64, mut ptr: u64) -> (u64, u8) {
             let Some(data) = get_level_data(buf, offset, ptr1) else {
                 break;
             };
-            let (h1, _, bits1) = exprish::unpack_level_data(data);
-            hash = mix_hash(hash, h1 as u64);
-            bits |= bits1;
+            levels = levels.and(data);
             ptr = ptr2
         }
     }
-    (hash, bits)
+    levels
 }
 
 impl<W: Write> LgzWriter<'_, W> {
@@ -1092,8 +967,8 @@ impl<W: Write> LgzWriter<'_, W> {
                     let Some(hash1) = get_name_hash(self.buf, self.offset, ptr1) else {
                         break;
                     };
-                    let (hash2, bits2) = get_list_level_data(self.buf, self.offset, ptr2);
-                    if exprish::expr_const_data(hash1, hash2, bits2) == parse_u64(self.buf, pos).0 {
+                    let levels = get_list_level_data(self.buf, self.offset, ptr2);
+                    if term_data::expr_const(hash1, levels) == parse_u64(self.buf, pos).0 {
                         self.write_op(
                             mode,
                             LgzMode::Exprish,
@@ -1108,8 +983,8 @@ impl<W: Write> LgzWriter<'_, W> {
                     }
                     #[cfg(feature = "debug")]
                     panic!(
-                        "{_p0}: failed const data: {hash1:x} + {hash2:x} + {bits2:x} = {:x} != {:x}",
-                        exprish::expr_const_data(hash1, hash2, bits2),
+                        "{_p0}: failed const data: {hash1:x} + {levels:x?} = {:x} != {:x}",
+                        term_data::expr_const(hash1, levels),
                         parse_u64(self.buf, pos).0
                     )
                 }
@@ -1124,7 +999,8 @@ impl<W: Write> LgzWriter<'_, W> {
                     let Some(data2) = get_expr_data(self.buf, self.offset, ptr2) else {
                         break;
                     };
-                    if exprish::expr_app_data(data1, data2) == parse_u64(self.buf, pos).0 {
+                    let data = term_data::expr_app(data1, data2);
+                    if data == parse_u64(self.buf, pos).0 {
                         ptr = Some(ptr1);
                         stack.push(ptr2);
                         if ptr1 & 1 == 0 && !self.is_reused(ptr1) {
@@ -1137,8 +1013,7 @@ impl<W: Write> LgzWriter<'_, W> {
                     }
                     #[cfg(feature = "debug")]
                     panic!(
-                        "{_p0}: failed app data: {data1:x} + {data2:x} = {:x} != {:x}",
-                        exprish::expr_app_data(data1, data2),
+                        "{_p0}: failed app data: {data1:x} + {data2:x} = {data:x} != {:x}",
                         parse_u64(self.buf, pos).0,
                     )
                 }
@@ -1201,9 +1076,8 @@ impl<W: Write> LgzWriter<'_, W> {
                 let _p0 = pos - size_of::<ObjHeader>();
                 let (ptr, pos) = parse_u64(self.buf, pos);
                 return (|| {
-                    if exprish::level_succ_data(get_level_data(self.buf, self.offset, ptr)?)
-                        == parse_u64(self.buf, pos).0
-                    {
+                    let data = get_level_data(self.buf, self.offset, ptr)?;
+                    if term_data::level_succ(data).ok()? == parse_u64(self.buf, pos).0 {
                         self.write_op(mode, LgzMode::Exprish, exprish::LEVEL_SUCC);
                         self.write_obj(ptr, LgzMode::Exprish);
                         return Some(());
@@ -1213,7 +1087,7 @@ impl<W: Write> LgzWriter<'_, W> {
                 .or_else(|| {
                     // Expr.fvar
                     let hash = get_name_hash(self.buf, self.offset, ptr)?;
-                    if exprish::expr_fvar_data(hash) == parse_u64(self.buf, pos).0 {
+                    if term_data::expr_fvar(hash) == parse_u64(self.buf, pos).0 {
                         self.write_op(mode, LgzMode::Exprish, exprish::EXPR_FVAR);
                         self.write_obj(ptr, LgzMode::Exprish);
                         return Some(());
@@ -1224,7 +1098,7 @@ impl<W: Write> LgzWriter<'_, W> {
                         get_name(self.buf, self.offset, ptr, &mut out);
                         panic!(
                             "{_p0}: failed fvar hash: {hash:x} = {:x} != {:x} in {out:?}",
-                            exprish::expr_fvar_data(hash),
+                            term_data::expr_fvar(hash),
                             parse_u64(self.buf, pos).0
                         )
                     }
@@ -1237,10 +1111,12 @@ impl<W: Write> LgzWriter<'_, W> {
                 let (ptr1, pos) = parse_u64(self.buf, pos);
                 let (ptr2, pos) = parse_u64(self.buf, pos);
                 return (|| {
-                    if exprish::level_max_data(
+                    if term_data::level_max(
                         get_level_data(self.buf, self.offset, ptr1)?,
                         get_level_data(self.buf, self.offset, ptr2)?,
-                    ) == parse_u64(self.buf, pos).0
+                    )
+                    .ok()?
+                        == parse_u64(self.buf, pos).0
                     {
                         self.write_op(mode, LgzMode::Exprish, exprish::LEVEL_MAX);
                         self.write_obj(ptr1, LgzMode::Exprish);
@@ -1266,10 +1142,12 @@ impl<W: Write> LgzWriter<'_, W> {
                 // Level.imax
                 let (ptr1, pos) = parse_u64(self.buf, pos);
                 let (ptr2, pos) = parse_u64(self.buf, pos);
-                if exprish::level_imax_data(
+                if term_data::level_imax(
                     get_level_data(self.buf, self.offset, ptr1)?,
                     get_level_data(self.buf, self.offset, ptr2)?,
-                ) == parse_u64(self.buf, pos).0
+                )
+                .ok()?
+                    == parse_u64(self.buf, pos).0
                 {
                     self.write_op(mode, LgzMode::Exprish, exprish::LEVEL_IMAX);
                     self.write_obj(ptr1, LgzMode::Exprish);
@@ -1280,7 +1158,7 @@ impl<W: Write> LgzWriter<'_, W> {
             (4, 1, 1) => {
                 // Level.param
                 let (ptr, pos) = parse_u64(self.buf, pos);
-                if exprish::level_param_data(get_name_hash(self.buf, self.offset, ptr)?)
+                if term_data::level_param(get_name_hash(self.buf, self.offset, ptr)?)
                     == parse_u64(self.buf, pos).0
                 {
                     self.write_op(mode, LgzMode::Exprish, exprish::LEVEL_PARAM);
@@ -1303,9 +1181,8 @@ impl<W: Write> LgzWriter<'_, W> {
             (0, 1, 1) => {
                 // Expr.bvar
                 let (ptr, pos) = parse_u64(self.buf, pos);
-                if exprish::expr_bvar_data(get_num_hash(self.cfg, self.buf, self.offset, ptr)?)
-                    == parse_u64(self.buf, pos).0
-                {
+                let index = get_num_hash(self.cfg, self.buf, self.offset, ptr)?;
+                if term_data::expr_bvar(index).ok()? == parse_u64(self.buf, pos).0 {
                     self.write_op(mode, LgzMode::Exprish, exprish::EXPR_BVAR);
                     self.write_obj(ptr, LgzMode::Normal);
                     return Some(());
@@ -1314,7 +1191,7 @@ impl<W: Write> LgzWriter<'_, W> {
             (2, 1, 1) => {
                 // Expr.mvar
                 let (ptr, pos) = parse_u64(self.buf, pos);
-                if exprish::expr_mvar_data(get_name_hash(self.buf, self.offset, ptr)?)
+                if term_data::expr_mvar(get_name_hash(self.buf, self.offset, ptr)?)
                     == parse_u64(self.buf, pos).0
                 {
                     self.write_op(mode, LgzMode::Exprish, exprish::EXPR_MVAR);
@@ -1325,7 +1202,7 @@ impl<W: Write> LgzWriter<'_, W> {
             (3, 1, 1) => {
                 // Expr.sort
                 let (ptr, pos) = parse_u64(self.buf, pos);
-                if exprish::expr_sort_data(get_level_data(self.buf, self.offset, ptr)?)
+                if term_data::expr_sort(get_level_data(self.buf, self.offset, ptr)?)
                     == parse_u64(self.buf, pos).0
                 {
                     self.write_op(mode, LgzMode::Exprish, exprish::EXPR_SORT);
@@ -1345,7 +1222,7 @@ impl<W: Write> LgzWriter<'_, W> {
                 let (bi, _) = parse_u64(self.buf, pos);
                 let data1 = get_expr_data(self.buf, self.offset, ty)?;
                 let data2 = get_expr_data(self.buf, self.offset, body)?;
-                if exprish::expr_binder_data(data1, data2) == data && bi & !3 == 0 {
+                if exprish::expr_binder_data(ctor, data1, data2) == data && bi & !3 == 0 {
                     self.write_op(mode, LgzMode::Exprish, (ctor << 2) + bi as u8);
                     self.write_obj(name, LgzMode::Exprish);
                     self.write_obj(ty, LgzMode::Exprish);
@@ -1355,7 +1232,7 @@ impl<W: Write> LgzWriter<'_, W> {
                 #[cfg(feature = "debug")]
                 panic!(
                     "{_p0}: failed binder data: {data1:x} + {data2:x} = {:x} != {data:x}",
-                    exprish::expr_binder_data(data1, data2),
+                    exprish::expr_binder_data(ctor, data1, data2),
                 )
             }
             (8, 4, 2) => {
@@ -1366,7 +1243,7 @@ impl<W: Write> LgzWriter<'_, W> {
                 let (body, pos) = parse_u64(self.buf, pos);
                 let (data, pos) = parse_u64(self.buf, pos);
                 let (non_dep, _) = parse_u64(self.buf, pos);
-                if exprish::expr_let_data(
+                if term_data::expr_let(
                     get_expr_data(self.buf, self.offset, ty)?,
                     get_expr_data(self.buf, self.offset, value)?,
                     get_expr_data(self.buf, self.offset, body)?,
@@ -1386,7 +1263,7 @@ impl<W: Write> LgzWriter<'_, W> {
                 let _p0 = pos - size_of::<ObjHeader>();
                 let (ptr, pos) = parse_u64(self.buf, pos);
                 let hash = get_lit_hash(self.cfg, self.buf, self.offset, ptr)?;
-                if exprish::expr_lit_data(hash) == parse_u64(self.buf, pos).0 {
+                if term_data::expr_lit(hash) == parse_u64(self.buf, pos).0 {
                     self.write_op(mode, LgzMode::Exprish, exprish::EXPR_LIT);
                     self.write_obj(ptr, LgzMode::Normal);
                     return Some(());
@@ -1394,7 +1271,7 @@ impl<W: Write> LgzWriter<'_, W> {
                 #[cfg(feature = "debug")]
                 panic!(
                     "{_p0}: failed lit data: {hash:x} = {:x} != {:x}",
-                    exprish::expr_lit_data(hash),
+                    term_data::expr_lit(hash),
                     parse_u64(self.buf, pos).0
                 )
             }
@@ -1402,9 +1279,8 @@ impl<W: Write> LgzWriter<'_, W> {
                 // Expr.mdata
                 let (ptr1, pos) = parse_u64(self.buf, pos);
                 let (ptr2, pos) = parse_u64(self.buf, pos);
-                if exprish::expr_mdata_data(get_expr_data(self.buf, self.offset, ptr2)?)
-                    == parse_u64(self.buf, pos).0
-                {
+                let data = get_expr_data(self.buf, self.offset, ptr2)?;
+                if term_data::expr_mdata(data) == parse_u64(self.buf, pos).0 {
                     self.write_op(mode, LgzMode::Exprish, exprish::EXPR_MDATA);
                     self.write_obj(ptr1, LgzMode::Normal);
                     self.write_obj(ptr2, LgzMode::Exprish);
@@ -1416,7 +1292,7 @@ impl<W: Write> LgzWriter<'_, W> {
                 let (ptr1, pos) = parse_u64(self.buf, pos);
                 let (ptr2, pos) = parse_u64(self.buf, pos);
                 let (ptr3, pos) = parse_u64(self.buf, pos);
-                if exprish::expr_proj_data(
+                if term_data::expr_proj(
                     get_name_hash(self.buf, self.offset, ptr1)?,
                     get_num_hash(self.cfg, self.buf, self.offset, ptr2)?,
                     get_expr_data(self.buf, self.offset, ptr3)?,
@@ -1892,9 +1768,8 @@ impl<R: Read> LgzDecompressor<R> {
                 let ptr = self.write_exprish();
                 let pos = self.write_ctor_header(1, 1, 1);
                 self.write_u64(ptr);
-                self.write_u64(exprish::level_succ_data(
-                    get_level_data(&self.buf, self.offset, ptr).unwrap(),
-                ));
+                let data = get_level_data(&self.buf, self.offset, ptr).unwrap();
+                self.write_u64(term_data::level_succ(data).unwrap());
                 pos
             }
             exprish::LEVEL_MAX => {
@@ -1903,10 +1778,9 @@ impl<R: Read> LgzDecompressor<R> {
                 let pos = self.write_ctor_header(2, 2, 1);
                 self.write_u64(ptr1);
                 self.write_u64(ptr2);
-                self.write_u64(exprish::level_max_data(
-                    get_level_data(&self.buf, self.offset, ptr1).unwrap(),
-                    get_level_data(&self.buf, self.offset, ptr2).unwrap(),
-                ));
+                let data1 = get_level_data(&self.buf, self.offset, ptr1).unwrap();
+                let data2 = get_level_data(&self.buf, self.offset, ptr2).unwrap();
+                self.write_u64(term_data::level_max(data1, data2).unwrap());
                 pos
             }
             exprish::LEVEL_IMAX => {
@@ -1915,17 +1789,16 @@ impl<R: Read> LgzDecompressor<R> {
                 let pos = self.write_ctor_header(3, 2, 1);
                 self.write_u64(ptr1);
                 self.write_u64(ptr2);
-                self.write_u64(exprish::level_imax_data(
-                    get_level_data(&self.buf, self.offset, ptr1).unwrap(),
-                    get_level_data(&self.buf, self.offset, ptr2).unwrap(),
-                ));
+                let data1 = get_level_data(&self.buf, self.offset, ptr1).unwrap();
+                let data2 = get_level_data(&self.buf, self.offset, ptr2).unwrap();
+                self.write_u64(term_data::level_imax(data1, data2).unwrap());
                 pos
             }
             exprish::LEVEL_PARAM => {
                 let ptr = self.write_exprish();
                 let pos = self.write_ctor_header(4, 1, 1);
                 self.write_u64(ptr);
-                self.write_u64(exprish::level_param_data(
+                self.write_u64(term_data::level_param(
                     get_name_hash(&self.buf, self.offset, ptr).unwrap(),
                 ));
                 pos
@@ -1944,16 +1817,15 @@ impl<R: Read> LgzDecompressor<R> {
                 let ptr = self.write_obj();
                 let pos = self.write_ctor_header(0, 1, 1);
                 self.write_u64(ptr);
-                self.write_u64(exprish::expr_bvar_data(
-                    get_num_hash(self.cfg, &self.buf, self.offset, ptr).unwrap(),
-                ));
+                let index = get_num_hash(self.cfg, &self.buf, self.offset, ptr).unwrap();
+                self.write_u64(term_data::expr_bvar(index).unwrap());
                 pos
             }
             exprish::EXPR_FVAR => {
                 let ptr = self.write_exprish();
                 let pos = self.write_ctor_header(1, 1, 1);
                 self.write_u64(ptr);
-                self.write_u64(exprish::expr_fvar_data(
+                self.write_u64(term_data::expr_fvar(
                     get_name_hash(&self.buf, self.offset, ptr).unwrap(),
                 ));
                 pos
@@ -1962,7 +1834,7 @@ impl<R: Read> LgzDecompressor<R> {
                 let ptr = self.write_exprish();
                 let pos = self.write_ctor_header(2, 1, 1);
                 self.write_u64(ptr);
-                self.write_u64(exprish::expr_mvar_data(
+                self.write_u64(term_data::expr_mvar(
                     get_name_hash(&self.buf, self.offset, ptr).unwrap(),
                 ));
                 pos
@@ -1971,7 +1843,7 @@ impl<R: Read> LgzDecompressor<R> {
                 let ptr = self.write_exprish();
                 let pos = self.write_ctor_header(3, 1, 1);
                 self.write_u64(ptr);
-                self.write_u64(exprish::expr_sort_data(
+                self.write_u64(term_data::expr_sort(
                     get_level_data(&self.buf, self.offset, ptr).unwrap(),
                 ));
                 pos
@@ -1980,7 +1852,7 @@ impl<R: Read> LgzDecompressor<R> {
                 let ptr = self.write_obj();
                 let pos = self.write_ctor_header(9, 1, 1);
                 self.write_u64(ptr);
-                self.write_u64(exprish::expr_lit_data(
+                self.write_u64(term_data::expr_lit(
                     get_lit_hash(self.cfg, &self.buf, self.offset, ptr).unwrap(),
                 ));
                 pos
@@ -1991,7 +1863,7 @@ impl<R: Read> LgzDecompressor<R> {
                 let pos = self.write_ctor_header(10, 2, 1);
                 self.write_u64(ptr1);
                 self.write_u64(ptr2);
-                self.write_u64(exprish::expr_mdata_data(
+                self.write_u64(term_data::expr_mdata(
                     get_expr_data(&self.buf, self.offset, ptr2).unwrap(),
                 ));
                 pos
@@ -2004,7 +1876,7 @@ impl<R: Read> LgzDecompressor<R> {
                 self.write_u64(ptr1);
                 self.write_u64(ptr2);
                 self.write_u64(ptr3);
-                self.write_u64(exprish::expr_proj_data(
+                self.write_u64(term_data::expr_proj(
                     get_name_hash(&self.buf, self.offset, ptr1).unwrap(),
                     get_num_hash(self.cfg, &self.buf, self.offset, ptr2).unwrap(),
                     get_expr_data(&self.buf, self.offset, ptr3).unwrap(),
@@ -2021,7 +1893,7 @@ impl<R: Read> LgzDecompressor<R> {
                 self.write_u64(ty);
                 self.write_u64(value);
                 self.write_u64(body);
-                self.write_u64(exprish::expr_let_data(
+                self.write_u64(term_data::expr_let(
                     get_expr_data(&self.buf, self.offset, ty).unwrap(),
                     get_expr_data(&self.buf, self.offset, value).unwrap(),
                     get_expr_data(&self.buf, self.offset, body).unwrap(),
@@ -2038,6 +1910,7 @@ impl<R: Read> LgzDecompressor<R> {
                 self.write_u64(ty);
                 self.write_u64(body);
                 self.write_u64(exprish::expr_binder_data(
+                    tag >> 2,
                     get_expr_data(&self.buf, self.offset, ty).unwrap(),
                     get_expr_data(&self.buf, self.offset, body).unwrap(),
                 ));
@@ -2052,7 +1925,7 @@ impl<R: Read> LgzDecompressor<R> {
                     let ptr2 = self.write_exprish();
                     let pos2 = self.write_ctor_header(5, 2, 1);
                     let data2 = get_expr_data(&self.buf, self.offset, ptr2).unwrap();
-                    data = exprish::expr_app_data(data, data2);
+                    data = term_data::expr_app(data, data2);
                     // println!(
                     //   "{:d$}{:x}: app[{d}]({:x}) {:x?}",
                     //   "",
@@ -2075,8 +1948,8 @@ impl<R: Read> LgzDecompressor<R> {
                 let ptr1 = self.write_exprish();
                 let hash1 = get_name_hash(&self.buf, self.offset, ptr1).unwrap();
                 let ptr2 = self.write_obj();
-                let (hash2, bits2) = get_list_level_data(&self.buf, self.offset, ptr2);
-                let mut data = exprish::expr_const_data(hash1, hash2, bits2);
+                let levels = get_list_level_data(&self.buf, self.offset, ptr2);
+                let mut data = term_data::expr_const(hash1, levels);
                 let mut pos = self.write_ctor_header(4, 2, 1);
                 self.write_u64(ptr1);
                 self.write_u64(ptr2);
@@ -2085,7 +1958,7 @@ impl<R: Read> LgzDecompressor<R> {
                     let ptr2 = self.write_exprish();
                     let pos2 = self.write_ctor_header(5, 2, 1);
                     let data2 = get_expr_data(&self.buf, self.offset, ptr2).unwrap();
-                    data = exprish::expr_app_data(data, data2);
+                    data = term_data::expr_app(data, data2);
                     // println!(
                     //   "{:d$}{:x}: app[{d}]({:x}) {:x?}",
                     //   "",

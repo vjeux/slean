@@ -30,7 +30,7 @@ fn go_nat(f: &Closure, lb: Nat, ub: Nat) -> RArray<Obj> {
 pub fn of_fn(n: &Nat, f: Obj) -> RArray<Obj> {
     let f = Closure::from_obj(f);
     match n.to_u64().and_then(|n| usize::try_from(n).ok()) {
-        Some(n) => go(&|i| f.apply1(Nat::small(i).into_obj()), 0, n),
+        Some(n) => go(&|i| f.clone().into_apply1(Nat::small(i).into_obj()), 0, n),
         None => go_nat(&f, Nat::small(0), n.clone()),
     }
 }
@@ -41,14 +41,6 @@ pub fn of_array(xs: LArray<Obj>) -> RArray<Obj> {
 }
 
 // ----- `RArray.toExpr` -----
-
-fn rarray_name(s: &str) -> lean_types::init::prelude::Name {
-    use lean_types::init::prelude::NameApi;
-    s.split('.')
-        .fold(lean_types::init::prelude::Name::anonymous(), |n, p| {
-            lean_types::init::prelude::Name::str(n, lean_obj::LString::new(p))
-        })
-}
 
 /// `RArray.toExpr ty f a`: `RArray.leaf`/`RArray.branch` at `ty`'s decremented universe, with
 /// `f` applied to the leaves.
@@ -64,9 +56,9 @@ pub fn to_expr(
     let u = crate::meta::dec_level::exports::get_dec_level(m, ty.clone())?;
     let us = || lean_types::List::from_vec(vec![u.clone()]);
     static N_LEAF: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
-        lean_obj::LeanLazy::new(|| rarray_name("Lean.RArray.leaf"));
+        lean_obj::LeanLazy::new(|| lean_name!("Lean.RArray.leaf"));
     static N_BRANCH: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
-        lean_obj::LeanLazy::new(|| rarray_name("Lean.RArray.branch"));
+        lean_obj::LeanLazy::new(|| lean_name!("Lean.RArray.branch"));
     let leaf = mk_const(N_LEAF.get().clone(), us());
     let branch = mk_const(N_BRANCH.get().clone(), us());
     let f = lean_obj::closure::Closure::cast_ref(&f);
@@ -116,7 +108,7 @@ pub mod exports {
         let f = Closure::from_obj(f);
         let small = |n: &Nat| n.to_u64().map_or(usize::MAX, |n| n as usize);
         go(
-            &|i| f.apply1(Nat::small(i).into_obj()),
+            &|i| f.clone().into_apply1(Nat::small(i).into_obj()),
             small(&lb),
             small(ub),
         )

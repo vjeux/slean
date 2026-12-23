@@ -97,8 +97,8 @@ fn installer(
     captures: Vec<Obj>,
     f: impl Fn(&mut CoreM<'_>, &[Obj], LArray<Pass>) -> Res<LArray<Pass>> + Send + Sync + 'static,
 ) -> PassInstaller {
-    let c = Closure::from_monadic_fn_with::<CoreFamily>(captures, 1, move |m, caps, a| {
-        f(m, caps, LArray::<Pass>::from_obj(a[0].clone()))
+    let c = Closure::from_monadic_fn_with::<CoreFamily>(captures, 1, move |m, caps, mut a| {
+        f(m, caps, LArray::<Pass>::from_obj(a[0].take()))
             .map(Value::into_obj)
             .map_err(Value::into_obj)
     });
@@ -109,7 +109,7 @@ fn installer(
 fn install(m: &mut CoreM<'_>, inst: &PassInstaller, passes: LArray<Pass>) -> Res<LArray<Pass>> {
     let c = Closure::from_obj(inst.install().clone());
     let r = c
-        .call(m, vec![passes.into_obj()])
+        .into_call(m, vec![passes.into_obj()])
         .map_err(Exception::from_obj)?;
     Ok(LArray::<Pass>::from_obj(r))
 }
@@ -128,7 +128,7 @@ pub fn with_each_occurrence(phase: Phase, target: Name, f: Obj) -> PassInstaller
         let mut occ = lo;
         while occ <= hi {
             let inst = PassInstaller::from_obj(
-                Closure::from_obj(f.clone()).apply1(Nat::small(occ).into_obj()),
+                Closure::from_obj(f.clone()).into_apply1(Nat::small(occ).into_obj()),
             );
             if inst.phase() as u8 != phase as u8 {
                 // `panic! "phase mismatch"` (PassManager.lean, `withEachOccurrence`).
@@ -145,7 +145,7 @@ pub fn with_each_occurrence(phase: Phase, target: Name, f: Obj) -> PassInstaller
                     msg,
                 );
                 lean_obj::closure::Closure::from_obj(act)
-                    .call(m, vec![])
+                    .into_call(m, vec![])
                     .map_err(Exception::from_obj)?;
             }
             passes = install(m, &inst, passes)?;
@@ -229,7 +229,7 @@ pub mod pass_entries {
     ) -> Obj {
         let pu = crate::compiler::lcnf::compiler_m_ports::phase_to_purity(pp);
         if pu as u8 == ip as u8 {
-            return Closure::cast_ref(&x).apply1(Obj::boxed(0));
+            return Closure::from_obj(x).into_apply1(Obj::boxed(0));
         }
         let phase = match pp as u8 {
             0 => "base",
@@ -351,7 +351,11 @@ pub fn mk_per_declaration_lam_0(
     let mut out = Vec::with_capacity(decls.len());
     for d in decls.iter() {
         m.inner_mut().check_system("LCNF compiler")?;
-        out.push(run.call(m, vec![d.clone()]).map_err(Exception::from_obj)?);
+        out.push(
+            run.clone()
+                .into_call(m, vec![d.clone()])
+                .map_err(Exception::from_obj)?,
+        );
     }
     Ok(LArray::from_vec(out).into_obj())
 }

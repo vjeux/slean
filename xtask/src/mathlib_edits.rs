@@ -12,6 +12,7 @@
 
 use crate::lsp_replay::Lsp;
 use crate::util::{Args, repo_root};
+use slean_base::part::Part;
 use slean_oracle::process::{self, Exit, Spec, Usage};
 use slean_oracle::toolchain::{Reference, clean_env};
 use std::path::{Path, PathBuf};
@@ -49,9 +50,6 @@ const EDITS: &[(&str, usize)] = &[
 /// The resident memory a `lake build` on every processor may take, in KiB: 128 GiB (the oracle's own limit,
 /// 16 GiB, is one `lean`'s; 192 threads took 30, Dec 21).
 const BUILD_RSS_KB: u64 = 128 << 20;
-
-/// The files of a module that hold its declarations.
-const PARTS: &[&str] = &[".olean", ".olean.server", ".olean.private"];
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["toolchain"])?;
@@ -395,12 +393,15 @@ impl Check {
         self.scratch.join(format!("{name}-own-process.log"))
     }
 
-    /// spec 044 FR45: an error that names each module which the build `name` ran in a `lean` of its own:
-    /// none of Mathlib's needs one, nor one of a project over it, and a module they all import that did
-    /// would have every one of them load its imports anew.
+    /// spec 044 FR45: an error that names each module which the build `name` ran in a `lean` of its own, but for `unsafe`
+    /// code of its own (FR50): none of Mathlib's needs one, nor one of a project over it, and a module they all import
+    /// that did would have every one of them load its imports anew.
     fn shared_lakes_process(&self, name: &str) -> Result<(), String> {
         let log = std::fs::read_to_string(self.own_process_log(name)).unwrap_or_default();
-        let lines: Vec<&str> = log.lines().collect();
+        let lines = log
+            .lines()
+            .filter(|l| !l.ends_with(": it names unsafe code"));
+        let lines: Vec<&str> = lines.collect();
         match lines.len() {
             0 => Ok(()),
             n => Err(format!(
@@ -416,9 +417,9 @@ impl Check {
         let next = AtomicUsize::new(0);
         let one = |m: &str| -> Result<(), String> {
             let stock = self.stock.join(".lake/build/lib/lean");
-            let theirs: Vec<(&str, PathBuf)> = PARTS
+            let theirs: Vec<(Part, PathBuf)> = Part::DATA
                 .iter()
-                .map(|p| (*p, stock.join(format!("{}{p}", path(m)))))
+                .map(|p| (*p, p.at(stock.join(path(m)))))
                 .filter(|(_, f)| f.is_file())
                 .collect();
             slean_oracle::olean_store::equivalent_parts(&theirs, &self.own_parts(m)?)
@@ -451,19 +452,16 @@ impl Check {
     }
 
     /// The `.olean` parts `module` has in slean's workspace, wherever it is held, as files.
-    fn own_parts(&self, module: &str) -> Result<Vec<(&'static str, PathBuf)>, String> {
+    fn own_parts(&self, module: &str) -> Result<Vec<(Part, PathBuf)>, String> {
         let lib = self.own.join(".lake/build/lib/lean");
         let held = slean_pack::held::find(&lib, module)
             .ok_or_else(|| format!("{}: slean built no such module", lib.display()))?;
         let mut out = Vec::new();
         for (part, bytes) in slean_pack::held::module_files(&held, module)? {
-            if !PARTS.contains(&part) {
+            if !Part::DATA.contains(&part) {
                 continue;
             }
-            let f = self
-                .scratch
-                .join("parts")
-                .join(format!("{}{part}", path(module)));
+            let f = part.at(self.scratch.join("parts").join(path(module)));
             let dir = f.parent().unwrap_or(&self.scratch);
             std::fs::create_dir_all(dir).map_err(|e| at(dir, e))?;
             std::fs::write(&f, bytes).map_err(|e| at(&f, e))?;

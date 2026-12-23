@@ -4,35 +4,35 @@ use super::util::eval_prop_step;
 use super::*;
 use lean_obj::Int;
 
-crate::static_name! {
+names! {
     N_INT = "Int";
     N_NEG_NEG = "Neg.neg";
     N_INT_INST_NEG = "Int.instNegInt";
-    N_HADD = "HAdd.hAdd";
-    N_HMUL = "HMul.hMul";
-    N_HSUB = "HSub.hSub";
-    N_HDIV = "HDiv.hDiv";
-    N_HMOD = "HMod.hMod";
-    N_HPOW = "HPow.hPow";
+    pub(crate) N_HADD = "HAdd.hAdd";
+    pub(crate) N_HMUL = "HMul.hMul";
+    pub(crate) N_HSUB = "HSub.hSub";
+    pub(crate) N_HDIV = "HDiv.hDiv";
+    pub(crate) N_HMOD = "HMod.hMod";
+    pub(crate) N_HPOW = "HPow.hPow";
     N_TDIV = "Int.tdiv";
     N_TMOD = "Int.tmod";
     N_FDIV = "Int.fdiv";
     N_FMOD = "Int.fmod";
     N_BDIV = "Int.bdiv";
     N_BMOD = "Int.bmod";
-    N_LT = "LT.lt";
+    pub(crate) N_LT = "LT.lt";
     N_LE = "LE.le";
-    N_GT = "GT.gt";
+    pub(crate) N_GT = "GT.gt";
     N_GE = "GE.ge";
     N_EQ = "Eq";
     N_NE = "Ne";
-    N_BEQ = "BEq.beq";
-    N_BNE = "bne";
+    pub(crate) N_BEQ = "BEq.beq";
+    pub(crate) N_BNE = "bne";
     N_NAT_ABS = "Int.natAbs";
     N_TO_NAT = "Int.toNat";
     N_NEG_SUCC = "Int.negSucc";
     N_OF_NAT_CTOR = "Int.ofNat";
-    N_OF_NAT = "OfNat.ofNat";
+    pub(crate) N_OF_NAT = "OfNat.ofNat";
     N_NAT_CAST = "NatCast.natCast";
     N_NAT_CAST_FN = "Nat.cast";
     N_INST_NAT_CAST_INT = "instNatCastInt";
@@ -160,7 +160,7 @@ fn reduce_nat_core(
 
 /// `Int.pow b n`: `Int.ofNat (m ^ n)` on `m ≥ 0`, else the signed power of `natAbs`.
 fn int_pow(b: &Int, n: &Nat) -> Int {
-    let p = super::nat::nat_pow(&b.nat_abs(), n);
+    let p = b.nat_abs().pow(n);
     if *b >= Int::from_i64(0) {
         Int::of_nat(&p)
     } else if n.modulo(&Nat::small(2)).is_zero() {

@@ -11,10 +11,10 @@ use lean_types::init::prelude::{Name, Syntax, SyntaxApi, TSyntax};
 use lean_types::lean::meta::tactic::grind::types::{ActionResult, Goal};
 use lean_types::monad::GrindM;
 
-crate::name! {
-    K_LIA = "Lean.Parser.Tactic.Grind.lia",
-    K_LINARITH = "Lean.Parser.Tactic.Grind.linarith",
-    K_AC = "Lean.Parser.Tactic.Grind.ac",
+names! {
+    K_LIA = "Lean.Parser.Tactic.Grind.lia";
+    K_LINARITH = "Lean.Parser.Tactic.Grind.linarith";
+    K_AC = "Lean.Parser.Tactic.Grind.ac";
 }
 
 lean_obj::import! {
@@ -70,7 +70,7 @@ pub fn entry_ac_lam_0(m: &mut GrindM<'_>) -> Res<TSyntax> {
 pub fn lia(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
     let check = cutsat_check().into_obj();
     let mk = lia_lam_0().into_obj();
-    terminal_action(m, &check, &mk, goal, &kna, &kp)
+    terminal_action(m, check, &mk, goal, &kna, &kp)
 }
 
 /// `Action.linarith`: `terminalAction Arith.Linear.check `(grind| linarith)`.
@@ -78,7 +78,7 @@ pub fn lia(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResul
 pub fn linarith(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
     let check = linear_check().into_obj();
     let mk = linarith_lam_0().into_obj();
-    terminal_action(m, &check, &mk, goal, &kna, &kp)
+    terminal_action(m, check, &mk, goal, &kna, &kp)
 }
 
 /// `Action.ac`: `solverAction AC.check `(grind| ac)`.
@@ -86,5 +86,5 @@ pub fn linarith(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<Action
 pub fn ac(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
     let check = ac_check().into_obj();
     let mk = ac_lam_0().into_obj();
-    solver_action(m, &check, &mk, goal, &kna, &kp)
+    solver_action(m, check, &mk, goal, &kna, &kp)
 }

@@ -15,7 +15,7 @@ use lean_types::lean::compiler::ir::basic::{
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 use lean_types::{Option as LOption, OptionApi};
-use rustc_hash::FxHashMap as HashMap;
+use slean_base::hash::table::FxHashMap as HashMap;
 
 type Res<T> = Result<T, Exception>;
 

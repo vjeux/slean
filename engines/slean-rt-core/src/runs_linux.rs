@@ -1,17 +1,16 @@
 //! [`crate::runs`] on Linux, the one system whose slean runs modules as sessions.
 
 use core::ffi::{c_char, c_int};
-use core::sync::atomic::{
-    AtomicBool, AtomicI32, AtomicPtr, AtomicU32, AtomicU64, AtomicUsize, Ordering,
-};
+use core::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU32, AtomicUsize, Ordering};
+use slean_base::env::Var;
 use slean_base::sync::OnceLock;
 use std::ffi::CString;
 
 /// One run of [`Table`].
 #[repr(C)]
 struct Entry {
-    /// What the run is of ([`key`]), 0 for a free entry.
-    key: AtomicU64,
+    /// 0 while no run has it.
+    taken: AtomicU32,
     effects: AtomicU32,
 }
 
@@ -29,21 +28,12 @@ struct Table {
 
 /// The variable that names the table to a process the build starts: `<process>:<descriptor>`, and
 /// `:<entry>` when the process is one run.
-const RUNS: &str = "SLEAN_INTERNAL_RUNS";
+const RUNS: Var = slean_base::env::SLEAN_INTERNAL_RUNS;
 /// The process's table: the one it made, or the one of the build that started it.
 static TABLE: OnceLock<Option<Table>> = OnceLock::new();
 
 /// The run this process is, in a process the build started for one module.
 static OWN_RUN: AtomicPtr<Entry> = AtomicPtr::new(core::ptr::null_mut());
-
-/// What a run is known by: its name's hash, never 0.
-fn key(name: &str) -> u64 {
-    use std::hash::{Hash as _, Hasher as _};
-    // (`DefaultHasher::new` hashes with fixed keys: the same in every process)
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    name.hash(&mut h);
-    h.finish().max(1)
-}
 
 /// The memory file `fd`, mapped.
 fn map(fd: c_int) -> Option<&'static [Entry; ENTRIES]> {
@@ -99,20 +89,16 @@ fn table_of_the_build(value: &str) -> Option<(Table, Option<usize>)> {
     Some((table, entry))
 }
 
-/// Takes the variable `name` out of the process's environment: its value.
-fn take_variable(name: &str) -> Option<String> {
-    let value = std::env::var(name).ok()?;
-    // SAFETY: called as the process starts, before it has another thread.
-    unsafe { std::env::remove_var(name) };
-    Some(value)
-}
-
-/// Reads what the build that started this process says about its runs: first thing in `main`, before another thread starts (the variables that say so are taken
-/// out of the environment, which the programs this process starts inherit).
+/// Reads what the build that started this process says about its runs: first thing in `main`, before another thread
+/// starts, for it takes the variable that says so out of the environment, which the programs this process starts
+/// inherit.
 pub fn read_environment() {
-    if let Some(value) = take_variable(RUNS)
-        && let Some((table, entry)) = table_of_the_build(&value)
-    {
+    let Some(value) = RUNS.text() else {
+        return;
+    };
+    let name = std::ffi::CString::new(RUNS.name);
+    let _ = name.map(|n| crate::uv::sys::unsetenv(&n));
+    if let Some((table, entry)) = table_of_the_build(&value) {
         let _ = TABLE.set(Some(table));
         if let Some(e) = entry.and_then(|i| table.entries.get(i)) {
             OWN_RUN.store(core::ptr::from_ref(e).cast_mut(), Ordering::Release);
@@ -137,14 +123,13 @@ pub fn run(name: &str) -> Option<Run> {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     stay_if_ending();
     let table = (*TABLE.get_or_init(new_table))?;
-    let key = key(name);
     let first = NEXT.fetch_add(1, Ordering::Relaxed) as usize;
     let (index, entry) = (0..ENTRIES)
         .map(|i| (first + i) % ENTRIES)
         .map(|i| (i, &table.entries[i]))
         .find(|(_, e)| {
-            e.key
-                .compare_exchange(0, key, Ordering::AcqRel, Ordering::Relaxed)
+            e.taken
+                .compare_exchange(0, 1, Ordering::AcqRel, Ordering::Relaxed)
                 .is_ok()
         })?;
     if let Ok(name) = CString::new(name) {
@@ -169,7 +154,7 @@ impl Run {
     /// its effects here.
     pub fn variable(&self) -> (&'static str, String) {
         let Table { process, fd, .. } = self.table;
-        (RUNS, format!("{process}:{fd}:{}", self.index))
+        (RUNS.name, format!("{process}:{fd}:{}", self.index))
     }
 
     /// The run's place in the table, for a process that serves many runs ([`worker_variable`]).
@@ -194,7 +179,7 @@ impl Drop for Run {
         stay_if_ending();
         GOING_ON.fetch_sub(1, Ordering::AcqRel);
         if !self.had_effects() {
-            self.entry.key.store(0, Ordering::Release);
+            self.entry.taken.store(0, Ordering::Release);
         }
     }
 }
@@ -203,7 +188,7 @@ impl Drop for Run {
 /// the table is; [`note_served`] then takes a run's [`Run::index`].
 pub fn worker_variable() -> Option<(&'static str, String)> {
     let table = (*TABLE.get_or_init(new_table))?;
-    Some((RUNS, format!("{}:{}", table.process, table.fd)))
+    Some((RUNS.name, format!("{}:{}", table.process, table.fd)))
 }
 
 /// Notes the effects of the session `s` as those of the run at `index` of the build that started
@@ -462,6 +447,5 @@ fn say_and_exit() -> ! {
     write(&digits[usize::from(signal < 10)..]);
     write(b"). What was left isn't built: the next `lake build` goes on from here.\n");
     end_programs();
-    // SAFETY: ends the process at once.
-    unsafe { libc::_exit(1) }
+    crate::ending::force_exit(1)
 }

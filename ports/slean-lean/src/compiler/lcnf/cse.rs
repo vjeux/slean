@@ -20,7 +20,7 @@ use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::hash_map::HashMapExt;
 use slean_rt::containers::key::Key;
 
@@ -373,7 +373,7 @@ pub mod entries {
     pub fn modify_subst_lam(m: &mut CseM<'_>, f: Obj) -> Res<Obj> {
         let f = lean_obj::closure::Closure::from_obj(f);
         m.state().update(|s| {
-            let subst = f.apply1(s.subst().clone());
+            let subst = f.into_apply1(s.subst().clone());
             s.with_subst(subst)
         });
         Ok(Obj::boxed(0))

@@ -8,7 +8,6 @@
 //! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::views::ExprExt;
-use crate::name;
 use crate::sym::abstract_s::mk_lambda_fvars_s;
 use crate::sym::alpha_share_builder::{mk_app_s, mk_bvar_s, mk_forall_s};
 use crate::sym::expr_ptr::is_same_expr;
@@ -27,14 +26,14 @@ use lean_types::monad::{SimpM, SymM};
 use lean_types::prelude::*;
 use std::collections::HashMap;
 
-name! {
-    EQ = "Eq",
-    EQ_REFL = "Eq.refl",
-    EQ_TRANS = "Eq.trans",
-    CONGR_FUN_PRIME = "congrFun'",
-    CONGR_ARG = "congrArg",
-    CONGR = "congr",
-    N_A = "a",
+names! {
+    EQ = "Eq";
+    EQ_REFL = "Eq.refl";
+    EQ_TRANS = "Eq.trans";
+    CONGR_FUN_PRIME = "congrFun'";
+    CONGR_ARG = "congrArg";
+    CONGR = "congr";
+    N_A = "a";
 }
 
 /// The module and private prefix of this file's panics.
@@ -70,61 +69,10 @@ pub struct ToBetaAppResult {
 /// `collectFVarIdsAt e fvarIdToPos` (private): the free variables of `e` that are telescope
 /// variables, by position.
 fn collect_fvar_ids_at(e: &Expr, fvar_id_to_pos: &HashMap<FVarId, usize>) -> Vec<FVarId> {
-    fn visit(
-        e: &Expr,
-        map: &HashMap<FVarId, usize>,
-        seen: &mut std::collections::HashSet<usize>,
-        out: &mut Vec<FVarId>,
-    ) {
-        if !e.has_fvar() {
-            return;
-        }
-        if !seen.insert(e.obj().addr()) {
-            return;
-        }
-        match e.view() {
-            ExprView::Fvar { fvar_id } => {
-                if map.contains_key(fvar_id) && !out.contains(fvar_id) {
-                    out.push(fvar_id.clone());
-                }
-            }
-            ExprView::App { r#fn, arg } => {
-                visit(r#fn, map, seen, out);
-                visit(arg, map, seen, out);
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            }
-            | ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                visit(binder_type, map, seen, out);
-                visit(body, map, seen, out);
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                visit(r#type, map, seen, out);
-                visit(value, map, seen, out);
-                visit(body, map, seen, out);
-            }
-            ExprView::Mdata { expr, .. } => visit(expr, map, seen, out),
-            ExprView::Proj { r#struct, .. } => visit(r#struct, map, seen, out),
-            _ => {}
-        }
-    }
-    let mut out = Vec::new();
-    visit(
-        e,
-        fvar_id_to_pos,
-        &mut std::collections::HashSet::new(),
-        &mut out,
-    );
-    out.sort_by_key(|id| fvar_id_to_pos[id]);
-    out
+    let mut ids = crate::data::util::collect_fvars::fvar_ids(e);
+    ids.retain(|id| fvar_id_to_pos.contains_key(id));
+    ids.sort_by_key(|id| fvar_id_to_pos[id]);
+    ids
 }
 
 /// `mkArrows αs β` (private): `α₁ → … → αₙ → β`, shared.
@@ -688,7 +636,7 @@ pub fn simp_have_and_zeta_unused(
         ResultView::Rfl {
             context_dependent, ..
         } => {
-            let e2 = crate::meta::have_telescope::exports::zeta_unused(meta(d), e1.clone())?;
+            let e2 = crate::meta::have_telescope::zeta_unused(meta(d), e1.clone())?;
             if is_same_expr(e1, &e2) {
                 Ok(mk_rfl_result_cd(context_dependent))
             } else {
@@ -705,7 +653,7 @@ pub fn simp_have_and_zeta_unused(
             context_dependent,
             ..
         } => {
-            let e3 = crate::meta::have_telescope::exports::zeta_unused(meta(d), e2.clone())?;
+            let e3 = crate::meta::have_telescope::zeta_unused(meta(d), e2.clone())?;
             if is_same_expr(e2, &e3) {
                 Ok(r.result.clone())
             } else {

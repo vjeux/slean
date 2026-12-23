@@ -1,24 +1,37 @@
-//! A file written whole under its name: through a file of its own beside it, renamed into place.
+//! spec 017 FR77: the one way to write a file whole under its name: as a new file beside it ([`New`]), renamed into place
+//! once all of it is there. A reader finds the file before or the new one, never a part of one; and a file that is open
+//! or mapped somewhere stays what it was, which slean's checks of what a file holds go by (spec 011 FR32).
 
 use std::ffi::OsString;
+use std::fs::File;
+use std::hash::{BuildHasher as _, RandomState};
+use std::io;
 use std::path::{Path, PathBuf};
 
-/// A name beside `path` for one write of it, to be renamed into place. Each write has its own (the process
-/// and a count), so that several threads (the modules a build runs at once) or processes may write the same
-/// file at once, the last rename winning; with one name per process, one thread's rename took the file
-/// another was about to rename (spec 015 FR21: "writing the native imports: No such file or directory";
-/// spec 017 FR69: "failed to write E.c"). It fits wherever the file's own name does (spec 031 FR131).
+/// A name beside `path` for one write of it, to be renamed into place. Each write has its own, so that several threads
+/// (the modules a build runs at once) or processes may write the same file at once, the last rename winning; with one
+/// name per process, one thread's rename took the file another was about to rename (spec 015 FR21: "writing the native
+/// imports: No such file or directory"; spec 017 FR69: "failed to write E.c"). No other process ever has it either,
+/// whatever its number: in a container the first one is 1 each time, and may find what a killed one left, or share the
+/// directory with one that's writing. It fits wherever the file's own name does (spec 031 FR131).
 pub fn beside(path: &Path) -> PathBuf {
-    static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let n = WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    static WRITES: AtomicU64 = AtomicU64::new(0);
+    static OURS: crate::sync::OnceLock<RandomState> = crate::sync::OnceLock::new();
+    let ours = OURS.get_or_init(RandomState::new);
     let mut part = start(path);
-    part.push(format!(".{}.{n}.part", std::process::id()));
+    part.push(end(ours, std::process::id(), WRITES.fetch_add(1, Relaxed)));
     path.with_file_name(part)
 }
 
-/// The most bytes of a file's name that [`beside`] keeps: a name on disk may have 255, and what it adds has 36
-/// at most.
-const KEPT: usize = 255 - 36;
+/// How the name ends for the write `n` of the process `process`, for which the system drew `ours`. (A fork of it has the
+/// same, and another number.)
+fn end(ours: &RandomState, process: u32, n: u64) -> String {
+    format!(".{:016x}.part", ours.hash_one((process, n)))
+}
+
+/// The most bytes of a file's name that [`beside`] keeps: a name on disk may have 255, and what it adds has 22.
+const KEPT: usize = 255 - 22;
 
 /// How the names that [`beside`] gives for `path` start: the file's name, cut when it is a long one.
 fn start(path: &Path) -> OsString {
@@ -30,44 +43,154 @@ fn start(path: &Path) -> OsString {
     name[..name.floor_char_boundary(KEPT)].to_owned().into()
 }
 
-/// Whether [`beside`] gave the name `name` for `path`, in this process or another: a write that ended before
-/// its rename leaves such a file. Of a long name, whose start another file may have too, it isn't said.
-pub fn is_beside(name: &str, path: &Path) -> bool {
-    let own = path.file_name().and_then(|n| n.to_str());
-    let rest = own.filter(|n| n.len() <= KEPT);
-    rest.and_then(|n| name.strip_prefix(n))
-        .is_some_and(|rest| rest.starts_with('.') && rest.ends_with(".part"))
+/// Whether `name` is one that [`beside`] gives, for whatever file: a list of a directory's files leaves it out.
+pub fn is_part(name: &str) -> bool {
+    name.ends_with(".part")
 }
 
-/// `bytes` written as the file at `path`: [`replace_with`].
-pub fn replace_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    replace_with(path, |part| std::fs::write(part, bytes))
+/// Puts at `path` what was made whole under another name on the same file system: a file or a link in place of the one
+/// there, or a directory where there's none, or an empty one.
+pub fn place(made: &Path, path: &Path) -> io::Result<()> {
+    std::fs::rename(made, path)
 }
 
-/// The file `write` makes under the name it is given, put at `path` (its directory created when
-/// missing): made [`beside`] it and renamed into place, so that a reader meanwhile reads the old file or
-/// the new one whole.
-pub fn replace_with(
-    path: &Path,
-    write: impl FnOnce(&Path) -> std::io::Result<()>,
-) -> std::io::Result<()> {
-    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-        std::fs::create_dir_all(dir)?;
+/// A file in the making, by its name beside the one it's to be: gone with this unless it was put in place.
+struct Part {
+    part: PathBuf,
+    path: PathBuf,
+}
+
+impl Part {
+    fn of(path: &Path) -> Part {
+        Part {
+            part: beside(path),
+            path: path.to_owned(),
+        }
     }
-    let part = &beside(path);
-    write(part)
-        .and_then(|()| std::fs::rename(part, path))
-        .inspect_err(|_| {
-            let _ = std::fs::remove_file(part);
-        })
+
+    fn put(self) -> io::Result<()> {
+        place(&self.part, &self.path)
+    }
+}
+
+impl Drop for Part {
+    fn drop(&mut self) {
+        // (put in place it has this name no more, but for a link to the very file that stands there, which the system
+        // leaves as it is)
+        let _ = std::fs::remove_file(&self.part);
+    }
+}
+
+/// A new file that is to stand at a path: empty and open to read and write, under a name of its own ([`beside`]).
+/// [`New::put`] puts it there, in place of the file that is there by then. Dropped before that it's gone, and nothing has
+/// changed.
+pub struct New {
+    // (dropped in this order: Windows removes and renames no file that is open here)
+    file: File,
+    part: Part,
+}
+
+impl New {
+    /// One that is to stand at `path`, in a directory that is there.
+    pub fn at(path: &Path) -> io::Result<New> {
+        New::made(path, File::options())
+    }
+
+    /// The same, for its user alone to read.
+    pub fn private(path: &Path) -> io::Result<New> {
+        let mut how = File::options();
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut how, 0o600);
+        New::made(path, how)
+    }
+
+    fn made(path: &Path, mut how: std::fs::OpenOptions) -> io::Result<New> {
+        let part = Part::of(path);
+        let file = how.read(true).write(true).create_new(true);
+        let file = file.open(&part.part)?;
+        Ok(New { file, part })
+    }
+
+    /// Where it's to stand.
+    pub fn path(&self) -> &Path {
+        &self.part.path
+    }
+
+    /// Puts it in place.
+    pub fn put(self) -> io::Result<()> {
+        let New { file, part } = self;
+        drop(file);
+        part.put()
+    }
+
+    /// Puts it in place, with all of it on the disk before, unless a file stands there by then: where several make one at
+    /// once, the first that's put there stays, and whoever read it has read the one that everybody has.
+    pub fn put_first(self) -> io::Result<()> {
+        self.file.sync_all()?;
+        let New { file, part } = self;
+        drop(file);
+        match std::fs::hard_link(&part.part, &part.path) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+            linked => linked,
+        }
+    }
+
+    /// Puts it in place, with all of it on the disk before, and its name there after: a machine that stops meanwhile
+    /// has the file whole, or the one before.
+    pub fn put_on_disk(self) -> io::Result<()> {
+        self.file.sync_all()?;
+        let dir = self.path().parent().map(Path::to_owned);
+        self.put()?;
+        // (Windows opens no directory as a file)
+        if let Some(dir) = dir.and_then(|d| File::open(d).ok()) {
+            let _ = dir.sync_all();
+        }
+        Ok(())
+    }
+}
+
+impl std::ops::Deref for New {
+    type Target = File;
+    fn deref(&self) -> &File {
+        &self.file
+    }
+}
+
+impl std::ops::DerefMut for New {
+    fn deref_mut(&mut self) -> &mut File {
+        &mut self.file
+    }
+}
+
+/// Makes the directory that the file at `path` is to stand in, when it's missing.
+fn directory_of(path: &Path) -> io::Result<()> {
+    match path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        Some(dir) => std::fs::create_dir_all(dir),
+        None => Ok(()),
+    }
+}
+
+/// `bytes` written as the file at `path` ([`New`]), whose directory is made when it's missing.
+pub fn replace_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    directory_of(path)?;
+    let mut new = New::at(path)?;
+    io::Write::write_all(&mut *new, bytes)?;
+    new.put()
+}
+
+/// The file that `write` makes under the name it's given, put at `path` as a [`New`] one is, its directory made when it's
+/// missing: a copy, or what another program writes.
+pub fn replace_with(path: &Path, write: impl FnOnce(&Path) -> io::Result<()>) -> io::Result<()> {
+    directory_of(path)?;
+    let part = Part::of(path);
+    write(&part.part)?;
+    part.put()
 }
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
     /// spec 031 FR131: a file whose name is as long as a disk takes is replaced, one with letters of several
-    /// bytes too, and each write's name is its own; a write left behind is known by its name, a long one's not.
+    /// bytes too, and each write's name is its own.
     #[test]
     fn a_file_with_the_longest_name_is_replaced() {
         let d = std::env::temp_dir().join(format!("slean-long-name-{}", std::process::id()));
@@ -86,25 +209,35 @@ mod tests {
             for part in [a, b] {
                 let part = part.file_name().unwrap().to_str().unwrap();
                 assert!(part.len() <= 255, "{} bytes", part.len());
-                assert!(!super::is_beside(part, &file));
+                assert!(super::is_part(part) && !super::is_part(&name));
             }
             assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
             std::fs::remove_dir_all(&d).unwrap();
         }
-        let file = Path::new("lib/K.package.slean");
-        let part = super::beside(file);
-        assert_eq!(part.parent(), file.parent());
-        assert!(super::is_beside(
-            part.file_name().unwrap().to_str().unwrap(),
-            file
-        ));
-        for other in [
-            "K.package.slean",
-            "K.package.slean.lock",
-            "KK.package.slean.1.0.part",
-        ] {
-            assert!(!super::is_beside(other, file), "{other}");
+    }
+
+    /// spec 017 FR77: a write's name is its own, whatever number its process has: what a killed process with the same one
+    /// left, as `lake` has in each container, is in nobody's way. Red first: the name was the process's number and a
+    /// count, and a build that found one there failed, as every later one did.
+    #[test]
+    fn what_a_killed_write_left_is_in_nobodys_way() {
+        let d = std::env::temp_dir().join(format!("slean-left-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let file = d.join("f");
+        for n in 0..4096 {
+            let left = d.join(format!("f.{}.{n}.part", std::process::id()));
+            std::fs::write(left, "left").unwrap();
         }
+        super::replace_file(&file, b"one").unwrap();
+        super::replace_with(&file, |part| std::fs::hard_link(d.join("f"), part)).unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"one");
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 4097);
+        std::fs::remove_dir_all(&d).unwrap();
+        let (one, other) = (super::RandomState::new(), super::RandomState::new());
+        let ends = [(&one, 1, 0), (&other, 1, 0), (&one, 1, 1), (&one, 2, 0)];
+        let ends = ends.map(|(ours, process, n)| super::end(ours, process, n));
+        let all: std::collections::BTreeSet<_> = ends.iter().collect();
+        assert_eq!(all.len(), ends.len(), "{ends:?}");
     }
 
     /// spec 015 FR21: many threads replacing one file at once each succeed, and the file is one of
@@ -132,14 +265,63 @@ mod tests {
             .flatten()
             .collect();
         assert_eq!(left.len(), 1, "no write left beside it");
-        // A write that fails leaves nothing beside the file, which stays as it was.
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 017 FR77: a file is replaced once the new one is whole: what's open of the one before stays what it was, and
+    /// a new one that's dropped, or whose writer fails, leaves nothing and changes nothing.
+    #[test]
+    fn a_file_is_replaced_whole_or_not_at_all() {
+        use std::io::{Read as _, Write as _};
+        let d = std::env::temp_dir().join(format!("slean-new-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let file = d.join("sub/f");
+        let holds = |bytes: &str| {
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), bytes);
+            let there = std::fs::read_dir(d.join("sub")).unwrap().count();
+            assert_eq!(there, 1, "nothing beside it");
+        };
+        // (its directory isn't made for it)
+        assert!(super::New::at(&file).is_err());
+        std::fs::create_dir_all(d.join("sub")).unwrap();
+        super::New::at(&file).unwrap().write_all(b"none").unwrap();
+        assert_eq!(std::fs::read_dir(d.join("sub")).unwrap().count(), 0);
+        super::replace_file(&file, b"one").unwrap();
+        holds("one");
+        let mut before = std::fs::File::open(&file).unwrap();
+        super::replace_file(&file, b"next").unwrap();
+        holds("next");
+        let mut new = super::New::at(&file).unwrap();
+        new.write_all(b"tw").unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "next");
+        new.write_all(b"o").unwrap();
+        new.put_on_disk().unwrap();
+        holds("two");
+        let mut was = String::new();
+        before.read_to_string(&mut was).unwrap();
+        assert_eq!(was, "one", "the open one stays");
         let failed = super::replace_with(&file, |part| {
             std::fs::write(part, b"half")?;
             Err(std::io::Error::other("no more"))
         });
         assert_eq!(failed.unwrap_err().to_string(), "no more");
-        assert_eq!(std::fs::read(&file).unwrap(), got);
-        assert_eq!(std::fs::read_dir(d.join("sub")).unwrap().count(), 1);
+        holds("two");
+        // (a link to it, in its own place)
+        super::replace_with(&file, |part| std::fs::hard_link(&file, part)).unwrap();
+        holds("two");
+        // (a directory can't be replaced by a file)
+        let dir = d.join("sub");
+        assert!(super::replace_file(&dir, b"no").is_err());
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
+        holds("two");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let mode =
+                |p: &std::path::Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+            super::New::private(&file).unwrap().put().unwrap();
+            assert_eq!(mode(&file), 0o600);
+        }
         let _ = std::fs::remove_dir_all(&d);
     }
 }

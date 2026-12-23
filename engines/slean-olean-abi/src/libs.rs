@@ -1,7 +1,7 @@
 //! The libraries loaded in this process, for closure code pointers (`get_loaded_libs`, lean4
 //! `src/runtime/compact.cpp`).
 
-use slean_base::stamp::Stamp;
+use slean_base::file::FileId;
 
 /// A loaded library: its load address, where it ends and the loader's name for it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -154,7 +154,7 @@ fn loaded_libs_unsorted() -> Vec<LibInfo> {
 
 /// The libraries (of `libs`, sorted) containing the code pointers `funs` (`used_libs`).
 /// spec 043 FR10: what a region's library table records beside a library's name, its file's
-/// identity: length, modification time and (on Unix) inode. A library linked again at the same
+/// identity. A library linked again at the same
 /// path, such as a plugin after an edit, then refuses a region
 /// saved against the one before: its closures' code moved by the base address alone would land
 /// elsewhere in the new code. The program itself (an empty name) is the running executable: a
@@ -166,14 +166,11 @@ pub fn library_identity(id: &str) -> Option<String> {
         slean_base::natives::library_file(id)
     } else if cfg!(target_os = "linux") {
         // (the running file, also once another was moved to its path)
-        Stamp::at(std::path::Path::new("/proc/self/exe"), true)
+        FileId::at(std::path::Path::new("/proc/self/exe"), true)
     } else {
-        Stamp::at(&std::env::current_exe().ok()?, true)
-    }?;
-    let Stamp {
-        size, mtime, ino, ..
-    } = file;
-    Some(format!("{size}:{mtime}.{:09}:{ino}", file.mtime_nsec))
+        FileId::at(&std::env::current_exe().ok()?, true)
+    };
+    file.map(|id| id.to_string())
 }
 
 /// The identity a region's table gives a library whose own is not known ([`library_identity`]): no

@@ -9,31 +9,23 @@ use super::util::eval_prop_step;
 use super::*;
 use lean_obj::closure::Closure;
 
-crate::static_name! {
-    N_HADD = "HAdd.hAdd";
-    N_HMUL = "HMul.hMul";
-    N_HSUB = "HSub.hSub";
-    N_HDIV = "HDiv.hDiv";
-    N_HMOD = "HMod.hMod";
-    N_LT = "LT.lt";
+names! {
+    pub(crate) N_HADD = "HAdd.hAdd";
+    pub(crate) N_HMUL = "HMul.hMul";
+    pub(crate) N_HSUB = "HSub.hSub";
+    pub(crate) N_HDIV = "HDiv.hDiv";
+    pub(crate) N_HMOD = "HMod.hMod";
+    pub(crate) N_LT = "LT.lt";
     N_LE = "LE.le";
-    N_GT = "GT.gt";
+    pub(crate) N_GT = "GT.gt";
     N_GE = "GE.ge";
     N_EQ = "Eq";
     N_NE = "Ne";
-    N_BEQ = "BEq.beq";
-    N_BNE = "bne";
+    pub(crate) N_BEQ = "BEq.beq";
+    pub(crate) N_BNE = "bne";
     N_USIZE = "USize";
     N_USIZE_TO_NAT = "USize.toNat";
     N_USIZE_TO_NAT_OF_NAT_OF_LT_32 = "USize.toNat_ofNat_of_lt_32";
-}
-
-/// The low 64 bits of `n`.
-pub(super) fn nat_low_u64(n: &Nat) -> u64 {
-    match n.to_u64() {
-        Some(v) => v,
-        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
-    }
 }
 
 /// One of the fixed-width unsigned types.
@@ -55,7 +47,7 @@ impl Ty {
         }
     }
     fn of_nat_val(self, n: &Nat) -> u64 {
-        nat_low_u64(n) & self.mask()
+        n.low_u64() & self.mask()
     }
     /// `toExpr v` through the compiled `ToExpr` instance of the type.
     fn to_expr(self, v: u64) -> Expr {
@@ -89,11 +81,11 @@ impl Ty {
                 lean_types::Boxed::new(v).into_obj(),
             ),
         };
-        Expr::from_obj(Closure::from_obj(inst).apply1(arg))
+        Expr::from_obj(Closure::from_obj(inst).into_apply1(arg))
     }
 }
 
-crate::static_name! {
+names! {
     T_UINT8 = "UInt8";
     T_UINT8_OF_NAT = "UInt8.ofNat";
     T_UINT8_OF_NAT_LT = "UInt8.ofNatLT";
@@ -798,7 +790,7 @@ pub mod exports {
 
 // --- the simprocs `declare_uint_simprocs` declares under hygienic names -----------------------
 
-crate::static_name! {
+names! {
     N_OF_NAT_OF_NAT = "OfNat.ofNat";
 }
 

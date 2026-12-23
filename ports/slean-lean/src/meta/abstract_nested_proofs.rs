@@ -11,9 +11,9 @@ use crate::meta::imports::MetaResult;
 use crate::meta::transform::ExprStructEq;
 use lean_obj::LArray;
 use lean_types::lean::expr::BinderInfo;
-use slean_leanobj::fx::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 
-crate::static_name! {
+names! {
     N_SORRY_AX = "sorryAx";
     N_GRIND_NESTED_PROOF = "Lean.Grind.nestedProof";
 }
@@ -165,7 +165,7 @@ fn replace_local_decl(lctx: LocalContext, fvar_id: &FVarId, decl: LocalDecl) -> 
     use lean_obj::Value as _;
     // The declaration is the closure's capture (spec 003 FR13).
     let f = lean_obj::closure::Closure::from_fn_with(vec![decl.into_obj()], 1, |caps, _| {
-        caps[0].clone()
+        caps[0].take()
     });
     crate::data::vocab::local_context::odb_entries::modify_local_decl(
         lctx,

@@ -29,7 +29,6 @@ slean-install = { path = "../engines/slean-install" }
 slean-olean = { path = "../engines/slean-olean" }
 slean-term = { path = "../engines/slean-term" }
 rayon = { workspace = true }
-rustc-hash = { workspace = true }
 lean-abi = { path = "../engines/lean-abi" }
 # `cargo xtask release` (spec 035): the archives elan installs, written and read with the tar
 # crate elan itself unpacks them with, and their SHA-256 checksums.
@@ -39,6 +38,8 @@ sha2 = { workspace = true }
 memchr = { workspace = true }
 # `cargo xtask dead-code`: items located in their sources by the positions rustc reports.
 syn = { workspace = true, features = ["full", "visit"] }
+# `cargo xtask one-answer`: the libraries each crate uses.
+toml = { workspace = true }
 proc-macro2 = { workspace = true, features = ["span-locations"] }
 quote = { workspace = true }
 

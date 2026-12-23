@@ -108,7 +108,7 @@ pub fn entry_try_catch(d: &mut SimpM<'_>, f: Obj, e: Expr) -> Res<SResult> {
 
 /// `g ()`: the second simproc of `f >> g` / `f <|> g`, a thunk.
 fn force(g: &Obj) -> Obj {
-    lean_obj::closure::Closure::from_obj(g.clone()).apply1(Obj::boxed(0))
+    lean_obj::closure::Closure::from_obj(g.clone()).into_apply1(Obj::boxed(0))
 }
 
 /// `instAndThenSimproc._lam_0 f g e`: `Simproc.andThen f (g ()) e`.

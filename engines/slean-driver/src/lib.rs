@@ -33,11 +33,12 @@ pub use repl::{Input, get_lines_parts, parse};
 mod tools;
 mod verify_batch;
 
+use slean_base::toolchain::Toolchain;
 use std::io::Write;
 
-fn unsupported(reason: &str) -> ! {
+fn unsupported(reason: &str) -> i32 {
     eprintln!("slean: unsupported: {reason}");
-    std::process::exit(2);
+    2
 }
 
 /// The toolchain's tools this binary also is (spec 004 FR26): `bin/lake`, `bin/leanc`,
@@ -45,7 +46,7 @@ fn unsupported(reason: &str) -> ! {
 /// to `bin/lean`, and
 /// a process started through one runs that tool's `main`, with the compiled code of the packages
 /// its own executable did not link hidden ([`hide_packages`]).
-const TOOLS: [(&str, fn() -> !, &[&str]); 8] = [
+const TOOLS: [(&str, fn() -> i32, &[&str]); 8] = [
     ("lake", tools::lake::main, &["LeanChecker"]),
     // Lean's `leanmake` script, ported: `make` with the toolchain's `lean.mk` (spec 035 FR4).
     ("leanmake", tools::leanmake::main, LEAN_HIDES),
@@ -85,7 +86,7 @@ fn symbols_of(packages: &[&str]) -> (Vec<String>, Vec<String>) {
 /// `IO.appPath` names the tool as its own executable would (slean-rt's, through a symbolic link;
 /// a hard link's own path otherwise): Lake hands its own path to the processes it starts as
 /// `LAKE`, which must start Lake again. As `lean`, hides the other tools' packages.
-fn run_as_tool() {
+fn run_as_tool() -> Option<i32> {
     if let Some(program) = std::env::args_os().next() {
         let names = TOOLS.map(|(name, _, _)| name);
         if let Some(name) = slean_rt::io::tool_named(&program, &names)
@@ -93,10 +94,11 @@ fn run_as_tool() {
         {
             slean_rt::io::set_app_name(std::ffi::OsStr::new(name));
             hide_packages(hides);
-            main()
+            return Some(main());
         }
     }
     hide_packages(LEAN_HIDES);
+    None
 }
 
 /// spec 034 FR12: whether this process was started as `repl` (the toolchain's `bin/repl`, a link to
@@ -175,7 +177,7 @@ static SLEAN_BINARY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 /// The oracle's record of what ran (spec 040 FR3): with `SLEAN_INTERNAL_TRACE` naming a file, every
 /// invocation appends its arguments to it, whichever tool it is started as, before that tool runs.
 fn record_invocation() {
-    let Some(trace) = std::env::var_os("SLEAN_INTERNAL_TRACE") else {
+    let Some(trace) = slean_base::env::SLEAN_INTERNAL_TRACE.get() else {
         return;
     };
     let file = std::fs::OpenOptions::new()
@@ -190,8 +192,14 @@ fn record_invocation() {
     }
 }
 
-/// The `slean` binary's `main` (the multi-call `lean`, spec 004 FR26).
+/// The `slean` binary's `main` (the multi-call `lean`, spec 004 FR26): the only place where a command's process ends
+/// (spec 010 FR79).
 pub fn main() {
+    slean_rt::ending::process_exit(run())
+}
+
+/// [`main`]'s exit code.
+fn run() -> i32 {
     SLEAN_BINARY.store(true, std::sync::atomic::Ordering::SeqCst);
     // spec 044 FR49: the idle process whose id is a module's
     if std::env::args_os()
@@ -199,7 +207,7 @@ pub fn main() {
         .is_some_and(|a| a == slean_rt::own_pid::IDLE_FLAG)
     {
         let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink());
-        return;
+        return 0;
     }
     // spec 044 FR41: where the build that started this process has its runs noted
     slean_rt::runs::read_environment();
@@ -245,7 +253,9 @@ pub fn main() {
     record_invocation();
     // Lean's end of a stack overflow, not Rust's
     slean_rt::stack_overflow::replace_rust_handler();
-    run_as_tool();
+    if let Some(code) = run_as_tool() {
+        return code;
+    }
     slean_base::panic::install_hook();
     // `init!` steps compute some constants with the interpreter (spec 002 FR5); registered before
     // any of Lean's initializers runs.
@@ -263,12 +273,12 @@ pub fn main() {
             .iter()
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
-        std::process::exit(repl::main(&rest));
+        return repl::main(&rest);
     }
     match args.get(1).and_then(|a| a.to_str()) {
         Some("--slean-version") => {
             println!("slean {}", release_version(version));
-            return;
+            return 0;
         }
         // Proof-state snapshots from the command line (spec 032 FR11): a client of this binary's
         // own `--server`.
@@ -277,7 +287,7 @@ pub fn main() {
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
-            std::process::exit(slean_snapshot::cli::main(&rest));
+            return slean_snapshot::cli::main(&rest);
         }
         // leanprover-community/repl's protocol (spec 034).
         Some("repl") => {
@@ -285,7 +295,7 @@ pub fn main() {
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
-            std::process::exit(repl::main(&rest));
+            return repl::main(&rest);
         }
         // Many independent files checked in one warm process per header (spec 033).
         Some("verify-batch") => {
@@ -293,7 +303,7 @@ pub fn main() {
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
-            std::process::exit(verify_batch::main(&rest));
+            return verify_batch::main(&rest);
         }
         Some("--slean-shim-objects") => {
             // spec 035 FR10 (`cargo xtask slean`'s linker wrapper): `--slean-shim-objects DIR PREFIX
@@ -305,27 +315,27 @@ pub fn main() {
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
-            std::process::exit(match shim_objects(&rest) {
+            return match shim_objects(&rest) {
                 Ok(()) => 0,
                 Err(e) => {
                     eprintln!("slean: {e}");
                     1
                 }
-            });
+            };
         }
         Some("build") => {
             let rest: Vec<String> = args[2..]
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
-            std::process::exit(build_cli::main(&rest));
+            return build_cli::main(&rest);
         }
         Some("setup-file") => {
             let rest: Vec<String> = args[2..]
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
-            std::process::exit(build_cli::setup_file(&rest));
+            return build_cli::setup_file(&rest);
         }
         Some("serve") => {
             let rest: Vec<String> = args[2..]
@@ -333,7 +343,7 @@ pub fn main() {
                 .map(|a| a.to_string_lossy().into_owned())
                 .filter(|a| a != "--")
                 .collect();
-            std::process::exit(build_cli::serve(&rest));
+            return build_cli::serve(&rest);
         }
         // spec 007 FR9: every cache under its budget now, and what no version reads removed.
         Some("gc") => {
@@ -341,14 +351,14 @@ pub fn main() {
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
-            std::process::exit(gc::main(&rest));
+            return gc::main(&rest);
         }
         _ => {}
     }
     // spec 031 FR66: the worker slean's `lake build` runs its modules in.
     #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
     if args.get(1).is_some_and(|a| a == lake_worker::FLAG) {
-        slean_rt::io::process_exit(lake_worker::main());
+        return lake_worker::main();
     }
     // spec 031 FR66: a `lean` without the worker (not Linux, or without slean's runtime) says so,
     // and its `lake build` runs each module in a `lean` of its own (GitHub #2: asked anyway, macOS
@@ -356,13 +366,13 @@ pub fn main() {
     #[cfg(not(all(target_os = "linux", feature = "slean-runtime")))]
     if args.get(1).is_some_and(|a| a == "--lake-worker") {
         println!("unsupported");
-        std::process::exit(0);
+        return 0;
     }
     let args = proof_cache_flag(args);
     // spec 017 FR47: what the run read of regions (SLEAN_LOG=region-stats),
     // written as the process exits: Lean's shell ends with `IO.Process.exit`.
     if slean_base::log("region-stats").is_some() {
-        slean_rt::io::at_exit(write_region_stats);
+        slean_rt::ending::at_exit(write_region_stats);
     }
     // spec 031 FR124: the language server's watchdog defers Lean's frontend until it is needed.
     #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
@@ -373,7 +383,7 @@ pub fn main() {
         Some(code) => {
             // The shell returned without `IO.Process.exit` (a failure before the frontend ran).
             write_region_stats();
-            slean_rt::io::process_exit(code)
+            code
         }
         None => unsupported(&format!(
             "this build of slean {version} does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_INTERNAL_LINK_ARGS (see ports/slean-frontend/README.md)"
@@ -418,14 +428,8 @@ pub fn carry_frames_to_tasks() -> bool {
 /// checkout, `dev` and the commit its `slean-build.json` names; else the crate's version. GitHub
 /// #5: every release printed `slean 0.0.0`, the workspace's crate version.
 fn release_version(crate_version: &str) -> String {
-    let root = std::env::current_exe()
-        .ok()
-        .and_then(|e| e.canonicalize().ok())
-        .and_then(|e| Some(e.parent()?.parent()?.to_path_buf()));
-    let read = |name: &str| {
-        root.as_ref()
-            .and_then(|r| std::fs::read_to_string(r.join(name)).ok())
-    };
+    let own = Toolchain::own();
+    let read = |name: &str| std::fs::read_to_string(own.as_ref()?.root().join(name)).ok();
     version_named(
         read("slean-release.json").as_deref(),
         read("slean-build.json").as_deref(),

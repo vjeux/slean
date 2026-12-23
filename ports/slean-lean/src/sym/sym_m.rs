@@ -15,7 +15,6 @@ use crate::core::rt::names::{name as names, name_fresh};
 use crate::core::rt::trace::TraceM;
 use crate::core::rt::views::ExprExt;
 pub use crate::data::vocab::expr::fvar_id_bang;
-use crate::name;
 use crate::sym::alpha_share_common_safe::{
     is_unfold_reducible_candidate, share_common_alpha, share_common_alpha_inc,
 };
@@ -38,16 +37,16 @@ type Res<T> = Result<T, Exception>;
 /// `AlphaShareCommon.Cache`.
 pub(crate) type Cache = HashMap<ExprPtr, Expr>;
 
-name! {
-    FALSE = "False",
-    TRUE = "True",
-    BOOL_FALSE = "Bool.false",
-    BOOL_TRUE = "Bool.true",
-    ORDERING_EQ = "Ordering.eq",
-    INT = "Int",
-    CLS_SYM_ISSUES = "sym.issues",
-    CLS_ISSUE = "issue",
-    OPT_SYM_DEBUG = "sym.debug",
+names! {
+    FALSE = "False";
+    TRUE = "True";
+    BOOL_FALSE = "Bool.false";
+    BOOL_TRUE = "Bool.true";
+    ORDERING_EQ = "Ordering.eq";
+    INT = "Int";
+    CLS_SYM_ISSUES = "sym.issues";
+    CLS_ISSUE = "issue";
+    OPT_SYM_DEBUG = "sym.debug";
 }
 
 /// The `MetaM` layer of a `SymM` handle.
@@ -87,7 +86,7 @@ pub fn unfold_reducible_step(m: &mut MetaM<'_>, e: Expr) -> Res<TransformStep> {
 /// `e.find? p` (`Lean/Util/FindExpr.lean`) reduced to whether some subterm satisfies `p`:
 /// every subterm is visited once (by address), in any order.
 pub(crate) fn exists_subterm(e: &Expr, p: &mut impl FnMut(&Expr) -> bool) -> bool {
-    let mut seen = slean_leanobj::fx::FxHashSet::default();
+    let mut seen = slean_base::hash::table::FxHashSet::default();
     let mut todo = vec![e.clone()];
     while let Some(e) = todo.pop() {
         if !seen.insert(e.obj().addr()) {
@@ -727,7 +726,7 @@ pub fn sym_extensions_mk_initial_states()
     let mut states = Vec::with_capacity(exts.len());
     for ext in exts.iter() {
         let mk_initial = lean_obj::closure::Closure::from_obj(ext.mk_initial().clone());
-        match lean_obj::closure::decode_est_out(mk_initial.apply1(lean_obj::Obj::boxed(0))) {
+        match lean_obj::closure::decode_est_out(mk_initial.into_apply1(lean_obj::Obj::boxed(0))) {
             Ok(s) => states.push(s),
             Err(e) => return Err(lean_types::init::system::io_error::Error::from_obj(e)),
         }
@@ -788,7 +787,9 @@ pub fn sym_m_run<R>(m: &mut MetaM<'_>, f: impl for<'b> FnOnce(&mut SymM<'b>) -> 
 #[lean_obj::lean_export("Lean.Meta.Sym.SymM.run", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn entry_sym_m_run(m: &mut MetaM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
     let x = lean_obj::closure::Closure::from_obj(x);
-    sym_m_run(m, |s| x.call(s, Vec::new()).map_err(Exception::from_obj))
+    sym_m_run(m, |s| {
+        x.into_call(s, Vec::new()).map_err(Exception::from_obj)
+    })
 }
 
 /// `SymExtensions.mkInitialStates`.
@@ -1019,7 +1020,7 @@ pub fn entry_sym_extension_modify_state_impl(
     f: lean_obj::Obj,
 ) -> Res<()> {
     let f = lean_obj::closure::Closure::from_obj(f);
-    sym_extension_modify_state(s, ext, |st| f.apply1(st));
+    sym_extension_modify_state(s, ext, |st| f.into_apply1(st));
     Ok(())
 }
 
@@ -1027,7 +1028,9 @@ pub fn entry_sym_extension_modify_state_impl(
 #[lean_obj::lean_export("Lean.Meta.Sym.withNewIssueContext", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn entry_with_new_issue_context(s: &mut SymM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
     let x = lean_obj::closure::Closure::from_obj(x);
-    with_new_issue_context(s, |s| x.call(s, Vec::new()).map_err(Exception::from_obj))
+    with_new_issue_context(s, |s| {
+        x.into_call(s, Vec::new()).map_err(Exception::from_obj)
+    })
 }
 
 /// `runShareCommonM k ctx` for a compiled `k`: `k ctx` on the hash-consing state (taken out of
@@ -1047,7 +1050,7 @@ pub fn entry_run_share_common_m(
     });
     let share = share.expect("the state was read");
     let r: EResult<Cache, AlphaShareCommonState, lean_obj::Obj> =
-        lean_obj::Value::from_obj(k.apply2(ctx.into_obj(), share.into_obj()));
+        lean_obj::Value::from_obj(k.into_apply2(ctx.into_obj(), share.into_obj()));
     let (r, share) = match r.view() {
         ResultView::Ok { a0, a1 } => (
             lean_types::init::prelude::Except::ok(a0.clone()),

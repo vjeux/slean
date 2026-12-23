@@ -8,7 +8,6 @@
 use crate::grind::egraph_store::{EGraphSlot, with_egraph_ref};
 use crate::grind::handles::{Res, trace_goal};
 use crate::m;
-use crate::name;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -25,10 +24,10 @@ use slean_rt::containers::Key;
 use slean_rt::containers::key::KeyOps;
 use slean_rt::containers::{HashMapExt, PersistentArrayExt, PersistentHashSetExt};
 
-name! {
-    CLS_SPLIT_RESOLVED = "grind.split.resolved",
-    CLS_SPLIT_CANDIDATE = "grind.split.candidate",
-    CLS_LOOKAHEAD_ADD = "grind.lookahead.add",
+names! {
+    CLS_SPLIT_RESOLVED = "grind.split.resolved";
+    CLS_SPLIT_CANDIDATE = "grind.split.candidate";
+    CLS_LOOKAHEAD_ADD = "grind.lookahead.add";
 }
 
 fn expr_eq(a: &Expr, b: &Expr) -> bool {

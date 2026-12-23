@@ -583,6 +583,115 @@ mod tests {
         assert_eq!(rc(&probe), -1);
     }
 
+    /// spec 002 FR34, spec 003 FR13: a closure's function may take its captures however the closure
+    /// is applied (by a trampoline or as a boxed function; partially or over-applied; up to the 15
+    /// captures and arguments a Rust closure may have). The last application of a closure hands the closure's own
+    /// references on, so a value nothing else holds is updated in place; an application of a
+    /// closure held elsewhere, multi-threaded or persistent, gets references of its own, and what
+    /// the closure holds is unchanged; every reference is given back once.
+    #[test]
+    fn a_closure_hands_its_captures_on_once() {
+        use crate::LArray;
+        use crate::closure::Closure;
+        use crate::statics::LeanStatic;
+        /// Pushes a number onto every capture, an array; the arrays.
+        fn push_all(caps: &mut [Obj], args: Vec<Obj>) -> Obj {
+            let push = |c: &mut Obj| LArray::<Obj>::from_obj(c.take()).push(Obj::boxed(args.len()));
+            LArray::from_vec(caps.iter_mut().map(|c| push(c).into_obj()).collect()).into_obj()
+        }
+        fn addrs(arrays: &[Obj]) -> Vec<usize> {
+            arrays.iter().map(|a| a.addr() as usize).collect()
+        }
+        fn lens(arrays: &[Obj]) -> Vec<usize> {
+            let len = |a: &Obj| LArray::<Obj>::cast_ref(a).len();
+            arrays.iter().map(len).collect()
+        }
+        for (captured, arity) in [(1, 1), (3, 2), (12, 2), (13, 2), (14, 1), (2, 13)] {
+            let what = format!("{captured} captures, {arity} arguments");
+            let arrays = || -> Vec<Obj> {
+                let one = |i| LArray::<Obj>::with_capacity(4).push(Obj::boxed(i));
+                (0..captured).map(|i| one(i).into_obj()).collect()
+            };
+            let args = || -> Vec<Obj> { (0..arity).map(Obj::boxed).collect() };
+            let data = captured;
+            let closures: [Box<dyn Fn(Vec<Obj>) -> Closure>; 2] = [
+                Box::new(|caps| Closure::from_fn_with(caps, arity, push_all)),
+                Box::new(|caps| {
+                    Closure::from_fn_with(caps, arity, move |caps, args| {
+                        assert_eq!(caps.len(), data);
+                        push_all(caps, args)
+                    })
+                }),
+            ];
+            for new in &closures {
+                // held by nothing else: updated in place, a partial application between or not
+                for partial in [0, arity - 1] {
+                    let caps = arrays();
+                    let at = addrs(&caps);
+                    let (first, last) = (args()[..partial].to_vec(), args()[partial..].to_vec());
+                    let f = match first.is_empty() {
+                        true => new(caps),
+                        false => Closure::from_obj(new(caps).into_apply(first)),
+                    };
+                    let r = LArray::<Obj>::from_obj(f.into_apply(last));
+                    assert_eq!(addrs(r.as_slice()), at, "{what}: a capture was copied");
+                    assert_eq!(lens(r.as_slice()), vec![2; captured], "{what}");
+                }
+                // applied twice while it is held
+                let held = arrays();
+                let f = new(held.clone());
+                for _ in 0..2 {
+                    let r = LArray::<Obj>::from_obj(f.clone().into_apply(args()));
+                    assert_eq!(lens(r.as_slice()), vec![2; captured], "{what}");
+                }
+                assert_eq!(lens(&held), vec![1; captured], "{what}: a held capture");
+                drop(f);
+                assert!(held.iter().all(|h| h.rc() == 1), "{what}: counts");
+                // multi-threaded, applied by four threads at once
+                let f = Shared::new(new(held.clone()));
+                slean_base::sync::scope(|s| {
+                    for _ in 0..4 {
+                        let f = f.clone();
+                        let what = &what;
+                        s.spawn(move || {
+                            for _ in 0..1000 {
+                                let args = (0..arity).map(Obj::boxed).collect();
+                                let r = LArray::<Obj>::from_obj(f.get().apply(args));
+                                assert_eq!(lens(r.as_slice()), vec![2; captured], "{what}");
+                            }
+                        });
+                    }
+                });
+                assert_eq!(lens(&held), vec![1; captured], "{what}: a shared capture");
+                drop(f);
+                assert!(held.iter().all(|h| h.rc() == -1), "{what}: shared counts");
+                // persistent
+                let held = arrays();
+                let f = LeanStatic::<Closure>::new();
+                f.set(new(held.clone()));
+                for _ in 0..2 {
+                    let r = LArray::<Obj>::from_obj(f.get().apply(args()));
+                    assert_eq!(lens(r.as_slice()), vec![2; captured], "{what}");
+                }
+                assert_eq!(
+                    lens(&held),
+                    vec![1; captured],
+                    "{what}: a persistent capture"
+                );
+            }
+        }
+        // over-applied: the closure it returns gets the capture, still held once
+        let cap = LArray::<Obj>::with_capacity(4)
+            .push(Obj::boxed(0))
+            .into_obj();
+        let at = cap.addr();
+        let f = Closure::from_fn_with(vec![cap], 1, |caps, _| {
+            Closure::from_fn_with(vec![caps[0].take()], 1, push_all).into_obj()
+        });
+        let r = LArray::<Obj>::from_obj(f.into_apply2(Obj::boxed(1), Obj::boxed(2)));
+        assert_eq!(r.as_slice()[0].addr(), at, "over-applied: copied");
+    }
+
     /// spec 003 FR13: a thread-local closure may hold Lean values of its own and is applied on its
     /// thread as any closure (the positive control of the death test below).
     #[test]

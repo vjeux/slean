@@ -31,16 +31,16 @@ use super::auto_try as helpers;
 
 type R<T> = Result<T, Exception>;
 
-crate::name! {
-    AUTO_TRY = "autoTry",
-    TACTIC_UNSOLVED_GOALS = "Tactic.unsolvedGoals",
-    AUTO_TRY_ON_EMPTY_PROOF = "autoTry.onEmptyProof",
-    TACTIC_TRY_ON_EMPTY_BY = "tactic.tryOnEmptyBy",
-    AUTO_TRY_ON_UNSOLVED_GOAL = "autoTry.onUnsolvedGoal",
-    AUTO_TRY_ON_SORRY = "autoTry.onSorry",
-    DEBUG_AUTO_TRY_SHOW_EDITS = "debug.autoTry.showEdits",
-    OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
-    TRY_TRACE = "Lean.Parser.Tactic.tryTrace",
+names! {
+    AUTO_TRY = "autoTry";
+    TACTIC_UNSOLVED_GOALS = "Tactic.unsolvedGoals";
+    AUTO_TRY_ON_EMPTY_PROOF = "autoTry.onEmptyProof";
+    TACTIC_TRY_ON_EMPTY_BY = "tactic.tryOnEmptyBy";
+    AUTO_TRY_ON_UNSOLVED_GOAL = "autoTry.onUnsolvedGoal";
+    AUTO_TRY_ON_SORRY = "autoTry.onSorry";
+    DEBUG_AUTO_TRY_SHOW_EDITS = "debug.autoTry.showEdits";
+    OPT_CONFIG = "Lean.Parser.Tactic.optConfig";
+    TRY_TRACE = "Lean.Parser.Tactic.tryTrace";
 }
 
 fn get_bool(opts: &Options, n: &Name) -> bool {

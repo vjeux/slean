@@ -40,30 +40,6 @@ pub fn get_const_info_rec(m: &mut MetaM<'_>, n: &Name) -> R<RecursorVal> {
     crate::core::rt::monad_env::get_const_info_rec(m, n.clone())
 }
 
-/// The variants of a `ConstantInfo` these constructions read.
-pub enum ConstantInfoOwned {
-    Induct(InductiveVal),
-    Ctor(ConstructorVal),
-    Rec(RecursorVal),
-    Other,
-}
-
-/// Owned views of a `ConstantInfo`.
-pub trait ConstantInfoOwnedExt {
-    fn view_owned(&self) -> ConstantInfoOwned;
-}
-
-impl ConstantInfoOwnedExt for lean_types::lean::declaration::ConstantInfo {
-    fn view_owned(&self) -> ConstantInfoOwned {
-        match self.view() {
-            ConstantInfoView::InductInfo { val } => ConstantInfoOwned::Induct(val.clone()),
-            ConstantInfoView::CtorInfo { val } => ConstantInfoOwned::Ctor(val.clone()),
-            ConstantInfoView::RecInfo { val } => ConstantInfoOwned::Rec(val.clone()),
-            _ => ConstantInfoOwned::Other,
-        }
-    }
-}
-
 /// `getConstVal constName` at `MetaM`.
 pub fn get_const_val(m: &mut MetaM<'_>, n: &Name) -> R<ConstantVal> {
     let c = crate::core::rt::monad_env::get_const_info(m, (n).clone())?;
@@ -158,14 +134,7 @@ pub fn enable_realizations_for_const(m: &mut MetaM<'_>, n: &Name) -> R<()> {
 pub fn throw_kernel_exception<T>(m: &mut MetaM<'_>, ex: KernelException) -> R<T> {
     use lean_types::lean::environment::ExceptionView;
     if matches!(ex.view(), ExceptionView::Interrupted) {
-        use lean_types::lean::exception::{Exception, ExceptionApi};
-        let id = crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
-            .get()
-            .clone();
-        return Err(Exception::internal(
-            id,
-            lean_obj::Value::from_obj(lean_obj::Obj::boxed(0)),
-        ));
+        return Err(crate::core::rt::imports::interrupt_exception());
     }
     let opts = m.options().clone();
     let msg = crate::data::vocab::message_format::kernel_exception_to_message_data(ex, opts);

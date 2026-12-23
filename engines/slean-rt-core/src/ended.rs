@@ -6,7 +6,6 @@
 //! help it ([`free_one`]) when more sessions end than it can free.
 
 use crate::lean::{lean_dec, lean_object};
-use core::sync::atomic::{AtomicUsize, Ordering};
 use slean_base::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::any::Any;
 use std::collections::{HashMap, VecDeque};
@@ -28,7 +27,6 @@ impl Left {
         }
         release(self.objects);
         drop(self.locals);
-        TO_FREE.fetch_sub(1, Ordering::AcqRel);
     }
 }
 
@@ -43,14 +41,6 @@ pub(crate) fn release(objects: Vec<usize>) {
 /// The sessions to free, the first to end first.
 static ENDED: Mutex<VecDeque<Left>> = Mutex::new(VecDeque::new());
 static ONE_ENDED: Condvar = Condvar::new();
-
-/// How many ended and aren't freed yet ([`to_free`]).
-static TO_FREE: AtomicUsize = AtomicUsize::new(0);
-
-/// spec 044 FR47: how many of the process's sessions ended and aren't freed yet.
-pub fn to_free() -> usize {
-    TO_FREE.load(Ordering::Acquire)
-}
 
 /// How many wait for the thread that frees them before others help it.
 const WAITING: usize = 2;
@@ -89,7 +79,6 @@ pub(crate) fn keep(left: Left) {
                 }
             });
     });
-    TO_FREE.fetch_add(1, Ordering::AcqRel);
     let mut ended = ENDED.lock().unwrap_or_else(|e| e.into_inner());
     ended.push_back(left);
     drop(ended);
@@ -115,6 +104,7 @@ pub fn free_one() -> bool {
 mod tests {
     use super::*;
     use crate::session::{Session, SessionLocal, bound};
+    use core::sync::atomic::{AtomicUsize, Ordering};
 
     /// spec 044 FR47: the sessions that end while the thread that frees them is busy don't pile up: the
     /// threads that ran them help, and hold no session while they do.

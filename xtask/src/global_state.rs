@@ -35,8 +35,8 @@
 //!   `parse_quote!`) is one item, named as written (`#symbol`, `__SLOT`), whose class holds for
 //!   every expansion; so is each `thread_local!` entry in one, and each invocation of a
 //!   static-writing `macro_rules!` in one (`module_init!`).
-//! - Any other macro's input is scanned when it parses as statements or expressions (the
-//!   `slean_version` gates, both branches of `if_else_*`, `lean_items!`, `println!`).
+//! - Any other macro's input is scanned when it parses as statements or expressions (`lean_items!`,
+//!   `println!`).
 //!
 //! **The allowlist**, `specs/044-session-isolated-refs/global-state.tsv`, has one line per item
 //! or family: `key<TAB>class<TAB>reason`. A key field may use `*` (any run of characters, `::`
@@ -59,8 +59,7 @@
 //! `session-cache`, session-scoped by construction (it starts over whenever its thread runs
 //! another session's work), and needs no line. A `thread_local!` entry may not be
 //! `session-scoped`: a thread's copy of a session's objects, or of values keyed by them, is a
-//! session cache. `--thread-locals` runs that check alone ([`thread_local_check`]): CI runs it,
-//! and pre-push when the commits change a file that declares a thread-local.
+//! session cache ([`thread_locals`]).
 //!
 //! **Operating-system primitives (FR14).** In slean-rt-core, slean-rt and slean-init, a use is: a
 //! path under `std::env`, `std::process`, `std::fs`, `libc` or `nix` that is called or is a value
@@ -87,17 +86,14 @@ use syn::parse::{ParseStream, Parser};
 use syn::punctuated::Punctuated;
 use syn::visit::{self, Visit};
 
-pub const USAGE: &str = "  global-state [--write | --thread-locals]
-      spec 044 FR13/FR14: every global of engines/, ports/ and crates/ (static, static mut,
-      thread_local!, once and lazy cells, locks, atomics, cells) must be classed by a line of
-      specs/044-session-isolated-refs/global-state.tsv, and every operating-system primitive
-      slean-rt-core, slean-rt and slean-init use by a line of os-surface.tsv; fails listing each
-      unclassified item and each stale, malformed or TODO line. --write appends each unclassified
-      item as a TODO line, keeping the others. A session_cache! entry (spec 003 FR22) needs no
-      line. --thread-locals: spec 003 FR22's gate alone (CI runs it, and pre-push when the
-      commits change a file declaring a thread-local): every thread_local! entry
-      classed (a TODO line passes), none session-scoped (that is a session_cache! entry), no
-      thread-local line stale.
+pub const USAGE: &str = "  global-state [--write]
+      spec 044 FR13/FR14, spec 003 FR22 (pre-push and CI): every global of engines/, ports/ and crates/
+      (static, static mut, thread_local!, once and lazy cells, locks, atomics, cells) must be classed by a
+      line of specs/044-session-isolated-refs/global-state.tsv, and every operating-system primitive that
+      slean-os, slean-rt-core, slean-rt and slean-init use by a line of os-surface.tsv; fails listing each
+      unclassified item and each stale, malformed or TODO line. A session_cache! entry needs no line, and a
+      thread_local! entry may be neither session-scoped nor hold Lean objects past its call. --write appends
+      each unclassified item as a TODO line, keeping the others.
 ";
 
 /// The allowlists, under the repository root.
@@ -105,7 +101,7 @@ const GLOBALS_TSV: &str = "specs/044-session-isolated-refs/global-state.tsv";
 const OS_TSV: &str = "specs/044-session-isolated-refs/os-surface.tsv";
 
 /// spec 044 FR14: the crates whose operating-system primitives are routed.
-const OS_CRATES: &[&str] = &["slean-rt-core", "slean-rt", "slean-init"];
+const OS_CRATES: &[&str] = &["slean-os", "slean-rt-core", "slean-rt", "slean-init"];
 
 /// spec 044 FR13's classes.
 const GLOBAL_CLASSES: &[&str] = &[
@@ -150,20 +146,8 @@ const MAX_DEPTH: usize = 8;
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = crate::util::Args::parse(args, &[])?;
-    args.check(&["write", "thread-locals"])?;
+    args.check(&["write"])?;
     let root = crate::util::repo_root();
-    if args.has("thread-locals") {
-        let failures = thread_local_check(&root)?;
-        if failures.is_empty() {
-            eprintln!("global-state --thread-locals (spec 003 FR22): OK");
-            return Ok(());
-        }
-        return Err(format!(
-            "global-state --thread-locals (spec 003 FR22): {} failure(s):\n  {}",
-            failures.len(),
-            failures.join("\n  ")
-        ));
-    }
     if args.has("write") {
         let (globals, os) = write(&root)?;
         eprintln!(
@@ -172,20 +156,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let outcome = check(&root)?;
     eprint!("{}", outcome.summary);
-    if outcome.failures.is_empty() {
-        return Ok(());
-    }
-    let msg = format!(
-        "global-state (spec 044 FR13/FR14): {} failure(s):\n  {}",
-        outcome.failures.len(),
-        outcome.failures.join("\n  ")
-    );
-    if args.has("write") {
+    match outcome.verdict() {
         // `--write` leaves TODO lines for people to class: report, but don't fail the write.
-        eprintln!("{msg}");
-        return Ok(());
+        Err(msg) if args.has("write") => {
+            eprintln!("{msg}");
+            Ok(())
+        }
+        verdict => verdict,
     }
-    Err(msg)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -567,15 +545,16 @@ impl Workspace {
     }
 
     /// What the macros of crate `krate` named `name` write, the strongest (a transcriber's
-    /// invocation of one).
-    fn writes_of(&self, krate: &Path, name: &str, depth: usize) -> Option<Kind> {
-        if depth > 4 {
+    /// invocation of one), but for those named in `seen`, whose answer the caller has or is at: many invoke
+    /// themselves, and 14 files have one of the same name.
+    fn writes_of(&self, krate: &Path, name: &str, seen: &mut HashSet<String>) -> Option<Kind> {
+        if !seen.insert(name.to_string()) {
             return None;
         }
         self.sites(krate, name)
             .iter()
             .filter_map(|s| s.text.parse::<TokenStream>().ok())
-            .filter_map(|body| transcriber_writes(self, krate, &body, depth + 1))
+            .filter_map(|body| transcriber_writes(self, krate, &body, seen))
             .max()
     }
 }
@@ -585,7 +564,7 @@ fn parse_def(ws: &Workspace, body: TokenStream, krate: &Path) -> Option<Rc<Def>>
     Some(Rc::new(Def {
         mac,
         krate: krate.to_path_buf(),
-        writes: transcriber_writes(ws, krate, &body, 0),
+        writes: transcriber_writes(ws, krate, &body, &mut HashSet::new()),
     }))
 }
 
@@ -621,12 +600,12 @@ fn transcriber_writes(
     ws: &Workspace,
     krate: &Path,
     body: &TokenStream,
-    depth: usize,
+    seen: &mut HashSet<String>,
 ) -> Option<Kind> {
     let mut out = direct_writes(body);
     for t in transcribers(body) {
         for name in invoked_macros(&t) {
-            out = out.max(ws.writes_of(krate, &name, depth));
+            out = out.max(ws.writes_of(krate, &name, seen));
         }
     }
     out
@@ -1146,15 +1125,6 @@ impl<'a> Scanner<'a> {
             });
             if !read && let Some(kind) = def.writes {
                 self.global(format!("{name}!"), kind, String::new(), span);
-            }
-            return;
-        }
-        if name.starts_with("if_else_") {
-            // `if_else_ge_4_36!({ … } else { … })`: both versions' branches.
-            for t in m.tokens.clone() {
-                if let TokenTree::Group(g) = t {
-                    self.visit_tokens(g.stream());
-                }
             }
             return;
         }
@@ -1978,7 +1948,14 @@ fn judge(
                 e.class.clone()
             }
             Hit::None => {
-                failures.push(format!("unclassified: {} ({at})", key.join("\t")));
+                let hint = match key.get(3) {
+                    Some(k) if *k == Kind::ThreadLocal.name() => {
+                        ": one that keeps Lean objects, or values keyed by them, past the call that made them is a \
+                         `slean_rt::session_cache!` entry"
+                    }
+                    _ => "",
+                };
+                failures.push(format!("unclassified: {} ({at}){hint}", key.join("\t")));
                 "unclassified".to_string()
             }
             Hit::Ambiguous(a, b) => {
@@ -2048,6 +2025,22 @@ pub struct Outcome {
     pub summary: String,
 }
 
+impl Outcome {
+    /// Each failure, with what mends it.
+    pub fn verdict(&self) -> Result<(), String> {
+        if self.failures.is_empty() {
+            return Ok(());
+        }
+        Err(format!(
+            "global-state (spec 044 FR13/FR14, spec 003 FR22): {} failure(s); class an item by a line of \
+             {GLOBALS_TSV} or {OS_TSV}, whose head says how, in the commit that adds it, and drop the line of one that is \
+             gone:\n  {}",
+            self.failures.len(),
+            self.failures.join("\n  ")
+        ))
+    }
+}
+
 /// The counts as a table: a row per group (crate), a column per class.
 fn render_counts(
     title: &str,
@@ -2079,12 +2072,13 @@ fn render_counts(
     out
 }
 
-/// spec 044 FR13, FR14: both gates over the tree at `root`.
+/// spec 044 FR13, FR14, spec 003 FR22: the gates over the tree at `root`.
 pub fn check(root: &Path) -> Result<Outcome, String> {
     let (globals, uses) = scan(root)?;
     let gt = read_table(root, &GLOBALS)?;
     let ot = read_table(root, &OS)?;
     let (mut failures, mut gc) = judge(&GLOBALS, &gt, &global_items(lined(&globals)));
+    failures.extend(thread_locals(root, &globals, &gt)?);
     // spec 003 FR22: a session cache lives in the session by construction, with no line.
     for g in globals.iter().filter(|g| g.kind == Kind::SessionCache) {
         *gc.entry(g.krate.clone())
@@ -2120,63 +2114,30 @@ fn lined(globals: &[Global]) -> impl Iterator<Item = &Global> {
     globals.iter().filter(|g| g.kind != Kind::SessionCache)
 }
 
-/// spec 003 FR22: the thread-locals' gate (`global-state --thread-locals`; CI runs it, and
-/// pre-push when the commits change a file that declares a thread-local). Every
-/// `thread_local!` entry is classed by a line of global-state.tsv, and none is `session-scoped`: a
-/// thread's copy of what lives in a session, Lean objects or values keyed by them (their
-/// addresses, indices into a session's state), is a `slean_rt::session_cache!` entry (kind
-/// `session-cache`, which needs no line), which starts over whenever the thread runs another
-/// session's work. A thread-local's `TODO` line passes this gate: it is FR22's list of entries
-/// still to class or to move, which only shrinks (`global-state` itself refuses it). A
-/// thread-local line that classes nothing fails, as in `global-state`.
-pub fn thread_local_check(root: &Path) -> Result<Vec<String>, String> {
-    let (globals, _) = scan(root)?;
-    let table = read_table(root, &GLOBALS)?;
+/// spec 003 FR22: what is asked of a `thread_local!` entry beside its class. None is `session-scoped`: a
+/// thread's copy of what lives in a session, Lean objects or values keyed by them (their addresses,
+/// indices into a session's state), is a `slean_rt::session_cache!` entry (kind `session-cache`, which
+/// needs no line), which starts over whenever the thread runs another session's work. And none keeps
+/// Lean objects otherwise ([`object_holders_check`]).
+fn thread_locals(root: &Path, globals: &[Global], table: &Table) -> Result<Vec<String>, String> {
     let items = global_items(globals.iter().filter(|g| g.kind == Kind::ThreadLocal));
     let keys: Vec<Vec<&str>> = items.iter().map(|(k, _, _)| k.clone()).collect();
-    let hits = classify(&table, &keys);
-    let mut failures = table.failures.clone();
-    let mut used = vec![false; table.entries.len()];
+    let hits = classify(table, &keys);
+    let mut failures = Vec::new();
     for ((key, _, at), hit) in items.iter().zip(&hits) {
-        let key = key.join("\t");
-        match *hit {
-            Hit::Entry(i) => {
-                used[i] = true;
-                if table.entries[i].class == "session-scoped" {
-                    failures.push(format!(
-                        "session-scoped thread-local: {}:{}: {key} ({at}): declare it with \
-                         `slean_rt::session_cache!` instead of `thread_local!`",
-                        GLOBALS.file, table.entries[i].n
-                    ));
-                }
-            }
-            Hit::None => failures.push(format!(
-                "unclassified: {key} ({at}): a thread-local that keeps Lean objects, or values \
-                 keyed by them, past the call that made them is a `slean_rt::session_cache!` \
-                 entry; class any other by a line of {}",
-                GLOBALS.file
-            )),
-            Hit::Ambiguous(a, b) => {
-                used[a] = true;
-                used[b] = true;
-                failures.push(format!(
-                    "ambiguous: {key} ({at}): the patterns of {}:{} and :{} both class it",
-                    GLOBALS.file, table.entries[a].n, table.entries[b].n
-                ));
-            }
-        }
-    }
-    for (e, used) in table.entries.iter().zip(used) {
-        if !used && e.key.get(3).is_some_and(|k| k == Kind::ThreadLocal.name()) {
+        if let Hit::Entry(i) = *hit
+            && table.entries[i].class == "session-scoped"
+        {
             failures.push(format!(
-                "stale: {}:{}: classes nothing: {}",
+                "session-scoped thread-local: {}:{}: {} ({at}): declare it with `slean_rt::session_cache!` instead of \
+                 `thread_local!`",
                 GLOBALS.file,
-                e.n,
-                e.key.join("\t")
+                table.entries[i].n,
+                key.join("\t")
             ));
         }
     }
-    failures.extend(object_holders_check(root, &globals, &table, &hits, &items)?);
+    failures.extend(object_holders_check(root, globals, table, &hits, &items)?);
     Ok(failures)
 }
 
@@ -2594,7 +2555,7 @@ mod tests {
             GLOBALS_TSV,
             "a\tcrate\tFLAG\tatomic\timmutable\tset from the environment at startup\n\
              a\tm::f\tCACHE\tlock\tsession-scoped\tsession_local!\n\
-             a\tcrate\tDEPTH\tthread-local\tsession-scoped\tsession_local!\n\
+             a\tcrate\tDEPTH\tthread-local\tthread\tthe depth of this thread's calls\n\
              a\tcrate\t*\tstatic\timmutable\tconstants\n\
              a\tsub\tTABLE\tonce\timmutable\tcache: same result whatever ran before\n",
         );
@@ -2616,6 +2577,33 @@ mod tests {
         assert_eq!(
             o.failures,
             vec!["unclassified: a\tsub\tCOUNTER\tstatic-mut (engines/a/src/sub.rs:2: u64)"]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 044 FR13: what a macro writes is found once for each name, though the macros of many files have
+    /// one name and invoke themselves: asked again at each level, 40 files took 2,560,000 of them.
+    #[test]
+    fn macros_of_one_name_that_invoke_themselves_are_read_once() {
+        let file = |n: usize| {
+            format!(
+                "macro_rules! many {{\n    ($($n:ident)*) => {{ $(many!(@one $n);)* }};\n    \
+                 (@one $n:ident) => {{ static $n: u8 = {n}; }};\n}}\nmany! {{ A{n} }}\n"
+            )
+        };
+        let files: Vec<(String, String)> = (0..40)
+            .map(|n| (format!("engines/a/src/m{n}.rs"), file(n)))
+            .collect();
+        let of: Vec<(&str, &str)> = files.iter().map(|(p, t)| (&**p, &**t)).collect();
+        let dir = tree("one-name", &of);
+        set(&dir, GLOBALS_TSV, "a\tm*\tA*\tstatic\timmutable\tnumbers\n");
+        let o = check(&dir).unwrap();
+        assert!(o.failures.is_empty(), "{:?}", o.failures);
+        assert!(
+            o.summary
+                .contains("global-state (spec 044 FR13): 40 globals"),
+            "{}",
+            o.summary
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -2648,9 +2636,9 @@ mod tests {
             "slean-lean\tenv::pack\tOPEN\tthread-local\timmutable\tpacks\n\
              slean-lean\tenv::pack\tMEMO\tthread-local\timmutable\ta memo\n",
         );
-        assert_eq!(thread_local_check(&dir).unwrap(), Vec::<String>::new());
+        assert_eq!(check(&dir).unwrap().failures, Vec::<String>::new());
         set(&dir, "ports/slean-lean/src/session.rs", &session(""));
-        let f = thread_local_check(&dir).unwrap();
+        let f = check(&dir).unwrap().failures;
         assert_eq!(f.len(), 2, "{f:?}");
         assert!(
             f.iter()
@@ -2662,7 +2650,7 @@ mod tests {
 
     /// spec 003 FR22, spec 044 FR3: a thread-local classed anything but `thread` whose type holds
     /// a Lean object, directly or through a struct or enum of its file (PERSIST's
-    /// `Box<Persist>`), fails the thread-locals gate unless thread-local-objects.tsv lists it, and
+    /// `Box<Persist>`), fails the gate unless thread-local-objects.tsv lists it, and
     /// a line there that lists none fails too (positive controls: a thread-local holding no Lean
     /// object passes, and so does the holder classed `thread`).
     #[test]
@@ -2679,7 +2667,7 @@ mod tests {
             "a\tcrate\tPERSIST\tthread-local\timmutable\twarm arenas\n\
              a\tcrate\tDEPTH\tthread-local\timmutable\ta depth\n",
         );
-        let f = thread_local_check(&dir).unwrap();
+        let f = check(&dir).unwrap().failures;
         assert_eq!(f.len(), 1, "{f:?}");
         assert!(
             f[0].starts_with("Lean objects in a thread-local: a\tcrate\tPERSIST\tthread-local "),
@@ -2692,7 +2680,7 @@ mod tests {
             OBJECT_HOLDERS_TSV,
             "# the list\na\tcrate\tPERSIST\tPersist\timmutable\na\tcrate\tDEPTH\tObj\timmutable\n",
         );
-        let f = thread_local_check(&dir).unwrap();
+        let f = check(&dir).unwrap().failures;
         assert_eq!(f.len(), 1, "{f:?}");
         assert!(f[0].starts_with("stale: "), "{f:?}");
         assert!(f[0].contains("a\tcrate\tDEPTH"), "{f:?}");
@@ -2709,7 +2697,7 @@ mod tests {
             "a\tcrate\tPERSIST\tthread-local\timmutable\twarm arenas\n\
              a\tcrate\tDEPTH\tthread-local\timmutable\ta depth\n",
         );
-        assert_eq!(thread_local_check(&dir).unwrap(), Vec::<String>::new());
+        assert_eq!(check(&dir).unwrap().failures, Vec::<String>::new());
         // Classed `thread` (the call that sets it clears it), it needs no line, and its line is
         // stale.
         set(
@@ -2723,24 +2711,23 @@ mod tests {
             "a\tcrate\tPERSIST\tthread-local\tthread\tthe call's arenas\n\
              a\tcrate\tDEPTH\tthread-local\timmutable\ta depth\n",
         );
-        let f = thread_local_check(&dir).unwrap();
+        let f = check(&dir).unwrap().failures;
         assert_eq!(f.len(), 1, "{f:?}");
         assert!(
             f[0].starts_with("stale: ") && f[0].contains("a\tcrate\tPERSIST"),
             "{f:?}"
         );
         set(&dir, OBJECT_HOLDERS_TSV, "");
-        assert_eq!(thread_local_check(&dir).unwrap(), Vec::<String>::new());
+        assert_eq!(check(&dir).unwrap().failures, Vec::<String>::new());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// spec 003 FR22: the thread-locals' gate fails a `thread_local!` entry no line classes, one
-    /// classed `session-scoped` (a session's values are a `session_cache!` entry's) and a stale
-    /// thread-local line, and passes a `TODO` line (FR22's to-do); a `session_cache!` entry needs
-    /// no line, in this gate and in `global-state`'s, where it counts as session-scoped (positive
-    /// control: the session-scoped entry moved to `session_cache!` passes).
+    /// spec 003 FR22: the gate fails a `thread_local!` entry no line classes, one classed
+    /// `session-scoped` (a session's values are a `session_cache!` entry's), one still to class
+    /// and a stale line; a `session_cache!` entry needs no line, and counts as session-scoped
+    /// (positive control: the session-scoped entry moved to `session_cache!` passes).
     #[test]
-    fn a_session_scoped_thread_local_fails_the_thread_locals_gate() {
+    fn a_session_scoped_thread_local_fails_the_gate() {
         let lib = |kept: &str| {
             format!(
                 "thread_local! {{\n    static RAW: std::cell::Cell<u32> = const {{ std::cell::Cell::new(0) }};\n}}\n\
@@ -2752,7 +2739,7 @@ mod tests {
             "thread-locals",
             &[("engines/a/src/lib.rs", &lib("thread_local!"))],
         );
-        let f = thread_local_check(&dir).unwrap();
+        let f = check(&dir).unwrap().failures;
         assert_eq!(f.len(), 2, "{f:?}");
         assert!(
             f[0].starts_with("unclassified: a\tcrate\tKEPT\tthread-local "),
@@ -2769,27 +2756,26 @@ mod tests {
              a\tcrate\tKEPT\tthread-local\tsession-scoped\ta session's bytes\n\
              a\tcrate\tGONE\tthread-local\tTODO\t\n",
         );
-        let f = thread_local_check(&dir).unwrap();
+        let f = check(&dir).unwrap().failures;
         assert_eq!(f.len(), 2, "{f:?}");
-        assert!(f[0].starts_with("session-scoped thread-local: "), "{f:?}");
-        assert!(f[0].contains("a\tcrate\tKEPT\tthread-local"), "{f:?}");
         assert!(
-            f[1].ends_with(":3: classes nothing: a\tcrate\tGONE\tthread-local"),
+            f[0].ends_with(":3: classes nothing: a\tcrate\tGONE\tthread-local"),
             "{f:?}"
         );
-        // A TODO line passes this gate (not `global-state`'s).
+        assert!(f[1].starts_with("session-scoped thread-local: "), "{f:?}");
+        assert!(f[1].contains("a\tcrate\tKEPT\tthread-local"), "{f:?}");
+        // One still to class.
         set(
             &dir,
             GLOBALS_TSV,
             "a\tcrate\tRAW\tthread-local\timmutable\ta depth, back to 0 after each call\n\
              a\tcrate\tKEPT\tthread-local\tTODO\t\n",
         );
-        assert_eq!(thread_local_check(&dir).unwrap(), Vec::<String>::new());
         let o = check(&dir).unwrap();
         assert_eq!(o.failures.len(), 1, "{:?}", o.failures);
         assert!(o.failures[0].starts_with("TODO: "), "{:?}", o.failures);
-        // Moved to a session cache, its line removed: both gates pass, the summary counting
-        // the two session caches as session-scoped.
+        // Moved to a session cache, its line removed: it passes, the summary counting the two
+        // session caches as session-scoped.
         set(
             &dir,
             "engines/a/src/lib.rs",
@@ -2800,7 +2786,6 @@ mod tests {
             GLOBALS_TSV,
             "a\tcrate\tRAW\tthread-local\timmutable\ta depth, back to 0 after each call\n",
         );
-        assert_eq!(thread_local_check(&dir).unwrap(), Vec::<String>::new());
         let o = check(&dir).unwrap();
         assert!(o.failures.is_empty(), "{:?}", o.failures);
         assert!(
@@ -2814,7 +2799,7 @@ mod tests {
 
     /// spec 003 FR22, spec 044 FR13: class `thread` (a thread's own state) classes a
     /// `thread_local!` entry and nothing else: a static's line with it is malformed (positive
-    /// control: the thread-local's line passes both gates).
+    /// control: the thread-local's line passes).
     #[test]
     fn the_thread_class_is_a_thread_locals_only() {
         let dir = tree(
@@ -2846,7 +2831,6 @@ mod tests {
              a\tcrate\tDEPTH\tthread-local\tthread\tthe depth of this thread's calls\n",
         );
         assert!(check(&dir).unwrap().failures.is_empty());
-        assert_eq!(thread_local_check(&dir).unwrap(), Vec::<String>::new());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

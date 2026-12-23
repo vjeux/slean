@@ -30,14 +30,6 @@ fn index(n: &Nat) -> usize {
         .unwrap_or(usize::MAX)
 }
 
-/// `USize.ofNat n`: `n` modulo 2⁶⁴.
-fn usize_of_nat(n: &Nat) -> usize {
-    match n.to_u64() {
-        Some(v) => v as usize,
-        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0) as usize,
-    }
-}
-
 fn shl(i: usize, s: usize) -> usize {
     i.wrapping_shl((s % usize::BITS as usize) as u32)
 }
@@ -253,7 +245,7 @@ fn get_bang_obj(inst: &Inhabited<Obj>, t: &PArr, i: &Nat) -> Obj {
             None => out_of_bounds(inst),
         }
     } else {
-        get_aux_obj(inst, t.root().as_obj(), usize_of_nat(i), t.shift())
+        get_aux_obj(inst, t.root().as_obj(), i.low_u64() as usize, t.shift())
     }
 }
 
@@ -279,7 +271,7 @@ fn set_obj(t: PArr, i: &Nat, a: Obj) -> PArr {
         let j = index(&i.sub(&p.tail_off));
         p.tail = set_bang(p.tail, j, a);
     } else {
-        p.root = set_aux_obj(p.root, usize_of_nat(i), p.shift, a);
+        p.root = set_aux_obj(p.root, i.low_u64() as usize, p.shift, a);
     }
     build(p)
 }
@@ -307,9 +299,9 @@ pub fn modify_(_inst: &Inhabited<Obj>, t: PArr, i: &Nat, f: Obj) -> PArr {
     let mut p = parts(t);
     if i >= &p.tail_off {
         let j = index(&i.sub(&p.tail_off));
-        p.tail = modify(p.tail, j, |v| f.apply1(v));
+        p.tail = modify(p.tail, j, |v| f.into_apply1(v));
     } else {
-        p.root = modify_aux_obj(&f, p.root, usize_of_nat(i), p.shift);
+        p.root = modify_aux_obj(&f, p.root, i.low_u64() as usize, p.shift);
     }
     build(p)
 }
@@ -356,7 +348,7 @@ fn mk_new_tail_parts(mut p: Parts) -> Parts {
     let limit = shl(1, p.shift.wrapping_add(INIT_SHIFT));
     if p.size <= nat(limit) {
         let tail = std::mem::replace(&mut p.tail, LArray::new());
-        let last = usize_of_nat(&p.size.sub(&nat(1)));
+        let last = p.size.sub(&nat(1)).low_u64() as usize;
         p.root = insert_new_leaf_obj(p.root, last, p.shift, tail);
     } else {
         let tail = std::mem::replace(&mut p.tail, LArray::new());
@@ -508,7 +500,7 @@ fn for_each(t: &PArr, start: &Nat, f: &mut impl FnMut(&Obj)) {
         let from = index(&start.sub(t.tail_off()));
         t.tail().iter().skip(from).for_each(f);
     } else {
-        for_each_from(t.root().as_obj(), usize_of_nat(start), t.shift(), f);
+        for_each_from(t.root().as_obj(), start.low_u64() as usize, t.shift(), f);
         t.tail().iter().for_each(f);
     }
 }
@@ -545,7 +537,7 @@ pub fn foldl(t: PArr, f: Obj, init: Obj, start: &Nat) -> Obj {
     let f = Closure::from_obj(f);
     let mut acc = Some(init);
     for_each(&t, start, &mut |x| {
-        acc = Some(f.apply2(acc.take().unwrap(), x.clone()));
+        acc = Some(f.clone().into_apply2(acc.take().unwrap(), x.clone()));
     });
     acc.unwrap()
 }
@@ -564,7 +556,7 @@ pub fn filter(as_: PArr, p: Obj) -> PArr {
     let p = Closure::from_obj(p);
     let mut out = parts(empty());
     for x in elems(&as_) {
-        if p.apply1(x.clone()).unbox() == Some(1) {
+        if p.clone().into_apply1(x.clone()).unbox() == Some(1) {
             out = push_parts(out, x);
         }
     }
@@ -649,7 +641,12 @@ pub fn map(f: Obj, t: PArr) -> PArr {
     let f = Closure::from_obj(f);
     let mut p = parts(t);
     let root = map_node(&f, &p.root);
-    p.tail = LArray::from_vec(p.tail.iter().map(|x| f.apply1(x.clone())).collect());
+    p.tail = LArray::from_vec(
+        p.tail
+            .iter()
+            .map(|x| f.clone().into_apply1(x.clone()))
+            .collect(),
+    );
     p.root = root;
     build(p)
 }
@@ -785,7 +782,7 @@ fn any_m_from(d: &Dict, items: LArray<Obj>, i: usize, p: Obj) -> Obj {
         if b.unbox() == Some(1) {
             d.pure(Obj::boxed(1))
         } else {
-            any_m_from(&d, LArray::from_obj(c[1].clone()), i + 1, c[2].clone())
+            any_m_from(&d, LArray::from_obj(c[1].take()), i + 1, c[2].take())
         }
     })
 }
@@ -807,7 +804,7 @@ pub(crate) fn find_some_m_from(d: &Dict, items: LArray<Obj>, i: usize, f: Obj) -
         if lean_types::Option::<Obj>::cast_ref(&o).get().is_some() {
             d.pure(o)
         } else {
-            find_some_m_from(&d, LArray::from_obj(c[1].clone()), i + 1, c[2].clone())
+            find_some_m_from(&d, LArray::from_obj(c[1].take()), i + 1, c[2].take())
         }
     })
 }
@@ -840,10 +837,10 @@ fn for_in_from(d: &Dict, items: LArray<Obj>, i: usize, b: Obj, f: Obj) -> Obj {
         } else {
             for_in_from(
                 &d,
-                LArray::from_obj(c[1].clone()),
+                LArray::from_obj(c[1].take()),
                 i + 1,
                 s.field(0).clone(),
-                c[2].clone(),
+                c[2].take(),
             )
         }
     })
@@ -892,14 +889,14 @@ fn map_m_from(d: &Dict, items: LArray<Obj>, i: usize, acc: LArray<Obj>, f: Obj, 
         vec![d.inst(), items.into_obj(), acc.into_obj(), f, t],
         move |c, y| {
             let d = Dict::of(&c[0]);
-            let acc = LArray::<Obj>::from_obj(c[2].clone()).push(y);
+            let acc = LArray::<Obj>::from_obj(c[2].take()).push(y);
             map_m_from(
                 &d,
-                LArray::from_obj(c[1].clone()),
+                LArray::from_obj(c[1].take()),
                 i + 1,
                 acc,
-                c[3].clone(),
-                c[4].clone(),
+                c[3].take(),
+                c[4].take(),
             )
         },
     )
@@ -967,7 +964,7 @@ fn for_in_step_from(d: &Dict, items: LArray<Obj>, i: usize, b: Obj, f: Obj) -> O
             return d.pure(step);
         }
         let b = s.field(0).clone();
-        for_in_step_from(&d, LArray::from_obj(c[1].clone()), i + 1, b, c[2].clone())
+        for_in_step_from(&d, LArray::from_obj(c[1].take()), i + 1, b, c[2].take())
     })
 }
 
@@ -987,7 +984,7 @@ pub fn for_m_from0(inst: Monad<Obj>, t: PArr, f: Obj) -> Obj {
 /// takes.
 #[lean_obj::lean_export("Lean.PersistentArray.forMFrom0._redArg._lam_0")]
 pub fn for_m_from0_lam_0(f: Obj, _x: Obj, y: Obj) -> Obj {
-    Closure::cast_ref(&f).apply1(y)
+    Closure::from_obj(f).into_apply1(y)
 }
 
 /// `forFromMAux f n i shift`: `f` on the node's elements from index `i` (at height `shift`).
@@ -1037,14 +1034,14 @@ fn map_node_m_from(
         vec![d.inst(), items.into_obj(), acc.into_obj(), f, n],
         move |c, y| {
             let d = Dict::of(&c[0]);
-            let acc = LArray::<Obj>::from_obj(c[2].clone()).push(y);
+            let acc = LArray::<Obj>::from_obj(c[2].take()).push(y);
             map_node_m_from(
                 &d,
-                LArray::from_obj(c[1].clone()),
+                LArray::from_obj(c[1].take()),
                 i + 1,
                 acc,
-                c[3].clone(),
-                c[4].clone(),
+                c[3].take(),
+                c[4].take(),
             )
         },
     )

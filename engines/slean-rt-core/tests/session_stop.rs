@@ -116,17 +116,21 @@ fn deep(n: u64) -> u64 {
     deep(n + 1) + a[(n % 32) as usize]
 }
 
-/// From now on the system refuses every block the process does not have already.
-fn no_more_memory() {
+/// From now on the system gives the process `more` bytes beside those that it has, and refuses what is over that.
+fn memory_left(more: u64) {
+    // SAFETY: asks for a number.
+    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as u64;
+    let has = std::fs::read_to_string("/proc/self/statm").unwrap();
+    let has: u64 = has.split(' ').next().unwrap().parse().unwrap();
     let limit = libc::rlimit {
-        rlim_cur: 1 << 20,
+        rlim_cur: has * page + more,
         rlim_max: libc::RLIM_INFINITY,
     };
-    // SAFETY: a limit of this process's own, below what it has: only further mappings are refused.
+    // SAFETY: a limit of this process's own, no less than it has: only further mappings are refused.
     unsafe { libc::setrlimit(libc::RLIMIT_AS, &limit) };
 }
 
-/// Lifts what [`no_more_memory`] set.
+/// Lifts what [`memory_left`] set.
 fn memory_again() {
     let limit = libc::rlimit {
         rlim_cur: libc::RLIM_INFINITY,
@@ -149,13 +153,10 @@ fn fail(how: &str) {
             unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 60)) };
         }
         "refused" => {
-            // (what frees the sessions that ended is another's: refused, it ends the process)
-            while slean_rt_core::session::to_free() > 0 {
-                std::thread::yield_now();
-            }
-            no_more_memory();
-            // SAFETY: 1 GiB, which the system refuses now.
-            unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 30)) };
+            // (the process's other threads ask for some memory meanwhile: refused, that ends the process)
+            memory_left(8 << 30);
+            // SAFETY: 16 GiB, which the system refuses now.
+            unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(16 << 30)) };
         }
         "abort" => slean_base::panic::abort(),
         "abort-with" => slean_base::panic::abort_with("a check failed"),
@@ -179,10 +180,10 @@ fn start() {
 fn end() -> ! {
     println!("all well");
     slean_rt_core::task::lean_finalize_task_manager();
-    slean_rt_core::io::process_exit(0)
+    slean_rt_core::ending::process_exit(0)
 }
 
-/// spec 044 FR10: a stack overflow, an internal panic, a block no machine has, one of 1 GiB the system
+/// spec 044 FR10: a stack overflow, an internal panic, a block no machine has, one of 16 GiB the system
 /// refuses, a number that is no size, a Rust panic and a failed check each end their session alone,
 /// as they would end its process: with status 1 and the output it had printed, or killed by SIGABRT
 /// and without what was not written yet, their message on its standard error. The process runs the next session, and a
@@ -296,7 +297,7 @@ fn what_may_have_broken_the_process_ends_it() {
             std::hint::black_box(deep_in_c(0));
         }
         "machine" => {
-            no_more_memory();
+            memory_left(0);
             // SAFETY: a block of 1 MiB at a time, until the system refuses one.
             loop {
                 unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 20)) };
@@ -326,6 +327,73 @@ fn closure(f: fn()) -> *mut slean_rt_core::lean::lean_object {
         lean_closure_set(c, 0, lean_box(f as usize));
         c
     }
+}
+
+/// spec 044 FR10: threads that fail at the same time say it once: two of one session, which ends as the first does, and
+/// eight of a process without one. Where the first can't say it, as nobody reads its standard error, the session ends all
+/// the same.
+#[test]
+fn failures_at_the_same_time_are_said_once() {
+    let test = "failures_at_the_same_time_are_said_once";
+    let Some(how) = case() else {
+        let out = child(test, "a session's");
+        assert!(
+            out.contains("all well") && out.ends_with("exit status: 0"),
+            "{out}"
+        );
+        for _ in 0..40 {
+            let out = child(test, "a process's");
+            assert_eq!(out.matches("INTERNAL PANIC: boom").count(), 1, "{out}");
+            assert!(out.ends_with("exit status: 1"), "{out}");
+        }
+        return;
+    };
+    start();
+    static TOGETHER: std::sync::Barrier = std::sync::Barrier::new(2);
+    fn one() {
+        TOGETHER.wait();
+        fail("internal")
+    }
+    if how == "a process's" {
+        let all = [(); 8].map(|()| std::thread::spawn(one));
+        for t in all {
+            t.join().unwrap();
+        }
+    }
+    let both = |session: &Arc<Session>| {
+        let r = run_apart(session, || {
+            // SAFETY: an owned closure at the default priority, for a task that nobody waits for.
+            unsafe { slean_rt_core::task::lean_task_spawn_core(closure(one), 0, false) };
+            one()
+        });
+        r.unwrap()
+    };
+    for round in 0..200 {
+        let mut c = captured();
+        assert_eq!(
+            both(&c.session),
+            Err(Ended::Stopped(Stop::Exit(1))),
+            "{round}"
+        );
+        assert_eq!(text(&mut c.err), "INTERNAL PANIC: boom\n", "{round}");
+    }
+    #[cfg(unix)]
+    {
+        use std::os::fd::AsRawFd as _;
+        let (_unread, full) = std::io::pipe().unwrap();
+        // SAFETY: the pipe's own descriptor, and a buffer of its length.
+        unsafe {
+            let fd = full.as_raw_fd();
+            let flags = libc::fcntl(fd, libc::F_GETFL);
+            libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK);
+            while libc::write(fd, [0u8; 64].as_ptr().cast(), 64) > 0 {}
+            libc::fcntl(fd, libc::F_SETFL, flags);
+        }
+        let session = Session::new();
+        session.capture(2, full.into()).unwrap();
+        assert_eq!(both(&session), Err(Ended::Stopped(Stop::Exit(1))));
+    }
+    end();
 }
 
 /// Whoever waits for what a session makes is told when the session is stopped, before its end is known; a
@@ -494,13 +562,8 @@ fn what_stops_after_a_run_is_over_ends_nothing() {
 /// Allocates and frees Lean objects and Rust blocks of many sizes until `stop`, some freed by
 /// another thread, checking that each holds what was written to it when it is freed.
 fn churn(seed: u64, stop: &AtomicBool) -> u64 {
-    let mut x = seed | 1;
-    let mut next = move || {
-        x ^= x << 13;
-        x ^= x >> 7;
-        x ^= x << 17;
-        x
-    };
+    let mut random = slean_base::random::Random::new(seed);
+    let mut next = move || random.bits();
     let mut live: Vec<(Box<[u64]>, u64)> = Vec::new();
     let mut n = 0u64;
     while !stop.load(Ordering::Relaxed) {
@@ -719,19 +782,11 @@ fn a_stopped_thread_s_stack_gives_its_memory_back() {
 
 /// The low end of the calling thread's stack, as the system says now.
 fn system_stack_low() -> usize {
-    // SAFETY: queries of the calling thread's own attributes, into locals.
-    unsafe {
-        let mut attr: libc::pthread_attr_t = std::mem::zeroed();
-        assert_eq!(libc::pthread_getattr_np(libc::pthread_self(), &mut attr), 0);
-        let (mut low, mut size) = (std::ptr::null_mut(), 0);
-        assert_eq!(libc::pthread_attr_getstack(&attr, &mut low, &mut size), 0);
-        libc::pthread_attr_destroy(&mut attr);
-        low.addr()
-    }
+    slean_os::stack().expect("the system says").0
 }
 
 /// spec 044 FR10: no thread is ever on the stack of one that was stopped: while and after 12 sessions
-/// overflow theirs, `current_thread_stack_low`, by which the kernel's checker and the Meta engine
+/// overflow theirs, `slean_base::stack::low`, by which the kernel's checker and the Meta engine
 /// stop a recursion, is the system's answer for the stack the calling thread is on. On the thread
 /// that overflows, on those that ran before and ask again, on new ones, and on the task threads.
 #[test]
@@ -742,8 +797,7 @@ fn each_thread_has_its_own_stack_s_bound_whatever_threads_stopped() {
     fn right() -> usize {
         let low = system_stack_low();
         for _ in 0..2 {
-            let kept = slean_rt_core::init::current_thread_stack_low();
-            assert_eq!(kept, Some(low));
+            assert_eq!(slean_base::stack::low(), low);
         }
         low
     }
@@ -868,8 +922,7 @@ fn a_wait_for_what_a_stopped_session_holds_ends_the_process() {
 /// The bytes left of the calling thread's stack.
 fn stack_left() -> usize {
     let here = 0u8;
-    let low = slean_rt_core::init::current_thread_stack_low().unwrap();
-    (&raw const here).addr() - low
+    (&raw const here).addr() - slean_base::stack::low()
 }
 
 /// Runs `f` about `left` bytes before the end of the stack.

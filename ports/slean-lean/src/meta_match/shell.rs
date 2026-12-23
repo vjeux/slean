@@ -874,8 +874,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
     let contents = match contents.as_str().strip_prefix("#lang") {
         Some(rest) => {
             let end_line_pos = rest.find('\n').unwrap_or(rest.len());
-            let lang_id = rest[..end_line_pos]
-                .trim_matches(|c: char| c == ' ' || c == '\t' || c == '\r' || c == '\n');
+            let lang_id = slean_base::chars::trim_ascii(&rest[..end_line_pos]);
             if lang_id != "lean4" {
                 eprintln(LString::new(&format!("unknown language '{lang_id}'\n")))?;
                 return Ok(1);
@@ -1035,7 +1034,7 @@ pub mod entries {
     #[lean_obj::lean_export("_private.Lean.Shell.0.Lean.shellMain.writeFileAtomically", io, boxed)]
     pub fn write_file_atomically(name: FilePath, f: Obj) -> IoResult<()> {
         super::write_file_atomically(name, move |h| {
-            run_io(&Closure::cast_ref(&f).apply1(h.clone()))
+            run_io(&Closure::from_obj(f).into_apply1(h.clone()))
         })
         .map(drop)
     }
@@ -1221,10 +1220,10 @@ pub fn get_option_overrides(_unit: Obj) -> lean_types::lean::data::options::Opti
 )]
 pub fn init_fn_max_memory() -> IoResult<lean_types::lean::data::options::Option<Obj>> {
     crate::data::data::options::register_builtin_nat_option(
-        crate::data::data::options::name("max_memory"),
+        lean_name!("max_memory"),
         internal_get_default_max_memory(unit()),
         "",
-        crate::data::data::options::private_name("Lean.Shell", "Lean.maxMemory"),
+        crate::data::data::options::private_name(name!("Lean.Shell"), name!("Lean.maxMemory")),
     )
 }
 
@@ -1237,10 +1236,10 @@ pub fn init_fn_max_memory() -> IoResult<lean_types::lean::data::options::Option<
 )]
 pub fn init_fn_timeout() -> IoResult<lean_types::lean::data::options::Option<Obj>> {
     crate::data::data::options::register_builtin_nat_option(
-        crate::data::data::options::name("timeout"),
+        lean_name!("timeout"),
         internal_get_default_max_heartbeat(unit()),
         "",
-        crate::data::data::options::private_name("Lean.Shell", "Lean.timeout"),
+        crate::data::data::options::private_name(name!("Lean.Shell"), name!("Lean.timeout")),
     )
 }
 
@@ -1253,10 +1252,10 @@ pub fn init_fn_timeout() -> IoResult<lean_types::lean::data::options::Option<Obj
 )]
 pub fn init_fn_verbose() -> IoResult<lean_types::lean::data::options::Option<Obj>> {
     crate::data::data::options::register_builtin_bool_option(
-        crate::data::data::options::name("verbose"),
+        lean_name!("verbose"),
         internal_get_default_verbose(unit()),
         "",
-        crate::data::data::options::private_name("Lean.Shell", "Lean.verbose"),
+        crate::data::data::options::private_name(name!("Lean.Shell"), name!("Lean.verbose")),
     )
 }
 

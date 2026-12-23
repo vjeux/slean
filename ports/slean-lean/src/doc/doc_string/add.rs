@@ -7,7 +7,6 @@
 //! `TermElabM` specializations.
 
 use crate::doc::elab::doc_string as ds;
-use crate::doc::elab::doc_string::names;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{PosRaw, PosRawApi, Syntax, SyntaxView, TSyntax, TSyntaxApi};
@@ -73,7 +72,7 @@ fn core_log_message(core: &mut CoreM<'_>, message: Message) -> R<()> {
     use lean_types::lean::log::MonadLogApi;
     let inst = crate::lean_globals::lean::core_m::INST_MONAD_LOG_CORE_M.get();
     Closure::from_obj(inst.log_message().clone())
-        .call(core, vec![message.into_obj()])
+        .into_call(core, vec![message.into_obj()])
         .map(drop)
         .map_err(Exception::from_obj)
 }

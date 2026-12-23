@@ -5,7 +5,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::util::elog::{self, Failed, INFO, Log, TRACE, trim_ascii};
+use crate::util::elog::{self, Failed, INFO, Log, TRACE};
 use lean_obj::{LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::Prod;
@@ -14,6 +14,7 @@ use lean_types::init::system::file_path::FilePathApi;
 use lean_types::init::system::io::{
     Output, OutputApi, SpawnArgs, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi,
 };
+use slean_base::chars::trim_ascii;
 
 pub(crate) fn cmd_log(args: &SpawnArgs) -> String {
     let mut env = String::new();
@@ -71,10 +72,11 @@ fn exited(args: &SpawnArgs, out: &Output) -> String {
 /// `args`, a module's `lean`, told where to note the run's effects (spec 044 FR41): slean's own.
 /// Another program's can't be known.
 fn note_effects(args: &SpawnArgs) -> Option<(SpawnArgs, slean_rt::runs::Run)> {
-    use crate::build::lake_workers::{is_own_binary, module_file};
+    use crate::build::lake_workers::module_file;
+    use slean_base::toolchain::is_own_lean;
     let argv = args.args().iter().map(|a| a.as_str().to_string());
     let run = slean_rt::runs::run(module_file(&argv.collect::<Vec<_>>()))?;
-    if !is_own_binary(args.cmd().as_str()) {
+    if !is_own_lean(std::path::Path::new(args.cmd().as_str())) {
         run.is_unknown();
         return Some((args.clone(), run));
     }

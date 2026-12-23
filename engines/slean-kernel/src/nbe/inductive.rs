@@ -8,7 +8,7 @@
 
 use std::rc::Rc;
 
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_term::decl::*;
 use slean_term::*;
 
@@ -16,6 +16,7 @@ use super::block::BlockTc;
 use crate::error::{Detail, R, malformed, reject, reject_as};
 use crate::expr::*;
 use crate::level::LevelOps;
+use crate::walk::{self, Walk};
 
 /// A constructor of an inductive declaration.
 #[derive(Clone, Debug)]
@@ -60,9 +61,10 @@ pub(crate) fn append_after<T: TermsMut>(st: &mut T, n: NameId, suffix: &str) -> 
     match split_macro_scopes(st, n) {
         Some((base, scopes)) => {
             let base = append_after_base(st, base, suffix);
-            scopes.iter().fold(base, |p, part| match *part {
-                NamePart::Str(ref s) => st.mk_name_str(p, s),
-                NamePart::Num(k) => st.mk_name_num(p, k),
+            scopes.iter().fold(base, |p, part| match part {
+                NamePart::Str(s) => st.mk_name_str(p, s),
+                NamePart::Num(k) => st.mk_name_num(p, *k),
+                NamePart::BigNum(_, digits) => st.mk_name_num_of_digits(p, digits),
             })
         }
         None => append_after_base(st, n, suffix),
@@ -83,6 +85,8 @@ fn append_after_base<T: TermsMut>(st: &mut T, n: NameId, suffix: &str) -> NameId
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum NamePart {
     Num(u64),
+    /// A number from 2^64 on: how many decimal digits it has, and the digits.
+    BigNum(usize, String),
     Str(String),
 }
 
@@ -94,7 +98,11 @@ fn name_parts<T: Terms>(st: &T, n: NameId) -> (Vec<NamePart>, Vec<NameId>) {
         let (p, part) = match st.name_view(m) {
             NameView::Anonymous => return (parts, before),
             NameView::Str(p, s) => (p, NamePart::Str(st.str(s).to_string())),
-            NameView::Num(p, k) => (p, NamePart::Num(k)),
+            NameView::Num(p, NameNumber::Small(k)) => (p, NamePart::Num(k)),
+            NameView::Num(p, NameNumber::Big(digits)) => {
+                let digits = st.str(digits).to_string();
+                (p, NamePart::BigNum(digits.len(), digits))
+            }
         };
         parts.push(part);
         before.push(p);
@@ -116,7 +124,7 @@ fn quick_key<T: Terms>(st: &T, n: NameId) -> (u32, Vec<NamePart>) {
 #[allow(clippy::indexing_slicing)] // positions found in the lists they index
 fn split_macro_scopes<T: TermsMut>(st: &T, n: NameId) -> Option<(NameId, Vec<NamePart>)> {
     let (mut parts, ids) = name_parts(st, n);
-    let hyg = parts.iter().position(|p| !matches!(p, NamePart::Num(_)))?;
+    let hyg = parts.iter().position(|p| matches!(p, NamePart::Str(_)))?;
     if !matches!(&parts[hyg], NamePart::Str(s) if s == "_hyg") {
         return None;
     }
@@ -128,8 +136,8 @@ fn split_macro_scopes<T: TermsMut>(st: &T, n: NameId) -> Option<(NameId, Vec<Nam
     Some((base, rest))
 }
 
-/// `Name.appendIndexAfter`
-pub(crate) fn append_index_after<T: TermsMut>(st: &mut T, n: NameId, i: u32) -> NameId {
+/// `n.appendIndexAfter i`: `x` and 3 give `x_3`, before the macro scopes of a name that has them.
+pub fn append_index_after<T: TermsMut>(st: &mut T, n: NameId, i: u32) -> NameId {
     append_after(st, n, &format!("_{i}"))
 }
 
@@ -155,7 +163,11 @@ pub(crate) fn replace_prefix<T: TermsMut>(
         }
         NameView::Num(p, v) => {
             let p2 = replace_prefix(st, p, prefix, new_prefix);
-            if p2 == p { n } else { st.mk_name_num(p2, v) }
+            if p2 == p {
+                n
+            } else {
+                st.intern_name(NameView::Num(p2, v))
+            }
         }
     }
 }
@@ -170,7 +182,7 @@ pub(crate) fn name_concat<T: TermsMut>(st: &mut T, n1: NameId, n2: NameId) -> Na
         }
         NameView::Num(p, v) => {
             let p2 = name_concat(st, n1, p);
-            st.mk_name_num(p2, v)
+            st.intern_name(NameView::Num(p2, v))
         }
     }
 }
@@ -192,13 +204,11 @@ pub(crate) fn is_prefix_of<T: Terms>(st: &T, p: NameId, mut n: NameId) -> bool {
 // Checks shared with declarations
 // -------------------------------------------------------------------------------------
 
-/// `check_name`: the name must not be declared yet, nor be the anonymous name, the checkers'
-/// placeholder (spec 014 FR20).
+/// `check_name`: the name must not be declared yet.
 pub(crate) fn check_name<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc: &mut BlockTc<'_, '_, FLAT, L>,
     n: NameId,
 ) -> R<()> {
-    crate::builtins::check_not_anonymous(n)?;
     if tc.declared_anywhere(n)? {
         let msg = format!(
             "constant has already been declared '{}'",
@@ -256,18 +266,25 @@ pub(crate) fn check_duplicated_univ_params<const FLAT: bool, L: crate::loader::E
     Ok(())
 }
 
+/// Whether `e` names one of the constants `names`.
+fn names_one_of<T: Terms>(st: &T, e: ExprId, names: &[NameId]) -> bool {
+    let one = |x| matches!(st.expr(x).shape(), Shape::Const(c, _) if names.contains(&c));
+    walk::find(st, e, |_, _| true, one)
+}
+
 fn check_no_nested_aux<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc: &mut BlockTc<'_, '_, FLAT, L>,
     n: NameId,
     e: ExprId,
 ) -> R<()> {
     let nested = tc.names().nested;
-    let st = tc.st();
-    if find(&*st, e, &mut |x, _| match st.expr_view(x) {
-        ExprView::Const(c, _) => is_prefix_of(&*st, nested, c),
-        ExprView::Proj(s, _, _) => is_prefix_of(&*st, nested, s),
+    let st = &*tc.st();
+    let names_nested = |x| match st.expr_view(x) {
+        ExprView::Const(c, _) => is_prefix_of(st, nested, c),
+        ExprView::Proj(s, _, _) => is_prefix_of(st, nested, s),
         _ => false,
-    }) {
+    };
+    if walk::find(st, e, |_, _| true, names_nested) {
         return crate::error::reject_other(format!(
             "invalid declaration '{}', it uses the reserved prefix '_nested'",
             st.name_to_string(n)
@@ -287,18 +304,13 @@ fn check_uniform_ind_occs<const FLAT: bool, L: crate::loader::EnvLoader>(
     let ind_names: Vec<NameId> = d.types.iter().map(|t| t.name).collect();
     for t in &d.types {
         for c in &t.ctors {
-            let mut seen: FxHashMap<(u32, u32), ()> = FxHashMap::default();
-            let mut stack = vec![(c.ty, 0u32)];
-            while let Some((e, offset)) = stack.pop() {
-                if seen.insert((e.raw(), offset), ()).is_some() {
-                    continue;
-                }
+            let mut walk: Walk<(ExprId, u32)> = Walk::new(c.ty);
+            while let Some((e, offset)) = walk.next(&*st, |_, _| true) {
                 let (f, args) = {
                     let mut a = Vec::new();
                     let f = st.app_spine(e, &mut a);
                     (f, a)
                 };
-                let mut descend = true;
                 if let ExprView::Const(fc, fl) = st.expr_view(f)
                     && ind_names.contains(&fc)
                     && args.len() <= nparams
@@ -316,26 +328,7 @@ fn check_uniform_ind_occs<const FLAT: bool, L: crate::loader::EnvLoader>(
                             st.name_to_string(fc)
                         ));
                     }
-                    descend = false;
-                }
-                if descend {
-                    match st.expr_view(e) {
-                        ExprView::App(f, a) => {
-                            stack.push((a, offset));
-                            stack.push((f, offset));
-                        }
-                        ExprView::Lam(_, ty, b, _) | ExprView::Pi(_, ty, b, _) => {
-                            stack.push((b, offset + 1));
-                            stack.push((ty, offset));
-                        }
-                        ExprView::Let(_, ty, v, b, _) => {
-                            stack.push((b, offset + 1));
-                            stack.push((v, offset));
-                            stack.push((ty, offset));
-                        }
-                        ExprView::MData(_, x) | ExprView::Proj(_, _, x) => stack.push((x, offset)),
-                        _ => {}
-                    }
+                    walk.past();
                 }
             }
         }
@@ -749,12 +742,7 @@ impl<'d> AddInductive<'d> {
         tc: &mut BlockTc<'_, '_, FLAT, L>,
         t: ExprId,
     ) -> bool {
-        let names = &self.ind_names;
-        find(
-            tc.st(),
-            t,
-            &mut |_, n| matches!(n.shape(), Shape::Const(c, _) if names.contains(&c)),
-        )
+        names_one_of(tc.st(), t, &self.ind_names)
     }
 
     fn is_rec<const FLAT: bool, L: crate::loader::EnvLoader>(
@@ -1732,11 +1720,7 @@ impl ElimState<'_> {
             if tc.st().expr(a).loose_bvar_range() > 0 {
                 loose = true;
             }
-            if find(
-                tc.st(),
-                a,
-                &mut |_, n| matches!(n.shape(), Shape::Const(c, _) if names.contains(&c)),
-            ) {
+            if names_one_of(tc.st(), a, &names) {
                 is_nested = true;
             }
         }

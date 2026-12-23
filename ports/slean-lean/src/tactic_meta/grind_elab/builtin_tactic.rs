@@ -12,7 +12,6 @@
 use crate::core::rt::message::{indent_d, of_name, of_syntax};
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::tactic::syntax::{arg, args, match_optional, matches_null, num_args};
 use crate::tactic_meta::grind_elab::basic::{
     close_using_or_admit, done, eval_grind_tactic, focus, get_goals, get_main_goal,
@@ -40,16 +39,16 @@ use lean_types::lean::meta::tactic::grind::types::{ActionResult, Goal, GoalApi, 
 use lean_types::monad::{GoalM, GrindFamily, GrindM, GrindTacticM, SymM};
 use lean_types::prelude::*;
 
-name! {
-    GRIND_STEP = "Lean.Parser.Tactic.Grind.grindStep",
-    NEXT = "Lean.Parser.Tactic.Grind.next",
-    FIRST = "Lean.Parser.Tactic.Grind.first",
-    FAIL = "Lean.Parser.Tactic.Grind.fail",
-    RENAME_I = "Lean.Parser.Tactic.Grind.renameI",
-    LIA = "lia",
-    LINARITH = "linarith",
-    RING = "ring",
-    AC = "ac",
+names! {
+    GRIND_STEP = "Lean.Parser.Tactic.Grind.grindStep";
+    NEXT = "Lean.Parser.Tactic.Grind.next";
+    FIRST = "Lean.Parser.Tactic.Grind.first";
+    FAIL = "Lean.Parser.Tactic.Grind.fail";
+    RENAME_I = "Lean.Parser.Tactic.Grind.renameI";
+    LIA = "lia";
+    LINARITH = "linarith";
+    RING = "ring";
+    pub(crate) AC = "ac";
 }
 
 /// `throwUnsupportedSyntax`.
@@ -300,7 +299,7 @@ pub fn eval_check(
     pp: impl FnOnce(&mut SymM<'_>, &Goal) -> Res<lean_types::Option<MessageData>>,
 ) -> Res<()> {
     if t.ctx().sym() {
-        match lift_action_core(t, &intros_assert_all(Nat::small(0)))? {
+        match lift_action_core(t, intros_assert_all(Nat::small(0)))? {
             LiftActionCoreResult::Closed => return Ok(()),
             LiftActionCoreResult::Subgoals => {}
         }
@@ -444,12 +443,12 @@ pub fn ematch_thms(
             ),
         );
     }
-    lift_action_core(t, &assert_all_action()).map(drop)
+    lift_action_core(t, assert_all_action()).map(drop)
 }
 
 /// `drainRawFacts`: the pending raw facts asserted; `true` when that closed the goal.
 pub fn drain_raw_facts(t: &mut GrindTacticM<'_>) -> Res<bool> {
-    match lift_action_core(t, &assert_all_action())? {
+    match lift_action_core(t, assert_all_action())? {
         LiftActionCoreResult::Closed => Ok(true),
         LiftActionCoreResult::Subgoals => Ok(false),
     }
@@ -469,7 +468,7 @@ pub fn eval_cases_next(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     let split_next = action(|g, goal, kna, kp| {
         crate::grind::split_core::entry_split_next(g, false, true, goal, kna, kp)
     });
-    lift_action_core(t, &split_next).map(drop)
+    lift_action_core(t, split_next).map(drop)
 }
 
 /// `evalFocus`.
@@ -846,9 +845,9 @@ pub fn elab_mbtc(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     })
 }
 
-name! {
-    K_SET_CONFIG = "Lean.Parser.Tactic.Grind.setConfig",
-    K_CASE = "Lean.Parser.Tactic.Grind.case",
+names! {
+    K_SET_CONFIG = "Lean.Parser.Tactic.Grind.setConfig";
+    K_CASE = "Lean.Parser.Tactic.Grind.case";
 }
 
 /// `logAnchor c`: term info for the split candidate at the current reference (a constant or free
@@ -1102,15 +1101,15 @@ pub fn eval_finish(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     })
 }
 
-name! {
-    K_CASES = "Lean.Parser.Tactic.Grind.cases",
-    K_CASES_TRACE = "Lean.Parser.Tactic.Grind.casesTrace",
-    K_GRIND_REF = "Lean.Parser.Tactic.Grind.grind_ref_",
-    K_GRIND_REF_ORD = "Lean.Parser.Tactic.Grind.grind_ref__/__",
-    K_ANCHOR = "Lean.Parser.Tactic.anchor",
-    K_HEXNUM = "hexnum",
-    K_NUM = "num",
-    CAT_GRIND = "grind",
+names! {
+    K_CASES = "Lean.Parser.Tactic.Grind.cases";
+    K_CASES_TRACE = "Lean.Parser.Tactic.Grind.casesTrace";
+    K_GRIND_REF = "Lean.Parser.Tactic.Grind.grind_ref_";
+    K_GRIND_REF_ORD = "Lean.Parser.Tactic.Grind.«grind_ref__/__»";
+    K_ANCHOR = "Lean.Parser.Tactic.anchor";
+    K_HEXNUM = "hexnum";
+    K_NUM = "num";
+    CAT_GRIND = "grind";
 }
 
 /// `split? c`: the action splitting on the ready candidate `c`, then introducing and asserting
@@ -1414,12 +1413,12 @@ pub fn eval_cases_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     })
 }
 
-name! {
-    K_INSTANTIATE = "Lean.Parser.Tactic.Grind.instantiate",
-    K_THM = "Lean.Parser.Tactic.Grind.thm",
-    K_THM_NS = "Lean.Parser.Tactic.Grind.thmNs",
-    K_GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma",
-    K_GRIND_LEMMA_MIN = "Lean.Parser.Tactic.grindLemmaMin",
+names! {
+    K_INSTANTIATE = "Lean.Parser.Tactic.Grind.instantiate";
+    K_THM = "Lean.Parser.Tactic.Grind.thm";
+    K_THM_NS = "Lean.Parser.Tactic.Grind.thmNs";
+    K_GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma";
+    K_GRIND_LEMMA_MIN = "Lean.Parser.Tactic.grindLemmaMin";
 }
 
 type EMatchTheorem = lean_types::lean::meta::tactic::grind::extension::EMatchTheorem;
@@ -1819,9 +1818,9 @@ pub fn elab_set_option(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     )
 }
 
-name! {
-    K_NESTED_TACTIC_CORE = "Lean.Parser.Tactic.Grind.nestedTacticCore",
-    K_TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
+names! {
+    K_NESTED_TACTIC_CORE = "Lean.Parser.Tactic.Grind.nestedTacticCore";
+    K_TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq";
 }
 
 /// `evalNestedTactic`: `tactic => seq`, the main goal closed by an ordinary tactic block (or
@@ -1862,7 +1861,7 @@ pub fn eval_nested_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                         0,
                         move |tac, caps, _| {
                             let k = Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
-                                vec![caps[2].clone()],
+                                vec![caps[2].take()],
                                 0,
                                 move |tac, caps, _| {
                                     // `Tactic.withRecover recover (evalTactic seq)`
@@ -1870,14 +1869,14 @@ pub fn eval_nested_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                                     let mut tac2 = tac.rebind(&ctx);
                                     crate::tactic::elab::tactic::basic::exports::eval_tactic_obj(
                                         &mut tac2,
-                                        Syntax::from_obj(caps[0].clone()),
+                                        Syntax::from_obj(caps[0].take()),
                                     )
                                     .map_err(|e| e.into_obj())
                                 },
                             );
                             let (tk, arr) = (
-                                Syntax::from_obj(caps[0].clone()),
-                                Syntax::from_obj(caps[1].clone()),
+                                Syntax::from_obj(caps[0].take()),
+                                Syntax::from_obj(caps[1].take()),
                             );
                             crate::tactic::elab::tactic::basic::exports::with_tactic_info_context(
                                 tac,

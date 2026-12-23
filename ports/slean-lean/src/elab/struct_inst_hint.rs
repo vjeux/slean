@@ -386,10 +386,9 @@ fn skip_whitespace(slice: &lean_obj::Obj, _from: lean_obj::Nat) -> lean_obj::Nat
     let start = Nat::cast_ref(c.field(1)).to_u64().unwrap_or(0) as usize;
     let stop = Nat::cast_ref(c.field(2)).to_u64().unwrap_or(0) as usize;
     let text = s.get(start..stop).unwrap_or("");
-    // `Char.isWhitespace`: space, tab, carriage return, newline.
     let n: usize = text
         .chars()
-        .take_while(|ch| matches!(ch, ' ' | '\t' | '\r' | '\n'))
+        .take_while(|&ch| slean_base::chars::is_whitespace(ch))
         .map(char::len_utf8)
         .sum();
     Nat::from_u64(n as u64)

@@ -11,6 +11,7 @@ pub mod array;
 pub mod float;
 pub mod nat;
 pub mod string;
+pub mod wanted;
 
 pub mod containers;
 #[cfg(feature = "abi")]

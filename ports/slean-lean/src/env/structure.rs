@@ -18,7 +18,7 @@ use lean_types::lean::structure::{
 };
 use lean_types::prelude::*;
 use lean_types::{List, Prod, ProdApi};
-use slean_leanobj::fx::FxHashSet as HashSet;
+use slean_base::hash::table::FxHashSet as HashSet;
 use slean_rt::containers::PersistentHashMapExt;
 use slean_rt::containers::name::quick_cmp;
 use std::cmp::Ordering;
@@ -685,7 +685,7 @@ pub mod set_parents {
             inst_monad.into_obj(),
             inst_error.into_obj(),
         );
-        Closure::cast_ref(&b).apply4(
+        Closure::from_obj(b).into_apply4(
             Obj::boxed(0),
             Obj::boxed(0),
             inst_env.get_env().clone(),
@@ -770,7 +770,7 @@ pub mod set_parents {
                         mode.into_obj(),
                         Name::anonymous().into_obj(),
                     );
-                    Closure::cast_ref(&modify).apply1(k.into_obj())
+                    Closure::from_obj(modify).into_apply1(k.into_obj())
                 }
                 None => {
                     let m = MessageData::compose(
@@ -889,7 +889,7 @@ pub mod resolution_order {
         let Some(p) = parents.get(i).cloned() else {
             let p = m.to_applicative().to_pure().pure().clone();
             let r = merge_orders(n, &parents, acc, relaxed);
-            return Closure::cast_ref(&p).apply2(Obj::boxed(0), r.into_obj());
+            return Closure::from_obj(p).into_apply2(Obj::boxed(0), r.into_obj());
         };
         let b = m.to_bind().bind().clone();
         let x = compute_structure_resolution_order(
@@ -917,8 +917,8 @@ pub mod resolution_order {
                     .collect();
                 acc.push(r.resolution_order().clone());
                 merge_loop(
-                    c[0].clone(),
-                    c[1].clone(),
+                    c[0].take(),
+                    c[1].take(),
                     Name::cast_ref(&c[2]).clone(),
                     LArray::<Name>::cast_ref(&c[3]).clone(),
                     c[4].unbox() == Some(1),
@@ -954,7 +954,7 @@ pub mod resolution_order {
                     .filter(|o| o.get(1..).unwrap_or(&[]).iter().any(|x| *x == name))
                     .map(|o| o[0].clone())
                     .collect();
-                conflicts.sort_by(|a, b| slean_rt::containers::name::cmp(a, b));
+                conflicts.sort_by(|a, b| slean_leanobj::form::name_cmp(a, b));
                 conflicts.dedup();
                 let conflicts = conflicts
                     .into_iter()
@@ -1010,7 +1010,7 @@ pub mod resolution_order {
         /// `fun _ => pure result`.
         #[lean_obj::lean_export("Lean.computeStructureResolutionOrder._redArg._lam_1")]
         pub fn csro_lam_1(pure: Obj, result: Obj, _u: Obj) -> Obj {
-            Closure::cast_ref(&pure).apply2(Obj::boxed(0), result)
+            Closure::from_obj(pure).into_apply2(Obj::boxed(0), result)
         }
         /// After the merge: cache the order, then return the result.
         #[lean_obj::lean_export("Lean.computeStructureResolutionOrder._redArg._lam_2")]
@@ -1044,7 +1044,7 @@ pub mod resolution_order {
             let name = Name::cast_ref(&n);
             if let Some(ro) = get_structure_resolution_order_q(env.clone(), name).get() {
                 let r = StructureResolutionOrderResult::mk(ro.clone(), LArray::new());
-                return Closure::cast_ref(&pure).apply2(Obj::boxed(0), r.into_obj());
+                return Closure::from_obj(pure).into_apply2(Obj::boxed(0), r.into_obj());
             }
             let parents: Vec<Name> = get_structure_parent_info(env, name.clone())
                 .iter()
@@ -1148,8 +1148,8 @@ pub mod direct {
                 super::generic::lambdas::set_order_lam_0(
                     Obj::boxed(0),
                     Obj::boxed(0),
-                    c[0].clone(),
-                    c[1].clone(),
+                    c[0].take(),
+                    c[1].take(),
                     a.pop().expect("the state"),
                 )
             },

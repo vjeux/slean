@@ -7,7 +7,7 @@ use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
 use lean_obj::Nat;
 
-crate::static_name! {
+names! {
     N_NAT = "Nat";
     N_NAT_ZERO = "Nat.zero";
     N_NAT_SUCC = "Nat.succ";
@@ -141,23 +141,6 @@ fn is_inst_hpow_nat(m: &mut MetaM<'_>, e: &Expr) -> bool {
     is_inst_h(m, e, N_INST_HPOW.get(), 3, is_inst_pow_nat)
 }
 
-/// `b ^ n` by squaring.
-fn nat_pow(b: &Nat, n: &Nat) -> Nat {
-    let mut n = n.to_u64().unwrap_or(u64::MAX);
-    let mut base = b.clone();
-    let mut acc = Nat::small(1);
-    while n > 0 {
-        if n & 1 == 1 {
-            acc = acc.mul(&base);
-        }
-        n >>= 1;
-        if n > 0 {
-            base = base.mul(&base);
-        }
-    }
-    acc
-}
-
 /// `evalNat e`.
 pub fn eval_nat(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
     match e.view() {
@@ -193,7 +176,7 @@ pub fn eval_nat(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
 /// A memoized evaluation: the term (kept alive, so its address stays its own), its value and
 /// the heartbeats its evaluation charged.
 struct EvalNatMemo {
-    map: slean_leanobj::fx::FxHashMap<usize, (Expr, Option<Nat>, u64)>,
+    map: slean_base::hash::table::FxHashMap<usize, (Expr, Option<Nat>, u64)>,
 }
 
 /// At most this many memoized evaluations per thread: the memo is emptied when it is full.
@@ -266,7 +249,7 @@ fn eval_nat_app(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
                     None
                 }
                 _ => {
-                    let mut map = slean_leanobj::fx::FxHashMap::default();
+                    let mut map = slean_base::hash::table::FxHashMap::default();
                     map.insert(addr, entry);
                     Some(kept.replace(EvalNatMemo { map }))
                 }
@@ -291,7 +274,7 @@ fn eval_pow(m: &mut MetaM<'_>, b: &Expr, n: &Expr) -> MetaResult<Option<Nat>> {
     let Some(b) = eval_nat(m, b)? else {
         return Ok(None);
     };
-    Ok(Some(nat_pow(&b, &n)))
+    Ok(Some(b.pow(&n)))
 }
 
 fn bin(

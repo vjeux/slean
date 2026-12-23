@@ -2,8 +2,6 @@
 //! quotation and antiquotation recognizers and builders, syntax stacks and the `Traverser`
 //! cursor. Equality with infos (`structRangeEq`, `eqWithInfo`), the leading/trailing updates
 //! and `identComponents?` stay Lean's.
-
-use super::closed::mk_name;
 use lean_obj::{LArray, LString, LeanLazy, Nat};
 use lean_types::init::prelude::{
     Name, NameApi, NameView, PosRaw, PosRawApi, Preresolved, PreresolvedView, SourceInfo,
@@ -16,11 +14,6 @@ use slean_init::core_data::init::data::string::substring;
 
 type LOption<T> = lean_types::Option<T>;
 
-macro_rules! names {
-    ($($id:ident = $s:literal;)*) => {$(
-        static $id: LeanLazy<Name> = LeanLazy::new(|| mk_name($s));
-    )*};
-}
 macro_rules! strings {
     ($($id:ident = $s:literal;)*) => {$(
         static $id: LeanLazy<LString> = LeanLazy::new(|| LString::new($s));
@@ -1081,11 +1074,6 @@ pub fn choose_nice_trail_stop(trailing: &SubstringRaw) -> PosRaw {
     };
     pos(start.add(&rel))
 }
-/// `<= v4.34` owned C-ABI trampoline for `chooseNiceTrailStop` (spec 036 FR4).
-#[allow(dead_code)]
-pub(crate) fn choose_nice_trail_stop_v434(trailing: SubstringRaw) -> PosRaw {
-    choose_nice_trail_stop(&trailing)
-}
 /// `updateInfo info leadStart trailStop` (private): an original source info's leading text
 /// starting at `leadStart` and its trailing text stopping at `trailStop`; any other info unchanged.
 #[lean_obj::lean_export("_private.Lean.Syntax.0.Lean.Syntax.updateInfo")]
@@ -1434,7 +1422,7 @@ pub mod node_entries {
     pub fn modify_args(stx: Syntax, f: Obj) -> Syntax {
         match stx.view() {
             SyntaxView::Node { info, kind, args } => {
-                let args = Closure::from_obj(f).apply1(args.clone().into_obj());
+                let args = Closure::from_obj(f).into_apply1(args.clone().into_obj());
                 Syntax::node(info.clone(), kind.clone(), LArray::from_obj(args))
             }
             _ => stx,
@@ -1449,7 +1437,7 @@ pub mod node_entries {
                 let mut args = args.clone();
                 let idx = i.to_u64().map_or(usize::MAX, |i| i as usize);
                 if let Some(a) = args.get(idx).cloned() {
-                    let a = Closure::from_obj(f).apply1(a.into_obj());
+                    let a = Closure::from_obj(f).into_apply1(a.into_obj());
                     args = args.set(idx, Syntax::from_obj(a));
                 }
                 Syntax::node(info.clone(), kind.clone(), args)
@@ -1502,8 +1490,8 @@ pub mod traverser_entries {
     fn modify(st: &Obj, caps: Vec<Obj>, f: fn(Traverser, &[Obj]) -> Traverser) -> Obj {
         let c = st.ctor().expect("a MonadState instance");
         let modify_get = Closure::cast_ref(c.field(2)).clone();
-        let g = Closure::from_fn_with(caps, 1, move |caps, a| {
-            let t = f(Traverser::from_obj(a[0].clone()), caps);
+        let g = Closure::from_fn_with(caps, 1, move |caps, mut a| {
+            let t = f(Traverser::from_obj(a[0].take()), caps);
             Obj::new_ctor(0, [Obj::boxed(0), t.into_obj()], 0).finish()
         });
         modify_get.apply2(Obj::boxed(0), g.into_obj())
@@ -1610,7 +1598,7 @@ pub mod syntax_node_entries {
     /// `SyntaxNode.withArgs n fn`: `fn args`.
     #[lean_obj::lean_export("Lean.SyntaxNode.withArgs", erased = [0], red_arg(x1, x2))]
     pub fn with_args(n: Node, f: Obj) -> Obj {
-        Closure::from_obj(f).apply1(parts(&n).2.into_obj())
+        Closure::from_obj(f).into_apply1(parts(&n).2.into_obj())
     }
     /// `SyntaxNode.getNumArgs n`.
     #[lean_obj::lean_export("Lean.SyntaxNode.getNumArgs", boxed)]
@@ -1636,15 +1624,15 @@ pub mod syntax_node_entries {
     #[lean_obj::lean_export("Lean.SyntaxNode.modifyArgs")]
     pub fn syntax_node_modify_args(n: Node, f: Obj) -> Syntax {
         let (info, kind, args) = parts(&n);
-        let args = Closure::from_obj(f).apply1(args.into_obj());
+        let args = Closure::from_obj(f).into_apply1(args.into_obj());
         Syntax::node(info, kind, LArray::from_obj(args))
     }
     /// `Syntax.ifNode stx hyes hno`: `hyes` of a node, `hno ()` otherwise.
     #[lean_obj::lean_export("Lean.Syntax.ifNode", erased = [0], red_arg(x1, x2, x3))]
     pub fn if_node(stx: Syntax, hyes: Obj, hno: Obj) -> Obj {
         match stx.view() {
-            SyntaxView::Node { .. } => Closure::from_obj(hyes).apply1(stx.into_obj()),
-            _ => Closure::from_obj(hno).apply1(Obj::boxed(0)),
+            SyntaxView::Node { .. } => Closure::from_obj(hyes).into_apply1(stx.into_obj()),
+            _ => Closure::from_obj(hno).into_apply1(Obj::boxed(0)),
         }
     }
     /// `Syntax.ifNodeKind stx kind hyes hno`: `hyes` of a node of `kind`, `hno ()` otherwise.
@@ -1652,9 +1640,9 @@ pub mod syntax_node_entries {
     pub fn if_node_kind(stx: Syntax, kind: &Name, hyes: Obj, hno: Obj) -> Obj {
         match stx.view() {
             SyntaxView::Node { kind: k, .. } if k == kind => {
-                Closure::from_obj(hyes).apply1(stx.into_obj())
+                Closure::from_obj(hyes).into_apply1(stx.into_obj())
             }
-            _ => Closure::from_obj(hno).apply1(Obj::boxed(0)),
+            _ => Closure::from_obj(hno).into_apply1(Obj::boxed(0)),
         }
     }
 }
@@ -1724,19 +1712,19 @@ pub mod rewrite_m_entries {
                     match lean_types::Option::<Obj>::cast_ref(&o).get() {
                         Some(s) => d.pure(s.clone()),
                         None => {
-                            let args = LArray::<Syntax>::from_obj(c[4].clone());
+                            let args = LArray::<Syntax>::from_obj(c[4].take());
                             let mapped =
-                                map_m(&d, args, vec![c[0].clone(), c[1].clone()], |c, a| {
+                                map_m(&d, args, vec![c[0].clone(), c[1].take()], |c, a| {
                                     replace_m(Monad::from_obj(c[0].clone()), c[1].clone(), a)
                                 });
                             d.bind_with(
                                 mapped,
-                                vec![d.inst(), c[2].clone(), c[3].clone()],
+                                vec![d.inst(), c[2].take(), c[3].take()],
                                 |c, args| {
                                     Dict::of(&c[0]).pure(
                                         Syntax::node(
-                                            SourceInfo::from_obj(c[1].clone()),
-                                            Name::from_obj(c[2].clone()),
+                                            SourceInfo::from_obj(c[1].take()),
+                                            Name::from_obj(c[2].take()),
                                             LArray::<Syntax>::from_obj(args),
                                         )
                                         .into_obj(),
@@ -1750,7 +1738,7 @@ pub mod rewrite_m_entries {
             _ => d.bind_with(x, vec![d.inst(), stx.into_obj()], |c, o| {
                 let r = match lean_types::Option::<Obj>::cast_ref(&o).get() {
                     Some(s) => s.clone(),
-                    None => c[1].clone(),
+                    None => c[1].take(),
                 };
                 Dict::of(&c[0]).pure(r)
             }),
@@ -1770,14 +1758,14 @@ pub mod rewrite_m_entries {
                 let caps = vec![f, info.clone().into_obj(), kind.clone().into_obj()];
                 d.bind_with(mapped, caps, |c, args| {
                     let node = Syntax::node(
-                        SourceInfo::from_obj(c[1].clone()),
-                        Name::from_obj(c[2].clone()),
+                        SourceInfo::from_obj(c[1].take()),
+                        Name::from_obj(c[2].take()),
                         LArray::<Syntax>::from_obj(args),
                     );
-                    Closure::cast_ref(&c[0]).apply1(node.into_obj())
+                    Closure::from_obj(c[0].take()).into_apply1(node.into_obj())
                 })
             }
-            _ => Closure::cast_ref(&f).apply1(stx.into_obj()),
+            _ => Closure::from_obj(f).into_apply1(stx.into_obj()),
         }
     }
 }

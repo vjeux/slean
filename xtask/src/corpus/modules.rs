@@ -1,18 +1,17 @@
 //! spec 040 FR94: every module of a package's builds, classed by what each side's own log and
 //! output files say of it. Lake prints a line for a module it built but none for one it restored
-//! from its artifact cache, and a package pack (the CDN's, or one an earlier slean's Lake merged) holds
+//! from its artifact cache, and a package pack (the CDN's) holds
 //! many modules, so the files, and what the packs hold, count beside the log; a module none of them
 //! names was not built, whatever the exit status says.
 
 use super::compare::{DELETED, NormalizedLog, Side, block_head, lean_result};
 use serde::{Deserialize, Serialize};
 use slean_base::modname;
-use slean_pack::local_pack::PACKAGE_PACK_SUFFIX;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-/// The modules held by each package pack a build wrote (`<Pkg>.package.slean`, the CDN's
-/// `cdn.package.slean`), by the pack's content hash: the CDN's one pack is linked into every
+/// The modules held by each package pack of a build (the CDN's `cdn.package.slean`), by the pack's
+/// content hash: the CDN's one pack is linked into every
 /// package it serves. A pack that could not be read is left out.
 pub type Packs = BTreeMap<String, Vec<String>>;
 
@@ -23,8 +22,8 @@ pub fn read_packs(tree: &Path, outputs: &BTreeMap<String, String>) -> Packs {
         if packs.contains_key(&outputs[f]) {
             continue;
         }
-        let names = slean_pack::adapter::open_mapped(&tree.join(f))
-            .and_then(|p| slean_pack::adapter::module_names(&p).ok());
+        let names = slean_pack::install::open(&tree.join(f)).ok();
+        let names = names.and_then(|p| slean_pack::adapter::module_names(&p).ok());
         match names {
             Some(n) => {
                 packs.insert(outputs[f].clone(), n);
@@ -34,6 +33,10 @@ pub fn read_packs(tree: &Path, outputs: &BTreeMap<String, String>) -> Packs {
     }
     packs
 }
+
+/// How the name of a pack of several modules ends: the CDN's, and in old reports those that slean's
+/// releases before v1.10 merged a package's modules into.
+const PACKAGE_PACK_SUFFIX: &str = ".package.slean";
 
 /// The packs of several modules among a build's outputs: package packs, and the hidden files
 /// slean's releases before v1.6 installed from the CDN (`.store.slean`), in old reports.
@@ -490,16 +493,16 @@ mod tests {
             .unwrap();
         let part = slean_olean::image::Part::from_vec(format!("{key}.olean").into(), bytes.clone());
         let image = slean_olean::image::Image::from_parts(vec![part.unwrap()]).unwrap();
-        let hashes = slean_pack::records::part_hashes_record(&[(".olean".to_string(), bytes)]);
+        let hashes =
+            slean_pack::records::part_hashes_record(&[(slean_base::part::Part::Olean, bytes)]);
         let hashes = slean_pack::adapter::part_hashes_section(hashes);
         slean_pack::adapter::module_pack(key, &image, None, vec![hashes]).unwrap()
     }
 
-    /// spec 040 FR94 (spec 017 DEC-13): a merge puts a package's packs into one and
-    /// deletes them, so a module restored without a job line is known by what the merged pack
-    /// holds; one the pack lacks was not built.
+    /// spec 040 FR94: a module without a job line is known by its own pack, or by the package's pack that
+    /// holds it; one that neither has was not built.
     #[test]
-    fn modules_merged_into_a_package_pack_are_built() {
+    fn modules_of_a_package_pack_are_built() {
         let root = std::env::temp_dir().join(format!("slean-corpus-packs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let lib = root.join(LIB);
@@ -525,11 +528,10 @@ mod tests {
         }
         r.log = normalize_log(&r_log, &[]);
         let mut s = run(0, &s_log, &[], &[]);
-        // As `lean` writes them, a pack a module; then merged.
+        // As `lean` writes them, a pack a module; then as the CDN has them.
         for merged in [false, true] {
             if merged {
-                let none = slean_pack::lake_traces::Records::new();
-                slean_pack::local_pack::compact_package(&lib, "p", &[], &none).unwrap();
+                crate::pack_package::gather(&root.join(".lake/build"), "p").unwrap();
             }
             s.outputs = compare::outputs(&base, &root, &[]).unwrap();
             let packs: Vec<&String> = package_packs(&s.outputs).collect();
@@ -542,7 +544,7 @@ mod tests {
         }
 
         // An unreadable pack: its modules are unknown, and no match.
-        std::fs::write(lib.join("p.package.slean"), b"not a pack").unwrap();
+        std::fs::write(lib.join("cdn.package.slean"), b"not a pack").unwrap();
         s.packs = Some(read_packs(&root, &s.outputs));
         assert_eq!(modules(&r, &s).counts(), "10/0/0 (61 unknown)");
         let (v, p) = lean_results(&r, &s);

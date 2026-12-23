@@ -11,7 +11,7 @@ use lean_types::lean::expr::Expr;
 use lean_types::monad::{ComputedFieldsM, CoreM, MetaM};
 use lean_types::{ListApi, OptionApi};
 
-static_names! {
+names! {
     UNSAFE_CAST = "unsafeCast";
 }
 
@@ -150,7 +150,7 @@ pub fn get_computed_field_value(
     throw_error(m, msg)
 }
 
-static_names! {
+names! {
     IMPL = "_impl";
 
 }
@@ -230,7 +230,7 @@ pub fn mk_impl_type(m: &mut ComputedFieldsM<'_>) -> R<Name> {
     Ok(name)
 }
 
-static_names! {
+names! {
     OVERRIDE_SUFFIX = "_override";
 }
 
@@ -385,7 +385,7 @@ pub fn override_constructors(m: &mut ComputedFieldsM<'_>) -> R<()> {
     Ok(())
 }
 
-static_names! {
+names! {
     A_NAME = "a";
     M_NAME = "m";
 }
@@ -555,7 +555,7 @@ pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
     Ok(())
 }
 
-static_names! {
+names! {
     X_NAME = "x";
 }
 

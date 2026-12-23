@@ -8,7 +8,7 @@ use lean_obj::{Obj, Shared, Value as _};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
 
-crate::static_name! {
+names! {
     MONO_TYPE_EXT = "Lean.Compiler.LCNF.monoTypeExt";
 }
 

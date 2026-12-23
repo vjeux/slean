@@ -21,7 +21,6 @@ use crate::tactic_do::util::{
     app_c1, app3_q, arg, beta_rev, binder_ident_ident, instantiate1, is_of_kind, matches_null,
     meta, mk_synthetic_opaque, mvar_id_bang, with_local_decl_d,
 };
-use crate::tactic_do_name;
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{Hyp, HypApi, MGoal, MGoalApi};
@@ -29,17 +28,17 @@ use lean_types::lean::expr::{Expr, ExprApi, ExprView};
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    SPRED_IMP = "Std.Do.SPred.imp",
-    INTRO_INTRO = "Std.Do.SPred.Tactic.Intro.intro",
-    LIST_CONS = "List.cons",
-    SPRED_ENTAILS_CONS_INTRO = "Std.Do.SPred.entails_cons_intro",
-    S = "s",
-    KIND_MINTRO = "Lean.Parser.Tactic.mintro",
-    KIND_MINTRO_PAT = "Lean.Parser.Tactic.mintroPat_",
-    KIND_MCASES_PAT = "Lean.Parser.Tactic.mcasesPat_",
-    KIND_MINTRO_PAT_FORALL = "Lean.Parser.Tactic.mintroPat∀_",
-    KIND_BINDER_IDENT = "Lean.binderIdent",
+names! {
+    SPRED_IMP = "Std.Do.SPred.imp";
+    INTRO_INTRO = "Std.Do.SPred.Tactic.Intro.intro";
+    LIST_CONS = "List.cons";
+    SPRED_ENTAILS_CONS_INTRO = "Std.Do.SPred.entails_cons_intro";
+    S = "s";
+    KIND_MINTRO = "Lean.Parser.Tactic.mintro";
+    KIND_MINTRO_PAT = "Lean.Parser.Tactic.mintroPat_";
+    KIND_MCASES_PAT = "Lean.Parser.Tactic.mcasesPat_";
+    KIND_MINTRO_PAT_FORALL = "Lean.Parser.Tactic.«mintroPat∀_»";
+    KIND_BINDER_IDENT = "Lean.binderIdent";
 }
 
 /// The continuation the proof-mode tactics pass: the proof of the new goal.

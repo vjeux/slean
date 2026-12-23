@@ -75,10 +75,7 @@ pub fn collect_available_imports_from_lake() -> Result<LOption<LArray<Name>>, Io
     );
     let lake_proc = lean_types::externs::init::system::io::spawn(spawn_args)?;
     let out = slean_init::system::init::system::io::handle_read_to_end(lake_proc.stdout())?;
-    let stdout = LString::new(
-        out.as_str()
-            .trim_matches(|c| matches!(c, ' ' | '\t' | '\r' | '\n')),
-    );
+    let stdout = LString::new(slean_base::chars::trim_ascii(out.as_str()));
     let exit_code = lean_types::externs::init::system::io::child_wait(&cfg, &lake_proc)?;
     match exit_code {
         0 => {
@@ -133,7 +130,7 @@ pub fn add_completion_item_data(
     let to_json = crate::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_RESOLVABLE_COMPLETION_ITEM_DATA
         .get()
         .clone();
-    let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(data.into_obj()));
+    let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).into_apply1(data.into_obj()));
     let items: Vec<CompletionItem> = completion_list
         .items()
         .iter()
@@ -381,7 +378,7 @@ pub fn compute_partial_import_completions(
             })
             .filter(|n| !matches!(n.view(), lean_types::init::prelude::NameView::Anonymous))
             .collect();
-    support::qsort(&mut completions, &mut |a, b| {
+    slean_base::sort::qsort(&mut completions, |a, b| {
         crate::data::data::name::quick_lt(a, b)
     });
     LArray::from_vec(completions)

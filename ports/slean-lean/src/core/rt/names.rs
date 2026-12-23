@@ -4,18 +4,7 @@
 
 use super::views::*;
 
-pub use crate::data::names::{Part, name, name_dotted, name_fresh, name_parts};
-
-/// `static_name!(NAME = "a.b.c")`: a [`lean_obj::LeanLazy`] name (components split at dots).
-#[macro_export]
-macro_rules! static_name {
-    ($($id:ident = $s:literal;)*) => {$(
-        pub static $id: lean_obj::LeanLazy<$crate::core::rt::views::Name> = lean_obj::LeanLazy::new(|| {
-            let parts: Vec<&str> = $s.split('.').collect();
-            $crate::core::rt::names::name(&parts)
-        });
-    )*};
-}
+pub use crate::data::names::{Component, name, name_fresh, name_parts};
 
 /// The name of a hygienic `initFn` (a `builtin_initialize` block's, or an option's):
 /// `_private.<module>.0.<name>._@.<module>.<ctx>._hygCtx._hyg.<hyg>`, multi-threaded, as the

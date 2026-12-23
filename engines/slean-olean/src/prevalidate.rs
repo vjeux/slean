@@ -19,6 +19,7 @@
 //! walk ends, a module missing included, so do they ([`end`]): what the import leaves of its files is
 //! the program's to change (spec 003 FR17).
 
+use slean_base::part::Part;
 use slean_base::sync::{Condvar, Mutex, OnceLock};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -62,17 +63,16 @@ pub fn imported_chains(olean: &str) -> Vec<Vec<String>> {
         let Some(o) = search.find_olean(&m) else {
             continue;
         };
-        let mut parts = vec![text(&o)];
-        for ext in ["server", "private"] {
-            let p = crate::image::add_extension(&o, ext);
-            if p.is_file() {
-                parts.push(text(&p));
-            }
-        }
-        chains.push(parts);
-        let ir: Vec<String> = ["ir.sig", "ir"]
-            .iter()
-            .map(|x| o.with_extension(x))
+        let data = Part::DATA.map(|p| p.beside(&o));
+        chains.push(
+            data.iter()
+                .filter(|p| p.is_file())
+                .map(|p| text(p))
+                .collect(),
+        );
+        let ir: Vec<String> = Part::CODE
+            .map(|p| p.beside(&o))
+            .into_iter()
             .take_while(|p| p.is_file())
             .map(|p| text(&p))
             .collect();
@@ -110,14 +110,14 @@ struct State {
     /// depth first, so the modules it discovered last are the ones it reads next.
     jobs: Vec<Vec<String>>,
     /// The first file of every chain queued in this process.
-    seen: rustc_hash::FxHashSet<String>,
+    seen: slean_base::hash::table::FxHashSet<String>,
     /// Each file of a chain still queued: its chain's first file.
-    queued: rustc_hash::FxHashMap<String, String>,
+    queued: slean_base::hash::table::FxHashMap<String, String>,
     /// The first files of the queued chains the import walk took itself ([`before_walk`]), which
     /// the workers skip.
-    taken: rustc_hash::FxHashSet<String>,
+    taken: slean_base::hash::table::FxHashSet<String>,
     /// The files of the chains the workers are validating.
-    running: rustc_hash::FxHashSet<String>,
+    running: slean_base::hash::table::FxHashSet<String>,
     /// How many walks ended ([`end`]): what a worker found for an earlier one is not queued.
     ended: u64,
     /// The live workers: one started by the first submit, more as the walk comes to chains none
@@ -189,7 +189,7 @@ fn work() {
         let _done = Done(q, &chain);
         // The modules its module imports queued first, for the other workers to take while this
         // one validates it.
-        if chain[0].ends_with(".olean") {
+        if Part::Olean.is(chain[0].as_ref()) {
             enqueue(imported_chains(&chain[0]), Some(ended));
         }
         if let Some(f) = VALIDATOR.get() {
@@ -229,7 +229,7 @@ pub fn before_walk(path: &str) -> bool {
         }
         drop(s);
         // The workers still get the modules its module imports, as when one of them takes it.
-        if first.ends_with(".olean") {
+        if Part::Olean.is(first.as_ref()) {
             enqueue(imported_chains(&first), None);
         }
     }

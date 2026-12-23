@@ -215,7 +215,7 @@ pub fn handle_overlapping_semantic_tokens(tokens: LArray<Tok>) -> LArray<Tok> {
 /// line and start, length, type, no modifiers).
 pub fn compute_delta_lsp_semantic_tokens(tokens: LArray<Tok>) -> SemanticTokens {
     let mut toks: Vec<Tok> = tokens.iter().cloned().collect();
-    support::qsort(&mut toks, &mut |a: &Tok, b: &Tok| {
+    slean_base::sort::qsort(&mut toks, |a: &Tok, b: &Tok| {
         lt_pos(a.pos(), b.pos())
             || (cmp_pos(a.pos(), b.pos()) == Ordering::Equal && le_pos(a.tail_pos(), b.tail_pos()))
     });
@@ -446,9 +446,7 @@ pub fn collect_syntax_based_semantic_tokens(
     let SyntaxView::Atom { val, .. } = stx.view() else {
         return tokens;
     };
-    let id_first = |c: Option<char>| {
-        c.is_some_and(|c| slean_init::core_data::init::meta::defs::is_id_first(c))
-    };
+    let id_first = |c: Option<char>| c.is_some_and(slean_base::chars::is_id_first);
     let is_regular_keyword = id_first(val.as_str().chars().next());
     let is_hash_keyword = id_first(
         val.as_str()
@@ -863,7 +861,7 @@ pub mod lean_consts {
         let v1666_x_4 = s("Lean");
         f_l_lean_name_mkstr4(v1666_x_4.clone(), v1666_x_3.clone(), v1666_x_2.clone(), v1666_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7", module = "Lean.Server.FileWorker.SemanticHighlighting")] pub c_lean_server_fileworker_instimpl_lean_server_fileworker_semantichighlighting_607881837_hygctx_hyg_7 "Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Server.FileWorker.SemanticTokensState")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7", module = "Lean.Server.FileWorker.SemanticHighlighting")] pub c_lean_server_fileworker_instimpl_lean_server_fileworker_semantichighlighting_607881837_hygctx_hyg_7 "Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7" = { lean_obj::Value::into_obj(lean_name!("Lean.Server.FileWorker.SemanticTokensState")) } }
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

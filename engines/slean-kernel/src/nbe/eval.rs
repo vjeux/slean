@@ -40,12 +40,23 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.eval_node(e, &n, env, sub)
     }
 
+    /// The value of the bound variable `i`, which the term being evaluated reads. [`Tag::Unread`] stands where the
+    /// checker said that no term reads the variable: a term that does is refused, whatever it was going to be.
+    #[inline(always)]
+    fn read(&self, env: EnvId, i: u32) -> R<V> {
+        let v = self.env_get(env, i)?;
+        if v == self.w.unread {
+            return Self::no_term();
+        }
+        Ok(v)
+    }
+
     /// [`Vk::eval`] of term `e`, whose node `n` the caller has read.
     #[inline(always)]
     #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     pub(super) fn eval_node(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
         if n.kind() == ExprKind::BVar {
-            return self.env_get(env, n.raw_a());
+            return self.read(env, n.raw_a());
         }
         let env = if n.is_closed() { EnvId::EMPTY } else { env };
         stat!(self.evals);
@@ -122,7 +133,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     #[allow(clippy::indexing_slicing)] // at most `SPINE` arguments, counted by the walk
     fn eval_miss(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
         Ok(match n.shape() {
-            Shape::BVar(i) => self.env_get(env, i)?,
+            Shape::BVar(i) => self.read(env, i)?,
             Shape::Sort(l) => {
                 let l = self.subst_level(sub, l);
                 self.mk_sort(l)
@@ -182,7 +193,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Shape::NatSmall(v) => self.mk_nat_small(v),
             Shape::NatBig(id) => {
                 let v = self.st.nat(id).clone();
-                self.mk_nat(&v)
+                self.mk_nat(v)
             }
             Shape::Str(s) => {
                 // A string of a theorem value decoded into the overlay is already there.

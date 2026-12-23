@@ -14,7 +14,8 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Instant;
 
-use crate::soundness_corpus::{Rng, ToolchainBins, resolve_pair};
+use crate::soundness_corpus::{ToolchainBins, resolve_pair};
+use slean_base::random::Random;
 
 /// Shared cross-module helper library imported by generated cases to exercise cross-module
 /// inlining, cross-module `DeclFacts`, `FileEnv`, and calling-convention boundaries.
@@ -99,7 +100,7 @@ const INT_CONSTS: &[&str] = &[
 
 /// Family 0: Big `Nat` + `facts.rs` range analysis + tail-loop guards + `Fin`/`BitVec`/subtypes +
 /// custom `LT`/`LE`/`OfNat` instances + `native_decide`.
-fn gen_nat_facts_case(rng: &mut Rng, idx: usize) -> String {
+fn gen_nat_facts_case(rng: &mut Random, idx: usize) -> String {
     let a0 = *rng.pick(NAT_CONSTS);
     let b0 = *rng.pick(NAT_CONSTS);
     let c0 = *rng.pick(NAT_CONSTS);
@@ -107,11 +108,11 @@ fn gen_nat_facts_case(rng: &mut Rng, idx: usize) -> String {
     let div_const = *rng.pick(&["0", "1", "2", "3", "7", "64", "(1 <<< 62)", "(1 <<< 65)"]);
     let mod_const = *rng.pick(&["0", "1", "2", "13", "256", "(1 <<< 62)", "(1 <<< 65)"]);
     let sub_hi = *rng.pick(&["10", "127", "255", "1000", "((1 <<< 63) - 1)"]);
-    let iters = 32 + rng.range(120);
-    let fin_n = 17 + rng.range(200);
-    let fin_v = rng.range(fin_n);
-    let custom_bound = 5 + rng.range(20);
-    let custom_val = custom_bound + 30 + rng.range(200);
+    let iters = 32 + rng.below(120);
+    let fin_n = 17 + rng.below(200);
+    let fin_v = rng.below(fin_n);
+    let custom_bound = 5 + rng.below(20);
+    let custom_val = custom_bound + 30 + rng.below(200);
     let ops = [
         "Nat.add", "Nat.sub", "Nat.div", "Nat.mod", "Nat.land", "Nat.lor", "Nat.xor", "Nat.gcd",
     ];
@@ -182,21 +183,21 @@ def main : IO Unit := IO.println runCase
 }
 
 /// Family 1: Signed `Int`, `UInt8/16/32/64/USize`, and `Float` arithmetic + LICM in loops.
-fn gen_int_uint_float_case(rng: &mut Rng, idx: usize) -> String {
+fn gen_int_uint_float_case(rng: &mut Random, idx: usize) -> String {
     let i1 = *rng.pick(INT_CONSTS);
     let i2 = *rng.pick(INT_CONSTS);
     let i3 = *rng.pick(INT_CONSTS);
-    let u8a = rng.range(256);
+    let u8a = rng.below(256);
     let u8b = *rng.pick(&[0usize, 1, 7, 8, 9, 128, 255]);
-    let u16a = rng.range(65536);
+    let u16a = rng.below(65536);
     let u16b = *rng.pick(&[0usize, 1, 15, 16, 17, 32768, 65535]);
-    let u32a = rng.next_u64() as u32;
+    let u32a = rng.bits() as u32;
     let u32b = *rng.pick(&[0u32, 1, 31, 32, 33, 0x8000_0000, u32::MAX]);
-    let u64a = rng.next_u64();
+    let u64a = rng.bits();
     let u64b = *rng.pick(&[0u64, 1, 63, 64, 65, 1u64 << 63, u64::MAX]);
-    let mant = 1 + rng.range(10000);
-    let exp = 1 + rng.range(5);
-    let iters = 40 + rng.range(100);
+    let mant = 1 + rng.below(10000);
+    let exp = 1 + rng.below(5);
+    let iters = 40 + rng.below(100);
 
     format!(
         r#"import IrFuzzHelper
@@ -254,13 +255,13 @@ def main : IO Unit := IO.println runCase
 
 /// Family 2: `Array`, `ByteArray`, `String` (UTF-8), nested structs, & monomorphic flat
 /// `Array Struct` (`opt/flat_layout` Parts 3A & 3B, COW aliasing, OOB defaults).
-fn gen_array_flat_string_case(rng: &mut Rng, idx: usize) -> String {
-    let n = 8 + rng.range(24);
-    let swap_i = rng.range(n);
-    let swap_j = rng.range(n);
-    let oob_idx = n + 3 + rng.range(10);
-    let set_idx = rng.range(n);
-    let keep_shared = rng.coin();
+fn gen_array_flat_string_case(rng: &mut Random, idx: usize) -> String {
+    let n = 8 + rng.below(24);
+    let swap_i = rng.below(n);
+    let swap_j = rng.below(n);
+    let oob_idx = n + 3 + rng.below(10);
+    let set_idx = rng.below(n);
+    let keep_shared = rng.chance(1, 2);
     let utf8 = *rng.pick(&[
         "hello-world",
         "café-naïve-résumé",
@@ -339,12 +340,12 @@ def main : IO Unit := IO.println runCase
 
 /// Family 3: FBIP RC reuse, aliasing, shared vs exclusive inductive trees, `Box`/`Unbox` scalar
 /// reuse, stack allocation (`jit/escape` + `jit/stack_alloc`), and deep call chains (`opt/rc_opt`).
-fn gen_rc_reuse_chain_case(rng: &mut Rng, idx: usize) -> String {
-    let depth = 3 + rng.range(3);
-    let chain_len = 6 + rng.range(16); // spans both <= 8 and > 16!
-    let keep_parent = rng.coin();
-    let keep_child = rng.coin();
-    let seed_val = 10 + rng.range(900);
+fn gen_rc_reuse_chain_case(rng: &mut Random, idx: usize) -> String {
+    let depth = 3 + rng.below(3);
+    let chain_len = 6 + rng.below(16); // spans both <= 8 and > 16!
+    let keep_parent = rng.chance(1, 2);
+    let keep_child = rng.chance(1, 2);
+    let seed_val = 10 + rng.below(900);
 
     let mut chain = String::new();
     chain.push_str("mutual\n");
@@ -446,12 +447,12 @@ def main : IO Unit := do
 
 /// Family 4: Higher-order closures, partial applications (`pap`/`ap`), `Array.foldl` & `forIn`,
 /// multi-value constructor returns (`conv/mv`), and loop-state unpacking (`opt/cross_inline`).
-fn gen_closures_mv_case(rng: &mut Rng, idx: usize) -> String {
-    let n = 15 + rng.range(40);
-    let k1 = 1 + rng.range(50);
-    let k2 = 1 + rng.range(50);
-    let init_a = rng.range(100);
-    let init_b = rng.range(100);
+fn gen_closures_mv_case(rng: &mut Random, idx: usize) -> String {
+    let n = 15 + rng.below(40);
+    let k1 = 1 + rng.below(50);
+    let k2 = 1 + rng.below(50);
+    let init_a = rng.below(100);
+    let init_b = rng.below(100);
 
     format!(
         r#"import IrFuzzHelper
@@ -504,8 +505,8 @@ def main : IO Unit := IO.println runCase
 /// Family 5: an `Array` of a scalar structure nested in 1 to 14 pairs, each made by its own
 /// function (too big to inline), read through the whole nest and updated while the nest is kept:
 /// every function naming the array has to agree on its layout (spec 015 FR68).
-fn gen_nested_flat_case(rng: &mut Rng, idx: usize) -> String {
-    let depth = 1 + rng.range(14);
+fn gen_nested_flat_case(rng: &mut Random, idx: usize) -> String {
+    let depth = 1 + rng.below(14);
     let (fields, mk, sum) = *rng.pick(&[
         ("  x : Float\n  y : Float", "⟨i.toFloat, 0.5⟩", "v.x + v.y"),
         ("  x : Float", "⟨i.toFloat * 0.25⟩", "v.x"),
@@ -520,7 +521,7 @@ fn gen_nested_flat_case(rng: &mut Rng, idx: usize) -> String {
             "v.x + v.k.toFloat + (if v.b then 1.0 else 0.0)",
         ),
     ]);
-    let left = rng.coin();
+    let left = rng.chance(1, 2);
     let ty = |n: usize| {
         (0..n).fold("Array V".to_string(), |t, _| {
             if left {
@@ -538,8 +539,8 @@ fn gen_nested_flat_case(rng: &mut Rng, idx: usize) -> String {
         }
     };
     let proj = if left { ".1" } else { ".2" }.repeat(depth);
-    let size = 2 + rng.range(9);
-    let at = rng.range(size);
+    let size = 2 + rng.below(9);
+    let at = rng.below(size);
     let mut s = format!(
         "structure V where\n{fields}\n  deriving Inhabited\n\n\
          def val (v : V) : Float := {sum}\n\n\
@@ -581,11 +582,11 @@ fn gen_nested_flat_case(rng: &mut Rng, idx: usize) -> String {
 /// Family 6: small loops that call nothing, which the AOT compiler runs inside their callers (spec
 /// 046 FR15): over an array and a string the caller keeps and updates afterwards, one after the
 /// other and one inside the other, with bounds at the edge of the small numbers.
-fn gen_inlined_loop_case(rng: &mut Rng, idx: usize) -> String {
-    let n = 3 + rng.range(12);
-    let needle = rng.range(n + 2);
-    let at = rng.range(n);
-    let from = rng.range(4);
+fn gen_inlined_loop_case(rng: &mut Random, idx: usize) -> String {
+    let n = 3 + rng.below(12);
+    let needle = rng.below(n + 2);
+    let at = rng.below(n);
+    let from = rng.below(4);
     let edge = *rng.pick(&[
         "4611686018427387903",
         "9223372036854775806",
@@ -594,7 +595,7 @@ fn gen_inlined_loop_case(rng: &mut Rng, idx: usize) -> String {
         "18446744073709551615",
         "36893488147419103232",
     ]);
-    let below = 1 + rng.range(5);
+    let below = 1 + rng.below(5);
     let text = *rng.pick(&["hello", "αβγδ", "a", "", "rust🚀lean"]);
     format!(
         r#"
@@ -636,11 +637,11 @@ def main (args : List String) : IO Unit := do
 /// Family 7: a tail-recursive loop over a structure it reads only some fields of, building another
 /// constructor of as many fields, and passing the whole structure on (a loop's state unpacked into
 /// the fields it reads lost the others). Every field is checked at the end.
-fn gen_partly_read_state_case(rng: &mut Rng, idx: usize) -> String {
-    let n = 2 + rng.range(7);
-    let read = 1 + rng.range(n);
+fn gen_partly_read_state_case(rng: &mut Random, idx: usize) -> String {
+    let n = 2 + rng.below(7);
+    let read = 1 + rng.below(n);
     let ty = |i: usize| ["Nat", "UInt64", "String", "Nat × Nat"][i % 4];
-    let first = rng.range(4);
+    let first = rng.below(4);
     let value = |i: usize| match (first + i) % 4 {
         0 => format!("(k * {} + {i})", 3 + i),
         1 => format!("(k.toUInt64 * {} + {i})", 5 + i),
@@ -669,13 +670,13 @@ fn gen_partly_read_state_case(rng: &mut Rng, idx: usize) -> String {
             .map(|s| format!(" ({s})"))
             .collect::<String>()
     );
-    let update = if rng.coin() {
+    let update = if rng.chance(1, 2) {
         "p".to_string()
     } else {
         format!("{{ p with f0 := {} }}", made[0].replace("k ", "(k + n) "))
     };
     let update = update.replace("k.toUInt64", "(k + n).toUInt64");
-    let steps = 1 + rng.range(6);
+    let steps = 1 + rng.below(6);
     let show: Vec<String> = (0..n)
         .map(|i| match (first + i) % 4 {
             3 => format!("{{p.f{i}.1}},{{p.f{i}.2}}"),
@@ -713,7 +714,7 @@ fn gen_partly_read_state_case(rng: &mut Rng, idx: usize) -> String {
 
 /// Family 8: a loop whose state's type a flag picks, so that one branch unboxes or projects what
 /// the other holds as another type.
-fn gen_flag_typed_state_case(rng: &mut Rng, idx: usize) -> String {
+fn gen_flag_typed_state_case(rng: &mut Random, idx: usize) -> String {
     let (ty, one, step, done) = *rng.pick(&[
         ("UInt64", "(7 + k.toUInt64)", "x * 3 + 1", "toString x"),
         ("UInt8", "(200 + k.toUInt8)", "x * 5 + 1", "toString x"),
@@ -728,7 +729,7 @@ fn gen_flag_typed_state_case(rng: &mut Rng, idx: usize) -> String {
         ("Option Nat", "(some k)", "toString x"),
         ("List Nat", "[k, n0]", "toString x"),
     ]);
-    let steps = rng.range(5);
+    let steps = rng.below(5);
     format!(
         "def Ty : Bool → Type\n  | true => {ty}\n  | false => {other}\n\n\
          @[noinline] def go (f : Bool) (x : Ty f) (n : Nat) : String :=\n\
@@ -748,14 +749,14 @@ fn gen_flag_typed_state_case(rng: &mut Rng, idx: usize) -> String {
 
 /// Family 9: a loop that calls, on a branch it does not take, a function that would abort or run for
 /// ever with the arguments it has: evaluated early, it does.
-fn gen_guarded_call_case(rng: &mut Rng, idx: usize) -> String {
+fn gen_guarded_call_case(rng: &mut Random, idx: usize) -> String {
     let (def, bad) = *rng.pick(&[
         ("2 ^ b.toNat % 3 == 0", "8589934592"),
         ("(1 <<< b.toNat) % 5 == 0", "8589934592"),
         ("spin b 1 % 2 == 0", "4611686018427387904"),
         ("(List.range b.toNat).length % 2 == 0", "1099511627776"),
     ]);
-    let steps = rng.range(7);
+    let steps = rng.below(7);
     let branches: String = (1..=10)
         .map(|b| {
             format!(
@@ -784,10 +785,10 @@ fn gen_guarded_call_case(rng: &mut Rng, idx: usize) -> String {
 /// Family 10: self tail calls that swap, repeat or mix their parameters, the loop run twice in one
 /// caller, in one branch only and inside another loop, and a loop that returns one of its own
 /// objects: the jump back has to read every argument before it writes any.
-fn gen_parameter_shuffle_case(rng: &mut Rng, idx: usize) -> String {
+fn gen_parameter_shuffle_case(rng: &mut Random, idx: usize) -> String {
     let ty = *rng.pick(&["UInt64", "UInt32", "UInt8", "Nat"]);
     let m = if ty == "Nat" { " % 1000003" } else { "" };
-    let arg = |rng: &mut Rng| {
+    let arg = |rng: &mut Random| {
         let e = *rng.pick(&["b", "a", "c", "a + b", "b * 3 + c", "c + 1", "a ^^^ b"]);
         if m.is_empty() || e.len() == 1 {
             format!("({e})")
@@ -797,9 +798,9 @@ fn gen_parameter_shuffle_case(rng: &mut Rng, idx: usize) -> String {
     };
     let (x, y, z) = (arg(rng), arg(rng), arg(rng));
     let (u, v, w) = (arg(rng), arg(rng), arg(rng));
-    let odd = 2 + rng.range(4);
-    let swap = if rng.coin() { "q p" } else { "q q" };
-    let steps = 1 + rng.range(20);
+    let odd = 2 + rng.below(4);
+    let swap = if rng.chance(1, 2) { "q p" } else { "q q" };
+    let steps = 1 + rng.below(20);
     format!(
         "@[noinline] def mix (n : Nat) (a b c : {ty}) : {ty} :=\n\
          \x20 match n with\n  | 0 => a * 31 + b * 7 + c\n\
@@ -821,7 +822,7 @@ fn gen_parameter_shuffle_case(rng: &mut Rng, idx: usize) -> String {
 /// Family 11: functions that call one another in a circle and hand on, by borrowing, a small
 /// structure each turn makes and the next one reads: once one is inlined into the other the circle
 /// is a loop, whose every turn may build its structure where the last turn's still is.
-fn gen_borrowed_circle_case(rng: &mut Rng, idx: usize) -> String {
+fn gen_borrowed_circle_case(rng: &mut Random, idx: usize) -> String {
     // A field's type, its value on turn `n` with the flag `k`, and its number.
     let fields = [
         ("Bool", "(n % 3 == 0)", "(if x.V then 11 else 7)"),
@@ -839,9 +840,9 @@ fn gen_borrowed_circle_case(rng: &mut Rng, idx: usize) -> String {
     ];
     // The fields are of types the structure takes as parameters, so each is an object, boxed when
     // it is small; half the time all are small, and nothing is left to release.
-    let count = 2 + rng.range(3);
-    let kinds = if rng.coin() { 3 } else { fields.len() };
-    let chosen: Vec<_> = (0..count).map(|_| fields[rng.range(kinds)]).collect();
+    let count = 2 + rng.below(3);
+    let kinds = if rng.chance(1, 2) { 3 } else { fields.len() };
+    let chosen: Vec<_> = (0..count).map(|_| fields[rng.below(kinds)]).collect();
     let letters: String = (0..count).map(|i| format!(" (t{i} : Type)")).collect();
     let decls: String = (0..count).map(|i| format!("  v{i} : t{i}\n")).collect();
     let types: String = chosen.iter().map(|f| format!(" ({})", f.0)).collect();
@@ -850,9 +851,9 @@ fn gen_borrowed_circle_case(rng: &mut Rng, idx: usize) -> String {
         .map(|i| format!("{} * {}", chosen[i].2.replace('V', &format!("v{i}")), i + 3))
         .collect();
     // One, two or three functions in the circle, the structure handed on as it is or made in each.
-    let circle = 1 + rng.range(3);
-    let borrow = if rng.range(4) == 0 { "" } else { "@& " };
-    let acc = if rng.range(4) == 0 { "Nat" } else { "UInt64" };
+    let circle = 1 + rng.below(3);
+    let borrow = if rng.below(4) == 0 { "" } else { "@& " };
+    let acc = if rng.below(4) == 0 { "Nat" } else { "UInt64" };
     let of = |e: &str| {
         if acc == "Nat" {
             format!("(({e}).toNat % 1000003)")
@@ -874,14 +875,14 @@ fn gen_borrowed_circle_case(rng: &mut Rng, idx: usize) -> String {
             ("", "n")
         };
         // One that only hands on what it is given is small enough to be inlined.
-        if c > 0 && rng.range(3) > 0 {
+        if c > 0 && rng.below(3) > 0 {
             s += &format!(
                 "partial def c{c} (n : UInt64) (k : Bool) (x : {borrow}R) (acc : {acc}) : {acc} :=\n\
                  \x20 c{next} {step} k x acc\n"
             );
             continue;
         }
-        let makes = c == 0 || rng.range(3) == 0;
+        let makes = c == 0 || rng.below(3) == 0;
         let body = if makes {
             format!(
                 "    let y : R := ⟨{}⟩\n    c{next} {step} (!k) y (acc * 7 + {} * 5 + {})\n",
@@ -897,7 +898,7 @@ fn gen_borrowed_circle_case(rng: &mut Rng, idx: usize) -> String {
              \x20 if n == 0 then acc\n  else\n{body}"
         );
     }
-    let turns = 1 + rng.range(9);
+    let turns = 1 + rng.below(9);
     s + &format!(
         "end\n\n\
          def main (args : List String) : IO Unit := do\n\
@@ -980,7 +981,7 @@ fn foreign_makers() -> String {
 /// Family 12: an array another module made, taken directly or out of what that module returned, and
 /// read by a function that also reads arrays made here, with a default made here: the layout of
 /// such an array is Lean's, whatever this module's own have.
-fn gen_foreign_value_case(rng: &mut Rng, idx: usize) -> String {
+fn gen_foreign_value_case(rng: &mut Random, idx: usize) -> String {
     let (t, _, value, read) = *rng.pick(&FOREIGN);
     let taken = *rng.pick(&[
         "(arrT K)",
@@ -992,11 +993,11 @@ fn gen_foreign_value_case(rng: &mut Rng, idx: usize) -> String {
     ]);
     let taken = taken.replace('T', t);
     let of = |k: &str| taken.replace('K', k);
-    let own = rng.range(3) > 0;
-    let len = 2 + rng.range(5);
-    let (d, w) = (rng.range(50), 1 + rng.range(3));
+    let own = rng.below(3) > 0;
+    let len = 2 + rng.below(5);
+    let (d, w) = (rng.below(50), 1 + rng.below(3));
     // The array is made each turn, or once and handed on.
-    let each = rng.coin();
+    let each = rng.chance(1, 2);
     let elem = read.replace('E', "(a[n]!)");
     let mut s = format!(
         "import IrFuzzHelper\nopen IrFuzzHelper\n\n\
@@ -1042,7 +1043,7 @@ fn gen_foreign_value_case(rng: &mut Rng, idx: usize) -> String {
 /// Family 13: a function whose result's type a flag picks, with one caller taking a result apart at
 /// once and another keeping one whole and reading all of it later: which constructor the function
 /// returns, and how many fields it has, is known where the flag is and nowhere else.
-fn gen_flag_result_case(rng: &mut Rng, idx: usize) -> String {
+fn gen_flag_result_case(rng: &mut Random, idx: usize) -> String {
     // A type, a value of it made from the number `n`, and a number made of all of a value `r`.
     let types = [
         ("Nat × Nat", "(n, n + 1)", "r.1 * 3 + r.2"),
@@ -1075,7 +1076,7 @@ fn gen_flag_result_case(rng: &mut Rng, idx: usize) -> String {
         ),
         ("Nat", "(n * 11)", "r"),
     ];
-    let count = 2 + rng.range(3);
+    let count = 2 + rng.below(3);
     let chosen: Vec<_> = (0..count).map(|_| *rng.pick(&types)).collect();
     // Enough branches that the function is not inlined.
     let big = |value: &str, from: usize| {
@@ -1116,9 +1117,9 @@ fn gen_flag_result_case(rng: &mut Rng, idx: usize) -> String {
     );
     let mut prints = Vec::new();
     for (i, &(ty, _, read)) in chosen.iter().enumerate() {
-        let f = if rng.coin() { "make" } else { "pass" };
+        let f = if rng.chance(1, 2) { "make" } else { "pass" };
         // Both kinds of caller, or one of them.
-        let which = rng.range(4);
+        let which = rng.below(4);
         if which != 0 {
             s += &format!(
                 "@[noinline] def apart{i} (n : Nat) : Nat := let r : {ty} := {f} .f{i} n; {read}\n"
@@ -1136,7 +1137,7 @@ fn gen_flag_result_case(rng: &mut Rng, idx: usize) -> String {
     s + &format!(
         "\ndef main (args : List String) : IO Unit := do\n  for j in [0:4] do\n\
          \x20   let n := args.length + j + {}\n    IO.println s!\"result_{idx}: {}\"\n",
-        rng.range(100),
+        rng.below(100),
         prints.join(" ")
     )
 }
@@ -1145,9 +1146,9 @@ fn gen_flag_result_case(rng: &mut Rng, idx: usize) -> String {
 /// alternative, which knows only what its value is not), holding a value the caller still uses and
 /// a function updates in place where it may: whether it may is asked of the value, whatever is
 /// known of the constructor that held it.
-fn gen_wide_type_case(rng: &mut Rng, idx: usize) -> String {
+fn gen_wide_type_case(rng: &mut Random, idx: usize) -> String {
     let wide = *rng.pick(&[3usize, 7, 8, 9, 10, 12, 17, 33, 64, 66, 70]);
-    let same = 2 + rng.range(2);
+    let same = 2 + rng.below(2);
     // What it holds: its type, a value made from `k`, and `upd`'s alternatives.
     let (held, made, upd) = *rng.pick(&[
         (
@@ -1186,13 +1187,13 @@ fn gen_wide_type_case(rng: &mut Rng, idx: usize) -> String {
         })
         .collect();
     // Mostly the constructors of the `default` alternative.
-    let used = if rng.range(4) == 0 {
-        rng.range(wide)
+    let used = if rng.below(4) == 0 {
+        rng.below(wide)
     } else {
-        own + rng.range(same)
+        own + rng.below(same)
     };
-    let twice = rng.coin();
-    let (depth, add) = (1 + rng.range(3), 1 + rng.range(90));
+    let twice = rng.chance(1, 2);
+    let (depth, add) = (1 + rng.below(3), 1 + rng.below(90));
     let second = if twice {
         format!("  let r := (f {depth} (.c{used} r.1 {add}))\n")
     } else {
@@ -1223,7 +1224,7 @@ fn gen_wide_type_case(rng: &mut Rng, idx: usize) -> String {
 /// it prints 0 for 5, and `native_decide` proves `False` by it): slean, which runs the same IR,
 /// must print the same, and a difference here says that one of the two has changed. A function
 /// given the type must build too: the variable that held it is `◾` once inlined.
-fn gen_type_or_data_case(rng: &mut Rng, idx: usize) -> String {
+fn gen_type_or_data_case(rng: &mut Random, idx: usize) -> String {
     // The data's type, a value of it made from `n`, and how to print `y`. What is left of a lost
     // value is `box(0)`, which each of these types has (0, `[]`, `none`, `false`): read as a pair or a
     // machine word, it is a crash of stock Lean's.
@@ -1241,7 +1242,7 @@ fn gen_type_or_data_case(rng: &mut Rng, idx: usize) -> String {
         ("n : Nat\n  m : Nat\n  y : F b", "⟨k, k + n, y⟩"),
     ]);
     // `f`'s own `match` may be told its flag, once inlined, or not.
-    let direct = rng.coin();
+    let direct = rng.chance(1, 2);
     let make = if direct {
         format!("let y : F b := match b with | true => ({ty} : Type) | false => ({made} : {data})")
     } else {
@@ -1249,7 +1250,7 @@ fn gen_type_or_data_case(rng: &mut Rng, idx: usize) -> String {
             "let y : F b := match b with\n    | true => if n % 2 == 0 then ({ty} : Type) else (Unit : Type)\n    | false => if n % 3 == 0 then ({made} : {data}) else (let n := n * 2; {made})"
         )
     };
-    let (depth, rounds) = (1 + rng.range(3), 2 + rng.range(4));
+    let (depth, rounds) = (1 + rng.below(3), 2 + rng.below(4));
     format!(
         "set_option linter.unusedVariables false\n\
          abbrev F (b : Bool) : Type 1 := match b with\n  | true => Type\n  | false => {data}\n\n\
@@ -1274,7 +1275,7 @@ fn gen_type_or_data_case(rng: &mut Rng, idx: usize) -> String {
 /// first cells may have been freed and taken. No thread is reached from `main`, which prints what
 /// `inLean` must: `lean` runs that one from the library, and it compares each result with the one
 /// computed without a thread.
-fn gen_threads_case(rng: &mut Rng, idx: usize) -> String {
+fn gen_threads_case(rng: &mut Random, idx: usize) -> String {
     // The value's type, one made from `n`, `upd`'s alternatives and a number read from it all.
     let (held, made, upd, sum) = *rng.pick(&[
         (
@@ -1314,7 +1315,7 @@ fn gen_threads_case(rng: &mut Rng, idx: usize) -> String {
         "  let u := t.map (fun k => k + sum 1 xs)\n",
     ]);
     let second_read = if second.is_empty() { "0" } else { "u.get" };
-    let (d, reuse) = (rng.range(3), 1 + rng.range(4));
+    let (d, reuse) = (rng.below(3), 1 + rng.below(4));
     // `par` with threads, `seq` without: the same but for who computes.
     let body = |spawn: &str, map: &str| {
         format!(
@@ -1397,35 +1398,35 @@ fn run_lean(
 /// Family 17: functions of more parameters than their caller has variables, called with an argument
 /// repeated, permuted or a literal, with and without a branch: put into the caller, the function's own
 /// variables have to be told from its parameters.
-fn gen_few_variables_case(rng: &mut Rng, idx: usize) -> String {
+fn gen_few_variables_case(rng: &mut Random, idx: usize) -> String {
     let ty = *rng.pick(&["Nat", "UInt64", "UInt16"]);
     let m = if ty == "Nat" { " % 1000003" } else { "" };
     let mut src = String::new();
     // Called through a closure: called from `main`, they would be part of it, which has many variables.
     let mut callers = [Vec::new(), Vec::new()];
     for f in 0..4 {
-        let params: Vec<String> = (0..2 + rng.range(6)).map(|k| format!("p{k}")).collect();
+        let params: Vec<String> = (0..2 + rng.below(6)).map(|k| format!("p{k}")).collect();
         let last = params.len() - 1;
         let mut known = params.clone();
         let mut body = String::new();
         // Two in four are one line: `(a + b) * c`, the smallest functions, put into their callers first.
         let short = f % 2 == 1;
-        for t in 0..if short { 0 } else { 1 + rng.range(4) } {
+        for t in 0..if short { 0 } else { 1 + rng.below(4) } {
             let (a, b) = (rng.pick(&known).clone(), rng.pick(&known).clone());
             let op = *rng.pick(&["+", "*", "-", "^^^"]);
             body.push_str(&format!("  let t{t} := ({a} {op} {b}){m}\n"));
             known.push(format!("t{t}"));
         }
-        let sum = |rng: &mut Rng, known: &[String]| {
+        let sum = |rng: &mut Random, known: &[String]| {
             let (a, b) = (rng.pick(known).clone(), known[known.len() - 1].clone());
             format!("{b} * 7 + {a} * 5 + p{last} * 3 + p0")
         };
         let result = if short {
-            let part = |rng: &mut Rng| rng.pick(&known).clone();
+            let part = |rng: &mut Random| rng.pick(&known).clone();
             let (a, b, c) = (part(rng), part(rng), part(rng));
             let (o, p) = (*rng.pick(&["+", "*", "-"]), *rng.pick(&["+", "*"]));
             format!("(({a} {o} {b}) {p} {c}){m}")
-        } else if rng.coin() {
+        } else if rng.chance(1, 2) {
             let (yes, no) = (sum(rng, &known), sum(rng, &known));
             format!("if p{last} < {} then {yes} else {no}", rng.pick(&known))
         } else {
@@ -1440,7 +1441,7 @@ fn gen_few_variables_case(rng: &mut Rng, idx: usize) -> String {
             let args: Vec<&str> = params
                 .iter()
                 .map(|_| {
-                    if rng.range(5) == 0 {
+                    if rng.below(5) == 0 {
                         *rng.pick(&["2", "11"])
                     } else {
                         *rng.pick(&names)
@@ -1455,7 +1456,11 @@ fn gen_few_variables_case(rng: &mut Rng, idx: usize) -> String {
         }
     }
     let [one, two] = callers.map(|c| c.join(", "));
-    let (a, b) = if rng.coin() { ("a", "b") } else { ("b", "a") };
+    let (a, b) = if rng.chance(1, 2) {
+        ("a", "b")
+    } else {
+        ("b", "a")
+    };
     let conv = if ty == "Nat" {
         "n".to_string()
     } else {
@@ -1485,20 +1490,20 @@ fn gen_few_variables_case(rng: &mut Rng, idx: usize) -> String {
 /// `USize`s and other numbers in every mix, some of them equal in size alone), rewritten by functions
 /// that take a value apart and build others on some paths only, before and after paths join, with a call
 /// in between; with the old values held by nobody else, or read again at the end.
-fn gen_freed_cells_case(rng: &mut Rng, idx: usize) -> String {
+fn gen_freed_cells_case(rng: &mut Random, idx: usize) -> String {
     const SCALARS: [&str; 5] = ["UInt8", "UInt16", "UInt32", "UInt64", "USize"];
     // Each constructor's fields: `T`, `Nat` or a scalar.
     let mut ctors: Vec<Vec<&str>> = Vec::new();
-    for _ in 0..3 + rng.range(3) {
+    for _ in 0..3 + rng.below(3) {
         // (half of them laid out as another one: its cells can be used again)
-        if !ctors.is_empty() && rng.coin() {
+        if !ctors.is_empty() && rng.chance(1, 2) {
             let as_another = rng.pick(&ctors).clone();
             ctors.push(as_another);
             continue;
         }
-        let mut fields = vec!["T"; 1 + rng.range(3)];
-        fields.extend(vec!["Nat"; rng.range(2)]);
-        for _ in 0..rng.range(4) {
+        let mut fields = vec!["T"; 1 + rng.below(3)];
+        fields.extend(vec!["Nat"; rng.below(2)]);
+        for _ in 0..rng.below(4) {
             fields.push(*rng.pick(&SCALARS));
         }
         ctors.push(fields);
@@ -1542,19 +1547,19 @@ fn gen_freed_cells_case(rng: &mut Rng, idx: usize) -> String {
         trees: Vec<String>,
         numbers: Vec<(String, &'static str)>,
     }
-    let number = |rng: &mut Rng, k: &Known, ty: &str| -> String {
+    let number = |rng: &mut Random, k: &Known, ty: &str| -> String {
         let (x, t) = rng.pick(&k.numbers).clone();
         let n = if t == "Nat" { x } else { format!("{x}.toNat") };
-        let e = format!("({n} * 3 + {})", rng.range(9));
+        let e = format!("({n} * 3 + {})", rng.below(9));
         if ty == "Nat" {
             format!("({e} % 1000003)")
         } else {
             format!("({e}.to{ty})")
         }
     };
-    let functions = 3 + rng.range(3);
-    let make = |rng: &mut Rng, k: &Known, me: Option<usize>| -> String {
-        let c = rng.range(ctors.len() + 1);
+    let functions = 3 + rng.below(3);
+    let make = |rng: &mut Random, k: &Known, me: Option<usize>| -> String {
+        let c = rng.below(ctors.len() + 1);
         let Some(fields) = ctors.get(c) else {
             return format!("(T.nil {})", number(rng, k, "Nat"));
         };
@@ -1565,10 +1570,10 @@ fn gen_freed_cells_case(rng: &mut Rng, idx: usize) -> String {
                 return number(rng, k, t);
             }
             let x = rng.pick(&k.trees).clone();
-            match (call.take(), rng.range(3)) {
+            match (call.take(), rng.below(3)) {
                 // (itself of a part of its argument only: it ends)
                 (Some(f), 0) => format!("(f{f} {} (k + 1))", k.trees[0]),
-                (Some(f), 1) if f > 0 => format!("(f{} {x} (k + 2))", rng.range(f)),
+                (Some(f), 1) if f > 0 => format!("(f{} {x} (k + 2))", rng.below(f)),
                 _ => x,
             }
         });
@@ -1594,21 +1599,21 @@ fn gen_freed_cells_case(rng: &mut Rng, idx: usize) -> String {
             }
             let mut body = String::new();
             // Values made on one path of several, or the same number on each, before the last.
-            for y in 0..rng.range(3) {
+            for y in 0..rng.below(3) {
                 let on = number(rng, &k, "Nat");
                 let (yes, no) = (make(rng, &k, None), make(rng, &k, None));
-                let no = if rng.coin() {
+                let no = if rng.chance(1, 2) {
                     no
                 } else {
                     rng.pick(&k.trees).clone()
                 };
-                match rng.range(3) {
+                match rng.below(3) {
                     0 => body.push_str(&format!(
                         "    let y{y} := if {on} % 2 == 0 then {yes} else {no}\n"
                     )),
                     1 => {
                         let of = rng.pick(&k.trees).clone();
-                        let d = rng.range(ctors.len());
+                        let d = rng.below(ctors.len());
                         let zs = binders(&ctors[d], "z");
                         let mut inner = k.clone();
                         for (z, t) in zs.iter().zip(&ctors[d]) {
@@ -1647,18 +1652,18 @@ fn gen_freed_cells_case(rng: &mut Rng, idx: usize) -> String {
                 }
                 k
             };
-            let last = match rng.range(7) {
+            let last = match rng.below(7) {
                 // Several cells at hand, and paths that join between their patterns, as where a tree is
                 // balanced.
                 4..=6 => {
                     let (l, r) = (rng.pick(&k.trees).clone(), rng.pick(&k.trees).clone());
                     let mut arms = String::new();
-                    for a in 0..2 + rng.range(2) {
-                        let (d, e) = (rng.range(ctors.len()), rng.range(ctors.len()));
+                    for a in 0..2 + rng.below(2) {
+                        let (d, e) = (rng.below(ctors.len()), rng.below(ctors.len()));
                         let (zs, ws) = (binders(&ctors[d], "z"), binders(&ctors[e], "w"));
                         let outer = with(&k, d, &zs);
                         let part = format!("(.c{e} {})", ws.join(" "));
-                        let (left, right, known) = if rng.coin() {
+                        let (left, right, known) = if rng.chance(1, 2) {
                             // (the first field of every constructor is a value of the type)
                             let deep = format!(".c{d} {part} {}", zs[1..].join(" "));
                             let mut inner = with(&k, e, &ws);
@@ -1745,7 +1750,7 @@ fn gen_freed_cells_case(rng: &mut Rng, idx: usize) -> String {
 /// Family 19: natural numbers behind the types that bound them (`Fin`, `BitVec`, the `UInt`s, `Char`,
 /// subtypes) at the edges of the small numbers, some past the bound by a false proof: compiled code
 /// must compute with the number that is there, whatever its type says of it.
-fn gen_bounds_of_types_case(rng: &mut Rng, idx: usize) -> String {
+fn gen_bounds_of_types_case(rng: &mut Random, idx: usize) -> String {
     const BOUNDS: [&str; 8] = [
         "10",
         "256",
@@ -1758,11 +1763,11 @@ fn gen_bounds_of_types_case(rng: &mut Rng, idx: usize) -> String {
     ];
     const WIDTHS: [&str; 7] = ["1", "8", "32", "62", "63", "64", "65"];
     /// A type, what makes one of the number `x` (or of one like it), and what gives the number back.
-    fn pick(rng: &mut Rng) -> (String, String, &'static str) {
-        let lie = rng.range(3) != 0;
+    fn pick(rng: &mut Random) -> (String, String, &'static str) {
+        let lie = rng.below(3) != 0;
         let c = *rng.pick(&BOUNDS);
         let make = |good: String| if lie { "⟨x, lie⟩".into() } else { good };
-        match rng.range(6) {
+        match rng.below(6) {
             0 => (format!("Fin {c}"), make(format!("Fin.ofNat {c} x")), ".val"),
             1 => {
                 let w = *rng.pick(&WIDTHS);
@@ -1791,9 +1796,9 @@ fn gen_bounds_of_types_case(rng: &mut Rng, idx: usize) -> String {
             }
         }
     }
-    fn term(rng: &mut Rng, vars: &[String], depth: usize) -> String {
-        if depth == 0 || rng.range(5) == 0 {
-            return match rng.range(4) {
+    fn term(rng: &mut Random, vars: &[String], depth: usize) -> String {
+        if depth == 0 || rng.below(5) == 0 {
+            return match rng.below(4) {
                 0 => rng
                     .pick(&["1", "2", "3", "7", "1000", "(2 ^ 62)", "(2 ^ 64)"])
                     .to_string(),
@@ -1802,7 +1807,7 @@ fn gen_bounds_of_types_case(rng: &mut Rng, idx: usize) -> String {
         }
         let (a, b) = (term(rng, vars, depth - 1), term(rng, vars, depth - 1));
         let op = *rng.pick(&["+", "-", "*", "/", "%", "+", "*", "&&&", "|||", "^^^"]);
-        match rng.range(6) {
+        match rng.below(6) {
             0 => format!("({a} >>> {})", rng.pick(&["1", "10", "62", "63", "64"])),
             1 => format!("(if {a} < {b} then {a} else {b} + 1)"),
             _ => format!("({a} {op} {b})"),
@@ -1843,72 +1848,99 @@ fn gen_bounds_of_types_case(rng: &mut Rng, idx: usize) -> String {
     )
 }
 
+/// A parameter's type, an argument of it made of `k` and the position `#`, and what is shown of it.
+const PARAMETERS: [(&str, &str, &str); 9] = [
+    ("Nat", "(k * 3 + #)", "{x#}"),
+    ("@& List Nat", "[k, #]", "{x#}"),
+    (
+        "List Nat",
+        "(List.range (k % 5 + #))",
+        "{x#.foldl (· + ·) 0}",
+    ),
+    ("Bool", "(k % 3 == # % 3)", "{x#}"),
+    ("UInt64", "(k.toUInt64 * 0x100000001 + #)", "{x#}"),
+    ("Float", "(k.toFloat / 2 + #)", "{x#}"),
+    ("UInt8", "(k.toUInt8 * 50 + #)", "{x#}"),
+    ("Type", "(Fin #)", ""),
+    ("G", "@", "{x# [#] [7]}"),
+];
+
+/// Functions for a parameter that is one (`G`).
+const KNOWN: [&str; 4] = ["owned", "borrowed", "(fun a b => a ++ b)", "List.append"];
+
+/// `G`, and those of [`KNOWN`] that are the program's own.
+const KNOWN_SOURCE: &str = "set_option linter.unusedVariables false\n\
+    abbrev G := List Nat → List Nat → List Nat\n\
+    @[noinline] def owned (a b : List Nat) : List Nat := (1 :: a).reverseAux b\n\
+    @[noinline] def borrowed (a : @& List Nat) (b : List Nat) : List Nat := a.length :: b\n";
+
+/// A function's parameters `x0`, `x1`, … after its first, `g : G`, and an argument for each.
+struct Parameters {
+    kinds: Vec<(&'static str, &'static str, &'static str)>,
+    args: Vec<String>,
+}
+
+impl Parameters {
+    fn new(rng: &mut Random, n: usize) -> Self {
+        let kinds: Vec<_> = (0..n).map(|_| *rng.pick(&PARAMETERS)).collect();
+        let arg = |(i, k): (usize, &(_, &str, _))| match k.1 {
+            "@" => (*rng.pick(&KNOWN)).to_string(),
+            a => a.replace('#', &i.to_string()),
+        };
+        let args = kinds.iter().enumerate().map(arg).collect();
+        Parameters { kinds, args }
+    }
+
+    /// The function `name`, which shows all its arguments.
+    fn function(&self, name: &str) -> String {
+        let all = |of: &dyn Fn(usize) -> String| -> String {
+            let each: Vec<String> = (0..self.kinds.len()).map(of).collect();
+            each.join(" ")
+        };
+        format!(
+            "@[noinline] def {name} (g : G) {} : String :=\n  s!\"{{g [7] [8]}} {}\"\n",
+            all(&|i| format!("(x{i} : {})", self.kinds[i].0)),
+            all(&|i| self.kinds[i].2.replace('#', &i.to_string())),
+        )
+    }
+
+    /// The type of the function given its first `from` arguments.
+    fn rest(&self, from: usize) -> String {
+        let types = self.kinds[from..]
+            .iter()
+            .map(|k| k.0.trim_start_matches("@& "));
+        types.chain(["String"]).collect::<Vec<_>>().join(" → ")
+    }
+}
+
 /// Family 20: functions of 10 to 20 parameters, owned, borrowed, numbers of several sizes, erased or functions,
 /// called by name, as a closure with none, some or all but one of them given, handed on by another function, by a
 /// task and by a list. More than 16 arguments go to a closure as one array.
-fn gen_many_parameters_case(rng: &mut Rng, idx: usize) -> String {
-    /// A parameter's type, an argument of it made of `k` and the position, and what is shown of it.
-    const KINDS: [(&str, &str, &str); 9] = [
-        ("Nat", "(k * 3 + #)", "{x#}"),
-        ("@& List Nat", "[k, #]", "{x#}"),
-        (
-            "List Nat",
-            "(List.range (k % 5 + #))",
-            "{x#.foldl (· + ·) 0}",
-        ),
-        ("Bool", "(k % 3 == # % 3)", "{x#}"),
-        ("UInt64", "(k.toUInt64 * 0x100000001 + #)", "{x#}"),
-        ("Float", "(k.toFloat / 2 + #)", "{x#}"),
-        ("UInt8", "(k.toUInt8 * 50 + #)", "{x#}"),
-        ("Type", "(Fin #)", ""),
-        ("G", "@", "{x# [#] [7]}"),
-    ];
-    const KNOWN: [&str; 4] = ["owned", "borrowed", "(fun a b => a ++ b)", "List.append"];
-    let mut src = String::from(
-        "set_option linter.unusedVariables false\n\
-         abbrev G := List Nat → List Nat → List Nat\n\
-         @[noinline] def owned (a b : List Nat) : List Nat := (1 :: a).reverseAux b\n\
-         @[noinline] def borrowed (a : @& List Nat) (b : List Nat) : List Nat := a.length :: b\n",
-    );
+fn gen_many_parameters_case(rng: &mut Random, idx: usize) -> String {
+    let mut src = String::from(KNOWN_SOURCE);
     let mut main = String::new();
     for f in 0..4 {
-        let n = 10 + rng.range(11);
-        let kinds: Vec<_> = (0..n).map(|_| *rng.pick(&KINDS)).collect();
-        let of = |text: &str, i: usize| text.replace('#', &i.to_string());
-        let part = |from: usize, sep: &str, text: &dyn Fn(usize) -> String| {
-            (from..n).map(text).collect::<Vec<_>>().join(sep)
-        };
-        let ty = |i: usize| match kinds[i].0.trim_start_matches("@& ") {
-            "G" => "G".to_string(),
-            t => t.to_string(),
-        };
-        let mut args: Vec<String> = Vec::new();
-        for (i, k) in kinds.iter().enumerate() {
-            args.push(match k.1 {
-                "@" => (*rng.pick(&KNOWN)).to_string(),
-                a => of(a, i),
-            });
-        }
+        let n = 10 + rng.below(11);
+        let ps = Parameters::new(rng, n);
         // How many of them are given where the closure is made.
-        let given = [0, 1, rng.range(n - 1), n - 1][f];
-        let later = part(given, " ", &|i| args[i].clone());
-        let types = part(given, " → ", &ty);
+        let given = [0, 1, rng.below(n - 1), n - 1][f];
+        let (rest, first, later) = (
+            ps.rest(given),
+            ps.args[..given].join(" "),
+            ps.args[given..].join(" "),
+        );
+        src.push_str(&ps.function(&format!("f{f}")));
         src.push_str(&format!(
-            "@[noinline] def f{f} (g : G) {} : String :=\n  s!\"{{g [7] [8]}} {}\"\n\
-             @[noinline] def calls{f} (k : Nat) (l : List ({types} → String)) : List String := l.map fun h => h {later}\n\
+            "@[noinline] def calls{f} (k : Nat) (l : List ({rest})) : List String := l.map fun h => h {later}\n\
              @[noinline] def on{f} (g : G) (k : Nat) : List String :=\n  calls{f} k [f{f} g {first}, f{f} borrowed {first}]\n\
-             @[noinline] def once{f} (h : {types} → String) (k : Nat) : String := h {later}\n",
-            part(0, " ", &|i| format!("(x{i} : {})", kinds[i].0)),
-            part(0, " ", &|i| of(kinds[i].2, i)),
-            first = args[..given].join(" "),
+             @[noinline] def once{f} (h : {rest}) (k : Nat) : String := h {later}\n",
         ));
         let g = *rng.pick(&KNOWN);
-        let first = args[..given].join(" ");
         main.push_str(&format!(
             "    IO.println s!\"many_{idx} f{f} {{k}}: {{f{f} {g} {}}}\"\n    \
              IO.println s!\"  {{on{f} owned k}} {{on{f} {g} (k + 1)}}\"\n    \
              IO.println s!\"  {{once{f} (f{f} {g} {first}) k}} {{(Task.spawn fun _ => once{f} (f{f} owned {first}) k).get}}\"\n",
-            args.join(" ")
+            ps.args.join(" ")
         ));
     }
     format!(
@@ -1916,8 +1948,46 @@ fn gen_many_parameters_case(rng: &mut Rng, idx: usize) -> String {
     )
 }
 
+/// Family 21: a function of 15, 16, 17 or 33 parameters in all: 16 is the most that go to a closure's code one by
+/// one. It is called by name, through a closure made with each number of its arguments, and given them one at a
+/// time, by code that knows nothing of what it calls.
+fn gen_arities_case(rng: &mut Random, idx: usize) -> String {
+    let n = *rng.pick(&[15, 16, 17, 33]);
+    let ps = Parameters::new(rng, n - 1);
+    let g = *rng.pick(&KNOWN);
+    let mut src = format!(
+        "{KNOWN_SOURCE}{}@[noinline] def hold {{α : Type _}} (h : α) : α := h\n",
+        ps.function("f")
+    );
+    let mut main = format!(
+        "    let all := f {g} {}\n    IO.println s!\"arity_{idx} of {n}, {{k}}: {{all}}\"\n",
+        ps.args.join(" ")
+    );
+    for given in 0..n - 1 {
+        src.push_str(&format!(
+            "@[noinline] def rest{given} (h : {}) (k : Nat) : String := h {}\n",
+            ps.rest(given),
+            ps.args[given..].join(" ")
+        ));
+        main.push_str(&format!(
+            "    IO.println s!\"  {} given: {{rest{given} (f {g} {}) k == all}}\"\n",
+            given + 1,
+            ps.args[..given].join(" ")
+        ));
+    }
+    let one_by_one = (ps.args.iter()).fold(format!("hold (hold f {g})"), |h, a| {
+        format!("hold ({h} {a})")
+    });
+    main.push_str(&format!(
+        "    IO.println s!\"  one by one: {{{one_by_one} == all}}\"\n"
+    ));
+    format!(
+        "{src}def main (args : List String) : IO Unit := do\n  for j in [0:3] do\n    let k := j + args.length\n{main}"
+    )
+}
+
 /// The families, by number.
-const FAMILIES: [fn(&mut Rng, usize) -> String; 21] = [
+const FAMILIES: [fn(&mut Random, usize) -> String; 22] = [
     gen_nat_facts_case,
     gen_int_uint_float_case,
     gen_array_flat_string_case,
@@ -1939,10 +2009,11 @@ const FAMILIES: [fn(&mut Rng, usize) -> String; 21] = [
     gen_freed_cells_case,
     gen_bounds_of_types_case,
     gen_many_parameters_case,
+    gen_arities_case,
 ];
 
 /// Program `idx` of a run: of the family `only`, else of each by turns; its shape from `rng`.
-fn generate(rng: &mut Rng, idx: usize, only: Option<usize>) -> String {
+fn generate(rng: &mut Random, idx: usize, only: Option<usize>) -> String {
     FAMILIES[only.unwrap_or(idx) % FAMILIES.len()](rng, idx)
 }
 
@@ -1960,7 +2031,7 @@ pub fn run_ir_fuzz(
     let (slean, stock, _stock_ver) = resolve_pair(slean_arg, stock_arg, allow_other_reference)?;
     let num_cases = cases.unwrap_or(20).max(1);
     let active_seed = seed.unwrap_or(0x51ea_1a00_2026_1221u64 ^ (num_cases as u64));
-    let mut rng = Rng(active_seed);
+    let mut rng = Random::new(active_seed);
     let mut failures = 0;
     for round in rounds(num_cases) {
         let of = format!("programs {}..{}", round.start, round.end);
@@ -2014,7 +2085,7 @@ fn run_round(
     slean: &ToolchainBins,
     stock: &ToolchainBins,
     jobs: Option<usize>,
-    rng: &mut Rng,
+    rng: &mut Random,
     round: std::ops::Range<usize>,
     family: Option<usize>,
     tmp_root: &Path,
@@ -2377,7 +2448,7 @@ mod tests {
     #[test]
     fn a_seed_names_its_programs() {
         let programs = |seed: u64| -> Vec<String> {
-            let mut rng = Rng(seed);
+            let mut rng = Random::new(seed);
             (0..44).map(|idx| generate(&mut rng, idx, None)).collect()
         };
         let first = programs(7);

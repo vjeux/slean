@@ -66,7 +66,7 @@ pub(super) fn numbers(st: &State) -> [Option<u64>; 2] {
     [c.def_eq_perm(), c.def_eq_trans()].map(number_of)
 }
 
-crate::static_name! {
+names! {
     N_ANSWERS = "_slean.defEqAnswers";
 }
 

@@ -8,15 +8,15 @@ use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::meta::meta_tactic::calls;
-use crate::meta::meta_tactic::expr_util::app_fn_args;
 use crate::meta::meta_tactic::fvar_subst;
-use crate::meta::meta_tactic::names;
 use crate::meta::meta_tactic::{clear, intro, revert};
 use crate::meta::tactic_util::{
     check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar, mk_tactic_ex_msg,
     throw_error, throw_tactic_ex,
 };
+use crate::tactic::calls;
+use crate::tactic::expr_util::app_fn_args;
+use crate::tactic::names;
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;

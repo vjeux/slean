@@ -6,6 +6,7 @@ use crate::core::rt::names::hygienic_private_name;
 use crate::core::rt::trace::register_trace_classes;
 use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
+use slean_base::names::NameLit;
 
 /// `src/Lean/Elab/Tactic/Basic.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
 #[lean_obj::lean_export(
@@ -16,7 +17,7 @@ use lean_types::init::system::io_error::Error as IoError;
 )]
 pub fn init_fn_trace_basic_3237160090() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.tactic", false)],
+        &[(name!("Elab.tactic"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Tactic", "Basic"],
             &["Lean", "Elab", "Tactic", "initFn"],
@@ -35,7 +36,7 @@ pub fn init_fn_trace_basic_3237160090() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_basic_778036212() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.tactic.backtrack", false)],
+        &[(name!("Elab.tactic.backtrack"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Tactic", "Basic"],
             &["Lean", "Elab", "Tactic", "initFn"],
@@ -54,7 +55,10 @@ pub fn init_fn_trace_basic_778036212() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_induction_1722949572() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.cases", false), ("Elab.induction", false)],
+        &[
+            (name!("Elab.cases"), false),
+            (name!("Elab.induction"), false),
+        ],
         hygienic_private_name(
             &["Lean", "Elab", "Tactic", "Induction"],
             &["Lean", "Elab", "Tactic", "initFn"],
@@ -73,7 +77,7 @@ pub fn init_fn_trace_induction_1722949572() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_monotonicity_67824763() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.Tactic.monotonicity", false)],
+        &[(name!("Elab.Tactic.monotonicity"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Tactic", "Monotonicity"],
             &["initFn"],
@@ -92,7 +96,7 @@ pub fn init_fn_trace_monotonicity_67824763() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_norm_cast_1508164376() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Tactic.norm_cast", false)],
+        &[(name!("Tactic.norm_cast"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Tactic", "NormCast"],
             &["Lean", "Elab", "Tactic", "NormCast", "initFn"],
@@ -111,7 +115,7 @@ pub fn init_fn_trace_norm_cast_1508164376() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_core_3193685152() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("omega", false)],
+        &[(name!("omega"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Tactic", "Omega", "Core"],
             &["Lean", "Elab", "Tactic", "Omega", "initFn"],
@@ -140,15 +144,15 @@ pub fn init_fn_trace_core_3193685152() -> Result<Obj, IoError> {
 pub fn init_fn_no_fallback_attr() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    let s = |v: &str| lean_obj::Shared::new(crate::data::data::options::name(v)).into_inner();
+    let s = |v: NameLit| lean_obj::Shared::new(crate::data::names::of(v)).into_inner();
     crate::env::attributes::register_tag_attribute(
-        s("no_fallback"),
+        s(name!("no_fallback")),
         lean_obj::Shared::new(lean_obj::LString::new(
             "disables automatic fallback on tactic macro/elab failure",
         ))
         .into_inner(),
         lean_obj::Shared::new(no_fallback_validate().into_obj()).into_inner(),
-        s("Lean.Elab.Tactic.noFallbackAttr"),
+        s(name!("Lean.Elab.Tactic.noFallbackAttr")),
         lean_types::lean::attributes::AttributeApplicationTime::from_repr(0),
         AsyncMode::main_only(),
     )
@@ -173,14 +177,14 @@ pub fn init_fn_no_fallback_attr_lam_0(_decl: &Obj, _ctx: &Obj, _s: &Obj) -> Obj 
     boxed
 )]
 pub fn init_fn_bitvec_to_nat() -> Result<Obj, IoError> {
-    let s = |v: &str| lean_obj::Shared::new(crate::data::data::options::name(v)).into_inner();
+    let s = |v: NameLit| lean_obj::Shared::new(crate::data::names::of(v)).into_inner();
     crate::simp::attr::exports::register_simp_attr(
-        s("bitvec_to_nat"),
+        s(name!("bitvec_to_nat")),
         lean_obj::Shared::new(lean_obj::LString::new(
             "simp lemmas converting `BitVec` goals to `Nat` goals",
         ))
         .into_inner(),
-        s("Lean.Elab.Tactic.Omega.bitvec_to_nat"),
+        s(name!("Lean.Elab.Tactic.Omega.bitvec_to_nat")),
     )
     .map(lean_obj::Value::into_obj)
 }

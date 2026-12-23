@@ -16,6 +16,7 @@ use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::FilePath;
+use slean_base::names::NameLit;
 
 lean_obj::import! {
     /// `System.FilePath.normalize`
@@ -40,7 +41,7 @@ fn bool_of(o: Obj) -> bool {
 /// `p =~ val` for a `Pattern`: its `filter` applied to the value.
 fn pattern_satisfies(p: &Obj, val: &Obj) -> bool {
     let filter = p.ctor().expect("a Pattern is a structure").field(0).clone();
-    bool_of(Closure::from_obj(filter).apply1(val.clone()))
+    bool_of(Closure::from_obj(filter).into_apply1(val.clone()))
 }
 
 /// `Lake.PatternDescr.matches [IsPattern β α] val self`: `IsPattern` has one method, so its
@@ -56,7 +57,7 @@ pub fn pattern_descr_matches(inst: Obj, val: Obj, d: Obj) -> bool {
         2 => LArray::<Obj>::cast_ref(c.field(0))
             .iter()
             .any(|p| pattern_satisfies(p, &val)),
-        _ => bool_of(Closure::from_obj(inst).apply2(c.field(0).clone(), val)),
+        _ => bool_of(Closure::from_obj(inst).into_apply2(c.field(0).clone(), val)),
     }
 }
 
@@ -193,8 +194,8 @@ lean_obj::import! {
     pap fn default_filter_pap() -> lean_obj::closure::Closure = "l_Lake_instInhabitedPattern_default__1___redArg___lam__0___boxed" / 1;
 }
 
-fn name1(s: &str) -> Obj {
-    crate::util::insts::dotted(s).into_obj()
+fn name1(s: NameLit) -> Obj {
+    slean_lean::data::names::of(s).into_obj()
 }
 
 /// `Pattern.mk filter name none`.
@@ -205,13 +206,13 @@ fn pattern(filter: Obj, name: Obj) -> Obj {
 /// `Lake.StrPat.verLike`: `.ofFn isVerLike `verLike`.
 #[lean_obj::lean_export("Lake.StrPat.verLike", module = "Lake.Config.Pattern")]
 pub fn str_pat_ver_like() -> Obj {
-    pattern(is_ver_like_pap().into_obj(), name1("verLike"))
+    pattern(is_ver_like_pap().into_obj(), name1(name!("verLike")))
 }
 
 /// `Lake.defaultVersionTags`: `.ofFn isVerLike `default`.
 #[lean_obj::lean_export("Lake.defaultVersionTags", module = "Lake.Config.Pattern")]
 pub fn default_version_tags() -> Obj {
-    pattern(is_ver_like_pap().into_obj(), name1("default"))
+    pattern(is_ver_like_pap().into_obj(), name1(name!("default")))
 }
 
 /// `Lake.versionTagPresets`: `verLike` and `default` by name.
@@ -219,12 +220,12 @@ pub fn default_version_tags() -> Obj {
 pub fn version_tag_presets() -> Obj {
     let m = slean_lean::data::data::name_map::basic::name_map_insert(
         Obj::boxed(1),
-        crate::util::insts::dotted("verLike"),
+        lean_name!("verLike"),
         str_pat_ver_like(),
     );
     slean_lean::data::data::name_map::basic::name_map_insert(
         m.into_obj(),
-        crate::util::insts::dotted("default"),
+        lean_name!("default"),
         default_version_tags(),
     )
     .into_obj()
@@ -345,7 +346,7 @@ pub fn str_pat_beq(s: LString) -> Obj {
     let filter = str_pat_beq_lam_0_pap(s.clone().into_obj());
     let descr = Obj::new_ctor(3, [str_pat_descr_beq(s)], 0).finish();
     let some = Obj::new_ctor(1, [descr], 0).finish();
-    Obj::new_ctor(0, [filter.into_obj(), name1("beq"), some], 0).finish()
+    Obj::new_ctor(0, [filter.into_obj(), name1(name!("beq")), some], 0).finish()
 }
 
 /// `Lake.Pattern.star._redArg._lam_0`: `star`'s filter, `fun _ => true`.

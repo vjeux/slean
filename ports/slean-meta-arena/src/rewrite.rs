@@ -7,12 +7,14 @@
 //! terms are Meta's. A step outside the subset declines: the caller rewrites the Lean way, from
 //! the start.
 
-use crate::elab::{ElabErrInfo, ElabInfoRecord, ElabState, ElabTerm};
+use crate::R;
 use crate::synth::SynthHost;
+use crate::terms::{app_args, is_app_of, mk_const};
 use crate::{ArenaCtx, Checker, MVarKind, Transparency, decline};
-use rustc_hash::FxHashSet;
-use slean_kernel::R;
-use slean_term::{BinderInfo, ExprId, ExprView, NameId, Terms as _, TermsMut as _};
+use slean_base::hash::table::FxHashSet;
+use slean_base::name;
+use slean_kernel::walk;
+use slean_term::{BinderInfo, ExprId, ExprView, NameId, NatValue, Terms as _, TermsMut as _};
 
 /// `Occurrences`: which instances of the pattern `kabstract` abstracts, counted from 1.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,8 +86,8 @@ fn head_of<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> Option<(Head, u3
             ExprView::Const(c, _) => Head::Const(c),
             ExprView::FVar(_)
             | ExprView::MVar(_)
-            | ExprView::NatSmall(_)
-            | ExprView::NatBig(_)
+            | ExprView::Nat(NatValue::Small(_))
+            | ExprView::Nat(NatValue::Big(_))
             | ExprView::Str(_) => Head::Atom(e),
             ExprView::Proj(s, i, _) => Head::Proj(s, i),
             ExprView::Sort(_) => Head::Sort,
@@ -222,26 +224,6 @@ pub fn kabstract<C: ArenaCtx>(
     a.visit(chk, e, 0)
 }
 
-/// `withLocalDecl n bi d k`: `k` on the new free variable (`mkFreshFVarId`, a name of the
-/// generator where the engine follows Meta's caches), a local instance while `k` runs when its
-/// type is a class (`withNewLocalInstances`).
-fn with_local_decl<C: SynthHost, T>(
-    chk: &mut Checker<'_, C>,
-    n: NameId,
-    d: ExprId,
-    bi: BinderInfo,
-    k: impl FnOnce(&mut Checker<'_, C>, ExprId) -> R<T>,
-) -> R<T> {
-    if chk.ctx.follows_lean_caches() {
-        chk.ctx.mctx_mut().skip_name();
-    }
-    let x = chk.mk_local_decl(n, d, bi);
-    crate::synth::scoped(chk, |chk| {
-        crate::synth::open_binders(chk, &[x])?;
-        k(chk, x)
-    })
-}
-
 /// What [`rewrite`] answers: the metavariables the rule's telescope made (with their binders'
 /// infos and names), whose unassigned ones are new goals, and the rewrite or why Meta fails it.
 pub struct Rewritten {
@@ -290,7 +272,7 @@ pub enum Outcome {
         /// The motive.
         motive: ExprId,
         /// What `check` throws, if the engine can say it.
-        why: Option<crate::InferFailure>,
+        why: Option<crate::error::Thrown>,
     },
     /// The motive is dependent: Meta throws "Motive is dependent" for the target `e`, whose type
     /// depends on the pattern `lhs`.
@@ -322,74 +304,35 @@ pub struct RewriteConfig {
     pub occs: Occs,
 }
 
-fn app_args<C: ArenaCtx>(
-    chk: &Checker<'_, C>,
-    e: ExprId,
-    c: NameId,
-    n: usize,
-) -> Option<crate::SpineArgs> {
-    let (f, arity) = crate::app_head_arity(&chk.st, e);
-    if arity != n {
-        return None;
-    }
-    match chk.st.expr_view(f) {
-        ExprView::Const(h, _) if h == c => Some(crate::app_spine_small(&chk.st, e).1),
-        _ => None,
-    }
-}
-
 /// `mkEq a b`: `@Eq (← inferType a) a b` at `a`'s type's universe.
-fn mk_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<ExprId> {
+pub(crate) fn mk_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<ExprId> {
     let ty = crate::infer::infer_type(chk, a)?;
     let u = crate::infer::get_level(chk, ty)?;
-    let eq = C::static_name(chk, "Eq");
-    let ls = chk.st.intern_levels(&[u]);
-    let c = chk.st.mk_const(eq, ls);
+    let c = mk_const(chk, name!("Eq"), &[u]);
     Ok(chk.st.mk_apps(c, &[ty, a, b]))
 }
 
 /// `mkEqSymm h`.
 fn mk_eq_symm<C: ArenaCtx>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
-    let refl = C::static_name(chk, "Eq.refl");
-    let f = chk.st.app_head(h);
-    if matches!(chk.st.expr_view(f), ExprView::Const(c, _) if c == refl) {
+    if is_app_of(chk, h, name!("Eq.refl")) {
         return Ok(h);
     }
     // `infer h`: `whnfD (← inferType h)`.
     let ty = crate::infer::infer_type(chk, h)?;
-    let mut cfg = chk.ctx.config();
-    cfg.transparency = Transparency::Default;
-    let ty = C::with_config(chk, cfg, |chk| chk.whnf(ty))?;
-    let eq = C::static_name(chk, "Eq");
-    let Some(args) = app_args(chk, ty, eq, 3) else {
+    let ty = crate::funinfo::default_whnf(chk, ty)?;
+    let Some(args) = app_args(chk, ty, name!("Eq"), 3) else {
         return decline("mkEqSymm: equality proof expected");
     };
     let u = crate::infer::get_level(chk, args[0])?;
-    let symm = C::static_name(chk, "Eq.symm");
-    let ls = chk.st.intern_levels(&[u]);
-    let c = chk.st.mk_const(symm, ls);
+    let c = mk_const(chk, name!("Eq.symm"), &[u]);
     Ok(chk.st.mk_apps(c, &[args[0], args[1], args[2], h]))
 }
 
 /// Whether `binderNameHint` occurs in `e` (`hasBinderNameHint`).
-fn has_binder_name_hint<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
-    let hint = C::static_name(chk, "binderNameHint");
-    let mut todo = vec![e];
-    let mut seen = FxHashSet::default();
-    while let Some(x) = todo.pop() {
-        if !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            ExprView::Const(c, _) if c == hint => return true,
-            ExprView::App(f, a) => todo.extend([f, a]),
-            ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => todo.extend([d, b]),
-            ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => todo.push(y),
-            _ => {}
-        }
-    }
-    false
+pub(crate) fn has_binder_name_hint<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+    let hint = C::static_name(chk, name!("binderNameHint"));
+    let is_hint = |x| matches!(chk.st.expr_view(x), ExprView::Const(c, _) if c == hint);
+    walk::find(&chk.st, e, |_, _| true, is_hint)
 }
 
 /// `mvarId.rewrite e heq symm config` from its `inferType heq` to its `RewriteResult`, the goal's
@@ -444,24 +387,20 @@ pub fn rewrite<C: SynthHost>(
     };
     let heq = chk.st.mk_apps(heq, &mvars);
     // An `↔` rule rewrites by `propext`.
-    let iff = C::static_name(chk, "Iff");
-    let (heq, ty) = match app_args(chk, ty, iff, 2) {
+    let (heq, ty) = match app_args(chk, ty, name!("Iff"), 2) {
         Some(ab) => {
             let eq_ty = mk_eq(chk, ab[0], ab[1])?;
-            let propext = C::static_name(chk, "propext");
-            let none = chk.st.intern_levels(&[]);
-            let c = chk.st.mk_const(propext, none);
+            let c = mk_const(chk, name!("propext"), &[]);
             (chk.st.mk_apps(c, &[ab[0], ab[1], heq]), eq_ty)
         }
         None => (heq, ty),
     };
     // `matchEq? heqType`: the type, or its `whnf`.
-    let eq = C::static_name(chk, "Eq");
-    let sides = match app_args(chk, ty, eq, 3) {
+    let sides = match app_args(chk, ty, name!("Eq"), 3) {
         Some(s) => s,
         None => {
             let w = chk.whnf(ty)?;
-            match app_args(chk, w, eq, 3) {
+            match app_args(chk, w, name!("Eq"), 3) {
                 Some(s) => s,
                 None => {
                     return Ok(Rewritten {
@@ -510,7 +449,7 @@ pub fn rewrite<C: SynthHost>(
     let e_new = crate::inst(chk, e_new);
     let binder_name_hint = has_binder_name_hint(chk, rhs);
     let e_type = crate::infer::infer_type(chk, e)?;
-    let a_name = C::static_name(chk, "_a");
+    let a_name = C::static_name(chk, name!("_a"));
     let motive = chk.st.mk_lam(a_name, alpha, e_abst, BinderInfo::Default);
     let failed = |outcome| Rewritten {
         mvars: mvars.clone(),
@@ -519,18 +458,18 @@ pub fn rewrite<C: SynthHost>(
         outcome,
     };
     if let Err(err) = crate::check::check(chk, motive, crate::Transparency::All) {
-        let why = chk.ctx.mctx().infer_failure.filter(|f| f.1 == err.msg);
+        let why = match &*err {
+            crate::Stop::Throws(t) => Some(t.clone()),
+            _ => None,
+        };
         if !crate::caught(chk, &err) {
             return Err(err);
         }
-        return Ok(failed(Outcome::MotiveNotTypeCorrect {
-            motive,
-            why: why.map(|f| f.0),
-        }));
+        return Ok(failed(Outcome::MotiveNotTypeCorrect { motive, why }));
     }
     // The motive must not be dependent: `withLocalDecl `_a .default α fun a => isDefEq (←
     // inferType (eAbst.instantiate1 a)) eType`.
-    let non_dep = with_local_decl(chk, a_name, alpha, BinderInfo::Default, |chk, x| {
+    let non_dep = crate::synth::with_local_decl(chk, a_name, alpha, |chk, x| {
         let body = chk.instantiate_body(e_abst, x);
         let body_ty = crate::infer::infer_type(chk, body)?;
         crate::defeq::is_def_eq(chk, body_ty, e_type)
@@ -540,7 +479,7 @@ pub fn rewrite<C: SynthHost>(
     }
     let u1 = crate::infer::get_level(chk, alpha)?;
     let u2 = crate::infer::get_level(chk, e_type)?;
-    let congr_arg = C::static_name(chk, "congrArg");
+    let congr_arg = C::static_name(chk, name!("congrArg"));
     let ls = chk.st.intern_levels(&[u1, u2]);
     let c = chk.st.mk_const(congr_arg, ls);
     let eq_proof = chk.st.mk_apps(c, &[alpha, e_type, lhs, rhs, motive, heq]);
@@ -554,61 +493,5 @@ pub fn rewrite<C: SynthHost>(
             eq_proof,
             binder_name_hint,
         },
-    })
-}
-
-/// What [`rewrite_rule`] answers: the rule elaborated (`heq`, instantiated), the instance
-/// arguments its elaboration left pending (stuck searches, in the order they were made), its
-/// `TermInfo` records and its metavariables' error contexts, and the rewrite.
-pub struct RuleRewrite {
-    /// The rule's proof.
-    pub heq: ExprId,
-    /// The instance metavariables still pending.
-    pub pending: Vec<ExprId>,
-    /// The elaboration's `TermInfo` records.
-    pub infos: Vec<ElabInfoRecord>,
-    /// The metavariables' error contexts ([`ElabState::take_errs`]).
-    pub errs: Vec<ElabErrInfo>,
-    /// The `_` holes taken as instance arguments ([`ElabState::skipped_hole_scopes`]).
-    pub skipped_hole_scopes: u32,
-    /// The rewrite.
-    pub rewritten: Rewritten,
-}
-
-/// `elabRewrite mvarId e stx symm config` (`Lean/Elab/Tactic/Rewrite.lean`) with the rule `stx`
-/// lowered for the native elaborator (`rule`): `elabTerm stx none (mayPostpone := true)` — the
-/// elaboration (an application's `synthesizeAppInstMVars`, each instance argument tried once,
-/// `synthesizeInstMVarCore`, and its `universeConstraintsCheckpoint`: the native elaborator's),
-/// `Tactic.elabTerm`'s `synthesizeSyntheticMVars (postpone := .yes)` (the pending ones tried again
-/// while one gets assigned) — then the goal's occurs check and
-/// [`rewrite`]. A search that fails, and anything outside the elaborator's subset, declines.
-#[allow(clippy::too_many_arguments)]
-pub fn rewrite_rule<C: SynthHost>(
-    chk: &mut Checker<'_, C>,
-    rule: &ElabTerm,
-    record_info: bool,
-    goal: ExprId,
-    e: ExprId,
-    symm: bool,
-    cfg: &RewriteConfig,
-) -> R<RuleRewrite> {
-    let mut es = ElabState::for_checker(chk, record_info);
-    let heq = crate::elab::elab_term_with_state(chk, &mut es, rule, None)?;
-    crate::elab::synthesize_pending_insts(chk, &mut es, 0, false)?;
-    let pending = es.pending_insts();
-    let heq = crate::inst(chk, heq);
-    if !crate::assign::occurs_check(chk, goal, heq) {
-        return decline("elabRewrite: the goal occurs in the rule");
-    }
-    let rewritten = rewrite(chk, heq, e, symm, cfg)?;
-    let infos = es.take_infos(chk);
-    let errs = es.take_errs();
-    Ok(RuleRewrite {
-        heq,
-        pending,
-        infos,
-        errs,
-        skipped_hole_scopes: es.skipped_hole_scopes(),
-        rewritten,
     })
 }

@@ -13,9 +13,9 @@ pub fn opaque_fix3_red_arg(f: Obj, a: Obj, b: Obj, c: Obj) -> Obj {
         let c = args.pop().expect("c");
         let b = args.pop().expect("b");
         let a = args.pop().expect("a");
-        opaque_fix3_lam_0(cs[0].clone(), a, b, c)
+        opaque_fix3_lam_0(cs[0].take(), a, b, c)
     });
-    Closure::cast_ref(&f).apply(vec![a, b, c, rec.into_obj()])
+    Closure::from_obj(f).into_apply(vec![a, b, c, rec.into_obj()])
 }
 
 /// The recursive call (`_redArg._lam_0`): `opaqueFix₃ R F a b c` (the proof unused).

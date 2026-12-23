@@ -20,7 +20,6 @@ slean-rt = { path = "../../engines/slean-rt" }
 lean-glue = { path = "../../crates/lean-glue" }
 lean-obj = { path = "../../engines/lean-obj" }
 lean-types = { path = "../lean-types" }
-rustc-hash = { workspace = true }
 serde_json = { workspace = true }
 slean-base = { path = "../../engines/slean-base" }
 slean-init = { path = "../slean-init" }
@@ -34,7 +33,6 @@ slean-olean = { path = "../../engines/slean-olean" }
 slean-pack = { path = "../../engines/slean-pack" }
 # CompactedRegion.save's capture (a `.slean` writer's regions) and the held-part reader's hook.
 slean-olean-abi = { path = "../../engines/slean-olean-abi" }
-slean-omega = { path = "../../engines/slean-omega" }
 slean-record = { path = "../../engines/slean-record", features = ["keyed"] }
 slean-sat = { path = "../../engines/slean-sat" }
 slean-sat-lean = { path = "../slean-sat-lean" }
@@ -63,6 +61,3 @@ slean-cadical = { path = "../../engines/slean-cadical" }
 # tests/unit (spec 004 FR34) links the runtime as slean's binary does (`lean_profileit` and the
 # executable's other entries): `cargo test -p slean-lean --features test-runtime`.
 test-runtime = ["slean-rt/lean-lib"]
-# spec 027 FR37: Stage 4c's differential shadow (`cargo xtask slean --elab-shadow`): every term the
-# native elaborator answers is elaborated again by the ported elaborator and the outcomes compared.
-elab-shadow = []

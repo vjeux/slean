@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use crate::jit::aot::is_closed_term;
 use crate::name::{Comp, Name};
+use crate::rename::{Given, Numbers, Rename};
 use crate::types::*;
 
 /// The most instructions a callee copied for a known closure has.
@@ -84,20 +85,14 @@ pub fn plan(
         };
         let mut changed = false;
         let constant = |k: &Name| decl(k).and_then(|d| constant_closure(&d));
-        let mut fresh = params
-            .iter()
-            .map(|q| q.x)
-            .chain([max_var(body), info.max_var])
-            .max()
-            .unwrap_or(0)
-            + 1;
+        let mut numbers = Numbers::after(params, body);
         let mut apply = |h: &Name, ys: &[Arg], x: VarId, t: &IrType| -> Option<Vec<Instr>> {
             let hd = decl(h)?;
             if hd.params().len() != ys.len() {
                 return None;
             }
             match inlinable(&hd, decl) {
-                Some((ps, hb)) => inline_into(&ps, &hb, ys, x, &mut fresh),
+                Some((ps, hb)) => inline_into(&ps, &hb, ys, x, &mut numbers),
                 None => Some(vec![Instr::Vdecl(
                     x,
                     t.clone(),
@@ -132,8 +127,7 @@ pub fn plan(
             &mut changed,
         );
         if changed {
-            let mut info = info.clone();
-            info.max_var = info.max_var.max(fresh - 1);
+            let info = numbers.note(info);
             plan.rewritten.insert(
                 name.clone(),
                 Decl::Fdecl {
@@ -273,7 +267,7 @@ fn copy_name(g: &Name, i: usize, h: &Name) -> Name {
     let of = of.str(&format!("_slean_spec_{i}"));
     let copy = h.comps().iter().fold(of, |n, c| match c {
         Comp::Str(s) => n.str(s),
-        Comp::Num(k) => n.num(*k),
+        c => n.with(c.clone()),
     });
     match (boxed(g), boxed(h)) {
         (true, _) => copy.str("_boxed"),
@@ -348,18 +342,12 @@ fn copy_for(
             return None;
         };
         let p = params[*k].x;
-        let mut fresh = params
-            .iter()
-            .map(|q| q.x)
-            .chain([max_var(body), info.max_var])
-            .max()?
-            + 1;
-        let body = specialize(body, p, h, &set, inline.as_ref(), &mut fresh)?;
+        let mut numbers = Numbers::after(params, body);
+        let body = specialize(body, p, h, &set, inline.as_ref(), &mut numbers)?;
         let mut ps = params.clone();
         ps.remove(*k);
         // The inlined bodies' variables are the copy's too: later passes name theirs after them.
-        let mut info = info.clone();
-        info.max_var = info.max_var.max(fresh - 1);
+        let info = numbers.note(info);
         copies.push(Decl::Fdecl {
             name: names.take(name, *k, h)?,
             params: ps,
@@ -457,14 +445,14 @@ fn specialize(
     h: &Name,
     set: &[(Name, usize)],
     inline: Option<&(Vec<Param>, FnBody)>,
-    fresh: &mut VarId,
+    numbers: &mut Numbers,
 ) -> Option<FnBody> {
     let mut instrs = Vec::with_capacity(b.instrs.len());
     for ins in &b.instrs {
         match ins {
             Instr::Inc { x, .. } | Instr::Dec { x, .. } if *x == p => {}
             Instr::Vdecl(x, t, Expr::Ap(f, ys)) if *f == p => match inline {
-                Some((ps, hb)) => instrs.extend(inline_into(ps, hb, ys, *x, fresh)?),
+                Some((ps, hb)) => instrs.extend(inline_into(ps, hb, ys, *x, numbers)?),
                 None => instrs.push(Instr::Vdecl(
                     *x,
                     t.clone(),
@@ -509,7 +497,7 @@ fn specialize(
                 instrs.push(Instr::Jdecl(
                     *j,
                     ps.clone(),
-                    specialize(jb, p, h, set, inline, fresh)?,
+                    specialize(jb, p, h, set, inline, numbers)?,
                 ));
             }
             other => instrs.push(other.clone()),
@@ -521,9 +509,9 @@ fn specialize(
             for a in alts {
                 new_alts.push(match a {
                     Alt::Ctor(c, jb) => {
-                        Alt::Ctor(c.clone(), specialize(jb, p, h, set, inline, fresh)?)
+                        Alt::Ctor(c.clone(), specialize(jb, p, h, set, inline, numbers)?)
                     }
-                    Alt::Default(jb) => Alt::Default(specialize(jb, p, h, set, inline, fresh)?),
+                    Alt::Default(jb) => Alt::Default(specialize(jb, p, h, set, inline, numbers)?),
                 });
             }
             Terminal::Case {
@@ -574,37 +562,14 @@ fn straight_line(d: &Decl) -> Option<(Vec<Param>, FnBody)> {
     ok.then(|| (params.clone(), body.clone()))
 }
 
-/// The largest variable a body binds (or 0).
-fn max_var(b: &FnBody) -> VarId {
-    let mut m = 0;
-    for i in &b.instrs {
-        match i {
-            Instr::Vdecl(x, _, _) => m = m.max(*x),
-            Instr::Jdecl(_, ps, jb) => {
-                m = m.max(max_var(jb));
-                for q in ps {
-                    m = m.max(q.x);
-                }
-            }
-            _ => {}
-        }
-    }
-    if let Terminal::Case { alts, .. } = &b.term {
-        for a in alts {
-            m = m.max(max_var(a.body()));
-        }
-    }
-    m
-}
-
-/// The instructions of straight-line body `b` (with parameters `ps`, [`straight_line`]) applied to
-/// `args`, binding its result to `result` and its other variables to fresh ones from `fresh`.
+/// The instructions of the straight line `b` (with parameters `ps`, [`straight_line`]) applied to `args`, its
+/// result bound to `result`; `None` where an erased argument stands for more than a value passed on.
 fn inline_into(
     ps: &[Param],
     b: &FnBody,
     args: &[Arg],
     result: VarId,
-    fresh: &mut VarId,
+    numbers: &mut Numbers,
 ) -> Option<Vec<Instr>> {
     let Terminal::Ret(Arg::Var(r)) = &b.term else {
         return None;
@@ -612,83 +577,8 @@ fn inline_into(
     if ps.len() != args.len() {
         return None;
     }
-    let mut map: FxMap<VarId, Arg> = ps.iter().map(|q| q.x).zip(args.iter().cloned()).collect();
-    let mut out = Vec::with_capacity(b.instrs.len());
-    for i in &b.instrs {
-        match i {
-            Instr::Vdecl(v, t, e) => {
-                let e = subst(e, &map)?;
-                let w = if v == r {
-                    result
-                } else {
-                    *fresh += 1;
-                    *fresh - 1
-                };
-                map.insert(*v, Arg::Var(w));
-                out.push(Instr::Vdecl(w, t.clone(), e));
-            }
-            Instr::Inc {
-                x,
-                n,
-                check,
-                persistent,
-            } => out.push(Instr::Inc {
-                x: var_of(&map, *x)?,
-                n: *n,
-                check: *check,
-                persistent: *persistent,
-            }),
-            Instr::Dec {
-                x,
-                n,
-                check,
-                persistent,
-            } => out.push(Instr::Dec {
-                x: var_of(&map, *x)?,
-                n: *n,
-                check: *check,
-                persistent: *persistent,
-            }),
-            _ => return None,
-        }
-    }
-    Some(out)
-}
-
-/// The variable `v` stands for under `map`, if a variable.
-fn var_of(map: &FxMap<VarId, Arg>, v: VarId) -> Option<VarId> {
-    match map.get(&v)? {
-        Arg::Var(w) => Some(*w),
-        Arg::Erased => None,
-    }
-}
-
-/// `e` with its variables replaced as `map` says (every one must be in it).
-fn subst(e: &Expr, map: &FxMap<VarId, Arg>) -> Option<Expr> {
-    let args = |ys: &[Arg]| -> Option<Vec<Arg>> {
-        ys.iter()
-            .map(|a| match a {
-                Arg::Var(v) => map.get(v).cloned(),
-                Arg::Erased => Some(Arg::Erased),
-            })
-            .collect()
-    };
-    let v = |x: VarId| var_of(map, x);
-    Some(match e {
-        Expr::Ctor(c, ys) => Expr::Ctor(c.clone(), args(ys)?),
-        Expr::Reset(n, x) => Expr::Reset(*n, v(*x)?),
-        Expr::Reuse(x, c, u, ys) => Expr::Reuse(v(*x)?, c.clone(), *u, args(ys)?),
-        Expr::Proj(i, x) => Expr::Proj(*i, v(*x)?),
-        Expr::UProj(i, x) => Expr::UProj(*i, v(*x)?),
-        Expr::SProj(n, o, x) => Expr::SProj(*n, *o, v(*x)?),
-        Expr::Fap(f, ys) => Expr::Fap(f.clone(), args(ys)?),
-        Expr::Pap(f, ys) => Expr::Pap(f.clone(), args(ys)?),
-        Expr::Ap(x, ys) => Expr::Ap(v(*x)?, args(ys)?),
-        Expr::Box(t, x) => Expr::Box(t.clone(), v(*x)?),
-        Expr::Unbox(x) => Expr::Unbox(v(*x)?),
-        Expr::Lit(l, o) => Expr::Lit(l.clone(), *o),
-        Expr::IsShared(x) => Expr::IsShared(v(*x)?),
-    })
+    let mut copy = Rename::copy(Given::args(ps, args, b)?, numbers).naming(*r, result);
+    Some(copy.body(b).instrs)
 }
 
 #[cfg(test)]
@@ -855,10 +745,10 @@ mod tests {
             "the wrapper inlined: {body:?}"
         );
         assert!(
-            max_var(body) <= info.max_var,
+            (Numbers::after(&[], body).var - 1) <= info.max_var,
             "max_var {} below the body's {}",
             info.max_var,
-            max_var(body)
+            (Numbers::after(&[], body).var - 1)
         );
         // Applied where it is made (`g` inlined into the caller): a direct call of `eq`, the
         // closure released, `max_var` counting the inlined variables.
@@ -904,6 +794,6 @@ mod tests {
                 .iter()
                 .any(|i| matches!(i, Instr::Dec { x: 3, .. }))
         );
-        assert!(max_var(body) <= info.max_var);
+        assert!((Numbers::after(&[], body).var - 1) <= info.max_var);
     }
 }

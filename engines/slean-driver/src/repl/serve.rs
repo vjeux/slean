@@ -47,7 +47,8 @@ pub fn serve(path: &Path) -> Result<(), Uncaught> {
     let listener = {
         let l = ReplListener::bind("127.0.0.1:0").map_err(|e| err(&e))?;
         let addr = l.local_addr().map_err(|e| err(&e))?;
-        std::fs::write(path, format!("{addr}\n")).map_err(|e| err(&e))?;
+        slean_base::replace::replace_file(path, format!("{addr}\n").as_bytes())
+            .map_err(|e| err(&e))?;
         l
     };
     for conn in listener.incoming() {

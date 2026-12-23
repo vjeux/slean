@@ -3,6 +3,7 @@
 //! back byte for byte, round trips of fresh objects, closures (format v3), and Lean's error
 //! messages.
 
+use slean_base::names::{self, Part};
 use slean_olean_abi::externs::{
     lean_compacted_region_free, lean_compacted_region_read, lean_compacted_region_save,
     slean_module_part_save,
@@ -47,11 +48,14 @@ unsafe fn mk_str(s: &str) -> *mut lean_object {
 }
 
 /// A `Name` object with its cached hash (`Name.str` has a computed `hash` field).
-unsafe fn mk_name(dotted: &str) -> *mut lean_object {
+unsafe fn mk_name(text: &str) -> *mut lean_object {
     unsafe {
         let mut n = lean_box(0);
         let mut h = ANONYMOUS_NAME_HASH;
-        for part in dotted.split('.') {
+        for part in names::read(text).expect("Lean reads a name") {
+            let Part::Str(part) = part else {
+                panic!("a number in {text}");
+            };
             h = name_str_hash(h, lean_string_hash(part));
             let o = lean_alloc_ctor(1, 2, 8);
             lean_ctor_set(o, 0, n);
@@ -753,6 +757,11 @@ fn a_region_whose_library_changed_since_is_refused() {
         slean_olean_abi::libs::split_library_id(&path),
         (path.as_str(), None)
     );
+    // (linked again in place, as many bytes and its time put back: spec 011 FR33)
+    slean_test_env::store_over(&lib, b"A library");
+    let after = slean_olean_abi::libs::library_identity(&path).unwrap();
+    assert_ne!(after, now);
+    let now = after;
     let f = closure_snapshot_with_libraries(&dir, "changed", &[(0x1000, format!("{path}\01:2:3"))]);
     // SAFETY: a region file this test wrote, refused before any object is read.
     let r = unsafe {
@@ -996,9 +1005,8 @@ fn errors_are_leans() {
 fn unchanged_regions_are_shared_by_their_reads() {
     init();
     // (a file changed just before a read may change again and keep its identity)
-    let settled = || {
-        std::thread::sleep(slean_olean::archive::SETTLED + std::time::Duration::from_millis(100))
-    };
+    let settled =
+        || std::thread::sleep(slean_base::file::SETTLED + std::time::Duration::from_millis(100));
     let lib = lib_lean();
     let rel = "Init/Data/Array/Basic.olean";
     let originals = parts(&lib.join(rel));

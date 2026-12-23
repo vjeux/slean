@@ -279,7 +279,7 @@ pub fn spes_lam_0(st: Obj, p: Obj) -> Obj {
 #[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.modifyState._redArg._lam_0")]
 pub fn spems_lam_0(f: Obj, p: Obj) -> Obj {
     let p = Prod::<List<Obj>, Obj>::from_obj(p);
-    let st = Closure::from_obj(f).apply1(p.snd().clone());
+    let st = Closure::from_obj(f).into_apply1(p.snd().clone());
     Prod::new(p.fst().clone(), st).into_obj()
 }
 
@@ -564,7 +564,7 @@ pub fn replay_of_filter(
 pub fn rspe_add_entry_lam(add_entry_fn: Obj, s: Obj, e: Obj) -> Obj {
     let s = Prod::<List<Obj>, Obj>::from_obj(s);
     let entries = List::cons(e.clone(), s.fst().clone());
-    let st = Closure::cast_ref(&add_entry_fn).apply2(s.snd().clone(), e);
+    let st = Closure::from_obj(add_entry_fn).into_apply2(s.snd().clone(), e);
     Prod::new(entries, st).into_obj()
 }
 
@@ -580,7 +580,7 @@ pub fn rspe_export_entries_lam(export_q: Obj, to_array_fn: Obj, env: Obj, s: Obj
     let entries = List::from_vec(rev);
     match lean_types::Option::<Obj>::cast_ref(&export_q).get() {
         None => {
-            let arr = Closure::cast_ref(&to_array_fn).apply1(entries.into_obj());
+            let arr = Closure::from_obj(to_array_fn).into_apply1(entries.into_obj());
             OLeanEntries::<Obj>::mk(arr.clone(), arr.clone(), arr).into_obj()
         }
         Some(f) => Closure::cast_ref(f).apply3(env, s.snd().clone(), entries.into_obj()),
@@ -621,7 +621,7 @@ pub fn rspe_no_entries_lam(_s: &Obj) -> Obj {
     boxed
 )]
 pub fn rspe_add_imported_lam(add_imported_fn: Obj, nil: Obj, as_: Obj, _ctx: &Obj) -> Obj {
-    let st = Closure::cast_ref(&add_imported_fn).apply1(as_);
+    let st = Closure::from_obj(add_imported_fn).into_apply1(as_);
     lean_obj::closure::est_out(Ok(Prod::<Obj, Obj>::new(nil, st).into_obj()))
 }
 
@@ -643,7 +643,7 @@ pub fn rspe_replay_lam(
     let new = St::from_obj(new);
     let new_entries =
         crate::env::environment::take_new_entries(new.fst().clone(), St::cast_ref(old).fst());
-    let r = St::from_obj(Closure::cast_ref(&replay).apply3(
+    let r = St::from_obj(Closure::from_obj(replay).into_apply3(
         new_entries.into_obj(),
         new.snd().clone(),
         s.snd().clone(),
@@ -816,7 +816,7 @@ pub fn mmde_add_entry_lam(s: Obj, p: Obj) -> Obj {
 /// `exportEntriesFn env s`.
 #[lean_obj::lean_export("Lean.mkMapDeclarationExtension._redArg._lam_1")]
 pub fn mmde_export_entries_lam(export_entries_fn: Obj, env: Obj, s: Obj) -> Obj {
-    lean_obj::closure::Closure::from_obj(export_entries_fn).apply2(env, s)
+    lean_obj::closure::Closure::from_obj(export_entries_fn).into_apply2(env, s)
 }
 
 /// `mkMapDeclarationExtension`'s `exportEntriesFn` (`_lam_2`): `fun _ => #[]`.

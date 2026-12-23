@@ -19,11 +19,11 @@ use slean_rt::containers::hash_map::HashMapExt;
 
 type Res<T> = Result<T, lean_types::lean::exception::Exception>;
 
-crate::name! {
-    K_SIMP_POST = "Lean.Parser.Tactic.simpPost",
-    N_REGISTER_UP = "Lean.Meta.Grind.registerBuiltinUpwardPropagator",
-    N_REGISTER_DOWN = "Lean.Meta.Grind.registerBuiltinDownwardPropagator",
-    N_DECLARE = "declare",
+names! {
+    K_SIMP_POST = "Lean.Parser.Tactic.simpPost";
+    N_REGISTER_UP = "Lean.Meta.Grind.registerBuiltinUpwardPropagator";
+    N_REGISTER_DOWN = "Lean.Meta.Grind.registerBuiltinDownwardPropagator";
+    N_DECLARE = "declare";
 }
 
 /// `PropagatorMap.insert m declName p`: `p` in front of `declName`'s propagators.
@@ -166,7 +166,7 @@ fn resolve_global_const_no_overload(
             .clone()
             .into_obj(),
     );
-    let id_str = lean_obj::LString::from_obj(to_string.apply(vec![id.clone().into_obj()]));
+    let id_str = lean_obj::LString::from_obj(to_string.into_apply(vec![id.clone().into_obj()]));
     let consts: Vec<String> = cs
         .iter()
         .map(|c| {

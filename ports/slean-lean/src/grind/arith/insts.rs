@@ -7,7 +7,6 @@
 
 use crate::grind::handles::{Res, meta, sym, with_new_mctx_depth};
 use crate::meta::basic::MetaOps;
-use crate::name;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
@@ -16,13 +15,13 @@ use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 
-name! {
-    NAT = "Nat",
-    IS_CHAR_P = "Lean.Grind.IsCharP",
-    COMM_SEMIRING = "Lean.Grind.CommSemiring",
-    POW_IDENTITY = "Lean.Grind.PowIdentity",
-    NAT_MODULE = "Lean.Grind.NatModule",
-    NO_NAT_ZERO_DIVISORS = "Lean.Grind.NoNatZeroDivisors",
+names! {
+    NAT = "Nat";
+    IS_CHAR_P = "Lean.Grind.IsCharP";
+    COMM_SEMIRING = "Lean.Grind.CommSemiring";
+    POW_IDENTITY = "Lean.Grind.PowIdentity";
+    NAT_MODULE = "Lean.Grind.NatModule";
+    NO_NAT_ZERO_DIVISORS = "Lean.Grind.NoNatZeroDivisors";
 }
 
 /// `mkConst n [u]`.

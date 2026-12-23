@@ -97,7 +97,7 @@ pub fn triggers_of(
     let f = lean_obj::closure::Closure::from_obj(frequency);
     let consts: Vec<Name> = consts.iter().cloned().collect();
     pairs_array(triggers_of_with(
-        &|n| Nat::from_obj(f.apply1(n.clone().into_obj())),
+        &|n| Nat::from_obj(f.clone().into_apply1(n.clone().into_obj())),
         deny_list,
         &consts,
         max_tolerance,
@@ -149,11 +149,9 @@ pub fn prepare_triggers(c: &mut CoreM<'_>, max_tolerance: f64) -> R<TriggerMap> 
     });
     for (trigger, idx) in buckets_in_order {
         let mut sorted = std::mem::take(&mut entries[idx]);
-        crate::server::support::qsort(
+        slean_base::sort::qsort(
             &mut sorted,
-            &mut |a: &(usize, Name, f64), b: &(usize, Name, f64)| {
-                a.2 < b.2 || (a.2 == b.2 && a.0 > b.0)
-            },
+            |a: &(usize, Name, f64), b: &(usize, Name, f64)| a.2 < b.2 || (a.2 == b.2 && a.0 > b.0),
         );
         let list = lean_types::List::from_vec(
             sorted
@@ -243,13 +241,13 @@ impl Ord for Key {
         } else if self.0 > o.0 {
             Ordering::Greater
         } else {
-            slean_rt::containers::name::cmp(&self.1, &o.1)
+            slean_leanobj::form::name_cmp(&self.1, &o.1)
         }
     }
 }
 
 fn trace_class() -> Name {
-    crate::data::vocab::closed::mk_name("sineQuaNon")
+    lean_name!("sineQuaNon")
 }
 
 /// `toMessageData (a, b)`: `.paren (a ++ "," ++ Format.line ++ b)`.

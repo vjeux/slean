@@ -20,5 +20,5 @@ pub mod options_startup;
 pub mod trace_startup;
 pub mod vc_gen;
 
-/// Name and constant helpers (`tactic_do_name!`, `cexpr!`): exported macros, so not behind a version macro.
+/// Name and constant helpers (`tactic_do_name!`, `const_exprs!`): exported macros, so not behind a version macro.
 pub mod util;

@@ -25,11 +25,11 @@ use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentArrayExt;
 
-crate::name! {
-    BASIS = "basis",
-    DISEQS = "diseqs",
-    RING = "ring",
-    TRACE_ELEM = "_",
+names! {
+    BASIS = "basis";
+    DISEQS = "diseqs";
+    RING = "ring";
+    TRACE_ELEM = "_";
 }
 
 fn trace_data(cls: &Name) -> TraceData {

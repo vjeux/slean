@@ -16,7 +16,7 @@ use lean_types::lean::exception::Exception;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     N_X = "x";
 }
 
@@ -125,7 +125,7 @@ pub mod exports {
 
     fn call_k(m: &mut MetaM<'_>, k: &Obj, fvars: Vec<Expr>) -> R<Obj> {
         Closure::from_obj(k.clone())
-            .call(m, vec![LArray::from_vec(fvars).into_obj()])
+            .into_call(m, vec![LArray::from_vec(fvars).into_obj()])
             .map_err(Exception::from_obj)
     }
 

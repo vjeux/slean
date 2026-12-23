@@ -5,7 +5,7 @@ use super::{AltN, Arena, ArgN, C, CodeN, Kind, Span, V, Val};
 use crate::compiler::lcnf::basic::FKey;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::prelude::*;
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::key::Key;
 
 /// The comparison's state: each binder of the second code mapped to the first's.
@@ -145,7 +145,7 @@ impl Eqv<'_> {
     fn sorted(&self, s: Span) -> Vec<AltN> {
         let mut v: Vec<AltN> = self.a.alts_of(s).to_vec();
         v.sort_by(|x, y| match (x, y) {
-            (AltN::Alt(a, ..), AltN::Alt(b, ..)) => slean_rt::containers::name::cmp(a, b),
+            (AltN::Alt(a, ..), AltN::Alt(b, ..)) => slean_leanobj::form::name_cmp(a, b),
             (AltN::Alt(..), AltN::Default(_)) => std::cmp::Ordering::Less,
             (AltN::Default(_), AltN::Alt(..)) => std::cmp::Ordering::Greater,
             _ => std::cmp::Ordering::Equal,

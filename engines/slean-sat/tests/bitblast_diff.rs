@@ -7,15 +7,15 @@
 
 mod common;
 
+use slean_base::random::Random;
 use slean_sat::bitblast::{
     BinOp, BinPred, BoolId, BoolNode, BvId, BvNode, GateOp, Pred, Problem, UnOp, bitblast,
 };
 use slean_sat::lrat::DimacsWriter;
-use slean_sat::rng::Rng;
 
 /// A random expression generator writing the Lean text and the [`Problem`] side by side.
 struct Gen<'a> {
-    rng: &'a mut Rng,
+    rng: &'a mut Random,
     p: Problem,
     /// Expressions made so far, for reuse: (width, text, id).
     pool: Vec<(u64, String, BvId)>,
@@ -42,7 +42,7 @@ impl Gen<'_> {
             0 => 0,
             1 => mask,
             2 => 1 & mask,
-            _ => ((self.rng.next_u64() as u128) << 64 | self.rng.next_u64() as u128) & mask,
+            _ => ((self.rng.bits() as u128) << 64 | self.rng.bits() as u128) & mask,
         }
     }
 
@@ -321,7 +321,7 @@ fn flat(p: &Problem, root: BoolId) -> (usize, String) {
 fn bitblast_random_cases_match_lean() {
     let Some(lean) = common::lean() else { return };
     let n = common::cases(500);
-    let mut rng = Rng::new(0xb17b_1a57);
+    let mut rng = Random::new(0xb17b_1a57);
     let mut lines = String::new();
     let mut ours = Vec::new();
     for _ in 0..n {

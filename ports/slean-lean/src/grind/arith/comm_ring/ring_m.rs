@@ -135,7 +135,7 @@ pub fn modify_comm_ring(m: &mut RingM<'_>, f: impl FnOnce(CommRing) -> CommRing)
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.RingM.modifyCommRing", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_modify_comm_ring(m: &mut RingM<'_>, f: lean_obj::Obj) -> Res<()> {
     modify_comm_ring(m, move |cr| {
-        CommRing::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(cr.into_obj()))
+        CommRing::from_obj(lean_obj::closure::Closure::from_obj(f).into_apply1(cr.into_obj()))
     });
     Ok(())
 }

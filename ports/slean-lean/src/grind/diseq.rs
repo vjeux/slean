@@ -10,17 +10,16 @@ use crate::grind::handles::{Res, panic_m, throw_error};
 use crate::core::rt::message::indent_expr;
 use crate::grind::goal_types::is_eqv;
 use crate::m;
-use crate::name;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 
-name! {
-    EQ = "Eq",
-    NE_SYMM = "Ne.symm",
-    NE_OF_NE_OF_EQ_LEFT = "Lean.Grind.ne_of_ne_of_eq_left",
-    NE_OF_NE_OF_EQ_RIGHT = "Lean.Grind.ne_of_ne_of_eq_right",
+names! {
+    EQ = "Eq";
+    NE_SYMM = "Ne.symm";
+    NE_OF_NE_OF_EQ_LEFT = "Lean.Grind.ne_of_ne_of_eq_left";
+    NE_OF_NE_OF_EQ_RIGHT = "Lean.Grind.ne_of_ne_of_eq_right";
 }
 
 fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
@@ -98,8 +97,8 @@ pub fn mk_diseq_proof(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<Expr> {
     }
 }
 
-crate::name! {
-    DUMMY_EQ_HEAD = "Eq",
+names! {
+    DUMMY_EQ_HEAD = "Eq";
 }
 
 /// `getDiseqFor? a b`: the equality congruent to `a = b` (the congruence table's lookup through

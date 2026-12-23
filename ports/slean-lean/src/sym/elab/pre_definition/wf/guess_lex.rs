@@ -22,21 +22,21 @@ use lean_types::lean::level::Level;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-crate::name! {
-    NAT = "Nat",
-    WF_REL = "WellFoundedRelation",
-    SIZE_OF = "SizeOf",
-    SIZE_OF_FN = "SizeOf.sizeOf",
-    SIZE_OF_WF_REL = "sizeOfWFRel",
-    NOT = "Not",
-    LT = "LT.lt",
-    LE = "LE.le",
-    GT = "GT.gt",
-    GE = "GE.ge",
-    EQ = "Eq",
-    INST_LT_NAT = "instLTNat",
-    INST_LE_NAT = "instLENat",
-    PROD_MK = "Prod.mk",
+names! {
+    NAT = "Nat";
+    WF_REL = "WellFoundedRelation";
+    SIZE_OF = "SizeOf";
+    SIZE_OF_FN = "SizeOf.sizeOf";
+    SIZE_OF_WF_REL = "sizeOfWFRel";
+    NOT = "Not";
+    LT = "LT.lt";
+    LE = "LE.le";
+    pub(crate) GT = "GT.gt";
+    pub(crate) GE = "GE.ge";
+    EQ = "Eq";
+    INST_LT_NAT = "instLTNat";
+    INST_LE_NAT = "instLENat";
+    PROD_MK = "Prod.mk";
 }
 
 fn cst(n: &Name, ls: Vec<Level>) -> Expr {
@@ -1323,7 +1323,7 @@ pub fn saved_local_context_run(
 ) -> Res<lean_obj::Obj> {
     saved_local_context_run_with(m, &slc, |m| {
         lean_obj::closure::Closure::from_obj(k)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }
@@ -1357,15 +1357,15 @@ pub fn collect_headers(
     use lean_types::{Prod, ProdApi};
     let init = Prod::new(Nat::small(0), lean_obj::LString::new(""));
     let r = lean_obj::closure::Closure::from_obj(a)
-        .call(m, vec![init.into_obj()])
+        .into_call(m, vec![init.into_obj()])
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let r = Prod::<lean_obj::Obj, Prod<Nat, lean_obj::LString>>::from_obj(r);
     Ok(Prod::new(r.fst().clone(), r.snd().snd().clone()))
 }
 
-crate::name! {
-    SHOW_INFERRED_TERMINATION_BY = "showInferredTerminationBy",
-    TERMINATION_BY_KIND = "Lean.Parser.Termination.terminationBy",
+names! {
+    SHOW_INFERRED_TERMINATION_BY = "showInferredTerminationBy";
+    TERMINATION_BY_KIND = "Lean.Parser.Termination.terminationBy";
 }
 
 /// `reportTerminationMeasures preDefs termMeasures`: the inferred measure shown (under
@@ -1579,8 +1579,8 @@ pub fn complex_measures(
     Ok(LArray::from_vec(result))
 }
 
-crate::name! {
-    WF_TRACE_CLS = "Elab.definition.wf",
+names! {
+    WF_TRACE_CLS = "Elab.definition.wf";
 }
 
 // ------------------------------------------------------------------ recursive calls
@@ -1829,7 +1829,8 @@ pub fn with_rec_apps(
     let k = lean_obj::closure::Closure::from_obj(k);
     let n = fixed_prefix_size.to_u64().unwrap_or(u64::MAX) as usize;
     let out = with_rec_apps_with(m, &rec_fn_name, n, param, e, &mut |m, p, args| {
-        k.call(m, vec![p.into_obj(), args.into_obj()])
+        k.clone()
+            .into_call(m, vec![p.into_obj(), args.into_obj()])
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })?;
     Ok(LArray::from_vec(out))
@@ -2125,9 +2126,9 @@ pub fn guess_lex(
 
 // ------------------------------------------------------------------ `evalRecCall`
 
-crate::name! {
-    ELAB_DEFINITION_WF_TRACE = "Elab.definition.wf",
-    TACTIC_DECREASING_TACTIC_KIND = "tacticDecreasing_tactic",
+names! {
+    ELAB_DEFINITION_WF_TRACE = "Elab.definition.wf";
+    TACTIC_DECREASING_TACTIC_KIND = "tacticDecreasing_tactic";
 }
 
 /// `withoutErrToSorry x`.
@@ -2465,7 +2466,7 @@ pub fn entry_with_user_names(
     let xs: Vec<Expr> = xs.iter().cloned().collect();
     with_user_names(m, &xs, &ns, |m| {
         lean_obj::closure::Closure::from_obj(k)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }
@@ -2536,7 +2537,7 @@ fn solve_calls(
         .get(idx)
         .cloned()
         .expect("the measure index is in range");
-    let x = lean_obj::closure::Closure::cast_ref(&call).apply1(measure);
+    let x = lean_obj::closure::Closure::from_obj(call).into_apply1(measure);
     let inst = st[0].clone();
     let mut caps: Vec<lean_obj::Obj> = st.to_vec();
     caps.extend([

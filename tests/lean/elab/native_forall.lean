@@ -1,5 +1,5 @@
 /-!
-Native-arena elaboration (spec 027 FR31): `∀ x, p` and `(x : A) → B` elaborate as Lean's
+spec 023 FR114: `∀ x, p` and `(x : A) → B` elaborate as Lean's
 `elabForall` / `elabDepArrow` do, their binders as `elabBinders` makes them, and the `TermInfo`s
 under them carry the local context with the binders in it: the unused-variable linter reports
 exactly Lean's warnings.

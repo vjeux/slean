@@ -218,7 +218,7 @@ pub fn mk_simple_eq_thm(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> R<O
         0,
         |m, caps, _| {
             let act = Closure::from_monadic_fn_with::<MetaFamily>(
-                vec![caps[0].clone(), caps[1].clone()],
+                vec![caps[0].take(), caps[1].take()],
                 0,
                 |m, caps, _| {
                     let n = Name::cast_ref(&caps[0]);
@@ -281,7 +281,7 @@ fn visible_fns(
 /// `f declName` for a registered getter `f : Name → MetaM (Option α)`.
 fn call_getter(m: &mut MetaM<'_>, f: &lean_obj::Obj, decl_name: &Name) -> R<lean_obj::Obj> {
     let c = lean_obj::closure::Closure::from_obj(f.clone());
-    c.call(m, vec![decl_name.clone().into_obj()])
+    c.into_call(m, vec![decl_name.clone().into_obj()])
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
 
@@ -500,7 +500,7 @@ pub fn ensure_eqn_reserved_names_available(
     ensure_reserved_name_available(core, decl_name, "eq_1")
 }
 
-crate::static_name! {
+names! {
     C_ELAB_DEFINITION_EQNS = "Elab.definition.eqns";
 }
 

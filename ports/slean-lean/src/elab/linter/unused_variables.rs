@@ -812,7 +812,7 @@ fn includes(sup: (usize, usize), sub: (usize, usize)) -> bool {
 /// `ignoreFns.any (· declStx stack linterOpts)`.
 fn any_ignore(ignore_fns: &[Obj], decl_stx: &Syntax, stack: &Obj, opts: &LinterOptions) -> bool {
     ignore_fns.iter().any(|f| {
-        let r = lean_obj::closure::Closure::from_obj(f.clone()).apply3(
+        let r = lean_obj::closure::Closure::from_obj(f.clone()).into_apply3(
             decl_stx.clone().into_obj(),
             stack.clone(),
             opts.clone().into_obj(),
@@ -1002,7 +1002,7 @@ pub fn run(
         }
         unused.push((decl_stx, user_name));
     }
-    // `unused.qsort (·.1.getPos?.get! < ·.1.getPos?.get!)`: distinct declarations' positions
+    // `unused.qsort (·.1.getPos?.get! < ·.1.getPos?.get!)`
     let pos = |stx: &Syntax| {
         use lean_types::init::prelude::PosRawApi as _;
         slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
@@ -1010,7 +1010,7 @@ pub fn run(
             .and_then(|p| p.byte_idx().to_small())
             .unwrap_or(0)
     };
-    unused.sort_by_key(|(stx, _)| pos(stx));
+    slean_base::sort::qsort(&mut unused, |(a, _), (b, _)| pos(a) < pos(b));
     for (decl_stx, user_name) in unused {
         use lean_types::lean::message::{MessageData, MessageDataApi as _};
         use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi as _};

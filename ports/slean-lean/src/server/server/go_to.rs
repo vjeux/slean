@@ -214,7 +214,7 @@ pub fn go_to_m_run(
     lctx: LocalContext,
     act: Obj,
 ) -> Result<Obj, IoError> {
-    let act = Closure::from_obj(act).apply1(ctx.into_obj());
+    let act = Closure::from_obj(act).into_apply1(ctx.into_obj());
     crate::elab::info_tree::main::context_info_run_meta_m(ci, lctx, act)
 }
 

@@ -427,7 +427,7 @@ pub fn get_widgets(
     requests::request_m_map_task_costly(task, f.into_obj(), rc)
 }
 
-crate::static_name! {
+names! {
     N_WIDGET_MODULE = "Lean.Widget.Module";
     N_WIDGET_INSTANCE = "Lean.Widget.WidgetInstance";
 }
@@ -664,7 +664,7 @@ fn modify_panel_widgets(
         let env = lean_types::lean::environment::LeanEnvironment::from_obj(
             args.pop().expect("the environment"),
         );
-        modify_panel_widgets_state(env, c[0].clone()).into_obj()
+        modify_panel_widgets_state(env, c[0].take()).into_obj()
     });
     Closure::cast_ref(inst_menv.modify_env()).apply1(g.into_obj())
 }
@@ -675,7 +675,7 @@ pub(crate) fn add_local_fn(wi: WidgetInstance) -> Closure {
     Closure::from_fn_with(vec![wi.into_obj()], 1, |c, mut args| {
         let s =
             TreeMap::<Hash, List<PanelWidgetsExtEntry>>::from_obj(args.pop().expect("the state"));
-        let wi = WidgetInstance::from_obj(c[0].clone());
+        let wi = WidgetInstance::from_obj(c[0].take());
         let h = Boxed::new(wi.javascript_hash());
         let old = s.get(cmp_hash, &h).cloned().unwrap_or_else(List::nil);
         s.insert(

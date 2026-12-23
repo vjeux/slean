@@ -18,7 +18,6 @@ use crate::grind::ac::util::{
 };
 use crate::grind::handles::{Res, panic_m};
 use crate::m;
-use crate::name;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::grind::ac::{Expr as AcExpr, Seq, SeqApi, SeqView};
@@ -38,17 +37,17 @@ use slean_init::tactics::init::grind::ac as lac;
 use slean_rt::containers::PersistentArrayExt;
 use std::cmp::Ordering;
 
-name! {
-    CLS_DEBUG_AC_SIMPLIFY = "grind.debug.ac.simplify",
-    CLS_DEBUG_AC_SIMP = "grind.debug.ac.simp",
-    CLS_AC_ASSERT = "grind.ac.assert",
-    CLS_DEBUG_AC_QUEUE = "grind.debug.ac.queue",
-    CLS_DEBUG_AC_SUPERPOSE = "grind.debug.ac.superpose",
-    CLS_AC_BASIS = "grind.ac.basis",
-    CLS_DEBUG_AC_CHECK = "grind.debug.ac.check",
-    CLS_DEBUG_AC_EQ = "grind.debug.ac.eq",
-    EQ = "Eq",
-    NE = "Ne",
+names! {
+    CLS_DEBUG_AC_SIMPLIFY = "grind.debug.ac.simplify";
+    CLS_DEBUG_AC_SIMP = "grind.debug.ac.simp";
+    CLS_AC_ASSERT = "grind.ac.assert";
+    CLS_DEBUG_AC_QUEUE = "grind.debug.ac.queue";
+    CLS_DEBUG_AC_SUPERPOSE = "grind.debug.ac.superpose";
+    CLS_AC_BASIS = "grind.ac.basis";
+    CLS_DEBUG_AC_CHECK = "grind.debug.ac.check";
+    CLS_DEBUG_AC_EQ = "grind.debug.ac.eq";
+    EQ = "Eq";
+    NE = "Ne";
 }
 
 fn goal<'b, 'a>(m: &'b mut ACM<'a>) -> &'b mut GoalM<'a> {
@@ -1065,7 +1064,7 @@ fn seq_hash(s: &Seq) -> u64 {
             None => x.to_string().hash(h),
         }
     }
-    let mut h = std::collections::hash_map::DefaultHasher::new();
+    let mut h = slean_base::hash::table::FxHasher::default();
     let mut s = s.clone();
     loop {
         match s.view() {

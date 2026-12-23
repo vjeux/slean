@@ -17,15 +17,18 @@
 //! [`SynthHost`]: the instance index's candidates, the erased instances, the heartbeat budget.
 
 use crate::Checker;
+use crate::R;
 use crate::ctx::FOREIGN_FVAR;
 use crate::mk_binding::{mk_forall_fvars, mk_lambda_fvars};
-use crate::{ArenaCtx, Lctx, MCtx, MVarKind, Snap, Transparency, decline, eqv_key_of, inst};
-use rustc_hash::{FxHashMap, FxHashSet};
-use slean_kernel::R;
+use crate::{ArenaCtx, Lctx, MCtx, MVarKind, Snap, Transparency, eqv_key_of, inst};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_kernel::level::LevelOps as _;
+use slean_kernel::walk;
+use slean_term::TermsMut as _;
 use slean_term::{
-    BinderInfo, ExprId, ExprNode, ExprView, FVarId, LevelId, LevelView, NameId, Terms as _,
+    BinderInfo, ExprId, ExprNode, ExprView, FVarId, LevelId, LevelView, NameId, NatValue,
+    Terms as _,
 };
-use slean_term::{NameView, TermsMut as _};
 
 /// `AbstractMVarsResult`: an answer with its universe metavariables abstracted as parameters
 /// (`paramNames`) and its expression metavariables as the leading `fun`s of `expr` (`numMVars` of
@@ -291,7 +294,7 @@ pub trait SynthHost: ArenaCtx {
 
     /// `getInstances` on a goal whose telescope's body `ty` is not a class: Lean's `type class
     /// instance expected`, kept by the host, as [`crate::lean_exception`]'s error.
-    fn not_a_class(chk: &mut Checker<'_, Self>, ty: ExprId) -> Box<slean_kernel::KernelError>;
+    fn not_a_class(chk: &mut Checker<'_, Self>, ty: ExprId) -> Box<crate::Stop>;
 
     /// `SynthInstance.main`'s handler for the search of `goal`, which ended with `e`: at a limit (a
     /// runtime exception), Lean's `failed to synthesize` error naming `goal`, no runtime exception
@@ -300,8 +303,8 @@ pub trait SynthHost: ArenaCtx {
     fn search_threw(
         chk: &mut Checker<'_, Self>,
         goal: ExprId,
-        e: Box<slean_kernel::KernelError>,
-    ) -> Box<slean_kernel::KernelError>;
+        e: Box<crate::Stop>,
+    ) -> Box<crate::Stop>;
 
     /// The local instances of the local context `home`, in order: each class and variable.
     fn home_instances(
@@ -309,8 +312,13 @@ pub trait SynthHost: ArenaCtx {
         home: crate::Home,
     ) -> std::rc::Rc<[(NameId, ExprId)]>;
 
-    /// The user-facing name of metavariable `m` (`MetavarDecl.userName`), anonymous when unknown.
-    fn mvar_user_name(chk: &mut Checker<'_, Self>, m: ExprId) -> NameId;
+    /// What `abstractMVars` reads of the metavariable `m`: its type and user name, `None` when it isn't
+    /// of the context's depth. Lean panics at one that nobody declared, and goes on with the default
+    /// declaration.
+    fn mvar_to_abstract(chk: &mut Checker<'_, Self>, m: ExprId) -> Option<(ExprId, NameId)>;
+
+    /// How often the question panicked at a metavariable that nobody declared.
+    fn undeclared_met(chk: &Checker<'_, Self>) -> u32;
 
     /// Whether the metavariable's depth is the context's (`MetavarDecl.depth == mctx.depth`):
     /// `mkTableKey` and `abstractMVars` turn only those into variables.
@@ -360,30 +368,37 @@ pub trait SynthHost: ArenaCtx {
     fn engine_answers<'c>(
         chk: &'c mut Checker<'_, Self>,
         open: bool,
-    ) -> &'c mut FxHashMap<EngineQuery, (Option<AbstractResult>, u8)>;
+    ) -> &'c mut FxHashMap<EngineQuery, CachedAnswer>;
 
-    /// `findCachedResult?` in Meta's resolution cache for a nested query of kind `kind` whose key
-    /// `key` mentions the question's variables only: the entry for its raw key, else, for a query
-    /// without metavariables, for its `SynthNorm` key (whose entries outlive the declaration that
-    /// made them), as its value and the reads it rests on; `None` where Meta's cache has none (or
-    /// the host no such cache).
+    /// `debug.synthInstance.checkCacheHits`: an answer from a cache is searched for again
+    /// ([`SynthHost::uncharged`]) and compared.
+    fn checks_hits(chk: &Checker<'_, Self>) -> bool;
+
+    /// Runs `k` with heartbeat limits of its own, for nobody to pay, and with no answer from a cache checked.
+    fn uncharged<T>(chk: &mut Checker<'_, Self>, k: impl FnOnce(&mut Checker<'_, Self>) -> T) -> T;
+
+    /// `panicCacheHitDiffers`: the cache served `served` for `ty`, and the search again gave `again`. An
+    /// error where the search ended at a limit that ends what's around it too.
+    fn hit_differs(
+        chk: &mut Checker<'_, Self>,
+        ty: ExprId,
+        served: &Option<AbstractResult>,
+        again: R<Option<AbstractResult>>,
+    ) -> R<()>;
+
+    /// Where Meta's resolution cache puts the answer of a query it hasn't got.
+    type Slot;
+
+    /// `findCachedResult?` in Meta's resolution cache: the entry for the query's raw key, else, for a
+    /// query without metavariables, for its `SynthNorm` key (whose entries outlive the declaration that
+    /// made them).
     fn lean_cache_find(
-        _chk: &mut Checker<'_, Self>,
-        _key: ExprId,
-        _kind: PreprocessKind,
-    ) -> R<Option<(Option<AbstractResult>, u8)>> {
-        Ok(None)
-    }
+        chk: &mut Checker<'_, Self>,
+        q: &Query,
+    ) -> R<Result<CachedAnswer, Self::Slot>>;
 
-    /// `cacheResult` for the answer `r` (resting on the reads `reads`) of such a query, missing from
-    /// Meta's cache: Meta's cache gets it with the question's answer.
-    fn lean_cache_add(
-        _chk: &mut Checker<'_, Self>,
-        _key: ExprId,
-        _r: &Option<AbstractResult>,
-        _reads: u8,
-    ) {
-    }
+    /// `cacheResult` for the answer of a query missing from Meta's cache.
+    fn lean_cache_add(chk: &mut Checker<'_, Self>, slot: Self::Slot, a: &CachedAnswer);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -419,8 +434,8 @@ fn is_class_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
         Ok(match chk.find_or_load_const(n) {
             // `getConstTemp?` throws.
             None => {
-                let unknown = crate::InferFailure::UnknownConstant(n);
-                return crate::infer::fail(chk, unknown, "isClassQuick?: an unknown constant");
+                let unknown = crate::Throw::UnknownConstant(n);
+                return crate::error::throw(chk, unknown);
             }
             // `getConstTemp?`'s `getDefInfoTemp`: a definition may unfold at `default` and `all`,
             // below them only a reducible one.
@@ -438,8 +453,8 @@ fn is_class_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
     };
     Ok(match chk.st.expr_view(e) {
         ExprView::BVar(_)
-        | ExprView::NatSmall(_)
-        | ExprView::NatBig(_)
+        | ExprView::Nat(NatValue::Small(_))
+        | ExprView::Nat(NatValue::Big(_))
         | ExprView::Str(_)
         | ExprView::FVar(_)
         | ExprView::Sort(_)
@@ -656,14 +671,19 @@ pub(crate) fn with_local_decl<C: ArenaCtx, T>(
     })
 }
 
-/// `abstractMVars e (levels := true)`: the metavariables at the context's depth abstracted, each
-/// expression one a fresh free variable (its name taken from the generator) bound by a leading
-/// `fun`, each universe one a parameter `_abstMVar.<i>`.
-pub fn abstract_mvars<C: SynthHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<AbstractResult> {
+/// `abstractMVars e levels`: the metavariables at the context's depth abstracted, each expression
+/// one a fresh free variable (its name taken from the generator) bound by a leading `fun`, with
+/// `levels` each universe one a parameter `_abstMVar.<i>`. And the heartbeats Lean's pays.
+pub fn abstract_mvars<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    levels: bool,
+) -> R<(AbstractResult, u64)> {
     let e = inst(chk, e);
     let abst = chk.st.mk_name_str(NameId::ANONYMOUS, "_abstMVar");
     let x = chk.st.mk_name_str(NameId::ANONYMOUS, "x");
     let mut s = Abst {
+        levels,
         abst,
         x,
         param_names: Vec::new(),
@@ -675,15 +695,14 @@ pub fn abstract_mvars<C: SynthHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Ab
         heartbeats: 0,
     };
     let (e, heartbeats) = s.expr(chk, e)?;
-    let expr = mk_lambda_fvars(chk, &s.fvars, e, false)?;
-    chk.ctx
-        .charge_heartbeats(heartbeats.saturating_add(s.heartbeats).min(1 << 40));
-    Ok(AbstractResult {
+    let expr = crate::mk_binding::lctx_mk_lambda(chk, &s.fvars, e)?;
+    let r = AbstractResult {
         param_names: s.param_names,
         num_mvars: s.fvars.len(),
         mvars: s.mvars,
         expr,
-    })
+    };
+    Ok((r, heartbeats.saturating_add(s.heartbeats)))
 }
 
 /// spec 001 FR5: the heartbeats Lean's `abstractMVars` pays for a node with metavariables, measured on
@@ -902,6 +921,8 @@ fn charge_tree<C: ArenaCtx>(chk: &Checker<'_, C>, n: u64) {
 }
 
 struct Abst {
+    /// Whether universe metavariables are abstracted too.
+    levels: bool,
     abst: NameId,
     x: NameId,
     param_names: Vec<NameId>,
@@ -911,7 +932,7 @@ struct Abst {
     lmap: FxHashMap<LevelId, LevelId>,
     emap: FxHashMap<ExprId, ExprId>,
     /// Each term abstracted, and the heartbeats of its nodes with metavariables ([`abstract_heartbeats`]),
-    /// a shared one's each time it occurs: Lean walks it each time.
+    /// a shared one's each time it occurs: Lean walks it each time, and so does this one where Lean panics.
     terms: FxHashMap<ExprId, (ExprId, u64)>,
     /// The heartbeats of the abstracted metavariables' types.
     heartbeats: u64,
@@ -919,7 +940,7 @@ struct Abst {
 
 impl Abst {
     fn level<C: SynthHost>(&mut self, chk: &mut Checker<'_, C>, u: LevelId) -> LevelId {
-        if !chk.st.level(u).has_mvar() {
+        if !self.levels || !chk.st.level(u).has_mvar() {
             return u;
         }
         match chk.st.level_view(u) {
@@ -931,11 +952,11 @@ impl Abst {
             // changed (the node kept unless a simplification applies).
             LevelView::Max(v, w) => {
                 let (v, w) = (self.level(chk, v), self.level(chk, w));
-                crate::level::mk_level_max_prime(chk, v, w)
+                chk.st.mk_level_max_prime(v, w)
             }
             LevelView::IMax(v, w) => {
                 let (v, w) = (self.level(chk, v), self.level(chk, w));
-                crate::level::mk_level_imax_prime(chk, v, w)
+                chk.st.mk_level_imax_prime(v, w)
             }
             LevelView::MVar(_) => {
                 if !C::level_mvar_at_depth(chk, u) {
@@ -965,6 +986,7 @@ impl Abst {
         if let Some(&r) = self.terms.get(&e) {
             return Ok(r);
         }
+        let undeclared = C::undeclared_met(chk);
         let mut heartbeats = abstract_heartbeats(chk, e);
         let mut part = |s: &mut Self, chk: &mut Checker<'_, C>, x: ExprId| -> R<ExprId> {
             let (x, n) = s.expr(chk, x)?;
@@ -1009,29 +1031,27 @@ impl Abst {
             }
             _ => e,
         };
-        self.terms.insert(e, (r, heartbeats));
+        if C::undeclared_met(chk) == undeclared {
+            self.terms.insert(e, (r, heartbeats));
+        }
         Ok((r, heartbeats))
     }
 
     /// The metavariable `e` abstracted: a free variable for each.
     fn mvar<C: SynthHost>(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
-        if !C::mvar_at_depth(chk, e) {
+        let Some((ty, user)) = C::mvar_to_abstract(chk, e) else {
             return Ok(e);
-        }
+        };
         if let Some(&x) = self.emap.get(&e) {
             return Ok(x);
         }
-        crate::ensure_mvar(chk, e);
-        let Some(ty) = chk.ctx.mctx().decl(e).map(|d| d.ty) else {
-            return decline("abstractMVars: a metavariable without a declaration");
-        };
         let ty = inst(chk, ty);
         let (ty, heartbeats) = self.expr(chk, ty)?;
         self.heartbeats = self.heartbeats.saturating_add(heartbeats);
-        let user = C::mvar_user_name(chk, e);
         let name = if user == NameId::ANONYMOUS {
             // `(`x).appendIndexAfter fvars.size`
-            append_index_after(chk, self.x, self.fvars.len() as u64)
+            let i = self.fvars.len() as u32;
+            slean_kernel::nbe::inductive::append_index_after(&mut chk.st, self.x, i)
         } else {
             user
         };
@@ -1041,20 +1061,6 @@ impl Abst {
         self.fvars.push(x);
         self.mvars.push(e);
         Ok(x)
-    }
-}
-
-/// `n.appendIndexAfter idx`: `x` and 3 give `x_3`.
-fn append_index_after<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: NameId, idx: u64) -> NameId {
-    match chk.st.name_view(n) {
-        NameView::Str(p, s) => {
-            let s = format!("{}_{idx}", chk.st.str(s));
-            chk.st.mk_name_str(p, &s)
-        }
-        _ => {
-            let s = format!("_{idx}");
-            chk.st.mk_name_str(n, &s)
-        }
     }
 }
 
@@ -1236,11 +1242,11 @@ impl TableKey {
             // `updateMax!`/`updateIMax!` (`mkLevelMax'`; `simpLevelMax'` when unchanged).
             LevelView::Max(a, b) => {
                 let (a, b) = (self.level(chk, a), self.level(chk, b));
-                crate::level::mk_level_max_prime(chk, a, b)
+                chk.st.mk_level_max_prime(a, b)
             }
             LevelView::IMax(a, b) => {
                 let (a, b) = (self.level(chk, a), self.level(chk, b));
-                crate::level::mk_level_imax_prime(chk, a, b)
+                chk.st.mk_level_imax_prime(a, b)
             }
             LevelView::MVar(_) => {
                 if !C::level_mvar_at_depth(chk, u) {
@@ -1477,7 +1483,7 @@ fn has_unused_arguments<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> boo
 
 /// The free variables of `e` (`collectFVars`), added to `used`.
 fn collect_fvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, used: &mut FxHashSet<ExprId>) {
-    used.extend(fvars_in_order(chk, e));
+    used.extend(walk::fvars(&chk.st, e));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1704,7 +1710,8 @@ impl Synth {
         if C::tracing(chk) {
             C::trace_push(chk, SynthTraceEvent::NewAnswer { size: c.size, val });
         }
-        let result = abstract_mvars(chk, val)?;
+        let (result, heartbeats) = abstract_mvars(chk, val, true)?;
+        charge_tree(chk, heartbeats);
         // Inferring the answer's type opens its telescope ([`answer_nodes`]).
         charge_tree(chk, telescope_nodes(chk, result.expr, result.num_mvars));
         let result_type = crate::infer::infer_type(chk, result.expr)?;
@@ -2097,9 +2104,8 @@ impl Synth {
 }
 
 /// `SynthInstance.main type maxResultSize`: the abstracted instance of `ty`, if the search finds
-/// one without metavariables. The caller is at the new metavariable context depth Lean's
-/// `synthInstance?` runs `main` at (`withNewMCtxDepth (allowLevelAssignments := true)`).
-pub fn main<C: SynthHost>(
+/// one without metavariables, at the current metavariable context depth.
+fn main<C: SynthHost>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
     max_result_size: usize,
@@ -2125,6 +2131,25 @@ pub fn main<C: SynthHost>(
     r.map_err(|e| C::search_threw(chk, ty, e))
 }
 
+/// The query's search, at a new metavariable context depth (`withNewMCtxDepth
+/// (allowLevelAssignments := true)`), the context restored after it.
+fn search<C: SynthHost>(chk: &mut Checker<'_, C>, q: &Query) -> R<Option<AbstractResult>> {
+    // The context so far is frozen meanwhile ([`MCtx::freeze`]): the search's snapshots copy only what
+    // it assigns.
+    let frozen = mctx(chk).freeze();
+    let depth = chk.ctx.mctx().depth;
+    mctx(chk).depth = depth + 1;
+    let ty = match q.kind {
+        PreprocessKind::MVarsNoOutputParams => Ok(q.ty),
+        _ => preprocess_out_param(chk, q.ty),
+    };
+    let r = ty.and_then(|ty| main(chk, ty, q.max_result_size));
+    // The state before moved back in (the search's dropped, its metavariables with it): no copy.
+    mctx(chk).thaw(frozen);
+    mctx(chk).depth = depth;
+    r
+}
+
 // ---------------------------------------------------------------------------------------------
 // `synthInstance?` and `synthPending` for a resolution nested in this one (an instance-typed
 // metavariable `isDefEq` is stuck on): the query preprocessed, resolved at a new metavariable
@@ -2145,6 +2170,71 @@ pub enum PreprocessKind {
 /// `preprocess`'s `keyExprWildcard` (`mkFVar { name := `__wild__ }`): a free variable id no
 /// context reaches, given to Lean as that one.
 pub const WILD_FVAR: u32 = (1 << 29) - 1;
+
+/// A type class query as `synthInstanceCore?` prepares it. The search and both caches ask with one,
+/// and only [`Query::prepare`] makes it.
+pub struct Query {
+    ty: ExprId,
+    key: ExprId,
+    kind: PreprocessKind,
+    local_insts: Vec<(NameId, ExprId)>,
+    synth_pending_depth: u32,
+    max_result_size: usize,
+}
+
+impl Query {
+    /// The query for `type` at the current position.
+    fn prepare<C: SynthHost>(
+        chk: &mut Checker<'_, C>,
+        ty: ExprId,
+        max_result_size: usize,
+    ) -> R<Query> {
+        let (ty, key, kind) = preprocess(chk, ty)?;
+        Ok(Query {
+            ty,
+            key,
+            kind,
+            local_insts: local_instances(chk),
+            synth_pending_depth: chk.ctx.config().synth_pending_depth,
+            max_result_size,
+        })
+    }
+
+    /// `cacheKeyType`: the type, its output parameters and the universe parameters only they use
+    /// replaced by wildcards.
+    pub fn key(&self) -> ExprId {
+        self.key
+    }
+
+    /// Which metavariables the type has.
+    pub fn kind(&self) -> PreprocessKind {
+        self.kind
+    }
+
+    /// `localInsts`: each class and variable.
+    pub fn local_insts(&self) -> &[(NameId, ExprId)] {
+        &self.local_insts
+    }
+
+    /// `synthPendingDepth`, where the query is asked.
+    pub fn synth_pending_depth(&self) -> u32 {
+        self.synth_pending_depth
+    }
+
+    /// `maxResultSize`
+    pub fn max_result_size(&self) -> usize {
+        self.max_result_size
+    }
+}
+
+/// What a cache keeps of a query (`cacheValue?`'s), and the reads it rests on.
+#[derive(Clone)]
+pub struct CachedAnswer {
+    /// The instance found, or none.
+    pub value: Option<AbstractResult>,
+    /// Which tracked state the search read, a bit each.
+    pub reads: u8,
+}
 
 /// `preprocess type`: the type with its body in weak head normal form, the cache key's type (the
 /// output parameters, and the universe parameters only they use, replaced by wildcards) and the
@@ -2256,7 +2346,8 @@ fn preprocess_out_param<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R
         for i in 0..args.len() {
             let w = chk.whnf(t)?;
             let ExprView::Pi(_, d, b, _) = chk.st.expr_view(w) else {
-                return decline("preprocessOutParam: insufficient number of arguments");
+                let text = "type class resolution failed, insufficient number of arguments";
+                return crate::error::throw(chk, crate::Throw::Text(text));
             };
             if out.contains(&(i as u32)) {
                 let m = mk_fresh_expr_mvar(chk, d, lctx.clone());
@@ -2287,7 +2378,7 @@ fn check_may_have_side_effects<C: SynthHost>(chk: &mut Checker<'_, C>, r: ExprId
     if chk.st.expr(r).has_mvar() {
         return Ok(true);
     }
-    let mut fvars = fvars_in_order(chk, r);
+    let mut fvars = walk::fvars(&chk.st, r);
     let mut i = 0;
     while let Some(&x) = fvars.get(i) {
         i += 1;
@@ -2297,7 +2388,7 @@ fn check_may_have_side_effects<C: SynthHost>(chk: &mut Checker<'_, C>, r: ExprId
             if chk.st.expr(e).has_mvar() {
                 return Ok(true);
             }
-            for y in fvars_in_order(chk, e) {
+            for y in walk::fvars(&chk.st, e) {
                 if !fvars.contains(&y) {
                     fvars.push(y);
                 }
@@ -2307,10 +2398,27 @@ fn check_may_have_side_effects<C: SynthHost>(chk: &mut Checker<'_, C>, r: ExprId
     Ok(false)
 }
 
+/// Runs `k`, which infers the type of a term with metavariables or checks one: Meta keeps neither, and
+/// takes the names of its telescopes each time.
+fn taking_names<C: SynthHost, T>(
+    chk: &mut Checker<'_, C>,
+    k: impl FnOnce(&mut Checker<'_, C>) -> T,
+) -> T {
+    let turned = !chk.ctx.follows_lean_caches() && chk.ctx.follow_lean_caches(true);
+    let r = k(chk);
+    if turned {
+        chk.ctx.follow_lean_caches(false);
+    }
+    r
+}
+
 /// `assignOutParams type result`: `isDefEq type (inferType result)` at default transparency,
 /// synthetic opaque metavariables assignable.
 fn assign_out_params<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId, r: ExprId) -> R<bool> {
-    let rt = crate::infer::infer_type(chk, r)?;
+    let rt = match chk.st.expr(r).has_mvar() {
+        true => taking_names(chk, |chk| crate::infer::infer_type(chk, r))?,
+        false => crate::infer::infer_type(chk, r)?,
+    };
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Default;
     cfg.assign_synthetic_opaque = true;
@@ -2337,7 +2445,7 @@ fn apply_abstract_result<C: SynthHost>(
     }
     let r = inst(chk, r);
     if check_may_have_side_effects(chk, r)? {
-        crate::check::check(chk, r, Transparency::All)?;
+        taking_names(chk, |chk| crate::check::check(chk, r, Transparency::All))?;
     }
     Ok(Some(r))
 }
@@ -2378,121 +2486,138 @@ fn cache_value(
     })
 }
 
-/// `synthInstance? type` for a nested resolution.
+/// `synthInstance? type` for a query inside the question, under `synthInstance?`'s configuration.
 pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
-    let tracing = C::tracing(chk);
     let ty = inst(chk, ty);
-    let enter_idx = if tracing {
-        Some(C::trace_push(chk, SynthTraceEvent::NestedEnter { ty }))
-    } else {
-        None
-    };
-    let r = synth_instance_inner(chk, ty, tracing);
-    if let Some(ei) = enter_idx {
-        let ty_after = inst(chk, ty);
-        C::trace_patch(chk, ei, |ev| {
-            *ev = SynthTraceEvent::NestedEnter { ty: ty_after };
-        });
-        let outcome = match &r {
-            Ok(Some(_)) => SynthTraceOutcome::Ok,
-            Ok(None) => SynthTraceOutcome::Fail,
-            Err(e) if crate::is_stuck(e) => SynthTraceOutcome::Stuck,
-            Err(_) => SynthTraceOutcome::Fail,
-        };
-        C::trace_push(chk, SynthTraceEvent::NestedExit { outcome });
+    if !C::tracing(chk) {
+        return synth_instance_core(chk, ty, None);
     }
+    let enter = C::trace_push(chk, SynthTraceEvent::NestedEnter { ty });
+    let r = synth_instance_core(chk, ty, None);
+    let ty = inst(chk, ty);
+    C::trace_patch(chk, enter, |ev| *ev = SynthTraceEvent::NestedEnter { ty });
+    let outcome = match &r {
+        Ok(Some(_)) => SynthTraceOutcome::Ok,
+        Ok(None) => SynthTraceOutcome::Fail,
+        Err(e) if crate::is_stuck(e) => SynthTraceOutcome::Stuck,
+        Err(_) => SynthTraceOutcome::Fail,
+    };
+    C::trace_push(chk, SynthTraceEvent::NestedExit { outcome });
     r
 }
 
-fn synth_instance_inner<C: SynthHost>(
+/// `synthInstanceCore? type maxResultSize?`, but for its configuration and its trace node.
+pub fn synth_instance_core<C: SynthHost>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
-    tracing: bool,
+    max_result_size: Option<usize>,
 ) -> R<Option<ExprId>> {
+    // `getRecordedOption synthInstance.maxSize`: the enclosing query's read.
+    let max_result_size = max_result_size.unwrap_or_else(|| {
+        chk.ctx.note_recorded_read(crate::RecordedRead::MaxSize);
+        C::max_result_size(chk)
+    });
+    // The query records what it reads for its cache entry, and it's all the enclosing query's too, however
+    // it ends (`finally`).
+    let outer_reads = chk.ctx.recorded_reads();
+    chk.ctx.set_recorded_reads(0);
     C::query_starts(chk);
-    let (ty, key, kind) = preprocess(chk, ty)?;
-    // `getRecordedOption synthInstance.maxSize`, by the enclosing search.
-    chk.ctx.note_recorded_read(crate::RecordedRead::MaxSize);
-    let max = C::max_result_size(chk);
-    // `findCachedResult?`: Meta's cache, as the question found it and with what the question added.
-    // It may have no name for a query with metavariables or with variables of the checker's own: the
-    // engine keeps those itself.
-    let open = chk.st.expr(key).has_mvar();
-    let insts = local_instances(chk);
-    let own = (open || mentions_checker_fvar(chk, key, &insts)).then(|| EngineQuery {
-        local_insts: insts,
+    let ty = inst(chk, ty);
+    let r = Query::prepare(chk, ty, max_result_size).and_then(|q| answer(chk, &q));
+    chk.ctx
+        .set_recorded_reads(outer_reads | chk.ctx.recorded_reads());
+    r
+}
+
+/// A query's instance, from a cache or the search.
+fn answer<C: SynthHost>(chk: &mut Checker<'_, C>, q: &Query) -> R<Option<ExprId>> {
+    let tracing = C::tracing(chk);
+    // Meta's cache, as the question found it and with what the question added. It may have no name for
+    // a query with metavariables or with variables of the checker's own: the engine keeps those itself.
+    let open = chk.st.expr(q.key).has_mvar();
+    let own = (open || mentions_checker_fvar(chk, q.key, &q.local_insts)).then(|| EngineQuery {
+        local_insts: q.local_insts.clone(),
         // The cache's keys compare their types with `Expr.eqv`.
-        ty: eqv_key_of(chk, key),
-        synth_pending_depth: chk.ctx.config().synth_pending_depth,
-        max_result_size: max,
+        ty: eqv_key_of(chk, q.key),
+        synth_pending_depth: q.synth_pending_depth,
+        max_result_size: q.max_result_size,
     });
     let kept = own
         .as_ref()
-        .and_then(|q| C::engine_answers(chk, open).get(q).cloned());
-    // An answer brings the reads it rests on to the enclosing search (`findCachedResult?` merges the
-    // entry's dependencies), and a new one records its own.
-    let hit = match kept {
-        Some(hit) => Some(hit),
-        None => C::lean_cache_find(chk, key, kind)?,
+        .and_then(|own| C::engine_answers(chk, open).get(own).cloned());
+    let found = match kept {
+        Some(a) => Ok(a),
+        None => C::lean_cache_find(chk, q)?,
     };
     if tracing {
-        let cached = hit.is_some();
+        let (ty, cached) = (q.ty, found.is_ok());
         C::trace_push(chk, SynthTraceEvent::Cache { ty, cached });
     }
-    if let Some((r, reads)) = hit {
-        chk.ctx.set_recorded_reads(chk.ctx.recorded_reads() | reads);
-        let out = apply_cached_abstract_result(chk, ty, r)?;
-        if tracing {
-            C::trace_push(
-                chk,
-                SynthTraceEvent::NestedResult {
-                    val: out,
-                    cached: true,
-                },
-            );
+    let cached = found.is_ok();
+    let out = match found {
+        Ok(a) => {
+            chk.ctx
+                .set_recorded_reads(chk.ctx.recorded_reads() | a.reads);
+            check_hit(chk, q, &a.value)?;
+            apply_cached_abstract_result(chk, q.ty, a.value)?
         }
-        return Ok(out);
-    }
-    let outer_reads = chk.ctx.recorded_reads();
-    chk.ctx.set_recorded_reads(0);
-    // `withNewMCtxDepth (allowLevelAssignments := true)`: a deeper context, restored after. The
-    // context so far is frozen meanwhile ([`MCtx::freeze`]): the search's snapshots copy only what
-    // it assigns.
-    let frozen = mctx(chk).freeze();
-    let depth = chk.ctx.mctx().depth;
-    mctx(chk).depth = depth + 1;
-    let r = (|| {
-        let t = if kind == PreprocessKind::MVarsNoOutputParams {
-            ty
-        } else {
-            preprocess_out_param(chk, ty)?
-        };
-        main(chk, t, max)
-    })();
-    // The state before moved back in (the search's dropped, its metavariables with it): no copy.
-    mctx(chk).thaw(frozen);
-    mctx(chk).depth = depth;
-    let r = r.and_then(|a| Ok((apply_abstract_result(chk, ty, a.clone())?, a)));
-    // `cacheResult`'s dependencies are read once the answer is applied, and an answer whose
-    // application throws is not kept: its reads are the enclosing query's either way (`finally`).
-    let reads = chk.ctx.recorded_reads();
-    chk.ctx.set_recorded_reads(outer_reads | reads);
-    let (out, a) = r?;
+        Err(slot) => {
+            let a = search(chk, q)?;
+            let out = apply_abstract_result(chk, q.ty, a.clone())?;
+            let a = CachedAnswer {
+                value: cache_value(q.kind, a, out),
+                reads: chk.ctx.recorded_reads(),
+            };
+            C::lean_cache_add(chk, slot, &a);
+            if let Some(own) = own {
+                C::engine_answers(chk, open).insert(own, a);
+            }
+            out
+        }
+    };
     if tracing {
-        C::trace_push(
-            chk,
-            SynthTraceEvent::NestedResult {
-                val: out,
-                cached: false,
-            },
-        );
+        C::trace_push(chk, SynthTraceEvent::NestedResult { val: out, cached });
     }
-    let value = cache_value(kind, a, out);
-    if let Some(q) = own {
-        C::engine_answers(chk, open).insert(q, (value.clone(), reads));
-    }
-    C::lean_cache_add(chk, key, &value, reads);
     Ok(out)
+}
+
+/// `checkHit served?`: with `debug.synthInstance.checkCacheHits`, the search again, which must find what
+/// the cache served. It changes no state and costs no heartbeats.
+fn check_hit<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    q: &Query,
+    served: &Option<AbstractResult>,
+) -> R<()> {
+    if !C::checks_hits(chk) {
+        return Ok(());
+    }
+    let (saved, mark) = (snapshot(chk), C::env_mark(chk));
+    let again = C::uncharged(chk, |chk| {
+        let a = search(chk, q)?;
+        match apply_abstract_result(chk, q.ty, a.clone()) {
+            Ok(out) => Ok(cache_value(q.kind, a, out)),
+            // Stuck on the output parameters, which aren't part of the key: nothing to compare.
+            Err(e) if crate::is_stuck(&e) => Ok(served.clone()),
+            Err(e) => Err(e),
+        }
+    });
+    let same = match (&again, served) {
+        (Ok(None), None) => true,
+        // `Expr`'s `==` is `Expr.eqv`.
+        (Ok(Some(a)), Some(b)) => {
+            a.num_mvars == b.num_mvars
+                && a.param_names == b.param_names
+                && eqv_key_of(chk, a.expr) == eqv_key_of(chk, b.expr)
+        }
+        _ => false,
+    };
+    let r = match same {
+        true => Ok(()),
+        false => C::hit_differs(chk, q.ty, served, again),
+    };
+    C::env_rollback(chk, mark);
+    mctx(chk).switch_to(&saved);
+    r
 }
 
 /// `synthPending m`: resolves the instance a synthetic metavariable `m` stands for, whether it
@@ -2509,31 +2634,6 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
 /// needs none answered instead.
 pub fn synth_inst_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
     synth_mvar(chk, m, false)
-}
-
-/// `synthesizeInstMVarCore`'s `trySynthInstance` on the type of the instance metavariable `m`: an
-/// instance, which the caller unifies with `m`, `.undef` (a stuck search, tried again later) or
-/// `.none` (no instance: Lean's `failed to synthesize` error). No metavariable is made for it (Lean's `mvarCounter` counts each one: Mathlib's `TermCongr` holes record it).
-pub fn synth_inst_value<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<crate::InstSynth> {
-    use crate::InstSynth;
-    if chk.ctx.mctx().decl(m).is_none() {
-        C::decode_mvar(chk, m);
-    }
-    let Some(d) = chk.ctx.mctx().decl(m) else {
-        return decline("synthesizeInstMVarCore: a metavariable the question did not decode");
-    };
-    let (ty, lctx) = (d.ty, d.lctx.clone());
-    let ty = inst(chk, ty);
-    with_context(chk, &lctx, |chk| {
-        if is_class(chk, ty)?.is_none() {
-            return Ok(InstSynth::Failed);
-        }
-        Ok(match try_synth_instance(chk, ty, false)? {
-            None => InstSynth::Stuck,
-            Some(None) => InstSynth::Failed,
-            Some(Some(v)) => InstSynth::Found(v),
-        })
-    })
 }
 
 /// `mvarId.withContext k` for a metavariable of the local context `lctx`: its declarations and its
@@ -2557,7 +2657,7 @@ fn synth_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId, pending: bool) 
         C::decode_mvar(chk, m);
     }
     let Some(d) = chk.ctx.mctx().decl(m) else {
-        return decline("synthPending: a metavariable the question did not decode");
+        return crate::error::throw(chk, crate::Throw::UndeclaredMVar(m));
     };
     if d.kind == MVarKind::SyntheticOpaque {
         return Ok(false);
@@ -2677,22 +2777,8 @@ pub(crate) fn mentions_checker_fvar<C: ArenaCtx>(
     {
         return true;
     }
-    let mut seen = FxHashSet::default();
-    let mut stack = vec![e];
-    while let Some(x) = stack.pop() {
-        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            ExprView::FVar(FVarId(i)) if checker(i) => return true,
-            ExprView::App(f, a) => stack.extend([f, a]),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => stack.extend([t, b]),
-            ExprView::Let(_, t, v, b, _) => stack.extend([t, v, b]),
-            ExprView::MData(_, b) | ExprView::Proj(_, _, b) => stack.push(b),
-            _ => {}
-        }
-    }
-    false
+    let own = |x| matches!(chk.st.expr_view(x), ExprView::FVar(FVarId(i)) if checker(i));
+    walk::find(&chk.st, e, |_, n| n.has_fvar(), own)
 }
 
 /// `SynthNorm.normalizeContext?` on the arena: the free-variable-normalized cache context of a
@@ -2753,7 +2839,7 @@ fn norm_add_fvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut NormSt, e: Exp
     if !chk.st.expr(e).has_fvar() {
         return Ok(true);
     }
-    for x in fvars_in_order(chk, e) {
+    for x in walk::fvars(&chk.st, e) {
         if st.set.contains(&x) {
             continue;
         }
@@ -2780,36 +2866,10 @@ fn norm_add_fvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut NormSt, e: Exp
     Ok(true)
 }
 
-/// `(collectFVars {} e).fvarIds`: the free variables of `e` in the order `CollectFVars.main` visits
-/// them (a binder's type before its body, a function before its argument), each once.
-fn fvars_in_order<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Vec<ExprId> {
-    let mut out = Vec::new();
-    let mut seen = FxHashSet::default();
-    let mut stack = vec![e];
-    while let Some(x) = stack.pop() {
-        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            ExprView::FVar(_) => {
-                if !out.contains(&x) {
-                    out.push(x);
-                }
-            }
-            ExprView::App(f, a) => stack.extend([a, f]),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => stack.extend([b, t]),
-            ExprView::Let(_, t, v, b, _) => stack.extend([b, v, t]),
-            ExprView::MData(_, b) | ExprView::Proj(_, _, b) => stack.push(b),
-            _ => {}
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::elab::tests::with_test_checker;
+    use crate::test_ctx::with_test_checker;
     use slean_term::LevelsId;
 
     /// spec 001 FR5: an assignment's checks walk an opened answer as Lean shares it. The nodes

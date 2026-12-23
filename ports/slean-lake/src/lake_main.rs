@@ -315,15 +315,12 @@ pub fn run(args: Vec<std::ffi::CString>) -> i32 {
         IN_PROCESS_ACTIVE.store(true, std::sync::atomic::Ordering::Release);
         prepare();
     }
-    // spec 031 FR66 & spec 017 DEC-13: workers stop and in-memory packs flush on exit and error, and
-    // (spec 031 FR125) at a signal.
+    // spec 031 FR66: workers stop on exit and error, and (spec 031 FR125) at a signal.
     #[cfg(unix)]
-    crate::build::local_pack::end_at_signals(crate::build::lake_workers::abandon);
-    slean_rt::io::at_exit(crate::build::local_pack::flush_on_exit);
-    slean_rt::io::at_exit(crate::build::lake_workers::shutdown);
+    crate::build::signals::end_at_signals(crate::build::lake_workers::abandon);
+    slean_rt::ending::at_exit(crate::build::lake_workers::shutdown);
     let code = lean_obj::lean_main::run_lean_main_with_args(args, initialize, main);
     crate::build::lake_workers::shutdown();
-    crate::build::local_pack::flush_on_exit();
     crate::plan::finish(code);
     code
 }

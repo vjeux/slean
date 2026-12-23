@@ -5,10 +5,8 @@ Regression test for:
 - spec 027 FR27: native `simp` telescopes (`open_binder`, `dsimp_visit`, `simp_congr_hyp`,
   `contextual`) register class-typed binders in `ArenaCtx::local_instances` so foreign
   simprocs / dischargers / `post` methods under `∀ [C α], ...` see them.
-- spec 027 FR33: native `elab_let` declines on class-typed `let`/`have` bindings so Lean's
-  elaborator registers them as local instances in the body.
-- spec 027 FR28: native `elab_app_args` declines early in `propagate_expected_type` when a
-  trailing `autoParam`/`optParam` is omitted.
+- spec 023 FR114: class-typed `let`/`have` bindings are local instances in the body, and a trailing
+  `autoParam`/`optParam` can be omitted.
 -/
 
 class Tag (α : Type) where

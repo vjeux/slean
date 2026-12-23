@@ -1,11 +1,13 @@
 //! spec 031 FR107: the plan cache's git observations. The module is std only (and slean-base's
-//! stamps) and included here on its own, so these tests need no Lean runtime.
+//! stamps) and included here on its own, so these tests need no Lean runtime. (Windows has neither the links nor the
+//! modes of files that they make.)
+#![cfg(unix)]
 
 #[allow(dead_code)]
 #[path = "../src/plan/git.rs"]
 mod git;
 
-use slean_base::stamp::Stamp;
+use slean_base::file::FileId;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -414,7 +416,7 @@ fn unseen(place: &Place, (name, kind, make): &(&str, Kind, fn(&Place))) -> Vec<S
         let after = place.answers(&repo);
         let holds = observed.iter().all(|(path, follow, stamp)| {
             use std::os::unix::ffi::OsStrExt as _;
-            Stamp::at(Path::new(std::ffi::OsStr::from_bytes(path)), *follow) == *stamp
+            FileId::at(Path::new(std::ffi::OsStr::from_bytes(path)), *follow) == *stamp
         });
         if before != after && holds {
             wrong.push(format!(

@@ -11,7 +11,7 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::Nat;
 
-crate::static_name! {
+names! {
     N_EQ = "Eq";
 }
 

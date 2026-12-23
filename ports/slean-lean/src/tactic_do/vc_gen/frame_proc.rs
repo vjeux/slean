@@ -7,7 +7,6 @@
 
 use super::wp_app::pred;
 use crate::meta::imports::MetaResult;
-use crate::tactic_do_name;
 use lean_obj::LArray;
 use lean_types::Option as LOption;
 use lean_types::lean::elab::tactic::vc_gen::wp_app::WPApp;
@@ -15,7 +14,7 @@ use lean_types::lean::expr::Expr;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-tactic_do_name! { MEET = "Lean.Order.meet" }
+names! { MEET = "Lean.Order.meet"; }
 
 /// `meetOp info`: the lattice meet operator over the goal's assertion type.
 pub fn meet_op(m: &mut MetaM<'_>, info: &WPApp) -> MetaResult<Expr> {
@@ -66,7 +65,7 @@ pub fn frame_decision_of_frame(
                     <lean_obj::closure::Closure as Value>::from_obj(i.mk_op_app().clone());
                 let op = <Expr as Value>::from_obj(
                     mk_op_app
-                        .call(s, vec![])
+                        .into_call(s, vec![])
                         .map_err(lean_types::lean::exception::Exception::from_obj)?,
                 );
                 let inner = crate::sym::alpha_share_builder::mk_app_n_s(
@@ -97,7 +96,7 @@ pub fn frame_decision_of_frame(
                 let gs =
                     <LOption<lean_types::List<lean_types::lean::expr::MVarId>> as Value>::from_obj(
                         split
-                            .call(g, vec![mv_id.clone().into_obj()])
+                            .into_call(g, vec![mv_id.clone().into_obj()])
                             .map_err(lean_types::lean::exception::Exception::from_obj)?,
                     );
                 let s = g.inner_mut().inner_mut();
@@ -148,8 +147,8 @@ pub fn default_frame_inference_proc(
     }
 }
 
-tactic_do_name! {
-    MEET_HEAD = "Lean.Order.meet",
+names! {
+    MEET_HEAD = "Lean.Order.meet";
 }
 
 lean_obj::import! {

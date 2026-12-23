@@ -14,8 +14,8 @@ use lean_types::lean::meta::r#match::matcher_info::{AltParamInfo, AltParamInfoAp
 use lean_types::lean::metavar_context::LocalInstanceApi;
 use lean_types::prelude::*;
 
-crate::meta_match_name! {
-    UNIT_UNIT = "Unit.unit",
+names! {
+    UNIT_UNIT = "Unit.unit";
 }
 
 fn whnf_forall(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
@@ -346,16 +346,17 @@ pub mod exports {
             small(&i),
             ty,
             &mut |m, ys, args, mask, ty| {
-                k.call(
-                    m,
-                    vec![
-                        larray(&ys).into_obj(),
-                        larray(&args).into_obj(),
-                        bools(&mask).into_obj(),
-                        ty.into_obj(),
-                    ],
-                )
-                .map_err(lean_types::lean::exception::Exception::from_obj)
+                k.clone()
+                    .into_call(
+                        m,
+                        vec![
+                            larray(&ys).into_obj(),
+                            larray(&args).into_obj(),
+                            bools(&mask).into_obj(),
+                            ty.into_obj(),
+                        ],
+                    )
+                    .map_err(lean_types::lean::exception::Exception::from_obj)
             },
         )
     }
@@ -396,17 +397,18 @@ pub mod exports {
             small(&i),
             ty,
             &mut |m, ys, eqs, args, mask, ty| {
-                k.call(
-                    m,
-                    vec![
-                        larray(&ys).into_obj(),
-                        larray(&eqs).into_obj(),
-                        larray(&args).into_obj(),
-                        bools(&mask).into_obj(),
-                        ty.into_obj(),
-                    ],
-                )
-                .map_err(lean_types::lean::exception::Exception::from_obj)
+                k.clone()
+                    .into_call(
+                        m,
+                        vec![
+                            larray(&ys).into_obj(),
+                            larray(&eqs).into_obj(),
+                            larray(&args).into_obj(),
+                            bools(&mask).into_obj(),
+                            ty.into_obj(),
+                        ],
+                    )
+                    .map_err(lean_types::lean::exception::Exception::from_obj)
             },
         )
     }
@@ -420,16 +422,17 @@ pub mod exports {
     ) -> R<Obj> {
         let k = Closure::from_obj(k);
         super::forall_alt_vars_telescope(m, &alt_type, &alt_info, &mut |m, ys, args, mask, ty| {
-            k.call(
-                m,
-                vec![
-                    larray(&ys).into_obj(),
-                    larray(&args).into_obj(),
-                    bools(&mask).into_obj(),
-                    ty.into_obj(),
-                ],
-            )
-            .map_err(lean_types::lean::exception::Exception::from_obj)
+            k.clone()
+                .into_call(
+                    m,
+                    vec![
+                        larray(&ys).into_obj(),
+                        larray(&args).into_obj(),
+                        bools(&mask).into_obj(),
+                        ty.into_obj(),
+                    ],
+                )
+                .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }
 
@@ -448,17 +451,18 @@ pub mod exports {
             &alt_info,
             small(&num_discr_eqs),
             &mut |m, ys, eqs, args, mask, ty| {
-                k.call(
-                    m,
-                    vec![
-                        larray(&ys).into_obj(),
-                        larray(&eqs).into_obj(),
-                        larray(&args).into_obj(),
-                        bools(&mask).into_obj(),
-                        ty.into_obj(),
-                    ],
-                )
-                .map_err(lean_types::lean::exception::Exception::from_obj)
+                k.clone()
+                    .into_call(
+                        m,
+                        vec![
+                            larray(&ys).into_obj(),
+                            larray(&eqs).into_obj(),
+                            larray(&args).into_obj(),
+                            bools(&mask).into_obj(),
+                            ty.into_obj(),
+                        ],
+                    )
+                    .map_err(lean_types::lean::exception::Exception::from_obj)
             },
         )
     }

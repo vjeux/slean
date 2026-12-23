@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 use crate::code::{FxMap, FxSet};
+use slean_base::name;
 
 use crate::name::Name;
 use crate::types::{
@@ -17,7 +18,8 @@ use crate::types::{
     Terminal, VarId,
 };
 
-use super::{alpha_rename_body, bind_args, recompute_max_ids, subst_vars};
+use super::bind_args;
+use crate::rename::{Given, Numbers, Rename};
 
 /// `decl` with fewer reference counts:
 /// 1. `isShared` folding to 1 after an `inc`, constant-`case` elimination and join-point threading
@@ -47,8 +49,8 @@ pub fn optimize_rc(decl: &Decl, symbols: &crate::facts::Symbols) -> Decl {
     // `jp1` (alloc-only) eliminates all repeated `case is_shared` branches and lets Round B
     // (`thread_and_prune_jps`) inline the 1-use fast reuse path straight into the `isShared == 0`
     // fall-through! Multi-thread-safe and sound for every function (unique or shared).
-    let (mut next_var, mut next_jp) = recompute_max_ids(params, &cur_body);
-    let split_candidate = split_const_bool_jps(cur_body.clone(), &mut next_var, &mut next_jp);
+    let mut numbers = Numbers::after(params, &cur_body);
+    let split_candidate = split_const_bool_jps(cur_body.clone(), &mut numbers);
     if crate::opt::verify_vars_defined(params, &split_candidate).is_ok() {
         cur_body = split_candidate;
     }
@@ -59,11 +61,11 @@ pub fn optimize_rc(decl: &Decl, symbols: &crate::facts::Symbols) -> Decl {
         let (b1, c1) = fold_is_shared_and_cases(&cur_body, &mut FoldEnv::default());
         // Round B: Thread single-use join points (propagating constant `u8` / variable aliases!)
         // and remove unreachable dead join points.
-        let (b2, c2) = thread_and_prune_jps(b1, false, &mut next_var, &mut next_jp);
+        let (b2, c2) = thread_and_prune_jps(b1, false, &mut numbers);
         cur_body = b2;
         if !c1 && !c2 {
             // Then duplicate tiny flat `Ctor`-allocating join points.
-            let (b3, c3) = thread_and_prune_jps(cur_body, true, &mut next_var, &mut next_jp);
+            let (b3, c3) = thread_and_prune_jps(cur_body, true, &mut numbers);
             cur_body = b3;
             if !c3 {
                 break;
@@ -84,22 +86,13 @@ pub fn optimize_rc(decl: &Decl, symbols: &crate::facts::Symbols) -> Decl {
 
     // Round D: In-place `Box(UInt64|USize|Float|Float32)` reuse (`Unbox(old); ...; Box + Dec(old, 1)`
     // -> `if !isShared(old) { SSet(old, 0, 0, new_val, ty) } else { Dec(old); Box(ty, new_val) }`).
-    cur_body = fuse_scalar_box_reuse(
-        cur_body,
-        &mut FxMap::default(),
-        &mut next_var,
-        &mut next_jp,
-        &calls,
-    );
+    cur_body = fuse_scalar_box_reuse(cur_body, &mut FxMap::default(), &mut numbers, &calls);
 
     // Cleanup any dead `Vdecl` of unused literals or unused `SProj`/`Proj` left behind (safe only
     // for pure expressions).
     cur_body = elim_dead_pure(cur_body);
 
-    let (mv, mj) = recompute_max_ids(params, &cur_body);
-    let mut new_info = info.clone();
-    new_info.max_var = mv;
-    new_info.max_jp = mj;
+    let new_info = Numbers::after(params, &cur_body).note(info);
     Decl::Fdecl {
         name: name.clone(),
         params: params.clone(),
@@ -360,8 +353,7 @@ fn fold_flag_cases_in_body(b: FnBody, flag_var: VarId, val: u8) -> FnBody {
 fn split_const_bool_jps_rec(
     mut b: FnBody,
     consts: &FxMap<VarId, u8>,
-    next_var: &mut VarId,
-    next_jp: &mut JoinPointId,
+    numbers: &mut Numbers,
     budget: &mut usize,
 ) -> FnBody {
     const MAX_TWO_WAY_SPLIT_JP_SIZE: usize = 320;
@@ -410,12 +402,7 @@ fn split_const_bool_jps_rec(
                         ps0.remove(flag_idx);
 
                         let jp0 = j;
-                        let jp1 = if seen0 && seen1 {
-                            *next_jp += 1;
-                            *next_jp
-                        } else {
-                            j
-                        };
+                        let jp1 = if seen0 && seen1 { numbers.jp() } else { j };
                         rewrite_split_jp_jmps(
                             &mut b.instrs[idx..],
                             &mut b.term,
@@ -444,19 +431,18 @@ fn split_const_bool_jps_rec(
                                     Expr::Lit(LitVal::Num(Nat::Small(1)), LitObj(1)),
                                 ),
                             );
-                            let mut vmap = FxMap::default();
+                            let mut given = Vec::with_capacity(ps0.len());
                             let mut ps1 = Vec::with_capacity(ps0.len());
                             for p in &ps0 {
-                                *next_var += 1;
-                                let np = *next_var;
-                                vmap.insert(p.x, np);
+                                let np = numbers.var();
+                                given.push((p.x, np));
                                 ps1.push(Param {
                                     x: np,
                                     borrow: p.borrow,
                                     ty: p.ty.clone(),
                                 });
                             }
-                            let jb1 = alpha_rename_body(&jb1_raw, vmap, next_var, next_jp);
+                            let jb1 = Rename::copy(Given::vars(given), numbers).body(&jb1_raw);
                             b.instrs.insert(idx, Instr::Jdecl(jp1, ps1, jb1));
                             b.instrs.insert(idx, Instr::Jdecl(jp0, ps0, jb0));
                             continue;
@@ -494,7 +480,7 @@ fn split_const_bool_jps_rec(
                 for p in &ps {
                     jc.remove(&p.x);
                 }
-                let jb2 = split_const_bool_jps_rec(jb, &jc, next_var, next_jp, budget);
+                let jb2 = split_const_bool_jps_rec(jb, &jc, numbers, budget);
                 instrs.push(Instr::Jdecl(j, ps, jb2));
             }
             Instr::Vdecl(x, ty, e) => {
@@ -531,13 +517,12 @@ fn split_const_bool_jps_rec(
                         c.insert(x, ci.cidx as u8);
                     }
                     match a {
-                        Alt::Ctor(ci, ab) => Alt::Ctor(
-                            ci,
-                            split_const_bool_jps_rec(ab, &c, next_var, next_jp, budget),
-                        ),
-                        Alt::Default(ab) => Alt::Default(split_const_bool_jps_rec(
-                            ab, &c, next_var, next_jp, budget,
-                        )),
+                        Alt::Ctor(ci, ab) => {
+                            Alt::Ctor(ci, split_const_bool_jps_rec(ab, &c, numbers, budget))
+                        }
+                        Alt::Default(ab) => {
+                            Alt::Default(split_const_bool_jps_rec(ab, &c, numbers, budget))
+                        }
                     }
                 })
                 .collect(),
@@ -547,9 +532,9 @@ fn split_const_bool_jps_rec(
     FnBody { instrs, term }
 }
 
-fn split_const_bool_jps(b: FnBody, next_var: &mut VarId, next_jp: &mut JoinPointId) -> FnBody {
+fn split_const_bool_jps(b: FnBody, numbers: &mut Numbers) -> FnBody {
     let mut budget = 4usize;
-    split_const_bool_jps_rec(b, &FxMap::default(), next_var, next_jp, &mut budget)
+    split_const_bool_jps_rec(b, &FxMap::default(), numbers, &mut budget)
 }
 
 // ----- Round A: `isShared` after an `inc`, constant `case`s
@@ -897,8 +882,7 @@ fn jp_is_small_ctor_block(b: &FnBody) -> bool {
 fn thread_and_prune_jps(
     b: FnBody,
     dup_small_ctor_jps: bool,
-    next_var: &mut u32,
-    next_jp: &mut u32,
+    numbers: &mut Numbers,
 ) -> (FnBody, bool) {
     let mut counts = FxMap::default();
     count_jp_jumps(&b, &mut counts);
@@ -909,8 +893,7 @@ fn thread_and_prune_jps(
         &counts,
         dup_small_ctor_jps,
         &mut moved,
-        next_var,
-        next_jp,
+        numbers,
         &mut changed,
     );
     (out, changed)
@@ -921,8 +904,7 @@ fn thread_jps_go(
     counts: &FxMap<JoinPointId, usize>,
     dup_small_ctor_jps: bool,
     moved: &mut FxMap<JoinPointId, (Vec<Param>, FnBody, bool)>,
-    next_var: &mut u32,
-    next_jp: &mut u32,
+    numbers: &mut Numbers,
     changed: &mut bool,
 ) -> FnBody {
     let mut instrs = Vec::with_capacity(b.instrs.len());
@@ -945,15 +927,7 @@ fn thread_jps_go(
                 instrs.push(Instr::Jdecl(
                     j,
                     ps,
-                    thread_jps_go(
-                        jb,
-                        counts,
-                        dup_small_ctor_jps,
-                        moved,
-                        next_var,
-                        next_jp,
-                        changed,
-                    ),
+                    thread_jps_go(jb, counts, dup_small_ctor_jps, moved, numbers, changed),
                 ));
             }
             other => instrs.push(other),
@@ -969,21 +943,14 @@ fn thread_jps_go(
             match entry {
                 Some((ps, jb, dup)) => {
                     *changed = true;
-                    let vars = bind_args(&ps, &args, next_var, &mut instrs);
+                    let vars = bind_args(&ps, &args, numbers, &mut instrs);
                     let jb = if dup {
-                        alpha_rename_body(&jb, vars, next_var, next_jp)
+                        Rename::copy(Given::vars(vars), numbers).body(&jb)
                     } else {
-                        subst_vars(&jb, &vars)
+                        Rename::in_place(vars).body(&jb)
                     };
-                    let jb2 = thread_jps_go(
-                        jb,
-                        counts,
-                        dup_small_ctor_jps,
-                        moved,
-                        next_var,
-                        next_jp,
-                        changed,
-                    );
+                    let jb2 =
+                        thread_jps_go(jb, counts, dup_small_ctor_jps, moved, numbers, changed);
                     instrs.extend(jb2.instrs);
                     jb2.term
                 }
@@ -999,23 +966,14 @@ fn thread_jps_go(
                 .map(|a| match a {
                     Alt::Ctor(c, ab) => Alt::Ctor(
                         c,
-                        thread_jps_go(
-                            ab,
-                            counts,
-                            dup_small_ctor_jps,
-                            moved,
-                            next_var,
-                            next_jp,
-                            changed,
-                        ),
+                        thread_jps_go(ab, counts, dup_small_ctor_jps, moved, numbers, changed),
                     ),
                     Alt::Default(ab) => Alt::Default(thread_jps_go(
                         ab,
                         counts,
                         dup_small_ctor_jps,
                         moved,
-                        next_var,
-                        next_jp,
+                        numbers,
                         changed,
                     )),
                 })
@@ -1521,19 +1479,15 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody, calls: &Calls) -> FnBody {
 
 fn clean_rc_body(b: FnBody, ctx: &mut CleanCtx) -> FnBody {
     let mut out: Vec<Instr> = Vec::with_capacity(b.instrs.len());
-    let mut unbox_subst: FxMap<VarId, VarId> = FxMap::default();
+    let mut unboxed = Rename::in_place([]);
 
     let mut it = b.instrs.into_iter();
     while let Some(instr) = it.next() {
-        // Apply any accumulated `Box`/`Unbox` scalar substitutions to this instruction.
-        let instr = if unbox_subst.is_empty() {
-            instr
+        // The scalars that `Unbox`es dropped so far would have loaded.
+        let instr = if unboxed.replaces() {
+            unboxed.instr(&instr)
         } else {
-            let tmp = FnBody {
-                instrs: vec![instr],
-                term: Terminal::Unreachable,
-            };
-            subst_vars(&tmp, &unbox_subst).instrs.pop().unwrap()
+            instr
         };
 
         match instr {
@@ -1632,7 +1586,7 @@ fn clean_rc_body(b: FnBody, ctx: &mut CleanCtx) -> FnBody {
                             && *bt == ty
                         {
                             // Direct scalar forwarding: skip the `Unbox` load!
-                            unbox_subst.insert(x, *src);
+                            unboxed.replace(x, *src);
                             continue;
                         }
                     }
@@ -1653,14 +1607,10 @@ fn clean_rc_body(b: FnBody, ctx: &mut CleanCtx) -> FnBody {
         }
     }
 
-    let term = if unbox_subst.is_empty() {
-        b.term
+    let term = if unboxed.replaces() {
+        unboxed.term(&b.term)
     } else {
-        let tmp = FnBody {
-            instrs: Vec::new(),
-            term: b.term,
-        };
-        subst_vars(&tmp, &unbox_subst).term
+        b.term
     };
 
     let term = match term {
@@ -1800,8 +1750,7 @@ fn is_pure_box_reuse_between(i: &Instr, forbid: &[VarId], calls: &Calls) -> bool
 fn fuse_scalar_box_reuse(
     b: FnBody,
     unboxed_types: &mut FxMap<VarId, IrType>,
-    next_var: &mut VarId,
-    next_jp: &mut JoinPointId,
+    numbers: &mut Numbers,
     calls: &Calls,
 ) -> FnBody {
     let mut out: Vec<Instr> = Vec::with_capacity(b.instrs.len());
@@ -1860,13 +1809,11 @@ fn fuse_scalar_box_reuse(
                         term,
                     },
                     &mut tail_types,
-                    next_var,
-                    next_jp,
+                    numbers,
                     calls,
                 );
                 return emit_scalar_box_reuse_split(
-                    out, old_box, check, persistent, new_box, new_ty, bty, new_val, tail, next_var,
-                    next_jp,
+                    out, old_box, check, persistent, new_box, new_ty, bty, new_val, tail, numbers,
                 );
             }
         }
@@ -1916,13 +1863,11 @@ fn fuse_scalar_box_reuse(
                         term,
                     },
                     &mut tail_types,
-                    next_var,
-                    next_jp,
+                    numbers,
                     calls,
                 );
                 return emit_scalar_box_reuse_split(
-                    out, old_box, check, persistent, new_box, new_ty, bty, new_val, tail, next_var,
-                    next_jp,
+                    out, old_box, check, persistent, new_box, new_ty, bty, new_val, tail, numbers,
                 );
             }
             // Also check if `Dec(old_box, 1)` sits right before a `Terminal::Case` across pure
@@ -1963,7 +1908,7 @@ fn fuse_scalar_box_reuse(
                             },
                         );
                         let mut child = unboxed_types.clone();
-                        let arm2 = fuse_scalar_box_reuse(arm, &mut child, next_var, next_jp, calls);
+                        let arm2 = fuse_scalar_box_reuse(arm, &mut child, numbers, calls);
                         match a {
                             Alt::Ctor(c, _) => Alt::Ctor(c.clone(), arm2),
                             Alt::Default(_) => Alt::Default(arm2),
@@ -1989,7 +1934,7 @@ fn fuse_scalar_box_reuse(
                 for p in &ps {
                     jtypes.remove(&p.x);
                 }
-                let jb2 = fuse_scalar_box_reuse(jb, &mut jtypes, next_var, next_jp, calls);
+                let jb2 = fuse_scalar_box_reuse(jb, &mut jtypes, numbers, calls);
                 out.push(Instr::Jdecl(j, ps, jb2));
             }
             other => {
@@ -2010,13 +1955,12 @@ fn fuse_scalar_box_reuse(
                 .map(|a| {
                     let mut child = unboxed_types.clone();
                     match a {
-                        Alt::Ctor(c, ab) => Alt::Ctor(
-                            c,
-                            fuse_scalar_box_reuse(ab, &mut child, next_var, next_jp, calls),
-                        ),
-                        Alt::Default(ab) => Alt::Default(fuse_scalar_box_reuse(
-                            ab, &mut child, next_var, next_jp, calls,
-                        )),
+                        Alt::Ctor(c, ab) => {
+                            Alt::Ctor(c, fuse_scalar_box_reuse(ab, &mut child, numbers, calls))
+                        }
+                        Alt::Default(ab) => {
+                            Alt::Default(fuse_scalar_box_reuse(ab, &mut child, numbers, calls))
+                        }
                     }
                 })
                 .collect(),
@@ -2038,20 +1982,18 @@ fn emit_scalar_box_reuse_split(
     bty: IrType,
     new_val: VarId,
     tail: FnBody,
-    next_var: &mut VarId,
-    next_jp: &mut JoinPointId,
+    numbers: &mut Numbers,
 ) -> FnBody {
-    *next_var += 1;
-    let sh_var = *next_var;
+    let sh_var = numbers.var();
     let bf = CtorInfo {
-        name: Name::from_dotted("Bool.false"),
+        name: Name::from(name!("Bool.false")),
         cidx: 0,
         size: 0,
         usize: 0,
         ssize: 0,
     };
     let bt = CtorInfo {
-        name: Name::from_dotted("Bool.true"),
+        name: Name::from(name!("Bool.true")),
         cidx: 1,
         size: 0,
         usize: 0,
@@ -2061,15 +2003,13 @@ fn emit_scalar_box_reuse_split(
     // Fast path: if `tail` is already an empty-instr `Jmp` or `Ret`, emit the jump/ret directly
     // in both arms without allocating a wrapper `Jdecl`!
     if tail.instrs.is_empty() && matches!(tail.term, Terminal::Jmp(..) | Terminal::Ret(..)) {
-        let mut m0 = FxMap::default();
-        m0.insert(new_box, old_box);
-        let t0 = subst_vars(&tail, &m0).term;
+        let t0 = Rename::in_place([(new_box, old_box)]).term(&tail.term);
         let t1 = tail.term;
         out.push(Instr::Vdecl(sh_var, IrType::UInt8, Expr::IsShared(old_box)));
         return FnBody {
             instrs: out,
             term: Terminal::Case {
-                tid: Name::from_dotted("Bool"),
+                tid: Name::from(name!("Bool")),
                 x: sh_var,
                 x_ty: IrType::UInt8,
                 alts: vec![
@@ -2100,13 +2040,9 @@ fn emit_scalar_box_reuse_split(
         };
     }
 
-    *next_jp += 1;
-    let jp_id = *next_jp;
-    *next_var += 1;
-    let jp_param = *next_var;
-    let mut m = FxMap::default();
-    m.insert(new_box, jp_param);
-    let jp_body = subst_vars(&tail, &m);
+    let jp_id = numbers.jp();
+    let jp_param = numbers.var();
+    let jp_body = Rename::in_place([(new_box, jp_param)]).body(&tail);
     out.push(Instr::Jdecl(
         jp_id,
         vec![Param {
@@ -2120,7 +2056,7 @@ fn emit_scalar_box_reuse_split(
     FnBody {
         instrs: out,
         term: Terminal::Case {
-            tid: Name::from_dotted("Bool"),
+            tid: Name::from(name!("Bool")),
             x: sh_var,
             x_ty: IrType::UInt8,
             alts: vec![
@@ -2310,7 +2246,7 @@ mod tests {
     }
 
     fn mk_fdecl(name: &str, params: Vec<Param>, ty: IrType, body: FnBody) -> Arc<Decl> {
-        let (mv, mj) = recompute_max_ids(&params, &body);
+        let used = Numbers::after(&params, &body);
         Arc::new(Decl::Fdecl {
             name: Name::from_dotted(name),
             params,
@@ -2318,8 +2254,8 @@ mod tests {
             body,
             info: DeclInfo {
                 sorry_dep: None,
-                max_jp: mj,
-                max_var: mv,
+                max_jp: used.jp - 1,
+                max_var: used.var - 1,
             },
         })
     }
@@ -2871,7 +2807,7 @@ mod tests {
                 ],
             },
         };
-        let (out, changed) = thread_and_prune_jps(body, true, &mut 3, &mut 1);
+        let (out, changed) = thread_and_prune_jps(body, true, &mut Numbers { var: 4, jp: 2 });
         assert!(changed);
         assert_eq!(crate::opt::verify_vars_defined(&[param(1)], &out), Ok(()));
         let Terminal::Case { alts, .. } = &out.term else {

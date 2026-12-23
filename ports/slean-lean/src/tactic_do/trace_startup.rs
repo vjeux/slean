@@ -16,7 +16,7 @@ use lean_types::init::system::io_error::Error as IoError;
 )]
 pub fn init_fn_trace_cases_723085142() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Meta.Tactic.Do.cases", false)],
+        &[(name!("Meta.Tactic.Do.cases"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Tactic", "Do", "ProofMode", "Cases"],
             &["Lean", "Elab", "Tactic", "Do", "ProofMode", "initFn"],
@@ -35,7 +35,7 @@ pub fn init_fn_trace_cases_723085142() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_specialize_1458348229() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Meta.Tactic.Do.specialize", false)],
+        &[(name!("Meta.Tactic.Do.specialize"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Tactic", "Do", "ProofMode", "Specialize"],
             &["Lean", "Elab", "Tactic", "Do", "ProofMode", "initFn"],
@@ -54,7 +54,7 @@ pub fn init_fn_trace_specialize_1458348229() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_spec_1517127360() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.Tactic.Do.spec", false)],
+        &[(name!("Elab.Tactic.Do.spec"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Tactic", "Do", "Spec"],
             &["Lean", "Elab", "Tactic", "Do", "initFn"],
@@ -73,7 +73,7 @@ pub fn init_fn_trace_spec_1517127360() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_basic_4153898153() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.Tactic.Do.vcgen.split", false)],
+        &[(name!("Elab.Tactic.Do.vcgen.split"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Tactic", "Do", "VCGen", "Basic"],
             &["Lean", "Elab", "Tactic", "Do", "initFn"],
@@ -92,7 +92,7 @@ pub fn init_fn_trace_basic_4153898153() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_basic_540456248() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.Tactic.Do.vcgen", false)],
+        &[(name!("Elab.Tactic.Do.vcgen"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Tactic", "Do", "VCGen", "Basic"],
             &["Lean", "Elab", "Tactic", "Do", "initFn"],

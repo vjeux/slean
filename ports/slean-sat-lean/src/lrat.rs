@@ -21,7 +21,7 @@ use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi};
 use lean_types::lean_std::tactic::bv_decide::lrat::actions::{Action, ActionView};
 use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};
-use slean_sat::aig::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_sat::lrat::{Atom, Checker, Held, Int, Nat, Problem, Reject, Signs, Unsupported};
 
 /// `Std.Tactic.BVDecide.LRAT.IntAction`.

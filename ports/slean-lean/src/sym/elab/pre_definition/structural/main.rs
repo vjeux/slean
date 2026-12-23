@@ -32,10 +32,10 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    ELAB_DEFINITION_STRUCTURAL = "Elab.definition.structural",
-    UNDERSCORE_F = "_f",
-    FUN_TYPE = "funType",
+names! {
+    ELAB_DEFINITION_STRUCTURAL = "Elab.definition.structural";
+    UNDERSCORE_F = "_f";
+    FUN_TYPE = "funType";
 }
 
 fn cls() -> &'static Name {
@@ -224,7 +224,7 @@ pub fn elim_mutual_recursion(
                 // `matchers.forM (·)`: each recorded `MetaM Unit` action, in order.
                 for action in matchers.iter() {
                     lean_obj::closure::Closure::from_obj(action.clone())
-                        .call(m, Vec::new())
+                        .into_call(m, Vec::new())
                         .map_err(Exception::from_obj)?;
                 }
                 f_args.push(f_arg);
@@ -835,8 +835,8 @@ pub fn entry_structural_recursion(
     structural_recursion(m, &doc_ctx, &p, &t)
 }
 
-crate::name! {
-    TERMINATION_BY_KIND = "Lean.Parser.Termination.terminationBy",
+names! {
+    TERMINATION_BY_KIND = "Lean.Parser.Termination.terminationBy";
 }
 
 /// `reportTermMeasure preDef recArgPos`: with `termination_by?`, the `termination_by structural`

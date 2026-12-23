@@ -18,7 +18,12 @@ pub fn format_cycle(to_string: LToString<Obj>, cycle: Obj) -> LString {
     let cycle = List::<Obj>::from_obj(cycle);
     let lines: Vec<String> = cycle
         .iter()
-        .map(|k| format!("  {}", LString::from_obj(f.apply1(k.clone())).as_str()))
+        .map(|k| {
+            format!(
+                "  {}",
+                LString::from_obj(f.clone().into_apply1(k.clone())).as_str()
+            )
+        })
         .collect();
     LString::new(&lines.join("\n"))
 }
@@ -89,19 +94,19 @@ pub fn guard_cycle_lam_1(
     let items = list_items(&parents);
     if !items.iter().any(eq) {
         let stack = Obj::new_ctor(1, [key, parents], 0).finish();
-        return Closure::cast_ref(&with_stack).apply(vec![Obj::boxed(0), stack, act]);
+        return Closure::from_obj(with_stack).into_apply(vec![Obj::boxed(0), stack, act]);
     }
     // `key :: (parents.partition (· != key)).1 ++ [key]`
     let mut path: Vec<Obj> = vec![key.clone()];
     path.extend(items.into_iter().filter(|a| !eq(a)));
     path.push(key);
-    Closure::cast_ref(&throw_cycle).apply(vec![Obj::boxed(0), list_of(path)])
+    Closure::from_obj(throw_cycle).into_apply(vec![Obj::boxed(0), list_of(path)])
 }
 
 /// `Lake.guardCycle._redArg._lam_0`: the partition's predicate `(· != key)`.
 #[lean_obj::lean_export("Lake.guardCycle._redArg._lam_0", boxed)]
 pub fn guard_cycle_lam_0(beq: Obj, key: Obj, t: u8, a: Obj) -> u8 {
-    if Closure::cast_ref(&beq).apply2(a, key).unbox() == Some(1) {
+    if Closure::from_obj(beq).into_apply2(a, key).unbox() == Some(1) {
         0
     } else {
         t

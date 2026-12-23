@@ -1462,19 +1462,24 @@ pub fn tune_system_heap(mmap_threshold_kib: u32) {
     let _ = mmap_threshold_kib;
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     {
-        let set = |k: &str| std::env::var_os(k).is_some();
-        if std::env::var("GLIBC_TUNABLES").is_ok_and(|t| t.contains("glibc.malloc.")) {
+        use slean_base::env::{
+            GLIBC_TUNABLES, MALLOC_ARENA_MAX, MALLOC_MMAP_THRESHOLD_, MALLOC_TRIM_THRESHOLD_, Var,
+        };
+        if GLIBC_TUNABLES
+            .text()
+            .is_some_and(|t| t.contains("glibc.malloc."))
+        {
             return;
         }
-        let knob = |key: &str, default: u32, env: &str| {
-            (!set(env))
+        let knob = |key: &str, default: u32, env: Var| {
+            (!env.is_set())
                 .then(|| slean_base::tune::<u32>(key).unwrap_or(default))
                 .filter(|v| *v > 0)
         };
         let settings = [
             (
                 libc::M_ARENA_MAX,
-                knob("glibc-arena-max", 2, "MALLOC_ARENA_MAX"),
+                knob("glibc-arena-max", 2, MALLOC_ARENA_MAX),
                 1,
             ),
             (
@@ -1482,7 +1487,7 @@ pub fn tune_system_heap(mmap_threshold_kib: u32) {
                 knob(
                     "glibc-mmap-threshold-kib",
                     mmap_threshold_kib,
-                    "MALLOC_MMAP_THRESHOLD_",
+                    MALLOC_MMAP_THRESHOLD_,
                 ),
                 1024,
             ),
@@ -1491,7 +1496,7 @@ pub fn tune_system_heap(mmap_threshold_kib: u32) {
                 knob(
                     "glibc-trim-threshold-kib",
                     trim_threshold_kib(mmap_threshold_kib),
-                    "MALLOC_TRIM_THRESHOLD_",
+                    MALLOC_TRIM_THRESHOLD_,
                 ),
                 1024,
             ),
@@ -1965,22 +1970,21 @@ fn end_out_of_memory(alone: bool, why: impl FnOnce()) -> ! {
     }
     #[cfg(not(feature = "runtime"))]
     let _ = (alone, why);
-    write_stderr(MESSAGE);
+    if crate::ending::first_to_say() {
+        write_stderr(MESSAGE);
+    }
     // spec 044 FR40: a build ends by name
     #[cfg(feature = "runtime")]
     crate::runs::fatal(libc::SIGABRT, false);
-    // SAFETY: `getenv` reads the environment in place; `_exit` ends the process without running
-    // anything else.
-    unsafe {
-        #[cfg(feature = "runtime")]
-        {
-            if !libc::getenv(c"LEAN_ABORT_ON_PANIC".as_ptr()).is_null() {
-                libc::abort();
-            }
-            crate::io::flush_stdout_without_waiting();
+    #[cfg(feature = "runtime")]
+    {
+        if crate::object::should_abort_on_panic() {
+            // SAFETY: ends the process.
+            unsafe { libc::abort() };
         }
-        libc::_exit(1)
+        crate::io::flush_stdout_without_waiting();
     }
+    crate::ending::force_exit(1)
 }
 
 /// Lean's internal panic: the runtime's (`crate::object::internal_panic`, which also flushes
@@ -1997,7 +2001,7 @@ fn internal_panic(msg: &[u8]) -> ! {
         write_stderr(b"INTERNAL PANIC: ");
         write_stderr(msg);
         write_stderr(b"\n");
-        std::process::exit(1)
+        crate::ending::after_streams(1)
     }
 }
 
@@ -3243,14 +3247,7 @@ mod mimalloc_abi {
 #[cfg(test)]
 mod stress {
     use super::*;
-
-    /// Deterministic xorshift.
-    fn rng(s: &mut u64) -> u64 {
-        *s ^= *s << 13;
-        *s ^= *s >> 7;
-        *s ^= *s << 17;
-        *s
-    }
+    use slean_base::random::Random;
 
     unsafe fn fill(p: *mut u8, sz: usize, tag: u8) {
         // SAFETY: `p` is a fresh block of at least `sz` bytes (the callers' allocation).
@@ -3286,17 +3283,16 @@ mod stress {
     /// spec 010 FR4: the allocator's size classes, cross-thread frees and segment reuse.
     #[test]
     fn churn_single_thread() {
-        let mut s = 0x9e3779b97f4a7c15u64;
+        let mut s = Random::new(0);
         let mut live: Vec<(usize, usize, u8)> = Vec::new();
         for round in 0..200_000 {
-            if live.len() < 5000 || !rng(&mut s).is_multiple_of(3) {
-                let sz = 8
-                    + (rng(&mut s) as usize % (if round % 7 == 0 { MEDIUM_MAX } else { 512 })) / 8
-                        * 8;
-                let tag = (rng(&mut s) & 0xff) as u8;
+            if live.len() < 5000 || !s.chance(1, 3) {
+                let most = if round % 7 == 0 { MEDIUM_MAX } else { 512 };
+                let sz = 8 + s.below(most) / 8 * 8;
+                let tag = s.bits() as u8;
                 live.push((filled(sz, tag) as usize, sz, tag));
             } else {
-                let i = rng(&mut s) as usize % live.len();
+                let i = s.below(live.len());
                 let (p, sz, tag) = live.swap_remove(i);
                 release(p, sz, tag);
             }
@@ -3352,11 +3348,11 @@ mod stress {
                 }
             }
         });
-        let mut s = 12345u64;
+        let mut s = Random::new(12345);
         for _ in 0..200 {
             let mut batch = Vec::new();
             for _ in 0..2000 {
-                let sz = 8 + (rng(&mut s) as usize % 256) / 8 * 8;
+                let sz = 8 + s.below(256) / 8 * 8;
                 batch.push((filled(sz, 0x5a) as usize, sz));
             }
             tx.send(batch).unwrap();

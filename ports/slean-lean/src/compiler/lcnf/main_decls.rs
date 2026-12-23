@@ -11,6 +11,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 
 type Res<T> = Result<T, Exception>;
 
@@ -299,7 +300,7 @@ pub fn resume_compilation(
     };
     let decl_names = decls.decl_names().clone();
     // `baseOpts.mergeBy (fun _ base _ => base) decls.options`
-    let keep_base = lean_obj::closure::Closure::from_fn_with(vec![], 3, |_, a| a[1].clone());
+    let keep_base = lean_obj::closure::Closure::from_fn_with(vec![], 3, |_, mut a| a[1].take());
     let opts = crate::data::data::options::merge_by(
         keep_base.into_obj(),
         base_opts.clone(),
@@ -324,7 +325,7 @@ pub fn resume_compilation(
             lean_obj::except::try_catch(
                 m,
                 |m| {
-                    f.call(m, vec![decl_names.into_obj(), base_opts.into_obj()])
+                    f.into_call(m, vec![decl_names.into_obj(), base_opts.into_obj()])
                         .map(|_| ())
                         .map_err(Exception::from_obj)
                 },
@@ -427,37 +428,42 @@ fn library_start(decl_names: &lean_obj::LArray<Name>) -> Option<u64> {
     type Start = (lean_obj::Shared<Name>, u64);
     static STARTS: OnceLock<[Start; 10]> = OnceLock::new();
     let starts = STARTS.get_or_init(|| {
-        let public = |n: &str| crate::data::names::name_dotted(n);
+        let public = |n: NameLit| crate::data::names::of(n);
         [
-            (public("Lean.Elab.Command.elabAttr"), 2),
-            (public("Lean.Elab.Tactic.NormCast.derive"), 3),
-            (public("Lean.Meta.MatcherApp.addArg"), 19),
-            (public("Lean.Meta.splitSparseCasesOn"), 2),
-            (public("Lean.Meta.Simp.postDefault"), 2),
-            (public("Lean.Firefox.Profile.serve"), 73),
+            (public(name!("Lean.Elab.Command.elabAttr")), 2),
+            (public(name!("Lean.Elab.Tactic.NormCast.derive")), 3),
+            (public(name!("Lean.Meta.MatcherApp.addArg")), 19),
+            (public(name!("Lean.Meta.splitSparseCasesOn")), 2),
+            (public(name!("Lean.Meta.Simp.postDefault")), 2),
+            (public(name!("Lean.Firefox.Profile.serve")), 73),
             (
                 private_name(
-                    "Lean.Meta.WrapInstance",
-                    "Lean.Meta.wrapInstance.go._unsafe_rec",
+                    name!("Lean.Meta.WrapInstance"),
+                    name!("Lean.Meta.wrapInstance.go._unsafe_rec"),
                 ),
                 2,
             ),
             (
                 private_name(
-                    "Lean.Server.FileWorker.RequestHandling",
-                    "Lean.Server.FileWorker.handleDocumentSymbol.toDocumentSymbols._unsafe_rec",
+                    name!("Lean.Server.FileWorker.RequestHandling"),
+                    name!(
+                        "Lean.Server.FileWorker.handleDocumentSymbol.toDocumentSymbols._unsafe_rec"
+                    ),
                 ),
                 2,
             ),
             (
                 private_name(
-                    "Std.Http.Server.Connection",
-                    "Std.Http.Server.Connection.buildPollSources",
+                    name!("Std.Http.Server.Connection"),
+                    name!("Std.Http.Server.Connection.buildPollSources"),
                 ),
                 152,
             ),
             (
-                private_name("Std.Http.Test.Helpers", "Std.Http.Internal.Test.sendRaw"),
+                private_name(
+                    name!("Std.Http.Test.Helpers"),
+                    name!("Std.Http.Internal.Test.sendRaw"),
+                ),
                 33,
             ),
         ]
@@ -626,7 +632,7 @@ fn profileit_compiler<T: lean_obj::Value>(
     let n = <CompilerM<'static> as lean_obj::monad::MonadHandle>::ARGS;
     let bind = Closure::from_fn_with(vec![action.into_obj()], n + 1, |caps, mut args| {
         args.pop();
-        lean_obj::closure::est_out(Ok(Closure::cast_ref(&caps[0]).clone().apply(args)))
+        lean_obj::closure::est_out(Ok(Closure::from_obj(caps[0].take()).into_apply(args)))
     });
     let eio = bind
         .call(m, Vec::new())
@@ -688,7 +694,7 @@ fn run_pass_manager_part(
                         assert_purity(pu_in, to_purity(phase));
                         let call = |m: &mut CompilerM<'_>| {
                             lean_obj::closure::Closure::from_obj(run)
-                                .call(m, vec![input.into_obj()])
+                                .into_call(m, vec![input.into_obj()])
                                 .map_err(Exception::from_obj)
                         };
                         let r = if builtin {
@@ -925,12 +931,12 @@ fn run_body(
             let f = lean_obj::closure::Closure::from_fn_with(
                 vec![lean_obj::LArray::from_vec(names).into_obj()],
                 1,
-                |caps, a| {
+                |caps, mut a| {
                     use slean_rt::containers::tree_map::TreeMapExt as _;
                     let names = lean_obj::LArray::<Name>::cast_ref(&caps[0]);
                     let s =
                         lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::from_obj(
-                            a[0].clone(),
+                            a[0].take(),
                         );
                     names
                         .iter()

@@ -4,7 +4,6 @@
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::tactic_do::util::arg;
-use crate::tactic_do_name;
 use lean_obj::LString;
 use lean_types::init::prelude::{Syntax, SyntaxApi};
 use lean_types::lean::core_m::ContextApi as CoreContextApi;
@@ -15,23 +14,23 @@ use lean_types::monad::TermM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-tactic_do_name! {
-    KIND_FUN = "Lean.Parser.Term.fun",
-    KIND_BASIC_FUN = "Lean.Parser.Term.basicFun",
-    KIND_APP = "Lean.Parser.Term.app",
-    KIND_GROUP = "group",
-    KIND_NULL = "null",
-    KIND_NO_THROW = "Std.Do.term_⇓_=>_",
-    KIND_MAY_THROW = "Std.Do.term_⇓?_=>_",
-    POST_COND_NO_THROW = "Std.Do.PostCond.noThrow",
-    POST_COND_MAY_THROW = "Std.Do.PostCond.mayThrow",
-    KIND_TRIPLE = "Std.Do.triple",
-    KIND_SPRED = "Std.Do.termSpred(_)",
-    ASSERTION = "Std.Do.Assertion",
-    POST_COND = "Std.Do.PostCond",
-    TRIPLE = "Std.Do.Triple",
-    POST_SHAPE = "Std.Do.PostShape",
-    WP = "Std.Do.WP",
+names! {
+    KIND_FUN = "Lean.Parser.Term.fun";
+    KIND_BASIC_FUN = "Lean.Parser.Term.basicFun";
+    KIND_APP = "Lean.Parser.Term.app";
+    KIND_GROUP = "group";
+    KIND_NULL = "null";
+    KIND_NO_THROW = "Std.Do.«term_⇓_=>_»";
+    KIND_MAY_THROW = "Std.Do.«term_⇓?_=>_»";
+    POST_COND_NO_THROW = "Std.Do.PostCond.noThrow";
+    POST_COND_MAY_THROW = "Std.Do.PostCond.mayThrow";
+    KIND_TRIPLE = "Std.Do.triple";
+    KIND_SPRED = "Std.Do.«termSpred(_)»";
+    ASSERTION = "Std.Do.Assertion";
+    POST_COND = "Std.Do.PostCond";
+    TRIPLE = "Std.Do.Triple";
+    POST_SHAPE = "Std.Do.PostShape";
+    pub(crate) WP = "Std.Do.WP";
 }
 
 /// `withRef ref x` in `TermElabM`: `x` with the core context's reference at `ref` (when it has a
@@ -288,21 +287,21 @@ pub mod exports {
 
 // ---- `SPred.Notation.unpack` (Std/Do/SPred/Notation/Basic.lean) ----
 
-tactic_do_name! {
-    UNPACK_SPRED = "Std.Do.termSpred(_)",
-    UNPACK_PAREN = "Lean.Parser.Term.paren",
-    UNPACK_ITE = "termIfThenElse",
-    UNPACK_FUN = "Lean.Parser.Term.fun",
-    UNPACK_BASIC_FUN = "Lean.Parser.Term.basicFun",
-    UNPACK_TYPE_ASCRIPTION = "Lean.Parser.Term.typeAscription",
-    UNPACK_HYGIENIC_LPAREN = "Lean.Parser.Term.hygienicLParen",
-    UNPACK_HYGIENE_INFO = "hygieneInfo",
-    UNPACK_NULL = "null",
-    UNPACK_NS_NOTATION = "Std.Do.SPred.Notation",
-    UNPACK_NS_PRETTY_PRINTER = "Lean.PrettyPrinter",
-    UNPACK_NS_PARSER = "Lean.Parser",
-    UNPACK_NS_MACRO = "Lean.Macro",
-    UNPACK_NS_LEAN = "Lean",
+names! {
+    UNPACK_SPRED = "Std.Do.«termSpred(_)»";
+    UNPACK_PAREN = "Lean.Parser.Term.paren";
+    UNPACK_ITE = "termIfThenElse";
+    UNPACK_FUN = "Lean.Parser.Term.fun";
+    UNPACK_BASIC_FUN = "Lean.Parser.Term.basicFun";
+    UNPACK_TYPE_ASCRIPTION = "Lean.Parser.Term.typeAscription";
+    UNPACK_HYGIENIC_LPAREN = "Lean.Parser.Term.hygienicLParen";
+    UNPACK_HYGIENE_INFO = "hygieneInfo";
+    UNPACK_NULL = "null";
+    UNPACK_NS_NOTATION = "Std.Do.SPred.Notation";
+    UNPACK_NS_PRETTY_PRINTER = "Lean.PrettyPrinter";
+    UNPACK_NS_PARSER = "Lean.Parser";
+    UNPACK_NS_MACRO = "Lean.Macro";
+    UNPACK_NS_LEAN = "Lean";
 }
 
 /// The quotation context of `unpack`'s results: `SourceInfo.fromRef ref` and the monad's main

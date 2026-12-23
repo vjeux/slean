@@ -4,8 +4,6 @@
 //!
 //! Safe code over lean-types handles and lean-containers;
 //! its C entries are generated (by its `#[lean_export]` attributes).
-
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, is_const_of, spine};
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, Nat, Obj, Value};
@@ -17,23 +15,23 @@ use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
 use slean_rt::containers::PersistentArrayExt;
 
-name! {
-    OF_NAT = "OfNat.ofNat",
-    INST_OF_NAT_NAT = "instOfNatNat",
-    INST_OF_NAT = "instOfNat",
-    NEG_NEG = "Neg.neg",
-    INT_INST_NEG_INT = "Int.instNegInt",
-    NAT = "Nat",
-    INT = "Int",
-    HADD = "HAdd.hAdd",
-    HSUB = "HSub.hSub",
-    HMUL = "HMul.hMul",
-    HDIV = "HDiv.hDiv",
-    HMOD = "HMod.hMod",
-    HPOW = "HPow.hPow",
-    HSMUL = "HSMul.hSMul",
-    NAT_CAST = "NatCast.natCast",
-    INT_CAST = "IntCast.intCast",
+names! {
+    OF_NAT = "OfNat.ofNat";
+    INST_OF_NAT_NAT = "instOfNatNat";
+    INST_OF_NAT = "instOfNat";
+    NEG_NEG = "Neg.neg";
+    INT_INST_NEG_INT = "Int.instNegInt";
+    NAT = "Nat";
+    INT = "Int";
+    HADD = "HAdd.hAdd";
+    HSUB = "HSub.hSub";
+    HMUL = "HMul.hMul";
+    HDIV = "HDiv.hDiv";
+    HMOD = "HMod.hMod";
+    HPOW = "HPow.hPow";
+    HSMUL = "HSMul.hSMul";
+    NAT_CAST = "NatCast.natCast";
+    INT_CAST = "IntCast.intCast";
 }
 
 /// `let_expr OfNat.ofNat _ _ inst := e`, then `let_expr c .. := inst` with `n` arguments.
@@ -187,7 +185,7 @@ pub fn split(cs: &Obj, get_coeff: Obj) -> Prod<Obj, LArray<Prod<Int, Obj>>> {
     let (kept, todo) = cs.foldl(
         (PersistentArray::<Obj>::empty(), Vec::new()),
         |(kept, mut todo), c| {
-            let b = Int::from_obj(get_coeff.apply1(c.clone()));
+            let b = Int::from_obj(get_coeff.clone().into_apply1(c.clone()));
             if b == zero {
                 (kept.push(c.clone()), todo)
             } else {

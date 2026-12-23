@@ -13,13 +13,9 @@ use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::meta::basic::ParamInfo;
 use lean_types::lean::meta::lazy_discr_tree::{Key, KeyView};
-use slean_leanobj::statics::mix_hash;
+use slean_base::hash::mix_hash;
 
 type R<T> = MetaResult<T>;
-
-crate::static_name! {
-    N_NAT = "Nat";
-}
 
 fn nat_hash(n: &Nat) -> u64 {
     slean_rt::containers::Key::key_hash(n)
@@ -57,7 +53,7 @@ fn literal_hash(v: &Literal) -> u64 {
     match v.view() {
         lean_types::lean::expr::LiteralView::NatVal { val } => nat_hash(val),
         lean_types::lean::expr::LiteralView::StrVal { val } => {
-            slean_leanobj::statics::string_hash(val.as_str().as_bytes())
+            slean_base::hash::string_hash(val.as_str().as_bytes())
         }
     }
 }
@@ -515,7 +511,7 @@ pub fn blacklist_insertion(env: &Environment, decl_name: &Name) -> bool {
         || matches!(decl_name.view(), NameView::Str { str: s, .. } if s.as_str() == "noConfusionType")
 }
 
-crate::static_name! {
+names! {
     N_SORRY_AX = "sorryAx";
 }
 
@@ -1408,7 +1404,7 @@ pub fn find_import_matches(
     let import_tree = match r.get().get().cloned() {
         Some(t) => t,
         None => {
-            slean_base::lru::remove_search_trees();
+            slean_base::cache::remove_search_trees();
             let opts = meta_options(m);
             let add_entry = add_entry.clone();
             let dropped_keys = dropped_keys.clone();

@@ -8,8 +8,8 @@ repository.workspace = true
 
 [dependencies]
 slean-base = { path = "../slean-base" }
+smallvec = { workspace = true }
 hashbrown = { workspace = true }
-num-bigint = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = { workspace = true }

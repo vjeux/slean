@@ -2,7 +2,7 @@
 //! two upstream Lean releases, and the audit manifest that accounts for every changed, added and
 //! deleted file of it.
 //!
-//! Each tree is the release's pinned source tarball (spec 036 FR7: `slean_version::source_tarball_for`,
+//! Each tree is the release's pinned source tarball (spec 036 FR7: `lean_src::source_tarball_for`,
 //! SHA-256 verified), read straight from the archive with every regular file and link in it —
 //! `.lean`, C++, headers, CMake, manifests, build configs, scripts, tests, stage0 — and no path or
 //! extension left out; or an extracted tree (`--from-tree`, `--to-tree`). A manifest line gives a

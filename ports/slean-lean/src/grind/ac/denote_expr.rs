@@ -25,9 +25,9 @@ lean_obj::global! {
     pub static INST_INHABITED_EXPR: Obj = "l_Lean_instInhabitedExpr";
 }
 
-crate::name! {
-    N_EQ = "Eq",
-    N_NE = "Ne",
+names! {
+    N_EQ = "Eq";
+    N_NE = "Ne";
 }
 
 /// `s.vars[x]!`.
@@ -48,11 +48,12 @@ pub(crate) fn vars_get_bang(vars: &Obj, x: &Nat) -> Expr {
 }
 
 fn pure(m: &Monad<Obj>, a: Obj) -> Obj {
-    Closure::from_obj(m.to_applicative().to_pure().pure().clone()).apply(vec![Obj::boxed(0), a])
+    Closure::from_obj(m.to_applicative().to_pure().pure().clone())
+        .into_apply(vec![Obj::boxed(0), a])
 }
 
 fn bind(m: &Monad<Obj>, x: Obj, k: Closure) -> Obj {
-    Closure::from_obj(m.to_bind().bind().clone()).apply(vec![
+    Closure::from_obj(m.to_bind().bind().clone()).into_apply(vec![
         Obj::boxed(0),
         Obj::boxed(0),
         x,
@@ -95,10 +96,10 @@ fn seq_denote(m: Monad<Obj>, get_struct: Obj, s: Seq) -> Obj {
             ];
             let k1 = Closure::from_fn_with(caps, 1, |c, mut args| {
                 let s1 = args.pop().expect("one argument");
-                let caps = vec![c[0].clone(), c[1].clone(), c[2].clone(), c[3].clone(), s1];
+                let caps = vec![c[0].clone(), c[1].clone(), c[2].take(), c[3].take(), s1];
                 let k2 = Closure::from_fn_with(caps, 1, |c, mut args| {
                     let s2 = args.pop().expect("one argument");
-                    let caps = vec![c[0].clone(), c[4].clone(), s2, c[2].clone()];
+                    let caps = vec![c[0].clone(), c[4].take(), s2, c[2].take()];
                     let k3 = Closure::from_fn_with(caps, 1, |c, mut args| {
                         let d = Expr::from_obj(args.pop().expect("one argument"));
                         let (s1, s2) = (Struct::cast_ref(&c[1]), Struct::cast_ref(&c[2]));
@@ -106,7 +107,7 @@ fn seq_denote(m: Monad<Obj>, get_struct: Obj, s: Seq) -> Obj {
                         let e = crate::data::vocab::expr::mk_app_b(s1.op().clone(), v, d);
                         pure(&monad(&c[0]), e.into_obj())
                     });
-                    let rest = seq_denote(monad(&c[0]), c[1].clone(), Seq::from_obj(c[3].clone()));
+                    let rest = seq_denote(monad(&c[0]), c[1].take(), Seq::from_obj(c[3].take()));
                     bind(&monad(&c[0]), rest, k3)
                 });
                 bind(&monad(&c[0]), c[1].clone(), k2)
@@ -134,10 +135,10 @@ fn expr_denote(m: Monad<Obj>, get_struct: Obj, e: AcExpr) -> Obj {
             ];
             let k1 = Closure::from_fn_with(caps, 1, |c, mut args| {
                 let st = args.pop().expect("one argument");
-                let caps = vec![c[0].clone(), c[1].clone(), c[3].clone(), st];
+                let caps = vec![c[0].clone(), c[1].clone(), c[3].take(), st];
                 let k2 = Closure::from_fn_with(caps, 1, |c, mut args| {
                     let l = args.pop().expect("one argument");
-                    let caps = vec![c[0].clone(), c[3].clone(), l];
+                    let caps = vec![c[0].clone(), c[3].take(), l];
                     let k3 = Closure::from_fn_with(caps, 1, |c, mut args| {
                         let r = Expr::from_obj(args.pop().expect("one argument"));
                         let st = Struct::cast_ref(&c[1]);
@@ -148,11 +149,10 @@ fn expr_denote(m: Monad<Obj>, get_struct: Obj, e: AcExpr) -> Obj {
                         );
                         pure(&monad(&c[0]), e.into_obj())
                     });
-                    let rhs =
-                        expr_denote(monad(&c[0]), c[1].clone(), AcExpr::from_obj(c[2].clone()));
+                    let rhs = expr_denote(monad(&c[0]), c[1].take(), AcExpr::from_obj(c[2].take()));
                     bind(&monad(&c[0]), rhs, k3)
                 });
-                let lhs = expr_denote(monad(&c[0]), c[1].clone(), AcExpr::from_obj(c[2].clone()));
+                let lhs = expr_denote(monad(&c[0]), c[1].clone(), AcExpr::from_obj(c[2].take()));
                 bind(&monad(&c[0]), lhs, k2)
             });
             bind(&m, get_struct, k1)
@@ -177,10 +177,10 @@ fn denote_rel(
     ];
     let k1 = Closure::from_fn_with(caps, 1, move |c, mut args| {
         let s = args.pop().expect("one argument");
-        let caps = vec![c[0].clone(), c[1].clone(), c[3].clone(), s];
+        let caps = vec![c[0].clone(), c[1].clone(), c[3].take(), s];
         let k2 = Closure::from_fn_with(caps, 1, move |c, mut args| {
             let l = args.pop().expect("one argument");
-            let caps = vec![c[0].clone(), c[3].clone(), l];
+            let caps = vec![c[0].clone(), c[3].take(), l];
             let k3 = Closure::from_fn_with(caps, 1, move |c, mut args| {
                 let r = Expr::from_obj(args.pop().expect("one argument"));
                 let s = Struct::cast_ref(&c[1]);
@@ -196,10 +196,10 @@ fn denote_rel(
                 );
                 pure(&monad(&c[0]), e.into_obj())
             });
-            let r = seq_denote(monad(&c[0]), c[1].clone(), Seq::from_obj(c[2].clone()));
+            let r = seq_denote(monad(&c[0]), c[1].take(), Seq::from_obj(c[2].take()));
             bind(&monad(&c[0]), r, k3)
         });
-        let l = seq_denote(monad(&c[0]), c[1].clone(), Seq::from_obj(c[2].clone()));
+        let l = seq_denote(monad(&c[0]), c[1].clone(), Seq::from_obj(c[2].take()));
         bind(&monad(&c[0]), l, k2)
     });
     bind(&m, get_struct, k1)

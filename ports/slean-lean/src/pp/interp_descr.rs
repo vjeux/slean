@@ -97,7 +97,7 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
             );
             let f = lift_io(m, r)?;
             let p = formatter_interpret_parser_descr(m, p)?;
-            Closure::from_obj(f).apply(vec![p])
+            Closure::from_obj(f).into_apply(vec![p])
         }
         ParserDescrView::Binary { name, p1, p2 } => {
             let r = crate::parser::safe::extension::alias_entries::get_binary_alias(
@@ -107,7 +107,7 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
             let f = lift_io(m, r)?;
             let a = formatter_interpret_parser_descr(m, p1)?;
             let b = formatter_interpret_parser_descr(m, p2)?;
-            Closure::from_obj(f).apply(vec![a, b])
+            Closure::from_obj(f).into_apply(vec![a, b])
         }
         ParserDescrView::Node { kind, p, .. } => {
             let p = formatter_interpret_parser_descr(m, p)?;
@@ -237,7 +237,7 @@ pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) 
             );
             let f = lift_io(m, r)?;
             let p = parenthesizer_interpret_parser_descr(m, p)?;
-            Closure::from_obj(f).apply(vec![p])
+            Closure::from_obj(f).into_apply(vec![p])
         }
         ParserDescrView::Binary { name, p1, p2 } => {
             let r = crate::parser::safe::extension::alias_entries::get_binary_alias(
@@ -247,7 +247,7 @@ pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) 
             let f = lift_io(m, r)?;
             let a = parenthesizer_interpret_parser_descr(m, p1)?;
             let b = parenthesizer_interpret_parser_descr(m, p2)?;
-            Closure::from_obj(f).apply(vec![a, b])
+            Closure::from_obj(f).into_apply(vec![a, b])
         }
         ParserDescrView::Node { kind, prec, p } => {
             // `leadingNode.parenthesizer k prec p`

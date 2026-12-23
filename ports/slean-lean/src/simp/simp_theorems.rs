@@ -29,7 +29,7 @@ use lean_types::lean::meta::tactic::simp::simp_theorems::{
 type R<T> = MetaResult<T>;
 type CoreResult<T> = crate::core::rt::core_m::CoreResult<T>;
 
-crate::static_name! {
+names! {
     N_EQ = "Eq";
     N_EQ_REFL = "Eq.refl";
     N_RFL = "rfl";
@@ -121,15 +121,13 @@ pub fn origin_hash(a: &Origin) -> u64 {
 // ---------------------------------------------------------------------------------------------
 // rfl theorems
 
-fn option_bool(
+pub(crate) fn option_bool(
     opts: &Options,
     opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
 ) -> bool {
+    use lean_types::BoxedApi as _;
     use lean_types::lean::data::options::OptionApi as _;
-    {
-        use lean_types::BoxedApi as _;
-        crate::data::data::options::get_bool(opts, opt.name(), opt.def_value().get())
-    }
+    crate::data::data::options::get_bool(opts, opt.name(), opt.def_value().get())
 }
 
 /// `isRflProofCore includeBackward type proof`.
@@ -1409,7 +1407,7 @@ pub(crate) fn erase_attr_m(
         msg,
     );
     lean_obj::closure::Closure::from_obj(act)
-        .call(core, vec![])
+        .into_call(core, vec![])
         .map_err(lean_obj::Value::from_obj)?;
     Ok(d)
 }
@@ -1581,7 +1579,7 @@ pub fn with_simp_global_config_closure(m: &mut MetaM<'_>, x: lean_obj::Obj) -> R
     );
     m.with_meta_ctx(&ctx, |m| {
         <lean_obj::closure::Closure as lean_obj::Value>::from_obj(x)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }

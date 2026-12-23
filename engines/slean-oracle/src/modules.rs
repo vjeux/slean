@@ -11,6 +11,7 @@ use crate::process::{self, Exit, Spec, Usage};
 use crate::slean;
 use crate::toolchain;
 use serde::{Deserialize, Serialize};
+use slean_base::part::Part;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -31,7 +32,6 @@ pub struct ModuleTask {
 
 /// The output flags of a Lean command line and the extra files Lean writes next to `-o`.
 const OUTPUT_FLAGS: &[&str] = &["-o", "-i", "-c"];
-const OLEAN_PARTS: &[&str] = &["", ".server", ".private"];
 
 /// The modules of the Lake project build directory `build` (`.lake/build`) compiled by the
 /// command lines their traces record: (module, LEAN_PATH, arguments after `lean`). Traces
@@ -140,15 +140,9 @@ pub fn compile_spec(
             let p = dir.join(format!("out.{name}"));
             args[i + 1] = p.to_string_lossy().to_string();
             if name == "olean" {
-                for part in OLEAN_PARTS {
-                    outs.push((
-                        format!("olean{part}"),
-                        PathBuf::from(format!("{}{part}", p.display())),
-                    ));
-                }
-                // spec 001 DEC-9: a module of the module system writes its IR beside its `.olean`.
-                for ir in ["ir", "ir.sig"] {
-                    outs.push((ir.to_string(), p.with_extension(ir)));
+                // (spec 001 DEC-9: a module of the module system writes its IR beside its `.olean`)
+                for part in Part::LEVELS {
+                    outs.push((part.ext().to_string(), part.beside(&p)));
                 }
             } else {
                 outs.push((name.to_string(), p));
@@ -339,12 +333,14 @@ fn build_outputs(t: &ModuleTask) -> Result<Vec<(String, String)>, String> {
             "-c" => "c",
             _ => continue,
         };
-        let p = &t.args[i + 1];
-        let parts: &[&str] = if name == "olean" { OLEAN_PARTS } else { &[""] };
-        for part in parts {
-            let f = PathBuf::from(format!("{p}{part}"));
+        let p = Path::new(&t.args[i + 1]);
+        let files = match name {
+            "olean" => Part::DATA.map(|part| (part.ext(), part.beside(p))).into(),
+            _ => vec![(name, p.to_path_buf())],
+        };
+        for (name, f) in files {
             if f.is_file() {
-                out.push((format!("{name}{part}"), crate::hash::file(&f)?.hex()));
+                out.push((name.to_string(), crate::hash::file(&f)?.hex()));
             }
         }
     }
@@ -380,7 +376,7 @@ fn module_differences_with(
     a: &[(String, String)],
     b: &[(String, String)],
     store: &Path,
-    open: &dyn Fn(&[(&str, PathBuf)], &[(&str, PathBuf)]) -> Result<(), String>,
+    open: &dyn Fn(&[(Part, PathBuf)], &[(Part, PathBuf)]) -> Result<(), String>,
 ) -> Vec<String> {
     use crate::olean_store::Verdict;
     let differ = differing_outputs(a, b);
@@ -461,10 +457,10 @@ pub fn module_ir(
     wrote: &dyn Fn(&str) -> bool,
     file: &dyn Fn(&str) -> Option<PathBuf>,
 ) -> Option<Result<slean_ir::load::ModuleIr, String>> {
-    let names: Vec<String> = if wrote("ir") {
-        vec!["ir.sig".into(), "ir".into()]
+    let names: Vec<&str> = if wrote(Part::Ir.ext()) {
+        Part::CODE.map(Part::ext).into()
     } else {
-        let parts = OLEAN_PARTS.iter().map(|p| format!("olean{p}"));
+        let parts = Part::DATA.into_iter().map(Part::ext);
         parts.filter(|n| wrote(n)).collect()
     };
     if names.is_empty() {
@@ -626,8 +622,8 @@ mod tests {
         }
         let r = outs(&[("olean", "b01"), ("olean.private", "b03"), ("ilean", "1")]);
         let s = outs(&[("olean", "b02"), ("olean.private", "b04"), ("ilean", "2")]);
-        let same = |_: &[(&str, PathBuf)], _: &[(&str, PathBuf)]| Ok(());
-        let other = |_: &[(&str, PathBuf)], _: &[(&str, PathBuf)]| Err("decl x".to_string());
+        let same = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Ok(());
+        let other = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Err("decl x".to_string());
         assert_eq!(module_differences_with(&r, &s, &store, &same), ["ilean"]);
         let d = module_differences_with(&r, &s, &store, &other);
         assert_eq!(d.len(), 3, "{d:?}");
@@ -660,7 +656,7 @@ mod tests {
             .unwrap_or(store);
         let h = crate::hash::bytes(&olean).hex();
         crate::olean_store::put(&h, &olean);
-        let same = |_: &[(&str, PathBuf)], _: &[(&str, PathBuf)]| Ok(());
+        let same = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Ok(());
         let r = outs(&[("olean", &h), ("c", "c01")]);
         let s = outs(&[("olean", &h), ("c", "c02")]);
         let d = module_differences_with(&r, &s, &store, &same);

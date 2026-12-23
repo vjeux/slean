@@ -22,7 +22,7 @@ use lean_types::lean_std::data::hash_map::basic::HashMap as LHashMap;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi};
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::hash_map::HashMapExt;
 
 type Res<T> = Result<T, Exception>;

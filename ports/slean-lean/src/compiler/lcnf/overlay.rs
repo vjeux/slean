@@ -11,7 +11,7 @@ use crate::compiler::lcnf::basic::FKey;
 use lean_obj::Value;
 use lean_types::lean::expr::FVarId;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::hash_map::HashMapExt;
 
 /// The Lean map `base` with the inserts of `added` on top.

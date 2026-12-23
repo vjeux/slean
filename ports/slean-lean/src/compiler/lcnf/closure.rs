@@ -14,7 +14,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use rustc_hash::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 
 type Res<T> = Result<T, Exception>;
 
@@ -522,8 +522,8 @@ pub mod entries {
         let ctx = LCtx::mk(in_scope, r#abstract);
         let init = LState::mk(HashSet::empty(), LArray::new(), LArray::new());
         let (a, s) = lean_obj::monad::Layer::run(&ctx, init, m.reborrow(), |cl| {
-            LClosure::cast_ref(&x)
-                .call(cl, vec![])
+            LClosure::from_obj(x)
+                .into_call(cl, vec![])
                 .map_err(Exception::from_obj)
         });
         let a = a?;

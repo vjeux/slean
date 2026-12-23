@@ -1,6 +1,6 @@
 /-!
-Native-arena elaboration (spec 027 FR28): `?_` holes elaborate as synthetic opaque metavariables
-that `refine` makes new goals, in order, and a `_` hole a native elaboration leaves unassigned is
+spec 023 FR114: `?_` holes elaborate as synthetic opaque metavariables
+that `refine` makes new goals, in order, and a `_` hole left unassigned is
 reported as Lean's elaborator reports it (its error context, its parameter's name).
 -/
 

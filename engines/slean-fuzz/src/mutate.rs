@@ -4,43 +4,11 @@
 //! from elsewhere in the input, as plausible offsets and pointers, and moved by a word or a byte;
 //! truncations, and chunks deleted, duplicated, swapped, zeroed or filled.
 
-/// SplitMix64: a small generator giving the same sequence on every machine.
-#[derive(Clone, Debug)]
-pub struct Rng(u64);
+use slean_base::random::Random;
 
-impl Rng {
-    pub fn new(seed: u64) -> Rng {
-        Rng(seed)
-    }
-
-    pub fn next_u64(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        z ^ (z >> 31)
-    }
-
-    /// A number below `n` (0 when `n` is 0).
-    pub fn below(&mut self, n: usize) -> usize {
-        if n == 0 {
-            0
-        } else {
-            (self.next_u64() % n as u64) as usize
-        }
-    }
-
-    /// True `k` times in `n`.
-    pub fn chance(&mut self, k: u64, n: u64) -> bool {
-        self.next_u64() % n < k
-    }
-}
-
-/// The 64-bit hash (FNV-1a) of `s`, to give each target its own sequence.
+/// A number for `s`, to give each target its own sequence.
 pub fn hash(s: &str) -> u64 {
-    s.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
-        (h ^ b as u64).wrapping_mul(0x100_0000_01b3)
-    })
+    slean_base::hash::fnv1a(slean_base::hash::FNV1A_OFFSET, s.as_bytes())
 }
 
 /// Boundary values for a 64-bit word.
@@ -76,7 +44,7 @@ const HALVES: [u32; 9] = [
 ];
 
 /// The seed `seed` with 1 to 4 of the edits applied.
-pub fn mutate(rng: &mut Rng, seed: &[u8]) -> Vec<u8> {
+pub fn mutate(rng: &mut Random, seed: &[u8]) -> Vec<u8> {
     let mut b = seed.to_vec();
     for _ in 0..1 + rng.below(4) {
         edit(rng, &mut b);
@@ -92,7 +60,7 @@ fn put64(b: &mut [u8], i: usize, v: u64) {
     b[i..i + 8].copy_from_slice(&v.to_le_bytes());
 }
 
-fn edit(rng: &mut Rng, b: &mut Vec<u8>) {
+fn edit(rng: &mut Random, b: &mut Vec<u8>) {
     let len = b.len();
     match rng.below(13) {
         // A bit, or a byte set to a boundary value.
@@ -159,7 +127,7 @@ fn edit(rng: &mut Rng, b: &mut Vec<u8>) {
         // Bytes appended.
         9 => {
             for _ in 0..1 + rng.below(64) {
-                b.push(rng.next_u64() as u8);
+                b.push(rng.bits() as u8);
             }
         }
         // A chunk zeroed or filled with ones.
@@ -172,9 +140,9 @@ fn edit(rng: &mut Rng, b: &mut Vec<u8>) {
         // A random word anywhere (unaligned).
         12 if len >= 8 => {
             let i = rng.below(len - 7);
-            put64(b, i, rng.next_u64());
+            put64(b, i, rng.bits());
         }
-        _ => b.push(rng.next_u64() as u8),
+        _ => b.push(rng.bits() as u8),
     }
 }
 

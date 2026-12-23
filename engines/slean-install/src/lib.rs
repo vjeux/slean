@@ -45,14 +45,12 @@ pub fn toolchain_dir_name(repo: &str, tag: &str) -> String {
 
 /// `$ELAN_HOME`, else `~/.elan`.
 pub fn elan_home() -> Option<PathBuf> {
-    std::env::var_os("ELAN_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME")
-                .or_else(|| std::env::var_os("USERPROFILE"))
-                .map(|h| PathBuf::from(h).join(".elan"))
-        })
+    use slean_base::env::{ELAN_HOME, HOME, USERPROFILE};
+    let set = ELAN_HOME.get().filter(|v| !v.is_empty());
+    set.map(PathBuf::from).or_else(|| {
+        let home = HOME.get().or_else(|| USERPROFILE.get());
+        home.map(|h| PathBuf::from(h).join(".elan"))
+    })
 }
 
 /// The digest `SHA256SUMS` gives `name` (lines `<hex>  <name>`).
@@ -272,27 +270,19 @@ pub struct Installed {
     pub core_unpacked: bool,
 }
 
-/// The latest release's tag, from GitHub's API.
+/// The latest release's tag: that of the page GitHub leads to. (Its API answers 60 questions an hour for each internet
+/// address, and all of a company may have one.)
 pub fn latest_tag(repo: &str, curl: &Path) -> Result<String, String> {
-    let url = format!("https://api.github.com/repos/{repo}/releases/latest");
-    let out = std::process::Command::new(curl)
-        .args(["-fsSL", "--retry", "3", "--proto", "=https"])
-        .arg(&url)
-        .output()
-        .map_err(|e| format!("{}: {e}", curl.display()))?;
-    if !out.status.success() {
-        return Err(format!(
-            "curl {url}: {}: {}",
-            out.status,
-            String::from_utf8_lossy(&out.stderr).trim()
-        ));
-    }
-    let v: serde_json::Value =
-        serde_json::from_slice(&out.stdout).map_err(|e| format!("{url}: {e}"))?;
-    v["tag_name"]
-        .as_str()
-        .map(str::to_string)
-        .ok_or_else(|| format!("{url}: no tag_name"))
+    let url = format!("https://github.com/{repo}/releases/latest");
+    let page = slean_pack::cdn::leads_to(curl, &url)?;
+    let tag = tag_of(&page).ok_or_else(|| format!("{repo} has no release: {url} leads to {page}"));
+    tag.map(str::to_string)
+}
+
+/// The tag of the release whose page is `url`.
+fn tag_of(url: &str) -> Option<&str> {
+    let (_, tag) = url.rsplit_once("/releases/tag/")?;
+    (!tag.is_empty() && !tag.contains(['/', '%', '?', '#'])).then_some(tag)
 }
 
 /// Installs `opts.tag` for this machine (FR7): downloaded into `$ELAN_HOME/tmp`, checked against
@@ -351,7 +341,7 @@ pub fn install(opts: &Install) -> Result<Installed, String> {
     if dir.exists() {
         std::fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
-    std::fs::rename(&part, &dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    slean_base::replace::place(&part, &dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let _ = std::fs::remove_file(&archive);
     let core_unpacked = unpack_core(opts, &dir)?;
     Ok(Installed {
@@ -363,18 +353,20 @@ pub fn install(opts: &Install) -> Result<Installed, String> {
 }
 
 /// spec 035 FR8, spec 017 FR52 (DEC-9's decision 2): the installed toolchain's Lean core pack made
-/// raw where it is (`slean_pack::install::raw_path`), unless `--no-fill` leaves that to its first
+/// raw where it is (`slean_pack::install::open`), unless `--no-fill` leaves that to its first
 /// `lean`; whether a compact core was unpacked. One that another release's slean made (spec 017 FR73) is
 /// left to its first `lean` too.
 fn unpack_core(opts: &Install, dir: &Path) -> Result<bool, String> {
-    use slean_pack::{compact, install, raw};
+    use slean_pack::{install, raw};
     let core = dir.join("lib/lean").join(install::CORE);
     if !opts.fill || !install::is_compact_file(&core).unwrap_or(false) {
         return Ok(false);
     }
-    match install::raw_path(&core) {
+    match install::open(&core) {
         Ok(_) => Ok(true),
-        Err(install::Error::Compact(_, compact::Error::Pack(raw::Error::Made))) => Ok(false),
+        Err(e) if matches!(e.of_pack(), Some(raw::Error::Made | raw::Error::Header(_))) => {
+            Ok(false)
+        }
         Err(e) => Err(e.to_string()),
     }
 }
@@ -388,6 +380,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    /// spec 035 FR19: the latest release is the one whose page GitHub leads to; a repository without one has a page too.
+    #[test]
+    fn the_latest_release_is_the_one_of_the_page() {
+        let page = "https://github.com/vjeux/slean/releases";
+        let tag = format!("{page}/tag/v4.36.0-slean.1.10.0");
+        assert_eq!(tag_of(&tag), Some("v4.36.0-slean.1.10.0"));
+        let none = [page, &format!("{page}/tag/"), &format!("{page}/tag/a%2Fb")];
+        assert_eq!(none.map(tag_of), [None; 3]);
     }
 
     /// A release directory holding a tiny archive for this machine and its `SHA256SUMS`.
@@ -484,7 +486,8 @@ mod tests {
 
     /// spec 035 FR8, FR19, spec 017 FR52: a release whose Lean core is a compact pack is installed
     /// with the pack raw, byte for byte the pack it encodes, once; with `--no-fill` it is left
-    /// compact, for its first `lean` to unpack, and so is one that another release's slean made.
+    /// compact, for its first `lean` to unpack, and so is one that another release's slean made, in a form that this one
+    /// doesn't know too.
     #[test]
     fn the_bootstrapper_unpacks_a_compact_core() {
         use slean_pack::format::{Profile, Ref, value_kind};
@@ -504,18 +507,21 @@ mod tests {
         .unwrap();
         let sections = slean_pack::write::value_sections(&v).unwrap();
         let raw = slean_pack::write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0;
-        let pack = slean_pack::raw::Pack::open(std::sync::Arc::new(raw.clone())).unwrap();
+        let pack = slean_pack::raw::Pack::of_bytes(raw.clone()).unwrap();
         let compact = slean_pack::compact::encode(&pack, 3).unwrap();
         let mut of_another = compact.clone();
         of_another[slean_pack::format::MADE_AT] ^= 1;
+        let mut later = compact.clone();
+        later[slean_pack::format::MAGIC.len()] ^= 1;
         let core = format!("lib/lean/{}", slean_pack::install::CORE);
         let tag = "v4.36.0-slean.9.9.8";
         for (name, compact, fill) in [
             ("core", &compact, true),
             ("core-no-fill", &compact, false),
             ("core-of-another", &of_another, true),
+            ("core-of-a-later-form", &later, true),
         ] {
-            let ours = compact != &of_another;
+            let ours = name.starts_with("core-no") || name == "core";
             let d = scratch(name);
             let opts = Install {
                 repo: REPO.into(),

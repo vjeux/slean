@@ -7,6 +7,7 @@
 //! Every group runs to its end; the last lines are the list of what is wrong.
 
 use crate::util::{self, Args};
+use slean_base::random::Random;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -23,23 +24,6 @@ const LIMIT: Duration = Duration::from_secs(60);
 const A: &str = "/-- A structure. -/\nstructure Point where\n  x : Nat\n  y : Nat := 3\n  deriving Repr\n\n@[simp] theorem Point.eta' (p : Point) : Point.mk p.x p.y = p := rfl\n\ninductive Tree (α : Type) where\n  | leaf : Tree α\n  | node : Tree α → α → Tree α → Tree α\n\ndef Tree.size {α : Type} : Tree α → Nat\n  | .leaf => 0\n  | .node l _ r => l.size + 1 + r.size\n\ninstance : Inhabited Point := ⟨⟨1, 2⟩⟩\n\nmacro \"my_rfl\" : tactic => `(tactic| rfl)\n\ndef big : Nat := 2 ^ 200 + 12345678901234567890123456789\n\ndef greeting : String := \"héllo ∀ x, wörld\"\n\ntheorem size_leaf {α : Type} : (Tree.leaf : Tree α).size = 0 := by my_rfl\n";
 const B: &str = "/-- Another module, that imports nothing. -/\ndef other : Nat := 7\n\ntheorem other_x : other = 7 := rfl\n";
 const USE: &str = "import A\n#eval (default : Point)\n#eval big\n#eval greeting\n#eval (Tree.node .leaf 3 .leaf).size\nexample (p : Point) : Point.mk p.x p.y = p := by simp\nexample : (Tree.leaf : Tree Nat).size = 0 := by my_rfl\n#print axioms size_leaf\n#check @Tree.rec\n";
-
-/// A small generator of numbers, the same for a seed on every machine.
-struct Numbers(u64);
-
-impl Numbers {
-    fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        z ^ (z >> 31)
-    }
-
-    fn below(&mut self, n: usize) -> usize {
-        (self.next() % n.max(1) as u64) as usize
-    }
-}
 
 /// What a command did.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -166,7 +150,7 @@ impl Harm {
 }
 
 /// The harms done to a file of `len` bytes whose first `head` say what the others are.
-fn harms(len: usize, head: usize, some: usize, numbers: &mut Numbers) -> Vec<Harm> {
+fn harms(len: usize, head: usize, some: usize, numbers: &mut Random) -> Vec<Harm> {
     let head = head.min(len);
     let mut out = Vec::new();
     for at in 0..head {
@@ -176,7 +160,7 @@ fn harms(len: usize, head: usize, some: usize, numbers: &mut Numbers) -> Vec<Har
     for _ in 0..some {
         if len > head {
             let at = head + numbers.below(len - head);
-            out.push(Harm::Byte(at, [1, 0x80, 0xff, 4][numbers.below(4)]));
+            out.push(Harm::Byte(at, *numbers.pick(&[1, 0x80, 0xff, 4])));
         }
     }
     for n in [
@@ -280,7 +264,7 @@ impl Report {
     }
 }
 
-/// The byte of `file` at `at` made what `new` says of it: what it was.
+/// The byte of `file` at `at` made what `new` says of it: what it was. An error leaves it as it is.
 fn change(file: &Path, at: u64, new: impl FnOnce(u8) -> u8) -> std::io::Result<u8> {
     use std::io::{Read as _, Seek as _, SeekFrom, Write as _};
     let mut file = std::fs::File::options().read(true).write(true).open(file)?;
@@ -358,7 +342,7 @@ impl Check {
                 use_it(&path)
             ));
         };
-        let mut numbers = Numbers(self.seed);
+        let mut numbers = Random::new(self.seed);
         let mut jobs: Vec<(PathBuf, String, Vec<u8>)> = Vec::new();
         for f in &files {
             let bytes = std::fs::read(f).map_err(|e| e.to_string())?;
@@ -419,7 +403,7 @@ impl Check {
 
     /// The core's pack, damaged in a copy of the toolchain.
     fn core(&self, report: &mut Report) -> Result<(), String> {
-        let mut numbers = Numbers(self.seed ^ 7);
+        let mut numbers = Random::new(self.seed ^ 7);
         let base = self.out.join("core");
         std::fs::create_dir_all(&base).map_err(|e| e.to_string())?;
         write(
@@ -458,7 +442,7 @@ impl Check {
             .map(|at| (at, 0xff))
             .collect();
         for _ in 0..500 {
-            places.push((numbers.next() % len, [1, 0x80, 0xff, 4][numbers.below(4)]));
+            places.push((numbers.below(len), *numbers.pick(&[1, 0x80, 0xff, 4])));
         }
         let turn = std::sync::Mutex::new(copies.clone());
         let ends = util::par_map(&places, copies.len(), |&(at, bits)| {
@@ -478,15 +462,15 @@ impl Check {
                     )
                 })
                 .collect();
-            let was = made.as_ref().copied().unwrap_or_default();
-            let back = change(&core, at, |_| was);
+            // (the copy is the next one's too: nothing is put back where nothing was changed)
+            let back = made.and_then(|was| change(&core, at, |_| was));
             turn.lock().unwrap_or_else(|e| e.into_inner()).push(tc);
-            match (made, back) {
-                (Ok(_), Ok(_)) => ends,
-                (a, b) => vec![(
-                    format!("core.slean at {at}"),
-                    End::Exit(126, format!("{a:?} {b:?}")),
-                )],
+            match back {
+                Ok(_) => ends,
+                Err(e) => {
+                    let what = format!("core.slean at {at}");
+                    vec![(what, End::Exit(126, e.to_string()))]
+                }
             }
         });
         // (`import Lean`'s answer has other lines: told apart by its file)
@@ -661,7 +645,7 @@ impl Check {
             }
         }
         files.sort();
-        let mut numbers = Numbers(self.seed ^ 11);
+        let mut numbers = Random::new(self.seed ^ 11);
         let mut jobs = Vec::new();
         for f in &files {
             let bytes = std::fs::read(f).map_err(|e| e.to_string())?;
@@ -715,7 +699,7 @@ impl Check {
         let tc = base.join("tc");
         self.toolchain_at(&tc)?;
         let core = tc.join("lib/lean/core.slean");
-        let raw = slean_pack::adapter::open_mapped(&core).ok_or("the core's pack")?;
+        let raw = slean_pack::install::open(&core).map_err(|e| e.to_string())?;
         let small = slean_pack::compact::encode(&raw, 3).map_err(|e| e.to_string())?;
         drop(raw);
         std::fs::remove_file(&core).map_err(|e| e.to_string())?;
@@ -871,7 +855,7 @@ mod tests {
     #[test]
     fn each_harm_changes_the_file() {
         let file: Vec<u8> = (0..9000u32).map(|i| (i % 251) as u8 + 1).collect();
-        let made = |seed| harms(file.len(), 104, 50, &mut Numbers(seed));
+        let made = |seed| harms(file.len(), 104, 50, &mut Random::new(seed));
         let all = made(1);
         assert!(all.len() > 300);
         for h in &all {

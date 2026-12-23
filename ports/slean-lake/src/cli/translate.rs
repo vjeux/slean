@@ -81,12 +81,7 @@ fn lean_config_string(
     use lean_obj::{LString, Nat, Value};
     use lean_types::lean::setup::{Import, ImportApi as _};
     // `importModulesUsingCache #[`Lake] {} 1024`
-    let imports = LArray::from_vec(vec![Import::mk(
-        crate::dsl::quote::name("Lake"),
-        false,
-        true,
-        false,
-    )]);
+    let imports = LArray::from_vec(vec![Import::mk(lean_name!("Lake"), false, true, false)]);
     let env = log.io(crate::load::lean::elab::import_modules_using_cache(
         imports,
         slean_lean::lean_globals::lean::data::options::EMPTY
@@ -104,7 +99,7 @@ fn lean_config_string(
         vec![stx.into_obj()],
         0,
         |m, caps, _| {
-            slean_lean::pp::pretty_printer::pp_module(m, TSyntax::from_obj(caps[0].clone()))
+            slean_lean::pp::pretty_printer::pp_module(m, TSyntax::from_obj(caps[0].take()))
                 .map(Value::into_obj)
                 .map_err(Value::into_obj)
         },
@@ -127,7 +122,7 @@ fn lean_config_string(
                 Nat::small(0),
                 Nat::small(0),
             );
-            let mut out = crate::util::elog::trim_ascii(text.as_str()).to_owned();
+            let mut out = slean_base::chars::trim_ascii(text.as_str()).to_owned();
             out.push('\n');
             Ok(LString::new(&out))
         }

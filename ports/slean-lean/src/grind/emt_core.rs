@@ -10,10 +10,8 @@ use crate::core::rt::message::indent_d;
 use crate::grind::handles::Res;
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::List;
-use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, FVarIdApi};
 use lean_types::lean::meta::tactic::grind::e_match_theorem::{
@@ -28,66 +26,17 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use std::collections::HashSet;
 
-name! {
-    SEMI_OUT_PARAM = "semiOutParam",
-    OUT_PARAM = "outParam",
-    CLS_EMATCH_PATTERN = "grind.ematch.pattern",
-}
-
-/// `(collectFVars {} e).fvarIds`, as names.
-fn fvars_of(e: &Expr, out: &mut Vec<Name>) {
-    fn go(e: &Expr, out: &mut Vec<Name>, seen: &mut HashSet<usize>) {
-        if !e.has_fvar() {
-            return;
-        }
-        if !seen.insert(e.obj().addr()) {
-            return;
-        }
-        match e.view() {
-            ExprView::Fvar { fvar_id } => {
-                let n = fvar_id.name().clone();
-                if !out.contains(&n) {
-                    out.push(n);
-                }
-            }
-            ExprView::App { r#fn, arg } => {
-                go(r#fn, out, seen);
-                go(arg, out, seen);
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            }
-            | ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                go(binder_type, out, seen);
-                go(body, out, seen);
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                go(r#type, out, seen);
-                go(value, out, seen);
-                go(body, out, seen);
-            }
-            ExprView::Mdata { expr, .. } => go(expr, out, seen),
-            ExprView::Proj { r#struct, .. } => go(r#struct, out, seen),
-            _ => {}
-        }
-    }
-    let mut seen = HashSet::new();
-    go(e, out, &mut seen);
+names! {
+    SEMI_OUT_PARAM = "semiOutParam";
+    OUT_PARAM = "outParam";
+    CLS_EMATCH_PATTERN = "grind.ematch.pattern";
 }
 
 /// `checkTypeFVars thmVars fvarsFound type` (private).
 fn check_type_fvars(thm_vars: &HashSet<Name>, fvars_found: &HashSet<Name>, ty: &Expr) -> bool {
-    let mut vs = Vec::new();
-    fvars_of(ty, &mut vs);
-    vs.iter()
-        .all(|v| !thm_vars.contains(v) || fvars_found.contains(v))
+    crate::data::util::collect_fvars::fvar_ids(ty)
+        .iter()
+        .all(|v| !thm_vars.contains(v.name()) || fvars_found.contains(v.name()))
 }
 
 fn app_fn_args(e: &Expr) -> (Expr, Vec<Expr>) {
@@ -191,11 +140,9 @@ pub(crate) fn check_coverage(
             .collect();
         let thm_vars: HashSet<Name> = xs.iter().map(fvar_name).collect();
         let update = |found: &mut HashSet<Name>, e: &Expr| {
-            let mut vs = Vec::new();
-            fvars_of(e, &mut vs);
-            for v in vs {
-                if thm_vars.contains(&v) {
-                    found.insert(v);
+            for v in crate::data::util::collect_fvars::fvar_ids(e) {
+                if thm_vars.contains(v.name()) {
+                    found.insert(v.name().clone());
                 }
             }
         };

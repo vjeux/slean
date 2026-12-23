@@ -22,27 +22,27 @@ use lean_types::prelude::*;
 
 use crate::tactic_meta::quote::{atom, info, node, null_node};
 
-crate::name! {
-    RWA = "Lean.Parser.Tactic.rwa",
-    RWA_AT = "Lean.Parser.Tactic.rwaAt",
-    RW_RULE_SEQ = "Lean.Parser.Tactic.rwRuleSeq",
-    REWRITE_SEQ = "Lean.Parser.Tactic.rewriteSeq",
-    RW_SEQ = "Lean.Parser.Tactic.rwSeq",
-    OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
-    LOCATION = "Lean.Parser.Tactic.location",
-    LOCATION_HYP = "Lean.Parser.Tactic.locationHyp",
-    ASSUMPTION = "Lean.Parser.Tactic.assumption",
-    WITH_REDUCIBLE = "Lean.Parser.Tactic.withReducible",
-    TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
-    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented",
-    TACTIC_RFL = "Lean.Parser.Tactic.tacticRfl",
-    ALL_GOALS = "Lean.Parser.Tactic.allGoals",
-    PAREN = "Lean.Parser.Tactic.paren",
-    FIRST = "Lean.Parser.Tactic.first",
-    GROUP = "group",
-    SKIP = "Lean.Parser.Tactic.skip",
-    TACTIC = "tactic",
-    N_RWA = "rwa",
+names! {
+    RWA = "Lean.Parser.Tactic.rwa";
+    RWA_AT = "Lean.Parser.Tactic.rwaAt";
+    RW_RULE_SEQ = "Lean.Parser.Tactic.rwRuleSeq";
+    REWRITE_SEQ = "Lean.Parser.Tactic.rewriteSeq";
+    RW_SEQ = "Lean.Parser.Tactic.rwSeq";
+    OPT_CONFIG = "Lean.Parser.Tactic.optConfig";
+    LOCATION = "Lean.Parser.Tactic.location";
+    LOCATION_HYP = "Lean.Parser.Tactic.locationHyp";
+    ASSUMPTION = "Lean.Parser.Tactic.assumption";
+    WITH_REDUCIBLE = "Lean.Parser.Tactic.withReducible";
+    TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq";
+    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented";
+    TACTIC_RFL = "Lean.Parser.Tactic.tacticRfl";
+    ALL_GOALS = "Lean.Parser.Tactic.allGoals";
+    PAREN = "Lean.Parser.Tactic.paren";
+    FIRST = "Lean.Parser.Tactic.first";
+    GROUP = "group";
+    SKIP = "Lean.Parser.Tactic.skip";
+    TACTIC = "tactic";
+    N_RWA = "rwa";
 }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
@@ -359,13 +359,13 @@ pub mod exports {
             &r#ref,
             |t| {
                 rewrite
-                    .call(t, vec![])
+                    .into_call(t, vec![])
                     .map_err(lean_types::lean::exception::Exception::from_obj)
             },
             &replacement,
             |t, a| {
                 close
-                    .call(t, vec![a])
+                    .into_call(t, vec![a])
                     .map(drop)
                     .map_err(lean_types::lean::exception::Exception::from_obj)
             },

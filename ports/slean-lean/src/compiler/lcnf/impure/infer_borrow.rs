@@ -20,11 +20,11 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
+use slean_base::hash::table::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 type Res<T> = Result<T, Exception>;
 
-crate::static_name! {
+names! {
     COMPILER_INFER_BORROW = "Compiler.inferBorrow";
 }
 
@@ -1310,7 +1310,7 @@ fn apply_go(
 )]
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::core::rt::trace::register_trace_classes(
-        &[("Compiler.inferBorrow", true)],
+        &[(name!("Compiler.inferBorrow"), true)],
         crate::core::rt::names::hygienic_private_name(
             &["Lean", "Compiler", "LCNF", "InferBorrow"],
             &["Lean", "Compiler", "LCNF", "initFn"],
@@ -1400,13 +1400,13 @@ pub fn inst_monad_scope_infer_m_lam_1(
 ) -> Obj {
     use lean_types::lean::compiler::lcnf::infer_borrow::{Ctx, CtxApi as _};
     let c0 = Ctx::cast_ref(ctx);
-    let ps = lean_obj::closure::Closure::cast_ref(&f).apply1(c0.param_set().clone().into_obj());
+    let ps = lean_obj::closure::Closure::from_obj(f).into_apply1(c0.param_set().clone().into_obj());
     let ctx2 = Ctx::mk(
         c0.decls().clone(),
         c0.curr_decl().clone(),
         lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(ps),
     );
-    lean_obj::closure::Closure::cast_ref(&mx).apply(vec![
+    lean_obj::closure::Closure::from_obj(mx).into_apply(vec![
         ctx2.into_obj(),
         s.clone(),
         cc.clone(),

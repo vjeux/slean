@@ -195,14 +195,14 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
                     slean_base::logln!(
                         "lake-worker",
                         "session {file} (sessions made {made}, freed {freed}; tasks {tasks}; anon {} MiB)",
-                        anon_rss_mib().unwrap_or(0)
+                        anon_rss_mib()
                     )
                 }
                 Err(why) => slean_base::logln!("lake-worker", "decline {file} {why}"),
             }
             // spec 044 OQ2: what a session leaves behind stays, as a worker's imports did
             let retire = ran.is_ok()
-                && anon_rss_mib().is_some_and(|m| m > rss_budget_mib())
+                && anon_rss_mib() > rss_budget_mib()
                 && !retiring.swap(true, Ordering::AcqRel);
             answer(&out, &id, ran, retire);
             // spec 044 FR47 (a worker that retires frees everything as it ends)
@@ -219,25 +219,6 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
         n = cv.wait(n).unwrap_or_else(|e| e.into_inner());
     }
     0
-}
-
-/// Environment variables that configure process-wide singletons (`OnceLock`s, runtime allocator,
-/// thread pool, proof-cache root) and therefore cannot be overridden per session (spec 044 FR12).
-/// `SLEAN_INTERNAL_C_IN_SLEAN` (spec 017 FR69) is read through the session's own variables, and
-/// intentionally excluded here so Lake builds stay in-process.
-fn is_process_wide_env(name: &str) -> bool {
-    (name.starts_with("SLEAN_") && name != slean_lean::env::native_slean::C_IN_SLEAN)
-        || matches!(
-            name,
-            "LEAN_NUM_THREADS"
-                | "LEAN_STACK_SIZE_KB"
-                | "LEAN_MAIN_USE_THREAD"
-                | "LEAN_ABORT_ON_PANIC"
-                | "LEAN_BACKTRACE"
-                | "LEAN_BACKTRACE_RAW"
-                | "LEAN_ABORT_ON_NONLINEAR"
-                | "XDG_CACHE_HOME"
-        )
 }
 
 /// spec 044: runs the request `req` as a session of this process, on a thread of its own, its
@@ -257,12 +238,10 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
         let [name, value] = &pair[..] else {
             return Err("a malformed variable".into());
         };
-        if is_process_wide_env(name)
-            && std::env::var_os(name).as_deref() != Some(std::ffi::OsStr::new(value))
-        {
-            return Err(format!("{name} differs from the worker's"));
-        }
         env.push((name.clone(), value.clone()));
+    }
+    if let Some(name) = slean_base::env::settled_otherwise(&env) {
+        return Err(format!("{name} differs from the worker's"));
     }
     if let Some(why) = crate::worker_decline::declined(&argv, std::path::Path::new(cwd)) {
         return Err(why);
@@ -287,9 +266,6 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
     if let Some(run) = req.get("run").and_then(Json::as_u64) {
         slean_rt::runs::note_served(&session, run as usize);
     }
-    let has_search_path_env = env
-        .iter()
-        .any(|(k, _)| k == "LEAN_PATH" || k == "LEAN_SYSROOT");
     if !env.is_empty() {
         session.set_env(env);
     }
@@ -325,7 +301,7 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
         });
     let run = run_session(&session, move || {
         slean_rt::runs::writes_outputs_of(&argv);
-        if has_search_path_env && let Err(e) = slean_rt::startup::init_session_search_path() {
+        if let Err(e) = slean_rt::startup::init_session_search_path() {
             eprintln!("error: {e}");
             return (1, None);
         }
@@ -361,7 +337,7 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
         exit,
         stdout: read(&mut out)?,
         stderr: read(&mut err)?,
-        peak_kib: status_kib("VmHWM").unwrap_or(0),
+        peak_kib: slean_base::mem::held().most >> 10,
         base,
     })
 }
@@ -379,8 +355,8 @@ fn command_line(req: &Json) -> Option<(Vec<String>, std::path::PathBuf)> {
 }
 
 /// The anonymous memory the worker holds, resident or swapped out, in MiB (spec 044 FR35).
-fn anon_rss_mib() -> Option<u64> {
-    slean_base::mem::process_anon_mib(None)
+fn anon_rss_mib() -> u64 {
+    slean_base::mem::held().own >> 20
 }
 
 /// The anonymous memory (MiB) past which the worker retires: the build's share, from its command line.
@@ -412,19 +388,6 @@ fn at_once() -> usize {
         .unwrap_or(1)
 }
 
-/// A memory field of `/proc/self/status` (`VmHWM`, `RssAnon`…), in KiB.
-fn status_kib(field: &str) -> Option<u64> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    status
-        .lines()
-        .find_map(|l| l.strip_prefix(field)?.strip_prefix(':'))?
-        .trim()
-        .trim_end_matches("kB")
-        .trim()
-        .parse()
-        .ok()
-}
-
 /// spec 044 FR49: this program as a process that does nothing, whose id is a run's. Linux finds the
 /// program so even where its file was replaced since it started.
 fn idle_process() -> std::process::Command {
@@ -442,7 +405,7 @@ fn idle_process() -> std::process::Command {
 /// (`session_base::offer_repeated_imports`).
 const LAKE_BASES: usize = 8;
 
-/// spec 044 DEC-8 / spec 017 DEC-13: prepares the multi-call `lake` process to run `lean` module
+/// spec 044 DEC-8: prepares the multi-call `lake` process to run `lean` module
 /// builds directly as in-process sessions (called before builtin initialization).
 pub fn prepare_in_process_sessions() {
     slean_rt::session::enable();
@@ -481,7 +444,7 @@ pub fn init_in_process_lean() {
     }
 }
 
-/// spec 044 DEC-8 / spec 017 DEC-13: ends the pristine phase of an in-process `lake` build before
+/// spec 044 DEC-8: ends the pristine phase of an in-process `lake` build before
 /// Lake's CLI session and module sessions begin.
 pub fn freeze_in_process_sessions() {
     slean_lean::env::keyed_decls_attribute::flush_all_pending();
@@ -492,7 +455,7 @@ pub fn freeze_in_process_sessions() {
     slean_base::logln!("lake-worker", "in-process sessions: {global} global cells");
 }
 
-/// spec 044 DEC-8 / spec 017 DEC-13: runs one module's `lean` directly in-process as an isolated
+/// spec 044 DEC-8: runs one module's `lean` directly in-process as an isolated
 /// session inside `slean-lake` (zero worker subprocesses, zero JSON pipes). Returns `None` to fall
 /// back to a worker/subprocess when declined, when `lean` is another binary, or past RSS budget.
 pub fn run_in_process(
@@ -501,8 +464,9 @@ pub fn run_in_process(
     env: &[(String, String)],
     noted: Option<&slean_rt::runs::Run>,
 ) -> Option<slean_lake::build::lake_workers::Here> {
-    use slean_lake::build::lake_workers::{Here, Ran, is_own_binary};
-    if !slean_rt::session::enabled() || !is_own_binary(lean) {
+    use slean_lake::build::lake_workers::{Here, Ran};
+    let own = || slean_base::toolchain::is_own_lean(std::path::Path::new(lean));
+    if !slean_rt::session::enabled() || !own() {
         return None;
     }
     slean_lake::lake_main::ensure_in_process_frontend();
@@ -517,16 +481,12 @@ pub fn run_in_process(
         .find(|a| a.ends_with(".lean"))
         .map(String::as_str)
         .unwrap_or("");
-    for (name, value) in env {
-        if is_process_wide_env(name)
-            && std::env::var_os(name).as_deref() != Some(std::ffi::OsStr::new(value))
-        {
-            slean_base::logln!(
-                "lake-worker",
-                "in-process decline {file} {name} differs from process"
-            );
-            return None;
-        }
+    if let Some(name) = slean_base::env::settled_otherwise(env) {
+        slean_base::logln!(
+            "lake-worker",
+            "in-process decline {file} {name} differs from process"
+        );
+        return None;
     }
     if let Some(why) = crate::worker_decline::declined(args, &cwd) {
         slean_base::logln!("lake-worker", "in-process decline {file} {why}");
@@ -556,9 +516,6 @@ pub fn run_in_process(
         run.notes(&session);
     }
     session.run_as("lean");
-    let has_search_path_env = env
-        .iter()
-        .any(|(k, _)| k == "LEAN_PATH" || k == "LEAN_SYSROOT");
     if !env.is_empty() {
         session.set_env(env.iter().cloned());
     }
@@ -572,7 +529,7 @@ pub fn run_in_process(
     // stack, say, stops there, and this thread, Lake's, reports it
     let ended = match run_session(&session, move || {
         slean_rt::runs::writes_outputs_of(&argv_owned);
-        if has_search_path_env && let Err(e) = slean_rt::startup::init_session_search_path() {
+        if let Err(e) = slean_rt::startup::init_session_search_path() {
             eprintln!("error: {e}");
             return 1;
         }
@@ -610,7 +567,7 @@ pub fn run_in_process(
     slean_base::logln!(
         "lake-worker",
         "in-process session {file} (sessions made {made}, freed {freed}; tasks {tasks}; anon {} MiB)",
-        anon_rss_mib().unwrap_or(0)
+        anon_rss_mib()
     );
     Some(Here::Ran(Ran {
         exit: exit as u32,

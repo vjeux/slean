@@ -19,7 +19,7 @@ pub fn set_info_state(
             .field(1),
     )
     .clone();
-    let f = Closure::from_fn_with(vec![s.into_obj()], 1, |c, _| c[0].clone());
+    let f = Closure::from_fn_with(vec![s.into_obj()], 1, |c, _| c[0].take());
     modify.apply1(f.into_obj())
 }
 
@@ -55,6 +55,6 @@ pub fn inst_monad_info_tree_of_monad_lift_lam_0(
     lift: lean_obj::Obj,
     f: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let x = lean_obj::closure::Closure::cast_ref(&modify_info_state).apply1(f);
-    lean_obj::closure::Closure::cast_ref(&lift).apply2(lean_obj::Obj::boxed(0), x)
+    let x = lean_obj::closure::Closure::from_obj(modify_info_state).into_apply1(f);
+    lean_obj::closure::Closure::from_obj(lift).into_apply2(lean_obj::Obj::boxed(0), x)
 }

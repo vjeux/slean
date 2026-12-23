@@ -1,6 +1,6 @@
 //! Subquadratic division of magnitudes (little-endian `u64` limbs without leading zeros):
 //! Burnikel and Ziegler's recursive division (C. Burnikel and J. Ziegler, "Fast Recursive
-//! Division", MPI-I-98-1-022, 1998) over the Karatsuba multiplication of [`mul_mag`]. Lean's
+//! Division", MPI-I-98-1-022, 1998) over the multiplication of [`mul_mag`]. Lean's
 //! runtime divides big numbers with GMP's `mpz_tdiv_qr`, which is subquadratic too; quotients and
 //! remainders are the same for every input (spec 010 FR2).
 //!
@@ -11,7 +11,7 @@
 //!   quotient's, is the quotient or one above it; one multiplication by the whole divisor decides.
 //!
 //! Schoolbook division (Knuth's algorithm D, `divrem_school`) takes `n · (m − n)` limb products for
-//! an `m`-limb dividend and an `n`-limb divisor; these take a few Karatsuba multiplications of the
+//! an `m`-limb dividend and an `n`-limb divisor; these take a few multiplications of the
 //! quotient's size. lean4's tests/elab/lean_nat_gcd.lean divides a 25k-limb number by a 16.8k-limb
 //! one.
 
@@ -22,7 +22,7 @@ use core::cmp::Ordering as Ord;
 
 /// Divisors and quotients below this many limbs divide by Knuth's algorithm D, which is faster at
 /// those sizes; it is also the recursion's base case.
-const BZ_THRESHOLD: usize = 96;
+pub(super) const BZ_THRESHOLD: usize = 56;
 
 /// Whether [`divrem_large`] divides an `m`-limb dividend by an `n`-limb divisor (`m ≥ n`).
 pub(super) fn subquadratic(m: usize, n: usize) -> bool {
@@ -167,42 +167,29 @@ fn divrem_short_quotient(a: &[u64], b: &[u64]) -> (Vec<u64>, Vec<u64>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::random::Random;
 
-    /// A xorshift generator.
-    struct Rng(u64);
-
-    impl Rng {
-        fn next(&mut self) -> u64 {
-            self.0 ^= self.0 << 13;
-            self.0 ^= self.0 >> 7;
-            self.0 ^= self.0 << 17;
-            self.0
+    /// A magnitude of exactly `len` limbs (top limb nonzero), random or with runs of
+    /// all-ones and zero limbs, which reach the corner cases of the quotient estimates.
+    fn some_mag(r: &mut Random, len: usize) -> Vec<u64> {
+        let style = r.bits() % 4;
+        let mut v: Vec<u64> = (0..len)
+            .map(|_| match (style, r.bits() % 8) {
+                (0, _) => r.bits(),
+                (1, 0..=5) => u64::MAX,
+                (2, 0..=3) => 0,
+                (_, 0) => 0,
+                (_, 1) => u64::MAX,
+                (_, 2) => 1u64 << (r.bits() % 64),
+                _ => r.bits(),
+            })
+            .collect();
+        if len > 0 {
+            // a top limb with any number of leading zeros
+            let top = r.bits() >> (r.bits() % 64);
+            v[len - 1] = top.max(1);
         }
-        fn below(&mut self, n: usize) -> usize {
-            (self.next() % n as u64) as usize
-        }
-        /// A magnitude of exactly `len` limbs (top limb nonzero), random or with runs of
-        /// all-ones and zero limbs, which reach the corner cases of the quotient estimates.
-        fn mag(&mut self, len: usize) -> Vec<u64> {
-            let style = self.next() % 4;
-            let mut v: Vec<u64> = (0..len)
-                .map(|_| match (style, self.next() % 8) {
-                    (0, _) => self.next(),
-                    (1, 0..=5) => u64::MAX,
-                    (2, 0..=3) => 0,
-                    (_, 0) => 0,
-                    (_, 1) => u64::MAX,
-                    (_, 2) => 1u64 << (self.next() % 64),
-                    _ => self.next(),
-                })
-                .collect();
-            if len > 0 {
-                // a top limb with any number of leading zeros
-                let top = self.next() >> (self.next() % 64);
-                v[len - 1] = top.max(1);
-            }
-            v
-        }
+        v
     }
 
     fn check(a: &[u64], b: &[u64]) {
@@ -224,19 +211,19 @@ mod tests {
     /// and remainder, at and around the threshold, the block size and its halvings.
     #[test]
     fn recursive_division_matches_schoolbook() {
-        let mut rng = Rng(0x243f6a8885a308d3);
-        for &n in &[64, 95, 96, 97, 128, 191, 192, 193, 300, 513] {
-            for &extra in &[0, 1, 94, 95, 96, 97, 100, 255, 256, 600] {
+        let mut rng = Random::new(0x243f6a8885a308d3);
+        for &n in &[55, 56, 57, 64, 111, 112, 113, 128, 192, 193, 300, 513] {
+            for &extra in &[0, 1, 54, 55, 56, 57, 100, 255, 256, 600] {
                 for _ in 0..3 {
-                    let b = rng.mag(n);
-                    let a = rng.mag(n + extra);
+                    let b = some_mag(&mut rng, n);
+                    let a = some_mag(&mut rng, n + extra);
                     check(&a, &b);
                 }
             }
             for _ in 0..4 {
-                let b = rng.mag(n);
+                let b = some_mag(&mut rng, n);
                 let len = n + n / 2 + rng.below(3 * n);
-                let a = rng.mag(len);
+                let a = some_mag(&mut rng, len);
                 check(&a, &b);
             }
         }
@@ -247,9 +234,10 @@ mod tests {
     /// `b − 1`, all-ones divisors) that take the estimates' `a1 = b1` and correction branches.
     #[test]
     fn recursive_division_recovers_quotient_and_remainder() {
-        let mut rng = Rng(0x13198a2e03707344);
+        let mut rng = Random::new(0x13198a2e03707344);
         let mut cases: Vec<(Vec<u64>, Vec<u64>, Vec<u64>)> = Vec::new();
         for &(qn, n) in &[
+            (56, 56),
             (96, 96),
             (97, 191),
             (700, 900),
@@ -259,22 +247,22 @@ mod tests {
             (100, 2500),
         ] {
             for _ in 0..2 {
-                let b = rng.mag(n);
-                let q = rng.mag(qn);
+                let b = some_mag(&mut rng, n);
+                let q = some_mag(&mut rng, qn);
                 // fewer limbs than b: below it
                 let len = rng.below(n);
-                let r = rng.mag(len);
+                let r = some_mag(&mut rng, len);
                 cases.push((q, b, r));
             }
             let ones = |k: usize| vec![u64::MAX; k];
             let b = ones(n);
             let b1 = sub_mag(&b, &[1]);
             cases.push((ones(qn), b.clone(), b1.clone()));
-            cases.push((ones(qn), rng.mag(n), Vec::new()));
+            cases.push((ones(qn), some_mag(&mut rng, n), Vec::new()));
             let mut top = vec![0u64; n];
             top[n - 1] = 1;
             cases.push((ones(qn), top.clone(), sub_mag(&top, &[1])));
-            cases.push((rng.mag(qn), top, vec![7]));
+            cases.push((some_mag(&mut rng, qn), top, vec![7]));
         }
         for (q, b, r) in cases {
             let r = if cmp_mag(&r, &b) == Ord::Less {
@@ -297,9 +285,9 @@ mod tests {
         // a = b·β^n − 1: a1 = b1, quotient β^n − 1, remainder b − 1
         let a = sub_mag(&join(&b, n, &[]), &[1]);
         assert_eq!(div_3n_2n(&a, &b, n), (vec![u64::MAX; n], sub_mag(&b, &[1])));
-        let mut rng = Rng(0xa4093822299f31d0);
+        let mut rng = Random::new(0xa4093822299f31d0);
         for _ in 0..200 {
-            let mut b = rng.mag(2 * n);
+            let mut b = some_mag(&mut rng, 2 * n);
             b[2 * n - 1] |= 1 << 63;
             // a = [b1, a2, a3] with a2 < b2, so that a < β^n · b
             let b2 = norm(&b[..n]).to_vec();
@@ -307,11 +295,11 @@ mod tests {
                 continue;
             }
             let len = rng.below(b2.len() + 1);
-            let mut a2 = rng.mag(len);
+            let mut a2 = some_mag(&mut rng, len);
             if cmp_mag(&a2, &b2) != Ord::Less {
                 a2 = sub_mag(&b2, &[1]);
             }
-            let a3 = rng.mag(n);
+            let a3 = some_mag(&mut rng, n);
             let a = join(&join(&b[n..], n, &a2), n, norm(&a3));
             assert_eq!(div_3n_2n(&a, &b, n), divrem_school(&a, &b));
         }

@@ -12,7 +12,6 @@ use super::ring_m::{arr_modify, get_prime, modify_with};
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{Res, report_issue, throw_error};
 use crate::m;
-use crate::name;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
@@ -28,10 +27,10 @@ use lean_types::monad::{GoalM, SemiringM};
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;
 
-name! {
-    TO_Q = "Lean.Grind.Ring.OfSemiring.toQ",
-    ADD = "Add",
-    ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel",
+names! {
+    TO_Q = "Lean.Grind.Ring.OfSemiring.toQ";
+    ADD = "Add";
+    ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel";
 }
 
 /// `getSemiringId`.
@@ -71,7 +70,7 @@ pub fn modify_comm_semiring(
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.SemiringM.modifyCommSemiring", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_modify_comm_semiring(m: &mut SemiringM<'_>, f: lean_obj::Obj) -> Res<()> {
     modify_comm_semiring(m, move |x| {
-        CommSemiring::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(x.into_obj()))
+        CommSemiring::from_obj(lean_obj::closure::Closure::from_obj(f).into_apply1(x.into_obj()))
     })
 }
 
@@ -101,7 +100,7 @@ pub fn modify_comm_ring(m: &mut SemiringM<'_>, f: impl FnOnce(CommRing) -> CommR
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.SemiringM.modifyCommRing", boxed)]
 pub fn entry_modify_comm_ring(m: &mut SemiringM<'_>, f: lean_obj::Obj) -> Res<()> {
     modify_comm_ring(m, move |x| {
-        CommRing::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(x.into_obj()))
+        CommRing::from_obj(lean_obj::closure::Closure::from_obj(f).into_apply1(x.into_obj()))
     })
 }
 

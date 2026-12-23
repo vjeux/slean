@@ -4,8 +4,16 @@ it is one declaration in both environments, and gets hot in one of them: in the 
 (The same files run alone in tests/lean/adversarial/elab, with one more, where it is compiled again for good: stock Lean
 panics when it writes that module.) Then the functions compute something else.
 
+--! file Adv/Value.lean
+import Lean
+open Lean Meta Elab
+unsafe def Adv.valueUnsafe (α : Type) (c : Name) : Command.CommandElabM α := Command.liftCoreM (evalConst α c)
+/-- What `c` is in the environment there is now. -/
+@[implemented_by Adv.valueUnsafe] opaque Adv.value (α : Type) (c : Name) : Command.CommandElabM α
+--! alone Adv/Value.lean
 --! file Adv/New.lean
 import Lean
+import Adv.Value
 open Lean Meta Elab
 namespace New
 
@@ -26,7 +34,7 @@ def again : Command.CommandElabM Unit := Command.liftCoreM do
 run_cmd do
   let env ← getEnv
   again
-  let n ← unsafe Command.liftCoreM (evalConst (Nat → Nat → Nat) ``many)
+  let n ← Adv.value (Nat → Nat → Nat) ``many
   logInfo m!"{n 0 5000}"
   setEnv env
 
@@ -39,6 +47,7 @@ example : True := by
 end New
 --! file Adv/Ran.lean
 import Lean
+import Adv.Value
 open Lean Meta Elab
 namespace Ran
 
@@ -59,7 +68,7 @@ def again : Command.CommandElabM Unit := Command.liftCoreM do
 run_cmd do
   let env ← getEnv
   again
-  let n ← unsafe Command.liftCoreM (evalConst (Nat → Nat → Nat) ``many)
+  let n ← Adv.value (Nat → Nat → Nat) ``many
   logInfo m!"{n 1 5000}"
   setEnv env
 
@@ -72,6 +81,7 @@ example : True := by
 end Ran
 --! file Adv/Closure.lean
 import Lean
+import Adv.Value
 open Lean Meta Elab
 namespace Closure
 
@@ -97,12 +107,12 @@ def again : Command.CommandElabM Unit := Command.liftCoreM do
 
 -- `make 1` closes over `helper`, compiled by now; what `helper` calls has not run yet
 run_cmd do
-  let made ← unsafe Command.liftCoreM (evalConst (Nat → Nat → Nat) ``make)
+  let made ← Adv.value (Nat → Nat → Nat) ``make
   let (one, two) := (made 1, made 2)
   let env ← getEnv
   again
-  let call ← unsafe Command.liftCoreM (evalConst ((Nat → Nat) → Nat → Nat) ``twice)
-  let there ← unsafe Command.liftCoreM (evalConst (Nat → Nat → Nat) ``helper)
+  let call ← Adv.value ((Nat → Nat) → Nat → Nat) ``twice
+  let there ← Adv.value (Nat → Nat → Nat) ``helper
   logInfo m!"{call one 5} {call two 5} {there 1 5} {there 2 5}"
   setEnv env
 

@@ -10,10 +10,10 @@ use lean_types::lean::declaration::{
 };
 use lean_types::lean::level::Level;
 
-crate::meta_match_name! {
-    MK_BELOW = "Meta.mkBelow",
-    MK_BREC_ON = "Meta.mkBRecOn",
-    F = "f",
+names! {
+    MK_BELOW = "Meta.mkBelow";
+    MK_BREC_ON = "Meta.mkBRecOn";
+    F = "f";
 }
 
 fn index_of(xs: &[Expr], x: &Expr) -> Option<usize> {
@@ -144,9 +144,8 @@ pub fn mk_below_from_rec(
     n_params: usize,
     below_name: &Name,
 ) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (rec_name).clone())?;
-    let ConstantInfoOwned::Rec(rec_val) = c.view_owned() else {
+    let ConstantInfoView::RecInfo { val: rec_val } = c.view() else {
         return throw_error(m, m!(rec_name, " not a .recInfo"));
     };
     let rcval = rec_val.to_constant_val().clone();
@@ -205,9 +204,8 @@ pub fn mk_below(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
         default_trace_result,
         move |_, _| Ok(m!(of_name(&msg_name))),
         |m| {
-            use super::ConstantInfoOwnedExt;
             let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
-            let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
+            let ConstantInfoView::InductInfo { val: ind_val } = c.view() else {
                 return Ok(());
             };
             if !ind_val.is_rec() {
@@ -369,11 +367,10 @@ pub fn mk_b_rec_on_from_rec(
     all: &[Name],
     brec_on_name: &Name,
 ) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let brec_on_go_name = Name::str(brec_on_name.clone(), LString::new("go"));
     let brec_on_eq_name = Name::str(brec_on_name.clone(), LString::new("eq"));
     let c = crate::core::rt::monad_env::get_const_info(m, (rec_name).clone())?;
-    let ConstantInfoOwned::Rec(rec_val) = c.view_owned() else {
+    let ConstantInfoView::RecInfo { val: rec_val } = c.view() else {
         return Ok(());
     };
     let rcval = rec_val.to_constant_val().clone();
@@ -556,9 +553,8 @@ pub fn mk_b_rec_on(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
         default_trace_result,
         move |_, _| Ok(m!(of_name(&msg_name))),
         |m| {
-            use super::ConstantInfoOwnedExt;
             let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
-            let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
+            let ConstantInfoView::InductInfo { val: ind_val } = c.view() else {
                 return Ok(());
             };
             if !ind_val.is_rec() {

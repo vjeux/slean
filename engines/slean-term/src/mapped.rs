@@ -90,7 +90,10 @@ impl Frozen {
         if let Some(i) = first_bad(&names, |i| match d.names.get(i).view() {
             NameView::Anonymous => true,
             NameView::Str(p, s) => names.has(p.0) && strs.has(s.0),
-            NameView::Num(p, _) => names.has(p.0),
+            NameView::Num(p, NameNumber::Small(_)) => names.has(p.0),
+            NameView::Num(p, NameNumber::Big(digits)) => {
+                names.has(p.0) && strs.has(digits.0) && is_big_name_number(self.str(digits))
+            }
         }) {
             note("name", i);
         }
@@ -111,7 +114,7 @@ impl Frozen {
             }
         }
         if let Some(i) = first_bad(&exprs, |i| match d.expr_view(ExprId(i)) {
-            ExprView::BVar(_) | ExprView::NatSmall(_) | ExprView::FVar(_) => true,
+            ExprView::BVar(_) | ExprView::Nat(NatValue::Small(_)) | ExprView::FVar(_) => true,
             ExprView::MVar(n) => names.has(n.0),
             ExprView::Sort(l) => levels.has(l.0),
             ExprView::Const(n, ls) => names.has(n.0) && lists.has(ls.0),
@@ -122,7 +125,7 @@ impl Frozen {
             ExprView::Let(n, t, v, b, _) => {
                 names.has(n.0) && exprs.has(t.0) && exprs.has(v.0) && exprs.has(b.0)
             }
-            ExprView::NatBig(n) => nats.has(n.0),
+            ExprView::Nat(NatValue::Big(n)) => nats.has(n.0),
             ExprView::Str(s) => strs.has(s.0),
             ExprView::MData(m, e) => mdatas.has(m.0) && exprs.has(e.0),
             ExprView::Proj(n, _, e) => names.has(n.0) && exprs.has(e.0),

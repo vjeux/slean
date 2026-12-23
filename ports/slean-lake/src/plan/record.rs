@@ -1,8 +1,8 @@
 //! spec 031 FR106: the recorder: what a `lake build` observes, kept as it runs (from any thread,
 //! through slean-base's `observe` hook), and the plan made of it when the run ends.
 
-use super::{Command, Plan, Stamp};
-use rustc_hash::FxHashMap;
+use super::{Command, FileId, Plan};
+use slean_base::hash::table::FxHashMap;
 use slean_base::observe::{self, Event};
 use slean_base::plan_file::racy;
 use slean_base::sync::{Mutex, OnceLock};
@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 const SHARDS: usize = 64;
 
 /// What one path was observed to be: through links, and of the link itself.
-type Seen = (Option<Option<Stamp>>, Option<Option<Stamp>>);
+type Seen = (Option<Option<FileId>>, Option<Option<FileId>>);
 
 struct Recorder {
     cmd: Command,
@@ -73,10 +73,13 @@ const REPLAY: u8 = 2;
 pub(super) fn begin(cmd: Command) {
     // A run whose diagnostics go anywhere but `lake-plan`'s own log prints what no plan replays,
     // as does a run with debugging checks (`SLEAN_DEBUG`).
-    if std::env::var_os("SLEAN_DEBUG").is_some_and(|v| !v.is_empty()) {
+    if slean_base::env::SLEAN_DEBUG
+        .get()
+        .is_some_and(|v| !v.is_empty())
+    {
         return;
     }
-    let logs = std::env::var_os("SLEAN_LOG").unwrap_or_default();
+    let logs = slean_base::env::SLEAN_LOG.get().unwrap_or_default();
     let logs = logs.to_string_lossy();
     if logs
         .split(',')
@@ -142,16 +145,16 @@ impl Recorder {
     }
 
     /// spec 031 FR129: whether `stamp`, a file's that was read at `path`, tells what the file holds.
-    fn told_by(&self, path: &[u8], stamp: &Stamp) -> bool {
+    fn told_by(&self, path: &[u8], stamp: &FileId) -> bool {
         let mut kept = self.kept_times.lock().unwrap_or_else(|e| e.into_inner());
         super::files::stamp_tells_content(stamp, || {
             *kept
-                .entry(stamp.dev)
+                .entry(stamp.device())
                 .or_insert_with(|| super::files::keeps_times(super::check::path_of(path)))
         })
     }
 
-    fn file(&self, path: &[u8], follow: bool, stamp: Option<Stamp>) {
+    fn file(&self, path: &[u8], follow: bool, stamp: Option<FileId>) {
         let shard = shard_of(path);
         let mut map = self.files[shard].lock().unwrap_or_else(|e| e.into_inner());
         // Most observations repeat one already made: no key allocated for them.
@@ -182,7 +185,7 @@ impl Recorder {
 fn shard_of(path: &[u8]) -> usize {
     use std::hash::Hasher;
     let dir = &path[..path.iter().rposition(|&b| b == b'/').unwrap_or(0)];
-    let mut h = rustc_hash::FxHasher::default();
+    let mut h = slean_base::hash::table::FxHasher::default();
     h.write(dir);
     (h.finish() % SHARDS as u64) as usize
 }
@@ -283,7 +286,7 @@ fn hook(e: &Event<'_>) {
                 r.unrecordable(format!("{what} {}", String::from_utf8_lossy(path)));
             } else if what == "create-dir" {
                 // A directory found existing: an observation of it.
-                let stamp = Stamp::at(Path::new(&*String::from_utf8_lossy(path)), true);
+                let stamp = FileId::at(Path::new(&*String::from_utf8_lossy(path)), true);
                 r.file(path, true, stamp);
             }
         }
@@ -429,7 +432,7 @@ impl Recorder {
         let mut plan = Plan {
             args: self.cmd.args.clone(),
             cwd: self.cmd.root.as_os_str().as_encoded_bytes().to_vec(),
-            exe_stamp: Stamp::at(&exe, true),
+            exe_stamp: FileId::at(&exe, true),
             exe: exe.into_os_string().into_encoded_bytes(),
             start,
             code,
@@ -458,7 +461,7 @@ impl Recorder {
 
 /// The watched environment now, as [`begin`] snapshots it.
 pub(super) fn watched_now() -> Vec<(Vec<u8>, Option<Vec<u8>>)> {
-    let mut watched: Vec<(Vec<u8>, Option<Vec<u8>>)> = std::env::vars_os()
+    let mut watched: Vec<(Vec<u8>, Option<Vec<u8>>)> = slean_base::env::all()
         .map(|(k, v)| (k.into_encoded_bytes(), Some(v.into_encoded_bytes())))
         .filter(|(k, _)| super::watched_env(k))
         .collect();

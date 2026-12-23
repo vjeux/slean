@@ -35,7 +35,7 @@ fn go(inst: Obj, f: Obj, i: usize, xs: LArray<Obj>) -> Obj {
         xs.into_obj(),
         a,
     ];
-    let k = Closure::from_obj(k.apply(caps));
+    let k = Closure::from_obj(k.into_apply(caps));
     ops.bind(fa, k)
 }
 

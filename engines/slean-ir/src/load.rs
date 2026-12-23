@@ -7,6 +7,9 @@
 //! by `Name.quickLt`, next to the `[init]` pairs of `Lean.regularInitAttr` and the package of
 //! `Lean.modPkgExt` (see `exportIREntries` in `src/Lean/Compiler/IR/CompilerM.lean`).
 
+use slean_base::name;
+use slean_base::names::{self, NameLit};
+use slean_base::part::Part;
 use std::path::{Path, PathBuf};
 
 use slean_olean::image::check_child;
@@ -27,34 +30,29 @@ fn olean_err(e: slean_olean::Error) -> DecodeError {
     DecodeError(e.to_string())
 }
 
-/// The entries array of environment extension `ext` (dotted) in `md`: under its name, or under
+/// The entries array of environment extension `ext` in `md`: under its name, or under
 /// the name Lean gives a `private` declaration, `_private.<module>.<n>.<name>`, as in v4.36.0's
 /// `modPkgExt` and `metaExt`.
 pub fn ext_entries(
     img: &Image,
     md: &ModuleData,
-    ext: &str,
+    ext: NameLit,
 ) -> std::result::Result<Option<Ptr>, slean_olean::Error> {
     use slean_olean::image::NameComponent;
-    let want: Vec<&str> = ext.split('.').collect();
+    let want: Vec<names::Part<'_>> = ext.parts().collect();
+    let is_ext = |comps: &[NameComponent<'_>]| {
+        comps.len() == want.len() && comps.iter().zip(&want).all(|(c, p)| c.is(*p))
+    };
     for &(name, arr) in &md.entries {
         let comps = img.name_components(name)?;
-        let strs = |cs: &[NameComponent]| -> Option<Vec<String>> {
-            cs.iter()
-                .map(|c| match c {
-                    NameComponent::Str(s) => Some(s.to_string()),
-                    NameComponent::Num(_) => None,
-                })
-                .collect()
-        };
-        if comps.len() == want.len() && strs(&comps).is_some_and(|s| s == want) {
+        if is_ext(&comps) {
             return Ok(Some(arr));
         }
         let private = matches!(comps.first(), Some(NameComponent::Str("_private")));
         if private && comps.len() > want.len() + 1 {
             let tail = &comps[comps.len() - want.len()..];
             let before = &comps[comps.len() - want.len() - 1];
-            if matches!(before, NameComponent::Num(_)) && strs(tail).is_some_and(|s| s == want) {
+            if matches!(before, NameComponent::Num(_)) && is_ext(tail) {
                 return Ok(Some(arr));
             }
         }
@@ -115,10 +113,8 @@ impl View for FileObj<'_> {
         self.img.str(self.ptr).is_ok_and(|x| x == s)
     }
     fn mpz_limbs(self) -> Result<Vec<u64>> {
-        match self.img.nat(self.ptr).map_err(olean_err)? {
-            slean_olean::Nat::Small(n) => Ok(vec![n]),
-            slean_olean::Nat::Big(limbs) => Ok(limbs.to_vec()),
-        }
+        let n = self.img.nat(self.ptr).map_err(olean_err)?;
+        Ok(n.limbs().to_vec())
     }
     fn array(self) -> Result<Vec<Self>> {
         let it = self.img.array(self.ptr).map_err(olean_err)?;
@@ -155,20 +151,20 @@ pub fn decode_module(img: &Image) -> Result<ModuleIr> {
         is_module: md.is_module,
         ..ModuleIr::default()
     };
-    let entries = |ext: &str| -> Result<Vec<FileObj<'_>>> {
+    let entries = |ext: NameLit| -> Result<Vec<FileObj<'_>>> {
         match ext_entries(img, &md, ext).map_err(olean_err)? {
             Some(arr) => FileObj { img, ptr: arr }.array(),
             None => Ok(Vec::new()),
         }
     };
-    for e in entries("Lean.IR.declMapExt")? {
+    for e in entries(name!("Lean.IR.declMapExt"))? {
         out.decls.push(d.decl(e, None)?);
     }
-    for e in entries("Lean.regularInitAttr")? {
+    for e in entries(name!("Lean.regularInitAttr"))? {
         out.init_decls
             .push((d.name(e.field(0)?)?, d.name(e.field(1)?)?));
     }
-    if let Some(e) = entries("Lean.modPkgExt")?.first() {
+    if let Some(e) = entries(name!("Lean.modPkgExt"))?.first() {
         // `Option PkgId`: `none` is `box(0)`, `some s` is tag 1 with field `[s]`.
         if !e.is_scalar() {
             out.package = Some(e.field(0)?.string()?);
@@ -179,7 +175,7 @@ pub fn decode_module(img: &Image) -> Result<ModuleIr> {
 
 /// Reads the IR of a module from its `.ir` file (and the `.ir.sig` part before it).
 pub fn read_ir_file(ir: &Path) -> Result<ModuleIr> {
-    let sig = ir.with_extension("ir.sig");
+    let sig = Part::IrSig.beside(ir);
     let img = Image::open_chain(&[sig, ir.to_path_buf()]).map_err(olean_err)?;
     decode_module(&img)
 }
@@ -190,16 +186,15 @@ pub fn read_olean(olean: &Path) -> Result<ModuleIr> {
     decode_module(&img)
 }
 
-/// The file of `module` with extension `ext` in the search-path directory `dir`: the extension added to
-/// its last component, whatever `.` that holds (spec 017 FR45).
-pub fn module_file(dir: &Path, module: &Name, ext: &str) -> PathBuf {
-    slean_base::modname::path(dir, &crate::fileenv::module_key_of(module), ext)
+/// The file `part` of `module` in the search-path directory `dir`.
+pub fn module_file(dir: &Path, module: &Name, part: Part) -> PathBuf {
+    slean_base::modname::path(dir, &crate::fileenv::module_key_of(module), part)
 }
 
-/// The file of `module` with extension `ext` under the search path `dirs`, if any.
-pub fn find_module_file(dirs: &[PathBuf], module: &Name, ext: &str) -> Option<PathBuf> {
+/// The file `part` of `module` under the search path `dirs`, if any.
+pub fn find_module_file(dirs: &[PathBuf], module: &Name, part: Part) -> Option<PathBuf> {
     dirs.iter()
-        .map(|d| module_file(d, module, ext))
+        .map(|d| module_file(d, module, part))
         .find(|p| p.is_file())
 }
 
@@ -217,7 +212,7 @@ mod module_file_tests {
         std::fs::write(d.join("A/v1.olean"), "").unwrap();
         let dirs = [d.clone()];
         let name = |c: &str| Name::from_comps(["A", c].map(|c| Comp::Str(c.into())).to_vec());
-        let find = |c: &str| super::find_module_file(&dirs, &name(c), "olean");
+        let find = |c: &str| super::find_module_file(&dirs, &name(c), super::Part::Olean);
         assert_eq!(find("v1"), Some(d.join("A/v1.olean")));
         assert_eq!(find("v1.2"), None);
         std::fs::write(d.join("A/v1.2.olean"), "").unwrap();
@@ -233,7 +228,7 @@ mod refusal_tests {
     /// the root pointing outside the file, an object's tag made unknown, the file cut short.
     #[test]
     fn a_corrupted_ir_file_does_not_decode() {
-        let lib = crate::abi::toolchain_dir()
+        let lib = slean_test_env::stock_toolchain()
             .expect("a Lean toolchain: set LEAN_SYSROOT")
             .join("lib")
             .join("lean")

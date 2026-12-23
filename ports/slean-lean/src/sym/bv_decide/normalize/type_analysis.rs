@@ -21,20 +21,20 @@ use slean_rt::containers::{HashMapExt, HashSetExt};
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
-    BITVEC = "BitVec",
-    BOOL = "Bool",
-    UINT8 = "UInt8",
-    UINT16 = "UInt16",
-    UINT32 = "UInt32",
-    UINT64 = "UInt64",
-    USIZE = "USize",
-    INT8 = "Int8",
-    INT16 = "Int16",
-    INT32 = "Int32",
-    INT64 = "Int64",
-    ISIZE = "ISize",
+names! {
+    META_TACTIC_BV = "Meta.Tactic.bv";
+    BITVEC = "BitVec";
+    BOOL = "Bool";
+    UINT8 = "UInt8";
+    UINT16 = "UInt16";
+    UINT32 = "UInt32";
+    UINT64 = "UInt64";
+    USIZE = "USize";
+    INT8 = "Int8";
+    INT16 = "Int16";
+    INT32 = "Int32";
+    INT64 = "Int64";
+    ISIZE = "ISize";
 }
 
 /// The names of `builtinTypes`, in order.
@@ -292,9 +292,9 @@ pub fn entry_type_cases_relevant(m: &mut AnalysisM<'_>, e: &Expr) -> Res<bool> {
     type_cases_relevant(m, e)
 }
 
-crate::name! {
-    DITE_EQ_ITE = "dite_eq_ite",
-    GET_ELEM_EQ_GET_LSBD = "Std.Tactic.BVDecide.Normalize.BitVec.getElem_eq_getLsbD",
+names! {
+    DITE_EQ_ITE = "dite_eq_ite";
+    GET_ELEM_EQ_GET_LSBD = "Std.Tactic.BVDecide.Normalize.BitVec.getElem_eq_getLsbD";
 }
 
 /// `addDefaultTypeAnalysisLemmas methods`: `dite_eq_ite` and `getElem_eq_getLsbD` rewritten

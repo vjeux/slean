@@ -1,6 +1,6 @@
 //! The environment: constants by name, with the order in which they were declared.
 
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_term::decl::*;
 use slean_term::*;
 
@@ -41,8 +41,7 @@ pub struct Env<'d> {
     decls: &'d [ExportDecl],
     owned: Vec<ConstantInfo>,
     entries: Vec<Slot>,
-    /// The entry of each name the dense index does not cover (ids from [`DENSE_NAMES`], and the
-    /// anonymous name).
+    /// The entry of each name the dense index does not cover (ids from [`DENSE_NAMES`]).
     map: FxHashMap<NameId, u32>,
     /// The entry of each name below `dense.len()` (`u32::MAX`: none), indexed by name id:
     /// a store's name ids are dense, so most lookups need no hashing.
@@ -102,10 +101,10 @@ impl<'d> Env<'d> {
     /// Whether names `n` go to the dense index.
     #[inline]
     fn is_dense(n: NameId) -> bool {
-        n.0 < DENSE_NAMES && n != NameId::ANONYMOUS
+        n.0 < DENSE_NAMES
     }
 
-    /// The slot of the constant named `n`, the anonymous name's included.
+    /// The slot of the constant named `n`.
     #[inline]
     fn slot_of(&self, n: NameId) -> Option<u32> {
         if Self::is_dense(n) {
@@ -119,12 +118,6 @@ impl<'d> Env<'d> {
     /// The constant named `n`, whatever its order.
     #[inline]
     pub fn get(&self, n: NameId) -> Option<Entry<'_>> {
-        // The anonymous name is the checkers' placeholder for an unused variable, which must never
-        // resolve (spec 014 FR20): a constant of that name is held (a second one is refused) but
-        // never found.
-        if n == NameId::ANONYMOUS {
-            return None;
-        }
         self.slot_of(n).map(|i| self.entry(i))
     }
 
@@ -248,8 +241,8 @@ mod tests {
     }
 
     /// spec 014 FR69, FR20: a declared constant is read in place from its declaration, an added one is
-    /// the environment's own, a name is taken once, a hidden constant is found no more (and its
-    /// name is free again), and the anonymous name never resolves.
+    /// the environment's own, a name is taken once, the anonymous one like any other, and a hidden
+    /// constant is found no more (and its name is free again).
     #[test]
     fn constants_are_read_in_place_and_found_by_name() {
         let decls = vec![
@@ -260,12 +253,11 @@ mod tests {
         assert!(env.add_decl(0, 0));
         assert!(env.add_decl(1, 1));
         assert!(!env.add(axiom(5, ExprId(3)), 2), "a name is taken once");
-        assert!(
-            env.add(axiom(0, ExprId(4)), 2),
-            "the anonymous name is held"
-        );
+        assert!(env.get(NameId::ANONYMOUS).is_none());
+        assert!(env.add(axiom(0, ExprId(4)), 2));
         assert!(!env.add(axiom(0, ExprId(4)), 3), "once");
-        assert!(env.get(NameId::ANONYMOUS).is_none(), "and never found");
+        let e = env.get(NameId::ANONYMOUS).expect("the anonymous name");
+        assert_eq!((e.info.cval().ty, e.order), (ExprId(4), 2));
         let e = env.get(NameId(6)).expect("declared");
         assert!(std::ptr::eq(
             e.info,

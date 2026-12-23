@@ -8,6 +8,7 @@
 //! C++ `expr const &` (no count change), `clone()` a C++ copy.
 
 use lean_obj::{Nat, Value};
+use slean_base::term_data;
 
 /// An owned reference to a Lean object (C++ `object_ref`): `clone` increments the reference
 /// count, `drop` decrements it.
@@ -96,26 +97,26 @@ pub trait ExprExt {
     /// The cached `Expr.Data` word (C++ `get_data`).
     fn data(&self) -> u64;
     fn hash(&self) -> u32 {
-        self.data() as u32
+        term_data::hash(self.data()) as u32
     }
     fn has_fvar(&self) -> bool {
-        (self.data() >> 40) & 1 == 1
+        term_data::expr_has_fvar(self.data())
     }
     fn has_expr_mvar(&self) -> bool {
-        (self.data() >> 41) & 1 == 1
+        term_data::expr_has_expr_mvar(self.data())
     }
     fn has_univ_mvar(&self) -> bool {
-        (self.data() >> 42) & 1 == 1
+        term_data::expr_has_level_mvar(self.data())
     }
     fn has_univ_param(&self) -> bool {
-        (self.data() >> 43) & 1 == 1
+        term_data::expr_has_level_param(self.data())
     }
     fn has_mvar(&self) -> bool {
         self.has_expr_mvar() || self.has_univ_mvar()
     }
     /// C++ `get_loose_bvar_range` (`Expr.looseBVarRange`).
     fn loose_bvar_range(&self) -> u32 {
-        (self.data() >> 44) as u32
+        term_data::expr_range(self.data()) as u32
     }
     fn has_loose_bvars(&self) -> bool {
         self.loose_bvar_range() > 0
@@ -265,16 +266,16 @@ impl<'a> ExprNode<'a> {
     /// C++ `get_loose_bvar_range`.
     #[inline]
     pub fn loose_bvar_range(&self) -> u32 {
-        (self.data >> 44) as u32
+        term_data::expr_range(self.data) as u32
     }
     #[inline]
     pub fn has_fvar(&self) -> bool {
-        (self.data >> 40) & 1 == 1
+        term_data::expr_has_fvar(self.data)
     }
     /// `has_expr_mvar || has_univ_mvar`.
     #[inline]
     pub fn has_mvar(&self) -> bool {
-        (self.data >> 41) & 3 != 0
+        term_data::expr_has_mvar(self.data)
     }
 }
 
@@ -545,15 +546,6 @@ const LEVEL_KINDS: [LevelKind; 6] = [
     LevelKind::MVar,
 ];
 
-// Lean's exported `Level` accessors (`src/Lean/Level.lean`), for `Level.zero`, which is a
-// boxed scalar without a stored data word.
-lean_obj::import! {
-    fn lean_level_hash(l: Level) -> u32 = "lean_level_hash";
-    fn lean_level_depth(l: Level) -> u32 = "lean_level_depth";
-    fn lean_level_has_mvar(l: Level) -> bool = "lean_level_has_mvar";
-    fn lean_level_has_param(l: Level) -> bool = "lean_level_has_param";
-}
-
 /// C++ `level`'s accessors.
 pub trait LevelExt {
     /// Views a borrowed field holding a level.
@@ -575,29 +567,10 @@ pub trait LevelExt {
     fn id(&self) -> &ObjRef;
 }
 
-/// The cached `Level.Data` word of a level object (not `Level.zero`, a scalar whose data Lean
-/// computes on the fly).
+/// The `Level.Data` word of a level: a level object's, or that of `Level.zero`, which is a scalar.
 #[inline]
-fn level_object_data(l: &Level) -> u64 {
-    l.obj().ctor().expect("a level object").u64(0)
-}
-
-/// `Level.zero`'s hash, depth and flags: the only scalar level, whose `Level.data` Lean computes
-/// on every call (an export call chain per read, about 3% of big_omega's instructions); read once
-/// through Lean's own functions.
-fn zero_data() -> (u32, u32, bool, bool) {
-    static ZERO: slean_base::sync::OnceLock<(u32, u32, bool, bool)> =
-        slean_base::sync::OnceLock::new();
-    *ZERO.get_or_init(|| {
-        let zero = ObjRef::boxed(0);
-        let z = Level::cast_ref(&zero);
-        (
-            lean_level_hash(z.clone()),
-            lean_level_depth(z.clone()),
-            lean_level_has_mvar(z.clone()),
-            lean_level_has_param(z.clone()),
-        )
-    })
+fn level_data(l: &Level) -> u64 {
+    l.obj().ctor().map_or(term_data::LEVEL_ZERO, |c| c.u64(0))
 }
 
 impl LevelExt for Level {
@@ -610,31 +583,19 @@ impl LevelExt for Level {
     }
     #[inline]
     fn hash(&self) -> u32 {
-        if self.obj().is_scalar() {
-            return zero_data().0;
-        }
-        level_object_data(self) as u32
+        term_data::hash(level_data(self)) as u32
     }
     #[inline]
     fn depth(&self) -> u32 {
-        if self.obj().is_scalar() {
-            return zero_data().1;
-        }
-        (level_object_data(self) >> 40) as u32
+        term_data::level_depth(level_data(self)) as u32
     }
     #[inline]
     fn has_mvar(&self) -> bool {
-        if self.obj().is_scalar() {
-            return zero_data().2;
-        }
-        (level_object_data(self) >> 32) & 1 == 1
+        term_data::level_has_mvar(level_data(self))
     }
     #[inline]
     fn has_param(&self) -> bool {
-        if self.obj().is_scalar() {
-            return zero_data().3;
-        }
-        (level_object_data(self) >> 33) & 1 == 1
+        term_data::level_has_param(level_data(self))
     }
     #[inline]
     fn succ_of(&self) -> &Level {

@@ -960,7 +960,8 @@ pub mod exports {
         let p = Closure::from_obj(p);
         super::cases_rec(m, &mvar_id, &mut |m, d| {
             let r = p
-                .call(m, vec![d.clone().into_obj()])
+                .clone()
+                .into_call(m, vec![d.clone().into_obj()])
                 .map_err(lean_types::lean::exception::Exception::from_obj)?;
             Ok(r.unbox() == Some(1))
         })

@@ -25,7 +25,7 @@ use lean_types::lean::compiler::ir::basic::{
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 
 type Res<T> = Result<T, Exception>;
 

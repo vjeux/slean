@@ -11,6 +11,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi as _};
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 
 // ----- the `Folder` functions (their boxed symbols, by full arity)
 
@@ -176,15 +177,6 @@ fn string(s: &str) -> Obj {
     LString::new(s).into_obj()
 }
 
-fn qname(s: &str) -> Name {
-    s.split('.')
-        .fold(Name::anonymous(), |p, x| Name::str(p, LString::new(x)))
-}
-
-fn qname_obj(s: &str) -> Obj {
-    qname(s).into_obj()
-}
-
 /// `instBEqOfDecidableEq` over a decision procedure.
 fn beq_of(dec: Closure) -> Obj {
     slean_init::core_data::init::prelude::inst_beq_of_decidable_eq(dec.into_obj()).into_obj()
@@ -309,22 +301,22 @@ fn left_right_annihilator(a: &Ty, ann: Obj, zero: Obj, op: Closure) -> Obj {
         e(),
     ))
 }
-fn div_shift(a: &Ty, shift: &str, pow2: Closure, log2: Closure) -> Obj {
+fn div_shift(a: &Ty, shift: Name, pow2: Closure, log2: Closure) -> Obj {
     o(p_div_shift(
         e(),
         a.lit.clone(),
         a.beq.clone(),
-        qname_obj(shift),
+        shift.into_obj(),
         o(pow2),
         o(log2),
     ))
 }
-fn mul_shift(a: &Ty, shift: &str, pow2: Closure, log2: Closure) -> Obj {
+fn mul_shift(a: &Ty, shift: Name, pow2: Closure, log2: Closure) -> Obj {
     o(p_mul_shift(
         e(),
         a.lit.clone(),
         a.beq.clone(),
-        qname_obj(shift),
+        shift.into_obj(),
         o(pow2),
         o(log2),
     ))
@@ -347,13 +339,18 @@ fn first(folders: Vec<Obj>) -> Obj {
     o(p_first(LArray::from_vec(folders).into_obj()))
 }
 
-type Table = Vec<(&'static str, Obj)>;
+type Table = Vec<(Name, Obj)>;
+
+/// Folders and what they fold, in order.
+macro_rules! table {
+    ($($name:literal => $folder:expr,)*) => { vec![$((lean_name!($name), $folder)),*] };
+}
 
 /// `List (Name × Folder)`, in order.
 fn to_list(t: Table) -> Obj {
     let items: Vec<Obj> = t
         .into_iter()
-        .map(|(n, f)| lean_types::Prod::<Name, Obj>::new(qname(n), f).into_obj())
+        .map(|(n, f)| lean_types::Prod::<Name, Obj>::new(n, f).into_obj())
         .collect();
     lean_types::List::<Obj>::from_vec(items).into_obj()
 }
@@ -362,13 +359,15 @@ fn to_list(t: Table) -> Obj {
 
 /// `higherOrderLiteralFolders`.
 fn higher_order_literal_folders() -> Table {
-    vec![("List.toArray", o(p_fold_array_literal()))]
+    table! {
+        "List.toArray" => o(p_fold_array_literal()),
+    }
 }
 
 /// One `UIntN`'s instances and operations.
 struct UOps {
     ty: Ty,
-    name: &'static str,
+    name: NameLit,
     add: fn() -> Closure,
     sub: fn() -> Closure,
     mul: fn() -> Closure,
@@ -384,8 +383,8 @@ struct UOps {
     w: fn(u64) -> Obj,
 }
 
-fn qn(ty: &'static str, op: &str) -> &'static str {
-    Box::leak(format!("{ty}.{op}").into_boxed_str())
+fn qn(ty: NameLit, op: &str) -> Name {
+    Name::str(crate::data::names::of(ty), LString::new(op))
 }
 
 /// `arithmeticFolders`.
@@ -394,7 +393,7 @@ fn arithmetic_folders(t: &Tys) -> Table {
     let us = [
         UOps {
             ty: t.u8.clone(),
-            name: "UInt8",
+            name: name!("UInt8"),
             add: u8_add,
             sub: u8_sub,
             mul: u8_mul,
@@ -410,7 +409,7 @@ fn arithmetic_folders(t: &Tys) -> Table {
         },
         UOps {
             ty: t.u16.clone(),
-            name: "UInt16",
+            name: name!("UInt16"),
             add: u16_add,
             sub: u16_sub,
             mul: u16_mul,
@@ -426,7 +425,7 @@ fn arithmetic_folders(t: &Tys) -> Table {
         },
         UOps {
             ty: t.u32.clone(),
-            name: "UInt32",
+            name: name!("UInt32"),
             add: u32_add,
             sub: u32_sub,
             mul: u32_mul,
@@ -442,7 +441,7 @@ fn arithmetic_folders(t: &Tys) -> Table {
         },
         UOps {
             ty: t.u64.clone(),
-            name: "UInt64",
+            name: name!("UInt64"),
             add: u64_add,
             sub: u64_sub,
             mul: u64_mul,
@@ -457,20 +456,14 @@ fn arithmetic_folders(t: &Tys) -> Table {
             w: w64,
         },
     ];
-    let mut v: Table = vec![
-        ("Nat.succ", mk_unary(&n.lit, &n.lit, o(nat_succ_pap()))),
-        (
-            "Nat.reprFast",
-            mk_unary(&n.lit, &t.string.lit, o(nat_repr_fast())),
-        ),
-        (
-            "Nat.add",
-            first(vec![
+    let mut v: Table = table! {
+        "Nat.succ" => mk_unary(&n.lit, &n.lit, o(nat_succ_pap())),
+        "Nat.reprFast" => mk_unary(&n.lit, &t.string.lit, o(nat_repr_fast())),
+        "Nat.add" => first(vec![
                 mk_binary(&n.lit, &n.lit, &n.lit, o(nat_add())),
                 left_right_neutral(n, nat(0), nat_add()),
             ]),
-        ),
-    ];
+    };
     for u in &us {
         v.push((
             qn(u.name, "add"),
@@ -481,14 +474,14 @@ fn arithmetic_folders(t: &Tys) -> Table {
         ));
     }
     v.push((
-        "USize.add",
+        lean_name!("USize.add"),
         first(vec![
             mk_binary_usize(u64_add(), u32_add()),
             left_right_neutral_usize(0, 0),
         ]),
     ));
     v.push((
-        "Nat.sub",
+        lean_name!("Nat.sub"),
         first(vec![
             mk_binary(&n.lit, &n.lit, &n.lit, o(nat_sub())),
             left_annihilator(n, nat(0), nat(0), nat_sub()),
@@ -505,14 +498,14 @@ fn arithmetic_folders(t: &Tys) -> Table {
         ));
     }
     v.push((
-        "USize.sub",
+        lean_name!("USize.sub"),
         first(vec![
             mk_binary_usize(u64_sub(), u32_sub()),
             right_neutral_usize(0, 0),
         ]),
     ));
     v.push((
-        "Nat.mul",
+        lean_name!("Nat.mul"),
         first(vec![
             mk_binary(&n.lit, &n.lit, &n.lit, o(nat_mul())),
             left_right_neutral(n, nat(1), nat_mul()),
@@ -536,7 +529,7 @@ fn arithmetic_folders(t: &Tys) -> Table {
         ));
     }
     v.push((
-        "USize.mul",
+        lean_name!("USize.mul"),
         first(vec![
             mk_binary_usize(u64_mul(), u32_mul()),
             left_right_neutral_usize(1, 1),
@@ -545,11 +538,16 @@ fn arithmetic_folders(t: &Tys) -> Table {
         ]),
     ));
     v.push((
-        "Nat.div",
+        lean_name!("Nat.div"),
         first(vec![
             mk_binary(&n.lit, &n.lit, &n.lit, o(nat_div())),
             right_neutral(n, nat(1), nat_div()),
-            div_shift(n, "Nat.shiftRight", nat_pow_of(nat(2)), nat_log2()),
+            div_shift(
+                n,
+                lean_name!("Nat.shiftRight"),
+                nat_pow_of(nat(2)),
+                nat_log2(),
+            ),
         ]),
     ));
     for u in &us {
@@ -568,7 +566,7 @@ fn arithmetic_folders(t: &Tys) -> Table {
         ));
     }
     v.push((
-        "USize.div",
+        lean_name!("USize.div"),
         first(vec![
             mk_binary_usize(u64_div(), u32_div()),
             right_neutral_usize(1, 1),
@@ -580,7 +578,7 @@ fn arithmetic_folders(t: &Tys) -> Table {
         ("shiftRight", nat_shr, 1),
     ] {
         v.push((
-            qn("Nat", op),
+            qn(name!("Nat"), op),
             first(vec![
                 mk_binary(&n.lit, &n.lit, &n.lit, o(nat_op())),
                 right_neutral(n, nat(0), nat_op()),
@@ -602,12 +600,12 @@ fn arithmetic_folders(t: &Tys) -> Table {
             (u64_shr(), u32_shr())
         };
         v.push((
-            qn("USize", op),
+            qn(name!("USize"), op),
             first(vec![mk_binary_usize(f64, f32), right_neutral_usize(0, 0)]),
         ));
     }
     v.push((
-        "Nat.land",
+        lean_name!("Nat.land"),
         first(vec![
             mk_binary(&n.lit, &n.lit, &n.lit, o(nat_land())),
             left_right_annihilator(n, nat(0), nat(0), nat_land()),
@@ -623,7 +621,7 @@ fn arithmetic_folders(t: &Tys) -> Table {
         ));
     }
     v.push((
-        "USize.land",
+        lean_name!("USize.land"),
         first(vec![
             mk_binary_usize(u64_land(), u32_land()),
             left_right_annihilator_usize(0, 0, 0, 0),
@@ -634,7 +632,7 @@ fn arithmetic_folders(t: &Tys) -> Table {
         ("xor", nat_xor, 1),
     ] {
         v.push((
-            qn("Nat", op),
+            qn(name!("Nat"), op),
             first(vec![
                 mk_binary(&n.lit, &n.lit, &n.lit, o(nat_op())),
                 left_right_neutral(n, nat(0), nat_op()),
@@ -656,16 +654,16 @@ fn arithmetic_folders(t: &Tys) -> Table {
             (u64_xor(), u32_xor())
         };
         v.push((
-            qn("USize", op),
+            qn(name!("USize"), op),
             first(vec![
                 mk_binary_usize(f64, f32),
                 left_right_neutral_usize(0, 0),
             ]),
         ));
     }
-    v.push(("Nat.pow", o(p_fold_nat_pow())));
+    v.push((lean_name!("Nat.pow"), o(p_fold_nat_pow())));
     v.push((
-        "Nat.nextPowerOfTwo",
+        lean_name!("Nat.nextPowerOfTwo"),
         mk_unary(&n.lit, &n.lit, o(nat_next_pow2())),
     ));
     v
@@ -673,28 +671,28 @@ fn arithmetic_folders(t: &Tys) -> Table {
 
 /// `relationFolders`.
 fn relation_folders(t: &Tys) -> Table {
-    vec![
-        ("Nat.decEq", mk_dec(&t.nat.lit, nat_dec_eq())),
-        ("Nat.decLt", mk_dec(&t.nat.lit, nat_dec_lt())),
-        ("Nat.decLe", mk_dec(&t.nat.lit, nat_dec_le())),
-        ("UInt8.decEq", mk_dec(&t.u8.lit, u8_dec_eq())),
-        ("UInt8.decLt", mk_dec(&t.u8.lit, u8_dec_lt())),
-        ("UInt8.decLe", mk_dec(&t.u8.lit, u8_dec_le())),
-        ("UInt16.decEq", mk_dec(&t.u16.lit, u16_dec_eq())),
-        ("UInt16.decLt", mk_dec(&t.u16.lit, u16_dec_lt())),
-        ("UInt16.decLe", mk_dec(&t.u16.lit, u16_dec_le())),
-        ("UInt32.decEq", mk_dec(&t.u32.lit, u32_dec_eq())),
-        ("UInt32.decLt", mk_dec(&t.u32.lit, u32_dec_lt())),
-        ("UInt32.decLe", mk_dec(&t.u32.lit, u32_dec_le())),
-        ("UInt64.decEq", mk_dec(&t.u64.lit, u64_dec_eq())),
-        ("UInt64.decLt", mk_dec(&t.u64.lit, u64_dec_lt())),
-        ("UInt64.decLe", mk_dec(&t.u64.lit, u64_dec_le())),
-        ("USize.decEq", mk_usize_dec(u64_dec_eq(), u32_dec_eq())),
-        ("USize.decLt", mk_usize_dec(u64_dec_lt(), u32_dec_lt())),
-        ("USize.decLe", mk_usize_dec(u64_dec_le(), u32_dec_le())),
-        ("Bool.decEq", mk_dec(&t.bool, bool_dec_eq())),
-        ("String.decEq", mk_dec(&t.string.lit, string_dec_eq())),
-    ]
+    table! {
+        "Nat.decEq" => mk_dec(&t.nat.lit, nat_dec_eq()),
+        "Nat.decLt" => mk_dec(&t.nat.lit, nat_dec_lt()),
+        "Nat.decLe" => mk_dec(&t.nat.lit, nat_dec_le()),
+        "UInt8.decEq" => mk_dec(&t.u8.lit, u8_dec_eq()),
+        "UInt8.decLt" => mk_dec(&t.u8.lit, u8_dec_lt()),
+        "UInt8.decLe" => mk_dec(&t.u8.lit, u8_dec_le()),
+        "UInt16.decEq" => mk_dec(&t.u16.lit, u16_dec_eq()),
+        "UInt16.decLt" => mk_dec(&t.u16.lit, u16_dec_lt()),
+        "UInt16.decLe" => mk_dec(&t.u16.lit, u16_dec_le()),
+        "UInt32.decEq" => mk_dec(&t.u32.lit, u32_dec_eq()),
+        "UInt32.decLt" => mk_dec(&t.u32.lit, u32_dec_lt()),
+        "UInt32.decLe" => mk_dec(&t.u32.lit, u32_dec_le()),
+        "UInt64.decEq" => mk_dec(&t.u64.lit, u64_dec_eq()),
+        "UInt64.decLt" => mk_dec(&t.u64.lit, u64_dec_lt()),
+        "UInt64.decLe" => mk_dec(&t.u64.lit, u64_dec_le()),
+        "USize.decEq" => mk_usize_dec(u64_dec_eq(), u32_dec_eq()),
+        "USize.decLt" => mk_usize_dec(u64_dec_lt(), u32_dec_lt()),
+        "USize.decLe" => mk_usize_dec(u64_dec_le(), u32_dec_le()),
+        "Bool.decEq" => mk_dec(&t.bool, bool_dec_eq()),
+        "String.decEq" => mk_dec(&t.string.lit, string_dec_eq()),
+    }
 }
 
 /// `conversionFolders`: each `ofNat`/`ofNatLT` pair shares its lambda, the `toNat`s one `Folder.toNat`.
@@ -706,50 +704,43 @@ fn conversion_folders() -> Table {
         o(of_nat_u64_pap()),
     );
     let to_nat = o(p_to_nat());
-    vec![
-        ("UInt8.ofNat", o(p_of_nat(u8f.clone()))),
-        ("UInt16.ofNat", o(p_of_nat(u16f.clone()))),
-        ("UInt32.ofNat", o(p_of_nat(u32f.clone()))),
-        ("UInt64.ofNat", o(p_of_nat(u64f.clone()))),
-        ("USize.ofNat", o(p_of_nat(o(of_nat_usize_pap())))),
-        ("Char.ofNat", o(p_of_nat(o(of_nat_char_pap())))),
-        ("UInt8.ofNatLT", o(p_of_nat_lt(u8f))),
-        ("UInt16.ofNatLT", o(p_of_nat_lt(u16f))),
-        ("UInt32.ofNatLT", o(p_of_nat_lt(u32f))),
-        ("UInt64.ofNatLT", o(p_of_nat_lt(u64f))),
-        ("UInt8.toNat", to_nat.clone()),
-        ("UInt16.toNat", to_nat.clone()),
-        ("UInt32.toNat", to_nat.clone()),
-        ("UInt64.toNat", to_nat.clone()),
-        ("USize.toNat", to_nat),
-    ]
+    table! {
+        "UInt8.ofNat" => o(p_of_nat(u8f.clone())),
+        "UInt16.ofNat" => o(p_of_nat(u16f.clone())),
+        "UInt32.ofNat" => o(p_of_nat(u32f.clone())),
+        "UInt64.ofNat" => o(p_of_nat(u64f.clone())),
+        "USize.ofNat" => o(p_of_nat(o(of_nat_usize_pap()))),
+        "Char.ofNat" => o(p_of_nat(o(of_nat_char_pap()))),
+        "UInt8.ofNatLT" => o(p_of_nat_lt(u8f)),
+        "UInt16.ofNatLT" => o(p_of_nat_lt(u16f)),
+        "UInt32.ofNatLT" => o(p_of_nat_lt(u32f)),
+        "UInt64.ofNatLT" => o(p_of_nat_lt(u64f)),
+        "UInt8.toNat" => to_nat.clone(),
+        "UInt16.toNat" => to_nat.clone(),
+        "UInt32.toNat" => to_nat.clone(),
+        "UInt64.toNat" => to_nat.clone(),
+        "USize.toNat" => to_nat,
+    }
 }
 
 /// `stringFolders`.
 fn string_folders(t: &Tys) -> Table {
     let s = &t.string;
-    vec![
-        (
-            "String.append",
-            first(vec![
+    table! {
+        "String.append" => first(vec![
                 mk_binary(&s.lit, &s.lit, &s.lit, o(string_append())),
                 left_right_neutral(s, string(""), string_append()),
             ]),
-        ),
-        (
-            "String.length",
-            mk_unary(&s.lit, &t.nat.lit, o(string_length())),
-        ),
-        (
-            "String.push",
-            mk_binary(&s.lit, &t.char, &s.lit, o(string_push())),
-        ),
-    ]
+        "String.length" => mk_unary(&s.lit, &t.nat.lit, o(string_length())),
+        "String.push" => mk_binary(&s.lit, &t.char, &s.lit, o(string_push())),
+    }
 }
 
 /// `taskFolders`.
 fn task_folders() -> Table {
-    vec![("Task.get", o(p_fold_task_get()))]
+    table! {
+        "Task.get" => o(p_fold_task_get()),
+    }
 }
 
 /// The tables, built once (spec 002 FR16); `builtinFolders` from the same folder objects.
@@ -773,7 +764,7 @@ static TABLES: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
     for l in lists.iter() {
         for (n, f) in l {
             use slean_rt::containers::smap::SMapExt as _;
-            map = map.insert(qname(n), f.clone());
+            map = map.insert(n.clone(), f.clone());
         }
     }
     let mut all = objs;

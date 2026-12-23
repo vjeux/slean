@@ -3,6 +3,7 @@
 //! `axiom` declarations and verifying every `#print axioms` line uses only standard Lean axioms
 //! (`propext`, `Classical.choice`, `Quot.sound`).
 
+use slean_base::lean_text::{self, Kind};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
@@ -15,87 +16,27 @@ pub const USAGE: &str = "  proof-check [--lean BIN] [FILE...]
 
 const ALLOWED_AXIOMS: &[&str] = &["propext", "Classical.choice", "Quot.sound"];
 
-/// Strip Lean `-- ...` line comments and nested `/- ... -/` block comments (as well as string
-/// literals `"..."`) so source-level keyword checks inspect only live Lean code.
-fn strip_lean_comments_and_strings(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = String::with_capacity(text.len());
-    let mut i = 0;
-    let mut block_depth: usize = 0;
-    while i < bytes.len() {
-        if block_depth > 0 {
-            if i + 1 < bytes.len() && bytes[i] == b'/' && bytes[i + 1] == b'-' {
-                block_depth += 1;
-                i += 2;
-            } else if i + 1 < bytes.len() && bytes[i] == b'-' && bytes[i + 1] == b'/' {
-                block_depth -= 1;
-                i += 2;
-            } else {
-                if bytes[i] == b'\n' {
-                    out.push('\n');
-                }
-                i += 1;
-            }
-            continue;
-        }
-        if i + 1 < bytes.len() && bytes[i] == b'/' && bytes[i + 1] == b'-' {
-            block_depth = 1;
-            i += 2;
-            continue;
-        }
-        if i + 1 < bytes.len() && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            while i < bytes.len() && bytes[i] != b'\n' {
-                i += 1;
-            }
-            continue;
-        }
-        if bytes[i] == b'"' {
-            out.push(' ');
-            i += 1;
-            while i < bytes.len() {
-                if bytes[i] == b'\\' && i + 1 < bytes.len() {
-                    i += 2;
-                } else if bytes[i] == b'"' {
-                    i += 1;
-                    break;
-                } else {
-                    if bytes[i] == b'\n' {
-                        out.push('\n');
-                    }
-                    i += 1;
-                }
-            }
-            continue;
-        }
-        let ch = text[i..].chars().next().unwrap();
-        out.push(ch);
-        i += ch.len_utf8();
-    }
-    out
-}
-
 /// Static source check (spec 003 FR24): refuses any live `sorry`, `admit`, or `axiom` declaration
 /// outside comments and strings.
 pub fn check_source_clean(text: &str) -> Result<(), String> {
-    let stripped = strip_lean_comments_and_strings(text);
-    for (idx, line) in stripped.lines().enumerate() {
-        let lineno = idx + 1;
-        let mut prev_tok = "";
-        for tok in line.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '#')) {
-            if tok.is_empty() {
-                continue;
-            }
-            if tok == "sorry" || tok == "admit" {
-                return Err(format!("line {lineno}: forbidden `{tok}` in proof source"));
-            }
-            // Reject top-level `axiom <name>` declarations (while allowing `#print axioms`).
-            if tok == "axiom" && prev_tok != "#print" {
-                return Err(format!(
-                    "line {lineno}: forbidden custom `axiom` declaration in proof source"
-                ));
-            }
-            prev_tok = tok;
+    let (mut line, mut read, mut before) = (1, 0, "");
+    for t in lean_text::tokens(text) {
+        line += text[read..t.start].matches('\n').count();
+        read = t.start;
+        if matches!(t.kind, Kind::Str | Kind::Char | Kind::Doc) {
+            continue;
         }
+        let word = |w: &str| matches!(w, "sorry" | "admit");
+        if let Some(word) = t.text.split(['.', '«', '»', '`']).find(|w| word(w)) {
+            return Err(format!("line {line}: forbidden `{word}` in proof source"));
+        }
+        // (`#print axiom` declares none)
+        if t.is("axiom") && before != "print" {
+            return Err(format!(
+                "line {line}: forbidden custom `axiom` declaration in proof source"
+            ));
+        }
+        before = t.text;
     }
     Ok(())
 }

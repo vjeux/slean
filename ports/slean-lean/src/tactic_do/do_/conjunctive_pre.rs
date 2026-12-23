@@ -6,23 +6,22 @@
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic_do::util::name_eq;
-use crate::tactic_do_name;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    WP = "Std.WP.WP.wp",
-    TRIPLE = "Std.WP.Triple",
-    MEET = "Lean.Order.meet",
-    AND = "And",
-    IINF = "Lean.Order.iInf",
-    HIMP = "Lean.Order.himp",
-    PROD_FST = "Prod.fst",
-    BINDER_NAME_HINT = "binderNameHint",
+names! {
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
+    pub(crate) WP = "Std.WP.WP.wp";
+    TRIPLE = "Std.WP.Triple";
+    MEET = "Lean.Order.meet";
+    AND = "And";
+    IINF = "Lean.Order.iInf";
+    HIMP = "Lean.Order.himp";
+    PROD_FST = "Prod.fst";
+    BINDER_NAME_HINT = "binderNameHint";
 }
 
 /// `match_expr e with | c a₁ … aₙ => …`: the `n` arguments of an application of the constant `c`,

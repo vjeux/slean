@@ -8,6 +8,9 @@ use std::fmt::{self, Write};
 use std::sync::Arc;
 
 use crate::code::FxMap;
+use slean_base::chars::{is_id_first, is_id_first_ascii, is_id_rest, is_id_rest_ascii};
+use slean_base::names::{self, NameLit, Part};
+use slean_base::number::Natural;
 use slean_base::sync::{Mutex, OnceLock};
 
 /// One component of a hierarchical name.
@@ -15,6 +18,18 @@ use slean_base::sync::{Mutex, OnceLock};
 pub enum Comp {
     Str(Arc<str>),
     Num(u64),
+    /// A number from 2^64 on ([`Comp::of`]).
+    Long(Arc<Natural>),
+}
+
+impl Comp {
+    /// The component of the number `n`.
+    pub fn of(n: Natural) -> Comp {
+        match n.to_u64() {
+            Some(n) => Comp::Num(n),
+            None => Comp::Long(n.into()),
+        }
+    }
 }
 
 /// A hierarchical name, root component first. Cloning is cheap.
@@ -44,6 +59,12 @@ impl Owner {
     pub(crate) const UNCLEAR: Owner = Owner(u32::MAX);
 }
 
+impl From<NameLit> for Name {
+    fn from(lit: NameLit) -> Name {
+        Name::of_parts(lit.parts())
+    }
+}
+
 impl Default for Name {
     fn default() -> Name {
         Name::anonymous()
@@ -68,6 +89,7 @@ impl Name {
                 .map(|c| match c {
                     Comp::Str(s) => COUNTS + s.len(),
                     Comp::Num(_) => 0,
+                    Comp::Long(n) => COUNTS + size_of::<Natural>() + 8 * n.limbs().len(),
                 })
                 .sum::<usize>()
     }
@@ -101,40 +123,32 @@ impl Name {
         Name(Arc::from(comps), self.1)
     }
 
-    /// Splits on `.` into string components, like Lean's `String.toName` (no escapes).
-    pub fn from_dotted(s: &str) -> Name {
-        if s.is_empty() {
-            return Name::anonymous();
-        }
-        Name::from_comps(s.split('.').map(|c| Comp::Str(c.into())).collect())
+    /// The name that Lean reads `text` as, if any ([`names::read`]).
+    pub fn read(text: &str) -> Option<Name> {
+        Some(Name::of_parts(names::read(text)?.into_iter()))
     }
 
-    /// The name that [`Display`](fmt::Display) printed as `s` (Lean's `Name.toString`): a `«…»`
-    /// component is a string component taken verbatim, any other all-digit component a numeric
-    /// one (`_private.M.0.f`).
-    pub fn parse_escaped(s: &str) -> Name {
-        let mut comps = Vec::new();
-        let mut rest = s;
-        while !rest.is_empty() {
-            let (comp, after) = if let Some(r) = rest.strip_prefix('«') {
-                let end = r.find('»').unwrap_or(r.len());
-                (
-                    Comp::Str(r[..end].into()),
-                    r.get(end + '»'.len_utf8()..).unwrap_or(""),
-                )
-            } else {
-                let end = rest.find('.').unwrap_or(rest.len());
-                let c = &rest[..end];
-                let comp = match c.parse::<u64>() {
-                    Ok(i) if c.bytes().all(|b| b.is_ascii_digit()) => Comp::Num(i),
-                    _ => Comp::Str(c.into()),
-                };
-                (comp, &rest[end..])
-            };
-            comps.push(comp);
-            rest = after.strip_prefix('.').unwrap_or(after);
-        }
-        Name::from_comps(comps)
+    /// [`Name::read`] of a text that has to be a name: one that a tool is given, or a test's. The names in slean's own
+    /// code are `Name::from(name!(…))`.
+    pub fn from_dotted(text: &str) -> Name {
+        Name::read(text).unwrap_or_else(|| panic!("Lean reads no name in {text:?}"))
+    }
+
+    /// The name that [`Display`](fmt::Display) printed as `text` ([`names::printed`]).
+    pub fn printed(text: &str) -> Name {
+        Name::of_parts(names::printed(text))
+    }
+
+    /// The name of these parts.
+    fn of_parts<'a>(parts: impl Iterator<Item = Part<'a>>) -> Name {
+        let comp = |p| match p {
+            Part::Str(s) => Comp::Str(s.into()),
+            Part::Num(n) => Comp::Num(n),
+            Part::Big(digits) => {
+                Comp::of(Natural::from_decimal(digits.as_bytes()).expect("its digits"))
+            }
+        };
+        Name::from_comps(parts.map(comp).collect())
     }
 
     pub fn comps(&self) -> &[Comp] {
@@ -170,6 +184,13 @@ impl Name {
         self.beside(v)
     }
 
+    /// `n` and the component `c`.
+    pub fn with(&self, c: Comp) -> Name {
+        let mut v = self.0.to_vec();
+        v.push(c);
+        self.beside(v)
+    }
+
     /// The name without its last component.
     pub fn prefix(&self) -> Name {
         match self.0.split_last() {
@@ -195,7 +216,7 @@ impl Name {
         for c in self.0.iter().rev() {
             match c {
                 Comp::Str(s) => return s.contains('✝') || &**s == "_inaccessible",
-                Comp::Num(_) => continue,
+                Comp::Num(_) | Comp::Long(_) => continue,
             }
         }
         false
@@ -206,7 +227,7 @@ impl Name {
         for c in self.0.iter().rev() {
             match c {
                 Comp::Str(s) => return &**s == "_hyg",
-                Comp::Num(_) => continue,
+                Comp::Num(_) | Comp::Long(_) => continue,
             }
         }
         false
@@ -258,13 +279,16 @@ impl Name {
                 Comp::Num(n) => {
                     let _ = write!(r, "{n}");
                 }
+                Comp::Long(n) => {
+                    let _ = write!(r, "{n}");
+                }
             }
         }
         r
     }
 
     /// `Name.hash`, the hash Lean caches in every name object: `mixHash` of the prefix's hash and
-    /// the last component's (`String.hash`, or the number itself), from 1723 for `anonymous`.
+    /// the last component's (`String.hash`, or the number itself, 17 from 2^64 on), from 1723 for `anonymous`.
     pub fn lean_hash(&self) -> u64 {
         self.0.iter().fold(1723, |h, c| {
             slean_base::hash::mix_hash(
@@ -272,6 +296,7 @@ impl Name {
                 match c {
                     Comp::Str(s) => slean_base::hash::string_hash(s.as_bytes()),
                     Comp::Num(n) => *n,
+                    Comp::Long(_) => 17,
                 },
             )
         })
@@ -302,6 +327,7 @@ impl Name {
             .map(|c| match c {
                 Comp::Str(s) => s.len() + 4,
                 Comp::Num(_) => 8,
+                Comp::Long(n) => 20 * n.limbs().len() + 2,
             })
             .sum();
         let mut r = String::with_capacity(pre.len() + len);
@@ -315,46 +341,6 @@ impl fmt::Display for Name {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.to_string_escaped(true))
     }
-}
-
-fn is_letter_like(c: u32) -> bool {
-    (0x3b1..=0x3c9).contains(&c) && c != 0x3bb
-        || (0x391..=0x3A9).contains(&c) && c != 0x3A0 && c != 0x3A3
-        || (0x3ca..=0x3fb).contains(&c)
-        || (0x1f00..=0x1ffe).contains(&c)
-        || (0x2100..=0x214f).contains(&c)
-        || (0x1d49c..=0x1d59f).contains(&c)
-        || (0x00c0..=0x00ff).contains(&c) && c != 0x00d7 && c != 0x00f7
-        || (0x0100..=0x017f).contains(&c)
-}
-
-fn is_sub_script_alnum(c: u32) -> bool {
-    (0x2080..=0x2089).contains(&c)
-        || (0x2090..=0x209c).contains(&c)
-        || (0x1d62..=0x1d6a).contains(&c)
-        || c == 0x2c7c
-}
-
-fn is_id_first(c: char) -> bool {
-    c.is_ascii_alphabetic() || c == '_' || is_letter_like(c as u32)
-}
-
-fn is_id_rest(c: char) -> bool {
-    c.is_ascii_alphanumeric()
-        || c == '_'
-        || c == '\''
-        || c == '!'
-        || c == '?'
-        || is_letter_like(c as u32)
-        || is_sub_script_alnum(c as u32)
-}
-
-fn is_id_first_ascii(c: u8) -> bool {
-    c.is_ascii_alphabetic() || c == b'_'
-}
-
-fn is_id_rest_ascii(c: u8) -> bool {
-    c.is_ascii_alphanumeric() || c == b'_' || c == b'\'' || c == b'!' || c == b'?'
 }
 
 fn needs_no_escape(s: &str) -> bool {
@@ -512,12 +498,19 @@ fn mangle_aux(n: &[Comp], r: &mut String) {
             r.push_str(std::str::from_utf8(&digits[k..]).unwrap_or("0"));
             r.push('_');
         }
+        Comp::Long(n) => {
+            if !init.is_empty() {
+                mangle_aux(init, r);
+                r.push('_');
+            }
+            let _ = write!(r, "{n}_");
+        }
     }
 }
 
 /// `Name.demangleAux` with its `decodeNum` and `nameStart` (Lean.Compiler.NameMangling, Lean
 /// v4.36.0), over the characters `s` of a mangled name, adding the components it reads to
-/// `comps`; `None` where a number does not fit in 64 bits (a component slean-ir cannot hold).
+/// `comps`.
 struct Demangler<'a> {
     s: &'a [char],
     comps: Vec<Comp>,
@@ -597,18 +590,19 @@ impl Demangler<'_> {
 
     /// `decodeNum s p res n`: the digits of a numeric component, then the `_` after it and the
     /// separator before the next component.
-    fn decode_num(&mut self, mut p: usize, mut n: u64) -> Option<()> {
+    fn decode_num(&mut self, mut p: usize, n: u64) -> Option<()> {
+        let mut n = Natural::from(n);
         loop {
             let Some(&ch) = self.s.get(p) else {
-                self.comps.push(Comp::Num(n));
+                self.comps.push(Comp::of(n));
                 return Some(());
             };
             p += 1;
             if ch.is_ascii_digit() {
-                n = n.checked_mul(10)?.checked_add(ch as u64 - 48)?;
+                n = n * Natural::from(10u64) + Natural::from(ch as u64 - 48);
                 continue;
             }
-            self.comps.push(Comp::Num(n));
+            self.comps.push(Comp::of(n));
             if p == self.s.len() {
                 return Some(());
             }
@@ -706,9 +700,9 @@ mod tests {
             .str("Lean")
             .str("Parser")
             .str("binderDefaultM");
-        assert_eq!(Name::parse_escaped(&private.to_string()), private);
+        assert_eq!(Name::printed(&private.to_string()), private);
         let escaped = Name::from_dotted("a").str("0").str("b.c").num(3);
-        assert_eq!(Name::parse_escaped(&escaped.to_string()), escaped);
+        assert_eq!(Name::printed(&escaped.to_string()), escaped);
     }
 
     fn n(s: &str) -> Name {
@@ -719,11 +713,11 @@ mod tests {
     fn print() {
         assert_eq!(n("Lean.IR.declMapExt").to_string(), "Lean.IR.declMapExt");
         assert_eq!(Name::anonymous().to_string(), "[anonymous]");
-        assert_eq!(n("a.b c").to_string(), "a.«b c»");
+        assert_eq!(n("a").str("b c").to_string(), "a.«b c»");
         assert_eq!(n("Nat.add").num(3).to_string(), "Nat.add.3");
         assert_eq!(n("x").str("").to_string(), "x.«»");
         assert_eq!(n("α.β₁").to_string(), "α.β₁");
-        assert_eq!(n("_x.a✝").to_string(), "_x.a✝");
+        assert_eq!(n("_x").str("a✝").to_string(), "_x.a✝");
     }
 
     #[test]
@@ -737,7 +731,7 @@ mod tests {
             "l___private_Init_Data_0__x"
         );
         assert_eq!(n("x").str("1").mangle("l_"), "l_x_001");
-        assert_eq!(n("1x").mangle("l_"), "l_001x");
+        assert_eq!(n("«1x»").mangle("l_"), "l_001x");
         assert_eq!(n("a.b'").mangle("l_"), "l_a_b_x27");
         assert_eq!(n("α").mangle("l_"), "l_00_u03b1");
         assert_eq!(mangled_boxed_name("l_foo"), "l_foo___boxed");
@@ -799,7 +793,25 @@ mod tests {
             }
             Comp::Num(i) if init.is_empty() => format!("{i}_"),
             Comp::Num(i) => format!("{}_{i}_", reference_mangle(init)),
+            Comp::Long(i) if init.is_empty() => format!("{i}_"),
+            Comp::Long(i) => format!("{}_{i}_", reference_mangle(init)),
         }
+    }
+
+    /// spec 014 FR78: a number of 2^64 or more in a name's symbol, in what is printed, and back. The symbol and the hash are
+    /// stock Lean's (`Name.mangle`, `Name.hash`: 17 for each such number).
+    #[test]
+    fn a_long_number_is_mangled_and_read_back() {
+        let n = Name::printed("F.18446744073709551616.g");
+        assert_eq!(n.comps().len(), 3);
+        assert_eq!(n.mangle("l_"), "l_F_18446744073709551616__g");
+        assert_eq!(Name::demangle("F_18446744073709551616__g"), Some(n.clone()));
+        assert_eq!(n.to_string(), "F.18446744073709551616.g");
+        let next = Name::printed("F.18446744073709551617.g");
+        assert_ne!(n, next);
+        assert_eq!(n.lean_hash(), next.lean_hash());
+        let last = Name::printed("F.18446744073709551615");
+        assert!(matches!(last.last(), Some(Comp::Num(u64::MAX))));
     }
 
     /// spec 015 FR34: mangling a name in place, a component of letters and digits copied whole,

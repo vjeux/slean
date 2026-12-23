@@ -7,7 +7,7 @@ use lean_obj::Obj;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
 
-crate::static_name! {
+names! {
     COMPILER_COMMON_JOIN_POINT_ARGS = "Compiler.commonJoinPointArgs";
     COMPILER_CSE = "Compiler.cse";
     COMPILER_EAGER_LAMBDA_LIFTING = "Compiler.eagerLambdaLifting";

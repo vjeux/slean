@@ -164,9 +164,9 @@ pub fn entry_check_codomains(
     check_codomains(m.inner_mut(), &names, fpp, &fixed_args, &arities, &tms)
 }
 
-crate::name! {
-    WELL_FOUNDED_RELATION = "WellFoundedRelation",
-    INV_IMAGE = "invImage",
+names! {
+    WELL_FOUNDED_RELATION = "WellFoundedRelation";
+    INV_IMAGE = "invImage";
 }
 
 /// `elabWFRel declNames unaryPreDefName fixedParamPerms fixedArgs argsPacker argType termMeasures k`:
@@ -287,6 +287,6 @@ fn elab_wf_rel_body(
     );
     let rel = m.inner_mut().instantiate_mvars(rel);
     lean_obj::closure::Closure::from_obj(k.clone())
-        .call(m, vec![rel.into_obj()])
+        .into_call(m, vec![rel.into_obj()])
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }

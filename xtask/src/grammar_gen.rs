@@ -6,13 +6,14 @@
 //! their values decoded into a small expression tree, and reports the combinators they call (the
 //! inventory a generator needs: the ports it calls).
 
-use slean_olean::decode::{BinderInfo, DataValue, Decoder, TermSink};
+use slean_olean::decode::{DataValue, Decoder, TermSink};
 use slean_olean::image::Image;
 use slean_olean::module::ModuleData;
+use slean_term::BinderInfo;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  grammar-gen [--lib <lib/lean>] (<module>... | --inventory <module>... | --emit <module> --out <file.rs> [--ports <rust::module>])
+pub const USAGE: &str = "  grammar-gen [--lib <lib/lean>] (<module>... | --inventory <module>... | --emit <module> --out <file.rs> [--ports <rust::module>] | --check | --again)
       spec 023 FR62: reads the grammar definitions of each module from its .olean (parsers,
       formatters, parenthesizers: values built from combinators). By default it prints each
       definition as calls with explicit arguments, and which are code (to port by hand).
@@ -22,6 +23,10 @@ pub const USAGE: &str = "  grammar-gen [--lib <lib/lean>] (<module>... | --inven
       --ports prints the crate's ports.txt lines for them (`Lean.Name = <rust::module>::fn`).
       --emit-pp <module> writes the module's formatters and parenthesizers instead (a formatter
       argument a closure over its own generated code).
+      --check: every file that says that it's generated is what the generator makes of Lean's
+      definitions now, and what it can't write is ported by hand (every cycle asks it).
+      --again makes them all again, for another version of Lean or after a change here, and says what
+      a file had and has no more.
       --lib defaults to the Lean build's (target/lean4/build/release/stage1/lib/lean).";
 
 /// An expression, decoded into an arena (`Expr` is an index).
@@ -102,7 +107,7 @@ impl TermSink for Arena {
         self.names.push((pre, s.to_string()));
         (self.names.len() - 1) as u32
     }
-    fn name_num(&mut self, pre: u32, n: u64) -> u32 {
+    fn name_num(&mut self, pre: u32, n: &slean_base::number::Natural) -> u32 {
         self.names.push((pre, n.to_string()));
         (self.names.len() - 1) as u32
     }
@@ -140,8 +145,8 @@ impl TermSink for Arena {
     fn expr_let(&mut self, _: u32, _: u32, val: u32, body: u32, _: bool) -> u32 {
         self.push(Node::Let(val, body))
     }
-    fn expr_lit_nat(&mut self, n: &slean_olean::image::Nat) -> u32 {
-        self.push(Node::Nat(format!("{n:?}")))
+    fn expr_lit_nat(&mut self, n: &slean_base::number::Natural) -> u32 {
+        self.push(Node::Nat(n.to_string()))
     }
     fn expr_lit_str(&mut self, s: &str) -> u32 {
         self.push(Node::Str(s.to_string()))
@@ -207,21 +212,21 @@ pub fn read_module(lib: &Path, module: &str) -> Result<Module, String> {
     let mut grammars = Vec::new();
     let mut defined = BTreeSet::new();
     for c in &decoded {
-        let name = arena.name(*c.name());
+        let name = arena.name(c.name());
         defined.insert(name.clone());
-        let Some(&value) = c.value() else {
+        let Some(value) = c.value() else {
             continue;
         };
         if name.starts_with("_private") || name.contains("._regBuiltin") {
             continue;
         }
-        let kind = match result_head(&arena, c.cv().ty).as_deref() {
+        let kind = match result_head(&arena, c.cval().ty).as_deref() {
             Some("Lean.Parser.Parser" | "Lean.Parser.TrailingParser") => GrammarKind::Parser,
             Some("Lean.PrettyPrinter.Formatter") => GrammarKind::Formatter,
             Some("Lean.PrettyPrinter.Parenthesizer") => GrammarKind::Parenthesizer,
             _ => continue,
         };
-        let ty = c.cv().ty;
+        let ty = c.cval().ty;
         grammars.push(Grammar {
             name,
             kind,
@@ -252,11 +257,11 @@ pub fn read_init_fns(lib: &Path, module: &str) -> Result<(Arena, Vec<(String, u3
     }
     let mut out = Vec::new();
     for c in &decoded {
-        let name = arena.name(*c.name());
+        let name = arena.name(c.name());
         if !name.contains(".initFn._@.") {
             continue;
         }
-        if let Some(&value) = c.value() {
+        if let Some(value) = c.value() {
             out.push((name, value));
         }
     }
@@ -297,11 +302,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut ports: Option<String> = None;
     let mut pp = false;
     let mut init = false;
+    let mut all = None;
     let mut args = args;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--lib" => lib = PathBuf::from(args.next().ok_or("--lib needs a directory")?),
             "--inventory" => inventory = true,
+            "--check" | "--again" => all = Some(a == "--again"),
             "--emit" => emit_to = Some(args.next().ok_or("--emit needs a module")?),
             "--emit-pp" => {
                 emit_to = Some(args.next().ok_or("--emit-pp needs a module")?);
@@ -317,72 +324,36 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             _ => return Err(format!("unknown argument {a}\n{USAGE}")),
         }
     }
-    if modules.is_empty() && emit_to.is_none() {
+    if modules.is_empty() && emit_to.is_none() && all.is_none() {
         return Err(USAGE.into());
     }
     let lib = lib_or_toolchain(lib, crate::util::lean_sysroot().ok());
-    if let (Some(m), true) = (emit_to.as_ref(), init) {
-        let krate = out_crate(out.as_deref());
-        let (text, ports_lines, left_out) =
-            crate::grammar_gen_init::emit_init_module(&lib, m, &krate)?;
-        let out = out.ok_or("--emit-init needs --out <file.rs>")?;
-        // spec 016: the attributed crate's #[lean_export]s on these functions stay.
-        let text = match std::fs::read_to_string(&out) {
-            Ok(old) => crate::lean_export::carry_attributes(&old, &text),
-            Err(_) => text,
-        };
-        std::fs::write(&out, text).map_err(|e| format!("{}: {e}", out.display()))?;
-        let status = std::process::Command::new("rustfmt")
-            .args(["--edition", "2024"])
-            .arg(&out)
-            .status()
-            .map_err(|e| format!("rustfmt: {e}"))?;
-        if !status.success() {
-            return Err(format!("rustfmt failed on {}", out.display()));
-        }
-        eprintln!(
-            "grammar-gen: {m} initFns -> {}; left out: {left_out:?}",
-            out.display()
-        );
-        if let Some(path) = ports {
-            println!("# {m}, generated by `cargo xtask grammar-gen --emit-init {m}`:");
-            for l in &ports_lines {
-                let (lean, rust) = l.split_once(" = ").expect("a ports line");
-                println!("{lean} = {path}::{rust}");
-            }
-        }
-        return Ok(());
+    match all {
+        Some(true) => return make_all_again(&lib),
+        Some(false) => return check(&lib),
+        None => {}
     }
-    if let Some(m) = emit_to.as_ref() {
-        let (text, left_out, emitted) = if pp {
-            crate::grammar_gen_pp::emit_pp_module(&lib, m, &out_crate(out.as_deref()))?
-        } else {
-            emit_module(&lib, m, &out_crate(out.as_deref()))?
+    if let Some(module) = emit_to {
+        let of = match (pp, init) {
+            (_, true) => Of::Initializers,
+            (true, _) => Of::Printers,
+            _ => Of::Parsers,
         };
-        let out = out.ok_or("--emit needs --out <file.rs>")?;
-        // spec 016: the attributed crate's #[lean_export]s on these functions stay.
-        let text = match std::fs::read_to_string(&out) {
-            Ok(old) => crate::lean_export::carry_attributes(&old, &text),
-            Err(_) => text,
-        };
-        std::fs::write(&out, text).map_err(|e| format!("{}: {e}", out.display()))?;
-        let status = std::process::Command::new("rustfmt")
-            .args(["--edition", "2024"])
-            .arg(&out)
-            .status()
-            .map_err(|e| format!("rustfmt: {e}"))?;
-        if !status.success() {
-            return Err(format!("rustfmt failed on {}", out.display()));
-        }
+        let out = out.ok_or_else(|| format!("{} needs --out <file.rs>", of.option()))?;
+        let made = make(&lib, of, &module, &out)?;
+        write(&out, &made.text)?;
         eprintln!(
-            "grammar-gen: {m} -> {}; left out: {left_out:?}",
-            out.display()
+            "grammar-gen: {module} -> {}; left out: {:?}",
+            out.display(),
+            made.left_out
         );
         if let Some(path) = ports {
             // the crate's ports.txt lines for the generated definitions
-            let flag = if pp { "--emit-pp" } else { "--emit" };
-            println!("# {m}, generated by `cargo xtask grammar-gen {flag} {m}`:");
-            for (lean, rust) in &emitted {
+            println!(
+                "# {module}, generated by `cargo xtask grammar-gen {} {module}`:",
+                of.option()
+            );
+            for (lean, rust) in &made.ports {
                 println!("{lean} = {path}::{rust}");
             }
         }
@@ -453,6 +424,291 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Which of a module's definitions a generated file is made of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Of {
+    Parsers,
+    /// Its formatters and parenthesizers.
+    Printers,
+    /// Its `builtin_initialize` blocks.
+    Initializers,
+}
+
+impl Of {
+    fn option(self) -> &'static str {
+        match self {
+            Of::Parsers => "--emit",
+            Of::Printers => "--emit-pp",
+            Of::Initializers => "--emit-init",
+        }
+    }
+}
+
+/// A generated file.
+struct Made {
+    text: String,
+    /// The definitions that it hasn't, each with what the generator can't write of it: nothing where it's ported by hand.
+    left_out: Vec<(String, String)>,
+    /// Each definition's declaration and function.
+    ports: Vec<(String, String)>,
+}
+
+/// The file `out` as it's made of `of` in `module`, with the `#[lean_export]`s that its functions have there (spec 016).
+fn make(lib: &Path, of: Of, module: &str, out: &Path) -> Result<Made, String> {
+    let krate = out_crate(Some(out));
+    let here = module_of_file(out);
+    let split = |said: Vec<String>| {
+        let parts = said.iter().map(|l| l.split_once(": ").unwrap_or((l, "")));
+        parts
+            .map(|(d, why)| (d.to_string(), why.to_string()))
+            .collect()
+    };
+    let (text, left_out, ports) = match of {
+        Of::Initializers => {
+            let (text, lines, left_out) =
+                crate::grammar_gen_init::emit_init_module(lib, module, &krate)?;
+            let line = |l: &String| {
+                let (lean, rust) = l.split_once(" = ").expect("a ports line");
+                (lean.to_string(), rust.to_string())
+            };
+            (text, left_out, lines.iter().map(line).collect())
+        }
+        Of::Printers => {
+            let made = crate::grammar_gen_pp::emit_pp_module(lib, module, &krate, &here)?;
+            (made.0, split(made.1), made.2)
+        }
+        Of::Parsers => {
+            let made = emit_module(lib, module, &krate, &here)?;
+            (made.0, split(made.1), made.2)
+        }
+    };
+    let text = match std::fs::read_to_string(out) {
+        Ok(old) => crate::lean_export::carry_attributes(&old, &text),
+        Err(_) => text,
+    };
+    Ok(Made {
+        text,
+        left_out,
+        ports,
+    })
+}
+
+/// The path of the module in `file` as its crate says it (`crate::grammar::term`).
+fn module_of_file(file: &Path) -> String {
+    let names = file.iter().map(|n| n.to_string_lossy().into_owned());
+    let mut names: Vec<String> = names.skip_while(|n| n != "src").collect();
+    if let Some(first) = names.first_mut() {
+        *first = "crate".to_string();
+    }
+    if let Some(last) = names.last_mut() {
+        *last = last.trim_end_matches(".rs").to_string();
+    }
+    names.join("::")
+}
+
+/// Whether `decl` is ported by hand, in another module than `here`, the one being written: a second one of it here would be
+/// one too many.
+pub(crate) fn by_hand(calls: &BTreeMap<String, Callee>, decl: &str, here: &str) -> bool {
+    let port = calls.get(decl).filter(|c| !c.is_static);
+    port.is_some_and(|c| c.path.rsplit_once("::").map(|(m, _)| m) != Some(here))
+}
+
+/// spec 023 FR62: each file that says it's generated is what the generator makes of Lean's definitions now, token by token:
+/// neither did somebody change it by hand, nor did what it calls get another name, nor the generator another rule. And what the
+/// generator can't write, somebody ported.
+fn check(lib: &Path) -> Result<(), String> {
+    let root = crate::util::repo_root();
+    let files = generated(&root)?;
+    let is_right = |(file, of, module): &(PathBuf, Of, String), made: Result<Made, String>| {
+        let rel = file.strip_prefix(&root).unwrap_or(file).display();
+        let calls = callees(&root, &out_crate(Some(file)))?;
+        let why = made.map(|made| {
+            let nobody = made.left_out.iter().find(|(d, _)| !calls.contains_key(d));
+            match nobody {
+                Some((d, why)) => Some(format!("{d} is neither made nor ported by hand: {why}")),
+                None => differs(
+                    &std::fs::read_to_string(file).unwrap_or_default(),
+                    &made.text,
+                ),
+            }
+        });
+        match why.unwrap_or_else(Some) {
+            Some(why) => Err(format!(
+                "  {rel} (grammar-gen {} {module}): {why}",
+                of.option()
+            )),
+            None => Ok(()),
+        }
+    };
+    let made = make_all(lib, &files);
+    let wrong: Vec<String> = files
+        .iter()
+        .zip(made)
+        .filter_map(|(file, made)| is_right(file, made).err())
+        .collect();
+    if files.is_empty() || !wrong.is_empty() {
+        return Err(format!(
+            "grammar-gen --check (spec 023 FR62): {} of {} generated files aren't what Lean's definitions make \
+             (`--again` makes them again):\n{}",
+            wrong.len(),
+            files.len(),
+            wrong.join("\n")
+        ));
+    }
+    println!(
+        "grammar-gen: {} files are what the generator makes of Lean's definitions",
+        files.len()
+    );
+    Ok(())
+}
+
+/// Makes every generated file again, until none changes: they call each other.
+fn make_all_again(lib: &Path) -> Result<(), String> {
+    let root = crate::util::repo_root();
+    for _ in 0..5 {
+        let files = generated(&root)?;
+        let mut changed = 0;
+        for ((file, ..), made) in files.iter().zip(make_all(lib, &files)) {
+            let made = made.map_err(|e| format!("{}: {e}", file.display()))?;
+            let is = std::fs::read_to_string(file).unwrap_or_default();
+            if differs(&is, &made.text).is_some() {
+                let gone = gone(&is, &made.text);
+                if !gone.is_empty() {
+                    let rel = file.strip_prefix(&root).unwrap_or(file).display();
+                    println!("  {rel} no longer has {}", gone.join(", "));
+                }
+                write(file, &made.text)?;
+                changed += 1;
+            }
+        }
+        println!("grammar-gen: {changed} of {} files made again", files.len());
+        if changed == 0 {
+            return Ok(());
+        }
+    }
+    Err("grammar-gen --again: the files change each time they're made".into())
+}
+
+/// The files that say that they're generated, with what each is made of.
+fn generated(root: &Path) -> Result<Vec<(PathBuf, Of, String)>, String> {
+    let mut files = Vec::new();
+    crate::util::walk_crates(root, &mut files);
+    let files: Vec<_> = files.into_iter().filter_map(command_of).collect();
+    // (the table of what each crate's files call is made once, and kept)
+    let crates: BTreeSet<String> = files.iter().map(|f| out_crate(Some(&f.0))).collect();
+    for krate in crates {
+        callees(root, &krate)?;
+    }
+    Ok(files)
+}
+
+fn make_all(lib: &Path, files: &[(PathBuf, Of, String)]) -> Vec<Result<Made, String>> {
+    use rayon::prelude::*;
+    let made = files
+        .par_iter()
+        .map(|(file, of, module)| make(lib, *of, module, file));
+    made.collect()
+}
+
+fn write(file: &Path, text: &str) -> Result<(), String> {
+    std::fs::write(file, text).map_err(|e| format!("{}: {e}", file.display()))?;
+    let status = std::process::Command::new("rustfmt")
+        .args(["--edition", "2024"])
+        .arg(file)
+        .status()
+        .map_err(|e| format!("rustfmt: {e}"))?;
+    if !status.success() {
+        return Err(format!("rustfmt failed on {}", file.display()));
+    }
+    Ok(())
+}
+
+/// The command that a generated file says in its first lines that it's made by.
+fn command_of(file: PathBuf) -> Option<(PathBuf, Of, String)> {
+    let text = std::fs::read_to_string(&file).ok()?;
+    let head: Vec<&str> = text
+        .lines()
+        .take_while(|l| l.starts_with("//!"))
+        .map(|l| l.trim_start_matches("//!").trim())
+        .collect();
+    let head = head.join(" ");
+    let command = head
+        .split("generated by `cargo xtask grammar-gen ")
+        .nth(1)?;
+    let (option, module) = command.split('`').next()?.split_once(' ')?;
+    let of = [Of::Parsers, Of::Printers, Of::Initializers];
+    let of = of.into_iter().find(|of| of.option() == option)?;
+    // (a directory's `mod.rs` says of all its files how they're made: `<module>`)
+    let one = !module.contains('<');
+    one.then(|| (file, of, module.trim().to_string()))
+}
+
+/// Where the code `is` first differs from the code `made`, but for its layout and its comments.
+fn differs(is: &str, made: &str) -> Option<String> {
+    let tokens = |text: &str| {
+        let mut out = Vec::new();
+        match text.parse::<proc_macro2::TokenStream>() {
+            Ok(code) => leaves(code, &mut out),
+            Err(e) => out.push((0, format!("{e}"))),
+        }
+        out
+    };
+    let (is, made) = (tokens(is), tokens(made));
+    let at = (0..is.len().max(made.len()))
+        .find(|&i| is.get(i).map(|t| &t.1) != made.get(i).map(|t| &t.1))?;
+    let some = |of: &[(usize, String)]| {
+        let text: Vec<&str> = of.iter().skip(at).take(12).map(|t| t.1.as_str()).collect();
+        text.join(" ")
+    };
+    let line = is.get(at).or(is.last()).map_or(0, |t| t.0);
+    Some(format!(
+        "line {line} has `{}`, and the generator `{}`",
+        some(&is),
+        some(&made)
+    ))
+}
+
+/// What the code `is` declares and the code `made` doesn't: what somebody put there by hand, or what another version of
+/// Lean has no more.
+fn gone(is: &str, made: &str) -> Vec<String> {
+    let declared = |text: &str| {
+        let mut all = Vec::new();
+        if let Ok(code) = text.parse() {
+            leaves(code, &mut all);
+        }
+        let words = ["fn", "static", "const", "mod", "struct", "type"];
+        let named = all.windows(2).filter(|t| words.contains(&t[0].1.as_str()));
+        named.map(|t| format!("{} {}", t[0].1, t[1].1)).collect()
+    };
+    let (is, made): (BTreeSet<String>, BTreeSet<String>) = (declared(is), declared(made));
+    is.difference(&made).cloned().collect()
+}
+
+/// The tokens of `code` in a row, each with its line.
+fn leaves(code: proc_macro2::TokenStream, out: &mut Vec<(usize, String)>) {
+    for tree in code {
+        let line = tree.span().start().line;
+        match tree {
+            proc_macro2::TokenTree::Group(g) => {
+                let (open, close) = match g.delimiter() {
+                    proc_macro2::Delimiter::Parenthesis => ("(", ")"),
+                    proc_macro2::Delimiter::Brace => ("{", "}"),
+                    proc_macro2::Delimiter::Bracket => ("[", "]"),
+                    proc_macro2::Delimiter::None => ("", ""),
+                };
+                out.push((line, open.to_string()));
+                leaves(g.stream(), out);
+                // (a last comma is the formatter's)
+                if out.last().is_some_and(|t| t.1 == ",") {
+                    out.pop();
+                }
+                out.push((g.span_close().start().line, close.to_string()));
+            }
+            leaf => out.push((line, leaf.to_string())),
+        }
+    }
 }
 
 /// A module of the import closure, mapped.
@@ -538,7 +794,7 @@ impl Index {
             let mut dec = Decoder::new(img, &mut arena);
             dec.constant(md.constants[ci]).ok()?
         };
-        let v = *c.value()?;
+        let v = c.value()?;
         let (h, args) = arena.spine(v);
         let Node::Const(f) = arena.exprs[h as usize] else {
             return None;
@@ -570,7 +826,7 @@ impl Index {
                 .map_err(|e| format!("{name}: {e}"))?
         };
         let mut out = Vec::new();
-        let mut ty = c.cv().ty;
+        let mut ty = c.cval().ty;
         while let Node::Pi(_, bi, _, body) = arena.exprs[ty as usize] {
             out.push(bi);
             ty = body;
@@ -685,11 +941,7 @@ fn term(a: &Arena, index: &Index, e: u32, depth: usize) -> Term {
             Some(p) => Term::Param(p),
             None => Term::Unsupported(format!("bound variable {i}")),
         },
-        Node::Nat(n) => Term::Nat(
-            n.trim_start_matches("Small(")
-                .trim_end_matches(')')
-                .to_string(),
-        ),
+        Node::Nat(n) => Term::Nat(n.clone()),
         Node::Str(s) => Term::Str(s.clone()),
         Node::Const(n) => match a.name(*n).as_str() {
             "Bool.true" => Term::Bool(true),
@@ -1042,12 +1294,17 @@ fn callees_table(root: &Path, out_crate: &str) -> Result<BTreeMap<String, Callee
     let mut out: BTreeMap<String, Callee> = BTreeMap::new();
     let mut owner: BTreeMap<String, String> = BTreeMap::new();
     let mut twice = BTreeSet::new();
+    let mut said: BTreeMap<String, (bool, Callee)> = BTreeMap::new();
     for krate in reached {
         let dir = crate::util::crate_dir(&root, krate);
         if !crate::lean_export::is_attributed(&dir) {
             continue;
         }
-        for f in crate::lean_export::scan(&dir)?.exports() {
+        let source = crate::lean_export::scan(&dir)?;
+        if let Some(b) = base(krate) {
+            ports_by_doc(&source, &b, &mut said);
+        }
+        for f in source.exports() {
             // A function another crate's table exports is that crate's port, at its own path.
             let home = crate_of_file(root, &f.file).unwrap_or_else(|| krate.to_string());
             let decl = &f.args().lean;
@@ -1063,13 +1320,16 @@ fn callees_table(root: &Path, out_crate: &str) -> Result<BTreeMap<String, Callee
             if let Some(b) = base(&home) {
                 out.insert(
                     decl.clone(),
-                    port_callee(format!("{b}::{}", f.rust), &f.sig, f.args()),
+                    port_callee(format!("{b}::{}", f.rust), &f.sig, f.args().monad.clone()),
                 );
             }
         }
     }
     for d in twice {
         out.remove(&d);
+    }
+    for (decl, (_, callee)) in said {
+        out.entry(decl).or_insert(callee);
     }
     if let Some(b) = base("lean-types") {
         let externs = root.join("ports/lean-types/src/externs");
@@ -1097,6 +1357,36 @@ fn callees_table(root: &Path, out_crate: &str) -> Result<BTreeMap<String, Callee
     Ok(out)
 }
 
+/// The functions of a crate that nothing compiled calls, and so export nothing, by the declaration that their
+/// documentation begins with. Of two, the one that takes what compiled Lean's does (its port entry).
+fn ports_by_doc(
+    source: &crate::lean_export::CrateSource,
+    base: &str,
+    said: &mut BTreeMap<String, (bool, Callee)>,
+) {
+    let mut texts: BTreeMap<&Path, Vec<String>> = BTreeMap::new();
+    for f in source.fns.iter().filter(|f| f.attr.is_none()) {
+        let lines = texts.entry(&f.file).or_insert_with(|| {
+            let text = std::fs::read_to_string(&f.file).unwrap_or_default();
+            text.lines().map(str::to_string).collect()
+        });
+        let above = lines[..(f.line - 1).min(lines.len())].iter().rev();
+        let doc = above
+            .map(|l| l.trim())
+            .take_while(|l| l.starts_with("///") || l.starts_with("#["))
+            .filter(|l| l.starts_with("///"))
+            .last();
+        let decl = doc.and_then(|l| l.strip_prefix("/// `")?.split(['`', ' ']).next());
+        let Some(decl) = decl else { continue };
+        let entry = f.rust.ends_with("_entry");
+        if said.get(decl).is_some_and(|(had, _)| *had || !entry) {
+            continue;
+        }
+        let callee = port_callee(format!("{base}::{}", f.rust), &f.sig, None);
+        said.insert(decl.to_string(), (entry, callee));
+    }
+}
+
 /// The crate directory a source file is in (`crates/<it>/src/..`).
 fn crate_of_file(root: &Path, file: &Path) -> Option<String> {
     let rel = crate::util::CRATE_ROOTS
@@ -1114,7 +1404,7 @@ fn crate_of_file(root: &Path, file: &Path) -> Option<String> {
 /// A port as generated code calls it: its parameters' types as its source writes them
 /// (`&mut MetaM<'_>`, `Obj`), whether each is borrowed (`&T`), and the monad handle it runs in
 /// (its attribute's `monad =`, else its first parameter's, `&mut FormatterM<'_>`).
-fn port_callee(path: String, sig: &syn::Signature, args: &lean_abi::ExportArgs) -> Callee {
+fn port_callee(path: String, sig: &syn::Signature, monad: Option<String>) -> Callee {
     let tys: Vec<&syn::Type> = sig
         .inputs
         .iter()
@@ -1127,10 +1417,7 @@ fn port_callee(path: String, sig: &syn::Signature, args: &lean_abi::ExportArgs) 
     Callee {
         path,
         is_static: false,
-        monad: args
-            .monad
-            .clone()
-            .or_else(|| tys.first().and_then(|t| handle_of(t))),
+        monad: monad.or_else(|| tys.first().and_then(|t| handle_of(t))),
         borrowed: types.iter().map(|t| t.starts_with('&')).collect(),
         types,
     }
@@ -1393,7 +1680,12 @@ fn param_type(lean: &str) -> Option<&'static str> {
 pub type Emitted = (String, Vec<String>, Vec<(String, String)>);
 
 /// See [`Emitted`].
-pub fn emit_module(lib: &Path, module: &str, out_crate: &str) -> Result<Emitted, String> {
+pub fn emit_module(
+    lib: &Path,
+    module: &str,
+    out_crate: &str,
+    here: &str,
+) -> Result<Emitted, String> {
     let md = read_module(lib, module)?;
     // The parameters compiled Lean borrows (`@&`, from the module's IR): a port taking one gets
     // an entry taking it by reference.
@@ -1432,6 +1724,7 @@ pub fn emit_module(lib: &Path, module: &str, out_crate: &str) -> Result<Emitted,
     let mut local: BTreeMap<String, String> = parsers
         .iter()
         .filter(|(_, params, _)| params.iter().all(|(_, ty)| param_type(ty).is_some()))
+        .filter(|(g, _, _)| !by_hand(&calls, &g.name, here))
         .map(|(g, _, _)| (g.name.clone(), rust_fn_name(&g.name, "Lean.Parser")))
         .collect();
     loop {
@@ -1459,7 +1752,7 @@ pub fn emit_module(lib: &Path, module: &str, out_crate: &str) -> Result<Emitted,
     let file = module.replace('.', "/");
     let holder = copyright_holder(&file);
     let mut out = format!(
-        "//! Port of Lean {TAG}'s `src/{file}.lean` (Copyright {holder}, Apache\n//! 2.0): its parsers, generated by `cargo xtask grammar-gen --emit {module}` from their\n//! definitions in {file}.olean (spec 023 FR62), as calls to the ported combinators.\n//! Hand-maintained: rerunning the command rewrites it.\n\n#![forbid(unsafe_code)]\n\nuse lean_obj::{{LString, Nat}};\nuse lean_types::lean::parser::types::Parser;\n#[allow(unused_imports)]\nuse lean_types::prelude::*;\n\nuse slean_lean::core::rt::names::name;\n"
+        "//! Port of Lean {TAG}'s `src/{file}.lean` (Copyright {holder}, Apache\n//! 2.0): its parsers, generated by `cargo xtask grammar-gen --emit {module}` from their\n//! definitions in {file}.olean (spec 023 FR62), as calls to the ported combinators.\n//! Never changed by hand: `cargo xtask grammar-gen --check` makes it again and compares.\n\n#![forbid(unsafe_code)]\n\nuse lean_obj::{{LString, Nat}};\nuse lean_types::lean::parser::types::Parser;\n#[allow(unused_imports)]\nuse lean_types::prelude::*;\n\nuse slean_lean::core::rt::names::name;\n"
     );
     let mut left_out = Vec::new();
     let mut attr_left_out: Vec<String> = Vec::new();
@@ -1749,7 +2042,10 @@ mod tests {
         krate(
             "dep",
             "",
-            "pub mod m {\n    #[lean_obj::lean_export(\"A.dep\")]\n    pub fn f(x: Obj) -> Obj {\n        x\n    }\n}\n\
+            "/// `A.said`: what nothing compiled calls exports nothing.\npub fn said(x: Obj) -> Obj {\n    x\n}\n\
+             /// `A.said` as compiled Lean calls it.\npub fn said_entry(x: &Obj) -> Obj {\n    x.clone()\n}\n\
+             /// `A.dep` in words, whose port is another.\npub fn words() {}\n\
+             pub mod m {\n    #[lean_obj::lean_export(\"A.dep\")]\n    pub fn f(x: Obj) -> Obj {\n        x\n    }\n}\n\
              #[lean_obj::lean_export(\"A.both\")]\npub fn both() {}\n",
         );
         krate(
@@ -1779,6 +2075,14 @@ mod tests {
             !c.contains_key("A.other"),
             "a crate `out` does not depend on"
         );
+        // What nothing compiled calls is found by its documentation, as compiled Lean's own calls it where there's one.
+        assert_eq!(c["A.said"].path, "dep::said_entry");
+        assert_eq!(c["A.said"].borrowed, [true]);
+        // What a module has by hand isn't made a second time in another; a global's reader isn't its port.
+        assert!(by_hand(&c, "A.own", "crate::grammar::term"));
+        assert!(!by_hand(&c, "A.own", "crate"));
+        assert!(!by_hand(&c, "Lean.Parser.maxPrec", "crate::grammar::term"));
+        assert!(!by_hand(&c, "A.nobody_s", "crate::grammar::term"));
         let sleep = &c["IO.sleep"];
         assert_eq!(sleep.path, "lean_types::externs::init::io::sleep");
         assert_eq!(sleep.borrowed, [false, true]);
@@ -1806,6 +2110,57 @@ mod tests {
             types: Vec::new(),
             borrowed: borrowed.to_vec(),
         }
+    }
+
+    /// spec 023 FR62: a generated file with another word in it than the generator's is refused, at its line; another
+    /// layout, a comment and the formatter's last comma are no difference.
+    #[test]
+    fn a_generated_file_changed_by_hand_is_refused() {
+        let made = "/// `A.b`\npub fn f(x: Obj) -> Obj { g(x.clone(), \"a\") }\n";
+        let is = "/// `A.b`\npub fn f(\n    x: Obj,\n) -> Obj {\n    // a note\n    g(x.clone(), \"a\")\n}\n";
+        assert_eq!(differs(is, made), None);
+        let line = |from: &str, to: &str| {
+            let said = differs(&is.replace(from, to), made).unwrap_or_default();
+            said.split(' ').nth(1).unwrap_or("").to_string()
+        };
+        assert_eq!(line("A.b", "A.c"), "1");
+        assert_eq!(line("\"a\"", "\"b\""), "6");
+        assert_eq!(line("g(x.clone(),", "g(x,"), "6");
+        assert_eq!(line("\n}\n", "\n}\npub fn more() {}\n"), "8");
+        assert!(differs("", made).is_some());
+        // ... and made again it says what it takes away.
+        let more = format!("{is}pub mod by_hand {{\n    pub static MINE: u8 = 1;\n}}\n");
+        assert_eq!(gone(&more, made), ["mod by_hand", "static MINE"]);
+        assert!(gone(is, made).is_empty());
+    }
+
+    /// spec 023 FR62: a generated file says in its first lines what makes it, over the end of a line as well. What a
+    /// directory's `mod.rs` says of all its files is no command.
+    #[test]
+    fn a_generated_file_says_what_makes_it() {
+        let file = std::env::temp_dir().join(format!("grammar-command-{}.rs", std::process::id()));
+        let of = |text: &str| {
+            std::fs::write(&file, text).unwrap();
+            command_of(file.clone()).map(|(_, of, module)| (of, module))
+        };
+        let head = "//! Its formatters, generated by `cargo xtask grammar-gen --emit-pp\n//! Lean.Parser.Term` from\n";
+        assert_eq!(
+            of(head),
+            Some((Of::Printers, "Lean.Parser.Term".to_string()))
+        );
+        assert_eq!(
+            of("//! Each generated by `cargo xtask grammar-gen --emit <module>`.\n"),
+            None
+        );
+        assert_eq!(
+            of("fn f() {}\n// generated by `cargo xtask grammar-gen --emit A`\n"),
+            None
+        );
+        let _ = std::fs::remove_file(&file);
+        assert_eq!(
+            module_of_file(Path::new("ports/slean-lean/src/grammar/term.rs")),
+            "crate::grammar::term"
+        );
     }
 
     /// spec 023 FR62: a grammar becomes calls to the ported combinators, borrowed parameters get

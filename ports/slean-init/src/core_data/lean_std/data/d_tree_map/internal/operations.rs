@@ -29,5 +29,7 @@ pub fn impl_insert(
 #[lean_obj::lean_export("Std.DTreeMap.Internal.Impl.filter._redArg")]
 pub fn impl_filter_red_arg(f: Obj, t: Obj) -> Obj {
     let f = Closure::from_obj(f);
-    raw::filter(t, |k, v| f.apply2(k.clone(), v.clone()).unbox() == Some(1))
+    raw::filter(t, |k, v| {
+        f.clone().into_apply2(k.clone(), v.clone()).unbox() == Some(1)
+    })
 }

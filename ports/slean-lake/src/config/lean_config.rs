@@ -10,6 +10,7 @@
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
+use slean_base::names::NameLit;
 
 fn some_enum(v: Option<u8>) -> LOption<Obj> {
     LOption::from_option(v.map(|v| Obj::boxed(usize::from(v))))
@@ -131,8 +132,8 @@ pub fn config_proj(get: Obj, set: Obj, modify: Obj, mk_default: Obj) -> Obj {
 }
 
 /// `ConfigFieldInfo.mk name realName canonical parent`.
-pub fn config_field_info(name: &str, real_name: &str, canonical: bool, parent: bool) -> Obj {
-    let n = |s: &str| crate::util::insts::dotted(s).into_obj();
+pub fn config_field_info(name: NameLit, real_name: NameLit, canonical: bool, parent: bool) -> Obj {
+    let n = |s: NameLit| slean_lean::data::names::of(s).into_obj();
     Obj::new_ctor(0, [n(name), n(real_name)], 2)
         .u8(0, canonical as u8)
         .u8(1, parent as u8)
@@ -140,10 +141,10 @@ pub fn config_field_info(name: &str, real_name: &str, canonical: bool, parent: b
 }
 
 /// The canonical fields (each its own real name, not a parent), in order.
-pub fn canonical_fields(names: &[&str]) -> Vec<Obj> {
+pub fn canonical_fields(names: &[NameLit]) -> Vec<Obj> {
     names
         .iter()
-        .map(|n| config_field_info(n, n, true, false))
+        .map(|n| config_field_info(*n, *n, true, false))
         .collect()
 }
 
@@ -264,25 +265,25 @@ config_proj_fn! {
 }
 
 /// The fields of `LeanConfig`, in declaration order.
-pub const LEAN_CONFIG_FIELDS: [&str; 18] = [
-    "buildType",
-    "leanOptions",
-    "moreLeanArgs",
-    "weakLeanArgs",
-    "moreLeancArgs",
-    "moreServerOptions",
-    "weakLeancArgs",
-    "moreLinkObjs",
-    "moreLinkLibs",
-    "moreLinkArgs",
-    "weakLinkArgs",
-    "backend",
-    "platformIndependent",
-    "precompileImports",
-    "dynlibs",
-    "plugins",
-    "requiresModuleSystem",
-    "allowNonModules",
+pub const LEAN_CONFIG_FIELDS: [NameLit; 18] = [
+    name!("buildType"),
+    name!("leanOptions"),
+    name!("moreLeanArgs"),
+    name!("weakLeanArgs"),
+    name!("moreLeancArgs"),
+    name!("moreServerOptions"),
+    name!("weakLeancArgs"),
+    name!("moreLinkObjs"),
+    name!("moreLinkLibs"),
+    name!("moreLinkArgs"),
+    name!("weakLinkArgs"),
+    name!("backend"),
+    name!("platformIndependent"),
+    name!("precompileImports"),
+    name!("dynlibs"),
+    name!("plugins"),
+    name!("requiresModuleSystem"),
+    name!("allowNonModules"),
 ];
 
 /// `Lake.LeanConfig._fields` and `Lake.LeanConfig.instConfigFields`.
@@ -438,7 +439,7 @@ pub fn proj_set_obj(v: Obj, mut cfg: Obj, i: usize) -> Obj {
 pub fn proj_modify_obj(f: Obj, mut cfg: Obj, i: usize) -> Obj {
     let mut m = cfg.make_mut().expect("a configuration");
     let old = m.take(i);
-    let new = lean_obj::closure::Closure::cast_ref(&f).apply(vec![old]);
+    let new = lean_obj::closure::Closure::from_obj(f).into_apply(vec![old]);
     m.set(i, new);
     drop(m);
     cfg
@@ -459,7 +460,7 @@ pub fn proj_set_u8(v: u8, mut cfg: Obj, off: usize) -> Obj {
 /// boxed).
 pub fn proj_modify_u8(f: Obj, cfg: Obj, off: usize) -> Obj {
     let old = proj_get_u8(&cfg, off);
-    let new = lean_obj::closure::Closure::cast_ref(&f).apply(vec![Obj::boxed(old as usize)]);
+    let new = lean_obj::closure::Closure::from_obj(f).into_apply(vec![Obj::boxed(old as usize)]);
     proj_set_u8(new.unbox().expect("a boxed byte") as u8, cfg, off)
 }
 

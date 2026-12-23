@@ -14,24 +14,24 @@ use lean_types::lean::level::Level;
 use lean_types::lean::meta::basic::ContextApi;
 use lean_types::lean::metavar_context::MetavarKind;
 
-crate::meta_match_name! {
-    MK_NO_CONFUSION = "Meta.mkNoConfusion",
-    EQ = "Eq",
-    NAT = "Nat",
-    DITE = "dite",
-    NAT_DEC_EQ = "Nat.decEq",
-    NOT = "Not",
-    EQ_PROP_INTRO = "Eq.propIntro",
-    NO_CONFUSION_ENUM = "noConfusionEnum",
-    NO_CONFUSION_TYPE_ENUM = "noConfusionTypeEnum",
-    H = "h",
-    P = "P",
-    K = "k",
-    X = "x",
-    Y = "y",
-    V = "v",
-    PP = "p",
-    EQN = "eq",
+names! {
+    MK_NO_CONFUSION = "Meta.mkNoConfusion";
+    EQ = "Eq";
+    NAT = "Nat";
+    DITE = "dite";
+    NAT_DEC_EQ = "Nat.decEq";
+    NOT = "Not";
+    EQ_PROP_INTRO = "Eq.propIntro";
+    NO_CONFUSION_ENUM = "noConfusionEnum";
+    NO_CONFUSION_TYPE_ENUM = "noConfusionTypeEnum";
+    H = "h";
+    P = "P";
+    K = "k";
+    X = "x";
+    pub(crate) Y = "y";
+    pub(crate) V = "v";
+    pub(crate) PP = "p";
+    EQN = "eq";
 }
 
 fn levels(lps: &List<Name>) -> Vec<Level> {
@@ -219,10 +219,9 @@ fn cons_level(v: Level, us: &[Level]) -> List<Level> {
 
 /// `mkNoConfusionType indName`: declares `indName.noConfusionType`.
 pub fn mk_no_confusion_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let decl_name = mk_no_confusion_type_name(ind_name);
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
-    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
             "Lean.mkNoConfusionType",
@@ -510,11 +509,10 @@ pub fn mk_eq_nd_rec_telescope(
 
 /// `mkNoConfusionCoreImp indName`: declares `indName.noConfusion`.
 pub fn mk_no_confusion_core_imp(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let decl_name = Name::str(ind_name.clone(), LString::new("noConfusion"));
     let no_confusion_type_name = mk_no_confusion_type_name(ind_name);
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
-    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
             "Lean.mkNoConfusionCoreImp",
@@ -654,9 +652,8 @@ fn whnf_forall(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
 
 /// `mkNoConfusionCtors declName`: the per-constructor `ctor.noConfusion` lemmas.
 pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
-    let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: ind_val } = c.view() else {
         return Ok(());
     };
     if !super::cases_on::is_large_eliminating(m, decl_name)? {
@@ -791,9 +788,8 @@ pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
 
 /// `mkNoConfusionCore declName`.
 pub fn mk_no_confusion_core(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
-    let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: ind_val } = c.view() else {
         return Ok(());
     };
     if !super::cases_on::is_large_eliminating(m, decl_name)? {
@@ -812,9 +808,8 @@ pub fn mk_no_confusion_core(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
 
 /// `isEnumType declName` (`Lean/MonadEnv.lean`) at `MetaM`.
 pub fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
-    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return Ok(false);
     };
     let ty = info.to_constant_val().r#type().clone();
@@ -828,7 +823,7 @@ pub fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
     {
         for ctor_name in vec_of(info.ctors()) {
             let c = crate::core::rt::monad_env::get_const_info(m, (&ctor_name).clone())?;
-            let ConstantInfoOwned::Ctor(cinfo) = c.view_owned() else {
+            let ConstantInfoView::CtorInfo { val: cinfo } = c.view() else {
                 return Ok(false);
             };
             if small(cinfo.num_fields()) != 0 {
@@ -843,9 +838,8 @@ pub fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
 
 /// `mkNoConfusionEnum.mkNoConfusionType enumName`.
 fn mk_no_confusion_enum_type(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (enum_name).clone())?;
-    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
             "Lean.mkNoConfusionEnum.mkNoConfusionType",
@@ -899,9 +893,8 @@ fn mk_no_confusion_enum_type(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
 
 /// `mkNoConfusionEnum.mkNoConfusion enumName`.
 fn mk_no_confusion_enum_no_confusion(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (enum_name).clone())?;
-    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
             "Lean.mkNoConfusionEnum.mkNoConfusion",
@@ -1125,9 +1118,9 @@ pub mod private_entries {
     use super::*;
     use lean_obj::{LArray, Obj, Value};
 
-    fn call(m: &mut MetaM<'_>, k: &Obj, args: Vec<Obj>) -> R<Obj> {
-        lean_obj::closure::Closure::cast_ref(k)
-            .call(m, args)
+    fn call(m: &mut MetaM<'_>, k: Obj, args: Vec<Obj>) -> R<Obj> {
+        lean_obj::closure::Closure::from_obj(k)
+            .into_call(m, args)
             .map_err(Value::from_obj)
     }
     fn arr(xs: Vec<Expr>) -> Obj {
@@ -1152,8 +1145,8 @@ pub mod private_entries {
             &p,
             &e1,
             &e2,
-            |m, h| call(m, &then_, vec![h.into_obj()]).map(Expr::from_obj),
-            |m, h| call(m, &else_, vec![h.into_obj()]).map(Expr::from_obj),
+            |m, h| call(m, then_, vec![h.into_obj()]).map(Expr::from_obj),
+            |m, h| call(m, else_, vec![h.into_obj()]).map(Expr::from_obj),
         )
     }
     /// `withEqTelescope xs ys k`.
@@ -1166,7 +1159,7 @@ pub mod private_entries {
         k: Obj,
     ) -> R<Obj> {
         super::with_eq_telescope(m, &vec_e(&xs), &vec_e(&ys), move |m, eqs| {
-            call(m, &k, vec![arr(eqs)])
+            call(m, k, vec![arr(eqs)])
         })
     }
     /// `withEqTelescope.go xs k xs' ys' eqs`.
@@ -1186,7 +1179,7 @@ pub mod private_entries {
             &a,
             &b,
             vec_e(&eqs),
-            Box::new(move |m, eqs| call(m, &k, vec![arr(eqs)])),
+            Box::new(move |m, eqs| call(m, k, vec![arr(eqs)])),
         )
     }
     /// `withNeededEqTelescope xs ys k`.
@@ -1199,7 +1192,7 @@ pub mod private_entries {
         k: Obj,
     ) -> R<Obj> {
         super::with_needed_eq_telescope(m, &vec_e(&xs), &vec_e(&ys), move |m, vs, eqs| {
-            call(m, &k, vec![arr(vs), arr(eqs)])
+            call(m, k, vec![arr(vs), arr(eqs)])
         })
     }
     /// `withNeededEqTelescope.go xs k xs' ys' vs eqs`.
@@ -1221,7 +1214,7 @@ pub mod private_entries {
             &b,
             vec_e(&vs),
             vec_e(&eqs),
-            Box::new(move |m, vs, eqs| call(m, &k, vec![arr(vs), arr(eqs)])),
+            Box::new(move |m, vs, eqs| call(m, k, vec![arr(vs), arr(eqs)])),
         )
     }
     /// `mkNoConfusionEnum.mkNoConfusionType enumName`.

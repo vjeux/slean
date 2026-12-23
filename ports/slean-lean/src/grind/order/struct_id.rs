@@ -15,7 +15,6 @@ use crate::grind::order_insts::{
     mk_is_linear_preorder_inst_q, mk_is_partial_order_inst_q, mk_is_preorder_inst_q,
     mk_lawful_order_lt_inst_q,
 };
-use crate::name;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
@@ -32,12 +31,12 @@ use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
-name! {
-    LE = "LE",
-    LT = "LT",
-    LE_LE = "LE.le",
-    LT_LT = "LT.lt",
-    ORDERED_RING = "Lean.Grind.OrderedRing",
+names! {
+    LE = "LE";
+    LT = "LT";
+    LE_LE = "LE.le";
+    LT_LT = "LT.lt";
+    ORDERED_RING = "Lean.Grind.OrderedRing";
 }
 
 /// `mkConst n [u]`.

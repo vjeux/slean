@@ -1,6 +1,6 @@
--- Regression test for spec 027 FR28:
--- Stage 4c `arena_elab` must run `processPostponed` (`universeConstraintsCheckpoint`) when a
--- lowered `fun`/`paren`/etc. tree contains an application/lval/forall subterm, matching Lean's
+-- Regression test for spec 023 FR114:
+-- `processPostponed` runs (`universeConstraintsCheckpoint`) when a
+-- `fun`, a parenthesized term and the like contain an application, an access or a `∀`: Lean's
 -- `elabApp`/`elabPipeProj`/`elabBinders`. Otherwise postponed universe constraints such as
 -- `?u + 1 =?= max 1 (u + 1)` remain unsolved after `elabTerm(..., mayPostpone := true)` inside
 -- `simpa` (`Mathlib.Data.Set.Card.le_encard_iff_exists_fin_injective`).

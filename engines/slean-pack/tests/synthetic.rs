@@ -5,7 +5,6 @@ use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
 use slean_pack::adapter;
 use slean_pack::raw::Pack;
 use std::path::PathBuf;
-use std::sync::Arc;
 
 #[derive(Default)]
 struct Graph(Vec<GNode>);
@@ -93,7 +92,7 @@ fn an_expression_lean_could_not_make_stays_a_value() {
     let root = g.module(bvar);
     let img = g.image(root);
     let pack = adapter::module_pack("M", &img, None, Vec::new()).unwrap();
-    let p = Pack::open(Arc::new(pack)).unwrap();
+    let p = Pack::of_bytes(pack).unwrap();
     let back = adapter::module_files(&p).unwrap();
     let want = slean_olean::writer::recompact_with(&img, true).unwrap();
     assert_eq!(back.len(), 1);

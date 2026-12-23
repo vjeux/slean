@@ -14,6 +14,8 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{CoreM, MetaM, TermM};
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, OptionApi};
+use slean_rt::containers::name::fvar_cmp;
+use slean_rt::containers::name::mvar_cmp;
 
 type Result<T> = core::result::Result<T, Exception>;
 
@@ -114,8 +116,8 @@ pub fn with_pattern_elab_config(m: &mut TermM<'_>, x: Obj) -> Result<Obj> {
         .with_err_to_sorry(false)
         .with_in_pattern(true);
     m.with_ctx(&ctx, |m| {
-        Closure::cast_ref(&x)
-            .call(m, Vec::new())
+        Closure::from_obj(x)
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     })
 }
@@ -604,7 +606,7 @@ pub fn with_pattern_vars_loop(
     let idx = i.to_u64().map(|v| v as usize).unwrap_or(usize::MAX);
     let Some(p) = p_vars.get(idx).cloned() else {
         return Closure::from_obj(k)
-            .call(m, vec![decls.into_obj()])
+            .into_call(m, vec![decls.into_obj()])
             .map_err(Exception::from_obj);
     };
     let ty = crate::meta::meta_basic::exports::mk_fresh_type_mvar(
@@ -837,20 +839,6 @@ fn is_mvar(e: &Expr) -> bool {
     matches!(e.view(), ExprView::Mvar { .. })
 }
 
-fn fvar_id_cmp(
-    a: &lean_types::lean::expr::FVarId,
-    b: &lean_types::lean::expr::FVarId,
-) -> core::cmp::Ordering {
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
-}
-
-fn mvar_id_cmp(
-    a: &lean_types::lean::expr::MVarId,
-    b: &lean_types::lean::expr::MVarId,
-) -> core::cmp::Ordering {
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
-}
-
 fn fvar_id_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId) -> bool {
     name_beq(a.name(), b.name())
 }
@@ -888,7 +876,7 @@ pub fn with_mvar(
 ) -> Result<Obj> {
     with_mvar_core(m, mvar_id, |m| {
         Closure::from_obj(x)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     })
 }
@@ -1351,12 +1339,9 @@ pub fn visit(m: &mut TopSortM<'_>, pattern_vars: &LArray<Expr>, e: Expr) -> Resu
             if !is_mvar(&v) {
                 visit(m, pattern_vars, v)
             } else if pattern_vars.iter().any(|x| expr_eqv(x, &e)) {
-                if !m.with_state(|s| s.visited_m_vars().contains(mvar_id_cmp, &mvar_id)) {
+                if !m.with_state(|s| s.visited_m_vars().contains(mvar_cmp, &mvar_id)) {
                     m.state().update(|s| {
-                        let vs = s
-                            .visited_m_vars()
-                            .clone()
-                            .insert(mvar_id_cmp, mvar_id.clone());
+                        let vs = s.visited_m_vars().clone().insert(mvar_cmp, mvar_id.clone());
                         s.with_visited_m_vars(vs)
                     });
                     use lean_types::lean::metavar_context::MetavarDeclApi;
@@ -1375,12 +1360,9 @@ pub fn visit(m: &mut TopSortM<'_>, pattern_vars: &LArray<Expr>, e: Expr) -> Resu
         ExprView::Fvar { fvar_id } => {
             let fvar_id = fvar_id.clone();
             if pattern_vars.iter().any(|x| expr_eqv(x, &e)) {
-                if !m.with_state(|s| s.visited_f_vars().contains(fvar_id_cmp, &fvar_id)) {
+                if !m.with_state(|s| s.visited_f_vars().contains(fvar_cmp, &fvar_id)) {
                     m.state().update(|s| {
-                        let vs = s
-                            .visited_f_vars()
-                            .clone()
-                            .insert(fvar_id_cmp, fvar_id.clone());
+                        let vs = s.visited_f_vars().clone().insert(fvar_cmp, fvar_id.clone());
                         s.with_visited_f_vars(vs)
                     });
                     let ty = crate::meta::meta_basic::exports::fvar_id_get_type(
@@ -1492,7 +1474,7 @@ pub fn main(
                     pats.push(to_pattern(m.inner_mut(), p.clone())?);
                 }
                 Closure::from_obj(k.clone())
-                    .call(
+                    .into_call(
                         m,
                         vec![
                             LArray::from_vec(local_decls).into_obj(),
@@ -1581,7 +1563,7 @@ pub fn unpack_go(
         pattern_vars,
         &mut |m, pattern_vars, patterns, match_type| {
             Closure::from_obj(k.clone())
-                .call(
+                .into_call(
                     m,
                     vec![
                         pattern_vars.into_obj(),
@@ -1676,7 +1658,7 @@ pub fn with_to_clear(
 ) -> Result<Obj> {
     let run_k = |m: &mut TermM<'_>| {
         Closure::from_obj(k.clone())
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     };
     if to_clear.is_empty() {
@@ -1767,7 +1749,7 @@ pub fn with_eqs_go(
     let (p, rest) = match ps.view() {
         ListView::Nil => {
             return Closure::from_obj(k)
-                .call(m, vec![eqs.into_obj()])
+                .into_call(m, vec![eqs.into_obj()])
                 .map_err(Exception::from_obj);
         }
         ListView::Cons { head, tail } => (head.clone(), tail.clone()),
@@ -1775,7 +1757,7 @@ pub fn with_eqs_go(
     let idx = nat_usize_m(&i);
     let Some(discr) = discrs.get(idx).cloned() else {
         return Closure::from_obj(k)
-            .call(m, vec![eqs.into_obj()])
+            .into_call(m, vec![eqs.into_obj()])
             .map_err(Exception::from_obj);
     };
     let next = Nat::from_u64(idx as u64 + 1);
@@ -2360,7 +2342,7 @@ pub fn elab_match_aux(
             matcher_result.clone(),
         )?;
         Closure::from_obj(matcher_result.add_matcher().clone())
-            .call(m.inner_mut(), Vec::new())
+            .into_call(m.inner_mut(), Vec::new())
             .map_err(Exception::from_obj)?;
         let (ctx, xs, body) = telescope_ctx(m.inner_mut(), |mm, k| {
             crate::meta::scoped::exports::forall_bounded_telescope_imp(
@@ -2988,7 +2970,7 @@ pub fn with_elaborated_lhs(
                 LList::from_vec(local_decls.iter().cloned().collect()),
                 LList::from_vec(patterns.iter().cloned().collect()),
             );
-            Closure::from_obj(k.clone()).call(m, vec![alt_lhs.into_obj(), match_type])
+            Closure::from_obj(k.clone()).into_call(m, vec![alt_lhs.into_obj(), match_type])
         },
     );
     let r = with_dep_elim_patterns(m, pattern_var_decls, patterns, match_type, kk.into_obj())?;
@@ -4636,7 +4618,7 @@ fn with_existing_local_decls_t(
         .with_existing_local_decls(&ds, |mm| Ok(mm.ctx().clone()))?;
     tem::with_meta_ctx(m, &ctx, |m| {
         lean_obj::closure::Closure::from_obj(k)
-            .call(m, vec![])
+            .into_call(m, vec![])
             .map_err(Exception::from_obj)
     })
 }

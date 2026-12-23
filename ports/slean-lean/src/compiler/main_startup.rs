@@ -11,7 +11,7 @@ use lean_types::lean::compiler::lcnf::main::{
     PostponedCompileDecls, PostponedCompileDeclsApi as _,
 };
 
-crate::static_name! {
+names! {
     POSTPONED_COMPILE_DECLS_EXT = "Lean.Compiler.LCNF.postponedCompileDeclsExt";
 }
 

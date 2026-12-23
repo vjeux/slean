@@ -11,7 +11,6 @@
 //! `targetDeclMap` (a `NameMap` under `Name.quickCmp`) field 16. A name map's tree is a leaf
 //! (`box 1`) or an inner node `[size, key, value, left, right]`.
 
-use crate::build::key::name_quick_cmp;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::{BoxedApi, OptionApi};
@@ -35,7 +34,7 @@ fn simple(s: &str) -> Name {
 pub(crate) fn name_map_get<'a>(mut t: &'a Obj, k: &Name) -> Option<&'a Obj> {
     loop {
         let c = t.ctor()?;
-        match name_quick_cmp(k, name(c.field(1))) {
+        match slean_rt::containers::name::quick_cmp(k, name(c.field(1))) {
             Ordering::Less => t = c.field(3),
             Ordering::Greater => t = c.field(4),
             Ordering::Equal => return Some(c.field(2)),
@@ -904,7 +903,8 @@ pub mod lean_exe_config_lams {
     pub fn native_facets_get(cfg: Obj, should_export: u8) -> Obj {
         let f = crate::config::lean_config::proj_get_obj(&cfg, 6);
         drop(cfg);
-        lean_obj::closure::Closure::cast_ref(&f).apply(vec![Obj::boxed(usize::from(should_export))])
+        lean_obj::closure::Closure::from_obj(f)
+            .into_apply(vec![Obj::boxed(usize::from(should_export))])
     }
 
     /// `nativeFacets`'s default (`_proj._redArg._lam_3`), eta-expanded:
@@ -1288,7 +1288,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lake_leanexeconfig_instconfiginfo_closed_14 "Lake.LeanExeConfig.instConfigInfo._closed_14" = {
         let x_1 = boxed(1);
         let v308_x_1 = c_l_lake_leanexeconfig_instconfiginfo_closed_0();
-        let x_2 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v308_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize };
+        let x_2 = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v308_x_1).low_u64() as usize;
         let x_3 = 0usize;
         let x_4 = c_l_lake_leanexeconfig_fields();
         let x_5 = obj(p_l_lake_leanexeconfig_instconfiginfo_lam_0_0());

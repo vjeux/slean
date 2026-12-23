@@ -12,28 +12,18 @@
 //! the decoder memoizes by address: each object is decoded once per [`Decoder`].
 
 use crate::error::{Result, corrupt};
-use crate::image::{Image, Int, Nat, Ptr, TAG_STRING, check_child};
-use rustc_hash::FxHashMap;
+use crate::image::{Image, Ptr, TAG_STRING, check_child};
+use slean_base::hash::table::FxHashMap;
+use slean_base::number::{Integer, Natural};
+use slean_term::BinderInfo;
+use slean_term::decl::{
+    self, AxiomVal, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal,
+    OpaqueVal, QuotKind, QuotVal, RecursorRule, RecursorVal, ReducibilityHints, TheoremVal,
+};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum BinderInfo {
-    Default = 0,
-    Implicit = 1,
-    StrictImplicit = 2,
-    InstImplicit = 3,
-}
-
-impl BinderInfo {
-    pub fn from_u8(b: u8) -> Option<BinderInfo> {
-        Some(match b {
-            0 => BinderInfo::Default,
-            1 => BinderInfo::Implicit,
-            2 => BinderInfo::StrictImplicit,
-            3 => BinderInfo::InstImplicit,
-            _ => return None,
-        })
-    }
-}
+/// `Lean.ConstantInfo` as a file has it: its counts are numbers of any size there, of which one past 64 bits is a
+/// decoding error, not a silent truncation.
+pub type ConstantInfo<N, E> = decl::ConstantInfo<N, E, u64>;
 
 /// `Lean.DataValue`, with names as the sink's ids.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -41,8 +31,8 @@ pub enum DataValue<N> {
     Str(String),
     Bool(bool),
     Name(N),
-    Nat(Nat),
-    Int(Int),
+    Nat(Natural),
+    Int(Integer),
     Syntax(Box<Syntax<N>>),
 }
 
@@ -110,7 +100,7 @@ pub trait TermSink {
 
     fn name_anon(&mut self) -> Self::Name;
     fn name_str(&mut self, pre: Self::Name, s: &str) -> Self::Name;
-    fn name_num(&mut self, pre: Self::Name, n: u64) -> Self::Name;
+    fn name_num(&mut self, pre: Self::Name, n: &Natural) -> Self::Name;
 
     fn level_zero(&mut self) -> Self::Level;
     fn level_succ(&mut self, l: Self::Level) -> Self::Level;
@@ -148,7 +138,7 @@ pub trait TermSink {
         body: Self::Expr,
         non_dep: bool,
     ) -> Self::Expr;
-    fn expr_lit_nat(&mut self, n: &Nat) -> Self::Expr;
+    fn expr_lit_nat(&mut self, n: &Natural) -> Self::Expr;
     fn expr_lit_str(&mut self, s: &str) -> Self::Expr;
     fn expr_mdata(&mut self, m: Self::MData, e: Self::Expr) -> Self::Expr;
     fn expr_proj(&mut self, struct_name: Self::Name, idx: u32, e: Self::Expr) -> Self::Expr;
@@ -186,159 +176,6 @@ pub mod tag {
     pub const INDUCT: u8 = 5;
     pub const CTOR: u8 = 6;
     pub const REC: u8 = 7;
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ReducibilityHints {
-    Opaque,
-    Abbrev,
-    Regular(u32),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum DefinitionSafety {
-    Unsafe = 0,
-    Safe = 1,
-    Partial = 2,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum QuotKind {
-    Type = 0,
-    Ctor = 1,
-    Lift = 2,
-    Ind = 3,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct ConstantVal<N, E> {
-    pub name: N,
-    pub level_params: Vec<N>,
-    pub ty: E,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct RecursorRule<N, E> {
-    pub ctor: N,
-    pub nfields: u64,
-    pub rhs: E,
-}
-
-/// `Lean.ConstantInfo`. `Nat` fields that never exceed 64 bits in practice are `u64`; a
-/// larger value is a decoding error, not a silent truncation.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum ConstantInfo<N, E> {
-    Axiom {
-        cv: ConstantVal<N, E>,
-        is_unsafe: bool,
-    },
-    Defn {
-        cv: ConstantVal<N, E>,
-        value: E,
-        hints: ReducibilityHints,
-        safety: DefinitionSafety,
-        all: Vec<N>,
-    },
-    Thm {
-        cv: ConstantVal<N, E>,
-        value: E,
-        all: Vec<N>,
-    },
-    Opaque {
-        cv: ConstantVal<N, E>,
-        value: E,
-        is_unsafe: bool,
-        all: Vec<N>,
-    },
-    Quot {
-        cv: ConstantVal<N, E>,
-        kind: QuotKind,
-    },
-    Induct {
-        cv: ConstantVal<N, E>,
-        num_params: u64,
-        num_indices: u64,
-        all: Vec<N>,
-        ctors: Vec<N>,
-        num_nested: u64,
-        is_rec: bool,
-        is_unsafe: bool,
-        is_reflexive: bool,
-    },
-    Ctor {
-        cv: ConstantVal<N, E>,
-        induct: N,
-        cidx: u64,
-        num_params: u64,
-        num_fields: u64,
-        is_unsafe: bool,
-    },
-    Rec {
-        cv: ConstantVal<N, E>,
-        all: Vec<N>,
-        num_params: u64,
-        num_indices: u64,
-        num_motives: u64,
-        num_minors: u64,
-        rules: Vec<RecursorRule<N, E>>,
-        k: bool,
-        is_unsafe: bool,
-    },
-}
-
-impl<N, E> ConstantInfo<N, E> {
-    pub fn cv(&self) -> &ConstantVal<N, E> {
-        match self {
-            ConstantInfo::Axiom { cv, .. }
-            | ConstantInfo::Defn { cv, .. }
-            | ConstantInfo::Thm { cv, .. }
-            | ConstantInfo::Opaque { cv, .. }
-            | ConstantInfo::Quot { cv, .. }
-            | ConstantInfo::Induct { cv, .. }
-            | ConstantInfo::Ctor { cv, .. }
-            | ConstantInfo::Rec { cv, .. } => cv,
-        }
-    }
-
-    pub fn name(&self) -> &N {
-        &self.cv().name
-    }
-
-    pub fn kind_str(&self) -> &'static str {
-        match self {
-            ConstantInfo::Axiom { .. } => "axiom",
-            ConstantInfo::Defn { .. } => "def",
-            ConstantInfo::Thm { .. } => "theorem",
-            ConstantInfo::Opaque { .. } => "opaque",
-            ConstantInfo::Quot { .. } => "quot",
-            ConstantInfo::Induct { .. } => "inductive",
-            ConstantInfo::Ctor { .. } => "constructor",
-            ConstantInfo::Rec { .. } => "recursor",
-        }
-    }
-
-    /// The value of a definition, theorem or opaque.
-    pub fn value(&self) -> Option<&E> {
-        match self {
-            ConstantInfo::Defn { value, .. }
-            | ConstantInfo::Thm { value, .. }
-            | ConstantInfo::Opaque { value, .. } => Some(value),
-            _ => None,
-        }
-    }
-
-    /// Lean's `ConstantInfo.isUnsafe`.
-    pub fn is_unsafe(&self) -> bool {
-        match self {
-            ConstantInfo::Axiom { is_unsafe, .. }
-            | ConstantInfo::Opaque { is_unsafe, .. }
-            | ConstantInfo::Induct { is_unsafe, .. }
-            | ConstantInfo::Ctor { is_unsafe, .. }
-            | ConstantInfo::Rec { is_unsafe, .. } => *is_unsafe,
-            ConstantInfo::Defn { safety, .. } => *safety == DefinitionSafety::Unsafe,
-            ConstantInfo::Thm { .. } | ConstantInfo::Quot { .. } => false,
-        }
-    }
 }
 
 /// A decoded `ConstantInfo` and, when its theorem value was left undecoded, that value's pointer
@@ -417,8 +254,8 @@ impl<'a, S: TermSink> Decoder<'a, S> {
                 let s = self.img.str(comp)?;
                 self.sink.name_str(cur, s)
             } else {
-                let n = self.img.small_nat(comp)?;
-                self.sink.name_num(cur, n)
+                let n = self.img.nat(comp)?;
+                self.sink.name_num(cur, &n)
             };
             self.names.insert(q.0, cur);
         }
@@ -557,7 +394,7 @@ impl<'a, S: TermSink> Decoder<'a, S> {
     pub fn const_refs(
         &mut self,
         p: Ptr,
-        visited: &mut rustc_hash::FxHashSet<u64>,
+        visited: &mut slean_base::hash::table::FxHashSet<u64>,
         out: &mut Vec<S::Name>,
     ) -> Result<()> {
         let mut todo = vec![p];
@@ -925,10 +762,10 @@ impl<'a, S: TermSink> Decoder<'a, S> {
         let c = match ci.tag() {
             tag::AXIOM => {
                 expect(1)?;
-                ConstantInfo::Axiom {
-                    cv: self.constant_val(v.field(0)?)?,
+                ConstantInfo::Axiom(AxiomVal {
+                    cval: self.constant_val(v.field(0)?)?,
                     is_unsafe: v.scalar_bool(0)?,
-                }
+                })
             }
             tag::DEFN => {
                 expect(4)?;
@@ -945,19 +782,16 @@ impl<'a, S: TermSink> Decoder<'a, S> {
                         ReducibilityHints::Regular(h.scalar_u32(0)?)
                     }
                 };
-                let safety = match v.scalar_u8(0)? {
-                    0 => DefinitionSafety::Unsafe,
-                    1 => DefinitionSafety::Safe,
-                    2 => DefinitionSafety::Partial,
-                    s => return Err(corrupt(format!("DefinitionSafety {s} at {vp:?}"))),
-                };
-                ConstantInfo::Defn {
-                    cv: self.constant_val(v.field(0)?)?,
+                let safety = v.scalar_u8(0)?;
+                let safety = DefinitionSafety::from_u8(safety)
+                    .ok_or_else(|| corrupt(format!("DefinitionSafety {safety} at {vp:?}")))?;
+                ConstantInfo::Defn(DefinitionVal {
+                    cval: self.constant_val(v.field(0)?)?,
                     value: self.expr(v.field(1)?)?,
                     hints,
                     safety,
                     all: self.names_list(v.field(3)?)?,
-                }
+                })
             }
             tag::THM => {
                 expect(3)?;
@@ -968,39 +802,35 @@ impl<'a, S: TermSink> Decoder<'a, S> {
                     proof = Some(v.field(1)?);
                     cv.ty
                 };
-                ConstantInfo::Thm {
-                    cv,
+                ConstantInfo::Thm(TheoremVal {
+                    cval: cv,
                     value,
                     all: self.names_list(v.field(2)?)?,
-                }
+                })
             }
             tag::OPAQUE => {
                 expect(3)?;
-                ConstantInfo::Opaque {
-                    cv: self.constant_val(v.field(0)?)?,
+                ConstantInfo::Opaque(OpaqueVal {
+                    cval: self.constant_val(v.field(0)?)?,
                     value: self.expr(v.field(1)?)?,
                     is_unsafe: v.scalar_bool(0)?,
                     all: self.names_list(v.field(2)?)?,
-                }
+                })
             }
             tag::QUOT => {
                 expect(1)?;
-                let kind = match v.scalar_u8(0)? {
-                    0 => QuotKind::Type,
-                    1 => QuotKind::Ctor,
-                    2 => QuotKind::Lift,
-                    3 => QuotKind::Ind,
-                    k => return Err(corrupt(format!("QuotKind {k} at {vp:?}"))),
-                };
-                ConstantInfo::Quot {
-                    cv: self.constant_val(v.field(0)?)?,
+                let kind = v.scalar_u8(0)?;
+                let kind = QuotKind::from_u8(kind)
+                    .ok_or_else(|| corrupt(format!("QuotKind {kind} at {vp:?}")))?;
+                ConstantInfo::Quot(QuotVal {
+                    cval: self.constant_val(v.field(0)?)?,
                     kind,
-                }
+                })
             }
             tag::INDUCT => {
                 expect(6)?;
-                ConstantInfo::Induct {
-                    cv: self.constant_val(v.field(0)?)?,
+                ConstantInfo::Induct(InductiveVal {
+                    cval: self.constant_val(v.field(0)?)?,
                     num_params: self.small_nat_field(&v, 1)?,
                     num_indices: self.small_nat_field(&v, 2)?,
                     all: self.names_list(v.field(3)?)?,
@@ -1009,18 +839,18 @@ impl<'a, S: TermSink> Decoder<'a, S> {
                     is_rec: v.scalar_bool(0)?,
                     is_unsafe: v.scalar_bool(1)?,
                     is_reflexive: v.scalar_bool(2)?,
-                }
+                })
             }
             tag::CTOR => {
                 expect(5)?;
-                ConstantInfo::Ctor {
-                    cv: self.constant_val(v.field(0)?)?,
+                ConstantInfo::Ctor(ConstructorVal {
+                    cval: self.constant_val(v.field(0)?)?,
                     induct: self.name(v.field(1)?)?,
                     cidx: self.small_nat_field(&v, 2)?,
                     num_params: self.small_nat_field(&v, 3)?,
                     num_fields: self.small_nat_field(&v, 4)?,
                     is_unsafe: v.scalar_bool(0)?,
-                }
+                })
             }
             tag::REC => {
                 expect(7)?;
@@ -1036,8 +866,8 @@ impl<'a, S: TermSink> Decoder<'a, S> {
                         rhs: self.expr(ro.field(2)?)?,
                     });
                 }
-                ConstantInfo::Rec {
-                    cv: self.constant_val(v.field(0)?)?,
+                ConstantInfo::Rec(RecursorVal {
+                    cval: self.constant_val(v.field(0)?)?,
                     all: self.names_list(v.field(1)?)?,
                     num_params: self.small_nat_field(&v, 2)?,
                     num_indices: self.small_nat_field(&v, 3)?,
@@ -1046,7 +876,7 @@ impl<'a, S: TermSink> Decoder<'a, S> {
                     rules,
                     k: v.scalar_bool(0)?,
                     is_unsafe: v.scalar_bool(1)?,
-                }
+                })
             }
             t => return Err(corrupt(format!("ConstantInfo tag {t} at {p:?}"))),
         };

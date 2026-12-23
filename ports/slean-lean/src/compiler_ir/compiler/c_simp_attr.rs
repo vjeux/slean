@@ -217,8 +217,8 @@ pub fn init_fn() -> Result<(), lean_types::init::system::io_error::Error> {
     let shared = |n: Name| lean_obj::Shared::new(n).into_inner();
     let attr = shared(crate::core::rt::names::name(&["csimp"]));
     let r#ref = shared(crate::data::data::options::private_name(
-        "Lean.Compiler.CSimpAttr",
-        "Lean.Compiler.CSimp.initFn",
+        name!("Lean.Compiler.CSimpAttr"),
+        name!("Lean.Compiler.CSimp.initFn"),
     ));
     let core = AttributeImplCore::mk(
         r#ref,

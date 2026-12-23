@@ -11,7 +11,6 @@
 // v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
 use crate::grind::handles::{Res, config, meta};
 use crate::m;
-use crate::name;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::List;
@@ -28,13 +27,13 @@ use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use slean_rt::containers::key::KeyOps;
 
-name! {
-    MAIN_MARK = "__grind_main_arg",
-    OTHER_MARK = "__grind_other_arg",
-    EQ = "Eq",
-    HEQ = "HEq",
-    CLS_DEBUG_MBTC = "grind.debug.mbtc",
-    CLS_MBTC = "grind.mbtc",
+names! {
+    MAIN_MARK = "__grind_main_arg";
+    OTHER_MARK = "__grind_other_arg";
+    EQ = "Eq";
+    HEQ = "HEq";
+    CLS_DEBUG_MBTC = "grind.debug.mbtc";
+    CLS_MBTC = "grind.mbtc";
 }
 
 /// The solver callbacks of `MBTC.Context`.
@@ -47,24 +46,32 @@ pub trait MbtcCtx {
 /// A Lean `MBTC.Context`: its closures called in `GoalM`.
 struct LeanCtx(MbtcContext);
 
-fn call_bool(g: &mut GoalM<'_>, f: &Obj, args: Vec<Obj>) -> Res<bool> {
-    let r = Closure::cast_ref(f)
-        .call(g, args)
+fn call_bool(g: &mut GoalM<'_>, f: Obj, args: Vec<Obj>) -> Res<bool> {
+    let r = Closure::from_obj(f)
+        .into_call(g, args)
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     Ok(lean_types::Boxed::<bool>::cast_ref(&r).get())
 }
 
 impl MbtcCtx for LeanCtx {
     fn is_interpreted(&self, g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
-        call_bool(g, self.0.is_interpreted(), vec![e.clone().into_obj()])
+        call_bool(
+            g,
+            self.0.is_interpreted().clone(),
+            vec![e.clone().into_obj()],
+        )
     }
     fn has_theory_var(&self, g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
-        call_bool(g, self.0.has_theory_var(), vec![e.clone().into_obj()])
+        call_bool(
+            g,
+            self.0.has_theory_var().clone(),
+            vec![e.clone().into_obj()],
+        )
     }
     fn eq_assignment(&self, g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<bool> {
         call_bool(
             g,
-            self.0.eq_assignment(),
+            self.0.eq_assignment().clone(),
             vec![a.clone().into_obj(), b.clone().into_obj()],
         )
     }
@@ -98,7 +105,7 @@ fn is_app_of_arity(e: &Expr, n: &Name, k: usize) -> bool {
 fn mk_key(g: &mut GoalM<'_>, e: &Expr, i: usize) -> Res<Expr> {
     use lean_types::lean::meta::basic::FunInfoApi;
     let (f, mut args) = spine(e);
-    let info = crate::meta::fun_info::exports::get_fun_info_ported(
+    let info = crate::meta::fun_info::exports::get_fun_info(
         meta(g),
         f.clone(),
         lean_types::Option::none(),
@@ -161,40 +168,6 @@ fn is_fn_instance(g: &mut GoalM<'_>, f: &Expr) -> bool {
     };
     let env = crate::core::rt::core_m::CoreOps::env(crate::grind::handles::core(g));
     crate::env::reducibility_attrs::is_instance_reducible_core(env, decl_name.clone())
-}
-
-/// `Array.qsort` (`Init/Data/Array/QSort/Basic.lean`): the same comparisons and swaps.
-fn lean_qsort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool) {
-    fn sort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize) {
-        if lo < hi {
-            let mid = (lo + hi) / 2;
-            if lt(&v[mid], &v[lo]) {
-                v.swap(lo, mid);
-            }
-            if lt(&v[hi], &v[lo]) {
-                v.swap(lo, hi);
-            }
-            if lt(&v[mid], &v[hi]) {
-                v.swap(mid, hi);
-            }
-            let mut i = lo;
-            for k in lo..hi {
-                if lt(&v[k], &v[hi]) {
-                    v.swap(i, k);
-                    i += 1;
-                }
-            }
-            v.swap(i, hi);
-            if i < hi {
-                sort(v, lt, lo, i);
-                sort(v, lt, i + 1, hi);
-            }
-        }
-    }
-    if v.len() > 1 {
-        let hi = v.len() - 1;
-        sort(v, lt, 0, hi);
-    }
 }
 
 /// `mbtc ctx`: the model-based theory combination split candidates added (whether any were).
@@ -311,7 +284,7 @@ pub fn mbtc_with(g: &mut GoalM<'_>, ctx: &dyn MbtcCtx) -> Res<bool> {
         )?;
         return Ok(false);
     }
-    lean_qsort(&mut result, &|a: &SplitInfo, b: &SplitInfo| {
+    slean_base::sort::qsort(&mut result, |a: &SplitInfo, b: &SplitInfo| {
         crate::grind::split_info::split_info_lt(a, b)
     });
     let mut filtered = Vec::with_capacity(result.len());

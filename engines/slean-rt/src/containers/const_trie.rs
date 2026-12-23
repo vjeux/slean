@@ -214,7 +214,7 @@ pub struct LookupCache {
 
 #[derive(Default)]
 struct CacheShard {
-    map: std::collections::HashMap<u64, Vec<CacheEntry>, std::hash::BuildHasherDefault<IdHasher>>,
+    map: slean_base::hash::table::FxHashMap<u64, Vec<CacheEntry>>,
 }
 
 /// One cached lookup: the root's address (and the root itself in the global cache), the name and
@@ -224,24 +224,6 @@ struct CacheEntry {
     _root_pin: Option<lean_obj::Shared<Obj>>,
     key: lean_obj::Shared<Name>,
     val: lean_obj::Shared<Obj>,
-}
-
-/// The entry hash is already mixed: used as is.
-#[derive(Default)]
-struct IdHasher(u64);
-
-impl std::hash::Hasher for IdHasher {
-    fn finish(&self) -> u64 {
-        self.0
-    }
-    fn write(&mut self, bytes: &[u8]) {
-        for b in bytes {
-            self.0 = (self.0 << 8) | u64::from(*b);
-        }
-    }
-    fn write_u64(&mut self, v: u64) {
-        self.0 = v;
-    }
 }
 
 impl lean_obj::external::ExternalValue for LookupCache {}

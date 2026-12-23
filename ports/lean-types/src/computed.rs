@@ -1,15 +1,13 @@
 //! The constructors of `Lean.Name`, `Lean.Expr` and `Lean.Level` (Init/Prelude.lean, Lean/Expr.lean,
 //! Lean/Level.lean, Copyright Microsoft Corporation, Apache 2.0), built in place with their computed
-//! field (`Name.hash`, `Expr.data`, `Level.data`), as the compiled `<T>.<c>._override`s do, and the `Expr.Data`/`Level.Data`
-//! packing of the runtime's `lean_expr_mk_data`, `lean_expr_mk_app_data` and `lean_level_mk_data`
-//! (src/kernel/expr.cpp, level.cpp): spec 016. Their modules are ported, so lean-types builds
-//! them itself instead of calling the exported `_override`s through lean-glue (a C call per
-//! constructor). slean-data's exports of those `_override`s, which compiled code calls, are these
-//! functions too: one implementation of each formula.
+//! field (`Name.hash`, `Expr.data`, `Level.data`), as the compiled `<T>.<c>._override`s do: spec 016. Their
+//! modules are ported, so lean-types builds them itself instead of calling the exported `_override`s through
+//! lean-glue (a C call per constructor). slean-data's exports of those `_override`s, which compiled code calls,
+//! are these functions too. What the word `data` is made of, [`slean_base::term_data`] says.
 //!
 //! An `Expr` constructor object holds its fields, then the `data` word at scalar offset 0, then a
 //! binder's `BinderInfo` or a `let`'s `nondep` byte at offset 8; a `Level`'s, its fields and the
-//! `data` word. `Level.zero` is the boxed scalar 0, whose `data` is `mkData 2221 0 false false`.
+//! `data` word. `Level.zero` is the boxed scalar 0.
 
 use crate::ListApi;
 use crate::hash_eq::mix_hash;
@@ -18,117 +16,39 @@ use crate::lean::data::kv_map::KVMap;
 use crate::lean::expr::{BinderInfo, Expr, ExprApi, FVarId, Literal, MVarId};
 use crate::lean::level::{Level, LevelMVarId};
 use lean_obj::{Nat, Obj, Value};
+use slean_base::term_data::{self, Levels, TooBig};
 
-/// The largest loose bound variable range `Expr.Data` holds (20 bits, `Expr.mkData`'s assertion).
-const MAX_LOOSE_BVAR_RANGE: u64 = (1 << 20) - 1;
-
-/// The largest depth `Level.Data` holds (24 bits, `Level.mkData`'s assertion).
-const MAX_LEVEL_DEPTH: u64 = (1 << 24) - 1;
-
-/// `Level.zero`'s `data`: `Level.mkData 2221 0 false false`.
-pub const LEVEL_ZERO_DATA: u64 = 2221;
-
-/// `Expr.mkData h looseBVarRange approxDepth hasFVar hasExprMVar hasLevelMVar hasLevelParam`
-/// (`lean_expr_mk_data`): the hash's low 32 bits, the depth (saturated at 255) at bit 32, the four
-/// flags at bits 40 to 43, the loose bound variable range from bit 44. A range past 2^20 - 1 is the
-/// runtime's internal panic, as in Lean.
-#[allow(clippy::too_many_arguments)]
+/// The word, or the end of the process where the term is too big for one, as in Lean.
 #[inline]
-pub fn expr_mk_data(
-    h: u64,
-    loose_bvar_range: u64,
-    approx_depth: u32,
-    has_fvar: bool,
-    has_expr_mvar: bool,
-    has_level_mvar: bool,
-    has_level_param: bool,
-) -> u64 {
-    if loose_bvar_range > MAX_LOOSE_BVAR_RANGE {
-        slean_rt::object::internal_panic(b"too many bound variables");
+fn fits(word: Result<u64, TooBig>) -> u64 {
+    match word {
+        Ok(w) => w,
+        Err(TooBig(why)) => slean_rt::object::internal_panic(why.as_bytes()),
     }
-    (h as u32 as u64)
-        + ((approx_depth.min(255) as u64) << 32)
-        + ((has_fvar as u64) << 40)
-        + ((has_expr_mvar as u64) << 41)
-        + ((has_level_mvar as u64) << 42)
-        + ((has_level_param as u64) << 43)
-        + (loose_bvar_range << 44)
-}
-
-/// `Expr.mkAppData fData aData` (`lean_expr_mk_app_data`): the depth one more than the deeper
-/// child's (saturated at 255), the wider range, the flags of either, `mixHash fData aData`.
-#[inline]
-pub fn expr_mk_app_data(f: u64, a: u64) -> u64 {
-    let depth = (((f >> 32) & 255).max((a >> 32) & 255) + 1).min(255);
-    let range = (f >> 44).max(a >> 44);
-    let h = mix_hash(f, a) as u32;
-    ((f | a) & (15 << 40)) | (h as u64) | (depth << 32) | (range << 44)
-}
-
-/// `Level.mkData h depth hasMVar hasParam` (`lean_level_mk_data`): the hash's low 32 bits, the
-/// flags at bits 32 and 33, the depth from bit 40. A depth past 2^24 - 1 is the runtime's internal
-/// panic, as in Lean.
-#[inline]
-pub fn level_mk_data(h: u64, depth: u64, has_mvar: bool, has_param: bool) -> u64 {
-    if depth > MAX_LEVEL_DEPTH {
-        slean_rt::object::internal_panic(b"universe level depth is too big");
-    }
-    (h as u32 as u64) + ((has_mvar as u64) << 32) + ((has_param as u64) << 33) + (depth << 40)
 }
 
 /// `Name.hash n`: the cached hash at scalar offset 0 (the anonymous name, `box(0)`, hashes to 1723).
 #[inline]
-fn name_hash(n: &Name) -> u64 {
-    n.as_obj().ctor().map_or(1723, |c| c.u64(0))
-}
-
-/// The derived `Hashable` of a one-field structure over a `Name` (`FVarId`, `MVarId`,
-/// `LevelMVarId`, represented as the name): `mixHash 0 (hash name)`.
-#[inline]
-fn name_id_hash(o: &Obj) -> u64 {
-    mix_hash(0, o.ctor().map_or(1723, |c| c.u64(0)))
-}
-
-/// `UInt64.ofNat n` (`hash n`): the low 64 bits.
-#[inline]
-fn nat_low_u64(n: &Nat) -> u64 {
-    match n.to_u64() {
-        Some(v) => v,
-        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
-    }
+fn name_hash(n: &Obj) -> u64 {
+    n.ctor().map_or(1723, |c| c.u64(0))
 }
 
 /// `Level.data u`: the word at scalar offset 0, or `zero`'s.
 #[inline]
 pub fn level_data(u: &Level) -> u64 {
-    u.as_obj().ctor().map_or(LEVEL_ZERO_DATA, |c| c.u64(0))
+    level_data_of(u.as_obj())
+}
+
+#[inline]
+fn level_data_of(u: &Obj) -> u64 {
+    u.ctor().map_or(term_data::LEVEL_ZERO, |c| c.u64(0))
 }
 
 /// `Level.data._override` for the boxed constructor (`zero`), the accessor lean-types' views call
 /// when the object is a scalar.
 #[inline]
 pub fn level_data_of_scalar(_u: &Obj) -> u64 {
-    LEVEL_ZERO_DATA
-}
-
-#[inline]
-fn level_hash(d: u64) -> u64 {
-    d as u32 as u64
-}
-
-#[inline]
-fn level_depth(d: u64) -> u64 {
-    d >> 40
-}
-
-#[inline]
-fn level_has_mvar(d: u64) -> bool {
-    (d >> 32) & 1 == 1
-}
-
-#[inline]
-fn level_has_param(d: u64) -> bool {
-    (d >> 33) & 1 == 1
+    term_data::LEVEL_ZERO
 }
 
 #[inline]
@@ -146,166 +66,83 @@ fn ctor_level<const N: usize>(tag: u8, fields: [Obj; N], data: u64) -> Level {
     Level::from_obj(Obj::new_ctor(tag, fields, 8).u64(0, data).finish())
 }
 
-/// `Expr.bvar deBruijnIndex`: `mkData (mixHash 7 (hash idx)) (idx + 1)`.
+/// `Expr.bvar deBruijnIndex`.
 pub fn expr_bvar(idx: Nat) -> Expr {
-    let h = mix_hash(7, nat_low_u64(&idx));
-    let range = match idx.to_u64() {
-        Some(i) if i < MAX_LOOSE_BVAR_RANGE => i + 1,
-        // `idx + 1` past the range, so `Expr.mkData`'s panic.
-        _ => u64::MAX,
-    };
-    let d = expr_mk_data(h, range, 0, false, false, false, false);
+    let d = fits(term_data::expr_bvar(idx.to_u64().unwrap_or(u64::MAX)));
     ctor_expr(0, [idx.into_obj()], d)
 }
 
-/// `Expr.fvar fvarId`: `mkData (mixHash 13 (hash fvarId)) 0 0 true`.
+/// `Expr.fvar fvarId`.
 pub fn expr_fvar(id: FVarId) -> Expr {
-    let h = mix_hash(13, name_id_hash(id.as_obj()));
-    let d = expr_mk_data(h, 0, 0, true, false, false, false);
+    let d = term_data::expr_fvar(name_hash(id.as_obj()));
     ctor_expr(1, [id.into_obj()], d)
 }
 
-/// `Expr.mvar mvarId`: `mkData (mixHash 17 (hash mvarId)) 0 0 false true`.
+/// `Expr.mvar mvarId`.
 pub fn expr_mvar(id: MVarId) -> Expr {
-    let h = mix_hash(17, name_id_hash(id.as_obj()));
-    let d = expr_mk_data(h, 0, 0, false, true, false, false);
+    let d = term_data::expr_mvar(name_hash(id.as_obj()));
     ctor_expr(2, [id.into_obj()], d)
 }
 
-/// `Expr.sort u`: `mkData (mixHash 11 (hash u)) 0 0 false false u.hasMVar u.hasParam`.
+/// `Expr.sort u`.
 pub fn expr_sort(u: Level) -> Expr {
-    let du = level_data(&u);
-    let h = mix_hash(11, level_hash(du));
-    let d = expr_mk_data(
-        h,
-        0,
-        0,
-        false,
-        false,
-        level_has_mvar(du),
-        level_has_param(du),
-    );
+    let d = term_data::expr_sort(level_data(&u));
     ctor_expr(3, [u.into_obj()], d)
 }
 
-/// `Expr.const declName us`: `mkData (mixHash 5 (mixHash (hash declName) (hash us))) 0 0 false
-/// false (us.any hasMVar) (us.any hasParam)`, `hash us` being `us.foldl (mixHash · <| hash ·) 7`.
+/// `Expr.const declName us`.
 pub fn expr_const(n: Name, us: crate::List<Level>) -> Expr {
-    let (mut hl, mut lm, mut lp) = (7u64, false, false);
-    for u in us.iter() {
-        let du = level_data(u);
-        hl = mix_hash(hl, level_hash(du));
-        lm |= level_has_mvar(du);
-        lp |= level_has_param(du);
-    }
-    let h = mix_hash(5, mix_hash(name_hash(&n), hl));
-    let d = expr_mk_data(h, 0, 0, false, false, lm, lp);
+    let levels = us.iter().fold(Levels::NONE, |l, u| l.and(level_data(u)));
+    let d = term_data::expr_const(name_hash(n.as_obj()), levels);
     ctor_expr(4, [n.into_obj(), us.into_obj()], d)
 }
 
-/// `Expr.app f a`: `mkAppData f.data a.data`.
+/// `Expr.app f a`.
 #[inline]
 pub fn expr_app(f: Expr, a: Expr) -> Expr {
-    let d = expr_mk_app_data(f.data(), a.data());
+    let d = term_data::expr_app(f.data(), a.data());
     ctor_expr(5, [f.into_obj(), a.into_obj()], d)
-}
-
-/// An `Expr.Data`'s approximate depth.
-#[inline]
-fn depth(d: u64) -> u64 {
-    (d >> 32) & 255
-}
-
-/// An `Expr.Data`'s loose bound variable range.
-#[inline]
-fn range(d: u64) -> u64 {
-    d >> 44
-}
-
-/// [`expr_mk_data`] of a node whose flags are those of `flags`, an `Expr.Data` (its children's
-/// data or-ed): its children's data read once each, where each of their fields read by itself
-/// reads the word again.
-#[inline]
-fn node_data(h: u64, loose_bvar_range: u64, approx_depth: u64, flags: u64) -> u64 {
-    if loose_bvar_range > MAX_LOOSE_BVAR_RANGE {
-        slean_rt::object::internal_panic(b"too many bound variables");
-    }
-    (h as u32 as u64)
-        | (approx_depth.min(255) << 32)
-        | (flags & (15 << 40))
-        | (loose_bvar_range << 44)
-}
-
-/// The data of a binder over `t` and `b` (`mkDataForBinder`): depth one more than the deeper,
-/// `mixHash depth (mixHash t.hash b.hash)`, the range of `t` or `b` under one more binder.
-#[inline]
-fn binder_data(t: &Expr, b: &Expr) -> u64 {
-    let (t, b) = (t.data(), b.data());
-    let d = depth(t).max(depth(b)) + 1;
-    let h = mix_hash(d, mix_hash(t as u32 as u64, b as u32 as u64));
-    node_data(h, range(t).max(range(b).saturating_sub(1)), d, t | b)
 }
 
 /// `Expr.lam binderName binderType body binderInfo`.
 pub fn expr_lam(n: Name, t: Expr, b: Expr, bi: BinderInfo) -> Expr {
-    let d = binder_data(&t, &b);
+    let d = term_data::expr_lam(t.data(), b.data());
     ctor_expr_byte(6, [n.into_obj(), t.into_obj(), b.into_obj()], d, bi as u8)
 }
 
 /// `Expr.forallE binderName binderType body binderInfo`.
 pub fn expr_forall_e(n: Name, t: Expr, b: Expr, bi: BinderInfo) -> Expr {
-    let d = binder_data(&t, &b);
+    let d = term_data::expr_forall(t.data(), b.data());
     ctor_expr_byte(7, [n.into_obj(), t.into_obj(), b.into_obj()], d, bi as u8)
 }
 
-/// `Expr.letE declName type value body nondep` (`mkDataForLet`).
+/// `Expr.letE declName type value body nondep`.
 pub fn expr_let_e(n: Name, t: Expr, v: Expr, b: Expr, nondep: bool) -> Expr {
-    let (dt, dv, db) = (t.data(), v.data(), b.data());
-    let d = depth(dt).max(depth(dv)).max(depth(db)) + 1;
-    let h = mix_hash(
-        d,
-        mix_hash(
-            dt as u32 as u64,
-            mix_hash(dv as u32 as u64, db as u32 as u64),
-        ),
-    );
-    let range = range(dt).max(range(dv)).max(range(db).saturating_sub(1));
-    let data = node_data(h, range, d, dt | dv | db);
+    let d = term_data::expr_let(t.data(), v.data(), b.data());
     ctor_expr_byte(
         8,
         [n.into_obj(), t.into_obj(), v.into_obj(), b.into_obj()],
-        data,
+        d,
         nondep as u8,
     )
 }
 
-/// `Expr.lit l`: `mkData (mixHash 3 (hash l))`.
+/// `Expr.lit l`.
 pub fn expr_lit(l: Literal) -> Expr {
-    let h = mix_hash(3, crate::derive::Hashable::hash(&l));
-    let d = expr_mk_data(h, 0, 0, false, false, false, false);
+    let d = term_data::expr_lit(crate::derive::hash(&l));
     ctor_expr(9, [l.into_obj()], d)
 }
 
-/// `Expr.mdata data expr`: depth one more than `expr`'s, `mixHash depth expr.hash`, its range and
-/// flags.
+/// `Expr.mdata data expr`.
 pub fn expr_mdata(m: KVMap, e: Expr) -> Expr {
-    let de = e.data();
-    let d = depth(de) + 1;
-    let data = node_data(mix_hash(d, de as u32 as u64), range(de), d, de);
-    ctor_expr(10, [m.into_obj(), e.into_obj()], data)
+    let d = term_data::expr_mdata(e.data());
+    ctor_expr(10, [m.into_obj(), e.into_obj()], d)
 }
 
-/// `Expr.proj typeName idx struct`: depth one more than `struct`'s, `mixHash depth (mixHash (hash
-/// typeName) (mixHash (hash idx) struct.hash))`, its range and flags.
+/// `Expr.proj typeName idx struct`.
 pub fn expr_proj(s: Name, i: Nat, e: Expr) -> Expr {
-    let de = e.data();
-    let d = depth(de) + 1;
-    let h = mix_hash(
-        d,
-        mix_hash(name_hash(&s), mix_hash(nat_low_u64(&i), de as u32 as u64)),
-    );
-    let data = node_data(h, range(de), d, de);
-    ctor_expr(11, [s.into_obj(), i.into_obj(), e.into_obj()], data)
+    let d = term_data::expr_proj(name_hash(s.as_obj()), i.low_u64(), e.data());
+    ctor_expr(11, [s.into_obj(), i.into_obj(), e.into_obj()], d)
 }
 
 /// `Name.anonymous`: the boxed scalar 0.
@@ -325,7 +162,7 @@ pub fn name_hash_of_scalar(_n: &Obj) -> u64 {
 #[inline]
 pub fn name_str(pre: Name, s: lean_obj::LString) -> Name {
     let h = mix_hash(
-        name_hash(&pre),
+        name_hash(pre.as_obj()),
         crate::derive::string_hash(s.as_str().as_bytes()),
     );
     Name::from_obj(
@@ -338,7 +175,13 @@ pub fn name_str(pre: Name, s: lean_obj::LString) -> Name {
 /// `Name.num pre i`: `hash := mixHash pre.hash (if i < UInt64.size then i.toUInt64 else 17)`.
 #[inline]
 pub fn name_num(pre: Name, i: Nat) -> Name {
-    let h = mix_hash(name_hash(&pre), i.to_u64().unwrap_or(17));
+    // (an `Int` that unsafe code cast to a number below 0 is below `UInt64.size` too)
+    let number = match i.to_u64() {
+        Some(n) => n,
+        None if i.is_below_zero() => i.low_u64(),
+        None => 17,
+    };
+    let h = mix_hash(name_hash(pre.as_obj()), number);
     Name::from_obj(
         Obj::new_ctor(2, [pre.into_obj(), i.into_obj()], 8)
             .u64(0, h)
@@ -352,136 +195,137 @@ pub fn level_zero() -> Level {
     Level::from_obj(Obj::boxed(0))
 }
 
-/// `Level.succ u`: `mkData (mixHash 2243 (hash u)) (u.depth + 1) u.hasMVar u.hasParam`.
+/// `Level.succ u`.
 pub fn level_succ(u: Level) -> Level {
-    let d = level_data(&u);
-    let data = level_mk_data(
-        mix_hash(2243, level_hash(d)),
-        level_depth(d) + 1,
-        level_has_mvar(d),
-        level_has_param(d),
-    );
-    ctor_level(1, [u.into_obj()], data)
-}
-
-/// The data of `Level.max`/`imax` over `a` and `b` with `salt` (2251, 2267).
-fn max_data(salt: u64, a: &Level, b: &Level) -> u64 {
-    let (da, db) = (level_data(a), level_data(b));
-    level_mk_data(
-        mix_hash(salt, mix_hash(level_hash(da), level_hash(db))),
-        level_depth(da).max(level_depth(db)) + 1,
-        level_has_mvar(da) || level_has_mvar(db),
-        level_has_param(da) || level_has_param(db),
-    )
+    let d = fits(term_data::level_succ(level_data(&u)));
+    ctor_level(1, [u.into_obj()], d)
 }
 
 /// `Level.max u v`.
 pub fn level_max(a: Level, b: Level) -> Level {
-    let data = max_data(2251, &a, &b);
-    ctor_level(2, [a.into_obj(), b.into_obj()], data)
+    let d = fits(term_data::level_max(level_data(&a), level_data(&b)));
+    ctor_level(2, [a.into_obj(), b.into_obj()], d)
 }
 
 /// `Level.imax u v`.
 pub fn level_imax(a: Level, b: Level) -> Level {
-    let data = max_data(2267, &a, &b);
-    ctor_level(3, [a.into_obj(), b.into_obj()], data)
+    let d = fits(term_data::level_imax(level_data(&a), level_data(&b)));
+    ctor_level(3, [a.into_obj(), b.into_obj()], d)
 }
 
-/// `Level.param name`: `mkData (mixHash 2239 (hash name)) 0 false true`.
+/// `Level.param name`.
 pub fn level_param(n: Name) -> Level {
-    let data = level_mk_data(mix_hash(2239, name_hash(&n)), 0, false, true);
-    ctor_level(4, [n.into_obj()], data)
+    let d = term_data::level_param(name_hash(n.as_obj()));
+    ctor_level(4, [n.into_obj()], d)
 }
 
-/// `Level.mvar mvarId`: `mkData (mixHash 2237 (hash mvarId)) 0 true false`.
+/// `Level.mvar mvarId`.
 pub fn level_mvar(id: LevelMVarId) -> Level {
-    let data = level_mk_data(mix_hash(2237, name_id_hash(id.as_obj())), 0, true, false);
-    ctor_level(5, [id.into_obj()], data)
+    let d = term_data::level_mvar(name_hash(id.as_obj()));
+    ctor_level(5, [id.into_obj()], d)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lean::level::LevelApi;
     // The runtime's big-number C entries, which lean-obj's `Nat` calls, linked into the test binary.
     use slean_rt_full as _;
 
-    /// The anonymous name, `box(0)`, built without Init's compiled `Name.anonymous` (a unit-test
-    /// binary links no Lean library).
-    fn anon() -> Name {
-        Name::from_obj(Obj::boxed(0))
-    }
-
-    /// spec 016: the constructors' `data` words follow Lean/Expr.lean's and Lean/Level.lean's
-    /// computed fields: hash in the low 32 bits, the depth (saturated at 255), the flags, the loose
-    /// bound variable range.
+    /// spec 016: each constructor puts the word made of its own fields, each in its place, after them. (What the
+    /// word says is `slean_base::term_data`'s, tested against stock Lean there, and here in a build with Lean's
+    /// modules by slean-olean-abi's `expression_data_recomputes_exactly`.)
     #[test]
-    fn computed_data_follows_leans_formulas() {
-        let b3 = expr_bvar(Nat::from_u64(3));
-        let d = b3.data();
-        assert_eq!(d & 0xffff_ffff, mix_hash(7, 3) as u32 as u64, "bvar's hash");
-        assert_eq!(d >> 44, 4, "bvar 3's range is 4");
-        assert_eq!((d >> 32) & 255, 0, "a bvar has depth 0");
-        let app = expr_app(b3.clone(), b3.clone());
-        assert_eq!(app.data(), expr_mk_app_data(d, d));
-        assert_eq!((app.data() >> 32) & 255, 1, "an app is one deeper");
-        assert_eq!(app.data() >> 44, 4, "an app keeps the wider range");
-        let lam = expr_lam(anon(), app.clone(), b3.clone(), BinderInfo::Default);
-        assert_eq!(lam.data() >> 44, 4, "max(4, 4 - 1)");
-        assert_eq!((lam.data() >> 32) & 255, 2);
-        assert_eq!(
-            lam.as_obj().ctor().expect("a constructor").u8(8),
-            BinderInfo::Default as u8,
-            "the binder info byte after the data word"
-        );
-        assert_eq!(
-            expr_mk_data(0, 0, 300, false, false, false, false) >> 32,
-            255,
-            "the depth saturates at 255"
-        );
-        let zero = level_zero();
-        assert_eq!(
-            zero.data(),
-            LEVEL_ZERO_DATA,
-            "Level.zero's data is mkData 2221"
-        );
-        let one = level_succ(zero.clone());
-        let d1 = one.data();
-        assert_eq!(d1 & 0xffff_ffff, mix_hash(2243, 2221) as u32 as u64);
-        assert_eq!(d1 >> 40, 1, "succ is one deeper");
-        let m = level_max(one.clone(), zero.clone());
-        assert_eq!(m.data() >> 40, 2);
-        let p = level_param(anon());
-        assert_eq!((p.data() >> 33) & 1, 1, "a param has a parameter");
-        assert_eq!((p.data() >> 32) & 1, 0, "and no metavariable");
-        let s = expr_sort(p.clone());
-        assert_eq!((s.data() >> 43) & 1, 1, "Sort u has a level parameter");
-        let c = expr_const(anon(), crate::List::cons(p, crate::List::nil()));
-        assert_eq!(
-            (c.data() >> 43) & 1,
-            1,
-            "a constant over u has a level parameter"
-        );
-    }
+    fn each_constructor_holds_the_word_of_its_fields() {
+        use crate::lean::expr::{FVarIdApi, LiteralApi, MVarIdApi};
+        use crate::lean::level::{LevelApi, LevelMVarIdApi};
+        let word = |e: &Expr| e.as_obj().ctor().expect("a constructor").u64(0);
+        let name = |s: &str| name_str(name_anonymous(), lean_obj::LString::new(s));
+        let hash = |s: &str| mix_hash(1723, crate::derive::string_hash(s.as_bytes()));
 
-    /// spec 036 FR3: the composite constructors mix their children with `mixHash32` on the v4.37 build
-    /// (every expression of v4.37.0-rc2's modules checked by slean-olean-abi's
-    /// `expression_data_recomputes_exactly` there), with v4.36's `mixHash` before.
-    #[test]
-    fn composite_hashes_match_v4_36() {
-        let anon = || Name::from_obj(Obj::boxed(0));
-        let b3 = expr_bvar(Nat::from_u64(3));
-        let b5 = expr_bvar(Nat::from_u64(5));
-        let (d3, d5) = (b3.data(), b5.data());
-        let app = expr_app(b3.clone(), b5.clone()).data() as u32;
-        let lam = expr_lam(anon(), b3.clone(), b5.clone(), BinderInfo::Default).data() as u32;
-        let mdata = expr_mdata(KVMap::from_obj(Obj::boxed(0)), b3.clone()).data() as u32;
-        assert_eq!(app, mix_hash(d3, d5) as u32);
-        assert_eq!(
-            lam,
-            mix_hash(1, mix_hash(d3 & 0xffff_ffff, d5 & 0xffff_ffff)) as u32
+        let (u, m) = (
+            level_param(name("u")),
+            level_mvar(LevelMVarId::mk(name("m"))),
         );
-        assert_eq!(mdata, mix_hash(1, d3 & 0xffff_ffff) as u32);
+        let (du, dm) = (
+            term_data::level_param(hash("u")),
+            term_data::level_mvar(hash("m")),
+        );
+        let above = term_data::level_succ(du).unwrap();
+        for (level, is) in [
+            (level_zero(), term_data::LEVEL_ZERO),
+            (u.clone(), du),
+            (m.clone(), dm),
+            (level_succ(u.clone()), above),
+            (
+                level_max(u.clone(), m.clone()),
+                term_data::level_max(du, dm).unwrap(),
+            ),
+            (
+                level_imax(u.clone(), m.clone()),
+                term_data::level_imax(du, dm).unwrap(),
+            ),
+        ] {
+            assert_eq!((level_data(&level), level.data()), (is, is));
+        }
+
+        let x = expr_bvar(Nat::from_u64(3));
+        let f = expr_fvar(FVarId::mk(name("f")));
+        let y = expr_mvar(MVarId::mk(name("y")));
+        let (dx, df, dy) = (
+            term_data::expr_bvar(3).unwrap(),
+            term_data::expr_fvar(hash("f")),
+            term_data::expr_mvar(hash("y")),
+        );
+        let us = crate::List::cons(u.clone(), crate::List::cons(m, crate::List::nil()));
+        let levels = Levels::NONE.and(du).and(dm);
+        let info = BinderInfo::Implicit;
+        let large = Nat::from_u64(u64::MAX).add(&Nat::from_u64(6));
+        for (e, is) in [
+            (x.clone(), dx),
+            (f.clone(), df),
+            (y.clone(), dy),
+            (expr_sort(u), term_data::expr_sort(du)),
+            (
+                expr_const(name("c"), us),
+                term_data::expr_const(hash("c"), levels),
+            ),
+            (expr_app(x.clone(), f.clone()), term_data::expr_app(dx, df)),
+            (
+                expr_lam(name("n"), f.clone(), x.clone(), info),
+                term_data::expr_lam(df, dx),
+            ),
+            (
+                expr_forall_e(name("n"), f.clone(), x.clone(), info),
+                term_data::expr_forall(df, dx),
+            ),
+            (
+                expr_let_e(name("n"), f.clone(), y.clone(), x.clone(), true),
+                term_data::expr_let(df, dy, dx),
+            ),
+            (
+                expr_lit(Literal::str_val(lean_obj::LString::new("s"))),
+                term_data::expr_lit(crate::derive::string_hash(b"s")),
+            ),
+            (
+                expr_lit(Literal::nat_val(large)),
+                term_data::expr_lit(term_data::nat_literal(&[5, 1])),
+            ),
+            (
+                expr_mdata(KVMap::from_obj(Obj::boxed(0)), x.clone()),
+                term_data::expr_mdata(dx),
+            ),
+            (
+                expr_proj(name("S"), Nat::from_u64(2), x.clone()),
+                term_data::expr_proj(hash("S"), 2, dx),
+            ),
+        ] {
+            assert_eq!((word(&e), e.data()), (is, is));
+        }
+        let byte = |e: Expr| e.as_obj().ctor().expect("a constructor").u8(8);
+        let lam = expr_lam(name("n"), f.clone(), x.clone(), info);
+        assert_eq!(byte(lam), info as u8, "the binder's byte is after the word");
+        let have = expr_let_e(name("n"), f, y, x, true);
+        assert_eq!(byte(have), 1, "and `nondep` too");
     }
 
     /// spec 016: `Name.hash` follows Init/Prelude.lean's computed field: 1723 for `anonymous`,

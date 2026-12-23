@@ -6,7 +6,7 @@
 //! The module's `macro_rules`, unexpanders and syntax constants are not ported: cold code, which
 //! forwards to the compiled original (DEC-15's tail).
 
-use super::dict::{app_bind, app_e1, app1, erased, pap, proj, some, unit};
+use super::dict::{app_bind, app_e1, app1, app2, erased, pap, proj, some, unit};
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value as _};
 use lean_types::init::control::basic::{Alternative, MonadControl, MonadControlT};
@@ -25,23 +25,18 @@ lean_obj::import! {
     pap fn p_optional_lam_1() -> Closure = "l_optional___redArg___lam__1" / 2;
 }
 
-/// `f a b`.
-fn app2(f: &Obj, a: Obj, b: Obj) -> Obj {
-    Closure::cast_ref(f).apply2(a, b)
-}
-
 /// `Functor.mapRev x f := f <$> x` (`<&>`).
 #[lean_obj::lean_export("Functor.mapRev", erased = [0, 2, 3], red_arg(x1, x4, x5))]
 pub fn functor_map_rev(functor: Functor<Obj>, x: Obj, f: Obj) -> Obj {
     let functor = functor.into_obj();
-    Closure::from_obj(proj(&functor, 0)).apply(vec![erased(), erased(), f, x])
+    Closure::from_obj(proj(&functor, 0)).into_apply(vec![erased(), erased(), f, x])
 }
 
 /// `Functor.discard x := Functor.mapConst PUnit.unit x`.
 #[lean_obj::lean_export("Functor.discard", erased = [0, 1], red_arg(x2, x3))]
 pub fn functor_discard(functor: Functor<Obj>, x: Obj) -> Obj {
     let functor = functor.into_obj();
-    Closure::from_obj(proj(&functor, 1)).apply(vec![erased(), erased(), unit(), x])
+    Closure::from_obj(proj(&functor, 1)).into_apply(vec![erased(), erased(), unit(), x])
 }
 
 /// `Bind.bindLeft f x := x >>= f` (`=<<`), over the `Bind` instance (its `bind`).
@@ -55,14 +50,14 @@ pub fn bind_bind_left(bind: Bind<Obj>, f: Obj, x: Obj) -> Obj {
 #[lean_obj::lean_export("Bind.kleisliRight", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn bind_kleisli_right(bind: Bind<Obj>, f: Obj, g: Obj, a: Obj) -> Obj {
     let bind = bind.into_obj();
-    app_bind(&bind, app1(&f, a), g)
+    app_bind(&bind, app1(f, a), g)
 }
 
 /// `Bind.kleisliLeft g f a := f a >>= g` (`<=<`).
 #[lean_obj::lean_export("Bind.kleisliLeft", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn bind_kleisli_left(bind: Bind<Obj>, g: Obj, f: Obj, a: Obj) -> Obj {
     let bind = bind.into_obj();
-    app_bind(&bind, app1(&f, a), g)
+    app_bind(&bind, app1(f, a), g)
 }
 
 /// `ForInStep.value`: the value of `.done` or `.yield`.
@@ -80,7 +75,7 @@ pub fn guard(alternative: Alternative<Obj>, p: bool) -> Obj {
         let pure = proj(&proj(&alternative, 0), 1);
         app_e1(&pure, unit())
     } else {
-        Closure::from_obj(proj(&alternative, 1)).apply1(erased())
+        Closure::from_obj(proj(&alternative, 1)).into_apply1(erased())
     }
 }
 
@@ -92,9 +87,13 @@ pub fn optional(alternative: Alternative<Obj>, x: Obj) -> Obj {
     let map = proj(&proj(&applicative, 0), 0);
     let or_else = proj(&alternative, 2);
     let k = pap(p_optional_lam_1(), vec![proj(&applicative, 1)]);
-    let mapped =
-        Closure::from_obj(map).apply(vec![erased(), erased(), p_optional_lam_0().into_obj(), x]);
-    Closure::from_obj(or_else).apply(vec![erased(), mapped, k])
+    let mapped = Closure::from_obj(map).into_apply(vec![
+        erased(),
+        erased(),
+        p_optional_lam_0().into_obj(),
+        x,
+    ]);
+    Closure::from_obj(or_else).into_apply(vec![erased(), mapped, k])
 }
 
 /// `some` (`optional`'s `_redArg._lam_0`).
@@ -122,14 +121,14 @@ pub fn inst_for_in_of_for_in2(
 /// `fun a _ => f a` (its `_redArg._lam_0`).
 #[lean_obj::lean_export("instForInOfForIn'._redArg._lam_0", erased = [2])]
 pub fn inst_for_in_lam_0(f: Obj, a: Obj, b: Obj) -> Obj {
-    app2(&f, a, b)
+    app2(f, a, b)
 }
 
 /// `forIn x b f` (its `_redArg._lam_1`).
 #[lean_obj::lean_export("instForInOfForIn'._redArg._lam_1", erased = [1])]
 pub fn inst_for_in_lam_1(for_in2: Obj, x: Obj, b: Obj, f: Obj) -> Obj {
     let g = pap(p_for_in_lam_0(), vec![f]);
-    Closure::from_obj(for_in2).apply(vec![erased(), x, b, g])
+    Closure::from_obj(for_in2).into_apply(vec![erased(), x, b, g])
 }
 
 /// `instance [MonadControl n o] [MonadControlT m n] : MonadControlT m o`.
@@ -163,7 +162,7 @@ pub fn inst_monad_control_t_lam_0(run1: Obj, run2: Obj, x: Obj) -> Obj {
 /// The inner `liftWith`'s body (its `_redArg._lam_1`).
 #[lean_obj::lean_export("instMonadControlTOfMonadControl._redArg._lam_1")]
 pub fn inst_monad_control_t_lam_1(run1: Obj, f: Obj, run2: Obj) -> Obj {
-    app1(&f, pap(p_control_t_lam_0(), vec![run1, run2]))
+    app1(f, pap(p_control_t_lam_0(), vec![run1, run2]))
 }
 
 /// The outer `liftWith`'s body (its `_redArg._lam_2`).
@@ -192,7 +191,7 @@ pub fn inst_monad_control_t_lam_4(outer: Obj, inner: Obj, x: Obj) -> Obj {
 #[lean_obj::lean_export("instOrElseOfAlternative", erased = [0, 1], red_arg(x2))]
 pub fn inst_or_else_of_alternative(alternative: Alternative<Obj>) -> OrElse<Obj> {
     let alternative = alternative.into_obj();
-    OrElse::from_obj({ Closure::from_obj(proj(&alternative, 2)).apply1(erased()) })
+    OrElse::from_obj({ Closure::from_obj(proj(&alternative, 2)).into_apply1(erased()) })
 }
 
 /// `instance : ToBool Bool := ⟨id⟩` (its `_lam_0`).
@@ -213,13 +212,13 @@ pub fn monad_control_t_of_pure_lam_0(x: &Obj) -> Obj {
 /// `liftWith f` (`_redArg._lam_1`, over `runInBase`): `f runInBase`.
 #[lean_obj::lean_export("instMonadControlTOfPure._redArg._lam_1", erased = [1])]
 pub fn monad_control_t_of_pure_lam_1(run: Obj, f: Obj) -> Obj {
-    Closure::cast_ref(&f).apply1(run)
+    app1(f, run)
 }
 
 /// `restoreM x` (`_redArg._lam_2`, over the `Pure` instance): `pure x`.
 #[lean_obj::lean_export("instMonadControlTOfPure._redArg._lam_2", erased = [1])]
 pub fn monad_control_t_of_pure_lam_2(pure: Obj, x: Obj) -> Obj {
-    Closure::cast_ref(&pure).apply2(Obj::boxed(0), x)
+    app2(pure, erased(), x)
 }
 
 /// `instMonadControlTOfPure._redArg pure`: `⟨liftWith, restoreM⟩` (`stM` erased).
@@ -228,10 +227,10 @@ pub fn monad_control_t_of_pure_red_arg(pure: Obj) -> Obj {
     use super::plumbing::pap;
     let run = pap(vec![], 2, |_, mut a| a.pop().expect("x"));
     let lift_with = pap(vec![run], 2, |c, mut a| {
-        monad_control_t_of_pure_lam_1(c[0].clone(), a.pop().expect("f"))
+        monad_control_t_of_pure_lam_1(c[0].take(), a.pop().expect("f"))
     });
     let restore = pap(vec![pure], 2, |c, mut a| {
-        monad_control_t_of_pure_lam_2(c[0].clone(), a.pop().expect("x"))
+        monad_control_t_of_pure_lam_2(c[0].take(), a.pop().expect("x"))
     });
     Obj::new_ctor(0, [lift_with, restore], 0).finish()
 }

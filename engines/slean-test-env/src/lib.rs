@@ -89,6 +89,19 @@ pub fn script(path: &Path, text: &str) {
     assert!(sh.wait().expect("its end").success(), "{}", path.display());
 }
 
+/// Writes `bytes`, as many as are there, over the file at `path` in place, and puts its modification time back: only the
+/// time of its last change, which nobody can set, tells that it holds something else (spec 011 FR33).
+pub fn store_over(path: &Path, bytes: &[u8]) {
+    let before = std::fs::metadata(path).expect("the file");
+    assert_eq!(before.len(), bytes.len() as u64, "{}", path.display());
+    // (past the step of the clock that changes are dated by)
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(path, bytes).expect("written");
+    let file = std::fs::File::options().append(true).open(path);
+    let time = before.modified().expect("its time");
+    file.and_then(|f| f.set_modified(time)).expect("put back");
+}
+
 /// The toolchain at `target/slean-toolchain`, of the tree's sources ([`of_the_tree`]).
 pub fn slean_toolchain() -> Option<PathBuf> {
     static FOUND: OnceLock<Result<PathBuf, String>> = OnceLock::new();
@@ -417,6 +430,7 @@ mod tests {
 
     /// spec 004 FR71: another version of stock Lean, and slean whatever it says its version is, are no reference: a
     /// check given one says which is wanted, and compares nothing.
+    #[cfg(unix)]
     #[test]
     fn what_is_not_stock_lean_is_refused() {
         let dir = scratch("stock").canonicalize().unwrap();

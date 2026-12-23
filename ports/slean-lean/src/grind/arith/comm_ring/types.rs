@@ -112,8 +112,8 @@ pub mod defaults {
     };
     use lean_types::prelude::*;
 
-    crate::name! {
-        INHABITED_EXPR_DUMMY = "_inhabitedExprDummy",
+    names! {
+        INHABITED_EXPR_DUMMY = "_inhabitedExprDummy";
     }
 
     /// `default : Expr` (`mkConst `_inhabitedExprDummy`).

@@ -16,7 +16,6 @@
 use crate::core::rt::views::{ExprExt, LevelExt};
 use crate::data::vocab::expr::mvar_id_bang;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::abstract_s::mk_lambda_fvars_s;
 use crate::sym::alpha_share_builder::mk_fvar_s;
 use crate::sym::eta::eta_reduce;
@@ -46,10 +45,10 @@ use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
 type Res<T> = Result<T, Exception>;
 
-name! {
-    UVAR_PREFIX = "_uvar",
-    EQ = "Eq",
-    HADD = "HAdd.hAdd",
+names! {
+    UVAR_PREFIX = "_uvar";
+    EQ = "Eq";
+    HADD = "HAdd.hAdd";
 }
 
 /// The `MetaM` layer of a `SymM` handle.
@@ -2128,8 +2127,8 @@ pub fn mk_pattern_from_type_with_key_go(
         let b = body.clone();
         p = b;
     }
-    let r = lean_obj::closure::Closure::cast_ref(&select_key)
-        .call(m, vec![p.into_obj()])
+    let r = lean_obj::closure::Closure::from_obj(select_key)
+        .into_call(m, vec![p.into_obj()])
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let r = lean_types::Prod::<Expr, lean_obj::Obj>::from_obj(r);
     let (key, a) = (r.fst().clone(), r.snd().clone());
@@ -2339,12 +2338,12 @@ pub fn entry_mk_pattern_from_type(
 
 /// A compiled `selectKey : Expr → MetaM (Expr × α)`.
 fn compiled_select_key(
-    f: &lean_obj::closure::Closure,
-) -> impl FnOnce(&mut MetaM<'_>, &Expr) -> Res<(Expr, lean_obj::Obj)> + '_ {
+    f: lean_obj::closure::Closure,
+) -> impl FnOnce(&mut MetaM<'_>, &Expr) -> Res<(Expr, lean_obj::Obj)> {
     move |m, e| {
         use lean_obj::Value;
         let r = f
-            .call(m, vec![e.clone().into_obj()])
+            .into_call(m, vec![e.clone().into_obj()])
             .map_err(Exception::from_obj)?;
         let r: lean_types::Prod<Expr, lean_obj::Obj> = Value::from_obj(r);
         Ok((r.fst().clone(), r.snd().clone()))
@@ -2360,12 +2359,8 @@ pub fn entry_mk_pattern_from_decl_with_key(
     zeta_reduce_lhs_only: bool,
 ) -> Res<lean_types::Prod<Pattern, lean_obj::Obj>> {
     let f: lean_obj::closure::Closure = lean_obj::Value::from_obj(select_key);
-    let (p, a) = mk_pattern_from_decl_with_key(
-        m,
-        &decl_name,
-        compiled_select_key(&f),
-        zeta_reduce_lhs_only,
-    )?;
+    let (p, a) =
+        mk_pattern_from_decl_with_key(m, &decl_name, compiled_select_key(f), zeta_reduce_lhs_only)?;
     Ok(lean_types::Prod::new(p, a))
 }
 
@@ -2383,7 +2378,7 @@ pub fn entry_mk_pattern_from_expr_with_key(
         m,
         &e,
         &level_params,
-        compiled_select_key(&f),
+        compiled_select_key(f),
         zeta_reduce_lhs_only,
     )?;
     Ok(lean_types::Prod::new(p, a))

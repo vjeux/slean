@@ -139,7 +139,7 @@ fn align_up(n: usize) -> usize {
 }
 
 /// A pack's content id: BLAKE3-256 of its profile and toolchain, then each raw section's kind,
-/// level, rows, length and own BLAKE3-256 hash ([`section_hash`]), in directory order. A compact
+/// level, rows, length and own digest ([`slean_base::hash::digest`]), in directory order. A compact
 /// pack ([`crate::compact`]) records its raw sections' id, so the id is the same in every
 /// encoding; each section is hashed once (its directory id is its hash's first 16 bytes), on a
 /// thread each ([`section_hashes`]), and the id covers every byte of the header that is not
@@ -167,59 +167,10 @@ pub fn content_id_of<'a>(
     *hasher.finalize().as_bytes()
 }
 
-/// A raw section's BLAKE3-256 hash.
-pub fn section_hash(bytes: &[u8]) -> [u8; 32] {
-    hash_cut(bytes, HASH_LEAF)
-}
-
-/// The most bytes of a section [`section_hash`] hashes on one thread: past it, the two subtrees
-/// BLAKE3's tree splits it into are hashed side by side (the left one on a helper the process's
-/// thread budget lends, spec 010 FR58, else after the right one), down to subtrees of at most
-/// this many bytes, and their chaining values merged (`blake3::hazmat`): the same hash, a
-/// package pack's 2.4 GB expression section in a tenth of the time.
-const HASH_LEAF: usize = 64 << 20;
-
-/// [`section_hash`] with subtrees of at most `leaf` bytes hashed on one thread.
-fn hash_cut(bytes: &[u8], leaf: usize) -> [u8; 32] {
-    use blake3::hazmat::{Mode, left_subtree_len, merge_subtrees_root};
-    if bytes.len() <= leaf.max(blake3::CHUNK_LEN) {
-        return *blake3::hash(bytes).as_bytes();
-    }
-    let split = left_subtree_len(bytes.len() as u64);
-    let (l, r) = bytes.split_at(split as usize);
-    let (lcv, rcv) = subtrees((l, 0), (r, split), leaf);
-    *merge_subtrees_root(&lcv, &rcv, Mode::Hash).as_bytes()
-}
-
-/// The chaining values of two sibling subtrees (each its bytes and their offset in the input),
-/// the left one on a helper the process's thread budget lends if it has one.
-fn subtrees(
-    l: (&[u8], u64),
-    r: (&[u8], u64),
-    leaf: usize,
-) -> (blake3::hazmat::ChainingValue, blake3::hazmat::ChainingValue) {
-    slean_base::concurrency::join(|| subtree(l.0, l.1, leaf), || subtree(r.0, r.1, leaf))
-}
-
-/// The chaining value of the subtree `bytes`, at offset `at` of the input.
-fn subtree(bytes: &[u8], at: u64, leaf: usize) -> blake3::hazmat::ChainingValue {
-    use blake3::hazmat::{HasherExt as _, Mode, left_subtree_len, merge_subtrees_non_root};
-    if bytes.len() <= leaf.max(blake3::CHUNK_LEN) {
-        return blake3::Hasher::new()
-            .set_input_offset(at)
-            .update(bytes)
-            .finalize_non_root();
-    }
-    let split = left_subtree_len(bytes.len() as u64);
-    let (l, r) = bytes.split_at(split as usize);
-    let (lcv, rcv) = subtrees((l, at), (r, at + split), leaf);
-    merge_subtrees_non_root(&lcv, &rcv, Mode::Hash)
-}
-
-/// [`section_hash`] of each section, on a thread each (the process's kept ones, spec 044 FR28).
+/// The digest of each section, on a thread each (the process's kept ones, spec 044 FR28).
 pub fn section_hashes<'a>(sections: impl IntoIterator<Item = &'a [u8]>) -> Vec<[u8; 32]> {
     let sections: Vec<&[u8]> = sections.into_iter().collect();
-    slean_base::concurrency::par_map(sections.len(), |i| section_hash(sections[i]))
+    slean_base::concurrency::par_map(sections.len(), |i| slean_base::hash::digest(sections[i]))
 }
 
 /// A section as the directory places it: its stored bytes, and (for a compact section) the
@@ -278,7 +229,7 @@ pub fn head(
     put_u16(&mut out, 0);
     out.extend_from_slice(toolchain);
     out.extend_from_slice(id);
-    put_u32(&mut out, 0); // bases
+    put_u32(&mut out, 0);
     put_u32(&mut out, sections.len() as u32);
     debug_assert_eq!(out.len(), MADE_AT);
     out.extend_from_slice(slean_base::made::number());
@@ -332,9 +283,11 @@ pub fn container(
     out
 }
 
-/// The 16-byte id of a raw section's bytes (its [`section_hash`]'s first 16 bytes).
+/// The 16-byte id of a raw section's bytes (its digest's first 16).
 pub fn section_id(bytes: &[u8]) -> [u8; 16] {
-    section_hash(bytes)[..16].try_into().expect("16 bytes")
+    slean_base::hash::digest(bytes)[..16]
+        .try_into()
+        .expect("16 bytes")
 }
 
 /// The whole pack's bytes and its content id.
@@ -365,26 +318,4 @@ pub fn to_bytes(profile: Profile, toolchain: &str, sections: &[Section]) -> (Vec
         })
         .collect();
     (container(profile as u8, Codec::Raw, &tc, &id, &placed), id)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// spec 017 FR52: a section's hash is BLAKE3's, however its subtrees are cut for threads.
-    #[test]
-    fn a_section_hash_is_blake3_however_it_is_cut() {
-        let bytes: Vec<u8> = (0..300_000u32)
-            .map(|i| i.wrapping_mul(2_654_435_761) as u8)
-            .collect();
-        for len in [
-            0, 1, 1023, 1024, 1025, 2048, 2049, 3072, 5000, 65_536, 100_001, 300_000,
-        ] {
-            let b = &bytes[..len];
-            let want = *blake3::hash(b).as_bytes();
-            for leaf in [1, 1024, 2048, 4096, 50_000, HASH_LEAF] {
-                assert_eq!(hash_cut(b, leaf), want, "{len} bytes, leaf {leaf}");
-            }
-        }
-    }
 }

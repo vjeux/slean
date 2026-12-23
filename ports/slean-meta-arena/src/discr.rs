@@ -9,15 +9,17 @@
 //! its nodes through [`TrieSource`], lazily.
 
 use crate::Checker;
+use crate::R;
 use crate::{ArenaCtx, Transparency, decline};
-use slean_kernel::R;
-use slean_term::{BigUint, ExprId, ExprView, NameId, StrId, Terms as _, TermsMut as _};
+use slean_base::name;
+use slean_base::names::NameLit;
+use slean_term::{ExprId, ExprView, NameId, NatValue, Natural, StrId, Terms as _, TermsMut as _};
 
 /// A literal key (`Key.lit`): a natural number or a string.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum LitKey {
     /// `.natVal n`
-    Nat(BigUint),
+    Nat(Natural),
     /// `.strVal s` (the store's string)
     Str(StrId),
 }
@@ -241,9 +243,9 @@ impl<C: ArenaCtx, S: TrieSource<C>> TrieSource<C> for Merged<'_, S> {
     }
 }
 
-const N_NAT_SUCC: &str = "Nat.succ";
-const N_NAT_ZERO: &str = "Nat.zero";
-const N_OF_NAT_OF_NAT: &str = "OfNat.ofNat";
+const N_NAT_SUCC: NameLit = name!("Nat.succ");
+const N_NAT_ZERO: NameLit = name!("Nat.zero");
+const N_OF_NAT_OF_NAT: NameLit = name!("OfNat.ofNat");
 
 fn const_name<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<NameId> {
     match chk.st.expr_view(e) {
@@ -252,25 +254,16 @@ fn const_name<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<NameId> {
     }
 }
 
-fn is_name<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: NameId, dotted: &'static str) -> bool {
+fn is_name<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: NameId, dotted: NameLit) -> bool {
     n == C::static_name(chk, dotted)
-}
-
-/// `e.getAppFn` and `e.getAppArgs`.
-#[inline]
-fn spine<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> (ExprId, crate::SpineArgs) {
-    crate::app_spine_small(&chk.st, e)
 }
 
 /// `isNumeral e`.
 fn is_numeral<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
-    if matches!(
-        chk.st.expr_view(e),
-        ExprView::NatSmall(_) | ExprView::NatBig(_)
-    ) {
+    if crate::terms::is_raw_nat_lit(chk, e) {
         return true;
     }
-    let (f, args) = spine(chk, e);
+    let (f, args) = chk.spine(e);
     let Some(n) = const_name(chk, f) else {
         return false;
     };
@@ -283,24 +276,24 @@ fn is_numeral<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
 }
 
 /// `toNatLit? e`.
-pub(crate) fn to_nat_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<BigUint> {
+pub(crate) fn to_nat_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<Natural> {
     if !is_numeral(chk, e) {
         return None;
     }
-    fn go<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<BigUint> {
+    fn go<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<Natural> {
         match chk.st.expr_view(e) {
-            ExprView::NatSmall(v) => return Some(BigUint::from(v)),
-            ExprView::NatBig(n) => return Some(chk.st.nat(n).clone()),
+            ExprView::Nat(NatValue::Small(v)) => return Some(Natural::from(v)),
+            ExprView::Nat(NatValue::Big(n)) => return Some(chk.st.nat(n).clone()),
             _ => {}
         }
-        let (f, args) = spine(chk, e);
+        let (f, args) = chk.spine(e);
         let n = const_name(chk, f)?;
         if args.len() == 1 && is_name(chk, n, N_NAT_SUCC) {
-            Some(go(chk, args[0])? + 1u32)
+            Some(go(chk, args[0])? + Natural::ONE)
         } else if args.len() == 3 && is_name(chk, n, N_OF_NAT_OF_NAT) {
             go(chk, args[1])
         } else if args.is_empty() && is_name(chk, n, N_NAT_ZERO) {
-            Some(BigUint::from(0u32))
+            Some(Natural::ZERO)
         } else {
             None
         }
@@ -316,16 +309,16 @@ pub(crate) fn should_add_as_star<C: ArenaCtx>(
     c: NameId,
     e: ExprId,
 ) -> R<bool> {
-    let (_, args) = spine(chk, e);
+    let (_, args) = chk.spine(e);
     let is_nat = |chk: &mut Checker<'_, C>, t: ExprId| -> R<bool> {
         let w = chk.whnf(t)?;
-        Ok(matches!(chk.st.expr_view(w), ExprView::Const(n, _) if is_name(chk, n, "Nat")))
+        Ok(matches!(chk.st.expr_view(w), ExprView::Const(n, _) if is_name(chk, n, name!("Nat"))))
     };
-    Ok(if args.len() == 2 && is_name(chk, c, "Nat.add") {
+    Ok(if args.len() == 2 && is_name(chk, c, name!("Nat.add")) {
         is_numeral(chk, args[1])
-    } else if args.len() == 4 && is_name(chk, c, "Add.add") {
+    } else if args.len() == 4 && is_name(chk, c, name!("Add.add")) {
         is_nat(chk, args[0])? && is_numeral(chk, args[3])
-    } else if args.len() == 6 && is_name(chk, c, "HAdd.hAdd") {
+    } else if args.len() == 6 && is_name(chk, c, name!("HAdd.hAdd")) {
         is_nat(chk, args[1])? && is_numeral(chk, args[5])
     } else {
         args.len() == 1 && is_name(chk, c, N_NAT_SUCC)
@@ -336,8 +329,8 @@ pub(crate) fn should_add_as_star<C: ArenaCtx>(
 fn is_bad_key<C: ArenaCtx>(chk: &Checker<'_, C>, f: ExprId) -> bool {
     !matches!(
         chk.st.expr_view(f),
-        ExprView::NatSmall(_)
-            | ExprView::NatBig(_)
+        ExprView::Nat(NatValue::Small(_))
+            | ExprView::Nat(NatValue::Big(_))
             | ExprView::Str(_)
             | ExprView::Const(..)
             | ExprView::FVar(_)
@@ -358,7 +351,7 @@ fn eta_expanded_strict<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Opti
     if n == 0 {
         return None;
     }
-    let (f, args) = spine(chk, b);
+    let (f, args) = chk.spine(b);
     if (args.len() as u32) < n {
         return None;
     }
@@ -385,7 +378,7 @@ pub(crate) fn reduce_dt<C: ArenaCtx>(
 ) -> R<ExprId> {
     loop {
         loop {
-            e = chk.whnf_core(e, false, false)?;
+            e = chk.whnf_core(e)?;
             // `unfoldDefinition?`: the definition's value instantiated and beta reduced.
             match crate::defeq::unfold_definition(chk, e)? {
                 Some(e2) if !root => e = e2,
@@ -422,11 +415,11 @@ fn get_key<C: ArenaCtx>(
     if !root && let Some(v) = to_nat_lit(chk, e) {
         return Ok((Key::Lit(LitKey::Nat(v)), e));
     }
-    let (f, args) = spine(chk, e);
+    let (f, args) = chk.spine(e);
     let nargs = args.len() as u32;
     let k = match chk.st.expr_view(f) {
-        ExprView::NatSmall(v) => Key::Lit(LitKey::Nat(BigUint::from(v))),
-        ExprView::NatBig(n) => Key::Lit(LitKey::Nat(chk.st.nat(n).clone())),
+        ExprView::Nat(NatValue::Small(v)) => Key::Lit(LitKey::Nat(Natural::from(v))),
+        ExprView::Nat(NatValue::Big(n)) => Key::Lit(LitKey::Nat(chk.st.nat(n).clone())),
         ExprView::Str(s) => Key::Lit(LitKey::Str(s)),
         ExprView::Const(c, _) => {
             if chk.ctx.config().is_def_eq_stuck_ex && chk.st.expr(e).has_expr_mvar() {
@@ -695,11 +688,11 @@ pub fn get_match_liberal<C: ArenaCtx, S: TrieSource<C>>(
         }
         // `getMatchKeyRootFor e`
         let e = reduce_dt(chk, e, true)?;
-        let (f, args) = spine(chk, e);
+        let (f, args) = chk.spine(e);
         let n = args.len() as u32;
         let k = match chk.st.expr_view(f) {
-            ExprView::NatSmall(v) => Key::Lit(LitKey::Nat(BigUint::from(v))),
-            ExprView::NatBig(m) => Key::Lit(LitKey::Nat(chk.st.nat(m).clone())),
+            ExprView::Nat(NatValue::Small(v)) => Key::Lit(LitKey::Nat(Natural::from(v))),
+            ExprView::Nat(NatValue::Big(m)) => Key::Lit(LitKey::Nat(chk.st.nat(m).clone())),
             ExprView::Str(s) => Key::Lit(LitKey::Str(s)),
             ExprView::FVar(_) => Key::FVar(f, n),
             ExprView::Proj(s, i, _) => Key::Proj(s, i, n),

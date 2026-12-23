@@ -10,21 +10,21 @@ use super::*;
 use lean_obj::Int;
 use lean_obj::closure::Closure;
 
-crate::static_name! {
-    N_HADD = "HAdd.hAdd";
-    N_HMUL = "HMul.hMul";
-    N_HSUB = "HSub.hSub";
-    N_HDIV = "HDiv.hDiv";
-    N_HMOD = "HMod.hMod";
+names! {
+    pub(crate) N_HADD = "HAdd.hAdd";
+    pub(crate) N_HMUL = "HMul.hMul";
+    pub(crate) N_HSUB = "HSub.hSub";
+    pub(crate) N_HDIV = "HDiv.hDiv";
+    pub(crate) N_HMOD = "HMod.hMod";
     N_NEG = "Neg.neg";
-    N_LT = "LT.lt";
+    pub(crate) N_LT = "LT.lt";
     N_LE = "LE.le";
-    N_GT = "GT.gt";
+    pub(crate) N_GT = "GT.gt";
     N_GE = "GE.ge";
     N_EQ = "Eq";
     N_NE = "Ne";
-    N_BEQ = "BEq.beq";
-    N_BNE = "bne";
+    pub(crate) N_BEQ = "BEq.beq";
+    pub(crate) N_BNE = "bne";
     T_INT8 = "Int8";
     T_INT8_OF_NAT = "Int8.ofNat";
     T_INT8_OF_INT = "Int8.ofInt";
@@ -128,7 +128,7 @@ impl Ty {
         (v << s) >> s
     }
     fn of_nat_val(self, n: &Nat) -> i64 {
-        self.trunc(super::uint::nat_low_u64(n) as i64)
+        self.trunc(n.low_u64() as i64)
     }
     fn of_int_val(self, i: &Int) -> i64 {
         self.trunc(int_low_u64(i) as i64)
@@ -165,7 +165,7 @@ impl Ty {
                 lean_types::Boxed::new(v as u64).into_obj(),
             ),
         };
-        Expr::from_obj(Closure::from_obj(inst).apply1(arg))
+        Expr::from_obj(Closure::from_obj(inst).into_apply1(arg))
     }
 }
 
@@ -1014,7 +1014,7 @@ pub mod exports {
 
 // --- the simprocs `declare_sint_simprocs` declares under hygienic names -----------------------
 
-crate::static_name! {
+names! {
     N_OF_NAT_OF_NAT = "OfNat.ofNat";
 }
 

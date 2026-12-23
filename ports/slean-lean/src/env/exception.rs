@@ -58,8 +58,7 @@ pub fn is_max_rec_depth(ex: Exception) -> bool {
     match ex.view() {
         ExceptionView::Error { msg, .. } => {
             let m = crate::data::vocab::message::strip_nested_tags(msg.clone());
-            crate::data::vocab::message::kind(&m)
-                == crate::data::data::options::name("runtime.maxRecDepth")
+            crate::data::vocab::message::kind(&m) == lean_name!("runtime.maxRecDepth")
         }
         _ => false,
     }
@@ -77,7 +76,7 @@ pub fn inst_add_error_message_context_lam_0(
     use lean_obj::Value;
     use lean_types::ProdApi;
     let pair = lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::new(r, msg).into_obj();
-    lean_obj::closure::Closure::cast_ref(&pure).apply2(lean_obj::Obj::boxed(0), pair)
+    lean_obj::closure::Closure::from_obj(pure).into_apply2(lean_obj::Obj::boxed(0), pair)
 }
 
 /// The instance's `add ref msg` (`_lam_1`, given `pure`, `addMessageContext` and `bind`): `do let
@@ -92,8 +91,8 @@ pub fn inst_add_error_message_context_lam_1(
 ) -> lean_obj::Obj {
     use lean_obj::Value;
     let k = inst_add_error_message_context_lam_0_pap(r, pure);
-    let x = lean_obj::closure::Closure::cast_ref(&add_message_context).apply1(msg);
-    lean_obj::closure::Closure::cast_ref(&bind).apply4(
+    let x = lean_obj::closure::Closure::from_obj(add_message_context).into_apply1(msg);
+    lean_obj::closure::Closure::from_obj(bind).into_apply4(
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         x,
@@ -157,11 +156,12 @@ fn throw_with_context(
         get_ref,
         vec![monad.into_obj(), inst.into_obj(), msg.into_obj()],
         |c, r| {
+            let msg = c[2].take();
             let d = crate::data::monad::Dict::of(&c[0]);
             let inst = MonadError::<lean_obj::Obj>::cast_ref(&c[1]);
             let added =
                 lean_obj::closure::Closure::cast_ref(inst.to_add_error_message_context().add())
-                    .apply2(r, c[2].clone());
+                    .apply2(r, msg);
             d.bind_with(added, vec![c[1].clone()], |c, p| {
                 use lean_types::ProdApi;
                 let p = lean_types::Prod::<
@@ -225,7 +225,8 @@ pub fn throw_error_at(
                 Syntax::cast_ref(&c[1]),
                 Syntax::cast_ref(&old),
             );
-            with_ref(MonadError::cast_ref(&c[0]), r, c[2].clone())
+            let x = c[2].take();
+            with_ref(MonadError::cast_ref(&c[0]), r, x)
         },
     )
 }
@@ -271,9 +272,9 @@ pub fn throw_unknown_identifier_at(
         vec![monad.into_obj(), inst.into_obj(), r#ref.into_obj()],
         |c, msg| {
             throw_error_at(
-                lean_types::init::prelude::Monad::from_obj(c[0].clone()),
-                lean_types::lean::exception::MonadError::from_obj(c[1].clone()),
-                lean_types::init::prelude::Syntax::from_obj(c[2].clone()),
+                lean_types::init::prelude::Monad::from_obj(c[0].take()),
+                lean_types::lean::exception::MonadError::from_obj(c[1].take()),
+                lean_types::init::prelude::Syntax::from_obj(c[2].take()),
                 lean_types::lean::message::MessageData::from_obj(msg),
             )
         },
@@ -325,11 +326,11 @@ pub fn throw_unknown_constant(
         ],
         |c, r| {
             throw_unknown_constant_at(
-                lean_types::init::prelude::Monad::from_obj(c[0].clone()),
-                lean_types::lean::environment::MonadEnv::from_obj(c[1].clone()),
-                lean_types::lean::exception::MonadError::from_obj(c[2].clone()),
+                lean_types::init::prelude::Monad::from_obj(c[0].take()),
+                lean_types::lean::environment::MonadEnv::from_obj(c[1].take()),
+                lean_types::lean::exception::MonadError::from_obj(c[2].take()),
                 lean_types::init::prelude::Syntax::from_obj(r),
-                lean_types::init::prelude::Name::from_obj(c[3].clone()),
+                lean_types::init::prelude::Name::from_obj(c[3].take()),
             )
         },
     )
@@ -368,7 +369,7 @@ pub fn mk_unknown_identifier_message_core(
         |c, env| {
             let m = crate::core::rt::monad_env::mk_unknown_identifier_message_core(
                 &lean_types::lean::environment::LeanEnvironment::from_obj(env),
-                lean_types::lean::message::MessageData::from_obj(c[1].clone()),
+                lean_types::lean::message::MessageData::from_obj(c[1].take()),
                 lean_types::init::prelude::Name::cast_ref(&c[2]),
             );
             crate::data::monad::Dict::new(lean_types::init::prelude::Monad::cast_ref(&c[0]))

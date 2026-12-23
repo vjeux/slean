@@ -30,7 +30,6 @@ use crate::tactic_do::util::{
     consume_mdata, get_app_args, get_app_fn, is_app_of, is_app_of_arity, mk_app_n, mk_const0,
     mvar_id_bang,
 };
-use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::r#do::attr::{
@@ -51,27 +50,27 @@ use lean_types::monad::VCGenM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-tactic_do_name! {
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    PROD = "Prod",
-    PROD_MK = "Prod.mk",
-    PROD_FORALL = "Prod.forall",
-    IFF_MPR = "Iff.mpr",
-    TRIPLE = "Std.WP.Triple",
-    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    TOP = "Lean.Order.top",
-    OF_TOP_LE_PROP = "Lean.Order.of_top_le_prop",
-    LE_OF_RIGHT = "Lean.Order.le_of_right",
-    STD_WP_WP = "Std.WP.WP.wp",
-    MEET = "Lean.Order.meet",
-    OF_PROP = "Lean.Order.CompleteLattice.ofProp",
-    I_SUP = "Lean.Order.iSup",
-    TRUE = "True",
-    TRUE_LE_OF_TOP_LE = "Lean.Order.true_le_of_top_le",
-    A = "a",
-    B = "b",
-    P = "p",
-    TRACE_VCGEN = "Elab.Tactic.Do.vcgen",
+names! {
+    OF_NAT_OF_NAT = "OfNat.ofNat";
+    PROD = "Prod";
+    PROD_MK = "Prod.mk";
+    PROD_FORALL = "Prod.forall";
+    IFF_MPR = "Iff.mpr";
+    TRIPLE = "Std.WP.Triple";
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
+    TOP = "Lean.Order.top";
+    OF_TOP_LE_PROP = "Lean.Order.of_top_le_prop";
+    LE_OF_RIGHT = "Lean.Order.le_of_right";
+    STD_WP_WP = "Std.WP.WP.wp";
+    MEET = "Lean.Order.meet";
+    OF_PROP = "Lean.Order.CompleteLattice.ofProp";
+    I_SUP = "Lean.Order.iSup";
+    TRUE = "True";
+    TRUE_LE_OF_TOP_LE = "Lean.Order.true_le_of_top_le";
+    A = "a";
+    pub(crate) B = "b";
+    P = "p";
+    TRACE_VCGEN = "Elab.Tactic.Do.vcgen";
 }
 
 /// `isDuplicable e` (`Solve`'s copy).
@@ -1087,8 +1086,8 @@ pub fn solve(v: &mut VCGenM<'_>, scope: &Scope, goal: &MVarId) -> MetaResult<Sol
     })
 }
 
-tactic_do_name! {
-    SOLVE_PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
+names! {
+    SOLVE_PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
 }
 
 /// `commitFrameRule goal info fp`: the frame rule applied to a copy of `goal`, and the weakest
@@ -1390,8 +1389,8 @@ pub fn elab_frame(
     })
 }
 
-crate::tactic_do_name! {
-    TRACE_VCGEN_SOLVE = "Elab.Tactic.Do.vcgen",
+names! {
+    TRACE_VCGEN_SOLVE = "Elab.Tactic.Do.vcgen";
 }
 
 /// `matchFrame? fp info`: the earliest unretired `frames` alternative matching the program, its
@@ -1462,7 +1461,7 @@ pub fn match_frame_q(
     let mk_resource_ty =
         <lean_obj::closure::Closure as lean_obj::Value>::from_obj(fp.mk_resource_ty().clone());
     let resource_ty = mk_resource_ty
-        .call(meta_v(v), vec![lean_obj::Value::into_obj(info.clone())])
+        .into_call(meta_v(v), vec![lean_obj::Value::into_obj(info.clone())])
         .map(<Expr as lean_obj::Value>::from_obj)
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let frame = elab_frame(v, &resource_ty, &entry, &res)?;
@@ -1660,7 +1659,7 @@ pub fn apply_spec(
         let mk_op_app = lean_obj::closure::Closure::from_monadic_fn_local::<
             lean_types::monad::SymFamily,
         >(0, move |s, _| {
-            let e = mk_op_app_m.call(
+            let e = mk_op_app_m.clone().into_call(
                 super::handles::meta_s(s),
                 vec![Value::into_obj(info2.clone())],
             )?;
@@ -1679,7 +1678,7 @@ pub fn apply_spec(
         let proc_ = <lean_obj::closure::Closure as Value>::from_obj(fp.proc().clone());
         let decision = <FrameDecision as Value>::from_obj(
             proc_
-                .call(super::handles::grind_v(v), vec![infer_info.into_obj()])
+                .into_call(super::handles::grind_v(v), vec![infer_info.into_obj()])
                 .map_err(lean_types::lean::exception::Exception::from_obj)?,
         );
         if let FrameDecisionView::Commit { excess_states, k } = decision.view() {
@@ -1717,7 +1716,7 @@ pub fn apply_spec(
             };
             let k = <lean_obj::closure::Closure as Value>::from_obj(k);
             let split = <FrameSplit as Value>::from_obj(
-                k.call(super::handles::grind_v(v), vec![fgoal.clone().into_obj()])
+                k.into_call(super::handles::grind_v(v), vec![fgoal.clone().into_obj()])
                     .map_err(lean_types::lean::exception::Exception::from_obj)?,
             );
             trace(v, TRACE_VCGEN_SOLVE.get(), || {
@@ -1912,12 +1911,13 @@ pub mod exports {
             .collect();
         let k = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(k);
         super::with_let_decls_dnd(v, &decls, &mut |v, fvs| {
-            k.call(
-                v,
-                vec![lean_obj::Value::into_obj(LArray::from_vec(fvs.to_vec()))],
-            )
-            .map(<Expr as lean_obj::Value>::from_obj)
-            .map_err(lean_types::lean::exception::Exception::from_obj)
+            k.clone()
+                .into_call(
+                    v,
+                    vec![lean_obj::Value::into_obj(LArray::from_vec(fvs.to_vec()))],
+                )
+                .map(<Expr as lean_obj::Value>::from_obj)
+                .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }
 

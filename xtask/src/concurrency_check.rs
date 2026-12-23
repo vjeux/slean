@@ -7,9 +7,8 @@
 //! (`acquire_for_work(8, …)`). Pre-push runs it.
 //!
 //! Read from the crates' sources, comments left out, without their `tests/` and `benches/`
-//! directories (a test may start the threads it tests with). Allowed: slean-rt-core's task manager
-//! until its own pool takes its threads from the budget (the second phase); and slean-oracle,
-//! which measures the machine rather than spreading work.
+//! directories (a test may start the threads it tests with). Allowed: slean-os, which asks the
+//! system for slean-base; and slean-oracle, which measures the machine rather than spreading work.
 //!
 //! And (spec 044 FR38, FR10) no crate whose code a session can run uses std's own `Mutex`,
 //! `RwLock`, `OnceLock`, `LazyLock`, `Once` or `thread::scope`: slean-base's `sync` has them, noting
@@ -18,11 +17,9 @@
 
 use std::path::{Path, PathBuf};
 
-/// The files that may name what the check refuses.
-const ALLOWED_FILES: &[&str] = &["engines/slean-rt-core/src/task.rs"];
-
-/// The crates left out: slean-base (the budget itself) and the tools that measure the machine.
-const LEFT_OUT_CRATES: &[&str] = &["slean-base", "slean-oracle"];
+/// The crates left out: slean-base (the budget itself), slean-os (what the system says) and the tools that measure
+/// the machine.
+const LEFT_OUT_CRATES: &[&str] = &["slean-base", "slean-oracle", "slean-os"];
 
 /// The files that may use std's locks: slean-base's own over them, and the allocator, whose
 /// settings are read as the process starts (noting a wait could allocate).
@@ -53,7 +50,7 @@ const SESSION_CRATES: &[&str] = &[
 ];
 
 /// Files and directories of [`SESSION_CRATES`] that are programs of their own.
-const PROGRAMS: &[&str] = &["main.rs", "corpus.rs", "kcheck", "leanc"];
+const PROGRAMS: &[&str] = &["main.rs", "kcheck", "leanc"];
 
 /// Each use in `text`'s code of what holds a lock inside std that nobody sees others wait for: its line
 /// and what to use instead.
@@ -157,6 +154,18 @@ fn refused(text: &str) -> Vec<(usize, String)> {
         "available_parallelism",
         "use slean_base::concurrency::budget() (processors() for the machine's own count)",
     );
+    for asked in [
+        "_SC_NPROCESSORS",
+        "GetActiveProcessorCount(",
+        "GetSystemInfo(",
+        "var(\"LEAN_NUM_THREADS\")",
+        "var_os(\"LEAN_NUM_THREADS\")",
+    ] {
+        find_all(
+            asked,
+            "use slean_base::concurrency (budget(), processors(), machine_processors(), lean_num_threads())",
+        );
+    }
     find_all(
         "ThreadPoolBuilder",
         "use slean_base::concurrency::{par_map, spread, join} or start_pool()",
@@ -242,9 +251,6 @@ pub fn check(root: &Path) -> Result<usize, String> {
     files.sort();
     for f in &files {
         let rel = f.strip_prefix(root).unwrap_or(f).display().to_string();
-        if ALLOWED_FILES.contains(&rel.as_str()) {
-            continue;
-        }
         let Ok(text) = std::fs::read_to_string(f) else {
             continue;
         };
@@ -307,6 +313,10 @@ mod tests {
         assert_eq!(lines, vec![2, 3, 4, 5, 7, 8], "{r:?}");
         assert!(r[0].1.starts_with("available_parallelism"));
         assert!(r[2].1.contains("DECODE_THREADS"));
+        let text = "let n = unsafe { libc::sysconf(libc::_SC_NPROCESSORS_ONLN) };\n\
+                    let n = std::env::var_os(\"LEAN_NUM_THREADS\");\n";
+        let lines: Vec<usize> = refused(text).iter().map(|(l, _)| *l).collect();
+        assert_eq!(lines, vec![1, 2]);
         let fine = "let n = slean_base::concurrency::budget();\n\
                     let p = acquire_for_work(jobs.len() + 1, 0);\n\
                     let v = par_map(chunks.len(), |k| k);\n\

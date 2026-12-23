@@ -298,7 +298,8 @@ fn prune(cache: &Path, new: &Path) {
 /// headers and pack format ([`stand_in`]) stands in for a missing one before any build, which
 /// [`stood_in`] then names.
 pub(crate) fn install(toolchain: &Path, any_compiler: bool) -> Result<Got, String> {
-    let cache = slean_base::cache_dir("dev-core")
+    let cache = slean_base::Cache::DevCores
+        .dir()
         .ok_or("no cache directory for the toolchain's core (XDG_CACHE_HOME, HOME)")?;
     install_in(toolchain, &cache, any_compiler)
 }

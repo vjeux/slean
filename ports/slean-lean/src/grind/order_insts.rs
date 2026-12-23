@@ -5,7 +5,6 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::grind::handles::{Res, sym};
-use crate::name;
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
@@ -13,12 +12,12 @@ use lean_types::lean::level::Level;
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 
-name! {
-    LAWFUL_ORDER_LT = "Std.LawfulOrderLT",
-    IS_PREORDER = "Std.IsPreorder",
-    IS_PARTIAL_ORDER = "Std.IsPartialOrder",
-    IS_LINEAR_ORDER = "Std.IsLinearOrder",
-    IS_LINEAR_PREORDER = "Std.IsLinearPreorder",
+names! {
+    LAWFUL_ORDER_LT = "Std.LawfulOrderLT";
+    IS_PREORDER = "Std.IsPreorder";
+    IS_PARTIAL_ORDER = "Std.IsPartialOrder";
+    IS_LINEAR_ORDER = "Std.IsLinearOrder";
+    IS_LINEAR_PREORDER = "Std.IsLinearPreorder";
 }
 
 /// `mkConst n [u]`.

@@ -85,7 +85,7 @@ pub fn for_in(
             Some(pc) => pc.field(0).clone(),
             None => unreachable!("a pair"),
         };
-        Closure::cast_ref(&c[0]).apply2(a, st)
+        Closure::from_obj(c[0].take()).into_apply2(a, st)
     });
     map::for_in(
         beq,
@@ -110,7 +110,7 @@ pub fn fold_m(
         args.pop();
         let a = args.pop().unwrap();
         let d = args.pop().unwrap();
-        Closure::cast_ref(&c[0]).apply2(d, a)
+        Closure::from_obj(c[0].take()).into_apply2(d, a)
     });
     map::foldl_m(
         inst,
@@ -125,7 +125,9 @@ pub fn fold_m(
 #[lean_obj::lean_export("Lean.PersistentHashSet.fold", erased = [0, 3], boxed, red_arg(x4, x5, x6))]
 pub fn fold(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, f: Obj, init: Obj, s: PSet) -> Obj {
     let f = Closure::from_obj(f);
-    raw::foldl(s.as_obj(), init, |acc, a, _| f.apply2(acc, a.clone()))
+    raw::foldl(s.as_obj(), init, |acc, a, _| {
+        f.clone().into_apply2(acc, a.clone())
+    })
 }
 /// `toList s`: `s.set.toList.map (·.1)`.
 #[lean_obj::lean_export("Lean.PersistentHashSet.toList", erased = [0], boxed, red_arg(x3))]

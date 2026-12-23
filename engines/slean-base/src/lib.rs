@@ -1,43 +1,70 @@
 //! slean's configuration surface (spec 007): where slean keeps its caches and its secret, read
 //! from the environment in one place.
 //!
-//! - [`cache_root`]: `$XDG_CACHE_HOME/slean`, else `$HOME/.cache/slean`. Every cache slean writes
-//!   is a directory of it ([`cache_dir`]: `images`, `regions`, `proofs`, `cdn`, …), so that one
-//!   directory holds them all.
+//! - [`Cache`]: what slean keeps for its user, each a directory of `$XDG_CACHE_HOME/slean`, else
+//!   `$HOME/.cache/slean`.
 //! - [`secret_key`]: the keys that authenticate what slean reads back from its caches (import
 //!   images, sealed shared libraries: spec 003 FR14), each derived for its purpose from one
 //!   per-user secret kept apart from the caches, in [`config_root`]`/key`.
 #![forbid(unsafe_code)]
 
+/// spec 002 FR40: where Lean's `Std.HashMap` keeps an entry.
+pub mod buckets;
+pub mod c_number;
+/// spec 007 FR1, FR9: what slean keeps for its user.
+pub mod cache;
+/// spec 002 FR29: which characters are letters of a name.
+pub mod chars;
 pub mod concurrency;
 pub mod env;
+pub mod exit_code;
+/// spec 011 FR32: what a file was, and which file it is.
+pub mod file;
 pub mod fsgate;
 pub mod hash;
+pub mod layout;
 pub mod lean_release;
-pub mod lru;
+pub mod lean_text;
+mod lru;
 /// spec 017 FR73: the number of what this slean writes.
 pub mod made;
 /// spec 014 FR92: arithmetic on the magnitudes of big numbers.
 pub mod mag;
 pub mod mem;
 pub mod modname;
+/// spec 002 FR44: which name a text is.
+pub mod names;
 pub mod natives;
+pub mod number;
 /// spec 031 FR106: what the process observes, for a recorder.
 pub mod observe;
+/// spec 015 FR55: what a process has opened from files, each opened once.
+pub mod open_cache;
+pub mod os_error;
 pub mod panic;
+pub mod part;
 /// spec 031 FR106: slean-lake's `lake build` plans and their file.
 pub mod plan_file;
 /// spec 017 FR48: the proof-term cache's bodies whose elaboration printed.
 pub mod printed;
+/// spec 004 FR85: numbers at random, the same for a seed.
+pub mod random;
 pub mod regions;
 pub mod replace;
 pub mod scoped;
 pub mod session_cache;
-/// spec 031 FR106: file stamps.
-pub mod stamp;
+/// spec 002 FR39: Lean's two sorts.
+pub mod sort;
+pub mod stack;
 pub mod sync;
+/// spec 001 FR3: the word `data` of each universe level and each expression.
+pub mod term_data;
+pub mod toolchain;
+pub mod utf16;
+/// spec 010 FR11: the bytes of a character.
+pub mod utf8;
+pub use cache::Cache;
 pub use env::{LogTarget, debug, log, off, tune};
-pub use lru::evict_lru;
 
 /// std's `eprintln!`, for code a session may run: a thread that stops for good in the middle of it
 /// doesn't keep the lock of the process's standard error (spec 044 FR10).
@@ -57,28 +84,37 @@ use std::path::{Path, PathBuf};
 /// `$<xdg>/slean`, else `$HOME/<fallback>/slean`, `var` reading the environment; an empty value
 /// is no value (the XDG base directory rule). On Windows, also falls back to `%LOCALAPPDATA%`
 /// (cache) / `%APPDATA%` (config) or `%USERPROFILE%/<fallback>` (spec 035 FR11).
-fn user_dir(var: impl Fn(&str) -> Option<OsString>, xdg: &str, fallback: &str) -> Option<PathBuf> {
-    let set = |name: &str| var(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-    let base = set(xdg).or_else(|| set("HOME").map(|h| h.join(fallback)));
+fn user_dir(
+    value: impl Fn(env::Var) -> Option<OsString>,
+    xdg: env::Var,
+    fallback: &str,
+) -> Option<PathBuf> {
+    let set = |var| value(var).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let base = set(xdg).or_else(|| set(env::HOME).map(|h| h.join(fallback)));
     #[cfg(windows)]
     let base = base
         .or_else(|| {
-            let win_var = if xdg == "XDG_CACHE_HOME" {
-                "LOCALAPPDATA"
+            let windows = if xdg.name == env::XDG_CACHE_HOME.name {
+                env::LOCALAPPDATA
             } else {
-                "APPDATA"
+                env::APPDATA
             };
-            set(win_var)
+            set(windows)
         })
-        .or_else(|| set("USERPROFILE").map(|h| h.join(fallback)));
-    base.map(|d| d.join("slean"))
+        .or_else(|| set(env::USERPROFILE).map(|h| h.join(fallback)));
+    base.map(|d| own_in(&d))
+}
+
+/// slean's own directory in `dir`, where each program of the user's has one.
+fn own_in(dir: &Path) -> PathBuf {
+    dir.join("slean")
 }
 
 /// spec 017 FR44, spec 007 DEC-3: `SLEAN_PACK=0` (`--olean`): modules are read from `.olean` files
 /// only, never from a pack.
 pub fn olean_only() -> bool {
     static O: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
-    *O.get_or_init(|| packs_off(std::env::var_os("SLEAN_PACK").as_deref()))
+    *O.get_or_init(|| packs_off(env::SLEAN_PACK.get().as_deref()))
 }
 
 /// spec 007 DEC-3: whether `SLEAN_PACK`'s value `v` turns slean's packs off (`0`, `off` or
@@ -88,44 +124,35 @@ pub fn packs_off(v: Option<&std::ffi::OsStr>) -> bool {
         .is_some_and(|v| matches!(v, "0" | "off" | "false"))
 }
 
-/// spec 007 FR1: the root of slean's caches: `$XDG_CACHE_HOME/slean`, else `$HOME/.cache/slean`
-/// (`None` with neither).
-pub fn cache_root() -> Option<PathBuf> {
-    user_dir(|v| std::env::var_os(v), "XDG_CACHE_HOME", ".cache")
-}
-
-/// spec 007 FR1: the cache `name`, a directory of [`cache_root`].
-pub fn cache_dir(name: &str) -> Option<PathBuf> {
-    cache_root().map(|r| r.join(name))
-}
-
-/// spec 007 FR1: the cache `name` [`cache_dir`] names when `XDG_CACHE_HOME` is `cache_home`: the
-/// oracle, xtask's checks and tests give a run a cache home of their own and read its caches.
-pub fn cache_dir_in(cache_home: &Path, name: &str) -> PathBuf {
-    cache_home.join("slean").join(name)
-}
-
 /// The root of slean's own configuration: `$XDG_CONFIG_HOME/slean`, else `$HOME/.config/slean`
 /// (`None` with neither).
 pub fn config_root() -> Option<PathBuf> {
-    user_dir(|v| std::env::var_os(v), "XDG_CONFIG_HOME", ".config")
+    user_dir(env::Var::get, env::XDG_CONFIG_HOME, ".config")
 }
 
 /// A key: 32 bytes.
 pub type Key = [u8; 32];
 
-/// The purpose of the key that seals the shared libraries slean-ir caches (plugin shims).
+/// The purpose of the key that seals what lies elsewhere than in a cache ([`Cache::key`]): a snapshot, a shared library.
 pub const SEAL_KEY: &str = "slean 2026-12-14 shared library seal";
-/// The purpose of the key that seals the record of validated `.olean` files (slean-olean).
-pub const OLEAN_VALIDATED_KEY: &str = "slean 2026-12-14 validated olean record";
+
+/// Where the seal of `file` is.
+pub fn seal_path(file: &Path) -> PathBuf {
+    let mut s = file.as_os_str().to_owned();
+    s.push(".seal");
+    PathBuf::from(s)
+}
+
+/// The name of a user's secret, in the directory where it is.
+const SECRET: &str = "key";
 
 /// Where this user's secret lives: [`config_root`]`/key` (tests keep their own through
 /// `XDG_CONFIG_HOME`).
 pub fn key_path() -> Option<PathBuf> {
-    config_root().map(|c| c.join("key"))
+    config_root().map(|c| c.join(SECRET))
 }
 
-/// spec 007 FR2: the key of `purpose` ([`SEAL_KEY`], [`OLEAN_VALIDATED_KEY`]), derived from this user's
+/// spec 007 FR2: the key of `purpose` ([`SEAL_KEY`], [`Cache::key`]), derived from this user's
 /// secret, which is made when there is none (32 bytes of the system's randomness, readable by
 /// its owner only). Keys of different purposes are unrelated, so that what one authenticates
 /// never passes for another's.
@@ -137,7 +164,7 @@ pub fn secret_key(purpose: &str) -> Result<Key, String> {
 /// [`secret_key`] of a secret of its own in `dir`, a directory that nobody but this user can read: for what is
 /// kept there alone.
 pub fn secret_key_in(dir: &Path, purpose: &str) -> Result<Key, String> {
-    secret_at(&dir.join("key"), true).map(|s| derive(purpose, &s))
+    secret_at(&dir.join(SECRET), true).map(|s| derive(purpose, &s))
 }
 
 /// The key of `purpose` when this user's secret already exists (a reader with nothing to check
@@ -179,8 +206,7 @@ fn secret_at(path: &Path, make: bool) -> Result<Key, String> {
         .map_err(|_| format!("{p}: slean's key is 32 bytes"))
 }
 
-/// Writes a new secret at `path`, unless another process just did: the complete file is linked
-/// into place, so that no reader sees part of one, and the first link wins.
+/// Writes a new secret at `path`, whole, unless another process just did: that one's is everybody's then.
 fn make_secret(path: &Path) -> Result<(), String> {
     let dir = path.parent().ok_or("slean's key path has no directory")?;
     let mut builder = std::fs::DirBuilder::new();
@@ -200,39 +226,21 @@ fn make_secret(path: &Path) -> Result<(), String> {
         .map_err(|e| format!("/dev/urandom: {e}"))?;
     #[cfg(windows)]
     getrandom::fill(&mut secret).map_err(|e| format!("system randomness: {e}"))?;
-    let tmp = dir.join(format!(
-        ".key.{}.{:?}",
-        std::process::id(),
-        std::thread::current().id()
-    ));
-    let mut opts = std::fs::OpenOptions::new();
-    opts.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        opts.mode(0o600);
-    }
-    let written = opts.open(&tmp).and_then(|mut f| {
-        f.write_all(&secret)?;
-        f.sync_all()
+    let made = replace::New::private(path).and_then(|mut new| {
+        new.write_all(&secret)?;
+        new.put_first()
     });
-    let linked = written.and_then(|()| std::fs::hard_link(&tmp, path));
-    let _ = std::fs::remove_file(&tmp);
-    match linked {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
-        Err(e) => Err(format!("{}: {e}", path.display())),
-    }
+    made.map_err(|e| format!("{}: {e}", path.display()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn env<'a>(vars: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<OsString> + 'a {
-        move |name| {
+    fn given<'a>(vars: &'a [(&'a str, &'a str)]) -> impl Fn(env::Var) -> Option<OsString> + 'a {
+        move |var| {
             vars.iter()
-                .find(|(n, _)| *n == name)
+                .find(|(n, _)| *n == var.name)
                 .map(|(_, v)| OsString::from(v))
         }
     }
@@ -241,7 +249,7 @@ mod tests {
     /// empty variable counts as unset; with neither there is none.
     #[test]
     fn the_cache_root_follows_xdg_then_home() {
-        let root = |vars: &[(&str, &str)]| user_dir(env(vars), "XDG_CACHE_HOME", ".cache");
+        let root = |vars: &[(&str, &str)]| user_dir(given(vars), env::XDG_CACHE_HOME, ".cache");
         assert_eq!(
             root(&[("XDG_CACHE_HOME", "/c"), ("HOME", "/h")]),
             Some(PathBuf::from("/c/slean"))
@@ -284,7 +292,7 @@ mod tests {
             let mode = std::fs::metadata(&path).unwrap().permissions().mode();
             assert_eq!(mode & 0o777, 0o600);
         }
-        let validated = derive(OLEAN_VALIDATED_KEY, &s);
+        let validated = derive("another purpose", &s);
         let seal = derive(SEAL_KEY, &s);
         assert_ne!(validated, seal);
         assert_ne!(validated, s);
@@ -307,6 +315,21 @@ mod tests {
         assert_eq!(secret_at(&path, false).unwrap(), [7u8; 32]);
         std::fs::write(&path, [7u8; 16]).unwrap();
         assert!(secret_at(&path, false).unwrap_err().contains("32 bytes"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 017 FR77: a secret is made whatever a process that was killed while it made one has left, also one with the same
+    /// number, as the first process of each container has. Red first: the name that it wrote under was made of the
+    /// process's number and the thread's, a file there was taken for the finished secret, and there was none.
+    #[test]
+    fn a_secret_is_made_whatever_a_killed_process_left() {
+        let d = scratch("left");
+        std::fs::create_dir_all(&d).unwrap();
+        let (process, thread) = (std::process::id(), std::thread::current().id());
+        std::fs::write(d.join(format!(".key.{process}.{thread:?}")), [7u8; 5]).unwrap();
+        let path = d.join("key");
+        let secret = secret_at(&path, true).unwrap();
+        assert_eq!(secret_at(&path, false).unwrap(), secret);
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -349,13 +372,13 @@ mod pack_tests {
 /// the other one said and how it ended.
 #[cfg(test)]
 fn alone(test: &str) -> Option<std::process::Output> {
-    const ALONE: &str = "SLEAN_INTERNAL_TEST_ALONE";
-    if std::env::var_os(ALONE).is_some() {
+    let alone = env::SLEAN_INTERNAL_TEST_ALONE;
+    if alone.is_set() {
         return None;
     }
     let out = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", test, "--nocapture", "--test-threads=1"])
-        .env(ALONE, "1")
+        .env(alone.name, "1")
         .output()
         .unwrap();
     let said = String::from_utf8_lossy(&out.stdout);

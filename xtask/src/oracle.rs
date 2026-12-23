@@ -24,8 +24,9 @@ pub const USAGE: &str =
 )]
 struct OracleArgs {
     /// The corpus (`list` prints them); or `diff <a.ndjson> <b.ndjson>` to compare two exports
-    /// declaration by declaration; or `diff-builds <project> <build-a> <build-b>` to compare two
-    /// build directories of a Lake project (files, and the declarations of differing .oleans); or
+    /// declaration by declaration; or `diff-builds <before>[,<before>…] <after>[,<after>…]` to hold what
+    /// builds of the same sources wrote before and after a change together (workspaces, toolchains or build
+    /// directories; several builds on a side tell a change from what varies from build to build); or
     /// `library` to compare the core library of a slean toolchain with stock Lean's; or `calls
     /// [<module>,…]` to call the core library's functions (those of `Init` and `Std`, or below the
     /// modules) on edge values, on both sides.
@@ -105,9 +106,9 @@ struct OracleArgs {
     /// build stops within seconds; the rest are reported not run.
     #[arg(long)]
     fail_fast: bool,
-    /// Every item must pass: one that fails, declines, times out or errors fails the run (spec
-    /// 040 FR20; batch-check and the nightly run Mathlib with it). Without it, only cross-check
-    /// mismatches and `--baseline` regressions do.
+    /// Every item must pass: one that declines fails the run too (spec 040 FR20; batch-check and the
+    /// nightly run Mathlib with it). Without it, one that fails, times out or errors does, and with
+    /// `--baseline` only one that is new or passed there.
     #[arg(long)]
     strict: bool,
     /// A variant of slean's environment (`KEY=VALUE`, repeatable; e.g. `SLEAN_JIT=1`): one run
@@ -344,6 +345,25 @@ pub fn work_dir(explicit: Option<PathBuf>) -> PathBuf {
 /// environment.
 type Pass = (String, Vec<(String, String)>);
 
+/// Says what `held` found; an error where an output changed.
+fn diff_builds(held: &slean_oracle::builds::Held) -> Result<(), String> {
+    for line in &held.vary {
+        println!("varies: {line}");
+    }
+    for line in &held.differ {
+        println!("differs: {line}");
+    }
+    let (differ, vary) = (held.differ.len(), held.vary.len());
+    println!(
+        "{} outputs are the same in all builds, {vary} vary from build to build, {differ} differ",
+        held.same
+    );
+    match differ {
+        0 => Ok(()),
+        _ => Err("the builds differ".into()),
+    }
+}
+
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let argv = std::iter::once("cargo xtask oracle".to_string()).chain(args);
     let mut a = match OracleArgs::try_parse_from(argv) {
@@ -460,7 +480,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Err("the exports differ".into())
         };
     }
-    if !a.files.is_empty() && a.corpus != "diff-builds" && a.corpus != "calls" {
+    if a.corpus == "diff-builds" {
+        let [before, after] = a.files.as_slice() else {
+            return Err(
+                "usage: cargo xtask oracle diff-builds <before>[,<before>…] <after>[,<after>…]"
+                    .into(),
+            );
+        };
+        let each = |list: &PathBuf| -> Vec<PathBuf> {
+            let list = list.to_string_lossy();
+            list.split(',').map(PathBuf::from).collect()
+        };
+        return diff_builds(&slean_oracle::builds::hold(&each(before), &each(after))?);
+    }
+    if !a.files.is_empty() && a.corpus != "calls" {
         return Err(format!("unexpected arguments: {:?}", a.files));
     }
     let work = work_dir(a.work_dir.clone());
@@ -549,25 +582,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             slean_oracle::calls::check(&reference, &slean, &work, &opts)?
         );
         return Ok(());
-    }
-    if a.corpus == "diff-builds" {
-        let [project, x, y] = a.files.as_slice() else {
-            return Err(
-                "usage: cargo xtask oracle diff-builds <project> <build-dir-a> <build-dir-b>"
-                    .into(),
-            );
-        };
-        let ctx = Ctx::new(work.clone(), 1, reference, None, false, false)?;
-        let diffs = slean_oracle::edits::compare_build_dirs(&ctx, project, x, y)?;
-        for d in &diffs {
-            println!("{d}");
-        }
-        return if diffs.is_empty() {
-            println!("identical");
-            Ok(())
-        } else {
-            Err("the builds differ".into())
-        };
     }
     let corpus_name = a.corpus.as_str();
     let corpus = corpora::by_name(corpus_name).ok_or_else(|| {
@@ -1141,10 +1155,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         println!("no regressions against {}", b.display());
     }
-    if a.strict {
-        report.strict_verdict()?;
+    match (a.strict, &a.baseline) {
+        (true, _) => report.strict_verdict(),
+        (false, Some(_)) => Ok(()),
+        (false, None) => report.verdict(),
     }
-    Ok(())
 }
 
 /// The Mathlib canary's file (spec 040 FR23).

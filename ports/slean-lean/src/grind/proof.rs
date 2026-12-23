@@ -15,7 +15,6 @@ use crate::grind::meta_calls::infer_type;
 use crate::grind::meta_calls::mk_eq_refl;
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::meta_types::TransparencyMode;
@@ -29,18 +28,18 @@ use lean_types::{BoxedApi, List, Option as LOption};
 use slean_meta_arena::grind::NodeId;
 use slean_meta_arena::grind::egraph::node_flag;
 
-name! {
-    EQ = "Eq",
-    NESTED_PROOF = "Lean.Grind.nestedProof",
-    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable",
-    NESTED_PROOF_CONGR = "Lean.Grind.nestedProof_congr",
-    NESTED_DECIDABLE_CONGR = "Lean.Grind.nestedDecidable_congr",
-    HEQ_CONGR = "Lean.Grind.heq_congr",
-    EQ_CONGR = "Lean.Grind.eq_congr",
-    HEQ_CONGR_SYMM = "Lean.Grind.heq_congr'",
-    EQ_CONGR_SYMM = "Lean.Grind.eq_congr'",
-    IMPLIES_CONGR = "implies_congr",
-    X = "x",
+names! {
+    EQ = "Eq";
+    NESTED_PROOF = "Lean.Grind.nestedProof";
+    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable";
+    NESTED_PROOF_CONGR = "Lean.Grind.nestedProof_congr";
+    NESTED_DECIDABLE_CONGR = "Lean.Grind.nestedDecidable_congr";
+    HEQ_CONGR = "Lean.Grind.heq_congr";
+    EQ_CONGR = "Lean.Grind.eq_congr";
+    HEQ_CONGR_SYMM = "Lean.Grind.heq_congr'";
+    EQ_CONGR_SYMM = "Lean.Grind.eq_congr'";
+    IMPLIES_CONGR = "implies_congr";
+    X = "x";
 }
 
 const MODULE: &str = "Lean.Meta.Tactic.Grind.Proof";
@@ -194,8 +193,7 @@ fn is_congr_default_proof_target(
     if !f.ptr_eq(gf) {
         return Ok(false);
     }
-    let info =
-        crate::meta::fun_info::exports::get_fun_info_ported(meta(g), f.clone(), LOption::none())?;
+    let info = crate::meta::fun_info::exports::get_fun_info(meta(g), f.clone(), LOption::none())?;
     let params = info.param_info().clone();
     let (mut l, mut r, mut i) = (lhs.clone(), rhs.clone(), num_args);
     while let Some((lf, la)) = app_parts(&l) {
@@ -444,8 +442,7 @@ fn mk_hcongr_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<
             "PANIC at _private.Lean.Meta.Tactic.Grind.Proof.0.Lean.Meta.Grind.mkHCongrProof {MODULE}:219:4: assertion violation: rhs.getAppNumArgs == numArgs\n    "
         ))?;
     }
-    let info =
-        crate::meta::fun_info::exports::get_fun_info_ported(meta(g), f.clone(), LOption::none())?;
+    let info = crate::meta::fun_info::exports::get_fun_info(meta(g), f.clone(), LOption::none())?;
     if crate::meta::fun_info::exports::get_arity(&info) < Nat::small(num_args) {
         let unsupported = |g: &mut GoalM<'_>| -> Res<Expr> {
             throw_error(

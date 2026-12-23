@@ -18,8 +18,10 @@ use lean_types::init::prelude::{
     MacroScopesView, Name, NameView, PreresolvedView, Syntax, SyntaxView,
 };
 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
+use lean_types::lean::data::open_decl::OpenDecl;
+use lean_types::lean::data::options::Options;
 use lean_types::lean::data::persistent_array::PersistentArrayApi as _;
-use lean_types::lean::environment::LeanEnvironmentApi as _;
+use lean_types::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};
 use lean_types::lean::expr::Expr;
 use lean_types::lean::local_context::{LocalContext, LocalContextApi as _, LocalDecl};
 use lean_types::lean::message::MessageData;
@@ -203,6 +205,38 @@ fn lctx_name_index(
 /// One resolution result: the declaration's name and the remaining components (field names).
 pub type Resolution = Prod<Name, List<LString>>;
 
+/// What `resolveGlobalName` reads of its monad.
+struct Scope {
+    env: LeanEnvironment,
+    options: Options,
+    namespace: Name,
+    open_decls: List<OpenDecl>,
+}
+
+impl Scope {
+    fn of<'a, H: TraceM<'a>>(h: &mut H) -> Scope {
+        let core = h.trace_core();
+        let ctx = core.ctx();
+        Scope {
+            options: crate::env::core_m_ops::checked_options(ctx),
+            namespace: ctx.to_cold().curr_namespace().clone(),
+            open_decls: ctx.to_cold().open_decls().clone(),
+            env: core.with_state(|s| s.env().clone()),
+        }
+    }
+
+    /// `ResolveName.resolveGlobalName`.
+    fn resolve(&self, id: &Name) -> List<Resolution> {
+        super::resolve_global_name(
+            self.env.clone(),
+            &self.options,
+            self.namespace.clone(),
+            self.open_decls.clone(),
+            id.clone(),
+        )
+    }
+}
+
 /// `resolveGlobalName id enableLog`: `ResolveName.resolveGlobalName` over the environment, the
 /// options, the current namespace and the open declarations; when `enableLog` holds and the
 /// environment is exporting, `checkPrivateInPublic` on the first private result.
@@ -221,18 +255,9 @@ fn resolve_global_name_at<'a, H: TraceM<'a>>(
     id: &Name,
     enable_log: bool,
 ) -> CoreResult<List<Resolution>> {
-    let core = h.trace_core();
-    let env = core.with_state(|s| s.env().clone());
-    let core_ctx = core.ctx().clone();
-    let opts = crate::env::core_m_ops::checked_options(&core_ctx);
-    let res = super::resolve_global_name(
-        env.clone(),
-        &opts,
-        core_ctx.to_cold().curr_namespace().clone(),
-        core_ctx.to_cold().open_decls().clone(),
-        id.clone(),
-    );
-    if enable_log && env.is_exporting() {
+    let scope = Scope::of(h);
+    let res = scope.resolve(id);
+    if enable_log && scope.env.is_exporting() {
         if let Some(prv) = res
             .iter()
             .find(|p| crate::core::private_name::is_private_name(p.fst()))
@@ -362,6 +387,7 @@ fn root_namespace_append(n: &Name) -> Name {
 /// (`resolveGlobalName (enableLog := false)`) to exactly `n₀` and passes `filter`.
 fn try_resolve<'a, H: TraceM<'a>>(
     h: &mut H,
+    scope: &Scope,
     n0: &Name,
     filter: Filter<'_, H>,
     view: Option<&MacroScopesView>,
@@ -373,7 +399,7 @@ fn try_resolve<'a, H: TraceM<'a>>(
         }
         None => n,
     };
-    let rs = resolve_global_name(h, &n2, false)?;
+    let rs = scope.resolve(&n2);
     let mut it = rs.iter();
     let (Some(p), None) = (it.next(), it.next()) else {
         return Ok(None);
@@ -388,6 +414,7 @@ fn try_resolve<'a, H: TraceM<'a>>(
 /// prefix dropped) that `tryResolve` accepts; none for a name with macro scopes.
 fn unresolve_name_core<'a, H: TraceM<'a>>(
     h: &mut H,
+    scope: &Scope,
     n0: &Name,
     filter: Filter<'_, H>,
     view: Option<&MacroScopesView>,
@@ -400,7 +427,7 @@ fn unresolve_name_core<'a, H: TraceM<'a>>(
     let mut candidate = Name::anonymous();
     for c in components_rev(n).iter() {
         candidate = slean_init::core_data::init::prelude::name_append_core(c, candidate);
-        if let Some(r) = try_resolve(h, n0, &mut *filter, view, candidate.clone())? {
+        if let Some(r) = try_resolve(h, scope, n0, &mut *filter, view, candidate.clone())? {
             return Ok(Some(r));
         }
     }
@@ -420,14 +447,22 @@ pub fn unresolve_name_global_q<'a, H: TraceM<'a>>(
 ) -> CoreResult<Option<Name>> {
     let view = slean_init::core_data::init::prelude::extract_macro_scopes(n0.clone());
     let n1 = crate::core::private_name::private_to_user_name(view.name().clone());
+    // (no filter changes it)
+    let scope = Scope::of(h);
     if full_names {
-        if let Some(r) = try_resolve(h, n0, &mut *filter, Some(&view), n1.clone())? {
+        if let Some(r) = try_resolve(h, &scope, n0, &mut *filter, Some(&view), n1.clone())? {
             return Ok(Some(r));
         }
-        return try_resolve(h, n0, filter, Some(&view), root_namespace_append(&n1));
+        return try_resolve(
+            h,
+            &scope,
+            n0,
+            filter,
+            Some(&view),
+            root_namespace_append(&n1),
+        );
     }
-    let env = h.trace_core().with_state(|s| s.env().clone());
-    let mut aliases: Vec<Name> = super::get_rev_aliases(env, n0.clone())
+    let mut aliases: Vec<Name> = super::get_rev_aliases(scope.env.clone(), n0.clone())
         .iter()
         .cloned()
         .collect();
@@ -437,11 +472,18 @@ pub fn unresolve_name_global_q<'a, H: TraceM<'a>>(
     }
     for a in aliases {
         // the macro scopes of `n₀` are not applied to aliases
-        if let Some(r) = unresolve_name_core(h, n0, &mut *filter, None, a)? {
+        if let Some(r) = unresolve_name_core(h, &scope, n0, &mut *filter, None, a)? {
             return Ok(Some(r));
         }
     }
-    unresolve_name_core(h, n0, filter, Some(&view), root_namespace_append(&n1))
+    unresolve_name_core(
+        h,
+        &scope,
+        n0,
+        filter,
+        Some(&view),
+        root_namespace_append(&n1),
+    )
 }
 
 /// `unresolveNameGlobalAvoidingLocals? n₀ fullNames` with `lctx` as the `MonadLCtx`:

@@ -31,10 +31,7 @@ fn deps_name_the_file_that_holds_a_module() {
     let own = dir.join("A").join("B.slean");
     std::fs::write(&own, b"SLEANDB1 an earlier slean's value store").unwrap();
     assert_eq!(named(&deps_file(&m, &fp(&olean))), olean.to_string_lossy());
-    // A module pack's header (what `is_pack_file` reads of it).
-    let mut pack = slean_pack::format::MAGIC.to_vec();
-    pack.extend_from_slice(&[0u8; 24]);
-    std::fs::write(&own, pack).unwrap();
+    std::fs::write(&own, crate::env_fs_view::a_module("A.B", 0)).unwrap();
     assert_eq!(named(&deps_file(&m, &fp(&olean))), own.to_string_lossy());
     std::fs::write(&olean, b"its .olean").unwrap();
     assert_eq!(named(&deps_file(&m, &fp(&olean))), olean.to_string_lossy());

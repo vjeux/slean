@@ -306,7 +306,7 @@ fn demangle_aux(s: &str, mut p0: usize, mut res: Name, mut acc: String, mut ucou
             if ch == '0' && p < s.len() && char_at(s, p) == '0' {
                 return demangle_aux(s, p + 1, res, String::new(), 0);
             }
-            return demangle_aux_decode_num(s, p, res, Nat::small(ch as usize - 48));
+            return demangle_aux_decode_num(s, p - 1, res);
         }
         let escape = match ch {
             'x' => parse_lower_hex_q(2, s, p, 0),
@@ -330,26 +330,16 @@ fn demangle_aux(s: &str, mut p0: usize, mut res: Name, mut acc: String, mut ucou
     }
 }
 
-/// `Lean.Name.demangleAux.decodeNum`.
-fn demangle_aux_decode_num(s: &str, mut p: usize, res: Name, mut n: Nat) -> Name {
-    loop {
-        if p == s.len() {
-            return Name::num(res, n);
-        }
-        let ch = char_at(s, p);
-        p += ch.len_utf8();
-        if ch.is_ascii_digit() {
-            n = n.mul(&Nat::small(10)).add(&Nat::small(ch as usize - 48));
-            continue;
-        }
-        // `ch` is assumed to be `_`.
-        let res = Name::num(res, n);
-        if p == s.len() {
-            return res;
-        }
-        // Skips the separator `_`.
-        let sep = char_at(s, p);
-        return demangle_aux_name_start(s, p + sep.len_utf8(), res);
+/// `Lean.Name.demangleAux.decodeNum` on the number whose digits start at `p`.
+fn demangle_aux_decode_num(s: &str, p: usize, res: Name) -> Name {
+    let digits = s[p..].bytes().take_while(u8::is_ascii_digit).count();
+    let n = Nat::from_decimal(&s.as_bytes()[p..p + digits]).expect("a digit at `p`");
+    let res = Name::num(res, n);
+    // What follows the number is assumed to be `_`, and skipped, as is the separator after it.
+    let end = p + digits;
+    match s[end..].char_indices().nth(1) {
+        Some((i, c)) => demangle_aux_name_start(s, end + i + c.len_utf8(), res),
+        None => res,
     }
 }
 
@@ -364,7 +354,7 @@ fn demangle_aux_name_start(s: &str, p: usize, res: Name) -> Name {
         if ch == '0' && p < s.len() && char_at(s, p) == '0' {
             demangle_aux(s, p + 1, res, String::new(), 0)
         } else {
-            demangle_aux_decode_num(s, p, res, Nat::small(ch as usize - 48))
+            demangle_aux_decode_num(s, p - 1, res)
         }
     } else if ch == '_' {
         demangle_aux(s, p, res, String::new(), 1)

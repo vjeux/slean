@@ -11,7 +11,6 @@ use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{Res, meta, report_issue, sym, throw_error};
 use crate::grind::meta_calls::is_def_eq_d;
 use crate::m;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -23,14 +22,14 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::PersistentHashMapExt;
 
-name! {
-    HADD = "HAdd.hAdd",
-    HSMUL = "HSMul.hSMul",
-    ZERO = "Zero.zero",
-    OF_NAT = "OfNat.ofNat",
-    ADD_CONGR = "Lean.Grind.IntModule.OfNatModule.add_congr",
-    SMUL_CONGR = "Lean.Grind.IntModule.OfNatModule.smul_congr",
-    TO_Q_ZERO = "Lean.Grind.IntModule.OfNatModule.toQ_zero",
+names! {
+    HADD = "HAdd.hAdd";
+    HSMUL = "HSMul.hSMul";
+    ZERO = "Zero.zero";
+    OF_NAT = "OfNat.ofNat";
+    ADD_CONGR = "Lean.Grind.IntModule.OfNatModule.add_congr";
+    SMUL_CONGR = "Lean.Grind.IntModule.OfNatModule.smul_congr";
+    TO_Q_ZERO = "Lean.Grind.IntModule.OfNatModule.toQ_zero";
 }
 
 /// `getNatStructId`.
@@ -282,8 +281,8 @@ pub fn of_nat_module(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<Prod<Expr, Expr>>
 // met so far, keyed by pointer as `ExprPtr` is).
 // ---------------------------------------------------------------------------------------------
 
-name! {
-    EQ_NORM_N = "Lean.Grind.Linarith.eq_normN",
+names! {
+    EQ_NORM_N = "Lean.Grind.Linarith.eq_normN";
 }
 
 #[derive(Default)]

@@ -92,7 +92,15 @@ pub(super) fn wrong(
         if side == "stock" {
             env.push(REFERENCE);
         }
-        let built = run_in(&ws, lake, &["build"], &env)?;
+        let mut built = run_in(&ws, lake, &["build"], &env)?;
+        // (Stock Lake links the library that these modules load several times at once, into one file, and now and then
+        // ends with "no such file or directory": Dec 23, two of nine runs beside other checks. Then it's asked again.)
+        for _ in 0..4 {
+            if side == "stock" && built.code != 0 {
+                let _ = std::fs::remove_dir_all(ws.join(".lake"));
+                built = run_in(&ws, lake, &["build"], &env)?;
+            }
+        }
         if built.code != 0 {
             return Ok(vec![format!(
                 "{side}: `lake build`: exit {}\n{}{}",

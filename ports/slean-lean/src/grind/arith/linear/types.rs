@@ -15,12 +15,8 @@ use lean_types::lean::meta::tactic::grind::arith::linear::types::{
 use lean_types::prelude::*;
 
 /// `(default : Expr)`: `.const `_inhabitedExprDummy []`, shared as compiled Lean shares it.
-static DEFAULT_EXPR: LeanLazy<Expr> = LeanLazy::new(|| {
-    Expr::r#const(
-        crate::sym::names::make("_inhabitedExprDummy"),
-        lean_types::List::nil(),
-    )
-});
+static DEFAULT_EXPR: LeanLazy<Expr> =
+    LeanLazy::new(|| Expr::r#const(lean_name!("_inhabitedExprDummy"), lean_types::List::nil()));
 
 /// `instance : Inhabited DiseqCnstr := ⟨{ p := .nil, h := .core default default .zero .zero }⟩`.
 #[lean_obj::lean_export(

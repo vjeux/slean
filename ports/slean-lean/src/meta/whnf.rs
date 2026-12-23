@@ -18,7 +18,7 @@ use crate::core::rt::trace::{default_trace_result, with_trace_node};
 
 use crate::core::rt::views::*;
 
-crate::static_name! {
+names! {
     N_NAT_ZERO = "Nat.zero";
     N_NAT_SUCC = "Nat.succ";
     N_SUNFOLD_MATCH = "sunfoldMatch";
@@ -810,7 +810,8 @@ pub mod exports {
     pub fn whnf_easy_cases_e(m: &mut MetaM<'_>, e: Expr, k: lean_obj::Obj) -> MetaResult<Expr> {
         let k = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(k);
         super::whnf_easy_cases(m, e, &mut |m, e| {
-            k.call(m, vec![lean_obj::Value::into_obj(e)])
+            k.clone()
+                .into_call(m, vec![lean_obj::Value::into_obj(e)])
                 .map(<Expr as lean_obj::Value>::from_obj)
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })
@@ -866,7 +867,8 @@ pub mod exports {
         let c = Closure::from_obj(pred);
         super::whnf_head_pred(m, e, &mut |m, x| {
             let r = c
-                .call(m, vec![x.clone().into_obj()])
+                .clone()
+                .into_call(m, vec![x.clone().into_obj()])
                 .map_err(lean_types::lean::exception::Exception::from_obj)?;
             Ok(r.unbox() == Some(1))
         })

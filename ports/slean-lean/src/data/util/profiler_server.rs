@@ -116,7 +116,7 @@ pub fn profile_serve(profile: LString) -> Result<(), IoError> {
         vec![LString::new(&viewer_url).into_obj()],
         1,
         |c, _world| {
-            let _ = open_in_browser(LString::from_obj(c[0].clone()));
+            let _ = open_in_browser(LString::from_obj(c[0].take()));
             Obj::new_ctor(1, [Obj::boxed(0)], 0).finish()
         },
     );

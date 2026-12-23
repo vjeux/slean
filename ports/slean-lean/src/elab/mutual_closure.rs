@@ -19,12 +19,7 @@ use lean_types::lean::local_context::{LocalDecl, LocalDeclApi, LocalDeclView};
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi};
-use slean_rt::containers::name::quick_cmp;
-use std::cmp::Ordering;
-
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> Ordering {
-    quick_cmp(a.name(), b.name())
-}
+use slean_rt::containers::name::fvar_cmp;
 
 fn fvar_eq(a: &FVarId, b: &FVarId) -> bool {
     lean_types::externs::init::prelude::name_beq(a.name(), b.name())
@@ -679,7 +674,7 @@ pub fn is_applicable(r: lean_obj::Obj, e: &Expr) -> bool {
 /// shared subterm once: without that cache the walk is exponential in the sharing, 4.5x the
 /// reference on tests/elab/4595_slowdown.lean).
 fn is_applicable_r(r: &Replacement, e: &Expr) -> bool {
-    use slean_leanobj::fx::FxHashSet;
+    use slean_base::hash::table::FxHashSet;
     use slean_rt::containers::tree_map::TreeMapExt;
     fn go(r: &Replacement, e: &Expr, seen: &mut FxHashSet<usize>) -> bool {
         if !lean_types::expr_data::ExprDataApi::has_fvar(e) {
@@ -977,10 +972,6 @@ type LFVarSet = lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>;
 type LUsedFVarsMap = lean_types::lean_std::data::tree_map::basic::TreeMap<FVarId, LFVarSet>;
 type FixState = lean_types::lean::elab::mutual_def::State;
 
-fn fix_fvar_cmp(a: &FVarId, b: &FVarId) -> Ordering {
-    quick_cmp(a.name(), b.name())
-}
-
 fn fix_used_map(st: &FixState) -> LUsedFVarsMap {
     use lean_types::lean::elab::mutual_def::StateApi as _;
     LUsedFVarsMap::cast_ref(st.used_f_vars_map()).clone()
@@ -991,10 +982,10 @@ fn fix_merge(s1: LFVarSet, s2: &LFVarSet, st: FixState) -> (LFVarSet, FixState) 
     use lean_types::lean::elab::mutual_def::StateApi as _;
     use slean_rt::containers::TreeSetExt;
     s2.foldl((s1, st), |(s1, st), k| {
-        if s1.contains(fix_fvar_cmp, k) {
+        if s1.contains(fvar_cmp, k) {
             (s1, st)
         } else {
-            (s1.insert(fix_fvar_cmp, k.clone()), st.with_modified(true))
+            (s1.insert(fvar_cmp, k.clone()), st.with_modified(true))
         }
     })
 }
@@ -1005,19 +996,19 @@ fn fix_update_used_vars_of(fvar_id: &FVarId, st: FixState) -> FixState {
     use lean_types::lean::elab::mutual_def::StateApi as _;
     use slean_rt::containers::{TreeMapExt, TreeSetExt};
     let used = fix_used_map(&st);
-    let Some(fvar_ids) = used.get(fix_fvar_cmp, fvar_id).cloned() else {
+    let Some(fvar_ids) = used.get(fvar_cmp, fvar_id).cloned() else {
         return st;
     };
     let (new, st) = fvar_ids.foldl((fvar_ids.clone(), st), |(new, st), other| {
         if lean_types::externs::init::prelude::name_beq(fvar_id.name(), other.name()) {
             return (new, st);
         }
-        match used.get(fix_fvar_cmp, other) {
+        match used.get(fvar_cmp, other) {
             None => (new, st),
             Some(other_ids) => fix_merge(new, other_ids, st),
         }
     });
-    let map = fix_used_map(&st).insert(fix_fvar_cmp, fvar_id.clone(), new);
+    let map = fix_used_map(&st).insert(fvar_cmp, fvar_id.clone(), new);
     st.with_used_f_vars_map(map.into_obj())
 }
 
@@ -1098,7 +1089,7 @@ pub mod fix_point_entries {
         _ctx: &LArray<FVarId>,
         st: FixState,
     ) -> lean_obj::Obj {
-        let map = lean_obj::closure::Closure::from_obj(f).apply1(st.used_f_vars_map().clone());
+        let map = lean_obj::closure::Closure::from_obj(f).into_apply1(st.used_f_vars_map().clone());
         out(unit(), st.with_used_f_vars_map(map))
     }
     /// `merge s₁ s₂`.

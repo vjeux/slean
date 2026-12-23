@@ -10,8 +10,7 @@ use crate::frame::{AsObj as _, Borrowed, Owned};
 use crate::hash::{hash, hash_str};
 use crate::lean::*;
 use crate::nat::{mpz_is_neg, mpz_limbs};
-use std::collections::HashMap;
-use std::hash::{BuildHasherDefault, Hasher};
+use slean_base::hash::table::FxHashMap;
 
 const HEADER: usize = core::mem::size_of::<lean_object>();
 
@@ -97,7 +96,7 @@ unsafe fn copy_string(a: *mut lean_object) -> *mut lean_object {
 /// # Safety
 /// `a` is a live big-number object.
 unsafe fn copy_mpz(a: *mut lean_object) -> *mut lean_object {
-    unsafe { crate::nat::alloc_mpz(&crate::nat::mpz_value(a)) }
+    unsafe { crate::nat::alloc_mpz(mpz_is_neg(a), mpz_limbs(a)) }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -380,29 +379,6 @@ unsafe fn state_sharecommon_raw(
 // sub-objects of the argument (alive throughout), its values and the set's elements are new
 // objects that end up inside the result.
 
-#[derive(Default)]
-struct PassHasher(u64);
-
-impl Hasher for PassHasher {
-    fn finish(&self) -> u64 {
-        self.0
-    }
-    fn write(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.0 = (self.0 << 8 | b as u64).wrapping_mul(0x100000001b3);
-        }
-    }
-    fn write_u64(&mut self, n: u64) {
-        self.0 = n;
-    }
-    fn write_usize(&mut self, n: usize) {
-        // pointers: drop the alignment bits and mix
-        self.0 = ((n >> 3) as u64).wrapping_mul(0x9e3779b97f4a7c15);
-    }
-}
-
-type Pass = BuildHasherDefault<PassHasher>;
-
 /// An array or constructor object whose copy waits for its children's shared versions: the walk's own
 /// stack, not the thread's (spec 010 FR74), so that a list of any length can be shared.
 struct Waiting {
@@ -433,7 +409,7 @@ unsafe fn inc_st(o: *mut lean_object) {
 
 #[derive(Default)]
 pub struct ShareCommonQuick {
-    cache: HashMap<usize, *mut lean_object, Pass>,
+    cache: FxHashMap<usize, *mut lean_object>,
     /// The hash-consed objects with their structural hashes (`lean_sharecommon_hash`).
     set: hashbrown::HashTable<(u64, *mut lean_object)>,
     /// The objects being copied, outermost first, and their children's shared versions, owned.

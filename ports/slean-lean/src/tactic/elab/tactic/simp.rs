@@ -1412,7 +1412,7 @@ pub fn mk_simp_context_full(
     } else {
         let f = Closure::from_obj(simp_theorems.clone());
         let r = f
-            .call(meta(t).inner_mut(), vec![])
+            .into_call(meta(t).inner_mut(), vec![])
             .map_err(lean_types::lean::exception::Exception::from_obj)?;
         lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems::from_obj(r)
     };
@@ -2154,7 +2154,7 @@ pub mod exports {
         crate::tactic::init_ports();
         super::discharge_wrapper_with(t, w, |t, d| {
             Closure::from_obj(x)
-                .call(t, vec![lean_types::Option::from_option(d).into_obj()])
+                .into_call(t, vec![lean_types::Option::from_option(d).into_obj()])
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }
@@ -2163,7 +2163,7 @@ pub mod exports {
         crate::tactic::init_ports();
         super::with_simp_diagnostics(t, |t| {
             Closure::from_obj(x)
-                .call(t, Vec::new())
+                .into_call(t, Vec::new())
                 .map(Diagnostics::from_obj)
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })
@@ -2228,12 +2228,12 @@ fn user_option_handlers(
     };
     vec![
         Handler {
-            key: "user",
+            key: name!("user"),
             wildcard: false,
             body: err("User options are of the form `user.optionName`"),
         },
         Handler {
-            key: "user",
+            key: name!("user"),
             wildcard: true,
             body: Arc::new(move |m, cfg, item| {
                 basic::add_const_info(m, item, &simple_name(user_proj))?;
@@ -2248,7 +2248,7 @@ fn user_option_handlers(
             }),
         },
         Handler {
-            key: "userConfig",
+            key: name!("userConfig"),
             wildcard: false,
             body: err(
                 "Cannot set `userConfig` directly. User options are of the form `user.optionName`",
@@ -2284,7 +2284,7 @@ fn elab_simp_config_aux_log(
     use std::sync::Arc;
     let log = log_exceptions && t.recover();
     let mut handlers = vec![Handler {
-        key: "config",
+        key: name!("config"),
         wildcard: false,
         body: Arc::new(move |m, cfg, item| {
             use lean_types::lean::elab::config_eval::types::ConfigItemApi as _;
@@ -2308,7 +2308,7 @@ fn elab_simp_config_aux_log(
         },
     ));
     let view = View {
-        omit: vec!["userConfig"],
+        omit: vec![name!("userConfig")],
         handlers,
     };
     let c = t.inner_mut().inner_mut().inner_mut();
@@ -2414,7 +2414,7 @@ pub fn elab_d_simp_config_core(
     use std::sync::Arc;
     let log = log && t.recover();
     let mut handlers = vec![Handler {
-        key: "config",
+        key: name!("config"),
         wildcard: false,
         body: Arc::new(move |m, cfg, item| {
             use lean_types::lean::elab::config_eval::types::ConfigItemApi as _;
@@ -2438,7 +2438,7 @@ pub fn elab_d_simp_config_core(
         },
     ));
     let view = View {
-        omit: vec!["userConfig"],
+        omit: vec![name!("userConfig")],
         handlers,
     };
     let c = t.inner_mut().inner_mut().inner_mut();

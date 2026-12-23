@@ -284,7 +284,7 @@ pub fn kconfig_decl_get(monad: impl Value, err: impl Value, lake: impl Value, th
         }
     })
     .into_obj();
-    Closure::cast_ref(&bind).apply(vec![Obj::boxed(0), Obj::boxed(0), found, k])
+    Closure::from_obj(bind).into_apply(vec![Obj::boxed(0), Obj::boxed(0), found, k])
 }
 
 /// `Lake.KConfigDecl.get` (with the kind's name).

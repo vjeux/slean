@@ -7,7 +7,8 @@
 #![forbid(unsafe_code)]
 
 use crate::ndjson::parse::{Arenas, Comp, ERec, FastDecl, FastRec, LRec, NumSpan, Span};
-use crate::ndjson::{BinderInfo, DefinitionSafety, ReducibilityHints};
+use slean_term::BinderInfo;
+use slean_term::decl::{DefinitionSafety, ReducibilityHints};
 
 struct C<'a> {
     s: &'a [u8],

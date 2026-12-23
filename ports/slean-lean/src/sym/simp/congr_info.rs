@@ -63,11 +63,8 @@ pub fn mk_congr_info(s: &mut SymM<'_>, f: &Expr) -> Res<CongrInfo> {
     if crate::meta::infer_type::exports::is_proof(s.inner_mut(), f.clone())? {
         return Ok(CongrInfo::none());
     }
-    let info = crate::meta::fun_info::exports::get_fun_info_ported(
-        s.inner_mut(),
-        f.clone(),
-        LOption::none(),
-    )?;
+    let info =
+        crate::meta::fun_info::exports::get_fun_info(s.inner_mut(), f.clone(), LOption::none())?;
     let arg_kinds = crate::meta::congr_theorems::exports::get_congr_simp_kinds(
         s.inner_mut(),
         f.clone(),

@@ -81,7 +81,7 @@ fn float_msg(x: f64) -> crate::core::rt::message::MessageData {
 
 /// The `mepo` trace class.
 fn trace_class() -> Name {
-    crate::data::vocab::closed::mk_name("mepo")
+    lean_name!("mepo")
 }
 
 /// `mepo initialRelevant score accept maxSuggestions p c`: the candidates whose score against
@@ -184,10 +184,7 @@ fn mepo_core(
             crate::core::rt::trace::add_trace(c, &cls, msg)?;
         }
         // Each round's acceptances best first; earlier rounds rank first.
-        crate::server::support::qsort(
-            &mut new_accepted,
-            &mut |a: &(Name, NameSet, f64), b: &(Name, NameSet, f64)| a.2 > b.2,
-        );
+        slean_base::sort::qsort(&mut new_accepted, |a, b| a.2 > b.2);
         for (n, _, s) in &new_accepted {
             accepted.push(Suggestion::mk(n.clone(), *s, lean_types::Option::none()));
         }

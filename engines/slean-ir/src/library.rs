@@ -17,6 +17,9 @@
 //! that imports one of a shared library calls that one's native code, reads its variables and runs its
 //! initializers.
 
+use slean_base::file::FileId;
+use slean_base::number::Natural;
+use slean_base::part::Part;
 use slean_base::sync::{Arc, Mutex, OnceLock, RwLock, Weak};
 use std::collections::VecDeque;
 use std::collections::hash_map::Entry;
@@ -58,7 +61,7 @@ pub type Version = [u8; 32];
 /// A load list still carries the content id, as another process reads it: it names the exact
 /// file too, and a byte-identical reinstall is the same build.
 pub(crate) fn pack_version(key: slean_pack::raw::Key) -> Version {
-    *blake3::hash(format!("{key:?}").as_bytes()).as_bytes()
+    slean_base::hash::digest(format!("{key:?}").as_bytes())
 }
 
 /// The steps of a module's initializers: its runtime phase's (or its only one's), its `meta` one's.
@@ -92,8 +95,9 @@ impl ModuleAt {
         Ok(m)
     }
 
-    /// The module `name`, whose code a shared library has.
-    pub fn in_shared(
+    /// The module `name`, without what its initializers do: what else is asked of it goes by its files
+    /// ([`ModuleAt::in_c`]), or a shared library has its code and runs them.
+    pub fn by_files(
         name: Name,
         (files, ir): (Vec<PathBuf>, Vec<PathBuf>),
     ) -> Result<ModuleAt, String> {
@@ -125,18 +129,9 @@ impl ModuleAt {
         list.encode()
     }
 
-    /// spec 003 FR26, spec 015 FR80: what a C compiler would say of the module's externs, and of the
-    /// definitions it exports, that it refuses: stock Lean then has no library with them.
-    pub fn refused(&self) -> Result<Vec<String>, String> {
-        let env = Linked::open(0, std::slice::from_ref(self), &[Vec::new()], &[])?;
-        let in_c = env.in_c(0)?;
-        let refused = in_c.iter().map(|(sym, d)| crate::c_types::refused(sym, d));
-        Ok(refused.flatten().collect())
-    }
-
     /// The pack that holds it, if one does.
     pub(crate) fn pack(&self) -> Option<&PathBuf> {
-        let is_pack = |f: &&PathBuf| f.extension().is_some_and(|x| x == "slean");
+        let is_pack = |f: &&PathBuf| Part::Slean.is(f);
         self.files.first().filter(is_pack)
     }
 
@@ -155,8 +150,8 @@ impl ModuleAt {
         if self.ir.is_empty() {
             return pack;
         }
-        let ids: Vec<_> = self.ir.iter().map(|f| crate::fileenv::file_id(f)).collect();
-        *blake3::hash(format!("{pack:?} {ids:?}").as_bytes()).as_bytes()
+        let ids: Vec<_> = self.ir.iter().map(|f| FileId::at(f, true)).collect();
+        slean_base::hash::digest(format!("{pack:?} {ids:?}").as_bytes())
     }
 
     /// Which build its files are of: their pack's content id, or a digest of what each file is and when it
@@ -168,8 +163,8 @@ impl ModuleAt {
             return Ok(self.version_in(key));
         }
         let files = self.files.iter().chain(&self.ir);
-        let ids: Vec<_> = files.map(|f| crate::fileenv::file_id(f)).collect();
-        Ok(*blake3::hash(format!("{ids:?}").as_bytes()).as_bytes())
+        let ids: Vec<_> = files.map(|f| FileId::at(f, true)).collect();
+        Ok(slean_base::hash::digest(format!("{ids:?}").as_bytes()))
     }
 
     /// What tells this module's files from another module's in this process ([`pack_version`]):
@@ -208,8 +203,8 @@ impl LoadList {
     /// The name of the file of `bytes`: their hash, so that whoever is given the name has the list that it is of,
     /// whatever was written to the file since.
     pub fn file_name(bytes: &[u8]) -> String {
-        let hash = blake3::hash(bytes).to_hex();
-        format!("{}.{}", &hash[..32], slean_base::natives::LOAD_LIST)
+        let digest = slean_base::hash::hex(&slean_base::hash::digest(bytes));
+        format!("{digest}.{}", slean_base::natives::LOAD_LIST)
     }
 
     /// The list in the file `file`, if it has that name.
@@ -323,6 +318,10 @@ impl Writer {
                     self.number(1);
                     self.bytes(s.as_bytes());
                 }
+                Comp::Long(n) => {
+                    self.number(2);
+                    self.bytes(&n.to_le_bytes());
+                }
             }
         }
     }
@@ -355,9 +354,11 @@ impl<'a> Reader<'a> {
     fn name(&mut self) -> Option<Name> {
         let mut comps = Vec::new();
         for _ in 0..self.number()? {
-            comps.push(match self.flag()? {
-                false => Comp::Num(self.number()?),
-                true => Comp::Str(std::str::from_utf8(self.bytes()?).ok()?.into()),
+            comps.push(match self.number()? {
+                0 => Comp::Num(self.number()?),
+                1 => Comp::Str(std::str::from_utf8(self.bytes()?).ok()?.into()),
+                2 => Comp::of(Natural::from_le_bytes(self.bytes()?)?),
+                _ => return None,
             });
         }
         Some(Name::from_comps(comps))
@@ -550,8 +551,10 @@ pub(crate) unsafe fn closure_of(o: Obj) -> Result<(u32, FnId), String> {
     let (of, f) = read().ok_or("(interpreter) a closure of no function")?;
     let of = of.as_ref().map(|(m, version)| (m, *version));
     let all = sessions().read().unwrap();
-    let mut its = all.iter().filter(|(k, _)| k.0 == session);
-    let found = its.find_map(|((_, n), l)| Some((*n, l.library.env.function(of, &f)?)));
+    let its = all.iter().filter(|(k, _)| k.0 == session);
+    // (of the first of them that has it, not of the one that a table gives first: spec 010 FR81)
+    let found = its.filter_map(|((_, n), l)| Some((*n, l.library.env.function(of, &f)?)));
+    let found = found.min();
     drop(all);
     let found = found.ok_or_else(|| {
         let m = of.map_or_else(|| f.to_string(), |(m, _)| m.to_string());
@@ -860,7 +863,9 @@ mod tests {
     /// spec 015 FR77: a list comes back from its file's bytes; what is cut short is no list.
     #[test]
     fn a_load_list_comes_back_from_its_bytes() {
-        let made = Name::from_comps(vec![Comp::Str("_private".into()), Comp::Num(7)]);
+        // (spec 014 FR78: a number of 2^64 or more among them)
+        let long = Comp::of(Natural::from_limbs(vec![7, 0, 1]));
+        let made = Name::from_comps(vec![Comp::Str("_private".into()), Comp::Num(7), long]);
         let steps = [
             vec![
                 Step::Run {

@@ -14,6 +14,7 @@ use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::LocalContext;
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;
+use slean_rt::containers::name::fvar_cmp;
 
 /// `e.eq?`.
 fn eq_q(e: &Expr) -> Option<(Expr, Expr, Expr)> {
@@ -494,8 +495,8 @@ pub fn find_match_to_split_q(
     None
 }
 
-crate::name! {
-    WELL_FOUNDED_FIX = "WellFounded.fix",
+names! {
+    WELL_FOUNDED_FIX = "WellFounded.fix";
 }
 
 /// `shouldUseSimpMatch e`.
@@ -527,9 +528,9 @@ pub fn entry_find_match_to_split_q(
     lean_types::Option::from_option(r)
 }
 
-crate::name! {
-    ELAB_DEFINITION = "Elab.definition",
-    NAMED_PATTERN = "namedPattern",
+names! {
+    ELAB_DEFINITION = "Elab.definition";
+    NAMED_PATTERN = "namedPattern";
 }
 
 /// `simpEqnType.collect e`: the equation proofs bound by `namedPattern`s in `e`.
@@ -651,11 +652,6 @@ pub fn entry_simp_eqn_type(m: &mut MetaM<'_>, eqn_type: Expr) -> Res<Expr> {
 
 type FVarIdSet = lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>;
 
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-    use lean_obj::Value;
-    slean_rt::containers::name::quick_cmp(Name::cast_ref(a.as_obj()), Name::cast_ref(b.as_obj()))
-}
-
 /// `saveEqn.isIrrelevant fvarIdSet type`: `type` mentions no variable of the set, or is an
 /// equation with a side that is a free variable outside it.
 pub fn save_eqn_is_irrelevant(set: &FVarIdSet, ty: &Expr) -> bool {
@@ -757,8 +753,8 @@ pub fn entry_save_eqn_collect_deps(
     Ok(lean_types::Prod::new(s, LArray::from_vec(v)))
 }
 
-crate::name! {
-    ELAB_DEFINITION_EQNS = "Elab.definition.eqns",
+names! {
+    ELAB_DEFINITION_EQNS = "Elab.definition.eqns";
 }
 
 /// The declarations of a local context, in order (gaps skipped).
@@ -908,8 +904,8 @@ pub fn entry_mk_eqn_types(
 
 use lean_obj::Value as _;
 
-crate::name! {
-    BACKWARD_EQNS_NONRECURSIVE = "backward.eqns.nonrecursive",
+names! {
+    BACKWARD_EQNS_NONRECURSIVE = "backward.eqns.nonrecursive";
 }
 
 /// `withEqnOptions declName x` (Lean's compiled wrapper) around the Rust action `x` over the Lean
@@ -1131,8 +1127,8 @@ pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Opt
     })
 }
 
-crate::name! {
-    BACKWARD_EQNS_DEEP_RECURSIVE_SPLIT = "backward.eqns.deepRecursiveSplit",
+names! {
+    BACKWARD_EQNS_DEEP_RECURSIVE_SPLIT = "backward.eqns.deepRecursiveSplit";
 }
 
 /// `splitMatch? mvarId declNames`: the goal split at the first matcher application

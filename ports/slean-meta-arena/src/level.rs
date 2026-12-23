@@ -4,13 +4,13 @@
 //! metavariable (`solveSelfMax`, `decLevel?` of one) or postpone a constraint declines.
 
 use crate::Checker;
+use crate::R;
 use crate::{
     ArenaCtx, Config, Flags, MCtx, ProjInfo, ProjMode, ReduceCtx, Transparency, inst_level,
 };
-use slean_kernel::R;
-use slean_term::{
-    ExprId, ExprView, LevelId, LevelView, MDataId, NameId, NameView, Terms as _, TermsMut as _,
-};
+use slean_kernel::level::LevelOps as _;
+use slean_term::form::level_norm_lt;
+use slean_term::{ExprId, LevelId, LevelView, MDataId, NameId, Terms as _, TermsMut as _};
 
 /// One trace event emitted by `run_level_def_eq` when `trace.Meta.isLevelDefEq*` is enabled
 /// (spec 023 FR79), replayed into Lean's `TraceState` by `slean-lean::meta::level_def_eq`.
@@ -48,18 +48,6 @@ pub enum LevelTraceEvent {
         /// Right-hand universe level.
         rhs: LevelId,
     },
-}
-
-/// Whether `l`, its assigned universe metavariables instantiated, has a `max` or an `imax`.
-pub(crate) fn has_max<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
-    let mut l = crate::inst_level(chk, l);
-    loop {
-        match chk.st.level_view(l) {
-            LevelView::Succ(a) => l = a,
-            LevelView::Max(..) | LevelView::IMax(..) => return true,
-            _ => return false,
-        }
-    }
 }
 
 /// `Level.getLevelOffset`: `l` without its `succ`s.
@@ -111,7 +99,7 @@ fn is_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
 }
 
 /// `hasAssignableLevelMVar l`
-fn has_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
+pub(crate) fn has_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
     if !chk.st.level(l).has_mvar() {
         return false;
     }
@@ -167,14 +155,28 @@ fn dec_level_aux<C: ArenaCtx>(
             let Some(b) = dec_level_aux(chk, b, false, trace)? else {
                 return Ok(None);
             };
-            Ok(Some(mk_level_max_prime(chk, a, b)))
+            Ok(Some(chk.st.mk_level_max_prime(a, b)))
         }
     }
 }
 
 /// `decLevel? v` (Lean/Meta/DecLevel.lean): rolls back `mctx` when `decAux?` returns `none`.
-pub(crate) fn dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, v: LevelId) -> R<Option<LevelId>> {
+fn dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, v: LevelId) -> R<Option<LevelId>> {
     dec_level_traced(chk, v, None)
+}
+
+/// `getDecLevel? ty` (Lean/Meta/DecLevel.lean): the level of `ty`'s sort, normalized
+/// (`normalizeLevel`: its metavariables instantiated first), minus one (`decLevel?`: through a
+/// `max` or `imax` whose sides both decrement, and an unassigned metavariable `?u` assigned
+/// `?v + 1`); none at `0` or a parameter.
+pub(crate) fn get_dec_level<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    ty: ExprId,
+) -> R<Option<LevelId>> {
+    let l = crate::infer::get_level(chk, ty)?;
+    let l = inst_level(chk, l);
+    let l = normalize(chk, l);
+    dec_level(chk, l)
 }
 
 fn dec_level_traced<C: ArenaCtx>(
@@ -273,181 +275,6 @@ pub(crate) fn mk_imax_kernel<C: ArenaCtx>(
     chk.st.mk_imax(l1, l2)
 }
 
-/// `Level.instantiateParams u ps ls` (`substParams`, `src/Lean/Level.lean`): a node with a
-/// parameter is rebuilt, a `max` or `imax` with the cheap simplifications whether or not its
-/// sides changed (`updateMax!`/`updateIMax!`: `simpLevelMax'`, `mkLevelMax'`).
-pub(crate) fn instantiate_params<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    u: LevelId,
-    ps: &[NameId],
-    ls: &[LevelId],
-) -> LevelId {
-    if !chk.st.level(u).has_param() {
-        return u;
-    }
-    match chk.st.level_view(u) {
-        LevelView::Succ(v) => {
-            let v2 = instantiate_params(chk, v, ps, ls);
-            if v2 == v { u } else { chk.st.mk_succ(v2) }
-        }
-        // `updateMax!`/`updateIMax!`: `mkLevelMax'`, or `simpLevelMax'` keeping the level when
-        // neither side changed (the same level).
-        LevelView::Max(a, b) => {
-            let (a, b) = (
-                instantiate_params(chk, a, ps, ls),
-                instantiate_params(chk, b, ps, ls),
-            );
-            mk_level_max_prime(chk, a, b)
-        }
-        LevelView::IMax(a, b) => {
-            let (a, b) = (
-                instantiate_params(chk, a, ps, ls),
-                instantiate_params(chk, b, ps, ls),
-            );
-            mk_level_imax_prime(chk, a, b)
-        }
-        // `getParamSubst ps ls n`: the first `ps[i] == n` with an `ls[i]`.
-        LevelView::Param(n) => match ps.iter().position(|&p| p == n) {
-            Some(i) if i < ls.len() => ls[i],
-            _ => u,
-        },
-        _ => u,
-    }
-}
-
-/// `Expr.instantiateLevelParams e ps ls` (`instantiateLevelParamsCore`): the universes of
-/// every sort and constant with a parameter by [`instantiate_params`]. A term whose universes do
-/// not change is kept as it is (`update*!`).
-pub(crate) fn instantiate_level_params<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    ps: &[NameId],
-    ls: &[LevelId],
-) -> ExprId {
-    fn go<C: ArenaCtx>(
-        chk: &mut Checker<'_, C>,
-        e: ExprId,
-        ps: &[NameId],
-        ls: &[LevelId],
-        memo: &mut crate::LazyMemo,
-    ) -> ExprId {
-        if !chk.st.expr(e).has_level_param() {
-            return e;
-        }
-        if let Some(r) = memo.get(e) {
-            return r;
-        }
-        let r = match chk.st.expr_view(e) {
-            ExprView::Sort(l) => {
-                let l2 = instantiate_params(chk, l, ps, ls);
-                if l2 == l { e } else { chk.st.mk_sort(l2) }
-            }
-            ExprView::Const(c, us) => {
-                let v: Vec<LevelId> = chk.st.levels(us).to_vec();
-                let w: Vec<LevelId> = v
-                    .iter()
-                    .map(|&l| instantiate_params(chk, l, ps, ls))
-                    .collect();
-                if w == v {
-                    e
-                } else {
-                    let us = chk.st.intern_levels(&w);
-                    chk.st.mk_const(c, us)
-                }
-            }
-            ExprView::App(f, a) => {
-                let (f2, a2) = (go(chk, f, ps, ls, memo), go(chk, a, ps, ls, memo));
-                if (f2, a2) == (f, a) {
-                    e
-                } else {
-                    chk.st.mk_app(f2, a2)
-                }
-            }
-            ExprView::Lam(n, t, b, bi) => {
-                let (t2, b2) = (go(chk, t, ps, ls, memo), go(chk, b, ps, ls, memo));
-                if (t2, b2) == (t, b) {
-                    e
-                } else {
-                    chk.st.mk_lam(n, t2, b2, bi)
-                }
-            }
-            ExprView::Pi(n, t, b, bi) => {
-                let (t2, b2) = (go(chk, t, ps, ls, memo), go(chk, b, ps, ls, memo));
-                if (t2, b2) == (t, b) {
-                    e
-                } else {
-                    chk.st.mk_pi(n, t2, b2, bi)
-                }
-            }
-            ExprView::Let(n, t, v, b, nd) => {
-                let (t2, v2, b2) = (
-                    go(chk, t, ps, ls, memo),
-                    go(chk, v, ps, ls, memo),
-                    go(chk, b, ps, ls, memo),
-                );
-                if (t2, v2, b2) == (t, v, b) {
-                    e
-                } else {
-                    chk.st.mk_let(n, t2, v2, b2, nd)
-                }
-            }
-            ExprView::MData(m, x) => {
-                let x2 = go(chk, x, ps, ls, memo);
-                if x2 == x { e } else { chk.st.mk_mdata(m, x2) }
-            }
-            ExprView::Proj(sn, i, x) => {
-                let x2 = go(chk, x, ps, ls, memo);
-                if x2 == x {
-                    e
-                } else {
-                    chk.st.mk_proj(sn, i, x2)
-                }
-            }
-            _ => e,
-        };
-        memo.insert(e, r);
-        r
-    }
-    if ps.is_empty() || ls.is_empty() || !chk.st.expr(e).has_level_param() {
-        return e;
-    }
-    // The store keeps the results.
-    let ps_raw: Vec<u32> = ps.iter().map(|p| p.raw()).collect();
-    let ls_raw: Vec<u32> = ls.iter().map(|l| l.raw()).collect();
-    let kind = slean_term::Subst::MetaLParams;
-    if let Some(r) = chk
-        .st
-        .subst_memo()
-        .and_then(|m| m.get(e, kind, &ps_raw, &ls_raw))
-    {
-        return r;
-    }
-    let r = go(chk, e, ps, ls, &mut crate::LazyMemo::new());
-    if let Some(m) = chk.st.subst_memo() {
-        m.insert(e, kind, &ps_raw, &ls_raw, r);
-    }
-    r
-}
-
-/// `mkLevelIMax' u v` (the kernel's [`slean_kernel::mk_level_imax_prime`]).
-pub(crate) fn mk_level_imax_prime<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    u: LevelId,
-    v: LevelId,
-) -> LevelId {
-    slean_kernel::mk_level_imax_prime(&mut chk.st, u, v)
-}
-
-/// `mkLevelMax' u v` (`mkLevelMaxCore`'s cheap simplifications, else `max u v`: the kernel's
-/// [`slean_kernel::mk_level_max_prime`]).
-pub(crate) fn mk_level_max_prime<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    u: LevelId,
-    v: LevelId,
-) -> LevelId {
-    slean_kernel::mk_level_max_prime(&mut chk.st, u, v)
-}
-
 /// The `LBool` of `solve`.
 enum LB {
     True,
@@ -469,7 +296,7 @@ fn mk_max_args_diff<C: ArenaCtx>(
             mk_max_args_diff(chk, mvar, b, acc)
         }
         LevelView::MVar(_) if v == mvar => acc,
-        _ => mk_level_max_prime(chk, acc, v),
+        _ => chk.st.mk_level_max_prime(acc, v),
     }
 }
 
@@ -711,8 +538,9 @@ fn is_level_def_eq_body<C: ArenaCtx>(
     rhs: LevelId,
     mut trace: Option<&mut Vec<LevelTraceEvent>>,
 ) -> R<bool> {
-    if level_offset(chk, lhs) == level_offset(chk, rhs) {
-        return Ok(offset(chk, lhs) == offset(chk, rhs));
+    let ((l, kl), (r, kr)) = (chk.st.to_offset(lhs), chk.st.to_offset(rhs));
+    if l == r {
+        return Ok(kl == kr);
     }
     let lhs2 = inst_level(chk, lhs);
     let lhs2 = normalize(chk, lhs2);
@@ -747,79 +575,6 @@ fn is_level_def_eq_body<C: ArenaCtx>(
     Ok(true)
 }
 
-/// `Level.geq u v` (src/Lean/Level.lean): a sound test that `u ≥ v` under every assignment of the
-/// universe parameters, on the normalized levels.
-pub(crate) fn geq<C: ArenaCtx>(chk: &mut Checker<'_, C>, u: LevelId, v: LevelId) -> bool {
-    let u = normalize(chk, u);
-    let v = normalize(chk, v);
-    geq_go(chk, u, v)
-}
-
-fn geq_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, u: LevelId, v: LevelId) -> bool {
-    if u == v {
-        return true;
-    }
-    match (chk.st.level_view(u), chk.st.level_view(v)) {
-        (_, LevelView::Zero) => true,
-        (_, LevelView::Max(v1, v2)) => geq_go(chk, u, v1) && geq_go(chk, u, v2),
-        (LevelView::Max(u1, u2), _) => geq_go(chk, u1, v) || geq_go(chk, u2, v),
-        (_, LevelView::IMax(v1, v2)) => geq_go(chk, u, v1) && geq_go(chk, u, v2),
-        (LevelView::IMax(_, u2), _) => geq_go(chk, u2, v),
-        (LevelView::Succ(u1), LevelView::Succ(v1)) => geq_go(chk, u1, v1),
-        _ => {
-            let v_base = level_offset(chk, v);
-            (level_offset(chk, u) == v_base || v_base == LevelId::ZERO)
-                && offset(chk, u) >= offset(chk, v)
-        }
-    }
-}
-
-/// `l` with every universe metavariable replaced by `0`: a lower bound of every value `l` can
-/// take, since a level only grows with its arguments (`imax a 0` is `0`, the least level).
-fn mvars_to_zero<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId {
-    if !chk.st.level(l).has_mvar() {
-        return l;
-    }
-    match chk.st.level_view(l) {
-        LevelView::MVar(_) => LevelId::ZERO,
-        LevelView::Succ(a) => {
-            let a = mvars_to_zero(chk, a);
-            chk.st.mk_succ(a)
-        }
-        LevelView::Max(a, b) => {
-            let (a, b) = (mvars_to_zero(chk, a), mvars_to_zero(chk, b));
-            chk.st.mk_max(a, b)
-        }
-        LevelView::IMax(a, b) => {
-            let (a, b) = (mvars_to_zero(chk, a), mvars_to_zero(chk, b));
-            chk.st.mk_imax(a, b)
-        }
-        _ => l,
-    }
-}
-
-/// Whether the postponed constraint `l =?= r` holds under no assignment of its universe
-/// metavariables: one side has none, and the other side is above it even with all of its own
-/// metavariables at `0` (`max (u+1) ?v =?= u`). Lean's `isLevelDefEq` postpones such a constraint
-/// while a metavariable is assignable, and only the final `processPostponed` reports it.
-pub(crate) fn postponed_is_unsatisfiable<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    l: LevelId,
-    r: LevelId,
-) -> bool {
-    let l = inst_level(chk, l);
-    let r = inst_level(chk, r);
-    let above = |chk: &mut Checker<'_, C>, a: LevelId, b: LevelId| {
-        if chk.st.level(b).has_mvar() {
-            return false;
-        }
-        let low = mvars_to_zero(chk, a);
-        let b1 = chk.st.mk_succ(b);
-        geq(chk, low, b1)
-    };
-    above(chk, l, r) || above(chk, r, l)
-}
-
 /// Minimal `ArenaCtx` for standalone `isLevelDefEqAuxImpl` calls from `slean-lean` (universe-level
 /// unification touches only `MCtx` and `Config`, never expressions or the environment).
 pub struct LevelOnlyCtx {
@@ -842,10 +597,10 @@ impl ArenaCtx for LevelOnlyCtx {
     fn config(&self) -> Config {
         self.cfg
     }
-    fn with_config<T>(
-        chk: &mut Checker<'_, Self>,
+    fn with_config<'c, T>(
+        chk: &mut Checker<'c, Self>,
         cfg: Config,
-        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+        f: impl FnOnce(&mut Checker<'c, Self>) -> T,
     ) -> T {
         let prev = chk.ctx.cfg;
         chk.ctx.cfg = cfg;
@@ -1010,79 +765,6 @@ pub(crate) fn is_list_level_def_eq<C: ArenaCtx>(
     Ok(true)
 }
 
-/// `Name.cmp a b` (`Name.lt` is `cmp = lt`): anonymous first, numbers before strings, then
-/// prefix-wise.
-fn name_cmp<C: ArenaCtx>(chk: &Checker<'_, C>, a: NameId, b: NameId) -> std::cmp::Ordering {
-    use std::cmp::Ordering;
-    if a == b {
-        return Ordering::Equal;
-    }
-    match (chk.st.name_view(a), chk.st.name_view(b)) {
-        (NameView::Anonymous, NameView::Anonymous) => Ordering::Equal,
-        (NameView::Anonymous, _) => Ordering::Less,
-        (_, NameView::Anonymous) => Ordering::Greater,
-        (NameView::Num(p1, i1), NameView::Num(p2, i2)) => {
-            name_cmp(chk, p1, p2).then_with(|| i1.cmp(&i2))
-        }
-        (NameView::Num(..), NameView::Str(..)) => Ordering::Less,
-        (NameView::Str(..), NameView::Num(..)) => Ordering::Greater,
-        (NameView::Str(p1, s1), NameView::Str(p2, s2)) => {
-            name_cmp(chk, p1, p2).then_with(|| chk.st.str(s1).cmp(chk.st.str(s2)))
-        }
-    }
-}
-
-/// `ctorToNat`
-fn ctor_to_nat<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> u8 {
-    match chk.st.level_view(l) {
-        LevelView::Zero => 0,
-        LevelView::Param(_) => 1,
-        LevelView::MVar(_) => 2,
-        LevelView::Succ(_) => 3,
-        LevelView::Max(..) => 4,
-        LevelView::IMax(..) => 5,
-    }
-}
-
-/// `normLtAux l₁ k₁ l₂ k₂`
-fn norm_lt_aux<C: ArenaCtx>(
-    chk: &Checker<'_, C>,
-    l1: LevelId,
-    k1: u32,
-    l2: LevelId,
-    k2: u32,
-) -> bool {
-    match (chk.st.level_view(l1), chk.st.level_view(l2)) {
-        (LevelView::Succ(a), _) => norm_lt_aux(chk, a, k1 + 1, l2, k2),
-        (_, LevelView::Succ(b)) => norm_lt_aux(chk, l1, k1, b, k2 + 1),
-        (LevelView::Max(a1, b1), LevelView::Max(a2, b2))
-        | (LevelView::IMax(a1, b1), LevelView::IMax(a2, b2)) => {
-            if l1 == l2 {
-                k1 < k2
-            } else if a1 != a2 {
-                norm_lt_aux(chk, a1, 0, a2, 0)
-            } else {
-                norm_lt_aux(chk, b1, 0, b2, 0)
-            }
-        }
-        (LevelView::Param(n1), LevelView::Param(n2))
-        | (LevelView::MVar(n1), LevelView::MVar(n2)) => {
-            if n1 == n2 {
-                k1 < k2
-            } else {
-                name_cmp(chk, n1, n2) == std::cmp::Ordering::Less
-            }
-        }
-        _ => {
-            if l1 == l2 {
-                k1 < k2
-            } else {
-                ctor_to_nat(chk, l1) < ctor_to_nat(chk, l2)
-            }
-        }
-    }
-}
-
 /// `isAlreadyNormalizedCheap`
 fn already_normalized_cheap<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
     match chk.st.level_view(l) {
@@ -1090,14 +772,6 @@ fn already_normalized_cheap<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bo
         LevelView::Succ(u) => already_normalized_cheap(chk, u),
         _ => false,
     }
-}
-
-/// `l.addOffset k`
-fn add_offset<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut l: LevelId, k: u32) -> LevelId {
-    for _ in 0..k {
-        l = chk.st.mk_succ(l);
-    }
-    l
 }
 
 /// `getMaxArgsAux normalize l alreadyNormalized lvls`
@@ -1127,8 +801,8 @@ fn acc_max<C: ArenaCtx>(
     prev: LevelId,
     k: u32,
 ) -> LevelId {
-    let p = add_offset(chk, prev, k);
-    if is_zero(chk, result) {
+    let p = chk.st.mk_succ_n(prev, k);
+    if result == LevelId::ZERO {
         p
     } else {
         chk.st.mk_max(result, p)
@@ -1141,17 +815,16 @@ pub(crate) fn normalize<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> Le
     if already_normalized_cheap(chk, l) {
         return l;
     }
-    let k = offset(chk, l);
-    let u = level_offset(chk, l);
+    let (u, k) = chk.st.to_offset(l);
     match chk.st.level_view(u) {
         LevelView::Max(l1, l2) => {
             let mut lvls = Vec::new();
             get_max_args(chk, l1, false, &mut lvls);
             get_max_args(chk, l2, false, &mut lvls);
             lvls.sort_by(|&a, &b| {
-                if norm_lt_aux(chk, a, 0, b, 0) {
+                if level_norm_lt(chk, a, b) {
                     std::cmp::Ordering::Less
-                } else if norm_lt_aux(chk, b, 0, a, 0) {
+                } else if level_norm_lt(chk, b, a) {
                     std::cmp::Ordering::Greater
                 } else {
                     std::cmp::Ordering::Equal
@@ -1160,11 +833,11 @@ pub(crate) fn normalize<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> Le
             // `skipExplicit`, `isExplicitSubsumed`
             let first = lvls
                 .iter()
-                .position(|&x| !is_zero(chk, level_offset(chk, x)))
+                .position(|&x| chk.st.to_offset(x).0 != LevelId::ZERO)
                 .unwrap_or(lvls.len());
             let subsumed = first > 0 && {
-                let max = offset(chk, lvls[first - 1]);
-                lvls[first..].iter().any(|&x| offset(chk, x) >= max)
+                let max = chk.st.to_offset(lvls[first - 1]).1;
+                lvls[first..].iter().any(|&x| chk.st.to_offset(x).1 >= max)
             };
             let i = if subsumed {
                 first
@@ -1172,12 +845,10 @@ pub(crate) fn normalize<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> Le
                 first.saturating_sub(1)
             };
             // `mkMaxAux`
-            let mut prev = level_offset(chk, lvls[i]);
-            let mut prev_k = offset(chk, lvls[i]);
+            let (mut prev, mut prev_k) = chk.st.to_offset(lvls[i]);
             let mut result = LevelId::ZERO;
             for j in i + 1..lvls.len() {
-                let curr = level_offset(chk, lvls[j]);
-                let curr_k = offset(chk, lvls[j]);
+                let (curr, curr_k) = chk.st.to_offset(lvls[j]);
                 if curr != prev {
                     result = acc_max(chk, result, prev, k + prev_k);
                 }
@@ -1190,22 +861,22 @@ pub(crate) fn normalize<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> Le
             if is_never_zero(chk, l2) {
                 let m = chk.st.mk_max(l1, l2);
                 let n = normalize(chk, m);
-                add_offset(chk, n, k)
+                chk.st.mk_succ_n(n, k)
             } else {
                 let l1 = normalize(chk, l1);
                 let l2 = normalize(chk, l2);
                 // `mkIMaxAux`
                 let one = chk.st.mk_succ(LevelId::ZERO);
-                let r = if is_zero(chk, l2) {
+                let r = if l2 == LevelId::ZERO {
                     l2
-                } else if is_zero(chk, l1) || l1 == one {
+                } else if l1 == LevelId::ZERO || l1 == one {
                     l2
                 } else if l1 == l2 {
                     l1
                 } else {
                     chk.st.mk_imax(l1, l2)
                 };
-                add_offset(chk, r, k)
+                chk.st.mk_succ_n(r, k)
             }
         }
         _ => l,
@@ -1262,10 +933,10 @@ mod tests {
                 max_synth_pending_depth: 2,
             }
         }
-        fn with_config<T>(
-            chk: &mut Checker<'_, Self>,
+        fn with_config<'c, T>(
+            chk: &mut Checker<'c, Self>,
             _cfg: Config,
-            f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+            f: impl FnOnce(&mut Checker<'c, Self>) -> T,
         ) -> T {
             f(chk)
         }
@@ -1369,44 +1040,6 @@ mod tests {
         let expected = chk.st.mk_succ(fresh);
         assert_eq!(chk.ctx.mctx().level_value(lu), Some(expected));
         assert_eq!(chk.ctx.mctx().created_lmvars().count(), 1);
-    }
-
-    /// spec 027 FR28: a postponed universe constraint no assignment satisfies is recognized (a
-    /// native elaboration that leaves one declines), and one an assignment can satisfy is not.
-    #[test]
-    fn a_postponed_constraint_above_its_other_side_is_unsatisfiable() {
-        let base = Store::new().freeze();
-        let env = Env::new();
-        let mut chk = Checker::with_ctx(&base, &env, StubCtx(MCtx::default()));
-        let prefix = chk.st.mk_name_from_dotted("_uniq");
-        let p_u = chk.st.mk_name_from_dotted("u");
-        let lp = chk.st.mk_param(p_u);
-        let lp1 = chk.st.mk_succ(lp);
-        let n1 = chk.st.mk_name_num(prefix, 1);
-        let lv = chk.st.mk_level_mvar(n1);
-        let mut mctx = MCtx::new(
-            0,
-            0,
-            Vec::new(),
-            vec![LMVarDecl {
-                level: lv,
-                depth: 0,
-            }],
-            [],
-            [],
-        );
-        mctx.ngen = NameGen { prefix, idx: 10 };
-        chk.ctx.0 = mctx;
-        // `max (u+1) ?v =?= u`: at least `u+1`, whatever `?v` is.
-        let max_u1_v = chk.st.mk_max(lp1, lv);
-        assert!(postponed_is_unsatisfiable(&mut chk, max_u1_v, lp));
-        assert!(postponed_is_unsatisfiable(&mut chk, lp, max_u1_v));
-        // `max u ?v =?= u` holds with `?v := 0`; `max u ?v =?= u+1` with `?v := u+1`.
-        let max_u_v = chk.st.mk_max(lp, lv);
-        assert!(!postponed_is_unsatisfiable(&mut chk, max_u_v, lp));
-        assert!(!postponed_is_unsatisfiable(&mut chk, max_u_v, lp1));
-        // `?v =?= u` holds with `?v := u`.
-        assert!(!postponed_is_unsatisfiable(&mut chk, lv, lp));
     }
 
     /// spec 027 FR20: `checkpointDefEq` runs `processPostponed` on newly postponed level

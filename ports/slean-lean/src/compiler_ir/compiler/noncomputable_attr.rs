@@ -27,7 +27,7 @@ pub fn is_noncomputable(env: LeanEnvironment, decl_name: Name, async_mode: &Asyn
     )
 }
 
-crate::static_name! {
+names! {
     LEAN_NONCOMPUTABLE_EXT = "Lean.noncomputableExt";
 }
 
