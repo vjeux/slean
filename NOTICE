@@ -5,7 +5,7 @@ This product includes software ported from Lean 4 (https://github.com/leanprover
 Copyright (c) Microsoft Corporation and the Lean FRO contributors,
 licensed under the Apache License, Version 2.0.
 
-This product includes Lean 4's own sources, v4.36.0 (https://github.com/leanprover/lean4/tree/v4.36.0),
+This product includes Lean 4's own sources, v4.35.0 (https://github.com/leanprover/lean4/tree/v4.35.0),
 unmodified in stdlib/: its standard library, compiler and Lake in `.lean` files, their `.md` files,
 and lean.mk.in and the Windows manifest files, Copyright (c) Microsoft Corporation and the Lean FRO
 contributors, licensed under the Apache License, Version 2.0 (stdlib/LICENSE, stdlib/LICENSES).
@@ -36,5 +36,5 @@ This product includes software ported from leangz (https://github.com/digama0/le
 (https://github.com/leanprover-community/plausible), licensed under the Apache License, Version 2.0.
 
 This product includes, as test data, the TOML files of toml-test (https://github.com/toml-lang/toml-test),
-Copyright (c) 2018 TOML authors, licensed under the MIT license, as Lean 4 v4.36.0 carries them
+Copyright (c) 2018 TOML authors, licensed under the MIT license, as Lean 4 v4.35.0 carries them
 (tests/lake/tests/toml): ports/slean-lake/tests/data/toml-golden.tsv.
