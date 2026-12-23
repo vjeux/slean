@@ -1,3 +1,4 @@
+-- min-lean: 4.36.0 (before, a function given more arguments than it takes is kept while it runs, and what it holds copied)
 import Lean
 open Lean Meta Elab
 /-!
