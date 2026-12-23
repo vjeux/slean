@@ -16,7 +16,7 @@ use crate::build::job_m::{BUILD, JobM, REPLAY, REUSE, Store};
 use crate::build::trace;
 use crate::util::elog::{Failed, Log, TRACE};
 use crate::util::io::{
-    copy_file, create_parent_dirs, remove_file_if_exists, write_bin_file_atomic_if_new,
+    copy_whole, create_parent_dirs, remove_file_if_exists, write_bin_file_atomic_if_new,
 };
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -909,6 +909,16 @@ fn save_artifact_core(
     if !held {
         set_read_only(file, !text && exe)?;
     }
+    // spec 017 FR77: a part of it, which an older slean or stock Lake left there when it was stopped, isn't the artifact.
+    let size = match &contents {
+        Ok(normalized) => normalized.as_str().len(),
+        Err(bytes) => lean_obj::LByteArray::cast_ref(bytes.as_obj())
+            .as_slice()
+            .len(),
+    };
+    if crate::util::io::size_on_disk(&cache_file).is_some_and(|there| there != size as u64) {
+        remove_file_if_exists(&cache_file)?;
+    }
     if !crate::util::io::on_disk(&cache_file) {
         create_parent_dirs(cache_file.clone())?;
         // v4.37 writes the cache file atomically (`writeBinFileAtomicIfNew`, the cache cluster's port
@@ -1014,8 +1024,7 @@ pub fn restore_artifact(file: FilePath, art: Obj, exe: bool, log: Obj) -> Obj {
                             msg.as_str()
                         ),
                     );
-                    log.io(copy_file(&art_path, &file))?;
-                    log.io(set_read_only(&file, exe))?;
+                    log.io(copy_whole(&art_path, &file, |f| set_read_only(f, exe)))?;
                 }
                 Ok(_) => {
                     if exe {

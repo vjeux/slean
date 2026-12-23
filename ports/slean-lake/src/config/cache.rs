@@ -2831,7 +2831,7 @@ pub fn download_artifacts_create_extra_paths(
 ) -> Result<Obj, IoError> {
     let contents = slean_init::system::init::system::io::read_bin_file(p)?;
     for extra in extra_paths.iter() {
-        slean_init::system::init::system::io::write_bin_file(extra, &contents)?;
+        crate::util::io::write_whole(extra, &contents, |_| Ok(()))?;
     }
     Ok(Obj::boxed(0))
 }
