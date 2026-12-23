@@ -83,7 +83,8 @@ mod tests {
 
     /// spec 015 FR18: once the library is loaded, whoever looks a name up finds the address that it was given; from a file
     /// in memory, and from a directory, which is gone then. What needs a library by its name has it. No name is what
-    /// implements a declaration.
+    /// implements a declaration, and the library is none that such code is looked for in (which would be asked of the loader:
+    /// spec 015 FR34).
     #[cfg(target_os = "linux")]
     #[test]
     fn names_are_where_they_were_said_to_be() {
@@ -105,6 +106,11 @@ mod tests {
             assert!(crate::abi::lookup_native(name).is_null(), "{name}");
         }
         assert!(!crate::abi::bindable("slean_names_memory_"));
+        let loaded = slean_os::objects::objects();
+        let of_names = |o: &&slean_os::objects::Object| o.path().starts_with("/proc/self/fd");
+        assert!(loaded.iter().any(|o| of_names(&o)));
+        let native = crate::abi::Object::libraries();
+        assert!(!native.iter().any(|o| o.file().starts_with("/proc/self/fd")));
     }
 
     /// spec 015 FR18: nothing in the library may be run.

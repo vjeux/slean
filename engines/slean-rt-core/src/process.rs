@@ -467,12 +467,8 @@ type AddChdir = unsafe extern "C" fn(*mut libc::posix_spawn_file_actions_t, *con
 #[cfg(unix)]
 fn addchdir_np() -> Option<AddChdir> {
     static F: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
-    let p = *F.get_or_init(|| {
-        // SAFETY: a lookup of a NUL-terminated symbol name in the process.
-        unsafe {
-            crate::os::lookup_process_symbol(c"posix_spawn_file_actions_addchdir_np") as usize
-        }
-    });
+    let find = || slean_os::objects::symbol(c"posix_spawn_file_actions_addchdir_np") as usize;
+    let p = *F.get_or_init(find);
     // SAFETY: the C library's function of that name, whose signature is `AddChdir`'s.
     (p != 0).then(|| unsafe { core::mem::transmute::<usize, AddChdir>(p) })
 }

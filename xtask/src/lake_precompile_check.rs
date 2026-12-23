@@ -57,7 +57,7 @@ pub(crate) fn run_in(
     outcome(&mut command_in(dir, exe, args, env))
 }
 
-fn command_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &Path)]) -> Command {
+pub(crate) fn command_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &Path)]) -> Command {
     let mut c = Command::new(exe);
     c.args(args)
         .current_dir(dir)
@@ -474,59 +474,6 @@ const EXPORTED: &[(&str, &str)] = &[
 ];
 const EXPORTED_ARE: &str = "info: U.lean:6:0: (5, [1, 2, 3], 800000)";
 
-/// spec 003 FR25: a library (`dep.c`) with the native code of declarations of the file, that comes into the process
-/// because the one named by `--load-dynlib` (`top.c`) needs it; and a function of the C library, which none has. spec 015
-/// FR18: it calls two functions of Lean's own library, one that the loader looks up at the first call and one whose
-/// address it wants at once.
-const NEEDED: &[(&str, &str)] = &[
-    (
-        "dep.c",
-        "typedef unsigned long word;
-void *nat(word n) { return (void *)((n << 1) | 1); }
-void *l_f(void *x) { return nat(42); }
-void *in_dep(void *x) { return l_f(x); }
-unsigned char l_Std_Http_Internal_Char_isAlphaByte(unsigned char c);
-void *l_letter(void *x) { return nat(l_Std_Http_Internal_Char_isAlphaByte((word)x >> 1)); }
-void *l_instDecidableEqChar___boxed(void *a, void *b);
-void *(*same)(void *, void *) = l_instDecidableEqChar___boxed;
-void *l_likeA(void *x) { return same(x, nat('a')); }
-",
-    ),
-    ("top.c", "int nobody_calls_this(void) { return 1; }\n"),
-    (
-        "U.lean",
-        "import Std.Http.Internal.Char
-@[extern \"in_dep\"] def f (n : Nat) : Nat := n + 1
-@[extern \"getenv\"] opaque g (n : Nat) : Nat
-@[extern \"in_letter\"] def letter (n : Nat) : Nat := n
-@[extern \"in_likeA\"] def likeA (n : Nat) : Nat := n
-#eval f 1
-#eval [65, 49, 97].map fun n => (letter n, likeA n)
-#eval g 1
-",
-    ),
-];
-
-/// What `lean` says of [`NEEDED`]'s file in the directory `dir`.
-fn needed(dir: &Path, lean: &Path) -> Result<String, String> {
-    let _ = std::fs::remove_dir_all(dir);
-    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    for (file, text) in NEEDED {
-        std::fs::write(dir.join(file), text).map_err(|e| format!("{file}: {e}"))?;
-    }
-    let needs = ["-Wl,--no-as-needed", "-L.", "-ldep", "-Wl,-rpath,$ORIGIN"];
-    for (lib, more) in [("dep", &needs[..0]), ("top", &needs[..])] {
-        let (out, c) = (format!("lib{lib}.so"), format!("{lib}.c"));
-        let args = [&["-shared", "-fPIC", "-o", &out, &c], more].concat();
-        let o = run_in(dir, Path::new("cc"), &args, &[])?;
-        if o.code != 0 {
-            return Err(format!("cc {c}: {}", o.err));
-        }
-    }
-    let o = run_in(dir, lean, &["--load-dynlib=./libtop.so", "U.lean"], &[])?;
-    Ok(format!("exit {}:\n{}{}", o.code, o.out, o.err))
-}
-
 /// spec 015 FR87: a library with two roots, whose initializers an import runs only with `meta`, and modules
 /// that import it without: what they read of its constants, and what they may not use.
 const WITHOUT_META: &[(&str, &str)] = &[
@@ -852,17 +799,16 @@ pub fn run(args: &Args) -> Result<(), String> {
     if !same {
         failures.push(format!("on every CPU: {mine:?}, not {SAYS}"));
     }
-    // spec 003 FR25: a declaration's native code in a library that the one named needs.
-    if cfg!(target_os = "linux") {
-        let of = |dir: &str, lake: &Path| needed(&scratch.join(dir), &lake.with_file_name("lean"));
-        let (mine, lean) = (of("needed-slean", &lake), of("needed-lean", &reference));
-        let same = mine.is_ok() && mine == lean && mine.as_ref().is_ok_and(|m| m.contains("42"));
-        let shown = if same { "as Lean's" } else { "WRONG" };
-        println!(" 0. needed by a library    {shown}");
-        if !same {
-            failures.push(format!("needed by a library: {mine:?}\nLean's: {lean:?}"));
-        }
-    }
+    // spec 003 FR25: the ways in which a library's functions come to Lean code.
+    #[cfg(target_os = "linux")]
+    failures.extend(crate::lake_precompile_libraries::check(
+        &sysroot,
+        reference
+            .parent()
+            .and_then(Path::parent)
+            .ok_or("--reference: a toolchain's bin/lake")?,
+        &scratch.join("libraries"),
+    ));
     // spec 015 FR87: a library's constants and what it registers, imported without `meta`.
     let refused = ["Attribute", "Parser", "Extension"];
     let dir = scratch.join("nometa-slean");

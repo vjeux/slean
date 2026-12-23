@@ -90,3 +90,25 @@ fn a_constructor_past_a_kib_on_lean_s_own_runtime() {
         }
     }
 }
+
+/// spec 015 FR32: a float written as a number past the small ones is that number, and the number is given back once: Lean's
+/// conversion takes it. (It was given back twice, so that two others made afterwards were one object. Lean's compiler
+/// writes no such literal, but a program can put one into its IR.)
+#[test]
+fn a_big_number_as_a_float_is_given_back_once() {
+    use slean_ir::code::{Ty, literal_bits};
+    use slean_ir::types::{LitVal, Nat};
+    runtime();
+    let big = |n: u64| LitVal::Num(Nat::Big(vec![0, n]));
+    let float = literal_bits(&big(1), Ty::Float).unwrap();
+    assert_eq!(f64::from_bits(float), 2f64.powi(64));
+    let float = literal_bits(&big(4), Ty::Float32).unwrap();
+    assert_eq!(f32::from_bits(float as u32), 2f32.powi(66));
+    let others: Vec<u64> = (5..13)
+        .map(|n| literal_bits(&big(n), Ty::Obj).unwrap())
+        .collect();
+    let mut apart = others.clone();
+    apart.sort_unstable();
+    apart.dedup();
+    assert_eq!(apart.len(), others.len(), "{others:x?}");
+}

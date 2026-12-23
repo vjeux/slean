@@ -2282,71 +2282,10 @@ fn exe_build_id() -> Option<String> {
 
 /// The GNU build-id of the running executable (`NT_GNU_BUILD_ID`), as hex: the same for copies
 /// of one build (`target/slean-toolchain/bin/lean` is a copy of slean).
-#[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+#[cfg(target_os = "linux")]
 fn exe_build_id() -> Option<String> {
-    #[repr(C)]
-    struct PhdrInfo {
-        addr: usize,
-        name: *const std::ffi::c_char,
-        phdr: *const u8,
-        phnum: u16,
-    }
-    unsafe extern "C" {
-        fn dl_iterate_phdr(
-            cb: unsafe extern "C" fn(*mut PhdrInfo, usize, *mut std::ffi::c_void) -> i32,
-            data: *mut std::ffi::c_void,
-        ) -> i32;
-    }
-    /// Called for each loaded object, the executable first: reads its build-id note.
-    unsafe extern "C" fn first(info: *mut PhdrInfo, _: usize, data: *mut std::ffi::c_void) -> i32 {
-        // SAFETY: the loader passes valid program headers of a loaded object (Elf64_Phdr: 56
-        // bytes, p_type at 0, p_vaddr at 16, p_memsz at 40), whose PT_NOTE segments are mapped.
-        unsafe {
-            let info = &*info;
-            let out = &mut *(data as *mut Option<String>);
-            for i in 0..info.phnum as usize {
-                let ph = info.phdr.add(56 * i);
-                if (ph as *const u32).read_unaligned() != 4 {
-                    continue;
-                }
-                let vaddr = (ph.add(16) as *const u64).read_unaligned() as usize;
-                let size = (ph.add(40) as *const u64).read_unaligned() as usize;
-                let notes = std::slice::from_raw_parts((info.addr + vaddr) as *const u8, size);
-                let mut at = 0;
-                while at + 12 <= notes.len() {
-                    let word = |k: usize| {
-                        u32::from_ne_bytes(notes[at + k..at + k + 4].try_into().unwrap()) as usize
-                    };
-                    let (namesz, descsz, ty) = (word(0), word(4), word(8));
-                    let name = at + 12;
-                    let desc = name + namesz.div_ceil(4) * 4;
-                    if desc + descsz > notes.len() {
-                        break;
-                    }
-                    if ty == 3 && &notes[name..name + namesz] == b"GNU\0" {
-                        let id: String = notes[desc..desc + descsz]
-                            .iter()
-                            .map(|b| format!("{b:02x}"))
-                            .collect();
-                        *out = Some(id);
-                        return 1;
-                    }
-                    at = desc + descsz.div_ceil(4) * 4;
-                }
-            }
-            // Only the executable, the first object.
-            1
-        }
-    }
-    let mut out: Option<String> = None;
-    // SAFETY: the callback writes only through `data`, an `Option<String>` that outlives the call.
-    unsafe {
-        dl_iterate_phdr(
-            first,
-            &mut out as *mut Option<String> as *mut std::ffi::c_void,
-        )
-    };
-    out
+    let id = slean_os::objects::build_id()?;
+    Some(id.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 /// What an object file depends on besides its module's IR and what it read: the compiler (the

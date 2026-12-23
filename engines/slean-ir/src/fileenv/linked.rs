@@ -261,11 +261,10 @@ impl Linked {
     pub fn object(&self, i: usize) -> Option<abi::Object> {
         let object = self.own[i].object.get_or_init(|| {
             let init = self.initializer(i, IrPhases::All);
-            let of = |file: &PathBuf| {
-                let file = std::fs::canonicalize(file).ok()?;
-                abi::Object::library(&file, &init).filter(|o| o.runs(&init))
+            let is = |o: &abi::Object| {
+                o.runs(&init) && self.own[i].shared.iter().any(|file| o.is_of(file))
             };
-            self.own[i].shared.iter().find_map(of)
+            abi::Object::libraries().into_iter().find(is)
         });
         object.clone()
     }
@@ -306,14 +305,17 @@ impl Linked {
         }
         // What one library calls of another is the first function of that name that the process has, whoever brought it.
         // (`leanc` links with `-Bsymbolic`: what a library has itself, it calls.)
-        let files = if shared.is_empty() {
-            Vec::new()
-        } else {
-            abi::native_files()
+        let libraries = match shared.is_empty() {
+            true => Vec::new(),
+            false => abi::Object::libraries(),
         };
         let mut names: Vec<(usize, FxMap<String, Name>)> = Vec::new();
-        for file in &files {
-            for c in crate::jit::shim::undefined_symbols(file)? {
+        for library in &libraries {
+            let calls = library.takes();
+            let calls = calls.ok_or_else(|| {
+                format!("{}: nothing says what it calls", library.file().display())
+            })?;
+            for c in calls {
                 if !c.starts_with(slean_base::symbol::OF_A_PACKAGE) && !exports.contains(c.as_str())
                 {
                     continue;
@@ -335,10 +337,7 @@ impl Linked {
                 for (i, f) in names.iter().filter_map(|(i, of)| Some((*i, of.get(&c)?))) {
                     // (an extern's function, and what C code calls, is whichever the process has)
                     let m = &self.files.mods[i].name;
-                    let has = |j: &&usize| {
-                        let mut of = self.own[**j].shared.iter();
-                        of.any(|of| std::fs::canonicalize(of).is_ok_and(|of| of == *file))
-                    };
+                    let has = |j: &&usize| self.own[**j].shared.iter().any(|of| library.is_of(of));
                     let mut means = false;
                     for &j in shared.iter().filter(has) {
                         means = means || self.can_mean(j, m, f)?;
@@ -347,7 +346,7 @@ impl Linked {
                         return Ok(Some(format!(
                             "{} calls `{f}` of the module `{m}` by its name in C, `{c}`, and gets the function that {} \
                              has under that name: give one of them another name",
-                            file.display(),
+                            library.file().display(),
                             file_of(got)
                         )));
                     }
@@ -368,7 +367,7 @@ impl Linked {
         let init = self.initializer(i, phase);
         let f = self
             .object(i)
-            .map_or(std::ptr::null_mut(), |o| o.symbol(&init));
+            .map_or(std::ptr::null_mut(), |o| o.code(&init));
         if f.is_null() {
             let m = &self.files.mods[i].name;
             return Err(format!("the shared library of the module `{m}` is not loaded").into());

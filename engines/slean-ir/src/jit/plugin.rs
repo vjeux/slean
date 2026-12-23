@@ -12,7 +12,7 @@
 
 mod names;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::shim::undefined_symbols;
 use super::{Jit, JitEnv as _};
@@ -32,8 +32,6 @@ const GIVES: bool = cfg!(target_os = "linux");
 /// as it does for Lean. Of Lean's own shared libraries, which it needs by name, none enters the process: that would be a
 /// second Lean.
 pub fn load<T>(file: &Path, open: impl Fn() -> Result<T, String>) -> Result<T, String> {
-    // spec 003 FR14: the user named this library, so its functions may implement declarations.
-    abi::allow_native_object(file);
     // (the functions of the runtime that slean-ir calls: this may run before anything else of slean-ir)
     abi::load_process()?;
     if !GIVES {
@@ -55,11 +53,12 @@ pub fn load<T>(file: &Path, open: impl Fn() -> Result<T, String>) -> Result<T, S
     }
 }
 
-/// The libraries `files` came along with one that was loaded: gives them what they call of Lean's own library, which the
-/// loader looks up at the first call.
-pub fn came_along(files: &[PathBuf]) -> Result<(), String> {
-    for file in files.iter().filter(|_| GIVES) {
-        give(called_by(file)).map_err(|e| format!("{}: {e}", file.display()))?;
+/// The process has the libraries `new` since one was loaded: that one, and what came along with it. Gives them what they
+/// call of Lean's own library, which the loader looks up at the first call.
+pub fn came_along(new: &[abi::Object]) -> Result<(), String> {
+    for library in new.iter().filter(|_| GIVES) {
+        let calls = library.takes().unwrap_or_default();
+        give(calls).map_err(|e| format!("{}: {e}", library.file().display()))?;
     }
     Ok(())
 }

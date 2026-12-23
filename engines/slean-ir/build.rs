@@ -10,6 +10,10 @@ fn main() {
         ("tests", "slean_ir_throw"),
         ("tests", "slean_ir_add_heartbeats"),
         ("tests", "l_slean_ir_stub_*"),
+        // (tests/libraries.rs: `main`, by which the program's own table of names is tried out, and a name that it hides)
+        ("tests", "main"),
+        ("tests", "initialize_SleanHiddenProbe"),
+        ("tests", "l_SleanHiddenProbe_kept"),
     ];
     // A Mach-O executable exports its global symbols already (and ld64's -exported_symbol fails a
     // binary that lacks one).

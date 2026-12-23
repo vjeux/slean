@@ -3,24 +3,23 @@
 //! `Symbol.runAsInit` on `dlopen`/`dlsym` (Linux).
 
 use slean_base::sync::OnceLock;
+use slean_ir::abi::Object;
 use slean_ir::jit::plugin;
-use slean_olean_abi::libs::{LibInfo, loaded_libs};
+use slean_os::objects;
 use slean_rt::lean::*;
 #[cfg(unix)]
 use std::ffi::c_int;
 use std::ffi::{CStr, c_char, c_void};
-use std::path::PathBuf;
+use std::path::Path;
 
 #[cfg(unix)]
 unsafe extern "C" {
-    fn dlopen(filename: *const c_char, flag: c_int) -> *mut c_void;
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
     fn dlclose(handle: *mut c_void) -> c_int;
 }
 
 #[cfg(windows)]
 unsafe extern "system" {
-    fn LoadLibraryA(lpLibFileName: *const c_char) -> *mut c_void;
     fn GetModuleHandleA(lpModuleName: *const c_char) -> *mut c_void;
     fn GetProcAddress(hModule: *mut c_void, lpProcName: *const c_char) -> *mut c_void;
     fn FreeLibrary(hLibModule: *mut c_void) -> i32;
@@ -30,11 +29,6 @@ unsafe extern "C-unwind" {
     /// `IO.userError`'s export (`src/Init/System/IOError.lean`): consumes the message.
     pub(crate) fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object;
 }
-
-#[cfg(unix)]
-const RTLD_LAZY: c_int = 0x1;
-#[cfg(unix)]
-const RTLD_GLOBAL: c_int = 0x100;
 
 unsafe extern "C-unwind" fn dynlib_finalizer(h: *mut c_void) {
     // There is no sensible way to handle errors here (the same decision as Rust's libloading).
@@ -72,20 +66,6 @@ fn io_error(msg: &str) -> *mut lean_object {
     unsafe {
         let s = lean_mk_string_from_bytes(msg.as_ptr() as *const c_char, msg.len());
         lean_io_result_mk_error(lean_mk_io_user_error(s))
-    }
-}
-
-/// The handle of the library `file`, or why the system's loader has none.
-fn open(file: &CStr) -> Result<*mut c_void, String> {
-    // SAFETY: a library that the user named, whose initializers may do anything.
-    #[cfg(unix)]
-    let handle = unsafe { dlopen(file.as_ptr(), RTLD_LAZY | RTLD_GLOBAL) };
-    // SAFETY: as above.
-    #[cfg(windows)]
-    let handle = unsafe { LoadLibraryA(file.as_ptr()) };
-    match handle.is_null() {
-        true => Err(slean_ir::abi::last_dl_error().unwrap_or_default()),
-        false => Ok(handle),
     }
 }
 
@@ -134,35 +114,29 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
             if let Some(package) = own_library_package(&name) {
                 slean_ir::abi::reveal_package(&package);
             }
-            #[cfg(unix)]
-            let handle = dlopen(std::ptr::null(), RTLD_LAZY | RTLD_GLOBAL);
-            #[cfg(windows)]
-            let handle = GetModuleHandleA(std::ptr::null());
-            handle
+            objects::process()
         } else {
             // spec 044 FR41: native code may do anything
             slean_rt::runs::effect();
             // spec 043 FR20: before the library's own initializers run
             slean_base::natives::note_foreign_code();
-            let loaded = slean_rt::session::alone(|| {
+            slean_rt::session::alone(|| {
                 slean_base::natives::note_library(&name);
-                let before = loaded_libs();
+                let before = Object::libraries();
                 // spec 015 FR18: with what it calls of Lean's own library and this program lacks
-                let path = std::path::Path::new(&name);
-                let handle = plugin::load(path, || open(CStr::from_ptr(file)))?;
-                let is_new = |l: &LibInfo| before.iter().all(|b| b.base_addr != l.base_addr);
-                let new = loaded_libs().into_iter().filter(is_new);
-                let new: Vec<PathBuf> = new.map(|l| l.id.into()).collect();
-                plugin::came_along(&new)?;
-                // (what a declaration of the user's names can be in a library that this one needs)
-                slean_ir::abi::allow_needed_objects(new.into_iter());
-                Ok::<_, String>(handle)
-            });
-            match loaded {
-                Ok(handle) => handle,
-                Err(why) => return io_error(&format!("error loading library, {why}")),
-            }
+                let handle = plugin::load(Path::new(&name), || {
+                    objects::load(CStr::from_ptr(file), false)
+                })?;
+                let mut now = Object::libraries();
+                now.retain(|o| !before.contains(o));
+                plugin::came_along(&now)?;
+                Ok(handle)
+            })
         }
+    };
+    let h = match h {
+        Ok(h) => h,
+        Err(why) => return io_error(&format!("error loading library, {why}")),
     };
     // (its module initializers, if any, are the process's now)
     slean_ir::abi::note_initializers_changed();
@@ -184,9 +158,9 @@ pub unsafe extern "C" fn lean_dynlib_get(
         #[cfg(unix)]
         let sym = {
             // A valid symbol's address can be NULL: `dlerror` tells failures apart.
-            slean_ir::abi::last_dl_error();
+            objects::last_error();
             let sym = dlsym(handle, sym_name);
-            if slean_ir::abi::last_dl_error().is_some() {
+            if objects::last_error().is_some() {
                 return lean_box(0);
             }
             sym
@@ -194,7 +168,7 @@ pub unsafe extern "C" fn lean_dynlib_get(
         #[cfg(windows)]
         let sym = {
             let sym = if handle == GetModuleHandleA(std::ptr::null()) {
-                slean_rt::lookup_process_symbol(CStr::from_ptr(sym_name))
+                objects::symbol(CStr::from_ptr(sym_name))
             } else {
                 GetProcAddress(handle, sym_name)
             };

@@ -144,8 +144,7 @@ fn gmp_memory() -> (GmpAllocate, GmpReallocate) {
         *mut Option<GmpReallocate>,
         *mut Option<unsafe extern "C" fn(*mut c_void, usize)>,
     );
-    // SAFETY: a question about a symbol's address.
-    let get = unsafe { crate::os::lookup_process_symbol(c"__gmp_get_memory_functions") };
+    let get = slean_os::objects::symbol(c"__gmp_get_memory_functions");
     let (mut a, mut r) = (None, None);
     if !get.is_null() {
         // SAFETY: GMP's function of that name, which stores through the pointers that are not null.

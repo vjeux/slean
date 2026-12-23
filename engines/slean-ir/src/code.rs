@@ -1449,7 +1449,10 @@ fn literal_bits_core(v: &LitVal, t: Ty) -> Result<u64, String> {
                         abi::lean_cstr_to_nat(s.as_ptr())
                     }
                 };
-                // The conversions borrow `o`.
+                // (Lean's own conversions to a float take the number; the runtime's borrow it)
+                if matches!(t, Ty::Float | Ty::Float32) {
+                    abi::lean_inc(o);
+                }
                 let r = match t {
                     Ty::Float => abi::lean_float_of_nat(o).to_bits(),
                     Ty::Float32 => abi::lean_float32_of_nat(o).to_bits() as u64,

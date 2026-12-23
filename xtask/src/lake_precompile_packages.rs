@@ -67,8 +67,8 @@ pub fn check(packages: &Path, lake: &Path, sysroot: &Path, scratch: &Path) -> Ve
 }
 
 /// spec 003 FR25: `SharedAlone`'s values where `CallsLow`'s shared library is deleted after the process loads
-/// it. Nothing then says what that library calls, so its code is not used: without this, the call it gets
-/// another file's function for is the one `native_decide` believes.
+/// it. What was loaded still says what that library calls (Linux; elsewhere nothing does, and its code is not
+/// used): the call for which it gets another file's function would be the one that `native_decide` believes.
 #[cfg(unix)]
 fn gone(dir: &Path, lake: &Path, vars: Vars<'_>) -> Result<(), String> {
     let e = |e: std::io::Error| format!("{}: {e}", dir.display());

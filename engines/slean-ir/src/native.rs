@@ -242,7 +242,7 @@ fn look_for(env: &dyn Env, code: &Code) -> (Native, String) {
         // one of a loaded library is `code`'s by that name alone only where the library has its boxed version too, or
         // its definition is not here to run instead.
         Some(object) => {
-            let symbol = |sym: &str| object.as_ref().map_or(none, |o| o.symbol(sym));
+            let symbol = |sym: &str| object.as_ref().map_or(none, |o| o.code(sym));
             let (stem, boxed) = env.native_names(&code.name, code.has_boxed);
             let boxed = boxed.as_deref().map_or(none, symbol);
             let is_program = || object.as_ref().is_some_and(|o| o.is_program());

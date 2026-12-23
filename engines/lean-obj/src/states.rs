@@ -198,7 +198,7 @@ fn runs_leans(f: &Obj) -> bool {
     }
     // SAFETY: `f` is a live closure (its tag), whose function pointer is readable.
     let fun = unsafe { slean_rt::lean::lean_closure_fun(f.as_raw()) } as usize;
-    !crate::dynsym::is_own_code(fun) || STUB.get().is_some_and(|stub| stub(fun))
+    !slean_os::objects::is_own_code(fun) || STUB.get().is_some_and(|stub| stub(fun))
 }
 
 /// slean's code is about to apply `f` to `args` in the monad `m`: if `f`'s code is Lean's, and the

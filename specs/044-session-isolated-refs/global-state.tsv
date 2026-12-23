@@ -118,9 +118,6 @@ lean-obj	closure::class	CLASS	once	immutable	an external class, registered once:
 lean-obj	closure::local_class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 lean-obj	closure::unboxed_trampolines	T	once	immutable	the binary's trampolines' addresses, read once: the same whatever ran before
 lean-obj	containers::LArray::fill	ONE_AT_A_TIME	lock	immutable	guards nothing kept: one array is filled at a time (spec 017 FR72)
-lean-obj	dynsym::is_own_code	CODE	once	immutable	where slean's own code is loaded, read once: the same whatever ran before
-lean-obj	dynsym::object_lacks	TABLES	once	process	the symbol tables of the libraries this process loaded (spec 015 FR65), by file, each read once: they save questions to the dynamic linker, whose answer is the same
-lean-obj	dynsym::table	T	once	immutable	the executable's own symbol table, read once: the same whatever ran before
 lean-obj	external	CLASSES	lock	immutable	external classes the binary registers (each once, by its descriptor): the same descriptor whatever ran before
 lean-obj	ffi	FORCERS	lock	immutable	the forcers of the globals defined in Rust, registered at start-up by slot address (spec 002 FR5): the same whatever ran before
 lean-obj	lean_export	SENTINEL	static	immutable	a link-section marker, entry or descriptor: a constant
@@ -254,23 +251,23 @@ slean-init	tactics::lean_std::wp::tactic::lean_consts	G_L_LEAN_PARSER_TACTIC_SIM
 slean-ir	c_fn::CFn::of	BY_SYMBOL	once	immutable	the table of the runtime's C functions by their names, constants of the program (spec 015 FR100)
 slean-ir	abi	FNS	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	abi	HIDDEN	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
-slean-ir	abi	MAPPINGS	lock	process	the process's file mappings as /proc/self/maps last gave them, read again when an address is not found
-slean-ir	abi	OWN_SYMBOLS_LACK	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	abi	REVEALED	lock	process	the packages whose symbols the multi-call binary revealed, the process's (no session loads native code: FR12)
 slean-ir	abi	FROM_RUNS	once	immutable	which packages' compiled code a module's run doesn't see (spec 044 FR45), set once at start-up, before any session
-slean-ir	abi	NATIVE_SYMBOLS_LACK	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
-slean-ir	abi	OBJECTS	lock	process	the process's libraries by where each is loaded, which are the process's whichever run asked for them
 slean-ir	abi::cxx_fns	F	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
-slean-ir	abi::dlsym	SYMTAB	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
-slean-ir	abi::in_executable	RANGES	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	abi::is_own	OWN	once	immutable	where slean's own program is loaded, read once: the same whatever ran before
 slean-ir	abi::is_slean_library	SEEN	lock	process	whether each library path is slean's own, the process's libraries (no session loads native code: FR12)
-slean-ir	abi::native_objects	S	lock	process	the native objects of the process (no session loads native code: FR12)
-slean-ir	abi::needed_objects	S	lock	process	the libraries that came into the process with one that the user named, as abi::native_objects
-slean-ir	abi::own_base	BASE	once	immutable	where slean's own program is loaded, read once: the same whatever ran before
+slean-ir	abi::in_executable	PROGRAM	once	immutable	where the process's program is loaded, read once: the same whatever ran before
+slean-ir	abi::native_objects	LAST	lock	process	the libraries that the loader has, as of so many loads and unloads: asked again when it counts others (no session loads native code: FR12)
+slean-os	flush_stdout	stdout	static	process	the C library's own stream
+slean-os	objects::Table::own	OWN	static	immutable	where slean's own table of names is loaded, read once: the same whatever ran before
+slean-os	objects::at_first	FIRST	static	immutable	which libraries came with the process, noted before the first is loaded (macOS, Windows)
+slean-os	objects::changes_so_far	ASKED	atomic	immutable	whether the loader was asked to tell of what it loads (macOS), once for the process
+slean-os	objects::changes_so_far	LOADED	atomic	process	how many libraries the loader has loaded (macOS), as it counts itself on Linux
+slean-os	objects::changes_so_far	UNLOADED	atomic	process	how many libraries the loader has unloaded (macOS), as it counts itself on Linux
+slean-os	objects::is_own_code	CODE	static	immutable	where slean's own code is loaded, read once: the same whatever ran before
+slean-os	objects::pe::own_table	TABLE	static	immutable	the executable's symbol table (Windows), read once
 slean-ir	abi::registered_symbols	S	lock	process	the symbols the binary and its libraries registered (no session loads native code: FR12)
 slean-ir	abi::stock_names	NAMES	once	immutable	the lines of a list compiled in
-slean-ir	abi::surely_not_native_given	OWN_IS_EXE	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	c_types::in_header	FUNCTIONS	once	immutable	the functions of lean.h, part of the binary: the same whatever ran before
 slean-ir	code	REGIONS_GENERATION	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	code	RELEASED_HERE	atomic	process	how many times the process released regions, which the code caches follow, right for every session
@@ -2619,7 +2616,6 @@ slean-rt-core	observe	EFFECT_HOOK	once	immutable	registered once at start-up, be
 slean-rt-core	observe	OWN	thread-local	thread	the state of the call running on this thread, set on entry and restored when it returns (a call slean's own code makes of a function of the runtime, own)
 slean-rt-core	own_pid	IDLE	once	session-scoped	a SessionLocal: the idle process whose id a run that shares its process has (FR49)
 slean-rt-core	own_pid	STARTS	once	immutable	how this process starts an idle one, set once before it runs a session (FR49)
-slean-rt-core	os::lookup_process_symbol	SYMTAB	once	immutable	the executable's symbol table (Windows), read once
 slean-rt-core	process	environ	static-mut	process	the C library's environment, the process's; a session's environment overrides stand in for it (spec 044 FR8)
 slean-rt-core	process::addchdir_np	F	once	immutable	the C library's posix_spawn_file_actions_addchdir_np, looked up once
 slean-rt-core	process::win_handles	M	lock	process	process handles by pid (Windows), the process's machinery

@@ -5,6 +5,31 @@
 //!
 //! Every function has an arm for Linux, macOS and Windows. On a system without one it does not compile.
 
+pub mod objects;
+
+/// Has the C library write what its `stdout` holds, and nothing else: another stream may be one that a thread waits on.
+pub fn flush_stdout() {
+    // SAFETY: the C library's own stream, open for the life of the process.
+    unsafe {
+        #[cfg(unix)]
+        let out = {
+            unsafe extern "C" {
+                #[cfg_attr(target_vendor = "apple", link_name = "__stdoutp")]
+                static stdout: *mut libc::FILE;
+            }
+            stdout
+        };
+        #[cfg(windows)]
+        let out = {
+            unsafe extern "C" {
+                fn __acrt_iob_func(index: u32) -> *mut libc::FILE;
+            }
+            __acrt_iob_func(1)
+        };
+        libc::fflush(out);
+    }
+}
+
 /// Whether the environment has `name`, looked up where the C library keeps it: `slean_base::env` asks for a process
 /// that has no memory to read it into.
 pub fn has_variable(name: &core::ffi::CStr) -> bool {

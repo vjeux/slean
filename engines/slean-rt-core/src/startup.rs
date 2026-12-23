@@ -160,7 +160,7 @@ unsafe fn initialize_impl(minimal: bool) {
         // spec 035 FR10: in a program linked against slean's libleanshared, the setup slean's
         // `main` does (module lookups of a store-held core, the interpreter for `init!` constants),
         // exported by the library as `slean_library_setup` (absent from every other process).
-        let setup = crate::os::lookup_process_symbol(c"slean_library_setup");
+        let setup = slean_os::objects::symbol(c"slean_library_setup");
         if !setup.is_null() {
             std::mem::transmute::<*mut core::ffi::c_void, extern "C" fn()>(setup)();
         }
@@ -184,7 +184,7 @@ unsafe fn initialize_impl(minimal: bool) {
                 c"slean_bundled_shim_initialize",
                 c"slean_exe_shim_initialize",
             ]
-            .map(|name| crate::os::lookup_process_symbol(name));
+            .map(slean_os::objects::symbol);
             // Initializing `Lean` registers the builtin elaborators and attributes, which live in
             // leaf modules nothing imports (spec 035 FR33: in every program, before its own modules').
             consume_io_result(initialize_Lean(builtin));

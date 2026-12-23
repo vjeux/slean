@@ -279,7 +279,7 @@ const QUESTIONS: &[Question] = &[
         owner: &[
             "engines/slean-base/src/os_error.rs",
             "engines/slean-rt-core/src/io.rs",
-            "engines/slean-ir/src/abi.rs",
+            "engines/slean-os/src/objects.rs",
         ],
         words: &[
             In("libc::strerror"),
@@ -291,7 +291,7 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "machine-code",
         asks: "where is this function's machine code?",
-        owner: &["engines/slean-ir/src/abi.rs"],
+        owner: &["engines/slean-os/src/objects.rs"],
         words: &[
             In("libc::dlsym"),
             In("libc::dlopen"),

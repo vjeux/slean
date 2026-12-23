@@ -8,9 +8,7 @@ package-files	ports/lean-types/src/lake/config/workspace_config.rs	1
 memory	engines/slean-rt-core/src/os.rs	1
 memory	ports/slean-lean/src/env/import_census.rs	3
 process-end	engines/slean-start/src/main.rs	2
-machine-code	engines/lean-obj/src/dynsym.rs	2
-machine-code	engines/slean-rt-core/src/os.rs	1
-machine-code	ports/slean-ir-capi/src/dynlib.rs	5
+machine-code	ports/slean-ir-capi/src/dynlib.rs	2
 closed-term	engines/slean-ir/src/jit/aot.rs	1
 closed-term	engines/slean-ir/src/probe.rs	1
 closed-term	engines/slean-rt/src/containers/const_map.rs	1

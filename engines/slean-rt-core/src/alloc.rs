@@ -2683,13 +2683,13 @@ pub fn heap_stats() -> HeapStats {
 fn malloc_use() -> Option<MallocUse> {
     #[cfg(all(target_os = "linux", target_env = "gnu", feature = "runtime"))]
     {
-        // SAFETY: glibc's `mallinfo2`, found by its NUL-terminated name: no argument, the struct
-        // returned by value, each arena read under its lock.
+        let f = slean_os::objects::symbol(c"mallinfo2");
+        if f.is_null() {
+            return None;
+        }
+        // SAFETY: glibc's `mallinfo2`, found by its name: no argument, the struct returned by value,
+        // each arena read under its lock.
         let m = unsafe {
-            let f = crate::os::lookup_process_symbol(c"mallinfo2");
-            if f.is_null() {
-                return None;
-            }
             std::mem::transmute::<*mut core::ffi::c_void, unsafe extern "C" fn() -> libc::mallinfo2>(
                 f,
             )()

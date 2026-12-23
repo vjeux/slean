@@ -1,8 +1,8 @@
 //! What differs between the systems the runtime runs on (Linux, Darwin/macOS, Windows): the calling
-//! thread's `errno` cell, descriptors made close-on-exec and non-blocking, process-wide dynamic
-//! symbol lookup, and zero-initialized C structs.
+//! thread's `errno` cell, descriptors made close-on-exec and non-blocking, and zero-initialized C
+//! structs.
 
-use core::ffi::{CStr, c_int, c_void};
+use core::ffi::{c_int, c_void};
 
 /// The calling thread's `errno` cell (`__errno_location` on Linux, `__error` on Darwin, `_errno`
 /// on Windows UCRT).
@@ -23,80 +23,6 @@ pub(crate) use libc::mkostemp;
 #[cfg(target_os = "macos")]
 unsafe extern "C" {
     pub(crate) fn mkostemp(template: *mut core::ffi::c_char, flags: c_int) -> c_int;
-}
-
-/// Process-wide dynamic symbol lookup (`dlsym(RTLD_DEFAULT, name)` on Unix; `GetProcAddress` on
-/// the current executable and loaded modules on Windows, spec 035 FR11).
-///
-/// # Safety
-/// `name` is a valid NUL-terminated C symbol name.
-pub unsafe fn lookup_process_symbol(name: &CStr) -> *mut c_void {
-    #[cfg(unix)]
-    // SAFETY: a lookup of a NUL-terminated name in the global scope.
-    unsafe {
-        libc::dlsym(libc::RTLD_DEFAULT, name.as_ptr())
-    }
-    #[cfg(windows)]
-    // SAFETY: queries slean's in-process Windows symbol table (`slean_win_symtab_lookup`, spec 035
-    // FR11) first, then the current process's executable and loaded module handles with `name`;
-    // the table's module is found from an address in its image (FROM_ADDRESS), without a
-    // reference to release (UNCHANGED_REFCOUNT).
-    unsafe {
-        use slean_base::sync::OnceLock;
-        use windows_sys::Win32::System::LibraryLoader::{
-            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-            GetModuleHandleExW, GetModuleHandleW, GetProcAddress,
-        };
-        use windows_sys::Win32::System::ProcessStatus::EnumProcessModules;
-        use windows_sys::Win32::System::Threading::GetCurrentProcess;
-        type WinSymtabLookup = unsafe extern "C" fn(*const std::ffi::c_char) -> *mut c_void;
-        static SYMTAB: OnceLock<Option<WinSymtabLookup>> = OnceLock::new();
-        // The table is in the image that holds this code: the executable, or slean's
-        // libleanshared.dll in a program that imports Lean (spec 035 FR10).
-        let lookup = *SYMTAB.get_or_init(|| {
-            let mut own = core::ptr::null_mut();
-            let at = lookup_process_symbol as *const ();
-            let flags = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
-                | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
-            if GetModuleHandleExW(flags, at.cast(), &mut own) == 0 || own.is_null() {
-                return None;
-            }
-            GetProcAddress(own, c"slean_win_symtab_lookup".as_ptr().cast())
-                .map(|p| core::mem::transmute::<_, WinSymtabLookup>(p))
-        });
-        if let Some(f) = lookup {
-            let p = f(name.as_ptr());
-            if !p.is_null() {
-                return p;
-            }
-        }
-        let main = GetModuleHandleW(core::ptr::null());
-        if !main.is_null() {
-            if let Some(p) = GetProcAddress(main, name.as_ptr().cast()) {
-                return p as *mut c_void;
-            }
-        }
-        let proc = GetCurrentProcess();
-        let mut mods = [core::ptr::null_mut(); 256];
-        let mut needed: u32 = 0;
-        if EnumProcessModules(
-            proc,
-            mods.as_mut_ptr(),
-            core::mem::size_of_val(&mods) as u32,
-            &mut needed,
-        ) != 0
-        {
-            let count = (needed as usize / core::mem::size_of::<*mut c_void>()).min(mods.len());
-            for &m in &mods[..count] {
-                if !m.is_null() {
-                    if let Some(p) = GetProcAddress(m, name.as_ptr().cast()) {
-                        return p as *mut c_void;
-                    }
-                }
-            }
-        }
-        core::ptr::null_mut()
-    }
 }
 
 /// C structs whose all-zero bit pattern is a valid value: integers, arrays of them and raw

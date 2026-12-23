@@ -910,34 +910,30 @@ impl<O: Objects> LeanEnv<O> {
             .misbound
             .get_or_init(|| {
                 let mut misbound = slean_ir::code::FxSet::default();
-                let files = match imports.library {
+                let libraries = match imports.library {
                     Some(_) => Vec::new(),
-                    None => abi::native_files(),
+                    None => abi::Object::libraries(),
                 };
-                for file in &files {
-                    let calls = match slean_ir::jit::shim::undefined_symbols(file) {
-                        Ok(calls) => calls,
-                        Err(e) => {
-                            slean_base::logln!(
-                                "native-names",
-                                "{e}: nothing says what that library calls, so every function runs by its \
-                                 definition"
-                            );
-                            return None;
-                        }
+                for library in &libraries {
+                    let file = library.file();
+                    let Some(calls) = library.takes() else {
+                        slean_base::logln!(
+                            "native-names",
+                            "{}: nothing says what that library calls, so every function runs by its definition",
+                            file.display()
+                        );
+                        return None;
                     };
                 for c in calls {
                     if !c.starts_with(slean_base::symbol::OF_A_PACKAGE) && !self.exports().all.contains(&c) {
                         continue;
                     }
                     let got = abi::lookup_symbol(&c);
-                    let is_other = |other: &std::path::PathBuf| {
-                        abi::Object::library(other, &c).is_some_and(|o| {
-                            let its = o.symbol(&c);
-                            !its.is_null() && its != got
-                        })
+                    let is_other = |other: &abi::Object| {
+                        let its = other.symbol(&c);
+                        !its.is_null() && its != got
                     };
-                    if files.iter().any(is_other) {
+                    if libraries.iter().any(is_other) {
                         slean_base::logln!(
                             "native-names",
                             "`{c}`: {} gets another file's function by that name; every function that calls one of \
@@ -1859,12 +1855,6 @@ fn init() {
 /// or a native object's (spec 015 FR65), surely lacks a symbol (lean-obj's `dynsym`).
 pub fn install() {
     interp::set_lean_env_factory_init(init);
-    abi::set_own_symbols_lack(|name| {
-        lean_obj::dynsym::has_table() && lean_obj::dynsym::lookup(name.as_bytes()).is_none()
-    });
-    abi::set_native_symbols_lack(|object, name| {
-        lean_obj::dynsym::object_lacks(object, name.as_bytes()) == Some(true)
-    });
     slean_ir::code::set_regions_generation(slean_rt::containers::regions::generation);
     // spec 010 FR24: an idle worker releases its cached interpreter and the environment it holds
     slean_rt::task::on_worker_idle(slean_ir::interp::release_thread_interpreter);
