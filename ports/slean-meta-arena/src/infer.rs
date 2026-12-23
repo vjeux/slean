@@ -83,8 +83,12 @@ fn infer<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
                 "inferType: an unknown metavariable",
             ),
         },
-        // Sorts and literals: the checker's rules are Meta's.
-        _ => chk.infer(e),
+        ExprView::Sort(u) => {
+            let next = chk.st.mk_succ(u);
+            Ok(chk.st.mk_sort(next))
+        }
+        ExprView::NatSmall(_) | ExprView::NatBig(_) => Ok(chk.lit_type(true)),
+        ExprView::Str(_) => Ok(chk.lit_type(false)),
     }
 }
 

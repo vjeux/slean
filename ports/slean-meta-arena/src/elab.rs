@@ -1758,7 +1758,7 @@ fn dotted_ident_in<C: ArenaCtx>(
     loop {
         // `withForallBody`: `whnfCoreUnfoldingAnnotations`, then `forallTelescope`.
         loop {
-            ty = chk.whnf_core(ty, false, false)?;
+            ty = chk.whnf_core(ty)?;
             let inner = consume_type_annotations(chk, &es.names, ty);
             if inner != ty {
                 ty = inner;
@@ -1965,7 +1965,6 @@ pub(crate) mod tests {
     impl ReduceCtx for TestCtx {
         const MVARS: bool = true;
         const FOREIGN_FVARS: bool = false;
-        const KERNEL_RECURSORS: bool = true;
         const META_LEVELS: bool = true;
 
         fn unfold_ok(&self, _st: &Local<'_>, _c: &ConstantInfo) -> bool {
@@ -2677,13 +2676,13 @@ pub(crate) mod tests {
             let body = chk.st.mk_pi(NameId::ANONYMOUS, x, b, BinderInfo::Default);
             let app = chk.st.mk_app(m, a);
             // Before `pending` is assigned, `whnf_core(m a)` does not expand or decline.
-            assert_eq!(chk.whnf_core(app, false, false).unwrap(), app);
+            assert_eq!(chk.whnf_core(app).unwrap(), app);
             // After `pending := x → b` (ground in expr mvars), `whnf_core(m a)` reduces to `a → b`.
             chk.ctx.mctx.assign(pending, body);
             let expected = chk.st.mk_pi(NameId::ANONYMOUS, a, b, BinderInfo::Default);
-            assert_eq!(chk.whnf_core(app, false, false).unwrap(), expected);
+            assert_eq!(chk.whnf_core(app).unwrap(), expected);
             // Under-applied `m` (0 args < 1 fvar) does not expand.
-            assert_eq!(chk.whnf_core(m, false, false).unwrap(), m);
+            assert_eq!(chk.whnf_core(m).unwrap(), m);
         });
     }
 

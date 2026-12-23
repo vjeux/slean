@@ -4502,8 +4502,3 @@ fn has_binder_name_hint<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> boo
     }
     false
 }
-
-/// `Transparency` the engine's unfolding reads (re-exported for the host).
-pub fn simp_transparency() -> Transparency {
-    Transparency::Reducible
-}

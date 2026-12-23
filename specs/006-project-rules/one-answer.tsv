@@ -161,7 +161,6 @@ process-end	engines/slean-rt-core/src/runs_linux.rs	1
 process-end	engines/slean-rt-core/src/stop.rs	1
 process-end	engines/slean-start/src/main.rs	2
 process-end	ports/slean-frontend/src/leanir/mod.rs	2
-process-end	ports/slean-meta-arena/src/bin/slean_corpus.rs	1
 environment	engines/lean-obj-macros/src/lean_export.rs	1
 environment	engines/lean-obj/src/containers.rs	1
 environment	engines/slean-base/src/concurrency.rs	1
@@ -311,7 +310,6 @@ json	ports/slean-lake/src/build/native_slean.rs	3
 json	ports/slean-lean/src/server/server/file_worker/fast_report.rs	2
 json	ports/slean-lean/src/server/snapshot_rpc.rs	23
 json	ports/slean-lean/src/server/snapshot_rpc/protocol.rs	31
-json	ports/slean-meta-arena/src/corpus.rs	30
 numbers	engines/slean-kernel/src/limits.rs	2
 numbers	engines/slean-kernel/src/nbe/mod.rs	9
 numbers	engines/slean-kernel/src/nbe/whnf.rs	21
@@ -320,8 +318,7 @@ numbers	engines/slean-term/src/local.rs	5
 numbers	engines/slean-term/src/store.rs	8
 numbers	engines/slean-term/src/terms.rs	15
 numbers	ports/slean-kernel-lean/src/nbe_bridge.rs	2
-numbers	ports/slean-meta-arena/src/checker.rs	14
-numbers	ports/slean-meta-arena/src/corpus.rs	1
+numbers	ports/slean-meta-arena/src/checker.rs	4
 numbers	ports/slean-meta-arena/src/lib.rs	10
 numbers	ports/slean-meta-arena/src/offset.rs	37
 numbers	ports/slean-meta-arena/src/simp/aclt.rs	2

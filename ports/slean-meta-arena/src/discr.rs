@@ -385,7 +385,7 @@ pub(crate) fn reduce_dt<C: ArenaCtx>(
 ) -> R<ExprId> {
     loop {
         loop {
-            e = chk.whnf_core(e, false, false)?;
+            e = chk.whnf_core(e)?;
             // `unfoldDefinition?`: the definition's value instantiated and beta reduced.
             match crate::defeq::unfold_definition(chk, e)? {
                 Some(e2) if !root => e = e2,

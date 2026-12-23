@@ -231,7 +231,7 @@ fn consume_implicits<C: ArenaCtx>(
     cur_ref: u32,
 ) -> R<(ExprId, ExprId)> {
     loop {
-        ty = chk.whnf_core(ty, false, false)?;
+        ty = chk.whnf_core(ty)?;
         let ExprView::Pi(_, d, b, bi) = chk.st.expr_view(ty) else {
             return Ok((e, ty));
         };
@@ -404,7 +404,7 @@ fn type_matches_base_name<C: ArenaCtx>(
             if is_app_of(chk, clean, base) {
                 return Ok(true);
             }
-            let t = chk.whnf_core(ty, false, false)?;
+            let t = chk.whnf_core(ty)?;
             if is_app_of(chk, t, base) {
                 return Ok(true);
             }

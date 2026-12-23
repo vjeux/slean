@@ -2581,7 +2581,6 @@ impl MetaCtx<'_> {
 
 impl ReduceCtx for MetaCtx<'_> {
     const FOREIGN_FVARS: bool = true;
-    const KERNEL_RECURSORS: bool = false;
     const MVARS: bool = true;
 
     /// The room below the caller on Lean's thread (spec 027 FR20): 1 GiB stacks
@@ -3165,13 +3164,13 @@ impl ReduceCtx for MetaCtx<'_> {
         slean_meta_arena::decline("maxRecDepth")
     }
 
-    /// `whnfImp`'s `reduceNat?`, not the kernel's literal reduction (`withNatValue` leaves an
-    /// argument with free variables alone: `hasNotBit`'s `Nat.shiftRight 8 [x].ctorIdx`).
+    /// `whnfImp`'s `reduceNat?` (`withNatValue` leaves an argument with free variables alone:
+    /// `hasNotBit`'s `Nat.shiftRight 8 [x].ctorIdx`).
     fn reduce_nat(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
-    ) -> slean_kernel::R<Option<Option<ExprId>>> {
-        slean_meta_arena::offset::reduce_nat(chk, e).map(Some)
+    ) -> slean_kernel::R<Option<ExprId>> {
+        slean_meta_arena::offset::reduce_nat(chk, e)
     }
 
     /// Meta's `proj` setting: `whnfCore` of the structure, or `whnfAtMostI` (`whnf` at
@@ -3183,7 +3182,7 @@ impl ReduceCtx for MetaCtx<'_> {
         use crate::meta::basic::TransparencyMode as T;
         match chk.ctx.proj {
             ProjMode::Whnf | ProjMode::No => Ok(None),
-            ProjMode::WhnfCore => chk.whnf_core(x, false, false).map(Some),
+            ProjMode::WhnfCore => chk.whnf_core(x).map(Some),
             ProjMode::AtMostInstances => {
                 if matches!(chk.ctx.transparency, T::All | T::Default | T::Implicit) {
                     let m = chk.ctx.acfg.can_unfold_at_matcher;
@@ -8128,7 +8127,7 @@ fn shadow_question(
                 chk.rec_depth = chk.rec_depth.saturating_sub(1);
                 slean_meta_arena::infer::infer_type(chk, id).map(|r| Ok((0, r)))
             }
-            _ => chk.whnf_core(id, false, false).map(|r| Ok((0, r))),
+            _ => chk.whnf_core(id).map(|r| Ok((0, r))),
         };
         finish_native(chk, &res, prev);
         let promotion = match res {

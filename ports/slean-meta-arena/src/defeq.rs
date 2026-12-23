@@ -173,17 +173,12 @@ pub fn unfold_definition<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<
         // result as it is, beta-reduced once already (a `fun` an argument brings stays applied).
         Delta::To(next) => Some(next),
         Delta::Stop => None,
-        // The value beta-reduced at the arguments (`deltaBetaDefinition`: `val.betaRev revArgs`), a
-        // constant's own as it is (`deltaDefinition`).
-        Delta::Kernel => chk
-            .unfold_definition_parts(e)
-            .map(|(f, args)| crate::beta_rev(chk, f, &args, false)),
     })
 }
 
 /// `whnfCore e`
 fn whnf_core<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
-    chk.whnf_core(e, false, false)
+    chk.whnf_core(e)
 }
 
 fn has_expr_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
@@ -342,23 +337,11 @@ fn whnf_core_pair_at_def_eq<C: ArenaCtx>(
     let need_t = needs_whnf_core(chk, t);
     let need_s = needs_whnf_core(chk, s);
     if !need_t && !need_s {
-        chk.tick()?;
-        chk.tick()?;
         return Ok((t, s));
     }
     let run = |chk: &mut Checker<'_, C>| -> R<(ExprId, ExprId)> {
-        let t2 = if need_t {
-            whnf_core(chk, t)?
-        } else {
-            chk.tick()?;
-            t
-        };
-        let s2 = if need_s {
-            whnf_core(chk, s)?
-        } else {
-            chk.tick()?;
-            s
-        };
+        let t2 = if need_t { whnf_core(chk, t)? } else { t };
+        let s2 = if need_s { whnf_core(chk, s)? } else { s };
         Ok((t2, s2))
     };
     if chk.ctx.flags().lazy_whnf_core {

@@ -67,7 +67,6 @@ struct Host {
 impl ReduceCtx for Host {
     const MVARS: bool = true;
     const FOREIGN_FVARS: bool = false;
-    const KERNEL_RECURSORS: bool = true;
     const META_LEVELS: bool = true;
 
     fn unfold_ok(&self, _st: &Local<'_>, _c: &ConstantInfo) -> bool {

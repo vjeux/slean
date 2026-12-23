@@ -53,7 +53,7 @@ const SESSION_CRATES: &[&str] = &[
 ];
 
 /// Files and directories of [`SESSION_CRATES`] that are programs of their own.
-const PROGRAMS: &[&str] = &["main.rs", "corpus.rs", "kcheck", "leanc"];
+const PROGRAMS: &[&str] = &["main.rs", "kcheck", "leanc"];
 
 /// Each use in `text`'s code of what holds a lock inside std that nobody sees others wait for: its line
 /// and what to use instead.

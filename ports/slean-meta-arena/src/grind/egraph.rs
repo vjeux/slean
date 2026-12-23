@@ -755,11 +755,6 @@ impl EGraphCore {
         self.note_congr(id, Some(h));
     }
 
-    /// Whether the table has an entry congruent to `id`, and `id` itself is that entry.
-    pub fn in_congr_table(&self, id: NodeId) -> bool {
-        self.congr_find_node(id) == Some(id)
-    }
-
     /// Erases any entry congruent to `id` from `congr_table` (matching `PersistentHashMap.erase`).
     pub fn congr_erase(&mut self, id: NodeId) {
         let h = self.congr_hash_node(id);

@@ -21,7 +21,6 @@ pub mod assign;
 pub use assign::checked_assign;
 pub mod check;
 pub mod checker;
-pub mod corpus;
 pub mod ctor;
 pub mod ctx;
 pub mod defeq;
@@ -45,7 +44,7 @@ pub mod synth;
 pub mod trace;
 
 pub use checker::{CRef, Caches, Checker, CheckerSeed, Counted, Counts, Session};
-pub use ctx::{Kernel, ReduceCtx};
+pub use ctx::ReduceCtx;
 use num_bigint::BigUint;
 pub use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::{Failure, KernelError, R};
@@ -577,13 +576,11 @@ impl Pooled for (ExprId, ExprId) {
 pub type SpineArgs = smallvec::SmallVec<[ExprId; 12]>;
 
 /// A set of names, one bit each by id (the base store's ids and an overlay's apart): membership is
-/// one load, where a hash set probes. Emptied by clearing only the words it set.
+/// one load, where a hash set probes.
 #[derive(Default)]
 pub(crate) struct IdBits {
     base: Vec<u64>,
     local: Vec<u64>,
-    /// The words set since the last [`IdBits::clear`] (local ones with the top bit).
-    touched: Vec<u32>,
 }
 
 impl IdBits {
@@ -612,10 +609,6 @@ impl IdBits {
         if v.len() <= w {
             v.resize(w + 1, 0);
         }
-        if v[w] == 0 {
-            self.touched
-                .push(w as u32 | if local { 1 << 31 } else { 0 });
-        }
         v[w] |= bit;
     }
 
@@ -629,21 +622,6 @@ impl IdBits {
         };
         if let Some(x) = v.get_mut(w) {
             *x &= !bit;
-        }
-    }
-
-    /// Empties the set, its room kept.
-    pub(crate) fn clear(&mut self) {
-        for t in self.touched.drain(..) {
-            let w = (t & !(1 << 31)) as usize;
-            let v = if t >> 31 != 0 {
-                &mut self.local
-            } else {
-                &mut self.base
-            };
-            if let Some(x) = v.get_mut(w) {
-                *x = 0;
-            }
         }
     }
 }
@@ -1422,13 +1400,6 @@ pub struct Frozen {
 pub struct Created {
     mvars: usize,
     levels: usize,
-}
-
-impl Snap {
-    /// How many metavariables the engine had made when the snapshot was taken.
-    pub fn created(&self) -> Created {
-        self.0.created
-    }
 }
 
 /// A point [`MCtx::rollback`] goes back to.
@@ -3547,7 +3518,7 @@ mod tests {
     }
 
     /// spec 027 FR22: the names `Checker::ensure` is done with are a set of bits by id, the base
-    /// store's and an overlay's apart, emptied by clearing only the words it set.
+    /// store's and an overlay's apart.
     #[test]
     fn ensured_names_are_bits_by_id() {
         let mut s = IdBits::default();
@@ -3561,11 +3532,6 @@ mod tests {
         assert!(s.contains(l));
         s.remove(a);
         assert!(!s.contains(a) && s.contains(b) && s.contains(l));
-        s.clear();
-        assert!(!s.contains(b) && !s.contains(l));
-        assert!(s.base.iter().chain(&s.local).all(|&w| w == 0));
-        s.insert(a);
-        assert!(s.contains(a));
     }
 
     /// spec 027 FR20: a term's key for the `isDefEq` caches is its `Expr.eqv` class (every binder

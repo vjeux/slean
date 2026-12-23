@@ -1363,7 +1363,6 @@ dependencies = [
  "num-bigint",
  "num-traits",
  "rustc-hash",
- "serde_json",
  "slean-base",
  "slean-kernel",
  "slean-olean",
