@@ -9,6 +9,13 @@ a type is no argument. -/
 @[extern "lean_string_isempty"] def Fits.empty (s : @& String) : Bool := s.isEmpty
 @[extern "floor"] def Fits.floor (x : Float) : Float := x.floor
 
+/-- Lean's IR calls the result `tagged`, and it may be a big number all the same: nobody goes by that but for counts. -/
+@[extern "lean_nat_add", tagged_return] def Fits.plus (a b : @& Nat) : Nat := a + b
+@[noinline] def Fits.less (a b : Nat) : Bool := decide (Fits.plus (2 ^ 65) a < Fits.plus (2 ^ 64) b)
+def Fits.lessOften : Nat → Bool → Bool
+  | 0, b => b
+  | n + 1, _ => Fits.lessOften n (Fits.less n 0)
+
 def Fits.loop (k : Nat) : Nat := Id.run do
   let mut s := 0
   for i in [0:k] do
