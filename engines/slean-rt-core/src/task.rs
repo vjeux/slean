@@ -2136,7 +2136,7 @@ pub fn blocking_told<R>(f: impl FnOnce(bool) -> R) -> R {
 
 /// [`blocking`], another worker lent however many are: for a wait that few tasks ever have, and which
 /// may need a queued task to run.
-pub(crate) fn blocking_always<R>(f: impl FnOnce() -> R) -> R {
+pub fn blocking_always<R>(f: impl FnOnce() -> R) -> R {
     lending(Lends::Always, |_| f())
 }
 

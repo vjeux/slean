@@ -14,6 +14,7 @@ mod archives;
 mod c_by_symbol;
 mod c_library_names;
 mod cache_of_stock;
+mod circles;
 mod code_exts;
 mod directories;
 mod each_input;
@@ -7533,6 +7534,20 @@ fn step_133(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 134 of [`run`].
+fn step_134(check: &Check) -> Result<(), String> {
+    // 134. Targets that need one another across threads (spec 031 FR103): see [`circles`].
+    let dir = check.scratch.join("circles");
+    let wrong = circles::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        134,
+        "targets that need one another end with the circle, whichever threads make them (FR103)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 140 of [`run`].
 fn step_140(check: &Check) -> Result<(), String> {
     // 140. A module that changes Lean's list of environment extensions (spec 015 FR98): see [`code_exts`].
@@ -8041,6 +8056,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (129, step_129),
     (132, step_132),
     (133, step_133),
+    (134, step_134),
     (140, step_140),
     (131, step_131),
     (139, step_139),

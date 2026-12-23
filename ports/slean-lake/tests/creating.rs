@@ -25,6 +25,7 @@ fn concurrent_callers_create_a_key_once() {
                 start.wait();
                 let got = CREATING.find_or_create(
                     "pkg/lib:shared".to_string(),
+                    None,
                     || *stored.lock().unwrap(),
                     || {
                         creations.fetch_add(1, Ordering::SeqCst);
@@ -44,9 +45,10 @@ fn concurrent_callers_create_a_key_once() {
     }
     assert_eq!(creations.load(Ordering::SeqCst), 1);
     // A failed creation (nothing stored): the next caller creates the key again.
-    let failed = CREATING.find_or_create("other".to_string(), || None::<u32>, || 1u32, |_| {});
+    let failed =
+        CREATING.find_or_create("other".to_string(), None, || None::<u32>, || 1u32, |_| {});
     assert!(matches!(failed, Got::Created(1)));
-    let again = CREATING.find_or_create("other".to_string(), || None::<u32>, || 2u32, |_| {});
+    let again = CREATING.find_or_create("other".to_string(), None, || None::<u32>, || 2u32, |_| {});
     assert!(matches!(again, Got::Created(2)));
 }
 
@@ -64,6 +66,7 @@ fn creations_of_two_keys_run_at_once() {
             std::thread::spawn(move || {
                 let got = CREATING.find_or_create(
                     k,
+                    None,
                     || None::<u64>,
                     || {
                         both.wait();
@@ -101,6 +104,7 @@ fn values_of_one_key_take_turns_and_find_their_own() {
                 }
                 let got = CREATING.find_or_create(
                     7,
+                    None,
                     || stored.lock().unwrap().contains(&value).then_some(value),
                     || {
                         if i == 0 {
@@ -120,4 +124,52 @@ fn values_of_one_key_take_turns_and_find_their_own() {
     let got: Vec<&str> = threads.into_iter().map(|t| t.join().unwrap()).collect();
     assert_eq!(got, ["a", "b"]);
     assert_eq!(*stored.lock().unwrap(), ["a", "b"], "b created after a");
+}
+
+/// spec 031 FR103: a caller that a key's creation waits for, itself or through another key's, isn't made to wait for that
+/// creation: it creates the value too, as Lake does, and what the first one stored stays there. Asked for in a circle
+/// from two threads at once, and once the circle is only closed while somebody waits already. Red first: neither ever
+/// ended.
+#[test]
+fn no_caller_waits_for_itself() {
+    static CREATING: Creating<&'static str> = Creating::new();
+    for closed_late in [false, true] {
+        let both = Arc::new(Barrier::new(2));
+        let make = move |mine: &'static str, other: &'static str| {
+            let both = both.clone();
+            move || {
+                let asks = || CREATING.asks(mine, other);
+                let got = CREATING.find_or_create(
+                    mine,
+                    None,
+                    || None::<&str>,
+                    || {
+                        if !closed_late {
+                            asks();
+                        }
+                        both.wait();
+                        if closed_late && mine == "p" {
+                            std::thread::sleep(std::time::Duration::from_millis(300));
+                        }
+                        asks();
+                        // (its value is made by whoever asks, without asking for anything itself)
+                        let got = CREATING.find_or_create(
+                            other,
+                            Some(&mine),
+                            || None::<&str>,
+                            || other,
+                            |_| {},
+                        );
+                        matches!(got, Got::Created(v) if v == other)
+                    },
+                    |_| {},
+                );
+                matches!(got, Got::Created(true))
+            }
+        };
+        let threads = [make("p", "q"), make("q", "p")].map(std::thread::spawn);
+        for t in threads {
+            assert!(t.join().unwrap(), "closed late: {closed_late}");
+        }
+    }
 }
