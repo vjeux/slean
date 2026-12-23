@@ -2629,6 +2629,8 @@ slean-rt-core	object	EXIT_ON_PANIC	atomic	process	the shell's exit on panic, the
 slean-rt-core	object	PANIC_MESSAGES	atomic	process	panic messages on or off, set by a compiled program's own main (never in a session)
 slean-rt-core	object	SHELL_CATCHES	atomic	immutable	set once when the process sets up Lean's shell (set_up_shell)
 slean-rt-core	object	TAKEN	thread-local	thread	the references this thread took the value out of (spec 010 FR61: `modify`'s take), each removed by the put that follows on the same thread: the addresses of cells the call in progress holds, no Lean object kept
+slean-rt-core	object::frame_line	OWN	lock	process	what the C library says of addresses in slean's own file, which stays loaded: the same whoever asks (spec 010 FR82)
+slean-rt-core	object::frame_line	OWN_FILE	once	immutable	the path of slean's own file as a backtrace says it: the same whatever ran before
 slean-rt-core	observe	EFFECT_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	observe	OWN	thread-local	thread	the state of the call running on this thread, set on entry and restored when it returns (a call slean's own code makes of a function of the runtime, own)
 slean-rt-core	own_pid	IDLE	once	session-scoped	a SessionLocal: the idle process whose id a run that shares its process has (FR49)

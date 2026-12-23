@@ -105,6 +105,8 @@ engines/slean-rt-core/src/object.rs	lean_notify_assert	std::process::abort	proce
 engines/slean-rt-core/src/object.rs	print_backtrace	libc::backtrace	process	a panic's backtrace: the calling thread's frames
 engines/slean-rt-core/src/object.rs	print_backtrace	libc::backtrace_symbols	process	a panic's backtrace: the calling thread's frames
 engines/slean-rt-core/src/object.rs	print_backtrace	libc::free	process	a panic's backtrace: the calling thread's frames
+engines/slean-rt-core/src/object.rs	symbol_line	libc::backtrace_symbols	process	a panic's backtrace: what an address is in
+engines/slean-rt-core/src/object.rs	symbol_line	libc::free	process	a panic's backtrace: what an address is in
 engines/slean-rt-core/src/object.rs	raw_stderr	std::io::stderr	session	stderr: the process's, written when no session is bound or it captured none (a session's own otherwise: `session::write_stderr`, FR7)
 engines/slean-rt-core/src/os.rs	-	extern "C" fn _errno	process	threads are the process's: the calling thread's own
 engines/slean-rt-core/src/os.rs	-	extern "C" fn mkostemp	process	a new file or directory in the temporary directory, by absolute path
