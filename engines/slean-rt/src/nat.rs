@@ -7,8 +7,8 @@
 
 use lean_obj::{Int, Nat, Value};
 use slean_base::mag::{
-    add_mag_into, and_mag, bit_length, cmp_mag, divrem_mag, gcd_mag, mul_mag_into, or_mag, pow_mag,
-    shl_mag, shr_mag, sub_mag_into, xor_mag,
+    add_mag_into, and_mag, bit_length, cmp_mag, divrem_mag, gcd_mag, gcd_words, mul_mag_into,
+    or_mag, pow_mag, shl_mag, shr_mag, sub_mag_into, xor_mag,
 };
 use slean_base::number::{Integer, Natural};
 use slean_rt_core::nat::mpz_len;
@@ -254,11 +254,8 @@ pub fn powmod(b: &Nat, e: &Nat, m: &Nat) -> Nat {
 
 /// `Nat.gcd a b` (`lean_nat_gcd`).
 pub fn gcd(a: &Nat, b: &Nat) -> Nat {
-    if let (Some(mut x), Some(mut y)) = (a.to_small(), b.to_small()) {
-        while y != 0 {
-            (x, y) = (y, x % y);
-        }
-        return Nat::small(x);
+    if let (Some(x), Some(y)) = (a.to_small(), b.to_small()) {
+        return Nat::small(gcd_words(x as u128, y as u128) as usize);
     }
     of(&gcd_mag(&mag(a), &mag(b)))
 }
