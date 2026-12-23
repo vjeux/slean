@@ -1,7 +1,7 @@
 //! Step 110 (spec 031 FR63, FR107): what git says of a dependency is what `lake build` acts on, whatever
 //! kind of repository the dependency is, also when slean's prints the last build's output again.
 
-use super::{Outcome, comparable, write};
+use super::{Outcome, comparable, run_in, write};
 use std::path::Path;
 use std::process::Command;
 
@@ -189,8 +189,53 @@ fn builds(
     Ok(out)
 }
 
+/// What a side says of a workspace in `dir` whose package `a` has a `lakefile.lean` that writes to a file of the package
+/// `b` when it's elaborated, which is before git is asked about `b`: of a first build, one with nothing to do, and the
+/// same two once `b` is as it was and the configurations are to be elaborated again.
+fn one_changes_another(
+    lake: &Path,
+    root: &Path,
+    dir: &Path,
+    env: &[(&str, &str)],
+) -> Result<Vec<(i32, Vec<String>)>, String> {
+    let home = root.join("home");
+    let ups = root.join("another");
+    let w = dir.join("w");
+    let _ = std::fs::remove_dir_all(dir);
+    write(&w.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
+    // (Lake loads the last one first)
+    let require = ["b", "a"].map(|name| {
+        let url = format!("file://{}", ups.join(name).display());
+        format!("[[require]]\nname = \"{name}\"\ngit = \"{url}\"\nrev = \"main\"\n")
+    });
+    write(
+        &w.join("lakefile.toml"),
+        &format!(
+            "name = \"w\"\ndefaultTargets = [\"W\"]\n{}[[lean_lib]]\nname = \"W\"\n",
+            require.concat()
+        ),
+    )?;
+    write(&w.join("W.lean"), "import A\nimport B\n#eval a + b\n")?;
+    let own_home = home.to_string_lossy().into_owned();
+    let env = [&[("HOME", own_home.as_str())], env].concat();
+    let mut out = Vec::new();
+    for again in [false, true] {
+        if again {
+            for made in [".lake/config", ".lake/packages/a/.lake"] {
+                let _ = std::fs::remove_dir_all(w.join(made));
+            }
+            let b = w.join(".lake/packages/b");
+            done(&home, &b, &["checkout", "-q", "--", "."])?;
+        }
+        for _ in 0..2 {
+            out.push(comparable(&run_in(&w, lake, &["build"], &env)?, &w));
+        }
+    }
+    Ok(out)
+}
+
 /// Builds the same workspace with stock Lake and slean for each of [`KINDS`]: what differs, and a package
-/// as Lake clones it whose third build no plan answered.
+/// as Lake clones it whose third build no plan answered; and [`one_changes_another`].
 pub(super) fn wrong(
     root: &Path,
     lake: &Path,
@@ -246,6 +291,54 @@ pub(super) fn wrong(
         Ok(wrong)
     };
     let mut wrong = Vec::new();
+    let write_b = "import Lake\nopen Lake DSL\npackage a\nlean_lib A\nrun_cmd do\n  let b : System.FilePath := \".lake/packages/b/B.lean\"\n  if ← b.pathExists then IO.FS.writeFile b \"def b := 9\\n\"\n";
+    for (name, config, text, module) in [
+        ("a", "lakefile.lean", write_b, "A"),
+        (
+            "b",
+            "lakefile.toml",
+            "name = \"b\"\n[[lean_lib]]\nname = \"B\"\n",
+            "B",
+        ),
+    ] {
+        let up = root.join("another").join(name);
+        write(&up.join(config), text)?;
+        write(&up.join(".gitignore"), "/.lake\n")?;
+        write(
+            &up.join(format!("{module}.lean")),
+            &format!("def {name} := 1\n"),
+        )?;
+        done(&home, &up, &["init", "-q", "-b", "main"])?;
+        done(&home, &up, &["add", "."])?;
+        done(&home, &up, &["commit", "-qm", name])?;
+    }
+    let said = |side: &str, lake: &Path, env: &[(&str, &str)]| {
+        one_changes_another(
+            lake,
+            root,
+            &root.join("one-changes-another").join(side),
+            env,
+        )
+    };
+    let (theirs, ours) = (
+        said("stock", &stock, &[])?,
+        said("slean", lake, &[sysroot])?,
+    );
+    if !theirs[2]
+        .1
+        .iter()
+        .any(|l| l.contains("b: repository has local changes"))
+    {
+        return Err(format!("stock Lake finds no local changes: {theirs:#?}"));
+    }
+    for (i, (ours, theirs)) in ours.iter().zip(&theirs).enumerate() {
+        if ours != theirs {
+            wrong.push(format!(
+                "a dependency's configuration changes another one, build {}: slean {ours:#?}\nstock Lake {theirs:#?}",
+                i + 1
+            ));
+        }
+    }
     std::thread::scope(|s| {
         let of = &of;
         let all: Vec<_> = KINDS.iter().map(|k| s.spawn(move || of(k))).collect();

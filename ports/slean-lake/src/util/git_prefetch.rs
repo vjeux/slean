@@ -2,8 +2,8 @@
 //! workspace (`git remote get-url origin`, `git rev-parse --verify --end-of-options HEAD`, then `git diff
 //! --exit-code HEAD`: `materializeGitRepo`), started for all of the dependencies at once when the load
 //! reaches them (`materializeDeps`) rather than one after another as Lake gets to each. Lake's own query
-//! then takes the answer, git's, when git ran for nothing else in that repository since the query started;
-//! otherwise it runs git itself, as in Lake. Std only.
+//! then takes the answer, git's, when git ran for nothing else in that repository since the query started, nor the code of
+//! another package's `lakefile.lean`; otherwise it runs git itself, as in Lake. Std only.
 
 #![forbid(unsafe_code)]
 
@@ -40,7 +40,7 @@ struct Started {
 struct State {
     /// Per repository (canonical path), bumped whenever git runs in it for anything else.
     generations: HashMap<PathBuf, u64>,
-    /// Bumped by a git command that may create a repository (`git clone`).
+    /// Bumped by what may create or change any repository ([`ran_anywhere`]).
     epoch: u64,
     started: HashMap<(PathBuf, &'static str), Started>,
 }
@@ -128,7 +128,8 @@ pub fn runs_in(repo: &Path, args: &[&str]) {
     }
 }
 
-/// Git runs somewhere a repository may appear (`git clone`): nothing started answers.
+/// Something ran that may have changed any repository, or made one: `git clone`, or the code of a package's configuration.
+/// Nothing started before answers.
 pub fn ran_anywhere() {
     with_state(|s| s.epoch += 1);
 }
