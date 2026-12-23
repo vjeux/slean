@@ -1859,6 +1859,7 @@ pub fn install() {
         evaluate: |f| slean_rt::second_stack::evaluate(f).is_some(),
         leave: slean_rt::second_stack::leave,
     });
+    slean_rt::object::on_incomplete_case(interp::raise_incomplete_case);
     for note in [
         interp::note,
         lean_obj::states::note,

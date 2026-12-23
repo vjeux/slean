@@ -761,10 +761,8 @@ fn matches_with_arms_of_the_same_code_run_as_the_c_built_ones() {
 /// spec 046 FR14: a case on an object tests whether it is a scalar first, then among the
 /// constructors of its kind: `Shape.area`'s two fieldless shapes by their value, its three others
 /// by their tag; with a default, the constructors it names of each kind (`Shape.sides`,
-/// `Shape.isDot`), the rest going to the default; on an `obj` (`Op`, no constructor without
-/// fields), only the tag (`Op.isAdd`); `count`'s list, whose one constructor with
-/// fields needs no tag, reads none (on x86-64, no byte load at the tag's offset 7, which the code
-/// read before for every element); the program prints what the C-built one prints.
+/// `Shape.isDot`, `Op.isAdd`), the rest going to the default; the program prints what the C-built one
+/// prints.
 #[test]
 fn cases_test_for_a_scalar_before_a_tag_and_run_as_the_c_built_ones() {
     let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
@@ -830,31 +828,6 @@ fn cases_test_for_a_scalar_before_a_tag_and_run_as_the_c_built_ones() {
         None,
     )
     .unwrap();
-    if cfg!(target_arch = "x86_64") {
-        use object::{Object, ObjectSection, ObjectSymbol};
-        let bytes = std::fs::read(&object).unwrap();
-        let file = object::File::parse(&*bytes).unwrap();
-        let f = file
-            .symbols()
-            .find(|s| s.name() == Ok("lp_kindpkg_count"))
-            .expect("count");
-        let section = file.section_by_index(f.section_index().unwrap()).unwrap();
-        let data = section.data().unwrap();
-        let start = (f.address() - section.address()) as usize;
-        let code = &data[start..start + f.size() as usize];
-        // `movzx r, byte [base + 7]`: 0F B6, a ModRM with an 8-bit displacement, then 7 (after
-        // a SIB byte when the base needs one).
-        let tag_loads = (0..code.len().saturating_sub(4))
-            .filter(|&i| {
-                let m = code[i + 2];
-                code[i] == 0x0f
-                    && code[i + 1] == 0xb6
-                    && m & 0xc0 == 0x40
-                    && code[i + if m & 7 == 4 { 4 } else { 3 }] == 7
-            })
-            .count();
-        assert_eq!(tag_loads, 0, "count reads no tag: {code:02x?}");
-    }
     let exe = dir.join("tkind");
     run(Command::new(sysroot.join("bin").join("leanc"))
         .arg("-o")
@@ -2330,17 +2303,45 @@ fn an_object_that_outlives_its_call_is_not_on_the_stack() {
     assert_eq!(got, want);
 }
 
-/// spec 015 FR40: a case is lowered as Lean's C code has it, trusting the IR's tags: a complete
-/// case on two constructors is one branch, with no check of a tag beyond its alternatives (whose
-/// failure was a panic, `lean_internal_panic_unreachable` in an executable) and no jump table.
+/// spec 015 FR40: a program ends with an error where a case doesn't name the value it gets. Lean's compiler
+/// leaves out an alternative that a proof rules out, and one that a constant can't be as it's declared,
+/// whatever its initializer sets it to: here an object among scalars, a scalar among objects, and one among
+/// more of its own kind, the last alternative a scalar or an object. (Lean's C goes on with the last one,
+/// even where that reads fields that aren't there; ours went on with the last of the value's kind.)
 #[test]
-fn a_complete_case_has_no_check_of_its_tag() {
-    let (dir, exe) = tree_module_object("case");
-    assert!(
-        !names_symbol(&exe, "lean_internal_panic_unreachable"),
-        "a complete case checks no tag"
-    );
-    let _ = std::fs::remove_dir_all(&dir);
+fn a_value_that_no_alternative_names_ends_the_program() {
+    let of = |declared: &str, set: &str, other: &str, more: &str| {
+        format!(
+            "inductive K where\n  | a (n : Nat) | b (m n : Nat) | c | d (n : Nat) | e\n\
+             @[noinline] opaque k : K := {declared}\n\
+             def given : IO K := return {set}\n\
+             attribute [init given] k\n\
+             @[noinline] def give (n : Nat) : K := match n with | 0 => k | 1 => {other} | _ => {more}\n\
+             @[noinline] def use (n : Nat) : Nat := match give n with\n  \
+               | .a n => n | .b m n => m + n | .c => 100 | .d n => 200 + n | .e => 300\n\
+             def main (args : List String) : IO Unit := do\n  \
+               IO.println s!\"{{use (args.length + 1)}} {{use (args.length + 2)}}\"\n  \
+               (← IO.getStdout).flush\n  \
+               IO.println s!\"{{use args.length}}\"\n"
+        )
+    };
+    for (i, (declared, set, other, more)) in [
+        (".e", "(.a 1)", ".c", ".e"),
+        ("(.d 1)", ".c", "(.b 2 3)", "(.d 4)"),
+        ("(.d 1)", "(.b 2 3)", "(.a 4)", "(.d 5)"),
+        (".e", "(.a 1)", "(.b 2 3)", ".e"),
+        ("(.d 1)", ".e", ".c", "(.d 2)"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let src = of(declared, set, other, more);
+        let [want, got] = reference_and_ir_outcomes(&format!("left-out-{i}"), &src);
+        let first = want.1.lines().next().expect("the values that are named");
+        assert_ne!(got.0, Some(0), "{src}");
+        assert_eq!(got.1, format!("{first}\n"), "{src}");
+        assert!(got.2.contains("incomplete case"), "{got:?}\n{src}");
+    }
 }
 
 /// spec 015 FR42: a `dec` of a variable whose constructor the code knows (here a `case`'s
