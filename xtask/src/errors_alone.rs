@@ -1,6 +1,6 @@
 //! `cargo xtask errors-alone`: what an error in the middle of a run ends, on a toolchain of the release's profile: in
 //! a `lake build` the module it is in and no other (spec 044 FR10), and in a file nothing, where stock Lean
-//! reports it and goes on (spec 015 FR29, FR90).
+//! reports it and goes on (spec 015 FR29, FR90). A program that `lean --run` runs ends with it, after what it printed.
 //!
 //! The profile matters. A release cannot unwind (spec 010 DEC-4), and the toolchains that the other checks run on
 //! can: where those unwind to a handler and the build goes on, a release has to end the module's session, or it
@@ -22,7 +22,8 @@ pub const USAGE: &str = "  errors-alone --toolchain DIR [--stock DIR]
       built, and each of the others says its own error. Beside them, modules with an error in a function
       that interpreted code is given: each reports it and goes on. Then files that call a function without an
       implementation from the library's functions, tactics, tasks and loops: each goes on or ends as stock
-      Lean's. Every case runs on stock Lean first (--stock DIR, default: elan's), and is refused if its error
+      Lean's. Then two programs by `lean --run`, each function of theirs compiled at its first call, whose
+      error ends them under compiled code, after what they printed. Every case runs on stock Lean first (--stock DIR, default: elan's), and is refused if its error
       does not show.
 ";
 
@@ -192,6 +193,37 @@ const ENDS: &[(&str, &str)] = &[
     ),
 ];
 
+/// Programs that end with an error of the interpreter's under compiled code: what each is, its text, and the error.
+/// The second calls a function without IR through a closure, from the library's `List.map`.
+const PROGRAMS: &[(&str, &str, &str)] = &[
+    (
+        "a function without an implementation",
+        "@[extern \"no_such_function\"] opaque missing : Nat → Nat
+def compute (n : Nat) : Nat := missing n + 1
+def main : IO Unit := do
+  IO.println \"before\"
+  IO.println (toString (compute 3))
+  IO.println \"after\"
+",
+        CALLED,
+    ),
+    (
+        "a declaration without IR",
+        "import Lean
+open Lean IR
+def callsMissing (n : Nat) : Nat := n + 1
+run_cmd Elab.Command.liftCoreM do
+  IR.addDecl (.fdecl `callsMissing #[{ x := ⟨1⟩, borrow := false, ty := .object }] .object
+    (.vdecl ⟨2⟩ .object (.fap `missingDecl #[]) (.ret (.var ⟨2⟩))) { maxJp := 0, maxVar := 2 })
+def main : IO Unit := do
+  IO.println \"before\"
+  IO.println ([1, 2].map callsMissing)
+  IO.println \"after\"
+",
+        "(interpreter) unknown declaration 'missingDecl'",
+    ),
+];
+
 /// What `lean` does with a file after an error in it.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Then {
@@ -255,15 +287,17 @@ pub fn check(toolchain: &Path, stock: &Path, dir: &Path) -> Result<String, Strin
         ));
     }
     let _ = std::fs::remove_dir_all(dir);
-    let built = in_a_build(toolchain, stock, dir);
-    let files = in_a_file(toolchain, stock, dir);
-    match (built, files) {
-        (Ok(built), Ok(files)) => Ok(format!("{built}; {files}")),
-        (built, files) => Err([built.err(), files.err()]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join("\n")),
+    let (said, wrong): (Vec<_>, Vec<_>) = [in_a_build, in_a_file, in_a_program]
+        .iter()
+        .map(|part| part(toolchain, stock, dir))
+        .partition(Result::is_ok);
+    let texts = |parts: Vec<Result<String, String>>, by: &str| {
+        let text = |r: Result<String, String>| r.unwrap_or_else(|e| e);
+        parts.into_iter().map(text).collect::<Vec<_>>().join(by)
+    };
+    match wrong.is_empty() {
+        true => Ok(texts(said, "; ")),
+        false => Err(texts(wrong, "\n")),
     }
 }
 
@@ -450,6 +484,47 @@ fn in_a_file(toolchain: &Path, stock: &Path, dir: &Path) -> Result<String, Strin
     ))
 }
 
+/// Each of [`PROGRAMS`] by `lean --run`, with stock Lean, then with `toolchain`, which compiles every function at its
+/// first call.
+fn in_a_program(toolchain: &Path, stock: &Path, dir: &Path) -> Result<String, String> {
+    let mut wrong = Vec::new();
+    for (i, (what, text, error)) in PROGRAMS.iter().enumerate() {
+        let file = dir.join(format!("programs/P{i}.lean"));
+        write(&file, text)?;
+        let run = |tools: &Path| {
+            let mut lean = tool(tools, "lean");
+            lean.arg("--run").arg(&file).current_dir(dir);
+            lean.env("SLEAN_TUNE", "jit-threshold=1");
+            ran(lean)
+        };
+        let theirs = run(stock)?;
+        if !ended_with(&theirs, error) {
+            wrong.push(format!("{what}: no case: stock Lean says\n{}", theirs.text));
+            continue;
+        }
+        let ours = run(toolchain)?;
+        if ours != theirs {
+            wrong.push(format!(
+                "{what}: `lean --run` not as stock Lean's, which says\n{}and slean's, with {:?},\n{}",
+                theirs.text, ours.code, ours.text
+            ));
+        }
+    }
+    match wrong.is_empty() {
+        true => Ok(format!(
+            "{} programs that end with an error under compiled code",
+            PROGRAMS.len()
+        )),
+        false => Err(wrong.join("\n")),
+    }
+}
+
+/// Whether a program ended with `error` alone, after what it printed before.
+fn ended_with(program: &Ran, error: &str) -> bool {
+    let printed = program.text.starts_with("before\n") && !program.text.contains("after\n");
+    program.code == Some(1) && printed && program.text.contains(error)
+}
+
 /// Why stock Lean's run of a file is no case: its errors did not happen, or something else did.
 fn no_case(stock: &Ran, errors: usize, then: Then) -> Option<String> {
     let reported = stock.reported();
@@ -567,6 +642,31 @@ mod tests {
             assert!(why.contains("can unwind"), "{why}");
         }
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 015 FR29: a program is a case where stock Lean's run ends with the error after what it printed.
+    #[test]
+    fn a_program_is_a_case_when_the_error_ends_it() {
+        let run = |code, text: String| Ran {
+            code: Some(code),
+            text,
+        };
+        assert!(ended_with(&run(1, format!("before\n{CALLED}\n")), CALLED));
+        for (code, text) in [
+            (0, format!("before\n{CALLED}\n")),
+            (134, format!("before\n{CALLED}\n")),
+            (1, format!("{CALLED}\n")),
+            (1, format!("before\nafter\n{CALLED}\n")),
+            (
+                1,
+                "before\nF.lean:3:1: error: Unknown identifier\n".to_string(),
+            ),
+        ] {
+            assert!(
+                !ended_with(&run(code, text.clone()), CALLED),
+                "{code}: {text}"
+            );
+        }
     }
 
     /// spec 015 FR29: a file is a case where stock Lean's run shows its errors and does what the list says.
