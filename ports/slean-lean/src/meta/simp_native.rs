@@ -308,7 +308,7 @@ impl TrieSource<MetaCtx<'_>> for LeanTree<'_> {
 pub(super) fn throw_max_heartbeats(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     place: &'static str,
-) -> Box<slean_kernel::KernelError> {
+) -> Box<slean_meta_arena::Stop> {
     foreign::throw(chk, slean_meta_arena::simp::SimpThrow::MaxHeartbeats(place))
 }
 
@@ -404,7 +404,7 @@ fn decode_proof(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     p: &Expr,
     memo: &mut FxHashMap<usize, ExprId>,
-) -> slean_kernel::R<ExprId> {
+) -> slean_meta_arena::R<ExprId> {
     if let Some(&e) = memo.get(&p.as_obj().addr()) {
         return Ok(e);
     }
@@ -418,7 +418,7 @@ fn decode_proof_node(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     p: &Expr,
     memo: &mut FxHashMap<usize, ExprId>,
-) -> slean_kernel::R<ExprId> {
+) -> slean_meta_arena::R<ExprId> {
     use lean_types::lean::expr::BinderInfo as L;
     use slean_term::BinderInfo as B;
     let bi = |b: &L| match b {
@@ -579,7 +579,7 @@ impl SimpHost for MetaCtx<'_> {
         post: bool,
         e: ExprId,
         overlay: Option<&slean_meta_arena::discr::Overlay>,
-    ) -> slean_kernel::R<Vec<(SimpCand, u32)>> {
+    ) -> slean_meta_arena::R<Vec<(SimpCand, u32)>> {
         use slean_meta_arena::discr::MergedValue;
         let d = tree_at(seed(chk), i, post);
         let cands = with_tree(chk, d, |chk, t| match overlay {
@@ -616,7 +616,7 @@ impl SimpHost for MetaCtx<'_> {
         post: bool,
         e: ExprId,
         overlay: Option<&slean_meta_arena::discr::Overlay>,
-    ) -> slean_kernel::R<(Vec<SimpCand>, u32)> {
+    ) -> slean_meta_arena::R<(Vec<SimpCand>, u32)> {
         use slean_meta_arena::discr::MergedValue;
         let d = tree_at(seed(chk), i, post);
         let (cands, n) = with_tree(chk, d, |chk, t| match overlay {
@@ -654,7 +654,7 @@ impl SimpHost for MetaCtx<'_> {
     fn simp_thm(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         t: ThmRef,
-    ) -> slean_kernel::R<SimpThm> {
+    ) -> slean_meta_arena::R<SimpThm> {
         if let Some(d) = seed(chk).thm_data.get(&t.0) {
             return Ok(d.clone());
         }
@@ -682,7 +682,7 @@ impl SimpHost for MetaCtx<'_> {
     fn simp_thm_proof(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         t: ThmRef,
-    ) -> slean_kernel::R<ExprId> {
+    ) -> slean_meta_arena::R<ExprId> {
         if let Some(&p) = seed(chk).thm_proofs.get(&t.0) {
             return Ok(p);
         }
@@ -771,7 +771,7 @@ impl SimpHost for MetaCtx<'_> {
     fn simp_congr_simp_const(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         n: NameId,
-    ) -> slean_kernel::R<Option<slean_meta_arena::simp::CongrConst>> {
+    ) -> slean_meta_arena::R<Option<slean_meta_arena::simp::CongrConst>> {
         use lean_types::lean::env_extension::MapDeclarationExtensionApi as _;
         use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
         use slean_meta_arena::simp::CongrConst;
@@ -862,7 +862,7 @@ impl SimpHost for MetaCtx<'_> {
         j: usize,
         pre: bool,
         e: ExprId,
-    ) -> slean_kernel::R<Vec<slean_meta_arena::simp::simproc::SimprocCand>> {
+    ) -> slean_meta_arena::R<Vec<slean_meta_arena::simp::simproc::SimprocCand>> {
         let Some(s) = seed(chk).simprocs.iter().nth(j).cloned() else {
             return Ok(Vec::new());
         };
@@ -973,7 +973,7 @@ impl SimpHost for MetaCtx<'_> {
     fn simp_throw(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         what: slean_meta_arena::simp::SimpThrow,
-    ) -> Box<slean_kernel::KernelError> {
+    ) -> Box<slean_meta_arena::Stop> {
         foreign::throw(chk, what)
     }
 
@@ -992,7 +992,7 @@ impl SimpHost for MetaCtx<'_> {
     fn simp_match_eqns(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         n: NameId,
-    ) -> slean_kernel::R<Vec<SimpThm>> {
+    ) -> slean_meta_arena::R<Vec<SimpThm>> {
         use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
         use lean_types::lean::meta::r#match::match_eqs_ext::{
             MatchEqns, MatchEqnsApi as _, MatchEqnsExtState, MatchEqnsExtStateApi as _,
@@ -1075,7 +1075,7 @@ impl SimpHost for MetaCtx<'_> {
     fn simp_synth_instance(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ty: ExprId,
-    ) -> slean_kernel::R<Option<ExprId>> {
+    ) -> slean_meta_arena::R<Option<ExprId>> {
         // At the current position: under the engine's binders, their local context and local
         // instances. Meta's `trySynthInstance` answers under a trace option (its search traces
         // as Lean's); for a query naming one of the engine's own variables, which Meta's cache
@@ -1092,10 +1092,7 @@ impl SimpHost for MetaCtx<'_> {
         let cp = chk.ctx.arena.checkpoint();
         let heartbeats = slean_leanobj::abi::heartbeats();
         match synth_shadow::synth_instance_outside(chk, ty) {
-            Err(e)
-                if matches!(e.failure, slean_kernel::Failure::Decline)
-                    && slean_meta_arena::thrown(&e).is_none() =>
-            {
+            Err(e) if !matches!(*e, slean_meta_arena::Stop::Lean { .. }) => {
                 chk.ctx.arena.rollback(cp);
                 slean_leanobj::abi::set_heartbeats(heartbeats);
                 match foreign::synth_instance(chk, ty)? {
@@ -1155,7 +1152,7 @@ impl SimpHost for MetaCtx<'_> {
         proc: slean_meta_arena::simp::simproc::ProcRef,
         e: ExprId,
         ctx: slean_meta_arena::simp::CallCtx,
-    ) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
+    ) -> slean_meta_arena::R<Option<slean_meta_arena::simp::Step>> {
         foreign::simproc(chk, proc, e, ctx)
     }
 
@@ -1177,14 +1174,14 @@ impl SimpHost for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
         ctx: slean_meta_arena::simp::CallCtx,
-    ) -> slean_kernel::R<Option<Option<ExprId>>> {
+    ) -> slean_meta_arena::R<Option<Option<ExprId>>> {
         foreign::discharge_eqn_thm_hypothesis(chk, e, ctx)
     }
 
     fn simp_resolve_binder_name_hint(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
-    ) -> slean_kernel::R<Option<ExprId>> {
+    ) -> slean_meta_arena::R<Option<ExprId>> {
         foreign::resolve_binder_name_hint(chk, e)
     }
 
@@ -1193,7 +1190,7 @@ impl SimpHost for MetaCtx<'_> {
         post: bool,
         e: ExprId,
         ctx: slean_meta_arena::simp::CallCtx,
-    ) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
+    ) -> slean_meta_arena::R<Option<slean_meta_arena::simp::Step>> {
         foreign::methods_step(chk, post, e, ctx)
     }
 
@@ -1201,14 +1198,14 @@ impl SimpHost for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
         ctx: slean_meta_arena::simp::CallCtx,
-    ) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
+    ) -> slean_meta_arena::R<Option<slean_meta_arena::simp::Step>> {
         foreign::simp_ground(chk, e, ctx)
     }
 
     fn simp_ground_eqns(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         n: NameId,
-    ) -> slean_kernel::R<Option<Vec<SimpThm>>> {
+    ) -> slean_meta_arena::R<Option<Vec<SimpThm>>> {
         let r = foreign::Realize::Eqns(chk.ctx.name_obj(&chk.st, n));
         if foreign::eqns_of(&r).is_none() {
             // `getEqnsFor?` may make them.
@@ -1225,7 +1222,7 @@ impl SimpHost for MetaCtx<'_> {
         post: bool,
         e: ExprId,
         ctx: slean_meta_arena::simp::CallCtx,
-    ) -> slean_kernel::R<Option<slean_meta_arena::simp::DStep>> {
+    ) -> slean_meta_arena::R<Option<slean_meta_arena::simp::DStep>> {
         foreign::methods_dstep(chk, post, e, ctx)
     }
 
@@ -1233,7 +1230,7 @@ impl SimpHost for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
         ctx: slean_meta_arena::simp::CallCtx,
-    ) -> slean_kernel::R<Option<Option<ExprId>>> {
+    ) -> slean_meta_arena::R<Option<Option<ExprId>>> {
         foreign::methods_discharge(chk, e, ctx)
     }
 
@@ -1265,7 +1262,7 @@ impl SimpHost for MetaCtx<'_> {
     fn simp_reduce_matcher(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
-    ) -> slean_kernel::R<Option<Option<ExprId>>> {
+    ) -> slean_meta_arena::R<Option<Option<ExprId>>> {
         foreign::reduce_matcher(chk, e)
     }
 
@@ -1554,7 +1551,7 @@ fn run_op(
     s: &mut slean_meta_arena::simp::Simp,
     id: ExprId,
     op: &Op,
-) -> slean_kernel::R<Answer> {
+) -> slean_meta_arena::R<Answer> {
     use slean_meta_arena::simp as engine;
     match op {
         Op::Default { post, .. } => engine::default_step(chk, s, id, *post).map(Answer::Step),
@@ -2158,16 +2155,16 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     // not a Lean exception: the engine's own error (`slean_kernel::R`)
                     Err(err) => {
                         let threw = slean_meta_arena::thrown(&err).is_some();
-                        let infer_throw = super::infer_throw(chk, &err);
-                        let stop = native_stop(chk, infer_throw);
+                        let exception = super::exception_of(chk, &err);
+                        let stop = native_stop(chk, exception);
                         if threw || stop.is_some() {
                             Ran::Threw {
-                                why: err.msg.clone(),
+                                why: err.to_string(),
                                 record: thrown_record(chk, &mut s),
                                 stop,
                             }
                         } else {
-                            Ran::Declined(err.msg.clone())
+                            Ran::Declined(err.to_string())
                         }
                     }
                     Ok(res) => match promoted(chk, &mut s, res, cache_start) {
@@ -2240,16 +2237,15 @@ fn thrown_record(
 }
 
 /// The stop the engine recorded before its decline (`DefEqStop`: the maximum recursion depth, the
-/// heartbeats, an interrupt; [`super::Thrown`] at a constant; a failed inference), as the effects
+/// heartbeats, an interrupt; an exception of `Meta`'s), as the effects
 /// [`flush_native_effects`] throws as Lean's exception: Meta's run of the call would have thrown it
 /// where the engine stopped.
 fn native_stop(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    infer_throw: Option<super::InferFailed>,
+    exception: Option<super::MetaException>,
 ) -> Option<Box<NativeEffects>> {
     let (defeq_stop, search_error, assigned_until_then) = super::take_stop(chk);
-    let thrown = super::take_thrown(chk);
-    if defeq_stop.is_none() && search_error.is_none() && thrown.is_none() && infer_throw.is_none() {
+    if defeq_stop.is_none() && search_error.is_none() && exception.is_none() {
         return None;
     }
     Some(Box::new(NativeEffects {
@@ -2267,8 +2263,7 @@ fn native_stop(
         assigned_until_then,
         exponent_warnings: Vec::new(),
         custom_unfold_err: None,
-        thrown,
-        infer_throw,
+        exception,
     }))
 }
 

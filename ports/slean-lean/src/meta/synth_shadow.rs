@@ -416,7 +416,7 @@ impl SynthHost for MetaCtx<'_> {
         state(chk).lean.asked = true;
     }
 
-    fn check_system(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<()> {
+    fn check_system(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::R<()> {
         // `SynthInstance.checkSystem` (spec 023 FR39), its heartbeats charged natively.
         let terms = chk.st.num_local_exprs();
         let s = state(chk);
@@ -456,7 +456,7 @@ impl SynthHost for MetaCtx<'_> {
     fn global_instances(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ty: ExprId,
-    ) -> slean_kernel::R<Vec<InstanceEntry>> {
+    ) -> slean_meta_arena::R<Vec<InstanceEntry>> {
         let Some(mut tree) = state(chk).tree.take() else {
             // Nested resolution triggered during `get_unify` (e.g. smart unfolding's `synthPending`
             // on a match inside a type argument): run against a fresh `InstTree` handle over the
@@ -510,7 +510,7 @@ impl SynthHost for MetaCtx<'_> {
     fn not_a_class(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ty: ExprId,
-    ) -> Box<slean_kernel::KernelError> {
+    ) -> Box<slean_meta_arena::Stop> {
         let goal = EngineTerm::of(chk, ty);
         chk.ctx.search_error = Some(Box::new(SearchError { limit: None, goal }));
         slean_meta_arena::lean_exception(false)
@@ -519,8 +519,8 @@ impl SynthHost for MetaCtx<'_> {
     fn search_threw(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         goal: ExprId,
-        e: Box<slean_kernel::KernelError>,
-    ) -> Box<slean_kernel::KernelError> {
+        e: Box<slean_meta_arena::Stop>,
+    ) -> Box<slean_meta_arena::Stop> {
         // No limit pending: the search ended stuck, or with an exception that is no runtime one
         // (the innermost search's error among them).
         let limit = chk.ctx.defeq_stop.get().filter(|stop| stop.is_runtime());
@@ -636,8 +636,8 @@ impl SynthHost for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ty: ExprId,
         served: &Option<AbstractResult>,
-        again: slean_kernel::R<Option<AbstractResult>>,
-    ) -> slean_kernel::R<()> {
+        again: slean_meta_arena::R<Option<AbstractResult>>,
+    ) -> slean_meta_arena::R<()> {
         hit_differs(chk, ty, served, again)
     }
 
@@ -646,7 +646,7 @@ impl SynthHost for MetaCtx<'_> {
     fn lean_cache_find(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         q: &Query,
-    ) -> slean_kernel::R<Result<CachedAnswer, Slot>> {
+    ) -> slean_meta_arena::R<Result<CachedAnswer, Slot>> {
         lean_cache_find(chk, q)
     }
 
@@ -801,19 +801,13 @@ fn encode_expr_from(
     e: ExprId,
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Expr> {
-    use lean_types::lean::expr::{BinderInfo as LBI, ExprApi as _, Literal, LiteralApi as _};
+    use lean_types::lean::expr::{ExprApi as _, Literal, LiteralApi as _};
     if let Some(x) = memo.get(&e) {
         return Some(x.clone());
     }
     if let Some(o) = chk.ctx.dec.original(e) {
         return Some(o);
     }
-    let bi = |b: TBinderInfo| match b {
-        TBinderInfo::Default => LBI::Default,
-        TBinderInfo::Implicit => LBI::Implicit,
-        TBinderInfo::StrictImplicit => LBI::StrictImplicit,
-        TBinderInfo::InstImplicit => LBI::InstImplicit,
-    };
     let r = match chk.st.expr_view(e) {
         TExprView::BVar(i) => Expr::bvar(lean_obj::Nat::small(i as usize)),
         TExprView::FVar(_) | TExprView::MVar(_) | TExprView::Const(..) => encode_head(chk, e)?,
@@ -826,13 +820,13 @@ fn encode_expr_from(
             chk.ctx.name_obj(&chk.st, n),
             encode_expr_from(chk, d, memo)?,
             encode_expr_from(chk, b, memo)?,
-            bi(i),
+            slean_leanobj::form::binder_info_obj(i),
         ),
         TExprView::Pi(n, d, b, i) => Expr::forall_e(
             chk.ctx.name_obj(&chk.st, n),
             encode_expr_from(chk, d, memo)?,
             encode_expr_from(chk, b, memo)?,
-            bi(i),
+            slean_leanobj::form::binder_info_obj(i),
         ),
         TExprView::Let(n, t, v, b, nondep) => Expr::let_e(
             chk.ctx.name_obj(&chk.st, n),
@@ -931,8 +925,7 @@ pub(crate) struct HitDiffers {
 /// The exception a search ended with.
 enum Threw {
     Search(Box<SearchError>),
-    Infer(Box<super::InferFailed>),
-    Constant(super::Thrown<Name>),
+    Meta(Box<super::MetaException>),
 }
 
 impl HitDiffers {
@@ -942,8 +935,7 @@ impl HitDiffers {
         let again = self.again.unwrap_or_else(|threw| {
             let r: crate::meta::imports::MetaResult<()> = match threw {
                 Threw::Search(e) => e.throw(m),
-                Threw::Infer(f) => super::throw_infer_failed(m, *f),
-                Threw::Constant(t) => t.throw(m),
+                Threw::Meta(t) => super::throw_exception(m, *t),
             };
             let ex = r.expect_err("an exception");
             let msg = core_lean::message_data_to_string(core_lean::exception_to_message_data(ex));
@@ -962,8 +954,8 @@ fn hit_differs(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     ty: ExprId,
     served: &Option<AbstractResult>,
-    again: slean_kernel::R<Option<AbstractResult>>,
-) -> slean_kernel::R<()> {
+    again: slean_meta_arena::R<Option<AbstractResult>>,
+) -> slean_meta_arena::R<()> {
     let term = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e| {
         encode_trace_expr(chk, e, &mut FxHashMap::default())
     };
@@ -977,12 +969,9 @@ fn hit_differs(
     let again = match again {
         Ok(r) => Ok(text(chk, &r)),
         Err(e) => {
-            let threw = if let Some(s) = chk.ctx.search_error.take() {
-                Some(Threw::Search(s))
-            } else if let Some(t) = super::take_thrown(chk) {
-                Some(Threw::Constant(t))
-            } else {
-                super::infer_throw(chk, &e).map(|f| Threw::Infer(Box::new(f)))
+            let threw = match chk.ctx.search_error.take() {
+                Some(s) => Some(Threw::Search(s)),
+                None => super::exception_of(chk, &e).map(|t| Threw::Meta(Box::new(t))),
             };
             // (A limit's exception goes through Lean's `try`.)
             match threw {
@@ -1365,7 +1354,7 @@ pub(super) fn synth_pending_outside(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     m: ExprId,
     pending: bool,
-) -> slean_kernel::R<bool> {
+) -> slean_meta_arena::R<bool> {
     resolution(chk, |chk| match pending {
         true => slean_meta_arena::synth::synth_pending(chk, m),
         false => slean_meta_arena::synth::synth_inst_mvar(chk, m),
@@ -1379,7 +1368,7 @@ pub(super) fn synth_pending_outside(
 pub(super) fn synth_instance_outside(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     ty: ExprId,
-) -> slean_kernel::R<Option<ExprId>> {
+) -> slean_meta_arena::R<Option<ExprId>> {
     resolution(chk, |chk| {
         use slean_meta_arena::ArenaCtx as _;
         let cfg = slean_meta_arena::rules::synth_instance_config(chk.ctx.config());
@@ -1398,7 +1387,7 @@ pub(super) fn synth_instance_question(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     ty: ExprId,
     max_result_size: Option<usize>,
-) -> slean_kernel::R<Option<ExprId>> {
+) -> slean_meta_arena::R<Option<ExprId>> {
     resolution(chk, |chk| {
         use slean_meta_arena::ArenaCtx as _;
         let cfg = slean_meta_arena::rules::synth_instance_config(chk.ctx.config());
@@ -1413,7 +1402,7 @@ pub(super) fn synth_instance_question(
 pub(super) fn get_instances_question(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     ty: ExprId,
-) -> slean_kernel::R<Vec<(ExprId, std::rc::Rc<[u32]>)>> {
+) -> slean_meta_arena::R<Vec<(ExprId, std::rc::Rc<[u32]>)>> {
     resolution(chk, |chk| {
         let found = slean_meta_arena::synth::get_instances(chk, ty)?;
         let found = found.into_iter();
@@ -1556,7 +1545,7 @@ pub(crate) struct Slot {
 fn lean_cache_find(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     q: &Query,
-) -> slean_kernel::R<Result<CachedAnswer, Slot>> {
+) -> slean_meta_arena::R<Result<CachedAnswer, Slot>> {
     use lean_types::lean::meta::basic::{
         AbstractMVarsResultApi as _, SynthInstanceCacheEntryApi as _, SynthInstanceCacheKeyApi as _,
     };
@@ -2037,7 +2026,7 @@ pub(super) fn encode_trace_expr(
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Expr {
     use lean_types::lean::expr::{
-        BinderInfo as LBI, ExprApi as _, FVarIdApi as _, Literal, LiteralApi as _, MVarIdApi as _,
+        ExprApi as _, FVarIdApi as _, Literal, LiteralApi as _, MVarIdApi as _,
     };
     if let Some(o) = chk.ctx.dec.original(e) {
         return o;
@@ -2045,12 +2034,6 @@ pub(super) fn encode_trace_expr(
     if let Some(x) = memo.get(&e) {
         return x.clone();
     }
-    let bi = |b: TBinderInfo| match b {
-        TBinderInfo::Default => LBI::Default,
-        TBinderInfo::Implicit => LBI::Implicit,
-        TBinderInfo::StrictImplicit => LBI::StrictImplicit,
-        TBinderInfo::InstImplicit => LBI::InstImplicit,
-    };
     let name = |n: NameId| chk.ctx.name_obj(&chk.st, n);
     let r = match chk.st.expr_view(e) {
         TExprView::BVar(i) => Expr::bvar(lean_obj::Nat::small(i as usize)),
@@ -2092,13 +2075,13 @@ pub(super) fn encode_trace_expr(
             name(n),
             encode_trace_expr(chk, d, memo),
             encode_trace_expr(chk, b, memo),
-            bi(i),
+            slean_leanobj::form::binder_info_obj(i),
         ),
         TExprView::Pi(n, d, b, i) => Expr::forall_e(
             name(n),
             encode_trace_expr(chk, d, memo),
             encode_trace_expr(chk, b, memo),
-            bi(i),
+            slean_leanobj::form::binder_info_obj(i),
         ),
         TExprView::Let(n, t, v, b, nondep) => Expr::let_e(
             name(n),

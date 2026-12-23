@@ -13,8 +13,9 @@
 use slean_term::decl::ConstantInfo;
 use slean_term::{ExprId, FVarId, Local, TermsMut as _};
 
+use crate::R;
 use crate::checker::{CRef, Checker};
-use slean_kernel::error::{LocalDecl, R};
+use slean_kernel::error::LocalDecl;
 
 /// What a context decides about unfolding the head of a term `whnf` reached
 /// ([`ReduceCtx::delta`]).

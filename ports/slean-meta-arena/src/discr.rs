@@ -9,8 +9,8 @@
 //! its nodes through [`TrieSource`], lazily.
 
 use crate::Checker;
+use crate::R;
 use crate::{ArenaCtx, Transparency, decline};
-use slean_kernel::R;
 use slean_term::{ExprId, ExprView, NameId, NatValue, Natural, StrId, Terms as _, TermsMut as _};
 
 /// A literal key (`Key.lit`): a natural number or a string.

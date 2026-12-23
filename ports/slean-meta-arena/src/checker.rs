@@ -15,9 +15,11 @@ use slean_term::decl::*;
 use slean_term::*;
 
 use crate::ctx::{FOREIGN_FVAR, ReduceCtx, UnkeyedReads};
+use crate::decline;
+use crate::error::R;
 use slean_kernel::builtins::STRING_EXPANSION;
 use slean_kernel::env::Env;
-use slean_kernel::error::*;
+use slean_kernel::error::LocalDecl;
 use slean_kernel::expr::*;
 use slean_kernel::level::LevelOps;
 use slean_kernel::names::Names;

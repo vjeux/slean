@@ -14,15 +14,15 @@
 //! `arith` and `ground`.
 
 use crate::Checker;
+use crate::R;
 use crate::ac_lt::{ReduceMode, ac_lt};
-use crate::infer::{app_type_mismatch, fail, get_level, is_proof};
+use crate::infer::{get_level, is_proof};
 use crate::mk_binding::{Binding, Var, mk_binding, mk_forall_fvars, mk_lambda_fvars};
 use crate::rewrite::{has_binder_name_hint, mk_eq};
 use crate::synth::SynthHost;
 use crate::terms::{app_args, is_app_of, is_app_of_arity, is_raw_nat_lit, mk_const, name};
-use crate::{ArenaCtx, Config, InferFailure, Transparency, decline, inst, inst_shown};
+use crate::{ArenaCtx, Config, Throw, Transparency, decline, inst, inst_shown};
 use rustc_hash::FxHashMap;
-use slean_kernel::R;
 use slean_kernel::walk::{self, Walk};
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
@@ -490,7 +490,7 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     fn simp_trace_mvar_name(chk: &mut Checker<'_, Self>, m: ExprId, n: NameId);
 
     /// The Lean exception `what`, made and kept by the host, as [`crate::lean_exception`]'s error.
-    fn simp_throw(chk: &mut Checker<'_, Self>, what: SimpThrow) -> Box<slean_kernel::KernelError>;
+    fn simp_throw(chk: &mut Checker<'_, Self>, what: SimpThrow) -> Box<crate::Stop>;
 
     /// `simpGround e` (`ground := true`) run by Lean in the context `ctx`: its step (`seval`'s
     /// `simp`, the engine's again), its effects left in Lean's state. `None`: the term cannot be
@@ -899,11 +899,7 @@ pub(crate) fn mk_const_app_m<C: ArenaCtx>(
     xs: &[ExprId],
 ) -> R<ExprId> {
     let Some(info) = chk.find_or_load_const(n) else {
-        return fail(
-            chk,
-            InferFailure::UnknownConstant(n),
-            "mkAppM: an unknown constant",
-        );
+        return crate::error::throw(chk, Throw::UnknownConstant(n));
     };
     let nlv = info.cval().level_params.len();
     crate::with_new_mctx_depth(chk, |chk| {
@@ -931,8 +927,7 @@ pub(crate) fn mk_const_app_m<C: ArenaCtx>(
                             if !C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, d, xt))?
                             {
                                 let f = chk.st.mk_apps(f, &args);
-                                let why = "mkAppM: an argument's type";
-                                return app_type_mismatch(chk, f, x, why);
+                                return crate::error::throw(chk, Throw::AppTypeMismatch(f, x));
                             }
                             args.push(x);
                             i += 1;
@@ -970,11 +965,7 @@ pub(crate) fn mk_const_app_m<C: ArenaCtx>(
         let e = chk.st.mk_apps(f, &args);
         let e = inst(chk, e);
         if has_assignable_mvar(chk, e) {
-            return fail(
-                chk,
-                InferFailure::ResultHasMVars("mkAppM", e),
-                "mkAppM: a metavariable left",
-            );
+            return crate::error::throw(chk, Throw::ResultHasMVars("mkAppM", e));
         }
         Ok(e)
     })
@@ -3796,8 +3787,8 @@ fn thm_value<C: SimpHost>(chk: &mut Checker<'_, C>, thm: &SimpThm) -> R<ExprId> 
             Some(info) => info.cval().level_params.len(),
             // `getConstVal` throws: the environment a simproc left has no such constant.
             None => {
-                let unknown = crate::InferFailure::UnknownConstant(c);
-                return crate::infer::fail(chk, unknown, "simp: a simp theorem's constant");
+                let unknown = crate::Throw::UnknownConstant(c);
+                return crate::error::throw(chk, unknown);
             }
         };
         if n == 0 {

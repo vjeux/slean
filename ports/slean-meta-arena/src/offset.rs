@@ -3,11 +3,11 @@
 //! numerals, with the structural `Nat` instance tests of `NatInstTesters.lean`.
 
 use crate::Checker;
+use crate::R;
 use crate::defeq::{LB, is_expr_def_eq_aux};
 use crate::terms::name;
 use crate::{ArenaCtx, Transparency, inst};
 use slean_base::number::Natural;
-use slean_kernel::R;
 use slean_term::{ExprId, ExprView, LevelView, NameId, NatValue, Terms as _, TermsMut as _};
 
 /// `e.consumeMData` (reads 16-byte `ExprNode` directly, zero cold-table access).

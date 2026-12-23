@@ -13,10 +13,10 @@ use slean_base::number::{Integer, Natural};
 
 pub(crate) mod int;
 use crate::Checker;
+use crate::R;
 use crate::offset::mk_nat_lit;
 use crate::terms::{is_raw_nat_lit, mk_const, name};
 use rustc_hash::FxHashMap;
-use slean_kernel::R;
 use slean_term::{
     ExprId, ExprView, FVarId, LevelId, LevelView, NameId, NameView, NatValue, Terms as _,
     TermsMut as _,

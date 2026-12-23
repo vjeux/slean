@@ -15,10 +15,10 @@
 //! (which `elimMVarDeps` abstracts, as Lean's `mkLambdaFVars` does), and a body whose type needs a
 //! coercion.
 
+use crate::R;
 use crate::elab::{ElabState, ElabTerm, ensure_has_type, ensure_is_type, whnf_forall};
 use crate::mk_binding::{Binding, Var, mk_binding};
 use crate::{ArenaCtx, Checker, decline, inst};
-use slean_kernel::R;
 use slean_kernel::walk::Walk;
 use slean_term::{BinderInfo, ExprId, ExprView, LevelView, NameId, Terms as _, TermsMut as _};
 

@@ -31,6 +31,7 @@ mod elab_app;
 pub mod elab_binders;
 pub mod elab_lval;
 mod elab_op;
+pub mod error;
 pub mod form;
 pub mod funinfo;
 pub mod grind;
@@ -48,9 +49,9 @@ pub mod trace;
 
 pub use checker::{CRef, Caches, Checker, CheckerSeed, Counted, Counts, Session};
 pub use ctx::ReduceCtx;
+pub use error::{R, Stop, Throw};
 pub use rustc_hash::{FxHashMap, FxHashSet};
 use slean_base::number::Natural;
-use slean_kernel::{Failure, KernelError, R};
 use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
 
 /// The priority of an instance or a simp theorem: a `Nat`, of any size (a word is less than a `Big`).
@@ -418,25 +419,11 @@ pub(crate) fn trace(msg: impl FnOnce() -> String) {
     });
 }
 
-/// A question the engine cannot answer as Lean would (outside its subset), with a reason made at
-/// run time: the caller answers it the Lean way.
-pub fn decline_with<T>(why: String) -> R<T> {
+/// A question the engine cannot answer as Lean would, with why ([`Stop::Declined`]).
+pub fn decline<T>(why: impl Into<std::borrow::Cow<'static, str>>) -> R<T> {
+    let why = why.into();
     trace(|| format!("DECLINE {why}"));
-    Err(Box::new(KernelError {
-        failure: Failure::Decline,
-        msg: why,
-        detail: None,
-    }))
-}
-
-/// [`decline_with`] with a fixed reason.
-pub fn decline<T>(why: &'static str) -> R<T> {
-    trace(|| format!("DECLINE {why}"));
-    Err(Box::new(KernelError {
-        failure: Failure::Decline,
-        msg: why.to_string(),
-        detail: None,
-    }))
+    Err(Box::new(Stop::Declined(why)))
 }
 
 /// The constants the `Nat` offset and literal reductions look at, by name ([`ArenaCtx::nat_heads`]),
@@ -481,64 +468,44 @@ impl NatHeads {
 /// The bit of a checker's own free variable's code in a local context ([`MVarDecl::lctx`]).
 pub const LOCAL_FVAR: u32 = 1 << 30;
 
-/// The message of Meta's `isDefEqStuck` exception ([`throw_stuck`]).
-pub const STUCK: &str = "isDefEqStuck";
-
-/// `Meta.throwIsDefEqStuck`: definitional equality is stuck on a metavariable under
-/// `isDefEqStuckEx` (type class resolution). It unwinds like a decline and is caught where Meta
-/// catches it ([`is_stuck`]): `isDefEqApp`'s fallback, `trySynthInstance`.
+/// `Meta.throwIsDefEqStuck` ([`Stop::Stuck`]).
 pub fn throw_stuck<T>() -> R<T> {
     trace(|| "STUCK".to_string());
-    Err(Box::new(KernelError {
-        failure: Failure::Decline,
-        msg: STUCK.to_string(),
-        detail: None,
-    }))
+    Err(Box::new(Stop::Stuck))
 }
 
 /// Whether `e` is Meta's `isDefEqStuck` exception ([`throw_stuck`]).
-pub fn is_stuck(e: &KernelError) -> bool {
-    e.failure == Failure::Decline && e.msg == STUCK
+pub fn is_stuck(e: &Stop) -> bool {
+    matches!(e, Stop::Stuck)
 }
 
-/// The marker of a Lean exception that code of Lean's the engine ran (a closure) threw: its host
-/// keeps the exception. It unwinds the engine as a decline does, but Lean's `try … catch` points
-/// catch it, a runtime exception (`maxHeartbeats`, `maxRecDepth`) apart ([`thrown`]).
-const THROWN: &str = "a Lean exception";
-const THROWN_RUNTIME: &str = "a Lean runtime exception";
-
-/// [`THROWN`]'s error, a runtime exception's under `runtime`.
-pub fn lean_exception(runtime: bool) -> Box<KernelError> {
+/// An exception of Lean's that code the engine ran threw ([`Stop::Lean`]).
+pub fn lean_exception(runtime: bool) -> Box<Stop> {
     trace(|| "THROWN".to_string());
-    Box::new(KernelError {
-        failure: Failure::Decline,
-        msg: if runtime { THROWN_RUNTIME } else { THROWN }.to_string(),
-        detail: None,
-    })
+    Box::new(Stop::Lean { runtime })
 }
 
 /// `Some(runtime)` where `e` is a Lean exception its host keeps ([`lean_exception`]).
-pub fn thrown(e: &KernelError) -> Option<bool> {
-    if e.failure != Failure::Decline {
-        return None;
-    }
-    match e.msg.as_str() {
-        THROWN => Some(false),
-        THROWN_RUNTIME => Some(true),
+pub fn thrown(e: &Stop) -> Option<bool> {
+    match e {
+        Stop::Lean { runtime } => Some(*runtime),
         _ => None,
     }
 }
 
-/// Whether `try … catch _` catches `e`: a Lean exception that is no runtime one (the host forgets the
-/// one it kept), an inference that failed (its record dropped), or a stuck `isDefEq`. The engine's
-/// own declines are no exceptions of Lean's.
-pub fn caught<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &KernelError) -> bool {
-    if thrown(e) == Some(false) {
-        C::forget_exception(chk);
-        return true;
+/// Whether `try … catch _` catches `e`: an exception of Lean's that is no runtime one (the host forgets the
+/// one it kept). The engine's own declines are no exceptions of `Meta`'s.
+pub fn caught<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &Stop) -> bool {
+    match e {
+        Stop::Throws(_) | Stop::Stuck => true,
+        Stop::Lean { runtime } => {
+            if !runtime {
+                C::forget_exception(chk);
+            }
+            !runtime
+        }
+        Stop::Declined(_) => false,
     }
-    let failure = &mut chk.ctx.mctx_mut().infer_failure;
-    failure.take_if(|(_, why)| *why == e.msg).is_some() || is_stuck(e)
 }
 
 /// Stack-allocated application argument buffer (zero heap allocation for applications of <= 12
@@ -746,6 +713,22 @@ impl Lctx {
             ..Lctx::new(codes, self.home)
         }
         .with_insts(insts)
+    }
+
+    /// Its home's part, and the variables of the checker's after it: the binders open there.
+    pub fn split_own(&self) -> (Lctx, &[u32]) {
+        let foreign = self.iter().take_while(|k| *k & LOCAL_FVAR == 0).count();
+        let (base, own) = self.split_at(foreign);
+        let codes = match own.is_empty() {
+            true => self.codes.clone(),
+            false => base.into(),
+        };
+        let base = Lctx {
+            partial: self.partial,
+            bare: self.bare,
+            ..Lctx::new(codes, self.home)
+        };
+        (base, own)
     }
 
     /// The local context without the variables `erased` (`LocalContext.erase`).
@@ -1010,47 +993,6 @@ pub struct MCtx {
     /// binder through `simp`'s `withLocalDecl`, by its number: Meta's `FVarId` is the generator's
     /// prefix with it.
     pub fvar_ngen: FxHashMap<u32, u64>,
-    /// The last of Meta's `inferType` failures the question met, with the decline it made
-    /// (spec 027 FR41): what Meta throws there.
-    pub infer_failure: Option<(InferFailure, &'static str)>,
-}
-
-/// One of Meta's `inferType` failures (Lean v4.36.0 `src/Lean/Meta/InferType.lean`), its terms on
-/// the arena: what Meta throws when a native `inferType` declines there.
-#[derive(Clone, Copy, Debug)]
-pub enum InferFailure {
-    /// `throwFunctionExpected (mkAppRange f 0 (i+1) args)`.
-    FunctionExpected(ExprId),
-    /// `throwIncorrectNumberOfLevels c us`: the constant at the levels.
-    IncorrectLevels(ExprId),
-    /// `inferProjType`'s "invalid projection": the projection and its structure's type.
-    InvalidProjection(ExprId, ExprId),
-    /// `throwTypeExpected type`.
-    TypeExpected(ExprId),
-    /// "unexpected bound variable".
-    LooseBVar(ExprId),
-    /// `throwUnknownConstant c`.
-    UnknownConstant(NameId),
-    /// `instantiateValueLevelParams`' "Not a definition or theorem": a constant without a value.
-    NoValue(NameId),
-    /// `FVarId.throwUnknown`: the free variable.
-    UnknownFVar(ExprId),
-    /// `throwUnknownMVar`: the metavariable.
-    UnknownMVar(ExprId),
-    /// `MVarId.getDecl`'s "unknown metavariable": the metavariable.
-    UndeclaredMVar(ExprId),
-    /// `throwAppBuilderException op "invalid motive"` (`mkEqNDRec`, `mkEqRec`): the constant to
-    /// apply and the motive.
-    InvalidMotive(&'static str, ExprId),
-    /// `throwAppTypeMismatch f a`: the function and the argument.
-    AppTypeMismatch(ExprId, ExprId),
-    /// `throwLetTypeMismatchMessage`: the value, the type it hasn't got, and whether the binding is
-    /// a `have`.
-    LetTypeMismatch(ExprId, ExprId, bool),
-    /// `throwAppBuilderException op "result contains metavariables"`: the builder and the result.
-    ResultHasMVars(&'static str, ExprId),
-    /// `throwError` with a text that names no term.
-    Text(&'static str),
 }
 
 /// [`inst`]'s memo: each term's instantiation with the generation it holds for
@@ -1372,7 +1314,6 @@ impl MCtx {
         clear_vec!(self.lnext);
         self.ngen = ngen.unwrap_or_default();
         self.mvar_counter = 0;
-        self.infer_failure = None;
         for cache in [&mut self.def_eq_perm, &mut self.def_eq_trans] {
             clear_map!(cache.own);
             cache.before = None;
@@ -1582,19 +1523,8 @@ impl MCtx {
 
     /// Makes `lctx` the local context at the current position; [`MCtx::leave`] goes back.
     pub fn enter(&mut self, lctx: &Lctx) -> Position {
-        // The checker's own variables are the binders open there, after the foreign ones.
-        let foreign = lctx.iter().take_while(|k| *k & LOCAL_FVAR == 0).count();
-        let (base, open) = lctx.split_at(foreign);
-        let (base, open) = match open.is_empty() {
-            true => (lctx.clone(), Vec::new()),
-            false => (Lctx::new(base.into(), lctx.home), open.to_vec()),
-        };
-        let base = Lctx {
-            partial: lctx.partial,
-            bare: lctx.bare,
-            insts: None,
-            ..base
-        };
+        let (base, open) = lctx.split_own();
+        let open = open.to_vec();
         let current = (!open.is_empty()).then(|| (open.clone(), lctx.clone()));
         Position {
             base: std::mem::replace(&mut self.base_lctx, base),
@@ -3028,7 +2958,7 @@ pub fn whnf_delayed_assigned<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: ExprId,
     e: ExprId,
-) -> slean_kernel::R<Option<ExprId>> {
+) -> crate::R<Option<ExprId>> {
     ensure_mvar(chk, f);
     let Some(d) = chk.ctx.mctx().delayed(f).cloned() else {
         return Ok(None);

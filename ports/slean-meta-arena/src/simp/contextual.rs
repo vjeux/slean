@@ -9,9 +9,9 @@ use super::{
     mk_const, name, with_cfg,
 };
 use crate::Checker;
+use crate::R;
 use crate::discr::{Key, LitKey};
 use crate::{Transparency, decline};
-use slean_kernel::R;
 use slean_term::{ExprId, ExprView, NameId, NatValue, Natural, Terms as _, TermsMut as _};
 
 /// `SimpTheoremsArray.addTheorem (.fvar x) x (config := ctx.indexConfig)`: the theorems of the

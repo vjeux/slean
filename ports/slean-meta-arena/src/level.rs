@@ -4,10 +4,10 @@
 //! metavariable (`solveSelfMax`, `decLevel?` of one) or postpone a constraint declines.
 
 use crate::Checker;
+use crate::R;
 use crate::{
     ArenaCtx, Config, Flags, MCtx, ProjInfo, ProjMode, ReduceCtx, Transparency, inst_level,
 };
-use slean_kernel::R;
 use slean_kernel::level::LevelOps as _;
 use slean_term::form::level_norm_lt;
 use slean_term::{ExprId, LevelId, LevelView, MDataId, NameId, Terms as _, TermsMut as _};

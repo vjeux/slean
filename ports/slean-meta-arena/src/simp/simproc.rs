@@ -565,7 +565,7 @@ fn run<C: SimpHost>(
             if let Some(step) = C::simp_foreign_simproc(chk, c.proc, e, ctx)? {
                 return Ok(step);
             }
-            return crate::decline_with(format!("simp: simproc {}", chk.st.name_to_string(c.name)));
+            return crate::decline(format!("simp: simproc {}", chk.st.name_to_string(c.name)));
         }
     };
     Ok(r)

@@ -6,6 +6,7 @@
 //! `elimMVarDeps`, context approximation) or synthesize an instance declines.
 
 use crate::Checker;
+use crate::R;
 use crate::ctx::FOREIGN_FVAR;
 use crate::defeq::{
     LB, check_point, implicit_config_traced, infer_type_config, instances_config, is_def_eq_args,
@@ -14,7 +15,6 @@ use crate::defeq::{
 use crate::synth::{open_binders, scoped};
 use crate::{ArenaCtx, beta_rev, decline, inst};
 use rustc_hash::{FxHashMap, FxHashSet};
-use slean_kernel::R;
 use slean_kernel::walk::Walk;
 use slean_term::{ExprId, ExprView, FVarId, Terms as _, TermsMut as _};
 
@@ -442,8 +442,7 @@ fn check_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, m: ExprI
     }
     // `mvarId.findDecl?`, else `throwUnknownMVar mvarId`.
     let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
-        let why = "checkAssignment: an unknown metavariable";
-        return crate::infer::fail(chk, crate::InferFailure::UnknownMVar(m), why);
+        return crate::error::throw(chk, crate::Throw::UnknownMVar(m));
     };
     if cc.has_ctx_locals {
         return Ok(Err(CheckFail::Failure));
@@ -1049,7 +1048,7 @@ fn process_const_approx<C: ArenaCtx>(
     let mut prefix: Vec<ExprId> = args[..pattern_prefix].to_vec();
     let Some(ty2) = instantiate_forall(chk, ty, &prefix)? else {
         let text = "invalid instantiateForall, too many parameters";
-        return crate::infer::fail(chk, crate::InferFailure::Text(text), text);
+        return crate::error::throw(chk, crate::Throw::Text(text));
     };
     let suffix = args.len() - prefix.len();
     forall_bounded_telescope(chk, ty2, suffix, |chk, xs, _| {

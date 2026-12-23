@@ -1,8 +1,8 @@
 //! Constructor applications (Lean v4.36.0's `src/Lean/Meta/CtorRecognizer.lean`).
 
+use crate::R;
 use crate::simp_arith::{from_expr, match_app_meta, of_nat_value};
 use crate::{ArenaCtx, Checker, inst};
-use slean_kernel::R;
 use slean_term::decl::ConstantInfo;
 use slean_term::{ExprId, ExprView, NameId, Natural, Terms as _};
 

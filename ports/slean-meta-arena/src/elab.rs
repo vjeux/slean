@@ -10,9 +10,9 @@
 //! subset (coercions, macros, named arguments, `autoParam`/`optParam`, postponement, or errors)
 //! rolls back the metavariable context cleanly and declines so the caller falls back cleanly.
 
+use crate::R;
 use crate::elab_app::{App, Arg, NamedArg, elab_app_args};
 use crate::{ArenaCtx, Checker, MVarKind, decline, defeq, infer, inst, level};
-use slean_kernel::R;
 use slean_kernel::level::LevelOps as _;
 use slean_term::decl::ConstantInfo;
 use slean_term::{

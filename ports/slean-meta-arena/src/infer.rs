@@ -8,39 +8,16 @@
 //! (`inferProjType`). Telescopes take fresh names from the generator.
 
 use crate::Checker;
+use crate::R;
 use crate::ctx::UnkeyedReads;
 use crate::mk_binding::{Binding, Var, mk_binding};
 use rustc_hash::FxHashMap;
-use slean_kernel::R;
 use slean_kernel::level::LevelOps as _;
 use slean_term::decl::ConstantInfo;
 use slean_term::{ExprId, ExprView, LevelId, NameId, NatValue, Terms as _, TermsMut as _};
 
 use crate::synth::{enter_binders, scoped};
-use crate::{ArenaCtx, InferFailure, beta_rev, decline};
-
-/// Meta's `inferType` failing at `failure`: the question declines with `why`, what Meta throws
-/// there recorded ([`crate::MCtx::infer_failure`]).
-pub fn fail<C: ArenaCtx, T>(
-    chk: &mut Checker<'_, C>,
-    failure: InferFailure,
-    why: &'static str,
-) -> R<T> {
-    chk.ctx.mctx_mut().infer_failure = Some((failure, why));
-    decline(why)
-}
-
-/// `throwAppTypeMismatch f a`, the metavariables' values in the terms: the message reads them where
-/// it's thrown, in a metavariable context a new depth's end would take from it.
-pub(crate) fn app_type_mismatch<C: ArenaCtx, T>(
-    chk: &mut Checker<'_, C>,
-    f: ExprId,
-    a: ExprId,
-    why: &'static str,
-) -> R<T> {
-    let (f, a) = (crate::inst_shown(chk, f), crate::inst_shown(chk, a));
-    fail(chk, InferFailure::AppTypeMismatch(f, a), why)
-}
+use crate::{ArenaCtx, Throw, beta_rev};
 
 /// `inferType e` (`inferTypeImp`: a frame of Meta's recursion, under `withInferTypeConfig`: at least
 /// `default` transparency, `all` staying `all`, with every reduction and structure eta on).
@@ -69,20 +46,12 @@ fn infer<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
         // `inferConstType c us`, Meta's cache asked only with levels.
         ExprView::Const(c, ls) if chk.st.levels(ls).is_empty() => infer_const_type(chk, e, c, ls),
         ExprView::Const(c, ls) => check_cache(chk, e, |chk| infer_const_type(chk, e, c, ls)),
-        ExprView::BVar(_) => fail(
-            chk,
-            InferFailure::LooseBVar(e),
-            "inferType: a loose bound variable",
-        ),
+        ExprView::BVar(_) => crate::error::throw(chk, Throw::LooseBVar(e)),
         // `inferFVarType`, `inferMVarType`: the declaration's type.
         ExprView::FVar(_) => Ok(fvar_decl(chk, e)?.ty),
         ExprView::MVar(_) => match chk.ctx.mvar_type(&mut chk.st, e) {
             Some(t) => Ok(t),
-            None => fail(
-                chk,
-                InferFailure::UnknownMVar(e),
-                "inferType: an unknown metavariable",
-            ),
+            None => crate::error::throw(chk, Throw::UnknownMVar(e)),
         },
         ExprView::Sort(u) => {
             let next = chk.st.mk_succ(u);
@@ -101,11 +70,7 @@ pub(crate) fn fvar_decl<C: ArenaCtx>(
     C::declared_fvar(chk, x)?;
     match chk.local_decl(x) {
         Some(d) => Ok(d),
-        None => fail(
-            chk,
-            InferFailure::UnknownFVar(x),
-            "getDecl: an unknown free variable",
-        ),
+        None => crate::error::throw(chk, Throw::UnknownFVar(x)),
     }
 }
 
@@ -119,20 +84,12 @@ fn infer_const_type<C: ArenaCtx>(
     ls: slean_term::LevelsId,
 ) -> R<ExprId> {
     let Some(info) = chk.find_or_load_const(c) else {
-        return fail(
-            chk,
-            InferFailure::UnknownConstant(c),
-            "inferType: an unknown constant",
-        );
+        return crate::error::throw(chk, Throw::UnknownConstant(c));
     };
     let (ps, ty) = const_val(chk, c, &info);
     let us = chk.st.levels(ls).to_vec();
     if ps.len() != us.len() {
-        return fail(
-            chk,
-            InferFailure::IncorrectLevels(e),
-            "inferType: incorrect number of universe levels",
-        );
+        return crate::error::throw(chk, Throw::IncorrectLevels(e));
     }
     if us.is_empty() {
         return Ok(ty);
@@ -170,11 +127,7 @@ fn infer_app_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, args: &[Expr
             }
             _ => {
                 let app = chk.st.mk_apps(f, &args[..=i]);
-                return fail(
-                    chk,
-                    InferFailure::FunctionExpected(app),
-                    "inferType: function expected",
-                );
+                return crate::error::throw(chk, Throw::FunctionExpected(app));
             }
         }
     }
@@ -332,11 +285,7 @@ pub fn get_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<LevelId
             chk.ctx.mctx_mut().assign(tt, sort_u);
             Ok(u)
         }
-        _ => fail(
-            chk,
-            InferFailure::TypeExpected(ty),
-            "getLevel: type expected",
-        ),
+        _ => crate::error::throw(chk, Throw::TypeExpected(ty)),
     }
 }
 
@@ -450,11 +399,7 @@ fn infer_proj_type<C: ArenaCtx>(
     // "invalid projection", with the projection and the structure's type.
     let invalid = |chk: &mut Checker<'_, C>| {
         let p = chk.st.mk_proj(sn, idx, e);
-        fail(
-            chk,
-            InferFailure::InvalidProjection(p, st),
-            "inferType: invalid projection",
-        )
+        crate::error::throw(chk, Throw::InvalidProjection(p, st))
     };
     let (sf, sargs) = crate::app_spine_small(&chk.st, st);
     let ExprView::Const(c, ls) = chk.st.expr_view(sf) else {

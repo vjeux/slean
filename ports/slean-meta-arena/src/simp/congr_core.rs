@@ -552,8 +552,8 @@ fn mk_eq_rec_core<C: SimpHost>(
     };
     let body = codomain(mty).and_then(|b| if dep { codomain(b) } else { Some(b) });
     let Some(ExprView::Sort(u1)) = body.map(|b| chk.st.expr_view(b)) else {
-        let e = crate::InferFailure::InvalidMotive(op, motive);
-        return crate::infer::fail(chk, e, "AppBuilder: invalid motive");
+        let e = crate::Throw::InvalidMotive(op, motive);
+        return crate::error::throw(chk, e);
     };
     let k = mk_const(chk, op, &[u1, u2]);
     Ok(chk.st.mk_apps(k, &[alpha, a, motive, h1, b, h2]))

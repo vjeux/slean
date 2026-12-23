@@ -6,8 +6,8 @@
 
 use super::{Res, Simp, SimpHost, dsimp, get_proof, mk_const, simp, with_new_lemmas};
 use crate::Checker;
+use crate::R;
 use rustc_hash::FxHashSet;
-use slean_kernel::R;
 use slean_kernel::walk::{self, Walk};
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
