@@ -48,11 +48,6 @@ pub fn line_shift(old: &str, new: &str, e: &Edit) -> i64 {
     breaks(&new.as_bytes()[e.start..e.new_end]) - breaks(&old.as_bytes()[e.start..e.old_end])
 }
 
-/// Whether the edit keeps the number of line breaks ([`line_shift`] 0).
-pub fn keeps_lines(old: &str, new: &str, e: &Edit) -> bool {
-    line_shift(old, new, e) == 0
-}
-
 /// The commands an edit replaces, `first..after` among the old text's commands (each command's
 /// byte range runs to the next command's start, its trailing whitespace and comments included;
 /// `spans` ends with the end of the input): the command holding the edit's start, up to the first

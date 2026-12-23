@@ -5,6 +5,7 @@
 
 use super::core_m::{CoreM, CoreResult};
 use super::views::*;
+use lean_obj::Value;
 
 /// `Lean.Core.checkSystem moduleName` (src/Lean/CoreM.lean): `checkInterrupted`, then
 /// `checkMaxHeartbeats moduleName` against the context's `maxHeartbeats`, in Rust (the module name
@@ -16,7 +17,7 @@ pub fn core_check_system(m: &mut CoreM<'_>, module: &str) -> CoreResult<()> {
     // The context's cold part read once for the token, the limit and the initial count.
     let over = {
         let cold = m.ctx().to_cold();
-        if cancel_token_set(cold) {
+        if cancelled(cold) {
             return Err(interrupt_exception());
         }
         let max = cold.max_heartbeats();
@@ -28,15 +29,15 @@ pub fn core_check_system(m: &mut CoreM<'_>, module: &str) -> CoreResult<()> {
     }
 }
 
-/// Whether the context's cancellation token is set (`IO.CancelToken.isSet`).
-fn cancel_token_set(cold: &lean_types::lean::core_m::Cold) -> bool {
-    cold.cancel_tk_q()
-        .get()
-        .is_some_and(slean_init::system::init::system::cancel_token::is_set)
+/// Whether the context's work is to stop ([`slean_rt::wanted::should_stop`]).
+pub fn cancelled(cold: &lean_types::lean::core_m::Cold) -> bool {
+    use lean_types::lean::core_m::ColdApi as _;
+    let token = cold.cancel_tk_q().get().map(Value::as_obj);
+    slean_rt::wanted::should_stop(token, 0).is_some()
 }
 
 /// `Exception.internal interruptExceptionId`.
-fn interrupt_exception() -> Exception {
+pub fn interrupt_exception() -> Exception {
     use lean_types::lean::data::kv_map::{KVMap, KVMapApi as _};
     use lean_types::lean::exception::ExceptionApi as _;
     let id = crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
@@ -75,7 +76,7 @@ pub fn throw_max_heartbeat_at(
 /// run whose client is gone stops at its next check, as the process the client was would have
 /// ended (a `lean FILE` run's commands have no token that is ever set).
 pub fn core_check_interrupted(m: &mut CoreM<'_>) -> CoreResult<()> {
-    if slean_rt::session::interrupted() || cancel_token_set(m.ctx().to_cold()) {
+    if cancelled(m.ctx().to_cold()) {
         return Err(interrupt_exception());
     }
     Ok(())

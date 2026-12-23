@@ -22,7 +22,7 @@ fn erased() -> Obj {
 /// `Id.instMonad`'s `map f x := f x` (its `_lam_0`).
 #[lean_obj::lean_export("Id.instMonad._lam_0", erased = [0, 1])]
 pub fn inst_monad_lam_0(f: Obj, x: Obj) -> Obj {
-    Closure::from_obj(f).apply1(x)
+    Closure::from_obj(f).into_apply1(x)
 }
 
 /// `Id.instMonad`'s `mapConst a _ := a` (its `_lam_1`).
@@ -40,8 +40,8 @@ pub fn inst_monad_lam_2(a: &Obj) -> Obj {
 /// `Id.instMonad`'s `seq f x := f (x ())` (its `_lam_3`).
 #[lean_obj::lean_export("Id.instMonad._lam_3", erased = [0, 1])]
 pub fn inst_monad_lam_3(f: Obj, x: Obj) -> Obj {
-    let v = Closure::from_obj(x).apply1(unit());
-    Closure::from_obj(f).apply1(v)
+    let v = Closure::from_obj(x).into_apply1(unit());
+    Closure::from_obj(f).into_apply1(v)
 }
 
 /// `Id.instMonad`'s `seqLeft a _ := a` (its `_lam_4`).
@@ -53,13 +53,13 @@ pub fn inst_monad_lam_4(a: &Obj, _x: &Obj) -> Obj {
 /// `Id.instMonad`'s `seqRight _ b := b ()` (its `_lam_5`).
 #[lean_obj::lean_export("Id.instMonad._lam_5", erased = [0, 1], boxed)]
 pub fn inst_monad_lam_5(_a: &Obj, b: Obj) -> Obj {
-    Closure::from_obj(b).apply1(unit())
+    Closure::from_obj(b).into_apply1(unit())
 }
 
 /// `Id.instMonad`'s `bind x f := f x` (its `_lam_6`).
 #[lean_obj::lean_export("Id.instMonad._lam_6", erased = [0, 1])]
 pub fn inst_monad_lam_6(x: Obj, f: Obj) -> Obj {
-    Closure::from_obj(f).apply1(x)
+    Closure::from_obj(f).into_apply1(x)
 }
 
 /// `Id.instOfNat [OfNat α n] : OfNat (Id α) n`: the given instance.
@@ -97,7 +97,7 @@ pub fn inst_monad_lift_t_of_pure(pure: Pure<Obj>) -> MonadLiftT<Obj, Obj> {
 /// `Id.instMonadLiftTOfPure`'s `monadLift x := pure x` (its `_redArg._lam_0`).
 #[lean_obj::lean_export("Id.instMonadLiftTOfPure._redArg._lam_0", erased = [1])]
 pub fn inst_monad_lift_t_of_pure_lam_0(pure: Obj, x: Obj) -> Obj {
-    Closure::from_obj(pure).apply2(erased(), x)
+    Closure::from_obj(pure).into_apply2(erased(), x)
 }
 
 /// `ForIn.toArray xs`: `ForIn.forIn xs #[] (fun a acc => pure (.yield (acc.push a))) |> Id.run`
@@ -106,7 +106,7 @@ pub fn inst_monad_lift_t_of_pure_lam_0(pure: Obj, x: Obj) -> Obj {
 pub fn for_in_to_array(for_in: ForIn<Obj, Obj>, xs: Obj) -> LArray<Obj> {
     let init = LArray::<Obj>::with_capacity(0);
     let step = p_for_in_to_array_lam_0();
-    LArray::from_obj(Closure::from_obj(for_in.into_obj()).apply(vec![
+    LArray::from_obj(Closure::from_obj(for_in.into_obj()).into_apply(vec![
         erased(),
         xs,
         init.into_obj(),

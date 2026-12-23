@@ -244,7 +244,7 @@ pub fn wrap_rpc_procedure(
             let objects = sesh_ref.get().objects().clone();
             let decoded = Except::<LString, Obj>::from_obj(
                 Closure::from_obj(dec.get().clone())
-                    .apply(vec![j.clone().into_obj(), objects.into_obj()]),
+                    .into_apply(vec![j.clone().into_obj(), objects.into_obj()]),
             );
             let v = match decoded.view() {
                 ExceptView::Ok { a0 } => a0.clone(),
@@ -278,7 +278,7 @@ pub fn wrap_rpc_procedure(
                         sesh_ref.modify(|st| {
                             let pr = Prod::<Json, Obj>::from_obj(
                                 Closure::from_obj(enc.get().clone())
-                                    .apply(vec![ret.clone(), st.objects().clone().into_obj()]),
+                                    .into_apply(vec![ret.clone(), st.objects().clone().into_obj()]),
                             );
                             let (json, objs) = pr.view();
                             let st = st.with_objects(

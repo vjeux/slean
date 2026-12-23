@@ -992,7 +992,7 @@ fn print_structure_signature(s: Expr) -> lean_obj::closure::Closure {
             let p = delab_core(
                 mm,
                 Obj::boxed(0),
-                Expr::from_obj(caps[0].clone()),
+                Expr::from_obj(caps[0].take()),
                 Obj::boxed(1),
                 delab.into_obj(),
             )
@@ -1341,7 +1341,7 @@ fn collect_axioms(m: &mut CommandM<'_>, const_name: Name) -> R<LArray<Name>> {
         const_name,
     );
     let r = lean_obj::closure::Closure::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map_err(Exception::from_obj)?;
     Ok(LArray::from_obj(r))
 }

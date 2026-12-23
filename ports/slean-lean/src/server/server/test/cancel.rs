@@ -34,7 +34,7 @@ impl KeyOps for StrKeyOps {
             .get()
             .clone()
             .into_obj();
-        let r = Closure::from_obj(inst).apply1(k.clone());
+        let r = Closure::from_obj(inst).into_apply1(k.clone());
         Boxed::<u64>::cast_ref(&r).get()
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {

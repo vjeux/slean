@@ -36,7 +36,7 @@ static NAMED_SUB_SECTIONS: lean_obj::LeanLazy<MessageData> = lean_obj::LeanLazy:
 /// `pure { ref := whereFinally, tactic := ⟨whereFinally[1]⟩ }` (the action's last step).
 fn pure_view(to_pure: &Obj, where_finally: &Syntax) -> Obj {
     let view = WhereFinallyView::mk(where_finally.clone(), TSyntax::mk(arg(where_finally, 1)));
-    Closure::from_obj(to_pure.clone()).apply(vec![Obj::boxed(0), view.into_obj()])
+    Closure::from_obj(to_pure.clone()).into_apply(vec![Obj::boxed(0), view.into_obj()])
 }
 
 /// `mkWhereFinallyView stx` at any monad (`[Monad m] [MonadError m]`): the view of the `finally`
@@ -53,7 +53,7 @@ pub fn mk_where_finally_view(
     let where_finally = arg(&arg(&stx, 2), 0);
     if slean_init::core_data::init::prelude::syntax_is_missing(&where_finally) {
         let view = WhereFinallyView::mk(stx, TSyntax::mk(Syntax::missing()));
-        return Closure::from_obj(to_pure).apply(vec![Obj::boxed(0), view.into_obj()]);
+        return Closure::from_obj(to_pure).into_apply(vec![Obj::boxed(0), view.into_obj()]);
     }
     if slean_init::core_data::init::prelude::syntax_is_missing(&arg(&arg(&where_finally, 2), 0)) {
         return pure_view(&to_pure, &where_finally);
@@ -64,5 +64,5 @@ pub fn mk_where_finally_view(
     let k = Closure::from_fn_with(vec![to_pure, where_finally.into_obj()], 1, |c, _| {
         pure_view(&c[0], Syntax::cast_ref(&c[1]))
     });
-    Closure::from_obj(to_bind).apply(vec![Obj::boxed(0), Obj::boxed(0), thrown, k.into_obj()])
+    Closure::from_obj(to_bind).into_apply(vec![Obj::boxed(0), Obj::boxed(0), thrown, k.into_obj()])
 }

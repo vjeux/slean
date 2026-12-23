@@ -10,11 +10,12 @@
 //! fast path off for the worker's life. The decisions are slean-reuse's.
 
 use crate::reuse::batch::{Recordings, merged, settled_recordings};
+use crate::reuse::shift::{Said, Shift, line_of};
 use crate::reuse::{fast, lean as rl};
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
 use lean_types::Option as LOption;
-use lean_types::lean::data::lsp::basic_aux::{Position, PositionApi, Range, RangeApi};
+use lean_types::lean::data::lsp::basic_aux::{PositionApi as _, Range, RangeApi as _};
 use lean_types::lean::data::lsp::diagnostics::{DiagnosticWith, DiagnosticWithApi};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::language::basic::SnapshotTree;
@@ -277,13 +278,10 @@ pub(crate) enum Outcome {
         /// The line of `cut`: the new commands' diagnostics are those above it (a later command
         /// the reporter already reported must not show twice).
         cut_line: u64,
-        /// Where the edited commands start (the same byte, line and UTF-16 character in both
-        /// texts), and the line where the later commands started in the kept text.
+        /// Where the edited commands start, the same byte in both texts.
         edited_from: usize,
-        edited_at: (u64, u64),
-        old_cut_line: u64,
-        /// The lines the edit added (removed, when negative).
-        shift: i64,
+        /// Where the kept text's lines went.
+        shift: Shift,
     },
     Declined(String),
 }
@@ -377,13 +375,6 @@ pub(crate) fn start(
     })
 }
 
-fn line_of(text: &str, at: usize) -> u64 {
-    text.as_bytes()[..at]
-        .iter()
-        .filter(|&&c| c == b'\n')
-        .count() as u64
-}
-
 /// The decision (spec 031 FR99's, on the worker's two versions): `Splice` when the edit's later
 /// commands may keep the kept version's diagnostics, else why not.
 fn decide(
@@ -396,10 +387,10 @@ fn decide(
     generation: u64,
 ) -> Result<Outcome, String> {
     let e = fast::edit(old_text, new_text).ok_or("unchanged text")?;
-    let shift = fast::line_shift(old_text, new_text, &e);
     let oc = rl::commands(old_snap).ok_or("no commands")?;
     let spans = oc.spans(old_text.len());
     let (i, j) = fast::edited_commands(&spans, &e).ok_or("no command after the edit")?;
+    let shift = Shift::of(old_text, new_text, &e, spans[i].0, spans[j].0)?;
     let last = oc.cmds.len() - 1;
     if j >= last {
         return Err("no command after the edit".into());
@@ -422,11 +413,6 @@ fn decide(
         .checked_sub(old_text.len())
         .filter(|&c| c >= spans[i].0 && new_text.is_char_boundary(c))
         .ok_or("no cut")?;
-    // The later commands' diagnostics move by whole lines only.
-    let line_start = |t: &str, at: usize| at == 0 || t.as_bytes()[at - 1] == b'\n';
-    if !line_start(old_text, spans[j].0) || !line_start(new_text, cut) {
-        return Err("a later command shares a line with the edit".into());
-    }
     // The new version's commands before the first later one: each is parsed once the one before
     // it elaborated, so this waits for the edited commands only, not for the later commands (nor
     // for the splice that may give them, spec 043 FR12).
@@ -525,29 +511,25 @@ fn decide(
     if effects.names_moved && rl::shows_fresh_names(&later_text) {
         return Err("fresh names moved and a later message shows one".into());
     }
-    if shift != 0 && rl::shows_positions(&later_text) {
+    if !shift.is_none() && rl::shows_positions(&later_text) {
         return Err("lines moved and a later message shows a name with a position".into());
     }
-    if shift != 0 && rl::shows_line_count(&later_text, old_text) {
+    if !shift.is_none() && rl::shows_line_count(&later_text, old_text) {
         return Err("a later message may count the file's lines".into());
     }
     let mut later_diags = Vec::new();
-    moved_diagnostics(
-        &rl::command_tree(&oc.cmds[j]),
-        line_of(old_text, spans[j].0),
-        shift,
-        &mut later_diags,
-    )?;
+    for k in j..=last {
+        // (the last one ends the input: what its linters say is of any command below the edit)
+        let from = if k == last { spans[j].0 } else { spans[k].0 };
+        let alone = oc.cmds[k].clone().with_next_cmd_snap_q(LOption::none());
+        let said = shift.said_by(old_text, (from, spans[k].1));
+        moved_diagnostics(&rl::command_tree(&alone), said, &mut later_diags)?;
+    }
     Ok(Outcome::Splice {
         later: Shared::new(LArray::from_vec(later_diags)),
         cut,
         cut_line: line_of(new_text, cut),
         edited_from: spans[i].0,
-        edited_at: (line_of(old_text, spans[i].0), {
-            let line_start = old_text[..spans[i].0].rfind('\n').map_or(0, |p| p + 1);
-            old_text[line_start..spans[i].0].encode_utf16().count() as u64
-        }),
-        old_cut_line: line_of(old_text, spans[j].0),
         shift,
     })
 }
@@ -596,84 +578,10 @@ pub(crate) fn memorized(
     })
 }
 
-/// Where a reference of the kept version goes in the new one: kept before the edited commands'
-/// lines, dropped in them (the reporter has the new edited commands' own), moved by `shift` lines
-/// after them.
-#[derive(Clone, Copy)]
-struct RefMove {
-    /// Where the edited commands start (line, UTF-16 character), and the line where the later
-    /// commands started (they start lines of their own).
-    edited: (u64, u64),
-    old_cut_line: u64,
-    shift: i64,
-}
-
-impl RefMove {
-    /// Whether a reference starting at (`line`, `character`) is kept as it is (`Some(false)`),
-    /// moved (`Some(true)`), or was in the edited commands (`None`).
-    fn moves(&self, line: u64, character: u64) -> Option<bool> {
-        if (line, character) < self.edited {
-            Some(false)
-        } else if line >= self.old_cut_line {
-            Some(true)
-        } else {
-            None
-        }
-    }
-
-    fn nat(&self, n: &Nat, moved: bool) -> Nat {
-        if moved {
-            let l = n.to_u64().unwrap_or(0);
-            Nat::from_u64((l as i64 + self.shift).max(0) as u64)
-        } else {
-            n.clone()
-        }
-    }
-
-    fn location(
-        &self,
-        l: &lean_types::lean::data::lsp::internal::Location,
-    ) -> Option<lean_types::lean::data::lsp::internal::Location> {
-        use lean_types::lean::data::lsp::internal::{Location, LocationApi as _};
-        let moved = self.moves(
-            l.start_pos_line().to_u64().unwrap_or(0),
-            l.start_pos_character().to_u64().unwrap_or(0),
-        )?;
-        Some(Location::mk(
-            self.nat(l.start_pos_line(), moved),
-            l.start_pos_character().clone(),
-            self.nat(l.end_pos_line(), moved),
-            l.end_pos_character().clone(),
-            l.parent_decl().clone(),
-        ))
-    }
-
-    fn decl(
-        &self,
-        d: &lean_types::lean::data::lsp::internal::DeclInfo,
-    ) -> Option<lean_types::lean::data::lsp::internal::DeclInfo> {
-        use lean_types::lean::data::lsp::internal::{DeclInfo, DeclInfoApi as _};
-        let moved = self.moves(
-            d.range_start_pos_line().to_u64().unwrap_or(0),
-            d.range_start_pos_character().to_u64().unwrap_or(0),
-        )?;
-        Some(DeclInfo::mk(
-            self.nat(d.range_start_pos_line(), moved),
-            d.range_start_pos_character().clone(),
-            self.nat(d.range_end_pos_line(), moved),
-            d.range_end_pos_character().clone(),
-            self.nat(d.selection_range_start_pos_line(), moved),
-            d.selection_range_start_pos_character().clone(),
-            self.nat(d.selection_range_end_pos_line(), moved),
-            d.selection_range_end_pos_character().clone(),
-        ))
-    }
-}
-
 /// spec 031 FR99: the new version's references for the watchdog, which bends go-to answers with
-/// them, sent with the fast report: the kept version's moved ([`RefMove`]) and the edited
+/// them, sent with the fast report: the kept version's moved, those in the edited commands left out, and the edited
 /// commands' own (`edited`, as the reporter reported them), under `version`.
-fn moved_refs(kept: &IleanInfo, edited: &IleanInfo, m: RefMove, version: &Nat) -> IleanInfo {
+fn moved_refs(kept: &IleanInfo, edited: &IleanInfo, shift: Shift, version: &Nat) -> IleanInfo {
     use lean_types::lean::data::lsp::internal::{
         LeanIleanInfoParamsApi as _, RefInfo, RefInfoApi as _,
     };
@@ -683,8 +591,12 @@ fn moved_refs(kept: &IleanInfo, edited: &IleanInfo, m: RefMove, version: &Nat) -
     let mut refs = kept.references().foldl(
         lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
         |acc: lean_types::lean_std::data::tree_map::basic::TreeMap<_, RefInfo>, k, v: &RefInfo| {
-            let definition = v.definition_q().get().and_then(|d| m.location(d));
-            let usages: Vec<_> = v.usages().iter().filter_map(|u| m.location(u)).collect();
+            let definition = v.definition_q().get().and_then(|d| shift.location(d));
+            let usages: Vec<_> = v
+                .usages()
+                .iter()
+                .filter_map(|u| shift.location(u))
+                .collect();
             if definition.is_none() && usages.is_empty() {
                 return acc;
             }
@@ -708,8 +620,8 @@ fn moved_refs(kept: &IleanInfo, edited: &IleanInfo, m: RefMove, version: &Nat) -
     }
     let mut decls = kept.decls().foldl(
         lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
-        |acc: lean_types::lean_std::data::tree_map::basic::TreeMap<LString, _>, k, d| match m
-            .decl(d)
+        |acc: lean_types::lean_std::data::tree_map::basic::TreeMap<LString, _>, k, d| match shift
+            .decl_info(d)
         {
             Some(d) => acc.insert(cmp_str, k.clone(), d),
             None => acc,
@@ -725,45 +637,33 @@ fn moved_refs(kept: &IleanInfo, edited: &IleanInfo, m: RefMove, version: &Nat) -
     IleanInfo::mk(version.clone(), refs, decls)
 }
 
-fn moved_position(p: &Position, from_line: u64, by: i64) -> Result<Position, String> {
-    let line = p.line().to_u64().unwrap_or(0);
-    if line < from_line {
-        return Err("a later diagnostic points before the later commands".into());
-    }
-    let moved = (line as i64 + by).max(0) as u64;
-    Ok(p.clone().with_line(Nat::from_u64(moved)))
-}
-
-fn moved_range(r: &Range, from_line: u64, by: i64) -> Result<Range, String> {
-    Ok(r.clone()
-        .with_start(moved_position(r.start(), from_line, by)?)
-        .with_end(moved_position(r.end(), from_line, by)?))
-}
-
-/// The diagnostics of `t` and the nodes under it (the later commands, in reporting order),
-/// moved by `by` lines; those of a node the reporter did not memorize, or pointing before line
-/// `from_line`, decline.
+/// The diagnostics of the later command `t`, the nodes under it included, in reporting order, moved as `said` says;
+/// those of a node the reporter did not memorize decline, and one outside the command's own lines, above the edit too:
+/// a later command's diagnostics are told from the others' by their lines ([`Reporting::poll`]).
 fn moved_diagnostics(
     t: &SnapshotTree,
-    from_line: u64,
-    by: i64,
+    said: Said,
     out: &mut Vec<InteractiveDiagnostic>,
 ) -> Result<(), String> {
     use lean_types::lean::language::basic::{DiagnosticsApi, SnapshotApi};
     let diagnostics = t.element().diagnostics();
     if crate::data::vocab::message::has_unreported(diagnostics.msg_log()) {
         let diags = memorized(diagnostics).ok_or("a later command's diagnostics are not known")?;
+        let moved = |r: &Range| {
+            let why = "a later diagnostic is outside its command's own lines";
+            said.own_range(r).ok_or(why)
+        };
         for d in diags.iter() {
-            let range = moved_range(d.range(), from_line, by)?;
+            let range = moved(d.range())?;
             let full = match d.full_range_q().get() {
-                Some(r) => LOption::some(moved_range(r, from_line, by)?),
+                Some(r) => LOption::some(moved(r)?),
                 None => LOption::none(),
             };
             out.push(d.clone().with_range(range).with_full_range_q(full));
         }
     }
     for c in t.children().iter() {
-        moved_diagnostics(c.task().get(), from_line, by, out)?;
+        moved_diagnostics(c.task().get(), said, out)?;
     }
     Ok(())
 }
@@ -813,7 +713,7 @@ fn json_set(meta: &DocumentMeta, diags: &[DiagnosticWith<LString>]) -> Vec<Strin
             .clone();
     let j = lean_types::lean::data::json::basic::Json::from_obj(
         lean_obj::closure::Closure::from_obj(to_json.into_obj())
-            .apply1(n.param().clone().into_obj()),
+            .into_apply1(n.param().clone().into_obj()),
     );
     let s = crate::data::data::json::compress(j);
     let v: serde_json::Value = serde_json::from_str(s.as_str()).unwrap_or_default();
@@ -883,7 +783,7 @@ impl Reporting {
         if self.outcome.is_none() {
             self.outcome = self.pending.take();
         }
-        let (later, cut, cut_line, edited_from, mv) = match &self.outcome {
+        let (later, cut, cut_line, edited_from, shift) = match &self.outcome {
             None => return false,
             Some(Outcome::Declined(why)) => {
                 log(doc, &format!("declined: {why}"));
@@ -895,20 +795,8 @@ impl Reporting {
                 cut,
                 cut_line,
                 edited_from,
-                edited_at,
-                old_cut_line,
                 shift,
-            }) => (
-                later,
-                *cut,
-                *cut_line,
-                *edited_from,
-                RefMove {
-                    edited: *edited_at,
-                    old_cut_line: *old_cut_line,
-                    shift: *shift,
-                },
-            ),
+            }) => (later, *cut, *cut_line, *edited_from, *shift),
         };
         if pending_starts.iter().any(|s| s.is_none_or(|s| s < cut)) {
             return false;
@@ -964,7 +852,7 @@ impl Reporting {
                     doc.meta().clone(),
                     &LArray::from_vec(edited),
                 );
-                let refs = moved_refs(kept.get(), edited.param(), mv, doc.meta().version());
+                let refs = moved_refs(kept.get(), edited.param(), shift, doc.meta().version());
                 let n = lean_types::lean::data::json_rpc::Notification::mk(
                     LString::new("$/lean/ileanInfoUpdate"),
                     refs,

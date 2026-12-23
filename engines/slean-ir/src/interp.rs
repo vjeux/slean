@@ -18,6 +18,7 @@
 
 use slean_base::session_cache::Fresh as _;
 use slean_base::sync::{Arc, OnceLock, RwLock};
+use slean_base::toolchain::Toolchain;
 use std::cell::{Cell, RefCell, UnsafeCell};
 use std::ffi::c_void;
 use std::mem::ManuallyDrop;
@@ -516,7 +517,7 @@ const RELEASE_IR_INTERPRETER_CPP: &str =
 /// Whether hot interpreted code is compiled to native code: unless `SLEAN_JIT=0` (spec 015
 /// FR3); heartbeats then differ from Lean's interpreter (fewer, FR2).
 pub fn jit_enabled() -> bool {
-    *JIT.get_or_init(|| jit_enabled_by(std::env::var_os("SLEAN_JIT").as_deref()))
+    *JIT.get_or_init(|| jit_enabled_by(slean_base::env::SLEAN_JIT.get().as_deref()))
 }
 
 static JIT: OnceLock<bool> = OnceLock::new();
@@ -524,20 +525,6 @@ static JIT: OnceLock<bool> = OnceLock::new();
 /// spec 015 FR3: the JIT switch for a value of `SLEAN_JIT`: off only when it is `0`.
 fn jit_enabled_by(v: Option<&std::ffi::OsStr>) -> bool {
     !v.is_some_and(|v| v == "0")
-}
-
-#[cfg(test)]
-mod stack_tests {
-    /// spec 035 FR7: the interpreter's deep-recursion threshold comes from the thread's real stack
-    /// on Linux and on Darwin (no `pthread_getattr_np` there): its low end is below this frame,
-    /// and within the largest stack a slean thread gets.
-    #[test]
-    fn the_stack_low_end_is_below_this_frame() {
-        let lo = super::stack_low().expect("pthreads tell the stack");
-        let sp = super::approx_sp();
-        assert!(lo < sp, "{lo:#x} < {sp:#x}");
-        assert!(sp - lo < 1 << 30, "{lo:#x} within 1 GiB of {sp:#x}");
-    }
 }
 
 #[cfg(test)]
@@ -1970,7 +1957,6 @@ impl Drop for Waits<'_> {
 
 thread_local! {
     static CURRENT: Cell<*const Interp> = const { Cell::new(std::ptr::null()) };
-    static STACK_THRESHOLD: Cell<usize> = const { Cell::new(0) };
     /// Whether [`drop_cached`] is registered as this thread's finalizer.
     static CACHED_FINALIZER: Cell<bool> = const { Cell::new(false) };
 }
@@ -2144,84 +2130,6 @@ fn fresh<R>(env: Arc<dyn Env>, decl: Option<FnId>, run: impl FnOnce(Arc<dyn Env>
         out = Some(run(env));
     });
     out.expect("time_interpretation runs its function")
-}
-
-fn approx_sp() -> usize {
-    let x = 0u8;
-    std::hint::black_box(&x) as *const u8 as usize
-}
-
-#[cfg(not(target_vendor = "apple"))]
-#[cfg(unix)]
-#[repr(C)]
-struct PthreadAttr([u64; 8]);
-
-#[cfg(unix)]
-unsafe extern "C" {
-    fn pthread_self() -> usize;
-}
-
-#[cfg(all(unix, not(target_vendor = "apple")))]
-unsafe extern "C" {
-    fn pthread_getattr_np(thread: usize, attr: *mut PthreadAttr) -> i32;
-    fn pthread_attr_getstack(
-        attr: *const PthreadAttr,
-        addr: *mut *mut c_void,
-        size: *mut usize,
-    ) -> i32;
-    fn pthread_attr_destroy(attr: *mut PthreadAttr) -> i32;
-}
-
-// Darwin has no `pthread_getattr_np`: its pthreads give the stack's top and size (spec 035 FR7).
-#[cfg(target_vendor = "apple")]
-unsafe extern "C" {
-    fn pthread_get_stackaddr_np(thread: usize) -> *mut c_void;
-    fn pthread_get_stacksize_np(thread: usize) -> usize;
-}
-
-/// The current thread's lowest stack address: glibc's attributes on Linux, Darwin's pthreads on
-/// macOS, `GetCurrentThreadStackLimits` on Windows (spec 035 FR11).
-fn stack_low() -> Option<usize> {
-    // SAFETY: thread stack-bounds query on the current thread; out-parameters are initialized by
-    // the OS call before being read.
-    unsafe {
-        #[cfg(all(unix, not(target_vendor = "apple")))]
-        {
-            let mut attr = PthreadAttr([0; 8]);
-            let mut addr: *mut c_void = std::ptr::null_mut();
-            let mut size = 0usize;
-            if pthread_getattr_np(pthread_self(), &mut attr) != 0 {
-                return None;
-            }
-            pthread_attr_getstack(&attr, &mut addr, &mut size);
-            pthread_attr_destroy(&mut attr);
-            Some(addr as usize)
-        }
-        #[cfg(target_vendor = "apple")]
-        {
-            let t = pthread_self();
-            (pthread_get_stackaddr_np(t) as usize).checked_sub(pthread_get_stacksize_np(t))
-        }
-        #[cfg(windows)]
-        {
-            let mut low: usize = 0;
-            let mut high: usize = 0;
-            windows_sys::Win32::System::Threading::GetCurrentThreadStackLimits(&mut low, &mut high);
-            (low != 0).then_some(low)
-        }
-    }
-}
-
-/// The lowest stack address this thread may reach before reporting deep recursion: the stack's
-/// low end plus Lean's `LEAN_STACK_BUFFER_SPACE` (128 KiB).
-fn stack_threshold() -> usize {
-    STACK_THRESHOLD.with(|t| {
-        if t.get() == 0 {
-            let lo = stack_low().unwrap_or_else(|| approx_sp() - (8 << 20));
-            t.set(lo + 128 * 1024);
-        }
-        t.get()
-    })
 }
 
 /// `box_t`: boxes a slot value of type `t`.
@@ -2574,7 +2482,7 @@ impl Interp {
         if let Some(check) = Self::memory_check(code) {
             check();
         }
-        if approx_sp() < stack_threshold() {
+        if slean_base::stack::left() == 0 {
             let mut msg = format!(
                 "deep recursion was detected at 'interpreter' (potential solution: increase elaboration stack size using the `lean --tstack` flag). This flag can be set in the `weakLeanArgs` field of the Lake configuration. Further details are available in the Lean reference manual at {MANUAL_ROOT}find/?domain=Verso.Genre.Manual.section&name=lake-config-toml\n"
             );
@@ -3656,7 +3564,7 @@ pub fn eval_constant_for_init(module: &str, decl: &str) -> Result<usize, String>
         None => {
             let env = crate::fileenv::FileEnv::open_modules(
                 &[Name::from_dotted(module)],
-                &[init_lib_dir()?],
+                &[Toolchain::loaded()?.lib_dir()],
             )?;
             let mods = env
                 .module_order
@@ -3673,12 +3581,6 @@ pub fn eval_constant_for_init(module: &str, decl: &str) -> Result<usize, String>
     let f = intern(&Name::parse_escaped(decl));
     let v = interp.catch(|| interp.eval_body(f))?;
     Ok(v as usize)
-}
-
-/// The running toolchain's `lib/lean` ([`abi::toolchain_dir`]), holding Lean's core as `.olean` files
-/// or as a package pack (a release, spec 035 FR8: no `.olean` in it).
-fn init_lib_dir() -> Result<std::path::PathBuf, String> {
-    Ok(abi::toolchain_dir()?.join("lib").join("lean"))
 }
 
 /// Gives the (owned) object `o` to the bound session, whose threads share it and which releases it
@@ -4347,8 +4249,10 @@ mod session_stub_tests {
     #[test]
     fn a_stub_closure_made_in_a_session_holds_no_environment() {
         let _turn = alone();
-        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
-            .expect("the toolchain's runtime");
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("the toolchain's runtime");
         abi::set_session_hooks(abi::SessionHooks {
             id: session,
             hold,
@@ -4455,8 +4359,10 @@ mod session_stub_tests {
             }
         }
         let _turn = alone();
-        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
-            .expect("the toolchain's runtime");
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("the toolchain's runtime");
         let asked = || ASKED.with(|n| n.replace(0));
         // SAFETY: two fresh objects standing for an environment and its options, and stub closures of an
         // interpreter over them, each applied to an owned argument.
@@ -4492,8 +4398,10 @@ mod session_stub_tests {
     #[test]
     fn a_closure_returns_its_error_to_whoever_applies_it() {
         let _turn = alone();
-        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
-            .expect("the toolchain's runtime");
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("the toolchain's runtime");
         abi::set_session_hooks(abi::SessionHooks {
             id: session,
             hold,
@@ -4556,8 +4464,10 @@ mod session_stub_tests {
     #[test]
     fn a_stub_closure_whose_session_ended_runs_where_its_declaration_is() {
         let _turn = alone();
-        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
-            .expect("the toolchain's runtime");
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("the toolchain's runtime");
         abi::set_session_hooks(abi::SessionHooks {
             id: session,
             hold,
@@ -4610,8 +4520,10 @@ mod session_stub_tests {
     #[test]
     fn a_stub_closure_holding_a_declaration_object_runs_after_its_session() {
         let _turn = alone();
-        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
-            .expect("the toolchain's runtime");
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("the toolchain's runtime");
         abi::set_session_hooks(abi::SessionHooks {
             id: session,
             hold,
@@ -4727,8 +4639,10 @@ mod native_lookup_tests {
     /// leaked: alloc-proof's bug IR-3).
     #[test]
     fn a_failed_stub_call_releases_the_arguments_past_its_arity() {
-        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
-            .expect("the toolchain's runtime");
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("the toolchain's runtime");
         let i = Interp::new(Arc::new(Asked(Mutex::new(Vec::new()))));
         let f = intern(&Name::from_dotted("ir3FailedApply.unary"));
         let (code, _) = i.slot(f).unwrap();

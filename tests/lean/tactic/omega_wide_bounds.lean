@@ -1,5 +1,5 @@
-/-! spec 001 FR2: omega's elimination run natively over integers past `i64` (a `UInt64` bound,
-`2^64`), and by the port past `i128`, gives Lean's proofs and messages. -/
+/-! spec 001 FR2: omega's elimination over integers past 2^63 (a `UInt64` bound, `2^64`) and past 2^127 gives Lean's
+proofs and messages. -/
 
 example (x y : Int) (h1 : 0 ≤ x ∧ x < 18446744073709551616) (h2 : y = x + 1) (h3 : y ≤ 0) :
     False := by
@@ -17,7 +17,7 @@ example (a b c d e : Int) (h1 : a ≥ 18446744073709551615) (h2 : b ≥ a + 1844
 example (x y : Nat) (h1 : x < 2^64) (h2 : y < 2^64) (h3 : x + y ≥ 2^65) : False := by
   omega
 
--- Past `i128`: the port's run.
+-- Past 2^127.
 example (x : Int) (h1 : x ≥ 2^130) (h2 : x ≤ 2^130 - 1) : False := by
   omega
 

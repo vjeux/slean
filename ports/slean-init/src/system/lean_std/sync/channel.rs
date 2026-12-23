@@ -175,7 +175,7 @@ fn bind_task(
     prio: Nat,
     sync: bool,
     caps: Vec<Obj>,
-    f: impl Fn(&[Obj], Obj) -> Obj + Send + Sync + 'static,
+    f: impl Fn(&mut [Obj], Obj) -> Obj + Send + Sync + 'static,
 ) -> Obj {
     // a `BaseIO` closure: the value, then the world
     let f = Closure::from_fn_with(caps, 2, move |caps, mut a| {
@@ -454,7 +454,7 @@ fn bounded_send(ch: Obj, m: Obj, v: Obj) -> Obj {
             caps,
             |c, res| {
                 if option(&res).is_some_and(|b| bool_of(&b)) {
-                    bounded_send(c[0].clone(), c[1].clone(), c[2].clone())
+                    bounded_send(c[0].take(), c[1].take(), c[2].take())
                 } else {
                     task_pure(error(closed_error()))
                 }
@@ -552,7 +552,7 @@ fn bounded_recv(ch: Obj, m: Obj) -> Obj {
             caps,
             |c, res| {
                 if option(&res).is_some_and(|b| bool_of(&b)) {
-                    bounded_recv(c[0].clone(), c[1].clone())
+                    bounded_recv(c[0].take(), c[1].take())
                 } else {
                     task_pure(none())
                 }
@@ -643,11 +643,11 @@ fn for_async_step(inst: Obj, f: Obj, ch: Obj, prio: Nat, p: Obj) {
     let _ = bind_task(t.into_obj(), prio, false, caps, |c, v| {
         let _ = Closure::cast_ref(&c[1]).apply2(v, Obj::boxed(0));
         for_async_step(
-            c[0].clone(),
-            c[1].clone(),
-            c[2].clone(),
-            Nat::cast_ref(&c[3]).clone(),
-            c[4].clone(),
+            c[0].take(),
+            c[1].take(),
+            c[2].take(),
+            Nat::from_obj(c[3].take()),
+            c[4].take(),
         );
         task_pure(Obj::boxed(0))
     });
@@ -671,7 +671,7 @@ pub fn inst_to_string_error_lam_0(e: u8) -> Obj {
 /// run: `x`'s value, or its error as `IO.userError` of its message.
 #[lean_obj::lean_export("Std.CloseableChannel.instMonadLiftEIOErrorIO._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_lift_eioerror_io_lam_0(x: Obj) -> Obj {
-    let r = lean_obj::closure::decode_est_out(Closure::cast_ref(&x).apply1(Obj::boxed(0)));
+    let r = lean_obj::closure::decode_est_out(Closure::from_obj(x).into_apply1(Obj::boxed(0)));
     lean_obj::closure::est_out(r.map_err(|e| {
         let index = e.unbox().expect("a CloseableChannel.Error") as u8;
         let msg = lean_obj::LString::from_obj(inst_to_string_error_lam_0(index));

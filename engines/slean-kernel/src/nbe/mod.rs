@@ -169,8 +169,6 @@ pub(crate) struct Stats {
     /// Evaluations and misses by term kind (`ExprKind` order).
     pub evals_by_kind: [u64; 16],
     pub misses_by_kind: [u64; 16],
-    /// `Nat` operations computed on big numbers, by operation (`nat_op` order).
-    pub nat_big_ops: [u64; 14],
     pub frames: u64,
     pub trim_builds: u64,
     pub trim_pushes: u64,
@@ -211,9 +209,6 @@ impl Stats {
             *a += b;
         }
         for (a, b) in self.misses_by_kind.iter_mut().zip(&o.misses_by_kind) {
-            *a += b;
-        }
-        for (a, b) in self.nat_big_ops.iter_mut().zip(&o.nat_big_ops) {
             *a += b;
         }
         self.frames += o.frames;
@@ -543,7 +538,7 @@ pub(crate) struct Vk<
     spine: Vec<V>,
     /// The big natural numbers of the session's values (`Tag::NatBig`: `a` indexes them),
     /// hash-consed by value.
-    big_nats: Vec<num_bigint::BigUint>,
+    big_nats: Vec<Natural>,
     /// The bytes of `big_nats`' digits (spec 014 FR28: a CFSG check's workers held 40 GiB of them,
     /// against 24 GiB of values, gruszka-verify).
     big_bytes: usize,
@@ -2090,20 +2085,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.intern(Node::new(Tag::Nat, false, v as u32, (v >> 32) as u32, 0, 0))
     }
 
-    fn mk_nat(&mut self, v: &num_bigint::BigUint) -> V {
-        let mut digits = v.iter_u64_digits();
-        if digits.len() <= 1 {
-            return self.mk_nat_small(digits.next().unwrap_or(0));
-        }
-        let id = self.intern_big(v, |v| v.clone());
-        self.intern(Node::new(Tag::NatBig, false, id, 0, 0, 0))
-    }
-
-    /// [`Vk::mk_nat`] of an owned number (no copy of a big one).
-    fn mk_nat_owned(&mut self, v: num_bigint::BigUint) -> V {
-        let mut digits = v.iter_u64_digits();
-        if digits.len() <= 1 {
-            return self.mk_nat_small(digits.next().unwrap_or(0));
+    fn mk_nat(&mut self, v: Natural) -> V {
+        if let Some(v) = v.to_u64() {
+            return self.mk_nat_small(v);
         }
         let h = Self::big_hash(&v);
         let id = match self.find_big(&v, h) {
@@ -2114,10 +2098,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// The hash of a big number's digits.
-    fn big_hash(v: &num_bigint::BigUint) -> u64 {
+    fn big_hash(v: &Natural) -> u64 {
         const K: u64 = 0xf135_7aea_2e62_a9c5;
         let mut x = 0x2545_f491_4f6c_dd1du64;
-        for d in v.iter_u64_digits() {
+        for d in v.limbs() {
             x = (x.rotate_left(26) ^ d).wrapping_mul(K);
         }
         x
@@ -2126,7 +2110,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The index of `v` (of hash `h`, [`Vk::big_hash`]) in the session's big numbers, if it is
     /// there.
     #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
-    fn find_big(&self, v: &num_bigint::BigUint, h: u64) -> Option<u32> {
+    fn find_big(&self, v: &Natural, h: u64) -> Option<u32> {
         let nats = &self.big_nats;
         self.big_index.find(h, |&i| nats[i as usize] == *v).copied()
     }
@@ -2135,9 +2119,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// so neither this nor the index's growth hashes a number of thousands of digits again
     /// (5 G instructions of the arena's perf/gf3-matrix-product, 609,961-bit numbers).
     #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
-    fn push_big(&mut self, v: num_bigint::BigUint, h: u64) -> u32 {
+    fn push_big(&mut self, v: Natural, h: u64) -> u32 {
         let i = self.number_of(self.big_nats.len());
-        self.big_bytes += (v.bits() as usize).div_ceil(8) + 16;
+        self.big_bytes += v.bits().div_ceil(8) + 16;
         self.big_nats.push(v);
         self.big_hashes.push(h);
         let hashes = &self.big_hashes;
@@ -2145,26 +2129,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         i
     }
 
-    /// The index of `v` in the session's big numbers, added (made by `make`) if new.
-    fn intern_big(
-        &mut self,
-        v: &num_bigint::BigUint,
-        make: impl FnOnce(&num_bigint::BigUint) -> num_bigint::BigUint,
-    ) -> u32 {
-        let h = Self::big_hash(v);
-        match self.find_big(v, h) {
-            Some(i) => i,
-            None => {
-                let owned = make(v);
-                self.push_big(owned, h)
-            }
-        }
-    }
-
     /// The value of a `Tag::NatBig` value.
     #[inline]
     #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
-    fn big(&self, i: u32) -> &num_bigint::BigUint {
+    fn big(&self, i: u32) -> &Natural {
         &self.big_nats[i as usize]
     }
 
@@ -3840,9 +3808,9 @@ mod buffers_tests {
         // Big numbers, free variables, and sets of variables.
         let (mut w, _) = worker(&|w| w.vals.len() + 5);
         for i in 0..w.most {
-            assert_eq!(w.push_big(num_bigint::BigUint::from(i), u64::from(i)), i);
+            assert_eq!(w.push_big(Natural::from(i), u64::from(i)), i);
         }
-        assert!(ends(|| w.push_big(num_bigint::BigUint::from(1u8), 1)));
+        assert!(ends(|| w.push_big(Natural::ONE, 1)));
         w.lctx.fill(w.most);
         assert!(ends(|| w.open_local(V::NONE, V::NONE)));
         w.wide_sets.resize(w.most as usize, Box::new([]));
@@ -3904,8 +3872,8 @@ mod buffers_tests {
         let mut w: Vk<'_> = Vk::new(&store, &env);
         let before = w.held_bytes()[0];
         // A number of 8 Mbit: 1 MiB of digits.
-        let big = num_bigint::BigUint::from(1u8) << (8u32 << 20);
-        w.mk_nat(&big);
+        let big = &Natural::ONE << (8 << 20);
+        w.mk_nat(big);
         assert!(
             w.held_bytes()[0] >= before + (1 << 20),
             "its digits are counted"

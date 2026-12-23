@@ -501,12 +501,12 @@ fn exfalso_if_not_prop(m: &mut GrindMH<'_>, goal: GoalT) -> Res<GoalT> {
 
 fn call_k(
     m: &mut GrindMH<'_>,
-    k: &lean_obj::Obj,
+    k: lean_obj::Obj,
     goal: GoalT,
 ) -> Res<lean_types::lean::meta::tactic::grind::types::ActionResult> {
     use lean_obj::closure::Closure;
-    let r = Closure::cast_ref(k)
-        .call(m, vec![goal.into_obj()])
+    let r = Closure::from_obj(k)
+        .into_call(m, vec![goal.into_obj()])
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     Ok(lean_types::lean::meta::tactic::grind::types::ActionResult::from_obj(r))
 }
@@ -544,7 +544,7 @@ fn apply_cases_q(
         let mut seq_new = Vec::new();
         let mut stuck_new = Vec::new();
         for sub in subgoals {
-            let r = call_k(m, kp, sub)?;
+            let r = call_k(m, kp.clone(), sub)?;
             match r.view() {
                 ActionResultView::Stuck { gs } => stuck_new.extend(gs.iter().cloned()),
                 ActionResultView::Closed { seq } => seq_new.extend(seq.iter().cloned()),
@@ -578,7 +578,7 @@ pub fn action_intro(
     let target =
         crate::meta::tactic_util::exports::get_type(grind_meta(m), goal.mvar_id().clone())?;
     if crate::data::vocab::expr2::is_false(target) {
-        return call_k(m, kna, goal);
+        return call_k(m, kna.clone(), goal);
     }
     let r = intro_next(m, goal, generation)?;
     match r.view() {
@@ -589,17 +589,17 @@ pub fn action_intro(
                     .get()
             {
                 let id = id.clone();
-                call_k(m, kp, goal.with_mvar_id(id))
+                call_k(m, kp.clone(), goal.with_mvar_id(id))
             } else {
-                call_k(m, kp, goal)
+                call_k(m, kp.clone(), goal)
             }
         }
-        V::NewDepHyp { goal } => call_k(m, kp, goal.clone()),
+        V::NewDepHyp { goal } => call_k(m, kp.clone(), goal.clone()),
         V::NewLocal { fvar_id, goal } => {
             let (fvar_id, goal) = (fvar_id.clone(), goal.clone());
             match apply_cases_q(m, goal.clone(), &fvar_id, kp)? {
                 Some(r) => Ok(r),
-                None => call_k(m, kp, goal),
+                None => call_k(m, kp.clone(), goal),
             }
         }
         V::NewHyp { fvar_id, goal } => {
@@ -612,7 +612,7 @@ pub fn action_intro(
             .get()
             {
                 let id = id.clone();
-                return call_k(m, kp, goal.with_mvar_id(id));
+                return call_k(m, kp.clone(), goal.with_mvar_id(id));
             }
             if let Some(r) = apply_cases_q(m, goal.clone(), &fvar_id, kp)? {
                 return Ok(r);
@@ -620,7 +620,7 @@ pub fn action_intro(
             let ((), goal) = crate::grind::action::goal_m_run(m, goal, |g| {
                 crate::grind::core::add_hypothesis(g, fvar_id.clone(), generation.clone())
             })?;
-            call_k(m, kp, goal)
+            call_k(m, kp.clone(), goal)
         }
         _ => unreachable!(),
     }
@@ -670,7 +670,7 @@ fn assert_at(
             let proof2 = apps(c, [prop.clone(), r.expr().clone(), h, proof.clone()]);
             crate::grind::core::add(g, r.expr().clone(), proof2, generation.clone())
         })?;
-        call_k(m, kp, goal)
+        call_k(m, kp.clone(), goal)
     })
 }
 
@@ -708,7 +708,7 @@ pub fn assert_next(
         return Ok(ActionResult::closed(lean_types::List::nil()));
     }
     let Some((fact, rest)) = dequeue(goal.to_goal_state().new_raw_facts()) else {
-        return call_k(m, kna, goal);
+        return call_k(m, kna.clone(), goal);
     };
     // The state taken out of the goal first, so the update is in place when the goal is exclusive.
     let gs = goal.to_goal_state().clone();

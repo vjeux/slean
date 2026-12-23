@@ -347,11 +347,11 @@ fn var_to_expr_bang(s: &VarState, var: &Nat) -> Expr {
 /// in the order of their indices; `none` when every count is zero.
 pub fn coefficients_map_to_expr(coeff: &CoefficientsMap, op: &Op, s: &VarState) -> Option<Expr> {
     // A sorted array of the indices gives the canonical order: O(|coeff| log |coeff|).
-    let coeff_arr: Vec<(Nat, Nat)> = coeff.fold(Vec::new(), |mut v, idx, cnt| {
+    let mut coeff_arr: Vec<(Nat, Nat)> = coeff.fold(Vec::new(), |mut v, idx, cnt| {
         v.push((idx.clone(), cnt.clone()));
         v
     });
-    let coeff_arr = crate::tactic::calls::lean_qsort(coeff_arr, |a, b| a.0 < b.0);
+    slean_base::sort::qsort(&mut coeff_arr, |a, b| a.0 < b.0);
     let mut acc: Option<Expr> = None;
     for (var, cnt) in &coeff_arr {
         let expr = var_to_expr_bang(s, var);

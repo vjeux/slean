@@ -17,13 +17,9 @@ fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
 }
 
-fn exe_extension() -> &'static str {
-    if cfg!(windows) { "exe" } else { "" }
-}
-
 fn file_name_str(exe: &Obj) -> String {
     let name = LString::cast_ref(field(field(exe, 2), 3));
-    add_extension(name.as_str(), exe_extension())
+    add_extension(name.as_str(), std::env::consts::EXE_EXTENSION)
 }
 
 /// `Lake.LeanExe.fileName`: the executable's name with the platform's extension.

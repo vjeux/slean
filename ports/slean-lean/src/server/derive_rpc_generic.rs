@@ -46,7 +46,7 @@ fn dict_encode(inst: &Obj, a: Obj, st: Obj) -> (Json, Obj) {
         .expect("an RpcEncodable instance")
         .field(0)
         .clone();
-    let r = Closure::from_obj(enc).apply2(a, st);
+    let r = Closure::from_obj(enc).into_apply2(a, st);
     let c = r.ctor().expect("a StateM result pair");
     (Json::from_obj(c.field(0).clone()), c.field(1).clone())
 }
@@ -58,7 +58,7 @@ fn dict_decode(inst: &Obj, j: Json, st: &Obj) -> R<Obj> {
         .expect("an RpcEncodable instance")
         .field(1)
         .clone();
-    let r = Closure::from_obj(dec).apply2(j.into_obj(), st.clone());
+    let r = Closure::from_obj(dec).into_apply2(j.into_obj(), st.clone());
     let c = r.ctor().expect("an Except");
     let v = c.field(0).clone();
     if c.tag() == 0 {

@@ -87,7 +87,7 @@ pub(super) fn forget_thrown() {
 pub(super) fn throw(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     what: slean_meta_arena::simp::SimpThrow,
-) -> Box<slean_kernel::KernelError> {
+) -> Box<slean_meta_arena::Stop> {
     use lean_types::lean::core_m::ContextApi as _;
     use slean_meta_arena::simp::SimpThrow as T;
     let r = match &seed(chk).reentry {
@@ -182,7 +182,7 @@ pub(super) fn realize(
 /// Unwinds the engine for `ex`, which code of Lean's threw: it is kept for the run's caller to throw
 /// ([`THROWN`]). A runtime exception (`maxRecDepth`, `maxHeartbeats`) and an interrupt pass the
 /// engine's own `catch` points, as they pass Lean's.
-fn unwind<T>(ex: lean_types::lean::exception::Exception) -> slean_kernel::R<T> {
+fn unwind<T>(ex: lean_types::lean::exception::Exception) -> slean_meta_arena::R<T> {
     use lean_obj::except::LeanException as _;
     let passes = ex.is_runtime() || crate::env::exception::is_interrupt(&ex);
     THROWN.with(|t| *t.borrow_mut() = Some(ex));
@@ -310,7 +310,7 @@ fn after_lean(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry
 pub(super) fn realize_here(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     r: &Realize,
-) -> slean_kernel::R<()> {
+) -> slean_meta_arena::R<()> {
     let Some(re) = seed(chk).reentry.clone() else {
         return slean_meta_arena::decline("simp: a constant to realize outside a call");
     };
@@ -318,6 +318,34 @@ pub(super) fn realize_here(
     journal.commit();
     after_lean(chk, &re);
     out.or_else(unwind)
+}
+
+/// `withoutExporting f` where the engine is: Lean's environment is switched, for the code of Lean's that `f` calls, and
+/// the engine goes on in it.
+pub(super) fn without_exporting<'m, T>(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'m>>,
+    f: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx<'m>>) -> T,
+) -> T {
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    let re = seed(chk).reentry.clone();
+    let Some(re) = re.filter(|_| chk.ctx.env.is_exporting()) else {
+        return f(chk);
+    };
+    let switch = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'m>>, exporting| {
+        let (journal, _) = in_lean(chk, &re, &re.meta_ctx, &re.simp_ctx, |sm| {
+            use crate::simp::runtime::SimpOps as _;
+            crate::meta::imports::meta_modify_env(sm.meta_m(), |env| {
+                crate::env::environment::set_exporting(env, exporting)
+            });
+            Ok(())
+        });
+        journal.commit();
+        after_lean(chk, &re);
+    };
+    switch(chk, false);
+    let r = f(chk);
+    switch(chk, true);
+    r
 }
 
 /// The environment Lean's code the run called left: the engine's from here on, where its loader finds
@@ -331,9 +359,9 @@ fn take_env(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) 
     if !env.as_obj().ptr_eq(chk.ctx.env.as_obj()) {
         let quiet = crate::env::environment::set_recording_deps(env.clone(), false);
         chk.ctx.lookup.replace(quiet);
-        let other = super::super::enter_env(chk, env.clone());
-        if let Some(s) = chk.ctx.synth_seed.as_mut() {
-            s.set_env(env, other);
+        let other = super::super::enter_env(chk, env);
+        if let Some(s) = chk.ctx.synth_seed.as_mut().filter(|_| other) {
+            s.leave_env();
         }
     }
 }
@@ -495,7 +523,7 @@ pub(super) fn simproc(
     proc: slean_meta_arena::simp::simproc::ProcRef,
     e: ExprId,
     ctx: slean_meta_arena::simp::CallCtx,
-) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
+) -> slean_meta_arena::R<Option<slean_meta_arena::simp::Step>> {
     let proc = seed(chk).procs.get(proc);
     // `proc : Simproc ⊕ DSimproc`: `.inr` (tag 1) is a `DSimproc`.
     let dsimproc = proc.tag() == Some(1);
@@ -516,7 +544,7 @@ pub(super) fn simproc(
 pub(super) fn reduce_matcher(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
-) -> slean_kernel::R<Option<Option<ExprId>>> {
+) -> slean_meta_arena::R<Option<Option<ExprId>>> {
     let run = |sm: &mut crate::simp::runtime::SimpM<'_>, eo: Expr| {
         use crate::simp::runtime::SimpOps as _;
         let r = crate::simp::main::with_simp_meta_config(sm, |sm| {
@@ -543,7 +571,7 @@ pub(super) fn reduce_matcher(
 pub(super) fn resolve_binder_name_hint(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
-) -> slean_kernel::R<Option<ExprId>> {
+) -> slean_meta_arena::R<Option<ExprId>> {
     let run = |sm: &mut crate::simp::runtime::SimpM<'_>, eo: Expr| {
         use crate::simp::runtime::SimpOps as _;
         crate::meta::binder_name_hint::resolve_binder_name_hint(sm.meta_m().inner_mut(), &eo)
@@ -554,6 +582,46 @@ pub(super) fn resolve_binder_name_hint(
     })
 }
 
+/// `check e`, by [`call_with`], with the messages of `trace.Meta.check`.
+pub(super) fn check(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+) -> slean_meta_arena::R<()> {
+    let run = |sm: &mut crate::simp::runtime::SimpM<'_>, e: Expr| {
+        use crate::simp::runtime::SimpOps as _;
+        let all = lean_types::init::meta_types::TransparencyMode::All;
+        crate::meta::check::check(sm.meta_m(), &e, all).map(|()| Obj::boxed(0))
+    };
+    call_with(chk, e, None, run, |_, _, _, _| Some(())).map(|_| ())
+}
+
+/// `logWarning m!"theorem {proof} is no longer rfl"` where `isRflProof proof` holds as it did before the `[defeq]`
+/// attributes (`backward.dsimp.useDefEqAttr` off), by [`call_with`].
+pub(super) fn warn_if_rfl(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    proof: ExprId,
+) -> slean_meta_arena::R<()> {
+    let run = |sm: &mut crate::simp::runtime::SimpM<'_>, proof: Expr| {
+        use crate::simp::runtime::SimpOps as _;
+        use lean_types::lean::data::options::OptionApi as _;
+        let m = sm.meta_m();
+        let attr =
+            crate::lean_globals::lean::meta::tactic::simp::simp_theorems::USE_DEF_EQ_ATTR.get();
+        let off = |o| crate::data::data::options::set_bool(o, attr.name().clone(), false);
+        let by_rfl = crate::tactic::elab::tactic::basic::with_options_meta(m, off, |m| {
+            crate::simp::simp_theorems::is_rfl_proof(m, &proof)
+        })?;
+        if by_rfl {
+            crate::core::rt::log::log_warning(
+                m,
+                crate::m!("theorem ", proof, " is no longer rfl"),
+            )?;
+        }
+        Ok(Obj::boxed(0))
+    };
+    call_with(chk, proof, None, run, |_, _, _, _| Some(())).map(|_| ())
+}
+
 /// `dischargeUsingAssumption? e`, then `dischargeEqnThmHypothesis? e`, run by Lean on an equation
 /// theorem's hypothesis `e` in the context `ctx`, by [`call_with`]: `Some(proof)`, or `None` where
 /// neither discharges it.
@@ -561,7 +629,7 @@ pub(super) fn discharge_eqn_thm_hypothesis(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     ctx: slean_meta_arena::simp::CallCtx,
-) -> slean_kernel::R<Option<Option<ExprId>>> {
+) -> slean_meta_arena::R<Option<Option<ExprId>>> {
     let run = |sm: &mut crate::simp::runtime::SimpM<'_>, eo: Expr| {
         let p = match crate::simp::rewrite::discharge_using_assumption_q(sm, &eo)? {
             Some(p) => Some(p),
@@ -586,7 +654,7 @@ pub(super) fn discharge_eqn_thm_hypothesis(
 pub(super) fn synth_instance(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     ty: ExprId,
-) -> slean_kernel::R<Option<Option<ExprId>>> {
+) -> slean_meta_arena::R<Option<Option<ExprId>>> {
     let run = |sm: &mut crate::simp::runtime::SimpM<'_>, eo: Expr| {
         use crate::simp::runtime::SimpOps as _;
         let v = match crate::meta::synth_instance::try_synth_instance(sm.meta_m(), eo, None)? {
@@ -609,7 +677,7 @@ pub(super) fn methods_step(
     post: bool,
     e: ExprId,
     ctx: slean_meta_arena::simp::CallCtx,
-) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
+) -> slean_meta_arena::R<Option<slean_meta_arena::simp::Step>> {
     use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
     let Some(re) = seed(chk).reentry.clone() else {
         return Ok(None);
@@ -628,7 +696,7 @@ pub(super) fn methods_dstep(
     post: bool,
     e: ExprId,
     ctx: slean_meta_arena::simp::CallCtx,
-) -> slean_kernel::R<Option<slean_meta_arena::simp::DStep>> {
+) -> slean_meta_arena::R<Option<slean_meta_arena::simp::DStep>> {
     use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
     let Some(re) = seed(chk).reentry.clone() else {
         return Ok(None);
@@ -683,7 +751,7 @@ pub(super) fn methods_discharge(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     ctx: slean_meta_arena::simp::CallCtx,
-) -> slean_kernel::R<Option<Option<ExprId>>> {
+) -> slean_meta_arena::R<Option<Option<ExprId>>> {
     use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
     let Some(re) = seed(chk).reentry.clone() else {
         return Ok(None);
@@ -703,7 +771,7 @@ pub(super) fn simp_ground(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     ctx: slean_meta_arena::simp::CallCtx,
-) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
+) -> slean_meta_arena::R<Option<slean_meta_arena::simp::Step>> {
     let run = |sm: &mut crate::simp::runtime::SimpM<'_>, eo: Expr| {
         crate::simp::rewrite::simp_ground(sm, &eo).map(|s| s.into_obj())
     };
@@ -733,7 +801,7 @@ fn call<T>(
         &FxHashMap<NameId, ExprId>,
         &Obj,
     ) -> Option<T>,
-) -> slean_kernel::R<Option<T>> {
+) -> slean_meta_arena::R<Option<T>> {
     let run = |sm: &mut crate::simp::runtime::SimpM<'_>, eo: Expr| {
         lean_obj::closure::Closure::cast_ref(f)
             .clone()
@@ -758,7 +826,7 @@ fn call_with<T>(
         &FxHashMap<NameId, ExprId>,
         &Obj,
     ) -> Option<T>,
-) -> slean_kernel::R<Option<T>> {
+) -> slean_meta_arena::R<Option<T>> {
     use lean_types::lean::meta::basic::StateApi as _;
     use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
     let Some(re) = seed(chk).reentry.clone() else {
@@ -835,7 +903,7 @@ fn call_with<T>(
         }
         let lean_depths = set_mctx_depths(sm, depths);
         declare(sm, &level_exports, &exports);
-        let r = with_new_lemmas(sm, &new_lemmas, |sm| run(sm, eo));
+        let r = crate::simp::main::with_lemmas(sm, &new_lemmas, |sm| run(sm, eo));
         set_mctx_depths(sm, lean_depths);
         r
     });
@@ -882,37 +950,6 @@ fn call_with<T>(
     out.map(Some).or_else(unwind)
 }
 
-/// `withNewLemmas xs f`: each proof of `xs` added to the context's theorems (`addTheorem (.fvar x) x`
-/// at its index configuration, `withSimpTheorems`) for `f`.
-fn with_new_lemmas<T>(
-    sm: &mut crate::simp::runtime::SimpM<'_>,
-    xs: &[Expr],
-    f: impl FnOnce(
-        &mut crate::simp::runtime::SimpM<'_>,
-    ) -> Result<T, lean_types::lean::exception::Exception>,
-) -> Result<T, lean_types::lean::exception::Exception> {
-    use crate::simp::runtime::SimpOps as _;
-    use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
-    if xs.is_empty() {
-        return f(sm);
-    }
-    let ctx = crate::core::rt::core_m::copy_of(sm.simp_ctx());
-    let mut s = ctx.simp_theorems().clone();
-    for x in xs {
-        let origin =
-            lean_types::lean::meta::tactic::simp::simp_theorems::Origin::fvar(x.fvar_id().clone());
-        s = crate::simp::simp_theorems::simp_theorems_array_add_theorem(
-            sm.meta_m(),
-            s,
-            origin,
-            x.clone(),
-            ctx.index_config().clone(),
-        )?;
-    }
-    let ctx = ctx.with_simp_theorems(s);
-    sm.with_simp_ctx(&ctx, f)
-}
-
 /// What the closure wrote into the `Simp.State` the engine shares with it, as the engine reads
 /// it after the closure: the cache entries the calls answered there added (each decoded, those
 /// that cannot be left out: a later visit simplifies the term again), and `numSteps` where the
@@ -931,18 +968,21 @@ fn import_state(
     if nested.is_empty() && num_steps.is_none() {
         return None;
     }
-    // Only the entries the state still has: Lean's code may have put its cache back since
-    // (`seval`'s fresh cache, `withPreservedCache`).
+    // Only the entries the state still has: Lean's code may have put its cache back since (`withFreshCache`,
+    // `withPreservedCache`), to one that can have another result for the same term.
     let lean_cache = {
         use slean_rt::containers::smap::SMapExt as _;
         let c =
             <lean_types::lean::data::s_map::SMap<Expr, SimpResult> as Value>::cast_ref(st.cache())
                 .clone();
-        move |k: &Expr| c.contains(k)
+        move |k: &Expr, r: &SimpResult| {
+            c.find(k)
+                .is_some_and(|now| now.as_obj().addr() == r.as_obj().addr())
+        }
     };
     let mut cache = Vec::with_capacity(nested.len());
     for (k, r) in nested {
-        if !lean_cache(&k) {
+        if !lean_cache(&k, &r) {
             continue;
         }
         let Some(k) = decode_term(chk, mctx, names, &k) else {
@@ -985,75 +1025,20 @@ impl Locals {
     /// The engine's open binders' variables, in order, over `re`'s context; `None` where one's
     /// declaration cannot be encoded.
     fn of(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) -> Option<Locals> {
-        use lean_types::lean::expr::{BinderInfo as LBI, FVarIdApi as _};
-        use lean_types::lean::meta::basic::ContextApi as _;
-        use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi as _};
+        use lean_types::lean::expr::FVarIdApi as _;
         use slean_meta_arena::ArenaCtx as _;
-        let codes = chk.ctx.mctx().open_locals().to_vec();
-        let mut vars = Vec::with_capacity(codes.len());
-        for c in codes {
-            if c & slean_meta_arena::LOCAL_FVAR == 0 {
-                continue;
-            }
-            let i = c & !slean_meta_arena::LOCAL_FVAR;
-            let x = chk.st.mk_fvar(FVarId(i));
-            let d = chk.local_decl(x)?;
-            let id = super::super::own_fvar_id(chk, i);
-            vars.push((x, d, id));
-        }
-        let mut memo = FxHashMap::default();
-        let mut names = FxHashMap::default();
-        let mut handed = Vec::new();
-        let mut lctx = re.meta_ctx.lctx().clone();
-        for (x, d, id) in &vars {
-            let user = chk.ctx.name_obj(&chk.st, d.name);
-            let ty = slean_meta_arena::inst_shown(chk, d.ty);
-            handed.push(ty);
-            let ty = encode(chk, ty, &mut memo)?;
-            let kind = lean_types::lean::local_context::LocalDeclKind::Default;
-            lctx = match d.value {
-                None => {
-                    let bi = match d.bi {
-                        TBinderInfo::Default => LBI::Default,
-                        TBinderInfo::Implicit => LBI::Implicit,
-                        TBinderInfo::StrictImplicit => LBI::StrictImplicit,
-                        TBinderInfo::InstImplicit => LBI::InstImplicit,
-                    };
-                    crate::data::vocab::local_context::mk_local_decl(
-                        lctx,
-                        id.clone(),
-                        user,
-                        ty,
-                        bi,
-                        kind,
-                    )
-                }
-                Some(v) => {
-                    let v = slean_meta_arena::inst_shown(chk, v);
-                    handed.push(v);
-                    let v = encode(chk, v, &mut memo)?;
-                    crate::data::vocab::local_context::mk_let_decl(
-                        lctx,
-                        id.clone(),
-                        user,
-                        ty,
-                        v,
-                        false,
-                        kind,
-                    )
-                }
-            };
-            names.insert(chk.ctx.name_id(&mut chk.st, id.name()), *x);
-            memo.insert(*x, Expr::fvar(id.clone()));
-        }
-        // The binders' instances the engine's telescopes kept aside (`withNewLocalInstances`).
-        let mut insts = re.meta_ctx.local_instances().clone();
-        for (cls, k) in chk.ctx.mctx().open_insts().to_vec() {
-            let x = chk.st.mk_fvar(FVarId(k & !slean_meta_arena::LOCAL_FVAR));
-            if let Some(f) = memo.get(&x) {
-                insts = insts.push(LocalInstance::mk(chk.ctx.name_obj(&chk.st, cls), f.clone()));
-            }
-        }
+        let at = chk.ctx.mctx().current_lctx();
+        let super::super::LeanContext {
+            lctx,
+            insts,
+            vars,
+            handed,
+            memo,
+        } = super::super::lean_context(chk, &at)?;
+        let names = vars
+            .iter()
+            .map(|(x, id)| (chk.ctx.name_id(&mut chk.st, id.name()), *x));
+        let names = names.collect();
         let meta_ctx = crate::core::rt::core_m::copy_of(&re.meta_ctx)
             .with_lctx(lctx)
             .with_local_instances(insts);
@@ -1706,27 +1691,14 @@ fn mvars_all(
     mut ok: impl FnMut(&slean_meta_arena::Checker<'_, MetaCtx<'_>>, ExprId) -> bool,
     mut ok_level: impl FnMut(&slean_meta_arena::Checker<'_, MetaCtx<'_>>, NameId) -> bool,
 ) -> bool {
-    if !chk.st.expr(e).has_mvar() {
-        return true;
-    }
-    let mut seen: rustc_hash::FxHashSet<ExprId> = rustc_hash::FxHashSet::default();
-    let mut todo = vec![e];
-    while let Some(x) = todo.pop() {
-        if !chk.st.expr(x).has_mvar() || !seen.insert(x) {
-            continue;
-        }
+    let mut walk: Walk = Walk::new(e);
+    while let Some(x) = walk.next(&chk.st, |_, n| n.has_mvar()) {
         match chk.st.expr_view(x) {
             slean_term::ExprView::MVar(_) => {
                 if !ok(chk, x) {
                     return false;
                 }
             }
-            slean_term::ExprView::App(f, a) => todo.extend([f, a]),
-            slean_term::ExprView::Lam(_, t, b, _) | slean_term::ExprView::Pi(_, t, b, _) => {
-                todo.extend([t, b])
-            }
-            slean_term::ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            slean_term::ExprView::MData(_, y) | slean_term::ExprView::Proj(_, _, y) => todo.push(y),
             slean_term::ExprView::Sort(l) => {
                 if !levels_all(chk, l, &mut ok_level) {
                     return false;
@@ -1738,7 +1710,7 @@ fn mvars_all(
                     return false;
                 }
             }
-            _ => return false,
+            _ => {}
         }
     }
     true

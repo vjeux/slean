@@ -257,7 +257,7 @@ pub fn mk_monad_app(m: &mut DoElabM<'_>, result_type: Expr) -> R<Expr> {
     let ops = ops(m);
     Ok(Expr::from_obj(dm::run(
         m,
-        ops.mk_monad_app(),
+        ops.mk_monad_app().clone(),
         vec![result_type.into_obj()],
     )?))
 }
@@ -280,7 +280,7 @@ pub fn mk_pure_app(m: &mut DoElabM<'_>, alpha: Expr, e: Expr) -> R<Expr> {
     let ops = ops(m);
     Ok(Expr::from_obj(dm::run(
         m,
-        ops.mk_pure_app(),
+        ops.mk_pure_app().clone(),
         vec![alpha.into_obj(), e.into_obj()],
     )?))
 }
@@ -324,7 +324,7 @@ pub fn mk_bind_app(m: &mut DoElabM<'_>, alpha: Expr, beta: Expr, e: Expr, k: Exp
     let ops = ops(m);
     Ok(Expr::from_obj(dm::run(
         m,
-        ops.mk_bind_app(),
+        ops.mk_bind_app().clone(),
         vec![
             alpha.into_obj(),
             beta.into_obj(),
@@ -346,7 +346,7 @@ pub fn declare_mut_var(m: &mut DoElabM<'_>, x: TSyntax, k: Obj) -> R<Obj> {
             let defs = ctx.mut_var_defs().clone().insert(get_id(&x), mut_var);
             ctx.with_mut_vars(mut_vars).with_mut_var_defs(defs)
         },
-        |m| dm::run(m, &k, vec![]),
+        |m| dm::run(m, k, vec![]),
     )
 }
 
@@ -375,7 +375,7 @@ pub fn declare_mut_vars(m: &mut DoElabM<'_>, xs: LArray<TSyntax>, k: Obj) -> R<O
             }
             ctx.with_mut_vars(mut_vars).with_mut_var_defs(defs)
         },
-        |m| dm::run(m, &k, vec![]),
+        |m| dm::run(m, k, vec![]),
     )
 }
 
@@ -390,7 +390,7 @@ pub fn declare_mut_var_q(
     if mut_tk_q.get().is_some() {
         declare_mut_var(m, x, k)
     } else {
-        dm::run(m, &k, vec![])
+        dm::run(m, k, vec![])
     }
 }
 
@@ -405,7 +405,7 @@ pub fn declare_mut_vars_q(
     if mut_tk_q.get().is_some() {
         declare_mut_vars(m, xs, k)
     } else {
-        dm::run(m, &k, vec![])
+        dm::run(m, k, vec![])
     }
 }
 
@@ -503,7 +503,7 @@ pub fn with_dead_code(m: &mut DoElabM<'_>, dead_code: CodeLiveness, k: Obj) -> R
     dm::with_do_ctx_map(
         m,
         |ctx| ctx.with_dead_code(dead_code),
-        |m| dm::run(m, &k, vec![]),
+        |m| dm::run(m, k, vec![]),
     )
 }
 
@@ -602,7 +602,7 @@ pub fn with_lctx_keeping_mut_var_defs(
     k: Obj,
 ) -> R<Obj> {
     with_lctx_keeping_mut_var_defs_r(m, old_lctx, &old_ctx, result_name, |m| {
-        dm::run(m, &k, vec![])
+        dm::run(m, k, vec![])
     })
 }
 
@@ -682,7 +682,7 @@ pub fn do_elem_cont_ensure_has_type_at(
             true,
             1,
             true,
-            |m, _| dm::run(m, &inner, vec![]).map(Expr::from_obj),
+            |m, _| dm::run(m, inner, vec![]).map(Expr::from_obj),
         )?
         .into_obj())
     });
@@ -737,7 +737,7 @@ pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e:
             e_result_ty.clone(),
             decl_kind,
             |m, x_fvar| {
-                let body = Expr::from_obj(dm::run(m, &k, vec![])?);
+                let body = Expr::from_obj(dm::run(m, k.clone(), vec![])?);
                 let body_p = crate::data::vocab::expr::consume_mdata(&body);
                 let ops = ops(m);
                 // First try to contract `e >>= pure` into `e`.
@@ -770,7 +770,7 @@ pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e:
                             e_res,
                             true,
                             decl_kind,
-                            |m, _| dm::run(m, &k2, vec![]).map(Expr::from_obj),
+                            |m, _| dm::run(m, k2, vec![]).map(Expr::from_obj),
                         );
                     }
                 }
@@ -799,7 +799,7 @@ pub fn do_elem_cont_continue_with_unit(m: &mut DoElabM<'_>, dec: DoElemCont) -> 
         unit_unit,
         true,
         kind,
-        |m, _| dm::run(m, &inner, vec![]).map(Expr::from_obj),
+        |m, _| dm::run(m, inner, vec![]).map(Expr::from_obj),
     )
 }
 
@@ -817,7 +817,7 @@ pub fn do_elem_cont_elab_as_syntactically_dead_code(m: &mut DoElabM<'_>, dec: Do
                     let s = crate::elab::term::term_elab_m::save_state(dm::term(m))?;
                     let log = crate::env::core_m_ops::get_and_empty_message_log(dm::core(m))?;
                     let k = dec.k().clone();
-                    dm::try_catch(m, |m| dm::run(m, &k, vec![]).map(|_| ()), |_, _| Ok(()))?;
+                    dm::try_catch(m, |m| dm::run(m, k, vec![]).map(|_| ()), |_, _| Ok(()))?;
                     let warnings = crate::data::vocab::message::get_warning_messages(
                         crate::env::core_m_ops::get_message_log(dm::core(m))?,
                     );
@@ -877,7 +877,9 @@ pub fn bind_mut_vars_from_tuple(
         m,
         vars,
         tuple_var,
-        std::rc::Rc::new(move |m: &mut DoElabM<'_>| Ok(Expr::from_obj(dm::run(m, &k, vec![])?))),
+        std::rc::Rc::new(move |m: &mut DoElabM<'_>| {
+            Ok(Expr::from_obj(dm::run(m, k.clone(), vec![])?))
+        }),
     )
 }
 
@@ -911,8 +913,9 @@ pub fn bind_mut_vars_from_tuple_go(
     let_fvars: LArray<Expr>,
 ) -> R<Expr> {
     let vars: Vec<Name> = vars.iter().cloned().collect();
-    let k: ExprK =
-        std::rc::Rc::new(move |m: &mut DoElabM<'_>| Ok(Expr::from_obj(dm::run(m, &k, vec![])?)));
+    let k: ExprK = std::rc::Rc::new(move |m: &mut DoElabM<'_>| {
+        Ok(Expr::from_obj(dm::run(m, k.clone(), vec![])?))
+    });
     bind_mut_vars_from_tuple_go_r(
         m,
         &vars,
@@ -1048,7 +1051,7 @@ pub(crate) fn throw_unsupported_syntax<T>() -> R<T> {
 #[lean_obj::lean_export("Lean.Elab.Do.observingPostpone", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn observing_postpone(m: &mut DoElabM<'_>, x: Obj) -> R<LOption<Obj>> {
     Ok(LOption::from_option(observing_postpone_r(m, |m| {
-        dm::run(m, &x, vec![])
+        dm::run(m, x, vec![])
     })?))
 }
 
@@ -1084,8 +1087,14 @@ pub fn do_elab_to_syntax_with_expected_type(
     do_elab_to_syntax_with_expected_type_r(
         m,
         hint,
-        move |m, ty| Ok(Expr::from_obj(dm::run(m, &do_elab, vec![ty.into_obj()])?)),
-        move |m, stx| dm::run(m, &k, vec![stx.into_obj()]),
+        move |m, ty| {
+            Ok(Expr::from_obj(dm::run(
+                m,
+                do_elab.clone(),
+                vec![ty.into_obj()],
+            )?))
+        },
+        move |m, stx| dm::run(m, k.clone(), vec![stx.into_obj()]),
         r,
     )
 }
@@ -1125,8 +1134,8 @@ pub fn do_elab_to_syntax(
     do_elab_to_syntax_r(
         m,
         hint,
-        move |m| Ok(Expr::from_obj(dm::run(m, &do_elab, vec![])?)),
-        move |m, stx| dm::run(m, &k, vec![stx.into_obj()]),
+        move |m| Ok(Expr::from_obj(dm::run(m, do_elab.clone(), vec![])?)),
+        move |m, stx| dm::run(m, k.clone(), vec![stx.into_obj()]),
         r,
     )
 }
@@ -1170,7 +1179,11 @@ pub fn do_elem_cont_with_duplicable_cont(
         nondup_dec,
         caller_info,
         std::rc::Rc::new(move |m, dec| {
-            Ok(Expr::from_obj(dm::run(m, &caller, vec![dec.into_obj()])?))
+            Ok(Expr::from_obj(dm::run(
+                m,
+                caller.clone(),
+                vec![dec.into_obj()],
+            )?))
         }),
     )
 }
@@ -1279,7 +1292,7 @@ pub(crate) fn with_duplicable_cont_r(
                                 nondup_dec.clone(),
                                 &caller_info,
                             );
-                            let e = Expr::from_obj(dm::run(m, dead.k(), vec![])?);
+                            let e = Expr::from_obj(dm::run(m, dead.k().clone(), vec![])?);
                             let mut xs = vec![r.clone()];
                             xs.extend(muts.iter().cloned());
                             mk_lambda_fvars(m, &larray(xs), e)
@@ -1360,7 +1373,7 @@ pub fn with_do_block_result_type(
     dm::with_do_ctx_map(
         m,
         |ctx| ctx.with_do_block_result_type(do_block_result_type),
-        |m| dm::run(m, &k, vec![]),
+        |m| dm::run(m, k, vec![]),
     )
 }
 
@@ -1380,7 +1393,7 @@ pub(crate) fn with_do_block_result_type_r<T>(
 /// result type refined.
 #[lean_obj::lean_export("Lean.Elab.Do.withRefinedResultType", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn with_refined_result_type(m: &mut DoElabM<'_>, do_block_result_type: Expr, k: Obj) -> R<Obj> {
-    with_refined_result_type_r(m, do_block_result_type, |m| dm::run(m, &k, vec![]))
+    with_refined_result_type_r(m, do_block_result_type, |m| dm::run(m, k, vec![]))
 }
 
 pub(crate) fn with_refined_result_type_r<T>(
@@ -1414,7 +1427,7 @@ pub fn enter_loop_body(
     body: Obj,
 ) -> R<Obj> {
     enter_loop_body_r(m, break_cont, continue_cont, return_cont, |m| {
-        dm::run(m, &body, vec![])
+        dm::run(m, body, vec![])
     })
 }
 
@@ -1435,7 +1448,7 @@ pub(crate) fn enter_loop_body_r<T>(
 /// `withoutControl k`: `break`, `continue` and `return` are errors in `k`.
 #[lean_obj::lean_export("Lean.Elab.Do.withoutControl", boxed)]
 pub fn without_control(m: &mut DoElabM<'_>, k: Obj) -> R<Expr> {
-    without_control_r(m, |m| Ok(Expr::from_obj(dm::run(m, &k, vec![])?)))
+    without_control_r(m, |m| Ok(Expr::from_obj(dm::run(m, k, vec![])?)))
 }
 
 pub(crate) fn without_control_r(
@@ -1450,7 +1463,7 @@ pub(crate) fn without_control_r(
     });
     let rc = get_return_cont(m)?;
     let e2 = error.clone();
-    let rk = do_fn(1, move |m, _| dm::run(m, e2.as_obj(), vec![]));
+    let rk = do_fn(1, move |m, _| dm::run(m, e2.as_obj().clone(), vec![]));
     let ci = ContInfo::mk(
         rc.with_k(rk.into_obj()),
         LOption::some(error.clone().into_obj()),
@@ -1463,7 +1476,7 @@ pub(crate) fn without_control_r(
 #[lean_obj::lean_export("Lean.Elab.Do.enterFinally", boxed)]
 pub fn enter_finally(m: &mut DoElabM<'_>, result_type: Expr, k: Obj) -> R<Expr> {
     enter_finally_r(m, result_type, |m| {
-        Ok(Expr::from_obj(dm::run(m, &k, vec![])?))
+        Ok(Expr::from_obj(dm::run(m, k, vec![])?))
     })
 }
 
@@ -1780,7 +1793,7 @@ pub fn with_term_info_context_prime(
     x: Obj,
 ) -> R<Expr> {
     let ctx = dm::ctx(m).clone();
-    let x = dm::term_fn(ctx, 0, move |m, _| dm::run(m, &x, vec![]));
+    let x = dm::term_fn(ctx, 0, move |m, _| dm::run(m, x.clone(), vec![]));
     crate::elab::term::term_elab_m::with_term_info_context_prime(
         dm::term(m),
         elaborator,
@@ -1870,7 +1883,7 @@ pub fn elab_do_elem_fns(
                     move |m| {
                         Ok(Expr::from_obj(dm::run(
                             m,
-                            &value,
+                            value,
                             vec![stx.into_obj(), cont.into_obj()],
                         )?))
                     }
@@ -1892,7 +1905,7 @@ pub fn elab_do_elem_fns(
                             move |m| {
                                 Ok(Expr::from_obj(dm::run(
                                     m,
-                                    &v,
+                                    v.clone(),
                                     vec![st.clone().into_obj(), c.clone().into_obj()],
                                 )?))
                             },
@@ -2064,7 +2077,11 @@ fn elab_do_elem_core(
                                             s4.clone(),
                                             sn4.clone(),
                                             |m| {
-                                                crate::elab_decl::dm::run(m, inner.as_obj(), vec![])
+                                                crate::elab_decl::dm::run(
+                                                    m,
+                                                    inner.as_obj().clone(),
+                                                    vec![],
+                                                )
                                             },
                                         )?,
                                     ))

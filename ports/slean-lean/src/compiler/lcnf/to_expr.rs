@@ -696,7 +696,8 @@ pub mod monadic_entries {
         m: lean_obj::Obj,
     ) -> lean_obj::Obj {
         let m = level_insert(m, fvar_id, offset.clone());
-        lean_obj::closure::Closure::from_obj(k).apply2(offset.add(&Nat::small(1)).into_obj(), m)
+        lean_obj::closure::Closure::from_obj(k)
+            .into_apply2(offset.add(&Nat::small(1)).into_obj(), m)
     }
 
     /// `withParams.go params k i`.
@@ -716,7 +717,7 @@ pub mod monadic_entries {
             m = level_insert(m, p.fvar_id().clone(), offset.clone());
             offset = offset.add(&Nat::small(1));
         }
-        lean_obj::closure::Closure::from_obj(k).apply2(offset.into_obj(), m)
+        lean_obj::closure::Closure::from_obj(k).into_apply2(offset.into_obj(), m)
     }
 
     /// `withParams params k`.
@@ -734,7 +735,7 @@ pub mod monadic_entries {
     /// `run x offset levelMap`: the result without the final map.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.ToExpr.run", erased = [0], red_arg(x1, x2, x3))]
     pub fn run(x: lean_obj::Obj, offset: Nat, level_map: lean_obj::Obj) -> lean_obj::Obj {
-        let r = lean_obj::closure::Closure::from_obj(x).apply2(offset.into_obj(), level_map);
+        let r = lean_obj::closure::Closure::from_obj(x).into_apply2(offset.into_obj(), level_map);
         lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(r)
             .fst()
             .clone()

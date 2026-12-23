@@ -490,9 +490,8 @@ pub fn attach_j_ps(jp_decls: &LArray<JPDecl>, k: Code) -> Code {
     decls.iter().rev().fold(k, |k, d| attach_jp(d, k))
 }
 
-fn name_cmp(a: &Name, b: &Name) -> std::cmp::Ordering {
-    slean_rt::containers::name::cmp(a, b)
-}
+/// The order of a set of variables (`Name.cmp`).
+use slean_leanobj::form::name_cmp;
 
 /// `insertVars rs xs`.
 #[lean_obj::lean_export("Lean.Elab.Term.Do.insertVars", boxed)]
@@ -694,9 +693,9 @@ fn tcb_with_ctx<T>(
 }
 
 /// `x` (a `ToCodeBlock.M α` closure) run here.
-fn tcb_run(m: &mut ToCodeBlockM<'_>, x: &lean_obj::Obj) -> R<lean_obj::Obj> {
-    Closure::cast_ref(x)
-        .call(m, vec![])
+fn tcb_run(m: &mut ToCodeBlockM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
+    Closure::from_obj(x)
+        .into_call(m, vec![])
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
 
@@ -750,7 +749,7 @@ pub fn with_new_mutable_vars(
     } else {
         ctx
     };
-    tcb_with_ctx(m, ctx, |m| tcb_run(m, &x))
+    tcb_with_ctx(m, ctx, |m| tcb_run(m, x))
 }
 
 /// `ToCodeBlock.checkReassignable xs`: every `x` is a `let mut` variable.
@@ -803,7 +802,7 @@ pub fn check_not_shadowing_mutable(m: &mut ToCodeBlockM<'_>, xs: &LArray<Syntax>
 #[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.withFor", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_for(m: &mut ToCodeBlockM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
     let ctx = tcb_ctx(m).clone().with_inside_for(true);
-    tcb_with_ctx(m, ctx, |m| tcb_run(m, &x))
+    tcb_with_ctx(m, ctx, |m| tcb_run(m, x))
 }
 
 /// `ToCodeBlock.ensureInsideFor`.

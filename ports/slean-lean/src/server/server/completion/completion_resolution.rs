@@ -135,7 +135,11 @@ pub fn completion_item_resolve(
             (None, Some(d)) => Some(d),
             // `docStringPrefix?` elaborates to an `Option (Option String)` (always `some (some p)`), so
             // the interpolation prints the inner option: `toString (some p)`.
-            (Some(p), Some(d)) => Some(format!("(some {})\n\n{d}", add_paren_heuristic(&p))),
+            (Some(p), Some(d)) => {
+                use slean_init::core_data::init::data::to_string::basic::add_paren_heuristic;
+                let p = add_paren_heuristic(LString::new(&p));
+                Some(format!("(some {})\n\n{d}", p.as_str()))
+            }
         };
         let doc = doc_value.map(|v| MarkupContent::mk(MarkupKind::Markdown, LString::new(&v)));
         item = item.with_documentation_q(LOption::from_option(doc));
@@ -177,17 +181,4 @@ pub fn resolve_completion_item_q(
         lctx,
         act.into_obj(),
     ))
-}
-
-/// `addParenHeuristic s` (Init/Data/ToString/Basic.lean): `s` in parentheses unless it starts with
-/// a bracket or has no whitespace.
-fn add_paren_heuristic(s: &str) -> String {
-    if s.starts_with('(') || s.starts_with('[') || s.starts_with('{') || s.starts_with("#[") {
-        return s.to_string();
-    }
-    // `Char.isWhitespace`: space, tab, carriage return, newline.
-    if !s.chars().any(|c| matches!(c, ' ' | '\t' | '\r' | '\n')) {
-        return s.to_string();
-    }
-    format!("({s})")
 }

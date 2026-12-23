@@ -141,7 +141,7 @@ pub fn all(_hash: &Hashable<Obj>, _beq: &BEq<Obj>, f: Obj, self_: Obj) -> bool {
 /// holds, else `acc`).
 #[lean_obj::lean_export("Lake.OrdHashSet.all._redArg._lam_0", boxed)]
 pub fn all_lam_0(f: Obj, acc: u8, v: Obj) -> u8 {
-    if Closure::cast_ref(&f).apply1(v).unbox() == Some(1) {
+    if Closure::from_obj(f).into_apply1(v).unbox() == Some(1) {
         0
     } else {
         acc
@@ -159,7 +159,7 @@ pub fn any(_hash: &Hashable<Obj>, _beq: &BEq<Obj>, f: Obj, self_: Obj) -> bool {
 /// `Lake.OrdHashSet.any._redArg._lam_0`: `f v`.
 #[lean_obj::lean_export("Lake.OrdHashSet.any._redArg._lam_0", boxed)]
 pub fn any_lam_0(f: Obj, v: Obj) -> u8 {
-    (Closure::cast_ref(&f).apply1(v).unbox() == Some(1)) as u8
+    (Closure::from_obj(f).into_apply1(v).unbox() == Some(1)) as u8
 }
 
 /// `Lake.OrdHashSet.foldl f init self`.
@@ -174,7 +174,7 @@ pub fn foldl(_hash: &Hashable<Obj>, _beq: &BEq<Obj>, f: Obj, init: Obj, self_: O
 /// `Lake.OrdHashSet.foldl._redArg._lam_0`: `f acc v` (also `foldr`'s step).
 #[lean_obj::lean_export("Lake.OrdHashSet.foldl._redArg._lam_0")]
 pub fn foldl_lam_0(f: Obj, a: Obj, b: Obj) -> Obj {
-    Closure::cast_ref(&f).apply2(a, b)
+    Closure::from_obj(f).into_apply2(a, b)
 }
 
 /// `Lake.OrdHashSet.foldr f init self`.
@@ -243,7 +243,7 @@ pub fn for_m(_hash: &Hashable<Obj>, _beq: &BEq<Obj>, inst: Monad<Obj>, f: Obj, s
 /// `Lake.OrdHashSet.forM._redArg._lam_0`: `fun _ v => f v`.
 #[lean_obj::lean_export("Lake.OrdHashSet.forM._redArg._lam_0")]
 pub fn for_m_lam_0(f: Obj, _acc: Obj, v: Obj) -> Obj {
-    Closure::cast_ref(&f).apply1(v)
+    Closure::from_obj(f).into_apply1(v)
 }
 
 /// `Lake.OrdHashSet.forIn self init f`: `ForIn.forIn self.toArray init f`.
@@ -264,7 +264,7 @@ pub fn for_in(
 /// `Lake.OrdHashSet.forIn._redArg._lam_0`: `fun a _ b => f a b`.
 #[lean_obj::lean_export("Lake.OrdHashSet.forIn._redArg._lam_0", erased = [2])]
 pub fn for_in_lam_0(f: Obj, a: Obj, b: Obj) -> Obj {
-    Closure::cast_ref(&f).apply2(a, b)
+    Closure::from_obj(f).into_apply2(a, b)
 }
 
 /// `Lake.OrdHashSet.instForInOfMonad`: `⟨OrdHashSet.forIn⟩`.
@@ -293,5 +293,5 @@ pub fn inst_for_in_of_monad_lam_1(inst: Obj, self_: Obj, init: Obj, f: Obj) -> O
 /// `Lake.OrdHashSet.instForInOfMonad._redArg._lam_0`: `fun a _ b => f a b`.
 #[lean_obj::lean_export("Lake.OrdHashSet.instForInOfMonad._redArg._lam_0", erased = [2])]
 pub fn inst_for_in_of_monad_lam_0(f: Obj, a: Obj, b: Obj) -> Obj {
-    Closure::cast_ref(&f).apply2(a, b)
+    Closure::from_obj(f).into_apply2(a, b)
 }

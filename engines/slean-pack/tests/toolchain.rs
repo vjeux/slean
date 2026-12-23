@@ -5,7 +5,6 @@ use slean_olean::image::Image;
 use slean_pack::adapter;
 use slean_pack::raw::Pack;
 use std::path::PathBuf;
-use std::sync::Arc;
 
 fn lib_lean() -> PathBuf {
     let stock = slean_test_env::stock_toolchain().unwrap_or_else(|e| panic!("{e}"));
@@ -40,7 +39,7 @@ fn module_packs_give_back_the_module_files() {
         if let Some(ir) = &ir {
             reference.extend(slean_olean::writer::recompact_with(ir, true).unwrap());
         }
-        let p = Pack::open(Arc::new(pack.clone())).unwrap();
+        let p = Pack::of_bytes(pack.clone()).unwrap();
         let back = adapter::module_files(&p).unwrap();
         assert_eq!(back.len(), reference.len(), "{m}: parts");
         for ((info, b), r) in back.iter().zip(&reference) {
@@ -72,7 +71,7 @@ fn a_modules_code_alone_gives_back_its_files() {
         let pack = adapter::code_pack("Lean.Expr", &img).unwrap();
         assert!(adapter::code_pack("Lean.Expr", &img).unwrap() == pack);
         let lean = slean_olean::writer::recompact_with(&img, true).unwrap();
-        let back = adapter::module_files(&Pack::open(Arc::new(pack.clone())).unwrap()).unwrap();
+        let back = adapter::module_files(&Pack::of_bytes(pack.clone()).unwrap()).unwrap();
         assert!(back.iter().map(|(_, b)| b).eq(&lean), "{n} parts");
         let at = dir.join(of_lean[n - 1].file_name().unwrap());
         std::fs::write(&at, pack).unwrap();
@@ -104,7 +103,7 @@ fn held_parts_are_identified_by_their_pack() {
             .collect()
     };
     let coe = pack_of("Init/Coe");
-    let coe_id = hex(&Pack::open(Arc::new(coe.clone())).unwrap());
+    let coe_id = hex(&Pack::of_bytes(coe.clone()).unwrap());
     std::fs::write(own.join("Init/Coe.slean"), &coe).unwrap();
     assert_eq!(
         adapter::held_part_identity(&own.join("Init/Coe.ir")).as_deref(),
@@ -122,11 +121,11 @@ fn held_parts_are_identified_by_their_pack() {
     std::fs::create_dir_all(&pkg).unwrap();
     let packs: Vec<Pack> = [coe, core]
         .into_iter()
-        .map(|b| Pack::open(Arc::new(b)).unwrap())
+        .map(|b| Pack::of_bytes(b).unwrap())
         .collect();
     let refs: Vec<&Pack> = packs.iter().collect();
     let merged = slean_pack::merge::package(&refs).unwrap();
-    let merged_id = hex(&Pack::open(Arc::new(merged.clone())).unwrap());
+    let merged_id = hex(&Pack::of_bytes(merged.clone()).unwrap());
     std::fs::write(pkg.join("pkg.slean"), &merged).unwrap();
     assert_eq!(
         adapter::held_part_identity(&pkg.join("Init/Core.ir")),
@@ -146,7 +145,7 @@ fn a_module_packs_rows_check_and_thaw() {
     let lib = lib_lean();
     let img = Image::open_module(&lib.join("Init/Core.olean")).unwrap();
     let pack = adapter::module_pack("Init.Core", &img, None, Vec::new()).unwrap();
-    let p = Pack::open(Arc::new(pack)).unwrap();
+    let p = Pack::of_bytes(pack).unwrap();
     let v = p.values().unwrap();
     for id in 0..v.len() {
         for r in v.get(id).unwrap().fields() {

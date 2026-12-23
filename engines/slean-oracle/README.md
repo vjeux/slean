@@ -22,9 +22,11 @@ too old for Lake's tests) need the proxy variables on the command line on machin
 proxy.
 
 `cargo xtask oracle diff <a.ndjson> <b.ndjson>` compares any two exports declaration by
-declaration and exits 1 if they differ; `cargo xtask oracle diff-builds <project> <build-a>
-<build-b>` compares two build directories of a Lake project (every file, and the declarations
-of differing `.olean` files). `cargo xtask perf` measures speed on the same items (see
+declaration and exits 1 if they differ; `cargo xtask oracle diff-builds
+<before>[,<before>…] <after>[,<after>…]` holds what builds of the same sources wrote together, output
+by output (workspaces with their packages, toolchains or build directories): it names what
+differs after the change and in what, and, with several builds on a side, what varies from build
+to build anyway (spec 040 FR110). `cargo xtask perf` measures speed on the same items (see
 [`src/perf.rs`](src/perf.rs) and the results in [`perf/`](../../perf)).
 
 ## Corpora

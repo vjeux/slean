@@ -3,11 +3,10 @@
 //! lookup over them behaves as over the maps Lean builds:
 //! - `Std.HashMap` is represented by its `Raw` (`size`, `buckets`): `DHashMap` and `HashMap` are
 //!   structures with one relevant field;
-//! - `emptyWithCapacity c` has `nextPowerOfTwo (c * 4 / 3)` buckets, and none of these maps grows
-//!   past its capacity, so no resize happens;
-//! - a key goes to bucket `scrambleHash (hash k) &&& (buckets.size - 1)`
-//!   (`Std/Data/DHashMap/Internal/Index.lean`), and a new key is consed at the head of its
-//!   bucket's `AssocList` (`nil` = `box 0`, `cons key value tail` = constructor 1);
+//! - how many buckets `emptyWithCapacity c` has and which one is a key's is slean-base's to say
+//!   ([`Buckets`]); none of these maps grows past its capacity, so no resize happens;
+//! - a new key is consed at the head of its bucket's `AssocList` (`nil` = `box 0`,
+//!   `cons key value tail` = constructor 1);
 //! - `insert` of an existing key replaces key and value in place (`AssocList.replace`).
 //!
 //! The maps are built as those Lean objects directly, with no other map on the way: threads each
@@ -27,17 +26,12 @@
 //! of every imported `.olean` (`import Mathlib`: peak RSS 7.05 GB with the reads, 4.67 GB
 //! without).
 
+use slean_base::buckets::Buckets;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use slean_rt::lean::*;
 
 /// `Name.hash anonymous`.
 const ANONYMOUS_HASH: u64 = 1723;
-
-/// `Std.DHashMap.Internal.scrambleHash`.
-fn scramble_hash(h: u64) -> u64 {
-    let fold = h ^ (h >> 32);
-    fold ^ (fold >> 16)
-}
 
 type Obj = *mut lean_object;
 
@@ -214,26 +208,26 @@ impl Eqv {
 /// thread owns a contiguous range of them (the top bits of the bucket index) and conses onto its own
 /// lists, in import order, the entries whose bucket it owns, so that every list is what Lean's
 /// `insertIfNew`s in that order make (newest first), with no other map built on the way.
-struct Buckets {
+struct Table {
     /// The array, by its address so that the threads can share it.
     arr: usize,
-    /// `log2` of its size (`nextPowerOfTwo (capacity * 4 / 3)`).
-    bits: u32,
+    /// Its size.
+    buckets: Buckets,
 }
 
-impl Buckets {
-    /// Lean's bucket of a hash.
-    fn bucket(&self, h: u64) -> usize {
-        (scramble_hash(h) as usize) & ((1usize << self.bits) - 1)
+impl Table {
+    /// `log2` of its size.
+    fn bits(&self) -> u32 {
+        self.buckets.count().trailing_zeros()
     }
 
     /// The buckets thread `t` of `2^tbits` owns (none for a thread past the number of buckets).
     fn owned(&self, t: usize, tbits: u32) -> std::ops::Range<usize> {
-        let tbits = tbits.min(self.bits);
+        let tbits = tbits.min(self.bits());
         if t >= 1 << tbits {
             return 0..0;
         }
-        let per = 1usize << (self.bits - tbits);
+        let per = 1usize << (self.bits() - tbits);
         t * per..(t + 1) * per
     }
 
@@ -416,16 +410,16 @@ fn runs(base: &[usize], n: usize) -> Vec<std::ops::Range<usize>> {
 }
 
 /// The entries of the sources `run` by the owner of their bucket (`2^tbits` owners, as
-/// [`Buckets::owned`] shares the buckets): each owner's entry numbers, in import order.
+/// [`Table::owned`] shares the buckets): each owner's entry numbers, in import order.
 fn scatter(
-    b: &Buckets,
+    b: &Table,
     sources: &[Source<'_>],
     base: &[usize],
     run: std::ops::Range<usize>,
     tbits: u32,
 ) -> Vec<Vec<u32>> {
-    let shift = b.bits - tbits.min(b.bits);
-    let owners = 1usize << tbits.min(b.bits);
+    let shift = b.bits() - tbits.min(b.bits());
+    let owners = 1usize << tbits.min(b.bits());
     let n = base[run.end] - base[run.start];
     let mut lists: Vec<Vec<u32>> = (0..1usize << tbits)
         .map(|o| {
@@ -438,7 +432,7 @@ fn scatter(
         .collect();
     for si in run {
         for (i, &h) in sources[si].hashes.iter().enumerate() {
-            lists[b.bucket(h) >> shift].push((base[si] + i) as u32);
+            lists[b.buckets.index(h) >> shift].push((base[si] + i) as u32);
         }
     }
     lists
@@ -453,7 +447,7 @@ fn scatter(
 /// # Safety
 /// The sources are live, as the objects they reach; no other thread touches `owned`'s buckets.
 unsafe fn fill(
-    b: &Buckets,
+    b: &Table,
     owned: std::ops::Range<usize>,
     sources: &[Source<'_>],
     base: &[usize],
@@ -469,7 +463,7 @@ unsafe fn fill(
         }
         let mut added = 0;
         let mut add = |s: &Source<'_>, i: usize, h: u64| {
-            let bi = b.bucket(h);
+            let bi = b.buckets.index(h);
             let (k, v) = s.entry(i);
             match b.cell(bi, k, h) {
                 // (a module's IR data can name its constants again)
@@ -572,7 +566,7 @@ unsafe fn first_pos(
 /// # Safety
 /// The map's buckets are set, and `sources` are the live sources they were filled from.
 unsafe fn resolve(
-    b: &Buckets,
+    b: &Table,
     sources: &[Source<'_>],
     mut dups: Vec<Dup>,
     errors: bool,
@@ -589,7 +583,7 @@ unsafe fn resolve(
             let prev = lean_ctor_get(cell, 1);
             let mut get = |n: Obj| -> Option<Obj> {
                 let h = name_hash(n);
-                let c = b.cell(b.bucket(h), n, h)?;
+                let c = b.cell(b.buckets.index(h), n, h)?;
                 (first_pos(sources, &mut memo, n, h)? < d.pos).then(|| lean_ctor_get(c, 1))
             };
             if subsumes(&mut get, &mut eqv, d.val as Obj, prev) {
@@ -911,10 +905,11 @@ pub unsafe fn build_maps(
         // The buckets of a map of `capacity` keys (`Std.HashMap.emptyWithCapacity`), their lists
         // set by their owners ([`fill`]).
         let buckets = |capacity: usize| {
-            let n = (capacity * 4 / 3).next_power_of_two();
-            Buckets {
+            let buckets = Buckets::for_capacity(capacity).expect("the constants fit in memory");
+            let n = buckets.count();
+            Table {
                 arr: mark(lean_alloc_array(n, n)) as usize,
-                bits: n.trailing_zeros(),
+                buckets,
             }
         };
         let private = buckets(num_private);
@@ -1018,7 +1013,7 @@ pub unsafe fn build_maps(
         }
         let constants: Vec<usize> = data.iter().map(|&d| names(d as Obj) as usize).collect();
         // `Raw`: size, buckets.
-        let raw = |b: &Buckets, n: usize| {
+        let raw = |b: &Table, n: usize| {
             let r = mark(lean_alloc_ctor(0, 2, 0));
             lean_ctor_set(r, 0, lean_usize_to_nat(n));
             lean_ctor_set(r, 1, b.arr as Obj);

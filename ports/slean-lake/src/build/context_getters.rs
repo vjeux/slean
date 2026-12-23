@@ -131,8 +131,8 @@ pub fn inst_monad_lift_lake_m(pure_inst: impl Value) -> Obj {
 /// `Lake.instMonadLiftLakeMBuildTOfPure._redArg._lam_0 inst x ctx`: the lifted action's body.
 #[lean_obj::lean_export("Lake.instMonadLiftLakeMBuildTOfPure._redArg._lam_0", erased = [1])]
 pub fn inst_monad_lift_lake_m_lam(pure_inst: Obj, x: Obj, ctx: Obj) -> Obj {
-    let r = Closure::cast_ref(&x).apply1(field(&ctx, 1).clone());
-    Closure::cast_ref(&pure_inst).apply2(Obj::boxed(0), r)
+    let r = Closure::from_obj(x).into_apply1(field(&ctx, 1).clone());
+    Closure::from_obj(pure_inst).into_apply2(Obj::boxed(0), r)
 }
 
 /// `Lake.getCurrPackage?` (`read` of the `MonadReaderOf CurrPackage` instance): the instance

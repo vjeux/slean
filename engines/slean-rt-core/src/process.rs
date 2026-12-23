@@ -47,7 +47,7 @@ fn exit_code(status: c_int) -> u32 {
     if libc::WIFEXITED(status) {
         libc::WEXITSTATUS(status) as u32
     } else {
-        128 + libc::WTERMSIG(status) as u32
+        slean_base::exit_code::of_signal(libc::WTERMSIG(status)) as u32
     }
 }
 
@@ -336,7 +336,7 @@ unsafe fn child_fail(own: &SessionStreams, parts: &[&[u8]]) -> ! {
         for p in parts {
             libc::write(2, p.as_ptr() as *const libc::c_void, p.len());
         }
-        libc::_exit(-1)
+        crate::ending::force_exit(-1)
     }
 }
 
@@ -376,7 +376,7 @@ unsafe fn redirect(mode: u8, pipe: &Option<Pipe>, own: &SessionStreams, target: 
 #[cfg(unix)]
 fn child_environment(inherit: bool, vars: &[(CString, Option<CString>)]) -> Option<Vec<CString>> {
     let mut env: Vec<(Vec<u8>, Vec<u8>)> = if inherit {
-        std::env::vars_os()
+        slean_base::env::all()
             .map(|(k, v)| (k.into_encoded_bytes(), v.into_encoded_bytes()))
             .collect()
     } else {
@@ -426,7 +426,10 @@ fn program(cmd: &CStr, env: &[CString]) -> Option<Program> {
     let path = env
         .iter()
         .find_map(|e| e.as_bytes().strip_prefix(b"PATH="))?;
-    if std::env::var_os("PATH").is_some_and(|own| own.as_bytes() == path) {
+    if slean_base::env::PATH
+        .in_the_process()
+        .is_some_and(|own| own.as_bytes() == path)
+    {
         return Some(Program::OfPath);
     }
     for dir in path.split(|&b| b == b':') {
@@ -660,9 +663,9 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
                 }
             }
             for (k, v) in &env_c {
-                match v {
-                    Some(v) => libc::setenv(k.as_ptr(), v.as_ptr(), 1),
-                    None => libc::unsetenv(k.as_ptr()),
+                let _ = match v {
+                    Some(v) => crate::uv::sys::setenv(k, v),
+                    None => crate::uv::sys::unsetenv(k),
                 };
             }
             redirect(modes[0], &pipes[0], &own, 0);

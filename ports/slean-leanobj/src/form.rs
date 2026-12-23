@@ -1,0 +1,358 @@
+//! Lean's own terms as a [`Form`] (spec 027 FR66): the object side of an algorithm written once for both of
+//! slean's forms of a term.
+
+use crate::obj::{Expr, Level};
+use lean_obj::{LString, LeanLazyWith, Nat, Obj, Value};
+use lean_types::init::prelude::{Name, NameApi as _, NameView as LName};
+use lean_types::lean::data::kv_map::KVMap;
+use lean_types::lean::expr::{
+    BinderInfo as LBinderInfo, ExprApi as _, ExprView as LExpr, FVarId, FVarIdApi as _, Literal,
+    LiteralApi as _, LiteralView, MVarId, MVarIdApi as _,
+};
+use lean_types::lean::level::{
+    LevelApi as _, LevelMVarId, LevelMVarIdApi as _, LevelView as LLevel,
+};
+use lean_types::{List, ListApi as _, expr_data::ExprDataApi as _};
+use slean_base::sync::{OnceLock, RwLock};
+use slean_term::BinderInfo;
+use slean_term::form::{Form, LevelView, NameView, View, ViewOf};
+use slean_term::name_from_dotted;
+use std::cell::OnceCell;
+use std::cmp::Ordering;
+use std::hash::{Hash, Hasher};
+
+/// The objects that an algorithm made, or was given, and that nobody else may hold: its terms are
+/// references to them. They go when it is done.
+#[derive(Default)]
+pub struct Kept(Next);
+
+type Next = OnceCell<Box<Chunk>>;
+
+#[derive(Default)]
+struct Chunk {
+    objs: [OnceCell<Obj>; 15],
+    next: Next,
+}
+
+impl Drop for Kept {
+    /// (One chunk after the other: dropped as they are, each inside the one before, a million objects
+    /// would need a deep stack.)
+    fn drop(&mut self) {
+        let mut next = self.0.take();
+        while let Some(mut c) = next {
+            next = c.next.take();
+        }
+    }
+}
+
+/// One of Lean's terms: equal to another where both are the same object.
+#[derive(Clone, Copy, Debug)]
+pub struct Term<'a>(pub &'a Expr);
+
+impl PartialEq for Term<'_> {
+    #[inline(always)]
+    fn eq(&self, other: &Self) -> bool {
+        self.0.ptr_eq(other.0)
+    }
+}
+
+impl Eq for Term<'_> {}
+
+impl Hash for Term<'_> {
+    #[inline(always)]
+    fn hash<H: Hasher>(&self, h: &mut H) {
+        self.0.obj().addr().hash(h);
+    }
+}
+
+impl crate::instantiate::SubstEntry for Term<'_> {
+    fn expr(&self) -> &Expr {
+        self.0
+    }
+}
+
+/// Lean's terms. It keeps what an algorithm makes, in a [`Kept`] of its own.
+pub struct Objects<'a> {
+    /// Where the next objects go.
+    free: std::slice::Iter<'a, OnceCell<Obj>>,
+    /// Where the chunk after those goes.
+    next: &'a Next,
+}
+
+impl<'a> Objects<'a> {
+    /// Terms that last as long as `kept`, which holds nothing yet.
+    pub fn new(kept: &'a mut Kept) -> Objects<'a> {
+        *kept = Kept::default();
+        Objects {
+            free: [].iter(),
+            next: &kept.0,
+        }
+    }
+
+    /// `v`, kept.
+    fn keep<T: Value>(&mut self, v: T) -> &'a T {
+        let at = self.free.next().unwrap_or_else(|| {
+            let chunk = self.next.get_or_init(Box::default);
+            (self.free, self.next) = (chunk.objs.iter(), &chunk.next);
+            self.free.next().expect("a new chunk is empty")
+        });
+        T::cast_ref(at.get_or_init(|| v.into_obj()))
+    }
+
+    /// The term `e`, kept: a result of code that isn't written over [`Form`].
+    pub fn term(&mut self, e: Expr) -> Term<'a> {
+        Term(self.keep(e))
+    }
+}
+
+/// `Name.cmp a b`
+pub fn name_cmp(a: &Name, b: &Name) -> Ordering {
+    slean_term::form::name_cmp(&Objects::new(&mut Kept::default()), a, b)
+}
+
+/// `Level.ctorToNat l`
+pub fn level_ctor(l: &Level) -> u8 {
+    slean_term::form::level_ctor(Objects::new(&mut Kept::default()).level_view(l))
+}
+
+/// `Level.normLtAux l₁ k₁ l₂ k₂`, where `offset_lt n₁ n₂` is `k₁ + n₁ < k₂ + n₂`.
+pub fn level_norm_lt_aux(l1: &Level, l2: &Level, offset_lt: impl Fn(u64, u64) -> bool) -> bool {
+    slean_term::form::level_norm_lt_aux(&Objects::new(&mut Kept::default()), l1, l2, offset_lt)
+}
+
+/// `Literal.lt a b`
+pub fn literal_lt(a: &Literal, b: &Literal) -> bool {
+    slean_term::form::literal_lt(&Objects::new(&mut Kept::default()), literal(a), literal(b))
+}
+
+/// The node of a term that is the literal `l`.
+fn literal<'a>(l: &'a Literal) -> ViewOf<Objects<'a>> {
+    match l.view() {
+        LiteralView::NatVal { val } => View::Nat(val),
+        LiteralView::StrVal { val } => View::Str(val),
+    }
+}
+
+/// `dotted` as a name, made once for the process.
+fn known_name(dotted: &'static str) -> &'static Name {
+    type Known = &'static LeanLazyWith<&'static str, Name>;
+    static KNOWN: OnceLock<RwLock<crate::fx::FxHashMap<&'static str, Known>>> = OnceLock::new();
+    let known = KNOWN.get_or_init(Default::default);
+    let found = known.read().expect("no panic").get(dotted).copied();
+    let name = |dotted: &'static str| {
+        name_from_dotted(&mut Objects::new(&mut Kept::default()), dotted).clone()
+    };
+    let new = || {
+        *known
+            .write()
+            .expect("no panic")
+            .entry(dotted)
+            .or_insert_with(|| Box::leak(Box::new(LeanLazyWith::new(name, dotted))))
+    };
+    found.unwrap_or_else(new).get()
+}
+
+/// A binder's info as Lean has it.
+pub fn binder_info_obj(b: BinderInfo) -> LBinderInfo {
+    match b {
+        BinderInfo::Default => LBinderInfo::Default,
+        BinderInfo::Implicit => LBinderInfo::Implicit,
+        BinderInfo::StrictImplicit => LBinderInfo::StrictImplicit,
+        BinderInfo::InstImplicit => LBinderInfo::InstImplicit,
+    }
+}
+
+/// Lean's info of a binder as a store has it.
+pub fn binder_info(b: LBinderInfo) -> BinderInfo {
+    match b {
+        LBinderInfo::Default => BinderInfo::Default,
+        LBinderInfo::Implicit => BinderInfo::Implicit,
+        LBinderInfo::StrictImplicit => BinderInfo::StrictImplicit,
+        LBinderInfo::InstImplicit => BinderInfo::InstImplicit,
+    }
+}
+
+impl<'a> Form for Objects<'a> {
+    type Expr = Term<'a>;
+    type Level = &'a Level;
+    type Levels = &'a List<Level>;
+    type Name = &'a Name;
+    type FVar = &'a Name;
+    type Index = &'a Nat;
+    type Nat = &'a Nat;
+    type NameNumber = &'a Nat;
+    type Str = &'a LString;
+    type MData = &'a KVMap;
+
+    #[inline]
+    fn view(&self, e: Term<'a>) -> ViewOf<Self> {
+        let e: &'a Expr = e.0;
+        match e.view() {
+            LExpr::Bvar { de_bruijn_index } => View::BVar(de_bruijn_index),
+            LExpr::Fvar { fvar_id } => View::FVar(fvar_id.name()),
+            LExpr::Mvar { mvar_id } => View::MVar(mvar_id.name()),
+            LExpr::Sort { u } => View::Sort(u),
+            LExpr::Const { decl_name, us } => View::Const(decl_name, us),
+            LExpr::App { r#fn, arg } => View::App(Term(r#fn), Term(arg)),
+            LExpr::Lam {
+                binder_name: n,
+                binder_type: t,
+                body: b,
+                binder_info: bi,
+            } => View::Lam(n, Term(t), Term(b), binder_info(bi)),
+            LExpr::ForallE {
+                binder_name: n,
+                binder_type: t,
+                body: b,
+                binder_info: bi,
+            } => View::Pi(n, Term(t), Term(b), binder_info(bi)),
+            LExpr::LetE {
+                decl_name: n,
+                r#type: t,
+                value: v,
+                body: b,
+                nondep,
+            } => View::Let(n, Term(t), Term(v), Term(b), nondep),
+            LExpr::Lit { a0 } => literal(a0),
+            LExpr::Mdata { data_0, expr } => View::MData(data_0, Term(expr)),
+            LExpr::Proj {
+                type_name,
+                idx,
+                r#struct,
+            } => View::Proj(type_name, idx, Term(r#struct)),
+        }
+    }
+
+    fn level_view(&self, l: &'a Level) -> LevelView<&'a Level, &'a Name> {
+        match l.view() {
+            LLevel::Zero => LevelView::Zero,
+            LLevel::Succ { a0 } => LevelView::Succ(a0),
+            LLevel::Max { a0, a1 } => LevelView::Max(a0, a1),
+            LLevel::Imax { a0, a1 } => LevelView::IMax(a0, a1),
+            LLevel::Param { a0 } => LevelView::Param(a0),
+            LLevel::Mvar { a0 } => LevelView::MVar(a0.name()),
+        }
+    }
+
+    fn name_view(&self, n: &'a Name) -> NameView<&'a Name, &'a LString, &'a Nat> {
+        match n.view() {
+            LName::Anonymous => NameView::Anonymous,
+            LName::Str { pre, str } => NameView::Str(pre, str),
+            LName::Num { pre, i } => NameView::Num(pre, i),
+        }
+    }
+
+    fn cmp_name_number(&self, a: &'a Nat, b: &'a Nat) -> Ordering {
+        a.cmp(b)
+    }
+
+    fn levels(&self, ls: &'a List<Level>) -> impl Iterator<Item = &'a Level> {
+        ls.iter()
+    }
+
+    fn text(&self, s: &'a LString) -> &str {
+        s.as_str()
+    }
+
+    fn cmp_nat(&self, a: &'a Nat, b: &'a Nat) -> Ordering {
+        a.cmp(b)
+    }
+
+    fn small_nat(&self, n: &'a Nat) -> Option<u64> {
+        n.to_u64()
+    }
+
+    #[inline(always)]
+    fn loose_bvar_range(&self, e: Term<'a>) -> u32 {
+        e.0.loose_bvar_range()
+    }
+
+    #[inline(always)]
+    fn has_fvar(&self, e: Term<'a>) -> bool {
+        e.0.has_fvar()
+    }
+
+    #[inline(always)]
+    fn has_expr_mvar(&self, e: Term<'a>) -> bool {
+        e.0.has_expr_mvar()
+    }
+
+    #[inline(always)]
+    fn has_level_mvar(&self, e: Term<'a>) -> bool {
+        e.0.has_level_mvar()
+    }
+
+    #[inline(always)]
+    fn has_level_param(&self, e: Term<'a>) -> bool {
+        e.0.has_level_param()
+    }
+
+    fn mk(&mut self, v: ViewOf<Self>) -> Term<'a> {
+        let e = match v {
+            View::BVar(i) => Expr::bvar(i.clone()),
+            View::FVar(x) => Expr::fvar(FVarId::mk(x.clone())),
+            View::MVar(m) => Expr::mvar(MVarId::mk(m.clone())),
+            View::Sort(l) => Expr::sort(l.clone()),
+            View::Const(n, ls) => Expr::r#const(n.clone(), ls.clone()),
+            View::App(f, a) => Expr::app(f.0.clone(), a.0.clone()),
+            View::Lam(n, t, b, bi) => {
+                Expr::lam(n.clone(), t.0.clone(), b.0.clone(), binder_info_obj(bi))
+            }
+            View::Pi(n, t, b, bi) => {
+                Expr::forall_e(n.clone(), t.0.clone(), b.0.clone(), binder_info_obj(bi))
+            }
+            View::Let(n, t, v, b, nondep) => {
+                Expr::let_e(n.clone(), t.0.clone(), v.0.clone(), b.0.clone(), nondep)
+            }
+            View::Nat(n) => Expr::lit(Literal::nat_val(n.clone())),
+            View::Str(s) => Expr::lit(Literal::str_val(s.clone())),
+            View::MData(m, x) => Expr::mdata(m.clone(), x.0.clone()),
+            View::Proj(s, i, x) => Expr::proj(s.clone(), i.clone(), x.0.clone()),
+        };
+        self.term(e)
+    }
+
+    fn mk_level(&mut self, v: LevelView<&'a Level, &'a Name>) -> &'a Level {
+        let l = match v {
+            LevelView::Zero => Level::zero(),
+            LevelView::Succ(l) => Level::succ(l.clone()),
+            LevelView::Max(a, b) => Level::max(a.clone(), b.clone()),
+            LevelView::IMax(a, b) => Level::imax(a.clone(), b.clone()),
+            LevelView::Param(n) => Level::param(n.clone()),
+            LevelView::MVar(n) => Level::mvar(LevelMVarId::mk(n.clone())),
+        };
+        self.keep(l)
+    }
+
+    fn mk_levels(&mut self, ls: &[&'a Level]) -> &'a List<Level> {
+        self.keep(List::from_vec(ls.iter().map(|&l| l.clone()).collect()))
+    }
+
+    fn mk_name(&mut self, v: NameView<&'a Name, &'a LString, &'a Nat>) -> &'a Name {
+        self.keep(match v {
+            NameView::Anonymous => Name::anonymous(),
+            NameView::Str(p, s) => Name::str(p.clone(), s.clone()),
+            NameView::Num(p, i) => Name::num(p.clone(), i.clone()),
+        })
+    }
+
+    fn mk_name_number(&mut self, n: u64) -> &'a Nat {
+        self.mk_nat(n)
+    }
+
+    fn mk_index(&mut self, i: u32) -> &'a Nat {
+        self.keep(Nat::from_u64(i.into()))
+    }
+
+    fn mk_nat(&mut self, n: u64) -> &'a Nat {
+        self.keep(Nat::from_u64(n))
+    }
+
+    fn mk_str(&mut self, s: &str) -> &'a LString {
+        self.keep(LString::new(s))
+    }
+
+    fn known(&mut self, dotted: &'static str) -> &'a Name {
+        known_name(dotted)
+    }
+}

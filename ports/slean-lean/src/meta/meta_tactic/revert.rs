@@ -6,9 +6,9 @@ use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use crate::meta::meta_tactic::calls;
 use crate::meta::meta_tactic::clear::clear;
 use crate::meta::tactic_util::{check_not_assigned, get_tag, set_tag, throw_error};
+use crate::tactic::calls;
 use lean_obj::LeanStatic;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
@@ -20,8 +20,8 @@ static NAME_REVERT_ALL: LeanStatic<Name> = LeanStatic::new();
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
-    NAME_REVERT.set(crate::meta::meta_tactic::names::simple("revert"));
-    NAME_REVERT_ALL.set(crate::meta::meta_tactic::names::simple("revertAll"));
+    NAME_REVERT.set(crate::tactic::names::simple("revert"));
+    NAME_REVERT_ALL.set(crate::tactic::names::simple("revertAll"));
 }
 
 fn decl_kind(d: &LocalDecl) -> LocalDeclKind {

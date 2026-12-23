@@ -53,8 +53,8 @@ pub fn core_as_task(m: &mut CoreM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
     let cancel_token = slean_init::system::init::system::cancel_token::new();
     // `fun () => do let a ← t; let s ← get; return (a, s)`.
     let act = Closure::from_fn_with(vec![t], 1, |caps, _| {
-        Closure::from_monadic_fn_with::<CoreFamily>(vec![caps[0].clone()], 0, |m, caps, _| {
-            let a = Closure::cast_ref(&caps[0]).call(m, Vec::new())?;
+        Closure::from_monadic_fn_with::<CoreFamily>(vec![caps[0].take()], 0, |m, caps, _| {
+            let a = Closure::from_obj(caps[0].take()).into_call(m, Vec::new())?;
             let s = m.get_state();
             Ok(Prod::<Obj, Obj>::new(a, s.into_obj()).into_obj())
         })
@@ -65,7 +65,7 @@ pub fn core_as_task(m: &mut CoreM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
         act.into_obj(),
         lean_types::Option::some(cancel_token.clone()),
     )?;
-    let eio = Closure::cast_ref(&wrapped).apply1(Obj::boxed(0));
+    let eio = Closure::from_obj(wrapped).into_apply1(Obj::boxed(0));
     let task: Task<Obj> = Task::from_obj(
         slean_init::system::init::system::io::eio_as_task(eio, Nat::small(0)).into_obj(),
     );
@@ -118,9 +118,9 @@ pub fn meta_as_task(m: &mut MetaM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
         |core, caps, _| {
             crate::meta::basic_misc::exports::meta_m_run(
                 core,
-                caps[0].clone(),
-                Value::from_obj(caps[1].clone()),
-                Value::from_obj(caps[2].clone()),
+                caps[0].take(),
+                Value::from_obj(caps[1].take()),
+                Value::from_obj(caps[2].take()),
             )
             .map(Value::into_obj)
             .map_err(Value::into_obj)
@@ -130,7 +130,7 @@ pub fn meta_as_task(m: &mut MetaM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
     let f = Closure::from_fn_with(vec![], 1, |_, mut args| {
         let c = args.pop().expect("the task's action");
         Closure::from_monadic_fn_with::<MetaFamily>(vec![c], 0, |m, caps, _| {
-            let r = Closure::cast_ref(&caps[0]).call(m.inner_mut(), Vec::new())?;
+            let r = Closure::from_obj(caps[0].take()).into_call(m.inner_mut(), Vec::new())?;
             let (a, s) = pair(&r);
             m.state().set(Value::from_obj(s));
             Ok(a)
@@ -152,15 +152,16 @@ pub fn term_as_task(m: &mut TermM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
         |meta, caps, _| {
             use lean_obj::monad::MonadHandle as _;
             let ctx: lean_types::lean::elab::term::term_elab_m::Context =
-                Value::from_obj(caps[1].clone());
+                Value::from_obj(caps[1].take());
+            let action = Closure::from_obj(caps[0].take());
             let (r, s) = lean_obj::monad::Layer::run(
                 &ctx,
-                Value::from_obj(caps[2].clone()),
+                Value::from_obj(caps[2].take()),
                 meta.reborrow(),
                 |m2| {
                     let mut m3 = m2.reborrow();
                     let m: &mut TermM<'_> = &mut m3;
-                    Closure::cast_ref(&caps[0]).call(m, Vec::new())
+                    action.into_call(m, Vec::new())
                 },
             );
             let s: lean_types::lean::elab::term::term_elab_m::TermState = s;
@@ -171,7 +172,7 @@ pub fn term_as_task(m: &mut TermM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
     let f = Closure::from_fn_with(vec![], 1, |_, mut args| {
         let c = args.pop().expect("the task's action");
         Closure::from_monadic_fn_with::<TermFamily>(vec![c], 0, |m, caps, _| {
-            let r = Closure::cast_ref(&caps[0]).call(m.inner_mut(), Vec::new())?;
+            let r = Closure::from_obj(caps[0].take()).into_call(m.inner_mut(), Vec::new())?;
             let (a, s) = pair(&r);
             m.state().set(Value::from_obj(s));
             Ok(a)
@@ -194,15 +195,16 @@ pub fn tactic_as_task(m: &mut TacticM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
         |term, caps, _| {
             use lean_obj::monad::MonadHandle as _;
             let ctx: lean_types::lean::elab::tactic::basic::Context =
-                Value::from_obj(caps[1].clone());
+                Value::from_obj(caps[1].take());
+            let action = Closure::from_obj(caps[0].take());
             let (r, s) = lean_obj::monad::Layer::run(
                 &ctx,
-                Value::from_obj(caps[2].clone()),
+                Value::from_obj(caps[2].take()),
                 term.reborrow(),
                 |m2| {
                     let mut m3 = m2.reborrow();
                     let m: &mut TacticM<'_> = &mut m3;
-                    Closure::cast_ref(&caps[0]).call(m, Vec::new())
+                    action.into_call(m, Vec::new())
                 },
             );
             let s: lean_types::lean::elab::term::term_elab_m::TacticState = s;
@@ -213,7 +215,7 @@ pub fn tactic_as_task(m: &mut TacticM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
     let f = Closure::from_fn_with(vec![], 1, |_, mut args| {
         let c = args.pop().expect("the task's action");
         Closure::from_monadic_fn_with::<TacticFamily>(vec![c], 0, |m, caps, _| {
-            let r = Closure::cast_ref(&caps[0]).call(m.inner_mut(), Vec::new())?;
+            let r = Closure::from_obj(caps[0].take()).into_call(m.inner_mut(), Vec::new())?;
             let (a, s) = pair(&r);
             m.state().set(Value::from_obj(s));
             Ok(a)

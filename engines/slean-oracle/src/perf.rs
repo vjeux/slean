@@ -62,11 +62,7 @@ pub fn describe_machine(id: Option<String>) -> Machine {
     let logical = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(0);
-    let mem_kb: f64 = read("/proc/meminfo")
-        .lines()
-        .find_map(|l| l.strip_prefix("MemTotal:"))
-        .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
-        .unwrap_or(0.0);
+    let mem_kb = (slean_base::mem::total() >> 10) as f64;
     let os = read("/etc/os-release")
         .lines()
         .find_map(|l| l.strip_prefix("PRETTY_NAME="))

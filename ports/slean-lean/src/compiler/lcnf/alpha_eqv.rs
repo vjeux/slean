@@ -15,13 +15,8 @@ use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
 use rustc_hash::FxHashMap;
 use slean_rt::containers::key::Key;
+use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::tree_map::TreeMapExt;
-use std::cmp::Ordering;
-
-/// `FVarIdMap`'s order: `Name.quickCmp` of the names.
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> Ordering {
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
-}
 
 /// `EqvM`'s context, the second code's binders mapped to the first's: a Rust map, or Lean's
 /// `FVarIdMap FVarId` as an exported entry receives it.
@@ -458,9 +453,9 @@ impl Eqv {
 /// `sortAlts`: constructor alternatives by name, the default last (with `Array.qsort`, whose order
 /// for alternatives that the comparison doesn't tell apart is its own).
 fn sort_alts(alts: &LArray<Alt>) -> Vec<Alt> {
-    let name_lt = |x: &Name, y: &Name| slean_rt::containers::name::cmp(x, y).is_lt();
+    let name_lt = |x: &Name, y: &Name| slean_leanobj::form::name_cmp(x, y).is_lt();
     let mut v: Vec<Alt> = alts.iter().cloned().collect();
-    crate::compiler_ir::qsort(&mut v, &|a, b| match (a.view(), b.view()) {
+    slean_base::sort::qsort(&mut v, |a, b| match (a.view(), b.view()) {
         (AltView::Alt { .. } | AltView::CtorAlt { .. }, AltView::Default { .. }) => true,
         (AltView::Alt { ctor_name: x, .. }, AltView::Alt { ctor_name: y, .. }) => name_lt(x, y),
         (AltView::CtorAlt { info: x, .. }, AltView::CtorAlt { info: y, .. }) => {
@@ -540,7 +535,7 @@ pub mod entries {
     #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.withFVar", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed), red_arg_boxed)]
     pub fn with_fvar(f1: FVarId, f2: FVarId, x: Obj, ctx: &Obj) -> Obj {
         let m = TreeMap::<FVarId, FVarId>::from_obj(ctx.clone()).insert(fvar_cmp, f2, f1);
-        Closure::from_obj(x).apply1(m.into_obj())
+        Closure::from_obj(x).into_apply1(m.into_obj())
     }
 
     /// `withParams ps1 ps2 x`: `false` for different sizes, else its `go 0`.
@@ -584,7 +579,7 @@ pub mod entries {
             m = m.insert(fvar_cmp, p2.fvar_id().clone(), p1.fvar_id().clone());
             i += 1;
         }
-        let r = Closure::from_obj(x).apply1(m.into_obj());
+        let r = Closure::from_obj(x).into_apply1(m.into_obj());
         (r.unbox() != Some(0)) as u8
     }
 

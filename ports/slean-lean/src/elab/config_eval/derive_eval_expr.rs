@@ -65,7 +65,7 @@ pub mod entries {
     ) -> R<Obj> {
         let f = |m: &mut MetaM<'_>, s: LString, xs: Vec<Expr>| -> R<Obj> {
             lean_obj::closure::Closure::from_obj(eval_expr_impl.clone())
-                .call(
+                .into_call(
                     m,
                     vec![s.into_obj(), lean_obj::LArray::from_vec(xs).into_obj()],
                 )

@@ -432,9 +432,9 @@ pub fn goal_to_interactive(
 )]
 pub fn inst_append_interactive_goals()
 -> lean_types::init::prelude::Append<lean_types::lean::widget::interactive_goal::InteractiveGoals> {
-    let f = lean_obj::closure::Closure::from_fn_with(vec![], 2, |_, a| {
+    let f = lean_obj::closure::Closure::from_fn_with(vec![], 2, |_, mut a| {
         interactive_goals_append(
-            InteractiveGoals::from_obj(a[0].clone()),
+            InteractiveGoals::from_obj(a[0].take()),
             InteractiveGoals::cast_ref(&a[1]),
         )
         .into_obj()
@@ -498,17 +498,13 @@ pub fn with_goal_ctx_generic(
                 let get_options = MonadOptions::<lean_obj::Obj>::cast_ref(&c[3])
                     .get_options()
                     .clone();
-                let caps = vec![
-                    c[0].clone(),
-                    c[1].clone(),
-                    c[5].clone(),
-                    mvar_decl.into_obj(),
-                ];
+                let caps = vec![c[0].clone(), c[1].take(), c[5].take(), mvar_decl.into_obj()];
                 d.bind_with(get_options, caps, |c, opts| {
                     use lean_types::lean::hygiene::{
                         NameSanitizerState, NameSanitizerStateApi as _,
                     };
                     use lean_types::lean::metavar_context::{MetavarDecl, MetavarDeclApi as _};
+                    let (monad, control, action) = (c[0].take(), c[1].take(), c[2].take());
                     let mvar_decl = MetavarDecl::cast_ref(&c[3]);
                     let st = NameSanitizerState::mk(
                         lean_types::lean::data::options::Options::from_obj(opts),
@@ -527,11 +523,11 @@ pub fn with_goal_ctx_generic(
                             .fst()
                             .clone(),
                     );
-                    let x = lean_obj::closure::Closure::cast_ref(&c[2])
-                        .apply2(lctx.clone().into_obj(), mvar_decl.clone().into_obj());
+                    let x = lean_obj::closure::Closure::from_obj(action)
+                        .into_apply2(lctx.clone().into_obj(), mvar_decl.clone().into_obj());
                     crate::meta::generic::with_lctx(
-                        Value::from_obj(c[1].clone()),
-                        Value::from_obj(c[0].clone()),
+                        Value::from_obj(control),
+                        Value::from_obj(monad),
                         lctx,
                         mvar_decl.local_instances().clone(),
                         x,
@@ -548,7 +544,7 @@ pub fn with_goal_ctx_generic(
                 );
                 crate::env::exception::throw_error(
                     Value::from_obj(c[0].clone()),
-                    Value::from_obj(c[2].clone()),
+                    Value::from_obj(c[2].take()),
                     msg,
                 )
             }

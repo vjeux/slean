@@ -389,7 +389,7 @@ pub fn int_to_bit_vec_attr_add(
             }
         };
         lean_obj::closure::Closure::from_obj(imp.add().clone())
-            .call(
+            .into_call(
                 c,
                 vec![
                     decl.clone(),

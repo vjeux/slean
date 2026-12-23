@@ -30,7 +30,8 @@ pub const USAGE: &str = "  stale-code-check [--slean BIN]
       import, after commands that ran Lean's; a `repl` that imports the module while a build
       replaces it (spec 044 FR22); and runs of `lean` and a `repl` around another version stored into
       a module's `.olean` file through a mapping, which leaves the file's size and times as they were
-      (spec 017 FR27), or two whose imports of each other are turned round (spec 011 FR32): each prints
+      (spec 017 FR27), or two whose imports of each other are turned round (spec 011 FR32), or with a proof
+      in the proof cache that the first version's tactic made (spec 017 FR48): each prints
       what stock Lean does, and a damaged version, whatever it does, proves no `False`. And `exact?` in a
       process that imported a module before it was built again, and in the next process. BIN is a slean
       toolchain's lean (default target/slean-toolchain/bin/lean).
@@ -511,7 +512,12 @@ fn stored(w: &Workspace) -> Result<(), String> {
     let dir = if shm.is_dir() { shm } else { &temp };
     let dir = dir.join(format!("slean-stored-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let r = stored_in(w, &dir).and_then(|()| turned_round(w, &dir));
+    let disk = w.dir.join("proofs-on-disk");
+    std::fs::create_dir_all(&disk).map_err(|e| at(&disk, e))?;
+    let r = stored_in(w, &dir)
+        .and_then(|()| turned_round(w, &dir))
+        .and_then(|()| cached_proof(w, &dir))
+        .and_then(|()| cached_proof(w, &disk));
     let _ = std::fs::remove_dir_all(&dir);
     r
 }
@@ -616,6 +622,69 @@ fn turned_round(w: &Workspace, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// spec 017 FR48: a module's other version stored over its file in place, the time put back, and a proof made with the
+/// first one in the proof cache: `lean` makes the proof anew, as stock Lean, with the tactic that the module has now.
+/// (Both proofs are proofs: the kernel can't tell. Red first: on tmpfs the cache gave back the first one's.) Where the
+/// file's identity tells of every change the second run has the proof from the cache; elsewhere none is kept.
+fn cached_proof(w: &Workspace, dir: &Path) -> Result<(), String> {
+    let mut versions = Vec::new();
+    for way in [1, 2] {
+        let text = format!(
+            "theorem way1 : 2 + 2 = 4 := rfl\ntheorem way2 : 2 + 2 = 4 := rfl\n\
+             macro \"found\" : tactic => `(tactic| exact way{way})\n"
+        );
+        versions.push(compiled(w, dir, "Tactic", &text)?);
+    }
+    if versions[0].len() != versions[1].len() {
+        return Err("Tactic's two versions have different sizes".into());
+    }
+    let module = dir.join("Tactic.olean");
+    let text = "import Tactic\ntheorem four : 2 + 2 = 4 := by found\n#print four\n";
+    std::fs::write(w.dir.join("slean/Cached.lean"), text).map_err(|e| at(dir, e))?;
+    std::thread::sleep(Duration::from_millis(3300));
+    let cached = |log: &str| -> Result<(i32, String, String), String> {
+        let mut lean = w.command(true, "lean");
+        lean.current_dir(w.dir.join("slean"))
+            .env("LEAN_PATH", dir)
+            .env("SLEAN_PROOF_CACHE", dir.join("proofs"))
+            .env("SLEAN_TUNE", "proof-cache-min-ms=0")
+            .env("SLEAN_LOG", log);
+        let o = lean.arg("Cached.lean").output();
+        let o = o.map_err(|e| format!("lean: {e}"))?;
+        let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+        let code = o.status.code().unwrap_or(-1);
+        Ok((code, text(&o.stdout), text(&o.stderr)))
+    };
+    for way in [1, 2, 1] {
+        slean_test_env::store_over(&module, &versions[way - 1]);
+        std::thread::sleep(Duration::from_millis(100));
+        let told = slean_olean::file::open(&module).map_err(|e| at(&module, e))?;
+        let told = told.told() == slean_olean::file::Told::All;
+        let want = lean_with(w, dir, false, &["Cached.lean"])?;
+        if want.0 != 0 || !want.1.contains(&format!("way{way}")) {
+            return Err(format!(
+                "stock Lean, way {way}: exit {}\n{}",
+                want.0, want.1
+            ));
+        }
+        for hit in [false, true] {
+            let (code, out, log) = cached("proof-cache")?;
+            if (code, &out) != (want.0, &want.1) {
+                return Err(format!(
+                    "a proof from the cache, way {way}: exit {code}\n{out}"
+                ));
+            }
+            if log.contains("proof-cache hit four") != (hit && told) {
+                return Err(format!(
+                    "way {way}, in {}: the proof is in the cache or isn't:\n{log}",
+                    dir.display()
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn stored_in(w: &Workspace, dir: &Path) -> Result<(), String> {
     let run = |slean, args: &[&str]| lean_with(w, dir, slean, args);
     let mut versions = Vec::new();
@@ -635,7 +704,7 @@ fn stored_in(w: &Workspace, dir: &Path) -> Result<(), String> {
     std::fs::write(&stored, STORED).map_err(|e| at(&stored, e))?;
     let x = dir.join("X.olean");
     let mut map = mapped(&x, &versions[0])?;
-    let identity = || slean_olean::archive::FileId::of_path(x.as_os_str().as_encoded_bytes());
+    let identity = || slean_base::file::FileId::at(&x, true);
     let first = identity();
     // (long enough for the file to be recorded as valid)
     std::thread::sleep(Duration::from_millis(3300));

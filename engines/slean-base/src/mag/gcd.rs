@@ -18,7 +18,7 @@
 //! shrinks in each. A half-gcd's matrix and numbers are besides checked modulo a prime of 61 bits
 //! ([`Cofactors::take`]), and thrown away if they don't agree.
 
-use super::ntt::{CHECK, mul_check};
+use super::ntt::{CHECK, mul_check, rest};
 use super::{add_mag, cmp_mag, divrem_mag, mul_mag, norm, rem_limb, sub_mag, trim};
 use core::cmp::Ordering as Ord;
 
@@ -33,8 +33,8 @@ struct Limits {
 
 /// The fastest of those measured on random numbers of 6,000 to 40,000 limbs.
 const LIMITS: Limits = Limits {
-    half_gcd: 5000,
-    base: 1500,
+    half_gcd: 1500,
+    base: 600,
 };
 
 /// `gcd a b` of magnitudes.
@@ -82,12 +82,22 @@ fn gcd_by(a: &[u64], b: &[u64], limits: Limits) -> Vec<u64> {
     }
 }
 
-/// `gcd u v` of words.
-fn gcd_limb(mut u: u64, mut v: u64) -> u64 {
+/// `gcd u v` of words, or of two together, by Euclid's divisions.
+pub fn gcd_words(mut u: u128, mut v: u128) -> u128 {
     while v != 0 {
+        if let (Ok(mut a), Ok(mut b)) = (u64::try_from(u), u64::try_from(v)) {
+            while b != 0 {
+                (a, b) = (b, a % b);
+            }
+            return a.into();
+        }
         (u, v) = (v, u % v);
     }
     u
+}
+
+fn gcd_limb(u: u64, v: u64) -> u64 {
+    gcd_words(u.into(), v.into()) as u64
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -372,10 +382,10 @@ impl Cofactors {
     fn take(&self, (x, y): (&[u64], &[u64]), (nx, ny): (&[u64], &[u64])) -> bool {
         let plus = |a: u64, b: u64| (a + b) % CHECK;
         let minus = |a: u64| (CHECK - a) % CHECK;
-        let [x, y, nx, ny] = [x, y, nx, ny].map(|v| rem_limb(v, CHECK));
+        let [x, y, nx, ny] = [x, y, nx, ny].map(rest);
         let [[a, b], [c, d]] = self.0.each_ref().map(|r| {
             r.each_ref().map(|e| {
-                let v = rem_limb(&e.mag, CHECK);
+                let v = rest(&e.mag);
                 if e.neg { minus(v) } else { v }
             })
         });
@@ -611,6 +621,31 @@ mod tests {
             let (a, b) = (mul_mag(&f0, &[k]), mul_mag(&f1, &[k]));
             assert_eq!(gcd_mag(&a, &b), gcd_binary(&a, &b));
         }
+    }
+
+    /// spec 014 FR92: the `gcd` of words and of pairs of them: a common factor of two numbers without one,
+    /// and 0 as one of them or both.
+    #[test]
+    fn gcds_of_words() {
+        let mut rng = Rng(0x1409_1e6c_6a5b_33d2);
+        for i in 0..4000 {
+            let size = [20, 32, 60, 64][i % 4];
+            let (a, b, c) = (
+                rng.next() >> (64 - size),
+                rng.next(),
+                rng.next() >> (64 - size),
+            );
+            let (a, b, c) = [a, b, c].map(u128::from).into();
+            let (mut g, mut h) = (a, b);
+            while h > 0 {
+                (g, h) = (h, g % h);
+            }
+            assert_eq!(gcd_words(a, b), g);
+            assert_eq!(gcd_words(a * c, b * c), g * c);
+            assert_eq!((gcd_words(a, 0), gcd_words(0, a * b)), (a, a * b));
+        }
+        assert_eq!(gcd_words(0, 0), 0);
+        assert_eq!(gcd_words(u128::MAX, u64::MAX.into()), u64::MAX.into());
     }
 
     /// Limits at which numbers of a few hundred limbs go through the half-gcd's recursion.

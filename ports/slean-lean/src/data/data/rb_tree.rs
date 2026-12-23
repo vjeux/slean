@@ -175,7 +175,7 @@ pub fn all(_cmp: &Obj, t: Obj, p: Obj) -> bool {
     let _cmp = Closure::cast_ref(_cmp);
     let q = Closure::from_fn_with(vec![p], 2, |c, mut args| {
         args.pop();
-        Closure::cast_ref(&c[0]).apply1(args.pop().unwrap())
+        Closure::from_obj(c[0].take()).into_apply1(args.pop().unwrap())
     });
     all_obj(&q, &t)
 }
@@ -185,7 +185,7 @@ pub fn any(_cmp: &Obj, t: Obj, p: Obj) -> bool {
     let _cmp = Closure::cast_ref(_cmp);
     let q = Closure::from_fn_with(vec![p], 2, |c, mut args| {
         args.pop();
-        Closure::cast_ref(&c[0]).apply1(args.pop().unwrap())
+        Closure::from_obj(c[0].take()).into_apply1(args.pop().unwrap())
     });
     any_obj(&q, &t)
 }
@@ -237,7 +237,7 @@ pub fn filter(cmp: Obj, f: Obj, m: Obj) -> Obj {
     let cmp = Closure::from_obj(cmp);
     let f = Closure::from_obj(f);
     keys(&m).into_iter().fold(raw::leaf(), |r, a| {
-        if truthy(f.apply1(a.clone())) {
+        if truthy(f.clone().into_apply1(a.clone())) {
             insert_obj(&cmp, r, a, unit())
         } else {
             r

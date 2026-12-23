@@ -15,6 +15,7 @@ use crate::process::{self, Exit, Spec, Usage};
 use crate::slean::{self, Slean};
 use crate::toolchain::{self, Reference};
 use serde::{Deserialize, Serialize};
+use slean_base::part::Part;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -858,15 +859,15 @@ struct ScriptRun {
     artifacts: BTreeMap<String, String>,
 }
 
-/// The extensions of the build outputs compared byte for byte (the .olean bytes
-/// the writer produces are part of the results bar).
-const ARTIFACT_EXTENSIONS: &[&str] = &[
-    ".olean",
-    ".olean.server",
-    ".olean.private",
-    ".ilean",
-    ".ir",
-    ".ir.sig",
+/// The build outputs compared byte for byte (the .olean bytes the writer produces are part of the results
+/// bar).
+const COMPARED: [Part; 6] = [
+    Part::Olean,
+    Part::Server,
+    Part::Private,
+    Part::Ilean,
+    Part::Ir,
+    Part::IrSig,
 ];
 
 /// The names of the two sides' script trees (`runs/<corpus>/<name>`): the same length, so that
@@ -905,8 +906,8 @@ fn each_output(
             continue;
         }
         let name = e.file_name().to_string_lossy().to_string();
-        let output =
-            name.ends_with(".slean") || ARTIFACT_EXTENSIONS.iter().any(|x| name.ends_with(x));
+        let output = Part::split(&name)
+            .is_some_and(|(_, part)| part == Part::Slean || COMPARED.contains(&part));
         if output
             && name.starts_with(stem)
             && let Ok(m) = e.metadata()
@@ -930,9 +931,8 @@ pub fn collect_artifacts(
     collect_artifacts_with(dir, before, stem, rewrite, &slean_parts)
 }
 
-/// The part files (suffix and bytes) a module's own `.slean` file holds, a module pack (spec 017
-/// FR45: byte for byte its `.olean`, `.olean.server`, `.olean.private`, `.ir.sig` and `.ir`).
-fn slean_parts(path: &Path) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
+/// The part files a module's own `.slean` file holds, a module pack, each with its bytes (spec 017 FR45).
+fn slean_parts(path: &Path) -> Result<Vec<(Part, Vec<u8>)>, String> {
     let held = slean_pack::held::Held::Own(path.to_path_buf());
     let name = path
         .file_stem()
@@ -941,7 +941,7 @@ fn slean_parts(path: &Path) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
     let mut parts = slean_pack::held::module_files(&held, &name)?;
     // spec 017 FR62: and its `.ilean`, which a native build keeps in it.
     if let Some(ilean) = slean_pack::ilean::of_module_pack(path) {
-        parts.push((".ilean", ilean));
+        parts.push((Part::Ilean, ilean));
     }
     Ok(parts)
 }
@@ -956,7 +956,7 @@ fn collect_artifacts_with(
     before: &Written,
     stem: &str,
     rewrite: Option<(&[u8], &[u8])>,
-    expand: &dyn Fn(&Path) -> Result<Vec<(&'static str, Vec<u8>)>, String>,
+    expand: &dyn Fn(&Path) -> Result<Vec<(Part, Vec<u8>)>, String>,
 ) -> BTreeMap<String, String> {
     // spec 040 FR58: an `.olean` part is also kept under its hash, to be opened as a module
     // when the other side's bytes differ.
@@ -977,7 +977,7 @@ fn collect_artifacts_with(
         }
         let rel = p.strip_prefix(dir).unwrap_or(&p);
         let rel = rel.to_string_lossy().to_string();
-        let Some(base) = rel.strip_suffix(".slean") else {
+        let Some((base, Part::Slean)) = Part::split(&rel) else {
             // (spec 017 FR46: a pack that `leanir` wrote counts as the file it stands for)
             let bytes = match slean_pack::adapter::holds_code(&p) {
                 true => slean_pack::adapter::held_part_file(&p),
@@ -993,9 +993,9 @@ fn collect_artifacts_with(
         // as if slean had written them; the `.slean` itself is no output of the reference.
         match expand(&p) {
             Ok(parts) => {
-                for (suffix, bytes) in parts {
-                    if ARTIFACT_EXTENSIONS.contains(&suffix) {
-                        let key = format!("{base}{suffix}");
+                for (part, bytes) in parts {
+                    if COMPARED.contains(&part) {
+                        let key = part.name(base);
                         let h = hash(&key, bytes);
                         out.insert(key, h);
                     }
@@ -1065,7 +1065,7 @@ pub fn artifact_differences_with(
     reference: &BTreeMap<String, String>,
     slean: &BTreeMap<String, String>,
     store: Option<&Path>,
-    open: &dyn Fn(&[(&str, PathBuf)], &[(&str, PathBuf)]) -> Result<(), String>,
+    open: &dyn Fn(&[(Part, PathBuf)], &[(Part, PathBuf)]) -> Result<(), String>,
 ) -> Vec<String> {
     use crate::olean_store::Verdict;
     let verdicts = store
@@ -1139,18 +1139,15 @@ fn renamed_parts(
     reference: &BTreeMap<String, String>,
     slean: &BTreeMap<String, String>,
     store: &Path,
-    open: &dyn Fn(&[(&str, PathBuf)], &[(&str, PathBuf)]) -> Result<(), String>,
+    open: &dyn Fn(&[(Part, PathBuf)], &[(Part, PathBuf)]) -> Result<(), String>,
 ) -> Vec<(String, String, Result<(), String>)> {
-    const OLEAN: &[&str] = crate::olean_store::PARTS;
-    const IR: &[&str] = &[".ir.sig", ".ir"];
-    // The kind of a part: its chain's suffixes, and its place in them.
-    let kind = |p: &str| -> Option<(&'static [&'static str], usize)> {
-        [OLEAN, IR].into_iter().find_map(|chain| {
-            chain
-                .iter()
-                .rposition(|ext| p.ends_with(ext))
-                .map(|i| (chain, i))
-        })
+    const OLEAN: &[Part] = &Part::DATA;
+    const IR: &[Part] = &Part::CODE;
+    // The kind of a part: its chain, and its place there.
+    let kind = |p: &str| -> Option<(&'static [Part], usize)> {
+        let (_, part) = Part::split(p)?;
+        let place = |chain: &'static [Part]| Some((chain, chain.iter().position(|p| *p == part)?));
+        [OLEAN, IR].into_iter().find_map(place)
     };
     let dir = |p: &str| Path::new(p).parent().map(Path::to_path_buf);
     let only = |a: &BTreeMap<String, String>, b: &BTreeMap<String, String>| -> Vec<String> {
@@ -1180,7 +1177,7 @@ fn renamed_parts(
         let verdict = if chain == OLEAN {
             open(&rc, &sc)
         } else {
-            let read = |files: &[(&str, PathBuf)]| -> Result<slean_ir::load::ModuleIr, String> {
+            let read = |files: &[(Part, PathBuf)]| -> Result<slean_ir::load::ModuleIr, String> {
                 let paths: Vec<&PathBuf> = files.iter().map(|(_, f)| f).collect();
                 let img =
                     slean_olean::image::Image::open_chain(&paths).map_err(|e| e.to_string())?;
@@ -1200,10 +1197,10 @@ fn renamed_parts(
 fn chain_of(
     side: &BTreeMap<String, String>,
     path: &str,
-    chain: &[&'static str],
+    chain: &[Part],
     i: usize,
     store: &Path,
-) -> Option<Vec<(&'static str, PathBuf)>> {
+) -> Option<Vec<(Part, PathBuf)>> {
     let span = |f: &Path| -> Option<(u64, u64)> {
         let bytes = std::fs::read(f).ok()?;
         let part = slean_olean::image::Part::from_vec(f.to_path_buf(), bytes).ok()?;
@@ -1213,15 +1210,10 @@ fn chain_of(
     let last = crate::olean_store::get(store, side.get(path)?)?;
     let mut base = span(&last)?.0;
     let mut parts = vec![(chain[i], last)];
-    for ext in chain[..i].iter().rev() {
+    for part in chain[..i].iter().rev() {
         let found: Vec<(u64, PathBuf)> = side
             .iter()
-            .filter(|(q, _)| {
-                Path::new(q.as_str()).parent() == dir
-                    && q.ends_with(ext)
-                    && chain.iter().rposition(|e| q.ends_with(e))
-                        == chain.iter().position(|e| e == ext)
-            })
+            .filter(|(q, _)| Path::new(q.as_str()).parent() == dir && part.is(q.as_ref()))
             .filter_map(|(_, h)| {
                 let f = crate::olean_store::get(store, h)?;
                 let (b, e) = span(&f)?;
@@ -1230,7 +1222,7 @@ fn chain_of(
             .collect();
         let [(b, f)] = <[_; 1]>::try_from(found).ok()?;
         base = b;
-        parts.insert(0, (*ext, f));
+        parts.insert(0, (*part, f));
     }
     Some(parts)
 }
@@ -1535,19 +1527,15 @@ pub fn harness_key(kind: &str, version: u64, side: H) -> KeyBuilder {
     k
 }
 
-/// spec 015 FR21 / spec 031: the variables an item of Lean's tests adds to slean's side.
-/// Lake's own tests check stock Lake's outputs exactly (the precompiled `.so` files, plugins in
-/// setup files), which slean promises only under `SLEAN_TUNE=precompile=clang`; its native
-/// precompilation has a check of its own (`cargo xtask lake-precompile-check`; perf-daemon,
-/// Dec 13).
+/// spec 040 FR50: the variables an item of Lean's tests adds to slean's side. One of Lake's own asserts that the shared
+/// libraries of precompiled modules lie in the build directory, which slean makes only under
+/// `SLEAN_TUNE=precompile=clang` (spec 015 FR21; DIFFERENCES.md, "No native code from files"), and some that
+/// modules' files are `.olean` ones ([`OLEAN_ITEMS`]). All others run as a user's builds do.
 pub fn item_slean_env(id: &str) -> &'static [(&'static str, &'static str)] {
-    const CLANG: (&str, &str) = ("SLEAN_TUNE", "precompile=clang");
-    const OLEAN: (&str, &str) = ("SLEAN_PACK", "0");
-    match (id.starts_with("tests/lake/"), OLEAN_ITEMS.contains(&id)) {
-        (true, true) => &[CLANG, OLEAN],
-        (true, false) => &[CLANG],
-        (false, true) => &[OLEAN],
-        (false, false) => &[],
+    match id {
+        "tests/lake/tests/precompileLink" => &[("SLEAN_TUNE", "precompile=clang")],
+        id if OLEAN_ITEMS.contains(&id) => &[("SLEAN_PACK", "0")],
+        _ => &[],
     }
 }
 
@@ -3204,13 +3192,13 @@ mod tests {
         std::fs::write(dir.join("lib/lean/A/B.slean"), b"store").unwrap();
         std::fs::write(dir.join("lib/lean/A/B.ilean"), b"ilean").unwrap();
         std::fs::write(dir.join("lib/lean/A/C.slean"), b"bad").unwrap();
-        let expand = |p: &Path| -> Result<Vec<(&'static str, Vec<u8>)>, String> {
+        let expand = |p: &Path| -> Result<Vec<(Part, Vec<u8>)>, String> {
             if p.ends_with("A/B.slean") {
                 Ok(vec![
-                    (".olean", b"o".to_vec()),
-                    (".olean.server", b"s".to_vec()),
-                    (".ir.sig", b"g".to_vec()),
-                    (".ir", b"i".to_vec()),
+                    (Part::Olean, b"o".to_vec()),
+                    (Part::Server, b"s".to_vec()),
+                    (Part::IrSig, b"g".to_vec()),
+                    (Part::Ir, b"i".to_vec()),
                 ])
             } else {
                 Err("not a .slean store".into())
@@ -3517,21 +3505,20 @@ mod tests {
         };
         let (r, s) = (chain("private"), chain("private, renumbered"));
         let seen = std::sync::Mutex::new(vec![]);
-        let same = |a: &[(&str, PathBuf)], b: &[(&str, PathBuf)]| {
-            seen.lock().unwrap().push((
-                a.iter().map(|p| p.0.to_string()).collect::<Vec<_>>(),
-                b.len(),
-            ));
+        let same = |a: &[(Part, PathBuf)], b: &[(Part, PathBuf)]| {
+            seen.lock()
+                .unwrap()
+                .push((a.iter().map(|p| p.0).collect::<Vec<_>>(), b.len()));
             Ok(())
         };
         assert!(artifact_differences_with(&r, &s, Some(&store), &same).is_empty());
         {
             let seen = seen.lock().unwrap();
             assert_eq!(seen.len(), 1);
-            assert_eq!(seen[0].0, [".olean", ".olean.server", ".olean.private"]);
+            assert_eq!(seen[0].0, Part::DATA);
             assert_eq!(seen[0].1, 3);
         }
-        let other = |_: &[(&str, PathBuf)], _: &[(&str, PathBuf)]| Err("decl x".to_string());
+        let other = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Err("decl x".to_string());
         let d = artifact_differences_with(&r, &s, Some(&store), &other);
         assert_eq!(d.len(), 1, "{d:?}");
         assert!(

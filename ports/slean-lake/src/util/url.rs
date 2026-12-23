@@ -151,7 +151,7 @@ pub(crate) fn get_url_q_in(
                     }
                 };
                 if code == lean_obj::Nat::from_u64(200) {
-                    Ok(Some(crate::util::elog::trim_ascii(stdout).to_string()))
+                    Ok(Some(slean_base::chars::trim_ascii(stdout).to_string()))
                 } else if code == lean_obj::Nat::from_u64(404) {
                     Ok(None)
                 } else {
@@ -214,17 +214,18 @@ pub fn foldl_utf8_m(
     let v = c as u32;
     let bind = monad.as_obj().ctor().expect("a Monad").field(1).clone();
     let bv = || Obj::boxed(v as usize);
-    if v <= 0x7f {
-        step(&f, init, v as u8)
-    } else if v <= 0x7ff {
+    let ([first, ..], bytes) = slean_base::utf8::encode(v);
+    if bytes == 1 {
+        step(&f, init, first)
+    } else if bytes == 2 {
         let k = utf8_k3_pap(bv(), f.clone()).into_obj();
-        bind_k(&bind, step(&f, init, ((v >> 6) as u8) & 0x1f | 0xc0), k)
-    } else if v <= 0xffff {
+        bind_k(&bind, step(&f, init, first), k)
+    } else if bytes == 3 {
         let k = utf8_k4_pap(bv(), f.clone(), bind.clone()).into_obj();
-        bind_k(&bind, step(&f, init, ((v >> 12) as u8) & 0x0f | 0xe0), k)
+        bind_k(&bind, step(&f, init, first), k)
     } else {
         let k = utf8_k2_pap(bv(), f.clone(), bind.clone()).into_obj();
-        bind_k(&bind, step(&f, init, ((v >> 18) as u8) & 0x07 | 0xf0), k)
+        bind_k(&bind, step(&f, init, first), k)
     }
 }
 
@@ -267,13 +268,13 @@ pub fn foldl_utf8_m_lam_2(
     let (m, o) = (Obj::boxed(0x3f), Obj::boxed(0x80));
     let k1 = utf8_k0_pap(bv(), m.clone(), o.clone(), f.clone()).into_obj();
     let k2 = utf8_k1_pap(bv(), m, o, f.clone(), bind.clone(), k1).into_obj();
-    bind_k(&bind, step(&f, s, ((v >> 12) as u8) & 0x3f | 0x80), k2)
+    bind_k(&bind, step(&f, s, slean_base::utf8::encode(v).0[1]), k2)
 }
 
 /// `Lake.foldlUtf8M._redArg._lam_3`: a 2-byte character's last byte.
 #[lean_obj::lean_export("Lake.foldlUtf8M._redArg._lam_3", boxed)]
 pub fn foldl_utf8_m_lam_3(v: u32, f: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
-    step(&f, s, (v as u8) & 0x3f | 0x80)
+    step(&f, s, slean_base::utf8::encode(v).0[1])
 }
 
 /// `Lake.foldlUtf8M._redArg._lam_4`: a 3-byte character's second byte, then its last.
@@ -292,7 +293,7 @@ pub fn foldl_utf8_m_lam_4(
         f.clone(),
     )
     .into_obj();
-    bind_k(&bind, step(&f, s, ((v >> 6) as u8) & 0x3f | 0x80), k)
+    bind_k(&bind, step(&f, s, slean_base::utf8::encode(v).0[1]), k)
 }
 
 /// `Lake.foldlUtf8 c f init`: `Id.run <| foldlUtf8M c (pure <| f · ·) init`.

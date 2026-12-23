@@ -119,9 +119,9 @@ pub fn delta_rhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId, decl_name: &Name) -> Res
         let p = lean_obj::closure::Closure::from_fn_with(
             vec![decl_name.clone().into_obj()],
             1,
-            |caps, args| {
+            |caps, mut args| {
                 let n = Name::cast_ref(&caps[0]);
-                let x = Name::from_obj(args[0].clone());
+                let x = Name::from_obj(args[0].take());
                 lean_types::Boxed::new(lean_types::externs::init::prelude::name_beq(&x, n))
                     .into_obj()
             },

@@ -29,7 +29,7 @@ fn run_meta_m(ctx: Obj, x: Closure) -> Obj {
     let action = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
         vec![x.into_obj()],
         0,
-        |m, caps, _| without_context(Closure::cast_ref(&caps[0]).call(m, Vec::new())),
+        |m, caps, _| without_context(Closure::from_obj(caps[0].take()).into_call(m, Vec::new())),
     );
     let r = crate::meta::basic_misc::exports::pp_context_run_meta_m(
         &PPContext::from_obj(ctx),
@@ -43,7 +43,7 @@ fn run_core_m(ctx: Obj, x: Closure) -> Obj {
     let action = Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
         vec![x.into_obj()],
         0,
-        |m, caps, _| without_context(Closure::cast_ref(&caps[0]).call(m, Vec::new())),
+        |m, caps, _| without_context(Closure::from_obj(caps[0].take()).into_call(m, Vec::new())),
     );
     let r = crate::meta::basic_misc::exports::pp_context_run_core_m(
         &PPContext::from_obj(ctx),

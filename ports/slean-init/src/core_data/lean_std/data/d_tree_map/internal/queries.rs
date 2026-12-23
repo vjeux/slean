@@ -50,7 +50,7 @@ fn step(tag: u8, d: Obj) -> Obj {
 }
 
 /// A `ForInStep`'s constructor index and its value.
-fn step_parts(s: &Obj) -> (u8, Obj) {
+fn step_parts(s: Obj) -> (u8, Obj) {
     let c = s.ctor().expect("a ForInStep");
     (c.tag(), c.field(0).clone())
 }
@@ -69,26 +69,30 @@ fn for_in_step(inst: Obj, f: Obj, init: Obj, t: Obj) -> Obj {
         c.field(3).clone(),
         c.field(4).clone(),
     );
+    // The node is let go of before `f` runs, as in compiled code: `f` holds the entry alone when
+    // nothing else holds the map.
+    drop(t);
     let left = for_in_step(inst.clone(), f.clone(), init, l);
     let after_left = Closure::from_fn_with(vec![inst, f, k, v, r], 1, |caps, mut args| {
         let s = args.remove(0);
         let m = Monad::<Obj>::from_obj(caps[0].clone());
-        let (tag, d) = step_parts(&s);
+        let (tag, d) = step_parts(s);
         if tag == 0 {
             return monad_pure(&m, step(0, d));
         }
-        let x = Closure::cast_ref(&caps[1]).apply3(caps[2].clone(), caps[3].clone(), d);
+        let (k, v) = (caps[2].take(), caps[3].take());
+        let x = Closure::cast_ref(&caps[1]).apply3(k, v, d);
         let after_node = Closure::from_fn_with(
-            vec![caps[0].clone(), caps[1].clone(), caps[4].clone()],
+            vec![caps[0].take(), caps[1].take(), caps[4].take()],
             1,
             |caps, mut args| {
                 let s = args.remove(0);
-                let (tag, d) = step_parts(&s);
+                let (tag, d) = step_parts(s);
                 if tag == 0 {
                     let m = Monad::<Obj>::from_obj(caps[0].clone());
                     return monad_pure(&m, step(0, d));
                 }
-                for_in_step(caps[0].clone(), caps[1].clone(), d, caps[2].clone())
+                for_in_step(caps[0].take(), caps[1].take(), d, caps[2].take())
             },
         );
         monad_bind(&m, x, after_node)

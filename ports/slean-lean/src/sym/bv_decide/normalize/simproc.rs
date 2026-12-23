@@ -639,7 +639,7 @@ pub fn nat_log2_exact(n: &Nat) -> lean_types::Option<Nat> {
     if n.is_zero() {
         return lean_types::Option::none();
     }
-    let k = slean_init::arith::init::data::nat::log2::log2(n);
+    let k = n.log2();
     if small(2).pow(&k) == *n {
         lean_types::Option::some(k)
     } else {

@@ -4,7 +4,6 @@
 //! `findPrioritizedCompletionPartitionsAt`) stays compiled: it orders the groups of a
 //! `Std.HashMap`.
 
-use crate::server::support;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Shared, Value};
 use lean_types::init::prelude::{PosRaw, Syntax};
@@ -268,11 +267,11 @@ fn compute_prioritized_completion_partitions(
             None => partitions.push((key, vec![item])),
         }
     }
-    let mut lt = |a: &(
+    let lt = |a: &(
         (bool, Option<Nat>),
         Vec<Prod<ContextualizedCompletionInfo, Nat>>,
     ),
-                  b: &(
+              b: &(
         (bool, Option<Nat>),
         Vec<Prod<ContextualizedCompletionInfo, Nat>>,
     )| {
@@ -290,7 +289,7 @@ fn compute_prioritized_completion_partitions(
             },
         }
     };
-    support::qsort(&mut partitions, &mut lt);
+    slean_base::sort::qsort(&mut partitions, lt);
     LArray::from_vec(
         partitions
             .into_iter()

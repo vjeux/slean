@@ -407,7 +407,7 @@ static WITH_HEADER_EXCEPTIONS_DESC: LeanLazy<LString> = LeanLazy::new(|| {
 /// error.
 #[lean_obj::lean_export("Lean.Language.withHeaderExceptions", erased = [0], world, boxed, red_arg(x1, x2, x3 borrowed, void), red_arg_boxed)]
 pub fn with_header_exceptions(ex: Obj, act: Obj, ctx: &ProcessingContext) -> Obj {
-    let r = Closure::cast_ref(&act).apply2(ctx.clone().into_obj(), Obj::boxed(0));
+    let r = Closure::from_obj(act).into_apply2(ctx.clone().into_obj(), Obj::boxed(0));
     // not a Lean exception: the action's `IO` error (`(act ctx).toBaseIO`).
     match decode_est_out(r) {
         Ok(a) => a,
@@ -424,7 +424,7 @@ pub fn with_header_exceptions(ex: Obj, act: Obj, ctx: &ProcessingContext) -> Obj
                 ),
                 false,
             );
-            Closure::cast_ref(&ex).apply1(snap.into_obj())
+            Closure::from_obj(ex).into_apply1(snap.into_obj())
         }
     }
 }
@@ -594,7 +594,7 @@ pub fn inst_to_snapshot_tree_dynamic_snapshot_fn(s: Obj, trans: &Obj) -> Obj {
 /// run under the context, its value as `IO`'s result.
 #[lean_obj::lean_export("Lean.Language.instMonadLiftProcessingMProcessingTIO._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_lift_processing_m_fn(act: Obj, ctx: Obj) -> Obj {
-    let v = Closure::cast_ref(&act).apply2(ctx, Obj::boxed(0));
+    let v = Closure::from_obj(act).into_apply2(ctx, Obj::boxed(0));
     lean_obj::closure::est_out(Ok(v))
 }
 
@@ -746,7 +746,7 @@ pub fn inst_to_snapshot_tree_transformed_snap_lam_0(inst: Obj, s: Obj, r: &Obj) 
     use lean_types::lean::language::basic::{TransformedSnap, TransformedSnapApi};
     let s = TransformedSnap::<Obj>::from_obj(s);
     let r = compose(SnapshotTreeTransform::cast_ref(r).clone(), s.transform());
-    Closure::cast_ref(&inst).apply2(s.raw().clone(), r.into_obj())
+    Closure::from_obj(inst).into_apply2(s.raw().clone(), r.into_obj())
 }
 
 /// `instance [ToSnapshotTree α] : ToSnapshotTree (Option α)`.
@@ -758,7 +758,7 @@ pub fn inst_to_snapshot_tree_option(inst: Obj) -> Obj {
 #[lean_obj::lean_export("Lean.Language.instToSnapshotTreeOption._redArg._lam_0", boxed)]
 pub fn inst_to_snapshot_tree_option_lam_0(inst: Obj, a: Obj, r: &Obj) -> Obj {
     match LOption::<Obj>::from_obj(a).get() {
-        Some(a) => Closure::cast_ref(&inst).apply2(a.clone(), r.clone()),
+        Some(a) => Closure::from_obj(inst).into_apply2(a.clone(), r.clone()),
         None => SNAPSHOT_TREE_DEFAULT.get().clone(),
     }
 }
@@ -805,10 +805,10 @@ pub fn snapshot_tree_for_m(inst: Obj, s: SnapshotTree, f: Obj) -> Obj {
     let x = Closure::cast_ref(&f).apply1(s.element().clone().into_obj());
     d.bind_with(x, vec![inst, s.children().clone().into_obj(), f], |c, _| {
         crate::data::monad::Dict::of(&c[0]).fold_with(
-            LArray::<Obj>::from_obj(c[1].clone()),
+            LArray::<Obj>::from_obj(c[1].take()),
             0,
             Obj::boxed(0),
-            vec![c[0].clone(), c[2].clone()],
+            vec![c[0].clone(), c[2].take()],
             |_, caps, _, child| {
                 let tree =
                     SnapshotTree::from_obj(get(SnapshotTask::<Obj>::cast_ref(child).clone()));
@@ -825,10 +825,10 @@ pub fn snapshot_tree_fold_m(inst: Obj, s: SnapshotTree, f: Obj, init: Obj) -> Ob
     let x = Closure::cast_ref(&f).apply2(init, s.element().clone().into_obj());
     d.bind_with(x, vec![inst, s.children().clone().into_obj(), f], |c, a| {
         crate::data::monad::Dict::of(&c[0]).fold_with(
-            LArray::<Obj>::from_obj(c[1].clone()),
+            LArray::<Obj>::from_obj(c[1].take()),
             0,
             a,
-            vec![c[0].clone(), c[2].clone()],
+            vec![c[0].clone(), c[2].take()],
             |_, caps, acc, child| {
                 let tree =
                     SnapshotTree::from_obj(get(SnapshotTask::<Obj>::cast_ref(child).clone()));
@@ -923,7 +923,7 @@ pub fn entry_snapshot_tree_fold_m(inst: Obj, s: Obj, f: Obj, init: Obj) -> Obj {
 /// `SnapshotTask.bindIO._redArg._lam_0 act a`: the task of `act a` (a `BaseIO` action).
 #[lean_obj::lean_export("Lean.Language.SnapshotTask.bindIO._redArg._lam_0", world, boxed)]
 pub fn bind_io_lam_0(act: Obj, a: Obj) -> Obj {
-    let t = SnapshotTask::<Obj>::from_obj(Closure::cast_ref(&act).apply2(a, Obj::boxed(0)));
+    let t = SnapshotTask::<Obj>::from_obj(Closure::from_obj(act).into_apply2(a, Obj::boxed(0)));
     t.task().clone().into_obj()
 }
 
@@ -934,7 +934,7 @@ pub fn mk_incremental_processor_lam_0(old_ref: &Obj, process: Obj, ictx: Obj) ->
     let r = lean_obj::monad::LeanRef::<Obj>::new(old_ref.clone())
         .expect("the processor's state is a reference");
     let old = r.get();
-    let snap = Closure::cast_ref(&process).apply3(old, ictx, Obj::boxed(0));
+    let snap = Closure::from_obj(process).into_apply3(old, ictx, Obj::boxed(0));
     r.set(LOption::some(snap.clone()).into_obj());
     snap
 }
@@ -942,7 +942,7 @@ pub fn mk_incremental_processor_lam_0(old_ref: &Obj, process: Obj, ictx: Obj) ->
 /// `SnapshotTask.transformWith._redArg._lam_0 f trans a`: `f a` run under `trans`.
 #[lean_obj::lean_export("Lean.Language.SnapshotTask.transformWith._redArg._lam_0", boxed)]
 pub fn transform_with_lam_0(f: Obj, trans: &Obj, a: Obj) -> Obj {
-    Closure::cast_ref(&f).apply2(a, trans.clone())
+    Closure::from_obj(f).into_apply2(a, trans.clone())
 }
 
 /// `SnapshotTree.transform`'s `(·.transform trans)` for a child (its `mapMUnsafe` lambda).

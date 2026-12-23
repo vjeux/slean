@@ -97,7 +97,7 @@ unsafe fn copy_string(a: *mut lean_object) -> *mut lean_object {
 /// # Safety
 /// `a` is a live big-number object.
 unsafe fn copy_mpz(a: *mut lean_object) -> *mut lean_object {
-    unsafe { crate::nat::alloc_mpz(&crate::nat::mpz_value(a)) }
+    unsafe { crate::nat::alloc_mpz(mpz_is_neg(a), mpz_limbs(a)) }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -388,9 +388,7 @@ impl Hasher for PassHasher {
         self.0
     }
     fn write(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.0 = (self.0 << 8 | b as u64).wrapping_mul(0x100000001b3);
-        }
+        self.0 = slean_base::hash::fnv1a(self.0, bytes);
     }
     fn write_u64(&mut self, n: u64) {
         self.0 = n;

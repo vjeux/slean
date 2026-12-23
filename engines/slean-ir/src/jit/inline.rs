@@ -10,6 +10,7 @@ use crate::code::FxMap;
 use std::sync::Arc;
 
 use crate::name::Name;
+use crate::rename::{Given, Numbers, Rename};
 use crate::types::{Alt, Arg, Decl, Expr, FnBody, Instr, JoinPointId, Param, Terminal, VarId};
 
 /// The largest callee inlined, in instructions and terminals (nested bodies included): a boxed
@@ -53,8 +54,7 @@ pub(super) fn inline_calls_charging(
     let mut cx = Cx {
         callee,
         me: name,
-        next_var: info.max_var + 1,
-        next_jp: info.max_jp + 1,
+        numbers: Numbers::after(params, body),
         growth: 0,
         inlined: 0,
     };
@@ -74,9 +74,7 @@ pub(super) fn inline_calls_charging(
             &mut removed,
         )
     };
-    let mut info = info.clone();
-    info.max_var = cx.next_var;
-    info.max_jp = cx.next_jp;
+    let info = cx.numbers.note(info);
     Some((
         Decl::Fdecl {
             name: name.clone(),
@@ -113,8 +111,7 @@ pub(super) fn inline_loops(
     let mut cx = Cx {
         callee,
         me: name,
-        next_var: info.max_var + 1,
-        next_jp: info.max_jp + 1,
+        numbers: Numbers::after(params, body),
         growth: 0,
         inlined: 0,
     };
@@ -122,9 +119,7 @@ pub(super) fn inline_loops(
     if cx.inlined == 0 {
         return None;
     }
-    let mut info = info.clone();
-    info.max_var = cx.next_var;
-    info.max_jp = cx.next_jp;
+    let info = cx.numbers.note(info);
     Some(Decl::Fdecl {
         name: name.clone(),
         params: params.clone(),
@@ -216,8 +211,7 @@ pub(super) fn size(b: &FnBody) -> usize {
 struct Cx<'a> {
     callee: &'a dyn Fn(&Name) -> Option<Arc<Decl>>,
     me: &'a Name,
-    next_var: u32,
-    next_jp: u32,
+    numbers: Numbers,
     growth: usize,
     inlined: usize,
 }
@@ -229,7 +223,7 @@ impl Cx<'_> {
     /// call. That unrolls one level of the caller's recursion, as clang does with Lean's C code (a
     /// tree's leaves, half its nodes, then take no call): the copy's own calls stay calls, and a
     /// tail call stays the jump compiled code makes of it.
-    fn inlinable(&self, f: &Name, args: &[Arg], tail: bool) -> Option<Arc<Decl>> {
+    fn inlinable(&self, f: &Name, args: &[Arg], tail: bool) -> Option<(Arc<Decl>, Given)> {
         let own = f == self.me;
         if (own && tail) || args.is_empty() {
             return None;
@@ -250,13 +244,8 @@ impl Cx<'_> {
         if !own && calls.iter().any(|c| c == f) {
             return None;
         }
-        // An erased argument can stand only where the parameter is used as an argument.
-        for (p, a) in params.iter().zip(args) {
-            if *a == Arg::Erased && used_as_var(body, p.x) {
-                return None;
-            }
-        }
-        Some(d)
+        let given = Given::args(params, args, body)?;
+        Some((d, given))
     }
 
     fn body(&mut self, b: &FnBody) -> FnBody {
@@ -266,11 +255,11 @@ impl Cx<'_> {
                 Instr::Vdecl(x, ty, Expr::Fap(f, args)) => {
                     let tail = i + 1 == b.instrs.len()
                         && matches!(&b.term, Terminal::Ret(Arg::Var(r)) if r == x);
-                    let Some(d) = self.inlinable(f, args, tail) else {
+                    let Some((d, given)) = self.inlinable(f, args, tail) else {
                         instrs.push(ins.clone());
                         continue;
                     };
-                    let Decl::Fdecl { params, body, .. } = &*d else {
+                    let Decl::Fdecl { body, .. } = &*d else {
                         unreachable!()
                     };
                     self.growth += size(body);
@@ -280,7 +269,7 @@ impl Cx<'_> {
                         instrs: b.instrs[i + 1..].to_vec(),
                         term: b.term.clone(),
                     });
-                    let k = self.fresh_jp();
+                    let k = self.numbers.jp();
                     instrs.push(Instr::Jdecl(
                         k,
                         vec![Param {
@@ -290,16 +279,7 @@ impl Cx<'_> {
                         }],
                         rest,
                     ));
-                    let mut r = Rename {
-                        vars: params.iter().zip(args).map(|(p, a)| (p.x, *a)).collect(),
-                        jps: FxMap::default(),
-                        ret: k,
-                        keep_binders: false,
-                        keep_rets: false,
-                        back: None,
-                        cx: self,
-                    };
-                    let inlined = r.body(body);
+                    let inlined = Rename::copy(given, &mut self.numbers).ret_to(k).body(body);
                     instrs.extend(inlined.instrs);
                     return FnBody {
                         instrs,
@@ -346,11 +326,7 @@ impl Cx<'_> {
         if n > MAX_LOOP || self.growth + n > MAX_GROWTH || !is_loop(f, body) {
             return None;
         }
-        for (p, a) in params.iter().zip(args) {
-            if *a == Arg::Erased && used_as_var(body, p.x) {
-                return None;
-            }
-        }
+        Given::args(params, args, body)?;
         Some(d)
     }
 
@@ -373,13 +349,13 @@ impl Cx<'_> {
                         && matches!(&b.term, Terminal::Ret(Arg::Var(r)) if r == x);
                     // The rest of the caller, its loops inlined, as the join point `k (x)`.
                     let k = if tail {
-                        0
+                        None
                     } else {
                         let rest = self.loops(&FnBody {
                             instrs: b.instrs[i + 1..].to_vec(),
                             term: b.term.clone(),
                         });
-                        let k = self.fresh_jp();
+                        let k = self.numbers.jp();
                         instrs.push(Instr::Jdecl(
                             k,
                             vec![Param {
@@ -389,31 +365,23 @@ impl Cx<'_> {
                             }],
                             rest,
                         ));
-                        k
+                        Some(k)
                     };
-                    let l = self.fresh_jp();
+                    let l = self.numbers.jp();
                     let ps: Vec<Param> = params
                         .iter()
                         .map(|p| Param {
-                            x: self.fresh_var(),
+                            x: self.numbers.var(),
                             borrow: p.borrow,
                             ty: p.ty.clone(),
                         })
                         .collect();
-                    let mut r = Rename {
-                        vars: params
-                            .iter()
-                            .zip(&ps)
-                            .map(|(p, q)| (p.x, Arg::Var(q.x)))
-                            .collect(),
-                        jps: FxMap::default(),
-                        ret: k,
-                        keep_binders: false,
-                        keep_rets: tail,
-                        back: Some((f.clone(), l)),
-                        cx: self,
-                    };
-                    let lb = r.body(body);
+                    let given = Given::vars(params.iter().zip(&ps).map(|(p, q)| (p.x, q.x)));
+                    let mut copy = Rename::copy(given, &mut self.numbers).back_to(f.clone(), l);
+                    if let Some(k) = k {
+                        copy = copy.ret_to(k);
+                    }
+                    let lb = copy.body(body);
                     instrs.push(Instr::Jdecl(l, ps, lb));
                     return FnBody {
                         instrs,
@@ -440,204 +408,6 @@ impl Cx<'_> {
                     .collect(),
             },
             t => t.clone(),
-        };
-        FnBody { instrs, term }
-    }
-
-    fn fresh_var(&mut self) -> VarId {
-        let v: VarId = self.next_var;
-        self.next_var += 1;
-        v
-    }
-
-    fn fresh_jp(&mut self) -> JoinPointId {
-        let j: JoinPointId = self.next_jp;
-        self.next_jp += 1;
-        j
-    }
-}
-
-/// Whether `x` occurs in `b` other than as an argument (a variable position: a projection's
-/// object, a `case`'s scrutinee, an `inc`, ...).
-fn used_as_var(b: &FnBody, x: VarId) -> bool {
-    let e = |e: &Expr| match e {
-        Expr::Reset(_, y)
-        | Expr::Reuse(y, ..)
-        | Expr::Proj(_, y)
-        | Expr::UProj(_, y)
-        | Expr::SProj(_, _, y)
-        | Expr::Ap(y, _)
-        | Expr::Box(_, y)
-        | Expr::Unbox(y)
-        | Expr::IsShared(y) => *y == x,
-        _ => false,
-    };
-    b.instrs.iter().any(|i| match i {
-        Instr::Vdecl(_, _, ex) => e(ex),
-        Instr::Jdecl(_, _, jb) => used_as_var(jb, x),
-        Instr::Set(y, ..)
-        | Instr::SetTag(y, _)
-        | Instr::Del(y)
-        | Instr::Inc { x: y, .. }
-        | Instr::Dec { x: y, .. } => *y == x,
-        Instr::USet(y, _, z) | Instr::SSet(y, _, _, z, _) => *y == x || *z == x,
-    }) || match &b.term {
-        Terminal::Case { x: y, alts, .. } => {
-            *y == x || alts.iter().any(|a| used_as_var(a.body(), x))
-        }
-        _ => false,
-    }
-}
-
-/// A callee's body renamed into the caller: its parameters bound to the arguments, its other
-/// variables and its join points fresh, each `ret v` a jump to `ret`.
-struct Rename<'a, 'b> {
-    vars: FxMap<VarId, Arg>,
-    jps: FxMap<JoinPointId, JoinPointId>,
-    ret: JoinPointId,
-    /// Substitution only: binders, join points and `ret`s kept.
-    keep_binders: bool,
-    /// `ret`s kept: the body replaces a tail call of the caller's.
-    keep_rets: bool,
-    /// spec 046 FR15: an inlined loop's function and join point: its self tail calls jump back.
-    back: Option<(Name, JoinPointId)>,
-    cx: &'a mut Cx<'b>,
-}
-
-impl Rename<'_, '_> {
-    /// A fresh name for the callee's variable `x`, bound here.
-    fn bind(&mut self, x: VarId) -> VarId {
-        if self.keep_binders {
-            return x;
-        }
-        let v = self.cx.fresh_var();
-        self.vars.insert(x, Arg::Var(v));
-        v
-    }
-
-    fn arg(&self, a: &Arg) -> Arg {
-        match a {
-            Arg::Var(x) => self.vars.get(x).copied().unwrap_or(Arg::Var(*x)),
-            Arg::Erased => Arg::Erased,
-        }
-    }
-
-    /// The renamed variable `x` (never an erased argument: [`Cx::inlinable`] checks).
-    fn var(&self, x: VarId) -> VarId {
-        match self.vars.get(&x) {
-            Some(Arg::Var(v)) => *v,
-            _ => x,
-        }
-    }
-
-    fn args(&self, args: &[Arg]) -> Vec<Arg> {
-        args.iter().map(|a| self.arg(a)).collect()
-    }
-
-    fn expr(&self, e: &Expr) -> Expr {
-        match e {
-            Expr::Ctor(c, args) => Expr::Ctor(c.clone(), self.args(args)),
-            Expr::Reset(n, x) => Expr::Reset(*n, self.var(*x)),
-            Expr::Reuse(x, c, u, args) => Expr::Reuse(self.var(*x), c.clone(), *u, self.args(args)),
-            Expr::Proj(i, x) => Expr::Proj(*i, self.var(*x)),
-            Expr::UProj(i, x) => Expr::UProj(*i, self.var(*x)),
-            Expr::SProj(n, o, x) => Expr::SProj(*n, *o, self.var(*x)),
-            Expr::Fap(f, args) => Expr::Fap(f.clone(), self.args(args)),
-            Expr::Pap(f, args) => Expr::Pap(f.clone(), self.args(args)),
-            Expr::Ap(x, args) => Expr::Ap(self.var(*x), self.args(args)),
-            Expr::Box(t, x) => Expr::Box(t.clone(), self.var(*x)),
-            Expr::Unbox(x) => Expr::Unbox(self.var(*x)),
-            Expr::Lit(v, o) => Expr::Lit(v.clone(), *o),
-            Expr::IsShared(x) => Expr::IsShared(self.var(*x)),
-        }
-    }
-
-    fn body(&mut self, b: &FnBody) -> FnBody {
-        let mut instrs = Vec::with_capacity(b.instrs.len());
-        for (k, i) in b.instrs.iter().enumerate() {
-            if let (Some((f, l)), Instr::Vdecl(x, _, Expr::Fap(g, ys))) = (&self.back, i)
-                && g == f
-                && k + 1 == b.instrs.len()
-                && matches!(&b.term, Terminal::Ret(Arg::Var(r)) if r == x)
-            {
-                let l = *l;
-                return FnBody {
-                    instrs,
-                    term: Terminal::Jmp(l, self.args(ys)),
-                };
-            }
-            instrs.push(match i {
-                Instr::Vdecl(x, t, e) => {
-                    let e = self.expr(e);
-                    Instr::Vdecl(self.bind(*x), t.clone(), e)
-                }
-                Instr::Jdecl(j, ps, jb) => {
-                    let nj = if self.keep_binders {
-                        *j
-                    } else {
-                        self.cx.fresh_jp()
-                    };
-                    self.jps.insert(*j, nj);
-                    let ps: Vec<Param> = ps
-                        .iter()
-                        .map(|p| Param {
-                            x: self.bind(p.x),
-                            borrow: p.borrow,
-                            ty: p.ty.clone(),
-                        })
-                        .collect();
-                    Instr::Jdecl(nj, ps, self.body(jb))
-                }
-                Instr::Set(x, n, a) => Instr::Set(self.var(*x), *n, self.arg(a)),
-                Instr::SetTag(x, c) => Instr::SetTag(self.var(*x), *c),
-                Instr::USet(x, n, y) => Instr::USet(self.var(*x), *n, self.var(*y)),
-                Instr::SSet(x, n, o, y, t) => {
-                    Instr::SSet(self.var(*x), *n, *o, self.var(*y), t.clone())
-                }
-                Instr::Inc {
-                    x,
-                    n,
-                    check,
-                    persistent,
-                } => Instr::Inc {
-                    x: self.var(*x),
-                    n: *n,
-                    check: *check,
-                    persistent: *persistent,
-                },
-                Instr::Dec {
-                    x,
-                    n,
-                    check,
-                    persistent,
-                } => Instr::Dec {
-                    x: self.var(*x),
-                    n: *n,
-                    check: *check,
-                    persistent: *persistent,
-                },
-                Instr::Del(x) => Instr::Del(self.var(*x)),
-            });
-        }
-        let term = match &b.term {
-            Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
-                tid: tid.clone(),
-                x: self.var(*x),
-                x_ty: x_ty.clone(),
-                alts: alts
-                    .iter()
-                    .map(|a| match a {
-                        Alt::Ctor(c, ab) => Alt::Ctor(c.clone(), self.body(ab)),
-                        Alt::Default(ab) => Alt::Default(self.body(ab)),
-                    })
-                    .collect(),
-            },
-            Terminal::Ret(a) if self.keep_rets => Terminal::Ret(self.arg(a)),
-            Terminal::Ret(a) => Terminal::Jmp(self.ret, vec![self.arg(a)]),
-            Terminal::Jmp(j, args) => {
-                Terminal::Jmp(self.jps.get(j).copied().unwrap_or(*j), self.args(args))
-            }
-            Terminal::Unreachable => Terminal::Unreachable,
         };
         FnBody { instrs, term }
     }
@@ -683,19 +453,21 @@ fn thread_jumps(
     }
     let term = match b.term {
         Terminal::Jmp(j, args) => match moved.remove(&j) {
-            Some((ps, jb)) if !args.contains(&Arg::Erased) => {
-                let map: FxMap<VarId, Arg> = ps.iter().map(|p| p.x).zip(args).collect();
-                let jb = thread_jumps(subst(&jb, &map), jumps, moved);
-                instrs.extend(jb.instrs);
-                jb.term
-            }
-            Some(m) => {
-                // An erased argument: keep the join point where it was jumped to, its
-                // body as any other: a join point taken out above may be jumped to from there alone.
-                let jb = thread_jumps(m.1, jumps, moved);
-                instrs.push(Instr::Jdecl(j, m.0, jb));
-                Terminal::Jmp(j, args)
-            }
+            Some((ps, jb)) => match variables(&args) {
+                Some(vars) => {
+                    let mut r = Rename::in_place(ps.iter().map(|p| p.x).zip(vars));
+                    let jb = thread_jumps(r.body(&jb), jumps, moved);
+                    instrs.extend(jb.instrs);
+                    jb.term
+                }
+                None => {
+                    // An erased argument: keep the join point where it was jumped to, its
+                    // body as any other: a join point taken out above may be jumped to from there alone.
+                    let jb = thread_jumps(jb, jumps, moved);
+                    instrs.push(Instr::Jdecl(j, ps, jb));
+                    Terminal::Jmp(j, args)
+                }
+            },
             None => Terminal::Jmp(j, args),
         },
         Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
@@ -715,27 +487,13 @@ fn thread_jumps(
     FnBody { instrs, term }
 }
 
-/// `b` with the variables of `map` replaced (their uses: binders are unique, so none is bound in
-/// `b`).
-fn subst(b: &FnBody, map: &FxMap<VarId, Arg>) -> FnBody {
-    let mut cx = Cx {
-        callee: &|_: &Name| None,
-        me: &Name::anonymous(),
-        next_var: 0,
-        next_jp: 0,
-        growth: 0,
-        inlined: 0,
+/// `args` as variables, if none of them is erased.
+fn variables(args: &[Arg]) -> Option<Vec<VarId>> {
+    let var = |a: &Arg| match a {
+        Arg::Var(x) => Some(*x),
+        Arg::Erased => None,
     };
-    let mut r = Rename {
-        vars: map.clone(),
-        jps: FxMap::default(),
-        ret: 0,
-        keep_binders: true,
-        keep_rets: true,
-        back: None,
-        cx: &mut cx,
-    };
-    r.body(b)
+    args.iter().map(var).collect()
 }
 
 /// A use of a constructor's variable `p` that does not make it escape.
@@ -785,13 +543,16 @@ fn sr_rewrite(
     p: VarId,
     cidx: u32,
     fields: &[Arg],
-    map: &mut FxMap<VarId, Arg>,
+    projected: &mut Vec<(VarId, VarId)>,
 ) -> FnBody {
     let mut instrs = Vec::with_capacity(b.instrs.len());
     for i in b.instrs {
         match i {
             Instr::Vdecl(y, _, Expr::Proj(n, q)) if q == p => {
-                map.insert(y, fields[n as usize]);
+                // ([`sr_use_ok`]: no projection is of an erased field)
+                if let Arg::Var(v) = fields[n as usize] {
+                    projected.push((y, v));
+                }
             }
             Instr::Dec { x, .. } if x == p => {
                 for f in fields {
@@ -805,9 +566,11 @@ fn sr_rewrite(
                     }
                 }
             }
-            Instr::Jdecl(j, ps, jb) => {
-                instrs.push(Instr::Jdecl(j, ps, sr_rewrite(jb, p, cidx, fields, map)))
-            }
+            Instr::Jdecl(j, ps, jb) => instrs.push(Instr::Jdecl(
+                j,
+                ps,
+                sr_rewrite(jb, p, cidx, fields, projected),
+            )),
             i => instrs.push(i),
         }
     }
@@ -819,7 +582,7 @@ fn sr_rewrite(
                 .or_else(|| alts.iter().find(|a| matches!(a, Alt::Default(_))));
             match alt {
                 Some(a) => {
-                    let ab = sr_rewrite(a.body().clone(), p, cidx, fields, map);
+                    let ab = sr_rewrite(a.body().clone(), p, cidx, fields, projected);
                     instrs.extend(ab.instrs);
                     ab.term
                 }
@@ -833,8 +596,8 @@ fn sr_rewrite(
             alts: alts
                 .into_iter()
                 .map(|a| match a {
-                    Alt::Ctor(c, ab) => Alt::Ctor(c, sr_rewrite(ab, p, cidx, fields, map)),
-                    Alt::Default(ab) => Alt::Default(sr_rewrite(ab, p, cidx, fields, map)),
+                    Alt::Ctor(c, ab) => Alt::Ctor(c, sr_rewrite(ab, p, cidx, fields, projected)),
+                    Alt::Default(ab) => Alt::Default(sr_rewrite(ab, p, cidx, fields, projected)),
                 })
                 .collect(),
         },
@@ -869,9 +632,10 @@ fn scalar_replace(b: FnBody, removed: &mut Vec<VarId>) -> FnBody {
                         Default::default(),
                     ),
                 ));
-                let mut map = FxMap::default();
-                let rest = sr_rewrite(rest, *p, c.cidx, fields, &mut map);
-                let rest = scalar_replace(subst(&rest, &map), removed);
+                let mut projected = Vec::new();
+                let rest = sr_rewrite(rest, *p, c.cidx, fields, &mut projected);
+                let rest = Rename::in_place(projected).body(&rest);
+                let rest = scalar_replace(rest, removed);
                 instrs.extend(rest.instrs);
                 return FnBody {
                     instrs,
@@ -1027,7 +791,7 @@ mod tests {
         );
         assert!(*p > 2, "the callee's variable is fresh");
         assert_eq!(body.term, Terminal::Ret(Arg::Var(*p)));
-        assert!(info.max_var > *p);
+        assert!(info.max_var >= *p);
     }
 
     /// `M.loop a i := let c := M.done i; case c of false → let j := M.next i; let r := M.loop a j;

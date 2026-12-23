@@ -1525,12 +1525,13 @@ pub mod exports {
             .collect();
         let k = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(k);
         super::with_let_decls_dnd(v, &decls, &mut |v, fvs| {
-            k.call(
-                v,
-                vec![lean_obj::Value::into_obj(LArray::from_vec(fvs.to_vec()))],
-            )
-            .map(<Expr as lean_obj::Value>::from_obj)
-            .map_err(lean_types::lean::exception::Exception::from_obj)
+            k.clone()
+                .into_call(
+                    v,
+                    vec![lean_obj::Value::into_obj(LArray::from_vec(fvs.to_vec()))],
+                )
+                .map(<Expr as lean_obj::Value>::from_obj)
+                .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }
 

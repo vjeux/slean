@@ -22,7 +22,7 @@ type AL = AsyncList<Obj, Obj>;
 
 /// `p a` for a Lean predicate `α → Bool`.
 fn test(p: &Obj, a: &Obj) -> bool {
-    Closure::from_obj(p.clone()).apply1(a.clone()).unbox() == Some(1)
+    Closure::from_obj(p.clone()).into_apply1(a.clone()).unbox() == Some(1)
 }
 
 fn pair(a: impl Value, b: impl Value) -> Obj {

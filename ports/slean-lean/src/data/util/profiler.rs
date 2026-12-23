@@ -385,7 +385,7 @@ pub fn profile_export(
             })
             .collect();
         let key = |tr: &Vec<MessageData>| tr.first().and_then(get_first_start).unwrap_or(0.0);
-        crate::data::util::misc::lean_qsort(&mut traces, &mut |a, b| key(a) < key(b));
+        slean_base::sort::qsort(&mut traces, |a, b| key(a) < key(b));
         let mut msgs: Vec<MessageData> = traces.into_iter().flatten().collect();
         if tid == 0 {
             let data = lean_types::lean::message::TraceData::mk(

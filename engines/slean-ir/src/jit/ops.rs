@@ -61,7 +61,8 @@ const STRINGS: &[&str] = &[
 const FLOATS: &[&str] = &["lean_float32_", "lean_float_"];
 
 /// An operation of a floating-point family, as `lean.h` defines it: IEEE arithmetic, and C's
-/// comparisons, false when either operand is a NaN.
+/// comparisons, false when either operand is a NaN. And the two functions of the C library that stock Lean's C
+/// compiler computes in place too, whatever a module of the program exports under their names.
 #[derive(Clone, Copy)]
 enum FOp {
     Add,
@@ -72,10 +73,17 @@ enum FOp {
     Beq,
     DecLe,
     DecLt,
+    Abs,
+    Sqrt,
 }
 
-/// spec 015 FR50: the floating-point operation the C function `name` is.
+/// spec 015 FR50, FR80: the floating-point operation the C function `name` is.
 fn float_op(name: &str) -> Option<FOp> {
+    match name {
+        "fabs" | "fabsf" => return Some(FOp::Abs),
+        "sqrt" | "sqrtf" => return Some(FOp::Sqrt),
+        _ => {}
+    }
     let rest = FLOATS.iter().find_map(|p| name.strip_prefix(p))?;
     Some(match rest {
         "add" => FOp::Add,
@@ -470,7 +478,34 @@ impl Translator<'_, '_> {
             FOp::Beq => ins.fcmp(FloatCC::Equal, args[0], args[1]),
             FOp::DecLe => ins.fcmp(FloatCC::LessThanOrEqual, args[0], args[1]),
             FOp::DecLt => ins.fcmp(FloatCC::LessThan, args[0], args[1]),
+            FOp::Abs => ins.fabs(args[0]),
+            FOp::Sqrt => self.square_root(args[0]),
         }
+    }
+
+    /// spec 015 FR80: `sqrt x`, in place where `x` isn't below 0 and is a number, else the C function's, as stock
+    /// Lean's C compiler writes it (the C library's sets `errno` there; a package's own can say anything).
+    fn square_root(&mut self, x: ir::Value) -> ir::Value {
+        let ty = self.b.func.dfg.value_type(x);
+        let (zero, name) = match ty {
+            types::F32 => (self.b.ins().f32const(0.0), "sqrtf"),
+            _ => (self.b.ins().f64const(0.0), "sqrt"),
+        };
+        let has_root = self.b.ins().fcmp(FloatCC::GreaterThanOrEqual, x, zero);
+        let here = self.b.create_block();
+        let cold = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, ty);
+        self.b.set_cold_block(cold);
+        self.b.ins().brif(has_root, here, &[], cold, &[]);
+        self.b.switch_to_block(here);
+        let v = self.b.ins().sqrt(x);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(cold);
+        let v = self.call_c(name, &[x], &[ty], ty);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
     }
 
     /// Byte `i` (a raw index) of string `s`, as a value of type `ty` (zero extended).

@@ -296,7 +296,7 @@ pub fn resume_compilation(
     };
     let decl_names = decls.decl_names().clone();
     // `baseOpts.mergeBy (fun _ base _ => base) decls.options`
-    let keep_base = lean_obj::closure::Closure::from_fn_with(vec![], 3, |_, a| a[1].clone());
+    let keep_base = lean_obj::closure::Closure::from_fn_with(vec![], 3, |_, mut a| a[1].take());
     let opts = crate::data::data::options::merge_by(
         keep_base.into_obj(),
         base_opts.clone(),
@@ -325,7 +325,7 @@ pub fn resume_compilation(
             lean_obj::except::try_catch(
                 m,
                 |m| {
-                    f.call(m, vec![decl_names.into_obj(), base_opts.into_obj()])
+                    f.into_call(m, vec![decl_names.into_obj(), base_opts.into_obj()])
                         .map(|_| ())
                         .map_err(Exception::from_obj)
                 },
@@ -623,7 +623,7 @@ fn profileit_compiler<T: lean_obj::Value>(
     let n = <CompilerM<'static> as lean_obj::monad::MonadHandle>::ARGS;
     let bind = Closure::from_fn_with(vec![action.into_obj()], n + 1, |caps, mut args| {
         args.pop();
-        lean_obj::closure::est_out(Ok(Closure::cast_ref(&caps[0]).clone().apply(args)))
+        lean_obj::closure::est_out(Ok(Closure::from_obj(caps[0].take()).into_apply(args)))
     });
     let eio = bind
         .call(m, Vec::new())
@@ -685,7 +685,7 @@ fn run_pass_manager_part(
                         assert_purity(pu_in, to_purity(phase));
                         let call = |m: &mut CompilerM<'_>| {
                             lean_obj::closure::Closure::from_obj(run)
-                                .call(m, vec![input.into_obj()])
+                                .into_call(m, vec![input.into_obj()])
                                 .map_err(Exception::from_obj)
                         };
                         let r = if builtin {
@@ -922,12 +922,12 @@ fn run_body(
             let f = lean_obj::closure::Closure::from_fn_with(
                 vec![lean_obj::LArray::from_vec(names).into_obj()],
                 1,
-                |caps, a| {
+                |caps, mut a| {
                     use slean_rt::containers::tree_map::TreeMapExt as _;
                     let names = lean_obj::LArray::<Name>::cast_ref(&caps[0]);
                     let s =
                         lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::from_obj(
-                            a[0].clone(),
+                            a[0].take(),
                         );
                     names
                         .iter()

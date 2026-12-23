@@ -639,7 +639,7 @@ pub fn with_narrowed_arg_tactic_reuse(
             (mk_null_node(args[..n].to_vec()), syntax::arg(s, arg_idx))
         },
         |t, inner| {
-            act.call(t, vec![inner.clone().into_obj()])
+            act.into_call(t, vec![inner.clone().into_obj()])
                 .map(drop)
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         },
@@ -1292,7 +1292,7 @@ fn intro_match_expand(
     let x = lean_obj::closure::Closure::from_fn_with(caps, 2, |c, mut args| {
         let st = args.pop().expect("two arguments");
         let ctx = args.pop().expect("two arguments");
-        expand_match_alts_into_match_tactic_boxed(c[0].clone(), c[1].clone(), ctx, st)
+        expand_match_alts_into_match_tactic_boxed(c[0].take(), c[1].take(), ctx, st)
     });
     crate::elab::util::lift_macro_m(t, &x.into_obj()).map(Syntax::from_obj)
 }
@@ -1658,7 +1658,7 @@ fn sep_go_even_body(
                 let tree =
                     lean_types::lean::elab::info_tree::types::InfoTree::from_obj(args.remove(0));
                 crate::elab::info_tree::basic::add_trailing_entry(
-                    lean_obj::Value::from_obj(c[0].clone()),
+                    lean_obj::Value::from_obj(c[0].take()),
                     tree,
                 )
                 .into_obj()
@@ -2092,7 +2092,7 @@ pub fn eval_run_tac(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         lean_types::lean::declaration::DefinitionSafety::from_repr(1),
     )?;
     Closure::from_obj(tac)
-        .call(t, vec![])
+        .into_call(t, vec![])
         .map(drop)
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
@@ -2689,7 +2689,7 @@ pub(crate) fn push_initial_info(t: &mut TacticM<'_>, init_info: lean_obj::Obj) -
         return Ok(());
     }
     let info = Closure::from_obj(init_info)
-        .call(t, vec![])
+        .into_call(t, vec![])
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     calls::push_info_leaf(
         meta(t),

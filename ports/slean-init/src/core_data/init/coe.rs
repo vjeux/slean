@@ -7,7 +7,7 @@ use lean_obj::{Obj, Value};
 /// `instCoeTCOfCoe_1._redArg._lam_0 coe a`: `coe a` (untyped, as compiled lambdas are).
 #[lean_obj::lean_export("instCoeTCOfCoe_1._redArg._lam_0")]
 pub fn coe_apply_lam(coe: Obj, a: Obj) -> Obj {
-    Closure::cast_ref(&coe).apply1(a)
+    Closure::from_obj(coe).into_apply1(a)
 }
 
 lean_obj::import! {

@@ -14,6 +14,7 @@
 #[global_allocator]
 static GLOBAL: slean_kernel::alloc::HugePageAlloc = slean_kernel::alloc::HugePageAlloc;
 
-fn main() {
-    slean_kernel::kcheck::main()
+fn main() -> std::process::ExitCode {
+    // (fits: 0 to 2)
+    std::process::ExitCode::from(slean_kernel::kcheck::main() as u8)
 }

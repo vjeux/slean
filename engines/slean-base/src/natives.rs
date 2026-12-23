@@ -3,7 +3,7 @@
 //! `Dynlib.load`) or a module initializer registered, for the facts kept about modules found
 //! without one (slean-lean's `run_init_attr_for_mod`).
 
-use crate::stamp::Stamp;
+use crate::file::FileId;
 use crate::sync::{Mutex, Once, OnceLock};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -64,11 +64,11 @@ pub fn is_load_list(path: &str) -> bool {
 
 /// spec 043 FR10: what the file of each library this process loads was just before, by the path it is
 /// loaded from; `None` when it had none, or another library was loaded from that path too.
-static LIBRARIES: Mutex<BTreeMap<String, Option<Stamp>>> = Mutex::new(BTreeMap::new());
+static LIBRARIES: Mutex<BTreeMap<String, Option<FileId>>> = Mutex::new(BTreeMap::new());
 
 /// A library is about to be loaded from `path`: its code is this file's, whatever is at the path later.
 pub fn note_library(path: &str) {
-    let now = Stamp::at(std::path::Path::new(path), true);
+    let now = FileId::at(std::path::Path::new(path), true);
     let mut libraries = LIBRARIES.lock().unwrap_or_else(|e| e.into_inner());
     let known = libraries.entry(path.to_owned()).or_insert(now);
     if *known != now {
@@ -78,10 +78,10 @@ pub fn note_library(path: &str) {
 
 /// The file this process's library `path` was loaded from ([`note_library`]); the file there now when it
 /// was not loaded, or not by slean.
-pub fn library_file(path: &str) -> Option<Stamp> {
+pub fn library_file(path: &str) -> Option<FileId> {
     let libraries = LIBRARIES.lock().unwrap_or_else(|e| e.into_inner());
     let noted = libraries.get(path).copied();
-    noted.unwrap_or_else(|| Stamp::at(std::path::Path::new(path), true))
+    noted.unwrap_or_else(|| FileId::at(std::path::Path::new(path), true))
 }
 
 /// Keys known to hold while a generation stays the same (spec 044 FR18: the modules found

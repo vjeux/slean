@@ -608,16 +608,7 @@ pub fn machine() -> String {
                 .map(|(_, m)| m.trim().to_string())
         })
         .unwrap_or_else(|| "unknown CPU".into());
-    let mem_gb = std::fs::read_to_string("/proc/meminfo")
-        .ok()
-        .and_then(|t| {
-            t.lines()
-                .find(|l| l.starts_with("MemTotal:"))
-                .and_then(|l| l.split_whitespace().nth(1))
-                .and_then(|k| k.parse::<u64>().ok())
-        })
-        .map(|kb| kb / 1048576)
-        .unwrap_or(0);
+    let mem_gb = slean_base::mem::total() >> 30;
     format!(
         "{model}, {} logical CPUs, {mem_gb} GB",
         slean_oracle::machine::cpus()
@@ -897,8 +888,8 @@ mod tests {
         };
         let rep = Report {
             tier: "smoke".into(),
-            manifest: "corpus/v4.36-tier1.json".into(),
-            reference: "Lean (version 4.36.0)".into(),
+            manifest: "corpus/tier1.json".into(),
+            reference: "Lean".into(),
             slean: Some("abc".into()),
             jobs: 12,
             rounds: 1,
@@ -960,7 +951,7 @@ mod tests {
         let rep = Report {
             tier: "law".into(),
             manifest: "m.json".into(),
-            reference: "Lean (version 4.36.0)".into(),
+            reference: "Lean".into(),
             slean: Some("abc".into()),
             jobs: 8,
             rounds: 1,
@@ -1011,7 +1002,7 @@ mod tests {
         let rep = Report {
             tier: "smoke".into(),
             manifest: "m.json".into(),
-            reference: "Lean (version 4.36.0)".into(),
+            reference: "Lean".into(),
             slean: Some("abc".into()),
             jobs: 8,
             rounds: 1,

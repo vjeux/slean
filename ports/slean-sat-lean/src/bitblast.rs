@@ -41,15 +41,7 @@ const NAMED: u64 = 1 << 63;
 
 /// `n % m` for `m > 0`.
 fn rem(n: &LNat, m: u64) -> u64 {
-    match n.to_small() {
-        Some(v) => v as u64 % m,
-        None => n
-            .limbs()
-            .expect("a big number")
-            .iter()
-            .rev()
-            .fold(0u128, |acc, &l| ((acc << 64) | l as u128) % m as u128) as u64,
-    }
+    n.modulo(&LNat::from_u64(m)).low_u64()
 }
 
 /// The little-endian limbs of a constant, without leading zeros.

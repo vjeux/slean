@@ -62,7 +62,7 @@ pub enum NativeValue {
     /// The value of `Lean.reduceBool c`.
     Bool(bool),
     /// The value of `Lean.reduceNat c`.
-    Nat(num_bigint::BigUint),
+    Nat(slean_base::number::Natural),
 }
 
 /// Why a native evaluation gave no value ([`EnvLoader::eval_native`]).

@@ -215,9 +215,8 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
             }
         })?;
     }
-    // `toArray.qsort (·.1.start < ·.1.start)`: the ranges are distinct identifier ranges, whose
-    // starts are distinct.
-    warnings.sort_by_key(|w| w.0.0);
+    // `toArray.qsort (·.1.start < ·.1.start)`
+    slean_base::sort::qsort(&mut warnings, |a, b| a.0.0 < b.0.0);
     for (_range, decl_stx, user_name, ctor_name) in warnings {
         let msg = MessageData::compose(
             cat(vec![

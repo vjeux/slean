@@ -1,8 +1,7 @@
-//! Port of `Lean.Compiler.LCNF.Simp` (`src/Lean/Compiler/LCNF/Simp.lean`) and of its modules
-//! `Simp/{Config, SimpM, Used, FunDeclInfo, DiscrM, Basic, InlineCandidate, InlineProj,
-//! SimpValue, DefaultAlt, Main}.lean`: the LCNF simplifier. `Decl.simp` and the `SimpM` entries
-//! run on the flat arena (compiler/lcnf/arena/: spec 023 FR86); this module keeps the entries Lean
-//! code calls, the helpers they share, and `DiscrM`'s maps on object code (JpCases').
+//! `Lean.Compiler.LCNF.Simp` (`src/Lean/Compiler/LCNF/Simp.lean`): the LCNF simplifier. `Decl.simp`
+//! and its modules `Simp/*.lean` run on the flat arena (compiler/lcnf/arena/: spec 023 FR86). This
+//! module keeps `Decl.simp`'s entry, what works on object code (JpCases, FunDeclInfo, with the helpers
+//! they share and `DiscrM`'s maps), and what compiled code finds by symbol.
 
 use crate::compiler::lcnf::basic::{FKey, alt_code};
 use crate::compiler::lcnf::compiler_m::{CompilerTrace, throw_error};
@@ -26,16 +25,10 @@ use lean_types::prelude::*;
 use rustc_hash::FxHashMap;
 use slean_rt::containers::key::Key;
 
-pub mod default_alt;
-pub mod discr_m;
 pub mod fun_decl_info;
-pub mod inline_proj;
 pub(crate) mod jp_cases;
 pub(crate) mod lean_api;
 mod main;
-pub mod simp_m;
-pub mod simp_value;
-pub mod used;
 pub use main::decl_simp;
 
 type Res<T> = Result<T, Exception>;
@@ -106,11 +99,7 @@ impl std::hash::Hash for ExprKey {
     }
 }
 
-/// The trace class (or any name) of `parts`.
-pub(crate) fn trace_class(parts: &[&str]) -> Name {
-    cls(parts)
-}
-
+/// The trace class of `parts`.
 pub(crate) fn cls(parts: &[&str]) -> Name {
     crate::data::names::name(parts)
 }

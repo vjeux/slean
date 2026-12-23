@@ -22,14 +22,14 @@ pub struct Layout {
 
 /// The layout of the object whose bytes start `b`, from its header and the fields its size
 /// depends on, or why it can have none (its header, or those fields, cut short; a size its
-/// fields cannot have; a tag no compacted region holds). `gmp`: its bignums are GMP's
-/// (`__mpz_struct`), else Lean's own. A bignum's size is taken from its digit count: Lean's
+/// fields cannot have; a tag no compacted region holds). Its bignums are GMP's
+/// (`__mpz_struct`: [`crate::header::FLAG_GMP`]). A bignum's size is taken from its digit count: Lean's
 /// compactor writes an object's size into the 16-bit header field unchecked
 /// (`lean_set_non_heap_header`), so a bignum of 64 KiB or more (8,189 GMP limbs: `2 ^ 2 ^ 19`)
 /// holds it there modulo 2^16. Nothing past those fields is read: whether the object fits in
 /// what holds it is the caller's to check.
 #[inline]
-pub fn layout(b: &[u8], gmp: bool) -> Result<Layout, String> {
+pub fn layout(b: &[u8]) -> Result<Layout, String> {
     let h = b.get(..8).ok_or("a truncated object header")?;
     let cs_sz = u16::from_le_bytes([h[4], h[5]]) as usize;
     let (other, tag) = (h[6], h[7]);
@@ -93,14 +93,10 @@ pub fn layout(b: &[u8], gmp: bool) -> Result<Layout, String> {
             }
             data(sized(cap, 1, 32, "a string")?)
         }
-        TAG_MPZ if gmp => {
+        TAG_MPZ => {
             let size = b.get(12..16).ok_or("a truncated bignum")?;
             let limbs = i32::from_le_bytes(size.try_into().unwrap()).unsigned_abs();
             data(24 + 8 * limbs as usize)
-        }
-        TAG_MPZ => {
-            let digits = word(16).ok_or("a truncated bignum")?;
-            data(sized(digits, 4, 32, "a bignum")?)
         }
         TAG_CLOSURE => {
             let fixed = b.get(18..20).ok_or("a truncated closure")?;

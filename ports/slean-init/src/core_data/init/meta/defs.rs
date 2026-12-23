@@ -29,6 +29,8 @@ use lean_types::init::prelude::{
 };
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, List, ListApi, Prod, ProdApi};
+use slean_base::chars;
+use slean_base::lean_text::Text;
 use slean_rt::string as rt_string;
 
 type LOption<T> = lean_types::Option<T>;
@@ -49,25 +51,23 @@ static S_EMPTY: LeanLazy<LString> = LeanLazy::new(|| LString::new(""));
 
 // ----- String.Internal, through the runtime's own functions (the externs compiled Lean calls) ----
 
-/// `String.Internal.get s i` (`lean_string_utf8_get`): the default character `'A'` at an
-/// invalid position.
+fn text(s: &LString) -> Text<'_> {
+    Text::new(s.as_str())
+}
+
+/// `String.Internal.get s i`.
 fn get(s: &LString, i: usize) -> char {
-    char::from_u32(rt_string::utf8_get(s, &Nat::small(i))).unwrap_or('A')
+    text(s).get(i)
 }
 
-/// `String.Internal.next s i` (`lean_string_utf8_next`).
+/// `String.Internal.next s i`.
 fn next(s: &LString, i: usize) -> usize {
-    let b = s.as_bytes();
-    if i < b.len() {
-        i + rt_string::utf8_width(b[i])
-    } else {
-        i + 1
-    }
+    text(s).next(i)
 }
 
-/// `String.Internal.atEnd s i` (`lean_string_utf8_at_end`).
+/// `String.Internal.atEnd s i`.
 fn at_end(s: &LString, i: usize) -> bool {
-    i >= s.as_bytes().len()
+    text(s).at_end(i)
 }
 
 /// `String.Internal.extract s b e` (`lean_string_utf8_extract`).
@@ -75,19 +75,9 @@ fn extract(s: &LString, b: usize, e: usize) -> LString {
     rt_string::utf8_extract(s, &Nat::small(b), &Nat::small(e))
 }
 
-/// `String.push s c`.
-fn push(s: LString, c: char) -> LString {
-    s.push(c)
-}
-
 /// `Char.isDigit`: an ASCII digit.
 fn is_digit(c: char) -> bool {
     c.is_ascii_digit()
-}
-
-/// `Char.isWhitespace`: space, tab, carriage return or newline.
-fn is_whitespace(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\r' | '\n')
 }
 
 /// `c.toNat - '0'.toNat`.
@@ -101,31 +91,19 @@ fn digit(c: char, zero: char) -> u64 {
 /// identifier may contain.
 #[lean_obj::lean_export("Lean.isLetterLike", boxed)]
 pub fn is_letter_like(c: char) -> bool {
-    let v = c as u32;
-    (0x3b1..=0x3c9).contains(&v) && v != 0x3bb
-        || (0x391..=0x3A9).contains(&v) && v != 0x3A0 && v != 0x3A3
-        || (0x3ca..=0x3fb).contains(&v)
-        || (0x1f00..=0x1ffe).contains(&v)
-        || (0x2100..=0x214f).contains(&v)
-        || (0x1d49c..=0x1d59f).contains(&v)
-        || (0x00c0..=0x00ff).contains(&v) && v != 0x00d7 && v != 0x00f7
-        || (0x0100..=0x017f).contains(&v)
+    chars::is_letter_like(c)
 }
 
 /// `Lean.isSubScriptAlnum`.
 #[lean_obj::lean_export("Lean.isSubScriptAlnum", boxed)]
 pub fn is_sub_script_alnum(c: char) -> bool {
-    let v = c as u32;
-    (0x2080..=0x2089).contains(&v)
-        || (0x2090..=0x209c).contains(&v)
-        || (0x1d62..=0x1d6a).contains(&v)
-        || v == 0x2c7c
+    chars::is_sub_script_alnum(c)
 }
 
 /// `Lean.isIdFirst`: an ASCII letter, `_` or a letter-like character.
 #[lean_obj::lean_export("Lean.isIdFirst", boxed)]
 pub fn is_id_first(c: char) -> bool {
-    c.is_ascii_alphabetic() || c == '_' || is_letter_like(c)
+    chars::is_id_first(c)
 }
 
 // ----- Names -----
@@ -821,20 +799,20 @@ fn decode_hex_lit_aux(s: &LString, mut i: usize, mut val: Nat) -> Option<Nat> {
     }
 }
 
-/// `decodeDecimalLitAux s i val`.
-fn decode_decimal_lit_aux(s: &LString, mut i: usize, mut val: Nat) -> Option<Nat> {
-    loop {
-        if at_end(s, i) {
-            return Some(val);
-        }
-        let c = get(s, i);
-        if c.is_ascii_digit() {
-            val = val.mul(&Nat::small(10)).add(&Nat::from_u64(digit(c, '0')));
-        } else if c != '_' {
-            return None;
-        }
-        i = next(s, i);
+/// `decodeDecimalLitAux s i val`: the digits from `i` on, with `_` anywhere, written behind `val`.
+fn decode_decimal_lit_aux(s: &LString, i: usize, val: &Nat) -> Option<Nat> {
+    let digits = s.as_str().get(i..)?.replace('_', "");
+    if digits.is_empty() {
+        return Some(val.clone());
     }
+    let n = Nat::from_decimal(digits.as_bytes())?;
+    if val.is_zero() {
+        return Some(n);
+    }
+    Some(
+        val.mul(&Nat::small(10).pow(&Nat::small(digits.len())))
+            .add(&n),
+    )
 }
 
 /// `Lean.Syntax.decodeNatLitVal? s`: a decimal, hexadecimal (`0x`), binary (`0b`) or octal
@@ -862,12 +840,12 @@ fn decode_nat_lit_val(s: &LString) -> Option<Nat> {
         } else if c == 'o' || c == 'O' {
             decode_octal_lit_aux(s, 2, Nat::small(0))
         } else if is_digit(c) {
-            decode_decimal_lit_aux(s, 0, Nat::small(0))
+            decode_decimal_lit_aux(s, 0, &Nat::small(0))
         } else {
             None
         }
     } else if is_digit(c) {
-        decode_decimal_lit_aux(s, 0, Nat::small(0))
+        decode_decimal_lit_aux(s, 0, &Nat::small(0))
     } else {
         None
     }
@@ -926,23 +904,24 @@ fn decode_scientific(s: &LString) -> Option<(Nat, bool, Nat)> {
     if s.utf8_len() == 0 || !is_digit(get(s, 0)) {
         return None;
     }
-    sci_decode(s, 0, Nat::small(0))
+    sci_decode(s, 0)
 }
 
-/// `10 * acc + (c - '0')`.
-fn push_digit(acc: &Nat, c: char) -> Nat {
-    Nat::small(10).mul(acc).add(&Nat::from_u64(digit(c, '0')))
+/// The value of a run of digits, 0 without one.
+fn digits_value(digits: &str) -> Nat {
+    Nat::from_decimal(digits.as_bytes()).unwrap_or_else(|| Nat::small(0))
 }
 
-/// `decodeScientificLitVal?.decode i val`: the integer part.
-fn sci_decode(s: &LString, mut i: usize, mut val: Nat) -> Option<(Nat, bool, Nat)> {
+/// `decodeScientificLitVal?.decode i 0`: the integer part. (`val` holds the digits so far.)
+fn sci_decode(s: &LString, mut i: usize) -> Option<(Nat, bool, Nat)> {
+    let mut val = String::new();
     loop {
         if at_end(s, i) {
             return None;
         }
         let c = get(s, i);
         if c.is_ascii_digit() {
-            val = push_digit(&val, c);
+            val.push(c);
         } else if c == '.' {
             return sci_after_dot(s, next(s, i), val, Nat::small(0));
         } else if c == 'e' || c == 'E' {
@@ -955,14 +934,19 @@ fn sci_decode(s: &LString, mut i: usize, mut val: Nat) -> Option<(Nat, bool, Nat
 }
 
 /// `decodeScientificLitVal?.decodeAfterDot i val e`: the fraction, counted in `e`.
-fn sci_after_dot(s: &LString, mut i: usize, mut val: Nat, mut e: Nat) -> Option<(Nat, bool, Nat)> {
+fn sci_after_dot(
+    s: &LString,
+    mut i: usize,
+    mut val: String,
+    mut e: Nat,
+) -> Option<(Nat, bool, Nat)> {
     loop {
         if at_end(s, i) {
-            return Some((val, true, e));
+            return Some((digits_value(&val), true, e));
         }
         let c = get(s, i);
         if c.is_ascii_digit() {
-            val = push_digit(&val, c);
+            val.push(c);
             e = e.add(&Nat::small(1));
         } else if c == 'e' || c == 'E' {
             return sci_exp(s, next(s, i), val, e);
@@ -974,7 +958,7 @@ fn sci_after_dot(s: &LString, mut i: usize, mut val: Nat, mut e: Nat) -> Option<
 }
 
 /// `decodeScientificLitVal?.decodeExp i val e`: the exponent's sign.
-fn sci_exp(s: &LString, i: usize, val: Nat, e: Nat) -> Option<(Nat, bool, Nat)> {
+fn sci_exp(s: &LString, i: usize, val: String, e: Nat) -> Option<(Nat, bool, Nat)> {
     if at_end(s, i) {
         return None;
     }
@@ -989,13 +973,14 @@ fn sci_exp(s: &LString, i: usize, val: Nat, e: Nat) -> Option<(Nat, bool, Nat)> 
 fn sci_after_exp(
     s: &LString,
     mut i: usize,
-    val: Nat,
+    val: String,
     e: Nat,
     sign: bool,
 ) -> Option<(Nat, bool, Nat)> {
-    let mut exp = Nat::small(0);
+    let mut exp = String::new();
     loop {
         if at_end(s, i) {
+            let (val, exp) = (digits_value(&val), digits_value(&exp));
             return Some(if sign {
                 (val, sign, exp.add(&e))
             } else if exp >= e {
@@ -1006,7 +991,7 @@ fn sci_after_exp(
         }
         let c = get(s, i);
         if c.is_ascii_digit() {
-            exp = push_digit(&exp, c);
+            exp.push(c);
         } else if c != '_' {
             return None;
         }
@@ -1038,91 +1023,17 @@ pub(crate) fn substring_to_string(s: &SubstringRaw) -> LString {
     rt_string::utf8_extract(s.str(), s.start_pos().byte_idx(), s.stop_pos().byte_idx())
 }
 
-/// `Lean.Syntax.decodeQuotedChar s i`: an escape sequence after its `\`.
-fn decode_quoted_char(s: &LString, i: usize) -> Option<(char, usize)> {
-    let c = get(s, i);
-    let i = next(s, i);
-    let c = match c {
-        '\\' => '\\',
-        '"' => '"',
-        '\'' => '\'',
-        'r' => '\r',
-        'n' => '\n',
-        't' => '\t',
-        'x' => {
-            let (d1, i) = decode_hex_digit(s, i)?;
-            let (d2, i) = decode_hex_digit(s, i)?;
-            return Some((char_of_u64(16 * d1 + d2), i));
-        }
-        'u' => {
-            let (d1, i) = decode_hex_digit(s, i)?;
-            let (d2, i) = decode_hex_digit(s, i)?;
-            let (d3, i) = decode_hex_digit(s, i)?;
-            let (d4, i) = decode_hex_digit(s, i)?;
-            return Some((char_of_u64(16 * (16 * (16 * d1 + d2) + d3) + d4), i));
-        }
-        _ => return None,
-    };
-    Some((c, i))
-}
-
-/// `Char.ofNat`: `'\0'` for a value that is no Unicode scalar value.
-fn char_of_u64(v: u64) -> char {
-    u32::try_from(v)
-        .ok()
-        .and_then(char::from_u32)
-        .unwrap_or('\0')
-}
-
-/// `Lean.Syntax.decodeStringGap s i`: a `\` followed by whitespace.
-fn decode_string_gap(s: &LString, i: usize) -> Option<usize> {
-    if !is_whitespace(get(s, i)) {
-        return None;
-    }
-    // `String.Internal.nextWhile s Char.isWhitespace (next s i)`
-    let mut i = next(s, i);
-    while !at_end(s, i) && is_whitespace(get(s, i)) {
-        i = next(s, i);
-    }
-    Some(i)
-}
-
 /// `Lean.Syntax.decodeStrLitAux s i acc`.
-fn decode_str_lit_aux(s: &LString, mut i: usize, mut acc: LString) -> Option<LString> {
-    loop {
-        let c = get(s, i);
-        i = next(s, i);
-        if c == '"' {
-            return Some(acc);
-        } else if at_end(s, i) {
-            return None;
-        } else if c == '\\' {
-            if let Some((c, j)) = decode_quoted_char(s, i) {
-                acc = push(acc, c);
-                i = j;
-            } else if let Some(j) = decode_string_gap(s, i) {
-                i = j;
-            } else {
-                return None;
-            }
-        } else {
-            acc = push(acc, c);
-        }
-    }
+fn decode_str_lit_aux(s: &LString, i: usize, acc: &str) -> Option<LString> {
+    let mut acc = acc.to_string();
+    text(s).string_value(i, &mut acc)?;
+    Some(LString::new(&acc))
 }
 
 /// `Lean.Syntax.decodeRawStrLitAux s i num`: the contents of `r#…#"…"#…#`.
-fn decode_raw_str_lit_aux(s: &LString, mut i: usize, mut num: usize) -> LString {
-    loop {
-        let c = get(s, i);
-        i = next(s, i);
-        if c == '#' {
-            num += 1;
-        } else {
-            let end = s.as_bytes().len().saturating_sub(num + 1);
-            return extract(s, i, end);
-        }
-    }
+fn decode_raw_str_lit_aux(s: &LString, i: usize, num: usize) -> LString {
+    let (start, stop) = text(s).raw_string_value(i, num);
+    extract(s, start, stop)
 }
 
 /// `Lean.Syntax.decodeStrLit s`: a string literal's value, escapes and gaps decoded.
@@ -1135,7 +1046,7 @@ fn decode_str_lit_opt(s: &LString) -> Option<LString> {
     if get(s, 0) == 'r' {
         Some(decode_raw_str_lit_aux(s, 1, 0))
     } else {
-        decode_str_lit_aux(s, 1, S_EMPTY.get().clone())
+        decode_str_lit_aux(s, 1, "")
     }
 }
 
@@ -1149,7 +1060,7 @@ pub fn syntax_is_str_lit_q(stx: &Syntax) -> LOption<LString> {
 fn decode_char_lit(s: &LString) -> Option<char> {
     let c = get(s, 1);
     if c == '\\' {
-        decode_quoted_char(s, 2).map(|(c, _)| c)
+        text(s).escaped(2).map(|(c, _)| c)
     } else {
         Some(c)
     }
@@ -1371,7 +1282,7 @@ pub fn syntax_mk_str_lit(val: LString, info: SourceInfo) -> TSyntax {
 /// `Lean.Syntax.isToken token stx`: an atom equal to `token` up to surrounding whitespace.
 #[lean_obj::lean_export("Lean.Syntax.isToken", boxed)]
 pub fn syntax_is_token(token: LString, stx: Syntax) -> bool {
-    let trim = |s: &str| -> String { s.trim_matches(is_whitespace).to_string() };
+    let trim = |s: &str| -> String { chars::trim_ascii(s).to_string() };
     match stx.view() {
         SyntaxView::Atom { val, .. } => trim(val.as_str()) == trim(token.as_str()),
         _ => false,
@@ -1726,7 +1637,8 @@ pub fn mk_fresh_id(
         let set = MonadNameGenerator::<lean_obj::Obj>::cast_ref(&c[1]).set_n_gen();
         let x = Closure::cast_ref(set).apply1(name_generator_next(ngen).into_obj());
         let then = Closure::from_fn_with(vec![c[0].clone(), r.into_obj()], 1, |c, _| {
-            monad_pure(Monad::cast_ref(&c[0]), c[1].clone())
+            let r = c[1].take();
+            monad_pure(Monad::cast_ref(&c[0]), r)
         });
         monad_bind(Monad::cast_ref(&c[0]), x, then)
     });
@@ -2020,7 +1932,7 @@ pub fn syntax_decode_quoted_char(
     i: &PosRaw,
 ) -> LOption<lean_types::Prod<lean_types::Boxed<u32>, PosRaw>> {
     let at = place(s, i);
-    match decode_quoted_char(s, at) {
+    match text(s).escaped(at) {
         Some((c, j)) => LOption::some(lean_types::Prod::new(
             lean_types::Boxed::new(c as u32),
             moved(i, at, j),
@@ -2033,7 +1945,7 @@ pub fn syntax_decode_quoted_char(
 #[lean_obj::lean_export("Lean.Syntax.decodeStringGap", boxed)]
 pub fn syntax_decode_string_gap(s: LString, i: &PosRaw) -> LOption<PosRaw> {
     let at = place(&s, i);
-    match decode_string_gap(&s, at) {
+    match text(&s).gap(at) {
         Some(j) => LOption::some(moved(i, at, j)),
         None => LOption::none(),
     }
@@ -2042,7 +1954,7 @@ pub fn syntax_decode_string_gap(s: LString, i: &PosRaw) -> LOption<PosRaw> {
 /// `Lean.Syntax.decodeStrLitAux s i acc`: the rest of a string literal from `i`, after `acc`.
 #[lean_obj::lean_export("Lean.Syntax.decodeStrLitAux")]
 pub fn syntax_decode_str_lit_aux(s: LString, i: PosRaw, acc: LString) -> LOption<LString> {
-    match decode_str_lit_aux(&s, place(&s, &i), acc) {
+    match decode_str_lit_aux(&s, place(&s, &i), acc.as_str()) {
         Some(r) => LOption::some(r),
         None => LOption::none(),
     }
@@ -2093,7 +2005,7 @@ pub fn syntax_decode_hex_lit_aux(s: &LString, i: PosRaw, val: Nat) -> LOption<Na
 /// `decodeDecimalLitAux s i val` (private).
 #[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.decodeDecimalLitAux", boxed)]
 pub fn syntax_decode_decimal_lit_aux(s: &LString, i: PosRaw, val: Nat) -> LOption<Nat> {
-    LOption::from_option(decode_decimal_lit_aux(s, place(s, &i), val))
+    LOption::from_option(decode_decimal_lit_aux(s, place(s, &i), &val))
 }
 
 /// `isNatLitAux litKind stx` (private).
@@ -2229,8 +2141,8 @@ pub fn inst_quote_of_coe_htct(
     coe: lean_types::init::coe::CoeHTCT<TSyntax, TSyntax>,
 ) -> lean_types::init::meta::defs::Quote<lean_obj::Obj> {
     let f = Closure::from_fn_with(vec![quote.into_obj(), coe.into_obj()], 1, |c, mut a| {
-        let q = Closure::cast_ref(&c[0]).apply1(a.pop().expect("a"));
-        Closure::cast_ref(&c[1]).apply1(q)
+        let q = Closure::from_obj(c[0].take()).into_apply1(a.pop().expect("a"));
+        Closure::from_obj(c[1].take()).into_apply1(q)
     });
     lean_types::init::meta::defs::Quote::from_obj(f.into_obj())
 }

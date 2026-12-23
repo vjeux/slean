@@ -1,6 +1,6 @@
 //! Numeric literals in the native elaborator (spec 027 FR28): slean-meta-arena's `elab_nat_lit`.
 
-use slean_kernel::R;
+use slean_meta_arena::R;
 use slean_meta_arena::ctx::ReduceCtx;
 use slean_meta_arena::elab::{ElabTerm, NO_INFO, elab_term};
 use slean_meta_arena::elab_lval::{LValKey, LValLookup};
@@ -8,7 +8,7 @@ use slean_meta_arena::{
     ArenaCtx, Checker, Config, Flags, MCtx, NameGen, ProjInfo, ProjMode, Transparency,
 };
 use slean_term::decl::ConstantInfo;
-use slean_term::{ExprId, Local, NameId, TermsMut as _};
+use slean_term::{ExprId, Local, NameId, NatValue, TermsMut as _};
 
 /// `OfNat OfNat.ofNat : Type` (only their presence matters), `T.{u, v} : Type (max u v)`,
 /// `U.{u} : Type u`.
@@ -64,7 +64,6 @@ struct Host {
 impl ReduceCtx for Host {
     const MVARS: bool = true;
     const FOREIGN_FVARS: bool = false;
-    const KERNEL_RECURSORS: bool = true;
     const META_LEVELS: bool = true;
 
     fn unfold_ok(&self, _st: &Local<'_>, _c: &ConstantInfo) -> bool {
@@ -94,10 +93,10 @@ impl ArenaCtx for Host {
     fn config(&self) -> Config {
         self.cfg
     }
-    fn with_config<T>(
-        chk: &mut Checker<'_, Self>,
+    fn with_config<'c, T>(
+        chk: &mut Checker<'c, Self>,
         cfg: Config,
-        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+        f: impl FnOnce(&mut Checker<'c, Self>) -> T,
     ) -> T {
         let old = chk.ctx.cfg;
         chk.ctx.cfg = cfg;
@@ -222,10 +221,10 @@ fn a_literal_whose_type_lives_in_a_universe_max_declines() {
         };
         let t = konst(chk, "T", &["u", "v"]);
         let err = elab_term(chk, &lit, Some(t), false).expect_err("declines");
-        assert!(err.msg.contains("universe `max`"), "{}", err.msg);
+        assert!(err.to_string().contains("universe `max`"), "{err}");
         let u = konst(chk, "U", &["u"]);
         if let Err(e) = elab_term(chk, &lit, Some(u), false) {
-            assert!(!e.msg.contains("universe `max`"), "{}", e.msg);
+            assert!(!e.to_string().contains("universe `max`"), "{e}");
         }
     });
 }
@@ -249,7 +248,10 @@ fn reduce_nat_shifts_and_powers() {
         let r_mid = slean_meta_arena::offset::reduce_nat(chk, e_shl_mid)
             .unwrap()
             .expect("1 <<< (1 << 25) reduces");
-        assert!(matches!(chk.st.expr_view(r_mid), ExprView::NatBig(_)));
+        assert!(matches!(
+            chk.st.expr_view(r_mid),
+            ExprView::Nat(NatValue::Big(_))
+        ));
 
         // `checkExponent` refuses 257 (`exponentiation.threshold` is 256).
         let past = chk.st.mk_nat_small(257);

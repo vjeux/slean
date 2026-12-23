@@ -153,22 +153,27 @@ pub fn check_export(
 
 /// `slean-kcheck FILE.ndjson ...` (and `--olean`): this package's `slean-kcheck` executable (see
 /// its documentation), which runs it with the plain `slean` build's allocator.
-pub fn main() -> ! {
+pub fn main() -> i32 {
     // spec 010 FR38: glibc's heap as `leanchecker --from-export` has it (the driver tunes it at
     // its start). slean-rt-core is a dependency on Linux only.
     #[cfg(target_os = "linux")]
     slean_rt_core::alloc::tune_system_heap(slean_rt_core::alloc::CHECKER_MMAP_THRESHOLD_KIB);
-    run();
-    std::process::exit(0)
+    run().unwrap_or_else(|wrong| {
+        eprintln!(
+            "usage: slean-kcheck FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--progress SECS] [--only NAME]... [--read-only] [--digest]\n{wrong}"
+        );
+        2
+    })
 }
 
-fn run() {
+/// Its exit code, or what is wrong with the command line.
+fn run() -> Result<i32, String> {
     #[allow(unused_imports)]
     use slean_term::Terms;
     let args: Vec<String> = std::env::args().skip(1).collect();
     // `--olean`: re-verify .olean files.
     if args.iter().any(|a| a == "--olean") {
-        std::process::exit(crate::kcheck::olean_check::main(&args));
+        return Ok(crate::kcheck::olean_check::main(&args));
     }
     let mut file = None;
     let mut threads = 4usize;
@@ -185,7 +190,7 @@ fn run() {
                 threads = it
                     .next()
                     .and_then(|v| v.parse().ok())
-                    .unwrap_or_else(|| usage("-j needs a thread count"));
+                    .ok_or("-j needs a thread count")?;
                 // spec 010 FR58: the process's thread budget.
                 slean_base::concurrency::set_budget(threads);
             }
@@ -195,26 +200,26 @@ fn run() {
             "--only" => only_names.push(
                 it.next()
                     .cloned()
-                    .unwrap_or_else(|| usage("--only needs a declaration name")),
+                    .ok_or("--only needs a declaration name")?,
             ),
             "--progress" => {
                 progress = Some(
                     it.next()
                         .and_then(|v| v.parse().ok())
-                        .unwrap_or_else(|| usage("--progress needs a period in seconds")),
+                        .ok_or("--progress needs a period in seconds")?,
                 );
             }
             "--slowest" => {
                 slowest = it
                     .next()
                     .and_then(|v| v.parse().ok())
-                    .unwrap_or_else(|| usage("--slowest needs a count"));
+                    .ok_or("--slowest needs a count")?;
             }
-            s if s.starts_with('-') => usage(&format!("unknown option {s}")),
+            s if s.starts_with('-') => return Err(format!("unknown option {s}")),
             s => file = Some(s.to_string()),
         }
     }
-    let file = file.unwrap_or_else(|| usage("missing input file"));
+    let file = file.ok_or("missing input file")?;
     let run = Run {
         threads,
         stats,
@@ -227,50 +232,42 @@ fn run() {
         Ok(e) => e,
         Err(e) => {
             println!("rejected: malformed export: {e}");
-            std::process::exit(1);
+            return Ok(1);
         }
     };
     // `--read-only`: the export reader alone (for measuring it).
     if read_only {
         println!("read {} declarations", export.decls.len());
-        std::process::exit(0);
+        // (the process ends: to free it all would be measured too)
+        std::mem::forget(export);
+        return Ok(0);
     }
-    let only = (!only_names.is_empty()).then(|| {
-        only_names
-            .iter()
-            .map(|n| {
-                crate::find_decl(&export.store, &export.decls, n)
-                    .unwrap_or_else(|| usage(&format!("no declaration named {n} in the export")))
-            })
-            .collect()
-    });
+    let named = |n: &String| {
+        let at = crate::find_decl(&export.store, &export.decls, n);
+        at.ok_or_else(|| format!("no declaration named {n} in the export"))
+    };
+    let only: Vec<_> = only_names.iter().map(named).collect::<Result<_, _>>()?;
+    let only = (!only.is_empty()).then_some(only);
     match check_export(export, &run, only) {
         Ok(n) => {
             println!("accepted {n} declarations");
-            std::process::exit(0);
+            return Ok(0);
         }
         Err(e) => match e.error.failure {
             crate::Failure::Reject => {
                 println!("rejected: declaration #{} {e}", e.decl);
-                std::process::exit(1);
+                return Ok(1);
             }
             crate::Failure::Malformed => {
                 println!("rejected: malformed export: {}", e.error.msg);
-                std::process::exit(1);
+                return Ok(1);
             }
             crate::Failure::Decline => {
                 println!("declined: declaration #{} {e}", e.decl);
                 // spec 040 FR3: a feature slean does not support, marked as such.
                 eprintln!("slean: unsupported: {}", e.error.msg);
-                std::process::exit(2);
+                return Ok(2);
             }
         },
     }
-}
-
-fn usage(msg: &str) -> ! {
-    eprintln!(
-        "usage: slean-kcheck FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--progress SECS] [--only NAME]... [--read-only] [--digest]\n{msg}"
-    );
-    std::process::exit(2);
 }

@@ -64,7 +64,7 @@ pub fn initializing() -> bool {
 #[lean_obj::lean_export("Lean.withImporting", erased = [0], io, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn with_importing(x: Obj) -> Result<Obj, IoError> {
     set_bool(&importing_ref(), true);
-    let r = decode_est_out(Closure::cast_ref(&x).apply1(Obj::boxed(0)));
+    let r = decode_est_out(Closure::from_obj(x).into_apply1(Obj::boxed(0)));
     // `finally`
     set_bool(&importing_ref(), false);
     set_bool(&run_initializers_ref(), false);

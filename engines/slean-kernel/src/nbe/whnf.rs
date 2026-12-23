@@ -3,10 +3,10 @@
 //!
 //! Follows Lean 4's `type_checker.cpp` and `inductive.h` (lean4 `src/kernel`, v4.36.0).
 
-use num_bigint::BigUint;
-use num_traits::{One, ToPrimitive, Zero};
+use slean_base::number::Natural;
 use slean_term::decl::*;
 use slean_term::*;
+use std::borrow::Cow;
 
 use super::value::*;
 use super::{RECURSOR_SCAN, Vk};
@@ -675,16 +675,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     // Literals
     // -------------------------------------------------------------------------------------
 
-    /// The value of a `Nat` literal.
-    pub(super) fn nat_value(&self, v: V) -> Option<BigUint> {
-        let n = self.node(v);
-        match n.tag {
-            Tag::Nat => Some(BigUint::from(u64::from(n.a) | (u64::from(n.b) << 32))),
-            Tag::NatBig => Some(self.big(n.a).clone()),
-            _ => None,
-        }
-    }
-
     /// The small value of a `Nat` literal below 2^64.
     #[inline]
     pub(super) fn nat_small(&self, v: V) -> Option<u64> {
@@ -700,8 +690,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return (x != 0).then(|| self.mk_nat_small(x - 1));
         }
         // A big literal is at least 2^64: its predecessor is made once, from the literal itself.
-        let p = self.nat_ref(v).as_ref() - 1u32;
-        Some(self.mk_nat_owned(p))
+        let p = self.nat_ref(v).as_ref() - Natural::ONE;
+        Some(self.mk_nat(p))
     }
     /// `string_lit_to_constructor`
     pub(super) fn str_to_ctor(&mut self, v: V) -> R<V> {
@@ -732,14 +722,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         v == self.w.nat_zero || matches!(self.tag(v), Tag::Nat | Tag::NatBig)
     }
 
-    fn nat_lit_ext_value(&self, v: V) -> BigUint {
-        if v == self.w.nat_zero {
-            BigUint::zero()
-        } else {
-            self.nat_value(v).expect("a literal")
-        }
-    }
-
     /// `check_nat_size`: a numeral of `bytes` bytes past `LEAN_NAT_MAX_SIZE` is refused.
     pub(super) fn check_nat_size(&self, bytes: usize) -> R<()> {
         if bytes > nat_max_size() {
@@ -748,7 +730,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(())
     }
 
-    fn count_arg(&self, v: &BigUint, op: &str) -> R<u32> {
+    fn count_arg(&self, v: &Natural, op: &str) -> R<u32> {
         match v.to_u32() {
             Some(k) => Ok(k),
             None => crate::error::reject_other(format!(
@@ -795,15 +777,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             if !self.is_nat_lit_ext(a) {
                 return Ok(None);
             }
-            if let Some(x) = self.nat_small(a)
-                && x < u64::MAX
-            {
-                self.check_nat_size(crate::limits::WORD_NAT_BYTES)?;
-                return Ok(Some(self.mk_nat_small(x + 1)));
-            }
-            let x = self.nat_ref(a).as_ref() + 1u32;
+            let x = self.nat_ref(a).as_ref() + Natural::ONE;
             self.check_nat_size(nat_bytes(&x))?;
-            return Ok(Some(self.mk_nat_owned(x)));
+            return Ok(Some(self.mk_nat(x)));
         }
         if n.c != 2 {
             return Ok(None);
@@ -827,306 +803,54 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if !self.is_nat_lit_ext(a2) {
             return Ok(None);
         }
-        // Small operands: machine arithmetic when the result fits.
-        let small = |x: V| {
-            if x == self.w.nat_zero {
-                Some(0)
+        let (x, y) = (self.nat_ref(a1), self.nat_ref(a2));
+        let (x, y): (&Natural, &Natural) = (&x, &y);
+        let truth = |x: bool| {
+            if x {
+                self.w.bool_true
             } else {
-                self.nat_small(x)
+                self.w.bool_false
             }
         };
-        if let (Some(x), Some(y)) = (small(a1), small(a2)) {
-            let r = match which {
-                0 => x.checked_add(y),
-                1 => Some(x.saturating_sub(y)),
-                2 => x.checked_mul(y),
-                3 => u32::try_from(y).ok().and_then(|k| x.checked_pow(k)),
-                4 => Some(gcd(x, y)),
-                5 => Some(if y == 0 { x } else { x % y }),
-                6 => Some(x.checked_div(y).unwrap_or(0)),
-                7 => {
-                    return Ok(Some(if x == y {
-                        self.w.bool_true
-                    } else {
-                        self.w.bool_false
-                    }));
-                }
-                8 => {
-                    return Ok(Some(if x <= y {
-                        self.w.bool_true
-                    } else {
-                        self.w.bool_false
-                    }));
-                }
-                9 => Some(x & y),
-                10 => Some(x | y),
-                11 => Some(x ^ y),
-                12 => {
-                    if x == 0 {
-                        Some(0)
-                    } else if y < 64 && (x << y) >> y == x {
-                        Some(x << y)
-                    } else {
-                        None
-                    }
-                }
-                13 => Some(if y >= 64 { 0 } else { x >> y }),
-                _ => None,
-            };
-            if let Some(r) = r {
-                // `add`, `sub` and `mul` check their result's size, a small one included.
-                if which <= 2 {
-                    self.check_nat_size(crate::limits::WORD_NAT_BYTES)?;
-                }
-                return Ok(Some(self.mk_nat_small(r)));
-            }
-        }
-        stat!(self.nat_big_ops[which as usize]);
-        if let Some(r) = self.reduce_nat_mixed(which, a1, a2)? {
-            return Ok(Some(r));
-        }
-        let v1 = self.nat_ref(a1);
-        let v2 = self.nat_ref(a2);
-        let (v1, v2): (&BigUint, &BigUint) = (&v1, &v2);
+        let sized = |r: Natural| self.check_nat_size(nat_bytes(&r)).map(|()| r);
         let r = match which {
-            0 => {
-                let r = v1 + v2;
-                self.check_nat_size(nat_bytes(&r))?;
-                r
-            }
-            1 => {
-                let r = if v1 >= v2 { v1 - v2 } else { BigUint::zero() };
-                self.check_nat_size(nat_bytes(&r))?;
-                r
-            }
-            2 => {
-                let r = nat_mul(v1, v2);
-                self.check_nat_size(nat_bytes(&r))?;
-                r
-            }
+            0 => sized(x + y)?,
+            1 => sized(x - y)?,
+            2 => sized(x * y)?,
             3 => {
-                let k = self.count_arg(v2, "Nat.pow")?;
-                if *v1 > BigUint::one() && k != 0 && nat_bytes(v1) > nat_max_size() / k as usize {
+                let k = self.count_arg(y, "Nat.pow")? as usize;
+                if *x > Natural::ONE && k != 0 && nat_bytes(x) > nat_max_size() / k {
                     return crate::error::reject_other(crate::limits::POW_TOO_BIG);
                 }
-                slean_term::nat_pow(v1, k)
+                x.pow(k)
             }
-            4 => slean_term::nat_gcd(v1, v2),
-            5 => {
-                if v2.is_zero() {
-                    v1.clone()
-                } else {
-                    v1 % v2
-                }
-            }
-            6 => {
-                if v2.is_zero() {
-                    BigUint::zero()
-                } else {
-                    v1 / v2
-                }
-            }
-            7 => {
-                return Ok(Some(if v1 == v2 {
-                    self.w.bool_true
-                } else {
-                    self.w.bool_false
-                }));
-            }
-            8 => {
-                return Ok(Some(if v1 <= v2 {
-                    self.w.bool_true
-                } else {
-                    self.w.bool_false
-                }));
-            }
-            9 => v1 & v2,
-            10 => v1 | v2,
-            11 => v1 ^ v2,
+            4 => x.gcd(y),
+            5 => x % y,
+            6 => x / y,
+            7 => return Ok(Some(truth(x == y))),
+            8 => return Ok(Some(truth(x <= y))),
+            9 => x & y,
+            10 => x | y,
+            11 => x ^ y,
+            12 if x.is_zero() => Natural::ZERO,
             12 => {
-                if !v1.is_zero() {
-                    let k = self.count_arg(v2, "Nat.shiftLeft")?;
-                    self.check_nat_size(nat_bytes(v1) + k as usize / 8 + 1)?;
-                    v1 << k as usize
-                } else {
-                    BigUint::zero()
-                }
+                let k = self.count_arg(y, "Nat.shiftLeft")? as usize;
+                self.check_nat_size(nat_bytes(x) + k / 8 + 1)?;
+                x << k
             }
-            13 => match v2.to_u64() {
-                Some(k) if k < v1.bits() => v1 >> k as usize,
-                _ => BigUint::zero(),
-            },
+            13 => y.to_usize().map_or(Natural::ZERO, |k| x >> k),
             _ => unreachable!(),
         };
-        Ok(Some(self.mk_nat_owned(r)))
+        Ok(Some(self.mk_nat(r)))
     }
 
-    /// A `Nat` literal's value, borrowed when it is a big number.
-    fn nat_ref(&self, v: V) -> std::borrow::Cow<'_, BigUint> {
-        let n = self.node(v);
-        match n.tag {
-            Tag::NatBig => std::borrow::Cow::Borrowed(self.big(n.a)),
-            _ => std::borrow::Cow::Owned(self.nat_lit_ext_value(v)),
-        }
-    }
-
-    /// The operations with one big and one small operand (or two big ones) whose result
-    /// is computed without building big numbers: `&&&` with a small operand, `>>>` to a
-    /// small result, `%` by a small divisor, and the comparisons. (A big literal is at
-    /// least 2^64: smaller values are always small literals.)
-    fn reduce_nat_mixed(&mut self, which: u8, a1: V, a2: V) -> R<Option<V>> {
-        let small = |k: &Self, x: V| {
-            if x == k.w.nat_zero {
-                Some(0)
-            } else {
-                k.nat_small(x)
-            }
-        };
-        let (s1, s2) = (small(self, a1), small(self, a2));
-        let bool_v = |k: &Self, b: bool| if b { k.w.bool_true } else { k.w.bool_false };
-        Ok(match (which, s1, s2) {
-            // Comparisons: a big number is above every small one.
-            (7, Some(_), None) | (7, None, Some(_)) => Some(self.w.bool_false),
-            (8, Some(_), None) => Some(self.w.bool_true),
-            (8, None, Some(_)) => Some(self.w.bool_false),
-            (7, None, None) => Some(bool_v(self, self.nat_ref(a1) == self.nat_ref(a2))),
-            (8, None, None) => Some(bool_v(self, self.nat_ref(a1) <= self.nat_ref(a2))),
-            // `&&&` with a small operand reads the big one's low digit.
-            (9, Some(x), None) => {
-                let lo = self.nat_ref(a2).iter_u64_digits().next().unwrap_or(0);
-                Some(self.mk_nat_small(x & lo))
-            }
-            (9, None, Some(y)) => {
-                let lo = self.nat_ref(a1).iter_u64_digits().next().unwrap_or(0);
-                Some(self.mk_nat_small(lo & y))
-            }
-            // `>>>` by a small amount to a small result.
-            (13, None, Some(k)) => {
-                let b = self.nat_ref(a1);
-                let bits = b.bits();
-                if k >= bits {
-                    Some(self.mk_nat_small(0))
-                } else if bits - k <= 64 {
-                    let (q, r) = ((k / 64) as usize, (k % 64) as u32);
-                    let mut it = b.iter_u64_digits().skip(q);
-                    let lo = it.next().unwrap_or(0);
-                    let hi = it.next().unwrap_or(0);
-                    let x = if r == 0 {
-                        lo
-                    } else {
-                        (lo >> r) | (hi << (64 - r))
-                    };
-                    Some(self.mk_nat_small(x))
-                } else {
-                    let r = &*b >> k as usize;
-                    Some(self.mk_nat_owned(r))
-                }
-            }
-            // `%` by a small divisor.
-            (5, None, Some(m)) if m != 0 => {
-                let b = self.nat_ref(a1);
-                let digits: smallvec::SmallVec<[u64; 8]> = b.iter_u64_digits().collect();
-                let r = slean_base::mag::rem_limb(&digits, m);
-                Some(self.mk_nat_small(r))
-            }
-            _ => None,
-        })
-    }
-}
-
-fn gcd(mut a: u64, mut b: u64) -> u64 {
-    while b != 0 {
-        let t = a % b;
-        a = b;
-        b = t;
-    }
-    a
-}
-
-/// spec 014 FR49: `Nat.mul` of literals, the product of `a` and `b`. When one operand is short
-/// (at most [`SPARSE_SHORT`] 64-bit digits) and the other mostly zero digits, the product is
-/// summed over the long operand's nonzero digits alone, each times the short operand: num-bigint
-/// multiplies the short operand into every digit of the long one, zeros included (the Lean
-/// Kernel Arena's `perf/gf3-matrix-product` multiplies 9,519-digit numbers with about 200
-/// nonzero digits by 13-digit ones, 2 s of its 3 s).
-#[allow(clippy::indexing_slicing)] // limb positions below the product's length
-fn nat_mul(a: &BigUint, b: &BigUint) -> BigUint {
-    let (long, short) = if a.bits() >= b.bits() { (a, b) } else { (b, a) };
-    let (ll, sl) = (long.iter_u64_digits().len(), short.iter_u64_digits().len());
-    if sl == 0 || sl > SPARSE_SHORT || ll < 4 * sl {
-        return slean_term::nat_mul(a, b);
-    }
-    // Worth it when at most one digit in eight is not zero: the products over those digits take
-    // 32-bit digits, num-bigint's over every digit 64-bit ones.
-    let nonzero = long.iter_u64_digits().filter(|&d| d != 0).count();
-    if 8 * nonzero >= ll {
-        return slean_term::nat_mul(a, b);
-    }
-    let short: Vec<u32> = short.to_u32_digits();
-    let mut out = vec![0u32; 2 * ll + short.len() + 1];
-    let add_at = |out: &mut [u32], i: usize, d: u32| {
-        let d = u64::from(d);
-        let mut carry = 0u64;
-        for (j, &s) in short.iter().enumerate() {
-            let t = u64::from(out[i + j]) + d * u64::from(s) + carry;
-            out[i + j] = t as u32;
-            carry = t >> 32;
-        }
-        let mut k = i + short.len();
-        while carry != 0 {
-            let t = u64::from(out[k]) + carry;
-            out[k] = t as u32;
-            carry = t >> 32;
-            k += 1;
-        }
-    };
-    for (k, d) in long.iter_u64_digits().enumerate() {
-        if d == 0 {
-            continue;
-        }
-        let (lo, hi) = (d as u32, (d >> 32) as u32);
-        if lo != 0 {
-            add_at(&mut out, 2 * k, lo);
-        }
-        if hi != 0 {
-            add_at(&mut out, 2 * k + 1, hi);
-        }
-    }
-    BigUint::new(out)
-}
-
-/// The most 64-bit digits of the short operand of a sparse product ([`nat_mul`]).
-const SPARSE_SHORT: usize = 32;
-
-#[cfg(test)]
-mod nat_mul_tests {
-    use super::*;
-
-    /// spec 014 FR49: the product of a mostly-zero long number and a short one is num-bigint's,
-    /// either way round, carries through runs of all-ones digits included; operands that are
-    /// not that shape take num-bigint's multiplication itself.
-    #[test]
-    fn a_sparse_product_is_the_product() {
-        let digits = |n: usize, f: &dyn Fn(usize) -> u32| BigUint::new((0..n).map(f).collect());
-        let sparse = digits(4000, &|i| if i % 37 == 0 { 0xffff_ffff } else { 0 });
-        let sparse_low = digits(4000, &|i| {
-            if i % 53 == 1 {
-                (i as u32).wrapping_mul(2654435761)
-            } else {
-                0
-            }
-        });
-        let dense = digits(4000, &|i| (i as u32).wrapping_mul(2654435761) | 1);
-        let short = digits(26, &|_| 0xffff_ffff);
-        let short_mixed = digits(7, &|i| (i as u32).wrapping_mul(40503) + 3);
-        let one_digit = BigUint::from(0xdead_beef_u32);
-        for a in [&sparse, &sparse_low, &dense] {
-            for b in [&short, &short_mixed, &one_digit] {
-                assert_eq!(nat_mul(a, b), a * b);
-                assert_eq!(nat_mul(b, a), b * a);
-            }
-            assert_eq!(nat_mul(a, &BigUint::zero()), BigUint::zero());
-            assert_eq!(nat_mul(a, a), a * a);
+    /// The value of a `Nat` literal or of `Nat.zero` ([`Vk::is_nat_lit_ext`]), borrowed when it is a big
+    /// number.
+    fn nat_ref(&self, v: V) -> Cow<'_, Natural> {
+        match self.nat_small(v) {
+            Some(n) => Cow::Owned(n.into()),
+            None if v == self.w.nat_zero => Cow::Owned(Natural::ZERO),
+            None => Cow::Borrowed(self.big(self.node(v).a)),
         }
     }
 }

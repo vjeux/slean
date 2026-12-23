@@ -222,7 +222,7 @@ fn pure_none() -> Obj {
 
 /// Runs a stored `ReifyM (Option Expr)` action.
 fn run_proof(m: &mut ReifyM<'_>, clo: &Obj) -> Res<Option<Expr>> {
-    match Closure::from_obj(clo.clone()).call(m, Vec::new()) {
+    match Closure::from_obj(clo.clone()).into_call(m, Vec::new()) {
         Ok(o) => Ok(lean_types::Option::<Expr>::from_obj(o).get().cloned()),
         Err(e) => Err(Exception::from_obj(e)),
     }
@@ -230,7 +230,7 @@ fn run_proof(m: &mut ReifyM<'_>, clo: &Obj) -> Res<Option<Expr>> {
 
 /// Runs a stored `ReifyM Expr` action.
 fn run_sat(m: &mut ReifyM<'_>, clo: &Obj) -> Res<Expr> {
-    match Closure::from_obj(clo.clone()).call(m, Vec::new()) {
+    match Closure::from_obj(clo.clone()).into_call(m, Vec::new()) {
         Ok(o) => Ok(Expr::from_obj(o)),
         Err(e) => Err(Exception::from_obj(e)),
     }

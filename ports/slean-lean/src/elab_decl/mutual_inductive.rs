@@ -95,7 +95,7 @@ pub fn mk_inductive_view(
         return throw_error_at_t(m, &stx, msg);
     };
     let r = Closure::from_obj(handler.mk_inductive_view().clone())
-        .call(m, vec![modifiers.into_obj(), stx.into_obj()])
+        .into_call(m, vec![modifiers.into_obj(), stx.into_obj()])
         .map_err(Exception::from_obj)?;
     Ok(InductiveElabStep1::from_obj(r))
 }
@@ -190,7 +190,7 @@ pub fn check_num_params(m: &mut TermM<'_>, rs: &LArray<PreElabHeaderResult>) -> 
 pub fn with_explicit_to_implicit(m: &mut TermM<'_>, xs: &LArray<Expr>, k: Obj) -> R<Obj> {
     with_explicit_to_implicit_core(m, xs, |m| {
         Closure::from_obj(k)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     })
 }
@@ -417,7 +417,7 @@ pub fn with_inductive_local_decls_loop(
     let idx = nat_usize(&i);
     let Some(r) = rs.get(idx).cloned() else {
         return Closure::from_obj(x)
-            .call(m, vec![params.into_obj(), ind_f_vars.into_obj()])
+            .into_call(m, vec![params.into_obj(), ind_f_vars.into_obj()])
             .map_err(Exception::from_obj);
     };
     for (param, orig_param) in params.iter().zip(r.orig_params().iter()) {
@@ -1556,7 +1556,7 @@ pub fn check_resulting_universes(
                 .clone()
         });
         Closure::from_obj(elab2.check_universes().clone())
-            .call(m, vec![num_params.clone().into_obj(), u.clone().into_obj()])
+            .into_call(m, vec![num_params.clone().into_obj(), u.clone().into_obj()])
             .map_err(Exception::from_obj)?;
         for ctor in ind_type.ctors().iter() {
             let (ctx, ctor_args, _) = term::forall_telescope_reducing_ctx(
@@ -2181,7 +2181,7 @@ fn mk_inductive_decl_core_body(
         });
         let elab2 = with_deprecation_context_from_attrs(m, view.modifiers().attrs(), |m| {
             Closure::from_obj(e.elab_ctors().clone())
-                .call(
+                .into_call(
                     m,
                     vec![
                         rs2.clone().into_obj(),
@@ -2308,7 +2308,7 @@ fn with_used_body(
             lean_obj::monad::StateLayer::run(lmvars, m.inner_mut().reborrow(), |sm| {
                 for e in es3.iter() {
                     Closure::from_obj(e.collect_extra_header_lm_vars().clone())
-                        .call(sm, Vec::new())
+                        .into_call(sm, Vec::new())
                         .map_err(Exception::from_obj)?;
                 }
                 Ok::<(), Exception>(())
@@ -2341,7 +2341,7 @@ fn with_used_body(
     term::without_exporting_when(m, true, move |m| {
         for e in es3.iter() {
             Closure::from_obj(e.finalize_term_elab().clone())
-                .call(m, Vec::new())
+                .into_call(m, Vec::new())
                 .map_err(Exception::from_obj)?;
         }
         crate::elab_decl::mutual_inductive::ensure_no_unassigned_level_m_vars_at_inductives(
@@ -2381,7 +2381,7 @@ fn with_used_body(
                 is_coinductive,
             );
             Closure::from_obj(callback.clone())
-                .call(m, vec![ctx.into_obj()])
+                .into_call(m, vec![ctx.into_obj()])
                 .map_err(Exception::from_obj)
         }
         _ => unreachable!(),
@@ -2433,7 +2433,7 @@ pub fn with_elaborated_headers(
                     )
                 })
                 .map_err(|e| e.into_obj())?;
-                Closure::from_obj(k.clone()).call(
+                Closure::from_obj(k.clone()).into_call(
                     m,
                     vec![
                         vars.clone().into_obj(),
@@ -2900,7 +2900,7 @@ pub fn add_term_info_views(m: &mut TermM<'_>, views: LArray<InductiveView>) -> R
         });
     crate::elab::info_tree::main::with_save_info_context_term(m, |m| {
         lean_obj::closure::Closure::from_obj(x.into_obj())
-            .call(m, vec![])
+            .into_call(m, vec![])
             .map_err(Exception::from_obj)
     })?;
     Ok(())
@@ -3101,7 +3101,7 @@ pub fn elab_inductive_views_finalize(
                 let mut finalizers = Vec::new();
                 for e in res.elabs().iter() {
                     let r = Closure::from_obj(e.prefinalize().clone())
-                        .call(
+                        .into_call(
                             m,
                             vec![
                                 res.level_params().clone().into_obj(),
@@ -3126,7 +3126,7 @@ pub fn elab_inductive_views_finalize(
                 }
                 for f in finalizers.iter() {
                     Closure::from_obj(f.finalize().clone())
-                        .call(m, Vec::new())
+                        .into_call(m, Vec::new())
                         .map_err(Exception::from_obj)?;
                 }
                 Ok(unit())
@@ -3731,8 +3731,8 @@ fn epiu_go(ctx: EpiuCtx, i: usize, overrides: ParamOverrides) -> Obj {
                     let decl = lean_types::lean::local_context::LocalDecl::from_obj(
                         args.pop().expect("decl"),
                     );
-                    Closure::cast_ref(&caps[0])
-                        .apply1(crate::data::vocab::local_context::fvar_id(&decl).into_obj())
+                    Closure::from_obj(caps[0].take())
+                        .into_apply1(crate::data::vocab::local_context::fvar_id(&decl).into_obj())
                 },
             );
             let filtered = slean_init::core_data::init::data::array::basic::array_filter_m(
@@ -3743,17 +3743,17 @@ fn epiu_go(ctx: EpiuCtx, i: usize, overrides: ParamOverrides) -> Obj {
                 &n,
             );
             let then = Closure::from_fn_with(caps.to_vec(), 1, |caps, mut args| {
-                let ctx = EpiuCtx::from_obj(caps[0].clone());
+                let ctx = EpiuCtx::from_obj(caps[0].take());
                 let i = Nat::cast_ref(&caps[1]).to_small().expect("small index");
-                let overrides = ParamOverrides::from_obj(caps[2].clone());
-                let ids = LArray::<Syntax>::from_obj(caps[3].clone());
+                let overrides = ParamOverrides::from_obj(caps[2].take());
+                let ids = LArray::<Syntax>::from_obj(caps[3].take());
                 let decls = LArray::<lean_types::lean::local_context::LocalDecl>::from_obj(
                     args.pop().expect("decls"),
                 );
                 if decls.len() != ids.len() {
                     return epiu_return(&ctx, i, overrides);
                 }
-                epiu_inner(ctx, i, 0, decls, ids, caps[4].clone(), overrides)
+                epiu_inner(ctx, i, 0, decls, ids, caps[4].take(), overrides)
             });
             crate::meta::generic::monad_bind(&epiu_monad(&ctx), filtered, then)
         },
@@ -3786,8 +3786,8 @@ fn epiu_inner(
         |m, caps, _| {
             crate::elab::term::term_elab_m::add_term_info_prime(
                 m,
-                Syntax::from_obj(caps[0].clone()),
-                Expr::from_obj(caps[1].clone()),
+                Syntax::from_obj(caps[0].take()),
+                Expr::from_obj(caps[1].take()),
                 LOption::none(),
                 LOption::none(),
                 Name::anonymous(),
@@ -3817,11 +3817,11 @@ fn epiu_inner(
         1,
         |caps, _| {
             use slean_rt::containers::hash_map::HashMapExt;
-            let ctx = EpiuCtx::from_obj(caps[0].clone());
+            let ctx = EpiuCtx::from_obj(caps[0].take());
             let i = Nat::cast_ref(&caps[1]).to_small().expect("small index");
             let j = Nat::cast_ref(&caps[2]).to_small().expect("small index");
-            let id = Syntax::from_obj(caps[7].clone());
-            let e = Expr::from_obj(caps[8].clone());
+            let id = Syntax::from_obj(caps[7].take());
+            let e = Expr::from_obj(caps[8].take());
             let params = LArray::<Expr>::from_obj(ctx.get(4).cloned().expect("context"));
             if !params
                 .iter()
@@ -3847,8 +3847,8 @@ fn epiu_inner(
                     msg,
                 );
             }
-            let bi = caps[5].clone();
-            let overrides = ParamOverrides::from_obj(caps[6].clone()).insert(
+            let bi = caps[5].take();
+            let overrides = ParamOverrides::from_obj(caps[6].take()).insert(
                 e,
                 Prod::new(
                     id,
@@ -3859,8 +3859,8 @@ fn epiu_inner(
                 ctx,
                 i,
                 j + 1,
-                LArray::from_obj(caps[3].clone()),
-                LArray::from_obj(caps[4].clone()),
+                LArray::from_obj(caps[3].take()),
+                LArray::from_obj(caps[4].take()),
                 bi,
                 overrides,
             )
@@ -4880,7 +4880,7 @@ pub fn remove_unused(
     )?;
     for e in elabs.iter() {
         Closure::from_obj(e.collect_used_f_vars().clone())
-            .call(m.inner_mut(), vec![r_obj.clone()])
+            .into_call(m.inner_mut(), vec![r_obj.clone()])
             .map_err(Exception::from_obj)?;
     }
     let used = r.get();
@@ -4899,7 +4899,7 @@ pub fn with_used(
 ) -> R<Obj> {
     with_used_t(m, elabs.clone(), vars.clone(), ind_types, move |m, vars| {
         Closure::from_obj(k.clone())
-            .call(m, vec![vars.into_obj()])
+            .into_call(m, vec![vars.into_obj()])
             .map_err(Exception::from_obj)
     })
 }

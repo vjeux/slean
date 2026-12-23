@@ -147,7 +147,7 @@ fn with_logged_io(log: Obj, run: impl FnOnce(Obj) -> Obj) -> Obj {
     let mut log = crate::util::elog::Log::of(c.field(1).clone());
     log.push(
         crate::util::elog::INFO,
-        &format!("stdout/stderr:\n{}", crate::util::elog::trim_ascii(&out)),
+        &format!("stdout/stderr:\n{}", slean_base::chars::trim_ascii(&out)),
     );
     eresult(0, c.field(0).clone(), log.take())
 }
@@ -358,7 +358,7 @@ pub fn register_job_m(
         Closure::cast_ref(bs.get()).apply(vec![Obj::boxed(0), Obj::boxed(0), x, renew])
     })
     .into_obj();
-    Closure::cast_ref(&bind).apply(vec![Obj::boxed(0), Obj::boxed(0), build.into_obj(), k])
+    Closure::from_obj(bind).into_apply(vec![Obj::boxed(0), Obj::boxed(0), build.into_obj(), k])
 }
 
 #[cfg(test)]

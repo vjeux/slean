@@ -1,0 +1,10 @@
+power: error: (kernel) the kernel refused to evaluate `Nat.pow` because the result would exceed the maximum numeral size; increase the LEAN_NAT_MAX_SIZE environment variable to allow it
+power_one: 2
+power_zero: 1
+power_of_one: 1
+power_of_zero: 0
+shift: error: (kernel) the kernel refused a `Nat` numeral because its size exceeds the maximum; increase the LEAN_NAT_MAX_SIZE environment variable to allow it
+shift_seven: 384
+shift_of_zero: 0
+shift_right: 125
+rest: 6

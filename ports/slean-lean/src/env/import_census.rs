@@ -8,6 +8,7 @@
 use lean_obj::graph::{Node, node};
 use lean_obj::{Obj, Value as _};
 use lean_types::lean::environment::LeanEnvironment;
+use slean_base::part::Part;
 use std::collections::HashSet;
 use std::fmt::Write as _;
 
@@ -21,18 +22,10 @@ struct Resident {
 
 /// What a mapping holds, by its path.
 fn kind(path: &str) -> &'static str {
-    if path.ends_with(".slean") {
+    let part = Part::split(path).map(|(_, part)| part);
+    if part == Some(Part::Slean) {
         "packs (.slean)"
-    } else if [
-        ".olean",
-        ".olean.server",
-        ".olean.private",
-        ".ir",
-        ".ir.sig",
-    ]
-    .iter()
-    .any(|s| path.ends_with(s))
-    {
+    } else if part.is_some_and(|part| part.level().is_some()) {
         "module regions (.olean files)"
     } else if path == "[heap]" || path.is_empty() || path.starts_with("[anon") {
         "heap and anonymous"

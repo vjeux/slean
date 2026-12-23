@@ -718,7 +718,7 @@ pub fn modify_local_decl(l: LocalContext, fvar_id: &FVarId, f: &Obj) -> LocalCon
         return l;
     };
     let decl = LocalDecl::from_obj(
-        lean_obj::closure::Closure::from_obj(f.clone()).apply1(decl.into_obj()),
+        lean_obj::closure::Closure::from_obj(f.clone()).into_apply1(decl.into_obj()),
     );
     replace(l, decl)
 }
@@ -1050,7 +1050,10 @@ pub fn modify_local_decls(l: LocalContext, f: &Obj) -> LocalContext {
     let mut acc = l;
     for o in parr::elem_refs(as_parr(&ds)) {
         if let Some(d) = LOption::<LocalDecl>::cast_ref(o).get() {
-            acc = replace(acc, LocalDecl::from_obj(f.apply1(d.clone().into_obj())));
+            acc = replace(
+                acc,
+                LocalDecl::from_obj(f.clone().into_apply1(d.clone().into_obj())),
+            );
         }
     }
     acc
@@ -1128,7 +1131,7 @@ pub fn sort_fvars_by_context_order(
             Some(d) => (index(d), f.clone()),
         })
         .collect();
-    crate::data::util::misc::lean_qsort(&mut v, &mut |a, b| a.0 < b.0);
+    slean_base::sort::qsort(&mut v, |a, b| a.0 < b.0);
     lean_obj::LArray::from_vec(v.into_iter().map(|p| p.1).collect())
 }
 
@@ -1155,11 +1158,11 @@ pub fn lctx_replace_fvar_id(fvar_id_: FVarId, e: Expr, l: LocalContext) -> Local
     use lean_obj::closure::Closure;
     let l = erase_ref(l, &fvar_id_);
     let caps = vec![fvar_id_.into_obj(), e.into_obj()];
-    let fd = Closure::from_fn_with(caps.clone(), 1, |c, a| {
+    let fd = Closure::from_fn_with(caps.clone(), 1, |c, mut a| {
         local_decl_replace_fvar_id(
             FVarId::cast_ref(&c[0]),
             Expr::cast_ref(&c[1]),
-            LocalDecl::from_obj(a[0].clone()),
+            LocalDecl::from_obj(a[0].take()),
         )
         .into_obj()
     });
@@ -1222,7 +1225,7 @@ pub fn lctx_foldr(l: LocalContext, f: Obj, init: Obj) -> Obj {
     items.iter().rev().fold(init, |acc, o| {
         match lean_types::Option::<Obj>::cast_ref(o).get() {
             None => acc,
-            Some(d) => f.apply2(d.clone(), acc),
+            Some(d) => f.clone().into_apply2(d.clone(), acc),
         }
     })
 }

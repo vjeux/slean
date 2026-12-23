@@ -5,6 +5,7 @@
 //! skips subterms whose cached loose bound variable range or flags show that nothing
 //! changes.
 
+use crate::walk::{Memo, Seen};
 use rustc_hash::FxHashMap;
 use slean_term::*;
 
@@ -23,107 +24,6 @@ fn rebuild<T: TermsMut>(s: &mut T, v: ExprView, kids: &[ExprId]) -> ExprId {
     }
 }
 
-type MemoMap = FxHashMap<(u32, u32), ExprId>;
-
-thread_local! {
-    /// Emptied memo tables, reused by the next traversals (a traversal may start another one
-    /// inside its callback, so this is a pool rather than a single table).
-    static MEMO_POOL: std::cell::RefCell<Vec<MemoMap>> = const { std::cell::RefCell::new(Vec::new()) };
-}
-
-/// A traversal's memo on `(expr, offset)`, made only after its first visits, from
-/// [`MEMO_POOL`]. Most traversals are small, and a table taken (and cleared) for each one
-/// hashed every node they visited for nothing; a large one grew a fresh table again, as a
-/// table past 1024 entries was not kept (`instantiate_rev` and `instantiate_from` under the
-/// native Meta engine: their memo inserts were 0.75% of Mathlib's Algebra/Field/Basic). A
-/// node visited twice before the memo exists is rebuilt twice, to the same term.
-pub(crate) struct Memo {
-    visits: u32,
-    map: Option<MemoMap>,
-}
-
-impl Memo {
-    /// Visits made before the memo exists.
-    const UNRECORDED: u32 = 64;
-    /// The most tables the pool keeps, and the largest room a kept one may have.
-    const POOLED: usize = 4;
-    const POOLED_ROOM: usize = 1 << 16;
-
-    fn new() -> Memo {
-        Memo {
-            visits: 0,
-            map: None,
-        }
-    }
-
-    #[inline]
-    fn get(&self, k: (u32, u32)) -> Option<ExprId> {
-        self.map.as_ref().and_then(|m| m.get(&k).copied())
-    }
-
-    #[inline]
-    fn insert(&mut self, k: (u32, u32), r: ExprId) {
-        self.visits += 1;
-        if self.visits <= Self::UNRECORDED {
-            return;
-        }
-        self.map
-            .get_or_insert_with(|| MEMO_POOL.with(|p| p.borrow_mut().pop()).unwrap_or_default())
-            .insert(k, r);
-    }
-}
-
-impl Drop for Memo {
-    fn drop(&mut self) {
-        if let Some(mut m) = self.map.take()
-            && m.capacity() <= Self::POOLED_ROOM
-        {
-            m.clear();
-            MEMO_POOL.with(|p| {
-                let mut p = p.borrow_mut();
-                if p.len() < Self::POOLED {
-                    p.push(m);
-                }
-            });
-        }
-    }
-}
-
-/// What a traversal of a term's DAG has visited: recorded from its [`Seen::UNRECORDED`]-th visit
-/// on, as [`Memo`] does (spec 014 FR75). Most traversals visit a few nodes, and the table each
-/// allocated, filled and dropped was a quarter of an inductive block's check on p11 (hash table
-/// inserts, growth, allocation and zeroing: 0.25 G of 1.94 G, Dec 21).
-struct Seen<K> {
-    visits: u32,
-    map: Option<FxHashMap<K, ()>>,
-}
-
-impl<K: std::hash::Hash + Eq> Seen<K> {
-    /// Visits made before any is recorded: a node visited twice among them is visited again,
-    /// as cheap as looking it up.
-    const UNRECORDED: u32 = 64;
-
-    fn new() -> Self {
-        Seen {
-            visits: 0,
-            map: None,
-        }
-    }
-
-    /// Whether `k` was visited before (as far as recorded), recording it.
-    #[inline]
-    fn visited(&mut self, k: K) -> bool {
-        if self.visits < Self::UNRECORDED {
-            self.visits += 1;
-            return false;
-        }
-        self.map
-            .get_or_insert_with(FxHashMap::default)
-            .insert(k, ())
-            .is_some()
-    }
-}
-
 /// Generic replace with an offset (number of binders crossed), memoized on
 /// `(expr, offset)` within the call. `f` returns `Some` to replace a subterm, `None`
 /// to descend.
@@ -133,7 +33,7 @@ pub(crate) fn replace<T: TermsMut>(
     offset: u32,
     f: &mut impl FnMut(&mut T, ExprId, u32) -> Option<ExprId>,
 ) -> ExprId {
-    replace_rec(s, e, offset, f, &mut Memo::new())
+    replace_rec(s, e, offset, f, &mut Memo::default())
 }
 
 /// Generic replace with an offset (number of binders crossed), memoized on
@@ -143,12 +43,12 @@ pub(crate) fn replace_rec<T: TermsMut>(
     e: ExprId,
     offset: u32,
     f: &mut impl FnMut(&mut T, ExprId, u32) -> Option<ExprId>,
-    cache: &mut Memo,
+    cache: &mut Memo<(ExprId, u32)>,
 ) -> ExprId {
     if let Some(r) = f(s, e, offset) {
         return r;
     }
-    let key = (e.raw(), offset);
+    let key = (e, offset);
     if let Some(r) = cache.get(key) {
         return r;
     }
@@ -357,7 +257,7 @@ pub(crate) fn abstract_fvars_with<T: TermsMut>(
 
 /// Whether bound variable `i` occurs loose in `e`.
 pub fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
-    fn go<T: Terms>(st: &T, e: ExprId, i: u32, seen: &mut Seen<(u32, u32)>) -> bool {
+    fn go<T: Terms>(st: &T, e: ExprId, i: u32, seen: &mut Seen<(ExprId, u32)>) -> bool {
         let n = st.expr(e);
         if i >= n.loose_bvar_range() {
             return false;
@@ -366,7 +266,7 @@ pub fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
         if let Some(m) = n.support_mask() {
             return m >> i & 1 != 0;
         }
-        if seen.visited((e.raw(), i)) {
+        if !seen.first((e, i)) {
             return false;
         }
         match n.shape() {
@@ -380,7 +280,7 @@ pub fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
             _ => false,
         }
     }
-    go(st, e, i, &mut Seen::new())
+    go(st, e, i, &mut Seen::default())
 }
 
 /// Replaces universe parameters `ps[i]` by `ls[i]` everywhere in `e`, rebuilding universes as
@@ -470,34 +370,32 @@ pub fn cheap_beta_reduce<T: TermsMut>(st: &mut T, e: ExprId) -> ExprId {
     }
 }
 
-/// Lean's `consume_type_annotations`: strips `optParam`, `autoParam`, `outParam` and
-/// `semiOutParam` wrappers.
-pub(crate) fn consume_type_annotations<T: TermsMut>(
-    st: &mut T,
+/// Lean's `consume_type_annotations` (`Expr.consumeTypeAnnotations`): `optParam α d` and
+/// `autoParam α t` give `α`, `outParam α` and `semiOutParam α` too, as often as they nest.
+pub fn consume_type_annotations<T: Terms>(
+    st: &T,
     names: &crate::names::Names,
     mut e: ExprId,
 ) -> ExprId {
-    loop {
-        let mut args = Vec::new();
-        let f = st.app_spine(e, &mut args);
-        if let ExprView::Const(c, _) = st.expr_view(f) {
-            if (c == names.opt_param || c == names.auto_param) && args.len() == 2 {
-                e = args[0];
-                continue;
+    while let ExprView::App(f, a) = st.expr_view(e) {
+        e = match st.expr_view(f) {
+            ExprView::Const(c, _) if c == names.out_param || c == names.semi_out_param => a,
+            ExprView::App(g, ty)
+                if matches!(st.expr_view(g), ExprView::Const(c, _)
+                    if c == names.opt_param || c == names.auto_param) =>
+            {
+                ty
             }
-            if (c == names.out_param || c == names.semi_out_param) && args.len() == 1 {
-                e = args[0];
-                continue;
-            }
-        }
-        return e;
+            _ => break,
+        };
     }
+    e
 }
 
 /// Structural equality ignoring binder names and binder infos (Lean's `==` on `expr`,
 /// `expr_eq_fn` without binder info comparison).
 pub fn expr_eqv<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
-    fn go<T: Terms>(st: &T, a: ExprId, b: ExprId, seen: &mut Seen<(u32, u32)>) -> bool {
+    fn go<T: Terms>(st: &T, a: ExprId, b: ExprId, seen: &mut Seen<(ExprId, ExprId)>) -> bool {
         if a == b {
             return true;
         }
@@ -505,7 +403,7 @@ pub fn expr_eqv<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
         if na.kind() != nb.kind() || na.loose_bvar_range() != nb.loose_bvar_range() {
             return false;
         }
-        if seen.visited((a.raw(), b.raw())) {
+        if !seen.first((a, b)) {
             return true;
         }
         match (na.shape(), nb.shape()) {
@@ -530,7 +428,7 @@ pub fn expr_eqv<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
             (sa, sb) => sa == sb,
         }
     }
-    go(st, a, b, &mut Seen::new())
+    go(st, a, b, &mut Seen::default())
 }
 
 /// Lean's `has_loose_bvars_in_domain` used by `infer_implicit`.
@@ -624,38 +522,6 @@ pub(crate) fn mdata_eqv<T: Terms>(st: &T, a: MDataId, b: MDataId) -> bool {
         })
 }
 
-/// Whether `e` contains a subterm satisfying `p` (memoized).
-pub(crate) fn find<T: Terms>(
-    st: &T,
-    e: ExprId,
-    p: &mut impl FnMut(ExprId, &ExprNode) -> bool,
-) -> bool {
-    fn go<T: Terms>(
-        st: &T,
-        e: ExprId,
-        p: &mut impl FnMut(ExprId, &ExprNode) -> bool,
-        seen: &mut Seen<u32>,
-    ) -> bool {
-        if seen.visited(e.raw()) {
-            return false;
-        }
-        let n = st.expr(e);
-        if p(e, n) {
-            return true;
-        }
-        match n.shape() {
-            Shape::App(f, a) => go(st, f, p, seen) || go(st, a, p, seen),
-            Shape::Lam(t, b) | Shape::Pi(t, b) => go(st, t, p, seen) || go(st, b, p, seen),
-            Shape::Let(t, v) => {
-                go(st, t, p, seen) || go(st, v, p, seen) || go(st, st.let_body(e), p, seen)
-            }
-            Shape::MData(_, x) | Shape::Proj(_, x) => go(st, x, p, seen),
-            _ => false,
-        }
-    }
-    go(st, e, p, &mut Seen::new())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -677,50 +543,6 @@ mod tests {
         let id = b.mk_lam(x, prop, bound, BinderInfo::Default);
         let e = b.mk_app(id, prop);
         assert_eq!(cheap_beta_reduce(&mut b, e), prop);
-    }
-
-    /// spec 014 FR75: a traversal records its visits only from its `Seen::UNRECORDED`-th on
-    /// (a small one allocates no table), and still visits a shared node once after that: the
-    /// searches over a term of 2^40 paths, each level the application of the level below to
-    /// itself, end, and find what is there and nothing else.
-    #[test]
-    fn a_traversal_records_its_visits_once_it_is_long() {
-        let mut seen: Seen<u32> = Seen::new();
-        for _ in 0..2 {
-            for k in 0..Seen::<u32>::UNRECORDED / 2 {
-                assert!(!seen.visited(k));
-            }
-        }
-        assert!(seen.map.is_none());
-        assert!(!seen.visited(1000));
-        assert!(seen.visited(1000));
-        let store = slean_term::Store::new();
-        let mut b = store.builder();
-        let x = b.mk_name_from_dotted("x");
-        let prop = b.mk_sort(LevelId::ZERO);
-        let v0 = b.mk_bvar(0);
-        let mut e = b.mk_app(prop, v0);
-        for _ in 0..40 {
-            e = b.mk_app(e, e);
-        }
-        assert!(has_loose_bvar(&b, e, 0));
-        assert!(!has_loose_bvar(&b, e, 1));
-        let l = b.mk_lam(x, prop, e, BinderInfo::Default);
-        assert!(!has_loose_bvar(&b, l, 0));
-        let mut hits = 0;
-        assert!(find(&b, e, &mut |_, n| {
-            hits += 1;
-            n.kind() == ExprKind::BVar
-        }));
-        assert!(hits > 0);
-        assert!(!find(&b, e, &mut |_, n| n.kind() == ExprKind::Lam));
-        let v1 = b.mk_bvar(1);
-        let mut e2 = b.mk_app(prop, v1);
-        for _ in 0..40 {
-            e2 = b.mk_app(e2, e2);
-        }
-        assert!(expr_eqv(&b, e, e));
-        assert!(!expr_eqv(&b, e, e2));
     }
 
     /// spec 014 FR15: `expr_eqv` compares `MData` `KVMap` payloads (matching Lean's `expr_eq_fn`),

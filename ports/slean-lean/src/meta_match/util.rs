@@ -241,7 +241,7 @@ pub fn name_get_prefix(n: &Name) -> Name {
 /// Runs a `MetaM` action built by a generic compiled function at `MetaM`'s instances.
 pub fn run_meta<T: Value>(m: &mut MetaM<'_>, act: Obj) -> R<T> {
     Closure::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map(T::from_obj)
         .map_err(Exception::from_obj)
 }
@@ -327,11 +327,6 @@ pub fn lctx_decls(lctx: &lean_types::lean::local_context::LocalContext) -> Vec<L
     node(decls.root(), &mut out);
     leaves(decls.tail(), &mut out);
     out
-}
-
-/// `FVarIdSet`'s order: `Name.quickCmp` of the names.
-pub fn fvar_id_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
 }
 
 /// `e.isRawNatLit`.

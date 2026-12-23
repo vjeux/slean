@@ -1,17 +1,17 @@
 //! spec 031 FR129: whether a file's stamp tells what the file holds. A plan keeps the stamps of the files
 //! a run read in place of their bytes, so a read whose stamp says nothing of them is no input it can hold.
 
-use super::Stamp;
+use slean_base::file::{FileId, Kind};
 use std::path::Path;
 
 /// Whether `stamp`, of a file that was read, tells what the file holds, `keeps_times` being whether its
 /// file system keeps its files' times ([`keeps_times`]): not a device's, a pipe's or a socket's. (A
 /// directory opened gives no bytes.)
-pub(super) fn stamp_tells_content(stamp: &Stamp, keeps_times: impl FnOnce() -> bool) -> bool {
-    match stamp.kind {
-        0 => true,
-        1 => keeps_times(),
-        _ => false,
+pub(super) fn stamp_tells_content(stamp: &FileId, keeps_times: impl FnOnce() -> bool) -> bool {
+    match stamp.kind() {
+        Kind::Dir => true,
+        Kind::File => keeps_times(),
+        Kind::Link | Kind::Other => false,
     }
 }
 
@@ -85,15 +85,15 @@ mod tests {
     #[test]
     fn a_made_up_file_s_stamp_says_nothing_of_it() {
         let tells = |p: &Path| {
-            let stamp = Stamp::at(p, true).expect("a stamp");
-            (stamp.kind, stamp_tells_content(&stamp, || keeps_times(p)))
+            let stamp = FileId::at(p, true).expect("a stamp");
+            (stamp.kind(), stamp_tells_content(&stamp, || keeps_times(p)))
         };
-        assert_eq!(tells(&std::env::current_exe().unwrap()), (1, true));
-        assert_eq!(tells(&std::env::temp_dir()), (0, true));
-        assert_eq!(tells(Path::new("/dev/null")), (3, false));
+        assert_eq!(tells(&std::env::current_exe().unwrap()), (Kind::File, true));
+        assert_eq!(tells(&std::env::temp_dir()), (Kind::Dir, true));
+        assert_eq!(tells(Path::new("/dev/null")), (Kind::Other, false));
         #[cfg(target_os = "linux")]
         for made_up in ["/proc/uptime", "/proc/self/stat"] {
-            assert_eq!(tells(Path::new(made_up)), (1, false), "{made_up}");
+            assert_eq!(tells(Path::new(made_up)), (Kind::File, false), "{made_up}");
         }
     }
 }

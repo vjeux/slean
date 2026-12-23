@@ -12,13 +12,13 @@
 //! arguments), a tactic block (`autoParam`), a coercion or default instances, and every error.
 //! The lowering leaves `..`, and the eliminators `elabAsElim?` takes, to Lean.
 
-use slean_kernel::R;
+use crate::R;
 use slean_term::{BinderInfo, ExprId, ExprView, NameId, Terms as _, TermsMut as _};
 
 use crate::elab::{
-    ElabErrInfo, ElabNames, ElabState, ElabTerm, InstOutcome, consume_type_annotations,
-    elab_term_go, ensure_has_type, is_mvar_app, is_param_annotation, is_prop_sort,
-    synthesize_inst_core, synthesize_pending_insts, whnf_forall,
+    ElabErrInfo, ElabNames, ElabState, ElabTerm, InstOutcome, elab_term_go, ensure_has_type,
+    is_mvar_app, is_param_annotation, is_prop_sort, synthesize_inst_core, synthesize_pending_insts,
+    whnf_forall,
 };
 use crate::infer::{infer_type, instantiate_beta_rev_range};
 use crate::{ArenaCtx, Checker, MVarKind, decline, defeq, inst};
@@ -249,7 +249,7 @@ impl<'a> AppElab<'a> {
         // Read again: `propagateExpectedType` instantiates `fType` (`getFType'`).
         let p = self.f_type_is_forall(chk)?.expect("the parameter's type");
         // `getArgExpectedType`.
-        let expected_ty = consume_type_annotations(chk, &es.names(), p.ty);
+        let expected_ty = chk.consume_type_annotations(p.ty);
         let val = match arg {
             Arg::Expr(val) => val,
             Arg::Stx(stx) => elab_term_go(chk, es, stx, Some(expected_ty))?,
@@ -267,7 +267,7 @@ impl<'a> AppElab<'a> {
         es: &mut ElabState,
         p: Param,
     ) -> R<bool> {
-        let ty = consume_type_annotations(chk, &es.names(), p.ty);
+        let ty = chk.consume_type_annotations(p.ty);
         let arg = mk_fresh_expr_mvar(chk, ty, MVarKind::Natural);
         // `isNextOutParamOfLocalInstanceAndResult`: the result type is this argument, an output
         // parameter of a later instance argument (`γ` of `HShiftLeft.hShiftLeft`). The expected
@@ -291,7 +291,7 @@ impl<'a> AppElab<'a> {
         es: &mut ElabState,
         p: Param,
     ) -> (ExprId, ExprId) {
-        let ty = consume_type_annotations(chk, &es.names(), p.ty);
+        let ty = chk.consume_type_annotations(p.ty);
         let arg = mk_fresh_expr_mvar(chk, ty, MVarKind::Synthetic);
         self.inst_mvars.push(arg);
         self.add_new_arg(chk, es, p, arg);

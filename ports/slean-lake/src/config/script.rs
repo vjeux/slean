@@ -14,7 +14,7 @@ pub fn script_run(
     ctx: &Obj,
 ) -> Result<lean_types::Boxed<u32>, Obj> {
     let f = script.ctor().expect("a Script").field(1).clone();
-    let r = lean_obj::closure::Closure::cast_ref(&f).apply(vec![
+    let r = lean_obj::closure::Closure::from_obj(f).into_apply(vec![
         args.into_obj(),
         ctx.clone(),
         Obj::boxed(0),

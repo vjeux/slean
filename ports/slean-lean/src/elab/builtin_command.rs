@@ -172,7 +172,7 @@ pub fn pop_scopes(m: &mut CommandM<'_>, num_scopes: &Nat) -> CommandResult<()> {
 #[lean_obj::lean_export("Lean.Elab.Command.withNamespace", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn with_namespace(m: &mut CommandM<'_>, ns: Name, elab_fn: Obj) -> CommandResult<Obj> {
     add_namespace(m, ns.clone())?;
-    let a = run(m, &elab_fn)?;
+    let a = run(m, elab_fn)?;
     let n = crate::data::data::name::get_num_parts(&ns);
     let k = n
         .to_u64()
@@ -1779,7 +1779,7 @@ pub fn fail_if_succeeds(m: &mut CommandM<'_>, x: Obj) -> CommandResult<()> {
         });
     };
     let body = (|| -> CommandResult<bool> {
-        run(m, &x)?;
+        run(m, x)?;
         has_no_error_messages(m)
     })();
     let r: CommandResult<bool> = match body {
@@ -2465,8 +2465,8 @@ pub fn elab_variable(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
             let decls = s
                 .var_decls()
                 .clone()
-                .push(TSyntax::from_obj(caps[0].clone()));
-            let uids = LArray::<Name>::from_obj(caps[1].clone());
+                .push(TSyntax::from_obj(caps[0].take()));
+            let uids = LArray::<Name>::from_obj(caps[1].take());
             let mut all: Vec<Name> = s.var_u_ids().iter().cloned().collect();
             all.extend(uids.iter().cloned());
             s.with_var_decls(decls)
@@ -2757,7 +2757,7 @@ pub fn replace_binder_annotation(
             1,
             |caps, mut args| {
                 let s = Scope::from_obj(args.pop().expect("the scope"));
-                s.with_var_decls(LArray::from_obj(caps[0].clone()))
+                s.with_var_decls(LArray::from_obj(caps[0].take()))
                     .into_obj()
             },
         );
@@ -2869,7 +2869,7 @@ pub fn elab_omit(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         omitted_vars(t, &omits, &vars).map(|v| LArray::from_vec(v).into_obj())
     })?;
     let f = Closure::from_fn_with(vec![omitted], 1, |caps, mut args| {
-        let omitted = LArray::<Name>::from_obj(caps[0].clone());
+        let omitted = LArray::<Name>::from_obj(caps[0].take());
         let s = Scope::from_obj(args.pop().expect("the scope"));
         let mut all: Vec<Name> = s.omitted_vars().iter().cloned().collect();
         all.extend(omitted.iter().cloned());

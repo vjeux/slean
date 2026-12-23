@@ -114,7 +114,10 @@ pub fn fold(f: Obj, init: Obj, t: Node) -> Obj {
     let f = Closure::from_obj(f);
     let mut acc = Some(init);
     in_order(t.as_obj(), &mut |k, v| {
-        acc = Some(f.apply3(acc.take().unwrap(), k.clone(), v.clone()))
+        acc = Some(
+            f.clone()
+                .into_apply3(acc.take().unwrap(), k.clone(), v.clone()),
+        )
     });
     acc.unwrap()
 }
@@ -385,19 +388,20 @@ fn visit_in(d: &Dict, f: Obj, t: &Obj, b: Obj) -> Obj {
         left,
         vec![d.inst(), f, k.clone(), v.clone(), r.clone()],
         |c, step| {
+            let (k, v) = (c[2].take(), c[3].take());
             let d = Dict::of(&c[0]);
             let Some(b) = yield_value(&step) else {
                 return d.pure(step);
             };
-            let x = Closure::cast_ref(&c[1]).apply3(c[2].clone(), c[3].clone(), b);
+            let x = Closure::cast_ref(&c[1]).apply3(k, v, b);
             d.bind_with(
                 x,
-                vec![c[0].clone(), c[1].clone(), c[4].clone()],
+                vec![c[0].clone(), c[1].clone(), c[4].take()],
                 |c, step| {
                     let d = Dict::of(&c[0]);
                     match yield_value(&step) {
                         None => d.pure(step),
-                        Some(b) => visit_in(&d, c[1].clone(), &c[2], b),
+                        Some(b) => visit_in(&d, c[1].take(), &c[2], b),
                     }
                 },
             )
@@ -422,9 +426,9 @@ pub fn rb_node_for_in(inst: Monad<Obj>, r#as: Node, init: Obj, f: Obj) -> Obj {
 
 /// `fun a b acc => f (a, b) acc`: an `RBMap` step as an `RBNode` one.
 fn pair_step(f: Obj) -> Obj {
-    Closure::from_fn_with(vec![f], 3, |c, args| {
-        let p = Prod::<Obj, Obj>::new(args[0].clone(), args[1].clone());
-        Closure::cast_ref(&c[0]).apply2(p.into_obj(), args[2].clone())
+    Closure::from_fn_with(vec![f], 3, |c, mut args| {
+        let p = Prod::<Obj, Obj>::new(args[0].take(), args[1].take());
+        Closure::from_obj(c[0].take()).into_apply2(p.into_obj(), args[2].take())
     })
     .into_obj()
 }
@@ -444,16 +448,20 @@ fn map_m_in(inst: &Obj, f: &Obj, t: &Obj) -> Obj {
     }
     let seq = Closure::cast_ref(app.field(2));
     let (color, l, k, v, r) = raw::node_ref(t);
-    let mk = Closure::from_fn_with(vec![Obj::boxed(color as usize), k.clone()], 3, |c, args| {
-        let color = c[0].unbox().unwrap_or(0) as u8;
-        raw::node(
-            color,
-            args[0].clone(),
-            c[1].clone(),
-            args[1].clone(),
-            args[2].clone(),
-        )
-    });
+    let mk = Closure::from_fn_with(
+        vec![Obj::boxed(color as usize), k.clone()],
+        3,
+        |c, mut args| {
+            let color = c[0].unbox().unwrap_or(0) as u8;
+            raw::node(
+                color,
+                args[0].take(),
+                c[1].take(),
+                args[1].take(),
+                args[2].take(),
+            )
+        },
+    );
     let sub = |n: &Obj| {
         Closure::from_fn_with(vec![inst.clone(), f.clone(), n.clone()], 1, |c, _| {
             map_m_in(&c[0], &c[1], &c[2])
@@ -461,7 +469,7 @@ fn map_m_in(inst: &Obj, f: &Obj, t: &Obj) -> Obj {
         .into_obj()
     };
     let value = Closure::from_fn_with(vec![f.clone(), k.clone(), v.clone()], 1, |c, _| {
-        Closure::cast_ref(&c[0]).apply2(c[1].clone(), c[2].clone())
+        Closure::from_obj(c[0].take()).into_apply2(c[1].take(), c[2].take())
     });
     let x = pure.apply2(Obj::boxed(0), mk.into_obj());
     let x = seq.apply4(Obj::boxed(0), Obj::boxed(0), x, sub(l));
@@ -507,13 +515,9 @@ pub fn rb_map_for_in(_cmp: &Obj, inst: Monad<Obj>, t: Obj, init: Obj, f: Obj) ->
 /// `instance [Monad m] : ForIn m (RBMap α β cmp) (α × β)`: `RBMap.forIn`.
 #[lean_obj::lean_export("Lean.RBMap.instForInProdOfMonad", erased = [0, 1, 3], boxed, red_arg(x4))]
 pub fn inst_for_in_prod_of_monad(_cmp: &Obj, inst: Monad<Obj>) -> Obj {
-    Closure::from_fn_with(vec![inst.into_obj()], 4, |c, args| {
-        for_in_value(
-            &Dict::of(&c[0]),
-            pair_step(args[3].clone()),
-            &args[1],
-            args[2].clone(),
-        )
+    Closure::from_fn_with(vec![inst.into_obj()], 4, |c, mut args| {
+        let init = args[2].take();
+        for_in_value(&Dict::of(&c[0]), pair_step(args[3].take()), &args[1], init)
     })
     .into_obj()
 }
@@ -534,12 +538,12 @@ pub fn inst_repr(
 ) -> Obj {
     let inst_b = inst_repr_tuple_of_repr_pap(inst_b.into_obj()).into_obj();
     let pair = prod_repr_pap(Obj::boxed(0), Obj::boxed(0), inst_a.into_obj(), inst_b);
-    Closure::from_fn_with(vec![pair.into_obj(), cmp.clone()], 2, |c, args| {
-        let list = map_to_list(&c[1], args[0].clone());
+    Closure::from_fn_with(vec![pair.into_obj(), cmp.clone()], 2, |c, mut args| {
+        let list = map_to_list(&c[1], args[0].take());
         let fmt = lean_types::init::data::format::basic::Format::append(
             lean_types::init::data::format::basic::Format::text(LString::new("Lean.rbmapOf ")),
             lean_types::init::data::format::basic::Format::from_obj(list_repr(
-                c[0].clone(),
+                c[0].take(),
                 list.into_obj(),
             )),
         );
@@ -787,7 +791,7 @@ pub fn merge_by(cmp: Obj, merge_fn: Obj, t1: Obj, t2: Obj) -> Obj {
     let merge_fn = Closure::from_obj(merge_fn);
     pairs(&t2).into_iter().fold(t1, |t1, (a, b2)| {
         let v = match find_obj(&cmp, &t1, &a) {
-            Some((_, b1)) => merge_fn.apply3(a.clone(), b1.clone(), b2),
+            Some((_, b1)) => merge_fn.clone().into_apply3(a.clone(), b1.clone(), b2),
             None => b2,
         };
         insert_obj(&cmp, t1, a, v)
@@ -802,7 +806,7 @@ pub fn intersect_by(cmp: Obj, merge_fn: Obj, t1: Obj, t2: Obj) -> Obj {
         .into_iter()
         .fold(raw::leaf(), |acc, (a, b1)| match find_obj(&cmp, &t2, &a) {
             Some((_, b2)) => {
-                let v = merge_fn.apply3(a.clone(), b1, b2.clone());
+                let v = merge_fn.clone().into_apply3(a.clone(), b1, b2.clone());
                 insert_obj(&cmp, acc, a, v)
             }
             None => acc,
@@ -814,7 +818,7 @@ pub fn filter(cmp: Obj, f: Obj, m: Obj) -> Obj {
     let cmp = Closure::from_obj(cmp);
     let f = Closure::from_obj(f);
     pairs(&m).into_iter().fold(raw::leaf(), |r, (k, v)| {
-        if truthy(f.apply2(k.clone(), v.clone())) {
+        if truthy(f.clone().into_apply2(k.clone(), v.clone())) {
             insert_obj(&cmp, r, k, v)
         } else {
             r
@@ -827,7 +831,7 @@ pub fn filter_map(cmp: Obj, f: Obj, m: Obj) -> Obj {
     let cmp = Closure::from_obj(cmp);
     let f = Closure::from_obj(f);
     pairs(&m).into_iter().fold(raw::leaf(), |r, (k, v)| {
-        match LOption::<Obj>::from_obj(f.apply2(k.clone(), v)).get() {
+        match LOption::<Obj>::from_obj(f.clone().into_apply2(k.clone(), v)).get() {
             Some(b) => insert_obj(&cmp, r, k, b.clone()),
             None => r,
         }

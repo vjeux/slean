@@ -46,7 +46,8 @@ pub fn output_message_of_msg(msg: Message) -> OutputMessage {
     let to_json = crate::lean_globals::lean::data::json_rpc::INST_TO_JSON_MESSAGE
         .get()
         .clone();
-    let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(msg.clone().into_obj()));
+    let j =
+        Json::from_obj(Closure::from_obj(to_json.into_obj()).into_apply1(msg.clone().into_obj()));
     OutputMessage::mk(LOption::some(msg), crate::data::data::json::compress(j))
 }
 
@@ -82,7 +83,8 @@ pub fn worker_context_init_pending_server_request(
         match r.view() {
             ServerRequestResponseView::Success { response } => {
                 match Except::<LString, Obj>::from_obj(
-                    Closure::from_obj(from_json.get().clone()).apply1(response.clone().into_obj()),
+                    Closure::from_obj(from_json.get().clone())
+                        .into_apply1(response.clone().into_obj()),
                 )
                 .view()
                 {
@@ -260,7 +262,7 @@ pub fn handle_rpc_release(
                     .clone();
             let wf = Json::from_obj(
                 Closure::from_obj(to_json.into_obj())
-                    .apply1(lean_types::Boxed::new(wire_format).into_obj()),
+                    .into_apply1(lean_types::Boxed::new(wire_format).into_obj()),
             );
             let msg = format!(
                 "malformed RPC ref (wire format {}): {}",
@@ -582,7 +584,7 @@ pub fn main_loop(
                         .clone()
                         .into_obj(),
                 )
-                .apply1(p.clone().into_obj()),
+                .into_apply1(p.clone().into_obj()),
             )
         };
         match msg.view() {
@@ -712,7 +714,7 @@ fn send_out(ctx: &WorkerContext, m: OutputMessage) {
 
 /// A `Notification α` as a message, its parameters encoded by `to_json`.
 fn notification_msg<T: Value>(n: &Notification<T>, to_json: Obj) -> Message {
-    let j = Json::from_obj(Closure::from_obj(to_json).apply1(n.param().clone().into_obj()));
+    let j = Json::from_obj(Closure::from_obj(to_json).into_apply1(n.param().clone().into_obj()));
     Message::notification(n.method().clone(), structured_q(j))
 }
 
@@ -722,8 +724,10 @@ fn structured_q(j: Json) -> LOption<lean_types::lean::data::json::basic::Structu
         crate::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_STRUCTURED
             .get()
             .clone();
-    match Except::<LString, Obj>::from_obj(Closure::from_obj(inst.into_obj()).apply1(j.into_obj()))
-        .view()
+    match Except::<LString, Obj>::from_obj(
+        Closure::from_obj(inst.into_obj()).into_apply1(j.into_obj()),
+    )
+    .view()
     {
         ExceptView::Ok { a0 } => {
             LOption::some(lean_types::lean::data::json::basic::Structured::cast_ref(a0).clone())
@@ -785,7 +789,7 @@ pub fn send_server_request(
     ));
     let response_task =
         worker_context_init_pending_server_request(from_json, inhabited, &ctx, id.clone());
-    let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(param));
+    let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).into_apply1(param));
     send_out(
         &ctx,
         output_message_of_msg(Message::request(id, method, structured_q(j))),
@@ -976,9 +980,7 @@ fn report_handle_tasks(
 ) {
     let mut ts = ts;
     loop {
-        if slean_init::system::init::system::cancel_token::is_set(cancel_tk)
-            || slean_rt::session::interrupted()
-        {
+        if slean_rt::wanted::should_stop(Some(cancel_tk.as_obj()), 0).is_some() {
             return;
         }
         let mut next = Vec::new();
@@ -1232,9 +1234,9 @@ fn report_send_file_progress(
             _ => None,
         })
         .collect();
-    crate::server::support::qsort(
+    slean_base::sort::qsort(
         &mut ranges,
-        &mut |a: &lean_types::lean::syntax::Range, b: &lean_types::lean::syntax::Range| {
+        |a: &lean_types::lean::syntax::Range, b: &lean_types::lean::syntax::Range| {
             a.start().byte_idx() < b.start().byte_idx()
         },
     );
@@ -1315,7 +1317,7 @@ pub(crate) fn report_snapshots_fast(
             200,
         );
         // `Nat.toUInt32`: modulo 2^32
-        let delay = crate::compiler::lcnf::constant_fold::nat_to_u64_wrapping(&delay) as u32;
+        let delay = delay.low_u64() as u32;
         let _ = slean_init::system::init::system::io::sleep(delay);
         // `toSnapshotTree doc.initSnap`: the instance gives a `ToSnapshotTreeM` action, run with the
         // identity transformation.
@@ -1343,9 +1345,7 @@ pub(crate) fn report_snapshots_fast(
         // spec 044 FR9: a session whose client went away was interrupted, its elaboration with
         // it: its report would publish nothing anyone reads, and would keep for the next version
         // (and check the fast report against) a run that stopped midway.
-        if slean_init::system::init::system::cancel_token::is_set(cancel_tk)
-            || slean_rt::session::interrupted()
-        {
+        if slean_rt::wanted::should_stop(Some(cancel_tk.as_obj()), 0).is_some() {
             return Obj::boxed(0);
         }
         let (n, inst) = if st.has_fatal {
@@ -1454,7 +1454,8 @@ fn import_completions(
         crate::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_COMPLETION_LIST
             .get()
             .clone();
-    let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(completions.into_obj()));
+    let j =
+        Json::from_obj(Closure::from_obj(to_json.into_obj()).into_apply1(completions.into_obj()));
     send_response(ctx, id.clone(), j);
 }
 
@@ -1549,7 +1550,7 @@ pub fn handle_stateful_pre_request_special_cases(
                 .clone();
             let j = Json::from_obj(
                 Closure::from_obj(to_json.into_obj())
-                    .apply1(lean_types::Boxed::new(resp).into_obj()),
+                    .into_apply1(lean_types::Boxed::new(resp).into_obj()),
             );
             send_response(ctx, id.clone(), j);
             Ok(true)
@@ -1661,7 +1662,7 @@ fn code_action_json(a: &CodeAction) -> Json {
     let to_json = crate::lean_globals::lean::data::lsp::code_actions::INST_TO_JSON_CODE_ACTION
         .get()
         .clone();
-    Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(a.clone().into_obj()))
+    Json::from_obj(Closure::from_obj(to_json.into_obj()).into_apply1(a.clone().into_obj()))
 }
 
 /// `Lean.Server.FileWorker.handlePreRequestSpecialCases? st id method params` (RequestM):
@@ -1734,7 +1735,7 @@ pub fn handle_pre_request_special_cases_q(
                 let r =
                     Prod::<Json, lean_types::lean::server::rpc::basic::RpcObjectStore>::from_obj(
                         Closure::from_obj(enc.rpc_encode().clone())
-                            .apply2(resp.clone().into_obj(), s.objects().clone().into_obj()),
+                            .into_apply2(resp.clone().into_obj(), s.objects().clone().into_obj()),
                     );
                 let (j, objects) = r.view();
                 out = Some(j.clone());
@@ -1830,7 +1831,7 @@ pub fn handle_post_request_special_cases(
             .get()
             .clone();
     let params = match Except::<LString, Obj>::from_obj(
-        Closure::from_obj(inst.into_obj()).apply1(params.into_obj()),
+        Closure::from_obj(inst.into_obj()).into_apply1(params.into_obj()),
     )
     .view()
     {
@@ -2337,22 +2338,16 @@ lean_obj::import! {
 /// `setupImports doc opts chanOut`, the header processing `Lean.process` takes: a function of the
 /// header syntax, the processing context and the world.
 fn setup_imports_closure(doc: Obj, opts: Obj, chan_out: Obj) -> lean_obj::closure::Closure {
-    lean_obj::closure::Closure::from_fn_with(vec![doc, opts, chan_out], 3, |c, a| {
-        setup_imports_c(
-            c[0].clone(),
-            c[1].clone(),
-            c[2].clone(),
-            a[0].clone(),
-            &a[1],
-        )
+    lean_obj::closure::Closure::from_fn_with(vec![doc, opts, chan_out], 3, |c, mut a| {
+        setup_imports_c(c[0].take(), c[1].take(), c[2].take(), a[0].take(), &a[1])
     })
 }
 
 /// `Lean.process setupImports`: the processing function of a document (its previous snapshot,
 /// the processing context and the world).
 fn lean_process_closure(setup_imports: Obj) -> lean_obj::closure::Closure {
-    lean_obj::closure::Closure::from_fn_with(vec![setup_imports], 3, |c, a| {
-        lean_process_c(c[0].clone(), a[0].clone(), &a[1])
+    lean_obj::closure::Closure::from_fn_with(vec![setup_imports], 3, |c, mut a| {
+        lean_process_c(c[0].take(), a[0].take(), &a[1])
     })
 }
 
@@ -2371,10 +2366,10 @@ fn notification_version(msg: &LOption<Message>) -> Option<lean_obj::Int> {
                 .clone()
                 .into_obj(),
         )
-        .apply1(params.clone().into_obj()),
+        .into_apply1(params.clone().into_obj()),
     );
     let parse = |inst: Obj| match Except::<LString, Obj>::from_obj(
-        Closure::from_obj(inst).apply1(j.clone().into_obj()),
+        Closure::from_obj(inst).into_apply1(j.clone().into_obj()),
     )
     .view()
     {

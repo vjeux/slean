@@ -4,9 +4,9 @@
 
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::meta::meta_tactic::names;
 use crate::meta::meta_tactic::replace::change;
 use crate::meta::tactic_util::{check_not_assigned, get_type};
+use crate::tactic::names;
 use lean_obj::{LeanStatic, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, MVarId};
@@ -87,7 +87,7 @@ fn name_pred(p: &Obj) -> impl Fn(&Name) -> bool + '_ {
     move |n: &Name| {
         use lean_obj::Value;
         let c = lean_obj::closure::Closure::from_obj(p.clone());
-        c.apply1(n.clone().into_obj()).unbox() == Some(1)
+        c.into_apply1(n.clone().into_obj()).unbox() == Some(1)
     }
 }
 

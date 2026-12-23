@@ -21,11 +21,9 @@ pub struct SubstMemo {
 /// The substitution a [`SubstMemo`] entry is for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Subst {
-    /// Universe parameters by levels, under the kernel's rules (`false`) or Meta's level rules at
-    /// the kernel's (`true`).
+    /// Universe parameters by levels, under the kernel's rules (`false`) or Meta's (`true`,
+    /// `Expr.instantiateLevelParams`).
     LParams(bool),
-    /// Universe parameters by levels under Meta's `Expr.instantiateLevelParams`.
-    MetaLParams,
     /// Loose bound variables by terms (`instantiate_rev`).
     Rev,
 }
@@ -35,8 +33,7 @@ impl Subst {
         match self {
             Subst::LParams(false) => 0,
             Subst::LParams(true) => 1,
-            Subst::MetaLParams => 2,
-            Subst::Rev => 3,
+            Subst::Rev => 2,
         }
     }
 }

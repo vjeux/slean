@@ -133,7 +133,8 @@ pub fn with_cbv_opaque_guard<R>(
             return Ok(Boxed::new(false).into_obj());
         }
         if let Some(f) = caps.first() {
-            return Closure::from_obj(f.clone()).call(c, vec![cfg.into_obj(), info.into_obj()]);
+            return Closure::from_obj(f.clone())
+                .into_call(c, vec![cfg.into_obj(), info.into_obj()]);
         }
         let status =
             || crate::env::reducibility_attrs::get_reducibility_status_core(&c.env(), &name);

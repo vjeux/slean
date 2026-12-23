@@ -106,38 +106,19 @@ impl P<'_> {
     }
     /// `digits`: a `digit` (attempted), then `digitsCore`'s `acc * 10 + digit` to the last digit.
     fn digits(&mut self) -> R<Nat> {
-        let first = self.attempt(|p| {
+        self.attempt(|p| {
             let b = p.any()?;
             if b.is_ascii_digit() {
-                Ok(b - b'0')
+                Ok(())
             } else {
                 fail("digit expected")
             }
         })?;
-        let mut small = u64::from(first);
-        let mut big: Option<Nat> = None;
-        while let Some(&c) = self.b.get(self.pos) {
-            if !c.is_ascii_digit() {
-                break;
-            }
-            let d = u64::from(c - b'0');
-            big = match big {
-                Some(n) => Some(n.mul(&Nat::from_u64(10)).add(&Nat::from_u64(d))),
-                None => match small.checked_mul(10).and_then(|x| x.checked_add(d)) {
-                    Some(v) => {
-                        small = v;
-                        None
-                    }
-                    None => Some(
-                        Nat::from_u64(small)
-                            .mul(&Nat::from_u64(10))
-                            .add(&Nat::from_u64(d)),
-                    ),
-                },
-            };
-            self.pos += 1;
-        }
-        Ok(big.unwrap_or_else(|| Nat::from_u64(small)))
+        let rest = &self.b[self.pos..];
+        let more = rest.iter().take_while(|c| c.is_ascii_digit()).count();
+        let digits = &self.b[self.pos - 1..self.pos + more];
+        self.pos += more;
+        Ok(Nat::from_decimal(digits).expect("digits"))
     }
 }
 

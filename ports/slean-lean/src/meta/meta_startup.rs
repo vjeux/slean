@@ -1108,7 +1108,7 @@ pub fn instance_attr_erase(
     }
     let s = crate::meta::instances::instances_erase_core(s, name);
     let f =
-        lean_obj::closure::Closure::from_fn_with(vec![s.into_obj()], 1, |caps, _| caps[0].clone());
+        lean_obj::closure::Closure::from_fn_with(vec![s.into_obj()], 1, |caps, _| caps[0].take());
     crate::core::rt::core_m::CoreOps::modify_env(c, |env| {
         crate::env::scoped_env_extension::modify_state(
             lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
@@ -1573,9 +1573,9 @@ fn realize_congr_theorem(
                 ConstantVal, ConstantValApi as _, TheoremVal, TheoremValApi as _,
             };
             use lean_types::lean::meta::congr_theorems::{CongrTheorem, CongrTheoremApi as _};
-            let name = lean_types::init::prelude::Name::from_obj(caps[0].clone());
-            let level_params = lean_types::List::from_obj(caps[1].clone());
-            let thm = CongrTheorem::from_obj(caps[2].clone());
+            let name = lean_types::init::prelude::Name::from_obj(caps[0].take());
+            let level_params = lean_types::List::from_obj(caps[1].take());
+            let thm = CongrTheorem::from_obj(caps[2].take());
             let val = TheoremVal::mk(
                 ConstantVal::mk(name.clone(), level_params, thm.r#type().clone()),
                 thm.proof().clone(),

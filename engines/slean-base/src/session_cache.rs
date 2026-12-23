@@ -19,8 +19,8 @@
 //! `state static`, and stays.
 //!
 //! Declared with [`session_cache!`](crate::session_cache) in place of `thread_local!`, and read
-//! through [`SessionCache::fresh`]. `cargo xtask global-state --thread-locals` checks that no
-//! `thread_local!` keeps a session's values.
+//! through [`SessionCache::fresh`]. `cargo xtask global-state` checks that no `thread_local!`
+//! keeps a session's values.
 
 use std::cell::{Cell, RefCell};
 

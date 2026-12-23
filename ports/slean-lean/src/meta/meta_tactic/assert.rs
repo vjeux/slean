@@ -4,13 +4,13 @@
 use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use crate::meta::meta_tactic::calls;
 use crate::meta::meta_tactic::fvar_subst;
 use crate::meta::meta_tactic::intro::{intro_np, intro1p};
 use crate::meta::meta_tactic::revert::revert_after;
 use crate::meta::tactic_util::{
     check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar,
 };
+use crate::tactic::calls;
 use lean_obj::{LArray, LeanStatic};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -26,7 +26,7 @@ static NAME_ASSERT_HYPOTHESES: LeanStatic<Name> = LeanStatic::new();
 static NAME_EQ: LeanStatic<Name> = LeanStatic::new();
 
 fn simple_name(s: &str) -> Name {
-    crate::meta::meta_tactic::names::simple(s)
+    crate::tactic::names::simple(s)
 }
 
 /// The module's closed terms, built once at initialization.

@@ -222,7 +222,7 @@ fn run_selector(
     c: &Config,
 ) -> R<Vec<Suggestion>> {
     let r = Closure::from_obj(selector.clone())
-        .call(m, vec![g.clone().into_obj(), c.clone().into_obj()])
+        .into_call(m, vec![g.clone().into_obj(), c.clone().into_obj()])
         .map_err(Exception::from_obj)?;
     Ok(LArray::<Suggestion>::from_obj(r).iter().cloned().collect())
 }

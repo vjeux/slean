@@ -12,13 +12,6 @@ use lean_types::lean::environment::{Exception, LeanEnvironment};
 type LOption<T> = lean_types::Option<T>;
 type Except<E, A> = lean_types::init::prelude::Except<E, A>;
 
-/// `Nat.toUSize n`: the low bits.
-fn to_usize(n: &Nat) -> usize {
-    match n.to_u64() {
-        Some(v) => v as usize,
-        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0) as usize,
-    }
-}
 fn opt_name(s: &str) -> Name {
     crate::data::data::options::name(s)
 }
@@ -29,13 +22,13 @@ fn skip_kernel_tc(opts: &Options) -> bool {
 /// `(Core.getMaxHeartbeats opts).toUSize`: `maxHeartbeats` thousands.
 fn max_heartbeats(opts: &Options) -> usize {
     let n = crate::data::data::options::get_nat(opts, &opt_name("maxHeartbeats"), 200000);
-    to_usize(&n.mul(&Nat::small(1000)))
+    n.mul(&Nat::small(1000)).low_u64() as usize
 }
 /// `(maxRecDepth.get opts).toUSize`; from v4.37 `kernelMaxRecDepth opts` (Lean/AddDecl.lean): 0,
 /// i.e. no limit, when the value does not fit a `USize`, instead of its low bits.
 fn max_rec_depth(opts: &Options) -> usize {
     let n = crate::data::data::options::get_nat(opts, &opt_name("maxRecDepth"), 512);
-    to_usize(&n)
+    n.low_u64() as usize
 }
 
 /// `Environment.addDeclAux env opts decl cancelTk?`.
@@ -289,8 +282,8 @@ fn find_sorries(
         .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
         let mut m3 = m2.reborrow();
-        lean_obj::closure::Closure::cast_ref(&act)
-            .call(&mut m3, Vec::new())
+        lean_obj::closure::Closure::from_obj(act)
+            .into_call(&mut m3, Vec::new())
             .map_err(lean_types::lean::exception::Exception::from_obj)
     });
     r?;
@@ -322,13 +315,7 @@ fn ad_throw_kex(m: &mut CoreM<'_>, ex: Obj) -> core::result::Result<Obj, CoreExc
     use lean_types::lean::exception::ExceptionApi;
     let kex = KernelException::from_obj(ex);
     if matches!(kex.view(), ExceptionView::Interrupted) {
-        return Err(CoreException::internal(
-            crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
-                .get()
-                .clone(),
-            // `{}`: no extra data
-            lean_types::lean::data::kv_map::KVMap::from_obj(Obj::boxed(0)),
-        ));
+        return Err(crate::core::rt::imports::interrupt_exception());
     }
     let opts = crate::env::core_m_ops::checked_options(m.ctx());
     let msg = crate::data::vocab::message_format::kernel_exception_to_message_data(kex, opts);
@@ -736,9 +723,9 @@ pub fn add_decl_core_do_add(m: &mut CoreM<'_>, decl: Declaration) -> Result<Obj,
     let eio =
         lean_obj::closure::Closure::from_fn_with(vec![act.into_obj()], n + 1, |caps, mut args| {
             args.pop();
-            lean_obj::closure::est_out(Ok(lean_obj::closure::Closure::cast_ref(&caps[0])
-                .clone()
-                .apply(args)))
+            lean_obj::closure::est_out(Ok(
+                lean_obj::closure::Closure::from_obj(caps[0].take()).into_apply(args)
+            ))
         })
         .call(m, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));

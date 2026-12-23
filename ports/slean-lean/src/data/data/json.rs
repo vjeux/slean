@@ -59,14 +59,7 @@ pub fn shiftr(n: JsonNumber, s: &Nat) -> JsonNumber {
 }
 /// `countDigits n`: decimal digits of `n` (1 for 0).
 fn count_digits(n: &Nat) -> Nat {
-    let (nine, ten) = (nat(9), nat(10));
-    let mut n = n.clone();
-    let mut digits = nat(1);
-    while n > nine {
-        n = n.div(&ten);
-        digits = digits.add(&nat(1));
-    }
-    digits
+    nat(n.to_string().len() as u64)
 }
 fn normalize_parts(n: &JsonNumber) -> (Int, Nat, Int) {
     let (m, e) = (n.mantissa(), n.exponent());
@@ -1177,7 +1170,7 @@ pub fn escape_lam_0(end_pos: &Obj, s: &Obj, pos: &Obj, acc: Obj, rec: Obj) -> Ob
     };
     let acc = escape_aux(LString::from_obj(acc), c);
     let next = pos.add(&Nat::small(len));
-    lean_obj::closure::Closure::from_obj(rec).apply4(
+    lean_obj::closure::Closure::from_obj(rec).into_apply4(
         next.into_obj(),
         acc.into_obj(),
         Obj::boxed(0),

@@ -24,18 +24,10 @@ impl<K: HashEq> Key for Lean<K> {
 /// `instance : Hashable Nat := ⟨fun n => UInt64.ofNat n⟩` (the low 64 bits) and `Nat.beq`.
 impl Key for lean_obj::Nat {
     fn key_hash(&self) -> u64 {
-        low_bits(self)
+        self.low_u64()
     }
     fn key_eq(&self, other: &Self) -> bool {
         self == other
-    }
-}
-
-/// The low 64 bits of a natural number (`UInt64.ofNat`).
-fn low_bits(n: &lean_obj::Nat) -> u64 {
-    match n.to_u64() {
-        Some(n) => n,
-        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
     }
 }
 
@@ -43,7 +35,7 @@ fn low_bits(n: &lean_obj::Nat) -> u64 {
 /// `negSucc n ↦ UInt64.ofNat (2 * n + 1)`; equality by value.
 impl Key for lean_obj::Int {
     fn key_hash(&self) -> u64 {
-        let low = low_bits(&self.nat_abs());
+        let low = self.nat_abs().low_u64();
         if *self < lean_obj::Int::from_i64(0) {
             // `negSucc n` with `n = |x| - 1`.
             (low.wrapping_sub(1) << 1) | 1
@@ -100,12 +92,22 @@ pub struct Instances<'a> {
 
 impl KeyOps for Instances<'_> {
     fn hash(&self, k: &Obj) -> u64 {
-        let r = lean_obj::closure::Closure::cast_ref(self.hash).apply1(k.clone());
-        use lean_types::containers::BoxedApi;
-        lean_types::containers::Boxed::<u64>::cast_ref(&r).get()
+        hash_by(self.hash, k)
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        let r = lean_obj::closure::Closure::cast_ref(self.beq).apply2(a.clone(), b.clone());
-        r.unbox() == Some(1)
+        eq_by(self.beq, a, b)
     }
+}
+
+/// `hash k` by a `Hashable α` instance.
+pub fn hash_by(hash: &Obj, k: &Obj) -> u64 {
+    let r = lean_obj::closure::Closure::cast_ref(hash).apply1(k.clone());
+    use lean_types::containers::BoxedApi;
+    lean_types::containers::Boxed::<u64>::cast_ref(&r).get()
+}
+
+/// `a == b` by a `BEq α` instance.
+pub fn eq_by(beq: &Obj, a: &Obj, b: &Obj) -> bool {
+    let r = lean_obj::closure::Closure::cast_ref(beq).apply2(a.clone(), b.clone());
+    r.unbox() == Some(1)
 }

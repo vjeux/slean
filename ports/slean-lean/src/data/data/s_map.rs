@@ -158,7 +158,7 @@ pub fn switch(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: Map) -> Map {
 pub fn fold_stage2(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, f: Obj, s: Obj, m: Map) -> Obj {
     let f = Closure::from_obj(f);
     pmap::foldl(fields(m.as_obj()).1, s, |acc, k, v| {
-        f.apply3(acc, k.clone(), v.clone())
+        f.clone().into_apply3(acc, k.clone(), v.clone())
     })
 }
 /// `fold f init m`: `map₁`, then `map₂`.
@@ -166,8 +166,12 @@ pub fn fold_stage2(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, f: Obj, s: Obj, m: Ma
 pub fn fold(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, f: Obj, init: Obj, m: Map) -> Obj {
     let f = Closure::from_obj(f);
     let (m1, m2, _) = fields(m.as_obj());
-    let acc = hmap::fold(m1, init, |acc, k, v| f.apply3(acc, k.clone(), v.clone()));
-    pmap::foldl(m2, acc, |acc, k, v| f.apply3(acc, k.clone(), v.clone()))
+    let acc = hmap::fold(m1, init, |acc, k, v| {
+        f.clone().into_apply3(acc, k.clone(), v.clone())
+    });
+    pmap::foldl(m2, acc, |acc, k, v| {
+        f.clone().into_apply3(acc, k.clone(), v.clone())
+    })
 }
 /// The pairs in `fold`'s order.
 fn pairs(m: &Obj) -> Vec<(Obj, Obj)> {

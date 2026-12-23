@@ -364,7 +364,7 @@ pub fn modify_state_core(
                 {
                     let mut a = exts.make_mut();
                     let s = a.take(idx);
-                    a.set(idx, f.apply1(s));
+                    a.set(idx, f.into_apply1(s));
                 }
                 exts
             })
@@ -379,89 +379,83 @@ pub fn modify_state_core(
 /// and otherwise go through `modifyCheckedAsync`. Each panic returns the environment as given.
 fn modify_state_core_slow(
     ext: EnvExtension<Obj>,
-    original: LeanEnvironment,
+    env: LeanEnvironment,
     f: Obj,
     async_mode: &AsyncMode,
     async_decl: Name,
 ) -> LeanEnvironment {
-    use lean_types::lean::environment::{
-        AsyncContextApi as _, KernelEnvironmentApi as _, VisibilityMapApi as _,
-    };
-    let panic = |line: u32, col: u32, msg: &str| -> LeanEnvironment {
-        let msg = format!(
-            "PANIC at Lean.EnvExtension.modifyState \
-             Lean.Environment:{line}:{col}: {msg}"
-        );
-        let inh = Inhabited::<LeanEnvironment>::from_obj(original.clone().into_obj());
-        lean_types::externs::init::prelude::panic_core(&inh, lean_obj::LString::new(&msg))
-    };
-    let env = original.clone();
-
-    let in_place = |env: LeanEnvironment| {
-        env.update_base(|base| {
+    use lean_types::lean::environment::{KernelEnvironmentApi as _, VisibilityMapApi as _};
+    if let Some((line, col, msg)) = mode_panic(&ext, &env, async_mode, &async_decl) {
+        let msg =
+            format!("PANIC at Lean.EnvExtension.modifyState Lean.Environment:{line}:{col}: {msg}");
+        let inh = Inhabited::<LeanEnvironment>::from_obj(env.into_obj());
+        return lean_types::externs::init::prelude::panic_core(&inh, lean_obj::LString::new(&msg));
+    }
+    match async_mode.view() {
+        AsyncModeView::MainOnly | AsyncModeView::Local => env.update_base(|base| {
             base.update_private(|k| {
                 k.update_extensions(|exts| {
-                    modify_state_impl_port(&ext, exts, |s| Closure::cast_ref(&f).apply1(s))
+                    modify_state_impl_port(&ext, exts, |s| Closure::from_obj(f).into_apply1(s))
                 })
             })
-        })
-    };
+        }),
+        _ => modify_checked_async(env, msc_lam_0_pap(ext.into_obj(), f).into_obj()),
+    }
+}
+
+/// The panic of `modifyState`'s mode, if any (its line, column and message): `mainOnly` in an
+/// asynchronous context; `async` without its declaration or outside the asynchronous context;
+/// `sync` and `async` in a realization context, for an extension without `replay?`.
+fn mode_panic(
+    ext: &EnvExtension<Obj>,
+    env: &LeanEnvironment,
+    async_mode: &AsyncMode,
+    async_decl: &Name,
+) -> Option<(u32, u32, String)> {
+    use lean_types::lean::environment::AsyncContextApi as _;
     match async_mode.view() {
-        AsyncModeView::MainOnly => match env.async_ctx_q().get() {
-            Some(ctx) => panic(
-                1414,
-                13,
-                &format!(
-                    "environment extension is marked as `mainOnly` but used in {}",
-                    async_context_descr(ctx.clone()).as_str()
-                ),
-            ),
-            None => in_place(env),
-        },
-        AsyncModeView::Local => in_place(env),
+        AsyncModeView::MainOnly => env.async_ctx_q().get().map(|ctx| {
+            let descr = async_context_descr(ctx.clone());
+            let msg = format!(
+                "environment extension is marked as `mainOnly` but used in {}",
+                descr.as_str()
+            );
+            (1414, 13, msg)
+        }),
+        AsyncModeView::Local => None,
         view => {
             if matches!(view, AsyncModeView::Async { .. }) {
                 if matches!(
                     async_decl.view(),
                     lean_types::init::prelude::NameView::Anonymous
                 ) {
-                    return panic(
-                        1421,
-                        15,
-                        "called on `async` extension, must set `asyncDecl` in that case",
-                    );
+                    let msg = "called on `async` extension, must set `asyncDecl` in that case";
+                    return Some((1421, 15, msg.to_string()));
                 }
                 if let Some(ctx) = env.async_ctx_q().get() {
-                    if !env_ext_async_may_modify(&ext, env.clone(), async_decl.clone(), async_mode)
-                    {
-                        return panic(
-                            1425,
-                            17,
-                            &format!(
-                                "`asyncDecl` `{}` is outside current context {}",
-                                name_to_string(&async_decl),
-                                name_to_string(ctx.decl_prefix())
-                            ),
+                    if !env_ext_async_may_modify(ext, env.clone(), async_decl.clone(), async_mode) {
+                        let msg = format!(
+                            "`asyncDecl` `{}` is outside current context {}",
+                            name_to_string(async_decl),
+                            name_to_string(ctx.decl_prefix())
                         );
+                        return Some((1425, 17, msg));
                     }
                 }
             }
             if ext.replay_q().get().is_none() {
                 if let Some(ctx) = env.async_ctx_q().get() {
                     if let Some(n) = ctx.realizing_stack().iter().next() {
-                        return panic(
-                            1429,
-                            15,
-                            &format!(
-                                "environment extension must set `replay?` field to be used in \
-                                 realization context '{}'",
-                                name_to_string(n)
-                            ),
+                        let msg = format!(
+                            "environment extension must set `replay?` field to be used in \
+                             realization context '{}'",
+                            name_to_string(n)
                         );
+                        return Some((1429, 15, msg));
                     }
                 }
             }
-            modify_checked_async(env, msc_lam_0_pap(ext.into_obj(), f).into_obj())
+            None
         }
     }
 }
@@ -474,7 +468,7 @@ pub fn msc_lam_0(ext: &Obj, f: Obj, kenv: Obj) -> Obj {
     let ext = EnvExtension::<Obj>::cast_ref(ext);
     KernelEnvironment::from_obj(kenv)
         .update_extensions(|exts| {
-            modify_state_impl_port(ext, exts, |s| Closure::cast_ref(&f).apply1(s))
+            modify_state_impl_port(ext, exts, |s| Closure::from_obj(f).into_apply1(s))
         })
         .into_obj()
 }
@@ -1515,35 +1509,6 @@ pub fn log_decl_change(env: LeanEnvironment, n: Name) -> LeanEnvironment {
     let _ = &n;
 
     env
-}
-/// Whether a type class resolution answers in `env` as it did in `from`: they have the same imports
-/// and view, `from`'s constants are among `env`'s (the same objects, others since), and so is the
-/// state of each extension (v4.34.1 does not tell which a resolution reads; from v4.36, those that
-/// log their writes or count their generations).
-pub(crate) fn resolves_alike(env: &LeanEnvironment, from: &LeanEnvironment) -> bool {
-    use lean_types::containers::ListView;
-    if env.as_obj().ptr_eq(from.as_obj()) {
-        return true;
-    }
-    let (new, old) = (
-        env.async_consts_map().private(),
-        from.async_consts_map().private(),
-    );
-    let mut consts = new.rev_list();
-    for _ in old.size().to_u64().unwrap_or(u64::MAX)..new.size().to_u64().unwrap_or(0) {
-        let ListView::Cons { tail, .. } = consts.view() else {
-            return false;
-        };
-        consts = tail;
-    }
-    let exts = |e: &LeanEnvironment| e.base().private().extensions().clone();
-    let (a, b) = (exts(env), exts(from));
-    env.is_exporting() == from.is_exporting()
-        && header_ref(env).as_obj().ptr_eq(header_ref(from).as_obj())
-        && consts.as_obj().ptr_eq(old.rev_list().as_obj())
-        && a.len() == b.len()
-        && (a.as_obj().ptr_eq(b.as_obj())
-            || std::iter::zip(a.iter(), b.iter()).all(|(x, y)| x.ptr_eq(y)))
 }
 /// `Environment.setRecordingDeps env recording`.
 pub fn set_recording_deps(env: LeanEnvironment, recording: bool) -> LeanEnvironment {
@@ -3190,7 +3155,7 @@ pub fn rpeu_replay_lam(replay: Obj, old: Obj, new: Obj, consts: Obj, s: Obj) -> 
     };
     type St = PersistentEnvExtensionState<Obj, Obj>;
     let s = St::from_obj(s);
-    let new_state = Closure::cast_ref(&replay).apply4(
+    let new_state = Closure::from_obj(replay).into_apply4(
         St::cast_ref(&old).state().clone(),
         St::cast_ref(&new).state().clone(),
         consts,
@@ -3239,7 +3204,7 @@ pub fn modify_checked_async(env: LeanEnvironment, f: Obj) -> LeanEnvironment {
     })
     .update_base(|base| {
         base.update_private(|private| {
-            KernelEnvironment::from_obj(Closure::cast_ref(&f).apply1(private.into_obj()))
+            KernelEnvironment::from_obj(Closure::from_obj(f).into_apply1(private.into_obj()))
         })
     })
 }
@@ -3549,7 +3514,7 @@ pub fn pea_lam_0(add: Obj, b: Obj, s: Obj) -> Obj {
         PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
     };
     let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(s);
-    let st = Closure::from_obj(add).apply2(s.state().clone(), b);
+    let st = Closure::from_obj(add).into_apply2(s.state().clone(), b);
     s.with_state(st).into_obj()
 }
 
@@ -3560,7 +3525,7 @@ pub fn pems_lam_0(f: Obj, s: Obj) -> Obj {
         PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
     };
     let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(s);
-    let st = Closure::from_obj(f).apply1(s.state().clone());
+    let st = Closure::from_obj(f).into_apply1(s.state().clone());
     s.with_state(st).into_obj()
 }
 
@@ -4230,11 +4195,7 @@ struct OwnMap {
 /// `Hashable` instances of the key types it holds, with which Lean's map is rebuilt.
 #[derive(Default)]
 struct RealizePart {
-    entries: std::collections::HashMap<
-        u64,
-        Vec<RealizeEntry>,
-        std::hash::BuildHasherDefault<std::hash::DefaultHasher>,
-    >,
+    entries: rustc_hash::FxHashMap<u64, Vec<RealizeEntry>>,
     insts: Vec<RealizeInsts>,
     /// Lean's map holds them instead now, in the reference: no more are added here.
     moved: bool,
@@ -4906,8 +4867,11 @@ pub fn rc_lam_3(
         },
         true,
     );
-    let r =
-        Closure::cast_ref(&realize).apply3(renv.clone().into_obj(), opts.into_obj(), Obj::boxed(0));
+    let r = Closure::from_obj(realize).into_apply3(
+        renv.clone().into_obj(),
+        opts.into_obj(),
+        Obj::boxed(0),
+    );
     let r = Prod::<LeanEnvironment, Obj>::from_obj(r);
     let (env2, dyn_v) = (r.fst().clone(), r.snd().clone());
     let new_of = |after: &AsyncConsts, before: &AsyncConsts| -> List<AsyncConst> {
@@ -4981,7 +4945,7 @@ pub fn rc_lam_4(ex_promise: &Obj, kenv: &Obj, r: Obj) -> Obj {
 #[lean_obj::lean_export("Lean.Environment.realizeConst._lam_5", world, boxed)]
 pub fn rc_lam_5(ex_promise: Obj, replay: Obj, kenv: Obj) -> Obj {
     let f = rc_lam_4_pap(ex_promise, kenv.clone());
-    let t = Closure::cast_ref(&replay).apply1(kenv);
+    let t = Closure::from_obj(replay).into_apply1(kenv);
     lean_types::externs::init::system::io::base_io_map_task::<Obj, Obj>(
         f.into_obj(),
         Task::from_obj(t),
@@ -5223,7 +5187,7 @@ pub fn replay_kernel_port(
             let s_new = get_state_impl_port(inh, e, new.extensions());
             let f = Closure::cast_ref(replay).apply3(s_old, s_new, names.clone().into_obj());
             let exts2 = modify_state_impl_port(e, kenv.extensions().clone(), |s| {
-                Closure::cast_ref(&f).apply1(s)
+                Closure::from_obj(f).into_apply1(s)
             });
             kenv = kenv.with_extensions(exts2);
         }
@@ -5619,7 +5583,7 @@ fn with_entries_built(s: Obj) -> Obj {
 fn on_built_entries(f: Obj) -> Obj {
     Closure::from_fn_with(vec![f], 1, move |caps, mut args| {
         let s = args.pop().expect("one argument");
-        Closure::cast_ref(&caps[0]).apply1(with_entries_built(s))
+        Closure::from_obj(caps[0].take()).into_apply1(with_entries_built(s))
     })
     .into_obj()
 }
@@ -5765,7 +5729,7 @@ pub fn with_exporting(
         let env = LeanEnvironment::from_obj(env);
         let old = env.is_exporting();
         if !header(&env).is_module() || old == is_exporting {
-            return c[3].clone();
+            return c[3].take();
         }
         let monad = Monad::<Obj>::cast_ref(&c[0]).clone();
         let menv = lean_types::lean::environment::MonadEnv::<Obj>::cast_ref(&c[1]).clone();
@@ -5773,20 +5737,21 @@ pub fn with_exporting(
         let set = modify.apply1(set_exporting_fn(is_exporting));
         let restore = modify.apply1(set_exporting_fn(old));
         let mfin = MonadFinally::<Obj>::cast_ref(&c[2]).clone();
-        let x = c[3].clone();
+        let x = c[3].take();
         let d = crate::data::monad::Dict::new(&monad);
         d.bind_with(
             set,
             vec![monad.into_obj(), mfin.into_obj(), x, restore],
             |c, _| {
+                let (x, restore) = (c[2].take(), c[3].take());
                 let monad = Monad::<Obj>::cast_ref(&c[0]);
                 let mfin = MonadFinally::<Obj>::cast_ref(&c[1]);
                 // `tryFinally x restore`: `(·.1) <$> tryFinally' x (fun _ => restore)`
-                let finalizer = Closure::from_fn_with(vec![c[3].clone()], 1, |c, _| c[0].clone());
+                let finalizer = Closure::from_fn_with(vec![restore], 1, |c, _| c[0].take());
                 let y = Closure::cast_ref(mfin.try_finally_prime()).apply4(
                     Obj::boxed(0),
                     Obj::boxed(0),
-                    c[2].clone(),
+                    x,
                     finalizer.into_obj(),
                 );
                 Closure::cast_ref(monad.to_applicative().to_functor().map()).apply4(
@@ -5827,8 +5792,8 @@ lean_obj::import! {
 /// f : m Unit)`.
 #[lean_obj::lean_export("Lean.instMonadEnvOfMonadLift._redArg._lam_0")]
 pub fn monad_env_lift_modify_l(modify_env: Obj, lift: Obj, f: Obj) -> Obj {
-    let x = Closure::cast_ref(&modify_env).apply1(f);
-    Closure::cast_ref(&lift).apply2(Obj::boxed(0), x)
+    let x = Closure::from_obj(modify_env).into_apply1(f);
+    Closure::from_obj(lift).into_apply2(Obj::boxed(0), x)
 }
 
 /// `instMonadEnvOfMonadLift`: `getEnv := liftM (getEnv : m Environment)`, `modifyEnv := fun f =>

@@ -137,14 +137,7 @@ impl lean_obj::HashEq for kinds::ParserCacheKey {
         use crate::init::prelude::PosRawApi as _;
         use lean_obj::Value as _;
         let k = ParserCacheKey::cast_ref(o);
-        let byte_idx = k.pos().byte_idx();
-        let pos_u64 = byte_idx.to_u64().unwrap_or_else(|| {
-            byte_idx
-                .limbs()
-                .and_then(|l| l.first().copied())
-                .unwrap_or(0)
-        });
-        let pos_h = crate::hash_eq::mix_hash(0, pos_u64);
+        let pos_h = crate::hash_eq::mix_hash(0, k.pos().byte_idx().low_u64());
         let name_h = <crate::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(
             k.parser_name().as_obj(),
         );

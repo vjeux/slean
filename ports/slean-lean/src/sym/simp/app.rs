@@ -626,8 +626,8 @@ fn simp_using_congr_thm(d: &mut SimpM<'_>, e: &Expr, thm: &CongrTheorem) -> Res<
     }
 }
 
-/// `simpUsingCongrThm.simpEqArgs e i numEqs argResults anyCD` (`e0` the term
-/// `simpUsingCongrThm` started from).
+/// `simpUsingCongrThm.simpEqArgs e i numEqs argResults anyCD` (`e0` the term `simpUsingCongrThm`
+/// started from).
 #[allow(clippy::too_many_arguments)]
 fn simp_eq_args(
     d: &mut SimpM<'_>,

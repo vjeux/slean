@@ -335,8 +335,8 @@ fn decode_manifest(json: &Obj) -> Decoded<Obj> {
     let core = get_version(&obj)?;
     let fixed = get_opt(&obj, "fixedToolchain", bool_of)?.map_or(false, |b| b.unbox() == Some(1));
     let name = get_opt(&obj, "name", name_of)?.unwrap_or_else(|| Name::anonymous().into_obj());
-    let lake_dir =
-        get_opt(&obj, "lakeDir", path_of)?.unwrap_or_else(|| LString::new(".lake").into_obj());
+    let lake_dir = get_opt(&obj, "lakeDir", path_of)?
+        .unwrap_or_else(|| crate::config::defaults::default_lake_dir().into_obj());
     let packages_dir = get_opt(&obj, "packagesDir", path_of)?;
     let ver = Obj::new_ctor(0, [core, LString::new("").into_obj()], 0).finish();
     let packages = get_packages(&ver, &obj)?;

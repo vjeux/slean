@@ -18,7 +18,7 @@ use lean_obj::{LArray, LeanStatic, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax};
 use lean_types::lean::declaration::{ConstantValApi, InductiveVal, InductiveValApi};
-use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{BinderInfo, Expr, FVarId, MVarId};
 use lean_types::monad::{CommandM, MetaM, TermFamily, TermM};
 use lean_types::prelude::*;
 use std::collections::BTreeSet;
@@ -436,7 +436,7 @@ impl Using {
                 ),
             );
         }
-        let used_fvars = collect_fvars(&val);
+        let used_fvars = crate::data::util::collect_fvars::fvar_ids(&val);
         let insts2: Vec<Expr> = insts
             .iter()
             .filter(|i| used_fvars.iter().any(|f| fvar_eq(f, &fvar_id(i))))
@@ -636,57 +636,13 @@ fn without_err_to_sorry<R>(t: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> 
     t.with_ctx(&ctx, x)
 }
 
-/// The free variables of `e` (`collectFVars`), by key.
-fn collect_fvars(e: &Expr) -> Vec<FVarId> {
-    let mut out = Vec::new();
-    fn go(e: &Expr, out: &mut Vec<FVarId>) {
-        if !e.has_fvar() {
-            return;
-        }
-        match e.view() {
-            ExprView::Fvar { fvar_id } => {
-                if !out.iter().any(|f| fvar_eq(f, fvar_id)) {
-                    out.push(fvar_id.clone());
-                }
-            }
-            ExprView::App { r#fn, arg } => {
-                go(r#fn, out);
-                go(arg, out);
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            }
-            | ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                go(binder_type, out);
-                go(body, out);
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                go(r#type, out);
-                go(value, out);
-                go(body, out);
-            }
-            ExprView::Mdata { expr, .. } | ExprView::Proj { r#struct: expr, .. } => go(expr, out),
-            _ => {}
-        }
-    }
-    go(e, &mut out);
-    out
-}
-
 /// `collectUsedLocalsInsts usedInstIdxs localInst2Index e`: the indices of the local instances
 /// occurring in `e`.
 fn collect_used_locals_insts(mut used: IndexSet, map: &LocalInst2Index, e: &Expr) -> IndexSet {
     if map.is_empty() {
         return used;
     }
-    for f in collect_fvars(e) {
+    for f in crate::data::util::collect_fvars::fvar_ids(e) {
         if let Some((_, i)) = map.iter().find(|(g, _)| fvar_eq(g, &f)) {
             used.insert(*i);
         }

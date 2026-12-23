@@ -76,7 +76,7 @@ fn of_format(fmt: Format) -> MessageData {
 pub fn has_tag(p: Obj, msg: MessageData) -> bool {
     let p = Closure::from_obj(p);
     has_tag_u(
-        &|n: &Name| p.apply1(n.clone().into_obj()).unbox() == Some(1),
+        &|n: &Name| p.clone().into_apply1(n.clone().into_obj()).unbox() == Some(1),
         &msg,
     )
 }

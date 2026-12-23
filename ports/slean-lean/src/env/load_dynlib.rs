@@ -41,18 +41,9 @@ fn default_init_fn(path: &FilePath) -> Result<LString, IoError> {
 /// names as a plugin under a stock name (`lib/lean/libLake_shared.so`, a link to it): Lean and
 /// Lake are this process, already loaded, their modules initialized as they are imported.
 fn is_own_library(path: &FilePath) -> bool {
-    let Ok(exe) = std::env::current_exe() else {
-        return false;
-    };
-    let Some(root) = exe.parent().and_then(std::path::Path::parent) else {
-        return false;
-    };
-    let own = root
-        .join("lib")
-        .join("lean")
-        .join(format!("libleanshared{}", std::env::consts::DLL_SUFFIX));
-    std::fs::canonicalize(own)
-        .is_ok_and(|own| own == std::path::Path::new(path.to_string().as_str()))
+    let own = slean_base::toolchain::Toolchain::own().map(|own| own.library("leanshared"));
+    own.and_then(|own| std::fs::canonicalize(own).ok())
+        .is_some_and(|own| own == std::path::Path::new(path.to_string().as_str()))
 }
 
 /// `loadPlugin path initFn?`: loads the library at `path`'s real path and runs its initializer

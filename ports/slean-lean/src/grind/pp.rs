@@ -495,13 +495,6 @@ fn rat_to_string(v: &Rat) -> String {
 
 /// `Arith.Cutsat.pp? goal`: cutsat's satisfying assignment, when it is complete.
 pub fn cutsat_pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<LOption<MessageData>> {
-    // spec 036 FR4: cutsat is held on v4.37 (its state was reworked there).
-
-    cutsat_pp_q_v436(m, goal)
-}
-
-#[allow(dead_code)]
-fn cutsat_pp_q_v436(m: &mut MetaM<'_>, goal: &Goal) -> Res<LOption<MessageData>> {
     use lean_types::lean::meta::tactic::grind::arith::cutsat::types::StateApi;
     let Some(s) = cutsat_state(goal) else {
         return crate::grind::handles::panic_m(

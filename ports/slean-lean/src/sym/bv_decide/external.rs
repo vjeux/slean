@@ -295,17 +295,9 @@ pub mod model_parser {
             None => Err((i, PErr::Eof)),
             Some(b) if !b.is_ascii_digit() => Err((i, PErr::Other("digit expected".to_string()))),
             Some(_) => {
-                let ten = Nat::from_u64(10);
-                let mut acc = Nat::from_u64(0);
-                let mut j = i;
-                while let Some(&b) = s.get(j) {
-                    if !b.is_ascii_digit() {
-                        break;
-                    }
-                    acc = acc.mul(&ten).add(&Nat::from_u64((b - b'0') as u64));
-                    j += 1;
-                }
-                Ok((j, acc))
+                let digits = s[i..].iter().take_while(|b| b.is_ascii_digit()).count();
+                let n = Nat::from_decimal(&s[i..i + digits]).expect("a digit at `i`");
+                Ok((i + digits, n))
             }
         }
     }
@@ -626,19 +618,10 @@ pub fn run_interruptible(
             return Ok(TimedOut::timeout());
         }
         // `withInterruptCheck cleanup`
-        let tk = {
-            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-            m.ctx().to_cold().cancel_tk_q().get().cloned()
-        };
-        if let Some(tk) = tk
-            && slean_init::system::init::system::cancel_token::is_set_export(tk)
-        {
+        use lean_types::lean::core_m::ContextApi as _;
+        if crate::core::rt::imports::cancelled(m.ctx().to_cold()) {
             lift_io(m, kill_and_wait(&cfg, &child))?;
-            use lean_types::lean::data::kv_map::{KVMap, KVMapApi as _};
-            let id = crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
-                .get()
-                .clone();
-            return Err(Exception::internal(id, KVMap::mk(lean_types::List::nil())));
+            return Err(crate::core::rt::imports::interrupt_exception());
         }
         match lift_io(
             m,

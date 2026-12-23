@@ -11,6 +11,7 @@ use lean_types::init::prelude::{Name, NameApi, NameView};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
 use lean_types::prelude::*;
+use slean_base::part::Part;
 
 type LOption<T> = lean_types::Option<T>;
 
@@ -236,12 +237,14 @@ fn dir_holds_root(base_str: &str, pkg: &str, ext: &str) -> bool {
     }
     let f = add_extension(&d_path.to_string_lossy(), ext);
     let f_path = std::path::Path::new(&f);
+    let part = Part::of_ext(ext);
     // (a package's pack is no module's file, whatever its name: `core.slean`)
-    let is_a_module_s = || ext != "slean" || !crate::env::pack_read::is_package_pack(f_path);
+    let is_a_module_s =
+        || part != Some(Part::Slean) || !crate::env::pack_read::is_package_pack(f_path);
     crate::env::fs_view::exists(f_path) && is_a_module_s()
-        || match ext {
-            "slean" => crate::env::pack_read::package_holds_root(&base, pkg),
-            "olean" | "olean.server" | "olean.private" | "ir" | "ir.sig" => {
+        || match part {
+            Some(Part::Slean) => crate::env::pack_read::package_holds_root(&base, pkg),
+            Some(part) if part.level().is_some() => {
                 crate::env::pack_read::package_holds_root(&base, pkg)
                     && crate::env::pack_read::part_holder(f_path).is_some()
             }
@@ -274,10 +277,7 @@ fn find_root_seen(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> 
     let all_abs = sp
         .iter()
         .all(|p| std::path::Path::new(p.to_string().as_str()).is_absolute());
-    if all_abs
-        && !slean_pack::mem_store::is_enabled()
-        && let Some(e_since) = crate::env::fs_view::current_epoch()
-    {
+    if all_abs && let Some(e_since) = crate::env::fs_view::current_epoch() {
         let mut h = rustc_hash::FxHasher::default();
         (ext, &pkg).hash(&mut h);
         for p in sp.iter() {
@@ -572,7 +572,7 @@ fn module_name_of(fname: &FilePath, root_dir: Option<&FilePath>) -> Result<Name,
 fn native_olean_path(fname: &FilePath) -> Option<FilePath> {
     let s = fname.to_string().as_str().to_owned();
     let (dir, file) = s.rsplit_once(is_sep)?;
-    if !file.ends_with(".olean") || dir.is_empty() {
+    if !Part::Olean.is(file.as_ref()) || dir.is_empty() {
         return None;
     }
     let dir = lean_types::externs::init::system::io::real_path(fp(dir)).ok()?;
@@ -605,9 +605,10 @@ pub fn search_module_name_of_file_name(
 pub fn file_path_add_extension(p: &FilePath, ext: &str) -> FilePath {
     fp(&add_extension(p.to_string().as_str(), ext))
 }
-/// `FilePath.withExtension p ext` on a `FilePath`.
-pub fn file_path_with_extension(p: &FilePath, ext: &str) -> FilePath {
-    fp(&with_extension(p.to_string().as_str(), ext))
+/// The file `part` of the module of which `file` is another ([`Part::beside`]).
+pub fn part_beside(file: &FilePath, part: Part) -> FilePath {
+    let beside = part.beside(std::path::Path::new(file.to_string().as_str()));
+    fp(&beside.to_string_lossy())
 }
 
 // ----- The library directory, the search path reference and `findOLean` -----
@@ -691,14 +692,19 @@ pub(crate) fn find_olean_own(m: Name) -> Result<FilePath, IoError> {
 /// [`find_olean_own`] with the search path `sp`.
 pub fn find_olean_on(sp: &List<FilePath>, m: &Name) -> Result<FilePath, IoError> {
     let root = root_on(sp, m)?;
-    Ok(mod_to_file_path(&root, m.clone(), &LString::new("olean")))
+    Ok(mod_to_file_path(
+        &root,
+        m.clone(),
+        &LString::new(Part::Olean.ext()),
+    ))
 }
 
 /// The entry of `sp` that an import finds the module `m` in: the first with its package's directory or
 /// `.olean`; else (spec 017 FR44) the first where the package's root module is only a `.slean` file or in a
 /// store (with `SLEAN_PACK=0` too: a module's `.olean` is preferred, one held only natively still found).
 fn root_on(sp: &List<FilePath>, m: &Name) -> Result<FilePath, IoError> {
-    let root = find_root_seen(sp, "olean", m).or_else(|| find_root_seen(sp, "slean", m));
+    let on = |part: Part| find_root_seen(sp, part.ext(), m);
+    let root = on(Part::Olean).or_else(|| on(Part::Slean));
     root.ok_or_else(|| {
         let pkg = root_string(m);
         let entries = sp.iter().map(|p| p.to_string().as_str().to_owned());
@@ -727,7 +733,7 @@ pub fn find_all_with_ext(
 
 fn find_all(sp: &List<FilePath>, ext: &LString) -> Result<lean_obj::LArray<FilePath>, IoError> {
     use lean_obj::Value as _;
-    let native = ext.as_str() == "olean";
+    let native = Part::of_ext(ext.as_str()) == Some(Part::Olean);
     let mut paths = Vec::new();
     let mut held: Vec<String> = Vec::new();
     let mut without_outputs = std::collections::HashSet::new();
@@ -739,7 +745,7 @@ fn find_all(sp: &List<FilePath>, ext: &LString) -> Result<lean_obj::LArray<FileP
         if native {
             let dir = p.to_string().as_str().to_owned();
             for rel in crate::env::pack_read::package_modules(std::path::Path::new(&dir)) {
-                held.push(format!("{dir}/{rel}.olean"));
+                held.push(Part::Olean.name(&format!("{dir}/{rel}")));
             }
         }
         // `walkDir`'s default `enter := fun _ => pure true`, an `IO` closure (`EST.Out`)
@@ -751,16 +757,16 @@ fn find_all(sp: &List<FilePath>, ext: &LString) -> Result<lean_obj::LArray<FileP
             let e = slean_init::system::init::system::file_path::extension(f.clone());
             if e.get().is_some_and(|e| e.as_str() == ext.as_str()) {
                 paths.push(f.clone());
-            } else if native && e.get().is_some_and(|e| e.as_str() == "slean") {
-                let s = f.to_string().as_str().to_owned();
+            } else if native
+                && let s = f.to_string().as_str().to_owned()
+                && let Some((stem, Part::Slean)) = Part::split(&s)
+            {
                 // A package pack holds modules, listed above; it is none itself (a package pack is
                 // a top-level file of its search-path directory: only those are opened).
                 let file = std::path::Path::new(&s);
                 let top = file.parent() == Some(std::path::Path::new(p.to_string().as_str()));
-                if !(top && crate::env::pack_read::is_package_pack(file))
-                    && let Some(stem) = s.strip_suffix(".slean")
-                {
-                    let olean = format!("{stem}.olean");
+                if !(top && crate::env::pack_read::is_package_pack(file)) {
+                    let olean = Part::Olean.name(stem);
                     match crate::env::pack_read::own_files(std::path::Path::new(&olean)) {
                         slean_pack::held::Own::Apart => drop(without_outputs.insert(olean)),
                         _ => held.push(olean),
@@ -807,9 +813,7 @@ pub fn find_sysroot(lean: LString) -> Result<FilePath, IoError> {
     );
     // v4.37's `IO.Process.run` takes its `input?` owned.
     let out = slean_init::system::init::system::io::run(args, &LOption::none())?;
-    Ok(fp(out
-        .as_str()
-        .trim_matches(|c| matches!(c, ' ' | '\t' | '\r' | '\n'))))
+    Ok(fp(slean_base::chars::trim_ascii(out.as_str())))
 }
 
 /// `builtin_initialize searchPathRef : IO.Ref SearchPath ← IO.mkRef {}` (src/Lean/Util/Path.lean:88):
@@ -875,7 +879,7 @@ pub fn for_each_module_in_dir_red_arg(
             lean_obj::LArray::<lean_obj::Obj>::from_obj(entries),
             0,
             lean_obj::Obj::boxed(0),
-            vec![c[1].clone(), c[2].clone()],
+            vec![c[1].take(), c[2].take()],
             module_entry_step,
         )
     })
@@ -912,10 +916,10 @@ fn module_entry_step(
             let g = Closure::from_fn_with(vec![f.clone(), n.into_obj()], 1, |c, mut args| {
                 let x = Name::from_obj(args.remove(0));
                 let m = slean_init::core_data::init::prelude::name_append(
-                    Name::from_obj(c[1].clone()),
+                    Name::from_obj(c[1].take()),
                     x,
                 );
-                Closure::cast_ref(&c[0]).apply1(m.into_obj())
+                Closure::from_obj(c[0].take()).into_apply1(m.into_obj())
             });
             for_each_module_in_dir_red_arg(
                 c[0].clone(),

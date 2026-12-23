@@ -597,15 +597,16 @@ pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray<Syntax>
         1,
         |m, caps, mut args| {
             let info_st = InfoState::from_obj(args.pop().expect("the info state"));
+            let apart = caps[3].unbox();
             let lint = |m: &mut CommandM<'_>| -> R<()> {
                 install_tree_messages(m, SnapshotTree::cast_ref(&caps[0]), info_st);
-                run_linters(m, Syntax::from_obj(caps[1].clone()))?;
+                run_linters(m, Syntax::from_obj(caps[1].take()))?;
                 match lean_types::Option::<LArray<Syntax>>::cast_ref(&caps[2]).get() {
                     Some(cmds) => run_module_linters(m, cmds.clone()),
                     None => Ok(()),
                 }
             };
-            let r = match caps[3].unbox() {
+            let r = match apart {
                 Some(0) => lint(m),
                 _ => slean_record::in_linters(|| lint(m)),
             };
@@ -624,12 +625,12 @@ pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray<Syntax>
     let f = Closure::from_fn_with(vec![lint_act, tree_task.into_obj()], 2, |caps, mut args| {
         args.pop();
         let info_st = args.pop().expect("the info state");
-        let g = Closure::from_fn_with(vec![caps[0].clone(), info_st], 2, |caps, _| {
-            Closure::cast_ref(&caps[0]).apply2(caps[1].clone(), Obj::boxed(0))
+        let g = Closure::from_fn_with(vec![caps[0].take(), info_st], 2, |caps, _| {
+            Closure::from_obj(caps[0].take()).into_apply2(caps[1].take(), Obj::boxed(0))
         });
         lean_types::externs::init::system::io::base_io_map_task::<Obj, SnapshotTree>(
             g.into_obj(),
-            lean_types::Task::from_obj(caps[1].clone()),
+            lean_types::Task::from_obj(caps[1].take()),
             Nat::from_u64(0),
             false,
         )

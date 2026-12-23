@@ -180,9 +180,7 @@ pub fn mk_key(m: &mut MetaCanonM<'_>, e: &Expr) -> R<u64> {
             return Ok(mix_hash(kv, kb));
         }
         ExprView::Proj { idx, r#struct, .. } => {
-            let i = idx
-                .to_u64()
-                .unwrap_or_else(|| idx.limbs().and_then(|l| l.first().copied()).unwrap_or(0));
+            let i = idx.low_u64();
             let s = r#struct.clone();
             let ks = mk_key(m, &s)?;
             return Ok(mix_hash(i, ks));
@@ -231,7 +229,7 @@ pub fn canon_m_run_prime(
     let r: lean_types::init::system::st::Ref<Obj, Obj> =
         lean_types::externs::init::system::st::prim_mk_ref(s);
     lean_obj::closure::Closure::from_obj(x)
-        .call(m, vec![Obj::boxed(transparency as usize), r.into_obj()])
+        .into_call(m, vec![Obj::boxed(transparency as usize), r.into_obj()])
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
 pub mod exports {

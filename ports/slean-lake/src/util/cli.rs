@@ -42,7 +42,7 @@ pub fn arg_list_mk(
 /// `Lake.ArgsT.run args self`: `StateT.run self args`.
 #[lean_obj::lean_export("Lake.ArgsT.run", erased = [0, 1], red_arg(x2, x3))]
 pub fn args_t_run(args: lean_types::List<lean_obj::LString>, x: Obj) -> Obj {
-    Closure::cast_ref(&x).apply(vec![args.into_obj()])
+    Closure::from_obj(x).into_apply(vec![args.into_obj()])
 }
 
 /// `Lake.ArgsT.run' args self`: `StateT.run' self args` (`Prod.fst <$> self args`).
@@ -52,9 +52,9 @@ pub fn args_t_run_prime(
     args: lean_types::List<lean_obj::LString>,
     x: Obj,
 ) -> Obj {
-    let r = Closure::cast_ref(&x).apply(vec![args.into_obj()]);
+    let r = Closure::from_obj(x).into_apply(vec![args.into_obj()]);
     let map = field(functor.as_obj(), 0);
-    Closure::cast_ref(&map).apply(vec![Obj::boxed(0), Obj::boxed(0), fst_pap().into_obj(), r])
+    Closure::from_obj(map).into_apply(vec![Obj::boxed(0), Obj::boxed(0), fst_pap().into_obj(), r])
 }
 
 /// `Lake.ArgsT.run'._redArg._lam_0`: `Prod.fst`.
@@ -167,7 +167,7 @@ fn after_chars(s: &str, n: usize) -> usize {
 fn cons_then(monad: &Obj, state: &Obj, rest: &str, k: Closure) -> Obj {
     let bind = field(monad, 1);
     let act = modify_get(state, opt_cons_pap(lean_obj::LString::new(rest).into_obj()));
-    Closure::cast_ref(&bind).apply(vec![Obj::boxed(0), Obj::boxed(0), act, k.into_obj()])
+    Closure::from_obj(bind).into_apply(vec![Obj::boxed(0), Obj::boxed(0), act, k.into_obj()])
 }
 
 /// `Lake.shortOptionWithEq._redArg._lam_0`: `handle (opt.get ⟨1⟩)`.
@@ -175,7 +175,7 @@ fn cons_then(monad: &Obj, state: &Obj, rest: &str, k: Closure) -> Obj {
 pub fn short_option_with_eq_lam_0(opt: &Obj, handle: Obj, _u: Obj) -> Obj {
     let opt = lean_obj::LString::cast_ref(opt);
     let c = char_at(opt.as_str(), 1);
-    Closure::cast_ref(&handle).apply1(Obj::boxed(c as usize))
+    Closure::from_obj(handle).into_apply1(Obj::boxed(c as usize))
 }
 
 /// `Lake.shortOptionWithEq._redArg._lam_1`: `fun args => ((), rest :: args)`.
@@ -198,7 +198,7 @@ pub fn long_option_or_space_lam_0(opt: &Obj, pos: &Obj, handle: Obj, _u: Obj) ->
     } else {
         ""
     };
-    Closure::cast_ref(&handle).apply1(lean_obj::LString::new(head).into_obj())
+    Closure::from_obj(handle).into_apply1(lean_obj::LString::new(head).into_obj())
 }
 
 /// `consArg (opt.drop n).copy; handle (opt.get ⟨1⟩)` (with `trim`, the rest's leading whitespace
@@ -214,7 +214,7 @@ fn short_with(
     let s = opt.as_str();
     let mut rest = &s[after_chars(s, n)..];
     if trim {
-        rest = rest.trim_start_matches([' ', '\t', '\r', '\n']);
+        rest = slean_base::chars::trim_ascii_start(rest);
     }
     let rest = rest.to_string();
     let k = opt_handle_char_pap(opt.clone().into_obj(), handle);
@@ -259,7 +259,7 @@ pub fn short_option_with_arg(
 fn long_split(monad: &Obj, state: &Obj, handle: Obj, opt: lean_obj::LString, sep: char) -> Obj {
     let s = opt.as_str();
     match s.find(sep) {
-        None => Closure::cast_ref(&handle).apply1(opt.into_obj()),
+        None => Closure::from_obj(handle).into_apply1(opt.into_obj()),
         Some(p) => {
             let rest = s[p + sep.len_utf8()..].to_string();
             let pos = lean_obj::Nat::from_u64(p as u64).into_obj();
@@ -316,12 +316,12 @@ pub fn short_option(
     let s = opt.as_str();
     if s.chars().count() == 2 {
         let c = char_at(s, 1);
-        return Closure::cast_ref(&short_handle).apply1(Obj::boxed(c as usize));
+        return Closure::from_obj(short_handle).into_apply1(Obj::boxed(c as usize));
     }
     match char_at(s, 2) {
         '=' => short_with(monad.as_obj(), state.as_obj(), short_handle, opt, 3, false),
         ' ' => short_with(monad.as_obj(), state.as_obj(), short_handle, opt, 2, true),
-        _ => Closure::cast_ref(&long_handle).apply1(opt.into_obj()),
+        _ => Closure::from_obj(long_handle).into_apply1(opt.into_obj()),
     }
 }
 

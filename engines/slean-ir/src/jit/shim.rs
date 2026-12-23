@@ -9,6 +9,8 @@
 //! compiler and the IR it was compiled from.
 
 use crate::code::{FxMap, FxSet};
+use slean_base::part::Part;
+use slean_base::toolchain::Toolchain;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -306,7 +308,7 @@ pub fn build(
     search_path: &[PathBuf],
     cache: &Path,
     has: &dyn Fn(&str) -> bool,
-    key: &crate::jit::seal::Key,
+    key: &slean_olean::seal::Key,
 ) -> Result<Option<(PathBuf, Name)>, String> {
     let undefined = undefined_symbols(plugin)?;
     let what = plugin.display().to_string();
@@ -387,7 +389,7 @@ pub fn build_exe_shim(
     search_path: &[PathBuf],
     cache: &Path,
     has: &dyn Fn(&str) -> bool,
-    key: &crate::jit::seal::Key,
+    key: &slean_olean::seal::Key,
     link: &[String],
 ) -> Result<Option<(PathBuf, Name)>, String> {
     build_for(undefined, what, search_path, cache, has, key, Some(link))
@@ -401,7 +403,7 @@ fn build_for(
     search_path: &[PathBuf],
     cache: &Path,
     has: &dyn Fn(&str) -> bool,
-    key: &crate::jit::seal::Key,
+    key: &slean_olean::seal::Key,
     exe: Option<&[String]>,
 ) -> Result<Option<(PathBuf, Name)>, String> {
     let prefix = if exe.is_some() { EXE_SHIM } else { PLUGIN_SHIM };
@@ -412,7 +414,7 @@ fn build_for(
     // spec 003 FR14: a cached shim is used only when its seal holds; anything else in its place is
     // rebuilt over. An executable's on Windows also needs its import library.
     if lib.exists()
-        && crate::jit::seal::verify_with(key, &lib).is_ok()
+        && slean_olean::seal::verify_with(key, &lib).is_ok()
         && (exe.is_none() || !cfg!(windows) || import_library(&lib).is_file())
     {
         return Ok(Some((lib, name)));
@@ -453,7 +455,9 @@ fn file_identity(file: &Path) -> Result<String, String> {
             .ok_or_else(|| format!("{}: {e}", file.display()))
     };
     let bytes = std::fs::read(file);
-    bytes.map_or_else(held, |b| Ok(blake3::hash(&b).to_hex().to_string()))
+    bytes.map_or_else(held, |b| {
+        Ok(slean_base::hash::hex(&slean_base::hash::digest(&b)))
+    })
 }
 
 /// What the IR a shim is compiled from is, for its name: the identity of the pack that holds the
@@ -461,15 +465,15 @@ fn file_identity(file: &Path) -> Result<String, String> {
 /// the IR of every module `roots` import, directly or not. Without it, a shim compiled from one
 /// version of a module served the next.
 fn ir_identity(roots: &[Name], search_path: &[PathBuf]) -> Result<String, String> {
-    let of = |m: &Name, ext: &str| {
+    let of = |m: &Name, part: Part| {
         let files = search_path
             .iter()
-            .map(|d| crate::load::module_file(d, m, ext));
+            .map(|d| crate::load::module_file(d, m, part));
         files.map(|p| file_identity(&p)).find(Result::is_ok)
     };
     let ir = |m: &Name| {
-        of(m, "ir")
-            .or_else(|| of(m, "olean"))
+        of(m, Part::Ir)
+            .or_else(|| of(m, Part::Olean))
             .unwrap_or_else(|| Err(format!("{m}: no IR on {search_path:?}")))
     };
     let mut hashes = roots.iter().map(&ir).collect::<Result<Vec<_>, _>>()?;
@@ -477,7 +481,7 @@ fn ir_identity(roots: &[Name], search_path: &[PathBuf]) -> Result<String, String
         let env = FileEnv::open_modules(roots, search_path)?;
         for (m, _, _) in env.module_headers() {
             // (its signatures are a file of their own, read too)
-            let sig = of(m, "ir.sig").transpose()?.unwrap_or_default();
+            let sig = of(m, Part::IrSig).transpose()?.unwrap_or_default();
             hashes.push(format!("{m} {} {sig}", ir(m)?));
         }
     }
@@ -575,16 +579,13 @@ pub fn compile_objects(
     super::aot::compile_modules(env, &mods, dir, jobs).map(|(objs, _)| objs)
 }
 
-/// Where the IR of a shim comes from: the `lib/lean` of the toolchain this process runs
-/// ([`crate::abi::toolchain_dir`]) alone, whose
-/// modules are files or held in its package pack (a release, spec 035 FR8), which [`FileEnv`] reads
+/// Where the IR of a shim comes from: the `lib/lean` of the toolchain whose library this process has
+/// ([`Toolchain::loaded`]) alone, whose modules are files or held in its package pack (a release, spec 035 FR8), which [`FileEnv`] reads
 /// module by module. Never `$LEAN_PATH`: Lean's binary has the functions of its own modules, not of
 /// the user's, and a library that lacks those does not load there.
 pub fn search_path() -> Vec<PathBuf> {
-    let root = crate::abi::toolchain_dir_known();
-    root.map(|r| r.join("lib").join("lean"))
-        .into_iter()
-        .collect()
+    let loaded = Toolchain::loaded();
+    loaded.iter().map(Toolchain::lib_dir).collect()
 }
 
 /// What `make` finds or makes where shims are kept: in slean-base's cache `plugin-shims`, sealed under this user's
@@ -592,9 +593,9 @@ pub fn search_path() -> Vec<PathBuf> {
 /// user's own among the temporary files, under a key that is kept there. Stock Lean needs no home to load a
 /// plugin or to link a program.
 pub fn in_cache<T>(
-    make: impl Fn(&Path, &crate::jit::seal::Key) -> Result<T, String>,
+    make: impl Fn(&Path, &slean_olean::seal::Key) -> Result<T, String>,
 ) -> Result<T, String> {
-    let why = match (cache_dir(), crate::jit::seal::key()) {
+    let why = match (cache_dir(), slean_olean::seal::key()) {
         (Some(dir), Ok(key)) => match make(&dir, &key) {
             Err(why) if !slean_olean::archive::writable_dir(&dir) => why,
             made => return made,
@@ -643,9 +644,13 @@ pub const LEAN_SONAMES: &[&str] = &[
 
 /// The SONAME-only stub `name` in `dir` (built there unless it is already, sealed): a shared
 /// library with that SONAME, no needs and no symbols, linked from an empty object.
-pub fn soname_stub(dir: &Path, name: &str, key: &crate::jit::seal::Key) -> Result<PathBuf, String> {
+pub fn soname_stub(
+    dir: &Path,
+    name: &str,
+    key: &slean_olean::seal::Key,
+) -> Result<PathBuf, String> {
     let lib = dir.join(name);
-    if lib.exists() && crate::jit::seal::verify_with(key, &lib).is_ok() {
+    if lib.exists() && slean_olean::seal::verify_with(key, &lib).is_ok() {
         return Ok(lib);
     }
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -676,16 +681,22 @@ pub fn soname_stub(dir: &Path, name: &str, key: &crate::jit::seal::Key) -> Resul
         Ok(s) if s.success() => {}
         _ => return Err(format!("linking the SONAME stub {name} failed")),
     }
-    crate::jit::seal::seal_as_with(key, &tmp, &lib)?;
+    slean_olean::seal::seal_as_with(key, &tmp, &lib)?;
     std::fs::rename(&tmp, &lib).map_err(|e| format!("{}: {e}", lib.display()))?;
     Ok(lib)
 }
 
+/// Loads (`dlopen`, globally) the cached library `lib` if its seal holds under `key`; refuses it otherwise.
+pub fn load_sealed(key: &slean_olean::seal::Key, lib: &Path) -> Result<(), String> {
+    slean_olean::seal::verify_with(key, lib)?;
+    crate::abi::load_library(lib)
+}
+
 /// Loads the SONAME-only stub of each of Lean's shared libraries that is not loaded already.
-fn load_soname_stubs(cache: &Path, key: &crate::jit::seal::Key) -> Result<(), String> {
+fn load_soname_stubs(cache: &Path, key: &slean_olean::seal::Key) -> Result<(), String> {
     for name in LEAN_SONAMES {
         if !crate::abi::is_loaded(name) {
-            crate::jit::seal::load_with(key, &soname_stub(&cache.join("sonames"), name, key)?)?;
+            load_sealed(key, &soname_stub(&cache.join("sonames"), name, key)?)?;
         }
     }
     Ok(())
@@ -719,7 +730,7 @@ pub fn prepare(plugin: &Path) -> Result<Option<PathBuf>, String> {
                 .unwrap_or_else(|| slean_base::lru::budget("plugin-shims")),
             &[&lib, &cache.join("key")],
         );
-        crate::jit::seal::load_with(key, &lib)?;
+        load_sealed(key, &lib)?;
         Ok(Some((lib, name)))
     })?;
     let Some((lib, name)) = shim else {
@@ -853,7 +864,7 @@ mod soname_tests {
     use super::*;
 
     /// A seal key of the tests (never the user's).
-    const TEST_KEY: crate::jit::seal::Key = [0x5e; 32];
+    const TEST_KEY: slean_olean::seal::Key = [0x5e; 32];
 
     /// spec 015 FR18: asking whether a library is loaded answers for one that is not, also when
     /// its file exists, so that the `RTLD_NOLOAD` miss sets no `dlerror` (reading it crashed

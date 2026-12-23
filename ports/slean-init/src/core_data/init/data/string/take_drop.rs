@@ -44,10 +44,7 @@ pub fn string_is_prefix_of_impl(p: LString, s: LString) -> bool {
 /// tab, line feed, carriage return) at both ends removed.
 #[lean_obj::lean_export("String.Internal.trimImpl", symbol = "lean_string_trim")]
 pub fn string_trim_impl(s: LString) -> LString {
-    LString::new(
-        s.as_str()
-            .trim_matches(|c| matches!(c, ' ' | '\t' | '\n' | '\r')),
-    )
+    LString::new(slean_base::chars::trim_ascii(s.as_str()))
 }
 
 /// `String.Internal.nextWhileImpl s p i` (`lean_string_nextwhile`): the first position from `i`

@@ -5,7 +5,8 @@
 //! of those is a file whose stamp the plan keeps. Which files make its configuration, git says. A
 //! repository that is not a plain one bounds nothing.
 
-use slean_base::stamp::Stamp;
+use slean_base::env;
+use slean_base::file::{FileId, Kind};
 use std::path::{Path, PathBuf};
 
 /// The read-only git commands Lake runs as it loads a workspace (`GitRepo.hasDiff`,
@@ -38,13 +39,13 @@ pub(crate) fn allowed(argv: &[&[u8]], cwd: Option<&[u8]>, root: &Path) -> Option
     })
 }
 
-type Obs = (Vec<u8>, bool, Option<Stamp>);
+type Obs = (Vec<u8>, bool, Option<FileId>);
 
 fn obs(path: &Path, follow: bool) -> Obs {
     (
         path.as_os_str().as_encoded_bytes().to_vec(),
         follow,
-        Stamp::at(path, follow),
+        FileId::at(path, follow),
     )
 }
 
@@ -98,7 +99,8 @@ fn harmless(variable: &str) -> bool {
         || PREFIXES.iter().any(|p| variable.starts_with(p))
 }
 
-/// What git prints for `args` in `dir`, when it succeeds.
+/// What git prints for `args` in `dir`, when it succeeds. (It gets the process's variables, and those are what this
+/// module reads.)
 fn asked(dir: &Path, args: &[&str]) -> Option<Vec<u8>> {
     let o = std::process::Command::new("git")
         .args(args)
@@ -116,7 +118,7 @@ pub(crate) fn inputs(dirs: &[PathBuf]) -> Result<Vec<Obs>, String> {
     let Some(first) = dirs.first() else {
         return Ok(Vec::new());
     };
-    for (name, _) in std::env::vars_os() {
+    for (name, _) in env::all() {
         let name = name.to_string_lossy();
         if !harmless(&name) {
             return Err(format!("git queries with ${name} set"));
@@ -124,10 +126,10 @@ pub(crate) fn inputs(dirs: &[PathBuf]) -> Result<Vec<Obs>, String> {
     }
     let mut files = machine(first);
     // The git program `PATH` finds.
-    if let Some(path) = std::env::var_os("PATH") {
+    if let Some(path) = env::PATH.in_the_process() {
         for d in std::env::split_paths(&path) {
             let candidate = d.join("git");
-            let found = Stamp::at(&candidate, true).is_some_and(|s| s.kind == 1);
+            let found = FileId::at(&candidate, true).is_some_and(|s| s.kind() == Kind::File);
             files.push(candidate);
             if found {
                 break;
@@ -143,12 +145,12 @@ pub(crate) fn inputs(dirs: &[PathBuf]) -> Result<Vec<Obs>, String> {
 
 /// The home directory and the directory of git's files of the user's, as git finds them.
 fn homes() -> (Option<PathBuf>, Option<PathBuf>) {
-    let dir = |v: &str| {
-        let d = std::env::var_os(v).filter(|d| !d.is_empty());
+    let dir = |v: env::Var| {
+        let d = v.in_the_process().filter(|d| !d.is_empty());
         d.map(PathBuf::from)
     };
-    let home = dir("HOME");
-    let xdg = dir("XDG_CONFIG_HOME").or_else(|| home.as_ref().map(|h| h.join(".config")));
+    let home = dir(env::HOME);
+    let xdg = dir(env::XDG_CONFIG_HOME).or_else(|| home.as_ref().map(|h| h.join(".config")));
     (home, xdg.map(|x| x.join("git")))
 }
 
@@ -161,8 +163,8 @@ fn machine(dir: &Path) -> Vec<PathBuf> {
     out.extend(home.map(|h| h.join(".gitconfig")));
     out.extend(xdg.iter().map(|x| x.join("config")));
     out.extend(xdg.iter().map(|x| x.join("attributes")));
-    for v in ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM"] {
-        out.extend(std::env::var_os(v).map(|f| dir.join(f)));
+    for v in [env::GIT_CONFIG_GLOBAL, env::GIT_CONFIG_SYSTEM] {
+        out.extend(v.in_the_process().map(|f| dir.join(f)));
     }
     let line = |args: &[&str]| {
         let text = asked(dir, args)?;

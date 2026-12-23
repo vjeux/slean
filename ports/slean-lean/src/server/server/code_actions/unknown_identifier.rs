@@ -866,7 +866,7 @@ pub fn handle_unknown_identifier_code_action(
             }
             let insertion = Insertion::from_obj(
                 Closure::from_obj(query.determine_insertion().clone())
-                    .apply(vec![decl.clone().into_obj()]),
+                    .into_apply(vec![decl.clone().into_obj()]),
             );
             if !in_env {
                 let import = text_edit(
@@ -946,7 +946,7 @@ pub fn handle_resolve_import_all_unknown_identifiers_code_action_q(
             continue;
         }
         let insertion = Insertion::from_obj(
-            Closure::from_obj(q.determine_insertion().clone()).apply(vec![decl.into_obj()]),
+            Closure::from_obj(q.determine_insertion().clone()).into_apply(vec![decl.into_obj()]),
         );
         if !imports.contains(&module) {
             edits.push(text_edit(

@@ -24,12 +24,6 @@ use lean_types::prelude::*;
 type Res<T> = Result<T, Exception>;
 
 lean_obj::import! {
-    fn nat_big_div(a: &Nat, b: &Nat) -> Nat = "lean_nat_big_div";
-    fn nat_big_mod(a: &Nat, b: &Nat) -> Nat = "lean_nat_big_mod";
-    fn nat_big_land(a: &Nat, b: &Nat) -> Nat = "lean_nat_big_land";
-    fn nat_big_lor(a: &Nat, b: &Nat) -> Nat = "lean_nat_big_lor";
-    fn nat_big_xor(a: &Nat, b: &Nat) -> Nat = "lean_nat_big_xor";
-    fn nat_big_shiftr(a: &Nat, b: &Nat) -> Nat = "lean_nat_big_shiftr";
     /// `PersistentEnvExtension.getState` (its type arguments erased).
     fn persistent_get_state(inst: Obj, ext: &Obj, env: lean_types::lean::environment::LeanEnvironment, async_mode: &Obj, async_decl: Obj) -> Obj =
         "l_Lean_PersistentEnvExtension_getState___redArg";
@@ -73,64 +67,6 @@ pub(crate) fn get_folders(m: &mut lean_types::monad::CoreM<'_>) -> Res<Obj> {
 
 // ---------------------------------------------------------------------------------------------
 // Nat arithmetic with Lean's semantics
-
-fn small2(a: &Nat, b: &Nat) -> Option<(u64, u64)> {
-    Some((a.to_u64()?, b.to_u64()?))
-}
-
-fn nat_div(a: &Nat, b: &Nat) -> Nat {
-    match small2(a, b) {
-        Some((x, y)) => Nat::from_u64(if y == 0 { 0 } else { x / y }),
-        None => nat_big_div(a, b),
-    }
-}
-
-fn nat_mod(a: &Nat, b: &Nat) -> Nat {
-    match small2(a, b) {
-        Some((x, y)) => Nat::from_u64(if y == 0 { x } else { x % y }),
-        None => nat_big_mod(a, b),
-    }
-}
-
-fn nat_land(a: &Nat, b: &Nat) -> Nat {
-    match small2(a, b) {
-        Some((x, y)) => Nat::from_u64(x & y),
-        None => nat_big_land(a, b),
-    }
-}
-
-fn nat_lor(a: &Nat, b: &Nat) -> Nat {
-    match small2(a, b) {
-        Some((x, y)) => Nat::from_u64(x | y),
-        None => nat_big_lor(a, b),
-    }
-}
-
-fn nat_xor(a: &Nat, b: &Nat) -> Nat {
-    match small2(a, b) {
-        Some((x, y)) => Nat::from_u64(x ^ y),
-        None => nat_big_xor(a, b),
-    }
-}
-
-fn nat_shiftr(a: &Nat, b: &Nat) -> Nat {
-    match small2(a, b) {
-        Some((x, y)) => Nat::from_u64(if y >= 64 { 0 } else { x >> y }),
-        None => nat_big_shiftr(a, b),
-    }
-}
-
-fn nat_shiftl(a: &Nat, b: &Nat) -> Nat {
-    slean_rt::nat::shiftl(a, b)
-}
-
-fn nat_pow(a: &Nat, b: &Nat) -> Nat {
-    slean_rt::nat::pow(a, b)
-}
-
-fn nat_log2(a: &Nat) -> Nat {
-    slean_rt::nat::log2(a)
-}
 
 /// `Nat.nextPowerOfTwo n`: the least power of two `≥ n` (1 for 0).
 fn nat_next_power_of_two(n: &Nat) -> Nat {
@@ -452,7 +388,7 @@ fn mul_shift_usize() -> F {
 /// `x.log2` and `1 <<< e` per type, for the shift folders.
 fn ty_log2(x: &Lit) -> Lit {
     match x {
-        Lit::Nat(n) => Lit::Nat(nat_log2(n)),
+        Lit::Nat(n) => Lit::Nat(n.log2()),
         Lit::U8(v) => Lit::U8(if *v == 0 {
             0
         } else {
@@ -476,7 +412,7 @@ fn ty_log2(x: &Lit) -> Lit {
 fn ty_pow2(e: &Lit) -> Lit {
     match e {
         // `Nat.pow 2 e`.
-        Lit::Nat(n) => Lit::Nat(nat_pow(&Nat::small(2), n)),
+        Lit::Nat(n) => Lit::Nat(Nat::small(2).pow(n)),
         // `UIntN.shiftLeft 1 e`: the shift taken modulo the width.
         Lit::U8(v) => Lit::U8(1u8.wrapping_shl((*v % 8) as u32)),
         Lit::U16(v) => Lit::U16(1u16.wrapping_shl((*v % 16) as u32)),
@@ -788,7 +724,7 @@ fn run(fm: &mut FolderM<'_, '_>, f: &F, args: &[Arg]) -> Res<Option<LetValue>> {
             };
             // `natPowThreshold := 256`.
             if y < Nat::small(256) {
-                Ok(Some(LetValue::lit(LitValue::nat(nat_pow(&x, &y)))))
+                Ok(Some(LetValue::lit(LitValue::nat(x.pow(&y)))))
             } else {
                 Ok(None)
             }
@@ -1013,16 +949,7 @@ macro_rules! uint_ops {
             }
             /// `UIntN.ofNat n` (modulo `2^N`).
             pub fn of_nat(n: &lean_obj::Nat) -> $t {
-                match n.to_u64() {
-                    Some(v) => v as $t,
-                    None => {
-                        let m = super::nat_mod(
-                            n,
-                            &super::nat_pow(&lean_obj::Nat::small(2), &lean_obj::Nat::small($bits)),
-                        );
-                        m.to_u64().unwrap() as $t
-                    }
-                }
+                n.low_u64() as $t
             }
         }
     };
@@ -1032,11 +959,6 @@ uint_ops!(u8ops, u8, U8, 8);
 uint_ops!(u16ops, u16, U16, 16);
 uint_ops!(u32ops, u32, U32, 32);
 uint_ops!(u64ops, u64, U64, 64);
-
-/// `Nat.toUInt64 n` (`n` modulo `2^64`); the narrower `Nat.toUIntN` are its truncations.
-pub(crate) fn nat_to_u64_wrapping(n: &lean_obj::Nat) -> u64 {
-    u64ops::of_nat(n)
-}
 
 fn nat_add(a: Lit, b: Lit) -> Lit {
     Lit::Nat(nat(a).add(&nat(b)))
@@ -1048,22 +970,22 @@ fn nat_mul(a: Lit, b: Lit) -> Lit {
     Lit::Nat(nat(a).mul(&nat(b)))
 }
 fn nat_div_l(a: Lit, b: Lit) -> Lit {
-    Lit::Nat(nat_div(&nat(a), &nat(b)))
+    Lit::Nat(nat(a).div(&nat(b)))
 }
 fn nat_shl_l(a: Lit, b: Lit) -> Lit {
-    Lit::Nat(nat_shiftl(&nat(a), &nat(b)))
+    Lit::Nat(nat(a).shiftl(&nat(b)))
 }
 fn nat_shr_l(a: Lit, b: Lit) -> Lit {
-    Lit::Nat(nat_shiftr(&nat(a), &nat(b)))
+    Lit::Nat(nat(a).shiftr(&nat(b)))
 }
 fn nat_land_l(a: Lit, b: Lit) -> Lit {
-    Lit::Nat(nat_land(&nat(a), &nat(b)))
+    Lit::Nat(nat(a).land(&nat(b)))
 }
 fn nat_lor_l(a: Lit, b: Lit) -> Lit {
-    Lit::Nat(nat_lor(&nat(a), &nat(b)))
+    Lit::Nat(nat(a).lor(&nat(b)))
 }
 fn nat_xor_l(a: Lit, b: Lit) -> Lit {
-    Lit::Nat(nat_xor(&nat(a), &nat(b)))
+    Lit::Nat(nat(a).lxor(&nat(b)))
 }
 fn nat_dec_eq(a: &Lit, b: &Lit) -> bool {
     a == b
@@ -1313,7 +1235,7 @@ fn run_lean_folder(
     use lean_obj::Value as _;
     let aux = lean_obj::monad::LeanRef::<LArray<CodeDecl>>::alloc(LArray::new());
     let r = lean_obj::closure::Closure::from_obj(folder.clone())
-        .call(m, vec![args.clone().into_obj(), aux.as_obj().clone()])
+        .into_call(m, vec![args.clone().into_obj(), aux.as_obj().clone()])
         .map_err(Exception::from_obj)?;
     let res = lean_types::Option::<LetValue>::from_obj(r).get().cloned();
     Ok((res, aux.get().iter().cloned().collect()))
@@ -1434,7 +1356,7 @@ pub mod uint_lam_entries {
         match find_let_value(m, &fvar_id)? {
             Some(v) => match v.view() {
                 LetValueView::Lit { value } => {
-                    Ok(Closure::from_obj(match_lit).apply(vec![value.clone().into_obj()]))
+                    Ok(Closure::from_obj(match_lit).into_apply(vec![value.clone().into_obj()]))
                 }
                 _ => Ok(lean_types::Option::<Obj>::none().into_obj()),
             },
@@ -1453,7 +1375,7 @@ pub mod uint_lam_entries {
         lit_value_ctor: Obj,
         x: Obj,
     ) -> Res<Obj> {
-        let v = LitValue::from_obj(Closure::from_obj(lit_value_ctor).apply(vec![x]));
+        let v = LitValue::from_obj(Closure::from_obj(lit_value_ctor).into_apply(vec![x]));
         Ok(LetValue::lit(v).into_obj())
     }
 }
@@ -1785,7 +1707,7 @@ pub fn folder_mk_unary(
     let Some(a) = get_lit_d(fm, &inst_a, &f)? else {
         return fnone();
     };
-    let res = Closure::from_obj(folder).apply1(a);
+    let res = Closure::from_obj(folder).into_apply1(a);
     fsome(mk_lit_d(fm, &inst_b, res)?)
 }
 
@@ -1808,7 +1730,7 @@ pub fn folder_mk_binary(
     let Some(a2) = get_lit_d(fm, &inst_b, &f2)? else {
         return fnone();
     };
-    let res = Closure::from_obj(folder).apply2(a1, a2);
+    let res = Closure::from_obj(folder).into_apply2(a1, a2);
     fsome(mk_lit_d(fm, &inst_c, res)?)
 }
 
@@ -1830,7 +1752,7 @@ pub fn folder_mk_binary_decision_procedure(
     let Some(a2) = get_lit_d(fm, &inst_b, &f2)? else {
         return fnone();
     };
-    let result = decide(Closure::from_obj(folder).apply2(a1, a2));
+    let result = decide(Closure::from_obj(folder).into_apply2(a1, a2));
     decision_value(fm, result)
 }
 
@@ -1851,8 +1773,9 @@ pub fn folder_mk_binary_usize_decision_procedure(
     let Some(a2) = get_usize_lit(fm.inner_mut(), &v2)? else {
         return fnone();
     };
-    let r64 = decide(Closure::from_obj(f64).apply2(boxed_u64(a1), boxed_u64(a2)));
-    let r32 = decide(Closure::from_obj(f32).apply2(boxed_u32(a1 as u32), boxed_u32(a2 as u32)));
+    let r64 = decide(Closure::from_obj(f64).into_apply2(boxed_u64(a1), boxed_u64(a2)));
+    let r32 =
+        decide(Closure::from_obj(f32).into_apply2(boxed_u32(a1 as u32), boxed_u32(a2 as u32)));
     if r64 != r32 {
         return fnone();
     }
@@ -1876,8 +1799,9 @@ pub fn folder_mk_binary_usize(
     let Some(a2) = get_usize_lit(fm.inner_mut(), &v2)? else {
         return fnone();
     };
-    let r64 = unbox_u64(Closure::from_obj(f64).apply2(boxed_u64(a1), boxed_u64(a2)));
-    let r32 = unbox_u32(Closure::from_obj(f32).apply2(boxed_u32(a1 as u32), boxed_u32(a2 as u32)));
+    let r64 = unbox_u64(Closure::from_obj(f64).into_apply2(boxed_u64(a1), boxed_u64(a2)));
+    let r32 =
+        unbox_u32(Closure::from_obj(f32).into_apply2(boxed_u32(a1 as u32), boxed_u32(a2 as u32)));
     // the 64-bit result must equal the 32-bit one widened (a 64-bit result past 32 bits does
     // not fold)
     let differ = u64::from(r32) != r64;
@@ -2097,8 +2021,8 @@ fn folder_shift(
     let Some(lit) = get_lit_d(fm, inst, &v)? else {
         return fnone();
     };
-    let exponent = Closure::from_obj(log2).apply1(lit.clone());
-    let p = Closure::from_obj(pow2).apply1(exponent.clone());
+    let exponent = Closure::from_obj(log2).into_apply1(lit.clone());
+    let p = Closure::from_obj(pow2).into_apply1(exponent.clone());
     if !beq_d(beq, &p, &lit) {
         return fnone();
     }
@@ -2368,7 +2292,7 @@ pub fn folder_of_nat(fm: &mut FolderH<'_>, f: Obj, args: &LArray<Arg>) -> FOpt {
     let Some(n) = get_nat_lit(fm.inner_mut(), &v)? else {
         return fnone();
     };
-    let lit = LitValue::from_obj(Closure::from_obj(f).apply1(n.into_obj()));
+    let lit = LitValue::from_obj(Closure::from_obj(f).into_apply1(n.into_obj()));
     fsome(LetValue::lit(lit))
 }
 

@@ -34,7 +34,7 @@ pub fn with_set_option_in(m: &mut CommandM<'_>, cmd: &Obj, stx: Syntax) -> Resul
         && kind(&arg(&stx, 0)) == name(&["Lean", "Parser", "Command", "set_option"]);
     if !set_option {
         return lean_obj::closure::Closure::from_obj(cmd.clone())
-            .call(m, vec![stx.into_obj()])
+            .into_call(m, vec![stx.into_obj()])
             .map(|_| ())
             .map_err(Exception::from_obj);
     }

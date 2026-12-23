@@ -676,8 +676,8 @@ fn term_collect_axioms(m: &mut lean_types::monad::TermM<'_>, n: Name) -> R<lean_
             .into_obj(),
         n,
     );
-    let r = lean_obj::closure::Closure::cast_ref(&act)
-        .call(m.inner_mut().inner_mut(), vec![])
+    let r = lean_obj::closure::Closure::from_obj(act)
+        .into_call(m.inner_mut().inner_mut(), vec![])
         .map_err(Exception::from_obj)?;
     Ok(lean_obj::LArray::from_obj(r))
 }
@@ -1016,7 +1016,7 @@ fn eval_pure(r: lean_obj::Obj) -> lean_obj::Obj {
     lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CommandFamily>(
         vec![r],
         0,
-        |_m, caps, _args| Ok(caps[0].clone()),
+        |_m, caps, _args| Ok(caps[0].take()),
     )
     .into_obj()
 }
@@ -1312,8 +1312,8 @@ fn eval_term_action(
         ],
         0,
         |m, caps, _args| {
-            let term = <Syntax as lean_obj::Value>::from_obj(caps[0].clone());
-            let expected = lean_obj::Value::from_obj(caps[1].clone());
+            let term = <Syntax as lean_obj::Value>::from_obj(caps[0].take());
+            let expected = lean_obj::Value::from_obj(caps[1].take());
             let bang = caps[2].unbox() == Some(1);
             term_with_save_info_context(m, |m| eval_term_body(m, term, expected, bang))
                 .map_err(|e| e.into_obj())
@@ -1427,8 +1427,8 @@ fn eval_try(
                 ],
                 1,
                 |m, caps, _args| {
-                    let term = <Syntax as lean_obj::Value>::from_obj(caps[0].clone());
-                    let expected = lean_obj::Value::from_obj(caps[1].clone());
+                    let term = <Syntax as lean_obj::Value>::from_obj(caps[0].take());
+                    let expected = lean_obj::Value::from_obj(caps[1].take());
                     eval_term_action(m, term, expected, caps[2].unbox() == Some(1))
                         .map_err(|e| e.into_obj())
                 },

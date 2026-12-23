@@ -183,7 +183,7 @@ pub mod exports {
         crate::tactic::init_ports();
         let k = lean_obj::closure::Closure::from_obj(k);
         super::with_exposed_names(m, |m| {
-            k.call(m, vec![])
+            k.into_call(m, vec![])
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }

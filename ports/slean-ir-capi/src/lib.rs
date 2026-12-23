@@ -2210,7 +2210,7 @@ mod seen_versions_tests {
                 let ir = [olean.with_extension("ir.sig"), olean.with_extension("ir")];
                 let ir = Image::open_chain(&ir).expect("its IR");
                 let p = slean_pack::adapter::module_pack(m, &img, Some(&ir), Vec::new());
-                slean_pack::raw::Pack::open(Arc::new(p.expect("its pack"))).expect("a pack")
+                slean_pack::raw::Pack::of_bytes(p.expect("its pack")).expect("a pack")
             })
             .collect();
         let raw = slean_pack::merge::package(&packs.iter().collect::<Vec<_>>()).expect("one pack");

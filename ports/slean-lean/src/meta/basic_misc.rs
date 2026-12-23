@@ -17,10 +17,7 @@ use lean_types::lean::meta::basic::{ConfigWithKeyApi as _, ContextApi as _, Stat
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use slean_rt::containers::TreeSetExt as _;
-
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
-}
+use slean_rt::containers::name::fvar_cmp;
 
 /// `getZetaDeltaFVarIds`.
 pub fn get_zeta_delta_fvar_ids(m: &MetaM<'_>) -> TreeSet<FVarId> {
@@ -558,11 +555,11 @@ pub fn pp_context_run_meta_m(
         vec![ctx.into_obj(), st.into_obj(), x],
         0,
         |core, caps, _| {
+            let x = lean_obj::closure::Closure::from_obj(caps[2].take());
+            let st = lean_types::lean::meta::basic::State::from_obj(caps[1].take());
             let ctx = lean_types::lean::meta::basic::Context::cast_ref(&caps[0]);
-            let st = lean_types::lean::meta::basic::State::cast_ref(&caps[1]).clone();
-            let (r, _) = lean_obj::monad::Layer::run(ctx, st, core.reborrow(), |m| {
-                lean_obj::closure::Closure::cast_ref(&caps[2]).call(m, vec![])
-            });
+            let (r, _) =
+                lean_obj::monad::Layer::run(ctx, st, core.reborrow(), |m| x.into_call(m, vec![]));
             r
         },
     );
@@ -732,7 +729,7 @@ pub fn map_forall_telescope_core(
             vec![app.into_obj()]
         };
         let r = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(f)
-            .call(m, args)
+            .into_call(m, args)
             .map_err(lean_types::lean::exception::Exception::from_obj)?;
         crate::meta::imports::mk_lambda_fvars(
             m,
@@ -785,9 +782,9 @@ pub mod exports {
             ]);
             a
         };
-        let r = lean_obj::closure::Closure::from_obj(x).apply(args(None));
+        let r = lean_obj::closure::Closure::from_obj(x).into_apply(args(None));
         match lean_obj::closure::decode_est_out(r) {
-            Ok(a) => lean_obj::closure::Closure::from_obj(f).apply(args(Some(a))),
+            Ok(a) => lean_obj::closure::Closure::from_obj(f).into_apply(args(Some(a))),
             Err(e) => lean_obj::closure::est_out(Err(e)),
         }
     }
@@ -931,7 +928,7 @@ pub mod exports {
             |core, caps, _| {
                 meta_m_run(
                     core,
-                    caps[0].clone(),
+                    caps[0].take(),
                     lean_types::lean::meta::basic::Context::cast_ref(&caps[1]).clone(),
                     lean_types::lean::meta::basic::State::cast_ref(&caps[2]).clone(),
                 )

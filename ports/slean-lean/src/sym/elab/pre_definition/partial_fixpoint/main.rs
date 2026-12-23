@@ -254,7 +254,7 @@ pub fn un_replace_rec_apps(
             },
         )?;
         lean_obj::closure::Closure::from_obj(k)
-            .call(m, vec![e.into_obj()])
+            .into_call(m, vec![e.into_obj()])
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }

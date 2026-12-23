@@ -11,13 +11,12 @@
 //! recursors and `elab_as_elim` methods, private or deprecated targets, and every error (its
 //! message comes from the full elaborator).
 
+use crate::R;
 use crate::elab::{
-    ElabErrInfo, ElabNames, ElabState, ElabTerm, app_head, cleanup_annotations, elab_const_head,
-    is_param_annotation, mk_inst_mvar,
+    ElabErrInfo, ElabState, ElabTerm, app_head, elab_const_head, is_param_annotation, mk_inst_mvar,
 };
 use crate::elab_app::{App, Arg, NamedArg, elab_app_args};
 use crate::{ArenaCtx, Checker, MVarKind, Transparency, decline, infer, inst};
-use slean_kernel::R;
 use slean_term::{BinderInfo, ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
 /// One access of a dot-notation chain (`LVal`).
@@ -145,7 +144,7 @@ pub(crate) fn elab_lvals<C: ArenaCtx>(
             LValTarget::Method { name, base } => {
                 let c = elab_const_head(chk, name, levels)?;
                 es.record(info_idx, c, None);
-                match add_lval_arg(chk, &es.names(), base, c, rest.len())? {
+                match add_lval_arg(chk, base, c, rest.len())? {
                     LValArg::Positional(i) => args.insert(i, Arg::Expr(e)),
                     LValArg::Named(name) => named_args.push(NamedArg {
                         name,
@@ -231,7 +230,7 @@ fn consume_implicits<C: ArenaCtx>(
     cur_ref: u32,
 ) -> R<(ExprId, ExprId)> {
     loop {
-        ty = chk.whnf_core(ty, false, false)?;
+        ty = chk.whnf_core(ty)?;
         let ExprView::Pi(_, d, b, bi) = chk.st.expr_view(ty) else {
             return Ok((e, ty));
         };
@@ -320,14 +319,13 @@ enum LValArg {
 /// generator is never restored).
 fn add_lval_arg<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
-    names: &ElabNames,
     base: NameId,
     f: ExprId,
     num_args: usize,
 ) -> R<LValArg> {
     let cp = chk.ctx.mctx().checkpoint();
     let created = chk.ctx.mctx().created_mark();
-    let r = add_lval_arg_go(chk, names, base, f, num_args);
+    let r = add_lval_arg_go(chk, base, f, num_args);
     chk.ctx.mctx_mut().rollback(cp);
     chk.ctx.mctx_mut().forget_created(created);
     r
@@ -335,7 +333,6 @@ fn add_lval_arg<C: ArenaCtx>(
 
 fn add_lval_arg_go<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
-    names: &ElabNames,
     base: NameId,
     f: ExprId,
     num_args: usize,
@@ -361,7 +358,7 @@ fn add_lval_arg_go<C: ArenaCtx>(
             t = chk.instantiate_body(b, x);
         }
         for (n, d, bi) in binders {
-            if type_matches_base_name(chk, names, d, base)? {
+            if type_matches_base_name(chk, d, base)? {
                 if arg_idx <= num_args && bi == BinderInfo::Default {
                     return Ok(LValArg::Positional(arg_idx));
                 }
@@ -387,7 +384,6 @@ fn add_lval_arg_go<C: ArenaCtx>(
 /// `typeMatchesBaseName` at reducible-and-instances transparency.
 fn type_matches_base_name<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
-    names: &ElabNames,
     ty: ExprId,
     base: NameId,
 ) -> R<bool> {
@@ -400,12 +396,12 @@ fn type_matches_base_name<C: ArenaCtx>(
         }
         let mut ty = ty;
         loop {
-            let clean = cleanup_annotations(chk, names, ty);
-            if is_app_of(chk, clean, base) {
+            let clean = chk.cleanup_annotations(ty);
+            if crate::terms::head_const(chk, clean) == Some(base) {
                 return Ok(true);
             }
-            let t = chk.whnf_core(ty, false, false)?;
-            if is_app_of(chk, t, base) {
+            let t = chk.whnf_core(ty)?;
+            if crate::terms::head_const(chk, t) == Some(base) {
                 return Ok(true);
             }
             match crate::defeq::unfold_definition(chk, t)? {
@@ -414,8 +410,4 @@ fn type_matches_base_name<C: ArenaCtx>(
             }
         }
     })
-}
-
-fn is_app_of<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, n: NameId) -> bool {
-    matches!(chk.st.expr_view(app_head(chk, e)), ExprView::Const(c, _) if c == n)
 }

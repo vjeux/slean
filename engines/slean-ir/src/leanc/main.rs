@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
-fn main() {
-    slean_ir::leanc::main()
+fn main() -> std::process::ExitCode {
+    // (fits: `Leanc.main`'s result is a `UInt8`)
+    std::process::ExitCode::from(slean_ir::leanc::main() as u8)
 }

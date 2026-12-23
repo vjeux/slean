@@ -377,7 +377,10 @@ pub fn check_olean(args: &[String], fresh: bool, verbose: bool) -> Result<u32, I
     let sp: List<FilePath> = lean_types::externs::init::system::st::r_ref_get_(&sp_ref);
     for target in &targets {
         let mut found = false;
-        let paths = slean_lean::data::util::path::find_all_with_ext(&sp, LString::new("olean"))?;
+        let paths = slean_lean::data::util::path::find_all_with_ext(
+            &sp,
+            LString::new(slean_base::part::Part::Olean.ext()),
+        )?;
         for p in paths.iter() {
             if let Some(m) =
                 slean_lean::data::util::path::search_module_name_of_file_name(p.clone(), &sp)?

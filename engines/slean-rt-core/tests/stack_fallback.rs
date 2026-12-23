@@ -74,3 +74,59 @@ fn threads_fall_back_to_smaller_stacks_under_an_address_space_limit() {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+/// spec 010 FR21: a worker that got a smaller stack, as there was no room for a whole one, runs the task it was started
+/// for and ends once there is room: the tasks after that run on whole ones. The limit is set in a child process
+/// (this test, run again), and lifted there.
+#[cfg(feature = "abi")]
+#[test]
+fn a_worker_keeps_a_small_stack_only_while_there_is_no_room() {
+    use slean_rt_core::lean::{
+        lean_box, lean_dec, lean_io_as_task, lean_obj_arg, lean_obj_res, lean_task_get, lean_unbox,
+    };
+    if std::env::var_os("SLEAN_STACK_CHILD").is_none() {
+        let test = "a_worker_keeps_a_small_stack_only_while_there_is_no_room";
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", test])
+            .env("SLEAN_STACK_CHILD", "1")
+            .env("MALLOC_ARENA_MAX", "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{said}");
+        return;
+    }
+    /// The size of the stack that the task runs on, in MiB.
+    unsafe extern "C-unwind" fn stack(_: lean_obj_arg) -> lean_obj_res {
+        lean_box(slean_os::stack().expect("the system says").1 >> 20)
+    }
+    let run = || {
+        // SAFETY: a closure of one argument that ignores it; the task's value is a scalar.
+        unsafe {
+            let c = slean_rt_core::lean::lean_alloc_closure(stack as *mut _, 1, 0);
+            let t = lean_io_as_task(c, lean_box(0));
+            let size = lean_unbox(lean_task_get(t));
+            lean_dec(t);
+            size
+        }
+    };
+    let limit = |soft: libc::rlim_t| {
+        let hard = libc::RLIM_INFINITY;
+        let lim = libc::rlimit {
+            rlim_cur: soft,
+            rlim_max: hard,
+        };
+        // SAFETY: a valid limit for this process.
+        assert_eq!(unsafe { libc::setrlimit(libc::RLIMIT_AS, &lim) }, 0);
+    };
+    limit(mapped() + (1 << 29));
+    slean_rt_core::task::lean_init_task_manager_using(1);
+    let small = run();
+    assert!((8..1024).contains(&small), "{small}");
+    assert_eq!(run(), small, "no room still");
+    limit(libc::RLIM_INFINITY);
+    // (it finds the room after the task that it runs by then)
+    assert_eq!(run(), small);
+    let whole = slean_rt_core::init::thread_stack_size() >> 20;
+    assert_eq!([run(), run()], [whole, whole]);
+}

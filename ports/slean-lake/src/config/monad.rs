@@ -24,7 +24,7 @@ fn field(o: &Obj, i: usize) -> Obj {
 /// `f <$> x` in the monad of the `Functor` instance (its `map`, field 0).
 fn fmap(functor: &Functor<Obj>, f: Obj, x: Obj) -> Obj {
     let map = field(functor.as_obj(), 0);
-    Closure::cast_ref(&map).apply(vec![Obj::boxed(0), Obj::boxed(0), f, x])
+    Closure::from_obj(map).into_apply(vec![Obj::boxed(0), Obj::boxed(0), f, x])
 }
 
 /// The workspace's root package (`packages[0]`).
@@ -110,7 +110,7 @@ lean_obj::import! {
 /// `Lake.LakeEnvT.run env self`: `ReaderT.run self env`.
 #[lean_obj::lean_export("Lake.LakeEnvT.run", erased = [0, 1], red_arg(x2, x3))]
 pub fn lake_env_t_run(env: Obj, x: Obj) -> Obj {
-    Closure::cast_ref(&x).apply(vec![env])
+    Closure::from_obj(x).into_apply(vec![env])
 }
 
 /// `Lake.mkLakeContext ws`: the context is its workspace.
@@ -122,7 +122,7 @@ pub fn mk_lake_context(ws: &Obj) -> Obj {
 /// `Lake.Workspace.runLakeT ws x`: `x.run (mkLakeContext ws)`.
 #[lean_obj::lean_export("Lake.Workspace.runLakeT", erased = [0, 1], red_arg(x2, x3))]
 pub fn workspace_run_lake_t(ws: Obj, x: Obj) -> Obj {
-    Closure::cast_ref(&x).apply(vec![ws])
+    Closure::from_obj(x).into_apply(vec![ws])
 }
 
 /// `Lake.Context.workspace self`: `self.opaqueWs.get` (the context is its workspace).
@@ -457,7 +457,7 @@ pub fn get_artifact_q(
 #[lean_obj::lean_export("Lake.getArtifact?._redArg._lam_1")]
 pub fn get_artifact_q_lam_1(descr: Obj, lift: Obj, cache: Obj) -> Obj {
     let act = cache_get_artifact_pap(cache, descr).into_obj();
-    Closure::cast_ref(&lift).apply(vec![Obj::boxed(0), act])
+    Closure::from_obj(lift).into_apply(vec![Obj::boxed(0), act])
 }
 
 /// `Lake.Package.restoreAllArtifacts self`: the package's `restoreAllArtifacts?`, else the

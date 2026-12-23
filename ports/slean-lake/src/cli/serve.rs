@@ -198,17 +198,18 @@ lean_obj::import! {
 /// `setupServerModule leanFile.toString path header?`, a `FetchM` action: a function of the fetch
 /// function, the package, the build stack, the store, the context, the log and the world.
 fn setup_server_module_action(file: Obj, path: Obj, header: Obj) -> Closure {
-    Closure::from_fn_with(vec![file, path, header], 7, |c, a| {
+    Closure::from_fn_with(vec![file, path, header], 7, |c, mut a| {
+        let (fetch, log) = (a[0].take(), a[5].take());
         setup_server_module_c(
-            c[0].clone(),
-            c[1].clone(),
-            c[2].clone(),
-            a[0].clone(),
+            c[0].take(),
+            c[1].take(),
+            c[2].take(),
+            fetch,
             &a[1],
             &a[2],
             &a[3],
             &a[4],
-            a[5].clone(),
+            log,
         )
     })
 }
@@ -278,7 +279,7 @@ pub fn setup_file_entry(
     let out = crate::util::log::out_stream_get(log_cfg.field(0));
     let use_ansi = crate::util::log::ansi_mode_is_enabled(out.clone(), ansi_mode);
     let logger = Closure::from_fn_with(vec![out.into_obj()], 2, move |c, args| {
-        let out = lean_types::init::system::io::Stream::from_obj(c[0].clone());
+        let out = lean_types::init::system::io::Stream::from_obj(c[0].take());
         crate::util::log::log_to_stream(&args[0], out, out_lv, use_ansi);
         est_out(Ok(Obj::boxed(0)))
     });

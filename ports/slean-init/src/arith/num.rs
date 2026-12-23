@@ -19,20 +19,10 @@ pub(crate) fn two_pow(w: &Nat) -> Nat {
     nat(1).shiftl(w)
 }
 
-/// The number of bits of `x`: one more than the index of its highest set bit, 0 for 0.
-pub(crate) fn bit_len(x: &Nat) -> u64 {
-    if let Some(v) = x.to_u64() {
-        return 64 - u64::from(v.leading_zeros());
-    }
-    let limbs = x.limbs().expect("a number above u64::MAX is big");
-    let top = limbs.last().copied().expect("a big number has limbs");
-    (limbs.len() as u64 - 1) * 64 + (64 - u64::from(top.leading_zeros()))
-}
-
 /// Whether `x < 2 ^ w`, without building `2 ^ w`.
 pub(crate) fn lt_two_pow(x: &Nat, w: &Nat) -> bool {
     match w.to_u64() {
-        Some(w) => bit_len(x) <= w,
+        Some(w) => x.bits() <= w,
         // A width beyond u64 bits bounds every number this process can hold.
         None => true,
     }
@@ -50,11 +40,7 @@ pub(crate) fn mod_two_pow(x: &Nat, w: &Nat) -> Nat {
 
 /// `Nat.testBit m n`: `1 &&& (m >>> n) != 0`.
 pub(crate) fn test_bit(m: &Nat, n: &Nat) -> bool {
-    match n.to_u64() {
-        Some(n) if n < bit_len(m) => !nat(1).land(&m.shiftr(&nat(n))).is_zero(),
-        // At or beyond the bit length every bit is 0.
-        _ => false,
-    }
+    m.bit(n.saturating_usize())
 }
 
 /// The sign of `i`.

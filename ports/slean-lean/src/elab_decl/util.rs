@@ -132,7 +132,7 @@ pub(crate) fn get_id(stx: &Syntax) -> Name {
 /// `stx.isToken tk`: an atom whose text, trimmed, is `tk`.
 pub(crate) fn is_token(stx: &Syntax, tk: &str) -> bool {
     match stx.view() {
-        SyntaxView::Atom { val, .. } => val.as_str().trim() == tk,
+        SyntaxView::Atom { val, .. } => slean_base::chars::trim_ascii(val.as_str()) == tk,
         _ => false,
     }
 }

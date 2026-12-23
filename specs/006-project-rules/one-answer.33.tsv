@@ -1,0 +1,9 @@
+# spec 006 FR18: what this branch, for Lean 4.33.1, has beyond one-answer.tsv, which is main's: the rules of its own
+# version. A number only falls: `cargo xtask one-answer --lower` takes out what is gone.
+module-files	ports/slean-lake/src/build/consts/facets_module.rs	2
+lake-record	ports/slean-lake/src/build/module_misc.rs	1
+environment	ports/slean-lake/src/build/actions.rs	1
+name-of-text	ports/slean-lean/src/env/ext_names.rs	1
+name-of-text	ports/slean-lean/src/parser/safe/doc.rs	1
+name-of-text	ports/slean-lean/src/parser/safe/doc_formatter.rs	1
+name-of-text	ports/slean-lean/src/parser/safe/doc_grammar.rs	1

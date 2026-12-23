@@ -40,6 +40,14 @@ name = "Utils"
 roots = ["UtilsDefines", "FailsUtils"]
 precompileModules = true
 
+# The attributes are written by a macro of another library, so no source of this one shows them.
+[[lean_lib]]
+name = "ByMacro"
+precompileModules = true
+
+[[lean_lib]]
+name = "Macros"
+
 # In memory beside them.
 [[lean_lib]]
 name = "Plain"
@@ -47,7 +55,7 @@ precompileModules = true
 
 [[lean_lib]]
 name = "Checks"
-roots = ["OfSame", "OfApart", "OfAcross", "OfAll"]
+roots = ["OfSame", "OfApart", "OfAcross", "OfMacro", "OfAll"]
 
 [[lean_lib]]
 name = "Fails"

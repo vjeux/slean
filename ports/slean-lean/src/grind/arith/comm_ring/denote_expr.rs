@@ -39,7 +39,7 @@ pub fn denote_num<'a, A: RingOps<'a>>(d: &mut A, k: &Int) -> Res<Expr> {
     let u = ring.u();
     let ty = ring.r#type();
     let n = crate::data::vocab::expr::mk_raw_nat_lit(k.nat_abs());
-    let of_nat_inst = match crate::meta::meta_tactic::calls::synth_instance_q(
+    let of_nat_inst = match crate::tactic::calls::synth_instance_q(
         d.meta(),
         app(cl(OF_NAT.get(), &[u]), &[ty, &n]),
     )? {

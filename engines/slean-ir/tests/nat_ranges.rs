@@ -1,6 +1,7 @@
 //! spec 047: natural numbers the code itself bounds, compiled just in time without the tests a
 //! number of unknown size needs.
 
+use slean_base::toolchain::Toolchain;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Once};
@@ -83,8 +84,10 @@ extern "C" fn counting_big_add(a: Obj, b: Obj) -> Obj {
 fn setup() {
     static INIT: Once = Once::new();
     INIT.call_once(|| {
-        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
-            .expect("load libleanshared");
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("load libleanshared");
         // SAFETY: the runtime is loaded; initialized once.
         unsafe { abi::lean_initialize_runtime_module() };
         let real = abi::lookup_symbol("lean_nat_big_add");

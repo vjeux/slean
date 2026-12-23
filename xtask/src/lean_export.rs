@@ -459,28 +459,6 @@ fn derives_lake_config(attrs: &[syn::Attribute]) -> bool {
         })
 }
 
-/// Whether a macro of items compiles its body on the default Lean version: a version gate
-/// (`slean_version::if_ge_4_35!`, `if_lt_4_37!`, `if_4_36!`) that includes it, or any other
-/// macro (`lean_items!`); `if_else_ge_*` (two branches) is not read.
-fn on_default_version(path: &syn::Path) -> bool {
-    let Some(name) = path.segments.last().map(|s| s.ident.to_string()) else {
-        return true;
-    };
-    let default: usize = 36;
-    let n = |p: &str| name.strip_prefix(p).and_then(|n| n.parse::<usize>().ok());
-    if name.starts_with("if_else_") {
-        false
-    } else if let Some(v) = n("if_ge_4_") {
-        default >= v
-    } else if let Some(v) = n("if_lt_4_") {
-        default < v
-    } else if let Some(v) = n("if_4_") {
-        default == v
-    } else {
-        true
-    }
-}
-
 fn collect_renames(items: &[syn::Item], out: &mut HashMap<String, String>) {
     fn tree(t: &syn::UseTree, out: &mut HashMap<String, String>) {
         match t {
@@ -1050,17 +1028,6 @@ fn walk(
                         .map_err(|e| format!("{}: {e}", file.display()))?;
                 } else if m.ident.is_some() {
                     // A `macro_rules!` definition (collected before the walk).
-                } else if let Some(branch) = version_branch(&m.mac) {
-                    // `if_else_ge_4_36!({ … } else { … })`: the default version's branch.
-                    if let Ok(f) = syn::parse2::<syn::File>(branch) {
-                        walk(&f.items, module, cx, out)?;
-                    }
-                } else if is_version_gate(&m.mac.path) {
-                    if on_default_version(&m.mac.path)
-                        && let Ok(f) = syn::parse2::<syn::File>(m.mac.tokens.clone())
-                    {
-                        walk(&f.items, module, cx, out)?;
-                    }
                 } else if let Some(def) = macro_named(&m.mac.path, cx) {
                     // An invocation of a crate's own macro (this file's, this crate's, or another
                     // workspace crate's exported one): the items it writes, as rustc would expand
@@ -1126,42 +1093,6 @@ fn unread_invocation(file: &Path, m: &syn::ItemMacro, why: &str) -> String {
     )
 }
 
-/// Whether a macro is one of slean-version's gates (`if_ge_4_35!`, `if_lt_4_37!`, `if_4_36!`,
-/// `if_else_ge_4_36!`).
-fn is_version_gate(path: &syn::Path) -> bool {
-    path.segments.last().is_some_and(|s| {
-        let n = s.ident.to_string();
-        ["if_ge_4_", "if_lt_4_", "if_4_", "if_else_"]
-            .iter()
-            .any(|p| n.starts_with(p))
-    })
-}
-
-/// The branch the default version compiles of `if_else_ge_4_N!({ then } else { els })` (also
-/// `if_else_lt_4_N!`, `if_else_4_N!`).
-fn version_branch(mac: &syn::Macro) -> Option<proc_macro2::TokenStream> {
-    let name = mac.path.segments.last()?.ident.to_string();
-    let rest = name.strip_prefix("if_else_")?;
-    let default: usize = 36;
-    let v = |p: &str| rest.strip_prefix(p).and_then(|n| n.parse::<usize>().ok());
-    let then = if let Some(n) = v("ge_4_") {
-        default >= n
-    } else if let Some(n) = v("lt_4_") {
-        default < n
-    } else {
-        default == v("4_")?
-    };
-    let toks: Vec<proc_macro2::TokenTree> = mac.tokens.clone().into_iter().collect();
-    match toks.as_slice() {
-        [
-            proc_macro2::TokenTree::Group(a),
-            proc_macro2::TokenTree::Ident(e),
-            proc_macro2::TokenTree::Group(b),
-        ] if e == "else" => Some(if then { a.stream() } else { b.stream() }),
-        _ => None,
-    }
-}
-
 thread_local! {
     /// Every crate's own `macro_rules!`, by crate directory, read once (`macro_named`).
     static CRATE_MACROS: std::cell::RefCell<
@@ -1173,7 +1104,7 @@ thread_local! {
 fn crate_macros(dir: &Path) -> std::rc::Rc<Macros> {
     let read = || {
         let mut out = HashMap::new();
-        for f in default_files(&dir.join("src")) {
+        for f in sources(&dir.join("src")) {
             if let Ok(text) = std::fs::read_to_string(&f)
                 && text.contains("macro_rules!")
                 && let Ok(parsed) = syn::parse_file(&text)
@@ -1227,65 +1158,17 @@ fn macro_named(path: &syn::Path, cx: &WalkCtx) -> Option<MacroDef> {
     }
 }
 
-/// The source files of a crate that only another Lean version compiles: a module declared inside a
-/// version gate that excludes the default version (`slean_version::if_ge_4_37! { pub mod v437; }`),
-/// with every file under it (`v437.rs`, `v437/`).
-fn gated_out(files: &[PathBuf]) -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    for f in files {
-        let Ok(text) = std::fs::read_to_string(f) else {
-            continue;
-        };
-        if !text.contains("if_") {
-            continue;
-        }
-        let Ok(parsed) = syn::parse_file(&text) else {
-            continue;
-        };
-        // Where this file's `mod x;` items live.
-        let dir = match f.file_name().and_then(|n| n.to_str()) {
-            Some("lib.rs" | "main.rs" | "mod.rs") => f.parent().map(Path::to_path_buf),
-            _ => Some(f.with_extension("")),
-        };
-        let Some(dir) = dir else {
-            continue;
-        };
-        for item in &parsed.items {
-            let syn::Item::Macro(m) = item else {
-                continue;
-            };
-            if on_default_version(&m.mac.path) {
-                continue;
-            }
-            let Ok(body) = syn::parse2::<syn::File>(m.mac.tokens.clone()) else {
-                continue;
-            };
-            for i in &body.items {
-                if let syn::Item::Mod(md) = i
-                    && md.content.is_none()
-                {
-                    out.push(dir.join(format!("{}.rs", md.ident)));
-                    out.push(dir.join(md.ident.to_string()));
-                }
-            }
-        }
-    }
-    out
-}
-
-/// A crate's source files the default Lean version compiles, sorted.
-fn default_files(src: &Path) -> Vec<PathBuf> {
+/// A crate's source files, sorted.
+fn sources(src: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     rs_files(src, &mut files);
-    let gated = gated_out(&files);
-    files.retain(|f| !gated.iter().any(|g| f == g || f.starts_with(g)));
     files
 }
 
 /// Every function of crate `dir` (with its `#[lean_export]`, if any) and its port table.
 pub(crate) fn scan(dir: &Path) -> Result<CrateSource, String> {
     let src = dir.join("src");
-    let files = default_files(&src);
+    let files = sources(&src);
     let path_mods = path_attr_modules(&src, &files);
     let mut out = CrateSource::default();
     for f in files {
@@ -2350,9 +2233,8 @@ fn import_sites_of(
 
 /// Every `import!` item of `items`, wherever it sits: at an item, a statement or an expression
 /// position, in a function body's nested blocks and closures, in an `impl`'s or a trait's
-/// functions, in inline modules, and in an item macro the default version compiles (`if_ge_4_35! {
-/// … }`). An import nested in a block was missed once (v4.37's `simpArith` pap in a bare block left
-/// by a version macro, with v4.36's arity).
+/// functions, in inline modules, and in an item macro (`lean_items! { … }`). An import nested in a
+/// block was missed once (v4.37's `simpArith` pap in a bare block, with v4.36's arity).
 fn walk_imports(
     items: &[syn::Item],
     file: &Path,
@@ -2368,11 +2250,8 @@ fn walk_imports(
         fn visit_macro(&mut self, m: &'ast syn::Macro) {
             if is_import_macro(&m.path) {
                 import_sites_of(m.tokens.clone(), self.file, self.out, self.errors);
-            } else if on_default_version(&m.path)
-                && let Ok(f) = syn::parse2::<syn::File>(m.tokens.clone())
-            {
-                // A macro of items (`if_ge_4_35! { … }`, `lean_items! { … }`), when the default
-                // version compiles it.
+            } else if let Ok(f) = syn::parse2::<syn::File>(m.tokens.clone()) {
+                // A macro of items (`lean_items! { … }`).
                 syn::visit::visit_file(self, &f);
             }
         }
@@ -2394,7 +2273,7 @@ fn import_sites(root: &Path) -> Result<(Vec<ImportSite>, Vec<String>), String> {
         .collect();
     crates.sort();
     for c in crates {
-        for f in default_files(&c.join("src")) {
+        for f in sources(&c.join("src")) {
             let Ok(text) = std::fs::read_to_string(&f) else {
                 continue;
             };
@@ -3054,8 +2933,7 @@ mod tests {
                     lean_obj::import! { fn i(x: &Obj) -> Obj = "l_in_impl"; }
                 }
             }
-            if_ge_4_35! { lean_obj::import! { fn v(x: Obj) -> Obj = "l_gated"; } }
-            if_ge_4_99! { lean_obj::import! { fn w(x: Obj) -> Obj = "l_newer"; } }
+            lean_items! { lean_obj::import! { fn v(x: Obj) -> Obj = "l_in_items"; } }
         "#;
         let parsed = syn::parse_file(src).unwrap();
         let (mut sites, mut errors) = (Vec::new(), Vec::new());
@@ -3069,7 +2947,7 @@ mod tests {
                 "l_nested___boxed",
                 "l_in_closure",
                 "l_in_impl",
-                "l_gated"
+                "l_in_items"
             ]
         );
         let nested = &sites[1];

@@ -7,6 +7,7 @@
 //! by `Name.quickLt`, next to the `[init]` pairs of `Lean.regularInitAttr` and the package of
 //! `Lean.modPkgExt` (see `exportIREntries` in `src/Lean/Compiler/IR/CompilerM.lean`).
 
+use slean_base::part::Part;
 use std::path::{Path, PathBuf};
 
 use slean_olean::image::check_child;
@@ -115,10 +116,8 @@ impl View for FileObj<'_> {
         self.img.str(self.ptr).is_ok_and(|x| x == s)
     }
     fn mpz_limbs(self) -> Result<Vec<u64>> {
-        match self.img.nat(self.ptr).map_err(olean_err)? {
-            slean_olean::Nat::Small(n) => Ok(vec![n]),
-            slean_olean::Nat::Big(limbs) => Ok(limbs.to_vec()),
-        }
+        let n = self.img.nat(self.ptr).map_err(olean_err)?;
+        Ok(n.limbs().to_vec())
     }
     fn array(self) -> Result<Vec<Self>> {
         let it = self.img.array(self.ptr).map_err(olean_err)?;
@@ -179,7 +178,7 @@ pub fn decode_module(img: &Image) -> Result<ModuleIr> {
 
 /// Reads the IR of a module from its `.ir` file (and the `.ir.sig` part before it).
 pub fn read_ir_file(ir: &Path) -> Result<ModuleIr> {
-    let sig = ir.with_extension("ir.sig");
+    let sig = Part::IrSig.beside(ir);
     let img = Image::open_chain(&[sig, ir.to_path_buf()]).map_err(olean_err)?;
     decode_module(&img)
 }
@@ -190,16 +189,15 @@ pub fn read_olean(olean: &Path) -> Result<ModuleIr> {
     decode_module(&img)
 }
 
-/// The file of `module` with extension `ext` in the search-path directory `dir`: the extension added to
-/// its last component, whatever `.` that holds (spec 017 FR45).
-pub fn module_file(dir: &Path, module: &Name, ext: &str) -> PathBuf {
-    slean_base::modname::path(dir, &crate::fileenv::module_key_of(module), ext)
+/// The file `part` of `module` in the search-path directory `dir`.
+pub fn module_file(dir: &Path, module: &Name, part: Part) -> PathBuf {
+    slean_base::modname::path(dir, &crate::fileenv::module_key_of(module), part)
 }
 
-/// The file of `module` with extension `ext` under the search path `dirs`, if any.
-pub fn find_module_file(dirs: &[PathBuf], module: &Name, ext: &str) -> Option<PathBuf> {
+/// The file `part` of `module` under the search path `dirs`, if any.
+pub fn find_module_file(dirs: &[PathBuf], module: &Name, part: Part) -> Option<PathBuf> {
     dirs.iter()
-        .map(|d| module_file(d, module, ext))
+        .map(|d| module_file(d, module, part))
         .find(|p| p.is_file())
 }
 
@@ -217,7 +215,7 @@ mod module_file_tests {
         std::fs::write(d.join("A/v1.olean"), "").unwrap();
         let dirs = [d.clone()];
         let name = |c: &str| Name::from_comps(["A", c].map(|c| Comp::Str(c.into())).to_vec());
-        let find = |c: &str| super::find_module_file(&dirs, &name(c), "olean");
+        let find = |c: &str| super::find_module_file(&dirs, &name(c), super::Part::Olean);
         assert_eq!(find("v1"), Some(d.join("A/v1.olean")));
         assert_eq!(find("v1.2"), None);
         std::fs::write(d.join("A/v1.2.olean"), "").unwrap();
@@ -233,7 +231,7 @@ mod refusal_tests {
     /// the root pointing outside the file, an object's tag made unknown, the file cut short.
     #[test]
     fn a_corrupted_ir_file_does_not_decode() {
-        let lib = crate::abi::toolchain_dir()
+        let lib = slean_test_env::stock_toolchain()
             .expect("a Lean toolchain: set LEAN_SYSROOT")
             .join("lib")
             .join("lean")

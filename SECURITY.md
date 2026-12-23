@@ -35,13 +35,11 @@ Files slean loads from disk are data, never code ([spec 003](specs/003-memory-sa
   later runs (FR76): it writes one only where somebody asks for Lean's own formats (`.olean` files,
   `--incr-save` snapshots).
 - **Authenticated caches.** The record of validated files, the shared libraries that slean's own
-  compiler built and `--incr-save` snapshots are authenticated with a keyed MAC under a per-user key
-  kept outside the cache directories (mode 0600): write access to a cache directory is not enough to
-  make slean trust one of them, and a library without a valid seal is never loaded
-  ([spec 011](specs/011-env-loader/spec.md) FR11, spec 003 FR14). An unpacked copy of a `.slean` pack in
-  the cache is not: Lean's library, where the toolchain's directory can't be written, and a package from
-  the CDN are taken by the number in the copy's header, so whoever can write there can change what `lean`
-  imports.
+  compiler built, `--incr-save` snapshots and the unpacked copies of `.slean` packs (Lean's library, where the
+  toolchain's directory can't be written, and a package from the CDN) are authenticated with a keyed MAC under a
+  per-user key kept outside the cache directories (mode 0600): write access to a cache directory is not enough to
+  make slean trust one of them. A library without a valid seal is never loaded, and a pack is unpacked again
+  ([spec 011](specs/011-env-loader/spec.md) FR11, spec 003 FR14, spec 017 FR52).
 - **Verified downloads.** `slean-install` checks each release archive against the release's
   `SHA256SUMS` before installing it.
 

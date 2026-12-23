@@ -248,12 +248,13 @@ fn iterate(inst: &Obj, lift: &Obj, f: &Obj, it: Obj, acc: Obj) -> Obj {
                 x,
                 vec![c[0].clone(), c[1].clone(), c[2].clone(), next_it],
                 |c, r| {
+                    let next_it = c[3].take();
                     let rc = r.ctor().expect("a ForInStep");
                     let a = rc.field(0).clone();
                     if rc.tag() == 0 {
                         return crate::data::monad::Dict::of(&c[0]).pure(a);
                     }
-                    iterate(&c[0], &c[1], &c[2], c[3].clone(), a)
+                    iterate(&c[0], &c[1], &c[2], next_it, a)
                 },
             )
         },
@@ -264,8 +265,9 @@ fn iterate(inst: &Obj, lift: &Obj, f: &Obj, it: Obj, acc: Obj) -> Obj {
 /// `instance [Monad n] : IteratorLoop (Zipper α β) Id n`: the default loop.
 #[lean_obj::lean_export("Lean.PersistentHashMap.instIteratorLoop", erased = [0, 1, 2], red_arg(x3))]
 pub fn inst_iterator_loop(inst: Monad<Obj>) -> Obj {
-    Closure::from_fn_with(vec![inst.into_obj()], 6, |c, args| {
-        iterate(&c[0], &args[0], &args[5], args[3].clone(), args[4].clone())
+    Closure::from_fn_with(vec![inst.into_obj()], 6, |c, mut args| {
+        let (it, init) = (args[3].take(), args[4].take());
+        iterate(&c[0], &args[0], &args[5], it, init)
     })
     .into_obj()
 }

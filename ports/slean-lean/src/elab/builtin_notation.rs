@@ -383,8 +383,8 @@ fn with_local_decl_d_term(
     let fvar = Expr::fvar(fvar_id);
     let ctx = crate::core::rt::core_m::copy_of(m.inner().ctx()).with_lctx(lctx);
     let run = |m: &mut TermM<'_>, fvar: &Expr| {
-        lean_obj::closure::Closure::cast_ref(&k)
-            .call(m, vec![fvar.clone().into_obj()])
+        lean_obj::closure::Closure::from_obj(k)
+            .into_call(m, vec![fvar.clone().into_obj()])
             .map_err(lean_types::lean::exception::Exception::from_obj)
     };
     crate::elab::term::term_elab_m::with_meta_ctx(m, &ctx, |m| {
@@ -713,8 +713,8 @@ pub fn with_local_ident_for(
 ) -> TermResult<Expr> {
     let stx = Syntax::from_obj(stx.into_obj());
     if crate::data::vocab::expr::is_fvar(&e) {
-        let r = lean_obj::closure::Closure::cast_ref(&k)
-            .call(m, vec![stx.into_obj()])
+        let r = lean_obj::closure::Closure::from_obj(k)
+            .into_call(m, vec![stx.into_obj()])
             .map_err(Exception::from_obj)?;
         return Ok(Expr::from_obj(r));
     }
@@ -1614,8 +1614,9 @@ pub fn elab_t_parser_macro_aux(
         .get()
         .quote()
         .clone();
-    let kind =
-        Syntax::from_obj(lean_obj::closure::Closure::cast_ref(&quote).apply1(decl_name.into_obj()));
+    let kind = Syntax::from_obj(
+        lean_obj::closure::Closure::from_obj(quote).into_apply1(decl_name.into_obj()),
+    );
     let r#ref = m.inner().inner().ctx().r#ref().clone();
     let info = slean_init::core_data::init::prelude::source_info_from_ref(&r#ref, false);
     let f = crate::elab::term::term_elab_m::quoted_ident(
@@ -2687,8 +2688,8 @@ pub fn elab_run_elab(
                 m,
                 lean_types::init::prelude::TSyntax::from_obj(e.into_obj()),
             )?;
-            return lean_obj::closure::Closure::cast_ref(&tac)
-                .call(m, vec![expected_type_q.into_obj()])
+            return lean_obj::closure::Closure::from_obj(tac)
+                .into_call(m, vec![expected_type_q.into_obj()])
                 .map(Expr::from_obj)
                 .map_err(Exception::from_obj);
         }
@@ -2706,8 +2707,8 @@ pub fn elab_run_elab(
         m,
         lean_types::init::prelude::TSyntax::from_obj(do_stx.into_obj()),
     )?;
-    lean_obj::closure::Closure::cast_ref(&tac)
-        .call(m, Vec::new())
+    lean_obj::closure::Closure::from_obj(tac)
+        .into_call(m, Vec::new())
         .map(Expr::from_obj)
         .map_err(Exception::from_obj)
 }

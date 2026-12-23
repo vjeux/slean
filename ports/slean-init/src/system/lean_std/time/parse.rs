@@ -127,12 +127,7 @@ fn many_chars(s: &str, mut i: usize, p: impl Fn(&str, usize) -> R<char>) -> R<St
 
 /// `String.toNat!` of a run of digits (`0` for none: the panic's default).
 pub(super) fn to_nat(digits: &str) -> Nat {
-    let mut n = Nat::from_u64(0);
-    let ten = Nat::from_u64(10);
-    for b in digits.bytes() {
-        n = n.mul(&ten).add(&Nat::from_u64(u64::from(b - b'0')));
-    }
-    n
+    Nat::from_decimal(digits.as_bytes()).unwrap_or_else(|| Nat::small(0))
 }
 
 /// `parseNum size`.
@@ -775,7 +770,7 @@ pub fn builder_parser_go(
             match parse_with_r(&cfg, pc.field(0), s, i) {
                 Ok((j, v)) => {
                     i = j;
-                    func = Closure::cast_ref(&func).apply1(v);
+                    func = Closure::from_obj(func).into_apply1(v);
                 }
                 Err(e) => return result(&it, Err(e)),
             }

@@ -976,7 +976,7 @@ fn fmt_hover_body(m: &mut MetaM<'_>, i: Info) -> Result<LOption<FormatWithInfos>
 pub fn fmt_hover_q(ci: ContextInfo, i: Info) -> Result<LOption<FormatWithInfos>, IoError> {
     let node_lctx = lctx(&i);
     let x = Closure::from_monadic_fn_with::<MetaFamily>(vec![i.into_obj()], 0, |m, caps, _| {
-        fmt_hover_body(m, Info::from_obj(caps[0].clone()))
+        fmt_hover_body(m, Info::from_obj(caps[0].take()))
             .map(Value::into_obj)
             .map_err(Value::into_obj)
     });
@@ -1070,16 +1070,16 @@ impl Dict {
 
 /// `pure a` through the dictionary's `pure` field.
 fn m_pure(to_pure: &Obj, a: Obj) -> Obj {
-    Closure::from_obj(to_pure.clone()).apply(vec![Obj::boxed(0), a])
+    Closure::from_obj(to_pure.clone()).into_apply(vec![Obj::boxed(0), a])
 }
 
 /// `x >>= k` through the dictionary's `bind` field.
 fn m_bind(to_bind: &Obj, x: Obj, k: Obj) -> Obj {
-    Closure::from_obj(to_bind.clone()).apply(vec![Obj::boxed(0), Obj::boxed(0), x, k])
+    Closure::from_obj(to_bind.clone()).into_apply(vec![Obj::boxed(0), Obj::boxed(0), x, k])
 }
 
 fn apply_n(f: &Obj, args: Vec<Obj>) -> Obj {
-    Closure::from_obj(f.clone()).apply(args)
+    Closure::from_obj(f.clone()).into_apply(args)
 }
 
 /// `fun a => pure (some a)` (`visitM.go`'s last step).
@@ -1135,16 +1135,12 @@ pub fn visit_m_go(
             ],
             1,
             |c, mut args| {
+                let (ctx, i, children, some) = (c[1].take(), c[2].take(), c[3].take(), c[5].take());
                 let r = apply_n(
                     &c[0],
-                    vec![
-                        c[1].clone(),
-                        c[2].clone(),
-                        c[3].clone(),
-                        args.pop().expect("one argument"),
-                    ],
+                    vec![ctx, i, children, args.pop().expect("one argument")],
                 );
-                m_bind(&c[4], r, c[5].clone())
+                m_bind(&c[4], r, some)
             },
         );
         let k = Closure::from_fn_with(
@@ -1162,13 +1158,11 @@ pub fn visit_m_go(
             ],
             1,
             |c, mut args| {
+                let (ctx, some, after) = (c[1].take(), c[5].take(), c[9].take());
                 let visit_children = args.pop().expect("one argument").unbox() != Some(0);
                 if !visit_children {
-                    let r = apply_n(
-                        &c[0],
-                        vec![c[1].clone(), c[2].clone(), c[3].clone(), Obj::boxed(0)],
-                    );
-                    return m_bind(&c[4], r, c[5].clone());
+                    let r = apply_n(&c[0], vec![ctx, c[2].clone(), c[3].clone(), Obj::boxed(0)]);
+                    return m_bind(&c[4], r, some);
                 }
                 let info = Info::cast_ref(&c[2]);
                 let child_ctx =
@@ -1176,17 +1170,17 @@ pub fn visit_m_go(
                 let go = Closure::from_fn_with(
                     vec![
                         c[7].clone(),
-                        c[8].clone(),
+                        c[8].take(),
                         c[0].clone(),
                         child_ctx.into_obj(),
                     ],
                     1,
                     |g, mut args| {
                         visit_m_go(
-                            lean_types::init::prelude::Monad::from_obj(g[0].clone()),
-                            g[1].clone(),
-                            g[2].clone(),
-                            LOption::<ContextInfo>::from_obj(g[3].clone()),
+                            lean_types::init::prelude::Monad::from_obj(g[0].take()),
+                            g[1].take(),
+                            g[2].take(),
+                            LOption::<ContextInfo>::from_obj(g[3].take()),
                             InfoTree::from_obj(args.pop().expect("one argument")),
                         )
                     },
@@ -1198,7 +1192,7 @@ pub fn visit_m_go(
                     cs.into_obj(),
                     Obj::boxed(0),
                 );
-                m_bind(&c[4], as_, c[9].clone())
+                m_bind(&c[4], as_, after)
             },
         );
         let r = apply_n(&pre, vec![c.into_obj(), i.into_obj(), children.into_obj()]);
@@ -1229,11 +1223,8 @@ pub fn visit_m_prime(
     t: InfoTree,
 ) -> Obj {
     let map_const = inst.to_applicative().to_functor().map_const().clone();
-    let post = Closure::from_fn_with(vec![post], 4, |c, args| {
-        apply_n(
-            &c[0],
-            vec![args[0].clone(), args[1].clone(), args[2].clone()],
-        )
+    let post = Closure::from_fn_with(vec![post], 4, |c, mut args| {
+        apply_n(&c[0], vec![args[0].take(), args[1].take(), args[2].take()])
     });
     let r = visit_m_go(inst, pre, post.into_obj(), ctx, t);
     apply_n(
@@ -1304,16 +1295,14 @@ pub fn deepest_nodes_m(inst: lean_types::init::prelude::Monad<Obj>, p: Obj, t: I
     let node = Closure::from_fn_with(
         vec![d.to_pure.clone(), p, d.to_bind.clone(), to_list.into_obj()],
         4,
-        |c, args| {
+        |c, mut args| {
+            let to_list = c[3].take();
             let rs = List::<Obj>::cast_ref(&args[3]);
             if rs.iter().next().is_some() {
                 return m_pure(&c[0], args[3].clone());
             }
-            let r = apply_n(
-                &c[1],
-                vec![args[0].clone(), args[1].clone(), args[2].clone()],
-            );
-            m_bind(&c[2], r, c[3].clone())
+            let r = apply_n(&c[1], vec![args[0].take(), args[1].take(), args[2].take()]);
+            m_bind(&c[2], r, to_list)
         },
     );
     collect_nodes_bottom_up_m(inst, node.into_obj(), t)
@@ -1356,22 +1345,22 @@ pub fn fold_info_m_go(
                     Info::cast_ref(&c[1]),
                 );
                 let go = Closure::from_fn_with(
-                    vec![c[2].clone(), c[3].clone(), child_ctx.into_obj()],
+                    vec![c[2].clone(), c[3].take(), child_ctx.into_obj()],
                     2,
-                    |g, args| {
+                    |g, mut args| {
                         fold_info_m_go(
-                            lean_types::init::prelude::Monad::from_obj(g[0].clone()),
-                            g[1].clone(),
-                            LOption::<ContextInfo>::from_obj(g[2].clone()),
-                            args[0].clone(),
-                            InfoTree::from_obj(args[1].clone()),
+                            lean_types::init::prelude::Monad::from_obj(g[0].take()),
+                            g[1].take(),
+                            LOption::<ContextInfo>::from_obj(g[2].take()),
+                            args[0].take(),
+                            InfoTree::from_obj(args[1].take()),
                         )
                     },
                 );
                 crate::data::data::persistent_array::foldl_m(
                     lean_types::init::prelude::Monad::from_obj(c[2].clone()),
                     ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(Trees::from_obj(
-                        c[4].clone(),
+                        c[4].take(),
                     ))),
                     go.into_obj(),
                     a,
@@ -1412,8 +1401,9 @@ pub fn collect_term_info_m(
     let step = Closure::from_fn_with(
         vec![d.to_pure.clone(), f, d.to_bind.clone()],
         3,
-        |c, args| {
-            let (ctx, info, result) = (args[0].clone(), Info::cast_ref(&args[1]), args[2].clone());
+        |c, mut args| {
+            let (ctx, result) = (args[0].take(), args[2].take());
+            let info = Info::cast_ref(&args[1]);
             let InfoView::OfTermInfo { i } = info.view() else {
                 return m_pure(&c[0], result);
             };
@@ -1453,8 +1443,8 @@ pub fn hoverable_info_at_m_q(
             d.to_bind.clone(),
         ],
         4,
-        |c, args| {
-            let (ctx, info, children) = (args[0].clone(), args[1].clone(), args[2].clone());
+        |c, mut args| {
+            let (ctx, info, children) = (args[0].take(), args[1].take(), args[2].take());
             // `results.filterMap (·.join)`.
             let rs: Vec<Obj> = List::<Obj>::cast_ref(&args[3])
                 .iter()
@@ -1466,12 +1456,12 @@ pub fn hoverable_info_at_m_q(
                 .collect();
             let k = Closure::from_fn_with(
                 vec![
-                    c[0].clone(),
+                    c[0].take(),
                     info.clone(),
                     ctx.clone(),
                     children.clone(),
-                    c[1].clone(),
-                    c[2].clone(),
+                    c[1].take(),
+                    c[2].take(),
                 ],
                 1,
                 |k, mut args| {

@@ -219,7 +219,7 @@ pub fn inst_monad_file_map_reader_t_file_map_base_io() -> Obj {
     Closure::from_fn(1, |mut args| {
         let r = args.pop().expect("one argument");
         // The reader's value travels as the closure's Lean capture (no Rust state).
-        Closure::from_fn_with(vec![r], 1, |caps, _| est_out(Ok(caps[0].clone()))).into_obj()
+        Closure::from_fn_with(vec![r], 1, |caps, _| est_out(Ok(caps[0].take()))).into_obj()
     })
     .into_obj()
 }

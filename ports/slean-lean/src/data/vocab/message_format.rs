@@ -617,8 +617,8 @@ pub mod lazy_lambdas {
     #[lean_obj::lean_export("Lean.MessageData.lazy._lam_0", world, boxed)]
     pub fn lazy_lam_0(tn: Obj, on_missing: Obj, f: Obj, ctx_q: Obj) -> Obj {
         let r = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
-            None => Closure::cast_ref(&on_missing).apply2(Obj::boxed(0), Obj::boxed(0)),
-            Some(c) => Closure::cast_ref(&f).apply2(c.clone().into_obj(), Obj::boxed(0)),
+            None => Closure::from_obj(on_missing).into_apply2(Obj::boxed(0), Obj::boxed(0)),
+            Some(c) => Closure::from_obj(f).into_apply2(c.clone().into_obj(), Obj::boxed(0)),
         };
         dynamic_of(tn, MessageData::from_obj(r))
     }

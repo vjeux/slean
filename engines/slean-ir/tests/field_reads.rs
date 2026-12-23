@@ -2,6 +2,7 @@
 //! someone watches, of objects of the shapes they watch. Its own process: what is watched is the
 //! process's.
 
+use slean_base::toolchain::Toolchain;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -139,8 +140,10 @@ fn object(tag: u32, fields: u32, scalars: u32) -> Obj {
 
 #[test]
 fn reads_of_a_watched_field_are_told() {
-    abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
-        .expect("load libleanshared");
+    abi::load_toolchain(&Toolchain::at(
+        slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+    ))
+    .expect("load libleanshared");
     // SAFETY: the runtime is loaded; initialized once.
     unsafe { abi::lean_initialize_runtime_module() };
     let env = decls();

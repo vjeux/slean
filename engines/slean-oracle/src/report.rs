@@ -205,7 +205,7 @@ impl Report {
         s
     }
 
-    /// Items that passed in `baseline` and do not pass now.
+    /// Items that passed in `baseline` and do not pass now, and those that go wrong now and were not in it.
     pub fn regressions(&self, baseline: &Report) -> Vec<String> {
         let before: BTreeMap<(&str, Mode), Status> = baseline
             .results
@@ -214,9 +214,9 @@ impl Report {
             .collect();
         self.results
             .iter()
-            .filter(|r| {
-                r.status != Status::Pass
-                    && before.get(&(r.id.as_str(), r.mode)) == Some(&Status::Pass)
+            .filter(|r| match before.get(&(r.id.as_str(), r.mode)) {
+                Some(was) => *was == Status::Pass && r.status != Status::Pass,
+                None => WRONG.contains(&r.status),
             })
             .map(|r| format!("{} ({}): now {}", r.id, r.mode.name(), r.status.name()))
             .collect()
@@ -248,10 +248,25 @@ impl Report {
     /// `--strict`'s verdict (spec 040 FR20): there are items, and every one passes; else how many did
     /// not and the first few of them.
     pub fn strict_verdict(&self) -> Result<(), String> {
+        self.none_of(&self.not_passing(), "did not pass")
+    }
+
+    /// The verdict without `--strict` (spec 040 FR20): there are items, and none is [`WRONG`]. One that was declined is
+    /// counted in the summary alone.
+    pub fn verdict(&self) -> Result<(), String> {
+        let failing = self.results.iter().filter(|r| WRONG.contains(&r.status));
+        let failing: Vec<String> = failing
+            .map(|r| format!("{} ({}): {}", r.id, r.mode.name(), r.status.name()))
+            .collect();
+        self.none_of(&failing, "failed")
+    }
+
+    /// An error where there are any of the items `bad`, which `did` so, how many and the first few of them, and where
+    /// nothing was checked.
+    fn none_of(&self, bad: &[String], did: &str) -> Result<(), String> {
         if self.results.is_empty() {
             return Err(format!("{}: no item was checked", self.corpus));
         }
-        let bad = self.not_passing();
         if bad.is_empty() {
             return Ok(());
         }
@@ -262,13 +277,16 @@ impl Report {
             String::new()
         };
         Err(format!(
-            "{} of {} item(s) did not pass: {}{more}",
+            "{} of {} item(s) {did}: {}{more}",
             bad.len(),
             self.results.len(),
             shown.join(", ")
         ))
     }
 }
+
+/// How an item ends that fails every run, whatever was asked for.
+const WRONG: [Status; 3] = [Status::Fail, Status::Timeout, Status::Error];
 
 /// How many instructions more than before make an item slower ([`slower`]): about two seconds.
 const SLOWER_BY: u64 = 6_000_000_000;
@@ -420,6 +438,36 @@ mod tests {
         assert_eq!(kept, want);
     }
 
+    /// spec 040 FR20: against a baseline, an item counts that passed there and doesn't now, and one that isn't in it
+    /// and goes wrong: a new test that fails is no old failure.
+    #[test]
+    fn a_new_item_that_fails_is_a_regression() {
+        let of = |results: Vec<ItemResult>| Report {
+            corpus: "slean-tests".into(),
+            started: 0,
+            wall_s: 0.0,
+            reference: String::new(),
+            slean: None,
+            cache: vec![],
+            shard: None,
+            notes: vec![],
+            results,
+        };
+        let base = of(vec![item("A", Status::Pass), item("B", Status::Fail)]);
+        let now = |a, b, new| {
+            let new = item("new", new);
+            of(vec![item("A", a), item("B", b), new]).regressions(&base)
+        };
+        assert!(now(Status::Pass, Status::Fail, Status::Pass).is_empty());
+        assert!(now(Status::Pass, Status::Pass, Status::Declined).is_empty());
+        let declined = now(Status::Declined, Status::Error, Status::Pass);
+        assert_eq!(declined, ["A (elab): now declined"]);
+        for wrong in WRONG {
+            let new = now(Status::Pass, Status::Fail, wrong);
+            assert_eq!(new, [format!("new (elab): now {}", wrong.name())]);
+        }
+    }
+
     /// spec 040 FR20: under `--strict`, a single item that does not pass turns the run red (a
     /// Mathlib run with 22 failing modules was reported "ok" by batch-check).
     #[test]
@@ -449,9 +497,25 @@ mod tests {
                 "{e}"
             );
         }
+        // (without `--strict` it may be declined)
+        for (status, passes) in [
+            (Status::Fail, false),
+            (Status::Timeout, false),
+            (Status::Error, false),
+            (Status::Declined, true),
+            (Status::NotRun, true),
+            (Status::Pass, true),
+        ] {
+            r.results[1] = item("B", status);
+            assert_eq!(r.verdict().is_ok(), passes, "{status:?}");
+        }
+        r.results[1] = item("B", Status::Error);
+        let e = r.verdict().unwrap_err();
+        assert_eq!(e, "1 of 2 item(s) failed: B (elab): error");
         let none = std::mem::take(&mut r.results);
-        let e = r.strict_verdict().unwrap_err();
-        assert_eq!(e, "mathlib-modules: no item was checked");
+        for e in [r.strict_verdict(), r.verdict()] {
+            assert_eq!(e.unwrap_err(), "mathlib-modules: no item was checked");
+        }
         r.results = none;
         r.results[1] = item("B", Status::NotRun);
         assert!(

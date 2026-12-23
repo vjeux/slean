@@ -73,7 +73,7 @@ fn core_log_message(core: &mut CoreM<'_>, message: Message) -> R<()> {
     use lean_types::lean::log::MonadLogApi;
     let inst = crate::lean_globals::lean::core_m::INST_MONAD_LOG_CORE_M.get();
     Closure::from_obj(inst.log_message().clone())
-        .call(core, vec![message.into_obj()])
+        .into_call(core, vec![message.into_obj()])
         .map(drop)
         .map_err(Exception::from_obj)
 }

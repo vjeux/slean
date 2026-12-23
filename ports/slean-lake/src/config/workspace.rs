@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::config::defaults::default_lake_dir;
 use crate::util::file_path::join_relative_port;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
@@ -38,10 +39,21 @@ pub fn dir(ws: &Obj) -> FilePath {
     root_dir(ws)
 }
 
+/// Where the workspace's packages keep their files, its own first (spec 031 FR135).
+pub fn layouts(ws: &Obj) -> slean_base::layout::Workspace {
+    slean_base::layout::Workspace {
+        dir: dir(ws).to_string().as_str().into(),
+        packages: packages(ws)
+            .iter()
+            .map(crate::config::package::layout)
+            .collect(),
+    }
+}
+
 /// `Lake.Workspace.lakeDir`: `root.dir / defaultLakeDir` (`.lake`).
 #[lean_obj::lean_export("Lake.Workspace.lakeDir", boxed)]
 pub fn lake_dir(ws: &Obj) -> FilePath {
-    join_relative_port(root_dir(ws), FilePath::mk(LString::new(".lake")))
+    join_relative_port(root_dir(ws), default_lake_dir())
 }
 
 /// `Lake.Workspace.manifestFile`: the root package's manifest file.
@@ -115,7 +127,7 @@ pub fn config(ws: &Obj) -> Obj {
 /// `Lake.Workspace.relLakeDir`: `.lake`.
 #[lean_obj::lean_export("Lake.Workspace.relLakeDir", boxed)]
 pub fn rel_lake_dir(_ws: &Obj) -> FilePath {
-    FilePath::mk(LString::new(".lake"))
+    default_lake_dir()
 }
 
 fn or_root(ws: &Obj, env_field: usize, pkg_field: usize) -> LOption<Boxed<bool>> {

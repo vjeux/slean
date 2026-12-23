@@ -136,7 +136,7 @@ pub fn elab_do_repeat(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
     });
     Ok(Expr::from_obj(
         crate::elab::term::term_elab_m::with_macro_expansion_in_do(m, s, expanded, |m| {
-            crate::elab_decl::dm::run(m, k.as_obj(), vec![])
+            crate::elab_decl::dm::run(m, k.as_obj().clone(), vec![])
         })?,
     ))
 }

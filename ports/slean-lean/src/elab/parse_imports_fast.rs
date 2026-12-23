@@ -18,7 +18,8 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::elab::parse_imports_fast::{PrintImportResult, PrintImportsResult, State};
 use lean_types::lean::setup::{Import, ModuleHeader};
 use lean_types::prelude::*;
-use slean_init::core_data::init::meta::defs::{is_id_first as lean_is_id_first, is_letter_like};
+use slean_base::chars::{is_letter_like, is_sub_script_alnum, is_whitespace};
+use slean_base::lean_text::Text;
 use slean_rt::string as rstr;
 
 // ----- Positions (`String.Pos.Raw`) -----
@@ -151,28 +152,11 @@ pub fn finish_comment_block_eoi(s: State) -> State {
 
 // The loops below run on native byte positions, `sp` standing for the state's `pos`, which the
 // state takes once, where Lean's returns (spec 031 FR85 step 2.1: a new `State` and `Nat` per
-// character made the headers' parsing a twentieth of a Lake no-op build). `get_at`/`next_at` are
-// `get`/`next` at a position a scalar holds; a state's position too big for one is at the end, so
-// such a state takes the loops' first exit.
+// character made the headers' parsing a twentieth of a Lake no-op build). A state's position too big
+// for a scalar is at the end, so such a state takes the loops' first exit.
 
-/// `get` at byte `i` of `s` (`st`, its text): the character starting there, read from the bytes
-/// (Lean's runtime reads the same at a character's first byte; elsewhere, at the end and past it,
-/// its own reading).
-fn get_at(s: &LString, st: &str, i: usize) -> char {
-    match st.as_bytes().get(i) {
-        Some(&b) if b < 0x80 => b as char,
-        Some(_) if st.is_char_boundary(i) => st[i..].chars().next().unwrap_or('A'),
-        _ => get(s, &Nat::small(i)),
-    }
-}
-
-/// `next` at byte `i`: the next character's byte (one past `i` at or past the end), as `get_at`.
-fn next_at(s: &LString, st: &str, i: usize) -> usize {
-    match st.as_bytes().get(i) {
-        Some(&b) if b < 0x80 => i + 1,
-        Some(_) if st.is_char_boundary(i) => i + st[i..].chars().next().map_or(1, char::len_utf8),
-        _ => next(s, &Nat::small(i)).to_small().unwrap_or(usize::MAX),
-    }
+fn text(input: &LString) -> Text<'_> {
+    Text::new(input.as_str())
 }
 
 /// The state's position, if a scalar holds it.
@@ -189,49 +173,6 @@ fn at_pos(s: State, from: usize, sp: usize) -> State {
     }
 }
 
-/// `finishCommentBlock nesting` from `sp`: the position past the `-/` closing the comment, or
-/// the position `finishCommentBlock.eoi` takes the state at.
-fn finish_comment_block_at(nesting: usize, input: &LString, mut sp: usize) -> Result<usize, usize> {
-    let st = input.as_str();
-    let len = st.len();
-    let mut nesting = nesting;
-    loop {
-        if sp >= len {
-            return Err(sp);
-        }
-        let curr = get_at(input, st, sp);
-        let i = next_at(input, st, sp);
-        if curr == '-' {
-            if i >= len {
-                return Err(sp);
-            }
-            if get_at(input, st, i) == '/' {
-                // "-/" end of comment
-                if nesting == 1 {
-                    return Ok(next_at(input, st, i));
-                }
-                // (`Nat` subtraction stops at zero)
-                nesting = nesting.saturating_sub(1);
-                sp = next_at(input, st, i);
-            } else {
-                sp = i;
-            }
-        } else if curr == '/' {
-            if i >= len {
-                return Err(sp);
-            }
-            if get_at(input, st, i) == '-' {
-                nesting += 1;
-                sp = next_at(input, st, i);
-            } else {
-                sp = i;
-            }
-        } else {
-            sp = i;
-        }
-    }
-}
-
 /// `finishCommentBlock nesting`: past the `-/` closing a block comment, nested ones included, or
 /// "unterminated comment" at the end of the input.
 #[lean_obj::lean_export("Lean.ParseImports.finishCommentBlock", boxed)]
@@ -240,21 +181,11 @@ pub fn finish_comment_block(nesting: Nat, input: &LString, s: State) -> State {
         return finish_comment_block_eoi(s);
     };
     // A nesting too big for a scalar never gets back to one.
-    let nesting = nesting.to_small().unwrap_or(usize::MAX);
-    match finish_comment_block_at(nesting, input, from) {
+    let nesting = nesting.to_small().unwrap_or(usize::MAX / 2);
+    match text(input).comment_end(from, nesting) {
         Ok(sp) => with_pos(s, Nat::small(sp)),
-        Err(sp) => finish_comment_block_eoi(at_pos(s, from, sp)),
+        Err(w) => finish_comment_block_eoi(at_pos(s, from, w.at)),
     }
-}
-
-/// `takeUntil p` from `sp`: the position of the first character satisfying `p`, or of the end.
-fn take_until_at(input: &LString, mut sp: usize, p: impl Fn(char) -> bool) -> usize {
-    let st = input.as_str();
-    let len = st.len();
-    while sp < len && !p(get_at(input, st, sp)) {
-        sp = next_at(input, st, sp);
-    }
-    sp
 }
 
 /// `takeUntil p`, with the predicate in Rust.
@@ -262,7 +193,7 @@ pub fn take_until_with(input: &LString, s: State, p: impl Fn(char) -> bool) -> S
     let Some(from) = small_pos(&s) else {
         return s;
     };
-    let sp = take_until_at(input, from, p);
+    let sp = text(input).until(from, p);
     at_pos(s, from, sp)
 }
 
@@ -297,51 +228,31 @@ pub fn whitespace(input: &LString, s: State) -> State {
     let Some(from) = small_pos(&s) else {
         return s;
     };
-    let st = input.as_str();
-    let len = st.len();
+    let text = text(input);
     let had_error = has_error(&s);
     let mut sp = from;
-    loop {
-        if sp >= len {
-            return at_pos(s, from, sp);
+    while !text.at_end(sp) {
+        match text.get(sp) {
+            '\t' => return at_pos(s, from, sp).with_error_q(TABS.get().clone()),
+            c if is_whitespace(c) => {
+                sp += 1;
+                continue;
+            }
+            '-' if text.get(sp + 1) == '-' => sp = text.until(sp + 2, |c| c == '\n'),
+            // ("/--" and "/-!" are tokens)
+            '/' if text.get(sp + 1) == '-' && !matches!(text.get(sp + 2), '-' | '!') => {
+                match text.comment_end(text.next(sp + 2), 1) {
+                    Ok(end) => sp = end,
+                    Err(w) => return finish_comment_block_eoi(at_pos(s, from, w.at)),
+                }
+            }
+            _ => break,
         }
-        let curr = get_at(input, st, sp);
-        if curr == '\t' {
-            return at_pos(s, from, sp).with_error_q(TABS.get().clone());
-        } else if curr == ' ' || curr == '\r' || curr == '\n' {
-            // `curr.isWhitespace`, the tab excepted above
-            sp = next_at(input, st, sp);
-        } else if curr == '-' {
-            let i = next_at(input, st, sp);
-            if get_at(input, st, i) != '-' {
-                return at_pos(s, from, sp);
-            }
-            sp = take_until_at(input, next_at(input, st, i), |c| c == '\n');
-            if had_error {
-                return at_pos(s, from, sp);
-            }
-        } else if curr == '/' {
-            let i = next_at(input, st, sp);
-            if get_at(input, st, i) != '-' {
-                return at_pos(s, from, sp);
-            }
-            let i = next_at(input, st, i);
-            let curr = get_at(input, st, i);
-            if curr == '-' || curr == '!' {
-                // "/--" and "/-!" doc comment are actual tokens
-                return at_pos(s, from, sp);
-            }
-            match finish_comment_block_at(1, input, next_at(input, st, i)) {
-                Ok(p) => sp = p,
-                Err(p) => return finish_comment_block_eoi(at_pos(s, from, p)),
-            }
-            if had_error {
-                return at_pos(s, from, sp);
-            }
-        } else {
-            return at_pos(s, from, sp);
+        if had_error {
+            break;
         }
     }
+    at_pos(s, from, sp)
 }
 
 /// `keywordCore.go k failure success input s i j`, with the continuations in Rust: `success`
@@ -453,46 +364,10 @@ pub fn keyword(k: LString, input: LString, s: State) -> State {
     )
 }
 
-/// `isIdBeginEscape c`
-fn is_id_begin_escape(c: char) -> bool {
-    c == '«'
-}
-
-/// `isIdEndEscape c`
-fn is_id_end_escape(c: char) -> bool {
-    c == '»'
-}
-
-/// `isIdFirst c`
-fn is_id_first(c: char) -> bool {
-    lean_is_id_first(c)
-}
-
 /// `isIdCont input s`: a `.` followed by the start of another component.
 #[lean_obj::lean_export("Lean.ParseImports.isIdCont", boxed)]
 pub fn is_id_cont(input: &LString, s: &State) -> bool {
-    if let Some(i) = small_pos(s) {
-        let st = input.as_str();
-        if get_at(input, st, i) != '.' {
-            return false;
-        }
-        let i = next_at(input, st, i);
-        if i >= st.len() {
-            return false;
-        }
-        let curr = get_at(input, st, i);
-        return is_id_first(curr) || is_id_begin_escape(curr);
-    }
-    let i = pos_of(s);
-    if get(input, i) != '.' {
-        return false;
-    }
-    let i = next(input, i);
-    if at_end(input, &i) {
-        return false;
-    }
-    let curr = get(input, &i);
-    is_id_first(curr) || is_id_begin_escape(curr)
+    small_pos(s).is_some_and(|i| text(input).name_goes_on(i))
 }
 
 /// `State.pushImport i s := { s with imports := s.imports.push i }`
@@ -507,12 +382,7 @@ pub fn push_import(i: Import, s: State) -> State {
 /// `isIdRestCold c`
 #[lean_obj::lean_export("Lean.ParseImports.isIdRestCold", boxed)]
 pub fn is_id_rest_cold(c: char) -> bool {
-    c == '_'
-        || c == '\''
-        || c == '!'
-        || c == '?'
-        || is_letter_like(c)
-        || slean_init::core_data::init::meta::defs::is_sub_script_alnum(c)
+    c == '_' || c == '\'' || c == '!' || c == '?' || is_letter_like(c) || is_sub_script_alnum(c)
 }
 
 /// `isIdRestFast c`
@@ -540,73 +410,31 @@ fn module_ident_parse_with(
     s: State,
     finalize: impl FnOnce(Name, &LString, State) -> State,
 ) -> State {
-    let (mut module, mut s) = (module, s);
+    // (a position too big for a scalar is at the end)
+    let Some(from) = small_pos(&s) else {
+        return mk_eoi_error(s);
+    };
+    let text = text(input);
+    let (mut module, mut i) = (module, from);
     loop {
-        // At a scalar position, the same steps on native positions (`get_at`, `next_at`,
-        // `take_until_at`), the state taking its position once a component is read.
-        if let Some(i) = small_pos(&s) {
-            let st = input.as_str();
-            if i >= st.len() {
-                return mk_eoi_error(s);
+        if text.at_end(i) {
+            return mk_eoi_error(at_pos(s, from, i));
+        }
+        match text.name_part(i) {
+            None => return at_pos(s, from, i).with_error_q(EXPECTED_IDENT.get().clone()),
+            Some(Err(_)) => {
+                let s = with_pos(s, Nat::small(input.as_str().len()));
+                return s.with_error_q(UNTERMINATED_ESCAPE.get().clone());
             }
-            let curr = get_at(input, st, i);
-            let s1 = if is_id_begin_escape(curr) {
-                let start_part = next_at(input, st, i);
-                let stop_part = take_until_at(input, start_part, is_id_end_escape);
-                if stop_part >= st.len() {
-                    return with_pos(s, Nat::small(stop_part))
-                        .with_error_q(UNTERMINATED_ESCAPE.get().clone());
+            Some(Ok(part)) => {
+                let (start, stop) = (Nat::small(part.start), Nat::small(part.stop));
+                module = Name::str(module, rstr::utf8_extract(input, &start, &stop));
+                if !text.name_goes_on(part.end) {
+                    return finalize(module, input, at_pos(s, from, part.end));
                 }
-                let part =
-                    rstr::utf8_extract(input, &Nat::small(start_part), &Nat::small(stop_part));
-                module = Name::str(module, part);
-                with_pos(s, Nat::small(next_at(input, st, stop_part)))
-            } else if is_id_first(curr) {
-                let stop_part =
-                    take_until_at(input, next_at(input, st, i), |c| !is_id_rest_fast(c));
-                let part = rstr::utf8_extract(input, &Nat::small(i), &Nat::small(stop_part));
-                module = Name::str(module, part);
-                with_pos(s, Nat::small(stop_part))
-            } else {
-                return s.with_error_q(EXPECTED_IDENT.get().clone());
-            };
-            if !is_id_cont(input, &s1) {
-                return finalize(module, input, s1);
+                i = part.end + 1;
             }
-            let p = next_at(input, st, small_pos(&s1).unwrap_or(usize::MAX));
-            s = with_pos(s1, Nat::from_u64(p as u64));
-            continue;
         }
-        let i = pos_of(&s).clone();
-        if at_end(input, &i) {
-            return mk_eoi_error(s);
-        }
-        let curr = get(input, &i);
-        let s1 = if is_id_begin_escape(curr) {
-            let start_part = next(input, &i);
-            let s1 = take_until_with(input, with_pos(s, start_part.clone()), is_id_end_escape);
-            if at_end(input, pos_of(&s1)) {
-                return s1.with_error_q(UNTERMINATED_ESCAPE.get().clone());
-            }
-            let stop_part = pos_of(&s1).clone();
-            let s1 = with_pos(s1, next(input, &stop_part));
-            let part = rstr::utf8_extract(input, &start_part, &stop_part);
-            module = Name::str(module, part);
-            s1
-        } else if is_id_first(curr) {
-            let start_part = i.clone();
-            let s1 = take_until_with(input, with_pos(s, next(input, &i)), |c| !is_id_rest_fast(c));
-            let part = rstr::utf8_extract(input, &start_part, pos_of(&s1));
-            module = Name::str(module, part);
-            s1
-        } else {
-            return s.with_error_q(EXPECTED_IDENT.get().clone());
-        };
-        if !is_id_cont(input, &s1) {
-            return finalize(module, input, s1);
-        }
-        let p = next(input, pos_of(&s1));
-        s = with_pos(s1, p);
     }
 }
 
@@ -617,7 +445,7 @@ fn module_ident_parse_with(
 )]
 pub fn module_ident_parse(input: LString, finalize: Obj, module: Name, s: State) -> State {
     module_ident_parse_with(&input, module, s, |module, input, s| {
-        State::from_obj(Closure::cast_ref(&finalize).apply3(
+        State::from_obj(Closure::from_obj(finalize).into_apply3(
             module.into_obj(),
             input.clone().into_obj(),
             s.into_obj(),
@@ -860,7 +688,11 @@ pub fn inst_and_then_parser_lam_0(p: Obj, q: Obj, input: Obj, s: Obj) -> Obj {
     if has_error(&s) {
         return s.into_obj();
     }
-    lean_obj::closure::Closure::cast_ref(&q).apply3(Obj::boxed(0), input.into_obj(), s.into_obj())
+    lean_obj::closure::Closure::from_obj(q).into_apply3(
+        Obj::boxed(0),
+        input.into_obj(),
+        s.into_obj(),
+    )
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

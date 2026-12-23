@@ -237,6 +237,8 @@ pub(crate) const TIER1: &[&str] = &[
     // The runtime core: object layouts, the allocator (and the huge-page allocator of the plain
     // builds, `HugePageAlloc`), tasks, IO, the lean.h mirrors, libuv, Win32 FFI (SAFETY.md tier 1).
     "slean-rt-core",
+    // What only the system can say, as plain numbers, below slean-base (spec 010 FR65, FR21).
+    "slean-os",
     // The .olean reader, writer, import maps and compactor (region mapping, object layouts).
     "slean-olean-abi",
     // The tools of a Windows toolchain, which start its `lean.exe` (spec 035 FR38): Win32's process,
@@ -258,8 +260,6 @@ pub(crate) const FORBID: &[&str] = &[
     // The shared hash functions (Lean's mixHash and String.hash, FNV-1a): a leaf crate.
     // Step 3: the native Meta engines (isDefEq, SynthInstance, DiscrTree) on the kernel's arena.
     "slean-meta-arena",
-    // olean/db: omega's elimination over flat integers (spec 001 FR2).
-    "slean-omega",
     // perf-kernel: the slean pack, the pointer-free storage format (spec 017 DEC-9): every
     // reference checked where it is read, no unsafe code.
     "slean-pack",
@@ -528,6 +528,8 @@ fn check_tier1() -> Result<(), String> {
     errors.extend(crate::catch_check::check(Path::new("."))?);
     // spec 003 FR21: manual Send/Sync implementations are listed, with why each may cross threads.
     errors.extend(crate::send_sync_check::check(Path::new("."))?);
+    // spec 002 FR34: the ports hand on what they own.
+    errors.extend(crate::handed_on::check(Path::new("."))?);
     if errors.is_empty() {
         println!("unsafe-report --check: OK");
         Ok(())

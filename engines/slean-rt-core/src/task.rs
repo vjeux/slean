@@ -27,8 +27,9 @@ const ABANDONED: u8 = 2;
 /// As [`ABANDONED`], and in no list any more: its last owner frees it.
 const UNLINKED: u8 = 3;
 
-/// spec 044 FR39: how many threads at most run the queued tasks of sessions that ended.
-const LEFTOVER_THREADS: u32 = 64;
+/// spec 044 FR39: how many of the tasks left by sessions that ended run at once. Each has a thread to itself, which is
+/// no part of the budget for work: nobody waits for the task, and it may never end.
+const LEFT_OVER_AT_ONCE: u32 = 64;
 
 thread_local! {
     static CURRENT_TASK: Cell<*mut lean_task_object> = const { Cell::new(null_mut()) };
@@ -918,11 +919,21 @@ impl TaskManager {
                 self.keep_watch();
                 self.run_task(&mut lock, t);
                 self.st().ends(me);
+                if crate::init::on_a_small_stack()
+                    && !self.shutting_down.load(Ordering::Relaxed)
+                    && slean_base::stack::has_room_for(crate::init::thread_stack_size())
+                {
+                    // (spec 010 FR21: there is room now for the stack that a task expects: it ends, and the next task
+                    // gets a worker that has one)
+                    break;
+                }
                 collect_in = Some(COLLECT_AFTER);
                 ran_task = true;
                 crate::init::reset_heartbeat();
             }
             self.st().idle_std_workers -= 1;
+            // (what is queued when a worker ends for its small stack)
+            self.one_more_may_run();
             // The thread's end (`thread_main` in thread.cpp); shutdown joins it without the lock.
             lock.unlock();
             crate::init::lean_finalize_thread();
@@ -1040,7 +1051,7 @@ impl TaskManager {
         // SAFETY: T1: called with the lock held.
         let st = unsafe { self.st() };
         st.leftovers.push_back(t);
-        if st.leftover_threads < LEFTOVER_THREADS && !self.shutting_down() {
+        if st.leftover_threads < LEFT_OVER_AT_ONCE && !self.shutting_down() {
             st.leftover_threads += 1;
             crate::init::spawn_lean_thread_in(None, None, move || self.leftover_main())
                 .expect("failed to create thread");
@@ -1357,6 +1368,12 @@ impl TaskManager {
 
 #[abi]
 pub extern "C-unwind" fn lean_init_task_manager_using(num_workers: u32) {
+    slean_base::concurrency::set_budget(num_workers as usize);
+    start_task_manager(num_workers);
+}
+
+/// The process's task manager, with `num_workers` workers; none for 0, where a task runs as it is made.
+fn start_task_manager(num_workers: u32) {
     if num_workers == 0 {
         return;
     }
@@ -1395,17 +1412,6 @@ pub extern "C-unwind" fn lean_init_task_manager_using(num_workers: u32) {
     TASK_MANAGER.store(Box::into_raw(m), Ordering::Release);
 }
 
-/// How many workers stock Lean's `lean` has: one for each processor of the machine, whichever of them this process
-/// may use.
-fn stock_leans_workers() -> u32 {
-    #[cfg(unix)]
-    // SAFETY: `sysconf` has no preconditions.
-    let n = unsafe { libc::sysconf(libc::_SC_NPROCESSORS_ONLN) };
-    #[cfg(windows)]
-    let n = slean_base::concurrency::processors();
-    u32::try_from(n).map_or(1, |n| n.max(1))
-}
-
 /// spec 010 FR33: the task manager of a `lean`'s shell. One that the process runs already (Lake's, for a module) keeps
 /// its number of workers: every module's shell set it to the machine's processors when nothing ran at
 /// that moment, so that `LEAN_NUM_THREADS=16 lake build` ran up to 176 tasks at once. Otherwise one with
@@ -1417,8 +1423,18 @@ fn stock_leans_workers() -> u32 {
 /// machine. The number alone doesn't say which, since `-j` may name the processors this process
 /// may use, which is what a shell without it asks for.
 pub fn keep_or_init_task_manager(num_workers: u32, asked: bool) {
+    let threads = num_workers.max(1) as usize;
+    match crate::session::current() {
+        Some(s) if asked => s.set_threads(threads),
+        None if asked => slean_base::concurrency::set_budget(threads),
+        _ => {}
+    }
     if tm().is_none() {
-        lean_init_task_manager_using(num_workers);
+        // (without `-j` the processors that this process may use, of the machine's that the option stands for)
+        start_task_manager(match asked {
+            true => num_workers,
+            false => slean_base::concurrency::processors() as u32,
+        });
     }
     let Some(m) = tm() else {
         return; // `-j0` outside a session: no manager
@@ -1426,7 +1442,7 @@ pub fn keep_or_init_task_manager(num_workers: u32, asked: bool) {
     let workers = if asked {
         num_workers
     } else {
-        stock_leans_workers()
+        slean_base::concurrency::machine_processors() as u32
     };
     match crate::session::current() {
         Some(s) => s.set_workers(workers),
@@ -1440,58 +1456,9 @@ pub fn keep_or_init_task_manager(num_workers: u32, asked: bool) {
     }
 }
 
-fn get_lean_num_threads() -> u32 {
-    lean_num_threads(std::env::var_os("LEAN_NUM_THREADS").as_deref())
-}
-
-/// spec 031 FR37: the task pool's thread count, which bounds a Lake build's jobs at once:
-/// `LEAN_NUM_THREADS` read as Lean's runtime reads it (`atoi`: 0 without a number, and -1 is 2^32 - 1),
-/// else the machine's parallelism.
-fn lean_num_threads(var: Option<&std::ffi::OsStr>) -> u32 {
-    if let Some(n) = var {
-        return crate::init::c_atoi(n).cast_unsigned();
-    }
-    std::thread::available_parallelism()
-        .map(|n| n.get() as u32)
-        .unwrap_or(1)
-}
-
-#[cfg(test)]
-mod lean_num_threads_tests {
-    /// spec 031 FR37, spec 010 FR71: `LEAN_NUM_THREADS` as Lean's runtime reads it (`atoi`, of glibc),
-    /// else the machine's parallelism.
-    #[test]
-    fn lean_num_threads_reads_as_leans_atoi() {
-        for (text, threads) in [
-            ("8", 8),
-            ("  3x", 3),
-            ("\t\u{b}\r\n3", 3),
-            ("x", 0),
-            ("", 0),
-            ("-", 0),
-            ("+4", 4),
-            ("-1", u32::MAX),
-            ("+-1", 0),
-            ("4294967296", 0),
-            ("4294967297", 1),
-            ("99999999999999999999", u32::MAX),
-            ("-99999999999999999999", 0),
-            ("9223372036854775807", u32::MAX),
-            ("-9223372036854775808", 0),
-        ] {
-            assert_eq!(
-                super::lean_num_threads(Some(text.as_ref())),
-                threads,
-                "{text:?}"
-            );
-        }
-        assert!(super::lean_num_threads(None) >= 1);
-    }
-}
-
 #[abi]
 pub extern "C-unwind" fn lean_init_task_manager() {
-    lean_init_task_manager_using(get_lean_num_threads());
+    lean_init_task_manager_using(slean_base::concurrency::lean_num_threads());
 }
 
 #[abi]

@@ -10,13 +10,12 @@ use lean_types::{Prod, ProdApi};
 
 /// `addParenHeuristic s`: `s` unchanged when it starts with a bracket or has no whitespace,
 /// else parenthesized.
-fn add_paren_heuristic(s: LString) -> LString {
+pub fn add_paren_heuristic(s: LString) -> LString {
     let t = s.as_str();
     if ["(", "[", "{", "#["].iter().any(|p| t.starts_with(p)) {
         return s;
     }
-    // `Char.isWhitespace`: space, tab, carriage return, line feed.
-    if !t.chars().any(|c| matches!(c, ' ' | '\t' | '\r' | '\n')) {
+    if !t.chars().any(slean_base::chars::is_whitespace) {
         return s;
     }
     LString::new(&format!("({t})"))

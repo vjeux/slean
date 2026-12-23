@@ -148,16 +148,8 @@ pub fn get_string_value_q(e: &Expr) -> Option<LString> {
     }
 }
 
-/// The low 64 bits of a natural number (`UInt64.ofNat` and the narrower `ofNat`s truncate them).
-fn low_bits(n: &Nat) -> u64 {
-    match n.to_u64() {
-        Some(v) => v,
-        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
-    }
-}
-
 fn get_uint_value_q(m: &mut MetaM<'_>, e: &Expr, ty: &Name) -> MetaResult<Option<u64>> {
-    Ok(get_of_nat_value_q(m, e, ty)?.map(|(n, _)| low_bits(&n)))
+    Ok(get_of_nat_value_q(m, e, ty)?.map(|(n, _)| n.low_u64()))
 }
 
 /// `getUInt8Value? e`.
@@ -385,7 +377,7 @@ fn nat_to_rat(n: Nat) -> lean_types::init::data::rat::basic::Rat {
             .get()
             .clone(),
     ));
-    lean_obj::Value::from_obj(f.apply1(n.into_obj()))
+    lean_obj::Value::from_obj(f.into_apply1(n.into_obj()))
 }
 
 /// `getRatValue?.getRatValueNum? e`: an `OfNat` literal of `Rat`, or `Neg.neg` of one.

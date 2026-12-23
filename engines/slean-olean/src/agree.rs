@@ -5,10 +5,11 @@
 use crate::decode::{ConstantInfo, Decoder, DefinitionSafety, tag};
 use crate::encode::{ExprOf, LevelOf, expr_data, level_data, nat_hash};
 use crate::error::{Result, corrupt};
-use crate::image::{Image, NameComponent, Nat, Obj, Ptr, check_child};
+use crate::image::{Image, NameComponent, Obj, Ptr, check_child};
 use crate::module::ModuleData;
 use crate::term::TermsSink;
 use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::number::Natural;
 use slean_term::hash::{lean_mix_hash as mix_hash, lean_string_hash};
 
 /// `Name.hash .anonymous`.
@@ -300,7 +301,7 @@ impl<'a> Fields<'a> {
 
     /// The natural number at `p`, which has to be written as Lean writes it: boxed below 2^63, else its digits
     /// up to the last that isn't 0.
-    fn nat(&self, p: Ptr) -> Result<Nat> {
+    fn nat(&self, p: Ptr) -> Result<Natural> {
         let n = self.img.nat(p)?;
         if !p.is_scalar() {
             let (_, limbs) = self.img.obj(p)?.mpz_limbs()?;
@@ -339,11 +340,8 @@ impl<'a> Fields<'a> {
             check_child(q, pre)?;
             let of = match o.tag() {
                 1 => lean_string_hash(self.str(o.field(1)?)?),
-                _ => match self.nat(o.field(1)?)? {
-                    Nat::Small(n) => n,
-                    // (`Name.hash`'s, of a number past 64 bits)
-                    Nat::Big(_) => 17,
-                },
+                // (17 is `Name.hash`'s, of a number past 64 bits)
+                _ => self.nat(o.field(1)?)?.to_u64().unwrap_or(17),
             };
             self.found("name", q, hash(q)?, mix_hash(hash(pre)?, of))?;
             q = pre;
@@ -482,7 +480,7 @@ impl<'a> Fields<'a> {
                 tag::EXPR_LIT => {
                     let l = img.ctor(o.field(0)?, "a Literal")?;
                     ExprOf::Lit(match l.tag() {
-                        0 => nat_hash(&self.nat(l.field(0)?)?.limbs(), self.v4_37),
+                        0 => nat_hash(self.nat(l.field(0)?)?.limbs(), self.v4_37),
                         _ => lean_string_hash(self.str(l.field(0)?)?),
                     })
                 }
@@ -505,11 +503,8 @@ impl<'a> Fields<'a> {
 }
 
 /// `n`, an index in a term: below 2^64.
-fn small(n: Nat) -> Result<u64> {
-    match n {
-        Nat::Small(n) => Ok(n),
-        Nat::Big(_) => Err(corrupt("an index past 64 bits")),
-    }
+fn small(n: Natural) -> Result<u64> {
+    n.to_u64().ok_or_else(|| corrupt("an index past 64 bits"))
 }
 
 #[cfg(test)]
@@ -544,7 +539,10 @@ mod tests {
         let x = b.mk_name_from_dotted("x.y");
         let x = b.mk_name_num(x, 3);
         let c = b.mk_const(x, ls);
-        let (one, two) = (b.mk_nat_small(1), b.mk_nat_from_limbs(&[0, 1]));
+        let (one, two) = (
+            b.mk_nat_small(1),
+            b.mk_nat_lit(&Natural::from(2u64).pow(64)),
+        );
         let (text, var) = (b.mk_str_lit("Zürich"), b.mk_bvar(1));
         let (free, meta) = (b.mk_fvar(slean_term::FVarId(x.0)), b.mk_mvar(x));
         let mut e = b.mk_app(c, var);

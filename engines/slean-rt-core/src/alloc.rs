@@ -1462,19 +1462,24 @@ pub fn tune_system_heap(mmap_threshold_kib: u32) {
     let _ = mmap_threshold_kib;
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     {
-        let set = |k: &str| std::env::var_os(k).is_some();
-        if std::env::var("GLIBC_TUNABLES").is_ok_and(|t| t.contains("glibc.malloc.")) {
+        use slean_base::env::{
+            GLIBC_TUNABLES, MALLOC_ARENA_MAX, MALLOC_MMAP_THRESHOLD_, MALLOC_TRIM_THRESHOLD_, Var,
+        };
+        if GLIBC_TUNABLES
+            .text()
+            .is_some_and(|t| t.contains("glibc.malloc."))
+        {
             return;
         }
-        let knob = |key: &str, default: u32, env: &str| {
-            (!set(env))
+        let knob = |key: &str, default: u32, env: Var| {
+            (!env.is_set())
                 .then(|| slean_base::tune::<u32>(key).unwrap_or(default))
                 .filter(|v| *v > 0)
         };
         let settings = [
             (
                 libc::M_ARENA_MAX,
-                knob("glibc-arena-max", 2, "MALLOC_ARENA_MAX"),
+                knob("glibc-arena-max", 2, MALLOC_ARENA_MAX),
                 1,
             ),
             (
@@ -1482,7 +1487,7 @@ pub fn tune_system_heap(mmap_threshold_kib: u32) {
                 knob(
                     "glibc-mmap-threshold-kib",
                     mmap_threshold_kib,
-                    "MALLOC_MMAP_THRESHOLD_",
+                    MALLOC_MMAP_THRESHOLD_,
                 ),
                 1024,
             ),
@@ -1491,7 +1496,7 @@ pub fn tune_system_heap(mmap_threshold_kib: u32) {
                 knob(
                     "glibc-trim-threshold-kib",
                     trim_threshold_kib(mmap_threshold_kib),
-                    "MALLOC_TRIM_THRESHOLD_",
+                    MALLOC_TRIM_THRESHOLD_,
                 ),
                 1024,
             ),
@@ -1965,22 +1970,21 @@ fn end_out_of_memory(alone: bool, why: impl FnOnce()) -> ! {
     }
     #[cfg(not(feature = "runtime"))]
     let _ = (alone, why);
-    write_stderr(MESSAGE);
+    if crate::ending::first_to_say() {
+        write_stderr(MESSAGE);
+    }
     // spec 044 FR40: a build ends by name
     #[cfg(feature = "runtime")]
     crate::runs::fatal(libc::SIGABRT, false);
-    // SAFETY: `getenv` reads the environment in place; `_exit` ends the process without running
-    // anything else.
-    unsafe {
-        #[cfg(feature = "runtime")]
-        {
-            if !libc::getenv(c"LEAN_ABORT_ON_PANIC".as_ptr()).is_null() {
-                libc::abort();
-            }
-            crate::io::flush_stdout_without_waiting();
+    #[cfg(feature = "runtime")]
+    {
+        if crate::object::should_abort_on_panic() {
+            // SAFETY: ends the process.
+            unsafe { libc::abort() };
         }
-        libc::_exit(1)
+        crate::io::flush_stdout_without_waiting();
     }
+    crate::ending::force_exit(1)
 }
 
 /// Lean's internal panic: the runtime's (`crate::object::internal_panic`, which also flushes
@@ -1997,7 +2001,7 @@ fn internal_panic(msg: &[u8]) -> ! {
         write_stderr(b"INTERNAL PANIC: ");
         write_stderr(msg);
         write_stderr(b"\n");
-        std::process::exit(1)
+        crate::ending::after_streams(1)
     }
 }
 

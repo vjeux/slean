@@ -128,7 +128,7 @@ impl Ty {
         (v << s) >> s
     }
     fn of_nat_val(self, n: &Nat) -> i64 {
-        self.trunc(super::uint::nat_low_u64(n) as i64)
+        self.trunc(n.low_u64() as i64)
     }
     fn of_int_val(self, i: &Int) -> i64 {
         self.trunc(int_low_u64(i) as i64)
@@ -165,7 +165,7 @@ impl Ty {
                 lean_types::Boxed::new(v as u64).into_obj(),
             ),
         };
-        Expr::from_obj(Closure::from_obj(inst).apply1(arg))
+        Expr::from_obj(Closure::from_obj(inst).into_apply1(arg))
     }
 }
 

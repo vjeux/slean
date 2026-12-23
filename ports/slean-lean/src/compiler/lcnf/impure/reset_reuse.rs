@@ -29,7 +29,7 @@ use lean_types::{Boxed, BoxedApi, List, ListApi, OptionApi};
 use rustc_hash::FxHashSet;
 use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::hash_map::HashMapExt;
-use slean_rt::containers::name::quick_cmp;
+use slean_rt::containers::name::fvar_cmp;
 
 type Res<T> = Result<T, Exception>;
 const IMPURE: u8 = Purity::Impure as u8;
@@ -43,10 +43,6 @@ struct Ctx<'o> {
     already_found: FxHashSet<FKey>,
     relaxed_reuse: bool,
     ownedness: &'o LHashMap<FVarId, Boxed<Ownedness>>,
-}
-
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-    quick_cmp(a.name(), b.name())
 }
 
 /// `{ x }` as an `FVarIdSet`.

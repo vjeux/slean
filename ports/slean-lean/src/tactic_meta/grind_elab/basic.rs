@@ -197,7 +197,7 @@ fn profileit(
     let n = <GrindTacticM<'static> as lean_obj::monad::MonadHandle>::ARGS;
     let bind = Closure::from_fn_with(vec![action.into_obj()], n + 1, |caps, mut args| {
         args.pop();
-        lean_obj::closure::est_out(Ok(Closure::cast_ref(&caps[0]).apply(args)))
+        lean_obj::closure::est_out(Ok(Closure::from_obj(caps[0].take()).into_apply(args)))
     });
     let eio = bind
         .call(t, Vec::new())
@@ -444,8 +444,8 @@ fn expand_eval(
             with_elaborator(t, &decl_name, |t| {
                 with_tactic_info_context(t, stx, |t| {
                     // `adaptMacro m.value stx`
-                    let x =
-                        Closure::from_obj(mac.value().clone()).apply(vec![stx.clone().into_obj()]);
+                    let x = Closure::from_obj(mac.value().clone())
+                        .into_apply(vec![stx.clone().into_obj()]);
                     // `liftMacroM` (GrindTacticM's instances are TermElabM's, lifted).
                     let stx2 = crate::elab::term::term_elab_m::lift_macro_m_spec(
                         crate::tactic_meta::grind_elab::runtime::term(t),
@@ -484,7 +484,7 @@ fn eval(
             crate::tactic_meta::grind_elab::runtime::without_tactic_incrementality(t, true, |t| {
                 with_elaborator(t, &decl_name, |t| {
                     with_tactic_info_context(t, stx, |t| {
-                        f.call(t, vec![stx.clone().into_obj()])
+                        f.into_call(t, vec![stx.clone().into_obj()])
                             .map(drop)
                             .map_err(Exception::from_obj)
                     })
@@ -722,7 +722,7 @@ pub fn lift_goal_m<R>(
 }
 
 /// `liftActionCore a`: the action on the main goal, failing when it does not apply.
-pub fn lift_action_core(t: &mut GrindTacticM<'_>, a: &Closure) -> Res<LiftActionCoreResult> {
+pub fn lift_action_core(t: &mut GrindTacticM<'_>, a: Closure) -> Res<LiftActionCoreResult> {
     let goal = get_main_goal(t)?;
     let ka = Closure::from_monadic_fn::<GrindFamily>(1, |g, _| {
         let r: Res<()> = crate::tactic::meta::tactic::util::throw_error(
@@ -736,7 +736,7 @@ pub fn lift_action_core(t: &mut GrindTacticM<'_>, a: &Closure) -> Res<LiftAction
         Ok(ActionResult::stuck(List::cons(goal, List::nil())).into_obj())
     });
     let r = lift_grind_m(t, |g| {
-        a.call(g, vec![goal.into_obj(), ka.into_obj(), kp.into_obj()])
+        a.into_call(g, vec![goal.into_obj(), ka.into_obj(), kp.into_obj()])
             .map(ActionResult::from_obj)
             .map_err(Exception::from_obj)
     })?;
@@ -754,7 +754,7 @@ pub fn lift_action_core(t: &mut GrindTacticM<'_>, a: &Closure) -> Res<LiftAction
 
 /// `liftAction a`.
 pub fn lift_action(t: &mut GrindTacticM<'_>, a: &Closure) -> Res<()> {
-    lift_action_core(t, a).map(drop)
+    lift_action_core(t, a.clone()).map(drop)
 }
 
 /// `done`: reports the unsolved goals (admitting them) and aborts when there are any.
@@ -855,8 +855,8 @@ pub mod exports {
     use super::*;
 
     /// Runs a `GrindTacticM α` closure.
-    fn run(t: &mut GrindTacticM<'_>, x: &Closure) -> Res<Obj> {
-        x.call(t, vec![]).map_err(Exception::from_obj)
+    fn run(t: &mut GrindTacticM<'_>, x: Closure) -> Res<Obj> {
+        x.into_call(t, vec![]).map_err(Exception::from_obj)
     }
 
     /// `Grind.tryCatch x h`.
@@ -864,7 +864,7 @@ pub mod exports {
         let (x, h) = (Closure::from_obj(x), Closure::from_obj(h));
         super::try_catch_grind(
             t,
-            |t| run(t, &x),
+            |t| run(t, x),
             |t, e| h.call(t, vec![e.into_obj()]).map_err(Exception::from_obj),
         )
     }
@@ -875,7 +875,7 @@ pub mod exports {
         let (x, y) = (Closure::from_obj(x), Closure::from_obj(y));
         super::or_else(
             t,
-            |t| run(t, &x),
+            |t| run(t, x),
             |t| y.call(t, vec![Obj::boxed(0)]).map_err(Exception::from_obj),
         )
     }
@@ -888,19 +888,19 @@ pub mod exports {
         x: Obj,
     ) -> Res<Obj> {
         let x = Closure::from_obj(x);
-        super::with_macro_expansion(t, &before, &after, |t| run(t, &x))
+        super::with_macro_expansion(t, &before, &after, |t| run(t, x))
     }
 
     /// `focus k`.
     pub fn focus(t: &mut GrindTacticM<'_>, k: Obj) -> Res<Obj> {
         let k = Closure::from_obj(k);
-        super::focus(t, |t| run(t, &k))
+        super::focus(t, |t| run(t, k))
     }
 
     /// `liftGrindM k`.
     pub fn lift_grind_m(t: &mut GrindTacticM<'_>, k: Obj) -> Res<Obj> {
         let k = Closure::from_obj(k);
-        super::lift_grind_m(t, |g| k.call(g, vec![]).map_err(Exception::from_obj))
+        super::lift_grind_m(t, |g| k.into_call(g, vec![]).map_err(Exception::from_obj))
     }
 }
 
@@ -1151,16 +1151,16 @@ pub fn entry_grind_tactic_m_run_at_goal(
         t,
         mvar_id,
         params,
-        |gt| k.call(gt, vec![]).map_err(Exception::from_obj),
+        |gt| k.into_call(gt, vec![]).map_err(Exception::from_obj),
         sym,
     )?;
     Ok(lean_types::Prod::new(a, s))
 }
 
 /// A `GrindTacticM` action given as a closure, run on this handle.
-fn run_action(t: &mut GrindTacticM<'_>, x: &Obj, args: Vec<Obj>) -> Res<Obj> {
-    Closure::cast_ref(x)
-        .call(t, args)
+fn run_action(t: &mut GrindTacticM<'_>, x: Obj, args: Vec<Obj>) -> Res<Obj> {
+    Closure::from_obj(x)
+        .into_call(t, args)
         .map_err(Exception::from_obj)
 }
 
@@ -1169,8 +1169,8 @@ fn run_action(t: &mut GrindTacticM<'_>, x: &Obj, args: Vec<Obj>) -> Res<Obj> {
 pub fn entry_try_catch_restore(t: &mut GrindTacticM<'_>, x: Obj, h: Obj) -> Res<Obj> {
     try_catch_restore(
         t,
-        |t| run_action(t, &x, Vec::new()),
-        |t, e| run_action(t, &h, vec![e.into_obj()]),
+        |t| run_action(t, x, Vec::new()),
+        |t, e| run_action(t, h, vec![e.into_obj()]),
     )
 }
 
@@ -1216,11 +1216,11 @@ pub fn inst_monad_lam_1(
     s8: &Obj,
 ) -> Obj {
     let args = slot_args([s1, s2, s3, s4, s5, s6, s7, s8]);
-    match lean_obj::closure::decode_est_out(Closure::cast_ref(&x).apply(args.clone())) {
+    match lean_obj::closure::decode_est_out(Closure::from_obj(x).into_apply(args.clone())) {
         Ok(a) => {
             let mut fa = vec![a];
             fa.extend(args);
-            Closure::cast_ref(&f).apply(fa)
+            Closure::from_obj(f).into_apply(fa)
         }
         Err(e) => lean_obj::closure::est_out(Err(e)),
     }

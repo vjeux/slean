@@ -215,7 +215,7 @@ impl P<'_> {
                                 .into_obj(),
                         );
                         let r: Except<LString, Message> =
-                            Except::from_obj(inst.apply1(a0.clone().into_obj()));
+                            Except::from_obj(inst.into_apply1(a0.clone().into_obj()));
                         match r.view() {
                             ExceptView::Ok { a0: m } => match m.view() {
                                 MessageView::ResponseError {
@@ -530,8 +530,10 @@ fn structured_from_json(j: Json) -> Result<Obj, LString> {
         crate::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_STRUCTURED
             .get()
             .clone();
-    match Except::<LString, Obj>::from_obj(Closure::from_obj(inst.into_obj()).apply1(j.into_obj()))
-        .view()
+    match Except::<LString, Obj>::from_obj(
+        Closure::from_obj(inst.into_obj()).into_apply1(j.into_obj()),
+    )
+    .view()
     {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => Err(a0.clone()),
@@ -649,7 +651,7 @@ pub fn coe_out_response_message(inst: Obj, r: Obj) -> Obj {
     let r = Response::<Obj>::from_obj(r);
     Message::response(
         r.id().clone(),
-        Json::from_obj(Closure::cast_ref(&inst).apply1(r.result().clone())),
+        Json::from_obj(Closure::from_obj(inst).into_apply1(r.result().clone())),
     )
     .into_obj()
 }
@@ -659,7 +661,9 @@ pub fn coe_out_response_message(inst: Obj, r: Obj) -> Obj {
 pub fn coe_out_response_error_message(inst: Obj, r: Obj) -> Obj {
     let r = ResponseError::<Obj>::from_obj(r);
     let data = match r.data_q().get() {
-        Some(d) => LOption::some(Json::from_obj(Closure::cast_ref(&inst).apply1(d.clone()))),
+        Some(d) => LOption::some(Json::from_obj(
+            Closure::from_obj(inst).into_apply1(d.clone()),
+        )),
         None => LOption::none(),
     };
     Message::response_error(r.id().clone(), r.code(), r.message().clone(), data).into_obj()
@@ -746,7 +750,9 @@ pub fn from_json_notification(inst_structured: Obj, inst: Obj, j: Obj) -> Obj {
         &inst_structured,
         &LOption::<Obj>::from_obj(params_q.clone().into_obj()),
     );
-    match Except::<LString, Obj>::from_obj(Closure::cast_ref(&inst).apply1(pj.into_obj())).view() {
+    match Except::<LString, Obj>::from_obj(Closure::from_obj(inst).into_apply1(pj.into_obj()))
+        .view()
+    {
         ExceptView::Ok { a0 } => {
             str_except(Ok(
                 Notification::<Obj>::mk(method.clone(), a0.clone()).into_obj()

@@ -5,20 +5,20 @@
 //!
 //! The error message of a failed `apply` (`throwApplyError`, a lazy message built with Lean's
 //! pretty-printing helpers) and the approximate unifier call (`isDefEqApply`) are the compiled
-//! originals, through [`crate::meta::meta_tactic::calls`].
+//! originals, through [`crate::tactic::calls`].
 
 use crate::core::rt::message::indent_expr;
 use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
-use crate::meta::meta_tactic::calls;
-use crate::meta::meta_tactic::expr_util::{app_fn_args, mk_app_n};
-use crate::meta::meta_tactic::names;
 use crate::meta::tactic_util::{
     append_tag, check_not_assigned, get_tag, get_type, get_type_prime, head_beta_type,
     mk_fresh_expr_synthetic_opaque_mvar, set_tag, throw_error, throw_tactic_ex,
 };
+use crate::tactic::calls;
+use crate::tactic::expr_util::{app_fn_args, mk_app_n};
+use crate::tactic::names;
 use lean_obj::{LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::meta::defs::{ApplyConfig, ApplyConfigApi, ApplyNewGoals};

@@ -191,7 +191,7 @@ pub mod lake_config_lams {
     /// The modify closure of `LakeConfig.cache`: `f cfg`.
     #[lean_obj::lean_export("Lake.LakeConfig.cache._proj._lam_2")]
     pub fn cache_modify(f: Obj, cfg: Obj) -> Obj {
-        lean_obj::closure::Closure::cast_ref(&f).apply(vec![cfg])
+        lean_obj::closure::Closure::from_obj(f).into_apply(vec![cfg])
     }
 
     /// `LakeConfig.cache`'s default (the default `CacheConfig`).
