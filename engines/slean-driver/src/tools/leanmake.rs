@@ -51,8 +51,8 @@ pub fn main() -> ! {
     let plan = match plan(
         &bin,
         Path::new("Makefile").is_file(),
-        std::env::var_os("MAKE"),
-        std::env::var_os("PATH"),
+        slean_base::env::MAKE.get(),
+        slean_base::env::PATH.get(),
         std::env::args_os().skip(1),
     ) {
         Ok(p) => p,

@@ -90,7 +90,7 @@ pub(super) fn holds(plan: &Plan, cmd: &Command) -> Result<(), String> {
         return Err("other terminals".into());
     }
     for (name, value) in &plan.env {
-        let now = std::env::var_os(path_of(name).as_os_str());
+        let now = slean_base::env::of_the_process(path_of(name).as_os_str());
         if now.as_ref().map(|v| v.as_encoded_bytes()) != value.as_deref() {
             return Err(format!("${} changed", show(name)));
         }

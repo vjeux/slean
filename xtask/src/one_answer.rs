@@ -111,6 +111,7 @@ const QUESTIONS: &[Question] = &[
         asks: "where is Lean's toolchain?",
         owner: &[],
         words: &[
+            In("slean_base::env::LEAN_SYSROOT"),
             Is("LEAN_SYSROOT"),
             Is("LAKE_OVERRIDE_LEAN"),
             Is("--print-prefix"),
@@ -200,8 +201,20 @@ const QUESTIONS: &[Question] = &[
             In("std::env::var_os"),
             In("std::env::vars"),
             In("std::env::vars_os"),
+            In("std::env::temp_dir"),
+            In("libc::getenv"),
+        ],
+    },
+    Question {
+        name: "environment-change",
+        asks: "who changes the environment?",
+        owner: &["engines/slean-rt-core/src/uv/sys.rs"],
+        words: &[
             In("std::env::set_var"),
             In("std::env::remove_var"),
+            In("libc::setenv"),
+            In("libc::unsetenv"),
+            In("libc::putenv"),
         ],
     },
     Question {
@@ -279,6 +292,9 @@ const QUESTIONS: &[Question] = &[
 /// What compares slean with stock Lean or measures it: a second way is its job.
 const TOOLS: &[&str] = &["slean-oracle", "slean-test-env", "slean-fuzz"];
 
+/// What runs while slean is built, in rustc or beside it, and not in slean.
+const BUILD: &[&str] = &["lean-obj-macros"];
+
 /// Whether the check reads the file at `path`, from the repository's root: a crate's own code, but for what's
 /// generated.
 fn reads(path: &str) -> bool {
@@ -288,6 +304,7 @@ fn reads(path: &str) -> bool {
     crate::util::CRATE_ROOTS.contains(&root)
         && path.ends_with(".rs")
         && !TOOLS.contains(&krate)
+        && !BUILD.contains(&krate)
         && !parts.any(|p| {
             matches!(
                 p,
@@ -299,6 +316,7 @@ fn reads(path: &str) -> bool {
                     | "gen_pp"
                     | "tests.rs"
                     | "build.rs"
+                    | "build_support"
             )
         })
 }
@@ -717,10 +735,17 @@ fn words_in(text: &str) -> Vec<Found> {
     // what each name here is short for: a `use` may stand below what uses it
     let mut names: HashMap<&str, &str> = HashMap::new();
     let mut paths: Vec<(usize, String)> = Vec::new();
+    // the modules that are imported whole: any name may be one of theirs
+    let mut whole: BTreeSet<&str> = BTreeSet::new();
     for t in &toks {
         if let Kind::Import(path, name) = &t.kind {
-            names.insert(name, path);
-            paths.push((t.line, path.clone()));
+            match path.strip_suffix('*') {
+                Some(module) => drop(whole.insert(module)),
+                None => {
+                    names.insert(name, path);
+                    paths.push((t.line, path.clone()));
+                }
+            }
         }
     }
     let mark = |i: usize, c: char| toks.get(i).is_some_and(|t| t.kind == Kind::Mark(c));
@@ -758,7 +783,8 @@ fn words_in(text: &str) -> Vec<Found> {
                 i += 1;
             }
             Kind::Name(n) => {
-                let mut path = names.get(n.as_str()).unwrap_or(&n.as_str()).to_string();
+                let known = names.get(n.as_str());
+                let mut path = known.unwrap_or(&n.as_str()).to_string();
                 i += 1;
                 while mark(i, ':') && mark(i + 1, ':') {
                     let Some(Kind::Name(n)) = toks.get(i + 2).map(|t| &t.kind) else {
@@ -767,6 +793,9 @@ fn words_in(text: &str) -> Vec<Found> {
                     path.push_str("::");
                     path.push_str(n);
                     i += 3;
+                }
+                if known.is_none() {
+                    paths.extend(whole.iter().map(|m| (line, format!("{m}{path}"))));
                 }
                 paths.push((line, path));
             }
@@ -798,9 +827,7 @@ fn words_in(text: &str) -> Vec<Found> {
         };
         hit(line, &path, &|w| {
             let below = |p: &str| path.strip_prefix(p).is_some_and(|r| r.starts_with("::"));
-            // (all of a module, imported)
-            let all = |p: &str| path.strip_suffix('*').is_some_and(|m| p.starts_with(m));
-            matches!(w, In(p) if path == *p || below(p) || all(p))
+            matches!(w, In(p) if path == *p || below(p))
         });
     }
     out.sort();
@@ -1288,7 +1315,8 @@ mod tests {
         assert_eq!(lines("whole-file", by_name), [1, 3]);
         let other = "use std::fs as disk;\nuse std::fs::rename as put;\nfn f() { disk::rename(a, b); put(a, b) }";
         assert_eq!(lines("whole-file", other), [2, 3, 3]);
-        assert_eq!(lines("whole-file", "use std::fs::*;\nfn f() {}"), [1]);
+        let whole = "use std::fs::*;\nfn f() { copy(a, b);\nrename(a, b); }";
+        assert_eq!(lines("whole-file", whole), [3]);
         assert_eq!(
             lines("whole-file", "fn f() { retry!(std::fs::rename(a, b)) }"),
             [1]

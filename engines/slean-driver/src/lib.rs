@@ -175,7 +175,7 @@ static SLEAN_BINARY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 /// The oracle's record of what ran (spec 040 FR3): with `SLEAN_INTERNAL_TRACE` naming a file, every
 /// invocation appends its arguments to it, whichever tool it is started as, before that tool runs.
 fn record_invocation() {
-    let Some(trace) = std::env::var_os("SLEAN_INTERNAL_TRACE") else {
+    let Some(trace) = slean_base::env::SLEAN_INTERNAL_TRACE.get() else {
         return;
     };
     let file = std::fs::OpenOptions::new()

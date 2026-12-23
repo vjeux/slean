@@ -7,11 +7,6 @@ use crate::cdn::{Entry, PackageRev};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
-/// The environment variable that turns fetching on (FR4): `1` for the official CDN repository
-/// ([`OFFICIAL_REPO`]), or a channel release's download URL (`https://...` or `file://...`, a
-/// mirror). Unset, empty or `0`, slean fetches nothing: opt-in until vjeux says otherwise.
-pub const ENV: &str = "SLEAN_CDN";
-
 /// The CDN repository on GitHub (live since Dec 13 2026), whose releases are the channels.
 pub const OFFICIAL_REPO: &str = crate::cdn::CDN_REPO;
 
@@ -23,11 +18,11 @@ pub fn official_base_url(channel: &crate::cdn::Channel) -> String {
     )
 }
 
-/// Where to fetch `channel`'s objects from, as [`ENV`] says (spec 035 FR16, on by default): the
+/// Where to fetch `channel`'s objects from, as [`SLEAN_CDN`](slean_base::env::SLEAN_CDN) says (spec 035 FR16, on by default): the
 /// official repository's channel release when unset, empty or `1`; `None` (off) for `0`, `off` or
 /// `false`; any other value is a channel release's URL.
 pub fn base_url(channel: &crate::cdn::Channel) -> Option<String> {
-    base_url_for(std::env::var(ENV).ok().as_deref(), channel)
+    base_url_for(slean_base::env::SLEAN_CDN.text().as_deref(), channel)
 }
 
 fn base_url_for(value: Option<&str>, channel: &crate::cdn::Channel) -> Option<String> {
@@ -42,11 +37,6 @@ fn base_url_for(value: Option<&str>, channel: &crate::cdn::Channel) -> Option<St
         }
         Some(url) => Some(url.trim_end_matches('/').to_string()),
     }
-}
-
-/// The raw value of [`ENV`], if set (prefer [`base_url`], which reads its default and its off values).
-pub fn base_url_from_env() -> Option<String> {
-    std::env::var(ENV).ok().filter(|v| !v.trim().is_empty())
 }
 
 /// The package a lakefile declares, for a workspace Lake has not resolved yet: `name = "..."` in
@@ -237,12 +227,7 @@ pub const PACK_FILE: &str = "cdn.package.slean";
 /// Lake builds natively (the default), else [`Mode::Hydrate`] (`SLEAN_PACK=0`: slean-lake's native
 /// rule, without its check that the toolchain writes `.slean` files).
 pub fn mode_from_env() -> Mode {
-    mode_in(std::env::var_os("SLEAN_PACK").as_deref())
-}
-
-/// [`mode_from_env`] with `SLEAN_PACK`'s value.
-fn mode_in(pack: Option<&std::ffi::OsStr>) -> Mode {
-    if slean_base::packs_off(pack) {
+    if slean_base::olean_only() {
         Mode::Hydrate
     } else {
         Mode::Pack
@@ -1271,17 +1256,6 @@ mod tests {
         let pack = dir.join("lib/lean").join(PACK_FILE);
         crate::lake_traces::read_pack(&pack).is_some_and(|r| r.contains_key(&format!("dep/{rel}")))
             && !dir.join(rel).exists()
-    }
-
-    /// spec 017 FR45: a fetch installs a package pack unless `SLEAN_PACK=0` (perf-daemon:
-    /// slean-lake's rule; the old opt-in variable is gone).
-    #[test]
-    fn install_mode_follows_native_slean() {
-        use std::ffi::OsStr;
-        assert_eq!(mode_in(None), Mode::Pack);
-        assert_eq!(mode_in(Some(OsStr::new("0"))), Mode::Hydrate);
-        assert_eq!(mode_in(Some(OsStr::new("off"))), Mode::Hydrate);
-        assert_eq!(mode_in(Some(OsStr::new("1"))), Mode::Pack);
     }
 
     /// A compact package pack (no modules) and its content id, standing for an object.

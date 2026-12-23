@@ -254,18 +254,12 @@ pub fn add_proof_entries(entries: Vec<([u8; 32], Vec<u8>)>) {
         .extend(entries);
 }
 
-/// spec 017 FR69: set (to `1`) by Lake for a module's `lean -o M.slean -c M.c`, whose C then goes into
-/// the `.slean`, Lake writing the file for a target that asks for it. A run anyone else asks for
-/// writes the file `-c` names.
-pub const C_IN_SLEAN: &str = "SLEAN_INTERNAL_C_IN_SLEAN";
-
-/// Whether Lake asked for that ([`C_IN_SLEAN`]) in the bound session's run (spec 044 FR8: a session's
-/// own variable first, as a Lake worker runs several modules' `lean` in one process).
+/// spec 017 FR69: whether the C that `-c` asks for goes into the module's `.slean`, where Lake writes the file from for a
+/// target that asks for it: Lake says so to a module's `lean -o M.slean -c M.c`. A run that anyone else asks for writes
+/// the file that `-c` names.
 pub(crate) fn c_in_slean() -> bool {
-    match slean_rt::session::env_var(C_IN_SLEAN) {
-        Some(v) => v.is_some_and(|v| !v.is_empty()),
-        None => std::env::var_os(C_IN_SLEAN).is_some_and(|v| !v.is_empty()),
-    }
+    let set = slean_base::env::SLEAN_INTERNAL_C_IN_SLEAN.get();
+    set.is_some_and(|v| !v.is_empty())
 }
 
 /// Which text of its own a module written as a `.slean` keeps there ([`put_text`]).
@@ -281,7 +275,7 @@ type ModuleTexts = HashMap<(String, ModuleText), Vec<u8>>;
 
 /// spec 017 FR62, FR69: the `.ilean` and the C of each module this process elaborates and writes as
 /// a `.slean`, by the `.slean`'s path less its extension (`lean -o M.slean -i M.ilean` stores the first
-/// in the module's `.slean`, not in a file of its own, and Lake's runs the second, [`C_IN_SLEAN`]):
+/// in the module's `.slean`, not in a file of its own, and Lake's runs the second, [`c_in_slean`]):
 /// runs writing two packages' modules of one name at once each take their own (Lake's tests
 /// "identical providers", "similar providers").
 fn texts() -> &'static crate::sync::Mutex<ModuleTexts> {

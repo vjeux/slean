@@ -221,25 +221,6 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
     0
 }
 
-/// Environment variables that configure process-wide singletons (`OnceLock`s, runtime allocator,
-/// thread pool, proof-cache root) and therefore cannot be overridden per session (spec 044 FR12).
-/// `SLEAN_INTERNAL_C_IN_SLEAN` (spec 017 FR69) is read through the session's own variables, and
-/// intentionally excluded here so Lake builds stay in-process.
-fn is_process_wide_env(name: &str) -> bool {
-    (name.starts_with("SLEAN_") && name != slean_lean::env::native_slean::C_IN_SLEAN)
-        || matches!(
-            name,
-            "LEAN_NUM_THREADS"
-                | "LEAN_STACK_SIZE_KB"
-                | "LEAN_MAIN_USE_THREAD"
-                | "LEAN_ABORT_ON_PANIC"
-                | "LEAN_BACKTRACE"
-                | "LEAN_BACKTRACE_RAW"
-                | "LEAN_ABORT_ON_NONLINEAR"
-                | "XDG_CACHE_HOME"
-        )
-}
-
 /// spec 044: runs the request `req` as a session of this process, on a thread of its own, its
 /// standard streams captured; `Err` declines it.
 fn serve_session(req: &Json) -> Result<Ran, String> {
@@ -257,12 +238,10 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
         let [name, value] = &pair[..] else {
             return Err("a malformed variable".into());
         };
-        if is_process_wide_env(name)
-            && std::env::var_os(name).as_deref() != Some(std::ffi::OsStr::new(value))
-        {
-            return Err(format!("{name} differs from the worker's"));
-        }
         env.push((name.clone(), value.clone()));
+    }
+    if let Some(name) = slean_base::env::settled_otherwise(&env) {
+        return Err(format!("{name} differs from the worker's"));
     }
     if let Some(why) = crate::worker_decline::declined(&argv, std::path::Path::new(cwd)) {
         return Err(why);
@@ -517,16 +496,12 @@ pub fn run_in_process(
         .find(|a| a.ends_with(".lean"))
         .map(String::as_str)
         .unwrap_or("");
-    for (name, value) in env {
-        if is_process_wide_env(name)
-            && std::env::var_os(name).as_deref() != Some(std::ffi::OsStr::new(value))
-        {
-            slean_base::logln!(
-                "lake-worker",
-                "in-process decline {file} {name} differs from process"
-            );
-            return None;
-        }
+    if let Some(name) = slean_base::env::settled_otherwise(env) {
+        slean_base::logln!(
+            "lake-worker",
+            "in-process decline {file} {name} differs from process"
+        );
+        return None;
     }
     if let Some(why) = crate::worker_decline::declined(args, &cwd) {
         slean_base::logln!("lake-worker", "in-process decline {file} {why}");

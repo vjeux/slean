@@ -850,9 +850,8 @@ pub fn mk_build_context(ws: Obj, cfg: Obj, jobs: Obj, cancel_tk_q: LOption<Cance
             .get()
             .is_none()
     {
-        // spec 031 FR106: observed (no plan watches this variable otherwise).
-        let v = crate::plan::obs::var_os("MACOSX_DEPLOYMENT_TARGET")
-            .and_then(|v| v.into_string().ok())
+        let v = slean_base::env::MACOSX_DEPLOYMENT_TARGET
+            .text()
             .unwrap_or_else(|| "99.0".to_string());
         cfg.make_mut()
             .expect("a BuildConfig")

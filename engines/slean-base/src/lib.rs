@@ -58,20 +58,24 @@ use std::path::{Path, PathBuf};
 /// `$<xdg>/slean`, else `$HOME/<fallback>/slean`, `var` reading the environment; an empty value
 /// is no value (the XDG base directory rule). On Windows, also falls back to `%LOCALAPPDATA%`
 /// (cache) / `%APPDATA%` (config) or `%USERPROFILE%/<fallback>` (spec 035 FR11).
-fn user_dir(var: impl Fn(&str) -> Option<OsString>, xdg: &str, fallback: &str) -> Option<PathBuf> {
-    let set = |name: &str| var(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-    let base = set(xdg).or_else(|| set("HOME").map(|h| h.join(fallback)));
+fn user_dir(
+    value: impl Fn(env::Var) -> Option<OsString>,
+    xdg: env::Var,
+    fallback: &str,
+) -> Option<PathBuf> {
+    let set = |var| value(var).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let base = set(xdg).or_else(|| set(env::HOME).map(|h| h.join(fallback)));
     #[cfg(windows)]
     let base = base
         .or_else(|| {
-            let win_var = if xdg == "XDG_CACHE_HOME" {
-                "LOCALAPPDATA"
+            let windows = if xdg.name == env::XDG_CACHE_HOME.name {
+                env::LOCALAPPDATA
             } else {
-                "APPDATA"
+                env::APPDATA
             };
-            set(win_var)
+            set(windows)
         })
-        .or_else(|| set("USERPROFILE").map(|h| h.join(fallback)));
+        .or_else(|| set(env::USERPROFILE).map(|h| h.join(fallback)));
     base.map(|d| d.join("slean"))
 }
 
@@ -79,7 +83,7 @@ fn user_dir(var: impl Fn(&str) -> Option<OsString>, xdg: &str, fallback: &str) -
 /// only, never from a pack.
 pub fn olean_only() -> bool {
     static O: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
-    *O.get_or_init(|| packs_off(std::env::var_os("SLEAN_PACK").as_deref()))
+    *O.get_or_init(|| packs_off(env::SLEAN_PACK.get().as_deref()))
 }
 
 /// spec 007 DEC-3: whether `SLEAN_PACK`'s value `v` turns slean's packs off (`0`, `off` or
@@ -92,7 +96,7 @@ pub fn packs_off(v: Option<&std::ffi::OsStr>) -> bool {
 /// spec 007 FR1: the root of slean's caches: `$XDG_CACHE_HOME/slean`, else `$HOME/.cache/slean`
 /// (`None` with neither).
 pub fn cache_root() -> Option<PathBuf> {
-    user_dir(|v| std::env::var_os(v), "XDG_CACHE_HOME", ".cache")
+    user_dir(env::Var::get, env::XDG_CACHE_HOME, ".cache")
 }
 
 /// spec 007 FR1: the cache `name`, a directory of [`cache_root`].
@@ -109,7 +113,7 @@ pub fn cache_dir_in(cache_home: &Path, name: &str) -> PathBuf {
 /// The root of slean's own configuration: `$XDG_CONFIG_HOME/slean`, else `$HOME/.config/slean`
 /// (`None` with neither).
 pub fn config_root() -> Option<PathBuf> {
-    user_dir(|v| std::env::var_os(v), "XDG_CONFIG_HOME", ".config")
+    user_dir(env::Var::get, env::XDG_CONFIG_HOME, ".config")
 }
 
 /// A key: 32 bytes.
@@ -230,10 +234,10 @@ fn make_secret(path: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    fn env<'a>(vars: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<OsString> + 'a {
-        move |name| {
+    fn given<'a>(vars: &'a [(&'a str, &'a str)]) -> impl Fn(env::Var) -> Option<OsString> + 'a {
+        move |var| {
             vars.iter()
-                .find(|(n, _)| *n == name)
+                .find(|(n, _)| *n == var.name)
                 .map(|(_, v)| OsString::from(v))
         }
     }
@@ -242,7 +246,7 @@ mod tests {
     /// empty variable counts as unset; with neither there is none.
     #[test]
     fn the_cache_root_follows_xdg_then_home() {
-        let root = |vars: &[(&str, &str)]| user_dir(env(vars), "XDG_CACHE_HOME", ".cache");
+        let root = |vars: &[(&str, &str)]| user_dir(given(vars), env::XDG_CACHE_HOME, ".cache");
         assert_eq!(
             root(&[("XDG_CACHE_HOME", "/c"), ("HOME", "/h")]),
             Some(PathBuf::from("/c/slean"))
@@ -350,13 +354,13 @@ mod pack_tests {
 /// the other one said and how it ended.
 #[cfg(test)]
 fn alone(test: &str) -> Option<std::process::Output> {
-    const ALONE: &str = "SLEAN_INTERNAL_TEST_ALONE";
-    if std::env::var_os(ALONE).is_some() {
+    let alone = env::SLEAN_INTERNAL_TEST_ALONE;
+    if alone.is_set() {
         return None;
     }
     let out = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", test, "--nocapture", "--test-threads=1"])
-        .env(ALONE, "1")
+        .env(alone.name, "1")
         .output()
         .unwrap();
     let said = String::from_utf8_lossy(&out.stdout);

@@ -34,23 +34,21 @@ pub fn plan_path(root: &Path) -> PathBuf {
 }
 
 /// spec 031 FR106: whether an environment variable belongs to every plan, read or not: slean's
-/// own code reads some outside Lean's `IO.getEnv` (which the plan observes one by one), and git
-/// and the C compiler read their own. Those with these prefixes and these names.
+/// own code reads some outside Lean's `IO.getEnv` (which the plan observes one by one), all of them in slean-base's
+/// lists, and git and the C compiler read their own: those with these prefixes and these names.
 pub(crate) fn watched_env(name: &[u8]) -> bool {
     const PREFIXES: &[&[u8]] = &[b"SLEAN_", b"LAKE", b"LEAN", b"ELAN", b"GIT_"];
     const NAMES: &[&[u8]] = &[
-        b"PATH",
-        b"HOME",
-        b"XDG_CACHE_HOME",
-        b"XDG_CONFIG_HOME",
         b"TERM",
         b"NO_COLOR",
         b"CC",
-        b"TMPDIR",
         // (whose repositories git trusts when the superuser asks)
         b"SUDO_UID",
     ];
-    PREFIXES.iter().any(|p| name.starts_with(p)) || NAMES.contains(&name)
+    let read = |name| slean_base::env::known(name).is_some();
+    std::str::from_utf8(name).is_ok_and(read)
+        || PREFIXES.iter().any(|p| name.starts_with(p))
+        || NAMES.contains(&name)
 }
 
 /// A `lake build` the plan cache serves: its arguments after `lake` and its workspace directory
@@ -132,4 +130,29 @@ pub fn begin(args: &[CString]) {
 /// spec 031 FR106: ends this run's recording, saving the plan when the run is replayable.
 pub fn finish(code: i32) {
     record::finish(code);
+}
+
+#[cfg(test)]
+mod tests {
+    use slean_base::env::{INTERNAL_VARS, OTHER_VARS, USER_VARS};
+
+    /// spec 031 FR106, spec 007 FR12: every plan watches each variable that slean reads itself, and those that git and
+    /// the C compiler read; not one that none of them does.
+    #[test]
+    fn a_plan_watches_what_slean_reads() {
+        let watched = |name: &str| super::watched_env(name.as_bytes());
+        for var in [USER_VARS, INTERNAL_VARS, OTHER_VARS].concat() {
+            assert!(watched(var.name), "{}", var.name);
+        }
+        for name in [
+            "GIT_DIR",
+            "LEAN_CC",
+            "LAKE_NO_CACHE",
+            "NO_COLOR",
+            "SUDO_UID",
+        ] {
+            assert!(watched(name), "{name}");
+        }
+        assert!(!watched("EDITOR") && !super::watched_env(b"\xff"));
+    }
 }

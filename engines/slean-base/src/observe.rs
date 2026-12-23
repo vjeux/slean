@@ -261,19 +261,6 @@ pub fn canonicalize(path: impl AsRef<Path>) -> std::io::Result<PathBuf> {
     r
 }
 
-/// `std::env::var_os`, observed.
-pub fn var_os(name: impl AsRef<OsStr>) -> Option<OsString> {
-    let name = name.as_ref();
-    let v = std::env::var_os(name);
-    if on() {
-        emit(&Event::Env {
-            name: name.as_encoded_bytes(),
-            value: v.as_ref().map(|v| v.as_encoded_bytes()),
-        });
-    }
-    v
-}
-
 /// A change to the file system slean-lake makes natively (`what` at `path`), reported before it
 /// is made: a recorded run that changes anything outside slean's caches is not replayable.
 pub fn mutate(what: &'static str, path: &Path) {

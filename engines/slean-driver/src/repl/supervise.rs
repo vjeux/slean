@@ -104,7 +104,8 @@ struct Worker {
 
 /// The shared server's socket, when sessions go to one (`SLEAN_REPL_SERVER`).
 fn server_socket() -> Option<std::path::PathBuf> {
-    std::env::var_os("SLEAN_REPL_SERVER")
+    slean_base::env::SLEAN_REPL_SERVER
+        .get()
         .filter(|s| !s.is_empty())
         .map(std::path::PathBuf::from)
 }

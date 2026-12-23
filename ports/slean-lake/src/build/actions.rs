@@ -467,7 +467,7 @@ pub fn compile_lean_module(
         crate::util::elog::with_log_error_pos(log, |log| {
             let mut env = vec![("LEAN_PATH", search_path(&lean_path))];
             if native {
-                env.push((slean_lean::env::native_slean::C_IN_SLEAN, "1".into()));
+                env.push((slean_base::env::SLEAN_INTERNAL_C_IN_SLEAN.name, "1".into()));
             }
             let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
             // spec 031 FR66: in a worker (logged as the command it stands for);

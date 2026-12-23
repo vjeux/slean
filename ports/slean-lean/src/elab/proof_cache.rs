@@ -134,10 +134,10 @@ pub fn dir() -> Option<&'static Path> {
         // `lake check`'s sandboxed half (`LAKE_CHECK_EXPORT`, under `bwrap --clearenv`, which
         // drops `SLEAN_PROOF_CACHE`): an audit elaborates every proof, and its `.ilean` files
         // are compared with Lean's.
-        if std::env::var_os("LAKE_CHECK_EXPORT").is_some() {
+        if slean_base::env::LAKE_CHECK_EXPORT.is_set() {
             return None;
         }
-        let v = std::env::var_os("SLEAN_PROOF_CACHE")?;
+        let v = slean_base::env::SLEAN_PROOF_CACHE.get()?;
         let d = match v.to_string_lossy().trim() {
             "" | "0" | "off" | "false" => return None,
             "1" | "on" | "true" => default_dir()?,

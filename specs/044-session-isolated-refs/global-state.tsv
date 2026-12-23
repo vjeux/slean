@@ -14,6 +14,7 @@ slean-base	natives	GENERATION	atomic	process	how many times the process's native
 slean-base	natives	LIBRARIES	lock	process	what the file of each library this process loaded was when it loaded it (spec 043 FR10): the libraries are the process's, whichever run asked for them
 slean-base	observe	HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-base	observe	ON	atomic	process	whether `lake build` records what it sees for its plan (spec 031 FR106): lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-base	env	OF_THE_RUN	once	immutable	the function that says what a run was given for a variable (spec 007 FR12), the runtime's, set with the process's first session
 slean-base	olean_only	O	once	immutable	a setting read once from the process environment or configuration, before any session
 slean-base	printed	NOTED	thread-local	thread	the proof-term cache keys this thread stored inside the isolated actions it is running (spec 017 FR48), each action's dropped when it ends: plain bytes, no Lean object
 slean-base	printed	PRINTED	lock	process	the keys of bodies stored inside an isolated action that printed (spec 017 FR48), each taken by the store that would write it: plain bytes, content keys (another session storing the same body only misses)

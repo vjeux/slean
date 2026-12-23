@@ -290,6 +290,7 @@ pub(crate) fn reached_outside() {
 impl Session {
     /// A new session, with the process's streams.
     pub fn new() -> Arc<Session> {
+        slean_base::env::runs_have_their_own(env_var);
         Arc::new(Session {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             cells: Mutex::new(HashMap::new()),

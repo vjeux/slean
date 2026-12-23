@@ -671,7 +671,7 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
             lean_inc(opts);
             run_shell_main(argc, argv, opts)
         };
-        let shell_rc = if std::env::var("LEAN_MAIN_USE_THREAD").as_deref() == Ok("0") {
+        let shell_rc = if !crate::init::main_uses_a_thread() {
             run()
         } else if crate::init::on_lean_stack() {
             // spec 044 FR28: a thread already on Lean's stack (one of lake's runners, running a

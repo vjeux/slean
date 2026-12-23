@@ -270,7 +270,7 @@ pub fn lean_internal_set_thread_stack_size(sz: usize) {
 }
 
 pub(crate) fn set_thread_stack_size_from_env() {
-    if let Some(v) = std::env::var_os("LEAN_STACK_SIZE_KB") {
+    if let Some(v) = slean_base::env::LEAN_STACK_SIZE_KB.get() {
         let sz = (c_strtoull(&v) as usize / 4 * 4).wrapping_mul(1024);
         if sz > 0 {
             set_thread_stack_size(sz);
@@ -325,6 +325,11 @@ struct SendPtr<T>(T);
 // thread that runs `main_fn`, which `lean_run_main` joins.
 unsafe impl<T> Send for SendPtr<T> {}
 
+/// Whether `main` runs on a thread with Lean's stack size, and not on the process's first.
+pub(crate) fn main_uses_a_thread() -> bool {
+    slean_base::env::LEAN_MAIN_USE_THREAD.text().as_deref() != Some("0")
+}
+
 /// Runs the program's main function on a thread with Lean's stack size (unless
 /// `LEAN_MAIN_USE_THREAD=0`).
 #[abi]
@@ -334,7 +339,7 @@ pub unsafe extern "C-unwind" fn lean_run_main(
     argv: *mut *mut c_char,
 ) -> lean_obj_res {
     set_thread_stack_size_from_env();
-    if std::env::var("LEAN_MAIN_USE_THREAD").as_deref() == Ok("0") {
+    if !main_uses_a_thread() {
         // SAFETY: the compiled program's `main` with the process's arguments.
         return unsafe { main_fn(argc, argv) };
     }

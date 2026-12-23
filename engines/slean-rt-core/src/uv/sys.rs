@@ -146,19 +146,10 @@ mod unix_imp {
     }
 
     pub fn getenv(name: &CStr) -> Result<Vec<u8>, c_int> {
-        // spec 044 FR8: what the bound session set, or unset, wins
-        if let Some(own) = name.to_str().ok().and_then(crate::session::env_var) {
-            return own.map(String::into_bytes).ok_or(UV_ENOENT);
-        }
-        // SAFETY: `name` is NUL-terminated; the returned pointer is copied immediately.
-        unsafe {
-            let v = libc::getenv(name.as_ptr());
-            if v.is_null() {
-                Err(UV_ENOENT)
-            } else {
-                Ok(cstr_bytes(v))
-            }
-        }
+        use std::os::unix::ffi::OsStrExt as _;
+        let value = slean_base::env::any(std::ffi::OsStr::from_bytes(name.to_bytes()));
+        let bytes = std::ffi::OsString::into_encoded_bytes;
+        value.map(bytes).ok_or(UV_ENOENT)
     }
 
     pub fn setenv(name: &CStr, value: &CStr) -> Result<(), c_int> {
@@ -1034,14 +1025,9 @@ mod win_imp {
 
     pub fn getenv(name: &CStr) -> Result<Vec<u8>, c_int> {
         let k = String::from_utf8_lossy(name.to_bytes());
-        // spec 044 FR8: what the bound session set, or unset, wins
-        if let Some(own) = crate::session::env_var(&k) {
-            return own.map(String::into_bytes).ok_or(UV_ENOENT);
-        }
-        match std::env::var(k.as_ref()) {
-            Ok(v) => Ok(v.into_bytes()),
-            Err(_) => Err(UV_ENOENT),
-        }
+        let value = slean_base::env::any(k.as_ref().as_ref());
+        let text = value.and_then(|v| v.into_string().ok());
+        text.map(String::into_bytes).ok_or(UV_ENOENT)
     }
 
     pub fn setenv(name: &CStr, value: &CStr) -> Result<(), c_int> {
@@ -1066,13 +1052,16 @@ mod win_imp {
     }
 
     pub fn environ_items() -> Vec<(Vec<u8>, Vec<u8>)> {
-        std::env::vars()
-            .map(|(k, v)| (k.into_bytes(), v.into_bytes()))
+        slean_base::env::all()
+            .map(|(k, v)| (k.into_encoded_bytes(), v.into_encoded_bytes()))
             .collect()
     }
 
     pub fn get_passwd() -> Result<Passwd, c_int> {
-        let username = std::env::var("USERNAME").unwrap_or_default().into_bytes();
+        let username = slean_base::env::USERNAME
+            .text()
+            .unwrap_or_default()
+            .into_bytes();
         let homedir = homedir().unwrap_or_default();
         Ok(Passwd {
             username,
@@ -1096,7 +1085,7 @@ mod win_imp {
     }
 
     pub fn tmpdir() -> Vec<u8> {
-        let mut s = std::env::temp_dir()
+        let mut s = slean_base::env::temp_dir()
             .to_string_lossy()
             .into_owned()
             .into_bytes();
@@ -1303,8 +1292,9 @@ mod win_imp {
         // SAFETY: `si` is writable.
         unsafe { GetSystemInfo(&mut si) };
         let count = si.dwNumberOfProcessors.max(1) as usize;
-        let model = std::env::var("PROCESSOR_IDENTIFIER")
-            .unwrap_or_else(|_| "unknown".to_string())
+        let model = slean_base::env::PROCESSOR_IDENTIFIER
+            .text()
+            .unwrap_or_else(|| "unknown".to_string())
             .into_bytes();
         Ok((0..count)
             .map(|_| CpuInfo {

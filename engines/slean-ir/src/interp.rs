@@ -508,7 +508,7 @@ pub type SharedEnv = dyn Env + Send + Sync;
 /// Whether hot interpreted code is compiled to native code: unless `SLEAN_JIT=0` (spec 015
 /// FR3); heartbeats then differ from Lean's interpreter (fewer, FR2).
 pub fn jit_enabled() -> bool {
-    *JIT.get_or_init(|| jit_enabled_by(std::env::var_os("SLEAN_JIT").as_deref()))
+    *JIT.get_or_init(|| jit_enabled_by(slean_base::env::SLEAN_JIT.get().as_deref()))
 }
 
 static JIT: OnceLock<bool> = OnceLock::new();

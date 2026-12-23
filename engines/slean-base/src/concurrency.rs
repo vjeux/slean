@@ -197,8 +197,8 @@ pub fn process() -> &'static Budget {
         let n = if asked > 0 {
             asked
         } else {
-            std::env::var("LEAN_NUM_THREADS")
-                .ok()
+            crate::env::LEAN_NUM_THREADS
+                .text()
                 .and_then(|v| v.trim().parse::<usize>().ok())
                 .filter(|&n| n > 0)
                 .unwrap_or_else(processors)

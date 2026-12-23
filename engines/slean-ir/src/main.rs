@@ -51,8 +51,8 @@ fn exts(files: &[String]) -> Result<(), String> {
 /// Lean's default thread stack size for running `main` (`LEAN_DEFAULT_THREAD_STACK_SIZE` plus
 /// `LEAN_STACK_BUFFER_SPACE`), or `LEAN_STACK_SIZE_KB` (`set_thread_stack_size_from_env`).
 fn stack_size() -> usize {
-    let base = std::env::var("LEAN_STACK_SIZE_KB")
-        .ok()
+    let base = slean_base::env::LEAN_STACK_SIZE_KB
+        .text()
         .and_then(|s| s.parse::<usize>().ok())
         .map_or(1 << 30, |kb| kb * 1024);
     base + 128 * 1024
@@ -324,7 +324,7 @@ fn aot(args: &[String]) -> Result<u32, String> {
         return Err(USAGE.to_string());
     }
     if search.is_empty()
-        && let Ok(p) = std::env::var("LEAN_PATH")
+        && let Some(p) = slean_base::env::LEAN_PATH.get()
     {
         search.extend(std::env::split_paths(&p));
     }
@@ -421,7 +421,7 @@ fn lower(args: &[String]) -> Result<(), String> {
         return Ok(());
     }
     use slean_ir::jit::aot::{Order, compile_executable_module, compile_modules};
-    let tmp = std::env::temp_dir().join(format!("slean-ir-lower-{}", std::process::id()));
+    let tmp = slean_base::env::temp_dir().join(format!("slean-ir-lower-{}", std::process::id()));
     std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
     let done = match path.as_str() {
         "exe" => {

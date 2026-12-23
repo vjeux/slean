@@ -304,8 +304,7 @@ pub unsafe extern "C-unwind" fn lean_mk_ascii_string_unchecked(s: *const c_char)
 /// `s` is a live string object.
 unsafe fn check_string_linearity(s: b_lean_obj_arg) {
     unsafe {
-        if lean_string_is_marked_linear(s) && std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some()
-        {
+        if lean_string_is_marked_linear(s) && slean_base::env::LEAN_ABORT_ON_NONLINEAR.is_set() {
             lean_internal_panic(
                 c"string marked by `String.markLinear` was used non-linearly".as_ptr(),
             );

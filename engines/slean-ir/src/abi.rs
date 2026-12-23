@@ -10,6 +10,7 @@
 
 #![allow(non_camel_case_types, clippy::missing_safety_doc)]
 
+use slean_base::env::SLEAN_INTERNAL_PRINT_PREFIX_PROBE;
 use slean_base::sync::OnceLock;
 use std::ffi::{CString, c_char, c_int, c_void};
 use std::path::{Path, PathBuf};
@@ -1391,23 +1392,19 @@ pub fn last_dl_error() -> Option<String> {
     }
 }
 
-/// Set in the environment of the `lean --print-prefix` that [`toolchain_dir`] runs: that process
-/// does not run one in turn.
-const PRINT_PREFIX_PROBE: &str = "SLEAN_INTERNAL_PRINT_PREFIX_PROBE";
-
 /// The directory of the toolchain whose library this process runs: the one this executable is in
 /// ([`toolchain_of_exe`]), whatever `LEAN_SYSROOT` says (another Lake's `lake env` leaves it set, and
 /// stock Lean's `lean` has its library's code in itself); outside a toolchain (a test, `slean-ir`)
 /// `$LEAN_SYSROOT`, else `lean --print-prefix`. That last one is never run
-/// from a process it started ([`PRINT_PREFIX_PROBE`]): slean's initializers can need the
+/// from a process it started ([`SLEAN_INTERNAL_PRINT_PREFIX_PROBE`]): slean's initializers can need the
 /// toolchain (an `init!` constant computed from IR, spec 002 FR5), and when the `lean` on `PATH`
 /// is this binary, or elan's proxy for it, each `lean --print-prefix` started another one while
 /// initializing, without end (a release's `lean --version` started 13,900 processes).
 pub fn toolchain_dir() -> Result<PathBuf, String> {
     toolchain_dir_from(
         std::env::current_exe().ok(),
-        std::env::var_os("LEAN_SYSROOT"),
-        std::env::var_os(PRINT_PREFIX_PROBE).is_some(),
+        slean_base::env::LEAN_SYSROOT.in_the_process(),
+        SLEAN_INTERNAL_PRINT_PREFIX_PROBE.is_set(),
     )
 }
 
@@ -1415,7 +1412,7 @@ pub fn toolchain_dir() -> Result<PathBuf, String> {
 pub fn toolchain_dir_known() -> Option<PathBuf> {
     toolchain_dir_from(
         std::env::current_exe().ok(),
-        std::env::var_os("LEAN_SYSROOT"),
+        slean_base::env::LEAN_SYSROOT.in_the_process(),
         true,
     )
     .ok()
@@ -1442,7 +1439,7 @@ fn toolchain_dir_from(
     }
     let out = std::process::Command::new("lean")
         .arg("--print-prefix")
-        .env(PRINT_PREFIX_PROBE, "1")
+        .env(SLEAN_INTERNAL_PRINT_PREFIX_PROBE.name, "1")
         .output()
         .map_err(|e| {
             format!("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH ({e})")

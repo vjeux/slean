@@ -626,7 +626,7 @@ pub fn writable_dir(dir: &Path) -> bool {
 /// now, or found so (no link, no other user's, open to no one else). `None` where there is none to
 /// have.
 pub fn own_temp_dir(name: &str) -> Option<PathBuf> {
-    let temp = std::env::temp_dir();
+    let temp = slean_base::env::temp_dir();
     own_dir_in(&temp, name).filter(|d| d.is_absolute())
 }
 

@@ -230,7 +230,7 @@ pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
 pub fn write_module(env: LeanEnvironment, fname: FilePath, write_ir: bool) -> Result<Obj, IoError> {
     let path = fname.to_string().as_str().to_owned();
     if let Some(stem) = path.strip_suffix(".slean") {
-        if olean_forced() {
+        if slean_base::olean_only() {
             let olean = FilePath::mk(lean_obj::LString::new(&format!("{stem}.olean")));
             return write_module_parts(env, olean, write_ir);
         }
@@ -239,15 +239,10 @@ pub fn write_module(env: LeanEnvironment, fname: FilePath, write_ir: bool) -> Re
     write_module_parts(env, fname, write_ir)
 }
 
-/// spec 017 (`--olean`, `SLEAN_PACK=0`): `.olean` files are read and written as stock Lean's.
-pub fn olean_forced() -> bool {
-    slean_base::packs_off(std::env::var_os("SLEAN_PACK").as_deref())
-}
-
 /// Whether `lean -o file` writes one `.slean` file, which holds the run's other outputs too: its
 /// `.ilean` (spec 017 FR62) and its C (FR69).
 pub(crate) fn writes_slean(file: &FilePath) -> bool {
-    file.to_string().as_str().ends_with(".slean") && !olean_forced()
+    file.to_string().as_str().ends_with(".slean") && !slean_base::olean_only()
 }
 
 /// spec 017 FR44, FR50: the parts `writeModule` saves (`.olean`, `.olean.server`, `.olean.private`,
@@ -375,7 +370,7 @@ fn read_ir_files(
     fnames: &LArray<FilePath>,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
     // (the last file has the parts of those before it)
-    let last = fnames.iter().last().filter(|_| !olean_forced());
+    let last = fnames.iter().last().filter(|_| !slean_base::olean_only());
     let code = last.and_then(|f| {
         let path = f.to_string();
         crate::env::pack_read::read_code(path.as_str().as_ref(), fnames.len())

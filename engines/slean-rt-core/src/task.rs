@@ -1441,7 +1441,7 @@ pub fn keep_or_init_task_manager(num_workers: u32, asked: bool) {
 }
 
 fn get_lean_num_threads() -> u32 {
-    lean_num_threads(std::env::var_os("LEAN_NUM_THREADS").as_deref())
+    lean_num_threads(slean_base::env::LEAN_NUM_THREADS.get().as_deref())
 }
 
 /// spec 031 FR37: the task pool's thread count, which bounds a Lake build's jobs at once:

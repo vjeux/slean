@@ -273,7 +273,7 @@ Interesting options:
 /// The toolchain directory: `LEAN_SYSROOT`, else the parent of the executable's directory
 /// (`IO.appDir`, the resolved path of the running executable).
 fn root() -> String {
-    if let Some(r) = std::env::var_os("LEAN_SYSROOT") {
+    if let Some(r) = slean_base::env::LEAN_SYSROOT.get() {
         return r.to_string_lossy().into_owned();
     }
     let exe = std::env::current_exe().unwrap_or_else(|e| {
@@ -309,7 +309,9 @@ pub fn main() -> ! {
 /// `Leanc.main`'s exit code.
 fn run() -> u8 {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let code = match plan(&args, &root(), &|v| std::env::var(v).ok()) {
+    let code = match plan(&args, &root(), &|v| {
+        slean_base::env::any(v.as_ref())?.into_string().ok()
+    }) {
         Plan::Print { stdout, code } => {
             print!("{stdout}");
             code

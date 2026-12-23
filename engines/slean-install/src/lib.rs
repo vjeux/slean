@@ -45,14 +45,12 @@ pub fn toolchain_dir_name(repo: &str, tag: &str) -> String {
 
 /// `$ELAN_HOME`, else `~/.elan`.
 pub fn elan_home() -> Option<PathBuf> {
-    std::env::var_os("ELAN_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME")
-                .or_else(|| std::env::var_os("USERPROFILE"))
-                .map(|h| PathBuf::from(h).join(".elan"))
-        })
+    use slean_base::env::{ELAN_HOME, HOME, USERPROFILE};
+    let set = ELAN_HOME.get().filter(|v| !v.is_empty());
+    set.map(PathBuf::from).or_else(|| {
+        let home = HOME.get().or_else(|| USERPROFILE.get());
+        home.map(|h| PathBuf::from(h).join(".elan"))
+    })
 }
 
 /// The digest `SHA256SUMS` gives `name` (lines `<hex>  <name>`).

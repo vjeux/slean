@@ -264,7 +264,7 @@ fn run_test_inner(dir: &Path, file: &str, tools: &Tools) -> Result<Outcome, Stri
     let path = format!(
         "{}:{}",
         tools.sysroot.join("bin").display(),
-        std::env::var("PATH").unwrap_or_default()
+        slean_base::env::PATH.text().unwrap_or_default()
     );
     let tests_dir = dir.parent().unwrap_or(dir).to_path_buf();
     let env = |cmd: &mut Command| {

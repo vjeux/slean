@@ -693,7 +693,7 @@ pub(crate) fn io_uncaught(e: lean_types::init::system::io_error::Error) -> Uncau
 /// in the spawned processes).
 pub(crate) fn sysroot() -> Result<lean_types::init::system::file_path::FilePath, String> {
     use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
-    if let Some(root) = std::env::var_os("LEAN_SYSROOT") {
+    if let Some(root) = slean_base::env::LEAN_SYSROOT.get() {
         return Ok(FilePath::mk(LString::new(&root.to_string_lossy())));
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;

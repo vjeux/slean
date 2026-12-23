@@ -82,7 +82,7 @@ pub fn main() -> ! {
     // stock Lean interop, in this run and the `lean` runs it starts (run again with the variable).
     if let Some(utf8) = &utf8
         && utf8.iter().any(|a| a == "--olean")
-        && !slean_base::packs_off(std::env::var_os("SLEAN_PACK").as_deref())
+        && !slean_base::olean_only()
     {
         let rest: Vec<&String> = utf8.iter().filter(|a| *a != "--olean").collect();
         let arg0 = std::env::args_os().next().unwrap_or_default();

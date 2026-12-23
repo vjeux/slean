@@ -1504,14 +1504,7 @@ pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
         seen.known();
         return Owned::none();
     }
-    // spec 044 FR8: check the bound session's environment overrides first so sessions never share
-    // or mutate process-wide environment variables.
-    let key = path_str(name);
-    let found: Option<std::ffi::OsString> = match crate::session::env_var(key.as_ref()) {
-        Some(Some(v)) => Some(std::ffi::OsString::from(v)),
-        Some(None) => None,
-        None => std::env::var_os(key.as_ref()),
-    };
+    let found = slean_base::env::any(path_str(name).as_ref().as_ref());
     seen.is(|| Event::Env {
         name,
         value: found.as_ref().map(|v| v.as_encoded_bytes()),
@@ -2325,7 +2318,7 @@ fn win_temp_candidate() -> std::path::PathBuf {
         .wrapping_mul(6364136223846793005)
         .wrapping_add(n.wrapping_mul(1442695040888963407))
         ^ (std::process::id() as u64);
-    std::env::temp_dir().join(format!("tmp.{:08x}", (hash >> 16) as u32))
+    slean_base::env::temp_dir().join(format!("tmp.{:08x}", (hash >> 16) as u32))
 }
 
 #[cfg(target_os = "linux")]

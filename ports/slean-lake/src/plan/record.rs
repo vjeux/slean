@@ -73,10 +73,13 @@ const REPLAY: u8 = 2;
 pub(super) fn begin(cmd: Command) {
     // A run whose diagnostics go anywhere but `lake-plan`'s own log prints what no plan replays,
     // as does a run with debugging checks (`SLEAN_DEBUG`).
-    if std::env::var_os("SLEAN_DEBUG").is_some_and(|v| !v.is_empty()) {
+    if slean_base::env::SLEAN_DEBUG
+        .get()
+        .is_some_and(|v| !v.is_empty())
+    {
         return;
     }
-    let logs = std::env::var_os("SLEAN_LOG").unwrap_or_default();
+    let logs = slean_base::env::SLEAN_LOG.get().unwrap_or_default();
     let logs = logs.to_string_lossy();
     if logs
         .split(',')
@@ -458,7 +461,7 @@ impl Recorder {
 
 /// The watched environment now, as [`begin`] snapshots it.
 pub(super) fn watched_now() -> Vec<(Vec<u8>, Option<Vec<u8>>)> {
-    let mut watched: Vec<(Vec<u8>, Option<Vec<u8>>)> = std::env::vars_os()
+    let mut watched: Vec<(Vec<u8>, Option<Vec<u8>>)> = slean_base::env::all()
         .map(|(k, v)| (k.into_encoded_bytes(), Some(v.into_encoded_bytes())))
         .filter(|(k, _)| super::watched_env(k))
         .collect();

@@ -15,17 +15,18 @@ pub struct Toolchain {
 }
 
 impl Toolchain {
-    /// `LeanInstall.ar`: `LEAN_AR`, else the toolchain's `bin/llvm-ar`, else `AR`, else `ar`.
+    /// `LeanInstall.ar`: `LEAN_AR`, else the toolchain's `bin/llvm-ar`, else `AR`, else `ar`. (Stock Lake asks as it
+    /// starts: what a lakefile's code sets later doesn't count.)
     pub fn ar(&self) -> PathBuf {
-        if let Some(a) = std::env::var_os("LEAN_AR") {
+        use slean_base::env::{AR, LEAN_AR};
+        if let Some(a) = LEAN_AR.in_the_process() {
             return PathBuf::from(a);
         }
         let bundled = self.sysroot.join("bin").join("llvm-ar");
         if bundled.exists() {
             return bundled;
         }
-        // spec 031 FR106: observed (no plan watches this variable otherwise).
-        PathBuf::from(slean_base::observe::var_os("AR").unwrap_or_else(|| "ar".into()))
+        PathBuf::from(AR.in_the_process().unwrap_or_else(|| "ar".into()))
     }
 
     /// The toolchain that Lake builds the workspace at `dir` with
