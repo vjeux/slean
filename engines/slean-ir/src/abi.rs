@@ -239,7 +239,7 @@ fn cxx_fns() -> (
     Option<RegisterThreadFinalizer>,
 ) {
     static F: slean_base::sync::OnceLock<(usize, usize, usize)> = slean_base::sync::OnceLock::new();
-    let &(g, s, r) = F.get_or_init(|| {
+    let find = || {
         // `uint64_t` is `unsigned long` (`m`) on Linux, `unsigned long long` (`y`) on macOS and
         // Windows (LLP64, spec 035 FR7, FR11).
         #[cfg(any(target_vendor = "apple", target_os = "windows"))]
@@ -251,6 +251,14 @@ fn cxx_fns() -> (
             set,
             lookup_symbol("_ZN4lean25register_thread_finalizerEPFvPvES0_") as usize,
         )
+    };
+    let (g, s, r) = F.get().copied().unwrap_or_else(|| {
+        let found = find();
+        // (a process without a runtime may load one yet: [`load_toolchain`])
+        if found.0 != 0 {
+            let _ = F.set(found);
+        }
+        found
     });
     // SAFETY: each address is 0 (`None`: function pointers have the null niche) or the C++
     // function `uint64_t get_num_heartbeats()`, `void set_heartbeats(uint64_t)` or
@@ -566,12 +574,9 @@ fn dynamic_symbol(name: &str) -> *mut c_void {
 
 /// spec 015 FR18: whether a library loaded now can bind `name`: the dynamic linker's definition
 /// (`dlsym(RTLD_DEFAULT)`), whatever [`lookup_symbol`] answers from the functions slean-ir
-/// compiled and registered in this process, which are in no symbol table a library sees. One in the
-/// shim of a library loaded before counts as none: the next process may not have that library.
+/// compiled and registered in this process, which are in no symbol table a library sees.
 pub fn bindable(name: &str) -> bool {
-    let p = dynamic_symbol(name);
-    let in_a_shim = || object_of(p).is_some_and(|(file, _)| crate::jit::shim::is_a_plugins(&file));
-    !p.is_null() && (in_executable(p as usize) || !in_a_shim())
+    !dynamic_symbol(name).is_null()
 }
 
 /// Loads the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`, as Lean's `loadDynlib`),
@@ -582,6 +587,14 @@ pub fn load_library(path: &Path) -> Result<(), String> {
     dl_open(&c, RTLD_NOW | RTLD_GLOBAL)
         .map_err(|e| format!("cannot load {}: {e}", path.display()))?;
     allow_native_object(path);
+    note_initializers_changed();
+    Ok(())
+}
+
+/// Loads the library `path`, which has nothing but names (`jit::plugin`), for all that are loaded after it.
+pub(crate) fn load_names(path: &Path) -> Result<(), String> {
+    let c = CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+    dl_open(&c, RTLD_NOW | RTLD_GLOBAL)?;
     note_initializers_changed();
     Ok(())
 }
@@ -764,8 +777,8 @@ pub fn stock_defines(name: &str) -> bool {
         .find_map(|p| name.strip_prefix(p));
     if let Some(m) = phase.unwrap_or(name).strip_prefix("initialize_") {
         // (`Lean_Meta` is in the package `Lean`; `Lean__Meta` is one component, `Lean_Meta`)
-        return ["Init", "Std", "Lean", "Lake"].iter().any(|root| {
-            m.strip_prefix(root)
+        return crate::name::LEANS.iter().any(|root| {
+            m.strip_prefix(root.text())
                 .is_some_and(|m| m.is_empty() || m.starts_with('_') && !m.starts_with("__"))
         });
     }
@@ -1556,9 +1569,8 @@ mod native_tests {
 
     /// spec 003 FR14 (gap 6): a native object's function is not refused because the mappings read
     /// before name another file at its address: they are read again first. A file mapped and
-    /// unmapped earlier (the `.ir` files a shim is compiled from) left a stale mapping where a
-    /// shim loaded later sat, and its functions were refused (`plugin_shim`'s two tests, run
-    /// together, failed 1 run in 3).
+    /// unmapped earlier left a stale mapping where a library loaded later sat, and its functions were
+    /// refused (two tests run together failed 1 run in 3).
     #[test]
     #[cfg(target_os = "linux")]
     fn a_stale_mapping_does_not_refuse_a_native() {
@@ -1595,7 +1607,7 @@ mod native_tests {
     }
 
     /// spec 015 FR18: a function slean-ir compiled and registered is no definition a loaded library
-    /// can bind (the plugin shim must provide it), while the process's own symbols are.
+    /// can bind, while the process's own symbols are.
     #[test]
     fn registered_symbols_are_not_bindable() {
         super::register_symbol("slean_fr18_registered_probe", 0x1000);

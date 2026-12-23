@@ -300,6 +300,7 @@ slean-ir	interp::session_envs	C	lock	session-scoped	each session's last top-leve
 slean-ir	interp::stub_envs	S	lock	session-scoped	the environments of the stub closures each session made (spec 044 FR32), by number, forgotten when it ends
 slean-ir	interp::library_values	V	lock	session-scoped	the values that the constants of each library in memory have in each session (spec 015 FR77), held by the session and forgotten when it ends
 slean-ir	library::closures	C	once	session-scoped	which function each closure read back from another process is of, by session (spec 015 FR77), forgotten when it ends
+slean-ir	library::Library::leans	LEANS	once	immutable	Lean's own library, for what native code calls by its symbols (spec 015 FR18): the toolchain's files, the same whatever ran before
 slean-ir	library::opened	O	lock	immutable	the libraries that sessions loaded in memory (spec 015 FR77), by the files that say what they are, which are named after their contents: their code, the same whatever ran before, kept while a session has it and a few after
 slean-ir	library::process	P	once	immutable	a number that no other process has, for the closures it saves
 slean-ir	library::sessions	S	lock	session-scoped	the libraries in memory each session has loaded, and which of their initializers ran there (spec 015 FR77), forgotten when it ends

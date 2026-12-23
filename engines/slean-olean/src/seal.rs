@@ -1,12 +1,11 @@
 //! spec 003 FR14: what this user's slean says of a file of its own, in `<file>.seal` beside it, under a per-user key kept
 //! outside every cache (spec 007 FR2): what the file holds, which version of it that was found of, and what the files
-//! that belong to it hold. A shared library that slean-ir caches (a plugin's shim, its SONAME stub) is loaded, and a
-//! snapshot's region read with its closures (spec 043 FR25), only when it holds what its seal says. A file whose seal is
-//! missing, or isn't this key's (another user's or machine's cache, a downloaded or edited file), is refused. (A library's
-//! path is loaded right after its bytes check: only someone who can already write the user's files could swap it in
-//! between.)
+//! that belong to it hold. A pack that slean unpacked is used, and a snapshot's region read with its closures (spec 043
+//! FR25), only when it holds what its seal says. A file whose seal is
+//! missing, or isn't this key's (another user's or machine's cache, a downloaded or edited file), is refused. No seal
+//! vouches for machine code: slean keeps none (spec 015 FR18).
 
-use crate::file::{Opened, Told, open};
+use crate::file::{Opened, Told};
 pub use slean_base::seal_path;
 use std::path::Path;
 
@@ -127,22 +126,10 @@ pub fn known(key: &Key, path: &Path, file: &Opened, also: &[String]) -> Result<(
     Ok(())
 }
 
-/// Seals the library `built` under `key` as the library `lib` (the name it is about to be
-/// renamed to, or its own); the first check after the rename adds the file's version.
-pub fn seal_as_with(key: &Key, built: &Path, lib: &Path) -> Result<(), String> {
-    let bytes = std::fs::read(built).map_err(|e| format!("{}: {e}", built.display()))?;
-    seal(key, lib, &[holds(&slean_base::hash::digest(&bytes))])
-}
-
-/// Checks `lib` against its seal under `key` ([`known`]).
-pub fn verify_with(key: &Key, lib: &Path) -> Result<(), String> {
-    let file = open(lib).map_err(|e| format!("{}: {e}", lib.display()))?;
-    known(key, lib, &file, &[])
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::file::open;
     use std::path::PathBuf;
 
     fn dir(tag: &str) -> PathBuf {
@@ -152,6 +139,17 @@ mod tests {
         d
     }
 
+    /// Seals `file`, which holds what it holds now.
+    fn sealed(key: &Key, file: &Path) {
+        let of = slean_base::hash::digest(&std::fs::read(file).unwrap());
+        seal(key, file, &[holds(&of)]).unwrap();
+    }
+
+    /// [`known`] of the file at `path`, whatever was found of it.
+    fn checked(key: &Key, path: &Path) -> Result<(), String> {
+        known(key, path, &open(path).unwrap(), &[])
+    }
+
     /// The seal of `file`: its key's word for the rest, and the rest.
     fn seal_text(file: &Path) -> (String, String) {
         let text = std::fs::read_to_string(seal_path(file)).unwrap();
@@ -159,32 +157,26 @@ mod tests {
         (mac.to_owned(), said.to_owned())
     }
 
-    /// spec 003 FR14: a cached library loads only with its seal under this user's key. One that
-    /// was changed after sealing, one sealed under another key, and one with no seal are refused,
-    /// each with its reason.
+    /// spec 003 FR14: a file is believed only by its seal under this user's key. One that was changed after sealing, one
+    /// sealed under another key, and one with no seal are refused, each with its reason.
     #[test]
-    fn only_a_library_sealed_under_this_key_verifies() {
+    fn only_a_file_sealed_under_this_key_is_known() {
         let d = dir("verify");
-        let lib = d.join("libx.so");
-        std::fs::write(&lib, b"\x7fELF pretend library bytes").unwrap();
+        let file = d.join("x.slean");
+        std::fs::write(&file, b"a pack's bytes").unwrap();
         let (key, other) = ([7u8; 32], [8u8; 32]);
-        assert!(verify_with(&key, &lib).unwrap_err().contains("not sealed"));
-        seal_as_with(&key, &lib, &lib).unwrap();
-        verify_with(&key, &lib).expect("sealed under this key");
-        assert!(
-            verify_with(&other, &lib)
-                .unwrap_err()
-                .contains("does not match")
-        );
-        std::fs::write(&lib, b"\x7fELF pretend library bytes, edited").unwrap();
-        assert!(
-            verify_with(&key, &lib)
-                .unwrap_err()
-                .contains("does not match")
-        );
-        std::fs::write(seal_path(&lib), b"not a hash").unwrap();
-        let why = verify_with(&key, &lib).unwrap_err();
-        assert!(why.contains("does not match"), "{why}");
+        let refused = |key: &Key, why: &str| {
+            let e = checked(key, &file).unwrap_err();
+            assert!(e.contains(why), "{e}");
+        };
+        refused(&key, "not sealed");
+        sealed(&key, &file);
+        checked(&key, &file).expect("sealed under this key");
+        refused(&other, "does not match");
+        std::fs::write(&file, b"a pack's bytes, edited").unwrap();
+        refused(&key, "does not match");
+        std::fs::write(seal_path(&file), b"not a hash").unwrap();
+        refused(&key, "does not match");
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -204,20 +196,6 @@ mod tests {
         assert!(known(&key, &file, &opened(), &other).is_err());
         slean_test_env::store_over(&file, b"A pack");
         assert!(known(&key, &file, &opened(), &is).is_err());
-        let _ = std::fs::remove_dir_all(&d);
-    }
-
-    /// spec 003 FR14: a library sealed under the name it is renamed to verifies there (the
-    /// writers seal before they rename into place).
-    #[test]
-    fn a_library_sealed_before_its_rename_verifies_after_it() {
-        let d = dir("rename");
-        let (tmp, lib) = (d.join("liby.so.123.tmp"), d.join("liby.so"));
-        std::fs::write(&tmp, b"bytes").unwrap();
-        let key = [9u8; 32];
-        seal_as_with(&key, &tmp, &lib).unwrap();
-        std::fs::rename(&tmp, &lib).unwrap();
-        verify_with(&key, &lib).expect("sealed under its final name");
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -254,20 +232,20 @@ mod tests {
     #[test]
     fn a_checked_file_s_identity_is_kept_and_only_an_unchanged_file_skips_the_check() {
         let d = dir("identity");
-        let lib = d.join("libz.so");
-        std::fs::write(&lib, b"\x7fELF original bytes").unwrap();
+        let lib = d.join("z.slean");
+        std::fs::write(&lib, b"the original bytes").unwrap();
         let key = [5u8; 32];
-        seal_as_with(&key, &lib, &lib).unwrap();
+        sealed(&key, &lib);
         // (past the clock's step: the version of a file just written tells nothing yet)
         std::thread::sleep(std::time::Duration::from_millis(1100));
-        let of = holds(&slean_base::hash::digest(b"\x7fELF original bytes"));
+        let of = holds(&slean_base::hash::digest(b"the original bytes"));
         assert_eq!(said(&key, &lib).unwrap(), [of.clone()]);
-        verify_with(&key, &lib).expect("a full check");
+        checked(&key, &lib).expect("a full check");
         let file = open(&lib).unwrap();
         let all = file.told() == Told::All;
         let after = [of.clone()].into_iter().chain(all.then(|| version(&file)));
         assert_eq!(said(&key, &lib).unwrap(), after.collect::<Vec<_>>());
-        verify_with(&key, &lib).expect("unchanged: accepted from its version");
+        checked(&key, &lib).expect("unchanged: accepted from its version");
         // a hard link moves the time of its last change, and no byte: read once more
         std::fs::hard_link(&lib, d.join("link")).unwrap();
         std::thread::sleep(std::time::Duration::from_millis(20));
@@ -281,27 +259,19 @@ mod tests {
         // the same size, the modification time set back: the status-change time moved on
         let modified = std::fs::metadata(&lib).unwrap().modified().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(20));
-        std::fs::write(&lib, b"\x7fELF edited!! bytes").unwrap();
+        std::fs::write(&lib, b"the edited!! bytes").unwrap();
         std::fs::File::options()
             .write(true)
             .open(&lib)
             .unwrap()
             .set_modified(modified)
             .unwrap();
-        assert!(
-            verify_with(&key, &lib)
-                .unwrap_err()
-                .contains("does not match")
-        );
+        assert!(checked(&key, &lib).unwrap_err().contains("does not match"));
         // the seal's version made the file's version now, without the key
         let (mac, _) = seal_text(&lib);
         let forged = format!("{mac}\n{of}\n{}", version(&open(&lib).unwrap()));
         std::fs::write(seal_path(&lib), forged).unwrap();
-        assert!(
-            verify_with(&key, &lib)
-                .unwrap_err()
-                .contains("does not match")
-        );
+        assert!(checked(&key, &lib).unwrap_err().contains("does not match"));
         let _ = std::fs::remove_dir_all(&d);
     }
 }

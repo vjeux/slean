@@ -3,7 +3,7 @@
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     // Object code (`slean-ir aot`) calls `slean_ir_throw`, `slean_ir_rt_stack_escape` and
-    // `slean_ir_add_heartbeats`: the shims and libraries that the tests load (spec 015 FR18) find them here;
+    // `slean_ir_add_heartbeats`: the libraries that the tests load find them here;
     // and the interpreter's stub closures' code is exported as in `lean` (spec 003 FR14 test).
     let exports = [
         ("bins", "slean_ir_throw"),

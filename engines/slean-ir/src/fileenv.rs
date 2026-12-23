@@ -584,7 +584,7 @@ impl Md<'_> {
 /// attribute from the entries of the module that declares it (`ParametricAttribute.getParam?`,
 /// `TagDeclarationExtension.isTagged`: `getModuleIdxFor?`, then that module's entries), so a query
 /// about a declaration reads its own module's, and the others are never read (spec 015 FR34: a
-/// plugin shim of four functions read every module of `Lean`'s closure).
+/// shim of four functions read every module of `Lean`'s closure).
 #[derive(Default)]
 struct Attrs {
     /// The `.olean`'s module-system flag.
@@ -848,7 +848,7 @@ pub struct FileEnv {
     /// object): (hash, module, entry index in its `decls`), sorted, modules in load order within a
     /// hash. A name is looked up by its hash and only the names of equal hash are compared, so no
     /// declaration's name is decoded to index it (spec 015 FR34: decoding and hashing `Lean`'s
-    /// 180,000 names was most of a plugin shim's time).
+    /// 180,000 names was most of a shim's time).
     by_hash: Vec<(u64, u32, u32)>,
     /// `[init]` declarations → their initializer (anonymous for `IO Unit` initializers).
     init: FxMap<Name, Name>,
@@ -1449,25 +1449,6 @@ impl FileEnv {
     /// The number of declarations, over all modules.
     pub fn num_decls(&self) -> usize {
         self.by_hash.len()
-    }
-
-    /// The names of the declarations, each once and decoded (every module's: a scan of the whole
-    /// environment, which a lookup by name does not need).
-    pub fn decl_names(&self) -> Result<Vec<Name>, String> {
-        let mut dec = Decoder::new();
-        let mut out = Vec::with_capacity(self.by_hash.len());
-        for m in &self.mods {
-            for &p in &m.decls {
-                out.push(
-                    m.img
-                        .with(p, |o| o.field(0).and_then(|n| dec.name(n)))?
-                        .map_err(|e| format!("{}: {e}", m.name))?,
-                );
-            }
-        }
-        let mut seen = crate::code::FxSet::with_capacity_and_hasher(out.len(), Default::default());
-        out.retain(|n| seen.insert(n.clone()));
-        Ok(out)
     }
 
     /// The IR declaration of `f`.

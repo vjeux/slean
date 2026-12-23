@@ -359,6 +359,26 @@ pub enum Decl {
 }
 
 impl Decl {
+    /// The function `name` with the signature of `d` that calls the function `f` with what it gets.
+    pub fn calling(name: Name, d: &impl Callable, f: Name) -> Decl {
+        let args = d.params().iter().map(|p| Arg::Var(p.x)).collect();
+        let x = d.params().iter().map(|p| p.x + 1).max().unwrap_or(1);
+        let ty = d.result_type();
+        Decl::Fdecl {
+            name,
+            params: d.params().to_vec(),
+            ty: ty.clone(),
+            body: FnBody {
+                instrs: vec![Instr::Vdecl(x, ty.clone(), Expr::Fap(f, args))],
+                term: Terminal::Ret(Arg::Var(x)),
+            },
+            info: DeclInfo {
+                max_var: x,
+                ..Default::default()
+            },
+        }
+    }
+
     pub fn name(&self) -> &Name {
         match self {
             Decl::Fdecl { name, .. } | Decl::Extern { name, .. } => name,

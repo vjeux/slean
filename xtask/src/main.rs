@@ -59,6 +59,7 @@ mod lake_cdn_check;
 mod lake_custom_check;
 mod lake_plan_check;
 mod lake_plan_fuzz;
+mod lake_precompile_c;
 mod lake_precompile_check;
 mod lake_precompile_packages;
 mod lake_precompile_turns;

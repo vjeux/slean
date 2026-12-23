@@ -73,17 +73,14 @@ fn io_error(msg: &str) -> *mut lean_object {
     }
 }
 
-/// spec 015 FR18 (perf-jit, slean-ir's plugin shim): before the library `file` is opened, the
-/// SONAME stubs of Lean's shared libraries, and the functions it imports that this binary lacks
-/// (Lean's specializations, on a binary without Lean's compiled code) compiled from their IR,
-/// loaded first; a failure leaves the load as it was, noted in the probe log.
-fn prepare(file: &CStr) {
-    let file = file.to_string_lossy();
-    match slean_ir::jit::shim::prepare(std::path::Path::new(&*file)) {
-        Ok(None) => {}
-        Ok(Some(lib)) => slean_ir::probe::line(&format!("plugin-shim\t{file}\t{}", lib.display())),
-        Err(e) => slean_ir::probe::line(&format!("plugin-shim-error\t{file}\t{e}")),
+/// spec 015 FR18: before the library `file` is opened, what it calls of Lean's own library and this program lacks gets an
+/// address ([`slean_ir::jit::plugin`]).
+fn prepare(file: &str) -> Result<(), String> {
+    let given = slean_ir::jit::plugin::prepare(std::path::Path::new(file))?;
+    if !given.is_empty() {
+        slean_ir::probe::line(&format!("plugin\t{file}\t{}", given.join(" ")));
     }
+    Ok(())
 }
 
 /// spec 035 FR10: the Lean package a stock shared library's name stands for, the one its default
@@ -141,8 +138,8 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
             slean_rt::runs::effect();
             // spec 043 FR20: before the library's own initializers run
             slean_base::natives::note_foreign_code();
-            slean_rt::session::alone(|| {
-                prepare(CStr::from_ptr(file));
+            let loaded = slean_rt::session::alone(|| {
+                prepare(&name)?;
                 slean_base::natives::note_library(&name);
                 let before = loaded_libs();
                 #[cfg(unix)]
@@ -153,8 +150,14 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
                 let is_new = |l: &LibInfo| before.iter().all(|b| b.base_addr != l.base_addr);
                 let new = loaded_libs().into_iter().filter(is_new);
                 slean_ir::abi::allow_needed_objects(new.map(|l| l.id.into()));
-                handle
-            })
+                Ok(handle)
+            });
+            match loaded {
+                Ok(handle) => handle,
+                Err::<_, String>(why) => {
+                    return io_error(&format!("error loading library, {name}: {why}"));
+                }
+            }
         }
     };
     if h.is_null() {

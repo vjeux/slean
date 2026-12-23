@@ -47,6 +47,7 @@ mod inline;
 mod ir_dump;
 pub(crate) mod ops;
 mod perf_map;
+pub mod plugin;
 pub mod shim;
 mod stack_alloc;
 
@@ -1888,6 +1889,38 @@ impl Jit {
         let p = module.get_finalized_function(*id);
         self.register_unwind_info()?;
         Ok(p as usize)
+    }
+
+    /// spec 015 FR18: for each of the functions `fs` one that has its C signature and calls it: what others call by
+    /// address. Their addresses.
+    pub(crate) fn compile_entries(&mut self, fs: &[Name]) -> Result<Vec<usize>, String> {
+        let mut entries = Vec::with_capacity(fs.len());
+        for f in fs {
+            let d = self.env.signature(f);
+            let d = d.ok_or_else(|| format!("(interpreter) unknown declaration '{f}'"))?;
+            // (a name of its own, as a call of itself would be a loop, but one that says as much of its parameters
+            // ([`takes_array`]))
+            let entry = match is_boxed_name(f) {
+                true => f.prefix().str("_entry").str("_boxed"),
+                false => f.str("_entry"),
+            };
+            let entry = Decl::calling(entry, &d, f.clone());
+            let sig = self.signature(&d, false);
+            let symbol = self.c_name(&entry);
+            let id = self.m().declare_function(&symbol, Linkage::Local, &sig);
+            let id = id.map_err(|e| format!("{symbol}: {e}"))?;
+            self.define_as(&entry, id, sig)?;
+            entries.push(id);
+        }
+        self.define_tail_helpers()?;
+        let Backend::Jit { module, .. } = &mut self.backend else {
+            return Err("compile: not a just-in-time compiler".into());
+        };
+        module.finalize_definitions().map_err(|e| e.to_string())?;
+        let at = |id: &FuncId| module.get_finalized_function(*id) as usize;
+        let at = entries.iter().map(at).collect();
+        self.register_unwind_info()?;
+        Ok(at)
     }
 
     /// spec 015 FR23-FR25: each function of `todo` (a batch compiled together) inlined, scalar

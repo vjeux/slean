@@ -2,6 +2,7 @@
 //! precompiles with no shared library when their code is pure Lean, and their code still runs for
 //! their importers as Lake's precompiled build runs it (spec 015 FR21, DEC-3).
 
+use crate::lake_precompile_c as in_c;
 use crate::util::{Args, repo_root};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -104,7 +105,7 @@ pub(crate) fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
 
 /// The messages `lean` reported in a build's output (`info:`, `warning:` and `error:` lines), the
 /// workspace's directory as `<ws>`, sorted.
-fn messages(text: &str, ws: &Path) -> Vec<String> {
+pub(crate) fn messages(text: &str, ws: &Path) -> Vec<String> {
     let ws = ws.to_string_lossy();
     let mut out: Vec<String> = text
         .replace(ws.as_ref(), "<ws>")
@@ -121,7 +122,7 @@ fn messages(text: &str, ws: &Path) -> Vec<String> {
 }
 
 /// The shared libraries under `dir`.
-fn shared_libraries(dir: &Path, out: &mut Vec<PathBuf>) {
+pub(crate) fn shared_libraries(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
@@ -372,59 +373,6 @@ const THROUGH: &[(&str, &str)] = &[
     ),
     ("U.lean", "import L\n#eval L.see {}\n"),
 ];
-
-/// spec 015 FR18: a library's C that calls a function of Lean's by its symbol: the C has no module initializer, which
-/// would say where the function is from.
-const BY_SYMBOL: &[(&str, &str)] = &[
-    (
-        "lakefile.lean",
-        "import Lake\nopen Lake DSL System\npackage s\ntarget c.o pkg : FilePath := do\n  let src ← inputTextFile <| pkg.dir / \"c.c\"\n  buildO (pkg.buildDir / \"c.o\") src #[\"-I\", (← getLeanIncludeDir).toString] #[\"-fPIC\"] \"cc\"\nextern_lib libc pkg := do\n  buildStaticLib (pkg.staticLibDir / nameToStaticLib \"c\") #[← c.o.fetch]\nlean_lib P where precompileModules := true\n@[default_target] lean_lib U\n",
-    ),
-    (
-        "c.c",
-        "#include <lean/lean.h>\nextern uint8_t l_Std_Http_Internal_Char_isAlphaByte(uint8_t c);\nLEAN_EXPORT uint8_t is_letter(uint8_t c) { return l_Std_Http_Internal_Char_isAlphaByte(c); }\n",
-    ),
-    (
-        "P.lean",
-        "import Std.Http.Internal.Char\n@[extern \"is_letter\"] opaque isLetter (c : UInt8) : Bool\n",
-    ),
-    ("U.lean", "import P\n#eval (isLetter 0x41, isLetter 0x31)\n"),
-];
-
-/// What a module says that runs [`BY_SYMBOL`]'s C: built by `lake` in `dir`, and run by `lean` alone, which loads the
-/// libraries that Lake made.
-fn by_symbol(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>, String> {
-    build_package(dir, BY_SYMBOL, ".", lake, env)?;
-    let o = run_in(dir, lake, &["build"], env)?;
-    let mut seen = messages(&o.out, dir);
-    let build = dir.join(".lake/build");
-    let mut libs = Vec::new();
-    shared_libraries(&build, &mut libs);
-    let lib = |name: &str| -> Result<String, String> {
-        let is = |l: &&PathBuf| l.file_stem().is_some_and(|s| s.to_string_lossy() == name);
-        let l = libs.iter().find(is);
-        Ok(l.ok_or(format!("no {name} among {libs:?}"))?
-            .display()
-            .to_string())
-    };
-    let path = build.join("lib/lean");
-    let mut env = env.to_vec();
-    env.push(("LEAN_PATH", &path));
-    let (c, p) = (lib("libc")?, lib("libs_P")?);
-    let args = [
-        &format!("--load-dynlib={c}"),
-        &format!("--plugin={p}"),
-        "U.lean",
-    ];
-    let o = run_in(dir, &lake.with_file_name("lean"), &args, &env)?;
-    seen.push(format!(
-        "lean: exit {}, {}{}",
-        o.code,
-        o.out.trim(),
-        o.err.trim()
-    ));
-    Ok(seen)
-}
 
 /// spec 007 FR11: [`THROUGH`]'s package with a program that calls functions of Lean's which slean's library lacks,
 /// built and run by `lake` in `dir` where nothing can be kept for the user: with no home, or one that cannot be
@@ -720,7 +668,7 @@ const PACKAGES: &[(&str, &[(&str, &str)], &str)] = &[
 
 /// `files` written under `dir` and the package at `dir/build` built by `lake` (`env` its
 /// environment), with caches of its own: its output when the build fails.
-fn build_package(
+pub(crate) fn build_package(
     dir: &Path,
     files: &[(&str, &str)],
     build: &str,
@@ -803,7 +751,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         ("the same, in memory", IN_MEMORY, initializers_in_memory),
         ("Lean through another", "through", through),
         ("one of two plugins", "plugins", two_plugins),
-        ("Lean by its symbols", "by-symbol", by_symbol),
+        ("Lean by its symbols", "by-symbol", in_c::by_symbol),
         #[cfg(unix)]
         ("without a home", "homeless", without_a_home),
     ];
@@ -841,6 +789,19 @@ pub fn run(args: &Args) -> Result<(), String> {
                 failures.push(format!("{what}, after stock Lake's build:\n{mine:?}"));
             }
         }
+    }
+    // spec 015 FR18: a slean whose library somebody changed, and the one that it's a copy of.
+    let built = scratch.join("by-symbol-slean");
+    let mine =
+        in_c::beside_a_changed_library(&scratch.join("changed"), &built, &sysroot, &reference);
+    let same = mine
+        .as_ref()
+        .is_ok_and(|m| m[..] == in_c::BESIDE_A_CHANGED_LIBRARY);
+    let shown = if same { "each its own" } else { "WRONG" };
+    println!(" 0. a changed library      {shown}");
+    if !same {
+        let are = in_c::BESIDE_A_CHANGED_LIBRARY;
+        failures.push(format!("a changed library: {mine:?}, not {are:?}"));
     }
     // spec 015 FR77: the packages whose files say what they must find.
     failures.extend(crate::lake_precompile_packages::check(

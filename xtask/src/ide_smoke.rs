@@ -828,7 +828,7 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
             .set_accessed(old)
             .set_modified(old);
         f.set_times(times).map_err(|e| e.to_string())?;
-        // the directories between the file and its cache's directory (a plugin shim's entry) were
+        // the directories between the file and its cache's directory (a download's) were
         // last changed when it was written
         let parts: Vec<_> = Path::new(name).components().collect();
         for k in 2..parts.len() {
@@ -839,7 +839,7 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
         }
         Ok(())
     };
-    let (shims, summaries) = (Cache::PluginShims.name(), Cache::ModuleSummaries.name());
+    let (downloads, summaries) = (Cache::Cdn.name(), Cache::ModuleSummaries.name());
     // (as slean up to 1.10 left them)
     let dead = [
         "images/0123456789abcdef.img",
@@ -849,16 +849,17 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
         "lean-version-1-2-3-4.5-6.7",
         "olean-validated-v4.00",
         "olean-validated-v4.00.idx",
+        "plugin-shims/libshim.so",
     ];
     let ok = step(&mut steps, "gc: caches that hold too much", || {
-        file(&format!("{shims}/a/libshim.so"), 1 << 20)?;
+        file(&format!("{downloads}/a/object"), 1 << 20)?;
         // two libraries' logs, and a seal
         file(&format!("{summaries}/0123456789abcdef.v4.log"), 64 << 10)?;
         file(&format!("{summaries}/0123456789abcdef.v4.seal"), 40)?;
         file(&format!("{summaries}/fedcba9876543210.v4.log"), 64 << 10)?;
         dead.iter().try_for_each(|name| file(name, 10))?;
         Ok(format!(
-            "a plugin shim of 1 MiB, 2 module summary logs of 64 KiB, {} dead entries",
+            "a download of 1 MiB, 2 module summary logs of 64 KiB, {} dead entries",
             dead.len()
         ))
     });
@@ -880,11 +881,11 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
         if !out.status.success() {
             return Err(format!("lean gc: {}\n{text}", out.status));
         }
-        if !text.contains("before") || !text.contains(shims) {
+        if !text.contains("before") || !text.contains(downloads) {
             return Err(format!("no size table:\n{text}"));
         }
-        // 1.07 MB together, of which each 17th is 63 kB: two for the shims, one for the summaries
-        for name in [shims, summaries] {
+        // 1.07 MB together, of which each 15th is 72 kB: two for the downloads, one for the summaries
+        for name in [downloads, summaries] {
             let left = std::fs::read_dir(root.join(name)).map_or(0, |d| d.count());
             if left > 0 {
                 return Err(format!("{name}: {left} entries left\n{text}"));
@@ -894,7 +895,7 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
             return Err(format!("{left} left\n{text}"));
         }
         Ok(format!(
-            "plugin shims and module summaries within their shares, {} dead entries removed ({} lines)",
+            "downloads and module summaries within their shares, {} dead entries removed ({} lines)",
             dead.len(),
             text.lines().count()
         ))

@@ -18,8 +18,8 @@ use crate::decode::DeclSig;
 use crate::init_order::{self, Init};
 use crate::jit::JitEnv;
 use crate::library::{Failed, ModuleAt, Steps, Version, closure_object, closure_of};
-use crate::name::{IrPhases, Owner};
-use crate::types::{Arg, DeclInfo, Expr, FnBody, Instr, Signature, Terminal};
+use crate::name::{IrPhases, LEANS, Owner};
+use crate::types::{DeclInfo, FnBody, Signature, Terminal};
 use slean_base::name;
 use slean_pack::held::Held;
 
@@ -119,6 +119,13 @@ fn core_attrs_of(src: &Arc<PackSrc>, row: u32) -> Result<Attrs, String> {
     Module::attrs_in(&Md::Pack(PackObj { src, tt, values, r }, part))
 }
 
+/// Whether the module whose files are `root` with an ending has one that says its code, or there may be one of a module
+/// below it.
+fn has_files(root: &Path) -> bool {
+    let mut parts = [Part::Olean, Part::Ir, Part::Slean].into_iter();
+    root.is_dir() || parts.any(|part| part.at(root).is_file())
+}
+
 /// The row that stands for all the modules of a pack ([`Linked::add_core`]).
 const WHOLE: u32 = u32::MAX;
 
@@ -179,14 +186,29 @@ impl Linked {
 
     /// Lean's own library, for the code of a library: the pack of a toolchain that holds it whole, as
     /// one module, whose declarations are found by their names (nothing read of the others); else the
-    /// modules the library's import. Every import is one of them, or in the library.
+    /// modules the library's import, or all of them where there is no library. Every import is one of them, or in the
+    /// library. (A toolchain whose library somebody changed has files beside the pack, which stand for the pack's modules
+    /// of those names, as wherever modules are read.)
     fn add_core(&mut self, dirs: &[PathBuf], dec: &mut Decoder) -> Result<(), String> {
         let prelude = Name::from(name!("Init.Prelude"));
+        let changed = || {
+            dirs.iter()
+                .any(|dir| LEANS.iter().any(|root| has_files(&dir.join(root.text()))))
+        };
         let whole = match find(dirs, &prelude)?.and_then(|place| place.data) {
-            Some(Found::Held(Held::Package(pack, _))) => Some(PackSrc::open(&pack)?),
+            Some(Found::Held(Held::Package(pack, _))) if !changed() => {
+                Some(PackSrc::open(&pack)?)
+            }
             _ => None,
         };
         let mut seen: FxSet<Name> = self.places.keys().cloned().collect();
+        if self.own.is_empty() && whole.is_none() {
+            for root in LEANS.map(Name::from) {
+                if FileEnv::has_module(dirs, &root) {
+                    self.files.load_module(&root, dirs, &mut seen, dec)?;
+                }
+            }
+        }
         for i in 0..self.own.len() {
             for (import, _) in self.files.mods[i].imports.clone() {
                 match &whole {
@@ -409,6 +431,27 @@ impl Linked {
         let of = of.ok_or("a module's row past the last")?;
         let attrs = of.get_or_init(|| core_attrs_of(src, row));
         attrs.as_ref().map_err(Clone::clone)
+    }
+
+    /// Whether the module `m` of Lean's own library initializes something but what it imports; `None` where it has no such
+    /// module.
+    pub fn core_initializes(&self, m: &Name) -> Result<Option<bool>, String> {
+        let core = &self.files.mods[self.own.len()..];
+        let initializes =
+            |m: &Module| Ok(!m.inits.is_empty() || !m.attrs()?.builtin_inits.is_empty());
+        let Some(Olean::Pack(src, WHOLE)) = core.first().map(|m| &m.olean) else {
+            return core
+                .iter()
+                .find(|c| c.name == *m)
+                .map(initializes)
+                .transpose();
+        };
+        let Some(row) = src.module_row(m) else {
+            return Ok(None);
+        };
+        let (img, olean) = (Src::Pack(src.clone(), row), Olean::Pack(src.clone(), row));
+        let (module, _) = Module::read(m.clone(), img, olean, &mut Decoder::new())?;
+        initializes(&module).map(Some)
     }
 
     /// The function `f` of Lean's own library.
@@ -795,22 +838,7 @@ impl Linked {
 
     /// `d` as a function that only says why it cannot run.
     fn refused(&self, d: &Decl, why: String) -> Decl {
-        let args = d.params().iter().map(|p| Arg::Var(p.x)).collect();
-        let x = d.params().iter().map(|p| p.x + 1).max().unwrap_or(1);
-        let call = Expr::Fap(self.no_function(d.name(), why), args);
-        Decl::Fdecl {
-            name: d.name().clone(),
-            params: d.params().to_vec(),
-            ty: d.result_type().clone(),
-            body: FnBody {
-                instrs: vec![Instr::Vdecl(x, d.result_type().clone(), call)],
-                term: Terminal::Ret(Arg::Var(x)),
-            },
-            info: DeclInfo {
-                max_var: x,
-                ..Default::default()
-            },
-        }
+        Decl::calling(d.name().clone(), d, self.no_function(d.name(), why))
     }
 
     /// The name of no function, for `f`: a call of it is the error `why`.

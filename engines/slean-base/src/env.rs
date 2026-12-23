@@ -489,7 +489,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "proof-cache-max-gb",
-        "The proof-term cache directory's bound in GiB, a decimal (default 8; 0: none).",
+        "The proof-term cache directory's bound in GiB, a decimal (default: its share, 3; 0: none; spec 007 FR9).",
     ),
     e(
         "proof-cache-min-ms",
@@ -501,15 +501,11 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "cache-max-gb",
-        "The caches' total budget in GiB (default 4.25), shared as slean-base's `Cache` says (spec 007 FR9).",
+        "The caches' total budget in GiB (default 3.75), shared as slean-base's `Cache` says (spec 007 FR9).",
     ),
     e(
         "cdn-max-bytes",
         "The CDN cache's budget (default: its share, 0.5 GiB; spec 007 FR9).",
-    ),
-    e(
-        "plugin-shims-max-bytes",
-        "The plugin shims' cache budget (default: its share, 0.5 GiB; spec 007 FR9).",
     ),
     e(
         "module-summaries-max-bytes",

@@ -2169,25 +2169,12 @@ pub fn compile_modules(
     Ok((objs, total))
 }
 
-/// [`link_shared_with`] under this user's key.
-pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
-    link_shared_with(objs, out, &slean_olean::seal::key()?, &[])
-}
-
 /// Links object files into the shared library `out` with the system C compiler driver (`cc`) and
 /// the linker arguments `extra` (an executable's shim's SONAME and initializer alias, spec 035
 /// FR10): the runtime and Lean's libraries provide the undefined symbols when it is loaded, and its
 /// own references are bound to its own definitions. The library is linked next to `out` and renamed
 /// into place: a process may have the old one mapped.
-///
-/// spec 003 FR14: the library is sealed under `key` ([`slean_olean::seal`]) as it is renamed into
-/// place, since slean loads a cached library only with its seal.
-pub fn link_shared_with(
-    objs: &[PathBuf],
-    out: &Path,
-    key: &slean_olean::seal::Key,
-    extra: &[String],
-) -> Result<(), String> {
+pub fn link_shared(objs: &[PathBuf], out: &Path, extra: &[String]) -> Result<(), String> {
     // The link's own files, named for this link alone: processes (Lake's jobs) and threads may link
     // the same library at once, and each removes its files when its link is done.
     let tag = unique_tag();
@@ -2224,10 +2211,10 @@ pub fn link_shared_with(
         let status = link
             .status()
             .map_err(|e| Error::other(format!("cc: {e}")))?;
-        if !status.success() {
-            return Err(Error::other(format!("cc -shared failed: {status}")));
+        match status.success() {
+            true => Ok(()),
+            false => Err(Error::other(format!("cc -shared failed: {status}"))),
         }
-        slean_olean::seal::seal_as_with(key, part, out).map_err(Error::other)
     });
     let _ = std::fs::remove_file(&rsp);
     linked.map_err(|e| format!("{}: {e}", out.display()))
@@ -2394,10 +2381,10 @@ mod tests {
         }
     }
 
-    /// spec 015 FR18: links of one library at once (Lake's jobs loading the same plugins all
-    /// build its shim) each use files of their own: 8 threads link the same objects into the
-    /// same library 6 times each, overlapping, and every link succeeds with a library that
-    /// verifies, leaving no file behind. With the response file and dynamic list named for the
+    /// spec 035 FR10: links of one library at once (two programs of a package that need the same shim beside them)
+    /// each use files of their own: 8 threads link the same objects into the
+    /// same library 6 times each, overlapping, and every link succeeds, leaving no file behind. With the response file
+    /// and dynamic list named for the
     /// library alone, one link removed them while another's linker was about to read them
     /// ("cannot open linker script file …dynlist", in a corpus build of verso-slides; this test
     /// on that code: the same error, 3 runs of 3).
@@ -2430,26 +2417,23 @@ mod tests {
         let obj = dir.join("T.o");
         std::fs::write(&obj, module.finish().emit().unwrap()).unwrap();
         let out = dir.join("libT.so");
-        let key = [0x1du8; 32];
         // staggered and repeated, so that links start while others finish (and remove their files)
         let links: Vec<_> = (0..8u64)
             .map(|t| {
                 let (obj, out) = (obj.clone(), out.clone());
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(3 * t));
-                    (0..6)
-                        .try_for_each(|_| super::link_shared_with(&[obj.clone()], &out, &key, &[]))
+                    (0..6).try_for_each(|_| super::link_shared(&[obj.clone()], &out, &[]))
                 })
             })
             .collect();
         for l in links {
             l.join().unwrap().expect("every link succeeds");
         }
-        slean_olean::seal::verify_with(&key, &out).expect("the library verifies");
         let left: Vec<_> = std::fs::read_dir(&dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-            .filter(|n| n != "T.o" && n != "libT.so" && n != "libT.so.seal")
+            .filter(|n| n != "T.o" && n != "libT.so")
             .collect();
         assert!(left.is_empty(), "no link's files left behind: {left:?}");
         let _ = std::fs::remove_dir_all(&dir);
