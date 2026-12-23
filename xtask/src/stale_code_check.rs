@@ -760,27 +760,73 @@ fn stored_in(w: &Workspace, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The region file `file` with its root object, the last one there is, once more after it, and the root's slot
-/// naming that one.
-fn root_moved(file: &[u8]) -> Vec<u8> {
-    let slot = slean_olean::header::HEADER_SIZE;
-    let word = |at: usize| u64::from_le_bytes(file[at..at + 8].try_into().unwrap());
-    let base = word(slot - 8);
-    let mut moved = file.to_vec();
-    moved.extend_from_slice(&file[(word(slot) - base) as usize..]);
-    moved[slot..slot + 8].copy_from_slice(&(base + file.len() as u64).to_le_bytes());
-    moved
+/// A region file's parts: its header, and from format 3 on the size of its data; the data, which begins with the root's
+/// address; and what comes after them.
+struct Region {
+    head: Vec<u8>,
+    data: Vec<u8>,
+    rest: Vec<u8>,
 }
 
-/// Makes the region file `file` one of `size` bytes, with one more object at its end: a string.
-fn pad(file: &mut Vec<u8>, size: usize) {
-    let text = size - file.len() - 32;
-    file.extend_from_slice(&[0, 0, 0, 0, 1, 0, 0, 249]);
-    for n in [text, text, text - 1] {
-        file.extend_from_slice(&(n as u64).to_le_bytes());
+impl Region {
+    fn of(file: &[u8]) -> Region {
+        let header = slean_olean::header::HEADER_SIZE;
+        let (head, data) = match file[5] {
+            2 => file.split_at(header),
+            _ => file.split_at(header + 8),
+        };
+        let size = match head.len() > header {
+            true => word(head, header) as usize,
+            false => data.len(),
+        };
+        let (data, rest) = data.split_at(size);
+        let [head, data, rest] = [head, data, rest].map(<[u8]>::to_vec);
+        Region { head, data, rest }
     }
-    file.resize(size - 1, b'a');
-    file.push(0);
+
+    /// The address of the data's byte `at`.
+    fn address(&self, at: usize) -> u64 {
+        let base = word(&self.head, slean_olean::header::HEADER_SIZE - 8);
+        base + (self.head.len() + at) as u64
+    }
+
+    fn file(mut self) -> Vec<u8> {
+        let size = (self.data.len() as u64).to_le_bytes();
+        if let Some(said) = self.head.get_mut(slean_olean::header::HEADER_SIZE..) {
+            said.copy_from_slice(&size[..said.len()]);
+        }
+        [self.head, self.data, self.rest].concat()
+    }
+}
+
+/// The number in the eight bytes of `bytes` from `at` on.
+fn word(bytes: &[u8], at: usize) -> u64 {
+    u64::from_le_bytes(bytes[at..at + 8].try_into().unwrap())
+}
+
+/// The region file `file` with its root object, the last one there is, once more after it, and the root's address
+/// that one's.
+fn root_moved(file: &[u8]) -> Vec<u8> {
+    let mut region = Region::of(file);
+    let root = (word(&region.data, 0) - region.address(0)) as usize;
+    let moved = region.address(region.data.len()).to_le_bytes();
+    region.data.extend_from_within(root..);
+    region.data[..8].copy_from_slice(&moved);
+    region.file()
+}
+
+/// Makes the region file `file` one of `size` bytes, with one more object at the end of its data: a string.
+fn pad(file: &mut Vec<u8>, size: usize) {
+    let more = size - file.len();
+    let text = more - 32;
+    let mut region = Region::of(file);
+    region.data.extend_from_slice(&[0, 0, 0, 0, 1, 0, 0, 249]);
+    for n in [text, text, text - 1] {
+        region.data.extend_from_slice(&(n as u64).to_le_bytes());
+    }
+    region.data.resize(region.data.len() + text - 1, b'a');
+    region.data.push(0);
+    *file = region.file();
 }
 
 /// Whether [`STORED`]'s proof of `False` was accepted, by what was printed.
@@ -813,11 +859,11 @@ unsafe def main (args : List String) : IO Unit := do
   let file := dir / "Rebuilt.olean"
   searchPathRef.set [dir, args[1]!]
   let first := args[2]! == "first"
-  if first then saveModuleData file `Rebuilt (data 1)
+  if first then saveModuleDataParts `Rebuilt #[(file, data 1)]
   enableInitializersExecution
   let env ← importModules #[{ module := `Init }, { module := `Rebuilt }] {} (leakEnv := true) (loadExts := true)
   if first then
-    saveModuleData (dir / "new") `Rebuilt (data 2)
+    saveModuleDataParts `Rebuilt #[(dir / "new", data 2)]
     IO.FS.rename (dir / "new") file
   for v in [1, 2] do
     let find : MetaM String := do
