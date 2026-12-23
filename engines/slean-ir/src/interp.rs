@@ -1580,7 +1580,11 @@ pub fn with_interpreter_giving<R>(
     let mut run = Some(run);
     let mut go = |i: &Interp| (run.take().expect("runs once"))(i);
     let gives = |i: &Interp| i.given(f).is_some_and(|c| c.is(&code));
+    // Once the file has declared a function again, another environment that gives `d` can mean another function by a
+    // name in `d`'s body: only the one that compiled the code means what the code does.
+    let only_own = code.world == HERE && own.as_ref().is_some_and(|e| e.names_again());
     let first = match start() {
+        _ if only_own => None,
         // spec 044 FR33: not recorded as the bound session's: that environment may be the compiling
         // session's or another session's, and recorded as the bound session's it sent the session's
         // later call backs to an environment that lacks their declarations.
