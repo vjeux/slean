@@ -131,6 +131,35 @@ pub fn host_cc(getenv: &dyn Fn(&str) -> Option<String>) -> String {
     if clang_on_path { "clang" } else { "cc" }.to_string()
 }
 
+/// spec 015 FR94: what `leanc` and Lake tell the C compiler `cc` before `args`, somebody's own, where it's the host's
+/// ([`host_cc`]) and stands in for the one that Lean's releases bundle: to compile for every CPU of the architecture, as
+/// that one does. A system may have it set to newer ones (gcc and clang of CentOS Stream 10 compile for x86-64-v3): a
+/// program would end on an older CPU with an illegal instruction, and clang, which has an instruction for `floor` then,
+/// would call no function of that name, where stock Lean's program calls a package's own (FR80).
+///
+/// Nothing where `args` name a CPU or a machine themselves, nor to one that `LEAN_CC` names, as stock Lean: it may compile
+/// for another machine. (`lake env` names the host's so to what it runs.)
+pub fn told(
+    cc: &str,
+    args: &[String],
+    getenv: &dyn Fn(&str) -> Option<String>,
+) -> &'static [&'static str] {
+    let names_one = |a: &String| {
+        let options = ["-march=", "-mcpu=", "--target="];
+        a == "-target" || options.iter().any(|o| a.starts_with(o))
+    };
+    if cc != host_cc(getenv) || args.iter().any(names_one) {
+        return &[];
+    }
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        // (every Mac of an architecture has what Apple's compiler takes for granted)
+        ("macos", _) => &[],
+        (_, "x86_64") => &["-march=x86-64"],
+        (_, "aarch64") => &["-march=armv8-a"],
+        _ => &[],
+    }
+}
+
 /// Whether `p` is a file this process may run.
 fn executable(p: &std::path::Path) -> bool {
     let Ok(m) = std::fs::metadata(p) else {
@@ -149,8 +178,8 @@ fn executable(p: &std::path::Path) -> bool {
 
 /// [`plan`] for a toolchain with its own C compiler (`bundled`, `ROOT/bin/clang`), or without:
 /// spec 035 FR4, DEC-9, slean's Linux and macOS releases bundle none, as Lean's own builds do not;
-/// then `leanc` runs the host's ([`host_cc`]: `CC`, else `clang` on the path, else `cc`), without
-/// the bundled compiler's internal flags, as Lake's `LeanInstall.get` does (`setCc`).
+/// then `leanc` runs the host's ([`host_cc`]: `CC`, else `clang` on the path, else `cc`), with what it's [`told`] in
+/// place of the bundled compiler's internal flags, as Lake's `LeanInstall.get` does (`setCc`).
 fn plan_with(
     args: &[String],
     root: &str,
@@ -253,6 +282,7 @@ Interesting options:
         cflags_internal.clear();
         ldflags_internal.clear();
     }
+    cflags_internal.extend(told(&cc, &args, getenv).iter().map(|f| f.to_string()));
     let args: Vec<String> = cflags
         .into_iter()
         .chain(cflags_internal)
@@ -539,6 +569,46 @@ mod tests {
         assert_eq!(cc_of(&lean_cc), "tcc");
         assert_eq!(host_cc(&|_: &str| None), "cc");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 015 FR94: the host's compiler is told to compile for every CPU, also where `lake env` has named it by `LEAN_CC`,
+    /// unless an argument names a CPU or a machine. The bundled one needs no telling, and one that somebody named by
+    /// `LEAN_CC` gets none.
+    #[test]
+    fn the_hosts_compiler_compiles_for_every_cpu() {
+        let told = |lean_cc: Option<&str>, bundled, own: &[&str]| -> Vec<String> {
+            let env = |v: &str| match v {
+                "CC" => Some("gcc-14".to_string()),
+                "LEAN_CC" => lean_cc.map(str::to_string),
+                _ => None,
+            };
+            let arguments = s(&[&["-c", "a.c"], own].concat());
+            let Plan::Run { args, .. } = plan_with(&arguments, "/t", &env, bundled) else {
+                panic!("a run");
+            };
+            let at = args.iter().position(|a| a == "-c").unwrap();
+            let marches = args[..at].iter().filter(|a| a.starts_with("-m"));
+            marches.cloned().collect()
+        };
+        let every = match std::env::consts::ARCH {
+            _ if cfg!(target_os = "macos") => &[][..],
+            "x86_64" => &["-march=x86-64"],
+            "aarch64" => &["-march=armv8-a"],
+            _ => &[],
+        };
+        assert_eq!(told(None, false, &["-O3", "-mtune=native"]), every);
+        assert_eq!(told(Some("gcc-14"), false, &[]), every);
+        assert_eq!(told(Some("gcc-14"), true, &[]), every);
+        for own in [
+            &["-march=native"][..],
+            &["-mcpu=neoverse-n1"],
+            &["--target=aarch64-linux-gnu"],
+            &["-target", "wasm32"],
+        ] {
+            assert!(told(None, false, own).is_empty(), "{own:?}");
+        }
+        assert!(told(Some("emcc"), false, &[]).is_empty());
+        assert!(told(None, true, &[]).is_empty());
     }
 
     /// Without arguments it prints its usage and exits 1; the print options print and exit 0.

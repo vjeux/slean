@@ -4553,17 +4553,10 @@ fn rec_build_ir_to_o(
                 let c_file =
                     lean_types::init::system::file_path::FilePath::cast_ref(field(&c, 1)).clone();
                 let include_dir =
-                    lean_types::init::system::file_path::FilePath::cast_ref(l.field(4)).clone();
-                let mut cc_args = vec![
-                    "-I".to_string(),
-                    include_dir.to_string().as_str().to_string(),
-                ];
-                cc_args.extend(strings(LArray::<LString>::cast_ref(l.field(18))));
-                cc_args.extend(weak.iter().cloned());
-                cc_args.extend(leanc.iter().cloned());
-                let cc =
-                    lean_types::init::system::file_path::FilePath::cast_ref(l.field(14)).clone();
-                cc_args.extend(crate::build::common::as_clang(&cc, &c_file));
+                    lean_types::init::system::file_path::FilePath::cast_ref(l.field(4));
+                let own = [&weak[..], &leanc].concat();
+                let (cc, cc_args) =
+                    crate::build::common::lean_cc(&lean, include_dir, own, Some(&c_file));
                 crate::build::common::compile_o_in(&mut jm, o_file, &c_file, &cc_args, &cc)
             })();
             jm.finish(r)

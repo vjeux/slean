@@ -196,7 +196,7 @@ fn is_blank(s: &str) -> bool {
     trim_ascii(s).is_empty()
 }
 
-fn get_env(var: &str) -> Option<String> {
+pub(crate) fn get_env(var: &str) -> Option<String> {
     lean_types::externs::init::system::io::get_env(&LString::new(var))
         .get()
         .map(|s| s.as_str().to_string())

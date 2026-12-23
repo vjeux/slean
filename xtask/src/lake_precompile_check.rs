@@ -237,23 +237,39 @@ const LATE: (&str, &str) = (
 const ANY_CPU: &[(&str, &str)] = &[
     (
         "lakefile.toml",
-        "name = \"any\"\ndefaultTargets = [\"U\", \"main\"]\n\n[[lean_lib]]\nname = \"P\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"U\"\n\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n",
+        "name = \"any\"\ndefaultTargets = [\"U\", \"main\"]\n\n[[lean_lib]]\nname = \"P\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"U\"\n\n[[lean_lib]]\nname = \"C\"\n\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n",
     ),
     (
         "P.lean",
         "@[noinline] def P.scale (x y : Float) (n : Nat) : Float := (x * y + n.toFloat).sqrt - x / y\n@[noinline] def P.mix (a b : UInt64) : UInt64 := (a <<< b) ^^^ (a >>> b) ^^^ (a &&& ~~~b)\n@[noinline] def P.wide (a b : Nat) : Nat := a * b + 1\ndef P.shown : String := s!\"{P.scale 3 4 5} {P.mix 0x123456789 7} {P.wide 4000000000 5000000001}\"\n",
     ),
     ("U.lean", "import P\n#eval P.shown\n"),
+    // (an `extern c inline` has the module made of its C)
+    (
+        "C.lean",
+        "@[extern c inline \"#1 + 1\"] def next (n : UInt32) : UInt32 := n + 1\n@[noinline] def C.scale (x y : Float) (n : UInt32) : Float := (x * y + (next n).toFloat).floor - x / y\n@[noinline] def C.mix (a b : UInt64) : UInt64 := (a <<< b) ^^^ (a >>> b) ^^^ (a &&& ~~~b)\n",
+    ),
     (
         "Main.lean",
-        "import P\n@[noinline] def here (x : Float) (b : UInt64) : Float := x * x + (b <<< 3).toFloat\ndef main : IO Unit := IO.println s!\"{P.shown} {here 1.5 9}\"\n",
+        "import P\nimport C\n@[noinline] def here (x : Float) (b : UInt64) : Float := x * x + (b <<< 3).toFloat\ndef main : IO Unit := IO.println s!\"{P.shown} {here 1.5 9} {C.scale 3 4 5} {C.mix 0x123456789 7}\"\n",
     ),
 ];
+
+/// A C compiler as some systems have it (CentOS Stream 10): it compiles for CPUs with AVX2, FMA and BMI2 unless it's told
+/// otherwise.
+const NEWER_CC: &str = "#!/bin/sh\nexec cc -march=x86-64-v3 \"$@\"\n";
 
 /// What [`ANY_CPU`]'s program and library say, and that their code, and that of Lean's own library in the toolchain
 /// `sysroot`, runs on every x86-64 CPU.
 fn any_cpu(dir: &Path, lake: &Path, sysroot: &Path) -> Result<String, String> {
-    build_package(dir, ANY_CPU, ".", lake, &[("LEAN_SYSROOT", sysroot)])?;
+    let mut env = vec![("LEAN_SYSROOT", sysroot)];
+    let cc = dir.join("newer-cc");
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        slean_test_env::script(&cc, NEWER_CC);
+        env.push(("CC", &cc));
+    }
+    build_package(dir, ANY_CPU, ".", lake, &env)?;
     let build = dir.join(".lake/build");
     let program = build.join("bin/main");
     let o = run_in(dir, &program, &[], &[])?;
@@ -846,7 +862,8 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     // spec 015 FR94: what `lake build` compiled, and Lean's own library, on every CPU.
     let mine = any_cpu(&scratch.join("any-cpu"), &lake, &sysroot);
-    const SAYS: &str = "exit 0, 3.373106 620684650951 20000000004000000001 74.250000";
+    const SAYS: &str =
+        "exit 0, 3.373106 620684650951 20000000004000000001 74.250000 17.250000 620684650951";
     let same = mine.as_ref().is_ok_and(|m| m == SAYS);
     println!(
         " 0. on every CPU           {}",

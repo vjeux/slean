@@ -2632,10 +2632,11 @@ pub fn internal_build_lean_o(
 /// make of the C library's functions what clang makes of them, stock Lean's compiler. gcc puts calls of others into a
 /// file that names none (one `sincos` of a `sin` and a `cos`) and computes `floor` itself, while any module of the
 /// program may export a function under such a name: it's to know none of them. But clang does compute four in place,
-/// whatever a module exports: `fabs`, and `sqrt` of what isn't below 0, except where the file defines a `sqrt`.
+/// whatever a module exports: `fabs`, and `sqrt` of what isn't below 0, except where the file defines a `sqrt`. (More
+/// where a newer CPU's instructions do: so the host's compiler is told of none, `slean_ir::leanc::told`.)
 ///
 /// It isn't part of the trace: it's this slean's, whose number is (spec 017 FR73).
-pub(crate) fn as_clang(cc: &FilePath, c: &FilePath) -> Vec<String> {
+fn as_clang(cc: &FilePath, c: &FilePath) -> Vec<String> {
     static CLANG: slean_base::sync::Mutex<Vec<(String, bool)>> =
         slean_base::sync::Mutex::new(Vec::new());
     let cc = path_string(cc);
@@ -2666,6 +2667,27 @@ pub(crate) fn as_clang(cc: &FilePath, c: &FilePath) -> Vec<String> {
         }
     }
     args
+}
+
+/// The C compiler of the Lean installation `lean` and its arguments for a C file that includes `lean.h`, from `include_dir`:
+/// Lean's own (`ccFlags`), what the host's is told (`slean_ir::leanc::told`), then `own`, the caller's; and what
+/// [`as_clang`] says where the file is `module_c`, a module's C.
+pub(crate) fn lean_cc(
+    lean: &Obj,
+    include_dir: &FilePath,
+    own: Vec<String>,
+    module_c: Option<&FilePath>,
+) -> (FilePath, Vec<String>) {
+    let l = lean.ctor().expect("a LeanInstall");
+    let cc = FilePath::cast_ref(l.field(14)).clone();
+    let mut args = vec!["-I".to_string(), path_string(include_dir)];
+    args.extend(strings(LArray::<LString>::cast_ref(l.field(18))));
+    let get_env = &crate::config::install_path::get_env;
+    let told = slean_ir::leanc::told(&path_string(&cc), &own, get_env);
+    args.extend(told.iter().map(|t| t.to_string()));
+    args.extend(own);
+    args.extend(module_c.map(|c| as_clang(&cc, c)).unwrap_or_default());
+    (cc, args)
 }
 
 /// [`internal_build_lean_o`], of a module's C if so ([`as_clang`]).
@@ -2707,14 +2729,8 @@ pub(crate) fn build_lean_o_with(
                 Some(c) => FilePath::cast_ref(field(c.field(0), 0)).clone(),
                 None => FilePath::cast_ref(l.field(4)).clone(),
             };
-            let mut args = vec!["-I".to_string(), path_string(&include_dir)];
-            args.extend(strings(LArray::<LString>::cast_ref(l.field(18))));
-            args.extend(weak.iter().cloned());
-            args.extend(tr.iter().cloned());
-            let cc = FilePath::cast_ref(l.field(14)).clone();
-            if of_a_module {
-                args.extend(as_clang(&cc, src.get()));
-            }
+            let own = [&weak[..], &tr].concat();
+            let (cc, args) = lean_cc(&lean, &include_dir, own, of_a_module.then_some(src.get()));
             compile_o_in(m, o2.get(), src.get(), &args, &cc)
         });
         let art = build_artifact_in(

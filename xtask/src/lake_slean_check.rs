@@ -10033,11 +10033,18 @@ def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
         let cache = ("LAKE_CACHE_DIR", cache.as_str());
         vec![lakes, ("LAKE_ARTIFACT_CACHE", "true"), cache]
     };
-    for (what, env) in [
+    let mut builds = vec![
         ("computed", vec![sysroot]),
         ("computed-by-stock", cached(REFERENCE)),
         ("computed-cached", cached(sysroot)),
-    ] {
+    ];
+    // (every ARM CPU has an instruction for `floor`, and there stock Lean's clang calls no function for it either)
+    let clang = scratch.join("newer-clang").to_string_lossy().into_owned();
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        newer_clang(Path::new(&clang))?;
+        builds.push(("computed-by-clang", vec![sysroot, ("CC", &clang)]));
+    }
+    for (what, env) in builds {
         let d = scratch.join(what);
         let _ = std::fs::remove_dir_all(&d);
         for (file, text) in &files {
@@ -10057,6 +10064,21 @@ def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
         }
     }
     Ok(wrong)
+}
+
+/// Writes a clang to `at` as some systems have it (CentOS Stream 10): it compiles for CPUs that have an instruction for
+/// `floor`, `ceil`, `round` and `fma`, unless it's told otherwise. It's stock Lean's, and links with the host's.
+fn newer_clang(at: &Path) -> Result<(), String> {
+    let root = crate::util::lean_sysroot()?;
+    let (clang, headers) = (root.join("bin/clang"), root.join("include/clang"));
+    let compiles = format!("exec {clang:?} -march=x86-64-v3 -isystem {headers:?} \"$@\"");
+    slean_test_env::script(
+        at,
+        &format!(
+            "#!/bin/sh\ncase \" $* \" in\n*' -c '* | *' --version '*) {compiles} ;;\nesac\nexec cc \"$@\"\n"
+        ),
+    );
+    Ok(())
 }
 
 /// Step 95 (spec 017 FR48): a proof is the one its elaboration finds now, as stock Lean's. A proof
