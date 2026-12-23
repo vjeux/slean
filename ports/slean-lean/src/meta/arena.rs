@@ -705,6 +705,8 @@ struct MetaCtx<'a> {
     /// Lean's local contexts the question's metavariables live in, by [`slean_meta_arena::Home`]:
     /// first the question's own.
     homes: Vec<HomeContext>,
+    /// Which of them, past the first, are of the local context at an address.
+    homes_at: FxHashMap<usize, Vec<u32>>,
     /// Meta's configuration as the native engine reads it.
     acfg: slean_meta_arena::Config,
     /// The options the engine reads.
@@ -2032,16 +2034,25 @@ impl MetaCtx<'_> {
         lctx: &lean_types::lean::local_context::LocalContext,
         insts: &lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>,
     ) -> slean_meta_arena::Home {
-        let same = |h: &HomeContext| {
-            h.lctx.as_obj().ptr_eq(lctx.as_obj())
-                && (h.insts.as_obj().ptr_eq(insts.as_obj()) || h.insts.iter().eq(insts.iter()))
+        let same = |i: &u32| {
+            let own = &self.homes[*i as usize].insts;
+            own.as_obj().ptr_eq(insts.as_obj()) || own.iter().eq(insts.iter())
         };
-        if let Some(i) = self.homes.iter().rposition(same) {
-            return slean_meta_arena::Home(i as u32);
+        let question = self.homes[0].lctx.as_obj().ptr_eq(lctx.as_obj());
+        let at = self.homes_at.get(&lctx.as_obj().addr());
+        let mut homes = question
+            .then_some(0)
+            .into_iter()
+            .chain(at.into_iter().flatten().copied());
+        if let Some(i) = homes.clone().find(same) {
+            return slean_meta_arena::Home(i);
         }
         let i = self.homes.len() as u32;
-        let shares = |h: &HomeContext| h.lctx.as_obj().ptr_eq(lctx.as_obj());
-        let decls = self.homes.iter().find(|h| shares(h)).map_or(i, |h| h.decls);
+        let decls = homes.next().unwrap_or(i);
+        self.homes_at
+            .entry(lctx.as_obj().addr())
+            .or_default()
+            .push(i);
         let vars = self.dec.lctx_list(st, lctx);
         self.homes.push(HomeContext {
             vars: vars.at(slean_meta_arena::Home(i)),
@@ -6749,6 +6760,7 @@ fn new_meta_ctx<'a>(
             m.local_instances().clone(),
             0,
         )],
+        homes_at: FxHashMap::default(),
         acfg,
         opts: CountedOptions::new(opts),
         unfolds_asked: Cell::new(0),
