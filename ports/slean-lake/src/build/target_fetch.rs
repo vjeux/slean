@@ -155,18 +155,50 @@ fn key1(tag: u8, a: Obj) -> Obj {
 
 /// `resolveTargetPackageD name`: the default package for an anonymous name, the package of that
 /// key for a numeric one, else the package of that name.
-fn resolve_package(c: &Cx<'_>, default_pkg: &Obj, root: &str, n: &Obj, log: Obj) -> Res<Obj> {
+fn package_named(ws: Obj, default_pkg: &Obj, n: &Obj) -> Option<Obj> {
     if is_anonymous(n) {
-        return Ok((default_pkg.clone(), log));
+        return Some(default_pkg.clone());
     }
-    let ws = c.ws();
     let nm = Name::cast_ref(n).clone();
     let found = if n.ctor().is_some_and(|c| c.tag() == 2) {
         crate::config::config_target::find_package_by_key_q(nm, ws)
     } else {
         crate::config::workspace::find_package_by_name_q(nm, ws)
     };
-    match found.get().cloned() {
+    found.get().cloned()
+}
+
+/// The library that the target `key` of the package `default_pkg`'s lakefile is of: the library it names,
+/// or its module's, with the module where the target is that one's own shared library (`dynlib`); `None` for
+/// any other target.
+pub(crate) fn library_of(key: &Obj, default_pkg: &Obj, ws: &Obj) -> Option<(Obj, Option<Obj>)> {
+    use crate::config::config_target as targets;
+    let k = key.ctor()?;
+    let package = |n: &Obj| package_named(ws.clone(), default_pkg, n);
+    let name = |i: usize| Name::cast_ref(k.field(i)).clone();
+    let module = match k.tag() {
+        0 => targets::workspace_find_module_q(name(0), ws),
+        2 => targets::package_find_target_module_q(name(1), package(k.field(0))?),
+        3 => {
+            let lib = targets::find_lean_lib_q(&name(1), package(k.field(0))?);
+            return lib.get().map(|lib| (lib.clone(), None));
+        }
+        4 => {
+            use lean_types::init::prelude::{NameApi as _, NameView};
+            let (lib, module) = library_of(k.field(0), default_pkg, ws)?;
+            let is_dynlib =
+                matches!(name(1).view(), NameView::Str { str, .. } if str.as_str() == "dynlib");
+            return Some((lib, module.filter(|_| is_dynlib)));
+        }
+        _ => return None,
+    };
+    let module = module.get()?;
+    Some((field(module, 0).clone(), Some(module.clone())))
+}
+
+/// [`package_named`], or Lake's error.
+fn resolve_package(c: &Cx<'_>, default_pkg: &Obj, root: &str, n: &Obj, log: Obj) -> Res<Obj> {
+    match package_named(c.ws(), default_pkg, n) {
         Some(p) => Ok((p, log)),
         None => error(
             log,
@@ -292,8 +324,10 @@ fn fetch_in_core_aux(
             }
         }
         _ => {
-            let ((tkey, job), log) =
-                fetch_in_core_aux(c, default_pkg, root, k.field(0), false, log)?;
+            // The facet's key in the build's store has the target as it is written, its gaps as they are: two
+            // packages' `lib:static` are one there, the first's (v4.36.0 has the resolved target).
+            let target = k.field(0);
+            let ((_, job), log) = fetch_in_core_aux(c, default_pkg, root, target, false, log)?;
             let kind = field(&job, 1).clone();
             if is_anonymous(&kind) {
                 return error(
@@ -327,8 +361,14 @@ fn fetch_in_core_aux(
                 );
             };
             let out_kind = field(&cfg, 2).clone();
-            let job = c.bind_facet(out_kind, job, tkey.clone(), kind, facet.clone().into_obj());
-            Ok(((key2(4, tkey, facet.into_obj()), job), log))
+            let job = c.bind_facet(
+                out_kind,
+                job,
+                target.clone(),
+                kind,
+                facet.clone().into_obj(),
+            );
+            Ok(((key2(4, target.clone(), facet.into_obj()), job), log))
         }
     }
 }

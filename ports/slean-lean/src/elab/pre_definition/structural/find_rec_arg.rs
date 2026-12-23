@@ -4,12 +4,14 @@
 //! (with its assertion and panics), `getRecArgInfos`, `argsInGroup`, `findRecArgCandidates` and
 //! `tryCandidates` stay compiled for now.
 
-use lean_obj::{LArray, LString, Nat, Obj, Value};
+use crate::data::vocab::expr::fvar_id_bang as fvar_id;
+use crate::elab::port_util::text;
+use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst;
 use lean_types::lean::elab::pre_definition::structural::rec_arg_info::{RecArgInfo, RecArgInfoApi};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprView, FVarId};
+use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::{MetaFamily, MetaM};
 use lean_types::prelude::*;
@@ -17,22 +19,10 @@ use lean_types::{Option as LOption, OptionApi, Prod};
 
 type MetaResult<T> = Result<T, Exception>;
 
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
-
 fn idx(n: &Nat) -> usize {
     n.to_u64()
         .and_then(|k| usize::try_from(k).ok())
         .unwrap_or(usize::MAX)
-}
-
-/// `e.fvarId!` on the telescope's free variables.
-fn fvar_id(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => panic!("fvarId!: not a free variable"),
-    }
 }
 
 fn expr_eq(a: &Expr, b: &Expr) -> bool {
@@ -42,16 +32,11 @@ fn expr_eq(a: &Expr, b: &Expr) -> bool {
 /// `prettyParam xs i`: the `i`th parameter, or `#i+1` when its name is inaccessible.
 #[lean_obj::lean_export("Lean.Elab.Structural.prettyParam", boxed)]
 pub fn pretty_param(m: &mut MetaM<'_>, xs: &LArray<Expr>, i: &Nat) -> MetaResult<MessageData> {
-    let x = xs
-        .get(idx(i))
-        .cloned()
-        .expect("prettyParam: index out of bounds");
+    let x =
+        crate::elab_decl::util::get_bang(xs, idx(i), crate::meta::meta_tactic::calls::default_expr);
     let n = crate::meta::meta_basic::exports::fvar_id_get_user_name(m, fvar_id(&x))?;
     let msg = if slean_init::core_data::init::prelude::name_has_macro_scopes(&n) {
-        let k = i
-            .to_u64()
-            .map_or_else(|| "#?".to_string(), |k| format!("#{}", k + 1));
-        text(&k)
+        text(&format!("#{}", i.add(&Nat::small(1))))
     } else {
         crate::data::vocab::message_format::of_expr_port(x)
     };
@@ -86,14 +71,16 @@ pub fn pretty_parameter_set(
     rec_arg_infos: LArray<RecArgInfo>,
 ) -> MetaResult<MessageData> {
     if fn_names.len() == 1 {
-        let v = values
-            .get(0)
-            .cloned()
-            .expect("prettyParameterSet: no value");
-        let r = rec_arg_infos
-            .get(0)
-            .cloned()
-            .expect("prettyParameterSet: no argument");
+        let v = crate::elab_decl::util::get_bang(
+            &values,
+            0,
+            crate::meta::meta_tactic::calls::default_expr,
+        );
+        let r = crate::elab_decl::util::get_bang(
+            &rec_arg_infos,
+            0,
+            <RecArgInfo as lean_types::derive::Inhabited>::default_value,
+        );
         Ok(MessageData::compose(
             text("parameter "),
             pretty_rec_arg(m, xs, v, r)?,
@@ -147,7 +134,7 @@ pub fn has_bad_index_dep_q(
         let index_type = crate::meta::infer_type::exports::infer_type_imp(m, index.clone())?;
         for y in ys.iter() {
             if !indices.iter().any(|i| expr_eq(i, y))
-                && crate::meta::expr_def_eq::expr_depends_on(m, &index_type, &fvar_id(y))?
+                && crate::meta::depends_on::expr_depends_on(m, &index_type, &fvar_id(y))?
             {
                 return Ok(LOption::some(Prod::new(index.clone(), y.clone())));
             }
@@ -168,7 +155,7 @@ pub fn has_bad_param_dep_q(
 ) -> MetaResult<LOption<Prod<Expr, Expr>>> {
     for p in ind_params.iter() {
         for y in ys.iter() {
-            if crate::meta::expr_def_eq::expr_depends_on(m, p, &fvar_id(y))? {
+            if crate::meta::depends_on::expr_depends_on(m, p, &fvar_id(y))? {
                 return Ok(LOption::some(Prod::new(p.clone(), y.clone())));
             }
         }

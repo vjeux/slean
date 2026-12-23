@@ -3,7 +3,10 @@
 //! - an editor's session with the language server (`lean --server`): `initialize`, `didOpen`
 //!   and its diagnostics, three proof edits (`didChange`) and theirs, `hover`, `definition`,
 //!   `completion`, a cancelled request, `didClose`, `shutdown` and `exit`, every answer checked,
-//!   and the file worker's peak resident memory bounded;
+//!   and the file worker's peak resident memory bounded, a second file's too, and what a file with two
+//!   long messages adds to one (spec 042 FR10);
+//! - a selection in the infoview: a goal asked for as widgets ask for it, and places in it, in a
+//!   hypothesis' type and in its value sent back to an RPC method, which reads and returns them;
 //! - the proof-term cache in the language server and the REPL (spec 017 FR48): a file whose proofs
 //!   a batch build stored opens with them served from the cache, and its diagnostics, a goal and a
 //!   hover inside those proofs are the uncached session's; the REPL serves the same theorems, and
@@ -21,6 +24,7 @@
 use crate::lsp_replay::Lsp;
 use crate::util::{Args, repo_root};
 use serde_json::{Value, json};
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -30,7 +34,8 @@ pub const USAGE: &str =
       spec 004 FR29: a new user's first hour, in seconds. An editor's session with `BIN
       --server` on a small file (initialize, didOpen, waitForDiagnostics, three proof edits,
       hover, definition, completion, a cancelled request, didClose, shutdown, exit: every answer
-      checked, the file worker's peak RSS at most N MiB, default 2048), and, at the same time,
+      checked, the file worker's peak RSS at most N MiB, default 2048), a selection in the
+      infoview sent back to an RPC method (spec 002 FR17), and, at the same time,
       Lake's day-1 commands in a new package with the toolchain's `lake` (new, build, exe, test,
       clean, env lean --version), and the proof-term cache: a file whose proofs a batch build
       stored, opened in the server and checked in the REPL with them served, every answer the
@@ -302,6 +307,58 @@ fn lsp_session(bin: &Path, dir: &Path, timeout: Duration, max_rss_mib: u64) -> V
         }
         Ok(format!("{} items, `double_eq` among them", labels.len()))
     });
+    step(&mut steps, "lsp: workspace symbols", || {
+        // spec 042 FR9: an identifier whose fuzzy score passes `fuzzyMatchScoreWithThreshold?`'s
+        // default threshold, 0.1, is a match: `groundMap`'s 0.164 for `List.map`, which stock Lean
+        // lists. The library's references load in the background: asked until they are there.
+        let want = "Lean.Compiler.LCNF.DetectState.groundMap";
+        let deadline = Instant::now() + Duration::from_secs(20);
+        loop {
+            let id = lsp.request("workspace/symbol", json!({"query": "List.map"}))?;
+            let v = answer(&mut lsp, id, &uri, Instant::now() + timeout, &mut diags)?;
+            let names: Vec<&str> = v["result"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|s| s["name"].as_str()).collect())
+                .unwrap_or_default();
+            if names.contains(&want) {
+                return Ok(format!("{} symbols, `{want}` among them", names.len()));
+            }
+            if Instant::now() >= deadline {
+                return Err(format!("no `{want}` among {} symbols", names.len()));
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    });
+    step(&mut steps, "lsp: interactive goals", || {
+        // spec 016 FR12: `deriving RpcEncodable` omits a structure's `x?` field when it is `none`
+        // (its packet's field is an `Option Json`): a subexpression the next tactic leaves alone
+        // has no `diffStatus` (stock Lean never writes it `null`), one it changes has its tag.
+        let id = lsp.request("$/lean/rpc/connect", json!({"uri": uri}))?;
+        let v = answer(&mut lsp, id, &uri, Instant::now() + timeout, &mut diags)?;
+        let session = v["result"]["sessionId"].clone();
+        let at = json!({"textDocument": {"uri": uri}, "position": {"line": 3, "character": 2}});
+        let mut call = at.clone();
+        call["sessionId"] = session;
+        call["method"] = json!("Lean.Widget.getInteractiveGoals");
+        call["params"] = at;
+        let id = lsp.request("$/lean/rpc/call", call)?;
+        let v = answer(&mut lsp, id, &uri, Instant::now() + timeout, &mut diags)?;
+        let goals = v["result"]["goals"].as_array().map_or(0, Vec::len);
+        let text = v["result"].to_string();
+        let (subexprs, tagged) = (
+            text.matches("\"subexprPos\"").count(),
+            text.matches("\"diffStatus\"").count(),
+        );
+        if goals == 0 {
+            return Err(format!("no goal before `unfold double`: {v}"));
+        }
+        if text.contains("\"diffStatus\":null") || tagged >= subexprs {
+            return Err(format!("`diffStatus` where stock Lean omits it: {text}"));
+        }
+        Ok(format!(
+            "{goals} goal, {tagged} of {subexprs} subexpressions with a diff status"
+        ))
+    });
     step(&mut steps, "lsp: $/cancelRequest", || {
         // A wait for a version that never comes, cancelled. Lean's server forgets a cancelled
         // request (stock v4.36.0 never answers this one; LSP allows an error -32800 instead), and
@@ -340,17 +397,84 @@ fn lsp_session(bin: &Path, dir: &Path, timeout: Duration, max_rss_mib: u64) -> V
         if mib > max_rss_mib {
             return Err(format!("peak RSS {mib} MiB over {max_rss_mib} MiB"));
         }
-        // spec 042 FR6: a session of the language server's session server, it maps no
-        // transparent huge page (Linux, where its status tells; stock Lean's worker may).
+        // spec 042 FR6: it maps no transparent huge page (Linux, where its status tells; stock
+        // Lean's worker may).
         if lsp.workers_without_thp() == Some(false) {
             return Err("the file worker may map transparent huge pages".into());
         }
         Ok(format!("peak RSS {mib} MiB (at most {max_rss_mib})"))
     });
+    // Each open file has a file worker of its own: what one more takes.
+    step(&mut steps, "lsp: a second file's worker", || {
+        let uri = format!("file://{}", dir.join("Second.lean").display());
+        let (_, before, _) = lsp.worker_memory();
+        lsp.notify(
+            "textDocument/didOpen",
+            json!({"textDocument": {"uri": uri, "languageId": "lean4", "version": 1, "text": "def second := 1\n"}}),
+        )?;
+        wait_version(&mut lsp, &uri, 1, timeout, &mut Vec::new())?;
+        let (_, after, _) = lsp.worker_memory();
+        lsp.notify(
+            "textDocument/didClose",
+            json!({"textDocument": {"uri": uri}}),
+        )?;
+        let mib = after.saturating_sub(before) / 1024;
+        if mib > max_rss_mib {
+            return Err(format!("{mib} MiB more over {max_rss_mib} MiB"));
+        }
+        Ok(format!(
+            "{mib} MiB more at the peak (at most {max_rss_mib})"
+        ))
+    });
+    // spec 042 FR10: messages of many thousand pieces, each whole and at the cost of its text (every
+    // piece copied the text before it: these two added 4.4 GiB). Their file's worker is compared with
+    // the first file's: the file worker's own memory is no message's.
+    step(&mut steps, "lsp: long messages", || {
+        let numbers = |range: std::ops::Range<u32>| {
+            let all: Vec<String> = range.map(|n| n.to_string()).collect();
+            all.join(",")
+        };
+        let text = format!(
+            "#eval List.range 20000\nset_option trace.compiler.ir.result true in\n\
+             def table : Array Nat := #[{}]\n",
+            numbers(1..1001)
+        );
+        let uri = format!("file://{}", dir.join("Long.lean").display());
+        let before = lsp.largest_worker_peak();
+        lsp.notify(
+            "textDocument/didOpen",
+            json!({"textDocument": {"uri": uri, "languageId": "lean4", "version": 1, "text": text}}),
+        )?;
+        let d = wait_version(&mut lsp, &uri, 1, timeout, &mut Vec::new())?;
+        let after = lsp.largest_worker_peak();
+        lsp.notify(
+            "textDocument/didClose",
+            json!({"textDocument": {"uri": uri}}),
+        )?;
+        let message = |line: u64| {
+            let all = d.as_array().into_iter().flatten();
+            let mut on_line = all.filter(|x| x["range"]["start"]["line"] == line);
+            let m = on_line.next().and_then(|x| x["message"].as_str());
+            m.unwrap_or_default().split_whitespace().collect::<String>()
+        };
+        if message(0) != format!("[{}]", numbers(0..20000)) {
+            return Err(format!("not the list's 20,000 numbers: {}", message(0)));
+        }
+        let ir = message(2);
+        if !ir.starts_with("[Compiler.IR][result]deftable") || ir.len() < 40_000 {
+            return Err(format!("not the trace of `table`'s compiled code: {ir}"));
+        }
+        let more = after.saturating_sub(before) / 1024;
+        if more > 256 {
+            return Err(format!("the messages took {more} MiB, over 256 MiB"));
+        }
+        Ok(format!(
+            "both whole, {more} MiB more at the peak (at most 256)"
+        ))
+    });
     // spec 044 FR10: a new import makes the worker exit from a task, its main thread waiting for
     // the next message; the language server starts another for the new header. Red first: "timed
-    // out" (the worker's session went on waiting for its input), or the session server aborted
-    // ("panic in a function that cannot unwind": the exit unwound through `extern "C"`).
+    // out" (the worker went on waiting for its input).
     step(
         &mut steps,
         "lsp: a header change restarts the worker",
@@ -392,6 +516,178 @@ fn lsp_session(bin: &Path, dir: &Path, timeout: Duration, max_rss_mib: u64) -> V
             return Err(format!("the server exited with {status}"));
         }
         Ok("exit code 0".into())
+    });
+    steps
+}
+
+/// spec 031 FR124: a language server session that only shakes hands (`initialize`, `initialized`,
+/// `shutdown`, `exit`) initializes none of Lean's frontend (the watchdog deferred it, `SLEAN_LOG`'s
+/// `server-init` lines say so), and its answer to `initialize` still offers what the full
+/// server offers.
+fn handshake_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
+    let mut steps = Vec::new();
+    step(&mut steps, "lsp: handshake without the frontend", || {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        let log = dir.join("handshake.log");
+        let env = [("SLEAN_LOG".to_string(), "server-init".to_string())];
+        let mut lsp = Lsp::start(bin, &[], dir, &env, Some(&log))?;
+        let id = lsp.request(
+            "initialize",
+            json!({"processId": null, "rootUri": format!("file://{}", dir.display()), "capabilities": {}}),
+        )?;
+        let v = answer(&mut lsp, id, "", Instant::now() + timeout, &mut Vec::new())?;
+        if v["result"]["capabilities"]["hoverProvider"].is_null() {
+            return Err("no hoverProvider in the server's capabilities".into());
+        }
+        lsp.notify("initialized", json!({}))?;
+        let status = lsp.shutdown(timeout)?;
+        if !status.success() {
+            return Err(format!("the server exited with {status}"));
+        }
+        let text = std::fs::read_to_string(&log).map_err(|e| format!("{}: {e}", log.display()))?;
+        let Some(deferred) = text
+            .lines()
+            .find_map(|l| l.strip_prefix("deferred "))
+            .and_then(|n| n.trim().parse::<u64>().ok())
+        else {
+            return Err(format!("the watchdog deferred nothing:\n{text}"));
+        };
+        if text.contains("frontend initialized") {
+            return Err(format!("the handshake initialized the frontend:\n{text}"));
+        }
+        Ok(format!("{deferred} modules deferred, none initialized"))
+    });
+    steps
+}
+
+/// The file whose goal the selection part asks for, at its last line; `selected` answers what it read of
+/// the places selected, and the places themselves.
+const SELECTION_FILE: &str = "import Lean
+open Lean Server
+
+structure Selection where
+  pos : Lsp.Position
+  selectedLocations : Array SubExpr.GoalsLocation
+  read : Array String := #[]
+  deriving FromJson, ToJson
+
+@[server_rpc_method]
+def selected (s : Selection) : RequestM (RequestTask Selection) :=
+  RequestM.asTask do return { s with read := s.selectedLocations.map fun l => match l.loc with
+    | .hyp _ => \"hypothesis\"
+    | .hypType _ p => s!\"type {p.toArray}\"
+    | .hypValue _ p => s!\"value {p.toArray}\"
+    | .target p => s!\"goal {p.toArray}\" }
+
+example (a b : Nat) (h : a = b) : let c := a + b; c = b + a := by
+  intro c
+  exact Nat.add_comm a b
+";
+
+/// The last place in `code`, a term as the infoview shows it (`CodeWithInfos`): one of its subterms.
+fn last_place(code: &Value) -> Option<String> {
+    let mut places: Vec<String> = Vec::new();
+    let mut work = vec![code];
+    while let Some(v) = work.pop() {
+        match v {
+            Value::Object(o) => {
+                places.extend(
+                    o.get("subexprPos")
+                        .and_then(|p| Some(p.as_str()?.to_string())),
+                );
+                work.extend(o.values());
+            }
+            Value::Array(a) => work.extend(a),
+            _ => {}
+        }
+    }
+    places.into_iter().max()
+}
+
+/// `$/lean/rpc/call` of `method` at the last line's tactic of [`SELECTION_FILE`]: its answer.
+fn rpc(lsp: &mut Lsp, at: &Value, method: &str, params: Value) -> Result<Value, String> {
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let mut call = at.clone();
+    call["method"] = json!(method);
+    call["params"] = params;
+    let id = lsp.request("$/lean/rpc/call", call)?;
+    let uri = at["textDocument"]["uri"].as_str().unwrap_or_default();
+    let v = answer(lsp, id, uri, deadline, &mut Vec::new())?;
+    match v.get("error") {
+        Some(e) => Err(format!("{method}: {e}")),
+        None => Ok(v["result"].clone()),
+    }
+}
+
+/// spec 002 FR17: a selection in the infoview reaches the widget that asked for it.
+fn selection_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
+    let mut steps = Vec::new();
+    step(&mut steps, "lsp: a selection in the infoview", || {
+        let file = dir.join("Selection.lean");
+        std::fs::create_dir_all(dir)
+            .and_then(|()| std::fs::write(&file, SELECTION_FILE))
+            .map_err(|e| e.to_string())?;
+        let uri = format!("file://{}", file.display());
+        let mut lsp = Lsp::start(bin, &[], dir, &[], Some(&dir.join("selection.log")))?;
+        let start = json!({"processId": null, "rootUri": null, "capabilities": {}});
+        let id = lsp.request("initialize", start)?;
+        answer(&mut lsp, id, "", Instant::now() + timeout, &mut Vec::new())?;
+        lsp.notify("initialized", json!({}))?;
+        let open = json!({"uri": uri, "languageId": "lean4", "version": 1, "text": SELECTION_FILE});
+        lsp.notify("textDocument/didOpen", json!({"textDocument": open}))?;
+        let mut diags = Vec::new();
+        let d = wait_version(&mut lsp, &uri, 1, timeout, &mut diags)?;
+        if severities(&d).0 > 0 {
+            return Err(format!("the file has an error: {d}"));
+        }
+        let id = lsp.request("$/lean/rpc/connect", json!({"uri": uri}))?;
+        let v = answer(&mut lsp, id, &uri, Instant::now() + timeout, &mut diags)?;
+        let position = json!({"line": SELECTION_FILE.lines().count() - 1, "character": 2});
+        let at = json!({
+            "textDocument": {"uri": uri},
+            "position": position,
+            "sessionId": v["result"]["sessionId"],
+        });
+        let here = json!({"textDocument": {"uri": uri}, "position": position});
+        let goals = rpc(&mut lsp, &at, "Lean.Widget.getInteractiveGoals", here)?;
+        let goal = &goals["goals"][0];
+        let hyp = |name: &str| {
+            let hyps = goal["hyps"].as_array().into_iter().flatten();
+            let mut named = hyps.filter(|h| h["names"][0] == name);
+            named.next().cloned().unwrap_or_default()
+        };
+        let (h, c) = (hyp("h"), hyp("c"));
+        let place = |code: &Value, what: &str| {
+            last_place(code).ok_or_else(|| format!("no place in {what}: {goal}"))
+        };
+        let (t, v, g) = (
+            place(&h["type"], "h's type")?,
+            place(&c["val"], "c's value")?,
+            place(&goal["type"], "the goal")?,
+        );
+        let at_goal = |loc: Value| json!({"mvarId": goal["mvarId"], "loc": loc});
+        let places = json!([
+            at_goal(json!({"hyp": h["fvarIds"][0]})),
+            at_goal(json!({"hypType": [h["fvarIds"][0], t]})),
+            at_goal(json!({"hypValue": [c["fvarIds"][0], v]})),
+            at_goal(json!({"target": g})),
+        ]);
+        let params = json!({"pos": position, "selectedLocations": places, "read": []});
+        let back = rpc(&mut lsp, &at, "selected", params)?;
+        let path = |p: &str| p.split('/').skip(1).collect::<Vec<_>>().join(", ");
+        let read = json!([
+            "hypothesis",
+            format!("type #[{}]", path(&t)),
+            format!("value #[{}]", path(&v)),
+            format!("goal #[{}]", path(&g)),
+        ]);
+        if back["selectedLocations"] != places || back["read"] != read {
+            return Err(format!("selected {places}, read as {back}"));
+        }
+        lsp.shutdown(timeout)?;
+        Ok(format!(
+            "places {t} of h's type, {v} of c's value, {g} of the goal"
+        ))
     });
     steps
 }
@@ -1134,9 +1430,8 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             Ok("the import's module data lists its extensions in its own modules' order".into())
         },
     );
-    // spec 044 FR3, FR5, FR23: the language server's workers are sessions of one session server, a
-    // worker's initializers its session's: a file whose imports lack a module whose initializers ran
-    // in another worker sees none of what they did. `UseRef` imports only `RefBase`, whose
+    // spec 044 FR23: each file has a worker process of its own: a file whose imports lack a module
+    // whose initializers ran in another worker sees none of what they did. `UseRef` imports only `RefBase`, whose
     // `initialize` makes an `IO.Ref`; after `MRef` (importing `RefDecl`, whose `initialize` pushes to
     // it) was checked, it still finds it empty, as alone. Red first: "leaked: #[1]".
     step(
@@ -1283,25 +1578,17 @@ fn with_test_driver(lakefile: &str, exe: &str) -> String {
     }
 }
 
-/// `cmd`'s output once it exits, with no input; an error past `timeout` (the process killed).
-fn output_within(mut cmd: Command, timeout: Duration) -> Result<std::process::Output, String> {
-    let mut child = cmd
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("{}: {e}", cmd.get_program().to_string_lossy()))?;
-    let deadline = Instant::now() + timeout;
-    loop {
-        if child.try_wait().map_err(|e| e.to_string())?.is_some() {
-            return child.wait_with_output().map_err(|e| e.to_string());
-        }
-        if Instant::now() > deadline {
-            let _ = child.kill();
-            return Err(format!("over {} s", timeout.as_secs()));
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
+/// `cmd`'s output once it exits, with no input; an error past `timeout` (the process killed). What it
+/// prints is read as it comes: past what a pipe holds it would wait for a reader and never exit.
+pub(crate) fn output_within(
+    mut cmd: Command,
+    timeout: Duration,
+) -> Result<std::process::Output, String> {
+    let program = cmd.get_program().to_string_lossy().into_owned();
+    cmd.stdin(std::process::Stdio::null());
+    crate::ir::output_with_timeout(cmd, timeout)
+        .map_err(|e| format!("{program}: {e}"))?
+        .ok_or_else(|| format!("over {} s", timeout.as_secs()))
 }
 
 fn lake_workflow(lake: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
@@ -1318,13 +1605,8 @@ fn lake_workflow(lake: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
     );
     // `lake ARGS` in `cwd`, with the toolchain's tools first on the path: its output.
     let run = |cwd: &Path, args: &[&str]| -> Result<String, String> {
-        let mut cmd = Command::new(lake);
-        cmd.args(args)
-            .current_dir(cwd)
-            .env("PATH", &path)
-            .env_remove("LEAN_SYSROOT")
-            .env_remove("LEAN_PATH")
-            .env_remove("ELAN_TOOLCHAIN");
+        let mut cmd = users_command(lake);
+        cmd.args(args).current_dir(cwd).env("PATH", &path);
         let out =
             output_within(cmd, timeout).map_err(|e| format!("lake {}: {e}", args.join(" ")))?;
         let text = format!(
@@ -1417,7 +1699,21 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         scratch.join("env"),
     );
     let lsp_bin = bin.clone();
-    let lsp = std::thread::spawn(move || lsp_session(&lsp_bin, &lsp_dir, timeout, max_rss));
+    let lsp = std::thread::spawn(move || {
+        // spec 031 FR124: the watchdog defers its frontend on Linux.
+        let mut steps = if cfg!(target_os = "linux") {
+            handshake_session(&lsp_bin, &lsp_dir.join("handshake"), timeout)
+        } else {
+            Vec::new()
+        };
+        steps.extend(lsp_session(&lsp_bin, &lsp_dir, timeout, max_rss));
+        steps.extend(selection_session(
+            &lsp_bin,
+            &lsp_dir.join("selection"),
+            timeout,
+        ));
+        steps
+    });
     let cache_bin = bin.clone();
     let cache = std::thread::spawn(move || cache_session(&cache_bin, &cache_dir, timeout));
     let gc_bin = bin.clone();
@@ -1474,6 +1770,23 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR100: a program that prints more than a pipe holds is read to its end, and one that does
+    /// not end is stopped.
+    #[test]
+    fn output_longer_than_a_pipe_holds_is_read() {
+        let command = |program: &str, arg: &str| {
+            let mut c = Command::new(program);
+            c.arg(arg);
+            c
+        };
+        let out =
+            output_within(command("seq", "100000"), Duration::from_secs(60)).expect("it ends");
+        assert!(out.status.success());
+        assert_eq!(out.stdout.len(), 588_895);
+        let e = output_within(command("sleep", "60"), Duration::from_secs(1)).unwrap_err();
+        assert_eq!(e, "over 1 s");
+    }
 
     /// spec 004 FR29: the checks read diagnostics, definitions and completions as the LSP shapes
     /// them, and the test driver lands among the lakefile's top-level keys.

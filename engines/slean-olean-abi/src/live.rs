@@ -12,6 +12,41 @@ pub struct LiveGraph<'a> {
     pub deps: &'a [RegionView],
     /// The replacements written for external objects (see [`Replacements`]).
     pub replacements: &'a Replacements,
+    /// How many references to pack-built objects it wrote ([`PACK_REF_HOOK`]).
+    pub pack_refs: &'a std::cell::Cell<u64>,
+}
+
+/// spec 017 FR54: the mark of a region word that refers to an object a pack's row builds (a
+/// snapshot of an environment imported from module packs, whose objects lie in no region): above
+/// any address a process maps (non-canonical on x86-64 and aarch64), 8-byte aligned (no scalar).
+pub const PACK_REF_MARK: u64 = 0xFF80_0000_0000_0000;
+
+/// The word that refers to row `row` of table `table` of the `dep`-th pack the region's reader
+/// is given: `MARK | dep << 39 | table << 35 | row << 3`.
+pub fn pack_ref(dep: u16, table: u8, row: u32) -> u64 {
+    PACK_REF_MARK | (dep as u64) << 39 | ((table & 0xF) as u64) << 35 | (row as u64) << 3
+}
+
+/// The (pack index, table, row) a region word refers to, if it is a pack reference ([`pack_ref`]).
+pub fn pack_ref_parts(w: u64) -> Option<(u16, u8, u32)> {
+    (w & PACK_REF_MARK == PACK_REF_MARK && w & 7 == 0).then(|| {
+        (
+            ((w >> 39) & 0xFFFF) as u16,
+            ((w >> 35) & 0xF) as u8,
+            ((w >> 3) & 0xFFFF_FFFF) as u32,
+        )
+    })
+}
+
+/// spec 017 FR54: the reference a compactor writes for the persistent object at an address, when a
+/// pack's row built it and the region may refer to that pack (slean-lean's `pack_read`, during a
+/// snapshot's save): [`pack_ref`]'s word.
+static PACK_REF_HOOK: slean_base::sync::OnceLock<fn(usize) -> Option<u64>> =
+    slean_base::sync::OnceLock::new();
+
+/// Sets the hook a compactor asks whether an object is a pack row's ([`PACK_REF_HOOK`]).
+pub fn set_pack_ref_hook(hook: fn(usize) -> Option<u64>) {
+    let _ = PACK_REF_HOOK.set(hook);
 }
 
 /// The replacements of the external objects met so far (spec 003 FR15), by the external's
@@ -20,20 +55,55 @@ pub struct LiveGraph<'a> {
 pub type Replacements =
     std::cell::RefCell<rustc_hash::FxHashMap<usize, lean_obj::Shared<lean_obj::Obj>>>;
 
-/// spec 017 FR59: what an empty array stands for when it is written, if anything: the entries a
-/// pack-held module's import deferred (slean-lean's `pack_read`), by the array's address.
-static EMPTY_ARRAY_HOOK: std::sync::OnceLock<fn(usize) -> Option<lean_obj::Obj>> =
-    std::sync::OnceLock::new();
+/// spec 017 FR59: what gives an empty array about to be written the elements it stands for, in place,
+/// if it stands for any: the entries a pack-held module's import deferred (slean-lean's `pack_read`),
+/// by the array's address.
+static EMPTY_ARRAY_HOOK: slean_base::sync::OnceLock<fn(usize)> = slean_base::sync::OnceLock::new();
 
-/// Sets the hook a compactor asks what an empty array it writes stands for ([`EMPTY_ARRAY_HOOK`]).
-pub fn set_empty_array_hook(hook: fn(usize) -> Option<lean_obj::Obj>) {
+/// Sets the hook a compactor calls with each empty array it writes ([`EMPTY_ARRAY_HOOK`]).
+pub fn set_empty_array_hook(hook: fn(usize)) {
     let _ = EMPTY_ARRAY_HOOK.set(hook);
 }
 
+/// spec 015 FR86: what a closure is written as, if not as it is, by its address: slean-ir's over code
+/// compiled just in time, whose address says nothing to the process that reads the file, is written as the
+/// interpreter's own over the same function.
+static CLOSURE_HOOK: slean_base::sync::OnceLock<fn(usize) -> Option<lean_obj::Obj>> =
+    slean_base::sync::OnceLock::new();
+
+/// Sets the hook a compactor asks what a closure it writes stands for ([`CLOSURE_HOOK`]).
+pub fn set_closure_hook(hook: fn(usize) -> Option<lean_obj::Obj>) {
+    let _ = CLOSURE_HOOK.set(hook);
+}
+
 impl LiveGraph<'_> {
+    /// The object being compacted as the graph's root.
+    pub fn root(&self, o: *mut lean_object) -> Child<usize> {
+        // SAFETY: `o` is a live object, a scalar or one with a readable header.
+        let is_closure = !lean_is_scalar(o) && unsafe { lean_ptr_tag(o) } == LeanClosure;
+        match lean_is_scalar(o) {
+            true => Child::Scalar(o as usize as u64),
+            false => (is_closure.then(|| self.closure(o as usize)).flatten())
+                .unwrap_or(Child::Obj(o as usize)),
+        }
+    }
+
+    /// What the closure at `addr` is written as, if it stands for another ([`CLOSURE_HOOK`]).
+    fn closure(&self, addr: usize) -> Option<Child<usize>> {
+        let hook = CLOSURE_HOOK.get()?;
+        let mut reps = self.replacements.borrow_mut();
+        let r = match reps.entry(addr) {
+            std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
+            std::collections::hash_map::Entry::Vacant(e) => {
+                e.insert(lean_obj::Shared::new(hook(addr)?))
+            }
+        };
+        Some(Child::Obj(r.get().addr()))
+    }
+
     /// The child at `o`, an external object with a replacement (`lean_obj::external`) being
     /// that replacement, written in the external's place; an empty array that stands for
-    /// deferred entries ([`EMPTY_ARRAY_HOOK`]), those entries.
+    /// deferred entries ([`EMPTY_ARRAY_HOOK`]), with those entries.
     fn child(&self, o: *mut lean_object) -> Child<usize> {
         if lean_is_scalar(o) {
             return Child::Scalar(o as usize as u64);
@@ -44,26 +114,23 @@ impl LiveGraph<'_> {
             let tag = lean_ptr_tag(o);
             (tag, tag == LeanArray && lean_array_size(o) == 0)
         };
-        if empty_array && let Some(r) = self.array_replacement(o as usize) {
-            return r;
+        if empty_array {
+            // spec 017 FR54: an empty array a snapshot refers to (a module's deferred entries, by
+            // their row) is written as that reference ([`LiveGraph::external`]), its entries
+            // never built.
+            if !PACK_REF_HOOK.get().is_some_and(|h| h(o as usize).is_some())
+                && let Some(give) = EMPTY_ARRAY_HOOK.get()
+            {
+                give(o as usize);
+            }
+        }
+        if tag == LeanClosure {
+            return self.closure(o as usize).unwrap_or(Child::Obj(o as usize));
         }
         if tag != LeanExternal {
             return Child::Obj(o as usize);
         }
         self.replacement(o).unwrap_or(Child::Obj(o as usize))
-    }
-
-    /// The entries the empty array at `addr` stands for, if it stands for any.
-    fn array_replacement(&self, addr: usize) -> Option<Child<usize>> {
-        let hook = EMPTY_ARRAY_HOOK.get()?;
-        let mut reps = self.replacements.borrow_mut();
-        let r = match reps.entry(addr) {
-            std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
-            std::collections::hash_map::Entry::Vacant(e) => {
-                e.insert(lean_obj::Shared::new(hook(addr)?))
-            }
-        };
-        Some(Child::Obj(r.get().addr()))
     }
 
     /// The replacement of the external object `o`, if its value gives one.
@@ -141,7 +208,7 @@ impl ObjGraph for LiveGraph<'_> {
                 }
                 // Compacting a thunk forces it, and a task waits for it, as in Lean.
                 LeanThunk => Node::Thunk(self.child(lean_thunk_get(o))),
-                LeanTask => Node::Task(self.child(lean_task_get(o))),
+                LeanTask => Node::Task(self.child(slean_rt::task::task_value(o))),
                 LeanPromise => {
                     Node::Promise(self.child((*lean_to_promise(o)).m_result as *mut lean_object))
                 }
@@ -220,17 +287,23 @@ impl ObjGraph for LiveGraph<'_> {
         }
     }
 
-    /// An object of a dependency region (only objects without a reference count can be).
+    /// An object of a dependency region, or one a pack's row built ([`PACK_REF_HOOK`]): only
+    /// objects without a reference count can be.
     fn external(&self, id: usize) -> Option<u64> {
-        if self.deps.is_empty() {
-            return None;
-        }
         // SAFETY: a live object.
         if unsafe { lean_has_rc(id as *mut lean_object) } {
             return None;
         }
-        let i = self.deps.partition_point(|r| r.begin <= id);
-        let r = self.deps.get(i.checked_sub(1)?)?;
-        (id < r.begin + r.size).then(|| (r.base_addr + (id - r.begin)) as u64)
+        if !self.deps.is_empty() {
+            let i = self.deps.partition_point(|r| r.begin <= id);
+            if let Some(r) = i.checked_sub(1).and_then(|i| self.deps.get(i))
+                && id < r.begin + r.size
+            {
+                return Some((r.base_addr + (id - r.begin)) as u64);
+            }
+        }
+        let w = PACK_REF_HOOK.get()?(id)?;
+        self.pack_refs.set(self.pack_refs.get() + 1);
+        Some(w)
     }
 }

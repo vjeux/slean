@@ -12,6 +12,7 @@ use lean_types::lean::library_suggestions::basic::{Config, Suggestion};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;
+use slean_init::core_data::init::data::of_scientific::float_of_nat;
 use slean_rt::containers::TreeSetExt as _;
 use slean_rt::containers::tree_map::raw;
 use std::cmp::Ordering;
@@ -56,14 +57,6 @@ fn within_tolerance(frequencies: Vec<(Name, f64)>, max_tolerance: f64) -> Vec<(N
         .collect()
 }
 
-/// `Nat.toFloat`.
-fn nat_to_float(n: &Nat) -> f64 {
-    match n.to_u64() {
-        Some(v) => v as f64,
-        None => n.to_string().parse::<f64>().unwrap_or(f64::INFINITY),
-    }
-}
-
 fn pairs_array(v: Vec<(Name, f64)>) -> LArray<lean_types::Prod<Name, lean_types::Boxed<f64>>> {
     LArray::from_vec(
         v.into_iter()
@@ -104,7 +97,7 @@ fn trigger_symbols_of(
         let f = super::symbol_frequency::symbol_frequency(m.core_mut(), n)?
             .add(&super::symbol_frequency::local_symbol_frequency(m, n)?);
         if !f.is_zero() {
-            frequencies.push((n.clone(), nat_to_float(&f)));
+            frequencies.push((n.clone(), float_of_nat(f)));
         }
     }
     Ok(within_tolerance(frequencies, max_tolerance))
@@ -234,10 +227,6 @@ fn theorems_list(map: &TriggerMap, trigger: &Name) -> Triggered {
 
 /// `Lean.LibrarySuggestions.SineQuaNon.prepareTriggers names maxTolerance`: the theorems each
 /// symbol triggers among `names` (theorems that are not denied premises), by tolerance.
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.prepareTriggers",
-    boxed
-)]
 pub fn prepare_triggers(
     m: &mut MetaM<'_>,
     names: &LArray<Name>,
@@ -381,41 +370,11 @@ pub fn sine_qua_non_theorems(
     ))
 }
 
-/// `Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggersFor decl`: the triggers of `decl`, with its
-/// tolerance under each.
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggersFor",
-    boxed,
-    red_arg(x0 borrowed, x2 borrowed, void),
-    red_arg_boxed
-)]
-pub fn sine_qua_non_triggers_for(
-    c: &mut CoreM<'_>,
-    decl: &Name,
-) -> R<lean_types::List<lean_types::Prod<Name, lean_types::Boxed<f64>>>> {
-    let map = sine_qua_non_trigger_map(c)?;
-    let entries: Vec<(Obj, Obj)> = raw::foldl(&map, Vec::new(), |mut v, k, x| {
-        v.push((k.clone(), x.clone()));
-        v
-    });
-    let out: Vec<lean_types::Prod<Name, lean_types::Boxed<f64>>> = entries
-        .into_iter()
-        .filter_map(|(t, v)| {
-            lean_types::List::<lean_types::Prod<Name, lean_types::Boxed<f64>>>::from_obj(v)
-                .iter()
-                .find(|p| slean_rt::containers::name::cmp(p.fst(), decl) == Ordering::Equal)
-                .map(|p| lean_types::Prod::new(Name::from_obj(t.clone()), p.snd().clone()))
-        })
-        .collect();
-    Ok(lean_types::List::from_vec(out))
-}
-
 /// `Lean.LibrarySuggestions.SineQuaNon.frequencyScore n frequencyWeight`: `1 + w * log2 (f + 1)`.
-#[lean_obj::lean_export("_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.frequencyScore", boxed, red_arg(x0 borrowed, x1, x5 borrowed, void), red_arg_boxed)]
 pub fn frequency_score(m: &mut MetaM<'_>, n: &Name, frequency_weight: f64) -> R<f64> {
     use crate::meta::basic::MetaOps as _;
     let f = super::symbol_frequency::symbol_frequency(m.core_mut(), n)?;
-    Ok(1.0 + frequency_weight * nat_to_float(&f.add(&Nat::small(1))).log2())
+    Ok(1.0 + frequency_weight * float_of_nat(f.add(&Nat::small(1))).log2())
 }
 
 /// An element of `Std.TreeSet (Float × Name) compare` under the module's local `Ord (Float × Name)`:
@@ -479,7 +438,6 @@ fn float_msg(x: f64) -> crate::core::rt::message::MessageData {
 /// `Lean.LibrarySuggestions.SineQuaNon.sineQuaNon names maxSuggestions depthFactor frequencyWeight`:
 /// theorems by priority `depthFactor ^ (trigger depth) * Π tolerances`, triggers expanded from the
 /// accepted theorems' relevant constants.
-#[lean_obj::lean_export("Lean.LibrarySuggestions.SineQuaNon.sineQuaNon", boxed)]
 pub fn sine_qua_non(
     m: &mut MetaM<'_>,
     names: TreeSet<Name>,
@@ -634,26 +592,4 @@ pub fn sine_qua_non_selector(
     let mut v: Vec<Suggestion> = r.iter().cloned().collect();
     v.truncate(max);
     Ok(LArray::from_vec(v))
-}
-
-/// `Lean.LibrarySuggestions.SineQuaNon.instOrdProdFloatName_lean` (the module's local
-/// `Ord (Float × Name)`): by the float, then `Name.cmp`.
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.instOrdProdFloatName_lean",
-    module = "Lean.LibrarySuggestions.SineQuaNon"
-)]
-pub fn inst_ord_prod_float_name() -> Obj {
-    crate::server::support::closure_fn(2, |a| {
-        let key = |o: &Obj| {
-            let p = lean_types::Prod::<lean_types::Boxed<f64>, Name>::cast_ref(o);
-            Key(p.fst().get(), p.snd().clone())
-        };
-        // `Ordering`: `lt`, `eq`, `gt`.
-        Obj::boxed(match key(&a[0]).cmp(&key(&a[1])) {
-            Ordering::Less => 0,
-            Ordering::Equal => 1,
-            Ordering::Greater => 2,
-        })
-    })
-    .into_obj()
 }

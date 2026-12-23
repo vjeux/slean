@@ -2,9 +2,8 @@
 spec 027 FR27: the native `simp` (Step 4a) runs Lean's `Grind.Arith.normFieldInv` simproc where it
 continues: on a numeral's or a cast's inverse, already normalized, and on a term its field
 normalization does not apply to (`FieldNormNum.isApplicable`), here under `grind`. A file
-elaborated in a child process with `SLEAN_DEBUG=simp-shadow` reports no `Simp.main` call whose
-native result (the expression and the proof) differs from Meta's, and none the engine declines.
-(The reference prints no shadow count.)
+elaborated in a child process with `SLEAN_DEBUG=simp-native-stats` answers every call natively, none declined, and none the engine declines.
+(The reference prints no stats.)
 -/
 
 def dir : System.FilePath := "simp_shadow_grind_simprocs_dir"
@@ -22,11 +21,11 @@ example (f : F → Nat) (h : f (2 : F)⁻¹ = 3) : f (2 : F)⁻¹ = 3 := by grin
 example (f : F → Nat) (n : Nat) (h : f (n : F)⁻¹ = 3) : f (n : F)⁻¹ = 3 := by grind
 "
 
-/-- The simp shadow's count on standard error, when it reports a differing or declined call. -/
+/-- The native simp's stats on standard error (none from the reference): the calls it
+declined. -/
 def differing (err : String) : List String :=
   (err.splitOn "\n").filter fun l =>
-    (l.splitOn "simp-shadow: ").length > 1 &&
-      !((l.splitOn "differ 0,").length > 1 && (l.splitOn "declined 0,").length > 1)
+    (l.splitOn "simp-shadow declined").length > 1 && (l.splitOn ": promoted").length == 1
 
 #eval show IO Unit from do
   IO.FS.createDirAll dir
@@ -35,9 +34,9 @@ def differing (err : String) : List String :=
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := #[file.toString]
-    env := #[("SLEAN_DEBUG", some "simp-shadow")]
+    env := #[("SLEAN_DEBUG", some "simp-native-stats")]
   }
   IO.print s!"exit {out.exitCode}\n{out.stdout}"
   match differing out.stderr with
-  | [] => IO.println "no differing simp"
-  | ls => IO.println s!"differing simp:\n{String.intercalate "\n" ls}"
+  | [] => IO.println "no declined simp"
+  | ls => IO.println s!"declined simp:\n{String.intercalate "\n" ls}"

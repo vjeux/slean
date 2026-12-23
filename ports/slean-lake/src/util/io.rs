@@ -61,6 +61,13 @@ pub fn remove_file_if_exists(path: &FilePath) -> Result<(), IoError> {
     }
 }
 
+/// Whether the file system has the build output or cached artifact `path`. `pathExists` also says
+/// yes of a part of a module whose `.slean` is beside it (spec 017 FR45), as stock Lean's file
+/// would be there for user code: to Lake that part is no `.olean` it built, restored or cached.
+pub fn on_disk(path: &FilePath) -> bool {
+    slean_rt::io::path_exists_on_disk(path.to_string().as_bytes())
+}
+
 /// `Lake.resolvePath path`: the normalized real path of an existing file, else `""`.
 #[lean_obj::lean_export("Lake.resolvePath", world, boxed)]
 pub fn resolve_path(path: FilePath) -> FilePath {

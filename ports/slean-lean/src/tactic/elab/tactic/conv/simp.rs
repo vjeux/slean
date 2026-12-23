@@ -229,7 +229,7 @@ pub fn eval_simp_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_types::lean::meta::tactic::simp::types::StatsApi as _;
     let stx = stx.clone();
     with_main_context(t, move |t| {
-        if !syntax::is_of_kind(&stx, K_SIMP_TRACE.get()) || syntax::num_args(&stx) != 5 {
+        if !syntax::is_of_kind(&stx, K_SIMP_TRACE.get()) {
             return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
         }
         let tk = syntax::arg(&stx, 0);
@@ -266,7 +266,7 @@ pub fn eval_d_simp_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
     use lean_types::lean::meta::tactic::simp::types::StatsApi as _;
     let stx = stx.clone();
     with_main_context(t, move |t| {
-        if !syntax::is_of_kind(&stx, K_DSIMP_TRACE.get()) || syntax::num_args(&stx) != 4 {
+        if !syntax::is_of_kind(&stx, K_DSIMP_TRACE.get()) {
             return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
         }
         let tk = syntax::arg(&stx, 0);

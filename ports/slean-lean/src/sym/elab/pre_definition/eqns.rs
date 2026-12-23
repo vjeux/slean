@@ -79,7 +79,7 @@ pub fn lhs_depends_on(m: &mut MetaM<'_>, ty: &Expr, fvar_id: &FVarId) -> Res<boo
             Some(p) => p.snd().fst().clone(),
             None => ty,
         };
-        crate::meta::expr_def_eq::expr_depends_on(m, &e, fvar_id)
+        crate::meta::depends_on::expr_depends_on(m, &e, fvar_id)
     })
 }
 
@@ -255,7 +255,7 @@ pub fn entry_remove_unused_eqn_hypotheses(
 /// definition's value.
 pub fn unfold_thm_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
     use crate::core::rt::core_m::CoreOps;
-    use lean_types::lean::declaration::{ConstantInfoView, ConstantValApi, DefinitionValApi};
+    use lean_types::lean::declaration::{ConstantValApi, DefinitionValApi};
     if let Some(thm) =
         crate::meta::eqns::exports::get_unfold_eqn_for_q(m, decl_name.clone(), false)?
             .get()
@@ -270,23 +270,7 @@ pub fn unfold_thm_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
             None => crate::core::rt::monad_env::throw_unknown_constant(m, thm),
         };
     }
-    let env = m.inner().env();
-    let found = crate::env::environment::find_q(env, decl_name.clone(), false)
-        .get()
-        .cloned();
-    let Some(info) = found.filter(|i| matches!(i.view(), ConstantInfoView::DefnInfo { .. })) else {
-        let msg = c(
-            c(
-                of_str("`"),
-                crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
-            ),
-            of_str("` is not a definition"),
-        );
-        return throw(m, msg);
-    };
-    let ConstantInfoView::DefnInfo { val } = info.view() else {
-        unreachable!()
-    };
+    let val = crate::core::rt::monad_env::get_const_info_defn(m, decl_name.clone())?;
     let us: Vec<lean_types::lean::level::Level> = val
         .to_constant_val()
         .level_params()
@@ -621,7 +605,7 @@ pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
                 eliminated.push(fvar_id.clone());
                 ty = crate::data::vocab::expr2::replace_fvar_id(&ty, fvar_id, &rhs);
             } else if eliminated.iter().any(|f| f.key_eq(&y_id)) {
-                if crate::meta::expr_def_eq::expr_depends_on(m, &ty, &y_id)? {
+                if crate::meta::depends_on::expr_depends_on(m, &ty, &y_id)? {
                     ty = crate::sym::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(
                         m,
                         std::slice::from_ref(y),
@@ -636,7 +620,7 @@ pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
                 {
                     let (lhs, rhs) = (p.snd().fst().clone(), p.snd().snd().clone());
                     if m.is_def_eq(lhs.clone(), rhs.clone())? {
-                        if !crate::meta::expr_def_eq::expr_depends_on(m, &ty, &y_id)? {
+                        if !crate::meta::depends_on::expr_depends_on(m, &ty, &y_id)? {
                             continue;
                         } else if !lhs_depends_on(m, &ty, &y_id)? {
                             let refl = crate::meta::app_builder::exports::mk_eq_refl(m, lhs)?;

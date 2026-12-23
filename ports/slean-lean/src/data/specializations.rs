@@ -47,16 +47,8 @@ pub fn option_get_bool(opts: &Obj, opt: &Obj) -> u8 {
     boxed
 )]
 pub fn option_get_nat(opts: &Obj, opt: &Obj) -> Obj {
-    use lean_types::containers::OptionApi as _;
-    use lean_types::lean::data::kv_map::DataValueView;
-    let (name, def) = option_parts(opt);
-    match crate::data::data::options::find_q(Options::cast_ref(opts), name).get() {
-        Some(v) => match v.view() {
-            DataValueView::OfNat { v } => v.clone().into_obj(),
-            _ => def.clone(),
-        },
-        None => def.clone(),
-    }
+    let opt = lean_types::lean::data::options::Option::<lean_obj::Nat>::cast_ref(opt);
+    crate::data::data::options::nat_of(Options::cast_ref(opts), opt).into_obj()
 }
 
 /// `PersistentHashMap.empty` (Lean/Data/PersistentHashMap.lean), at any key and value.

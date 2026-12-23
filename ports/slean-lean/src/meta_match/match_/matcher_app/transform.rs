@@ -621,7 +621,7 @@ pub fn transform(
             if small(alt_info.num_overlaps()) != 0 {
                 assertion_violation(
                     "assertion violation: altInfo.numOverlaps = 0\n      ",
-                    361,
+                    358,
                     6,
                 );
             }
@@ -634,7 +634,7 @@ pub fn transform(
                 if ys.len() != small(splitter_alt_info.num_fields()) {
                     assertion_violation(
                         "assertion violation: ys.size == splitterAltInfo.numFields\n        ",
-                        363,
+                        360,
                         8,
                     );
                 }
@@ -1581,7 +1581,7 @@ pub mod generic_transform {
         if small(alt_info.num_overlaps()) != 0 {
             assertion_violation(
                 "assertion violation: altInfo.numOverlaps = 0\n      ",
-                361,
+                358,
                 6,
             );
         }
@@ -1654,7 +1654,7 @@ pub mod generic_transform {
         if LArray::<Expr>::cast_ref(&ys).len() != small(splitter_info.num_fields()) {
             assertion_violation(
                 "assertion violation: ys.size == splitterAltInfo.numFields\n        ",
-                363,
+                360,
                 8,
             );
         }

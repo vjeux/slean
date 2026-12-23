@@ -61,6 +61,7 @@ const CALLS: &[(&str, usize)] = &[
     ("dynsym::find", 0),
     ("lookup_symbol", 0),
     ("lookup_native", 0),
+    ("lookup_library", 0),
     ("port::resolve", 0),
     ("register_init_constant", 1),
     ("eval_constant", 1),
@@ -94,7 +95,7 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
         "engines/slean-ir/src/abi.rs",
         "*",
-        "slean-ir's lookup_symbol/dlopen wrappers: names from its callers (interpreter, JIT, AOT)",
+        "slean-ir's lookup_symbol/dlopen wrappers: names from its callers (interpreter, JIT, object code)",
     ),
     (
         "ports/slean-ir-capi/src/lib.rs",
@@ -114,7 +115,12 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
         "engines/slean-ir/src/jit/aot.rs",
         "lookup_symbol",
-        "AOT: C symbols of the declarations a package's code calls",
+        "object code: C symbols of the declarations a module calls",
+    ),
+    (
+        "engines/slean-ir/src/fileenv/linked.rs",
+        "lookup_symbol",
+        "spec 015 FR77: which function the process has under the name of a shared library's module's initializer, or under one that such a library calls (its ELF dynamic symbols), compared with the module's own; none is called",
     ),
     (
         "engines/slean-ir/src/interp.rs",
@@ -127,24 +133,24 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "the JIT: C symbols of the declarations its IR calls (extern names, boxed wrappers, mangled compiled names), found only where spec 003 FR14 allows",
     ),
     (
-        "engines/slean-ir/src/jit/aot.rs",
-        "lookup_native",
-        "AOT: C symbols of the declarations a package's code calls, found only where spec 003 FR14 allows",
+        "engines/slean-ir/src/interp.rs",
+        "lookup_library",
+        "the IR interpreter: `lookup_native`'s names, for a function of Lean's own library: found only in slean's own code (spec 015 FR74)",
     ),
     (
-        "engines/slean-ir/src/precompile.rs",
-        "lookup_native",
-        "spec 015 FR21: whether slean may call the C function a library's @[extern] names (from its built IR or its source), asked, never called",
+        "engines/slean-ir/src/jit/mod.rs",
+        "lookup_library",
+        "the JIT: `lookup_native`'s names, for a function of Lean's own library: found only in slean's own code (spec 015 FR74)",
     ),
     (
         "engines/slean-ir/src/jit/aot.rs",
-        "dlopen",
-        "AOT: the ahead-of-time libraries next to the Lean files (paths from their manifests)",
+        "lookup_native",
+        "object code: C symbols of the declarations a module calls, found only where spec 003 FR14 allows",
     ),
     (
         "ports/slean-ir-capi/src/lib.rs",
         "lookup_symbol",
-        "slean-ir's C API: `slean_cpp_<symbol>` for the C++ symbol its caller names; boxed forms of IR declarations",
+        "slean-ir's C API: `slean_cpp_<symbol>` for the C++ symbol its caller names; boxed forms of IR declarations; which function the process has under a name that a library calls (its ELF dynamic symbols), compared with the module's own, none called (spec 003 FR25)",
     ),
     (
         "engines/slean-ir/src/main.rs",
@@ -297,8 +303,68 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
-/// spec 040 FR40: fails on a computed-name site that is not a reviewed one ([`DYNAMIC`]).
+/// The reviewed places that join strings with dots ([`joined_names`]): (file suffix, what the text is for).
+const JOINED: &[(&str, &str)] = &[
+    ("engines/slean-driver/src/export.rs", "an error's text"),
+    (
+        "engines/slean-term/src/terms.rs",
+        "`name_to_string`: a message's text, as Lean prints a name without escaping",
+    ),
+    (
+        "ports/slean-lean/src/data/names.rs",
+        "`lean_constant_text`: `None` for a component that holds a dot",
+    ),
+    ("ports/slean-lean/src/elab/app.rs", "a suggestion's `2.2.1`"),
+    (
+        "ports/slean-lean/src/elab/term/term_elab_m.rs",
+        "the raw text of an identifier of a quotation in slean's own code",
+    ),
+    (
+        "ports/slean-lean/src/server/server/completion/completion_collectors.rs",
+        "a completion's text",
+    ),
+];
+
+/// spec 040 FR40: the places that join strings with dots and are not reviewed ([`JOINED`]): the text of a
+/// name's components joined so is another name's text too (`«LT.lt»`, one component, reads as `LT.lt`), and
+/// code that knew a constant by it proved `False`. (A quoted name's text, `` `{} ``, is made of components
+/// already escaped.) So is a text made one component at a time.
+fn joined_names(rel: &str, text: &str) -> Vec<usize> {
+    if JOINED.iter().any(|(f, _)| rel.ends_with(f)) {
+        return Vec::new();
+    }
+    let lines = blank_comments(text);
+    let joins = |l: &str| {
+        l.contains(".join(\".\")") && !l.contains("\"`{}\"")
+            || l.contains("format!(\"{p}.{}\"")
+            || l.contains("format!(\"{}.rec\"")
+    };
+    let found = lines.lines().zip(1..).filter(|(l, _)| joins(l));
+    found.map(|(_, n)| n).collect()
+}
+
+/// spec 040 FR40: fails on a computed-name site that is not a reviewed one ([`DYNAMIC`]), and on a name's
+/// text made by joining its components ([`joined_names`]).
 pub fn check(root: &Path) -> Result<(), String> {
+    let mut joined = Vec::new();
+    for p in rust_files(root) {
+        let rel = p.strip_prefix(root).unwrap_or(&p).display().to_string();
+        let product =
+            rel.contains("/src/") && !rel.contains("slean-oracle") && !rel.contains("slean-fuzz");
+        if product && let Ok(text) = std::fs::read_to_string(&p) {
+            joined.extend(
+                joined_names(&rel, &text)
+                    .into_iter()
+                    .map(|n| format!("  {rel}:{n}\n")),
+            );
+        }
+    }
+    if !joined.is_empty() {
+        return Err(format!(
+            "byname-check: strings joined with dots. If they are a name's components, compare the name, or use the one text that escapes them (`Name`'s `Display` in slean-ir, `name_to_string(n, true)`, `lean_constant_text`): `«LT.lt»` is not `LT.lt`. If they are not, review the place in xtask/src/byname.rs's JOINED (spec 040 FR40):\n{}",
+            joined.concat()
+        ));
+    }
     let (_, dynamic, rec) = scan(root)?;
     let bad: Vec<&Dynamic> = dynamic.iter().filter(|d| d.fed_by.is_empty()).collect();
     if bad.is_empty() && new_recursions(&rec).is_empty() {
@@ -1415,9 +1481,9 @@ fn new_recursions(rec: &[Recursion]) -> Vec<&Recursion> {
         .collect()
 }
 
-/// The runtime functions slean-ir's JIT and AOT code import by name (`JIT_RUNTIME_IMPORTS` in
+/// The runtime functions slean-ir's JIT and object code import by name (`JIT_RUNTIME_IMPORTS` in
 /// engines/slean-ir/src/jit/mod.rs, kept complete by slean-ir's own test; spec 040 FR40): the
-/// JIT module resolves each through its symbol lookup (`dlsym`), an AOT library through a
+/// JIT module resolves each through its symbol lookup (`dlsym`), a shim through a
 /// dynamic relocation, so the binary must export each.
 fn jit_imports(root: &Path, rows: &mut Vec<Row>) {
     let rel = "engines/slean-ir/src/jit/mod.rs";
@@ -1440,10 +1506,24 @@ fn jit_imports(root: &Path, rows: &mut Vec<Row>) {
             rows.push(Row {
                 krate: "slean-ir".to_string(),
                 loc: format!("{rel}:{}", i + 1),
-                api: "jit-import (Cranelift import: JITModule symbol lookup / AOT dynamic relocation)".to_string(),
+                api: "jit-import (Cranelift import: JITModule symbol lookup / a shim's dynamic relocation)".to_string(),
                 symbol: name.to_string(),
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod joined_names_tests {
+    use super::joined_names;
+
+    /// spec 040 FR40: a name's components joined with dots are found, but not a quoted name's, a comment's, or
+    /// a reviewed place's.
+    #[test]
+    fn components_joined_with_dots_are_found() {
+        let text = "fn a() { parts.join(\".\") }\n// parts.join(\".\")\nlet l = format!(\"`{}\", ss.join(\".\"));\nSome(format!(\"{p}.{}\", s))\n";
+        assert_eq!(joined_names("engines/slean-ir/src/x.rs", text), [1, 4]);
+        assert!(joined_names("engines/slean-term/src/terms.rs", text).is_empty());
     }
 }
 

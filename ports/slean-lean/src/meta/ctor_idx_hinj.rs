@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::views::*;
+use crate::data::vocab::expr::fvar_id_bang as fvar_id;
 use crate::meta::app_builder::{mk_eq, mk_eq_heq};
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -27,13 +28,6 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
 
 fn usize_of(n: &Nat) -> usize {
     n.to_u64().unwrap_or(u64::MAX) as usize
-}
-
-fn fvar_id(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => unreachable!("a telescope variable"),
-    }
 }
 
 /// `withImplicitBinderInfos xs k`.
@@ -60,7 +54,7 @@ fn with_primed_names<T>(
     k: impl FnOnce(&mut MetaM<'_>) -> R<T>,
 ) -> R<T> {
     let mut lctx = m.lctx().clone();
-    for decl in crate::meta::expr_def_eq::local_decls(&lctx.clone()) {
+    for decl in crate::meta::depends_on::local_decls(&lctx.clone()) {
         let id = crate::data::vocab::local_context::fvar_id(&decl);
         if xs
             .iter()
@@ -222,28 +216,8 @@ pub fn mk_ctor_idx_hinj_theorem_name_for(ind_name: &Name) -> Name {
 
 pub mod exports {
 
-    #[lean_obj::lean_export("Lean.Meta.mkCtorIdxHInjTheoremNameFor")]
     pub fn mk_ctor_idx_hinj_theorem_name_for(ind_name: Name) -> Name {
         super::mk_ctor_idx_hinj_theorem_name_for(&ind_name)
     }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.mkHInjectiveTheorem?.repeatIntroSubstRefl",
-        boxed
-    )]
-    pub fn repeat_intro_subst_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<()> {
-        super::repeat_intro_subst_refl(m, mvar_id)
-    }
     use super::*;
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.mkHInjectiveTheorem?",
-        boxed
-    )]
-    pub fn mk_hinjective_theorem_q(
-        m: &mut MetaM<'_>,
-        thm_name: Name,
-        ind: InductiveVal,
-    ) -> R<TheoremVal> {
-        super::mk_hinjective_theorem_q(m, &thm_name, &ind)
-    }
 }

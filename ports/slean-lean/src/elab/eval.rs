@@ -14,24 +14,12 @@ use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
 
-/// `withoutModifyingEnv x` in `TermElabM`: `x` on the environment with its asynchronous prefix
-/// unlocked, the environment restored afterwards whatever happens.
-fn without_modifying_env<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
-    use crate::core::rt::CoreOps;
-    let saved = m.inner().inner().env().clone();
-    let unlocked = crate::env::environment::unlock_async(saved.clone());
-    crate::elab::port_util::meta_modify_env(m.inner_mut(), |_| unlocked);
-    let r = x(m);
-    crate::elab::port_util::meta_modify_env(m.inner_mut(), |_| saved);
-    r
-}
-
 /// `evalTerm α type value safety`: `value` elaborated against `type` (synthetic metavariables
 /// synthesized, none postponed), aborting when metavariables remain, then evaluated; the
 /// declarations it adds are discarded.
 pub fn eval_term(m: &mut TermM<'_>, ty: &Expr, value: Syntax, safety: u8) -> R<Obj> {
     use crate::meta::basic::MetaOps as _;
-    without_modifying_env(m, |m| {
+    crate::env::monad_env::without_modifying_env(m, |m| {
         let v = crate::elab::term::term_elab_m::elab_term_ensuring_type(
             m,
             value,

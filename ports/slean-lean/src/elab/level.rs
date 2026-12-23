@@ -2,8 +2,10 @@
 //! 2.0): the universe level elaborator, in `LevelElabM := ReaderT Context (EStateM Exception
 //! State)`. Its entries take the context and state and return the `EStateM.Result`.
 
+use crate::core::rt::options::get_nat;
 use crate::data::vocab::level::{mk_level_imax_prime as mk_level_i_max_prime, mk_level_max_prime};
-use crate::elab::options::{get_bool_option, get_nat_option, name_of};
+use crate::elab::options::{get_bool_option, name_of};
+use crate::elab::port_util::text;
 use lean_obj::{HashEq, LString, LeanLazy, Nat, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::prelude::{Name, Result as EResult, ResultApi, Syntax, TSyntaxApi};
@@ -30,10 +32,6 @@ fn name_beq(a: &Name, b: &Name) -> bool {
     <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
 }
 
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
-
 /// `throwError msg` in `LevelElabM` (no message context): at the context's reference.
 fn throw<T>(ctx: &Context, st: State, msg: MessageData) -> LRes<T> {
     Err((Exception::error(ctx.r#ref().clone(), msg), st))
@@ -56,7 +54,7 @@ fn mk_fresh_level_mvar_r(st: State) -> (Level, State) {
 
 /// `checkUniverseOffset n`: Lean's error when `n` exceeds `maxUniverseOffset`.
 fn check_universe_offset(ctx: &Context, st: State, n: &Nat) -> LRes<()> {
-    let max = get_nat_option(ctx.options(), MAX_UNIVERSE_OFFSET.get(), 32);
+    let max = get_nat(ctx.options(), MAX_UNIVERSE_OFFSET.get(), 32);
     if n <= &max {
         return Ok(((), st));
     }
@@ -94,12 +92,11 @@ fn elab_fold(
 ) -> LRes<Level> {
     let args = slean_init::core_data::init::prelude::syntax_get_args(&arg(stx, 1));
     let n = args.len();
-    let last = args
-        .get(n - 1)
-        .expect("a level list is never empty")
-        .clone();
+    // `args.back!`
+    let missing = lean_types::init::prelude::SyntaxApi::missing;
+    let last = crate::elab_decl::util::get_bang(&args, n.wrapping_sub(1), missing);
     let (mut lvl, mut st) = elab_level_r(&last, ctx, st)?;
-    for i in (0..n - 1).rev() {
+    for i in (0..n.saturating_sub(1)).rev() {
         let (l, s) = elab_level_r(args.get(i).unwrap(), ctx, st)?;
         lvl = combine(l, lvl);
         st = s;
@@ -109,7 +106,9 @@ fn elab_fold(
 
 /// `elabLevel stx`.
 fn elab_level_r(stx: &Syntax, ctx: &Context, st: State) -> LRes<Level> {
-    let ctx = &ctx.clone().with_ref(stx.clone());
+    // (`withRef`: syntax without a position keeps the reference there is)
+    let r = slean_init::core_data::init::prelude::replace_ref(stx, ctx.r#ref());
+    let ctx = &ctx.clone().with_ref(r);
     let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     if name_beq(&kind, PAREN.get()) {
         elab_level_r(&arg(stx, 1), ctx, st)
@@ -326,8 +325,7 @@ pub mod lean_consts {
         let v375_x_1 = obj(p_l_lean_elab_level_instmonadoptionslevelelabm_lam_0_boxed_0());
         let v375_x_2 = c_l_lean_elab_level_instmonadoptionslevelelabm_closed_11();
         let v375_x_3 = c_l_lean_elab_level_instmonadoptionslevelelabm_closed_10();
-        let v376_x_1 = obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), v375_x_3.clone(), boxed(0), boxed(0), v375_x_2.clone(), v375_x_1.clone()));
-        ctor(0, [v376_x_1.clone(), v376_x_1.clone()], 0).finish()
+        obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), v375_x_3.clone(), boxed(0), boxed(0), v375_x_2.clone(), v375_x_1.clone()))
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_level_instmonadoptionslevelelabm_closed_10 "Lean.Elab.Level.instMonadOptionsLevelElabM._closed_10" = {
         let x_1 = obj(p_l_estatem_bind_2(boxed(0), boxed(0)));

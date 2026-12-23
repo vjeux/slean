@@ -9,6 +9,7 @@
 //! `CodeLiveness`'s `ToString`/`ToMessageData` instances and the `RefPointed` witnesses are built
 //! here (spec 002 FR16).
 
+pub(crate) use crate::data::vocab::expr::fvar_id_bang;
 use crate::elab_decl::dm::{self, DoElabM, R, do_fn, msg, name_of, text};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
@@ -58,11 +59,6 @@ pub(crate) fn decl_type(d: &LocalDecl) -> Expr {
 /// `decl.toExpr`.
 pub(crate) fn decl_to_expr(d: &LocalDecl) -> Expr {
     crate::data::vocab::local_context::to_expr(d.clone())
-}
-
-/// `e.fvarId!`.
-pub(crate) fn fvar_id_bang(e: &Expr) -> FVarId {
-    crate::data::vocab::expr::fvar_id_bang(e)
 }
 
 /// `mkFreshUserName n` (`Core.mkFreshUserName`, lifted).
@@ -193,16 +189,9 @@ pub(crate) fn throw_error_at<T, S: Value>(m: &mut DoElabM<'_>, r: &S, msg: Messa
     crate::core::rt::monad_env::throw_error_at(m, Syntax::cast_ref(r.as_obj()), msg)
 }
 
-/// `throwError msg` in `DoElabM` (at the current reference): slean-core's.
-pub(crate) fn throw_error<T>(m: &mut DoElabM<'_>, msg: MessageData) -> R<T> {
-    crate::core::rt::monad_env::throw_error(m, msg)
-}
-
-/// `throwError msg` in `TermElabM` (its `AddErrorMessageContext`: the better reference and the
-/// macro stack): slean-elab's.
-pub(crate) fn term_throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> R<T> {
-    crate::elab::log::term_throw_error(m, msg)
-}
+pub(crate) use crate::core::rt::monad_env::{
+    throw_error, throw_error as term_throw_error, throw_error_at as term_throw_error_at,
+};
 
 /// The `DoOps` of the context (`(← read).ops.toDoOps`).
 fn ops(m: &DoElabM<'_>) -> DoOps {
@@ -1298,11 +1287,8 @@ pub(crate) fn with_duplicable_cont_r(
                     },
                 )
             })?;
-            if !crate::meta::expr_def_eq::exports::checked_assign_impl(
-                dm::meta(m),
-                mvar_id.clone(),
-                join_rhs.clone(),
-            )? {
+            if !crate::meta::arena::checked_assign(dm::meta(m), mvar_id.clone(), join_rhs.clone())?
+            {
                 return dm::mvar_with_context(m, &mvar_id, |m| {
                     let msg = msg(vec![
                         text("Bug in a `do` elaborator. Failed to assign join point RHS"),
@@ -2138,7 +2124,7 @@ pub fn elab_do_elems1(
         );
     };
     let always = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, |m, _| {
-        term_throw_error::<Obj>(m, text("always replaced")).map_err(|e| e.into_obj())
+        term_throw_error::<_, Obj>(m, text("always replaced")).map_err(|e| e.into_obj())
     });
     let init_cont = do_elem_cont_mk_unit(m, always.into_obj())?;
     if elems.len() == 1 {
@@ -2219,11 +2205,6 @@ pub fn elab_nested_action(m: &mut TermM<'_>, stx: Syntax, _ty_q: &LOption<Expr>)
         text("` must be nested inside a `do` expression."),
     ]);
     term_throw_error_at(m, &stx, msg)
-}
-
-/// `throwErrorAt ref msg` in `TermElabM`: slean-elab's.
-pub(crate) fn term_throw_error_at<T>(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> R<T> {
-    crate::elab::log::term_throw_error_at(m, r, msg)
 }
 
 /// `elabDoWith ops doSeq expectedType?`: the `do` sequence elaborated with `ops`' `pure` and
@@ -2774,7 +2755,7 @@ pub fn mk_do_elem_elab_attribute_unsafe(
 
 /// `warnIntrinsicExperimental kw what` (src/Lean/Elab/Do/Basic.lean; runtime's, from elab-do):
 /// unless `experimental.intrinsic` is set, a warning at `kw` that `what` is experimental
-/// (monad-generic; `MonadOptions`' instance is its `getOptions`).
+/// (monad-generic).
 #[lean_obj::lean_export("Lean.Elab.Do.warnIntrinsicExperimental", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
 pub fn warn_intrinsic_experimental(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
@@ -2787,7 +2768,7 @@ pub fn warn_intrinsic_experimental(
     use lean_obj::Value as _;
     use lean_obj::closure::Closure;
     let bind = Closure::cast_ref(monad.to_bind().bind()).clone();
-    let get_options = opts.as_obj().clone();
+    let get_options = lean_types::lean::data::options::MonadOptionsApi::get_options(&opts).clone();
     let caps = vec![
         monad.into_obj(),
         mlog.into_obj(),

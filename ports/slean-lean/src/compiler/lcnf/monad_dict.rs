@@ -13,11 +13,6 @@ pub(crate) fn erased() -> Obj {
     Obj::boxed(0)
 }
 
-/// `()`, `false` or a field-less constructor's boxed scalar.
-pub(crate) fn boxed(n: usize) -> Obj {
-    Obj::boxed(n)
-}
-
 /// Object field `i` of a structure instance (a class dictionary).
 pub(crate) fn field(o: &Obj, i: usize) -> Obj {
     o.ctor()
@@ -40,15 +35,4 @@ pub(crate) fn bind(monad: &Obj, x: Obj, k: Obj) -> Obj {
 /// `Functor`.
 pub(crate) fn map(monad: &Obj, f: Obj, x: Obj) -> Obj {
     Closure::cast_ref(&field(&field(&field(monad, 0), 0), 0)).apply4(erased(), erased(), f, x)
-}
-
-/// `x >>= fun _ => k ()`: `k` builds the rest when the bind's continuation runs.
-pub(crate) fn then(
-    monad: &Obj,
-    x: Obj,
-    captures: Vec<Obj>,
-    k: impl Fn(&[Obj]) -> Obj + Send + Sync + 'static,
-) -> Obj {
-    let cont = Closure::from_fn_with(captures, 1, move |caps, _| k(caps));
-    bind(monad, x, cont.into_obj())
 }

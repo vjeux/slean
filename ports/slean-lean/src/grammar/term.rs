@@ -992,6 +992,7 @@ pub fn darrow() -> Parser {
 }
 
 /// The universe of propositions. `Prop ≡ Sort 0`.
+///
 /// Every proposition is propositionally equal to either `True` or `False`.
 #[lean_obj::builtin_parser(
     "term",
@@ -1222,7 +1223,6 @@ pub fn term_pos_config_item() -> Parser {
 }
 
 /// `Lean.Parser.Term.letPatDecl`
-#[lean_obj::lean_export("Lean.Parser.Term.letPatDecl", boxed)]
 pub fn term_let_pat_decl(require_parens: bool) -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("letPatDecl"),
         name(&["Lean", "Parser", "Term", "letPatDecl"]), false, false), crate::parser::safe::entries::leading_node(name(
@@ -2798,7 +2798,6 @@ pub fn semicolon_or_linebreak() -> Parser {
 }
 
 /// `Lean.Parser.Term.matchExprAlts`
-#[lean_obj::lean_export("Lean.Parser.Term.matchExprAlts")]
 pub fn term_match_expr_alts(rhs_parser: Parser) -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("matchExprAlts"),
         name(&["Lean", "Parser", "Term", "matchExprAlts"]), true, false), crate::parser::safe::entries::leading_node(name(
@@ -2853,7 +2852,6 @@ pub fn term_quoted_name() -> Parser {
 }
 
 /// `Lean.Parser.Term.matchExprElseAlt`
-#[lean_obj::lean_export("Lean.Parser.Term.matchExprElseAlt")]
 pub fn term_match_expr_else_alt(rhs_parser: Parser) -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
         "matchExprElseAlt"), name(&["Lean", "Parser", "Term", "matchExprElseAlt"]), true, false),
@@ -3191,7 +3189,6 @@ pub fn term_paren() -> Parser {
 }
 
 /// `Lean.Parser.Term.matchExprAlt`
-#[lean_obj::lean_export("Lean.Parser.Term.matchExprAlt")]
 pub fn term_match_expr_alt(rhs_parser: Parser) -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("matchExprAlt"),
         name(&["Lean", "Parser", "Term", "matchExprAlt"]), true, false), crate::parser::safe::entries::leading_node(name(

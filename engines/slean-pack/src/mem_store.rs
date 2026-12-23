@@ -7,10 +7,11 @@ use crate::adapter;
 use crate::lake_traces::{self, Record, Records};
 use crate::local_pack::{self, COMPACT_THRESHOLD, DEFAULT_MEM_BUDGET_BYTES};
 use crate::raw::Pack;
-use std::collections::{BTreeMap, HashMap};
+use rustc_hash::FxHashMap as HashMap;
+use slean_base::sync::{Arc, Mutex, OnceLock};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
 
 static IN_MEMORY_MODE: AtomicBool = AtomicBool::new(false);
 static NEXT_MEM_GEN: AtomicU64 = AtomicU64::new(1);
@@ -42,14 +43,10 @@ pub enum FlushOutcome {
     },
 }
 
-/// Canonical module `.slean` path for `dotted` inside `lib_dir`: `<lib_dir>/<A>/<B>.slean`.
+/// Canonical module `.slean` path for the module key `dotted` inside `lib_dir`:
+/// `<lib_dir>/<A>/<B>.slean` ([`slean_base::modname::path`]: `Fc/Arxiv/2607.27197.slean`).
 pub fn module_slean_path(lib_dir: &Path, dotted: &str) -> PathBuf {
-    let mut p = lib_dir.to_path_buf();
-    for part in dotted.split('.') {
-        p.push(part);
-    }
-    p.set_extension("slean");
-    p
+    slean_base::modname::path(lib_dir, dotted, "slean")
 }
 
 struct MemModule {
@@ -127,8 +124,8 @@ impl MemPackStore {
     pub fn with_budget(budget_bytes: usize) -> Self {
         Self {
             inner: Mutex::new(StoreInner {
-                packages: HashMap::new(),
-                by_path: HashMap::new(),
+                packages: HashMap::default(),
+                by_path: HashMap::default(),
                 total_bytes: 0,
                 budget_bytes,
             }),
@@ -376,9 +373,7 @@ fn flush_taken_package(pkg: MemPackage, threshold: usize) -> Result<FlushOutcome
         let mut total = 0usize;
         let count = pkg.modules.len();
         for (dotted, m) in pkg.modules {
-            let mut dst = pkg.lib_dir.clone();
-            dst.extend(dotted.split('.'));
-            let dst = dst.with_extension("slean");
+            let dst = module_slean_path(&pkg.lib_dir, &dotted);
             local_pack::atomic_write_then(&dst, m.pack.bytes(), |tmp| {
                 if m.traces.is_empty() {
                     Ok(())

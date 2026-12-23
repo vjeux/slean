@@ -156,7 +156,7 @@ pub fn load_workspace(config: Obj, logger: &Obj) -> Result<Obj, Obj> {
 /// spec 031 FR114: Lake's load of `config` beside the native one's result, their catalogs and
 /// logs compared; Lake's workspace is the result.
 fn catalog_check(native: super::native::Loaded, config: Obj, logger: &Obj) -> Result<Obj, Obj> {
-    use std::sync::{Arc, Mutex};
+    use slean_base::sync::{Arc, Mutex};
     let entries: Arc<Mutex<Vec<(u8, String)>>> = Arc::default();
     let recorded = entries.clone();
     let real = lean_obj::Shared::new(logger.clone());

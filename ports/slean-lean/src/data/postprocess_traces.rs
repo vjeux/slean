@@ -90,7 +90,8 @@ pub fn elapsed(t: &TraceTree) -> f64 {
 pub fn self_elapsed(t: &TraceTree) -> f64 {
     let kids = children(t).iter().fold(0.0, |s, c| s + elapsed(c));
     let x = elapsed(t) - kids;
-    if 0.0 <= x { x } else { 0.0 }
+    // `Float.maximum`: what is no number stays none
+    if 0.0 < x || x.is_nan() { x } else { 0.0 }
 }
 
 /// `fun m => wrap (k m)`: a context wrapper `k` (`MessageData.withContext ctx` or
@@ -761,18 +762,12 @@ pub fn eval_postprocessor(
     post: lean_types::init::prelude::TSyntax,
 ) -> CoreResult<Obj> {
     let post = Syntax::from_obj(post.into_obj());
-    use lean_types::lean::core_m::StateApi as _;
     let stx = postprocessor_syntax(m, post);
     let ty: Expr = crate::data::vocab::expr::mk_const(
         name_of(&["Lean", "PostprocessTraces", "TracePostprocessor"]),
         lean_types::List::nil(),
     );
-    // `withoutModifyingEnv`: `withEnv (← getEnv).unlockAsync`, TermElabM's `setEnv` (MetaM's
-    // `modifyEnv`) before and after.
-    let saved = m.inner().inner().with_state(|s| s.env().clone());
-    let unlocked = crate::env::environment::unlock_async(saved.clone());
-    meta_set_env(m, unlocked);
-    let r = (|| -> CoreResult<Obj> {
+    crate::env::monad_env::without_modifying_env(m, |m| {
         let e = crate::elab::term::term_elab_m::elab_term_ensuring_type(
             m,
             stx,
@@ -813,27 +808,7 @@ pub fn eval_postprocessor(
             lean_types::lean::declaration::DefinitionSafety::from_repr(1),
             true,
         )
-    })();
-    meta_set_env(m, saved);
-    r
-}
-
-/// `setEnv env` in TermElabM: MetaM's `modifyEnv fun _ => env`, which resets the core and meta
-/// caches too.
-fn meta_set_env(m: &mut TermM<'_>, env: lean_types::lean::environment::LeanEnvironment) {
-    use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::meta::basic::StateApi as _;
-    let core_cache = crate::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
-        .get()
-        .clone();
-    m.inner_mut()
-        .inner_mut()
-        .state()
-        .update(|s| s.with_env(env).with_cache(core_cache));
-    let meta_cache = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
-        .get()
-        .clone();
-    m.inner_mut().state().update(|s| s.with_cache(meta_cache));
+    })
 }
 
 /// `evalPostprocessorTopLevel post`: the postprocessor evaluated by `runTermElabM`, the trace
@@ -1030,13 +1005,6 @@ pub fn throw_error_at_elab_store_trace_as(msg: Obj, ctx: &Obj, s: &Obj) -> Obj {
         Obj::boxed(0),
     ])
 }
-
-/// Specializations plugins compiled by slean reuse from Lean's specialization cache, so slean
-/// exports them whatever else references them (spec 016 keeps an internal export a Rust string
-/// names): tests/misc_dir/plugin's `SnakeLinter` calls the first.
-pub const PLUGIN_ABI: &[&str] = &[
-    "l_Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18",
-];
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.

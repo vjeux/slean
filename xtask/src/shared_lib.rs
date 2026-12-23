@@ -151,6 +151,26 @@ pub fn wrapper_main() -> ! {
         eprintln!("{WRAPPER_NAME}: linking {} failed", out.display());
         std::process::exit(code);
     }
+    if cfg!(target_os = "linux") {
+        match uses_tls_descriptors(&tmp) {
+            Ok(false) => {}
+            Ok(true) => {
+                let _ = std::fs::remove_file(&tmp);
+                eprintln!(
+                    "{WRAPPER_NAME}: {} reaches its thread-locals through TLS descriptors \
+                     (R_X86_64_TLSDESC: code compiled with -enable-tlsdesc), which clobber vector \
+                     registers in a process that loads it late under glibc before 2.40 (spec 035 FR12)",
+                    out.display()
+                );
+                std::process::exit(1);
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                eprintln!("{WRAPPER_NAME}: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
     // spec 035 FR12: a library that needs static TLS is refused by `dlopen` in a process whose
     // static TLS surplus is smaller than its thread-local block (every process that loads it after
     // start-up: Python, a test harness, a plugin host).
@@ -182,9 +202,12 @@ pub fn wrapper_main() -> ! {
 }
 
 /// The executable's link arguments `args` turned into the shared library's, written to `out`.
-/// On Linux, `-pie` becomes `-shared` with the SONAME, calls between the library's own functions
-/// bound within it (`-Bsymbolic-functions`, as they are in the executable), and the entry point
-/// exported as [`ENTRY`]. On macOS (spec 035 FR7: rustc passes no `-pie` there, executables
+/// On Linux, `-pie` becomes `-shared` with the SONAME, every reference between the library's own
+/// symbols bound within it (`-Bsymbolic`, as they are in the executable, and as in stock Lean's
+/// library), and the entry point exported as [`ENTRY`]. Bound functions alone left its references
+/// to its own data (the Lean globals, 27,000 of them) for the dynamic loader to look up in every
+/// process that loads it: two thirds of the instructions of a program that imports `Lean` and does
+/// nothing (spec 035 FR10). On macOS (spec 035 FR7: rustc passes no `-pie` there, executables
 /// being position-independent anyway), `-dynamiclib` with the install name `@rpath/<SONAME>` and
 /// the entry point as an alias of `main` (the two-level namespace already binds the library's
 /// own calls within it). `-o` names `out`. None for a link that makes no executable.
@@ -211,7 +234,7 @@ pub fn shared_args(args: &[String], out: &Path) -> Option<Vec<String>> {
         if a == "-pie" && !apple {
             v.push("-shared".to_string());
             v.push(format!("-Wl,-soname,{SONAME}"));
-            v.push("-Wl,-Bsymbolic-functions".to_string());
+            v.push("-Wl,-Bsymbolic".to_string());
             v.push(format!("-Wl,--defsym,{ENTRY}=main"));
         } else if a == "-o" && i + 1 < args.len() {
             v.push("-o".to_string());
@@ -326,6 +349,21 @@ pub const STOCK_LIBS: &[&str] = &[
     "lib/libuv.a",
 ];
 
+/// spec 035 FR27: the stock static libraries of compiled Lean, among [`STOCK_LIBS`], whose code
+/// slean's library holds: for the default Lean version, `lib/lean` links each one's shared-library
+/// name to slean's library, so that a program's own `-lLake` or `-lLean` (checkdecls'
+/// `weakLinkArgs`, for Lake's API) links slean's library where stock Lean's links the archive.
+pub const STOCK_LIB_LINKS: [&str; 2] = ["Lean", "Lake"];
+
+/// The file name of [`STOCK_LIB_LINKS`]' `name` as a shared library: what `-l<name>` finds first.
+pub fn stock_lib_link(name: &str) -> String {
+    if cfg!(target_vendor = "apple") {
+        format!("lib{name}.dylib")
+    } else {
+        format!("lib{name}.so")
+    }
+}
+
 /// `root` (a toolchain, or a release's stage) given slean's libraries in place of stock Lean's
 /// (spec 035 FR10): slean's `libleanshared` (`shared`) under the stock names, and, with `rt`
 /// (the default Lean version), slean's static runtime in `lib/lean` and none of [`STOCK_LIBS`].
@@ -348,6 +386,16 @@ pub fn replace_stock_libs(root: &Path, shared: &Path, rt: Option<&Path>) -> Resu
         let p = root.join(rel);
         if std::fs::symlink_metadata(&p).is_ok() {
             std::fs::remove_file(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+        }
+    }
+    // spec 035 FR27: `-lLake` and `-lLean` find slean's library (Windows links its DLLs' import
+    // libraries, `install_windows`).
+    if !is_windows_set(shared) {
+        for name in STOCK_LIB_LINKS {
+            let p = lib_lean.join(stock_lib_link(name));
+            let _ = std::fs::remove_file(&p);
+            crate::util::symlink_any(Path::new(SONAME), &p)
+                .map_err(|e| format!("{}: {e}", p.display()))?;
         }
     }
     Ok(())
@@ -387,6 +435,24 @@ fn static_tls_in<'a, R: object::ReadRef<'a>>(data: R) -> object::read::Result<bo
         }
     }
     Ok(false)
+}
+
+/// spec 035 FR12: whether the x86-64 ELF shared library `path` reaches a thread-local through a TLS
+/// descriptor (an `R_X86_64_TLSDESC` relocation: code compiled with `-enable-tlsdesc`). Loaded
+/// after start-up, its descriptors resolve to glibc's `_dl_tlsdesc_dynamic`, which before glibc
+/// 2.40 (BZ #31372) does not preserve the vector registers the compiler keeps live across the
+/// access: a thread's first access can change its caller's values.
+pub fn uses_tls_descriptors(path: &Path) -> Result<bool, String> {
+    use object::read::Object;
+    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let cache = object::read::ReadCache::new(file);
+    let f = object::File::parse(&cache).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(f.architecture() == object::Architecture::X86_64
+        && f.dynamic_relocations().is_some_and(|mut relocs| {
+            relocs.any(|(_, r)| {
+                matches!(r.flags(), object::RelocationFlags::Elf { r_type } if r_type == object::elf::R_X86_64_TLSDESC)
+            })
+        }))
 }
 
 /// Whether the shared library `path` is slean's (it exports the binary's entry point, [`ENTRY`]),
@@ -486,6 +552,7 @@ pub fn check_libs(root: &Path, default_version: bool) -> Result<Vec<String>, Str
     if default_version && !lib.join(RT_STATIC).is_file() {
         bad.push(format!("no lib/lean/{RT_STATIC}"));
     }
+    bad.extend(crate::c_math::problems(root)?);
     // A Windows toolchain: the five DLLs in `bin`, each slean's, and their import libraries.
     if root.join("bin").join(crate::win_dll::MAIN_DLL).exists() {
         for dll in WINDOWS_DLLS {
@@ -503,14 +570,32 @@ pub fn check_libs(root: &Path, default_version: bool) -> Result<Vec<String>, Str
     }
     if !is_sleans(&lib.join(SONAME))? {
         bad.push(format!("lib/lean/{SONAME} is not slean's"));
-    } else if cfg!(target_os = "linux") && needs_static_tls(&lib.join(SONAME))? {
-        bad.push(format!(
-            "lib/lean/{SONAME} needs static TLS: dlopen refuses it (spec 035 FR12)"
-        ));
+    } else if cfg!(target_os = "linux") {
+        if needs_static_tls(&lib.join(SONAME))? {
+            bad.push(format!(
+                "lib/lean/{SONAME} needs static TLS: dlopen refuses it (spec 035 FR12)"
+            ));
+        }
+        if uses_tls_descriptors(&lib.join(SONAME))? {
+            bad.push(format!(
+                "lib/lean/{SONAME} uses TLS descriptors, unsafe when loaded late under glibc \
+                 before 2.40 (spec 035 FR12)"
+            ));
+        }
     }
     for alias in ALIASES {
         if std::fs::read_link(lib.join(alias)).ok().as_deref() != Some(Path::new(SONAME)) {
             bad.push(format!("lib/lean/{alias} is not a link to {SONAME}"));
+        }
+    }
+    if default_version {
+        for name in STOCK_LIB_LINKS {
+            let link = stock_lib_link(name);
+            if std::fs::read_link(lib.join(&link)).ok().as_deref() != Some(Path::new(SONAME)) {
+                bad.push(format!(
+                    "lib/lean/{link} is not a link to {SONAME} (spec 035 FR27)"
+                ));
+            }
         }
     }
     Ok(bad)
@@ -570,8 +655,38 @@ mod tests {
         assert!(super::static_tls_in(&b"not an ELF file at all, long enough"[..]).is_err());
     }
 
+    /// spec 035 FR12: a library whose thread-locals go through TLS descriptors is told from one
+    /// whose accesses call `__tls_get_addr` (the C compiler's `gnu2` and `gnu` TLS dialects of the
+    /// same source).
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    #[test]
+    fn tls_descriptors_are_read_from_the_dynamic_relocations() {
+        let dir = std::env::temp_dir().join(format!("slean-tlsdesc-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("t.c");
+        std::fs::write(&src, "__thread int x; int *get(void) { return &x; }\n").unwrap();
+        for (dialect, want) in [("gnu2", true), ("gnu", false)] {
+            let lib = dir.join(format!("{dialect}.so"));
+            let status = std::process::Command::new("cc")
+                .args([
+                    "-shared",
+                    "-fPIC",
+                    "-O1",
+                    &format!("-mtls-dialect={dialect}"),
+                ])
+                .arg(&src)
+                .arg("-o")
+                .arg(&lib)
+                .status()
+                .unwrap();
+            assert!(status.success(), "{dialect}: cc failed");
+            assert_eq!(super::uses_tls_descriptors(&lib), Ok(want), "{dialect}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// spec 035 FR10: the binary's link becomes the library's: on Linux `-pie` turned into
-    /// `-shared` with the SONAME, symbolic function binding and the exported entry point; on macOS
+    /// `-shared` with the SONAME, symbolic binding and the exported entry point; on macOS
     /// (FR7) `-dynamiclib` with the install name and the entry point as an alias of `main`; `-o`
     /// names the library; every other argument (objects, libraries, the binary's own link
     /// arguments) kept in order.
@@ -608,7 +723,7 @@ mod tests {
                 "/t/libleanshared",
                 "-shared",
                 "-Wl,-soname,libleanshared.so",
-                "-Wl,-Bsymbolic-functions",
+                "-Wl,-Bsymbolic",
                 "-Wl,--defsym,slean_lib_main=main",
                 "-Wl,-O1",
                 "libStd.a",
@@ -729,6 +844,44 @@ mod tests {
             assert_eq!(lib_lean.join(RT_STATIC).is_file(), default_version);
             for rel in STOCK_LIBS {
                 assert_eq!(root.join(rel).exists(), !default_version, "{rel}");
+            }
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 035 FR27: the default Lean version's `lib/lean` links `libLake` and `libLean`'s
+    /// shared-library names to slean's library, so that a program's `-lLake` links where the stock
+    /// archive is gone (`cannot find -lLake` before); another version keeps the stock archives and
+    /// gets no such link, which would take `-lLean` from them.
+    #[test]
+    fn lake_and_lean_link_slean_s_library_for_the_default_version() {
+        let d = std::env::temp_dir().join(format!("slean-shared-links-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let ours = d.join("built.so");
+        let rt = d.join("rt.a");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(&ours, b"slean").unwrap();
+        std::fs::write(&rt, b"rt").unwrap();
+        for default_version in [true, false] {
+            let root = d.join(format!("tc-{default_version}"));
+            let lib_lean = root.join("lib/lean");
+            std::fs::create_dir_all(&lib_lean).unwrap();
+            for rel in STOCK_LIBS {
+                std::fs::write(root.join(rel), b"stock").unwrap();
+            }
+            replace_stock_libs(&root, &ours, default_version.then_some(rt.as_path())).unwrap();
+            for name in STOCK_LIB_LINKS {
+                let link = lib_lean.join(stock_lib_link(name));
+                if default_version {
+                    assert_eq!(
+                        std::fs::read_link(&link).unwrap(),
+                        Path::new(SONAME),
+                        "{name}"
+                    );
+                    assert_eq!(std::fs::read(&link).unwrap(), b"slean", "{name}");
+                } else {
+                    assert!(std::fs::symlink_metadata(&link).is_err(), "{name}");
+                }
             }
         }
         std::fs::remove_dir_all(&d).unwrap();

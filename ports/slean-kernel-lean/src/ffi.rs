@@ -7,14 +7,11 @@ use crate::environment::Environment;
 use crate::exception::{R, except_ok};
 use crate::interrupt::Scopes;
 use crate::nbe_bridge::Query;
+use crate::stack::enough_for;
 use lean_obj::{Obj, Value as _};
 use lean_types::lean::declaration::Declaration;
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
-
-lean_obj::import! {
-    fn lean_elab_environment_to_kernel_env(env: Obj) -> Obj = "lean_elab_environment_to_kernel_env";
-}
 
 lean_obj::import! {
     /// `updateBaseAfterKernelAdd env kenv decl` (slean-lean's port).
@@ -41,7 +38,7 @@ lean_obj::export! {
 const BELIEVER_TRUST_LEVEL: u32 = 1024;
 
 /// `catch_kernel_exceptions`: `Except.ok r` or `Except.error ex`.
-fn catch(r: R<Obj>) -> Obj {
+pub(crate) fn catch(r: R<Obj>) -> Obj {
     match r {
         Ok(a) => except_ok(&a),
         Err(e) => e.into_except(),
@@ -53,37 +50,27 @@ fn cancel_tk(opt: &Obj) -> Option<&Obj> {
     lean_types::Option::<Obj>::cast_ref(opt).get()
 }
 
-/// `elab_environment::to_kernel_env`.
+/// `elab_environment::to_kernel_env` (`env.checked.get`): what a check or a query reads of it is
+/// recorded constant by constant ([`crate::nbe_bridge`]'s loader).
 fn to_kernel_env(elab_env: &Obj) -> Environment {
-    Environment::from_obj(lean_elab_environment_to_kernel_env(elab_env.clone()))
+    use lean_types::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};
+    let kenv = LeanEnvironment::cast_ref(elab_env).checked().get().clone();
+    Environment::from_obj(kenv.into_obj())
 }
 
-/// `elab_environment::add`. A checked addition may be stood in for by a valid speculative check
-/// of `d` (spec 014 FR41), given the entry point's limits and cancellation token.
-fn elab_add(
-    elab_env: &Obj,
-    d: &Obj,
-    check: bool,
-    max_heartbeat: usize,
-    max_rec_depth: usize,
-    cancel_tk: Option<&Obj>,
-) -> R<Obj> {
-    let kenv = {
-        let k = to_kernel_env(elab_env);
-        if check {
-            // slean-kernel's checked addition: a valid speculative check, or the check itself (spec
-            // 014 FR15).
-            crate::nbe_bridge::add_checked(&k, Declaration::cast_ref(d), || {
-                crate::spec::consume(&k, d, max_heartbeat, max_rec_depth, cancel_tk)
-            })?
-        } else {
-            crate::nbe_bridge::add_unchecked(&k, Declaration::cast_ref(d))?
-        }
+/// `elab_environment::add`: slean-kernel's checked addition (spec 014 FR15), or one without a check.
+fn elab_add(elab_env: &Obj, d: &Obj, check: bool) -> R<Obj> {
+    let k = to_kernel_env(elab_env);
+    let d = Declaration::cast_ref(d);
+    let kenv = if check {
+        crate::nbe_bridge::add_checked(&k, d)?
+    } else {
+        crate::nbe_bridge::add_unchecked(&k, d)?
     };
     Ok(lean_elab_environment_update_base_after_kernel_add(
         elab_env.clone(),
         kenv.obj().clone(),
-        d.clone(),
+        d.clone().into_obj(),
     ))
 }
 
@@ -97,20 +84,16 @@ fn add_decl(
     check: bool,
 ) -> Obj {
     let scopes = check.then(|| Scopes::new(max_heartbeat, max_rec_depth, cancel_tk(opt_cancel_tk)));
-    let r = {
-        let e = Environment::from_obj(env);
-        let d = Declaration::cast_ref(decl).clone();
-        let r = if check {
-            crate::nbe_bridge::add_checked(&e, &d, || None)
+    let r = enough_for(&[&env, decl], |of| {
+        let e = Environment::from_obj(of[0].clone());
+        let d = Declaration::cast_ref(of[1]);
+        if check {
+            crate::nbe_bridge::add_checked(&e, d)
         } else {
-            crate::nbe_bridge::add_unchecked(&e, &d)
+            crate::nbe_bridge::add_unchecked(&e, d)
         }
-        .map(Environment::into_obj);
-        drop(d);
-        drop(e);
-        r
-    };
-    let r = catch(r);
+        .map(Environment::into_obj)
+    });
     drop(scopes);
     r
 }
@@ -125,22 +108,7 @@ fn elab_add_decl(
     check: bool,
 ) -> Obj {
     let scopes = check.then(|| Scopes::new(max_heartbeat, max_rec_depth, cancel_tk(opt_cancel_tk)));
-    let r = {
-        let e = env;
-        let d = decl.clone();
-        let r = elab_add(
-            &e,
-            &d,
-            check,
-            max_heartbeat,
-            max_rec_depth,
-            cancel_tk(opt_cancel_tk),
-        );
-        drop(d);
-        drop(e);
-        r
-    };
-    let r = catch(r);
+    let r = enough_for(&[&env, decl], |of| elab_add(of[0], of[1], check));
     drop(scopes);
     r
 }
@@ -186,50 +154,44 @@ pub(crate) fn elab_add_decl_without_checking(env: Obj, decl: &Obj) -> Obj {
 /// spec 014 FR29: the answer to a query (`q` of `args` in `lctx`), slean-kernel's
 /// ([`nbe_bridge::kernel_query`]): its value, Lean's exception, or an exception saying it could
 /// not answer, which no query of Lean's tests or library meets (the census, spec 014 FR15).
-fn answer(elab_env: &Obj, lctx: &Obj, q: Query, args: &[&Expr]) -> Obj {
-    let kenv = to_kernel_env(elab_env);
-    match crate::nbe_bridge::kernel_query(&kenv, lctx, q, args) {
-        Ok(Ok(v)) => except_ok(&v),
-        // spec 014 FR31: Lean's exception, as Lean's kernel raises it.
-        Ok(Err(ex)) => ex.into_except(),
-        Err(why) => {
+fn answer(elab_env: &Obj, lctx: &Obj, q: Query, args: &[&Obj]) -> Obj {
+    let of: Vec<&Obj> = [elab_env, lctx].iter().chain(args).copied().collect();
+    enough_for(&of, |of| {
+        let kenv = to_kernel_env(of[0]);
+        let args: Vec<&Expr> = of[2..].iter().map(|&a| Expr::cast_ref(a)).collect();
+        // spec 014 FR31: its rejection is Lean's exception, as Lean's kernel raises it.
+        crate::nbe_bridge::kernel_query(&kenv, of[1], q, &args).unwrap_or_else(|why| {
             crate::nbe_bridge::census(|| (q.label().into(), format!("declined: {why}")));
-            crate::exception::other(
+            Err(crate::exception::other(
                 &kenv,
                 &format!(
                     "slean: unsupported: slean-kernel cannot answer {} ({why})",
                     q.label()
                 ),
-            )
-            .into_except()
-        }
-    }
+            ))
+        })
+    })
 }
 
 /// `Kernel.isDefEq (env : Environment) (lctx : LocalContext) (a b : Expr) : Except
 /// Kernel.Exception Bool` (all arguments owned).
 pub(crate) fn kernel_is_def_eq(obj_env: Obj, lctx: Obj, a: Obj, b: Obj) -> Obj {
     crate::initialize();
-    answer(
-        &obj_env,
-        &lctx,
-        Query::IsDefEq,
-        &[Expr::cast_ref(&a), Expr::cast_ref(&b)],
-    )
+    answer(&obj_env, &lctx, Query::IsDefEq, &[&a, &b])
 }
 
 /// `Kernel.whnf (env : Environment) (lctx : LocalContext) (e : Expr) : Except Kernel.Exception
 /// Expr` (all arguments owned).
 pub(crate) fn kernel_whnf(obj_env: Obj, lctx: Obj, a: Obj) -> Obj {
     crate::initialize();
-    answer(&obj_env, &lctx, Query::Whnf, &[Expr::cast_ref(&a)])
+    answer(&obj_env, &lctx, Query::Whnf, &[&a])
 }
 
 /// `Kernel.check (env : Environment) (lctx : LocalContext) (e : Expr) : Except Kernel.Exception
 /// Expr` (all arguments owned).
 pub(crate) fn kernel_check(obj_env: Obj, lctx: Obj, a: Obj) -> Obj {
     crate::initialize();
-    answer(&obj_env, &lctx, Query::Check, &[Expr::cast_ref(&a)])
+    answer(&obj_env, &lctx, Query::Check, &[&a])
 }
 
 /// `mkCasesOnImp (env : Kernel.Environment) (declName : @& Name) : Except Kernel.Exception

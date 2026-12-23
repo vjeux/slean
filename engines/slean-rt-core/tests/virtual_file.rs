@@ -3,7 +3,10 @@
 //! slean-env sets: this binary links slean-rt-core alone, with a hook serving one fake path.
 #![cfg(feature = "abi")]
 
-use slean_rt_core::io::{VirtualFile, lean_io_metadata, lean_io_realpath, set_virtual_file_hook};
+use slean_rt_core::io::{
+    VirtualFile, lean_io_metadata, lean_io_prim_handle_mk, lean_io_prim_handle_read,
+    lean_io_realpath, set_virtual_bytes_hook, set_virtual_file_hook,
+};
 use slean_rt_core::lean::*;
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
 use slean_init as _;
@@ -84,6 +87,60 @@ fn a_served_path_has_a_real_path_and_metadata() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR45: a served path whose bytes are kept opens for reading, at its start and as often as
+/// asked, and no file is left; one whose bytes are not, and any open for writing, fail as before.
+#[test]
+fn a_served_path_with_bytes_is_read() {
+    // SAFETY: once, before any handle (this test alone opens one).
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    set_virtual_bytes_hook(|p| {
+        p.ends_with(b"/Fake/Module.olean.hash")
+            .then(|| BYTES.to_vec())
+    });
+    const BYTES: &[u8] = b"8584b23504efce36";
+    let dir = std::env::temp_dir().join(format!("slean-bytes-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = |name: &str| dir.join("Fake").join(name);
+    let open = |name: &str, mode: u8| {
+        let p = path(name);
+        // SAFETY: the name is owned here and borrowed by `Handle.mk`; the IO result is owned.
+        unsafe {
+            let p = mk(p.to_str().unwrap());
+            let r = lean_io_prim_handle_mk(p, mode);
+            lean_dec(p);
+            r
+        }
+    };
+    for _ in 0..2 {
+        // SAFETY: each result is owned, inspected while alive, and released.
+        unsafe {
+            let r = open("Module.olean.hash", 0);
+            assert!(lean_io_result_is_ok(r), "a served file opens");
+            let h = lean_io_result_get_value(r);
+            let read = lean_io_prim_handle_read(h, 64);
+            assert!(lean_io_result_is_ok(read));
+            let bytes = lean_io_result_get_value(read);
+            let n = lean_sarray_size(bytes);
+            assert_eq!(
+                std::slice::from_raw_parts(lean_sarray_cptr(bytes), n),
+                BYTES
+            );
+            lean_dec(read);
+            lean_dec(r);
+        }
+    }
+    for (name, mode) in [("Module.olean", 0), ("Module.olean.hash", 3)] {
+        let r = open(name, mode);
+        // SAFETY: an owned IO result.
+        unsafe {
+            assert!(!lean_io_result_is_ok(r), "{name}, mode {mode}");
+            lean_dec(r);
+        }
+    }
+    assert!(!path("Module.olean.hash").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR45: `System.FilePath.pathExists` (slean-rt's `path_exists`) of a served path is
 /// true without its size being asked (it decodes the module holding the part, in every process),
 /// the file system's answer for a real path, false for a path neither has or one holding a NUL
@@ -96,6 +153,12 @@ fn a_served_path_exists_without_its_size() {
     let fake = dir.join("Fake").join("Module.olean");
     let fake = fake.to_str().unwrap();
     assert!(slean_rt_core::io::path_exists(fake.as_bytes()));
+    // (what Lake asks of the files its builds write: the file system alone)
+    assert!(!slean_rt_core::io::path_exists_on_disk(fake.as_bytes()));
+    assert!(slean_rt_core::io::path_exists_on_disk(
+        dir.to_str().unwrap().as_bytes()
+    ));
+    assert!(!slean_rt_core::io::path_exists_on_disk(b"a\0b"));
     assert!(
         !SIZED.lock().unwrap().iter().any(|p| p == fake),
         "pathExists asked a size"

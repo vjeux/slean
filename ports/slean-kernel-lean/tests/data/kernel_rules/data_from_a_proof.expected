@@ -1,0 +1,14 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+a conjunction: different, different
+an equivalence: different, different
+`True`: equal, equal
+another number: different, different
+a conjunction, in an inductive type: refuse (arg #1 of 'T.mk' contains a non valid occurrence of the datatypes being declared)
+a nested type's recursor: equal, equal
+# Lean 4.37.0
+a conjunction: equal, equal
+an equivalence: equal, equal
+`True`: equal, equal
+another number: different, different
+a conjunction, in an inductive type: accept
+a nested type's recursor: equal, equal

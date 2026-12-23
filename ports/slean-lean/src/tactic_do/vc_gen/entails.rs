@@ -13,11 +13,10 @@ use crate::sym::alpha_share_builder::mk_app_n_s;
 use crate::sym::instantiate_mvars_s::instantiate_mvars_if_mvar_app_s;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::{get_type, throw_error};
-use crate::tactic_do::util::{app_c1, get_app_args, get_app_fn, is_app_of, mk_app_n, mvar_id_bang};
+use crate::tactic_do::util::{get_app_args, get_app_fn, is_app_of, mk_app_n};
 use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::List;
-use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
     BackwardRulesApi, ContextApi,
 };
@@ -524,11 +523,5 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.elimTopPre", boxed, red_arg(x0, x1 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn elim_top_pre(v: &mut VCGenM<'_>, goal: MVarId) -> MetaResult<MVarId> {
         super::elim_top_pre(v, &goal)
-    }
-
-    #[allow(dead_code)]
-    fn _unused(_: Name, _: &dyn Fn() -> Expr) {
-        let _ = app_c1;
-        let _ = mvar_id_bang;
     }
 }

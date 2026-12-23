@@ -47,6 +47,14 @@ pub fn get_export_name_for_q(env: LeanEnvironment, n: Name) -> LOption<Name> {
     LOption::from_obj(r.into_obj())
 }
 
+/// The names under which the imported module `m` exports functions, as far as `env` knows them.
+pub fn exported_by(env: &LeanEnvironment, m: &lean_types::Nat) -> Vec<Name> {
+    let attr = crate::lean_globals::lean::compiler::export_attr::EXPORT_ATTR.get();
+    let attr = ParametricAttribute::<Name>::cast_ref(attr.as_obj());
+    let of = slean_record::unrecorded(|| crate::env::attributes::params_in(attr, env, m));
+    of.into_iter().map(|(_, exported)| exported).collect()
+}
+
 /// `Lean.isExport`: `@[export]` definitions and `main`.
 #[lean_obj::lean_export("Lean.isExport", boxed)]
 pub fn is_export(env: LeanEnvironment, n: Name) -> bool {

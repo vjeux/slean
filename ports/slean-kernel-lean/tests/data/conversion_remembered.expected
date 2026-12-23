@@ -1,0 +1,64 @@
+g Q = g ax: accept
+a cast: reject
+a cast: learned: accept
+a cast: compared, learned: accept
+a cast: compared the other way round, learned: accept
+a cast: compared, learned, turned: accept
+a cast in a lambda's body: reject
+a cast in a lambda's body: learned: accept
+a cast in a lambda's body: compared, learned: accept
+a cast in a lambda's body: compared the other way round, learned: accept
+a cast in a lambda's body: compared, learned, turned: accept
+a cast in a `let`'s body: reject
+a cast in a `let`'s body: learned: accept
+a cast in a `let`'s body: compared, learned: accept
+a cast in a `let`'s body: compared the other way round, learned: accept
+a cast in a `let`'s body: compared, learned, turned: accept
+a cast in a field: reject
+a cast in a field: learned: accept
+a cast in a field: compared, learned: accept
+a cast in a field: compared the other way round, learned: accept
+a cast in a field: compared, learned, turned: accept
+a cast in a recursor's rule: reject
+a cast in a recursor's rule: learned: accept
+a cast in a recursor's rule: compared, learned: accept
+a cast in a recursor's rule: compared the other way round, learned: accept
+a cast in a recursor's rule: compared, learned, turned: accept
+two fields: accept
+two fields: the left one reduced in full: reject
+two fields, a cast in a lambda's body: compared, learned, in full: reject
+two fields, a cast in a lambda's body: learned, in full: reject
+two fields, a cast in a `let`'s body: compared, learned, in full: reject
+two fields, a cast in a `let`'s body: learned, in full: reject
+two fields, a cast in a field: compared, learned, in full: reject
+two fields, a cast in a field: learned, in full: reject
+two fields, a cast in a recursor's rule: compared, learned, in full: reject
+two fields, a cast in a recursor's rule: learned, in full: reject
+a `let`'s variable: in full, learned: accept
+a `let`'s variable: compared, learned: accept
+a `let`'s variable: learned: accept
+a quotient's function: learned: accept
+a quotient's function: compared, learned: accept
+a quotient's function: in full, learned: accept
+a definition: learned: accept
+a definition: compared, learned: accept
+a definition: in full, learned: reject
+a definition without arguments: learned: accept
+a definition without arguments: in full, learned: accept
+a redex another becomes: learned: accept
+a redex another becomes: that one in full, learned: reject
+a redex another becomes: in full, learned: reject
+two proofs: accept
+two proofs: one side of the equation in full: accept
+two proofs: in full, then compared: reject
+two proofs: in full, then compared the other way round: reject
+a function's expansion: accept
+a function's expansion, written out: accept
+a function's expansion: in full, written out: reject
+a function's expansion: compared, in full, written out: accept
+a field of a variable: learned: accept
+a field of a variable: the other in full, learned: accept
+a field of a variable: in full, learned: accept
+a field of a variable: the other compared, learned: accept
+a field of a variable: compared, learned: reject
+a field of its value: the other compared, learned: accept

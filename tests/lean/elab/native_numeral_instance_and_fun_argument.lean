@@ -33,3 +33,17 @@ def t5 {m : Type → Type} [∀ γ, Inhabited (m γ)] (β : Nat → Type) (key :
     DF Nat (fun a => β (key a)) m := inline <| recK key (fun _ => k)
 set_option pp.explicit true in
 #print t5
+
+-- Every argument's expected type is the domain as it stands, a named one's and a structure
+-- instance field's included.
+def t6 {m : Type → Type} [∀ γ, Inhabited (m γ)] (β : Nat → Type) (key : Nat → Nat) :
+    DF Nat (fun a => β (key a)) m := recK (_f := fun _ => k) key
+set_option pp.explicit true in
+#print t6
+structure Wrap (α : Type) (β : α → Type) (m : Type → Type) where
+  key : α → Nat
+  run : DRF α β m
+def t7 {m : Type → Type} [∀ γ, Inhabited (m γ)] (β : Nat → Type) (key : Nat → Nat) :
+    Wrap Nat (fun a => β (key a)) m := { key := key, run := fun _ => k }
+set_option pp.explicit true in
+#print t7

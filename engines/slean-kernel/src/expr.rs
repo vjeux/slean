@@ -89,6 +89,41 @@ impl Drop for Memo {
     }
 }
 
+/// What a traversal of a term's DAG has visited: recorded from its [`Seen::UNRECORDED`]-th visit
+/// on, as [`Memo`] does (spec 014 FR75). Most traversals visit a few nodes, and the table each
+/// allocated, filled and dropped was a quarter of an inductive block's check on p11 (hash table
+/// inserts, growth, allocation and zeroing: 0.25 G of 1.94 G, Dec 21).
+struct Seen<K> {
+    visits: u32,
+    map: Option<FxHashMap<K, ()>>,
+}
+
+impl<K: std::hash::Hash + Eq> Seen<K> {
+    /// Visits made before any is recorded: a node visited twice among them is visited again,
+    /// as cheap as looking it up.
+    const UNRECORDED: u32 = 64;
+
+    fn new() -> Self {
+        Seen {
+            visits: 0,
+            map: None,
+        }
+    }
+
+    /// Whether `k` was visited before (as far as recorded), recording it.
+    #[inline]
+    fn visited(&mut self, k: K) -> bool {
+        if self.visits < Self::UNRECORDED {
+            self.visits += 1;
+            return false;
+        }
+        self.map
+            .get_or_insert_with(FxHashMap::default)
+            .insert(k, ())
+            .is_some()
+    }
+}
+
 /// Generic replace with an offset (number of binders crossed), memoized on
 /// `(expr, offset)` within the call. `f` returns `Some` to replace a subterm, `None`
 /// to descend.
@@ -171,7 +206,8 @@ pub fn lift_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u32) -> E
         if let Shape::BVar(i) = n.shape()
             && i >= s1
         {
-            return Some(st.mk_bvar(i + d));
+            let i = i.checked_add(d).expect("a variable's index in 32 bits");
+            return Some(st.mk_bvar(i));
         }
         None
     })
@@ -275,24 +311,45 @@ pub fn instantiate_rev<T: TermsMut>(st: &mut T, e: ExprId, subst: &[ExprId]) -> 
 /// Replaces the free variables `fvars[i]` by bound variables, the last one becoming
 /// `#0` (Lean's `abstract`).
 pub fn abstract_fvars<T: TermsMut>(st: &mut T, e: ExprId, fvars: &[ExprId]) -> ExprId {
-    let n = fvars.len() as u32;
+    abstract_fvars_with(st, e, fvars.len() as u32, |_, m| {
+        fvars.iter().rposition(|&x| x == m).map(|i| i as u32)
+    })
+}
+
+/// [`abstract_fvars`] of `n` free variables, `pos` giving the position among them of a free
+/// variable's term (the last, if it is there twice). A caller that knows a variable's position
+/// from its id finds it without a scan of the `n`, and each bound variable is made once a call
+/// (spec 014 FR75: an inductive block's check abstracts every term it checks over all the
+/// block's variables).
+pub(crate) fn abstract_fvars_with<T: TermsMut>(
+    st: &mut T,
+    e: ExprId,
+    n: u32,
+    pos: impl Fn(&T, ExprId) -> Option<u32>,
+) -> ExprId {
     if n == 0 || !st.expr(e).has_fvar() {
         return e;
     }
+    // The bound variables made, by index: room for those of the `n` under a few binders.
+    let mut bvars: smallvec::SmallVec<[Option<ExprId>; 32]> =
+        smallvec::SmallVec::from_elem(None, n as usize + 8);
     replace(st, e, 0, &mut |st, m, off| {
         let node = st.expr(m);
         if !node.has_fvar() {
             return Some(m);
         }
         if node.kind() == ExprKind::FVar {
-            let mut i = n;
-            while i > 0 {
-                i -= 1;
-                if fvars[i as usize] == m {
-                    return Some(st.mk_bvar(off + n - i - 1));
-                }
+            let Some(i) = pos(st, m) else {
+                return Some(m);
+            };
+            let v = (n - i - 1)
+                .checked_add(off)
+                .expect("a variable's index in 32 bits");
+            let k = v as usize;
+            if bvars.len() <= k {
+                bvars.resize(k + 1, None);
             }
-            return Some(m);
+            return Some(*bvars[k].get_or_insert_with(|| st.mk_bvar(v)));
         }
         None
     })
@@ -300,7 +357,7 @@ pub fn abstract_fvars<T: TermsMut>(st: &mut T, e: ExprId, fvars: &[ExprId]) -> E
 
 /// Whether bound variable `i` occurs loose in `e`.
 pub fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
-    fn go<T: Terms>(st: &T, e: ExprId, i: u32, seen: &mut FxHashMap<(u32, u32), ()>) -> bool {
+    fn go<T: Terms>(st: &T, e: ExprId, i: u32, seen: &mut Seen<(u32, u32)>) -> bool {
         let n = st.expr(e);
         if i >= n.loose_bvar_range() {
             return false;
@@ -309,7 +366,7 @@ pub fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
         if let Some(m) = n.support_mask() {
             return m >> i & 1 != 0;
         }
-        if seen.insert((e.raw(), i), ()).is_some() {
+        if seen.visited((e.raw(), i)) {
             return false;
         }
         match n.shape() {
@@ -323,7 +380,7 @@ pub fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
             _ => false,
         }
     }
-    go(st, e, i, &mut FxHashMap::default())
+    go(st, e, i, &mut Seen::new())
 }
 
 /// Replaces universe parameters `ps[i]` by `ls[i]` everywhere in `e`, rebuilding universes as
@@ -440,7 +497,7 @@ pub(crate) fn consume_type_annotations<T: TermsMut>(
 /// Structural equality ignoring binder names and binder infos (Lean's `==` on `expr`,
 /// `expr_eq_fn` without binder info comparison).
 pub fn expr_eqv<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
-    fn go<T: Terms>(st: &T, a: ExprId, b: ExprId, seen: &mut FxHashMap<(u32, u32), ()>) -> bool {
+    fn go<T: Terms>(st: &T, a: ExprId, b: ExprId, seen: &mut Seen<(u32, u32)>) -> bool {
         if a == b {
             return true;
         }
@@ -448,7 +505,7 @@ pub fn expr_eqv<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
         if na.kind() != nb.kind() || na.loose_bvar_range() != nb.loose_bvar_range() {
             return false;
         }
-        if seen.insert((a.raw(), b.raw()), ()).is_some() {
+        if seen.visited((a.raw(), b.raw())) {
             return true;
         }
         match (na.shape(), nb.shape()) {
@@ -465,7 +522,7 @@ pub fn expr_eqv<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
                     && go(st, st.let_body(a), st.let_body(b), seen)
             }
             (Shape::MData(m1, x1), Shape::MData(m2, x2)) => {
-                (m1 == m2 || st.mdata(m1) == st.mdata(m2)) && go(st, x1, x2, seen)
+                mdata_eqv(st, m1, m2) && go(st, x1, x2, seen)
             }
             (Shape::Proj(i1, x1), Shape::Proj(i2, x2)) => {
                 st.proj_struct(a) == st.proj_struct(b) && i1 == i2 && go(st, x1, x2, seen)
@@ -473,7 +530,7 @@ pub fn expr_eqv<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
             (sa, sb) => sa == sb,
         }
     }
-    go(st, a, b, &mut FxHashMap::default())
+    go(st, a, b, &mut Seen::new())
 }
 
 /// Lean's `has_loose_bvars_in_domain` used by `infer_implicit`.
@@ -510,6 +567,63 @@ pub(crate) fn infer_implicit<T: TermsMut>(st: &mut T, t: ExprId, strict: bool) -
     }
 }
 
+/// Lean's `==` on metadata: syntax is compared without where it stands in the source
+/// (`Syntax.structEq`, Init/Meta/Defs.lean, which `DataValue`'s `BEq` uses).
+pub(crate) fn mdata_eqv<T: Terms>(st: &T, a: MDataId, b: MDataId) -> bool {
+    fn text<'t, T: Terms>(st: &'t T, s: &Substring) -> Option<&'t str> {
+        let (from, to) = (usize::try_from(s.start), usize::try_from(s.stop));
+        st.str(s.str).get(from.ok()?..to.ok()?)
+    }
+    fn same<T: Terms>(st: &T, a: SyntaxId, b: SyntaxId) -> bool {
+        a == b
+            || match (st.syntax(a), st.syntax(b)) {
+                (SyntaxNode::Missing, SyntaxNode::Missing) => true,
+                (
+                    SyntaxNode::Node { kind, args, .. },
+                    SyntaxNode::Node {
+                        kind: k, args: xs, ..
+                    },
+                ) => {
+                    kind == k
+                        && args.len() == xs.len()
+                        && args.iter().zip(xs).all(|(&x, &y)| same(st, x, y))
+                }
+                (SyntaxNode::Atom { val, .. }, SyntaxNode::Atom { val: v, .. }) => val == v,
+                (
+                    SyntaxNode::Ident {
+                        raw_val,
+                        val,
+                        preresolved,
+                        ..
+                    },
+                    SyntaxNode::Ident {
+                        raw_val: r,
+                        val: v,
+                        preresolved: p,
+                        ..
+                    },
+                ) => {
+                    (raw_val == r || text(st, raw_val).is_some_and(|a| text(st, r) == Some(a)))
+                        && val == v
+                        && preresolved == p
+                }
+                _ => false,
+            }
+    }
+    if a == b {
+        return true;
+    }
+    let (a, b) = (&st.mdata(a).0, &st.mdata(b).0);
+    a.len() == b.len()
+        && a.iter().zip(b).all(|((n, x), (m, y))| {
+            n == m
+                && match (x, y) {
+                    (&DataValue::Syntax(x), &DataValue::Syntax(y)) => same(st, x, y),
+                    _ => x == y,
+                }
+        })
+}
+
 /// Whether `e` contains a subterm satisfying `p` (memoized).
 pub(crate) fn find<T: Terms>(
     st: &T,
@@ -520,9 +634,9 @@ pub(crate) fn find<T: Terms>(
         st: &T,
         e: ExprId,
         p: &mut impl FnMut(ExprId, &ExprNode) -> bool,
-        seen: &mut FxHashMap<u32, ()>,
+        seen: &mut Seen<u32>,
     ) -> bool {
-        if seen.insert(e.raw(), ()).is_some() {
+        if seen.visited(e.raw()) {
             return false;
         }
         let n = st.expr(e);
@@ -539,7 +653,7 @@ pub(crate) fn find<T: Terms>(
             _ => false,
         }
     }
-    go(st, e, p, &mut FxHashMap::default())
+    go(st, e, p, &mut Seen::new())
 }
 
 #[cfg(test)]
@@ -564,6 +678,51 @@ mod tests {
         let e = b.mk_app(id, prop);
         assert_eq!(cheap_beta_reduce(&mut b, e), prop);
     }
+
+    /// spec 014 FR75: a traversal records its visits only from its `Seen::UNRECORDED`-th on
+    /// (a small one allocates no table), and still visits a shared node once after that: the
+    /// searches over a term of 2^40 paths, each level the application of the level below to
+    /// itself, end, and find what is there and nothing else.
+    #[test]
+    fn a_traversal_records_its_visits_once_it_is_long() {
+        let mut seen: Seen<u32> = Seen::new();
+        for _ in 0..2 {
+            for k in 0..Seen::<u32>::UNRECORDED / 2 {
+                assert!(!seen.visited(k));
+            }
+        }
+        assert!(seen.map.is_none());
+        assert!(!seen.visited(1000));
+        assert!(seen.visited(1000));
+        let store = slean_term::Store::new();
+        let mut b = store.builder();
+        let x = b.mk_name_from_dotted("x");
+        let prop = b.mk_sort(LevelId::ZERO);
+        let v0 = b.mk_bvar(0);
+        let mut e = b.mk_app(prop, v0);
+        for _ in 0..40 {
+            e = b.mk_app(e, e);
+        }
+        assert!(has_loose_bvar(&b, e, 0));
+        assert!(!has_loose_bvar(&b, e, 1));
+        let l = b.mk_lam(x, prop, e, BinderInfo::Default);
+        assert!(!has_loose_bvar(&b, l, 0));
+        let mut hits = 0;
+        assert!(find(&b, e, &mut |_, n| {
+            hits += 1;
+            n.kind() == ExprKind::BVar
+        }));
+        assert!(hits > 0);
+        assert!(!find(&b, e, &mut |_, n| n.kind() == ExprKind::Lam));
+        let v1 = b.mk_bvar(1);
+        let mut e2 = b.mk_app(prop, v1);
+        for _ in 0..40 {
+            e2 = b.mk_app(e2, e2);
+        }
+        assert!(expr_eqv(&b, e, e));
+        assert!(!expr_eqv(&b, e, e2));
+    }
+
     /// spec 014 FR15: `expr_eqv` compares `MData` `KVMap` payloads (matching Lean's `expr_eq_fn`),
     /// so distinct metadata annotations (such as `@&` vs `no_index`) are not conflated in nested
     /// inductive deduplication or generated-constant verification.

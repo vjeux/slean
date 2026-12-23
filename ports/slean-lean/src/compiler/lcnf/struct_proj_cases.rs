@@ -7,7 +7,9 @@ use crate::compiler::lcnf::basic::{
     code_update_jmp, code_update_let, code_update_return, let_value_update_args,
     let_value_update_fvar, map_mono_m,
 };
+use crate::data::panic::elem;
 use lean_obj::{LArray, Nat};
+use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, Arg, ArgView, Cases, Code, CodeView, Decl, DeclValue, DeclValueView, LetValue,
     LetValueView, Purity,
@@ -152,6 +154,11 @@ fn visit_alt(m: &mut CompilerM<'_>, st: &mut State, alt: &Alt) -> Res<Alt> {
     Ok(alt_update_code(alt, k))
 }
 
+/// `FVarId`'s `Inhabited` default.
+fn no_fvar() -> FVarId {
+    FVarId::mk(Name::anonymous())
+}
+
 /// `StructProjCases.visitCode`.
 fn visit_code(m: &mut CompilerM<'_>, st: &mut State, code: &Code) -> Res<Code> {
     match code.view() {
@@ -169,7 +176,7 @@ fn visit_code(m: &mut CompilerM<'_>, st: &mut State, code: &Code) -> Res<Code> {
                 let base = remap_fvar(st, base);
                 let i = idx.to_u64().map_or(usize::MAX, |i| i as usize);
                 if let Some(proj_vars) = st.proj_get(&base) {
-                    let v = proj_vars[i].clone();
+                    let v = elem(&proj_vars, i, no_fvar);
                     st.fvar_insert(decl.fvar_id().clone(), v);
                     visit_code(m, st, k)
                 } else {
@@ -178,7 +185,17 @@ fn visit_code(m: &mut CompilerM<'_>, st: &mut State, code: &Code) -> Res<Code> {
                             .get()
                             .cloned()
                     else {
-                        unreachable!("StructProjCases: expected struct constructor")
+                        let decl = "Lean.Compiler.LCNF.StructProjCases.visitCode";
+                        let module = "Lean.Compiler.LCNF.StructProjCases";
+                        let msg = "expected struct constructor";
+                        return Ok(crate::compiler::panic_at(
+                            crate::compiler::lcnf::basic_ports::entries::default_code(Purity::Pure),
+                            decl,
+                            module,
+                            67,
+                            59,
+                            msg,
+                        ));
                     };
                     let params = entries::mk_field_params_for_ctor_type(
                         m,
@@ -187,7 +204,7 @@ fn visit_code(m: &mut CompilerM<'_>, st: &mut State, code: &Code) -> Res<Code> {
                         ctor_info.num_fields(),
                     )?;
                     let fvars: Vec<FVarId> = params.iter().map(|p| p.fvar_id().clone()).collect();
-                    st.fvar_insert(decl.fvar_id().clone(), fvars[i].clone());
+                    st.fvar_insert(decl.fvar_id().clone(), elem(&fvars, i, no_fvar));
                     st.proj_insert(base.clone(), fvars);
                     let k = visit_code(m, st, k)?;
                     st.proj_erase(&base);
@@ -254,14 +271,14 @@ fn visit_code(m: &mut CompilerM<'_>, st: &mut State, code: &Code) -> Res<Code> {
             if let Some((ctor_name, params, k)) = single {
                 if let Some(proj_vars) = st.proj_get(&discr) {
                     if proj_vars.len() != params.len() {
-                        crate::compiler::panic_at(
-                            Nat::from_u64(0),
+                        return Ok(crate::compiler::panic_at(
+                            crate::compiler::lcnf::basic_ports::entries::default_code(Purity::Pure),
                             "Lean.Compiler.LCNF.StructProjCases.visitCode",
                             "Lean.Compiler.LCNF.StructProjCases",
                             90,
                             8,
-                            "assertion violation: projVars.size == params.size\n  ",
-                        );
+                            "assertion violation: projVars.size == params.size\n        ",
+                        ));
                     }
                     for (param, proj_var) in params.iter().zip(proj_vars) {
                         st.fvar_insert(param.fvar_id().clone(), proj_var);
@@ -300,13 +317,6 @@ fn visit_code(m: &mut CompilerM<'_>, st: &mut State, code: &Code) -> Res<Code> {
         // Mono code has no impure instructions.
         _ => unreachable!("StructProjCases.visitCode: impure code"),
     }
-}
-
-/// `StructProjCases.visitDecl`, run by the pass (`structProjCases`) from an empty state. The
-/// state is this port's own; Lean's cell in the handle is left as given (spec 023 FR71).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.visitDecl", boxed)]
-pub fn visit_decl(m: &mut StructProjCasesM<'_>, decl: Decl) -> Res<Decl> {
-    visit_decl_from_empty(m.inner_mut(), decl)
 }
 
 /// `visitDecl` over an empty `State` (`M.run`).
@@ -365,14 +375,6 @@ pub mod entries {
     use lean_types::monad::CoreM;
     use slean_rt::containers::hash_map::HashMapExt;
 
-    /// Lean's state, read: the visitors that only look up.
-    fn peek(m: &StructProjCasesM<'_>) -> State {
-        m.with_state(|s| State::Lean {
-            proj_map: s.proj_map().clone(),
-            fvar_map: s.fvar_map().clone(),
-        })
-    }
-
     /// Lean's state, taken out of the cell (so the maps' updates are in place).
     fn take(m: &mut StructProjCasesM<'_>) -> State {
         let mut out = None;
@@ -392,33 +394,6 @@ pub mod entries {
         }
     }
 
-    /// `StructProjCases.remapFVar fvarId`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.remapFVar", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-    pub fn remap_fvar_entry(m: &mut StructProjCasesM<'_>, fvar_id: FVarId) -> Res<FVarId> {
-        Ok(remap_fvar(&peek(m), &fvar_id))
-    }
-
-    /// `StructProjCases.visitArg arg`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.visitArg", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-    pub fn visit_arg_entry(m: &mut StructProjCasesM<'_>, arg: Arg) -> Res<Arg> {
-        Ok(visit_arg(&peek(m), &arg))
-    }
-
-    /// `StructProjCases.visitLetValue v`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.visitLetValue", boxed)]
-    pub fn visit_let_value_entry(m: &mut StructProjCasesM<'_>, v: LetValue) -> Res<LetValue> {
-        Ok(visit_let_value(&peek(m), &v))
-    }
-
-    /// `StructProjCases.visitAlt alt`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.visitAlt", boxed)]
-    pub fn visit_alt_entry(m: &mut StructProjCasesM<'_>, alt: Alt) -> Res<Alt> {
-        let mut st = take(m);
-        let r = visit_alt(m.inner_mut(), &mut st, &alt);
-        put(m, st);
-        r
-    }
-
     /// `StructProjCases.visitDecl decl` from Lean's state is `visit_decl`; `visitCode code`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.visitCode", boxed)]
     pub fn visit_code_entry(m: &mut StructProjCasesM<'_>, code: Code) -> Res<Code> {
@@ -428,24 +403,8 @@ pub mod entries {
         r
     }
 
-    /// `StructProjCases.M.run x`: `x |>.run' {}`, the Lean action from an empty state.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.M.run", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
-    pub fn m_run(m: &mut CompilerM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
-        use lean_obj::Value as _;
-        use lean_obj::monad::MonadHandle as _;
-        use lean_types::lean::compiler::lcnf::struct_proj_cases::State as LState;
-        let st = LState::mk(LMap::empty(), LMap::empty());
-        let (r, _) = lean_obj::monad::StateLayer::run(st, m.reborrow(), |l| {
-            lean_obj::closure::Closure::cast_ref(&x)
-                .call(l, Vec::new())
-                .map_err(Exception::from_obj)
-        });
-        r
-    }
-
     /// `StructProjCases.findStructCtorInfo? typeName`: the constructor of an inductive type with
     /// exactly one (`getConstInfo`'s unknown-constant error otherwise).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.findStructCtorInfo?", boxed)]
     pub fn find_struct_ctor_info_q(
         m: &mut CoreM<'_>,
         type_name: Name,
@@ -475,7 +434,6 @@ pub mod entries {
     /// `StructProjCases.mkFieldParamsForCtorType ctorType numParams numFields`: the constructor's
     /// field parameters, from its LCNF type (`Meta.MetaM.run'` from Lean's default context and
     /// state) made mono.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.mkFieldParamsForCtorType", boxed)]
     pub fn mk_field_params_for_ctor_type(
         m: &mut CompilerM<'_>,
         ctor_type: Expr,
@@ -499,7 +457,13 @@ pub mod entries {
         let count = |n: &Nat| n.to_u64().map_or(usize::MAX, |n| n as usize);
         for _ in 0..count(num_params) {
             let ExprView::ForallE { body, .. } = ty.view() else {
-                unreachable!("mkFieldParamsForCtorType: a parameter binder");
+                return Ok(crate::data::panic::unreachable_at(
+                    LArray::new(),
+                    "Lean.Compiler.LCNF.StructProjCases",
+                    "Lean.Compiler.LCNF.StructProjCases.mkFieldParamsForCtorType",
+                    31,
+                    11,
+                ));
             };
             ty = body.clone();
         }
@@ -512,7 +476,13 @@ pub mod entries {
                 ..
             } = ty.view()
             else {
-                unreachable!("mkFieldParamsForCtorType: a field binder");
+                return Ok(crate::data::panic::unreachable_at(
+                    LArray::new(),
+                    "Lean.Compiler.LCNF.StructProjCases",
+                    "Lean.Compiler.LCNF.StructProjCases.mkFieldParamsForCtorType",
+                    39,
+                    11,
+                ));
             };
             let (name, field_ty, body) = (binder_name.clone(), binder_type.clone(), body.clone());
             fields.push(crate::compiler::lcnf::compiler_m_ports::mk_param(

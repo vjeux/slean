@@ -107,7 +107,6 @@ fn get_inv_for_q(g: &mut GoalM<'_>, f: &Expr, a: &Expr) -> Res<Option<(Expr, Exp
 }
 
 /// `mkInjEq e`: for `e = f a` with `f` injective, `leftInv f (f a) = a`.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkInjEq", boxed)]
 pub fn mk_inj_eq(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let ExprView::App { r#fn: f, arg: a } = e.view() else {
         return Ok(());
@@ -127,10 +126,6 @@ pub fn mk_inj_eq(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 
 /// `initInjFn us α β f h` (private): records `f` as injective and adds the left-inverse
 /// equation of each `f a` already in the E-graph.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.PropagateInj.0.Lean.Meta.Grind.initInjFn",
-    boxed
-)]
 pub fn init_inj_fn(
     g: &mut GoalM<'_>,
     us: List<Level>,
@@ -144,7 +139,7 @@ pub fn init_inj_fn(
     // The applications are recorded in the flat-arena `appMap` (`updateAppMap`), not in the goal
     // state's own field, which stays empty.
     let hidx = crate::core::head_index::to_head_index(f.clone());
-    let es: Vec<Expr> = crate::grind::egraph_store::app_map_exprs(g, &hidx).unwrap_or_default();
+    let es = crate::grind::egraph_store::app_map_exprs(g, &hidx);
     for e in es {
         if let ExprView::App { r#fn, .. } = e.view()
             && r#fn.ptr_eq(&f)
@@ -197,15 +192,4 @@ pub fn propagate_inj(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         f,
         crate::meta::app_builder::exports::mk_of_eq_true_core_e(e, h),
     )
-}
-
-/// `getInvFor?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.PropagateInj.0.Lean.Meta.Grind.getInvFor?",
-    boxed
-)]
-pub fn entry_get_inv_for_q(g: &mut GoalM<'_>, f: Expr, a: Expr) -> Res<LOption<Prod<Expr, Expr>>> {
-    Ok(LOption::from_option(
-        get_inv_for_q(g, &f, &a)?.map(|(i, h)| Prod::new(i, h)),
-    ))
 }

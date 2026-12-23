@@ -5,13 +5,14 @@
 //! arrows, sorts, holes, numerals, string literals, and unambiguously resolved local/global
 //! identifiers — expanding pure child macros along the way) into [`slean_meta_arena::elab::ElabTerm`]
 //! and elaborates the entire tree in one persistent `Checker<'_, MetaCtx>` arena session via
-//! [`crate::meta::whnf_shadow::run_arena_elab`].
+//! [`crate::meta::arena::run_arena_elab`].
 //!
 //! Any unsupported syntax, coercion, postponement, macro error, or type error declines cleanly
 //! with zero `MetaM` mutations so the standard `TermElabM` elaborator handles it identically.
 
 #![forbid(unsafe_code)]
 
+use crate::elab::binders as binders_elab;
 use crate::elab::options::name_of;
 use crate::elab::term::term_elab_m as tem;
 use lean_obj::{LString, LeanLazy, Nat, Value as _};
@@ -29,13 +30,14 @@ use lean_types::prelude::*;
 use slean_init::core_data::init::prelude::{
     syntax_get_arg as get_arg, syntax_get_args as get_args, syntax_get_kind as get_kind,
 };
-use slean_meta_arena::elab::ElabTerm;
-use slean_term::{ExprId, LevelView, NameId, TermsMut as _};
+use slean_meta_arena::elab::{ElabTerm, InfoKind, OpKind};
+use slean_term::{ExprId, NameId, TermsMut as _};
 
 type TermResult<T> = core::result::Result<T, lean_types::lean::exception::Exception>;
 
 pub(crate) mod binders;
 pub(crate) mod lval;
+pub mod ported;
 
 static KIND_APP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "app"]));
 static KIND_EXPLICIT: LeanLazy<Name> =
@@ -138,7 +140,7 @@ impl LoweredLevel {
     }
 }
 
-/// Intermediate lowered tree built from `Syntax` before entering `whnf_shadow::PERSIST`.
+/// Intermediate lowered tree built from `Syntax` before entering `arena::PERSIST`.
 enum LoweredTerm {
     FVar {
         slot: usize,
@@ -153,6 +155,7 @@ enum LoweredTerm {
         field: Name,
         levels: Option<Vec<LoweredLevel>>,
         info_idx: u32,
+        id_idx: u32,
     },
     App {
         f: Box<LoweredTerm>,
@@ -197,6 +200,11 @@ enum LoweredTerm {
         inner: Box<LoweredTerm>,
         info_idx: u32,
     },
+    /// A macro of an operator tree (`Op.toTree`'s `.macroExpansion`).
+    OpMacro {
+        inner: Box<LoweredTerm>,
+        info_idx: u32,
+    },
     TypeAscription {
         term: Box<LoweredTerm>,
         ty: Box<LoweredTerm>,
@@ -217,21 +225,10 @@ enum LoweredTerm {
         args: Vec<LoweredTerm>,
         info_idx: u32,
     },
-    BinOp {
+    Op {
+        kind: OpKind,
         f: Box<LoweredTerm>,
-        lhs: Box<LoweredTerm>,
-        rhs: Box<LoweredTerm>,
-        info_idx: u32,
-    },
-    BinRel {
-        f: Box<LoweredTerm>,
-        lhs: Box<LoweredTerm>,
-        rhs: Box<LoweredTerm>,
-        info_idx: u32,
-    },
-    UnOp {
-        f: Box<LoweredTerm>,
-        arg: Box<LoweredTerm>,
+        args: Vec<LoweredTerm>,
         info_idx: u32,
     },
     /// A variable of a binder of the term ([`binders`]), by its depth among the binders open.
@@ -259,6 +256,7 @@ enum LoweredTerm {
         body: Box<LoweredTerm>,
         nondep: bool,
         ref_idx: u32,
+        ty_idx: u32,
         info_idx: u32,
     },
     /// Dot notation ([`lval`]): the head, its accesses, the final application's arguments.
@@ -266,6 +264,8 @@ enum LoweredTerm {
         base: Box<LoweredTerm>,
         lvals: Vec<lval::LoweredLVal>,
         args: Vec<LoweredTerm>,
+        /// [`ElabTerm::LVals`]'s.
+        univ_checkpoint: bool,
         info_idx: u32,
     },
     StructInst {
@@ -302,12 +302,14 @@ impl LoweredTerm {
                 field,
                 levels,
                 info_idx,
+                id_idx,
             } => ElabTerm::DotIdent {
                 field: intern_name(st, field),
                 levels: levels
                     .as_ref()
                     .map(|ls| ls.iter().map(|l| l.to_arena(st, intern_name)).collect()),
                 info_idx: *info_idx,
+                id_idx: *id_idx,
             },
             LoweredTerm::App {
                 f,
@@ -372,6 +374,10 @@ impl LoweredTerm {
                 inner: Box::new(inner.to_arena(st, intern_name, fvars)),
                 info_idx: *info_idx,
             },
+            LoweredTerm::OpMacro { inner, info_idx } => ElabTerm::OpMacro {
+                inner: Box::new(inner.to_arena(st, intern_name, fvars)),
+                info_idx: *info_idx,
+            },
             LoweredTerm::TypeAscription { term, ty, info_idx } => ElabTerm::TypeAscription {
                 term: Box::new(term.to_arena(st, intern_name, fvars)),
                 ty: Box::new(ty.to_arena(st, intern_name, fvars)),
@@ -417,39 +423,28 @@ impl LoweredTerm {
                     .map(|t| Box::new(t.to_arena(st, intern_name, fvars))),
                 info_idx: *info_idx,
             },
-            LoweredTerm::BinOp {
+            LoweredTerm::Op {
+                kind,
                 f,
-                lhs,
-                rhs,
+                args,
                 info_idx,
-            } => ElabTerm::BinOp {
+            } => ElabTerm::Op {
+                kind: *kind,
                 f: Box::new(f.to_arena(st, intern_name, fvars)),
-                lhs: Box::new(lhs.to_arena(st, intern_name, fvars)),
-                rhs: Box::new(rhs.to_arena(st, intern_name, fvars)),
-                info_idx: *info_idx,
-            },
-            LoweredTerm::BinRel {
-                f,
-                lhs,
-                rhs,
-                info_idx,
-            } => ElabTerm::BinRel {
-                f: Box::new(f.to_arena(st, intern_name, fvars)),
-                lhs: Box::new(lhs.to_arena(st, intern_name, fvars)),
-                rhs: Box::new(rhs.to_arena(st, intern_name, fvars)),
-                info_idx: *info_idx,
-            },
-            LoweredTerm::UnOp { f, arg, info_idx } => ElabTerm::UnOp {
-                f: Box::new(f.to_arena(st, intern_name, fvars)),
-                arg: Box::new(arg.to_arena(st, intern_name, fvars)),
+                args: args
+                    .iter()
+                    .map(|a| a.to_arena(st, intern_name, fvars))
+                    .collect(),
                 info_idx: *info_idx,
             },
             LoweredTerm::LVals {
                 base,
                 lvals,
                 args,
+                univ_checkpoint,
                 info_idx,
             } => ElabTerm::LVals {
+                univ_checkpoint: *univ_checkpoint,
                 base: Box::new(base.to_arena(st, intern_name, fvars)),
                 lvals: lvals.iter().map(|l| l.to_arena(st, intern_name)).collect(),
                 args: args
@@ -493,6 +488,7 @@ impl LoweredTerm {
                 body,
                 nondep,
                 ref_idx,
+                ty_idx,
                 info_idx,
             } => ElabTerm::Let {
                 name: intern_name(st, name),
@@ -501,19 +497,60 @@ impl LoweredTerm {
                 body: Box::new(body.to_arena(st, intern_name, fvars)),
                 nondep: *nondep,
                 ref_idx: *ref_idx,
+                ty_idx: *ty_idx,
                 info_idx: *info_idx,
             },
         }
     }
 }
 
+/// A metavariable's error context from a native elaboration
+/// ([`slean_meta_arena::elab::ElabErrInfo`]), encoded: the caller registers it.
+pub(crate) enum ArenaErr {
+    /// `registerMVarErrorHoleInfo mvar stx[slot]`.
+    Hole { mvar: Expr, slot: u32 },
+    /// `registerMVarErrorImplicitArgInfo mvar stx[slot] app`.
+    ImplicitArg { mvar: Expr, slot: u32, app: Expr },
+    /// `registerMVarArgName mvar name`.
+    ArgName { mvar: Expr, name: Name },
+    /// `registerSyntheticMVar stx[slot] mvar (.typeClass extraErrorMsg?)`: an instance left pending,
+    /// a numeral's with its value and type ([`slean_meta_arena::elab::Numeral`]).
+    PendingInst {
+        mvar: Expr,
+        slot: u32,
+        numeral: Option<(u64, Expr)>,
+    },
+    /// A binder's or a `let`'s type (`slean_meta_arena::elab::ElabErrInfo::TypeLevels`).
+    TypeLevels {
+        ty: Expr,
+        slot: u32,
+        scope: u32,
+        binder: Option<Name>,
+        nondep: bool,
+    },
+}
+
+/// An info record of a native elaboration ([`crate::meta::arena::ArenaElab`]): its syntax slot, its
+/// parent record (`u32::MAX`: a root), its expression, its expected type, the binder of the term in
+/// scope ([`crate::meta::arena::ArenaElab::lctxs`]; `slean_meta_arena::elab::NO_SCOPE`: none) and
+/// what it is.
+pub(crate) struct ArenaInfo {
+    pub(crate) slot: u32,
+    pub(crate) parent: u32,
+    pub(crate) expr: Expr,
+    pub(crate) expected: Option<Expr>,
+    pub(crate) scope: u32,
+    pub(crate) kind: InfoKind,
+}
+
 struct LowerCtx {
     env: LeanEnvironment,
+    /// [`ported::runs`] of each kind asked for so far.
+    ported: [Option<bool>; ported::COUNT],
     info_enabled: bool,
     check_deprecated: bool,
     save_rec_app_syntax: bool,
     heed_elab_as_elim: bool,
-    section_fvars_empty: bool,
     /// `m.state().pending_m_vars()` is empty at entry: forms whose Lean elaborator drains the
     /// global `syntheticMVars` queue (`binop%`/`binrel%`/`unop%` via `Op.toTree` and `let`/`have`
     /// via `withSynthesize`) decline when pending synthetic mvars exist so postponed elaborations
@@ -521,6 +558,9 @@ struct LowerCtx {
     synthetic_mvars_empty: bool,
     fvar_objs: Vec<Expr>,
     info_stxs: Vec<Syntax>,
+    /// Each slot's `getRef` where it is elaborated (`withRef`'s `replaceRef`), and the current one.
+    slot_refs: Vec<Syntax>,
+    current_ref: Syntax,
     /// Each macro expansion by the slot of its `TermInfo` (whose syntax is the syntax before): the
     /// macro's declaration, the syntax after, and the binder of the term in scope there
     /// (`slean_meta_arena::elab::NO_SCOPE`: none).
@@ -530,11 +570,20 @@ struct LowerCtx {
     /// where `elabTerm` elaborated the tree.
     op_slots: rustc_hash::FxHashSet<u32>,
     /// The slots whose term nodes (not head nodes) Lean does not make, their children belonging
-    /// to their parent: an application's `e |>.f` head, which `elabAppFn` takes apart instead of
-    /// elaborating, and the identifier of `f.{u}`, which `elabExplicitUniv` elaborates as an
+    /// to their parent: the identifier of `f.{u}`, which `elabExplicitUniv` elaborates as an
     /// application's head (`elabAppFnId`'s node alone, no `elabIdent`'s around it).
     transparent_slots: rustc_hash::FxHashSet<u32>,
+    /// The slots of identifiers resolved with fields (`x.f.g`), and how many: the head's
+    /// `CompletionInfo.id` has the whole identifier, its node the first component.
+    ident_fields: rustc_hash::FxHashMap<u32, u64>,
     node_count: u32,
+    /// The frames of Meta's recursion at the node, from the term's own: `elabTermAux` takes one
+    /// (`withIncRecDepth`) for each term it elaborates and each macro it expands. The most so far,
+    /// and the most `maxRecDepth` leaves room for: a deeper term is `TermElabM`'s, which throws
+    /// where Lean does.
+    frames: u32,
+    most_frames: u32,
+    frames_left: u32,
     /// Deferred `nextMacroScope` increments for non-macro child terms (applied once on commit so
     /// `_hyg.<N>` numbering stays faithful to `elab_term_aux` with zero per-node `Core.State` clones).
     pending_scope_bumps: u64,
@@ -559,6 +608,17 @@ struct LowerCtx {
 }
 
 impl LowerCtx {
+    /// One more [`LowerCtx::frames`]; `false`: no room for it.
+    fn enter_elab_term(&mut self) -> bool {
+        self.frames += 1;
+        self.most_frames = self.most_frames.max(self.frames);
+        let room = self.frames < self.frames_left;
+        if !room {
+            DEPTH_SKIP.with(|c| c.set(MAX_LOWER_DEPTH));
+        }
+        room
+    }
+
     /// Records an observable hygiene event (macro expansion or fresh `_` binder name).
     #[inline]
     pub(super) fn note_hyg_event(&mut self) {
@@ -572,6 +632,10 @@ impl LowerCtx {
     fn info_slot(&mut self, stx: &Syntax) -> u32 {
         let idx = self.info_stxs.len() as u32;
         self.info_stxs.push(stx.clone());
+        self.slot_refs.push(crate::core::rt::imports::replace_ref(
+            stx,
+            &self.current_ref,
+        ));
         idx
     }
 
@@ -633,13 +697,12 @@ impl LowerCtx {
         }
     }
 
-    #[inline]
-    fn has_no_custom_term_elab(&self, kind: &Name) -> bool {
-        let attr = crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE.get();
-        let entries = crate::env::keyed_decls_attribute::get_entries(attr, self.env.clone(), kind);
-        // Standard built-in syntax kinds have 0 or 1 registered elaborator; > 1 means a user
-        // `@[term_elab]` override is active and must run through `elab_using_elab_fns`.
-        entries.iter().nth(1).is_none()
+    /// Whether Lean would elaborate `kind` with the elaborator this one is the port of
+    /// ([`ported`]), asked of the environment once a term.
+    fn runs_ported_elab(&mut self, kind: &Name) -> bool {
+        let env = &self.env;
+        ported::index(kind)
+            .is_some_and(|i| *self.ported[i].get_or_insert_with(|| ported::runs(env, i)))
     }
 }
 
@@ -654,16 +717,13 @@ fn is_eligible_root_kind(kind: &Name) -> bool {
     kind == KIND_APP.get()
         || lval::is_proj(kind)
         || lval::is_pipe_proj(kind)
-        || kind == KIND_BINOP.get()
-        || kind == KIND_BINREL.get()
-        || kind == KIND_UNOP.get()
+        || op_kind(kind).is_some()
         || kind == KIND_ANONYMOUS_CTOR.get()
         || kind == KIND_STRUCT_INST.get()
         || kind == KIND_TYPE_ASCRIPTION.get()
         || kind == KIND_EXPLICIT.get()
         || kind == KIND_EXPLICIT_UNIV.get()
         || kind == KIND_DOT_IDENT.get()
-        || kind == KIND_PAREN.get()
         || kind == KIND_ARROW.get()
         || kind == KIND_SORT.get()
         || kind == KIND_TYPE.get()
@@ -692,20 +752,25 @@ pub(crate) fn try_elab_term(
     // application (and pipeline, `∀`, dependent arrow) it elaborates, over every universe
     // constraint postponed so far: one postponed before the term (an auto-bound binder's
     // `?u+1 =?= max (?v+1) ?w`) may be solved inside it, before its later arguments are unified
-    // (`eposts : (ε → Pred) × EPosts`'s universe `max (max u ?v) ?w`, Std/WP/Monad/Lemmas.lean).
-    // The native elaborator sees only its own postponed constraints, and processes them at the
-    // term's end.
-    if lowered.term.has_inner_univ_checkpoint() && lean_postponed(m) > 0 {
+    // (`eposts : (ε → Pred) × EPosts`'s universe `max (max u ?v) ?w`, Std/WP/Monad/Lemmas.lean),
+    // or at its end. The native elaborator sees only its own postponed constraints.
+    if lowered.term.has_univ_checkpoint() && lean_postponed(m) > 0 {
         restore_macro_scope(m, lowered.saved_macro_scope);
         return Ok(None);
     }
-    let arena_res = crate::meta::whnf_shadow::run_arena_elab(
+    // Avoid entering `Dec::collect` for small expressions referencing `let`-bound local variables
+    // (deep `do`-block let-chains would walk every transitively referenced `let` value).
+    if lowered.ctx.node_count < 12 && lowered.names_let_fvar(m)? {
+        restore_macro_scope(m, lowered.saved_macro_scope);
+        return Ok(None);
+    }
+    let arena_res = crate::meta::arena::run_arena_elab(
         m.inner_mut(),
         expected_type_q.get(),
         lowered.fvar_objs(),
         lowered.info_enabled(),
         lowered.binders(),
-        lowered.aux_full_names(),
+        lowered.scope(),
         |st, intern_name, fvars| lowered.build(st, intern_name, fvars),
     )?;
     let Some(arena) = arena_res else {
@@ -713,10 +778,9 @@ pub(crate) fn try_elab_term(
         return Ok(None);
     };
     let expr = arena.expr;
-    let run_postponed = is_app_kind(kind)
-        || lval::is_pipe_proj(kind)
-        || binders::is_forall(kind)
-        || lowered.has_univ_checkpoint();
+    // The native elaborator ran each subterm's `universeConstraintsCheckpoint` where Lean's
+    // elaborator runs it (`slean_meta_arena::elab::univ_checkpoint`); the constraints still stuck
+    // are Meta's postponed ones now.
     lowered.commit(
         m,
         arena.infos,
@@ -724,21 +788,7 @@ pub(crate) fn try_elab_term(
         arena.skipped_hole_scopes,
         &arena.lctxs,
     )?;
-    // Match `elab_app`'s, `elabPipeProj`'s, and `elabBinders`' `universeConstraintsCheckpoint`:
-    // run `processPostponed` whenever the root or any lowered subterm (e.g. an application inside
-    // `fun ... => ...`, as in `Mathlib.Data.Set.Card.le_encard_iff_exists_fin_injective`) would
-    // have entered `elabApp`, `elabPipeProj`, `elabForall`, or `elabDepArrow` in Lean's elaborator.
-    if run_postponed {
-        crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), true, true)?;
-    }
     Ok(Some(expr))
-}
-
-impl Lowered {
-    /// Whether any lowered subterm would run `universeConstraintsCheckpoint` in Lean's elaborator.
-    fn has_univ_checkpoint(&self) -> bool {
-        self.term.has_univ_checkpoint()
-    }
 }
 
 /// The number of universe constraints postponed in `Meta.State` (`getNumPostponed`).
@@ -749,39 +799,23 @@ fn lean_postponed(m: &TermM<'_>) -> usize {
 }
 
 impl LoweredTerm {
-    /// Whether a proper subterm would run `universeConstraintsCheckpoint` (its own `elabApp`,
-    /// `elabPipeProj`, `elabForall` or `elabDepArrow`) before the rest of the term is elaborated.
-    fn has_inner_univ_checkpoint(&self) -> bool {
-        match self {
-            Self::App { f, args, .. } => {
-                f.has_univ_checkpoint() || args.iter().any(Self::has_univ_checkpoint)
-            }
-            Self::AppNamed {
-                f,
-                named_args,
-                args,
-                ..
-            } => {
-                f.has_univ_checkpoint()
-                    || named_args.iter().any(|(_, t)| t.has_univ_checkpoint())
-                    || args.iter().any(Self::has_univ_checkpoint)
-            }
-            Self::LVals { base, args, .. } => {
-                base.has_univ_checkpoint() || args.iter().any(Self::has_univ_checkpoint)
-            }
-            Self::Forall { binders, body, .. } => {
-                body.has_univ_checkpoint() || binders.iter().any(|b| b.ty().has_univ_checkpoint())
-            }
-            other => other.has_univ_checkpoint(),
-        }
-    }
-
+    /// Whether Lean runs `universeConstraintsCheckpoint` in the term (`elabApp`, `elabPipeProj`,
+    /// `elabForall`, `elabDepArrow` or `let`, its own or a subterm's).
     fn has_univ_checkpoint(&self) -> bool {
         match self {
-            Self::App { .. } | Self::AppNamed { .. } | Self::LVals { .. } | Self::Forall { .. } => {
-                true
+            Self::App { f, args, .. } => !args.is_empty() || f.has_univ_checkpoint(),
+            Self::LVals {
+                base,
+                args,
+                univ_checkpoint,
+                ..
+            } => {
+                *univ_checkpoint
+                    || base.has_univ_checkpoint()
+                    || args.iter().any(Self::has_univ_checkpoint)
             }
-            Self::Paren { inner, .. } => inner.has_univ_checkpoint(),
+            Self::AppNamed { .. } | Self::Forall { .. } | Self::Let { .. } => true,
+            Self::Paren { inner, .. } | Self::OpMacro { inner, .. } => inner.has_univ_checkpoint(),
             Self::TypeAscription { term, ty, .. } => {
                 term.has_univ_checkpoint() || ty.has_univ_checkpoint()
             }
@@ -789,15 +823,11 @@ impl LoweredTerm {
                 domain.has_univ_checkpoint() || body.has_univ_checkpoint()
             }
             Self::AnonymousCtor { args, .. } => args.iter().any(Self::has_univ_checkpoint),
-            Self::BinOp { f, lhs, rhs, .. } | Self::BinRel { f, lhs, rhs, .. } => {
-                f.has_univ_checkpoint() || lhs.has_univ_checkpoint() || rhs.has_univ_checkpoint()
+            Self::Op { f, args, .. } => {
+                f.has_univ_checkpoint() || args.iter().any(Self::has_univ_checkpoint)
             }
-            Self::UnOp { f, arg, .. } => f.has_univ_checkpoint() || arg.has_univ_checkpoint(),
             Self::Fun { binders, body, .. } => {
                 body.has_univ_checkpoint() || binders.iter().any(|b| b.ty().has_univ_checkpoint())
-            }
-            Self::Let { ty, val, body, .. } => {
-                ty.has_univ_checkpoint() || val.has_univ_checkpoint() || body.has_univ_checkpoint()
             }
             Self::StructInst {
                 fields,
@@ -826,25 +856,48 @@ impl LoweredTerm {
     }
 }
 
-/// Whether `kind` is an application's (`elabApp`, whose `universeConstraintsCheckpoint`
-/// processes the postponed universe constraints).
-pub(crate) fn is_app_kind(kind: &Name) -> bool {
-    kind == KIND_APP.get()
-}
-
 /// A surface term lowered for native elaboration ([`lower_term`]), with what committing its
 /// elaboration writes into `TermElabM` ([`Lowered::commit`]).
 pub(crate) struct Lowered {
     term: LoweredTerm,
     ctx: LowerCtx,
     saved_macro_scope: Nat,
-    aux_full_names: Vec<Name>,
+    scope: TermScope,
+}
+
+/// What a native elaboration reads of `TermElabM` besides the term's variables.
+#[derive(Clone)]
+pub(crate) struct TermScope {
+    /// The full names of the auxiliary declarations in scope, for the dot-notation lookups'
+    /// local recursive calls ([`lval::aux_decl_full_names`]).
+    pub(crate) aux_full_names: Vec<Name>,
+    /// Whether `pendingMVars` has any: `synthesizeSyntheticMVars` tries those too.
+    pub(crate) pending_mvars: bool,
+    /// The most frames of Meta's recursion a subterm is elaborated under, from the term's own
+    /// ([`LowerCtx::frames`]).
+    pub(crate) frames: u32,
 }
 
 impl Lowered {
     /// The free variables the term names, in slot order (decoded with the question).
     pub(crate) fn fvar_objs(&self) -> &[Expr] {
         &self.ctx.fvar_objs
+    }
+
+    /// Whether the term names a `let`-bound local variable.
+    fn names_let_fvar(&self, m: &mut TermM<'_>) -> TermResult<bool> {
+        for fv in &self.ctx.fvar_objs {
+            if let ExprView::Fvar { fvar_id } = fv.view() {
+                let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(
+                    m.inner_mut(),
+                    fvar_id.clone(),
+                )?;
+                if crate::data::vocab::local_context::is_let(&decl, true) {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
     }
 
     /// Whether the elaboration records `TermInfo`s.
@@ -857,10 +910,8 @@ impl Lowered {
         self.ctx.binders_opened
     }
 
-    /// The full names of the auxiliary declarations in scope, for the dot-notation lookups'
-    /// local recursive calls ([`lval::aux_decl_full_names`]).
-    pub(crate) fn aux_full_names(&self) -> Vec<Name> {
-        self.aux_full_names.clone()
+    pub(crate) fn scope(&self) -> TermScope {
+        self.scope.clone()
     }
 
     /// The term as the native elaborator's, its variables `fvars` (decoded `fvar_objs`).
@@ -882,8 +933,8 @@ impl Lowered {
     pub(crate) fn commit(
         self,
         m: &mut TermM<'_>,
-        encoded_infos: Vec<crate::meta::whnf_shadow::ArenaInfo>,
-        errs: Vec<crate::meta::whnf_shadow::ArenaErr>,
+        encoded_infos: Vec<ArenaInfo>,
+        errs: Vec<ArenaErr>,
         skipped_hole_scopes: u32,
         lctxs: &[lean_types::lean::local_context::LocalContext],
     ) -> TermResult<()> {
@@ -904,47 +955,115 @@ impl Lowered {
             let local_ctx = m.inner().ctx().lctx().clone();
             let scope_lctx = |scope: u32| lctxs.get(scope as usize).cloned();
             use lean_types::init::core::SumView;
-            use lean_types::lean::elab::info_tree::types::{InfoTree, InfoTreeApi as _};
+            use lean_types::lean::elab::info_tree::types::{
+                CompletionInfo, CompletionInfoApi as _, ElabInfo, ElabInfoApi as _, InfoTree,
+                InfoTreeApi as _, TermInfo, TermInfoApi as _,
+            };
             let n = encoded_infos.len();
             let mut children: Vec<Vec<InfoTree>> = (0..n).map(|_| Vec::new()).collect();
             let mut roots: Vec<InfoTree> = Vec::new();
             let attr =
                 crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE.get();
-            let completions = !crate::elab::info_tree::batch::elide_lsp_only_leaves();
+            let completion = |info| {
+                let info = Info::of_completion_info(info);
+                let leaf = ::lean_obj::retype(crate::data::data::persistent_array::empty());
+                InfoTree::node(info, leaf)
+            };
+            let lctx_of = |scope: u32| scope_lctx(scope).unwrap_or_else(|| local_ctx.clone());
+            let completion_id = |stx: &Syntax, scope: u32, expected: LOption<Expr>| {
+                let id = slean_init::core_data::init::prelude::syntax_get_id(stx);
+                completion(CompletionInfo::id(
+                    stx.clone(),
+                    id,
+                    false,
+                    lctx_of(scope),
+                    expected,
+                ))
+            };
             for i in (0..n).rev() {
                 let info = &encoded_infos[i];
                 let (info_idx, parent) = (info.slot, info.parent);
                 let mut my_children = std::mem::take(&mut children[i]);
-                if info.transparent || (!info.head && lctx.transparent_slots.contains(&info_idx)) {
-                    // Its children, in their order, in its place among its parent's.
-                    let siblings = if parent != u32::MAX && (parent as usize) < i {
-                        &mut children[parent as usize]
-                    } else {
-                        &mut roots
-                    };
-                    siblings.extend(my_children);
-                    continue;
+                // Built back to front.
+                let siblings = if parent != u32::MAX && (parent as usize) < i {
+                    &mut children[parent as usize]
+                } else {
+                    &mut roots
+                };
+                let slot_stx = lctx.info_stxs.get(info_idx as usize);
+                let expected = match &info.expected {
+                    Some(t) => LOption::some(t.clone()),
+                    None => LOption::none(),
+                };
+                let is_head = matches!(info.kind, InfoKind::Head | InfoKind::ExpansionHead);
+                match info.kind {
+                    InfoKind::Operator => {
+                        siblings.extend(slot_stx.map(|s| completion_id(s, info.scope, expected)));
+                        continue;
+                    }
+                    InfoKind::DotCompletion => {
+                        siblings.extend(slot_stx.map(|stx| {
+                            let value = TermInfo::mk(
+                                ElabInfo::mk(Name::anonymous(), stx.clone()),
+                                lctx_of(info.scope),
+                                expected.clone(),
+                                info.expr.clone(),
+                                false,
+                                false,
+                            );
+                            completion(CompletionInfo::dot(value, expected))
+                        }));
+                        continue;
+                    }
+                    InfoKind::DotIdCompletion => {
+                        siblings.extend(slot_stx.map(|stx| {
+                            completion(CompletionInfo::dot_id(
+                                stx.clone(),
+                                dot_ident_name(stx),
+                                lctx_of(info.scope),
+                                expected,
+                            ))
+                        }));
+                        continue;
+                    }
+                    _ if !is_head && lctx.transparent_slots.contains(&info_idx) => {
+                        // Its children, in their order, in its place among its parent's.
+                        siblings.extend(my_children);
+                        continue;
+                    }
+                    _ => {}
                 }
                 my_children.reverse();
                 // An anonymous constructor's expansion ([`anonymous_ctor_expansion`]): the node's
                 // syntax is what `elabAnonymousCtor` makes (`Ctor args`; `Ctor` for the head).
-                let expansion = if info.expansion {
-                    lctx.info_stxs
-                        .get(info_idx as usize)
-                        .and_then(|stx| anonymous_ctor_expansion(stx, &info.expr))
-                } else {
-                    None
-                };
-                let node_stx = match &expansion {
-                    Some((ident, _)) if info.head => Some(ident.clone()),
+                let expansion = slot_stx
+                    .filter(|_| matches!(info.kind, InfoKind::Expansion | InfoKind::ExpansionHead))
+                    .and_then(|stx| anonymous_ctor_expansion(stx, &info.expr));
+                let elab_stx = match &expansion {
+                    Some((ident, _)) if is_head => Some(ident.clone()),
                     Some((_, app)) => Some(app.clone()),
-                    None => lctx.info_stxs.get(info_idx as usize).cloned(),
+                    None => slot_stx.cloned(),
+                };
+                let head_ident = elab_stx
+                    .as_ref()
+                    .filter(|stx| is_head && matches!(stx.view(), SyntaxView::Ident { .. }));
+                // A head identifier's node (`elabAppFnId`'s `addTermInfo fIdent`) has
+                // `resolveName'`'s syntax: the identifier's first component
+                // (`Syntax.identComponents`), its macro scopes erased.
+                let node_stx = match head_ident {
+                    Some(stx) => {
+                        let n_fields = lctx.ident_fields.get(&info_idx).copied().unwrap_or(0);
+                        crate::data::vocab::syntax::ident_components(
+                            stx.clone(),
+                            &LOption::some(Nat::from_u64(n_fields)),
+                        )
+                        .iter()
+                        .next()
+                        .cloned()
+                    }
+                    None => elab_stx.clone(),
                 };
                 let tree_opt = if let Some(sub_stx) = node_stx.as_ref() {
-                    let et_opt = match &info.expected {
-                        Some(t) => LOption::some(t.clone()),
-                        None => LOption::none(),
-                    };
                     // Match `elabUsingElabFnsAux` -> `withTermInfoContext'` (`TermElabM.lean`):
                     // non-binder nodes record the syntax kind's registered term elaborator name
                     // (so `Info.docString?` finds e.g. `Lean.Elab.Term.elabDepArrow`'s docstring
@@ -953,27 +1072,29 @@ impl Lowered {
                     // An identifier's or a head's own node (`elabAppFnId`'s `addTermInfo`) has
                     // none either.
                     let macro_slot = lctx.macro_slots.get(&info_idx);
-                    let elaborator =
-                        if info.binder || info.head || lctx.op_slots.contains(&info_idx) {
-                            Name::anonymous()
-                        } else if let Some((decl, _, _)) = macro_slot {
-                            // A macro expansion's: `mkTermInfo decl`.
-                            decl.clone()
-                        } else {
-                            let kind = get_kind(sub_stx.clone());
-                            use lean_types::lean::keyed_decls_attribute::{
-                                AttributeEntryApi as _, OLeanEntryApi as _,
-                            };
-                            let entries = crate::env::keyed_decls_attribute::get_entries(
-                                attr,
-                                lctx.env.clone(),
-                                &kind,
-                            );
-                            match entries.iter().next() {
-                                Some(entry) => entry.to_o_lean_entry().decl_name().clone(),
-                                None => Name::anonymous(),
-                            }
+                    let elaborator = if is_head
+                        || info.kind == InfoKind::Binder
+                        || lctx.op_slots.contains(&info_idx)
+                    {
+                        Name::anonymous()
+                    } else if let Some((decl, _, _)) = macro_slot {
+                        // A macro expansion's: `mkTermInfo decl`.
+                        decl.clone()
+                    } else {
+                        let kind = get_kind(sub_stx.clone());
+                        use lean_types::lean::keyed_decls_attribute::{
+                            AttributeEntryApi as _, OLeanEntryApi as _,
                         };
+                        let entries = crate::env::keyed_decls_attribute::get_entries(
+                            attr,
+                            lctx.env.clone(),
+                            &kind,
+                        );
+                        match entries.iter().next() {
+                            Some(entry) => entry.to_o_lean_entry().decl_name().clone(),
+                            None => Name::anonymous(),
+                        }
+                    };
                     let lctx_opt = match scope_lctx(info.scope) {
                         Some(l) => LOption::some(l),
                         None => LOption::none(),
@@ -984,9 +1105,9 @@ impl Lowered {
                         elaborator,
                         sub_stx.clone(),
                         info.expr.clone(),
-                        et_opt,
+                        expected.clone(),
                         lctx_opt,
-                        info.binder,
+                        info.kind == InfoKind::Binder,
                         false,
                     )?;
                     let mut pa = crate::data::data::persistent_array::empty();
@@ -998,7 +1119,7 @@ impl Lowered {
                         // syntax after elaborated to.
                         let expansion = InfoTree::node(
                             Info::of_macro_expansion_info(MacroExpansionInfo::mk(
-                                scope_lctx(*scope).unwrap_or_else(|| local_ctx.clone()),
+                                lctx_of(*scope),
                                 sub_stx.clone(),
                                 after.clone(),
                             )),
@@ -1015,11 +1136,11 @@ impl Lowered {
                         SumView::Inr { val } => InfoTree::hole(val.clone()),
                         _ => unreachable!(),
                     };
-                    Some(match (&expansion, lctx.info_stxs.get(info_idx as usize)) {
+                    Some(match (&expansion, slot_stx) {
                         // `withMacroExpansion ⟨…⟩ (Ctor args)` around the application's node.
-                        (Some((_, app)), Some(before)) if !info.head => InfoTree::node(
+                        (Some((_, app)), Some(before)) if !is_head => InfoTree::node(
                             Info::of_macro_expansion_info(MacroExpansionInfo::mk(
-                                scope_lctx(info.scope).unwrap_or_else(|| local_ctx.clone()),
+                                lctx_of(info.scope),
                                 before.clone(),
                                 app.clone(),
                             )),
@@ -1033,41 +1154,12 @@ impl Lowered {
                 } else {
                     None
                 };
-                // `resolveName`'s `CompletionInfo.id` before an identifier's own node, where the
-                // info tree keeps LSP-only leaves.
-                let completion = (info.head && completions)
-                    .then_some(node_stx.as_ref())
-                    .flatten()
-                    .filter(|stx| matches!(stx.view(), SyntaxView::Ident { .. }))
-                    .map(|stx| {
-                        use lean_types::lean::elab::info_tree::types::{
-                            CompletionInfo, CompletionInfoApi as _,
-                        };
-                        let id = slean_init::core_data::init::prelude::syntax_get_id(stx);
-                        let expected = match &info.expected {
-                            Some(t) => LOption::some(t.clone()),
-                            None => LOption::none(),
-                        };
-                        InfoTree::node(
-                            Info::of_completion_info(CompletionInfo::id(
-                                stx.clone(),
-                                id,
-                                false,
-                                scope_lctx(info.scope).unwrap_or_else(|| local_ctx.clone()),
-                                expected,
-                            )),
-                            ::lean_obj::retype(crate::data::data::persistent_array::empty()),
-                        )
-                    });
+                // `resolveName`'s `CompletionInfo.id` (of the identifier as elaborated) before an
+                // identifier's own node.
+                let id = head_ident.map(|stx| completion_id(stx, info.scope, expected));
                 if let Some(tree) = tree_opt {
-                    let siblings = if parent != u32::MAX && (parent as usize) < i {
-                        &mut children[parent as usize]
-                    } else {
-                        &mut roots
-                    };
-                    // Built back to front: the completion leaf, pushed after, comes first.
                     siblings.push(tree);
-                    siblings.extend(completion);
+                    siblings.extend(id);
                 }
             }
             for root in roots.into_iter().rev() {
@@ -1078,12 +1170,32 @@ impl Lowered {
         // The metavariables' error contexts, in the order Lean registers them (one assigned since is
         // never reported: its encoding is no longer a metavariable).
         for err in errs {
-            use crate::meta::whnf_shadow::ArenaErr;
             let mvar = match &err {
                 ArenaErr::Hole { mvar, .. }
                 | ArenaErr::ImplicitArg { mvar, .. }
                 | ArenaErr::ArgName { mvar, .. }
                 | ArenaErr::PendingInst { mvar, .. } => mvar,
+                ArenaErr::TypeLevels {
+                    ty,
+                    slot,
+                    scope,
+                    binder,
+                    nondep,
+                } => {
+                    let r = lctx.info_stxs[*slot as usize].clone();
+                    let local_ctx = match lctxs.get(*scope as usize) {
+                        Some(l) => l.clone(),
+                        None => m.inner().ctx().lctx().clone(),
+                    };
+                    let (ty, nondep) = (ty.clone(), *nondep);
+                    match binder {
+                        Some(id) => {
+                            binders_elab::register_binder_type_infos(m, ty, id, r, local_ctx)?
+                        }
+                        None => binders_elab::register_let_type_infos(m, ty, r, nondep, local_ctx)?,
+                    }
+                    continue;
+                }
             };
             let ExprView::Mvar { mvar_id } = mvar.view() else {
                 continue;
@@ -1095,22 +1207,30 @@ impl Lowered {
                     tem::register_mvar_error_hole_info(m, mvar_id, stx)?;
                 }
                 ArenaErr::ImplicitArg { slot, app, .. } => {
-                    let stx = lctx.info_stxs[slot as usize].clone();
+                    // A numeral's names its own syntax (`elabNumLit`'s `stx`); an application's,
+                    // the current reference (`getRef`).
+                    let own = &lctx.info_stxs[slot as usize];
+                    let stx = if get_kind(own.clone()) == *KIND_NUM.get() {
+                        own.clone()
+                    } else {
+                        lctx.slot_refs[slot as usize].clone()
+                    };
                     tem::register_mvar_error_implicit_arg_info(m, mvar_id, stx, app)?;
                 }
                 ArenaErr::ArgName { name, .. } => tem::register_mvar_arg_name(m, mvar_id, name)?,
-                ArenaErr::PendingInst { slot, .. } => {
+                ArenaErr::PendingInst { slot, numeral, .. } => {
                     use lean_types::lean::elab::term::term_elab_m::{
                         SyntheticMVarKind, SyntheticMVarKindApi as _,
                     };
-                    let stx = lctx.info_stxs[slot as usize].clone();
-                    tem::register_synthetic_mvar(
-                        m,
-                        stx,
-                        mvar_id,
-                        SyntheticMVarKind::type_class(LOption::none()),
-                    )?;
+                    let stx = lctx.slot_refs[slot as usize].clone();
+                    let extra = numeral.map(|(val, ty)| {
+                        crate::elab::builtin_term::numeral_extra_msg(&Nat::from_u64(val), ty)
+                    });
+                    let kind = SyntheticMVarKind::type_class(LOption::from_option(extra));
+                    tem::register_synthetic_mvar(m, stx, mvar_id, kind)?;
                 }
+                // Registered above.
+                ArenaErr::TypeLevels { .. } => {}
             }
         }
 
@@ -1155,10 +1275,7 @@ pub(crate) fn lower_term(
     if skipped {
         return Ok(None);
     }
-    if m.ctx().in_pattern()
-        || crate::elab::info_tree::batch::in_full_info()
-        || !crate::meta::whnf_shadow::arena_elab_ready(m.inner())
-    {
+    if m.ctx().in_pattern() || !crate::meta::arena::arena_elab_ready(m.inner()) {
         return Ok(None);
     }
 
@@ -1170,25 +1287,34 @@ pub(crate) fn lower_term(
         use crate::elab::info_tree::main::InfoTreeM as _;
         m.get_info_state().enabled()
     };
-    let section_fvars_empty = m.ctx().section_f_vars().as_obj().unbox() == Some(1);
     let synthetic_mvars_empty = {
         use lean_types::lean::elab::term::term_elab_m::TermStateApi as _;
         m.with_state(|s| s.pending_m_vars().iter().next().is_none())
     };
     let mut lctx = LowerCtx {
         env,
+        ported: [None; ported::COUNT],
         info_enabled,
         check_deprecated: m.ctx().check_deprecated(),
         save_rec_app_syntax: m.ctx().save_rec_app_syntax(),
         heed_elab_as_elim: m.ctx().heed_elab_as_elim(),
-        section_fvars_empty,
         synthetic_mvars_empty,
         fvar_objs: Vec::new(),
         info_stxs: Vec::new(),
+        slot_refs: Vec::new(),
+        current_ref: m.inner().inner().ctx().r#ref().clone(),
         macro_slots: Default::default(),
         op_slots: Default::default(),
         transparent_slots: Default::default(),
+        ident_fields: Default::default(),
         node_count: 0,
+        frames: 1,
+        most_frames: 1,
+        frames_left: {
+            let (depth, max) = crate::meta::arena::rec_depth(&m.inner().inner().ctx());
+            max.saturating_sub(depth)
+                .saturating_sub(crate::meta::arena::FRAMES_BELOW)
+        },
         pending_scope_bumps: 0,
         hyg_events: 0,
         saw_skippable_hole: false,
@@ -1206,32 +1332,16 @@ pub(crate) fn lower_term(
         restore_macro_scope(m, saved_macro_scope);
         return Ok(None);
     }
-    // Avoid entering `Dec::collect` for small expressions referencing `let`-bound local variables
-    // (deep `do`-block let-chains would walk every transitively referenced `let` value).
-    if lctx.node_count < 12 && !lctx.fvar_objs.is_empty() {
-        let mut has_let_fvar = false;
-        for fv in &lctx.fvar_objs {
-            if let ExprView::Fvar { fvar_id } = fv.view() {
-                let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(
-                    m.inner_mut(),
-                    fvar_id.clone(),
-                )?;
-                if crate::data::vocab::local_context::is_let(&decl, true) {
-                    has_let_fvar = true;
-                    break;
-                }
-            }
-        }
-        if has_let_fvar {
-            restore_macro_scope(m, saved_macro_scope);
-            return Ok(None);
-        }
-    }
+    let frames = lctx.most_frames;
     Ok(Some(Lowered {
         term: lowered,
         ctx: lctx,
         saved_macro_scope,
-        aux_full_names: lval::aux_decl_full_names(m),
+        scope: TermScope {
+            aux_full_names: lval::aux_decl_full_names(m),
+            pending_mvars: !synthetic_mvars_empty,
+            frames,
+        },
     }))
 }
 
@@ -1250,6 +1360,13 @@ fn lower_syntax(
     if matches!(stx.view(), SyntaxView::Missing) {
         return Ok(None);
     }
+    let outer_frames = ctx.frames;
+    if bump_scope && !ctx.enter_elab_term() {
+        return Ok(None);
+    }
+    // `elabTerm`'s `withRef stx`, back on success (a decline drops the whole lowering).
+    let inner_ref = crate::core::rt::imports::replace_ref(stx, &ctx.current_ref);
+    let outer_ref = std::mem::replace(&mut ctx.current_ref, inner_ref);
 
     // Expand pure macros on child nodes (`bump_scope == true` corresponds to a recursive
     // `elab_term_aux` call; `false` is root / `App` head `ident` / nested `binop%` inside `toTree`).
@@ -1307,6 +1424,9 @@ fn lower_syntax(
                         return Ok(None);
                     }
                     cur_kind = get_kind(cur_stx.clone());
+                    if !ctx.enter_elab_term() {
+                        return Ok(None);
+                    }
                 }
                 Some(None) => {
                     // Macro returned `unsupportedSyntax`: `with_fresh_macro_scope_r` already
@@ -1322,7 +1442,7 @@ fn lower_syntax(
         ctx.pending_scope_bumps += 1;
     }
 
-    if !ctx.has_no_custom_term_elab(&cur_kind) {
+    if !ctx.runs_ported_elab(&cur_kind) {
         return Ok(None);
     }
     // `f.{u}` elaborated as a term of its own (the root, or a child `elabTerm` elaborates) has
@@ -1333,7 +1453,7 @@ fn lower_syntax(
     }
     // An operator tree `elabTerm` elaborates: the operator elaborator's node (`Op.elabBinOp`)
     // around the tree's own (`Op.toExprCore`).
-    let op_node = (elab_term_node && ctx.info_enabled && is_op_kind(&cur_kind))
+    let op_node = (elab_term_node && ctx.info_enabled && op_kind(&cur_kind).is_some())
         .then(|| ctx.info_slot(&cur_stx));
 
     let Some(mut term) = lower_syntax_expanded(m, ctx, cur_stx, cur_kind, depth)? else {
@@ -1351,6 +1471,8 @@ fn lower_syntax(
             info_idx: slot,
         };
     }
+    ctx.current_ref = outer_ref;
+    ctx.frames = outer_frames;
     Ok(Some(term))
 }
 
@@ -1373,10 +1495,9 @@ fn lower_op_operand(
     let mut macro_outer_slots: Vec<u32> = Vec::new();
     let mut is_leaf = false;
     for _ in 0..MAX_MACRO_STEPS {
-        if cur_kind == *KIND_BINOP.get()
-            || cur_kind == *KIND_BINREL.get()
-            || cur_kind == *KIND_UNOP.get()
-        {
+        // `Op.toTree.go`'s own cases: `binop%` and `unop%` (`binrel%` is none of them, so a
+        // relation inside a tree is a leaf, `elabTerm`'s macro scope and all).
+        if op_kind(&cur_kind).is_some_and(|k| k != OpKind::BinRel) {
             break;
         }
         // Match Lean's `Op.toTree.go` (`extra.rs:908`): unwrap `(e)` directly when it has no `·`,
@@ -1462,7 +1583,7 @@ fn lower_op_operand(
         // consume the exact same macro scopes as Lean.
         lower_syntax(m, ctx, &cur_stx, Some(&cur_kind), depth, true)?
     } else {
-        if !ctx.has_no_custom_term_elab(&cur_kind) {
+        if !ctx.runs_ported_elab(&cur_kind) {
             return Ok(None);
         }
         lower_syntax_expanded(m, ctx, cur_stx, cur_kind, depth)?
@@ -1470,7 +1591,7 @@ fn lower_op_operand(
         return Ok(None);
     };
     for slot in macro_outer_slots.into_iter().rev() {
-        term = LoweredTerm::Paren {
+        term = LoweredTerm::OpMacro {
             inner: Box::new(term),
             info_idx: slot,
         };
@@ -1535,9 +1656,17 @@ pub(super) fn private_needs_lean(env: &LeanEnvironment, n: &Name) -> bool {
                 .is_some())
 }
 
-/// `binop%`, `binrel%` or `unop%`.
-fn is_op_kind(kind: &Name) -> bool {
-    kind == KIND_BINOP.get() || kind == KIND_BINREL.get() || kind == KIND_UNOP.get()
+/// The operator notation of the syntax kind `kind`.
+fn op_kind(kind: &Name) -> Option<OpKind> {
+    let kinds = [
+        (KIND_BINOP.get(), OpKind::BinOp),
+        (KIND_UNOP.get(), OpKind::UnOp),
+        (KIND_BINREL.get(), OpKind::BinRel),
+    ];
+    kinds
+        .into_iter()
+        .find(|(k, _)| kind == *k)
+        .map(|(_, op)| op)
 }
 
 fn lower_syntax_expanded(
@@ -1548,18 +1677,6 @@ fn lower_syntax_expanded(
     depth: u32,
 ) -> TermResult<Option<LoweredTerm>> {
     ctx.node_count += 1;
-
-    if cur_kind == *KIND_PAREN.get() {
-        let inner_stx = arg_at(&cur_stx, 1);
-        let Some(inner) = lower_syntax(m, ctx, &inner_stx, None, depth + 1, true)? else {
-            return Ok(None);
-        };
-        let info_idx = ctx.info_slot(&cur_stx);
-        return Ok(Some(LoweredTerm::Paren {
-            inner: Box::new(inner),
-            info_idx,
-        }));
-    }
 
     if cur_kind == *KIND_EXPLICIT.get() {
         let inner = arg_at(&cur_stx, 1);
@@ -1575,6 +1692,13 @@ fn lower_syntax_expanded(
             return Ok(None);
         }
         let info_idx = ctx.info_slot(&cur_stx);
+        if bump {
+            // `elabTerm t expectedType? (implicitLambda := false)`: `t`'s own elaboration.
+            return Ok(Some(LoweredTerm::Paren {
+                inner: Box::new(f),
+                info_idx,
+            }));
+        }
         return Ok(Some(LoweredTerm::App {
             f: Box::new(f),
             args: Vec::new(),
@@ -1600,15 +1724,22 @@ fn lower_syntax_expanded(
         // Check if head is `@f` (`Lean.Parser.Term.explicit`). `elab_app` does not call
         // `elab_term_aux` on a bare `ident` head.
         let fn_kind = get_kind(fn_stx.clone());
+        // `elabAppFn` takes these apart instead of elaborating them, the application's arguments
+        // the last access's.
+        let is_access = lval::is_proj(&fn_kind) || lval::is_bare_pipe_proj(&fn_stx);
         let (explicit, f_lowered) = if fn_kind == *KIND_EXPLICIT.get()
-            && ctx.has_no_custom_term_elab(&fn_kind)
+            && ctx.runs_ported_elab(&fn_kind)
         {
             let inner = arg_at(&fn_stx, 1);
             let ik = get_kind(inner.clone());
-            let bump = ik != *KIND_IDENT.get()
+            if ik != *KIND_IDENT.get()
                 && ik != *KIND_EXPLICIT_UNIV.get()
-                && ik != *KIND_DOT_IDENT.get();
-            let Some(f) = lower_syntax(m, ctx, &inner, Some(&ik), depth + 1, bump)? else {
+                && ik != *KIND_DOT_IDENT.get()
+            {
+                // `elabAppFn`: an invalid occurrence of `@` (or `@e.f`).
+                return Ok(None);
+            }
+            let Some(f) = lower_syntax(m, ctx, &inner, Some(&ik), depth + 1, false)? else {
                 return Ok(None);
             };
             if matches!(f, LoweredTerm::LVals { .. }) {
@@ -1621,18 +1752,12 @@ fn lower_syntax_expanded(
             let bump = fn_kind != *KIND_IDENT.get()
                 && fn_kind != *KIND_EXPLICIT_UNIV.get()
                 && fn_kind != *KIND_DOT_IDENT.get()
-                && !lval::is_proj(&fn_kind)
-                && !lval::is_bare_pipe_proj(&fn_stx);
+                && !is_access;
             let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, bump)? else {
                 return Ok(None);
             };
             if declines_as_elim(m, ctx, &f)? {
                 return Ok(None);
-            }
-            if lval::is_bare_pipe_proj(&fn_stx) {
-                if let LoweredTerm::LVals { info_idx, .. } = &f {
-                    ctx.transparent_slots.insert(*info_idx);
-                }
             }
             (false, f)
         };
@@ -1699,16 +1824,18 @@ fn lower_syntax_expanded(
             base,
             lvals,
             args: head_args,
+            univ_checkpoint: head_checkpoint,
             info_idx: head_info,
         } = f_lowered
         {
-            // Dot notation: the arguments are the last access's (`elabAppLValsAux`); a head in
-            // parentheses is a term of its own, applied to them.
-            if !head_args.is_empty() || (fn_kind != *KIND_IDENT.get() && !lval::is_proj(&fn_kind)) {
+            // Dot notation: the arguments are the last access's (`elabAppLValsAux`). A head with
+            // arguments of its own, `e |>.f a`, is a term (`elabPipeProj`'s) applied to them.
+            if fn_kind != *KIND_IDENT.get() && !is_access {
                 return Ok(Some(LoweredTerm::App {
                     f: Box::new(LoweredTerm::LVals {
                         base,
                         lvals,
+                        univ_checkpoint: head_checkpoint,
                         args: head_args,
                         info_idx: head_info,
                     }),
@@ -1721,6 +1848,7 @@ fn lower_syntax_expanded(
                 base,
                 lvals,
                 args,
+                univ_checkpoint: true,
                 info_idx,
             }));
         }
@@ -1732,75 +1860,27 @@ fn lower_syntax_expanded(
         }));
     }
 
-    if cur_kind == *KIND_BINOP.get() {
+    if let Some(kind) = op_kind(&cur_kind) {
         if !ctx.synthetic_mvars_empty {
             return Ok(None);
         }
         let fn_stx = arg_at(&cur_stx, 1);
-        let lhs_stx = arg_at(&cur_stx, 2);
-        let rhs_stx = arg_at(&cur_stx, 3);
         let fn_kind = get_kind(fn_stx.clone());
         let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, false)? else {
             return Ok(None);
         };
-        let Some(lhs) = lower_op_operand(m, ctx, &lhs_stx, depth + 1)? else {
-            return Ok(None);
-        };
-        let Some(rhs) = lower_op_operand(m, ctx, &rhs_stx, depth + 1)? else {
-            return Ok(None);
-        };
-        let info_idx = ctx.op_slot(&cur_stx);
-        return Ok(Some(LoweredTerm::BinOp {
-            f: Box::new(f),
-            lhs: Box::new(lhs),
-            rhs: Box::new(rhs),
-            info_idx,
-        }));
-    }
-
-    if cur_kind == *KIND_BINREL.get() {
-        if !ctx.synthetic_mvars_empty {
-            return Ok(None);
+        let mut args = Vec::with_capacity(2);
+        for arg in get_args(&cur_stx).iter().skip(2) {
+            let Some(arg) = lower_op_operand(m, ctx, arg, depth + 1)? else {
+                return Ok(None);
+            };
+            args.push(arg);
         }
-        let fn_stx = arg_at(&cur_stx, 1);
-        let lhs_stx = arg_at(&cur_stx, 2);
-        let rhs_stx = arg_at(&cur_stx, 3);
-        let fn_kind = get_kind(fn_stx.clone());
-        let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, false)? else {
-            return Ok(None);
-        };
-        let Some(lhs) = lower_op_operand(m, ctx, &lhs_stx, depth + 1)? else {
-            return Ok(None);
-        };
-        let Some(rhs) = lower_op_operand(m, ctx, &rhs_stx, depth + 1)? else {
-            return Ok(None);
-        };
         let info_idx = ctx.op_slot(&cur_stx);
-        return Ok(Some(LoweredTerm::BinRel {
+        return Ok(Some(LoweredTerm::Op {
+            kind,
             f: Box::new(f),
-            lhs: Box::new(lhs),
-            rhs: Box::new(rhs),
-            info_idx,
-        }));
-    }
-
-    if cur_kind == *KIND_UNOP.get() {
-        if !ctx.synthetic_mvars_empty {
-            return Ok(None);
-        }
-        let fn_stx = arg_at(&cur_stx, 1);
-        let arg_stx = arg_at(&cur_stx, 2);
-        let fn_kind = get_kind(fn_stx.clone());
-        let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, false)? else {
-            return Ok(None);
-        };
-        let Some(arg) = lower_op_operand(m, ctx, &arg_stx, depth + 1)? else {
-            return Ok(None);
-        };
-        let info_idx = ctx.op_slot(&cur_stx);
-        return Ok(Some(LoweredTerm::UnOp {
-            f: Box::new(f),
-            arg: Box::new(arg),
+            args,
             info_idx,
         }));
     }
@@ -2035,27 +2115,7 @@ fn lower_syntax_expanded(
     }
 
     if cur_kind == *KIND_DOT_IDENT.get() {
-        // Keep `CompletionInfo::dot_id` emission for LSP / `.ilean` runs (`info_enabled == true`)
-        // on `app.rs`.
-        if ctx.info_enabled {
-            return Ok(None);
-        }
-        let id = arg_at(&cur_stx, 1);
-        if get_kind(id.clone()) != *KIND_IDENT.get() {
-            return Ok(None);
-        }
-        let field = slean_init::core_data::init::prelude::name_erase_macro_scopes(
-            &slean_init::core_data::init::prelude::syntax_get_id(&id),
-        );
-        if !crate::data::data::name::is_atomic(&field) {
-            return Ok(None);
-        }
-        let info_idx = ctx.info_slot(&cur_stx);
-        return Ok(Some(LoweredTerm::DotIdent {
-            field,
-            levels: None,
-            info_idx,
-        }));
+        return Ok(lower_dot_ident(ctx, &cur_stx, &cur_stx, None));
     }
 
     if cur_kind == *KIND_EXPLICIT_UNIV.get() {
@@ -2092,23 +2152,8 @@ fn lower_syntax_expanded(
             }
             return Ok(Some(f));
         }
-        let info_idx = ctx.info_slot(&cur_stx);
-        if head_kind == *KIND_DOT_IDENT.get() && !ctx.info_enabled {
-            let id = arg_at(&head, 1);
-            if get_kind(id.clone()) != *KIND_IDENT.get() {
-                return Ok(None);
-            }
-            let field = slean_init::core_data::init::prelude::name_erase_macro_scopes(
-                &slean_init::core_data::init::prelude::syntax_get_id(&id),
-            );
-            if !crate::data::data::name::is_atomic(&field) {
-                return Ok(None);
-            }
-            return Ok(Some(LoweredTerm::DotIdent {
-                field,
-                levels: Some(levels),
-                info_idx,
-            }));
+        if head_kind == *KIND_DOT_IDENT.get() {
+            return Ok(lower_dot_ident(ctx, &cur_stx, &head, Some(levels)));
         }
         return Ok(None);
     }
@@ -2255,68 +2300,50 @@ fn lower_ident(
     }
 
     // 2. Preresolved declarations from macro quotations (unambiguous single non-projected decl).
-    if !preresolved.is_nil() {
-        if !ctx.section_fvars_empty {
+    // `resolveName` keeps only their `decl` entries (`preresolved.filterMap`): a namespace entry
+    // (a quoted `Nat` or `List` names one too) is no candidate, and with no `decl` entry left the
+    // name resolves as any other (`realizeGlobalName`, step 3).
+    let mut decls = preresolved.iter().filter_map(|p| match p.view() {
+        PreresolvedView::Decl { n, fields } => Some((n.clone(), fields.is_nil())),
+        _ => None,
+    });
+    let (decl_name, n_fields) = if let Some((decl_name, no_fields)) = decls.next() {
+        // `resolveName`: a section variable of that name, captured by the quotation, shadows the
+        // declaration.
+        if tem::section_fvar(m, &decl_name).is_some() || !no_fields || decls.next().is_some() {
             return Ok(None);
         }
-        let mut single: Option<Name> = None;
-        for p in preresolved.iter() {
-            match p.view() {
-                PreresolvedView::Decl { n, fields } => {
-                    if !fields.is_nil() || single.is_some() {
-                        return Ok(None);
-                    }
-                    single = Some(n.clone());
-                }
-                _ => return Ok(None),
-            }
-        }
-        let Some(decl_name) = single else {
+        (decl_name, 0)
+    } else {
+        // 3. Global resolution via `resolve_global_name` (read-only; must yield exactly 1
+        // non-projected, non-deprecated existing constant).
+        let (opts, ns, open_decls) = {
+            let c = m.inner().inner().ctx().to_cold();
+            (
+                c.options().clone(),
+                c.curr_namespace().clone(),
+                c.open_decls().clone(),
+            )
+        };
+        let candidates = crate::env::resolve_name::resolve_global_name(
+            ctx.env.clone(),
+            &opts,
+            ns,
+            open_decls,
+            val.clone(),
+        );
+        let mut it = candidates.iter();
+        let Some(head) = it.next() else {
             return Ok(None);
         };
-        if private_needs_lean(&ctx.env, &decl_name)
-            || crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
-            || crate::env::environment::find(&ctx.env, &decl_name, false).is_none()
-        {
+        if it.next().is_some() {
             return Ok(None);
         }
-        let info_idx = ctx.info_slot(stx);
-        return Ok(Some(LoweredTerm::Const {
-            name: decl_name,
-            levels: None,
-            info_idx,
-        }));
-    }
-
-    // 3. Global resolution via `resolve_global_name` (read-only; must yield exactly 1 non-projected,
-    // non-deprecated existing constant).
-    let (opts, ns, open_decls) = {
-        let c = m.inner().inner().ctx().to_cold();
-        (
-            c.options().clone(),
-            c.curr_namespace().clone(),
-            c.open_decls().clone(),
-        )
+        (head.fst().clone(), head.snd().iter().count())
     };
-    let candidates = crate::env::resolve_name::resolve_global_name(
-        ctx.env.clone(),
-        &opts,
-        ns,
-        open_decls,
-        val.clone(),
-    );
-    let mut it = candidates.iter();
-    let Some(head) = it.next() else {
-        return Ok(None);
-    };
-    if it.next().is_some() {
-        return Ok(None);
-    }
-    let n_fields = head.snd().iter().count();
-    let decl_name = head.fst().clone();
     if private_needs_lean(&ctx.env, &decl_name)
         || crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
-        || crate::env::environment::find(&ctx.env, &decl_name, false).is_none()
+        || !crate::env::environment::contains_name(&ctx.env, &decl_name, false)
     {
         return Ok(None);
     }
@@ -2333,6 +2360,37 @@ fn lower_ident(
     }))
 }
 
+/// `elabAppFn`'s `elabDottedIdent` for `stx`, `.id` (`dot`) or `.id.{levels}`.
+fn lower_dot_ident(
+    ctx: &mut LowerCtx,
+    stx: &Syntax,
+    dot: &Syntax,
+    levels: Option<Vec<LoweredLevel>>,
+) -> Option<LoweredTerm> {
+    let id = arg_at(dot, 1);
+    if get_kind(id.clone()) != *KIND_IDENT.get() {
+        return None;
+    }
+    let field = dot_ident_name(&id);
+    // "The name must be atomic" is an error.
+    if !crate::data::data::name::is_atomic(&field) {
+        return None;
+    }
+    Some(LoweredTerm::DotIdent {
+        field,
+        levels,
+        info_idx: ctx.info_slot(stx),
+        id_idx: ctx.info_slot(&id),
+    })
+}
+
+/// `id.getId.eraseMacroScopes`, the `id` of `.id`.
+fn dot_ident_name(id: &Syntax) -> Name {
+    slean_init::core_data::init::prelude::name_erase_macro_scopes(
+        &slean_init::core_data::init::prelude::syntax_get_id(id),
+    )
+}
+
 /// Pure lowering of a universe level syntax tree (`src/Lean/Elab/Level.lean`). Returns `None` on
 /// any undeclared parameter (preserving `autoBoundImplicitLocal`), offset past `maxUniverseOffset`,
 /// or unrecognized syntax kind.
@@ -2341,9 +2399,9 @@ fn lower_level(m: &TermM<'_>, stx: &Syntax) -> Option<LoweredLevel> {
     use lean_types::lean::elab::term::term_elab_m::TermStateApi as _;
     let max_offset = {
         let opts = m.inner().inner().ctx().to_cold().options();
-        crate::elab::options::get_nat_option(opts, OPT_MAX_UNIVERSE_OFFSET.get(), 32)
+        crate::core::rt::options::get_nat(opts, OPT_MAX_UNIVERSE_OFFSET.get(), 32)
             .to_u64()
-            .unwrap_or(32)
+            .unwrap_or(u64::MAX)
     };
     let level_names = m.with_state(|s| s.level_names().clone());
     lower_level_go(stx, max_offset, &level_names)

@@ -6,9 +6,9 @@
 //! thread-local check), and its runs and its end one atomic load each while no task carries a
 //! context.
 
+use slean_base::sync::{Mutex, OnceLock};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, OnceLock};
 
 /// The hooks: `capture` returns the creating thread's context (0 for none), `enter` installs a
 /// captured context on the current thread while a task runs and `exit` removes it, `release`

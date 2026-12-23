@@ -529,7 +529,15 @@ impl Rc<'_, '_> {
                 self.use_var(var, &|_| true);
                 self.use_args(args);
             }
-            _ => {}
+            LetValueView::Lit { .. } | LetValueView::Erased => {}
+            _ => {
+                crate::compiler::unreachable_unit(
+                    "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.useLetValue",
+                    "Lean.Compiler.LCNF.ExplicitRC",
+                    382,
+                    20,
+                );
+            }
         }
     }
 
@@ -815,7 +823,19 @@ impl Rc<'_, '_> {
                 let all_args = args.clone().push(Arg::fvar(fvar_id.clone()));
                 self.add_inc_before_consume_all(&all_args, code_update_let(code, decl.clone(), k))
             }
-            _ => code_update_let(code, decl.clone(), k),
+            LetValueView::Lit { .. }
+            | LetValueView::Box { .. }
+            | LetValueView::Reset { .. }
+            | LetValueView::Erased => code_update_let(code, decl.clone(), k),
+            _ => {
+                crate::compiler::unreachable_unit(
+                    "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.LetDecl.explicitRc",
+                    "Lean.Compiler.LCNF.ExplicitRC",
+                    602,
+                    22,
+                );
+                default_impure_code()
+            }
         };
         self.use_let_value(decl.value());
         self.bind_var(decl.fvar_id());
@@ -936,9 +956,24 @@ impl Rc<'_, '_> {
                 self.set_ret_live_vars();
                 Ok(code.clone())
             }
-            _ => Ok(code.clone()),
+            _ => {
+                crate::compiler::unreachable_unit(
+                    "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.Code.explicitRc",
+                    "Lean.Compiler.LCNF.ExplicitRC",
+                    678,
+                    59,
+                );
+                Ok(default_impure_code())
+            }
         }
     }
+}
+
+/// `Code .impure`'s `default`.
+fn default_impure_code() -> Code {
+    crate::compiler::lcnf::basic_ports::entries::default_code(
+        lean_types::lean::compiler::lcnf::basic::Purity::Impure,
+    )
 }
 
 /// `Decl.explicitRc decl` (private).
@@ -973,16 +1008,6 @@ pub fn decl_explicit_rc(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
         _ => decl.value().clone(),
     };
     Ok(decl.with_value(value))
-}
-
-/// `runExplicitRc decls`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.runExplicitRc", boxed)]
-pub fn run_explicit_rc(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LArray<Decl>> {
-    let mut out = Vec::with_capacity(decls.len());
-    for d in decls.iter() {
-        out.push(decl_explicit_rc(m, d.clone())?);
-    }
-    Ok(LArray::from_vec(out))
 }
 
 lean_obj::import! {

@@ -21,10 +21,7 @@ fn go(e: &Expr) -> Poly {
         ExprView::Add { a, b } => cs::combine(go(a), go(b)),
         ExprView::Mul { a, b } => cs::poly_mul_nc(go(a), go(b)),
         ExprView::Pow { a, k } => {
-            // v4.36 added the `k = 0` case (before it, `x ^ 0` normalized to the monomial `x ^ 0`).
-            if false {
-                return Poly::num(Int::from_i64(1));
-            }
+            // `x ^ 0` is the monomial `x ^ 0` (v4.36.0 added a case for `k = 0`).
             match a.view() {
                 ExprView::Num { k: n } => Poly::num(n.nat_abs().pow(k).to_int()),
                 ExprView::Var { i } => {

@@ -1,0 +1,11 @@
+name = "externs"
+defaultTargets = ["Std"]
+
+# A module named as if it were Lean's.
+[[lean_lib]]
+name = "Std"
+roots = ["Std.Extra"]
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckExtern"]

@@ -167,7 +167,7 @@ pub fn set_in6_bytes(s: &mut SockAddrIn6, b: [u8; 16]) {
 pub fn ensure_winsock() {
     #[cfg(windows)]
     {
-        static INIT: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+        static INIT: slean_base::sync::OnceLock<()> = slean_base::sync::OnceLock::new();
         INIT.get_or_init(|| {
             // SAFETY: initializes WinSock 2.2 once for the process.
             unsafe {
@@ -249,6 +249,7 @@ pub unsafe fn close_sock(s: RawSock) {
     #[cfg(unix)]
     // SAFETY: closes the descriptor once.
     unsafe {
+        crate::open_files::forget(s);
         libc::close(s);
     }
     #[cfg(windows)]
@@ -409,6 +410,7 @@ pub unsafe fn setsockopt_raw(
             level,
             name,
             val as *const u8,
+            // fits: the size of a socket option's value
             len as c_int,
         ) != 0
         {

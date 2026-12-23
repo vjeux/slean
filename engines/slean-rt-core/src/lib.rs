@@ -28,6 +28,8 @@ pub mod alloc;
 #[cfg(feature = "runtime")]
 pub mod apply;
 #[cfg(feature = "runtime")]
+pub(crate) mod ended;
+#[cfg(feature = "runtime")]
 pub mod float;
 #[cfg(feature = "runtime")]
 pub mod frame;
@@ -56,11 +58,15 @@ pub mod nat;
 pub mod object;
 #[cfg(feature = "runtime")]
 pub mod observe;
+#[cfg(all(feature = "runtime", unix))]
+pub(crate) mod open_files;
 #[cfg(feature = "runtime")]
 pub(crate) mod os;
 #[cfg(feature = "runtime")]
-pub use os::{lookup_process_symbol, process_exited};
+pub use os::lookup_process_symbol;
 pub mod heap_sites;
+#[cfg(feature = "runtime")]
+pub mod own_pid;
 #[cfg(feature = "runtime")]
 pub mod process;
 #[cfg(feature = "runtime")]
@@ -68,21 +74,32 @@ pub(crate) mod rc_census;
 #[cfg(feature = "runtime")]
 pub mod refs;
 #[cfg(feature = "runtime")]
+pub mod runs;
+#[cfg(feature = "runtime")]
 pub mod session;
 #[cfg(feature = "runtime")]
 pub mod sharecommon;
+// the `lean` executable's (`startup`'s), and its tests
 #[cfg(feature = "runtime")]
+pub mod cell_reads;
+#[cfg(any(feature = "lean-lib", test))]
 pub(crate) mod shell_args;
 #[cfg(feature = "runtime")]
 pub mod stack_overflow;
 #[cfg(feature = "lean-lib")]
 pub mod startup;
 #[cfg(feature = "runtime")]
+pub mod states;
+#[cfg(feature = "runtime")]
+pub mod stop;
+#[cfg(feature = "runtime")]
 pub mod string;
 #[cfg(feature = "runtime")]
 pub mod task;
 #[cfg(feature = "runtime")]
 pub mod task_context;
+#[cfg(feature = "runtime")]
+pub mod task_reads;
 #[cfg(feature = "runtime")]
 pub mod time_task;
 #[cfg(feature = "runtime")]

@@ -1,0 +1,112 @@
+# Operations of tests/op-bench/ slower than stock Lean's by more than a tenth, with slean's time
+# over Lean's (cargo xtask op-bench --write; spec 004 FR84). None may get slower; the aim is none.
+compiled	array: binary search	1.30
+compiled	array: contains	1.36
+compiled	array: for x in a	1.41
+compiled	ascii: <	1.11
+compiled	ascii: ==	1.29
+compiled	ascii: endsWith	1.18
+compiled	ascii: find	1.11
+compiled	ascii: foldl	1.50
+compiled	ascii: get/next by position	1.12
+compiled	ascii: interpolation	1.11
+compiled	ascii: isPrefixOf	1.26
+compiled	ascii: push 72, append	1.59
+compiled	ascii: startsWith	1.26
+compiled	except chain	1.28
+compiled	hash map: 100 lookups	1.52
+compiled	hash map: fold	1.36
+compiled	intercalate	1.22
+compiled	list: eraseDups	1.29
+compiled	list: l[i]?	1.31
+compiled	list: mergeSort	1.22
+compiled	numbers: Int sums	1.33
+compiled	numbers: fib 15	1.22
+compiled	structure: ==, hash	1.13
+compiled	structure: repr	1.12
+compiled	terms: eval	1.28
+compiled	tree map: 100 inserts	1.11
+compiled	utf8: <	1.14
+compiled	utf8: ==	1.29
+compiled	utf8: endsWith	1.23
+compiled	utf8: foldl	1.51
+compiled	utf8: get/next by position	1.11
+compiled	utf8: interpolation	1.14
+compiled	utf8: push 72, append	1.60
+compiled	utf8: toList foldl	1.12
+imports Lean	array: binary search	1.43
+imports Lean	array: contains	23.34
+imports Lean	array: extract	1.33
+imports Lean	array: foldl	10.67
+imports Lean	array: push 100	1.18
+imports Lean	array: qsort	1.35
+imports Lean	array: toString	1.75
+imports Lean	array: zip	1.23
+imports Lean	ascii: <	1.17
+imports Lean	ascii: ==	1.39
+imports Lean	ascii: endsWith	1.22
+imports Lean	ascii: find	1.13
+imports Lean	ascii: get/next by position	1.15
+imports Lean	ascii: get/next by raw position	1.42
+imports Lean	ascii: interpolation	1.86
+imports Lean	ascii: isPrefixOf	1.27
+imports Lean	ascii: map toUpper	1.14
+imports Lean	ascii: prev/get by raw position	1.50
+imports Lean	ascii: push 72, append	1.81
+imports Lean	ascii: startsWith	1.30
+imports Lean	ascii: toList foldl	1.13
+imports Lean	closures: compose 10	1.23
+imports Lean	except chain	1.22
+imports Lean	exceptions in StateT	1.25
+imports Lean	hash map: 100 inserts	1.61
+imports Lean	hash map: 100 lookups	1.94
+imports Lean	hash map: modify, own	1.51
+imports Lean	hash map: strings, 100 inserts	1.49
+imports Lean	hash map: strings, lookup	1.89
+imports Lean	hash map: toList	1.41
+imports Lean	hash set: 100 inserts	1.78
+imports Lean	intercalate	1.27
+imports Lean	list: eraseDups	1.43
+imports Lean	list: flatMap	1.16
+imports Lean	list: groupBy	1.28
+imports Lean	list: l[i]?	1.35
+imports Lean	list: length	1.31
+imports Lean	list: map	1.23
+imports Lean	list: map, own cells	1.12
+imports Lean	list: mergeSort	1.45
+imports Lean	list: partition	1.18
+imports Lean	list: toString	1.79
+imports Lean	list: zip	1.15
+imports Lean	numbers: Float sums	1.57
+imports Lean	numbers: Int sums	1.55
+imports Lean	numbers: decide, min, max	1.23
+imports Lean	numbers: fib 15	1.26
+imports Lean	option chain	1.49
+imports Lean	string builder	1.83
+imports Lean	structure: ==, hash	1.60
+imports Lean	structure: compare	1.23
+imports Lean	structure: update	1.16
+imports Lean	terms: eval	1.53
+imports Lean	terms: simp	1.11
+imports Lean	toString Nat	1.70
+imports Lean	tree map: 100 inserts	1.27
+imports Lean	tree map: 100 lookups	1.40
+imports Lean	tree map: insert, erase	1.16
+imports Lean	tree map: min, max	1.28
+imports Lean	utf8: <	1.17
+imports Lean	utf8: ==	1.39
+imports Lean	utf8: endsWith	1.24
+imports Lean	utf8: find	1.13
+imports Lean	utf8: foldl	1.39
+imports Lean	utf8: get/next by position	1.29
+imports Lean	utf8: get/next by raw position	1.58
+imports Lean	utf8: interpolation	1.82
+imports Lean	utf8: isPrefixOf	1.36
+imports Lean	utf8: prev/get by raw position	1.25
+imports Lean	utf8: push 72, append	1.82
+imports Lean	utf8: replace	1.10
+imports Lean	utf8: split	1.12
+imports Lean	utf8: startsWith	1.39
+imports Lean	word counts	1.16
+run	list: eraseDups	1.75
+run	list: mergeSort	1.59

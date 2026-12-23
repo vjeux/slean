@@ -30,9 +30,14 @@ const DEPTH: usize = 16;
 /// lock.
 const SHARDS: usize = 64;
 const SHARD_SLOTS: usize = 1 << 15;
-/// Call stacks, by their hash: an open-addressing table per shard (by the hash).
+/// Call stacks, by their hash: an open-addressing table per shard (by the hash), 524,288 in all
+/// (17 MiB touched per 128,000 sites): FLT built in Lake's process filled 65,536 and dropped
+/// 1,602,687 samples, most of its later allocations (perf-snapshot, Dec 21).
 const SITE_SHARDS: usize = 16;
-const SITE_SLOTS: usize = 1 << 12;
+const SITE_SLOTS: usize = 1 << 15;
+/// The site of a sample whose call stack found no room in the sites table: counted, under one
+/// line, so that the total stays the live bytes sampled.
+const PAST_SITES: u32 = u32::MAX;
 /// A bitmap of the addresses that may be sampled (by a hash of the address): a free looks a block
 /// up only when its bit is set (bits are never cleared: a stale bit costs a lookup).
 const FILTER_BITS: usize = 1 << 24;
@@ -64,8 +69,11 @@ struct Tables {
 static TABLES: AtomicUsize = AtomicUsize::new(0);
 static ENTRY_LOCKS: [WordLock; SHARDS] = [const { WordLock::new(0) }; SHARDS];
 static SITE_LOCKS: [WordLock; SITE_SHARDS] = [const { WordLock::new(0) }; SITE_SHARDS];
-/// Samples dropped because a table was full (reported, so that a report says it is partial).
+/// Samples dropped because the live samples' table was full (reported, so that a report says it is
+/// partial).
 static DROPPED: AtomicU64 = AtomicU64::new(0);
+/// Samples counted under [`PAST_SITES`].
+static PAST: AtomicU64 = AtomicU64::new(0);
 
 fn tables() -> Option<&'static Tables> {
     let t = TABLES.load(Ordering::Acquire);
@@ -137,6 +145,7 @@ pub fn init() {
 fn stack() -> [usize; DEPTH] {
     let mut buf = [core::ptr::null_mut::<libc::c_void>(); DEPTH + 3];
     // SAFETY: `backtrace` writes at most `buf.len()` return addresses into `buf`.
+    // fits: an array of a few entries
     let n = unsafe { libc::backtrace(buf.as_mut_ptr(), buf.len() as libc::c_int) } as usize;
     // frame 0 is this function, 1 `sample`, 2 the allocator's hook
     let mut out = [0usize; DEPTH];
@@ -185,9 +194,11 @@ fn site_of(t: &Tables, frames: &[usize; DEPTH]) -> Option<u32> {
         if s.hash == 0 {
             s.hash = h;
             s.frames = *frames;
+            // fits: below the table's size, a constant
             return Some(idx as u32);
         }
         if s.hash == h && s.frames == *frames {
+            // fits: below the table's size, a constant
             return Some(idx as u32);
         }
     }
@@ -204,10 +215,10 @@ pub(crate) fn sample(p: *mut u8, weight: usize) {
         return;
     }
     let frames = stack();
-    let Some(site) = site_of(t, &frames) else {
-        DROPPED.fetch_add(1, Ordering::Relaxed);
-        return;
-    };
+    let site = site_of(t, &frames).unwrap_or_else(|| {
+        PAST.fetch_add(1, Ordering::Relaxed);
+        PAST_SITES
+    });
     let addr = p as usize;
     let shard = (mix(addr as u64) as usize >> 11) % SHARDS;
     let _g = ENTRY_LOCKS[shard].lock();
@@ -366,6 +377,14 @@ fn report_now(what: &str) {
     let mut by_name: std::collections::HashMap<String, (u64, u64)> =
         std::collections::HashMap::new();
     for (site, (w, n)) in by_site {
+        if site == PAST_SITES {
+            let e = by_name
+                .entry("(call stacks past the sites table)".to_string())
+                .or_insert((0, 0));
+            e.0 += w;
+            e.1 += n;
+            continue;
+        }
         // SAFETY: a site index `site_of` returned, inside the sites table; its frames were written
         // before its index was published (under its shard's lock, released).
         let frames = unsafe { (*t.sites.add(site as usize)).frames };
@@ -384,10 +403,11 @@ fn report_now(what: &str) {
     v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     let mib = |b: u64| b as f64 / (1 << 20) as f64;
     let mut out = format!(
-        "heap-sites [{what}]: {:.1} MiB live in Rust's allocations (sampled every {} KiB; {} samples dropped)\n",
+        "heap-sites [{what}]: {:.1} MiB live in Rust's allocations (sampled every {} KiB; {} samples dropped, {} past the sites table)\n",
         mib(total),
         SAMPLE_BYTES >> 10,
-        DROPPED.load(Ordering::Relaxed)
+        DROPPED.load(Ordering::Relaxed),
+        PAST.load(Ordering::Relaxed)
     );
     for (name, w, n) in v.into_iter().take(80) {
         out.push_str(&format!("  {:8.2} MiB {:>7} samples: {name}\n", mib(w), n));

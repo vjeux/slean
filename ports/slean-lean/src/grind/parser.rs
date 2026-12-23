@@ -181,7 +181,6 @@ pub fn command_grind_cnstr_not_value() -> Parser {
 ///   set_option trace.grind.ematch.instance true in
 ///   grind
 /// ```
-///
 #[lean_obj::builtin_parser(
     "command",
     decl = "Lean.Parser.Command.grindPattern",

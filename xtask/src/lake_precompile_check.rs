@@ -14,30 +14,53 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 pub const USAGE: &str = "  lake-precompile-check [--slean BIN] [--reference LAKE] [--lean-src DIR]
       Checks spec 015 FR21 (spec 031) on Lean's tests/lake/tests/precompileLink workspace
-      (`precompileModules` over a `builtin_initialize`, `precompileLibrary`,
-      `precompileImports`): slean's `lake build` of each importing target must succeed and report
+      (`precompileModules` over a `builtin_initialize`; this version's workspace has no
+      `precompileLibrary` target): slean's `lake build` of each importing target must succeed and report
       the messages Lean's precompiled build reports (its `#eval`s of the precompiled modules'
-      initialized references), and build no shared library where Lean's build makes them; and
-      once stock Lake (LAKE) built the workspace, slean's `lake build` must build nothing again. BIN is a slean toolchain's lake (default
+      initialized references), running its modules in its process as sessions (spec 044 FR8: none
+      declined for what it loads), and build no shared library where Lean's build makes them;
+      and once stock Lake (LAKE) built the workspace, slean's `lake build` must build the modules
+      that import precompiled code once more, with the same messages, and then nothing. The same
+      workspace built in turns by both, `precompileModules` turned on and off, must always hold
+      what stock Lake builds from nothing (FR76). The packages of tests/precompile must build: their
+      files say what the code of precompiled libraries computes, or why it is refused (FR77).
+      First, packages of its own: a module-system library precompiling a `@[builtin_term_parser]`
+      and a module whose quotations use its syntax, and a precompiled library importing a
+      dependency whose meta section registers a linter over `withSetOptionIn` (Batteries' under
+      Aesop), and one importing a dependency with C code, must build with both lakes; a precompiled library mixing `builtin_initialize` and
+      `initialize` must give both the same values: in an importer, in an executable, and loaded with
+      `lean --load-dynlib` and `--plugin`; and so must one that has Lean only through another, also
+      with no home or one that cannot be made (spec 007 FR11). BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake), LAKE Lean's (default $LEAN_SYSROOT/bin/lake), DIR Lean's
       source tree (default target/lean4).
 ";
 
-/// The targets built, each of which imports precompiled code: `Downstream` through a module of
-/// `Foo` (`precompileModules`) whose reference a `builtin_initialize` sets, `LibDownstream` through
-/// `Lib` (`precompileLibrary`), `LibImports` (`precompileImports`), and `Lib` itself, which Lake
-/// does not precompile for its own modules.
-const TARGETS: &[&str] = &["Downstream", "LibDownstream", "LibImports", "Lib"];
+/// The targets built, which import precompiled code: `Downstream` through a module of `Foo`
+/// (`precompileModules`) whose reference a `builtin_initialize` sets, `LakeTest` through `Foo`
+/// beside a Lake import, and `Foo` itself, which Lake does not precompile for its own modules.
+/// Lean 4.34.1's workspace has no `Lib`, `LibDownstream` or `LibImports`: `precompileLibrary` and
+/// the targets for it came with a later Lean, so naming them here asked both Lakes for targets
+/// neither can build and checked nothing.
+const TARGETS: &[&str] = &["Downstream", "LakeTest", "Foo"];
 
-struct Outcome {
-    code: i32,
-    out: String,
-    err: String,
+pub(crate) struct Outcome {
+    pub code: i32,
+    pub out: String,
+    pub err: String,
 }
 
-fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &Path)]) -> Result<Outcome, String> {
-    let o = Command::new(exe)
-        .args(args)
+pub(crate) fn run_in(
+    dir: &Path,
+    exe: &Path,
+    args: &[&str],
+    env: &[(&str, &Path)],
+) -> Result<Outcome, String> {
+    outcome(&mut command_in(dir, exe, args, env))
+}
+
+fn command_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &Path)]) -> Command {
+    let mut c = Command::new(exe);
+    c.args(args)
         .current_dir(dir)
         // No CDN (spec 035 FR16: on by default): these checks build everything themselves; and no
         // proof-term cache (spec 017 DEC-8), whose hits and misses would make builds compared here
@@ -47,9 +70,14 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &Path)]) -> Resul
         .env_remove("SLEAN_TUNE")
         .env_remove("SLEAN_OFF")
         .env_remove("SLEAN_LOG")
-        .envs(env.iter().copied())
+        .envs(env.iter().copied());
+    c
+}
+
+fn outcome(c: &mut Command) -> Result<Outcome, String> {
+    let o = c
         .output()
-        .map_err(|e| format!("{}: {e}", exe.display()))?;
+        .map_err(|e| format!("{}: {e}", c.get_program().to_string_lossy()))?;
     Ok(Outcome {
         code: o.status.code().unwrap_or(-1),
         out: String::from_utf8_lossy(&o.stdout).into_owned(),
@@ -58,7 +86,7 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &Path)]) -> Resul
 }
 
 /// A copy of the directory tree `from` at `to`, but its `.lake` and the test's scripts.
-fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
+pub(crate) fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
     std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
     for e in std::fs::read_dir(from).map_err(|e| format!("{}: {e}", from.display()))? {
         let e = e.map_err(|e| e.to_string())?;
@@ -112,47 +140,740 @@ fn shared_libraries(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// spec 015 FR47: a package whose precompiled module, under the module system, registers a builtin
+/// term parser (`⊢ t`), and whose other module's quotation uses that syntax (loogle's
+/// `Loogle.Parsers` and `Loogle.Find`). Lean's build loads the precompiled module as a plugin,
+/// whose initializer registers the parser before the importer is parsed; slean's must run that
+/// initializer too: from the module's private IR (no `unknown declaration` of its
+/// `_regBuiltin` declarations), whatever phases the importer imports it for, and in the importer's
+/// own process rather than a session of a server that never read what it loads.
+const MODULE_PARSER: &[(&str, &str)] = &[
+    (
+        "lakefile.lean",
+        "import Lake\nopen Lake DSL\n\npackage modparser\n\nlean_lib P where\n  precompileModules := true\n\n@[default_target]\nlean_lib Q\n",
+    ),
+    (
+        "P.lean",
+        "module\n\npublic import Lean.Parser.Term\n\n@[expose] public section\n\nnamespace P\nopen Lean.Parser\n\n@[builtin_term_parser]\ndef turnstile : Parser :=\n  leading_parser \"⊢ \" >> termParser\n\nend P\n",
+    ),
+    (
+        "Q.lean",
+        "module\n\npublic import Lean\npublic import P\n\nopen Lean\n\npublic def isTurnstile (stx : Syntax) : Bool :=\n  match stx with\n  | `(⊢ $_) => true\n  | _ => false\n",
+    ),
+];
+
+/// spec 015 FR52: a precompiled library (`root`) whose module imports a dependency's (`dep`, not
+/// precompiled) module-system module whose meta section registers a linter over
+/// `withSetOptionIn` (Batteries' `unnecessarySeqFocusLinter` under Aesop). Lean's build runs that
+/// initializer natively in every importer of the precompiled module; slean runs it in the
+/// interpreter, which needs the IR of `Lean.Linter.Basic`, the dependency's meta import, which no
+/// importer imports itself (`(interpreter) unknown declaration 'Lean.withSetOptionIn._boxed'`).
+const META_LINTER: &[(&str, &str)] = &[
+    (
+        "dep/lakefile.lean",
+        "import Lake\nopen Lake DSL\n\npackage dep\n\n@[default_target]\nlean_lib Dep\n",
+    ),
+    ("dep/Dep.lean", "import Dep.L\n"),
+    (
+        "dep/Dep/L.lean",
+        "module\n\npublic meta import Lean.Linter.Basic\npublic meta import Lean.Elab.Command\n\npublic meta section\n\nopen Lean Elab Command\n\ndef myLinter : Linter where run := withSetOptionIn fun _ => pure ()\n\ninitialize addLinter myLinter\n\nend\n",
+    ),
+    (
+        "root/lakefile.lean",
+        "import Lake\nopen Lake DSL\n\npackage root\n\nrequire dep from \"..\" / \"dep\"\n\n@[default_target]\nlean_lib Root where\n  precompileModules := true\n",
+    ),
+    ("root/Root.lean", "module\n\npublic import Root.B\n"),
+    (
+        "root/Root/A.lean",
+        "module\n\nimport Dep.L\n\npublic def a : Nat := 1\n",
+    ),
+    (
+        "root/Root/B.lean",
+        "module\n\npublic import Root.A\n\npublic def b : Nat := a + 1\n",
+    ),
+];
+
+/// spec 015 FR82: a precompiled library (`P`) whose modules mix `builtin_initialize` and
+/// `initialize`, one of them (`M`) a module file that does so in both phases, its importer (`U`)
+/// and a program with it (`main`). (`moreLinkArgs`: a shared library is made of it.) In `Late`, a program too, an attribute is applied after an
+/// `initialize` that asks whether it was, which only the module's C says; it is a precompiled library's
+/// module too (`Q`), with an importer (`V`).
+const INIT_ORDER: &[(&str, &str)] = &[
+    (
+        "lakefile.toml",
+        "name = \"o\"\ndefaultTargets = [\"U\", \"V\", \"main\", \"late\", \"P\"]\n\n[[lean_lib]]\nname = \"P\"\nroots = [\"P\", \"P2\", \"M\"]\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\ndefaultFacets = [\"shared\"]\n\n[[lean_lib]]\nname = \"Q\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"U\"\n\n[[lean_lib]]\nname = \"V\"\n\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n\n[[lean_exe]]\nname = \"late\"\nroot = \"Late\"\n",
+    ),
+    (
+        "P.lean",
+        "initialize r : IO.Ref Nat ← IO.mkRef 1\nbuiltin_initialize r.modify (· * 10)\ninitialize r.modify (· + 1)\nbuiltin_initialize twice : Nat ← return 2 * (← r.get)\nprivate builtin_initialize hidden : IO.Ref Nat ← IO.mkRef 1\ninitialize hidden.modify (· + 1)\nbuiltin_initialize hidden.modify (· * 10)\ndef shown : IO Nat := hidden.get\ndef data : List Nat := [1, 2]\n",
+    ),
+    (
+        "P2.lean",
+        "import P\ninitialize r.modify (· + 3)\nbuiltin_initialize r.modify (· * 2)\ninitialize last : Nat ← r.get\n",
+    ),
+    (
+        "M.lean",
+        "module\npublic initialize m : IO.Ref Nat ← IO.mkRef 1\nbuiltin_initialize m.modify (· * 10)\ninitialize m.modify (· + 1)\npublic meta initialize mm : IO.Ref Nat ← IO.mkRef 2\nmeta builtin_initialize mm.modify (· * 10)\nmeta initialize mm.modify (· + 1)\ndef one : IO Unit := m.modify (· + 1)\ndef two : IO Unit := m.modify (· * 10)\nattribute [init] two\nattribute [init] one\npublic initialize marked : Nat ← m.get\n",
+    ),
+    (
+        "U.lean",
+        "import P2\nimport M\n#eval return (← r.get, twice, ← shown, last, data)\n#eval return (← m.get, marked, ← mm.get)\n",
+    ),
+    (
+        "Main.lean",
+        "import P2\nimport M\ndef main : IO Unit := do IO.println s!\"{← r.get} {twice} {← shown} {last} {← m.get} {marked} {data}\"\n",
+    ),
+    (LATE.0, LATE.1),
+    ("Q.lean", LATE.1),
+    ("V.lean", "import Q\n#eval (before, after)\n"),
+];
+
+const LATE: (&str, &str) = (
+    "Late.lean",
+    "import Lean.Parser.Term\nopen Lean Parser\ndef late : Parser := leading_parser \"⊢⊢ \" >> termParser\ndef known : IO Bool := return (((← builtinTokenTable.get).find? \"⊢⊢\").isSome)\ninitialize before : Nat ← return (← known).toNat\nattribute [builtin_term_parser] late\ninitialize after : Nat ← return (← known).toNat\ndef main : IO Unit := IO.println s!\"{before} {after}\"\n",
+);
+
+/// The directories of [`initializers_in_memory`]'s package.
+const IN_MEMORY: &str = "initorder-memory";
+
+/// What the importers of [`INIT_ORDER`]'s libraries see where these are of Lean code alone, so that slean's
+/// `lake` makes no shared library of them (FR21); and a file of the module system, which imports one module.
+fn initializers_in_memory(
+    dir: &Path,
+    lake: &Path,
+    env: &[(&str, &Path)],
+) -> Result<Vec<String>, String> {
+    let mut files = INIT_ORDER.to_vec();
+    let lakefile = files[0].1.replace("moreLinkArgs = [\"-lm\"]\n", "");
+    let lakefile = lakefile.replace("defaultFacets = [\"shared\"]\n", "");
+    let lakefile = lakefile.replace(", \"main\", \"late\", \"P\"]", ", \"W\"]");
+    let lakefile = format!("{lakefile}\n[[lean_lib]]\nname = \"W\"\n");
+    files[0].1 = &lakefile;
+    files.push((
+        "W.lean",
+        "module\npublic meta import M\n#eval return (← m.get, marked)\n",
+    ));
+    build_package(dir, &files, ".", lake, env)?;
+    // (the messages, replayed)
+    let again = run_in(dir, lake, &["build", "U", "V", "W"], env)?;
+    Ok(messages(&again.out, dir))
+}
+
+/// What [`INIT_ORDER`]'s package, built by `lake` in `dir`, computes: in the importer, in its two
+/// programs, and in a `lean` that loads the library's shared library (`dynlib`) either way.
+fn initializers(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>, String> {
+    build_package(dir, INIT_ORDER, ".", lake, env)?;
+    let build = dir.join(".lake/build");
+    let mut seen = Vec::new();
+    // (the importers' messages, replayed)
+    let again = run_in(dir, lake, &["build", "U", "V"], env)?;
+    seen.extend(messages(&again.out, dir));
+    for exe in ["main", "late"] {
+        let o = run_in(dir, &build.join("bin").join(exe), &[], &[])?;
+        seen.push(format!(
+            "{exe}: exit {}, {}{}",
+            o.code,
+            o.out.trim(),
+            o.err.trim()
+        ));
+    }
+    let mut libs = Vec::new();
+    shared_libraries(&build, &mut libs);
+    // (the library's; stock Lake also makes one for each of its modules)
+    let whole = libs.iter().find(|l| {
+        l.file_name()
+            .is_some_and(|n| n.to_string_lossy().contains("libo_P."))
+    });
+    let whole = whole.ok_or("no shared library of `P`")?.to_string_lossy();
+    let path = build.join("lib/lean");
+    let mut env = env.to_vec();
+    env.push(("LEAN_PATH", &path));
+    for flag in ["--load-dynlib", "--plugin"] {
+        let lean = lake.with_file_name("lean");
+        let o = run_in(dir, &lean, &[&format!("{flag}={whole}"), "U.lean"], &env)?;
+        seen.push(format!(
+            "{flag}: exit {}, {}{}",
+            o.code,
+            o.out.trim(),
+            o.err.trim()
+        ));
+    }
+    Ok(seen)
+}
+
+/// spec 015 FR18: a precompiled library (`L`) that has Lean's modules only through another (`P`), and
+/// calls functions of Lean's that slean's program does not have (`moreLinkArgs`: a shared library is made
+/// of each).
+const THROUGH: &[(&str, &str)] = &[
+    (
+        "lakefile.toml",
+        "name = \"t\"\ndefaultTargets = [\"U\"]\n\n[[lean_lib]]\nname = \"P\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"L\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"U\"\n",
+    ),
+    (
+        "P.lean",
+        "import Lean\nopen Lean\nregister_option p.opt : Nat := { defValue := 7 }\n",
+    ),
+    (
+        "L.lean",
+        "import P\nopen Lean\n@[noinline] def L.see (o : Options) : Nat := p.opt.get o\ninitialize IO.eprintln \"L\"\n",
+    ),
+    ("U.lean", "import L\n#eval L.see {}\n"),
+];
+
+/// spec 015 FR18: a library's C that calls a function of Lean's by its symbol: the C has no module initializer, which
+/// would say where the function is from.
+const BY_SYMBOL: &[(&str, &str)] = &[
+    (
+        "lakefile.lean",
+        "import Lake\nopen Lake DSL System\npackage s\ntarget c.o pkg : FilePath := do\n  let src ← inputTextFile <| pkg.dir / \"c.c\"\n  buildO (pkg.buildDir / \"c.o\") src #[\"-I\", (← getLeanIncludeDir).toString] #[\"-fPIC\"] \"cc\"\nextern_lib libc pkg := do\n  buildStaticLib (pkg.staticLibDir / nameToStaticLib \"c\") #[← c.o.fetch]\nlean_lib P where precompileModules := true\n@[default_target] lean_lib U\n",
+    ),
+    (
+        "c.c",
+        "#include <lean/lean.h>\nextern uint8_t l_Std_Http_Internal_Char_isAlphaByte(uint8_t c);\nLEAN_EXPORT uint8_t is_letter(uint8_t c) { return l_Std_Http_Internal_Char_isAlphaByte(c); }\n",
+    ),
+    (
+        "P.lean",
+        "import Std.Http.Internal.Char\n@[extern \"is_letter\"] opaque isLetter (c : UInt8) : Bool\n",
+    ),
+    ("U.lean", "import P\n#eval (isLetter 0x41, isLetter 0x31)\n"),
+];
+
+/// What a module says that runs [`BY_SYMBOL`]'s C: built by `lake` in `dir`, and run by `lean` alone, which loads the
+/// libraries that Lake made.
+fn by_symbol(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>, String> {
+    build_package(dir, BY_SYMBOL, ".", lake, env)?;
+    let o = run_in(dir, lake, &["build"], env)?;
+    let mut seen = messages(&o.out, dir);
+    let build = dir.join(".lake/build");
+    let mut libs = Vec::new();
+    shared_libraries(&build, &mut libs);
+    let lib = |name: &str| -> Result<String, String> {
+        let is = |l: &&PathBuf| l.file_stem().is_some_and(|s| s.to_string_lossy() == name);
+        let l = libs.iter().find(is);
+        Ok(l.ok_or(format!("no {name} among {libs:?}"))?
+            .display()
+            .to_string())
+    };
+    let path = build.join("lib/lean");
+    let mut env = env.to_vec();
+    env.push(("LEAN_PATH", &path));
+    let (c, p) = (lib("libc")?, lib("libs_P")?);
+    let args = [
+        &format!("--load-dynlib={c}"),
+        &format!("--plugin={p}"),
+        "U.lean",
+    ];
+    let o = run_in(dir, &lake.with_file_name("lean"), &args, &env)?;
+    seen.push(format!(
+        "lean: exit {}, {}{}",
+        o.code,
+        o.out.trim(),
+        o.err.trim()
+    ));
+    Ok(seen)
+}
+
+/// spec 007 FR11: [`THROUGH`]'s package with a program that calls functions of Lean's which slean's library lacks,
+/// built and run by `lake` in `dir` where nothing can be kept for the user: with no home, or one that cannot be
+/// made (`HOME` below a file: a container's user, a build of Nix). What each build says and the program prints,
+/// and what slean left among the temporary files that others could change.
+#[cfg(unix)]
+fn without_a_home(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>, String> {
+    use std::os::unix::fs::PermissionsExt as _;
+    let mut files = THROUGH.to_vec();
+    let lakefile = files[0].1.replace("[\"U\"]", "[\"U\", \"w\"]");
+    let lakefile = format!("{lakefile}\n[[lean_exe]]\nname = \"w\"\nroot = \"Main\"\n");
+    files[0].1 = &lakefile;
+    files.push((
+        "Main.lean",
+        "import L\nopen Lean\ndef main : IO Unit := do\n  let m := (({} : NameMap Nat).insert `a 1).insert `b 2\n  IO.println s!\"{m.toList} {L.see {}}\"\n",
+    ));
+    let mut seen = Vec::new();
+    for homes in [None, Some("a-file/home")] {
+        let ws = dir.join(if homes.is_some() {
+            "cannot-be-made"
+        } else {
+            "none"
+        });
+        let temp = dir.join(format!(
+            "{}-tmp",
+            ws.file_name().unwrap_or_default().to_string_lossy()
+        ));
+        let at = |e: std::io::Error| format!("{}: {e}", ws.display());
+        for d in [&ws, &temp] {
+            std::fs::create_dir_all(d).map_err(at)?;
+        }
+        std::fs::write(dir.join("a-file"), "").map_err(at)?;
+        for (name, text) in &files {
+            std::fs::write(ws.join(name), text).map_err(at)?;
+        }
+        std::fs::write(ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE).map_err(at)?;
+        let run = |exe: &Path, args: &[&str]| -> Result<Outcome, String> {
+            let mut c = command_in(&ws, exe, args, env);
+            for k in ["HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"] {
+                c.env_remove(k);
+            }
+            c.env("TMPDIR", &temp);
+            if let Some(home) = homes {
+                c.env("HOME", dir.join(home));
+            }
+            outcome(&mut c)
+        };
+        let built = run(lake, &["build"])?;
+        seen.push(format!("home {homes:?}: exit {}", built.code));
+        seen.extend(messages(&built.out, &ws));
+        let ran = run(&ws.join(".lake/build/bin/w"), &[])?;
+        seen.push(format!(
+            "exit {}, {}{}",
+            ran.code,
+            ran.out.trim(),
+            ran.err.trim()
+        ));
+        for left in std::fs::read_dir(&temp).map_err(at)?.flatten() {
+            let mode = left.metadata().map_err(at)?.permissions().mode() & 0o777;
+            if mode != 0o700 {
+                seen.push(format!(
+                    "left with mode {mode:o}: {}",
+                    left.path().display()
+                ));
+            }
+        }
+    }
+    Ok(seen)
+}
+
+/// spec 015 FR83: constants that a library exports under names that this process has for functions of its
+/// own, read by the interpreter and by compiled code, and what they are.
+const EXPORTED: &[(&str, &str)] = &[
+    (
+        "lakefile.toml",
+        "name = \"e\"\ndefaultTargets = [\"U\"]\n\n[[lean_lib]]\nname = \"E\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"U\"\n",
+    ),
+    (
+        "E.lean",
+        "@[export lean_io_get_tid] def E.n : UInt32 := 5\n@[export lean_io_get_random_bytes] def E.l : List Nat := [1, 2, 3]\n",
+    ),
+    (
+        "U.lean",
+        "import E\ndef sum (k : Nat) : Nat := Id.run do\n  let mut s := 0\n  for _ in [0:k] do s := s + E.n.toNat + E.l.length\n  return s\n#eval (E.n, E.l, sum 100000)\n",
+    ),
+];
+const EXPORTED_ARE: &str = "info: U.lean:6:0: (5, [1, 2, 3], 800000)";
+
+/// spec 003 FR25: a library (`dep.c`) with the native code of a declaration of the file, that comes into the process
+/// because the one named by `--load-dynlib` (`top.c`) needs it; and a function of the C library, which none has.
+const NEEDED: &[(&str, &str)] = &[
+    (
+        "dep.c",
+        "void *l_f(void *x) { return (void *)(((unsigned long)42 << 1) | 1); }\nvoid *in_dep(void *x) { return l_f(x); }\n",
+    ),
+    ("top.c", "int nobody_calls_this(void) { return 1; }\n"),
+    (
+        "U.lean",
+        "@[extern \"in_dep\"] def f (n : Nat) : Nat := n + 1\n@[extern \"getenv\"] opaque g (n : Nat) : Nat\n#eval f 1\n#eval g 1\n",
+    ),
+];
+
+/// What `lean` says of [`NEEDED`]'s file in the directory `dir`.
+fn needed(dir: &Path, lean: &Path) -> Result<String, String> {
+    let _ = std::fs::remove_dir_all(dir);
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for (file, text) in NEEDED {
+        std::fs::write(dir.join(file), text).map_err(|e| format!("{file}: {e}"))?;
+    }
+    let needs = ["-Wl,--no-as-needed", "-L.", "-ldep", "-Wl,-rpath,$ORIGIN"];
+    for (lib, more) in [("dep", &needs[..0]), ("top", &needs[..])] {
+        let (out, c) = (format!("lib{lib}.so"), format!("{lib}.c"));
+        let args = [&["-shared", "-fPIC", "-o", &out, &c], more].concat();
+        let o = run_in(dir, Path::new("cc"), &args, &[])?;
+        if o.code != 0 {
+            return Err(format!("cc {c}: {}", o.err));
+        }
+    }
+    let o = run_in(dir, lean, &["--load-dynlib=./libtop.so", "U.lean"], &[])?;
+    Ok(format!("exit {}:\n{}{}", o.code, o.out, o.err))
+}
+
+/// spec 015 FR87: a library with two roots, whose initializers an import runs only with `meta`, and modules
+/// that import it without: what they read of its constants, and what they may not use.
+const WITHOUT_META: &[(&str, &str)] = &[
+    (
+        "lakefile.toml",
+        "name = \"m\"\n\n[[lean_lib]]\nname = \"D\"\nroots = [\"D.One\", \"D.Two\"]\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"N\"\nroots = [\"Std.Mine\", \"Lean.Mine\"]\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"Use\"\nglobs = [\"Use.+\"]\n",
+    ),
+    // (modules of the package, named as Lean's own are)
+    (
+        "Std/Mine.lean",
+        "module\npublic section\ninitialize ofStd : UInt64 ← return 48\n",
+    ),
+    (
+        "Lean/Mine.lean",
+        "module\npublic section\ninitialize ofLean : UInt64 ← return 49\n",
+    ),
+    (
+        "D/One.lean",
+        "module\npublic import Lean\npublic meta import Lean\npublic section\nopen Lean Parser\ninitialize registerBuiltinAttribute { name := `d_mark, descr := \"d\", add := fun _ _ _ => pure () }\ninitialize d_ext : SimplePersistentEnvExtension Nat (Array Nat) ← registerSimplePersistentEnvExtension { addEntryFn := Array.push, addImportedFn := fun _ => #[] }\n@[builtin_term_parser] def d_parser : Parser := leading_parser \"d⊢ \" >> termParser\ninitialize count : IO.Ref UInt64 ← IO.mkRef 47\ninitialize count.modify (· + 1)\ninitialize number : UInt64 ← count.get\ndef list : List Nat := (List.range 3).map (· + 1)\n",
+    ),
+    (
+        "D/Two.lean",
+        "module\npublic import D.One\npublic def two : Nat := list.length\n",
+    ),
+    (
+        "Use/Constants.lean",
+        "module\npublic import D.One\npublic import D.Two\ndef read (_ : Unit) := (number, list)\n#eval read ()\ntheorem read_eq : read () = (48, [1, 2, 3]) := by native_decide\n",
+    ),
+    (
+        "Use/Both.lean",
+        "module\npublic import D.One\npublic meta import D.Two\ndef read (_ : Unit) := (number, list)\n#eval read ()\n",
+    ),
+    (
+        "Use/Named.lean",
+        "module\npublic import Std.Mine\npublic import Lean.Mine\ndef read (_ : Unit) := (ofStd, ofLean)\n#eval read ()\n",
+    ),
+    (
+        "Use/Attribute.lean",
+        "module\npublic import D.One\n@[d_mark] def x := 1\n",
+    ),
+    (
+        "Use/Parser.lean",
+        "module\npublic import D.One\npublic meta import Lean\nopen Lean in\nmeta def q (s : Syntax) : Bool := match s with | `(d⊢ $_) => true | _ => false\n",
+    ),
+    (
+        "Use/Extension.lean",
+        "module\npublic import D.One\npublic meta import Lean\nopen Lean in\nmeta def e : CoreM Nat := return (d_ext.getState (← getEnv)).size\n",
+    ),
+];
+
+/// What `lake` in `dir` says of [`WITHOUT_META`]'s modules `uses`: whether each is built, and its messages.
+fn without_meta(
+    dir: &Path,
+    lake: &Path,
+    env: &[(&str, &Path)],
+    uses: &[&str],
+) -> Result<Vec<String>, String> {
+    let write = |(name, text): &(&str, &str)| {
+        let p = dir.join(name);
+        std::fs::create_dir_all(p.parent().unwrap_or(dir))?;
+        std::fs::write(&p, text)
+    };
+    (WITHOUT_META.iter())
+        .try_for_each(write)
+        .map_err(|e| format!("{}: {e}", dir.display()))?;
+    let cache = dir.join(".cache");
+    let mut env = env.to_vec();
+    env.push(("XDG_CACHE_HOME", &cache));
+    let mut said = Vec::new();
+    for u in uses {
+        let o = run_in(dir, lake, &["build", &format!("Use.{u}")], &env)?;
+        said.push(format!("{u}: exit {}", o.code));
+        said.extend(messages(&o.out, dir));
+    }
+    Ok(said)
+}
+
+/// The messages of `U` in [`THROUGH`]'s package, built by `lake` in `dir`.
+fn through(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>, String> {
+    build_package(dir, THROUGH, ".", lake, env)?;
+    let again = run_in(dir, lake, &["build"], env)?;
+    Ok(messages(&again.out, dir))
+}
+
+/// spec 015 FR18: two libraries with a link argument, each with functions of `Std.Time` that slean's program
+/// lacks and compiles for it, from code that both need.
+const TWO_PLUGINS: &[(&str, &str)] = &[
+    (
+        "lakefile.toml",
+        "name = \"two\"\ndefaultTargets = [\"Both\"]\n\n[[lean_lib]]\nname = \"First\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"Second\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"Both\"\n\n[[lean_lib]]\nname = \"One\"\n",
+    ),
+    ("lean-toolchain", crate::util::TOOLCHAIN_FILE),
+    (
+        "First.lean",
+        "import Std.Time\nopen Std.Time\ndef first (s : String) : String :=\n  match DateTime.fromISO8601String s with\n  | .ok d => d.toHTTPDateString\n  | .error e => e\n",
+    ),
+    (
+        "Second.lean",
+        "import Std.Time\nopen Std.Time\ndef second (s : String) : String :=\n  match DateTime.fromRFC822String s with\n  | .ok d => d.toRFC850String\n  | .error e => e\n",
+    ),
+    (
+        "Both.lean",
+        "import First\nimport Second\n#eval first \"2024-01-02T03:04:05Z\"\n#eval second \"Tue, 02 Jan 2024 03:04:05 +0000\"\n",
+    ),
+    (
+        "One.lean",
+        "import Second\n#eval second \"Tue, 02 Jan 2024 03:04:05 +0000\"\n",
+    ),
+];
+
+/// The messages of [`TWO_PLUGINS`]'s modules: that of a file that loads both libraries, then that of one that loads
+/// the second alone, in a process of its own.
+fn two_plugins(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>, String> {
+    build_package(dir, TWO_PLUGINS, ".", lake, env)?;
+    let cache = dir.join(".cache");
+    let mut env = env.to_vec();
+    env.push(("XDG_CACHE_HOME", &cache));
+    let said = run_in(dir, lake, &["build", "Both", "One"], &env)?;
+    Ok(messages(&said.out, dir))
+}
+
+/// spec 015 FR21: a precompiled library of pure Lean that imports a dependency's library with C code, which
+/// is not precompiled itself. Lean's build links the dependency's shared library into the precompiled
+/// one, so that its C functions run for whoever imports that.
+const C_BELOW: &[(&str, &str)] = &[
+    (
+        "dep/lakefile.lean",
+        "import Lake\nopen Lake DSL System\n\npackage dep\n\n@[default_target]\nlean_lib Dep\n\ntarget dep.o pkg : FilePath := do\n  let src ← inputTextFile <| pkg.dir / \"dep.c\"\n  buildO (pkg.buildDir / \"dep.o\") src #[] #[\"-fPIC\"] \"cc\"\n\nextern_lib libdepc pkg := do\n  buildStaticLib (pkg.staticLibDir / nameToStaticLib \"depc\") #[← dep.o.fetch]\n",
+    ),
+    (
+        "dep/dep.c",
+        "#include <stdint.h>\nuint32_t dep_add(uint32_t a, uint32_t b) { return a + b + 1000; }\n",
+    ),
+    (
+        "dep/Dep.lean",
+        "@[extern \"dep_add\"] opaque Dep.add (a b : UInt32) : UInt32\n",
+    ),
+    (
+        "root/lakefile.lean",
+        "import Lake\nopen Lake DSL\n\npackage root\n\nrequire dep from \"..\" / \"dep\"\n\nlean_lib Root where\n  precompileModules := true\n\n@[default_target]\nlean_lib Use\n",
+    ),
+    (
+        "root/Root.lean",
+        "import Dep\n\ndef Root.next (n : UInt32) : UInt32 := Dep.add n 1\n",
+    ),
+    (
+        "root/Use.lean",
+        "import Root\n\nexample : Root.next 2 = 1003 := by native_decide\n",
+    ),
+];
+
+/// The packages both lakes build: what each is, its files and the directory built.
+const PACKAGES: &[(&str, &[(&str, &str)], &str)] = &[
+    ("module builtin parser", MODULE_PARSER, "."),
+    ("dependency meta linter", META_LINTER, "root"),
+    ("C code in an import", C_BELOW, "root"),
+];
+
+/// `files` written under `dir` and the package at `dir/build` built by `lake` (`env` its
+/// environment), with caches of its own: its output when the build fails.
+fn build_package(
+    dir: &Path,
+    files: &[(&str, &str)],
+    build: &str,
+    lake: &Path,
+    env: &[(&str, &Path)],
+) -> Result<(), String> {
+    for (name, text) in files {
+        let p = dir.join(name);
+        if let Some(parent) = p.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        std::fs::write(&p, text).map_err(|e| format!("{name}: {e}"))?;
+        if name.ends_with("lakefile.lean") {
+            let toolchain = p.with_file_name("lean-toolchain");
+            std::fs::write(&toolchain, crate::util::TOOLCHAIN_FILE).map_err(|e| e.to_string())?;
+        }
+    }
+    let cache = dir.join(".cache");
+    let mut env = env.to_vec();
+    env.push(("XDG_CACHE_HOME", &cache));
+    let o = run_in(&dir.join(build), lake, &["build"], &env)?;
+    if o.code == 0 {
+        Ok(())
+    } else {
+        Err(format!("exit {}:\n{}{}", o.code, o.out, o.err))
+    }
+}
+
 pub fn run(args: &Args) -> Result<(), String> {
     let lake = args
         .value("slean")
         .map(PathBuf::from)
         .unwrap_or_else(|| repo_root().join("target/slean-toolchain/bin/lake"));
     let lake = std::path::absolute(&lake).map_err(|e| format!("{}: {e}", lake.display()))?;
-    // slean's `lean` must build the modules: it runs their initializers (`SLEAN_INTERNAL_NATIVE_IMPORTS`).
+    // slean's `lean` must build the modules: it runs their initializers.
     let sysroot = lake
         .parent()
         .and_then(Path::parent)
         .ok_or("--slean: a toolchain's bin/lake")?
         .to_path_buf();
-    let reference = match args.value("reference") {
-        Some(r) => PathBuf::from(r),
-        None => PathBuf::from(
-            std::env::var_os("LEAN_SYSROOT").ok_or("set LEAN_SYSROOT or pass --reference")?,
-        )
-        .join("bin/lake"),
+    let reference = crate::util::stock_program(args.value("reference"), "lake")?;
+    // spec 015 FR47, FR52, FR21: packages of its own, with each lake.
+    let scratch = repo_root().join("target/lake-precompile-check");
+    let _ = std::fs::remove_dir_all(&scratch);
+    let mut failures = Vec::new();
+    for (name, files, build) in PACKAGES {
+        let dir = |side: &str| scratch.join(format!("{}-{side}", name.replace(' ', "-")));
+        let env = [("LEAN_SYSROOT", sysroot.as_path())];
+        let mine = build_package(&dir("slean"), files, build, &lake, &env);
+        let lean = build_package(&dir("lean"), files, build, &reference, &[]);
+        println!(
+            " 0. {name:<22} {}",
+            match (&mine, &lean) {
+                (Ok(()), Ok(())) => "built, as Lean's",
+                (Err(_), Ok(())) => "FAILED (Lean's built)",
+                (_, Err(_)) => "Lean's build FAILED",
+            }
+        );
+        for (whose, result) in [("slean", mine), ("Lean", lean)] {
+            if let Err(e) = result {
+                failures.push(format!("{name}, {whose}'s lake: {e}"));
+            }
+        }
+    }
+    // spec 015 FR76: `precompileModules` turned on and off, and edits, by turns with stock's lake.
+    let turns = crate::lake_precompile_turns::check(&lake, &reference, &scratch.join("turns"));
+    let wrong = if turns.is_empty() {
+        "built again, as Lean's"
+    } else {
+        "WRONG"
     };
+    println!(" 0. precompiling on, off   {wrong}");
+    failures.extend(turns);
+    // spec 015 FR82, FR18: the order of `builtin_initialize` and `initialize`, and a library that has
+    // Lean through another, also for a user without a home (spec 007 FR11), with each lake.
+    let slean_env = [("LEAN_SYSROOT", sysroot.as_path())];
+    type Values = fn(&Path, &Path, &[(&str, &Path)]) -> Result<Vec<String>, String>;
+    let packages: &[(&str, &str, Values)] = &[
+        ("initializers' order", "initorder", initializers),
+        ("the same, in memory", IN_MEMORY, initializers_in_memory),
+        ("Lean through another", "through", through),
+        ("one of two plugins", "plugins", two_plugins),
+        ("Lean by its symbols", "by-symbol", by_symbol),
+        #[cfg(unix)]
+        ("without a home", "homeless", without_a_home),
+    ];
+    for &(what, dir, values) in packages {
+        // (its modules call `DateTime.toHTTPDateString`, which Lean 4.36 brought: stock Lean refuses them before)
+        if dir == "plugins" && slean_base::lean_release::MINOR < 36 {
+            println!(
+                " 0. {what:<22} not on Lean {}",
+                slean_base::lean_release::VERSION
+            );
+            continue;
+        }
+        let mine = values(&scratch.join(format!("{dir}-slean")), &lake, &slean_env);
+        let lean = values(&scratch.join(format!("{dir}-lean")), &reference, &[]);
+        let same = mine.is_ok() && mine == lean;
+        println!(
+            " 0. {what:<22} {}",
+            match &lean {
+                Ok(seen) if same => format!("as Lean's ({})", seen.join("; ")),
+                _ => "DIFFERENT".to_string(),
+            }
+        );
+        if !same {
+            failures.push(format!("{what}:\n{mine:?}\nLean's:\n{lean:?}"));
+        }
+        // (and from the files of stock Lake's build, which has each module's C beside them)
+        if dir == IN_MEMORY {
+            let built = scratch.join(format!("{dir}-lean"));
+            let mine = run_in(&built, &lake, &["build", "U", "V", "W"], &slean_env)?;
+            let mine = messages(&mine.out, &built);
+            let same = lean.is_ok_and(|lean| lean == mine);
+            let shown = if same { "as Lean's" } else { "DIFFERENT" };
+            println!(" 0. after Lake's own build {shown}");
+            if !same {
+                failures.push(format!("{what}, after stock Lake's build:\n{mine:?}"));
+            }
+        }
+    }
+    // spec 015 FR77: the packages whose files say what they must find.
+    failures.extend(crate::lake_precompile_packages::check(
+        &repo_root().join("tests/precompile"),
+        &lake,
+        &sysroot,
+        &scratch.join("packages"),
+    ));
+    // spec 015 FR83: a library's constants with the names of other functions.
+    let dir = scratch.join("exported");
+    let mine = build_package(&dir, EXPORTED, ".", &lake, &slean_env)
+        .and_then(|()| run_in(&dir, &lake, &["build"], &slean_env))
+        .map(|o| messages(&o.out, &dir));
+    let same = mine.as_ref().is_ok_and(|m| m[..] == [EXPORTED_ARE]);
+    let shown = if same { "their own values" } else { "WRONG" };
+    println!(" 0. exported constants     {shown}");
+    if !same {
+        failures.push(format!("exported constants: {mine:?}, not {EXPORTED_ARE}"));
+    }
+    // spec 003 FR25: a declaration's native code in a library that the one named needs.
+    if cfg!(target_os = "linux") {
+        let of = |dir: &str, lake: &Path| needed(&scratch.join(dir), &lake.with_file_name("lean"));
+        let (mine, lean) = (of("needed-slean", &lake), of("needed-lean", &reference));
+        let same = mine.is_ok() && mine == lean && mine.as_ref().is_ok_and(|m| m.contains("42"));
+        let shown = if same { "as Lean's" } else { "WRONG" };
+        println!(" 0. needed by a library    {shown}");
+        if !same {
+            failures.push(format!("needed by a library: {mine:?}\nLean's: {lean:?}"));
+        }
+    }
+    // spec 015 FR87: a library's constants and what it registers, imported without `meta`.
+    let refused = ["Attribute", "Parser", "Extension"];
+    let dir = scratch.join("nometa-slean");
+    let mine = without_meta(&dir, &lake, &slean_env, &refused);
+    // (`Named` last: with a `Lean.Mine` built, `import Lean` looks for the workspace's)
+    let read = without_meta(&dir, &lake, &slean_env, &["Constants", "Both", "Named"]);
+    let lean = without_meta(&scratch.join("nometa-lean"), &reference, &[], &refused);
+    let are = [
+        "Constants: exit 0",
+        "info: Use/Constants.lean:5:0: (48, [1, 2, 3])",
+        "Both: exit 0",
+        "info: Use/Both.lean:5:0: (48, [1, 2, 3])",
+        "Named: exit 0",
+        "info: Use/Named.lean:5:0: (48, 49)",
+    ];
+    let same = read.as_ref().is_ok_and(|r| r[..] == are) && mine.is_ok() && mine == lean;
+    println!(
+        " 0. imported without meta  {}",
+        match same {
+            true => "constants have their values, the rest is refused, as Lean's",
+            false => "WRONG",
+        }
+    );
+    if !same {
+        failures.push(format!(
+            "imported without `meta`: {read:?}, not {are:?}\n{mine:?}\nLean's:\n{lean:?}"
+        ));
+    }
     let lean_src = args
         .value("lean-src")
         .map(PathBuf::from)
         .unwrap_or_else(|| repo_root().join("target/lean4"));
     let test = lean_src.join("tests/lake/tests/precompileLink");
     if !test.join("lakefile.lean").is_file() {
-        return Err(format!("{}: no lakefile.lean", test.display()));
+        failures.push(format!("{}: no lakefile.lean", test.display()));
+        return Err(format!("lake-precompile-check:\n{}", failures.join("\n\n")));
     }
-    let scratch = repo_root().join("target/lake-precompile-check");
-    let _ = std::fs::remove_dir_all(&scratch);
     let ours = scratch.join("slean");
     let theirs = scratch.join("lean");
     copy_tree(&test, &ours)?;
     copy_tree(&test, &theirs)?;
-    let mut failures = Vec::new();
+    // spec 015 FR21, spec 044 FR8: the modules importing precompiled code run in lake's process as
+    // sessions of their own, each with the libraries it loads (`SLEAN_LOG=lake-worker` names each run); spec
+    // 007 FR11: and nothing of it is said in a file that lies where others can write
+    let (mut in_process, mut declined) = (0, Vec::new());
+    let temp = scratch.join("tmp");
+    std::fs::create_dir_all(&temp).map_err(|e| format!("{}: {e}", temp.display()))?;
     for (k, target) in TARGETS.iter().enumerate() {
         let mine = run_in(
             &ours,
             &lake,
             &["build", target],
-            &[("LEAN_SYSROOT", &sysroot)],
+            &[
+                ("LEAN_SYSROOT", &sysroot),
+                ("SLEAN_LOG", Path::new("lake-worker")),
+                ("TMPDIR", &temp),
+            ],
         )?;
+        in_process += mine
+            .err
+            .lines()
+            .filter(|l| l.starts_with("in-process session "))
+            .count();
+        declined.extend(
+            mine.err
+                .lines()
+                .filter(|l| l.starts_with("in-process decline ") && l.contains("setup file loads"))
+                .map(String::from),
+        );
         let lean = run_in(&theirs, &reference, &["build", target], &[])?;
         let same = mine.code == 0
             && lean.code == 0
@@ -178,13 +899,29 @@ pub fn run(args: &Args) -> Result<(), String> {
             ));
         }
     }
+    let sessions_ok = in_process > 0 && declined.is_empty();
+    println!(
+        " {}. in-process sessions  {}",
+        TARGETS.len() + 1,
+        if sessions_ok {
+            format!("{in_process}, none declined for what it loads")
+        } else {
+            format!("WRONG: {in_process} ran in-process; declined: {declined:?}")
+        }
+    );
+    if !sessions_ok {
+        failures.push(format!(
+            "in-process sessions: {in_process} ran; declined for what they load:\n{}",
+            declined.join("\n")
+        ));
+    }
     let (mut mine, mut lean) = (Vec::new(), Vec::new());
     shared_libraries(&ours.join(".lake"), &mut mine);
     shared_libraries(&theirs.join(".lake"), &mut lean);
     let ok = mine.is_empty() && !lean.is_empty();
     println!(
         " {}. shared libraries      {}",
-        TARGETS.len() + 1,
+        TARGETS.len() + 2,
         if ok {
             format!("none built (Lean's build made {})", lean.len())
         } else {
@@ -197,46 +934,76 @@ pub fn run(args: &Args) -> Result<(), String> {
             lean.len()
         ));
     }
-    // A workspace stock Lake built first (its shared libraries, their traces in importers' traces)
-    // replays: slean mixes in the traces Lake recorded beside the libraries it does not load.
+    // A workspace stock Lake built first: slean builds the modules that import precompiled code once
+    // more (their traces name Lake's shared libraries, which slean does not keep up to date: spec
+    // 015 FR76), with Lake's messages, and nothing the second time.
     let lakeown = scratch.join("lakeown");
     copy_tree(&test, &lakeown)?;
     let mut first = Vec::new();
     for target in TARGETS {
         let o = run_in(&lakeown, &reference, &["build", target], &[])?;
-        first.push(o.code);
+        first.push((o.code, messages(&o.out, &lakeown)));
     }
-    let (mut codes, mut rebuilt) = (Vec::new(), Vec::new());
-    for target in TARGETS {
-        let o = run_in(
-            &lakeown,
-            &lake,
-            &["build", target],
-            &[("LEAN_SYSROOT", &sysroot)],
-        )?;
-        codes.push(o.code);
-        rebuilt.extend(
-            o.out
-                .lines()
-                .filter(|l| l.contains("] Built "))
-                .map(String::from),
-        );
-    }
-    let ok = first.iter().chain(codes.iter()).all(|&c| c == 0) && rebuilt.is_empty();
+    let slean = || {
+        let (mut ran, mut rebuilt) = (Vec::new(), Vec::new());
+        for target in TARGETS {
+            let o = run_in(
+                &lakeown,
+                &lake,
+                &["build", target],
+                &[("LEAN_SYSROOT", &sysroot)],
+            )?;
+            ran.push((o.code, messages(&o.out, &lakeown)));
+            let built = o.out.lines().filter(|l| l.contains("] Built "));
+            rebuilt.extend(built.map(String::from));
+        }
+        Ok::<_, String>((ran, rebuilt))
+    };
+    let (once, importers) = slean()?;
+    let (twice, rebuilt) = slean()?;
+    let ok = first.iter().all(|(code, _)| *code == 0)
+        && once == first
+        && twice == first
+        && !importers.iter().any(|l| l.contains(" Foo.Bar "))
+        && rebuilt.is_empty();
     println!(
         " {}. Lake's own build first  {}",
-        TARGETS.len() + 2,
+        TARGETS.len() + 3,
         if ok {
-            "then replayed by slean's lake".to_string()
+            format!(
+                "then {} importers of its libraries built once more",
+                importers.len()
+            )
         } else {
-            format!("WRONG: {} job(s) built again", rebuilt.len())
+            format!(
+                "WRONG: {} job(s), then {} built again",
+                importers.len(),
+                rebuilt.len()
+            )
         }
     );
     if !ok {
         failures.push(format!(
-            "after Lake's own build (exits {first:?}), slean's lake (exits {codes:?}) built again:\n{}",
+            "after Lake's own build ({first:?}), slean's lake ({once:?}) built:\n{}\nand then ({twice:?}):\n{}",
+            importers.join("\n"),
             rebuilt.join("\n")
         ));
+    }
+    let left: Vec<String> = std::fs::read_dir(&temp)
+        .map_err(|e| format!("{}: {e}", temp.display()))?
+        .filter_map(|e| Some(e.ok()?.file_name().to_string_lossy().into_owned()))
+        .collect();
+    println!(
+        " {}. temporary files       {}",
+        TARGETS.len() + 4,
+        if left.is_empty() {
+            "none left"
+        } else {
+            "WRONG"
+        }
+    );
+    if !left.is_empty() {
+        failures.push(format!("left among the temporary files: {left:?}"));
     }
     if failures.is_empty() {
         Ok(())

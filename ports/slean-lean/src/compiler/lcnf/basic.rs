@@ -4,19 +4,13 @@
 use lean_obj::{LArray, Nat};
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, Arg, ArgView, Cases, Code, CodeDecl, CodeDeclView, CodeView, CtorInfo, Decl,
-    DeclValueView, FunDecl, LetDecl, LetValue, LetValueView, LitValue, Param, Purity,
+    DeclValueView, FunDecl, LetDecl, LetValue, LetValueView, Param, Purity,
 };
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
 use slean_rt::containers::hash_set::HashSetExt;
 use slean_rt::containers::key::Key;
-
-/// `Lean.Compiler.LCNF.instInhabitedLitValue.default`: `deriving Inhabited` takes the first
-/// constructor with default arguments, `.nat 0`.
-pub fn inst_inhabited_lit_value_default() -> LitValue {
-    LitValue::nat(Nat::from_u64(0))
-}
 
 /// `Alt.getCode`.
 pub(crate) fn alt_code(alt: &Alt) -> &Code {
@@ -63,7 +57,6 @@ pub(crate) fn map_mono_m<T: lean_obj::Value, E>(
 }
 
 /// `Lean.Compiler.LCNF.attachCodeDecls`: `code` under `decls`, the last one innermost.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.attachCodeDecls", boxed, repr(x0 = u8))]
 pub fn attach_code_decls(_pu: Purity, decls: &LArray<CodeDecl>, code: Code) -> Code {
     let decls: Vec<CodeDecl> = decls.iter().cloned().collect();
     attach(&decls, code)
@@ -156,7 +149,6 @@ pub(crate) fn size_go(mut c: &Code, mut n: u64) -> u64 {
 }
 
 /// `Lean.Compiler.LCNF.Code.size`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.size", boxed, repr(x0 = u8))]
 pub fn code_size(_pu: Purity, c: &Code) -> Nat {
     Nat::from_u64(size_go(c, 0))
 }
@@ -200,7 +192,6 @@ pub(crate) fn size_le_go(mut c: &Code, count: &mut u64, limit: u64) -> Result<()
 }
 
 /// `Lean.Compiler.LCNF.Code.sizeLe`: whether `c.size ≤ n`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.sizeLe", boxed, repr(x0 = u8))]
 pub fn size_le(_pu: Purity, c: &Code, n: &Nat) -> bool {
     // A big `n` exceeds any count.
     let limit = n.to_u64().unwrap_or(u64::MAX);
@@ -604,7 +595,6 @@ pub(crate) fn code_update_alts(c: &Code, alts: LArray<Alt>) -> Code {
 }
 
 /// `Lean.Compiler.LCNF.Arg.toExpr`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Arg.toExpr", boxed, red_arg(x1), repr(x0 = u8))]
 pub fn arg_to_expr(_pu: Purity, arg: Arg) -> Expr {
     arg_expr(&arg)
 }
@@ -621,12 +611,65 @@ fn arg_expr(arg: &Arg) -> Expr {
 
 const MODULE: &str = "Lean.Compiler.LCNF.Basic";
 
-/// `collectType` (private): adds the free variables of the LCNF type `e` to `s`. The last call of
-/// each branch is a tail call in Lean: the spine is a loop here.
-pub(crate) fn collect_type(mut e: &Expr, mut s: FVarIdHashSet) -> FVarIdHashSet {
+/// Where `collectUsed` and its helpers put the free variables they meet, one at a time and in
+/// Lean's order: Lean's `FVarIdHashSet` for the entries Lean code calls ([`LeanUsed`]), or what a
+/// pass that only asks which variables are used keeps ([`reduce_jp_arity`]'s parameters).
+///
+/// [`reduce_jp_arity`]: crate::compiler::lcnf::reduce_jp_arity
+pub(crate) trait UsedSink {
+    /// `s.insert x`.
+    fn add(&mut self, x: &FVarId);
+    /// The set replaced by `{}`: `collectType`'s `unreachable!`, whose default is `fun _ => {}`.
+    fn clear(&mut self);
+}
+
+/// Lean's `FVarIdHashSet`, built as `collectUsed` builds it.
+struct LeanUsed(Option<FVarIdHashSet>);
+
+impl UsedSink for LeanUsed {
+    fn add(&mut self, x: &FVarId) {
+        let s = self.0.take().expect("the set");
+        self.0 = Some(s.insert(x.clone()));
+    }
+    fn clear(&mut self) {
+        self.0 = Some(FVarIdHashSet::empty());
+    }
+}
+
+/// The variables `collectUsed` meets, as a Rust set: for a pass that only asks which variables
+/// are used.
+#[derive(Default)]
+pub(crate) struct IdSet(pub rustc_hash::FxHashSet<FKey>);
+
+impl IdSet {
+    /// `s.contains x`.
+    pub fn contains(&self, x: &FVarId) -> bool {
+        self.0.contains(&FKey(x.clone()))
+    }
+}
+
+impl UsedSink for IdSet {
+    fn add(&mut self, x: &FVarId) {
+        self.0.insert(FKey(x.clone()));
+    }
+    fn clear(&mut self) {
+        self.0.clear();
+    }
+}
+
+/// `walk` putting its variables into the Lean set `s`.
+fn lean_used(s: FVarIdHashSet, walk: impl FnOnce(&mut LeanUsed)) -> FVarIdHashSet {
+    let mut k = LeanUsed(Some(s));
+    walk(&mut k);
+    k.0.expect("the set")
+}
+
+/// `collectType` (private): the free variables of the LCNF type `e`. The last call of each branch
+/// is a tail call in Lean: the spine is a loop here.
+pub(crate) fn type_fvars(mut e: &Expr, k: &mut dyn UsedSink) {
     loop {
         if !e.has_fvar() {
-            return s;
+            return;
         }
         match e.view() {
             ExprView::ForallE {
@@ -635,19 +678,19 @@ pub(crate) fn collect_type(mut e: &Expr, mut s: FVarIdHashSet) -> FVarIdHashSet 
             | ExprView::Lam {
                 binder_type, body, ..
             } => {
-                s = collect_type(binder_type, s);
+                type_fvars(binder_type, k);
                 e = body;
             }
             ExprView::App { r#fn, arg } => {
-                s = collect_type(arg, s);
+                type_fvars(arg, k);
                 e = r#fn;
             }
-            ExprView::Fvar { fvar_id } => return s.insert(fvar_id.clone()),
+            ExprView::Fvar { fvar_id } => return k.add(fvar_id),
             ExprView::Mdata { expr, .. } => e = expr,
             // `unreachable!` of type `FVarIdHashSet → FVarIdHashSet`, whose default is
             // `fun _ => {}`.
             ExprView::Proj { .. } | ExprView::LetE { .. } => {
-                return crate::compiler::panic_at(
+                let _ = crate::compiler::panic_at(
                     FVarIdHashSet::empty(),
                     "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.collectType",
                     MODULE,
@@ -655,34 +698,45 @@ pub(crate) fn collect_type(mut e: &Expr, mut s: FVarIdHashSet) -> FVarIdHashSet 
                     29,
                     "unreachable code has been reached",
                 );
+                return k.clear();
             }
-            _ => return s,
+            _ => return,
         }
     }
 }
 
+/// `collectType e s`.
+pub(crate) fn collect_type(e: &Expr, s: FVarIdHashSet) -> FVarIdHashSet {
+    lean_used(s, |k| type_fvars(e, k))
+}
+
 /// `collectArg` (private).
-pub(crate) fn collect_arg(arg: &Arg, s: FVarIdHashSet) -> FVarIdHashSet {
+pub(crate) fn arg_fvars(arg: &Arg, k: &mut dyn UsedSink) {
     match arg.view() {
-        ArgView::Erased => s,
-        ArgView::Fvar { fvar_id } => s.insert(fvar_id.clone()),
-        ArgView::Type { expr } => collect_type(expr, s),
+        ArgView::Erased => {}
+        ArgView::Fvar { fvar_id } => k.add(fvar_id),
+        ArgView::Type { expr } => type_fvars(expr, k),
     }
 }
 
 /// `collectArgs` (private).
-pub(crate) fn collect_args(args: &LArray<Arg>, s: FVarIdHashSet) -> FVarIdHashSet {
-    args.iter().fold(s, |s, a| collect_arg(a, s))
+pub(crate) fn args_fvars(args: &LArray<Arg>, k: &mut dyn UsedSink) {
+    for a in args.iter() {
+        arg_fvars(a, k);
+    }
 }
 
 /// `collectLetValue` (private).
-pub(crate) fn collect_let_value(e: &LetValue, s: FVarIdHashSet) -> FVarIdHashSet {
+pub(crate) fn let_value_fvars(e: &LetValue, k: &mut dyn UsedSink) {
     match e.view() {
-        LetValueView::Fvar { fvar_id, args } => collect_args(args, s.insert(fvar_id.clone())),
+        LetValueView::Fvar { fvar_id, args } => {
+            k.add(fvar_id);
+            args_fvars(args, k);
+        }
         LetValueView::Const { args, .. }
         | LetValueView::Pap { args, .. }
         | LetValueView::Fap { args, .. }
-        | LetValueView::Ctor { args, .. } => collect_args(args, s),
+        | LetValueView::Ctor { args, .. } => args_fvars(args, k),
         LetValueView::Proj {
             r#struct: fvar_id, ..
         }
@@ -692,128 +746,125 @@ pub(crate) fn collect_let_value(e: &LetValue, s: FVarIdHashSet) -> FVarIdHashSet
         | LetValueView::Reset { var: fvar_id, .. }
         | LetValueView::Box { fvar_id, .. }
         | LetValueView::Unbox { fvar_id }
-        | LetValueView::IsShared { fvar_id } => s.insert(fvar_id.clone()),
-        LetValueView::Lit { .. } | LetValueView::Erased => s,
-        LetValueView::Reuse { var, args, .. } => collect_args(args, s.insert(var.clone())),
+        | LetValueView::IsShared { fvar_id } => k.add(fvar_id),
+        LetValueView::Lit { .. } | LetValueView::Erased => {}
+        LetValueView::Reuse { var, args, .. } => {
+            k.add(var);
+            args_fvars(args, k);
+        }
     }
 }
 
 /// `collectParams` (private).
-pub(crate) fn collect_params(ps: &LArray<Param>, s: FVarIdHashSet) -> FVarIdHashSet {
-    ps.iter().fold(s, |s, p| collect_type(p.r#type(), s))
+pub(crate) fn params_fvars(ps: &LArray<Param>, k: &mut dyn UsedSink) {
+    for p in ps.iter() {
+        type_fvars(p.r#type(), k);
+    }
 }
 
-pub(crate) fn fun_decl_used(decl: &FunDecl, s: FVarIdHashSet) -> FVarIdHashSet {
-    code_used(
-        decl.value(),
-        collect_params(decl.params(), collect_type(decl.r#type(), s)),
-    )
+/// `FunDecl.collectUsed`'s walk.
+pub(crate) fn fun_decl_fvars(decl: &FunDecl, k: &mut dyn UsedSink) {
+    type_fvars(decl.r#type(), k);
+    params_fvars(decl.params(), k);
+    code_fvars(decl.value(), k);
 }
 
-/// `Code.collectUsed`'s body: each case's last call is a tail call, so the continuation spine is
-/// a loop here.
-pub(crate) fn code_used(mut code: &Code, mut s: FVarIdHashSet) -> FVarIdHashSet {
+/// `Code.collectUsed`'s walk: each case's last call is a tail call, so the continuation spine is a
+/// loop here.
+pub(crate) fn code_fvars(mut code: &Code, k: &mut dyn UsedSink) {
     loop {
         match code.view() {
-            CodeView::Let { decl, k } => {
-                s = collect_let_value(decl.value(), collect_type(decl.r#type(), s));
-                code = k;
+            CodeView::Let { decl, k: c } => {
+                type_fvars(decl.r#type(), k);
+                let_value_fvars(decl.value(), k);
+                code = c;
             }
-            CodeView::Jp { decl, k } | CodeView::Fun { decl, k } => {
-                s = fun_decl_used(decl, s);
-                code = k;
+            CodeView::Jp { decl, k: c } | CodeView::Fun { decl, k: c } => {
+                fun_decl_fvars(decl, k);
+                code = c;
             }
             CodeView::Cases { cases } => {
-                let s = s.insert(cases.discr().clone());
-                let s = collect_type(cases.result_type(), s);
-                return cases.alts().iter().fold(s, |s, alt| match alt.view() {
-                    AltView::Default { code: k } | AltView::CtorAlt { code: k, .. } => {
-                        code_used(k, s)
+                k.add(cases.discr());
+                type_fvars(cases.result_type(), k);
+                for alt in cases.alts().iter() {
+                    match alt.view() {
+                        AltView::Default { code: c } | AltView::CtorAlt { code: c, .. } => {
+                            code_fvars(c, k)
+                        }
+                        AltView::Alt {
+                            params, code: c, ..
+                        } => {
+                            params_fvars(params, k);
+                            code_fvars(c, k);
+                        }
                     }
-                    AltView::Alt {
-                        params, code: k, ..
-                    } => code_used(k, collect_params(params, s)),
-                });
-            }
-            CodeView::Return { fvar_id } => return s.insert(fvar_id.clone()),
-            CodeView::Unreach { r#type } => return collect_type(r#type, s),
-            CodeView::Jmp { fvar_id, args } => {
-                return collect_args(args, s.insert(fvar_id.clone()));
-            }
-            CodeView::Sset { fvar_id, y, k, .. } | CodeView::Uset { fvar_id, y, k, .. } => {
-                s = s.insert(fvar_id.clone()).insert(y.clone());
-                code = k;
-            }
-            CodeView::Oset { fvar_id, y, k, .. } => {
-                s = s.insert(fvar_id.clone());
-                if let ArgView::Fvar { fvar_id: y } = y.view() {
-                    s = s.insert(y.clone());
                 }
-                code = k;
+                return;
             }
-            CodeView::Inc { fvar_id, k, .. }
-            | CodeView::Dec { fvar_id, k, .. }
-            | CodeView::Del { fvar_id, k }
-            | CodeView::SetTag { fvar_id, k, .. } => {
-                s = s.insert(fvar_id.clone());
-                code = k;
+            CodeView::Return { fvar_id } => return k.add(fvar_id),
+            CodeView::Unreach { r#type } => return type_fvars(r#type, k),
+            CodeView::Jmp { fvar_id, args } => {
+                k.add(fvar_id);
+                return args_fvars(args, k);
+            }
+            CodeView::Sset {
+                fvar_id, y, k: c, ..
+            }
+            | CodeView::Uset {
+                fvar_id, y, k: c, ..
+            } => {
+                k.add(fvar_id);
+                k.add(y);
+                code = c;
+            }
+            CodeView::Oset {
+                fvar_id, y, k: c, ..
+            } => {
+                k.add(fvar_id);
+                if let ArgView::Fvar { fvar_id: y } = y.view() {
+                    k.add(y);
+                }
+                code = c;
+            }
+            CodeView::Inc { fvar_id, k: c, .. }
+            | CodeView::Dec { fvar_id, k: c, .. }
+            | CodeView::Del { fvar_id, k: c }
+            | CodeView::SetTag { fvar_id, k: c, .. } => {
+                k.add(fvar_id);
+                code = c;
             }
         }
     }
 }
 
-/// `Lean.Compiler.LCNF.FunDecl.collectUsed`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.collectUsed", boxed, repr(x0 = u8))]
-pub fn fun_decl_collect_used(_pu: Purity, decl: FunDecl, s: FVarIdHashSet) -> FVarIdHashSet {
-    fun_decl_used(&decl, s)
-}
-
-/// `Lean.Compiler.LCNF.Code.collectUsed`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.collectUsed", boxed, repr(x0 = u8))]
-pub fn code_collect_used(_pu: Purity, code: Code, s: FVarIdHashSet) -> FVarIdHashSet {
-    code_used(&code, s)
-}
-
-/// `Lean.Compiler.LCNF.collectUsedAtExpr`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.collectUsedAtExpr")]
-pub fn collect_used_at_expr(s: FVarIdHashSet, e: Expr) -> FVarIdHashSet {
-    collect_type(&e, s)
-}
-
-/// `Lean.Compiler.LCNF.CodeDecl.collectUsed`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl.collectUsed", boxed, repr(x0 = u8))]
-pub fn code_decl_collect_used(_pu: Purity, code_decl: CodeDecl, s: FVarIdHashSet) -> FVarIdHashSet {
-    code_decl_used(&code_decl, s)
-}
-
-pub(crate) fn code_decl_used(code_decl: &CodeDecl, s: FVarIdHashSet) -> FVarIdHashSet {
+/// `CodeDecl.collectUsed`'s walk.
+pub(crate) fn code_decl_fvars(code_decl: &CodeDecl, k: &mut dyn UsedSink) {
     match code_decl.view() {
         CodeDeclView::Let { decl } => {
-            collect_let_value(decl.value(), collect_type(decl.r#type(), s))
+            type_fvars(decl.r#type(), k);
+            let_value_fvars(decl.value(), k);
         }
-        CodeDeclView::Jp { decl } | CodeDeclView::Fun { decl } => fun_decl_used(decl, s),
+        CodeDeclView::Jp { decl } | CodeDeclView::Fun { decl } => fun_decl_fvars(decl, k),
         CodeDeclView::Sset { fvar_id, y, .. } | CodeDeclView::Uset { fvar_id, y, .. } => {
-            s.insert(fvar_id.clone()).insert(y.clone())
+            k.add(fvar_id);
+            k.add(y);
         }
         CodeDeclView::Oset { fvar_id, y, .. } => {
-            let s = s.insert(fvar_id.clone());
+            k.add(fvar_id);
             if let ArgView::Fvar { fvar_id: y } = y.view() {
-                s.insert(y.clone())
-            } else {
-                s
+                k.add(y);
             }
         }
         CodeDeclView::Inc { fvar_id, .. }
         | CodeDeclView::Dec { fvar_id, .. }
         | CodeDeclView::SetTag { fvar_id, .. }
-        | CodeDeclView::Del { fvar_id } => s.insert(fvar_id.clone()),
+        | CodeDeclView::Del { fvar_id } => k.add(fvar_id),
     }
 }
 
 /// `Lean.Compiler.LCNF.markRecDecls`: marks `recursive` the declarations of the block that an
 /// application in it names. Lean's `NameSet` is only queried for the block's own names, so it is
 /// one flag per declaration here (pass-internal state, spec 023 FR71).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.markRecDecls", boxed, repr(x0 = u8))]
 pub fn mark_rec_decls(_pu: Purity, decls: LArray<Decl>) -> LArray<Decl> {
     let mut is_rec = vec![false; decls.len()];
     // `visit`: the last call of each case is a tail call.
@@ -884,25 +935,7 @@ pub fn mark_rec_decls(_pu: Purity, decls: LArray<Decl>) -> LArray<Decl> {
         .collect()
 }
 
-/// `Lean.Compiler.LCNF.instantiateRangeArgs`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instantiateRangeArgs", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4), red_arg_boxed, repr(x0 = u8))]
-pub fn instantiate_range_args(
-    _pu: Purity,
-    e: &Expr,
-    begin_idx: &Nat,
-    end_idx: &Nat,
-    args: LArray<Arg>,
-) -> Expr {
-    if e.loose_bvar_range() == 0 {
-        e.clone()
-    } else {
-        let subst: LArray<Expr> = args.iter().map(arg_expr).collect();
-        slean_leanobj::instantiate::instantiate_range(e, begin_idx, end_idx, &subst)
-    }
-}
-
 /// `Lean.Compiler.LCNF.instantiateRevRangeArgs`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instantiateRevRangeArgs", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4), red_arg_boxed, repr(x0 = u8))]
 pub fn instantiate_rev_range_args(
     _pu: Purity,
     e: &Expr,

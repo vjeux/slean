@@ -268,7 +268,7 @@ pub fn local_decl_depends_on(m: &mut MetaM<'_>, d: &LocalDecl, fvar: &FVarId) ->
 
 /// `exprDependsOn e fvarId`.
 pub fn expr_depends_on(m: &mut MetaM<'_>, e: &Expr, fvar: &FVarId) -> MetaResult<bool> {
-    crate::meta::expr_def_eq::expr_depends_on(m, e, fvar)
+    crate::meta::depends_on::expr_depends_on(m, e, fvar)
 }
 
 /// `lctx.erase fvarId`.
@@ -650,7 +650,7 @@ pub fn expr_arrow_q(e: &Expr) -> Option<(Expr, Expr)> {
 
 /// `default : Expr` (what `xs[i]!` returns out of bounds).
 pub fn default_expr() -> Expr {
-    Expr::bvar(Nat::small(0))
+    crate::data::vocab::expr_consts::inst_inhabited_expr()
 }
 
 /// `isTracingEnabledFor cls`.

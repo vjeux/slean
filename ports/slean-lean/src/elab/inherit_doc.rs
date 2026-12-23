@@ -5,6 +5,7 @@
 
 use crate::core::rt::CoreOps as _;
 use crate::core::rt::names::name;
+use crate::elab::port_util::text;
 use lean_obj::{LString, Obj, Value};
 use lean_types::OptionApi as _;
 use lean_types::init::data::format::basic::FormatApi as _;
@@ -18,10 +19,6 @@ use lean_types::lean::message::MessageDataApi as _;
 use lean_types::monad::CoreM;
 
 type CoreResult<T> = Result<T, Exception>;
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
 
 /// The `initFn`'s own name (the attribute's `ref`, the builtin docstring's declaration).
 fn init_fn_name() -> Name {
@@ -297,7 +294,7 @@ pub fn init_fn_add(
             lean_types::Option::none(),
         );
         if lift_io(m, own)?.get().is_some() {
-            let e = crate::elab::info_tree::main::mk_const_with_level_params(m, &decl)?;
+            let e = crate::core::rt::monad_env::mk_const_with_level_params(m, &decl)?;
             let msg = MessageData::compose(
                 crate::data::vocab::message_format::of_expr_port(e),
                 text(" already has a doc string"),
@@ -322,7 +319,7 @@ pub fn init_fn_add(
                 true,
             );
             if lift_io(m, target_doc)?.get().is_none() {
-                let e = crate::elab::info_tree::main::mk_const_with_level_params(m, &decl_name)?;
+                let e = crate::core::rt::monad_env::mk_const_with_level_params(m, &decl_name)?;
                 let msg = MessageData::compose(
                     crate::data::vocab::message_format::of_expr_port(e),
                     text(" does not have a doc string"),

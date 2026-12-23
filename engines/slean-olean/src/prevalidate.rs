@@ -15,10 +15,12 @@
 //! that module imports ([`imported_chains`]), and the modules queued last are taken first (those
 //! the walk reads next). The walk waits for a file a worker is validating rather than walk it
 //! twice, and takes a file still queued itself ([`before_walk`]). `import Lean` on an empty record:
-//! 0.55 s, from 1.04 s when each worker validated only what the walk had read (0.4 s warm).
+//! 0.55 s, from 1.04 s when each worker validated only what the walk had read (0.4 s warm). When the
+//! walk ends, a module missing included, so do they ([`end`]): what the import leaves of its files is
+//! the program's to change (spec 003 FR17).
 
+use slean_base::sync::{Condvar, Mutex, OnceLock};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Condvar, Mutex, OnceLock};
 
 /// Validates a chain of region files (a module's `.olean` parts, or its `.ir.sig` then `.ir`), each
 /// over the earlier ones, and records the ones that validate.
@@ -116,7 +118,10 @@ struct State {
     taken: rustc_hash::FxHashSet<String>,
     /// The files of the chains the workers are validating.
     running: rustc_hash::FxHashSet<String>,
-    /// The live workers, started by the first submit after none ran.
+    /// How many walks ended ([`end`]): what a worker found for an earlier one is not queued.
+    ended: u64,
+    /// The live workers: one started by the first submit, more as the walk comes to chains none
+    /// of them started ([`before_walk`]).
     workers: Vec<std::thread::JoinHandle<()>>,
 }
 
@@ -130,6 +135,7 @@ fn queue() -> &'static Queue {
             queued: Default::default(),
             taken: Default::default(),
             running: Default::default(),
+            ended: 0,
             workers: Vec::new(),
         }),
         ready: Condvar::new(),
@@ -144,7 +150,7 @@ fn lock(q: &Queue) -> std::sync::MutexGuard<'_, State> {
 fn work() {
     let q = queue();
     loop {
-        let chain = {
+        let (chain, ended) = {
             let mut s = lock(q);
             loop {
                 match s.jobs.pop() {
@@ -156,9 +162,14 @@ fn work() {
                             continue;
                         }
                         s.running.extend(chain.iter().cloned());
-                        break chain;
+                        break (chain, s.ended);
                     }
-                    None => s = q.ready.wait(s).unwrap_or_else(|e| e.into_inner()),
+                    // Its place in the process's thread budget lent while it waits (spec 010 FR58).
+                    None => {
+                        s = slean_base::concurrency::yielding(|| {
+                            q.ready.wait(s).unwrap_or_else(|e| e.into_inner())
+                        })
+                    }
                 }
             }
         };
@@ -179,7 +190,7 @@ fn work() {
         // The modules its module imports queued first, for the other workers to take while this
         // one validates it.
         if chain[0].ends_with(".olean") {
-            enqueue(imported_chains(&chain[0]));
+            enqueue(imported_chains(&chain[0]), Some(ended));
         }
         if let Some(f) = VALIDATOR.get() {
             let refs: Vec<&str> = chain.iter().map(String::as_str).collect();
@@ -201,26 +212,57 @@ pub fn before_walk(path: &str) -> bool {
     let mut s = lock(q);
     if s.running.contains(path) {
         while s.running.contains(path) {
-            s = q.done.wait(s).unwrap_or_else(|e| e.into_inner());
+            // Its place in the process's thread budget lent while it waits (spec 010 FR58).
+            s = slean_base::concurrency::yielding(|| {
+                q.done.wait(s).unwrap_or_else(|e| e.into_inner())
+            });
         }
         return true;
     }
     if let Some(first) = s.queued.get(path).cloned()
         && s.taken.insert(first.clone())
     {
+        // The walk came to a chain no worker had started: the workers fall behind it, and one
+        // more starts while chains wait (spec 010 FR58).
+        if !s.jobs.is_empty() {
+            start_worker(&mut s);
+        }
         drop(s);
         // The workers still get the modules its module imports, as when one of them takes it.
         if first.ends_with(".olean") {
-            enqueue(imported_chains(&first));
+            enqueue(imported_chains(&first), None);
         }
     }
     false
 }
 
-/// Queues `chains` (each once per process, by its first file) and starts the workers if none runs.
-fn enqueue(chains: Vec<Vec<String>>) {
+/// spec 003 FR17: an import's walk ended, however it did. The chains still queued are given up, and
+/// those being validated waited for: no worker reads a file of the import's once this returns. (A
+/// walk still under way in another thread validates what it reads itself.)
+pub fn end() {
+    let Some(q) = QUEUE.get() else { return };
+    let mut s = lock(q);
+    s.ended += 1;
+    for chain in std::mem::take(&mut s.jobs) {
+        s.seen.remove(&chain[0]);
+    }
+    s.queued.clear();
+    s.taken.clear();
+    let running: Vec<String> = s.running.iter().cloned().collect();
+    while running.iter().any(|f| s.running.contains(f)) {
+        // Its place in the process's thread budget lent while it waits (spec 010 FR58).
+        s = slean_base::concurrency::yielding(|| q.done.wait(s).unwrap_or_else(|e| e.into_inner()));
+    }
+}
+
+/// Queues `chains` (each once per process, by its first file) and starts the workers if none runs;
+/// nothing when they were found for a walk that ended since, `ended` having ended by then.
+fn enqueue(chains: Vec<Vec<String>>, ended: Option<u64>) {
     let q = queue();
     let mut s = lock(q);
+    if ended.is_some_and(|n| n != s.ended) {
+        return;
+    }
     let mut queued = false;
     // The first chain taken first (the walk reads the modules in the order it discovered them).
     for chain in chains.into_iter().rev() {
@@ -234,22 +276,33 @@ fn enqueue(chains: Vec<Vec<String>>) {
         }
     }
     if queued && s.workers.is_empty() {
-        let n = std::thread::available_parallelism()
-            .map_or(1, |n| n.get())
-            .clamp(2, 16)
-            - 1;
-        for _ in 0..n {
-            if let Ok(h) = std::thread::Builder::new()
-                .name("slean-prevalidate".into())
-                .spawn(work)
-            {
-                s.workers.push(h);
-            }
-        }
+        start_worker(&mut s);
     }
     drop(s);
     if queued {
         q.ready.notify_all();
+    }
+}
+
+/// Starts a worker, holding a place in the process's thread budget while it lives, lent back while
+/// it waits for a chain ([`work`]); none while the budget has none left: the walk then validates
+/// what it reads itself (spec 010 FR58).
+fn start_worker(s: &mut State) {
+    // At most a session's share of the budget while sessions run (spec 010 FR58).
+    if s.workers.len() >= slean_base::concurrency::share() {
+        return;
+    }
+    let Some(place) = slean_base::concurrency::acquire_worker() else {
+        return;
+    };
+    if let Ok(h) = std::thread::Builder::new()
+        .name("slean-prevalidate".into())
+        .spawn(move || {
+            let _place = place;
+            work()
+        })
+    {
+        s.workers.push(h);
     }
 }
 
@@ -260,5 +313,5 @@ pub fn submit(chains: Vec<Vec<String>>) {
     if VALIDATOR.get().is_none() {
         return;
     }
-    enqueue(chains);
+    enqueue(chains, None);
 }

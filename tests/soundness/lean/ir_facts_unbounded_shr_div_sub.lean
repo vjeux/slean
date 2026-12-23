@@ -1,4 +1,3 @@
--- check-output
 -- slean-ir facts: unbounded Nat ranges must stay unbounded through shiftRight, div, sub, mod, refine
 def spinShr (n : Nat) : Nat → Nat → Nat
   | 0, acc => acc

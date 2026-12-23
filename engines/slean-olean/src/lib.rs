@@ -16,6 +16,7 @@
 
 #![deny(unsafe_code)]
 
+pub mod agree;
 pub mod archive;
 pub mod closure;
 pub mod decls;
@@ -35,6 +36,7 @@ pub mod prevalidate;
 pub mod print;
 pub mod summary;
 pub mod term;
+mod text;
 pub mod valid_cache;
 pub mod writer;
 

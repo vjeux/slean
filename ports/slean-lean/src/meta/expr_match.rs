@@ -50,6 +50,18 @@ pub mod safe {
             SpineRef { head: f, args, n }
         }
 
+        /// The constant at the head and its arguments; `None` for another head and for a spine longer
+        /// than any pattern.
+        #[inline]
+        pub fn const_app(&self) -> Option<(&'a Name, &[&'a Expr])> {
+            match self.head.view() {
+                ExprView::Const { decl_name, .. } if self.n <= SPINE_ARGS => {
+                    Some((decl_name, &self.args[..self.n]))
+                }
+                _ => None,
+            }
+        }
+
         /// The pattern `name a₁ … aₙ` ([`app_args`]'s answer, borrowed): the arguments when the
         /// head is the constant `name` applied to exactly `n` of them.
         #[inline]
@@ -80,6 +92,14 @@ pub mod safe {
         }
         args.reverse();
         (f, args)
+    }
+
+    /// [`spine`] of `instantiateMVarsIfMVarApp e`: what a `match_expr e with` that is a `do`
+    /// element (`meta := true`, the default) matches its patterns on.
+    pub fn spine_m(m: &mut crate::meta::basic::MetaM<'_>, e: &Expr) -> (Expr, Vec<Expr>) {
+        spine(&crate::meta::offset::instantiate_mvars_if_mvar_app_ref(
+            m, e,
+        ))
     }
 
     /// Whether `head` is the constant `name` (`Expr.isConstOf`).

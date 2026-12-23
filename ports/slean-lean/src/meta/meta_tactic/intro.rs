@@ -1,6 +1,8 @@
 //! `Lean.Meta.Tactic.Intro` (`Lean/Meta/Tactic/Intro.lean`): introducing binders of a goal as
 //! hypotheses (`intro`, `introN`, `intros`, `intro1P`, ...).
 
+use crate::data::vocab::expr::fvar_id_bang as fvar_id_of;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -38,20 +40,6 @@ pub fn init() {
     MSG_NO_BINDERS.set(m!(
         "There are no additional binders or `let` bindings in the goal to introduce"
     ));
-}
-
-fn fvar_id_of(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => unreachable!("introduced binders are free variables"),
-    }
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a fresh metavariable"),
-    }
 }
 
 fn is_anonymous(n: &Name) -> bool {
@@ -431,7 +419,6 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.introN", boxed)]
     pub fn intro_n(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -448,16 +435,6 @@ pub mod exports {
             use_names_for_explicit_only,
             false,
         )?))
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.introNP", boxed)]
-    pub fn intro_np(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        n: Nat,
-    ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
-        let n = calls::nat_to_usize(&n);
-        Ok(pair(super::intro_np(m, &mvar_id, n)?))
     }
 
     #[lean_obj::lean_export("Lean.MVarId.intro", boxed)]
@@ -480,19 +457,16 @@ pub mod exports {
         Ok(Prod::new(f, g))
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.intro1", boxed)]
     pub fn intro1(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Prod<FVarId, MVarId>> {
         let (f, g) = super::intro1(m, &mvar_id)?;
         Ok(Prod::new(f, g))
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.intro1P", boxed)]
     pub fn intro1p(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Prod<FVarId, MVarId>> {
         let (f, g) = super::intro1p(m, &mvar_id)?;
         Ok(Prod::new(f, g))
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.intro1_", boxed)]
     pub fn intro1_underscore(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
         super::intro1_underscore(m, &mvar_id)
     }
@@ -505,16 +479,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.MVarId.intros", boxed)]
     pub fn intros(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
         Ok(pair(super::intros(m, &mvar_id)?))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.mkFreshBinderNameForTacticCore", boxed, red_arg(x0 borrowed, x1, x2, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
-    pub fn mk_fresh_binder_name_for_tactic_core(
-        m: &mut MetaM<'_>,
-        lctx: &LocalContext,
-        binder_name: Name,
-        hygienic: bool,
-    ) -> MetaResult<Name> {
-        super::mk_fresh_binder_name_for_tactic_core(m, lctx, binder_name, hygienic)
     }
 
     #[lean_obj::lean_export("Lean.Meta.mkFreshBinderNameForTactic", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]

@@ -1,6 +1,8 @@
 //! Workers that stay give back what other threads freed into their heaps (spec 010 FR16): this
 //! binary allocates from slean-rt-core's heap explicitly (its global allocator is the C
 //! library's). A binary of its own: it counts the process's segments.
+//! Not in a `memcheck` build, whose quarantine keeps freed blocks off their pages.
+#![cfg(not(feature = "memcheck"))]
 
 use slean_rt_core::alloc::{alloc_small, collect, free_small, segment_count};
 use std::sync::{Arc, Barrier, Mutex};

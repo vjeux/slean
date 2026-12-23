@@ -638,10 +638,6 @@ pub fn builtin_cmd_attr_add_l(
 /// `addBuiltin declName args` (private): `declareBuiltin (← mkFreshUserName (declName ++
 /// `declare)) (mkAppN (mkConst ``insertBuiltin) #[toExpr args, mkConst declName])`, run as a
 /// `MetaM` action with a fresh state.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.addBuiltin",
-    boxed
-)]
 pub fn add_builtin(m: &mut CoreM<'_>, decl: Name, args: LArray<Name>) -> CoreResult<()> {
     use crate::data::vocab::expr::{mk_app_n, mk_app2, mk_const};
     use lean_types::lean::level::{Level, LevelApi as _};

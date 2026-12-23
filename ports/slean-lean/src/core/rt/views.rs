@@ -52,18 +52,12 @@ pub trait ExprExt {
 
 /// `Expr`'s constructor tags (Lean/Expr.lean).
 pub mod expr_tag {
-    pub const BVAR: u8 = 0;
     pub const FVAR: u8 = 1;
     pub const MVAR: u8 = 2;
-    pub const SORT: u8 = 3;
     pub const CONST: u8 = 4;
     pub const APP: u8 = 5;
-    pub const LAM: u8 = 6;
     pub const FORALL_E: u8 = 7;
-    pub const LET_E: u8 = 8;
-    pub const LIT: u8 = 9;
     pub const MDATA: u8 = 10;
-    pub const PROJ: u8 = 11;
 }
 
 /// The constructor tag of `e`, without building a view.
@@ -151,13 +145,22 @@ impl ExprExt for Expr {
     }
     #[inline]
     fn mvar_id(&self) -> &MVarId {
-        field0_if::<MVarId>(self, expr_tag::MVAR).expect("mvarId!: metavariable expected")
+        field0_if::<MVarId>(self, expr_tag::MVAR).unwrap_or_else(|| {
+            let _ = crate::data::vocab::expr::mvar_id_bang(self);
+            MVarId::cast_ref(NO_NAME.get().as_obj())
+        })
     }
     #[inline]
     fn fvar_id(&self) -> &FVarId {
-        field0_if::<FVarId>(self, expr_tag::FVAR).expect("fvarId!: free variable expected")
+        field0_if::<FVarId>(self, expr_tag::FVAR).unwrap_or_else(|| {
+            let _ = crate::data::vocab::expr::fvar_id_bang(self);
+            FVarId::cast_ref(NO_NAME.get().as_obj())
+        })
     }
 }
+
+/// The id that `fvarId!` and `mvarId!` give where Lean's panic (which they report).
+static NO_NAME: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(Name::anonymous);
 
 /// `Level.Data`'s flags (Lean/Level.lean).
 pub trait LevelExt {

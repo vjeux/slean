@@ -19,10 +19,19 @@ pub fn string_to_slice(s: LString) -> Slice {
 /// `String.Internal.pushnImpl s c n` (`lean_string_pushn`): `c` pushed `n` times.
 #[lean_obj::lean_export("String.Internal.pushnImpl", symbol = "lean_string_pushn", boxed)]
 pub fn string_pushn_impl(s: LString, c: char, n: Nat) -> LString {
-    let n = n.to_u64().unwrap_or(0) as usize;
-    let mut t = s.as_str().to_string();
-    t.extend(std::iter::repeat_n(c, n));
-    LString::new(&t)
+    let mut t = String::new();
+    push_n(&mut t, c, &n);
+    s.append(&t)
+}
+
+/// `n` times `c` at the end of `s`. More than memory holds ends the process as in Lean, out of
+/// memory.
+pub fn push_n(s: &mut String, c: char, n: &Nat) {
+    let room = (isize::MAX as usize - s.len()) / c.len_utf8();
+    match n.to_small().filter(|n| *n <= room) {
+        Some(n) => s.extend(std::iter::repeat_n(c, n)),
+        None => slean_rt::object::lean_internal_panic_out_of_memory(),
+    }
 }
 
 /// `String.Internal.isEmptyImpl s` (`lean_string_isempty`).

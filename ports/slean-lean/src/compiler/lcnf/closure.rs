@@ -170,7 +170,13 @@ impl Closure<'_> {
                 self.decls.push(CodeDecl::r#let(ld));
             }
         } else {
-            unreachable!("Closure.collectFVar: a variable of the scope without a declaration");
+            // (a variable of the scope without a declaration)
+            crate::compiler::unreachable_unit(
+                "Lean.Compiler.LCNF.Closure.collectFVar",
+                "Lean.Compiler.LCNF.Closure",
+                149,
+                10,
+            );
         }
         Ok(())
     }
@@ -290,26 +296,18 @@ pub mod entries {
     }
 
     fn push_param(c: &mut ClosureM<'_>, p: Param) {
-        c.state().update(|s| {
-            let ps = s.params().clone().push(p);
-            s.with_params(ps)
-        })
+        c.state().update(|s| s.update_params(|ps| ps.push(p)))
     }
 
     fn push_decl(c: &mut ClosureM<'_>, d: CodeDecl) {
-        c.state().update(|s| {
-            let ds = s.decls().clone().push(d);
-            s.with_decls(ds)
-        })
+        c.state().update(|s| s.update_decls(|ds| ds.push(d)))
     }
 
     /// `markVisited fvarId`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.Closure.markVisited", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn mark_visited(c: &mut ClosureM<'_>, fvar_id: FVarId) -> Res<()> {
-        c.state().update(|s| {
-            let v = s.visited().clone().insert(fvar_id);
-            s.with_visited(v)
-        });
+        c.state()
+            .update(|s| s.update_visited(|v| v.insert(fvar_id)));
         Ok(())
     }
 
@@ -456,7 +454,13 @@ pub mod entries {
                 push_decl(c, CodeDecl::r#let(ld));
             }
         } else {
-            unreachable!("Closure.collectFVar: a variable of the scope without a declaration");
+            // (a variable of the scope without a declaration)
+            crate::compiler::unreachable_unit(
+                "Lean.Compiler.LCNF.Closure.collectFVar",
+                "Lean.Compiler.LCNF.Closure",
+                149,
+                10,
+            );
         }
         Ok(())
     }

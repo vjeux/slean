@@ -14,7 +14,7 @@ use lean_types::init::meta_types::Occurrences;
 /// DIFFERENCES.md) is an error naming why.
 pub fn kabstract(m: &mut MetaM<'_>, e: &Expr, p: &Expr, occs: &Occurrences) -> MetaResult<Expr> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    match crate::meta::whnf_shadow::kabstract(m, e, p, occs)? {
+    match crate::meta::arena::kabstract(m, e, p, occs)? {
         Ok(r) => Ok(r),
         Err(why) => crate::meta::synth_instance::throw_error(
             m,

@@ -690,6 +690,7 @@ fn uniq_mismatch(
     if xs.len() != ys.len() {
         return Ok(Some((xs.len().min(ys.len()), String::new())));
     }
+    let mut plain = FxHashMap::default();
     for (i, (&x, &y)) in xs.iter().zip(&ys).enumerate() {
         let mut cmp = Cmp {
             a,
@@ -704,9 +705,11 @@ fn uniq_mismatch(
         let (same, why) = if how == Renamed::Lcnf {
             let mut l = Lcnf {
                 cmp: &mut cmp,
+                plain: &mut plain,
                 why: None,
-                orders: [FxHashMap::default(), FxHashMap::default()],
-                alike: [FxHashMap::default(), FxHashMap::default()],
+                jumps: FxHashMap::default(),
+                done: FxHashMap::default(),
+                unused: vec![],
             };
             (l.decl(x, y)?, l.why)
         } else {
@@ -722,21 +725,26 @@ fn uniq_mismatch(
 /// spec 001 DEC-9: two compiled declarations (`Lean.Compiler.LCNF.Decl`, Lean v4.36.0's object
 /// layouts: `Code`, `FunDecl`, `Cases`, `Alt`) compared up to their `_uniq` renaming and, for each
 /// join point, the order of its parameters: Lean's compiler orders a join point's parameters by its
-/// free variables' names, hash first, so a renaming reorders them (and its jumps' arguments). Each
-/// side's join point parameters are taken in the order its body first reads them (unread ones last,
-/// in their order); everything else, a declaration's own parameters and a local function's
-/// included, compares in its exact order.
+/// free variables' names, hash first, so a renaming reorders them (and its jumps' arguments). They are
+/// told apart by what the join point's jumps give them ([`Lcnf::parameters`]); everything else, a
+/// declaration's own parameters and a local function's included, compares in its exact order.
 struct Lcnf<'c, 'a> {
     cmp: &'c mut Cmp<'a>,
+    /// Whether an object of the reference's holds no generated name ([`Lcnf::plain`]).
+    plain: &'c mut FxHashMap<u64, bool>,
     /// Where the comparison first found the two sides apart, for a difference's message.
     why: Option<String>,
-    /// Each side's join points' parameter orders, by the join point's `_uniq` name.
-    orders: [FxHashMap<Vec<u64>, Vec<usize>>; 2],
-    /// Each side's join points' interchangeable parameters: ranges of positions in their order
-    /// holding parameters the body never reads, of one type and borrow flag, whose jumps'
-    /// arguments compare as a set (which of them gets which argument cannot be observed).
-    alike: [FxHashMap<Vec<u64>, Vec<std::ops::Range<usize>>>; 2],
+    /// The arguments of the jumps seen so far to each join point (by the reference's name for it), jump by
+    /// jump.
+    jumps: FxHashMap<Vec<u64>, Vec<Jump>>,
+    /// Which parameter is which, of each join point that is done.
+    done: FxHashMap<Vec<u64>, Vec<(usize, usize)>>,
+    /// The join points that nothing jumps to, for the end ([`Lcnf::unused`]).
+    unused: Vec<(Ptr, Ptr)>,
 }
+
+/// The arguments of a jump on the two sides.
+type Jump = (Vec<Ptr>, Vec<Ptr>);
 
 /// `Code`'s constructors (src/Lean/Compiler/LCNF/Basic.lean).
 const CODE_LET: u8 = 0;
@@ -783,19 +791,9 @@ impl<'a> Lcnf<'_, 'a> {
             && dx.num_objs() == 1
             && dy.num_objs() == 1
         {
-            return self.code(dx.field(0)?, dy.field(0)?);
+            return Ok(self.code(dx.field(0)?, dy.field(0)?)? && self.unused()?);
         }
         self.cmp.same(vx, vy)
-    }
-
-    /// The `_uniq` name of a join point's or parameter's `fvarId` (field 0 of a `FunDecl` or `Param`).
-    fn binder(&self, side: usize, p: Ptr) -> Result<Option<Vec<u64>>> {
-        let img = self.img(side);
-        let o = img.obj(p)?;
-        if !o.is_ctor() || o.num_objs() == 0 {
-            return Ok(None);
-        }
-        uniq_number(img, o.field(0)?)
     }
 
     fn code(&mut self, x: Ptr, y: Ptr) -> Result<bool> {
@@ -844,19 +842,13 @@ impl<'a> Lcnf<'_, 'a> {
                         ));
                     }
                 }
-                CODE_FUN | CODE_JP => {
-                    if !self.fun_decl(ox.field(0)?, oy.field(0)?, ox.tag() == CODE_JP)? {
-                        // Which local function or join point, by its binder name (`FunDecl` field 1).
-                        let name = a
-                            .obj(ox.field(0)?)
-                            .and_then(|d| d.field(1))
-                            .and_then(|n| a.name_string(n))
-                            .unwrap_or_default();
-                        self.no("code, check 3")?;
-                        if let Some(w) = self.why.as_mut() {
-                            w.push_str(&format!(", in {name}"));
-                        }
-                        return Ok(false);
+                CODE_JP => {
+                    let (jx, jy) = (ox.field(0)?, oy.field(0)?);
+                    return self.join_point((jx, ox.field(1)?), (jy, oy.field(1)?));
+                }
+                CODE_FUN => {
+                    if !self.fun_decl(ox.field(0)?, oy.field(0)?)? {
+                        return self.inside(ox.field(0)?);
                     }
                 }
                 _ => return self.code_end(x, y),
@@ -881,43 +873,21 @@ impl<'a> Lcnf<'_, 'a> {
                 if ax.len() != ay.len() {
                     return self.no("code_end, check 2");
                 }
-                let (px, py) = (
-                    self.order_of(0, ox.field(0)?, ax.len())?,
-                    self.order_of(1, oy.field(0)?, ay.len())?,
-                );
-                let alike = self.alike_of(0, ox.field(0)?, ax.len())?;
-                if alike != self.alike_of(1, oy.field(0)?, ay.len())? {
-                    return self.no("code_end, check 3");
+                // (compared once every jump to the join point is known: [`Lcnf::join_point`])
+                let jp = uniq_number(a, ox.field(0)?)?.unwrap_or_default();
+                if let Some(jumps) = self.jumps.get_mut(&jp) {
+                    jumps.push((ax, ay));
+                    return Ok(true);
                 }
-                for (k, (&i, &j)) in px.iter().zip(&py).enumerate() {
-                    if alike.iter().any(|r| r.contains(&k)) {
-                        continue;
+                let given: Vec<(Ptr, Ptr)> = match self.done.get(&jp) {
+                    Some(pairs) if pairs.len() == ax.len() => {
+                        pairs.iter().map(|&(i, j)| (ax[i], ay[j])).collect()
                     }
-                    if !self.cmp.same(ax[i], ay[j])? {
-                        return self.no("code_end, check 4");
-                    }
-                }
-                // Interchangeable parameters' arguments: each of the reference's matched with one of
-                // slean's (the renaming put back after a pairing that fails).
-                for r in alike {
-                    let mut left: Vec<Ptr> = r.clone().map(|k| ay[py[k]]).collect();
-                    for k in r {
-                        let x = ax[px[k]];
-                        let mut found = None;
-                        for (n, &y) in left.iter().enumerate() {
-                            let saved = self.cmp.uniq.clone();
-                            if self.cmp.same(x, y)? {
-                                found = Some(n);
-                                break;
-                            }
-                            self.cmp.uniq = saved;
-                        }
-                        match found {
-                            Some(n) => {
-                                left.remove(n);
-                            }
-                            None => return self.no("code_end, check 5"),
-                        }
+                    _ => ax.into_iter().zip(ay).collect(),
+                };
+                for (x, y) in given {
+                    if !self.cmp.same(x, y)? {
+                        return self.no("code_end, check 3");
                     }
                 }
                 Ok(true)
@@ -967,102 +937,283 @@ impl<'a> Lcnf<'_, 'a> {
         }
     }
 
-    /// A `FunDecl` (`mk fvarId binderName params type value`): a join point's parameters in the
-    /// order its body reads them (recorded for its jumps), a local function's in their order.
-    fn fun_decl(&mut self, x: Ptr, y: Ptr, jp: bool) -> Result<bool> {
+    /// The two sides part inside the local function or join point `d` of the reference's: its binder
+    /// name (`FunDecl` field 1) added to where.
+    fn inside(&mut self, d: Ptr) -> Result<bool> {
+        let name = self.cmp.a.obj(d).and_then(|d| d.field(1));
+        let name = name.and_then(|n| self.cmp.a.name_string(n));
+        self.no("code, check 3")?;
+        if let Some(w) = self.why.as_mut() {
+            w.push_str(&format!(", in {}", name.unwrap_or_default()));
+        }
+        Ok(false)
+    }
+
+    /// A `FunDecl` (`mk fvarId binderName params type value`) of a local function, its parameters in
+    /// their order.
+    fn fun_decl(&mut self, x: Ptr, y: Ptr) -> Result<bool> {
         let (ox, oy) = (self.cmp.a.obj(x)?, self.cmp.b.obj(y)?);
         if !ox.is_ctor() || !oy.is_ctor() || ox.num_objs() != 5 || oy.num_objs() != 5 {
             return self.cmp.same(x, y);
         }
-        let (px, py) = (
-            self.cmp.a.array(ox.field(2)?)?.collect::<Vec<_>>(),
-            self.cmp.b.array(oy.field(2)?)?.collect::<Vec<_>>(),
-        );
-        if px.len() != py.len() {
-            return self.no("fun_decl, check 1");
-        }
-        let (order_x, order_y) = if jp {
-            let (order_x, alike_x) = self.param_order(0, &px, ox.field(4)?)?;
-            let (order_y, alike_y) = self.param_order(1, &py, oy.field(4)?)?;
-            if alike_x != alike_y {
-                return self.no("fun_decl, check 2");
-            }
-            if let Some(k) = uniq_number(self.cmp.a, ox.field(0)?)? {
-                self.orders[0].insert(k.clone(), order_x.clone());
-                self.alike[0].insert(k, alike_x);
-            }
-            if let Some(k) = uniq_number(self.cmp.b, oy.field(0)?)? {
-                self.orders[1].insert(k.clone(), order_y.clone());
-                self.alike[1].insert(k, alike_y);
-            }
-            (order_x, order_y)
-        } else {
-            ((0..px.len()).collect(), (0..py.len()).collect())
-        };
-        for k in [0, 1] {
+        // (its name, parameters and type)
+        for k in 0..4 {
             if !self.cmp.same(ox.field(k)?, oy.field(k)?)? {
-                return self.no("fun_decl, check 3");
-            }
-        }
-        let same_type = if jp {
-            self.arrow(ox.field(3)?, oy.field(3)?, &order_x, &order_y)?
-        } else {
-            self.cmp.same(ox.field(3)?, oy.field(3)?)?
-        };
-        if !same_type {
-            return self.no("fun_decl, check 4");
-        }
-        if jp {
-            // A join point's parameter names are numbered by position (`_y.3`, `_y.4`, `val.5`, …: one
-            // counter, its numbers handed out after the order was taken), so a renaming that swaps two
-            // parameters swaps their numbers too (Stage 4a, Dec 18: `_y.15` and `val.16` against
-            // `val.15` and `_y.16` in Mathlib.Tactic.Translate.Reorder): the names are compared as a
-            // multiset of their stems and one of their numbers; each parameter's variable, type and
-            // borrow flag in the order taken.
-            let names = |img: &Image, ps: &[Ptr]| -> Result<(Vec<String>, Vec<u64>)> {
-                let (mut stems, mut numbers) = (vec![], vec![]);
-                for &p in ps {
-                    let n = img.name_string(img.obj(p)?.field(1)?)?;
-                    match n
-                        .rsplit_once('.')
-                        .and_then(|(s, k)| Some((s, k.parse::<u64>().ok()?)))
-                    {
-                        Some((s, k)) => {
-                            stems.push(s.to_string());
-                            numbers.push(k);
-                        }
-                        None => stems.push(n),
-                    }
-                }
-                stems.sort();
-                numbers.sort_unstable();
-                Ok((stems, numbers))
-            };
-            let (nx, ny) = (names(self.cmp.a, &px)?, names(self.cmp.b, &py)?);
-            if nx != ny {
-                return self.no(&format!(
-                    "a join point's parameter names, {nx:?} in the reference, {ny:?} here"
-                ));
-            }
-            for (i, j) in order_x.into_iter().zip(order_y) {
-                let (op, oq) = (self.cmp.a.obj(px[i])?, self.cmp.b.obj(py[j])?);
-                if op.num_objs() != 3 || oq.num_objs() != 3 || op.scalars() != oq.scalars() {
-                    return self.no("fun_decl, check 6");
-                }
-                for k in [0, 2] {
-                    if !self.cmp.same(op.field(k)?, oq.field(k)?)? {
-                        return self.no("fun_decl, check 7");
-                    }
-                }
-            }
-        } else {
-            for (&p, &q) in px.iter().zip(&py) {
-                if !self.cmp.same(p, q)? {
-                    return self.no("fun_decl, check 8");
-                }
+                return self.no("fun_decl, check 1");
             }
         }
         self.code(ox.field(4)?, oy.field(4)?)
+    }
+
+    /// A join point (its `FunDecl`) and the code after it, on each side. That code comes first: its jumps
+    /// say which parameter of one side is which of the other's.
+    fn join_point(&mut self, (x, after_x): (Ptr, Ptr), (y, after_y): (Ptr, Ptr)) -> Result<bool> {
+        let (a, b) = (self.cmp.a, self.cmp.b);
+        let (ox, oy) = (a.obj(x)?, b.obj(y)?);
+        if !ox.is_ctor() || !oy.is_ctor() || ox.num_objs() != 5 || oy.num_objs() != 5 {
+            return Ok(self.cmp.same(x, y)? && self.code(after_x, after_y)?);
+        }
+        let Some(jp) = uniq_number(a, ox.field(0)?)? else {
+            return self.no("join_point, check 1");
+        };
+        for k in [0, 1] {
+            if !self.cmp.same(ox.field(k)?, oy.field(k)?)? {
+                return self.no("join_point, check 2");
+            }
+        }
+        self.jumps.insert(jp.clone(), vec![]);
+        if !self.code(after_x, after_y)? {
+            return Ok(false);
+        }
+        let jumps = self.jumps.remove(&jp).unwrap_or_default();
+        if jumps.is_empty() {
+            self.unused.push((x, y));
+            return Ok(true);
+        }
+        let px: Vec<Ptr> = a.array(ox.field(2)?)?.collect();
+        let py: Vec<Ptr> = b.array(oy.field(2)?)?.collect();
+        let Some(pairs) = self.parameters(&px, &py, &jumps)? else {
+            self.no("a join point's parameters")?;
+            return self.inside(x);
+        };
+        self.done.insert(jp, pairs.clone());
+        let (order_x, order_y): (Vec<usize>, Vec<usize>) = pairs.into_iter().unzip();
+        if !self.arrow(ox.field(3)?, oy.field(3)?, &order_x, &order_y)?
+            || !self.code(ox.field(4)?, oy.field(4)?)?
+        {
+            return self.inside(x);
+        }
+        Ok(true)
+    }
+
+    /// The join points that nothing jumps to, once all else is compared: no jump says which of their parameters is
+    /// which, so the first use does. (Lean leaves some, never run, until its later passes: `emitLetDecl.emitReuse` of
+    /// v4.33's library.)
+    fn unused(&mut self) -> Result<bool> {
+        let (a, b) = (self.cmp.a, self.cmp.b);
+        while let Some((x, y)) = self.unused.pop() {
+            let (ox, oy) = (a.obj(x)?, b.obj(y)?);
+            let px: Vec<Ptr> = a.array(ox.field(2)?)?.collect();
+            let py: Vec<Ptr> = b.array(oy.field(2)?)?.collect();
+            if parameter_names(a, &px)? != parameter_names(b, &py)? {
+                self.no("a join point's parameters")?;
+                return self.inside(x);
+            }
+            if !self.code(ox.field(4)?, oy.field(4)?)? {
+                return self.inside(x);
+            }
+            // (those that the body uses have their partners now, and any other goes to one of its type)
+            let mut pairs: Vec<(usize, usize)> = vec![];
+            for used in [true, false] {
+                for (i, &p) in px.iter().enumerate() {
+                    let p = a.obj(p)?;
+                    let name =
+                        |img: &Image, o: &crate::image::Obj<'_>| generated(img, o.field(0)?, false);
+                    let of_p = name(a, &p)?.unwrap_or_default();
+                    let uniq = self.cmp.uniq.as_ref().expect("a renaming");
+                    if uniq.ab.contains_key(&of_p) != used || pairs.iter().any(|q| q.0 == i) {
+                        continue;
+                    }
+                    for (j, &q) in py.iter().enumerate() {
+                        let q = b.obj(q)?;
+                        let of_q = name(b, &q)?.unwrap_or_default();
+                        let uniq = self.cmp.uniq.as_ref().expect("a renaming");
+                        let one = match used {
+                            true => uniq.one(&of_p, &of_q),
+                            false => !uniq.ba.contains_key(&of_q),
+                        };
+                        if one
+                            && pairs.iter().all(|p| p.1 != j)
+                            && p.scalars() == q.scalars()
+                            && self.types(p.field(2)?, q.field(2)?)?
+                        {
+                            pairs.push((i, j));
+                            break;
+                        }
+                    }
+                }
+            }
+            let all = pairs.len() == px.len();
+            for &(i, j) in &pairs {
+                for k in [0, 2] {
+                    if !self
+                        .cmp
+                        .same(a.obj(px[i])?.field(k)?, b.obj(py[j])?.field(k)?)?
+                    {
+                        return self.inside(x);
+                    }
+                }
+            }
+            // (another of these, inside this one's scope and so compared after it, may jump to it)
+            if let Some(jp) = uniq_number(a, ox.field(0)?)? {
+                self.done.insert(jp, pairs.clone());
+            }
+            let (order_x, order_y): (Vec<usize>, Vec<usize>) = pairs.into_iter().unzip();
+            if !all || !self.arrow(ox.field(3)?, oy.field(3)?, &order_x, &order_y)? {
+                return self.inside(x);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Which parameter of the one side's join point is which of the other's (`Param`: `fvarId binderName
+    /// type`, and its borrow flag): the same type and flag, and every jump gives the two the same. Those of
+    /// one side that no jump tells apart always hold the same, so that one name stands for them all
+    /// ([`Uniq::stands_for`]). `None` when the two sides' parameters don't match so.
+    fn parameters(
+        &mut self,
+        px: &[Ptr],
+        py: &[Ptr],
+        jumps: &[Jump],
+    ) -> Result<Option<Vec<(usize, usize)>>> {
+        let (a, b) = (self.cmp.a, self.cmp.b);
+        let n = px.len();
+        let counted = |(x, y): &Jump| x.len() == n && y.len() == n;
+        if py.len() != n || !jumps.iter().all(counted) {
+            return Ok(None);
+        }
+        if parameter_names(a, px)? != parameter_names(b, py)? {
+            return Ok(None);
+        }
+        // Each of the reference's, with those of slean's that are given the same.
+        let mut like: Vec<(Vec<usize>, Vec<usize>)> = vec![];
+        for (i, &p) in px.iter().enumerate() {
+            let mut same = vec![];
+            for (j, &q) in py.iter().enumerate() {
+                let (op, oq) = (a.obj(p)?, b.obj(q)?);
+                if op.num_objs() == 3
+                    && oq.num_objs() == 3
+                    && op.scalars() == oq.scalars()
+                    && self.arguments(jumps, i, j)?
+                    && self.types(op.field(2)?, oq.field(2)?)?
+                {
+                    same.push(j);
+                }
+            }
+            match like.iter_mut().find(|(_, js)| *js == same) {
+                Some((is, _)) => is.push(i),
+                None => like.push((vec![i], same)),
+            }
+        }
+        if like.iter().any(|(is, js)| is.len() != js.len()) {
+            return Ok(None);
+        }
+        for (is, js) in &like {
+            for (side, ps, those) in [(0, px, is), (1, py, js)] {
+                let img = if side == 0 { a } else { b };
+                let mut of = Vec::with_capacity(those.len());
+                for &k in those {
+                    of.push(generated(img, img.obj(ps[k])?.field(0)?, false)?);
+                }
+                let mut of = of.into_iter();
+                let uniq = self.cmp.uniq.as_mut().expect("a renaming");
+                let first = of.next().flatten();
+                for other in of.flatten() {
+                    if let Some(first) = &first {
+                        uniq.stands_for[side].insert(other, first.clone());
+                    }
+                }
+            }
+            let (x, y) = (a.obj(px[is[0]])?.field(0)?, b.obj(py[js[0]])?.field(0)?);
+            if !self.cmp.same(x, y)? {
+                return Ok(None);
+            }
+        }
+        let pairs = like.into_iter().flat_map(|(is, js)| is.into_iter().zip(js));
+        let pairs: Vec<(usize, usize)> = pairs.collect();
+        // (a type may name another of the parameters: which one it is, is known only now)
+        for &(i, j) in &pairs {
+            let (x, y) = (a.obj(px[i])?.field(2)?, b.obj(py[j])?.field(2)?);
+            if !self.cmp.same(x, y)? {
+                return Ok(None);
+            }
+        }
+        Ok(Some(pairs))
+    }
+
+    /// Whether every one of `jumps` gives the reference's parameter `i` what it gives slean's `j`. (`Arg`:
+    /// `erased`, `fvar fvarId` or `type expr`.)
+    fn arguments(&mut self, jumps: &[Jump], i: usize, j: usize) -> Result<bool> {
+        const FVAR: u8 = 1;
+        let (a, b) = (self.cmp.a, self.cmp.b);
+        let variable = |img: &Image, p: Ptr| -> Result<Option<(String, Vec<u64>)>> {
+            if p.is_scalar() || img.part_of(p.0).is_none() {
+                return Ok(None);
+            }
+            let o = img.obj(p)?;
+            match o.is_ctor() && o.tag() == FVAR && o.num_objs() == 1 {
+                true => generated(img, o.field(0)?, false),
+                false => Ok(None),
+            }
+        };
+        for (x, y) in jumps {
+            let same = match (variable(a, x[i])?, variable(b, y[j])?) {
+                (Some(x), Some(y)) => self.cmp.uniq.as_ref().is_some_and(|u| u.one(&x, &y)),
+                (None, None) => self.types(x[i], y[j])?,
+                _ => false,
+            };
+            if !same {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Whether two types may be the same: the renaming, and what is known by it, are left as they are.
+    fn types(&mut self, x: Ptr, y: Ptr) -> Result<bool> {
+        if self.plain(x)? {
+            return self.cmp.same(x, y);
+        }
+        let (equal, uniq) = (FxHashSet::default(), self.cmp.uniq.clone());
+        let (a, b) = (self.cmp.a, self.cmp.b);
+        Cmp { a, b, equal, uniq }.same(x, y)
+    }
+
+    /// Whether the reference's `x` holds no generated name, as most types: there is nothing to rename.
+    fn plain(&mut self, x: Ptr) -> Result<bool> {
+        let (a, mut met, mut todo) = (self.cmp.a, vec![], vec![x]);
+        let mut plain = true;
+        while let Some(p) = todo.pop() {
+            if p.is_scalar() || a.part_of(p.0).is_none() {
+                continue;
+            }
+            match self.plain.get(&p.0) {
+                Some(true) => {}
+                Some(false) => plain = false,
+                None if generated(a, p, false)?.is_some() => plain = false,
+                None => {
+                    self.plain.insert(p.0, true);
+                    met.push(p.0);
+                    todo.extend(a.obj(p)?.children());
+                }
+            }
+            if !plain {
+                met.iter().for_each(|p| drop(self.plain.remove(p)));
+                self.plain.insert(x.0, false);
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// A join point's type, an arrow over its parameters in their order (`Expr.forallE`,
@@ -1098,163 +1249,28 @@ impl<'a> Lcnf<'_, 'a> {
         }
         self.cmp.same(rx, ry)
     }
+}
 
-    /// A jump's argument order on `side`: its join point's parameter order (none recorded: as they
-    /// are).
-    fn order_of(&self, side: usize, fvar: Ptr, n: usize) -> Result<Vec<usize>> {
-        Ok(uniq_number(self.img(side), fvar)?
-            .and_then(|k| self.orders[side].get(&k).cloned())
-            .filter(|o| o.len() == n)
-            .unwrap_or_else(|| (0..n).collect()))
-    }
-
-    /// A jump's interchangeable argument positions on `side` (in its join point's order), when
-    /// the join point's order was recorded for that many arguments.
-    fn alike_of(&self, side: usize, fvar: Ptr, n: usize) -> Result<Vec<std::ops::Range<usize>>> {
-        let Some(k) = uniq_number(self.img(side), fvar)? else {
-            return Ok(vec![]);
-        };
-        if self.orders[side].get(&k).is_none_or(|o| o.len() != n) {
-            return Ok(vec![]);
-        }
-        Ok(self.alike[side].get(&k).cloned().unwrap_or_default())
-    }
-
-    /// A join point's parameters (`Param`s: `fvarId` first) in the order `body` first reads them,
-    /// then those it never reads by their type's shape and borrow flag (Mathlib.Tactic.IntervalCases
-    /// under DEC-9: unused parameters declared in another order), the rest in their order; and the
-    /// ranges of that order holding unread parameters alike in type and flag (interchangeable).
-    fn param_order(
-        &mut self,
-        side: usize,
-        params: &[Ptr],
-        body: Ptr,
-    ) -> Result<(Vec<usize>, Vec<std::ops::Range<usize>>)> {
-        let mut names = Vec::with_capacity(params.len());
-        for &p in params {
-            names.push(self.binder(side, p)?);
-        }
-        let mut reads = Vec::new();
-        self.reads(side, body, &mut reads)?;
-        let mut order: Vec<usize> = Vec::new();
-        for r in &reads {
-            if let Some(i) = names.iter().position(|n| n.as_ref() == Some(r))
-                && !order.contains(&i)
-            {
-                order.push(i);
+/// The binder names of a join point's parameters: their stems and their numbers. They are numbered by position
+/// (`_y.3`, `_y.4`, `val.5`, …: one counter, its numbers handed out after the order was taken), so a renaming that
+/// swaps two parameters swaps their numbers too (Stage 4a, Dec 18: `_y.15` and `val.16` against `val.15` and `_y.16`
+/// in Mathlib.Tactic.Translate.Reorder): each is a multiset.
+fn parameter_names(img: &Image, ps: &[Ptr]) -> Result<(Vec<String>, Vec<u64>)> {
+    let (mut stems, mut numbers) = (vec![], vec![]);
+    for &p in ps {
+        let name = img.name_string(img.obj(p)?.field(1)?)?;
+        let split = name.rsplit_once('.');
+        match split.and_then(|(s, k)| Some((s, k.parse::<u64>().ok()?))) {
+            Some((s, k)) => {
+                stems.push(s.to_string());
+                numbers.push(k);
             }
-        }
-        let img = self.img(side);
-        let key = |i: usize| -> Result<(String, Vec<u8>)> {
-            let o = img.obj(params[i])?;
-            if o.num_objs() != 3 {
-                return Ok((String::new(), o.scalars().to_vec()));
-            }
-            Ok((shape(img, o.field(2)?)?, o.scalars().to_vec()))
-        };
-        let mut unread: Vec<(usize, (String, Vec<u8>))> = (0..params.len())
-            .filter(|i| !order.contains(i))
-            .map(|i| Ok((i, key(i)?)))
-            .collect::<Result<_>>()?;
-        unread.sort_by(|x, y| x.1.cmp(&y.1));
-        let mut alike = vec![];
-        let mut s = 0;
-        while s < unread.len() {
-            let mut e = s + 1;
-            while e < unread.len() && unread[e].1 == unread[s].1 {
-                e += 1;
-            }
-            if e - s > 1 {
-                alike.push(order.len() + s..order.len() + e);
-            }
-            s = e;
-        }
-        order.extend(unread.into_iter().map(|(i, _)| i));
-        Ok((order, alike))
-    }
-
-    /// The `_uniq` names `code` reads on `side`, in order (a jump's arguments in its join point's
-    /// order, a nested join point's order recorded on the way).
-    fn reads(&mut self, side: usize, code: Ptr, out: &mut Vec<Vec<u64>>) -> Result<()> {
-        let img = self.img(side);
-        let mut code = code;
-        loop {
-            if code.is_scalar() {
-                return Ok(());
-            }
-            let o = img.obj(code)?;
-            if !o.is_ctor() {
-                return self.reads_any(side, code, out);
-            }
-            match (o.tag(), o.num_objs()) {
-                (CODE_LET, 2) => {
-                    // `LetDecl` (`fvarId binderName type value`): what its type and value read.
-                    let d = img.obj(o.field(0)?)?;
-                    for k in 2..d.num_objs() {
-                        self.reads_any(side, d.field(k)?, out)?;
-                    }
-                }
-                (CODE_FUN | CODE_JP, 2) => {
-                    let d = img.obj(o.field(0)?)?;
-                    if d.num_objs() == 5 {
-                        if o.tag() == CODE_JP {
-                            let params: Vec<Ptr> = img.array(d.field(2)?)?.collect();
-                            let (order, alike) = self.param_order(side, &params, d.field(4)?)?;
-                            if let Some(k) = uniq_number(img, d.field(0)?)? {
-                                self.orders[side].insert(k.clone(), order);
-                                self.alike[side].insert(k, alike);
-                            }
-                        }
-                        self.reads(side, d.field(4)?, out)?;
-                    }
-                }
-                (CODE_JMP, 2) => {
-                    let args: Vec<Ptr> = img.array(o.field(1)?)?.collect();
-                    for i in self.order_of(side, o.field(0)?, args.len())? {
-                        self.reads_any(side, args[i], out)?;
-                    }
-                    return Ok(());
-                }
-                (CODE_CASES, 1) => {
-                    let c = img.obj(o.field(0)?)?;
-                    if c.num_objs() != 4 {
-                        return self.reads_any(side, code, out);
-                    }
-                    self.reads_any(side, c.field(2)?, out)?;
-                    let alts: Vec<Ptr> = img.array(c.field(3)?)?.collect();
-                    for a in alts {
-                        let oa = img.obj(a)?;
-                        if oa.num_objs() > 0 {
-                            self.reads(side, oa.field(oa.num_objs() - 1)?, out)?;
-                        }
-                    }
-                    return Ok(());
-                }
-                (CODE_RETURN, 1) => return self.reads_any(side, o.field(0)?, out),
-                _ => return self.reads_any(side, code, out),
-            }
-            code = o.field(1)?;
+            None => stems.push(name),
         }
     }
-
-    /// The `_uniq` names under `p` on `side`, depth first.
-    fn reads_any(&self, side: usize, p: Ptr, out: &mut Vec<Vec<u64>>) -> Result<()> {
-        let img = self.img(side);
-        let mut todo = vec![p];
-        while let Some(q) = todo.pop() {
-            if q.is_scalar() || img.part_of(q.0).is_none() {
-                continue;
-            }
-            if let Some(k) = uniq_number(img, q)? {
-                out.push(k);
-                continue;
-            }
-            let mut children = img.obj(q)?.children();
-            children.reverse();
-            todo.extend(children);
-        }
-        Ok(())
-    }
+    stems.sort();
+    numbers.sort_unstable();
+    Ok((stems, numbers))
 }
 
 /// The numbers of the name `_uniq.<N>` (or `_uniq.<N>.<M>…`, a child generator's: LCNF's fresh
@@ -1262,38 +1278,6 @@ impl<'a> Lcnf<'_, 'a> {
 /// of small numbers down to `Name.str .anonymous "_uniq"`.
 fn uniq_number(img: &Image, p: Ptr) -> Result<Option<Vec<u64>>> {
     Ok(generated(img, p, false)?.map(|(_, numbers)| numbers))
-}
-
-/// The shape of the value at `p` in `img`, as text: its constructors (tags and fields), strings,
-/// names (generated ones as `_uniq`) and boxed numbers, without scalar data (a term's cached hash
-/// follows the names under it): equal for two values the same up to a renaming.
-fn shape(img: &Image, p: Ptr) -> Result<String> {
-    let mut out = String::new();
-    let mut todo = vec![p];
-    while let Some(q) = todo.pop() {
-        if q.is_scalar() {
-            out.push_str(&format!("#{} ", q.0 >> 1));
-            continue;
-        }
-        if img.part_of(q.0).is_none() {
-            out.push_str(&format!("@{:x} ", q.0));
-            continue;
-        }
-        if uniq_number(img, q)?.is_some() {
-            out.push_str("_uniq ");
-            continue;
-        }
-        let o = img.obj(q)?;
-        if let Ok(s) = o.str() {
-            out.push_str(&format!("{s:?} "));
-            continue;
-        }
-        out.push_str(&format!("{}/{}( ", o.tag(), o.children().len()));
-        let mut children = o.children();
-        children.reverse();
-        todo.extend(children);
-    }
-    Ok(out)
 }
 
 /// A generated name at `p` in `img`: its prefix and numbers. `_uniq.<N>…` ([`uniq_number`]), and
@@ -1342,11 +1326,28 @@ struct Uniq {
     maps: bool,
     ab: FxHashMap<(String, Vec<u64>), (String, Vec<u64>)>,
     ba: FxHashMap<(String, Vec<u64>), (String, Vec<u64>)>,
+    /// Each side's names that another of that side stands for, both always holding the same (a join
+    /// point's parameters, [`Lcnf::parameters`]).
+    stands_for: [FxHashMap<(String, Vec<u64>), (String, Vec<u64>)>; 2],
     /// With `maps`: the pairs compared that hold a name renamed to another number (the names
     /// themselves, and what holds them), which a differing cached hash needs below it.
     moved: FxHashSet<(u64, u64)>,
     /// With `maps`: each pair of objects compared, its pairs of children.
     kids: FxHashMap<(u64, u64), Vec<(u64, u64)>>,
+}
+
+impl Uniq {
+    /// The name that stands for `n` of side `side`: itself, if no other does.
+    fn of(&self, side: usize, n: (String, Vec<u64>)) -> (String, Vec<u64>) {
+        self.stands_for[side].get(&n).cloned().unwrap_or(n)
+    }
+
+    /// Whether the renaming has the reference's `i` as slean's `j`.
+    fn one(&self, i: &(String, Vec<u64>), j: &(String, Vec<u64>)) -> bool {
+        let i = self.stands_for[0].get(i).unwrap_or(i);
+        let j = self.stands_for[1].get(j).unwrap_or(j);
+        self.ab.get(i) == Some(j)
+    }
 }
 
 /// A pair of `PersistentHashMap`s met while comparing ([`Uniq::maps`]): each side's entries, and
@@ -1539,6 +1540,7 @@ impl Cmp<'_> {
                     if u.maps && i != j {
                         u.moved.insert((x.0, y.0));
                     }
+                    let (i, j) = (u.of(0, i), u.of(1, j));
                     match (u.ab.get(&i), u.ba.get(&j)) {
                         (None, None) => {
                             u.ab.insert(i.clone(), j.clone());
@@ -1835,7 +1837,10 @@ mod tests {
         let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("tests/data/equiv")
             .join(name);
-        Image::open_module(&p).unwrap()
+        let mut bytes = std::fs::read(&p).unwrap();
+        // (every branch's tests read them, as files of its own release: spec 017 FR2)
+        bytes[40..80].copy_from_slice(slean_base::lean_release::GITHASH.as_bytes());
+        Image::from_parts(vec![crate::image::Part::from_vec(p, bytes).unwrap()]).unwrap()
     }
 
     /// The `_uniq.<N>` names reachable from [`UNIQ_RENAMED`]'s entries in `img`: (extension, entry
@@ -2318,8 +2323,8 @@ mod tests {
                 .write_part(
                     self,
                     root,
-                    "4.36.0",
-                    &"0".repeat(40),
+                    slean_base::lean_release::VERSION,
+                    slean_base::lean_release::GITHASH,
                     crate::header::FLAG_GMP,
                     2,
                 )
@@ -2503,6 +2508,299 @@ mod tests {
             !same([0, 1, 2, 3], [21, 20, 22, 23]),
             "the read parameter's argument"
         );
+    }
+
+    /// A type of a compiled declaration's: a constant, or a variable by its `_uniq` number.
+    #[derive(Clone, Copy)]
+    enum Ty {
+        Const(&'static str),
+        Var(u64),
+    }
+
+    impl Graph {
+        fn ty(&mut self, ty: Ty) -> Child<usize> {
+            match ty {
+                Ty::Const(name) => {
+                    let name = self.name(name);
+                    self.expr(4, vec![name, ANONYMOUS], 0x1234, 0)
+                }
+                Ty::Var(n) => {
+                    let v = self.uniq(n);
+                    self.expr(1, vec![v], 0x77, 0)
+                }
+            }
+        }
+
+        fn return_of(&mut self, n: u64) -> Child<usize> {
+            let v = self.uniq(n);
+            self.add(GNode::Ctor(CODE_RETURN, vec![v], vec![]))
+        }
+
+        fn jump_to(&mut self, target: u64, args: &[u64]) -> Child<usize> {
+            let mut fields = vec![];
+            for &n in args {
+                let v = self.uniq(n);
+                fields.push(self.add(GNode::Ctor(1, vec![v], vec![])));
+            }
+            let (target, args) = (self.uniq(target), self.add(GNode::Array(fields)));
+            self.add(GNode::Ctor(CODE_JMP, vec![target, args], vec![]))
+        }
+
+        /// `let n := f args`, then `then`.
+        fn let_of(&mut self, n: u64, f: u64, args: &[u64], then: Child<usize>) -> Child<usize> {
+            let mut fields = vec![];
+            for &n in args {
+                let v = self.uniq(n);
+                fields.push(self.add(GNode::Ctor(1, vec![v], vec![])));
+            }
+            // (`LetValue.fvar`)
+            let (f, args) = (self.uniq(f), self.add(GNode::Array(fields)));
+            let value = self.add(GNode::Ctor(4, vec![f, args], vec![]));
+            let (fvar, name) = (self.uniq(n), self.name(&format!("_x.{n}")));
+            let ty = self.ty(Ty::Const("Nat"));
+            let decl = self.add(GNode::Ctor(0, vec![fvar, name, ty, value], vec![]));
+            self.add(GNode::Ctor(CODE_LET, vec![decl, then], vec![]))
+        }
+
+        /// Join point `n` with the parameters `ps` (a `_uniq` number and a type each), then `then`.
+        fn join_point(
+            &mut self,
+            n: u64,
+            ps: &[(u64, Ty)],
+            body: Child<usize>,
+            then: Child<usize>,
+        ) -> Child<usize> {
+            let mut fields = vec![];
+            for &(n, ty) in ps {
+                let (fvar, user, ty) = (self.uniq(n), self.name(&format!("p{n}")), self.ty(ty));
+                fields.push(self.add(GNode::Ctor(0, vec![fvar, user, ty], vec![0; 8])));
+            }
+            let ps = self.add(GNode::Array(fields));
+            let (jp, name) = (self.uniq(n), self.name(&format!("_jp.{n}")));
+            let ty = self.ty(Ty::Const("Unit"));
+            let fun = self.add(GNode::Ctor(0, vec![jp, name, ps, ty, body], vec![]));
+            self.add(GNode::Ctor(CODE_JP, vec![fun, then], vec![]))
+        }
+
+        /// A compiled declaration over the variables `own` with the code `code`, alone in its module.
+        fn decl(mut self, own: std::ops::Range<u64>, code: Child<usize>) -> Image {
+            let value = self.add(GNode::Ctor(0, vec![code], vec![]));
+            let own = own.map(|n| self.uniq(n)).collect();
+            let sig = self.add(GNode::Array(own));
+            let decl = self.add(GNode::Ctor(0, vec![sig, value, ANONYMOUS], vec![0; 8]));
+            let root = self.add(GNode::Array(vec![decl]));
+            self.write(root)
+        }
+    }
+
+    /// Whether two modules of one compiled declaration each are the same to the comparison.
+    fn same_code(a: &Image, b: &Image) -> bool {
+        let apart = uniq_mismatch(a, b, a.root(), b.root(), Renamed::Lcnf);
+        apart.unwrap().is_none()
+    }
+
+    /// A compiled declaration over the variables 20 to 22 whose code is two join points and a jump: 1
+    /// returns its parameter 10 and never reads the others (`inner`, each a `_uniq` number and a type's
+    /// name), 2 only jumps on to 1, passing `on` of its own `outer`; and 2 is passed `jump`.
+    fn handed_on(
+        inner: [(u64, &'static str); 3],
+        outer: [(u64, &'static str); 3],
+        on: [u64; 3],
+        jump: [u64; 3],
+    ) -> Image {
+        let mut g = Graph::default();
+        let typed = |ps: [(u64, &'static str); 3]| ps.map(|(n, ty)| (n, Ty::Const(ty)));
+        let (then, body) = (g.jump_to(2, &jump), g.jump_to(1, &on));
+        let second = g.join_point(2, &typed(outer), body, then);
+        let body = g.return_of(10);
+        let code = g.join_point(1, &typed(inner), body, second);
+        g.decl(20..23, code)
+    }
+
+    /// spec 001 DEC-9 (`simplify` of tests/lean/compiler/join_point_parameters.lean): what a join point
+    /// only hands on to parameters another one never reads is not read either, so that either's parameters
+    /// may come in another order. Which value is read shows, and so does the type of what isn't (positive
+    /// controls).
+    #[test]
+    fn join_points_compare_up_to_the_order_of_what_they_hand_on() {
+        const NAT: &str = "Nat";
+        let (inner, outer) = (
+            [10, 11, 12].map(|n| (n, NAT)),
+            [13, 14, 15].map(|n| (n, NAT)),
+        );
+        let base = handed_on(inner, outer, [13, 14, 15], [20, 21, 22]);
+        let same = |inner: [usize; 3], outer: [usize; 3], on: [u64; 3], jump: [u64; 3]| {
+            let (ps, qs) = ([10, 11, 12], [13, 14, 15]);
+            let img = handed_on(
+                inner.map(|i| (ps[i], NAT)),
+                outer.map(|i| (qs[i], NAT)),
+                on,
+                jump,
+            );
+            same_code(&base, &img)
+        };
+        // The first's parameters in another order, the second's, and both.
+        assert!(same([0, 1, 2], [0, 1, 2], [13, 14, 15], [20, 21, 22]));
+        assert!(same([0, 2, 1], [0, 1, 2], [13, 15, 14], [20, 21, 22]));
+        assert!(same([0, 1, 2], [2, 0, 1], [13, 14, 15], [22, 20, 21]));
+        assert!(same([1, 0, 2], [1, 2, 0], [14, 13, 15], [21, 22, 20]));
+        // Another value read: the declaration passes another one, or the second join point does.
+        assert!(!same([0, 1, 2], [0, 1, 2], [13, 14, 15], [21, 20, 22]));
+        assert!(!same([0, 1, 2], [0, 1, 2], [14, 13, 15], [20, 21, 22]));
+        // An unread `UInt8` given what the unread `Nat` got.
+        let typed = |jump| {
+            let (p, q) = ([10, 11, 12], [13, 14, 15]);
+            let ty = [NAT, NAT, "UInt8"];
+            let of = |n: [u64; 3]| [0, 1, 2].map(|i| (n[i], ty[i]));
+            handed_on(of(p), of(q), q, jump)
+        };
+        assert!(!same_code(&typed([20, 21, 22]), &typed([20, 22, 21])));
+    }
+
+    /// spec 001 DEC-9: a type tells a parameter nothing reads apart, by the variables it names too. Two of
+    /// types `α` and `β` don't get each other's values (`α` and `β` the declaration's own, or parameters
+    /// beside them), and `α` and `β` themselves don't change places, whoever's type names one: another
+    /// parameter's, or one's of a join point inside.
+    #[test]
+    fn join_points_tell_what_they_do_not_read_apart_by_the_variables_of_its_type() {
+        let (ty, nat) = (Ty::Const("Type"), Ty::Const("Nat"));
+        // Join point 1, passed `jump` of the variables 20 to 23, returns 22 whatever it gets.
+        let alone = |ps: [(u64, Ty); 4], jump: [u64; 4]| {
+            let mut g = Graph::default();
+            let (then, body) = (g.jump_to(1, &jump), g.return_of(22));
+            let code = g.join_point(1, &ps, body, then);
+            g.decl(20..24, code)
+        };
+        // Two numbers, one value of type 20 and one of type 21.
+        let outside = [(10, nat), (11, Ty::Var(20)), (12, Ty::Var(21)), (13, nat)];
+        let base = alone(outside, [22, 22, 23, 23]);
+        assert!(same_code(&base, &alone(outside, [23, 22, 23, 22])));
+        assert!(!same_code(&base, &alone(outside, [22, 23, 22, 23])));
+        let [n, x, y, m] = outside;
+        assert!(same_code(&base, &alone([y, m, n, x], [23, 23, 22, 22])));
+        assert!(!same_code(&base, &alone([y, m, n, x], [22, 23, 22, 23])));
+        // Two types, a value of the first, and a number.
+        let of_its_own = [(10, ty), (11, ty), (12, Ty::Var(10)), (13, nat)];
+        let base = alone(of_its_own, [20, 21, 22, 23]);
+        let [t, u, x, m] = of_its_own;
+        assert!(same_code(&base, &alone([x, u, m, t], [22, 21, 23, 20])));
+        assert!(!same_code(&base, &alone(of_its_own, [21, 20, 22, 23])));
+        // Two types, the second of which only a parameter of join point 2, inside, names.
+        let inside = |jump: [u64; 2]| {
+            let mut g = Graph::default();
+            let (then, on, body) = (g.jump_to(1, &jump), g.jump_to(2, &[22]), g.return_of(22));
+            let body = g.join_point(2, &[(14, Ty::Var(11))], body, on);
+            let code = g.join_point(1, &[(10, ty), (11, ty)], body, then);
+            g.decl(20..24, code)
+        };
+        assert!(same_code(&inside([20, 21]), &inside([20, 21])));
+        assert!(!same_code(&inside([20, 21]), &inside([21, 20])));
+    }
+
+    /// spec 001 DEC-9 (`emitLetDecl.emitReuse` of Lean v4.33's library): a join point that nothing jumps to is
+    /// compared by what it does with its parameters, whose order nobody knows. What it would give another one doesn't
+    /// tell that one's apart.
+    #[test]
+    fn a_join_point_that_nothing_jumps_to_is_known_by_its_uses() {
+        // 1 returns 10; 2, which nothing jumps to, gives 1 `on` of its own 13 and 14 (or of 20 and 21), and the
+        // declaration gives it `jump`.
+        let decl = |inner: [u64; 2], types: [&'static str; 2], on: [u64; 2], jump: [u64; 2]| {
+            let mut g = Graph::default();
+            let typed = |n: [u64; 2]| [0, 1].map(|i| (n[i], Ty::Const(types[i])));
+            let (then, body) = (g.jump_to(1, &jump), g.jump_to(1, &on));
+            let second = g.join_point(2, &typed([13, 14]), body, then);
+            let body = g.return_of(10);
+            let code = g.join_point(1, &inner.map(|n| (n, Ty::Const("Nat"))), body, second);
+            g.decl(20..22, code)
+        };
+        let nat = ["Nat"; 2];
+        let base = decl([10, 11], nat, [13, 14], [20, 21]);
+        // 1's in another order, and 2's: the same names in its text are the others then.
+        assert!(same_code(&base, &decl([11, 10], nat, [13, 14], [21, 20])));
+        assert!(same_code(&base, &decl([10, 11], nat, [14, 13], [20, 21])));
+        for on in [[13, 13], [13, 20], [20, 21]] {
+            assert!(!same_code(&base, &decl([10, 11], nat, on, [20, 21])));
+        }
+        // (of two types, one is which)
+        let of_two = |on| decl([10, 11], ["Nat", "UInt8"], on, [20, 21]);
+        assert!(!same_code(&of_two([13, 14]), &of_two([14, 13])));
+        assert!(same_code(&of_two([13, 20]), &of_two([13, 20])));
+        assert!(!same_code(&of_two([13, 20]), &of_two([14, 20])));
+    }
+
+    /// spec 001 DEC-9 (`Std.DTreeMap.Internal.Impl.Const.alter` of Mathlib.Tactic.GCongr.Core): a join point that
+    /// nothing jumps to may jump to another that nothing else jumps to. What it gives that one follows the order found
+    /// for that one's parameters, and what it gives another of them shows (positive controls).
+    #[test]
+    fn a_join_point_that_nothing_jumps_to_may_jump_to_another() {
+        // 1 reads 10, 11 and 12 in that order; 2, which nothing jumps to, gives it `on`; the declaration returns 20.
+        let decl = |inner: [u64; 3], outer: [u64; 3], on: [u64; 3]| {
+            let mut g = Graph::default();
+            let typed = |n: [u64; 3]| n.map(|n| (n, Ty::Const("Nat")));
+            let (then, body) = (g.return_of(20), g.jump_to(1, &on));
+            let second = g.join_point(2, &typed(outer), body, then);
+            let body = g.return_of(30);
+            let body = g.let_of(30, 23, &[10, 11, 12], body);
+            let code = g.join_point(1, &typed(inner), body, second);
+            g.decl(20..24, code)
+        };
+        let base = decl([10, 11, 12], [14, 15, 16], [14, 21, 22]);
+        // 1's parameters in another order, 2's, and both.
+        assert!(same_code(
+            &base,
+            &decl([12, 10, 11], [14, 15, 16], [22, 14, 21])
+        ));
+        assert!(same_code(
+            &base,
+            &decl([10, 11, 12], [16, 14, 15], [14, 21, 22])
+        ));
+        assert!(same_code(
+            &base,
+            &decl([11, 12, 10], [15, 16, 14], [21, 22, 14])
+        ));
+        // Another value given: 11 gets 22, and 12 gets 21; or both get one.
+        assert!(!same_code(
+            &base,
+            &decl([10, 11, 12], [14, 15, 16], [14, 22, 21])
+        ));
+        assert!(!same_code(
+            &base,
+            &decl([12, 10, 11], [14, 15, 16], [21, 14, 22])
+        ));
+        assert!(!same_code(
+            &base,
+            &decl([10, 11, 12], [14, 15, 16], [14, 21, 21])
+        ));
+        // One parameter of 2's given twice is not two.
+        let twice = decl([10, 11, 12], [14, 15, 16], [14, 14, 15]);
+        assert!(same_code(
+            &twice,
+            &decl([12, 10, 11], [15, 16, 14], [16, 15, 15])
+        ));
+        assert!(!same_code(
+            &twice,
+            &decl([12, 10, 11], [15, 16, 14], [15, 15, 16])
+        ));
+    }
+
+    /// spec 001 DEC-9 (`Std.Time.Format.Modifier`, 35 join points one inside another): what a join point's
+    /// body reads is read once for each one around it, not twice as often at every level, which 100 of them
+    /// would never end.
+    #[test]
+    fn join_points_inside_each_other_are_compared_in_time() {
+        let nested = |last: u64| {
+            let mut g = Graph::default();
+            let mut code = g.return_of(last);
+            for n in 1..=100 {
+                let then = g.jump_to(n, &[20, 21]);
+                let ps = [2 * n, 2 * n + 1].map(|p| (1000 + p, Ty::Const("Nat")));
+                code = g.join_point(n, &ps, code, then);
+            }
+            g.decl(20..22, code)
+        };
+        // (The innermost one returns its first parameter, or its second.)
+        assert!(same_code(&nested(1002), &nested(1002)));
+        assert!(!same_code(&nested(1002), &nested(1003)));
     }
 
     /// spec 001 DEC-9 (Mathlib.Tactic.Translate.Reorder under Stage 4a): a join point's parameter

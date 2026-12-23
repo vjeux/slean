@@ -27,6 +27,11 @@ pub const HEADER_SIZE: usize = 88;
 /// Bit 0 of `flags`: persisted bignums use GMP's `__mpz_struct` layout (64-bit limbs).
 pub const FLAG_GMP: u8 = 1;
 
+/// Bit 1 of `flags` (slean's, spec 017 FR54): the region holds references to objects a pack's rows
+/// build (a snapshot of an environment imported from module packs), which only a reader given the
+/// packs resolves; never in a Lean file.
+pub const FLAG_PACK_REFS: u8 = 2;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Header {
     pub version: u8,
@@ -49,8 +54,10 @@ impl Header {
         if bytes.len() < HEADER_SIZE || &bytes[..5] != b"olean" {
             return Err(Error::NotOlean(path.to_path_buf()));
         }
+        if !of_this_lean(bytes) {
+            return Err(Error::AnotherLean(path.to_path_buf()));
+        }
         let version = bytes[5];
-        // Any release's file: the tools read the oleans of whichever toolchain they inspect.
         if !(2..=4).contains(&version) {
             return Err(Error::Unsupported(
                 path.to_path_buf(),
@@ -58,7 +65,7 @@ impl Header {
             ));
         }
         let flags = bytes[6];
-        if flags & !FLAG_GMP != 0 {
+        if flags & !(FLAG_GMP | FLAG_PACK_REFS) != 0 {
             return Err(Error::Unsupported(
                 path.to_path_buf(),
                 format!("olean flags {flags:#x}"),
@@ -88,6 +95,13 @@ impl Header {
     }
 }
 
+/// spec 017 FR2: whether the file that begins with `header` is of the Lean release that slean stands for:
+/// built by its commit, which stock Lean's release compares too. What another one's modules state of the
+/// library is of its library, and can be false of this one's.
+pub fn of_this_lean(header: &[u8]) -> bool {
+    header.get(40..80) == Some(slean_base::lean_release::GITHASH.as_bytes())
+}
+
 fn c_string(b: &[u8]) -> String {
     let end = b.iter().position(|&c| c == 0).unwrap_or(b.len());
     String::from_utf8_lossy(&b[..end]).into_owned()
@@ -102,12 +116,37 @@ mod tests {
         let h = Header {
             version: 2,
             flags: FLAG_GMP,
-            lean_version: "4.34.1".into(),
-            githash: "5045d0056413266e57c625dcd7c365b10e377c52".into(),
+            lean_version: slean_base::lean_release::VERSION.into(),
+            githash: slean_base::lean_release::GITHASH.into(),
             base_addr: 0x31fc_9d50_0000,
         };
         let b = h.to_bytes();
         assert_eq!(Header::parse(&b, Path::new("x")).unwrap(), h);
+    }
+
+    /// spec 017 FR2: a file that another Lean wrote is refused, whatever byte of the commit differs, in
+    /// stock Lean's words; its version's text alone says nothing, as in stock Lean.
+    #[test]
+    fn a_file_of_another_lean_is_refused() {
+        let ours = Header {
+            version: 2,
+            flags: FLAG_GMP,
+            lean_version: slean_base::lean_release::VERSION.into(),
+            githash: slean_base::lean_release::GITHASH.into(),
+            base_addr: 0x1000_0000,
+        }
+        .to_bytes();
+        let parse = |b: &[u8]| Header::parse(b, Path::new("A.olean"));
+        assert!(parse(&ours).is_ok());
+        for at in 40..80 {
+            let mut b = ours;
+            b[at] ^= 1;
+            let e = parse(&b).unwrap_err().to_string();
+            assert_eq!(e, "failed to read file 'A.olean', incompatible header");
+        }
+        let mut b = ours;
+        b[7..12].copy_from_slice(b"4.0.0");
+        assert!(parse(&b).is_ok());
     }
 
     /// spec 017 FR2: files that are not module data are rejected.
@@ -119,6 +158,7 @@ mod tests {
         ));
         let mut b = [0u8; HEADER_SIZE];
         b[..5].copy_from_slice(b"olean");
+        b[40..80].copy_from_slice(slean_base::lean_release::GITHASH.as_bytes());
         b[5] = 9;
         assert!(matches!(
             Header::parse(&b, Path::new("x")),

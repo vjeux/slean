@@ -16,13 +16,11 @@ use slean_rt::containers::{HashMapExt, HashSetExt};
 pub type FoundVars = HashSet<Nat>;
 
 /// `collectVar x s`: `s.insert x`.
-#[lean_obj::lean_export("Lean.Meta.Grind.collectVar")]
 pub fn collect_var(x: Nat, s: FoundVars) -> FoundVars {
     s.insert(x)
 }
 
 /// `FoundVars.toArray s`: the variables, sorted (`qsort` of distinct numbers).
-#[lean_obj::lean_export("Lean.Meta.Grind.FoundVars.toArray", boxed)]
 pub fn found_vars_to_array(s: &FoundVars) -> LArray<Nat> {
     let mut xs: Vec<Nat> = s.fold(Vec::new(), |mut acc, x| {
         acc.push(x.clone());
@@ -38,7 +36,6 @@ pub fn rename(f: &VarRename, x: &Nat) -> Nat {
 }
 
 /// `mkVarRename new2old`: each old variable mapped to its index.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkVarRename", boxed)]
 pub fn mk_var_rename(new2old: &LArray<Nat>) -> VarRename {
     let mut old2new: HashMap<Nat, Nat> = HashMap::empty();
     for (new, old) in new2old.iter().enumerate() {

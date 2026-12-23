@@ -1,6 +1,7 @@
 //! `Lean.Meta.Tactic.Assert` (`Lean/Meta/Tactic/Assert.lean`): adding hypotheses to a goal
 //! (`assert`, `note`, `define`, `assertExt`, `assertAfter`, `assertHypotheses`).
 
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use crate::meta::meta_tactic::calls;
@@ -35,13 +36,6 @@ pub fn init() {
     NAME_ASSERT_AFTER.set(simple_name("assertAfter"));
     NAME_ASSERT_HYPOTHESES.set(simple_name("assertHypotheses"));
     NAME_EQ.set(simple_name("Eq"));
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a fresh metavariable"),
-    }
 }
 
 /// `mvarId.assert name type val`: `Ctx ⊢ target` to `Ctx ⊢ type → target` (`val : type`).
@@ -335,19 +329,6 @@ pub mod exports {
             .map(super::assert_after_result_to_lean)
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.assertAfter'", boxed)]
-    pub fn assert_after_prime(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        fvar_id: FVarId,
-        user_name: Name,
-        ty: Expr,
-        val: Expr,
-    ) -> MetaResult<lean_types::lean::meta::tactic::assert::AssertAfterResult> {
-        super::assert_after_prime(m, &mvar_id, &fvar_id, user_name, ty, val)
-            .map(super::assert_after_result_to_lean)
-    }
-
     #[lean_obj::lean_export("Lean.MVarId.assertHypotheses", boxed)]
     pub fn assert_hypotheses(
         m: &mut MetaM<'_>,
@@ -403,7 +384,6 @@ pub mod exports {
         super::define(m, &mvar_id, name, ty, val)
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.assertExt", boxed)]
     pub fn assert_ext(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

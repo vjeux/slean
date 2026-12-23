@@ -212,6 +212,16 @@ fn mk_size_of_minors<T>(
     minor_fvars2: &[Expr],
     k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T>,
 ) -> R<T> {
+    if minor_fvars.len() != minor_fvars2.len() {
+        return crate::meta::imports::panic_meta(
+            m,
+            "_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfMinors",
+            "Lean.Meta.SizeOf",
+            103,
+            2,
+            "assertion violation: minorFVars.size == minorFVars'.size\n  ",
+        );
+    }
     mk_size_of_minors_loop(
         m,
         motive_fvars,
@@ -242,7 +252,8 @@ fn mk_size_of_minors_loop<'k, T>(
     let t = infer(m, &minor_fvars[i])?;
     m.forall_telescope_reducing(t, false, false, |m, xs, _| {
         let xs = xs.to_vec();
-        let t2 = infer(m, &minor_fvars2[i])?;
+        let minor2 = crate::data::panic::elem(minor_fvars2, i, default_expr);
+        let t2 = infer(m, &minor2)?;
         m.forall_telescope_reducing_aux(t2, Some(xs.len()), false, false, |m, xs2, _| {
             let mut minor = crate::meta::app_builder::exports::mk_numeral(
                 m,

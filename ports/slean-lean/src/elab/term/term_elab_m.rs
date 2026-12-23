@@ -382,6 +382,11 @@ fn mvar_id_cmp(a: &Obj, b: &Obj) -> std::cmp::Ordering {
     slean_rt::containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
 }
 
+/// `(← read).sectionFVars.find? n`: the section variable named `n`.
+pub(crate) fn section_fvar(m: &TermM<'_>, n: &Name) -> Option<Expr> {
+    tree_get(m.ctx().section_f_vars(), n.as_obj(), mvar_id_cmp).map(|e| Expr::cast_ref(e).clone())
+}
+
 /// `getSyntheticMVarDecl? mvarId`.
 #[lean_obj::lean_export("Lean.Elab.Term.getSyntheticMVarDecl?", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn get_synthetic_mvar_decl_q(
@@ -502,8 +507,7 @@ pub fn ensure_type(m: &mut TermM<'_>, e: Expr) -> TermResult<Expr> {
         ),
         crate::data::vocab::message_format::string_to_message_data_port(LString::new(")")),
     );
-    crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-        .map(|_| unreachable!("throwError returns no value"))
+    crate::core::rt::monad_env::throw_error(m, msg)
 }
 
 /// `elabType stx`: `stx` elaborated as a type.
@@ -561,8 +565,7 @@ pub fn with_expected_type(
         let msg = crate::data::vocab::message_format::string_to_message_data_port(LString::new(
             "expected type must be known",
         ));
-        return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-            .map(|_| unreachable!("throwError returns no value"));
+        return crate::core::rt::monad_env::throw_error(m, msg);
     };
     let r = Closure::cast_ref(&x)
         .call(m, vec![expected_type.into_obj()])
@@ -650,8 +653,7 @@ pub fn throw_error_if_errors(m: &mut TermM<'_>) -> TermResult<()> {
         let msg = crate::data::vocab::message_format::string_to_message_data_port(LString::new(
             "Error(s)",
         ));
-        return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-            .map(|_| unreachable!("throwError returns no value"));
+        return crate::core::rt::monad_env::throw_error(m, msg);
     }
     Ok(())
 }
@@ -1437,8 +1439,8 @@ type TermElabEntry = lean_types::lean::keyed_decls_attribute::AttributeEntry<Obj
 /// Direct Rust entry signature of a built-in `TermElab` registered via `#[builtin_term_elab]`.
 pub(crate) type DirectTermElab = fn(&mut TermM<'_>, Syntax, LOption<Expr>) -> TermResult<Expr>;
 
-static DIRECT_TERM_ELABS: std::sync::RwLock<rustc_hash::FxHashMap<usize, DirectTermElab>> =
-    std::sync::RwLock::new(rustc_hash::FxHashMap::with_hasher(
+static DIRECT_TERM_ELABS: crate::sync::RwLock<rustc_hash::FxHashMap<usize, DirectTermElab>> =
+    crate::sync::RwLock::new(rustc_hash::FxHashMap::with_hasher(
         rustc_hash::FxBuildHasher,
     ));
 static DIRECT_TERM_ELABS_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -1555,8 +1557,7 @@ pub fn elab_using_elab_fns_aux(
         )),
         crate::data::vocab::message::indent_d(crate::data::vocab::message_format::of_syntax(stx)),
     );
-    crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-        .map(|_| unreachable!("throwError returns no value"))
+    crate::core::rt::monad_env::throw_error(m, msg)
 }
 
 /// `elabUsingElabFns stx expectedType? catchExPostpone`: `stx` elaborated by the elaborators
@@ -1604,8 +1605,7 @@ pub(crate) fn elab_using_elab_fns_with_kind(
                 stx,
             )),
         );
-        return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-            .map(|_| unreachable!("throwError returns no value"));
+        return crate::core::rt::monad_env::throw_error(m, msg);
     }
     elab_using_elab_fns_aux(m, s, stx, expected_type_q, catch_ex_postpone, elab_fns)
 }
@@ -1830,8 +1830,7 @@ pub fn mk_const(
             ),
             crate::data::vocab::message_format::string_to_message_data_port(LString::new("`")),
         );
-        return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-            .map(|_| unreachable!("throwError returns no value"));
+        return crate::core::rt::monad_env::throw_error(m, msg);
     }
     let missing = lean_obj::Nat::from_u64((n_params - n_explicit) as u64);
     let us = crate::meta::meta_basic::exports::mk_fresh_level_mvars(m.inner_mut(), missing)?;
@@ -1959,10 +1958,9 @@ pub fn resolve_name(
         })
         .collect();
     // A section variable a quotation captured shadows the global declarations.
-    let section_fvars = m.ctx().section_f_vars().clone();
     for p in &pre {
-        if let Some(e) = tree_get(&section_fvars, p.fst().as_obj(), mvar_id_cmp) {
-            return process_local(m, Expr::cast_ref(e).clone(), p.snd().clone());
+        if let Some(e) = section_fvar(m, p.fst()) {
+            return process_local(m, e, p.snd().clone());
         }
     }
     let candidates = if pre.is_empty() {
@@ -2015,8 +2013,7 @@ pub fn resolve_id_q(
             let msg = crate::data::vocab::message_format::string_to_message_data_port(
                 LString::new("identifier expected"),
             );
-            return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-                .map(|_| unreachable!("throwError returns no value"));
+            return crate::core::rt::monad_env::throw_error(m, msg);
         };
         let (val, preresolved) = (val.clone(), preresolved.clone());
         let stx2 = stx.clone();
@@ -2071,8 +2068,7 @@ pub fn resolve_id_q(
                     ),
                     crate::data::vocab::message::message_of_list(msgs),
                 );
-                crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-                    .map(|_| unreachable!("throwError returns no value"))
+                crate::core::rt::monad_env::throw_error(m, msg)
             }
         }
     })
@@ -2110,8 +2106,7 @@ pub fn resolve_name_prime(
         let msg = crate::data::vocab::message_format::string_to_message_data_port(LString::new(
             "identifier expected",
         ));
-        return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-            .map(|_| unreachable!("throwError returns no value"));
+        return crate::core::rt::monad_env::throw_error(m, msg);
     };
     let (n, preresolved) = (val.clone(), preresolved.clone());
     let r = resolve_name(
@@ -2493,8 +2488,7 @@ pub fn try_postpone_if_has_mvars(
                 ),
                 crate::data::vocab::message::indent_d(ty),
             );
-            crate::elab::term::term_elab_m::throw_error_spec(m, m2)
-                .map(|_| unreachable!("throwError returns no value"))
+            crate::core::rt::monad_env::throw_error(m, m2)
         }
     }
 }
@@ -2897,8 +2891,7 @@ pub fn synthesize_inst_mvar_core(
         max_result_size_q,
     )?;
     let throw = |m: &mut TermM<'_>, msg: MessageData| -> TermResult<bool> {
-        crate::elab::term::term_elab_m::throw_error_spec(m, msg)?;
-        unreachable!("throwError returns no value")
+        return crate::core::rt::monad_env::throw_error(m, msg);
     };
     match result.view() {
         LOptionView::Some { a0: val } => {
@@ -3427,14 +3420,13 @@ pub fn add_auto_bound_implicits_go(
                         "`",
                     )),
                 ];
-                crate::elab::term::term_elab_m::throw_error_spec(
+                return crate::core::rt::monad_env::throw_error(
                     m,
                     parts
                         .into_iter()
                         .reduce(MessageData::compose)
                         .expect("nonempty"),
-                )?;
-                unreachable!("throwError returns no value");
+                );
             }
         }
     }
@@ -4393,13 +4385,12 @@ pub fn mk_coe(
                             Ok(a0.fst().clone())
                         }
                         LOptionView::None => {
-                            crate::elab::term::term_elab_m::throw_error_spec(
+                            return crate::core::rt::monad_env::throw_error(
                                 m,
                                 crate::data::vocab::message_format::string_to_message_data_port(
                                     LString::new("failed"),
                                 ),
-                            )?;
-                            unreachable!("throwError returns no value")
+                            );
                         }
                         _ => {
                             use lean_types::lean::elab::term::term_elab_m::{
@@ -4465,8 +4456,7 @@ pub fn mk_coe(
                             ],
                         )
                         .map_err(Exception::from_obj)?;
-                    crate::elab::term::term_elab_m::throw_error_spec(m, MessageData::from_obj(r))?;
-                    unreachable!("throwError returns no value");
+                    return crate::core::rt::monad_env::throw_error(m, MessageData::from_obj(r));
                 }
                 let ety =
                     crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
@@ -4659,8 +4649,7 @@ fn run_attribute(
             ExceptView::Error { a0 } => {
                 use lean_types::init::data::format::basic::{Format, FormatApi};
                 let msg = crate::data::vocab::message::message_of_format(Format::text(a0.clone()));
-                crate::elab::term::term_elab_m::throw_error_spec(m, msg)?;
-                unreachable!("throwError returns no value")
+                return crate::core::rt::monad_env::throw_error(m, msg);
             }
             ExceptView::Ok { a0 } => a0.clone(),
         };
@@ -5823,54 +5812,7 @@ pub fn for_each_expr_with_exposed_level_mvars_visit_level_export(
     for_each_expr_with_exposed_level_mvars_visit_level(m, u, &e, &f)
 }
 
-/// `throwError msg` in `TermElabM` (`Lean.throwError` through
-/// `instAddErrorMessageContextTermElabM`): the reference improved by the macro stack
-/// (`getBetterRef`), the message given the full context (`addMessageContextFull`) and the macro
-/// stack (`addMacroStack`).
-pub fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> TermResult<T> {
-    use lean_types::lean::exception::ExceptionApi as _;
-    let r = m.inner().inner().ctx().r#ref().clone();
-    let (r, msg) = add_error_context(m, r, msg)?;
-    Err(Exception::error(r, msg))
-}
-
-/// `throwError msg` in `TermElabM`: [`throw_error`], the `instAddErrorMessageContextTermElabM` path
-/// compiled Lean's specialization (`throwError._at_.….elabTermAux.spec_0.spec_3.spec_9`) takes.
-pub fn term_throw_error(m: &mut TermM<'_>, msg: MessageData) -> TermResult<lean_obj::Obj> {
-    throw_error(m, msg)
-}
-
-/// TermElabM's `AddErrorMessageContext.add ref msg`: the better reference given the macro stack,
-/// the message in its full context, then the macro stack (under `pp.macroStack`).
-pub fn add_error_context(
-    m: &mut TermM<'_>,
-    r: Syntax,
-    msg: MessageData,
-) -> TermResult<(Syntax, MessageData)> {
-    let macro_stack = m.ctx().macro_stack().clone();
-    let r = crate::elab::util::get_better_ref(&r, &macro_stack);
-    let msg = add_message_context_full(m.inner_mut(), msg);
-    // `addMacroStack` reads `getOptions`.
-    let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-    let msg = crate::elab::util::add_macro_stack_msg(&opts, msg, &macro_stack);
-    Ok((r, msg))
-}
-
-/// `getConstVal constName` in `TermElabM` (Lean/MonadEnv.lean): the environment's constant value,
-/// else the unknown-constant error (slean_core's `throwUnknownConstant` with TermElabM's error
-/// context).
-pub fn get_const_val(
-    m: &mut TermM<'_>,
-    n: Name,
-) -> TermResult<lean_types::lean::declaration::ConstantVal> {
-    let env = m.inner().inner().with_state(|s| s.env().clone());
-    match crate::env::environment::find_const_val_q(env, n.clone(), false).get() {
-        Some(v) => Ok(v.clone()),
-        None => {
-            crate::core::rt::monad_env::throw_unknown_constant_with(m, n, &mut add_error_context)
-        }
-    }
-}
+pub use crate::core::rt::monad_env::{get_const_val, throw_error};
 
 /// `Lean.throwError` specialized in `elabTermAux` (`TermElabM`): [`throw_error`].
 /// Over any view of the message (spec 016: hand-written callers hold a `MessageData`, the
@@ -6092,7 +6034,7 @@ impl crate::elab::util::MacroLiftM for TermM<'_> {
             .update(|s| s.with_next_macro_scope(n));
     }
     fn macro_error_at(&mut self, r: Syntax, msg: MessageData) -> Exception {
-        match with_ref(self, &r, |m| throw_error::<()>(m, msg)) {
+        match with_ref(self, &r, |m| throw_error::<_, ()>(m, msg)) {
             Err(e) => e,
             Ok(()) => unreachable!("throwError returns no value"),
         }
@@ -6504,23 +6446,7 @@ pub fn get_const_info_induct(
     m: &mut TermM<'_>,
     n: Name,
 ) -> TermResult<lean_types::lean::declaration::InductiveVal> {
-    let env = m.inner().inner().with_state(|s| s.env().clone());
-    match crate::env::monad_env::is_inductive_core_q(env, n.clone()).get() {
-        Some(v) => Ok(v.clone()),
-        None => {
-            let s = |t: &str| {
-                crate::data::vocab::message_format::string_to_message_data_port(LString::new(t))
-            };
-            let msg = MessageData::compose(
-                MessageData::compose(
-                    s("`"),
-                    crate::data::vocab::message_format::of_const_name_port(n, false),
-                ),
-                s("` is not an inductive type"),
-            );
-            throw_error(m, msg)
-        }
-    }
+    crate::core::rt::monad_env::get_const_info_induct(m, n)
 }
 
 /// `mkUnknownIdentifierMessage msg declHint` (Lean/Exception.lean) in `TermElabM`: slean_core's
@@ -7139,8 +7065,9 @@ pub fn inst_add_error_message_context_term_elab_m() -> Obj {
     .into_obj()
 }
 
-/// `instAddErrorMessageContextTermElabM`'s `add ref msg` (`_lam_0`): [`add_error_context`]; the
-/// captured dictionaries are TermElabM's own instances, which it uses directly.
+/// `instAddErrorMessageContextTermElabM`'s `add ref msg` (`_lam_0`): the handle's own
+/// ([`LogM::add_error_message_context`](crate::core::rt::log::LogM)); the captured dictionaries are
+/// TermElabM's own instances, which it uses directly.
 #[lean_obj::lean_export(
     "Lean.Elab.Term.instAddErrorMessageContextTermElabM._lam_0",
     via = "Lean.Elab.Term.TermElabM",
@@ -7154,8 +7081,10 @@ pub fn inst_add_error_message_context_add(
     r: &Obj,
     msg: Obj,
 ) -> TermResult<lean_types::Prod<Syntax, MessageData>> {
+    use crate::core::rt::log::LogM as _;
     use lean_types::ProdApi as _;
-    let (r, msg) = add_error_context(m, Syntax::from_obj(r.clone()), MessageData::from_obj(msg))?;
+    let (r, msg) =
+        m.add_error_message_context(Syntax::from_obj(r.clone()), MessageData::from_obj(msg))?;
     Ok(lean_types::Prod::new(r, msg))
 }
 
@@ -7225,8 +7154,9 @@ pub fn with_restore_or_save_full<A: Clone>(
         if let Some(snap) = tac_snap.get() {
             match snap.old_q().get() {
                 None => {
+                    // Lean declares `TermElabM`'s `AddErrorMessageContext` after this function.
                     return throw_error(
-                        m,
+                        m.inner_mut(),
                         crate::data::vocab::message_format::string_to_message_data_port(
                             LString::new(
                                 "withRestoreOrSaveFull: expected old snapshot in `tacSnap?`",

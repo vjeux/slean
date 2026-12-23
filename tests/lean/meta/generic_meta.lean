@@ -8,6 +8,10 @@ Covers withLocalDecl (binder info and kind), withLocalDeclD, withLetDecl, withLC
 withMCtx, withNewMCtxDepth, Meta.withIncRecDepth, MVarId.withContext, withLocalInstances,
 withNewLocalInstance(s), and an exception through one. -/
 
+/-- Apart from the application around it: up to v4.35.0 stock Lean's interpreter ends the process where it applies a
+closure to more than 16 arguments at once. -/
+@[noinline] def apart (x : α) : α := x
+
 /-- Compiled code's own value of a constant: a closure over its boxed entry. -/
 def getFn (α : Type) (name : Name) : TermElabM α := do
   match unsafe (← getEnv).evalConst α (← getOptions) name with
@@ -46,9 +50,9 @@ def ctxInfo : MetaM String := do
     return s!"implementation detail {(← w.fvarId!.getDecl).isImplementationDetail}") .implDetail)
   IO.println (← withLocalDeclD' () ctl mon () `y (Lean.mkConst ``Bool) fun y => do
     return s!"{← y.fvarId!.getUserName} : {← ppExpr (← inferType y)}")
-  IO.println (← withLetDecl' () ctl mon () `z nat (mkNatLit 3) (fun z => do
+  IO.println (← apart (withLetDecl' () ctl mon () `z nat (mkNatLit 3) (fun z => do
     let d ← z.fvarId!.getDecl
-    return s!"{d.userName} := {← ppExpr (d.value true)} nondep {d.isNondep}") true .default)
+    return s!"{d.userName} := {← ppExpr (d.value true)} nondep {d.isNondep}") true .default))
   IO.println (← withLocalDeclD' () ctl mon () `i (← mkAppM ``Inhabited #[nat]) fun _ => ctxInfo)
   IO.println (← withLocalDeclD' () ctl mon () `a nat fun _ =>
     withLocalDeclD' () ctl mon () `b nat fun _ => ctxInfo)

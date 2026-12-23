@@ -848,7 +848,7 @@ fn internalize_args(
     if fun_cc {
         let ExprView::App { r#fn: curr, arg: a } = e.view() else {
             return crate::grind::handles::panic_m(
-                "PANIC at _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl.internalizeArgs Lean.Meta.Tactic.Grind.Internalize:650:35: unreachable code has been reached",
+                "PANIC at _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl.go Lean.Meta.Tactic.Grind.Internalize:650:35: unreachable code has been reached",
             );
         };
         let (curr, a) = (curr.clone(), a.clone());
@@ -879,21 +879,6 @@ fn traverse(g: &mut GoalM<'_>, e: &Expr, curr: &Expr, generation: &Nat) -> Res<(
     register_parent(g, curr.clone(), &f)?;
     add_congr_table(g, curr.clone())?;
     Ok(())
-}
-
-/// `internalizeImpl`'s C entry signature (`lean_grind_internalize`).
-pub fn entry_internalize_impl(
-    g: &mut GoalM<'_>,
-    e: Expr,
-    generation: Nat,
-    parent: LOption<Expr>,
-) -> Res<()> {
-    internalize_impl(g, e, generation, parent)
-}
-
-/// `updateAppMap`'s C entry signature.
-pub fn entry_update_app_map(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    update_app_map(g, e)
 }
 
 // C entry signatures (owned arguments where the compiled code passes them owned).

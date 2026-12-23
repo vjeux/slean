@@ -10,13 +10,9 @@ use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, Obj, Value};
 use lean_types::Prod;
 use lean_types::init::data::rat::basic::{Rat, RatApi};
-use lean_types::lean::data::persistent_array::PersistentArray;
-use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::types::{
-    ENode, ENodeApi, Goal, GoalApi, GoalStateApi, ParentSet,
-};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtrApi;
+use lean_types::lean::meta::tactic::grind::types::{ENode, ENodeApi, Goal, GoalApi, GoalStateApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
@@ -35,17 +31,9 @@ fn rat_is_int(v: &Rat, i: &Int) -> bool {
 
 /// `satisfyDiseqs goal a e v` (private): no asserted disequality on `e` is falsified by `e := v`.
 fn satisfy_diseqs(goal: &Goal, a: &Model, e: &Expr, v: &Int) -> bool {
-    let parents_owned: ParentSet;
-    let parents = if let Some(ps) = crate::grind::egraph_store::goal_get_parents(goal, e) {
-        parents_owned = ps;
-        &parents_owned
-    } else {
-        let map = PersistentHashMap::<ExprPtr, ParentSet>::cast_ref(goal.to_goal_state().parents());
-        let Some(ps) = map.find(&ExprPtr::mk(e.clone())) else {
-            return true;
-        };
-        ps
-    };
+    let addr = e.as_obj().addr();
+    let parents =
+        &crate::grind::egraph_store::with_egraph_ref(goal, |eg| eg.materialize_parents(addr));
     let check = |other: &Expr| match a.get(other) {
         Some(v2) => !rat_is_int(v2, v),
         None => true,
@@ -123,15 +111,7 @@ fn assign_unassigned(
         }
     });
     let mut model = model;
-    let exprs: Vec<Expr> = crate::grind::egraph_store::goal_exprs_vec(goal).unwrap_or_else(|| {
-        PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs()).foldl(
-            Vec::new(),
-            |mut v, e| {
-                v.push(e.clone());
-                v
-            },
-        )
-    });
+    let exprs = crate::grind::egraph_store::goal_exprs(goal);
     for e in exprs {
         let node = crate::grind::goal_types::goal_get_enode(m, goal, e)?;
         if !Obj::ptr_eq(node.self_().obj(), node.root().obj()) {

@@ -142,6 +142,8 @@ impl Frozen {
                         DataValue::Name(n) => names.has(n.0),
                         DataValue::Nat(v) | DataValue::Int { mag: v, .. } => nat_ok(v),
                         DataValue::Syntax(s) => syntaxes.has(s.0),
+                        // (No file has one.)
+                        DataValue::Kept(..) => false,
                     }
             });
             if !good {
@@ -193,11 +195,6 @@ impl Frozen {
 /// One bit per id: whether the slot holds an object.
 struct Bits(Vec<u64>, u32);
 
-/// Threads for the passes over a whole kind (the expressions are most of a store).
-fn threads() -> usize {
-    std::thread::available_parallelism().map_or(1, |t| t.get().min(8))
-}
-
 impl Bits {
     /// The ids `0..n` that `live` accepts.
     fn of(n: u32, live: impl Fn(u32) -> bool) -> Bits {
@@ -210,25 +207,20 @@ impl Bits {
         Bits(v, n)
     }
 
-    /// [`Bits::of`], decided a word of 64 ids at a time on a few threads.
+    /// [`Bits::of`], decided a word of 64 ids an item on the threads the process's budget lends as
+    /// the pass gains from them (spec 010 FR58; the expressions are most of a store).
     fn of_par(n: u32, live: impl Fn(u32) -> bool + Sync) -> Bits {
-        let mut v = vec![0u64; (n as usize).div_ceil(64)];
-        let per = v.len().div_ceil(threads()).max(1);
-        let live = &live;
-        std::thread::scope(|s| {
-            for (k, words) in v.chunks_mut(per).enumerate() {
-                s.spawn(move || {
-                    for (j, w) in words.iter_mut().enumerate() {
-                        let first = ((k * per + j) * 64) as u64;
-                        for b in 0..64u64 {
-                            let i = first + b;
-                            if i < u64::from(n) && live(i as u32) {
-                                *w |= 1 << b;
-                            }
-                        }
-                    }
-                });
+        let words = (n as usize).div_ceil(64);
+        let v = slean_base::concurrency::par_map(words, |k| {
+            let first = (k * 64) as u64;
+            let mut w = 0u64;
+            for b in 0..64u64 {
+                let i = first + b;
+                if i < u64::from(n) && live(i as u32) {
+                    w |= 1 << b;
+                }
             }
+            w
         });
         Bits(v, n)
     }
@@ -248,25 +240,16 @@ fn boxed_bits<T>(t: &Chunked<BoxEntry<T>>, n: u32) -> Bits {
     Bits::of(n, |i| t.try_get(i).is_some_and(|b| !b.ptr.is_null()))
 }
 
-/// The first live id that `ok` refuses, checked on a few threads (the expressions are most
-/// of a store, and the names most of the rest).
+/// The first live id that `ok` refuses, a word of 64 ids an item on the threads the process's
+/// budget lends (the expressions are most of a store, and the names most of the rest).
 fn first_bad(live: &Bits, ok: impl Fn(u32) -> bool + Sync) -> Option<u32> {
     let n = live.1;
-    let threads = threads();
-    let per = n.div_ceil(threads as u32).max(1);
-    let ok = &ok;
-    std::thread::scope(|s| {
-        let hs: Vec<_> = (0..threads as u32)
-            .map(|t| {
-                s.spawn(move || {
-                    let start = (u64::from(t) * u64::from(per)).min(u64::from(n)) as u32;
-                    let end = (u64::from(start) + u64::from(per)).min(u64::from(n)) as u32;
-                    (start..end).find(|&i| live.has(i) && !ok(i))
-                })
-            })
-            .collect();
-        hs.into_iter()
-            .filter_map(|h| h.join().expect("validation thread"))
-            .min()
+    slean_base::concurrency::par_map(live.0.len(), |k| {
+        let start = (k as u64 * 64).min(u64::from(n)) as u32;
+        let end = (u64::from(start) + 64).min(u64::from(n)) as u32;
+        (start..end).find(|&i| live.has(i) && !ok(i))
     })
+    .into_iter()
+    .flatten()
+    .min()
 }

@@ -22,7 +22,7 @@ const AND_NO_WHNF: &str = include_str!("data/eta-struct-major-and-no-whnf.ndjson
 /// constant; loading `fail` fails. With `lazy`, definitions, theorems and opaque constants come
 /// without their values, which it serves when asked (recording the names in `values`).
 struct Copying<'e> {
-    env: &'e Env,
+    env: &'e Env<'e>,
     asked: RefCell<Vec<NameId>>,
     refuse: Option<NameId>,
     fail: Option<NameId>,
@@ -439,7 +439,7 @@ fn decoded_verdict(text: Vec<u8>, hole: Option<&'static str>) -> (Verdict, usize
             w.set_stack_room(512 << 20);
             let mut calls = 0;
             let r = w
-                .check_decoded(|l| {
+                .check_decoded(false, |l| {
                     calls += 1;
                     let mut out = vec![copy_decl(l, &ex.decls[0])];
                     out.extend(ex.decls.iter().map(|d| copy_decl(l, d)));

@@ -85,12 +85,12 @@ impl Ac {
         if let Some((k, r, cost)) = self.reduced.borrow().get(&e.obj().addr())
             && k.ptr_eq(&e)
         {
-            slean_leanobj::abi::replay_heartbeats(*cost);
+            slean_leanobj::abi::add_heartbeats(*cost);
             return Ok(r.clone());
         }
-        let mark = slean_leanobj::abi::HeartbeatMark::now();
+        let h0 = slean_leanobj::abi::heartbeats();
         let r = self.reduce_uncached(m, e.clone())?;
-        let cost = mark.run_count();
+        let cost = slean_leanobj::abi::heartbeats().saturating_sub(h0);
         self.reduced
             .borrow_mut()
             .insert(e.obj().addr(), (e, r.clone(), cost));
@@ -413,12 +413,10 @@ pub fn ac_lt(m: &mut MetaM<'_>, a: &Expr, b: &Expr, mode: ReduceMode) -> MetaRes
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Expr.ctorWeight", boxed)]
     pub fn ctor_weight(e: &Expr) -> u8 {
         super::ctor_weight(e)
     }
     use lean_types::lean::meta::ac_lt::ReduceMode as LeanReduceMode;
-    #[lean_obj::lean_export("Lean.Meta.ACLt.main", boxed, repr(x2 = u8))]
     pub fn main(m: &mut MetaM<'_>, a: Expr, b: Expr, mode: LeanReduceMode) -> MetaResult<bool> {
         super::ac_lt(m, &a, &b, ReduceMode::of_u8(mode as u8))
     }

@@ -1,0 +1,12 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+none: accept
+in a field's type: refuse (type checker does not support loose bound variables, replace them with free variables before invoking it)
+in a constructor's result: refuse (type checker does not support loose bound variables, replace them with free variables before invoking it)
+beside a nested occurrence: refuse (invalid nested inductive datatype 'List', nested inductive datatypes parameters cannot contain local variables.)
+in the type's own type: refuse (type checker does not support loose bound variables, replace them with free variables before invoking it)
+# Lean 4.37.0
+none: accept
+in a field's type: refuse (type checker does not support loose bound variables, replace them with free variables before invoking it)
+in a constructor's result: refuse (type checker does not support loose bound variables, replace them with free variables before invoking it)
+beside a nested occurrence: refuse (type checker does not support loose bound variables, replace them with free variables before invoking it)
+in the type's own type: refuse (type checker does not support loose bound variables, replace them with free variables before invoking it)

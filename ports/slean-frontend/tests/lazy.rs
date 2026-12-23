@@ -6,18 +6,10 @@
 use slean_cadical as _;
 use std::path::PathBuf;
 
-/// A library of Lean v4.36.0's core as `.olean` files: `cargo xtask slean`'s toolchain's when it
-/// holds them, else the reference toolchain's (`LEAN_SYSROOT`; a toolchain whose core is a
-/// package pack alone holds no `.olean` file).
+/// Stock Lean's core library: slean's toolchain holds the core as a package pack, and no `.olean`
+/// file.
 fn library() -> Option<PathBuf> {
-    let lib =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/slean-toolchain/lib/lean");
-    if lib.join("Init.olean").exists() {
-        return Some(lib);
-    }
-    std::env::var_os("LEAN_SYSROOT")
-        .map(|p| PathBuf::from(p).join("lib/lean"))
-        .filter(|l| l.join("Init.olean").exists())
+    slean_test_env::stock_lean().map(|p| p.join("lib/lean"))
 }
 
 /// spec 014 FR16: without `--fresh`, only the targets' constants (and the copies of the theorems
@@ -26,7 +18,6 @@ fn library() -> Option<PathBuf> {
 #[test]
 fn only_the_targets_constants_are_decoded_before_the_checks() {
     let Some(lib) = library() else {
-        eprintln!("skipped: no core library as .olean files (`cargo xtask slean`, LEAN_SYSROOT)");
         return;
     };
     let target: Vec<String> = ["Init", "Data", "List", "Lemmas"]
@@ -46,7 +37,6 @@ fn only_the_targets_constants_are_decoded_before_the_checks() {
 #[test]
 fn a_closure_a_package_pack_holds_is_read_from_its_rows() {
     let Some(lib) = library() else {
-        eprintln!("skipped: no core library as .olean files (`cargo xtask slean`, LEAN_SYSROOT)");
         return;
     };
     let target: Vec<String> = ["Init", "Core"].map(String::from).to_vec();
@@ -125,7 +115,6 @@ fn closure_of(
 #[test]
 fn a_closure_several_packs_hold_is_read_from_their_rows() {
     let Some(lib) = library() else {
-        eprintln!("skipped: no core library as .olean files (`cargo xtask slean`, LEAN_SYSROOT)");
         return;
     };
     let target: Vec<String> = ["Init", "Core"].map(String::from).to_vec();
@@ -180,7 +169,7 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
             Ok(c) => c,
             Err(e) => {
                 let _ = std::fs::remove_dir_all(&dir);
-                panic!("fresh {fresh}: declined from the packs: {e}");
+                panic!("fresh {fresh}: declined from the packs: {e:?}");
             }
         };
         assert_eq!(
@@ -195,7 +184,7 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 014 FR16, spec 017 FR53, DEC-12: a closure whose every module is held in its own `.slean`
+/// spec 010 FR58, spec 017 FR53, DEC-12: a closure whose every module is held in its own `.slean`
 /// (a workspace slean built: a pack for each module, each of one row) is read from all of them,
 /// their names mapped and their modules decoded on the threads the budget lends, and the fast
 /// kernel accepts the same declarations as on the modules' `.olean` files, with `--fresh` and
@@ -204,7 +193,6 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
 #[test]
 fn a_closure_of_modules_own_packs_is_read_from_all_of_them() {
     let Some(lib) = library() else {
-        eprintln!("skipped: no core library as .olean files (`cargo xtask slean`, LEAN_SYSROOT)");
         return;
     };
     let target: Vec<String> = ["Init", "Core"].map(String::from).to_vec();
@@ -237,7 +225,7 @@ fn a_closure_of_modules_own_packs_is_read_from_all_of_them() {
             Ok(c) => c,
             Err(e) => {
                 let _ = std::fs::remove_dir_all(&dir);
-                panic!("fresh {fresh}: declined from the packs: {e}");
+                panic!("fresh {fresh}: declined from the packs: {e:?}");
             }
         };
         assert_eq!(
@@ -248,6 +236,104 @@ fn a_closure_of_modules_own_packs_is_read_from_all_of_them() {
             from_packs.records, from_files.records,
             "fresh {fresh}: {from_packs:?}"
         );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR90, FR91: what is wrong with a module that is checked is told whatever else is wrong: an import that
+/// cannot be read, the module's own code gone or cut, its last part in another place. The replay's yes counts only
+/// where nothing is wrong with the checked modules themselves.
+#[test]
+fn what_is_wrong_with_a_target_is_never_left_to_the_replay() {
+    use slean_frontend::leanchecker::fast::{No, check};
+    use slean_olean::writer::{Child, Compactor, ImageGraph};
+    let Some(lib) = library() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-lchk-wrong-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("Init")).expect("the directory");
+    let at = |f: &str| dir.join("Init").join(f);
+    let put = |f: &str| {
+        std::fs::copy(lib.join("Init").join(f), at(f)).expect("a file of the library");
+    };
+    let said = |fresh| {
+        let target = ["Init", "Coe"].map(String::from).to_vec();
+        match check(std::slice::from_ref(&dir), &[target], fresh, 4) {
+            Ok(_) => "accepted",
+            Err(No::Unknown(_)) => "the replay's",
+            Err(No::Refused { .. }) => "refused",
+            Err(No::Altered(_)) => "altered",
+        }
+    };
+    assert_eq!(said(false), "refused", "a target that isn't there");
+    for m in ["Prelude", "Coe"] {
+        for part in ["olean", "olean.server", "olean.private", "ir.sig", "ir"] {
+            put(&format!("{m}.{part}"));
+        }
+    }
+    // The target's first part with another hash in the name of a constant, and its last part by itself, at an
+    // address below the first's.
+    let (wrong, low) = {
+        let img = slean_olean::Image::open_module(&at("Coe.olean")).expect("Init.Coe");
+        let (first, last) = (&img.parts()[0], &img.parts()[2]);
+        let data = slean_olean::ModuleData::read(&img, first.root()).expect("its data");
+        let mut wrong = std::fs::read(at("Coe.olean")).expect("Coe.olean");
+        wrong[(data.const_names[0].0 - first.base()) as usize + 24] ^= 1;
+        let h = last.header();
+        let (graph, root) = (ImageGraph { img: &img }, Child::Obj(last.root()));
+        let low = Compactor::new(first.base() - (1 << 30)).write_part(
+            &graph,
+            root,
+            &h.lean_version,
+            &h.githash,
+            h.flags,
+            h.version,
+        );
+        (wrong, low.expect("the last part"))
+    };
+    let write = |f: &str, b: &[u8]| std::fs::write(at(f), b).expect("a file");
+    let remove = |f: &str| std::fs::remove_file(at(f)).expect("a file");
+    // (each: what is done to the files besides, what a right target then gets, and with `--fresh`)
+    let cases: [(&str, &dyn Fn(), [&str; 2], &str); 5] = [
+        ("nothing", &|| (), ["accepted"; 2], "Coe.ir"),
+        (
+            "the import's code gone",
+            &|| remove("Prelude.ir"),
+            ["the replay's", "refused"],
+            "Prelude.ir",
+        ),
+        (
+            "its code gone",
+            &|| remove("Coe.ir"),
+            ["accepted", "refused"],
+            "Coe.ir",
+        ),
+        (
+            "its code cut",
+            &|| write("Coe.ir", &[0; 100]),
+            ["accepted", "refused"],
+            "Coe.ir",
+        ),
+        (
+            "its last part elsewhere",
+            &|| write("Coe.olean.private", &low),
+            ["refused"; 2],
+            "Coe.olean.private",
+        ),
+    ];
+    for (what, spoil, right, spoilt) in cases {
+        spoil();
+        put("Coe.olean");
+        assert_eq!([said(false), said(true)], right, "{what}");
+        write("Coe.olean", &wrong);
+        for fresh in [false, true] {
+            assert!(
+                ["altered", "refused"].contains(&said(fresh)),
+                "{what}: {}",
+                said(fresh)
+            );
+        }
+        put(spoilt);
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

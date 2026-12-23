@@ -403,18 +403,6 @@ pub fn inst_ord_hoverable_info_prio_compare(a: &HoverableInfoPrio, b: &Hoverable
     ordering_repr(compare_prio(a, b))
 }
 
-/// `instMaxHoverableInfoPrio`'s `max` (its lambda), `maxOfLe` over `leOfOrd`.
-pub fn inst_max_hoverable_info_prio_max(
-    a: &HoverableInfoPrio,
-    b: &HoverableInfoPrio,
-) -> HoverableInfoPrio {
-    if compare_prio(a, b) == Ordering::Greater {
-        a.clone()
-    } else {
-        b.clone()
-    }
-}
-
 type Hover = (HoverableInfoPrio, InfoWithCtx);
 
 /// `InfoTree.hoverableInfoAtM? (m := Id) t hoverPos includeStop filter`: the innermost eligible
@@ -592,6 +580,10 @@ pub fn has_nested_tactic(
 /// contains `hoverPos`, innermost first unless the position is after a tactic that the nested
 /// results are indented relative to, keeping those of the highest priority.
 #[lean_obj::lean_export("Lean.Elab.InfoTree.goalsAt?")]
+pub fn goals_at_q_entry(text: FileMap, t: InfoTree, hover_pos: PosRaw) -> List<GoalsAtResult> {
+    crate::env::raw_fields::read_the_file();
+    goals_at_q(text, t, hover_pos)
+}
 pub fn goals_at_q(text: FileMap, t: InfoTree, hover_pos: PosRaw) -> List<GoalsAtResult> {
     let hover_col = crate::data::data::position::to_position(text.clone(), &hover_pos)
         .column()
@@ -762,14 +754,7 @@ pub fn find_module_of(m: &mut MetaM<'_>, decl: Name) -> Result<LOption<Name>, Ex
                 let names = crate::env::environment::all_imported_module_names(&env);
                 LOption::some(match idx.to_small().and_then(|i| names.get(i)) {
                     Some(n) => n.clone(),
-                    None => panic_at(
-                        "Init.GetElem",
-                        "outOfBounds",
-                        18,
-                        2,
-                        "index out of bounds",
-                        Name::anonymous(),
-                    ),
+                    None => crate::data::panic::out_of_bounds(Name::anonymous()),
                 })
             }
         },

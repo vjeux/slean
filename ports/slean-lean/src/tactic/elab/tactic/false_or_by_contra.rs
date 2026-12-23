@@ -149,7 +149,6 @@ pub mod exports {
     use super::*;
     use lean_types::{Boxed, BoxedApi, Option as LOption};
 
-    #[lean_obj::lean_export("Lean.MVarId.falseOrByContra", boxed)]
     pub fn false_or_by_contra(
         m: &mut MetaM<'_>,
         g: MVarId,

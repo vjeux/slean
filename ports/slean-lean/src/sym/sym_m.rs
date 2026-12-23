@@ -14,6 +14,7 @@ use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::names::{name as names, name_fresh};
 use crate::core::rt::trace::TraceM;
 use crate::core::rt::views::ExprExt;
+pub use crate::data::vocab::expr::fvar_id_bang;
 use crate::name;
 use crate::sym::alpha_share_common_safe::{
     is_unfold_reducible_candidate, share_common_alpha, share_common_alpha_inc,
@@ -464,12 +465,6 @@ pub fn get_issues(s: &mut SymM<'_>) -> Res<lean_types::List<MessageData>> {
 /// `isDefEqI s t`: `Meta.isDefEqI`, cached by the terms' addresses.
 #[lean_obj::lean_export("Lean.Meta.Sym.isDefEqI", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn is_def_eq_i(s: &mut SymM<'_>, a: Expr, b: Expr) -> Res<bool> {
-    if !meta(s).inner().options().has_trace() && a.as_obj().addr() == b.as_obj().addr() {
-        return Ok(true);
-    }
-    if a.has_expr_mvar() || a.has_level_mvar() || b.has_expr_mvar() || b.has_level_mvar() {
-        return crate::meta::meta_basic::exports::is_def_eq_i(meta(s), a, b);
-    }
     if let Some(r) = crate::sym::sym_store::def_eq_i_get(s, &a, &b) {
         return Ok(r);
     }
@@ -511,17 +506,6 @@ pub fn array_get_expr(args: &lean_obj::LArray<Expr>, i: usize) -> Expr {
         None => {
             lean_panic("Error: index out of bounds");
             Expr::bvar(Nat::small(0))
-        }
-    }
-}
-
-/// `e.fvarId!`: the free variable, or Lean's panic and `default` (the anonymous id).
-pub fn fvar_id_bang(e: &Expr) -> lean_types::lean::expr::FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => {
-            lean_panic("PANIC at Lean.Expr.fvarId! Lean.Expr:1014:14: fvar expected");
-            lean_types::lean::expr::FVarId::mk(Name::anonymous())
         }
     }
 }
@@ -787,7 +771,7 @@ pub fn sym_m_run<R>(m: &mut MetaM<'_>, f: impl for<'b> FnOnce(&mut SymM<'b>) -> 
         empty(),
         empty(),
         empty(),
-        crate::sym::sym_store::new_sym_cache_token(),
+        empty(),
         empty(),
         empty(),
         extensions,

@@ -1,8 +1,9 @@
 # Adversarial Soundness Corpus (spec 014 FR1, FR15, FR20, FR31, FR41, FR42)
 
 Permanent, self-contained adversarial soundness and `.olean` compatibility corpus
-exercising both the `lean` bridge path (`tests/soundness/lean/`) and the
-standalone export path (`tests/soundness/ndjson/`).
+exercising the `lean` bridge path (`tests/soundness/lean/`), the
+standalone export path (`tests/soundness/ndjson/`) and whole Lake packages
+(`tests/soundness/packages/`).
 
 Run with:
 
@@ -16,12 +17,28 @@ Continuous adversarial differential fuzz generators:
 cargo xtask oracle soundness-fuzz --slean <slean-toolchain-dir> --stock <stock-lean-dir>
 ```
 
+Each `.lean` file must exit and print as with stock Lean, and each export must have stock `leanchecker`'s
+verdict, but for those that `EXPORTS_APART` in `xtask/src/soundness_corpus.rs` lists.
+
 ## Optional `.lean` header directives
 
-- `-- min-lean: X.Y.Z`: skip when the reference Lean version is older than `X.Y.Z`.
+- `-- min-lean: X.Y.Z why`: skip when the reference Lean version is older than `X.Y.Z` (the files of `tests/lean`
+  too, in `slean-tests`).
 - `-- repeat: N`: run `slean` `N` times with fresh environments (for race/speculation repros).
-- `-- check-output`: compare full stdout/stderr (beyond exit code and `#print axioms`) against stock.
 - `-- skip-leanchecker`: skip official `leanchecker` `.olean` replay (for files that only run `#eval` meta probes).
+
+## Packages (spec 040 FR95)
+
+`packages/<name>/` is a Lake package that slean and stock Lean both run, each in a copy of its own:
+
+1. `lake build` of its default targets.
+2. Each `Warm*.lean`, three times, by `lake env lean`, in a language server and in slean's REPL.
+3. `after/` is copied over the package, and `lake build` runs again.
+4. Each `Check*.lean`, by `lake env lean`, by `lake build`, and in the same language server and REPL:
+   the exit code and the `#print axioms` lines must be stock Lean's (for the REPL, stock `lean`'s).
+
+Use one for what a single file cannot reach: a library `lean` loads, or a module that changes between
+two runs. `--filter packages/<name>` runs one alone.
 
 ## Attribution
 

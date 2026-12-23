@@ -34,7 +34,7 @@ mod tests {
     use super::*;
     use crate::arith::num::nat;
     use lean_obj::closure::Closure;
-    use std::sync::{Arc, Mutex};
+    use slean_base::sync::{Arc, Mutex};
 
     /// spec 002 FR29: `Nat.mod.inductionOn x y ind base` calls `base` at the remainder, then
     /// `ind` from the innermost `x` out, threading the motive's values.

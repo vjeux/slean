@@ -1,0 +1,506 @@
+//! A check of many declarations (spec 014 FR4): the threads that share them, and their one verdict.
+//!
+//! Lean's kernel checks a file's declarations one after another and ends at the first wrong one. A
+//! run says the same on any number of threads:
+//!
+//! - The declarations are taken one at a time, in the file's order, by whichever thread is free. So
+//!   what a check unfolds has been accepted, or is still being checked.
+//! - Once a declaration is found wrong, no check of a later one starts, and those under way give up
+//!   at their next poll: one that unfolds the wrong declaration might never end.
+//! - Those before it are checked to their end, for one of them may be wrong too. The run names the
+//!   first in the file.
+//!
+//! A thread keeps nothing from one check to the next that a verdict could depend on (spec 014 FR85,
+//! DEC-24).
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::sync::atomic::Ordering::{Relaxed, SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize};
+use std::time::{Duration, Instant};
+
+use slean_base::sync::{Mutex, MutexGuard};
+use slean_term::decl::*;
+use slean_term::*;
+
+use super::decl::Worker;
+use super::heavy::{self, HeavyGate};
+use crate::env::Env;
+use crate::error::{Failure, KernelError};
+use crate::loader::{EnvLoader, Loading, NoLoader};
+use crate::{CheckError, CheckOptions, CheckReport};
+
+/// Checks the declarations of an export selected by `opts`, on `opts.threads` threads.
+pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptions) -> CheckReport {
+    match crate::build_env(store, decls) {
+        Ok(env) => check_nbe_with_env(store, &env, decls, opts),
+        Err(e) => CheckReport {
+            result: Err(e.clone()),
+            slowest: Vec::new(),
+            errors: vec![e],
+            workers: 0,
+        },
+    }
+}
+
+/// [`check_export_nbe`] in an environment already built from `decls` ([`crate::build_env`]).
+pub fn check_nbe_with_env(
+    store: &Frozen,
+    env: &Env,
+    decls: &[ExportDecl],
+    opts: &CheckOptions,
+) -> CheckReport {
+    // Only a check with theorem values outside the store reads overlay terms (spec 014 FR12),
+    // and a store with its expressions in one block is read with no test of its layout.
+    let flat = store.expr_table().flat().is_some();
+    let none = &|| NoLoader;
+    match (opts.theorem_values.is_some(), flat) {
+        (true, true) => run::<true, true, _, _>(store, env, decls, opts, none),
+        (true, false) => run::<true, false, _, _>(store, env, decls, opts, none),
+        (false, true) => run::<false, true, _, _>(store, env, decls, opts, none),
+        (false, false) => run::<false, false, _, _>(store, env, decls, opts, none),
+    }
+}
+
+/// [`check_nbe_with_env`] in an environment that holds only some of the constants the
+/// declarations name (spec 014 FR16: `leanchecker` on a few modules of a large closure decodes
+/// only theirs): each worker loads the others from a loader of its own (`make()`, wrapped in
+/// a [`Loading`]), as the kernel on `addDecl` does ([`Worker::with_loader`], FR15).
+pub fn check_nbe_with_loader<L: EnvLoader, F: Fn() -> L + Sync>(
+    store: &Frozen,
+    env: &Env,
+    decls: &[ExportDecl],
+    opts: &CheckOptions,
+    make: &F,
+) -> CheckReport {
+    if store.expr_table().flat().is_some() {
+        run::<true, true, L, F>(store, env, decls, opts, make)
+    } else {
+        run::<true, false, L, F>(store, env, decls, opts, make)
+    }
+}
+
+/// spec 014 FR48: a check of fewer declarations than this (most of the Lean Kernel Arena's
+/// tests) starts its workers past the first only once the first has checked for
+/// [`CheckOptions::head_start`] without finishing: starting three more workers, each with its tables,
+/// took longer than checking such an export.
+const FEW_DECLARATIONS: usize = 64;
+
+/// No declaration.
+const NONE: usize = usize::MAX;
+
+/// What a run's threads share.
+struct Run<'a> {
+    store: &'a Frozen,
+    env: &'a Env<'a>,
+    decls: &'a [ExportDecl],
+    opts: &'a CheckOptions,
+    /// The declarations to check, in the file's order, and how many of them were taken.
+    todo: Vec<usize>,
+    taken: AtomicUsize,
+    /// The first declaration found wrong so far, or [`NONE`].
+    wrong: AtomicUsize,
+    /// The declaration each thread checks, or [`NONE`], and when it began, in milliseconds.
+    checking: Vec<(AtomicUsize, AtomicU64)>,
+    /// The declarations put off for their memory, each with the bytes it had reached, and the budget
+    /// they wait for (spec 014 FR28).
+    put_off: Mutex<BTreeMap<usize, usize>>,
+    gate: Option<Arc<HeavyGate>>,
+    checked: AtomicUsize,
+    errors: Mutex<Vec<CheckError>>,
+    start: Instant,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+/// No verdict, for an error of the run's own.
+fn internal(msg: String) -> KernelError {
+    KernelError {
+        failure: Failure::Decline,
+        msg: format!("internal error: {msg}"),
+        detail: None,
+    }
+}
+
+/// A thread's note that it checks a declaration, taken back when the check ends, by a panic too.
+struct Checking<'r, 'a>(&'r Run<'a>, usize, usize);
+
+impl Drop for Checking<'_, '_> {
+    fn drop(&mut self) {
+        let &mut Checking(run, i, k) = self;
+        if std::thread::panicking() {
+            run.failed(k, internal("the kernel panicked".into()));
+        }
+        if let Some((at, _)) = run.checking.get(i) {
+            at.store(NONE, SeqCst);
+        }
+    }
+}
+
+impl<'a> Run<'a> {
+    fn name(&self, k: usize) -> String {
+        (self.decls.get(k).and_then(crate::decl_name))
+            .map_or_else(String::new, |n| self.store.name_to_string(n))
+    }
+
+    /// Whether a declaration before `k` was found wrong.
+    fn after_wrong(&self, k: usize) -> bool {
+        k > self.wrong.load(Relaxed)
+    }
+
+    /// The next declaration to check, and the bytes reserved for one that was put off; `None` once
+    /// none is left. (One put off later is its own thread's to take again.)
+    fn take(&self) -> Option<(usize, Option<usize>)> {
+        loop {
+            if let Some((k, bytes)) = self.take_put_off() {
+                return Some((k, Some(bytes)));
+            }
+            if let Some(&k) = self.todo.get(self.taken.fetch_add(1, Relaxed))
+                && !self.after_wrong(k)
+            {
+                return Some((k, None));
+            }
+            if lock(&self.put_off).is_empty() {
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// The first declaration being checked, or [`NONE`].
+    fn first_checked(&self) -> usize {
+        let at = self.checking.iter().map(|(k, _)| k.load(SeqCst));
+        at.min().unwrap_or(NONE)
+    }
+
+    /// A declaration put off earlier that the budget has room for now, or that is the first of the
+    /// file left (spec 014 FR28), with the bytes reserved for it.
+    fn take_put_off(&self) -> Option<(usize, usize)> {
+        let gate = self.gate.as_deref()?;
+        let mut q = lock(&self.put_off);
+        if q.is_empty() {
+            return None;
+        }
+        q.retain(|&k, _| !self.after_wrong(k));
+        heavy::take_put_off(&mut q, gate, self.first_checked())
+    }
+
+    /// Notes that declaration `k` is refused or not decided. One after a wrong declaration may have
+    /// been given up: nothing is said of it.
+    fn failed(&self, k: usize, error: KernelError) {
+        if self.after_wrong(k) {
+            return;
+        }
+        if error.failure != Failure::Decline && !self.opts.keep_going {
+            self.wrong.fetch_min(k, Relaxed);
+        }
+        lock(&self.errors).push(CheckError {
+            decl: k,
+            name: self.name(k),
+            error,
+        });
+    }
+
+    /// Thread `i`: checks declarations until none is left. The slowest it checked, with their seconds.
+    #[allow(clippy::indexing_slicing)] // `i` is a thread of this run
+    fn work<const OVERLAY: bool, const FLAT: bool, L: EnvLoader>(
+        &self,
+        i: usize,
+        loader: L,
+        stats: &Mutex<super::Stats>,
+    ) -> Vec<(f64, usize)> {
+        let (at, began) = &self.checking[i];
+        // A loader of the thread's own (when the environment does not hold every constant), which
+        // holds what its inductive blocks generate, and sessions sized to its share (spec 014 FR17).
+        let loading = Loading::new(loader);
+        let buffers =
+            super::Buffers::for_workers_within(self.checking.len(), self.opts.session_budget);
+        let give_up = || (self.after_wrong(at.load(Relaxed))).then_some(super::CANCELLED);
+        let mut w =
+            Worker::<OVERLAY, FLAT, L>::with_loader(self.store, self.env, buffers, &loading);
+        w.set_theorem_values(self.opts.theorem_values.clone());
+        w.set_stack_room(crate::limits::STACK_SIZE);
+        w.set_limits(super::Limits {
+            stop: Some(&give_up),
+            ..Default::default()
+        });
+        w.set_heavy_gate(self.gate.clone());
+        let mut slowest: Vec<(f64, usize)> = Vec::new();
+        while let Some((k, reserved)) = self.take() {
+            let t = (self.opts.slowest > 0).then(Instant::now);
+            began.store(self.start.elapsed().as_millis() as u64, Relaxed);
+            at.store(k, SeqCst);
+            let checking = Checking(self, i, k);
+            let r = w.check_in_run(self.decls, k, reserved);
+            if let Err(e) = r {
+                match w.take_put_off() {
+                    Some(bytes) => {
+                        lock(&self.put_off).insert(k, bytes);
+                        continue;
+                    }
+                    None => self.failed(k, *e),
+                }
+            }
+            drop(checking);
+            self.checked.fetch_add(1, Relaxed);
+            w.log_heavy(|| format!("{} (#{k})", self.name(k)));
+            w.end_large_sessions();
+            if let Some(t) = t {
+                slowest.push((t.elapsed().as_secs_f64(), k));
+                if slowest.len() >= 4 * self.opts.slowest + 64 {
+                    crate::keep_slowest(&mut slowest, self.opts.slowest);
+                }
+            }
+        }
+        lock(stats).add(w.stats());
+        slowest
+    }
+
+    /// Prints what is being checked every `every` seconds until `finished`.
+    fn progress(&self, every: u64, finished: &AtomicBool) {
+        let mut last = Instant::now();
+        while !finished.load(Relaxed) {
+            std::thread::sleep(Duration::from_millis(100));
+            if last.elapsed().as_secs() < every.max(1) {
+                continue;
+            }
+            last = Instant::now();
+            let now = self.start.elapsed().as_millis() as u64;
+            let mut busy: Vec<(u64, usize)> = (self.checking.iter())
+                .map(|(k, began)| (now.saturating_sub(began.load(Relaxed)), k.load(Relaxed)))
+                .filter(|&(_, k)| k != NONE)
+                .collect();
+            busy.sort_by_key(|b| std::cmp::Reverse(b.0));
+            let names: Vec<String> = (busy.iter().take(3))
+                .map(|&(ms, k)| format!("#{k} {} ({:.1} s)", self.name(k), ms as f64 / 1000.0))
+                .collect();
+            // What the heavy workers hold, of their budget (spec 014 FR28).
+            let heavy = self.gate.as_ref().map_or_else(String::new, |g| {
+                let (used, n) = g.held();
+                let (used, budget) = (used >> 20, g.budget() >> 20);
+                format!(", heavy: {n} holding {used} of {budget} MiB")
+            });
+            slean_base::eprintln!(
+                "progress: {:.0} s, {}/{} declarations{heavy}, longest: {}",
+                now as f64 / 1000.0,
+                self.checked.load(Relaxed),
+                self.todo.len(),
+                names.join(", ")
+            );
+        }
+    }
+}
+
+fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>(
+    store: &Frozen,
+    env: &Env,
+    decls: &[ExportDecl],
+    opts: &CheckOptions,
+    make: &F,
+) -> CheckReport {
+    let mut todo = (opts.only.clone()).unwrap_or_else(|| (0..decls.len()).collect());
+    todo.sort_unstable();
+    todo.dedup();
+    let threads = opts.threads.max(1);
+    let run = Run {
+        store,
+        env,
+        decls,
+        opts,
+        todo,
+        taken: AtomicUsize::new(0),
+        wrong: AtomicUsize::new(NONE),
+        checking: (0..threads)
+            .map(|_| (AtomicUsize::new(NONE), AtomicU64::new(0)))
+            .collect(),
+        put_off: Mutex::default(),
+        // The heavy declarations of a run of many workers share a budget (spec 014 FR28).
+        gate: (threads > 1)
+            .then(HeavyGate::for_run)
+            .flatten()
+            .map(Arc::new),
+        checked: AtomicUsize::new(0),
+        errors: Mutex::default(),
+        start: Instant::now(),
+    };
+    let stats: Mutex<super::Stats> = Mutex::default();
+    let finished = AtomicBool::new(false);
+    let mut slowest = Vec::new();
+    let mut workers = 0;
+    slean_base::sync::scope(|s| {
+        let (run, stats, finished) = (&run, &stats, &finished);
+        if let Some(every) = opts.progress {
+            s.spawn(move || run.progress(every, finished));
+        }
+        let mut handles: Vec<std::thread::ScopedJoinHandle<'_, _>> = Vec::new();
+        for i in 0..threads {
+            // spec 014 FR48.
+            if let [first] = &handles[..]
+                && run.todo.len() < FEW_DECLARATIONS
+            {
+                let until = Instant::now() + opts.head_start;
+                while !first.is_finished() && Instant::now() < until {
+                    std::thread::sleep(Duration::from_micros(100));
+                }
+                if first.is_finished() {
+                    break;
+                }
+            }
+            let thread = std::thread::Builder::new()
+                .name(format!("slean-kernel-{i}"))
+                .stack_size(crate::limits::STACK_SIZE)
+                .spawn_scoped(s, move || run.work::<OVERLAY, FLAT, L>(i, make(), stats));
+            match thread {
+                Ok(h) => handles.push(h),
+                // The system gives no more: those there are check every declaration (and with none,
+                // nothing is accepted).
+                Err(_) => break,
+            }
+        }
+        workers = handles.len();
+        for h in handles {
+            // A panic is a check's failure ([`Checking`]).
+            slowest.extend(h.join().into_iter().flatten());
+        }
+        finished.store(true, Relaxed);
+    });
+    // `SLEAN_LOG=nbe-stats`, or `nbe-stats-decl`, which implies it (spec 007 FR4).
+    if let Some(t) = slean_base::log("nbe-stats").or_else(|| slean_base::log("nbe-stats-decl")) {
+        t.write(&format!("nbe: {:?}\n", *lock(&stats)));
+    }
+    crate::keep_slowest(&mut slowest, opts.slowest);
+    // Of those after the first wrong one, the ones found meanwhile depend on the threads.
+    let mut errors = std::mem::take(&mut *lock(&run.errors));
+    errors.retain(|e| !run.after_wrong(e.decl));
+    errors.sort_by_key(|e| e.decl);
+    // Accepted means that every declaration was checked.
+    let (checked, all) = (run.checked.load(Relaxed), run.todo.len());
+    if errors.is_empty() && checked != all {
+        errors.push(CheckError {
+            decl: 0,
+            name: String::new(),
+            error: internal(format!("{checked} of {all} declarations were checked")),
+        });
+    }
+    let first = (errors.iter())
+        .find(|e| e.error.failure != Failure::Decline)
+        .or(errors.first());
+    let result = first.map_or(Ok(()), |e| Err(e.clone()));
+    if recheck() {
+        recheck_run::<OVERLAY, FLAT, L, F>(&run, make, &errors);
+    }
+    CheckReport {
+        result,
+        slowest,
+        errors,
+        workers,
+    }
+}
+
+/// `SLEAN_DEBUG=recheck` (spec 014 FR81).
+fn recheck() -> bool {
+    static ON: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
+    *ON.get_or_init(|| slean_base::debug("recheck"))
+}
+
+/// What a check said of one declaration, for [`recheck_run`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Said {
+    Accept,
+    Reject,
+    /// No verdict: a limit, or no check at all.
+    Nothing,
+}
+
+/// Whether two checks of one declaration agree: a verdict against no verdict is no
+/// disagreement.
+fn verdicts_agree(first: Said, again: Said) -> bool {
+    first == again || first == Said::Nothing || again == Said::Nothing
+}
+
+/// spec 014 FR81: under `SLEAN_DEBUG=recheck`, each declaration the run gave a verdict (up to the
+/// first wrong one) is checked again by a worker of its own, which has checked no other. A
+/// different verdict panics, naming the declaration and both verdicts; a check that reaches a limit
+/// the first one did not is reported on standard error.
+fn recheck_run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>(
+    run: &Run<'_>,
+    make: &F,
+    errors: &[CheckError],
+) {
+    let first = |k: usize| match errors.binary_search_by_key(&k, |e| e.decl) {
+        Ok(i)
+            if errors
+                .get(i)
+                .is_some_and(|e| e.error.failure != Failure::Decline) =>
+        {
+            Said::Reject
+        }
+        Ok(_) => Said::Nothing,
+        Err(_) => Said::Accept,
+    };
+    let todo: Vec<usize> = (run.todo.iter().copied())
+        .filter(|&k| !run.after_wrong(k) && first(k) != Said::Nothing)
+        .collect();
+    let next = AtomicUsize::new(0);
+    let one = || {
+        while let Some(&k) = todo.get(next.fetch_add(1, Relaxed)) {
+            let loading = Loading::new(make());
+            let buffers = super::Buffers::small();
+            let mut w =
+                Worker::<OVERLAY, FLAT, L>::with_loader(run.store, run.env, buffers, &loading);
+            w.set_theorem_values(run.opts.theorem_values.clone());
+            w.set_stack_room(crate::limits::STACK_SIZE);
+            let (again, why) = match w.check(run.decls, k) {
+                Ok(()) => (Said::Accept, String::new()),
+                Err(e) if e.failure != Failure::Decline => (Said::Reject, format!(" ({})", e.msg)),
+                Err(e) => (Said::Nothing, format!(" ({})", e.msg)),
+            };
+            let name = run.name(k);
+            assert!(
+                verdicts_agree(first(k), again),
+                "slean recheck (spec 014 FR81): #{k} {name}: {:?} by the run's check, {again:?} by a fresh one{why}",
+                first(k),
+            );
+            if again == Said::Nothing {
+                slean_base::eprintln!(
+                    "slean recheck: #{k} {name}: the fresh check decided nothing{why}"
+                );
+            }
+        }
+    };
+    slean_base::sync::scope(|s| {
+        for i in 0..run.checking.len().min(todo.len().max(1)) {
+            std::thread::Builder::new()
+                .name(format!("slean-recheck-{i}"))
+                .stack_size(crate::limits::STACK_SIZE)
+                .spawn_scoped(s, one)
+                .expect("a recheck thread");
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 014 FR81: two checks of one declaration disagree only when both decided, one
+    /// accepting and the other rejecting.
+    #[test]
+    fn two_checks_disagree_only_where_both_decided() {
+        use Said::*;
+        for (first, again, agree) in [
+            (Accept, Accept, true),
+            (Reject, Reject, true),
+            (Accept, Reject, false),
+            (Reject, Accept, false),
+            (Accept, Nothing, true),
+            (Reject, Nothing, true),
+            (Nothing, Accept, true),
+            (Nothing, Reject, true),
+        ] {
+            assert_eq!(verdicts_agree(first, again), agree, "{first:?} {again:?}");
+        }
+    }
+}

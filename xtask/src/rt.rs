@@ -17,7 +17,7 @@ use crate::util::{Args, par_map, repo_root};
 pub const USAGE: &str =
     "  rt-tests --lean-src <lean4 checkout> [--pile compile|compile_bench | --dir DIR] [--filter TEXT]
            [--runtime slean|lean] [--bench] [--jobs N] [--verbose] [--keep DIR] [--update-expected]
-      Compile each test of a Lean test pile with Lean v4.36.0 to C, link it with slean-rt
+      Compile each test of a Lean test pile with stock Lean to C, link it with slean-rt
       (or Lean's own runtime with --runtime lean) and Lean's prebuilt Init/Std, and check its
       output and exit code like Lean's suite. --bench uses the benchmark sizes. --dir runs the
       .lean files of another directory (slean-rt's own: engines/slean-rt/tests/lean).
@@ -36,13 +36,13 @@ enum Outcome {
 }
 
 #[derive(Default, Debug)]
-struct Init {
-    env: BTreeMap<String, Option<String>>,
-    args: Vec<String>,
-    lean_args: Vec<String>,
-    leanc_args: Vec<String>,
-    exit: Option<String>,
-    max_stack: bool,
+pub(crate) struct Init {
+    pub(crate) env: BTreeMap<String, Option<String>>,
+    pub(crate) args: Vec<String>,
+    pub(crate) lean_args: Vec<String>,
+    pub(crate) leanc_args: Vec<String>,
+    pub(crate) exit: Option<String>,
+    pub(crate) max_stack: bool,
 }
 
 fn parse_words(s: &str) -> Result<Vec<String>, String> {
@@ -55,7 +55,7 @@ fn parse_words(s: &str) -> Result<Vec<String>, String> {
 }
 
 /// Parses the constructs Lean's test piles use in `.init.sh` files; anything else is an error.
-fn parse_init(path: &Path, bench: bool) -> Result<Init, String> {
+pub(crate) fn parse_init(path: &Path, bench: bool) -> Result<Init, String> {
     let mut init = Init::default();
     let Ok(text) = std::fs::read_to_string(path) else {
         return Ok(init);
@@ -104,14 +104,14 @@ fn parse_init(path: &Path, bench: bool) -> Result<Init, String> {
     Ok(init)
 }
 
-fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
+pub(crate) fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
     let mut s = p.as_os_str().to_owned();
     s.push(suffix);
     PathBuf::from(s)
 }
 
 /// `normalize_measurements`: `measurement: NAME VALUE [UNIT]` loses its value.
-fn normalize(out: &str) -> String {
+pub(crate) fn normalize(out: &str) -> String {
     let mut r = String::new();
     for line in out.split_inclusive('\n') {
         let body = line.trim_end_matches('\n');
@@ -149,7 +149,7 @@ unsafe extern "C" {
 const RLIMIT_STACK: i32 = 3;
 
 /// Runs `cmd` with stdout and stderr together, returns (exit code, output); kills it after `timeout`.
-fn run_capture(
+pub(crate) fn run_capture(
     mut cmd: Command,
     out: &Path,
     timeout: Duration,
@@ -376,21 +376,7 @@ fn run_test_core(ctx: &Ctx, file: &str, test: &Path) -> Result<Outcome, String> 
     Ok(Outcome::Pass)
 }
 
-fn toolchain_dir() -> Result<PathBuf, String> {
-    if let Ok(p) = std::env::var("LEAN_SYSROOT") {
-        return Ok(PathBuf::from(p));
-    }
-    let home = std::env::var("HOME").map_err(|e| e.to_string())?;
-    let p = PathBuf::from(home).join(".elan/toolchains/leanprover--lean4---v4.35.0");
-    if p.join("bin/lean").exists() {
-        Ok(p)
-    } else {
-        Err(format!(
-            "Lean v4.35.0 not found at {} (set LEAN_SYSROOT)",
-            p.display()
-        ))
-    }
-}
+pub(crate) use crate::util::lean_sysroot as toolchain_dir;
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(
@@ -436,23 +422,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
     }
     let root = repo_root();
+    // spec 010 FR30: the archive the toolchain ships (initial-exec thread-local storage on Linux)
     if runtime_slean {
         let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
-        let st = Command::new(cargo)
-            .args([
-                "build",
-                "--release",
-                "-p",
-                "slean-rt-static",
-                "--features",
-                "abi",
-            ])
-            .current_dir(&root)
-            .status()
-            .map_err(|e| e.to_string())?;
-        if !st.success() {
-            return Err("building slean-rt-static failed".to_string());
-        }
+        crate::stdlib::build_rt_static(&cargo, &root)?;
     }
     let tmp = match args.value("keep") {
         Some(d) => PathBuf::from(d),
@@ -464,7 +437,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .unwrap_or_else(|| lean_src.join("tests").join(&pile)),
         toolchain: toolchain_dir()?,
         runtime_slean,
-        rt_lib: root.join("target/release/libslean_rt_static.a"),
+        rt_lib: crate::stdlib::rt_static_archive(&root),
         include: root.join("engines/slean-rt/include"),
         tmp: tmp.clone(),
         bench: args.has("bench"),
@@ -559,7 +532,7 @@ fn run_hook(ctx: &Ctx, test: &Path, suffix: &str) -> Result<(), String> {
 pub const BENCH_USAGE: &str =
     "  rt-bench --lean-src <lean4 checkout> [--pile compile_bench] [--filter TEXT] [--runs N] [--keep DIR]
       Benchmark sizes of a Lean test pile, each program built twice from the same C (same
-      clang and flags): linked with Lean v4.36.0's runtime and with slean-rt. Runs both
+      clang and flags): linked with stock Lean's runtime and with slean-rt. Runs both
       interleaved N times (default 5) and reports median wall times and the ratio.
 ";
 
@@ -660,21 +633,8 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
         .unwrap_or(5);
     let root = repo_root();
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
-    let st = Command::new(cargo)
-        .args([
-            "build",
-            "--release",
-            "-p",
-            "slean-rt-static",
-            "--features",
-            "abi",
-        ])
-        .current_dir(&root)
-        .status()
-        .map_err(|e| e.to_string())?;
-    if !st.success() {
-        return Err("building slean-rt-static failed".to_string());
-    }
+    // spec 010 FR30: the archive the toolchain ships, as rt-tests
+    let rt_lib = crate::stdlib::build_rt_static(&cargo, &root)?;
     let keep = args.value("keep").map(PathBuf::from);
     let tmp = keep.clone().unwrap_or_else(|| {
         std::env::temp_dir().join(format!("slean-rt-bench-{}", std::process::id()))
@@ -683,7 +643,7 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
         pile: lean_src.join("tests").join(pile),
         toolchain: toolchain_dir()?,
         runtime_slean: true,
-        rt_lib: root.join("target/release/libslean_rt_static.a"),
+        rt_lib,
         include: root.join("engines/slean-rt/include"),
         tmp: tmp.clone(),
         bench: true,
@@ -762,50 +722,6 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
             "geomean slean/lean over {} programs: {:.3}",
             ratios.len(),
             geo
-        );
-    }
-    Ok(())
-}
-
-pub const REGIONS_USAGE: &str = "  regions-archive [--when-cheap] DIR...
-      Write DIR/.slean-regions for each library directory DIR (e.g. each entry of LEAN_PATH):
-      the region files under it (.olean, .olean.server, .olean.private, .ir, .ir.sig), so that
-      importing maps each region from one file (slean_olean::archive). --when-cheap: only a
-      missing or stale archive, and only where the filesystem shares blocks or
-      SLEAN_TUNE=region-archives=build (what builds run).
-";
-
-/// `cargo xtask regions-archive DIR...`
-pub fn regions_archive(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let mut dirs: Vec<String> = args.collect();
-    let when_cheap = dirs.first().is_some_and(|a| a == "--when-cheap");
-    if when_cheap {
-        dirs.remove(0);
-    }
-    if dirs.is_empty() {
-        return Err(format!("usage:\n{REGIONS_USAGE}"));
-    }
-    for d in dirs {
-        let t = std::time::Instant::now();
-        let s = if when_cheap {
-            use slean_olean::archive::{Policy, refresh};
-            match refresh(std::path::Path::new(&d), Policy::WhenCheap)? {
-                Some(s) => s,
-                None => {
-                    println!("{d}: nothing to do (current, not cheap here, or being written)");
-                    continue;
-                }
-            }
-        } else {
-            slean_olean::archive::build(std::path::Path::new(&d))?
-        };
-        println!(
-            "{d}: {} regions ({} kept from the previous archive), {:.1} MB, {} skipped, in {:.2?}",
-            s.regions,
-            s.reused,
-            s.bytes as f64 / 1e6,
-            s.skipped,
-            t.elapsed()
         );
     }
     Ok(())

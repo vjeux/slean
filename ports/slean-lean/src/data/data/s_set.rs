@@ -70,7 +70,7 @@ pub fn list_to_s_set(beq: BEq<Obj>, hash: Hashable<Obj>, es: List<Obj>) -> Obj {
 /// a closed term in compiled Lean: built once, persistent).
 #[lean_obj::lean_export("Lean.SSet.instInhabited", erased = [0], boxed)]
 pub fn inst_inhabited(beq: &BEq<Obj>, hash: &Hashable<Obj>) -> Obj {
-    static EMPTY: std::sync::OnceLock<lean_obj::Shared<Obj>> = std::sync::OnceLock::new();
+    static EMPTY: crate::sync::OnceLock<lean_obj::Shared<Obj>> = crate::sync::OnceLock::new();
     EMPTY
         .get_or_init(|| lean_obj::Shared::new(empty(beq, hash)))
         .get()

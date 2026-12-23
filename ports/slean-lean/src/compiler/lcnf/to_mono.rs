@@ -1034,7 +1034,6 @@ fn arg_to_let_value(a: &Arg) -> LetValue {
 }
 
 /// `Lean.Compiler.LCNF.Decl.toMono`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.toMono", boxed)]
 pub fn decl_to_mono(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let mut s = ToMono {
         type_params: FxHashSet::default(),

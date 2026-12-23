@@ -17,7 +17,7 @@ pub use std::alloc::System as HugePageAlloc;
 pub fn trim_system_heap() {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     {
-        use std::sync::OnceLock;
+        use slean_base::sync::OnceLock;
         use std::sync::atomic::{AtomicU64, Ordering};
         static START: OnceLock<std::time::Instant> = OnceLock::new();
         static NEXT_MS: AtomicU64 = AtomicU64::new(0);

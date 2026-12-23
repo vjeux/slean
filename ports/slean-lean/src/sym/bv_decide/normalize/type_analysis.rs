@@ -7,11 +7,9 @@
 
 use super::procs::{is_enum_type, is_supported_match};
 use crate::core::rt::message::{MessageData, of_str};
-use crate::core::rt::monad_env::get_const_info;
 use crate::core::rt::trace::MetaStack;
 use lean_obj::LArray;
 use lean_types::init::prelude::Name;
-use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
@@ -86,21 +84,11 @@ fn is_structure(env: &lean_types::lean::environment::LeanEnvironment, n: &Name) 
 pub fn seed_restricted_types(m: &mut PreProcessM<'_>, types: &LArray<Name>) -> Res<()> {
     for ty in types.iter() {
         if is_enum_type(m.meta_m_mut(), ty)? {
-            mark(
-                m,
-                |ta, n| {
-                    ta.clone()
-                        .with_interesting_enums(ta.interesting_enums().clone().insert(n))
-                },
-                ty,
-            );
+            mark(m, |ta, n| ta.update_interesting_enums(|s| s.insert(n)), ty);
         } else if is_structure(&env(m), ty) {
             mark(
                 m,
-                |ta, n| {
-                    ta.clone()
-                        .with_interesting_structures(ta.interesting_structures().clone().insert(n))
-                },
+                |ta, n| ta.update_interesting_structures(|s| s.insert(n)),
                 ty,
             );
         } else {
@@ -121,15 +109,14 @@ pub fn seed_restricted_types(m: &mut PreProcessM<'_>, types: &LArray<Name>) -> R
 fn mark(
     m: &mut PreProcessM<'_>,
     f: impl FnOnce(
-        &lean_types::lean::meta::tactic::bv_decide::normalize::basic::TypeAnalysis,
+        lean_types::lean::meta::tactic::bv_decide::normalize::basic::TypeAnalysis,
         Name,
     ) -> lean_types::lean::meta::tactic::bv_decide::normalize::basic::TypeAnalysis,
     n: &Name,
 ) {
-    m.state().update(|s| {
-        let ta = f(s.type_analysis(), n.clone());
-        s.with_type_analysis(ta)
-    });
+    // The analysis taken out of the state, so `f`'s insert is in place (Lean's `modify`).
+    m.state()
+        .update(|s| s.update_type_analysis(|ta| f(ta, n.clone())));
 }
 
 /// `typeAnalysisPass.analyzeConst n`: whether `n` should be revealed by case splitting on the
@@ -153,19 +140,13 @@ pub fn analyze_const(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
             let k2 = kind.clone();
             mark(
                 m.inner_mut(),
-                move |ta, n| {
-                    ta.clone()
-                        .with_interesting_matchers(ta.interesting_matchers().clone().insert(n, k2))
-                },
+                move |ta, n| ta.update_interesting_matchers(|s| s.insert(n, k2)),
                 n,
             );
         } else {
             mark(
                 m.inner_mut(),
-                |ta, n| {
-                    ta.clone()
-                        .with_uninteresting(ta.uninteresting().clone().insert(n))
-                },
+                |ta, n| ta.update_uninteresting(|s| s.insert(n)),
                 n,
             );
         }
@@ -173,10 +154,7 @@ pub fn analyze_const(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
     } else if restricted {
         mark(
             m.inner_mut(),
-            |ta, n| {
-                ta.clone()
-                    .with_uninteresting(ta.uninteresting().clone().insert(n))
-            },
+            |ta, n| ta.update_uninteresting(|s| s.insert(n)),
             n,
         );
         return Ok(false);
@@ -184,40 +162,28 @@ pub fn analyze_const(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
         if analyze_structure(m, n)? {
             mark(
                 m.inner_mut(),
-                |ta, n| {
-                    ta.clone()
-                        .with_interesting_structures(ta.interesting_structures().clone().insert(n))
-                },
+                |ta, n| ta.update_interesting_structures(|s| s.insert(n)),
                 n,
             );
             return Ok(true);
         }
         mark(
             m.inner_mut(),
-            |ta, n| {
-                ta.clone()
-                    .with_uninteresting(ta.uninteresting().clone().insert(n))
-            },
+            |ta, n| ta.update_uninteresting(|s| s.insert(n)),
             n,
         );
         return Ok(false);
     } else if is_enum_type(m.meta_m_mut(), n)? {
         mark(
             m.inner_mut(),
-            |ta, n| {
-                ta.clone()
-                    .with_interesting_enums(ta.interesting_enums().clone().insert(n))
-            },
+            |ta, n| ta.update_interesting_enums(|s| s.insert(n)),
             n,
         );
         return Ok(true);
     }
     mark(
         m.inner_mut(),
-        |ta, n| {
-            ta.clone()
-                .with_uninteresting(ta.uninteresting().clone().insert(n))
-        },
+        |ta, n| ta.update_uninteresting(|s| s.insert(n)),
         n,
     );
     Ok(false)
@@ -226,18 +192,7 @@ pub fn analyze_const(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
 /// `typeAnalysisPass.analyzeStructure n`: a non-recursive structure with a field of interest.
 pub fn analyze_structure(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
     use lean_types::lean::declaration::{ConstructorValApi, InductiveValApi};
-    // getConstInfoInduct n
-    let ci = get_const_info(m.meta_m_mut(), n.clone())?;
-    let ConstantInfoView::InductInfo { val } = ci.view() else {
-        let msg = MessageData::compose(
-            MessageData::compose(
-                of_str("`"),
-                crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-            ),
-            of_str("` is not an inductive type"),
-        );
-        return crate::meta::imports::throw_error_meta(m.meta_m_mut(), msg);
-    };
+    let val = crate::core::rt::monad_env::get_const_info_induct(m.meta_m_mut(), n.clone())?;
     if val.is_rec() {
         return Ok(false);
     }
@@ -251,18 +206,7 @@ pub fn analyze_structure(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
             Name::anonymous()
         }
     };
-    // getConstInfoCtor ctor
-    let cc = get_const_info(m.meta_m_mut(), ctor.clone())?;
-    let ConstantInfoView::CtorInfo { val: cval } = cc.view() else {
-        let msg = MessageData::compose(
-            MessageData::compose(
-                of_str("`"),
-                crate::data::vocab::message_format::of_const_name_port(ctor.clone(), false),
-            ),
-            of_str("` is not a constructor"),
-        );
-        return crate::meta::imports::throw_error_meta(m.meta_m_mut(), msg);
-    };
+    let cval = crate::core::rt::monad_env::get_const_info_ctor(m.meta_m_mut(), ctor)?;
     let ctor_ty = cval.to_constant_val().r#type().clone();
     // The fields' types' heads, read inside the telescope (lookups only), then analyzed in order:
     // `analyzeConst` reads no local context.

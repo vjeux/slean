@@ -92,7 +92,7 @@ pub fn register_let_recs_to_lift(
                 )),
             );
             crate::elab::term::term_elab_m::with_ref(m, view.r#ref(), |m| {
-                crate::elab::term::term_elab_m::throw_error_spec(m, msg).map(|_| ())
+                crate::core::rt::monad_env::throw_error(m, msg)
             })?;
             unreachable!("throwError returns no value");
         }
@@ -101,20 +101,22 @@ pub fn register_let_recs_to_lift(
     let local_instances = m.inner().ctx().local_instances().clone();
     let mut to_lift: Vec<LetRecToLift> = Vec::with_capacity(views.len());
     for (i, view) in views.iter().enumerate() {
-        let value = values
-            .get(i)
-            .cloned()
-            .expect("registerLetRecsToLift: a value per view");
+        let value = crate::elab_decl::util::get_bang(
+            &values,
+            i,
+            crate::meta::meta_tactic::calls::default_expr,
+        );
         let termination =
             crate::elab::pre_definition::termination_hint::termination_hints_remember_extra_params(
                 &lean_obj::Nat::from_u64(view.binder_ids().len() as u64),
                 view.termination().clone(),
                 &value,
             );
-        let fvar = fvars
-            .get(i)
-            .cloned()
-            .expect("registerLetRecsToLift: an fvar per view");
+        let fvar = crate::elab_decl::util::get_bang(
+            fvars,
+            i,
+            crate::meta::meta_tactic::calls::default_expr,
+        );
         to_lift.push(LetRecToLift::mk(
             view.r#ref().clone(),
             crate::data::vocab::expr::fvar_id_bang(&fvar),
@@ -270,7 +272,7 @@ pub fn mk_let_rec_decl_view(
             });
         }
         let binder_stx = arg(&decl, 1);
-        crate::elab::decl_checks::check_not_already_declared(m.inner_mut(), &decl_name)?;
+        crate::elab::decl_checks::check_not_already_declared(m, &decl_name)?;
         // `AttributeApplicationTime.beforeElaboration`
         crate::elab::term::term_elab_m::apply_attributes_at(
             m,

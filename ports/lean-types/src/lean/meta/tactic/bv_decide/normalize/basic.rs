@@ -56,7 +56,11 @@ pub struct PreProcessContext {
     restricted_types: crate::Option<lean_obj::LArray<crate::init::prelude::Name>>,
 }
 
-#[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessState")]
+#[lean_obj::lean_struct(
+    "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessState",
+    state = 5,
+    carries
+)]
 pub struct PreProcessState {
     rewrite_simp_cache: lean_obj::Obj,
     rewrite_d_simp_cache: lean_obj::Obj,
@@ -67,7 +71,7 @@ pub struct PreProcessState {
     did_change: bool,
 }
 
-#[lean_obj::lean_enum("Lean.Meta.Tactic.BVDecide.Normalize.Target")]
+#[lean_obj::lean_enum("Lean.Meta.Tactic.BVDecide.Normalize.Target", carries)]
 #[derive(LeanInhabited)]
 #[lean(default = <Target as TargetApi>::mvar_id_target(<crate::lean::expr::MVarId as crate::derive::Inhabited>::default_value()))]
 pub enum Target {

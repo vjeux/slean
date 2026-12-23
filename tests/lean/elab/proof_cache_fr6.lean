@@ -244,6 +244,13 @@ unsafe def main (args : List String) : IO UInt32 := do
   return 0
 "#
 
+/-- A proof that prints (`IO.println` in a tactic, which `Elab.async` reports as a message at
+the command): a hit would print nothing, so its body is never stored. -/
+def printsChild : String :=
+  "import Lean\nopen Lean Elab Tactic\nset_option Elab.async true\n\n" ++
+  "theorem pcPrints : True := by\n  run_tac (IO.println \"printed inside the proof\" : IO Unit)\n" ++
+  "  trivial\n"
+
 /-- The theorem the program elaborates. -/
 def runnerThm : String :=
   "theorem pcRun (n : Nat) : n * 1 = n := by\n  induction n with\n  | zero => rfl\n  | succ n ih => simp\n"
@@ -387,6 +394,14 @@ def entries : IO (Array System.FilePath) := do
   let _ ← run (some cacheDir.toString) infoFile
   let infoCached ← run (some cacheDir.toString) infoFile
   IO.println s!"info-tree-reading run prints the same: {infoCached.1 == infoPlain.1}"
+  -- A proof that prints: every run prints it, the first and those after (no hit).
+  let printsFile : System.FilePath := "proof_cache_fr6_prints.lean"
+  IO.FS.writeFile printsFile printsChild
+  let printsPlain ← run (some "0") printsFile
+  IO.println printsPlain.1
+  let printsFirst ← run (some cacheDir.toString) printsFile
+  let printsAgain ← run (some cacheDir.toString) printsFile
+  IO.println s!"printing-proof runs print the same: {printsFirst.1 == printsPlain.1 && printsAgain.1 == printsPlain.1}"
   -- A program reading the info trees of a theorem it elaborates through the frontend API.
   IO.FS.writeFile "proof_cache_fr6_runner.lean" runnerChild
   IO.FS.writeFile "proof_cache_fr6_thm.lean" runnerThm

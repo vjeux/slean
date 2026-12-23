@@ -50,6 +50,8 @@ pub type CloseCb = unsafe fn(*mut Handle);
 #[repr(C)]
 pub struct Handle {
     pub kind: Kind,
+    /// The session it is of, by its number: the one that made it (0: none).
+    pub of: u64,
     pub flags: u32,
     /// The binding's data (Lean object or struct).
     pub data: *mut c_void,
@@ -58,9 +60,11 @@ pub struct Handle {
 }
 
 impl Handle {
-    pub const fn new(kind: Kind) -> Handle {
+    /// A new handle, of the bound session.
+    pub fn new(kind: Kind) -> Handle {
         Handle {
             kind,
+            of: crate::session::bound_session_id(),
             flags: REF,
             data: null_mut(),
             close_cb: None,
@@ -112,7 +116,7 @@ pub struct Timer {
 }
 
 impl Timer {
-    pub const fn new() -> Timer {
+    pub fn new() -> Timer {
         Timer {
             handle: Handle::new(Kind::Timer),
             cb: None,
@@ -137,7 +141,7 @@ pub struct Async {
 }
 
 impl Async {
-    pub const fn new() -> Async {
+    pub fn new() -> Async {
         Async {
             handle: Handle::new(Kind::Async),
             pending: false,
@@ -157,6 +161,8 @@ pub struct Loop {
     pub time: u64,
     active_handles: u32,
     active_reqs: u32,
+    /// How many of both are each session's, by its number (spec 044 FR44).
+    active_of: HashMap<u64, u32>,
     closing: *mut Handle,
     /// Watchers fed to the pending phase (`uv__io_feed`); their callback runs with [`POLLOUT`].
     pending: VecDeque<*mut IoWatcher>,
@@ -185,7 +191,7 @@ fn now_ms() -> u64 {
     {
         #[cfg(target_os = "linux")]
         let id = {
-            use std::sync::OnceLock;
+            use slean_base::sync::OnceLock;
             static CLOCK: OnceLock<libc::clockid_t> = OnceLock::new();
             *CLOCK.get_or_init(|| {
                 let mut t = libc::timespec {
@@ -272,6 +278,7 @@ impl Loop {
                 time: now_ms(),
                 active_handles: 0,
                 active_reqs: 0,
+                active_of: HashMap::new(),
                 closing: null_mut(),
                 pending: VecDeque::new(),
                 timers: BTreeMap::new(),
@@ -304,6 +311,7 @@ impl Loop {
             (*h).flags |= ACTIVE;
             if (*h).flags & REF != 0 {
                 self.active_handles += 1;
+                self.one_more((*h).of);
             }
         }
     }
@@ -318,6 +326,7 @@ impl Loop {
             (*h).flags &= !ACTIVE;
             if (*h).flags & REF != 0 {
                 self.active_handles -= 1;
+                self.one_less((*h).of);
             }
         }
     }
@@ -337,6 +346,7 @@ impl Loop {
             }
             if (*h).flags & ACTIVE != 0 {
                 self.active_handles += 1;
+                self.one_more((*h).of);
             }
         }
     }
@@ -356,16 +366,34 @@ impl Loop {
             }
             if (*h).flags & ACTIVE != 0 {
                 self.active_handles -= 1;
+                self.one_less((*h).of);
             }
         }
     }
 
-    pub fn req_register(&mut self) {
+    /// A request of the session `of` starts.
+    pub fn req_register(&mut self, of: u64) {
         self.active_reqs += 1;
+        self.one_more(of);
     }
 
-    pub fn req_unregister(&mut self) {
+    /// A request of the session `of` ended.
+    pub fn req_unregister(&mut self, of: u64) {
         self.active_reqs -= 1;
+        self.one_less(of);
+    }
+
+    fn one_more(&mut self, of: u64) {
+        *self.active_of.entry(of).or_default() += 1;
+    }
+
+    fn one_less(&mut self, of: u64) {
+        if let std::collections::hash_map::Entry::Occupied(mut n) = self.active_of.entry(of) {
+            *n.get_mut() -= 1;
+            if *n.get() == 0 {
+                n.remove();
+            }
+        }
     }
 
     /// `uv_close`: the kind-specific part (`close_kind`) runs now, the callback in the closing
@@ -432,6 +460,21 @@ impl Loop {
             || self.active_reqs > 0
             || !self.pending.is_empty()
             || !self.closing.is_null()
+    }
+
+    /// spec 044 FR44: whether the loop has work of the session `of`: [`Loop::alive`] in a process of its
+    /// own. (What waits in `pending` is a handle's or a request's that is active.)
+    pub fn alive_for(&self, of: u64) -> bool {
+        let mut closing = self.closing;
+        while !closing.is_null() {
+            // SAFETY: the queued handles are live (see `make_close_pending`).
+            let h = unsafe { &*closing };
+            if h.of == of {
+                return true;
+            }
+            closing = h.next_closing;
+        }
+        self.active_of.contains_key(&of)
     }
 
     // -----------------------------------------------------------------------------------------
@@ -613,6 +656,7 @@ impl Loop {
                 let r = libc::kevent(
                     self.backend_fd,
                     changes.as_ptr(),
+                    // fits: at most two changes
                     n as c_int,
                     null_mut(),
                     0,
@@ -829,6 +873,7 @@ impl Loop {
                 }
                 0
             } else {
+                // fits: the process's open sockets
                 WSAPoll(pfds.as_mut_ptr(), pfds.len() as u32, timeout)
             };
             self.time = now_ms();
@@ -933,6 +978,7 @@ unsafe fn async_io(w: *mut IoWatcher, _events: u32) {
             while windows_sys::Win32::Networking::WinSock::recv(
                 (*w).fd,
                 buf.as_mut_ptr(),
+                // fits: an array of 64 bytes
                 buf.len() as c_int,
                 0,
             ) > 0

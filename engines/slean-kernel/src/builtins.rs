@@ -21,8 +21,13 @@ pub struct Builtins {
     /// literal's type, and what the kernel's `Nat` rules read.
     pub nat: bool,
     /// `String : Type`, an inductive type without universe parameters, parameters or indices: a
-    /// string literal's type.
+    /// string literal's type for Meta's checker (slean-meta-arena), which types literals by
+    /// `String`'s name as Lean's Meta does.
     pub string: bool,
+    /// Besides `string`: `String` is the structure `String.ofByteArray (b : ByteArray) (h :
+    /// ByteArray.IsValidUTF8 b)` over the built-in `ByteArray` and `ByteArray.IsValidUTF8` (spec
+    /// 014 FR64): the kernel types a string literal only then.
+    pub string_literal: bool,
     /// Besides `nat` and `string`: `Char : Type` likewise, `String.ofList : List.{0} Char →
     /// String`, `Char.ofNat : Nat → Char`, and `List.nil` and `List.cons` constructors of `List`
     /// (one universe parameter): what a string literal stands for.
@@ -110,6 +115,7 @@ impl Builtins {
             && ctor(n.nat_zero, nat, &is_nat)
             && ctor(n.nat_succ, nat, &|t| is_arrow(t, &is_nat, &is_nat));
         let string_ok = plain_type(n.string).is_some();
+        let string_literal = string_ok && string_shape(st, n, get);
         let (string, ch) = (n.string, n.char_);
         let is_list_char = |t: ExprId| {
             matches!(view(t), ExprView::App(f, a)
@@ -153,10 +159,97 @@ impl Builtins {
         Builtins {
             nat: nat_ok,
             string: string_ok,
+            string_literal,
             string_expand,
             nat_ops: ops,
         }
     }
+}
+
+/// Whether `String` is the structure `String.ofByteArray (b : ByteArray) (h :
+/// ByteArray.IsValidUTF8 b)`, `ByteArray` the structure `ByteArray.mk : Array.{0} UInt8 →
+/// ByteArray`, and `ByteArray.IsValidUTF8 : ByteArray → Prop` the inductive predicate whose one
+/// constructor is `intro (b) (m : List Char) (hm : b = List.utf8Encode m)` (spec 014 FR64; Lean
+/// v4.36.0's `Init/Prelude.lean`): a string literal is that structure's value at its UTF-8 bytes,
+/// so a `String` without such a value (no constructor, or one without these fields: the arena's
+/// `str-empty-type-lit`, `str-wrong-ctor-lit`) has no literals.
+fn string_shape<T: Terms>(st: &T, n: &Names, get: &dyn Fn(NameId) -> Option<ConstantInfo>) -> bool {
+    let view = |mut t: ExprId| loop {
+        match st.expr_view(t) {
+            ExprView::MData(_, x) => t = x,
+            v => break v,
+        }
+    };
+    let is_const = |t: ExprId, c: NameId| matches!(view(t), ExprView::Const(x, ls) if x == c && st.levels(ls).is_empty());
+    let is_bvar = |t: ExprId, i: u32| matches!(view(t), ExprView::BVar(j) if j == i);
+    // `f.{us} a`
+    let is_app = |t: ExprId, f: NameId, us: &[LevelId], a: &dyn Fn(ExprId) -> bool| {
+        matches!(view(t), ExprView::App(g, x)
+            if a(x) && matches!(view(g), ExprView::Const(c, ls) if c == f && st.levels(ls) == us))
+    };
+    let is_arrow = |t: ExprId, a: &dyn Fn(ExprId) -> bool, b: &dyn Fn(ExprId) -> bool| {
+        matches!(view(t), ExprView::Pi(_, d, body, _)
+            if st.expr(body).loose_bvar_range() == 0 && a(d) && b(body))
+    };
+    let is_prop = |t: ExprId| matches!(view(t), ExprView::Sort(l) if l == LevelId::ZERO);
+    let is_type = |t: ExprId| {
+        matches!(view(t), ExprView::Sort(l)
+            if matches!(st.level_view(l), LevelView::Succ(z) if z == LevelId::ZERO))
+    };
+    let one_ctor = |c: NameId, ctor: NameId, params: u32, ty: &dyn Fn(ExprId) -> bool| {
+        matches!(get(c), Some(ConstantInfo::Induct(v))
+            if v.cval.level_params.is_empty()
+                && v.num_params == params
+                && v.num_indices == 0
+                && v.ctors == [ctor]
+                && ty(v.cval.ty))
+    };
+    let ctor = |c: NameId, induct: NameId, ty: &dyn Fn(ExprId) -> bool| {
+        matches!(get(c), Some(ConstantInfo::Ctor(v))
+            if v.induct == induct && v.cval.level_params.is_empty() && ty(v.cval.ty))
+    };
+    let is_byte_array = |t: ExprId| is_const(t, n.byte_array);
+    let zero = [LevelId::ZERO];
+    let byte_array_ok = one_ctor(n.byte_array, n.byte_array_mk, 0, &is_type)
+        && ctor(n.byte_array_mk, n.byte_array, &|t| {
+            is_arrow(
+                t,
+                &|d| is_app(d, n.array, &zero, &|a| is_const(a, n.uint8)),
+                &is_byte_array,
+            )
+        });
+    let valid = n.byte_array_is_valid_utf8;
+    // `@Eq.{1} ByteArray #1 (List.utf8Encode #0)`
+    let is_eq_byte_array = |t: ExprId| {
+        matches!(view(t), ExprView::App(g, a) if is_byte_array(a)
+            && matches!(view(g), ExprView::Const(c, ls) if c == n.eq
+                && matches!(st.levels(ls), [l]
+                    if matches!(st.level_view(*l), LevelView::Succ(z) if z == LevelId::ZERO))))
+    };
+    let is_valid_eq = |t: ExprId| {
+        matches!(view(t), ExprView::App(f, rhs)
+            if is_app(rhs, n.list_utf8_encode, &[], &|x| is_bvar(x, 0))
+                && matches!(view(f), ExprView::App(g, lhs) if is_bvar(lhs, 1) && is_eq_byte_array(g)))
+    };
+    let valid_ok = one_ctor(valid, n.byte_array_is_valid_utf8_intro, 1, &|t| {
+        is_arrow(t, &is_byte_array, &is_prop)
+    }) && ctor(n.byte_array_is_valid_utf8_intro, valid, &|t| {
+        matches!(view(t), ExprView::Pi(_, b, t1, _) if is_byte_array(b)
+            && matches!(view(t1), ExprView::Pi(_, m, t2, _)
+                if is_app(m, n.list, &zero, &|c| is_const(c, n.char_))
+                && matches!(view(t2), ExprView::Pi(_, hm, r, _)
+                    if is_valid_eq(hm) && is_app(r, valid, &[], &|x| is_bvar(x, 2)))))
+    });
+    byte_array_ok
+        && valid_ok
+        && one_ctor(n.string, n.string_of_byte_array, 0, &is_type)
+        && ctor(n.string_of_byte_array, n.string, &|t| {
+            matches!(view(t), ExprView::Pi(_, b, t1, _) if is_byte_array(b)
+                && matches!(view(t1), ExprView::Pi(_, h, r, _)
+                    if is_app(h, valid, &[], &|x| is_bvar(x, 0))
+                        && st.expr(r).loose_bvar_range() == 0
+                        && is_const(r, n.string)))
+        })
 }
 
 /// The kind of quotient constant a name of the quotient package is (`Quot`, `Quot.mk`,

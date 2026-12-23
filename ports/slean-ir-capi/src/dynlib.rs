@@ -2,11 +2,12 @@
 //! 2.0; authors Leonardo de Moura, Mac Malone): `Lean.Dynlib.load`, `get?` and
 //! `Symbol.runAsInit` on `dlopen`/`dlsym` (Linux).
 
+use slean_base::sync::OnceLock;
+use slean_olean_abi::libs::{LibInfo, loaded_libs};
 use slean_rt::lean::*;
 #[cfg(unix)]
 use std::ffi::c_int;
 use std::ffi::{CStr, c_char, c_void};
-use std::sync::OnceLock;
 
 #[cfg(unix)]
 unsafe extern "C" {
@@ -118,12 +119,24 @@ fn own_library_package(file: &str) -> Option<String> {
     (!package.is_empty()).then(|| package.to_string())
 }
 
+/// spec 044 FR43: the error of a run that is about to load the library `name` in a process it shares with
+/// others, which would find its functions: the run leaves, to start over in a process of its own; or
+/// it can't any more, and its next one will have such a process.
+fn not_here(name: &str) -> String {
+    if slean_rt::session::leave("a native library") {
+        return "the run of this file is over".into();
+    }
+    let why = slean_rt::runs::too_late("loads a library");
+    format!("error loading library, {name}: {why}")
+}
+
 /// `Dynlib.load : System.FilePath → IO Dynlib`: `path` borrowed. spec 035 FR10: slean's own
 /// `libleanshared` (the toolchain's `lib/lean/libLake_shared.so` and Lean's other shared libraries
 /// are names of it) is this process: a second slean, with a runtime of its own, is never loaded;
 /// the handle is the process's.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_object {
+    slean_rt::observe::outside();
     // Both dynlibs and plugins are loaded with RTLD_GLOBAL, so the interpreter finds plugin
     // definitions that are also imported.
     // SAFETY: `path` is a borrowed Lean string, its C string valid while it lives; a null file
@@ -131,6 +144,9 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
     let h = unsafe {
         let file = lean_string_cstr(path) as *const c_char;
         let name = CStr::from_ptr(file).to_string_lossy().into_owned();
+        if slean_rt::session::shares_process() {
+            return io_error(&not_here(&name));
+        }
         if slean_ir::abi::is_slean_library(std::path::Path::new(&name)) {
             // The package the name stands for (`libLake_shared` for Lake) is this process's:
             // its code, which the tool may hide, is found again (spec 035 FR10).
@@ -143,12 +159,24 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
             let handle = GetModuleHandleA(std::ptr::null());
             handle
         } else {
-            prepare(CStr::from_ptr(file));
-            #[cfg(unix)]
-            let handle = dlopen(file, RTLD_LAZY | RTLD_GLOBAL);
-            #[cfg(windows)]
-            let handle = LoadLibraryA(file);
-            handle
+            // spec 044 FR41: native code may do anything
+            slean_rt::runs::effect();
+            // spec 043 FR20: before the library's own initializers run
+            slean_base::natives::note_foreign_code();
+            slean_rt::session::alone(|| {
+                prepare(CStr::from_ptr(file));
+                slean_base::natives::note_library(&name);
+                let before = loaded_libs();
+                #[cfg(unix)]
+                let handle = dlopen(file, RTLD_LAZY | RTLD_GLOBAL);
+                #[cfg(windows)]
+                let handle = LoadLibraryA(file);
+                // (what a declaration of the user's names can be in a library that this one needs)
+                let is_new = |l: &LibInfo| before.iter().all(|b| b.base_addr != l.base_addr);
+                let new = loaded_libs().into_iter().filter(is_new);
+                slean_ir::abi::allow_needed_objects(new.map(|l| l.id.into()));
+                handle
+            })
         }
     };
     if h.is_null() {
@@ -206,6 +234,7 @@ pub unsafe extern "C" fn lean_dynlib_symbol_run_as_init(
     _dynlib: *mut lean_object,
     sym: *mut lean_object,
 ) -> *mut lean_object {
+    slean_rt::observe::outside();
     // SAFETY: `sym` is a borrowed external object of the symbol class whose data is the address
     // of a module initializer (`Symbol.runAsInit`'s contract), of type
     // `lean_object* (uint8_t builtin)`.

@@ -167,7 +167,7 @@ fn poly_div(k: &BigInt, p: &IPoly) -> IPoly {
 fn poly_gcd_coeffs(p: &IPoly, k: &BigInt) -> BigInt {
     let mut k = k.clone();
     for (k2, _) in &p.mons {
-        k = BigInt::from(gcd(k2.magnitude().clone(), k.magnitude().clone()));
+        k = BigInt::from(slean_term::nat_gcd(k2.magnitude(), k.magnitude()));
     }
     k
 }
@@ -184,7 +184,7 @@ fn poly_gcd_coeffs_prime(p: &IPoly) -> BigUint {
         if k == one {
             return k;
         }
-        k = gcd(k, k2.magnitude().clone());
+        k = slean_term::nat_gcd(&k, k2.magnitude());
     }
     k
 }

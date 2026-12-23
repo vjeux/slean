@@ -118,20 +118,18 @@ fn is_congr_to_prev_split(g: &mut GoalM<'_>, c: &Expr) -> Res<bool> {
     if !matches!(c.view(), ExprView::App { .. }) {
         return Ok(false);
     }
-    let goal = crate::grind::handles::get_goal(g);
-    let resolved =
+    let resolved = g.with_state(|goal| {
         lean_types::lean::data::persistent_hash_set::PersistentHashSet::<ExprPtr>::cast_ref(
             goal.to_goal_state().split().resolved(),
         )
-        .clone();
-    let found = slean_rt::containers::PersistentHashSetExt::fold(&resolved, false, |flag, k| {
-        flag || {
-            let c2 = k.expr().clone();
-            matches!(c2.view(), ExprView::App { .. })
-                && crate::grind::goal_types::entry_goal_is_congruent(&goal, c.clone(), c2)
-        }
+        .clone()
     });
-    Ok(found)
+    Ok(crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        slean_rt::containers::PersistentHashSetExt::fold(&resolved, false, |flag, k| {
+            let c2 = k.expr();
+            flag || matches!(c2.view(), ExprView::App { .. }) && eg.is_congruent(c, c2)
+        })
+    }))
 }
 
 /// `checkDefaultSplitStatus e` (private).
@@ -256,7 +254,6 @@ fn nth_arg(e: &Expr, i: usize) -> Expr {
 }
 
 /// `checkSplitInfoArgStatus a b eq`: an argument split between `a` and `b`.
-#[lean_obj::lean_export("Lean.Meta.Grind.checkSplitInfoArgStatus", boxed)]
 pub fn check_split_info_arg_status(
     g: &mut GoalM<'_>,
     a: Expr,
@@ -373,10 +370,6 @@ fn check_anchor_refs(g: &mut GrindM<'_>, c: &SplitInfo) -> Res<bool> {
 
 /// `selectNextSplit?` (private): the best ready candidate (unpostponed, one case and
 /// non-recursive, smaller generation, fewer cases), the candidates not ready kept for later.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.selectNextSplit?",
-    boxed
-)]
 pub fn select_next_split_q(g: &mut GoalM<'_>) -> Res<SplitCandidate> {
     if crate::grind::goal_types::is_inconsistent(g)?
         || crate::grind::goal_limits::check_max_case_split(g)?
@@ -471,10 +464,6 @@ fn mk_grind_em(c: Expr) -> Expr {
 }
 
 /// `mkCasesMajor c` (private): the major premise of the `cases` on `c`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.mkCasesMajor",
-    boxed
-)]
 pub fn mk_cases_major(g: &mut GoalM<'_>, c: Expr) -> Res<Expr> {
     let (head, args) = spine(&c);
     if let Some([a, b]) = app_of(&head, &args, AND.get(), 2) {
@@ -519,7 +508,6 @@ pub fn mk_cases_major(g: &mut GoalM<'_>, c: Expr) -> Res<Expr> {
 }
 
 /// `casesWithTrace mvarId major` (private): `cases`, recording the inductive type when tracing.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.casesWithTrace", boxed, red_arg(x0, x1, x4 borrowed, x5 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn cases_with_trace(g: &mut GoalM<'_>, mvar_id: MVarId, major: Expr) -> Res<List<MVarId>> {
     if config(g).trace() {
         let t = infer_type(meta(g), major.clone())?;
@@ -532,7 +520,6 @@ pub fn cases_with_trace(g: &mut GoalM<'_>, mvar_id: MVarId, major: Expr) -> Res<
 }
 
 /// `checkSplitStatus`'s C entry signature (`s` owned).
-#[lean_obj::lean_export("Lean.Meta.Grind.checkSplitStatus", boxed)]
 pub fn entry_check_split_status(g: &mut GoalM<'_>, s: SplitInfo) -> Res<SplitStatus> {
     check_split_status(g, &s)
 }

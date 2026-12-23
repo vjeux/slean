@@ -65,7 +65,7 @@ pub struct Scope {
     next_decl_idx: lean_obj::Nat,
 }
 
-#[lean_obj::lean_struct("Lean.Elab.Tactic.Do.Internal.VCGen.State")]
+#[lean_obj::lean_struct("Lean.Elab.Tactic.Do.Internal.VCGen.State", state = 6, carries)]
 pub struct State {
     spec_backward_rule_cache: crate::lean_std::data::hash_map::basic::HashMap<
         crate::Prod<

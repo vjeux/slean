@@ -1,10 +1,15 @@
 //! The libraries loaded in this process, for closure code pointers (`get_loaded_libs`, lean4
 //! `src/runtime/compact.cpp`).
 
-/// A loaded library: its load address and the loader's name for it.
+use slean_base::stamp::Stamp;
+
+/// A loaded library: its load address, where it ends and the loader's name for it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LibInfo {
     pub base_addr: usize,
+    /// The address past its last segment; `usize::MAX` where the loader doesn't say (only `dl_iterate_phdr`
+    /// is asked).
+    pub end: usize,
     pub id: String,
 }
 
@@ -38,6 +43,7 @@ fn loaded_libs_unsorted() -> Vec<LibInfo> {
                 };
                 LibInfo {
                     base_addr: _dyld_get_image_header(i) as usize,
+                    end: usize::MAX,
                     id,
                 }
             })
@@ -63,8 +69,16 @@ fn loaded_libs_unsorted() -> Vec<LibInfo> {
                     .to_string_lossy()
                     .into_owned()
             };
+            let base_addr = (*info).dlpi_addr as usize;
+            let segments = std::slice::from_raw_parts((*info).dlpi_phdr, (*info).dlpi_phnum.into());
+            let end = segments
+                .iter()
+                .filter(|s| s.p_type == libc::PT_LOAD)
+                .map(|s| base_addr + s.p_vaddr as usize + s.p_memsz as usize)
+                .max();
             libs.push(LibInfo {
-                base_addr: (*info).dlpi_addr as usize,
+                base_addr,
+                end: end.unwrap_or(base_addr),
                 id,
             });
         }
@@ -130,6 +144,7 @@ fn loaded_libs_unsorted() -> Vec<LibInfo> {
             };
             libs.push(LibInfo {
                 base_addr: m as usize,
+                end: usize::MAX,
                 id,
             });
         }
@@ -140,30 +155,30 @@ fn loaded_libs_unsorted() -> Vec<LibInfo> {
 /// The libraries (of `libs`, sorted) containing the code pointers `funs` (`used_libs`).
 /// spec 043 FR10: what a region's library table records beside a library's name, its file's
 /// identity: length, modification time and (on Unix) inode. A library linked again at the same
-/// path, such as a package's ahead-of-time library after an edit (spec 015), then refuses a region
+/// path, such as a plugin after an edit, then refuses a region
 /// saved against the one before: its closures' code moved by the base address alone would land
 /// elsewhere in the new code. The program itself (an empty name) is the running executable: a
 /// snapshot saved by another build of slean is refused rather than read with its closures pointing
-/// into other code (it crashed `--incr-load`). None for a file that cannot be read.
+/// into other code (it crashed `--incr-load`). A library's file is the one this process loaded, and the
+/// program's the one that runs, not what is at their paths by now. None for a file that cannot be read.
 pub fn library_identity(id: &str) -> Option<String> {
-    let path = if id.is_empty() {
-        std::env::current_exe().ok()?
+    let file = if !id.is_empty() {
+        slean_base::natives::library_file(id)
+    } else if cfg!(target_os = "linux") {
+        // (the running file, also once another was moved to its path)
+        Stamp::at(std::path::Path::new("/proc/self/exe"), true)
     } else {
-        std::path::PathBuf::from(id)
-    };
-    let m = std::fs::metadata(path).ok()?;
-    let mtime = m
-        .modified()
-        .ok()?
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()?
-        .as_nanos();
-    #[cfg(unix)]
-    let ino = std::os::unix::fs::MetadataExt::ino(&m);
-    #[cfg(not(unix))]
-    let ino = 0u64;
-    Some(format!("{}:{mtime}:{ino}", m.len()))
+        Stamp::at(&std::env::current_exe().ok()?, true)
+    }?;
+    let Stamp {
+        size, mtime, ino, ..
+    } = file;
+    Some(format!("{size}:{mtime}.{:09}:{ino}", file.mtime_nsec))
 }
+
+/// The identity a region's table gives a library whose own is not known ([`library_identity`]): no
+/// library's, so that a read of the region is refused.
+pub const UNKNOWN_IDENTITY: &str = "?";
 
 /// A library table's name ([`library_identity`]): the library's path, then, for a region saved
 /// since spec 043 FR10, a NUL and its identity.
@@ -181,7 +196,7 @@ pub fn used_libs(
     let mut used = vec![false; libs.len()];
     for f in funs {
         let i = libs.partition_point(|l| l.base_addr <= f);
-        if i == 0 {
+        if i == 0 || f >= libs[i - 1].end {
             return Err("closure function pointer does not belong to any loaded library".into());
         }
         used[i - 1] = true;

@@ -36,10 +36,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 fn reference_lean(a: &crate::util::Args) -> Result<PathBuf, String> {
-    match a.value("lean") {
-        Some(p) => Ok(PathBuf::from(p)),
-        None => Ok(crate::util::lean_sysroot()?.join("bin/lean")),
-    }
+    crate::util::stock_program(a.value("lean"), "lean")
 }
 
 /// A file's verdict: whether it has an error, whether a declaration uses `sorry`.
@@ -76,6 +73,18 @@ fn run_batch(
     extra: &[&str],
     lean_path: Option<&str>,
 ) -> Result<(Vec<Value>, slean_oracle::process::Outcome, String), String> {
+    run_batch_env(slean, dir, files, extra, lean_path, &[])
+}
+
+/// [`run_batch`] with these environment variables set.
+fn run_batch_env(
+    slean: &Path,
+    dir: &Path,
+    files: &[(String, String)],
+    extra: &[&str],
+    lean_path: Option<&str>,
+    env: &[(&str, String)],
+) -> Result<(Vec<Value>, slean_oracle::process::Outcome, String), String> {
     let input = dir.join("batch.jsonl");
     let output = dir.join("batch.out.jsonl");
     let mut text = String::new();
@@ -97,6 +106,9 @@ fn run_batch(
     }
     if let Some(p) = lean_path {
         spec = spec.env("LEAN_PATH", p);
+    }
+    for (k, v) in env {
+        spec = spec.env(k, v);
     }
     let log = dir.join("batch.log");
     let o = slean_oracle::process::run(&spec, &log)?;
@@ -388,7 +400,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
         format!("{rres:?}"),
     );
     // FR6: a file that writes to the worker's stdout without a final newline (around `#eval`'s
-    // isolation) does not swallow the worker's next report: one worker, no rerun.
+    // isolation) does not swallow the worker's next report: a worker a file, no rerun.
     let pdir = dir.join("partial");
     std::fs::create_dir_all(&pdir).map_err(|e| e.to_string())?;
     let partial = vec![
@@ -400,12 +412,12 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     ];
     let (pres, _, perr) = run_batch(&slean, &pdir, &partial, &["--jobs", "1"], None)?;
     check(
-        "output without a final newline on the worker's stdout costs no report (one worker)".into(),
-        pres.len() == 2 && pres.iter().all(|r| r["ok"] == true) && perr.contains("1 worker(s)"),
+        "output without a final newline on the worker's stdout costs no report (no worker again)"
+            .into(),
+        pres.len() == 2 && pres.iter().all(|r| r["ok"] == true) && perr.contains("2 worker(s)"),
         format!("{pres:?} {perr}"),
     );
-    // FR2 (spec 011 FR32): a header whose imports lack a module whose initializers ran in the worker
-    // (an earlier group's) is checked in a new worker. `use` imports only `Base`, whose `initialize`
+    // FR2: what a module's initializers did in one file's worker reaches no other file. `use` imports only `Base`, whose `initialize`
     // makes an `IO.Ref`; after the `import Decl` group (`Decl`'s `initialize` pushes to it) it still
     // finds it empty, as `lean` on the file alone does. Red first: "leaked: #[1]".
     let idir = dir.join("inits");
@@ -453,32 +465,63 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     ];
     let (ires, _, ierr) = run_batch(&slean, &idir, &inits, &[], Some(&pkg.to_string_lossy()))?;
     check(
-        "a header lacking an earlier group's initialized module is checked in a new worker".into(),
+        "a file finds nothing of the modules another file's header initialized".into(),
         ires.len() == 2 && ires.iter().all(|r| r["ok"] == true) && ierr.contains("2 worker(s)"),
         format!("{ires:?} {ierr}"),
     );
-    // spec 011 FR32: a module whose initializers only fill a registry slean scopes per import
-    // closure (`Opt`'s `register_option`) leaves nothing a header without it sees: the next group
-    // stays in the worker.
-    let scoped = vec![
+    // FR2: a file's header is what Lean's parser reads of it, whatever is on its lines beside it. The checker
+    // read it line by line: a file that began with a comment and `module` was no module to it, saw the
+    // values that a module keeps to itself, and was `ok` where `lean` refuses it.
+    let mdir = dir.join("headers");
+    let mpkg = mdir.join("pkg");
+    std::fs::create_dir_all(&mpkg).map_err(|e| e.to_string())?;
+    let kept = "module\n\npublic def kept : Nat := 5\n";
+    std::fs::write(mpkg.join("Kept.lean"), kept).map_err(|e| e.to_string())?;
+    let o = std::process::Command::new(&slean)
+        .args(["Kept.lean", "-o", "Kept.olean"])
+        .current_dir(&mpkg)
+        .env("LEAN_PATH", &mpkg)
+        .env_remove("LEAN_SYSROOT")
+        .output()
+        .map_err(|e| format!("{}: {e}", slean.display()))?;
+    if !o.status.success() {
+        let said = String::from_utf8_lossy(&o.stdout).into_owned();
+        return Err(format!("compiling Kept.lean: {said}"));
+    }
+    let body = "import Kept\n\ntheorem t : kept = 5 := rfl\n";
+    let headers = [
+        ("module", format!("module\n{body}"), false),
         (
-            "opt".to_string(),
-            "import Opt\n#eval (1 : Nat)\n".to_string(),
+            "comment_module",
+            format!("/- a comment -/ module\n{body}"),
+            false,
         ),
-        (
-            "base".to_string(),
-            "import Base\n#eval show IO Unit from do\n  let xs ← ref.get\n  \
-             unless xs.isEmpty do throw <| IO.userError s!\"leaked: {xs}\"\n"
-                .to_string(),
-        ),
+        ("no_module", body.to_string(), true),
+        ("comment_import", format!("/- a comment -/ {body}"), true),
     ];
-    let sdir = idir.join("scoped");
-    std::fs::create_dir_all(&sdir).map_err(|e| e.to_string())?;
-    let (sres, _, serr) = run_batch(&slean, &sdir, &scoped, &[], Some(&pkg.to_string_lossy()))?;
+    let files: Vec<(String, String)> = headers
+        .iter()
+        .map(|(id, code, _)| (id.to_string(), code.clone()))
+        .collect();
+    let lean = slean.with_file_name("lean");
+    let mut alone = Vec::new();
+    for (id, code) in &files {
+        let f = mdir.join(format!("{id}.lean"));
+        std::fs::write(&f, code).map_err(|e| e.to_string())?;
+        let log = f.with_extension("out");
+        let (out, _) = run_lean(&lean, &f, Some(&mpkg.to_string_lossy()), &log)?;
+        let said = parse_lean_output(&out, &format!("{id}.lean"));
+        alone.push(!Verdict::of_lean(&said).error);
+    }
+    let (mres, _, merr) = run_batch(&slean, &mdir, &files, &[], Some(&mpkg.to_string_lossy()))?;
     check(
-        "a header lacking a module that only filled scoped registries stays in the worker".into(),
-        sres.len() == 2 && sres.iter().all(|r| r["ok"] == true) && serr.contains("1 worker(s)"),
-        format!("{sres:?} {serr}"),
+        "a file's header is what `lean` reads, whatever is on its lines beside it".into(),
+        mres.len() == headers.len()
+            && mres
+                .iter()
+                .zip(headers.iter().zip(&alone))
+                .all(|(r, ((_, _, ok), alone))| r["ok"] == *ok && ok == alone),
+        format!("{mres:?} alone {alone:?} {merr}"),
     );
     // FR11: a worker over `--memory-limit-mb` is stopped; the file that took it there fails, the
     // others run again.
@@ -508,6 +551,32 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
             && mtook < std::time::Duration::from_secs(60),
         format!("{mres:?} in {mtook:?}"),
     );
+    // FR11: the limit leaves out what the header's import took: files importing Lean (more
+    // memory than the limit, its modules built from core.slean in the worker) pass under it.
+    let bdir = dir.join("memory-import");
+    std::fs::create_dir_all(&bdir).map_err(|e| e.to_string())?;
+    let importing = vec![
+        (
+            "import-a".to_string(),
+            "import Lean\ntheorem ia : 1 = 1 := rfl\n".to_string(),
+        ),
+        (
+            "import-b".to_string(),
+            "import Lean\ntheorem ib : 2 = 2 := rfl\n".to_string(),
+        ),
+    ];
+    let (bres, _, berr) = run_batch(
+        &slean,
+        &bdir,
+        &importing,
+        &["--memory-limit-mb", "400"],
+        None,
+    )?;
+    check(
+        "--memory-limit-mb leaves out the header's import".into(),
+        bres.len() == 2 && bres.iter().all(|r| r["ok"] == true) && berr.contains("2 worker(s)"),
+        format!("{bres:?}: {berr}"),
+    );
     // FR7: a wall-clock limit stops a file that runs past it, not the others.
     let tdir = dir.join("timeout");
     std::fs::create_dir_all(&tdir).map_err(|e| e.to_string())?;
@@ -535,6 +604,79 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
             && tres[1]["ok"] == true
             && took < std::time::Duration::from_secs(30),
         format!("{tres:?} in {took:?}"),
+    );
+    // FR7: a file past the limit whose elaboration checks for interrupts stops in place, no worker
+    // started again for it.
+    let idir = dir.join("interrupt");
+    std::fs::create_dir_all(&idir).map_err(|e| e.to_string())?;
+    let spinning = vec![
+        (
+            "spin".to_string(),
+            "partial def spin (n : Nat) : IO Nat := do\n  if ← IO.checkCanceled then return n\n  spin (n + 1)\n#eval spin 0\ntheorem after : 2 = 2 := rfl\n".to_string(),
+        ),
+        (
+            "beside".to_string(),
+            "theorem b : 3 = 3 := rfl\n".to_string(),
+        ),
+        (
+            "later".to_string(),
+            "theorem l : 4 = 4 := by decide\n".to_string(),
+        ),
+    ];
+    let t0 = Instant::now();
+    let (ires, _, ierr) = run_batch(
+        &slean,
+        &idir,
+        &spinning,
+        &["--timeout-ms", "2000", "--jobs", "1"],
+        None,
+    )?;
+    let took = t0.elapsed();
+    check(
+        "--timeout-ms interrupts the spinning file in place: no worker again, the files after it ok"
+            .into(),
+        ires.len() == 3
+            && ires[0]["ok"] == false
+            && ires[0]["messages"][0]["text"]
+                .as_str()
+                .is_some_and(|t| t.starts_with("timeout"))
+            && ires[1]["ok"] == true
+            && ires[2]["ok"] == true
+            && ierr.contains("3 worker(s)")
+            && took < std::time::Duration::from_secs(30),
+        format!("{ires:?} in {took:?}: {ierr}"),
+    );
+    // spec 017 FR48: the batch serves theorems from the proof-term cache and stores them there, as
+    // a command-line run does: a second batch over the same file finds the first one's entry,
+    // and its verdict is the same.
+    let cdir = dir.join("proof-cache");
+    std::fs::create_dir_all(&cdir).map_err(|e| e.to_string())?;
+    let cached = vec![(
+        "cached".to_string(),
+        "theorem pc (n : Nat) : n * 1 + 0 = n := by\n  induction n with\n  | zero => rfl\n  | succ n ih => simp\n"
+            .to_string(),
+    )];
+    let pc_log = cdir.join("outcomes.log");
+    let pc_env = [
+        (
+            "SLEAN_PROOF_CACHE",
+            cdir.join("entries").to_string_lossy().into_owned(),
+        ),
+        ("SLEAN_TUNE", "proof-cache-min-ms=0".to_string()),
+        ("SLEAN_LOG", format!("proof-cache={}", pc_log.display())),
+    ];
+    let (c1, _, _) = run_batch_env(&slean, &cdir, &cached, &[], None, &pc_env)?;
+    let (c2, _, _) = run_batch_env(&slean, &cdir, &cached, &[], None, &pc_env)?;
+    let outcomes = std::fs::read_to_string(&pc_log).unwrap_or_default();
+    check(
+        "proof-term cache: the second batch is served the first one's entry".into(),
+        c1.len() == 1
+            && c1[0]["ok"] == true
+            && c2.len() == 1
+            && c2[0]["ok"] == true
+            && outcomes.contains("stored pc")
+            && outcomes.contains("hit pc"),
+        format!("{c1:?} {c2:?}: {outcomes}"),
     );
     println!(
         "verify-batch test: {passed} passed, {} failed",

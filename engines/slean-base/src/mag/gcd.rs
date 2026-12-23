@@ -1,0 +1,739 @@
+//! `gcd` of magnitudes (little-endian `u64` limbs without leading zeros). Lean computes `Nat.gcd`
+//! of big numbers with GMP's `mpz_gcd`, in compiled code, in the kernel and in `Meta`; its time
+//! grows a little faster than the numbers' length, and so does this one's (spec 014 FR92):
+//!
+//! - a second number of one limb takes one pass over the first ([`rem_limb`]);
+//! - two numbers of up to [`Limits::half_gcd`] limbs take Lehmer's algorithm, quadratic, about 64
+//!   bits of both a step ([`lehmer_simulate`]);
+//! - longer ones are first brought down by half-gcds ([`half_gcd`]) over [`mul_mag`]: Schönhage's
+//!   algorithm (N. Möller, "On Schönhage's algorithm and subquadratic integer GCD computation",
+//!   Mathematics of Computation 77, 2008).
+//!
+//! **Why the result is right whatever the estimates are.** Each step takes `(x, y)` to `m·(x, y)`
+//! for an integer matrix `m` of determinant ±1, exactly: a division step, a run of Lehmer's steps
+//! or a half-gcd's [`Cofactors`], each a product of division steps and exchanges. Such a matrix has an
+//! integer inverse, so the common divisors of `m·(x, y)` are those of `(x, y)`. The quotients are
+//! worked out from the top limbs alone; a wrong one would leave the numbers longer than they need
+//! be, never change their `gcd`. And each round of [`gcd_mag`] ends with a division step, so `y`
+//! shrinks in each. A half-gcd's matrix and numbers are besides checked modulo a prime of 61 bits
+//! ([`Cofactors::take`]), and thrown away if they don't agree.
+
+use super::ntt::{CHECK, mul_check};
+use super::{add_mag, cmp_mag, divrem_mag, mul_mag, norm, rem_limb, sub_mag, trim};
+use core::cmp::Ordering as Ord;
+
+/// Where one algorithm takes over from another.
+#[derive(Clone, Copy)]
+struct Limits {
+    /// From this many limbs of the smaller number on, [`gcd_mag`] reduces both by a half-gcd.
+    half_gcd: usize,
+    /// Numbers below this many limbs take Lehmer's steps in [`half_gcd`], its base case (3 or more).
+    base: usize,
+}
+
+/// The fastest of those measured on random numbers of 6,000 to 40,000 limbs.
+const LIMITS: Limits = Limits {
+    half_gcd: 5000,
+    base: 1500,
+};
+
+/// `gcd a b` of magnitudes.
+pub fn gcd_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
+    gcd_by(a, b, LIMITS)
+}
+
+fn gcd_by(a: &[u64], b: &[u64], limits: Limits) -> Vec<u64> {
+    let (a, b) = if cmp_mag(a, b) == Ord::Less {
+        (b, a)
+    } else {
+        (a, b)
+    };
+    if let [d] = *b {
+        return vec![gcd_limb(d, rem_limb(a, d))];
+    }
+    // invariant: x >= y
+    let (mut x, mut y) = (a.to_vec(), b.to_vec());
+    while y.len() >= limits.half_gcd {
+        // a half-gcd of the top third takes both down by a sixth
+        let k = x.len() / 3 * 2;
+        if y.len() > k + (x.len() - k) / 2 + 1 {
+            let (_, nx, ny) = reduce_by_top(&x, &y, k, limits.base);
+            (x, y) = (nx, ny);
+        }
+        if !y.is_empty() {
+            let r = divrem_mag(&x, &y).1;
+            x = core::mem::replace(&mut y, r);
+        }
+    }
+    let mut next = (
+        Vec::with_capacity(x.len() + 1),
+        Vec::with_capacity(x.len() + 1),
+    );
+    while y.len() > 1 {
+        if lehmer_step(&mut x, &mut y, &mut next).is_none() {
+            let r = divrem_mag(&x, &y).1;
+            x = core::mem::replace(&mut y, r);
+        }
+    }
+    match y.first() {
+        None => x,
+        // `gcd x d = gcd d (x % d)`
+        Some(&d) => vec![gcd_limb(d, rem_limb(&x, d))],
+    }
+}
+
+/// `gcd u v` of words.
+fn gcd_limb(mut u: u64, mut v: u64) -> u64 {
+    while v != 0 {
+        (u, v) = (v, u % v);
+    }
+    u
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lehmer's algorithm (Knuth, TAOCP vol. 2, 4.5.2, Algorithm L; HAC 14.57).
+
+/// The word cosequences of a run of Lehmer's steps, of determinant ±1: with `even`,
+/// `x' = u0·x - v0·y` and `y' = v1·y - u1·x`; else the opposite signs.
+#[derive(Clone, Copy)]
+struct Lehmer {
+    u0: u64,
+    u1: u64,
+    v0: u64,
+    v1: u64,
+    even: bool,
+}
+
+/// The run of steps the top words of `x` and `y` (`x >= y`, two limbs or more) are sure of, made
+/// on the full numbers as two linear combinations, one pass each into the buffers `next`, which
+/// become `x` and `y`. `None`, and both as they were, when the top words are sure of none: the
+/// caller divides.
+fn lehmer_step(
+    x: &mut Vec<u64>,
+    y: &mut Vec<u64>,
+    next: &mut (Vec<u64>, Vec<u64>),
+) -> Option<Lehmer> {
+    let (u0, u1, v0, v1, even) = lehmer_simulate(x, y);
+    if v0 == 0 {
+        return None;
+    }
+    let (nx, ny) = next;
+    let whole = if even {
+        lin_comb_into(x, u0, y, v0, nx) && lin_comb_into(y, v1, x, u1, ny)
+    } else {
+        lin_comb_into(y, v0, x, u0, nx) && lin_comb_into(x, u1, y, v1, ny)
+    };
+    // Collins' condition makes them two remainders in a row. Were it wrong, a full division
+    // would be made instead.
+    if !whole || cmp_mag(nx, ny) == Ord::Less {
+        debug_assert!(false, "Lehmer's steps are remainders, the larger first");
+        return None;
+    }
+    core::mem::swap(x, nx);
+    core::mem::swap(y, ny);
+    Some(Lehmer {
+        u0,
+        u1,
+        v0,
+        v1,
+        even,
+    })
+}
+
+/// Lehmer's steps on the top bits of `x` (two limbs or more) and the same bits of `y` (`y <= x`),
+/// with Collins' stopping condition (Jebelean, "Improving the multiprecision Euclidean
+/// algorithm", 1993, 4.2), one division a step: the cosequences `(u0, u1, v0, v1)` of the quotients
+/// known to be the full numbers' too, and whether their count is even (the signs: even,
+/// `x' = u0·x - v0·y` and `y' = v1·y - u1·x`; odd, the opposite). `v0 == 0` when no quotient is
+/// known. Two words of precision from three limbs on (double-digit Lehmer: about 64 bits of
+/// reduction a step of the full numbers, the cosequences still one word each), else one (as Go's
+/// `math/big` `lehmerSimulate`).
+fn lehmer_simulate(x: &[u64], y: &[u64]) -> (u64, u64, u64, u64, bool) {
+    if x.len() >= 3 {
+        return lehmer_simulate2(x, y);
+    }
+    let (n, m) = (x.len(), y.len());
+    let h = x[n - 1].leading_zeros();
+    let top = |hi: u64, lo: u64| {
+        if h == 0 {
+            hi
+        } else {
+            (hi << h) | (lo >> (64 - h))
+        }
+    };
+    let mut a1 = top(x[n - 1], x[n - 2]);
+    let mut a2 = match n - m {
+        0 => top(y[n - 1], y[n - 2]),
+        1 => top(0, y[n - 2]),
+        _ => 0,
+    };
+    let mut even = false;
+    let (mut u0, mut u1, mut u2) = (0u64, 1u64, 0u64);
+    let (mut v0, mut v1, mut v2) = (0u64, 0u64, 1u64);
+    while a2 >= v2 && a1 - a2 >= v1 + v2 {
+        let (q, r) = small_divrem(a1, a2);
+        (a1, a2) = (a2, r);
+        (u0, u1, u2) = (u1, u2, u1 + q * u2);
+        (v0, v1, v2) = (v1, v2, v1 + q * v2);
+        even = !even;
+    }
+    (u0, u1, v0, v1, even)
+}
+
+/// [`lehmer_simulate`] with two words of precision: the top 128 bits of `x` (three limbs or more)
+/// and the same bits of `y`. A step whose cosequences would leave a word is not taken.
+fn lehmer_simulate2(x: &[u64], y: &[u64]) -> (u64, u64, u64, u64, bool) {
+    let n = x.len();
+    let h = x[n - 1].leading_zeros();
+    let limb = |v: &[u64], i: usize| v.get(i).copied().unwrap_or(0);
+    let window = |v: &[u64]| -> u128 {
+        let (hi, mid, lo) = (limb(v, n - 1), limb(v, n - 2), limb(v, n - 3));
+        let (w1, w0) = if h == 0 {
+            (hi, mid)
+        } else {
+            ((hi << h) | (mid >> (64 - h)), (mid << h) | (lo >> (64 - h)))
+        };
+        ((w1 as u128) << 64) | w0 as u128
+    };
+    let (mut a1, mut a2) = (window(x), window(y));
+    let mut even = false;
+    let (mut u0, mut u1, mut u2) = (0u64, 1u64, 0u64);
+    let (mut v0, mut v1, mut v2) = (0u64, 0u64, 1u64);
+    while a2 >= v2 as u128 && a1 - a2 >= v1 as u128 + v2 as u128 {
+        let (q, r) = small_divrem128(a1, a2);
+        // `c1 + q·c2` while it fits a word (a quotient of more than a word never does)
+        let Ok(q) = u64::try_from(q) else {
+            break;
+        };
+        let next = |c1: u64, c2: u64| {
+            let s = c2 as u128 * q as u128 + c1 as u128;
+            (s >> 64 == 0).then_some(s as u64)
+        };
+        let (Some(nu), Some(nv)) = (next(u1, u2), next(v1, v2)) else {
+            break;
+        };
+        (a1, a2) = (a2, r);
+        (u0, u1, u2) = (u1, u2, nu);
+        (v0, v1, v2) = (v1, v2, nv);
+        even = !even;
+    }
+    (u0, u1, v0, v1, even)
+}
+
+/// [`small_divrem`] on two words: subtractions for the quotients 1 to 8 (about 83% of steps; a
+/// two-word division is a library call), a word division when both fit one.
+#[inline(always)]
+fn small_divrem128(a: u128, b: u128) -> (u128, u128) {
+    let mut r = a - b;
+    for q in 1..8 {
+        if r < b {
+            return (q, r);
+        }
+        r -= b;
+    }
+    if r < b {
+        return (8, r);
+    }
+    match (u64::try_from(a), u64::try_from(b)) {
+        (Ok(a), Ok(b)) => ((a / b) as u128, (a % b) as u128),
+        _ => (a / b, a % b),
+    }
+}
+
+/// `(a / b, a % b)` for `a >= b > 0`: a subtraction for the quotients 1 to 3 (Gauss–Kuzmin: about
+/// 68% of a Euclidean algorithm's steps), a division above.
+#[inline(always)]
+fn small_divrem(a: u64, b: u64) -> (u64, u64) {
+    let r = a - b;
+    if r < b {
+        return (1, r);
+    }
+    let r = r - b;
+    if r < b {
+        return (2, r);
+    }
+    let r = r - b;
+    if r < b {
+        return (3, r);
+    }
+    (a / b, a % b)
+}
+
+/// `pm·pv - nm·nv` into `out` (cleared first), a nonnegative difference as Lehmer's steps make
+/// (`pv` and `nv` of any lengths): one pass, the carries of the two products and the borrow in
+/// registers. `false` when the difference is negative (`out` is then of no use).
+fn lin_comb_into(pv: &[u64], pm: u64, nv: &[u64], nm: u64, out: &mut Vec<u64>) -> bool {
+    let n = pv.len().max(nv.len());
+    let m = pv.len().min(nv.len());
+    out.clear();
+    out.resize(n + 1, 0);
+    let (mut cp, mut cn, mut borrow) = (0u64, 0u64, false);
+    let mut step = |p: u64, q: u64| -> u64 {
+        let s = pm as u128 * p as u128 + cp as u128;
+        let t = nm as u128 * q as u128 + cn as u128;
+        cp = (s >> 64) as u64;
+        cn = (t >> 64) as u64;
+        let (d, o1) = (s as u64).overflowing_sub(t as u64);
+        let (d, o2) = d.overflowing_sub(borrow as u64);
+        borrow = o1 | o2;
+        d
+    };
+    let (head, tail) = out.split_at_mut(m);
+    for ((o, &p), &q) in head.iter_mut().zip(&pv[..m]).zip(&nv[..m]) {
+        *o = step(p, q);
+    }
+    let tail = &mut tail[..n - m];
+    if pv.len() > m {
+        for (o, &p) in tail.iter_mut().zip(&pv[m..]) {
+            *o = step(p, 0);
+        }
+    } else {
+        for (o, &q) in tail.iter_mut().zip(&nv[m..]) {
+            *o = step(0, q);
+        }
+    }
+    // the products' top words, `cp·β^n` and `cn·β^n` above what is left of the difference
+    let (top, o1) = cp.overflowing_sub(cn);
+    let (top, o2) = top.overflowing_sub(borrow as u64);
+    out[n] = top;
+    trim(out);
+    !(o1 | o2)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Half-gcd.
+
+/// An integer: its sign and magnitude (zero has no sign).
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Signed {
+    neg: bool,
+    mag: Vec<u64>,
+}
+
+impl Signed {
+    fn new(neg: bool, mag: Vec<u64>) -> Signed {
+        Signed {
+            neg: neg && !mag.is_empty(),
+            mag,
+        }
+    }
+
+    fn add(self, o: Signed) -> Signed {
+        if self.neg == o.neg {
+            return Signed::new(self.neg, add_mag(&self.mag, &o.mag));
+        }
+        match cmp_mag(&self.mag, &o.mag) {
+            Ord::Less => Signed::new(o.neg, sub_mag(&o.mag, &self.mag)),
+            _ => Signed::new(self.neg, sub_mag(&self.mag, &o.mag)),
+        }
+    }
+
+    fn mul(&self, o: &Signed) -> Signed {
+        Signed::new(self.neg != o.neg, mul_mag(&self.mag, &o.mag))
+    }
+
+    /// `self · o` for a magnitude `o`.
+    fn times(&self, o: &[u64]) -> Signed {
+        Signed::new(self.neg, mul_mag(&self.mag, o))
+    }
+
+    fn negate(&mut self) {
+        self.neg = !self.neg && !self.mag.is_empty();
+    }
+}
+
+/// An integer matrix of determinant ±1 by its rows: what takes `(x, y)` to `(x', y')` in a
+/// half-gcd. It is made of nothing but division steps, exchanges of the rows and changes of a
+/// row's sign, and products of such.
+#[derive(Clone, Debug)]
+struct Cofactors([[Signed; 2]; 2]);
+
+impl Cofactors {
+    fn identity() -> Cofactors {
+        let (one, zero) = (Signed::new(false, vec![1]), Signed::new(false, Vec::new()));
+        Cofactors([[one.clone(), zero.clone()], [zero, one]])
+    }
+
+    /// The step `(x, y) ↦ (y, x - q·y)` after `self`.
+    fn divide(&mut self, q: &[u64]) {
+        let [r0, r1] = &mut self.0;
+        core::mem::swap(r0, r1);
+        for (a, b) in r1.iter_mut().zip(r0.iter()) {
+            let mut qb = b.times(q);
+            qb.negate();
+            let old = core::mem::replace(a, Signed::new(false, Vec::new()));
+            *a = old.add(qb);
+        }
+    }
+
+    /// Whether this takes `(x, y)` to `(nx, ny)` and has a determinant of ±1, modulo [`CHECK`].
+    /// The argument at the head of this module is what makes a half-gcd right; this only checks
+    /// the arithmetic that carried it out, and catches a bug in it with a chance of all but 2^-61.
+    fn take(&self, (x, y): (&[u64], &[u64]), (nx, ny): (&[u64], &[u64])) -> bool {
+        let plus = |a: u64, b: u64| (a + b) % CHECK;
+        let minus = |a: u64| (CHECK - a) % CHECK;
+        let [x, y, nx, ny] = [x, y, nx, ny].map(|v| rem_limb(v, CHECK));
+        let [[a, b], [c, d]] = self.0.each_ref().map(|r| {
+            r.each_ref().map(|e| {
+                let v = rem_limb(&e.mag, CHECK);
+                if e.neg { minus(v) } else { v }
+            })
+        });
+        let det = plus(mul_check(a, d), minus(mul_check(b, c)));
+        plus(mul_check(a, x), mul_check(b, y)) == nx
+            && plus(mul_check(c, x), mul_check(d, y)) == ny
+            && (det == 1 || det == CHECK - 1)
+    }
+
+    /// `self` after `first`: the product `self · first`.
+    fn after(&self, first: &Cofactors) -> Cofactors {
+        let at = |i: usize, j: usize| {
+            let ([a, b], f) = (&self.0[i], &first.0);
+            a.mul(&f[0][j]).add(b.mul(&f[1][j]))
+        };
+        Cofactors([[at(0, 0), at(0, 1)], [at(1, 0), at(1, 1)]])
+    }
+}
+
+/// `(m, x', y')` with `(x', y') = m·(x, y)` and `x' >= y'`, for `x >= y` and `y` of more than `k`
+/// limbs, where `m` is the half-gcd of the limbs from `k` on. What the limbs below `k` add is
+/// about as long as the reduced top's, and may be negative: then the row changes its sign.
+fn reduce_by_top(x: &[u64], y: &[u64], k: usize, base: usize) -> (Cofactors, Vec<u64>, Vec<u64>) {
+    let (mut m, xh, yh) = half_gcd(&x[k..], &y[k..], base);
+    let (x0, y0) = (norm(&x[..k]), norm(&y[..k]));
+    let mut full = |i: usize, high: &[u64]| {
+        let row = &mut m.0[i];
+        let mut top = Vec::new();
+        if !high.is_empty() {
+            top.reserve(k + high.len());
+            top.resize(k, 0);
+            top.extend_from_slice(high);
+        }
+        let low = row[0].times(x0).add(row[1].times(y0));
+        let v = low.add(Signed::new(false, top));
+        if v.neg {
+            row.iter_mut().for_each(Signed::negate);
+        }
+        v.mag
+    };
+    let (mut nx, mut ny) = (full(0, &xh), full(1, &yh));
+    if cmp_mag(&nx, &ny) == Ord::Less {
+        core::mem::swap(&mut nx, &mut ny);
+        m.0.swap(0, 1);
+    }
+    // The larger never grows, so a half-gcd asks only for shorter ones.
+    if cmp_mag(&nx, x) == Ord::Greater || !m.take((x, y), (&nx, &ny)) {
+        debug_assert!(false, "a half-gcd's matrix makes its numbers, no larger");
+        return (Cofactors::identity(), x.to_vec(), y.to_vec());
+    }
+    (m, nx, ny)
+}
+
+/// `(m, x', y')` with `(x', y') = m·(x, y)`, `x' >= y'` and `y'` of at most `len(x)/2 + 1` limbs,
+/// for `x >= y`: the first half of Euclid's steps and their product. The top half of the numbers
+/// gives the first quarter of the steps; the top half of what those leave gives the second.
+fn half_gcd(x: &[u64], y: &[u64], base: usize) -> (Cofactors, Vec<u64>, Vec<u64>) {
+    let n = x.len();
+    let stop = n / 2 + 1;
+    if y.len() <= stop {
+        return (Cofactors::identity(), x.to_vec(), y.to_vec());
+    }
+    if n < base {
+        return half_gcd_base(x.to_vec(), y.to_vec(), stop);
+    }
+    let (mut m, mut x, mut y) = reduce_by_top(x, y, n / 2, base);
+    while y.len() > stop {
+        // whatever the top half was sure of, `y` shrinks
+        let (q, r) = divrem_mag(&x, &y);
+        m.divide(&q);
+        x = core::mem::replace(&mut y, r);
+        if y.len() <= stop {
+            break;
+        }
+        // a half-gcd of the top `2·(len(x) - stop)` limbs takes half of them off
+        let k = (2 * stop).saturating_sub(x.len()).max(1);
+        let (m2, nx, ny) = reduce_by_top(&x, &y, k, base);
+        m = m2.after(&m);
+        (x, y) = (nx, ny);
+    }
+    (m, x, y)
+}
+
+/// [`half_gcd`] by Lehmer's steps. The signs of the matrix alternate, so its entries only grow:
+/// `[[a, -b], [-c, d]]` for an even number of steps, the opposite for an odd one.
+fn half_gcd_base(mut x: Vec<u64>, mut y: Vec<u64>, stop: usize) -> (Cofactors, Vec<u64>, Vec<u64>) {
+    let (mut a, mut b, mut c, mut d) = (vec![1u64], Vec::new(), Vec::new(), vec![1u64]);
+    let mut even = true;
+    let mut next = (Vec::new(), Vec::new());
+    while y.len() > stop {
+        if let Some(l) = lehmer_step(&mut x, &mut y, &mut next) {
+            (a, c) = (sum_of(&a, l.u0, &c, l.v0), sum_of(&a, l.u1, &c, l.v1));
+            (b, d) = (sum_of(&b, l.u0, &d, l.v0), sum_of(&b, l.u1, &d, l.v1));
+            even = even == l.even;
+        } else {
+            let (q, r) = divrem_mag(&x, &y);
+            x = core::mem::replace(&mut y, r);
+            let (na, nb) = (add_mag(&a, &mul_mag(&q, &c)), add_mag(&b, &mul_mag(&q, &d)));
+            a = core::mem::replace(&mut c, na);
+            b = core::mem::replace(&mut d, nb);
+            even = !even;
+        }
+    }
+    let m = Cofactors([
+        [Signed::new(!even, a), Signed::new(even, b)],
+        [Signed::new(even, c), Signed::new(!even, d)],
+    ]);
+    (m, x, y)
+}
+
+/// `p·pm + q·qm`.
+fn sum_of(p: &[u64], pm: u64, q: &[u64], qm: u64) -> Vec<u64> {
+    let n = p.len().max(q.len());
+    let mut out = Vec::with_capacity(n + 2);
+    let at = |v: &[u64], i: usize| u128::from(v.get(i).copied().unwrap_or(0));
+    let (mut c1, mut c2) = (0u64, 0u64);
+    for i in 0..n {
+        let s = u128::from(pm) * at(p, i) + u128::from(c1);
+        let t = u128::from(qm) * at(q, i) + u128::from(c2) + u128::from(s as u64);
+        out.push(t as u64);
+        (c1, c2) = ((s >> 64) as u64, (t >> 64) as u64);
+    }
+    let top = u128::from(c1) + u128::from(c2);
+    out.push(top as u64);
+    out.push((top >> 64) as u64);
+    trim(&mut out);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{bit_length, shl_mag, shr_mag};
+    use super::*;
+
+    /// A xorshift generator.
+    struct Rng(u64);
+
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+        /// A magnitude of exactly `len` limbs, random or with runs of all-ones and zero limbs.
+        fn mag(&mut self, len: usize) -> Vec<u64> {
+            let plain = self.next() % 2 == 0;
+            let mut v: Vec<u64> = (0..len)
+                .map(|_| match (plain, self.next() % 8) {
+                    (true, _) => self.next(),
+                    (_, 0 | 1) => 0,
+                    (_, 2 | 3) => u64::MAX,
+                    (_, 4) => 1u64 << (self.next() % 64),
+                    _ => self.next(),
+                })
+                .collect();
+            if len > 0 {
+                v[len - 1] = (self.next() >> (self.next() % 64)).max(1);
+            }
+            v
+        }
+    }
+
+    /// Binary gcd (Stein), which divides nothing: the reference for [`gcd_mag`].
+    fn gcd_binary(a: &[u64], b: &[u64]) -> Vec<u64> {
+        let tz = |v: &[u64]| -> usize {
+            let i = v.iter().position(|&l| l != 0).unwrap();
+            i * 64 + v[i].trailing_zeros() as usize
+        };
+        if a.is_empty() {
+            return b.to_vec();
+        }
+        if b.is_empty() {
+            return a.to_vec();
+        }
+        let k = tz(a).min(tz(b));
+        let mut x = shr_mag(a, tz(a));
+        let mut y = shr_mag(b, tz(b));
+        loop {
+            if cmp_mag(&x, &y) == Ord::Less {
+                core::mem::swap(&mut x, &mut y);
+            }
+            x = sub_mag(&x, &y);
+            if x.is_empty() {
+                return shl_mag(&y, k);
+            }
+            x = shr_mag(&x, tz(&x));
+        }
+    }
+
+    /// The Fibonacci numbers `F(n)` and `F(n + 1)`.
+    fn fibonacci(n: usize) -> (Vec<u64>, Vec<u64>) {
+        let (mut f0, mut f1) = (Vec::new(), vec![1u64]);
+        for _ in 0..n {
+            let f2 = add_mag(&f0, &f1);
+            f0 = core::mem::replace(&mut f1, f2);
+        }
+        (f0, f1)
+    }
+
+    /// spec 014 FR92: Lehmer's gcd agrees with binary gcd, on random inputs and on inputs with a
+    /// large common factor (the Lehmer steps' linear combinations included).
+    #[test]
+    fn gcd_matches_binary_gcd() {
+        let mut rng = Rng(0x2545f4914f6cdd1d);
+        let mut short = |max: usize| {
+            let len = rng.next() as usize % (max + 1);
+            rng.mag(len)
+        };
+        for i in 0..1500 {
+            let (mut a, mut b) = (short(20), short(20));
+            if i % 2 == 0 {
+                let c = short(8);
+                a = mul_mag(&a, &c);
+                b = mul_mag(&b, &c);
+            }
+            assert_eq!(gcd_mag(&a, &b), gcd_binary(&a, &b));
+            assert_eq!(gcd_mag(&b, &a), gcd_binary(&a, &b));
+        }
+        // longer numbers (many Lehmer steps, the cosequences at their largest) and consecutive
+        // Fibonacci numbers times small factors (every quotient 1: the longest runs of steps)
+        for i in 0..40 {
+            let (mut a, mut b) = (short(120), short(120));
+            if i % 4 == 0 {
+                let c = short(30);
+                a = mul_mag(&a, &c);
+                b = mul_mag(&b, &c);
+            }
+            assert_eq!(gcd_mag(&a, &b), gcd_binary(&a, &b));
+        }
+        let (f0, f1) = fibonacci(3000);
+        for k in [1u64, 3, 1 << 40, u64::MAX] {
+            let (a, b) = (mul_mag(&f0, &[k]), mul_mag(&f1, &[k]));
+            assert_eq!(gcd_mag(&a, &b), gcd_binary(&a, &b));
+        }
+    }
+
+    /// Limits at which numbers of a few hundred limbs go through the half-gcd's recursion.
+    const LOW: Limits = Limits {
+        half_gcd: 40,
+        base: 12,
+    };
+
+    /// spec 014 FR92: with half-gcds too, on numbers of like and unlike lengths, with and without
+    /// a common factor, and on `2^m - 1` and `3^m - 1`.
+    #[test]
+    fn half_gcds_match_binary_gcd() {
+        let mut rng = Rng(0x452821e638d01377);
+        for &(n, m, c, times) in &[
+            (39, 39, 0, 40),
+            (40, 40, 1, 40),
+            (41, 40, 6, 40),
+            (70, 65, 0, 40),
+            (90, 45, 10, 40),
+            (120, 119, 0, 40),
+            (300, 290, 20, 10),
+            (400, 400, 100, 5),
+            (700, 660, 40, 3),
+            (900, 450, 0, 3),
+        ] {
+            for _ in 0..times {
+                let (a, b, c) = (rng.mag(n), rng.mag(m), rng.mag(c));
+                let (a, b) = if c.is_empty() {
+                    (a, b)
+                } else {
+                    (mul_mag(&a, &c), mul_mag(&b, &c))
+                };
+                let g = gcd_binary(&a, &b);
+                assert!(gcd_by(&a, &b, LOW) == g, "{n} and {m} limbs");
+                assert!(gcd_by(&b, &a, LOW) == g, "{m} and {n} limbs");
+                assert!(gcd_mag(&a, &b) == g, "{n} and {m} limbs");
+            }
+        }
+        let two = sub_mag(&shl_mag(&[1], 1 << 16), &[1]);
+        let three = sub_mag(&super::super::pow_mag(&[3], 1 << 16), &[1]);
+        for limits in [LOW, LIMITS] {
+            let g = gcd_by(&two, &three, limits);
+            assert_eq!(g, vec![5 * 17 * 257 * 65537]);
+        }
+    }
+
+    /// spec 014 FR92: numbers too long for the binary gcd, made as `g·a` and `g·b` for `a` and `b`
+    /// without a common divisor: two consecutive Fibonacci numbers, a number and the next one, and
+    /// a number and a power of 2 times it plus 1. Their gcd is `g`.
+    #[test]
+    fn gcds_of_known_factors() {
+        let mut rng = Rng(0xbe5466cf34e90c6c);
+        let one_more = |a: &[u64], k: usize| add_mag(&shl_mag(a, k), &[1]);
+        for &(n, c) in &[
+            (500, 3),
+            (2000, 1000),
+            (4999, 1),
+            (5000, 1),
+            (5000, 4000),
+            (12000, 200),
+        ] {
+            let (a, g) = (rng.mag(n), rng.mag(c));
+            for b in [
+                one_more(&a, 0),
+                one_more(&a, 64),
+                one_more(&a, 64 * n / 2 + 5),
+            ] {
+                assert!(gcd_mag(&mul_mag(&a, &g), &mul_mag(&b, &g)) == g);
+            }
+        }
+        // every quotient 1, so that a run of steps goes on as long as it can
+        let (f0, f1) = fibonacci(100_000);
+        let g = rng.mag(5000);
+        assert!(gcd_mag(&mul_mag(&f0, &g), &mul_mag(&f1, &g)) == g);
+        assert_eq!(gcd_by(&f0, &f1, LOW), vec![1]);
+    }
+
+    /// spec 014 FR92: a half-gcd's matrix has determinant ±1, takes the numbers to the ones it
+    /// returns, and those are at most half as long and a limb.
+    #[test]
+    fn a_half_gcd_is_its_matrix() {
+        let mut rng = Rng(0xc0ac29b7c97c50dd);
+        let dot = |r: &[Signed; 2], x: &[u64], y: &[u64]| r[0].times(x).add(r[1].times(y));
+        for &(n, m) in &[
+            (3, 3),
+            (11, 11),
+            (12, 10),
+            (13, 13),
+            (14, 14),
+            (25, 24),
+            (60, 59),
+            (113, 100),
+            (200, 200),
+        ] {
+            for i in 0..60 {
+                let (mut x, mut y) = (rng.mag(n), rng.mag(m));
+                if i % 3 == 0 {
+                    // tops that agree to the last limbs, so that the first quotient is long
+                    y = x.clone();
+                    y[0] ^= 1;
+                    y[n / 3] ^= 1 << 7;
+                }
+                if cmp_mag(&x, &y) == Ord::Less {
+                    core::mem::swap(&mut x, &mut y);
+                }
+                let (c, nx, ny) = half_gcd(&x, &y, LOW.base);
+                assert_eq!(dot(&c.0[0], &x, &y), Signed::new(false, nx.clone()));
+                assert_eq!(dot(&c.0[1], &x, &y), Signed::new(false, ny.clone()));
+                assert!(cmp_mag(&nx, &ny) != Ord::Less);
+                assert!(ny.len() <= x.len() / 2 + 1, "{} of {n}", ny.len());
+                let mut minus = c.0[0][1].mul(&c.0[1][0]);
+                minus.negate();
+                let det = c.0[0][0].mul(&c.0[1][1]).add(minus);
+                assert_eq!(det.mag, vec![1]);
+                assert!(bit_length(&nx) <= bit_length(&x));
+                assert!(c.take((&x, &y), (&nx, &ny)));
+                let one_more = add_mag(&ny, &[1]);
+                assert!(!c.take((&x, &y), (&nx, &one_more)));
+                assert!(!c.take((&x, &y), (&one_more, &ny)));
+                let mut wrong = c.clone();
+                wrong.0[i % 2][i / 2 % 2].mag = vec![rng.next() | 1 << 63, 1];
+                assert!(!wrong.take((&x, &y), (&nx, &ny)));
+            }
+        }
+    }
+}

@@ -31,38 +31,19 @@ type Res<T> = Result<T, Exception>;
 
 const PURE: u8 = Purity::Pure as u8;
 
-/// `FindUsed`'s parameter set (`Context.params`, only queried): a Rust set for the pass, or Lean's
-/// `FVarIdSet` when an entry over `FindUsedM` runs on the context it was given.
-enum Params {
-    Rust(FxHashSet<FKey>),
-    Lean(lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>),
-}
-
-impl Params {
-    fn contains(&self, f: &FVarId) -> bool {
-        use slean_rt::containers::tree_set::TreeSetExt;
-        match self {
-            Params::Rust(s) => s.contains(&FKey(f.clone())),
-            Params::Lean(s) => s.contains(
-                |a: &FVarId, b: &FVarId| slean_rt::containers::name::quick_cmp(a.name(), b.name()),
-                f,
-            ),
-        }
-    }
-}
-
 /// `FindUsed`: the parameters of `decl` its body uses. `used` is Lean's set, whose order the trace
 /// shows.
 struct FindUsed<'d> {
     decl: &'d Decl,
-    params: Params,
+    /// `Context.params` (only queried)
+    params: FxHashSet<FKey>,
     used: FVarIdHashSet,
 }
 
 impl FindUsed<'_> {
     /// `FindUsed.visitFVar`.
     fn visit_fvar(&mut self, fvar_id: &FVarId) {
-        if self.params.contains(fvar_id) {
+        if self.params.contains(&FKey(fvar_id.clone())) {
             let used = std::mem::replace(&mut self.used, FVarIdHashSet::empty());
             self.used = used.insert(fvar_id.clone());
         }
@@ -164,7 +145,7 @@ fn collect_used_params(decl: &Decl) -> FVarIdHashSet {
         .collect();
     let mut f = FindUsed {
         decl,
-        params: Params::Rust(params),
+        params,
         used: FVarIdHashSet::empty(),
     };
     if let DeclValueView::Code { code } = decl.value().view() {
@@ -284,7 +265,6 @@ pub(crate) fn mk_forall_params(
 }
 
 /// `Lean.Compiler.LCNF.Decl.reduceArity`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.reduceArity", boxed)]
 pub fn decl_reduce_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<LArray<Decl>> {
     let code = match decl.value().view() {
         DeclValueView::Code { code } => code.clone(),
@@ -364,6 +344,7 @@ pub fn decl_reduce_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<LArray<Decl>>
             pu: Purity::Pure,
             subst: HashMapExt::empty(),
             unique_idents: false,
+            renumber: None,
         };
         let params: LArray<Param> = sig
             .params()
@@ -453,70 +434,4 @@ pub fn reduce_arity() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
         Name::str(Name::anonymous(), LString::new("reduceArity")),
         lean_obj::Value::into_obj(reduce_arity_run_closure(Nat::small(0))),
     )
-}
-
-/// Port entries of `FindUsed`'s functions over `FindUsedM` and `ReduceArity.reduce` over
-/// `ReduceArityM`, run on the context and state they are given.
-pub mod entries {
-    use super::*;
-    use lean_types::lean::compiler::lcnf::reduce_arity::State as FindUsedState;
-    use lean_types::monad::{FindUsedM, ReduceArityM};
-
-    /// The pass on the handle's `decl` and `params` and its state's `used` set, written back.
-    fn with_find_used(m: &mut FindUsedM<'_>, run: impl FnOnce(&mut FindUsed<'_>)) -> Res<()> {
-        let ctx = m.ctx().clone();
-        let used = m.with_state(|s| FVarIdHashSet::from_obj(lean_obj::Value::as_obj(s).clone()));
-        let mut f = FindUsed {
-            decl: ctx.decl(),
-            params: Params::Lean(ctx.params().clone()),
-            used,
-        };
-        run(&mut f);
-        let used = f.used;
-        m.state()
-            .update(|_| FindUsedState::from_obj(used.into_obj()));
-        Ok(())
-    }
-
-    /// `FindUsed.visitFVar fvarId`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.FindUsed.visitFVar", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-    pub fn visit_fvar(m: &mut FindUsedM<'_>, fvar_id: FVarId) -> Res<()> {
-        with_find_used(m, |f| f.visit_fvar(&fvar_id))
-    }
-
-    /// `FindUsed.visitArg arg`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.FindUsed.visitArg", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-    pub fn visit_arg(m: &mut FindUsedM<'_>, arg: Arg) -> Res<()> {
-        with_find_used(m, |f| f.visit_arg(&arg))
-    }
-
-    /// `FindUsed.visitLetValue e`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.FindUsed.visitLetValue", boxed)]
-    pub fn visit_let_value(m: &mut FindUsedM<'_>, e: LetValue) -> Res<()> {
-        with_find_used(m, |f| f.visit_let_value(&e))
-    }
-
-    /// `FindUsed.visit code`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.FindUsed.visit", boxed)]
-    pub fn visit(m: &mut FindUsedM<'_>, code: Code) -> Res<()> {
-        with_find_used(m, |f| f.visit(&code))
-    }
-
-    /// `FindUsed.collectUsedParams decl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.FindUsed.collectUsedParams", boxed)]
-    pub fn collect_used_params(_m: &mut CompilerM<'_>, decl: Decl) -> Res<FVarIdHashSet> {
-        Ok(super::collect_used_params(&decl))
-    }
-
-    /// `ReduceArity.reduce code`, on the handle's `Context`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ReduceArity.reduce", boxed)]
-    pub fn reduce(m: &mut ReduceArityM<'_>, code: Code) -> Res<Code> {
-        let ctx = m.ctx().clone();
-        let r = Reduce {
-            decl_name: ctx.decl_name().clone(),
-            aux_decl_name: ctx.aux_decl_name().clone(),
-            param_mask: ctx.param_mask().iter().map(|b| b.get()).collect(),
-        };
-        r.reduce(m.inner_mut(), &code)
-    }
 }

@@ -1,0 +1,94 @@
+What an importer uses without naming it: notations, macros, simp lemmas and their removal, instances and
+their priorities, default instances, coercions, unification hints, extensionality lemmas, custom simp
+sets, options and attributes of the package's own. Only the lowest module is edited, and the two above it
+hold what it left them, in terms, proofs and messages.
+
+--! file Adv/Attr.lean
+import Lean
+open Lean Meta
+register_simp_attr adv_simps
+register_option adv.level : Nat := { defValue := 1, descr := "a level" }
+initialize advExt : SimplePersistentEnvExtension (Name × Nat) (Array (Name × Nat)) ←
+  registerSimplePersistentEnvExtension { addEntryFn := Array.push, addImportedFn := fun es => es.flatten }
+syntax (name := advTag) "adv_tag" num : attr
+initialize registerBuiltinAttribute {
+  name := `advTag, descr := "tags a declaration", add := fun decl stx _ => modifyEnv fun env => advExt.addEntry env (decl, stx[1].toNat) }
+elab "adv_tags" : term => return toExpr ((advExt.getState (← getEnv)).toList.map fun (n, k) => (toString n, k))
+elab "adv_level" : term => return toExpr (adv.level.get (← getOptions))
+--! file Adv/Base.lean
+import Adv.Attr
+namespace Adv
+notation:65 a " ⋆ " b => a + b + 1
+macro "adv_num" : term => `(10)
+syntax "adv_tac" : tactic
+macro_rules | `(tactic| adv_tac) => `(tactic| simp)
+def f (n : Nat) : Nat := n + 0
+@[simp] theorem f_eq (n : Nat) : f n = n := rfl
+@[adv_simps] theorem two (n : Nat) : n + n = 2 * n := by omega
+class C (α : Type) where v : Nat
+instance (priority := 100) low : C Nat := ⟨1⟩
+instance (priority := 50) lower : C Nat := ⟨2⟩
+@[default_instance] instance dflt : C Bool := ⟨3⟩
+structure W where n : Nat
+instance : Coe W Nat := ⟨W.n⟩
+@[adv_tag 1] def tagged : Nat := 0
+@[ext] structure P where (x y : Nat)
+@[reducible] def Alias := Nat
+export C (v)
+end Adv
+--! file Adv/Uses.lean
+import Adv.Base
+namespace Adv
+def star : Nat := 2 ⋆ 3
+def num : Nat := adv_num
+def inst : Nat := C.v Nat
+def coerced (w : W) : Nat := (w : Nat) + 1
+def tags := adv_tags
+theorem f_two (n : Nat) : f n + 0 = n := by simp
+theorem doubled (n : Nat) : n + n = 2 * n := by simp only [adv_simps]
+theorem p_ext (p q : P) (h : p.x = q.x) (h' : p.y = q.y) : p = q := by ext; exact h; exact h'
+def al : Alias := (5 : Nat)
+end Adv
+--! file Adv/Top.lean
+import Adv.Uses
+namespace Adv
+def shown : String := s!"{star} {num} {inst} {coerced ⟨4⟩} {tags} {adv_level} {al}"
+#print f_two
+end Adv
+--! file Main.lean
+import Adv.Top
+def main : IO Unit := IO.println s!"{Adv.shown} {Adv.star}"
+--! probe
+#eval Adv.shown
+#eval adv_tags
+#print axioms Adv.f_two
+example (n : Nat) : Adv.f n = n := by simp
+--! refused
+example : (3 ⋆ 4) = 8 := rfl
+--! step a notation and a macro
+--! edit Adv/Base.lean: a + b + 1 ==> a + b * 10
+--! edit Adv/Base.lean: `(10) ==> `(20)
+--! step the priorities of two instances swapped
+--! edit Adv/Base.lean: (priority := 100) low ==> (priority := 10) low
+--! step an instance with the default priority
+--! edit Adv/Base.lean: @[default_instance] ==> instance : C Nat := ⟨9⟩\n@[default_instance]
+--! step a tag, and one more declaration with one
+--! edit Adv/Base.lean: @[adv_tag 1] def tagged ==> @[adv_tag 7] def tagged
+--! edit Adv/Base.lean: @[ext] structure ==> @[adv_tag 8] def tagged2 : Nat := 0\n@[ext] structure
+--! step a simp lemma no longer one
+--! fails
+--! edit Adv/Base.lean: @[simp] theorem f_eq ==> theorem f_eq
+--! step one again, by a line of its own
+--! edit Adv/Base.lean: export C (v) ==> attribute [simp] f_eq\nexport C (v)
+--! step the package's simp set loses its lemma
+--! fails
+--! edit Adv/Base.lean: @[adv_simps] theorem two ==> theorem two
+--! step and has another
+--! edit Adv/Base.lean: theorem two (n : Nat) : n + n = 2 * n := by omega ==> theorem two (n : Nat) : n + n = 2 * n := by omega\n@[adv_simps] theorem two' (n : Nat) : n + n = 2 * n := two n
+--! step the option's default
+--! edit Adv/Attr.lean: defValue := 1 ==> defValue := 2
+--! step the coercion adds one
+--! edit Adv/Base.lean: ⟨W.n⟩ ==> ⟨fun w => w.n + 100⟩
+--! step a second module adds what the first had
+--! edit Adv/Base.lean: macro "adv_num" : term => `(20)\n ==> \n
+--! edit Adv/Uses.lean: import Adv.Base ==> import Adv.Base\nmacro "adv_num" : term => `(30)

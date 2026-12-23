@@ -18,8 +18,8 @@ use crate::tactic_do::do_::proof_mode::m_goal::{
     push_forall_context_into_hyps, spred_mk_and,
 };
 use crate::tactic_do::util::{
-    app_c1, app3_q, arg, beta_rev, binder_ident_ident, consume_mdata, instantiate1, is_of_kind,
-    matches_null, meta, mk_synthetic_opaque, mvar_id_bang, with_local_decl_d,
+    app_c1, app3_q, arg, beta_rev, binder_ident_ident, instantiate1, is_of_kind, matches_null,
+    meta, mk_synthetic_opaque, mvar_id_bang, with_local_decl_d,
 };
 use crate::tactic_do_name;
 use lean_types::List;
@@ -138,23 +138,6 @@ pub fn m_intro_forall(
     })
 }
 
-/// `mIntroForallN goal n k` at `MetaM`, with inaccessible names (`(binderIdent| _)`, built by
-/// the caller as Lean's syntax quotation does).
-pub fn m_intro_forall_n(
-    m: &mut MetaM<'_>,
-    goal: &MGoal,
-    n: usize,
-    hole: &Syntax,
-    k: &mut GoalK<'_>,
-) -> MetaResult<Expr> {
-    if n == 0 {
-        return k(m, goal.clone());
-    }
-    m_intro_forall(m, goal, hole, &mut |m, g| {
-        m_intro_forall_n(m, &g, n - 1, hole, k)
-    })
-}
-
 /// `elabMIntro`: `mintro h` and `mintro ∀s`.
 pub fn elab_m_intro(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     if !is_of_kind(stx, KIND_MINTRO.get()) {
@@ -203,11 +186,6 @@ pub fn elab_m_intro(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         calls::assign(m, &mvar, prf);
         replace_main_goal(t, &List::from_vec(goals))
     })
-}
-
-/// `e.consumeMData` (re-exported for the modules that walk targets).
-pub fn target_core(goal: &MGoal) -> Expr {
-    consume_mdata(goal.target())
 }
 
 /// The generated entries' signatures (their `#[lean_export]` attributes).

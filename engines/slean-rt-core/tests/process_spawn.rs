@@ -227,6 +227,134 @@ fn a_spawned_child_sees_what_its_request_sets_up() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 010 FR73: the program a command names is the first in the child's own `PATH`, whatever this
+/// process's holds; without one, the system's; a directory relative to the child's own counts from
+/// there. A name that is none sets nothing, and one set again keeps its place.
+#[test]
+fn a_child_runs_the_program_its_own_path_names() {
+    use std::os::unix::fs::PermissionsExt as _;
+    // SAFETY: once per process (idempotent): the handle class and Lean's signals.
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    let dir = std::env::temp_dir().join(format!("slean-spawn-path-{}", std::process::id()));
+    let top = dir.to_string_lossy().into_owned();
+    for (d, mode) in [("a", 0o755), ("rel", 0o755), ("no", 0o644)] {
+        std::fs::create_dir_all(dir.join(d)).unwrap();
+        let tool = dir.join(d).join("basename");
+        slean_test_env::script(&tool, &format!("#!/bin/sh\necho {d}\n"));
+        std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+    let ran = |path: Option<&str>, inherit: bool| {
+        let cwd = Some(top.as_str());
+        let env = [("PATH", path)];
+        let r = spawn("basename", &["/x/system"], cwd, &env, inherit, false, NUL).unwrap();
+        (r.exit, String::from_utf8(r.stdout).unwrap())
+    };
+    let own = std::env::var("PATH").unwrap();
+    let ok = |s: &str| (0, format!("{s}\n"));
+    for inherit in [true, false] {
+        assert_eq!(ran(Some(&own), inherit), ok("system"));
+        assert_eq!(ran(Some(&format!("{top}/a:{own}")), inherit), ok("a"));
+        assert_eq!(ran(Some(&format!("{top}/no:{top}/a")), inherit), ok("a"));
+        assert_eq!(ran(Some(&format!("rel:{top}/a")), inherit), ok("rel"));
+        assert_eq!(ran(None, inherit), ok("system"));
+        assert_eq!(ran(Some(&format!("{top}/no")), inherit).0, 255);
+        assert_eq!(ran(Some("/nonexistent"), inherit).0, 255);
+    }
+    let vars = [
+        ("A=B", Some("c")),
+        ("", Some("x")),
+        ("A", Some("1")),
+        ("B", Some("2")),
+        ("A", Some("3")),
+        ("B", None),
+        ("C", Some("4")),
+        ("B", Some("5")),
+    ];
+    let r = spawn("/usr/bin/env", &[], None, &vars, false, false, NUL).unwrap();
+    assert_eq!(String::from_utf8(r.stdout).unwrap(), "A=3\nC=4\nB=5\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 044 FR7: a child of a session inherits the session's standard streams: it reads the session's
+/// input, and what it prints, or its failure, goes where the session's own output goes, in the order
+/// it was written (the process's streams once got it: a module's `#eval` that ran a program printed
+/// past `lake build`'s log).
+#[test]
+fn a_child_of_a_session_has_the_session_s_streams() {
+    use slean_rt_core::io::lean_get_stdout;
+    use std::io::{Read as _, Seek as _, Write as _};
+    // SAFETY: once per process (idempotent): the handle class and Lean's signals.
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    let file = |name: &str| {
+        let p = std::env::temp_dir().join(format!("slean-spawn-{name}-{}", std::process::id()));
+        let options = &mut std::fs::File::options();
+        let f = options.read(true).write(true).create(true).truncate(true);
+        let f = f.open(&p).unwrap();
+        std::fs::remove_file(&p).unwrap();
+        f
+    };
+    let (mut input, mut out, mut err) = (file("in"), file("out"), file("err"));
+    input.write_all(b"the session's input\n").unwrap();
+    input.rewind().unwrap();
+    let session = slean_rt_core::session::Session::new();
+    for (i, f) in [&input, &out, &err].into_iter().enumerate() {
+        session.capture(i, f.try_clone().unwrap().into()).unwrap();
+    }
+    session
+        .run(|| {
+            // SAFETY: requests as `spawn` builds them, every stream inherited, the children waited
+            // for and released; the session's output stream's `putStr` (field 4) applied to a fresh
+            // string.
+            unsafe {
+                for (cmd, args) in [
+                    ("sh", sh("cat; echo out; echo err >&2")),
+                    ("no-such", vec![]),
+                ] {
+                    let stream = lean_get_stdout();
+                    let put = lean_ctor_get(stream, 4);
+                    lean_inc(put);
+                    lean_dec(lean_apply_2(put, string("before; "), lean_box(0)));
+                    lean_dec(stream);
+                    let cfg = lean_alloc_ctor(0, 0, 3);
+                    for i in 0..3 {
+                        lean_ctor_set_uint8(cfg, i, INHERIT);
+                    }
+                    let mut arr = lean_mk_empty_array();
+                    for a in args {
+                        arr = lean_array_push(arr, string(a));
+                    }
+                    let sa = lean_alloc_ctor(0, 5, 2);
+                    lean_ctor_set(sa, 0, cfg);
+                    lean_ctor_set(sa, 1, string(cmd));
+                    lean_ctor_set(sa, 2, arr);
+                    lean_ctor_set(sa, 3, option(None));
+                    lean_ctor_set(sa, 4, lean_mk_empty_array());
+                    lean_ctor_set_uint8(sa, 5 * 8, 1);
+                    lean_ctor_set_uint8(sa, 5 * 8 + 1, 0);
+                    let r = lean_io_process_spawn(sa);
+                    assert!(lean_io_result_is_ok(r));
+                    lean_dec(lean_io_process_child_wait(
+                        lean_box(0),
+                        lean_io_result_get_value(r),
+                    ));
+                    lean_dec(r);
+                }
+            }
+        })
+        .unwrap();
+    let mut read = |f: &mut std::fs::File| {
+        let mut s = String::new();
+        f.rewind().unwrap();
+        f.read_to_string(&mut s).unwrap();
+        s
+    };
+    assert_eq!(read(&mut out), "before; the session's input\nout\nbefore; ");
+    assert_eq!(
+        read(&mut err),
+        "err\ncould not execute external process 'no-such'\n"
+    );
+}
+
 /// spec 003 FR19: a running child's entries over the frame (`pid`, `tryWait`, `takeStdin`, `kill`,
 /// `wait`): a sleeping child has its pid and has not exited; its stdin taken, the new `Child` has
 /// the same pid and no stdin; killed, its exit code is `128 + SIGKILL`; reaped, it is waited for no

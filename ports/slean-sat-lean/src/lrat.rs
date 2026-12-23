@@ -8,17 +8,20 @@
 //!   `Array IntAction` in between.
 //!
 //! (Both files Copyright (c) 2024-2026 Lean FRO, LLC, Apache 2.0.) A certificate slean-sat's
-//! parser rejects is one Lean's parser rejects (spec 028 FR2): `verifyCert` is false. An input the
-//! buffer cannot hold (spec 028 FR1's `Unsupported`: an atom beyond 2^31 − 3, 2^32 clauses, words
-//! or RAT hint groups) is rejected too, where Lean's checker would allocate an assignment per atom
-//! (DIFFERENCES.md, spec 028 FR3); no compiled checker runs.
+//! parser rejects is one Lean's parser rejects (spec 028 FR2): `verifyCert` is false.
+//!
+//! These functions are what `native_decide` evaluates, and a theorem can say that one of them is false as
+//! well as that it is true: both must be Lean's answer, or there must be none. For an input the
+//! buffer cannot hold (spec 028 FR1's `Unsupported`: an input atom beyond 2^31 − 3, for which Lean
+//! v4.34.1's checker makes an assignment for each number below it, 16 GiB; 2^32 clauses, words or RAT hint
+//! groups) the process ends ([`give_up`], DIFFERENCES.md, spec 028 FR3).
 
 use lean_obj::{Int as LInt, LArray, LString, Nat as LNat, Obj, Value};
 use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi};
 use lean_types::lean_std::tactic::bv_decide::lrat::actions::{Action, ActionView};
 use lean_types::prelude::*;
 use lean_types::{Boxed, List, Prod};
-use slean_sat::lrat::{Int, Nat, Problem, Unsupported};
+use slean_sat::lrat::{Int, Nat, Problem, Reject, Unsupported};
 
 /// `Std.Tactic.BVDecide.LRAT.IntAction`.
 pub type IntAction = Action<LArray<LInt>, LNat>;
@@ -35,6 +38,26 @@ fn int(i: &LInt) -> Int {
         None => Int::Big {
             positive: i.parts().is_some_and(|(neg, _)| !neg),
         },
+    }
+}
+
+/// Ends the process, for an input whose answer is not known because it takes too much memory (`what`):
+/// as running out of it does.
+pub(crate) fn give_up(what: &'static str) -> ! {
+    slean_rt::alloc::too_big(what)
+}
+
+/// What the buffers held, or no answer ([`give_up`]).
+pub(crate) fn known<T>(r: Result<T, Unsupported>) -> T {
+    r.unwrap_or_else(|Unsupported(what)| give_up(what))
+}
+
+/// Parses the certificate `bytes` into `p`: whether Lean's parser accepts it.
+pub(crate) fn parsed(bytes: &[u8], p: &mut Problem) -> bool {
+    match slean_sat::lrat::parse(bytes, p) {
+        Ok(()) => true,
+        Err(Reject::Syntax(_)) => false,
+        Err(Reject::Unsupported(u)) => known(Err(u)),
     }
 }
 
@@ -107,28 +130,29 @@ pub(crate) fn check_charged(p: &Problem) -> bool {
     v.valid
 }
 
-/// `LRAT.check proof cnf`; false for an input the buffer cannot hold (spec 028 FR3).
+/// `LRAT.check proof cnf`.
 #[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.check", boxed)]
 pub fn check(proof: &LArray<IntAction>, cnf: CNF<LNat>) -> bool {
-    match encode(proof, &cnf) {
-        Ok(p) => check_charged(&p),
-        Err(_) => false,
-    }
+    check_charged(&known(encode(proof, &cnf)))
 }
 
 /// `Reflect.verifyCert cnf cert`: `match LRAT.parseLRATProof cert.toUTF8 with | .ok p =>
 /// LRAT.check p cnf | .error _ => false`.
 #[lean_obj::lean_export("Std.Tactic.BVDecide.Reflect.verifyCert", boxed)]
 pub fn verify_cert(cnf: CNF<LNat>, cert: &LString) -> bool {
-    let cert_ref = cert;
-    let bytes = cert_ref.as_str().as_bytes();
+    let bytes = cert.as_str().as_bytes();
     // The text certificate takes about 3 bytes per word.
     let mut p = Problem::with_capacity(4 * cnf.clauses().len() + bytes.len() / 3);
-    // A formula the buffer cannot hold, or a certificate Lean's parser rejects (`.error _ =>
-    // false`, which slean-sat's parser reproduces: spec 028 FR2), is false (spec 028 FR3).
-    encode_formula(&cnf, &mut p).is_ok()
-        && slean_sat::lrat::parse(bytes, &mut p).is_ok()
-        && check_charged(&p)
+    // Lean parses the certificate first: one its parser rejects is false whatever the formula is.
+    let formula = encode_formula(&cnf, &mut p);
+    if formula.is_err() {
+        p = Problem::new();
+    }
+    if !parsed(bytes, &mut p) {
+        return false;
+    }
+    known(formula);
+    check_charged(&p)
 }
 
 #[cfg(test)]
@@ -149,16 +173,15 @@ mod tests {
         ))
     }
 
-    /// spec 028 FR3: an input the flat encoding refuses (an atom beyond 2^31 − 3) is rejected, and
-    /// so is a certificate the parser rejects; no compiled checker runs. A refutation the buffer
-    /// holds is still accepted.
+    /// spec 028 FR3: a refutation is accepted, and a certificate Lean's parser rejects proves nothing,
+    /// whatever the formula is; a formula the buffer cannot hold has no verdict.
     #[test]
-    fn refused_inputs_are_rejected() {
+    fn what_the_parser_rejects_is_false_whatever_the_formula() {
         let x = cnf(&[&[(0, true)], &[(0, false)]]);
         assert!(verify_cert(x.clone(), &LString::new("3 0 1 2 0\n")));
         assert!(!verify_cert(x, &LString::new("not a proof")));
         let big = cnf(&[&[(1 << 31, true)], &[(1 << 31, false)]]);
-        assert!(!check(&LArray::from_vec(Vec::new()), big.clone()));
-        assert!(!verify_cert(big, &LString::new("3 0 1 2 0\n")));
+        assert!(!verify_cert(big.clone(), &LString::new("not a proof")));
+        assert!(encode(&LArray::from_vec(Vec::new()), &big).is_err());
     }
 }

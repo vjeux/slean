@@ -64,19 +64,12 @@ fn level_one<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> LevelId {
 /// annotations dropped, until none is left.
 fn cleanup<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut e: ExprId) -> ExprId {
     loop {
-        let e2 = consume_type_annotations(chk, consume_mdata(chk, e));
+        let e2 = consume_type_annotations(chk, crate::offset::consume_mdata(chk, e));
         if e2 == e {
             return e;
         }
         e = e2;
     }
-}
-
-pub(crate) fn consume_mdata<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
-    while let ExprView::MData(_, x) = chk.st.expr_view(e) {
-        e = x;
-    }
-    e
 }
 
 /// `Expr.consumeTypeAnnotations`: `optParam α d` and `autoParam α t` give `α`, `outParam α` and
@@ -638,7 +631,7 @@ fn add_atom<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: ExprId) ->
 /// `getNatValue? e` (`Nat.fromExpr?`, Lean/Meta/LitValues.lean): a raw literal, or
 /// `OfNat.ofNat` of one at `Nat`.
 pub(crate) fn from_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<BigUint>> {
-    let e = consume_mdata(chk, e);
+    let e = crate::offset::consume_mdata(chk, e);
     if let Some(v) = raw_nat(chk, e) {
         return Ok(Some(v));
     }
@@ -661,7 +654,7 @@ pub(crate) fn of_nat_value<C: ArenaCtx>(
     if !matches!(chk.st.expr_view(h), ExprView::Const(k, _) if k == c) {
         return Ok(None);
     }
-    let n = consume_mdata(chk, a[1]);
+    let n = crate::offset::consume_mdata(chk, a[1]);
     Ok(raw_nat(chk, n).map(|v| (v, ty)))
 }
 
@@ -700,16 +693,6 @@ pub(crate) fn int_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, i: &BigInt) -> 
     let neg = cnst(chk, "Neg.neg", &[LevelId::ZERO]);
     let ni = cnst(chk, "Int.instNegInt", &[]);
     chk.st.mk_apps(neg, &[int, ni, n])
-}
-
-/// `Nat.gcd a b`
-pub(crate) fn gcd(mut a: BigUint, mut b: BigUint) -> BigUint {
-    while b != BigUint::ZERO {
-        let r = &a % &b;
-        a = b;
-        b = r;
-    }
-    a
 }
 
 /// `Int.ediv`/`Int.emod` (`/` and `%` on `Int`): the remainder in `[0, |b|)`; by zero, `0` and

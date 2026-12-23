@@ -1,12 +1,11 @@
 name: macOS check
 
-# Every push to main: the workspace, every target, type-checks on macOS (spec 004 FR58), so a
-# break there fails within minutes of landing instead of in a release run (vjeux, Dec 19 18:26 PT:
-# the release automations; the CI workflow still starts no run on a push to main). Rust alone: no
-# stock Lean and no elan (spec 004 FR31). The Windows check runs in each post-merge cycle (FR57).
+# By hand only: the workspace, every target, type-checks on macOS (spec 004 FR58), so a break
+# there can be found without a release run. GitHub runs the release workflows and nothing else
+# (vjeux, Dec 23 2026: "We should just use ci for the release"), so no push starts this. Rust
+# alone: no stock Lean and no elan (spec 004 FR31). The Windows check runs in each post-merge
+# cycle (FR57).
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 # A newer push cancels the run of an older one.

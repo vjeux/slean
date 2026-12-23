@@ -3,6 +3,10 @@
 //! `Name` and the containers.
 
 use crate::core::rt::trace::TraceM;
+pub use crate::data::vocab::expr::app_arg_bang as app_arg;
+pub use crate::data::vocab::expr::app_fn_bang as app_fn;
+pub use crate::data::vocab::expr::fvar_id_bang as fvar_id_of;
+pub use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
@@ -46,7 +50,8 @@ pub fn nat(n: usize) -> Nat {
     Nat::small(n)
 }
 
-/// A `Nat` that is an index or a size (Lean's `Nat`s here are always small).
+/// A `Nat` as a count of arguments or a position among them: one that fits no machine word is past
+/// them all.
 pub fn small(n: &Nat) -> usize {
     n.to_small().unwrap_or(usize::MAX)
 }
@@ -74,22 +79,6 @@ pub fn mk_fvar(id: &FVarId) -> Expr {
 /// `mkMVar mvarId`.
 pub fn mk_mvar(id: &MVarId) -> Expr {
     Expr::mvar(id.clone())
-}
-
-/// `e.fvarId!`.
-pub fn fvar_id_of(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => panic!("fvarId!: a free variable expected"),
-    }
-}
-
-/// `e.mvarId!`.
-pub fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => panic!("mvarId!: a metavariable expected"),
-    }
 }
 
 /// `e.isFVar`.
@@ -160,22 +149,6 @@ pub fn get_app_num_args(e: &Expr) -> usize {
     n
 }
 
-/// `e.appArg!`.
-pub fn app_arg(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { arg, .. } => arg.clone(),
-        _ => panic!("appArg!: an application expected"),
-    }
-}
-
-/// `e.appFn!`.
-pub fn app_fn(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { r#fn, .. } => r#fn.clone(),
-        _ => panic!("appFn!: an application expected"),
-    }
-}
-
 /// `e.getArg! i`.
 pub fn get_arg(e: &Expr, i: usize) -> Expr {
     get_app_args(e).get(i).cloned().unwrap_or_else(default_expr)
@@ -200,9 +173,9 @@ pub fn consume_mdata(e: &Expr) -> &Expr {
     e
 }
 
-/// `default : Expr` (`Expr.bvar 0`).
+/// `default : Expr`.
 pub fn default_expr() -> Expr {
-    Expr::bvar(Nat::small(0))
+    crate::data::vocab::expr_consts::inst_inhabited_expr()
 }
 
 /// `e.hasExprMVar`.
@@ -516,7 +489,7 @@ pub fn get_level(m: &mut MetaM<'_>, ty: &Expr) -> R<Level> {
 pub fn depends_on(m: &mut MetaM<'_>, e: &Expr, fvar: &FVarId) -> R<bool> {
     // Directly on the state's metavariable context (the monad-generic entry ran a `MetaM` action
     // through the `Monad` dictionary per call).
-    crate::meta::expr_def_eq::expr_depends_on(m, e, fvar)
+    crate::meta::depends_on::expr_depends_on(m, e, fvar)
 }
 
 /// `(← getEnv).find? n`.

@@ -12,7 +12,6 @@ use lean_types::lean::environment::LeanEnvironment;
 use lean_types::prelude::*;
 
 /// `isGrindAnnotatedModule env modIdx`: the module was marked `grind_annotated`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.isGrindAnnotatedModule", boxed)]
 pub fn is_grind_annotated_module(env: LeanEnvironment, mod_idx: &Nat) -> bool {
     let state = crate::tactic_meta::grind_elab::lint::ext_get_state(
         &crate::lean_globals::lean::elab::tactic::grind::annotated::GRIND_ANNOTATED_EXT
@@ -64,7 +63,7 @@ pub fn elab_grind_annotated(
                 crate::tactic::calls::string_to_message_data(err.as_str()),
                 "\nExpected format: YYYY-MM-DD (e.g., \"2025-01-15\")"
             );
-            crate::elab::syntax::throw_error_cmd(c, msg)
+            crate::elab::log::throw_error(c, msg)
         }
         _ => {
             let mod_name = crate::elab::command::get_main_module(c)?;

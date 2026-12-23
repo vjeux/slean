@@ -10,14 +10,7 @@ extern "C" fn lean_io_eprintln(_s: *mut std::ffi::c_void) -> *mut std::ffi::c_vo
 }
 
 #[test]
-fn runtime_version_consts_match_v4_34() {
-    assert_eq!(slean_rt_core::lean::LEAN_VERSION_MAJOR, 4);
-    assert_eq!(slean_rt_core::lean::LEAN_VERSION_MINOR, 34);
-    assert_eq!(slean_rt_core::lean::LEAN_VERSION_PATCH, 1);
-    assert_eq!(
-        slean_rt_core::lean::LEAN_MANUAL_ROOT,
-        "https://lean-lang.org/doc/reference/4.34.1/"
-    );
+fn the_checkers_limits_are_leans() {
     let max_fields =
         slean_rt_core::lean::lean_get_max_ctor_fields(slean_rt_core::lean::lean_box(0));
     assert_eq!(slean_rt_core::lean::lean_unbox(max_fields), 256);
@@ -120,5 +113,58 @@ fn lean_h_declares_malloc_and_free_in_c() {
         out.status.success(),
         "{}",
         String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+/// spec 003 FR27: C that uses a reference calls the runtime for it, as with stock Lean's `lean.h`: what slean keeps
+/// of a cell, in a form of its own or for others to be told, only the runtime's functions see to. The
+/// program has functions of its own in their place, which say who was called; an inline version in
+/// `lean.h` of any of them takes the name away or goes past it.
+#[test]
+fn c_code_uses_a_reference_through_the_runtime() {
+    let include = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("include");
+    let dir = std::env::temp_dir().join(format!("slean-lean-h-ref-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (src, exe) = (dir.join("cell.c"), dir.join("cell"));
+    std::fs::write(
+        &src,
+        r#"#include <lean/lean.h>
+static int called = 0;
+static lean_object * value(lean_object * r) { return lean_to_ref(r)->m_value; }
+lean_obj_res lean_st_ref_get(b_lean_obj_arg r) { called |= 1; return value(r); }
+lean_obj_res lean_st_ref_take(b_lean_obj_arg r) { called |= 2; return value(r); }
+lean_obj_res lean_st_ref_put(b_lean_obj_arg r, lean_obj_arg a) { called |= 4; (void)r; return a; }
+lean_obj_res lean_st_ref_swap(b_lean_obj_arg r, lean_obj_arg a) { called |= 8; (void)a; return value(r); }
+int main(void) {
+    lean_ref_object cell = {0};
+    cell.m_header.m_rc = 1;
+    cell.m_value = lean_box(7);
+    lean_object * r = (lean_object *)&cell;
+    lean_object * v = lean_st_ref_get(r);
+    lean_st_ref_put(r, lean_st_ref_swap(r, lean_st_ref_take(r)));
+    return v == lean_box(7) ? called : 0;
+}
+"#,
+    )
+    .unwrap();
+    let cc = std::env::var("CC").unwrap_or_else(|_| "cc".into());
+    let built = std::process::Command::new(&cc)
+        .args(["-std=gnu11", "-DNDEBUG", "-O1", "-I"])
+        .arg(&include)
+        .arg(&src)
+        .arg("-o")
+        .arg(&exe)
+        .output()
+        .unwrap_or_else(|e| panic!("{cc}: {e}"));
+    let ran = built
+        .status
+        .success()
+        .then(|| std::process::Command::new(&exe).status().unwrap().code());
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        ran,
+        Some(Some(15)),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
     );
 }

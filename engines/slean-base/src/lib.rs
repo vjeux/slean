@@ -9,24 +9,44 @@
 //!   per-user secret kept apart from the caches, in [`config_root`]`/key`.
 #![forbid(unsafe_code)]
 
+pub mod concurrency;
 pub mod env;
 pub mod fsgate;
 pub mod hash;
+pub mod lean_release;
 pub mod lru;
+/// spec 017 FR73: the number of what this slean writes.
+pub mod made;
+/// spec 014 FR92: arithmetic on the magnitudes of big numbers.
+pub mod mag;
 pub mod mem;
+pub mod modname;
 pub mod natives;
 /// spec 031 FR106: what the process observes, for a recorder.
 pub mod observe;
 pub mod panic;
 /// spec 031 FR106: slean-lake's `lake build` plans and their file.
 pub mod plan_file;
+/// spec 017 FR48: the proof-term cache's bodies whose elaboration printed.
+pub mod printed;
+pub mod regions;
 pub mod replace;
+pub mod scoped;
 pub mod session_cache;
 /// spec 031 FR106: file stamps.
 pub mod stamp;
-pub mod threads;
+pub mod sync;
 pub use env::{LogTarget, debug, log, off, tune};
 pub use lru::evict_lru;
+
+/// std's `eprintln!`, for code a session may run: a thread that stops for good in the middle of it
+/// doesn't keep the lock of the process's standard error (spec 044 FR10).
+#[macro_export]
+macro_rules! eprintln {
+    ($($arg:tt)*) => {
+        $crate::panic::write_stderr(::std::format!("{}\n", ::std::format_args!($($arg)*)).as_bytes())
+    };
+}
 
 use std::ffi::OsString;
 #[cfg(unix)]
@@ -57,7 +77,7 @@ fn user_dir(var: impl Fn(&str) -> Option<OsString>, xdg: &str, fallback: &str) -
 /// spec 017 FR44, spec 007 DEC-3: `SLEAN_PACK=0` (`--olean`): modules are read from `.olean` files
 /// only, never from a pack.
 pub fn olean_only() -> bool {
-    static O: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static O: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
     *O.get_or_init(|| packs_off(std::env::var_os("SLEAN_PACK").as_deref()))
 }
 
@@ -94,8 +114,7 @@ pub fn config_root() -> Option<PathBuf> {
 /// A key: 32 bytes.
 pub type Key = [u8; 32];
 
-/// The purpose of the key that seals the shared libraries slean-ir caches (AOT libraries,
-/// plugin shims).
+/// The purpose of the key that seals the shared libraries slean-ir caches (plugin shims).
 pub const SEAL_KEY: &str = "slean 2026-12-14 shared library seal";
 /// The purpose of the key that seals the record of validated `.olean` files (slean-olean).
 pub const OLEAN_VALIDATED_KEY: &str = "slean 2026-12-14 validated olean record";
@@ -113,6 +132,12 @@ pub fn key_path() -> Option<PathBuf> {
 pub fn secret_key(purpose: &str) -> Result<Key, String> {
     let path = key_path().ok_or("no place for slean's key: neither XDG_CONFIG_HOME nor HOME")?;
     secret_at(&path, true).map(|s| derive(purpose, &s))
+}
+
+/// [`secret_key`] of a secret of its own in `dir`, a directory that nobody but this user can read: for what is
+/// kept there alone.
+pub fn secret_key_in(dir: &Path, purpose: &str) -> Result<Key, String> {
+    secret_at(&dir.join("key"), true).map(|s| derive(purpose, &s))
 }
 
 /// The key of `purpose` when this user's secret already exists (a reader with nothing to check
@@ -290,7 +315,7 @@ mod tests {
     fn concurrent_first_uses_agree_on_one_secret() {
         let d = scratch("race");
         let path = d.join("key");
-        let keys: Vec<Key> = std::thread::scope(|s| {
+        let keys: Vec<Key> = crate::sync::scope(|s| {
             let hs: Vec<_> = (0..8)
                 .map(|_| s.spawn(|| secret_at(&path, true).unwrap()))
                 .collect();
@@ -317,4 +342,33 @@ mod pack_tests {
         assert!(!super::packs_off(None));
     }
 }
-pub mod modname;
+
+/// The test `test` (the caller's full name) in a process of its own, for a test of what a process
+/// shares: the panic hook, which ends the process at any panic it is not told of, or the count of
+/// the threads that wait. `None` in that process, where the test goes on; in the tests' own, what
+/// the other one said and how it ended.
+#[cfg(test)]
+fn alone(test: &str) -> Option<std::process::Output> {
+    const ALONE: &str = "SLEAN_INTERNAL_TEST_ALONE";
+    if std::env::var_os(ALONE).is_some() {
+        return None;
+    }
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", test, "--nocapture", "--test-threads=1"])
+        .env(ALONE, "1")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(said.contains("running 1 test"), "no test {test}: {said}");
+    Some(out)
+}
+
+/// Whether a test that passes [`alone`] is in the process of its own; the tests' own process has
+/// its result when this is false.
+#[cfg(test)]
+fn goes_on_alone(test: &str) -> bool {
+    let Some(out) = alone(test) else { return true };
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{test}: {said}");
+    false
+}

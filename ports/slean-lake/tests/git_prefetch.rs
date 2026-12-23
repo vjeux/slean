@@ -4,7 +4,7 @@
 #[path = "../src/util/git_prefetch.rs"]
 mod git_prefetch;
 
-use git_prefetch::{Answer, NO_DIFF, REMOTE_URL};
+use git_prefetch::{Answer, HEAD, NO_DIFF, REMOTE_URL};
 use std::path::{Path, PathBuf};
 
 fn git(dir: &Path, args: &[&str]) -> Option<String> {
@@ -40,39 +40,41 @@ fn repo(name: &str) -> Option<PathBuf> {
 }
 
 /// spec 031 FR63 (positive control): the started queries answer as git does: the origin's URL
-/// (nothing without an origin) and whether the tree has local changes (both ways); each answer is
-/// taken once, and none after git ran for anything else in the repository, or cloned anywhere.
+/// (nothing without an origin), `HEAD`'s revision and whether the tree has local changes (both ways);
+/// each answer is taken once, and none after git ran for anything else in the repository, or cloned anywhere.
 #[test]
 fn started_queries_answer_as_git_unless_git_ran_since() {
-    let Some(r) = repo("answers") else {
-        return;
-    };
+    let r = repo("answers").expect("a repository git made");
     git(
         &r,
         &["remote", "add", "origin", "https://example.com/x.git"],
     )
     .unwrap();
-    git_prefetch::start([r.clone()], |_| None);
+    git_prefetch::start([r.clone()]);
     assert_eq!(
-        git_prefetch::take(&r, &REMOTE_URL),
-        Some(Answer::Captured(git(&r, &REMOTE_URL)))
+        git_prefetch::take(&r, REMOTE_URL),
+        Some(Answer::Captured(git(&r, REMOTE_URL)))
     );
     assert_eq!(
-        git_prefetch::take(&r, &REMOTE_URL),
+        git_prefetch::take(&r, REMOTE_URL),
         None,
         "an answer is taken once"
     );
-    assert_eq!(git_prefetch::take(&r, &NO_DIFF), Some(Answer::Tested(true)));
+    assert_eq!(
+        git_prefetch::take(&r, HEAD),
+        Some(Answer::Captured(git(&r, HEAD)))
+    );
+    assert_eq!(git_prefetch::take(&r, NO_DIFF), Some(Answer::Tested(true)));
     std::fs::write(r.join("a.txt"), "changed\n").unwrap();
     git(&r, &["remote", "remove", "origin"]).unwrap();
-    git_prefetch::start([r.clone()], |_| None);
+    git_prefetch::start([r.clone()]);
     assert_eq!(
-        git_prefetch::take(&r, &REMOTE_URL),
+        git_prefetch::take(&r, REMOTE_URL),
         Some(Answer::Captured(None)),
         "no origin"
     );
     assert_eq!(
-        git_prefetch::take(&r, &NO_DIFF),
+        git_prefetch::take(&r, NO_DIFF),
         Some(Answer::Tested(false)),
         "local changes"
     );
@@ -80,19 +82,24 @@ fn started_queries_answer_as_git_unless_git_ran_since() {
     // a query started leaves its answer unused; nothing answers what was not started, nor a
     // directory without `.git`. (One test: the started queries are the process's.)
     git(&r, &["checkout", "-q", "--", "a.txt"]).unwrap();
-    git_prefetch::start([r.clone()], |_| None);
-    git_prefetch::ran_in(&r);
-    assert_eq!(git_prefetch::take(&r, &REMOTE_URL), None);
-    assert_eq!(git_prefetch::take(&r, &NO_DIFF), None);
-    git_prefetch::start([r.clone()], |_| None);
+    git_prefetch::start([r.clone()]);
+    git_prefetch::runs_in(&r, HEAD);
+    assert!(
+        git_prefetch::take(&r, HEAD).is_some(),
+        "a query changes nothing"
+    );
+    git_prefetch::runs_in(&r, &["fetch"]);
+    assert_eq!(git_prefetch::take(&r, REMOTE_URL), None);
+    assert_eq!(git_prefetch::take(&r, NO_DIFF), None);
+    git_prefetch::start([r.clone()]);
     git_prefetch::ran_anywhere();
-    assert_eq!(git_prefetch::take(&r, &NO_DIFF), None);
-    git_prefetch::start([r.clone()], |_| None);
+    assert_eq!(git_prefetch::take(&r, NO_DIFF), None);
+    git_prefetch::start([r.clone()]);
     assert_eq!(git_prefetch::take(&r, &["status"]), None);
-    assert_eq!(git_prefetch::take(&r, &NO_DIFF), Some(Answer::Tested(true)));
+    assert_eq!(git_prefetch::take(&r, NO_DIFF), Some(Answer::Tested(true)));
     let plain = r.join("plain");
     std::fs::create_dir_all(&plain).unwrap();
-    git_prefetch::start([plain.clone()], |_| None);
-    assert_eq!(git_prefetch::take(&plain, &NO_DIFF), None);
+    git_prefetch::start([plain.clone()]);
+    assert_eq!(git_prefetch::take(&plain, NO_DIFF), None);
     let _ = std::fs::remove_dir_all(&r);
 }

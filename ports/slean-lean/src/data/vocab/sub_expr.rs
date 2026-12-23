@@ -86,13 +86,7 @@ pub fn head(p: &Nat) -> Nat {
 #[lean_obj::lean_export("Lean.SubExpr.Pos.tail", boxed)]
 pub fn tail(p: &Nat) -> Nat {
     if is_root_u(p) {
-        panic_at(
-            Nat::small(0),
-            "Lean.SubExpr.Pos.tail",
-            50,
-            19,
-            "already at top",
-        )
+        panic_at(root(), "Lean.SubExpr.Pos.tail", 50, 19, "already at top")
     } else {
         tail_u(p)
     }
@@ -103,7 +97,7 @@ pub fn push(p: &Nat, c: Nat) -> Nat {
     match c.to_u64() {
         Some(c) if (c as usize) < MAX_CHILDREN => push_u(p, c as usize),
         _ => panic_at(
-            Nat::small(0),
+            root(),
             "Lean.SubExpr.Pos.push",
             54,
             27,

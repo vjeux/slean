@@ -45,7 +45,7 @@ pub(crate) fn run(
     }
     // `force_strict_parsing = 1`, the binary's default.
     let vars = s.read_dimacs(dimacs, 1).ok()?;
-    let ended = std::thread::scope(|scope| {
+    let ended = slean_base::sync::scope(|scope| {
         let (tx, rx) = std::sync::mpsc::channel::<i32>();
         let mut solving = s.solving();
         let terminator = solving.terminator();

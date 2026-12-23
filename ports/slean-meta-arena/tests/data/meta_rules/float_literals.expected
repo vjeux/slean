@@ -1,0 +1,14 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+5 and 5.0: different, equal
+0.1 and 0.10: different, given up
+0.1 and 0.2: different, given up
+-0.5 and -0.50: different, equal
+0.0 and -0.0: different, different
+1e300 and 1e300: different, equal
+# Lean 4.37.0
+5 and 5.0: different, equal
+0.1 and 0.10: different, equal
+0.1 and 0.2: different, different
+-0.5 and -0.50: different, equal
+0.0 and -0.0: different, different
+1e300 and 1e300: different, equal

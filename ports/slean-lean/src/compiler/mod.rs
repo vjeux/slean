@@ -7,6 +7,7 @@
 
 pub mod lcnf {
     pub mod alpha_eqv;
+    pub mod arena;
     pub mod aux_decl_cache;
     pub mod base_types;
     pub mod basic;
@@ -115,13 +116,26 @@ pub mod spec_info_startup;
 /// address, not by contents.)
 macro_rules! closed {
     ($ty:ty, $init:expr) => {{
-        static CELL: std::sync::OnceLock<lean_obj::Shared<$ty>> = std::sync::OnceLock::new();
+        static CELL: crate::sync::OnceLock<lean_obj::Shared<$ty>> = crate::sync::OnceLock::new();
         CELL.get_or_init(|| lean_obj::Shared::new($init))
             .get()
             .clone()
     }};
 }
 pub(crate) use closed;
+
+/// `unreachable!` in a monad whose `Inhabited` default is `pure default`, for a `Unit`: the report.
+pub(crate) fn unreachable_unit(decl: &str, module: &str, line: u32, col: u32) {
+    let unit = lean_obj::Obj::boxed(0);
+    let _ = panic_at(
+        unit,
+        decl,
+        module,
+        line,
+        col,
+        "unreachable code has been reached",
+    );
+}
 
 /// Lean's `panic!`/`unreachable!` in a pure function (`mkPanicMessageWithDecl`): prints
 /// `PANIC at {decl} {module}:{line}:{col}: {msg}` as Lean's runtime does, and returns `default`,

@@ -13,7 +13,7 @@ use std::path::PathBuf;
 
 pub const USAGE: &str =
     "  perf [--corpus C] [--filter S] [--runs N] [--slean BIN] [--no-write] [...]
-      Measure instructions and wall time of slean against the reference Lean v4.36.0 on the
+      Measure instructions and wall time of slean against stock Lean on the
       oracle's items (default: lean-bench), and write perf/results/<date>-<commit>.json and
       the table perf/README.md. `cargo xtask perf --help` lists the options.
 ";
@@ -66,9 +66,8 @@ struct PerfArgs {
     /// Print the table without writing perf/.
     #[arg(long)]
     no_write: bool,
-    /// spec 004 FR49: measure the default path: the session server on (no FR48 variable), each run
-    /// watched whole (wall time, the tree's CPU time and peak `Pss_Anon`, the session server it
-    /// starts included) instead of counted with `perf stat`.
+    /// spec 004 FR49: each run watched whole (wall time, the tree's CPU time and peak `Pss_Anon`)
+    /// instead of counted with `perf stat`.
     /// Writes nothing under perf/ (its numbers are no instruction counts).
     #[arg(long)]
     default_path: bool,
@@ -90,14 +89,6 @@ fn git(args: &[&str]) -> String {
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_default()
 }
-
-/// spec 004 FR48: the environment every measured `lean` gets unless the caller sets it: a `lean`
-/// that runs by itself, not the session server's client (post-merge cycle 317, Dec 18: core/simp
-/// read 8 M instructions instead of 47 G, core/structural 8 M instead of 70 G).
-pub const MEASURED_ENV: &[(&str, &str)] = &[NO_SESSION_SERVER];
-
-/// spec 004 FR48: spec 044 FR23's variable for a `lean` that runs by itself.
-pub const NO_SESSION_SERVER: (&str, &str) = ("SLEAN_INTERNAL_NO_SESSION_SERVER", "1");
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let argv = std::iter::once("cargo xtask perf".to_string()).chain(args);
@@ -137,7 +128,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         let bin = match a.slean {
             Some(p) => p,
-            None => build_slean()?,
+            None => build_slean(&[])?,
         };
         // `--slean-env KEY=VALUE`: measured with that environment (e.g. SLEAN_JIT=0).
         let env = a
@@ -149,14 +140,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     .ok_or_else(|| format!("--slean-env {kv}: expected KEY=VALUE"))
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let mut env = env;
-        // spec 004 FR48: a measured `lean` runs by itself: one the session server serves (spec 044
-        // FR23, the default) retires its client's few million instructions whatever the work.
-        for (k, v) in MEASURED_ENV.iter().filter(|_| !a.default_path) {
-            if !env.iter().any(|(e, _)| e == k) {
-                env.push((k.to_string(), v.to_string()));
-            }
-        }
         Some(Slean::with_env(&bin, env)?)
     };
     let jobs = a.jobs.unwrap_or_else(|| {
@@ -195,6 +178,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             busy_ok: true,
             selection: None,
             shard: None,
+            seed: None,
         };
         for i in c.prepare(&ctx, &opts)?.items {
             let mode = i.mode();
@@ -288,17 +272,10 @@ pub fn page(new: Option<&PerfReport>) -> Result<String, String> {
 mod tests {
     use super::*;
 
-    /// spec 004 FR48: every measured `lean` runs by itself (the session server's client retires a
-    /// few million instructions whatever the item's work), unless the caller sets the variable.
+    /// spec 004 FR44: no home path anywhere under perf/, whose results the gates write and commit (a
+    /// machine's name is refused with every other, spec 004 FR72).
     #[test]
-    fn measured_runs_run_lean_by_itself() {
-        assert!(MEASURED_ENV.contains(&("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")));
-    }
-
-    /// spec 004 FR44: no hostname or home path anywhere under perf/, whose results the gates
-    /// write and commit.
-    #[test]
-    fn perf_results_have_no_hostnames_or_home_paths() {
+    fn perf_results_have_no_home_paths() {
         let perf = repo_root().join("perf");
         let mut files = vec![];
         crate::util::walk(&perf, &mut files);
@@ -308,11 +285,6 @@ mod tests {
             let Ok(text) = std::fs::read_to_string(f) else {
                 continue;
             };
-            for needle in crate::lander::INTERNAL_NEEDLES {
-                if text.contains(needle) {
-                    bad.push(format!("{}: contains {needle:?}", f.display()));
-                }
-            }
             // A home path in its short form (`~/work/…`); the tools' own dot directories
             // (`~/.cache/slean-oracle/…`, named in reports) are no one's.
             if text

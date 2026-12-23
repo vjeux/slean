@@ -83,7 +83,7 @@ fn jarr(v: Vec<Json>) -> Json {
     json(Obj::new_ctor(4, [LArray::from_vec(v).into_obj()], 0).finish())
 }
 
-fn pretty(j: &Json) -> String {
+pub(crate) fn pretty(j: &Json) -> String {
     slean_lean::data::data::json::pretty(j.clone(), &Nat::from_u64(80))
         .as_str()
         .to_string()
@@ -171,6 +171,14 @@ fn decode_log(j: &Obj) -> Decoded<Obj> {
 pub fn platform_trace() -> Obj {
     let t = PLATFORM_TARGET.get().clone();
     trace::of_hash(trace::of_string(&t), t)
+}
+
+/// spec 017 FR64: the build of slean that makes a native file, in the trace of every one it makes (an
+/// object, a static or shared library, a program). One that stock Lake made, or another build of
+/// slean, is made again; and stock Lake, whose traces have no such part, makes slean's again.
+pub(crate) fn maker_trace() -> Obj {
+    let id = LString::new(&format!("slean: {}", slean_ir::jit::aot::build_id()));
+    trace::of_hash(slean_rt::string::hash(&id), id)
 }
 
 /// `Lake.addPlatformTrace`.
@@ -522,6 +530,8 @@ fn parse_metadata_fast(text: &str) -> Option<Obj> {
         let k = r.string()?;
         r.eat(b':')?;
         match k.as_ref() {
+            // (who wrote it, [`slean_base::made`]: stock Lake passes over it)
+            "slean" => drop(r.string()?),
             "synthetic" if synthetic.is_none() => synthetic = Some(r.boolean()?),
             "schemaVersion" if schema.is_none() => schema = Some(r.string()?),
             "outputs" if outputs.is_none() => outputs = Some(r.value()?),
@@ -566,15 +576,36 @@ pub fn parse(contents: LString) -> Except<LString, Obj> {
 /// warning) when it does not decode.
 #[lean_obj::lean_export("Lake.readTraceFile", world, boxed)]
 pub fn read_trace_file(p: FilePath, log: Obj) -> Obj {
+    read_trace(p, log, false).0
+}
+
+/// [`read_trace_file`], and who wrote the module when it is a module's trace (`module`): one that a slean with
+/// another number wrote has none (spec 017 FR73).
+pub(crate) fn read_trace(p: FilePath, log: Obj, module: bool) -> (Obj, slean_base::made::By) {
+    use slean_base::made::{By, by, numbered};
     let mut log = Log::of(log);
+    if slean_pack::lake_traces::another_s(std::path::Path::new(p.to_string().as_str())) {
+        return (log.finish(Ok(Obj::boxed(0))), By::Another);
+    }
     // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) reads them there.
     let kept = slean_pack::lake_traces::get(std::path::Path::new(p.to_string().as_str()))
         .map(|r| String::from_utf8_lossy(&r.data).into_owned());
+    let held = kept.is_some();
     let read = match kept {
         Some(text) => Ok(LString::new(&text)),
         None => crate::util::io::read_file(&p),
     };
+    let made = match &read {
+        // (a pack that is read has this slean's number)
+        _ if held => By::Us,
+        Ok(text) if module && crate::build::native_slean::own_lean() => by(text.as_str()),
+        // (another target may run a slean's `lean` too, and its trace has no number; nor has one of another
+        // `lean`'s module)
+        Ok(text) => numbered(text.as_str()),
+        Err(_) => By::Stock,
+    };
     let r = match read {
+        Ok(_) if made == By::Another => Ok(Obj::boxed(0)),
         Ok(contents) => match parse_metadata(contents) {
             Ok(data) => Ok(Obj::new_ctor(2, [data], 0).finish()),
             Err(e) => {
@@ -592,12 +623,18 @@ pub fn read_trace_file(p: FilePath, log: Obj) -> Obj {
             )))
         }
     };
-    log.finish(r)
+    (log.finish(r), made)
 }
 
 /// `Lake.BuildMetadata.writeFile path data`: the metadata's JSON, pretty-printed.
 #[lean_obj::lean_export("Lake.BuildMetadata.writeFile", io, boxed)]
 pub fn write_metadata(p: FilePath, data: Obj) -> Result<(), IoError> {
+    write_metadata_by(p, data, false)
+}
+
+/// [`write_metadata`]; for a module that slean's `lean` wrote as `.olean` files (`made`), with this slean's
+/// number (spec 017 FR73: a pack holds its own).
+fn write_metadata_by(p: FilePath, data: Obj, made: bool) -> Result<(), IoError> {
     let text = pretty(&metadata_to_json(data));
     // spec 031 FR117: a module whose own pack holds its records (spec 017 FR60) writes them there.
     if slean_pack::lake_traces::put(
@@ -607,13 +644,27 @@ pub fn write_metadata(p: FilePath, data: Obj) -> Result<(), IoError> {
         return Ok(());
     }
     create_parent_dirs(p.clone())?;
+    let text = match made {
+        true => slean_base::made::signed(&text),
+        false => text,
+    };
     slean_init::system::init::system::io::write_file(&p, &LString::new(&text)).map(|_| ())
 }
 
 /// `Lake.writeFetchTrace path inputHash outputs`.
 #[lean_obj::lean_export("Lake.writeFetchTrace", io, boxed)]
 pub fn write_fetch_trace(p: FilePath, input_hash: u64, outputs: Json) -> Result<(), IoError> {
-    write_metadata(p, of_fetch(input_hash, outputs))
+    write_fetch_trace_by(p, input_hash, outputs, false)
+}
+
+/// [`write_fetch_trace`] for a module slean's `lean` wrote (`made`: [`write_metadata_by`]).
+pub(crate) fn write_fetch_trace_by(
+    p: FilePath,
+    input_hash: u64,
+    outputs: Json,
+    made: bool,
+) -> Result<(), IoError> {
+    write_metadata_by(p, of_fetch(input_hash, outputs), made)
 }
 
 // ----- `OutputStatus`.
@@ -706,12 +757,28 @@ pub fn cache_file_hash(file: FilePath, text: bool) -> Result<(), IoError> {
     write_file_hash(file, hash)
 }
 
-/// `Lake.clearFileHash file`.
+/// `Lake.cacheFileHash file text`, and nothing for a missing file (v4.36.0's
+/// `Lake.cacheFileHashIfExists`).
+fn cache_file_hash_if_exists(file: FilePath, text: bool) -> Result<(), IoError> {
+    match trace::compute_file_hash(&file, text) {
+        Ok(hash) => write_file_hash(file, hash),
+        Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+/// `Lake.clearFileHash file`. A package's pack, read only, keeps its record of the file there was
+/// before (spec 017 FR60), which would be read again: a file there now has its own written over it.
 #[lean_obj::lean_export("Lake.clearFileHash", io, boxed)]
 pub fn clear_file_hash(file: FilePath) -> Result<(), IoError> {
     let hf = hash_file(&file);
     // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) clears them there.
-    if slean_pack::lake_traces::clear(std::path::Path::new(hf.to_string().as_str())) {
+    let record = hf.to_string();
+    let record = std::path::Path::new(record.as_str());
+    if slean_pack::lake_traces::clear(record) {
+        if slean_pack::lake_traces::get(record).is_some() {
+            return cache_file_hash_if_exists(file, false);
+        }
         return Ok(());
     }
     remove_file_if_exists(&hf)
@@ -782,6 +849,26 @@ fn set_read_only(file: &FilePath, exe: bool) -> Result<(), IoError> {
     chmod(file, (f << 6) | (f << 3) | f).map(|_| ())
 }
 
+/// spec 031 FR126: the file whose being there says that `file` is: of a program (`exe`), the library
+/// of slean's that it needs to start and does not find, if there is one; else `file` itself.
+fn needed_file(file: &FilePath, exe: bool) -> FilePath {
+    if !exe {
+        return file.clone();
+    }
+    match slean_ir::exe_link::lacks(std::path::Path::new(&path_string(file))) {
+        Some(library) => path(&library.to_string_lossy()),
+        None => file.clone(),
+    }
+}
+
+/// spec 031 FR126: puts the shims of the program `from`, which are beside it, beside its copy `to`.
+fn copy_shims(from: &FilePath, to: &FilePath) -> Result<(), IoError> {
+    let (from, to) = (path_string(from), path_string(to));
+    let dir = std::path::Path::new(&to).parent().unwrap_or("".as_ref());
+    slean_ir::exe_link::copy_shims(std::path::Path::new(&from), dir)
+        .map_err(|e| IoError::user_error(LString::new(&e)))
+}
+
 pub(crate) fn artifact(descr: Obj, p: FilePath, name: LString, mtime: Obj) -> Obj {
     Obj::new_ctor(0, [descr, p.into_obj(), name.into_obj(), mtime], 0).finish()
 }
@@ -818,7 +905,7 @@ pub(crate) fn save_artifact_in(
     if !held {
         set_read_only(file, !text && exe)?;
     }
-    if !slean_init::system::init::system::io::path_exists(&cache_file) {
+    if !crate::util::io::on_disk(&cache_file) {
         create_parent_dirs(cache_file.clone())?;
         // not a Lean exception: the file's text (`Ok`) or its bytes.
         match &contents {
@@ -834,6 +921,9 @@ pub(crate) fn save_artifact_in(
         }
     }
     set_read_only(&cache_file, !text && exe)?;
+    if exe {
+        copy_shims(file, &cache_file)?;
+    }
     write_file_hash(file.clone(), hash)?;
     let mtime = trace::get_file_m_time(&cache_file)?;
     let p = if use_local { file.clone() } else { cache_file };
@@ -847,7 +937,8 @@ pub(crate) fn save_artifact_in(
 
 /// `Lake.Cache.saveArtifact cache file ext text exe useLocalFile`: the file's content in the
 /// cache's artifact directory (text normalized to LF, binaries hard-linked when possible), both
-/// marked read-only, its hash written beside it.
+/// marked read-only, its hash written beside it. A program's shims are saved with it (spec 031
+/// FR126).
 #[lean_obj::lean_export("Lake.Cache.saveArtifact", io, boxed)]
 pub fn save_artifact(
     cache: Obj,
@@ -891,18 +982,23 @@ pub fn compute_artifact(
 }
 
 /// `Lake.restoreArtifact file art exe`: hard-link (else copy) the cached artifact to `file` when
-/// it is missing, then use the local file.
+/// it is missing, then use the local file. A program is restored with its shims, and in the place of
+/// one that lacks a library (spec 031 FR126).
 #[lean_obj::lean_export("Lake.restoreArtifact", world, boxed)]
 pub fn restore_artifact(file: FilePath, art: Obj, exe: bool, log: Obj) -> Obj {
     let mut log = Log::of(log);
     let r = (|| {
         let art_path = FilePath::cast_ref(field(&art, 1)).clone();
-        if !slean_init::system::init::system::io::path_exists(&file) {
+        if !crate::util::io::on_disk(&needed_file(&file, exe)) {
             log.push(
                 TRACE,
                 &format!("found artifact in cache: {}", path_string(&art_path)),
             );
             log.io(create_parent_dirs(file.clone()))?;
+            if exe {
+                log.io(copy_shims(&art_path, &file))?;
+                log.io(crate::util::io::remove_file_if_exists(&file))?;
+            }
             match lean_types::externs::init::system::io::hard_link(&art_path, &file) {
                 Err(e) => {
                     let msg = slean_init::system::init::system::io_error::to_string(e);
@@ -1160,6 +1256,7 @@ pub(crate) fn build_action_in(
     trace_file: &FilePath,
     build: &Obj,
     action: u8,
+    made: bool,
 ) -> Result<Obj, Failed> {
     m.update_action(action);
     let no_build_file = path(&crate::config::module::add_extension(
@@ -1176,7 +1273,7 @@ pub(crate) fn build_action_in(
         }
         return Err(m.log.error("target is out-of-date and needs to be rebuilt"));
     }
-    let start = lean_types::externs::init::system::io::mono_ms_now();
+    let start = slean_rt::io::mono_ms();
     let r = (|| {
         let ini = m.log.pos();
         let a = m.run(build)?;
@@ -1185,14 +1282,13 @@ pub(crate) fn build_action_in(
             Nat::from_u64(ini as u64).into_obj(),
         );
         let data = of_build_core(dep_trace, to_json(&a), log);
-        m.log.io(write_metadata(trace_file.clone(), data))?;
+        m.log
+            .io(write_metadata_by(trace_file.clone(), data, made))?;
         m.log
             .io(crate::util::io::remove_file_if_exists(&no_build_file))?;
         Ok(a)
     })();
-    let end = lean_types::externs::init::system::io::mono_ms_now();
-    let elapsed = end.sub(&start).to_u64().unwrap_or(0);
-    m.add_build_time(elapsed);
+    m.add_build_time(slean_rt::io::mono_ms().saturating_sub(start));
     r
 }
 
@@ -1217,7 +1313,15 @@ pub fn build_action(
     let mut m = JobM::of(&fetch, pkg, stack, store, ctx, state);
     let f = lean_obj::closure::Closure::cast_ref(&to_output_json).clone();
     let to_json = move |a: &Obj| Json::from_obj(f.apply1(a.clone()));
-    let r = build_action_in(&mut m, &to_json, dep_trace, &trace_file, &build, action);
+    let r = build_action_in(
+        &mut m,
+        &to_json,
+        dep_trace,
+        &trace_file,
+        &build,
+        action,
+        false,
+    );
     m.finish(r)
 }
 
@@ -1233,22 +1337,26 @@ pub(crate) fn build_unless_in(
     build: &Obj,
     action: u8,
     old: &lean_types::init::system::io::SystemTime,
+    made: bool,
 ) -> Result<bool, Failed> {
-    let saved = {
-        let r = read_trace_file(trace_file.clone(), m.log.take());
+    let (saved, by) = {
+        let (r, by) = read_trace(trace_file.clone(), m.log.take(), made);
         let c = r.ctor().expect("an EResult");
         m.log = Log::of(c.field(1).clone());
         if c.tag() != 0 {
             let pos = Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize;
             return Err(Failed(pos));
         }
-        c.field(0).clone()
+        (c.field(0).clone(), by)
     };
-    if is_up_to_date(replay_if_in(m, ce, gm, info, dep_trace, &saved, old)) {
+    // (what a slean with another number wrote is out of date: spec 017 FR73)
+    if by != slean_base::made::By::Another
+        && is_up_to_date(replay_if_in(m, ce, gm, info, dep_trace, &saved, old))
+    {
         return Ok(true);
     }
     let null = |_: &Obj| Json::from_obj(Obj::boxed(0));
-    build_action_in(m, &null, dep_trace, trace_file, build, action)?;
+    build_action_in(m, &null, dep_trace, trace_file, build, action, made)?;
     Ok(false)
 }
 
@@ -1283,6 +1391,7 @@ pub fn build_unless_up_to_date_q(
         &build,
         action,
         old,
+        false,
     )
     .map(|b| Obj::boxed(usize::from(b)));
     m.finish(r)
@@ -1318,6 +1427,7 @@ pub fn build_unless_up_to_date(
         &build,
         action,
         old,
+        false,
     )
     .map(|_| Obj::boxed(0));
     m.finish(r)
@@ -1396,6 +1506,7 @@ pub(crate) fn build_file_prime_in(
             &body,
             BUILD,
             &old,
+            false,
         )?;
         let hash = fetch_hash_in(m, &file, text)?;
         let mtime = m.log.io(trace::get_file_m_time(&file))?;
@@ -1412,8 +1523,28 @@ pub(crate) fn build_file_prime_in(
 // ----- Resolving artifacts in the Lake cache (downloading them from their cache service).
 
 /// `resolveArtifact descr service? scope? exe` within a running `JobM` port. An `Artifact` holds
-/// its `descr`, `path`, `name` (the path's string by default) and `mtime`.
+/// its `descr`, `path`, `name` (the path's string by default) and `mtime`. A program that lacks a
+/// library of slean's is not found (spec 031 FR126).
 pub(crate) fn resolve_artifact_in(
+    m: &mut JobM<'_>,
+    descr: Obj,
+    service_q: &LOption<Obj>,
+    scope_q: &LOption<Obj>,
+    exe: bool,
+) -> Result<Obj, Failed> {
+    let art = resolve_file_in(m, descr, service_q, scope_q, exe)?;
+    let needed = needed_file(FilePath::cast_ref(field(&art, 1)), exe);
+    if !crate::util::io::on_disk(&needed) {
+        return Err(m.log.error(&format!(
+            "artifact not found in cache:\n  {}",
+            path_string(&needed)
+        )));
+    }
+    Ok(art)
+}
+
+/// [`resolve_artifact_in`]'s file, found in the cache or downloaded.
+fn resolve_file_in(
     m: &mut JobM<'_>,
     descr: Obj,
     service_q: &LOption<Obj>,
@@ -1436,7 +1567,7 @@ pub(crate) fn resolve_artifact_in(
         )
         .finish()
     };
-    match trace::get_file_m_time(&p) {
+    match crate::config::cache::cached_m_time(&p) {
         Ok(mtime) => Ok(art(mtime.into_obj())),
         Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => {
             let ini = m.log.pos();
@@ -1588,17 +1719,11 @@ pub fn resolve_artifact_output(
 /// `pkg.isArtifactCacheWritable`/`isArtifactCacheReadable` (`dflt`): the package's
 /// `enableArtifactCache?`, else the workspace's, else `dflt`.
 fn artifact_cache_enabled(m: &JobM<'_>, pkg: &Obj, dflt: bool) -> bool {
-    artifact_cache_configured(m, pkg).unwrap_or(dflt)
-}
-
-/// The package's `enableArtifactCache?`, else the workspace's (its configuration's, else
-/// `LAKE_ARTIFACT_CACHE`); `None` when neither is set (spec 031 FR105).
-pub(crate) fn artifact_cache_configured(m: &JobM<'_>, pkg: &Obj) -> Option<bool> {
     use lean_types::containers::BoxedApi;
     let ws = m.ctx.ctor().expect("a BuildContext").field(1).clone();
     let p = crate::config::package::enable_artifact_cache_q(pkg);
     let w = crate::config::workspace::enable_artifact_cache_q(&ws);
-    p.get().or(w.get()).map(|b| b.get())
+    p.get().or(w.get()).map_or(dflt, |b| b.get())
 }
 
 /// `ResolveOutputs.resolveOutputs out` (the instance's function) run in the port, its failure
@@ -1795,6 +1920,47 @@ pub(crate) fn compute_artifact_in(
     Ok(artifact(descr, p.clone(), p.to_string().clone(), mtime))
 }
 
+/// The file `file` as an artifact, built by `build` unless its trace `trace_file` says it is up to
+/// date with `dep_trace` (under `--old`, unless it is newer than `old`). One that stands there is removed
+/// first, as `buildArtifactUnlessUpToDate` does: stock Lake may have restored it as a link to a file of
+/// its cache, which nobody but root may write, and root writes every project's. A file built has its hash
+/// taken anew, before that trace is written: the one recorded beside it is of the file it replaces,
+/// whoever built that one (stock Lake's object of the module, from its C: with its `.hash` still
+/// believed, the program of a project stock Lake had built was never linked again, Dec 21).
+pub(crate) fn build_file_artifact_in(
+    m: &mut JobM<'_>,
+    file: &FilePath,
+    ext: &str,
+    dep_trace: &Obj,
+    trace_file: &FilePath,
+    build: Obj,
+    old: &lean_types::init::system::io::SystemTime,
+) -> Result<Obj, Failed> {
+    let (ce, gm) = file_instances(false);
+    let (built, build) = (
+        lean_obj::Shared::new(file.clone()),
+        lean_obj::Shared::new(build),
+    );
+    let body = Closure::from_fn(7, move |args| {
+        let pkg = LOption::<Obj>::cast_ref(&args[1]);
+        let store = Store::cast_ref(&args[3]);
+        let mut m = JobM::of(&args[0], pkg, &args[2], store, &args[4], args[5].clone());
+        let r = (|| {
+            m.log.io(remove_file_if_exists(built.get()))?;
+            m.run(build.get())?;
+            m.log.io(cache_file_hash(built.get().clone(), false))?;
+            Ok(Obj::boxed(0))
+        })();
+        m.finish(r)
+    })
+    .into_obj();
+    let info = file.clone().into_obj();
+    build_unless_in(
+        m, &ce, &gm, &info, dep_trace, trace_file, &body, BUILD, old, false,
+    )?;
+    compute_artifact_in(m, file, &LString::new(ext), false)
+}
+
 /// A `LogIO` result (`EResult`) adopted into the port's log.
 pub(crate) fn adopt_log(m: &mut JobM<'_>, r: Obj) -> Result<Obj, Failed> {
     let c = r.ctor().expect("an EResult");
@@ -1829,19 +1995,20 @@ pub(crate) fn replay_cached_in(m: &mut JobM<'_>, input_hash: u64, saved: &Obj) -
     false
 }
 
-/// A file's `CheckExists` (`pathExists`) and `GetMTime` (`getFileMTime`) instances.
-fn file_instances() -> (Obj, Obj) {
-    let ce = Closure::from_fn(2, |args| {
-        let p = FilePath::cast_ref(&args[0]);
+/// A file's `CheckExists` (`pathExists`) and `GetMTime` (`getFileMTime`) instances, a program's
+/// (`exe`) those of the file [`needed_file`] gives.
+fn file_instances(exe: bool) -> (Obj, Obj) {
+    let ce = Closure::from_fn(2, move |args| {
+        let p = needed_file(FilePath::cast_ref(&args[0]), exe);
         Obj::boxed(usize::from(
-            slean_init::system::init::system::io::path_exists(p),
+            slean_init::system::init::system::io::path_exists(&p),
         ))
     })
     .into_obj();
-    let gm = Closure::from_fn(2, |args| {
-        let p = FilePath::cast_ref(&args[0]);
+    let gm = Closure::from_fn(2, move |args| {
+        let p = needed_file(FilePath::cast_ref(&args[0]), exe);
         lean_obj::closure::est_out(
-            trace::get_file_m_time(p)
+            trace::get_file_m_time(&p)
                 .map(|t| t.into_obj())
                 .map_err(|e| e.into_obj()),
         )
@@ -1908,7 +2075,7 @@ fn build_artifact_in(
         adopt_log(m, r)?
     };
     let old = SystemTime::cast_ref(trace::fields(&dep_trace).2).clone();
-    let (ce, gm) = file_instances();
+    let (ce, gm) = file_instances(exe);
     let file_obj = file.clone().into_obj();
     // `doBuild`: the build action that removes the file, builds it, clears its cached hash and
     // trace file, then computes its artifact.
@@ -1933,7 +2100,7 @@ fn build_artifact_in(
         .into_obj();
         let descr_json =
             |a: &Obj| crate::config::artifact::artifact_descr_to_json(field(a, 0).clone());
-        build_action_in(m, &descr_json, &dep_trace, &trace_file, &body, BUILD)
+        build_action_in(m, &descr_json, &dep_trace, &trace_file, &body, BUILD, false)
     };
     // `setMTime art traceFile`: the trace file's modification time, if it exists.
     let set_m_time = |m: &mut JobM<'_>, art: Obj| -> Result<Obj, Failed> {
@@ -2190,7 +2357,7 @@ pub(crate) fn add_pure_strings_trace(m: &mut JobM<'_>, args: &[String], caption:
 }
 
 /// `compileO oFile srcFile args compiler` lifted into the port (its log only).
-fn compile_o_in(
+pub(crate) fn compile_o_in(
     m: &mut JobM<'_>,
     o_file: &FilePath,
     src: &FilePath,
@@ -2337,6 +2504,7 @@ pub fn build_o(
     let extra = lean_obj::Shared::new(extra_dep_trace);
     let (weak, tr) = (strings(&weak_args), strings(&trace_args));
     let body = move |m: &mut JobM<'_>, src: Obj, pkg_q: &LOption<Obj>| -> Result<Obj, Failed> {
+        m.add_trace(maker_trace());
         m.add_trace(platform_trace());
         add_pure_strings_trace(m, &tr, "traceArgs");
         let t = m.run(extra.get())?;
@@ -2381,6 +2549,44 @@ pub fn build_lean_o(
     ctx: &Obj,
     trace: &Obj,
 ) -> Obj {
+    build_lean_o_with(
+        o_file,
+        src_job,
+        weak_args,
+        trace_args,
+        lean_include_dir_q,
+        &[],
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        trace,
+    )
+}
+
+/// spec 015 FR80: what a C compiler is told that compiles a module's C. It puts calls of the C library's functions
+/// into a file that names none of them (gcc makes one `sincos` of a `sin` and a `cos`), and any module of the program
+/// may export a function under such a name.
+pub(crate) const NO_BUILTIN: &str = "-fno-builtin";
+
+/// [`build_lean_o`] with the arguments `ours` of the C compiler, which are not part of the trace: they are
+/// this slean's, whose number is (spec 017 FR73).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_lean_o_with(
+    o_file: FilePath,
+    src_job: Obj,
+    weak_args: LArray<LString>,
+    trace_args: LArray<LString>,
+    lean_include_dir_q: LOption<FilePath>,
+    ours: &'static [&'static str],
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
     let o = lean_obj::Shared::new(o_file);
     let include = lean_obj::Shared::new(lean_include_dir_q.into_obj());
     let (weak, tr) = (strings(&weak_args), strings(&trace_args));
@@ -2388,6 +2594,7 @@ pub fn build_lean_o(
         let lt = m.lean_trace();
         m.add_trace(lt);
         add_pure_strings_trace(m, &tr, "traceArgs");
+        m.add_trace(maker_trace());
         m.add_trace(platform_trace());
         let src = lean_obj::Shared::new(FilePath::from_obj(src));
         let (o2, include2) = (o.clone(), include.clone());
@@ -2403,6 +2610,7 @@ pub fn build_lean_o(
             args.extend(strings(LArray::<LString>::cast_ref(l.field(18))));
             args.extend(weak.iter().cloned());
             args.extend(tr.iter().cloned());
+            args.extend(ours.iter().map(|a| a.to_string()));
             let cc = FilePath::cast_ref(l.field(14)).clone();
             compile_o_in(m, o2.get(), src.get(), &args, &cc)
         });
@@ -2440,6 +2648,7 @@ pub fn build_static_lib(
     let objs = crate::build::job_monad::collect_array(o_file_jobs, LString::new("objs"));
     let lib = lean_obj::Shared::new(lib_file);
     let body = move |m: &mut JobM<'_>, o_files: Obj, pkg_q: &LOption<Obj>| -> Result<Obj, Failed> {
+        m.add_trace(maker_trace());
         let lib2 = lib.clone();
         let o_files = lean_obj::Shared::new(o_files);
         let build = job_action(move |m| {
@@ -2547,6 +2756,7 @@ fn build_shared_lib_sync_in(
     link_deps: bool,
     ver: &LOption<LString>,
 ) -> Result<Obj, Failed> {
+    m.add_trace(maker_trace());
     m.add_trace(platform_trace());
     let ver = deployment_target_in(m, ver);
     let (lf, objs, libs, v) = (
@@ -2642,6 +2852,7 @@ fn build_lean_shared_lib_sync_in(
 ) -> Result<Obj, Failed> {
     let lt = m.lean_trace();
     m.add_trace(lt);
+    m.add_trace(maker_trace());
     m.add_trace(platform_trace());
     let (lf, objs, libs, v) = (
         lean_obj::Shared::new(lib_file.clone()),
@@ -2751,6 +2962,7 @@ pub(crate) fn build_lean_exe_sync_in(
 ) -> Result<Obj, Failed> {
     let lt = m.lean_trace();
     m.add_trace(lt);
+    m.add_trace(maker_trace());
     m.add_trace(platform_trace());
     let ver = deployment_target_in(m, ver);
     let (ef, objs, libs, v) = (
@@ -3107,7 +3319,7 @@ pub(crate) fn restore_all_artifacts(m: &JobM<'_>, pkg: &Obj) -> bool {
 
 /// A file's `CheckExists` and `GetMTime` instances, for ports in other files.
 pub(crate) fn file_instances_pub() -> (Obj, Obj) {
-    file_instances()
+    file_instances(false)
 }
 
 /// `ST.Prim.Ref.take`.

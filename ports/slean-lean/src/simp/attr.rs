@@ -469,14 +469,6 @@ pub mod exports {
     > {
         super::get_simp_theorems(m)
     }
-    #[lean_obj::lean_export("Lean.Meta.getSEvalTheorems", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
-    pub fn get_s_eval_theorems(
-        m: &mut crate::core::rt::core_m::CoreM<'_>,
-    ) -> crate::core::rt::core_m::CoreResult<
-        lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
-    > {
-        super::get_s_eval_theorems(m)
-    }
     #[lean_obj::lean_export("Lean.Meta.Simp.Context.mkDefault", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn context_mk_default(
         m: &mut MetaM<'_>,
@@ -486,7 +478,6 @@ pub mod exports {
     }
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.addDeclToUnfold", boxed, repr(x5 = u8))]
     pub fn add_decl_to_unfold(
         m: &mut MetaM<'_>,
         ext: lean_obj::Obj,

@@ -40,24 +40,26 @@ fn measure(p: &Path) -> (u64, SystemTime) {
     (bytes, used)
 }
 
-/// spec 007 FR9: the caches' shares of their total budget, in 45ths: library-search indexes 20,
-/// proof terms 12, Lake's snapshots of elaborations 8, CDN objects 2, plugin shims 2, module
-/// summaries 1 (of the default 11.25 GiB: 5, 3, 2, 0.5, 0.5 and 0.25 GiB; the module summaries are slean-olean's records of the module files a region import maps).
-/// Proof terms hold most of a Mathlib build's (3.5-4 GB, perf-meta); indexes two `import Mathlib`
-/// index sets with their slices (about 4 GB each: elaborator core); the snapshots (spec 043 FR8,
-/// `incr/`) about fifteen Mathlib modules'. The region cache's 51 100ths of 25 GiB and the unpacked
-/// compact databases' 4 49ths went with them (spec 017 DEC-9: modules are read from packs).
+/// spec 007 FR9: the caches' shares of their total budget, in 17ths: proof terms 12, CDN objects 2, plugin
+/// shims 2, module summaries 1 (of the default 4.25 GiB: 3, 0.5, 0.5 and 0.25 GiB; the module summaries are
+/// slean-olean's records of the module files a region import maps).
+/// Proof terms hold most of a Mathlib build's (3.5-4 GB, perf-meta). The region cache's 51 100ths of
+/// 25 GiB and the unpacked compact databases' 4 49ths went with them (spec 017 DEC-9: modules are
+/// read from packs), and so did the 8 45ths of Lake's snapshots of elaborations (spec 043 DEC-8) and the
+/// library-search indexes' 20 37ths (spec 017 DEC-9).
 pub const SHARES: &[(&str, u64)] = &[
-    ("exact-index", 20),
     ("proofs", 12),
-    ("incr", 8),
     ("cdn", 2),
     ("plugin-shims", 2),
     ("module-summaries", 1),
 ];
 
+/// spec 007 FR9: the budget of `load-lists/`, besides the shares: files of what `lean` loads in memory
+/// (spec 015 FR77), a few hundred bytes a module.
+pub const LOAD_LISTS_BUDGET: u64 = 64 << 20;
+
 /// The denominator of [`SHARES`].
-const PARTS: u64 = 45;
+const PARTS: u64 = 17;
 
 /// spec 007 FR9: the module summaries' budget (`module-summaries/`, slean-olean's logs of what an
 /// import reads of each module file): their share, unless `SLEAN_TUNE=module-summaries-max-bytes`.
@@ -65,11 +67,11 @@ pub fn module_summaries_budget() -> u64 {
     crate::tune("module-summaries-max-bytes").unwrap_or_else(|| budget("module-summaries"))
 }
 
-/// The caches' total budget: `SLEAN_TUNE=cache-max-gb` (a decimal number of GiB), else 11.25 GiB.
+/// The caches' total budget: `SLEAN_TUNE=cache-max-gb` (a decimal number of GiB), else 4.25 GiB.
 pub fn total_budget() -> u64 {
     crate::tune::<f64>("cache-max-gb")
         .filter(|g| g.is_finite() && *g >= 0.0)
-        .map_or(45 << 28, |g| (g * (1u64 << 30) as f64) as u64)
+        .map_or(17 << 28, |g| (g * (1u64 << 30) as f64) as u64)
 }
 
 /// spec 007 FR9: the default budget of the cache `name` (a directory of the cache root): its share of
@@ -165,9 +167,20 @@ pub fn evict_lru(dir: &Path, max_bytes: u64, keep: &[&Path]) -> (usize, u64) {
     (n, freed)
 }
 
+/// spec 017 FR76: removes `exact-index/` from the cache root, where slean up to 1.9.0 kept library search's
+/// trees: they held addresses, and nothing reads them any more. Whoever searches the library is who may have it.
+pub fn remove_search_trees() {
+    if let Some(root) = crate::cache_root() {
+        let _ = std::fs::remove_dir_all(root.join(SEARCH_TREES));
+    }
+}
+
+/// [`remove_search_trees`]'s directory.
+const SEARCH_TREES: &str = "exact-index";
+
 /// What `slean gc` removes outright (spec 007 FR9): entries of the cache root no version of slean
 /// reads any more (the relational database's `db/` and `hydrated/`, the region cache's `regions/`
-/// (spec 017 DEC-9), `lean --version` answers kept in
+/// (spec 017 DEC-9), Lake's snapshots of elaborations `incr/` (spec 043 DEC-8), `lean --version` answers kept in
 /// the root before `lean-version/` and in `lean-version/` before each workspace kept its own (spec
 /// 031 FR111), records of validated `.olean` files of another format than
 /// `validated`, the current one's file name), and the secrets of before spec 007 FR2 in the
@@ -183,7 +196,9 @@ pub fn stale_entries(root: &Path, config: Option<&Path>, validated: &str) -> Vec
                 .is_some_and(|s| s.starts_with('.'));
         if name == "db"
             || name == "hydrated"
+            || name == SEARCH_TREES
             || name == "images"
+            || name == "incr"
             || name == "regions"
             || name == "unpacked-db"
             || name == "lean-version"
@@ -237,19 +252,19 @@ mod tests {
         assert_eq!(names(over_budget(&all, 100, at(4), &[kept])), ["b", "c"]);
     }
 
-    /// spec 007 FR9: the shares split the total budget: 11.25 GiB gives indexes 5, proof terms 3,
-    /// Lake's snapshots of elaborations 2 (spec 043 FR8), CDN objects and shims 0.5 GiB each; an
-    /// unknown cache (the region cache's, the unpacked databases', the import images') gets none.
+    /// spec 007 FR9: the shares split the total budget: 4.25 GiB gives proof terms 3, CDN
+    /// objects and shims 0.5 GiB each; an unknown cache (the region cache's, the unpacked databases',
+    /// the import images', Lake's snapshots of elaborations) gets none.
     #[test]
     fn the_default_budgets_add_up_to_the_total() {
-        let total = 45u64 << 28;
+        let total = 17u64 << 28;
         let sum: u64 = SHARES.iter().map(|(n, _)| budget_of(n, total)).sum();
         assert_eq!(sum, total);
         assert_eq!(budget_of("regions", total), 0);
         assert_eq!(budget_of("images", total), 0);
-        assert_eq!(budget_of("incr", total), 2 << 30);
+        assert_eq!(budget_of("incr", total), 0);
         assert_eq!(budget_of("proofs", total), 3 << 30);
-        assert_eq!(budget_of("exact-index", total), 5 << 30);
+        assert_eq!(budget_of("exact-index", total), 0);
         assert_eq!(budget_of("unpacked-db", total), 0);
         assert_eq!(budget_of("cdn", total), 1 << 29);
         assert_eq!(budget_of("plugin-shims", total), 1 << 29);
@@ -271,6 +286,8 @@ mod tests {
             "db",
             "hydrated",
             "images",
+            "exact-index",
+            "incr",
             "regions",
             "unpacked-db",
             "lean-version",
@@ -304,8 +321,10 @@ mod tests {
             names,
             [
                 "cache/db",
+                "cache/exact-index",
                 "cache/hydrated",
                 "cache/images",
+                "cache/incr",
                 "cache/lean-version",
                 "cache/lean-version-1-2",
                 "cache/olean-validated-v1",

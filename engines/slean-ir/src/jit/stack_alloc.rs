@@ -3,12 +3,11 @@
 //! frame: its header says persistent (`m_rc` 0), so `inc`/`dec` skip it, no callee can take it as
 //! exclusive, and nothing frees it; its release releases the fields it owned instead.
 
-use std::collections::HashSet;
-use std::sync::Arc;
+use crate::code::FxSet;
 
 use super::escape::{Summary, arg_escapes};
 use crate::name::Name;
-use crate::types::{Alt, Arg, Decl, Expr, FnBody, Instr, Terminal, VarId};
+use crate::types::{Alt, Arg, Decl, Expr, FnBody, Instr, Signature, Terminal, VarId};
 
 /// The largest constructor kept on the stack, in object fields.
 const MAX_FIELDS: u32 = 8;
@@ -18,8 +17,8 @@ const MAX_FIELDS: u32 = 8;
 pub(super) fn plan(
     d: &Decl,
     s: &Summary,
-    callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
-) -> Option<(Decl, HashSet<VarId>)> {
+    callee: &dyn Fn(&Name) -> Option<Signature>,
+) -> Option<(Decl, FxSet<VarId>)> {
     let Decl::Fdecl {
         name,
         params,
@@ -30,7 +29,7 @@ pub(super) fn plan(
     else {
         return None;
     };
-    let mut found = HashSet::new();
+    let mut found = FxSet::default();
     let body = visit(body.clone(), s, callee, &mut found);
     if found.is_empty() {
         return None;
@@ -50,8 +49,8 @@ pub(super) fn plan(
 fn visit(
     b: FnBody,
     s: &Summary,
-    callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
-    found: &mut HashSet<VarId>,
+    callee: &dyn Fn(&Name) -> Option<Signature>,
+    found: &mut FxSet<VarId>,
 ) -> FnBody {
     let mut instrs: Vec<Instr> = Vec::with_capacity(b.instrs.len());
     let mut it = b.instrs.into_iter();
@@ -108,7 +107,7 @@ fn uses_ok(
     b: &FnBody,
     p: VarId,
     s: &Summary,
-    callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+    callee: &dyn Fn(&Name) -> Option<Signature>,
     passed: &mut bool,
 ) -> bool {
     let is_p = |a: &Arg| *a == Arg::Var(p);
@@ -198,6 +197,7 @@ fn release_fields(b: FnBody, p: VarId, fields: &[Arg]) -> FnBody {
 mod tests {
     use super::*;
     use crate::types::{CtorInfo, DeclInfo, IrType, Param};
+    use std::sync::Arc;
 
     /// spec 015 FR25: a pair passed only to a parameter that does not escape, then released, is a
     /// stack object whose release releases its fields; passed to an unknown function it stays on
@@ -266,7 +266,7 @@ mod tests {
             info: DeclInfo::default(),
         };
         let (d, stack) = plan(&main("M.reader"), &s, &|_: &Name| None).expect("planned");
-        assert_eq!(stack, HashSet::from([3]));
+        assert_eq!(stack, FxSet::from_iter([3]));
         let Decl::Fdecl { body, .. } = d else {
             unreachable!()
         };

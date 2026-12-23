@@ -27,11 +27,11 @@
 
 use crate::archive::FileId;
 use rustc_hash::FxHashMap;
+use slean_base::sync::{Mutex, OnceLock};
 use std::io::Write;
 #[cfg(unix)]
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
 
 fn private_mode(opts: &mut std::fs::OpenOptions) -> &mut std::fs::OpenOptions {
     #[cfg(unix)]
@@ -51,7 +51,7 @@ pub struct Policy {
 }
 
 impl Policy {
-    /// Data only: every `.olean`, `.ir`, REPL pickle and exact-index region.
+    /// Data only: every `.olean`, `.ir` and REPL pickle region.
     pub const DATA: Policy = Policy { allow_code: false };
     /// A region this user's slean sealed ([`snapshot_sealed`]), vouched for by its seal.
     pub const SEALED: Policy = Policy { allow_code: true };
@@ -87,8 +87,9 @@ const INDEX_MAX: usize = 1 << 19;
 /// Version 2: entries are found by the identity without its change time, and carry the digest of
 /// the file's bytes (see [`known_bytes`]). Version 3: entries are sealed with keyed BLAKE3
 /// instead of HMAC-SHA256.
-/// Version 4: the record is in [`SHARDS`] shards.
-pub const VERSION: u32 = 4;
+/// Version 4: the record is in [`SHARDS`] shards. Version 5: a file is recorded once its identity
+/// tells of its later changes ([`crate::archive::told`]); an older record may hold one that changed after.
+pub const VERSION: u32 = 5;
 /// The version a snapshot's seal is made under (unchanged by the record's). Version 2: keyed
 /// BLAKE3 instead of HMAC-SHA256.
 const SNAPSHOT_VERSION: u32 = 2;
@@ -141,7 +142,16 @@ pub fn footprint() -> usize {
 
 /// The digest an entry records of a region file's bytes.
 pub fn digest(bytes: &[u8]) -> [u8; 32] {
-    *blake3::hash(bytes).as_bytes()
+    digest_parts(&[bytes])
+}
+
+/// The [`digest`] of `parts`, one after the other.
+pub fn digest_parts(parts: &[&[u8]]) -> [u8; 32] {
+    let mut h = blake3::Hasher::new();
+    for part in parts {
+        h.update(part);
+    }
+    *h.finalize().as_bytes()
 }
 
 /// An identity's key in this process's maps of the record: a 128-bit hash of its words (an import
@@ -246,8 +256,15 @@ fn same(a: &[u8; 32], b: &[u8; 32]) -> bool {
     a.iter().zip(b).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
 }
 
+/// The record's file name in the cache directory: its format's version, and the number of what this slean
+/// writes (spec 017 FR73: what an older slean's checks let pass is checked again).
+pub fn record_name() -> String {
+    let number = &slean_base::made::hex()[..8];
+    format!("olean-validated-v{VERSION}-{number}")
+}
+
 fn record_path() -> Option<PathBuf> {
-    Some(slean_base::cache_root()?.join(format!("olean-validated-v{VERSION}")))
+    Some(slean_base::cache_root()?.join(record_name()))
 }
 
 struct Record {
@@ -374,7 +391,12 @@ pub fn known_bytes(id: &FileId, policy: Policy, bytes: &[u8]) -> Seen {
 /// file read through the page cache ([`digest_file`]), not of its mapping, whose every page it
 /// would make resident in this process (the toolchain's files, hard-linked by every tree built from
 /// it, had their change times moved at nearly every import on a shared machine: slean-ir, Dec 15).
-pub fn known_file(id: &FileId, policy: Policy, path: &str, bytes: &[u8]) -> Seen {
+/// (Of a file whose identity tells of its later changes, `lasting`: another's bytes may be the ones
+/// recorded now, a write into it having just begun, and others under the same identity after it.)
+pub fn known_file(id: &FileId, policy: Policy, path: &str, bytes: &[u8], lasting: bool) -> Seen {
+    if !lasting {
+        return lookup(id, policy, None);
+    }
     lookup(
         id,
         policy,
@@ -386,7 +408,6 @@ pub fn known_file(id: &FileId, policy: Policy, path: &str, bytes: &[u8]) -> Seen
 /// identity `id` before and after the read (the same bytes as its mapping: an identity covers its
 /// change time, which a write moves).
 pub fn digest_file(path: &str, id: &FileId) -> Option<[u8; 32]> {
-    use std::io::Read as _;
     let mut f = std::fs::File::open(path).ok()?;
     let same_file =
         |f: &std::fs::File| f.metadata().ok().map(|m| FileId::of_metadata(&m)) == Some(*id);
@@ -394,17 +415,13 @@ pub fn digest_file(path: &str, id: &FileId) -> Option<[u8; 32]> {
         return None;
     }
     let mut h = blake3::Hasher::new();
-    let mut buf = vec![0u8; 1 << 18];
+    let mut buf = vec![0u8; (id.size as usize).clamp(1, 1 << 18)];
     loop {
-        match f.read(&mut buf) {
-            Ok(0) => break,
-            Ok(n) => {
-                h.update(&buf[..n]);
-            }
-            Err(_) => return None,
-        }
+        match std::io::Read::read(&mut f, &mut buf).ok()? {
+            0 => return same_file(&f).then(|| *h.finalize().as_bytes()),
+            n => h.update(&buf[..n]),
+        };
     }
-    same_file(&f).then(|| *h.finalize().as_bytes())
 }
 
 fn lookup(id: &FileId, policy: Policy, digest_of: Option<&dyn Fn() -> [u8; 32]>) -> Seen {

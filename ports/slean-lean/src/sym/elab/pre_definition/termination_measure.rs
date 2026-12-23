@@ -3,6 +3,7 @@
 //! Apache 2.0): the parameter a structural termination measure picks (`structuralArg`), the
 //! measure elaborated from a `termination_by` clause (`elab`) and delaborated back to one (`delab`).
 
+use crate::core::rt::monad_env::throw_error_at;
 use crate::core::rt::names::name as name_of;
 use crate::sym::elab::pre_definition::structural::b_rec_on::lambda_telescope;
 use crate::sym::elab::pre_definition::util::Res;
@@ -18,9 +19,9 @@ const DECL: &str = "PANIC at Lean.Elab.TerminationMeasure.structuralArg Lean.Ela
 /// `measure.structuralArg`: the index of the parameter the measure's body is.
 pub fn structural_arg(m: &mut MetaM<'_>, measure: &TerminationMeasure) -> Res<Nat> {
     if !measure.structural() {
-        crate::sym::sym_m::lean_panic(&format!(
+        return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(&format!(
             "{DECL}:90:2: assertion violation: measure.structural\n  "
-        ));
+        )));
     }
     lambda_telescope(m, measure.r#fn().clone(), |_, ys, e| {
         match ys
@@ -66,15 +67,6 @@ const ELAB_DECL: &str =
 
 fn cat(a: MessageData, b: MessageData) -> MessageData {
     MessageData::compose(a, b)
-}
-
-/// `throwErrorAt ref msg` (`withRef ref (throwError msg)`) at `TermElabM`.
-fn throw_error_at<T>(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> Res<T> {
-    use crate::core::rt::CoreOps;
-    use crate::core::rt::trace::TraceM;
-    let r = slean_init::core_data::init::prelude::replace_ref(r, &m.trace_core().ref_());
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(r, msg))
 }
 
 /// `withReader (fun ctx => ...)` at the Meta layer of a `TermElabM` computation.

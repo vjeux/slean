@@ -69,13 +69,14 @@ struct Meta {
     /// reduction of a term with metavariables is kept), and how many values were read.
     generation: Option<u64>,
     values_read: std::cell::Cell<u32>,
-    /// The thread's heartbeats and the replays among them, the heartbeats the context's delta
-    /// step charges for a term, and applications it reduces to another term's `whnf` (a matcher's
-    /// application reduced through `whnfMatcher`), charging a heartbeat count of its own.
+    /// The thread's heartbeats, the heartbeats the context's delta step charges for a term, and
+    /// applications it reduces to another term's `whnf` (a matcher's application reduced through
+    /// `whnfMatcher`), charging a heartbeat count of its own.
     beats: std::cell::Cell<u64>,
-    replayed: std::cell::Cell<u64>,
     charge: HashMap<ExprId, u64>,
     reduce_by_whnf: HashMap<ExprId, (ExprId, u64)>,
+    /// `Meta.Cache.whnf` as the question finds it.
+    lean_whnf: HashMap<ExprId, ExprId>,
 }
 
 impl ReduceCtx for Meta {
@@ -141,11 +142,6 @@ impl ReduceCtx for Meta {
 
     fn replay_heartbeats(&self, n: u64) {
         self.beats.set(self.beats.get() + n);
-        self.replayed.set(self.replayed.get() + n);
-    }
-
-    fn replayed_heartbeats(&self) -> u64 {
-        self.replayed.get()
     }
 
     fn delta(chk: &mut Checker<'_, Self>, e: ExprId) -> slean_kernel::R<Delta> {
@@ -157,6 +153,10 @@ impl ReduceCtx for Meta {
             Some(Some(x)) => Delta::To(*x),
             Some(None) => Delta::Stop,
         })
+    }
+
+    fn lean_whnf_cached(chk: &mut Checker<'_, Self>, e: ExprId) -> Option<ExprId> {
+        chk.ctx.lean_whnf.get(&e).copied()
     }
 
     fn unfold(chk: &mut Checker<'_, Self>, c: ExprId) -> Option<ExprId> {
@@ -184,9 +184,9 @@ fn meta() -> Meta {
         generation: None,
         values_read: std::cell::Cell::new(0),
         beats: std::cell::Cell::new(0),
-        replayed: std::cell::Cell::new(0),
         charge: HashMap::new(),
         reduce_by_whnf: HashMap::new(),
+        lean_whnf: HashMap::new(),
     }
 }
 
@@ -311,10 +311,12 @@ fn whnf_of_a_term_with_metavariables_is_kept_for_one_state() {
 }
 
 /// spec 001 FR5: a hit of `whnf` of a term with free variables, which Meta does not cache,
-/// charges what a run of it counts: not the closed terms' `whnf` inside it, which Meta's cache
-/// answers, nor the replays of other hits inside it. Positive control: recording them, each level
-/// of a recursion through `reduceMatcher?` (whose alternatives are free variables) charged the
-/// last level's count again, and Physlib's `decide` proofs ran out of 200000 heartbeats.
+/// charges what Lean's run of it counts: not the closed terms' `whnf` inside it, which Meta's
+/// cache answers, but the hits inside it of other terms Meta does not cache, which Lean computes
+/// again. Positive control: recording the closed terms' too, each level of a recursion through
+/// `reduceMatcher?` (whose alternatives are free variables) charged the last level's count again,
+/// and Physlib's `decide` proofs ran out of 200000 heartbeats; leaving out the hits inside, a
+/// search Lean stops at 400 heartbeats ran on (tests/elab/isDefEqProjIssue.lean).
 #[test]
 fn a_whnf_hit_charges_what_a_run_counts() {
     with_env(|store, env| {
@@ -363,9 +365,48 @@ fn a_whnf_hit_charges_what_a_run_counts() {
         );
         assert_eq!(
             spent(&mut m, fy),
-            5,
-            "a hit: not the replay of `f x` inside it"
+            15,
+            "a hit: `f x` inside it, which Lean computes again"
         );
+    });
+}
+
+/// spec 027 FR43: Meta's `whnf` cache is asked before a closed term is reduced (`whnfImp`'s `cached?`), so a
+/// checker without the caches of the one that filed the answer reduces nothing again: on a new overlay a
+/// long evaluation was worked out a second time and only then looked up. A term with a free variable is not
+/// Meta's cache's.
+#[test]
+fn metas_whnf_cache_is_asked_before_a_closed_term_is_reduced() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (ty, t, f, _) = terms(&mut m.st);
+        let name = m.st.mk_name_from_dotted("x");
+        m.ctx.fvars.insert(
+            FOREIGN_FVAR | 1,
+            LocalDecl {
+                name,
+                ty,
+                value: None,
+                bi: BinderInfo::Default,
+            },
+        );
+        let x = m.st.mk_fvar(FVarId(FOREIGN_FVAR | 1));
+        let (ft, fx) = (m.st.mk_app(f, t), m.st.mk_app(f, x));
+        let fft = m.st.mk_app(f, ft);
+        // Each reduction charges. Meta's cache has `f t`, with an answer of its own to tell it by.
+        for e in [ft, fx, fft] {
+            m.ctx.charge.insert(e, 100);
+        }
+        m.ctx.lean_whnf.insert(ft, ty);
+        m.ctx.lean_whnf.insert(fx, ty);
+        assert_eq!(m.whnf(ft).unwrap(), ty);
+        assert_eq!(m.ctx.beats.get(), 0, "nothing was reduced");
+        assert_eq!(m.whnf(fx).unwrap(), x);
+        assert_eq!(m.ctx.beats.get(), 100, "`f x` has a free variable");
+        // `f (f t)`, which it lacks, is reduced: to `f t`, and that by itself, as `whnfCore` asks no cache.
+        assert_eq!(m.whnf(fft).unwrap(), t);
+        assert_eq!(m.ctx.beats.get(), 300);
     });
 }
 
@@ -516,9 +557,9 @@ fn beta_and_iota_follow_the_context() {
     });
 }
 
-/// spec 027 FR22: `unfold_head_definition` unfolds the definition at an application's head
-/// whatever the context's transparency (Meta's auxiliary recursors and matchers), its
-/// arguments applied (or given apart, `unfold_head_value`), and leaves anything else.
+/// spec 027 FR22: `unfold_head_value` gives the value of the definition at an application's head
+/// and the arguments apart, whatever the context's transparency (Meta's auxiliary recursors and
+/// matchers), and nothing for another head.
 #[test]
 fn a_head_definition_unfolds_whatever_the_transparency() {
     with_env(|store, env| {
@@ -531,13 +572,10 @@ fn a_head_definition_unfolds_whatever_the_transparency() {
         let xn = m.st.mk_name_from_dotted("x");
         let b = m.st.mk_bvar(0);
         let id = m.st.mk_lam(xn, ty, b, BinderInfo::Default);
-        let unfolded = m.st.mk_app(id, t);
-        assert_eq!(m.unfold_head_definition(ft), Some(unfolded));
-        assert_eq!(m.unfold_head_definition(t), None);
-        // the value and the arguments apart, for a caller that beta-reduces them
         let mut args = Vec::new();
-        assert_eq!(m.unfold_head_value(ft, &mut args), Some(id));
+        assert_eq!(m.unfold_head_value(ft, &mut args).unwrap(), Some(id));
         assert_eq!(args, [t]);
+        assert_eq!(m.unfold_head_value(t, &mut Vec::new()).unwrap(), None);
         assert_eq!(m.instantiate_body(b, t), t);
     });
 }

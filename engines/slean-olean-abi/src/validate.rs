@@ -1,8 +1,8 @@
 //! spec 017 FR22 (DEC-2): a region's bytes are validated before anything dereferences them, on
 //! every path (the region mapped at its base address included).
 //!
-//! A region file (`.olean`, its `.server`/`.private` parts, `.ir`, a REPL pickle, an exact-index
-//! cache) is a sequence of persistent Lean objects, children before parents (lean4
+//! A region file (`.olean`, its `.server`/`.private` parts, `.ir`, a REPL
+//! pickle) is a sequence of persistent Lean objects, children before parents (lean4
 //! `src/runtime/compact.cpp`, `object_compactor`), its first word the root. Each object is
 //! checked in turn: its header (reference count 0, a known tag, a size inside the region), its
 //! own invariants (an array's size within its capacity, a string's UTF-8, terminator and length,

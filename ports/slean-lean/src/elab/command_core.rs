@@ -19,14 +19,6 @@ use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
 
-/// `Option.get opts maxRecDepth`.
-fn max_rec_depth_of(opts: &lean_types::lean::data::options::Options) -> Nat {
-    use lean_types::lean::data::options::OptionApi as _;
-    let o = crate::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
-    let default = o.def_value().to_small().unwrap_or(usize::MAX);
-    Nat::from_u64(crate::core::rt::options::get_nat(opts, o.name(), default) as u64)
-}
-
 /// `{}` of `PersistentHashMap`.
 fn phm_empty<K: Value + slean_rt::containers::Key, V: Value>()
 -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<K, V> {
@@ -60,14 +52,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
     let ctx = m.ctx().clone();
     let heartbeats = lean_types::externs::init::system::io::get_num_heartbeats();
     let env = crate::env::environment::kernel_reset_diag_env(s.env().clone());
-    let scope: Scope = s.scopes().iter().next().cloned().unwrap_or_else(|| {
-        Scope::from_obj(
-            crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE
-                .get()
-                .clone()
-                .into_obj(),
-        )
-    });
+    let scope: Scope = crate::elab::command::head_scope(s.scopes());
     // `MonadQuotation.getMainModule`: the context's quotation context, else the main module.
     let quot = match ctx.quot_context_q().get() {
         Some(n) => n.clone(),
@@ -87,7 +72,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         ctx.file_name().clone(),
         ctx.file_map().clone(),
         opts.clone(),
-        max_rec_depth_of(&opts),
+        crate::core::rt::options::max_rec_depth(&opts),
         scope.curr_namespace().clone(),
         scope.open_decls().clone(),
         heartbeats,
@@ -277,7 +262,7 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
             .iter()
             .find(|msg| msg.severity() == lean_types::lean::message::MessageSeverity::Error)
         {
-            return crate::elab::throw::throw_error(core, err.data().clone());
+            return crate::elab::log::throw_error(core, err.data().clone());
         }
     }
     core.state().update(|s| {

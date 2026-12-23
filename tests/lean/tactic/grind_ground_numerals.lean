@@ -1,3 +1,4 @@
+import Lean.Elab.Tactic
 /-! E-matching ground numeral patterns against other numerals: `matchGroundPattern` runs `isDefEq`
 as Lean v4.36.0 does, also where both classes have distinct interpreted roots (upstream's
 lean4#16989 skips it after v4.36.0; the draws it would skip are in
@@ -20,10 +21,26 @@ example (f : Int → Int) (h : ∀ v, 3 ≤ v → f v = 7) (x : Int) (hx : 5 ≤
 example (g : Nat → Nat) (h : ∀ n, g (n + 2) = g n + 1) : g 6 = g 0 + 3 := by
   grind
 
+open Lean Elab Tactic in
+/-- `t` with `trace.Meta.isDefEq` on: of what it prints, the lines that compare two numerals. (The questions
+of `simp` are in the trace too, and are none of `grind`'s matching.) -/
+elab "numerals " t:tactic : tactic => do
+  let before ← getTraces
+  modifyTraces fun _ => {}
+  withOptions (·.setBool `trace.Meta.isDefEq true) do evalTactic t
+  let new ← getTraces
+  modifyTraces fun _ => before
+  let mut out := #[]
+  for t in new do
+    for line in (← t.msg.toString).splitOn "\n" do
+      let [l, r] := line.splitOn " =?= " | continue
+      let some l := (l.splitOn "️ ").getLast? | continue
+      if l.toInt?.isSome && r.toInt?.isSome then out := out.push line
+  logInfo ("\n".intercalate out.toList)
+
 -- A traced run shows `isDefEq` on distinct numerals as v4.36.0 does.
-set_option trace.Meta.isDefEq true in
 set_option linter.unusedVariables false in
 example (f : Int → Int → Int) (c x : Int) (hb : ∀ v : Int, 1 ≤ v → v < 3 → f c v = 0)
     (hr : x < 7) : True := by
-  fail_if_success have : False := by grind
+  numerals (fail_if_success have : False := by grind)
   trivial

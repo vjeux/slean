@@ -63,7 +63,6 @@ pub mod entries {
     use super::*;
 
     /// `Irrelevant.hasTrivialStructure?`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Irrelevant.hasTrivialStructure?", boxed)]
     pub fn has_trivial_structure_q(
         m: &mut CoreM<'_>,
         info_ext: &MapDeclarationExtension<lean_types::Option<TrivialStructureInfo>>,
@@ -312,7 +311,6 @@ pub mod compute_entries {
         )
     }
     /// `Irrelevant.setHasTrivialStructure?`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Irrelevant.setHasTrivialStructure?", boxed)]
     pub fn set_has_trivial_structure_q(
         m: &mut CoreM<'_>,
         info_ext: MapDeclarationExtension<lean_types::Option<TrivialStructureInfo>>,

@@ -522,26 +522,9 @@ pub fn to_pattern(m: &mut MetaM<'_>, e: &Expr) -> R<Pattern> {
 
 /// `isCongrEqnReservedNameSuffix s`: whether `s` is of the form `congr_eq_<idx>`.
 pub fn is_congr_eqn_reserved_name_suffix(s: &str) -> bool {
-    match s.strip_prefix("congr_eq_") {
-        // `String.Slice.isNat`: digits, `_` only between digits.
-        Some(rest) => {
-            let mut last_was_digit = false;
-            for c in rest.chars() {
-                if c == '_' {
-                    if !last_was_digit {
-                        return false;
-                    }
-                    last_was_digit = false;
-                } else if c.is_ascii_digit() {
-                    last_was_digit = true;
-                } else {
-                    return false;
-                }
-            }
-            last_was_digit
-        }
-        None => false,
-    }
+    s.strip_prefix("congr_eq_").is_some_and(|n| {
+        slean_init::core_data::init::data::string::slice::str_to_nat_q(n).is_some()
+    })
 }
 
 /// The compiled entries.

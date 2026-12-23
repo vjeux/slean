@@ -4,6 +4,7 @@
 //! (`slean_meta_arena::rewrite`, spec 027 FR21); the goal's own steps and Meta's errors are here.
 
 use crate::core::rt::message::{indent_d, indent_expr};
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
@@ -11,11 +12,11 @@ use crate::tactic::calls;
 use crate::tactic::meta::tactic::apply::{append_parent_tag, postprocess_app_mvars};
 use crate::tactic::meta::tactic::util::{check_not_assigned, throw_error, throw_tactic_ex};
 use crate::tactic::names;
-use lean_obj::{LeanStatic, Nat};
+use lean_obj::LeanStatic;
 use lean_types::List;
 use lean_types::init::meta::defs::{Config as RewriteConfig, ConfigApi as RewriteConfigApi};
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprView, MVarId};
+use lean_types::lean::expr::{BinderInfo, Expr, MVarId};
 use lean_types::lean::meta::tactic::rewrite::{RewriteResult, RewriteResultApi};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
@@ -56,13 +57,6 @@ fn rewrite_ctx(m: &MetaM<'_>, config: &RewriteConfig) -> lean_types::lean::meta:
         .with_keyed_config(crate::meta::basic_state::exports::config_to_config_with_key(cfg))
 }
 
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a metavariable"),
-    }
-}
-
 /// `mvarId.rewrite e heq symm config`: `e` rewritten by the equation (or `↔`) `heq`, right to
 /// left when `symm`; the goal itself is not assigned. The native engine answers it in one question
 /// (spec 027 FR21); a question it declines is `rewrite`'s failure, naming why.
@@ -78,7 +72,7 @@ pub fn rewrite(
     // there, so Rust callers reach its compiled original.
     m.with_mvar_context(mvar_id, |m| {
         check_not_assigned(m, mvar_id, NAME_REWRITE.get())?;
-        match crate::meta::whnf_shadow::rewrite(m, &heq, &e, symm, config)? {
+        match crate::meta::arena::rewrite(m, &heq, &e, symm, config)? {
             Ok(r) => finish_native(m, mvar_id, config, heq, r),
             Err(why) => throw_declined(m, mvar_id, why),
         }
@@ -92,7 +86,7 @@ fn throw_declined<T>(m: &mut MetaM<'_>, mvar_id: &MVarId, why: String) -> MetaRe
     throw_tactic_ex(m, NAME_REWRITE.get(), mvar_id, Some(&msg))
 }
 
-/// `MVarId.rewrite`'s end after a native rewrite ([`crate::meta::whnf_shadow::Rewritten`]) by
+/// `MVarId.rewrite`'s end after a native rewrite ([`crate::meta::arena::Rewritten`]) by
 /// the rule `heq` in the goal `mvar_id`'s context: Meta's error for a rewrite it fails, else the
 /// binder name hints resolved, the instance arguments resolved (`postprocessAppMVars`) and the
 /// new goals.
@@ -101,16 +95,16 @@ pub(crate) fn finish_native(
     mvar_id: &MVarId,
     config: &RewriteConfig,
     heq: Expr,
-    r: crate::meta::whnf_shadow::Rewritten,
+    r: crate::meta::arena::Rewritten,
 ) -> MetaResult<RewriteResult> {
-    use crate::meta::whnf_shadow::RewriteOutcome as O;
+    use crate::meta::arena::RewriteOutcome as O;
     let (e_new, eq_prf, hint) = match r.result {
         O::Done(e_new, eq_prf, hint) => (e_new, eq_prf, hint),
         O::NoInstance(lhs, e) => return throw_no_instance(m, mvar_id, config, &e, &lhs),
         O::NotEq(heq, ty) => return throw_not_eq(m, &heq, &ty),
         O::PatternMVar(lhs, ty) => return throw_pattern_mvar(m, &lhs, &ty),
-        O::MotiveNotTypeCorrect(motive) => {
-            return match motive_check_error(m, &motive)? {
+        O::MotiveNotTypeCorrect(motive, why) => {
+            return match motive_check_error(m, &motive, why)? {
                 Some(msg) => throw_tactic_ex(m, NAME_REWRITE.get(), mvar_id, Some(&msg)),
                 None => throw_declined(
                     m,
@@ -150,7 +144,7 @@ fn throw_not_eq<T>(m: &mut MetaM<'_>, heq: &Expr, heq_type: &Expr) -> MetaResult
     };
     let msg = m!(
         "Invalid rewrite argument: Expected an equality or iff proof or definition name, but",
-        crate::data::vocab::message_inline::inline_expr(heq.clone(), Nat::small(30)),
+        crate::data::vocab::message_inline::inline_expr(heq.clone()),
         "is ",
         value_descr,
         indent_expr(heq_type)
@@ -171,16 +165,18 @@ fn throw_pattern_mvar<T>(m: &mut MetaM<'_>, lhs: &Expr, heq_type: &Expr) -> Meta
 }
 
 /// `MVarId.rewrite`'s `try check motive catch ex => ..`: the message of its error when Meta's
-/// `check` rejects `motive`.
+/// `check` rejects `motive`, for the reason `why` where the engine has said it.
 fn motive_check_error(
     m: &mut MetaM<'_>,
     motive: &Expr,
+    why: Option<crate::meta::arena::InferFailed>,
 ) -> MetaResult<Option<lean_types::lean::message::MessageData>> {
     lean_obj::except::try_catch(
         m,
-        |m| {
-            crate::meta::check::exports::check(m, motive.clone(), TransparencyMode::All)
-                .map(|_| None)
+        |m| match why {
+            Some(f) => crate::meta::arena::throw_infer_failed(m, f),
+            None => crate::meta::check::exports::check(m, motive.clone(), TransparencyMode::All)
+                .map(|_| None),
         },
         |_, ex| {
             Ok(Some(m!(

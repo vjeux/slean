@@ -66,8 +66,10 @@ fn reduce_method(m: &mut SimpM<'_>, op_name: &str, e: &Expr) -> R<Step> {
         let Some(first) = simp_thms.first() else {
             continue;
         };
-        if let Some(r) = crate::simp::rewrite::try_theorem_q(m, e, first)? {
-            return Ok(Step::visit(r));
+        // `tryTheorem?`, the native engine's step.
+        let r = crate::simp::rewrite::exports::try_theorem_q(m, e.clone(), first.clone())?;
+        if let Some(r) = r.get() {
+            return Ok(Step::visit(r.clone()));
         }
     }
     Ok(Step::r#continue(lean_types::Option::none()))
@@ -98,10 +100,6 @@ pub fn reduce_ord(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.MethodSpecs.0.reduceMethod", monad = MetaSimpM, boxed)]
-    pub fn reduce_method(m: &mut SimpM<'_>, op_name: LString, e: Expr) -> R<Step> {
-        super::reduce_method(m, op_name.as_str(), &e)
-    }
     #[lean_obj::builtin_simproc(
         decl = "reduceBEq",
         lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/MethodSpecs.lean:40",

@@ -6,6 +6,8 @@
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::views::*;
+use crate::data::vocab::expr::binding_body_bang as binding_body;
+use crate::data::vocab::expr::fvar_id_bang as fvar_id;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -171,19 +173,10 @@ fn local_decl_user_name(d: &lean_types::lean::local_context::LocalDecl) -> Name 
     }
 }
 
-fn fvar_id(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => unreachable!("a free variable"),
-    }
-}
-
 /// `mkHCongrWithArity f numArgs`.
-pub fn mk_hcongr_with_arity(
-    m: &mut MetaM<'_>,
-    f: &Expr,
-    num_args: usize,
-) -> MetaResult<CongrTheorem> {
+pub fn mk_hcongr_with_arity(m: &mut MetaM<'_>, f: &Expr, arity: &Nat) -> MetaResult<CongrTheorem> {
+    // more than any type has is as many as it has, which the check below refuses
+    let num_args = arity.saturating_usize();
     let f_type = m.infer_type(f.clone())?;
     let ft2 = f_type.clone();
     m.forall_telescope_reducing_aux(f_type, Some(num_args), true, false, |m, xs, _| {
@@ -193,7 +186,7 @@ pub fn mk_hcongr_with_arity(
             if xs.len() != num_args {
                 let msg = m!(
                     "failed to generate `hcongr` theorem: expected ",
-                    crate::core::rt::message::of_text(&num_args.to_string()),
+                    arity,
                     " arguments, but got ",
                     crate::core::rt::message::of_text(&xs.len().to_string()),
                     " for",
@@ -308,10 +301,6 @@ fn with_new_eqs<T>(
     })
 }
 
-fn binding_body(e: &Expr) -> Expr {
-    crate::data::vocab::expr::binding_body_bang(e)
-}
-
 /// `mkHCongrWithArity.mkProof type`.
 fn mk_proof(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Expr> {
     if let Some(p) = crate::data::util::recognizers::eq_q(ty).get() {
@@ -375,35 +364,17 @@ fn mk_proof(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Expr> {
 pub fn mk_hcongr(m: &mut MetaM<'_>, f: &Expr) -> MetaResult<CongrTheorem> {
     let info =
         crate::meta::fun_info::exports::get_fun_info(m, f.clone(), lean_types::Option::none())?;
-    let arity = info.param_info().len();
-    mk_hcongr_with_arity(m, f, arity)
+    mk_hcongr_with_arity(m, f, &Nat::from_u64(info.param_info().len() as u64))
 }
 
-/// `String.isNat s` (v4.36): ASCII digits, with single underscores between digits as
-/// separators, ending in a digit.
-fn string_is_nat(s: &str) -> bool {
-    let mut last_was_digit = false;
-    for c in s.chars() {
-        if c == '_' {
-            if !last_was_digit {
-                return false;
-            }
-            last_was_digit = false;
-        } else if c.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return false;
-        }
-    }
-    last_was_digit
+/// The `n` of `hcongr_<n>` (`(s.drop 7).toNat?`), of any size, with `_` between its digits.
+pub fn hcongr_arity_q(s: &str) -> Option<Nat> {
+    slean_init::core_data::init::data::string::slice::str_to_nat_q(s.strip_prefix("hcongr_")?)
 }
 
 /// `isHCongrReservedNameSuffix s`: `s` is `hcongr_<n>`.
 pub fn is_hcongr_reserved_name_suffix(s: &str) -> bool {
-    match s.strip_prefix("hcongr_") {
-        Some(rest) => string_is_nat(rest),
-        None => false,
-    }
+    hcongr_arity_q(s).is_some()
 }
 
 crate::static_name! {
@@ -926,7 +897,6 @@ pub fn mk_congr_simp_for_const_q(
 pub mod exports {
 
     /// `mkCongrSimpCore? f info kinds subsingletonInstImplicitRhs`.
-    #[lean_obj::lean_export("Lean.Meta.mkCongrSimpCore?", boxed)]
     pub fn mk_congr_simp_core_q(
         m: &mut MetaM<'_>,
         f: Expr,
@@ -991,7 +961,6 @@ pub mod exports {
     pub fn get_congr_simp_kinds(m: &mut MetaM<'_>, f: Expr, info: &FunInfo) -> MetaResult<Kinds> {
         Ok(kinds(super::get_congr_simp_kinds(m, &f, info)?))
     }
-    #[lean_obj::lean_export("Lean.Meta.getCongrSimpKindsForArgZero", boxed)]
     pub fn get_congr_simp_kinds_for_arg_zero(
         m: &mut MetaM<'_>,
         info: &FunInfo,
@@ -1001,7 +970,7 @@ pub mod exports {
     }
     #[lean_obj::lean_export("Lean.Meta.mkHCongrWithArity", boxed)]
     pub fn mk_hcongr_with_arity(m: &mut MetaM<'_>, f: Expr, n: Nat) -> MetaResult<CongrTheorem> {
-        super::mk_hcongr_with_arity(m, &f, n.to_u64().unwrap_or(u64::MAX) as usize)
+        super::mk_hcongr_with_arity(m, &f, &n)
     }
     #[lean_obj::lean_export("Lean.Meta.mkHCongr", boxed)]
     pub fn mk_hcongr(m: &mut MetaM<'_>, f: Expr) -> MetaResult<CongrTheorem> {

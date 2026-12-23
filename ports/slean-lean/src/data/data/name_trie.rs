@@ -382,23 +382,7 @@ pub fn to_array(t: Obj) -> LArray<Obj> {
 // exported functions). -----
 
 lean_obj::import! {
-    pap fn name_part_beq_pap() -> lean_obj::closure::Closure = "l_Lean_instBEqNamePart_beq___boxed" / 2;
     pap fn name_part_to_string_pap() -> lean_obj::closure::Closure = "l_Lean_instToStringNamePart___lam__0" / 1;
-}
-
-/// `instBEqNamePart`: the one-field class's object is the native closure of the derived `beq`.
-pub fn inst_beq_name_part() -> lean_obj::Obj {
-    lean_obj::Value::into_obj(name_part_beq_pap())
-}
-
-/// `instInhabitedNamePart.default` (derived): `NamePart.str ""`.
-pub fn inst_inhabited_name_part_default() -> lean_obj::Obj {
-    lean_obj::Obj::new_ctor(0, [lean_obj::LString::new("").into_obj()], 0).finish()
-}
-
-/// `instInhabitedNamePart`: the one-field class's object is its default.
-pub fn inst_inhabited_name_part() -> lean_obj::Obj {
-    inst_inhabited_name_part_default()
 }
 
 /// `instToStringNamePart`'s `toString` (its `_lam_0`): a string part as is, a numeric one in

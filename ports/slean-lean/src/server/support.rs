@@ -2,7 +2,7 @@
 //! way `Lean.Option.get` does, and running `IO` action closures.
 
 use lean_obj::closure::{Closure, decode_est_out};
-use lean_obj::{LString, Nat, Obj, Value};
+use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::kv_map::DataValueView;
 use lean_types::lean::data::options::Options;
@@ -18,17 +18,6 @@ pub fn get_bool(opts: &Options, n: &Name, def: bool) -> bool {
             _ => def,
         },
         None => def,
-    }
-}
-
-/// `opts.get name defValue` at `Nat`.
-pub fn get_nat(opts: &Options, n: &Name, def: &Nat) -> Nat {
-    match crate::data::data::options::find_q(opts, n).get() {
-        Some(v) => match v.view() {
-            DataValueView::OfNat { v } => v.clone(),
-            _ => def.clone(),
-        },
-        None => def.clone(),
     }
 }
 

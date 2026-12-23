@@ -144,7 +144,13 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     }
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
-        unreachable!()
+        return crate::meta::imports::unreachable_meta(
+            m,
+            "Lean.mkCtorIdx",
+            "Lean.Meta.Constructions.CtorIdx",
+            47,
+            62,
+        );
     };
     let ind_cval = info.to_constant_val().clone();
     if crate::meta::infer_type::exports::is_prop_former_type(m, ind_cval.r#type().clone())? {

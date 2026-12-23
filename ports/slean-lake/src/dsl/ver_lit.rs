@@ -189,7 +189,10 @@ pub fn eval_decode_version(
     if c.tag() == 1 {
         Ok(Expr::cast_ref(c.field(0)).clone())
     } else {
-        slean_lean::elab::throw::throw_error(m, text_msg(LString::cast_ref(c.field(0)).clone()))
+        slean_lean::core::rt::monad_env::throw_error(
+            m,
+            text_msg(LString::cast_ref(c.field(0)).clone()),
+        )
     }
 }
 
@@ -208,7 +211,7 @@ pub fn elab_eval_version(
 ) -> TermR<Expr> {
     use lean_types::containers::OptionApi;
     if !super::quote::is_of_kind(&stx, &name("Lake.DSL.evalVer")) {
-        return slean_lean::elab::throw::throw_error(
+        return slean_lean::core::rt::monad_env::throw_error(
             m,
             super::decl_util::msg("ill-formed `eval_ver%` syntax"),
         );
@@ -221,7 +224,7 @@ pub fn elab_eval_version(
             lean_types::init::prelude::TSyntax::from_obj(v.into_obj()),
             t.clone(),
         ),
-        None => slean_lean::elab::throw::throw_error(
+        None => slean_lean::core::rt::monad_env::throw_error(
             m,
             super::decl_util::msg("expected type is not known"),
         ),

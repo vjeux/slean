@@ -126,7 +126,7 @@ fn with_top<R>(f: impl FnOnce(&mut Run) -> R) -> Option<R> {
 /// other (spec 001 DEC-8: an equivalent file; lean-bench's memcpy_extracted_2 takes 4.33 G
 /// instructions instead of 10.30 G). Read once.
 pub fn fresh_big_literals() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static ON: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
     *ON.get_or_init(|| slean_base::tune::<u8>("omega-fresh-big-literals") == Some(1))
 }
 

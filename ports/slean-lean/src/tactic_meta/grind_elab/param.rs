@@ -11,7 +11,7 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::core::rt::core_m::CoreOps;
-use crate::core::rt::trace::TraceM;
+use crate::core::rt::monad_env::{throw_error, throw_error_at};
 use crate::m;
 use crate::name;
 use crate::tactic_meta::grind_elab::runtime::Res;
@@ -20,7 +20,7 @@ use lean_types::containers::ListView;
 use lean_types::init::prelude::{ExceptView, Name, Syntax, TSyntax};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::environment::{AsyncConstantInfoApi, ConstantKind};
-use lean_types::lean::exception::{Exception, ExceptionApi};
+use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::ExprView;
 use lean_types::lean::meta::tactic::grind::attr::AttrKind;
 use lean_types::lean::meta::tactic::grind::extension::{
@@ -40,29 +40,15 @@ name! {
 
 /// `Array.modify 0 f` on the extension states.
 fn modify_ext0(params: Params, f: impl FnOnce(ExtensionState) -> ExtensionState) -> Params {
-    let exts = params.extensions().clone();
-    if exts.len() == 0 {
-        return params;
-    }
-    let mut exts = exts;
-    {
-        let mut a = exts.make_mut();
-        let e = a.take(0);
-        a.set(0, f(e));
-    }
-    params.with_extensions(exts)
-}
-
-/// `throwError msg` at `CoreM` (the partial message context).
-fn throw_error_core<T>(c: &mut CoreM<'_>, msg: lean_types::lean::message::MessageData) -> Res<T> {
-    let r = c.ref_();
-    let msg = TraceM::add_message_context(c, msg)?;
-    Err(Exception::error(r, msg))
-}
-
-/// `throwError msg` at `MetaM`.
-fn throw_error_meta<T>(m: &mut MetaM<'_>, msg: lean_types::lean::message::MessageData) -> Res<T> {
-    crate::tactic::meta::tactic::util::throw_error(m, msg)
+    // The states taken out of `params` (and the first out of them), so `f` updates it in place.
+    params.update_extensions(|mut exts| {
+        if exts.len() > 0 {
+            let mut a = exts.make_mut();
+            let e = a.take(0);
+            a.set(0, f(e));
+        }
+        exts
+    })
 }
 
 /// `Params.insertCasesTypes params declName eager`.
@@ -280,7 +266,7 @@ pub fn parse_modifier(c: &mut CoreM<'_>, s: LString) -> Res<AttrKind> {
             let stx = Syntax::from_obj(a0.clone().into_obj());
             crate::grind::attr::entry_get_attr_kind_core(c, stx)
         }
-        _ => throw_error_core(
+        _ => throw_error(
             c,
             m!(
                 "unexpected modifier ",
@@ -292,16 +278,12 @@ pub fn parse_modifier(c: &mut CoreM<'_>, s: LString) -> Res<AttrKind> {
 
 /// `ensureNoMinIndexable minIndexable`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalInstantiate.ensureNoMinIndexable",
-    boxed
-)]
-#[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.ensureNoMinIndexable",
     boxed
 )]
 pub fn ensure_no_min_indexable(m: &mut MetaM<'_>, min_indexable: bool) -> Res<()> {
     if min_indexable {
-        return throw_error_meta(m, m!("redundant modifier `!` in `grind` parameter"));
+        return throw_error(m, m!("redundant modifier `!` in `grind` parameter"));
     }
     Ok(())
 }
@@ -424,7 +406,7 @@ pub fn add_e_match_theorem(
             ) as u8)
                 == 0
             {
-                return throw_error_meta(
+                return throw_error(
                     m,
                     m!(
                         "`",
@@ -436,7 +418,7 @@ pub fn add_e_match_theorem(
             let is_eq_lhs = matches!(kind.view(), EMatchTheoremKindView::EqLhs { .. });
             let is_default = matches!(kind.view(), EMatchTheoremKindView::Default { .. });
             if !is_eq_lhs && !is_default {
-                return throw_error_meta(
+                return throw_error(
                     m,
                     m!(
                         "invalid `grind` parameter, `",
@@ -451,7 +433,7 @@ pub fn add_e_match_theorem(
                     .get()
                     .cloned()
             else {
-                return throw_error_meta(
+                return throw_error(
                     m,
                     m!(
                         "failed to generate equation theorems for `",
@@ -473,7 +455,7 @@ pub fn add_e_match_theorem(
             };
             Ok(params.with_extra(extra.into_obj()))
         }
-        _ => throw_error_meta(
+        _ => throw_error(
             m,
             m!(
                 "invalid `grind` parameter, `",
@@ -508,7 +490,7 @@ pub fn process_anchor(c: &mut CoreM<'_>, params: Params, val: &TSyntax) -> Res<P
 pub fn check_no_revert(c: &mut CoreM<'_>, params: &Params) -> Res<()> {
     use lean_types::init::grind::config::ConfigApi;
     if params.config().revert() {
-        return throw_error_core(
+        return throw_error(
             c,
             m!(
                 "invalid `grind` parameter, only global declarations are allowed when `+revert` is used"
@@ -613,15 +595,6 @@ fn with_ref_term<R>(
     m.with_inner(|meta| meta.map_inner(|core| core.rebind(&ctx)), x)
 }
 
-/// `throwErrorAt ref msg` at `TermElabM`.
-fn throw_error_at_term<T>(
-    m: &mut lean_types::monad::TermM<'_>,
-    r: &Syntax,
-    msg: lean_types::lean::message::MessageData,
-) -> Res<T> {
-    crate::tactic::calls::throw_error_at(m.inner_mut(), r, msg)
-}
-
 /// `params.extraInj.push thm`.
 fn push_extra_inj(params: Params, thm: Obj) -> Params {
     let inj = PersistentArray::<Obj>::from_obj(params.extra_inj().clone()).push(thm);
@@ -670,7 +643,7 @@ pub fn process_param(
                 .get()
                 .is_some()
             {
-                return throw_error_at_term(
+                return throw_error_at(
                     m,
                     &id_stx,
                     m!(
@@ -687,7 +660,7 @@ pub fn process_param(
             {
                 if let Some(md) = mod_q.get() {
                     let md = Syntax::from_obj(md.clone().into_obj());
-                    return throw_error_at_term(
+                    return throw_error_at(
                         m,
                         &md,
                         m!(
@@ -715,8 +688,7 @@ pub fn process_param(
                         &async_mode,
                     ))
                 ;
-                let exts = params.extensions().clone().push(st);
-                return Ok(params.with_extensions(exts));
+                return Ok(params.update_extensions(|exts| exts.push(st)));
             }
             // `!id.getId.getPrefix.isAnonymous`
             let has_prefix = match n.view() {
@@ -766,7 +738,7 @@ pub fn process_param(
             .cloned()
             .collect();
             if thms.is_empty() {
-                return throw_error_at_term(
+                return throw_error_at(
                     m,
                     &p_stx,
                     m!(
@@ -797,10 +769,7 @@ pub fn process_param(
         }
         AttrKindView::Cases { eager } => {
             if incremental {
-                return throw_error_meta(
-                    m.inner_mut(),
-                    m!("`cases` parameter are not supported here"),
-                );
+                return throw_error(m, m!("`cases` parameter are not supported here"));
             }
             ensure_no_min_indexable(m.inner_mut(), min_indexable)?;
             with_ref_term(m, &p_stx, |m| {
@@ -823,10 +792,7 @@ pub fn process_param(
             {
                 Some(info) => {
                     if incremental {
-                        return throw_error_meta(
-                            m.inner_mut(),
-                            m!("`cases` parameter are not supported here"),
-                        );
+                        return throw_error(m, m!("`cases` parameter are not supported here"));
                     }
                     use lean_types::lean::declaration::InductiveValApi;
                     for ctor in info.ctors().iter() {
@@ -847,8 +813,8 @@ pub fn process_param(
                     }
                 }
                 None => {
-                    return throw_error_meta(
-                        m.inner_mut(),
+                    return throw_error(
+                        m,
                         m!(
                             "invalid use of `intro` modifier, `",
                             of_const_name(&decl_name),
@@ -863,10 +829,7 @@ pub fn process_param(
             params = push_extra_inj(params, thm.into_obj());
         }
         AttrKindView::Ext => {
-            return throw_error_meta(
-                m.inner_mut(),
-                m!("`[grind ext]` cannot be set using parameters"),
-            );
+            return throw_error(m, m!("`[grind ext]` cannot be set using parameters"));
         }
         AttrKindView::Infer => {
             if let Some(n) = crate::grind::cases::is_cases_attr_candidate_q(
@@ -929,30 +892,30 @@ pub fn process_param(
             params = params_insert_fun_cc(params, decl_name);
         }
         AttrKindView::Norm { .. } => {
-            return throw_error_meta(
-                m.inner_mut(),
+            return throw_error(
+                m,
                 m!(
                     "normalization theorems should be registered using the `@[grind norm]` attribute"
                 ),
             );
         }
         AttrKindView::Homo { .. } => {
-            return throw_error_meta(
-                m.inner_mut(),
+            return throw_error(
+                m,
                 m!("homomorphism rules should be registered using the `@[grind hom]` attribute"),
             );
         }
         AttrKindView::HomoPred => {
-            return throw_error_meta(
-                m.inner_mut(),
+            return throw_error(
+                m,
                 m!(
                     "homomorphism predicates should be registered using the `@[grind hom_pred]` attribute"
                 ),
             );
         }
         AttrKindView::Unfold => {
-            return throw_error_meta(
-                m.inner_mut(),
+            return throw_error(
+                m,
                 m!(
                     "declarations to be unfolded during normalization should be registered using the `@[grind unfold]` attribute"
                 ),
@@ -998,33 +961,30 @@ fn optional(stx: &Syntax) -> lean_types::Option<TSyntax> {
 }
 
 pub(crate) fn grind_param_view(p: &Syntax) -> GrindParamView {
-    use crate::tactic::syntax::{arg, num_args};
+    use crate::tactic::syntax::arg;
     use crate::tactic_meta::grind_elab::runtime::stx_is_of_kind;
-    if !stx_is_of_kind(p, K_GRIND_PARAM.get()) || num_args(p) != 1 {
+    if !stx_is_of_kind(p, K_GRIND_PARAM.get()) {
         return GrindParamView::Other;
     }
     let a = arg(p, 0);
-    if stx_is_of_kind(&a, K_GRIND_ERASE.get())
-        && num_args(&a) == 2
-        && crate::tactic::syntax::is_ident(&arg(&a, 1))
-    {
+    if stx_is_of_kind(&a, K_GRIND_ERASE.get()) && crate::tactic::syntax::is_ident(&arg(&a, 1)) {
         return GrindParamView::Erase(arg(&a, 1));
     }
-    if stx_is_of_kind(&a, K_GRIND_LEMMA.get()) && num_args(&a) == 2 {
+    if stx_is_of_kind(&a, K_GRIND_LEMMA.get()) {
         return GrindParamView::Lemma {
             min: false,
             mod_q: optional(&arg(&a, 0)),
             term: arg(&a, 1),
         };
     }
-    if stx_is_of_kind(&a, K_GRIND_LEMMA_MIN.get()) && num_args(&a) == 3 {
+    if stx_is_of_kind(&a, K_GRIND_LEMMA_MIN.get()) {
         return GrindParamView::Lemma {
             min: true,
             mod_q: optional(&arg(&a, 1)),
             term: arg(&a, 2),
         };
     }
-    if stx_is_of_kind(&a, K_ANCHOR.get()) && num_args(&a) == 2 {
+    if stx_is_of_kind(&a, K_ANCHOR.get()) {
         return GrindParamView::Anchor(arg(&a, 1));
     }
     GrindParamView::Other
@@ -1058,7 +1018,7 @@ fn elab_grind_param(
     match grind_param_view(p) {
         GrindParamView::Erase(id) => {
             if incremental {
-                return throw_error_at_term(
+                return throw_error_at(
                     m,
                     p,
                     m!(
@@ -1107,11 +1067,7 @@ fn elab_grind_param(
         }
         GrindParamView::Anchor(anchor) => {
             if !only {
-                return throw_error_at_term(
-                    m,
-                    &anchor,
-                    m!("invalid anchor, `only` modifier expected"),
-                );
+                return throw_error_at(m, &anchor, m!("invalid anchor, `only` modifier expected"));
             }
             process_anchor(
                 m.inner_mut().inner_mut(),
@@ -1119,8 +1075,8 @@ fn elab_grind_param(
                 &TSyntax::from_obj(anchor.into_obj()),
             )
         }
-        GrindParamView::Other => throw_error_meta(
-            m.inner_mut(),
+        GrindParamView::Other => throw_error(
+            m,
             m!(
                 "unexpected `grind` parameter",
                 crate::core::rt::message::indent_d(crate::core::rt::message::of_syntax(p))
@@ -1277,8 +1233,8 @@ pub fn process_term_param(
             }
             AttrKindView::Infer => EMatchTheoremKind::default(false),
             _ => {
-                return throw_error_meta(
-                    m.inner_mut(),
+                return throw_error(
+                    m,
                     m!(
                         "invalid `grind` parameter, only global declarations are allowed with this kind of modifier"
                     ),
@@ -1354,10 +1310,7 @@ pub fn process_term_param(
         };
         let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), proof.clone())?;
         if !crate::meta::infer_type::exports::is_prop(m.inner_mut(), ty.clone())? {
-            return throw_error_meta(
-                m.inner_mut(),
-                m!("invalid `grind` parameter, proof term expected"),
-            );
+            return throw_error(m, m!("invalid `grind` parameter, proof term expected"));
         }
         let is_forall = matches!(ty.view(), ExprView::ForallE { .. });
         if is_forall {
@@ -1384,10 +1337,9 @@ pub fn process_term_param(
                 )?;
                 match r.get().cloned() {
                     Some(thm) => Ok(thm),
-                    None => throw_error_meta(
-                        m.inner_mut(),
-                        m!("invalid `grind` parameter, failed to infer patterns"),
-                    ),
+                    None => {
+                        throw_error(m, m!("invalid `grind` parameter, failed to infer patterns"))
+                    }
                 }
             };
             match kind.view() {
@@ -1410,8 +1362,8 @@ pub fn process_term_param(
             }
         } else {
             if mod_q.get().is_some() {
-                return throw_error_meta(
-                    m.inner_mut(),
+                return throw_error(
+                    m,
                     m!(
                         "invalid `grind` parameter, modifier is redundant since the parameter type is not a `forall`",
                         crate::core::rt::message::indent_expr(&ty)
@@ -1419,8 +1371,8 @@ pub fn process_term_param(
                 );
             }
             if level_params.len() != 0 {
-                return throw_error_meta(
-                    m.inner_mut(),
+                return throw_error(
+                    m,
                     m!(
                         "invalid `grind` parameter, parameter type is not a `forall` and is universe polymorphic",
                         crate::core::rt::message::indent_expr(&ty)

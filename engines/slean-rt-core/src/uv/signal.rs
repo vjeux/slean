@@ -15,7 +15,7 @@ use crate::frame::{AsObj, Borrowed, Owned};
 use crate::lean::*;
 use core::ffi::{c_int, c_void};
 use core::ptr::null_mut;
-use std::sync::OnceLock;
+use slean_base::sync::OnceLock;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum State {
@@ -29,11 +29,7 @@ struct SignalObj {
     uv: Signal,
     promise: *mut lean_object,
     signum: c_int,
-    /// `signum` in the encoding of `Signal.toInt32`, reported to waiters.
-    lean_signum: c_int,
     repeating: bool,
-    /// A repeating signal arrived while no promise was pending.
-    received: bool,
     state: State,
 }
 
@@ -101,17 +97,14 @@ unsafe fn promise_is_finished(s: *mut SignalObj) -> bool {
 /// # Safety
 /// Called by the loop, with its lock held, for a started signal whose `data` is its live Lean
 /// object.
-unsafe fn handle_signal_event(h: *mut Signal, _signum: c_int) {
+unsafe fn handle_signal_event(h: *mut Signal, signum: c_int) {
     unsafe {
         let obj = (*h).handle.data as *mut lean_object;
         let s = obj_of(obj);
-        // read before `lean_dec(obj)` below may free the signal
-        let signum = (*s).lean_signum;
+        // v4.35.0 resolves with the OS signal number passed to the libuv callback,
+        // drops repeating signals when no promise is pending, and stops one-shot signals.
         if (*s).repeating {
-            if promise_is_finished(s) {
-                // kept for the next `next`, so that a signal between two waits is not lost
-                (*s).received = true;
-            } else {
+            if !promise_is_finished(s) {
                 // resolving runs `(sync := true)` continuations inline, which may `cancel` or `stop`
                 // the signal and release the field's reference
                 let promise = (*s).promise;
@@ -122,22 +115,16 @@ unsafe fn handle_signal_event(h: *mut Signal, _signum: c_int) {
         } else {
             signal_ev::signal_stop(&mut *super::event_loop::loop_ptr(), h);
             (*s).state = State::Finished;
-            // without a pending promise the loop holds no reference
             let loop_ref = !(*s).promise.is_null();
-            if !loop_ref {
-                // kept for the next `next`, so that a signal after a `cancel` is not lost
-                (*s).promise = mk_mt_promise();
-            }
-            let promise = (*s).promise;
-            lean_inc(promise);
             if loop_ref {
+                let promise = (*s).promise;
+                lean_inc(promise);
                 lean_dec(obj);
+                if !promise_is_resolved(promise) {
+                    promise_resolve(lean_box(signum as u32 as usize), promise);
+                }
+                lean_dec(promise);
             }
-            // the signal may be freed by now
-            if !promise_is_resolved(promise) {
-                promise_resolve(lean_box(signum as u32 as usize), promise);
-            }
-            lean_dec(promise);
         }
     }
 }
@@ -217,9 +204,7 @@ impl<'a> SignalRef<'a> {
                 uv: Signal::new(),
                 promise: null_mut(),
                 signum: signum_of(lean_signum),
-                lean_signum,
                 repeating,
-                received: false,
                 state: State::Initial,
             }));
             let r = {
@@ -243,8 +228,7 @@ impl<'a> SignalRef<'a> {
         let (s, obj) = (self.s, self.obj.obj());
         // SAFETY: the live signal's fields, read and written under the loop's lock; the loop takes
         // a reference to the object when it starts holding the pending promise (module invariant),
-        // given back with the promise when listening fails; the promise returned is a new
-        // reference.
+        // which `stop` gives back; the promise returned is a new reference.
         unsafe {
             // stays null when `stop` dropped this signal's promise
             let mut promise = null_mut();
@@ -266,11 +250,6 @@ impl<'a> SignalRef<'a> {
                         (*s).signum,
                         !(*s).repeating,
                     );
-                    if result != 0 {
-                        // a failed start must not leave the signal advertising a promise
-                        (*s).state = State::Initial;
-                        (*s).promise = null_mut();
-                    }
                 };
                 if (*s).repeating {
                     match (*s).state {
@@ -284,13 +263,6 @@ impl<'a> SignalRef<'a> {
                                     lean_inc(obj);
                                 }
                                 (*s).promise = mk_mt_promise();
-                                if (*s).received {
-                                    (*s).received = false;
-                                    promise_resolve(
-                                        lean_box((*s).lean_signum as u32 as usize),
-                                        (*s).promise,
-                                    );
-                                }
                             }
                             promise = (*s).promise;
                             lean_inc(promise);
@@ -316,9 +288,9 @@ impl<'a> SignalRef<'a> {
                 }
             }
             if result != 0 {
-                lean_dec(promise); // the structure does not own it
-                lean_dec(promise); // and it is not returned
-                lean_dec(obj);
+                // the signal keeps the promise, which nothing resolves: the next `next` returns it (v4.35
+                // tries to listen again)
+                lean_dec(promise);
                 return Err(result);
             }
             if promise.is_null() {
@@ -362,10 +334,16 @@ impl<'a> SignalRef<'a> {
         unsafe {
             let mut promise = null_mut();
             {
-                let _g = Guard::new();
+                let g = Guard::new();
+                // v4.35.0: one-shot `cancel` calls `uv_signal_stop` and resets to `Initial` so the
+                // next `next` restarts the handler.
                 if (*s).state == State::Running && !(*s).promise.is_null() {
                     promise = (*s).promise;
                     (*s).promise = null_mut();
+                    if !(*s).repeating {
+                        signal_ev::signal_stop(g.lp(), s as *mut Signal);
+                        (*s).state = State::Initial;
+                    }
                 }
             }
             if !promise.is_null() {
@@ -387,18 +365,28 @@ fn io_of(r: Result<Owned, c_int>) -> Owned {
 /// `Std.Internal.UV.Signal.mk (signum : Int32) (repeating : Bool) : IO Signal`
 #[abi(frame)]
 pub fn lean_uv_signal_mk(signum: u32, repeating: u8) -> Owned {
+    crate::observe::outside();
     io_of(SignalRef::make(signum, repeating != 0))
 }
 
 /// `Std.Internal.UV.Signal.next (signal : @& Signal) : IO (IO.Promise Int)`
 #[abi(frame)]
 pub fn lean_uv_signal_next(obj: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
+    // spec 044 FR49: a signal's handler is its process's
+    if let Some(e) = crate::io::leaves("a signal it waits for") {
+        return e;
+    }
+    if crate::session::shares_process() {
+        return Owned::io_user_error(&crate::runs::too_late("waits for a signal"));
+    }
     io_of(SignalRef::of(obj).next())
 }
 
 /// `Std.Internal.UV.Signal.stop (signal : @& Signal) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_signal_stop(obj: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SignalRef::of(obj).stop();
     Owned::io_unit()
 }
@@ -406,6 +394,7 @@ pub fn lean_uv_signal_stop(obj: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.Signal.cancel (signal : @& Signal) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_signal_cancel(obj: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SignalRef::of(obj).cancel();
     Owned::io_unit()
 }

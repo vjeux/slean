@@ -78,15 +78,3 @@ pub fn with_mvar_context_v<R>(
         .with_local_instances(d.local_instances().clone());
     with_meta_ctx_v(v, &ctx, k)
 }
-
-/// `withLocalDecl n bi ty k` from `VCGenM`.
-pub fn with_local_decl_v<R>(
-    v: &mut VCGenM<'_>,
-    n: lean_types::init::prelude::Name,
-    bi: lean_types::lean::expr::BinderInfo,
-    ty: lean_types::lean::expr::Expr,
-    k: impl FnOnce(&mut VCGenM<'_>, lean_types::lean::expr::Expr) -> MetaResult<R>,
-) -> MetaResult<R> {
-    let (ctx, x) = meta_v(v).with_local_decl(n, bi, ty, |m, x| Ok((m.ctx().clone(), x)))?;
-    with_meta_ctx_v(v, &ctx, |v| k(v, x))
-}

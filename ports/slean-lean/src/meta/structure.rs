@@ -208,7 +208,7 @@ pub fn mk_projections(
     inst_implicit: bool,
 ) -> MetaResult<()> {
     use lean_types::lean::declaration::{
-        ConstantInfoView, ConstantValApi as _, ConstructorValApi as _, InductiveValApi as _,
+        ConstantValApi as _, ConstructorValApi as _, InductiveValApi as _,
     };
     use lean_types::lean::expr::BinderInfo;
     use lean_types::lean::meta::structure::StructProjDeclApi as _;
@@ -216,20 +216,7 @@ pub fn mk_projections(
         crate::core::rt::imports::local_context_empty(),
         lean_obj::LArray::new(),
         |m| {
-            let not_inductive = |m: &mut MetaM<'_>, n: &Name| {
-                crate::meta::imports::throw_error_meta(
-                    m,
-                    m!(
-                        "`",
-                        crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-                        "` is not an inductive type"
-                    ),
-                )
-            };
-            let ind_val = match crate::meta::imports::environment_find_q(&m.env(), n).as_ref().map(|c| c.view()) {
-                Some(ConstantInfoView::InductInfo { val }) => val.clone(),
-                _ => return not_inductive(m, n),
-            };
+            let ind_val = crate::core::rt::monad_env::get_const_info_induct(m, n.clone())?;
             if ind_val.ctors().len() != 1 {
                 return crate::meta::imports::throw_error_meta(
                     m,
@@ -241,19 +228,7 @@ pub fn mk_projections(
                 );
             }
             let ctor_name = ind_val.ctors().iter().next().cloned().unwrap_or_else(Name::anonymous);
-            let ctor_val = match crate::meta::imports::environment_find_q(&m.env(), &ctor_name).as_ref().map(|c| c.view()) {
-                Some(ConstantInfoView::CtorInfo { val }) => val.clone(),
-                _ => {
-                    return crate::meta::imports::throw_error_meta(
-                        m,
-                        m!(
-                            "`",
-                            crate::data::vocab::message_format::of_const_name_port(ctor_name.clone(), false),
-                            "` is not a constructor"
-                        ),
-                    );
-                }
-            };
+            let ctor_val = crate::core::rt::monad_env::get_const_info_ctor(m, ctor_name.clone())?;
             let is_predicate = crate::meta::infer_type::is_prop_former_type(m, ind_val.to_constant_val().r#type())?;
             let level_params = ind_val.to_constant_val().level_params().clone();
             let lvls: lean_types::List<Level> =
@@ -451,7 +426,6 @@ pub fn mk_projections(
 /// The compiled entries.
 pub mod exports {
 
-    #[lean_obj::lean_export("Lean.Meta.mkProjections", boxed)]
     pub fn mk_projections(
         m: &mut MetaM<'_>,
         n: Name,
@@ -468,75 +442,11 @@ pub mod exports {
     }
 
     /// `Lean.Meta.getStructureName`.
-    #[lean_obj::lean_export("Lean.Meta.getStructureName", boxed)]
     pub fn get_structure_name(m: &mut MetaM<'_>, s: &Expr) -> MetaResult<Name> {
         super::get_structure_name(m, s)
     }
 
-    /// `Lean.Meta.etaStruct?`.
-    #[lean_obj::lean_export("Lean.Meta.etaStruct?", boxed)]
-    pub fn eta_struct_q(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        p: lean_obj::Obj,
-    ) -> MetaResult<lean_types::Option<Expr>> {
-        let p = pred(p);
-        Ok(lean_types::Option::from_option(super::eta_struct_q(
-            m, &e, &p,
-        )?))
-    }
-
-    /// `etaStruct?.sameParams params1 params2`: the parameters pairwise defeq, at a new metavariable
-    /// context depth.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.sameParams",
-        boxed
-    )]
-    pub fn eta_struct_same_params(
-        m: &mut MetaM<'_>,
-        params1: lean_obj::LArray<Expr>,
-        params2: lean_obj::LArray<Expr>,
-    ) -> MetaResult<bool> {
-        let (p1, p2): (Vec<Expr>, Vec<Expr>) = (
-            params1.iter().cloned().collect(),
-            params2.iter().cloned().collect(),
-        );
-        super::same_params(m, &p1, &p2)
-    }
-
-    /// `etaStruct?.getProjectedExpr ctor induct params idx e x?`: the object `e` projects field
-    /// `idx` of (a native projection or a projection function), checked against `params` and `x?`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.getProjectedExpr",
-        boxed
-    )]
-    pub fn eta_struct_get_projected_expr(
-        m: &mut MetaM<'_>,
-        ctor: &Name,
-        induct: &Name,
-        params: lean_obj::LArray<Expr>,
-        idx: &lean_obj::Nat,
-        e: Expr,
-        x_q: &lean_types::Option<Expr>,
-    ) -> MetaResult<lean_types::Option<Expr>> {
-        let params: Vec<Expr> = params.iter().cloned().collect();
-        // An index past usize cannot match a projection's.
-        let Some(idx) = idx.to_u64().and_then(|i| usize::try_from(i).ok()) else {
-            return Ok(lean_types::Option::none());
-        };
-        Ok(lean_types::Option::from_option(super::get_projected_expr(
-            m,
-            ctor,
-            induct,
-            &params,
-            idx,
-            &e,
-            x_q.get(),
-        )?))
-    }
-
     /// `Lean.Meta.etaStructReduce`.
-    #[lean_obj::lean_export("Lean.Meta.etaStructReduce", boxed)]
     pub fn eta_struct_reduce(m: &mut MetaM<'_>, e: Expr, p: lean_obj::Obj) -> MetaResult<Expr> {
         let p = pred(p);
         super::eta_struct_reduce(m, &e, &p)

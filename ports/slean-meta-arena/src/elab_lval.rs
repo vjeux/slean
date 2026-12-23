@@ -8,13 +8,14 @@
 //! index. The host's [`ArenaCtx::lval_target`] does the environment lookups. Everything else
 //! declines, so the full elaborator runs: a type headed by a metavariable (Lean postpones), field
 //! indices of non-structures (`Expr.proj`), methods found only in a parent structure's namespace,
-//! class projections (`self` is instance-implicit), a parameter only a named argument could fill,
 //! recursors and `elab_as_elim` methods, private or deprecated targets, and every error (its
 //! message comes from the full elaborator).
 
 use crate::elab::{
-    ElabErrInfo, ElabNames, ElabState, ElabTerm, app_head, elab_app_args, elab_const_head,
+    ElabErrInfo, ElabNames, ElabState, ElabTerm, app_head, cleanup_annotations, elab_const_head,
+    is_param_annotation, mk_inst_mvar,
 };
+use crate::elab_app::{App, Arg, NamedArg, elab_app_args};
 use crate::{ArenaCtx, Checker, MVarKind, Transparency, decline, infer, inst};
 use slean_kernel::R;
 use slean_term::{BinderInfo, ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
@@ -86,6 +87,9 @@ pub enum LValLookup {
     Found(LValTarget),
     /// `resolveLValAux` throws: the caller unfolds the type and retries (`resolveLValLoop`).
     NotFound,
+    /// It throws an error with a hint, whose code action stays in the info tree, whatever the
+    /// retry gives (`MessageData.hint`'s `pushInfoLeaf`).
+    NotFoundHint,
     /// Valid Lean outside the native subset.
     Decline,
 }
@@ -114,8 +118,15 @@ pub(crate) fn elab_lvals<C: ArenaCtx>(
                 levels, info_idx, ..
             } => (levels.as_deref(), *info_idx),
         };
-        let (e, target) = resolve_lval(chk, es, f, lval, has_args)?;
-        let (head, all) = match target {
+        if let LValSel::Field { ref_idx, .. } = lval {
+            // `addDotCompletionInfo`.
+            es.record_dot_completion(*ref_idx, f, expected_ty);
+        }
+        let (e, target) = resolve_lval(chk, es, f, lval, has_args, ref_slot)?;
+        let rest = if last { args } else { &[] };
+        let mut args: Vec<Arg<'_>> = rest.iter().map(Arg::Stx).collect();
+        let mut named_args = Vec::new();
+        let head = match target {
             LValTarget::ProjFn {
                 path,
                 proj_fn,
@@ -124,44 +135,50 @@ pub(crate) fn elab_lvals<C: ArenaCtx>(
                 let e = mk_base_projections(chk, &path, e)?;
                 let pf = elab_const_head(chk, proj_fn, levels)?;
                 es.record(info_idx, pf, None);
-                // `(self := e)` with `numImplicitParams := num_params` is the first explicit
-                // argument when the parameters are all implicit and `self` follows them.
-                self_follows_params(chk, pf, num_params)?;
-                let mut all = Vec::with_capacity(1 + if last { args.len() } else { 0 });
-                all.push(ElabTerm::Expr { id: e });
-                if last {
-                    all.extend(args.iter().cloned());
-                }
-                (pf, all)
+                named_args.push(NamedArg {
+                    name: C::static_name(chk, "self"),
+                    val: Arg::Expr(e),
+                    num_implicit_params: num_params,
+                });
+                pf
             }
             LValTarget::Method { name, base } => {
                 let c = elab_const_head(chk, name, levels)?;
                 es.record(info_idx, c, None);
-                let rest: &[ElabTerm] = if last { args } else { &[] };
-                let pos = lval_arg_position(chk, es.names(), base, c, rest.len())?;
-                let mut all = Vec::with_capacity(rest.len() + 1);
-                all.extend(rest[..pos].iter().cloned());
-                all.push(ElabTerm::Expr { id: e });
-                all.extend(rest[pos..].iter().cloned());
-                (c, all)
+                match add_lval_arg(chk, &es.names(), base, c, rest.len())? {
+                    LValArg::Positional(i) => args.insert(i, Arg::Expr(e)),
+                    LValArg::Named(name) => named_args.push(NamedArg {
+                        name,
+                        val: Arg::Expr(e),
+                        num_implicit_params: 0,
+                    }),
+                }
+                c
             }
         };
+        let app = App {
+            named_args,
+            args: &args,
+            ..App::atom(head, ref_slot)
+        };
+        f = elab_app_args(chk, es, app, expected_ty.filter(|_| last))?;
         if last {
-            return elab_app_args(chk, es, head, &all, expected_ty, false, ref_slot);
+            return Ok(f);
         }
-        f = elab_app_args(chk, es, head, &all, None, false, ref_slot)?;
     }
     decline("dot notation: no access")
 }
 
 /// `resolveLVal` / `resolveLValLoop`: the access on `e`'s type, after its implicit arguments, the
-/// type's head definition unfolded while the access does not resolve.
+/// type's head definition unfolded while the access does not resolve. `cur_ref` is the reference
+/// Lean's elaboration has there (the application's syntax, `elabAppFn`'s).
 fn resolve_lval<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
     e: ExprId,
     lval: &LValSel,
     has_args: bool,
+    cur_ref: u32,
 ) -> R<(ExprId, LValTarget)> {
     let (key, ref_idx) = match lval {
         LValSel::Field { name, ref_idx, .. } => (LValKey::Field(*name), *ref_idx),
@@ -170,7 +187,7 @@ fn resolve_lval<C: ArenaCtx>(
     let mut e = e;
     let mut ty = infer::infer_type(chk, e)?;
     loop {
-        let (e1, t1) = consume_implicits(chk, es, e, ty, has_args, ref_idx)?;
+        let (e1, t1) = consume_implicits(chk, es, e, ty, has_args, ref_idx, cur_ref)?;
         // `tryPostponeIfMVar` / `isMVarApp`: the full elaborator postpones or applies default
         // instances.
         let t1 = inst(chk, t1);
@@ -183,20 +200,27 @@ fn resolve_lval<C: ArenaCtx>(
         match C::lval_target(chk, s, key) {
             LValLookup::Found(target) => return Ok((e1, target)),
             LValLookup::Decline => return decline("dot notation: outside the native subset"),
-            LValLookup::NotFound => match chk.unfold_definition_ctx(t1)? {
-                Some(t2) => {
-                    e = e1;
-                    ty = t2;
+            LValLookup::NotFoundHint if es.record_info => {
+                return decline("dot notation: a hint in the info tree");
+            }
+            LValLookup::NotFound | LValLookup::NotFoundHint => {
+                match crate::defeq::unfold_definition(chk, t1)? {
+                    Some(t2) => {
+                        e = e1;
+                        ty = t2;
+                    }
+                    None => return decline("dot notation: the access does not resolve"),
                 }
-                None => return decline("dot notation: the access does not resolve"),
-            },
+            }
         }
     }
 }
 
 /// `consumeImplicits`: `whnfCore` of the type, then an argument for each leading implicit
 /// (strict-implicit too when the application has arguments) or instance-implicit parameter, with
-/// the error context Lean registers for it at the access (`ref_idx`).
+/// the error context Lean registers for it at the access (`ref_idx`, `lval.getRef`); an instance
+/// left pending is registered at the current reference (`cur_ref`: `mkInstMVar`'s
+/// `registerSyntheticMVarWithCurrentRef`).
 fn consume_implicits<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
@@ -204,6 +228,7 @@ fn consume_implicits<C: ArenaCtx>(
     mut ty: ExprId,
     has_args: bool,
     ref_idx: u32,
+    cur_ref: u32,
 ) -> R<(ExprId, ExprId)> {
     loop {
         ty = chk.whnf_core(ty, false, false)?;
@@ -230,16 +255,7 @@ fn consume_implicits<C: ArenaCtx>(
                 m
             }
             BinderInfo::InstImplicit => {
-                // `mkInstMVar`: synthesized right away, else left for the session's fixpoint.
-                let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                    &mut chk.st,
-                    d,
-                    MVarKind::Synthetic,
-                    lctx,
-                    0,
-                );
-                es.push_inst_mvar(m);
-                C::synth_inst_mvar(chk, m)?;
+                let m = mk_inst_mvar(chk, es, d, cur_ref, None)?;
                 // `registerMVarErrorImplicitArgInfo`, with the application it makes.
                 let app = chk.st.mk_app(e, m);
                 es.push_err(ElabErrInfo::ImplicitArg {
@@ -249,12 +265,13 @@ fn consume_implicits<C: ArenaCtx>(
                 });
                 m
             }
-            _ => {
-                if is_opt_param(chk, es, d) {
-                    return decline("dot notation: optParam argument");
-                }
-                return Ok((e, ty));
+            _ if is_param_annotation(chk, d, es.names().opt_param) => {
+                let ExprView::App(_, default) = chk.st.expr_view(d) else {
+                    unreachable!("`optParam α default`");
+                };
+                default
             }
+            _ => return Ok((e, ty)),
         };
         e = chk.st.mk_app(e, m);
         ty = chk.instantiate_body(b, m);
@@ -270,7 +287,6 @@ fn mk_base_projections<C: ArenaCtx>(
 ) -> R<ExprId> {
     for &proj_fn in path {
         let ty = infer::infer_type(chk, e)?;
-        let ty = inst(chk, ty);
         let ty = chk.whnf(ty)?;
         let mut params = Vec::new();
         let mut h = ty;
@@ -289,61 +305,51 @@ fn mk_base_projections<C: ArenaCtx>(
     Ok(e)
 }
 
-/// The positional reading of the named argument `(self := e)` with `numImplicitParams :=
-/// num_params`: the projection's first `num_params` parameters are not explicit and `self` is
-/// the next one, explicit (a class's is instance-implicit: declined).
-fn self_follows_params<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    proj_fn: ExprId,
-    num_params: u32,
-) -> R<()> {
-    let mut ty = infer::infer_type(chk, proj_fn)?;
-    for _ in 0..num_params {
-        match chk.st.expr_view(ty) {
-            ExprView::Pi(_, _, b, bi) if bi != BinderInfo::Default => ty = b,
-            _ => return decline("dot notation: an explicit structure parameter"),
-        }
-    }
-    match chk.st.expr_view(ty) {
-        ExprView::Pi(_, _, _, BinderInfo::Default) => Ok(()),
-        _ => decline("dot notation: `self` is not the first explicit parameter"),
-    }
+/// Where `addLValArg` puts the value.
+enum LValArg {
+    /// `args.insertIdx i (Arg.expr e)`.
+    Positional(usize),
+    /// `namedArgs.push { name, val := Arg.expr e }`.
+    Named(NameId),
 }
 
-/// `addLValArg` with positional arguments only: the index among the `num_args` arguments where
-/// the value goes, the first parameter of the declaration `f` whose type is an application of
-/// `base` (`typeMatchesBaseName`). Lean runs it under `withoutModifyingState`: its metavariables
-/// are discarded, the names they took are not (the name generator is never restored).
-fn lval_arg_position<C: ArenaCtx>(
+/// `addLValArg` with positional arguments only: the value is the first parameter of the
+/// declaration `f` whose type is an application of `base` (`typeMatchesBaseName`), positionally
+/// when it is explicit and the `num_args` arguments reach it, else by its name. Lean runs it under
+/// `withoutModifyingState`: its metavariables are discarded, the names they took are not (the name
+/// generator is never restored).
+fn add_lval_arg<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
-    names: ElabNames,
+    names: &ElabNames,
     base: NameId,
     f: ExprId,
     num_args: usize,
-) -> R<usize> {
+) -> R<LValArg> {
     let cp = chk.ctx.mctx().checkpoint();
     let created = chk.ctx.mctx().created_mark();
-    let r = lval_arg_position_go(chk, names, base, f, num_args);
+    let r = add_lval_arg_go(chk, names, base, f, num_args);
     chk.ctx.mctx_mut().rollback(cp);
     chk.ctx.mctx_mut().forget_created(created);
     r
 }
 
-fn lval_arg_position_go<C: ArenaCtx>(
+fn add_lval_arg_go<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
-    names: ElabNames,
+    names: &ElabNames,
     base: NameId,
     f: ExprId,
     num_args: usize,
-) -> R<usize> {
+) -> R<LValArg> {
     let mut f_type = infer::infer_type(chk, f)?;
     let mut arg_idx = 0usize;
+    // `unusableNamedArgs`: the parameters passed, whose names a later one may not reuse.
+    let mut unusable = Vec::new();
     loop {
         // `forallMetaTelescope fType`: every leading binder's metavariable first, then the scan.
         let lctx = chk.ctx.mctx().current_lctx();
         let mut binders = Vec::new();
         let mut t = f_type;
-        while let ExprView::Pi(_, d, b, bi) = chk.st.expr_view(t) {
+        while let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
             let x = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
                 &mut chk.st,
                 d,
@@ -351,19 +357,23 @@ fn lval_arg_position_go<C: ArenaCtx>(
                 lctx.clone(),
                 0,
             );
-            binders.push((d, bi));
+            binders.push((n, d, bi));
             t = chk.instantiate_body(b, x);
         }
-        for (d, bi) in binders {
+        for (n, d, bi) in binders {
             if type_matches_base_name(chk, names, d, base)? {
                 if arg_idx <= num_args && bi == BinderInfo::Default {
-                    return Ok(arg_idx);
+                    return Ok(LValArg::Positional(arg_idx));
                 }
-                return decline("dot notation: the value would be a named argument");
+                if unusable.contains(&n) {
+                    return decline("dot notation: a parameter that cannot be named");
+                }
+                return Ok(LValArg::Named(n));
             }
             if bi == BinderInfo::Default {
                 arg_idx += 1;
             }
+            unusable.push(n);
         }
         let t = chk.whnf(t)?;
         if !matches!(chk.st.expr_view(t), ExprView::Pi(..)) {
@@ -377,7 +387,7 @@ fn lval_arg_position_go<C: ArenaCtx>(
 /// `typeMatchesBaseName` at reducible-and-instances transparency.
 fn type_matches_base_name<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
-    names: ElabNames,
+    names: &ElabNames,
     ty: ExprId,
     base: NameId,
 ) -> R<bool> {
@@ -398,7 +408,7 @@ fn type_matches_base_name<C: ArenaCtx>(
             if is_app_of(chk, t, base) {
                 return Ok(true);
             }
-            match chk.unfold_definition_ctx(t)? {
+            match crate::defeq::unfold_definition(chk, t)? {
                 Some(t2) => ty = t2,
                 None => return Ok(false),
             }
@@ -408,41 +418,4 @@ fn type_matches_base_name<C: ArenaCtx>(
 
 fn is_app_of<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, n: NameId) -> bool {
     matches!(chk.st.expr_view(app_head(chk, e)), ExprView::Const(c, _) if c == n)
-}
-
-/// `Expr.getOptParamDefault?` is `some`: `d` is `optParam α v`.
-fn is_opt_param<C: ArenaCtx>(chk: &Checker<'_, C>, es: &ElabState, d: ExprId) -> bool {
-    let mut args = 0;
-    let mut h = d;
-    while let ExprView::App(f, _) = chk.st.expr_view(h) {
-        args += 1;
-        h = f;
-    }
-    args == 2 && matches!(chk.st.expr_view(h), ExprView::Const(c, _) if c == es.names().opt_param)
-}
-
-/// `Expr.cleanupAnnotations`: metadata, `optParam`, `autoParam` and `outParam` stripped.
-fn cleanup_annotations<C: ArenaCtx>(
-    chk: &Checker<'_, C>,
-    names: ElabNames,
-    mut e: ExprId,
-) -> ExprId {
-    loop {
-        match chk.st.expr_view(e) {
-            ExprView::MData(_, x) => e = x,
-            ExprView::App(f, a) => match chk.st.expr_view(f) {
-                // `optParam α v` / `autoParam α tac`: `α`.
-                ExprView::App(h, ty)
-                    if matches!(chk.st.expr_view(h), ExprView::Const(c, _)
-                        if c == names.opt_param || c == names.auto_param) =>
-                {
-                    e = ty
-                }
-                // `outParam α`: `α`.
-                ExprView::Const(c, _) if c == names.out_param => e = a,
-                _ => return e,
-            },
-            _ => return e,
-        }
-    }
 }
