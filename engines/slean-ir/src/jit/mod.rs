@@ -1241,7 +1241,12 @@ fn verify_ir() -> bool {
 /// per library), unoptimized code just in time, where compilation time counts against the
 /// interpreter time it saves (Cranelift's optimizations gain little on Lean's IR, which Lean's
 /// compiler optimized already); the IR verifier only when `verify`.
-fn cranelift_settings(pic: bool, verify: bool) -> [(&'static str, &'static str); 6] {
+///
+/// spec 015 FR95: a function touches each page of its frame, from the top down, before it uses any of it
+/// (`enable_probestack`, in the function itself). Below a thread's stack lies one page that nobody may touch, and a
+/// recursion without an end is stopped there. A frame larger than that page stepped over it, and the function wrote
+/// into whatever lay below.
+fn cranelift_settings(pic: bool, verify: bool) -> [(&'static str, &'static str); 8] {
     let b = |x: bool| if x { "true" } else { "false" };
     [
         ("use_colocated_libcalls", "false"),
@@ -1249,6 +1254,8 @@ fn cranelift_settings(pic: bool, verify: bool) -> [(&'static str, &'static str);
         ("opt_level", if pic { "speed" } else { "none" }),
         ("unwind_info", "true"),
         ("preserve_frame_pointers", "true"),
+        ("enable_probestack", "true"),
+        ("probestack_strategy", "inline"),
         ("enable_verifier", b(verify)),
     ]
 }
