@@ -3,6 +3,7 @@
 //! takes its arguments borrowed and returns a new value, as Lean's do.
 
 use crate::obj::{Obj, Value, sealed};
+use slean_base::mag::{bit_length, from_decimal, to_decimal};
 use slean_base::number::{Integer, Natural};
 use slean_rt::lean::*;
 use std::cmp::Ordering;
@@ -36,6 +37,48 @@ impl Nat {
             // SAFETY: a number not above u64::MAX; the runtime reads it borrowed.
             unsafe { lean_uint64_of_nat(self.as_obj().as_raw()) }
         })
+    }
+
+    /// The number that `digits` say in decimal: `None` if there is none, or another byte than a digit.
+    pub fn from_decimal(digits: &[u8]) -> Option<Nat> {
+        Some(Nat::from_limbs(&from_decimal(digits)?))
+    }
+
+    /// The number modulo `2^64` (`UInt64.ofNat`).
+    #[inline]
+    pub fn low_u64(&self) -> u64 {
+        // SAFETY: the runtime reads the number borrowed.
+        unsafe { lean_uint64_of_nat(self.as_obj().as_raw()) }
+    }
+
+    /// How many bits the number has, from its highest set one down; 0 has none.
+    pub fn bits(&self) -> u64 {
+        match self.limbs() {
+            Some(limbs) => bit_length(limbs) as u64,
+            None => (u64::BITS - self.low_u64().leading_zeros()).into(),
+        }
+    }
+
+    /// `Nat.testBit`
+    pub fn bit(&self, i: usize) -> bool {
+        match self.limbs() {
+            Some(limbs) => slean_base::mag::bit(limbs, i),
+            None => slean_base::mag::bit(&[self.low_u64()], i),
+        }
+    }
+
+    /// How many of its bits are set.
+    pub fn count_ones(&self) -> u64 {
+        match self.limbs() {
+            Some(limbs) => limbs.iter().map(|l| u64::from(l.count_ones())).sum(),
+            None => self.low_u64().count_ones().into(),
+        }
+    }
+
+    /// `Nat.log2 n`: the index of the highest set bit, 0 for 0.
+    pub fn log2(&self) -> Nat {
+        // SAFETY: the runtime function borrows the number and returns an owned one.
+        Nat::from_obj(unsafe { Obj::from_raw(lean_nat_log2(self.as_obj().as_raw())) })
     }
 
     /// The number, or the largest `usize` for one that does not fit: a limit no count of Rust's reaches.
@@ -240,22 +283,21 @@ impl std::fmt::Debug for Int {
 impl std::fmt::Display for Nat {
     /// Decimal digits (`Nat.repr`), big numbers included.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if let Some(n) = self.to_u64() {
-            return write!(f, "{n}");
+        match self.limbs() {
+            Some(limbs) => f.write_str(&to_decimal(limbs)),
+            None => write!(f, "{}", self.low_u64()),
         }
-        // Base 10^18 limbs, least significant first.
-        let base = Nat::from_u64(1_000_000_000_000_000_000);
-        let mut limbs = Vec::new();
-        let mut n = self.clone();
-        while n.to_u64().is_none() {
-            limbs.push(n.modulo(&base).to_u64().expect("below 10^18"));
-            n = n.div(&base);
-        }
-        write!(f, "{}", n.to_u64().expect("below 2^64 (the loop's test)"))?;
-        for l in limbs.iter().rev() {
-            write!(f, "{l:018}")?;
-        }
-        Ok(())
+    }
+}
+
+impl std::fmt::LowerHex for Nat {
+    /// Hexadecimal digits (`Nat.toDigits 16`), big numbers included.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Some([low @ .., top]) = self.limbs() else {
+            return write!(f, "{:x}", self.low_u64());
+        };
+        write!(f, "{top:x}")?;
+        low.iter().rev().try_for_each(|l| write!(f, "{l:016x}"))
     }
 }
 

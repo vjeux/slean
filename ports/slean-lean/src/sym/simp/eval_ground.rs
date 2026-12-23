@@ -280,10 +280,7 @@ fn eval_log2(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
     if n > slean_rt::nat::pow(&Nat::small(2), cfg.max_exponent()) {
         return Ok(rfl());
     }
-    step_val(
-        d,
-        &Val::Nat(slean_init::arith::init::data::nat::log2::log2(&n)),
-    )
+    step_val(d, &Val::Nat(n.log2()))
 }
 
 /// `evalIntGcd a b`.

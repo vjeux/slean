@@ -21,14 +21,7 @@ fn int(n: i64) -> Int {
     Int::from_i64(n)
 }
 fn pow10(k: &Nat) -> Nat {
-    let mut r = nat(1);
-    let mut i = nat(0);
-    let ten = nat(10);
-    while &i < k {
-        r = r.mul(&ten);
-        i = i.add(&nat(1));
-    }
-    r
+    nat(10).pow(k)
 }
 /// `String`'s `compare` (by code points, the order of their UTF-8 bytes).
 fn cmp(a: &LString, b: &LString) -> Ordering {
@@ -66,14 +59,7 @@ pub fn shiftr(n: JsonNumber, s: &Nat) -> JsonNumber {
 }
 /// `countDigits n`: decimal digits of `n` (1 for 0).
 fn count_digits(n: &Nat) -> Nat {
-    let (nine, ten) = (nat(9), nat(10));
-    let mut n = n.clone();
-    let mut digits = nat(1);
-    while n > nine {
-        n = n.div(&ten);
-        digits = digits.add(&nat(1));
-    }
-    digits
+    nat(n.to_string().len() as u64)
 }
 fn normalize_parts(n: &JsonNumber) -> (Int, Nat, Int) {
     let (m, e) = (n.mantissa(), n.exponent());

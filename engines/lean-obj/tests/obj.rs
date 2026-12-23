@@ -399,6 +399,48 @@ fn nat_limbs_round_trip() {
     );
 }
 
+/// spec 010 FR2: what a number is in bits, in decimal and in hexadecimal, small, just past a boxed one's
+/// largest and of several limbs; and modulo `2^64`.
+#[test]
+fn nat_bits_and_digits() {
+    use lean_obj::Nat;
+    let many = Nat::from_limbs(&[5, 1, 0, 1 << 8]);
+    let digits = "1606938044258990275541962092341162602522221440526866544852997";
+    let hex = "100000000000000000000000000000000010000000000000005";
+    for (n, bits, ones, low, decimal, hexadecimal) in [
+        (Nat::small(0), 0, 0, 0, "0", "0"),
+        (Nat::small(10), 4, 2, 10, "10", "a"),
+        (
+            Nat::from_u64(1 << 63),
+            64,
+            1,
+            1 << 63,
+            "9223372036854775808",
+            "8000000000000000",
+        ),
+        (
+            Nat::from_limbs(&[0, 1]),
+            65,
+            1,
+            0,
+            "18446744073709551616",
+            "10000000000000000",
+        ),
+        (many, 201, 4, 5, digits, hex),
+    ] {
+        assert_eq!((n.bits(), n.count_ones(), n.low_u64()), (bits, ones, low));
+        assert_eq!(n.log2(), Nat::from_u64(bits.saturating_sub(1)));
+        assert_eq!(
+            (n.to_string(), format!("{n:x}")),
+            (decimal.into(), hexadecimal.into())
+        );
+        assert_eq!(Nat::from_decimal(decimal.as_bytes()), Some(n));
+    }
+    for other in ["", "-1", "1_0", "1 "] {
+        assert_eq!(Nat::from_decimal(other.as_bytes()), None, "{other}");
+    }
+}
+
 /// spec 003 FR4: fixed-arity applications consume exactly their arguments and keep the closure.
 #[test]
 fn fixed_arity_applications() {

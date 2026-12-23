@@ -428,17 +428,9 @@ pub mod model_parser {
             None => Err((i, PErr::Eof)),
             Some(b) if !b.is_ascii_digit() => Err((i, PErr::Other("digit expected".to_string()))),
             Some(_) => {
-                let ten = Nat::from_u64(10);
-                let mut acc = Nat::from_u64(0);
-                let mut j = i;
-                while let Some(&b) = s.get(j) {
-                    if !b.is_ascii_digit() {
-                        break;
-                    }
-                    acc = acc.mul(&ten).add(&Nat::from_u64((b - b'0') as u64));
-                    j += 1;
-                }
-                Ok((j, acc))
+                let digits = s[i..].iter().take_while(|b| b.is_ascii_digit()).count();
+                let n = Nat::from_decimal(&s[i..i + digits]).expect("a digit at `i`");
+                Ok((i + digits, n))
             }
         }
     }
@@ -809,15 +801,13 @@ pub fn entry_run_interruptible(
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    use lean_obj::cst::{boxed, nat};
+    use lean_obj::cst::boxed;
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental._closed_2._boxed_const_1", module = "Lean.Meta.Tactic.BVDecide.External")] pub c_l_lean_meta_tactic_bvdecide_external_satoptions_addincremental_closed_2_boxed_const_1 "Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental._closed_2._boxed_const_1" = {
-        let v1141_x_1 = nat(2);
-        let x_1 = ({ let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v1141_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) }) as u32;
+        let x_1: u32 = 2;
         boxed(x_1 as usize)
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode._closed_3._boxed_const_1", module = "Lean.Meta.Tactic.BVDecide.External")] pub c_l_lean_meta_tactic_bvdecide_external_satoptions_ofmode_closed_3_boxed_const_1 "Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode._closed_3._boxed_const_1" = {
-        let v1142_x_1 = nat(0);
-        let x_1 = ({ let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v1142_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) }) as u32;
+        let x_1: u32 = 0;
         boxed(x_1 as usize)
     } }
 }

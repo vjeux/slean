@@ -797,7 +797,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedpackage_default_closed_13 "Lake.instInhabitedPackage.default._closed_13" = {
         let x_1 = boxed(1);
         let v242_x_1 = c_l_lake_instinhabitedpackage_default_closed_10();
-        let x_2 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v242_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize };
+        let x_2 = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v242_x_1).low_u64() as usize;
         let x_3 = 0usize;
         let x_4 = c_l_lake_instinhabitedpackage_default_closed_3();
         f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_instinhabitedpackage_default_spec_1(&x_4, x_3, x_2, x_1.clone())

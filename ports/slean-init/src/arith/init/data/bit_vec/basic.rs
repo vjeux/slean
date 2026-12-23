@@ -7,7 +7,7 @@
 //! operations, `setWidth'`), so does the port.
 
 use crate::arith::init::data::bit_vec::basic_aux::{add, sub};
-use crate::arith::num::{self, bit_len, mod_two_pow, nat, test_bit, two_pow};
+use crate::arith::num::{self, mod_two_pow, nat, test_bit, two_pow};
 use lean_obj::{Int, LString, Nat, Value};
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{BitVec, Fin};
@@ -351,7 +351,7 @@ pub fn clz(w: &Nat, x: &BitVec) -> BitVec {
     // The bits `clzAuxRec` reads: `w - 1` down to 0 (bit 0 alone when `w = 0`).
     let top = w.sub(&nat(1));
     let low = mod_two_pow(val(x), &top.add(&nat(1)));
-    let len = bit_len(&low);
+    let len = low.bits();
     if len == 0 {
         of_nat(w, w)
     } else {
@@ -362,37 +362,12 @@ pub fn clz(w: &Nat, x: &BitVec) -> BitVec {
 /// `BitVec.cpop x`: `BitVec.ofNat w (cpopNatRec x w 0)`, the number of set bits below `w`.
 #[lean_obj::lean_export("BitVec.cpop", boxed)]
 pub fn cpop(w: Nat, x: &BitVec) -> BitVec {
-    let low = mod_two_pow(val(x), &w);
-    let ones: u64 = match low.to_u64() {
-        Some(v) => u64::from(v.count_ones()),
-        None => low
-            .limbs()
-            .expect("a number above u64::MAX is big")
-            .iter()
-            .map(|l| u64::from(l.count_ones()))
-            .sum(),
-    };
-    of_nat(&w, &nat(ones))
-}
-
-/// `Nat.toDigits 16 v` as a string: lowercase hexadecimal digits, `"0"` for 0.
-fn hex_digits(v: &Nat) -> String {
-    match v.to_u64() {
-        Some(v) => format!("{v:x}"),
-        None => {
-            let limbs = v.limbs().expect("a number above u64::MAX is big");
-            let mut s = format!("{:x}", limbs[limbs.len() - 1]);
-            for l in limbs[..limbs.len() - 1].iter().rev() {
-                s.push_str(&format!("{l:016x}"));
-            }
-            s
-        }
-    }
+    of_nat(&w, &nat(mod_two_pow(val(x), &w).count_ones()))
 }
 
 /// `BitVec.toHex x`: `x.toNat`'s hexadecimal digits padded with zeros to `(n + 3) / 4`.
 fn to_hex(n: &Nat, x: &BitVec) -> String {
-    let s = hex_digits(val(x));
+    let s = format!("{:x}", val(x));
     let width = n.add(&nat(3)).div(&nat(4));
     // `(n + 3) / 4 - s.length` zeros, truncated subtraction.
     let pad = width
@@ -586,7 +561,7 @@ mod tests {
         assert!(msb(&w, &x));
         assert_eq!(val(&neg(&w, &x)), &top);
         assert_eq!(val(&add(&w, &x, &x)), &nat(0));
-        assert_eq!(bit_len(val(&all_ones(&w))), 130);
+        assert_eq!(val(&all_ones(&w)).bits(), 130);
         assert_eq!(v(&clz(&w, &x)), 0);
         assert_eq!(v(&clz(&w, &bv(1))), 129);
         assert_eq!(v(&cpop(w.clone(), &all_ones(&w))), 130);

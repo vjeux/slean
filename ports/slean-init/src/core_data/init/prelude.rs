@@ -2154,11 +2154,7 @@ pub mod lean_consts {
     /// `instInhabitedUSize`
     #[lean_obj::lean_export("instInhabitedUSize", module = "Init.Prelude")]
     pub fn c_l_instinhabitedusize() -> usize {
-        let v400_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        ({
-            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v400_x_1);
-            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
-        }) as usize
+        0
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("instLENat", module = "Init.Prelude")] pub c_l_instlenat "instLENat" = { boxed(0) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instLEUInt32", module = "Init.Prelude")] pub c_l_instleuint32 "instLEUInt32" = { boxed(0) } }

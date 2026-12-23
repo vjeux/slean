@@ -11,14 +11,6 @@
 
 use lean_obj::Nat;
 
-/// `Nat.log2 m` (`m > 0`).
-fn log2(m: &Nat) -> u64 {
-    match m.limbs() {
-        Some(l) => (l.len() as u64 - 1) * 64 + u64::from(63 - l[l.len() - 1].leading_zeros()),
-        None => u64::from(63 - m.to_u64().expect("a small number").leading_zeros()),
-    }
-}
-
 /// The float nearest to `m * 10^(if s then -e else e)` (ties to even) in a format with
 /// `exponent_bits` exponent bits: `+0` for `m = 0`, then `UnpackedFloat.ofScientific`'s range
 /// checks (`e > 2^exponentBits` overflows to `+∞`, `e < -(2^exponentBits + m.log2)` underflows to
@@ -37,7 +29,7 @@ fn of_scientific<T: std::str::FromStr>(
     let bound = 1u128 << exponent_bits;
     let e = match e.to_u64() {
         Some(e) if !s && u128::from(e) <= bound => e,
-        Some(e) if s && u128::from(e) <= bound + u128::from(log2(m)) => e,
+        Some(e) if s && u128::from(e) <= bound + u128::from(m.bits() - 1) => e,
         _ if s => return zero,
         _ => return inf,
     };

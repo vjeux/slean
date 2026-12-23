@@ -10,6 +10,7 @@
 //! only the work differs).
 
 use super::bv_expr::basic::BVLogicalExpr;
+use crate::arith::num::test_bit;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{BitVecApi, FinApi};
@@ -48,11 +49,6 @@ fn shr(w: &Nat, x: &Nat, s: &Nat) -> Nat {
     if s >= w { nat(0) } else { x.shiftr(s) }
 }
 
-/// `x.getLsbD i`: bit `i` of the value.
-fn test_bit(x: &Nat, i: &Nat) -> bool {
-    !x.shiftr(i).land(&nat(1)).is_zero()
-}
-
 /// `x.msb` at width `w`: bit `w - 1` (false at width 0).
 fn msb(w: &Nat, x: &Nat) -> bool {
     !w.is_zero() && test_bit(x, &w.sub(&nat(1)))
@@ -70,17 +66,6 @@ fn sshr(w: &Nat, x: &Nat, s: &Nat) -> Nat {
         not(w, &shr(w, &not(w, x), s))
     } else {
         shr(w, x, s)
-    }
-}
-
-/// The value's width in bits, as `Nat`: `Nat.log2 x + 1` (0 for 0).
-fn bit_len(x: &Nat) -> u64 {
-    match x.to_u64() {
-        Some(v) => 64 - v.leading_zeros() as u64,
-        None => {
-            let l = x.limbs().expect("a big number");
-            64 * (l.len() as u64 - 1) + 64 - l[l.len() - 1].leading_zeros() as u64
-        }
     }
 }
 
@@ -114,7 +99,7 @@ fn reverse(w: &Nat, x: &Nat) -> Nat {
     let w = small_width(w);
     let mut r = nat(0);
     let one = nat(1);
-    for i in 0..bit_len(x).min(w) {
+    for i in 0..x.bits().min(w) {
         if test_bit(x, &nat(i)) {
             r = r.lor(&one.shiftl(&nat(w - 1 - i)));
         }
@@ -125,7 +110,7 @@ fn reverse(w: &Nat, x: &Nat) -> Nat {
 /// `BitVec.clz x` at width `w` (`clzAuxRec x (w - 1)`): `w - 1 - n` for the highest set bit `n`
 /// below `w`, else `w`, as a `BitVec w`.
 fn clz(w: &Nat, x: &Nat) -> Nat {
-    let len = bit_len(x);
+    let len = x.bits();
     if len == 0 {
         return of_nat(w, w);
     }
@@ -135,16 +120,7 @@ fn clz(w: &Nat, x: &Nat) -> Nat {
 
 /// `BitVec.cpop x` at width `w`: the number of set bits below `w`, as a `BitVec w`.
 fn cpop(w: &Nat, x: &Nat) -> Nat {
-    let count: u64 = match x.to_u64() {
-        Some(v) => v.count_ones() as u64,
-        None => x
-            .limbs()
-            .expect("a big number")
-            .iter()
-            .map(|l| l.count_ones() as u64)
-            .sum(),
-    };
-    of_nat(w, &nat(count))
+    of_nat(w, &nat(x.count_ones()))
 }
 
 /// `BVBinOp.eval op x y` at width `w`.

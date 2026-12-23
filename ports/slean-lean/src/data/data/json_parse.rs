@@ -460,40 +460,12 @@ enum Start {
 fn cmp(a: &LString, b: &LString) -> std::cmp::Ordering {
     a.as_str().cmp(b.as_str())
 }
-/// The value of a run of decimal digits.
+/// The value of a run of decimal digits, 0 without one.
 fn decimal(ds: &str) -> Nat {
-    if ds.len() <= 19 {
-        return Nat::from_u64(ds.parse::<u64>().unwrap_or(0));
-    }
-    // 18-digit chunks: `acc * 10^18 + chunk`.
-    let mut acc = Nat::small(0);
-    let mut rest = ds;
-    let head = rest.len() % 18;
-    if head > 0 {
-        acc = Nat::from_u64(rest[..head].parse::<u64>().unwrap_or(0));
-        rest = &rest[head..];
-    }
-    let chunk = Nat::from_u64(1_000_000_000_000_000_000);
-    while !rest.is_empty() {
-        acc = acc
-            .mul(&chunk)
-            .add(&Nat::from_u64(rest[..18].parse::<u64>().unwrap_or(0)));
-        rest = &rest[18..];
-    }
-    acc
+    Nat::from_decimal(ds.as_bytes()).unwrap_or_else(|| Nat::small(0))
 }
 fn pow10(d: usize) -> Nat {
-    let mut r = Nat::small(1);
-    let mut base = Nat::small(10);
-    let mut e = d;
-    while e > 0 {
-        if e & 1 == 1 {
-            r = r.mul(&base);
-        }
-        base = base.mul(&base);
-        e >>= 1;
-    }
-    r
+    Nat::small(10).pow(&Nat::small(d))
 }
 
 /// `Json.parse s`: one JSON value with optional surrounding whitespace; duplicate object keys are

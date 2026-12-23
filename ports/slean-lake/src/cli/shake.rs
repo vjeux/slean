@@ -51,7 +51,7 @@ impl Bitset {
 
     /// `s.has i` (`Nat.testBit`).
     pub fn has(&self, i: usize) -> bool {
-        self.0.get(i / 64).is_some_and(|l| l >> (i % 64) & 1 == 1)
+        slean_base::mag::bit(&self.0, i)
     }
 
     fn zip(&self, o: &Bitset, f: impl Fn(u64, u64) -> u64) -> Bitset {

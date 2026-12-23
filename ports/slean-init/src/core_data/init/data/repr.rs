@@ -210,17 +210,10 @@ pub fn nat_to_super_digits_aux(
     n: Nat,
     ds: lean_types::List<lean_types::Boxed<u32>>,
 ) -> lean_types::List<lean_types::Boxed<u32>> {
-    let mut acc = ds;
-    let mut n = n;
-    let ten = Nat::small(10);
-    loop {
-        let d = nat_super_digit_char(&n.modulo(&ten));
-        acc = lean_types::List::cons(lean_types::Boxed::new(d as u32), acc);
-        n = n.div(&ten);
-        if n.is_zero() {
-            return acc;
-        }
-    }
+    n.to_string().bytes().rev().fold(ds, |acc, b| {
+        let d = nat_super_digit_char(&Nat::small(usize::from(b - b'0')));
+        lean_types::List::cons(lean_types::Boxed::new(d as u32), acc)
+    })
 }
 
 /// `reprStr a`: `reprPrec a 0` rendered at the default width.
@@ -315,8 +308,7 @@ pub fn list_map_tr_loop_usize_repr_spec(xs: Obj, acc: Obj) -> Obj {
     use lean_types::List;
     let usize_repr = |n: &Obj| {
         let n = Nat::cast_ref(n);
-        let v = n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]));
-        LString::new(&v.to_string()).into_obj()
+        LString::new(&n.low_u64().to_string()).into_obj()
     };
     let mut out: Vec<Obj> = List::<Obj>::cast_ref(&acc).iter().cloned().collect();
     out.reverse();

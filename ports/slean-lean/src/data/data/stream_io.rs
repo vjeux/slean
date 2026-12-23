@@ -40,13 +40,7 @@ fn err_string(e: &IoError) -> String {
 }
 /// `h.read (USize.ofNat nBytes)`.
 fn read(h: &Stream, n_bytes: &Nat) -> IoResult<ByteArray> {
-    // `USize.ofNat`: the value modulo 2^64 (the low limb of a big number).
-    let n = n_bytes.to_u64().unwrap_or_else(|| {
-        n_bytes
-            .limbs()
-            .and_then(|l| l.first().copied())
-            .unwrap_or(0)
-    }) as usize;
+    let n = n_bytes.low_u64() as usize;
     io(field(h, 1).apply2(n.into_boxed(), Obj::boxed(0))).map(ByteArray::from_obj)
 }
 /// `h.getLine`.
