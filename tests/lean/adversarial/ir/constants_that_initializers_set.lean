@@ -2,9 +2,11 @@
 Adversarial IR test (spec 006 FR16, spec 046 FR3, FR7 and FR11): constants with a body that an initializer sets to
 something else (`attribute [init f] c` after the definition): a small number, an integer, a closure, constructors that a
 function returns, a list, unboxed numbers. Lean's compiler goes by the body where it takes branches out (`aFlag` is
-`false` below, and `sum 0` takes `aShape` for a `Shape.one`), and by what the initializer made wherever its IR still reads
-the constant. An executable has to print the same as the one that Lean's C makes. `lean` alone can't read such a constant
-in the module that declares it.
+`false` below, and `sum` has no case for a `Shape.two`, which neither body is), and by what the initializer made wherever its
+IR still reads the constant. An executable has to print the same as the one that Lean's C makes. So nothing asks `sum` for
+the two constants' values: Lean's C takes them for a `Shape.one` there, and slean's program ends (DIFFERENCES.md, "incomplete
+case"; tests/soundness/packages/precompiled_library, `LeftOut`). `lean` alone can't read such a constant in the module that
+declares it.
 -/
 
 set_option compiler.extract_closed false
@@ -79,4 +81,4 @@ def main (args : List String) : IO Unit := do
   IO.println s!"{orFive k} {intOr k} {aFlag} {aWord} {aList.map (· + k)}"
   IO.println s!"{called (k + 2)} {eachOf [1, 2, 3]}"
   (← IO.getStdout).flush
-  IO.println s!"{sum k} {sum (k + 1)} {sum (k + 2)} {(kept k).map toText}"
+  IO.println s!"{sum (k + 2)} {sum (k + 3)} {(kept k).map toText}"
