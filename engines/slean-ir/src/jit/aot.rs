@@ -1589,7 +1589,7 @@ pub(super) fn define_with(
     }
     jit.m()
         .define_function(func, &mut ctx)
-        .map_err(|e| format!("{e:?}"))?;
+        .map_err(|e| super::not_compiled(name, e))?;
     jit.record_unwind(func, &ctx)?;
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
@@ -1907,7 +1907,7 @@ fn init_fn(
     }
     jit.m()
         .define_function(func, &mut ctx)
-        .map_err(|e| format!("{sym}: {e:?}"))?;
+        .map_err(|e| super::not_compiled(sym, e))?;
     jit.record_unwind(func, &ctx)?;
 
     jit.m().clear_context(&mut ctx);
@@ -2003,7 +2003,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     }
     jit.m()
         .define_function(func, &mut ctx)
-        .map_err(|e| format!("{sym}: {e:?}"))?;
+        .map_err(|e| super::not_compiled(sym, e))?;
     jit.record_unwind(func, &ctx)?;
 
     jit.m().clear_context(&mut ctx);
@@ -2088,7 +2088,7 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     }
     jit.m()
         .define_function(func, &mut ctx)
-        .map_err(|e| format!("_slean_literals_init: {e:?}"))?;
+        .map_err(|e| super::not_compiled("_slean_literals_init", e))?;
     jit.record_unwind(func, &ctx)?;
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;

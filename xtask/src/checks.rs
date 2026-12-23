@@ -68,6 +68,11 @@ pub(crate) const TABLE: Table = &[
     // On a release's archive: the cycle's toolchain is of another profile.
     ("errors-alone", In("release_gate.rs")),
     // The cycle's others, by [`run_due`].
+    // Lean's compiled tests as slean compiles them from their IR: `oracle lean-tests` compiles their C.
+    (
+        "aot-bench --lean-src {lean4} --toolchain {toolchain} --pile compile --runs 1",
+        Every(1, 5),
+    ),
     ("alloc-stress --sanitizer address", Every(1, 2)),
     ("compiler-diff --slean {lean} --sample 3000", Every(1, 2)),
     // (Its sources and Mathlib's cache are GitHub's: a machine without it takes them from another's work directory.)
@@ -148,16 +153,18 @@ pub(crate) const TABLE: Table = &[
          --slean-env SLEAN_TUNE=jit-threshold=1",
         Every(1, 1),
     ),
-    // (The same with each of the two ways to count references in every batch: a function's size decides otherwise.
-    // slean's own programs run once more so in `oracle soundness-corpus`.)
+    // (The same with each of the two ways to count references in every batch: a function's size decides otherwise. One
+    // of them has Cranelift's verifier look at the code, the other compiles a function at its third call, together with
+    // those that it has called: at the first it has called none. slean's own programs run once more so in `oracle
+    // soundness-corpus`.)
     (
         "oracle lean-tests --filter tests/compile/ --strict --no-latest --slean {lean} \
-         --slean-env SLEAN_TUNE=jit-threshold=1,jit-rc-inline-max=0",
+         --slean-env SLEAN_TUNE=jit-threshold=1,jit-rc-inline-max=0 --slean-env SLEAN_DEBUG=cranelift-verify",
         Every(1, 1),
     ),
     (
         "oracle lean-tests --filter tests/compile/ --strict --no-latest --slean {lean} \
-         --slean-env SLEAN_TUNE=jit-threshold=1,jit-rc-inline-max=1000000000",
+         --slean-env SLEAN_TUNE=jit-threshold=3,jit-rc-inline-max=1000000000",
         Every(1, 1),
     ),
     ("oracle library --slean {lean}", Every(1, 1)),

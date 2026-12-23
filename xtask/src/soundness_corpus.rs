@@ -280,23 +280,40 @@ fn tool(program: &Path, cwd: &Path) -> Spec {
         .timeout(RUN_TIMEOUT)
 }
 
+/// `lean F.lean` for the corpus's `file`, in a copy of its directory of its own, `work`, as `slean-tests` runs it: a
+/// file may name itself or one beside it, and what it writes is nobody else's. (Until Dec 23 it ran where the corpus
+/// was started. Three programs that start `lean --run` on themselves said "no such file or directory" with both, and
+/// passed.)
 fn run_lean(
     lean: &Path,
     file: &Path,
-    xdg_cache: &Path,
+    work: &Path,
     extra_env: &[(&str, &str)],
 ) -> Result<(i32, String), String> {
-    let mut spec = tool(lean, Path::new("."))
-        .arg(file)
-        .env("XDG_CACHE_HOME", xdg_cache);
+    let (Some(dir), Some(name)) = (file.parent(), file.file_name()) else {
+        return Err(format!("{}: no file", file.display()));
+    };
+    let copy = work.join("files");
+    crate::util::copy_tree(dir, &copy)?;
+    let mut spec = tool(lean, &copy)
+        .arg(name)
+        .env("XDG_CACHE_HOME", work.join("cache"));
     for (k, v) in extra_env {
         spec = spec.env(k, v);
     }
-    let (code, said) = run_ended(spec, &xdg_cache.with_extension("log"))?;
+    let (code, said) = run_ended(spec, &work.with_extension("log"))?;
+    // (a copy's own path is another one in each run)
+    let said = said.replace(&copy.display().to_string(), "<dir>");
     match two_verdicts(&said) {
         Some(l) => Err(l),
         None => Ok((code, said)),
     }
+}
+
+/// The file that a run of stock Lean's says it doesn't find.
+fn missing_file(output: &str) -> Option<&str> {
+    let (_, rest) = output.split_once("no such file or directory (error code: 2)\n  file: ")?;
+    rest.lines().next()
 }
 
 /// slean's report that its kernel rejected a declaration, then accepted it when it checked it again for
@@ -324,7 +341,7 @@ fn verify_olean_with_stock_leanchecker(
     let src_copy = copy_dir.join(format!("{mod_name}.lean"));
     std::fs::copy(file, &src_copy).map_err(|e| format!("copy {}: {e}", file.display()))?;
     let olean = copy_dir.join(format!("{mod_name}.olean"));
-    let build = tool(&slean.lean, Path::new("."))
+    let build = tool(&slean.lean, &copy_dir)
         .args(["-R".as_ref(), copy_dir.as_os_str(), "-o".as_ref()])
         .args([&olean, &src_copy])
         .env("XDG_CACHE_HOME", copy_dir.join("xdg"));
@@ -390,7 +407,7 @@ fn verify_lean_case(
         ran = run_lean(
             &stock.lean,
             file,
-            &case_tmp.join(format!("xdg_stock_{run}")),
+            &case_tmp.join(format!("stock_{run}")),
             &[],
         );
         if !ran
@@ -404,12 +421,18 @@ fn verify_lean_case(
         name: name.clone(),
         reason: e,
     })?;
+    if let Some(file) = missing_file(&stock_out) {
+        return Err(CaseFailure {
+            name,
+            reason: format!("it asks for {file}, which isn't there: such a case tests nothing"),
+        });
+    }
     let stock_axioms = extract_axiom_lines(&stock_out);
 
     let repeats = force_repeat.unwrap_or(dir.repeat);
     let compared = |way: Way, run: usize| -> Result<(), Apart> {
-        let xdg = case_tmp.join(format!("xdg_slean_{way:?}_{run}"));
-        let (code, out) = run_lean(&slean.lean, file, &xdg, way.env())?;
+        let work = case_tmp.join(format!("slean_{way:?}_{run}"));
+        let (code, out) = run_lean(&slean.lean, file, &work, way.env())?;
         let short = |s: &str, n: usize| s.chars().take(n).collect::<String>();
         if code != stock_code {
             return Err(format!(
@@ -906,6 +929,14 @@ pub fn run_fuzz(
     let active_seed = seed.unwrap_or(0x51ea_a500_2026_1221u64 ^ (rounds as u64));
     let mut rng = Random::new(active_seed);
     let mut generated: Vec<(String, PathBuf, usize)> = Vec::new();
+    // (each file in a directory of its own, which its runs copy)
+    let put = |name: &str, src: &str| -> Result<PathBuf, String> {
+        let dir = tmp_root.join("files").join(name);
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let p = dir.join(format!("{name}.lean"));
+        std::fs::write(&p, src).map_err(|e| e.to_string())?;
+        Ok(p)
+    };
 
     // 1. A heavy closed constant, a right proof over it and a wrong one
     for r in 0..rounds {
@@ -925,8 +956,7 @@ pub fn run_fuzz(
             spin + target,
             spin + target + 1
         );
-        let p = tmp_root.join(format!("fuzz_heavy_{r}.lean"));
-        std::fs::write(&p, src).map_err(|e| e.to_string())?;
+        let p = put(&format!("fuzz_heavy_{r}"), &src)?;
         generated.push((format!("heavy_{r}"), p, 3));
     }
 
@@ -948,8 +978,7 @@ pub fn run_fuzz(
              #print axioms good_{i}\n\
              #print axioms bad_{i}\n"
         );
-        let p = tmp_root.join(format!("fuzz_codec_{i}.lean"));
-        std::fs::write(&p, src).map_err(|e| e.to_string())?;
+        let p = put(&format!("fuzz_codec_{i}"), &src)?;
         generated.push((format!("codec_{i}"), p, 1));
     }
 
@@ -985,8 +1014,7 @@ pub fn run_fuzz(
                 ));
             }
         }
-        let p = tmp_root.join(format!("fuzz_ind_{r}.lean"));
-        std::fs::write(&p, src).map_err(|e| e.to_string())?;
+        let p = put(&format!("fuzz_ind_{r}"), &src)?;
         generated.push((format!("ind_d{depth}_k{kind}_r{r}"), p, 1));
     }
 
@@ -1010,8 +1038,7 @@ pub fn run_fuzz(
             u1.max(v1),
             u2.max(v2)
         );
-        let p = tmp_root.join(format!("fuzz_univ_{r}.lean"));
-        std::fs::write(&p, src).map_err(|e| e.to_string())?;
+        let p = put(&format!("fuzz_univ_{r}"), &src)?;
         generated.push((format!("univ_r{r}"), p, 1));
     }
 
@@ -1137,6 +1164,37 @@ mod tests {
         let stopped = run("while :; do echo x; done").unwrap_err();
         assert!(stopped.contains("timed out"), "{stopped}");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 040 FR92: a case runs in a copy of its directory, by its bare name: it finds itself and the files beside it,
+    /// and what it writes is gone with the copy. Where stock Lean says that a file isn't there, the case tests nothing.
+    #[test]
+    #[cfg(unix)]
+    fn a_case_runs_in_a_copy_of_its_directory() {
+        let dir = std::env::temp_dir().join(format!("slean-case-copy-{}", std::process::id()));
+        let files = dir.join("case");
+        std::fs::create_dir_all(&files).unwrap();
+        std::fs::write(files.join("Case.lean"), "the case\n").unwrap();
+        std::fs::write(files.join("beside.txt"), "beside it\n").unwrap();
+        let lean = dir.join("lean");
+        slean_test_env::script(
+            &lean,
+            "#!/bin/sh\npwd; echo \"$1\"; cat \"$1\" beside.txt; echo more > written; echo more >> \"$1\"\n",
+        );
+        let case = files.join("Case.lean");
+        for run in ["a", "b"] {
+            let said = super::run_lean(&lean, &case, &dir.join(run), &[]).unwrap();
+            assert_eq!(
+                said,
+                (0, "<dir>\nCase.lean\nthe case\nbeside it\n".to_string())
+            );
+        }
+        assert_eq!(std::fs::read_dir(&files).unwrap().count(), 2);
+        std::fs::remove_dir_all(&dir).unwrap();
+        let said = "exit code 1\nno such file or directory (error code: 2)\n  file: Case.lean\n";
+        assert_eq!(super::missing_file(said), Some("Case.lean"));
+        let on_purpose = "error \"no such file or directory (error code: 2)\"\n";
+        assert_eq!(super::missing_file(on_purpose), None);
     }
 
     /// spec 040 FR92: what ends without a verdict of the kernel or the reader refuses nothing, though it exits

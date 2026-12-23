@@ -16,16 +16,18 @@ use crate::code::FxMap;
 use slean_base::name;
 use std::sync::Arc;
 
-use cranelift_codegen::Context;
 use cranelift_codegen::ir::{
     self, AbiParam, InstBuilder, MemFlagsData, StackSlotData, StackSlotKind, UserFuncName,
     condcodes::IntCC, types,
 };
 use cranelift_codegen::isa::CallConv;
 use cranelift_codegen::settings::{self, Configurable};
+use cranelift_codegen::{CodegenError, Context};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Switch, Variable};
 use cranelift_jit::{JITBuilder, JITModule};
-use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, default_libcall_names};
+use cranelift_module::{
+    DataDescription, DataId, FuncId, Linkage, Module, ModuleError, default_libcall_names,
+};
 
 use crate::abi::{self, Obj};
 use crate::code::{FnId, Scope, intern, intern_in, name_of};
@@ -1223,6 +1225,20 @@ fn verify_ir() -> bool {
     cfg!(debug_assertions) || slean_base::debug("cranelift-verify")
 }
 
+/// Why Cranelift made no code of `what`. An error that its verifier finds ([`verify_ir`]) is slean's, and is said on
+/// standard error too: a function that isn't compiled just in time stays interpreted, and only the log says why.
+fn not_compiled(what: impl std::fmt::Display, e: ModuleError) -> String {
+    let why = format!("{what}: {e:?}");
+    if of_the_verifier(&e) {
+        slean_base::eprintln!("slean-ir: Cranelift's verifier: {why}");
+    }
+    why
+}
+
+fn of_the_verifier(e: &ModuleError) -> bool {
+    matches!(e, ModuleError::Compilation(CodegenError::Verifier(_)))
+}
+
 /// The Cranelift settings of [`host_isa`] (spec 015 FR11): frame pointers and unwind information
 /// always; position-independent code optimized for speed in object files (`pic`, compiled once
 /// per library), unoptimized code just in time, where compilation time counts against the
@@ -1446,7 +1462,7 @@ fn build_rc_helpers() -> Result<RcHelpers, String> {
         far_references(&mut ctx.func);
         module
             .define_function(slow, &mut ctx)
-            .map_err(|e| format!("dec_slow: {e:?}"))?;
+            .map_err(|e| not_compiled("dec_slow", e))?;
         module.clear_context(&mut ctx);
     }
     let mut ids = Vec::new();
@@ -1479,7 +1495,7 @@ fn build_rc_helpers() -> Result<RcHelpers, String> {
         far_references(&mut ctx.func);
         module
             .define_function(id, &mut ctx)
-            .map_err(|e| format!("{name}: {e:?}"))?;
+            .map_err(|e| not_compiled(name, e))?;
         module.clear_context(&mut ctx);
         ids.push(id);
     }
@@ -2263,7 +2279,7 @@ impl Jit {
         }
         self.m()
             .define_function(func, &mut ctx)
-            .map_err(|e| format!("{name}: {e:?}"))?;
+            .map_err(|e| not_compiled(name, e))?;
         self.record_unwind(func, &ctx)
             .map_err(|e| format!("{name}: {e}"))?;
         if perf_map::enabled() {
@@ -5240,6 +5256,39 @@ mod settings_tests {
         if cfg!(debug_assertions) {
             assert!(verify_ir());
         }
+    }
+
+    /// spec 015 FR11: what the verifier finds is known from Cranelift's other refusals: here a function that returns one of
+    /// two words, and one that is there already.
+    #[test]
+    fn what_the_verifier_finds_is_known() {
+        let mut flags = settings::builder();
+        for (k, v) in cranelift_settings(false, true) {
+            flags.set(k, v).unwrap();
+        }
+        let host = cranelift_native::builder().unwrap();
+        let isa = host.finish(settings::Flags::new(flags)).unwrap();
+        let mut module = JITModule::new(JITBuilder::with_isa(isa, default_libcall_names()));
+        let mut define = |returned: usize| {
+            let mut ctx = module.make_context();
+            let words = [AbiParam::new(types::I64); 2];
+            ctx.func.signature.returns.extend(words);
+            let id = module.declare_function("two", Linkage::Export, &ctx.func.signature);
+            let mut fctx = FunctionBuilderContext::new();
+            let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+            let entry = b.create_block();
+            b.switch_to_block(entry);
+            b.seal_block(entry);
+            let values: Vec<_> = (0..returned)
+                .map(|i| b.ins().iconst(types::I64, i as i64))
+                .collect();
+            b.ins().return_(&values);
+            b.finalize(module.target_config());
+            module.define_function(id.unwrap(), &mut ctx)
+        };
+        assert!(of_the_verifier(&define(1).unwrap_err()));
+        define(2).unwrap();
+        assert!(!of_the_verifier(&define(2).unwrap_err()));
     }
 
     /// spec 015 FR94: an object asks for no instruction that a CPU of its architecture may lack, whichever this one has;
