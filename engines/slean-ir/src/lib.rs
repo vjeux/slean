@@ -19,6 +19,7 @@ pub mod jit;
 pub mod library;
 pub mod load;
 pub mod name;
+pub mod native;
 pub mod opt;
 pub mod packobj;
 pub mod precompile;

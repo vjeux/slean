@@ -30,7 +30,6 @@ slean-base	sync	UNSEEN	thread-local	thread	how many locks this thread holds whos
 slean-base	sync	WAITS	atomic	process	since when each waiting thread waits (spec 044 FR38), the process's machinery
 slean-ir	abi	SESSION_HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-ir	interp	JIT	once	immutable	whether the JIT runs, read once from the process environment or configuration, before any session
-slean-ir	interp::native_lookups	L	lock	process	serializes native symbol lookups, so that each is looked up once
 slean-ir-capi	name_obj	C	once	immutable	each function id's Lean name, made once from its interned name: the same name whatever ran before
 slean-kernel-lean	nbe_bridge::Known::new	NEXT	atomic	process	a counter making stores' ids unique
 slean-lake	build::lake_workers	ENDING	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)

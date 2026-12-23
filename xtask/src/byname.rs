@@ -61,7 +61,7 @@ const CALLS: &[(&str, usize)] = &[
     ("dynsym::find", 0),
     ("lookup_symbol", 0),
     ("lookup_native", 0),
-    ("lookup_library", 0),
+    ("lookup_declared", 0),
     ("port::resolve", 0),
     ("register_init_constant", 1),
     ("eval_constant", 1),
@@ -105,17 +105,12 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
         "engines/slean-ir/src/interp.rs",
         "lookup_symbol",
-        "the IR interpreter: the C symbol of a declaration it calls natively (its IR's extern/native name, or the mangled name of a compiled declaration: any declaration of the loaded modules)",
+        "the C++ ABI's functions by which the IR interpreter throws Lean's C++ exceptions, seven names of its own",
     ),
     (
         "engines/slean-ir/src/jit/mod.rs",
         "lookup_symbol",
-        "the JIT: C symbols of the declarations its IR calls (extern names, mangled compiled names)",
-    ),
-    (
-        "engines/slean-ir/src/jit/aot.rs",
-        "lookup_symbol",
-        "object code: C symbols of the declarations a module calls",
+        "the JIT's linker: the runtime's functions that compiled code calls, by the names slean's compiler writes, and the declarations whose address it was given (spec 015 FR93); and `refused_symbol`: whether the `@[export]` name that a file chose is the system's or slean's own",
     ),
     (
         "engines/slean-ir/src/fileenv/linked.rs",
@@ -123,29 +118,24 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "spec 015 FR77: which function the process has under the name of a shared library's module's initializer, or under one that such a library calls (its ELF dynamic symbols), compared with the module's own; none is called",
     ),
     (
-        "engines/slean-ir/src/interp.rs",
+        "engines/slean-ir/src/native.rs",
         "lookup_native",
-        "the IR interpreter: the C symbol of a declaration it calls natively (boxed or mangled name, or its @[export] name), found only in slean's executable or a library slean-ir opened or the user named (spec 003 FR14)",
+        "what runs for a declaration (spec 015 FR93), for the interpreter, the JIT and object code: the C function an extern names, and for a function of Lean's own library its symbols, found only in slean's own code (spec 015 FR74)",
+    ),
+    (
+        "engines/slean-ir/src/native.rs",
+        "lookup_declared",
+        "what runs for a declaration (spec 015 FR93): the symbols of a user's declaration (boxed or mangled name, or its @[export] name), found only in slean's executable or a library slean-ir opened or the user named (spec 003 FR14, FR25)",
     ),
     (
         "engines/slean-ir/src/jit/mod.rs",
         "lookup_native",
-        "the JIT: C symbols of the declarations its IR calls (extern names, boxed wrappers, mangled compiled names), found only where spec 003 FR14 allows",
-    ),
-    (
-        "engines/slean-ir/src/interp.rs",
-        "lookup_library",
-        "the IR interpreter: `lookup_native`'s names, for a function of Lean's own library: found only in slean's own code (spec 015 FR74)",
+        "whether this process has the C function that an extern names (`has_c_function`), found only where spec 003 FR14 allows",
     ),
     (
         "engines/slean-ir/src/jit/mod.rs",
-        "lookup_library",
-        "the JIT: `lookup_native`'s names, for a function of Lean's own library: found only in slean's own code (spec 015 FR74)",
-    ),
-    (
-        "engines/slean-ir/src/jit/aot.rs",
-        "lookup_native",
-        "object code: C symbols of the declarations a module calls, found only where spec 003 FR14 allows",
+        "lookup_declared",
+        "whether the `@[export]` name that a file chose is the system's or slean's own (`refused_symbol`)",
     ),
     (
         "ports/slean-ir-capi/src/lib.rs",

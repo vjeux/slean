@@ -29,8 +29,9 @@ use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, default
 
 use crate::abi::{self, Obj};
 use crate::code::{FnId, Scope, intern, intern_in, name_of};
-use crate::interp::{self, Env, Kind, Named, SharedEnv};
+use crate::interp::{self, Env, Named, SharedEnv};
 use crate::name::{Name, mangled_boxed_name};
+use crate::native::{self, Kind};
 use crate::opt::reuse::{Outcome, Reused};
 use crate::types::*;
 
@@ -39,7 +40,7 @@ mod damage;
 pub(crate) mod escape;
 mod inline;
 mod ir_dump;
-mod ops;
+pub(crate) mod ops;
 mod perf_map;
 pub mod shim;
 mod stack_alloc;
@@ -53,7 +54,8 @@ pub trait JitEnv: Env + Send + Sync {
 
     /// The IR declaration of `f` but its body.
     fn signature(&self, f: &Name) -> Option<Signature> {
-        self.body(f).map(Signature::new)
+        let linked = |d: &Decl| self.stock_links(d.name());
+        self.body(f).map(|d| Signature::new(d, linked))
     }
 
     /// spec 015 FR74, FR78: the id by which compiled code calls `f` back in the interpreter, whatever
@@ -63,21 +65,9 @@ pub trait JitEnv: Env + Send + Sync {
         intern(f)
     }
 
-    /// spec 015 FR74: the native code of the declaration `f` whose symbol is `sym`: slean's own when `f`
-    /// is Lean's library's here.
-    fn native(&self, f: &Name, sym: &str) -> *mut std::ffi::c_void {
-        match self.gives(Scope::Library, f) {
-            true => abi::lookup_library(sym),
-            false => abi::lookup_declared(sym),
-        }
-    }
-
-    /// [`JitEnv::native`] of the C function `sym` that the extern `f` stands for.
-    fn native_c(&self, f: &Name, sym: &str) -> *mut std::ffi::c_void {
-        match self.gives(Scope::Library, f) {
-            true => abi::lookup_library(sym),
-            false => abi::lookup_native(sym),
-        }
+    /// The declaration that this environment gives `f`, without waiting for one (spec 015 FR75).
+    fn given(&self, f: &Name) -> Option<Arc<crate::code::Code>> {
+        interp::given(self, self.id(f))
     }
 
     /// Whether the code of `d` may be compiled here: not when a name in its body gives a function its
@@ -94,13 +84,6 @@ pub trait JitEnv: Env + Send + Sync {
     fn places(&self, m: &Name) -> Result<crate::init_order::Places, String> {
         let _ = m;
         Ok(Default::default())
-    }
-
-    /// The address of native code compiled just in time earlier for the declaration `f` has
-    /// here (its C signature), if any.
-    fn jitted(&self, f: &Name) -> Option<usize> {
-        let code = self.code(intern(f))?;
-        code.jit_code().map(|j| j.unboxed)
     }
 }
 
@@ -355,21 +338,17 @@ fn ir_size(b: &FnBody) -> usize {
     n
 }
 
-/// spec 015 FR79: whether `f` is an extern that the interpreter finds no native code of, or no function at all
-/// (spec 015 FR77: a name in a precompiled library that nothing says whose it is).
-fn lacks_native_code(env: &dyn JitEnv, f: &Name) -> bool {
-    if env.why_missing(intern(f)).is_some() {
-        return true;
-    }
-    !env.stock_links(f)
-        && env.signature(f).is_some_and(|d| d.ext().is_some())
-        && wrapper_of(env, f, &mangled_boxed_name(&env.symbol_stem(f))).is_null()
-}
-
-/// The boxed wrapper `bsym` of the extern `f`: its module's (spec 003 FR25), else what the process has.
-fn wrapper_of(env: &dyn JitEnv, f: &Name, bsym: &str) -> *mut std::ffi::c_void {
-    env.own_code(f, None, Kind::Signature)
-        .map_or_else(|| env.native(f, bsym), |own| own.boxed)
+/// spec 015 FR79: whether running `f` is an error: an extern that nothing runs for, or no function at all (spec 015
+/// FR77: a name in a precompiled library that nothing says whose it is).
+fn runs_nothing(env: &dyn JitEnv, f: &Name) -> bool {
+    env.why_missing(intern(f)).is_some()
+        || env
+            .signature(f)
+            .filter(|d| d.ext().is_some())
+            .is_some_and(|d| {
+                let code = env.given(f);
+                code.is_some_and(|code| native::runs_nothing(env, &d, &code))
+            })
 }
 
 /// Compiles the batch of [`compile_hot`]: the number of functions compiled and their IR size, or
@@ -438,7 +417,7 @@ fn hot_batch(
         // through the interpreter's frames to its handler and cannot through compiled ones.
         let mut called = Vec::new();
         body.callees(&mut called);
-        if let Some(f) = called.iter().find(|f| lacks_native_code(&**env, f)) {
+        if let Some(f) = called.iter().find(|f| runs_nothing(&**env, f)) {
             if id == code.id {
                 return Err(format!("{f} has no native code"));
             }
@@ -564,17 +543,7 @@ pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> O
     if code.scope != Scope::Env && !env.gives(code.scope, &code.name) {
         return None;
     }
-    let d = env.signature(&code.name)?;
-    let Some(ExternEntry::Standard(_, sym)) = c_extern_entry(d.ext()?) else {
-        return None;
-    };
-    let native = match code.scope {
-        Scope::Library => abi::lookup_library(sym),
-        _ => abi::lookup_native(sym),
-    };
-    if !ops::has_inline(sym) && native.is_null() {
-        return None;
-    }
+    native::c_function(&env.signature(&code.name)?, code.scope)?;
     let b = boxed_version(&*env, &code.name)?;
     let compiled = slean_base::panic::catching(|| {
         let interp_env: Arc<SharedEnv> = env.clone();
@@ -1700,28 +1669,6 @@ impl Jit {
         }
     }
 
-    /// The native code of `f`, declared `d` and no extern, if this process has it, for a call: whether it is
-    /// the boxed version's, its symbol and its address.
-    fn native_of(&self, f: &Name, d: &Signature) -> (bool, String, *mut std::ffi::c_void) {
-        let sym = self.c_name(d);
-        match self.env.own_code(f, None, Kind::Function) {
-            None => (false, sym.clone(), self.env.native(f, &sym)),
-            Some(own) if own.entry.is_null() && !own.boxed.is_null() => {
-                let bsym = mangled_boxed_name(&self.env.symbol_stem(f));
-                (true, bsym, own.boxed)
-            }
-            Some(own) => (false, sym, own.entry),
-        }
-    }
-
-    /// spec 015 FR79: the C function that a call of `f`, declared `d`, is in the code made here: the one its
-    /// declaration names, where that is linked ([`crate::interp::Env::stock_links`]). Whatever computes
-    /// something in place of such a call asks this too, as the declaration's definition may say something
-    /// else.
-    fn c_function<'d>(&self, f: &Name, d: &'d Signature) -> Option<&'d str> {
-        (d.c_symbol()).filter(|_| self.env.stock_links(f))
-    }
-
     /// How to call `f`, declaring it in the module if needed; `caller` calls it (the probe log names
     /// it with a miss, spec 015 FR17).
     fn callee(&mut self, f: &Name, caller: FnId) -> Result<Callee, String> {
@@ -1760,66 +1707,49 @@ impl Jit {
         if self.is_aot() {
             return self.aot_callee(f, decl);
         }
-        if decl.ext().is_some() {
-            // An `extern` with a C function: inline when `lean.h` defines it inline and we have
-            // its lowering, else call it directly if this process has it as a symbol
-            // (static-inline functions of `lean.h` are not symbols), else through the boxed
-            // wrapper Lean compiled for it.
-            //
-            // spec 015 FR79: for an extern of Lean's library ([`Jit::c_function`]). Any other is what the
-            // interpreter finds, a wrapper or nothing, whatever C function it names: its definition may say
-            // something else than the C function computes, which stock Lean never runs for it.
-            if let Some(sym) = self.c_function(f, &decl).map(str::to_string) {
-                if ops::has_inline(&sym) {
-                    return Ok(Callee::Inline { cname: sym, decl });
-                }
-                let p = self.env.native_c(f, &sym);
-                if !p.is_null() {
-                    // A C function with the declaration's own symbol takes every parameter, as
-                    // the declarations Lean compiles do and as the interpreter calls it (spec 015
-                    // FR1); any other C function takes Lean's C convention, without the
-                    // irrelevant parameters.
-                    let extern_c = sym != self.c_name(&decl);
-                    let sig = self.signature(&decl, extern_c);
-                    let func = self.declare_import_at(&sym, p, &sig)?;
-                    return Ok(Callee::Direct {
-                        func,
-                        decl,
-                        extern_c,
-                    });
-                }
-            }
-            let bsym = mangled_boxed_name(&self.env.symbol_stem(f));
-            let p = wrapper_of(&*self.env, f, &bsym);
-            if !p.is_null() {
-                return self.boxed_callee(decl, &bsym, p);
-            }
-            self.probe_miss(f, &bsym, caller);
-            return Ok(Callee::Interp(decl));
-        }
-        let (boxed, sym, p) = self.native_of(f, &decl);
-        if boxed {
-            return self.boxed_callee(decl, &sym, p);
-        }
-        if !p.is_null() {
-            let sig = self.signature(&decl, false);
+        let Some(code) = self.env.given(f) else {
+            return Ok(Callee::Unresolved);
+        };
+        // An `extern` with a C function: inline when `lean.h` defines it inline and we have its lowering, else called
+        // directly.
+        if let Some((sym, at)) = native::c_function(&decl, code.scope) {
+            let sym = sym.to_string();
+            let native::At::Here(p) = at else {
+                return Ok(Callee::Inline { cname: sym, decl });
+            };
+            // A C function with the declaration's own symbol takes every parameter, as the declarations Lean compiles
+            // do and as the interpreter calls it (spec 015 FR1); any other C function takes Lean's C convention,
+            // without the irrelevant parameters.
+            let extern_c = sym != self.c_name(&decl);
+            let sig = self.signature(&decl, extern_c);
             let func = self.declare_import_at(&sym, p, &sig)?;
+            return Ok(Callee::Direct {
+                func,
+                decl,
+                extern_c,
+            });
+        }
+        // Its own native code; an extern's is its wrapper.
+        let own = native::of(&*self.env, &code, Some(caller), "jit");
+        if decl.ext().is_none() && !own.entry.is_null() {
+            let sig = self.signature(&decl, false);
+            let func = self.declare_import_at(&self.c_name(&decl), own.entry, &sig)?;
             return Ok(Callee::Direct {
                 func,
                 decl,
                 extern_c: false,
             });
         }
-        self.probe_miss(f, &sym, caller);
-        if let Some(addr) = self.env.jitted(f) {
+        if !own.boxed.is_null() {
+            let bsym = mangled_boxed_name(&self.env.symbol_stem(f));
+            return self.boxed_callee(decl, &bsym, own.boxed);
+        }
+        if let Some(code_now) = code.jit_code() {
             // spec 015 FR12: through its entry slot when its batch may be compiled again, so that
             // callers compiled before call the thorough code too.
-            let slot = (tier2_runs() > 0)
-                .then(|| self.env.code(intern(f)))
-                .flatten()
-                .map(|c| entry_slot(&c).addr.as_ptr() as usize);
+            let slot = (tier2_runs() > 0).then(|| entry_slot(&code).addr.as_ptr() as usize);
             return Ok(Callee::Absolute {
-                addr,
+                addr: code_now.unboxed,
                 decl,
                 slot,
                 direct: None,
@@ -1845,19 +1775,6 @@ impl Jit {
         sig.returns.push(AbiParam::new(types::I64));
         let func = self.declare_import_at(bsym, p, &sig)?;
         Ok(Callee::Boxed { func, decl })
-    }
-
-    /// Logs that this process has no native `sym` for `f`, which `caller` calls (spec 015 FR17).
-    fn probe_miss(&self, f: &Name, sym: &str, caller: FnId) {
-        if crate::probe::enabled() {
-            crate::probe::native_miss(
-                f,
-                sym,
-                self.env.native_module(f).as_ref(),
-                Some(&name_of(caller)),
-                "jit",
-            );
-        }
     }
 
     fn declare_import(&mut self, sym: &str, sig: &ir::Signature) -> Result<FuncId, String> {
@@ -2756,7 +2673,7 @@ fn ranges_of(
         if let Some(x) = known.get(f) {
             return x.clone();
         }
-        let x: Option<Arc<str>> = env.signature(f).and_then(|d| d.c_symbol().map(Arc::from));
+        let x: Option<Arc<str>> = env.signature(f).and_then(|d| d.c_function().map(Arc::from));
         known.insert(f.clone(), x.clone());
         x
     };
@@ -2830,9 +2747,9 @@ enum NatOp {
     ByteGet,
 }
 
-/// The [`NatOp`] a call of `f` is, if any: by the C function it is ([`Jit::c_function`]).
+/// The [`NatOp`] a call of `f` is, if any: by the C function it is ([`Signature::c_function`]).
 fn nat_op(jit: &Jit, f: &Name) -> Option<NatOp> {
-    match jit.c_function(f, &jit.env.signature(f)?)? {
+    match jit.env.signature(f)?.c_function()? {
         "lean_nat_add" => Some(NatOp::Add),
         "lean_nat_dec_le" => Some(NatOp::DecLe),
         "lean_nat_dec_lt" => Some(NatOp::DecLt),
@@ -4853,11 +4770,13 @@ impl Translator<'_, '_> {
         // A constant whose declaration the environment does not give now (spec 015 FR10) is
         // computed by the interpreter, below, which finds its native variable if it has one and
         // raises the error when it is unknown.
-        if let Some(decl) = self.jit.env.signature(f) {
-            let kind = Kind::of(0, decl.ext().is_some());
-            let own = self.jit.env.own_code(f, None, kind);
-            let native = || self.jit.env.native(f, &self.jit.c_name(&decl));
-            let p = own.map_or_else(native, |own| own.entry);
+        let given = self
+            .jit
+            .env
+            .signature(f)
+            .and_then(|_| self.jit.env.given(f));
+        if let Some(code) = given {
+            let p = native::of(&*self.jit.env, &code, Some(self.self_id), "jit").entry;
             if !p.is_null() && !self.jit.defined.contains_key(&intern(f)) {
                 // A native constant: its global variable, initialized by its module.
                 let addr = self.b.ins().iconst(types::I64, p as i64);

@@ -21,10 +21,11 @@ use cranelift_object::{ObjectBuilder, ObjectModule};
 use super::{
     Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, c_params, cl_ty, ops,
 };
-use crate::code::{FnId, intern};
+use crate::code::{Code, FnId, Scope, intern};
 use crate::fileenv::ModuleInfo;
 use crate::init_order::{self, Init, Step};
 use crate::name::{IrPhases, Name, module_init_fn_name};
+use crate::native;
 use crate::types::*;
 
 /// The object file of one Lean module being compiled.
@@ -335,37 +336,44 @@ impl Jit {
                     );
                     // spec 003 FR26: a user's extern is C code. Whether the function it names has the
                     // types it is declared with here, only the C compiler can say.
-                    if !self.env.stock_links(f) {
+                    if decl.c_function().is_none() {
                         return match executable {
                             true => Err(format!("the extern {f} is C code")),
                             false => Ok(Callee::Missing(missing)),
                         };
                     }
-                    if ops::has_inline(sym) {
-                        return Ok(Callee::Inline {
-                            cname: sym.clone(),
-                            decl,
-                        });
-                    }
-                    // A C function: exported by the runtime, else (a static-inline function of
-                    // `lean.h` without an inline lowering in `ops`) the boxed wrapper Lean's
-                    // libraries compiled for the extern, else (Lake's own) the linker's to bind.
-                    if crate::abi::lookup_native(sym).is_null() {
-                        if !crate::abi::lookup_declared(&bsym).is_null() {
-                            let n = decl.params().len();
-                            let mut sig = self.m().make_signature();
-                            if n > crate::abi::LEAN_CLOSURE_MAX_ARGS {
-                                sig.params.push(AbiParam::new(types::I64));
-                            } else {
-                                sig.params.extend((0..n).map(|_| AbiParam::new(types::I64)));
-                            }
-                            sig.returns.push(AbiParam::new(types::I64));
-                            self.means(&bsym, false);
-                            let func = self.declare_import(&bsym, &sig)?;
-                            return Ok(Callee::Boxed { func, decl });
+                    match native::c_function(&decl, Scope::Env) {
+                        Some((sym, native::At::Inline)) => {
+                            let cname = sym.to_string();
+                            return Ok(Callee::Inline { cname, decl });
                         }
-                        if !executable || sym.starts_with("lean_") {
-                            return Ok(Callee::Missing(missing));
+                        // Exported by the runtime.
+                        Some((_, native::At::Here(_))) => {}
+                        // A static-inline function of `lean.h` without an inline lowering in `ops`: the boxed wrapper
+                        // Lean's libraries compiled for the extern, else (Lake's own) the linker's to bind.
+                        None => {
+                            let wrapper =
+                                |code: Arc<Code>| native::of(&*self.env, &code, None, "aot").boxed;
+                            if self
+                                .env
+                                .given(f)
+                                .is_some_and(|code| !wrapper(code).is_null())
+                            {
+                                let n = decl.params().len();
+                                let mut sig = self.m().make_signature();
+                                if n > crate::abi::LEAN_CLOSURE_MAX_ARGS {
+                                    sig.params.push(AbiParam::new(types::I64));
+                                } else {
+                                    sig.params.extend((0..n).map(|_| AbiParam::new(types::I64)));
+                                }
+                                sig.returns.push(AbiParam::new(types::I64));
+                                self.means(&bsym, false);
+                                let func = self.declare_import(&bsym, &sig)?;
+                                return Ok(Callee::Boxed { func, decl });
+                            }
+                            if !executable || sym.starts_with("lean_") {
+                                return Ok(Callee::Missing(missing));
+                            }
                         }
                     }
                     let sig = self.signature(&decl, true);
@@ -810,7 +818,7 @@ fn closure_specialize(
 /// function, or a copy it made), else as `env` gives it.
 fn signature_in(made: &[&FxMap<Name, Arc<Decl>>], f: &Name, env: &dyn JitEnv) -> Option<Signature> {
     match made.iter().find_map(|m| m.get(f)) {
-        Some(d) => Some(Signature::new(d.clone())),
+        Some(d) => Some(Signature::new(d.clone(), |_| false)),
         None => env.signature(f),
     }
 }
@@ -1004,7 +1012,9 @@ fn compile_module(
     // spec 046 FR11: a read of a constant whose value is a small scalar built from literals is
     // that literal.
     for d in funcs.iter_mut() {
-        if let Some(rw) = crate::conv::scalar_const::fold(d, &|f: &Name| env.body(f)) {
+        if let Some(rw) =
+            crate::conv::scalar_const::fold(d, &|f| env.body(f), &|f| env.signature(f))
+        {
             *d = Arc::new(rw);
             overlay_decls.insert(d.name().clone(), d.clone());
         }
@@ -1084,7 +1094,7 @@ fn compile_module(
         let decl = Arc::new(if executable {
             crate::opt::rc_opt::optimize_rc(&d_stacked, &|f| {
                 let d = signature_in(&[&all_funcs_map, &overlay_decls], f, &*env)?;
-                d.c_symbol().map(Into::into)
+                d.c_function().map(Into::into)
             })
         } else {
             d_stacked.into_owned()

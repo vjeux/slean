@@ -755,6 +755,15 @@ impl Linked {
         Some(Arc::new(code))
     }
 
+    /// Whether stock Lean links the C function that `d` names: of a function of Lean's library, and of a package's
+    /// extern that slean runs without the package's C.
+    fn links(&self, d: &Decl) -> bool {
+        match d.name().owner() {
+            None => self.find_core(d.name()).is_some(),
+            Some(_) => crate::c_types::links(d),
+        }
+    }
+
     /// The declaration `f`, which is at `p` in module `m`, without its body.
     fn signature_at(&self, m: usize, p: At, f: &Name) -> Result<DeclSig, String> {
         let mut decoder = self.decoders[m].lock().unwrap();
@@ -929,7 +938,7 @@ impl Env for Linked {
         &self,
         f: &Name,
         _: Option<crate::code::World>,
-        _: crate::interp::Kind,
+        _: crate::native::Kind,
     ) -> Option<Option<abi::Object>> {
         f.owner()?;
         let clear = |i: &usize| matches!(self.declares_two(*i, &f.plain()), Ok(None));
@@ -995,7 +1004,7 @@ impl Env for Linked {
     fn stock_links(&self, f: &Name) -> bool {
         match f.owner() {
             None => self.find_core(f).is_some(),
-            Some(_) => JitEnv::signature(self, f).is_some_and(|d| crate::c_types::links(&d)),
+            Some(_) => JitEnv::signature(self, f).is_some_and(|d| d.c_function().is_some()),
         }
     }
 
@@ -1098,7 +1107,7 @@ impl JitEnv for Linked {
             let (m, p) = self.find(f)?;
             let d = self.signature_at(m, p, f);
             let d = d.unwrap_or_else(|e| crate::interp::throw(e));
-            Some(Signature::new(Arc::new(match d.is_extern {
+            let d = match d.is_extern {
                 true => self.decl(f, false)?,
                 false => Decl::Fdecl {
                     name: d.name,
@@ -1110,7 +1119,8 @@ impl JitEnv for Linked {
                     },
                     info: DeclInfo::default(),
                 },
-            })))
+            };
+            Some(Signature::new(Arc::new(d), |d| self.links(d)))
         };
         let signature = read();
         let mut known = self.signatures.write().unwrap();

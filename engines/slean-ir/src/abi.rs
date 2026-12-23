@@ -714,18 +714,6 @@ fn surely_not_native_given(name: &str, own_lacks: impl FnOnce() -> bool) -> bool
         && natives_lack(name)
 }
 
-/// spec 015 FR74: the address of `name` as the native implementation of a function of Lean's own
-/// library: slean's own definition (or the math library's), else null. A user's library may define
-/// the symbol too (a function `@[export l_Std_Http_Status_reasonPhrase___boxed]`); stock Lean never
-/// calls that one, its own library, which has them all, coming first.
-pub fn lookup_library(name: &str) -> *mut c_void {
-    let p = lookup_native(name);
-    if p.is_null() || LIBM_NATIVES.contains(&name) || in_executable(p as usize) || is_own(p) {
-        return p;
-    }
-    std::ptr::null_mut()
-}
-
 /// spec 003 FR14 (gap 6): the address of `name` as the native implementation of a declaration
 /// (an `@[extern]` C function, an `@[export]` name, a compiled declaration's symbol), all names
 /// that files on disk (`.ir`, `.olean`) choose. Null unless it is defined by slean's own
@@ -805,7 +793,7 @@ pub fn stock_defines(name: &str) -> bool {
 
 /// Whether `p` is in slean's own program: `lean`, or `libleanshared`, which a user's program that evaluates
 /// Lean code links (the executable is the user's there, and what it defines counts).
-fn is_own(p: *const c_void) -> bool {
+pub(crate) fn is_own(p: *const c_void) -> bool {
     static OWN: slean_base::sync::OnceLock<Vec<(usize, usize)>> = slean_base::sync::OnceLock::new();
     let here = lookup_symbol as *const () as *const c_void;
     if in_executable(here as usize) {

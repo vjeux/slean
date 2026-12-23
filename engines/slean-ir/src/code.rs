@@ -1111,12 +1111,9 @@ pub struct Code {
     /// spec 015 FR77: the loaded library it is code of ([`crate::library::Library::number`]), 0 for
     /// none: it runs in that library's environment, whoever calls it.
     pub library: u32,
-    /// What the lookup of its native symbol found (the interpreter's, `g_native_symbol_cache`),
-    /// read without a lock: 0 for none yet, 1 for nothing, else the address shifted left once and
-    /// whether it is the boxed version's (a symbol is never at address 0). The code's, not its
-    /// name's (spec 015 FR73): a package's function may have the name of one of a module it does
-    /// not import.
-    pub(crate) native: std::sync::atomic::AtomicU64,
+    /// Its native code, once looked for ([`crate::native::of`]): the declaration's, not its name's (spec 015 FR73), as
+    /// a package's function may have the name of one of a module it does not import.
+    pub(crate) native: slean_base::sync::OnceLock<crate::native::Native>,
     /// Native code compiled for this declaration just in time (unless `SLEAN_JIT=0`), once it
     /// ran often enough in the interpreter (`calls`).
     pub jit: slean_base::sync::OnceLock<Option<JitCode>>,

@@ -28,6 +28,7 @@ use crate::abi::{self, Obj};
 use crate::code::*;
 use crate::decode::{Decoder, View};
 use crate::name::{Name, mangled_boxed_name};
+use crate::native::{self, Entry, Kind, Native};
 
 /// The C++ class of an error `ir_interpreter.cpp` throws: `lean::exception`, or the plain
 /// `lean::throwable` of a stack overflow, which `catch (exception &)` does not catch.
@@ -365,41 +366,6 @@ pub trait Env {
         _kind: Kind,
     ) -> Option<Option<abi::Object>> {
         None
-    }
-    /// spec 003 FR25: the native code of the user's declaration `f`, for the interpreter and compiled code
-    /// alike: what [`Env::own_object`] defines under its symbols, and nothing else that this process has of
-    /// those names. Anyone chooses the name a function is exported under. So one of a loaded library is `f`
-    /// by that name alone only where the library has `f`'s boxed version too, or `f`'s definition is not
-    /// here to run instead.
-    fn own_code(&self, f: &Name, world: Option<World>, kind: Kind) -> Option<OwnCode> {
-        let object = self.own_object(f, world, kind)?;
-        let mut own = OwnCode {
-            boxed: std::ptr::null_mut(),
-            entry: std::ptr::null_mut(),
-        };
-        let Some(object) = object else {
-            return Some(own);
-        };
-        let (stem, boxed) = self.native_names(f, !kind.is_constant());
-        if let Some(boxed) = boxed {
-            own.boxed = object.symbol(&boxed);
-        }
-        own.entry = match self.export_name(f) {
-            None => object.symbol(&stem),
-            Some(exported) => {
-                let its = object.is_program()
-                    || match kind {
-                        Kind::Function => !own.boxed.is_null(),
-                        // (the object is the one whose initializer computed it: spec 015 FR83)
-                        Kind::Signature | Kind::Constant | Kind::Variable => true,
-                    };
-                match its {
-                    true => object.symbol(&exported),
-                    false => std::ptr::null_mut(),
-                }
-            }
-        };
-        Some(own)
     }
     /// The imported module that declares `f`, with its initializer's symbol and whether this
     /// process has it, for the probe log (spec 015 FR17); `None` for the module being
@@ -883,47 +849,15 @@ fn jit_threshold() -> u32 {
     })
 }
 
-/// The native code of a function compiled just in time, as the interpreter calls it: through its
-/// boxed wrapper, or its own entry when that takes and returns objects only ([`call_native`]
-/// boxes every argument). Without either, the interpreter runs the function itself.
-fn jit_native(code: &Code) -> Option<Native> {
+/// The native code of a function compiled just in time, as the interpreter enters it ([`Native::entered`]). Without
+/// any, the interpreter runs the function itself.
+fn jit_native(code: &Code) -> Option<Entry> {
     let j = code.jit_code()?;
-    entry(
-        code,
-        j.boxed.map(|b| b as *mut c_void),
-        j.unboxed as *mut c_void,
-    )
-}
-
-/// spec 015 FR10: how the interpreter may enter `code`'s native code, given its boxed wrapper's
-/// address (if any) and its own entry's (null if none): through the wrapper, or through its own
-/// entry only when that returns an object and takes its arguments as they are passed ([`takes_as_passed`]). Any
-/// other function without a wrapper is run by the interpreter instead.
-fn entry(code: &Code, boxed: Option<*mut c_void>, unboxed: *mut c_void) -> Option<Native> {
-    match boxed {
-        Some(b) if !b.is_null() => Some(Native {
-            addr: b,
-            boxed: true,
-        }),
-        _ if !unboxed.is_null() && !code.ret.is_scalar() && takes_as_passed(code) => Some(Native {
-            addr: unboxed,
-            boxed: false,
-        }),
-        _ => None,
-    }
-}
-
-/// Whether `code`'s own entry takes its arguments as [`call_native`] passes them, and `lean_apply_<n>` to a closure over
-/// it: an object for each parameter, and more than 16 as one array. Compiled code has no `void` parameters, so that the
-/// arguments behind one would each be taken for the one before; the argument of a last one is one too many, which does
-/// no harm. Of more than 16 parameters only a boxed version has the array ([`crate::jit::takes_array`]).
-fn takes_as_passed(code: &Code) -> bool {
-    let n = code.params.len();
-    let has = code.params.iter().rposition(|p| !p.void);
-    let has = has.map_or(0, |last| last + 1);
-    let object = |p: &ParamInfo| !p.ty.is_scalar() && !p.void;
-    code.params[..has].iter().all(object)
-        && crate::jit::takes_array(&code.name, has) == (n > abi::LEAN_CLOSURE_MAX_ARGS)
+    let native = Native {
+        boxed: j.boxed.unwrap_or_default() as *mut c_void,
+        entry: j.unboxed as *mut c_void,
+    };
+    native.entered(code)
 }
 
 #[cfg(test)]
@@ -1016,98 +950,19 @@ mod jit_native_tests {
         let o = || IrType::Object;
         let p = 0x3000 as *mut std::ffi::c_void;
         let objects = code(&[o(), o()], o(), jit);
-        let n = super::entry(&objects, None, p).unwrap();
+        let none = std::ptr::null_mut();
+        let entered = |code, boxed, entry| crate::native::Native { boxed, entry }.entered(code);
+        let n = entered(&objects, none, p).unwrap();
         assert!(!n.boxed && n.addr == p);
         let beq = code(&[o(), o()], IrType::UInt8, jit);
-        assert!(super::entry(&beq, None, p).is_none());
+        assert!(entered(&beq, none, p).is_none());
         let scalar_arg = code(&[IrType::UInt64], o(), jit);
-        assert!(super::entry(&scalar_arg, None, p).is_none());
+        assert!(entered(&scalar_arg, none, p).is_none());
         let w = 0x4000 as *mut std::ffi::c_void;
-        let n = super::entry(&beq, Some(w), p).unwrap();
+        let n = entered(&beq, w, p).unwrap();
         assert!(n.boxed && n.addr == w);
-        assert!(super::entry(&objects, None, std::ptr::null_mut()).is_none());
+        assert!(entered(&objects, none, none).is_none());
     }
-}
-
-/// What a declaration is whose native code is looked for ([`Env::own_code`]).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Kind {
-    /// A function whose definition the environment has.
-    Function,
-    /// One it has the signature of: an extern, or a function of a module read without its definitions.
-    Signature,
-    /// A constant whose definition the environment has.
-    Constant,
-    /// One it has the type of.
-    Variable,
-}
-
-impl Kind {
-    /// The kind of a declaration with `params` parameters, of which the environment has the signature alone
-    /// where `is_extern`.
-    pub fn of(params: usize, is_extern: bool) -> Kind {
-        match (params, is_extern) {
-            (0, false) => Kind::Constant,
-            (0, true) => Kind::Variable,
-            (_, false) => Kind::Function,
-            (_, true) => Kind::Signature,
-        }
-    }
-
-    pub fn is_constant(self) -> bool {
-        matches!(self, Kind::Constant | Kind::Variable)
-    }
-}
-
-/// spec 003 FR25: the native code of a user's declaration ([`Env::own_code`]), null where there is none.
-#[derive(Clone, Copy)]
-pub struct OwnCode {
-    /// Its boxed version's.
-    pub boxed: *mut c_void,
-    /// Its own: a function's C entry, a constant's variable.
-    pub entry: *mut c_void,
-}
-
-/// A native symbol: its address, and whether it is the boxed version where the IR uses the
-/// unboxed one.
-#[derive(Clone, Copy, Debug)]
-struct Native {
-    addr: *mut c_void,
-    boxed: bool,
-}
-
-// SAFETY: code addresses are immutable and valid in every thread.
-unsafe impl Send for Native {}
-unsafe impl Sync for Native {}
-
-/// What the lookup of `code`'s native symbol found, if it was looked up ([`Code::native`]). Native
-/// code is never unloaded once the interpreter runs.
-fn looked_up_native(code: &Code) -> Option<Option<Native>> {
-    match code.native.load(std::sync::atomic::Ordering::Acquire) {
-        0 => None,
-        1 => Some(None),
-        v => Some(Some(Native {
-            addr: (v >> 1) as usize as *mut c_void,
-            boxed: v & 1 == 1,
-        })),
-    }
-}
-
-/// Held while a native symbol is looked up, so that each is looked up once.
-fn native_lookups() -> slean_base::sync::MutexGuard<'static, ()> {
-    static L: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
-    L.lock().unwrap()
-}
-
-/// Records in `code` what the lookup of its native symbol, for which `lookups` is held, found.
-fn note_native(
-    lookups: slean_base::sync::MutexGuard<'static, ()>,
-    code: &Arc<Code>,
-    n: Option<Native>,
-) {
-    let v = n.map_or(1, |n| ((n.addr as usize as u64) << 1) | u64::from(n.boxed));
-    code.native.store(v, std::sync::atomic::Ordering::Release);
-    drop(lookups);
 }
 
 /// spec 044 OQ1, spec 015 FR75: the value (slot bits, borrowed) of the constant `d` for the bound
@@ -1806,7 +1661,7 @@ struct Slot {
     code: Arc<Code>,
     /// The signature the environment gave, where `code` is its module's body (spec 015 FR60).
     signature: Option<Arc<Code>>,
-    native: Option<Native>,
+    native: Option<Entry>,
     /// The value of a nullary function, once computed (`m_constant_cache`).
     constant: Option<u64>,
 }
@@ -2303,13 +2158,19 @@ impl Interp {
     /// there, and the interpreter asks it. (Asked once the environment gave a function of the file, so that
     /// whatever the file declares before it is there: whoever finds no second declaration then has compiled code
     /// of environments that agree with this one.)
+    ///
+    /// spec 015 FR84: compiled code calls native code, whatever this interpreter prefers. So where it prefers a
+    /// user's function interpreted, it takes no compiled code of one.
     fn runs_natively(&self, code: &Code) -> bool {
-        code.world != HERE
-            || self.files_natively.get().unwrap_or_else(|| {
+        let prefers = self.prefer_native || code.scope == Scope::Library;
+        let agrees = || {
+            self.files_natively.get().unwrap_or_else(|| {
                 let natively = !self.env.names_again();
                 self.files_natively.set(Some(natively));
                 natively
             })
+        };
+        prefers && (code.world != HERE || agrees())
     }
 
     /// Whether it `waits`, until what this gives is dropped.
@@ -2325,7 +2186,7 @@ impl Interp {
     /// environment extends is kept until the session ends (with its stub closures' environments):
     /// the code can have been compiled in another session, and a closure over it called once this
     /// one has made other imports.
-    fn jit_native(&self, code: &Code) -> Option<Native> {
+    fn jit_native(&self, code: &Code) -> Option<Entry> {
         let native = jit_native(code).filter(|_| self.runs_natively(code))?;
         if self.session != 0 && !self.kept_imports.replace(true) {
             let imports = self.env.imports();
@@ -2491,7 +2352,7 @@ impl Interp {
     }
 
     /// The slot of `f`, resolving its code and native symbol on first use (`lookup_symbol`).
-    fn slot(&self, f: FnId) -> IResult<(&Code, Option<Native>)> {
+    fn slot(&self, f: FnId) -> IResult<(&Code, Option<Entry>)> {
         // SAFETY (both returns): slots are never removed while the interpreter lives, and the
         // slot's `Arc` keeps the code alive at a stable address.
         if let Some(s) = self.st().slots.get(f) {
@@ -2537,23 +2398,6 @@ impl Interp {
         Ok((unsafe { &*ptr }, native))
     }
 
-    /// The symbol stem of `code` and, when `boxed`, its boxed version ([`Env::native_names`]): a
-    /// function of Lean's library has the library's (spec 015 FR74), of no package.
-    fn native_names(&self, code: &Code, boxed: bool) -> (String, Option<String>) {
-        if code.scope != Scope::Library {
-            return self.env.native_names(&code.name, boxed);
-        }
-        let stem = code.name.mangle(&crate::name::package_symbol_prefix(None));
-        let boxed = boxed.then(|| mangled_boxed_name(&stem));
-        (stem, boxed)
-    }
-
-    /// Whether what the environment says of the name `f`, `code`'s or its unboxed version's, is about
-    /// that function ([`Env::gives`]).
-    fn told_of(&self, code: &Code, f: &Name) -> bool {
-        code.scope == Scope::Env || self.env.gives(code.scope, f)
-    }
-
     /// spec 015 FR84: whether `code` runs natively where it has native code. A function of Lean's
     /// library does whatever `interpreter.prefer_native` says: slean keeps objects of its own where
     /// Lean's code for it reads others.
@@ -2562,134 +2406,18 @@ impl Interp {
             || code.scope == Scope::Library
             || self.prefer_native
             // (an `[init]` constant's body is unreachable, whoever sees the attribute)
-            || match self.told_of(code, &code.name) {
+            || match native::told_of(&*self.env, code, &code.name) {
                 true => self.env.has_init_attr(&code.name),
                 false => code.body_is_unreachable,
             }
     }
 
-    /// The native code of `code`, called by the function `caller` (none at an entry point), if
-    /// this process has it and this interpreter wants it. What the lookup finds is kept with the
-    /// code, which every interpreter with the same imports shares, so what this one wants is no part
-    /// of it.
-    fn resolve_native(&self, code: &Arc<Code>, caller: Option<FnId>) -> Option<Native> {
-        if !self.wants_native(code) {
-            return None;
-        }
-        if let Some(n) = looked_up_native(code) {
-            return n;
-        }
-        let mut lookups = native_lookups();
-        if let Some(n) = looked_up_native(code) {
-            return n;
-        }
-        let mut r = None;
-        let told = self.told_of(code, &code.name);
-        // spec 015 FR74: `g._boxed` of a library is in `g`'s module, whichever module has the
-        // boxed name here.
-        let declared = match code.name.last_str() {
-            Some("_boxed") if code.scope != Scope::Env => code.name.prefix(),
-            _ => code.name.clone(),
-        };
-        // The symbol a lookup missed (spec 015 FR17): empty when FR16 skipped the lookups.
-        let mut missed = None;
-        // An extern's implementation may live anywhere; any other declaration's native code is
-        // its module's, compiled with the module's initializer.
-        // (a precompiled library's is what slean runs in place of its native code)
-        let may_have = || match self.told_of(code, &declared) {
-            true => self.env.module_has_native_code(&declared),
-            false => code.scope == Scope::Library,
-        };
-        // (an extern's boxed wrapper has its name, spec 015 FR79: the one found is `code`'s only where
-        // the name is)
-        let wrapped = code.is_extern && (told || code.scope == Scope::Library);
-        // (spec 015 FR77: a module of a loaded library has native code or none of it has any, its externs too)
-        let is_library_s = code.name.owner().is_some();
-        if wrapped && !is_library_s || may_have() {
-            // `ExplicitBoxing.requiresBoxedVersion`: a declaration without parameters has no
-            // boxed version, so only its own symbol is looked up (spec 015 FR34: the lookup of a
-            // symbol no process defines costs the dynamic linker a scan of every object).
-            let (mut mangled, boxed) = self.native_names(code, !code.params.is_empty());
-            // `@[export]` affects only the unboxed symbol name.
-            if told
-                && declared == code.name
-                && let Some(e) = self.env.export_name(&code.name)
-            {
-                mangled = e;
-            }
-            let kind = Kind::of(code.params.len(), code.is_extern);
-            let own = match code.scope {
-                Scope::Library if !is_library_s => None,
-                _ => self.env.own_code(&code.name, Some(code.world), kind),
-            };
-            let (its_boxed, its_entry) = match own {
-                Some(own) => (own.boxed, own.entry),
-                None => {
-                    // spec 015 FR74: slean's own code for a function of Lean's library.
-                    let lookup = |sym: &str| match code.scope {
-                        Scope::Library => abi::lookup_library(sym),
-                        _ => abi::lookup_declared(sym),
-                    };
-                    let none = std::ptr::null_mut();
-                    let b = boxed.as_deref().map_or(none, lookup);
-                    (b, if b.is_null() { lookup(&mangled) } else { none })
-                }
-            };
-            // spec 015 FR83: a constant's variable, whatever its type: its module's initializer computed it,
-            // and [`Self::load`] reads it by its type. (Of Lean's library, slean's own program has the
-            // `[init]` ones.)
-            let its_variable = !its_entry.is_null()
-                && kind.is_constant()
-                && (own.is_some()
-                    || code.scope == Scope::Library && self.env.has_init_attr(&code.name));
-            r = match its_variable {
-                true => Some(Native {
-                    addr: its_entry,
-                    boxed: false,
-                }),
-                false => entry(code, Some(its_boxed), its_entry),
-            };
-            if r.is_none() {
-                // An extern's own symbol is its boxed wrapper's, the one Lean compiles.
-                missed = Some(match boxed {
-                    Some(b) if code.is_extern => b,
-                    _ => mangled,
-                });
-            }
-        } else {
-            missed = Some(String::new());
-        }
-        // spec 002 FR30's all-Rust binary: an extern whose boxed wrapper and own symbol only
-        // Init's or Std's compiled code defined runs its boxed version compiled just in time,
-        // which calls the extern's C function directly (outside the lock: compiling looks up
-        // other symbols).
-        if r.is_none() && code.is_extern && self.env.stock_links(&code.name) {
-            drop(lookups);
-            r = self.env.extern_boxed(code).map(|addr| Native {
-                addr: addr as *mut c_void,
-                boxed: true,
-            });
-            if r.is_some() {
-                missed = None;
-            }
-            lookups = native_lookups();
-            if let Some(n) = looked_up_native(code) {
-                return n;
-            }
-        }
-        if let Some(sym) = missed
-            && crate::probe::enabled()
-        {
-            crate::probe::native_miss(
-                &code.name,
-                &sym,
-                self.env.native_module(&code.name).as_ref(),
-                caller.map(name_of).as_ref(),
-                "interp",
-            );
-        }
-        note_native(lookups, code, r);
-        r
+    /// The native code of its own that `code`, called by the function `caller` (none at an entry point), has in this
+    /// process ([`native::of`]), where this interpreter wants it. What it wants is no part of what is kept with the
+    /// code, which every interpreter with the same imports shares.
+    fn resolve_native(&self, code: &Code, caller: Option<FnId>) -> Option<Entry> {
+        let native = || native::of(&*self.env, code, caller, "interp").entered(code);
+        self.wants_native(code).then(native).flatten()
     }
 
     /// Runs the body of `code` in the frame at `bp`, whose parameters are already set.
@@ -3103,7 +2831,7 @@ impl Interp {
         } else {
             if code.is_extern {
                 // The message names the boxed symbol as Lean's does, whatever the arity.
-                let (mangled, boxed) = self.native_names(code, true);
+                let (mangled, boxed) = native::names(&*self.env, code, true);
                 let boxed = boxed.unwrap_or_default();
                 return Err(fail(format!(
                     "Could not find native implementation of external declaration '{}' (symbols '{}' or '{}').\nFor declarations from `Init`, `Std`, or `Lean`, you need to set `supportInterpreter := true` in the relevant `lean_exe` statement in your `lakefile.lean`.",
@@ -3130,7 +2858,7 @@ impl Interp {
         &self,
         f: FnId,
         code: &Code,
-        nat: Native,
+        nat: Entry,
         n: usize,
         arg: impl Fn(usize) -> u64,
     ) -> IResult<u64> {
@@ -3299,7 +3027,9 @@ impl Interp {
             )));
         }
         // No native code, so it might be part of the current module.
-        if self.told_of(code, &code.name) && self.env.regular_init_fn_name(&code.name).is_some() {
+        if native::told_of(&*self.env, code, &code.name)
+            && self.env.regular_init_fn_name(&code.name).is_some()
+        {
             // We don't know whether `[init]` decls can be re-executed, so let's not.
             return Err(fail(format!(
                 "cannot evaluate `[init]` declaration '{}' in the same module",

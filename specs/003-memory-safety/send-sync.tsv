@@ -21,10 +21,12 @@ engines/slean-cadical/src/lib.rs	Terminator	Send	no-lean-object	CaDiCaL's termin
 engines/slean-cadical/src/lib.rs	Terminator	Sync	no-lean-object	CaDiCaL's terminator callback state (a C library's)
 engines/slean-ir/src/interp.rs	Abi	Send	no-lean-object	the runtime's entry points: code addresses
 engines/slean-ir/src/interp.rs	Abi	Sync	no-lean-object	the runtime's entry points: code addresses
-engines/slean-ir/src/interp.rs	Native	Send	no-lean-object	a native function's code address
-engines/slean-ir/src/interp.rs	Native	Sync	no-lean-object	a native function's code address
 engines/slean-ir/src/jit/mod.rs	Jit	Send	no-lean-object	the Cranelift compiler's state, used by one thread at a time, and a pointer to its immutable handle (a SharedEnv and the values of constants, persistent or marked multi-threaded)
 engines/slean-ir/src/jit/mod.rs	Backend	Send	no-lean-object	a kept Cranelift module (code memory) and a pointer to its immutable handle (a SharedEnv and the values of constants, persistent or marked multi-threaded)
+engines/slean-ir/src/native.rs	Entry	Send	no-lean-object	a native function's code address
+engines/slean-ir/src/native.rs	Entry	Sync	no-lean-object	a native function's code address
+engines/slean-ir/src/native.rs	Native	Send	no-lean-object	the addresses of a declaration's native code and of its variable
+engines/slean-ir/src/native.rs	Native	Sync	no-lean-object	the addresses of a declaration's native code and of its variable
 engines/slean-rt-core/src/alloc.rs	SyncCell	Sync	no-lean-object	the allocator's own state, each field's access documented at its use
 engines/slean-rt-core/src/init.rs	SendPtr	Send	runtime	lean_run_main's function, argv and result, handed to the one thread that runs main and joined
 engines/slean-rt-core/src/startup.rs	SendPtr	Send	runtime	lean_main's argv pointers and shell options, handed to the one thread that runs the shell

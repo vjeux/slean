@@ -32,10 +32,11 @@ use slean_ir::code::{
 };
 use slean_ir::decode::{Decoder, LiveObj};
 use slean_ir::interp::{
-    self, Env, Interp, Kind, SharedEnv, catch, run_boxed, type_returns_uint32, with_interpreter,
+    self, Env, Interp, SharedEnv, catch, run_boxed, type_returns_uint32, with_interpreter,
 };
 use slean_ir::library::Library;
 use slean_ir::name::{Comp, Name};
+use slean_ir::native::Kind;
 use slean_pack::raw::Key as PackKey;
 
 /// A lean-obj object pointer as the interpreter's (`abi::Obj`, the same layout).
@@ -984,7 +985,7 @@ impl<O: Objects> LeanEnv<O> {
             match &*d {
                 Decl::Fdecl { body, .. } => body.callees(&mut used),
                 // (C code of its own, or a function of a module read without its definitions)
-                Decl::Extern { .. } if d.c_symbol().is_none() => return true,
+                Decl::Extern { .. } if d.names_in_c().is_none() => return true,
                 Decl::Extern { .. } => {}
             }
             // (`g._boxed` is `g`'s boxed version, or a function that has that name of its own)
@@ -1017,7 +1018,7 @@ impl<O: Objects> LeanEnv<O> {
         let boxed = slean_ir::name::mangled_boxed_name(&stem);
         let c = self
             .decoded(f)
-            .and_then(|d| d.c_symbol().map(str::to_string));
+            .and_then(|d| d.names_in_c().map(str::to_string));
         let c = c.or_else(|| self.export_name(f)).unwrap_or(stem);
         let is_shared = |c: &String| {
             self.exports().may_be_anothers(c) || self.misbound().is_none_or(|m| m.contains(c))
@@ -1776,7 +1777,9 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
     }
 
     fn signature(&self, f: &Name) -> Option<slean_ir::types::Signature> {
-        self.compilers_decl(f).map(slean_ir::types::Signature::new)
+        let d = self.compilers_decl(f)?;
+        let linked = |d: &slean_ir::types::Decl| self.stock_links(d.name());
+        Some(slean_ir::types::Signature::new(d, linked))
     }
 
     fn id(&self, f: &Name) -> FnId {

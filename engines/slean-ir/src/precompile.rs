@@ -50,7 +50,7 @@ impl ModuleAt {
     pub fn in_c(&self) -> Result<InC, String> {
         let env = Linked::open(0, std::slice::from_ref(self), &[Vec::new()], &[])?;
         let (externs, exports) = env.in_c(0)?;
-        let named = externs.iter().filter_map(|d| Some((d.c_symbol()?, d)));
+        let named = externs.iter().filter_map(|d| Some((d.names_in_c()?, d)));
         let refused = named.chain(exports.iter().map(|(sym, d)| (sym.as_str(), d)));
         Ok(InC {
             needs: externs.iter().filter_map(needs_c).collect(),
@@ -112,7 +112,7 @@ mod tests {
                 let env = Linked::open(0, &[m], &[Vec::new()], &[]).unwrap();
                 let externs = env.in_c(0).unwrap().0;
                 let of_header = |d: &&Decl| {
-                    d.c_symbol()
+                    d.names_in_c()
                         .is_some_and(|f| c_types::in_header(f).is_some())
                 };
                 compared += externs.iter().filter(of_header).count();
