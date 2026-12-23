@@ -244,7 +244,8 @@ fn wrap_proof(
     wrap_inner(m, pattern, expr, wrap)
 }
 
-/// `wrapProof.wrapInner pattern expr wrap`: `wrap` applied under the pattern variables.
+/// `wrapProof.wrapInner pattern expr wrap`: `wrap` applied under the pattern variables, which the type of
+/// `expr` may bind only once it is reduced (`forallBoundedTelescope`).
 fn wrap_inner(m: &mut MetaM<'_>, pattern: &Pattern, expr: Expr, wrap: &Name) -> Res<Expr> {
     let expr = match expr.view() {
         ExprView::Const { decl_name, us } if us.iter().next().is_none() => {
@@ -264,7 +265,7 @@ fn wrap_inner(m: &mut MetaM<'_>, pattern: &Pattern, expr: Expr, wrap: &Name) -> 
     let ty = crate::meta::imports::infer_type(m, expr.clone())?;
     let n = pattern.var_types().len();
     let wrap = wrap.clone();
-    m.forall_telescope_aux_aux(false, Some(n), ty, false, false, |m, xs, _| {
+    m.forall_telescope_reducing_aux(ty, Some(n), false, false, |m, xs, _| {
         let xs_l = LArray::from_vec(xs.to_vec());
         let h = crate::meta::imports::mk_app_n(expr, &xs_l);
         let w = crate::meta::app_builder::exports::mk_app_m(m, wrap, LArray::from_vec(vec![h]))?;
