@@ -47,6 +47,7 @@ pub fn check(packages: &Path, lake: &Path, sysroot: &Path, scratch: &Path) -> Ve
                     in_steps(&dir, lake, &vars, file, edit, package == SAVED_STATE)?;
                 }
             }
+            from_a_lean_on(&dir, lake, &vars)?;
             fails(&dir, lake, &vars)?;
             match &*name {
                 "c_among_pure" => gone(&dir, lake, &vars),
@@ -118,6 +119,36 @@ fn gone(dir: &Path, lake: &Path, vars: Vars<'_>) -> Result<(), String> {
 /// A loaded DLL cannot be deleted.
 #[cfg(not(unix))]
 fn gone(_dir: &Path, _lake: &Path, _vars: Vars<'_>) -> Result<(), String> {
+    Ok(())
+}
+
+/// The modules of the package `dir` that build from some Lean on, which `-- min-lean: X.Y.Z (why)`, their first line, says, and
+/// which are in no default target: they build where slean is for one as new.
+fn from_a_lean_on(dir: &Path, lake: &Path, vars: Vars<'_>) -> Result<(), String> {
+    use slean_oracle::corpora::derived::{min_lean, version};
+    let this = slean_base::lean_release::VERSION;
+    let (now, _) = version(this).ok_or("no version of Lean")?;
+    let files = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for file in files.flatten().map(|f| f.path()) {
+        if file.extension().is_none_or(|e| e != "lean") {
+            continue;
+        }
+        let module = file.file_stem().unwrap_or_default().to_string_lossy();
+        let text =
+            std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        if !text.starts_with("-- min-lean:") {
+            continue;
+        }
+        let (from, _) = min_lean(&text).ok_or_else(|| format!("{module}.lean names no Lean"))?;
+        if now < from {
+            println!(" 0. {module:<22} not on Lean {this}");
+            continue;
+        }
+        let o = run_in(dir, lake, &["build", &module], vars)?;
+        if o.code != 0 {
+            return Err(format!("{module}: exit {}:\n{}{}", o.code, o.out, o.err));
+        }
+    }
     Ok(())
 }
 

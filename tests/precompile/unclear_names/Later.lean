@@ -1,3 +1,4 @@
+-- min-lean: 4.36.0 (before it neither stock Lean nor slean loads a precompiled library whose code is compiled after it)
 module
 public import L.Uses
 public import L.Apart
