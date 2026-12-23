@@ -554,6 +554,46 @@ pub(super) fn resolve_binder_name_hint(
     })
 }
 
+/// `check e`, by [`call_with`], with the messages of `trace.Meta.check`.
+pub(super) fn check(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+) -> slean_meta_arena::R<()> {
+    let run = |sm: &mut crate::simp::runtime::SimpM<'_>, e: Expr| {
+        use crate::simp::runtime::SimpOps as _;
+        let all = lean_types::init::meta_types::TransparencyMode::All;
+        crate::meta::check::check(sm.meta_m(), &e, all).map(|()| Obj::boxed(0))
+    };
+    call_with(chk, e, None, run, |_, _, _, _| Some(())).map(|_| ())
+}
+
+/// `logWarning m!"theorem {proof} is no longer rfl"` where `isRflProof proof` holds as it did before the `[defeq]`
+/// attributes (`backward.dsimp.useDefEqAttr` off), by [`call_with`].
+pub(super) fn warn_if_rfl(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    proof: ExprId,
+) -> slean_meta_arena::R<()> {
+    let run = |sm: &mut crate::simp::runtime::SimpM<'_>, proof: Expr| {
+        use crate::simp::runtime::SimpOps as _;
+        use lean_types::lean::data::options::OptionApi as _;
+        let m = sm.meta_m();
+        let attr =
+            crate::lean_globals::lean::meta::tactic::simp::simp_theorems::USE_DEF_EQ_ATTR.get();
+        let off = |o| crate::data::data::options::set_bool(o, attr.name().clone(), false);
+        let by_rfl = crate::tactic::elab::tactic::basic::with_options_meta(m, off, |m| {
+            crate::simp::simp_theorems::is_rfl_proof(m, &proof)
+        })?;
+        if by_rfl {
+            crate::core::rt::log::log_warning(
+                m,
+                crate::m!("theorem ", proof, " is no longer rfl"),
+            )?;
+        }
+        Ok(Obj::boxed(0))
+    };
+    call_with(chk, proof, None, run, |_, _, _, _| Some(())).map(|_| ())
+}
+
 /// `dischargeUsingAssumption? e`, then `dischargeEqnThmHypothesis? e`, run by Lean on an equation
 /// theorem's hypothesis `e` in the context `ctx`, by [`call_with`]: `Some(proof)`, or `None` where
 /// neither discharges it.

@@ -128,6 +128,12 @@ pub(crate) struct SimpSeed {
     use_backward_defeq: bool,
     /// `backward.dsimp.useDefEqAttr`: `isRflTheorem` reads the `[defeq]` attributes.
     use_def_eq_attr: bool,
+    /// `debug.tactic.simp.checkDefEqAttr`, which does something only under `backward.dsimp.useDefEqAttr`
+    check_def_eq_attr: bool,
+    /// `backward.dsimp.proofs`
+    dsimp_proofs: bool,
+    /// `debug.simp.check.have`
+    check_have: bool,
     /// This call's number ([`TreeMemo::call`]).
     call: u64,
     /// The `SimpM` the call answers for, which the closures the engine hands terms to run in.
@@ -1126,6 +1132,34 @@ impl SimpHost for MetaCtx<'_> {
         seed(chk).use_backward_defeq
     }
 
+    fn simp_dsimp_proofs(chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
+        seed(chk).dsimp_proofs
+    }
+
+    fn simp_check_have(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        made: [ExprId; 2],
+    ) -> slean_meta_arena::R<()> {
+        if !seed(chk).check_have {
+            return Ok(());
+        }
+        made.into_iter().try_for_each(|e| foreign::check(chk, e))
+    }
+
+    fn simp_not_by_rfl(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        thm: &SimpThm,
+    ) -> slean_meta_arena::R<()> {
+        if !seed(chk).check_def_eq_attr {
+            return Ok(());
+        }
+        let proof = match thm.proof {
+            Some(p) => p,
+            None => Self::simp_thm_proof(chk, thm.thm)?,
+        };
+        foreign::warn_if_rfl(chk, proof)
+    }
+
     fn simp_record_decl(chk: &mut slean_meta_arena::Checker<'_, Self>, n: NameId) {
         use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
         let name = chk.ctx.name_obj(&chk.st, n);
@@ -1864,31 +1898,21 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             ctx.in_d_simp(),
         )
     };
-    let simprocs_on = {
-        use lean_types::lean::data::options::OptionApi as _;
-        let opt = crate::lean_globals::lean::meta::tactic::simp::simproc::SIMPROCS.get();
-        crate::data::data::options::get_bool(&m.options(), opt.name(), opt.def_value().get())
-    };
+    let options = m.options();
+    let on = |opt| crate::simp::simp_theorems::option_bool(&options, opt);
+    use crate::lean_globals::lean::meta::tactic::simp::{main, simp_theorems, simproc};
+    let simprocs_on = on(simproc::SIMPROCS.get());
     let has_trace = {
         use lean_types::lean::data::options::OptionsApi as _;
         m.inner().options().has_trace()
     };
-    let skip_assigned_instances = {
-        use lean_types::lean::data::options::OptionApi as _;
-        let opt = crate::lean_globals::lean::meta::tactic::util::SKIP_ASSIGNED_INSTANCES.get();
-        crate::data::data::options::get_bool(&m.options(), opt.name(), opt.def_value().get())
-    };
-    let use_backward_defeq = {
-        use lean_types::lean::data::options::OptionApi as _;
-        let opt = crate::lean_globals::lean::def_eq_attrib::USE_BACKWARD.get();
-        crate::data::data::options::get_bool(&m.options(), opt.name(), opt.def_value().get())
-    };
-    let use_def_eq_attr = {
-        use lean_types::lean::data::options::OptionApi as _;
-        let opt =
-            crate::lean_globals::lean::meta::tactic::simp::simp_theorems::USE_DEF_EQ_ATTR.get();
-        crate::data::data::options::get_bool(&m.options(), opt.name(), opt.def_value().get())
-    };
+    let skip_assigned_instances =
+        on(crate::lean_globals::lean::meta::tactic::util::SKIP_ASSIGNED_INSTANCES.get());
+    let use_backward_defeq = on(crate::lean_globals::lean::def_eq_attrib::USE_BACKWARD.get());
+    let use_def_eq_attr = on(simp_theorems::USE_DEF_EQ_ATTR.get());
+    let check_def_eq_attr = use_def_eq_attr && on(simp_theorems::CHECK_DEF_EQ_ATTR.get());
+    let dsimp_proofs = on(main::PROOFS.get());
+    let check_have = on(main::CHECK_HAVE.get());
     let kenv = m.with_env_ref(super::kernel_env);
     let lctx = m.lctx().clone();
     let mut persist = super::take_persist(&lctx);
@@ -1949,6 +1973,9 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         skip_assigned_instances,
         use_backward_defeq,
         use_def_eq_attr,
+        check_def_eq_attr,
+        dsimp_proofs,
+        check_have,
         call: SIMP_CALLS.with(|c| {
             c.set(c.get() + 1);
             c.get()

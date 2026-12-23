@@ -440,6 +440,13 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     fn simp_skip_assigned_instances(chk: &mut Checker<'_, Self>) -> bool;
     /// `backward.defeqAttrib.useBackward`: `dsimp` rewrites with `[backward_defeq]` theorems too.
     fn simp_use_backward_defeq(chk: &mut Checker<'_, Self>) -> bool;
+    /// `backward.dsimp.proofs`: `dsimp` goes into proofs.
+    fn simp_dsimp_proofs(chk: &mut Checker<'_, Self>) -> bool;
+    /// What `simp` made of a chain of `have`s and its proof: type checked under `debug.simp.check.have`.
+    fn simp_check_have(chk: &mut Checker<'_, Self>, made: [ExprId; 2]) -> R<()>;
+    /// `dsimp` passes over `thm`, which is no `rfl` theorem. Lean says so under `debug.tactic.simp.checkDefEqAttr` where
+    /// it was one before the `[defeq]` attributes.
+    fn simp_not_by_rfl(chk: &mut Checker<'_, Self>, thm: &SimpThm) -> R<()>;
 
     /// Whether tree `i`'s erased set holds `o`.
     fn simp_erased(chk: &mut Checker<'_, Self>, i: usize, o: OriginRef) -> bool;
@@ -1883,8 +1890,8 @@ fn dsimp_pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         dsimp_do_not_visit(chk, s, e, is_char_lit, "Char.ofNat")
     })?;
     dand_then(chk, s, r, e, |chk, _s, e| {
-        // `doNotVisitProofs` (`backward.dsimp.proofs` off).
-        Ok(if is_proof(chk, e)? {
+        // `doNotVisitProofs`
+        Ok(if is_proof(chk, e)? && !C::simp_dsimp_proofs(chk) {
             DStep::Done(e)
         } else {
             DStep::Continue(Some(e))
@@ -3670,6 +3677,7 @@ fn rewrite<C: SimpHost>(
         }
         // `rflOnly`: only `rfl` theorems (and `[backward_defeq]` ones under `useBackward`).
         if rfl_only && !(thm.rfl || (thm.backward_rfl && C::simp_use_backward_defeq(chk))) {
+            C::simp_not_by_rfl(chk, &thm)?;
             continue;
         }
         if let Some(r) = try_theorem_with_extra_args(chk, s, e, &thm, extra as usize)? {
