@@ -1,0 +1,372 @@
+//! spec 015 FR90: an evaluation runs on a stack of its own, which an error can leave for good.
+#![cfg(all(
+    feature = "abi",
+    unix,
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+
+use slean_base::scoped;
+use slean_base::stack::low;
+use slean_rt_core::second_stack::{evaluate, leave};
+use std::cell::{Cell, RefCell};
+use std::sync::atomic::{AtomicU32, Ordering};
+
+thread_local! {
+    static DEPTH: Cell<u32> = const { Cell::new(0) };
+    static FRAMES: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
+    static WHERE: RefCell<&'static str> = const { RefCell::new("outside") };
+}
+static SHARED: AtomicU32 = AtomicU32::new(0);
+
+slean_base::noted! {
+    fn note { depth: cell(DEPTH), frames: stack(FRAMES) }
+}
+
+/// A frame that says when it drops.
+struct Says(&'static AtomicU32);
+impl Drop for Says {
+    fn drop(&mut self) {
+        self.0.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+#[inline(never)]
+fn down(n: u32, then: &dyn Fn()) -> u32 {
+    let below = if n == 0 {
+        then();
+        0
+    } else {
+        down(n - 1, then)
+    };
+    std::hint::black_box(below) + 1
+}
+
+/// spec 015 FR90: an evaluation that returns gives what it returns, one inside another too, and a panic
+/// goes on on the first stack; one that is left gives nothing, its frames never drop, and the ones
+/// around it go on.
+#[test]
+fn an_evaluation_returns_or_is_left_for_good() {
+    static DROPPED: AtomicU32 = AtomicU32::new(0);
+    assert_eq!(evaluate(|| down(100, &|| ())), Some(101));
+    let left = evaluate(|| {
+        let _says = Says(&DROPPED);
+        down(100, &|| assert!(leave()))
+    });
+    assert_eq!(left, None);
+    assert_eq!(DROPPED.load(Ordering::Relaxed), 0);
+    let outer = evaluate(|| {
+        let _says = Says(&DROPPED);
+        let mut n = 1;
+        assert_eq!(evaluate(|| down(10, &|| assert!(leave()))), None);
+        assert_eq!(evaluate(|| n += 1), Some(()));
+        n
+    });
+    assert_eq!(outer, Some(2));
+    assert_eq!(DROPPED.load(Ordering::Relaxed), 1);
+    let panicked = std::panic::catch_unwind(|| evaluate(|| panic!("goes on")));
+    assert!(panicked.is_err());
+    assert!(!leave(), "no evaluation runs");
+}
+
+/// spec 015 FR90: what the calls of an evaluation changed for their extent is put back when it is left: a
+/// noted number and stack, a replaced value and what other threads see.
+#[test]
+fn what_calls_changed_for_their_extent_is_put_back() {
+    scoped::note_with(note);
+    let state = || {
+        let depth = DEPTH.get();
+        let frames = FRAMES.with_borrow(Vec::clone);
+        let at = WHERE.with_borrow(|w| *w);
+        (depth, frames, at, SHARED.load(Ordering::Relaxed))
+    };
+    let changing = |then: &dyn Fn()| {
+        let _depth = scoped::raise(&DEPTH);
+        let _frame = scoped::push(&FRAMES, 7);
+        let _at = scoped::replace(&WHERE, "inside");
+        SHARED.fetch_add(1, Ordering::Relaxed);
+        let _shared = scoped::if_left(|| {
+            SHARED.fetch_sub(1, Ordering::Relaxed);
+        });
+        then();
+        SHARED.fetch_sub(1, Ordering::Relaxed);
+    };
+    changing(&|| {
+        let before = (1, vec![7], "inside", 1);
+        assert_eq!(state(), before);
+        let left = evaluate(|| {
+            changing(&|| {
+                assert_eq!(state(), (2, vec![7, 7], "inside", 2));
+                assert!(leave());
+            })
+        });
+        assert_eq!(left, None);
+        assert_eq!(state(), before);
+        assert_eq!(evaluate(|| changing(&|| ())), Some(()));
+        assert_eq!(state(), before);
+    });
+    assert_eq!(state(), (0, vec![], "outside", 0));
+}
+
+/// spec 015 FR90: an evaluation isn't left while its thread holds a lock that it took in it, or makes a
+/// value that others wait for; with one it held before, it is.
+#[test]
+fn an_evaluation_that_holds_a_lock_is_not_left() {
+    static LOCK: slean_base::sync::Mutex<u32> = slean_base::sync::Mutex::new(0);
+    static ONCE: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
+    let held = evaluate(|| {
+        let _held = LOCK.lock().unwrap();
+        leave()
+    });
+    assert_eq!(held, Some(false));
+    assert_eq!(evaluate(|| *ONCE.get_or_init(leave)), Some(false));
+    let _before = LOCK.lock().unwrap();
+    assert_eq!(evaluate(leave), None);
+    // What others wait for unseen counts the same way, counted rather than seen as held or not:
+    // the event loop's thread holds one for its whole life, and a callback there that begins an
+    // evaluation and takes another must not be left with it.
+    let _unseen = slean_base::sync::unseen();
+    assert_eq!(
+        evaluate(|| {
+            let _another = slean_base::sync::unseen();
+            leave()
+        }),
+        Some(false)
+    );
+    assert_eq!(evaluate(leave), None);
+}
+
+/// spec 015 FR90: an evaluation that can't be left changes nothing on its way to finding that out.
+/// In a build that unwinds it goes on as a panic through frames that expect their own state, so a
+/// thread-local that can be put back must still hold the evaluation's value where another one
+/// refuses.
+#[test]
+fn an_evaluation_that_cant_be_left_puts_nothing_back() {
+    scoped::note_with(note);
+    let refused = evaluate(|| {
+        DEPTH.set(9);
+        FRAMES.with_borrow(|_| leave())
+    });
+    assert_eq!(refused, Some(false));
+    assert_eq!(DEPTH.get(), 9, "nothing was put back");
+    DEPTH.set(0);
+}
+
+/// spec 015 FR90: a recursion may go as deep as on one stack, whichever part of it an evaluation begins in, on the
+/// thread's own stack or in another evaluation: what is left of the stack is the same on both sides of its start.
+#[test]
+fn an_evaluation_has_what_is_left_of_its_threads_stack() {
+    let left = || {
+        let here = 0u8;
+        (&raw const here).addr() - low()
+    };
+    fn here_and_in_another(left: &dyn Fn() -> usize, depth: u32) {
+        down(1000, &|| {
+            let before = left();
+            let inside = evaluate(left).unwrap();
+            assert!(before.abs_diff(inside) < 4096, "{before} {inside}");
+            if depth > 0 {
+                evaluate(|| here_and_in_another(left, depth - 1)).unwrap();
+            }
+            assert!(left().abs_diff(before) < 4096);
+        });
+    }
+    // (the thread's stack is noted at its start, as those of Lean's threads are)
+    evaluate(|| ()).unwrap();
+    here_and_in_another(&left, 3);
+}
+
+/// spec 015 FR90: ten thousand evaluations that are left cost what their frames hold, and no more address
+/// space than that: the rest of each stack goes back at once. In a process of its own, whose memory no other test's
+/// threads change.
+#[cfg(target_os = "linux")]
+#[test]
+fn stacks_that_were_left_keep_their_frames_only() {
+    const NAME: &str = "stacks_that_were_left_keep_their_frames_only";
+    if std::env::var_os("SLEAN_TEST_CHILD").is_none() {
+        let o = child(NAME, "");
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stdout));
+        return;
+    }
+    let status = |field: &str| -> u64 {
+        let s = std::fs::read_to_string("/proc/self/status").unwrap();
+        let line = s.lines().find_map(|l| l.strip_prefix(field)).unwrap();
+        line.split_whitespace().nth(1).unwrap().parse().unwrap()
+    };
+    let before = (status("VmRSS"), status("VmSize"));
+    for _ in 0..10_000 {
+        assert_eq!(evaluate(|| down(20, &|| assert!(leave()))), None);
+    }
+    let (rss, size) = (status("VmRSS") - before.0, status("VmSize") - before.1);
+    assert!(rss < 10_000 * 32, "{rss} KiB");
+    assert!(size < 10_000 * 32, "{size} KiB");
+}
+
+/// This test program with the test `name` alone, in a process that the shell's `limit` holds for.
+#[cfg(target_os = "linux")]
+fn child(name: &str, limit: &str) -> std::process::Output {
+    std::process::Command::new("sh")
+        .args(["-c", &format!("{limit} exec \"$0\" --exact {name}")])
+        .arg(std::env::current_exe().unwrap())
+        .env("SLEAN_TEST_CHILD", "1")
+        .output()
+        .unwrap()
+}
+
+/// spec 015 FR90: where address space is limited, evaluations take none for a second stack, which the next
+/// thread or import would miss: they run on the thread's, and can't be left.
+#[cfg(target_os = "linux")]
+#[test]
+fn under_an_address_space_limit_evaluations_have_no_stack_of_their_own() {
+    const NAME: &str = "under_an_address_space_limit_evaluations_have_no_stack_of_their_own";
+    if std::env::var_os("SLEAN_TEST_CHILD").is_some() {
+        assert_eq!(evaluate(|| down(10, &|| assert!(!leave()))), Some(11));
+        return;
+    }
+    let o = child(NAME, "ulimit -v 16000000;");
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stdout));
+    // (without the limit it can be left, unless this system counts reservations anyway)
+    let counts = std::fs::read("/proc/sys/vm/overcommit_memory").unwrap();
+    assert_eq!(child(NAME, "").status.success(), counts.starts_with(b"2"));
+}
+
+/// Calls `f` with a number of its own in each register that a function must leave as it was: whether each has
+/// its number afterwards.
+#[cfg(target_arch = "x86_64")]
+#[unsafe(naked)]
+extern "C" fn leaves_the_registers(f: extern "C" fn()) -> bool {
+    core::arch::naked_asm!(
+        "push rbx",
+        "push rbp",
+        "push r12",
+        "push r13",
+        "push r14",
+        "push r15",
+        "sub rsp, 8",
+        "mov ebx, 1",
+        "mov ebp, 2",
+        "mov r12d, 3",
+        "mov r13d, 4",
+        "mov r14d, 5",
+        "mov r15d, 6",
+        "call rdi",
+        "xor eax, eax",
+        "xor rbx, 1",
+        "or rax, rbx",
+        "xor rbp, 2",
+        "or rax, rbp",
+        "xor r12, 3",
+        "or rax, r12",
+        "xor r13, 4",
+        "or rax, r13",
+        "xor r14, 5",
+        "or rax, r14",
+        "xor r15, 6",
+        "or rax, r15",
+        "sete al",
+        "add rsp, 8",
+        "pop r15",
+        "pop r14",
+        "pop r13",
+        "pop r12",
+        "pop rbp",
+        "pop rbx",
+        "ret",
+    )
+}
+
+/// As the one for x86-64.
+#[cfg(target_arch = "aarch64")]
+#[unsafe(naked)]
+extern "C" fn leaves_the_registers(f: extern "C" fn()) -> bool {
+    core::arch::naked_asm!(
+        "stp x29, x30, [sp, #-160]!",
+        "stp x19, x20, [sp, #16]",
+        "stp x21, x22, [sp, #32]",
+        "stp x23, x24, [sp, #48]",
+        "stp x25, x26, [sp, #64]",
+        "stp x27, x28, [sp, #80]",
+        "stp d8, d9, [sp, #96]",
+        "stp d10, d11, [sp, #112]",
+        "stp d12, d13, [sp, #128]",
+        "stp d14, d15, [sp, #144]",
+        "mov x19, #1",
+        "mov x20, #2",
+        "mov x21, #3",
+        "mov x22, #4",
+        "mov x23, #5",
+        "mov x24, #6",
+        "mov x25, #7",
+        "mov x26, #8",
+        "mov x27, #9",
+        "mov x28, #10",
+        "fmov d8, x21",
+        "fmov d9, x22",
+        "fmov d10, x23",
+        "fmov d11, x24",
+        "fmov d12, x25",
+        "fmov d13, x26",
+        "fmov d14, x27",
+        "fmov d15, x28",
+        "blr x0",
+        "cmp x19, #1",
+        "ccmp x20, #2, #0, eq",
+        "ccmp x21, #3, #0, eq",
+        "ccmp x22, #4, #0, eq",
+        "ccmp x23, #5, #0, eq",
+        "ccmp x24, #6, #0, eq",
+        "ccmp x25, #7, #0, eq",
+        "ccmp x26, #8, #0, eq",
+        "ccmp x27, #9, #0, eq",
+        "ccmp x28, #10, #0, eq",
+        "fmov x9, d8",
+        "ccmp x9, #3, #0, eq",
+        "fmov x9, d9",
+        "ccmp x9, #4, #0, eq",
+        "fmov x9, d10",
+        "ccmp x9, #5, #0, eq",
+        "fmov x9, d11",
+        "ccmp x9, #6, #0, eq",
+        "fmov x9, d12",
+        "ccmp x9, #7, #0, eq",
+        "fmov x9, d13",
+        "ccmp x9, #8, #0, eq",
+        "fmov x9, d14",
+        "ccmp x9, #9, #0, eq",
+        "fmov x9, d15",
+        "ccmp x9, #10, #0, eq",
+        "cset w0, eq",
+        "ldp x19, x20, [sp, #16]",
+        "ldp x21, x22, [sp, #32]",
+        "ldp x23, x24, [sp, #48]",
+        "ldp x25, x26, [sp, #64]",
+        "ldp x27, x28, [sp, #80]",
+        "ldp d8, d9, [sp, #96]",
+        "ldp d10, d11, [sp, #112]",
+        "ldp d12, d13, [sp, #128]",
+        "ldp d14, d15, [sp, #144]",
+        "ldp x29, x30, [sp], #160",
+        "ret",
+    )
+}
+
+/// spec 015 FR90: whoever asks for an evaluation finds its registers as they were, however the evaluation
+/// ended: the compiler keeps values in them over a call.
+#[test]
+fn an_evaluation_leaves_the_registers_as_they_were() {
+    extern "C" fn spoils() {
+        extern "C" fn nothing() {}
+        // (it puts numbers of its own there)
+        assert!(leaves_the_registers(nothing));
+    }
+    extern "C" fn returns() {
+        assert_eq!(evaluate(|| spoils()), Some(()));
+    }
+    extern "C" fn is_left() {
+        extern "C" fn leaves() {
+            assert!(leave());
+        }
+        assert_eq!(evaluate(|| leaves_the_registers(leaves)), None);
+    }
+    assert!(leaves_the_registers(returns));
+    assert!(leaves_the_registers(is_left));
+}

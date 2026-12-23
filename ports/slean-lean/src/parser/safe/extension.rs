@@ -375,6 +375,11 @@ std::thread_local! {
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { caches: stack(PARSER_ENV_CACHE) }
+}
+
 /// Runs `f` with `env`'s `parserExtension` state and resolved parser categories cached in a
 /// scoped thread-local slot for the duration of `parse_command`.
 pub(crate) fn with_cached_env<R>(env: &LeanEnvironment, f: impl FnOnce() -> R) -> R {

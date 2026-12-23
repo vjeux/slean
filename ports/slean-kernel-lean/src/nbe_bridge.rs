@@ -3728,6 +3728,12 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
+slean_base::noted! {
+    /// What the Meta checker's calls keep of this thread, noted before an evaluation
+    /// (`slean_base::scoped`).
+    pub fn note { locals: copied(META_LOCALS), key_values: copied(ACTIVE_META_KVT) }
+}
+
 struct MetaKvtGuard(Option<SharedKvTable>);
 
 impl MetaKvtGuard {

@@ -4182,6 +4182,11 @@ thread_local! {
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { caches: stack(EXPOSED_LEVEL_MVARS_CACHES) }
+}
+
 /// The cache of the innermost `forEachExprWithExposedLevelMVars` traversal on this thread.
 fn exposed_level_mvars_cache() -> std::rc::Rc<std::cell::RefCell<ExposedLevelMVarsCache>> {
     EXPOSED_LEVEL_MVARS_CACHES.with(|s| {

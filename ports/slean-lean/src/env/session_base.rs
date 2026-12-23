@@ -401,6 +401,11 @@ thread_local! {
     static ACTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { acted: cell(ACTED) }
+}
+
 /// This thread begins an import.
 pub(crate) fn begin_import() {
     ACTED.set(false);
@@ -912,9 +917,10 @@ fn walked(key: Digest, env: &LeanEnvironment, lazy: &Lazy) -> Result<Vec<usize>,
 
 /// FR17: the import a session of the process is making now (under [`offer_repeated_imports`]),
 /// which the sessions making the same import meanwhile wait for ([`take`]): its waiters wake when
-/// it drops, once the import was offered as a base or failed, or once the session was stopped (FR10),
-/// whose thread never comes to that.
-pub struct Making(Option<(Digest, std::sync::Arc<InFlight>)>);
+/// it drops, once the import was offered as a base or failed, once the session was stopped (FR10),
+/// whose thread never comes to that, and if the evaluation that was making it is left for good
+/// (spec 015 FR90), whose guards never drop.
+pub struct Making(Option<(Digest, std::sync::Arc<InFlight>, slean_base::scoped::IfLeft)>);
 
 impl Making {
     /// The import `key`, which the bound session makes from now on and no other does.
@@ -928,13 +934,17 @@ impl Making {
             let import = import.clone();
             s.if_stopped(move || import.over(key));
         }
-        Making(Some((key, import)))
+        let left = {
+            let import = import.clone();
+            slean_base::scoped::if_left(move || import.over(key))
+        };
+        Making(Some((key, import, left)))
     }
 }
 
 impl Drop for Making {
     fn drop(&mut self) {
-        if let Some((key, import)) = &self.0 {
+        if let Some((key, import, _)) = &self.0 {
             import.over(*key);
         }
     }
@@ -944,7 +954,7 @@ impl Drop for Making {
 #[derive(Default)]
 struct InFlight {
     done: crate::sync::Mutex<bool>,
-    woken: std::sync::Condvar,
+    woken: slean_base::sync::Condvar,
 }
 
 impl InFlight {

@@ -1850,6 +1850,21 @@ pub fn install() {
     watch_fields(&raw_fields::ALWAYS);
     raw_fields::set_watch_recording(|| watch_fields(&raw_fields::RECORDING));
     slean_base::natives::before_foreign_code(slean_lean::env::pack_read::build_all);
+    // spec 015 FR90: evaluations run on a stack of their own, which an error in a user's function that
+    // compiled code called leaves for good; what the calls on it changed for their extent is noted
+    interp::set_evaluations(interp::Evaluations {
+        evaluate: |f| slean_rt::second_stack::evaluate(f).is_some(),
+        leave: slean_rt::second_stack::leave,
+    });
+    for note in [
+        interp::note,
+        lean_obj::states::note,
+        lean_types::derive_via::note,
+        slean_lean::session::note,
+        slean_olean_abi::reader::note,
+    ] {
+        slean_base::scoped::note_with(note);
+    }
     // spec 044 FR19: a base's walk tells a stub closure's context from what its code receives
     slean_lean::env::session_base::set_stub_test(slean_ir::interp::is_stub_fn);
     // spec 015 FR86: a closure over code compiled just in time is saved as the interpreter's own

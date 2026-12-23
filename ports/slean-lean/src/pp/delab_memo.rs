@@ -62,6 +62,23 @@ impl Scope {
     }
 }
 
+/// The scopes this thread is in, noted before an evaluation (`slean_base::scoped`).
+pub(crate) fn note() -> slean_base::scoped::PutBack {
+    let depth = TABLE.with(|t| t.borrow().depth);
+    slean_base::scoped::PutBack::checked(move || {
+        TABLE.with(|t| t.try_borrow_mut().ok().map(|_| ()))?;
+        Some(Box::new(move || {
+            TABLE.with(|t| {
+                let mut t = t.borrow_mut();
+                t.depth = depth;
+                if depth == 0 {
+                    t.entries.clear();
+                }
+            });
+        }))
+    })
+}
+
 impl Drop for Scope {
     fn drop(&mut self) {
         let forgotten = TABLE.with(|t| {

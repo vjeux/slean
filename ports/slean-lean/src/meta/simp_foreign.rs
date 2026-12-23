@@ -375,6 +375,11 @@ thread_local! {
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { in_closure: cell(IN_CLOSURE), congr: stack(CONGR_REALIZED), eqns: stack(EQNS), thrown: none(THROWN), caches: stack(NESTED_CACHE) }
+}
+
 /// A native call answered in `sm` added `entries` to its `Simp.State`: kept for the native run
 /// whose closure runs in that state ([`NESTED_CACHE`]).
 pub(super) fn note_nested_cache(

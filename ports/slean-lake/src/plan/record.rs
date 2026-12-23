@@ -130,7 +130,7 @@ pub fn saw_job(action: u8, built: bool) {
 }
 
 impl Recorder {
-    fn lock(&self) -> std::sync::MutexGuard<'_, Rest> {
+    fn lock(&self) -> slean_base::sync::MutexGuard<'_, Rest> {
         self.rest.lock().unwrap_or_else(|e| e.into_inner())
     }
 

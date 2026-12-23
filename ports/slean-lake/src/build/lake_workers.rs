@@ -767,7 +767,7 @@ mod muxed {
     }
     static ROOM: Condvar = Condvar::new();
 
-    fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    fn lock<T>(m: &Mutex<T>) -> slean_base::sync::MutexGuard<'_, T> {
         m.lock().unwrap_or_else(|e| e.into_inner())
     }
 

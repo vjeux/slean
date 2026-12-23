@@ -68,18 +68,24 @@ pub fn current_linter_epoch() -> u64 {
 }
 
 /// RAII guard active for the duration of a batch `run_frontend` call.
-pub struct BatchFrontendGuard {
+pub struct BatchFrontendGuard(Option<InBatch>);
+
+struct InBatch {
     flags: std::sync::Arc<Flags>,
-    active: bool,
     prev_ilean: bool,
+    _if_left: slean_base::scoped::IfLeft,
+}
+
+/// The batch run ends: as `prev_ilean` said before it.
+fn leave_batch(f: &Flags, prev_ilean: bool) {
+    f.writes_ilean.store(prev_ilean, Ordering::Release);
+    f.active.fetch_sub(1, Ordering::Release);
 }
 
 impl Drop for BatchFrontendGuard {
     fn drop(&mut self) {
-        if self.active {
-            let f = &self.flags;
-            f.writes_ilean.store(self.prev_ilean, Ordering::Release);
-            f.active.fetch_sub(1, Ordering::Release);
+        if let Some(b) = &self.0 {
+            leave_batch(&b.flags, b.prev_ilean);
         }
     }
 }
@@ -89,24 +95,21 @@ impl Drop for BatchFrontendGuard {
 pub fn enter_batch(writes_ilean: bool, drop_trees: bool) -> BatchFrontendGuard {
     let flags = flags();
     if !drop_trees {
-        return BatchFrontendGuard {
-            flags,
-            active: false,
-            prev_ilean: false,
-        };
+        return BatchFrontendGuard(None);
     }
     let prev_ilean = flags.writes_ilean.swap(writes_ilean, Ordering::AcqRel);
     flags.active.fetch_add(1, Ordering::AcqRel);
-    BatchFrontendGuard {
+    let its = flags.clone();
+    BatchFrontendGuard(Some(InBatch {
         flags,
-        active: true,
         prev_ilean,
-    }
+        _if_left: slean_base::scoped::if_left(move || leave_batch(&its, prev_ilean)),
+    }))
 }
 
 /// Held while Lean's own code reads the info trees of what it elaborates (`#info_trees`, `#eval`,
 /// `try?`, `autoTry`, Verso's highlighting), on every thread of the frontend.
-pub struct FullInfoGuard(std::sync::Arc<Flags>);
+pub struct FullInfoGuard(std::sync::Arc<Flags>, slean_base::scoped::IfLeft);
 
 impl Drop for FullInfoGuard {
     fn drop(&mut self) {
@@ -118,7 +121,9 @@ impl Drop for FullInfoGuard {
 pub fn enter_full_info() -> FullInfoGuard {
     let flags = flags();
     flags.full_info_depth.fetch_add(1, Ordering::AcqRel);
-    FullInfoGuard(flags)
+    let its = flags.clone();
+    let end = move || _ = its.full_info_depth.fetch_sub(1, Ordering::Release);
+    FullInfoGuard(flags, slean_base::scoped::if_left(end))
 }
 
 /// Whether any [`FullInfoGuard`] is currently active.

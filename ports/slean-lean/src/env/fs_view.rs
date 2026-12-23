@@ -106,6 +106,11 @@ thread_local! {
     static NO_IMPORT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { no_import: cell(NO_IMPORT) }
+}
+
 /// `ask` answered from the files as they are now, whatever an import saw of them: a program's
 /// question.
 pub fn now<R>(ask: impl FnOnce() -> R) -> R {

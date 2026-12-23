@@ -30,6 +30,10 @@ thread_local! {
     static CURRENT: Cell<*mut TimeTask> = const { Cell::new(std::ptr::null_mut()) };
 }
 
+slean_base::noted! {
+    pub(crate) fn note { current: cell(CURRENT) }
+}
+
 /// A run's profiling (`lean --profile`): each session's own (spec 044 FR3), as each `lean` process
 /// has its own; in a process of sessions, one run's profile counted the other runs' times and
 /// made every later run report its blocked waits.

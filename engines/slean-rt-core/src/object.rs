@@ -1321,6 +1321,13 @@ thread_local! {
     static TAKEN: core::cell::RefCell<Vec<usize>> = const { core::cell::RefCell::new(Vec::new()) };
 }
 
+/// How many shared references this thread has the value of: noted before an evaluation, which isn't left
+/// while it has another's too (whoever reads that one would wait for it).
+pub(crate) fn note_taken() -> slean_base::scoped::PutBack {
+    let taken = TAKEN.with_borrow(Vec::len);
+    slean_base::scoped::PutBack::only_if(move || TAKEN.with_borrow(Vec::len) == taken)
+}
+
 /// Takes the value out of a multi-threaded reference's slot (leaving it null), waiting while
 /// another thread has it out. The waiting threads only read the slot until it is filled again
 /// (test and test-and-set: swapping a null slot in a loop kept its cache line moving between

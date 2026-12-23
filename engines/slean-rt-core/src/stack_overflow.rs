@@ -6,10 +6,23 @@
 #[cfg(unix)]
 use core::ffi::c_void;
 
+/// The stack that a thread runs on, for the end of a run on it.
+#[cfg(unix)]
+#[derive(Clone, Copy)]
+pub(crate) struct Stack {
+    /// Its lowest address, 0 when not noted.
+    pub(crate) low: usize,
+    /// Whether the system said that, or whoever made the stack.
+    pub(crate) said: bool,
+    /// An address near the first frame on it.
+    pub(crate) first: usize,
+}
+
 #[cfg(unix)]
 thread_local! {
-    /// An address near this thread's first frame ([`note_stack`]); 0 when not noted.
-    static FIRST: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+    static STACK: core::cell::Cell<Stack> = const {
+        core::cell::Cell::new(Stack { low: 0, said: false, first: 0 })
+    };
 }
 
 /// Notes where the calling thread's stack ends, which the handler then reads instead of asking the
@@ -18,8 +31,26 @@ thread_local! {
 #[cfg(unix)]
 pub(crate) fn note_stack() {
     let here = 0u8;
-    slean_base::stack::low();
-    FIRST.with(|s| s.set((&raw const here).addr().max(s.get())));
+    STACK.set(Stack {
+        low: slean_base::stack::low(),
+        said: slean_base::stack::noted_low().is_some(),
+        first: (&raw const here).addr().max(STACK.get().first),
+    });
+}
+
+/// The stack that the calling thread runs on.
+#[cfg(unix)]
+pub(crate) fn noted_stack() -> Stack {
+    if STACK.get().low == 0 {
+        note_stack();
+    }
+    STACK.get()
+}
+
+/// The calling thread goes on on `stack` ([`crate::second_stack`]).
+#[cfg(unix)]
+pub(crate) fn set_noted_stack(stack: Stack) {
+    STACK.set(stack);
 }
 
 /// How much of a stopped thread's stack stays beside what others may read: frames whose size is not
@@ -33,8 +64,12 @@ const KEPT: usize = 64 * 1024;
 /// in a signal handler.
 #[cfg(target_os = "linux")]
 pub(crate) fn give_back_stack() {
-    let first = FIRST.try_with(core::cell::Cell::get).unwrap_or(0);
-    let Some(low) = slean_base::stack::noted_low().filter(|_| first != 0) else {
+    let Ok(Stack {
+        low,
+        first,
+        said: true,
+    }) = STACK.try_with(core::cell::Cell::get)
+    else {
         return;
     };
     let here = 0u8;
@@ -55,13 +90,18 @@ pub(crate) fn give_back_stack() {
 
 #[cfg(unix)]
 fn is_within_stack_guard(addr: *mut c_void) -> bool {
-    // (Asked for a thread that nobody noted, the system may allocate; it is all there is. Where it doesn't say, the end
-    // is some frames above what is taken for it, and nothing but the guard faults between the two.)
-    let low = slean_base::stack::low();
-    let above = match slean_base::stack::noted_low() {
-        Some(_) => 0,
-        None => slean_base::stack::MARGIN,
+    let noted = STACK.try_with(core::cell::Cell::get);
+    let (low, said) = match noted {
+        Ok(on) if on.low != 0 => (on.low, on.said),
+        // (a thread that nobody noted: asked for it now, the system may allocate, and it is all there is)
+        _ => {
+            let low = slean_base::stack::low();
+            (low, slean_base::stack::noted_low().is_some())
+        }
     };
+    // (Where nobody said it, the end is some frames above what is taken for it, and nothing but the guard faults between
+    // the two.)
+    let above = if said { 0 } else { slean_base::stack::MARGIN };
     // close enough; the actual guard might be bigger, but it's unlikely a Lean function will
     // have stack frames that big. The stack guard is *below* the stack.
     // SAFETY: `sysconf` has no preconditions.

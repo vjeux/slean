@@ -424,10 +424,8 @@ pub fn with_source_lookups<T>(sp: List<FilePath>, f: impl FnOnce() -> T) -> T {
         real_dirs: Default::default(),
         sources: Default::default(),
     };
-    let outer = SOURCE_LOOKUPS.with(|s| s.borrow_mut().replace(run));
-    let r = f();
-    SOURCE_LOOKUPS.with(|s| *s.borrow_mut() = outer);
-    r
+    let _run = slean_base::scoped::replace(&SOURCE_LOOKUPS, Some(run));
+    f()
 }
 
 /// spec 042 FR5: the real path of module `m`'s source in the run's source search path (`findLean`'s

@@ -226,6 +226,11 @@ thread_local! {
     static READING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { reading: cell(READING) }
+}
+
 /// spec 017 FR72: an import reads its modules on this thread while it lives. In a process with native code,
 /// the entries they hold are built at its end, on threads, rather than module after module.
 pub struct Reading {
@@ -2353,7 +2358,7 @@ impl Preload {
 }
 
 type PartKey = (Key, u32, bool);
-type FlightGate = Arc<(crate::sync::Mutex<bool>, std::sync::Condvar)>;
+type FlightGate = Arc<(crate::sync::Mutex<bool>, slean_base::sync::Condvar)>;
 
 /// spec 017 FR54, FR58: per-module single-flight registry preventing concurrent sessions from
 /// duplicate-building (and leaking duplicate persistent copies of) the same module's parts when
@@ -2395,7 +2400,10 @@ fn try_claim_part(key: PartKey, need: usize) -> Option<FlightGuard> {
     if preloaded_parts(key.0, key.1, key.2, need).is_some() || map.contains_key(&key) {
         return None;
     }
-    let gate: FlightGate = Arc::new((crate::sync::Mutex::new(false), std::sync::Condvar::new()));
+    let gate: FlightGate = Arc::new((
+        crate::sync::Mutex::new(false),
+        slean_base::sync::Condvar::new(),
+    ));
     map.insert(key, gate.clone());
     Some(FlightGuard { key, gate })
 }
@@ -2413,8 +2421,10 @@ fn claim_or_wait_part(key: PartKey, limit: usize) -> Result<Parts, FlightGuard> 
                 return Ok(p);
             }
             let Some(gate) = map.get(&key).cloned() else {
-                let gate: FlightGate =
-                    Arc::new((crate::sync::Mutex::new(false), std::sync::Condvar::new()));
+                let gate: FlightGate = Arc::new((
+                    crate::sync::Mutex::new(false),
+                    slean_base::sync::Condvar::new(),
+                ));
                 map.insert(key, gate.clone());
                 return Err(FlightGuard { key, gate });
             };

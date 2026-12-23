@@ -52,7 +52,7 @@ pub(crate) fn note_regions_released() {
 /// was kept before or after its release: a release in a test running beside it, in the same
 /// process, would empty the maps it reads.
 #[cfg(test)]
-pub(crate) fn regions_test_lock() -> std::sync::MutexGuard<'static, ()> {
+pub(crate) fn regions_test_lock() -> slean_base::sync::MutexGuard<'static, ()> {
     static LOCK: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
     LOCK.lock().unwrap_or_else(|p| p.into_inner())
 }

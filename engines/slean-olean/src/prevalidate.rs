@@ -143,7 +143,7 @@ fn queue() -> &'static Queue {
     })
 }
 
-fn lock(q: &Queue) -> std::sync::MutexGuard<'_, State> {
+fn lock(q: &Queue) -> slean_base::sync::MutexGuard<'_, State> {
     q.state.lock().unwrap_or_else(|e| e.into_inner())
 }
 

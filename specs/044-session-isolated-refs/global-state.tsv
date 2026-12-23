@@ -20,7 +20,10 @@ slean-base	printed	NOTED	thread-local	thread	the proof-term cache keys this thre
 slean-base	printed	PRINTED	lock	process	the keys of bodies stored inside an isolated action that printed (spec 017 FR48), each taken by the store that would write it: plain bytes, content keys (another session storing the same body only misses)
 slean-base	concurrency	AT_MOST	thread-local	thread	how many threads the work of the run bound to this thread takes at most (spec 010 FR58): set with the session, a number
 slean-base	concurrency::process	PROCESS	once	process	how many threads the process's work may use (spec 010 FR58): one budget for all its runs, each of which takes at most what it was given (`AT_MOST`)
-slean-base	stack	LOW	thread-local	thread	the low end of this thread's stack, and whether the system said it (spec 010 FR65): a property of the operating-system thread, the same for as long as it runs
+slean-base	stack	LOW	thread-local	thread	the low end of the stack this thread runs on, and whether the system said it (spec 010 FR65): the thread's own for as long as it runs, but for its second one while an evaluation runs on that (spec 015 FR90)
+slean-base	scoped	IF_LEFT	thread-local	thread	what is to be done if the calls running on this thread are left for good, each entry gone when its call returns (spec 015 FR90): no Lean object
+slean-base	scoped	NOTERS	once	immutable	registered once at start-up, before any session: the same whatever ran before
+slean-base	sync	HELD	thread-local	thread	how many locks this thread holds and values it makes that others wait for (spec 015 FR90): a number, no Lean object
 slean-base	sync	NOW	atomic	process	the seconds the watch for waits that never end counted (spec 044 FR38), the process's machinery
 slean-base	sync	SCOPE_AT	thread-local	thread	where on this thread's stack its innermost scope is (spec 044 FR10): a number, no Lean object
 slean-base	sync	SLOT	thread-local	thread	the number of this thread's place among the waits (spec 044 FR38): a number, no Lean object
@@ -277,6 +280,10 @@ slean-ir	exe_link::static_symbols	CACHE	lock	immutable	the symbols of the toolch
 slean-ir	fileenv::shared_image	IMAGES	static	immutable	the IR images of module paths, kept while used and a few after (spec 015 FR55's open cache; the toolchain's files): the same image whatever ran before
 slean-ir	interp	CACHED_FINALIZER	thread-local	thread	a flag of this thread, set and cleared around its own work: drop_cached registered as this thread's finalizer
 slean-ir	interp	CATCHES	thread-local	thread	how many interpreter catches enclose this thread's running code
+slean-ir	interp	EVALUATION	thread-local	thread	how many interpreter catches enclosed the innermost evaluation of this thread where it began (spec 015 FR90)
+slean-ir	interp	EVALUATIONS	once	immutable	registered once at start-up, before any session: the same whatever ran before
+slean-ir	interp	FORGOTTEN	atomic	process	how often a session forgot its constants, by which a thread sees that its copy of them is old (spec 015 FR90): another session's only makes it read them again
+slean-ir	interp	LEFT_WITH	thread-local	thread	the error that this thread's evaluation is being left with, taken where it is caught (spec 015 FR90)
 slean-ir	interp	CURRENT	thread-local	thread	the interpreter active on this thread, set and restored around each entry (Restore)
 slean-ir	interp	LEAN_ENV_FACTORY	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	interp	LEAN_ENV_FACTORY_INIT	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
@@ -2683,7 +2690,11 @@ slean-rt-core	runs	OWN_FILES	static	process	the files a process that is one modu
 slean-rt-core	runs::imp*	*	*	process	what a build's runs changed outside, and how the build ends when one breaks its process (spec 044 FR40, FR41): the process's machinery
 slean-rt-core	runs::imp	ENDER	thread-local	thread	whether this thread is the one that ends the build (spec 044 FR40)
 slean-rt-core	stop	HERE	thread-local	thread	the session bound to this thread, as a signal handler reads it: the binding itself (spec 044 FR10)
-slean-rt-core	stack_overflow	FIRST	thread-local	thread	where this thread's stack begins, read by the signal handler (spec 044 FR10): a number
+slean-rt-core	stack_overflow	STACK	thread-local	thread	where the stack is that this thread runs on, for the handler of its overflow (spec 010 FR65; spec 015 FR90: the second one while an evaluation runs on it)
+slean-rt-core	second_stack::switching::reservations_count	COUNT	once	immutable	whether the system counts memory that is only reserved, asked once
+slean-rt-core	second_stack::switching	FREE	thread-local	thread	the second stacks this thread has and uses for no evaluation now (spec 015 FR90): memory, no value
+slean-rt-core	second_stack::switching	INNERMOST	thread-local	thread	the evaluation running on this thread (spec 015 FR90): where on its first stack it began
+slean-rt-core	second_stack::switching	LEFT	lock	session-scoped	a SessionLocal: the stacks that errors left in the session, for as long as something of its may refer to them (spec 015 FR90)
 slean-rt-core	states	FORMS	once	immutable	how each kind of state passes between its two forms, registered at start-up: the same functions whatever ran before
 slean-rt-core	task_context	CONTEXTS	lock	process	the contexts tasks captured, by task: each task carries its own
 slean-rt-core	task_context	HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before

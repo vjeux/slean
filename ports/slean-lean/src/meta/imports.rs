@@ -411,6 +411,11 @@ thread_local! {
     > = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { actions: stack(PROFILE_ACTIONS_META) }
+}
+
 /// `profileitM Exception category opts x decl` in `MetaM`: `x` timed under `category` when the
 /// profiler is on (Lean's `profileitIOUnsafe` over the action applied to the handle's context).
 /// With the profiler off, `lean_profileit` only applies the action, so `x` runs directly.

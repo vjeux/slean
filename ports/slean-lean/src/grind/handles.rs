@@ -302,6 +302,11 @@ thread_local! {
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { bodies: stack(PROFILE_BODIES), grind: stack(PROFILE_BODIES_GRIND) }
+}
+
 type ProfileBodyGrind =
     Box<dyn for<'a> Fn(&mut lean_types::monad::GrindM<'a>) -> Result<lean_obj::Obj, lean_obj::Obj>>;
 

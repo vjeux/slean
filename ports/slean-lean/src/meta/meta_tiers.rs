@@ -130,6 +130,11 @@ thread_local! {
     static KEPT: RefCell<Option<Box<MetaTiers>>> = const { RefCell::new(None) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { kept: none(KEPT) }
+}
+
 impl MetaTiers {
     /// Meta's caches as a question in `m` finds them, the inference caches followed when
     /// `infer_follow`, the `funInfo` cache when `fun_info_follow`.

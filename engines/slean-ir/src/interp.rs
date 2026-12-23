@@ -18,6 +18,7 @@
 
 use slean_base::hash::table::by_key;
 use slean_base::session_cache::Fresh as _;
+use slean_base::sync::atomic::{AtomicU64, Ordering};
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use slean_base::toolchain::Toolchain;
 use slean_rt_core::curry::curry;
@@ -78,14 +79,46 @@ pub fn throw_throwable(msg: impl Into<String>) -> ! {
     raise(msg.into(), ErrorKind::Throwable)
 }
 
-/// Raises `msg`: as a Rust panic when a [`catch`] encloses it (the frames up to it hold no C++
-/// handler for the error), otherwise as the C++ exception. A release build cannot unwind (spec 010
-/// DEC-2): there an error a `catch` would take ends the process, reported, as only an error raised
-/// in an interpreted closure that compiled code called still gets here inside a `catch` (the
-/// interpreter returns its own: [`IResult`]).
+/// spec 015 FR90: how [`catch`] runs what it runs on a stack of its own, which [`raise`] leaves for good:
+/// the runtime's (`slean_rt_core::second_stack`), set by slean's binaries as they start.
+pub struct Evaluations {
+    /// Runs the function: whether it returned, or `leave` left it.
+    pub evaluate: fn(&mut dyn FnMut()) -> bool,
+    /// Doesn't return where it leaves the innermost evaluation.
+    pub leave: fn() -> bool,
+}
+
+static EVALUATIONS: OnceLock<Evaluations> = OnceLock::new();
+
+/// See [`Evaluations`].
+pub fn set_evaluations(e: Evaluations) {
+    let _ = EVALUATIONS.set(e);
+}
+
+thread_local! {
+    /// The error that this thread's evaluation is being left with ([`raise`]), until its [`catch`] takes it.
+    static LEFT_WITH: Cell<Option<Box<InterpError>>> = const { Cell::new(None) };
+    /// How many [`catch`]es enclosed the innermost evaluation where it began, its own with them; 0 when
+    /// none runs.
+    static EVALUATION: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Raises `msg`: to the [`catch`] that encloses it, or else as the C++ exception. It gets here only from an
+/// interpreted closure that compiled code called, or from compiled code itself (the interpreter
+/// returns its own: [`IResult`]), so an error that `catch` takes leaves the evaluation's stack, and the
+/// compiled code's frames with it (spec 015 FR90). Where that isn't safe, an unwinding build
+/// unwinds, and a release ends the process, reported.
 fn raise(msg: String, kind: ErrorKind) -> ! {
     if CATCHES.with(|c| c.get()) == 0 {
         cxx::throw(kind, &msg)
+    }
+    if kind == ErrorKind::Exception
+        && EVALUATION.get() == CATCHES.get()
+        && let Some(evaluations) = EVALUATIONS.get()
+    {
+        LEFT_WITH.set(Some(Box::new(InterpError(msg.clone(), kind))));
+        (evaluations.leave)();
+        LEFT_WITH.set(None);
     }
     #[cfg(panic = "abort")]
     {
@@ -141,9 +174,67 @@ pub unsafe extern "C-unwind" fn slean_ir_throw(msg: *const u8, len: usize) -> ! 
     throw(String::from_utf8_lossy(msg).into_owned())
 }
 
+/// `f` on a stack of its own (spec 015 FR90): what it returns, or the error it was left with.
+fn evaluate<R>(f: impl FnOnce() -> IResult<R>) -> IResult<R> {
+    let Some(evaluations) = EVALUATIONS.get() else {
+        return f();
+    };
+    let (mut f, mut out) = (Some(f), None);
+    let outer = EVALUATION.replace(CATCHES.get());
+    (evaluations.evaluate)(&mut || out = f.take().map(|f| f()));
+    EVALUATION.set(outer);
+    out.unwrap_or_else(|| {
+        // A constant whose computation failed must be computed again, as stock Lean does for each
+        // evaluation: a thunk that the error left has no value, and whoever asked for it would wait.
+        forget_session_consts(abi::session_id());
+        Err(LEFT_WITH.take().expect("an error left the evaluation"))
+    })
+}
+
+/// What calls change of the interpreters on this thread for their extent, noted before an evaluation
+/// (`slean_base::scoped`): which is the active one and the [`catch`]es; and of the active one and of this thread's over
+/// loaded libraries (spec 015 FR77: none of those is the active one), how much is on their stacks and whether they wait
+/// ([`Interp::waits`]), as the guards that put that back are on the stack an error leaves. A library first met in the
+/// evaluation starts empty again. What those stacks hold above stays held, and a library's constants stay as they are:
+/// stock Lean computes those once, when the library is loaded.
+pub fn note() -> slean_base::scoped::PutBack {
+    type State = (usize, usize, bool);
+    fn state(i: &Interp) -> State {
+        let st = i.st();
+        (st.stack.len(), st.frames.len(), i.waits.get())
+    }
+    fn put_back(i: &Interp, (stack, frames, waits): State) {
+        let st = i.st();
+        st.stack.truncate(stack);
+        st.frames.truncate(frames);
+        i.waits.set(waits);
+    }
+    let libraries = || -> Vec<std::rc::Rc<Interp>> {
+        let all = LIBRARIES.try_with_fresh(|l| l.try_borrow().map(|l| l.clone()));
+        all.ok().and_then(Result::ok).unwrap_or_default()
+    };
+    let (current, catches, evaluation) = (CURRENT.get(), CATCHES.get(), EVALUATION.get());
+    // SAFETY: CURRENT points to an interpreter alive further up this thread's stack.
+    let of_current = unsafe { current.as_ref() }.map(state);
+    let noted: Vec<_> = libraries().into_iter().map(|i| (state(&i), i)).collect();
+    slean_base::scoped::PutBack::always(move || {
+        CURRENT.set(current);
+        CATCHES.set(catches);
+        EVALUATION.set(evaluation);
+        // SAFETY: as above: it ran further up than what is left now.
+        if let (Some(i), Some(of)) = (unsafe { current.as_ref() }, of_current) {
+            put_back(i, of);
+        }
+        for i in libraries() {
+            let of = noted.iter().find(|(_, j)| std::rc::Rc::ptr_eq(&i, j));
+            put_back(&i, of.map_or((0, 0, true), |(of, _)| *of));
+        }
+    })
+}
+
 /// Runs `f`, turning interpreter errors of class `exception` into `Err`, as C++'s
-/// `catch (exception & ex)`: those `f` returns, and (in an unwinding build) those raised under it
-/// where compiled code lay between; other errors and panics continue.
+/// `catch (exception & ex)`: those `f` returns, and those raised under it where compiled code lay
+/// between; other errors and panics continue.
 pub fn catch<R>(f: impl FnOnce() -> IResult<R>) -> Result<R, String> {
     struct Leave;
     impl Drop for Leave {
@@ -972,7 +1063,7 @@ mod jit_native_tests {
 }
 
 /// spec 044 OQ1, spec 015 FR75: the value (slot bits, borrowed) of the constant `d` for the bound
-/// session ([`session_const`]), computed on an environment that gives it
+/// session ([`session_const_under`]), computed on an environment that gives it
 /// ([`with_interpreter_giving`]): what `site`, code compiled just in time, reads. A constant of the file has one for each
 /// `compiler`, the environment ([`Env::identity`]) that compiled the code: another one may mean another function by a
 /// name in the constant's.
@@ -991,12 +1082,18 @@ pub fn session_constant(
     if let Some(v) = named.and_then(known_session_const) {
         return v;
     }
-    let v = with_interpreter_giving(d, site, own, start, |i| {
+    with_interpreter_giving(d, site, own, start, |i| {
         let code = i.given(d.f).unwrap_or_else(|| raise_unknown(d.f));
-        session_const(known_by(code), || session_value(i, d.f))
-    });
-    // (the session's environment can give the declaration as another code: [`Code::is`])
-    named.map_or(v, |named| session_const(named, || v))
+        // (the session's environment can give the declaration as another code: [`Code::is`]. It goes in as
+        // both together: an alias put in afterwards could carry a value an error on
+        // another thread had just forgotten, by a key the forgetting no longer covered. The one that this site
+        // asks by the next time comes first)
+        let mut keys: Vec<ConstKey> = named.into_iter().collect();
+        if named != Some(known_by(code)) {
+            keys.push(known_by(code));
+        }
+        session_const_under(&keys, || session_value(i, d.f))
+    })
 }
 
 /// The value of the constant `f` for the bound session, computed on `i`: the interpreter's borrowed
@@ -1037,9 +1134,20 @@ fn init_global(f: FnId) -> Option<usize> {
         .copied()
 }
 
+/// Forgets the constants compiled code read in the session `session` ([`session_const_under`]): they stay as long as
+/// it does, and whoever reads one next computes it again.
+fn forget_session_consts(session: u64) {
+    let mut consts = session_consts().write().unwrap();
+    consts.retain(|k, _| k.0 != session);
+    // (still locked: a value computed before this doesn't go in after it -- [`session_const_under`]
+    // compares the count under the same lock)
+    FORGOTTEN.fetch_add(1, Ordering::Release);
+    drop(consts);
+}
+
 /// spec 044 OQ2: forgets the values [`run_init`] stored for the session `session`, which has
 /// ended (it held their references, `SessionHooks::hold`), the constants compiled code read in it
-/// ([`session_const`]) and its environment ([`session_env`]): slean-rt's hook of a session's end
+/// ([`session_const_under`]) and its environment ([`session_env`]): slean-rt's hook of a session's end
 /// (`session::on_session_end`), run once it is freed (its last task ended). A session's import
 /// records its environment (FR27), the whole import's objects: kept past the session, a lake
 /// building its modules in one process held every module's (123 GB of anonymous memory in
@@ -1050,10 +1158,7 @@ pub fn forget_session(session: u64) {
             .write()
             .unwrap()
             .retain(|k, _| k.0 != session);
-        session_consts()
-            .write()
-            .unwrap()
-            .retain(|k, _| k.0 != session);
+        forget_session_consts(session);
         // released once the map is not locked any more (the environment's objects are freed then)
         let env = session_envs().write().unwrap().remove(&session);
         drop(env);
@@ -1654,37 +1759,83 @@ fn session_consts() -> &'static RwLock<FxMap<(u64, ConstKey), u64>> {
 
 slean_base::session_cache! {
     /// This thread's copy of the bound session's [`session_consts`] (spec 003 FR22: starting over
-    /// in each session).
-    static SESSION_CONSTS: RefCell<FxMap<ConstKey, u64>> = RefCell::new(FxMap::default());
+    /// in each session), and what [`FORGOTTEN`] was when it began.
+    static SESSION_CONSTS: RefCell<(u64, FxMap<ConstKey, u64>)> = RefCell::new((0, FxMap::default()));
 }
 
 /// What the value of a constant is known by in a session: the constant's number, and whose names it goes by
 /// ([`session_constant`]).
 type ConstKey = (u64, usize);
 
-/// The value of the constant `n` for the bound session ([`session_consts`]), if compiled code read it there already.
-fn known_session_const(n: ConstKey) -> Option<u64> {
-    let cached = SESSION_CONSTS.with(|c| c.fresh().borrow().get(&n).copied());
-    cached.or_else(|| {
-        let key = (abi::session_id(), n);
-        let v = session_consts().read().unwrap().get(&key).copied()?;
-        SESSION_CONSTS.with(|c| c.fresh().borrow_mut().insert(n, v));
-        Some(v)
+/// How often a session forgot its constants ([`forget_session_consts`]).
+static FORGOTTEN: AtomicU64 = AtomicU64::new(0);
+
+/// `f` on this thread's copy of the bound session's constants, as of `forgotten` forgettings.
+fn with_known_consts<R>(forgotten: u64, f: impl FnOnce(&mut FxMap<ConstKey, u64>) -> R) -> R {
+    SESSION_CONSTS.with(|c| {
+        let mut c = c.fresh().borrow_mut();
+        if c.0 != forgotten {
+            *c = (forgotten, FxMap::default());
+        }
+        f(&mut c.1)
     })
 }
 
-/// The value (borrowed) of the constant `n` for the bound session ([`session_consts`]),
-/// computed by `compute` the first time: an owned slot value the session takes (`SessionHooks::hold`:
-/// it is released when the session ends), or which lives as long as the process outside any session.
-/// A value two threads of a session compute at once is the first one's; the other's stays held.
-fn session_const(n: ConstKey, compute: impl FnOnce() -> u64) -> u64 {
-    known_session_const(n).unwrap_or_else(|| {
-        let v = compute();
+/// The value of the constant `n` for the bound session ([`session_consts`]), if compiled
+/// code read it there already. The forgetting count is read before the shared map and checked after
+/// it: a forgetting in between -- an error on another thread that left this constant's thunk without
+/// a value, which is what the forgetting is for -- must not leave the old value in this thread's
+/// copy, reset to the new count first.
+fn known_session_const(n: ConstKey) -> Option<u64> {
+    loop {
+        let forgotten = FORGOTTEN.load(Ordering::Acquire);
+        if let Some(v) = with_known_consts(forgotten, |known| known.get(&n).copied()) {
+            return Some(v);
+        }
         let key = (abi::session_id(), n);
-        let v = *session_consts().write().unwrap().entry(key).or_insert(v);
-        SESSION_CONSTS.with(|c| c.fresh().borrow_mut().insert(n, v));
-        v
-    })
+        let v = session_consts().read().unwrap().get(&key).copied();
+        if FORGOTTEN.load(Ordering::Acquire) != forgotten {
+            continue;
+        }
+        let v = v?;
+        with_known_consts(forgotten, |known| known.insert(n, v));
+        return Some(v);
+    }
+}
+
+/// The value (borrowed) of a constant for the bound session ([`session_consts`]), computed by
+/// `compute` the first time: an owned slot value the session takes (`SessionHooks::hold`: it is
+/// released when the session ends), or which lives as long as the process outside any session. A
+/// value two threads of a session compute at once is the first one's; the other's stays held. It
+/// goes in by every key the declaration has, all of them under one locking and as of
+/// one forgetting count. A key at a time wasn't enough: the first could return, another thread's
+/// error forget the session's constants, and the second then read the new count and put the old thunk
+/// in by the other code's key, where the next reader found it and waited. Where two keys have values of their own already,
+/// each keeps its own, and the first key's is the answer.
+fn session_const_under(keys: &[ConstKey], mut compute: impl FnMut() -> u64) -> u64 {
+    loop {
+        let forgotten = FORGOTTEN.load(Ordering::Acquire);
+        let v = match keys.iter().find_map(|n| known_session_const(*n)) {
+            Some(v) => v,
+            None => compute(),
+        };
+        let session = abi::session_id();
+        let mut consts = session_consts().write().unwrap();
+        if FORGOTTEN.load(Ordering::Acquire) != forgotten {
+            // (forgotten while it computed or was found, maybe for this very thunk: asked for
+            // again, as whoever read it next would)
+            continue;
+        }
+        // (what's there already wins, by whichever key it was put in)
+        let there = |n: &ConstKey| consts.get(&(session, *n)).copied();
+        let v = keys.iter().find_map(there).unwrap_or(v);
+        let its = |n: &ConstKey| (*n, *consts.entry((session, *n)).or_insert(v));
+        let its: Vec<(ConstKey, u64)> = keys.iter().map(its).collect();
+        drop(consts);
+        let first = its.first().map_or(v, |(_, v)| *v);
+        with_known_consts(forgotten, |known| known.extend(its));
+        return first;
+    }
 }
 
 /// spec 015 FR30: the values [`run_init`] stored for `[init]` declarations without native code, by
@@ -2306,9 +2457,10 @@ impl Interp {
         }
     }
 
-    /// Runs `f`, turning interpreter errors into `Err`; this interpreter stays usable ([`Interp::clean`]).
+    /// Runs `f`, an evaluation that stock Lean catches the errors of, on a stack of its own (spec 015 FR90),
+    /// turning interpreter errors into `Err`; this interpreter stays usable ([`Interp::clean`]).
     pub fn catch<R>(&self, f: impl FnOnce() -> IResult<R>) -> Result<R, String> {
-        self.clean(|| catch(f))
+        self.clean(|| catch(|| evaluate(f)))
     }
 
     /// `f`'s result; the frames an error abandoned are dropped.
@@ -4850,5 +5002,53 @@ mod boxed_lookup_tests {
         // SAFETY: the boxed number a stub closure stores (`closure_decl`).
         let code = catch(|| Ok(unsafe { BoxedViaBase.stub_code(abi::lean_box(boxed as usize)) }));
         assert_eq!(code.map(|c| c.params.len()), Ok(1), "found through M.f");
+    }
+}
+
+#[cfg(test)]
+mod session_const_tests {
+    use super::*;
+
+    /// spec 015 FR90: a constant forgotten while it computes -- an error on another thread that
+    /// left its thunk without a value -- doesn't go into the tables from before the forgetting:
+    /// it's computed again, and what this thread and the shared map keep is the new value.
+    #[test]
+    fn a_constant_forgotten_while_it_computes_is_computed_again() {
+        let n = (u64::MAX - 7, 0);
+        let mut calls = 0u64;
+        let v = session_const_under(&[n], || {
+            calls += 1;
+            if calls == 1 {
+                forget_session_consts(abi::session_id());
+            }
+            calls
+        });
+        assert_eq!((v, calls), (2, 2));
+        assert_eq!(known_session_const(n), Some(2));
+        forget_session_consts(abi::session_id());
+        assert_eq!(known_session_const(n), None);
+        // (and by both of a declaration's keys at once: an alias put in afterwards carried
+        // the forgotten value in by the other one)
+        let other = (n.0 - 1, 1);
+        let mut calls = 0u64;
+        let v = session_const_under(&[n, other], || {
+            calls += 1;
+            if calls == 1 {
+                forget_session_consts(abi::session_id());
+            }
+            calls + 10
+        });
+        assert_eq!(v, 12);
+        assert_eq!(known_session_const(other), Some(12));
+        forget_session_consts(abi::session_id());
+        // (two keys that had values of their own already keep them, on every thread)
+        assert_eq!(session_const_under(&[n], || 1), 1);
+        assert_eq!(session_const_under(&[other], || 2), 2);
+        assert_eq!(session_const_under(&[other, n], || unreachable!()), 2);
+        assert_eq!(session_const_under(&[n, other], || unreachable!()), 1);
+        let here = move || (known_session_const(n), known_session_const(other));
+        assert_eq!(here(), (Some(1), Some(2)));
+        assert_eq!(std::thread::spawn(here).join().unwrap(), (Some(1), Some(2)));
+        forget_session_consts(abi::session_id());
     }
 }

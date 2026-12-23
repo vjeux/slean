@@ -2388,7 +2388,11 @@ mod tests {
             ("_private.M.0.initFn._@.M.12._hygCtx._hyg.2", false),
             ("M._closed_0.f", false),
         ] {
-            assert_eq!(super::named_as_closed_term(&Name::printed(n)), closed, "{n}");
+            assert_eq!(
+                super::named_as_closed_term(&Name::printed(n)),
+                closed,
+                "{n}"
+            );
         }
     }
 

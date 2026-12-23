@@ -2341,6 +2341,11 @@ thread_local! {
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { closures: stack(EVAL_CONFIG_CLOSURES) }
+}
+
 /// `evalExprWithElab c : TermElabM Simp.Config` through its derived `EvalExpr` instance
 /// (`private local ensure_eval_expr_instance Simp.Config`).
 fn eval_simp_config_expr(m: &mut lean_types::monad::TermM<'_>, stx: &Syntax) -> TacticResult<Obj> {

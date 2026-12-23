@@ -215,7 +215,7 @@ pub struct Session {
     /// What runs of the session's work, and whether its run is over ([`Session::end`]).
     life: Mutex<Life>,
     /// Signalled when none of the session's tasks is queued or runs any more.
-    idle: std::sync::Condvar,
+    idle: slean_base::sync::Condvar,
     /// The references handed to the session ([`hold`]), released when it ends.
     held: Mutex<Vec<usize>>,
     /// spec 044 FR8: per-session environment variable overrides (`Some(v)` set, `None` unset);
@@ -301,7 +301,7 @@ impl Session {
                 AtomicUsize::new(0),
             ],
             life: Mutex::new(Life::default()),
-            idle: std::sync::Condvar::new(),
+            idle: slean_base::sync::Condvar::new(),
             held: Mutex::new(Vec::new()),
             env: Mutex::new(HashMap::new()),
             cwd: Mutex::new(None),
@@ -1014,7 +1014,7 @@ static SHARING: Mutex<Sharing> = Mutex::new(Sharing {
     runs: 0,
     closed: false,
 });
-static SHARING_LESS: std::sync::Condvar = std::sync::Condvar::new();
+static SHARING_LESS: slean_base::sync::Condvar = slean_base::sync::Condvar::new();
 
 /// A run's place in a process that it shares with the process's own code ([`share_process`]).
 pub struct Shared(());

@@ -22,14 +22,6 @@ pub(crate) struct ToolchainBins {
     lib_dir: Option<PathBuf>,
 }
 
-impl ToolchainBins {
-    /// Whether it's a build for a push's checks, which unwinds from what ends a release's process: such an
-    /// error it may report, as stock Lean does.
-    pub(crate) fn unwinds(&self) -> bool {
-        crate::startup::gate_build(&self.lean)
-    }
-}
-
 /// Whether the package `dir` cannot pass with the toolchain `slean`, whose library is a pack for each module
 /// (`xtask slean --library-from-source`), not the core pack that releases have.
 fn needs_core_pack(slean: &ToolchainBins, dir: &Path) -> bool {
@@ -212,8 +204,6 @@ pub(crate) enum Kind {
     Verdict,
     /// In its output alone: the exit code and the axioms are stock Lean's.
     Output,
-    /// In checks that ended before they accepted anything; the others are stock Lean's.
-    Ended,
 }
 
 /// How a run of slean's isn't stock Lean's: in what, and what is said of it.
@@ -235,34 +225,19 @@ impl From<String> for Apart {
 /// What slean does otherwise than stock Lean once each function is compiled at its first call: which case, in what, and
 /// why that is no wrong answer. Another verdict is none of it: no case may accept what stock Lean refuses.
 /// One that is as stock Lean's fails.
-const COMPILED_APART: &[(&str, Kind, &str)] = &[
-    (
-        "tests/lean/adversarial/ir/stack_objects.lean",
-        Kind::Output,
-        "it asks whether an object is held once: stock Lean's interpreter holds it once more than compiled code does",
-    ),
-    (
-        "packages/extern_types",
-        Kind::Ended,
-        "an error that compiled code's callee meets ends the process, as in 1.9.0 and 1.10.0, where stock Lean \
-         reports it",
-    ),
-];
+const COMPILED_APART: &[(&str, Kind, &str)] = &[(
+    "tests/lean/adversarial/ir/stack_objects.lean",
+    Kind::Output,
+    "it asks whether an object is held once: stock Lean's interpreter holds it once more than compiled code does",
+)];
 
-/// What the run `way` of the case `name` found, by what [`COMPILED_APART`] says of it, with a slean that
-/// `unwinds` ([`ToolchainBins::unwinds`]) or not.
-pub(crate) fn judged(
-    way: Way,
-    name: &str,
-    found: Result<(), Apart>,
-    unwinds: bool,
-) -> Result<(), String> {
+/// What the run `way` of the case `name` found, by what [`COMPILED_APART`] says of it.
+pub(crate) fn judged(way: Way, name: &str, found: Result<(), Apart>) -> Result<(), String> {
     let listed = COMPILED_APART.iter().find(|(n, ..)| *n == name);
     let known = listed.filter(|_| way == Way::CompiledAtOnce);
     match (found, known) {
         (Err(apart), Some((_, kind, _))) if apart.kind == *kind => Ok(()),
         (Err(apart), _) => Err(format!("{}{}", way.said(), apart.said)),
-        (Ok(()), Some((_, Kind::Ended, _))) if unwinds => Ok(()),
         (Ok(()), Some(_)) => Err(format!(
             "{}as stock Lean: take it out of COMPILED_APART",
             way.said()
@@ -474,7 +449,7 @@ fn verify_lean_case(
     };
     let runs = (1..=repeats).map(|run| (Way::AsItIs, run));
     for (way, run) in runs.chain([(Way::CompiledAtOnce, 1)]) {
-        if let Err(reason) = judged(way, &name, compared(way, run), slean.unwinds()) {
+        if let Err(reason) = judged(way, &name, compared(way, run)) {
             let _ = std::fs::remove_dir_all(&case_tmp);
             let reason = match way {
                 Way::AsItIs => format!("run {run}/{repeats}: {reason}"),
@@ -1245,8 +1220,7 @@ mod tests {
 
     /// spec 040 FR111: once each function is compiled at its first call, a listed case must differ from stock Lean in what
     /// the list says, and in nothing else: none may accept what stock Lean refuses. Any other case, and any run as it is,
-    /// must not differ. Each one listed is a case of the corpus. A build that unwinds may also report what ends a release's
-    /// process.
+    /// must not differ. Each one listed is a case of the corpus.
     #[test]
     fn what_differs_once_compiled_is_listed_and_must() {
         let by = |kind: Kind| {
@@ -1254,33 +1228,26 @@ mod tests {
             Err::<(), _>(Apart { kind, said })
         };
         let other = "tests/lean/adversarial/ir/another.lean";
-        for unwinds in [false, true] {
-            let plain = |name, found| judged(Way::AsItIs, name, found, unwinds);
-            let compiled = |name, found| judged(Way::CompiledAtOnce, name, found, unwinds);
-            for kind in [Kind::Verdict, Kind::Output, Kind::Ended] {
-                let e = compiled(other, by(kind)).unwrap_err();
-                assert!(e.contains("compiled at its first call: it differs"), "{e}");
-                for (listed, allowed, _) in COMPILED_APART {
-                    assert!(plain(listed, by(kind)).is_err());
-                    let found = compiled(listed, by(kind));
-                    assert_eq!(found.is_ok(), kind == *allowed, "{listed}: {kind:?}");
-                }
-            }
-            assert_eq!(compiled(other, Ok(())), Ok(()));
+        let plain = |name, found| judged(Way::AsItIs, name, found);
+        let compiled = |name, found| judged(Way::CompiledAtOnce, name, found);
+        for kind in [Kind::Verdict, Kind::Output] {
+            let e = compiled(other, by(kind)).unwrap_err();
+            assert!(e.contains("compiled at its first call: it differs"), "{e}");
             for (listed, allowed, _) in COMPILED_APART {
-                assert_ne!(*allowed, Kind::Verdict, "{listed}");
-                assert_eq!(plain(listed, Ok(())), Ok(()));
-                let same = compiled(listed, Ok(()));
-                if unwinds && *allowed == Kind::Ended {
-                    assert_eq!(same, Ok(()), "{listed}");
-                } else {
-                    let same = same.unwrap_err();
-                    assert!(same.contains("take it out"), "{same}");
-                }
-                let root = crate::util::repo_root();
-                let case = [root.join(listed), root.join("tests/soundness").join(listed)];
-                assert!(case.iter().any(|c| c.exists()), "{listed}");
+                assert!(plain(listed, by(kind)).is_err());
+                let found = compiled(listed, by(kind));
+                assert_eq!(found.is_ok(), kind == *allowed, "{listed}: {kind:?}");
             }
+        }
+        assert_eq!(compiled(other, Ok(())), Ok(()));
+        for (listed, allowed, _) in COMPILED_APART {
+            assert_ne!(*allowed, Kind::Verdict, "{listed}");
+            assert_eq!(plain(listed, Ok(())), Ok(()));
+            let same = compiled(listed, Ok(())).unwrap_err();
+            assert!(same.contains("take it out"), "{same}");
+            let root = crate::util::repo_root();
+            let case = [root.join(listed), root.join("tests/soundness").join(listed)];
+            assert!(case.iter().any(|c| c.exists()), "{listed}");
         }
     }
 

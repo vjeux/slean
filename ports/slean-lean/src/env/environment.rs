@@ -2793,6 +2793,11 @@ thread_local! {
     static INIT_MODULE: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { init_module: cell(INIT_MODULE), entry_write: cell(ENTRY_WRITE) }
+}
+
 /// By position among the persistent extensions, the number ([`name_number`]) of the module whose
 /// initializers registered each one; `None` for one registered outside a module's initializers
 /// (while the binary initialized: a builtin, part of every import closure).
@@ -2983,7 +2988,7 @@ impl ListTags {
         }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Vec<Option<u64>>> {
+    fn lock(&self) -> slean_base::sync::MutexGuard<'_, Vec<Option<u64>>> {
         self.tags.lock().unwrap_or_else(|e| e.into_inner())
     }
 
@@ -4500,7 +4505,7 @@ pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoEr
 ///
 /// The reference holds the parts as an external object (`lean_obj::external`, spec 003 FR15),
 /// which a compactor (`--incr-save`'s snapshots, import images) writes as Lean's map of the same
-/// keys and tasks ([`RealizeParts::lean_map`]). A thread finds the parts of a reference through
+/// keys and tasks ([`RealizedValues::lean_map`]). A thread finds the parts of a reference through
 /// its own [`REALIZE_PARTS`] entry (the reference is read once), so a lookup touches neither the
 /// reference nor any object other threads count. Lean code that reads the reference itself finds
 /// Lean's map in it, which replaces the parts for good ([`put_realized_as_lean_map`]).
@@ -4544,7 +4549,7 @@ const REALIZE_PARTS_COUNT: usize = 64;
 
 impl lean_obj::external::ExternalValue for RealizeParts {
     fn compact_as(&self) -> Option<Obj> {
-        Some(RealizeParts::lean_map(&self.locked()))
+        Some(self.values().lean_map())
     }
 }
 
@@ -4574,22 +4579,21 @@ impl RealizeParts {
             .collect()
     }
 
-    /// Lean's map of the keys and tasks of `parts`, `NameMap (PHashMap α (Task Dynamic))`: what Lean's
-    /// `realizeValue` would have put in the reference.
-    fn lean_map(parts: &[crate::sync::MutexGuard<'_, RealizePart>]) -> Obj {
-        use lean_types::init::prelude::{BEq, Hashable};
-        struct Of {
-            type_name: Name,
-            beq: Obj,
-            hashable: Obj,
-            entries: Vec<(Obj, Obj)>,
-        }
-        let mut types: Vec<Of> = Vec::new();
-        let mut entries: Vec<(Name, Obj, Obj)> = Vec::new();
-        for part in parts {
+    /// What the parts hold now, for Lean's map ([`RealizedValues::lean_map`]).
+    fn values(&self) -> RealizedValues {
+        // (one locking for the types, the entries and the count: a value of a new type realized
+        // between two of them was counted with no type to go under, and Lean's map went in
+        // without it, its count check passing on the later snapshot)
+        let locked = self.locked();
+        let mut values = RealizedValues::default();
+        for part in &locked {
             for i in &part.insts {
-                if !types.iter().any(|t| &t.type_name == i.type_name.get()) {
-                    types.push(Of {
+                if !values
+                    .types
+                    .iter()
+                    .any(|t| &t.type_name == i.type_name.get())
+                {
+                    values.types.push(RealizedValuesOf {
                         type_name: i.type_name.get().clone(),
                         beq: i.beq.get().clone(),
                         hashable: i.hashable.get().clone(),
@@ -4597,24 +4601,137 @@ impl RealizeParts {
                     });
                 }
             }
+        }
+        for part in &locked {
             // (by their hashes: a node of Lean's map keeps those that share one in the order in which they came)
-            for (_, es) in slean_base::hash::table::by_key(&part.entries) {
-                for e in es {
-                    entries.push((
-                        e.type_name.get().clone(),
-                        e.key.get().clone(),
-                        e.task.get().clone(),
-                    ));
+            for e in slean_base::hash::table::by_key(&part.entries)
+                .into_iter()
+                .flat_map(|(_, es)| es)
+            {
+                values.count += 1;
+                let mut types = values.types.iter_mut();
+                if let Some(t) = types.find(|t| &t.type_name == e.type_name.get()) {
+                    let (key, task) = (e.key.get().clone(), e.task.get().clone());
+                    t.entries.push((key, task));
                 }
             }
         }
-        for (type_name, key, task) in entries {
-            if let Some(t) = types.iter_mut().find(|t| t.type_name == type_name) {
-                t.entries.push((key, task));
+        values
+    }
+
+    /// The values of a key whose hash is `h`, of the type `type_name`, from the `compared`th entry of that
+    /// hash on; or, when there is no more of them, a new promise's task inserted for it. `None` once
+    /// Lean's map holds them.
+    fn next(&self, h: u64, compared: usize, asked: &Asked<'_>) -> Option<Next> {
+        let part = &self.parts[(h % REALIZE_PARTS_COUNT as u64) as usize];
+        let mut part = part
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let part = &mut *part;
+        if part.moved {
+            return None;
+        }
+        let entries = part.entries.entry(h).or_default();
+        if entries.len() > compared {
+            let of_its_type = |e: &&RealizeEntry| e.type_name.get() == asked.type_name;
+            let more = entries[compared..].iter().filter(of_its_type);
+            let more = more.map(|e| (e.key.get().clone(), e.task.get().clone()));
+            return Some(Next::Compare(more.collect(), entries.len()));
+        }
+        let prom: lean_types::init::system::promise::Promise<Obj> =
+            lean_types::externs::init::system::promise::new();
+        // The promise's task only maps `getOrBlock` over the key's one promise and writes no
+        // `IO.Ref` a run can observe: a native `simp` run that declines after making it leaves
+        // it here, and a rerun reads its value back (spec 027 FR27).
+        let t = slean_rt::refs::spawns_unwatched(|| {
+            slean_init::system::init::system::promise::result_bang(&prom)
+        });
+        entries.push(RealizeEntry {
+            type_name: lean_obj::Shared::new(asked.type_name.clone()),
+            key: lean_obj::Shared::new(asked.key.clone()),
+            task: lean_obj::Shared::new(t.into_obj()),
+        });
+        let known = |i: &RealizeInsts| i.type_name.get() == asked.type_name;
+        if !part.insts.iter().any(known) {
+            part.insts.push(RealizeInsts {
+                type_name: lean_obj::Shared::new(asked.type_name.clone()),
+                beq: lean_obj::Shared::new(asked.beq.clone().into_obj()),
+                hashable: lean_obj::Shared::new(asked.hashable.clone().into_obj()),
+            });
+        }
+        Some(Next::Inserted(prom))
+    }
+}
+
+/// A key whose value is asked for, with its type's name and instances.
+pub struct Asked<'a> {
+    pub type_name: &'a Name,
+    pub key: &'a Obj,
+    pub beq: &'a lean_types::init::prelude::BEq<Obj>,
+    pub hashable: &'a lean_types::init::prelude::Hashable<Obj>,
+}
+
+impl Asked<'_> {
+    /// The key's task, or a new promise's task inserted for it: exactly one promise per key, as Lean's map
+    /// gives; `None` once Lean's map holds the values. `next` is [`RealizeParts::next`] of its table's
+    /// parts. The key's own `hash` and `==`, a user's perhaps, run while nothing is borrowed or
+    /// locked: an error in them leaves such things as they are (spec 015 FR90).
+    fn slot(
+        &self,
+        mut next: impl FnMut(u64, usize, &Asked<'_>) -> Option<Next>,
+    ) -> Option<RealizeSlot> {
+        use lean_types::init::prelude::{BEqApi, HashableApi};
+        // `hash key`: a `UInt64`, boxed
+        let h = Closure::cast_ref(self.hashable.hash()).apply1(self.key.clone());
+        let h = h.ctor().map_or(0, |c| c.u64(0));
+        let mut compared = 0;
+        loop {
+            match next(h, compared, self)? {
+                Next::Inserted(prom) => return Some(RealizeSlot::Inserted(prom)),
+                Next::Compare(entries, seen) => {
+                    compared = seen;
+                    for (known, task) in entries {
+                        let beq = Closure::cast_ref(self.beq.beq());
+                        if beq.apply2(self.key.clone(), known).unbox() == Some(1) {
+                            return Some(RealizeSlot::Found(task));
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+/// What [`RealizeParts::next`] answers.
+enum Next {
+    /// Keys to compare the one asked for with, each with its task; so many entries were seen.
+    Compare(Vec<(Obj, Obj)>, usize),
+    Inserted(lean_types::init::system::promise::Promise<Obj>),
+}
+
+/// What [`RealizeParts`] held at one moment.
+#[derive(Default)]
+struct RealizedValues {
+    types: Vec<RealizedValuesOf>,
+    count: usize,
+}
+
+/// The keys of one type, with their tasks.
+struct RealizedValuesOf {
+    type_name: Name,
+    beq: Obj,
+    hashable: Obj,
+    entries: Vec<(Obj, Obj)>,
+}
+
+impl RealizedValues {
+    /// Lean's map of them, `NameMap (PHashMap α (Task Dynamic))`: what Lean's `realizeValue` would have
+    /// put in the reference. The keys' own `hash` and `==` run here, a user's perhaps, which must not
+    /// find a lock held: an error leaves them as they are (spec 015 FR90).
+    fn lean_map(self) -> Obj {
+        use lean_types::init::prelude::{BEq, Hashable};
         let mut m = NameMapOf::<Obj>::empty();
-        for t in types {
+        for t in self.types {
             let (beq, hashable) = (
                 BEq::<Obj>::from_obj(t.beq),
                 Hashable::<Obj>::from_obj(t.hashable),
@@ -4634,61 +4751,6 @@ impl RealizeParts {
             m = m.insert(quick_cmp, t.type_name, m2.into_obj());
         }
         m.into_obj()
-    }
-
-    /// The key's task, or a new promise's task inserted for it: exactly one promise per key, as
-    /// Lean's map gives; `None` once Lean's map holds them.
-    fn slot(
-        &self,
-        inst_beq: &lean_types::init::prelude::BEq<Obj>,
-        inst_hashable: &lean_types::init::prelude::Hashable<Obj>,
-        type_name: &Name,
-        key: &Obj,
-    ) -> Option<RealizeSlot> {
-        use lean_types::init::prelude::{BEqApi, HashableApi};
-        // `hash key`: a `UInt64`, boxed
-        let h = Closure::cast_ref(inst_hashable.hash()).apply1(key.clone());
-        let h = h.ctor().map_or(0, |c| c.u64(0));
-        let part = &self.parts[(h % REALIZE_PARTS_COUNT as u64) as usize];
-        let mut part = part
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let part = &mut *part;
-        if part.moved {
-            return None;
-        }
-        let entries = part.entries.entry(h).or_default();
-        for e in entries.iter() {
-            if e.type_name.get() == type_name
-                && Closure::cast_ref(inst_beq.beq())
-                    .apply2(key.clone(), e.key.get().clone())
-                    .unbox()
-                    == Some(1)
-            {
-                return Some(RealizeSlot::Found(e.task.get().clone()));
-            }
-        }
-        let prom: lean_types::init::system::promise::Promise<Obj> =
-            lean_types::externs::init::system::promise::new();
-        // The promise's task only maps `getOrBlock` over the key's one promise and writes no
-        // `IO.Ref` a run can observe: a native `simp` run that declines after making it leaves
-        // it here, and a rerun reads its value back (spec 027 FR27).
-        let t = slean_rt::refs::spawns_unwatched(|| {
-            slean_init::system::init::system::promise::result_bang(&prom)
-        });
-        entries.push(RealizeEntry {
-            type_name: lean_obj::Shared::new(type_name.clone()),
-            key: lean_obj::Shared::new(key.clone()),
-            task: lean_obj::Shared::new(t.into_obj()),
-        });
-        if !part.insts.iter().any(|i| i.type_name.get() == type_name) {
-            part.insts.push(RealizeInsts {
-                type_name: lean_obj::Shared::new(type_name.clone()),
-                beq: lean_obj::Shared::new(inst_beq.clone().into_obj()),
-                hashable: lean_obj::Shared::new(inst_hashable.clone().into_obj()),
-            });
-        }
-        Some(RealizeSlot::Inserted(prom))
     }
 }
 
@@ -4719,21 +4781,40 @@ static READ_BY_LEAN: crate::sync::Mutex<
 /// spec 017 FR72: Lean code is about to read or write the reference `r` itself: when it holds the values
 /// realized in parts, Lean's map of them takes their place, for good.
 fn put_realized_as_lean_map(r: &Obj) {
-    let _moving = MOVING.lock().unwrap_or_else(|e| e.into_inner());
     let table = lean_obj::monad::LeanRef::<Obj>::new(r.clone()).expect("a marked ST.Ref");
-    let carrier = table.get();
-    if let Some(parts) = realize_class().get(&carrier) {
-        if parts.locals.is_some() {
-            // (first: a thread that finds Lean's map looks here)
-            let kept = [r, &carrier].map(|o| lean_obj::Shared::new(o.clone()));
-            let mut read = READ_BY_LEAN.lock().unwrap_or_else(|e| e.into_inner());
-            read.insert(r.addr(), kept);
+    loop {
+        let carrier = table.get();
+        let values = realize_class().get(&carrier).map(RealizeParts::values);
+        // (made without a lock: again if another value was realized meanwhile)
+        let made = values.map(|v| (v.count, v.lean_map()));
+        let _moving = MOVING.lock().unwrap_or_else(|e| e.into_inner());
+        if !table.is_unsettled(Keeper::RealizedValues) {
+            return;
         }
-        let mut parts = parts.locked();
-        table.set(RealizeParts::lean_map(&parts));
-        parts.iter_mut().for_each(|p| p.moved = true);
+        if !table.get().ptr_eq(&carrier) {
+            continue;
+        }
+        if let Some((parts, (count, map))) = realize_class().get(&carrier).zip(made) {
+            let locals = parts.locals.is_some();
+            let mut parts = parts.locked();
+            let entries = |p: &crate::sync::MutexGuard<'_, RealizePart>| {
+                p.entries.values().map(Vec::len).sum::<usize>()
+            };
+            if parts.iter().map(entries).sum::<usize>() != count {
+                continue;
+            }
+            if locals {
+                // (first: a thread that finds Lean's map looks here)
+                let kept = [r, &carrier].map(|o| lean_obj::Shared::new(o.clone()));
+                let mut read = READ_BY_LEAN.lock().unwrap_or_else(|e| e.into_inner());
+                read.insert(r.addr(), kept);
+            }
+            table.set(map);
+            parts.iter_mut().for_each(|p| p.moved = true);
+        }
+        table.settled(Keeper::RealizedValues);
+        return;
     }
-    table.settled(Keeper::RealizedValues);
 }
 
 /// The class of the parts' external objects.
@@ -4821,33 +4902,29 @@ pub fn realize_parts_of(r: &lean_types::init::system::st::Ref<Obj, Obj>) -> Opti
 
 /// What a key's part gives: the task realized or being realized for it, and whether this call
 /// inserted it (the promise it then resolves).
-enum RealizeSlot {
+pub enum RealizeSlot {
     Found(Obj),
     Inserted(lean_types::init::system::promise::Promise<Obj>),
 }
 
-/// [`RealizeParts::slot`] in the parts of `r` (this thread's [`REALIZE_PARTS`] entry); `None`
-/// when this thread has no parts for `r`.
-fn realize_slot(
+/// [`Asked::slot`] in the parts of `r` (this thread's [`REALIZE_PARTS`] entry); `None` when this thread has
+/// no parts for `r` too.
+pub fn realize_slot(
     r: &lean_types::init::system::st::Ref<Obj, Obj>,
-    inst_beq: &lean_types::init::prelude::BEq<Obj>,
-    inst_hashable: &lean_types::init::prelude::Hashable<Obj>,
-    type_name: &Name,
-    key: &Obj,
+    asked: &Asked<'_>,
 ) -> Option<RealizeSlot> {
-    REALIZE_PARTS
-        .try_with_fresh(|c| {
+    asked.slot(|h, compared, asked| {
+        let next = REALIZE_PARTS.try_with_fresh(|c| {
             // borrowed while looking up only (a `Task.get` may run other code on this thread)
             let c = c.try_borrow().ok()?;
             let (r0, carrier) = c.current()?;
             if !r0.ptr_eq(r.as_obj()) {
                 return None;
             }
-            let parts = realize_class().get(carrier)?;
-            parts.slot(inst_beq, inst_hashable, type_name, key)
-        })
-        .ok()
-        .flatten()
+            realize_class().get(carrier)?.next(h, compared, asked)
+        });
+        next.ok().flatten()
+    })
 }
 
 /// spec 034 FR15, spec 032 FR3: `env` with a table of derived facts of its own, empty, for one command
@@ -4984,17 +5061,22 @@ pub fn realize_value(
         // source; the copies of its compiled code in other specializations ran only with a port
         // switched off or cross-checked, both deleted with the hybrid build, PLAN Phase 1 #4.)
         if imported {
-            let slot = match realize_slot(r, &inst_beq, &inst_hashable, &type_name, &key) {
+            let asked = Asked {
+                type_name: &type_name,
+                key: &key,
+                beq: &inst_beq,
+                hashable: &inst_hashable,
+            };
+            let slot = match realize_slot(r, &asked) {
                 Some(s) => Some(s),
-                None => realize_parts_of(r)
-                    .and_then(|()| realize_slot(r, &inst_beq, &inst_hashable, &type_name, &key)),
+                None => realize_parts_of(r).and_then(|()| realize_slot(r, &asked)),
             };
             // parts this thread's entry could not hold (borrowed further up this thread's stack):
             // read through the reference
             let slot = slot.or_else(|| {
                 let v = table_of(r).get();
                 let parts = realize_class().get(&v)?;
-                parts.slot(&inst_beq, &inst_hashable, &type_name, &key)
+                asked.slot(|h, compared, asked| parts.next(h, compared, asked))
             });
             if let Some(slot) = slot {
                 let res = match slot {

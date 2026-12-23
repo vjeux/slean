@@ -364,6 +364,11 @@ thread_local! {
     static IMPORT_BODY: std::cell::RefCell<Option<ImportBody>> = const { std::cell::RefCell::new(None) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { body: none(IMPORT_BODY) }
+}
+
 fn nat(n: usize) -> Nat {
     Nat::small(n)
 }

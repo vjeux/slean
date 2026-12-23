@@ -194,6 +194,23 @@ impl Drop for Journal {
     }
 }
 
+/// This thread's journals and scopes, noted before an evaluation (`slean_base::scoped`): the journals opened
+/// since keep their writes, as when they drop.
+pub(crate) fn note() -> slean_base::scoped::PutBack {
+    let (open, unwatched) = (RECORDS.with_borrow(|r| r.frames.len()), UNWATCHED.get());
+    slean_base::scoped::PutBack::always(move || {
+        while let Some(frame) = RECORDS.with_borrow(|r| r.frames.len().checked_sub(1))
+            && frame >= open
+        {
+            drop(Journal {
+                frame,
+                _thread: core::marker::PhantomData,
+            });
+        }
+        UNWATCHED.set(unwatched);
+    })
+}
+
 /// A closed journal's records, undo actions and leak handed to the enclosing journal, but for the
 /// records of cells it has recorded, which are released (their values then were the ones before
 /// its own first write).

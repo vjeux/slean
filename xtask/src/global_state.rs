@@ -75,6 +75,20 @@
 //! every session shares by design; an object the run holds, a handle or a socket; or the pristine
 //! phase; the note says which).
 
+//!
+//! **What a call leaves behind (spec 015 FR90).** An error can leave an evaluation for good, with frames
+//! that never return. Two things of those frames would last: a guard whose `drop` never runs, and a
+//! thread-local that a call changes for its extent. So every `impl Drop` of a crate whose code a session can
+//! run, and every `thread_local!` entry of class `thread`, has a line in [`LEFT_TSV`],
+//! `crate<TAB>path<TAB>name<TAB>drop|thread-local<TAB>class<TAB>reason`, under the same rules, as `noted` (put back
+//! from what was noted before the evaluation: `slean_base::noted!`, or a function of the entry's file whose
+//! name starts with `note`, must name the thread-local, and something must call its module's `note` -- a
+//! `note` function that no registration list has notes nothing, however complete it is), `undone`
+//! (by `slean_base::scoped::if_left`),
+//! `refused` (the evaluation isn't left then), `memory` (only memory is lost, until the session ends),
+//! `apart` (no code of a user's runs while it lives), `as-stock` (stock Lean leaves it changed too) or
+//! `thread` (the thread's, not a call's).
+
 use proc_macro2::{Span, TokenStream, TokenTree};
 use quote::ToTokens;
 use rayon::prelude::*;
@@ -100,6 +114,20 @@ pub const USAGE: &str = "  global-state [--write]
 const GLOBALS_TSV: &str = "specs/044-session-isolated-refs/global-state.tsv";
 const OS_TSV: &str = "specs/044-session-isolated-refs/os-surface.tsv";
 
+/// spec 015 FR90's list, and the crates it leaves out: no evaluation runs in them.
+const LEFT_TSV: &str = "specs/015-interpreter-jit-aot/left-frames.tsv";
+const NEVER_LEFT: &[&str] = &[
+    "lean-abi",
+    "lean-obj-macros",
+    "slean-cadical",
+    "slean-fuzz",
+    "slean-install",
+    "slean-leanexport",
+    "slean-oracle",
+    "slean-snapshot",
+    "slean-test-env",
+];
+
 /// spec 044 FR14: the crates whose operating-system primitives are routed.
 const OS_CRATES: &[&str] = &["slean-os", "slean-rt-core", "slean-rt", "slean-init"];
 
@@ -110,6 +138,10 @@ const GLOBAL_CLASSES: &[&str] = &[
     "subprocess-only",
     "thread",
     "process",
+];
+/// spec 015 FR90's classes.
+const LEFT_CLASSES: &[&str] = &[
+    "noted", "undone", "refused", "memory", "apart", "as-stock", "thread",
 ];
 /// spec 044 FR14's classes.
 const OS_CLASSES: &[&str] = &["session", "subprocess-only", "process"];
@@ -149,9 +181,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     args.check(&["write"])?;
     let root = crate::util::repo_root();
     if args.has("write") {
-        let (globals, os) = write(&root)?;
+        let [globals, os, left] = write(&root)?;
         eprintln!(
-            "global-state: appended {globals} TODO line(s) to {GLOBALS_TSV} and {os} to {OS_TSV}"
+            "global-state: appended {globals} TODO line(s) to {GLOBALS_TSV}, {os} to {OS_TSV} and {left} to {LEFT_TSV}"
         );
     }
     let outcome = check(&root)?;
@@ -327,6 +359,8 @@ struct FileScan {
     includes: Vec<(Vec<String>, String)>,
     globals: Vec<Found>,
     os: Vec<FoundOs>,
+    /// Its `impl Drop`s: the items enclosing each, the type and the line.
+    drops: Vec<(Vec<String>, String, usize)>,
     /// `#![cfg(test)]`: the whole file is test-only.
     test_only: bool,
 }
@@ -1292,6 +1326,13 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
     }
 
     fn visit_item_impl(&mut self, i: &'ast syn::ItemImpl) {
+        if let Some((of, _)) = &i.trait_
+            && of.segments.last().is_some_and(|s| s.ident == "Drop")
+        {
+            let line = self.line(i.impl_token.span);
+            let (scope, name) = (self.scope_names(), type_name(&i.self_ty));
+            self.out.drops.push((scope, name, line));
+        }
         self.within(type_name(&i.self_ty), false, |s| {
             visit::visit_item_impl(s, i)
         });
@@ -1617,8 +1658,24 @@ fn module_of_name(src: &Path, f: &Path) -> Vec<String> {
     rel.split('/').map(str::to_string).collect()
 }
 
-/// Every global and operating-system use of the workspace, each key once, sorted.
-fn scan(root: &Path) -> Result<(Vec<Global>, Vec<OsUse>), String> {
+/// An `impl Drop`: its key's fields, and its file and line (for messages).
+#[derive(Clone, Debug)]
+struct Guard {
+    krate: String,
+    path: String,
+    name: String,
+    at: String,
+}
+
+/// What the workspace has: every global, operating-system use and `impl Drop`, each key once, sorted.
+struct Scan {
+    globals: Vec<Global>,
+    uses: Vec<OsUse>,
+    guards: Vec<Guard>,
+}
+
+/// Reads it.
+fn scan(root: &Path) -> Result<Scan, String> {
     // Beside a build: a few threads are enough.
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(32));
     let pool = rayon::ThreadPoolBuilder::new()
@@ -1628,7 +1685,7 @@ fn scan(root: &Path) -> Result<(Vec<Global>, Vec<OsUse>), String> {
     pool.install(|| scan_in(root))
 }
 
-fn scan_in(root: &Path) -> Result<(Vec<Global>, Vec<OsUse>), String> {
+fn scan_in(root: &Path) -> Result<Scan, String> {
     let ws = workspace(root)?;
     let jobs: Vec<(usize, PathBuf)> = ws
         .crates
@@ -1651,6 +1708,7 @@ fn scan_in(root: &Path) -> Result<(Vec<Global>, Vec<OsUse>), String> {
     }
     let mut globals: BTreeMap<Vec<String>, Global> = BTreeMap::new();
     let mut uses: BTreeMap<Vec<String>, OsUse> = BTreeMap::new();
+    let mut guards: BTreeMap<[String; 3], String> = BTreeMap::new();
     for (c, scans) in ws.crates.iter().zip(&by_crate) {
         let src = c.dir.join("src");
         let mut files: Vec<PathBuf> = scans.keys().cloned().collect();
@@ -1668,14 +1726,19 @@ fn scan_in(root: &Path) -> Result<(Vec<Global>, Vec<OsUse>), String> {
                 .unwrap_or(f)
                 .to_string_lossy()
                 .replace('\\', "/");
+            let path_of = |scope: &[String]| {
+                let path = [module.as_slice(), scope].concat();
+                match path.is_empty() {
+                    true => "crate".to_string(),
+                    false => path.join("::"),
+                }
+            };
+            for (scope, name, line) in &s.drops {
+                let key = [c.name.clone(), path_of(scope), name.clone()];
+                guards.entry(key).or_insert(format!("{rel}:{line}"));
+            }
             for g in &s.globals {
-                let mut path = module.clone();
-                path.extend(g.scope.iter().cloned());
-                let path = if path.is_empty() {
-                    "crate".to_string()
-                } else {
-                    path.join("::")
-                };
+                let path = path_of(&g.scope);
                 let item = Global {
                     krate: c.name.clone(),
                     path,
@@ -1700,10 +1763,17 @@ fn scan_in(root: &Path) -> Result<(Vec<Global>, Vec<OsUse>), String> {
             }
         }
     }
-    Ok((
-        globals.into_values().collect(),
-        uses.into_values().collect(),
-    ))
+    let guard = |([krate, path, name], at): ([String; 3], String)| Guard {
+        krate,
+        path,
+        name,
+        at,
+    };
+    Ok(Scan {
+        globals: globals.into_values().collect(),
+        uses: uses.into_values().collect(),
+        guards: guards.into_iter().map(guard).collect(),
+    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1737,6 +1807,15 @@ const OS: Format = Format {
 # file<TAB>function<TAB>path<TAB>class<TAB>note (xtask/src/global_state.rs says what a use is).
 # class: session (the note starts with the session field the use will read: stdin, stdout, stderr, cwd, env, heartbeats, cancel, interrupt, exit, panic, rng), subprocess-only, or process (no state a session has its own of: the process's memory, threads, signals, clocks and event loop, which every session shares by design; an object the run holds, a handle or a socket; or the pristine phase; the note says which).
 # TODO lines are still to class.
+",
+};
+
+const LEFT: Format = Format {
+    file: LEFT_TSV,
+    fields: &["crate", "path", "name", "what"],
+    classes: LEFT_CLASSES,
+    header: "# spec 015 FR90: every guard, and every thread-local that a call changes for its extent (`cargo xtask global-state`).
+# crate<TAB>path<TAB>name<TAB>drop|thread-local<TAB>class<TAB>reason (xtask/src/global_state.rs says what the classes are).
 ",
 };
 
@@ -2072,13 +2151,174 @@ fn render_counts(
     out
 }
 
-/// spec 044 FR13, FR14, spec 003 FR22: the gates over the tree at `root`.
+/// spec 015 FR90's items: the guards of the crates whose code a session can run, and the thread-locals of theirs
+/// that the table of globals says are the calls' ([`LEFT_TSV`]).
+fn left_items<'a>(found: &'a Scan, globals: &Table) -> Items<'a> {
+    let of_sessions = |krate: &str| !NEVER_LEFT.contains(&krate);
+    let guards = found.guards.iter().filter(|g| of_sessions(&g.krate));
+    let guards = guards.map(|g| {
+        let key = vec![&*g.krate, &*g.path, &*g.name, "drop"];
+        (key, g.krate.clone(), g.at.clone())
+    });
+    let own = |g: &&Global| g.kind == Kind::ThreadLocal && of_sessions(&g.krate);
+    let locals: Vec<&Global> = found.globals.iter().filter(own).collect();
+    let keys: Vec<Vec<&str>> = locals.iter().map(|g| g.key()).collect();
+    let of_a_call = |hit: &Hit| match *hit {
+        Hit::Entry(i) => globals.entries[i].class == "thread",
+        _ => false,
+    };
+    let hits = classify(globals, &keys);
+    let locals = locals.into_iter().zip(&hits).filter(|(_, h)| of_a_call(h));
+    let items = locals.map(|(g, _)| (g.key(), g.krate.clone(), format!("{}:{}", g.file, g.line)));
+    guards.chain(items).collect()
+}
+
+/// spec 015 FR90's gate: what [`judge`] says of [`left_items`], and each thread-local of class `noted` that
+/// nothing notes.
+fn left_check(root: &Path, found: &Scan, globals: &Table) -> Result<Vec<String>, String> {
+    let table = read_table(root, &LEFT)?;
+    let items = left_items(found, globals);
+    let (failures, _) = judge(&LEFT, &table, &items);
+    let of_it = failures.into_iter().map(|f| format!("{LEFT_TSV}: {f}"));
+    let mut failures: Vec<String> = of_it.collect();
+    let keys: Vec<Vec<&str>> = items.iter().map(|(k, _, _)| k.clone()).collect();
+    let called = called_notes(root);
+    let mut uncalled: Vec<String> = Vec::new();
+    for (hit, (key, _, at)) in classify(&table, &keys).into_iter().zip(&items) {
+        let Hit::Entry(i) = hit else { continue };
+        if table.entries[i].class != "noted" || key[3] != "thread-local" {
+            continue;
+        }
+        let file = at.rsplit_once(':').map_or(at.as_str(), |(file, _)| file);
+        let text = std::fs::read_to_string(root.join(file)).map_err(|e| format!("{file}: {e}"))?;
+        if !notes(&text).any(|noted| names(noted, key[2])) {
+            let key = key.join("\t");
+            failures.push(format!("not noted: {key} ({at}): `slean_base::noted!`"));
+            continue;
+        }
+        // The module's note function must be called: two of them (`meta_tiers`, the simp
+        // closures') had their lines and their functions and were in no list, so an error left in
+        // a native simp closure would have kept its state. A crate root's is called by its crate's
+        // name from anywhere, or as `crate::note` in its own crate -- in its own only, since
+        // another crate's `crate::noted!` would otherwise vouch for it; any other's by its whole
+        // module path, which a list in another crate prefixes with the crate and one in its own
+        // with `crate`. The function is named as its file names it (`note`, `note_actions`), and a
+        // call ends it, so `refs::note_write` doesn't stand in for `refs::note`.
+        let functions = note_functions(&text);
+        let everywhere = |path: &str| {
+            called
+                .values()
+                .any(|lines| functions.iter().any(|f| calls(lines, path, f)))
+        };
+        let is_called = match key[1] {
+            "crate" => {
+                everywhere(&key[0].replace('-', "_"))
+                    || called
+                        .get(key[0])
+                        .is_some_and(|lines| functions.iter().any(|f| calls(lines, "crate", f)))
+            }
+            path => everywhere(path),
+        };
+        if !is_called && !uncalled.iter().any(|u| u == key[1]) {
+            uncalled.push(key[1].to_string());
+            let (krate, path) = (key[0], key[1]);
+            failures.push(format!(
+                "note never called: {krate}\t{path} ({at}): a thread-local of its is `noted`, \
+                 and no registration list calls `{path}::note`"
+            ));
+        }
+    }
+    Ok(failures)
+}
+
+/// The lines of each crate's sources that name a `note` by path, by the crate's directory name,
+/// comments -- trailing ones too -- left out.
+fn called_notes(root: &Path) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    for dir in crate_dirs(root) {
+        let name = dir
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let lines: &mut String = out.entry(name).or_default();
+        for f in rs_files(&dir.join("src")) {
+            let Ok(text) = std::fs::read_to_string(&f) else {
+                continue;
+            };
+            for line in text.lines() {
+                let line = line.split("//").next().unwrap_or("").trim();
+                if line.contains("::note") {
+                    lines.push_str(line);
+                    lines.push('\n');
+                }
+            }
+        }
+    }
+    out
+}
+
+/// A file's note functions: what `noted!` writes (`fn note { … }`) and the ones written by hand
+/// that take nothing (`fn note_actions() -> PutBack`). A `note` of a call's own takes arguments.
+fn note_functions(text: &str) -> Vec<String> {
+    text.match_indices("fn note")
+        .filter_map(|(at, _)| {
+            let rest = &text[at + 3..];
+            let end = rest
+                .find(|c: char| !c.is_alphanumeric() && c != '_')
+                .unwrap_or(rest.len());
+            let after = rest[end..].trim_start();
+            (after.starts_with('{') || after.starts_with("()")).then(|| rest[..end].to_string())
+        })
+        .collect()
+}
+
+/// Whether `lines` calls `path::function`: the name ends there, at a call or in a list of them.
+fn calls(lines: &str, path: &str, function: &str) -> bool {
+    let needle = format!("{path}::{function}");
+    lines.match_indices(&needle).any(|(at, _)| {
+        let after = lines[at + needle.len()..].chars().next();
+        after.is_some_and(|c| "(),;]".contains(c))
+            && !lines[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_')
+    })
+}
+
+/// The parts of a file that note its thread-locals: each `noted!`'s input, and the body of each function whose
+/// name starts with `note`.
+fn notes(text: &str) -> impl Iterator<Item = &str> {
+    let starts = ["noted! {", "fn note"].into_iter();
+    starts.flat_map(move |start| {
+        text.match_indices(start).filter_map(move |(at, _)| {
+            let from = at + text[at..].find('{')?;
+            let mut depth = 0usize;
+            let end = text[from..].char_indices().find_map(|(i, c)| {
+                match c {
+                    '{' => depth += 1,
+                    '}' => depth -= 1,
+                    _ => {}
+                }
+                (depth == 0).then_some(from + i)
+            })?;
+            Some(&text[from..end])
+        })
+    })
+}
+
+/// Whether `text` has the identifier `name`.
+fn names(text: &str, name: &str) -> bool {
+    let part = |c: char| c.is_alphanumeric() || c == '_';
+    text.match_indices(name)
+        .any(|(at, _)| !text[..at].ends_with(part) && !text[at + name.len()..].starts_with(part))
+}
+
+/// spec 044 FR13, FR14, spec 003 FR22, spec 015 FR90: the gates over the tree at `root`.
 pub fn check(root: &Path) -> Result<Outcome, String> {
-    let (globals, uses) = scan(root)?;
+    let found = scan(root)?;
+    let Scan { globals, uses, .. } = &found;
     let gt = read_table(root, &GLOBALS)?;
     let ot = read_table(root, &OS)?;
-    let (mut failures, mut gc) = judge(&GLOBALS, &gt, &global_items(lined(&globals)));
-    failures.extend(thread_locals(root, &globals, &gt)?);
+    let (mut failures, mut gc) = judge(&GLOBALS, &gt, &global_items(lined(globals)));
+    failures.extend(thread_locals(root, globals, &gt)?);
+    failures.extend(left_check(root, &found, &gt)?);
     // spec 003 FR22: a session cache lives in the session by construction, with no line.
     for g in globals.iter().filter(|g| g.kind == Kind::SessionCache) {
         *gc.entry(g.krate.clone())
@@ -2086,7 +2326,7 @@ pub fn check(root: &Path) -> Result<Outcome, String> {
             .entry("session-scoped".into())
             .or_default() += 1;
     }
-    let (of, oc) = judge(&OS, &ot, &os_items(&uses));
+    let (of, oc) = judge(&OS, &ot, &os_items(uses));
     failures.extend(of);
     let summary = format!(
         "{}{}",
@@ -2424,11 +2664,16 @@ fn local_types(path: &Path) -> HashMap<String, String> {
 
 /// `--write`: appends each item no line classes to its allowlist as a `TODO` line (the file is
 /// made, with its header, if missing), keeping every other line. Returns the lines appended.
-pub fn write(root: &Path) -> Result<(usize, usize), String> {
-    let (globals, uses) = scan(root)?;
-    let g = append_todo(root, &GLOBALS, &global_items(lined(&globals)))?;
-    let o = append_todo(root, &OS, &os_items(&uses))?;
-    Ok((g, o))
+pub fn write(root: &Path) -> Result<[usize; 3], String> {
+    let found = scan(root)?;
+    let g = append_todo(root, &GLOBALS, &global_items(lined(&found.globals)))?;
+    let o = append_todo(root, &OS, &os_items(&found.uses))?;
+    let l = append_todo(
+        root,
+        &LEFT,
+        &left_items(&found, &read_table(root, &GLOBALS)?),
+    )?;
+    Ok([g, o, l])
 }
 
 fn append_todo(root: &Path, fmt: &Format, items: &Items) -> Result<usize, String> {
@@ -2544,7 +2789,7 @@ mod tests {
         assert_eq!(unclassified.len(), 6, "{unclassified:?}");
         assert!(!o.failures.iter().any(|f| f.contains("ONLY_IN_TESTS")));
         // `--write`: each one a TODO line, which the gate refuses.
-        assert_eq!(write(&dir).unwrap(), (6, 0));
+        assert_eq!(write(&dir).unwrap(), [6, 0, 0]);
         let o = check(&dir).unwrap();
         assert_eq!(o.failures.len(), 6, "{:?}", o.failures);
         assert!(o.failures.iter().all(|f| f.starts_with("TODO: ")));
@@ -2558,6 +2803,12 @@ mod tests {
              a\tcrate\tDEPTH\tthread-local\tthread\tthe depth of this thread's calls\n\
              a\tcrate\t*\tstatic\timmutable\tconstants\n\
              a\tsub\tTABLE\tonce\timmutable\tcache: same result whatever ran before\n",
+        );
+        // (a thread's own needs a line there too: spec 015 FR90)
+        set(
+            &dir,
+            LEFT_TSV,
+            "a\tcrate\tDEPTH\tthread-local\tthread\ta count\n",
         );
         assert!(tsv.exists());
         let o = check(&dir).unwrap();
@@ -2605,6 +2856,57 @@ mod tests {
             "{}",
             o.summary
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 015 FR90: a guard, and a thread-local that is a call's, need a line in left-frames.tsv; and one that
+    /// the line says is noted has to be, by a `noted!` or a function of its file that notes, and
+    /// something has to call its module's `note`. A test's guard, and a thread-local of another
+    /// class, need none.
+    #[test]
+    fn a_guard_without_a_line_fails_the_gate() {
+        let noted = "crate::noted! {\n    pub fn note { depth: cell(DEPTH) }\n}\n\
+                     pub fn register() { slean_base::scoped::note_with(crate::note); }\n";
+        let rest = "thread_local! {\n    static DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };\n    \
+                    static OTHER: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };\n}\n\
+                    pub mod m {\n    pub fn f() {\n        struct Leave;\n        impl Drop for Leave {\n            \
+                    fn drop(&mut self) {}\n        }\n    }\n}\n\
+                    #[cfg(test)]\nmod tests {\n    struct InTests;\n    impl Drop for InTests {\n        \
+                    fn drop(&mut self) {}\n    }\n}\n";
+        let dir = tree(
+            "left-frames",
+            &[("engines/a/src/lib.rs", &format!("{noted}{rest}"))],
+        );
+        set(
+            &dir,
+            GLOBALS_TSV,
+            "a\tcrate\tDEPTH\tthread-local\tthread\ta depth\n\
+             a\tcrate\tOTHER\tthread-local\timmutable\ta cache\n",
+        );
+        let f = check(&dir).unwrap().failures;
+        assert_eq!(f.len(), 2, "{f:?}");
+        for key in ["a\tm::f\tLeave\tdrop", "a\tcrate\tDEPTH\tthread-local"] {
+            let what = format!("{LEFT_TSV}: unclassified: {key} (");
+            assert!(f.iter().any(|f| f.starts_with(&what)), "{key} in {f:?}");
+        }
+        assert_eq!(write(&dir).unwrap(), [0, 0, 2]);
+        set(
+            &dir,
+            LEFT_TSV,
+            "a\tm::f\tLeave\tdrop\tapart\tno code of a user's\n\
+             a\tcrate\tDEPTH\tthread-local\tnoted\tput back\n",
+        );
+        assert_eq!(check(&dir).unwrap().failures, Vec::<String>::new());
+        // (its `note` in no list: complete, and it notes nothing)
+        let uncalled = noted.lines().take(3).collect::<Vec<_>>().join("\n");
+        set(&dir, "engines/a/src/lib.rs", &format!("{uncalled}\n{rest}"));
+        let f = check(&dir).unwrap().failures;
+        assert_eq!(f.len(), 1, "{f:?}");
+        assert!(f[0].starts_with("note never called: a\tcrate ("), "{f:?}");
+        set(&dir, "engines/a/src/lib.rs", rest);
+        let f = check(&dir).unwrap().failures;
+        assert_eq!(f.len(), 1, "{f:?}");
+        assert!(f[0].starts_with("not noted: a\tcrate\tDEPTH\t"), "{f:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2710,6 +3012,11 @@ mod tests {
             GLOBALS_TSV,
             "a\tcrate\tPERSIST\tthread-local\tthread\tthe call's arenas\n\
              a\tcrate\tDEPTH\tthread-local\timmutable\ta depth\n",
+        );
+        set(
+            &dir,
+            LEFT_TSV,
+            "a\tcrate\tPERSIST\tthread-local\tapart\tno code of a user's runs then\n",
         );
         let f = check(&dir).unwrap().failures;
         assert_eq!(f.len(), 1, "{f:?}");
@@ -2830,6 +3137,11 @@ mod tests {
             "a\tcrate\tFLAG\tatomic\timmutable\tset once at startup\n\
              a\tcrate\tDEPTH\tthread-local\tthread\tthe depth of this thread's calls\n",
         );
+        set(
+            &dir,
+            LEFT_TSV,
+            "a\tcrate\tDEPTH\tthread-local\tapart\tno code of a user's runs then\n",
+        );
         assert!(check(&dir).unwrap().failures.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -2865,6 +3177,11 @@ mod tests {
             GLOBALS_TSV,
             "a\tcrate\tDEPTH\tthread-local\tthread\tthe depth of this thread's calls\n\
              a\tcrate\tNEXT\tatomic\tprocess\ta counter that only needs to be unique\n",
+        );
+        set(
+            &dir,
+            LEFT_TSV,
+            "a\tcrate\tDEPTH\tthread-local\tapart\tno code of a user's runs then\n",
         );
         assert!(check(&dir).unwrap().failures.is_empty());
         let _ = std::fs::remove_dir_all(&dir);

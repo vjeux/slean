@@ -134,6 +134,12 @@ pub fn set_stub_test(f: fn(usize) -> bool) {
     let _ = STUB.set(f);
 }
 
+slean_base::noted! {
+    /// Whether slean's own code runs alone on this thread, noted before an evaluation
+    /// (`slean_base::scoped`).
+    pub fn note { own: cell(OWN) }
+}
+
 /// Sets [`OWN`] and puts it back when dropped, on unwinding too.
 pub(crate) struct Own(bool);
 

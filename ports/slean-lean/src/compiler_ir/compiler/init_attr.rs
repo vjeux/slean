@@ -884,7 +884,7 @@ fn note_module_inits(module: &Name, init_runtime: bool) -> bool {
         .expect("interpretedModInits: an IO.Ref");
     fn lock(
         m: &crate::sync::Mutex<std::collections::BTreeSet<String>>,
-    ) -> std::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
+    ) -> slean_base::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
         m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
     // this session's records (spec 044 FR5), or the process's
@@ -981,7 +981,7 @@ fn run_init_attr_for_mod_inits(
     }
     fn lock(
         m: &crate::sync::Mutex<std::collections::BTreeSet<String>>,
-    ) -> std::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
+    ) -> slean_base::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
         m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
     let inits_run = INITS_RUN.get();

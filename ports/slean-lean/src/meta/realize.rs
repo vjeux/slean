@@ -938,6 +938,11 @@ thread_local! {
     static DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { depth: cell(DEPTH) }
+}
+
 struct RealizeDepth;
 
 impl RealizeDepth {
@@ -967,8 +972,7 @@ fn note_realized(n: &lean_types::init::prelude::Name) {
 /// Runs `f`, returning with its result the constants `realize_const` was asked for meanwhile on
 /// this thread, in order (spec 017 FR48).
 pub fn recording_realized<R>(f: impl FnOnce() -> R) -> (R, Vec<lean_types::init::prelude::Name>) {
-    let prev = REALIZED.with(|r| r.replace(Some(Vec::new())));
+    let realized = slean_base::scoped::replace(&REALIZED, Some(Vec::new()));
     let out = f();
-    let got = REALIZED.with(|r| r.replace(prev)).unwrap_or_default();
-    (out, got)
+    (out, realized.finish().unwrap_or_default())
 }

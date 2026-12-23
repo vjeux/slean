@@ -171,7 +171,7 @@ enum Decision {
 }
 
 static DECIDED: slean_base::sync::Mutex<Decision> = slean_base::sync::Mutex::new(Decision::None);
-static DECIDED_CV: std::sync::Condvar = std::sync::Condvar::new();
+static DECIDED_CV: slean_base::sync::Condvar = slean_base::sync::Condvar::new();
 
 /// The prefetch's decision given ([`prefetch_installs`]).
 fn decide(d: Decision) {

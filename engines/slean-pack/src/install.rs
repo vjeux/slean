@@ -264,7 +264,7 @@ fn find(path: &Path, homes: Homes<'_>) -> Result<Result<Raw, (Opened, Claims)>, 
 }
 
 /// The raw copies that this process knows to be right, each by its version, and what they were unpacked from.
-fn found() -> std::sync::MutexGuard<'static, Vec<(Version, Source)>> {
+fn found() -> slean_base::sync::MutexGuard<'static, Vec<(Version, Source)>> {
     static FOUND: slean_base::sync::Mutex<Vec<(Version, Source)>> =
         slean_base::sync::Mutex::new(Vec::new());
     FOUND.lock().unwrap_or_else(|e| e.into_inner())

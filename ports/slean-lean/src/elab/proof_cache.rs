@@ -81,6 +81,11 @@ thread_local! {
     static NO_HITS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { no_hits: cell(NO_HITS) }
+}
+
 /// The proof-term cache's part of this thread's elaboration session
 /// ([`crate::session::ElabSession`]).
 #[derive(Default)]

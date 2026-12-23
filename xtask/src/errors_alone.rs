@@ -1,6 +1,6 @@
 //! `cargo xtask errors-alone`: what an error in the middle of a run ends, on a toolchain of the release's profile: in
 //! a `lake build` the module it is in and no other (spec 044 FR10), and in a file nothing, where stock Lean
-//! reports it and goes on (spec 015 FR29), but for the differences of DIFFERENCES.md.
+//! reports it and goes on (spec 015 FR29, FR90).
 //!
 //! The profile matters. A release cannot unwind (spec 010 DEC-4), and the toolchains that the other checks run on
 //! can: where those unwind to a handler and the build goes on, a release has to end the module's session, or it
@@ -22,8 +22,8 @@ pub const USAGE: &str = "  errors-alone --toolchain DIR [--stock DIR]
       built, and each of the others says its own error. Beside them, modules with an error in a function
       that interpreted code is given: each reports it and goes on. Then files that call a function without an
       implementation from the library's functions, tactics, tasks and loops: each goes on or ends as stock
-      Lean's, but for the known differences. Every case runs on stock Lean first (--stock DIR, default:
-      elan's), and is refused if its error does not show.
+      Lean's. Every case runs on stock Lean first (--stock DIR, default: elan's), and is refused if its error
+      does not show.
 ";
 
 /// The healthy modules, some of which are still running when the others end.
@@ -150,7 +150,33 @@ const REPORTED: &[&str] = &[
     "(Std.HashMap.ofList [(1, 2), (3, 4)]).fold (fun s k v => s + missing k + v) 0 = 3",
     "((Std.HashMap.ofList [(1, 2), (3, 4)]).map fun k v => missing k + v).size = 2",
     "(Std.TreeMap.ofList [(1, 2), (3, 4)] fun a b => compare (missing a) b).size = 2",
+    // the runtime's own code calls the function
+    "(Thunk.mk fun _ => missing 3).get = 3",
+    "((Thunk.mk fun _ => 3).map missing).get = 3",
+    "(dbgTrace \"x\" fun _ => missing 3) = 3",
+    "(dbgSleep 1 fun _ => missing 3) = 3",
+    "((Task.pure 3).map (sync := true) missing).get = 3",
+    "((Task.pure 3).bind (sync := true) fun x => Task.pure (missing x)).get = 3",
+    "mapped () = 3",
+    // a loop compiled while it runs does, once with a closure
+    "loop 100000 0 = 3",
+    "loopOf (fun x => missing x) 100000 0 = 3",
+    // and after all of them
+    "missing 4 = 4",
 ];
+/// What [`REPORTED`]'s statements are about.
+const DEFINED: &str = "def mapped (_ : Unit) : Nat := unsafe unsafeBaseIO do
+  let t ← BaseIO.mapTask (sync := true) (fun x => pure (missing x)) (Task.pure 3)
+  return t.get
+@[noinline] def step (n : Nat) : Nat := missing n
+def loop : Nat → Nat → Nat
+  | 0, s => step s
+  | n + 1, s => loop n (s + n % 7)
+@[noinline] def apply (f : Nat → Nat) (n : Nat) : Nat := f n
+def loopOf (g : Nat → Nat) : Nat → Nat → Nat
+  | 0, s => apply g s
+  | n + 1, s => loopOf g n (s + n % 7)
+";
 
 /// What stock Lean's process ends for, in the middle of the file.
 const ENDS: &[(&str, &str)] = &[
@@ -166,52 +192,11 @@ const ENDS: &[(&str, &str)] = &[
     ),
 ];
 
-/// What stock Lean reports, and slean's process ends for, reporting it: the known differences (DIFFERENCES.md,
-/// "Errors in interpreted code called from compiled code"). The runtime's own code calls the function there, or a
-/// loop compiled while it runs.
-const ENDS_HERE: &[(&str, &str)] = &[
-    (
-        "Thunk.get",
-        "example : (Thunk.mk fun _ => missing 3).get = 3 := by native_decide\n",
-    ),
-    (
-        "Thunk.map",
-        "example : ((Thunk.mk fun _ => 3).map missing).get = 3 := by native_decide\n",
-    ),
-    (
-        "dbgTrace",
-        "example : (dbgTrace \"x\" fun _ => missing 3) = 3 := by native_decide\n",
-    ),
-    (
-        "dbgSleep",
-        "example : (dbgSleep 1 fun _ => missing 3) = 3 := by native_decide\n",
-    ),
-    (
-        "Task.map",
-        "example : ((Task.pure 3).map (sync := true) missing).get = 3 := by native_decide\n",
-    ),
-    (
-        "Task.bind",
-        "example : ((Task.pure 3).bind (sync := true) fun x => Task.pure (missing x)).get = 3 := by native_decide\n",
-    ),
-    (
-        "BaseIO.mapTask",
-        "def mapped (_ : Unit) : Nat := unsafe unsafeBaseIO do\n  let t ← BaseIO.mapTask (sync := true) (fun x => pure (missing x)) (Task.pure 3)\n  return t.get\nexample : mapped () = 3 := by native_decide\n",
-    ),
-    ("a loop", LOOP),
-    (
-        "a loop with a closure",
-        "@[noinline] def apply (f : Nat → Nat) (n : Nat) : Nat := f n\ndef loop (g : Nat → Nat) : Nat → Nat → Nat\n  | 0, s => apply g s\n  | n + 1, s => loop g n (s + n % 7)\nexample : loop (fun x => missing x) 100000 0 = 3 := by native_decide\n",
-    ),
-];
-
 /// What `lean` does with a file after an error in it.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Then {
     GoesOn,
     Ends,
-    /// Goes on in stock Lean, and ends in slean ([`ENDS_HERE`]).
-    EndsHere,
 }
 
 /// A file's run: its exit code as a shell counts it, and what it printed.
@@ -423,13 +408,10 @@ fn files() -> Vec<(&'static str, usize, Then, String)> {
         "evaluations and the library's functions",
         commands.len(),
         Then::GoesOn,
-        commands.join("\n") + "\n",
+        format!("{DEFINED}{}\n", commands.join("\n")),
     );
-    let one = |then| move |&(what, text): &(&'static str, &str)| (what, 1, then, text.to_string());
-    std::iter::once(all)
-        .chain(ENDS.iter().map(one(Then::Ends)))
-        .chain(ENDS_HERE.iter().map(one(Then::EndsHere)))
-        .collect()
+    let one = |&(what, text): &(&'static str, &str)| (what, 1, Then::Ends, text.to_string());
+    std::iter::once(all).chain(ENDS.iter().map(one)).collect()
 }
 
 /// Each of [`files`] with stock Lean, then with `toolchain`.
@@ -462,10 +444,9 @@ fn in_a_file(toolchain: &Path, stock: &Path, dir: &Path) -> Result<String, Strin
     }
     let of = |then| files.iter().filter(|f| f.2 == then).count();
     Ok(format!(
-        "{} errors of a file reported as by stock Lean, {} that end it in both, {} known to end it in slean alone",
+        "{} errors of a file reported as by stock Lean, {} that end it in both",
         files[0].1,
-        of(Then::Ends),
-        of(Then::EndsHere)
+        of(Then::Ends)
     ))
 }
 
@@ -473,7 +454,7 @@ fn in_a_file(toolchain: &Path, stock: &Path, dir: &Path) -> Result<String, Strin
 fn no_case(stock: &Ran, errors: usize, then: Then) -> Option<String> {
     let reported = stock.reported();
     let as_said = match then {
-        Then::GoesOn | Then::EndsHere => stock.went_on(),
+        Then::GoesOn => stock.went_on(),
         Then::Ends => stock.ended(),
     };
     if reported != errors {
@@ -494,13 +475,6 @@ fn differs(stock: &Ran, slean: &Ran, then: Then) -> Option<String> {
         )),
         Then::Ends if !slean.ended() => Some(format!(
             "stock Lean's process ends there with 134; slean's run, with {:?}:",
-            slean.code
-        )),
-        Then::EndsHere if slean == stock => Some(
-            "as stock Lean's now: take it out of `ENDS_HERE`, and what it stands for out of DIFFERENCES.md".into(),
-        ),
-        Then::EndsHere if !slean.ended() => Some(format!(
-            "neither as stock Lean's run nor as known: {:?}",
             slean.code
         )),
         _ => None,
@@ -595,8 +569,7 @@ mod tests {
         std::fs::remove_dir_all(&d).unwrap();
     }
 
-    /// spec 015 FR29: a file is a case where stock Lean's run shows its errors and does what the list says; and a known
-    /// difference that is none any more is told.
+    /// spec 015 FR29: a file is a case where stock Lean's run shows its errors and does what the list says.
     #[test]
     fn a_file_is_a_case_when_its_errors_show_in_stock_lean() {
         let run = |code, text: String| Ran {
@@ -609,22 +582,14 @@ mod tests {
         let other = run(1, format!("error: Invalid argument name `sync`\n{LAST}\n"));
         assert!(no_case(&other, 1, Then::GoesOn).is_some());
         assert_eq!(differs(&other, &other, Then::GoesOn), None);
-        for (stock, then) in [
-            (&on, Then::GoesOn),
-            (&on, Then::EndsHere),
-            (&ended, Then::Ends),
-        ] {
+        for (stock, then) in [(&on, Then::GoesOn), (&ended, Then::Ends)] {
             assert_eq!(no_case(stock, 1, then), None, "{then:?}");
             assert!(no_case(stock, 2, then).is_some(), "{then:?}");
         }
         assert!(no_case(&on, 1, Then::Ends).is_some());
-        assert!(no_case(&ended, 1, Then::EndsHere).is_some());
+        assert!(no_case(&ended, 1, Then::GoesOn).is_some());
         let silent = run(137, String::new());
-        for (stock, right, then) in [
-            (&on, &on, Then::GoesOn),
-            (&ended, &ended, Then::Ends),
-            (&on, &ended, Then::EndsHere),
-        ] {
+        for (stock, right, then) in [(&on, &on, Then::GoesOn), (&ended, &ended, Then::Ends)] {
             assert_eq!(differs(stock, right, then), None, "{then:?}");
             for slean in [&on, &ended, &silent] {
                 let told = differs(stock, slean, then).is_some();

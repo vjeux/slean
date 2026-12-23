@@ -245,6 +245,11 @@ thread_local! {
     > = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { actions: stack(PROFILE_ACTIONS_GOAL) }
+}
+
 /// `profileitM Exception category opts x` in `GoalM`: `x` timed under `category` (Lean's
 /// `profileitIOUnsafe` over the action applied to the handle's context), as slean-meta's
 /// `profileit_meta` does in `MetaM`.

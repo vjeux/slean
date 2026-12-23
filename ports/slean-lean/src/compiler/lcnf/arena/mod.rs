@@ -995,6 +995,11 @@ thread_local! {
     static ACTIVE: std::cell::RefCell<Option<Arena>> = const { std::cell::RefCell::new(None) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { active: none(ACTIVE) }
+}
+
 /// `f` with `a` lent to the local context's lookups ([`lookup_active`]).
 pub(crate) fn with_active<T>(a: &mut Arena, f: impl FnOnce() -> T) -> T {
     struct Back<'a>(&'a mut Arena);

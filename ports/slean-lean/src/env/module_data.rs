@@ -793,18 +793,11 @@ mod unplaced {
 
     /// Records the first pass over `mods` until the guard is dropped.
     pub(super) fn record(mods: &LArray<ModuleData>) -> Guard {
-        let prev = UNPLACED.with(|u| u.replace(Some((key(mods), None))));
-        Guard(prev)
+        slean_base::scoped::replace(&UNPLACED, Some((key(mods), None)))
     }
 
-    pub(super) struct Guard(Option<(Key, Option<Vec<(usize, ImportedEntries)>>)>);
-
-    impl Drop for Guard {
-        fn drop(&mut self) {
-            let prev = self.0.take();
-            UNPLACED.with(|u| *u.borrow_mut() = prev);
-        }
-    }
+    pub(super) type Guard =
+        slean_base::scoped::Replaced<Option<(Key, Option<Vec<(usize, ImportedEntries)>>)>>;
 
     pub(super) fn recording(k: Key) -> bool {
         UNPLACED.with(|u| u.borrow().as_ref().is_some_and(|(key, _)| *key == k))

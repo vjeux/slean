@@ -506,6 +506,11 @@ thread_local! {
     > = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { actions: stack(PROFILE_ACTIONS_SIMP) }
+}
+
 /// `Result.addExtraArgs r extraArgs`.
 pub fn result_add_extra_args(
     m: &mut MetaM<'_>,

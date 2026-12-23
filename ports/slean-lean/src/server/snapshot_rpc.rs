@@ -84,7 +84,7 @@ pub fn id_prefix() -> String {
     )
 }
 
-fn store(s: &Snapshots) -> std::sync::MutexGuard<'_, SnapshotStore<Arc<ProofState>>> {
+fn store(s: &Snapshots) -> slean_base::sync::MutexGuard<'_, SnapshotStore<Arc<ProofState>>> {
     s.store.lock().unwrap_or_else(|e| e.into_inner())
 }
 

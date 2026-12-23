@@ -6820,6 +6820,11 @@ thread_local! {
     static DIAGNOSTICS_RERUN: Cell<bool> = const { Cell::new(false) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { depth: cell(DEPTH), rerun: cell(DIAGNOSTICS_RERUN), effects: none(NATIVE_EFFECTS), generator: cell(NATIVE_NGEN), reads: cell(NATIVE_READS), written: empty(NATIVE_WRITTEN) }
+}
+
 /// Runs `f`, `mkUnfoldAxiomsNote`'s `isDefEq` again under `withSetOption diagnostics true` (to
 /// count the definitions it tries to unfold that are not exposed), on the caches the failed check
 /// left. Lean runs it in the failed check's own Meta state, whose cache (`Meta.State.cache`: the
