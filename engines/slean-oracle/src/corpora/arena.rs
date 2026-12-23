@@ -466,21 +466,9 @@ fn build_group(
     for t in tests {
         if t.def.multiple == Some(true) {
             let dir = out_root.join(&t.name);
-            for (sub, expected) in [("good", Outcome::Accept), ("bad", Outcome::Reject)] {
-                let d = dir.join(sub);
-                if !d.is_dir() {
-                    continue;
-                }
-                let mut files: Vec<_> = std::fs::read_dir(&d)
-                    .map_err(|e| e.to_string())?
-                    .filter_map(|e| e.ok().map(|e| e.path()))
-                    .filter(|p| p.extension().is_some_and(|e| e == "ndjson"))
-                    .collect();
-                files.sort();
-                for f in files {
-                    let stem = f.file_stem().unwrap().to_string_lossy().to_string();
-                    items.push(item(format!("{}/{stem}", t.name), f, expected, timeout(t)));
-                }
+            for (f, expected) in good_and_bad(&dir)? {
+                let stem = f.file_stem().unwrap().to_string_lossy().to_string();
+                items.push(item(format!("{}/{stem}", t.name), f, expected, timeout(t)));
             }
         } else {
             items.push(item(
@@ -492,6 +480,26 @@ fn build_group(
         }
     }
     Ok(items)
+}
+
+/// spec 004 FR71: the exports that the commands of a test with several have written into `dir`: those in `good` are to be
+/// accepted, those in `bad` refused. Without one of the two, or with nothing in it, that half would test nothing.
+fn good_and_bad(dir: &Path) -> Result<Vec<(PathBuf, Outcome)>, String> {
+    let mut all = Vec::new();
+    for (sub, expected) in [("good", Outcome::Accept), ("bad", Outcome::Reject)] {
+        let d = dir.join(sub);
+        let entries = std::fs::read_dir(&d).map_err(|e| format!("{}: {e}", d.display()))?;
+        let mut files: Vec<PathBuf> = entries
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|e| e == "ndjson"))
+            .collect();
+        if files.is_empty() {
+            return Err(format!("{}: no export (*.ndjson) in it", d.display()));
+        }
+        files.sort();
+        all.extend(files.into_iter().map(|f| (f, expected)));
+    }
+    Ok(all)
 }
 
 /// The tools a test's export is built with: the reference's, or, for a project pinned to
@@ -627,5 +635,35 @@ mod tests {
         assert_eq!(e.len(), 278);
         assert!(e.values().all(|(sha, _)| sha.len() == 64));
         assert_eq!(e["mathlib"].1, "4.36.0");
+    }
+
+    /// spec 004 FR71: a test with several exports has some to accept and some to refuse; without either, the run stops and
+    /// says which directory it is.
+    #[test]
+    fn a_test_without_exports_to_refuse_is_an_error() {
+        let dir = std::env::temp_dir().join(format!("oracle-good-and-bad-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (good, bad) = (dir.join("good"), dir.join("bad"));
+        let said = || good_and_bad(&dir).map_err(|e| e.replace(&dir.display().to_string(), "T"));
+        assert!(said().unwrap_err().starts_with("T/good: "));
+        std::fs::create_dir_all(&good).unwrap();
+        assert_eq!(
+            said(),
+            Err("T/good: no export (*.ndjson) in it".to_string())
+        );
+        std::fs::write(good.join("a.ndjson"), "").unwrap();
+        assert!(said().unwrap_err().starts_with("T/bad: "));
+        std::fs::create_dir_all(&bad).unwrap();
+        std::fs::write(bad.join("notes.txt"), "").unwrap();
+        assert_eq!(said(), Err("T/bad: no export (*.ndjson) in it".to_string()));
+        std::fs::write(bad.join("c.ndjson"), "").unwrap();
+        std::fs::write(bad.join("b.ndjson"), "").unwrap();
+        let all = [
+            (good.join("a.ndjson"), Outcome::Accept),
+            (bad.join("b.ndjson"), Outcome::Reject),
+            (bad.join("c.ndjson"), Outcome::Reject),
+        ];
+        assert_eq!(said(), Ok(all.to_vec()));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
