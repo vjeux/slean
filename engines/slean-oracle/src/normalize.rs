@@ -213,13 +213,17 @@ fn without_backtraces(text: &str) -> String {
 
 /// Equality of two outputs up to a carriage return at the end of a line, like
 /// `diff --strip-trailing-cr`, up to the generated IDs' numbers ([`alpha_ids`], spec 001 DEC-9), and
-/// but for the stacks of panics (spec 040 FR102).
+/// but for the stacks of panics (spec 040 FR102). An internal panic ends the process, and says so again where another
+/// thread comes to the same one before the end: its line counts once.
 pub fn same_output(a: &str, b: &str) -> bool {
     let strip = |s: &str| -> Vec<String> {
-        alpha_ids(&without_backtraces(s))
-            .split('\n')
+        let text = alpha_ids(&without_backtraces(s));
+        let lines = text.split('\n');
+        let mut lines: Vec<String> = lines
             .map(|l| l.strip_suffix('\r').unwrap_or(l).to_string())
-            .collect()
+            .collect();
+        lines.dedup_by(|again, l| again == l && l.starts_with("INTERNAL PANIC: "));
+        lines
     };
     a == b || strip(a) == strip(b)
 }
@@ -842,6 +846,20 @@ mod tests {
         let d = line_diff("a\nb\nc\n", "a\nx\nc\n", 10);
         assert_eq!(d, "@@ after line 1 @@\n+x\n-b");
         assert!(same_output("a\r\nb", "a\nb"));
+    }
+
+    /// spec 040 FR92: a second thread may come to the internal panic that ends the process before the end, and says the
+    /// same: that line counts once. Another panic, one side's alone, and any other line said twice still differ.
+    #[test]
+    fn an_internal_panic_counts_once() {
+        let once = "a\nINTERNAL PANIC: Nat.shiftl exponent is too big\n";
+        let twice = "a\nINTERNAL PANIC: Nat.shiftl exponent is too big\nINTERNAL PANIC: Nat.shiftl exponent is too big\n";
+        assert!(same_output(once, twice) && same_output(twice, once));
+        assert!(!same_output(once, "a\n"));
+        assert!(!same_output(once, &once.replace("shiftl", "pow")));
+        let another = format!("{once}INTERNAL PANIC: out of memory\n");
+        assert!(!same_output(once, &another));
+        assert!(!same_output("a\nb\n", "a\nb\nb\n"));
     }
 
     /// Inputs and the output of Lean's three `perl -p -i -e` normalizations applied in
