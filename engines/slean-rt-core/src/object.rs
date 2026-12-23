@@ -1174,12 +1174,7 @@ unsafe fn force_thunk(
 /// says, the default passed back).
 pub fn panic_with(default: Owned, msg: &str) -> Owned {
     // SAFETY: O2: the owned default and a fresh message pass on owned; the result is owned.
-    unsafe {
-        Owned::from_raw(lean_panic_fn(
-            default.into_raw(),
-            crate::string::mk_string(msg),
-        ))
-    }
+    unsafe { Owned::from_raw(lean_panic_fn(default.into_raw(), mk_string(msg))) }
 }
 
 #[abi(frame)]

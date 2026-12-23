@@ -468,10 +468,10 @@ impl View for PackObj<'_> {
                 let v = self.value(i)?;
                 Ok(match v.kind {
                     value_kind::CTOR => v.tag,
-                    value_kind::ARRAY => abi::LEAN_ARRAY,
-                    value_kind::SARRAY => abi::LEAN_SCALAR_ARRAY,
-                    value_kind::THUNK => abi::LEAN_THUNK,
-                    value_kind::NAT => abi::LEAN_MPZ,
+                    value_kind::ARRAY => abi::LeanArray,
+                    value_kind::SARRAY => abi::LeanScalarArray,
+                    value_kind::THUNK => abi::LeanThunk,
+                    value_kind::NAT => abi::LeanMPZ,
                     k => return bad(format!("value row {i} of kind {k}")),
                 })
             }
@@ -480,8 +480,8 @@ impl View for PackObj<'_> {
                 NameView::Num(..) => Ok(2),
                 NameView::Anonymous => bad("expected a heap object, found a scalar"),
             },
-            Ref::Str(_) => Ok(abi::LEAN_STRING),
-            Ref::Nat(_) => Ok(abi::LEAN_MPZ),
+            Ref::Str(_) => Ok(abi::LeanString),
+            Ref::Nat(_) => Ok(abi::LeanMPZ),
             Ref::Scalar(_) => bad("expected a heap object, found a scalar"),
             Ref::Level(_) | Ref::Expr(_) => bad("a level or expression in IR"),
         }

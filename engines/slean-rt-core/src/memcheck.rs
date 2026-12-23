@@ -8,8 +8,8 @@
 //!   `SLEAN_TUNE=memcheck-quarantine-mib` MiB (default 256) of newer frees push it out. Only then
 //!   is it checked (a write after free changed its bytes) and given back to the allocator.
 //! - Reference count operations on a poisoned object abort with a report. They are checked in
-//!   slean-rt (`lean::lean_inc_ref_n`, `lean::lean_dec_ref`), in compiled C through `lean.h`, and in
-//!   the IR interpreter's own copies (slean-ir's `memcheck` feature) by [`slean_memcheck_bad`].
+//!   `lean::lean_inc_ref_n` and `lean::lean_dec_ref`, which slean-ir compiles too (its `memcheck` feature), and in
+//!   compiled C, through `lean.h`, by [`slean_memcheck_bad`].
 //!   Lean's count 0 means persistent (never freed), so a freed object is told by its poison, not
 //!   its count.
 //! - Freeing a poisoned block that is in the quarantine (a double free) aborts with a report. (A
@@ -61,7 +61,7 @@ pub unsafe fn check_live(o: *mut lean_object, op: &str) {
     }
 }
 
-/// The C entry of the checks (`lean.h` with `SLEAN_MEMCHECK`, slean-ir's `memcheck` feature):
+/// The C entry of the checks (`lean.h` with `SLEAN_MEMCHECK`):
 /// reports the reference count operation `op` (a C string) on the freed object `o`, and aborts.
 ///
 /// # Safety

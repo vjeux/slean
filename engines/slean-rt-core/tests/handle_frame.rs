@@ -19,7 +19,7 @@ fn init() {
 
 /// A fresh Lean string of `s`.
 fn s(s: &str) -> *mut lean_object {
-    slean_rt_core::string::mk_string(s)
+    slean_rt_core::lean::mk_string(s)
 }
 
 /// Whether the `IO` result `r` is a success (and releases it).

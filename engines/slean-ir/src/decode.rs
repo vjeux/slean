@@ -113,7 +113,7 @@ impl LiveObj {
 
     /// `f` over the bytes of a string object.
     fn with_string_bytes<R>(self, f: impl FnOnce(&[u8]) -> R) -> Result<R> {
-        if self.tag()? != abi::LEAN_STRING {
+        if self.tag()? != abi::LeanString {
             return err("expected a string object");
         }
         // SAFETY: a live string object.
@@ -147,25 +147,28 @@ impl View for LiveObj {
     }
     fn num_objs(self) -> Result<usize> {
         let tag = self.tag()?;
-        if tag > abi::LEAN_MAX_CTOR_TAG {
+        if tag > abi::LeanMaxCtorTag {
             return err(format!("expected a constructor object, found tag {tag}"));
         }
         // SAFETY: a live constructor object.
-        Ok(unsafe { abi::lean_ctor_num_objs(self.0) })
+        Ok(unsafe { abi::lean_ctor_num_objs(self.0) } as usize)
     }
     fn field(self, i: usize) -> Result<LiveObj> {
         let n = self.num_objs()?;
         if i >= n {
             return err(format!("field {i} of a constructor with {n} fields"));
         }
-        // SAFETY: in bounds of a live constructor object.
-        Ok(LiveObj(unsafe { abi::lean_ctor_get(self.0, i) }))
+        // SAFETY: in bounds of a live constructor object (whose number of fields is a byte: `i` fits).
+        Ok(LiveObj(unsafe { abi::lean_ctor_get(self.0, i as u32) }))
     }
     fn ctor_u8(self, offset: usize) -> Result<u8> {
         let n = self.num_objs()?;
         if offset < n * 8 {
             return err("scalar offset inside the object fields");
         }
+        let Ok(offset) = u32::try_from(offset) else {
+            return err("scalar offset past any object");
+        };
         // SAFETY: the scalar area of a live constructor object; the IR layout puts it there.
         Ok(unsafe { abi::lean_ctor_get_uint8(self.0, offset) })
     }
@@ -178,14 +181,14 @@ impl View for LiveObj {
             .map_err(|e| DecodeError(e.to_string()))
     }
     fn mpz_limbs(self) -> Result<Vec<u64>> {
-        if self.tag()? != abi::LEAN_MPZ {
+        if self.tag()? != abi::LeanMPZ {
             return err("expected a big number object");
         }
         // SAFETY: a live GMP number object.
         Ok(unsafe { abi::mpz_limbs(self.0) }.to_vec())
     }
     fn array(self) -> Result<Vec<LiveObj>> {
-        if self.tag()? != abi::LEAN_ARRAY {
+        if self.tag()? != abi::LeanArray {
             return err("expected an array object");
         }
         // SAFETY: a live array object.

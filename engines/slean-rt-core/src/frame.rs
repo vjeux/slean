@@ -368,7 +368,7 @@ impl<'a> Borrowed<'a> {
             if lean_ptr_tag(self.0) != LeanMPZ {
                 return None;
             }
-            let m = &*(self.0 as *const crate::nat::mpz_object);
+            let m = &*(self.0 as *const crate::layout::mpz_object);
             let limbs = core::slice::from_raw_parts(m.m_digits, m.m_size.unsigned_abs() as usize);
             Some(slean_base::mag::to_decimal(limbs))
         }

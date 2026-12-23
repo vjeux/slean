@@ -45,7 +45,7 @@ macro_rules! call {
 
 /// `f` of the Lean string `s`.
 fn with(s: &str, f: impl FnOnce(*mut lean_object)) {
-    let s = slean_rt_core::string::mk_string(s);
+    let s = slean_rt_core::lean::mk_string(s);
     f(s);
     // SAFETY: the string made above, owned.
     unsafe { lean_dec(s) }

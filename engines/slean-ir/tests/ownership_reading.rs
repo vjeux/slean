@@ -234,7 +234,7 @@ fn cell(tag: u32, fields: &[Obj], numbers: u32, count: i32) -> Obj {
     // SAFETY: a new object, its fields written before anything reads it.
     unsafe {
         let o = abi::lean_alloc_ctor(tag, fields.len() as u32, numbers);
-        for (i, &x) in fields.iter().enumerate() {
+        for (i, &x) in (0..).zip(fields) {
             abi::lean_ctor_set(o, i, x);
         }
         for i in 0..numbers as usize {
@@ -250,7 +250,7 @@ fn leaf(count: i32) -> Obj {
     cell(5, &[], 8, count)
 }
 
-fn field(o: Obj, i: usize) -> Obj {
+fn field(o: Obj, i: u32) -> Obj {
     // SAFETY: a field of a live object of the test's.
     unsafe { abi::lean_ctor_get(o, i) }
 }
@@ -412,7 +412,7 @@ fn a_closure_holds_its_arguments_and_an_application_uses_it_up() {
     // SAFETY: the closure's last argument (those before it, just in time, are the interpreter's); one
     // more reference to the closure is the test's.
     unsafe {
-        let n = (*(f as *mut abi::lean_closure_object)).m_num_fixed as usize;
+        let n = u32::from((*(f as *mut abi::lean_closure_object)).m_num_fixed);
         assert_eq!(abi::lean_closure_get(f, n - 1), a);
         abi::lean_inc_n(f, 1);
     }

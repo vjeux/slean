@@ -613,7 +613,7 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
                     None => lean_box(0),
                     Some(v) => {
                         let some = lean_alloc_ctor(1, 1, 0);
-                        lean_ctor_set(some, 0, crate::string::mk_string(&v));
+                        lean_ctor_set(some, 0, mk_string(&v));
                         some
                     }
                 };

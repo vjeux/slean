@@ -2158,19 +2158,18 @@ fn fresh<R>(env: Arc<dyn Env>, decl: Option<FnId>, run: impl FnOnce(Arc<dyn Env>
 }
 
 /// `box_t`: boxes a slot value of type `t`.
+///
+/// # Safety
+/// `v` holds a value of type `t`.
 unsafe fn box_t(v: u64, t: Ty) -> Obj {
-    // SAFETY: `v` holds a value of type `t` (the caller's contract): a scalar is boxed (allocating
-    // for the wide ones), an object returned as it is.
-    unsafe {
-        match t {
-            Ty::Float => abi::lean_box_float(f64::from_bits(v)),
-            Ty::Float32 => abi::lean_box_float32(f32::from_bits(v as u32)),
-            Ty::U8 | Ty::U16 => abi::lean_box(v as usize),
-            Ty::U32 => abi::lean_box_uint32(v as u32),
-            Ty::U64 => abi::lean_box_uint64(v),
-            Ty::USize => abi::lean_box_usize(v as usize),
-            Ty::Obj => v as Obj,
-        }
+    match t {
+        Ty::Float => abi::lean_box_float(f64::from_bits(v)),
+        Ty::Float32 => abi::lean_box_float32(f32::from_bits(v as u32)),
+        Ty::U8 | Ty::U16 => abi::lean_box(v as usize),
+        Ty::U32 => abi::lean_box_uint32(v as u32),
+        Ty::U64 => abi::lean_box_uint64(v),
+        Ty::USize => abi::lean_box_usize(v as usize),
+        Ty::Obj => v as Obj,
     }
 }
 
@@ -2587,7 +2586,7 @@ impl Interp {
                         v as u32
                     } else {
                         // SAFETY: an object or tagged scalar.
-                        unsafe { abi::lean_obj_tag(v as Obj) as u32 }
+                        unsafe { abi::lean_obj_tag(v as Obj) }
                     };
                     let Some((_, next)) = alts.iter().find(|(t, _)| t.is_none_or(|t| t == tag))
                     else {
@@ -2634,18 +2633,16 @@ impl Interp {
                     self.set(bp, *x, v);
                 }
                 Op::Set(x, i, y) => {
-                    abi::lean_ctor_set(self.obj(bp, *x), *i as usize, self.arg(bp, *y) as Obj)
+                    abi::lean_ctor_set(self.obj(bp, *x), *i, self.arg(bp, *y) as Obj)
                 }
                 Op::SetTag(x, c) => abi::lean_ctor_set_tag(self.obj(bp, *x), *c as u8),
-                Op::USet(x, i, y) => abi::lean_ctor_set_usize(
-                    self.obj(bp, *x),
-                    *i as usize,
-                    self.get(bp, *y) as usize,
-                ),
+                Op::USet(x, i, y) => {
+                    abi::lean_ctor_set_usize(self.obj(bp, *x), *i, self.get(bp, *y) as usize)
+                }
                 Op::SSet(x, off, y, t) => {
                     let o = self.obj(bp, *x);
                     let v = self.get(bp, *y);
-                    let off = *off as usize;
+                    let off = *off;
                     match t {
                         Ty::Float => abi::lean_ctor_set_float(o, off, f64::from_bits(v)),
                         Ty::Float32 => abi::lean_ctor_set_float32(o, off, f32::from_bits(v as u32)),
@@ -2673,7 +2670,7 @@ impl Interp {
         // the IR's `ctor` instruction passes owned.
         unsafe {
             let o = abi::lean_alloc_ctor(tag, objs, scalar_sz);
-            for (i, a) in args.iter().enumerate() {
+            for (i, a) in (0..).zip(args) {
                 abi::lean_ctor_set(o, i, self.arg(bp, *a) as Obj);
             }
             o
@@ -2696,7 +2693,7 @@ impl Interp {
                     let o = self.obj(bp, *x);
                     if abi::lean_is_exclusive(o) {
                         for i in 0..*n {
-                            abi::lean_ctor_release(o, i as usize);
+                            abi::lean_ctor_release(o, i);
                         }
                         o as u64
                     } else {
@@ -2725,17 +2722,17 @@ impl Interp {
                         if *update_header {
                             abi::lean_ctor_set_tag(o, *ctor_tag as u8);
                         }
-                        for (i, a) in args.iter().enumerate() {
+                        for (i, a) in (0..).zip(args) {
                             abi::lean_ctor_set(o, i, self.arg(bp, *a) as Obj);
                         }
                         o as u64
                     }
                 }
                 Ex::Proj(i, x) => crate::field_reads::field(self.obj(bp, *x), *i) as u64,
-                Ex::UProj(i, x) => abi::lean_ctor_get_usize(self.obj(bp, *x), *i as usize) as u64,
+                Ex::UProj(i, x) => abi::lean_ctor_get_usize(self.obj(bp, *x), *i) as u64,
                 Ex::SProj(off, x) => {
                     let o = self.obj(bp, *x);
-                    let off = *off as usize;
+                    let off = *off;
                     match t {
                         Ty::Float => abi::lean_ctor_get_float(o, off).to_bits(),
                         Ty::Float32 => abi::lean_ctor_get_float32(o, off).to_bits() as u64,
@@ -2816,8 +2813,8 @@ impl Interp {
             abi::lean_closure_set(cls, 0, a);
             abi::lean_closure_set(cls, 1, b);
             abi::lean_closure_set(cls, 2, self.env.closure_decl(code));
-            for (i, x) in args.iter().enumerate() {
-                abi::lean_closure_set(cls, 3 + i, *x);
+            for (i, x) in (3..).zip(args) {
+                abi::lean_closure_set(cls, i, *x);
             }
             cls
         }
@@ -2926,7 +2923,7 @@ impl Interp {
                         code.params.len() as u32,
                         args.len() as u32,
                     );
-                    for (i, a) in args.iter().enumerate() {
+                    for (i, a) in (0..).zip(args) {
                         abi::lean_closure_set(cls, i, *a);
                     }
                     cls
@@ -3243,9 +3240,7 @@ impl Interp {
         unsafe {
             let through_runtime =
                 |args: &mut [Obj]| Ok(abi::lean_apply_n(f, args.len() as u32, args.as_mut_ptr()));
-            if args.is_empty()
-                || abi::lean_is_scalar(f)
-                || abi::lean_ptr_tag(f) != abi::LEAN_CLOSURE
+            if args.is_empty() || abi::lean_is_scalar(f) || abi::lean_ptr_tag(f) != abi::LeanClosure
             {
                 return through_runtime(args);
             }
@@ -3257,7 +3252,7 @@ impl Interp {
             let take = arity - fixed;
             let mut buf = ArgBuf::new(arity);
             let all = buf.slice();
-            for (i, a) in all[..fixed].iter_mut().enumerate() {
+            for (i, a) in (0..).zip(&mut all[..fixed]) {
                 *a = abi::lean_closure_get(f, i);
                 abi::lean_inc(*a);
             }
@@ -3791,7 +3786,7 @@ pub unsafe fn stub_of_compiled(o: Obj) -> Option<Obj> {
                 abi::lean_inc(x);
                 x
             };
-            let mut args: Vec<Obj> = (0..c.m_num_fixed as usize).map(arg).collect();
+            let mut args: Vec<Obj> = (0..c.m_num_fixed.into()).map(arg).collect();
             interp.stub_closure(code, &mut args)
         };
         // spec 015 FR77: a loaded library's is one of its environment.

@@ -43,6 +43,7 @@ pub mod init;
 pub mod init_watch;
 #[cfg(feature = "runtime")]
 pub mod io;
+pub mod layout;
 #[cfg(feature = "runtime")]
 pub mod lean;
 // spec 010 FR25: lean.h's inline functions compiled Init/Std code calls, as symbols.

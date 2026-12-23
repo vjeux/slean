@@ -17,6 +17,8 @@ pub mod interp;
 pub mod jit;
 pub mod library;
 pub mod load;
+#[cfg(feature = "memcheck")]
+pub(crate) use slean_rt_core::memcheck;
 pub mod name;
 pub mod native;
 pub mod opt;
