@@ -1,5 +1,5 @@
 /-!
-Native-arena elaboration (spec 027 FR30): `fun` binders elaborate as Lean's `elabFun` does, their
+spec 023 FR114: `fun` binders elaborate as Lean's `elabFun` does, their
 types from annotations or from the expected type, and the `TermInfo`s under them carry the local
 context with the binders in it: the unused-variable linter reports exactly Lean's warnings.
 -/

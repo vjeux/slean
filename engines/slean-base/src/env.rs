@@ -243,10 +243,6 @@ pub const LOG_AREAS: &[Entry] = &[
         "A run with `--incr-load`: the edit's commands, whether the commands after them were spliced from the snapshot or why not, and how each extension the edited commands changed was written in either run (spec 043 FR1).",
     ),
     e(
-        "elab-shadow",
-        "A build with the elab-shadow feature (spec 027 FR37): `compared <kind>` for each term the native elaborator answered and the ported elaborator elaborated again.",
-    ),
-    e(
         "held-parts",
         "Each module part file a pack holds that was read in its place (spec 017 FR57: a compiled program reading a pack-only build): the pack that gave it, or why none did.",
     ),

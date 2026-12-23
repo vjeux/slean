@@ -1,5 +1,5 @@
 //! `elab-fuzz` (spec 027 FR38): small Lean programs, generated from a seed, that combine the
-//! corners where Stage 4c's native elaborator and Lean's own elaborator part most easily: the
+//! corners of the elaborator of terms: the
 //! module system's `private` and `public` declarations, universe `max`es and auto-bound implicits,
 //! `binop%`/`binrel%` trees with coercions, named instance arguments (`(inst := _)`), `OfNat`
 //! literals under binders, structure eta (`etaStruct`), terms that carry metadata (`have`, `show`,

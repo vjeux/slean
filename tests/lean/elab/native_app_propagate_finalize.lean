@@ -1,5 +1,5 @@
 /-!
-spec 027 FR28: `elabAppArgs` `propagateExpectedType` and `finalize` parity with
+spec 023 FR114: `elabAppArgs` `propagateExpectedType` and `finalize` parity with
 `src/Lean/Elab/App.lean:458, 516-523, 598, 629, 648-657`:
 1. Do not propagate expected type before `_` / `?_` holes (`shouldPropagateExpectedTypeFor`).
 2. `finalize` unifies `expectedType` against `inferType e` (not unfolded `f_type`) and synthesizes

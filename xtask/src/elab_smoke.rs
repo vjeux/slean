@@ -39,21 +39,21 @@ const LIMIT: Duration = Duration::from_secs(15);
 /// right and only the time shows it: `unfoldDefinition?` asks 87,491 questions here without its
 /// quick case and `isType` 47,399, and `exact?` over all of Mathlib takes nearly twice as long.
 const QUESTIONS: [(&str, u64); 16] = [
-    ("inferType", 195_116),
-    ("isDefEq(mvars)", 94_222),
-    ("whnf", 75_248),
-    ("getLevel", 48_649),
-    ("isDefEq", 27_332),
-    ("synthInstance?", 17_526),
+    ("inferType", 213_091),
+    ("isDefEq(mvars)", 143_272),
+    ("whnf", 77_687),
+    ("getLevel", 48_953),
+    ("synthInstance?", 30_547),
+    ("isDefEq", 27_867),
     ("typeFormerTypeLevel", 9_677),
     ("isProp", 6_341),
-    ("unfoldDefinition?", 5_206),
+    ("unfoldDefinition?", 5_472),
+    ("isType", 2_172),
     ("getFunInfo", 1_738),
-    ("isType", 1_534),
-    ("reduceRecMatcher?", 1_228),
-    ("isProof", 998),
+    ("reduceRecMatcher?", 1_216),
+    ("isProof", 1_005),
     ("checkedAssign", 815),
-    ("whnfCore", 340),
+    ("whnfCore", 348),
     ("reduceMatcher?", 20),
 ];
 

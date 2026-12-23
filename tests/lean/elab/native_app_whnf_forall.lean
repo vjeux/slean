@@ -1,5 +1,5 @@
 /-!
-spec 027 FR28: `elab_app_args` MUST run `whnfForall` on `f_type` even after all explicit arguments
+spec 023 FR114: `elabAppArgs` runs `whnfForall` on the function's type even after all explicit arguments
 are consumed (matching `Lean/Elab/App.lean:247`), so trailing implicit or instance-implicit
 parameters behind a `let`/`have` or type alias (such as `Equiv.algebra` in
 `Mathlib.Algebra.Algebra.TransferInstance` `Equiv.algEquiv`) are applied identically to Lean.

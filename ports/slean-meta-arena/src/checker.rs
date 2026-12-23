@@ -925,16 +925,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         lower_loose_bvars(&mut self.st, e, s, d)
     }
 
-    /// The local declaration of a checker-own (non-foreign) free variable.
-    pub fn own_local_decl(&self, fvar: ExprId) -> Option<LocalDecl> {
-        match self.view(fvar) {
-            ExprView::FVar(FVarId(i)) if i & FOREIGN_FVAR == 0 => {
-                self.lctx.get(i as usize).copied()
-            }
-            _ => None,
-        }
-    }
-
     /// The local declaration of a free variable expression: the checker's own, or with
     /// [`FOREIGN_FVAR`] the context's ([`ReduceCtx::foreign_local_decl`]).
     pub fn local_decl(&mut self, fvar: ExprId) -> Option<LocalDecl> {

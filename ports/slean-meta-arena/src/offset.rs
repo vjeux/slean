@@ -608,3 +608,64 @@ pub(crate) fn is_def_eq_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, s: ExprId, t:
         )?)),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_ctx::{TestCtx, with_test_checker};
+    use slean_term::LevelsId;
+
+    fn konst(chk: &mut Checker<'_, TestCtx>, c: &str) -> ExprId {
+        let n = chk.st.mk_name_from_dotted(c);
+        chk.st.mk_const(n, LevelsId::EMPTY)
+    }
+
+    /// spec 027 DEC-2: `NatHeads` finds every head it was made of, and no other name.
+    #[test]
+    fn nat_heads_bloom_filter_matches_all_entries() {
+        let entries = [
+            (NameId(1), "Nat.succ"),
+            (NameId(17), "Nat.add"),
+            (NameId(999), "OfNat.ofNat"),
+            (NameId(123_456), "HAdd.hAdd"),
+        ];
+        let table = crate::NatHeads::from_entries(entries);
+        for (id, nm) in entries {
+            assert_eq!(table.get(id), Some(nm));
+        }
+        assert_eq!(table.get(NameId(2)), None);
+        assert_eq!(table.get(NameId(543_210)), None);
+    }
+
+    /// spec 027 FR20: `Nat.shiftLeft` and `Nat.pow` of literals reduce as Lean's do: a shift by 2^25 to
+    /// a literal of 4 MiB, a power only up to `exponentiation.threshold`.
+    #[test]
+    fn reduce_nat_shifts_and_powers() {
+        with_test_checker(|chk| {
+            let shl = konst(chk, "Nat.shiftLeft");
+            let pow = konst(chk, "Nat.pow");
+            let one = chk.st.mk_nat_small(1);
+            let two = chk.st.mk_nat_small(2);
+            let mid_exp = chk.st.mk_nat_small(1u64 << 25);
+
+            let e_shl_mid = chk.st.mk_apps(shl, &[one, mid_exp]);
+            let r_mid = reduce_nat(chk, e_shl_mid)
+                .unwrap()
+                .expect("1 <<< (1 << 25) reduces");
+            assert!(matches!(
+                chk.st.expr_view(r_mid),
+                ExprView::Nat(NatValue::Big(_))
+            ));
+
+            // `checkExponent` refuses 257 (`exponentiation.threshold` is 256).
+            let past = chk.st.mk_nat_small(257);
+            let e_pow_past = chk.st.mk_apps(pow, &[two, past]);
+            assert_eq!(reduce_nat(chk, e_pow_past).unwrap(), None);
+
+            let ten = chk.st.mk_nat_small(10);
+            let e_pow10 = chk.st.mk_apps(pow, &[two, ten]);
+            let expected_1024 = chk.st.mk_nat_small(1024);
+            assert_eq!(reduce_nat(chk, e_pow10).unwrap(), Some(expected_1024));
+        });
+    }
+}

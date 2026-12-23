@@ -1,4 +1,4 @@
--- spec 027 FR33: `let` and `have` elaborated natively (typed, untyped, dependent zeta,
+-- spec 023 FR114: `let` and `have` (typed, untyped, dependent zeta,
 -- nondependent `have`, nested with `fun`, shadowing, and unused-variable warnings).
 set_option linter.unusedVariables true
 
