@@ -10,6 +10,7 @@ use slean_term::form::{Form, View};
 use slean_term::{
     BinderInfo, ExprId, ExprView, FOREIGN_FVAR, FVarId, LevelId, Local, NameId, Terms as _,
 };
+use smallvec::SmallVec;
 use std::hash::Hash;
 
 /// A form in which a metavariable and a `let` variable can stand for a term, here and now.
@@ -111,6 +112,10 @@ pub trait MetaForm: Values {
     fn is_def_eq(&mut self, a: Self::Expr, b: Self::Expr) -> Result<bool, Self::Error>;
     /// `instantiateMVars e`
     fn instantiate_mvars(&mut self, e: Self::Expr) -> Self::Expr;
+    /// `instantiateMVarsIfMVarApp e`
+    fn instantiate_if_mvar_app(&mut self, e: Self::Expr) -> Self::Expr;
+    /// `e.cleanupAnnotations`
+    fn cleanup_annotations(&mut self, e: Self::Expr) -> Self::Expr;
     /// `withTransparency t f`
     fn with_transparency<T>(&mut self, t: Transparency, f: impl FnOnce(&mut Self) -> T) -> T;
     /// Charges `heartbeats` for what Lean allocates where the engine doesn't (spec 001 FR5); nothing on
@@ -165,6 +170,35 @@ pub struct Bound<E> {
     pub ty: E,
     /// The value of a `let` or a `have`, and whether it's a `have`.
     pub value: Option<(E, bool)>,
+}
+
+/// `match_expr e with | f@c a₁ … aₙ => …`, as Lean compiles it: `f`, the constant `c`, and the arguments, where `e` is
+/// `c` applied to exactly `n`. Annotations are left out, around `e` and around each function part (`appFnCleanup`).
+/// `meta`: in `MetaM`, where an `e` that is a metavariable's application is instantiated first.
+pub fn match_expr<F: MetaForm>(
+    f: &mut F,
+    e: F::Expr,
+    c: NameLit,
+    n: usize,
+    meta: bool,
+) -> Option<(F::Expr, SmallVec<[F::Expr; 8]>)> {
+    let e = match meta {
+        true => f.instantiate_if_mvar_app(e),
+        false => e,
+    };
+    let mut e = f.cleanup_annotations(e);
+    let mut args = SmallVec::new();
+    for _ in 0..n {
+        let (g, a) = f.app(e)?;
+        args.push(a);
+        e = f.cleanup_annotations(g);
+    }
+    let c = f.known(c);
+    if !matches!(f.view(e), View::Const(k, _) if k == c) {
+        return None;
+    }
+    args.reverse();
+    Some((e, args))
 }
 
 slean_term::forward_form! {
@@ -250,6 +284,14 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
 
     fn instantiate_mvars(&mut self, e: ExprId) -> ExprId {
         crate::inst(self, e)
+    }
+
+    fn instantiate_if_mvar_app(&mut self, e: ExprId) -> ExprId {
+        crate::inst_if_mvar_app(self, e)
+    }
+
+    fn cleanup_annotations(&mut self, e: ExprId) -> ExprId {
+        Checker::cleanup_annotations(self, e)
     }
 
     fn with_transparency<T>(&mut self, t: Transparency, f: impl FnOnce(&mut Self) -> T) -> T {

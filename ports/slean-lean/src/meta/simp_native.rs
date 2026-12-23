@@ -1016,6 +1016,14 @@ impl SimpHost for MetaCtx<'_> {
         foreign::simproc(chk, proc, e, ctx)
     }
 
+    fn simp_ported(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        what: slean_meta_arena::simp::simproc::Ported,
+        e: ExprId,
+    ) -> slean_meta_arena::R<Option<Option<(ExprId, ExprId)>>> {
+        foreign::ported(chk, what, e)
+    }
+
     fn simp_is_subobject_field(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         s: NameId,
@@ -1265,6 +1273,10 @@ pub(crate) enum Op {
     },
     /// `Simp.dischargeRfl e`
     DischargeRfl,
+    /// One of Lean's built-in simprocs that the engine has, called by its name.
+    Simproc(slean_meta_arena::simp::simproc::OwnSimproc),
+    /// Such a `DSimproc`.
+    DSimproc(slean_meta_arena::simp::simproc::OwnSimproc),
     /// `Simp.rewrite? e s erased tag rflOnly`: the tree `s`, the erased set `erased` (`tag` names
     /// only debug traces).
     Rewrite {
@@ -1443,6 +1455,8 @@ fn run_op(
             engine::simp_match_discrs(chk, s, id, *prefix, *ndiscrs, *arity).map(Answer::OptResult)
         }
         Op::DischargeRfl => engine::discharge_rfl(chk, s, id).map(Answer::OptExpr),
+        Op::Simproc(own) => engine::simproc_step(chk, s, id, *own).map(Answer::Step),
+        Op::DSimproc(own) => engine::dsimproc_step(chk, s, id, *own).map(Answer::DStep),
         Op::Rewrite {
             tree,
             erased,
@@ -2046,6 +2060,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             Entry::Op(Op::SimpMatchCore(_)) => " (a step: simpMatchCore)",
             Entry::Op(Op::SimpMatchDiscrs { .. }) => " (a step: simpMatchDiscrs?)",
             Entry::Op(Op::DischargeRfl) => " (a step: dischargeRfl)",
+            Entry::Op(Op::Simproc(_) | Op::DSimproc(_)) => " (a step: a built-in simproc)",
             Entry::Op(Op::Rewrite { .. }) => " (a step: rewrite?)",
             Entry::Simp | Entry::Dsimp => "",
         };

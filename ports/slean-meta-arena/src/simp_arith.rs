@@ -52,42 +52,20 @@ fn level_one<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> LevelId {
 }
 
 // ---------------------------------------------------------------------------------------------
-// `match_expr` as Lean compiles it: `Expr.cleanupAnnotations` of the discriminant, then of each
-// function part (`appFnCleanup`), the constant compared with the pattern's at the pattern's arity.
+// `match_expr` ([`crate::form::match_expr`]) on the engine's terms.
 
-/// `match_expr e with | c a₁ … aₙ => …`: the arguments when `e` (cleaned up, each function part
-/// too) is `c` applied to exactly `n` of them. `instantiate` is `match_expr`'s `meta := true`
-/// (in `MetaM`): a discriminant headed by an assigned metavariable is instantiated first.
 fn match_app<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     dotted: NameLit,
     n: usize,
-    instantiate: bool,
+    meta: bool,
 ) -> Option<Vec<ExprId>> {
-    let e = if instantiate {
-        crate::inst_if_mvar_app(chk, e)
-    } else {
-        e
-    };
-    let mut e = chk.cleanup_annotations(e);
-    let mut args = Vec::with_capacity(n);
-    for _ in 0..n {
-        let ExprView::App(f, a) = chk.st.expr_view(e) else {
-            return None;
-        };
-        args.push(a);
-        e = chk.cleanup_annotations(f);
-    }
-    let c = name(chk, dotted);
-    if !matches!(chk.st.expr_view(e), ExprView::Const(k, _) if k == c) {
-        return None;
-    }
-    args.reverse();
-    Some(args)
+    let (_, args) = crate::form::match_expr(chk, e, dotted, n, meta)?;
+    Some(args.into_vec())
 }
 
-/// `let_expr c a₁ … aₙ ← e` in `MetaM`: the arguments (see [`match_app`]).
+/// `let_expr c a₁ … aₙ ← e` in `MetaM`: the arguments.
 pub(crate) fn match_app_meta<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
@@ -97,7 +75,7 @@ pub(crate) fn match_app_meta<C: ArenaCtx>(
     match_app(chk, e, dotted, n, true)
 }
 
-/// `let_expr c a₁ … aₙ := e` (pure: annotations cleaned up, nothing instantiated).
+/// `let_expr c a₁ … aₙ := e` (pure: nothing instantiated).
 pub(crate) fn match_app_pure<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
@@ -105,45 +83,6 @@ pub(crate) fn match_app_pure<C: ArenaCtx>(
     n: usize,
 ) -> Option<Vec<ExprId>> {
     match_app(chk, e, dotted, n, false)
-}
-
-/// `let_expr f@c a₁ … aₙ := e` (pure): the function and the arguments.
-pub(crate) fn match_app_head_pure<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    dotted: NameLit,
-    n: usize,
-) -> Option<(ExprId, Vec<ExprId>)> {
-    let args = match_app(chk, e, dotted, n, false)?;
-    let mut f = chk.cleanup_annotations(e);
-    for _ in 0..n {
-        let ExprView::App(g, _) = chk.st.expr_view(f) else {
-            return None;
-        };
-        f = chk.cleanup_annotations(g);
-    }
-    Some((f, args))
-}
-
-/// `let_expr f@c a₁ … aₙ ← e` in `MetaM`: the function (the constant, with its universe levels)
-/// and the arguments.
-pub(crate) fn match_app_head<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    dotted: NameLit,
-    n: usize,
-) -> Option<(ExprId, Vec<ExprId>)> {
-    let args = match_app(chk, e, dotted, n, true)?;
-    // The head as `match_expr` binds it: the function part after `n` arguments, cleaned up.
-    let e = crate::inst_if_mvar_app(chk, e);
-    let mut f = chk.cleanup_annotations(e);
-    for _ in 0..n {
-        let ExprView::App(g, _) = chk.st.expr_view(f) else {
-            return None;
-        };
-        f = chk.cleanup_annotations(g);
-    }
-    Some((f, args))
 }
 
 /// `match_expr e with | c => …` for a constant (no argument).

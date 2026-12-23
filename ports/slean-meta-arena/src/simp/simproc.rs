@@ -10,6 +10,7 @@
 
 use super::*;
 use crate::ctor::{constructor_app, fin_value};
+use crate::form::{MetaForm, match_expr};
 use crate::offset::{consume_mdata, mk_nat_add};
 use crate::simp_arith::int::{mk_int_bin, mk_int_le};
 use crate::simp_arith::{from_expr, int_from_expr, int_to_expr, mk_nat_le};
@@ -17,12 +18,13 @@ use crate::terms::head_const;
 use slean_base::name;
 use slean_base::names::NameLit;
 use slean_base::number::{Integer, Natural};
+use slean_term::form::View;
 
 /// A simproc's procedure, by the number its host gave it.
 #[derive(Clone, Copy, Debug)]
 pub struct ProcRef(pub u32);
 
-/// The engine's version of one of Lean's built-in simprocs ([`IMPLEMENTED`]). A candidate gets it from its host
+/// The engine's version of one of Lean's built-in simprocs ([`own_simproc`]). A candidate gets it from its host
 /// where its procedure is that simproc's function: a name doesn't say so, since a program can put a
 /// procedure of its own in a set under any.
 #[derive(Clone, Copy, Debug)]
@@ -31,11 +33,18 @@ pub struct OwnSimproc(&'static str);
 impl OwnSimproc {
     /// The engine's version of Lean's `decl`.
     pub fn of(decl: &str) -> Option<OwnSimproc> {
-        IMPLEMENTED
-            .iter()
-            .find(|d| **d == decl)
-            .map(|d| OwnSimproc(d))
+        OWN.iter().find(|d| **d == decl).map(|d| OwnSimproc(d))
     }
+}
+
+/// A part of `grind`'s simprocs that only the port has ([`SimpHost::simp_ported`]).
+#[derive(Clone, Copy, Debug)]
+pub enum Ported {
+    /// `normFieldExpr? e α` for `e = a⁻¹` over `α` (Grind/Arith/FieldNormNum.lean), its proof checked by the
+    /// kernel (`checkWithKernel`)
+    NormFieldExpr,
+    /// `forallImpAnd? e` (Grind/ForallAnd.lean)
+    ForallImpAnd,
 }
 
 /// A simproc of the context's arrays that may run on a term (`getMatchWithExtra` on its
@@ -229,148 +238,11 @@ fn done(e: ExprId) -> Step {
     Step::Done(Res::of(e))
 }
 
-/// The simprocs of Lean's that [`run`] implements.
-const IMPLEMENTED: &[&str] = &[
-    "Lean.Meta.Grind.Arith.normFieldInv",
-    "dreduceIte",
-    "dreduceDIte",
-    "reduceIte",
-    "reduceDIte",
-    "reduceCtorEq",
-    "Nat.reduceSucc",
-    "Nat.reduceLog2",
-    "Nat.reduceAdd",
-    "Nat.reduceMul",
-    "Nat.reduceSub",
-    "Nat.reduceDiv",
-    "Nat.reduceMod",
-    "Nat.reduceAnd",
-    "Nat.reduceOr",
-    "Nat.reduceXor",
-    "Nat.reduceGcd",
-    "Nat.reducePow",
-    "Nat.reduceBEq",
-    "Nat.reduceBNe",
-    "Nat.reduceLT",
-    "Nat.reduceGT",
-    "Nat.reduceEqDiff",
-    "Nat.reduceBeqDiff",
-    "Nat.reduceBneDiff",
-    "Nat.reduceLeDiff",
-    "Nat.reduceSubDiff",
-    "Nat.isValue",
-    "Int.isPosValue",
-    "Int.reduceNeg",
-    "Int.reduceAdd",
-    "Int.reduceMul",
-    "Int.reduceSub",
-    "Int.reduceDiv",
-    "Int.reduceMod",
-    "Int.reducePow",
-    "Int.reduceLT",
-    "Int.reduceLE",
-    "Int.reduceGT",
-    "Int.reduceGE",
-    "Int.reduceEq",
-    "Int.reduceNe",
-    "Int.reduceBEq",
-    "Int.reduceBNe",
-    "Lean.Meta.Grind.unfoldReducibleSimproc",
-    "Lean.Meta.Grind.pushNot",
-    "Lean.Meta.Grind.simpEq",
-    "Lean.Meta.Grind.simpOr",
-    "Lean.Meta.Grind.simpDIte",
-    "Lean.Meta.Grind.reduceCtorEqCheap",
-    "Lean.Meta.Grind.Arith.normNatAddInst",
-    "Lean.Meta.Grind.Arith.normNatMulInst",
-    "Lean.Meta.Grind.Arith.normNatSubInst",
-    "Lean.Meta.Grind.Arith.normNatDivInst",
-    "Lean.Meta.Grind.Arith.normNatModInst",
-    "Lean.Meta.Grind.Arith.normNatPowInst",
-    "Lean.Meta.Grind.Arith.normIntNegInst",
-    "Lean.Meta.Grind.Arith.normIntAddInst",
-    "Lean.Meta.Grind.Arith.normIntMulInst",
-    "Lean.Meta.Grind.Arith.normIntSubInst",
-    "Lean.Meta.Grind.Arith.normIntDivInst",
-    "Lean.Meta.Grind.Arith.normIntModInst",
-    "Lean.Meta.Grind.Arith.normIntPowInst",
-    "Lean.Meta.Grind.Arith.normNatCastInst",
-    "Lean.Meta.Grind.Arith.normNatOfNatInst",
-    "Lean.Meta.Grind.Arith.normIntOfNatInst",
-    "Lean.Meta.Grind.simpForall",
-    "Lean.Meta.Grind.simpExists",
-    "Lean.Meta.Grind.Arith.normNatCastNum",
-    "Lean.Meta.Grind.Arith.normIntCastNum",
-    "Lean.Meta.Grind.Arith.expandPow01",
-    "Lean.Meta.Grind.Arith.expandDiv",
-    "Fin.reduceFinMk",
-    "Fin.isValue",
-    "Fin.reduceSucc",
-    "Fin.reduceRev",
-    "Fin.reduceLast",
-    "Fin.reduceAdd",
-    "Fin.reduceMul",
-    "Fin.reduceSub",
-    "Fin.reduceDiv",
-    "Fin.reduceMod",
-    "Fin.reduceAnd",
-    "Fin.reduceOr",
-    "Fin.reduceXor",
-    "Fin.reducePow",
-    "Fin.reduceLT",
-    "Fin.reduceLE",
-    "Fin.reduceGT",
-    "Fin.reduceGE",
-    "Fin.reduceEq",
-    "Fin.reduceNe",
-    "Fin.reduceBEq",
-    "Fin.reduceBNe",
-    "Fin.reduceOfNat",
-    "Fin.reduceCastSucc",
-    "Fin.reduceCastAdd",
-    "Fin.reduceAddNat",
-    "Fin.reduceNatAdd",
-    "Fin.reduceCastLT",
-    "Fin.reduceCastLE",
-    "Fin.reduceSubNat",
-    "Fin.reducePred",
-    "Nat.reduceDvd",
-    "Int.reduceDvd",
-    "Int.reduceNegSucc",
-    "Int.reduceOfNat",
-    "Int.reduceNatCast",
-    "Int.reduceNatCast'",
-    "Int.reduceAbs",
-    "Int.reduceToNat",
-    "List.reduceReplicate",
-];
-
-/// The simproc `proc` run by Lean in the context `ctx` where the engine's port stops short of Lean's
-/// work ([`SimpHost::simp_foreign_simproc`]), declining `why` where it cannot be.
-fn lean_or_decline<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    proc: ProcRef,
-    e: ExprId,
-    ctx: super::CallCtx,
-    why: &'static str,
-) -> R<Step> {
-    match C::simp_foreign_simproc(chk, proc, e, ctx)? {
-        Some(step) => Ok(step),
-        None => decline(why),
-    }
-}
-
 /// Lean's `Grind.Arith.normFieldInv` (Lean/Meta/Tactic/Grind/Arith/Simproc.lean) on `a⁻¹`: a type
 /// `isNotFieldQuick` names, an `a` already normalized (a `NatCast.natCast` or `OfNat.ofNat`), or
 /// a term `normFieldExpr?`'s `isApplicable` refuses (not numerals under `+ * - / ^ - ⁻¹`)
-/// continues; otherwise Lean's simproc runs (the field normalization, `run?`: `Grind.Field`,
-/// characteristic zero).
-fn norm_field_inv<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    proc: ProcRef,
-    e: ExprId,
-    ctx: super::CallCtx,
-) -> R<Step> {
+/// continues; otherwise `normFieldExpr?` answers (`run?`: `Grind.Field`, characteristic zero).
+fn norm_field_inv<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     // `let_expr Inv.inv α _ a ← e`
     let Some(args) = crate::simp_arith::match_app_meta(chk, e, name!("Inv.inv"), 3) else {
         return Ok(Step::Continue(None));
@@ -395,13 +267,15 @@ fn norm_field_inv<C: SimpHost>(
     if !field_norm_num_applicable(chk, e) {
         return Ok(Step::Continue(None));
     }
-    lean_or_decline(
-        chk,
-        proc,
-        e,
-        ctx,
-        "simp: normFieldInv's field normalization",
-    )
+    match C::simp_ported(chk, Ported::NormFieldExpr, e)? {
+        Some(Some((expr, h))) => Ok(Step::Done(Res {
+            expr,
+            proof: Some(h),
+            cache: true,
+        })),
+        Some(None) => Ok(Step::Continue(None)),
+        None => decline("simp: normFieldInv's term could not be handed over"),
+    }
 }
 
 /// `FieldNormNum.isApplicable e` (Lean/Meta/Tactic/Grind/Arith/FieldNormNum.lean): numerals and
@@ -434,7 +308,8 @@ fn field_norm_num_applicable<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -
     .any(|leaf| m(chk, e, leaf, 3).is_some())
 }
 
-/// The simproc `c` on `e`: the engine's version of it, or its procedure run by Lean.
+/// The simproc `c` on `e`: the engine's version of it, or its procedure run by Lean in the context where the engine
+/// moved it (`dsimprocCore` runs only a `DSimproc`, whose step has no proof).
 fn run<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
@@ -444,14 +319,52 @@ fn run<C: SimpHost>(
 ) -> R<Step> {
     // `inDSimp`: the call's context's too.
     let in_dsimp = in_dsimp || s.in_dsimp_ctx;
-    let r = match c.own.map_or("", |own| own.0) {
-        "dreduceIte" if in_dsimp => dreduce_ite(chk, s, e, false)?,
-        "dreduceDIte" if in_dsimp => dreduce_ite(chk, s, e, true)?,
+    if let Some(own) = c.own {
+        return own_simproc(chk, s, own, e, in_dsimp);
+    }
+    let ctx = s.call_ctx(in_dsimp);
+    match C::simp_foreign_simproc(chk, c.proc, e, ctx)? {
+        Some(step) => Ok(step),
+        None => crate::decline(format!("simp: simproc {}", chk.st.name_to_string(c.name))),
+    }
+}
+
+/// Lean's built-in simprocs that the engine has, each with what it does: the list of them ([`OwnSimproc::of`]) and
+/// [`own_simproc`].
+macro_rules! own_simprocs {
+    (|$chk:ident, $s:ident, $e:ident, $in_dsimp:ident| $($name:literal => $run:expr,)*) => {
+        const OWN: &[&str] = &[$($name),*];
+
+        /// The simproc `own` at any term `e`, asked by a `simp` for a term that its pattern matches or by code of
+        /// Lean's that calls it by its name; a `DSimproc`'s `.done eNew` as a step without a proof (`DStep.toStep`).
+        pub(super) fn own_simproc<C: SimpHost>(
+            $chk: &mut Checker<'_, C>,
+            $s: &mut Simp,
+            own: OwnSimproc,
+            $e: ExprId,
+            $in_dsimp: bool,
+        ) -> R<Step> {
+            Ok(match own.0 {
+                $($name => $run,)*
+                name => unreachable!("{name} is not in the table"),
+            })
+        }
+    };
+}
+
+own_simprocs! { |chk, s, e, in_dsimp|
+        // `unless (← inDSimp) do return .continue`: `simp` is not `dsimp`.
+        "dreduceIte" => match in_dsimp {
+            true => dreduce_ite(chk, s, e, false)?,
+            false => Step::Continue(None),
+        },
+        "dreduceDIte" => match in_dsimp {
+            true => dreduce_ite(chk, s, e, true)?,
+            false => Step::Continue(None),
+        },
         "reduceIte" => reduce_ite(chk, s, e, false)?,
         "reduceDIte" => reduce_ite(chk, s, e, true)?,
-        "Lean.Meta.Grind.Arith.normFieldInv" => norm_field_inv(chk, c.proc, e, s.call_ctx(false))?,
-        // `unless (← inDSimp) do return .continue`: `simp` is not `dsimp`.
-        "dreduceIte" | "dreduceDIte" => Step::Continue(None),
+        "Lean.Meta.Grind.Arith.normFieldInv" => norm_field_inv(chk, e)?,
         "reduceCtorEq" => reduce_ctor_eq(chk, e)?,
         "Nat.reduceSucc" => reduce_unary(chk, e, name!("Nat.succ"), |n| n + Natural::ONE)?,
         "Nat.reduceLog2" => reduce_unary(chk, e, name!("Nat.log2"), |n| n.log2().into())?,
@@ -475,7 +388,8 @@ fn run<C: SimpHost>(
         "Nat.reduceLeDiff" => reduce_le_diff(chk, e)?,
         "Nat.reduceSubDiff" => reduce_sub_diff(chk, e)?,
         // `isValue`/`isPosValue` (`seval`): a literal is done.
-        "Nat.isValue" | "Int.isPosValue" => is_value(chk, e),
+        "Nat.isValue" => done_if(is_value(chk, e), e),
+        "Int.isPosValue" => done_if(is_value(chk, e), e),
         "Int.reduceNeg" => int_reduce_neg(chk, e)?,
         "Int.reduceAdd" => int_reduce_bin(chk, e, name!("HAdd.hAdd"), |a, b| a + b)?,
         "Int.reduceMul" => int_reduce_bin(chk, e, name!("HMul.hMul"), |a, b| a * b)?,
@@ -491,7 +405,7 @@ fn run<C: SimpHost>(
         "Int.reduceNe" => reduce_bin_pred(chk, e, name!("Ne"), 3, int_from_expr, |a, b| a != b)?,
         "Int.reduceBEq" => {
             reduce_bool_pred(chk, e, name!("BEq.beq"), int_from_expr, |a, b| a == b)?
-        }
+        },
         "Int.reduceBNe" => reduce_bool_pred(chk, e, name!("bne"), int_from_expr, |a, b| a != b)?,
         "Lean.Meta.Grind.unfoldReducibleSimproc" => grind_unfold_reducible(chk, e)?,
         "Lean.Meta.Grind.Arith.normNatAddInst" => norm_inst(chk, e, 3, NormInst::NatHAdd)?,
@@ -526,9 +440,7 @@ fn run<C: SimpHost>(
         "Fin.reduceSucc" => fin_reduce_op(chk, e, name!("Fin.succ"), |n, v| {
             (n + Natural::ONE, v + Natural::ONE)
         })?,
-        "Fin.reduceRev" => fin_reduce_op(chk, e, name!("Fin.rev"), |n, v| {
-            (n.clone(), n - Natural::ONE - v)
-        })?,
+        "Fin.reduceRev" => fin_reduce_op(chk, e, name!("Fin.rev"), |n, v| (n.clone(), n - Natural::ONE - v))?,
         "Fin.reduceLast" => fin_reduce_last(chk, e)?,
         "Fin.reduceAdd" => fin_reduce_bin(chk, e, name!("HAdd.hAdd"), |n, a, b| (a + b) % n)?,
         "Fin.reduceMul" => fin_reduce_bin(chk, e, name!("HMul.hMul"), |n, a, b| (a * b) % n)?,
@@ -558,25 +470,13 @@ fn run<C: SimpHost>(
         "Fin.reducePred" => fin_reduce_cast(chk, e, FinCast::Pred)?,
         "Lean.Meta.Grind.Arith.normNatCastNum" => norm_cast_num(chk, e, false)?,
         "Lean.Meta.Grind.Arith.normIntCastNum" => norm_cast_num(chk, e, true)?,
-        "Lean.Meta.Grind.simpForall" => grind_simp_forall(chk, c.proc, e, s.call_ctx(false))?,
+        "Lean.Meta.Grind.simpForall" => grind_simp_forall(chk, e)?,
         "Lean.Meta.Grind.simpExists" => grind_simp_exists(chk, e)?,
         "Lean.Meta.Grind.pushNot" => grind_push_not(chk, e)?,
         "Lean.Meta.Grind.simpEq" => grind_simp_eq(chk, e)?,
-        "Lean.Meta.Grind.simpOr" => grind_simp_or(chk, e)?,
-        "Lean.Meta.Grind.simpDIte" => grind_simp_dite(chk, e)?,
+        "Lean.Meta.Grind.simpOr" => rewritten(grind_simp_or(chk, e)),
+        "Lean.Meta.Grind.simpDIte" => rewritten(grind_simp_dite(chk, e)),
         "Lean.Meta.Grind.reduceCtorEqCheap" => grind_reduce_ctor_eq_cheap(chk, e)?,
-        _ => {
-            debug_assert!(c.own.is_none(), "{:?}, which run does not match", c.own);
-            // Lean runs it, in the context where the engine moved it (`dsimprocCore` runs only
-            // a `DSimproc`, whose step has no proof).
-            let ctx = s.call_ctx(in_dsimp);
-            if let Some(step) = C::simp_foreign_simproc(chk, c.proc, e, ctx)? {
-                return Ok(step);
-            }
-            return crate::decline(format!("simp: simproc {}", chk.st.name_to_string(c.name)));
-        }
-    };
-    Ok(r)
 }
 
 /// `Expr.isTrue` / `isFalse`: the constant after `cleanupAnnotations`.
@@ -642,7 +542,7 @@ fn reduce_ite<C: SimpHost>(
 ) -> R<Step> {
     let head = if dep { name!("dite") } else { name!("ite") };
     // `let_expr f@ite α c i tb eb ← e`
-    let Some((f, a)) = crate::simp_arith::match_app_head(chk, e, head, 5) else {
+    let Some((f, a)) = match_expr(chk, e, head, 5, true) else {
         return Ok(Step::Continue(None));
     };
     let ExprView::Const(_, ls) = chk.st.expr_view(f) else {
@@ -889,7 +789,7 @@ fn reduce_bin<C: SimpHost>(
 /// `Nat.reducePow`: past `exponentiation.threshold`, `.continue`, and `checkExponent`'s warning
 /// under `warnExponents` (`warn`), which the host logs as Lean does.
 fn reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, warn: bool) -> R<Step> {
-    let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("HPow.hPow"), 6) else {
+    let Some(a) = crate::simp_arith::match_app_pure(chk, e, name!("HPow.hPow"), 6) else {
         return Ok(Step::Continue(None));
     };
     let Some(n) = from_expr(chk, a[4])? else {
@@ -1591,6 +1491,19 @@ fn visit(expr: ExprId, proof: ExprId) -> Step {
     })
 }
 
+/// `e` is done, where it `is`.
+fn done_if(is: bool, e: ExprId) -> Step {
+    match is {
+        true => done(e),
+        false => Step::Continue(None),
+    }
+}
+
+/// A rewritten term and its proof as a step.
+fn rewritten(to: Option<(ExprId, ExprId)>) -> Step {
+    to.map_or(Step::Continue(None), |(e, h)| visit(e, h))
+}
+
 /// `match_expr e with | c => …` (a constant, `MetaM`: an mvar-headed term instantiated).
 fn is_const<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, dotted: NameLit) -> bool {
     crate::simp_arith::match_app_meta(chk, e, dotted, 0).is_some()
@@ -1671,7 +1584,7 @@ fn grind_push_not<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         let h = chk.st.mk_app(k, q);
         return Ok(visit(q, h));
     }
-    if let Some((f, b)) = crate::simp_arith::match_app_head(chk, p, name!("Eq"), 3) {
+    if let Some((f, b)) = match_expr(chk, p, name!("Eq"), 3, true) {
         let (alpha, x, y) = (b[0], b[1], b[2]);
         // `α.isProp`: the sort `Prop` itself.
         if matches!(chk.st.expr_view(alpha), ExprView::Sort(l) if l == LevelId::ZERO) {
@@ -1702,7 +1615,7 @@ fn grind_push_not<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         }
         return Ok(Step::Continue(None));
     }
-    if let Some((f, b)) = crate::simp_arith::match_app_head(chk, p, name!("ite"), 5) {
+    if let Some((f, b)) = match_expr(chk, p, name!("ite"), 5, true) {
         let (alpha, c, inst, x, y) = (b[0], b[1], b[2], b[3], b[4]);
         let (nx, ny) = (mk_not(chk, x), mk_not(chk, y));
         let expr = chk.st.mk_apps(f, &[alpha, c, inst, nx, ny]);
@@ -1775,7 +1688,7 @@ fn int_lit_one<C: SimpHost>(chk: &mut Checker<'_, C>) -> ExprId {
 
 /// `Grind.simpEq`
 fn grind_simp_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some((f, a)) = crate::simp_arith::match_app_head(chk, e, name!("Eq"), 3) else {
+    let Some((f, a)) = match_expr(chk, e, name!("Eq"), 3, true) else {
         return Ok(Step::Continue(None));
     };
     let (alpha, lhs, rhs) = (a[0], a[1], a[2]);
@@ -1856,93 +1769,80 @@ fn grind_simp_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     Ok(Step::Continue(None))
 }
 
-/// `Grind.simpOr`
-fn grind_simp_or<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("Or"), 2) else {
-        return Ok(Step::Continue(None));
-    };
-    let (p, q) = (a[0], a[1]);
-    if is_const(chk, p, name!("True")) {
-        let k = mk_const(chk, name!("true_or"), &[]);
-        let h = chk.st.mk_app(k, q);
-        return Ok(visit(p, h));
-    }
-    if is_const(chk, p, name!("False")) {
-        let k = mk_const(chk, name!("false_or"), &[]);
-        let h = chk.st.mk_app(k, q);
-        return Ok(visit(q, h));
-    }
-    if let Some(b) = crate::simp_arith::match_app_meta(chk, p, name!("Or"), 2) {
-        let (p1, p2) = (b[0], b[1]);
-        let inner = mk_bin(chk, name!("Or"), p2, q);
-        let expr = mk_bin(chk, name!("Or"), p1, inner);
-        let k = mk_const(chk, name!("Lean.Grind.or_assoc"), &[]);
-        let h = chk.st.mk_apps(k, &[p1, p2, q]);
-        return Ok(visit(expr, h));
-    }
-    if let Some(b) = crate::simp_arith::match_app_meta(chk, q, name!("Or"), 2) {
-        let (q1, r) = (b[0], b[1]);
-        let is_forall =
-            |chk: &Checker<'_, C>, x: ExprId| matches!(chk.st.expr_view(x), ExprView::Pi(..));
-        if is_forall(chk, p) {
-            return Ok(Step::Continue(None));
-        }
-        if is_forall(chk, q1) {
-            let inner = mk_bin(chk, name!("Or"), p, r);
-            let expr = mk_bin(chk, name!("Or"), q1, inner);
-            let k = mk_const(chk, name!("Lean.Grind.or_swap12"), &[]);
-            let h = chk.st.mk_apps(k, &[p, q1, r]);
-            return Ok(visit(expr, h));
-        }
-        if is_forall(chk, r) {
-            let inner = mk_bin(chk, name!("Or"), q1, p);
-            let expr = mk_bin(chk, name!("Or"), r, inner);
-            let k = mk_const(chk, name!("Lean.Grind.or_swap13"), &[]);
-            let h = chk.st.mk_apps(k, &[p, q1, r]);
-            return Ok(visit(expr, h));
-        }
-        return Ok(Step::Continue(None));
-    }
-    if is_const(chk, q, name!("True")) {
-        let k = mk_const(chk, name!("or_true"), &[]);
-        let h = chk.st.mk_app(k, p);
-        return Ok(visit(q, h));
-    }
-    if is_const(chk, q, name!("False")) {
-        let k = mk_const(chk, name!("or_false"), &[]);
-        let h = chk.st.mk_app(k, p);
-        return Ok(visit(p, h));
-    }
-    Ok(Step::Continue(None))
+/// The constant `c` without levels, applied to `args`.
+fn applied<F: MetaForm>(f: &mut F, c: NameLit, args: &[F::Expr]) -> F::Expr {
+    let (c, us) = (f.known(c), f.mk_levels(&[]));
+    let c = f.mk(View::Const(c, us));
+    f.mk_apps(c, args)
 }
 
-/// `Grind.simpDIte`: a `dite` whose branches ignore their hypothesis is an `ite`.
-fn grind_simp_dite<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some((f, a)) = crate::simp_arith::match_app_head(chk, e, name!("dite"), 5) else {
-        return Ok(Step::Continue(None));
+/// `match_expr e with | c a b => …` in `MetaM`: the two arguments.
+fn two<F: MetaForm>(f: &mut F, e: F::Expr, c: NameLit) -> Option<(F::Expr, F::Expr)> {
+    let (_, a) = match_expr(f, e, c, 2, true)?;
+    Some((a[0], a[1]))
+}
+
+/// `Grind.simpOr`: what `e` is rewritten to, and the proof.
+pub fn grind_simp_or<F: MetaForm>(f: &mut F, e: F::Expr) -> Option<(F::Expr, F::Expr)> {
+    let is = |f: &mut F, e, c| match_expr(f, e, c, 0, true).is_some();
+    let or = |f: &mut F, a, b, c| {
+        let rest = applied(f, name!("Or"), &[b, c]);
+        applied(f, name!("Or"), &[a, rest])
     };
-    let (alpha, c, inst, x, y) = (a[0], a[1], a[2], a[3], a[4]);
-    let ExprView::Lam(_, _, xb, _) = chk.st.expr_view(x) else {
-        return Ok(Step::Continue(None));
-    };
-    if chk.st.expr(xb).loose_bvar_range() > 0 {
-        return Ok(Step::Continue(None));
+    let (p, q) = two(f, e, name!("Or"))?;
+    if is(f, p, name!("True")) {
+        return Some((p, applied(f, name!("true_or"), &[q])));
     }
-    let ExprView::Lam(_, _, yb, _) = chk.st.expr_view(y) else {
-        return Ok(Step::Continue(None));
-    };
-    if chk.st.expr(yb).loose_bvar_range() > 0 {
-        return Ok(Step::Continue(None));
+    if is(f, p, name!("False")) {
+        return Some((q, applied(f, name!("false_or"), &[q])));
     }
-    let ExprView::Const(_, ls) = chk.st.expr_view(f) else {
-        return Ok(Step::Continue(None));
+    if let Some((p1, p2)) = two(f, p, name!("Or")) {
+        let h = applied(f, name!("Lean.Grind.or_assoc"), &[p1, p2, q]);
+        return Some((or(f, p1, p2, q), h));
+    }
+    if let Some((q, r)) = two(f, q, name!("Or")) {
+        let is_forall = |f: &F, e| matches!(f.view(e), View::Pi(..));
+        if is_forall(f, p) {
+            return None;
+        }
+        if is_forall(f, q) {
+            let h = applied(f, name!("Lean.Grind.or_swap12"), &[p, q, r]);
+            return Some((or(f, q, p, r), h));
+        }
+        if is_forall(f, r) {
+            let h = applied(f, name!("Lean.Grind.or_swap13"), &[p, q, r]);
+            return Some((or(f, r, q, p), h));
+        }
+        return None;
+    }
+    if is(f, q, name!("True")) {
+        return Some((q, applied(f, name!("or_true"), &[p])));
+    }
+    if is(f, q, name!("False")) {
+        return Some((p, applied(f, name!("or_false"), &[p])));
+    }
+    None
+}
+
+/// `Grind.simpDIte`: a `dite` whose branches ignore their hypothesis is an `ite`. That, and the proof.
+pub fn grind_simp_dite<F: MetaForm>(f: &mut F, e: F::Expr) -> Option<(F::Expr, F::Expr)> {
+    let (dite, a) = match_expr(f, e, name!("dite"), 5, true)?;
+    let (ty, c, inst) = (a[0], a[1], a[2]);
+    let without = |f: &F, branch| match f.view(branch) {
+        View::Lam(_, _, body, _) if !f.has_loose_bvars(body) => Some(body),
+        _ => None,
     };
-    let us = chk.st.levels(ls).to_vec();
-    let ite = mk_const(chk, name!("ite"), &us);
-    let expr = chk.st.mk_apps(ite, &[alpha, c, inst, xb, yb]);
-    let k = mk_const(chk, name!("dite_eq_ite"), &us);
-    let h = chk.st.mk_apps(k, &[c, alpha, xb, yb, inst]);
-    Ok(visit(expr, h))
+    let (a, b) = (without(f, a[3])?, without(f, a[4])?);
+    let View::Const(_, us) = f.view(dite) else {
+        return None;
+    };
+    let at_us = |f: &mut F, c: NameLit, args: &[F::Expr]| {
+        let c = f.known(c);
+        let c = f.mk(View::Const(c, us));
+        f.mk_apps(c, args)
+    };
+    let ite = at_us(f, name!("ite"), &[ty, c, inst, a, b]);
+    Some((ite, at_us(f, name!("dite_eq_ite"), &[c, ty, a, b, inst])))
 }
 
 /// `Grind.reduceCtorEqCheap`: two different constructors (`isConstructorApp?`, no `whnf`) are
@@ -1967,13 +1867,10 @@ fn grind_reduce_ctor_eq_cheap<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) 
 // BuiltinSimprocs/Int.lean (`Int.fromExpr?` is `getIntValue?`; `toExpr` of an `Int` is
 // `OfNat.ofNat` of its absolute value, under `Neg.neg` when negative).
 
-/// `let_expr OfNat.ofNat _ _ _ ← e | return .continue; return .done e`
-fn is_value<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> Step {
-    if crate::simp_arith::match_app_meta(chk, e, name!("OfNat.ofNat"), 3).is_some() {
-        done(e)
-    } else {
-        Step::Continue(None)
-    }
+/// `let_expr OfNat.ofNat _ _ _ ← e | return .continue; return .done e` (`Nat.isValue`, `Int.isPosValue`): whether `e`
+/// is done.
+pub fn is_value<F: MetaForm>(f: &mut F, e: F::Expr) -> bool {
+    match_expr(f, e, name!("OfNat.ofNat"), 3, true).is_some()
 }
 
 /// `Int.reduceNeg`: `-0` is `0`, the negation of a literal is done, another value's negation
@@ -2218,13 +2115,8 @@ fn forall_imp_and_candidate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) ->
     any && dep && is_app_of_arity(chk, body, name!("And"), 2)
 }
 
-/// `Grind.simpForall` (`forallImpAnd?`'s splitting by Lean's simproc, in the context `ctx`).
-fn grind_simp_forall<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    proc: ProcRef,
-    e: ExprId,
-    ctx: super::CallCtx,
-) -> R<Step> {
+/// `Grind.simpForall`
+fn grind_simp_forall<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let ExprView::Pi(var, d, b, info) = chk.st.expr_view(e) else {
         return Ok(Step::Continue(None));
     };
@@ -2332,16 +2224,19 @@ fn grind_simp_forall<C: SimpHost>(
             }
         }
     }
-    // `forallImpAnd?`'s split, by Lean's simproc.
     if forall_imp_and_candidate(chk, e) {
-        return lean_or_decline(chk, proc, e, ctx, "simp: grind's forallImpAnd?");
+        return match C::simp_ported(chk, Ported::ForallImpAnd, e)? {
+            Some(Some((expr, h))) => Ok(visit(expr, h)),
+            Some(None) => Ok(Step::Continue(None)),
+            None => decline("simp: grind's forallImpAnd?'s term could not be handed over"),
+        };
     }
     Ok(Step::Continue(None))
 }
 
 /// `Grind.simpExists`
 fn grind_simp_exists<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some((ex, a)) = crate::simp_arith::match_app_head_pure(chk, e, name!("Exists"), 2) else {
+    let Some((ex, a)) = match_expr(chk, e, name!("Exists"), 2, false) else {
         return Ok(Step::Continue(None));
     };
     let (alpha, fun) = (a[0], a[1]);
@@ -2578,7 +2473,7 @@ fn norm_cast_num<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) ->
     } else {
         name!("NatCast.natCast")
     };
-    let Some((f, a)) = crate::simp_arith::match_app_head_pure(chk, e, head, 3) else {
+    let Some((f, a)) = match_expr(chk, e, head, 3, false) else {
         return Ok(Step::Continue(None));
     };
     let (alpha, x) = (a[0], a[2]);
@@ -2719,7 +2614,7 @@ fn expand_pow01<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 /// `expandDiv`: `a / b` in a `Grind.Field` (not one of `isNotFieldQuick`'s types) is
 /// `a * b⁻¹` (`Grind.Field.div_eq_mul_inv`).
 fn expand_div<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some((f, a)) = crate::simp_arith::match_app_head(chk, e, name!("HDiv.hDiv"), 6) else {
+    let Some((f, a)) = match_expr(chk, e, name!("HDiv.hDiv"), 6, true) else {
         return Ok(Step::Continue(None));
     };
     let (alpha, beta, gamma, x, y) = (a[0], a[1], a[2], a[4], a[5]);
@@ -2894,7 +2789,7 @@ fn fin_reduce_bin<C: SimpHost>(
 /// `Fin.reducePow`: `HPow.hPow` of a `Fin n` numeral and a natural literal, `Fin.npow`'s value
 /// (`Nat.powMod`).
 fn fin_reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("HPow.hPow"), 6) else {
+    let Some(a) = crate::simp_arith::match_app_pure(chk, e, name!("HPow.hPow"), 6) else {
         return Ok(Step::Continue(None));
     };
     let Some((n, v)) = fin_value(chk, a[4])? else {

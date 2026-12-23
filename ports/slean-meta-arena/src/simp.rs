@@ -571,6 +571,14 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
         ctx: CallCtx,
     ) -> R<Option<Step>>;
 
+    /// What `what` rewrites `e` to, with the proof: `Some(None)` where it does nothing, `None` where the term
+    /// cannot be handed over.
+    fn simp_ported(
+        chk: &mut Checker<'_, Self>,
+        what: simproc::Ported,
+        e: ExprId,
+    ) -> R<Option<Option<(ExprId, ExprId)>>>;
+
     /// `ctx.simpTheorems.isErased (.decl n)`: whether a theorem set of the call erases `n`.
     fn simp_decl_erased(chk: &mut Checker<'_, Self>, n: NameId) -> bool;
 
@@ -1651,6 +1659,31 @@ pub fn default_dstep<C: SimpHost>(
 ) -> R<DStep> {
     // As [`default_step`]: the call's methods answer what the step recurses into.
     dsimp_dpre_post_default(chk, s, e, is_post)
+}
+
+/// The built-in simproc `own` at `e`, called by its name.
+pub fn simproc_step<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    own: simproc::OwnSimproc,
+) -> R<Step> {
+    let in_dsimp = s.in_dsimp_ctx;
+    simproc::own_simproc(chk, s, own, e, in_dsimp)
+}
+
+/// [`simproc_step`] for a `DSimproc`.
+pub fn dsimproc_step<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    own: simproc::OwnSimproc,
+) -> R<DStep> {
+    Ok(match simproc_step(chk, s, e, own)? {
+        Step::Continue(r) => DStep::Continue(r.map(|r| r.expr)),
+        Step::Visit(r) => DStep::Visit(r.expr),
+        Step::Done(r) => DStep::Done(r.expr),
+    })
 }
 
 /// `dischargeDefault? e` (`dischargeGround e` under `ground`) as a call's entry point (a tactic's

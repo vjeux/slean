@@ -11,6 +11,7 @@ use slean_base::names::NameLit;
 use slean_leanobj::form::{Kept, Objects, Term};
 use slean_meta_arena::form::{Bound, MetaForm, Telescope, Values};
 use slean_meta_arena::{Throw, Transparency};
+use slean_term::form::{Form as _, View};
 
 /// Lean's terms, as a `MetaM` sees them.
 pub struct MetaObjects<'a, 'm, 'c> {
@@ -151,6 +152,17 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
     fn instantiate_mvars(&mut self, e: Term<'a>) -> Term<'a> {
         let r = self.ask(|m| m.instantiate_mvars(e.0.clone()));
         self.terms.term(r)
+    }
+
+    fn instantiate_if_mvar_app(&mut self, e: Term<'a>) -> Term<'a> {
+        match self.view(self.spine(e).0) {
+            View::MVar(_) => self.instantiate_mvars(e),
+            _ => e,
+        }
+    }
+
+    fn cleanup_annotations(&mut self, e: Term<'a>) -> Term<'a> {
+        Term(crate::data::vocab::expr2::cleanup_annotations_ref(e.0))
     }
 
     fn with_transparency<T>(&mut self, t: Transparency, f: impl FnOnce(&mut Self) -> T) -> T {

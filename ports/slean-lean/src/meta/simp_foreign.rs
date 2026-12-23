@@ -641,6 +641,51 @@ pub(super) fn discharge_eqn_thm_hypothesis(
     })
 }
 
+/// `what` on `e`, by [`call_with`] in the call's own context.
+pub(super) fn ported(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    what: slean_meta_arena::simp::simproc::Ported,
+    e: ExprId,
+) -> slean_meta_arena::R<Option<Option<(ExprId, ExprId)>>> {
+    use lean_types::Prod;
+    use slean_meta_arena::simp::simproc::Ported;
+    let run = |sm: &mut crate::simp::runtime::SimpM<'_>, eo: Expr| {
+        use crate::simp::runtime::SimpOps as _;
+        let m = sm.meta_m();
+        let r: Option<Prod<Expr, Expr>> = match what {
+            Ported::NormFieldExpr => {
+                // `@Inv.inv α _ a`
+                let f = crate::meta::expr_match::safe::spine(&eo).1;
+                let r =
+                    crate::grind::arith::field_norm_num::norm_field_expr_q(m, eo, f[0].clone())?;
+                if let Some(p) = r.get() {
+                    crate::meta::check::exports::check_with_kernel(m, p.snd().clone())?;
+                }
+                r.get().cloned()
+            }
+            Ported::ForallImpAnd => {
+                let r = crate::grind::forall_and::forall_imp_and_q(m, eo)?;
+                // `(lhs, rhs, h)`, for `h : e = (lhs ∧ rhs)`
+                r.get().map(|r| {
+                    let e =
+                        crate::data::vocab::expr3::mk_and(r.fst().clone(), r.snd().fst().clone());
+                    Prod::new(e, r.snd().snd().clone())
+                })
+            }
+        };
+        Ok(lean_types::Option::from_option(r).into_obj())
+    };
+    call_with(chk, e, None, run, |chk, mctx, names, o| {
+        match <lean_types::Option<Prod<Expr, Expr>> as Value>::cast_ref(o).get() {
+            None => Some(None),
+            Some(p) => {
+                let e = decode_term(chk, mctx, names, p.fst())?;
+                Some(Some((e, decode_term(chk, mctx, names, p.snd())?)))
+            }
+        }
+    })
+}
+
 /// `trySynthInstance ty` run by Lean on `ty`, by [`call_with`]: `Some(val)` for `.some val`, `None`
 /// for `.none` and `.undef` (simp's `synthesizeInstance` fails on both). Meta's search answers
 /// where the native one declines (a trace option, a `synthInstance.maxHeartbeats` of its own).
