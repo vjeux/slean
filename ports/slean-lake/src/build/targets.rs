@@ -8,9 +8,7 @@
 //! `InputFileConfig` holds its path, then the byte `text`. An `ExternLibConfig` is its `getPath`
 //! function. A `ModuleLinkInfo` holds `[args, objs, libs]`.
 
-use crate::build::common::{
-    adopt_log, dynlib, job_action, lean_install, map_file_job, map_job_kind, strings,
-};
+use crate::build::common::{dynlib, job_action, lean_install, map_file_job, map_job_kind, strings};
 use crate::build::job_m::{JobM, Store};
 use crate::build::register::with_register_job_rs;
 use crate::util::elog::Failed;
@@ -66,12 +64,7 @@ fn fetch_info(
     log: Obj,
 ) -> Result<(Obj, Obj), Obj> {
     let r = crate::build::fetch::build_info_fetch(info, fetch.clone(), pkg, stack, store, ctx, log);
-    let c = r.ctor().expect("an EResult");
-    if c.tag() == 0 {
-        Ok((c.field(0).clone(), c.field(1).clone()))
-    } else {
-        Err(r)
-    }
+    crate::util::elog::parts(r)
 }
 
 /// `InputFile.recFetch t`: the input file job (`inputFile`), registered under the target's name.
@@ -206,7 +199,7 @@ fn shared_of_static_in(
             LOption::none(),
             m.log.take(),
         );
-        adopt_log(m, r)
+        m.log.adopt(r)
     });
     crate::build::common::build_file_prime_in(m, dynlib_path.clone(), build, false)?;
     Ok(dynlib_path.into_obj())

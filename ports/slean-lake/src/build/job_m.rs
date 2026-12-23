@@ -196,19 +196,6 @@ impl<'a> JobM<'a> {
 }
 
 impl JobM<'_> {
-    /// An `EResult` of a log monad adopted into the job's log.
-    fn adopt_r(&mut self, r: Obj) -> Result<Obj, Failed> {
-        let c = r.ctor().expect("an EResult");
-        self.log = Log::of(c.field(1).clone());
-        if c.tag() == 0 {
-            Ok(c.field(0).clone())
-        } else {
-            Err(Failed(
-                lean_obj::Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize,
-            ))
-        }
-    }
-
     /// `fetch info` lifted into the job (`JobM.runFetchM`): the fetch over the job's log.
     pub(crate) fn fetch_info(&mut self, info: Obj) -> Result<Obj, Failed> {
         let r = crate::build::fetch::build_info_fetch(
@@ -220,13 +207,13 @@ impl JobM<'_> {
             self.ctx,
             self.log.take(),
         );
-        self.adopt_r(r)
+        self.log.adopt(r)
     }
 
     /// `job.await` lifted into the job: its log replayed, its value or its failure.
     pub(crate) fn await_job(&mut self, job: Obj) -> Result<Obj, Failed> {
         let r = crate::build::job_monad::job_await(job, self.log.take());
-        self.adopt_r(r)
+        self.log.adopt(r)
     }
 }
 

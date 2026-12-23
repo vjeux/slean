@@ -19,7 +19,29 @@ pub(crate) struct Log(Option<LArray<Obj>>);
 /// A failed `LogIO` computation: the log position to throw.
 pub(crate) struct Failed(pub usize);
 
+/// What a function of Lake's that logs came to (an `EResult`): its value and the log, or its failure as it is.
+pub(crate) fn parts(r: Obj) -> Result<(Obj, Obj), Obj> {
+    let c = r.ctor().expect("an EResult");
+    match c.tag() {
+        0 => Ok((c.field(0).clone(), c.field(1).clone())),
+        _ => Err(r),
+    }
+}
+
 impl Log {
+    /// The value of a function of Lake's that was given this log ([`Log::take`]), or where in the log its failure is;
+    /// the log is the one that it gives back.
+    pub(crate) fn adopt(&mut self, r: Obj) -> Result<Obj, Failed> {
+        let c = r.ctor().expect("an EResult");
+        *self = Log::of(c.field(1).clone());
+        match c.tag() {
+            0 => Ok(c.field(0).clone()),
+            _ => Err(Failed(
+                Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize
+            )),
+        }
+    }
+
     pub(crate) fn of(log: Obj) -> Self {
         Log(Some(LArray::from_obj(log)))
     }

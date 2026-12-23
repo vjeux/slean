@@ -19,6 +19,7 @@ use crate::build::module_imports::{ModKey, archived_lib_job, ir_name, steps_c_fi
 use crate::build::native_precompile;
 use crate::build::trace::{build_trace_mix, build_trace_nil, of_hash, without_inputs};
 use crate::config::{lean_lib, module as md, package};
+use crate::util::elog::parts;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
@@ -42,14 +43,6 @@ type Fetched<T> = Result<(T, Obj), Obj>;
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
-}
-
-fn parts(r: Obj) -> Fetched<Obj> {
-    let c = r.ctor().expect("an EResult");
-    match c.tag() {
-        0 => Ok((c.field(0).clone(), c.field(1).clone())),
-        _ => Err(r),
-    }
 }
 
 impl Cx<'_> {

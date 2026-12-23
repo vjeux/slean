@@ -1390,16 +1390,8 @@ pub(crate) fn build_unless_in(
     old: &lean_types::init::system::io::SystemTime,
     made: bool,
 ) -> Result<bool, Failed> {
-    let (saved, by) = {
-        let (r, by) = read_trace(trace_file.clone(), m.log.take(), made);
-        let c = r.ctor().expect("an EResult");
-        m.log = Log::of(c.field(1).clone());
-        if c.tag() != 0 {
-            let pos = Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize;
-            return Err(Failed(pos));
-        }
-        (c.field(0).clone(), by)
-    };
+    let (r, by) = read_trace(trace_file.clone(), m.log.take(), made);
+    let saved = m.log.adopt(r)?;
     // (what a slean with another number wrote is out of date: spec 017 FR73)
     if by != slean_base::made::By::Another
         && is_up_to_date(replay_if_in(m, ce, gm, info, dep_trace, &saved, old))
@@ -1663,12 +1655,7 @@ fn resolve_file_in(
                     p.clone(),
                     m.log.take(),
                 );
-                let c = r.ctor().expect("an EResult");
-                m.log = Log::of(c.field(1).clone());
-                if c.tag() != 0 {
-                    let pos = Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize;
-                    return Err(Failed(pos));
-                }
+                m.log.adopt(r)?;
                 if let Err(e) = set_read_only(&p, exe) {
                     let e = slean_init::system::init::system::io_error::to_string(e);
                     m.log.push(
@@ -1891,14 +1878,14 @@ pub(crate) fn get_artifacts_using_cache_in(
     let cache = m.lake_cache();
     let scope = crate::config::package::cache_scope(pkg.clone());
     let r = crate::config::cache::read_outputs_q(cache, scope, input_hash, m.log.take());
-    let c = r.ctor().expect("an EResult");
-    m.log = Log::of(c.field(1).clone());
-    if c.tag() != 0 {
-        let e = Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize;
-        ini_failure(m, e);
-        return Ok(None);
-    }
-    let Some(out) = LOption::<Obj>::cast_ref(c.field(0)).get().cloned() else {
+    let read = match m.log.adopt(r) {
+        Ok(read) => read,
+        Err(Failed(e)) => {
+            ini_failure(m, e);
+            return Ok(None);
+        }
+    };
+    let Some(out) = LOption::<Obj>::cast_ref(&read).get().cloned() else {
         return Ok(None);
     };
     match resolve_outputs_in(m, inst, out) {
@@ -2012,19 +1999,6 @@ pub(crate) fn build_file_artifact_in(
     compute_artifact_in(m, file, &LString::new(ext), false)
 }
 
-/// A `LogIO` result (`EResult`) adopted into the port's log.
-pub(crate) fn adopt_log(m: &mut JobM<'_>, r: Obj) -> Result<Obj, Failed> {
-    let c = r.ctor().expect("an EResult");
-    m.log = Log::of(c.field(1).clone());
-    if c.tag() == 0 {
-        Ok(c.field(0).clone())
-    } else {
-        Err(Failed(
-            Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize
-        ))
-    }
-}
-
 /// `savedTrace.replayCachedIfUpToDate inputHash` within a running port.
 pub(crate) fn replay_cached_in(m: &mut JobM<'_>, input_hash: u64, saved: &Obj) -> bool {
     if let Some(c) = saved.ctor().filter(|c| c.tag() == 2) {
@@ -2123,7 +2097,7 @@ fn build_artifact_in(
     let trace_file = path(&format!("{}.trace", path_string(file)));
     let saved = {
         let r = read_trace_file(trace_file.clone(), m.log.take());
-        adopt_log(m, r)?
+        m.log.adopt(r)?
     };
     let old = SystemTime::cast_ref(trace::fields(&dep_trace).2).clone();
     let (ce, gm) = file_instances(exe);
@@ -2215,7 +2189,7 @@ fn build_artifact_in(
         }
         if restore {
             let r = restore_artifact(file.clone(), art, exe, m.log.take());
-            Ok(Some(adopt_log(m, r)?))
+            Ok(Some(m.log.adopt(r)?))
         } else {
             Ok(Some(art))
         }
@@ -2426,7 +2400,7 @@ pub(crate) fn compile_o_in(
         compiler.clone(),
         m.log.take(),
     );
-    adopt_log(m, r)
+    m.log.adopt(r)
 }
 
 /// The Lean installation of the build (`getLeanInstall`: the workspace's `lakeEnv.lean`).
@@ -2750,7 +2724,7 @@ pub fn build_static_lib(
                 thin,
                 m.log.take(),
             );
-            adopt_log(m, r)
+            m.log.adopt(r)
         });
         let art = build_artifact_in(
             m,
@@ -2849,7 +2823,7 @@ fn build_shared_lib_sync_in(
             v.get().clone(),
             m.log.take(),
         );
-        adopt_log(m, r)
+        m.log.adopt(r)
     });
     let pkg_q = m.pkg_q();
     let art = build_artifact_in(
@@ -2942,7 +2916,7 @@ fn build_lean_shared_lib_sync_in(
             v.get().clone(),
             m.log.take(),
         );
-        adopt_log(m, r)
+        m.log.adopt(r)
     });
     let pkg_q = m.pkg_q();
     let art = build_artifact_in(
@@ -3053,7 +3027,7 @@ pub(crate) fn build_lean_exe_sync_in(
             v.get().clone(),
             m.log.take(),
         );
-        adopt_log(m, r)
+        m.log.adopt(r)
     });
     let pkg_q = m.pkg_q();
     let art = build_artifact_in(

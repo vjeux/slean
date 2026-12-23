@@ -415,17 +415,6 @@ impl Logger<'_> {
     }
 }
 
-/// A `LogIO` computation's next step: `r` is its `EResult`; the value, or the failure with the
-/// log so far (to replay), and the log to continue with.
-fn log_step(r: Obj) -> Result<(Obj, Obj), Obj> {
-    let c = ctor(&r);
-    if c.tag() == 0 {
-        Ok((c.field(0).clone(), c.field(1).clone()))
-    } else {
-        Err(r)
-    }
-}
-
 // ----- Dependency resolution
 
 /// `Lake.mkDepLoadConfig ws dep lakeOpts leanOpts reconfigure`.
@@ -507,12 +496,13 @@ pub(crate) fn add_dep_package_log(
     let ws_idx = ws_size(&ws);
     let load_cfg = mk_dep_load_config(&ws, dep, lake_opts, lean_opts, reconfigure);
     let r = (|| {
-        let (load_cfg, log) = log_step(resolve_config_file(
+        let (load_cfg, log) = crate::util::elog::parts(resolve_config_file(
             LString::new(&mat_pretty_name(dep)),
             load_cfg,
             log,
         ))?;
-        let (file_cfg, log) = log_step(load_config_file(load_cfg.clone(), erased(), log))?;
+        let (file_cfg, log) =
+            crate::util::elog::parts(load_config_file(load_cfg.clone(), erased(), log))?;
         let facet_decls = field(&file_cfg, 2).clone();
         let pkg = mk_package(&load_cfg, file_cfg, Nat::from_u64(ws_idx as u64).into_obj());
         let ws = ws_add_package(pkg, ws, erased(), erased());

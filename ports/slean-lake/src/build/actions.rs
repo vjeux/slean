@@ -619,15 +619,7 @@ pub(crate) fn libtool_static(lib: FilePath, o_files: &LArray<FilePath>, log: Obj
             vec![],
         );
         let r = crate::util::proc::proc(args, false, &lean_types::Option::none(), log.take());
-        let c = r.ctor().expect("an EResult");
-        *log = Log::of(c.field(1).clone());
-        if c.tag() == 0 {
-            Ok(c.field(0).clone())
-        } else {
-            Err(Failed(
-                lean_obj::Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize,
-            ))
-        }
+        log.adopt(r)
     })
 }
 
