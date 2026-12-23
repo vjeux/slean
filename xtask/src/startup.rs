@@ -12,7 +12,8 @@ pub const USAGE: &str = "  startup [--slean BIN] [--write | --write-import]
       records the count there. Then `import Lean` against perf/import-gate.txt,
       failing over +10%; --write-import records that count alone. The baselines are a release
       build's (`cargo xtask slean --lto`): another build's counts are reported, not judged, and not
-      written. BIN defaults to target/slean-toolchain/bin/lean.
+      written. Then how often `import Lean` names a file to the system (`strace`), at most 1,500
+      times. BIN defaults to target/slean-toolchain/bin/lean.
 ";
 
 /// The allowed growth over main's count, in percent.
@@ -117,7 +118,7 @@ pub fn verdict_in(measured: u64, baseline: Option<u64>, name: &str) -> Result<St
 }
 
 /// The check: `slean` on an empty file against the baseline under `root`, then
-/// `import Lean` against its own baseline (spec 004 FR2).
+/// `import Lean` against its own baseline, and how often it names a file (spec 004 FR2).
 pub fn check(slean: &Path, root: &Path) -> Result<String, String> {
     // The baselines are a release build's: another build's counts are only reported.
     let released = release_build(slean);
@@ -139,7 +140,14 @@ pub fn check(slean: &Path, root: &Path) -> Result<String, String> {
         || measure_import(slean),
         |m| import_verdict(m, ibase, iname),
     )?;
-    Ok(format!("{empty}\n{import}"))
+    let files = match count_file_calls(slean) {
+        // (the full check's machine has `strace`, which `lake-plan-check --strace` needs too)
+        Err(e) if !released => {
+            format!("{e}: how often `import Lean` names a file isn't counted here")
+        }
+        calls => file_calls_verdict(calls?)?,
+    };
+    Ok(format!("{empty}\n{import}\n{files}"))
 }
 
 /// spec 004 FR2: a count over its allowance is measured once more, and only a second count over
@@ -228,6 +236,52 @@ pub fn import_verdict(measured: u64, baseline: Option<u64>, name: &str) -> Resul
         ))
     } else {
         Ok(line)
+    }
+}
+
+/// spec 004 FR2: the most calls that may name a file while `lean` imports `Lean`. The 2,420 modules are in one pack, and
+/// one listing of its directory says that none has a file of its own (spec 044 FR22). (Dec 23: each was opened
+/// six times, 15,168 calls in place of 673, a tenth of the import's time, which no count of user-space
+/// instructions shows.)
+pub const MAX_FILE_CALLS: usize = 1_500;
+
+/// How many system calls that name a file `lean` makes on a file holding `import Lean`.
+fn count_file_calls(slean: &Path) -> Result<usize, String> {
+    let slean = &runnable(slean)?;
+    let dir = std::env::temp_dir().join(format!("slean-file-calls-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("import.lean"), "import Lean\n").map_err(|e| e.to_string())?;
+    let (calls, args) = (
+        dir.join("calls.txt"),
+        ["-f", "-qq", "-e", "trace=%file", "-o"],
+    );
+    let o = std::process::Command::new("strace")
+        .args(args)
+        .args([&calls, slean, Path::new("import.lean")])
+        .current_dir(&dir)
+        .output()
+        .map_err(|e| format!("strace (the startup check needs it): {e}"))?;
+    if !o.status.success() {
+        let said = String::from_utf8_lossy(&o.stderr);
+        return Err(format!(
+            "startup: `strace {} import.lean` failed: {said}",
+            slean.display()
+        ));
+    }
+    let calls = std::fs::read_to_string(&calls).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_dir_all(&dir);
+    // (one that another thread's interrupts is on two lines, of which the second has the result)
+    Ok(calls.lines().filter(|l| l.contains(" = ")).count())
+}
+
+/// The verdict on [`count_file_calls`].
+pub fn file_calls_verdict(calls: usize) -> Result<String, String> {
+    let line = format!("startup: `import Lean` names a file to the system {calls} times");
+    match calls <= MAX_FILE_CALLS {
+        true => Ok(line),
+        false => Err(format!(
+            "{line}, more than {MAX_FILE_CALLS}: something looks for each module's own files. `strace -f -k -e trace=%file` shows who"
+        )),
     }
 }
 
@@ -358,6 +412,13 @@ mod tests {
         assert!(verdict(11_330_000_000, Some(889_000_000)).is_err());
         assert!(verdict(940_000_000, Some(889_000_000)).is_err());
         assert!(verdict(11_330_000_000, None).is_ok());
+    }
+
+    /// spec 004 FR2: an import that asks for each module's own files fails the check.
+    #[test]
+    fn an_import_that_looks_for_each_module_fails_the_check() {
+        assert!(file_calls_verdict(673).is_ok());
+        assert!(file_calls_verdict(15_168).is_err());
     }
 
     /// spec 004 FR2: an `import Lean` more than 10% over main's count fails (the

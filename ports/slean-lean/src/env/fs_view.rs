@@ -289,8 +289,7 @@ pub fn is_dir(path: &Path) -> bool {
     dir(&path, e).there
 }
 
-/// Whether the file system has `path` (following symbolic links): from its directory's names within
-/// an import.
+/// Whether the file system has `path` (following symbolic links): from its directory's names within an import.
 pub fn exists(path: &Path) -> bool {
     let path = resolve_path(path);
     let Some(e) = epoch() else {
@@ -412,11 +411,12 @@ impl slean_pack::held::View for Import {
     }
 }
 
-/// What the file at `path` is (`slean_pack::held::is`), as that import sees it.
+/// What the file at `path` is (`slean_pack::held::is`), as that import sees it: a module of a package's pack has none.
 pub fn is(path: &Path) -> Is {
-    match pack(path) {
-        Ok(pack) => Is::of(pack.bytes()),
+    match exists(path).then(|| pack(path)) {
+        None => Is::None,
+        Some(Ok(pack)) => Is::of(pack.bytes()),
         // (no pack, another slean's or a damaged one: its header says which)
-        Err(_) => slean_pack::held::is(&resolve_path(path)),
+        Some(Err(_)) => slean_pack::held::is(&resolve_path(path)),
     }
 }

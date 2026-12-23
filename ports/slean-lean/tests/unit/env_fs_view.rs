@@ -335,6 +335,25 @@ fn a_replaced_pack_is_read_again() {
     });
 }
 
+/// spec 044 FR22: that a module has no pack of its own is its directory's to say, once an import, and nothing is opened
+/// for it.
+#[test]
+fn a_module_without_a_pack_of_its_own_is_known_by_its_directory() {
+    use slean_pack::held::Is;
+    in_session(|| {
+        let d = scratch("no-pack");
+        let p = d.join("M.slean");
+        let_it_settle();
+        begin_import_in(Vec::new());
+        assert_eq!(is(&p), Is::None);
+        put(&p, &a_module("M", 1));
+        assert_eq!(is(&p), Is::None, "the import keeps what it saw");
+        begin_import_in(Vec::new());
+        assert_eq!(is(&p), Is::Pack);
+        let _ = std::fs::remove_dir_all(&d);
+    });
+}
+
 /// spec 044 FR22, spec 017 DEC-10: `lake_traces::fill_pack` writes Lake's records into a module's `.slean` in place,
 /// without changing its directory's identity. A mapping made before is too short for what the header says then: the
 /// next import opens the file again rather than failing with `Truncated`.
