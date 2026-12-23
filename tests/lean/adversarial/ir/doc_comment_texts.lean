@@ -42,3 +42,9 @@ run_meta do
         | .ok _ => pure s!"{((getMainModuleDoc (← st.get).env).toArray.back?.map (·.doc)).getD "none" |>.quote}"
         | .error ex => pure s!"throws {(← ex.toMessageData.toString).takeWhile (· != '\n')}"
       IO.println s!"{repr text}, {form}: {shown}"
+
+/-- What a compiled program reads. -/
+def main : IO Unit := do
+  for text in texts do
+    for (form, body) in forms text do
+      IO.println s!"{repr text}, {form}: {repr (comment body).getDocString}"

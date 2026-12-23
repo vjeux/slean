@@ -54,8 +54,11 @@ example (x : BitVec 8) : x ||| 0 = x := by
 example (x y : BitVec 8) : x + y = y + x := by
   bv_decide (config := { trimProofs := false, binaryProofs := false })
 
--- uf, cegarRounds
-example (f : BitVec 4 → BitVec 4) (x y : BitVec 4) (h : x = y) : f x = f y := by
+-- uf, cegarRounds (of constants: before Lean v4.36.0 the error lists `f x` and `f y` in the order of their hashes)
+opaque f : BitVec 4 → BitVec 4
+opaque x : BitVec 4
+opaque y : BitVec 4
+example (h : x = y) : f x = f y := by
   bv_decide (config := { uf := true, cegarRounds := 3 })
 
 -- wrong types

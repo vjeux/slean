@@ -23,14 +23,18 @@ def blur (r : String) : String := Id.run do
       last := false
   return out
 
+/- What `x` answers. (Not in `ask`: the compiler's code for its loop goes by the numbers of generated names then, which slean's
+need not be, DIFFERENCES.md.) -/
+@[noinline] def answer (when_ what : String) (x : MetaM MessageData) : MetaM Unit := do
+  let r ← try (← addMessageContextFull (← x)).toString catch ex => do pure s!"throws {← ex.toMessageData.toString}"
+  IO.println s!"{when_} {what}: {blur r}"
+
 /- The same questions while the variables are in scope, and after. -/
 def ask (when_ : String) (xs : Array Expr) : MetaM Unit := do
   let #[σs, n, p, s, h, v] := xs | return
   let add a b := mkApp6 (mkConst ``HAdd.hAdd [0, 0, 0]) (mkConst ``Nat) (mkConst ``Nat) (mkConst ``Nat) (mkApp2 (mkConst ``instHAdd [0]) (mkConst ``Nat) (mkConst ``instAddNat)) a b
   let eq a b := mkApp3 (mkConst ``Eq [1]) (mkConst ``Nat) a b
-  let show_ (what : String) (x : MetaM MessageData) : MetaM Unit := do
-    let r ← try (← addMessageContextFull (← x)).toString catch ex => do pure s!"throws {← ex.toMessageData.toString}"
-    IO.println s!"{when_} {what}: {blur r}"
+  let show_ := answer when_
   for (what, e) in [("n", n), ("p", p), ("v", v), ("h", h), ("Fam", mkApp2 (mkConst ``Fam) σs (mkSort 0)), ("two n", mkApp (mkConst ``two) n), ("two v", mkApp (mkConst ``two) v),
       ("n + n", add n n), ("v + n", add v n), ("s.1", .proj ``S 0 s), ("n = v", eq n v), ("fun x => n", .lam `x (mkConst ``Nat) n .default), ("fun x : p => x", .lam `x p (.bvar 0) .default), ("∀ x : p, p", .forallE `x p p .default)] do
     show_ s!"inferType {what}" (do return m!"{← inferType e}")
