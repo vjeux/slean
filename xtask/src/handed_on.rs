@@ -16,6 +16,9 @@
 //! - **a value read after it was taken.** `take` leaves `box(0)` behind, which is no `Expr` and no `Array`.
 //!   So nothing of a slice of captures or of a vector of arguments is read on a path that took it: not the
 //!   slot again, not in the next turn of a loop, nor the whole slice.
+//!
+//! Not seen: a Rust closure inside that takes a capture and runs twice, and slots taken by another name than
+//! the slice's: `let d = c`, `let [f, x] = c`, `c.iter_mut()`, `c.get_mut(0)`, a function given all of `c`.
 
 use rayon::prelude::*;
 use std::collections::{BTreeSet, HashMap};
@@ -190,18 +193,19 @@ impl Ports {
 
 impl<'a> Visit<'a> for Ports {
     fn visit_expr_closure(&mut self, f: &'a syn::ExprClosure) {
-        for p in &f.inputs {
-            let p = match p {
-                Pat::Type(t) => &*t.pat,
-                p => p,
-            };
-            if let Pat::Ident(p) = p {
-                let mut path = Taking::new(p.ident.to_string());
-                path.visit_expr(&f.body);
-                self.found.append(&mut path.found);
-            }
-        }
+        let body = |s: &mut Taking| s.visit_expr(&f.body);
+        self.found.extend(Taking::of_function(&f.inputs, &body));
         visit::visit_expr_closure(self, f);
+    }
+
+    fn visit_item_fn(&mut self, f: &'a syn::ItemFn) {
+        self.function(&f.sig, &f.block);
+        visit::visit_item_fn(self, f);
+    }
+
+    fn visit_impl_item_fn(&mut self, f: &'a syn::ImplItemFn) {
+        self.function(&f.sig, &f.block);
+        visit::visit_impl_item_fn(self, f);
     }
 
     fn visit_expr_call(&mut self, c: &'a syn::ExprCall) {
@@ -234,6 +238,16 @@ impl<'a> Visit<'a> for Ports {
 }
 
 impl Ports {
+    /// A named function: captures are handed to some (`from_fn_with(caps, 1, step)`).
+    fn function(&mut self, sig: &syn::Signature, block: &syn::Block) {
+        let params = sig.inputs.iter().filter_map(|p| match p {
+            syn::FnArg::Typed(t) => Some(&*t.pat),
+            syn::FnArg::Receiver(_) => None,
+        });
+        let found = Taking::of_function(params, &|s| s.visit_block(block));
+        self.found.extend(found);
+    }
+
     fn call(&mut self, name: Option<String>, last: Option<&Expr>) {
         let (Some(name), Some(Expr::Closure(f))) = (name, last.map(bare)) else {
             return;
@@ -333,12 +347,18 @@ impl<'a> Visit<'a> for Uses {
     }
 }
 
+/// The index of a slot taken by one that is no number and no name (`c[n - 1]`).
+const ANY: &str = "?";
+
 /// What a function took from the slots of `slots` on the way to an expression.
 struct Taking {
     slots: String,
     taken: BTreeSet<String>,
     /// Whether control has left: after a `return`, a `break`, a `panic!`.
     left: bool,
+    /// What was taken where a `break` or a `continue` left the loops, and labelled blocks, around: it is taken
+    /// in the next turn, and after them.
+    out: BTreeSet<String>,
     found: Vec<(usize, String)>,
 }
 
@@ -348,13 +368,16 @@ impl Taking {
             slots,
             taken: BTreeSet::new(),
             left: false,
+            out: BTreeSet::new(),
             found: Vec::new(),
         }
     }
 
+    /// Slot `index`, or any, is read. (A constant's name may be a slot taken by its number, [`ANY`] any.)
     fn read(&mut self, index: Option<&str>, line: usize) {
+        let number = |i: &str| i.parse::<usize>().is_ok();
         let taken = match index {
-            Some(i) => self.taken.contains(i),
+            Some(i) => (self.taken.iter()).any(|t| t == i || t == ANY || number(t) != number(i)),
             None => !self.taken.is_empty(),
         };
         if taken && !self.left {
@@ -385,17 +408,49 @@ impl Taking {
         (self.taken, self.left) = (taken, left);
     }
 
+    /// `inside`, which a `break` or a `continue` may leave: control is after it then, with what they took.
+    fn may_break(&mut self, inside: impl FnOnce(&mut Self)) {
+        let outer = std::mem::take(&mut self.out);
+        inside(self);
+        if std::mem::take(&mut self.left) {
+            self.taken.clear();
+        }
+        let out = std::mem::take(&mut self.out);
+        self.taken.extend(out.iter().cloned());
+        // (it may be an outer loop that it leaves)
+        self.out = outer;
+        self.out.extend(out);
+    }
+
     /// `turn` any number of times.
     fn turns<'a>(&mut self, turn: &dyn Fn(&mut Self)) {
         self.branches([
             Box::new(|_: &mut Self| {}) as Box<dyn FnOnce(&mut Self) + '_>,
             Box::new(|s: &mut Self| {
-                turn(s);
-                s.left = false;
-                turn(s);
-                s.left = false;
+                s.may_break(turn);
+                s.may_break(turn);
             }),
         ]);
+    }
+
+    /// `body`, a function's of the parameters `params`, each perhaps a slice of slots.
+    fn of_function<'a>(
+        params: impl IntoIterator<Item = &'a Pat>,
+        body: &dyn Fn(&mut Self),
+    ) -> Vec<(usize, String)> {
+        let mut found = Vec::new();
+        for p in params {
+            let p = match p {
+                Pat::Type(t) => &*t.pat,
+                p => p,
+            };
+            if let Pat::Ident(p) = p {
+                let mut path = Taking::new(p.ident.to_string());
+                body(&mut path);
+                found.append(&mut path.found);
+            }
+        }
+        found
     }
 }
 
@@ -403,10 +458,29 @@ impl<'a> Visit<'a> for Taking {
     fn visit_expr(&mut self, e: &'a Expr) {
         if let Expr::MethodCall(m) = e
             && m.method == "take"
-            && let Some((index, i)) = index_of(&m.receiver, &self.slots)
+            && let Expr::Index(i) = bare(&m.receiver)
+            && matches!(bare(&i.expr), Expr::Path(p) if p.path.is_ident(&self.slots))
+        {
+            let index = index_of(&m.receiver, &self.slots).map(|(index, _)| index);
+            self.read(index.as_deref(), i.span().start().line);
+            self.taken.insert(index.unwrap_or_else(|| ANY.into()));
+            return;
+        }
+        // `&mut c[i]`: whoever gets it may take what is there
+        if let Expr::Reference(r) = e
+            && r.mutability.is_some()
+            && let Some((index, i)) = index_of(&r.expr, &self.slots)
         {
             self.read(Some(&index), i.span().start().line);
             self.taken.insert(index);
+            return;
+        }
+        // `c[i] = v`: something is there again
+        if let Expr::Assign(a) = e
+            && let Some((index, _)) = index_of(&a.left, &self.slots)
+        {
+            self.visit_expr(&a.right);
+            self.taken.remove(&index);
             return;
         }
         if let Some((index, i)) = index_of(e, &self.slots) {
@@ -440,6 +514,7 @@ impl<'a> Visit<'a> for Taking {
                     Box::new(move |s: &mut Self| s.visit_arm(a)) as Box<dyn FnOnce(&mut Self) + '_>
                 }));
             }
+            Expr::Block(b) if b.label.is_some() => self.may_break(|s| s.visit_block(&b.block)),
             Expr::ForLoop(l) => {
                 self.visit_expr(&l.expr);
                 self.turns(&|s| s.visit_block(&l.body));
@@ -451,12 +526,15 @@ impl<'a> Visit<'a> for Taking {
             Expr::Loop(l) => self.turns(&|s| s.visit_block(&l.body)),
             Expr::Return(_) | Expr::Break(_) | Expr::Continue(_) => {
                 visit::visit_expr(self, e);
+                if !matches!(e, Expr::Return(_)) && !self.left {
+                    self.out.extend(self.taken.iter().cloned());
+                }
                 self.left = true;
             }
             Expr::Closure(f) => {
                 let same = |p: &Pat| matches!(p, Pat::Ident(p) if p.ident == self.slots);
                 if !f.inputs.iter().any(same) {
-                    // (one that leaves leaves itself only)
+                    // (one that leaves leaves itself only; and it may run twice, whatever takes it)
                     let left = self.left;
                     self.visit_expr(&f.body);
                     self.left = left;
@@ -486,10 +564,11 @@ impl<'a> Visit<'a> for Taking {
                 slots: self.slots.clone(),
                 taken: std::mem::take(&mut self.taken),
                 left: self.left,
+                out: std::mem::take(&mut self.out),
                 found: Vec::new(),
             };
             args.iter().for_each(|e| inner.visit_expr(e));
-            self.taken = inner.taken;
+            (self.taken, self.out) = (inner.taken, inner.out);
             self.found.append(&mut inner.found);
         }
         let name = m.path.segments.last().map(|s| s.ident.to_string());
@@ -609,6 +688,39 @@ let x = vec![Closure::from_obj(f).apply2(a, b)];";
             found("|c, _| g(vec![c[0].take()], |c, _| c[0].take())"),
             NONE
         );
+    }
+
+    /// spec 002 FR34: what was taken where a loop or a labelled block is left is taken after it, and in the
+    /// next turn; a slot taken by a number, a constant's name or a computed index may be the one read by
+    /// another of them; a slot lent (`&mut c[0]`) may have been taken, one stored into holds something again;
+    /// and a function with a name is looked through as a closure is.
+    #[test]
+    fn a_slot_is_taken_on_the_ways_out_of_a_loop_too() {
+        let found = |f: &str| lines(&format!("g({f});"));
+        for f in [
+            "|c, a| { let mut r = a; loop { if p(&r) { r = c[0].take(); break; } } h(r, c[0].clone()) }",
+            "|c, a| { while let Some(x) = a.next() { if p(x) { h(c[0].take()); break; } } c[0].clone() }",
+            "|c, a| { for x in a { if p(x) { h(c[0].take()); continue; } g(&c[0]); } }",
+            "|c, a| { 'k: { if a { h(c[0].take()); break 'k; } } c[0].clone() }",
+            "|c, a| { 'k: for x in a { for y in x { if y { h(c[0].take()); continue 'k; } } g(&c[0]); } }",
+            "|c, a| pair(c[0].take(), c[F].clone())",
+            "|c, a| pair(c[F].take(), c[0].clone())",
+            "|c, a| pair(c[n - 1].take(), c[n - 1].clone())",
+            "|c, a| { let d = &mut c[0]; let x = d.take(); pair(x, c[0].clone()) }",
+            "|c, a| pair(std::mem::replace(&mut c[0], a), c[0].clone())",
+        ] {
+            assert_eq!(found(f), [1], "{f}");
+        }
+        for f in [
+            "|c, a| { loop { if a { break; } } c[0].take() }",
+            "|c, a| { for x in a { if p(x) { return c[0].take(); } } c[0].take() }",
+            "|c, a| { let x = c[0].take(); c[0] = h(x); c[0].clone() }",
+            "|c, a| pair(c[F].take(), c[G].take())",
+        ] {
+            assert_eq!(found(f), NONE, "{f}");
+        }
+        let step = "fn step(c: &mut [Obj], _: Vec<Obj>) -> Obj { pair(c[0].take(), c[0].clone()) }";
+        assert_eq!(kept(step).unwrap().len(), 1);
     }
 
     /// spec 002 FR34: the ports keep nothing they are done with, and read nothing they handed on.
