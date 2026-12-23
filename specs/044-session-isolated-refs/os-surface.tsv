@@ -121,7 +121,6 @@ engines/slean-rt-core/src/os.rs	lookup_process_symbol	libc::dlsym	process	the pr
 engines/slean-rt-core/src/os.rs	pipe_cloexec	libc::close	process	the event loop's descriptors (its wake-up and signal pipes, its sockets), the process's
 engines/slean-rt-core/src/os.rs	pipe_cloexec	libc::pipe	process	the event loop's descriptors (its wake-up and signal pipes, its sockets), the process's
 engines/slean-rt-core/src/os.rs	pipe_cloexec	libc::pipe2	process	the event loop's descriptors (its wake-up and signal pipes, its sockets), the process's
-engines/slean-rt-core/src/os.rs	process_exited	libc::kill	subprocess-only	a child the run spawned: whether it runs, its signals, its exit
 engines/slean-rt-core/src/os.rs	set_cloexec_nonblock	libc::fcntl	process	the event loop's descriptors (its wake-up and signal pipes, its sockets), the process's
 engines/slean-rt-core/src/process.rs	-	extern "C" fn clearenv	subprocess-only	the child's environment, set between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	-	extern "C" static environ	subprocess-only	the child's environment, set between `fork` and `exec`

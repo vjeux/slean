@@ -51,7 +51,7 @@ pub struct Policy {
 }
 
 impl Policy {
-    /// Data only: every `.olean`, `.ir`, REPL pickle and exact-index region.
+    /// Data only: every `.olean`, `.ir` and REPL pickle region.
     pub const DATA: Policy = Policy { allow_code: false };
     /// A region this user's slean sealed ([`snapshot_sealed`]), vouched for by its seal.
     pub const SEALED: Policy = Policy { allow_code: true };

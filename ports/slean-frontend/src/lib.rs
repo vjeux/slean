@@ -25,11 +25,7 @@ pub const LINKED: bool = cfg!(slean_linked);
 #[cfg(slean_linked)]
 pub fn lean_main_with(args: &[OsString]) -> Option<i32> {
     set_up_shell();
-    let code = slean_rt::startup::lean_main_args(args);
-    // spec 027 FR7: the library-search indexes the run saves in the background are written before
-    // the process exits (the caller exits without finalizing the task manager).
-    slean_lean::meta::exact_index::finish_saves();
-    Some(code)
+    Some(slean_rt::startup::lean_main_args(args))
 }
 
 /// [`lean_main_with`] in a build that does not link Lean's frontend: `None`.

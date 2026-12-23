@@ -32,8 +32,10 @@ pub const USAGE: &str = "  stale-code-check [--slean BIN]
       a module's `.olean` file through a mapping, which leaves the file's size and times as they were
       (spec 017 FR27), or two whose imports of each other are turned round (spec 011 FR32): each prints
       what stock Lean does, and a damaged version, whatever it does, proves no `False`. And `exact?` in a
-      process that imports a module built again while another process, which then saved its index, had the
-      old one (spec 027 FR6). BIN is a slean toolchain's lean (default target/slean-toolchain/bin/lean).
+      process that imported a module before it was built again, and in the next process. Last, every file that
+      a build, `lean`, a `repl` that saves its state and an editor leave, all of them asked `exact?`: none that slean
+      writes for itself holds addresses (spec 017 FR76). BIN is a slean toolchain's lean (default
+      target/slean-toolchain/bin/lean).
 ";
 
 /// The loop's iterations: past the just-in-time compiler's thresholds.
@@ -64,6 +66,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             "another module's function of the same name",
             same_name as Case,
         ),
+        ("files with addresses", no_addresses as Case),
     ];
     let kinds = [(false, true), (true, true), (false, false), (true, false)];
     for (k, (modules, packs)) in kinds.into_iter().enumerate() {
@@ -379,7 +382,17 @@ impl Repl {
     fn ask(&mut self, w: &Workspace, file: &str) -> Result<String, String> {
         let p = w.dir.join("slean").join(file);
         let cmd = std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
-        write!(self.input, "{}\n\n", json!({ "cmd": cmd }))
+        let v = self.answer(&json!({ "cmd": cmd }))?;
+        let messages = v["messages"].as_array().into_iter().flatten();
+        Ok(messages
+            .filter_map(|m| m["data"].as_str())
+            .map(|m| format!("{m}\n"))
+            .collect())
+    }
+
+    /// Its answer to `request`.
+    fn answer(&mut self, request: &serde_json::Value) -> Result<serde_json::Value, String> {
+        write!(self.input, "{request}\n\n")
             .and_then(|()| self.input.flush())
             .map_err(|e| format!("repl: {e}"))?;
         // An answer ends with an empty line.
@@ -388,20 +401,14 @@ impl Repl {
             let mut line = String::new();
             let n = self.output.read_line(&mut line);
             if n.map_err(|e| e.to_string())? == 0 {
-                return Err(format!("{file}: the repl ended: {answer}"));
+                return Err(format!("{request}: the repl ended: {answer}"));
             }
             if line.trim().is_empty() && !answer.is_empty() {
                 break;
             }
             answer.push_str(line.trim_end());
         }
-        let v: serde_json::Value =
-            serde_json::from_str(&answer).map_err(|e| format!("{e}: {answer}"))?;
-        let messages = v["messages"].as_array().into_iter().flatten();
-        Ok(messages
-            .filter_map(|m| m["data"].as_str())
-            .map(|m| format!("{m}\n"))
-            .collect())
+        serde_json::from_str(&answer).map_err(|e| format!("{e}: {answer}"))
     }
 }
 
@@ -759,41 +766,152 @@ unsafe def main (args : List String) : IO Unit := do
     IO.println s!"P{v} 7: {found}"
 "#;
 
-/// spec 027 FR6, FR9: a process imports a module, another version replaces its file, and only then the process
-/// runs its first `exact?`, whose index it saves for others: that of the import it read, not of the file there
-/// is now. The next process has the new version's lemma, as stock Lean's. With the index of the whole import,
-/// and with each module's slice alone. (Lean's own modules are stock's `.olean` files: an index is not saved
-/// of an import from packs.) Red first: `exact?` found nothing in the next process.
+/// A process imports a module, another version replaces its file, and only then the process runs its first
+/// `exact?`: over the version it imported. The next process has the new version's lemma. Both as stock Lean's.
 fn exact_after_a_rebuild(w: &Workspace) -> Result<(), String> {
     let lib = w.stock.join("lib/lean").display().to_string();
-    for (what, min_build) in [("the whole index", "0"), ("slices", "999999999")] {
-        for process in ["first", "next"] {
-            let mut said = Vec::new();
-            for (root, slean) in [("stock", false), ("slean", true)] {
-                let dir = w.dir.join(root).join(format!("exact{min_build}"));
-                std::fs::create_dir_all(&dir).map_err(|e| at(&dir, e))?;
-                std::fs::write(dir.join("Exact.lean"), EXACT).map_err(|e| at(&dir, e))?;
-                let index = dir.join("index").display().to_string();
-                let tune = format!("exact-index-min-build-ms={min_build},exact-index-dir={index}");
-                let o = w
-                    .command(slean, "lean")
-                    .current_dir(&dir)
-                    .env("SLEAN_TUNE", tune)
-                    .args(["--run", "Exact.lean", ".", &lib, process])
-                    .output()
-                    .map_err(|e| format!("lean: {e}"))?;
-                let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
-                said.push((o.status.code(), text(&o.stdout) + &text(&o.stderr)));
-            }
-            if said[0].0 != Some(0) || said[0] != said[1] {
-                return Err(format!(
-                    "{what}, the {process} process: {:?}\nstock Lean: {:?}",
-                    said[1], said[0]
-                ));
-            }
+    for process in ["first", "next"] {
+        let mut said = Vec::new();
+        for (root, slean) in [("stock", false), ("slean", true)] {
+            let dir = w.dir.join(root).join("exact");
+            std::fs::create_dir_all(&dir).map_err(|e| at(&dir, e))?;
+            std::fs::write(dir.join("Exact.lean"), EXACT).map_err(|e| at(&dir, e))?;
+            let o = w
+                .command(slean, "lean")
+                .current_dir(&dir)
+                .args(["--run", "Exact.lean", ".", &lib, process])
+                .output()
+                .map_err(|e| format!("lean: {e}"))?;
+            let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+            said.push((o.status.code(), text(&o.stdout) + &text(&o.stderr)));
+        }
+        if said[0].0 != Some(0) || said[0] != said[1] {
+            return Err(format!(
+                "the {process} process: {:?}\nstock Lean: {:?}",
+                said[1], said[0]
+            ));
         }
     }
     Ok(())
+}
+
+/// spec 017 FR76: no file that slean writes for itself holds addresses. The modules are built, a file that asks
+/// `exact?` is run by `lean` and by one `repl`, which saves its environment and the state of a proof, and it's
+/// edited in one `lean --server`. Then every file there is, of the workspace, of the caches and of the temporary
+/// ones, is looked at. Lean's objects with their pointers may only be in a module's own files, where `.olean` files
+/// were asked for, as in stock Lean's. Red first: library search's trees, which the server saved in the cache (of
+/// an import from `.olean` files, as Mathlib's), and the `.slean-regions` that `lake build` made of the `.olean` files.
+fn no_addresses(w: &Workspace) -> Result<(), String> {
+    const FILE: &str = "Exact.lean";
+    let search =
+        |n: u64| format!("import Stale.X\ntheorem t{n} (a b : Nat) : a + b = b + a := by exact?\n");
+    let root = w.dir.join("slean");
+    let tmp = w.dir.join("tmp");
+    std::fs::create_dir_all(&tmp).map_err(|e| at(&tmp, e))?;
+    std::fs::write(root.join(FILE), search(1)).map_err(|e| at(&root, e))?;
+    let mut env = w.env(&w.toolchain);
+    env.push(("TMPDIR".into(), tmp.display().to_string()));
+    if !w.packs {
+        let lib = w.stock.join("lib/lean");
+        env.push((
+            "LEAN_PATH".into(),
+            format!(".lake/build/lib/lean:{}", lib.display()),
+        ));
+    }
+    w.build(1)?;
+    let found = "exact Nat.add_comm a b";
+    let o = w.command(true, "lean").envs(env.clone()).arg(FILE).output();
+    let o = o.map_err(|e| format!("lean: {e}"))?;
+    let said = String::from_utf8_lossy(&o.stdout);
+    if !said.contains(found) {
+        return Err(format!("lean {FILE}: {said}"));
+    }
+
+    let vars: Vec<(&str, &str)> = env.iter().map(|(k, v)| (&**k, &**v)).collect();
+    let mut repl = Repl::start_with(w, &vars)?;
+    let said = repl.ask(w, FILE)?;
+    if !said.contains(found) {
+        return Err(format!("{FILE} in the repl: {said}"));
+    }
+    let open = json!({ "cmd": "theorem s (a : Nat) : a = a := by sorry", "env": 0 });
+    let proof = repl.answer(&open)?["sorries"][0]["proofState"].clone();
+    for (kept, what) in [("env", json!(0)), ("proofState", proof)] {
+        let mut save = json!({ "pickleTo": tmp.join(kept).display().to_string() });
+        save[kept] = what;
+        let said = repl.answer(&save)?;
+        if !tmp.join(kept).is_file() {
+            return Err(format!("the repl saves its {kept}: {said}"));
+        }
+    }
+    drop(repl);
+
+    let bin = w.toolchain.join("bin");
+    let mut lsp = Lsp::start(&bin.join("lean"), &[], &root, &env, None)?;
+    let timeout = Duration::from_secs(120);
+    let r = (|| {
+        lsp.initialize(&root, timeout)?;
+        let uri = format!("file://{}", root.join(FILE).display());
+        for version in 1..=2u64 {
+            let since = Instant::now();
+            let text = search(version);
+            let (method, params) = if version == 1 {
+                let file = json!({ "uri": uri, "languageId": "lean4", "version": 1, "text": text });
+                ("textDocument/didOpen", json!({ "textDocument": file }))
+            } else {
+                let file = json!({ "uri": uri, "version": version });
+                let edit = json!({ "textDocument": file, "contentChanges": [{ "text": text }] });
+                ("textDocument/didChange", edit)
+            };
+            lsp.notify(method, params)?;
+            let (_, diagnostics) = lsp.processed(&uri, version, since, timeout)?;
+            if !diagnostics.to_string().contains(found) {
+                return Err(format!("{FILE} in the editor: {diagnostics}"));
+            }
+        }
+        // (for what a server saves beside its answers)
+        std::thread::sleep(Duration::from_secs(3));
+        Ok(())
+    })();
+    lsp.stop();
+    r?;
+
+    let mut wrong = Vec::new();
+    let mut todo = vec![root.clone(), w.dir.join("cache"), tmp];
+    let mut looked_at = 0;
+    while let Some(dir) = todo.pop() {
+        for e in std::fs::read_dir(&dir).map_err(|e| at(&dir, e))? {
+            let path = e.map_err(|e| at(&dir, e))?.path();
+            if path.is_dir() {
+                todo.push(path);
+                continue;
+            }
+            looked_at += 1;
+            let stock_has = || {
+                let rel = path.strip_prefix(&root).ok()?;
+                holds_objects(&w.dir.join("stock").join(rel)).ok()
+            };
+            if holds_objects(&path)? && (w.packs || stock_has() != Some(true)) {
+                wrong.push(path.display().to_string());
+            }
+        }
+    }
+    match wrong.is_empty() {
+        true if looked_at > 0 => Ok(()),
+        true => Err("no file was looked at".into()),
+        false => Err(format!(
+            "files with addresses in them:\n{}",
+            wrong.join("\n")
+        )),
+    }
+}
+
+/// Whether the file at `path` holds Lean's objects as they lie in memory, pointers and all: whether what an `.olean`
+/// file begins with begins it, or one of its pages.
+fn holds_objects(path: &Path) -> Result<bool, String> {
+    let bytes = std::fs::read(path).map_err(|e| at(path, e))?;
+    // (the byte after is its version, where a text has a letter)
+    let begins = |p: &[u8]| p.starts_with(b"olean") && p.get(5).is_some_and(|v| *v < 32);
+    Ok(bytes.chunks(4096).any(begins))
 }
 
 /// A function named as one of Lean's, in a module whose importers do not import Lean's: in one

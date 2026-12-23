@@ -15,7 +15,6 @@
 // `lean.h` names (LeanArray, ...) in patterns.
 #![allow(non_upper_case_globals, clippy::missing_safety_doc)]
 
-pub mod archive;
 pub mod externs;
 pub mod import;
 pub mod libs;

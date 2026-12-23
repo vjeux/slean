@@ -356,23 +356,6 @@ fn a_string_size_past_the_region_is_refused() {
     assert!(refused);
 }
 
-/// spec 003 FR18 (perf-sat's fuzzing): a damaged region archive whose records start near
-/// `u64::MAX` does not open, never a panic on the overflow.
-#[test]
-fn an_archive_whose_records_overflow_does_not_open() {
-    let dir = std::env::temp_dir().join(format!("slean-olean-archive-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::copy(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/data/records-past-u64.slean-regions"),
-        dir.join(".slean-regions"),
-    )
-    .unwrap();
-    assert!(slean_olean::archive::Archive::open(&dir).is_none());
-    std::fs::remove_dir_all(&dir).unwrap();
-}
-
 /// spec 017 FR22's region reading (perf-corpus-lake: compfiles' Usa2011P4, `2 ^ 2 ^ n`): a bignum
 /// of 64 KiB or more, whose 16-bit header size Lean's compactor writes modulo 2^16, is read back
 /// whole, its size taken from its limb count.

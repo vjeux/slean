@@ -576,7 +576,7 @@ pub const RESERVED_FDS: libc::c_int = 1024;
 /// child of each runtime fork, whose table is only as large as its open descriptors need). Linux
 /// grows a table that threads share only after an RCU grace period (`expand_fdtable`'s
 /// `synchronize_rcu`), which a loaded machine stretches to seconds: an import opens its 65th
-/// descriptor (the region archives slean-olean keeps open) after the runtime's threads started,
+/// descriptor after the runtime's threads started,
 /// and a five-line file took 4 to 22 s instead of 0.3 s at a load of 400 on 192 CPUs. With one
 /// thread the growth is an allocation. Past the soft limit of open files, it does nothing.
 #[cfg(target_os = "linux")]

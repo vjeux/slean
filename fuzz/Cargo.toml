@@ -36,13 +36,6 @@ doc = false
 bench = false
 
 [[bin]]
-name = "regions_archive"
-path = "fuzz_targets/regions_archive.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
 name = "slean_pack"
 path = "fuzz_targets/slean_pack.rs"
 test = false

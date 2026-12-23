@@ -235,7 +235,6 @@ fn usage() -> String {
         rt::BENCH_USAGE,
         aot_bench::USAGE,
         op_bench::USAGE,
-        rt::REGIONS_USAGE,
     ];
     format!(
         "usage: cargo xtask <task> [args]\n\ntasks:\n{}",
@@ -468,7 +467,6 @@ fn main() {
         Some("rt-bench") => rt::bench(args),
         Some("aot-bench") => aot_bench::run(args),
         Some("op-bench") => op_bench::run(args),
-        Some("regions-archive") => rt::regions_archive(args),
         Some("release") => release::run(args),
         Some("cdn") => cdn::run(args),
         Some("pack-convert") => pack::convert(args),

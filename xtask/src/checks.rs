@@ -214,7 +214,6 @@ pub(crate) const TABLE: Table = &[
     ("push-branch", Tool),
     ("undone", In("internal_names.rs")),
     ("record-report", Tool),
-    ("regions-archive", Tool),
     ("release", Tool),
     ("rt-bench", Tool),
     ("slean-pack-toolchain", Tool),

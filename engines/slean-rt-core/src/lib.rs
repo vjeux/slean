@@ -63,7 +63,7 @@ pub(crate) mod open_files;
 #[cfg(feature = "runtime")]
 pub(crate) mod os;
 #[cfg(feature = "runtime")]
-pub use os::{lookup_process_symbol, process_exited};
+pub use os::lookup_process_symbol;
 pub mod heap_sites;
 #[cfg(feature = "runtime")]
 pub mod own_pid;

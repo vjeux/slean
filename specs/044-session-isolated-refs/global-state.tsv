@@ -1163,12 +1163,6 @@ slean-lean	meta::derived_ctx	DERIVED_T4	thread-local	immutable	spec 003 FR22: an
 slean-lean	meta::derived_ctx	DERIVED_T5	thread-local	immutable	spec 003 FR22: an IdMemo (a pure derivation's memo by the identities of the objects it holds, so no address is reused while an entry lives and a hit returns what the derivation returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24) (a derived Meta or Core context by the context it derives from)
 slean-lean	meta::eqns	EQNS_FN_TAGS	static	immutable	spec 011 FR32: the modules whose initializers registered each equation function; an environment sees only its imports'
 slean-lean	meta::eqns	UNFOLD_EQN_FN_TAGS	static	immutable	spec 011 FR32: the modules whose initializers registered each unfold-equation function; an environment sees only its imports'
-slean-lean	meta::exact_index	ROLE	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the role of the import tree being looked up, with_role)
-slean-lean	meta::exact_index::Index::save_in_background	HOOKED	once	immutable	registers the exit hook once
-slean-lean	meta::exact_index::Slices::save_in_background	HOOKED	once	immutable	registers the exit hook once
-slean-lean	meta::exact_index::pending	P	lock	process	library-search index saves in progress, each saving its own index (spec 027 FR7)
-slean-lean	meta::exact_index::policy	P	once	immutable	the index's policy, read once from the process environment or configuration, before any session
-slean-lean	meta::exact_index::slices_class	CLASS	lazy	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-lean	meta::fun_info	INST_BEQ_FUN_INFO_ENV_CACHE_KEY	static	immutable	global! reader of l___private_Lean_Meta_FunInfo_0__Lean_Meta_instBEqFunInfoEnvCacheKey: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	meta::fun_info	INST_HASHABLE_FUN_INFO_ENV_CACHE_KEY	static	immutable	global! reader of l___private_Lean_Meta_FunInfo_0__Lean_Meta_instHashableFunInfoEnvCacheKey: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	meta::fun_info	INST_TYPE_NAME_FUN_INFO	static	immutable	global! reader of l_Lean_Meta_instTypeNameFunInfo: a builtin global its module initializer stores once, in the pristine phase
@@ -2502,7 +2496,6 @@ slean-leanobj	replace	REPLACE_CACHES	thread-local	thread	emptied tables this thr
 slean-meta-arena	MCtxId::default	NEXT	atomic	process	a counter making metavariable context ids unique
 slean-olean	archive::ir_regions	R	lock	immutable	the IR region files mapped, by start address, with each one's identity, forgotten when unmapped: the same lookups whatever ran before
 slean-olean	archive::key_of	SEED	once	immutable	the seed of the process's path keys, drawn once
-slean-olean	archive::shared_memo	BY_DIR	lock	immutable	region archives' entries by directory, each checked against its file's identity: the same lookups whatever ran before
 slean-olean	archive	MAPPED	atomic	process	how many regions the process has mapped, against the number it may have
 slean-olean	archive::most_mapped	MOST	once	process	how many regions the process may map, read once of /proc/sys/vm/max_map_count
 slean-olean	leantar::TempFile::new	NEXT	atomic	process	a counter naming temporary files, which only needs to be unique
@@ -2517,9 +2510,6 @@ slean-olean	summary::record	R	lock	process	the module summaries' log writer (spe
 slean-olean	valid_cache::append	APPEND	lock	process	serializes the validated files' log appends
 slean-olean	valid_cache::key	K	once	immutable	the cache's key, computed once from the binary
 slean-olean	valid_cache::record	R	lock	process	the validated files' log writers, whose entries are keyed by file identity
-slean-olean-abi	archive	HITS	atomic	process	a statistic, read only for a log
-slean-olean-abi	archive	LAST	thread-local	immutable	spec 003 FR22: the archive serving the directory this thread looked up last; each region read from it is checked against the file identity the archive recorded (lookup): the same region whatever ran before
-slean-olean-abi	archive::archives	A	lock	immutable	region archives by directory, each region checked against its file's identity: the same lookups whatever ran before
 slean-olean-abi	externs	CAPTURED	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the regions saved while capture_saves runs)
 slean-olean-abi	externs	OLEAN_READ_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-olean-abi	externs	REGION_LIBRARY_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before

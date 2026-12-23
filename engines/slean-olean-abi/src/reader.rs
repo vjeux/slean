@@ -6,10 +6,10 @@
 //! addresses, every object is then walked and its pointers fixed.
 
 use crate::RegionView;
-use crate::archive::{FileId, Told};
 use crate::libs::loaded_libs;
 use crate::validate::{Dep, Policy, Starts, object_starts, validate};
 use slean_base::sync::OnceLock;
+use slean_olean::archive::{FileId, Told};
 use slean_olean::summary::Summary;
 use slean_rt::lean::*;
 #[cfg(unix)]
@@ -85,41 +85,18 @@ impl Drop for Fd {
 
 // ----- spec 011 FR32: regions shared by the reads of a process -----
 
-/// spec 011 FR32: what a region file is, as [`read_file_with`] reads it: its directory's archive's
-/// entry (the archive's identity, the entry's place and base address, its source file's identity),
-/// or the file's identity.
+/// spec 011 FR32: what a region is, as [`read_file_with`] reads it: its file's identity, or its bytes' digest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Source {
     File(FileId),
     /// Made in memory ([`read_bytes_with`]): its bytes' digest.
     Bytes([u8; 32]),
-    Archived {
-        archive: FileId,
-        offset: u64,
-        size: u64,
-        base_addr: u64,
-        source: FileId,
-    },
 }
 
 /// The [`Source`] of the region file `path`, asked of it now (one rewritten in place leaves its
 /// directory as it was); `None` when there is none.
 fn source_of(path: &str) -> Option<Source> {
-    match crate::archive::lookup(path) {
-        Some((a, e)) => Some(archived_source(&a, &e)),
-        None => FileId::of_path(path.as_bytes()).map(Source::File),
-    }
-}
-
-/// The [`Source`] of the region `e` of the archive `a`.
-fn archived_source(a: &crate::archive::Archive, e: &crate::archive::Entry) -> Source {
-    Source::Archived {
-        archive: a.id(),
-        offset: e.offset,
-        size: e.size,
-        base_addr: e.base_addr,
-        source: e.source,
-    }
+    FileId::of_path(path.as_bytes()).map(Source::File)
 }
 
 /// spec 011 FR32: the region a read loaded under [`Policy::DATA`], for later reads of the file with
@@ -584,7 +561,7 @@ pub fn first_changed(
 }
 
 /// The identity of the file that the region of root `root`, of the path `path`, was read from (that of
-/// the file opened, or that its archive copied), and whether that told of every later change to the file
+/// the file opened), and whether that told of every later change to the file
 /// before its bytes were read: only then may what is found out of them be recorded by it.
 /// `Some(None)` when a later read of the path made another region: which file this one is of isn't
 /// known any more. `None`: no read of this process loaded a region of it from a file of its own (a part
@@ -597,54 +574,11 @@ pub fn identity_of(path: &str, root: usize) -> Option<Option<(FileId, bool)>> {
     let t = shared().read().unwrap_or_else(|e| e.into_inner());
     let r = t.get(&key)?;
     let id = match r.read.source {
-        Source::File(id) | Source::Archived { source: id, .. } => id,
+        Source::File(id) => id,
         Source::Bytes(_) => return None,
     };
     let tells = r.read.told == Some(Told::All);
     Some((r.root == root).then_some((id, tells)))
-}
-
-/// What stands, in another process too, for the bytes that a region of an import was read from ([`stand_for`]).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Known {
-    /// Its file's identity, which tells of every change.
-    File(FileId),
-    /// Their digest, or a pack's content id.
-    Bytes([u8; 32]),
-}
-
-/// spec 011 FR32: for each of `regions` (its path, its root, and the content id of the pack it was read from, if
-/// it was), its path and what stands for its bytes in what is recorded of the import for other
-/// processes. Of a file: its identity where that tells of every change, as it does of a file whose
-/// summary was recorded ([`slean_olean::summary`]); else the digest of its bytes, taken now where it wasn't
-/// yet, side by side. `None` when nothing stands for one: another version of its file was read since, or it
-/// isn't of a file of its own ([`identity_of`]).
-pub fn stand_for(regions: Vec<(String, usize, Option<[u8; 32]>)>) -> Option<Vec<(String, Known)>> {
-    let known = slean_base::concurrency::par_map(regions.len(), |i| {
-        let (path, root, pack) = &regions[i];
-        if let Some(id) = pack {
-            return Some(Known::Bytes(*id));
-        }
-        let (id, tells) = identity_of(path, *root)??;
-        if tells || slean_olean::summary::tells(path.as_bytes(), &id) {
-            return Some(Known::File(id));
-        }
-        let (read, at, size) = {
-            let t = shared().read().unwrap_or_else(|e| e.into_inner());
-            let r = t.get(&slean_olean::archive::path_key(path.as_bytes()))?;
-            (r.root == *root).then(|| (r.read.clone(), r.buffer, r.size))?
-        };
-        if read.digest.is_some() {
-            return read.take_digest().map(Known::Bytes);
-        }
-        // (the one import of a `lean`, whose regions are mapped, and not asked to be known again)
-        // SAFETY: the region's bytes, which stay (spec 003 FR17).
-        let bytes = unsafe { std::slice::from_raw_parts(at as *const u8, size) };
-        Some(Known::Bytes(crate::valid_cache::digest(bytes)))
-    });
-    (regions.into_iter().zip(known))
-        .map(|((path, ..), known)| Some((path, known?)))
-        .collect()
 }
 
 /// spec 011 FR32: whether the file `path`, of key `key`, is what it was at the read `read`, and so holds
@@ -736,7 +670,7 @@ unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
 }
 
 /// Lean's `OLEAN_VERSION` check: v4.36.0 writes and reads version 2 (plain data) and version 3
-/// (`allowClosures`). Region files and archived regions alike.
+/// (`allowClosures`).
 fn known_version(version: u8) -> bool {
     version == 2 || version == 3
 }
@@ -784,7 +718,7 @@ pub fn set_pack_prebuild_hook(hook: fn(&[u8])) {
 }
 
 /// Load the region file `path`, whose pointers may refer to the regions `deps`, under `policy`
-/// (spec 017 FR22: [`Policy::DATA`] for every `.olean`, `.ir`, pickle and exact-index region,
+/// (spec 017 FR22: [`Policy::DATA`] for every `.olean`, `.ir` and pickle region,
 /// [`Policy::SEALED`] only for a snapshot this user's slean sealed). Errors carry the exact messages of
 /// Lean's C++ implementation; a region that fails validation is refused with [`REFUSED`] in its
 /// message. A file this process already read as data, unchanged since and with the same `deps`, is
@@ -806,26 +740,9 @@ pub unsafe fn read_file_with(
         return Ok(l);
     }
     let dep_views = deps.clone();
-    // The read of the file (or its archive's entry), and what it read. `None`, but at the `last` try: the
+    // The read of the file, and what it read. `None`, but at the `last` try: the
     // file changed under it.
     let fresh = |last: bool| -> Result<Option<(Loaded, Read)>, String> {
-        // An archived region maps from the directory's archive, without opening its file; its header
-        // and the 16 bytes after it read from the archive file first, as a file's are (spec 017 FR26).
-        if let Some((archive, e)) = crate::archive::lookup(path) {
-            let mut first = [0u8; HEADER_SIZE + 16];
-            let want = first.len().min(e.size as usize);
-            let first = (want >= HEADER_SIZE + 8
-                && archive.read_region_bytes(&e, 0, &mut first[..want]))
-            .then_some(first);
-            if let Some(buffer) = archive.map_anywhere(&e)
-                // SAFETY: the mapping holds the region's bytes.
-                && let Some(r) = unsafe { from_archive(path, buffer, &e, deps.clone(), policy, first) }
-            {
-                // (an archive is written once, then moved into place)
-                let source = archived_source(&archive, &e);
-                return r.map(|l| Some((l, Read::new(source, Some(Told::All), None))));
-            }
-        }
         #[cfg(unix)]
         let (file_id, told, size, version, base_addr, buffer, is_mmap, head, began) = {
             let cpath = CString::new(path)
@@ -864,7 +781,7 @@ pub unsafe fn read_file_with(
                 .then(|| header[HEADER_SIZE..].try_into().expect("16 bytes"));
             let began = Head::new(&header[..(n as usize).min(size)]);
 
-            // Map copy-on-write at the base address (slean-olean's mapping, as an archive's regions); the
+            // Map copy-on-write at the base address (slean-olean's mapping); the
             // fixup walk may write into the mapping.
             let mut buffer = slean_olean::archive::map_at(fd.0, 0, size, base_addr as u64, false)
                 .unwrap_or(std::ptr::null_mut());
@@ -1074,54 +991,6 @@ pub unsafe fn read_bytes_with(
             shared_note(key, 0, read, &dep_views, &loaded);
         }
         Ok(loaded)
-    }
-}
-
-/// A region from an archive (see [`crate::archive`]), mapped at its base address: the header
-/// checks of a file, then the same processing. `None` when the mapped bytes are not the region
-/// the entry describes (the caller reads the file instead).
-///
-/// # Safety
-/// `buffer` is the start of the archive entry `e`'s `e.size` bytes, mapped at the entry's base
-/// address for the process's life; `deps` are the regions the module's earlier parts were read
-/// into.
-unsafe fn from_archive(
-    path: &str,
-    buffer: *mut u8,
-    e: &crate::archive::Entry,
-    deps: Vec<RegionView>,
-    policy: Policy,
-    first: Option<[u8; HEADER_SIZE + 16]>,
-) -> Option<Result<Loaded, String>> {
-    // SAFETY: the function's contract.
-    unsafe {
-        let size = e.size as usize;
-        // The header read from the archive file when it was (the mapping's pages untouched).
-        let header = match &first {
-            Some(f) => &f[..HEADER_SIZE],
-            None => std::slice::from_raw_parts(buffer, size.min(HEADER_SIZE)),
-        };
-        let ok = region_header(path, header).is_ok_and(|(_, base)| base as u64 == e.base_addr);
-        if !ok {
-            slean_olean::archive::unmap_at(buffer, size);
-            return None;
-        }
-        crate::archive::note_hit();
-        let version = header[5];
-        Some(finish(
-            path,
-            buffer,
-            size,
-            true,
-            version,
-            e.base_addr as usize,
-            deps,
-            policy,
-            Some(e.source),
-            first.map(|f| f[HEADER_SIZE..].try_into().expect("16 bytes")),
-            None,
-            true,
-        ))
     }
 }
 
@@ -1347,7 +1216,7 @@ fn validated() -> &'static slean_base::sync::Mutex<rustc_hash::FxHashMap<usize, 
     V.get_or_init(Default::default)
 }
 
-/// The processing common to a region read from its file and from an archive: validation (spec
+/// The processing common to a region read from its file and from memory: validation (spec
 /// 017 FR22), the v3 closure and library tables, then the pointer fixup (`region_reader`). `head`:
 /// the 16 bytes after the header, read from the file, which the region's pages need not be touched
 /// for. `digest`: its bytes', when its identity may be that of other bytes too. `lasting`: whether it

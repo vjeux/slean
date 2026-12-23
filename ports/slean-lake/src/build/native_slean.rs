@@ -256,7 +256,7 @@ fn recorded_part_hashes(
 }
 
 /// spec 017 FR45: module `m`'s own `.slean`, when it is held in its own file (not in a store,
-/// which a CDN install or a region archive fills).
+/// which a CDN install fills).
 pub fn own_file(m: &Obj) -> Option<PathBuf> {
     match held(m)?.0 {
         Held::Own(p) => Some(p),

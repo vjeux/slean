@@ -1207,84 +1207,6 @@ fn create_imported_environment_seq_go(
     to_flat(d, tree)
 }
 
-/// [`create_imported_environment_seq`] through the import's slices (spec 027 FR9): a module whose
-/// slice was saved pushes its entries and records its failures from the slice; any other module
-/// is computed as Lean does, its pushes recorded and saved as its slice.
-#[allow(clippy::too_many_arguments)]
-fn create_imported_environment_seq_slices(
-    cctx: &CoreContext,
-    ngen: NameGenerator,
-    env: &Environment,
-    act: &Obj,
-    start: usize,
-    stop: usize,
-    slices: &crate::meta::exact_index::Slices,
-) -> InitResults<Obj> {
-    let cache_ref = LeanRef::alloc(cache_empty(ngen));
-    let d = import_data_new();
-    let header = crate::env::environment::header(env);
-    let mut tree = pre_empty();
-    let mut computed = Vec::new();
-    for i in start..stop {
-        let mname = lean_types::compat::env_header_module_name(&header, i);
-        let Some(mdata) = header.module_data().get(i).cloned() else {
-            index_oob()
-        };
-        let (entries, failures) = match slices.load(i) {
-            Some(s) => (
-                LArray::<InitEntry<Obj>>::from_obj(s.entries.into_obj()),
-                LArray::<ImportFailure>::from_obj(s.failures.into_obj()),
-            ),
-            None => {
-                let (entries, failures) =
-                    module_entries(cctx, env, act, &cache_ref, &mname, &mdata);
-                if slices.saves() {
-                    computed.push((
-                        i,
-                        LArray::<Obj>::from_obj(entries.clone().into_obj()),
-                        LArray::<Obj>::from_obj(failures.clone().into_obj()),
-                    ));
-                }
-                (entries, failures)
-            }
-        };
-        tree = push_entries(tree, &entries);
-        if !failures.is_empty() {
-            errors_ref(&d).modify(|es| {
-                let mut es = es;
-                for f in failures.iter() {
-                    es = es.push(f.clone());
-                }
-                es
-            });
-        }
-    }
-    slices.save_in_background(computed);
-    to_flat(&d, tree)
-}
-
-/// The entries `loadImportedModule` pushes for a module's constants, in order, and the failures
-/// it records (`addConstImportData` constant by constant).
-fn module_entries(
-    cctx: &CoreContext,
-    env: &Environment,
-    act: &Obj,
-    cache_ref: &LeanRef<Cache>,
-    mname: &Name,
-    mdata: &ModuleData,
-) -> (LArray<InitEntry<Obj>>, LArray<ImportFailure>) {
-    let (mut entries, mut failures) = (Vec::new(), Vec::new());
-    for c in mdata.constants().iter() {
-        let c = crate::env::environment::aci_of_constant_info(c.clone());
-        match const_import_entries(cctx, env, mname, cache_ref, act, c) {
-            None => {}
-            Some(Ok(es)) => entries.extend(es.iter().cloned()),
-            Some(Err(f)) => failures.push(f),
-        }
-    }
-    (LArray::from_vec(entries), LArray::from_vec(failures))
-}
-
 /// `createImportedEnvironmentSeq cctx ngen env act start stop |>.asTask`: a task over a Rust
 /// closure that captures only Lean values (as its fixed arguments), so it may run on any thread.
 fn spawn_imported_environment_seq(
@@ -1294,7 +1216,6 @@ fn spawn_imported_environment_seq(
     act: &Obj,
     start: usize,
     stop: usize,
-    slices: Option<&Obj>,
 ) -> lean_obj::LTask<InitResults<Obj>> {
     let body = Closure::from_fn_with(
         vec![
@@ -1304,7 +1225,6 @@ fn spawn_imported_environment_seq(
             act.clone(),
             Nat::small(start).into_obj(),
             Nat::small(stop).into_obj(),
-            slices.cloned().unwrap_or_else(|| Obj::boxed(0)),
         ],
         1,
         |caps, _world| {
@@ -1317,14 +1237,8 @@ fn spawn_imported_environment_seq(
                 nat_usize(Nat::cast_ref(&caps[4])),
                 nat_usize(Nat::cast_ref(&caps[5])),
             );
-            let r = match crate::meta::exact_index::slices_class().get(&caps[6]) {
-                Some(s) => create_imported_environment_seq_slices(
-                    cctx, ngen, env, &caps[3], start, stop, s,
-                ),
-                None => create_imported_environment_seq(cctx, ngen, env, &caps[3], start, stop),
-            };
             // A `BaseIO` action returns its value itself (no `EST.Out`).
-            r.into_obj()
+            create_imported_environment_seq(cctx, ngen, env, &caps[3], start, stop).into_obj()
         },
     );
     let t: lean_types::Task<InitResults<Obj>> =
@@ -1367,16 +1281,17 @@ fn log_import_failure(
     crate::core::rt::log::log_error(core, msg)
 }
 
-/// `createImportedDiscrTree`'s tasks and their merged results (the tree before `toLazy`, and the
-/// failures, not logged yet).
-fn create_imported_init_results(
+/// `createImportedDiscrTree cctx ngen env act constantsPerTask` in `MetaM`: the imported modules
+/// split into tasks of more than `constantsPerTask` constants each (the last one smaller), their
+/// trees merged, and the failures logged.
+pub fn create_imported_discr_tree(
+    m: &mut MetaM<'_>,
     cctx: &CoreContext,
     ngen: NameGenerator,
     env: &Environment,
     act: &Obj,
     constants_per_task: &Nat,
-    slices: Option<&Obj>,
-) -> R<InitResults<Obj>> {
+) -> R<LazyDiscrTree<Obj>> {
     let header = crate::env::environment::header(env);
     let module_data = header.module_data();
     let n = module_data.len();
@@ -1399,7 +1314,6 @@ fn create_imported_init_results(
                 act,
                 start,
                 idx + 1,
-                slices,
             ));
             start = idx + 1;
             cnt = 0;
@@ -1414,25 +1328,9 @@ fn create_imported_init_results(
             act,
             start,
             n,
-            slices,
         ));
     }
     let r = combine_get(&tasks);
-    Ok(r)
-}
-
-/// `createImportedDiscrTree cctx ngen env act constantsPerTask` in `MetaM`: the imported modules
-/// split into tasks of more than `constantsPerTask` constants each (the last one smaller), their
-/// trees merged, and the failures logged.
-pub fn create_imported_discr_tree(
-    m: &mut MetaM<'_>,
-    cctx: &CoreContext,
-    ngen: NameGenerator,
-    env: &Environment,
-    act: &Obj,
-    constants_per_task: &Nat,
-) -> R<LazyDiscrTree<Obj>> {
-    let r = create_imported_init_results(cctx, ngen, env, act, constants_per_task, None)?;
     for f in r.errors().iter() {
         log_import_failure(m.inner_mut(), f)?;
     }
@@ -1483,40 +1381,22 @@ fn drop_or_extract(
     dropped_keys: &List<List<Key>>,
     dropped_entries_ref: &lean_types::Option<Obj>,
 ) -> R<LazyDiscrTree<Obj>> {
-    let (tree, extracted) = drop_keys_of(m, t, dropped_keys, dropped_entries_ref.get().is_some())?;
-    if let Some(r) = dropped_entries_ref.get() {
-        append_dropped(r, extracted);
-    }
-    Ok(tree)
-}
-
-/// `t` without the dropped keys: their entries taken out (`extract`, then returned), or dropped.
-fn drop_keys_of(
-    m: &mut MetaM<'_>,
-    t: LazyDiscrTree<Obj>,
-    dropped_keys: &List<List<Key>>,
-    extract: bool,
-) -> R<(LazyDiscrTree<Obj>, Vec<Obj>)> {
-    let paths: Vec<Vec<Key>> = dropped_keys
-        .iter()
-        .map(|p| p.iter().cloned().collect())
-        .collect();
-    let mut extracted = Vec::new();
     let mut tree = t;
-    for path in &paths {
-        if extract {
-            let (v, t) = extract_key(m, tree, path)?;
-            extracted.extend(v);
-            tree = t;
-        } else {
-            tree = drop_key(m, tree, path)?;
+    let paths = dropped_keys
+        .iter()
+        .map(|p| p.iter().cloned().collect::<Vec<Key>>());
+    let Some(r) = dropped_entries_ref.get() else {
+        for path in paths {
+            tree = drop_key(m, tree, &path)?;
         }
+        return Ok(tree);
+    };
+    let mut extracted = Vec::new();
+    for path in paths {
+        let (v, t) = extract_key(m, tree, &path)?;
+        extracted.extend(v);
+        tree = t;
     }
-    Ok((tree, extracted))
-}
-
-/// The extracted entries appended to `droppedRef`'s.
-fn append_dropped(r: &Obj, extracted: Vec<Obj>) {
     let r: LeanRef<lean_types::Option<LArray<Obj>>> =
         LeanRef::new(r.clone()).expect("droppedEntriesRef: an IO.Ref");
     let mut all: Vec<Obj> = match r.get().get() {
@@ -1525,102 +1405,6 @@ fn append_dropped(r: &Obj, extracted: Vec<Obj>) {
     };
     all.extend(extracted);
     r.set(lean_types::Option::some(LArray::from_vec(all)));
-}
-
-/// `findImportMatches`'s tree on first use, through a saved index when the exact index (`SLEAN_TUNE=exact-index-dir`, the cache) has
-/// one for this import (`crate::meta::exact_index`): mapped when it is saved, else built (with the
-/// index's name generator) and saved.
-#[allow(clippy::too_many_arguments)]
-fn import_tree(
-    m: &mut MetaM<'_>,
-    cctx: &CoreContext,
-    c_ngen: NameGenerator,
-    add_entry: &Obj,
-    dropped_keys: &List<List<Key>>,
-    cpt: &Nat,
-    dropped_entries_ref: &lean_types::Option<Obj>,
-) -> R<LazyDiscrTree<Obj>> {
-    let env = m.env();
-    let tree_ctx = create_tree_ctx(cctx);
-    let keeps = dropped_entries_ref.get().is_some();
-    // (the index's own work costs no heartbeats: see below)
-    let start = crate::meta::exact_index::heartbeats();
-    let index = {
-        let cold = tree_ctx.to_cold();
-        crate::meta::exact_index::for_import(
-            &env,
-            cold.options().as_obj(),
-            cold.max_rec_depth(),
-            add_entry,
-            dropped_keys.as_obj(),
-            cpt,
-            keeps,
-        )
-    };
-    let Some(index) = index else {
-        crate::meta::exact_index::set_heartbeats(start);
-        let t = create_imported_discr_tree(m, &tree_ctx, c_ngen, &env, add_entry, cpt)?;
-        return drop_or_extract(m, t, dropped_keys, dropped_entries_ref);
-    };
-    // An index charges the heartbeats its construction took on this thread (recorded when it was
-    // saved), so that a search under a limit stops where it would have: when they would pass the
-    // limit, the tree is built as without an index. Its own lookups and saves cost none.
-    if let Some(saved) = index.load(&env) {
-        let (max, init) = {
-            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-            let cold = m.inner().ctx().to_cold();
-            (
-                cold.max_heartbeats().to_u64().unwrap_or(u64::MAX),
-                cold.init_heartbeats().to_u64().unwrap_or(0),
-            )
-        };
-        if max == 0 || start.saturating_sub(init).saturating_add(saved.heartbeats) <= max {
-            for f in saved.failures.iter() {
-                log_import_failure(m.inner_mut(), ImportFailure::cast_ref(f))?;
-            }
-            if let Some(r) = dropped_entries_ref.get() {
-                append_dropped(r, saved.extracted.iter().cloned().collect());
-            }
-            crate::meta::exact_index::set_heartbeats(start + saved.heartbeats);
-            return Ok(LazyDiscrTree::<Obj>::from_obj(saved.tree));
-        }
-        crate::meta::exact_index::set_heartbeats(start);
-        let t = create_imported_discr_tree(m, &tree_ctx, c_ngen, &env, add_entry, cpt)?;
-        return drop_or_extract(m, t, dropped_keys, dropped_entries_ref);
-    }
-    crate::meta::exact_index::set_heartbeats(start);
-    let began = std::time::Instant::now();
-    let ngen = crate::meta::exact_index::name_generator();
-    // The modules some earlier process computed are mapped from their slices (spec 027 FR9).
-    let slices = {
-        let cold = tree_ctx.to_cold();
-        crate::meta::exact_index::slices_for_import(
-            &env,
-            cold.options().as_obj(),
-            cold.max_rec_depth(),
-            add_entry,
-        )
-    }
-    .map(|s| crate::meta::exact_index::slices_class().wrap(s));
-    let r = create_imported_init_results(&tree_ctx, ngen, &env, add_entry, cpt, slices.as_ref())?;
-    for f in r.errors().iter() {
-        log_import_failure(m.inner_mut(), f)?;
-    }
-    let t = pre_to_lazy(r.tree());
-    let (tree, extracted) = drop_keys_of(m, t, dropped_keys, keeps)?;
-    if let Some(r) = dropped_entries_ref.get() {
-        append_dropped(r, extracted.clone());
-    }
-    let end = crate::meta::exact_index::heartbeats();
-    index.save_in_background(
-        &env,
-        tree.as_obj(),
-        &LArray::from_vec(extracted),
-        &LArray::from_vec(r.errors().iter().map(|f| f.as_obj().clone()).collect()),
-        end.saturating_sub(start),
-        began.elapsed().as_millis() as u64,
-    );
-    crate::meta::exact_index::set_heartbeats(end);
     Ok(tree)
 }
 
@@ -1642,6 +1426,7 @@ pub fn find_import_matches(
     let import_tree = match r.get().get().cloned() {
         Some(t) => t,
         None => {
+            slean_base::lru::remove_search_trees();
             let opts = meta_options(m);
             let add_entry = add_entry.clone();
             let dropped_keys = dropped_keys.clone();
@@ -1653,16 +1438,16 @@ pub fn find_import_matches(
                 &opts,
                 Name::anonymous(),
                 move |m| {
-                    import_tree(
+                    let env = m.env();
+                    let t = create_imported_discr_tree(
                         m,
-                        &cctx,
+                        &create_tree_ctx(&cctx),
                         c_ngen.clone(),
+                        &env,
                         &add_entry,
-                        &dropped_keys,
                         &cpt,
-                        &dropped_entries_ref,
-                    )
-                    .map(Some)
+                    )?;
+                    drop_or_extract(m, t, &dropped_keys, &dropped_entries_ref).map(Some)
                 },
             )?
             .expect("profileitM: the action's result")

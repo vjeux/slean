@@ -681,7 +681,7 @@ pub(crate) fn open_ir(ir: &Path) -> Result<Image, String> {
 }
 
 /// What identifies a file's contents between two opens: its device, inode, size and modification
-/// time; `None` for a path that is not a file (a region archive's part).
+/// time; `None` for a path that is not a file.
 pub(crate) fn file_id(path: &Path) -> Option<FileId> {
     #[cfg(unix)]
     use std::os::unix::fs::MetadataExt;

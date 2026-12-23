@@ -31,12 +31,18 @@ Files slean loads from disk are data, never code ([spec 003](specs/003-memory-sa
   ([spec 017](specs/017-storage-and-format/spec.md) FR22).
 - **Pointer-free `.slean` stores.** The `.slean` module stores (and the `.slean` files the
   [CDN](https://github.com/vjeux/slean-cdn) serves) hold no pointers, and are validated when opened
-  ([spec 017](specs/017-storage-and-format/spec.md)).
-- **Authenticated caches.** The caches slean writes and reads back (the record of validated
-  files, the shared libraries its own compiler built, `--incr-save` snapshots) are authenticated with a
-  keyed MAC under a per-user key kept outside the cache directories (mode 0600): write access to a
-  cache directory is not enough to make slean trust a file, and a library without a valid seal is
-  never loaded ([spec 011](specs/011-env-loader/spec.md) FR11, spec 003 FR14).
+  ([spec 017](specs/017-storage-and-format/spec.md)). slean keeps no file with pointers in it for its own
+  later runs (FR76): it writes one only where somebody asks for Lean's own formats (`.olean` files,
+  `--incr-save` snapshots), and for the configuration that Lake elaborates of a `lakefile.lean`, as stock
+  Lake does.
+- **Authenticated caches.** The record of validated files, the shared libraries that slean's own
+  compiler built and `--incr-save` snapshots are authenticated with a keyed MAC under a per-user key
+  kept outside the cache directories (mode 0600): write access to a cache directory is not enough to
+  make slean trust one of them, and a library without a valid seal is never loaded
+  ([spec 011](specs/011-env-loader/spec.md) FR11, spec 003 FR14). An unpacked copy of a `.slean` pack in
+  the cache is not: Lean's library, where the toolchain's directory can't be written, and a package from
+  the CDN are taken by the number in the copy's header, so whoever can write there can change what `lean`
+  imports.
 - **Verified downloads.** `slean-install` checks each release archive against the release's
   `SHA256SUMS` before installing it.
 

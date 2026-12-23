@@ -719,12 +719,6 @@ pub fn records(path: &[u8]) -> bool {
     enabled() && parts.iter().any(|x| path.ends_with(x))
 }
 
-/// Whether the file `path`, of identity `id`, has a summary recorded: when it was, its identity told of every
-/// change from then on, so that it holds what it held then for as long as it has that.
-pub fn tells(path: &[u8], id: &FileId) -> bool {
-    records(path) && recorded(path, id)
-}
-
 /// Whether what is to be recorded of the file `path`, of identity `id`, is ([`lookup`]).
 pub fn recorded(path: &[u8], id: &FileId) -> bool {
     if !records(path) {

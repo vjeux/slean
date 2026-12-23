@@ -1,7 +1,7 @@
 //! spec 003 FR18: every untrusted-input boundary takes mutated inputs (bits, words set to
 //! boundary values, plausible pointers and offsets, truncations, chunks deleted, duplicated and
 //! swapped) and accepts or refuses each, never panicking: `.olean` regions as Lean's reader
-//! validates them and as slean-olean decodes them, `.slean-regions` archives, JSON texts, REPL
+//! validates them and as slean-olean decodes them, JSON texts, REPL
 //! sessions and language server input. The seeds are
 //! written by slean's own writers from two modules compiled by `$LEAN_SYSROOT`'s Lean v4.36.0
 //! (spec 004 FR71); each case's input is the same on every run
@@ -32,7 +32,6 @@ fn scratch(tag: &str) -> PathBuf {
 /// What the binary-format suites start from.
 struct Fixture {
     modules: PathBuf,
-    lib: PathBuf,
     oleans: Vec<Vec<u8>>,
 }
 
@@ -45,11 +44,7 @@ fn fixture() -> Option<&'static Fixture> {
         let modules = seeds::compile(&root, &scratch("modules")).unwrap();
         let lib = root.join("lib/lean");
         let oleans = seeds::oleans(&modules, &lib).unwrap();
-        Some(Fixture {
-            modules,
-            lib,
-            oleans,
-        })
+        Some(Fixture { modules, oleans })
     })
     .as_ref()
 }
@@ -89,21 +84,6 @@ fn olean_files_decode_or_refuse() {
     let start = std::time::Instant::now();
     let r = run("olean_decode", &f.oleans, cases(500), targets::olean_decode);
     report("olean_decode", &r, f.oleans.len(), start);
-}
-
-/// spec 003 FR18, spec 017 FR22: `.slean-regions` archives: their tables, and each entry's
-/// region read through them.
-#[test]
-fn region_archives_open_or_refuse() {
-    let Some(f) = fixture() else { return };
-    let dir = scratch("archives");
-    let seeds = seeds::archives(&f.modules, &f.lib, &dir).unwrap();
-    let run_dir = dir.join("run");
-    let start = std::time::Instant::now();
-    let r = run("regions_archive", &seeds, cases(1000), |b| {
-        targets::regions_archive(b, &run_dir)
-    });
-    report("regions_archive", &r, seeds.len(), start);
 }
 
 /// spec 003 FR18, spec 017 FR44, FR54: `.slean` module packs: the parts `lean` builds from one
@@ -170,7 +150,6 @@ fn replay() {
     let target: Box<dyn Fn(&[u8]) -> Outcome> = match suite {
         "olean_region" => Box::new(targets::olean_region),
         "olean_decode" => Box::new(targets::olean_decode),
-        "regions_archive" => Box::new(|b| targets::regions_archive(b, &scratch("replay-run"))),
         "json" => Box::new(targets::json),
         "repl" => Box::new(targets::repl),
         "lsp" => Box::new(targets::lsp),
@@ -181,10 +160,8 @@ fn replay() {
         Err(_) => std::fs::read(which).unwrap(),
         Ok(case) => {
             let f = fixture().expect("the binary-format suites need LEAN_SYSROOT");
-            let dir = scratch("replay");
             let seeds = match suite {
                 "olean_region" | "olean_decode" => f.oleans.clone(),
-                "regions_archive" => seeds::archives(&f.modules, &f.lib, &dir).unwrap(),
                 "json" => seeds::json(),
                 "lsp" => seeds::lsp(),
                 "slean_pack" => seeds::packs(&f.modules).unwrap(),

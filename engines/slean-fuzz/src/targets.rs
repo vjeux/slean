@@ -79,32 +79,6 @@ pub fn olean_decode(bytes: &[u8]) -> Outcome {
     Outcome::of(ok)
 }
 
-/// A `.slean-regions` archive (slean-olean's `Archive`), written to `dir` and opened: its tables,
-/// and each entry's region read through it (its header, first page and last word).
-pub fn regions_archive(bytes: &[u8], dir: &Path) -> Outcome {
-    use slean_olean::archive::{Archive, FILE_NAME};
-    let _ = std::fs::create_dir_all(dir);
-    let path = dir.join(FILE_NAME);
-    if std::fs::write(&path, bytes).is_err() {
-        return Outcome::Refused;
-    }
-    let Some(a) = Archive::open(dir) else {
-        return Outcome::Refused;
-    };
-    let _ = (a.len(), a.is_empty());
-    for e in a.entries() {
-        let _ = a.read_at(&e, 0, e.size.min(4096) as usize);
-        let _ = a.read_at(&e, 88, 8);
-        let _ = a.read_at(&e, e.size.saturating_sub(8), 8);
-    }
-    for name in ["FuzzTiny.olean", "FuzzBig.olean", "Init/Data/Ord.olean", ""] {
-        if let Some(e) = a.find(name.as_bytes()) {
-            let _ = a.read_at(&e, 0, 88);
-        }
-    }
-    Outcome::Accepted
-}
-
 /// A `.slean` module pack as `lean` imports one (spec 017 FR44, FR54: slean-lean's `pack_read`):
 /// its data parts, then its IR parts, built from the pack's rows, with each part's constants and
 /// extension entries read; and the pack's tables, its `.ilean` section and Lake's trace records as
