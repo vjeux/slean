@@ -56,8 +56,8 @@ unsafe fn set_heap_mpz_header(o: *mut lean_object) {
     }
 }
 
-/// Allocates an MPZ object for a nonzero value with limbs inline (a zero is a scalar: callers pass
-/// none). Counts one heartbeat, like Lean's `alloc_mpz` (one small-object allocation; GMP's limb
+/// Allocates an MPZ object with limbs inline (none for a zero, which is an object only where Lean's runtime doesn't look at
+/// the number). Counts one heartbeat, like Lean's `alloc_mpz` (one small-object allocation; GMP's limb
 /// allocation does not count).
 pub fn alloc_mpz(neg: bool, limbs: &[u64]) -> lean_obj_res {
     // SAFETY: a fresh allocation of the object's size, whose header, sign, size and inline digits

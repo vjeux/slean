@@ -20,7 +20,31 @@ def words (n : Nat) : List String :=
 def si (a : Int) : String :=
   if boxed a then toString a else s!"{if a < 0 then "-" else ""}[{", ".intercalate (words a.natAbs)}]b"
 
+unsafe def belowUnsafe (n : Nat) : Nat := unsafeCast (-(n : Int))
+/-- `-n` where a natural number is asked for: only `unsafe` code makes one. -/
+@[implemented_by belowUnsafe] opaque below (n : Nat) : Nat
+unsafe def signedUnsafe (n : Nat) : String := if boxed n then toString n else s!"{(unsafeCast n : Int)}b"
+/-- Such a number with its sign, and `b` for an object, which a sum is here, however small it came out. -/
+@[implemented_by signedUnsafe] opaque signed (n : Nat) : String
+
+/-- `n` as an object, however small it is: a sum with one is one. -/
+def asObject (n : Nat) : Nat := below (2 ^ 70) + (2 ^ 70 + n)
+
+/-- What the operations make of numbers of which one is below zero, or an object although it's small. -/
+def belowZero : IO Unit := do
+  let numbers := [5, 7, 2 ^ 63 - 1].map asObject ++ [2 ^ 31 + 5, 2 ^ 63, 2 ^ 63 + 1, 2 ^ 64, 2 ^ 70 + 3, 2 ^ 128 - 1, ofWords [9, 8, 7, 6, 5]].map below
+  for a in numbers do
+    IO.println s!"{signed a}: succ {signed (a + 1)} log2 {a.log2} repr {a} digits {String.ofList (Nat.toDigits 10 a)} {String.ofList (Nat.toDigits 16 a)} u8 {a.toUInt8} u64 {a.toUInt64} usize {a.toUSize}"
+    for b in numbers ++ values do
+      for (x, y) in [(a, b), (b, a)] do
+        IO.println s!"{signed x} {signed y}: add {signed (x + y)} mul {signed (x * y)} div {signed (x / y)} mod {signed (x % y)} land {signed (x &&& y)} lor {signed (x ||| y)} xor {signed (x ^^^ y)} gcd {signed (x.gcd y)} eq {x == y} le {decide (x ≤ y)} lt {decide (x < y)} sub {if boxed x then "-" else signed (x - y)}"
+    for s in [0, 1, 5, 63, 64, 65, 130] do
+      IO.println s!"{signed a} shift {s}: left {signed (a <<< s)} right {signed (a >>> s)}"
+    for e in [0, 1, 2, 3, 17] do
+      IO.println s!"{signed a} ^ {e}: {signed (a ^ e)} powmod {",".intercalate ((numbers ++ values).map fun m => signed (a.powMod e m))}"
+
 def main : IO Unit := do
+  belowZero
   for a in values do
     let big := !boxed a
     IO.println s!"{sn a}: succ {if big then sn (a + 1) else "-"} log2 {sn a.log2}"

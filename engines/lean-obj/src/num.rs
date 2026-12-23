@@ -291,11 +291,32 @@ impl std::fmt::Debug for Int {
 }
 
 impl std::fmt::Display for Nat {
-    /// Decimal digits (`Nat.repr`), big numbers included.
+    /// Decimal digits (`Nat.repr`), big numbers included. (Of a number below zero, which `unsafe` code makes, that's the low
+    /// word without its sign: `Nat.reprFast` takes what is less than `USize.size` for a `USize`.)
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.limbs() {
+            Some(limbs) if self.is_below_zero() => write!(f, "{}", limbs[0]),
             Some(limbs) => f.write_str(&to_decimal(limbs)),
             None => write!(f, "{}", self.low_u64()),
+        }
+    }
+}
+
+/// spec 010 FR87: the digits of a number below zero, as `Nat.toDigits` has them: each `n % base` that isn't 0 is below zero
+/// too, for which there's no digit but `*`.
+fn no_digits(digits: &str) -> String {
+    digits
+        .chars()
+        .map(|d| if d == '0' { d } else { '*' })
+        .collect()
+}
+
+impl Nat {
+    /// `Nat.toDigits 10`: the decimal digits, with a `*` for each that isn't 0 in a number below zero.
+    pub fn to_digits(&self) -> String {
+        match self.limbs() {
+            Some(limbs) if self.is_below_zero() => no_digits(&to_decimal(limbs)),
+            _ => self.to_string(),
         }
     }
 }
@@ -306,8 +327,13 @@ impl std::fmt::LowerHex for Nat {
         let Some([low @ .., top]) = self.limbs() else {
             return write!(f, "{:x}", self.low_u64());
         };
-        write!(f, "{top:x}")?;
-        low.iter().rev().try_for_each(|l| write!(f, "{l:016x}"))
+        let digits = low.iter().rev().map(|l| format!("{l:016x}"));
+        let digits = std::iter::once(format!("{top:x}")).chain(digits);
+        let below = self.is_below_zero();
+        digits.into_iter().try_for_each(|d| match below {
+            true => f.write_str(&no_digits(&d)),
+            false => f.write_str(&d),
+        })
     }
 }
 
@@ -364,6 +390,29 @@ impl Nat {
             _ => {}
         }
         Nat::from_obj(alloc_mpz(false, limbs))
+    }
+}
+
+impl Nat {
+    /// spec 010 FR87: the number `i` where a `Nat` is asked for: one below zero is an object with that sign, as in Lean's
+    /// runtime, which `unsafe` code makes of an `Int` and which goes on through the arithmetic there.
+    pub fn with_sign(i: &Integer) -> Nat {
+        match i.is_below_zero() {
+            true => Nat::object_of(i),
+            false => i.magnitude().into(),
+        }
+    }
+
+    /// The number `i` as an object, however small it is: what a sum with a number below zero is in Lean's runtime
+    /// (`mpz_to_nat_core`), where only numbers of 2^63 and more are objects otherwise.
+    pub fn object_of(i: &Integer) -> Nat {
+        // SAFETY: a new object, owned.
+        Nat::from_obj(unsafe {
+            Obj::from_raw(slean_rt::nat::alloc_mpz(
+                i.is_below_zero(),
+                i.magnitude().limbs(),
+            ))
+        })
     }
 }
 
