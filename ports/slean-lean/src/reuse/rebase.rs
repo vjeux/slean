@@ -83,6 +83,20 @@ pub struct Rebase<'a> {
     keep: Vec<Obj>,
 }
 
+/// The text `stx` was parsed from, as its tokens keep it (their whitespace is `Substring`s of it);
+/// `None` when it has no token of its own.
+pub fn text_of(stx: &Syntax) -> Option<LString> {
+    let text = |i: &SourceInfo| match i.view() {
+        SourceInfoView::Original { leading, .. } => Some(leading.str().clone()),
+        _ => None,
+    };
+    match stx.view() {
+        SyntaxView::Node { info, args, .. } => text(info).or_else(|| args.iter().find_map(text_of)),
+        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => text(info),
+        _ => None,
+    }
+}
+
 impl<'a> Rebase<'a> {
     /// The move of positions at or after `from` (a byte of `old_text`) by `delta` bytes and `dl`
     /// lines onto `new_text`, whose file map is `new_file_map`, each context's environment patched
@@ -605,14 +619,32 @@ impl<'a> Rebase<'a> {
         } else {
             s.clone()
         };
-        // The scopes' syntax (a `variable`'s binders, a section's attributes) holds positions, which
-        // the next version's commands elaborated after these take into their info trees and
-        // messages (a go-to-definition of a section variable).
+        Ok(self
+            .scopes(&s)
+            .with_info_state(info)
+            .with_snapshot_tasks(LArray::from_vec(tasks)))
+    }
+
+    /// A command state's scopes moved: their syntax (a `variable`'s binders, a section's attributes)
+    /// holds positions, which the commands elaborated after them take into their info trees and
+    /// messages (a go-to-definition of a section variable).
+    pub fn scopes(
+        &mut self,
+        s: &lean_types::lean::elab::command::State,
+    ) -> lean_types::lean::elab::command::State {
+        use lean_types::lean::elab::command::StateApi as _;
         let scopes: Vec<lean_types::lean::elab::command::scope::Scope> =
             s.scopes().iter().map(|sc| self.scope(sc)).collect();
-        Ok(s.with_info_state(info)
-            .with_snapshot_tasks(LArray::from_vec(tasks))
-            .with_scopes(lean_types::List::from_vec(scopes)))
+        s.clone().with_scopes(lean_types::List::from_vec(scopes))
+    }
+
+    /// A parser state's position moved.
+    pub fn parser_state(
+        &self,
+        s: &lean_types::lean::parser::module::ModuleParserState,
+    ) -> lean_types::lean::parser::module::ModuleParserState {
+        use lean_types::lean::parser::module::ModuleParserStateApi as _;
+        s.clone().with_pos(self.pos(s.pos()))
     }
 
     /// A scope with its `variable` binders and attributes moved.
@@ -666,11 +698,9 @@ impl<'a> Rebase<'a> {
     /// A command's snapshots moved onto the new text (its next command left as it is: the splice
     /// links the moved commands).
     pub fn command(&mut self, c: &CommandParsedSnapshot) -> Result<CommandParsedSnapshot, String> {
-        use lean_types::lean::parser::module::{ModuleParserState, ModuleParserStateApi as _};
         let s = self.snapshot(c.to_snapshot())?;
         let stx = self.syntax(c.stx());
-        let ps: &ModuleParserState = c.parser_state();
-        let ps = ps.clone().with_pos(self.pos(ps.pos()));
+        let ps = self.parser_state(c.parser_state());
         let elab = self.elaborating(c.elab_snap())?;
         Ok(c.clone()
             .with_to_snapshot(s)

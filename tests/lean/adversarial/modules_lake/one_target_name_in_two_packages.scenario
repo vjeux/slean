@@ -1,0 +1,49 @@
+Two packages whose `needs` write a target alike, without its package: `@/A:static`. Up to Lean v4.35.0 Lake keys a
+facet by the target as it is written, so the package that comes second gets the first one's, and its own library is
+not built (v4.36.0 keys it by the target it finds). What is built, and what a build says, after an edit of each.
+
+--! file lakefile.lean
+import Lake
+open Lake DSL
+package adversarial
+require dep from "dep"
+lean_lib A
+@[default_target] lean_lib Adv where
+  globs := #[.submodules `Adv]
+  needs := #[`@/A:static]
+@[default_target] lean_exe app where root := `Main; exeName := "main"
+--! file A.lean
+def a := 1
+--! file Adv/One.lean
+import D
+theorem Adv.one : d + 1 = 6 := rfl
+--! file Main.lean
+import Adv.One
+import A
+def main : IO Unit := IO.println s!"{a} {d}"
+#print axioms Adv.one
+--! file dep/lakefile.lean
+import Lake
+open Lake DSL
+package dep
+lean_lib A where
+  roots := #[`DA]
+lean_lib D where
+  needs := #[`@/A:static]
+--! file dep/DA.lean
+def da := 2
+--! file dep/D.lean
+def d := 5
+--! probe
+#eval show IO Unit from do
+  for (package, lib) in [(".", "libadversarial_A.a"), ("dep", "libdep_A.a")] do
+    let file : System.FilePath := package / ".lake" / "build" / "lib" / lib
+    IO.println s!"{file}: {← file.pathExists}"
+--! step the root's library
+--! edit A.lean: 1 ==> 3
+--! step the dependency's library, which it says it needs
+--! edit dep/DA.lean: 2 ==> 4
+--! step both
+--! edit A.lean: 3 ==> 5
+--! edit dep/D.lean: 5 ==> 2 + 3
+--! clean

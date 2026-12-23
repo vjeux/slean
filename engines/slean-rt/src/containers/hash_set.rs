@@ -39,7 +39,7 @@ impl<K: Key> HashSetExt<K> for HashSet<K> {
         Self::from_obj(raw_ops::empty_obj(capacity))
     }
     fn size(&self) -> usize {
-        raw_ops::raw(self.obj()).0
+        raw_ops::size_obj(self.obj())
     }
     fn contains(&self, k: &K) -> bool {
         raw_ops::find_entry_obj(self.obj(), k).is_some()

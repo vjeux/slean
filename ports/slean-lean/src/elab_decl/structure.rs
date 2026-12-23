@@ -624,8 +624,7 @@ pub fn add_parent_info(
     parent: lean_types::lean::elab::structure::StructParentInfo,
     s: StructState,
 ) -> StructR<lean_obj::Obj> {
-    let parents = s.parents().clone().push(parent);
-    Ok(Prod::new(unit(), s.with_parents(parents)))
+    Ok(Prod::new(unit(), s.update_parents(|p| p.push(parent))))
 }
 
 /// `findFieldInfo? fieldName`.
@@ -688,10 +687,9 @@ pub fn add_field_info(
             info.name().clone(),
             "` already exists"
         );
-        return throw_error(m, msg);
+        return throw_error(m.inner_mut(), msg);
     }
     let idx = lean_obj::Nat::from_u64(s.fields().len() as u64);
-    let fields = s.fields().clone().push(info.clone());
     let field_idx = name_map(s.field_idx()).insert(qc, info.name().clone(), idx.clone());
     let fvar_idx = fvar_map(s.fvar_id_field_idx()).insert(
         fvar_qc,
@@ -706,7 +704,7 @@ pub fn add_field_info(
         _ => s.ancestor_field_idx().clone(),
     };
     let s = s
-        .with_fields(fields)
+        .update_fields(|fields| fields.push(info.clone()))
         .with_field_idx(field_idx.into_obj())
         .with_fvar_id_field_idx(fvar_idx.into_obj())
         .with_ancestor_field_idx(ancestor);
@@ -739,16 +737,17 @@ pub fn replace_field_info(
     match name_map(s.field_idx()).get(qc, info.name()).cloned() {
         Some(idx) => {
             let i = nat_usize(&idx);
-            let fields = if i < s.fields().len() {
-                s.fields().clone().set(i, info)
+            let s = if i < s.fields().len() {
+                s.update_fields(|fields| fields.set(i, info))
             } else {
                 // `Array.set!` out of bounds: Lean's panic, the array unchanged.
-                panic_with(
+                let fields = panic_with(
                     LString::new("Error: index out of bounds"),
                     s.fields().clone(),
-                )
+                );
+                s.with_fields(fields)
             };
-            Ok(Prod::new(unit(), s.with_fields(fields)))
+            Ok(Prod::new(unit(), s))
         }
         None => {
             let msg = crate::m!(
@@ -756,7 +755,7 @@ pub fn replace_field_info(
                 info.name().clone(),
                 "` does not already exist"
             );
-            throw_error(m, msg)
+            throw_error(m.inner_mut(), msg)
         }
     }
 }
@@ -778,7 +777,7 @@ pub fn add_field_inherited_default(
             field_name,
             "` does not already exist"
         );
-        return throw_error(m, msg);
+        return throw_error(m.inner_mut(), msg);
     };
     let defaults = info
         .inherited_defaults()
@@ -841,7 +840,7 @@ pub fn solve_parent_m_vars(m: &mut TermM<'_>, e: Expr, s: StructState) -> Struct
                     parent_info.fvar().clone(),
                 )?;
                 if crate::meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), mty, pty)? {
-                    crate::meta::expr_def_eq::exports::checked_assign_impl(
+                    crate::meta::arena::checked_assign(
                         m.inner_mut(),
                         mv,
                         parent_info.fvar().clone(),
@@ -871,11 +870,12 @@ pub fn elab_param_info_updates_for_field(
     let maybe_param = move |_: &mut TermM<'_>, id: lean_types::lean::expr::FVarId| -> R<bool> {
         Ok(!fvars.contains(fvar_qc, &id))
     };
-    let r = crate::elab_decl::mutual_inductive::elab_param_info_updates_obj(
+    let r = crate::elab_decl::mutual_inductive::elab_param_info_updates(
         m,
-        struct_params,
-        binders,
+        &struct_params,
+        &binders,
         &maybe_param,
+        |m, r, msg| throw_error_at(m.inner_mut(), r, msg),
     )?;
     Ok(Prod::new(r, s))
 }
@@ -892,7 +892,7 @@ pub fn throw_existing_default_value(
         name,
         "` has already been set for this structure"
     );
-    throw_error(m, msg)
+    throw_error(m.inner_mut(), msg)
 }
 
 /// `elabFieldType structParams view`: the field's type over its own binders (auto-bound implicits
@@ -1276,7 +1276,7 @@ pub fn mk_ctor_l_ctx(
             };
             let Some(e) = e else {
                 let msg = text("Internal error in mkCtorLCtx: Non-constructor field has no value");
-                return throw_error(m, msg);
+                return throw_error(m.inner_mut(), msg);
             };
             let e = term::instantiate_mvars(m.inner_mut(), e);
             let v = replace(&fvar_map, &e);
@@ -1415,11 +1415,12 @@ fn mk_ctor_core(
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
     use slean_rt::containers::hash_map::HashMapExt;
     let ctor = struct_view_ctor(view);
-    let p = crate::elab_decl::mutual_inductive::elab_param_info_updates_obj(
+    let p = crate::elab_decl::mutual_inductive::elab_param_info_updates(
         m,
-        params.clone(),
-        args(ctor.binders()),
+        params,
+        &args(ctor.binders()),
         &|_, _| Ok(true),
+        |m, r, msg| throw_error_at(m.inner_mut(), r, msg),
     )?;
     let (binders, overrides) = (p.fst().clone(), p.snd().clone());
     if !binders.is_empty() {
@@ -1430,7 +1431,7 @@ fn mk_ctor_core(
             binders,
         );
         let msg = text("Expecting binders that update binder kinds of type parameters.");
-        return throw_error_at(m, &n, msg);
+        return throw_error_at(m.inner_mut(), &n, msg);
     }
     let cb = ctor.binders().clone();
     trace(m, ELAB_STRUCTURE.get(), move || {
@@ -2178,7 +2179,7 @@ pub fn mk_remaining_projections(
                         field.name().clone(),
                         "` has no value"
                     );
-                    return throw_error(m, msg);
+                    return throw_error(m.inner_mut(), msg);
                 };
                 let val = term::instantiate_mvars(m.inner_mut(), val);
                 let val = replace(&fvar_to_const, &val);
@@ -2655,8 +2656,7 @@ pub fn expand_ctor(
             struct_decl_name.clone(),
             DEFAULT_CTOR_NAME.get().clone(),
         );
-        let decl_name =
-            crate::elab::decl_checks::apply_visibility(m.inner_mut(), &modifiers, decl_name)?;
+        let decl_name = crate::elab::decl_checks::apply_visibility(m, &modifiers, decl_name)?;
         let rf = slean_init::core_data::init::meta::defs::syntax_mk_synthetic(arg(&struct_stx, 1));
         crate::meta::declaration_range::add_declaration_ranges_from_syntax_meta(
             m.inner_mut(),
@@ -2727,8 +2727,7 @@ pub fn expand_ctor(
         let name = get_id(&arg(&ctor, 1));
         let decl_name =
             slean_init::core_data::init::prelude::name_append(struct_decl_name.clone(), name);
-        let decl_name =
-            crate::elab::decl_checks::apply_visibility(m.inner_mut(), &ctor_modifiers, decl_name)?;
+        let decl_name = crate::elab::decl_checks::apply_visibility(m, &ctor_modifiers, decl_name)?;
         let binders = arg(&ctor, 2);
         let id = arg(&ctor, 1);
         crate::meta::declaration_range::add_declaration_ranges_from_syntax_meta(
@@ -3062,8 +3061,7 @@ fn expand_field_binder(
                 return throw_error_at(m, &id, msg);
             }
             let decl_name = slean_init::core_data::init::prelude::name_append(sdn, name.clone());
-            let decl_name =
-                crate::elab::decl_checks::apply_visibility(m.inner_mut(), &fm, decl_name)?;
+            let decl_name = crate::elab::decl_checks::apply_visibility(m, &fm, decl_name)?;
             Ok(StructFieldView::mk(
                 id.clone(),
                 fm,
@@ -3356,7 +3354,7 @@ fn with_struct_field_k(
             crate::data::vocab::message_format::of_const_name_port(struct_name.clone(), false),
             "`"
         );
-        return throw_error(m, msg);
+        return throw_error(m.inner_mut(), msg);
     };
     let names2 = lean_types::ListApi::cons(struct_name.clone(), source_struct_names.clone());
     if field_info.subobject_q().get().is_some() {
@@ -3421,7 +3419,7 @@ fn with_struct_field_k(
                 "` ",
                 detail
             );
-            return throw_error(m, msg);
+            return throw_error(m.inner_mut(), msg);
         }
         let r = get_field_default_q(m, struct_name.clone(), &params, field_name.clone(), s)?;
         let (d, s) = (r.fst().clone(), r.snd().clone());
@@ -3642,7 +3640,7 @@ fn with_struct_k(
                 lean_types::Option::none(),
                 &LArray::new(),
             )?;
-            return throw_error(m, crate::m!("Parent type mismatch: ", detail));
+            return throw_error(m.inner_mut(), crate::m!("Parent type mismatch: ", detail));
         }
         let msg = cat(
             crate::m!(
@@ -3653,7 +3651,7 @@ fn with_struct_k(
             ),
             to_parent_hint(),
         );
-        return throw_error_at(m, proj_ref, msg);
+        return throw_error_at(m.inner_mut(), proj_ref, msg);
     }
     if let Some(idx) = name_map(s.ancestor_field_idx())
         .get(qc, &struct_name)
@@ -3684,7 +3682,7 @@ fn with_struct_k(
             ),
             to_parent_hint(),
         );
-        return throw_error_at(m, proj_ref, msg);
+        return throw_error_at(m.inner_mut(), proj_ref, msg);
     }
     let proj_decl_name = slean_init::core_data::init::prelude::name_append(
         view.to_inductive_view().decl_name().clone(),
@@ -3723,7 +3721,7 @@ fn with_struct_k(
                     crate::m!("Field `", sfn.clone(), "` has already been declared"),
                     to_parent_hint(),
                 );
-                return throw_error_at(m, &pref, msg);
+                return throw_error_at(m.inner_mut(), &pref, msg);
             }
             let mut s = s;
             for field_name in all.iter() {
@@ -4200,7 +4198,7 @@ fn with_parents_go(
             .any(|r| slean_leanobj::expr_eq::expr_eqv(r.ind_f_var(), &head))
         {
             return throw_error(
-                m,
+                m.inner_mut(),
                 text("Structure cannot extend types defined in the same mutual block"),
             );
         }
@@ -4222,7 +4220,7 @@ fn with_parents_go(
                     ))),
                 );
                 let msg = cat(crate::env::exception::to_message_data(ex), hint);
-                return throw_error_at(m, &ty_stx, msg);
+                return throw_error_at(m.inner_mut(), &ty_stx, msg);
             }
         };
         let p = struct_parent_view_mk_to_parent_names(&parent_view, &parent_struct_name);
@@ -4246,7 +4244,7 @@ fn with_parents_go(
                 crate::m!("Field `", to_parent_name, "` has already been declared"),
                 to_parent_hint(),
             );
-            return throw_error(m, msg);
+            return throw_error(m.inner_mut(), msg);
         }
         let (pv, psn, tpn, c3) = (
             parent_view.clone(),
@@ -4376,7 +4374,7 @@ fn with_fields_step(
             ),
             "`"
         );
-        return throw_error(m, msg);
+        return throw_error(m.inner_mut(), msg);
     }
     let info = name_map(s.field_idx())
         .get(qc, view.name())
@@ -4440,7 +4438,7 @@ fn with_fields_step(
                 view.name().clone(),
                 "` has already been declared"
             );
-            throw_error(m, msg)
+            throw_error(m.inner_mut(), msg)
         }
         StructFieldKindView::Subobject { struct_name: n }
         | StructFieldKindView::OtherParent { struct_name: n } => {
@@ -4481,7 +4479,7 @@ fn with_fields_step(
                     inheritance
                 )),
             );
-            throw_error(m, msg)
+            throw_error(m.inner_mut(), msg)
         }
         StructFieldKindView::CopiedField | StructFieldKindView::FromSubobject => {
             let Some(default) = view.default_q().get().cloned() else {
@@ -4490,10 +4488,10 @@ fn with_fields_step(
                     view.name().clone(),
                     "` has already been declared in a parent structure"
                 );
-                return throw_error(m, msg);
+                return throw_error(m.inner_mut(), msg);
             };
             if let Some(proj_fn) = info.proj_fn_q().get() {
-                let c = mk_const_with_level_params(m.inner_mut(), proj_fn.clone())?;
+                let c = mk_const_with_level_params(m.inner_mut(), &proj_fn)?;
                 crate::elab::term::term_elab_m::add_term_info_prime(
                     m,
                     view.r#ref().clone(),
@@ -4554,7 +4552,7 @@ fn with_fields_step(
                             "Cannot override structure parameter binder kinds when overriding the default value: ",
                             params
                         );
-                        return throw_error(m, msg);
+                        return throw_error(m.inner_mut(), msg);
                     }
                     go_next(m, s)
                 }
@@ -4566,7 +4564,7 @@ fn with_fields_step(
                             view.name().clone(),
                             "` when setting auto-param tactic for inherited field"
                         );
-                        return throw_error_at(m, ty, msg);
+                        return throw_error_at(m.inner_mut(), ty, msg);
                     }
                     if !args(view.binders()).is_empty() {
                         let msg = crate::m!(
@@ -4574,7 +4572,7 @@ fn with_fields_step(
                             view.name().clone(),
                             "` when setting auto-param tactic for inherited field"
                         );
-                        return throw_error_at(m, view.binders(), msg);
+                        return throw_error_at(m.inner_mut(), view.binders(), msg);
                     }
                     go_next(m, s)
                 }
@@ -5395,12 +5393,7 @@ fn structure_prefinalize(
         })?;
         LArray::<lean_types::lean::structure::StructureParentInfo>::from_obj(r)
     };
-    crate::env::structure::direct::set_structure_parents(
-        m.inner_mut(),
-        &decl_name,
-        parent_infos.clone(),
-        &mut crate::core::rt::monad_env::default_add,
-    )?;
+    crate::env::structure::direct::set_structure_parents(m, &decl_name, parent_infos.clone())?;
     check_resolution_order(m, decl_name)?;
     // kept in the step, run later by the mutual-inductive driver: captures (spec 003 FR13)
     let caps = pack_captures(vec![
@@ -5492,8 +5485,10 @@ fn structure_finalize(
                     term::without_exporting_when(m, private, move |m| {
                         let env = m.inner().inner().env().clone();
                         if crate::env::environment::contains(env, f2.decl_name().clone(), true) {
-                            let c =
-                                mk_const_with_level_params(m.inner_mut(), f2.decl_name().clone())?;
+                            let c = crate::core::rt::monad_env::mk_const_with_level_params(
+                                m,
+                                f2.decl_name(),
+                            )?;
                             crate::elab::term::term_elab_m::add_term_info_prime(
                                 m,
                                 f2.r#ref().clone(),
@@ -5510,8 +5505,10 @@ fn structure_finalize(
                 }
                 for parent in parents.iter() {
                     if parent.add_term_info() {
-                        let c =
-                            mk_const_with_level_params(m.inner_mut(), parent.decl_name().clone())?;
+                        let c = crate::core::rt::monad_env::mk_const_with_level_params(
+                            m,
+                            parent.decl_name(),
+                        )?;
                         crate::elab::term::term_elab_m::add_term_info_prime(
                             m,
                             parent.r#ref().clone(),

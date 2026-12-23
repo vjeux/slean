@@ -139,48 +139,6 @@ pub fn burn_one(v: &mut VCGenM<'_>) {
     });
 }
 
-/// `Scope.registerJP s fv info`: `info` registered for the join point `fv`.
-pub fn scope_register_jp(
-    s: Scope,
-    fv: lean_types::lean::expr::FVarId,
-    info: lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo,
-) -> Scope {
-    use lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo;
-    use lean_types::lean::expr::FVarIdApi;
-    use lean_types::lean_std::data::tree_map::basic::TreeMap;
-    use slean_rt::containers::tree_map::TreeMapExt;
-    let jps: TreeMap<lean_types::lean::expr::FVarId, JumpSiteInfo> =
-        lean_obj::Value::from_obj(s.jps().clone());
-    let jps = jps.insert(
-        |a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId| {
-            slean_rt::containers::name::quick_cmp(a.name(), b.name())
-        },
-        fv,
-        info,
-    );
-    s.with_jps(lean_obj::Value::into_obj(jps))
-}
-
-/// `Scope.knownJP? s fv`: the jump-site information registered for the join point `fv`.
-pub fn scope_known_jp_q(
-    s: &Scope,
-    fv: &lean_types::lean::expr::FVarId,
-) -> Option<lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo> {
-    use lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo;
-    use lean_types::lean::expr::FVarIdApi;
-    use lean_types::lean_std::data::tree_map::basic::TreeMap;
-    use slean_rt::containers::tree_map::TreeMapExt;
-    let jps: TreeMap<lean_types::lean::expr::FVarId, JumpSiteInfo> =
-        lean_obj::Value::from_obj(s.jps().clone());
-    jps.get(
-        |a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId| {
-            slean_rt::containers::name::quick_cmp(a.name(), b.name())
-        },
-        fv,
-    )
-    .cloned()
-}
-
 static INST_INHABITED_FRAME_DB_V: lean_obj::LeanLazy<
     lean_types::lean::elab::tactic::vc_gen::context::FrameDB,
 > = lean_obj::LeanLazy::new(|| {
@@ -204,55 +162,9 @@ pub fn inst_inhabited_frame_db() -> lean_types::lean::elab::tactic::vc_gen::cont
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.Scope.registerJP")]
-    pub fn scope_register_jp(
-        s: Scope,
-        fv: lean_types::lean::expr::FVarId,
-        info: lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo,
-    ) -> Scope {
-        crate::tactic_do::util::init();
-        super::scope_register_jp(s, fv, info)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.Scope.knownJP?", boxed)]
-    pub fn scope_known_jp_q(
-        s: &Scope,
-        fv: &lean_types::lean::expr::FVarId,
-    ) -> lean_types::Option<lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo> {
-        crate::tactic_do::util::init();
-        lean_types::Option::from_option(super::scope_known_jp_q(s, fv))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.Scope.insertSpec")]
-    pub fn scope_insert_spec(s: Scope, thm: VCGenSpecAttrSpecTheorem) -> Scope {
-        super::scope_insert_spec(&s, thm)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.Scope.collectLocalSpecs", boxed)]
-    pub fn scope_collect_local_specs(
-        v: &mut VCGenM<'_>,
-        scope: Scope,
-        goal: MVarId,
-    ) -> MetaResult<Scope> {
-        crate::tactic_do::util::init();
-        super::scope_collect_local_specs(v, &scope, &goal)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkBackwardRules", boxed)]
     pub fn mk_backward_rules(
         m: &mut lean_types::monad::MetaM<'_>,
     ) -> MetaResult<lean_types::lean::elab::tactic::vc_gen::context::BackwardRules> {
         super::mk_backward_rules(m)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.outOfFuel", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
-    pub fn out_of_fuel(v: &mut VCGenM<'_>) -> MetaResult<bool> {
-        Ok(super::out_of_fuel(v))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.burnOne", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
-    pub fn burn_one(v: &mut VCGenM<'_>) -> MetaResult<()> {
-        super::burn_one(v);
-        Ok(())
     }
 }

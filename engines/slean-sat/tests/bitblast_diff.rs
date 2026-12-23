@@ -2,7 +2,7 @@
 //! FR9): random `BVLogicalExpr`s over every operation, with shared subexpressions, constants that
 //! trigger the AIG's folding, widths from 0, out-of-range indices and huge distances, bitblasted
 //! and turned into CNF by both; the AIG sizes and the DIMACS texts must be equal. Runs Lean
-//! v4.36.0's `lean` (`$LEAN_SYSROOT/bin/lean`, or `SLEAN_SAT_LEAN`), and is skipped without one;
+//! v4.36.0's `lean` (spec 004 FR71);
 //! `SLEAN_SAT_CASES` runs more cases than the default, which is sized for CI.
 
 mod common;
@@ -146,12 +146,19 @@ impl Gen<'_> {
                 let (op_text, op) = match k {
                     1..=3 => {
                         let n = self.distance(w);
-                        let op = match k {
-                            1 => UnOp::RotateLeft(if w == 0 { 0 } else { (n % w as u128) as u64 }),
-                            2 => UnOp::RotateRight(if w == 0 { 0 } else { (n % w as u128) as u64 }),
-                            _ => UnOp::ArithShiftRightConst(n.min(u64::MAX as u128) as u64),
+                        let text = format!("u {k} {n}");
+                        let by = if w == 0 { 0 } else { (n % w as u128) as u64 };
+                        // (one past 2^63 as a reader gives it: these differ in their high halves)
+                        let n = match u64::try_from(n) {
+                            Ok(v) => v,
+                            Err(_) => 1 << 63 | (n >> 64) as u64,
                         };
-                        (format!("u {k} {n}"), op)
+                        let op = match k {
+                            1 => UnOp::RotateLeft { by, n },
+                            2 => UnOp::RotateRight { by, n },
+                            _ => UnOp::ArithShiftRightConst { n },
+                        };
+                        (text, op)
                     }
                     0 => ("u 0".to_string(), UnOp::Not),
                     4 => ("u 4".to_string(), UnOp::Reverse),

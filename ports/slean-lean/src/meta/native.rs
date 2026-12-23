@@ -104,9 +104,7 @@ pub fn native_eq_true(
         use lean_types::lean::util::collect_level_params::StateApi as _;
         params.params().iter().cloned().collect()
     };
-    // `withoutModifyingEnv do …`.
-    let env0 = m.env();
-    let r = (|| -> R<bool> {
+    let is_true = crate::env::monad_env::without_modifying_env(m, |m| {
         let kind = native_kind(tactic_name, N_DECL.get());
         let aux_decl_name = crate::meta::imports::mk_aux_decl_name(m, kind)?;
         let decl = Declaration::defn_decl(DefinitionVal::mk(
@@ -159,9 +157,8 @@ pub fn native_eq_true(
                 throw(m, msg)
             }
         }
-    })();
-    crate::meta::imports::meta_modify_env(m, |_| env0);
-    if !r? {
+    })?;
+    if !is_true {
         return Ok(NativeEqTrueResult::not_true());
     }
     let kind = native_kind(tactic_name, N_AX.get());
@@ -203,7 +200,6 @@ pub fn native_eq_true(
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.nativeEqTrue", boxed)]
     pub fn native_eq_true(
         m: &mut MetaM<'_>,
         tactic_name: Name,

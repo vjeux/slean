@@ -99,24 +99,6 @@ pub fn eval_string_body(m: &mut MetaM<'_>, e: &Expr) -> R<LString> {
     }
 }
 
-/// `instReduceEvalOption`'s body.
-pub fn eval_option_body(m: &mut MetaM<'_>, inst: &Obj, e: &Expr) -> R<lean_types::Option<Obj>> {
-    let e = m.whnf(e.clone())?;
-    let ExprView::Const { decl_name: c, .. } = e.get_app_fn().view() else {
-        return throw_failed_to_eval(m, &e);
-    };
-    let c = c.clone();
-    let nargs = e.get_app_num_args();
-    if c == *N_OPTION_NONE.get() && nargs == 0 {
-        Ok(lean_types::Option::none())
-    } else if c == *N_OPTION_SOME.get() && nargs == 1 {
-        let a = crate::data::vocab::expr::app_arg_bang(&e);
-        Ok(lean_types::Option::some(reduce_eval_inst(m, inst, &a)?))
-    } else {
-        throw_failed_to_eval(m, &e)
-    }
-}
-
 /// `evalName e`.
 pub fn eval_name(m: &mut MetaM<'_>, e: &Expr) -> R<Name> {
     let e = m.whnf(e.clone())?;
@@ -154,28 +136,6 @@ pub fn eval_list(m: &mut MetaM<'_>, inst: &Obj, e: &Expr) -> R<List<Obj>> {
         let h = reduce_eval_inst(m, inst, &arg(&e, 1))?;
         let t = eval_list(m, inst, &arg(&e, 2))?;
         Ok(List::cons(h, t))
-    } else {
-        throw_failed_to_eval(m, &e)
-    }
-}
-
-/// `instReduceEvalFinOfNeZeroNat`'s body: `Fin.ofNat n a` is `a % n` (`Fin n` is its value).
-pub fn eval_fin_body(m: &mut MetaM<'_>, n: &Nat, e: &Expr) -> R<Nat> {
-    let e = m.whnf(e.clone())?;
-    if app_of_arity(&e, N_FIN_MK.get(), 3) {
-        let a = reduce_eval_with(m, &arg(&e, 1), eval_nat_body)?;
-        Ok(a.modulo(n))
-    } else {
-        throw_failed_to_eval(m, &e)
-    }
-}
-
-/// `instReduceEvalBitVec`'s body: the value modulo `2^n` (`BitVec n` is its `Fin (2^n)`).
-pub fn eval_bitvec_body(m: &mut MetaM<'_>, n: &Nat, e: &Expr) -> R<Nat> {
-    let e = m.whnf(e.clone())?;
-    if app_of_arity(&e, N_BITVEC_OF_FIN.get(), 2) {
-        let modulus = Nat::small(1).shiftl(n);
-        reduce_eval_with(m, &arg(&e, 1), |m, e| eval_fin_body(m, &modulus, e))
     } else {
         throw_failed_to_eval(m, &e)
     }
@@ -249,11 +209,6 @@ pub mod exports {
     use super::*;
     type Inst = lean_types::lean::meta::reduce_eval::ReduceEval<Obj>;
 
-    #[lean_obj::lean_export("_private.Lean.Meta.ReduceEval.0.Lean.Meta.throwFailedToEval", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
-    pub fn throw_failed_to_eval(m: &mut MetaM<'_>, e: Expr) -> R<Obj> {
-        super::throw_failed_to_eval(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.reduceEval", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn reduce_eval(m: &mut MetaM<'_>, inst: Inst, e: Expr) -> R<Obj> {
         super::reduce_eval_inst(m, inst.as_obj(), &e)
     }
@@ -265,55 +220,16 @@ pub mod exports {
     pub fn string_body(m: &mut MetaM<'_>, e: Expr) -> R<LString> {
         super::eval_string_body(m, &e)
     }
-    /// `instReduceEvalNat`'s `reduceEval` (`_lam_0`, untyped): [`nat_body`].
-    #[lean_obj::lean_export("Lean.Meta.instReduceEvalNat._lam_0", via = "Lean.Meta.MetaM", boxed)]
-    pub fn nat_lam_0(m: &mut MetaM<'_>, e: Obj) -> R<Obj> {
-        Ok(super::eval_nat_body(m, &Expr::from_obj(e))?.into_obj())
-    }
-    /// `instReduceEvalString`'s `reduceEval` (`_lam_0`, untyped): [`string_body`].
-    #[lean_obj::lean_export(
-        "Lean.Meta.instReduceEvalString._lam_0",
-        via = "Lean.Meta.MetaM",
-        boxed
-    )]
-    pub fn string_lam_0(m: &mut MetaM<'_>, e: Obj) -> R<Obj> {
-        Ok(super::eval_string_body(m, &Expr::from_obj(e))?.into_obj())
-    }
-    #[lean_obj::lean_export("Lean.Meta.instReduceEvalOption._private_1", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
-    pub fn option_body(m: &mut MetaM<'_>, inst: Inst, e: Expr) -> R<lean_types::Option<Obj>> {
-        super::eval_option_body(m, inst.as_obj(), &e)
-    }
     #[lean_obj::lean_export("_private.Lean.Meta.ReduceEval.0.Lean.Meta.evalName", boxed)]
     pub fn eval_name(m: &mut MetaM<'_>, e: Expr) -> R<Name> {
         super::eval_name(m, &e)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.ReduceEval.0.Lean.Meta.evalList", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn eval_list(m: &mut MetaM<'_>, inst: Inst, e: Expr) -> R<List<Obj>> {
         super::eval_list(m, inst.as_obj(), &e)
     }
     #[lean_obj::lean_export("Lean.Meta.instReduceEvalName._private_1", boxed)]
     pub fn name_body(m: &mut MetaM<'_>, e: Expr) -> R<Name> {
         super::eval_name(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.instReduceEvalList._private_1", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
-    pub fn list_body(m: &mut MetaM<'_>, inst: Inst, e: Expr) -> R<List<Obj>> {
-        super::eval_list(m, inst.as_obj(), &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.instReduceEvalFinOfNeZeroNat._private_1", erased = [1], boxed, red_arg(x0 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
-    pub fn fin_body(m: &mut MetaM<'_>, n: &Nat, e: Expr) -> R<lean_types::init::prelude::Fin> {
-        Ok(lean_types::init::prelude::Fin::from_obj(
-            super::eval_fin_body(m, n, &e)?.into_obj(),
-        ))
-    }
-    #[lean_obj::lean_export("Lean.Meta.instReduceEvalBitVec._private_1", boxed)]
-    pub fn bitvec_body(
-        m: &mut MetaM<'_>,
-        n: &Nat,
-        e: Expr,
-    ) -> R<lean_types::init::prelude::BitVec> {
-        Ok(lean_types::init::prelude::BitVec::from_obj(
-            super::eval_bitvec_body(m, n, &e)?.into_obj(),
-        ))
     }
     #[lean_obj::lean_export("Lean.Meta.instReduceEvalBool._private_1", boxed)]
     pub fn bool_body(m: &mut MetaM<'_>, e: Expr) -> R<bool> {

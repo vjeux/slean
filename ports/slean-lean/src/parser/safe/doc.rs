@@ -98,7 +98,7 @@ fn ok(s: ParserState, f: impl FnOnce(ParserState) -> ParserState) -> ParserState
 fn alternatives(mut alts: Vec<Closure>, c: &ParserContext, s: ParserState) -> ParserState {
     let last = alts.pop().expect("at least one alternative");
     let chain = alts.into_iter().rev().fold(last, |rest, p| {
-        rs(move |c, s| b::orelse_fn(&p, &rest, c, s))
+        rs(move |c, s| b::orelse_fn(p.clone(), rest.clone(), c.clone(), s))
     });
     run(&chain, c, s)
 }
@@ -116,7 +116,7 @@ fn many1_fn(p: impl PFn, c: &ParserContext, s: ParserState) -> ParserState {
 }
 
 fn optional_fn(p: impl PFn, c: &ParserContext, s: ParserState) -> ParserState {
-    b::optional_fn(&rs(p), c, s)
+    b::optional_fn(rs(p), c.clone(), s)
 }
 
 fn lookahead_fn(p: impl PFn, c: &ParserContext, s: ParserState) -> ParserState {

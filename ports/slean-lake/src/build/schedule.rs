@@ -7,8 +7,8 @@
 //! imports each module's header names as Lake fetches it ([`note_imports`]); the waiting module
 //! with the highest goes first, the order asked among equals.
 
+use slean_base::sync::Mutex;
 use std::collections::HashMap;
-use std::sync::Mutex;
 
 /// The modules fetched so far, each with the modules importing it, and the priorities computed
 /// from them (cleared whenever an import is added).

@@ -1,0 +1,104 @@
+Environments a process imports and frees again (`withImportModules`): functions evaluated in them, on
+the elaborator's thread and on tasks, and declarations added to them, which the kernel checks on a
+task. In modules `lake build` elaborates in one process, and in the probe (`lean`, the REPL, the
+editor). The module they import changes between the steps, its versions laid out alike; none of the
+modules that do so imports it itself, so that its file is that environment's alone.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Uses"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[lean_lib]]
+name = "Uses"
+globs = ["Uses.+"]
+needs = ["Adv"]
+--! file Adv/Read.lean
+namespace Adv
+def eight (n : Nat) : Nat := n + 8
+def nine : Nat := eight 1
+def countFrom (acc : Nat) : Nat → Nat
+  | 0 => acc + 10
+  | n + 1 => countFrom (acc + 1) n
+def adder (n : Nat) : Nat → Nat := fun m => n + m + 10
+def named : String := "ten"
+end Adv
+--! file Adv/Eval.lean
+import Lean
+open Lean
+
+/-- What `use` makes of the value of `name` in an environment of its own, freed after. -/
+unsafe def Adv.evalIn (α : Type) (name : Name) (use : α → β) : IO β :=
+  withImportModules #[{ module := `Adv.Read }] {} fun env => do
+    match env.evalConst α {} name with
+    | .ok v => return use v
+    | .error e => throw <| IO.userError e
+
+/-- How many of the theorems `Adv.eight i = i + 8`, `i < n`, the kernel accepts in an environment of
+their own, freed after: each is checked on a task, waited for before the environment goes. -/
+unsafe def Adv.adds (n : Nat) : IO Nat :=
+  withImportModules #[{ module := `Adv.Read }] {} fun env => do
+    let act : CoreM Nat := do
+      for i in [0:n] do
+        addDecl <| .thmDecl {
+          name := .mkSimple s!"t{i}"
+          levelParams := []
+          type := mkApp3 (mkConst ``Eq [1]) (mkConst ``Nat) (mkApp (mkConst `Adv.eight) (mkRawNatLit i))
+            (mkRawNatLit (i + 8))
+          value := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Nat) (mkRawNatLit (i + 8)) }
+      let checked := (← getEnv).toKernelEnv
+      -- (one it rejects is an axiom there)
+      return (List.range n).countP fun i =>
+        checked.find? (.mkSimple s!"t{i}") matches some (.thmInfo _)
+    let options := Elab.async.set {} true
+    return (← act.toIO { fileName := "", fileMap := default, options } { env }).1
+--! file Uses/Values.lean
+import Adv.Eval
+unsafe def Uses.values : IO (List Nat) := do
+  return [← Adv.evalIn (Nat → Nat) `Adv.eight fun f => f 1,
+    ← Adv.evalIn Nat `Adv.nine id,
+    ← Adv.evalIn (Nat → Nat → Nat) `Adv.countFrom fun f => f 0 200000,
+    ← Adv.evalIn (Nat → Nat → Nat) `Adv.countFrom fun f => f 1 200000,
+    ← Adv.evalIn (Nat → Nat → Nat) `Adv.adder fun f => f 3 4]
+#eval Uses.values
+def Uses.built (n : Nat) : Nat := n + 3
+--! file Uses/Text.lean
+import Adv.Eval
+#eval Adv.evalIn String `Adv.named (· ++ "!")
+theorem Uses.text (n : Nat) : 0 + n = n := by simp
+--! file Uses/OnTasks.lean
+import Adv.Eval
+/-- (One after another: two at once end stock Lean with a segmentation fault, one time in four when the
+machine is busy.) -/
+unsafe def Uses.onTasks : IO (List Nat) := do
+  (List.range 8).mapM fun i => do
+    let task ← IO.asTask (Adv.evalIn (Nat → Nat → Nat) `Adv.countFrom fun f => f i 200000)
+    IO.ofExcept task.get
+#eval Uses.onTasks
+--! file Uses/Checked.lean
+import Adv.Eval
+unsafe def Uses.accepted : IO (List Nat) := do
+  return [← Adv.adds 20, ← Adv.adds 30, ← Adv.adds 40]
+#eval Uses.accepted
+theorem Uses.checked (n : Nat) : n + 0 = n := by simp
+example : 2 + 2 = 4 := by decide
+--! probe
+#eval Adv.evalIn (Nat → Nat) `Adv.eight fun f => f 1
+#eval Adv.evalIn (Nat → Nat → Nat) `Adv.countFrom fun f => f 0 200000
+#eval Adv.evalIn String `Adv.named (· ++ "?")
+#eval Adv.adds 20
+#eval (Adv.eight 1, Adv.nine, Uses.built 3)
+example (n : Nat) : n + 0 = n := by simp
+--! step other values, laid out alike
+--! edit Adv/Read.lean: n + 8 ==> n + 9
+--! edit Adv/Read.lean: acc + 10 ==> acc + 20
+--! edit Adv/Read.lean: n + m + 10 ==> n + m + 20
+--! edit Adv/Read.lean: "ten" ==> "two"
+--! step the first ones back
+--! edit Adv/Read.lean: n + 9 ==> n + 8
+--! edit Adv/Read.lean: acc + 20 ==> acc + 10
+--! edit Adv/Read.lean: n + m + 20 ==> n + m + 10
+--! edit Adv/Read.lean: "two" ==> "ten"

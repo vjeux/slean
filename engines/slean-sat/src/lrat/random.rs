@@ -382,6 +382,39 @@ pub fn random_case(rng: &mut Rng) -> Case {
     case
 }
 
+/// `case` with a clause before each of its formula's clauses that has its atoms and other signs: so each of
+/// its own has the atoms of another.
+pub fn over_others_atoms(rng: &mut Rng, case: &Case) -> Case {
+    let n = case.cnf.len() as u128;
+    let others = case.cnf.iter().map(|c| {
+        let other = |&(a, s): &(u128, bool)| (a, s != rng.chance(1, 2));
+        c.iter().map(other).collect()
+    });
+    let cnf = others
+        .collect::<Vec<_>>()
+        .into_iter()
+        .chain(case.cnf.iter().cloned())
+        .collect();
+    let id = |i: &u128| i.max(&1).saturating_add(n);
+    let ids = |xs: &[u128]| xs.iter().map(id).collect::<Vec<_>>();
+    let mut proof = case.proof.clone();
+    for a in &mut proof {
+        match a {
+            Action::AddEmpty { hints, .. } | Action::AddRup { hints, .. } => *hints = ids(hints),
+            Action::AddRat {
+                hints, rat_hints, ..
+            } => {
+                *hints = ids(hints);
+                for (i, hs) in rat_hints {
+                    (*i, *hs) = (id(i), ids(hs));
+                }
+            }
+            Action::Del { ids: xs } => *xs = ids(xs),
+        }
+    }
+    Case { cnf, proof }
+}
+
 /// The proof of `case` with every number Lean's printers cannot print back as the same action
 /// made printable: step and hint ids at least 1, clause literals not 0. The printed text then
 /// parses back to these actions, up to the action kinds the formats do not record.

@@ -17,7 +17,6 @@
 //! reference's own.
 
 use super::pack::Package;
-use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_olean::closure::{ClosureModule, ModName, imports_of, mod_name_string};
 use slean_olean::decls::{
@@ -54,10 +53,6 @@ pub struct Checked {
     /// declare, the others when a check names one.
     pub decoded: (usize, usize),
 }
-
-/// The threads that read and decode the closure (spec 014 FR17): `leanchecker --fresh
-/// Mathlib.Logic.Relation` takes as long with 40 as with 174, and 480 MiB less memory.
-const DECODE_THREADS: usize = 32;
 
 /// Checks `targets` on the fast kernel: each target's own declarations in the environment of
 /// its imports, or with `fresh` every declaration of the one target's closure. `Ok` means the
@@ -119,39 +114,37 @@ pub fn check(
                 .or_insert_with(|| package_dir(search, pkg));
         }
     }
-    // The closure is read and decoded on at most `DECODE_THREADS` threads: on more, each
-    // decoding a module at once, the run is no faster and holds more (spec 014 FR17).
-    let decode_pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(threads.clamp(1, DECODE_THREADS))
-        .build()
-        .map_err(|e| format!("starting the decoding threads: {e}"))?;
-    decode_pool.install(|| {
-        mods.par_iter().enumerate().try_for_each(|(i, m)| {
-            let dir = m.name.first().and_then(|p| packages[p.as_str()]);
-            match m.held {
-                Held::Olean(k) => read_as_lean_does(dir, &closure[k], !fresh && is_target[i]),
-                Held::Pack(p, row) => {
-                    let pkg = &packs[p];
-                    if !dir.is_some_and(|d| held_where_lean_reads(d, &m.name, pkg)) {
-                        return Err(format!(
-                            "Lean's search path does not find {} in {}",
-                            mod_name_string(&m.name),
-                            pkg.path.display()
-                        ));
-                    }
-                    // A target of `replayFromImports` names the same imports in its first part as
-                    // in its last, as for its `.olean` files (`read_as_lean_does`).
-                    if !fresh && is_target[i] && pkg.first_imports(row)? != pkg.imports(row)? {
-                        return Err(format!(
-                            "{}'s parts name different imports",
-                            mod_name_string(&m.name)
-                        ));
-                    }
-                    pkg.check_headers(row)
+    // The closure is read and decoded on the threads the process's budget lends (spec 010 FR58):
+    // a decoding thread holds a few MiB (`leanchecker --fresh Mathlib.Logic.Relation` held 480 MiB
+    // more on 174 threads than on 40, spec 014 FR17), which the waves bound.
+    slean_base::concurrency::par_map(mods.len(), |i| -> Result<(), String> {
+        let m = &mods[i];
+        let dir = m.name.first().and_then(|p| packages[p.as_str()]);
+        match m.held {
+            Held::Olean(k) => read_as_lean_does(dir, &closure[k], !fresh && is_target[i]),
+            Held::Pack(p, row) => {
+                let pkg = &packs[p];
+                if !dir.is_some_and(|d| held_where_lean_reads(d, &m.name, pkg)) {
+                    return Err(format!(
+                        "Lean's search path does not find {} in {}",
+                        mod_name_string(&m.name),
+                        pkg.path.display()
+                    ));
                 }
+                // A target of `replayFromImports` names the same imports in its first part as
+                // in its last, as for its `.olean` files (`read_as_lean_does`).
+                if !fresh && is_target[i] && pkg.first_imports(row)? != pkg.imports(row)? {
+                    return Err(format!(
+                        "{}'s parts name different imports",
+                        mod_name_string(&m.name)
+                    ));
+                }
+                pkg.check_headers(row)
             }
-        })
-    })?;
+        }
+    })
+    .into_iter()
+    .collect::<Result<Vec<()>, String>>()?;
     let imports: Vec<Vec<u32>> = mods
         .iter()
         .map(|m| -> Result<Vec<u32>, String> {
@@ -202,7 +195,7 @@ pub fn check(
             proof_refs,
         },
         index,
-    ) = decode_pool.install(|| -> Result<_, String> {
+    ) = (|| -> Result<_, String> {
         let store = slean_term::Store::new();
         let estimate = lazy_exprs_estimate(&closure);
         // The infos of the modules packs hold, in the closure's order.
@@ -219,16 +212,17 @@ pub fn check(
                 }
             }
             packs[0].thaw_side(&mut store.builder())?;
-            // spec 014 FR16: the other packs, and then every pack's modules, on the decode pool's
+            // spec 010 FR58: the other packs, and then every pack's modules, on the threads the
             // process's budget lends. A workspace of modules' own `.slean` files has a pack for
             // each module, each of one row, which a pack's own decoding cannot share out: the
             // 23,617 of OpenAI's BSD workspace were mapped and decoded one after another, on one
             // core, for minutes (its `.olean` files: 41.6 s on 174 threads).
-            use rayon::prelude::{IntoParallelIterator as _, ParallelIterator as _};
-            let maps: Vec<_> = (1..packs.len())
-                .into_par_iter()
-                .map_init(|| store.builder(), |b, i| packs[i].thaw_mapped(b))
-                .collect();
+            let maps = slean_base::concurrency::par_map_init_with_mem(
+                packs.len() - 1,
+                0,
+                || store.builder(),
+                |b, i| packs[i + 1].thaw_mapped(b),
+            );
             for (pkg, map) in packs[1..].iter_mut().zip(maps) {
                 pkg.set_map(map?);
             }
@@ -236,9 +230,11 @@ pub fn check(
                 .iter()
                 .fold(estimate, |n, pkg| n.saturating_add(pkg.exprs()));
             store.reserve_exprs(exprs);
-            let mut decoded: Vec<std::vec::IntoIter<Vec<ConstantInfo>>> = (0..packs.len())
-                .into_par_iter()
-                .map(|p| packs[p].decode(&store, &rows_of[p]).map(Vec::into_iter))
+            let mut decoded: Vec<std::vec::IntoIter<Vec<ConstantInfo>>> =
+                slean_base::concurrency::par_map(packs.len(), |p| {
+                    packs[p].decode(&store, &rows_of[p]).map(Vec::into_iter)
+                })
+                .into_iter()
                 .collect::<Result<_, String>>()?;
             for m in mods.iter() {
                 if let Held::Pack(p, _) = m.held {
@@ -259,8 +255,7 @@ pub fn check(
             (infos, Some(index))
         };
         Ok(merge(&mods, images, pack_infos, index))
-    })?;
-    drop(decode_pool);
+    })()?;
     let name = |n: NameId| store.name_to_string(n);
     let module = |m: u32| mod_name_string(&mods[m as usize].name);
     let unseen = |decls: &[ExportDecl], module_of: &[u32], k: usize, n: NameId, from: u32| {
@@ -1023,11 +1018,13 @@ fn closure_infos_targets(
     use slean_olean::decode::{Decoder, tag};
     use slean_olean::term::TermsSink;
     // The names, kinds and objects of every constant.
-    let names: Vec<Vec<(NameId, u8, slean_olean::Ptr, Option<slean_olean::Ptr>)>> = closure
-        .par_iter()
-        .map_init(
+    let names: Vec<Vec<(NameId, u8, slean_olean::Ptr, Option<slean_olean::Ptr>)>> =
+        slean_base::concurrency::par_map_init_with_mem(
+            closure.len(),
+            0,
             || store.builder(),
-            |b, m| -> Result<Vec<_>, String> {
+            |b, mi| -> Result<Vec<_>, String> {
+                let m = &closure[mi];
                 let img = &m.image;
                 let mut sink = TermsSink(b);
                 let mut dec = Decoder::new(img, &mut sink);
@@ -1050,6 +1047,7 @@ fn closure_infos_targets(
                     .collect()
             },
         )
+        .into_iter()
         .collect::<Result<_, String>>()?;
     let mut first: FxHashMap<NameId, (u32, u32)> = FxHashMap::default();
     let mut shared: FxHashSet<NameId> = FxHashSet::default();
@@ -1067,45 +1065,45 @@ fn closure_infos_targets(
         Vec<slean_olean::decode::ConstantInfo<NameId, ExprId>>,
         Vec<(u32, slean_olean::Ptr)>,
         FxHashMap<u32, Vec<NameId>>,
-    )> = closure
-        .par_iter()
-        .zip(names.par_iter())
-        .zip(is_target.par_iter())
-        .map_init(
-            || store.builder(),
-            |b, ((m, cs), &target)| -> Result<_, String> {
-                let mut sink = TermsSink(b);
-                let mut dec = Decoder::new(&m.image, &mut sink);
-                let mut out = Vec::new();
-                let mut left_out = Vec::new();
-                let mut refs: FxHashMap<u32, Vec<NameId>> = FxHashMap::default();
-                let mut visited = FxHashSet::default();
-                for &(n, _, c, _) in cs {
-                    let copy = shared.contains(&n);
-                    if !target && !copy {
-                        continue;
-                    }
-                    let (ci, proof) = dec
-                        .constant_opts(c, copy)
-                        .map_err(|e| e.in_file(&m.path).to_string())?;
-                    let i = out.len() as u32;
-                    if let Some(p) = proof {
-                        // The constants the proof names, for `order_decls`.
-                        let mut rs = Vec::new();
-                        visited.clear();
-                        dec.const_refs(p, &mut visited, &mut rs)
-                            .map_err(|e| e.in_file(&m.path).to_string())?;
-                        rs.sort_unstable_by_key(|n: &NameId| n.0);
-                        rs.dedup();
-                        refs.insert(i, rs);
-                        left_out.push((i, p));
-                    }
-                    out.push(ci);
+    )> = slean_base::concurrency::par_map_init_with_mem(
+        closure.len(),
+        0,
+        || store.builder(),
+        |b, k| -> Result<_, String> {
+            let (m, cs, target) = (&closure[k], &names[k], is_target[k]);
+            let mut sink = TermsSink(b);
+            let mut dec = Decoder::new(&m.image, &mut sink);
+            let mut out = Vec::new();
+            let mut left_out = Vec::new();
+            let mut refs: FxHashMap<u32, Vec<NameId>> = FxHashMap::default();
+            let mut visited = FxHashSet::default();
+            for &(n, _, c, _) in cs {
+                let copy = shared.contains(&n);
+                if !target && !copy {
+                    continue;
                 }
-                Ok((out, left_out, refs))
-            },
-        )
-        .collect::<Result<_, String>>()?;
+                let (ci, proof) = dec
+                    .constant_opts(c, copy)
+                    .map_err(|e| e.in_file(&m.path).to_string())?;
+                let i = out.len() as u32;
+                if let Some(p) = proof {
+                    // The constants the proof names, for `order_decls`.
+                    let mut rs = Vec::new();
+                    visited.clear();
+                    dec.const_refs(p, &mut visited, &mut rs)
+                        .map_err(|e| e.in_file(&m.path).to_string())?;
+                    rs.sort_unstable_by_key(|n: &NameId| n.0);
+                    rs.dedup();
+                    refs.insert(i, rs);
+                    left_out.push((i, p));
+                }
+                out.push(ci);
+            }
+            Ok((out, left_out, refs))
+        },
+    )
+    .into_iter()
+    .collect::<Result<_, String>>()?;
     let store = store.freeze();
     let mut infos = Vec::with_capacity(decoded.len());
     let mut proofs = Vec::with_capacity(decoded.len());
@@ -1365,7 +1363,9 @@ fn visibility(
             .find(|&&n| !owners.visible(reach, from, n))
             .copied()
     };
-    ks.par_iter().try_for_each_init(
+    slean_base::concurrency::par_map_init_with_mem(
+        ks.len(),
+        0,
         || {
             (
                 Vec::<ExprId>::new(),
@@ -1373,7 +1373,9 @@ fn visibility(
                 FxHashSet::<NameId>::default(),
             )
         },
-        |(terms, visited, refs), &k| {
+        |state, j| {
+            let (terms, visited, refs) = state;
+            let k = ks[j];
             let d = &decls[k];
             terms.clear();
             refs.clear();
@@ -1403,6 +1405,9 @@ fn visibility(
             Ok(())
         },
     )
+    .into_iter()
+    .collect::<Result<Vec<()>, _>>()
+    .map(|_| ())
 }
 
 #[cfg(test)]

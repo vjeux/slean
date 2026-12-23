@@ -368,19 +368,13 @@ mod tests {
 
     /// spec 028 DEC-3: on random 3-SAT problems around the threshold (satisfiable and not), with
     /// text and binary LRAT proofs, the port prints, exits and proves exactly as Lean v4.36.0's
-    /// `cadical` binary (when an elan toolchain has it; skipped otherwise).
+    /// `cadical` binary (spec 004 FR71).
     #[test]
     fn the_app_answers_as_lean_s_cadical_binary() {
-        let home = std::env::var_os("ELAN_HOME")
-            .map(std::path::PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".elan")));
-        let Some(bin) = home
-            .map(|h| h.join("toolchains/leanprover--lean4---v4.35.0/bin/cadical"))
-            .filter(|b| b.exists())
-        else {
-            eprintln!("no Lean v4.35.0 `cadical` in elan: skipped");
+        let Some(stock) = slean_test_env::stock_lean() else {
             return;
         };
+        let bin = stock.join("bin/cadical");
         let dir = std::env::temp_dir().join(format!("slean-cadical-diff-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();

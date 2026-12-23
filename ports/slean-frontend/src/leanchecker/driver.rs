@@ -18,6 +18,7 @@ use lean_types::lean::setup::{Import, ImportApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
+use slean_kernel::{Failure, error::Detail};
 use slean_rt::containers::hash_map::HashMapExt;
 
 /// `IO.Error`.
@@ -280,7 +281,7 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
     // Opened as stock opens it, for its error on a file it cannot read.
     drop(handle_mk(&path(export_file), MODE_READ)?);
     let run = slean_kernel::kcheck::Run {
-        threads: std::thread::available_parallelism().map_or(1, |n| n.get()),
+        threads: slean_base::concurrency::budget(),
         ..Default::default()
     };
     let export = slean_kernel::kcheck::read_export(std::path::Path::new(export_file), &run)
@@ -290,25 +291,36 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
             println("Lean default kernel accepts the solution", silent)?;
             Ok(0)
         }
-        Err(e) if e.error.failure == slean_kernel::Failure::Reject => {
-            // Stock's first two lines (its `replay`'s and its exception's first; the rest of the
-            // exception, its terms, slean-kernel's checks of an export do not build).
-            println(
-                &format!(
-                    "Lean default kernel rejects the solution: while replaying declaration '{}':\n(kernel) {}",
+        Err(e) => match e.error.failure {
+            Failure::Reject => {
+                // Stock's first two lines (its `replay`'s and its exception's first; the rest of the
+                // exception, its terms, slean-kernel's checks of an export do not build), or its
+                // `replay`'s own.
+                let of_replay =
+                    matches!(&e.error.detail, Some(r) if matches!(r.detail, Detail::NotAsMade(_)));
+                let what = if of_replay {
+                    e.error.msg
+                } else {
+                    format!(
+                        "while replaying declaration '{}':\n(kernel) {}",
+                        e.name, e.error.msg
+                    )
+                };
+                println(
+                    &format!("Lean default kernel rejects the solution: {what}"),
+                    silent,
+                )?;
+                Ok(1)
+            }
+            Failure::Malformed => Err(user_error(e.error.msg)),
+            Failure::Decline => {
+                eprintln!(
+                    "slean: unsupported: slean-kernel cannot check '{}' ({})",
                     e.name, e.error.msg
-                ),
-                silent,
-            )?;
-            Ok(1)
-        }
-        Err(e) => {
-            eprintln!(
-                "slean: unsupported: slean-kernel cannot check '{}' ({})",
-                e.name, e.error.msg
-            );
-            Ok(2)
-        }
+                );
+                Ok(2)
+            }
+        },
     }
 }
 
@@ -343,7 +355,7 @@ fn fast_path(sp: &List<FilePath>, targets: &[Name], fresh: bool) -> bool {
         }
         return false;
     };
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let threads = slean_base::concurrency::budget();
     match crate::leanchecker::fast::check(&search, &names, fresh, threads) {
         Ok(c) => {
             if stats {

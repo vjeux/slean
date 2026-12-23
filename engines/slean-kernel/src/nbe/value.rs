@@ -7,7 +7,7 @@
 
 use slean_term::*;
 
-pub(crate) use super::arena::{EnvId, NO_UNFOLD, V};
+pub(crate) use super::arena::{CHEAP, EnvId, NO_UNFOLD, V};
 
 /// A universe level substitution id; [`Sub::ID`] is the identity.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -33,8 +33,10 @@ pub(crate) enum Tag {
     /// `(x : dom) → body`: `a` = the `Pi` term, `b` = environment, `c` = substitution,
     /// `d` = the domain's value.
     Pi,
-    /// The type of a lambda: a `Pi` whose codomain is the type of the lambda's body.
-    /// Fields as for [`Tag::Pi`], with `a` the lambda term.
+    /// The type of a lambda, as it was inferred ([`super::Vk::lambda_type`]): `a` = the lambda term
+    /// (its binder's name), `b` = the free variable its body was checked under, bound here
+    /// (`V::NONE` when the body's type does not name it), `c` = the body's type under it, `d` = the
+    /// domain's value.
     PiTyped,
     /// `fun x => body`: `a` = the `Lam` term, `b` = environment, `c` = substitution.
     Lam,
@@ -54,6 +56,13 @@ pub(crate) enum Tag {
     /// spec 014 DEC-21 (lazy values only): `let x := v; b`, reduced in weak head normal form:
     /// `a` = the `Let` term, `b` = environment (trimmed to the term's support), `c` = substitution.
     Let,
+    /// The type of a `let` whose body's type names its variable ([`super::Vk::let_type`]), a `let` too:
+    /// `a` = the `Let` term (its variable's name), `b` = the free variable the body was checked
+    /// under, bound here (its declaration holds its type and value), `c` = the body's type under it.
+    LetTyped,
+    /// A term with metadata around it (spec 014 FR84): `a` = the metadata, `c` = the term's value.
+    /// Another term to Lean's kernel, which looks through metadata only at a head.
+    MData,
 }
 
 /// A value node (20 bytes).
@@ -61,8 +70,11 @@ pub(crate) enum Tag {
 #[repr(C)]
 pub(crate) struct Node {
     pub tag: Tag,
-    /// The value mentions a free variable (closures: through their environment).
+    /// The value mentions a free variable (closures: through their environment): Lean's `has_fvar`.
     pub open: bool,
+    /// The value is a binder or a `let`, or a part of it is: another value may be the same term
+    /// ([`super::Vk::key`]).
+    pub binds: bool,
     pub a: u32,
     pub b: u32,
     pub c: u32,
@@ -75,11 +87,21 @@ impl Node {
         Node {
             tag,
             open,
+            binds: matches!(
+                tag,
+                Tag::Lam | Tag::Pi | Tag::PiTyped | Tag::Let | Tag::LetTyped
+            ),
             a,
             b,
             c,
             d,
         }
+    }
+
+    /// The node with `binds`: an application's or a projection's, from its parts'.
+    #[inline(always)]
+    pub fn with_binds(self, binds: bool) -> Node {
+        Node { binds, ..self }
     }
 
     /// A 32-bit hash of every field, computed from the fields one by one (the node is
@@ -103,7 +125,8 @@ pub(crate) fn mix2(x: u64, y: u64) -> u64 {
 /// Results cached on a value.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Memo {
-    /// `whnf_core`.
+    /// `whnf_core`: its full form, `V::NONE` if not found, [`CHEAP`] if a comparison met the value
+    /// first.
     pub whnf_core: V,
     /// `whnf`.
     pub whnf: V,
@@ -115,6 +138,9 @@ pub(crate) struct Memo {
     /// spec 014 DEC-21, FR79: whether `ty` is the type of a check of the value (lazy values,
     /// [`super::Vk::check_v`]), in which mode, and for which declarations.
     pub checked: CheckedTag,
+    /// The value of the same term everything found about it is kept under ([`super::Vk::key`]),
+    /// `V::NONE` if not looked for.
+    pub key: V,
 }
 
 /// What a value's memo says of its checks (spec 014 DEC-21, FR79): none, a kernel query's
@@ -175,6 +201,7 @@ impl Memo {
         ty: V::NONE,
         unfold: V::NONE,
         checked: CheckedTag::UNCHECKED,
+        key: V::NONE,
     };
 }
 
@@ -183,7 +210,8 @@ impl Memo {
 /// the frame (or empty environment) under its run of nodes and the run's length, so a
 /// lookup walks at most the run. A sparse frame (`sparse`, spec 014 FR24) holds only the
 /// values of the slots of a support set (its id in `base`, their count in `depth`), from
-/// `head`: its other slots up to `len` are the placeholder.
+/// `head`: its other slots up to `len` are the placeholder. A frame of many values holds the
+/// newest of them itself ([`EnvNode::own`]) and goes on in `tail`, a frame too (spec 014 FR88).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct EnvNode {
     pub head: V,
@@ -191,12 +219,30 @@ pub(crate) struct EnvNode {
     pub len: u32,
     pub base: EnvId,
     /// A node's values in slots 1 to `depth - 1` of its run (slot 0 is `head`): a lookup in the
-    /// run reads the node it starts at and no other (spec 014 FR56). Unused past the run.
+    /// run reads the node it starts at and no other (spec 014 FR56). Unused past the run, and in a
+    /// frame but for [`EnvNode::skip`].
     pub run: [V; super::ENV_RUN - 1],
     pub depth: u8,
     pub open: bool,
     pub frame: bool,
     pub sparse: bool,
+}
+
+impl EnvNode {
+    /// How many values a frame that is not sparse holds itself, in its first slots (kept in `base`): all
+    /// of them, or the newest when it goes on in `tail`. (None, of the empty environment.)
+    #[inline(always)]
+    pub fn own(&self) -> u32 {
+        self.base.0
+    }
+
+    /// An older frame that this one, which goes on in `tail`, goes on in too, `tail` itself or one
+    /// further down, and how many slots come before that one's (kept in `run`, which no frame has):
+    /// a lookup takes a logarithm of the frames under it, not each of them.
+    #[inline(always)]
+    pub fn skip(&self) -> (EnvId, u32) {
+        (EnvId::of_field(self.run[0].0), self.run[1].0)
+    }
 }
 
 /// A local declaration.
@@ -205,7 +251,7 @@ pub(crate) struct LocalDecl {
     pub ty: V,
     /// The value of a `let` variable, or `V::NONE`.
     pub val: V,
-    /// The name and binder info of the binder or `let` that opened it last, for the local context
+    /// The name and binder info of the binder or `let` that opened it, for the local context
     /// of an exception (spec 014 FR31) and the `let`s of a query's answer.
     pub name: NameId,
     pub bi: BinderInfo,
@@ -220,7 +266,7 @@ pub(crate) struct SubEntry {
 
 /// A base-store [`NameId`] proven not to carry `LOCAL_BIT` (safe to retain across session resets).
 /// Zero-cost `#[repr(transparent)]` wrapper: the only constructor rejects overlay IDs so
-/// cross-session caches cannot hold session-local names by construction (spec 014 FR20, FR23).
+/// cross-session caches cannot hold session-local names by construction (spec 014 FR20, FR85).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[repr(transparent)]
 pub(crate) struct BaseNameId(NameId);
@@ -235,44 +281,6 @@ impl BaseNameId {
     /// The underlying base-store [`NameId`].
     #[inline(always)]
     pub(crate) fn get(self) -> NameId {
-        self.0
-    }
-}
-
-/// A base-store [`LevelsId`] proven not to carry `LOCAL_BIT` (safe across session resets).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-#[repr(transparent)]
-pub(crate) struct BaseLevelsId(LevelsId);
-
-impl BaseLevelsId {
-    /// Returns `Some` iff `id` is a base-store level list (not an overlay `LOCAL_BIT` id).
-    #[inline(always)]
-    pub(crate) fn new(id: LevelsId) -> Option<Self> {
-        (!id.is_local()).then_some(Self(id))
-    }
-
-    /// The underlying base-store [`LevelsId`].
-    #[inline(always)]
-    pub(crate) fn get(self) -> LevelsId {
-        self.0
-    }
-}
-
-/// A base-store [`LevelId`] proven not to carry `LOCAL_BIT` (safe across session resets).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-#[repr(transparent)]
-pub(crate) struct BaseLevelId(LevelId);
-
-impl BaseLevelId {
-    /// Returns `Some` iff `id` is a base-store level (not an overlay `LOCAL_BIT` id).
-    #[inline(always)]
-    pub(crate) fn new(id: LevelId) -> Option<Self> {
-        (!id.is_local()).then_some(Self(id))
-    }
-
-    /// The underlying base-store [`LevelId`].
-    #[inline(always)]
-    pub(crate) fn get(self) -> LevelId {
         self.0
     }
 }
@@ -294,23 +302,5 @@ impl BaseExprId {
     #[inline(always)]
     pub(crate) fn get(self) -> ExprId {
         self.0
-    }
-}
-
-/// A base-store constant [`NameId`] additionally proven not to be shadowed by this session's
-/// `own_consts`, so its cross-session caches (such as `arg_masks`) cannot alias a session-local
-/// declaration (spec 014 FR17, FR20).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-#[repr(transparent)]
-pub(crate) struct StableConstId(BaseNameId);
-
-impl StableConstId {
-    /// Returns `Some` iff `id` is a base-store name and `is_own` (`own_consts.contains_key`) is false.
-    #[inline(always)]
-    pub(crate) fn new(id: NameId, is_own: bool) -> Option<Self> {
-        if is_own {
-            return None;
-        }
-        BaseNameId::new(id).map(Self)
     }
 }

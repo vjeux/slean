@@ -8,23 +8,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 fn lib_lean() -> PathBuf {
-    let root = match std::env::var_os("LEAN_SYSROOT") {
-        Some(p) => PathBuf::from(p),
-        None => {
-            let out = std::process::Command::new("lean")
-                .arg("--print-prefix")
-                .output()
-                .expect("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH");
-            PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
-        }
-    };
-    let lib = root.join("lib").join("lean");
-    assert!(
-        lib.join("Init.olean").is_file(),
-        "no Init.olean in {}",
-        lib.display()
-    );
-    lib
+    let stock = slean_test_env::stock_toolchain().unwrap_or_else(|e| panic!("{e}"));
+    stock.join("lib/lean")
 }
 
 /// spec 017 FR50: a module's files (its data parts and its IR parts) through a module pack and
@@ -73,7 +58,7 @@ fn module_packs_give_back_the_module_files() {
     }
 }
 
-/// spec 015 FR4, spec 017 FR54: a module part file a pack holds and the file system does not is
+/// spec 017 FR54: a module part file a pack holds and the file system does not is
 /// identified by the pack, nothing decoded: a module pack by its content id, a package pack by its
 /// content id and the module's row; another pack (a module rebuilt) gives another identity, and a
 /// module no pack holds none.

@@ -198,120 +198,7 @@ impl State {
     }
 }
 
-type LeanState = lean_types::lean::meta::abstract_m_vars::State;
-
-impl State {
-    /// The Rust state of a Lean `AbstractMVars.State` (its maps copied for lookups).
-    fn of_lean(s: &LeanState) -> State {
-        use lean_types::lean::meta::abstract_m_vars::StateApi as _;
-        let lmap = slean_init::core_data::lean_std::data::hash_map::basic::hash_map_to_list(
-            ::lean_obj::retype_ref(
-                crate::lean_globals::lean::level::INST_B_EQ_LEVEL_M_VAR_ID.get(),
-            ),
-            ::lean_obj::retype_ref(
-                crate::lean_globals::lean::level::INST_HASHABLE_LEVEL_M_VAR_ID.get(),
-            ),
-            ::lean_obj::retype(s.lmap().clone()),
-        )
-        .iter()
-        .map(|p| {
-            (
-                ::lean_obj::retype(p.fst().clone()),
-                ::lean_obj::retype(p.snd().clone()),
-            )
-        })
-        .collect();
-        let emap = slean_init::core_data::lean_std::data::hash_map::basic::hash_map_to_list(
-            ::lean_obj::retype_ref(crate::lean_globals::lean::expr::INST_B_EQ_M_VAR_ID.get()),
-            ::lean_obj::retype_ref(crate::lean_globals::lean::expr::INST_HASHABLE_M_VAR_ID.get()),
-            ::lean_obj::retype(s.emap().clone()),
-        )
-        .iter()
-        .map(|p| {
-            (
-                ::lean_obj::retype(p.fst().clone()),
-                ::lean_obj::retype(p.snd().clone()),
-            )
-        })
-        .collect();
-        State {
-            ngen: s.ngen().clone(),
-            lctx: s.lctx().clone(),
-            mctx: s.mctx().clone(),
-            next_param_idx: s.next_param_idx().to_small().unwrap_or(usize::MAX),
-            param_names: s.param_names().iter().cloned().collect(),
-            fvars: s.fvars().iter().cloned().collect(),
-            mvars: s.mvars().iter().cloned().collect(),
-            lmap,
-            emap,
-            lmap_log: Vec::new(),
-            emap_log: Vec::new(),
-            abstract_levels: s.abstract_levels(),
-        }
-    }
-
-    /// Back to a Lean state: `orig`'s maps with this run's insertions applied in order (Lean's
-    /// own `Std.HashMap.insert`, so the maps are laid out as Lean's would be).
-    fn into_lean(self, orig: &LeanState) -> LeanState {
-        use lean_types::lean::meta::abstract_m_vars::StateApi as _;
-        let lmap = self
-            .lmap_log
-            .into_iter()
-            .fold(orig.lmap().clone(), |m, (k, v)| {
-                ::lean_obj::retype(
-                    slean_init::core_data::lean_std::data::hash_map::basic::hash_map_insert(
-                        ::lean_obj::retype(
-                            crate::lean_globals::lean::level::INST_B_EQ_LEVEL_M_VAR_ID
-                                .get()
-                                .clone(),
-                        ),
-                        ::lean_obj::retype(
-                            crate::lean_globals::lean::level::INST_HASHABLE_LEVEL_M_VAR_ID
-                                .get()
-                                .clone(),
-                        ),
-                        ::lean_obj::retype(m),
-                        ::lean_obj::retype(k),
-                        ::lean_obj::retype(v),
-                    ),
-                )
-            });
-        let emap = self
-            .emap_log
-            .into_iter()
-            .fold(orig.emap().clone(), |m, (k, v)| {
-                ::lean_obj::retype(
-                    slean_init::core_data::lean_std::data::hash_map::basic::hash_map_insert(
-                        ::lean_obj::retype(
-                            crate::lean_globals::lean::expr::INST_B_EQ_M_VAR_ID
-                                .get()
-                                .clone(),
-                        ),
-                        ::lean_obj::retype(
-                            crate::lean_globals::lean::expr::INST_HASHABLE_M_VAR_ID
-                                .get()
-                                .clone(),
-                        ),
-                        ::lean_obj::retype(m),
-                        ::lean_obj::retype(k),
-                        ::lean_obj::retype(v),
-                    ),
-                )
-            });
-        LeanState::mk(
-            self.ngen,
-            self.lctx,
-            self.mctx,
-            Nat::small(self.next_param_idx),
-            LArray::from_vec(self.param_names),
-            LArray::from_vec(self.fvars),
-            LArray::from_vec(self.mvars),
-            lmap,
-            emap,
-            self.abstract_levels,
-        )
-    }
-}
+impl State {}
 
 /// `abstractMVars e levels`.
 pub fn abstract_mvars(
@@ -379,27 +266,6 @@ pub fn open_abstract_mvars_result(
 /// The compiled entries.
 pub mod exports {
 
-    /// `AbstractMVars.abstractExprMVars e` at `StateM State`: the term and the final state.
-    #[lean_obj::lean_export("Lean.Meta.AbstractMVars.abstractExprMVars")]
-    pub fn abstract_expr_mvars_e(e: Expr, s: LeanState) -> lean_obj::Obj {
-        let mut st = State::of_lean(&s);
-        let r = st.abstract_expr_mvars(&e);
-        lean_types::Prod::new(r, st.into_lean(&s)).into_obj()
-    }
-    /// `AbstractMVars.mkFreshId`: the name generator's current name, the generator advanced.
-    #[lean_obj::lean_export("Lean.Meta.AbstractMVars.mkFreshId")]
-    pub fn mk_fresh_id_e(s: LeanState) -> lean_obj::Obj {
-        let mut st = State::of_lean(&s);
-        let n = st.mk_fresh_id();
-        lean_types::Prod::new(n, st.into_lean(&s)).into_obj()
-    }
-    /// `AbstractMVars.mkFreshFVarId`: `{ name := ← mkFreshId }`.
-    #[lean_obj::lean_export("Lean.Meta.AbstractMVars.mkFreshFVarId")]
-    pub fn mk_fresh_fvar_id_e(s: LeanState) -> lean_obj::Obj {
-        let mut st = State::of_lean(&s);
-        let n = st.mk_fresh_id();
-        lean_types::Prod::new(FVarId::mk(n), st.into_lean(&s)).into_obj()
-    }
     use super::*;
 
     /// `Lean.Meta.abstractMVars`.
@@ -413,7 +279,6 @@ pub mod exports {
     }
 
     /// `Lean.Meta.openAbstractMVarsResult`.
-    #[lean_obj::lean_export("Lean.Meta.openAbstractMVarsResult", boxed)]
     pub fn open_abstract_mvars_result(
         m: &mut MetaM<'_>,
         a: lean_types::lean::meta::basic::AbstractMVarsResult,

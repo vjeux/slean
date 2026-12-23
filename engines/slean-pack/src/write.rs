@@ -23,8 +23,9 @@ fn put_u64(b: &mut Vec<u8>, v: u64) {
     b.extend_from_slice(&v.to_le_bytes());
 }
 
-/// The value table's three sections.
-pub fn value_sections(v: &ValueTable) -> [Section; 3] {
+/// The value table's three sections; an error for a reference to a row past the 29 bits a
+/// reference has ([`ref32`], spec 017 FR71).
+pub fn value_sections(v: &ValueTable) -> Result<[Section; 3], crate::raw::Error> {
     // 12-byte rows: kind, tag, 0 u16, refs_at, scalars_at. A row's references run to the next
     // row's `refs_at` (the reference count for the last one), its scalars likewise.
     let mut rows = Vec::with_capacity(v.rows.len() * VALUE_ROW_LEN);
@@ -39,12 +40,12 @@ pub fn value_sections(v: &ValueTable) -> [Section; 3] {
     let mut refs = Vec::with_capacity(v.refs.len() * 4);
     for &w in &v.refs {
         let r = Ref::decode(w).expect("a ref");
-        put_u32(&mut refs, ref32::encode(r, &mut wide));
+        put_u32(&mut refs, ref32::encode(r, &mut wide, v.most.refs)?);
     }
     for w in wide {
         put_u64(&mut refs, w);
     }
-    [
+    Ok([
         Section {
             kind: SectionKind::Value,
             level: 0,
@@ -63,7 +64,7 @@ pub fn value_sections(v: &ValueTable) -> [Section; 3] {
             rows: v.scalars.len() as u64,
             bytes: v.scalars.clone(),
         },
-    ]
+    ])
 }
 
 /// The list table's section: `len + 1` u32 offsets, then the ids.
@@ -151,6 +152,8 @@ pub fn content_id_of<'a>(
     let mut hasher = blake3::Hasher::new();
     hasher.update(&[profile]);
     hasher.update(toolchain);
+    // (what the packs of two sleans hold is never taken for one another: spec 017 FR73)
+    hasher.update(slean_base::made::number());
     for (kind, level, rows, len, hash) in sections {
         if !kind.in_content_id() {
             continue;
@@ -170,7 +173,8 @@ pub fn section_hash(bytes: &[u8]) -> [u8; 32] {
 }
 
 /// The most bytes of a section [`section_hash`] hashes on one thread: past it, the two subtrees
-/// BLAKE3's tree splits it into are hashed on threads of their own, down to subtrees of at most
+/// BLAKE3's tree splits it into are hashed side by side (the left one on a helper the process's
+/// thread budget lends, spec 010 FR58, else after the right one), down to subtrees of at most
 /// this many bytes, and their chaining values merged (`blake3::hazmat`): the same hash, a
 /// package pack's 2.4 GB expression section in a tenth of the time.
 const HASH_LEAF: usize = 64 << 20;
@@ -188,17 +192,13 @@ fn hash_cut(bytes: &[u8], leaf: usize) -> [u8; 32] {
 }
 
 /// The chaining values of two sibling subtrees (each its bytes and their offset in the input),
-/// the left one on a thread of its own.
+/// the left one on a helper the process's thread budget lends if it has one.
 fn subtrees(
     l: (&[u8], u64),
     r: (&[u8], u64),
     leaf: usize,
 ) -> (blake3::hazmat::ChainingValue, blake3::hazmat::ChainingValue) {
-    std::thread::scope(|s| {
-        let left = s.spawn(|| subtree(l.0, l.1, leaf));
-        let right = subtree(r.0, r.1, leaf);
-        (left.join().expect("a hashing thread"), right)
-    })
+    slean_base::concurrency::join(|| subtree(l.0, l.1, leaf), || subtree(r.0, r.1, leaf))
 }
 
 /// The chaining value of the subtree `bytes`, at offset `at` of the input.
@@ -219,7 +219,7 @@ fn subtree(bytes: &[u8], at: u64, leaf: usize) -> blake3::hazmat::ChainingValue 
 /// [`section_hash`] of each section, on a thread each (the process's kept ones, spec 044 FR28).
 pub fn section_hashes<'a>(sections: impl IntoIterator<Item = &'a [u8]>) -> Vec<[u8; 32]> {
     let sections: Vec<&[u8]> = sections.into_iter().collect();
-    slean_base::threads::on_threads(sections.len(), |i| section_hash(sections[i]))
+    slean_base::concurrency::par_map(sections.len(), |i| section_hash(sections[i]))
 }
 
 /// A section as the directory places it: its stored bytes, and (for a compact section) the
@@ -260,8 +260,8 @@ pub struct Entry {
     pub id: [u8; 16],
 }
 
-/// A pack's header (`profile`, `encoding`, `toolchain`, the content id `id`) and directory, for
-/// sections at `offsets` ([`layout`]): the first `HEADER_LEN + n * DIR_ENTRY_LEN` bytes.
+/// A pack's header (`profile`, `encoding`, `toolchain`, the content id `id`, this slean's number) and
+/// directory, for sections at `offsets` ([`layout`]): the first `HEADER_LEN + n * DIR_ENTRY_LEN` bytes.
 pub fn head(
     profile: u8,
     encoding: Codec,
@@ -280,6 +280,8 @@ pub fn head(
     out.extend_from_slice(id);
     put_u32(&mut out, 0); // bases
     put_u32(&mut out, sections.len() as u32);
+    debug_assert_eq!(out.len(), MADE_AT);
+    out.extend_from_slice(slean_base::made::number());
     out.resize(HEADER_LEN, 0);
     for (s, &off) in sections.iter().zip(offsets) {
         let start = out.len();

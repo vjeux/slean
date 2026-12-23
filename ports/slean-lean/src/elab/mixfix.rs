@@ -156,8 +156,7 @@ fn app(q: &Quot, f: Syntax, xs: &[&str]) -> Syntax {
 /// `quote ((← evalPrec prec) + 1)`.
 fn prec_plus_one(m: &mut MacroM, prec: &Syntax) -> MResult<Syntax> {
     let n = m.call(|c, s| eval_prec(prec.clone(), c, s))?;
-    let n1 = Nat::small(n.to_small().expect("precedence") + 1);
-    Ok(quote_nat(&n1))
+    Ok(quote_nat(&n.add(&Nat::small(1))))
 }
 
 fn expand(m: &mut MacroM, stx: &Syntax) -> MResult<Syntax> {

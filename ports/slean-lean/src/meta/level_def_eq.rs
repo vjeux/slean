@@ -14,8 +14,7 @@ use lean_types::lean::level::LevelMVarId;
 use slean_meta_arena::level::{LevelTraceEvent, is_level_def_eq_traced, new_level_checker};
 use slean_meta_arena::{FxHashMap, LMVarDecl, MCtx, NameGen};
 use slean_term::{
-    Frozen, LevelId, LevelView as TLevelView, Local, NameId, NameView as TNameView, Store,
-    Terms as _, TermsMut as _,
+    Frozen, LevelId, LevelView as TLevelView, Local, Store, Terms as _, TermsMut as _,
 };
 
 crate::static_name! {
@@ -27,8 +26,8 @@ crate::static_name! {
 
 /// The level questions' empty store and environment: the process's, made once (one per thread
 /// leaked a store each time a thread asked a level question).
-static EMPTY_STORE: std::sync::LazyLock<(Frozen, slean_kernel::Env)> =
-    std::sync::LazyLock::new(|| (Store::new().freeze(), slean_kernel::Env::new()));
+static EMPTY_STORE: crate::sync::LazyLock<(Frozen, slean_kernel::Env)> =
+    crate::sync::LazyLock::new(|| (Store::new().freeze(), slean_kernel::Env::new()));
 
 thread_local! {
     /// The overlay the last level question's checker left, with the ids it interned there (its
@@ -305,13 +304,12 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
             .mctx
             .engine_postponed()
             .iter()
-            .map(|&(l, r_id)| {
-                PostponedEntry::mk(
-                    r.clone(),
-                    bridge.enc_level(&chk.st, l),
-                    bridge.enc_level(&chk.st, r_id),
-                    ctx_q.clone(),
-                )
+            .map(|p| {
+                let (l, s) = (
+                    bridge.enc_level(&chk.st, p.lhs),
+                    bridge.enc_level(&chk.st, p.rhs),
+                );
+                PostponedEntry::mk(r.clone(), l, s, ctx_q.clone())
             })
             .collect();
         m.state().update(|s| {

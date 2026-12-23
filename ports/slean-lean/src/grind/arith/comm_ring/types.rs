@@ -10,10 +10,9 @@
 //!
 //! Safe code over lean-types handles; entries from export!.
 
-use super::ring_m::modify_with;
 use crate::grind::handles::Res;
+use lean_obj::Nat;
 use lean_obj::monad::{MonadHandle, ReaderLayer};
-use lean_obj::{Nat, Value};
 use lean_types::init::grind::ring::comm_solver::Poly;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::non_comm_ring_m::Context as NonCommRingContext;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::non_comm_semiring_m::Context as NonCommSemiringContext;
@@ -34,16 +33,6 @@ pub fn eq_cnstr_compare(c1: &EqCnstr, c2: &EqCnstr) -> Ordering {
         .cmp(c2.sugar())
         .then_with(|| poly_degree(c1.p()).cmp(&poly_degree(c2.p())))
         .then_with(|| c1.id().cmp(c2.id()))
-}
-
-/// The export of `EqCnstr.compare` (`Ordering` as its constructor index).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.compare", boxed, ret_repr = u8)]
-pub fn entry_eq_cnstr_compare(c1: &EqCnstr, c2: &EqCnstr) -> u8 {
-    match eq_cnstr_compare(c1, c2) {
-        Ordering::Less => 0,
-        Ordering::Equal => 1,
-        Ordering::Greater => 2,
-    }
 }
 
 /// `PolyDerivation.p d`: the polynomial the derivation ends with.
@@ -108,65 +97,6 @@ pub fn with_check_coeff_dvd<R>(
 ) -> Res<R> {
     let ctx = m.ctx().clone().with_check_coeff_dvd(true);
     m.with_ctx(&ctx, |m| x(m))
-}
-
-fn apply_state_fn<T: Value>(f: &lean_obj::Obj, x: T) -> T {
-    T::from_obj(lean_obj::closure::Closure::cast_ref(f).apply1(x.into_obj()))
-}
-
-fn call_x<M: lean_obj::monad::MonadHandle>(m: &mut M, x: &lean_obj::Obj) -> Res<lean_obj::Obj> {
-    lean_obj::closure::Closure::cast_ref(x)
-        .call(m, vec![])
-        .map_err(lean_types::lean::exception::Exception::from_obj)
-}
-
-/// `RingM.run`'s C entry signature (`x` a Lean `RingM α`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.RingM.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn entry_ring_m_run(g: &mut GoalM<'_>, ring_id: Nat, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
-    ring_m_run(g, ring_id, |m| call_x(m, &x))
-}
-
-/// `SemiringM.run`'s C entry signature (`x` a Lean `SemiringM α`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.SemiringM.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn entry_semiring_m_run(
-    g: &mut GoalM<'_>,
-    semiring_id: Nat,
-    x: lean_obj::Obj,
-) -> Res<lean_obj::Obj> {
-    semiring_m_run(g, semiring_id, |m| call_x(m, &x))
-}
-
-/// `NonCommRingM.run`'s C entry signature (`x` a Lean `NonCommRingM α`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.NonCommRingM.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn entry_non_comm_ring_m_run(
-    g: &mut GoalM<'_>,
-    ring_id: Nat,
-    x: lean_obj::Obj,
-) -> Res<lean_obj::Obj> {
-    non_comm_ring_m_run(g, ring_id, |m| call_x(m, &x))
-}
-
-/// `NonCommSemiringM.run`'s C entry signature (`x` a Lean `NonCommSemiringM α`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn entry_non_comm_semiring_m_run(
-    g: &mut GoalM<'_>,
-    semiring_id: Nat,
-    x: lean_obj::Obj,
-) -> Res<lean_obj::Obj> {
-    non_comm_semiring_m_run(g, semiring_id, |m| call_x(m, &x))
-}
-
-/// `modify' f` (`CommRing/Types.lean`): the ring extension's state updated by a Lean function.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.modify'", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-pub fn entry_modify_prime(g: &mut GoalM<'_>, f: lean_obj::Obj) -> Res<()> {
-    modify_with(g, |s| apply_state_fn(&f, s));
-    Ok(())
-}
-
-/// `withCheckCoeffDvd`'s C entry signature (`x` a Lean `RingM α`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.withCheckCoeffDvd", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn entry_with_check_coeff_dvd(m: &mut RingM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
-    with_check_coeff_dvd(m, |m| call_x(m, &x))
 }
 
 /// The values of the handwritten `Inhabited` instances (spec 002 FR16: built once per process, one

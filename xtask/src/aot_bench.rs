@@ -1,7 +1,7 @@
 //! `cargo xtask aot-bench`: Lean's benchmark programs (`tests/compile_bench`) built as Lake
 //! executables twice and run against each other (spec 004 FR60).
 //!
-//! - Lean v4.36.0's build: each module compiled to C and by its bundled clang `-O3`, as Lean's users
+//! - stock Lean's build: each module compiled to C and by its bundled clang `-O3`, as Lean's users
 //!   get it.
 //! - slean's: each module's object compiled from its IR by Cranelift (spec 017 DEC-10), linked with
 //!   slean's static runtime.
@@ -9,6 +9,7 @@
 //! Each build's output at the test size MUST be the expected one, the two builds' outputs at the
 //! benchmark size MUST be equal, and both run interleaved, their median wall times compared.
 
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -17,22 +18,22 @@ use crate::rt::{Init, normalize, parse_init, run_capture, toolchain_dir, with_su
 use crate::util::{Args, repo_root};
 
 pub const USAGE: &str = "  aot-bench --lean-src <lean4 checkout> [--toolchain DIR] [--filter TEXT] [--runs N] [--keep DIR]
-      Build each benchmark program of Lean's tests/compile_bench as a Lake executable with Lean
-      v4.36.0 (its C, clang -O3) and with slean's toolchain (default target/slean-toolchain:
+      Build each benchmark program of Lean's tests/compile_bench as a Lake executable with stock
+      Lean (its C, clang -O3) and with slean's toolchain (default target/slean-toolchain:
       objects compiled from IR), check each build's output at the test size against the expected
       one and the builds' outputs at the benchmark size against each other, then run both
       interleaved N times (default 5): median wall times, their ratio and its geometric mean.
 ";
 
 /// One of the two builds.
-struct Build {
+pub(crate) struct Build {
     /// What the report calls it.
-    name: &'static str,
-    toolchain: PathBuf,
+    pub(crate) name: &'static str,
+    pub(crate) toolchain: PathBuf,
     /// The Lake package it builds in.
-    dir: PathBuf,
+    pub(crate) dir: PathBuf,
     /// Whether its modules must be compiled from IR (slean's: `lake build -v` says so).
-    from_ir: bool,
+    pub(crate) from_ir: bool,
 }
 
 /// A benchmark program: its file in the pile and the Lake executable it is built as.
@@ -81,19 +82,17 @@ fn lakefile(programs: &[(Program, Init)]) -> String {
 }
 
 /// Builds `exe` in `b`'s package; for slean's, checks that its module was compiled from its IR.
-fn build_exe(b: &Build, exe: &str) -> Result<PathBuf, String> {
+pub(crate) fn build_exe(b: &Build, exe: &str) -> Result<PathBuf, String> {
     let path = format!(
         "{}:{}",
         b.toolchain.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let out = Command::new(b.toolchain.join("bin").join("lake"))
+    let out = users_command(b.toolchain.join("bin").join("lake"))
         .args(["build", "-v", exe])
         .current_dir(&b.dir)
         .env("PATH", path)
         .env("XDG_CACHE_HOME", b.dir.join(".xdg"))
-        .env_remove("LEAN_SYSROOT")
-        .env_remove("LEAN_PATH")
         .output()
         .map_err(|e| format!("{}: lake: {e}", b.name))?;
     let log = format!(
@@ -222,8 +221,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         std::fs::create_dir_all(&b.dir).map_err(|e| e.to_string())?;
         std::fs::write(b.dir.join("lakefile.toml"), lakefile(&programs))
             .map_err(|e| e.to_string())?;
-        std::fs::write(b.dir.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")
-            .map_err(|e| e.to_string())?;
+        let lean = format!("{}\n", slean_base::lean_release::TOOLCHAIN);
+        std::fs::write(b.dir.join("lean-toolchain"), lean).map_err(|e| e.to_string())?;
         for (p, _) in &programs {
             std::fs::copy(pile.join(&p.file), b.dir.join(format!("{}.lean", p.exe)))
                 .map_err(|e| format!("{}: {e}", p.file))?;

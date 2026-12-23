@@ -32,25 +32,15 @@ pub fn elab_info_trees(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exceptio
     }
     let tk = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(0));
     let cmd = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(2));
-    // spec 023 FR8: `#info_trees` always records full info trees; if batch elision auto-disabled
-    // `infoState.enabled` for this command, restore it here (explicit `withEnableInfoTree false`
-    // still logs the disabled error).
     let _full_guard = crate::elab::info_tree::batch::enter_full_info();
-    let reenabled = if !m.with_state(|s| s.info_state().enabled()) {
-        if crate::elab::info_tree::batch::is_auto_elided() {
-            crate::elab::info_tree::main::enable_info_tree(m, true);
-            true
-        } else {
-            let msg = crate::data::vocab::message_format::string_to_message_data_port(
-                LString::new("Info trees are disabled, can not use `#info_trees`."),
-            );
-            crate::core::rt::log::log_error(m, msg)?;
-            return Ok(());
-        }
-    } else {
-        false
-    };
-    let res = (|| -> Result<(), Exception> {
+    if !m.with_state(|s| s.info_state().enabled()) {
+        let msg = crate::data::vocab::message_format::string_to_message_data_port(LString::new(
+            "Info trees are disabled, can not use `#info_trees`.",
+        ));
+        crate::core::rt::log::log_error(m, msg)?;
+        return Ok(());
+    }
+    (|| -> Result<(), Exception> {
         elab_command(m, cmd)?;
         let info_state = m.with_state(|s| s.info_state().clone());
         let substituted = crate::elab::info_tree::basic::info_state_substitute_lazy(info_state);
@@ -78,9 +68,5 @@ pub fn elab_info_trees(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exceptio
             )?;
         }
         Ok(())
-    })();
-    if reenabled {
-        crate::elab::info_tree::main::enable_info_tree(m, false);
-    }
-    res
+    })()
 }

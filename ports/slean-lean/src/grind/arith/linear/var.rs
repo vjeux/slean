@@ -14,9 +14,7 @@ use crate::grind::handles::{Res, panic_m, throw_error};
 use crate::m;
 use crate::name;
 use lean_obj::{Int, Nat, Value};
-use lean_types::init::grind::ordered::linarith::{
-    Expr as LinExpr, ExprView as LinExprView, Poly, PolyView,
-};
+use lean_types::init::grind::ordered::linarith::{Poly, PolyView};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
@@ -142,34 +140,6 @@ fn poly_denote(s: &Struct, p: &Poly) -> Res<Expr> {
         p = q;
     }
     Ok(acc)
-}
-
-/// `Expr.denoteExpr e` (linarith's linear expressions).
-pub fn lin_expr_denote_expr(m: &mut LinearM<'_>, e: &LinExpr) -> Res<Expr> {
-    let s = get_struct(m)?;
-    lin_denote(&s, e)
-}
-
-fn lin_denote(s: &Struct, e: &LinExpr) -> Res<Expr> {
-    let app2 = |f: &Expr, a: Expr, b: Expr| Expr::app(Expr::app(f.clone(), a), b);
-    Ok(match e.view() {
-        LinExprView::Zero => s.zero().clone(),
-        LinExprView::Var { i } => var_of(s, i)?,
-        LinExprView::Add { a, b } => app2(s.add_fn(), lin_denote(s, a)?, lin_denote(s, b)?),
-        LinExprView::Sub { a, b } => app2(s.sub_fn(), lin_denote(s, a)?, lin_denote(s, b)?),
-        LinExprView::NatMul { k, a } => app2(
-            s.nsmul_fn(),
-            crate::data::vocab::expr::mk_nat_lit(k.clone()),
-            lin_denote(s, a)?,
-        ),
-        LinExprView::IntMul { k, a } => app2(
-            s.zsmul_fn(),
-            crate::data::vocab::expr3::mk_int_lit(k),
-            lin_denote(s, a)?,
-        ),
-        LinExprView::Neg { a } => Expr::app(s.neg_fn().clone(), lin_denote(s, a)?),
-        LinExprView::_Phantom(..) => return panic_m("unreachable"),
-    })
 }
 
 /// `mkEq a b` (private): `a = b` at the structure's type.

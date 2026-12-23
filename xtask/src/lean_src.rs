@@ -14,7 +14,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// The exact Lean release this branch targets (spec 036 DEC-3, DEC-4).
-pub const DEFAULT_LEAN_VERSION: &str = "4.35.0";
+pub use slean_base::lean_release::VERSION as DEFAULT_LEAN_VERSION;
 
 /// Pinned upstream GitHub source tarball for a Lean release (spec 036 FR7, DEC-3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,6 +93,11 @@ pub fn source_tarball_for(raw: &str) -> Result<SourceTarball, String> {
             "unsupported Lean version `{raw}` (pinned: 4.33.0, 4.33.1, 4.34.0, 4.34.1, 4.35.0, 4.36.0, 4.37.0)"
         )),
     }
+}
+
+/// The pinned tarball of the release this branch implements.
+pub fn own_tarball() -> SourceTarball {
+    source_tarball_for(DEFAULT_LEAN_VERSION).expect("the branch's own release is pinned")
 }
 
 /// Verified upstream `leanprover/lean4` git commit hash for an exact patch tag (`"4.33.0"`..`"4.37.0"`)
@@ -251,7 +256,7 @@ pub fn vendored() -> Result<PathBuf, String> {
     let digest = tree_digest(files_on_disk(&dir)?);
     if digest != STDLIB_DIGEST {
         return Err(format!(
-            "{}: not Lean v4.35.0's sources byte for byte (tree digest {digest}, not {STDLIB_DIGEST}); restore it with `git checkout -- {STDLIB}` (spec 036 FR7)",
+            "{}: not Lean v{DEFAULT_LEAN_VERSION}'s sources byte for byte (tree digest {digest}, not {STDLIB_DIGEST}); restore it with `git checkout -- {STDLIB}` (spec 036 FR7)",
             dir.display()
         ));
     }
@@ -533,7 +538,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let raw_version = args.value("lean-version");
     let pin = match raw_version {
         Some(v) => source_tarball_for(v)?,
-        None => SOURCE_TARBALL_4_35_0,
+        None => own_tarball(),
     };
     let cache_root = match args.value("cache-dir") {
         Some(d) => PathBuf::from(d),

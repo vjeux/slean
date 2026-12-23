@@ -4,7 +4,8 @@
 //! (with its assertion and panics), `getRecArgInfos`, `argsInGroup`, `findRecArgCandidates` and
 //! `tryCandidates` stay compiled for now.
 
-use lean_obj::{LArray, LString, Nat, Obj, Value};
+use crate::elab::port_util::text;
+use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst;
 use lean_types::lean::elab::pre_definition::structural::rec_arg_info::{RecArgInfo, RecArgInfoApi};
@@ -16,10 +17,6 @@ use lean_types::prelude::*;
 use lean_types::{Option as LOption, OptionApi, Prod};
 
 type MetaResult<T> = Result<T, Exception>;
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
 
 fn idx(n: &Nat) -> usize {
     n.to_u64()
@@ -147,7 +144,7 @@ pub fn has_bad_index_dep_q(
         let index_type = crate::meta::infer_type::exports::infer_type_imp(m, index.clone())?;
         for y in ys.iter() {
             if !indices.iter().any(|i| expr_eq(i, y))
-                && crate::meta::expr_def_eq::expr_depends_on(m, &index_type, &fvar_id(y))?
+                && crate::meta::depends_on::expr_depends_on(m, &index_type, &fvar_id(y))?
             {
                 return Ok(LOption::some(Prod::new(index.clone(), y.clone())));
             }
@@ -168,7 +165,7 @@ pub fn has_bad_param_dep_q(
 ) -> MetaResult<LOption<Prod<Expr, Expr>>> {
     for p in ind_params.iter() {
         for y in ys.iter() {
-            if crate::meta::expr_def_eq::expr_depends_on(m, p, &fvar_id(y))? {
+            if crate::meta::depends_on::expr_depends_on(m, p, &fvar_id(y))? {
                 return Ok(LOption::some(Prod::new(p.clone(), y.clone())));
             }
         }

@@ -771,22 +771,58 @@ fn pretty_m_str(f: &Format, w: usize, indent: usize, column: usize) -> String {
     pm::out(&r.ctor().expect("a pair").field(1).clone())
 }
 
+/// The same rendering through [`fmt::render`], whose state is Rust's own (`Format.pretty`'s and
+/// `TaggedText.prettyTagged`'s loop).
+fn render_str(f: &Format, w: usize, indent: usize, column: usize) -> String {
+    struct Marks(String, Nat);
+    impl fmt::Output for Marks {
+        fn push_output(&mut self, s: &str) {
+            self.0.push_str(s);
+            self.1 = self.1.add(&Nat::small(s.chars().count()));
+        }
+        fn push_newline(&mut self, indent: &Nat) {
+            let n = indent.to_small().expect("a small indentation");
+            self.0 += &format!("\n{}", " ".repeat(n));
+            self.1 = indent.clone();
+        }
+        fn column(&self) -> Nat {
+            self.1.clone()
+        }
+        fn start_tag(&mut self, tag: &Nat) {
+            self.0 += &format!("<{}|", tag.to_string());
+        }
+        fn end_tags(&mut self, count: usize) {
+            self.0 += &">".repeat(count);
+        }
+    }
+    let mut st = Marks(String::new(), Nat::small(column));
+    fmt::render(f.clone(), &Nat::small(w), &Nat::small(indent), &mut st);
+    st.0
+}
+
 /// spec 002 FR29: `Format.prettyM` renders as Lean v4.36.0 does in a monad of the caller's: over
 /// a `StateM` whose `MonadPrettyFormat` writes tags out (`<t|`, `>`), the digests of 2,100
 /// renderings of random formats of depth 7 (widths 0 to 120, varied indentation and starting
 /// columns) and of 1,000 of depth 9 equal the ones Lean computes for the same renderings with the
 /// same instance (`mixHash` over `String.hash`), and a few renderings are spelled out: tags open
 /// and close around their items, and text, lines, aligns, nests, groups and fill groups break as
-/// `Format.pretty` breaks them.
+/// `Format.pretty` breaks them. Both the renderer over the monad's closures and the one over a state
+/// of Rust's own.
 #[test]
 fn format_pretty_m_matches_lean() {
-    let run = || {
+    for renderer in [pretty_m_str, render_str] {
+        matches_lean(renderer);
+    }
+}
+
+fn matches_lean(renderer: fn(&Format, usize, usize, usize) -> String) {
+    let run = move || {
         let mut h: u64 = 7;
         let mut seen = Vec::new();
         for seed in 0..300usize {
             let (f, _) = gen_format(7, seed as u64);
             for w in [0, 3, 8, 15, 30, 60, 120] {
-                let out = pretty_m_str(&f, w, seed % 3, seed % 5);
+                let out = renderer(&f, w, seed % 3, seed % 5);
                 h = slean_base::hash::mix_hash(h, slean_base::hash::string_hash(out.as_bytes()));
                 if seed % 97 == 5 && (w == 8 || w == 30) {
                     seen.push(out);
@@ -797,7 +833,7 @@ fn format_pretty_m_matches_lean() {
         for seed in 0..200usize {
             let (f, _) = gen_format(9, (seed * 7919 + 13) as u64);
             for w in [0, 10, 25, 50, 100] {
-                let out = pretty_m_str(&f, w, seed % 4, seed % 7);
+                let out = renderer(&f, w, seed % 4, seed % 7);
                 h2 = slean_base::hash::mix_hash(h2, slean_base::hash::string_hash(out.as_bytes()));
             }
         }
@@ -1079,11 +1115,11 @@ fn name_repr_and_version_match_lean() {
         r(Name::str(num(num(name(&["a"]), 1), 2), s("q\"")), 0),
         "Lean.Name.mkStr (Lean.Name.mkNum (Lean.Name.mkNum `a 1) 2) \"q\\\"\""
     );
-    assert_eq!(d::version_string().as_str(), "4.35.0");
     assert_eq!(
-        d::githash().as_str(),
-        "eb6cafb7290e8bd5f2937522d8d804f58f02bafc"
+        d::version_string().as_str(),
+        slean_base::lean_release::VERSION
     );
+    assert_eq!(d::githash().as_str(), slean_base::lean_release::GITHASH);
 }
 
 /// spec 002 FR29: the `Inhabited` defaults of `Name` and `Syntax`.
@@ -4473,5 +4509,66 @@ fn list_array_conversions_are_exported() {
     assert_eq!(
         back.iter().map(small).collect::<Vec<_>>(),
         [Some(1), Some(2), Some(3)]
+    );
+}
+
+/// spec 002 FR35: pushing more characters than memory holds ends the process as it does in Lean, out
+/// of memory. (2^64 characters were read as none.)
+#[test]
+fn pushing_more_than_memory_holds_is_out_of_memory() {
+    const CHILD: &str = "SLEAN_PUSHN_CHILD";
+    if let Ok(e) = std::env::var(CHILD) {
+        let n = Nat::small(2).pow(&Nat::small(e.parse().unwrap()));
+        let s = slean_init::core_data::init::data::string::defs::string_pushn_impl(
+            LString::new("x"),
+            'a',
+            n,
+        );
+        unreachable!("a string of {} bytes", s.as_bytes().len());
+    }
+    for e in ["63", "64", "128"] {
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "pushing_more_than_memory_holds_is_out_of_memory"])
+            .env(CHILD, e)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(1), "2^{e}: {stderr}");
+        assert!(stderr.contains("out of memory"), "2^{e}: {stderr}");
+    }
+}
+
+/// spec 002 FR36: `Array.groupByKey` counts a group as Lean does, by whether its bucket still has the
+/// key once the group is updated, for a `BEq` that is no equality (`<` here; the size and the groups
+/// are stock Lean v4.36.0's).
+#[test]
+fn groups_are_counted_by_the_keys_their_buckets_have() {
+    use lean_obj::closure::Closure;
+    use slean_init::core_data::lean_std::data::hash_map::basic::array_group_by_key;
+    let n = |o: &lean_obj::Obj| o.unbox().unwrap();
+    let less = Closure::from_fn(2, |a| {
+        lean_obj::Obj::boxed((a[0].unbox() < a[1].unbox()) as usize)
+    });
+    let same_hash = Closure::from_fn(1, |_| lean_types::Boxed::<u64>::new(0).into_obj());
+    let by_three = Closure::from_fn(1, |a| lean_obj::Obj::boxed(a[0].unbox().unwrap() % 3));
+    let m = array_group_by_key(
+        lean_types::init::prelude::BEq::from_obj(less.into_obj()),
+        lean_types::init::prelude::Hashable::from_obj(same_hash.into_obj()),
+        by_three.into_obj(),
+        LArray::from_vec([0, 1, 2, 3, 4, 5, 7].map(lean_obj::Obj::boxed).to_vec()),
+    );
+    let m = m.into_obj();
+    let c = m.ctor().unwrap();
+    let mut groups = Vec::new();
+    let mut l = LArray::<lean_obj::Obj>::cast_ref(c.field(1)).as_slice()[0].clone();
+    while let Some(cell) = l.clone().ctor() {
+        let xs = LArray::<lean_obj::Obj>::cast_ref(cell.field(1));
+        groups.push((n(cell.field(0)), xs.iter().map(n).collect::<Vec<_>>()));
+        l = cell.field(2).clone();
+    }
+    assert_eq!(n(c.field(0)), 1);
+    assert_eq!(
+        groups,
+        [(1, vec![7]), (2, vec![3, 4, 5]), (2, vec![0, 1, 2])]
     );
 }

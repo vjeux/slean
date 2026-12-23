@@ -15,22 +15,17 @@
 
 #![forbid(unsafe_code)]
 
-/// spec 015: the ahead-of-time library of a workspace's packages (`slean build --aot`).
-mod aot;
-mod aot_scan;
-/// `slean build`, `slean setup-file`, `slean serve`: slean's `lake` and the AOT library.
+/// `slean build`, `slean setup-file`, `slean serve`: slean's `lake`.
 mod build_cli;
 /// spec 028 FR5, spec 004 FR37: `bv_decide`'s in-process CaDiCaL search, registered into
 /// slean-lean's port at startup.
 mod cadical_search;
-mod export;
+#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+mod deferred_init;
 mod gc;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod lake_worker;
 mod repl;
-/// spec 044 FR23: the session server of `lean FILE.lean` runs and the language server's workers.
-#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
-mod session_server;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod worker_decline;
 /// The REPL's input parsing (spec 034 FR1), for slean-fuzz's adversarial suites (spec 003 FR18).
@@ -75,14 +70,15 @@ const LEAN_HIDES: &[&str] = &["Lake", "LakeMain", "LeanExport", "LeanChecker"];
 /// interpreter and `runModInit` run those modules' compiled code here, as Lean does only for code
 /// its process links and initializes (spec 015 FR16).
 fn hide_packages(packages: &[&str]) {
-    let mut exact = Vec::new();
-    let mut prefixes = Vec::new();
-    for p in packages {
-        let (e, pre) = slean_ir::abi::package_symbols(p);
-        exact.extend(e);
-        prefixes.extend(pre);
-    }
+    let (exact, prefixes) = symbols_of(packages);
     slean_ir::abi::hide_symbols(exact, prefixes);
+}
+
+/// The names of the compiled code of `packages`, whole and as prefixes ([`slean_ir::abi::package_symbols`]).
+fn symbols_of(packages: &[&str]) -> (Vec<String>, Vec<String>) {
+    let each = packages.iter().map(|p| slean_ir::abi::package_symbols(p));
+    let (exact, prefixes): (Vec<_>, Vec<_>) = each.unzip();
+    (exact.concat(), prefixes.concat())
 }
 
 /// Runs the tool this process was started as, if it is not `lean` (spec 004 FR26). Its
@@ -113,15 +109,27 @@ fn started_as_repl(args: &[std::ffi::OsString]) -> bool {
 
 /// spec 035 FR10: what a program linked against slean's `libleanshared` needs of [`main`]'s setup
 /// before Lean runs in it (slean's `lean_initialize` calls it through the binary's export
-/// `slean_library_setup`): the module lookups of a natively held core, the panic hook, and the
-/// interpreter for `init!` constants. Once per process.
+/// `slean_library_setup`): the module lookups of a natively held core, the panic hook, the
+/// interpreter for `init!` constants, and how `grind`'s goals pass between slean's code and the
+/// program's (spec 003 FR27). Once per process.
 pub fn library_setup() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
+    static ONCE: slean_base::sync::Once = slean_base::sync::Once::new();
     ONCE.call_once(|| {
         slean_lean::env::native_slean::install_pack_hooks();
         slean_base::panic::install_hook();
         slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
         slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
+        lean_obj::states::set_stub_test(slean_ir::interp::is_stub_fn);
+        slean_lean::grind::goal_fields::register_states();
+        // Not in slean's own binary, which exports this setup too: its `lean`, `lake` and servers
+        // initialize as before, the watchdog by its own initializer.
+        if !SLEAN_BINARY.load(std::sync::atomic::Ordering::SeqCst) {
+            // The program's own code.
+            slean_base::natives::note_foreign_code();
+            // spec 035 FR33: the rest of `Lean` waits for the program's first use of it.
+            #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+            deferred_init::defer_for_program();
+        }
     });
 }
 
@@ -139,11 +147,11 @@ fn shim_objects(args: &[String]) -> Result<(), String> {
     let undefined: Vec<String> = undefined.into_iter().collect();
     let has = slean_ir::exe_link::library_symbols(std::path::Path::new(lib))?;
     let has = |s: &str| has.contains(s);
-    let Some(name) = slean_ir::jit::shim::shim_name(&undefined, &has, prefix) else {
+    let search = vec![std::path::PathBuf::from(search)];
+    let Some(name) = slean_ir::jit::shim::shim_name(&undefined, &search, &has, prefix)? else {
         return Ok(());
     };
     let what = format!("the programs {}", files.join(", "));
-    let search = vec![std::path::PathBuf::from(search)];
     let objs = slean_ir::jit::shim::compile_objects(
         &undefined,
         &what,
@@ -160,11 +168,43 @@ fn shim_objects(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether this process is slean's own binary ([`main`]), not a program linked against its
+/// `libleanshared` (spec 035 FR10), whose generated `main` runs [`library_setup`] first.
+static SLEAN_BINARY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The oracle's record of what ran (spec 040 FR3): with `SLEAN_INTERNAL_TRACE` naming a file, every
+/// invocation appends its arguments to it, whichever tool it is started as, before that tool runs.
+fn record_invocation() {
+    let Some(trace) = std::env::var_os("SLEAN_INTERNAL_TRACE") else {
+        return;
+    };
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(trace);
+    if let Ok(mut f) = file {
+        let line: Vec<String> = std::env::args_os()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        let _ = writeln!(f, "{}", line.join(" "));
+    }
+}
+
 /// The `slean` binary's `main` (the multi-call `lean`, spec 004 FR26).
 pub fn main() {
+    SLEAN_BINARY.store(true, std::sync::atomic::Ordering::SeqCst);
+    // spec 044 FR49: the idle process whose id is a module's
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|a| a == slean_rt::own_pid::IDLE_FLAG)
+    {
+        let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink());
+        return;
+    }
+    // spec 044 FR41: where the build that started this process has its runs noted
+    slean_rt::runs::read_environment();
     // spec 042 FR6: the language server (`lean --server`, the watchdog) and every process it
-    // starts (its session server, whose sessions the workers are, and the workers' shims; the
-    // flag is inherited) map no transparent huge page.
+    // starts (its workers: the flag is inherited) map no transparent huge page.
     #[cfg(target_os = "linux")]
     if std::env::args_os().nth(1).is_some_and(|a| a == "--server") {
         let _ = nix::sys::prctl::set_thp_disable(true);
@@ -173,12 +213,8 @@ pub fn main() {
     // threads share grows only after an RCU grace period, seconds on a loaded machine)
     slean_rt::init::reserve_fd_table();
     // spec 010 FR38: glibc's heap tuned before anything allocates much; spec 042 FR8: the
-    // language server's session server maps its large blocks apart
-    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
-    let language_server =
-        session_server::language_servers(&std::env::args_os().collect::<Vec<_>>());
-    #[cfg(not(all(target_os = "linux", feature = "slean-runtime")))]
-    let language_server = false;
+    // language server's file workers map their large blocks apart.
+    let worker = std::env::args_os().nth(1).is_some_and(|a| a == "--worker");
     // The kernel checker's runs (`leanchecker --from-export`) keep glibc's growing thresholds,
     // as the standalone `slean-kcheck` does.
     let checker = {
@@ -187,7 +223,7 @@ pub fn main() {
             .is_some_and(|p| slean_rt::io::tool_named(p, &["leanchecker"]).is_some())
             && args.iter().skip(1).any(|a| a == "--from-export")
     };
-    slean_rt::alloc::tune_system_heap(if language_server {
+    slean_rt::alloc::tune_system_heap(if worker {
         slean_rt::alloc::LANGUAGE_SERVER_MMAP_THRESHOLD_KIB
     } else if checker {
         slean_rt::alloc::CHECKER_MMAP_THRESHOLD_KIB
@@ -206,6 +242,9 @@ pub fn main() {
     // spec 004 FR37: `bv_decide`'s in-process CaDiCaL search (spec 028 FR5), which slean-lean's
     // port calls through this registration rather than depending on CaDiCaL's C++ build.
     slean_lean::sym::bv_decide::external_in_process::set_search(cadical_search::run);
+    record_invocation();
+    // Lean's end of a stack overflow, not Rust's
+    slean_rt::stack_overflow::replace_rust_handler();
     run_as_tool();
     slean_base::panic::install_hook();
     // `init!` steps compute some constants with the interpreter (spec 002 FR5); registered before
@@ -218,19 +257,6 @@ pub fn main() {
     // spec 031 FR88: while recording, a task records into the frame of the query that spawned it.
     if slean_base::log("record").is_some() {
         carry_frames_to_tasks();
-    }
-    if let Some(trace) = std::env::var_os("SLEAN_INTERNAL_TRACE") {
-        if let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(trace)
-        {
-            let line: Vec<String> = args
-                .iter()
-                .map(|a| a.to_string_lossy().into_owned())
-                .collect();
-            let _ = writeln!(f, "{}", line.join(" "));
-        }
     }
     if started_as_repl(&args) {
         let rest: Vec<String> = args[1..]
@@ -287,13 +313,6 @@ pub fn main() {
                 }
             });
         }
-        Some("export") => {
-            let rest: Vec<String> = args[2..]
-                .iter()
-                .map(|a| a.to_string_lossy().into_owned())
-                .collect();
-            std::process::exit(export::main(&rest));
-        }
         Some("build") => {
             let rest: Vec<String> = args[2..]
                 .iter()
@@ -326,20 +345,10 @@ pub fn main() {
         }
         _ => {}
     }
-    // spec 044 FR23: the session server, which runs `lean FILE.lean` runs and the language
-    // server's workers as sessions of its process (slean's runtime on Linux only).
-    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
-    if args.get(1).is_some_and(|a| a == session_server::FLAG) {
-        let rest: Vec<String> = args[2..]
-            .iter()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        std::process::exit(session_server::main(&rest));
-    }
     // spec 031 FR66: the worker slean's `lake build` runs its modules in.
     #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
     if args.get(1).is_some_and(|a| a == lake_worker::FLAG) {
-        std::process::exit(lake_worker::main());
+        slean_rt::io::process_exit(lake_worker::main());
     }
     // spec 031 FR66: a `lean` without the worker (not Linux, or without slean's runtime) says so,
     // and its `lake build` runs each module in a `lean` of its own (GitHub #2: asked anyway, macOS
@@ -350,18 +359,15 @@ pub fn main() {
         std::process::exit(0);
     }
     let args = proof_cache_flag(args);
-    // spec 043 FR7: Lake's background save of a module's snapshot runs at the lowest priority,
-    // which its threads inherit, so that it holds up none of the build's modules.
-    if std::env::var_os("SLEAN_INTERNAL_INCR_PUBLISH").is_some() {
-        let _ = slean_rt::uv::sys::setpriority(0, 19);
-    }
-    // Native code of the packages, from `slean build`: decided from the
-    // imported modules (spec 015 FR4).
-    crate::aot::set_up();
     // spec 017 FR47: what the run read of regions (SLEAN_LOG=region-stats),
     // written as the process exits: Lean's shell ends with `IO.Process.exit`.
     if slean_base::log("region-stats").is_some() {
         slean_rt::io::at_exit(write_region_stats);
+    }
+    // spec 031 FR124: the language server's watchdog defers Lean's frontend until it is needed.
+    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+    if deferred_init::is_watchdog(&args) {
+        slean_rt::startup::set_initializer(deferred_init::initialize);
     }
     match slean_frontend::lean_main_with(&args) {
         Some(code) => {
@@ -376,8 +382,8 @@ pub fn main() {
 }
 
 /// spec 017 DEC-8: `--no-proof-cache` turns the proof-term cache off (slean-elab's `proof_cache`,
-/// on by default) and leaves the command line: Lean's own option parsing never sees it (a session
-/// server declines a run with it: the cache is the process's, spec 044 FR23).
+/// on by default) and leaves the command line: Lean's own option parsing never sees it (a lake worker
+/// declines a run with it: the cache is the process's, spec 044 FR23).
 pub(crate) fn proof_cache_flag<S: AsRef<std::ffi::OsStr>>(args: Vec<S>) -> Vec<S> {
     if !args.iter().any(|a| a.as_ref() == "--no-proof-cache") {
         return args;
@@ -393,6 +399,7 @@ pub(crate) fn proof_cache_flag<S: AsRef<std::ffi::OsStr>>(args: Vec<S>) -> Vec<S
 pub fn carry_frames_to_tasks() -> bool {
     #[cfg(feature = "slean-runtime")]
     {
+        slean_lean::reuse::batch::install_read_hooks();
         let (capture, enter, exit, release) = slean_record::task_context_hooks();
         slean_rt::task_context::set_task_context_hooks(slean_rt::task_context::TaskContextHooks {
             capture,

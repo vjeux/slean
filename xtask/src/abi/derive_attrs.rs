@@ -252,11 +252,30 @@ const VIA: &[(&str, &[&str], &str)] = &[
 
 /// The object type such a value reads as inside an object (an argument of a generic type), with
 /// the same instances (lean-derive's `cast`): Lean type, classes, type.
-const VIA_BOXED: &[(&str, &[&str], &str)] = &[(
-    "Lean.Lsp.RpcRef",
-    &["ToJson", "FromJson"],
-    "crate::derive_hand::RpcRefBoxed",
-)];
+const VIA_BOXED: &[(&str, &[&str], &str)] = &[
+    (
+        "Lean.Lsp.RpcRef",
+        &["ToJson", "FromJson"],
+        "crate::derive_hand::RpcRefBoxed",
+    ),
+    // A `Nat`, which JSON has as a path (`"/1/0"`).
+    (
+        "Lean.SubExpr.Pos",
+        &["ToJson", "FromJson"],
+        "crate::lean::sub_expr::Pos",
+    ),
+];
+
+/// spec 002 FR17: the definitions with an instance of their own that is their value's (as
+/// tests/lean/elab/derived_field_types.lean shows of each): a derive over a field of theirs takes the
+/// value's. Lean type, classes.
+const AS_ITS_VALUE: &[(&str, &[&str])] = &[
+    ("Lake.MTime", &["Repr"]),
+    ("Lean.Lsp.DocumentSelector", &["ToJson", "FromJson"]),
+    ("Lean.Lsp.TextEditBatch", &["ToJson", "FromJson"]),
+    ("Lean.NameMap", &["Repr", "ToJson", "FromJson"]),
+    ("Std.Time.Second.Offset", &["DecidableEq"]),
+];
 
 /// The object type a boxed value of Lean type head `head` reads as for `class`.
 pub fn via_boxed(class: &str, head: &str) -> Option<&'static str> {
@@ -366,6 +385,14 @@ impl TypeDb {
         // named after its own namespace (Init/Meta/Defs.lean's `Lean.Syntax.instRepr`): that
         // module -> (type, class, method, instance).
         let index = self.instance_index();
+        for (t, c) in index.keys() {
+            let definition = self.record(t).is_some_and(|i| {
+                self.db.consts()[i as usize].kind == slean_pack::format::const_kind::DEFN
+            });
+            if definition {
+                self.own_insts.entry(t.clone()).or_default().insert(c);
+            }
+        }
         // A type with two instances of a class (a derived one and a hand-written one on an
         // abbreviation: `instReprLevelMVarId`, `instReprLMVarId`): which one a field gets is
         // instance resolution's, so derives over it as a field stay compiled.
@@ -447,6 +474,7 @@ impl TypeDb {
         let classes: FxHashMap<&str, &'static str> = [
             ("Lean.ToJson", "ToJson"),
             ("Lean.FromJson", "FromJson"),
+            ("Lean.Server.RpcEncodable", "RpcEncodable"),
             ("BEq", "BEq"),
             ("Hashable", "Hashable"),
             ("Repr", "Repr"),
@@ -488,6 +516,19 @@ impl TypeDb {
             v.sort();
         }
         out
+    }
+
+    /// spec 002 FR17: whether the type `head` is a definition with an instance of `class` of its own that
+    /// no derive reaches: Lean's handler takes that one for a field declared with the definition, a derive
+    /// over the type it unfolds to takes another.
+    pub(crate) fn own_inst(&self, class: &str, head: &str) -> bool {
+        let head = self.unfold_abbrev(head.to_string());
+        let own = self.own_insts.get(&head);
+        let as_its_value = |(t, cs): &(&str, &[&str])| *t == head && cs.contains(&class);
+        own.is_some_and(|cs| cs.contains(class))
+            && via(class, &head).is_none()
+            && via_boxed(class, &head).is_none()
+            && !AS_ITS_VALUE.iter().any(as_its_value)
     }
 
     /// Type `name` through its `abbrev`s (`LMVarId` is `LevelMVarId`): instance resolution
@@ -710,6 +751,12 @@ impl TypeDb {
         cv.fields[0].lean_name = fname;
         cv.fields[0].ty = ty;
         Some(Shape::Structure(cv))
+    }
+
+    /// Whether `name`, a type of one constructor, is an `inductive` and no `structure`: Lean's handlers
+    /// name its constructor where they write a structure by its fields (`Repr`, JSON).
+    fn one_ctor_inductive(&self, name: &str) -> bool {
+        !self.structures.is_empty() && !self.structures.contains(name)
     }
 
     /// A one-field structure's field: its name, its Rust type as the view types it, and the
@@ -1135,7 +1182,7 @@ impl TypeDb {
             }
         };
         match ty {
-            RustTy::Bool | RustTy::Scalar(_) => {
+            RustTy::Bool | RustTy::Scalar(_) | RustTy::Nat => {
                 let h = head?;
                 classes
                     .iter()
@@ -1301,8 +1348,11 @@ impl TypeDb {
             return true;
         }
         let (head, args) = e.map_or((None, Vec::new()), |e| self.head_args(e));
-        // A boxed one-field structure over a scalar with an object type of its own (`cast`).
-        if matches!(ty, RustTy::Bool | RustTy::Scalar(_))
+        if head.as_deref().is_some_and(|h| self.own_inst(class, h)) {
+            return false;
+        }
+        // A boxed one-field structure over a scalar, or a `Nat`, with an object type of its own (`cast`).
+        if matches!(ty, RustTy::Bool | RustTy::Scalar(_) | RustTy::Nat)
             && head
                 .as_deref()
                 .is_some_and(|h| via_boxed(class, h).is_some())
@@ -1531,6 +1581,14 @@ impl TypeDb {
             if hand_base(class, &path) {
                 continue;
             }
+            // An inductive of one constructor, kept as its field: of the classes that name the
+            // constructor, lean-derive writes `Repr`.
+            if !raw_class(class)
+                && self.trivial.contains_key(&ind.name)
+                && self.one_ctor_inductive(&ind.name)
+            {
+                continue;
+            }
             // A computed-field type's values are built through its compiled `_override`s: only the
             // classes that read them.
             if class == "FromJson" && self.computed_type(&ind.name) {
@@ -1739,8 +1797,10 @@ impl TypeDb {
                 Some((s, vs))
             }
             Shape::Structure(cv) => {
+                let inductive = self.one_ctor_inductive(&ind.name);
+                let kind = if inductive { "inductive" } else { "structure" };
                 s.push_str(&format!(
-                    "#[lean(name = \"{}\", rust = {rust_t}, structure)]\n",
+                    "#[lean(name = \"{}\", rust = {rust_t}, {kind})]\n",
                     ind.name
                 ));
                 if classes.iter().any(|c| !raw_class(c)) {
@@ -1802,67 +1862,87 @@ impl TypeDb {
                     for f in cv.fields.iter().filter(|f| !stored_not(f)) {
                         s.push_str(&format!("#[lean(raw = {})]\n", f.ident));
                     }
+                    if classes.contains(&"Hashable") {
+                        let n = last_proofs(&cv.fields)?;
+                        if n > 0 {
+                            s.push_str(&format!("#[lean(proofs = {n})]\n"));
+                        }
+                    }
                 }
                 if classes.contains(&"Repr") {
                     let exprs = self.ctor_field_types(&cv.lean_name, ind.num_params);
-                    for (i, f) in cv.fields.iter().enumerate() {
+                    // How `Repr` reads each field: `None` for a type or a proof, shown as `_`.
+                    let read = |i: usize, f: &crate::abi::views::FieldView| -> Option<String> {
                         if matches!(f.ty, RustTy::Erased) || stored_not(f) {
-                            s.push_str(&format!("#[lean(reprfield = \"{}\")]\n", f.lean_name));
-                        } else if let Some(inst) = self
-                            .repr_via
-                            .lock()
-                            .expect("repr_via")
+                            return None;
+                        }
+                        let repr_via = self.repr_via.lock().expect("repr_via");
+                        let e = exprs.get(i).map(|(_, e)| *e);
+                        // Through the instance Lean's handler chose (`repr_field_insts`).
+                        if let Some((_, inst)) = repr_via
                             .get(&path)
                             .and_then(|v| v.iter().find(|(n, _)| *n == f.lean_name))
-                            .map(|(_, i)| i.clone())
                         {
-                            // Through the instance Lean's handler chose (`repr_field_insts`).
-                            s.push_str(&format!(
-                                "#[lean(reprfield = \"{}\", get = {}, inst = \"{inst}\")]\n",
-                                f.lean_name, f.ident
-                            ));
-                        } else if let Some(w) =
-                            matches!(f.ty, RustTy::Bool | RustTy::Scalar(_) | RustTy::Obj)
-                                .then(|| {
-                                    exprs
-                                        .get(i)
-                                        .and_then(|(_, e)| self.head_args(*e).0)
-                                        .and_then(|h| via("Repr", &h))
-                                })
-                                .flatten()
+                            return Some(format!(", inst = \"{inst}\""));
+                        }
+                        // A one-field structure stored as its scalar, or a type without a view: its
+                        // wrapper's (`VIA`).
+                        let head = e.and_then(|e| self.head_args(e).0);
+                        if matches!(f.ty, RustTy::Bool | RustTy::Scalar(_) | RustTy::Obj)
+                            && let Some(w) = head.and_then(|h| via("Repr", &h))
                         {
-                            // A one-field structure stored as its scalar, or a type without a
-                            // view: its wrapper's (`VIA`).
+                            return Some(format!(", via = {w}"));
+                        }
+                        // A `Char` (its `u32`): `Char.quote`'s.
+                        if matches!(f.ty, RustTy::Char) {
+                            return Some(", char".to_string());
+                        }
+                        // A field read as another type for its `Repr` (`cast_ty`). (A scalar field
+                        // has no object to read as another type.)
+                        let scalar = matches!(
+                            f.ty,
+                            RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. }
+                        );
+                        let cast = (!scalar).then(|| self.cast_ty(&["Repr"], &f.ty, e));
+                        Some(
+                            cast.flatten()
+                                .map_or(String::new(), |c| format!(", cast = {c}")),
+                        )
+                    };
+                    let reads: Vec<Option<String>> = cv
+                        .fields
+                        .iter()
+                        .enumerate()
+                        .map(|(i, f)| read(i, f))
+                        .collect();
+                    if inductive {
+                        // The constructor applied to its explicit arguments.
+                        let explicit = self.ctor_explicit(ind, &cv.lean_name);
+                        let mut args = Vec::new();
+                        for (i, (f, r)) in cv.fields.iter().zip(&reads).enumerate() {
+                            if explicit.get(i).copied().unwrap_or(true) {
+                                args.push(match r.as_deref() {
+                                    None => "_".to_string(),
+                                    Some("") => f.ident.clone(),
+                                    Some(", char") => format!("{} = char", f.ident),
+                                    Some(r) => {
+                                        format!("{} = {}", f.ident, r.strip_prefix(", inst = ")?)
+                                    }
+                                });
+                            }
+                        }
+                        s.push_str(&format!(
+                            "#[lean(reprctor = \"{}\", args({}))]\n",
+                            cv.lean_name,
+                            args.join(", ")
+                        ));
+                    } else {
+                        for (f, r) in cv.fields.iter().zip(&reads) {
+                            let get = r.as_ref().map(|r| format!(", get = {}{r}", f.ident));
                             s.push_str(&format!(
-                                "#[lean(reprfield = \"{}\", get = {}, via = {w})]\n",
-                                f.lean_name, f.ident
-                            ));
-                        } else if matches!(f.ty, RustTy::Char) {
-                            // A `Char` (its `u32`): `Char.quote`'s.
-                            s.push_str(&format!(
-                                "#[lean(reprfield = \"{}\", get = {}, char)]\n",
-                                f.lean_name, f.ident
-                            ));
-                        } else {
-                            // A field read as another type for its `Repr` (`cast_ty`).
-                            // (A scalar field has no object to read as another type.)
-                            let scalar = matches!(
-                                f.ty,
-                                RustTy::Bool
-                                    | RustTy::Scalar(_)
-                                    | RustTy::Char
-                                    | RustTy::Enum { .. }
-                            );
-                            let cast = (!scalar)
-                                .then(|| {
-                                    self.cast_ty(&["Repr"], &f.ty, exprs.get(i).map(|(_, e)| *e))
-                                })
-                                .flatten()
-                                .map(|c| format!(", cast = {c}"))
-                                .unwrap_or_default();
-                            s.push_str(&format!(
-                                "#[lean(reprfield = \"{}\", get = {}{cast})]\n",
-                                f.lean_name, f.ident
+                                "#[lean(reprfield = \"{}\"{})]\n",
+                                f.lean_name,
+                                get.unwrap_or_default()
                             ));
                         }
                     }
@@ -1929,11 +2009,18 @@ impl TypeDb {
                             format!("{}: {}{cast} = {user}", f.ident, fty(&f.ty, &[]))
                         })
                         .collect();
+                    let proofs = if classes.contains(&"Hashable") {
+                        last_proofs(&c.fields)?
+                    } else {
+                        0
+                    };
+                    let proofs = (proofs > 0).then(|| format!("proofs = {proofs}, "));
                     s.push_str(&format!(
-                        "#[lean(ctor = \"{short}\", variant = {}, mk = <{rust_t} as {rust}Api{gargs}>::{}({}), fields({}))]\n",
+                        "#[lean(ctor = \"{short}\", variant = {}, mk = <{rust_t} as {rust}Api{gargs}>::{}({}), {}fields({}))]\n",
                         c.variant,
                         c.ident,
                         args.join(", "),
+                        proofs.unwrap_or_default(),
                         fields.join(", ")
                     ));
                     if classes.contains(&"Repr") {
@@ -2375,6 +2462,17 @@ fn rpc_only(classes: &[&str]) -> bool {
 /// argument; Lean's derive handlers skip it (`Repr` shows it as `_`).
 fn stored_not(f: &crate::abi::views::FieldView) -> bool {
     matches!(f.place, Field::Erased | Field::Void)
+}
+
+/// How many proofs come after a constructor's stored fields, which `Hashable` mixes in as 0; `None`
+/// when one comes before a stored field, where lean-derive has no place for it.
+fn last_proofs(fields: &[crate::abi::views::FieldView]) -> Option<usize> {
+    let stored = fields
+        .iter()
+        .rposition(|f| !stored_not(f))
+        .map_or(0, |i| i + 1);
+    let kept = fields[..stored].iter().all(|f| !stored_not(f));
+    kept.then_some(fields.len() - stored)
 }
 
 /// Whether `module` is one of Init's or Std's, whose derived instances slean-init exports on its

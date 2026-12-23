@@ -172,6 +172,7 @@ pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
         }
         for kind in [
             slean_pack::format::SectionKind::Ilean,
+            slean_pack::format::SectionKind::CText,
             slean_pack::format::SectionKind::LakeTraces,
         ] {
             if let Ok((sec, _)) = pack.section(kind) {
@@ -183,6 +184,9 @@ pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
                                 let _ = s.get(&k);
                             }
                         }
+                    }
+                    slean_pack::format::SectionKind::CText => {
+                        let _ = slean_pack::c_text::decode(sec);
                     }
                     _ => {
                         let _ = slean_pack::lake_traces::decode(sec);
@@ -197,7 +201,7 @@ pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
 
 /// A built part's module data read as far as the pack's reader answers for it: its arrays, and
 /// each extension's entries built from the pack where they were deferred ([`slean_lean`]'s
-/// `deferred_entries`). The objects' types are the writer's: a pack whose rows are well formed but
+/// `pack_read::build`). The objects' types are the writer's: a pack whose rows are well formed but
 /// not the module data's shapes is no part of this boundary, as an `.olean`'s objects are not
 /// (validated, then trusted).
 fn read_module_data(md: &lean_types::lean::environment::ModuleData) {
@@ -220,10 +224,19 @@ fn read_module_data(md: &lean_types::lean::environment::ModuleData) {
             continue;
         }
         let es = lean_obj::LArray::<lean_obj::Obj>::from_obj(pair.field(1).clone());
-        if slean_lean::env::pack_read::is_deferred_marker(&es) {
-            let _ = slean_lean::env::pack_read::deferred_entries(&es);
-        }
+        let _ = slean_lean::env::pack_read::build(&es);
     }
+}
+
+/// Whether `text` holds an exponent of more than five digits. v4.35.0's `Json.parse` works out `10 ^ e` for each up to
+/// 2^64, for hours, and ends the process past 2^32; v4.36.0 refuses it.
+fn has_a_huge_exponent(text: &str) -> bool {
+    text.match_indices(['e', 'E']).any(|(at, _)| {
+        let digits = text[at + 1..]
+            .trim_start_matches('+')
+            .trim_start_matches('0');
+        digits.bytes().take_while(u8::is_ascii_digit).count() > 5
+    })
 }
 
 /// A JSON text as Lean's `Json.parse` reads it (slean-data): the language server's messages and
@@ -231,6 +244,9 @@ fn read_module_data(md: &lean_types::lean::environment::ModuleData) {
 pub fn json(bytes: &[u8]) -> Outcome {
     use lean_types::init::prelude::ExceptView;
     let text = String::from_utf8_lossy(bytes);
+    if has_a_huge_exponent(&text) {
+        return Outcome::Refused;
+    }
     let r = slean_lean::data::data::json_parse::parse(lean_obj::LString::new(&text));
     match r.view() {
         ExceptView::Ok { a0 } => {

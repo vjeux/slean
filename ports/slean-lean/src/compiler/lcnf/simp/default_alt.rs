@@ -1,25 +1,11 @@
 //! Port of `Lean.Compiler.LCNF.Simp.DefaultAlt` (`src/Lean/Compiler/LCNF/Simp/DefaultAlt.lean`,
-//! Lean v4.35.0) at Lean's ABI: the alternatives alpha-equivalent to the one whose code the most
-//! alternatives share folded into one `default` alternative, over Lean's `Simp.State` (the Rust
-//! driver keeps its own, `simp.rs`).
+//! Lean v4.35.0) at Lean's ABI: the alternative whose code the most alternatives share. (The folding
+//! of those into one `default` alternative is the arena's, `arena/simp_main.rs`.)
 
 use crate::compiler::lcnf::basic::alt_code;
-use crate::compiler::lcnf::simp::simp_m::mark_simplified;
 use lean_obj::{LArray, Nat};
-use lean_types::lean::compiler::lcnf::basic::{Alt, AltView, Param, Purity};
-use lean_types::lean::exception::Exception;
-use lean_types::monad::LcnfSimpM;
+use lean_types::lean::compiler::lcnf::basic::{Alt, Purity};
 use lean_types::prelude::*;
-
-type Res<T> = Result<T, Exception>;
-
-/// `alt.getParams`.
-fn alt_params(alt: &Alt) -> LArray<Param> {
-    match alt.view() {
-        AltView::Alt { params, .. } => params.clone(),
-        _ => LArray::new(),
-    }
-}
 
 /// `alts[i]!`: past the end, the runtime's out-of-bounds panic and `default`.
 fn alt_get_bang(alts: &[Alt], i: usize) -> Alt {
@@ -64,56 +50,9 @@ fn get_max_occs(alts: &[Alt]) -> (Alt, usize) {
     (max_alt, max)
 }
 
-/// `addDefaultAlt alts`: unless there is a `default` alternative already, the alternatives alpha
-/// equivalent to the one `getMaxOccs` picks replaced by one `default` alternative.
-pub fn add_default_alt(s: &mut LcnfSimpM<'_>, alts: LArray<Alt>) -> Res<LArray<Alt>> {
-    if alts.len() <= 1
-        || alts
-            .iter()
-            .any(|a| matches!(a.view(), AltView::Default { .. }))
-    {
-        return Ok(alts);
-    }
-    let v: Vec<Alt> = alts.iter().cloned().collect();
-    let (max, noccs) = get_max_occs(&v);
-    if noccs == 1 {
-        return Ok(alts);
-    }
-    let mut alts_new = Vec::new();
-    let mut first = true;
-    mark_simplified(s);
-    let m = s.inner_mut().inner_mut();
-    for alt in &v {
-        if codes_alpha_eqv(alt, &max) {
-            crate::compiler::lcnf::compiler_m_ports::entries::erase_params(
-                m,
-                Purity::Pure,
-                &alt_params(alt),
-            )?;
-            if !first {
-                crate::compiler::lcnf::compiler_m_ports::entries::erase_code(
-                    m,
-                    Purity::Pure,
-                    alt_code(alt),
-                )?;
-            }
-            first = false;
-        } else {
-            alts_new.push(alt.clone());
-        }
-    }
-    alts_new.push(Alt::default(alt_code(&max).clone()));
-    Ok(LArray::from_vec(alts_new))
-}
-
 /// Entries for the generated exports (`ports.txt`, tactic-do's section).
 pub mod entries {
     use super::*;
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.addDefaultAlt", boxed)]
-    pub fn add_default_alt(s: &mut LcnfSimpM<'_>, alts: LArray<Alt>) -> Res<LArray<Alt>> {
-        super::add_default_alt(s, alts)
-    }
 
     #[lean_obj::lean_export(
         "_private.Lean.Compiler.LCNF.Simp.DefaultAlt.0.Lean.Compiler.LCNF.Simp.getMaxOccs",

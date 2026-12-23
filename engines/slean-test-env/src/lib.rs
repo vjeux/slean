@@ -1,0 +1,564 @@
+//! What a test needs beside the tree (spec 004 FR71): the toolchain `cargo xtask slean` built from
+//! the tree's sources, stock Lean, Lean's own sources. A test that does not find what it needs
+//! fails. One that returned early instead was counted as passed: 31 of the kernel's tests passed
+//! without a toolchain, or ran an older kernel's (Dec 21).
+//!
+//! `SLEAN_TESTS_MAY_SKIP=1` makes such a test skip instead. Only a run that lists what it skipped
+//! sets it (CI's, whose machines have none of these): each skipped test prints `SKIPPED <test>` and
+//! adds its line to `target/skipped-tests.txt`.
+#![forbid(unsafe_code)]
+
+pub mod versions;
+
+use slean_base::sync::OnceLock;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// The variable that lets a test skip when it is `1`.
+pub const MAY_SKIP: &str = "SLEAN_TESTS_MAY_SKIP";
+
+/// The lines of the tests that skipped, one each, from the tree's root.
+pub const SKIPPED: &str = "target/skipped-tests.txt";
+
+/// The version of stock Lean the tests compare with, and its name as a project's `lean-toolchain` and elan
+/// have it.
+use slean_base::lean_release::GITHASH;
+pub use slean_base::lean_release::{TOOLCHAIN, VERSION as LEAN_VERSION};
+
+/// The file in a slean toolchain that `cargo xtask slean` writes last, naming the sources it was
+/// built from (spec 040 FR19): a failed build leaves none, and the oracle refuses a toolchain
+/// without it or built from other sources.
+pub const BUILD_STAMP: &str = "slean-build.json";
+
+/// The tree's root, as a process started from it names it: a test compares such names.
+pub fn root() -> PathBuf {
+    let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    root.canonicalize().unwrap_or_else(|_| root.to_path_buf())
+}
+
+/// What `found` holds. When it is missing the calling test fails, or, where a run allows it
+/// ([`MAY_SKIP`]), is recorded as skipped: `None`, and the test returns.
+pub fn need<T>(what: &str, found: Result<T, String>) -> Option<T> {
+    let why = match found {
+        Ok(t) => return Some(t),
+        Err(why) => why,
+    };
+    let may_skip = std::env::var_os(MAY_SKIP).is_some_and(|v| v == "1");
+    assert!(
+        may_skip,
+        "this test needs {what}: {why} (spec 004 FR71; {MAY_SKIP}=1 skips it)"
+    );
+    // libtest names a test's thread after the test.
+    let thread = std::thread::current();
+    let line = format!(
+        "SKIPPED {}: it needs {what}: {why}\n",
+        thread.name().unwrap_or("a test")
+    );
+    eprint!("{line}");
+    record(&root().join(SKIPPED), &line)
+        .unwrap_or_else(|e| panic!("a skipped test must be recorded: {SKIPPED}: {e}"));
+    None
+}
+
+/// Adds `line` to `file` in one write, so that tests running at once do not mix theirs.
+fn record(file: &Path, line: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    std::fs::create_dir_all(file.parent().unwrap_or(Path::new(".")))?;
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)?
+        .write_all(line.as_bytes())
+}
+
+/// The toolchain at `target/slean-toolchain`, of the tree's sources ([`of_the_tree`]).
+pub fn slean_toolchain() -> Option<PathBuf> {
+    static FOUND: OnceLock<Result<PathBuf, String>> = OnceLock::new();
+    let found = FOUND.get_or_init(|| {
+        let dir = root().join("target/slean-toolchain");
+        of_the_tree(&dir, &root()).map(|()| dir)
+    });
+    need("slean's toolchain of these sources", found.clone())
+}
+
+/// The variable that says where stock Lean's toolchain is.
+pub const STOCK_AT: &str = "LEAN_SYSROOT";
+
+/// Stock Lean's toolchain, of the version slean targets ([`stock_toolchain`]).
+pub fn stock_lean() -> Option<PathBuf> {
+    need(&format!("stock Lean v{LEAN_VERSION}"), stock_toolchain())
+}
+
+/// Stock Lean's toolchain, of the version slean targets: `$LEAN_SYSROOT`, else elan's. Never slean's
+/// ([`refuse_slean`]).
+pub fn stock_toolchain() -> Result<PathBuf, String> {
+    static FOUND: OnceLock<Result<PathBuf, String>> = OnceLock::new();
+    let found = FOUND.get_or_init(|| {
+        let dir = match std::env::var_os(STOCK_AT) {
+            Some(dir) => PathBuf::from(dir),
+            None => elans(TOOLCHAIN)?,
+        };
+        is_stock(&dir).map(|()| dir)
+    });
+    found.clone()
+}
+
+/// An error where the toolchain at `dir` is not stock Lean's of the version slean targets: what another one
+/// says is no reference, and a check that takes it for one compares with it and says nothing of it.
+pub fn is_stock(dir: &Path) -> Result<(), String> {
+    is_stock_of(dir, LEAN_VERSION)
+}
+
+/// [`is_stock`] for the release `wanted`. Its `lean` is asked three things: its version (with the release's
+/// commit, where that is slean's own: one built from changed sources says the same number), whether it is slean
+/// ([`refuse_slean`]), and where its toolchain is: elan's `bin/lean` answers all for the toolchain of
+/// the directory it runs in, which need not be that of the check.
+pub fn is_stock_of(dir: &Path, wanted: &str) -> Result<(), String> {
+    let lean = lean_of(dir);
+    let (_, version) = ask(dir, "--version").map_err(|e| format!("{e} (set LEAN_SYSROOT)"))?;
+    let commit = wanted != LEAN_VERSION || version.contains(&format!("commit {GITHASH},"));
+    if !version.contains(&format!("version {wanted},")) || !commit {
+        return Err(format!(
+            "{} says {version}: stock Lean {wanted}'s is wanted",
+            lean.display()
+        ));
+    }
+    refuse_slean(dir)?;
+    let (_, prefix) = ask(dir, "--print-prefix")?;
+    let whole = |p: &Path| {
+        p.canonicalize()
+            .map_err(|e| format!("{}: {e}", p.display()))
+    };
+    if whole(Path::new(&prefix))? != whole(dir)? {
+        return Err(format!(
+            "{} is of the toolchain at {prefix}: give that one",
+            lean.display()
+        ));
+    }
+    Ok(())
+}
+
+/// The stock toolchain that a program of it given by hand is of (`--reference DIR/bin/lake`), as
+/// [`is_stock`] has it.
+pub fn stock_program(program: &Path) -> Result<PathBuf, String> {
+    let at = |e: std::io::Error| format!("{}: {e}", program.display());
+    let program = program.canonicalize().map_err(at)?;
+    let dir = program.parent().and_then(Path::parent);
+    let dir = dir.ok_or_else(|| format!("{}: not a toolchain's bin/…", program.display()))?;
+    is_stock(dir).map(|()| program)
+}
+
+/// Where elan keeps the toolchain `name` (`leanprover/lean4:v4.33.1` in `leanprover--lean4---v4.33.1`).
+fn elans(name: &str) -> Result<PathBuf, String> {
+    let elan = match std::env::var_os("ELAN_HOME") {
+        Some(dir) => PathBuf::from(dir),
+        None => {
+            PathBuf::from(std::env::var_os("HOME").ok_or("LEAN_SYSROOT is not set")?).join(".elan")
+        }
+    };
+    let dir = name.replace('/', "--").replace(':', "---");
+    Ok(elan.join("toolchains").join(dir))
+}
+
+/// An error where the toolchain at `dir` is slean's and stock Lean's is wanted: both say the same version, and a
+/// check that compares slean with itself finds everything equal. Its `lean` is asked: stock Lean's, of any
+/// version, says that it has no option `--slean-version`; one that says nothing of the kind, or crashes, is not
+/// known to be stock Lean's.
+pub fn refuse_slean(dir: &Path) -> Result<(), String> {
+    let (known, said) = ask(dir, "--slean-version")?;
+    let lean = lean_of(dir);
+    if known {
+        return Err(format!(
+            "{} is slean's ({said}): stock Lean's is wanted",
+            lean.display()
+        ));
+    }
+    if !said.contains("unrecognized option '--slean-version'") {
+        return Err(format!(
+            "{} does not say, as stock Lean's does, that it has no --slean-version: {said:?}",
+            lean.display()
+        ));
+    }
+    Ok(())
+}
+
+/// The `lean` of the toolchain at `dir`.
+fn lean_of(dir: &Path) -> PathBuf {
+    let lean = if cfg!(windows) { "lean.exe" } else { "lean" };
+    dir.join("bin").join(lean)
+}
+
+/// Whether the `lean` of the toolchain at `dir` knows `option`, and what it prints (where it doesn't, its error
+/// too).
+fn ask(dir: &Path, option: &str) -> Result<(bool, String), String> {
+    let lean = lean_of(dir);
+    let out = Command::new(&lean).arg(option).output();
+    let out = out.map_err(|e| format!("{}: {e}", lean.display()))?;
+    let known = out.status.success();
+    let mut said = out.stdout;
+    if !known {
+        said.extend(out.stderr);
+    }
+    Ok((known, String::from_utf8_lossy(&said).trim().to_string()))
+}
+
+/// Fails the calling test where `got` isn't what stock Lean prints for the program at `program` (from the
+/// tree's root), run with `lean --run`: asked each time, so that nothing recorded can be slean's own.
+pub fn as_in_stock(program: &str, got: &str) {
+    let Some(stock) = stock_lean() else {
+        return;
+    };
+    let out = Command::new(stock.join("bin").join("lean"))
+        .arg("--run")
+        .arg(root().join(program))
+        .env_remove("LEAN_PATH")
+        .output()
+        .expect("stock Lean runs");
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success() && said.is_empty(), "{program}: {said}");
+    let want = String::from_utf8_lossy(&out.stdout);
+    for (n, (g, w)) in got.lines().zip(want.lines()).enumerate() {
+        assert_eq!(g, w, "slean's and stock Lean's line {} of {program}", n + 1);
+    }
+    let lines = |text: &str| text.lines().count();
+    assert_eq!(lines(got), lines(&want), "the lines of {program}");
+}
+
+/// Lean's own sources, its test suite included, at `target/lean4`.
+pub fn lean_sources() -> Option<PathBuf> {
+    let dir = root().join("target/lean4");
+    let found = if dir.join("tests/elab").is_dir() {
+        Ok(dir)
+    } else {
+        Err(format!(
+            "{} is not there (link a checkout of the pinned tag, such as the oracle's src/lean4)",
+            dir.display()
+        ))
+    };
+    need("Lean's own sources", found)
+}
+
+/// Whether the toolchain at `dir` is of the tree at `root`: built from its sources, or unpacked from
+/// a release archive made from its commit, with no uncommitted change on either side.
+pub fn of_the_tree(dir: &Path, root: &Path) -> Result<(), String> {
+    let key = source_key(root)?;
+    check_build_stamp(dir, &key).or_else(|built| {
+        let release: serde_json::Value = std::fs::read_to_string(dir.join("slean-release.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .ok_or_else(|| built.clone())?;
+        let head = String::from_utf8_lossy(&git(root, &["rev-parse", "HEAD"])?)
+            .trim()
+            .to_string();
+        let changed = !git(
+            root,
+            &[
+                "status",
+                "--porcelain",
+                "--",
+                "crates",
+                "engines",
+                "ports",
+                "Cargo.toml",
+                "Cargo.lock",
+            ],
+        )?
+        .is_empty();
+        if release["commit"].as_str() == Some(&head) && release["clean"] == true && !changed {
+            Ok(())
+        } else {
+            Err(built)
+        }
+    })
+}
+
+/// A fingerprint of the sources a slean build depends on in the tree at `root`: the committed
+/// `crates/`, `Cargo.toml` and `Cargo.lock` (their git object ids, so a new
+/// commit of the same contents keeps it), the uncommitted changes to them, and the untracked
+/// files under `crates/`, except the crates slean doesn't link (the oracle's and this one). Documentation, specs
+/// and tools outside them don't change it.
+pub fn source_key(root: &Path) -> Result<String, String> {
+    key_without(root, NOT_LINKED)
+}
+
+/// The oracle's harness and this crate, which slean doesn't link: changing them must not make the
+/// oracle refuse the toolchain it is about to test.
+const NOT_LINKED: &[&str] = &["engines/slean-oracle", "engines/slean-test-env"];
+
+/// [`source_key`], of every crate but those at `left_out` (from the tree's root).
+pub fn key_without(root: &Path, left_out: &[&str]) -> Result<String, String> {
+    let git = |args: &[&str]| git(root, args);
+    let mut bytes = vec![];
+    for line in String::from_utf8_lossy(&git(&[
+        "ls-tree", "HEAD", "--", "crates/", "engines/", "ports/",
+    ])?)
+    .lines()
+    {
+        if !left_out.iter().any(|n| line.ends_with(&format!("\t{n}"))) {
+            bytes.extend(line.as_bytes());
+        }
+    }
+    for p in ["Cargo.toml", "Cargo.lock"] {
+        // A path missing from HEAD contributes its name only.
+        bytes.extend(git(&["rev-parse", &format!("HEAD:{p}")]).unwrap_or_else(|_| p.into()));
+    }
+    let excludes: Vec<String> = left_out.iter().map(|n| format!(":(exclude){n}")).collect();
+    let mut diff = vec![
+        "diff",
+        "HEAD",
+        "--binary",
+        "--",
+        "crates",
+        "engines",
+        "ports",
+        "Cargo.toml",
+        "Cargo.lock",
+    ];
+    diff.extend(excludes.iter().map(|s| s.as_str()));
+    bytes.extend(git(&diff)?);
+    let mut others = vec![
+        "ls-files",
+        "--others",
+        "--exclude-standard",
+        "--",
+        "crates",
+        "engines",
+        "ports",
+    ];
+    others.extend(excludes.iter().map(|s| s.as_str()));
+    bytes.extend(git(&others)?);
+    let h = slean_base::hash::fnv1a(slean_base::hash::FNV1A_OFFSET, &bytes);
+    Ok(format!("{h:016x}"))
+}
+
+/// Refuses a toolchain at `dir` whose build stamp is missing (its last `cargo xtask slean`
+/// failed, or predates the stamp) or names other sources than `current` (spec 040 FR19).
+pub fn check_build_stamp(dir: &Path, current: &str) -> Result<(), String> {
+    let text = std::fs::read_to_string(dir.join(BUILD_STAMP)).map_err(|_| {
+        format!(
+            "{} has no build stamp ({BUILD_STAMP}): its last `cargo xtask slean` failed or predates the stamp; rebuild it",
+            dir.display()
+        )
+    })?;
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+    if v["source"].as_str() != Some(current) {
+        return Err(format!(
+            "{} was built from other sources (commit {}, source key {}) than the tree's (source key {current}): run `cargo xtask slean`",
+            dir.display(),
+            v["commit"].as_str().unwrap_or("?"),
+            v["source"].as_str().unwrap_or("?")
+        ));
+    }
+    Ok(())
+}
+
+fn git(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
+    let o = Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .output()
+        .map_err(|e| format!("git {}: {e}", args.join(" ")))?;
+    if o.status.success() {
+        Ok(o.stdout)
+    } else {
+        Err(format!(
+            "git {}: {}",
+            args.join(" "),
+            String::from_utf8_lossy(&o.stderr).trim()
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BUILD_STAMP, need, of_the_tree, record, source_key};
+    use std::path::{Path, PathBuf};
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("slean-test-env-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// spec 004 FR71: slean's toolchain is refused where stock Lean's is wanted, whatever its version says, and
+    /// stock Lean's is not.
+    #[test]
+    fn slean_is_not_stock_lean() {
+        let (Some(slean), Some(stock)) = (super::slean_toolchain(), super::stock_lean()) else {
+            return;
+        };
+        let version = |dir: &Path| super::ask(dir, "--version").unwrap().1;
+        assert_eq!(version(&slean), version(&stock));
+        let refused = super::refuse_slean(&slean).unwrap_err();
+        assert!(refused.contains("slean's"), "{refused}");
+        super::refuse_slean(&stock).unwrap();
+    }
+
+    /// spec 004 FR71: another version of stock Lean, and slean whatever it says its version is, are no reference: a
+    /// check given one says which is wanted, and compares nothing.
+    #[test]
+    fn what_is_not_stock_lean_is_refused() {
+        let dir = scratch("stock").canonicalize().unwrap();
+        // (a `lean` that answers `--version`, `--slean-version` and `--print-prefix` as said)
+        let toolchain = |name: &str, version: &str, slean: &str, prefix: &str| {
+            let bin = dir.join(name).join("bin");
+            std::fs::create_dir_all(&bin).unwrap();
+            let lean = format!(
+                "#!/bin/sh\ncase $1 in --version) echo \"Lean ({version}, Release)\";; --print-prefix) echo {prefix};; *) {slean};; esac\n"
+            );
+            for program in ["lean", "lake"] {
+                record(&bin.join(program), &lean).unwrap();
+                let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+                std::fs::set_permissions(bin.join(program), mode).unwrap();
+            }
+            bin.join("lake")
+        };
+        let wanted = super::LEAN_VERSION;
+        let version = format!("version {wanted}, x, commit {}", super::GITHASH);
+        let unknown = "echo \"$0: unrecognized option '$1'\" >&2; exit 1";
+        let own = |name: &str| dir.join(name).display().to_string();
+        let refused = |lake: &Path| super::stock_program(lake).unwrap_err();
+        let stock = toolchain("stock", &version, unknown, &own("stock"));
+        assert_eq!(super::stock_program(&stock), Ok(stock.clone()));
+        // through a link from elsewhere too
+        std::os::unix::fs::symlink(&stock, dir.join("a-lake")).unwrap();
+        assert_eq!(super::stock_program(&dir.join("a-lake")), Ok(stock));
+        let another = version.replace(wanted, "4.1.0");
+        let other = refused(&toolchain("other", &another, unknown, &own("other")));
+        assert!(
+            other.contains("4.1.0") && other.contains(&format!("{wanted}'s is wanted")),
+            "{other}"
+        );
+        let changed = version.replace(super::GITHASH, "abc");
+        let changed = refused(&toolchain("changed", &changed, unknown, &own("changed")));
+        assert!(
+            changed.contains("commit abc") && changed.contains("is wanted"),
+            "{changed}"
+        );
+        let slean = refused(&toolchain(
+            "slean",
+            &version,
+            "echo slean 1.0",
+            &own("slean"),
+        ));
+        assert!(slean.contains("is slean's (slean 1.0)"), "{slean}");
+        let crashes = refused(&toolchain(
+            "crashes",
+            &version,
+            "kill -SEGV $$",
+            &own("crashes"),
+        ));
+        assert!(
+            crashes.contains("does not say, as stock Lean's does"),
+            "{crashes}"
+        );
+        // (elan's, whose toolchain is another directory)
+        let elans = refused(&toolchain("elan", &version, unknown, &own("stock")));
+        assert!(
+            elans.contains(&format!("is of the toolchain at {}", own("stock"))),
+            "{elans}"
+        );
+        assert!(refused(&dir.join("none/bin/lake")).contains("none/bin/lake"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 004 FR71: a test that does not find what it needs fails, saying what and how to skip it;
+    /// one that finds it goes on (positive control). (This binary's own runs never set
+    /// `SLEAN_TESTS_MAY_SKIP`; CI's do, where the first half cannot run.)
+    #[test]
+    fn a_test_without_what_it_needs_fails() {
+        assert_eq!(need("a thing", Ok::<_, String>(7)), Some(7));
+        if std::env::var_os(super::MAY_SKIP).is_some() {
+            return;
+        }
+        let failed =
+            std::panic::catch_unwind(|| need("a thing", Err::<u32, _>("not there".into())));
+        let said = failed.unwrap_err();
+        let said = said.downcast_ref::<String>().unwrap();
+        assert!(
+            said.contains("needs a thing: not there") && said.contains("SLEAN_TESTS_MAY_SKIP=1"),
+            "{said}"
+        );
+    }
+
+    /// spec 004 FR71: skipped tests' lines add up in the file, whole, whichever thread writes.
+    #[test]
+    fn skipped_tests_are_listed_whole() {
+        let dir = scratch("list");
+        let file = dir.join("target/skipped-tests.txt");
+        slean_base::sync::scope(|s| {
+            for i in 0..16 {
+                let file = &file;
+                s.spawn(move || record(file, &format!("SKIPPED test_{i}: no x\n")).unwrap());
+            }
+        });
+        let text = std::fs::read_to_string(&file).unwrap();
+        let mut lines: Vec<&str> = text.lines().collect();
+        lines.sort_unstable();
+        lines.dedup();
+        assert_eq!(lines.len(), 16, "{text}");
+        assert!(
+            lines
+                .iter()
+                .all(|l| l.starts_with("SKIPPED test_") && l.ends_with(": no x"))
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 004 FR71: a toolchain is the tree's when its stamp names the tree's sources, or when it
+    /// comes from a clean release archive of the tree's commit; a stale one, one of another commit,
+    /// one of an unclean archive and a tree edited since are refused.
+    #[test]
+    fn a_toolchain_of_other_sources_is_refused() {
+        let dir = scratch("stamp");
+        let git = |args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+                .args(args)
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "git {args:?}");
+            String::from_utf8(out.stdout).unwrap().trim().to_string()
+        };
+        git(&["init", "-q"]);
+        std::fs::create_dir_all(dir.join("engines/a")).unwrap();
+        std::fs::write(dir.join("engines/a/lib.rs"), "1").unwrap();
+        for f in ["Cargo.toml", "Cargo.lock"] {
+            std::fs::write(dir.join(f), "").unwrap();
+        }
+        git(&["add", "."]);
+        git(&["commit", "-qm", "a"]);
+        let head = git(&["rev-parse", "HEAD"]);
+        let tc = dir.join("target/slean-toolchain");
+        std::fs::create_dir_all(&tc).unwrap();
+        let write = |name: &str, v: serde_json::Value| {
+            std::fs::write(tc.join(name), v.to_string()).unwrap();
+        };
+        let check = |tc: &Path| of_the_tree(tc, &dir);
+        assert!(check(&tc).unwrap_err().contains("no build stamp"));
+        let stamp = |source: &str| write(BUILD_STAMP, serde_json::json!({ "source": source }));
+        stamp(&source_key(&dir).unwrap());
+        check(&tc).unwrap();
+        stamp("another");
+        assert!(check(&tc).unwrap_err().contains("other sources"));
+        let release = |commit: &str, clean: bool| {
+            write(
+                "slean-release.json",
+                serde_json::json!({ "commit": commit, "clean": clean }),
+            );
+        };
+        release(&head, true);
+        check(&tc).unwrap();
+        release(&head, false);
+        assert!(check(&tc).is_err());
+        release("0123", true);
+        assert!(check(&tc).is_err());
+        release(&head, true);
+        std::fs::write(dir.join("engines/a/lib.rs"), "2").unwrap();
+        assert!(check(&tc).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

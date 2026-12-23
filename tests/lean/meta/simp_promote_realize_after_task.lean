@@ -1,8 +1,8 @@
 /-!
 spec 027 FR27: a native `simp` run whose custom discharger spawned a task (its journal cannot
 put that task's writes back) and that then needs a constant Meta's call realizes where the engine
-meets it (`pick`'s `congr_simp` theorem, its first use) has Lean realize it then, inside the run,
-rather than declining for it: in a child process with `SLEAN_DEBUG=simp-native-stats`, the file
+meets it (`pick`'s `congr_simp` theorem, its first use) has Lean realize it then, inside the run:
+in a child process with `SLEAN_DEBUG=simp-native-stats`, the file
 elaborates without error and no call reports a decline. (The reference prints no stats.)
 -/
 

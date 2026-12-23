@@ -379,8 +379,6 @@ pub mod lean {
                         pub static INST_TO_JSON_NAME: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::init::prelude::Name> = "l_Lean_instToJsonName";
                         /// `Lean.instFromJsonName`
                         pub static INST_FROM_JSON_NAME: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::init::prelude::Name> = "l_Lean_instFromJsonName";
-                        /// `Lean.instFromJsonUSize`
-                        pub static INST_FROM_JSON_U_SIZE: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<usize>> = "l_Lean_instFromJsonUSize";
                         /// `Lean.instToJsonUSize`
                         pub static INST_TO_JSON_U_SIZE: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<usize>> = "l_Lean_instToJsonUSize";
                         /// `Lean.Json.instToJsonStructured`
@@ -391,8 +389,6 @@ pub mod lean {
                         pub static INST_TO_JSON_JSON: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::json::basic::Json> = "l_Lean_instToJsonJson";
                         /// `Lean.instFromJsonJson`
                         pub static INST_FROM_JSON_JSON: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::json::basic::Json> = "l_Lean_instFromJsonJson";
-                        /// `Lean.instFromJsonUInt64`
-                        pub static INST_FROM_JSON_U_INT64: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<u64>> = "l_Lean_instFromJsonUInt64";
                         /// `Lean.instToJsonNat`
                         pub static INST_TO_JSON_NAT: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Nat> = "l_Lean_instToJsonNat";
                         /// `Lean.instToJsonUInt64`
@@ -1199,12 +1195,6 @@ pub mod lean {
                     pub static LET_TO_HAVE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_cleanup_letToHave";
                 }
             }
-            pub mod fixed_params {
-                lean_obj::global! {
-                    /// `Lean.Elab.instInhabitedFixedParamPerms`
-                    pub static INST_INHABITED_FIXED_PARAM_PERMS: lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms> = "l_Lean_Elab_instInhabitedFixedParamPerms";
-                }
-            }
             pub mod partial_fixpoint {
                 pub mod eqns {
                     lean_obj::global! {
@@ -1713,14 +1703,10 @@ pub mod lean {
             pub static INST_TO_STRING: lean_types::init::data::to_string::basic::ToString<lean_types::lean::level::Level> = "l_Lean_Level_instToString";
             /// `Lean.levelOne`
             pub static LEVEL_ONE: lean_types::lean::level::Level = "l_Lean_levelOne";
-            /// `Lean.instBEqLevelMVarId`
-            pub static INST_B_EQ_LEVEL_M_VAR_ID: lean_types::init::prelude::BEq<lean_types::lean::level::LevelMVarId> = "l_Lean_instBEqLevelMVarId";
             /// `Lean.Level.instHashable`
             pub static INST_HASHABLE: lean_types::init::prelude::Hashable<lean_types::lean::level::Level> = "l_Lean_Level_instHashable";
             /// `Lean.Level.instBEq`
             pub static INST_B_EQ: lean_types::init::prelude::BEq<lean_types::lean::level::Level> = "l_Lean_Level_instBEq";
-            /// `Lean.instHashableLevelMVarId`
-            pub static INST_HASHABLE_LEVEL_M_VAR_ID: lean_types::init::prelude::Hashable<lean_types::lean::level::LevelMVarId> = "l_Lean_instHashableLevelMVarId";
         }
     }
     pub mod library_suggestions {
@@ -2235,8 +2221,6 @@ pub mod lean {
                     pub static INST_INHABITED_CUSTOM_ELIMINATORS_DEFAULT: lean_types::lean::meta::tactic::elim_info::CustomEliminators = "l_Lean_Meta_instInhabitedCustomEliminators_default";
                     /// `Lean.Meta.customEliminatorExt`
                     pub static CUSTOM_ELIMINATOR_EXT: lean_obj::Obj = "l_Lean_Meta_customEliminatorExt";
-                    /// `Lean.Meta.instInhabitedElimInfo.default`
-                    pub static INST_INHABITED_ELIM_INFO_DEFAULT: lean_types::lean::meta::tactic::elim_info::ElimInfo = "l_Lean_Meta_instInhabitedElimInfo_default";
                 }
             }
             pub mod ext {
@@ -2446,10 +2430,6 @@ pub mod lean {
                 }
                 pub mod main {
                     lean_obj::global! {
-                        /// `Lean.Meta.Simp.congrHypothesisExceptionId`
-                        pub static CONGR_HYPOTHESIS_EXCEPTION_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_Meta_Simp_congrHypothesisExceptionId";
-                        /// `Lean.Meta.Simp.debug.simp.check.have`
-                        pub static HAVE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Simp_debug_simp_check_have";
                         /// `Lean.Meta.Simp.backward.dsimp.proofs`
                         pub static PROOFS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Simp_backward_dsimp_proofs";
                     }
@@ -2476,8 +2456,6 @@ pub mod lean {
                         pub static CHECK_TRANSPARENCY: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_simp_rfl_checkTransparency";
                         /// `Lean.Meta.backward.dsimp.useDefEqAttr`
                         pub static USE_DEF_EQ_ATTR: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_dsimp_useDefEqAttr";
-                        /// `Lean.Meta.debug.tactic.simp.checkDefEqAttr`
-                        pub static CHECK_DEF_EQ_ATTR: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_debug_tactic_simp_checkDefEqAttr";
                         /// `Lean.Meta.simpGlobalConfig`
                         pub static SIMP_GLOBAL_CONFIG: lean_types::lean::meta::basic::ConfigWithKey = "l_Lean_Meta_simpGlobalConfig";
                         /// `Lean.Meta.warning.simp.otherHead`
@@ -3512,8 +3490,6 @@ pub mod lean {
         }
         pub mod file_worker {
             lean_obj::global! {
-                /// `Lean.Server.FileWorker.instInhabitedPartialHandlerInfo`
-                pub static INST_INHABITED_PARTIAL_HANDLER_INFO: lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::PartialHandlerInfo> = "l_Lean_Server_FileWorker_instInhabitedPartialHandlerInfo";
                 /// `Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics`
                 pub static INST_TYPE_NAME_MEMORIZED_INTERACTIVE_DIAGNOSTICS: lean_types::init::dynamic::TypeName<lean_types::lean::server::file_worker::MemorizedInteractiveDiagnostics> = "l_Lean_Server_FileWorker_instTypeNameMemorizedInteractiveDiagnostics";
                 /// `Lean.Server.FileWorker.instInhabitedOutputMessage`
@@ -3599,12 +3575,6 @@ pub mod lean {
         pub mod test {
             pub mod cancel {
                 lean_obj::global! {
-                    /// `Lean.Server.Test.Cancel.onceRef`
-                    pub static ONCE_REF: lean_obj::Obj = "l_Lean_Server_Test_Cancel_onceRef";
-                    /// `Lean.Server.Test.Cancel.unblockedCancelTkRef`
-                    pub static UNBLOCKED_CANCEL_TK_REF: lean_obj::Obj = "l_Lean_Server_Test_Cancel_unblockedCancelTkRef";
-                    /// `Lean.Server.Test.Cancel.cmdOnceRef`
-                    pub static CMD_ONCE_REF: lean_obj::Obj = "l_Lean_Server_Test_Cancel_cmdOnceRef";
                     /// `Lean.Server.Test.Cancel.syncPromisesRef`
                     pub static SYNC_PROMISES_REF: lean_obj::Obj = "l_Lean_Server_Test_Cancel_syncPromisesRef";
                     /// `Lean.Server.Test.Cancel.testTasksRef`
@@ -3810,12 +3780,6 @@ pub mod lean {
             lean_obj::global! {
                 /// `Lean.Widget.instRpcEncodableMsgEmbed`
                 pub static INST_RPC_ENCODABLE_MSG_EMBED: lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::widget::interactive_diagnostic::MsgEmbed> = "l_Lean_Widget_instRpcEncodableMsgEmbed";
-            }
-        }
-        pub mod tagged_text {
-            lean_obj::global! {
-                /// `_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState`
-                pub static INST_MONAD_PRETTY_FORMAT_STATE_M_TAGGED_STATE: lean_types::init::data::format::basic::MonadPrettyFormat<lean_obj::Obj> = "l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instMonadPrettyFormatStateMTaggedState";
             }
         }
         pub mod user_widget {

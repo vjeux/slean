@@ -1,8 +1,6 @@
 //! Port of Lake's `Lake.Util.Git` (`src/lake/Lake/Util/Git.lean`): Git URL and revision helpers.
-//! The repository operations, which run git, are the original's, but for `HEAD`'s revision, read
-//! from the repository's `.git` when it holds it plainly (spec 031 FR62, [`super::git_native`]),
-//! and for the queries a load makes of every dependency, started for all of them at once (spec
-//! 031 FR63, [`super::git_prefetch`]).
+//! The repository operations, which run git, are the original's, but that the queries a load makes of every
+//! dependency are started for all of them at once (spec 031 FR63, [`super::git_prefetch`]).
 //! Lake code is not under a heartbeat budget.
 
 #![forbid(unsafe_code)]
@@ -70,9 +68,7 @@ fn dir(repo: &Obj) -> &FilePath {
 
 fn git(repo: &FilePath, args: &[&str]) -> lean_types::init::system::io::SpawnArgs {
     // spec 031 FR63: git running in the repository for anything but the started queries.
-    if args != git_prefetch::REMOTE_URL && args != git_prefetch::NO_DIFF {
-        git_prefetch::ran_in(std::path::Path::new(&s(repo)));
-    }
+    git_prefetch::runs_in(std::path::Path::new(&s(repo)), args);
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
     spawn_args("git", &args, Some(repo), vec![])
 }
@@ -102,9 +98,8 @@ fn exec_in(log: &mut Log, repo: &FilePath, args: &[&str]) -> Result<(), Failed> 
     proc_in(log, &git(repo, args), true, &LOption::none())
 }
 
-/// spec 031 FR106, FR107: a git query whose answer Lake takes without starting git here (the
-/// query started as the load began, or `.git`'s files read natively), observed for the plan as
-/// the query it answers.
+/// spec 031 FR106, FR107: a git query whose answer Lake may take from the one started as the load began,
+/// observed for the plan as the query it answers.
 fn observed(dir: &std::path::Path, args: &[&str]) {
     let argv: Vec<&std::ffi::OsStr> = std::iter::once("git")
         .chain(args.iter().copied())
@@ -121,19 +116,7 @@ fn capture_opt(repo: &FilePath, args: &[&str]) -> Option<String> {
     if let Some(git_prefetch::Answer::Captured(r)) = git_prefetch::take(dir, args) {
         return r;
     }
-    // spec 031 FR65: the origin's URL from git's configuration files, when they hold it plainly.
-    if args == git_prefetch::REMOTE_URL
-        && let Some(url) = native_remote_url(dir)
-    {
-        return url;
-    }
     capture_proc_opt(git(repo, args))
-}
-
-/// spec 031 FR65: `git remote get-url origin`'s answer read from git's configuration files, or
-/// `None` when git must answer.
-pub(crate) fn native_remote_url(repo: &std::path::Path) -> Option<Option<String>> {
-    crate::util::git_native::remote_url(repo, crate::util::git_native::config_files()?)
 }
 
 fn test(repo: &FilePath, args: &[&str]) -> bool {
@@ -282,16 +265,6 @@ pub fn checkout_detach(hash: LString, repo: Obj, log: Obj) -> Obj {
 }
 
 fn resolve_opt(repo: &FilePath, rev: &str) -> Option<String> {
-    // spec 031 FR62: `HEAD` from the repository's `.git` when it holds it plainly.
-    if rev == "HEAD"
-        && let Some(h) = crate::util::git_native::head(std::path::Path::new(&s(repo)))
-    {
-        observed(
-            std::path::Path::new(&s(repo)),
-            &["rev-parse", "--verify", "--end-of-options", "HEAD"],
-        );
-        return Some(h);
-    }
     capture_opt(repo, &["rev-parse", "--verify", "--end-of-options", rev])
 }
 

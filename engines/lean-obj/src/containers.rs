@@ -1,14 +1,17 @@
 //! Typed runtime values: [`LArray`], [`LString`], [`Nat`].
 
+use crate::Persistent;
 use crate::obj::{Obj, Value, sealed};
 use slean_rt::lean::{
     lean_alloc_array, lean_alloc_string, lean_array_capacity, lean_array_cptr, lean_array_pop,
-    lean_array_push, lean_array_size, lean_box, lean_dec, lean_inc, lean_is_marked_linear_core,
-    lean_mark_linear_core, lean_string_capacity, lean_string_cstr, lean_string_is_marked_linear,
+    lean_array_push, lean_array_size, lean_box, lean_dec, lean_ensure_exclusive_array, lean_inc,
+    lean_is_exclusive, lean_is_marked_linear_core, lean_is_persistent, lean_mark_linear_core,
+    lean_object, lean_string_capacity, lean_string_cstr, lean_string_is_marked_linear,
     lean_string_len, lean_string_mark_linear_core, lean_string_size, lean_string_wcstr,
-    lean_to_string,
+    lean_to_array, lean_to_string,
 };
 use std::marker::PhantomData;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Whether `o` carries Lean's linear mark (`lean_is_marked_linear_core`: its header's linear bit),
 /// for [`LString`] and [`LArray`] alike.
@@ -35,6 +38,17 @@ pub struct LArray<T> {
 
 impl<T: Value> sealed::Sealed for LArray<T> {}
 impl<T: Value> Value for LArray<T> {
+    const CARRIES: bool = T::CARRIES;
+    fn for_lean(mut self) -> Self {
+        if T::CARRIES && !self.is_empty() {
+            let mut m = self.make_mut();
+            for i in 0..m.len() {
+                let v = m.take(i);
+                m.set(i, v.for_lean());
+            }
+        }
+        self
+    }
     fn from_obj(o: Obj) -> Self {
         LArray {
             obj: o,
@@ -117,15 +131,23 @@ impl<T: Value> LArray<T> {
         self.as_slice().iter()
     }
 
-    /// `a.push v` (in place when exclusive).
+    /// `a.push v` (in place when exclusive; with room, inline).
+    #[inline]
     pub fn push(self, v: T) -> Self {
         self.check();
-        // SAFETY: lean_array_push consumes the array and the element (copying a shared array).
+        let a = self.obj.into_raw();
+        let v = v.into_obj().into_raw();
+        // SAFETY: an owned array object (checked) and an owned element: an exclusive array with
+        // room takes the element in its first free slot, which `array_push_in_room` asks for; else
+        // `lean_array_push` consumes both (copying a shared array).
         Self::from_obj(unsafe {
-            Obj::from_raw(lean_array_push(
-                self.obj.into_raw(),
-                v.into_obj().into_raw(),
-            ))
+            Obj::from_raw(
+                if lean_is_exclusive(a) && lean_array_capacity(a) > lean_array_size(a) {
+                    slean_rt::object::array_push_in_room(a, v)
+                } else {
+                    lean_array_push(a, v)
+                },
+            )
         })
     }
 
@@ -136,11 +158,21 @@ impl<T: Value> LArray<T> {
         Self::from_obj(unsafe { Obj::from_raw(lean_alloc_array(0, cap)) })
     }
 
-    /// The array of `v`'s elements, allocated once at its exact size (pushing onto `Array.empty`
-    /// grew the array by copying `log2 n` times).
+    /// The array of `v`'s elements, allocated once at its exact size and each written to its slot
+    /// (pushing onto `Array.empty` grew the array by copying `log2 n` times; pushing each onto the
+    /// array of its size checked it and its room every time).
     pub fn from_vec(v: Vec<T>) -> Self {
         let n = v.len();
-        v.into_iter().fold(Self::with_capacity(n), |a, x| a.push(x))
+        // SAFETY: a fresh array object of size and capacity `n`, each of whose slots takes over
+        // one owned reference of `v`'s, which yields exactly `n`.
+        Self::from_obj(unsafe {
+            let a = lean_alloc_array(n, n);
+            let slots = lean_array_cptr(a);
+            for (i, x) in v.into_iter().enumerate() {
+                *slots.add(i) = x.into_obj().into_raw();
+            }
+            Obj::from_raw(a)
+        })
     }
 
     /// `mkArray n v` (`Array.replicate`): `n` references to `v`.
@@ -161,25 +193,15 @@ impl<T: Value> LArray<T> {
     }
 
     /// The array for in-place update: `self` itself when exclusive, else a copy (elements
-    /// retained) that replaces `self`, as Lean's `Array.set!` does.
+    /// retained) that replaces `self`, as Lean's `Array.set!` does
+    /// (`lean_ensure_exclusive_array`: the copy keeps the linear mark, whose array may not be copied
+    /// under `LEAN_ABORT_ON_NONLINEAR`).
     pub fn make_mut(&mut self) -> ArrayMut<'_, T> {
         self.check();
         if !self.obj.is_exclusive() {
-            // SAFETY: an array object (checked); the copy is a fresh array of the same size and
-            // capacity holding one more reference to each element.
-            let copy = unsafe {
-                let p = self.obj.as_raw();
-                let n = lean_array_size(p);
-                let a = lean_alloc_array(n, lean_array_capacity(p));
-                let (src, dst) = (lean_array_cptr(p), lean_array_cptr(a));
-                for i in 0..n {
-                    let e = *src.add(i);
-                    lean_inc(e);
-                    *dst.add(i) = e;
-                }
-                Obj::from_raw(a)
-            };
-            self.obj = copy;
+            let a = std::mem::replace(&mut self.obj, Obj::boxed(0)).into_raw();
+            // SAFETY: an owned array object (checked), which the call takes; its result is owned.
+            self.obj = unsafe { Obj::from_raw(lean_ensure_exclusive_array(a)) };
         }
         ArrayMut { arr: self }
     }
@@ -202,6 +224,60 @@ impl LArray<Obj> {
     pub fn assume_elems<U: Value>(self) -> LArray<U> {
         LArray::from_obj(self.obj)
     }
+
+    /// spec 017 FR59: a persistent array of `n` elements that are given later, in place, by
+    /// [`LArray::fill`]: until then it is empty.
+    pub fn to_fill(n: usize) -> Self {
+        let a = Self::with_capacity(n);
+        a.obj.mark_persistent();
+        a
+    }
+
+    /// Gives an array of [`LArray::to_fill`] its elements, as many as it was made for, once (an array
+    /// with elements is left as it is): whoever holds the array has them from then on. Another
+    /// thread that reads it meanwhile asks [`LArray::filled`] first.
+    pub fn fill(&self, elems: &[Persistent<Obj>]) {
+        self.check();
+        static ONE_AT_A_TIME: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
+        let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+        if self.filled() {
+            return;
+        }
+        let o = self.obj.as_raw();
+        // SAFETY: an array object (checked), whose header and capacity are readable.
+        let (persistent, room) = unsafe { (lean_is_persistent(o), lean_array_capacity(o)) };
+        assert!(persistent && room == elems.len(), "not an array to fill");
+        // SAFETY: the array has a slot for each element (its capacity), none of which anyone reads
+        // before the size says it is there. A persistent array is changed by nothing else (every
+        // writer copies it), and by one `fill` alone (the lock, and the size, 0 until its end). The
+        // elements are persistent: no reference is counted. The size is written last, for the threads
+        // that read it with `filled`.
+        unsafe {
+            let slots = lean_array_cptr(o);
+            for (i, x) in elems.iter().enumerate() {
+                *slots.add(i) = x.get().as_raw();
+            }
+            size_word(o).store(elems.len(), Ordering::Release);
+        }
+    }
+
+    /// Whether the array has elements, on a thread that may see [`LArray::fill`] at work on another:
+    /// if it has, all of them are there.
+    pub fn filled(&self) -> bool {
+        self.check();
+        // SAFETY: an array object (checked), whose size word is readable.
+        unsafe { size_word(self.obj.as_raw()).load(Ordering::Acquire) != 0 }
+    }
+}
+
+/// The word that holds the size of the array `o`.
+///
+/// # Safety
+/// `o` is a live array object, and the word is read and written atomically alone while another thread
+/// may write it.
+unsafe fn size_word<'a>(o: *mut lean_object) -> &'a AtomicUsize {
+    // SAFETY: the caller's contract; an aligned `usize` of the object.
+    unsafe { AtomicUsize::from_ptr(std::ptr::addr_of_mut!((*lean_to_array(o)).m_size)) }
 }
 
 /// An exclusive array being updated in place ([`LArray::make_mut`]).
@@ -342,12 +418,18 @@ fn char_len(s: &str) -> usize {
 
 impl LString {
     pub fn new(s: &str) -> LString {
+        Self::with_len(s, char_len(s))
+    }
+
+    /// The string of `s`, which has `chars` characters.
+    #[inline]
+    fn with_len(s: &str, chars: usize) -> LString {
         let n = s.len();
         // SAFETY: a fresh string object (lean_alloc_string, the layout primitive) with room for
         // the bytes and the NUL; the bytes are valid UTF-8 (from `&str`), and size (bytes + NUL),
         // capacity and length (characters) are set to match.
         unsafe {
-            let o = lean_alloc_string(n + 1, n + 1, char_len(s));
+            let o = lean_alloc_string(n + 1, n + 1, chars);
             let d = lean_string_wcstr(o);
             std::ptr::copy_nonoverlapping(s.as_ptr(), d, n);
             *d.add(n) = 0;
@@ -355,6 +437,16 @@ impl LString {
                 obj: Obj::from_raw(o),
             }
         }
+    }
+
+    /// The part of the string from byte `b` to byte `e`, between characters (as slicing a `str`
+    /// asks for). Where every character is a byte, as the string's own length says, those of the
+    /// part need no counting.
+    pub fn part(&self, b: usize, e: usize) -> LString {
+        let s = self.as_str();
+        let t = &s[b..e];
+        let ascii = self.utf8_len() == s.len();
+        Self::with_len(t, if ascii { t.len() } else { char_len(t) })
     }
 
     /// The string of the ASCII bytes `bytes`, as Lean's runtime makes one
@@ -414,6 +506,7 @@ impl LString {
     }
 
     /// The length in characters (`String.length`).
+    #[inline]
     pub fn utf8_len(&self) -> usize {
         self.check();
         // SAFETY: a string object's header field.
@@ -435,13 +528,14 @@ impl LString {
             self
         } else {
             let (_, cap) = self.size_cap();
-            self.copy_nonlinear_unchecked(cap)
+            self.copy_nonlinear(cap)
         };
         mark_linear_exclusive(&s.obj);
         s
     }
 
     /// Whether `String.markLinear` marked the string (its header's linear bit).
+    #[inline]
     pub fn is_marked_linear(&self) -> bool {
         self.check();
         marked_linear(&self.obj)
@@ -451,13 +545,19 @@ impl LString {
     /// string copied this way is a non-linear use, which panics under `LEAN_ABORT_ON_NONLINEAR`
     /// (Lean's `lean_copy_string_nonlinear`).
     fn copy_nonlinear(&self, cap: usize) -> LString {
+        self.check_nonlinear_copy();
+        self.copy_nonlinear_unchecked(cap)
+    }
+
+    /// Ends the process when a string marked linear is about to be copied and
+    /// `LEAN_ABORT_ON_NONLINEAR` asks for that.
+    fn check_nonlinear_copy(&self) {
         if self.is_marked_linear() && std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some() {
             // Lean's `lean_internal_panic`: "INTERNAL PANIC: ..." and exit code 1.
             slean_rt::object::internal_panic(
                 b"string marked by `String.markLinear` was used non-linearly",
             );
         }
-        self.copy_nonlinear_unchecked(cap)
     }
 
     /// Room for `extra` more bytes, by Lean's growth rules: a shared string is copied with
@@ -495,6 +595,7 @@ impl LString {
     }
 
     /// Appends bytes known to have room in an exclusive string (after `reserve`).
+    #[inline]
     fn append_in_place(self, t: &str, chars: usize) -> LString {
         let p = self.obj.as_raw();
         // SAFETY: the only reference (checked), with room for the new bytes and the NUL after
@@ -515,6 +616,7 @@ impl LString {
 
     /// `s.push c` (`lean_string_push`): in place when exclusive with room for any character,
     /// else `reserve(5)` first.
+    #[inline]
     pub fn push(self, c: char) -> LString {
         self.check();
         let mut buf = [0u8; 4];
@@ -528,15 +630,64 @@ impl LString {
         s.append_in_place(t, 1)
     }
 
-    /// `s ++ t` (`lean_string_append`): `reserve` for the new bytes, then in place.
+    /// `s ++ t`: `reserve` for the new bytes, then in place.
+    #[inline]
     pub fn append(self, t: &str) -> LString {
+        self.append_counted(t, char_len(t))
+    }
+
+    /// `s ++ t` (`lean_string_append`), whose characters `t` has counted.
+    #[inline]
+    pub fn append_string(self, t: &LString) -> LString {
+        self.append_counted(t.as_str(), t.utf8_len())
+    }
+
+    #[inline]
+    fn append_counted(self, t: &str, chars: usize) -> LString {
         self.check();
-        self.reserve(t.len()).append_in_place(t, char_len(t))
+        let (size, cap) = self.size_cap();
+        if self.obj.is_exclusive() && size + t.len() <= cap {
+            self.append_in_place(t, chars)
+        } else {
+            self.reserve(t.len()).append_in_place(t, chars)
+        }
+    }
+
+    /// `String.set` of `c` over the character that starts at byte `i`: in place when the string is
+    /// exclusive and both take as many bytes, else in a new string, which keeps the linear mark (and
+    /// refuses to be one of a shared marked string as [`LString::reserve`] does). Panics when no
+    /// character starts there.
+    pub fn set_char(self, i: usize, c: char) -> LString {
+        let (before, rest) = self.as_str().split_at(i);
+        let old = rest.chars().next().expect("a character").len_utf8();
+        let mut buf = [0u8; 4];
+        let new = c.encode_utf8(&mut buf);
+        let p = self.obj.as_raw();
+        if self.obj.is_exclusive() && new.len() == old {
+            // SAFETY: the only reference; a character replaces one of as many bytes, so the bytes
+            // stay UTF-8 and size and length are unchanged.
+            unsafe { std::ptr::copy_nonoverlapping(new.as_ptr(), lean_string_wcstr(p).add(i), old) }
+            return self;
+        }
+        if !self.obj.is_exclusive() {
+            self.check_nonlinear_copy();
+        }
+        let after = &rest[old..];
+        let n = before.len() + new.len() + after.len();
+        // the same number of characters
+        let r = Self::with_capacity(n);
+        let r = r.append_in_place(before, 0).append_in_place(new, 0);
+        let r = r.append_in_place(after, self.utf8_len());
+        if self.is_marked_linear() {
+            mark_linear_exclusive(&r.obj);
+        }
+        r
     }
 
     /// `String.set` of an ASCII character over an ASCII one at byte `i`: in place when
     /// exclusive, else on a copy of the same capacity. Panics unless both are ASCII and `i` is
     /// in bounds.
+    #[inline]
     pub fn set_ascii_byte(self, i: usize, b: u8) -> LString {
         let bytes = self.as_bytes();
         assert!(
@@ -579,11 +730,13 @@ impl Value for Nat {
 }
 
 impl Nat {
+    #[inline]
     pub fn small(n: usize) -> Nat {
         Nat { obj: Obj::boxed(n) }
     }
 
     /// The value when it fits a boxed scalar.
+    #[inline]
     pub fn to_small(&self) -> Option<usize> {
         self.obj.unbox()
     }
@@ -689,6 +842,20 @@ impl<T: Value> Clone for LTask<T> {
     }
 }
 
+/// spec 031 FR88, spec 043 FR5: has `f` told every value compiled Lean code takes out of a task
+/// (slean-rt-core's `task_reads`): once per process, the first `f` given.
+pub fn on_compiled_task_read(f: fn(&Obj)) {
+    static READ: slean_base::sync::OnceLock<fn(&Obj)> = slean_base::sync::OnceLock::new();
+    fn told(v: *mut slean_rt::lean::lean_object) {
+        if let Some(f) = READ.get() {
+            // SAFETY: the runtime tells of a live value (or scalar), borrowed for the call.
+            f(unsafe { crate::ffi::borrow::<Obj>(&v) });
+        }
+    }
+    let _ = READ.set(f);
+    slean_rt::task_reads::set_hook(told);
+}
+
 impl<T: Value> LTask<T> {
     /// `Task.pure v`: a finished task.
     pub fn pure(v: T) -> Self {
@@ -716,14 +883,14 @@ impl<T: Value> LTask<T> {
             "not a task: {:?}",
             self.obj
         );
-        // SAFETY: a task object (checked); `lean_task_get` returns once its value is set, and
+        // SAFETY: a task object (checked); `task_value` returns once its value is set, and
         // `lean_io_get_task_state` reads its state (2: finished, its value set); a finished task's
         // `m_value` slot is never written again while the task lives, which `&self` ensures.
         // `AtomicPtr<lean_object>` has the layout of the pointer, which `T` is `repr(transparent)`
         // over.
         unsafe {
             if wait {
-                slean_rt::lean::lean_task_get(p);
+                slean_rt::task::task_value(p);
             } else if slean_rt::lean::lean_io_get_task_state(p) != 2 {
                 return None;
             }

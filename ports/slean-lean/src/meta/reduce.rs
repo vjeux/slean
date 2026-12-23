@@ -178,7 +178,6 @@ pub mod exports {
     ) -> R<Expr> {
         super::reduce(m, &e, explicit_only, skip_types, skip_proofs)
     }
-    #[lean_obj::lean_export("Lean.Meta.reduceAll", boxed)]
     pub fn reduce_all(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
         super::reduce(m, &e, false, false, false)
     }

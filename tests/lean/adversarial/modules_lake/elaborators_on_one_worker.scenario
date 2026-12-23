@@ -1,0 +1,45 @@
+A loop calls a function of a module below its own, often enough to be compiled just in time. A term
+elaborator, a tactic and a macro run the loop, and three modules use the three. Each imports the one
+before, so that one worker builds them in turn: the first compiles the loop, the others run it
+compiled. The function changes twice. None of the three modules names the function or the loop.
+
+--! file Adv/M.lean
+@[noinline] def g (n : Nat) : Nat := n + 1
+--! file Adv/X.lean
+import Adv.M
+import Lean.Elab.Tactic
+open Lean Elab Meta
+@[noinline] def h (n acc : Nat) : Nat := match n with
+  | 0 => acc
+  | k + 1 => h k (g acc)
+elab "val!" : term => return mkNatLit (h 20000 0)
+elab "tac!" : tactic => do
+  let e ← Tactic.getMainTarget
+  let v := mkNatLit (h 10000 0)
+  Tactic.closeMainGoal `tac! (← mkExpectedTypeHint v e)
+macro "mac!" : term => return Syntax.mkNumLit (toString (h 5000 0))
+--! file Adv/U1.lean
+import Adv.X
+def v1 : Nat := val!
+def t1 : Nat := by tac!
+def m1 : Nat := mac!
+--! file Adv/U2.lean
+import Adv.U1
+def v2 : Nat := val!
+def t2 : Nat := by tac!
+def m2 : Nat := mac!
+--! file Adv/U3.lean
+import Adv.U2
+def v3 : Nat := val!
+def t3 : Nat := by tac!
+def m3 : Nat := mac!
+--! file Main.lean
+import Adv.U3
+def main : IO Unit := IO.println s!"{[v1, v2, v3]} {[t1, t2, t3]} {[m1, m2, m3]}"
+--! probe
+#eval ([v1, v2, v3], [t1, t2, t3], [m1, m2, m3])
+example : v1 = v2 ∧ v2 = v3 := by decide
+--! step the function adds two
+--! edit Adv/M.lean: n + 1 ==> n + 2
+--! step the function adds three
+--! edit Adv/M.lean: n + 2 ==> n + 3

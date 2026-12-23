@@ -80,12 +80,12 @@ lean_obj::global! {
     pub static DERIVING_HANDLERS_REF: lean_obj::Obj = "l_Lean_Elab_derivingHandlersRef";
 }
 
-/// spec 011 FR32: per class (by its name's hash), the module whose initializers registered each of
+/// spec 011 FR32: per class (by its name's number, `name_number`), the module whose initializers registered each of
 /// its handlers, in registration order (the handler list holds them newest first); `None` for a
 /// builtin one.
 type HandlerTags = rustc_hash::FxHashMap<u64, Vec<Option<u64>>>;
 
-static HANDLER_TAGS: std::sync::Mutex<Option<HandlerTags>> = std::sync::Mutex::new(None);
+static HANDLER_TAGS: crate::sync::Mutex<Option<HandlerTags>> = crate::sync::Mutex::new(None);
 
 fn handler_tags() -> std::sync::MutexGuard<'static, Option<HandlerTags>> {
     HANDLER_TAGS.lock().unwrap_or_else(|e| e.into_inner())
@@ -99,7 +99,7 @@ fn note_handler(class_name: &Name) {
     }
     handler_tags()
         .get_or_insert_with(Default::default)
-        .entry(crate::env::environment::name_hash(class_name))
+        .entry(crate::env::environment::name_number(class_name))
         .or_default()
         .push(crate::env::environment::initializing_module());
 }
@@ -119,7 +119,7 @@ fn visible_handlers(
     let tags = handler_tags()
         .as_ref()
         .and_then(|m| {
-            m.get(&crate::env::environment::name_hash(class_name))
+            m.get(&crate::env::environment::name_number(class_name))
                 .cloned()
         })
         .unwrap_or_default();
@@ -329,7 +329,7 @@ pub fn apply_deriving_handlers(
                         .map(|hs| visible_handlers(&env, class_name, hs))
                         .filter(|hs| !hs.is_empty());
                     let Some(handlers) = handlers else {
-                        return crate::elab::syntax::throw_error_cmd(
+                        return crate::elab::log::throw_error(
                             m,
                             crate::m!(
                                 "No deriving handlers have been implemented for class `",
@@ -362,7 +362,7 @@ pub fn apply_deriving_handlers(
                             )
                         })
                         .collect();
-                    crate::elab::syntax::throw_error_cmd(
+                    crate::elab::log::throw_error(
                         m,
                         crate::m!(
                             "None of the deriving handlers for class `",
@@ -575,7 +575,6 @@ pub mod exports {
         super::apply_deriving_handlers(m, &class_name, &type_names, set_expose)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.DerivingClassView.applyHandlers", boxed)]
     pub fn apply_handlers(
         m: &mut lean_types::monad::CommandM<'_>,
         view: DerivingClassView,
@@ -586,7 +585,6 @@ pub mod exports {
     }
 
     /// `throwDeltaDeriveFailure className declName msg? suffix` (private), at any result type.
-    #[lean_obj::lean_export("_private.Lean.Elab.Deriving.Basic.0.Lean.Elab.Term.throwDeltaDeriveFailure", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn throw_delta_derive_failure(
         m: &mut lean_types::monad::MetaM<'_>,
         class_name: Name,
@@ -606,7 +604,6 @@ pub mod exports {
     }
 
     /// `mkInst classExpr declName declVal val` (private): the delta-derived instance's value.
-    #[lean_obj::lean_export("_private.Lean.Elab.Deriving.Basic.0.Lean.Elab.Term.mkInst", boxed)]
     pub fn mk_inst(
         m: &mut lean_types::monad::TermM<'_>,
         class_expr: lean_types::lean::expr::Expr,
@@ -626,21 +623,7 @@ pub mod exports {
         ))
     }
 
-    /// `elabDefDeriving classes decls isNoncomputable cmdRef?`.
-    #[lean_obj::lean_export("_private.Lean.Elab.Deriving.Basic.0.Lean.Elab.elabDefDeriving", boxed)]
-    pub fn elab_def_deriving(
-        m: &mut lean_types::monad::CommandM<'_>,
-        classes: LArray<DerivingClassView>,
-        decls: LArray<Syntax>,
-        is_noncomputable: bool,
-        cmd_ref: lean_types::Option<Syntax>,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::def_deriving::elab_def_deriving(m, classes, decls, is_noncomputable, cmd_ref)
-    }
-
     /// `processDefDeriving view decl isNoncomputable cmdRef?`.
-    #[lean_obj::lean_export("Lean.Elab.Term.processDefDeriving", boxed)]
     pub fn process_def_deriving(
         m: &mut lean_types::monad::TermM<'_>,
         view: DerivingClassView,
@@ -664,7 +647,6 @@ pub mod exports {
     }
 
     /// `DerivingClassView.ofSyntax stx`.
-    #[lean_obj::lean_export("Lean.Elab.DerivingClassView.ofSyntax", boxed)]
     pub fn deriving_class_view_of_syntax(
         _m: &mut CoreM<'_>,
         stx: TSyntax,
@@ -674,7 +656,6 @@ pub mod exports {
     }
 
     /// `getOptDerivingClasses optDeriving`.
-    #[lean_obj::lean_export("Lean.Elab.getOptDerivingClasses", boxed)]
     pub fn get_opt_deriving_classes(
         _m: &mut CoreM<'_>,
         stx: Syntax,
@@ -684,7 +665,6 @@ pub mod exports {
     }
 
     /// `DerivingClassView.getClassName view`.
-    #[lean_obj::lean_export("Lean.Elab.DerivingClassView.getClassName", boxed)]
     pub fn get_class_name(m: &mut CoreM<'_>, view: DerivingClassView) -> TacticResult<Name> {
         crate::tactic::init_ports();
         super::get_class_name(m, &view)
@@ -828,7 +808,7 @@ mod delta {
                 "`, not a class:",
                 indent_expr(&class_expr)
             );
-            return crate::tactic::meta::tactic::util::throw_error(m.inner_mut(), msg);
+            return crate::core::rt::monad_env::throw_error(m, msg);
         };
         let mut inst_mvars = Vec::new();
         for (x, bi) in xs.iter().zip(&bis) {
@@ -1143,7 +1123,7 @@ mod process {
     }
 
     fn throw<T>(m: &mut TermM<'_>, msg: lean_types::lean::message::MessageData) -> R<T> {
-        crate::tactic::meta::tactic::util::throw_error(m.inner_mut(), msg)
+        crate::core::rt::monad_env::throw_error(m, msg)
     }
 
     /// `withReader` on the `MetaM` layer: `k` under the `Meta.Context` `ctx`.
@@ -1336,13 +1316,10 @@ mod process {
             {
                 Some(c) => c,
                 None => {
-                    return match crate::meta::imports::throw_unknown_constant::<Obj>(
-                        m.inner_mut(),
+                    return crate::core::rt::monad_env::throw_unknown_constant(
+                        m,
                         decl_name.clone(),
-                    ) {
-                        Err(e) => Err(e),
-                        Ok(_) => unreachable!("throwUnknownConstant throws"),
-                    };
+                    );
                 }
             };
             let value = match info.view() {
@@ -1784,7 +1761,7 @@ mod def_deriving {
                                 msg,
                             );
                         }
-                        crate::elab::info_tree::main::mk_const_with_level_params(
+                        crate::core::rt::monad_env::mk_const_with_level_params(
                             m.inner_mut().inner_mut(),
                             &decl_name,
                         )?

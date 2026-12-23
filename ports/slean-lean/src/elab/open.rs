@@ -12,38 +12,32 @@
 //! spell them. `withRef r x` is the effective reference `replaceRef r (← getRef)`, passed to what
 //! `x` throws or logs.
 
+use crate::core::rt::log::LogM;
+use crate::core::rt::trace::TraceM;
 use crate::elab::info_tree::main::InfoTreeM;
+use crate::elab::port_util::text;
 use lean_obj::{LArray, LString, Value};
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
+use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::data::open_decl::OpenDecl;
-use lean_types::lean::data::options::Options;
-use lean_types::lean::data::position::FileMap;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
-use lean_types::monad::{CommandM, TermM};
+use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
 type Res<T> = Result<T, Exception>;
 
-/// The operations `elabOpenDecl`'s monads provide: `MonadEnv`, `MonadOptions`, `MonadRef`,
-/// `MonadError` (`throwErrorAt`), `MonadLog` (`logWarningAt`, `getFileMap`), `MonadExcept`
-/// (which exceptions `try … catch` hands to its handler), `MonadResolveName` and
-/// `MonadInfoTree`.
-pub trait OpenDeclM: InfoTreeM + Sized {
-    fn get_env(&mut self) -> LeanEnvironment;
-    /// `modifyEnv fun _ => env`.
-    fn set_env(&mut self, env: LeanEnvironment);
-    fn get_options(&mut self) -> Options;
-    fn get_ref(&mut self) -> Syntax;
-    /// The exception `throwErrorAt r msg` throws.
-    fn error_at(&mut self, r: &Syntax, msg: MessageData) -> Exception;
-    fn log_warning_at(&mut self, r: &Syntax, msg: MessageData) -> Res<()>;
+/// The operations `elabOpenDecl`'s monads provide beyond [`LogM`]'s and `MonadInfoTree`'s:
+/// `modifyEnv`, `MonadExcept` (which exceptions `try … catch` hands to its handler) and
+/// `MonadResolveName`.
+pub trait OpenDeclM<'a>: LogM<'a> + InfoTreeM {
+    /// `modifyEnv f`, the environment moved out of the state: `f` changes in place what nothing else holds.
+    fn update_env(&mut self, f: impl FnOnce(LeanEnvironment) -> LeanEnvironment);
     /// Whether the monad's `try … catch` hands `ex` to its handler.
-    fn catches(&mut self, ex: &Exception) -> bool;
-    fn get_file_map(&mut self) -> FileMap;
+    fn catches(&self, ex: &Exception) -> bool;
     fn get_curr_namespace(&mut self) -> Name;
     fn get_open_decls(&mut self) -> List<OpenDecl>;
 }
@@ -58,16 +52,12 @@ pub struct State {
 
 impl State {
     /// `{ openDecls := (← getOpenDecls), currNamespace := (← getCurrNamespace) }`.
-    fn of<M: OpenDeclM>(m: &mut M) -> State {
+    fn of<'a, M: OpenDeclM<'a>>(m: &mut M) -> State {
         State {
             open_decls: m.get_open_decls(),
             curr_namespace: m.get_curr_namespace(),
         }
     }
-}
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn compose(parts: Vec<MessageData>) -> MessageData {
@@ -86,19 +76,23 @@ fn is_nil<T: Value>(l: &List<T>) -> bool {
     l.iter().next().is_none()
 }
 
-fn throw_error_at<M: OpenDeclM, T>(m: &mut M, r: &Syntax, msg: MessageData) -> Res<T> {
-    Err(m.error_at(r, msg))
+/// `throwErrorAt r msg` in `M`, whose `AddErrorMessageContext` is the default one: neither a
+/// better reference nor the macro stack, whichever monad it is over.
+fn throw_error_at<'a, M: OpenDeclM<'a>, T>(m: &mut M, r: &Syntax, msg: MessageData) -> Res<T> {
+    let r = eff_ref(m, r);
+    let msg = m.log_add_message_context(msg)?;
+    Err(Exception::error(r, msg))
 }
 
 /// `throwError msg` at the current reference.
-fn throw_error<M: OpenDeclM, T>(m: &mut M, msg: MessageData) -> Res<T> {
-    let r = m.get_ref();
+fn throw_error<'a, M: OpenDeclM<'a>, T>(m: &mut M, msg: MessageData) -> Res<T> {
+    let r = m.log_ref();
     throw_error_at(m, &r, msg)
 }
 
 /// The reference under `withRef stx`: `replaceRef stx (← getRef)`.
-fn eff_ref<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Syntax {
-    let r = m.get_ref();
+fn eff_ref<'a, M: OpenDeclM<'a>>(m: &mut M, stx: &Syntax) -> Syntax {
+    let r = m.log_ref();
     slean_init::core_data::init::prelude::replace_ref(stx, &r)
 }
 
@@ -111,24 +105,18 @@ fn mk_const(n: &Name) -> Expr {
 // Lean/Exception.lean: unknown constants
 
 /// `throwUnknownConstantAt ref constName`.
-fn throw_unknown_constant_at<M: OpenDeclM, T>(m: &mut M, r: &Syntax, const_name: &Name) -> Res<T> {
+fn throw_unknown_constant_at<'a, M: OpenDeclM<'a>, T>(
+    m: &mut M,
+    r: &Syntax,
+    const_name: &Name,
+) -> Res<T> {
     let msg = compose(vec![
         text("Unknown constant `"),
         crate::data::vocab::message_format::of_const_name_port(const_name.clone(), false),
         text("`"),
     ]);
-    // `throwUnknownIdentifierAt (declHint := constName)`: `mkUnknownIdentifierMessage`'s tag.
-    let msg = crate::core::rt::monad_env::mk_unknown_identifier_message_core(
-        &m.get_env(),
-        msg,
-        const_name,
-    );
-    let msg = MessageData::tagged(
-        crate::lean_globals::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
-            .get()
-            .clone(),
-        msg,
-    );
+    let env = m.log_env();
+    let msg = crate::core::rt::monad_env::mk_unknown_identifier_message(&env, msg, const_name);
     throw_error_at(m, r, msg)
 }
 
@@ -136,13 +124,13 @@ fn throw_unknown_constant_at<M: OpenDeclM, T>(m: &mut M, r: &Syntax, const_name:
 // Lean/ResolveName.lean at `M`
 
 /// `checkPrivateInPublic id` (its warning at `r`).
-fn check_private_in_public<M: OpenDeclM>(m: &mut M, r: &Syntax, id: &Name) -> Res<()> {
+fn check_private_in_public<'a, M: OpenDeclM<'a>>(m: &mut M, r: &Syntax, id: &Name) -> Res<()> {
     use lean_types::lean::environment::LeanEnvironmentApi as _;
-    let env = m.get_env();
+    let env = m.log_env();
     if !env.is_exporting() || !crate::core::private_name::is_private_name(id) {
         return Ok(());
     }
-    let opts = m.get_options();
+    let opts = m.log_options();
     let warn = crate::lean_globals::lean::resolve_name::WARN.get();
     if !crate::data::data::options::get_bool(&opts, warn.name(), warn.def_value().get()) {
         return Ok(());
@@ -154,19 +142,19 @@ fn check_private_in_public<M: OpenDeclM>(m: &mut M, r: &Syntax, id: &Name) -> Re
             "` accessed publicly; this is allowed only because the `backward.privateInPublic` option is enabled. \n\nDisable `backward.privateInPublic.warn` to silence this warning.",
         ),
     ]);
-    m.log_warning_at(r, msg)
+    crate::core::rt::log::log_warning_at(m, r, msg)
 }
 
 /// `resolveGlobalName id` at `M` (with logging, at `r`).
-fn resolve_global_name<M: OpenDeclM>(
+fn resolve_global_name<'a, M: OpenDeclM<'a>>(
     m: &mut M,
     st: &State,
     r: &Syntax,
     id: &Name,
 ) -> Res<Vec<(Name, List<LString>)>> {
     use lean_types::lean::environment::LeanEnvironmentApi as _;
-    let env = m.get_env();
-    let opts = m.get_options();
+    let env = m.log_env();
+    let opts = m.log_options();
     let res = crate::env::resolve_name::resolve_global_name(
         env.clone(),
         &opts,
@@ -191,7 +179,7 @@ fn resolve_global_name<M: OpenDeclM>(
 
 /// `resolveGlobalConstNoOverloadCore n` at `M` (its errors at `r`): `filterFieldList` (an unknown
 /// constant when no candidate is a constant), then `ensureNoOverload`.
-fn resolve_global_const_no_overload_core<M: OpenDeclM>(
+fn resolve_global_const_no_overload_core<'a, M: OpenDeclM<'a>>(
     m: &mut M,
     st: &State,
     r: &Syntax,
@@ -223,13 +211,13 @@ fn resolve_global_const_no_overload_core<M: OpenDeclM>(
 }
 
 /// `resolveNamespaceCore id` at `M` (its error at `r`).
-fn resolve_namespace_core<M: OpenDeclM>(
+fn resolve_namespace_core<'a, M: OpenDeclM<'a>>(
     m: &mut M,
     st: &State,
     r: &Syntax,
     id: &Name,
 ) -> Res<List<Name>> {
-    let env = m.get_env();
+    let env = m.log_env();
     let nss = crate::env::resolve_name::resolve_namespace(
         env,
         st.curr_namespace.clone(),
@@ -245,7 +233,7 @@ fn resolve_namespace_core<M: OpenDeclM>(
 
 /// `resolveNamespace id` at `M`: the identifier's preresolved namespaces, else
 /// `resolveNamespaceCore` at the identifier.
-fn resolve_namespace<M: OpenDeclM>(m: &mut M, st: &State, stx: &Syntax) -> Res<List<Name>> {
+fn resolve_namespace<'a, M: OpenDeclM<'a>>(m: &mut M, st: &State, stx: &Syntax) -> Res<List<Name>> {
     use lean_types::init::prelude::PreresolvedView;
     let SyntaxView::Ident {
         val, preresolved, ..
@@ -269,7 +257,11 @@ fn resolve_namespace<M: OpenDeclM>(m: &mut M, st: &State, stx: &Syntax) -> Res<L
 }
 
 /// `resolveUniqueNamespace id` at `M`.
-fn resolve_unique_namespace<M: OpenDeclM>(m: &mut M, st: &State, stx: &Syntax) -> Res<Name> {
+fn resolve_unique_namespace<'a, M: OpenDeclM<'a>>(
+    m: &mut M,
+    st: &State,
+    stx: &Syntax,
+) -> Res<Name> {
     let nss = resolve_namespace(m, st, stx)?;
     let nss: Vec<Name> = nss.iter().cloned().collect();
     if nss.len() == 1 {
@@ -329,11 +321,13 @@ fn scope_candidates(env: &LeanEnvironment, id: &Name, ns: &Name) -> Vec<Name> {
 
 /// `getLinterOptions`: the options with the environment's merged linter sets
 /// (`Options.toLinterOptions`).
-fn get_linter_options<M: OpenDeclM>(m: &mut M) -> lean_types::lean::linter::init::LinterOptions {
+fn get_linter_options<'a, M: OpenDeclM<'a>>(
+    m: &mut M,
+) -> lean_types::lean::linter::init::LinterOptions {
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::linter::init::{LinterOptions, LinterSetsStateApi as _};
-    let env = m.get_env();
-    let opts = m.get_options();
+    let env = m.log_env();
+    let opts = m.log_options();
     let ext = crate::lean_globals::lean::linter::init::LINTER_SETS_EXT.get();
     let async_mode = ext.to_env_extension().async_mode().clone();
     let state = crate::core::rt::compat::persistent_ext_get_state(
@@ -349,7 +343,7 @@ fn get_linter_options<M: OpenDeclM>(m: &mut M) -> lean_types::lean::linter::init
 }
 
 /// `logLint linterOption stx msg`.
-fn log_lint<M: OpenDeclM>(
+fn log_lint<'a, M: OpenDeclM<'a>>(
     m: &mut M,
     opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
     stx: &Syntax,
@@ -372,12 +366,12 @@ fn log_lint<M: OpenDeclM>(
             ),
         ),
     );
-    m.log_warning_at(stx, msg)
+    crate::core::rt::log::log_warning_at(m, stx, msg)
 }
 
 /// `Linter.checkAmbiguousOpen nsStx resolved` at `M`: a warning when the namespace identifier
 /// of an `open` can also be read as an existing namespace this `open` silently does not open.
-fn check_ambiguous_open<M: OpenDeclM>(
+fn check_ambiguous_open<'a, M: OpenDeclM<'a>>(
     m: &mut M,
     st: &State,
     ns_stx: &Syntax,
@@ -418,7 +412,7 @@ fn check_ambiguous_open<M: OpenDeclM>(
         }
     }
     let resolved = uniq;
-    let env = m.get_env();
+    let env = m.log_env();
     let curr = st.curr_namespace.clone();
     let candidates = scope_candidates(&env, id, &curr);
     let is_accessible = |n: &Name| {
@@ -505,7 +499,7 @@ fn check_ambiguous_open<M: OpenDeclM>(
 
 /// `activateScoped namespaceName`: every scoped environment extension's entries of the namespace
 /// activated.
-fn activate_scoped<M: OpenDeclM>(m: &mut M, ns: &Name) -> Res<()> {
+fn activate_scoped<'a, M: OpenDeclM<'a>>(m: &mut M, ns: &Name) -> Res<()> {
     let exts = lean_obj::monad::LeanRef::<LArray<lean_obj::Obj>>::new(
         crate::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
             .get()
@@ -514,26 +508,21 @@ fn activate_scoped<M: OpenDeclM>(m: &mut M, ns: &Name) -> Res<()> {
     .expect("scopedEnvExtensionsRef is an IO.Ref")
     .get();
     for ext in exts.iter() {
-        let env = m.get_env();
-        let env = crate::env::scoped_env_extension::activate_scoped(
-            Value::from_obj(ext.clone()),
-            env,
-            ns.clone(),
-        );
-        m.set_env(env);
+        let ext = Value::from_obj(ext.clone());
+        m.update_env(|env| crate::env::scoped_env_extension::activate_scoped(ext, env, ns.clone()));
     }
     Ok(())
 }
 
 /// `addConstInfo stx n`: the constant `n` (at its own universe parameters, `getConstVal`) as a
 /// term info leaf for `stx`.
-fn add_const_info<M: OpenDeclM>(m: &mut M, stx: &Syntax, n: &Name) -> Res<()> {
+fn add_const_info<'a, M: OpenDeclM<'a>>(m: &mut M, stx: &Syntax, n: &Name) -> Res<()> {
     use lean_types::lean::declaration::ConstantValApi as _;
     use lean_types::lean::elab::info_tree::types::{ElabInfo, Info, TermInfo};
-    let env = m.get_env();
+    let env = m.log_env();
     let val = crate::env::environment::find_const_val_q(env, n.clone(), false);
     let Some(val) = val.get().cloned() else {
-        let r = m.get_ref();
+        let r = m.log_ref();
         return throw_unknown_constant_at(m, &r, n);
     };
     let levels: Vec<lean_types::lean::level::Level> = val
@@ -558,7 +547,7 @@ fn add_const_info<M: OpenDeclM>(m: &mut M, stx: &Syntax, n: &Name) -> Res<()> {
 
 /// `nestedExceptionToMessageData ex` with `r` as the reference: the exception's message,
 /// prefixed with its position when it is not the reference's.
-fn nested_exception_to_message_data<M: OpenDeclM>(
+fn nested_exception_to_message_data<'a, M: OpenDeclM<'a>>(
     m: &mut M,
     r: &Syntax,
     ex: &Exception,
@@ -573,7 +562,7 @@ fn nested_exception_to_message_data<M: OpenDeclM>(
         None => msg,
         Some(ex_pos) if *ex_pos.byte_idx() == pos => msg,
         Some(ex_pos) => {
-            let fm = m.get_file_map();
+            let fm = m.log_file_map();
             let p = crate::data::data::position::to_position(fm, ex_pos);
             compose(vec![text(&format!("{}:{} ", p.line(), p.column())), msg])
         }
@@ -581,7 +570,7 @@ fn nested_exception_to_message_data<M: OpenDeclM>(
 }
 
 /// `throwErrorWithNestedErrors msg exs` (at `r`).
-fn throw_error_with_nested_errors<M: OpenDeclM, T>(
+fn throw_error_with_nested_errors<'a, M: OpenDeclM<'a>, T>(
     m: &mut M,
     r: &Syntax,
     msg: MessageData,
@@ -604,12 +593,17 @@ fn throw_error_with_nested_errors<M: OpenDeclM, T>(
 
 /// `OpenDecl.resolveId ns idStx`: `ns ++ id` when it is a constant, else the unique global
 /// constant it resolves to (at `idStx`).
-pub fn resolve_id<M: OpenDeclM>(m: &mut M, st: &State, ns: &Name, id_stx: &Syntax) -> Res<Name> {
+pub fn resolve_id<'a, M: OpenDeclM<'a>>(
+    m: &mut M,
+    st: &State,
+    ns: &Name,
+    id_stx: &Syntax,
+) -> Res<Name> {
     let decl_name = slean_init::core_data::init::prelude::name_append(
         ns.clone(),
         slean_init::core_data::init::prelude::syntax_get_id(id_stx),
     );
-    if crate::env::environment::contains(m.get_env(), decl_name.clone(), true) {
+    if crate::env::environment::contains(m.log_env(), decl_name.clone(), true) {
         return Ok(decl_name);
     }
     let r = eff_ref(m, id_stx);
@@ -623,7 +617,7 @@ fn add_open_decl(st: &mut State, decl: OpenDecl) {
 
 /// `OpenDecl.resolveNameUsingNamespacesCore nss idStx`: the identifier resolved in exactly one
 /// of the namespaces; else the failures (`failed to open`) or the ambiguity reported.
-pub fn resolve_name_using_namespaces_core<M: OpenDeclM>(
+pub fn resolve_name_using_namespaces_core<'a, M: OpenDeclM<'a>>(
     m: &mut M,
     st: &State,
     nss: &List<Name>,
@@ -676,13 +670,14 @@ fn args(stx: &Syntax) -> Vec<Syntax> {
 /// `OpenDecl.elabOpenDecl stx`: the open declarations after `stx` (`open A B`, `open scoped A`,
 /// `open A (x y)`, `open A hiding x`, `open A renaming x → y`), its scoped extensions activated
 /// and its constants recorded in the info tree.
-pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDecl>> {
+pub fn elab_open_decl<'a, M: OpenDeclM<'a>>(m: &mut M, stx: &Syntax) -> Res<List<OpenDecl>> {
     let mut st = State::of(m);
     let is =
         |k: &str| slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &kind(k));
-    let a = args(stx);
-    if is("openSimple") && a.len() == 1 {
-        for ns in args(&a[0]) {
+    // A quotation pattern checks the kind alone; an absent argument is `missing` (spec 023 FR93).
+    let a = |i: usize| crate::tactic::syntax::arg(stx, i);
+    if is("openSimple") {
+        for ns in args(&a(0)) {
             let resolved = resolve_namespace(m, &st, &ns)?;
             check_ambiguous_open(m, &st, &ns, &resolved)?;
             for ns in resolved.iter() {
@@ -690,19 +685,19 @@ pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDec
                 activate_scoped(m, ns)?;
             }
         }
-    } else if is("openScoped") && a.len() == 2 {
-        for ns in args(&a[1]) {
+    } else if is("openScoped") {
+        for ns in args(&a(1)) {
             let resolved = resolve_namespace(m, &st, &ns)?;
             check_ambiguous_open(m, &st, &ns, &resolved)?;
             for ns in resolved.iter() {
                 activate_scoped(m, ns)?;
             }
         }
-    } else if is("openOnly") && a.len() == 4 {
-        let ns = &a[0];
+    } else if is("openOnly") {
+        let ns = &a(0);
         let nss = resolve_namespace(m, &st, ns)?;
         check_ambiguous_open(m, &st, ns, &nss)?;
-        for id_stx in args(&a[2]) {
+        for id_stx in args(&a(2)) {
             let decl_name = resolve_name_using_namespaces_core(m, &st, &nss, &id_stx)?;
             if m.get_info_state().enabled() {
                 add_const_info(m, &id_stx, &decl_name)?;
@@ -710,12 +705,12 @@ pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDec
             let id = slean_init::core_data::init::prelude::syntax_get_id(&id_stx);
             add_open_decl(&mut st, OpenDecl::explicit(id, decl_name));
         }
-    } else if is("openHiding") && a.len() == 3 {
-        let ns_stx = &a[0];
+    } else if is("openHiding") {
+        let ns_stx = &a(0);
         let ns = resolve_unique_namespace(m, &st, ns_stx)?;
         check_ambiguous_open(m, &st, ns_stx, &List::from_vec(vec![ns.clone()]))?;
         activate_scoped(m, &ns)?;
-        let ids = args(&a[2]);
+        let ids = args(&a(2));
         for id in &ids {
             let decl_name = resolve_id(m, &st, &ns, id)?;
             if m.get_info_state().enabled() {
@@ -727,18 +722,22 @@ pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDec
             .map(slean_init::core_data::init::prelude::syntax_get_id)
             .collect();
         add_open_decl(&mut st, OpenDecl::simple(ns, List::from_vec(ids)));
-    } else if is("openRenaming") && a.len() == 3 {
-        let ns_stx = &a[0];
+    } else if is("openRenaming") {
+        // `$[$froms -> $tos],*`: the items, every other argument of the separated list.
+        let items: Vec<Syntax> = args(&a(2)).into_iter().step_by(2).collect();
+        let item_kind = kind("openRenamingItem");
+        if !items
+            .iter()
+            .all(|i| crate::tactic::syntax::is_of_kind(i, &item_kind))
+        {
+            return Err(crate::elab::exception::unsupported_syntax_exception());
+        }
+        let ns_stx = &a(0);
         let ns = resolve_unique_namespace(m, &st, ns_stx)?;
         check_ambiguous_open(m, &st, ns_stx, &List::from_vec(vec![ns.clone()]))?;
-        // `$[$froms -> $tos],*`: the items, every other argument of the separated list.
-        let items: Vec<Syntax> = args(&a[2]).into_iter().step_by(2).collect();
         for item in items {
-            let it = args(&item);
-            if it.len() != 3 {
-                return Err(crate::elab::exception::unsupported_syntax_exception());
-            }
-            let (from, to) = (&it[0], &it[2]);
+            let part = |i: usize| crate::tactic::syntax::arg(&item, i);
+            let (from, to) = (&part(0), &part(2));
             let decl_name = resolve_id(m, &st, &ns, from)?;
             if m.get_info_state().enabled() {
                 add_const_info(m, from, &decl_name)?;
@@ -760,7 +759,7 @@ pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDec
 
 /// `OpenDecl.resolveNameUsingNamespaces nss idStx`: `resolveNameUsingNamespacesCore` under the
 /// monad's own name resolution state.
-pub fn resolve_name_using_namespaces<M: OpenDeclM>(
+pub fn resolve_name_using_namespaces<'a, M: OpenDeclM<'a>>(
     m: &mut M,
     nss: &List<Name>,
     id_stx: &Syntax,
@@ -772,42 +771,13 @@ pub fn resolve_name_using_namespaces<M: OpenDeclM>(
 // ---------------------------------------------------------------------------------------------
 // The callers' monads
 
-impl OpenDeclM for CommandM<'_> {
-    fn get_env(&mut self) -> LeanEnvironment {
-        use lean_types::lean::elab::command::StateApi as _;
-        self.with_state(|s| s.env().clone())
+impl<'a> OpenDeclM<'a> for CommandM<'a> {
+    fn update_env(&mut self, f: impl FnOnce(LeanEnvironment) -> LeanEnvironment) {
+        crate::elab::log::modify_env(self, f);
     }
-    fn set_env(&mut self, env: LeanEnvironment) {
-        use lean_types::lean::elab::command::StateApi as _;
-        self.state().update(|s| s.with_env(env));
-    }
-    fn get_options(&mut self) -> Options {
-        use lean_types::lean::elab::command::scope::ScopeApi as _;
-        crate::elab::command::get_scope(self)
-            .expect("getScope does not throw")
-            .opts()
-            .clone()
-    }
-    fn get_ref(&mut self) -> Syntax {
-        use lean_types::lean::elab::command::ContextApi as _;
-        self.ctx().r#ref().clone()
-    }
-    fn error_at(&mut self, r: &Syntax, msg: MessageData) -> Exception {
-        match crate::elab::syntax::throw_error_at_cmd::<()>(self, r, msg) {
-            Err(e) => e,
-            Ok(()) => unreachable!("throwErrorAt returned"),
-        }
-    }
-    fn log_warning_at(&mut self, r: &Syntax, msg: MessageData) -> Res<()> {
-        crate::elab::log::log_warning_at(self, r, msg)
-    }
-    fn catches(&mut self, ex: &Exception) -> bool {
+    fn catches(&self, ex: &Exception) -> bool {
         // `Command.tryCatch`: interrupts are not caught.
         !crate::env::exception::is_interrupt(ex)
-    }
-    fn get_file_map(&mut self) -> FileMap {
-        use lean_types::lean::elab::command::ContextApi as _;
-        self.ctx().file_map().clone()
     }
     fn get_curr_namespace(&mut self) -> Name {
         use lean_types::lean::elab::command::scope::ScopeApi as _;
@@ -825,51 +795,20 @@ impl OpenDeclM for CommandM<'_> {
     }
 }
 
-impl OpenDeclM for TermM<'_> {
-    fn get_env(&mut self) -> LeanEnvironment {
-        use crate::core::rt::core_m::CoreOps as _;
-        self.inner_mut().inner_mut().env()
+/// `CoreM`'s instances, as Lean lifts them to `TermElabM` and `TacticM`; `modifyEnv` is `MetaM`'s
+/// (its caches reset).
+impl<'a, T: TraceM<'a>> OpenDeclM<'a> for T {
+    fn update_env(&mut self, f: impl FnOnce(LeanEnvironment) -> LeanEnvironment) {
+        self.modify_env_m(f);
     }
-    fn set_env(&mut self, env: LeanEnvironment) {
-        // `TermElabM`'s `modifyEnv` is `MetaM`'s: Core's and Meta's caches reset.
-        crate::meta::imports::meta_modify_env(self.inner_mut(), |_| env);
-    }
-    fn get_options(&mut self) -> Options {
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-        self.inner().inner().ctx().to_cold().options().clone()
-    }
-    fn get_ref(&mut self) -> Syntax {
-        use lean_types::lean::core_m::ContextApi as _;
-        self.inner().inner().ctx().r#ref().clone()
-    }
-    fn error_at(&mut self, r: &Syntax, msg: MessageData) -> Exception {
-        match crate::elab::log::term_throw_error_at::<()>(self, r, msg) {
-            Err(e) => e,
-            Ok(()) => unreachable!("throwErrorAt returned"),
-        }
-    }
-    fn log_warning_at(&mut self, r: &Syntax, msg: MessageData) -> Res<()> {
-        crate::core::rt::log::log_warning_at(self, r, msg)
-    }
-    fn catches(&mut self, ex: &Exception) -> bool {
+    fn catches(&self, ex: &Exception) -> bool {
         // `Core.tryCatch`: interrupts and runtime exceptions are not caught.
         !crate::env::exception::is_interrupt(ex) && !crate::env::core_m::is_runtime(ex.clone())
     }
-    fn get_file_map(&mut self) -> FileMap {
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-        self.inner().inner().ctx().to_cold().file_map().clone()
-    }
     fn get_curr_namespace(&mut self) -> Name {
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-        self.inner()
-            .inner()
-            .ctx()
-            .to_cold()
-            .curr_namespace()
-            .clone()
+        self.trace_core().ctx().to_cold().curr_namespace().clone()
     }
     fn get_open_decls(&mut self) -> List<OpenDecl> {
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-        self.inner().inner().ctx().to_cold().open_decls().clone()
+        self.trace_core().ctx().to_cold().open_decls().clone()
     }
 }

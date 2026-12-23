@@ -6,14 +6,14 @@
 //! closures for binders, so beta reduction is an environment push and universe
 //! instantiation is a substitution carried by the closure. Values, environments and
 //! substitutions are hash-consed per worker, so the same computation is the same id, and
-//! weak head normal forms and types are memoized on values. A worker keeps its values from
-//! one declaration to the next (a session): declarations are checked in increasing order,
-//! and every fact about a value stays true in later declarations.
+//! weak head normal forms and types are memoized on values, for one declaration's check (a
+//! session): the next starts from an empty state, as Lean's does (spec 014 FR85).
 //!
 //! The design follows the fastest kernels of the Lean Kernel Arena: nano-lean (Stephen
 //! Diehl, MIT) and Gruszka (jasisz, MIT/Apache-2.0), whose documentation describes the
-//! value representation, sessions and canonical free variables used here; no code is
-//! copied from them.
+//! value representation used here; no code is copied from them.
+
+#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index the kernel reads from its input is checked
 
 /// Counts an event in the worker's statistics, only in builds with the `nbe-stats`
 /// feature (the counters cost instructions on the hottest paths).
@@ -39,28 +39,31 @@ macro_rules! stat {
 }
 
 mod arena;
-mod closed;
+mod bind;
 mod conv;
 mod decl;
 pub(crate) use decl::decl_terms;
 mod block;
 mod check;
-mod derive;
 mod eval;
 mod heavy;
 pub mod inductive;
 mod infer;
+mod locals;
 mod memomap;
 mod prelude;
 mod quot;
-mod region;
+mod rules;
+mod run;
+mod same;
 mod terms;
 mod value;
 mod whnf;
 
 pub use self::Buffers as WorkerBuffers;
-pub use decl::{Worker, check_export_nbe, check_nbe_with_env, check_nbe_with_loader};
-pub use terms::{Query, QueryAnswer, QueryTerms};
+pub use decl::Worker;
+pub use run::{check_export_nbe, check_nbe_with_env, check_nbe_with_loader};
+pub use terms::{Query, QueryAnswer, QueryTerms, Stranger};
 
 use hashbrown::HashTable;
 use rustc_hash::FxHashMap;
@@ -96,8 +99,38 @@ const STACK_MARGIN: usize = 32 << 20;
 /// Sessions started so far, by every worker ([`Vk::session_key`]).
 static SESSIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
-/// Counted steps between polls of a check's step budget and cancel callback ([`Vk::poll`]).
-const POLL_EVERY: u32 = 4096;
+/// The declarations this process rejected, then accepted when it checked them again for their
+/// exception (`Vk::check_constant_part`, spec 014 FR31).
+static REVERSED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How many declarations this process rejected, then accepted when it checked them again for their
+/// exception: both checks start from nothing, so one of the two was wrong (spec 014 FR31). Each is
+/// named on standard error as it happens.
+pub fn reversed_checks() -> u64 {
+    REVERSED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// What bounds a check ([`Vk::set_limits`]). One that runs out of steps or is stopped declines, and the
+/// kernel on `addDecl` reports the limit as Lean's kernel does (spec 014 FR15, FR31).
+#[derive(Clone, Copy)]
+pub struct Limits<'a> {
+    /// The most counted steps it takes: whnf, unfolding, definitional-equality and inference misses.
+    pub steps: Option<u64>,
+    /// Asked at each poll whether the check stops, and why ([`CANCELLED`], [`OUT_OF_MEMORY`]).
+    pub stop: Option<&'a (dyn Fn() -> Option<&'static str> + Sync)>,
+    /// The counted steps from one poll to the next ([`Vk::poll`]).
+    pub poll_every: u32,
+}
+
+impl Default for Limits<'_> {
+    fn default() -> Self {
+        Limits {
+            steps: None,
+            stop: None,
+            poll_every: 4096,
+        }
+    }
+}
 
 /// Operation counts of a worker (printed with `SLEAN_LOG=nbe-stats`).
 #[derive(Default, Clone, Copy, Debug)]
@@ -110,6 +143,12 @@ pub(crate) struct Stats {
     pub new_envs: u64,
     pub infers: u64,
     pub infer_misses: u64,
+    pub key_misses: u64,
+    pub key_closures: u64,
+    pub key_twins: u64,
+    pub key_values: u64,
+    pub key_terms: u64,
+    pub key_fixed: u64,
     /// Inferences answered by the projected table.
     pub whnfs: u64,
     pub whnf_misses: u64,
@@ -135,7 +174,7 @@ pub(crate) struct Stats {
     pub support_slow: u64,
     pub support_computed: u64,
     /// New values by tag (Sort, Nat, NatBig, Str, Pi, PiTyped, Lam, Const, FVar, Proj, App).
-    pub new_by_tag: [u64; 12],
+    pub new_by_tag: [u64; 14],
 }
 
 impl Stats {
@@ -148,6 +187,12 @@ impl Stats {
         self.new_envs += o.new_envs;
         self.infers += o.infers;
         self.infer_misses += o.infer_misses;
+        self.key_misses += o.key_misses;
+        self.key_closures += o.key_closures;
+        self.key_twins += o.key_twins;
+        self.key_values += o.key_values;
+        self.key_terms += o.key_terms;
+        self.key_fixed += o.key_fixed;
         self.whnfs += o.whnfs;
         self.whnf_misses += o.whnf_misses;
         self.def_eqs += o.def_eqs;
@@ -185,27 +230,55 @@ impl Stats {
 /// the arena Mathlib export at -j 1 85.0 against 92.4 s; p11 at -j 1 7.3-7.6 against 7.7-8.2 s
 /// (376 against 410 MB) and at -j 4 8.3-8.6 against 8.8 s (430-450 against 574 MB); 2^20 is
 /// slower still and holds more (p11 -j 4: 860 MB); 2^15 about as fast as 2^16.
+/// The entries of [`Vk::level_ok`].
+const LEVEL_OK: usize = 1 << 10;
+
 const SESSION_VALUES: usize = 1 << 16;
 
 /// The values all the workers of one check keep together before their sessions restart: each
 /// worker's session is this split across the workers, so that many workers do not each hold a
-/// full session, and smaller sessions of many workers are faster too (Dec 20, the arena Mathlib
-/// export, user CPU time and peak memory: -j 16, 2^15 against 2^18 110-113 against 118-120 s,
-/// 3.5 against 4.05 GB; -j 64, 2^14 against 2^16 118 against 126-134 s, 3.95 against 4.4 GB).
-const SESSION_BUDGET: usize = 1 << 20;
+/// full session, and smaller sessions of several workers are faster too (Dec 20, the arena
+/// Mathlib export, user CPU time and peak memory: -j 4, 2^15 against 2^16 100.6-101.0 against
+/// 104.2-106.1 s, 2.57 against 2.65 GB; -j 8, 2^14 against 2^15 113.9-114.4 against 116.8-119.9
+/// s; -j 64, 2^14 against 2^16 118 against 126-134 s, 3.95 against 4.4 GB; while one worker is
+/// faster at 2^16: lp -j 1 22.6 against 23.1 s at 2^15).
+const SESSION_BUDGET: usize = 1 << 17;
+
+/// Appends `args` to the spine arena: a spine's few arguments one by one, where a call to
+/// `memcpy` cost more than the copy (1.3% of p11's instructions went to `memcpy`, a third of
+/// them from spines).
+#[inline(always)]
+fn push_spine(spine: &mut Vec<V>, args: &[V]) {
+    match *args {
+        [a] => spine.push(a),
+        [a, b] => {
+            spine.push(a);
+            spine.push(b);
+        }
+        [a, b, c] => {
+            spine.push(a);
+            spine.push(b);
+            spine.push(c);
+        }
+        _ => spine.extend_from_slice(args),
+    }
+}
+
+/// The slots of [`Vk::decl_cache`]: 64 KiB a worker.
+const DECL_CACHE: usize = 1 << 12;
 
 /// The smallest session a worker gets, however many check.
 const MIN_SESSION_VALUES: usize = 1 << 14;
 
 /// `SLEAN_TUNE=nbe-session-log2`: a session of 2^k values for every worker, for experiments.
 fn tuned_session() -> Option<usize> {
-    static S: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
+    static S: slean_base::sync::OnceLock<Option<usize>> = slean_base::sync::OnceLock::new();
     *S.get_or_init(|| slean_base::tune::<u32>("nbe-session-log2").map(|k| 1usize << k.min(30)))
 }
 
 /// The session of each of `workers` workers (spec 014 FR17): [`SESSION_BUDGET`] split across
-/// them, as a power of two from [`MIN_SESSION_VALUES`] to [`SESSION_VALUES`] (up to 16 workers,
-/// the arena's four among them, keep 2^16, 32 get 2^15, from 64 2^14);
+/// them, as a power of two from [`MIN_SESSION_VALUES`] to [`SESSION_VALUES`] (one or two workers
+/// keep 2^16, three or four, the arena's, 2^15, from five 2^14);
 /// `SLEAN_TUNE=nbe-session-log2` overrides it.
 pub fn session_values_for(workers: usize) -> usize {
     session_values_within(workers, SESSION_BUDGET, MIN_SESSION_VALUES)
@@ -239,301 +312,8 @@ fn session_values() -> usize {
 /// A memo key: a term, an environment and a substitution.
 type MemoKey = (u32, u32, u32);
 
-/// The constants each expression names, as one more than the largest declaration order
-/// among them (1: none; 0 in the table: not computed yet), shared by the workers. A
-/// worker that checks a declaration after a later one keeps what it learnt only if the
-/// declaration names no constant from its own position on ([`check_export_nbe`]). A literal
-/// names its type, `Nat` or `String`, which its declaration must see (spec 014 FR20).
-pub struct ConstOrders {
-    /// By expression id; empty for [`ConstOrders::sparse`].
-    table: Vec<std::sync::atomic::AtomicU32>,
-    nat: NameId,
-    string: NameId,
-}
-
-/// What [`ConstOrders::walk`] keeps of the expressions it walked: their order, 0 for none yet.
-trait OrderMemo {
-    fn get(&self, e: ExprId) -> u32;
-    /// Keeps `e`'s order; `false` for an expression it cannot keep (outside the table).
-    fn set(&mut self, e: ExprId, order: u32) -> bool;
-}
-
-impl OrderMemo for &[std::sync::atomic::AtomicU32] {
-    fn get(&self, e: ExprId) -> u32 {
-        <[_]>::get(self, e.0 as usize).map_or(0, |a| a.load(std::sync::atomic::Ordering::Relaxed))
-    }
-    fn set(&mut self, e: ExprId, order: u32) -> bool {
-        match <[_]>::get(self, e.0 as usize) {
-            Some(a) => {
-                a.store(order, std::sync::atomic::Ordering::Relaxed);
-                true
-            }
-            None => false,
-        }
-    }
-}
-
-impl OrderMemo for FxHashMap<u32, u32> {
-    fn get(&self, e: ExprId) -> u32 {
-        FxHashMap::get(self, &e.0).copied().unwrap_or(0)
-    }
-    fn set(&mut self, e: ExprId, order: u32) -> bool {
-        self.insert(e.0, order);
-        true
-    }
-}
-
-impl ConstOrders {
-    /// An empty table for the expressions of `store`.
-    pub fn new(store: &Frozen) -> ConstOrders {
-        Self::with_table(store, store.expr_capacity() as usize)
-    }
-
-    /// No table, for a check that knows its declarations name only constants before them, but
-    /// an inductive block its own (`CheckOptions::names_only_earlier`, spec 014 FR57): only a
-    /// block's terms are looked up then, each walked on its own ([`ConstOrders::of`]). A table of
-    /// every expression is written up front (`zeroed_atomics`): 428 MB on the Mathlib export,
-    /// resident for the run, for a few blocks' terms.
-    pub fn sparse(store: &Frozen) -> ConstOrders {
-        Self::with_table(store, 0)
-    }
-
-    fn with_table(store: &Frozen, n: usize) -> ConstOrders {
-        let mut l = slean_term::Local::new(store);
-        ConstOrders {
-            table: slean_term::zeroed_atomics(n),
-            nat: l.mk_name_from_dotted("Nat"),
-            string: l.mk_name_from_dotted("String"),
-        }
-    }
-
-    /// Fills the table in id order (a node's children have lower ids): one sequential pass,
-    /// run beside the workers, so that their lookups mostly find the entry.
-    pub fn fill(&self, store: &Frozen, env: &crate::env::Env) {
-        // Read straight from the store's block when it has one.
-        let exprs = store.expr_table();
-        match exprs.flat() {
-            Some(flat) => self.fill_from(store, |e| flat.get(e), env),
-            None => self.fill_from(store, |e| exprs.get(e), env),
-        }
-    }
-
-    /// [`ConstOrders::fill`] with the nodes `node` reads. An entry a worker filled meanwhile
-    /// ([`ConstOrders::of`]) is written again with the same order.
-    #[inline(always)]
-    fn fill_from<'a>(
-        &self,
-        store: &Frozen,
-        node: impl Fn(ExprId) -> &'a ExprNode,
-        env: &crate::env::Env,
-    ) {
-        use std::sync::atomic::Ordering::Relaxed;
-        let t = &self.table;
-        let order = |c: NameId| env.get(c).map_or(u32::MAX, |c| c.order.saturating_add(1));
-        let get = |x: ExprId| t.get(x.0 as usize).map_or(u32::MAX, |a| a.load(Relaxed));
-        for (i, slot) in t.iter().enumerate() {
-            let node = node(ExprId(i as u32));
-            // Applications and binders (nine nodes in ten) read their children off the node.
-            let m = match node.kind() {
-                ExprKind::App => get(node.app_fn()).max(get(node.app_arg())),
-                ExprKind::Lam | ExprKind::Pi => {
-                    get(node.binder_type()).max(get(node.binder_body()))
-                }
-                _ if node.is_hole() => continue,
-                _ => match node.shape() {
-                    Shape::Const(c, _) => order(c),
-                    Shape::Let(ty, v) => {
-                        let b = store.let_body(ExprId(i as u32));
-                        get(ty).max(get(v)).max(get(b))
-                    }
-                    Shape::Proj(_, y) => order(store.proj_struct(ExprId(i as u32))).max(get(y)),
-                    Shape::MData(_, y) => get(y),
-                    Shape::NatSmall(_) | Shape::NatBig(_) => order(self.nat),
-                    Shape::Str(_) => order(self.string),
-                    _ => 1,
-                },
-            };
-            // Children come first in id order, so none is unfilled (0) here.
-            slot.store(m.max(1), Relaxed);
-        }
-    }
-
-    /// spec 014 FR57: whether no declaration's terms name a constant declared at or after it,
-    /// but for an inductive block's terms its own constants (which [`ConstOrders::of`] still
-    /// checks): then a worker checking any other declaration after a later one keeps what it
-    /// learnt without the table. One pass over the store's nodes in id order finds the first
-    /// node naming each constant (a literal names its type, a projection its structure), and a
-    /// declaration's terms hold no node past the largest of their roots (a node's children come
-    /// before it): a constant first named past every root of the declarations up to its own (for
-    /// a block's, up to the one before) is named by none of them. A fifth of what filling the
-    /// table costs (spec 014 FR20's pass).
-    pub fn names_only_earlier(
-        &self,
-        store: &Frozen,
-        env: &crate::env::Env,
-        decls: &[slean_term::decl::ExportDecl],
-    ) -> bool {
-        let exprs = store.expr_table();
-        let first = match exprs.flat() {
-            Some(flat) => self.first_named(store, |e| flat.get(e)),
-            None => self.first_named(store, |e| exprs.get(e)),
-        };
-        let Some(first) = first else {
-            return false;
-        };
-        let first_of = |c: NameId| first.get(c.0 as usize).copied().unwrap_or(u32::MAX);
-        // The largest root of the declarations so far.
-        let mut upto = 0u32;
-        for d in decls {
-            let roots = crate::nbe::decl::decl_terms(d);
-            let before = upto;
-            for e in roots {
-                if e.0 & LOCAL_BIT != 0 {
-                    return false;
-                }
-                upto = upto.max(e.0);
-            }
-            match d {
-                slean_term::decl::ExportDecl::Constant(c) => {
-                    if first_of(c.name()) <= upto {
-                        return false;
-                    }
-                }
-                slean_term::decl::ExportDecl::Inductive { types, ctors, recs } => {
-                    let names = types
-                        .iter()
-                        .map(|t| t.cval.name)
-                        .chain(ctors.iter().map(|c| c.cval.name))
-                        .chain(recs.iter().map(|r| r.cval.name));
-                    for n in names {
-                        if first_of(n) <= before {
-                            return false;
-                        }
-                    }
-                }
-            }
-        }
-        // Every constant named is declared.
-        first
-            .iter()
-            .enumerate()
-            .all(|(c, &i)| i == u32::MAX || env.get(NameId(c as u32)).is_some())
-    }
-
-    /// The id of the first node naming each constant, by name id (`u32::MAX`: none); `None`
-    /// for a name past the dense ids.
-    #[inline(always)]
-    fn first_named<'a>(
-        &self,
-        store: &Frozen,
-        node: impl Fn(ExprId) -> &'a ExprNode,
-    ) -> Option<Vec<u32>> {
-        let mut first: Vec<u32> = Vec::new();
-        let mut note = |c: NameId, i: u32| -> bool {
-            let c = c.0 as usize;
-            if c >= FIRST_NAMED_MAX {
-                return false;
-            }
-            if c >= first.len() {
-                first.resize((c + 1).next_power_of_two(), u32::MAX);
-            }
-            if first[c] == u32::MAX {
-                first[c] = i;
-            }
-            true
-        };
-        for i in 0..self.table.len() as u32 {
-            let n = node(ExprId(i));
-            // Applications and binders (nine nodes in ten) name nothing themselves.
-            let named = match n.kind() {
-                ExprKind::App | ExprKind::Lam | ExprKind::Pi | ExprKind::BVar => continue,
-                _ if n.is_hole() => continue,
-                _ => match n.shape() {
-                    Shape::Const(c, _) => c,
-                    Shape::Proj(..) => store.proj_struct(ExprId(i)),
-                    Shape::NatSmall(_) | Shape::NatBig(_) => self.nat,
-                    Shape::Str(_) => self.string,
-                    _ => continue,
-                },
-            };
-            if !note(named, i) {
-                return None;
-            }
-        }
-        Some(first)
-    }
-
-    /// One more than the largest order of a constant `e` names (1: none), `u32::MAX` for
-    /// an unknown constant.
-    pub fn of(&self, store: &Frozen, env: &crate::env::Env, e: ExprId) -> u32 {
-        if e == ExprId::NONE {
-            return u32::MAX;
-        }
-        if self.table.is_empty() {
-            return self.walk(store, env, e, &mut FxHashMap::<u32, u32>::default());
-        }
-        self.walk(store, env, e, &mut &self.table[..])
-    }
-
-    /// [`ConstOrders::of`] with what it walked kept in `memo`.
-    fn walk(
-        &self,
-        store: &Frozen,
-        env: &crate::env::Env,
-        e: ExprId,
-        memo: &mut impl OrderMemo,
-    ) -> u32 {
-        if memo.get(e) != 0 {
-            return memo.get(e);
-        }
-        let order = |n: NameId| env.get(n).map_or(u32::MAX, |c| c.order.saturating_add(1));
-        let mut stack = vec![e];
-        while let Some(&x) = stack.last() {
-            if memo.get(x) != 0 {
-                stack.pop();
-                continue;
-            }
-            let (own, kids): (u32, [Option<ExprId>; 3]) = match store.expr_view(x) {
-                ExprView::Const(n, _) => (order(n), [None; 3]),
-                ExprView::App(f, a) => (1, [Some(f), Some(a), None]),
-                ExprView::Lam(_, ty, b, _) | ExprView::Pi(_, ty, b, _) => {
-                    (1, [Some(ty), Some(b), None])
-                }
-                ExprView::Let(_, ty, v, b, _) => (1, [Some(ty), Some(v), Some(b)]),
-                ExprView::Proj(s, _, y) => (order(s), [Some(y), None, None]),
-                ExprView::MData(_, y) => (1, [Some(y), None, None]),
-                ExprView::NatSmall(_) | ExprView::NatBig(_) => (order(self.nat), [None; 3]),
-                ExprView::Str(_) => (order(self.string), [None; 3]),
-                _ => (1, [None; 3]),
-            };
-            let mut pending = false;
-            let mut m = own;
-            for k in kids.into_iter().flatten() {
-                let v = memo.get(k);
-                if v == 0 {
-                    stack.push(k);
-                    pending = true;
-                } else {
-                    m = m.max(v);
-                }
-            }
-            if !pending {
-                // A term outside the table (none in a frozen export): unknown.
-                if !memo.set(x, m) {
-                    return u32::MAX;
-                }
-                stack.pop();
-            }
-        }
-        memo.get(e)
-    }
-}
-
 /// Entries of the direct-mapped cache in front of the support memos ([`Vk::support`]).
 const SUPPORT_CACHE: usize = 1 << 10;
-
-/// The name ids [`ConstOrders::names_only_earlier`] indexes (a store's are dense).
-const FIRST_NAMED_MAX: usize = 1 << 26;
 
 /// Entries of the direct-mapped cache of trimmed environments.
 const TRIM_CACHE: usize = 1 << 13;
@@ -543,26 +323,26 @@ const TRIM_CACHE: usize = 1 << 13;
 /// with seven the fewest instructions on Mathlib, and less memory than seven).
 pub(super) const ENV_RUN: usize = 6;
 
+/// The most values a frame holds itself (spec 014 FR88): one of more goes on in the frame it was made
+/// over, so that binding one value after another copies few of them again.
+const FRAME_PART: usize = 256;
+
+/// The most variables of a context a closure's environment is trimmed in ([`Vk::trim_wide`]).
+const TRIM_MAX: u32 = 1 << 14;
+
+/// The most arguments an application value holds itself (spec 014 FR88): one of more names the
+/// application of its first ones, a multiple of so many, and holds the others.
+const SPINE_PART: u32 = 32;
+
+/// How many arguments an application of `n` holds itself.
+const fn own_args(n: u32) -> u32 {
+    (n - 1) % SPINE_PART + 1
+}
+
 /// The most binders before a recursor's major premise, or rules, that a step of a recursion
 /// reads off the recursor itself; past them, what it reads is kept for the session
 /// ([`Vk::major_induct`], [`Vk::rule_index`]).
-const RECURSOR_SCAN: u32 = 16;
-
-/// spec 014 FR45: a definition whose value is `fun x₀ … xₙ₋₁ => R a₀ … aₘ₋₁`, a recursor `R`
-/// applied to exactly its parameters, motives, minor premises, indices and major premise, each
-/// one of the lambdas' variables: what Lean makes the `casesOn` of a type whose constructors take
-/// no fields (an enumeration's), found by the definition's value, never by its name.
-#[derive(Clone, Debug)]
-pub(crate) struct CasesShape {
-    /// The definition's lambdas.
-    arity: u32,
-    /// The recursor.
-    rec: NameId,
-    /// The argument of the definition that is the major premise.
-    major: u32,
-    /// The argument of the definition that is each minor premise, in the recursor's order.
-    minors: Vec<u32>,
-}
+const RECURSOR_SCAN: usize = 16;
 
 /// The hash a value is indexed by: an application's spine hash (kept in its `d`), or its
 /// fields' hash.
@@ -614,14 +394,42 @@ fn sparse_frame_hash(set: u32, len: u32, live: &[V]) -> u32 {
     (x >> 32) as u32
 }
 
+/// The hash of a frame that goes on in `tail`, its own values' hash being `h`.
+#[inline(always)]
+fn long_frame_hash(h: u32, tail: EnvId) -> u32 {
+    (mix2(u64::from(h) | 1 << 32, u64::from(tail.0)) >> 32) as u32
+}
+
+/// Adds to the bit set `to` the set `b`, seen from outside a binder if `crossed` (its variable 0 is
+/// the binder's, and the others one less).
+#[allow(clippy::indexing_slicing)] // `to` is made as long as `b`
+fn wide_union(to: &mut SmallVec<[u64; 4]>, b: &[u64], crossed: bool) {
+    if to.len() < b.len() {
+        to.resize(b.len(), 0);
+    }
+    for (i, &w) in b.iter().enumerate() {
+        to[i] |= if crossed {
+            (w >> 1) | b.get(i + 1).map_or(0, |&n| n << 63)
+        } else {
+            w
+        };
+    }
+}
+
 /// The hash an environment is indexed by: a frame's values' (a sparse frame's with its set and
-/// length), or a node's value and tail's.
+/// length, one that goes on in another's with that), or a node's value and tail's.
+#[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
 fn env_hash32(n: &EnvNode, fv: &[V]) -> u32 {
     if n.frame && n.sparse {
         let at = n.head.0 as usize;
         sparse_frame_hash(n.base.0, n.len, &fv[at..at + usize::from(n.depth)])
     } else if n.frame {
-        frame_hash(&fv[n.head.0 as usize..(n.head.0 + n.len) as usize])
+        let h = frame_hash(&fv[n.head.0 as usize..(n.head.0 + n.own()) as usize]);
+        if n.tail == EnvId::EMPTY {
+            h
+        } else {
+            long_frame_hash(h, n.tail)
+        }
     } else {
         (mix2(u64::from(n.head.0), u64::from(n.tail.0)) >> 32) as u32
     }
@@ -670,14 +478,21 @@ pub(crate) struct Vk<
     /// The declarations [`Worker::check_decoded`] decoded into this session's overlay, by name,
     /// with their order.
     own_consts: FxHashMap<NameId, (&'a ConstantInfo, u32)>,
+    /// Those of their names the environment has already ([`Vk::set_own`]).
+    own_taken: SmallVec<[NameId; 2]>,
     /// The built-ins the environment holds, found once a session (spec 014 FR20).
     builtins: Option<crate::builtins::Builtins>,
     /// The native operations' verdicts, kept across sessions and, with the buffers, across checks
     /// (spec 014 FR63).
     verified: Option<prelude::Verified>,
+    /// Whether [`Vk::verify_builtins_first`] ran.
+    verified_first: bool,
     /// Tests: the native operations are the built-ins whatever their definitions.
     #[cfg(test)]
     trusted: bool,
+    /// Tests: a declaration's first check rejects it, whatever it found.
+    #[cfg(test)]
+    first_rejects: bool,
     /// Sessions started (a decoded declaration's terms last until the next).
     pub(crate) epoch: u64,
     /// This session's number, no other session's (of any worker): theorem value sources key what
@@ -697,6 +512,9 @@ pub(crate) struct Vk<
     /// Levels, level lists and big numerals made by the checker.
     st: Local<'a>,
     env: &'a Env<'a>,
+    /// The environment's constants by name, as [`Vk::decl`] last found them (spec 014 FR74): a
+    /// direct-mapped cache of (name, order, constant) in front of the environment's index.
+    decl_cache: Box<[std::cell::Cell<(u32, u32, Option<&'a ConstantInfo>)>]>,
     /// Constants of order `< limit` are visible.
     limit: u32,
     /// The inductive types of the declaration of this order are visible too (`u32::MAX`:
@@ -716,7 +534,8 @@ pub(crate) struct Vk<
     // Values.
     vals: arena::Values,
     memo: arena::Memos,
-    /// The arguments of application values (`Tag::App`: `b` = start, `c` = count).
+    /// The arguments of application values (`Tag::App`: `b` = start, `c` = count; past
+    /// [`SPINE_PART`] arguments, its last part's, after the application it goes on from).
     spine: Vec<V>,
     /// The big natural numbers of the session's values (`Tag::NatBig`: `a` indexes them),
     /// hash-consed by value.
@@ -742,16 +561,11 @@ pub(crate) struct Vk<
     /// Each constant's universe parameters as a list of `Param` levels.
     lparams: FxHashMap<NameId, LevelsId>,
     // Free variables.
-    lctx: Vec<LocalDecl>,
-    in_scope: Vec<bool>,
-    /// The free variables in scope, innermost last.
-    scope: Vec<V>,
+    lctx: locals::Locals,
     /// Steps left to the innermost [`Vk::probe`] (`u64::MAX` outside one), and whether
     /// one ran out.
     budget: u64,
     budget_hit: bool,
-    /// Free variables by type and value, for reuse by binders not in scope.
-    canon: FxHashMap<(V, V), SmallVec<[u32; 2]>>,
     // Memos.
     eval_memo: MemoMap<MemoKey, V>,
     /// Open evaluations ([`eval::EVAL_OPEN`] direct-mapped entries: term, environment,
@@ -766,11 +580,38 @@ pub(crate) struct Vk<
     /// The slots of `eval_open`, `eval_closed` and `inst_cache` written since each was last
     /// cleared ([`Dirty`]).
     dirty: [Dirty; 3],
+    /// The entries each array of the check may hold in a test, for [`MOST`].
+    #[cfg(test)]
+    most: u32,
     /// The size the value and environment indexes go back to between sessions ([`Buffers`]).
     keep: usize,
     /// The values a session holds before the next one starts ([`Buffers`]).
     session: usize,
-    deq_memo: MemoMap<(u32, u32), bool>,
+    /// The pairs compared before: found equal, which Lean's kernel never forgets in a check
+    /// (`m_success`), under the smaller key first; or not, under the two as they were asked, and the
+    /// turn it was ([`Vk::remembered`]).
+    deq_memo: MemoMap<(u32, u32), u32>,
+    /// The lambdas found equal to the eta-expansion of another value, with that value and the domain
+    /// it was expanded over: a pair found equal like any other ([`Vk::eta`]).
+    eta_equal: rustc_hash::FxHashSet<(V, V, V)>,
+    /// What [`Vk::whnf_core_cheap`] makes of a value a projection stops it on ([`CHEAP`]), by the
+    /// value, and the turn it was found in (spec 014 FR37, FR85).
+    cheap_core: MemoMap<u32, (V, u32)>,
+    /// Whether a projection stopped the [`Vk::whnf_core_cheap`] under way.
+    cheap_left: bool,
+    /// The `whnf_core` that just ended is a K-like recursor's application left as it was because its
+    /// major premise's type was not found equal to the constructor's: not kept (Lean keeps the form
+    /// of no recursor's application, type_checker.cpp, v4.36.0, lines 520 to 532), as the two may be
+    /// found equal later in the declaration, under `eagerReduce`.
+    k_refused: bool,
+    /// Moves when a comparison made before may now find otherwise (spec 014 FR85): a value it met
+    /// stopped at a projection has been reduced in full since, or a pair has been found equal under
+    /// `eagerReduce`. What depends on neither is remembered with its turn, and answers in it alone.
+    turn: u32,
+    /// The values made before the question under way of an inductive block's checker
+    /// ([`Vk::forget_answers`]), 0 for any other check, and those of them it found something about.
+    asked_vals: u32,
+    asked: Vec<u32>,
     /// The loose bound variables of the terms whose node does not keep them ([`Vk::support`]):
     /// the store's (keyed by [`BaseExprId`] so overlay terms cannot enter at compile time), kept
     /// for the worker's life, and the overlay's (theorem values decoded into it), dropped with
@@ -786,49 +627,28 @@ pub(crate) struct Vk<
     wide_of: FxHashMap<u32, u32>,
     /// Trimmed environments by environment and support ([`Vk::trim_node`]), direct-mapped.
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
-    /// Same-head applications whose arguments were found different (lazy delta).
+    /// Same-head applications whose arguments were found different (lazy delta), which Lean's kernel
+    /// never compares again in a check (`m_failure`).
     deq_fail: MemoMap<(u32, u32), ()>,
     /// Whether two values are one term ([`Vk::same_term`]), by the pair.
-    same_terms: MemoMap<(u32, u32), bool>,
+    /// One value of each binder's and `let`'s term, by the term's hash ([`Vk::key`]).
+    keys: HashTable<(u64, V)>,
+    /// The session's metadata that holds syntax, each with the first met of its content ([`Vk::metadata`]).
+    syntax_data: Vec<(MDataId, MDataId)>,
+    term_hashes: MemoMap<(u32, u32), u64>,
     /// Where theorem values left out of the store come from, and those loaded into the
     /// overlay this session (spec 014 FR12).
     theorem_values: Option<crate::TheoremSource>,
     loaded: FxHashMap<NameId, ExprId>,
-    /// The arguments two applications of a base constant must agree on, by (constant,
-    /// number of arguments) ([`Vk::relevant_args`]), keyed by [`StableConstId`] so overlay and
-    /// `own_consts` names cannot enter at compile time; kept across sessions (cleared by
-    /// [`Vk::forget_values`] when a block replaces constants).
-    arg_masks: FxHashMap<(StableConstId, u32), u64>,
-    /// [`Vk::arg_masks`] for overlay names (`LOCAL_BIT`) and `own_consts`: cleared on every
-    /// session reset and whenever `own_consts` changes (spec 014 FR17, FR20).
-    arg_masks_local: FxHashMap<(u32, u32), u64>,
-    /// The type of a `PiTyped` value's lambda body when it mentions no free variable, found
-    /// where the lambda was checked (its type for every argument), for the session.
-    pi_typed_ty: FxHashMap<u32, V>,
     const_ty: FxHashMap<(NameId, LevelsId), V>,
     delta: FxHashMap<(NameId, LevelsId), V>,
-    /// Closed constants' values kept across checks, and the constants this session noted
-    /// for them ([`closed`], spec 014 FR23).
-    closed: closed::ClosedValues,
-    closed_noted: Vec<closed::Noted>,
     rules: FxHashMap<(NameId, u32, LevelsId), V>,
     /// The inductive type of the major premise of a recursor of more than [`RECURSOR_SCAN`]
     /// binders before it, by the recursor's name ([`Vk::major_induct`]).
     rec_majors: FxHashMap<NameId, Option<NameId>>,
-    /// Whether a recursor with more than [`RECURSOR_SCAN`] parameters is its inductive's own
-    /// large-eliminating recursor ([`Vk::recursor_large_elim`]).
-    rec_large_elim: FxHashMap<NameId, bool>,
     /// The position of a constructor's rule among those of a recursor of more than
     /// [`RECURSOR_SCAN`] rules ([`Vk::rule_index`]).
     rec_rules: FxHashMap<(NameId, NameId), Option<u32>>,
-    /// The definitions of a wide application's head that have the shape of a `casesOn`, by name
-    /// ([`Vk::cases_jump`]), and whether a recursor's rule selects its minor premise.
-    cases_shapes: FxHashMap<NameId, Option<CasesShape>>,
-    rule_selects: FxHashMap<(NameId, u32), bool>,
-    /// The argument a definition's value cases on, by name ([`Vk::case_major`]).
-    case_majors: FxHashMap<NameId, Option<u32>>,
-    /// Rules derived for hot definitions ([`derive`]).
-    derived: derive::Derived,
     sub_level: FxHashMap<(u32, LevelId), LevelId>,
     sub_levels: FxHashMap<(u32, LevelsId), LevelsId>,
     level_eq: FxHashMap<(LevelId, LevelId), bool>,
@@ -839,21 +659,26 @@ pub(crate) struct Vk<
     /// Answering a query (spec 014 FR29, [`Worker::query`]): universe parameters no declaration
     /// declares are accepted (`Kernel.check`'s `check_ignore_undefined_universes`).
     query: bool,
-    /// What the session has served (spec 014 FR79): a session serves queries or declarations'
-    /// checks, never both, so that no memo of one mode (the whnf and conversion memos, a
-    /// recursor's reduction order) answers the other.
-    session_mode: SessionMode,
+    /// Whether the session served a check or a query (spec 014 FR85): it serves one
+    /// ([`Vk::begin_session`]).
+    used: bool,
     /// A query's read-back state while it runs ([`Vk::answer`]), for the terms of its exceptions.
     query_rb: Option<terms::ReadBack>,
     /// Whether rejections carry Lean's exceptions (spec 014 FR31): in a query, and in an inductive
     /// block's checks ([`block::BlockTc`]), whose binders' names are kept for them.
     exceptions: bool,
-    /// Every binder opens a local ([`Vk::with_binder_var`]): the check that builds an exception again.
+    /// Every binder opens a local ([`Vk::open_binder_var`]): the check that builds an exception again.
     holes_off: bool,
     /// A binder was checked under the placeholder since [`Vk::check_constant`] started.
     holed: bool,
+    /// The locals of a query that have no type ([`Vk::stranger`]).
+    strangers: Vec<(V, Stranger)>,
     /// Bumped when a check depends on the universe parameters in scope.
     scoped: u64,
+    /// The levels [`Vk::check_level`] found to name only universe parameters of the list it
+    /// was given (its pairs `(uparams, level)`, direct-mapped): a declaration's checks meet the
+    /// same levels again and again.
+    level_ok: Box<[(u32, u32); LEVEL_OK]>,
     /// Lean's `eager_reduce` mode (an argument `eagerReduce _ _` is being checked).
     eager: bool,
     debug_unfolds: u64,
@@ -862,9 +687,6 @@ pub(crate) struct Vk<
     diag_unfolds: Option<FxHashMap<NameId, u64>>,
     /// Unfoldings by constant (`SLEAN_DEBUG=unfold`), printed after each declaration.
     debug_unfold_counts: FxHashMap<NameId, u64>,
-    /// Derived rules fired, by constant (`SLEAN_DEBUG=unfold`).
-    debug_fires: u64,
-    debug_fire_counts: FxHashMap<NameId, u64>,
     /// Counters for `SLEAN_LOG=nbe-stats`.
     pub(crate) stats: Stats,
     /// Diagnostics (`SLEAN_DEBUG=unfold`): the values being brought to whnf, and the
@@ -877,45 +699,18 @@ pub(crate) struct Vk<
     w: WellKnown,
     /// The lowest stack address a recursion may reach ([`Vk::set_stack_room`]; 0: no bound).
     stack_floor: usize,
-    /// Counted steps (whnf, unfolding, definitional-equality and inference misses) left before
-    /// the next poll, the steps counted at the polls so far, the most a check may take
-    /// (`u64::MAX`: no bound), and what tells it that it is cancelled ([`Vk::set_limits`]).
+    /// Counted steps left before the next poll, the steps from the last one to it, the steps counted
+    /// at the polls so far, and what bounds the check ([`Vk::set_limits`]).
     poll_left: u32,
     poll_interval: u32,
     steps: u64,
-    step_budget: u64,
-    cancel: Option<fn() -> bool>,
+    limits: Limits<'a>,
     /// The session about to start keeps the overlay's universe levels and their caches.
     keep_levels: bool,
     /// The run's heavy-declaration gate and this worker's claim on it (spec 014 FR28).
     heavy: Option<Box<heavy::Claim>>,
-    /// The ticket and bytes of the declaration whose check the gate deferred.
-    heavy_deferred: Option<(u64, usize)>,
-    /// spec 014 FR30: the regions open, the value mark of the innermost, the session size from which
-    /// they open, whether they must be kept, the writes they undo, and the rollbacks so far and
-    /// the values they gave back.
-    regions: u32,
-    region_vals: u32,
-    /// The value and environment marks of the outermost open region.
-    region_base: (u32, u32),
-    region_from: usize,
-    region_kept: u32,
-    undo: Vec<region::Undo>,
-    /// Whether a `whnf_core_cheap` under way left a projection's structure or a recursor's major
-    /// premise unreduced (spec 014 FR37): its result is then not the full one, and not memoized.
-    cheap_left: bool,
-    pub(crate) region_rollbacks: u64,
-    pub(crate) region_freed: u64,
-    /// What the session's rollbacks forgot that a later check could ask for again (spec 014
-    /// FR30): a Bloom filter of the nodes of applications over older values whose normal form a
-    /// region computed.
-    forgotten: Vec<u64>,
-    /// The session's checks that asked again for what a rollback forgot, each keeping the regions
-    /// open then.
-    pub(crate) region_recomputes: u64,
-    /// The bytes of big numbers' digits rollbacks gave back since the C library's heap was last
-    /// trimmed for them (spec 014 FR28).
-    region_big_freed: usize,
+    /// The bytes the declaration whose check the gate put off had reached.
+    heavy_put_off: Option<usize>,
 }
 
 /// Values the checker refers to.
@@ -955,6 +750,7 @@ impl Dirty {
     }
 
     /// Empties every slot written since the last clear.
+    #[allow(clippy::indexing_slicing)] // the dirty list holds slots of this table
     fn clear<T>(&mut self, table: &mut [T], empty: impl Fn(&mut T)) {
         if self.full {
             table.iter_mut().for_each(empty);
@@ -974,9 +770,37 @@ impl Dirty {
 pub const OUT_OF_STEPS: &str = "step budget exhausted";
 /// A cancelled check's decline ([`Worker::set_limits`]).
 pub const CANCELLED: &str = "cancelled";
+/// A check's decline in a process past its memory limit ([`Worker::set_limits`]), which Lean's
+/// kernel reports as `excessiveMemory` (spec 014 FR31).
+pub const OUT_OF_MEMORY: &str = "out of memory";
 /// A check's decline at its stack room ([`Worker::set_stack_room`]), which Lean's kernel reports
 /// as `deepRecursion` where its stack runs out.
 pub const OUT_OF_STACK: &str = "deep recursion";
+/// The decline of a check that holds more values, arguments, environments or their slots than have
+/// numbers ([`Vk::number`], spec 014 FR82), which Lean's kernel, whose terms are pointers, has no
+/// limit for: reported as its `excessiveMemory`.
+pub const OUT_OF_NUMBERS: &str = "excessive memory";
+
+/// The entries an array a check only adds to may hold ([`Vk::most`]): their numbers are 32 bits,
+/// and the last of those are no entry's ([`V::NONE`], [`NO_UNFOLD`], an empty cache slot's).
+const MOST: u32 = u32::MAX - 2;
+
+/// The decline [`OUT_OF_NUMBERS`], out of the way of the code that makes a number.
+#[cold]
+#[inline(never)]
+fn out_of_numbers<T>() -> R<T> {
+    decline(OUT_OF_NUMBERS)
+}
+
+/// The bytes of a long copy that count as a step towards the next poll (about what a step's values
+/// take).
+const STEP_BYTES: usize = 256;
+
+/// The number of entry `at` of an array of at most `most`; the process ends from there on.
+#[inline(always)]
+fn number_below(at: usize, most: u32) -> u32 {
+    slean_term::number(at, most).expect("a check holds more than 32 bits can number")
+}
 
 pub(crate) const D_EVAL_OPEN: usize = 0;
 pub(crate) const D_EVAL_CLOSED: usize = 1;
@@ -1004,8 +828,6 @@ pub struct Buffers {
     dirty: [Dirty; 3],
     support_cache: Box<[(u32, u64); SUPPORT_CACHE]>,
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
-    /// Closed constants' values kept from one check to the next (spec 014 FR23).
-    closed: closed::ClosedValues,
     /// The memo maps, emptied by the next session rather than made again for each worker (spec
     /// 014 FR60).
     memos: MemoMaps,
@@ -1016,18 +838,20 @@ pub struct Buffers {
 /// A worker's memo maps ([`Buffers::memos`]).
 struct MemoMaps {
     eval: MemoMap<MemoKey, V>,
-    deq: MemoMap<(u32, u32), bool>,
+    deq: MemoMap<(u32, u32), u32>,
     deq_fail: MemoMap<(u32, u32), ()>,
-    same_terms: MemoMap<(u32, u32), bool>,
+    term_hashes: MemoMap<(u32, u32), u64>,
+    cheap_core: MemoMap<u32, (V, u32)>,
 }
 
 impl MemoMaps {
     fn new() -> MemoMaps {
         MemoMaps {
             eval: MemoMap::with_capacity(1 << 10),
-            deq: MemoMap::with_capacity(1 << 10),
-            deq_fail: MemoMap::with_capacity(1 << 8),
-            same_terms: MemoMap::with_capacity(1 << 8),
+            deq: MemoMap::unbounded(1 << 10),
+            deq_fail: MemoMap::unbounded(1 << 8),
+            term_hashes: MemoMap::with_capacity(1 << 8),
+            cheap_core: MemoMap::with_capacity(1 << 8),
         }
     }
 }
@@ -1077,7 +901,6 @@ impl Buffers {
             dirty: Default::default(),
             support_cache: table((u32::MAX, 0)),
             trim_cache: table((u32::MAX, 0, 0)),
-            closed: closed::ClosedValues::default(),
             memos: MemoMaps::new(),
             verified: None,
         }
@@ -1105,31 +928,9 @@ impl Buffers {
             dirty: Default::default(),
             support_cache: table((u32::MAX, 0)),
             trim_cache: table((u32::MAX, 0, 0)),
-            closed: closed::ClosedValues::default(),
             memos: MemoMaps::new(),
             verified: None,
         }
-    }
-
-    /// Turns on keeping closed constants' values from one check to the next (spec 014 FR23): a
-    /// check that spends many steps on the weak head normal form of a constant applied to
-    /// nothing keeps it, read back into a term, and later checks evaluate that term instead of
-    /// the definition while the loader vouches for the constant ([`crate::EnvLoader::serial`]).
-    /// For workers made per declaration, whose sessions end with each check.
-    pub fn keep_closed_values(&mut self) {
-        self.closed.enabled = true;
-    }
-
-    /// Enables or disables keeping newly computed closed-constant values in these buffers
-    /// (spec 014 FR23). Existing verified entries remain readable; speculative checks on unchecked
-    /// environments pass `false` so unvalidated reductions cannot enter the shared cache.
-    pub fn set_keep_closed_values(&mut self, keep: bool) {
-        self.closed.enabled = keep;
-    }
-
-    /// The closed constants whose values are kept, and the unfoldings they answered.
-    pub fn closed_values(&self) -> (usize, u64) {
-        (self.closed.len(), self.closed.hits)
     }
 
     /// Gives back what a check grew these buffers to past [`Buffers::small`]'s sizes (spec 014
@@ -1158,17 +959,6 @@ impl Buffers {
 /// The values [`Buffers::small`] has room for.
 const SMALL_VALUES: usize = 1 << 12;
 
-/// What a session of [`Vk`] has served (spec 014 FR79).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum SessionMode {
-    /// Nothing yet.
-    Fresh,
-    /// Declarations' checks.
-    Check,
-    /// Kernel queries ([`Worker::query`]).
-    Query,
-}
-
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
@@ -1183,7 +973,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// fresh pages (spec 014 FR15).
     pub fn with_buffers(base: &'a Frozen, env: &'a Env, b: Buffers) -> Vk<'a, OVERLAY, FLAT, L> {
         let mut st = base.local();
-        let names = Names::of_local(&mut st);
+        let names = Names::new(&mut st);
         let exprs = base.expr_table();
         let flat = if FLAT {
             exprs
@@ -1198,6 +988,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             flat,
             st,
             env,
+            decl_cache: (0..DECL_CACHE)
+                .map(|_| std::cell::Cell::new((0, 0, None)))
+                .collect(),
             limit: u32::MAX,
             block_types: u32::MAX,
             names,
@@ -1216,20 +1009,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             sub_index: FxHashMap::default(),
             sub_args: Vec::new(),
             lparams: FxHashMap::default(),
-            lctx: Vec::new(),
-            in_scope: Vec::new(),
-            scope: Vec::new(),
+            lctx: locals::Locals::default(),
             budget: u64::MAX,
             budget_hit: false,
-            canon: FxHashMap::default(),
             eval_memo: b.memos.eval,
             eval_open: b.eval_open,
             eval_closed: b.eval_closed,
             inst_cache: b.inst_cache,
             dirty: b.dirty,
+            #[cfg(test)]
+            most: MOST,
             keep: b.keep,
             session: b.session,
             deq_memo: b.memos.deq,
+            eta_equal: Default::default(),
             support_memo: FxHashMap::default(),
             support_local: FxHashMap::default(),
             wide_sets: Vec::new(),
@@ -1238,45 +1031,37 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             support_cache: b.support_cache,
             trim_cache: b.trim_cache,
             deq_fail: b.memos.deq_fail,
-            same_terms: b.memos.same_terms,
+            term_hashes: b.memos.term_hashes,
+            keys: HashTable::new(),
+            syntax_data: Vec::new(),
             theorem_values: None,
             loaded: FxHashMap::default(),
-            arg_masks: FxHashMap::default(),
-            arg_masks_local: FxHashMap::default(),
-            pi_typed_ty: FxHashMap::default(),
-            closed: b.closed,
-            closed_noted: Vec::new(),
             const_ty: FxHashMap::default(),
             delta: FxHashMap::default(),
             rules: FxHashMap::default(),
             rec_majors: FxHashMap::default(),
-            rec_large_elim: FxHashMap::default(),
-            cases_shapes: FxHashMap::default(),
-            rule_selects: FxHashMap::default(),
-            case_majors: FxHashMap::default(),
             rec_rules: FxHashMap::default(),
-            derived: Default::default(),
             sub_level: FxHashMap::default(),
             sub_levels: FxHashMap::default(),
             level_eq: FxHashMap::default(),
             uparams: LevelsId::EMPTY,
             uparam_names: Vec::new(),
             query: false,
-            session_mode: SessionMode::Fresh,
+            used: false,
             query_rb: None,
             exceptions: false,
             holes_off: false,
             holed: false,
+            strangers: Vec::new(),
             block_defs: smallvec::SmallVec::new(),
             safety: DefinitionSafety::Safe,
             mode_uses: 0,
             scoped: 0,
+            level_ok: Box::new([(u32::MAX, u32::MAX); LEVEL_OK]),
             eager: false,
             debug_unfolds: 0,
             diag_unfolds: None,
             debug_unfold_counts: FxHashMap::default(),
-            debug_fires: 0,
-            debug_fire_counts: FxHashMap::default(),
             stats: Stats::default(),
             debug: slean_base::debug("unfold"),
             debug_stack: Vec::new(),
@@ -1298,34 +1083,31 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             loaded_consts: FxHashMap::default(),
             related_done: Default::default(),
             own_consts: FxHashMap::default(),
+            own_taken: SmallVec::new(),
             builtins: None,
             verified: b.verified,
+            verified_first: false,
             #[cfg(test)]
             trusted: false,
+            #[cfg(test)]
+            first_rejects: false,
             epoch: 0,
             session_key: 0,
             missed: std::cell::Cell::new(false),
             missed_names: std::cell::RefCell::new(Vec::new()),
-            poll_left: POLL_EVERY,
-            poll_interval: POLL_EVERY,
+            poll_left: Limits::default().poll_every,
+            poll_interval: Limits::default().poll_every,
             steps: 0,
-            step_budget: u64::MAX,
-            cancel: None,
+            limits: Limits::default(),
             keep_levels: false,
             heavy: None,
-            heavy_deferred: None,
-            regions: 0,
-            region_vals: 0,
-            region_base: (0, 0),
-            region_from: region::region_from(),
-            region_kept: 0,
-            undo: Vec::new(),
+            heavy_put_off: None,
+            cheap_core: b.memos.cheap_core,
             cheap_left: false,
-            region_rollbacks: 0,
-            region_freed: 0,
-            forgotten: Vec::new(),
-            region_recomputes: 0,
-            region_big_freed: 0,
+            k_refused: false,
+            turn: 0,
+            asked_vals: 0,
+            asked: Vec::new(),
         };
         vk.start_session();
         vk.set_stack_room(4 << 20);
@@ -1349,7 +1131,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         } else {
             self.st.clear();
         }
-        self.names = Names::of_local(&mut self.st);
+        self.names = Names::new(&mut self.st);
         if L::LOADS || OVERLAY {
             // Loaded constants' and own constants' terms were overlay terms.
             self.loaded_consts.clear();
@@ -1360,38 +1142,73 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.heavy_release();
     }
 
-    /// Drops every value and memo, keeping the overlay's terms (an inductive block's, which the
-    /// constants it replaces for its nested occurrences must not be cached across, spec 014 FR9).
+    /// Drops every value and memo of the check under way, keeping the overlay's terms: an
+    /// inductive block's, which the constants it replaces for its nested occurrences must not be
+    /// cached across (spec 014 FR9), and a definition's whose value Lean checks with another
+    /// `type_checker` than its type.
     pub(super) fn forget_values(&mut self) {
         stat!(self.sessions);
         self.epoch += 1;
-        self.arg_masks.clear();
         self.start_session();
+        self.used = true;
     }
 
-    /// Makes the session serve `mode` (spec 014 FR79): a session that served the other mode ends
-    /// first, its memos with it.
-    pub(crate) fn enter_mode(&mut self, mode: SessionMode) {
-        if self.session_mode != mode && self.session_mode != SessionMode::Fresh {
+    /// The session a declaration's check or a query runs in: an empty one (spec 014 FR85). Lean's
+    /// kernel makes a `type_checker`, its caches empty, for each, and what a check has reduced or
+    /// found equal decides comparisons after it (`whnf_core`'s cache answers with `cheap_proj` too,
+    /// a pair found equal under `eagerReduce` stays equal): kept for another declaration, it would
+    /// make that one's verdict depend on what its thread checked before.
+    pub(crate) fn begin_session(&mut self) {
+        if self.used {
             self.reset_session();
         }
-        self.session_mode = mode;
+        self.verify_builtins_first();
+        self.used = true;
+    }
+
+    /// Starts a question of an inductive block's checker from nothing (spec 014 FR85): Lean's
+    /// `add_inductive_fn` makes a `type_checker` for each (`tc()`, inductive.cpp, v4.36.0, line 202).
+    /// The block's values stay, as its terms do in Lean, and what was found about them goes.
+    pub(super) fn forget_answers(&mut self) {
+        // A value's key is its term's, no answer.
+        let forget = |m: &mut Memo| {
+            *m = Memo {
+                key: m.key,
+                ..Memo::EMPTY
+            };
+        };
+        for v in std::mem::take(&mut self.asked) {
+            forget(self.memo.memo_mut(V::of_field(v)));
+        }
+        if let Some(made) = self.memo.get_mut(self.asked_vals as usize..) {
+            made.iter_mut().for_each(forget);
+        }
+        self.asked_vals = self.vals.len() as u32;
+        self.deq_memo.reset(self.keep / 2);
+        self.eta_equal.clear();
+        self.deq_fail.reset(self.keep / 4);
+        self.cheap_core.reset(self.keep / 4);
     }
 
     fn start_session(&mut self) {
-        self.session_mode = SessionMode::Fresh;
+        self.used = false;
+        self.turn = 0;
+        self.cheap_left = false;
+        self.k_refused = false;
+        self.asked_vals = 0;
+        self.asked.clear();
         self.session_key = SESSIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let keep_levels = std::mem::take(&mut self.keep_levels);
+        // An exception's terms are read back by value and local ids, which are handed out again.
+        if let Some(rb) = self.query_rb.as_mut() {
+            rb.forget();
+        }
         self.builtins = None;
         self.vals.clear();
         self.memo.clear();
         self.spine.clear();
         self.big_nats.clear();
         self.big_bytes = 0;
-        if !self.forgotten.is_empty() {
-            self.forgotten.clear();
-        }
-        self.region_from = region::region_from();
         self.big_hashes.clear();
         self.big_index.clear();
         self.envs.clear();
@@ -1400,23 +1217,23 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if !keep_levels {
             self.sub_index.clear();
             self.sub_args.clear();
-            self.lparams.clear();
         }
-        self.lctx.clear();
-        self.in_scope.clear();
-        self.scope.clear();
+        // By the constant's name, and another session's constant of the name may have others.
+        self.lparams.clear();
+        self.lctx.restart();
         self.budget = u64::MAX;
         self.budget_hit = false;
-        self.canon.clear();
         self.dirty[D_EVAL_OPEN].clear(&mut self.eval_open[..], |e| e.0 = u32::MAX);
         self.dirty[D_EVAL_CLOSED].clear(&mut self.eval_closed[..], |e| e.0 = u32::MAX);
         self.dirty[D_INST].clear(&mut self.inst_cache[..], |e| e.0 = u32::MAX);
         self.deq_fail.reset(self.keep / 4);
-        self.same_terms.reset(self.keep / 4);
+        self.term_hashes.reset(self.keep / 4);
+        self.keys.clear();
+        self.syntax_data.clear();
+        self.cheap_core.reset(self.keep / 4);
         self.loaded.clear();
         // The overlay's ids are handed out again from the first.
         self.support_local.clear();
-        self.arg_masks_local.clear();
         self.wide_sets.clear();
         self.wide_index.clear();
         self.wide_of.clear();
@@ -1432,23 +1249,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.env_index.reset(keep);
         self.eval_memo.reset(keep / 2);
         self.deq_memo.reset(keep / 2);
+        self.eta_equal.clear();
         for e in self.trim_cache.iter_mut() {
             e.0 = u32::MAX;
         }
         self.const_ty.clear();
-        self.pi_typed_ty.clear();
         self.delta.clear();
-        self.closed_noted.clear();
         self.rules.clear();
         self.rec_majors.clear();
-        self.rec_large_elim.clear();
         self.rec_rules.clear();
-        self.cases_shapes.clear();
-        self.rule_selects.clear();
-        self.case_majors.clear();
-        self.derived.clear();
         if !keep_levels {
             self.sub_level.clear();
+            // The levels' ids are handed out again.
+            self.level_ok.fill((u32::MAX, u32::MAX));
             self.sub_levels.clear();
             self.level_eq.clear();
         }
@@ -1486,7 +1299,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// maps a session clears keep their capacity, so a worker that once checked a heavy
     /// declaration held its memory for the rest of the run (gruszka-verify, FLT at 32 workers:
     /// 75 of slean-kcheck's 101.5 GiB), and the caches kept across sessions (the store terms'
-    /// support masks, the constants' argument masks, universe substitutions) grew without
+    /// support masks, universe substitutions) grew without
     /// bound. Called once the session's contents are cleared.
     fn give_back(&mut self, keep_levels: bool) {
         fn vec<T>(v: &mut Vec<T>, n: usize) {
@@ -1507,29 +1320,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.envs.shrink_past(values / 2, false);
         vec(&mut self.big_nats, 1 << 10);
         vec(&mut self.big_hashes, 1 << 10);
-        vec(&mut self.lctx, 1 << 10);
-        vec(&mut self.in_scope, 1 << 10);
-        vec(&mut self.scope, 1 << 10);
-        vec(&mut self.undo, 1 << 12);
+        self.lctx.shrink(1 << 10);
         if self.big_index.capacity() > 1 << 18 {
             self.big_index = HashTable::with_capacity(1 << 16);
         }
         let entries = self.session / 4;
         map(&mut self.collapsed, entries);
-        map(&mut self.canon, entries);
         map(&mut self.const_ty, entries);
-        map(&mut self.pi_typed_ty, entries);
         map(&mut self.delta, entries);
         map(&mut self.rules, entries);
         map(&mut self.rec_majors, entries);
-        map(&mut self.rec_large_elim, entries);
         map(&mut self.rec_rules, entries);
-        map(&mut self.cases_shapes, entries);
-        map(&mut self.rule_selects, entries);
-        map(&mut self.case_majors, entries);
         map(&mut self.loaded, entries);
         map(&mut self.support_local, entries);
-        map(&mut self.arg_masks_local, entries);
         map(&mut self.wide_index, entries);
         map(&mut self.wide_of, entries);
         vec(&mut self.wide_sets, entries);
@@ -1544,9 +1347,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if self.support_memo.len() > values {
             self.support_memo = FxHashMap::default();
         }
-        if self.arg_masks.len() > values {
-            self.arg_masks = FxHashMap::default();
-        }
         if self.sub_level.len() + self.sub_levels.len() + self.level_eq.len() > values {
             self.sub_level = FxHashMap::default();
             self.sub_levels = FxHashMap::default();
@@ -1557,7 +1357,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             map(&mut self.lparams, entries);
             vec(&mut self.sub_args, entries);
         }
-        self.derived.give_back(entries);
     }
 
     /// The worker's large allocations, for the next worker ([`Vk::with_buffers`]).
@@ -1579,12 +1378,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             session: self.session,
             support_cache: self.support_cache,
             trim_cache: self.trim_cache,
-            closed: self.closed,
             memos: MemoMaps {
                 eval: self.eval_memo,
                 deq: self.deq_memo,
                 deq_fail: self.deq_fail,
-                same_terms: self.same_terms,
+                term_hashes: self.term_hashes,
+                cheap_core: self.cheap_core,
             },
             verified: self.verified,
         }
@@ -1618,38 +1417,28 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + self.frame_vals.bytes()
             + self.env_index.bytes()
             + map(&self.collapsed);
-        let overlay = self.st.local_bytes() + vec(&self.lctx);
-        // The regions' undo log and the filter of what their rollbacks forgot (FR30): a worker
-        // whose regions logged hundreds of millions of writes kept their room for the rest of the
-        // run, unseen by the heavy gate.
-        let caches = vec(&self.undo)
-            + vec(&self.forgotten)
-            + self.eval_memo.bytes()
+        let overlay = self.st.local_bytes() + self.lctx.bytes();
+        let caches = self.eval_memo.bytes()
             + self.deq_memo.bytes()
             + self.deq_fail.bytes()
-            + self.same_terms.bytes()
+            + self.term_hashes.bytes()
+            + self.cheap_core.bytes()
             + map(&self.sub_index)
-            + map(&self.canon)
             + map(&self.support_memo)
             + map(&self.support_local)
             + map(&self.wide_of)
-            + map(&self.arg_masks)
-            + map(&self.arg_masks_local)
-            + map(&self.pi_typed_ty)
             + map(&self.const_ty)
             + map(&self.delta)
             + map(&self.rules)
             + map(&self.rec_majors)
-            + map(&self.rec_rules)
-            + map(&self.cases_shapes)
-            + map(&self.rule_selects)
-            + map(&self.case_majors);
+            + map(&self.rec_rules);
         [values, envs, overlay, caches]
     }
 
     /// The kinds of values the session holds most of, with their counts (`SLEAN_LOG=nbe-heavy-kinds`):
     /// a neutral application by its head constant and arity, a projection by its field, other
     /// values by their tag.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     pub fn value_kinds(&self, top: usize) -> String {
         let mut by: FxHashMap<(u8, u32, u32), usize> = FxHashMap::default();
         for n in self.vals.iter() {
@@ -1691,28 +1480,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             ("eval", self.eval_memo.bytes()),
             ("def-eq", self.deq_memo.bytes()),
             ("def-eq-fail", self.deq_fail.bytes()),
-            ("same-terms", self.same_terms.bytes()),
+            ("term-hashes", self.term_hashes.bytes()),
+            ("whnf-core-cheap", self.cheap_core.bytes()),
             ("subst", map(&self.sub_index)),
-            ("canon", map(&self.canon)),
             ("support", map(&self.support_memo)),
             ("support-local", map(&self.support_local)),
             ("wide", map(&self.wide_of)),
-            (
-                "arg-masks",
-                map(&self.arg_masks) + map(&self.arg_masks_local),
-            ),
-            ("pi-typed", map(&self.pi_typed_ty)),
             ("const-type", map(&self.const_ty)),
             ("delta", map(&self.delta)),
             ("rules", map(&self.rules)),
-            (
-                "recursors",
-                map(&self.rec_majors)
-                    + map(&self.rec_rules)
-                    + map(&self.cases_shapes)
-                    + map(&self.rule_selects)
-                    + map(&self.case_majors),
-            ),
+            ("recursors", map(&self.rec_majors) + map(&self.rec_rules)),
         ];
         all.sort_by_key(|&(_, b)| std::cmp::Reverse(b));
         all[..3]
@@ -1727,30 +1504,60 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         (self.vals.len(), self.st.num_local_exprs())
     }
 
-    /// Bounds the checks that follow: at most `steps` counted steps (whnf, unfolding,
-    /// definitional-equality and inference misses; `None`: no bound), and `cancel` asked every
-    /// [`POLL_EVERY`] steps whether the check is cancelled. A check that runs out or is
-    /// cancelled declines: the kernel on `addDecl` then leaves the declaration to the reference,
-    /// which times out or stops as Lean does (spec 014 FR15).
-    pub fn set_limits(&mut self, steps: Option<u64>, cancel: Option<fn() -> bool>) {
-        self.step_budget = steps.unwrap_or(u64::MAX);
+    /// Bounds the checks that follow.
+    pub fn set_limits(&mut self, limits: Limits<'a>) {
         self.steps = 0;
-        self.cancel = cancel;
+        self.limits = limits;
         self.next_poll();
     }
 
-    /// Sets the steps to the next poll: [`POLL_EVERY`], or fewer to stop right past the budget.
+    /// The counted steps a check may take.
+    fn step_budget(&self) -> u64 {
+        self.limits.steps.unwrap_or(u64::MAX)
+    }
+
+    /// Sets the steps to the next poll: `poll_every`, or fewer to stop right past the budget.
     fn next_poll(&mut self) {
         let room = self
-            .step_budget
+            .step_budget()
             .saturating_sub(self.steps)
             .saturating_add(1);
-        self.poll_interval = room.min(u64::from(POLL_EVERY)) as u32;
+        self.poll_interval = room.min(u64::from(self.limits.poll_every)) as u32;
         self.poll_left = self.poll_interval;
     }
 
-    /// One counted step: every [`POLL_EVERY`] of them, a poll of the budget and the cancel
-    /// callback.
+    /// The entries each array of the check may hold.
+    #[inline(always)]
+    fn most(&self) -> u32 {
+        #[cfg(test)]
+        return self.most;
+        #[cfg(not(test))]
+        MOST
+    }
+
+    /// The number of entry `at` of an array the check only adds to: a decline from [`Vk::most`] on,
+    /// where 32 bits would give it another entry's, and a term another's value (spec 014 FR82).
+    #[inline(always)]
+    fn number(&self, at: usize) -> R<u32> {
+        match slean_term::number(at, self.most()) {
+            Some(n) => Ok(n),
+            None => out_of_numbers(),
+        }
+    }
+
+    /// [`Vk::number`] where no error can be returned: the process ends (a check is declined long
+    /// before, [`Vk::poll`]).
+    #[inline(always)]
+    fn number_of(&self, at: usize) -> u32 {
+        number_below(at, self.most())
+    }
+
+    /// Starts a new [`Vk::turn`].
+    fn next_turn(&mut self) {
+        self.turn = self.number_of(self.turn as usize + 1);
+    }
+
+    /// One counted step: every `poll_every` of them, a poll of the budget and the `stop` callback.
     #[inline(always)]
     pub(super) fn count_step(&mut self) -> R<()> {
         self.poll_left -= 1;
@@ -1760,21 +1567,44 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(())
     }
 
+    /// Counts a copy of `bytes`: the next poll comes sooner, so that what a check adds between two
+    /// is bounded.
+    fn copies(&mut self, bytes: usize) {
+        let sooner = (bytes / STEP_BYTES).min(self.poll_left as usize - 1) as u32;
+        self.poll_left -= sooner;
+        self.poll_interval -= sooner;
+    }
+
+    /// Why the check stops now, if it does ([`Limits::stop`]).
+    fn stopped(&self) -> Option<&'static str> {
+        self.limits.stop.and_then(|stop| stop())
+    }
+
     #[cold]
     #[inline(never)]
     fn poll(&mut self) -> R<()> {
         self.steps = self.steps.saturating_add(u64::from(self.poll_interval));
         self.next_poll();
-        if self.cancel.is_some_and(|c| c()) {
-            return decline(CANCELLED);
+        if let Some(why) = self.stopped() {
+            return decline(why);
         }
-        if self.steps > self.step_budget {
+        if self.steps > self.step_budget() {
             return decline(OUT_OF_STEPS);
         }
-        // A worker of under 2^18 values, environment nodes and overlay terms, and of big numbers
-        // of under [`heavy::HEAVY_STEP`] bytes, holds well under [`heavy::HEAVY_FROM`].
+        // With an eighth of an array's numbers left, not at the last of them, where what cannot
+        // decline ends the process ([`Vk::number_of`]).
+        let held = (self.vals.len().max(self.spine.len()))
+            .max(self.envs.len())
+            .max(self.frame_vals.len());
+        if held > (self.most() - self.most() / 8) as usize {
+            return out_of_numbers();
+        }
+        // A worker of under 2^18 values (its session's, when more), environment nodes and overlay
+        // terms, and of big numbers of under [`heavy::HEAVY_STEP`] bytes, holds well under its
+        // heavy threshold ([`heavy::heavy_from`]).
         if self.heavy.is_some()
-            && ((self.vals.len() | self.envs.len() | self.st.num_local_exprs()) >= 1 << 18
+            && ((self.vals.len() | self.envs.len() | self.st.num_local_exprs())
+                >= self.session.max(1 << 18)
                 || self.big_bytes >= heavy::HEAVY_STEP)
         {
             self.heavy_poll()?;
@@ -1782,24 +1612,25 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(())
     }
 
-    /// spec 014 FR28: registers this worker's growth past [`heavy::HEAVY_FROM`] with the run's
-    /// gate, in steps of [`heavy::HEAVY_STEP`]; declines, deferring the declaration, when the
-    /// run's heavy workers then hold more than its budget and this declaration is not the
-    /// oldest of theirs.
+    /// spec 014 FR28: registers this worker's growth past its heavy threshold
+    /// ([`heavy::heavy_from`] of its session) with the run's gate, in steps of
+    /// [`heavy::HEAVY_STEP`]; declines, putting the declaration off, when the run's heavy workers
+    /// then hold more than its budget and one of them checks an earlier declaration.
     #[cold]
     #[inline(never)]
     fn heavy_poll(&mut self) -> R<()> {
         let held: usize = self.held_bytes().iter().sum();
+        let from = heavy::heavy_from(self.session);
         let Some(claim) = self.heavy.as_deref_mut() else {
             return Ok(());
         };
-        if held < heavy::HEAVY_FROM || held < claim.held + heavy::HEAVY_STEP {
+        if held < from || held < claim.held + heavy::HEAVY_STEP {
             return Ok(());
         }
         let more = held - claim.held;
         // Registered at once: the worker holds those bytes already.
         claim.held = held;
-        if claim.gate.grow(&mut claim.ticket, more) {
+        if claim.gate.grow(claim.decl, more) {
             return Ok(());
         }
         // Past the budget: this check stops, its session gives its bytes back, and the
@@ -1807,38 +1638,28 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let (used, n) = claim.gate.held();
         slean_base::logln!(
             "nbe-heavy",
-            "nbe-heavy: a worker holding {} MiB defers its declaration ({} of {} MiB, {n} heavy declarations)",
+            "nbe-heavy: a worker holding {} MiB puts its declaration off ({} of {} MiB, {n} heavy declarations)",
             held >> 20,
             used >> 20,
             claim.gate.budget() >> 20
         );
-        self.heavy_deferred = Some((claim.ticket, held));
-        decline("deferred: the run's heavy declarations hold its memory budget")
+        self.heavy_put_off = Some(held);
+        decline("put off: the run's heavy declarations hold its memory budget")
     }
 
-    /// The ticket and bytes of the declaration whose check [`Vk::heavy_poll`] deferred.
-    pub(crate) fn take_deferral(&mut self) -> Option<(u64, usize)> {
-        self.heavy_deferred.take()
-    }
-
-    /// Resumes, for a deferred declaration checked again, the claim of `ticket` whose `bytes`
-    /// the gate reserved ([`heavy::HeavyGate::try_reserve`]).
-    pub(crate) fn heavy_resume(&mut self, ticket: u64, bytes: usize) {
+    /// Notes for the run's gate that declaration `k` is checked now, with the `bytes` reserved for it
+    /// ([`heavy::HeavyGate::reserve`]; 0 but for one put off before).
+    pub(crate) fn heavy_begin(&mut self, k: usize, bytes: usize) {
         self.heavy_release();
         if let Some(claim) = self.heavy.as_deref_mut() {
-            claim.ticket = ticket;
+            claim.decl = k;
             claim.held = bytes;
         }
     }
 
-    /// The run's heavy-declaration gate, if any.
-    pub(crate) fn heavy_gate(&self) -> Option<&heavy::HeavyGate> {
-        self.heavy.as_deref().map(|c| &*c.gate)
-    }
-
     /// Whether this worker holds room of its run's heavy gate (spec 014 FR28).
     pub(crate) fn holds_heavy(&self) -> bool {
-        self.heavy.as_deref().is_some_and(|c| c.ticket != 0)
+        self.heavy.as_deref().is_some_and(|c| c.held != 0)
     }
 
     /// Gives back what this worker registered with the run's heavy-declaration gate (spec 014
@@ -1859,8 +1680,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.heavy = gate.map(|gate| {
             Box::new(heavy::Claim {
                 gate,
+                decl: 0,
                 held: 0,
-                ticket: 0,
             })
         });
     }
@@ -1989,17 +1810,35 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 || self.block_defs.contains(&n))
             .then_some(c);
         }
-        let env: &'a Env<'a> = self.env;
-        match env.get(n) {
-            Some(e) if e.order < self.limit => Some(e.info),
-            Some(e) if e.order == self.block_types && matches!(e.info, ConstantInfo::Induct(_)) => {
-                Some(e.info)
+        match self.env_entry(n) {
+            Some((info, order)) if order < self.limit => Some(info),
+            Some((info, order))
+                if order == self.block_types && matches!(info, ConstantInfo::Induct(_)) =>
+            {
+                Some(info)
             }
             // An unsafe or partial definition's block, while its value is checked.
-            Some(e) => self.block_defs.contains(&n).then_some(e.info),
+            Some((info, _)) => self.block_defs.contains(&n).then_some(info),
             None if L::LOADS => self.loaded_decl(n),
             None => None,
         }
+    }
+
+    /// The environment's constant named `n` and its order, through [`Vk::decl_cache`].
+    #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
+    fn env_entry(&self, n: NameId) -> Option<(&'a ConstantInfo, u32)> {
+        let slot = (n.0.wrapping_mul(0x9e37_79b9) >> (32 - DECL_CACHE.ilog2())) as usize;
+        let c = &self.decl_cache[slot];
+        if let (name, order, Some(info)) = c.get()
+            && name == n.0
+        {
+            return Some((info, order));
+        }
+        let env: &'a Env<'a> = self.env;
+        let e = env.get(n)?;
+        c.set((n.0, e.order, Some(e.info)));
+        Some((e.info, e.order))
     }
 
     /// [`Vk::decl`] of a constant the environment does not hold: the one this session loaded
@@ -2037,9 +1876,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         {
             return Some(c);
         }
-        let env: &'a Env<'a> = self.env;
-        if let Some(e) = env.get(n) {
-            return Some(e.info);
+        if let Some((info, _)) = self.env_entry(n) {
+            return Some(info);
         }
         if L::LOADS {
             return self.loaded_consts.get(&n).copied().flatten();
@@ -2100,23 +1938,45 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Holds the declarations `1..` of `decls`, decoded into this session's overlay
     /// ([`Worker::check_decoded`]), as the check's own constants, each at its order.
-    pub(crate) fn set_own(&mut self, decls: &[ExportDecl], loading: &'a crate::loader::Loading<L>) {
-        self.own_consts.clear();
+    ///
+    /// One whose name the environment has is refused where Lean's `check_name` looks for it
+    /// ([`Vk::own_taken`]); until then the name means the environment's constant.
+    pub(crate) fn set_own(
+        &mut self,
+        decls: &[ExportDecl],
+        loading: &'a crate::loader::Loading<L>,
+    ) -> R<()> {
+        self.clear_own();
         for (k, d) in decls.iter().enumerate().skip(1) {
             for c in crate::loader::constants_of(d) {
                 let n = c.name();
                 // The anonymous name never resolves (spec 014 FR20, [`crate::Env::add`]).
-                if n != NameId::ANONYMOUS {
-                    self.own_consts.insert(n, (loading.hold(c), k as u32));
+                if n == NameId::ANONYMOUS {
+                    continue;
+                }
+                let held = self.env.get(n).is_some()
+                    || match loading.loader().load(n, &mut self.st) {
+                        Ok(c) => c.is_some(),
+                        Err(m) => {
+                            let n = self.name_str(n);
+                            return decline(format!("constant '{n}' could not be loaded: {m}"));
+                        }
+                    };
+                if held {
+                    self.own_taken.push(n);
+                } else {
+                    let order = number_below(k, MOST);
+                    self.own_consts.insert(n, (loading.hold(c), order));
                 }
             }
         }
+        Ok(())
     }
 
     /// Forgets the own constants of the last [`Vk::set_own`].
     pub(crate) fn clear_own(&mut self) {
         self.own_consts.clear();
-        self.arg_masks_local.clear();
+        self.own_taken.clear();
     }
 
     /// [`Vk::ensure_const`] of a name this session has not seen: a constant `env` holds brings
@@ -2217,17 +2077,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     #[inline(always)]
     fn memo_mut(&mut self, v: V) -> &mut Memo {
-        // An older value's memo is restored by a rollback (spec 014 FR30); `region_vals` is 0 with
-        // no region open.
-        if v.0 < self.region_vals {
-            let old = *self.memo(v);
-            self.undo.push(region::Undo::Memo(v.0, old));
+        if v.0 < self.asked_vals {
+            self.asked.push(v.0);
         }
         self.memo.memo_mut(v)
     }
 
     /// The unique value with this content.
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn intern(&mut self, n: Node) -> V {
         stat!(self.interns);
         let h32 = n.hash32();
@@ -2245,11 +2103,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn intern_new(&mut self, n: Node, h32: u32, slot: usize) -> V {
         stat!(self.new_values);
         stat!(self.new_by_tag[n.tag as usize]);
-        assert!(
-            self.vals.len() < (u32::MAX - 2) as usize,
-            "the worker's value arena is full"
-        );
+        let id = self.number_of(self.vals.len());
         let v = self.vals.push(n);
+        debug_assert_eq!(v.0, id);
         self.memo.push(Memo::EMPTY);
         debug_assert_eq!(val_hash32(&n), h32);
         self.val_index.insert_at(slot, h32, v.0);
@@ -2304,6 +2160,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The index of `v` (of hash `h`, [`Vk::big_hash`]) in the session's big numbers, if it is
     /// there.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn find_big(&self, v: &num_bigint::BigUint, h: u64) -> Option<u32> {
         let nats = &self.big_nats;
         self.big_index.find(h, |&i| nats[i as usize] == *v).copied()
@@ -2312,8 +2169,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// Adds `v` (of hash `h`, not there yet) to the session's big numbers. Each keeps its hash,
     /// so neither this nor the index's growth hashes a number of thousands of digits again
     /// (5 G instructions of the arena's perf/gf3-matrix-product, 609,961-bit numbers).
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn push_big(&mut self, v: num_bigint::BigUint, h: u64) -> u32 {
-        let i = self.big_nats.len() as u32;
+        let i = self.number_of(self.big_nats.len());
         self.big_bytes += (v.bits() as usize).div_ceil(8) + 16;
         self.big_nats.push(v);
         self.big_hashes.push(h);
@@ -2340,6 +2198,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The value of a `Tag::NatBig` value.
     #[inline]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn big(&self, i: u32) -> &num_bigint::BigUint {
         &self.big_nats[i as usize]
     }
@@ -2348,8 +2207,27 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.intern(Node::new(Tag::Str, false, s.0, 0, 0, 0))
     }
 
-    fn mk_fvar(&mut self, i: u32) -> V {
-        self.intern(Node::new(Tag::FVar, true, i, 0, 0, 0))
+    /// The value of a variable just made: there is one for each.
+    fn mk_fvar(&mut self, x: locals::New, open: bool) -> V {
+        self.intern(Node::new(Tag::FVar, open, x.number(), 0, 0, 0))
+    }
+
+    /// The value of a term with metadata `m` around it, whose value is `x`.
+    fn mk_mdata(&mut self, m: MDataId, x: V) -> V {
+        let n = self.node(x);
+        self.intern(Node::new(Tag::MData, n.open, m.0, 0, x.0, 0).with_binds(n.binds))
+    }
+
+    /// `v` without the metadata around it, as Lean's `whnf_core` and `whnf` start.
+    #[inline(always)]
+    fn bare(&self, mut v: V) -> V {
+        loop {
+            let n = self.node(v);
+            if n.tag != Tag::MData {
+                return v;
+            }
+            v = V::of_field(n.c);
+        }
     }
 
     /// `f a` for a neutral `f` (a constant, free variable, projection or application of one).
@@ -2358,12 +2236,24 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// `f a₁ … aₙ` for a neutral `f`: one application node with all the arguments of the
-    /// spine (an application of an application extends the spine).
+    /// spine (an application of an application extends the spine), up to [`SPINE_PART`] of them.
+    #[inline]
     fn mk_apps(&mut self, f: V, args: &[V]) -> V {
         if args.is_empty() {
             return f;
         }
         let n = self.node(f);
+        let of = if n.tag == Tag::App { n.c as usize } else { 0 };
+        if of + args.len() > SPINE_PART as usize {
+            return self.mk_long_spine(f, args);
+        }
+        self.mk_short_spine(f, &n, args)
+    }
+
+    /// [`Vk::mk_apps`] of `f` (`n`) to `args`, some, where the application has at most [`SPINE_PART`]
+    /// arguments in all.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn mk_short_spine(&mut self, f: V, n: &Node, args: &[V]) -> V {
         if n.tag != Tag::App {
             return self.mk_spine(f, args);
         }
@@ -2387,16 +2277,83 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Err(slot) => slot,
         };
         // A new value: the joined spine is copied into the arena once.
-        let open = n.open || args.iter().any(|&a| self.open(a));
+        let (mut open, mut binds) = (n.open, n.binds);
+        for &a in args {
+            let a = self.node(a);
+            open |= a.open;
+            binds |= a.binds;
+        }
+        // (Its end has a number, so its start and its length have.)
+        self.number_of(self.spine.len() + len);
         let start = self.spine.len() as u32;
-        assert!(
-            start.checked_add(len as u32).is_some(),
-            "the spine arena is full"
-        );
         self.spine.extend_from_within(lo..lo + m);
-        self.spine.extend_from_slice(args);
+        push_spine(&mut self.spine, args);
         self.intern_new(
-            Node::new(Tag::App, open, head.0, start, len as u32, h32),
+            Node::new(Tag::App, open, head.0, start, len as u32, h32).with_binds(binds),
+            h32,
+            slot,
+        )
+    }
+
+    /// [`Vk::mk_apps`] past [`SPINE_PART`] arguments (spec 014 FR88): the application of the first
+    /// ones, then of each [`SPINE_PART`] more, each naming the one it goes on from. So the forms of a
+    /// term that takes one argument after another share their arguments, as Lean's do.
+    #[cold]
+    #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn mk_long_spine(&mut self, f: V, args: &[V]) -> V {
+        self.copies(std::mem::size_of_val(args));
+        let (mut f, mut args) = (f, args);
+        while !args.is_empty() {
+            let n = self.node(f);
+            let of = if n.tag == Tag::App { n.c } else { 0 };
+            let room = SPINE_PART - of % SPINE_PART;
+            let (now, later) = args.split_at(args.len().min(room as usize));
+            f = if of < SPINE_PART {
+                self.mk_short_spine(f, &n, now)
+            } else {
+                self.mk_part(f, &n, now)
+            };
+            args = later;
+        }
+        f
+    }
+
+    /// The application `f` (`n`, of [`SPINE_PART`] arguments or more) to `args`, which its last part has
+    /// room for, or a new part when that is full.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn mk_part(&mut self, f: V, n: &Node, args: &[V]) -> V {
+        stat!(self.interns);
+        // What `f`'s last part holds, unless it is full.
+        let (lo, m) = (n.b as usize, (n.c % SPINE_PART) as usize);
+        let before = if m == 0 { f } else { self.spine[lo - 1] };
+        let len = self.number_of(n.c as usize + args.len());
+        let h32 = spine_hash_from(n.d, args.iter());
+        let (vals, spine) = (&self.vals, &self.spine);
+        let slot = match self.val_index.find_or_vacant(h32, |id| {
+            let c = vals[id as usize];
+            c.tag == Tag::App && c.d == h32 && c.a == n.a && c.c == len && {
+                let s = &spine[c.b as usize..(c.b + own_args(len)) as usize];
+                spine[c.b as usize - 1] == before && s[..m] == spine[lo..lo + m] && s[m..] == *args
+            }
+        }) {
+            Ok(id) => return V::of_field(id),
+            Err(slot) => slot,
+        };
+        let (mut open, mut binds) = (n.open, n.binds);
+        for &a in args {
+            let a = self.node(a);
+            open |= a.open;
+            binds |= a.binds;
+        }
+        // (Its end has a number, so its start has.)
+        self.number_of(self.spine.len() + 1 + m + args.len());
+        self.spine.push(before);
+        let start = self.spine.len() as u32;
+        self.spine.extend_from_within(lo..lo + m);
+        push_spine(&mut self.spine, args);
+        self.intern_new(
+            Node::new(Tag::App, open, n.a, start, len, h32).with_binds(binds),
             h32,
             slot,
         )
@@ -2404,6 +2361,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The application of `head` (not an application) to `args` (not empty), hash-consed by
     /// content: the arguments live in the spine arena, and equal spines are one value.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn mk_spine(&mut self, head: V, args: &[V]) -> V {
         stat!(self.interns);
         let h32 = spine_hash(head, args.iter());
@@ -2423,15 +2381,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     #[inline(never)]
     fn mk_spine_new(&mut self, head: V, args: &[V], h32: u32, slot: usize) -> V {
-        let open = self.open(head) || args.iter().any(|&a| self.open(a));
+        let n = self.node(head);
+        let (mut open, mut binds) = (n.open, n.binds);
+        for &a in args {
+            let a = self.node(a);
+            open |= a.open;
+            binds |= a.binds;
+        }
+        // (Its end has a number, so its start and its length have.)
+        self.number_of(self.spine.len() + args.len());
         let start = self.spine.len() as u32;
-        assert!(
-            start.checked_add(args.len() as u32).is_some(),
-            "the spine arena is full"
-        );
-        self.spine.extend_from_slice(args);
+        push_spine(&mut self.spine, args);
         self.intern_new(
-            Node::new(Tag::App, open, head.0, start, args.len() as u32, h32),
+            Node::new(Tag::App, open, head.0, start, args.len() as u32, h32).with_binds(binds),
             h32,
             slot,
         )
@@ -2448,27 +2410,67 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
+    /// Argument `i` of an application.
+    #[inline]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn arg(&self, v: V, i: u32) -> V {
+        let mut n = self.node(v);
+        debug_assert!(n.tag == Tag::App && i < n.c);
+        // The part it is in.
+        while n.c > SPINE_PART && i < n.c - own_args(n.c) {
+            n = self.node(self.spine[n.b as usize - 1]);
+        }
+        self.spine[(n.b + i % SPINE_PART) as usize]
+    }
+
+    /// The arguments the application `v` holds itself, its last ones: all of them, or those past the
+    /// ones of the application it goes on from ([`Vk::part_before`]).
+    #[inline]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn last_args(&self, v: V) -> &[V] {
+        let n = self.node(v);
+        debug_assert!(n.tag == Tag::App);
+        &self.spine[n.b as usize..(n.b + own_args(n.c)) as usize]
+    }
+
+    /// The application that `v`, one of more than [`SPINE_PART`] arguments, goes on from.
+    #[inline]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn part_before(&self, v: V) -> Option<V> {
+        let n = self.node(v);
+        (n.tag == Tag::App && n.c > SPINE_PART).then(|| self.spine[n.b as usize - 1])
+    }
+
     /// The arguments of a neutral value (empty for anything but an application).
     #[inline]
-    fn spine_of(&self, v: V) -> &[V] {
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn args(&self, v: V) -> smallvec::SmallVec<[V; 16]> {
         let n = self.node(v);
-        if n.tag == Tag::App {
-            &self.spine[n.b as usize..(n.b + n.c) as usize]
+        if n.tag != Tag::App {
+            smallvec::SmallVec::new()
+        } else if n.c <= SPINE_PART {
+            smallvec::SmallVec::from_slice(&self.spine[n.b as usize..(n.b + n.c) as usize])
         } else {
-            &[]
+            self.long_args(n)
         }
     }
 
-    /// Argument `i` of an application.
-    #[inline]
-    fn arg(&self, v: V, i: u32) -> V {
-        let n = self.node(v);
-        debug_assert!(n.tag == Tag::App && i < n.c);
-        self.spine[(n.b + i) as usize]
-    }
-
-    fn args(&self, v: V) -> smallvec::SmallVec<[V; 16]> {
-        smallvec::SmallVec::from_slice(self.spine_of(v))
+    /// [`Vk::args`] of an application (`n`) of more than [`SPINE_PART`] arguments.
+    #[cold]
+    #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn long_args(&self, mut n: Node) -> smallvec::SmallVec<[V; 16]> {
+        let mut args = smallvec::SmallVec::from_elem(V::NONE, n.c as usize);
+        // Its parts, the last one first.
+        loop {
+            let (end, own) = (n.c as usize, own_args(n.c) as usize);
+            let at = n.b as usize;
+            args[end - own..end].copy_from_slice(&self.spine[at..at + own]);
+            if end == own {
+                return args;
+            }
+            n = self.node(self.spine[at - 1]);
+        }
     }
 
     /// The constant at the head of a value, with its levels and number of arguments.
@@ -2490,7 +2492,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     // -------------------------------------------------------------------------------------
 
     #[inline(always)]
-    fn push(&mut self, env: EnvId, v: V) -> EnvId {
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn push(&mut self, env: EnvId, v: V) -> R<EnvId> {
         stat!(self.pushes);
         let h32 = (mix2(u64::from(v.0), u64::from(env.0)) >> 32) as u32;
         let envs = &self.envs;
@@ -2498,19 +2501,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let n = &envs[id as usize];
             n.head == v && n.tail == env && !n.frame
         }) {
-            Ok(id) => EnvId::of_field(id),
+            Ok(id) => Ok(EnvId::of_field(id)),
             Err(slot) => self.push_new(env, v, h32, slot),
         }
     }
 
     /// `env` with `vals` pushed in order, the last one in slot 0: the environment [`Vk::push`]
     /// of each one after the other makes, without the frames it makes on the way. A run of nodes
-    /// past [`ENV_RUN`] becomes a frame of every value ([`Vk::push_new`]), so binding the 352
+    /// past [`ENV_RUN`] becomes a frame ([`Vk::frame_over_run`]), so binding the 352
     /// lambdas of the `casesOn` of a type of 350 constructors one by one copied its environment
     /// 39 times, each time longer; here the values up to the last such frame go into it at once,
     /// the frame `push` made last (frames are hash-consed by their values), and the others are
     /// pushed onto it as `push` pushed them.
-    pub(super) fn push_all(&mut self, env: EnvId, vals: &[V]) -> EnvId {
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    pub(super) fn push_all(&mut self, env: EnvId, vals: &[V]) -> R<EnvId> {
         let t = self.envs[env.0 as usize];
         let depth = if t.frame || t.len == 0 {
             0
@@ -2527,23 +2531,107 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         };
         let mut e = env;
         if framed > 0 {
-            let start = self.frame_vals.len();
-            self.frame_vals.extend(vals[..framed].iter().rev().copied());
-            let mut c = (env, 0);
-            while let Some((v, next)) = self.env_next(c) {
-                self.frame_vals.push(v);
-                c = next;
-            }
-            e = self.frame_at(start);
+            e = self.frame_over_run(env, &vals[..framed])?;
         }
         for &v in &vals[framed..] {
-            e = self.push(e, v);
+            e = self.push(e, v)?;
         }
-        e
+        Ok(e)
+    }
+
+    /// The frame that `env`'s run and `vals`, pushed onto it, become, where they end one: each
+    /// [`ENV_RUN`]` + 1` values go into the frame under them, copied, while it holds [`FRAME_PART`]
+    /// values or fewer itself, then into one of their own over it (spec 014 FR88). So a term under
+    /// 100,000 binders holds an environment of as many values once, as Lean holds its variables,
+    /// not once for every seven of them.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas; the run's slots below its depth
+    fn frame_over_run(&mut self, env: EnvId, vals: &[V]) -> R<EnvId> {
+        let t = self.envs[env.0 as usize];
+        // Nearly always one frame takes them all: the new values, the run's and the frame's under it.
+        let (run, under) = if t.frame || t.len == 0 {
+            (&[][..], env)
+        } else {
+            (&t.run[..usize::from(t.depth) - 1], t.base)
+        };
+        let b = self.envs[under.0 as usize];
+        if !b.sparse && (t.len - b.len) as usize + vals.len() + b.own() as usize <= FRAME_PART {
+            let start = self.frame_vals.len();
+            self.frame_vals.extend(vals.iter().rev().copied());
+            if !t.frame && t.len > 0 {
+                self.frame_vals.push(t.head);
+                self.frame_vals.extend(run.iter().copied());
+            }
+            if b.len > 0 {
+                let at = b.head.0 as usize;
+                self.frame_vals
+                    .extend_from_within(at..at + b.own() as usize);
+            }
+            let h32 = frame_hash(&self.frame_vals[start..]);
+            return self.frame_at_hashed(start, h32, b.tail);
+        }
+        self.long_frame_over_run(env, vals)
+    }
+
+    /// [`Vk::frame_over_run`] where one frame does not hold them all, or the one under them is sparse.
+    #[cold]
+    #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas; the run's slots below its depth
+    fn long_frame_over_run(&mut self, env: EnvId, vals: &[V]) -> R<EnvId> {
+        self.copies(std::mem::size_of_val(vals));
+        let t = self.envs[env.0 as usize];
+        // The run's values, the oldest first, and the frame under them.
+        let mut new: SmallVec<[V; 64]> = SmallVec::new();
+        let mut under = env;
+        if !t.frame && t.len > 0 {
+            new.extend(t.run[..usize::from(t.depth) - 1].iter().rev().copied());
+            new.push(t.head);
+            under = t.base;
+        }
+        new.extend_from_slice(vals);
+        let b = self.envs[under.0 as usize];
+        // The frame being made: its own values, the oldest first, over `tail`; `made`: it is `under`.
+        let mut own: SmallVec<[V; 64]> = SmallVec::new();
+        let (mut tail, mut made) = (EnvId::EMPTY, true);
+        if b.sparse && b.len as usize + ENV_RUN + 1 > FRAME_PART {
+            tail = under;
+            made = false;
+        } else {
+            let mut c = (under, 0);
+            let held = if b.sparse { b.len } else { b.own() };
+            while own.len() < held as usize
+                && let Some((v, next)) = self.env_next(c)
+            {
+                own.push(v);
+                c = next;
+            }
+            own.reverse();
+            if !b.sparse {
+                tail = b.tail;
+            }
+        }
+        for run in new.chunks(ENV_RUN + 1) {
+            if own.len() + run.len() > FRAME_PART {
+                tail = if made {
+                    under
+                } else {
+                    self.mk_frame(&own, tail)?
+                };
+                own.clear();
+            }
+            own.extend_from_slice(run);
+            made = false;
+        }
+        let e = self.mk_frame(&own, tail)?;
+        debug_assert_eq!(
+            self.envs[e.0 as usize].len as usize,
+            t.len as usize + vals.len()
+        );
+        Ok(e)
     }
 
     #[inline(never)]
-    fn push_new(&mut self, env: EnvId, v: V, h32: u32, slot: usize) -> EnvId {
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn push_new(&mut self, env: EnvId, v: V, h32: u32, slot: usize) -> R<EnvId> {
         let t = self.envs[env.0 as usize];
         let (base, depth, run) = if t.frame || t.len == 0 {
             (env, 1, [V::NONE; ENV_RUN - 1])
@@ -2556,20 +2644,18 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if usize::from(depth) > ENV_RUN {
             // A run this long becomes a frame, so lookups stay within a run of one.
             if let Some(&r) = self.collapsed.get(&(v.0, env.0)) {
-                return r;
+                return Ok(r);
             }
-            let mut vals = self.env_values(env);
-            vals.insert(0, v);
-            let r = self.mk_frame(&vals);
+            let r = self.frame_over_run(env, &[v])?;
             self.collapsed.insert((v.0, env.0), r);
-            self.log(region::Undo::Collapsed(v.0, env.0));
-            return r;
+            return Ok(r);
         }
+        self.number(self.envs.len())?;
         stat!(self.new_envs);
         let e = self.envs.push(EnvNode {
             head: v,
             tail: env,
-            len: t.len + 1,
+            len: self.number(t.len as usize + 1)?,
             base,
             run,
             depth,
@@ -2579,53 +2665,73 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         });
         debug_assert_eq!(env_hash32(&self.envs[e.0 as usize], &self.frame_vals), h32);
         self.env_index.insert_at(slot, h32, e.0);
-        e
+        Ok(e)
     }
 
-    /// The frame environment holding `vals` (slot 0 first), hash-consed by content.
-    fn mk_frame(&mut self, vals: &[V]) -> EnvId {
+    /// The frame environment holding `vals` (the oldest, the highest slot, first), then what `tail`
+    /// holds, hash-consed by content.
+    #[allow(clippy::indexing_slicing)] // `start` is the arena's length
+    fn mk_frame(&mut self, vals: &[V], tail: EnvId) -> R<EnvId> {
         let start = self.frame_vals.len();
-        self.frame_vals.extend_from_slice(vals);
-        self.frame_at(start)
-    }
-
-    /// The frame environment holding the values appended to the frame arena from `start`
-    /// on: an existing frame with those values (the appended ones are then dropped), or a
-    /// new frame over them, where they are.
-    fn frame_at(&mut self, start: usize) -> EnvId {
+        self.frame_vals.extend(vals.iter().rev().copied());
         let h32 = frame_hash(&self.frame_vals[start..]);
-        self.frame_at_hashed(start, h32)
+        self.frame_at_hashed(start, h32, tail)
     }
 
-    /// [`Vk::frame_at`] of values whose [`frame_hash`] is `h32`.
-    fn frame_at_hashed(&mut self, start: usize, h32: u32) -> EnvId {
-        let len = self.frame_vals.len() - start;
-        if len == 0 {
-            return EnvId::EMPTY;
+    /// The frame environment holding the values appended to the frame arena from `start` on, whose
+    /// [`frame_hash`] is `h32`, then what `tail` holds: an existing frame with those values (the
+    /// appended ones are then dropped), or a new frame over them, where they are.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn frame_at_hashed(&mut self, start: usize, h32: u32, tail: EnvId) -> R<EnvId> {
+        let own = self.frame_vals.len() - start;
+        if own == 0 {
+            return Ok(tail);
         }
+        // (Its end has a number, so its start and its own length have.)
+        self.number(self.frame_vals.len())?;
         stat!(self.frames);
+        let (mut h32, mut len, mut open) = (h32, own as u32, false);
+        let mut run = [V::NONE; ENV_RUN - 1];
+        if tail != EnvId::EMPTY {
+            let t = self.envs[tail.0 as usize];
+            h32 = long_frame_hash(h32, tail);
+            len = self.number(own + t.len as usize)?;
+            open = t.open;
+            // Past two steps of one length from `tail` on, both at once (Myers' skip links).
+            let (mut to, mut past) = (tail, own as u32);
+            if t.tail != EnvId::EMPTY {
+                let (next, d) = t.skip();
+                let n = &self.envs[next.0 as usize];
+                if n.tail != EnvId::EMPTY && n.skip().1 == d {
+                    (to, past) = (n.skip().0, own as u32 + 2 * d);
+                }
+            }
+            (run[0], run[1]) = (V::of_field(to.0), V::of_field(past));
+        }
         let (envs, fv) = (&self.envs, &self.frame_vals);
         let slot = match self.env_index.find_or_vacant(h32, |id| {
             let n = &envs[id as usize];
             n.frame
                 && !n.sparse
-                && n.len as usize == len
-                && fv[n.head.0 as usize..(n.head.0 + n.len) as usize] == fv[start..]
+                && n.len == len
+                && n.tail == tail
+                && fv[n.head.0 as usize..n.head.0 as usize + own] == fv[start..]
         }) {
             Ok(id) => {
                 self.frame_vals.truncate(start);
-                return EnvId::of_field(id);
+                return Ok(EnvId::of_field(id));
             }
             Err(slot) => slot,
         };
+        self.number(self.envs.len())?;
         stat!(self.new_envs);
-        let open = self.frame_vals[start..].iter().any(|&v| self.open(v));
+        open |= self.frame_vals[start..].iter().any(|&v| self.open(v));
         let e = self.envs.push(EnvNode {
             head: V::of_field(start as u32),
-            tail: EnvId::EMPTY,
-            len: len as u32,
-            base: EnvId::EMPTY,
-            run: [V::NONE; ENV_RUN - 1],
+            tail,
+            len,
+            base: EnvId::of_field(own as u32),
+            run,
             depth: 0,
             open,
             frame: true,
@@ -2633,13 +2739,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         });
         debug_assert_eq!(env_hash32(&self.envs[e.0 as usize], &self.frame_vals), h32);
         self.env_index.insert_at(slot, h32, e.0);
-        e
+        Ok(e)
     }
 
     /// The value in slot `k` (below its length) of sparse frame `n`: its value if the frame's
     /// support set has the slot, else the placeholder.
     #[cold]
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn sparse_get(&self, n: &EnvNode, k: u32) -> V {
         let words = &self.wide_sets[n.base.0 as usize];
         let (w, b) = ((k / 64) as usize, k % 64);
@@ -2656,8 +2763,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The sparse frame of `len` slots whose support set `set` has its values appended to the
     /// frame arena from `start` on, in slot order (spec 014 FR24): an existing one with those
     /// values (the appended ones are then dropped), or a new one over them, where they are.
-    fn sparse_frame_at(&mut self, set: u32, len: u32, start: usize) -> EnvId {
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn sparse_frame_at(&mut self, set: u32, len: u32, start: usize) -> R<EnvId> {
         let count = self.frame_vals.len() - start;
+        // (Its end has a number, so its start has.)
+        self.number(self.frame_vals.len())?;
         debug_assert!(count <= usize::from(u8::MAX));
         stat!(self.frames);
         let h32 = sparse_frame_hash(set, len, &self.frame_vals[start..]);
@@ -2673,10 +2783,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }) {
             Ok(id) => {
                 self.frame_vals.truncate(start);
-                return EnvId::of_field(id);
+                return Ok(EnvId::of_field(id));
             }
             Err(slot) => slot,
         };
+        self.number(self.envs.len())?;
         stat!(self.new_envs);
         let open = self.frame_vals[start..].iter().any(|&v| self.open(v));
         let e = self.envs.push(EnvNode {
@@ -2692,14 +2803,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         });
         debug_assert_eq!(env_hash32(&self.envs[e.0 as usize], &self.frame_vals), h32);
         self.env_index.insert_at(slot, h32, e.0);
-        e
+        Ok(e)
     }
 
     /// The first value of an environment and the rest of it, from a cursor (an environment
     /// and an offset into it when it is a frame).
     #[inline]
-    fn env_next(&self, (e, off): (EnvId, u32)) -> Option<(V, (EnvId, u32))> {
-        let n = &self.envs[e.0 as usize];
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn env_next(&self, (mut e, mut off): (EnvId, u32)) -> Option<(V, (EnvId, u32))> {
+        let mut n = &self.envs[e.0 as usize];
+        if n.frame && !n.sparse && off == n.own() {
+            // The rest of a long frame.
+            (e, off) = (n.tail, 0);
+            n = &self.envs[e.0 as usize];
+        }
         if n.frame {
             (off < n.len).then(|| {
                 let v = if n.sparse {
@@ -2716,23 +2833,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    /// The values of an environment, slot 0 first.
-    fn env_values(&self, env: EnvId) -> smallvec::SmallVec<[V; 16]> {
-        let mut out = smallvec::SmallVec::new();
-        let mut c = (env, 0);
-        while let Some((v, next)) = self.env_next(c) {
-            out.push(v);
-            c = next;
-        }
-        out
-    }
-
     /// The value of bound variable `i`.
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // a run's slots below its depth, of an environment this checker minted
     fn env_get(&self, env: EnvId, i: u32) -> R<V> {
         let envs = self.envs.view();
         let n = envs.get(env);
-        // Every environment refers only to older ones (`push_new` and `mk_frame` make a
+        // Every environment refers only to older ones (`push_new` and `frame_at_hashed` make a
         // new id from existing ones).
         let older = |e: EnvId| {
             debug_assert!(e.0 <= env.0);
@@ -2755,15 +2862,25 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         loop {
             let n = older(e);
             if n.frame {
-                if k < n.len {
-                    if n.sparse {
-                        return Ok(self.sparse_get(n, k));
-                    }
-                    // A frame's values `head..head + len` were appended to `frame_vals` when it
-                    // was made (sessions clear both together), and `k < len`.
+                if !n.sparse && k < n.own() {
+                    // A frame's own values `head..head + own` were appended to `frame_vals` when
+                    // it was made (sessions clear both together), and `k < own`.
                     return Ok(self.frame_vals.at((n.head.0 + k) as usize));
                 }
-                return reject("unexpected loose bound variable");
+                if k >= n.len {
+                    return reject("unexpected loose bound variable");
+                }
+                if n.sparse {
+                    return Ok(self.sparse_get(n, k));
+                }
+                // In the rest of a long frame.
+                let (to, past) = n.skip();
+                (k, e) = if k >= past {
+                    (k - past, to)
+                } else {
+                    (k - n.own(), n.tail)
+                };
+                continue;
             }
             if n.len == 0 {
                 return reject("unexpected loose bound variable");
@@ -2777,6 +2894,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     #[inline]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn env_open(&self, env: EnvId) -> bool {
         self.envs[env.0 as usize].open
     }
@@ -2805,15 +2923,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.support_slow(e, n, k)
     }
 
-    /// Returns `Some` iff `c` is a base-store constant not shadowed by this session's `own_consts`,
-    /// making it safe to key cross-session caches such as `arg_masks` (spec 014 FR17, FR20).
-    #[inline(always)]
-    pub(super) fn stable_const(&self, c: NameId) -> Option<StableConstId> {
-        StableConstId::new(c, self.own_consts.contains_key(&c))
-    }
-
     /// [`Vk::support`] of a term whose node does not keep it.
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size; wide sets are ids this checker minted
     fn support_slow(&mut self, e: ExprId, n: &ExprNode, k: u32) -> u64 {
         const UNKNOWN: u64 = u64::MAX;
         if k > 63 {
@@ -2884,9 +2996,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The environment a closure of `e` (whose node `n` the caller has read) keeps: the slots
     /// `e` reads, with a placeholder in the others and nothing beyond, so closures of the same
     /// term over the same values are the same value.
-    pub(super) fn trim_node(&mut self, env: EnvId, e: ExprId, n: &ExprNode) -> EnvId {
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size; environments are ids this checker minted
+    pub(super) fn trim_node(&mut self, env: EnvId, e: ExprId, n: &ExprNode) -> R<EnvId> {
         if n.is_closed() {
-            return EnvId::EMPTY;
+            return Ok(EnvId::EMPTY);
         }
         let mask = self.support_node(e, n);
         let k = n.loose_bvar_range();
@@ -2896,42 +3009,62 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let full = (1u64 << k) - 1;
         let n0 = self.envs[env.0 as usize];
         if n0.len == k && mask == full {
-            return env;
+            return Ok(env);
         }
         let slot = (mix2(u64::from(env.0), mask) as usize) & (TRIM_CACHE - 1);
         let (ce, cm, cr) = self.trim_cache[slot];
         if ce == env.0 && cm == mask {
-            return EnvId::of_field(cr);
+            return Ok(EnvId::of_field(cr));
         }
         // The trimmed environment is a frame: one hash-consed node however many slots,
         // and the one representation of its contents, so closures over equal contents
         // are one value.
-        // The values go straight to the frame arena ([`Vk::frame_at`]).
+        if n0.len < k {
+            // A loose variable beyond the environment: keep it so the error surfaces.
+            return Ok(env);
+        }
+        // The values go straight to the frame arena ([`Vk::frame_at_hashed`]), and into their
+        // `frame_hash` as they are pushed: the run's, then those of the frames under it.
         let start = self.frame_vals.len();
-        let mut c = (env, 0);
-        // The values' `frame_hash`, as they are pushed.
         let mut h = FrameHasher::new(k);
-        for i in 0..k {
-            let Some((v, next)) = self.env_next(c) else {
-                // A loose variable beyond the environment: keep it so the error surfaces.
-                self.frame_vals.truncate(start);
-                return env;
-            };
-            let x = if mask & (1 << i) != 0 {
-                v
-            } else {
-                self.w.dummy
-            };
-            h.add(x);
-            self.frame_vals.push(x);
-            c = next;
+        let dummy = self.w.dummy;
+        let (mut i, mut e) = (0, env);
+        if !n0.frame {
+            for j in 0..u32::from(n0.depth).min(k) {
+                let v = if j == 0 {
+                    n0.head
+                } else {
+                    n0.run[j as usize - 1]
+                };
+                let x = if mask >> j & 1 == 1 { v } else { dummy };
+                h.add(x);
+                self.frame_vals.push(x);
+            }
+            i = u32::from(n0.depth).min(k);
+            e = n0.base;
+        }
+        while i < k {
+            let f = self.envs[e.0 as usize];
+            let own = if f.sparse { f.len } else { f.own() }.min(k - i);
+            for j in 0..own {
+                let x = if mask >> (i + j) & 1 == 0 {
+                    dummy
+                } else if f.sparse {
+                    self.sparse_get(&f, j)
+                } else {
+                    self.frame_vals[(f.head.0 + j) as usize]
+                };
+                h.add(x);
+                self.frame_vals.push(x);
+            }
+            i += own;
+            e = f.tail;
         }
         stat!(self.trim_builds);
         stat!(self.trim_pushes += k as usize);
-        let out = self.frame_at_hashed(start, h.finish());
+        let out = self.frame_at_hashed(start, h.finish(), EnvId::EMPTY)?;
         self.trim_cache[slot] = (env.0, mask, out.0);
-        self.log(region::Undo::Trim(slot as u32));
-        out
+        Ok(out)
     }
 
     /// [`Vk::trim_node`] of a term a 64-bit mask does not hold the support of (spec 014 FR24): from
@@ -2939,23 +3072,27 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// closures of a term in a context of many binders (64 to 200 in the RH and FLT exports)
     /// distinct values over every slot they do not read, and their values grew tenfold and more.
     #[inline(never)]
-    fn trim_wide(&mut self, env: EnvId, e: ExprId, k: u32) -> EnvId {
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size; environments and wide sets are ids this checker minted
+    fn trim_wide(&mut self, env: EnvId, e: ExprId, k: u32) -> R<EnvId> {
+        // Past so many variables, or a term that reads more than a sparse frame counts, the
+        // environment stays whole: the sets of the terms in such a context, and a frame for each
+        // closure of one, held its variables once for each other (spec 014 FR88). (A term's range is
+        // exact below 65,535.)
+        if k > TRIM_MAX {
+            return Ok(env);
+        }
         let s = self.support_wide(e);
         let set: SmallVec<[u64; 4]> = SmallVec::from_slice(&self.wide_sets[s as usize]);
-        let has = |i: u32| {
-            set.get((i / 64) as usize)
-                .is_some_and(|w| w >> (i % 64) & 1 == 1)
-        };
-        let n0 = self.envs[env.0 as usize];
-        if n0.len == k && (0..k).all(has) {
-            return env;
+        let read: u32 = set.iter().map(|w| w.count_ones()).sum();
+        if read > u32::from(u8::MAX) || read == k && self.envs[env.0 as usize].len == k {
+            return Ok(env);
         }
         // A key no 64-bit mask has (theirs leave bit 63 clear: their terms read under 64 slots).
         let key = (1u64 << 63) | u64::from(s);
         let slot = (mix2(u64::from(env.0), key) as usize) & (TRIM_CACHE - 1);
         let (ce, cm, cr) = self.trim_cache[slot];
         if ce == env.0 && cm == key {
-            return EnvId::of_field(cr);
+            return Ok(EnvId::of_field(cr));
         }
         // The frame holds the values of the slots the term reads alone, its others the
         // placeholder (a sparse frame): one of all `k` slots was built for each closure
@@ -2972,99 +3109,61 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     // A loose variable beyond the environment: keep it so the error surfaces.
                     Err(_) => {
                         self.frame_vals.truncate(start);
-                        return env;
+                        return Ok(env);
                     }
                 }
             }
         }
         stat!(self.trim_builds);
-        let out = if self.frame_vals.len() - start <= usize::from(u8::MAX) {
-            self.sparse_frame_at(s, k, start)
-        } else {
-            // A set of more slots than a sparse frame counts: a frame of all of them.
-            self.frame_vals.truncate(start);
-            let mut c = (env, 0);
-            for i in 0..k {
-                let Some((v, next)) = self.env_next(c) else {
-                    self.frame_vals.truncate(start);
-                    return env;
-                };
-                let x = if has(i) { v } else { self.w.dummy };
-                self.frame_vals.push(x);
-                c = next;
-            }
-            stat!(self.trim_pushes += k as usize);
-            self.frame_at(start)
-        };
+        let out = self.sparse_frame_at(s, k, start)?;
         self.trim_cache[slot] = (env.0, key, out.0);
-        self.log(region::Undo::Trim(slot as u32));
-        out
+        Ok(out)
     }
 
     /// The loose bound variables of `e` as a bit set of any width, interned for the session
-    /// ([`Vk::wide_sets`]): for the terms [`Vk::support`]'s 64-bit masks do not hold.
-    fn support_wide(&mut self, e: ExprId) -> u32 {
-        if let Some(&s) = self.wide_of.get(&e.0) {
-            return s;
-        }
-        let n = self.ex(e);
-        let k = n.loose_bvar_range();
-        let words: SmallVec<[u64; 4]> = if k == 0 {
-            SmallVec::new()
-        } else if let Some(m) = n.support_mask() {
-            SmallVec::from_slice(&[u64::from(m)])
-        } else {
-            match n.shape() {
-                Shape::BVar(i) => {
-                    let mut w: SmallVec<[u64; 4]> = SmallVec::from_elem(0, (i / 64 + 1) as usize);
-                    w[(i / 64) as usize] = 1 << (i % 64);
-                    w
-                }
-                Shape::App(f, a) => {
-                    let (x, y) = (self.support_wide(f), self.support_wide(a));
-                    self.wide_union(x, y, false)
-                }
-                Shape::Lam(t, b) | Shape::Pi(t, b) => {
-                    let (x, y) = (self.support_wide(t), self.support_wide(b));
-                    self.wide_union(x, y, true)
-                }
-                Shape::Let(t, v) => {
-                    let b = self.st.let_body(e);
-                    let (x, y) = (self.support_wide(t), self.support_wide(v));
-                    let w = self.wide_union(x, y, false);
-                    let xy = self.intern_wide(w);
-                    let z = self.support_wide(b);
-                    self.wide_union(xy, z, true)
-                }
-                Shape::Proj(_, x) | Shape::MData(_, x) => {
-                    let s = self.support_wide(x);
-                    SmallVec::from_slice(&self.wide_sets[s as usize])
-                }
-                _ => SmallVec::new(),
+    /// ([`Vk::wide_sets`]): for the terms [`Vk::support`]'s 64-bit masks do not hold. (No recursion:
+    /// such a term can be nested deep.)
+    #[allow(clippy::indexing_slicing)] // wide sets are ids this checker minted, a word per 64 variables of the set; a term's parts have theirs when it is computed
+    fn support_wide(&mut self, root: ExprId) -> u32 {
+        let mut stack: SmallVec<[ExprId; 32]> = SmallVec::from_slice(&[root]);
+        while let Some(&e) = stack.last() {
+            if self.wide_of.contains_key(&e.0) {
+                stack.pop();
+                continue;
             }
-        };
-        let s = self.intern_wide(words);
-        self.wide_of.insert(e.0, s);
-        s
-    }
-
-    /// The union of sets `a` and `b`, `b` seen from outside a binder (`under`: its variable 0
-    /// is the binder's, and the others one less).
-    fn wide_union(&self, a: u32, b: u32, under: bool) -> SmallVec<[u64; 4]> {
-        let (a, b) = (&self.wide_sets[a as usize], &self.wide_sets[b as usize]);
-        let mut out: SmallVec<[u64; 4]> = SmallVec::from_slice(a);
-        if out.len() < b.len() {
-            out.resize(b.len(), 0);
-        }
-        for (i, &w) in b.iter().enumerate() {
-            let w = if under {
-                (w >> 1) | b.get(i + 1).map_or(0, |&n| n << 63)
+            let n = self.ex(e);
+            let shape = n.shape();
+            let mut words: SmallVec<[u64; 4]> = SmallVec::new();
+            if let Some(m) = n.support_mask() {
+                words.push(u64::from(m));
+            } else if let Shape::BVar(i) = shape {
+                words.resize((i / 64 + 1) as usize, 0);
+                words[(i / 64) as usize] = 1 << (i % 64);
             } else {
-                w
-            };
-            out[i] |= w;
+                // A term's parts, and whether the last is under its binder.
+                let (parts, under): (SmallVec<[ExprId; 3]>, bool) = match shape {
+                    Shape::App(f, a) => (smallvec::smallvec![f, a], false),
+                    Shape::Lam(t, b) | Shape::Pi(t, b) => (smallvec::smallvec![t, b], true),
+                    Shape::Let(t, v) => (smallvec::smallvec![t, v, self.st.let_body(e)], true),
+                    Shape::Proj(_, x) | Shape::MData(_, x) => (smallvec::smallvec![x], false),
+                    _ => (SmallVec::new(), false),
+                };
+                let waiting = stack.len();
+                stack.extend((parts.iter().copied()).filter(|x| !self.wide_of.contains_key(&x.0)));
+                if stack.len() > waiting {
+                    continue;
+                }
+                for (i, x) in parts.iter().enumerate() {
+                    let set = &self.wide_sets[self.wide_of[&x.0] as usize];
+                    let crossed = under && i + 1 == parts.len();
+                    wide_union(&mut words, set, crossed);
+                }
+            }
+            let s = self.intern_wide(words);
+            self.wide_of.insert(e.0, s);
+            stack.pop();
         }
-        out
+        self.wide_of[&root.0]
     }
 
     /// Set `w` interned (its trailing zero words dropped).
@@ -3075,7 +3174,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if let Some(&s) = self.wide_index.get(&w[..]) {
             return s;
         }
-        let s = self.wide_sets.len() as u32;
+        let s = self.number_of(self.wide_sets.len());
         let b: Box<[u64]> = w.into_vec().into_boxed_slice();
         self.wide_sets.push(b.clone());
         self.wide_index.insert(b, s);
@@ -3111,20 +3210,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 ps
             }
         };
-        if ps == values {
-            return Ok(Sub::ID);
-        }
+        // A constant used at its own parameters is substituted too: Lean's `instantiate_lparams` makes
+        // its `max`es and `imax`es again, simplified (`update_max`, level.cpp).
         let e = SubEntry { params: ps, values };
         if let Some(&s) = self.sub_index.get(&e) {
             return Ok(Sub(s));
         }
-        let s = self.sub_args.len() as u32;
+        let s = self.number(self.sub_args.len())?;
         let vs = SmallVec::from_slice(self.st.levels(values));
         self.sub_args.push((SmallVec::from_slice(params), vs));
         self.sub_index.insert(e, s);
         Ok(Sub(s))
     }
 
+    #[allow(clippy::indexing_slicing)] // a substitution is an id this checker minted (its arity checked when made, `Sub::new`)
     fn subst_level(&mut self, sub: Sub, l: LevelId) -> LevelId {
         if sub == Sub::ID || !self.st.level(l).has_param() {
             return l;
@@ -3185,17 +3284,24 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Rejects a level that mentions a universe parameter the declaration does not have.
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     fn check_level(&mut self, l: LevelId) -> R<()> {
         if !self.st.level(l).has_param() || self.query {
             return Ok(());
         }
         self.scoped += 1;
+        let key = (self.uparams.0, l.0);
+        let slot = (mix2(u64::from(key.0), u64::from(key.1)) as usize) & (LEVEL_OK - 1);
+        if self.level_ok[slot] == key {
+            return Ok(());
+        }
         if let Some(p) = crate::level::LevelOps::undef_param(&self.st, l, &self.uparam_names) {
             return reject(format!(
                 "invalid reference to undefined universe level parameter '{}'",
                 self.name_str(p)
             ));
         }
+        self.level_ok[slot] = key;
         Ok(())
     }
 
@@ -3214,43 +3320,27 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         r
     }
 
-    /// A free variable of type `ty` (and value `val` for a `let`) not in scope: an earlier
-    /// one of the same type and value when there is one, so that its memos are found again.
-    /// Close it with [`Vk::close`] (prefer [`Vk::with_local`] for single-variable scopes).
+    /// A free variable of type `ty` (and value `val` for a `let`), a new one each time, as Lean's
+    /// kernel makes one for each binder it goes under (`mk_local_decl` with a fresh name): nothing
+    /// found about another variable answers for it (spec 014 FR85). Close it with [`Vk::close`]
+    /// (prefer [`Vk::with_local`] for single-variable scopes).
     fn open_local(&mut self, ty: V, val: V) -> V {
-        let fv = self.open_local_inner(ty, val);
-        self.scope.push(fv);
+        self.open_variable(ty, val, true)
+    }
+
+    /// [`Vk::open_local`] of a variable that Lean's `has_fvar` finds in a term, or of a query's term that
+    /// is no variable to it ([`Stranger::is_fvar`]).
+    fn open_variable(&mut self, ty: V, val: V, fvar: bool) -> V {
+        // A term read back names it by its number past `LOCAL_FVAR_BASE`, in 32 bits too.
+        let most = self.most().min(u32::MAX - terms::LOCAL_FVAR_BASE);
+        let new = self.lctx.add(ty, val, most);
+        let fv = self.mk_fvar(new, fvar);
+        self.lctx.open(fv);
         fv
     }
 
-    fn open_local_inner(&mut self, ty: V, val: V) -> V {
-        if let Some(list) = self.canon.get(&(ty, val)) {
-            for &i in list {
-                if !self.in_scope[i as usize] {
-                    self.in_scope[i as usize] = true;
-                    return self.mk_fvar(i);
-                }
-            }
-        }
-        let i = self.lctx.len() as u32;
-        self.lctx.push(LocalDecl {
-            ty,
-            val,
-            name: NameId::ANONYMOUS,
-            bi: BinderInfo::Default,
-        });
-        self.in_scope.push(true);
-        self.canon.entry((ty, val)).or_default().push(i);
-        self.log(region::Undo::Canon(ty, val));
-        self.mk_fvar(i)
-    }
-
     fn close(&mut self, fv: V) {
-        let n = self.node(fv);
-        debug_assert_eq!(n.tag, Tag::FVar);
-        debug_assert_eq!(self.scope.last(), Some(&fv), "locals close in order");
-        self.scope.pop();
-        self.in_scope[n.a as usize] = false;
+        self.lctx.close(fv);
     }
 
     /// One step of a bounded computation ([`Vk::probe`]), and a counted step
@@ -3274,7 +3364,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn probe<T>(&mut self, ticks: u64, f: impl FnOnce(&mut Self) -> R<T>) -> R<Option<T>> {
         let outer = self.budget;
         let mine = ticks.min(outer);
-        let (depth, eager) = (self.scope.len(), self.eager);
+        let (depth, eager) = (self.lctx.opened().len(), self.eager);
         self.budget = mine;
         let r = f(self);
         let used = mine - self.budget;
@@ -3286,8 +3376,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         match r {
             Ok(v) => Ok(Some(v)),
             Err(e) if self.budget_hit => {
-                while self.scope.len() > depth {
-                    let fv = *self.scope.last().expect("nonempty");
+                while let Some(&fv) = self.lctx.opened().get(depth..).and_then(<[V]>::last) {
                     self.close(fv);
                 }
                 self.eager = eager;
@@ -3299,39 +3388,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
             }
             Err(e) => Err(e),
-        }
-    }
-
-    /// Runs `f` with at most `ticks` steps, for a hypothetical computation: `None` when it
-    /// runs out or fails in any way (its rejections say nothing about the declaration).
-    /// Exhausting an enclosing probe's budget still stops that probe.
-    fn probe_any<T>(&mut self, ticks: u64, f: impl FnOnce(&mut Self) -> R<T>) -> Option<T> {
-        let outer = self.budget;
-        let mine = ticks.min(outer);
-        let (depth, eager) = (self.scope.len(), self.eager);
-        self.budget = mine;
-        let r = f(self);
-        let used = mine - self.budget;
-        self.budget = if outer == u64::MAX {
-            u64::MAX
-        } else {
-            outer - used
-        };
-        match r {
-            Ok(v) => Some(v),
-            Err(_) => {
-                while self.scope.len() > depth {
-                    let fv = *self.scope.last().expect("nonempty");
-                    self.close(fv);
-                }
-                self.eager = eager;
-                // Out of the enclosing budget: leave `budget_hit` set and the budget at 0
-                // so the enclosing probe stops at its next step.
-                if !(self.budget_hit && mine >= outer) {
-                    self.budget_hit = false;
-                }
-                None
-            }
         }
     }
 
@@ -3348,10 +3404,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Tag::Str => format!("{:?}", self.st.str(StrId(n.a))),
             Tag::Pi | Tag::PiTyped => format!("(Π {} …)", self.pp(V::of_field(n.d), depth - 1)),
             Tag::Lam => "(fun …)".into(),
-            Tag::Let => "(let …)".into(),
+            Tag::Let | Tag::LetTyped => "(let …)".into(),
             Tag::Const => self.name_str(NameId(n.a)),
             Tag::FVar => format!("x{}", n.a),
             Tag::Proj => format!("{}.{}", self.pp(V::of_field(n.c), depth - 1), n.b + 1),
+            Tag::MData => format!("[{}]", self.pp(V::of_field(n.c), depth)),
             Tag::App => {
                 let (h, _) = self.head(v);
                 let mut s = format!("({}", self.pp(h, depth));
@@ -3388,6 +3445,7 @@ impl std::ops::Deref for ExprRef<'_> {
 }
 
 #[cfg(test)]
+#[allow(clippy::indexing_slicing)] // tests index what they built
 mod buffers_tests {
     use super::*;
 
@@ -3410,15 +3468,58 @@ mod buffers_tests {
         // Slot `i` of 70: the last pushed is slot 0.
         let mut envs = [EnvId::EMPTY; 3];
         for i in (0..70u32).rev() {
-            envs[0] = w.push(envs[0], a);
-            envs[1] = w.push(envs[1], if i == 5 { b } else { a });
-            envs[2] = w.push(envs[2], if i == 69 { b } else { a });
+            envs[0] = w.push(envs[0], a).expect("room");
+            envs[1] = w.push(envs[1], if i == 5 { b } else { a }).expect("room");
+            envs[2] = w.push(envs[2], if i == 69 { b } else { a }).expect("room");
         }
         let n = w.ex(body);
-        let [t0, t1, t2] = envs.map(|e| w.trim_node(e, body, &n));
+        let [t0, t1, t2] = envs.map(|e| w.trim_node(e, body, &n).expect("room"));
         assert_eq!(t0, t1, "slot 5 is not read");
         assert_ne!(t0, t2, "slot 69 is read");
         assert_ne!(t0, envs[0], "a trimmed environment");
+    }
+
+    /// spec 014 FR74: every constant of an environment of more constants than the constants'
+    /// cache has slots is found as itself, the first time and from the cache, whatever names share
+    /// its slot.
+    #[test]
+    fn every_constant_is_found_through_the_cache_as_itself() {
+        use slean_term::{NameView, TermsMut};
+        let store = slean_term::Store::new();
+        let decls: Vec<ExportDecl> = {
+            let mut b = store.builder();
+            let ty = b.intern_expr(ExprView::Sort(LevelId::ZERO));
+            (0..3 * DECL_CACHE)
+                .map(|i| {
+                    let s = b.intern_str(&format!("c{i}"));
+                    let name = b.intern_name(NameView::Str(NameId::ANONYMOUS, s));
+                    ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+                        cval: ConstantVal {
+                            name,
+                            level_params: Vec::new(),
+                            ty,
+                        },
+                        is_unsafe: false,
+                    }))
+                })
+                .collect()
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("an environment of axioms");
+        let w: Vk<'_> = Vk::new(&store, &env);
+        for _ in 0..2 {
+            for d in &decls {
+                let ExportDecl::Constant(c) = d else {
+                    unreachable!()
+                };
+                let n = c.name();
+                assert_eq!(w.decl(n).map(|c| c.name()), Some(n));
+            }
+        }
+        assert!(
+            w.decl(NameId::ANONYMOUS).is_none(),
+            "the placeholder never resolves"
+        );
     }
 
     /// spec 014 FR56: pushing many values keeps every run of nodes over a frame at most
@@ -3431,7 +3532,7 @@ mod buffers_tests {
         let vals: Vec<V> = (0..50).map(|i| w.mk_nat_small(i)).collect();
         let mut e = EnvId::EMPTY;
         for (n, &v) in vals.iter().enumerate() {
-            e = w.push(e, v);
+            e = w.push(e, v).expect("room");
             let node = w.envs[e.0 as usize];
             assert!(
                 node.frame || usize::from(node.depth) <= ENV_RUN,
@@ -3459,18 +3560,135 @@ mod buffers_tests {
         let mut bases = vec![EnvId::EMPTY];
         for &v in &vals[..20] {
             let last = *bases.last().expect("a base");
-            bases.push(w.push(last, v));
+            bases.push(w.push(last, v).expect("room"));
         }
         for base in bases {
             for n in 0..vals.len() {
-                let at_once = w.push_all(base, &vals[..n]);
+                let at_once = w.push_all(base, &vals[..n]).expect("room");
                 let mut one_by_one = base;
                 for &v in &vals[..n] {
-                    one_by_one = w.push(one_by_one, v);
+                    one_by_one = w.push(one_by_one, v).expect("room");
                 }
                 assert_eq!(at_once, one_by_one, "{n} values onto {base:?}");
             }
         }
+    }
+
+    /// spec 014 FR88: an environment of many values holds each a few times, not once for every
+    /// [`ENV_RUN`]` + 1` pushed after it, and reads as the values pushed, by index and in order, onto
+    /// the empty environment and onto a sparse frame, one by one and at once.
+    #[test]
+    fn a_long_environment_holds_its_values_once() {
+        let store = slean_term::Store::new();
+        // Reads slots 0 and 299 of 300.
+        let far = {
+            let mut b = store.builder();
+            let [x, y] = [0, 299].map(|i| b.intern_expr(ExprView::BVar(i)));
+            b.intern_expr(ExprView::App(x, y))
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let vals: Vec<V> = (0..3_000).map(|i| w.mk_nat_small(i)).collect();
+        let e = w.push_all(EnvId::EMPTY, &vals[..300]).expect("room");
+        let sparse = w.trim_node(e, far, &w.ex(far)).expect("room");
+        assert!(w.envs[sparse.0 as usize].sparse);
+        let mut held = vec![w.w.dummy; 300];
+        (held[0], held[299]) = (vals[0], vals[299]);
+        for (base, below) in [(EnvId::EMPTY, Vec::new()), (sparse, held)] {
+            let before = w.frame_vals.len();
+            let all: Vec<V> = below.iter().chain(&vals).copied().collect();
+            let mut envs = vec![base];
+            for &v in &vals {
+                let e = envs[envs.len() - 1];
+                envs.push(w.push(e, v).expect("room"));
+            }
+            let slots = w.frame_vals.len() - before;
+            assert!(slots < 25 * vals.len(), "{slots} slots");
+            // The frames a lookup reads: of the 12 or 13, at most twice the logarithm of so many.
+            let mut top = w.envs[envs[vals.len()].0 as usize];
+            if !top.frame {
+                top = w.envs[top.base.0 as usize];
+            }
+            assert!(top.len as usize > all.len() - ENV_RUN - 1);
+            for i in 0..top.len {
+                let (mut n, mut k, mut read) = (top, i, 1);
+                while !n.sparse && k >= n.own() {
+                    let (to, past) = n.skip();
+                    let (e, d) = if k >= past {
+                        (to, past)
+                    } else {
+                        (n.tail, n.own())
+                    };
+                    (n, k, read) = (w.envs[e.0 as usize], k - d, read + 1);
+                }
+                assert!(read <= 8, "{read} frames for slot {i}");
+            }
+            for n in [0, 1, 6, 7, 8, 251, 252, 253, 259, 260, 1_000, 3_000] {
+                let (e, len) = (envs[n], below.len() + n);
+                assert_eq!(w.envs[e.0 as usize].len as usize, len);
+                let mut c = (e, 0);
+                for i in 0..len {
+                    let v = all[len - 1 - i];
+                    assert_eq!(w.env_get(e, i as u32).expect("a slot"), v, "{i} of {len}");
+                    let (x, next) = w.env_next(c).expect("a slot");
+                    assert_eq!(x, v, "{i} of {len}, in order");
+                    c = next;
+                }
+                assert!(w.env_next(c).is_none());
+                assert!(w.env_get(e, len as u32).is_err());
+                for m in [0, 1, 7, 100, 250, 400, 2_000] {
+                    if m <= n {
+                        let at_once = w.push_all(envs[m], &vals[m..n]).expect("room");
+                        assert_eq!(at_once, e, "from {m} on");
+                    }
+                }
+            }
+        }
+    }
+
+    /// spec 014 FR88: the forms of a stuck application that takes one argument after another share
+    /// their arguments, and each is the value of its head and arguments however it was made: read
+    /// whole and one by one, and extended in two ways.
+    #[test]
+    fn a_long_spine_is_shared_by_its_forms() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let args: Vec<V> = (0..20_000).map(|i| w.mk_nat_small(i % 7 + 1)).collect();
+        let before = w.spine.len();
+        let mut forms = vec![w.w.nat_succ];
+        for &a in &args {
+            let f = forms[forms.len() - 1];
+            forms.push(w.mk_app(f, a));
+        }
+        let slots = w.spine.len() - before;
+        assert!(slots < 18 * args.len(), "{slots} slots");
+        let part = SPINE_PART as usize;
+        for n in [1, part - 1, part, part + 1, 2 * part, 2 * part + 1, 1_000] {
+            let f = forms[n];
+            assert_eq!(w.head(f), (w.w.nat_succ, n as u32));
+            assert_eq!(w.args(f)[..], args[..n], "{n} arguments");
+            for i in 0..n {
+                assert_eq!(w.arg(f, i as u32), args[i], "argument {i} of {n}");
+            }
+            let before = w.part_before(f).map_or(0, |p| w.head(p).1 as usize);
+            assert_eq!(before, (n - 1) / part * part);
+            assert_eq!(w.last_args(f), &args[before..n]);
+            // Made in two steps, wherever they meet.
+            for m in 0..n {
+                let g = w.mk_apps(w.w.nat_succ, &args[..m]);
+                assert_eq!(w.mk_apps(g, &args[m..n]), f, "{m} of {n} arguments first");
+            }
+            let zero = w.w.nat_zero;
+            let other = w.mk_app(f, zero);
+            assert_eq!(w.args(other)[..n], args[..n]);
+            assert_eq!(w.arg(other, n as u32), zero);
+            assert_ne!(other, forms[n + 1]);
+        }
+        let last = forms[args.len()];
+        assert_eq!(w.args(last)[..], args[..]);
+        assert_eq!(w.mk_apps(w.w.nat_succ, &args), last);
     }
 
     /// spec 014 FR24: a closure's frame past 63 slots holds the values of the slots its term
@@ -3493,10 +3711,10 @@ mod buffers_tests {
         let mut e = EnvId::EMPTY;
         for i in (0..70u64).rev() {
             let v = w.mk_nat_small(i);
-            e = w.push(e, v);
+            e = w.push(e, v).expect("room");
         }
         let bn = w.ex(body);
-        let t = w.trim_node(e, body, &bn);
+        let t = w.trim_node(e, body, &bn).expect("room");
         let n = w.envs[t.0 as usize];
         assert!(n.frame && n.sparse && n.len == 70 && n.depth == 4, "{n:?}");
         let mut c = (t, 0);
@@ -3513,7 +3731,8 @@ mod buffers_tests {
         }
         assert!(w.env_next(c).is_none());
         assert!(w.env_get(t, 70).is_err());
-        assert_eq!(w.trim_node(e, body, &bn), t, "found again by its values");
+        let again = w.trim_node(e, body, &bn).expect("room");
+        assert_eq!(again, t, "found again by its values");
     }
 
     /// spec 014 FR17: `SLEAN_LOG=nbe-heavy-kinds` counts a session's values by kind, the most
@@ -3533,142 +3752,151 @@ mod buffers_tests {
         assert_eq!(kinds, "Nat.succ 1 10, Nat 10, Const 7");
     }
 
-    /// spec 014 FR30: a region's rollback carries what it found about older values (a memo field
-    /// spec 014 FR30: a big number a region made and its result names is moved across the
-    /// rollback: the same number, its digits counted once.
+    /// spec 014 FR82, FR24: the environment of a closure that reads a variable past the ranges a node
+    /// keeps (65,534) has as many slots as it reads: what is pushed on it is found, and so is each
+    /// value below.
     #[test]
-    fn a_region_s_big_result_is_moved_across_its_rollback() {
-        let store = slean_term::Store::new().freeze();
+    fn an_environment_past_a_node_s_range_has_its_own_length() {
+        const N: u32 = 70_000;
+        let store = slean_term::Store::new();
+        let body = {
+            let mut b = store.builder();
+            let (x, y) = (b.mk_bvar(0), b.mk_bvar(N - 1));
+            b.mk_app(x, y)
+        };
+        let store = store.freeze();
         let env = crate::build_env(&store, &[]).expect("an empty environment");
         let mut w: Vk<'_> = Vk::new(&store, &env);
-        let old = w.mk_nat_small(1);
-        let x = w.mk_app(w.w.nat_succ, old);
-        let before = w.big_bytes;
-        let m = w.region_mark();
-        for i in 0..20 {
-            w.mk_nat_owned(num_bigint::BigUint::from(3u8) << (200 + i));
+        let [first, last, a, b] = [w.w.nat, w.w.nat_zero, w.w.nat_succ, w.w.string];
+        let mut vals = vec![w.w.dummy; N as usize];
+        (vals[0], vals[N as usize - 1]) = (first, last);
+        let e =
+            (w.push_all(EnvId::EMPTY, &vals.into_iter().rev().collect::<Vec<V>>())).expect("room");
+        let n = w.ex(body);
+        assert_eq!(n.loose_bvar_range(), u32::MAX, "saturated");
+        let t = w.trim_node(e, body, &n).expect("room");
+        assert_eq!(w.envs[t.0 as usize].len, N);
+        let t = w.push(t, a).expect("room");
+        let t = w.push(t, b).expect("room");
+        for (i, v) in [(0, b), (1, a), (2, first), (N + 1, last)] {
+            assert_eq!(w.env_get(t, i).expect("a slot"), v, "{i}");
         }
-        let big = num_bigint::BigUint::from(5u8) << 100_000u32;
-        let r = w.mk_nat_owned(big.clone());
-        // Twice: the result, and a memo field of an older value.
-        w.memo_mut(x).whnf = r;
-        let r = w.region_close(m, Ok(r)).expect("a result");
-        assert_eq!(w.region_rollbacks, 1, "rolled back");
-        let n = w.node(r);
-        assert_eq!(n.tag, Tag::NatBig);
-        assert_eq!(w.big_nats[n.a as usize], big);
-        assert_eq!(w.memo(x).whnf, r, "the memo field names the same value");
-        assert_eq!(w.big_bytes, before + (big.bits() as usize).div_ceil(8) + 16);
+        assert!(w.env_get(t, N + 2).is_err());
     }
 
-    /// spec 014 FR30: regions are off by default (`nbe-region-from` unset).
+    /// spec 014 FR82: the arrays a check only adds to give out the numbers they have and no more: at
+    /// the last one an entry is its own, and past it adding one is an error, never another entry's
+    /// number. An environment, a slot of a frame and a substitution decline the check; a value, an
+    /// argument, a big number, a free variable and a set of variables end the process, long after the
+    /// check's poll has declined it.
     #[test]
-    fn regions_are_off_by_default() {
-        if slean_base::tune::<usize>("nbe-region-from").is_none() {
-            assert_eq!(super::region::region_from(), usize::MAX);
+    fn an_array_out_of_numbers_is_an_error_never_another_entry() {
+        assert_eq!(slean_term::number(MOST as usize - 1, MOST), Some(MOST - 1));
+        for past in [MOST as usize, 1 << 32, (1 << 32) + 5, usize::MAX] {
+            assert_eq!(slean_term::number(past, MOST), None, "{past}");
         }
-    }
-
-    /// spec 014 FR30: regions open in a session of few values holding many big numbers' digits,
-    /// and a region that made big numbers of many digits is rolled back, few values as it made.
-    #[test]
-    fn regions_open_and_roll_back_for_big_numbers() {
         let store = slean_term::Store::new().freeze();
         let env = crate::build_env(&store, &[]).expect("an empty environment");
-        let mut w: Vk<'_> = Vk::new(&store, &env);
-        w.region_from = 1 << 30;
-        let closed = w.mk_nat_small(1);
-        assert!(
-            w.region_open(closed).is_none(),
-            "few values, no big numbers"
-        );
-        w.big_bytes = 64 << 20;
-        let m = w
-            .region_open(closed)
-            .expect("a region: the session holds big numbers");
-        let big = num_bigint::BigUint::from(1u8) << (1u32 << 20);
-        w.mk_nat_owned(big);
-        let r = w.region_close(m, Ok(closed)).expect("a result");
-        assert_eq!(r, closed);
-        assert_eq!(w.region_rollbacks, 1, "a megabit number made: rolled back");
-        assert_eq!(w.big_bytes, 64 << 20, "its digits given back");
-    }
-
-    /// naming a literal it made is made again past the rollback), and a region that found what
-    /// it cannot carry (a closure) is kept.
-    #[test]
-    fn a_rollback_carries_what_it_found_about_older_values() {
-        let store = slean_term::Store::new().freeze();
-        let env = crate::build_env(&store, &[]).expect("an empty environment");
-        let mut w: Vk<'_> = Vk::new(&store, &env);
-        let old = w.mk_nat_small(1);
-        let x = w.mk_app(w.w.nat_succ, old);
-        let m = w.region_mark();
-        for i in 0..20 {
-            w.mk_nat_small(100 + i);
+        // A checker whose arrays hold at most `most` entries, of the size it gives.
+        let worker = |most: &dyn Fn(&Vk<'_>) -> usize| {
+            let mut w: Vk<'_> = Vk::new(&store, &env);
+            w.most = u32::try_from(most(&w)).expect("a small number");
+            let vals = [w.w.nat, w.w.nat_zero, w.w.nat_succ, w.w.string];
+            (w, vals)
+        };
+        let declines = |e: Box<crate::error::KernelError>| {
+            e.failure == crate::error::Failure::Decline && e.msg == OUT_OF_NUMBERS
+        };
+        // The process ends: here, a panic.
+        fn ends<T>(f: impl FnOnce() -> T) -> bool {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).is_err()
         }
-        let found = w.mk_nat_small(2);
-        w.memo_mut(x).whnf = found;
-        let r = w.region_close(m, Ok(old)).expect("a result");
-        assert_eq!(r, old);
-        assert_eq!(w.region_rollbacks, 1, "rolled back");
-        let carried = w.memo(x).whnf;
+
+        // Environments: room for three.
+        let (mut w, vals) = worker(&|w| w.envs.len() + 3);
+        for &v in &vals[..3] {
+            let e = w.push(EnvId::EMPTY, v).expect("room");
+            assert_eq!(w.env_get(e, 0).expect("its slot"), v);
+        }
+        assert!(declines(w.push(EnvId::EMPTY, vals[3]).expect_err("full")));
+        w.push(EnvId::EMPTY, vals[0]).expect("one it has");
+
+        // The slots of frames: one frame takes all but the last.
+        let (mut w, vals) = worker(&|w| w.frame_vals.len() + w.envs.len() + 40);
+        let room = w.most as usize - 1 - w.frame_vals.len();
+        let many: Vec<V> = (0..room).map(|i| vals[i % 3]).collect();
+        let e = w.mk_frame(&many, EnvId::EMPTY).expect("room");
+        for (i, &v) in many.iter().rev().enumerate() {
+            assert_eq!(w.env_get(e, i as u32).expect("a slot"), v);
+        }
+        for tail in [EnvId::EMPTY, e] {
+            assert!(declines(w.mk_frame(&vals[3..], tail).expect_err("full")));
+        }
+
+        // Substitutions: room for two.
+        let (mut w, _) = worker(&|w| w.sub_args.len() + 2);
+        let u = w.st.mk_name_str(NameId::ANONYMOUS, "u");
+        let levels = [LevelId::ZERO, w.st.mk_succ(LevelId::ZERO), w.st.mk_param(u)]
+            .map(|l| w.st.mk_succ(l))
+            .map(|l| w.st.intern_levels(&[l]));
+        let [a, b, c] = levels.map(|ls| w.mk_sub(NameId::ANONYMOUS, &[u], ls));
+        let (a, b) = (a.expect("room"), b.expect("room"));
+        assert_ne!(a, b);
+        assert!(declines(c.expect_err("full")));
         assert_eq!(
-            w.node(carried),
-            Node::new(Tag::Nat, false, 2, 0, 0, 0),
-            "carried"
+            w.mk_sub(NameId::ANONYMOUS, &[u], levels[0]).ok(),
+            Some(a),
+            "one it has"
         );
-        // A closure found about an older value: the region is kept.
-        let m = w.region_mark();
-        for i in 0..20 {
-            w.mk_nat_small(200 + i);
+
+        // Values: room for two.
+        let (mut w, _) = worker(&|w| w.vals.len() + 2);
+        assert_ne!(w.mk_nat_small(50), w.mk_nat_small(51));
+        assert!(ends(|| w.mk_nat_small(52)));
+
+        // Arguments: one application takes all but the last, of one part or more (each after the first
+        // takes a slot for the one before it).
+        for size in [20, 32, 33, 34, 35, 36, 66, 67, 68, 69, 90] {
+            let (mut w, vals) = worker(&|w| w.spine.len() + w.vals.len() + size);
+            let room = w.most as usize - 1 - w.spine.len();
+            let slots = |args: usize| args + (args - 1) / SPINE_PART as usize;
+            let fit = (1..).take_while(|&n| slots(n) <= room).last();
+            let many: Vec<V> = (0..room + 1).map(|i| vals[i % 3]).collect();
+            let args = &many[..fit.expect("one")];
+            let f = w.mk_apps(vals[2], args);
+            assert_eq!(w.args(f)[..], *args);
+            assert!(ends(|| w.mk_apps(vals[2], &vals)), "{size}: another");
+            assert!(ends(|| w.mk_app(f, vals[0])), "{size}: one more");
+            let (mut w, vals) = worker(&|w| w.spine.len() + w.vals.len() + size);
+            let more = &many[..args.len() + 1];
+            assert!(ends(|| w.mk_apps(vals[2], more)), "{size}: at once");
         }
-        let y = w.mk_app(w.w.nat_succ, carried);
-        let _ = y;
-        let lam = w.intern(Node::new(Tag::Lam, false, 0, 0, 0, 0));
-        w.memo_mut(x).ty = lam;
-        w.region_close(m, Ok(old)).expect("a result");
-        assert_eq!(w.region_rollbacks, 1, "kept");
-        assert_eq!(w.memo(x).ty, lam);
+
+        // Big numbers, free variables, and sets of variables.
+        let (mut w, _) = worker(&|w| w.vals.len() + 5);
+        for i in 0..w.most {
+            assert_eq!(w.push_big(num_bigint::BigUint::from(i), u64::from(i)), i);
+        }
+        assert!(ends(|| w.push_big(num_bigint::BigUint::from(1u8), 1)));
+        w.lctx.fill(w.most);
+        assert!(ends(|| w.open_local(V::NONE, V::NONE)));
+        w.wide_sets.resize(w.most as usize, Box::new([]));
+        assert!(ends(|| w.intern_wide(smallvec::smallvec![1, 1])));
+
+        // Turns: none is the mark of a pair found equal.
+        w.turn = w.most - 2;
+        w.next_turn();
+        assert_eq!(w.turn, w.most - 1);
+        assert!(ends(|| w.next_turn()));
+
+        // The poll: seven eighths of the numbers are the most a check goes on with.
+        let (mut w, _) = worker(&|w| w.vals.len().next_multiple_of(7) / 7 * 8);
+        assert!(w.poll().is_ok());
+        w.most -= 8;
+        assert!(declines(w.poll().expect_err("past seven eighths")));
     }
 
-    /// spec 014 FR30: a rollback remembers the applications over older values whose normal form
-    /// its region computed; a check that asks for one again and computes it at length stops the
-    /// session's rollbacks, a cheap one does not.
-    #[test]
-    fn computing_again_what_a_rollback_forgot_at_length_stops_rollbacks() {
-        let store = slean_term::Store::new().freeze();
-        let env = crate::build_env(&store, &[]).expect("an empty environment");
-        let mut w: Vk<'_> = Vk::new(&store, &env);
-        w.region_from = 0;
-        let x = w.mk_nat_small(1);
-        let m = w.region_mark();
-        for i in 0..20 {
-            w.mk_nat_small(100 + i);
-        }
-        let app = w.mk_app(w.w.nat_succ, x);
-        let two = w.mk_nat_small(2);
-        w.memo_mut(app).whnf = two;
-        let n = w.node(app);
-        w.region_close(m, Ok(x)).expect("a result");
-        assert_eq!(w.region_rollbacks, 1);
-        assert!(
-            w.whnf_forgotten(&n),
-            "the application is remembered as forgotten"
-        );
-        let s0 = w.step_count();
-        w.recomputed(s0);
-        assert_eq!(w.region_from, 0, "computed again cheaply: rollbacks go on");
-        w.steps += super::region::RECOMPUTE_STEPS;
-        w.recomputed(s0);
-        assert_eq!(
-            w.region_from,
-            usize::MAX,
-            "computed again at length: no more rollbacks"
-        );
-    }
-
-    /// spec 014 FR28: a worker holding room of the heavy gate (a deferred declaration checked
+    /// spec 014 FR28: a worker holding room of the heavy gate (a declaration put off and checked
     /// again) gives it back with its session.
     #[test]
     fn a_resumed_declaration_gives_its_room_back_with_its_session() {
@@ -3678,27 +3906,34 @@ mod buffers_tests {
         let gate = std::sync::Arc::new(super::heavy::HeavyGate::new(1 << 30));
         w.set_heavy_gate(Some(gate.clone()));
         assert!(!w.holds_heavy());
-        assert!(gate.try_reserve(7, 64 << 20));
-        w.heavy_resume(7, 64 << 20);
+        assert!(gate.grow(7, 64 << 20));
+        w.heavy_begin(7, 64 << 20);
         assert!(w.holds_heavy());
         w.reset_session();
         assert!(!w.holds_heavy());
         assert_eq!(gate.held(), (0, 0), "its room is back");
     }
 
-    /// spec 014 FR30: the regions' undo log counts in a worker's bytes, and its room goes back
-    /// with its session.
+    /// spec 014 FR4, FR63: the check of the native operations' definitions, cut short with a
+    /// declaration its run gave up, is made before the next one, never in the middle of its check.
     #[test]
-    fn the_undo_log_counts_and_gives_its_room_back() {
-        let store = slean_term::Store::new().freeze();
-        let env = crate::build_env(&store, &[]).expect("an empty environment");
-        let mut w: Vk<'_> = Vk::new(&store, &env);
-        let before = w.held_bytes()[3];
-        w.undo.reserve(1 << 20);
-        let entry = std::mem::size_of::<super::region::Undo>();
-        assert!(w.held_bytes()[3] >= before + (1 << 20) * entry, "counted");
-        w.reset_session();
-        assert!(w.undo.capacity() <= 4 << 12, "given back");
+    fn a_check_of_the_operations_cut_short_is_made_before_the_next_declaration() {
+        use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+        let text = include_bytes!("../../tests/data/bad-prelude/nat-add-native.ndjson");
+        let ex = slean_olean::ndjson::read_bytes(text, 1).expect("read the export");
+        let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
+        let given_up = AtomicBool::new(true);
+        let stop = || given_up.load(Relaxed).then_some(CANCELLED);
+        let mut w: Vk<'_> = Vk::new(&ex.store, &env);
+        w.set_limits(Limits {
+            stop: Some(&stop),
+            ..Default::default()
+        });
+        w.begin_session();
+        assert!(!w.verified_first);
+        given_up.store(false, Relaxed);
+        w.begin_session();
+        assert!(w.verified_first && w.verified.is_some());
     }
 
     /// spec 014 FR28: a session's big numbers count in its bytes by their digits, until the
@@ -3720,8 +3955,8 @@ mod buffers_tests {
         assert_eq!(w.big_bytes, 0);
     }
 
-    /// spec 014 FR17: a worker's session is its share of the budget: 2^16 values alone and for up
-    /// to 16 workers (the arena's four), 2^15 for 32, 2^14 from 64 down to the floor, and its
+    /// spec 014 FR17: a worker's session is its share of the budget: 2^16 values alone and for two
+    /// workers, 2^15 for three or four (the arena's), 2^14 from five down to the floor, and its
     /// buffers are sized to it.
     #[test]
     fn sessions_are_sized_to_the_worker_count() {
@@ -3731,10 +3966,12 @@ mod buffers_tests {
         let cases = [
             (0, 16),
             (1, 16),
-            (4, 16),
-            (16, 16),
-            (17, 15),
-            (32, 15),
+            (2, 16),
+            (3, 15),
+            (4, 15),
+            (5, 14),
+            (8, 14),
+            (16, 14),
             (40, 14),
             (64, 14),
             (192, 14),
@@ -3807,22 +4044,16 @@ mod buffers_tests {
             (0..=w.session as u32)
                 .map(|i| (BaseExprId::new(ExprId(i)).expect("base expr"), u64::from(i))),
         );
-        w.arg_masks.insert(
-            (StableConstId::new(NameId(0), false).expect("base const"), 0),
-            1,
-        );
         w.reset_session();
         assert!(w.vals.capacity() <= 4 * values, "{}", w.vals.capacity());
         assert!(w.memo.capacity() <= 4 * values);
         assert!(w.envs.capacity() <= 4 * values);
         assert!(w.const_ty.capacity() <= w.session);
         assert!(w.support_memo.is_empty(), "past the bound: dropped");
-        assert_eq!(w.arg_masks.len(), 1, "under it: kept");
     }
 
-    /// spec 014 FR20, FR23: cross-session cache keys (`BaseNameId`, `BaseLevelsId`, `BaseLevelId`,
-    /// `BaseExprId`, `StableConstId`) reject overlay `LOCAL_BIT` ids (and `own_consts` for
-    /// `StableConstId`) at construction, making overlay leaks into cross-session caches a compile
+    /// spec 014 FR20, FR85: cross-session cache keys (`BaseNameId`, `BaseExprId`) reject overlay
+    /// `LOCAL_BIT` ids at construction, making overlay leaks into cross-session caches a compile
     /// error.
     #[test]
     fn base_id_newtypes_reject_overlay_and_own_consts() {
@@ -3831,37 +4062,19 @@ mod buffers_tests {
         assert_eq!(BaseNameId::new(base_n).map(BaseNameId::get), Some(base_n));
         assert_eq!(BaseNameId::new(local_n), None);
 
-        let base_ls = LevelsId(7);
-        let local_ls = LevelsId(7 | LOCAL_BIT);
-        assert_eq!(
-            BaseLevelsId::new(base_ls).map(BaseLevelsId::get),
-            Some(base_ls)
-        );
-        assert_eq!(BaseLevelsId::new(local_ls), None);
-
-        let base_l = LevelId(3);
-        let local_l = LevelId(3 | LOCAL_BIT);
-        assert_eq!(BaseLevelId::new(base_l).map(BaseLevelId::get), Some(base_l));
-        assert_eq!(BaseLevelId::new(local_l), None);
-
         let base_e = ExprId(99);
         let local_e = ExprId(99 | LOCAL_BIT);
         assert_eq!(BaseExprId::new(base_e).map(BaseExprId::get), Some(base_e));
         assert_eq!(BaseExprId::new(local_e), None);
         assert_eq!(BaseExprId::new(ExprId::NONE), None);
-
-        assert!(StableConstId::new(base_n, false).is_some());
-        assert_eq!(StableConstId::new(base_n, true), None);
-        assert_eq!(StableConstId::new(local_n, false), None);
-        assert_eq!(StableConstId::new(local_n, true), None);
     }
 }
 
 /// A tag's name, by its number ([`Vk::value_kinds`]).
 fn tag_name(t: u8) -> &'static str {
-    const NAMES: [&str; 12] = [
+    const NAMES: [&str; 13] = [
         "Sort", "Nat", "NatBig", "Str", "Pi", "PiTyped", "Lam", "Const", "FVar", "Proj", "App",
-        "Let",
+        "Let", "LetTyped",
     ];
     NAMES.get(usize::from(t)).copied().unwrap_or("?")
 }

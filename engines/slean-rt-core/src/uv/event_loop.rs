@@ -14,7 +14,7 @@ use crate::abi;
 use crate::frame::Owned;
 use core::cell::UnsafeCell;
 use core::sync::atomic::{AtomicI32, Ordering};
-use std::sync::OnceLock;
+use slean_base::sync::OnceLock;
 
 #[cfg(unix)]
 type RawRecMutex = libc::pthread_mutex_t;
@@ -42,6 +42,9 @@ unsafe impl Sync for EventLoop {}
 unsafe impl Send for EventLoop {}
 
 static GLOBAL: OnceLock<Box<EventLoop>> = OnceLock::new();
+
+/// No session's number: the waker's ([`EventLoop::waker`]).
+const NOBODY: u64 = u64::MAX;
 
 #[inline]
 unsafe fn mutex_lock(m: *mut RawRecMutex) {
@@ -145,13 +148,14 @@ fn global() -> &'static EventLoop {
         }
         let ev_ptr = Box::into_raw(ev);
         (*ev_ptr).async_fd = (*(*ev_ptr).lp.get()).async_fd();
+        (*(*ev_ptr).waker.get()).handle.of = NOBODY;
         (*(*ev_ptr).lp.get()).async_init((*ev_ptr).waker.get(), None);
         let ev = Box::from_raw(ev_ptr);
         let p = &*ev as *const EventLoop as usize;
-        crate::init::spawn_lean_thread(
-            Some("lean-uv-loop"),
-            move || run(&*(p as *const EventLoop)),
-        )
+        // (no session's: the first to use the loop would be kept as long as the process)
+        crate::init::spawn_lean_thread_unbound(Some("lean-uv-loop"), move || {
+            run(&*(p as *const EventLoop))
+        })
         .expect("failed to start the event loop thread");
         ev
     })
@@ -185,12 +189,18 @@ fn unlock(ev: &EventLoop) {
 }
 
 /// Holds the event-loop lock for its scope (not for callbacks, which already run under it).
-pub(crate) struct Guard;
+pub(crate) struct Guard {
+    /// (given back after the lock) Every session comes for the loop's lock, and nobody sees who
+    /// waits for it.
+    _held: slean_base::sync::Unseen,
+}
 
 impl Guard {
     pub(crate) fn new() -> Guard {
-        lock(global());
-        Guard
+        let ev = global();
+        let _held = slean_base::sync::unseen();
+        lock(ev);
+        Guard { _held }
     }
     /// The loop (valid while the guard lives).
     #[allow(clippy::mut_from_ref)]
@@ -207,9 +217,22 @@ impl Drop for Guard {
     }
 }
 
+thread_local! {
+    /// Whether this is the loop's thread.
+    static HERE: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
+
+/// Whether the calling thread is the loop's, which every session shares.
+pub(crate) fn here() -> bool {
+    HERE.with(core::cell::Cell::get)
+}
+
 /// The loop thread's body.
 fn run(ev: &EventLoop) {
     let _guard = crate::stack_overflow::StackGuard::new();
+    HERE.with(|h| h.set(true));
+    // a session's code that stops this thread stops every session's timers, sockets and signals
+    let _held = slean_base::sync::unseen();
     loop {
         // SAFETY: the mutex, the condition variable and the loop live for the process; the loop is
         // used only with the mutex held.
@@ -219,7 +242,6 @@ fn run(ev: &EventLoop) {
                 cond_wait(ev.cond.get(), ev.mutex.get());
             }
             let lp = &mut *ev.lp.get();
-            // checked with the lock held, since `alive` unreferences the waker under it
             if !lp.alive() {
                 mutex_unlock(ev.mutex.get());
                 break;
@@ -231,10 +253,11 @@ fn run(ev: &EventLoop) {
     }
 }
 
-/// `Std.Internal.UV.Loop.configure (options : Options) : BaseIO Unit` (v4.35.0: owned `options`,
-/// raw `Unit` return; audit row 97).
+/// `Std.Internal.UV.Loop.configure (options : Loop.Options) : BaseIO Unit` (v4.35.0's: it owns `options`
+/// and its answer is the bare `Unit`).
 #[abi(frame)]
 pub fn lean_uv_event_loop_configure(options: Owned) -> Owned {
+    crate::observe::outside();
     // `Loop.Options`' two `Bool`s: `accumulateIdleTime` and `blockSigProfSignal`
     let _accum = options.borrow().ctor_u8(0) != 0;
     let block = options.borrow().ctor_u8(1) != 0;
@@ -249,10 +272,10 @@ pub fn lean_uv_event_loop_configure(options: Owned) -> Owned {
     Owned::boxed(0)
 }
 
-/// `Std.Internal.UV.Loop.alive : BaseIO Bool` (v4.35.0: the loop's own `uv_async_t` waker stays
-/// referenced, so `uv_loop_alive` is always true; audit row 98).
+/// `Std.Internal.UV.Loop.alive : BaseIO Bool`: true, always. The loop's own `uv_async_t` counts as work in
+/// v4.35.0's.
 #[abi(frame)]
 pub fn lean_uv_event_loop_alive() -> u8 {
-    let _g = Guard::new();
+    crate::observe::outside();
     1
 }

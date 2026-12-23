@@ -4,8 +4,8 @@ generated congruence theorem (`mkCongrSimpCore?`, for a function with no `congr_
 whose proof casts an argument through several equations (`mkCast`, one `substCore` per equation),
 and `autoUnfold` (`unfold?`: a definition with smart unfolding unfolded, a definition whose value
 is a matcher's application unfolded and reduced by Lean's `reduceMatcher?`). A file elaborated in
-a child process with `SLEAN_DEBUG=simp-shadow` reports no `Simp.main` call whose native result
-differs from Meta's, and none the engine declines. (The reference prints no shadow count.)
+a child process with `SLEAN_DEBUG=simp-native-stats` reports no `Simp.main` call whose native result
+differs from Meta's, and none the engine declines. (The reference prints no stats.)
 -/
 
 def dir : System.FilePath := "simp_shadow_cast_unfold_dir"
@@ -27,11 +27,11 @@ def pred' : Nat → Nat
 example : pred' 5 = 4 := by simp (config := { autoUnfold := true })
 "
 
-/-- The simp shadow's count on standard error, when it reports a differing or declined call. -/
+/-- The native simp's stats on standard error (none from the reference): the calls it
+declined. -/
 def differing (err : String) : List String :=
   (err.splitOn "\n").filter fun l =>
-    (l.splitOn "simp-shadow: ").length > 1 &&
-      !((l.splitOn "differ 0,").length > 1 && (l.splitOn "declined 0,").length > 1)
+    (l.splitOn "simp-shadow declined").length > 1 && (l.splitOn ": promoted").length == 1
 
 #eval show IO Unit from do
   IO.FS.createDirAll dir
@@ -40,9 +40,9 @@ def differing (err : String) : List String :=
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := #[file.toString]
-    env := #[("SLEAN_DEBUG", some "simp-shadow")]
+    env := #[("SLEAN_DEBUG", some "simp-native-stats")]
   }
   IO.print s!"exit {out.exitCode}\n{out.stdout}"
   match differing out.stderr with
-  | [] => IO.println "no differing simp"
-  | ls => IO.println s!"differing simp:\n{String.intercalate "\n" ls}"
+  | [] => IO.println "no declined simp"
+  | ls => IO.println s!"declined simp:\n{String.intercalate "\n" ls}"

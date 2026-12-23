@@ -12,7 +12,7 @@ use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic_do::do_::attr::{Instantiated, spec_proof_instantiate, triple_to_wp_proof_q};
 use crate::tactic_do::do_::conjunctive_pre::match_expr;
 use crate::tactic_do_name;
-use lean_obj::{LArray, Nat, Obj};
+use lean_obj::{LArray, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::r#do::attr::{
     SpecTheoremKindView, VCGenSpecAttrSpecProofView, VCGenSpecAttrSpecTheorem,
@@ -244,7 +244,4 @@ pub mod exports {
             s, database, &e,
         )?))
     }
-
-    #[allow(dead_code)]
-    fn _unused(_: Nat) {}
 }

@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 use super::basic::eval_term_or_expr_with_elab;
+use crate::elab::port_util::text;
 use lean_obj::Obj;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::config_eval::types::{ConfigItem, ConfigItemApi as _};
@@ -16,7 +17,7 @@ use lean_types::prelude::*;
 type R<T> = Result<T, Exception>;
 
 /// `addConstInfo stx n expectedType?` at `TermElabM`.
-fn add_const_info(
+pub(crate) fn add_const_info(
     m: &mut TermM<'_>,
     stx: Syntax,
     n: Name,
@@ -29,12 +30,6 @@ fn add_const_info(
 lean_obj::global! {
     pub static EVAL_TERM_BOOL: Obj = "l_Lean_Elab_ConfigEval_EvalTerm_instBool";
     pub static EVAL_EXPR_BOOL: Obj = "l_Lean_Elab_ConfigEval_EvalExpr_instBool";
-}
-
-fn info_enabled(m: &TermM<'_>) -> bool {
-    use crate::elab::info_tree::main::InfoTreeM as _;
-    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
-    m.get_info_state().enabled()
 }
 
 /// `evalBoolItem item`: the item's cached boolean (with term information), else its value
@@ -107,6 +102,7 @@ pub mod entries {
 // ---------------------------------------------------------------------------------------------
 // `defEvalConfigItem`: the derived `EvalConfigItem` of a structure.
 
+use super::basic::info_enabled;
 use crate::elab::quot::{Quot, name};
 use lean_obj::{LArray, LString, Value as _};
 use lean_types::init::prelude::{NameView, Preresolved, TSyntax};
@@ -330,10 +326,6 @@ fn const_msg(n: &Name, suffix: &str) -> MessageData {
         crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
     );
     MessageData::compose(m, text(suffix))
-}
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `checkStruct structName` (`MetaM`): a structure without parameters, indices or universe
@@ -795,10 +787,7 @@ fn visit_struct_body(
                 let mm = MessageData::compose(mm, text("` of type"));
                 let mm = MessageData::compose(
                     mm,
-                    crate::data::vocab::message_inline::inline_expr(
-                        field_ty,
-                        lean_obj::Nat::small(30),
-                    ),
+                    crate::data::vocab::message_inline::inline_expr(field_ty),
                 );
                 let mm = MessageData::compose(mm, text("is missing both `"));
                 let mm = MessageData::compose(
@@ -820,9 +809,9 @@ fn visit_struct_body(
                 let note = crate::data::vocab::message::message_note(text(
                     "The scoped `ensure_eval_term_instance` and `ensure_eval_expr_instance` commands in `Lean.Elab.ConfigEval` were not able to derive instances.",
                 ));
-                return super::basic::throw_error_at(
-                    m,
-                    struct_id.clone(),
+                return crate::core::rt::monad_env::throw_error_at(
+                    m.inner_mut(),
+                    struct_id,
                     MessageData::compose(mm, note),
                 );
             }
@@ -845,9 +834,9 @@ fn mk_trie(
     let mut trie = handler_trie_insert_struct(empty_trie(), Name::anonymous(), sn.clone());
     for h in view.handlers().iter() {
         if matches!(h.key().view(), NameView::Anonymous) && h.kind() == Kind::Exact {
-            return super::basic::throw_error_at(
-                m,
-                h.r#ref().clone(),
+            return crate::core::rt::monad_env::throw_error_at(
+                m.inner_mut(),
+                h.r#ref(),
                 text("Unexpected empty key for handler"),
             );
         }
@@ -856,9 +845,9 @@ fn mk_trie(
                 text("Duplicate handler for key `"),
                 crate::data::vocab::message::message_of_name(key),
             );
-            return super::basic::throw_error_at(
-                m,
-                h.r#ref().clone(),
+            return crate::core::rt::monad_env::throw_error_at(
+                m.inner_mut(),
+                h.r#ref(),
                 MessageData::compose(mm, text("`")),
             );
         }

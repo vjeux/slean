@@ -1,10 +1,9 @@
 import Lean
 
-/-! spec 023 FR84: cross-declaration type class caching for `.mvarsNoOutputParams` queries must not
-persist answers containing `Lam`/`ForallE`/`LetE` binders across declarations, because
-`SynthInstanceCacheKey` compares keys with `Expr.eqv` (alpha-equivalence, ignoring binder names):
-otherwise an earlier declaration's `_hygCtx` hash (as in `Nobeling.Span`) or user binder name (as
-in `VectorField.mlieBracketWithin_zero_right`: `x` vs `x₀`) would leak into later declarations. -/
+/-! spec 023 FR83: the binders in an instance found for a declaration whose universes are not known yet have the
+names that declaration gives them, whatever a declaration before it asked: the hygiene number of its
+own binders (as in `Nobeling.Span`), its own user names (as in
+`VectorField.mlieBracketWithin_zero_right`: `x` and `x₀`). -/
 
 class XCachePred {α : Type u} (P : α → Prop) where
   val : Nat := 0

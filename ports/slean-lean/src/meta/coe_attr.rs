@@ -44,7 +44,7 @@ pub fn register_coercion(
     let info = match info {
         Some(i) => i,
         None => {
-            let c = crate::meta::diagnostics::mk_const_with_level_params(m, name)?;
+            let c = crate::core::rt::monad_env::mk_const_with_level_params(m, name)?;
             let fn_info = crate::meta::fun_info::get_fun_info(m, &c, None)?;
             let coercee = fn_info
                 .param_info()

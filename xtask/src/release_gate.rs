@@ -3,8 +3,9 @@
 //!
 //! - FR34: the gate workflow (`release-gate.yml`) passed on the release's Linux archive, at the
 //!   release's commit: the kernel and pack crates' tests, Lean's tests with no unexplained failure,
-//!   the adversarial soundness corpus against stock Lean, and stock Lean's `leanchecker` on the
-//!   archive's library. `release gate` runs each check and writes its verdict; `--merge` joins the
+//!   the adversarial soundness corpus against stock Lean, stock Lean's `leanchecker` on the
+//!   archive's library, and a `lake build` in which some modules end in the middle
+//!   ([`crate::errors_alone`]). `release gate` runs each check and writes its verdict; `--merge` joins the
 //!   gate jobs' verdicts into the one `release publish --finalize` reads.
 //! - FR35: every soundness fix on main is on the release's commit, or marked inapplicable there.
 //! - FR36: the release notes claim only issues the release's commit fixes.
@@ -19,15 +20,16 @@ use std::process::{Command, Stdio};
 use std::time::Instant;
 
 pub const USAGE: &str = "  release gate --tests --tag TAG [--out DIR]
-  release gate ARCHIVE [--checks stock-leanchecker,soundness-corpus,lean-tests] [--shard I/N]
-               [--stock DIR] [--out DIR]
+  release gate ARCHIVE [--checks stock-leanchecker,soundness-corpus,errors-alone,lean-tests]
+               [--shard I/N] [--stock DIR] [--out DIR]
   release gate --merge DIR --tag TAG --commit SHA [--out DIR]
       spec 035 FR34: the release gate's checks, each verdict written as OUT/<name>.json (OUT:
       target/slean-gate). --tests runs `cargo test` of the kernel and pack crates
       (slean-kernel, slean-kernel-lean, slean-meta-arena, slean-olean, slean-pack). ARCHIVE (a
       Linux release archive) is unpacked and checked: stock Lean's leanchecker accepts every module
       of its core.slean written as .olean files (stock-leanchecker), the adversarial soundness
-      corpus matches stock Lean (soundness-corpus: `oracle soundness-corpus`), and Lean's tests
+      corpus matches stock Lean (soundness-corpus: `oracle soundness-corpus`), a module that ends in
+      the middle fails alone (errors-alone: `cargo xtask errors-alone`), and Lean's tests
       pass or decline only for a standing or documented reason (lean-tests: `oracle lean-tests
       --landing-gate --full-corpus`, --shard I/N for one part). --stock DIR names stock Lean of the
       archive's version (default: elan's, installed if missing). --merge joins the verdicts in DIR
@@ -45,15 +47,21 @@ pub const GATE_CRATES: [&str; 5] = [
 ];
 
 /// spec 035 FR34: the checks a release's verdict must hold, each passed.
-pub const REQUIRED_CHECKS: [&str; 4] = [
+pub const REQUIRED_CHECKS: [&str; 5] = [
     "crate-tests",
     "stock-leanchecker",
     "soundness-corpus",
+    "errors-alone",
     "lean-tests",
 ];
 
 /// The checks of an archive (`release gate ARCHIVE`), in the order they run.
-const ARCHIVE_CHECKS: [&str; 3] = ["stock-leanchecker", "soundness-corpus", "lean-tests"];
+const ARCHIVE_CHECKS: [&str; 4] = [
+    "stock-leanchecker",
+    "soundness-corpus",
+    "errors-alone",
+    "lean-tests",
+];
 
 /// The gate workflow, which `release publish --finalize` finds by its runs' names.
 pub const WORKFLOW: &str = "release-gate.yml";
@@ -348,9 +356,18 @@ pub fn parse_log(text: &str) -> Vec<Commit> {
         .collect()
 }
 
+/// Whether a commit message says that its commit fixes a soundness bug.
+pub(crate) fn is_soundness_fix(message: &str) -> bool {
+    ids_in(message, TRAILER).any(|id| id != NO_FIX)
+}
+
 /// The ids of the commit's `key` trailers (`Soundness-Fix: #12` → `#12`).
 fn trailer_ids<'a>(c: &'a Commit, key: &'a str) -> impl Iterator<Item = &'a str> + 'a {
-    c.body
+    ids_in(&c.body, key)
+}
+
+fn ids_in<'a>(message: &'a str, key: &'a str) -> impl Iterator<Item = &'a str> + 'a {
+    message
         .lines()
         .filter_map(move |l| l.trim().strip_prefix(key))
         .filter_map(|rest| rest.split_whitespace().next())
@@ -628,10 +645,11 @@ fn timed(name: &str, f: impl FnOnce() -> Result<String, String>) -> Check {
     check
 }
 
-/// Stock Lean v`lean` for the archive checks: `--stock DIR`, else elan's, installed when missing.
+/// Stock Lean v`lean` for the archive checks: `--stock DIR`, else elan's, installed when missing. Either is
+/// asked whether it is (spec 004 FR71): slean's own `leanchecker` on its own core would say nothing.
 fn stock_lean(args: &Args, lean: &str) -> Result<PathBuf, String> {
-    if let Some(d) = args.value("stock") {
-        return Ok(PathBuf::from(d));
+    if let Some(dir) = crate::util::stock_option(args, lean)? {
+        return Ok(dir);
     }
     let elan_home = std::env::var_os("ELAN_HOME")
         .map(PathBuf::from)
@@ -643,7 +661,7 @@ fn stock_lean(args: &Args, lean: &str) -> Result<PathBuf, String> {
         cmd.args(["toolchain", "install", &format!("leanprover/lean4:v{lean}")]);
         run_check(cmd)?;
     }
-    Ok(dir)
+    slean_test_env::is_stock_of(&dir, lean).map(|()| dir)
 }
 
 /// spec 035 FR34: stock Lean's `leanchecker` on the toolchain `tc`'s core: every module of its
@@ -911,6 +929,9 @@ pub fn gate(args: &Args) -> Result<(), String> {
                         .current_dir(&root);
                     run_check(cmd).map(|_| "the soundness corpus matches stock Lean".into())
                 }),
+                "errors-alone" => timed(c, || {
+                    crate::errors_alone::check(&dest, &work.join("errors-alone"))
+                }),
                 _ => {
                     let name = match shard {
                         Some(s) => format!("lean-tests {s}"),
@@ -1068,6 +1089,7 @@ mod tests {
             part(vec![
                 check("stock-leanchecker", true),
                 check("soundness-corpus", true),
+                check("errors-alone", true),
             ]),
             part(vec![check("lean-tests 1/2", true)]),
             part(vec![check("lean-tests 2/2", true)]),

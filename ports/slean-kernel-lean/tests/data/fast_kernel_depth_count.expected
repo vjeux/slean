@@ -1,0 +1,25 @@
+a chain of `let`s (maxRecDepth 512): 20000: accept, 100000: accept
+a chain of lambdas (maxRecDepth 512): 20000: accept, 100000: accept
+a chain of function types (maxRecDepth 512): 20000: accept, 100000: accept
+nested arguments (maxRecDepth 512): 8000: accept, 8191: accept, 8192: deep recursion, 8200: deep recursion
+nested second arguments (maxRecDepth 512): 8191: accept, 8192: deep recursion
+nested functions (maxRecDepth 512): 4094: accept, 4096: deep recursion
+one application's arguments (maxRecDepth 512): 8190: accept, 8191: deep recursion
+a term met before (maxRecDepth 512): 8190: accept, 8191: deep recursion
+a term not met before (maxRecDepth 512): 4094: accept, 4096: deep recursion
+a function met before under another name (maxRecDepth 512): 8190: accept, 8191: deep recursion
+a term met before outside a binder (maxRecDepth 512): 8187: accept, 8188: deep recursion
+a term of another variable (maxRecDepth 512): 187: accept, 188: deep recursion
+a chain of `let`s (maxRecDepth 100): 20000: accept, 100000: accept
+a chain of lambdas (maxRecDepth 100): 20000: accept, 100000: accept
+a chain of function types (maxRecDepth 100): 20000: accept, 100000: accept
+nested arguments (maxRecDepth 100): 1408: accept, 1599: accept, 1600: deep recursion, 1608: deep recursion
+nested second arguments (maxRecDepth 100): 1599: accept, 1600: deep recursion
+nested functions (maxRecDepth 100): 798: accept, 800: deep recursion
+one application's arguments (maxRecDepth 100): 1598: accept, 1599: deep recursion
+a term met before (maxRecDepth 100): 1598: accept, 1599: deep recursion
+a term not met before (maxRecDepth 100): 798: accept, 800: deep recursion
+a function met before under another name (maxRecDepth 100): 1598: accept, 1599: deep recursion
+a term met before outside a binder (maxRecDepth 100): 1595: accept, 1596: deep recursion
+a term of another variable (maxRecDepth 100): 187: accept, 188: deep recursion
+`let`s and lambdas by turns (maxRecDepth 100): 228: accept, 229: deep recursion, 6000: deep recursion

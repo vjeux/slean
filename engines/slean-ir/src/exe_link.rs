@@ -9,9 +9,10 @@
 //! helpers) that slean's Rust ports never define: those come from the program's shim, compiled from
 //! the toolchain's IR as a plugin's is (spec 015 FR18), which the executable needs beside it.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use crate::code::{FxMap, FxSet};
+use slean_base::sync::{Arc, Mutex};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
 
 /// The argument that marks slean's static linker flags (`slean_leanc::LEANC_STATIC_LINKER_FLAGS`).
 const STATIC_MARK: &str = "-lslean_rt_static";
@@ -56,9 +57,9 @@ fn shared_link_flags(dir: &str, windows: bool) -> Vec<String> {
 
 /// The symbols slean's DLLs export, together (spec 035 FR10 on Windows), from the toolchain's
 /// `bin` beside `lib_dir` (its `lib/lean`).
-fn windows_library_symbols(lib_dir: &Path) -> Result<HashSet<String>, String> {
+fn windows_library_symbols(lib_dir: &Path) -> Result<FxSet<String>, String> {
     let bin = lib_dir.join("..").join("..").join("bin");
-    let mut all = HashSet::new();
+    let mut all = FxSet::default();
     for (dll, _) in WINDOWS_DLLS {
         let path = bin.join(dll);
         if path.is_file() {
@@ -89,13 +90,18 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         return Ok(args.to_vec());
     }
     let inputs = inputs(args);
-    let (undefined, defined) = object_symbols(&inputs)?;
+    let (undefined, defined, own) = object_symbols(&inputs)?;
+    if let Some(s) = OWN_WEAK.iter().find(|s| own.contains(**s)) {
+        return Err(format!(
+            "multiple definition of `{s}': the program's, and that of slean"
+        ));
+    }
     let needed: Vec<String> = undefined
         .iter()
         .filter(|s| !defined.contains(*s))
         .cloned()
         .collect();
-    let lib: Arc<HashSet<String>> = if cfg!(windows) {
+    let lib: Arc<FxSet<String>> = if cfg!(windows) {
         Arc::new(windows_library_symbols(&lib_dir)?)
     } else {
         library_symbols(&shared)?
@@ -110,6 +116,23 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
     });
     if static_flags && !imports_lean {
         return Ok(args.to_vec());
+    }
+    let modules =
+        crate::jit::shim::defined_twice(&needed, defined.iter(), std::slice::from_ref(&lib_dir))?;
+    let modules = modules
+        .into_iter()
+        .map(|(s, m)| (s, format!("{m}, which it imports")));
+    // The runtime's functions, and what the library exports: a program that imports Lean links them all.
+    let runtime = own
+        .iter()
+        .filter(|s| s.starts_with("lean_") || s.starts_with("slean_"));
+    let runtime = (runtime.filter(|s| lib.contains(*s))).map(|s| (s.clone(), "Lean".to_string()));
+    let twice: BTreeSet<(String, String)> = modules.chain(runtime).collect();
+    if !twice.is_empty() {
+        let each = twice.iter().map(|(s, whose)| {
+            format!("multiple definition of `{s}': the program's, and that of {whose}")
+        });
+        return Err(each.collect::<Vec<_>>().join("\n"));
     }
     let mut out: Vec<String> = if static_flags {
         let mut v: Vec<String> = args
@@ -284,6 +307,10 @@ pub fn copy_shims(program: &Path, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// spec 015 FR80: what slean's object code calls where it is there and Lean's runtime lacks, by weak
+/// references: no function of a program's or a library's may take the name.
+const OWN_WEAK: [&str; 2] = ["lean_add_heartbeats", "slean_ir_throw"];
+
 /// leanc's [`plan`] (`cc` its C compiler): a command that compiles C sources and links them in one
 /// go has its sources compiled first, each to an object beside the output (`<output>.<stem>.o`,
 /// with the command's own flags), so that the link's needs can be read from them.
@@ -411,14 +438,18 @@ fn inputs(args: &[String]) -> Vec<PathBuf> {
 }
 
 /// The global symbols the inputs need (undefined) and define, by name: object files' and archive
-/// members' symbol tables, shared libraries' dynamic ones (definitions only).
-fn object_symbols(inputs: &[PathBuf]) -> Result<(BTreeSet<String>, HashSet<String>), String> {
+/// members' symbol tables, shared libraries' dynamic ones (definitions only); and those of them that
+/// the object files define, which are in the program whatever it uses.
+fn object_symbols(
+    inputs: &[PathBuf],
+) -> Result<(BTreeSet<String>, FxSet<String>, BTreeSet<String>), String> {
     use cranelift_object::object::BinaryFormat;
     use cranelift_object::object::read::{Object, ObjectSymbol};
     use object::read::archive::ArchiveFile;
     let mut undefined = BTreeSet::new();
-    let mut defined = HashSet::new();
-    let mut add = |data: &[u8], file: &Path| -> Result<(), String> {
+    let mut defined = FxSet::default();
+    let mut own = BTreeSet::new();
+    let mut add = |data: &[u8], file: &Path, archived: bool| -> Result<(), String> {
         let f = cranelift_object::object::File::parse(data)
             .map_err(|e| format!("{}: {e}", file.display()))?;
         // A Mach-O file has no table of dynamic symbols (its symbol table holds its imports and
@@ -444,6 +475,9 @@ fn object_symbols(inputs: &[PathBuf]) -> Result<(BTreeSet<String>, HashSet<Strin
                     undefined.insert(name.to_string());
                 }
             } else {
+                if !shared && !archived && !s.is_weak() {
+                    own.insert(name.to_string());
+                }
                 defined.insert(name.to_string());
             }
         }
@@ -460,21 +494,21 @@ fn object_symbols(inputs: &[PathBuf]) -> Result<(BTreeSet<String>, HashSet<Strin
                         .map_err(|e| format!("{}: {e}", p.display()))?;
                     // An archive's index and string table are members without an object.
                     if cranelift_object::object::File::parse(bytes).is_ok() {
-                        add(bytes, p)?;
+                        add(bytes, p, true)?;
                     }
                 }
             }
-            Err(_) => add(&data, p)?,
+            Err(_) => add(&data, p, false)?,
         }
     }
-    Ok((undefined, defined))
+    Ok((undefined, defined, own))
 }
 
 /// The symbols the shared library `path` defines and exports, read once per process (Lake links
 /// many executables in one).
-pub fn library_symbols(path: &Path) -> Result<Arc<HashSet<String>>, String> {
+pub fn library_symbols(path: &Path) -> Result<Arc<FxSet<String>>, String> {
     use cranelift_object::object::read::{Object, ObjectSymbol};
-    static CACHE: Mutex<Option<HashMap<PathBuf, Arc<HashSet<String>>>>> = Mutex::new(None);
+    static CACHE: Mutex<Option<FxMap<PathBuf, Arc<FxSet<String>>>>> = Mutex::new(None);
     if let Some(s) = CACHE
         .lock()
         .unwrap()
@@ -492,7 +526,7 @@ pub fn library_symbols(path: &Path) -> Result<Arc<HashSet<String>>, String> {
         let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let cache = object::read::ReadCache::new(file);
         let f = object::File::parse(&cache).map_err(|e| format!("{}: {e}", path.display()))?;
-        let syms: HashSet<String> = f
+        let syms: FxSet<String> = f
             .exports()
             .map_err(|e| format!("{}: {e}", path.display()))?
             .filter_map(Result::ok)
@@ -507,7 +541,7 @@ pub fn library_symbols(path: &Path) -> Result<Arc<HashSet<String>>, String> {
         CACHE
             .lock()
             .unwrap()
-            .get_or_insert_with(HashMap::new)
+            .get_or_insert_with(FxMap::default)
             .insert(path.to_path_buf(), syms.clone());
         return Ok(syms);
     }
@@ -517,7 +551,7 @@ pub fn library_symbols(path: &Path) -> Result<Arc<HashSet<String>>, String> {
         .map_err(|e| format!("{}: {e}", path.display()))?;
     // A Mach-O library's exports are its symbol table's global definitions, named with a leading
     // underscore (spec 035 FR7).
-    let syms: HashSet<String> = if f.format() == cranelift_object::object::BinaryFormat::MachO {
+    let syms: FxSet<String> = if f.format() == cranelift_object::object::BinaryFormat::MachO {
         f.symbols()
             .filter(|s| s.is_definition() && s.is_global())
             .filter_map(|s| s.name().ok())
@@ -533,7 +567,7 @@ pub fn library_symbols(path: &Path) -> Result<Arc<HashSet<String>>, String> {
     CACHE
         .lock()
         .unwrap()
-        .get_or_insert_with(HashMap::new)
+        .get_or_insert_with(FxMap::default)
         .insert(path.to_path_buf(), syms.clone());
     Ok(syms)
 }
@@ -627,7 +661,7 @@ mod tests {
         // `helper` follows `-o`: the output, not an input.
         assert_eq!(inputs(&args), vec![main.clone()]);
         let both = vec![main.clone(), helper.clone()];
-        let (undefined, defined) = object_symbols(&both).unwrap();
+        let (undefined, defined, own) = object_symbols(&both).unwrap();
         let needed: Vec<&String> = undefined.iter().filter(|s| !defined.contains(*s)).collect();
         assert_eq!(
             needed,
@@ -636,6 +670,25 @@ mod tests {
                 "initialize_Lean_Elab_Frontend",
                 "lean_dec_ref_cold"
             ]
+        );
+        let names = ["initialize_Helper", "initialize_Main", "l_Helper_f", "main"];
+        assert_eq!(own.iter().collect::<Vec<_>>(), names);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 015 FR80: a program is not linked with what slean's object code calls by a weak reference.
+    #[test]
+    fn a_program_has_no_function_that_sleans_objects_call() {
+        let d = std::env::temp_dir().join(format!("slean-fr80-{}", std::process::id()));
+        let (lean, o) = (d.join("lib").join("lean"), d.join("program.o"));
+        std::fs::create_dir_all(&lean).unwrap();
+        std::fs::write(lean.join(SHARED), b"").unwrap();
+        object(&o, &["main", "slean_ir_throw"], &[]);
+        let (lean, o) = (lean.display().to_string(), o.display().to_string());
+        let why = plan(&strs(&[&o, "-o", "program", "-L", &lean, STATIC_MARK])).unwrap_err();
+        assert!(
+            why.starts_with("multiple definition of `slean_ir_throw': "),
+            "{why}"
         );
         std::fs::remove_dir_all(&d).unwrap();
     }

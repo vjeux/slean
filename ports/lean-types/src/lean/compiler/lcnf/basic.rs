@@ -35,8 +35,13 @@ pub enum Alt {
 #[lean(default = <Arg as ArgApi>::erased())]
 pub enum Arg {
     Erased,
-    Fvar { fvar_id: crate::lean::expr::FVarId },
-    Type { expr: crate::lean::expr::Expr },
+    Fvar {
+        fvar_id: crate::lean::expr::FVarId,
+    },
+    #[lean(proofs = 1)]
+    Type {
+        expr: crate::lean::expr::Expr,
+    },
 }
 
 #[lean_obj::lean_struct("Lean.Compiler.LCNF.Cases", inductive)]
@@ -260,11 +265,13 @@ pub enum LetValue {
         value: LitValue,
     },
     Erased,
+    #[lean(proofs = 1)]
     Proj {
         type_name: crate::init::prelude::Name,
         idx: lean_obj::Nat,
         r#struct: crate::lean::expr::FVarId,
     },
+    #[lean(proofs = 1)]
     Const {
         decl_name: crate::init::prelude::Name,
         us: crate::List<crate::lean::level::Level>,
@@ -274,48 +281,59 @@ pub enum LetValue {
         fvar_id: crate::lean::expr::FVarId,
         args: lean_obj::LArray<Arg>,
     },
+    #[lean(proofs = 1)]
     Ctor {
         i: CtorInfo,
         args: lean_obj::LArray<Arg>,
     },
+    #[lean(proofs = 1)]
     Oproj {
         i: lean_obj::Nat,
         var: crate::lean::expr::FVarId,
     },
+    #[lean(proofs = 1)]
     Uproj {
         i: lean_obj::Nat,
         var: crate::lean::expr::FVarId,
     },
+    #[lean(proofs = 1)]
     Sproj {
         n: lean_obj::Nat,
         offset: lean_obj::Nat,
         var: crate::lean::expr::FVarId,
     },
+    #[lean(proofs = 1)]
     Fap {
         r#fn: crate::init::prelude::Name,
         args: lean_obj::LArray<Arg>,
     },
+    #[lean(proofs = 1)]
     Pap {
         r#fn: crate::init::prelude::Name,
         args: lean_obj::LArray<Arg>,
     },
+    #[lean(proofs = 1)]
     Reset {
         n: lean_obj::Nat,
         var: crate::lean::expr::FVarId,
     },
+    #[lean(proofs = 1)]
     Reuse {
         var: crate::lean::expr::FVarId,
         i: CtorInfo,
         update_header: bool,
         args: lean_obj::LArray<Arg>,
     },
+    #[lean(proofs = 1)]
     Box {
         ty: crate::lean::expr::Expr,
         fvar_id: crate::lean::expr::FVarId,
     },
+    #[lean(proofs = 1)]
     Unbox {
         fvar_id: crate::lean::expr::FVarId,
     },
+    #[lean(proofs = 1)]
     IsShared {
         fvar_id: crate::lean::expr::FVarId,
     },

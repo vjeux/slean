@@ -182,7 +182,7 @@ pub fn hydrated(object: &Path, entry: &Entry, cache: &Path) -> Result<PathBuf, S
             ) else {
                 return Ok(());
             };
-            let file = tmp.join(format!("{}{suffix}", name.replace('.', "/")));
+            let file = tmp.join(format!("{}{suffix}", slean_base::modname::stem(name)));
             let fail = |p: &Path, e: std::io::Error| crate::adapter::Error::Write(at(p, &e));
             if let Some(parent) = file.parent() {
                 std::fs::create_dir_all(parent).map_err(|e| fail(parent, e))?;
@@ -362,7 +362,8 @@ pub struct Staged {
     dirs: Vec<StagedDir>,
     modules: usize,
     pack: Option<PathBuf>,
-    committed: bool,
+    /// Held as long as this is there ([`staging_in`]).
+    lock: std::fs::File,
 }
 
 /// One package's part of a [`Staged`] install.
@@ -375,25 +376,36 @@ struct StagedDir {
     files: usize,
 }
 
-/// The staging directories' names in the workspace's `.lake`.
+/// The staging directories' names in the workspace's `.lake`, and those of their locks with `.lock` after
+/// them.
 const STAGING: &str = "slean-cdn.";
 
-/// Removes the staging directories of `lake_dir` (a workspace's `.lake`) that another process
-/// left over an hour ago (a build killed between its prefetch and its install).
-fn clear_stale(lake_dir: &Path) {
-    let Ok(rd) = std::fs::read_dir(lake_dir) else {
-        return;
-    };
-    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
-    for e in rd.flatten() {
-        let stale = e.file_name().to_string_lossy().starts_with(STAGING)
-            && e.metadata()
-                .and_then(|m| m.modified())
-                .is_ok_and(|t| t < old);
-        if stale {
-            let _ = std::fs::remove_dir_all(e.path());
+/// spec 035 FR39: a staging directory of this process's own in `lake_dir` (a workspace's `.lake`), not
+/// made yet, and its lock, held until the install is in place or given up. Those whose lock nobody
+/// holds, which killed builds left (a raw pack of gigabytes in each), are removed.
+fn staging_in(lake_dir: &Path) -> Result<(PathBuf, std::fs::File), String> {
+    let lock_of = |root: &Path| root.with_added_extension("lock");
+    for e in std::fs::read_dir(lake_dir).into_iter().flatten().flatten() {
+        let path = e.path();
+        if !e.file_name().to_string_lossy().starts_with(STAGING) || !path.is_dir() {
+            continue;
         }
+        // (The lock is there before the directory, and goes after it.)
+        let lock = std::fs::File::options().write(true).open(lock_of(&path));
+        if lock.is_ok_and(|l| l.try_lock().is_err()) {
+            continue;
+        }
+        let _ = std::fs::remove_dir_all(&path);
+        let _ = std::fs::remove_file(lock_of(&path));
     }
+    let root = lake_dir.join(format!("{STAGING}{}", std::process::id()));
+    let at = lock_of(&root);
+    std::fs::create_dir_all(lake_dir).map_err(|e| format!("{}: {e}", lake_dir.display()))?;
+    let lock = std::fs::File::create(&at).map_err(|e| format!("{}: {e}", at.display()))?;
+    // (On a file system without locks another build may take this one's staging for a killed one's: the
+    // install then fails, and the packages are built.)
+    let _ = lock.try_lock();
+    Ok((root, lock))
 }
 
 /// `from` moved to `to`: renamed, else (another file system) copied and removed.
@@ -415,7 +427,7 @@ impl Staged {
     /// directory when it has none (one rename, so that its pack and its traces appear together),
     /// else its pack first (replacing the one there), then each file moved where Lake wrote it
     /// unless one is there (a local build wins).
-    pub fn commit(mut self) -> Result<Installed, String> {
+    pub fn commit(self) -> Result<Installed, String> {
         let mut done = Installed {
             modules: self.modules,
             pack: self.pack.clone(),
@@ -424,6 +436,13 @@ impl Staged {
         for d in &self.dirs {
             if !d.staging.exists() {
                 continue;
+            }
+            // One whose modules are of another number goes: nothing in it would be read again.
+            if outdated(&d.build) {
+                let old = d.staging.with_added_extension("old");
+                if std::fs::rename(&d.build, &old).is_ok() {
+                    let _ = std::fs::remove_dir_all(&old);
+                }
             }
             // A build directory missing, or empty (made first so that a build going on sees the
             // package as having one): the staging renamed over it.
@@ -441,17 +460,15 @@ impl Staged {
             done.written += written;
             done.kept += kept;
         }
-        let _ = std::fs::remove_dir_all(&self.root);
-        self.committed = true;
         Ok(done)
     }
 }
 
 impl Drop for Staged {
     fn drop(&mut self) {
-        if !self.committed {
-            let _ = std::fs::remove_dir_all(&self.root);
-        }
+        let _ = std::fs::remove_dir_all(&self.root);
+        let _ = std::fs::remove_file(self.root.with_added_extension("lock"));
+        let _ = self.lock.unlock();
     }
 }
 
@@ -568,9 +585,7 @@ fn stage_from(
         .first()
         .and_then(|(_, build)| build.parent())
         .ok_or("a workspace with no package")?;
-    clear_stale(lake_dir);
-    let root = lake_dir.join(format!("{STAGING}{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
+    let (root, lock) = staging_in(lake_dir)?;
     let mut staged = Staged {
         dirs: packages
             .iter()
@@ -584,7 +599,7 @@ fn stage_from(
         root,
         modules: 0,
         pack: None,
-        committed: false,
+        lock,
     };
     let targets: Vec<(String, PathBuf)> = packages
         .iter()
@@ -616,9 +631,11 @@ fn stage_from(
         return Ok(staged);
     }
     let failed = |what: &str| format!("{}: {what} failed", entry.project);
-    let unpacked = std::thread::scope(|s| {
-        let targets = &targets;
-        let lake = s.spawn(move || -> Result<_, String> {
+    let targets = &targets;
+    // The Lake files staged on a helper the process's budget lends (spec 010 FR58) while the
+    // object is decoded here, else one after the other.
+    let (lake, placed) = slean_base::concurrency::join(
+        move || -> Result<_, String> {
             let lake = lake_files()?;
             match mode {
                 Mode::Pack => unpack_lake_files(&lake, targets, None).map(|mut u| {
@@ -633,14 +650,16 @@ fn stage_from(
                 Mode::Hydrate => Ok(None),
             }
             .map(|u| (lake, u))
-        });
-        let placed = object().and_then(|object| match mode {
-            Mode::Pack => stage_pack(&object, entry, &stagings).map(|()| None),
-            Mode::Hydrate => hydrated(&object, entry, &crate::cdn::default_cache()).map(Some),
-        });
-        let (lake, unpacked) = lake
-            .join()
-            .map_err(|_| failed("staging the Lake files"))??;
+        },
+        || {
+            object().and_then(|object| match mode {
+                Mode::Pack => stage_pack(&object, entry, &stagings).map(|()| None),
+                Mode::Hydrate => hydrated(&object, entry, &crate::cdn::default_cache()).map(Some),
+            })
+        },
+    );
+    let unpacked = (|| {
+        let (lake, unpacked) = lake?;
         match (placed?, unpacked) {
             (None, Some(unpacked)) => Ok(unpacked),
             (Some(dir), _) => {
@@ -648,7 +667,7 @@ fn stage_from(
             }
             (None, None) => Err(failed("staging")),
         }
-    })?;
+    })()?;
     let (
         Unpacked {
             modules,
@@ -793,24 +812,26 @@ fn unpack_lake_files(
     // Any window `zstd --long` writes.
     z.window_log_max(31).map_err(|e| err(lake_files, &e))?;
     let mut archive = tar::Archive::new(std::io::BufReader::with_capacity(1 << 20, z));
-    // (With a package pack, parsing the `.ilean` files is most of the writers' work.)
-    let writers = std::thread::available_parallelism()
-        .map_or(4, usize::from)
-        .clamp(1, 64);
+    // (With a package pack, parsing the `.ilean` files is most of the writers' work.) Their places
+    // come from the process's budget (spec 010 FR58), one writer at least: the reader waits on
+    // them once their queue is full.
+    let permits =
+        slean_base::concurrency::acquire_for_work(slean_base::concurrency::budget() + 1, 0);
+    let writers = permits.helpers().max(1);
     let (tx, rx) = std::sync::mpsc::sync_channel::<Job>(writers * 64);
-    let rx = std::sync::Mutex::new(rx);
+    let rx = slean_base::sync::Mutex::new(rx);
     // A writer's first error; the writers keep taking jobs after one, so that the reader never
     // waits on a full queue.
-    let failed: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    let failed: slean_base::sync::Mutex<Option<String>> = slean_base::sync::Mutex::new(None);
     let mut out = Unpacked {
         modules: 0,
         files: vec![0; targets.len()],
         records: crate::lake_traces::Records::new(),
         ileans: Vec::new(),
     };
-    let ileans: std::sync::Mutex<Vec<(String, Vec<u8>, crate::ilean::Prepared)>> =
-        std::sync::Mutex::new(Vec::new());
-    std::thread::scope(|s| {
+    let ileans: slean_base::sync::Mutex<Vec<(String, Vec<u8>, crate::ilean::Prepared)>> =
+        slean_base::sync::Mutex::new(Vec::new());
+    slean_base::sync::scope(|s| {
         for _ in 0..writers {
             s.spawn(|| {
                 loop {
@@ -1173,12 +1194,52 @@ fn keep_raw(cache: &Path, entry: &Entry, holders: &[&Path]) {
     let _ = std::fs::remove_file(&part);
 }
 
-/// The packages whose build directory a local build wrote into (it is not empty).
+/// The packages whose build directory a local build wrote into (it is not empty), and whose files are read.
 fn local_builds(packages: &[(String, PathBuf)]) -> Vec<&(String, PathBuf)> {
+    let built = |build: &Path| std::fs::read_dir(build).is_ok_and(|mut rd| rd.next().is_some());
     packages
         .iter()
-        .filter(|(_, build)| std::fs::read_dir(build).is_ok_and(|mut rd| rd.next().is_some()))
+        .filter(|(_, build)| built(build) && !outdated(build))
         .collect()
+}
+
+/// spec 017 FR73: whether what was built in the build directory `build` is of another number, and will be
+/// built again or come from the channel: the pack an install left, else the first module there.
+pub fn outdated(build: &Path) -> bool {
+    use crate::held::{Is, is};
+    use slean_base::observe;
+    let mut dir = build.join("lib/lean");
+    let installed = dir.join(PACK_FILE);
+    if observe::is_file(&installed) {
+        return is(&installed) == Is::Other;
+    }
+    loop {
+        let mut names = observe::read_dir_names(&dir).unwrap_or_default();
+        names.sort();
+        for path in names.iter().map(|n| dir.join(n)) {
+            match path.extension().and_then(|x| x.to_str()) {
+                Some("slean") if observe::is_file(&path) => match is(&path) {
+                    // (one that holds nothing: `crate::held::hide`)
+                    Is::None => {}
+                    other => return other == Is::Other,
+                },
+                Some("olean") => {
+                    let trace = observe::read_to_string(path.with_extension("trace"));
+                    return trace
+                        .is_ok_and(|t| slean_base::made::by(&t) == slean_base::made::By::Another);
+                }
+                _ => {}
+            }
+        }
+        let Some(below) = names
+            .iter()
+            .map(|n| dir.join(n))
+            .find(|p| observe::is_dir(p))
+        else {
+            return false;
+        };
+        dir = below;
+    }
 }
 
 /// Whether the file `key` (`<package>/<path in its build directory>`) is not in the build
@@ -1227,10 +1288,15 @@ mod tests {
     fn compact_object() -> (Vec<u8>, String) {
         use crate::format::{Profile, Ref, value_kind};
         let mut v = crate::tables::ValueTable::default();
-        let a = v.intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Scalar(2)], &[]);
-        v.intern(value_kind::ARRAY, 0, &[Ref::Value(a)], &[3; 9]);
-        let sections: Vec<crate::write::Section> =
-            crate::write::value_sections(&v).into_iter().collect();
+        let a = v
+            .intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Scalar(2)], &[])
+            .unwrap();
+        v.intern(value_kind::ARRAY, 0, &[Ref::Value(a)], &[3; 9])
+            .unwrap();
+        let sections: Vec<crate::write::Section> = crate::write::value_sections(&v)
+            .unwrap()
+            .into_iter()
+            .collect();
         let raw = crate::write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0;
         let id = hex(&raw[48..64]);
         let pack = crate::raw::Pack::open(std::sync::Arc::new(raw)).unwrap();
@@ -1801,10 +1867,11 @@ mod tests {
     #[test]
     fn fetching_is_on_by_default_with_opt_out() {
         let ch = crate::cdn::Channel {
-            lean_version: "4.36.0".into(),
+            lean_version: slean_base::lean_release::VERSION.into(),
             lean_githash: "0".repeat(40),
             revision: 1,
             pack: 2,
+            made: "0123456789abcdef0123456789abcdef".into(),
         };
         for off in [
             Some("0"),
@@ -1819,8 +1886,10 @@ mod tests {
             assert_eq!(
                 base_url_for(on, &ch).as_deref(),
                 Some(
-                    format!("https://github.com/{OFFICIAL_REPO}/releases/download/v4.36.0-pk2.1")
-                        .as_str()
+                    format!(
+                        "https://github.com/{OFFICIAL_REPO}/releases/download/v4.36.0-pk2.1.01234567"
+                    )
+                    .as_str()
                 ),
                 "{on:?}"
             );

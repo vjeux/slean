@@ -44,6 +44,47 @@ mod frozen_import_tests {
         Options::from_obj(lean_types::List::from_vec(vec![entry.into_obj()]).into_obj())
     }
 
+    /// spec 011 FR32: the imports of a module's environment are compared with its source's by all they say
+    /// (`check_is_of`): the modules, their order, and how each is imported.
+    #[test]
+    fn imports_are_the_same_only_with_every_flag() {
+        let import = |m: &str, all, exported, meta| {
+            Import::mk(
+                Name::str(Name::anonymous(), LString::new(m)),
+                all,
+                exported,
+                meta,
+            )
+        };
+        let of = |v: Vec<Import>| LArray::from_vec(v);
+        let a = || import("A", false, true, false);
+        let b = || import("B", false, true, false);
+        assert!(same_imports(&of(vec![a(), b()]), &of(vec![a(), b()])));
+        assert!(same_imports(&LArray::new(), &of(vec![])));
+        // (one name made of other objects)
+        let deep = Name::str(
+            Name::str(Name::anonymous(), LString::new("A")),
+            LString::new("B"),
+        );
+        let deep_again = Name::str(
+            Name::str(Name::anonymous(), LString::new("A")),
+            LString::new("B"),
+        );
+        let of_name = |n: Name| of(vec![Import::mk(n, false, true, false)]);
+        assert!(same_imports(&of_name(deep), &of_name(deep_again)));
+        for other in [
+            vec![],
+            vec![a()],
+            vec![b(), a()],
+            vec![a(), b(), b()],
+            vec![a(), import("B", true, true, false)],
+            vec![a(), import("B", false, false, false)],
+            vec![a(), import("B", false, true, true)],
+        ] {
+            assert!(!same_imports(&of(vec![a(), b()]), &of(other)));
+        }
+    }
+
     /// spec 011 FR32: the key of an import is its arguments' values: equal arguments built apart
     /// give the same key (a process's later import of the same header meets its kept one), and another
     /// module, option, trust level, import level or search path another key.
@@ -68,7 +109,10 @@ mod frozen_import_tests {
         assert_ne!(k, key("Mathlib", true, 1024, 2, &[]));
         assert_ne!(k, key("Mathlib", true, 0, 1, &[]));
         assert_ne!(k, key("Mathlib", true, 0, 2, &["/lib".to_string()]));
+        // (the same letters, cut elsewhere)
+        let path = |dirs: [&str; 2]| key("Mathlib", true, 0, 2, &dirs.map(String::from));
+        assert_ne!(path(["/a", "/b/c"]), path(["/a/b", "/c"]));
         // Nothing frozen in this process: no import is taken from the cache.
-        assert!(frozen_get(k).is_none());
+        assert!(frozen_get(k, &Obj::boxed(0)).is_none());
     }
 }

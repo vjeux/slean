@@ -3,6 +3,7 @@
 //! `withNamespace`), the scope-name helpers, and the `namespace`/`universe` elaborators. The other
 //! command elaborators stay compiled for now.
 
+use crate::core::rt::monad_env::{throw_error, throw_error_at};
 use crate::elab::command::{get_scope, run};
 use crate::elab::options::name_of;
 use lean_obj::{LString, LeanLazy, Nat, Obj};
@@ -25,8 +26,7 @@ static NAMESPACE: LeanLazy<Name> =
 
 fn throw<T>(m: &mut CommandM<'_>, s: &str) -> CommandResult<T> {
     let msg = crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
-    crate::elab::command::throw_error_spec(m, msg)
-        .map(|_| unreachable!("throwError returns no value"))
+    throw_error(m, msg)
 }
 
 /// `addScope isNewNamespace header newNamespace isNoncomputable isPublic isMeta attrs`: a new scope
@@ -712,7 +712,7 @@ pub fn throw_no_scope(m: &mut CommandM<'_>) -> CommandResult<()> {
             "Scopes are introduced using `namespace` and `section`",
         )),
     );
-    crate::elab::log::throw_error::<lean_obj::Obj>(m, msg)?;
+    crate::elab::log::throw_error::<_, lean_obj::Obj>(m, msg)?;
     Ok(())
 }
 
@@ -809,7 +809,7 @@ pub fn elab_include(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
                 .into_iter()
                 .reduce(MessageData::compose)
                 .expect("nonempty");
-                crate::elab::log::throw_error::<lean_obj::Obj>(m, msg)?;
+                crate::elab::log::throw_error::<_, lean_obj::Obj>(m, msg)?;
                 return Ok(());
             }
         }
@@ -891,7 +891,7 @@ pub fn elab_export(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         let msg = crate::data::vocab::message_format::string_to_message_data_port(LString::new(
             "invalid 'export', self export",
         ));
-        crate::elab::log::throw_error::<lean_obj::Obj>(m, msg)?;
+        crate::elab::log::throw_error::<_, lean_obj::Obj>(m, msg)?;
         return Ok(());
     }
     let mut aliases: Vec<(Name, Name)> = Vec::new();
@@ -985,20 +985,9 @@ pub fn elab_synth(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
             .map_err(|e| e.into_obj())
         },
     );
-    let elab_fn = lean_obj::Shared::new(lean_obj::Value::into_obj(elab_fn));
-    let run = crate::elab::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(
-        0,
-        move |m, _args| {
-            crate::elab::command::run_term_elab_m(m, elab_fn.get().clone())
-                .map_err(|e| e.into_obj())
-        },
-    );
-    let env = m.with_state(|s| s.env().clone());
-    crate::elab::log::with_env(
-        m,
-        crate::env::environment::unlock_async(env),
-        lean_obj::Value::into_obj(run),
-    )?;
+    crate::env::monad_env::without_modifying_env(m, |m| {
+        crate::elab::command::run_term_elab_m(m, lean_obj::Value::into_obj(elab_fn))
+    })?;
     Ok(())
 }
 
@@ -1131,20 +1120,9 @@ pub fn elab_check_core(
             .map_err(|e| e.into_obj())
         },
     );
-    let elab_fn = lean_obj::Shared::new(lean_obj::Value::into_obj(elab_fn));
-    let run = crate::elab::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(
-        0,
-        move |m, _args| {
-            crate::elab::command::run_term_elab_m(m, elab_fn.get().clone())
-                .map_err(|e| e.into_obj())
-        },
-    );
-    let env = m.with_state(|s| s.env().clone());
-    crate::elab::log::with_env(
-        m,
-        crate::env::environment::unlock_async(env),
-        lean_obj::Value::into_obj(run),
-    )?;
+    crate::env::monad_env::without_modifying_env(m, |m| {
+        crate::elab::command::run_term_elab_m(m, lean_obj::Value::into_obj(elab_fn))
+    })?;
     Ok(())
 }
 
@@ -1164,18 +1142,6 @@ fn run_term_elab_m_r(
         move |m, _| f(m).map_err(|e| e.into_obj()),
     );
     crate::elab::command::run_term_elab_m(m, k.into_obj())
-}
-
-/// `throwErrorAt ref msg` in `CommandElabM`.
-fn throw_error_at<T>(
-    m: &mut CommandM<'_>,
-    r: &Syntax,
-    msg: lean_types::lean::message::MessageData,
-) -> CommandResult<T> {
-    with_ref_cmd(m, r, |m| {
-        crate::elab::command::throw_error_spec(m, msg)
-            .map(|_| unreachable!("throwError returns no value"))
-    })
 }
 
 /// `elabModuleDoc stx`: a Markdown module doc added to the main module's docs (unless Verso
@@ -1230,8 +1196,7 @@ pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
                     "Can't add Markdown-format module docs because there is already Verso-format content present.",
                 ),
             );
-            return crate::elab::command::throw_error_spec(m, msg)
-                .map(|_| unreachable!("throwError returns no value"));
+            return throw_error(m, msg);
         }
     }
     match body.view() {
@@ -1507,15 +1472,6 @@ fn lift_hint(
     ::lean_obj::retype_result(crate::elab::command::lift_core_m(m, k.into_obj()))
 }
 
-/// `throwError msg` in `CommandElabM`.
-fn throw_msg<T>(
-    m: &mut CommandM<'_>,
-    msg: lean_types::lean::message::MessageData,
-) -> CommandResult<T> {
-    crate::elab::command::throw_error_spec(m, msg)
-        .map(|_| unreachable!("throwError returns no value"))
-}
-
 /// `throwMissingName name`: `end` without the current scope's name, with the hint adding it.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwMissingName",
@@ -1546,7 +1502,7 @@ pub fn throw_missing_name(m: &mut CommandM<'_>, name: Name) -> CommandResult<()>
         ),
         hint,
     );
-    throw_msg(m, msg)
+    throw_error(m, msg)
 }
 
 /// `(end $(mkIdent name))` / `(end)` at reference `r`.
@@ -1668,7 +1624,7 @@ pub fn throw_too_many_scope_components(
         ),
         hint,
     );
-    throw_msg(m, msg)
+    throw_error(m, msg)
 }
 
 /// `throwScopeNameMismatch header scopes endSize`.
@@ -1747,7 +1703,7 @@ pub fn throw_scope_name_mismatch(
         ),
         help,
     );
-    throw_msg(m, msg)
+    throw_error(m, msg)
 }
 
 /// `throwUnnecessaryScopeName header`.
@@ -1777,7 +1733,7 @@ pub fn throw_unnecessary_scope_name(m: &mut CommandM<'_>, header: Name) -> Comma
         ),
         hint,
     );
-    throw_msg(m, msg)
+    throw_error(m, msg)
 }
 
 /// `elabDocsToVerso stx`: each named declaration's docstring converted to Verso, then the
@@ -3673,20 +3629,9 @@ fn elab_reduce_go(
             .map_err(|e| e.into_obj())
         },
     );
-    let elab_fn = lean_obj::Shared::new(elab_fn.into_obj());
-    let run = crate::elab::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(
-        0,
-        move |m, _args| {
-            crate::elab::command::run_term_elab_m(m, elab_fn.get().clone())
-                .map_err(|e| e.into_obj())
-        },
-    );
-    let env = m.with_state(|s| s.env().clone());
-    crate::elab::log::with_env(
-        m,
-        crate::env::environment::unlock_async(env),
-        run.into_obj(),
-    )?;
+    crate::env::monad_env::without_modifying_env(m, |m| {
+        crate::elab::command::run_term_elab_m(m, elab_fn.into_obj())
+    })?;
     Ok(())
 }
 

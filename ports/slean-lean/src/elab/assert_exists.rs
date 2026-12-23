@@ -2,6 +2,7 @@
 //! Apache 2.0): the import-path queries, the `assertExistsExt` entries and the `#import_path`,
 //! `assert_not_exists`, `assert_not_imported` and `#check_assertions` elaborators.
 
+use crate::elab::port_util::text;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::OptionApi;
 use lean_types::init::prelude::Name;
@@ -120,20 +121,9 @@ fn log_warning(m: &mut CommandM<'_>, msg: MessageData) -> CommandResult<()> {
     crate::elab::log::log_warning(m, msg)
 }
 
-fn mk_const_with_level_params(
-    m: &mut CommandM<'_>,
-    n: Name,
-) -> CommandResult<lean_types::lean::expr::Expr> {
-    crate::elab::log::mk_const_with_level_params(m, &n)
-}
-
 fn env_of(m: &mut CommandM<'_>) -> LeanEnvironment {
     use lean_types::lean::elab::command::StateApi;
     m.with_state(|s| s.env().clone())
-}
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `addAssertExistsEntry isDecl declName mod`: the assertion recorded in `assertExistsExt`.
@@ -242,7 +232,7 @@ pub fn elab_import_path(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()>
         log_info_at(m, n, msg)?;
         return Ok(());
     };
-    let c = mk_const_with_level_params(m, decl.clone())?;
+    let c = crate::core::rt::monad_env::mk_const_with_level_params(m, &decl)?;
     let msg = match crate::env::environment::get_module_idx_for_q(&env, &decl).get() {
         Some(idx) => MessageData::compose(
             MessageData::compose(declaration(c), text(" is imported via\n")),
@@ -266,7 +256,7 @@ pub fn elab_assert_not_exists(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResu
             add_assert_exists_entry(m, true, id, module)?;
             continue;
         };
-        let c = mk_const_with_level_params(m, decl.clone())?;
+        let c = crate::core::rt::monad_env::mk_const_with_level_params(m, &decl)?;
         let msg = match crate::env::environment::get_module_idx_for_q(&env, &decl).get() {
             Some(idx) => MessageData::compose(
                 MessageData::compose(

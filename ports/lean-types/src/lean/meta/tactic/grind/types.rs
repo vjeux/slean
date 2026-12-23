@@ -2,7 +2,7 @@
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
-#[lean_obj::lean_enum("Lean.Meta.Grind.ActionResult")]
+#[lean_obj::lean_enum("Lean.Meta.Grind.ActionResult", carries)]
 #[derive(LeanInhabited)]
 #[lean(default = <ActionResult as ActionResultApi>::closed(<crate::List<crate::init::prelude::TSyntax> as crate::ListApi<_>>::nil()))]
 pub enum ActionResult {
@@ -172,7 +172,7 @@ pub struct ENode {
     ematch_diag_source: EMatchDiagSource,
 }
 
-#[lean_obj::lean_struct("Lean.Meta.Grind.Goal")]
+#[lean_obj::lean_struct("Lean.Meta.Grind.Goal", state = 1)]
 #[derive(LeanInhabited)]
 #[lean(default = <Goal as GoalApi>::mk(<GoalState as crate::derive::Inhabited>::default_value(), <crate::lean::expr::MVarId as crate::derive::Inhabited>::default_value()))]
 pub struct Goal {
@@ -387,7 +387,8 @@ pub enum SplitSource {
     },
 }
 
-#[lean_obj::lean_struct("Lean.Meta.Grind.State")]
+// `carries`: the functions of `GrindM`, whose state this is, are given goals and answer them.
+#[lean_obj::lean_struct("Lean.Meta.Grind.State", carries)]
 pub struct GrindState {
     congr_thms: lean_obj::Obj,
     simp: crate::lean::meta::tactic::simp::types::State,
@@ -410,34 +411,6 @@ pub struct GrindState {
 pub struct TheoremGuard {
     e: crate::lean::expr::Expr,
     check: bool,
-}
-
-#[lean_obj::lean_enum("Lean.Meta.Grind.ToProcessElement")]
-pub enum ToProcessElement {
-    Eq {
-        lhs: crate::lean::expr::Expr,
-        rhs: crate::lean::expr::Expr,
-        proof: crate::lean::expr::Expr,
-        is_h_eq: bool,
-    },
-    Fact {
-        prop: crate::lean::expr::Expr,
-        proof: crate::lean::expr::Expr,
-        generation: lean_obj::Nat,
-    },
-    PropagateUp {
-        e: crate::lean::expr::Expr,
-    },
-    SolverEq {
-        solver_id: lean_obj::Nat,
-        lhs: crate::lean::expr::Expr,
-        rhs: crate::lean::expr::Expr,
-    },
-    SolverDiseq {
-        solver_id: lean_obj::Nat,
-        lhs: crate::lean::expr::Expr,
-        rhs: crate::lean::expr::Expr,
-    },
 }
 
 #[lean_obj::lean_struct("Lean.Meta.Grind.UnitLike.State", trivial)]
@@ -563,7 +536,6 @@ pub mod kinds {
     pub struct SplitSource;
     pub struct GrindState;
     pub struct TheoremGuard;
-    pub struct ToProcessElement;
     pub struct UnitLikeState;
     pub struct PendingSolverPropagationsData;
 }

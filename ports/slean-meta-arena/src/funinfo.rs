@@ -2,6 +2,7 @@
 //! Corporation, Apache 2.0) on the checker: what `isDefEqArgs` reads of each parameter.
 
 use crate::Checker;
+use crate::ctx::UnkeyedReads;
 use crate::{ArenaCtx, Transparency};
 use slean_kernel::R;
 use slean_term::{BinderInfo, ExprId, ExprView, LevelView, Terms as _, TermsMut as _};
@@ -21,9 +22,6 @@ pub struct ParamInfo {
     pub dep_ho_out: bool,
 }
 
-/// A `getFunInfoNArgs` question: the transparency, the function and the number of arguments.
-pub type FunInfoKey = (Transparency, ExprId, u32);
-
 /// `isProp ty`: `ty`'s type is `Prop`.
 pub(crate) fn is_prop_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<bool> {
     crate::infer::is_prop(chk, ty)
@@ -39,13 +37,18 @@ pub(crate) fn default_whnf<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> 
     C::with_config(chk, cfg, |chk| chk.whnf(e))
 }
 
-/// Meta's whole `FunInfo` (`getFunInfoAux`), what its cache files.
+/// Meta's `FunInfo` (`getFunInfoAux`): what its cache files when `full`, else what definitional
+/// equality reads of each parameter alone.
 #[derive(Debug)]
-pub struct FullFunInfo {
+pub struct FunInfo {
     /// One per parameter.
     pub params: Vec<FullParamInfo>,
     /// `resultDeps`
     pub result_deps: Vec<u32>,
+    /// Whether every field was worked out.
+    pub full: bool,
+    /// What that read that is not in a key ([`UnkeyedReads::since`]).
+    pub reads: u32,
 }
 
 /// Meta's whole `ParamInfo`.
@@ -61,185 +64,109 @@ pub struct FullParamInfo {
     pub is_dec_inst: bool,
 }
 
-/// `getFunInfoNArgs f n`, `getFunInfo f` for `n` = `usize::MAX` (`checkFunInfoCache`): where
-/// the engine follows Meta's caches
-/// ([`ArenaCtx::follows_lean_caches`]), Meta computes `f`'s information in the question's context
-/// on a miss of its own cache, its telescopes taking the generator's names, unless `f` is a
-/// constant without universe metavariables, whose information `realizeValue` computes elsewhere:
-/// the engine computes it there in full, files it for Meta's cache, and takes the same names.
+/// What definitional equality reads of `getFunInfoNArgs f n`, `getFunInfo f` for `n` = `usize::MAX`.
 pub(crate) fn fun_info<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: ExprId,
     n: usize,
-) -> R<std::rc::Rc<[ParamInfo]>> {
-    if realized(chk, f) {
-        if let Some(infos) = chk
-            .ctx
-            .mctx()
-            .fun_info_done
-            .get(&(Transparency::Default, f, n as u32))
-        {
-            return Ok(infos.clone());
-        }
-        return C::with_realize_value_ctx(chk, |chk| fun_info_here(chk, f, n));
-    }
-    fun_info_here(chk, f, n)
+) -> R<std::rc::Rc<FunInfo>> {
+    check_cache(chk, f, n, false)
 }
 
-/// Whether `checkFunInfoCache` has `realizeValue` compute `f`'s information: a constant without
-/// universe metavariables whose realizations are enabled. `realizeValue` runs the computation in
-/// a fresh `Meta.Context` ([`ArenaCtx::with_realize_value_ctx`]), whatever the caller's
-/// transparency or `canUnfold` predicate (`withCanUnfoldPred`), and every caller reads its answer.
-fn realized<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId) -> bool {
-    match chk.st.expr_view(f) {
-        ExprView::Const(c, _) => !chk.st.expr(f).has_level_mvar() && C::realizes_values(chk, c),
-        _ => false,
-    }
-}
-
-/// [`fun_info`] in the context its answer is worked out in.
-fn fun_info_here<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    f: ExprId,
-    n: usize,
-) -> R<std::rc::Rc<[ParamInfo]>> {
-    if !chk.ctx.follows_lean_caches() || chk.ctx.mctx().silent > 0 {
-        // Worked out without names: the engine's memo keeps it from question to question, and
-        // the names a question takes must not depend on what the memo kept (spec 001 DEC-9).
-        chk.ctx.mctx_mut().silent += 1;
-        let r = engine_fun_info(chk, f, n);
-        chk.ctx.mctx_mut().silent -= 1;
-        return r;
-    }
-    let lkey = (chk.ctx.lean_config_key(), f, n as u32);
-    if !realized(chk, f)
-        && !chk.ctx.mctx().lean_fun_info_seen.contains(&lkey)
-        && !C::lean_fun_info_cached(chk, f, n)
-    {
-        let mut cfg = chk.ctx.config();
-        let key = (cfg.transparency, f, n as u32);
-        if cfg.transparency < Transparency::Default {
-            cfg.transparency = Transparency::Default;
-        }
-        let full = crate::lean_miss(chk, |chk| {
-            C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n, true))
-        })?;
-        chk.ctx.mctx_mut().lean_fun_info_seen.insert(lkey);
-        C::lean_fun_info_insert(chk, f, n, &full);
-        let infos: std::rc::Rc<[ParamInfo]> = full.params.iter().map(|p| p.info).collect();
-        chk.ctx.mctx_mut().fun_info_done.insert(key, infos.clone());
-        return Ok(infos);
-    }
-    // What Meta's cache (or `realizeValue`) holds: worked out without names.
-    chk.ctx.mctx_mut().silent += 1;
-    let r = engine_fun_info(chk, f, n);
-    chk.ctx.mctx_mut().silent -= 1;
-    r
-}
-
-/// Meta's whole `FunInfo` for `getFunInfoNArgs f n` (`getFunInfo f` for `n` = `usize::MAX`), as
-/// [`fun_info`] takes names: where Meta's cache misses. Kept for the question.
+/// Meta's whole `getFunInfoNArgs f n` (`getFunInfo f` for `n` = `usize::MAX`).
 pub(crate) fn full_fun_info<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: ExprId,
     n: usize,
-) -> R<std::rc::Rc<FullFunInfo>> {
-    if realized(chk, f) {
-        if let Some(full) =
-            chk.ctx
-                .mctx()
-                .full_fun_info_done
-                .get(&(Transparency::Default, f, n as u32))
-        {
-            return Ok(full.clone());
+) -> R<std::rc::Rc<FunInfo>> {
+    check_cache(chk, f, n, true)
+}
+
+/// `checkFunInfoCache f n`: the answer kept for the configuration ([`crate::Caches::fun_info`]);
+/// else `realizeValue`'s, for a constant whose information it works out ([`realized`]); else
+/// worked out here. Where the engine follows Meta's caches ([`ArenaCtx::follows_lean_fun_info`])
+/// and Meta's lacks it, the telescopes take the generator's names as Meta's do, and the answer is
+/// filed for Meta's cache; `realizeValue`'s take none. An answer whose computation read what no key
+/// holds ([`UnkeyedReads`]) is Meta's cache's to give (spec 027 FR43).
+fn check_cache<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    f: ExprId,
+    n: usize,
+    full: bool,
+) -> R<std::rc::Rc<FunInfo>> {
+    let unkeyed = chk.ctx.unkeyed_reads();
+    let own = f;
+    if chk.ctx.follows_lean_fun_info() && chk.ctx.mctx().silent == 0 && realized(chk, f).is_none() {
+        if let Some(info) = C::lean_fun_info_cached(chk, f, n) {
+            chk.ctx.note_unkeyed(UnkeyedReads::ANY);
+            return Ok(info);
         }
-        return C::with_realize_value_ctx(chk, |chk| full_fun_info_here(chk, f, n));
+        let mut info = crate::lean_miss(chk, |chk| fun_info_at(chk, f, n, true))?;
+        info.reads = chk.ctx.unkeyed_reads().since(unkeyed);
+        if info.reads != 0 {
+            chk.ctx.note_reads_unkeyed(f);
+        }
+        let info = std::rc::Rc::new(info);
+        C::lean_fun_info_insert(chk, f, n, &info);
+        chk.keep_fun_info(f, n, info.clone());
+        return Ok(info);
     }
-    full_fun_info_here(chk, f, n)
-}
-
-/// [`full_fun_info`] in the context its answer is worked out in.
-fn full_fun_info_here<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    f: ExprId,
-    n: usize,
-) -> R<std::rc::Rc<FullFunInfo>> {
-    let mut cfg = chk.ctx.config();
-    let key = (cfg.transparency, f, n as u32);
-    let names = chk.ctx.follows_lean_caches() && chk.ctx.mctx().silent == 0 && {
-        let lkey = (chk.ctx.lean_config_key(), f, n as u32);
-        !realized(chk, f)
-            && !chk.ctx.mctx().lean_fun_info_seen.contains(&lkey)
-            && !C::lean_fun_info_cached(chk, f, n)
-    };
-    if !names && let Some(full) = chk.ctx.mctx().full_fun_info_done.get(&key) {
-        return Ok(full.clone());
-    }
-    if cfg.transparency < Transparency::Default {
-        cfg.transparency = Transparency::Default;
-    }
-    if names {
-        let lkey = (chk.ctx.lean_config_key(), f, n as u32);
-        let full = crate::lean_miss(chk, |chk| {
-            C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n, true))
-        })?;
-        chk.ctx.mctx_mut().lean_fun_info_seen.insert(lkey);
-        C::lean_fun_info_insert(chk, f, n, &full);
-        let infos: std::rc::Rc<[ParamInfo]> = full.params.iter().map(|p| p.info).collect();
-        chk.ctx.mctx_mut().fun_info_done.insert(key, infos);
-        let full = std::rc::Rc::new(full);
-        chk.ctx
-            .mctx_mut()
-            .full_fun_info_done
-            .insert(key, full.clone());
-        return Ok(full);
-    }
-    chk.ctx.mctx_mut().silent += 1;
-    let full = C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n, true));
-    chk.ctx.mctx_mut().silent -= 1;
-    let full = std::rc::Rc::new(full?);
-    chk.ctx
-        .mctx_mut()
-        .full_fun_info_done
-        .insert(key, full.clone());
-    Ok(full)
-}
-
-/// `getFunInfoNArgs f n` from the engine's own caches: one entry per parameter of `f`'s type up
-/// to `n` (fewer when the type has fewer binders after `whnf`), cached by the transparency, `f`
-/// and `n` for the question and, for a closed function, for the session
-/// ([`ArenaCtx::fun_info_memo`]).
-fn engine_fun_info<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    f: ExprId,
-    n: usize,
-) -> R<std::rc::Rc<[ParamInfo]>> {
     let f = level_generic(chk, f);
-    let mut cfg = chk.ctx.config();
-    let key = (cfg.transparency, f, n as u32);
-    if let Some(infos) = chk.ctx.mctx().fun_info_done.get(&key) {
-        return Ok(infos.clone());
+    if let Some(info) = chk.kept_fun_info(f, n)
+        && (info.full || !full)
+    {
+        return Ok(info);
     }
     crate::trace(|| format!("  funInfo {} {n}", chk.pp(f)));
-    let closed = !chk.st.expr(f).has_fvar() && !chk.st.expr(f).has_mvar();
-    if closed && let Some(infos) = C::fun_info_memo(chk, key) {
-        chk.ctx.mctx_mut().fun_info_done.insert(key, infos.clone());
-        return Ok(infos);
+    if let Some(c) = realized(chk, f) {
+        let info = crate::silently(chk, |chk| {
+            C::realize_fun_info(chk, c, (f, n as u32), full, |chk| {
+                fun_info_at(chk, f, n, full)
+            })
+        })?;
+        chk.keep_fun_info(f, n, info.clone());
+        return Ok(info);
     }
-    if cfg.transparency < Transparency::Default {
-        cfg.transparency = Transparency::Default;
+    let mark = chk.lean_mark();
+    if !chk.ctx.reads_unkeyed(own) {
+        let info =
+            chk.noting_depth(|chk| crate::silently(chk, |chk| fun_info_at(chk, f, n, full)))?;
+        if chk.ctx.unkeyed_reads() == unkeyed {
+            let info = std::rc::Rc::new(info);
+            chk.keep_fun_info(f, n, info.clone());
+            return Ok(info);
+        }
+        chk.ctx.note_reads_unkeyed(own);
     }
-    let infos: std::rc::Rc<[ParamInfo]> =
-        C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n, false))?
-            .params
-            .into_iter()
-            .map(|p| p.info)
-            .collect();
-    if closed {
-        C::fun_info_memo_insert(chk, key, infos.clone());
+    let info = match C::lean_fun_info_cached(chk, own, n) {
+        Some(info) => {
+            chk.forget_since(mark);
+            chk.ctx.note_unkeyed(UnkeyedReads::ANY);
+            info
+        }
+        None => {
+            let mut info = crate::silently(chk, |chk| fun_info_at(chk, own, n, true))?;
+            info.reads = chk.ctx.unkeyed_reads().since(unkeyed);
+            let info = std::rc::Rc::new(info);
+            C::lean_fun_info_insert(chk, own, n, &info);
+            info
+        }
+    };
+    chk.keep_fun_info(f, n, info.clone());
+    Ok(info)
+}
+
+/// The constant `f` when `checkFunInfoCache` has `realizeValue` compute its information: one
+/// without universe metavariables whose realizations are enabled. `realizeValue` runs the
+/// computation in a fresh `Meta.Context` on the constant's own environment and options, whatever
+/// the caller's, and every caller reads its answer ([`ArenaCtx::realize_fun_info`]).
+fn realized<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId) -> Option<slean_term::NameId> {
+    match chk.st.expr_view(f) {
+        ExprView::Const(c, _) if !chk.st.expr(f).has_level_mvar() => {
+            C::realizes_values(chk, c).then_some(c)
+        }
+        _ => None,
     }
-    chk.ctx.mctx_mut().fun_info_done.insert(key, infos.clone());
-    Ok(infos)
 }
 
 /// `f` with its universe metavariables as the constant's own parameters, when it is a constant
@@ -279,16 +206,28 @@ fn level_generic<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId) -> ExprId {
     chk.st.mk_const(c, ls)
 }
 
-/// `getFunInfoAux`: the telescope (`forallBoundedTelescope fnType n`), then per parameter
-/// `isClass?` and `isProp`; `full`, Meta's own computation: its telescopes take the generator's
-/// names (`mkFreshFVarId`), and the rest of Meta's `FunInfo` is worked out too (`isDecInst`'s
-/// `forallTelescopeReducing`, the dependencies).
+/// `getFunInfoAux`'s computation, under `withAtLeastTransparency .default`.
 fn fun_info_at<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: ExprId,
     n: usize,
     full: bool,
-) -> R<FullFunInfo> {
+) -> R<FunInfo> {
+    let mut cfg = chk.ctx.config();
+    cfg.transparency = cfg.transparency.max(Transparency::Default);
+    C::with_config(chk, cfg, |chk| fun_info_params(chk, f, n, full))
+}
+
+/// The telescope (`forallBoundedTelescope fnType n`), then per parameter `isClass?` and `isProp`;
+/// `full`, Meta's own computation: its telescopes take the generator's names (`mkFreshFVarId`),
+/// and the rest of Meta's `FunInfo` is worked out too (`isDecInst`'s `forallTelescopeReducing`,
+/// the dependencies).
+fn fun_info_params<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    f: ExprId,
+    n: usize,
+    full: bool,
+) -> R<FunInfo> {
     let mut ty = crate::infer::infer_type(chk, f)?;
     let mut fvars: Vec<ExprId> = Vec::new();
     let mut params: Vec<(ExprId, BinderInfo)> = Vec::new();
@@ -392,9 +331,11 @@ fn fun_info_at<C: ArenaCtx>(
         Vec::new()
     };
     update_has_fwd_deps(&mut infos, &result_deps);
-    Ok(FullFunInfo {
+    Ok(FunInfo {
         params: infos,
         result_deps,
+        full,
+        reads: 0,
     })
 }
 

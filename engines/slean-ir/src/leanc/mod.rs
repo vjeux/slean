@@ -293,7 +293,7 @@ fn root() -> String {
 /// executable), they run as they are.
 pub type LinkPlanner = fn(&str, &[String]) -> Result<Vec<String>, String>;
 
-static PLANNER: std::sync::OnceLock<LinkPlanner> = std::sync::OnceLock::new();
+static PLANNER: slean_base::sync::OnceLock<LinkPlanner> = slean_base::sync::OnceLock::new();
 
 /// Sets the [`LinkPlanner`] (once; later calls are ignored).
 pub fn set_link_planner(planner: LinkPlanner) {
@@ -587,8 +587,7 @@ mod tests {
     /// own (spec 035 FR10), so only the usage and the C flags are compared there.
     #[test]
     fn prints_what_the_release_prints() {
-        let Some(root) = std::env::var_os("LEAN_SYSROOT") else {
-            eprintln!("LEAN_SYSROOT is not set: no release leanc to compare with");
+        let Some(root) = slean_test_env::stock_lean() else {
             return;
         };
         let root = root.to_string_lossy().into_owned();

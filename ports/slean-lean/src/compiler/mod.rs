@@ -116,7 +116,7 @@ pub mod spec_info_startup;
 /// address, not by contents.)
 macro_rules! closed {
     ($ty:ty, $init:expr) => {{
-        static CELL: std::sync::OnceLock<lean_obj::Shared<$ty>> = std::sync::OnceLock::new();
+        static CELL: crate::sync::OnceLock<lean_obj::Shared<$ty>> = crate::sync::OnceLock::new();
         CELL.get_or_init(|| lean_obj::Shared::new($init))
             .get()
             .clone()

@@ -1165,7 +1165,6 @@ pub fn init_fn_default_instance_extension()
     use lean_obj::closure::Closure;
     use lean_obj::{LArray, Value as _};
     use lean_types::init::prelude::InhabitedApi as _;
-    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, LeanEnvironment, OLeanEntries, OLeanEntriesApi as _,
     };
@@ -1622,7 +1621,6 @@ pub fn init_fn_congr_theorems_reserved_name_action()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     #[allow(unused_imports)]
     use crate::core::rt::views::*;
-    use lean_types::ListApi as _;
     register_reserved_name_action(|c, name| {
         let Some((p, s)) = str_parts(&name) else {
             return Ok(false);

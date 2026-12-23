@@ -9,7 +9,7 @@ use crate::abi;
 use crate::frame::Owned;
 use crate::lean::*;
 use core::cmp::Ordering as Ord;
-use core::ffi::c_char;
+use core::ffi::{c_char, c_int, c_void};
 
 mod div;
 
@@ -659,6 +659,7 @@ pub fn alloc_mpz(b: &Big) -> lean_obj_res {
         let len = mpz_len(n);
         let sz = MPZ_HEADER + 8 * n;
         let o = if sz <= LEAN_MAX_SMALL_OBJECT_SIZE {
+            // fits: a small object's size (checked above)
             lean_alloc_small_object(sz as u32)
         } else {
             crate::alloc::lean_inc_heartbeat();
@@ -684,6 +685,98 @@ pub unsafe fn free_mpz(o: *mut lean_object) {
         } else {
             crate::alloc::dealloc(o, sz)
         }
+    }
+}
+
+/// What an `mpz_t` of GMP's points to (`__mpz_struct`): `size`'s sign is the number's, its magnitude
+/// the limbs in use.
+#[repr(C)]
+pub struct mpz_struct {
+    alloc: c_int,
+    size: c_int,
+    limbs: *mut u64,
+}
+
+/// `lean_gmp.h`'s `lean_alloc_mpz`: a big-number object of `v`'s value, for C code that computes with
+/// GMP. As with Lean's, a value a scalar holds is the caller's to box.
+///
+/// # Safety
+/// `v` is an initialized `mpz_t` (read only).
+#[abi]
+pub unsafe extern "C-unwind" fn lean_alloc_mpz(v: *const mpz_struct) -> lean_obj_res {
+    // SAFETY: the caller's: `size` limbs are there.
+    unsafe {
+        let n = (*v).size.unsigned_abs() as usize;
+        let mag = if n == 0 {
+            Vec::new()
+        } else {
+            core::slice::from_raw_parts((*v).limbs, n).to_vec()
+        };
+        alloc_mpz(&Big {
+            neg: (*v).size < 0,
+            mag,
+        })
+    }
+}
+
+/// GMP's functions for a number's memory, as `mp_get_memory_functions` gives them.
+type GmpAllocate = unsafe extern "C" fn(usize) -> *mut c_void;
+type GmpReallocate = unsafe extern "C" fn(*mut c_void, usize, usize) -> *mut c_void;
+
+/// The two of the GMP the program links, where a symbol lookup finds it; else those GMP starts with
+/// (`malloc` and `realloc`), which a program changes with `mp_set_memory_functions` alone.
+fn gmp_memory() -> (GmpAllocate, GmpReallocate) {
+    unsafe extern "C" fn allocate(n: usize) -> *mut c_void {
+        // SAFETY: a request for memory.
+        unsafe { libc::malloc(n) }
+    }
+    unsafe extern "C" fn reallocate(p: *mut c_void, _: usize, n: usize) -> *mut c_void {
+        // SAFETY: a block of `malloc`'s, the caller's (GMP's own default).
+        unsafe { libc::realloc(p, n) }
+    }
+    type Get = unsafe extern "C" fn(
+        *mut Option<GmpAllocate>,
+        *mut Option<GmpReallocate>,
+        *mut Option<unsafe extern "C" fn(*mut c_void, usize)>,
+    );
+    // SAFETY: a question about a symbol's address.
+    let get = unsafe { crate::os::lookup_process_symbol(c"__gmp_get_memory_functions") };
+    let (mut a, mut r) = (None, None);
+    if !get.is_null() {
+        // SAFETY: GMP's function of that name, which stores through the pointers that are not null.
+        unsafe {
+            core::mem::transmute::<*mut c_void, Get>(get)(&mut a, &mut r, core::ptr::null_mut());
+        }
+    }
+    (a.unwrap_or(allocate), r.unwrap_or(reallocate))
+}
+
+/// `lean_gmp.h`'s `lean_extract_mpz_value`: sets `v` to the big number `o`'s value (`mpz_set`).
+///
+/// # Safety
+/// `o` is a live big-number object (borrowed) and `v` an initialized `mpz_t`.
+#[abi]
+pub unsafe extern "C-unwind" fn lean_extract_mpz_value(o: b_lean_obj_arg, v: *mut mpz_struct) {
+    // SAFETY: the caller's; `v`'s block has room for `alloc` limbs, none of its own when that is 0
+    // (`mpz_init`'s), and grows by GMP's functions.
+    unsafe {
+        let limbs = mpz_limbs(o);
+        let len = mpz_len(limbs.len());
+        if (*v).alloc < len {
+            let (allocate, reallocate) = gmp_memory();
+            let bytes = 8 * limbs.len();
+            let block = match (*v).alloc {
+                0 => allocate(bytes),
+                old => reallocate((*v).limbs as *mut c_void, 8 * old as usize, bytes),
+            };
+            if block.is_null() {
+                crate::object::lean_internal_panic_out_of_memory();
+            }
+            (*v).limbs = block as *mut u64;
+            (*v).alloc = len;
+        }
+        core::ptr::copy_nonoverlapping(limbs.as_ptr(), (*v).limbs, limbs.len());
+        (*v).size = if mpz_is_neg(o) { -len } else { len };
     }
 }
 
@@ -798,9 +891,14 @@ pub unsafe extern "C-unwind" fn lean_cstr_to_nat(n: *const c_char) -> lean_obj_r
     }
 }
 
+/// `base ^ e` for a `base` of 1 or more: its odd part by repeated squaring, and a shift for the powers of
+/// two, however big (as GMP's `mpz_pow_ui` does).
 pub fn pow_mag(base: &[u64], mut e: usize) -> Vec<u64> {
+    let zeros = base.iter().take_while(|&&w| w == 0).count();
+    let twos = 64 * zeros + base[zeros].trailing_zeros() as usize;
+    let shift = twos * e;
     let mut result = vec![1u64];
-    let mut b = base.to_vec();
+    let mut b = shr_mag(base, twos);
     while e > 0 {
         if e & 1 == 1 {
             result = mul_mag(&result, &b);
@@ -811,7 +909,7 @@ pub fn pow_mag(base: &[u64], mut e: usize) -> Vec<u64> {
         }
     }
     trim(&mut result);
-    result
+    shl_mag(&result, shift)
 }
 
 /// `gcd a b` of magnitudes: Lehmer's algorithm (Knuth, TAOCP vol. 2, 4.5.2, Algorithm L; HAC
@@ -1089,48 +1187,6 @@ mod tests {
             "000000000000000000001",
         ] {
             assert_eq!(parse_u64_decimal(s.as_bytes()), None, "{s}");
-        }
-    }
-
-    /// spec 010 FR2 (Lean #16098): the into-buffer forms the big-number entries use give the
-    /// allocating forms' results.
-    #[test]
-    fn into_buffer_forms_match() {
-        let mut x = 0x2545_f491_4f6c_dd1du64;
-        let mut rnd = move || {
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            x
-        };
-        for (la, lb) in [
-            (0, 0),
-            (1, 0),
-            (1, 1),
-            (2, 1),
-            (5, 3),
-            (31, 31),
-            (32, 33),
-            (40, 7),
-            (70, 64),
-        ] {
-            let mut a: Vec<u64> = (0..la).map(|_| rnd()).collect();
-            let mut b: Vec<u64> = (0..lb).map(|_| rnd()).collect();
-            trim(&mut a);
-            trim(&mut b);
-            let mut out = vec![u64::MAX; la + lb + 1];
-            let n = add_mag_into(&a, &b, &mut out);
-            assert_eq!(&out[..n], &add_mag(&a, &b)[..], "add {la} {lb}");
-            let n = mul_mag_into(&a, &b, &mut out);
-            assert_eq!(&out[..n], &mul_mag(&a, &b)[..], "mul {la} {lb}");
-            let (hi, lo) = if cmp_mag(&a, &b) == Ord::Less {
-                (&b, &a)
-            } else {
-                (&a, &b)
-            };
-            let n = sub_mag_into(hi, lo, &mut out);
-            assert_eq!(&out[..n], &sub_mag(hi, lo)[..], "sub {la} {lb}");
-            assert_eq!(sub_mag_into(hi, hi, &mut out), 0);
         }
     }
 

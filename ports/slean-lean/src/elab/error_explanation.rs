@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::core::rt::monad_env::throw_error;
 use crate::elab::macro_m::{MResult, MacroM};
 use crate::elab::quot::{arg, get_id, is_of_kind, matches_null, name, quote_name};
 use lean_types::init::prelude::{
@@ -380,7 +381,7 @@ pub fn elab_register_error_explanation(
         let metadata_name = name(&["Lean", "ErrorExplanation", "Metadata"]);
         let env = m.with_state(|s| s.env().clone());
         if !crate::env::environment::contains(env, metadata_name.clone(), true) {
-            return crate::elab::syntax::throw_error_cmd::<()>(
+            return crate::elab::log::throw_error::<_, ()>(
                 m,
                 msg_text("To use this command, add `import Lean.ErrorExplanation` to the header of this file"),
             ).map(|_| ());
@@ -396,7 +397,7 @@ pub fn elab_register_error_explanation(
                 crate::data::vocab::message_format::of_syntax(id.clone()),
                 msg_text("`"),
             ]);
-            return crate::elab::syntax::throw_error_at_cmd::<()>(m, &id, msg);
+            return crate::elab::log::throw_error_at::<_, ()>(m, &id, msg);
         }
         if slean_init::core_data::init::prelude::name_has_macro_scopes(&n) {
             let msg = compose_all(vec![
@@ -406,7 +407,7 @@ pub fn elab_register_error_explanation(
                     "`: Error explanations cannot have inaccessible names. This error often occurs when an error explanation is generated using a macro.",
                 ),
             ]);
-            return crate::elab::syntax::throw_error_at_cmd::<()>(m, &id, msg);
+            return crate::elab::log::throw_error_at::<_, ()>(m, &id, msg);
         }
         if crate::data::data::name::get_num_parts(&n).to_u64() != Some(2) {
             let msg = compose_all(vec![
@@ -417,7 +418,7 @@ pub fn elab_register_error_explanation(
                     "The first component of an error explanation name identifies the package from which the error originates, and the second identifies the error itself.",
                 )),
             ]);
-            return crate::elab::syntax::throw_error_at_cmd::<()>(m, &id, msg);
+            return crate::elab::log::throw_error_at::<_, ()>(m, &id, msg);
         }
         let ext = crate::lean_globals::lean::error_explanation::ERROR_EXPLANATION_EXT
             .get()
@@ -439,7 +440,7 @@ pub fn elab_register_error_explanation(
                 crate::data::vocab::message::message_of_name(n.clone()),
                 msg_text("`"),
             ]);
-            return crate::elab::syntax::throw_error_at_cmd::<()>(m, &id, msg);
+            return crate::elab::log::throw_error_at::<_, ()>(m, &id, msg);
         }
         let file_map = m.ctx().file_map().clone();
         let start = slean_init::core_data::init::prelude::syntax_get_pos_q(&id, false)
@@ -523,14 +524,6 @@ pub fn elab_register_error_explanation_lam_0(
     )
 }
 
-/// `throwError msg` at `TermElabM`.
-fn throw_error<T>(
-    m: &mut lean_types::monad::TermM<'_>,
-    msg: lean_types::lean::message::MessageData,
-) -> Result<T, lean_types::lean::exception::Exception> {
-    crate::elab::throw::throw_error(m, msg)
-}
-
 /// `recordExtraModUseFromDecl n isMeta` in CommandElabM (slean-env's, on the command handle).
 fn cmd_record_extra_mod_use(
     m: &mut lean_types::monad::CommandM<'_>,
@@ -555,110 +548,15 @@ pub(crate) fn core_record_extra_mod_use(
     Ok(lean_obj::Obj::boxed(0))
 }
 
-/// `liftMacroM (expandNamedErrorMacro stx)` at `TermElabM` (`src/Lean/Elab/Util.lean`): the
-/// macro run on a `Macro.Context` from the core context (reference, macro scope, quotation
-/// context, recursion depths) and a `Macro.State` from the next macro scope; an unsupported
-/// syntax or error exception rethrown as `liftMacroM` does; on success the expanded macro
-/// declarations recorded, the next macro scope stored back and the macro's trace messages
-/// logged. The context's methods are `Macro.Methods`' default: this macro calls none of them.
+/// `liftMacroM (expandNamedErrorMacro stx)` at `TermElabM`.
 fn lift_expand_named_error_macro(
     m: &mut lean_types::monad::TermM<'_>,
     stx: &Syntax,
 ) -> Result<Syntax, lean_types::lean::exception::Exception> {
-    use lean_obj::Value as _;
-    use lean_types::init::prelude::{ResultView, StateApi as _};
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
-    use lean_types::lean::exception::Exception;
-    use lean_types::prelude::*;
-    let cctx = m.inner().inner().ctx().clone();
-    let cold = cctx.to_cold().clone();
-    let next = m
-        .inner()
-        .inner()
-        .with_state(|st| st.next_macro_scope().clone());
-    let methods = slean_init::lean_globals::init::prelude::INST_INHABITED_METHODS_DEFAULT
-        .get()
-        .clone()
-        .into_obj();
-    let ctx = <lean_types::init::prelude::Context as lean_obj::Value>::from_obj(
-        lean_obj::Obj::new_ctor(
-            0,
-            [
-                methods,
-                cold.quot_context().clone().into_obj(),
-                cold.curr_macro_scope().clone().into_obj(),
-                cctx.curr_rec_depth().clone().into_obj(),
-                cold.max_rec_depth().clone().into_obj(),
-                cctx.r#ref().clone().into_obj(),
-            ],
-            0,
-        )
-        .finish(),
-    );
-    let st = <lean_types::init::prelude::State as lean_obj::Value>::from_obj(
-        lean_obj::Obj::new_ctor(
-            0,
-            [
-                next.into_obj(),
-                lean_obj::Obj::boxed(0),
-                lean_obj::Obj::boxed(0),
-            ],
-            0,
-        )
-        .finish(),
-    );
-    let mut mm = crate::elab::macro_m::MacroM::new(&ctx, st);
-    let r = expand_named_error_macro(&mut mm, stx);
-    let res = mm.finish(r);
-    match res.view() {
-        ResultView::Ok { a0, a1 } => {
-            let (a, s) = (a0.clone(), a1.clone());
-            for n in s.expanded_macro_decls().iter() {
-                core_record_extra_mod_use(m.inner_mut().inner_mut(), n.clone(), 1)?;
-            }
-            let scope = s.macro_scope().clone();
-            m.inner_mut()
-                .inner_mut()
-                .state()
-                .update(|st| st.with_next_macro_scope(scope));
-            let msgs: Vec<_> = s.trace_msgs().iter().cloned().collect();
-            for p in msgs.into_iter().rev() {
-                let (cls, msg) = (p.fst().clone(), p.snd().clone());
-                if crate::core::rt::trace::is_tracing_enabled_for(m.inner().inner(), &cls) {
-                    let msg = crate::data::vocab::message_format::string_to_message_data_port(msg);
-                    crate::core::rt::trace::add_trace(m, &cls, msg)?;
-                }
-            }
-            Ok(a)
-        }
-        ResultView::Error { a0, .. } => match a0.view() {
-            lean_types::init::prelude::ExceptionView::UnsupportedSyntax => {
-                Err(crate::elab::exception::unsupported_syntax_exception())
-            }
-            lean_types::init::prelude::ExceptionView::Error { a0: r, a1: msg } => {
-                if msg.as_str()
-                    == slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
-                        .get()
-                        .as_str()
-                {
-                    // `throwMaxRecDepthAt ref`: at `ref` itself, tagged `runtime.maxRecDepth`.
-                    let f = lean_types::init::data::format::basic::Format::text(msg.clone());
-                    let md = lean_types::lean::message::MessageData::tagged(
-                        name(&["runtime", "maxRecDepth"]),
-                        crate::data::vocab::message::message_of_format(f),
-                    );
-                    return Err(Exception::error(r.clone(), md));
-                }
-                let current = cctx.r#ref().clone();
-                let r = slean_init::core_data::init::prelude::replace_ref(r, &current);
-                use crate::core::rt::trace::TraceM;
-                let md = m.add_message_context(
-                    crate::data::vocab::message_format::string_to_message_data_port(msg.clone()),
-                )?;
-                Err(Exception::error(r, md))
-            }
-            _ => unreachable!("a Macro.Exception"),
-        },
-        _ => unreachable!("an EStateM.Result"),
-    }
+    crate::elab::util::lift_macro_m_with(m, |ctx, st| {
+        let mut mm = crate::elab::macro_m::MacroM::new(&ctx, st);
+        let r = expand_named_error_macro(&mut mm, stx);
+        mm.finish(r).into_obj()
+    })
+    .map(Syntax::from_obj)
 }

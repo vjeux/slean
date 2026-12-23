@@ -10,23 +10,8 @@ use slean_term::{Store, Terms};
 use std::path::PathBuf;
 
 fn lib_lean() -> PathBuf {
-    let root = match std::env::var_os("LEAN_SYSROOT") {
-        Some(p) => PathBuf::from(p),
-        None => {
-            let out = std::process::Command::new("lean")
-                .arg("--print-prefix")
-                .output()
-                .expect("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH");
-            PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
-        }
-    };
-    let lib = root.join("lib").join("lean");
-    assert!(
-        lib.join("Init.olean").is_file(),
-        "no Init.olean in {}",
-        lib.display()
-    );
-    lib
+    let stock = slean_test_env::stock_toolchain().unwrap_or_else(|e| panic!("{e}"));
+    stock.join("lib/lean")
 }
 
 /// spec 017 FR2: the toolchain's module files have its own release's header: Lean v4.36.0's
@@ -224,8 +209,9 @@ fn closure_decls_refer_backwards() {
     use std::collections::HashSet;
     let search = SearchPath::new(vec![lib_lean()]);
     let closure = open_closure(&search, &[mod_name("Init.Core")]).unwrap();
-    let input = slean_olean::decls::closure_decls(&closure).unwrap();
-    let t = &input.store;
+    let infos = slean_olean::decls::closure_infos(&closure).unwrap();
+    let t = &infos.store;
+    let input = slean_olean::decls::order_decls(t, &infos.infos, &|_, _, _| {}).unwrap();
     let total: usize = closure.iter().map(|m| m.data.constants.len()).sum();
     let mut seen: HashSet<NameId> = HashSet::new();
     let mut count = 0;
@@ -324,7 +310,10 @@ fn closure_decls_refer_backwards() {
 fn a_string_size_past_the_region_is_refused() {
     let path =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/huge-string-size.olean");
-    let part = slean_olean::image::Part::from_vec(path.clone(), std::fs::read(&path).unwrap());
+    let mut bytes = std::fs::read(&path).unwrap();
+    // (every branch's tests read it, as a file of its own release: spec 017 FR2)
+    bytes[40..80].copy_from_slice(slean_base::lean_release::GITHASH.as_bytes());
+    let part = slean_olean::image::Part::from_vec(path.clone(), bytes);
     let refused = match part.and_then(|p| Image::from_parts(vec![p])) {
         Err(_) => true,
         Ok(img) => match ModuleData::read(&img, img.root()) {
@@ -391,8 +380,8 @@ fn a_bignum_past_64_kib_reads_back() {
         .write_part(
             &Big(limbs.clone()),
             Child::Obj(0),
-            "4.36.0",
-            &"0".repeat(40),
+            slean_base::lean_release::VERSION,
+            slean_base::lean_release::GITHASH,
             slean_olean::header::FLAG_GMP,
             2,
         )
@@ -418,7 +407,14 @@ fn a_closure_table_longer_than_its_file_is_refused() {
         }
     }
     let mut bytes = Compactor::new(0x1000_0000)
-        .write_part(&One, Child::Obj(0), "4.37.0", &"0".repeat(40), 1, 4)
+        .write_part(
+            &One,
+            Child::Obj(0),
+            "4.37.0",
+            slean_base::lean_release::GITHASH,
+            1,
+            4,
+        )
         .unwrap();
     assert!(slean_olean::image::Part::from_vec(PathBuf::from("A.olean"), bytes.clone()).is_ok());
     // `num_closure_offsets`, right after the data: every entry it claims missing.

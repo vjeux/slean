@@ -186,11 +186,7 @@ fn eq_res_core(m: &mut MetaM<'_>, prop: Expr, proof: Expr) -> Res<Option<(Expr, 
             };
             if is_def_eq(m, lhs.clone(), rhs.clone())? {
                 let refl = mk_eq_refl(m, lhs.clone())?;
-                if !crate::meta::expr_def_eq::exports::checked_assign_impl(
-                    m,
-                    mvar_id(mv).clone(),
-                    refl,
-                )? {
+                if !crate::meta::arena::checked_assign(m, mvar_id(mv).clone(), refl)? {
                     return Ok(None);
                 }
                 progress = true;

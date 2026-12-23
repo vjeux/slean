@@ -69,7 +69,7 @@ pub(crate) fn beq_instance_header(
     class: &Name,
     label: &str,
 ) -> MetaResult<(Vec<Syntax>, Syntax)> {
-    let ind_val = u::get_const_info_induct(m, decl_name)?;
+    let ind_val = u::get_const_info_induct(m, decl_name.clone())?;
     if ind_val.all().iter().count() > 1 {
         return crate::tactic::meta::tactic::util::throw_error(
             m,
@@ -220,30 +220,5 @@ pub mod exports {
         crate::tactic::init_ports();
         let names: Vec<Name> = decl_names.iter().cloned().collect();
         super::mk_refl_beq_instance_handler(c, &names)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.ReflBEq.0.Lean.Elab.Deriving.ReflBEq.mkReflBEqInstance",
-        boxed
-    )]
-    pub fn mk_refl_beq_instance(
-        c: &mut lean_types::monad::CommandM<'_>,
-        decl_name: Name,
-    ) -> MetaResult<()> {
-        crate::tactic::init_ports();
-        super::mk_refl_beq_instance(c, &decl_name)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.ReflBEq.0.Lean.Elab.Deriving.ReflBEq.mkReflBEqInstanceCmds",
-        boxed
-    )]
-    pub fn mk_refl_beq_instance_cmds(
-        t: &mut TermM<'_>,
-        decl_name: Name,
-    ) -> MetaResult<LArray<Syntax>> {
-        crate::tactic::init_ports();
-        Ok(LArray::from_vec(super::mk_refl_beq_instance_cmds(
-            t, &decl_name,
-        )?))
     }
 }

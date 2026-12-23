@@ -531,10 +531,6 @@ pub fn get_unify<C: ArenaCtx, S: TrieSource<C>>(
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Reducible;
     C::with_config(chk, cfg, |chk| {
-        // Recorded for another environment: every unfolding decision made afresh.
-        if FRESH.with(|f| f.get()) {
-            chk.clear_caches();
-        }
         let (k, e) = get_key(chk, e, true, false)?;
         let mut result = Vec::new();
         crate::trace(|| format!("getUnify root key {k:?}"));
@@ -816,10 +812,14 @@ fn match_loop<C: ArenaCtx, S: TrieSource<C>>(
             let Some((e, todo)) = todo.pop() else {
                 return Ok(());
             };
-            if *key == Key::Star {
+            // Lean works out the key all the same, which `diagnostics` counts the unfoldings of.
+            if *key == Key::Star && chk.counts.is_none() {
                 return match_loop(chk, d, todo, child, result);
             }
             let (k, e) = get_key(chk, e, false, true)?;
+            if *key == Key::Star {
+                return match_loop(chk, d, todo, child, result);
+            }
             if k == *key {
                 let todo = todo.with_key_args(chk, &k, e);
                 match_loop(chk, d, todo, child, result)?;
@@ -827,18 +827,4 @@ fn match_loop<C: ArenaCtx, S: TrieSource<C>>(
             Ok(())
         }
     }
-}
-
-thread_local! {
-    /// Whether [`get_unify`] starts with empty reduction caches ([`with_fresh_caches`]).
-    static FRESH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// Runs `f` with [`get_unify`] starting from empty reduction caches: every unfolding decision it
-/// rests on is then made (and seen, by a host recording them) within it.
-pub fn with_fresh_caches<T>(f: impl FnOnce() -> T) -> T {
-    let prev = FRESH.with(|x| x.replace(true));
-    let r = f();
-    FRESH.with(|x| x.set(prev));
-    r
 }

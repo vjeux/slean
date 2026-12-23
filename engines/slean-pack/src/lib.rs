@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 pub mod adapter;
+pub mod c_text;
 pub mod cdn;
 pub mod compact;
 pub mod format;

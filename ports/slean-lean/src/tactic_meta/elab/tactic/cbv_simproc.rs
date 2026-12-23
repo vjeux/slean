@@ -139,7 +139,7 @@ pub fn check_cbv_simproc_type(c: &mut CoreM<'_>, decl_name: &Name) -> Res<()> {
         "` has type",
         crate::core::rt::message::indent_expr(&ty)
     );
-    crate::tactic_meta::helpers::throw_error_core(c, msg)
+    crate::core::rt::monad_env::throw_error(c, msg)
 }
 
 /// `Command.elabCbvSimprocPattern`: `cbv_simproc_pattern% $pattern => $declName`.
@@ -231,7 +231,10 @@ pub fn command_elab_cbv_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: &Synt
             let core = t.inner_mut().inner_mut();
             let init_decl_name = crate::env::core_m_ops::mk_fresh_user_name(
                 core,
-                Name::str(decl_name, lean_obj::LString::new("declare")),
+                slean_init::core_data::init::prelude::name_append(
+                    decl_name,
+                    crate::data::names::name(&["declare"]),
+                ),
             )?;
             crate::compiler_ir::compiler::init_attr::declare_builtin(core, init_decl_name, val)
                 .map(drop)
@@ -255,32 +258,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Command.elabCbvSimprocPatternBuiltin", boxed)]
     pub fn command_elab_cbv_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
         super::command_elab_cbv_simproc_pattern_builtin(m, &stx)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.elabCbvSimprocPattern", boxed)]
-    pub fn elab_cbv_simproc_pattern(m: &mut MetaM<'_>, stx: Syntax) -> Res<Expr> {
-        super::elab_cbv_simproc_pattern(m, &stx)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.mkSimprocPatternFromExpr", boxed)]
-    pub fn mk_simproc_pattern_from_expr(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> Res<lean_types::lean::meta::sym::pattern::Pattern> {
-        super::mk_simproc_pattern_from_expr(m, e)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.elabCbvSimprocKeys", boxed)]
-    pub fn elab_cbv_simproc_keys(
-        m: &mut MetaM<'_>,
-        stx: Syntax,
-    ) -> Res<LArray<lean_types::lean::meta::discr_tree::types::Key>> {
-        super::elab_cbv_simproc_keys(m, &stx)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.checkCbvSimprocType", boxed)]
-    pub fn check_cbv_simproc_type(c: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
-        super::check_cbv_simproc_type(c, &decl_name)
     }
 
     #[lean_obj::builtin_command_elab(

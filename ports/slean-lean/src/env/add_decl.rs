@@ -7,7 +7,7 @@ use lean_types::init::prelude::Name;
 use lean_types::init::system::cancel_token::CancelToken;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::declaration::Declaration;
-use lean_types::lean::environment::{Exception, KernelEnvironment, LeanEnvironment};
+use lean_types::lean::environment::{Exception, LeanEnvironment};
 
 type LOption<T> = lean_types::Option<T>;
 type Except<E, A> = lean_types::init::prelude::Except<E, A>;
@@ -38,62 +38,7 @@ fn max_rec_depth(opts: &Options) -> usize {
     to_usize(&n)
 }
 
-/// The kernel's hook for the checks `addDecl` runs in tasks (spec 014 FR41: slean-kernel-lean's
-/// speculative checks), registered by slean-kernel-lean.
-pub use slean_kernel_lean::spec::KernelCheckHook;
-
-/// Tells the kernel's hook, if any, that a task now checks `decl` against `env.checked`.
-fn kernel_check_started(
-    env: &LeanEnvironment,
-    decl: &Declaration,
-    cancel_tk: &CancelToken,
-    opts: &Options,
-) {
-    use lean_types::lean::environment::LeanEnvironmentApi;
-    let Some(hook) = slean_kernel_lean::spec::kernel_check_hook() else {
-        return;
-    };
-    if skip_kernel_tc(opts) {
-        return;
-    }
-    let checked = env.checked();
-    let kenv = slean_init::system::init::system::io::has_finished(::lean_obj::retype_ref(checked))
-        .then(|| checked.get());
-    hook(
-        decl.as_obj(),
-        kenv.map(|k| k.as_obj()),
-        cancel_tk.as_obj(),
-        max_heartbeats(opts),
-        max_rec_depth(opts),
-    );
-}
-
-/// `Kernel.Environment.addDecl env opts decl cancelTk?`: the kernel's check, or no check under
-/// `debug.skipKernelTC`.
-#[lean_obj::lean_export("Lean.Kernel.Environment.addDecl", boxed)]
-pub fn kernel_environment_add_decl(
-    env: KernelEnvironment,
-    opts: &Options,
-    decl: &Declaration,
-    cancel_tk_q: &LOption<CancelToken>,
-) -> Except<Exception, KernelEnvironment> {
-    if skip_kernel_tc(opts) {
-        ::lean_obj::retype(slean_kernel_lean::ffi::add_decl_without_checking(
-            ::lean_obj::retype(env),
-            ::lean_obj::retype_ref(decl),
-        ))
-    } else {
-        ::lean_obj::retype(slean_kernel_lean::ffi::add_decl_checked(
-            ::lean_obj::retype(env),
-            max_heartbeats(opts),
-            max_rec_depth(opts),
-            ::lean_obj::retype_ref(decl),
-            ::lean_obj::retype_ref(cancel_tk_q),
-        ))
-    }
-}
 /// `Environment.addDeclAux env opts decl cancelTk?`.
-#[lean_obj::lean_export("_private.Lean.AddDecl.0.Lean.Environment.addDeclAux", boxed)]
 pub fn add_decl_aux(
     env: LeanEnvironment,
     opts: &Options,
@@ -148,7 +93,6 @@ lean_obj::import! {
 /// registered (Mathlib's; core registers none), unless `declName` is an auxiliary or private
 /// declaration, each option's value under the current linter options recorded for it in
 /// `envLinterSnapshotExt`.
-#[lean_obj::lean_export("Lean.snapshotEnvLinterOptions", boxed, types(ret = "()"))]
 pub fn snapshot_env_linter_options(
     m: &mut lean_types::monad::CoreM<'_>,
     decl_name: Name,
@@ -228,7 +172,6 @@ static N_WARN_SORRY: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
 /// `sorry` in the declaration, a warning naming the `sorry` found (a synthetic one first, else
 /// the first), each found in `MetaM` (`{}` context and state) by `Declaration.forEachSorryM`,
 /// which enters binders with fresh free variables as the original does.
-#[lean_obj::lean_export("Lean.warnIfUsesSorry", boxed, types(ret = "()"))]
 pub fn warn_if_uses_sorry(
     m: &mut lean_types::monad::CoreM<'_>,
     decl: Declaration,
@@ -460,7 +403,6 @@ pub fn add_decl(
 /// asynchronously when it is a theorem, a definition, an opaque or an axiom (its preliminary
 /// constant committed at once, the kernel check in a task under `Elab.async`), otherwise
 /// synchronously; each exporting decision traced as the original does.
-#[lean_obj::lean_export("_private.Lean.AddDecl.0.Lean.addDeclCore", boxed, types(ret = "()"))]
 pub fn add_decl_core(
     m: &mut CoreM<'_>,
     decl: Declaration,
@@ -622,7 +564,7 @@ fn add_decl_core_body(
         // Checked early, so that no extension panics before the kernel's own check.
         if crate::env::environment::contains_on_branch(&env, &name) {
             let ex = lean_types::lean::environment::Exception::already_declared(
-                crate::env::environment::to_kernel_env(env),
+                env.checked().get().clone(),
                 name,
             );
             return ad_throw_kex(m, ex.into_obj());
@@ -640,29 +582,17 @@ fn add_decl_core_body(
                     LOption::none()
                 };
         } else if exported.get().is_some() {
-            // the original kind, unless `recordOriginalConstKind` kept it already (v4.36; up to v4.35
-            // it is inserted again)
+            // the original kind; one recorded before, for a declaration of this name that failed, is replaced
+            // (v4.36.0 keeps it: `recordOriginalConstKind`)
             let ext = crate::lean_globals::lean::original_const_kind::PRIVATE_CONST_KINDS_EXT.get();
             let mext = lean_types::lean::env_extension::MapDeclarationExtension::<Obj>::cast_ref(
                 ext.as_obj(),
-            );
-            let found = crate::env::env_extension::map_find(
-                lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
-                mext,
-                ad_get_env(m),
-                name.clone(),
-                &lean_types::lean::environment::AsyncMode::local(),
-                lean_types::lean::environment::OLeanLevel::Exported,
             )
-            .get()
-            .is_some();
-            if !found {
-                let mext = mext.clone();
-                let (n, k) = (name.clone(), kind);
-                crate::core::rt::core_m::CoreOps::modify_env(m, |env| {
-                    crate::env::env_extension::map_insert(mext, env, n, Obj::boxed(k as usize))
-                });
-            }
+            .clone();
+            let (n, k) = (name.clone(), kind);
+            crate::core::rt::core_m::CoreOps::modify_env(m, |env| {
+                crate::env::env_extension::map_insert(mext, env, n, Obj::boxed(k as usize))
+            });
         } else {
             ad_trace_text(m, "no matching exporting rules, exporting as is")?;
             exported = LOption::some(info.clone());
@@ -702,7 +632,6 @@ fn add_decl_core_body(
         if crate::env::core_m_ops::elab_async(&opts) {
             use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi};
             let tk = slean_init::system::init::system::cancel_token::new();
-            let hook_decl = slean_kernel_lean::spec::kernel_check_hook().map(|_| decl.clone());
             let act =
                 lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
                     vec![decl.into_obj(), res.clone().into_obj()],
@@ -725,15 +654,14 @@ fn add_decl_core_body(
                 LOption::some(tk.clone()),
                 desc,
             )?;
-            let t = lean_types::externs::init::system::io::base_io_map_task::<Obj, Obj>(
-                check_act,
-                lean_types::Task::from_obj(env.checked().clone().into_obj()),
-                Nat::small(0),
-                false,
-            );
-            if let Some(d) = hook_decl {
-                kernel_check_started(&env, &d, &tk, &opts);
-            }
+            let t = slean_rt::task_reads::by_ports(|| {
+                lean_types::externs::init::system::io::base_io_map_task::<Obj, Obj>(
+                    check_act,
+                    lean_types::Task::from_obj(env.checked().clone().into_obj()),
+                    Nat::small(0),
+                    false,
+                )
+            });
             let task = SnapshotTask::mk(
                 LOption::none(),
                 lean_types::lean::language::basic::ReportingRange::from_obj(Obj::boxed(2)),
@@ -778,11 +706,6 @@ fn add_decl_core_do_add_and_commit(
 /// `addDeclCore.doAdd`: `warnIfUsesSorry`, then the kernel's check; when it fails, the declaration
 /// is added as an axiom (`addAsAxiom`) to avoid follow-up errors and the error rethrown. With the
 /// profiler or a `Kernel` trace on, the original (which records them).
-#[lean_obj::lean_export(
-    "_private.Lean.AddDecl.0.Lean.addDeclCore.doAdd",
-    boxed,
-    types(ret = "()")
-)]
 pub fn add_decl_core_do_add(m: &mut CoreM<'_>, decl: Declaration) -> Result<Obj, CoreException> {
     // `profileitM Exception "type checking" (← getOptions) do withTraceNode `Kernel …`
     let opts = ad_options(m);
@@ -853,11 +776,6 @@ fn add_decl_core_do_add_body(m: &mut CoreM<'_>, decl: Declaration) -> Result<Obj
 
 /// `addDeclCore.addAsAxiom`: a definition or theorem as an axiom of its type, else each of the
 /// declaration's names as an axiom of type `sorryAx Prop true`, the first the kernel accepts.
-#[lean_obj::lean_export(
-    "_private.Lean.AddDecl.0.Lean.addDeclCore.addAsAxiom",
-    boxed,
-    types(ret = "()")
-)]
 pub fn add_decl_core_add_as_axiom(
     m: &mut CoreM<'_>,
     decl: Declaration,

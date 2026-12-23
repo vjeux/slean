@@ -11,11 +11,13 @@
 //! runtime primitive of the audited table [`PRIMITIVES`]; any other (another module's function, a
 //! ported one whose code is Rust's, an extern) is taken to let every argument escape.
 
-use std::collections::HashMap;
+use crate::code::FxMap;
 use std::sync::Arc;
 
 use crate::name::Name;
-use crate::types::{Arg, Decl, Expr, ExternEntry, FnBody, Instr, Terminal, VarId};
+use crate::types::{
+    Arg, Callable, Decl, Expr, ExternEntry, FnBody, Instr, Signature, Terminal, VarId,
+};
 
 /// Runtime primitives (C names) whose borrowed object arguments never escape: they read them and
 /// build any result anew (spec 015 FR24's audit: each is a `b_lean_obj_arg` in `lean.h` or
@@ -66,11 +68,11 @@ pub(super) const PRIMITIVES: &[&str] = &[
 ];
 
 /// Per function compiled together, per parameter: whether it is borrowed and never escapes.
-pub(crate) type Summary = HashMap<Name, Vec<bool>>;
+pub(crate) type Summary = FxMap<Name, Vec<bool>>;
 
-/// The summary of `fns` (the functions compiled together); `callee` gives the IR of any other
-/// function a body calls, for its extern names.
-pub(crate) fn analyze(fns: &[Arc<Decl>], callee: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> Summary {
+/// The summary of `fns` (the functions compiled together); `callee` gives the signature of any
+/// other function a body calls, for its extern names.
+pub(crate) fn analyze(fns: &[Arc<Decl>], callee: &dyn Fn(&Name) -> Option<Signature>) -> Summary {
     let mut s: Summary = fns
         .iter()
         .filter_map(|d| match &**d {
@@ -108,7 +110,7 @@ pub(crate) fn arg_escapes(
     f: &Name,
     j: usize,
     s: &Summary,
-    callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+    callee: &dyn Fn(&Name) -> Option<Signature>,
 ) -> bool {
     if let Some(ps) = s.get(f) {
         return !ps.get(j).copied().unwrap_or(false);
@@ -116,10 +118,10 @@ pub(crate) fn arg_escapes(
     let Some(d) = callee(f) else {
         return true;
     };
-    let Decl::Extern { params, ext, .. } = &*d else {
+    let Some(ext) = d.ext() else {
         return true;
     };
-    if !params.get(j).is_some_and(|p| p.borrow) {
+    if !d.params().get(j).is_some_and(|p| p.borrow) {
         return true;
     }
     let c = ext.iter().find_map(|e| match e {
@@ -130,7 +132,7 @@ pub(crate) fn arg_escapes(
 }
 
 /// Whether `b` lets the variable `x` escape.
-fn escapes(b: &FnBody, x: VarId, s: &Summary, callee: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> bool {
+fn escapes(b: &FnBody, x: VarId, s: &Summary, callee: &dyn Fn(&Name) -> Option<Signature>) -> bool {
     let is_x = |a: &Arg| *a == Arg::Var(x);
     for i in &b.instrs {
         let esc = match i {
@@ -322,7 +324,7 @@ mod tests {
     #[test]
     fn array_get_defaults_and_is_shared_reads_escape() {
         let ext = |name: &str, c: &str| {
-            Arc::new(Decl::Extern {
+            Signature::new(Arc::new(Decl::Extern {
                 name: Name::from_dotted(name),
                 params: (0..3)
                     .map(|i| Param {
@@ -333,7 +335,7 @@ mod tests {
                     .collect(),
                 ty: IrType::Object,
                 ext: vec![ExternEntry::Standard(Name::from_dotted("all"), c.into())],
-            })
+            }))
         };
         let callee = move |n: &Name| match n.to_string().as_str() {
             "Array.get!Internal" => Some(ext("Array.get!Internal", "lean_array_get")),

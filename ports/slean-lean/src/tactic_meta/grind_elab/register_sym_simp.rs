@@ -38,7 +38,7 @@ pub(crate) fn command_modify_env(
 }
 
 fn throw_error_at<T>(c: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> Res<T> {
-    crate::elab::syntax::throw_error_at_cmd(c, r, msg)
+    crate::elab::log::throw_error_at(c, r, msg)
 }
 
 /// `validateOptionSimprocSyntax proc?`: the simproc elaborated (and discarded) to check it.
@@ -149,16 +149,4 @@ pub fn elab_register_sym_simp(c: &mut CommandM<'_>, stx: &Syntax) -> Res<()> {
         crate::env::scoped_env_extension::add_entry(ext, env, entry)
     });
     Ok(())
-}
-
-/// The export of `validateOptionSimprocSyntax`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.RegisterSymSimp.0.Lean.Elab.Command.validateOptionSimprocSyntax",
-    boxed
-)]
-pub fn entry_validate_option_simproc_syntax(
-    c: &mut CommandM<'_>,
-    proc: lean_types::Option<Syntax>,
-) -> Res<()> {
-    validate_option_simproc_syntax(c, proc.get().cloned())
 }

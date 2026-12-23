@@ -114,7 +114,6 @@ pub fn init_fn_trace_basic_540456248() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_frame_proc_ext() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
-    use lean_types::OptionApi as _;
 
     let descr = lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
         crate::core::rt::names::name(&["Lean", "Elab", "Tactic", "VCGen", "frameProcExt"]),

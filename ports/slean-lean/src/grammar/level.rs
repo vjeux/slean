@@ -74,7 +74,6 @@ pub fn level_num() -> Parser {
 }
 
 /// `Lean.Parser.levelParser`
-#[lean_obj::lean_export("Lean.Parser.levelParser")]
 pub fn level_parser(rbp: Nat) -> Parser {
     crate::parser::safe::entries::category_parser(name(&["level"]), rbp.clone())
 }

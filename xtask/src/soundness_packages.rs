@@ -6,12 +6,11 @@
 //! A package is copied to a directory of its own and run in these steps:
 //! 1. `lake build` of its default targets, which must succeed.
 //! 2. Each `Warm*.lean`, [`WARM_RUNS`] times, by `lake env lean`, in a language server and, with
-//!    slean, in its REPL: what a process that lives on then keeps. slean's run fails unless a session
-//!    server is up by then, as a run without one checks nothing.
+//!    slean, in its REPL: what a process that lives on then keeps.
 //! 3. The files of `after/` are copied over the package's, and `lake build` again.
-//! 4. Each `Check*.lean`, by `lake env lean`, by `lake build` of its module, and in the language
-//!    server and the REPL of step 2. Stock Lean comes without a REPL: slean's must agree with stock
-//!    `lean`.
+//! 4. Each `Check*.lean`, by `lake env lean`, by `lake lean`, by `lake build` of its module, and in the
+//!    language server and the REPL of step 2. Stock Lean comes without a REPL: slean's must agree with
+//!    stock `lean`.
 
 use crate::soundness_corpus::{CaseFailure, ToolchainBins, extract_axiom_lines};
 use serde_json::{Value, json};
@@ -20,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-/// How often a `Warm*.lean` runs: an environment's first run starts its server and runs by itself.
+/// How often a `Warm*.lean` runs.
 const WARM_RUNS: usize = 3;
 
 /// A check's verdict: how it ran, its exit code and its axioms.
@@ -63,7 +62,8 @@ pub(crate) fn verify_package(
     let compare = || {
         let want = run("stock", stock, false)?;
         let got = run("slean", slean, true)?;
-        differences(&with_repl(want, &got), &got)
+        let (want, got) = with_repl(want, got);
+        differences(&want, &got)
     };
     compare().map_err(|reason| CaseFailure {
         name: format!("packages/{name}"),
@@ -113,8 +113,7 @@ fn files(dir: &Path, prefix: &str) -> Result<Vec<String>, String> {
 }
 
 /// The steps of the package `dir` (see the module's documentation) in the new directory `work`;
-/// `ours`: with slean, whose `Warm*.lean` runs must leave a session server, and whose REPL runs the
-/// files too.
+/// `ours`: with slean, whose REPL runs the files too.
 fn run_package(
     tc: &ToolchainBins,
     dir: &Path,
@@ -126,8 +125,7 @@ fn run_package(
     let after = work.join("after");
     let edits = after.is_dir().then(|| dir.join("after"));
     let _ = std::fs::remove_dir_all(&after);
-    let runtime = Runtime::new()?;
-    let env = Environment::new(tc, work, &runtime)?;
+    let env = Environment::new(tc, work)?;
     let lake = |args: &[&str]| env.lake(work, args);
     let build = || match lake(&["build"])? {
         (0, _) => Ok(()),
@@ -153,10 +151,6 @@ fn run_package(
             }
         }
     }
-    // Only Linux has the session server (spec 044 FR23).
-    if ours && cfg!(target_os = "linux") && !warm.is_empty() && runtime.sockets().is_empty() {
-        return Err("no session server took a run: the package checks nothing".into());
-    }
     if let Some(edits) = edits {
         crate::util::copy_tree(&edits, work)?;
         build()?;
@@ -171,6 +165,7 @@ fn run_package(
     for f in &checks {
         let module = f.trim_end_matches(".lean");
         verdicts.push(verdict(format!("{BY_LEAN}{f}"), lake(&["env", "lean", f])?));
+        verdicts.push(verdict(format!("lake lean {f}"), lake(&["lean", f])?));
         verdicts.push(verdict(
             format!("lake build {module}"),
             lake(&["build", module])?,
@@ -199,23 +194,42 @@ const CRASHED: i32 = 128;
 /// How a check's verdict by `lean` itself is named, before the file.
 const BY_LEAN: &str = "lake env lean ";
 
-/// Stock Lean's verdicts `want`, with one for each of slean's REPL: the one of its `lean`, as stock
-/// Lean comes without a REPL.
-fn with_repl(mut want: Vec<Verdict>, got: &[Verdict]) -> Vec<Verdict> {
-    for g in got {
+/// Stock Lean's verdicts `want`, with one for each of slean's REPL (`got`'s): the one of its `lean`, as
+/// stock Lean comes without a REPL. In both, the axioms of `native_decide` have no numbers there.
+fn with_repl(mut want: Vec<Verdict>, mut got: Vec<Verdict>) -> (Vec<Verdict>, Vec<Verdict>) {
+    for g in &mut got {
         let Some(f) = g.check.strip_prefix("repl ") else {
             continue;
         };
+        g.axioms = unnumbered(&g.axioms);
         let by_lean = format!("{BY_LEAN}{f}");
         if let Some(w) = want.iter().find(|w| w.check == by_lean) {
             want.push(Verdict {
                 check: g.check.clone(),
                 code: w.code,
-                axioms: w.axioms.clone(),
+                axioms: unnumbered(&w.axioms),
             });
         }
     }
-    want
+    (want, got)
+}
+
+/// `axioms` without the numbers that end the names of `native_decide`'s: they say how the elaborator
+/// ran, not what a declaration depends on (`ax_1_1` with `Elab.async`, which `lean` turns on and a REPL
+/// does not; `ax_1`).
+fn unnumbered(axioms: &[String]) -> Vec<String> {
+    const AXIOM: &str = "._native.native_decide.ax";
+    let numbers = |c: char| c == '_' || c.is_ascii_digit();
+    axioms
+        .iter()
+        .map(|l| {
+            let mut parts = l.split(AXIOM);
+            let first = parts.next().unwrap_or_default().to_string();
+            parts.fold(first, |l, rest| {
+                l + AXIOM + rest.trim_start_matches(numbers)
+            })
+        })
+        .collect()
 }
 
 /// The `#print axioms` lines of `out`, each from the declaration's name: `lake build` puts the
@@ -230,15 +244,15 @@ fn axioms(out: &str) -> Vec<String> {
         .collect()
 }
 
-/// What a toolchain's programs run with in a package: its programs first in `PATH`, and a cache and a
-/// runtime directory of the run's own.
+/// What a toolchain's programs run with in a package: its programs first in `PATH`, and a cache of the
+/// run's own.
 struct Environment {
     bin: PathBuf,
     vars: Vec<(String, String)>,
 }
 
 impl Environment {
-    fn new(tc: &ToolchainBins, work: &Path, runtime: &Runtime) -> Result<Environment, String> {
+    fn new(tc: &ToolchainBins, work: &Path) -> Result<Environment, String> {
         let bin = tc
             .lean
             .parent()
@@ -249,7 +263,6 @@ impl Environment {
         let vars = [
             ("PATH", format!("{}:{path}", bin.display())),
             ("XDG_CACHE_HOME", work.join(".xdg").display().to_string()),
-            ("XDG_RUNTIME_DIR", runtime.0.display().to_string()),
         ]
         .map(|(k, v)| (k.to_string(), v))
         .to_vec();
@@ -275,17 +288,16 @@ impl Environment {
             .output()
             .map_err(|e| format!("{}: {e}", self.bin.join("lake").display()))?;
         let text = [&out.stdout, &out.stderr].map(|b| String::from_utf8_lossy(b).into_owned());
-
-        Ok((out.status.code().unwrap_or(CRASHED), text.concat()))
+        let text = text.concat();
+        match crate::soundness_corpus::two_verdicts(&text) {
+            Some(l) => Err(l),
+            None => Ok((out.status.code().unwrap_or(CRASHED), text)),
+        }
     }
 }
 
 /// Variables of the caller's environment a package's runs go without.
-const OUTSIDE: [&str; 3] = [
-    "LEAN_PATH",
-    "LEAN_SYSROOT",
-    "SLEAN_INTERNAL_NO_SESSION_SERVER",
-];
+const OUTSIDE: [&str; 2] = ["LEAN_PATH", "LEAN_SYSROOT"];
 
 /// How long a session (the language server or the REPL) has for one file.
 const SESSION_TIMEOUT: Duration = Duration::from_secs(120);
@@ -419,50 +431,6 @@ impl Drop for Repl {
     }
 }
 
-/// A run's own runtime directory (`XDG_RUNTIME_DIR`): its session servers are not counted among the
-/// user's, which are few (`MAX_SERVERS`), and end with it.
-struct Runtime(PathBuf);
-
-impl Runtime {
-    /// In `/tmp`, whatever `TMPDIR` says: a longer socket path falls back to the user's directory.
-    fn new() -> Result<Runtime, String> {
-        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let base = if cfg!(unix) {
-            PathBuf::from("/tmp")
-        } else {
-            std::env::temp_dir()
-        };
-        let dir = base.join(format!("slean-packages-{}-{n}", std::process::id()));
-        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        Ok(Runtime(dir))
-    }
-
-    /// The sockets of its session servers that take a connection.
-    fn sockets(&self) -> Vec<PathBuf> {
-        let Ok(rd) = std::fs::read_dir(self.0.join("slean")) else {
-            return Vec::new();
-        };
-        rd.filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.extension().is_some_and(|x| x == "sock"))
-            .filter(|p| crate::util::socket_ready(p))
-            .collect()
-    }
-}
-
-impl Drop for Runtime {
-    fn drop(&mut self) {
-        #[cfg(unix)]
-        for sock in self.sockets() {
-            if let Ok(mut c) = std::os::unix::net::UnixStream::connect(&sock) {
-                let _ = writeln!(c, "{{\"shutdown\": true}}");
-                let _ = std::io::BufReader::new(c).read_line(&mut String::new());
-            }
-        }
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -496,6 +464,25 @@ mod tests {
         assert!(e.starts_with("lake build Check: stock exits 1"), "{e}");
         assert!(differences(&[], &[]).is_err());
         assert!(differences(&[rejected()], &[]).is_err());
+    }
+
+    /// spec 040 FR95: slean's REPL is held to stock `lean`'s verdicts, the numbers of `native_decide`'s
+    /// axioms aside.
+    #[test]
+    fn a_repl_s_verdicts_are_lean_s_but_for_the_axioms_numbers() {
+        let boom = |axiom: &str| format!("'boom' depends on axioms: [propext, {axiom}]");
+        let run = |check: &str, axiom: &str| verdict(check, 0, &[boom(axiom).as_str()]);
+        let one = "boom._native.native_decide.ax_1_1";
+        let want = || vec![run("lake env lean C.lean", one)];
+        let compared = |repl: &str| {
+            let mut got = want();
+            got.push(run("repl C.lean", repl));
+            let (want, got) = with_repl(want(), got);
+            differences(&want, &got)
+        };
+        assert_eq!(compared("boom._native.native_decide.ax_1"), Ok(()));
+        assert!(compared("sorryAx").is_err());
+        assert!(compared("bang._native.native_decide.ax_1").is_err());
     }
 
     /// spec 040 FR95: the axioms compared are the ones a declaration depends on, however `lean` or

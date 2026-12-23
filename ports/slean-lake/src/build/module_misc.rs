@@ -28,16 +28,24 @@ fn has_llvm() -> bool {
     lean_types::externs::init::meta::defs::has_llvm_backend(Obj::boxed(0))
 }
 
-fn exists(p: &FilePath) -> bool {
-    slean_init::system::init::system::io::path_exists(p)
-}
+use crate::util::io::on_disk as exists;
 
 /// `Lake.Module.checkArtifactsExist self isModule`: whether every artifact the build produces is
 /// on disk.
 #[lean_obj::lean_export("Lake.Module.checkArtifactsExist", world, boxed)]
 pub fn check_artifacts_exist(m: Obj, is_module: bool) -> bool {
     // spec 017 FR45: a module held natively has its parts in its `.slean` (or a store).
-    if crate::build::native_slean::held(&m).is_some() {
+    if let Some((held, name, _)) = crate::build::native_slean::held(&m) {
+        // spec 017 FR46: `leanir`'s files, of a module whose code generation is postponed
+        // (`module_imports::native_artifacts_in`): its `.slean` has no IR.
+        let postponed = || {
+            let parts = crate::build::native_slean::part_hashes(&m, &held, &name);
+            is_module && parts.is_ok_and(|p| !p.contains_key(".ir.sig"))
+        };
+        let of_leanir = [md::ir_sig_file, md::ir_file, md::c_file];
+        if of_leanir.iter().any(|f| !exists(&f(m.clone()))) && postponed() {
+            return false;
+        }
         let ilean = md::ilean_file(m.clone());
         let ilean_held = || {
             use lean_types::init::system::file_path::FilePathApi as _;
@@ -194,6 +202,60 @@ pub fn clear_output_hashes(m: Obj) -> Result<(), IoError> {
         clear_hashes(all_outputs(&m)),
         "failed to remove output hashes",
     )
+}
+
+/// The `.hash` files of a module's outputs as they are now, with their modification times.
+pub(crate) struct KeptHashes(Vec<(std::path::PathBuf, slean_pack::lake_traces::Record)>);
+
+impl KeptHashes {
+    /// Those of `m`: of the parts its pack holds (spec 017 FR45), its pack's records (FR60), or Lake's files.
+    pub(crate) fn of(m: &Obj) -> KeptHashes {
+        use lean_types::init::system::file_path::FilePathApi as _;
+        let written = |f: &std::path::Path| {
+            let at = crate::plan::obs::metadata(f).ok()?.modified().ok()?;
+            Some(slean_pack::lake_traces::mtime_of(at))
+        };
+        let read = |f: FilePath| {
+            let f = std::path::PathBuf::from(f.to_string().as_str());
+            let at = std::path::PathBuf::from(format!("{}.hash", f.display()));
+            let part = || {
+                let (pack, hash) = slean_pack::adapter::held_hash_file(&f)?;
+                let (data, mtime) = (format!("{hash:016x}").into_bytes(), written(&pack)?);
+                Some(slean_pack::lake_traces::Record { data, mtime })
+            };
+            let file = || {
+                let (data, mtime) = (crate::plan::obs::read(&at).ok()?, written(&at)?);
+                Some(slean_pack::lake_traces::Record { data, mtime })
+            };
+            let kept = part()
+                .or_else(|| slean_pack::lake_traces::get(&at))
+                .or_else(file)?;
+            Some((at, kept))
+        };
+        KeptHashes(all_outputs(m).into_iter().filter_map(read).collect())
+    }
+
+    /// Puts back those that are gone, as Lake's files. `buildLean` removes a module's hashes once `lean` has
+    /// built it (from v4.36.0 on before that), so a failed build leaves the last one's; in native mode they went
+    /// with the `.slean` that held them.
+    pub(crate) fn put_back(self) {
+        for (at, kept) in self.0 {
+            if crate::plan::obs::is_file(&at) {
+                continue;
+            }
+            crate::plan::obs::mutate("write", &at);
+            let (s, ns) = kept.mtime;
+            let written =
+                std::time::UNIX_EPOCH + std::time::Duration::new(u64::try_from(s).unwrap_or(0), ns);
+            // (a hash that is missing is computed when it is asked for)
+            let _ = std::fs::write(&at, &kept.data).and_then(|()| {
+                std::fs::File::options()
+                    .write(true)
+                    .open(&at)?
+                    .set_modified(written)
+            });
+        }
+    }
 }
 
 /// `Lake.Module.cacheOutputHashes`: a `.hash` file for every output.
@@ -432,12 +494,17 @@ pub fn add_import(
 /// ilean, IR, C and bitcode), else "failed to remove output artifacts: <error>". Also the module's
 /// own `.slean`, which a native build writes in place of its `.olean` files (spec 017 FR45): a
 /// rebuild that fails leaves none, as Lake's leaves no `.olean` (tests/pkg/ver_clash kept phase 1's
-/// `.slean` of a module whose phase-2 rebuild failed).
+/// `.slean` of a module whose phase-2 rebuild failed); nor its version in its package's pack to be
+/// read again (spec 017 DEC-12).
 #[lean_obj::lean_export("Lake.Module.clearOutputArtifacts", io, boxed)]
 pub fn clear_output_artifacts(m: Obj) -> Result<(), IoError> {
     let mut files = all_outputs(&m);
     files.push(crate::build::native_slean::output_file(&md::olean_file(
         m.clone(),
     )));
-    wrap(remove_all(&files), "failed to remove output artifacts")
+    let cleared = remove_all(&files).and_then(|()| {
+        crate::build::native_slean::hide(&m)
+            .map_err(|e| IoError::user_error(LString::new(&format!("{e}"))))
+    });
+    wrap(cleared, "failed to remove output artifacts")
 }

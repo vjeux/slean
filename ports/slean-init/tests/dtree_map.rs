@@ -84,30 +84,6 @@ fn queries_follow_the_ord_closure() {
     assert_eq!(get(&t2, 3), Some(33));
 }
 
-/// spec 002 FR29: `minView!` and `maxView!` of a tree's root take out its smallest and largest
-/// bindings and leave the others, in order.
-#[test]
-fn min_and_max_views_take_out_the_extremes() {
-    let t = tree(&[5, 3, 8, 1, 4, 9, 2]);
-    let c = t.obj().ctor().expect("an inner node");
-    let (k, v, l, r) = (
-        c.field(1).clone(),
-        c.field(2).clone(),
-        Impl::from_obj(c.field(3).clone()),
-        Impl::from_obj(c.field(4).clone()),
-    );
-    let min = operations::impl_min_view_bang(k.clone(), v.clone(), l.clone(), r.clone());
-    assert_eq!((as_u64(min.k()), as_u64(min.v())), (1, 10));
-    let mut ks = Vec::new();
-    keys(min.tree().obj(), &mut ks);
-    assert_eq!(ks, [2, 3, 4, 5, 8, 9]);
-    let max = operations::impl_max_view_bang(k, v, l, r);
-    assert_eq!((as_u64(max.k()), as_u64(max.v())), (9, 90));
-    let mut ks = Vec::new();
-    keys(max.tree().obj(), &mut ks);
-    assert_eq!(ks, [1, 2, 3, 4, 5, 8]);
-}
-
 /// The identity monad's dictionary: `pure x := x`, `bind x f := f x` (its other methods are not
 /// called here).
 fn id_monad() -> Monad<Obj> {

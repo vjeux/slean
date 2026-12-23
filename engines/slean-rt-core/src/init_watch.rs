@@ -30,7 +30,8 @@ static WATCHING: AtomicUsize = AtomicUsize::new(0);
 
 /// spec 011 FR32: the cells whose writes no watch counts ([`exempt`]), by address: the registries
 /// slean scopes per import closure.
-static EXEMPT: std::sync::RwLock<Option<HashSet<usize>>> = std::sync::RwLock::new(None);
+static EXEMPT: slean_base::sync::RwLock<Option<HashSet<usize>>> =
+    slean_base::sync::RwLock::new(None);
 
 /// A watch on a thread's writes ([`watching_writes`]).
 #[derive(Default)]

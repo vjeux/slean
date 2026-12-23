@@ -74,7 +74,7 @@ pub unsafe fn lookup_process_symbol(name: &CStr) -> *mut c_void {
     // the table's module is found from an address in its image (FROM_ADDRESS), without a
     // reference to release (UNCHANGED_REFCOUNT).
     unsafe {
-        use std::sync::OnceLock;
+        use slean_base::sync::OnceLock;
         use windows_sys::Win32::System::LibraryLoader::{
             GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
             GetModuleHandleExW, GetModuleHandleW, GetProcAddress,
@@ -173,6 +173,7 @@ pub(crate) fn zeroed<T: Zeroable>() -> T {
 pub(crate) fn wait_child(pid: libc::pid_t, block: bool) -> Result<Option<c_int>, c_int> {
     let mut status = 0;
     let flags = if block { 0 } else { libc::WNOHANG };
+    crate::runs::before_reaping(pid, block);
     // SAFETY: `waitpid` writes the local status.
     match unsafe { libc::waitpid(pid, &mut status, flags) } {
         -1 => Err(crate::io::errno()),
@@ -214,6 +215,20 @@ pub(crate) fn make_temp_file(template: &mut [u8]) -> Result<std::fs::File, c_int
     };
     if fd < 0 {
         return Err(crate::io::errno());
+    }
+    // SAFETY: a fresh descriptor nothing else owns.
+    Ok(unsafe { <std::fs::File as std::os::fd::FromRawFd>::from_raw_fd(fd) })
+}
+
+/// A new empty file, open for reading and writing, that no path names and that goes with its last
+/// descriptor: in memory on Linux (`memfd_create`), so that neither a full disk nor a temporary
+/// directory that cannot be written stops it.
+#[cfg(target_os = "linux")]
+pub(crate) fn unnamed_file() -> std::io::Result<std::fs::File> {
+    // SAFETY: a NUL-terminated literal, for the file's name in /proc; no other memory passes.
+    let fd = unsafe { libc::memfd_create(c"slean".as_ptr(), libc::MFD_CLOEXEC) };
+    if fd < 0 {
+        return Err(std::io::Error::last_os_error());
     }
     // SAFETY: a fresh descriptor nothing else owns.
     Ok(unsafe { <std::fs::File as std::os::fd::FromRawFd>::from_raw_fd(fd) })
@@ -264,6 +279,7 @@ pub(crate) fn fill_random(buf: &mut [u8]) -> Result<(), c_int> {
                 BCryptGenRandom(
                     core::ptr::null_mut(),
                     rest.as_mut_ptr(),
+                    // fits: clipped to `u32::MAX` above
                     k as u32,
                     BCRYPT_USE_SYSTEM_PREFERRED_RNG,
                 )

@@ -1,19 +1,22 @@
-//! spec 015 FR21: the externs of built modules' IR that a precompiled library needs C code for.
+//! spec 015 FR21: the externs of built modules' IR that a precompiled library needs C code for, and
+//! those whose types its C compiler would refuse (spec 003 FR26).
 
-use std::path::PathBuf;
+use slean_ir::name::Name;
 use std::process::Command;
 
 /// spec 015 FR21 (with spec 003 FR14's policy): a module's IR names the C functions its externs
-/// call; a library needs C code for those slean may not call (a C library function), for
-/// `inline` C and for C by mangled name, but not for a function slean defines, nor for an
-/// `initialize` declaration (an opaque extern in IR) or an ordinary definition.
+/// call; a library needs C code for those that stock Lean's process lacks (a C library function, one of
+/// slean's own), for `inline` C and for C by mangled name, but not for the others, nor for an
+/// `initialize` declaration (an opaque extern in IR) or an ordinary definition. One of `lean.h`'s has the
+/// types the header gives it, or a C compiler refuses it (spec 003 FR26); any other, those it is
+/// declared with.
 #[test]
 fn built_modules_need_c_for_the_externs_slean_cannot_call() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-fr21-ir-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let compile = |m: &str, src: &str| -> PathBuf {
+    let compile = |m: &str, src: &str| {
         std::fs::write(dir.join(format!("{m}.lean")), src).unwrap();
         let olean = dir.join(format!("{m}.olean"));
         let out = Command::new(sysroot.join("bin").join("lean"))
@@ -29,11 +32,14 @@ fn built_modules_need_c_for_the_externs_slean_cannot_call() {
             "{}",
             String::from_utf8_lossy(&out.stderr)
         );
-        olean
+        (dir.clone(), Name::from_dotted(m))
     };
     let pure = compile(
         "Pure",
-        "@[extern \"slean_fr21_ir_defined\"] opaque Pure.g : Nat → Nat\n\
+        "@[extern \"lean_nat_add\"] opaque Pure.g : Nat → @& Nat → Nat\n\
+         @[extern \"lean_uint32_to_nat\"] opaque Pure.code : Char → Nat\n\
+         @[extern \"lean_string_isempty\"] opaque Pure.none : @& String → UInt32\n\
+         @[extern \"sin\"] opaque Pure.sine : Float32 → Float32\n\
          initialize Pure.ref : IO.Ref Nat ← IO.mkRef 0\n\
          def Pure.f (x : Nat) : Nat := x + 1\n",
     );
@@ -41,17 +47,41 @@ fn built_modules_need_c_for_the_externs_slean_cannot_call() {
         "Ffi",
         "@[extern \"getpid\"] opaque Ffi.pid : UInt32 → UInt32\n\
          @[extern c inline \"#1\"] opaque Ffi.inl : Nat → Nat\n\
+         @[extern \"slean_fr21_ir_defined\"] opaque Ffi.own : Nat → Nat\n\
          @[extern] opaque Ffi.adhoc : Nat → Nat\n",
     );
+    let wrong = compile(
+        "Wrong",
+        "@[extern \"lean_uint16_to_nat\"] opaque Wrong.low : UInt32 → Nat\n\
+         @[extern \"lean_nat_dec_le\"] opaque Wrong.le : @& Nat → @& Nat → UInt32\n",
+    );
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
     slean_ir::abi::register_symbol("slean_fr21_ir_defined", 0x1000);
-    assert_eq!(slean_ir::custom_externs(&[pure.clone()]), Ok(vec![]));
+    let modules = [pure.clone(), wrong.clone()];
+    assert_eq!(slean_ir::custom_externs(&modules), Ok(vec![]));
     assert_eq!(
-        slean_ir::custom_externs(&[pure, ffi]),
+        slean_ir::custom_externs(&[pure.clone(), ffi.clone()]),
         Ok(vec![
             "Ffi.adhoc (C code by its mangled name)".to_string(),
             "Ffi.inl (inline C)".to_string(),
             "getpid".to_string(),
+            "slean_fr21_ir_defined".to_string(),
         ])
     );
+    let misdeclared = |m: &(std::path::PathBuf, Name)| slean_ir::misdeclared(&m.0, &m.1).unwrap();
+    assert!(misdeclared(&pure).is_empty() && misdeclared(&ffi).is_empty());
+    let mut errors = misdeclared(&wrong);
+    errors.sort();
+    assert_eq!(
+        errors,
+        [
+            "conflicting types for 'lean_nat_dec_le': it is 'uint8_t(lean_object*, lean_object*)', \
+             and 'uint32_t(lean_object*, lean_object*)' where Wrong.le is declared",
+            "conflicting types for 'lean_uint16_to_nat': it is 'lean_object*(uint16_t)', \
+             and 'lean_object*(uint32_t)' where Wrong.low is declared",
+        ]
+    );
+    // A module that is not built has none yet.
+    assert!(misdeclared(&(dir.clone(), Name::from_dotted("Later"))).is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }

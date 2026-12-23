@@ -537,12 +537,6 @@ pub(crate) fn lctx_of_cell(cell: usize) -> Option<LCtx> {
     })
 }
 
-/// `modifyLCtx f` for a function of the whole `LCtx`: under [`suspend`] when the run has a
-/// store.
-pub(crate) fn modify(m: &mut CompilerM<'_>, f: impl FnOnce(LCtx) -> LCtx) {
-    suspend(m, |m| m.state().update(|s| s.update_lctx(f)));
-}
-
 /// `findParam?`, `findLetDecl?`, `findFunDecl?` (CompilerM.lean): the map of `kind` and `pu`.
 #[inline]
 pub(crate) fn find(m: &CompilerM<'_>, kind: Kind, pu: Purity, f: &FVarId) -> Option<Obj> {

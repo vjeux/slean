@@ -293,8 +293,10 @@ fn fetch_in_core_aux(
             }
         }
         _ => {
-            let ((tkey, job), log) =
-                fetch_in_core_aux(c, default_pkg, root, k.field(0), false, log)?;
+            // The facet's key in the build's store has the target as it is written, its gaps as they are: two
+            // packages' `lib:static` are one there, the first's (v4.36.0 has the resolved target).
+            let target = k.field(0);
+            let ((_, job), log) = fetch_in_core_aux(c, default_pkg, root, target, false, log)?;
             let kind = field(&job, 1).clone();
             if is_anonymous(&kind) {
                 return error(
@@ -328,8 +330,14 @@ fn fetch_in_core_aux(
                 );
             };
             let out_kind = field(&cfg, 2).clone();
-            let job = c.bind_facet(out_kind, job, tkey.clone(), kind, facet.clone().into_obj());
-            Ok(((key2(4, tkey, facet.into_obj()), job), log))
+            let job = c.bind_facet(
+                out_kind,
+                job,
+                target.clone(),
+                kind,
+                facet.clone().into_obj(),
+            );
+            Ok(((key2(4, target.clone(), facet.into_obj()), job), log))
         }
     }
 }

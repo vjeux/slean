@@ -10,12 +10,24 @@ use core::cell::{Cell, UnsafeCell};
 use core::ffi::c_void;
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, Ordering};
+use slean_base::sync::{Condvar, Mutex, MutexGuard};
 use std::collections::VecDeque;
-use std::sync::{Condvar, Mutex, MutexGuard};
 
 /// See `Task.Priority.max`.
 const LEAN_MAX_PRIO: u32 = 8;
 const LEAN_SYNC_PRIO: u32 = u32::MAX;
+
+// What an unfinished task's `m_deleted` says (0: it is alive).
+/// It is dead (its last reference gone); the queue or list it is in frees it.
+const DELETED: u8 = 1;
+/// spec 044 FR39: its session ended and it never runs ([`abandon_tasks`]); it is still in the list of
+/// the task it waits for.
+const ABANDONED: u8 = 2;
+/// As [`ABANDONED`], and in no list any more: its last owner frees it.
+const UNLINKED: u8 = 3;
+
+/// spec 044 FR39: how many threads at most run the queued tasks of sessions that ended.
+const LEFTOVER_THREADS: u32 = 64;
 
 thread_local! {
     static CURRENT_TASK: Cell<*mut lean_task_object> = const { Cell::new(null_mut()) };
@@ -78,6 +90,14 @@ struct State {
     lent: u32,
     /// The standard workers the manager was made with (`LEAN_NUM_THREADS`).
     std_workers_limit: u32,
+    /// spec 044 FR39: the queued tasks of sessions that ended, which `leftover_threads` threads of their
+    /// own run ([`TaskManager::leave_over`]).
+    leftovers: VecDeque<*mut lean_task_object>,
+    leftover_threads: u32,
+    /// spec 044 FR44: what each session, by its number, still has to run in place of the event loop's
+    /// thread, and what the process's own code has, by 0; a thread for each does
+    /// ([`TaskManager::run_beside_the_loop`]).
+    beside_the_loop: Vec<(u64, VecDeque<*mut lean_task_object>)>,
 }
 
 /// spec 010 FR37: an idle standard worker's own wait: the task that wakes it sets `woken` (under
@@ -257,12 +277,22 @@ impl TaskManager {
         // manager's.
         unsafe {
             let prio = (*imp_of(t)).m_prio;
+            let session = crate::session::of_task(t as usize);
+            let ended = session.as_ref().is_some_and(|s| s.task_queued());
             if prio == LEAN_SYNC_PRIO {
-                self.run_task(lock, t);
+                if crate::session::enabled() && crate::uv::event_loop::here() {
+                    self.run_beside_the_loop(session.map_or(0, |s| s.id()), t);
+                } else {
+                    self.run_task(lock, t);
+                }
                 return;
             }
             if prio > LEAN_MAX_PRIO {
                 self.spawn_dedicated_worker(t);
+                return;
+            }
+            if ended {
+                self.leave_over(t);
                 return;
             }
             let st = self.st();
@@ -271,12 +301,46 @@ impl TaskManager {
             }
             st.queues[prio as usize].push_back(t);
             st.queues_size += 1;
+            // fits: the pool's threads
             if st.idle_std_workers == 0 && (st.std_workers.len() as u32) < st.max_std_workers {
                 self.spawn_worker();
             } else {
                 Self::wake_one(st, &self.queue_cv);
             }
         }
+    }
+
+    /// spec 044 FR44: `t`, a `sync` task that the event loop's thread would run here and now, of the
+    /// session `id` or, for 0, of the process's own code (a lakefile's): that thread is every session's,
+    /// so another one runs what the loop has for `id`, one after the other.
+    unsafe fn run_beside_the_loop(&'static self, id: u64, t: *mut lean_task_object) {
+        // SAFETY: T1: called with the lock held.
+        let st = unsafe { self.st() };
+        if let Some((_, tasks)) = st.beside_the_loop.iter_mut().find(|(of, _)| *of == id) {
+            tasks.push_back(t);
+            return;
+        }
+        st.beside_the_loop.push((id, VecDeque::from([t])));
+        let run = move || {
+            let _guard = crate::stack_overflow::StackGuard::new();
+            let mut lock = Lock::new(&self.mutex);
+            loop {
+                let its = &mut self.locked(&mut lock).beside_the_loop;
+                let Some(i) = its.iter().position(|(of, _)| *of == id) else {
+                    break;
+                };
+                match its[i].1.pop_front() {
+                    // SAFETY: T1, T3: with the lock held, a task that can run, in no other queue.
+                    Some(t) => unsafe { self.run_task(&mut lock, t) },
+                    None => {
+                        its.swap_remove(i);
+                    }
+                }
+            }
+            lock.unlock();
+            crate::init::lean_finalize_thread();
+        };
+        crate::init::spawn_lean_thread_in(None, None, run).expect("failed to create thread");
     }
 
     unsafe fn deactivate_task_core(&self, lock: &mut Lock, t: *mut lean_task_object) {
@@ -287,15 +351,30 @@ impl TaskManager {
             let imp = imp_of(t);
             let c = (*imp).m_closure;
             let mut it = (*imp).m_head_dep;
+            let unlinked = (*imp).m_deleted == UNLINKED;
             (*imp).m_closure = null_mut();
             (*imp).m_head_dep = null_mut();
-            (*imp).m_deleted = 1;
+            (*imp).m_deleted = DELETED;
             (*imp).m_canceled.store(1, Ordering::Relaxed);
-            lock.unlock();
+            // Its dependents died with it, their closures holding it, but for those an ended session
+            // abandoned, whose owners free them.
+            let mut dead = Vec::new();
             while !it.is_null() {
-                let next = (*imp_of(it)).m_next_dep;
-                free_task(it);
+                let dep = imp_of(it);
+                let next = core::mem::replace(&mut (*dep).m_next_dep, null_mut());
+                if (*dep).m_deleted == ABANDONED {
+                    (*dep).m_deleted = UNLINKED;
+                } else {
+                    dead.push(it);
+                }
                 it = next;
+            }
+            lock.unlock();
+            for it in dead {
+                free_task(it);
+            }
+            if unlinked {
+                free_task(t);
             }
             if !c.is_null() {
                 lean_dec_ref(c);
@@ -484,6 +563,7 @@ impl TaskManager {
                 }
                 // Throttle when the maximum was decreased by `task_get` (not during shutdown).
                 if !self.shutting_down.load(Ordering::Relaxed)
+                    // fits: the pool's threads
                     && st.std_workers.len() as u32 - st.idle_std_workers >= st.max_std_workers
                 {
                     lock.wait(&self.queue_cv);
@@ -491,7 +571,15 @@ impl TaskManager {
                 }
                 let t = self.dequeue();
                 self.st().idle_std_workers -= 1;
+                let session = crate::session::of_task(t as usize);
+                if let Some(s) = &session {
+                    s.on_pool(true);
+                }
                 self.run_task(&mut lock, t);
+                if session.is_some_and(|s| s.on_pool(false)) {
+                    // spec 044 FR39: its session ended meanwhile, and another worker made up for this one
+                    self.take_back_worker(&mut lock);
+                }
                 self.st().idle_std_workers += 1;
                 collect_in = Some(COLLECT_AFTER);
                 ran_task = true;
@@ -533,8 +621,16 @@ impl TaskManager {
         // the re-queuing of a `bind` whose inner task has not finished.
         unsafe {
             let imp = imp_of(t);
+            // spec 044 FR4: the task runs in the session it was created in
+            let session = crate::session::of_task(t as usize);
             if (*imp).m_deleted != 0 {
                 free_task(t);
+                Self::task_ran(lock, session);
+                return;
+            }
+            if session.as_ref().is_some_and(|s| s.stop().stuck()) {
+                // spec 044 FR10: its process would be gone: it never runs, nor what waits for it
+                Self::task_ran(lock, session);
                 return;
             }
             crate::init::reset_heartbeat();
@@ -543,10 +639,9 @@ impl TaskManager {
             (*imp).m_closure = null_mut();
             lock.unlock();
             let ctx = crate::task_context::enter(t as usize);
-            // spec 044 FR4: the task runs in the session it was created in
-            let session = crate::session::task_enter(t as usize);
+            let bound = crate::session::task_enter(session.as_ref());
             let v = lean_apply_1(c, lean_box(0));
-            drop(session);
+            drop(bound);
             crate::task_context::exit(ctx);
             // If deactivation was delayed by `m_keep_alive`, deactivate after the final execution.
             if !v.is_null() && (*imp).m_keep_alive != 0 {
@@ -579,7 +674,52 @@ impl TaskManager {
                 (*imp).m_closure = cont;
                 self.add_dep_core(lock, lean_to_task(*lean_closure_arg_cptr(cont)), t);
             }
+            Self::task_ran(lock, session);
         }
+    }
+
+    /// spec 044 FR39: a task of `session` ran, with the lock held: the last one of a session that ended
+    /// releases what the session holds.
+    fn task_ran(lock: &mut Lock, session: Option<std::sync::Arc<crate::session::Session>>) {
+        if let Some(s) = session
+            && s.task_ran()
+        {
+            lock.unlock();
+            s.release();
+            drop(s);
+            lock.lock();
+        }
+    }
+
+    /// spec 044 FR39: `t`, a task that can run of a session that has ended, runs on a thread for such
+    /// tasks: nobody waits for it, it may never end, and the standard workers are the other
+    /// sessions'.
+    unsafe fn leave_over(&'static self, t: *mut lean_task_object) {
+        // SAFETY: T1: called with the lock held.
+        let st = unsafe { self.st() };
+        st.leftovers.push_back(t);
+        if st.leftover_threads < LEFTOVER_THREADS && !self.shutting_down() {
+            st.leftover_threads += 1;
+            crate::init::spawn_lean_thread_in(None, None, move || self.leftover_main())
+                .expect("failed to create thread");
+        }
+    }
+
+    /// A thread of [`TaskManager::leave_over`]: runs the tasks left over while there are any.
+    fn leftover_main(&'static self) {
+        let _guard = crate::stack_overflow::StackGuard::new();
+        let mut lock = Lock::new(&self.mutex);
+        loop {
+            let st = self.locked(&mut lock);
+            let Some(t) = st.leftovers.pop_front() else {
+                st.leftover_threads -= 1;
+                break;
+            };
+            // SAFETY: T1, T3: with the lock held, a task that can run, taken off its queue.
+            unsafe { self.run_task(&mut lock, t) };
+        }
+        lock.unlock();
+        crate::init::lean_finalize_thread();
     }
 
     unsafe fn resolve_core(
@@ -633,10 +773,10 @@ impl TaskManager {
                 }
                 let next = (*it_imp).m_next_dep;
                 (*it_imp).m_next_dep = null_mut();
-                if (*it_imp).m_deleted != 0 {
-                    free_task(it);
-                } else {
-                    self.enqueue_core(lock, it);
+                match (*it_imp).m_deleted {
+                    0 => self.enqueue_core(lock, it),
+                    ABANDONED => (*it_imp).m_deleted = UNLINKED,
+                    _ => free_task(it),
                 }
                 it = next;
             }
@@ -870,12 +1010,18 @@ impl TaskManager {
         }
     }
 
-    fn shutdown(&self) {
+    /// Ends the workers once the queues are empty, and waits for them and the dedicated threads.
+    /// spec 044 FR39: `false`, without waiting, while tasks of a session that ended still run: nobody
+    /// waits for those, and the process's end ends them, as it ends a `lean` process's.
+    fn shutdown(&self) -> bool {
         {
             // under the lock: a worker checks the flag with the lock held before it waits
             let mut lock = Lock::new(&self.mutex);
             self.shutting_down.store(true, Ordering::Relaxed);
             Self::wake_all(self.locked(&mut lock), &self.queue_cv);
+        }
+        if crate::session::left_over() {
+            return false;
         }
         let workers = {
             let mut lock = Lock::new(&self.mutex);
@@ -889,6 +1035,7 @@ impl TaskManager {
         while unsafe { self.st().num_dedicated_workers } != 0 {
             lock.wait(&self.dedicated_finished_cv);
         }
+        true
     }
 }
 
@@ -913,6 +1060,9 @@ pub extern "C-unwind" fn lean_init_task_manager_using(num_workers: u32) {
             idle_tick: 0,
             lent: 0,
             std_workers_limit: num_workers,
+            leftovers: VecDeque::new(),
+            beside_the_loop: Vec::new(),
+            leftover_threads: 0,
         }),
         shutting_down: AtomicBool::new(false),
         queue_cv: Condvar::new(),
@@ -946,20 +1096,15 @@ pub fn init_or_resize_task_manager(num_workers: u32) -> bool {
 }
 
 fn get_lean_num_threads() -> u32 {
-    lean_num_threads(std::env::var("LEAN_NUM_THREADS").ok().as_deref())
+    lean_num_threads(std::env::var_os("LEAN_NUM_THREADS").as_deref())
 }
 
 /// spec 031 FR37: the task pool's thread count, which bounds a Lake build's jobs at once:
-/// `LEAN_NUM_THREADS` read as Lean's runtime reads it (`atoi`: leading digits, 0 if none), else
-/// the machine's parallelism.
-fn lean_num_threads(var: Option<&str>) -> u32 {
+/// `LEAN_NUM_THREADS` read as Lean's runtime reads it (`atoi`: 0 without a number, and -1 is 2^32 - 1),
+/// else the machine's parallelism.
+fn lean_num_threads(var: Option<&std::ffi::OsStr>) -> u32 {
     if let Some(n) = var {
-        let digits: String = n
-            .trim_start()
-            .chars()
-            .take_while(|c| c.is_ascii_digit())
-            .collect();
-        return digits.parse().unwrap_or(0);
+        return crate::init::c_atoi(n).cast_unsigned();
     }
     std::thread::available_parallelism()
         .map(|n| n.get() as u32)
@@ -968,14 +1113,33 @@ fn lean_num_threads(var: Option<&str>) -> u32 {
 
 #[cfg(test)]
 mod lean_num_threads_tests {
-    /// spec 031 FR37: `LEAN_NUM_THREADS` as Lean's runtime reads it (`atoi`), else the machine's
-    /// parallelism.
+    /// spec 031 FR37, spec 010 FR71: `LEAN_NUM_THREADS` as Lean's runtime reads it (`atoi`, of glibc),
+    /// else the machine's parallelism.
     #[test]
     fn lean_num_threads_reads_as_leans_atoi() {
-        assert_eq!(super::lean_num_threads(Some("8")), 8);
-        assert_eq!(super::lean_num_threads(Some("  3x")), 3);
-        assert_eq!(super::lean_num_threads(Some("x")), 0);
-        assert_eq!(super::lean_num_threads(Some("")), 0);
+        for (text, threads) in [
+            ("8", 8),
+            ("  3x", 3),
+            ("\t\u{b}\r\n3", 3),
+            ("x", 0),
+            ("", 0),
+            ("-", 0),
+            ("+4", 4),
+            ("-1", u32::MAX),
+            ("+-1", 0),
+            ("4294967296", 0),
+            ("4294967297", 1),
+            ("99999999999999999999", u32::MAX),
+            ("-99999999999999999999", 0),
+            ("9223372036854775807", u32::MAX),
+            ("-9223372036854775808", 0),
+        ] {
+            assert_eq!(
+                super::lean_num_threads(Some(text.as_ref())),
+                threads,
+                "{text:?}"
+            );
+        }
         assert!(super::lean_num_threads(None) >= 1);
     }
 }
@@ -988,11 +1152,109 @@ pub extern "C-unwind" fn lean_init_task_manager() {
 #[abi]
 pub extern "C-unwind" fn lean_finalize_task_manager() {
     if let Some(m) = tm() {
-        m.shutdown();
+        if !m.shutdown() {
+            return;
+        }
         // Workers have exited; the manager itself stays allocated (late frees of tasks may
         // still reach `deactivate_task`, which then finds no manager).
         TASK_MANAGER.store(null_mut(), Ordering::Release);
     }
+}
+
+/// spec 044 FR39: the session `s` ended ([`crate::session::Session::end`]). Its queued tasks go to
+/// threads of their own ([`TaskManager::leave_over`]), and for each standard worker that runs one, the
+/// others may use one more until it ends. With none queued or running, it lets go of what it
+/// holds.
+pub(crate) fn end_session(s: &std::sync::Arc<crate::session::Session>) {
+    let Some(m) = tm() else {
+        if s.set_ended().is_some() && s.all_over() {
+            s.release();
+        }
+        return;
+    };
+    let mut lock = Lock::new(&m.mutex);
+    let Some((active, on_pool)) = s.set_ended() else {
+        return;
+    };
+    if active == 0 {
+        lock.unlock();
+        if s.all_over() {
+            s.release();
+        }
+        return;
+    }
+    // SAFETY: T1, T3: the queues and the workers' counts are read and written with the lock held; the queued
+    // tasks are unfinished.
+    unsafe {
+        let mut its = Vec::new();
+        let st = m.st();
+        for q in &mut st.queues {
+            q.retain(|&t| {
+                let its_own = crate::session::of_task(t as usize)
+                    .is_some_and(|of| std::sync::Arc::ptr_eq(&of, s));
+                if its_own {
+                    its.push(t);
+                }
+                !its_own
+            });
+        }
+        // fits: a part of `queues_size`
+        st.queues_size -= its.len() as u32;
+        st.max_prio = st.queues.iter().rposition(|q| !q.is_empty()).unwrap_or(0) as u32;
+        for t in its {
+            if s.stop().stuck() {
+                s.task_ran(); // it never runs
+            } else {
+                m.leave_over(t);
+            }
+        }
+        for _ in 0..on_pool {
+            m.lend_worker(&mut lock);
+        }
+    }
+    lock.unlock();
+    // one that still runs may stop, holding what others wait for
+    crate::stop::watch();
+}
+
+/// spec 044 FR39: the unfinished tasks of the session `s`, which ended and has none queued or running:
+/// each waits for a promise, or for another of them. None will ever run, whatever becomes of the promise
+/// (a `lean` process's would be gone): each gives up its closure, with what that holds, and is freed with
+/// its last reference. `false`, nothing done, when one can run after all (its end comes back
+/// here).
+pub(crate) fn abandon_tasks(s: &std::sync::Arc<crate::session::Session>) -> bool {
+    let mut held: Vec<*mut lean_object> = Vec::new();
+    {
+        let m = tm();
+        let _lock = m.map(|m| Lock::new(&m.mutex));
+        if s.active() {
+            return false;
+        }
+        for t in crate::session::take_tasks(s) {
+            let t = t as *mut lean_task_object;
+            // SAFETY: T3: with the lock held, a task of the table is unfinished (its resolution and its
+            // end take it out), and its imp the manager's.
+            unsafe {
+                let imp = imp_of(t);
+                if (*imp).m_deleted != 0 {
+                    continue; // dead: the list it is in frees it
+                }
+                (*imp).m_deleted = ABANDONED;
+                let c = core::mem::replace(&mut (*imp).m_closure, null_mut());
+                if !c.is_null() {
+                    held.push(c);
+                }
+                if (*imp).m_keep_alive != 0 {
+                    held.push(t as *mut lean_object);
+                }
+            }
+        }
+    }
+    for o in held {
+        // SAFETY: the closure's one reference, or the task's own to itself, which its run would release.
+        unsafe { lean_dec_ref(o) };
+    }
+    true
 }
 
 pub(crate) unsafe fn deactivate_task(t: *mut lean_task_object) {
@@ -1075,41 +1337,44 @@ unsafe fn mk_closure_3_2(f: *mut c_void, a1: lean_obj_arg, a2: lean_obj_arg) -> 
     }
 }
 
-#[inline(always)]
-unsafe fn task_spawn_core_raw(c: lean_obj_arg, prio: u32, keep_alive: bool) -> lean_obj_res {
-    crate::refs::note_spawn();
-    // SAFETY: O2: the owned closure runs now (no manager) or moves into a fresh queued task.
+/// [`lean_task_get`] for slean's own code: the value of the task `t`, waited for, borrowed from it and
+/// told to no one ([`crate::task_reads`]).
+///
+/// # Safety
+/// `t` is a live task object.
+#[inline]
+pub unsafe fn task_value(t: b_lean_obj_arg) -> b_lean_obj_res {
+    // SAFETY: a live task (the caller's contract), borrowed for the call.
+    unsafe { <Borrowed<'_> as crate::frame::FromC>::from_c(t) }
+        .task_get()
+        .obj()
+}
+
+/// The value of the finished task `t` (owned, released), with a reference of its own, for the
+/// closure of a map or bind; told ([`crate::task_reads`]) when that closure is compiled code's.
+///
+/// # Safety
+/// `t` is an owned task that has its value.
+unsafe fn take_value(t: lean_obj_arg, tell: bool) -> lean_obj_res {
+    // SAFETY: T3 (the caller's contract): the value gets its own reference before `t` is released.
     unsafe {
-        match tm() {
-            None => lean_task_pure(lean_apply_1(c, lean_box(0))),
-            Some(m) => {
-                let t = alloc_task(c, prio, keep_alive);
-                m.enqueue(t);
-                t as lean_obj_res
-            }
+        let v = (*lean_to_task(t)).m_value.load(Ordering::Acquire);
+        if tell {
+            crate::task_reads::taken(v);
         }
+        lean_inc(v);
+        lean_dec_ref(t);
+        v
     }
 }
 
-#[inline(always)]
-unsafe fn task_pure_raw(a: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O2: the owned value moves into a fresh finished task.
-    unsafe { alloc_task_value(a) as lean_obj_res }
-}
-
-unsafe extern "C-unwind" fn task_map_fn(
+unsafe extern "C-unwind" fn task_map_fn<const TELL: bool>(
     f: lean_obj_arg,
     t: lean_obj_arg,
     _w: lean_obj_arg,
 ) -> lean_obj_res {
-    // SAFETY: T3: runs once `t` (owned) has its value: the value gets its own reference, `t` is
-    // released, and the owned `f` is applied once.
-    unsafe {
-        let v = (*lean_to_task(t)).m_value.load(Ordering::Acquire);
-        lean_inc(v);
-        lean_dec_ref(t);
-        lean_apply_1(f, v)
-    }
+    // SAFETY: T3: runs once `t` (owned) has its value, to which the owned `f` is applied once.
+    unsafe { lean_apply_1(f, take_value(t, TELL)) }
 }
 
 #[inline(always)]
@@ -1121,59 +1386,36 @@ unsafe fn task_map_core_raw(
     keep_alive: bool,
 ) -> lean_obj_res {
     crate::refs::note_spawn();
+    let tell = crate::task_reads::telling();
     // SAFETY: O2, T3: the owned `f` and `t` move into a fresh task depending on `t`, or, without
     // a manager or for a `sync` map of a finished task, `f` is applied to `t`'s value at once.
     unsafe {
         match tm() {
             Some(m) if !(sync && !(*lean_to_task(t)).m_value.load(Ordering::Acquire).is_null()) => {
-                let c = mk_closure_3_2(task_map_fn as *mut c_void, f, t);
+                let run = if tell {
+                    task_map_fn::<true> as *mut c_void
+                } else {
+                    task_map_fn::<false> as *mut c_void
+                };
+                let c = mk_closure_3_2(run, f, t);
                 let nt = alloc_task(c, if sync { LEAN_SYNC_PRIO } else { prio }, keep_alive);
                 m.add_dep(lean_to_task(t), nt);
                 nt as lean_obj_res
             }
-            _ => lean_task_pure(lean_apply_1(f, lean_task_get_own(t))),
-        }
-    }
-}
-
-#[inline(always)]
-unsafe fn task_get_raw(t: b_lean_obj_arg) -> b_lean_obj_res {
-    // SAFETY: T3: the borrowed task's value is read atomically, after waiting for it when there
-    // is a manager; it lives as long as the task.
-    unsafe {
-        let v = (*lean_to_task(t)).m_value.load(Ordering::Acquire);
-        if !v.is_null() {
-            return v;
-        }
-        match tm() {
-            Some(m)
-                if crate::time_task::PROFILING
-                    .with(|p| p.report_blocked.load(Ordering::Relaxed)) =>
-            {
-                let start = std::time::Instant::now();
-                m.wait_for(lean_to_task(t));
-                crate::time_task::report_task_get_blocked_time(start.elapsed());
+            _ => {
+                task_value(t);
+                lean_task_pure(lean_apply_1(f, take_value(t, tell)))
             }
-            Some(m) => m.wait_for(lean_to_task(t)),
-            None => crate::object::internal_panic(
-                b"Task.get on an unfinished task without a task manager",
-            ),
         }
-        (*lean_to_task(t)).m_value.load(Ordering::Acquire)
     }
 }
 
 unsafe extern "C-unwind" fn task_bind_fn2(t: lean_obj_arg, _w: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: as `task_map_fn`: `t` (owned) has its value, which gets its own reference.
-    unsafe {
-        let v = (*lean_to_task(t)).m_value.load(Ordering::Acquire);
-        lean_inc(v);
-        lean_dec_ref(t);
-        v
-    }
+    // SAFETY: as `task_map_fn`: `t` (owned) has its value.
+    unsafe { take_value(t, false) }
 }
 
-unsafe extern "C-unwind" fn task_bind_fn1(
+unsafe extern "C-unwind" fn task_bind_fn1<const TELL: bool>(
     x: lean_obj_arg,
     f: lean_obj_arg,
     _w: lean_obj_arg,
@@ -1182,10 +1424,7 @@ unsafe extern "C-unwind" fn task_bind_fn1(
     // returned when there, else the running task's imp (live while it runs) gets a closure that
     // waits for it, and null tells `run_task` the task goes on.
     unsafe {
-        let v = (*lean_to_task(x)).m_value.load(Ordering::Acquire);
-        lean_inc(v);
-        lean_dec_ref(x);
-        let new_task = lean_apply_1(f, v);
+        let new_task = lean_apply_1(f, take_value(x, TELL));
         let v = (*lean_to_task(new_task)).m_value.load(Ordering::Acquire);
         if !v.is_null() {
             lean_inc(v);
@@ -1214,16 +1453,25 @@ unsafe fn task_bind_core_raw(
     keep_alive: bool,
 ) -> lean_obj_res {
     crate::refs::note_spawn();
+    let tell = crate::task_reads::telling();
     // SAFETY: as `lean_task_map_core`, with `bind`'s closure.
     unsafe {
         match tm() {
             Some(m) if !(sync && !(*lean_to_task(x)).m_value.load(Ordering::Acquire).is_null()) => {
-                let c = mk_closure_3_2(task_bind_fn1 as *mut c_void, x, f);
+                let run = if tell {
+                    task_bind_fn1::<true> as *mut c_void
+                } else {
+                    task_bind_fn1::<false> as *mut c_void
+                };
+                let c = mk_closure_3_2(run, x, f);
                 let nt = alloc_task(c, if sync { LEAN_SYNC_PRIO } else { prio }, keep_alive);
                 m.add_dep(lean_to_task(x), nt);
                 nt as lean_obj_res
             }
-            _ => lean_apply_1(f, lean_task_get_own(x)),
+            _ => {
+                task_value(x);
+                lean_apply_1(f, take_value(x, tell))
+            }
         }
     }
 }
@@ -1245,44 +1493,9 @@ pub extern "C-unwind" fn lean_io_check_canceled_core() -> bool {
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_cancel_core(t: b_lean_obj_arg) {
-    // SAFETY: T3: the borrowed task's value is read atomically; `cancel` takes the lock.
-    unsafe {
-        if !(*lean_to_task(t)).m_value.load(Ordering::Acquire).is_null() {
-            return;
-        }
-        if let Some(m) = tm() {
-            m.cancel(lean_to_task(t));
-        }
-    }
-}
-
-#[inline(always)]
-unsafe fn io_get_task_state_core_raw(t: b_lean_obj_arg) -> u8 {
-    // SAFETY: as `lean_io_cancel_core`.
-    unsafe {
-        let o = lean_to_task(t);
-        // the value, not `m_imp`: the resolution clears `m_imp` before it stores the value
-        if !(*o).m_value.load(Ordering::Acquire).is_null() {
-            return LEAN_TASK_STATE_FINISHED;
-        }
-        match tm() {
-            Some(m) => m.get_task_state(o),
-            None => LEAN_TASK_STATE_FINISHED,
-        }
-    }
-}
-
-#[inline(always)]
-unsafe fn io_wait_any_core_raw(task_list: b_lean_obj_arg) -> b_lean_obj_res {
-    // SAFETY: the borrowed task list passes on borrowed.
-    unsafe {
-        match tm() {
-            Some(m) => m.wait_any(task_list),
-            None => TaskManager::wait_any_check(task_list),
-        }
-    }
+#[abi(frame)]
+pub fn lean_io_cancel_core(t: Borrowed<'_>) {
+    t.io_cancel_core()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1320,28 +1533,6 @@ unsafe fn io_promise_new_raw() -> lean_obj_res {
     }
 }
 
-#[inline(always)]
-unsafe fn io_promise_resolve_raw(value: lean_obj_arg, promise: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O1, T3: the borrowed promise's task resolves with `some value` (owned), once.
-    unsafe {
-        let m = tm().unwrap_or_else(|| {
-            crate::object::internal_panic(b"promise resolved without a task manager")
-        });
-        m.resolve((*lean_to_promise(promise)).m_result, mk_option_some(value));
-    }
-    lean_box(0)
-}
-
-#[inline(always)]
-unsafe fn io_promise_result_opt_raw(promise: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O1: the borrowed promise's task gets a new reference for the caller.
-    unsafe {
-        let t = (*lean_to_promise(promise)).m_result as lean_obj_res;
-        lean_inc_ref(t);
-        t
-    }
-}
-
 pub(crate) unsafe fn deactivate_promise(p: *mut lean_promise_object) {
     // SAFETY: O4, T4: the dead promise resolves its task with `none` (a no-op when resolved
     // already), releases its reference to it and is freed once.
@@ -1351,28 +1542,6 @@ pub(crate) unsafe fn deactivate_promise(p: *mut lean_promise_object) {
         }
         lean_dec_ref((*p).m_result as lean_obj_res);
         lean_free_small_object(p as *mut lean_object);
-    }
-}
-
-#[inline(always)]
-unsafe fn option_get_or_block_raw(o: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O1, O2: the owned `Option`'s payload gets its own reference before `o` is released;
-    // `none` panics (a C string literal) and blocks forever.
-    unsafe {
-        if !lean_is_scalar(o) {
-            let v = lean_ctor_get(o, 0);
-            lean_inc(v);
-            lean_dec(o);
-            return v;
-        }
-        crate::object::lean_panic(
-            c"PANIC: Promise.result!: promise has been dropped without ever being resolved"
-                .as_ptr(),
-            true,
-        );
-        loop {
-            std::thread::sleep(std::time::Duration::from_secs(u64::MAX));
-        }
     }
 }
 
@@ -1387,18 +1556,6 @@ unsafe extern "C-unwind" fn io_as_task_fn(act: lean_obj_arg, _w: lean_obj_arg) -
 unsafe extern "C-unwind" fn io_bind_task_fn(f: lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
     // SAFETY: O2: the owned `f` is applied once to the owned `a` and the world token.
     unsafe { lean_apply_2(f, a, lean_io_mk_world()) }
-}
-
-/// `asTask {α : Type} (act : BaseIO α) (prio : Nat) : BaseIO (Task α)`
-#[inline(always)]
-unsafe fn io_as_task_raw(act: lean_obj_arg, prio: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O2: a fresh closure of arity 2 holding the owned action, passed on owned; `prio` is
-    // a small `Nat`.
-    unsafe {
-        let c = lean_alloc_closure(io_as_task_fn as *mut c_void, 2, 1);
-        lean_closure_set(c, 0, act);
-        lean_task_spawn_core(c, lean_task_prio_of_nat(prio), true)
-    }
 }
 
 /// `mapTask (f : α → BaseIO β) (t : Task α) (prio : Nat) (sync : Bool) : BaseIO (Task β)`
@@ -1438,19 +1595,6 @@ pub extern "C-unwind" fn lean_io_check_canceled() -> u8 {
     lean_io_check_canceled_core() as u8
 }
 
-#[inline(always)]
-unsafe fn io_cancel_raw(t: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: the borrowed task passes on borrowed.
-    unsafe { lean_io_cancel_core(t) };
-    lean_box(0)
-}
-
-#[inline(always)]
-unsafe fn io_get_task_state_raw(t: b_lean_obj_arg) -> u8 {
-    // SAFETY: the borrowed task passes on borrowed.
-    unsafe { lean_io_get_task_state_core(t) }
-}
-
 /// spec 010 FR47: runs `f`, which waits outside the task manager (for a child process, a pipe, a
 /// lock), on this thread. When this thread runs one of the manager's pool tasks, another standard
 /// worker runs the queued tasks meanwhile, as while a pool task waits for another task
@@ -1460,13 +1604,30 @@ unsafe fn io_get_task_state_raw(t: b_lean_obj_arg) -> u8 {
 /// slots, reached 24,000 threads and 19 GB in 3 s on a package of 24,000 jobs). Elsewhere (no task
 /// manager, the main thread, a dedicated task), `f` just runs.
 pub fn blocking<R>(f: impl FnOnce() -> R) -> R {
+    blocking_told(|_| f())
+}
+
+/// spec 010 FR47: [`blocking`], `f` told whether it holds one of the workers the queued tasks need
+/// (as many were lent as may be): it must then not wait for anything that needs a queued task to
+/// run.
+pub fn blocking_told<R>(f: impl FnOnce(bool) -> R) -> R {
+    lending(false, f)
+}
+
+/// [`blocking`], another worker lent however many are: for a wait that few tasks ever have, and which
+/// may need a queued task to run.
+pub(crate) fn blocking_always<R>(f: impl FnOnce() -> R) -> R {
+    lending(true, |_| f())
+}
+
+fn lending<R>(always: bool, f: impl FnOnce(bool) -> R) -> R {
     let Some(tm) = tm() else {
-        return f();
+        return f(false);
     };
     let cur = CURRENT_TASK.with(|c| c.get());
     // SAFETY: T5: the task running on this thread keeps its imp while it runs.
     if cur.is_null() || unsafe { (*imp_of(cur)).m_prio } > LEAN_MAX_PRIO {
-        return f();
+        return f(false);
     }
     /// Takes the lent worker back when `f` returns or unwinds.
     struct Lent(&'static TaskManager);
@@ -1485,7 +1646,7 @@ pub fn blocking<R>(f: impl FnOnce() -> R) -> R {
         // SAFETY: T1: with the lock held.
         unsafe {
             let st = tm.st();
-            let lend = st.lent < st.std_workers_limit;
+            let lend = always || st.lent < st.std_workers_limit;
             if lend {
                 st.lent += 1;
                 tm.lend_worker(&mut lock);
@@ -1494,24 +1655,7 @@ pub fn blocking<R>(f: impl FnOnce() -> R) -> R {
         }
     };
     let _lent = lent.then(|| Lent(tm));
-    f()
-}
-
-#[inline(always)]
-unsafe fn io_wait_raw(t: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: the owned task passes on owned.
-    unsafe { lean_task_get_own(t) }
-}
-
-#[inline(always)]
-unsafe fn io_wait_any_raw(task_list: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: the borrowed list's finished task's value gets a reference for the caller.
-    unsafe {
-        let t = lean_io_wait_any_core(task_list);
-        let v = lean_task_get(t);
-        lean_inc(v);
-        v
-    }
+    f(!lent)
 }
 
 /// spec 010 FR24: functions that release what the calling thread keeps for itself (per-thread
@@ -1519,14 +1663,14 @@ unsafe fn io_wait_any_raw(task_list: b_lean_obj_arg) -> lean_obj_res {
 /// as it goes idle, before it collects its heap, and by `collect_all`. A long-lived process (the
 /// language server's file worker) otherwise kept, in every idle worker, the environment of the
 /// document version that worker last elaborated, after an edit replaced it.
-static IDLE_HOOKS: [std::sync::OnceLock<fn()>; MAX_IDLE_HOOKS] =
-    [const { std::sync::OnceLock::new() }; MAX_IDLE_HOOKS];
+static IDLE_HOOKS: [slean_base::sync::OnceLock<fn()>; MAX_IDLE_HOOKS] =
+    [const { slean_base::sync::OnceLock::new() }; MAX_IDLE_HOOKS];
 
 /// The idle hooks a process can register ([`on_worker_idle`]; a dozen today).
 const MAX_IDLE_HOOKS: usize = 64;
 
 /// Serializes [`on_worker_idle`]'s registrations, which fill [`IDLE_HOOKS`] in order.
-static IDLE_HOOKS_ADDED: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static IDLE_HOOKS_ADDED: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
 
 /// Registers `f` to run on each task manager worker as it goes idle (see [`IDLE_HOOKS`]); a
 /// function registered twice runs once.
@@ -1560,17 +1704,28 @@ impl Owned {
     /// [`lean_task_spawn_core`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn task_spawn_core(self, prio: u32, keep_alive: bool) -> Owned {
-        // SAFETY: the objects as `lean_task_spawn_core`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(task_spawn_core_raw(self.into_raw(), prio, keep_alive)) }
+        crate::refs::note_spawn();
+        let Some(m) = tm() else {
+            // no manager: the closure runs now
+            return self.apply_unit().task_pure();
+        };
+        let c = self.into_raw();
+        // SAFETY: the objects as `lean_task_spawn_core`'s Lean signature declares them (the
+        // frame's contract); O2: the owned closure moves into a fresh queued task.
+        unsafe {
+            let t = alloc_task(c, prio, keep_alive);
+            m.enqueue(t);
+            Owned::from_raw(t as lean_obj_res)
+        }
     }
 
     /// [`lean_task_pure`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn task_pure(self) -> Owned {
-        // SAFETY: the objects as `lean_task_pure`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(task_pure_raw(self.into_raw())) }
+        let a = self.into_raw();
+        // SAFETY: the objects as `lean_task_pure`'s Lean signature declares them (the frame's
+        // contract); O2: the owned value moves into a fresh finished task.
+        unsafe { Owned::from_raw(alloc_task_value(a) as lean_obj_res) }
     }
 
     /// [`lean_task_map_core`] (spec 003 FR19).
@@ -1608,25 +1763,61 @@ impl Owned {
     /// [`lean_io_promise_resolve`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn io_promise_resolve(self, promise: Borrowed<'_>) -> Owned {
-        // SAFETY: the objects as `lean_io_promise_resolve`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(io_promise_resolve_raw(self.into_raw(), promise.obj())) }
+        let m = tm().unwrap_or_else(|| {
+            crate::object::internal_panic(b"promise resolved without a task manager")
+        });
+        let (value, promise) = (self.into_raw(), promise.obj());
+        // SAFETY: the objects as `lean_io_promise_resolve`'s Lean signature declares them (the
+        // frame's contract); O1, T3: the borrowed promise's task resolves with `some value`
+        // (owned), once.
+        unsafe { m.resolve((*lean_to_promise(promise)).m_result, mk_option_some(value)) };
+        Owned::boxed(0)
     }
 
     /// [`lean_option_get_or_block`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn option_get_or_block(self) -> Owned {
-        // SAFETY: the objects as `lean_option_get_or_block`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(option_get_or_block_raw(self.into_raw())) }
+        let o = self.into_raw();
+        // SAFETY: the objects as `lean_option_get_or_block`'s Lean signature declares them (the
+        // frame's contract); O1, O2: the owned `Option`'s payload gets its own reference before `o`
+        // is released; `none` panics (a C string literal) and blocks forever.
+        unsafe {
+            Owned::from_raw('raw: {
+                if !lean_is_scalar(o) {
+                    let v = lean_ctor_get(o, 0);
+                    lean_inc(v);
+                    lean_dec(o);
+                    break 'raw v;
+                }
+                crate::object::lean_panic(
+                    c"PANIC: Promise.result!: promise has been dropped without ever being resolved"
+                        .as_ptr(),
+                    true,
+                );
+                loop {
+                    std::thread::sleep(std::time::Duration::from_secs(u64::MAX));
+                }
+            })
+        }
     }
 
     /// [`lean_io_as_task`] (spec 003 FR19).
+    ///
+    /// `asTask {α : Type} (act : BaseIO α) (prio : Nat) : BaseIO (Task α)`
     #[inline(always)]
     pub(crate) fn io_as_task(self, prio: Owned) -> Owned {
-        // SAFETY: the objects as `lean_io_as_task`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(io_as_task_raw(self.into_raw(), prio.into_raw())) }
+        let act = self.into_raw();
+        let prio = prio.into_raw();
+        // SAFETY: the objects as `lean_io_as_task`'s Lean signature declares them (the frame's
+        // contract); O2: a fresh closure of arity 2 holding the owned action, passed on owned;
+        // `prio` is a small `Nat`.
+        unsafe {
+            Owned::from_raw({
+                let c = lean_alloc_closure(io_as_task_fn as *mut c_void, 2, 1);
+                lean_closure_set(c, 0, act);
+                lean_task_spawn_core(c, lean_task_prio_of_nat(prio), true)
+            })
+        }
     }
 
     /// [`lean_io_map_task`] (spec 003 FR19).
@@ -1662,9 +1853,10 @@ impl Owned {
     /// [`lean_io_wait`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn io_wait(self) -> Owned {
-        // SAFETY: the objects as `lean_io_wait`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(io_wait_raw(self.into_raw())) }
+        // the task's value with its own reference; the task released after
+        let v = self.borrow().task_get();
+        crate::task_reads::taken(v.obj());
+        v.to_owned()
     }
 }
 
@@ -1672,57 +1864,124 @@ impl<'a> Borrowed<'a> {
     /// [`lean_task_get`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn task_get(self) -> Borrowed<'a> {
-        // SAFETY: the objects as `lean_task_get`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { <Borrowed<'a> as crate::frame::FromC>::from_c(task_get_raw(self.obj())) }
+        let t = self.obj();
+        // SAFETY: the objects as `lean_task_get`'s Lean signature declares them (the frame's
+        // contract); T3: the borrowed task's value is read atomically, after waiting for it when
+        // there is a manager; it lives as long as the task.
+        unsafe {
+            <Borrowed<'a> as crate::frame::FromC>::from_c('raw: {
+                let v = (*lean_to_task(t)).m_value.load(Ordering::Acquire);
+                if !v.is_null() {
+                    break 'raw v;
+                }
+                match tm() {
+                    Some(m)
+                        if crate::time_task::PROFILING
+                            .with(|p| p.report_blocked.load(Ordering::Relaxed)) =>
+                    {
+                        let start = std::time::Instant::now();
+                        m.wait_for(lean_to_task(t));
+                        crate::time_task::report_task_get_blocked_time(start.elapsed());
+                    }
+                    Some(m) => m.wait_for(lean_to_task(t)),
+                    None => crate::object::internal_panic(
+                        b"Task.get on an unfinished task without a task manager",
+                    ),
+                }
+                (*lean_to_task(t)).m_value.load(Ordering::Acquire)
+            })
+        }
     }
 
     /// [`lean_io_get_task_state_core`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn io_get_task_state_core(self) -> u8 {
-        // SAFETY: the objects as `lean_io_get_task_state_core`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { io_get_task_state_core_raw(self.obj()) }
+        let t = self.obj();
+        // SAFETY: the objects as `lean_io_get_task_state_core`'s Lean signature declares them (the
+        // frame's contract); T3: the borrowed task's value is read atomically; `get_task_state`
+        // takes the lock.
+        unsafe {
+            'raw: {
+                let o = lean_to_task(t);
+                // the value, not `m_imp`: the resolution clears `m_imp` before it stores the value
+                if !(*o).m_value.load(Ordering::Acquire).is_null() {
+                    break 'raw LEAN_TASK_STATE_FINISHED;
+                }
+                match tm() {
+                    Some(m) => m.get_task_state(o),
+                    None => LEAN_TASK_STATE_FINISHED,
+                }
+            }
+        }
     }
 
     /// [`lean_io_wait_any_core`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn io_wait_any_core(self) -> Borrowed<'a> {
-        // SAFETY: the objects as `lean_io_wait_any_core`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { <Borrowed<'a> as crate::frame::FromC>::from_c(io_wait_any_core_raw(self.obj())) }
+        let task_list = self.obj();
+        // SAFETY: the objects as `lean_io_wait_any_core`'s Lean signature declares them (the
+        // frame's contract); the borrowed task list passes on borrowed.
+        unsafe {
+            <Borrowed<'a> as crate::frame::FromC>::from_c({
+                match tm() {
+                    Some(m) => m.wait_any(task_list),
+                    None => TaskManager::wait_any_check(task_list),
+                }
+            })
+        }
     }
 
     /// [`lean_io_promise_result_opt`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn io_promise_result_opt(self) -> Owned {
-        // SAFETY: the objects as `lean_io_promise_result_opt`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(io_promise_result_opt_raw(self.obj())) }
+        let promise = self.obj();
+        // SAFETY: the objects as `lean_io_promise_result_opt`'s Lean signature declares them (the
+        // frame's contract); O1: the borrowed promise's task gets a new reference for the caller.
+        unsafe {
+            Owned::from_raw({
+                let t = (*lean_to_promise(promise)).m_result as lean_obj_res;
+                lean_inc_ref(t);
+                t
+            })
+        }
     }
 
     /// [`lean_io_cancel`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn io_cancel(self) -> Owned {
-        // SAFETY: the objects as `lean_io_cancel`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(io_cancel_raw(self.obj())) }
+        self.io_cancel_core();
+        Owned::boxed(0)
+    }
+
+    /// [`lean_io_cancel_core`] (spec 003 FR19): a task not yet finished is canceled.
+    #[inline(always)]
+    pub(crate) fn io_cancel_core(self) {
+        // SAFETY: T3: a borrowed task (the frame's contract), whose value is read atomically;
+        // `cancel` takes the lock.
+        unsafe {
+            let t = lean_to_task(self.obj());
+            if !(*t).m_value.load(Ordering::Acquire).is_null() {
+                return;
+            }
+            if let Some(m) = tm() {
+                m.cancel(t);
+            }
+        }
     }
 
     /// [`lean_io_get_task_state`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn io_get_task_state(self) -> u8 {
-        // SAFETY: the objects as `lean_io_get_task_state`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { io_get_task_state_raw(self.obj()) }
+        self.io_get_task_state_core()
     }
 
     /// [`lean_io_wait_any`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn io_wait_any(self) -> Owned {
-        // SAFETY: the objects as `lean_io_wait_any`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(io_wait_any_raw(self.obj())) }
+        // the finished task's value, with a reference for the caller
+        let v = self.io_wait_any_core().task_get();
+        crate::task_reads::taken(v.obj());
+        v.to_owned()
     }
 }
 
@@ -1743,7 +2002,9 @@ pub fn lean_task_map_core(f: Owned, t: Owned, prio: u32, sync: bool, keep_alive:
 
 #[abi(frame)]
 pub fn lean_task_get(t: Borrowed<'_>) -> Borrowed<'_> {
-    t.task_get()
+    let v = t.task_get();
+    crate::task_reads::taken(v.obj());
+    v
 }
 
 #[abi(frame)]

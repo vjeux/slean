@@ -3,52 +3,50 @@
 //! the `@[extern]` C functions its modules name that slean cannot call.
 //!
 //! A library's own C code (`extern_lib`, `moreLinkObjs`) is the build planner's to see; this module
-//! answers for the declarations: an extern whose C function slean's executable defines (or one of
-//! the math functions Lean's `Float` externs name) runs as compiled code calls it; any other C
-//! function, an `inline` C pattern, or an extern whose C name is its own mangled name needs the
-//! library's C, so a C compiler.
+//! answers for the declarations: an extern whose C function stock Lean's process and slean's both have
+//! ([`c_types::runs`]) runs as compiled code calls it; any other C function, an `inline` C pattern, or an
+//! extern whose C name is its own mangled name needs the library's C, so a C compiler. That compiler also
+//! refuses an extern whose types are not its C function's, and a definition exported as a function of
+//! `lean.h`: [`misdeclared`].
 
 use std::path::{Path, PathBuf};
 
-use slean_olean::{Image, ModuleData};
+use crate::c_types;
+use crate::fileenv::FileEnv;
+use crate::name::Name;
+use crate::types::{Callable as _, Decl, ExternEntry};
 
-use crate::abi;
-use crate::decode::Decoder;
-use crate::fileenv::{entries, open_ir};
-use crate::load::FileObj;
-use crate::types::{Decl, ExternEntry};
-
-/// The `@[extern]` declarations of the modules whose IR is in `files` (a module-system module's
-/// `.ir`, another module's `.olean`) that slean cannot run without C code: for each, the C function
-/// it names when slean may not call it (spec 003 FR14's policy, [`abi::lookup_native`]: one the
-/// process does not define, or a C library function), else the declaration and why (an `inline`
-/// C pattern; C code by the declaration's mangled name; no C entry). Sorted, once each. Empty: the
-/// modules run on slean's interpreter and JIT/AOT without a C compiler. `[init]` and `meta`
-/// declarations, which IR stores as opaque externs, are no C code.
-pub fn custom_externs(files: &[PathBuf]) -> Result<Vec<String>, String> {
-    let mut dec = Decoder::new();
+/// The `@[extern]` declarations of the built ones of `modules` (each with its library directory) that
+/// slean cannot run without C code: for each, the C function it names when slean does not run that one
+/// itself ([`c_types::runs`]), else the declaration and why (an `inline` C pattern; C code by the
+/// declaration's mangled name; no C entry). Sorted, once each. Empty: the modules run on slean's
+/// interpreter and JIT/AOT without a C compiler. `[init]` and `meta` declarations, which IR stores as
+/// opaque externs, are no C code.
+pub fn custom_externs(modules: &[(PathBuf, Name)]) -> Result<Vec<String>, String> {
     let mut out = Vec::new();
-    for f in files {
-        let img = if f.extension().is_some_and(|e| e == "ir") {
-            open_ir(f)?
-        } else {
-            Image::open_chain(&[f]).map_err(|e| format!("{}: {e}", f.display()))?
-        };
-        let md = ModuleData::read(&img, img.root()).map_err(|e| format!("{}: {e}", f.display()))?;
-        for p in entries(&img, &md, "Lean.IR.declMapExt")? {
-            let d = dec
-                .decl(FileObj { img: &img, ptr: p }, None)
-                .map_err(|e| format!("{}: {e}", f.display()))?;
-            if let Decl::Extern { name, ext, .. } = &d
-                && let Some(why) = needs_c(&name.to_string(), extern_c(ext))
-            {
-                out.push(why);
-            }
+    for (dir, m) in modules {
+        for d in FileEnv::externs_and_exports_of(dir, m)?.0 {
+            out.extend(needs_c(
+                &d.name().to_string(),
+                extern_c(d.ext().unwrap_or(&[])),
+            ));
         }
     }
     out.sort();
     out.dedup();
     Ok(out)
+}
+
+/// spec 003 FR26, spec 015 FR80: what a C compiler would say of the externs of the module `m`, built in the
+/// library directory `dir`, and of the definitions it exports, where it refuses them ([`c_types::refused`]).
+pub fn misdeclared(dir: &Path, m: &Name) -> Result<Vec<String>, String> {
+    let (externs, exports) = FileEnv::externs_and_exports_of(dir, m)?;
+    let refused_extern = |d: &Decl| c_types::refused(d.c_symbol()?, d);
+    let refused_export = |(sym, d): &(String, Decl)| c_types::refused(sym, d);
+    let externs = externs.iter().filter_map(refused_extern);
+    Ok(externs
+        .chain(exports.iter().filter_map(refused_export))
+        .collect())
 }
 
 /// How an extern is implemented for the C backend.
@@ -78,7 +76,7 @@ fn extern_c(ext: &[ExternEntry]) -> CExtern<'_> {
 /// What `decl`'s extern needs from C code that slean lacks, if anything.
 fn needs_c(decl: &str, c: CExtern) -> Option<String> {
     match c {
-        CExtern::Function(sym) => abi::lookup_native(sym).is_null().then(|| sym.to_string()),
+        CExtern::Function(sym) => (!c_types::runs(sym)).then(|| sym.to_string()),
         CExtern::Inline => Some(format!("{decl} (inline C)")),
         CExtern::Mangled => Some(format!("{decl} (C code by its mangled name)")),
         CExtern::NoEntry => Some(format!("{decl} (no C entry)")),
@@ -86,36 +84,28 @@ fn needs_c(decl: &str, c: CExtern) -> Option<String> {
     }
 }
 
-/// [`custom_externs`] for modules not built yet, from their source files: the `@[extern ...]`
-/// (and `attribute [extern ...]`) attributes the text of `files` writes, outside comments and
-/// string literals, each prefixed with its file. An attribute written by a macro of another
-/// library is not seen: the built modules' IR, once there, is the answer.
-pub fn custom_externs_in_sources(files: &[PathBuf]) -> Result<Vec<String>, String> {
-    let mut out = Vec::new();
-    for f in files {
-        let src = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
-        for (decl, c) in source_externs(&src) {
-            let c = match &c {
+/// [`custom_externs`] for a module not built yet, from its source `src`: the `@[extern ...]` (and
+/// `attribute [extern ...]`) attributes the text writes, outside comments and string literals. An
+/// attribute written by a macro of another library is not seen: the built module's IR, once there, is the
+/// answer.
+pub fn custom_externs_in_source(src: &str) -> Vec<String> {
+    if !src.contains("extern") {
+        return Vec::new();
+    }
+    let mut out: Vec<String> = (source_externs(src).iter())
+        .filter_map(|(decl, c)| {
+            let c = match c {
                 SrcExtern::Function(s) => CExtern::Function(s),
                 SrcExtern::Inline => CExtern::Inline,
                 SrcExtern::Mangled => CExtern::Mangled,
                 SrcExtern::NoEntry => CExtern::NoEntry,
             };
-            if let Some(why) = needs_c(&decl, c) {
-                out.push(format!("{}: {why}", display_name(f)));
-            }
-        }
-    }
+            needs_c(decl, c)
+        })
+        .collect();
     out.sort();
     out.dedup();
-    Ok(out)
-}
-
-fn display_name(f: &Path) -> String {
-    f.file_name().map_or_else(
-        || f.display().to_string(),
-        |n| n.to_string_lossy().into_owned(),
-    )
+    out
 }
 
 /// An extern attribute read from source.
@@ -392,39 +382,28 @@ def x' := 'a'
         );
     }
 
-    /// spec 015 FR21 (with spec 003 FR14's policy): a source's externs need C code unless slean may
-    /// call their C function: one slean defines (registered here, as compiled code's are) may be
-    /// called; a C library function, an undefined one, `inline` C and C by mangled name may not.
+    /// spec 015 FR21 (with spec 003 FR14's policy): a source's externs need C code unless slean may call
+    /// their C function: one that stock Lean's process has too (`lean.h`'s here). One that slean's program alone
+    /// has (registered, as compiled code's are), a C library function, `inline` C and C by mangled
+    /// name do.
     #[test]
     fn source_externs_need_c_unless_slean_may_call_them() {
-        abi::register_symbol("slean_fr21_defined", 0x1000);
-        let dir = std::env::temp_dir().join(format!("slean-ir-fr21-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let pure = dir.join("Pure.lean");
-        std::fs::write(
-            &pure,
-            "@[extern \"slean_fr21_defined\"] opaque P.g : Nat → Nat\ndef P.f (x : Nat) := x + 1\n",
-        )
-        .unwrap();
-        let ffi = dir.join("Ffi.lean");
-        std::fs::write(
-            &ffi,
-            "@[extern \"getpid\"] opaque F.pid : UInt32 → UInt32\n\
-             @[extern \"slean_fr21_undefined\"] opaque F.u : Nat → Nat\n\
+        crate::abi::register_symbol("slean_fr21_defined", 0x1000);
+        let pure =
+            "@[extern \"lean_nat_add\"] opaque P.g : Nat → Nat → Nat\ndef P.f (x : Nat) := x + 1\n";
+        let ffi = "@[extern \"getpid\"] opaque F.pid : UInt32 → UInt32\n\
+             @[extern \"slean_fr21_defined\"] opaque F.u : Nat → Nat\n\
              @[extern c inline \"#1\"] opaque F.i : Nat → Nat\n\
-             @[extern] opaque F.a : Nat → Nat\n",
-        )
-        .unwrap();
-        assert_eq!(custom_externs_in_sources(&[pure.clone()]), Ok(vec![]));
+             @[extern] opaque F.a : Nat → Nat\n";
+        assert!(custom_externs_in_source(pure).is_empty());
         assert_eq!(
-            custom_externs_in_sources(&[pure, ffi]),
-            Ok(vec![
-                "Ffi.lean: F.a (C code by its mangled name)".to_string(),
-                "Ffi.lean: F.i (inline C)".to_string(),
-                "Ffi.lean: getpid".to_string(),
-                "Ffi.lean: slean_fr21_undefined".to_string(),
-            ])
+            custom_externs_in_source(ffi),
+            [
+                "F.a (C code by its mangled name)",
+                "F.i (inline C)",
+                "getpid",
+                "slean_fr21_defined",
+            ]
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

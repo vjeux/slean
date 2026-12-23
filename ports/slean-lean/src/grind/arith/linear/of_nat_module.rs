@@ -34,13 +34,11 @@ name! {
 }
 
 /// `getNatStructId`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getNatStructId", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_nat_struct_id(m: &mut OfNatModuleM<'_>) -> Res<Nat> {
     Ok(m.ctx().nat_struct_id().clone())
 }
 
 /// `getNatStruct`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getNatStruct", boxed)]
 pub fn get_nat_struct(m: &mut OfNatModuleM<'_>) -> Res<NatStruct> {
     let s = get_prime(m.inner_mut())?;
     let i = m.ctx().nat_struct_id().to_small().unwrap_or(usize::MAX);
@@ -74,16 +72,7 @@ pub fn modify_nat_struct_with(m: &mut OfNatModuleM<'_>, f: impl FnOnce(NatStruct
     });
 }
 
-/// `modifyNatStruct f` with a Lean closure.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.modifyNatStruct", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-pub fn modify_nat_struct(m: &mut OfNatModuleM<'_>, f: lean_obj::Obj) -> Res<()> {
-    let f = lean_obj::closure::Closure::from_obj(f);
-    modify_nat_struct_with(m, |s| NatStruct::from_obj(f.apply1(s.into_obj())));
-    Ok(())
-}
-
 /// `getTermNatStructId? e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getTermNatStructId?", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_term_nat_struct_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
     let s = get_prime(g)?;
     let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_nat_struct_id());
@@ -93,7 +82,6 @@ pub fn get_term_nat_struct_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>
 }
 
 /// `inSameNatStruct? a b`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.inSameNatStruct?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn in_same_nat_struct_q(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<LOption<Nat>> {
     let Some(i1) = get_term_nat_struct_id_q(g, a)?.get().cloned() else {
         return Ok(LOption::none());
@@ -108,7 +96,6 @@ pub fn in_same_nat_struct_q(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<LOptio
 }
 
 /// `setTermNatStructId e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.setTermNatStructId", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn set_term_nat_struct_id(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<()> {
     let id = get_nat_struct_id(m)?;
     if let Some(id2) = get_term_nat_struct_id_q(m.inner_mut(), &e)?.get().cloned() {
@@ -168,16 +155,6 @@ fn mk_of_nat_module_var(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<(Expr, Expr)> 
     Ok((to_qe, h))
 }
 
-/// `mkOfNatModuleVar`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule.0.Lean.Meta.Grind.Arith.Linear.mkOfNatModuleVar",
-    boxed
-)]
-pub fn entry_mk_of_nat_module_var(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
-    let (a, b) = mk_of_nat_module_var(m, e)?;
-    Ok(Prod::new(a, b))
-}
-
 fn same_arg(f: &Expr, inst: &Expr) -> bool {
     match f.view() {
         ExprView::App { arg, .. } => arg.ptr_eq(inst),
@@ -186,28 +163,16 @@ fn same_arg(f: &Expr, inst: &Expr) -> bool {
 }
 
 /// `isAddInst natStruct inst` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule.0.Lean.Meta.Grind.Arith.Linear.isAddInst",
-    boxed
-)]
 pub fn is_add_inst(ns: &NatStruct, inst: &Expr) -> bool {
     same_arg(ns.add_fn(), inst)
 }
 
 /// `isZeroInst natStruct inst` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule.0.Lean.Meta.Grind.Arith.Linear.isZeroInst",
-    boxed
-)]
 pub fn is_zero_inst(ns: &NatStruct, inst: &Expr) -> bool {
     same_arg(ns.zero(), inst)
 }
 
 /// `isSMulInst natStruct inst` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule.0.Lean.Meta.Grind.Arith.Linear.isSMulInst",
-    boxed
-)]
 pub fn is_smul_inst(ns: &NatStruct, inst: &Expr) -> bool {
     same_arg(ns.smul_fn(), inst)
 }
@@ -290,18 +255,7 @@ fn of_nat_module_prime(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<(Expr, Expr)> {
     mk_of_nat_module_var(m, e)
 }
 
-/// `ofNatModule' e`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule.0.Lean.Meta.Grind.Arith.Linear.ofNatModule'",
-    boxed
-)]
-pub fn entry_of_nat_module_prime(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
-    let (a, b) = of_nat_module_prime(m, e)?;
-    Ok(Prod::new(a, b))
-}
-
 /// `ofNatModule e`: `e`'s preprocessed image in the envelope and the proof `toQ e = e'`, cached.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.ofNatModule", boxed)]
 pub fn of_nat_module(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
     if let Some(r) = term_map(&get_nat_struct(m)?).find(&ExprPtr::mk(e.clone())) {
         return Ok(r.clone());
@@ -321,34 +275,6 @@ pub fn of_nat_module(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<Prod<Expr, Expr>>
     set_term_nat_struct_id(m, e.clone())?;
     insert_term(m, e, Prod::new(e2.clone(), h.clone()));
     Ok(Prod::new(e2, h))
-}
-
-/// `OfNatModuleM.run natStructId x`: `x` with the `Nat`-module structure id.
-pub fn of_nat_module_m_run<R>(
-    g: &mut GoalM<'_>,
-    nat_struct_id: Nat,
-    x: impl FnOnce(&mut OfNatModuleM<'_>) -> Res<R>,
-) -> Res<R> {
-    use lean_types::lean::meta::tactic::grind::arith::linear::of_nat_module::{
-        Context, ContextApi,
-    };
-    let ctx = Context::mk(nat_struct_id);
-    let mut m = OfNatModuleM::new(&ctx, lean_obj::monad::MonadHandle::reborrow(g));
-    x(&mut m)
-}
-
-/// `OfNatModuleM.run`'s C entry signature (`x` a Lean `OfNatModuleM α`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.OfNatModuleM.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn entry_of_nat_module_m_run(
-    g: &mut GoalM<'_>,
-    nat_struct_id: Nat,
-    x: lean_obj::Obj,
-) -> Res<lean_obj::Obj> {
-    of_nat_module_m_run(g, nat_struct_id, |m| {
-        lean_obj::closure::Closure::cast_ref(&x)
-            .call(m, vec![])
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -458,10 +384,4 @@ pub fn norm_nat_module_diseq(m: &mut OfNatModuleM<'_>, a: Expr, b: Expr) -> Res<
     let g = m.inner_mut();
     let dp = crate::grind::diseq::mk_diseq_proof(g, a, b)?;
     crate::grind::types_misc::close_goal(g, Expr::app(dp, heq))
-}
-
-/// `normNatModuleDiseq`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.normNatModuleDiseq", boxed)]
-pub fn entry_norm_nat_module_diseq(m: &mut OfNatModuleM<'_>, a: Expr, b: Expr) -> Res<()> {
-    norm_nat_module_diseq(m, a, b)
 }

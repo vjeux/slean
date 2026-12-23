@@ -94,7 +94,7 @@ pub fn persistent_ext_get_state<A: Value, B: Value, S: Value>(
     async_mode: &AsyncMode,
     async_decl: Name,
 ) -> S {
-    ::lean_obj::retype(crate::env::environment::persistent_get_state_export(
+    ::lean_obj::retype(crate::env::environment::persistent_get_state(
         ::lean_obj::retype(inst),
         ::lean_obj::retype_ref(ext),
         env,
@@ -160,27 +160,6 @@ pub fn map_ext_contains<T: Value>(
     crate::env::env_extension::map_contains_ref(::lean_obj::retype_ref(ext), &env, &decl_name)
 }
 
-/// `Lean.registerParametricAttributeExt ref preserveOrder filterExport`.
-#[inline]
-pub fn register_parametric_attribute_ext<T: Value>(
-    r#ref: Name,
-    preserve_order: bool,
-    filter_export: Obj,
-) -> Result<
-    PersistentEnvExtension<
-        lean_types::Prod<Name, T>,
-        lean_types::Prod<Name, T>,
-        lean_types::Prod<lean_types::List<Name>, Obj>,
-    >,
-    IoError,
-> {
-    ::lean_obj::retype_result(crate::env::attributes::register_parametric_attribute_ext(
-        r#ref,
-        preserve_order,
-        filter_export,
-    ))
-}
-
 /// `Lean.EnvExtension.modifyState ext env f asyncMode asyncDecl`.
 #[inline]
 pub fn env_ext_modify_state<T: Value>(
@@ -208,21 +187,13 @@ pub fn persistent_ext_modify_state<A: Value, B: Value, S: Value>(
     async_mode: &AsyncMode,
     async_decl: Name,
 ) -> LeanEnvironment {
-    crate::env::environment::persistent_modify_state_export(
+    crate::env::environment::persistent_modify_state(
         ::lean_obj::retype(ext),
         env,
         f,
         async_mode,
         async_decl,
     )
-}
-
-/// The option flags of `ctx.options` (the flags `Core.Context` caches in v4.36 are computed from
-/// the options here).
-#[inline]
-pub fn core_ctx_option_flags(ctx: &lean_types::lean::core_m::Context) -> u16 {
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    super::imports::option_flags_of_options(ctx.to_cold().options())
 }
 
 /// `ctx.options`.

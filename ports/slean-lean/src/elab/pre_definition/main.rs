@@ -3,7 +3,9 @@
 //! transformations (`setLevelMVarsAtPreDef`, `betaReduceLetRecApps`). `addPreDefinitions` and the
 //! other phases stay compiled for now.
 
+use crate::core::rt::monad_env::throw_error_at;
 use crate::core::rt::names::name as name_of;
+use crate::elab::port_util::text;
 use lean_obj::{HashEq, LArray, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi};
@@ -141,6 +143,9 @@ pub fn should_use_wf(pre_defs: &LArray<PreDefinition>) -> bool {
 
 // ------------------------------------------------------------------ adding the predefinitions
 
+use super::basic::constant_val;
+use super::basic::get_pre_def;
+use super::basic::with_ref_meta;
 use crate::core::rt::CoreOps;
 use crate::core::rt::trace::TraceM;
 use crate::elab::pre_definition::basic::DocCtx;
@@ -149,8 +154,8 @@ use lean_types::init::prelude::InhabitedApi as _;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::attributes::AttributeApplicationTime;
 use lean_types::lean::declaration::{
-    ConstantVal, ConstantValApi, Declaration, DeclarationApi, DefinitionSafety, DefinitionVal,
-    DefinitionValApi, ReducibilityHints, ReducibilityHintsApi, TheoremVal, TheoremValApi,
+    Declaration, DeclarationApi, DefinitionSafety, DefinitionVal, DefinitionValApi,
+    ReducibilityHints, ReducibilityHintsApi, TheoremVal, TheoremValApi,
 };
 use lean_types::lean::elab::decl_modifiers::ModifiersApi as _;
 use lean_types::lean::elab::def_view::DefKind;
@@ -172,30 +177,10 @@ lean_obj::import! {
     fn wf_recursion(m: &mut TermM<'_>, doc_ctx: DocCtx, pre_defs: LArray<PreDefinition>, term_measures: LArray<LOption<TerminationMeasure>>) -> MetaResult<Obj> = "l_Lean_Elab_wfRecursion"(doc_ctx, pre_defs, term_measures, m..6);
 }
 
-/// An `m!` literal chunk: `stringToMessageData s`.
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
-
 fn msg_cat(parts: &[MessageData]) -> MessageData {
     let mut it = parts.iter().cloned();
     let first = it.next().unwrap_or_else(|| text(""));
     it.fold(first, MessageData::compose)
-}
-
-/// `preDefs[i]!`.
-fn get_pre_def(pre_defs: &LArray<PreDefinition>, i: usize) -> PreDefinition {
-    match pre_defs.get(i) {
-        Some(p) => p.clone(),
-        None => lean_types::externs::init::prelude::panic_core(
-            &lean_types::init::prelude::Inhabited::mk(
-                crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
-                    .get()
-                    .clone(),
-            ),
-            LString::new("Error: index out of bounds"),
-        ),
-    }
 }
 
 /// `trace[cls] msg` (the message built only when the class is enabled).
@@ -209,13 +194,6 @@ fn trace<'a, M: TraceM<'a>>(
         crate::core::rt::trace::add_trace(m, &cls, msg())?;
     }
     Ok(())
-}
-
-/// `throwErrorAt ref msg`.
-fn throw_error_at<T>(m: &mut CoreM<'_>, r: &Syntax, msg: MessageData) -> MetaResult<T> {
-    let r = slean_init::core_data::init::prelude::replace_ref(r, &m.ref_());
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(r, msg))
 }
 
 /// `logErrorAt ref msg` in `CoreM`.
@@ -242,15 +220,6 @@ fn throw_abort_command<T>() -> MetaResult<T> {
 /// Whether `try .. catch` (`Core.tryCatch`) lets the exception through to its handler.
 fn catchable(ex: &Exception) -> bool {
     !(crate::core::rt::trace::is_uncatchable(ex))
-}
-
-/// `withRef ref x` in `MetaM`.
-fn with_ref_meta<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
-    use lean_types::lean::core_m::ContextApi as _;
-    let core_ctx = m.inner().ctx().clone();
-    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
-    let core_ctx = core_ctx.with_ref(new_ref);
-    m.with_inner(|core| core.rebind(&core_ctx), |m| f(m))
 }
 
 /// `instantiateMVars e` in `MetaM`.
@@ -368,7 +337,7 @@ pub fn ensure_no_unassigned_level_mvars_at_pre_def(
                 crate::data::vocab::message_format::indent_expr_port(exposed),
             ]);
             // TermElabM's `throwError` (its macro stack too)
-            crate::elab::term::term_elab_m::throw_error_spec(m, msg).map(|_| ())
+            crate::core::rt::monad_env::throw_error(m, msg)
         })();
         r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
     });
@@ -414,14 +383,6 @@ pub fn ensure_no_unassigned_mvars_at_pre_def(
     } else {
         throw_abort_command()
     }
-}
-
-fn constant_val(pre_def: &PreDefinition) -> ConstantVal {
-    ConstantVal::mk(
-        pre_def.decl_name().clone(),
-        pre_def.level_params().clone(),
-        pre_def.r#type().clone(),
-    )
 }
 
 /// `addSorried docCtx preDefs`: the predefinitions not yet declared added with `sorry` values.
@@ -1159,8 +1120,7 @@ fn add_pre_definitions_core(
                             &p.r#ref().clone(),
                             |m| {
                                 // TermElabM's `throwError` (its macro stack too)
-                                crate::elab::term::term_elab_m::throw_error_spec(m, msg)?;
-                                unreachable!("throwError returned")
+                                return crate::core::rt::monad_env::throw_error(m, msg);
                             },
                         );
                     }
@@ -1301,10 +1261,5 @@ fn ensure_reserved_name_available(
     decl_name: Name,
     suffix: &str,
 ) -> MetaResult<()> {
-    crate::env::resolve_name::direct::ensure_reserved_name_available(
-        m,
-        &decl_name,
-        suffix,
-        &mut crate::core::rt::monad_env::default_add,
-    )
+    crate::env::resolve_name::direct::ensure_reserved_name_available(m, &decl_name, suffix)
 }

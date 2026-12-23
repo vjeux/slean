@@ -273,11 +273,6 @@ pub fn parse_command(
     })
 }
 
-/// The kind name of a module node, for callers outside.
-pub fn module_kind() -> Name {
-    b::name(&["Lean", "Parser", "Module", "module"])
-}
-
 /// `mkError ref msg` of `parseHeader`: an error spanning `ref`.
 fn header_error(
     c: &InputContext,
@@ -327,13 +322,36 @@ pub fn parse_header(
     Prod<Syntax, Prod<ModuleParserState, MessageLog>>,
     lean_types::init::system::io_error::Error,
 > {
-    use lean_types::ProdApi as _;
     let dummy_env = crate::env::environment::mk_empty_environment(0)?;
-    let tokens = update_tokens(crate::parser::safe::entries2::get_token_table(
-        dummy_env.clone(),
-    ));
+    let tokens = crate::parser::safe::entries2::get_token_table(dummy_env.clone());
+    header_by(c, dummy_env, tokens)
+}
+
+/// [`parse_header`] once more: what `c`'s header is, read with the tokens it was read with (Lean's own), in
+/// the environment `env`, of which it takes nothing. A new one would run each extension's `mkInitial` again, a
+/// package's too: an `IO` action, which `lean` runs once.
+pub(crate) fn parse_header_again(
+    c: InputContext,
+    env: lean_types::lean::environment::LeanEnvironment,
+) -> Result<Syntax, lean_types::init::system::io_error::Error> {
+    let tokens = super::extension::parser_extension_mk_initial()?;
+    let tokens = lean_types::lean::parser::extension::StateApi::tokens(&tokens).clone();
+    Ok(header_by(c, env, tokens)?.fst().clone())
+}
+
+/// What [`parse_header`] gives, by the tokens `tokens` and the header's.
+fn header_by(
+    c: InputContext,
+    env: lean_types::lean::environment::LeanEnvironment,
+    tokens: Trie<LString>,
+) -> Result<
+    Prod<Syntax, Prod<ModuleParserState, MessageLog>>,
+    lean_types::init::system::io_error::Error,
+> {
+    use lean_types::ProdApi as _;
+    let tokens = update_tokens(tokens);
     let pmctx = ParserModuleContext::mk(
-        dummy_env,
+        env,
         crate::lean_globals::lean::data::options::EMPTY
             .get()
             .clone(),
@@ -420,7 +438,6 @@ pub fn parse_header(
 /// `testParseModuleAux env inputCtx s msgs stxs` (src/Lean/Parser/Module.lean): the commands up to
 /// and including the terminal one, under `{ env, options := {} }`; with unreported messages at
 /// the end, each printed and `failed to parse file` thrown.
-#[lean_obj::lean_export("Lean.Parser.testParseModuleAux", io, boxed)]
 pub fn test_parse_module_aux(
     env: lean_types::lean::environment::LeanEnvironment,
     c: InputContext,

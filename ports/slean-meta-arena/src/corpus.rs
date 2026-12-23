@@ -616,7 +616,7 @@ pub fn main(args: &[String]) -> i32 {
     let mut code = 0;
     for dir in dirs {
         let (store, env) = (&export.store, &env);
-        let r = std::thread::scope(|s| {
+        let r = slean_base::sync::scope(|s| {
             std::thread::Builder::new()
                 .stack_size(STACK + (64 << 20))
                 .spawn_scoped(s, || replay(store, env, &dir, show))

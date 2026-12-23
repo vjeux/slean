@@ -103,7 +103,6 @@ fn get_string(s: &TSyntax) -> LString {
 
 /// `elabExtraTerm stx expectedType?`: the term elaborated and synthesized, its constants recorded
 /// as extra module uses.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.elabExtraTerm", boxed)]
 pub fn elab_extra_term(
     t: &mut TermM<'_>,
     stx: Syntax,
@@ -117,7 +116,6 @@ pub fn elab_extra_term(
 }
 
 /// `mkIdentFrom' src val`: an identifier for `val` with `src`'s head info.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.mkIdentFrom'", boxed)]
 pub fn mk_ident_from_prime(src: &Syntax, val: Name) -> TSyntax {
     let info = slean_init::core_data::init::prelude::syntax_get_head_info(src);
     let s = ds::name_to_string(&val);
@@ -151,14 +149,13 @@ pub fn check_name_exists_r(core: &mut CoreM<'_>, d: Obj) -> R<()> {
 }
 
 /// `getQualified x`: the non-private constants `x` is a suffix of, unresolved against the scope.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.getQualified", boxed)]
 pub fn get_qualified(m: &mut DocM<'_>, x: &Name) -> R<LArray<Name>> {
     if is_anonymous(x) {
         return Ok(LArray::new());
     }
     let env = ds::get_env(m);
-    let consts = crate::env::environment::constants(env);
-    let names = crate::doc::elab::doc_string::smap_const_list(&consts.into_obj());
+    let consts = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
+    let names = crate::doc::elab::doc_string::smap_const_list(consts.as_obj());
     let mut out = Vec::new();
     for p in names.iter() {
         let y = p.fst();
@@ -572,7 +569,11 @@ pub fn andthen(p: Obj, q: Obj) -> Obj {
         let mut it = args.into_iter();
         let c = Value::from_obj(it.next().unwrap());
         let s = Value::from_obj(it.next().unwrap());
-        crate::parser::safe::entries::andthen_fn(caps[0].clone(), caps[1].clone(), c, s).into_obj()
+        let (p, q) = (
+            lean_obj::retype(caps[0].clone()),
+            lean_obj::retype(caps[1].clone()),
+        );
+        crate::parser::safe::basic::andthen_fn(p, q, c, s).into_obj()
     })
     .into_obj()
 }
@@ -827,10 +828,6 @@ pub fn first_token_q_r(stx: &Syntax) -> LOption<Syntax> {
 }
 
 /// `firstToken?.usable info`: original source info.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.firstToken?.usable",
-    boxed
-)]
 pub fn first_token_q_usable(info: &lean_types::init::prelude::SourceInfo) -> bool {
     use lean_types::init::prelude::SourceInfoView;
     matches!(info.view(), SourceInfoView::Original { .. })
@@ -854,10 +851,6 @@ pub fn only_ident_r(stx: &Syntax) -> bool {
 }
 
 /// `onlyIdent.isEmpty stx`: a node of empty nodes only.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.onlyIdent.isEmpty",
-    boxed
-)]
 pub fn only_ident_is_empty(stx: &Syntax) -> bool {
     use lean_types::init::prelude::SyntaxView;
     match stx.view() {
@@ -1413,11 +1406,6 @@ pub fn name(
 ) -> R<Inl> {
     name_r(m, full, scope.into_obj(), xs)
 }
-/// `similarNames`.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.similarNames", boxed)]
-pub fn similar_names(x: Name, xs: &LArray<Name>) -> LArray<Name> {
-    similar_names_r(&x, xs)
-}
 /// `module`.
 #[lean_obj::builtin_registrar(
     "Lean.Doc.addBuiltinDocRole",
@@ -1431,28 +1419,9 @@ pub fn similar_names(x: Name, xs: &LArray<Name>) -> LArray<Name> {
 pub fn module(m: &mut DocM<'_>, checked: u8, xs: &Obj) -> R<Inl> {
     module_r(m, checked != 0, xs)
 }
-/// `introduceAntiquotes`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.introduceAntiquotes",
-    boxed
-)]
-pub fn introduce_antiquotes(m: &mut DocM<'_>, stx: Syntax) -> R<()> {
-    introduce_antiquotes_r(m, &stx)
-}
 /// `firstToken?`.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.firstToken?")]
 pub fn first_token_q(stx: Syntax) -> LOption<Syntax> {
     first_token_q_r(&stx)
-}
-/// `onlyIdent`.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.onlyIdent", boxed)]
-pub fn only_ident(stx: Syntax) -> bool {
-    only_ident_r(&stx)
-}
-/// `validateCat`.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.validateCat", boxed, red_arg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn validate_cat(m: &mut DocM<'_>, x: TSyntax) -> R<bool> {
-    validate_cat_r(m, &x)
 }
 /// `given`.
 #[lean_obj::builtin_registrar(
@@ -1553,7 +1522,6 @@ names! {
 }
 
 /// `getConvTactic name`: the conv tactic kind the identifier in the string literal is a suffix of.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.getConvTactic", boxed)]
 pub fn get_conv_tactic(m: &mut DocM<'_>, name: &TSyntax) -> R<Name> {
     use lean_types::lean::parser::basic::ParserCategoryApi;
     use lean_types::lean::parser::extension::StateApi;
@@ -1686,18 +1654,16 @@ pub fn suggest_conv_tactic(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestion
 }
 
 /// `DocCode.push code str hl?`.
-#[lean_obj::lean_export("Lean.Doc.DocCode.push")]
 pub fn doc_code_push(
     code: lean_types::lean::elab::doc_string::builtin::DocCode,
     str: LString,
     hl_q: LOption<lean_types::lean::elab::doc_string::builtin::DocHighlight>,
 ) -> lean_types::lean::elab::doc_string::builtin::DocCode {
     use lean_types::lean::elab::doc_string::builtin::{DocCode, DocCodeApi};
-    DocCode::mk(code.code().clone().push(Prod::new(str, hl_q)))
+    DocCode::mk(code.into_code().push(Prod::new(str, hl_q)))
 }
 
 /// `output.withNl s`: `s` ending in a newline.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.output.withNl")]
 pub fn output_with_nl(s: LString) -> LString {
     if s.as_str().ends_with('\n') {
         s
@@ -1800,7 +1766,6 @@ pub fn attr(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
 
 /// `attr.validateAttr stx`: an error, with a hint of the nearest attribute names, for a simple
 /// attribute that does not exist.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.attr.validateAttr", boxed, red_arg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn attr_validate_attr(m: &mut DocM<'_>, stx: Syntax) -> R<()> {
     if slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()) != *ATTR_SIMPLE_KIND.get()
     {
@@ -1843,10 +1808,6 @@ pub fn attr_validate_attr(m: &mut DocM<'_>, stx: Syntax) -> R<()> {
 }
 
 /// `optionNameAndVal stx`: a `set_option` syntax's option name and value.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.optionNameAndVal",
-    boxed
-)]
 pub fn option_name_and_val(
     m: &mut DocM<'_>,
     stx: &Syntax,
@@ -1923,7 +1884,6 @@ pub fn open(m: &mut DocM<'_>, n: TSyntax, scoped: u8, only: &Obj) -> R<Blk> {
     let nss = crate::env::resolve_name::direct::resolve_namespace(
         crate::doc::elab::doc_string::term(m),
         n.raw(),
-        &mut crate::elab::log::term_add_error_message_context,
     )?;
     if only.is_empty() {
         for ns in nss.iter() {
@@ -2522,17 +2482,6 @@ pub fn with_highlighting_info_trees<T>(
     Ok((a, trees))
 }
 
-/// `withHighlightingInfoTrees act`, the port entry: `act` a `DocM α` closure.
-#[lean_obj::lean_export("Lean.Doc.withHighlightingInfoTrees", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn with_highlighting_info_trees_entry(m: &mut DocM<'_>, act: Obj) -> R<Prod<Obj, Trees>> {
-    let (a, trees) = with_highlighting_info_trees(m, |m| {
-        lean_obj::closure::Closure::from_obj(act)
-            .call(m, Vec::new())
-            .map_err(Exception::from_obj)
-    })?;
-    Ok(Prod::new(a, trees))
-}
-
 /// `Block.other (.custom (.mk val)) content`.
 fn block_custom(type_name: &Obj, val: Obj, content: Vec<Blk>) -> Blk {
     use lean_types::lean::doc_string::extension::{ElabBlock, ElabBlockApi};
@@ -2695,9 +2644,9 @@ pub fn option(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
                                 let mut it = args.into_iter();
                                 let c = Value::from_obj(it.next().unwrap());
                                 let st = Value::from_obj(it.next().unwrap());
-                                crate::parser::safe::entries::node_fn(
+                                crate::parser::safe::basic::node_fn(
                                     Name::from_obj(caps[0].clone()),
-                                    caps[1].clone(),
+                                    lean_obj::retype(caps[1].clone()),
                                     c,
                                     st,
                                 )
@@ -2864,7 +2813,6 @@ fn trim_ascii(s: &str) -> &str {
 
 /// `output.sortByDistance target strings`: the pairs by the Levenshtein distance of their strings
 /// to `target` (capped at its length), nearest first.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.output.sortByDistance", erased = [0], boxed, red_arg(x1 borrowed, x2), red_arg_boxed)]
 pub fn output_sort_by_distance(
     target: &LString,
     strings: LArray<Prod<Obj, LString>>,
@@ -3292,7 +3240,6 @@ pub fn assert_prime(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
 
 /// `lean.flagHint hintText suggestions`: a hint that adds a flag (each suggestion) after the
 /// code block's or role's name and arguments, when the reference is one.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.lean.flagHint", boxed, red_arg(x0, x1, x4 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn lean_flag_hint(
     m: &mut DocM<'_>,
     hint_text: MessageData,
@@ -3369,12 +3316,6 @@ pub fn throw_or_nest<T>(m: &mut DocM<'_>, msg: MessageData, exns: LArray<Excepti
     crate::doc::log::throw_error_with_nested_errors(m, msg, &exns)
 }
 
-/// `throwOrNest`'s entry.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.throwOrNest", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn throw_or_nest_entry(m: &mut DocM<'_>, msg: MessageData, exns: LArray<Exception>) -> R<Obj> {
-    throw_or_nest(m, msg, exns)
-}
-
 // ---------------------------------------------------------------------------------------------
 // The `lean` code block (Lean/Elab/DocString/Builtin.lean): Lean commands elaborated as examples.
 
@@ -3440,21 +3381,6 @@ pub fn lean_run_command(
         Err(_) => Ok(cmd_state),
         Ok(_) => Ok(st),
     }
-}
-
-/// `lean.runCommand`'s entry.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.lean.runCommand",
-    boxed
-)]
-pub fn lean_run_command_entry(
-    m: &mut DocM<'_>,
-    act: Obj,
-    stx: Syntax,
-    cctx: CmdContext,
-    cmd_state: CmdState,
-) -> R<CmdState> {
-    lean_run_command(m, act, &stx, cctx, cmd_state)
 }
 
 /// `lean name error warning show code`: the code block's commands elaborated in a fresh top-level
@@ -3554,14 +3480,7 @@ pub fn lean(
         let mut pstate = lean_types::compat::module_parser_state_mk(pos.clone(), false, None);
         let mut cmds: Vec<Syntax> = Vec::new();
         loop {
-            let scope: lean_types::lean::elab::command::scope::Scope = lean_obj::retype(
-                slean_init::core_data::init::data::list::basic_aux::list_head_bang(
-                    lean_obj::retype_ref(
-                        crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
-                    ),
-                    lean_obj::retype_ref(cmd_state.scopes()),
-                ),
-            );
+            let scope = crate::elab::language::lean::main::scope_head(&cmd_state);
             let pmctx = ParserModuleContext::mk(
                 cmd_state.env().clone(),
                 scope.opts().clone(),
@@ -3780,12 +3699,6 @@ pub mod constants {
     )]
     pub fn inst_h_append_doc_code_string() -> Obj {
         paps::h_append().into_obj()
-    }
-
-    /// `instAppendDocCode`.
-    #[lean_obj::lean_export("Lean.Doc.instAppendDocCode", module = "Lean.Elab.DocString.Builtin")]
-    pub fn inst_append_doc_code() -> Obj {
-        paps::append().into_obj()
     }
 }
 

@@ -97,15 +97,6 @@ pub fn binder_ident_hole(m: &MetaM<'_>) -> TSyntax {
     ))
 }
 
-/// `e.getNumHeadLambdas`.
-fn get_num_head_lambdas(e: &Expr) -> usize {
-    match e.view() {
-        ExprView::Lam { body, .. } => get_num_head_lambdas(body) + 1,
-        ExprView::Mdata { expr, .. } => get_num_head_lambdas(expr),
-        _ => 0,
-    }
-}
-
 /// `mkFreshExprSyntheticOpaqueMVar ty tag`.
 fn mk_synthetic(m: &mut MetaM<'_>, ty: Expr, tag: Name) -> MetaResult<Expr> {
     calls::mk_fresh_expr_synthetic_opaque_mvar(m, ty, tag)
@@ -633,7 +624,8 @@ macro_rules! pm_instance {
             goal_tag: &Name,
             try_trivial: bool,
         ) -> MetaResult<Expr> {
-            let n = get_num_head_lambdas(&consume_mdata(goal.target()));
+            let n =
+                crate::data::vocab::expr2::get_num_head_lambdas(goal.target()).saturating_usize();
             m_intro_forall_n(v, goal, n, |v, goal| {
                 let tt = consume_mdata(goal.target());
                 let head_name = match get_app_fn(&tt).view() {

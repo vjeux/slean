@@ -671,14 +671,14 @@ mod tests {
     #[test]
     fn a_trace_command_line_is_parsed() {
         let c = parse_command_line(
-            ".> LEAN_PATH=/p/a:/p/b SLEAN_INTERNAL_OBSERVE=/p /tc/bin/lean /p/M.lean -o /p/.lake/build/lib/lean/M.olean -i /p/.lake/build/lib/lean/M.ilean --setup /p/.lake/build/ir/M.setup.json --json",
+            ".> LEAN_PATH=/p/a:/p/b SLEAN_PACK=0 /tc/bin/lean /p/M.lean -o /p/.lake/build/lib/lean/M.olean -i /p/.lake/build/lib/lean/M.ilean --setup /p/.lake/build/ir/M.setup.json --json",
         )
         .expect("a compile");
         assert_eq!(
             c.env,
             vec![
                 ("LEAN_PATH".to_string(), "/p/a:/p/b".to_string()),
-                ("SLEAN_INTERNAL_OBSERVE".to_string(), "/p".to_string())
+                ("SLEAN_PACK".to_string(), "0".to_string())
             ]
         );
         assert_eq!(c.lean, "/tc/bin/lean");

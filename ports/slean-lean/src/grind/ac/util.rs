@@ -12,7 +12,6 @@ use crate::grind::meta_calls::{infer_type, is_def_eq, whnf};
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::name;
-use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -60,7 +59,6 @@ fn ext_id() -> usize {
 }
 
 /// `get'`: the AC solver's state in the goal (`acExt.getState`).
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.get'", boxed, red_arg(x0 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn get_prime(g: &mut GoalM<'_>) -> Res<State> {
     let id = ext_id();
     let s = g.with_state(|goal| goal.to_goal_state().sstates().get(id).cloned());
@@ -78,23 +76,13 @@ pub fn modify_with(g: &mut GoalM<'_>, f: impl FnOnce(State) -> State) {
     crate::grind::goal_types::modify_solver_state(g, id, |s| f(State::from_obj(s)).into_obj());
 }
 
-/// `modify' f` with a Lean closure `f`.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.modify'", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-pub fn modify_prime(g: &mut GoalM<'_>, f: Obj) -> Res<()> {
-    let f = Closure::from_obj(f);
-    modify_with(g, |s| State::from_obj(f.apply1(s.into_obj())));
-    Ok(())
-}
-
 /// `checkMaxSteps`.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.checkMaxSteps", boxed, red_arg(x0 borrowed, x2 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn check_max_steps(g: &mut GoalM<'_>) -> Res<bool> {
     let s = get_prime(g)?;
     Ok(*s.steps() >= *config(g).ac_steps())
 }
 
 /// `incSteps`.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.incSteps", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn inc_steps(g: &mut GoalM<'_>) -> Res<()> {
     modify_with(g, |s| {
         let n = s.steps().add(&Nat::small(1));
@@ -111,7 +99,6 @@ pub fn run<R>(g: &mut GoalM<'_>, op_id: Nat, x: impl FnOnce(&mut ACM<'_>) -> Res
 }
 
 /// `getOpId`.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.getOpId", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_op_id(m: &mut ACM<'_>) -> Res<Nat> {
     Ok(m.ctx().op_id().clone())
 }
@@ -144,16 +131,7 @@ pub fn modify_struct_with(m: &mut ACM<'_>, f: impl FnOnce(Struct) -> Struct) {
     });
 }
 
-/// `modifyStruct f` with a Lean closure `f`.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.modifyStruct", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-pub fn modify_struct(m: &mut ACM<'_>, f: Obj) -> Res<()> {
-    let f = Closure::from_obj(f);
-    modify_struct_with(m, |s| Struct::from_obj(f.apply1(s.into_obj())));
-    Ok(())
-}
-
 /// `getOp`.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.getOp", boxed)]
 pub fn get_op(m: &mut ACM<'_>) -> Res<Expr> {
     Ok(get_struct(m)?.op().clone())
 }
@@ -195,10 +173,6 @@ fn app_fn(e: &Expr) -> &Expr {
 
 /// `isArithOpInOtherModules op f` (private): `+`, `*`, `-`, `/`, `^` over a (semi)ring the ring
 /// module handles.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.AC.Util.0.Lean.Meta.Grind.AC.isArithOpInOtherModules",
-    boxed
-)]
 pub fn is_arith_op_in_other_modules(g: &mut GoalM<'_>, op: &Expr, f: &Expr) -> Res<bool> {
     if !config(g).ring() {
         return Ok(false);
@@ -241,7 +215,6 @@ fn op_ids_of(s: &State) -> PersistentHashMap<ExprPtr, List<Nat>> {
 }
 
 /// `getTermOpIds e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.getTermOpIds", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_term_op_ids(g: &mut GoalM<'_>, e: &Expr) -> Res<List<Nat>> {
     let s = get_prime(g)?;
     Ok(op_ids_of(&s)
@@ -251,9 +224,6 @@ pub fn get_term_op_ids(g: &mut GoalM<'_>, e: &Expr) -> Res<List<Nat>> {
 }
 
 /// `insertOpId.go ids`: `opId` inserted into the sorted list (no duplicates).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.AC.Util.0.Lean.Meta.Grind.AC.insertOpId.go"
-)]
 pub fn insert_op_id_go(op_id: Nat, ids: List<Nat>) -> List<Nat> {
     let v: Vec<Nat> = ids.iter().cloned().collect();
     let mut out = Vec::with_capacity(v.len() + 1);
@@ -289,14 +259,7 @@ fn insert_op_id(
     map.insert(key, ids)
 }
 
-/// `insertOpId`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.Util.0.Lean.Meta.Grind.AC.insertOpId")]
-pub fn entry_insert_op_id(map: Obj, e: Expr, op_id: Nat) -> Obj {
-    insert_op_id(PersistentHashMap::from_obj(map), e, op_id).into_obj()
-}
-
 /// `addTermOpId e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.addTermOpId", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn add_term_op_id(m: &mut ACM<'_>, e: Expr) -> Res<()> {
     let op_id = get_op_id(m)?;
     modify_with(m.inner_mut(), move |s| {
@@ -307,7 +270,6 @@ pub fn add_term_op_id(m: &mut ACM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `mkVar e`: `e`'s variable in the current structure, created on first use.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.mkVar", boxed)]
 pub fn mk_var(m: &mut ACM<'_>, e: Expr) -> Res<Nat> {
     let s = get_struct(m)?;
     let var_map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.var_map());
@@ -341,7 +303,6 @@ pub fn mk_var(m: &mut ACM<'_>, e: Expr) -> Res<Nat> {
 }
 
 /// `getOpId? op`: `op`'s structure id, detecting (and caching) associative operators.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.getOpId?", boxed)]
 pub fn get_op_id_q(g: &mut GoalM<'_>, op: Expr) -> Res<LOption<Nat>> {
     let s = get_prime(g)?;
     let cache = PersistentHashMap::<ExprPtr, LOption<Nat>>::cast_ref(s.op_id_of());
@@ -361,10 +322,6 @@ pub fn get_op_id_q(g: &mut GoalM<'_>, op: Expr) -> Res<LOption<Nat>> {
 
 /// `getOpId?.go`: a binary operator `α → α → α` with an `Std.Associative` instance (and not an
 /// arithmetic operator another module handles) gets a new structure.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.AC.Util.0.Lean.Meta.Grind.AC.getOpId?.go",
-    boxed
-)]
 pub fn get_op_id_q_go(g: &mut GoalM<'_>, op: Expr) -> Res<LOption<Nat>> {
     let f = app_fn(&op).clone();
     if let ExprView::Const { decl_name, .. } = f.view()
@@ -530,28 +487,17 @@ pub fn is_op_q(m: &mut ACM<'_>, e: &Expr) -> Res<Option<(Expr, Expr)>> {
     Ok(Some((a.clone(), b.clone())))
 }
 
-/// `isOp?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.isOp?", boxed)]
-pub fn entry_is_op_q(m: &mut ACM<'_>, e: &Expr) -> Res<LOption<lean_types::Prod<Expr, Expr>>> {
-    Ok(LOption::from_option(
-        is_op_q(m, e)?.map(|(a, b)| lean_types::Prod::new(a, b)),
-    ))
-}
-
 /// `isCommutative`.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.isCommutative", boxed)]
 pub fn is_commutative(m: &mut ACM<'_>) -> Res<bool> {
     Ok(get_struct(m)?.comm_inst_q().get().is_some())
 }
 
 /// `hasNeutral`.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.hasNeutral", boxed)]
 pub fn has_neutral(m: &mut ACM<'_>) -> Res<bool> {
     Ok(get_struct(m)?.neutral_inst_q().get().is_some())
 }
 
 /// `isIdempotent`.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.isIdempotent", boxed)]
 pub fn is_idempotent(m: &mut ACM<'_>) -> Res<bool> {
     Ok(get_struct(m)?.idempotent_inst_q().get().is_some())
 }
@@ -559,16 +505,6 @@ pub fn is_idempotent(m: &mut ACM<'_>) -> Res<bool> {
 #[allow(dead_code)]
 fn _ctx(g: &mut GoalM<'_>) -> bool {
     grind_ctx(g).config().ring()
-}
-
-/// `ACM.run`'s C entry signature (`x` a Lean `ACM α`).
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.ACM.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn entry_run(g: &mut GoalM<'_>, op_id: Nat, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
-    run(g, op_id, |m| {
-        lean_obj::closure::Closure::cast_ref(&x)
-            .call(m, vec![])
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-    })
 }
 
 type NameHashSet = lean_types::lean_std::data::hash_set::basic::HashSet<Name>;

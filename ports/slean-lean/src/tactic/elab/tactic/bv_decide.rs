@@ -38,16 +38,6 @@ fn name(dotted: &str) -> Name {
         .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
 }
 
-/// `throwError msg` at `CoreM`.
-fn throw_error_core(m: &mut CoreM<'_>, msg: MessageData) -> Result<Obj, Exception> {
-    crate::elab::log::core_throw_error(m, msg)
-}
-
-/// `throwError msg` at `TermElabM`.
-fn throw_error_term(m: &mut TermM<'_>, msg: MessageData) -> Result<Obj, Exception> {
-    crate::elab::log::term_throw_error(m, msg)
-}
-
 /// `({} : BVDecideConfig)` (v4.35.0's fields: no `uf`, no `cegarRounds`).
 fn default_bv_decide_config() -> BVDecideConfig {
     BVDecideConfig::mk(
@@ -106,12 +96,12 @@ pub fn ensure_bv_decide(c: &mut CoreM<'_>) -> TacticResult<()> {
     let env = c.env();
     let idx = crate::env::environment::get_module_idx_q(&env, &name_dotted("Std.Tactic.BVDecide"));
     if idx.get().is_none() {
-        throw_error_core(
+        return crate::core::rt::monad_env::throw_error(
             c,
             crate::data::vocab::message_format::string_to_message_data_port(LString::new(
                 "to use `bv_decide`, please include `import Std.Tactic.BVDecide`",
             )),
-        )?;
+        );
     }
     Ok(())
 }
@@ -135,7 +125,7 @@ pub fn get_src_dir(m: &mut TermM<'_>) -> TacticResult<FilePath> {
                 ),
                 crate::data::vocab::message_format::string_to_message_data_port(LString::new("`")),
             );
-            throw_error_term(m, msg).map(|_| unreachable!())
+            crate::core::rt::monad_env::throw_error(m, msg)
         }
     }
 }
@@ -402,17 +392,10 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.ensureBvDecide", boxed)]
     pub fn ensure_bv_decide(c: &mut CoreM<'_>) -> TacticResult<()> {
         super::ensure_bv_decide(c)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.getSrcDir", boxed)]
-    pub fn get_src_dir(m: &mut TermM<'_>) -> TacticResult<FilePath> {
-        super::get_src_dir(m)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.mkContext", boxed)]
     pub fn bv_check_mk_context(
         m: &mut TermM<'_>,
         lrat_path: FilePath,
@@ -422,7 +405,6 @@ pub mod exports {
         super::bv_check_mk_context(m, lrat_path, cfg, types)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.bvCheck", boxed)]
     pub fn bv_check(
         s: &mut lean_types::monad::SymM<'_>,
         goal: MVarId,
@@ -432,7 +414,6 @@ pub mod exports {
         super::bv_check(s, goal, hypotheses, ctx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.evalBvCheck", boxed)]
     pub fn eval_bv_check(
         g: &mut lean_types::monad::GrindM<'_>,
         target: Target,
@@ -442,12 +423,6 @@ pub mod exports {
         super::eval_bv_check(g, target, ctx, warn)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVTrace.getLratFileName", boxed)]
-    pub fn get_lrat_file_name(m: &mut TermM<'_>) -> TacticResult<FilePath> {
-        super::get_lrat_file_name(m)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVTrace.mkContext", boxed)]
     pub fn bv_trace_mk_context(
         m: &mut TermM<'_>,
         cfg: BVDecideConfig,
@@ -456,7 +431,6 @@ pub mod exports {
         super::bv_trace_mk_context(m, cfg, types)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVTrace.evalBvTrace", boxed)]
     pub fn eval_bv_trace(
         g: &mut lean_types::monad::GrindM<'_>,
         target: Target,
@@ -727,13 +701,13 @@ pub fn get_lrat_file_name(m: &mut TermM<'_>) -> TacticResult<FilePath> {
         let msg = crate::data::vocab::message_format::string_to_message_data_port(LString::new(
             "could not find file name",
         ));
-        return throw_error_term(m, msg).map(|_| unreachable!());
+        return crate::core::rt::monad_env::throw_error(m, msg);
     };
     let Some(decl_name) = m.ctx().decl_name_q().get().cloned() else {
         let msg = crate::data::vocab::message_format::string_to_message_data_port(LString::new(
             "could not find declaration name",
         ));
-        return throw_error_term(m, msg).map(|_| unreachable!());
+        return crate::core::rt::monad_env::throw_error(m, msg);
     };
     // `getRefPos`: the reference's position, `0` without one.
     let r = m.inner().inner().ctx().r#ref().clone();
@@ -850,15 +824,9 @@ pub fn eval_bv_trace(
         let msg = crate::data::vocab::message_format::string_to_message_data_port(LString::new(
             "could not find file name",
         ));
-        return throw_error_meta_bv_trace(g.inner_mut().inner_mut().inner_mut(), msg)
-            .map(|_| unreachable!());
+        return crate::core::rt::monad_env::throw_error(g, msg);
     };
     Ok(TraceResult::check(FilePath::mk(lrat_file)))
-}
-
-/// `throwError msg` at `MetaM`.
-fn throw_error_meta_bv_trace(m: &mut MetaM<'_>, msg: MessageData) -> Result<Obj, Exception> {
-    crate::elab::log::meta_throw_error(m, msg)
 }
 
 /// `node info kind args`.

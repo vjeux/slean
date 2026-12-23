@@ -1,6 +1,8 @@
 //! slean_lean::env::fs_view: what an import knows of the files it reads (spec 044 FR22).
 
-use slean_lean::env::fs_view::{begin_import_in, exists, file_id, pack_header, stamp};
+use slean_lean::env::fs_view::{
+    begin_import_in, current_epoch, exists, file_id, is_dir, now, pack_header, stamp,
+};
 use std::path::{Path, PathBuf};
 
 /// A fresh directory of this test's own.
@@ -19,6 +21,8 @@ pub fn in_session(f: impl FnOnce()) {
         Ok(()) => {}
         Err(lean_obj::session::Ended::Panic(m)) => panic!("{m}"),
         Err(lean_obj::session::Ended::Exit(c)) => panic!("exit {c}"),
+        Err(lean_obj::session::Ended::Stopped(how)) => panic!("exit {}", how.code()),
+        Err(lean_obj::session::Ended::Left) => unreachable!("nothing runs it elsewhere"),
     }
 }
 
@@ -27,6 +31,29 @@ fn put(path: &Path, bytes: &[u8]) {
     let tmp = path.with_extension("tmp");
     std::fs::write(&tmp, bytes).unwrap();
     std::fs::rename(&tmp, path).unwrap();
+}
+
+/// spec 044 FR22: of two imports that threads of one session begin at once, the later one's clock stays, so
+/// that it is never answered by what was asked before it began.
+#[test]
+fn an_import_is_answered_by_nothing_before_it_began() {
+    use slean_olean_abi::reader::IMPORT_CLOCK;
+    in_session(|| {
+        let session = lean_obj::session::current();
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                let session = session.clone();
+                s.spawn(move || {
+                    let _bound = session.map(lean_obj::session::bind);
+                    for _ in 0..200_000 {
+                        let before = IMPORT_CLOCK.load(std::sync::atomic::Ordering::Acquire);
+                        begin_import_in(Vec::new());
+                        assert!(current_epoch() > Some(before));
+                    }
+                });
+            }
+        });
+    });
 }
 
 /// spec 044 FR22: an import reads a directory once: a file made in it after the import first asked
@@ -60,6 +87,66 @@ fn an_import_reads_a_directory_once() {
         assert!(exists(&d.join("a.olean")));
         begin_import_in(Vec::new());
         assert!(!exists(&d.join("a.olean")), "and the file removed");
+        let _ = std::fs::remove_dir_all(&d);
+    });
+}
+
+/// spec 044 FR22: a program's question about the files (`now`) is answered by the file system,
+/// while an import of its session runs too (an initializer asks in it, another thread beside it);
+/// what the import saw answers for its modules' parts alone.
+#[test]
+fn a_programs_question_is_answered_by_the_file_system() {
+    in_session(|| {
+        let d = scratch("after");
+        let (a, b) = (d.join("a.olean"), d.join("b.olean"));
+        put(&a, b"a");
+        begin_import_in(Vec::new());
+        assert!(exists(&a) && !exists(&b) && now(|| exists(&a)) && !now(|| exists(&b)));
+        put(&b, b"b");
+        std::fs::remove_file(&a).unwrap();
+        assert!(now(|| exists(&b)) && !now(|| exists(&a)));
+        assert!(exists(&a) && !exists(&b), "a part of the import's");
+        let _ = std::fs::remove_dir_all(&d);
+    });
+}
+
+/// spec 044 FR22: a directory's names answer as Lean's `pathExists` does for each file: a link to
+/// nothing is no file, a link to a file or a directory is one, and the files of a directory that may
+/// be entered and not listed are there.
+#[cfg(unix)]
+#[test]
+fn a_directory_answers_as_each_of_its_files_would() {
+    use std::os::unix::fs::{PermissionsExt as _, symlink};
+    in_session(|| {
+        let d = scratch("links");
+        put(&d.join("file.olean"), b"a");
+        std::fs::create_dir(d.join("Dir")).unwrap();
+        symlink("nowhere", d.join("nothing.olean")).unwrap();
+        symlink("nowhere", d.join("Nothing")).unwrap();
+        symlink("file.olean", d.join("link.olean")).unwrap();
+        symlink("Dir", d.join("Link")).unwrap();
+        let hidden = d.join("Hidden");
+        std::fs::create_dir(&hidden).unwrap();
+        put(&hidden.join("a.olean"), b"a");
+        std::fs::set_permissions(&hidden, std::fs::Permissions::from_mode(0o111)).unwrap();
+        begin_import_in(vec![d.clone()]);
+        for f in [
+            "file.olean",
+            "Dir",
+            "nothing.olean",
+            "Nothing",
+            "link.olean",
+            "Link",
+        ]
+        .into_iter()
+        .chain(["Hidden", "Hidden/a.olean", "Hidden/b.olean", "none.olean"])
+        .map(|f| d.join(f))
+        {
+            assert_eq!(exists(&f), f.exists(), "{}", f.display());
+            assert_eq!(is_dir(&f), f.is_dir(), "{}", f.display());
+            assert_eq!(stamp(&f).is_some(), f.exists(), "{}", f.display());
+        }
+        std::fs::set_permissions(&hidden, std::fs::Permissions::from_mode(0o755)).unwrap();
         let _ = std::fs::remove_dir_all(&d);
     });
 }
@@ -179,13 +266,13 @@ fn an_in_memory_module_pack_is_found_and_opened_without_touching_disk() {
     }
 
     let make = |tag: u8| -> (Vec<u8>, u64) {
-        let githash = format!("{:040x}", tag as u64 + 1);
+        let version = format!("4.0.{}", tag);
         let bytes = Compactor::new(0x1000_0000)
             .write_part(
                 &Empty,
                 Child::Obj(0),
-                "4.36.0",
-                &githash,
+                &version,
+                slean_base::lean_release::GITHASH,
                 slean_olean::header::FLAG_GMP,
                 2,
             )
@@ -303,13 +390,13 @@ fn a_pack_grown_in_place_by_fill_pack_is_remapped() {
         std::fs::create_dir_all(&lib).unwrap();
         let own = lib.join("FillDemo.slean");
 
-        let githash = format!("{:040x}", 7u64);
+        let version = format!("4.0.{}", 7);
         let olean = Compactor::new(0x1000_0000)
             .write_part(
                 &Empty,
                 Child::Obj(0),
-                "4.36.0",
-                &githash,
+                &version,
+                slean_base::lean_release::GITHASH,
                 slean_olean::header::FLAG_GMP,
                 2,
             )
@@ -375,7 +462,7 @@ fn concurrent_sessions_share_dir_and_root_lookups_without_epoch_thrash() {
 
     // Warm once so all 64 sessions start concurrently and hit the shared clock watermark.
     let mut handles = Vec::with_capacity(64);
-    let stats_before = slean_lean::env::fs_view::dir_stat_count();
+    let stats_before = slean_lean::env::fs_view::dir_read_count();
     for _ in 0..64 {
         let sp_paths = sp_paths.clone();
         let barrier = barrier.clone();
@@ -420,13 +507,13 @@ fn concurrent_sessions_share_dir_and_root_lookups_without_epoch_thrash() {
     for h in handles {
         h.join().unwrap();
     }
-    let stats_after = slean_lean::env::fs_view::dir_stat_count();
+    let stats_after = slean_lean::env::fs_view::dir_read_count();
     let delta = stats_after.saturating_sub(stats_before);
-    // 64 sessions * 200 iters * 61 dirs would trigger ~780,000+ stats under epoch thrashing;
-    // with `IMPORT_CLOCK` + `ROOT_CACHE`, every directory is stated at most ~1-2x per burst.
+    // 64 sessions * 200 iterations * 61 directories would list 780,000 and more if each import undid the others;
+    // with `IMPORT_CLOCK` and `ROOT_CACHE`, every directory is listed once or twice a burst.
     assert!(
         delta < 2_500,
-        "expected bounded dir stats across 64 concurrent sessions, got {delta}"
+        "the 64 concurrent sessions listed {delta} directories"
     );
 
     // Verify invalidation: adding a shadowing `TargetPkg` in entry 0 is seen by the next import.
@@ -551,4 +638,30 @@ fn relative_search_path_with_empty_entry_and_session_cwd_finds_root() {
     });
 
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// spec 044 FR22: the next import sees what changed no directory's time: a file rewritten in place (a
+/// copy of another build over this one), and a file renamed in the tick of the clock its directory
+/// was listed in.
+#[test]
+fn what_changes_no_directory_s_time_is_seen_by_the_next_import() {
+    in_session(|| {
+        let d = scratch("ticks");
+        let (a, b) = (d.join("a.olean"), d.join("b.olean"));
+        put(&a, b"one");
+        begin_import_in(Vec::new());
+        let first = file_id(&a);
+        assert!(first.is_some());
+        std::fs::write(&a, b"another").unwrap();
+        begin_import_in(Vec::new());
+        assert_ne!(file_id(&a), first, "rewritten in place");
+        let listed = std::fs::metadata(&d).unwrap().modified().unwrap();
+        std::fs::rename(&a, &b).unwrap();
+        let dir = std::fs::File::open(&d).unwrap();
+        // (Windows sets no directory's time so)
+        let _ = dir.set_modified(listed);
+        begin_import_in(Vec::new());
+        assert!(exists(&b) && !exists(&a), "renamed");
+        let _ = std::fs::remove_dir_all(&d);
+    });
 }

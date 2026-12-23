@@ -1,24 +1,20 @@
-//! spec 017 DEC-13: local package pack creation and automatic overlay compaction
-//! (`<Pkg>/.lake/build/lib/lean/<Pkg>.package.slean`).
+//! spec 017 DEC-13: local package packs, `<Pkg>/.lake/build/lib/lean/<Pkg>.package.slean`: a
+//! package's modules merged into one deduplicated `Profile::Package` pack carrying `PartHashes`,
+//! `ProofCache` and `LakeTraces` (always last, outside the content id).
 //!
-//! - Cold / multi-module local builds serialize all completed modules into one deduplicated
-//!   `Profile::Package` pack (`<Pkg>.package.slean`) carrying `PartHashes`, `ProofCache`, and
-//!   `LakeTraces` (always last, outside the content id).
-//! - Incremental edits write small `<Mod>.slean` overlays beside `<Pkg>.package.slean` (`Own >
-//!   Package` per DEC-12). Once loose overlays in a package exceed [`COMPACT_THRESHOLD`] (64),
-//!   [`maybe_auto_compact`] merges them back into `<Pkg>.package.slean`, removes the compacted
-//!   overlays, and prunes now-empty subdirectories so DEC-12's sparse `readdir` stays 1 syscall.
+//! A build merges none (spec 017 FR61: each module it builds is a file of its own); [`crate::mem_store`]
+//! does, for modules buffered in memory, and a package merged by an earlier slean is still read.
 
 use crate::adapter;
 use crate::format::Profile;
 use crate::lake_traces::Records;
 use crate::merge::{self, MergeOptions};
-use crate::raw::{self, Pack};
+use crate::raw::Pack;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Loose `<Mod>.slean` overlay threshold per package above which [`maybe_auto_compact`] merges
-/// overlays back into `<Pkg>.package.slean` (spec 017 DEC-13: ~64 files, like `git gc --auto`).
+/// The modules built in memory above which [`crate::mem_store`] merges them into
+/// `<Pkg>.package.slean`, rather than writing each to its own file.
 pub const COMPACT_THRESHOLD: usize = 64;
 
 /// Default memory cap across all in-memory buffered packages before spilling the largest package
@@ -91,7 +87,7 @@ pub struct CompactStats {
     pub bytes_written: usize,
 }
 
-/// Returns `true` iff `path` is a readable `Profile::Module` `.slean` pack (never a
+/// Returns `true` iff `path` is a readable `Profile::Module` `.slean` pack of this slean's number (never a
 /// `Profile::Package` pack like `*.package.slean` / `core.slean`, and never a `.tmp` file).
 pub fn is_loose_module_pack(path: &Path) -> bool {
     if path.extension().is_none_or(|e| e != "slean") {
@@ -103,11 +99,11 @@ pub fn is_loose_module_pack(path: &Path) -> bool {
     if name.ends_with(".package.slean") || name == crate::install::CORE {
         return false;
     }
-    let mut head = [0u8; 16];
+    let mut head = [0u8; crate::format::HEADER_LEN];
     std::fs::File::open(path)
         .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
         .is_ok()
-        && raw::is_pack(&head)
+        && crate::held::Is::of(&head) == crate::held::Is::Pack
         && head[12] == Profile::Module as u8
 }
 
@@ -231,7 +227,7 @@ fn lock_package(dst: &Path) -> Result<std::fs::File, String> {
         .write(true)
         .open(&path)
         .map_err(|e| format!("{}: {e}", path.display()))?;
-    f.lock().map_err(|e| format!("{}: {e}", path.display()))?;
+    slean_base::sync::lock_file(&f, false).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(f)
 }
 
@@ -255,7 +251,7 @@ fn overlay_write_lock(dst: &Path) -> Option<std::fs::File> {
         .write(true)
         .open(&path)
         .ok()?;
-    f.lock_shared().ok()?;
+    slean_base::sync::lock_file(&f, true).ok()?;
     Some(f)
 }
 
@@ -298,7 +294,8 @@ pub fn compact_package(
     let _lock = lock_package(&dst)?;
     remove_stale_temps(&dst);
     let overlays = list_loose_overlays(lib_dir);
-    let base_pack = if dst.is_file() {
+    // (one of another number holds nothing that is still read: spec 017 FR73)
+    let base_pack = if dst.is_file() && crate::held::is(&dst) != crate::held::Is::Other {
         let raw_base =
             crate::install::raw_path(&dst).map_err(|e| format!("{}: {e}", dst.display()))?;
         Some(
@@ -391,23 +388,4 @@ pub fn compact_package(
         in_memory_merged: in_mem_modules.len(),
         bytes_written,
     })
-}
-
-/// spec 017 DEC-13 item 2: auto-compacts loose `<Mod>.slean` overlays under `lib_dir` back into
-/// `<Pkg>.package.slean` once loose overlays exceed `threshold` (normally [`COMPACT_THRESHOLD`]).
-/// Packages backed by a CDN-managed `cdn.package.slean` keep their overlays separate so the CDN
-/// pack is never shadowed or modified.
-pub fn maybe_auto_compact(
-    lib_dir: &Path,
-    pkg_name: &str,
-    threshold: usize,
-) -> Result<Option<CompactStats>, String> {
-    if lib_dir.join("cdn.package.slean").is_file() {
-        return Ok(None);
-    }
-    let overlays = list_loose_overlays(lib_dir);
-    if overlays.len() <= threshold {
-        return Ok(None);
-    }
-    compact_package(lib_dir, pkg_name, &[], &Records::new()).map(Some)
 }

@@ -3,7 +3,9 @@
 //! is read. It is unpacked in place: written to a temporary file beside it, then renamed over it,
 //! so that a reader sees the compact file or the raw one, never a part of either (concurrent first
 //! reads each write the same bytes, the same content id). Where its directory cannot be written
-//! (a read-only toolchain), the raw pack goes to the cache `packs` under its content id instead.
+//! (a read-only toolchain), the raw pack goes to the cache `packs` under its content id instead,
+//! where that cannot be written either, to a directory of the user's own for temporary files, and
+//! with nowhere to write at all, into the process's memory (Linux).
 //! Both the compact pack and the raw one it decodes to are mapped, never read into the process's
 //! memory (FR67): the raw pack is written through a mapping of its temporary file.
 
@@ -18,7 +20,7 @@ use std::sync::Arc;
 /// Why a pack could not be made raw where it is read.
 #[derive(Debug)]
 pub enum Error {
-    /// The file could not be read, or no raw copy written anywhere.
+    /// The file could not be read, or no raw copy made anywhere.
     Io(PathBuf, std::io::Error),
     /// Its compact encoding does not decode (corrupt, or not its content id).
     Compact(PathBuf, compact::Error),
@@ -90,10 +92,7 @@ fn unpack_into(dest: &Path, bytes: &Backing) -> Result<(), Unpack> {
             .create_new(true)
             .open(&tmp)
             .map_err(Unpack::Io)?;
-        let raw = compact::decode_into_file(bytes.clone(), &file, false).map_err(|e| match e {
-            compact::Error::Output(e) => Unpack::Io(e),
-            e => Unpack::Decode(e),
-        })?;
+        let raw = decode_into(bytes, &file)?;
         raw.flush().map_err(Unpack::Io)?;
         drop(raw);
         file.sync_all().map_err(Unpack::Io)?;
@@ -124,15 +123,22 @@ pub fn read_mapped(path: &Path) -> Result<Backing, Error> {
     Ok(Arc::new(bytes))
 }
 
+/// A directory that may have a raw copy, or get one, where the pack's own cannot be written: asked for
+/// only then.
+type Place<'a> = &'a dyn Fn() -> Option<PathBuf>;
+
 /// The raw pack the file at `path` is or encodes, unpacked once where it is read ([`self`]):
 /// `path` itself when it is raw or once it has been unpacked in place, else its copy in the cache
-/// `packs` (`$XDG_CACHE_HOME/slean/packs/<content id>.slean`).
+/// `packs` (`$XDG_CACHE_HOME/slean/packs/<content id>.slean`) or in `slean-packs-<user>` among the
+/// temporary files, else one in this process's memory.
 pub fn raw_path(path: &Path) -> Result<PathBuf, Error> {
-    raw_path_in(path, slean_base::cache_dir("packs").as_deref())
+    let cache = || slean_base::cache_dir("packs");
+    let temp = || slean_olean::archive::own_temp_dir("slean-packs");
+    raw_path_in(path, &[&cache, &temp])
 }
 
-/// [`raw_path`] with the cache directory `cache` (none: unpack in place or fail).
-pub fn raw_path_in(path: &Path, cache: Option<&Path>) -> Result<PathBuf, Error> {
+/// [`raw_path`] with `places` in the place of the cache and the temporary files.
+fn raw_path_in(path: &Path, places: &[Place<'_>]) -> Result<PathBuf, Error> {
     if !is_compact_file(path)? {
         return Ok(path.to_path_buf());
     }
@@ -140,17 +146,17 @@ pub fn raw_path_in(path: &Path, cache: Option<&Path>) -> Result<PathBuf, Error> 
     // together, a build's workers) each decoded the pack, a gigabyte and seconds of CPU each, and
     // could run the machine out of memory; the others wait for the lock, then find it raw. With no
     // lock to take (nowhere writable), each unpacks.
-    let _lock = unpack_lock(path, cache);
+    let _lock = unpack_lock(path, places);
     if !is_compact_file(path)? {
         return Ok(path.to_path_buf());
     }
     let bytes = read_mapped(path)?;
-    unpack_read(path, bytes, cache)
+    unpack_read(path, bytes, places)
 }
 
 /// The lock a first read of the pack at `path` holds while it unpacks it: `.<name>.lock` beside
-/// it, else in `cache`; `None` when neither can be written.
-fn unpack_lock(path: &Path, cache: Option<&Path>) -> Option<std::fs::File> {
+/// it, else in the first of `places` that can be written; `None` when none can.
+fn unpack_lock(path: &Path, places: &[Place<'_>]) -> Option<std::fs::File> {
     let name = path.file_name()?.to_string_lossy().into_owned();
     let take = |dir: &Path| -> Option<std::fs::File> {
         let f = std::fs::OpenOptions::new()
@@ -159,35 +165,40 @@ fn unpack_lock(path: &Path, cache: Option<&Path>) -> Option<std::fs::File> {
             .write(true)
             .open(dir.join(format!(".{name}.lock")))
             .ok()?;
-        f.lock().ok()?;
+        slean_base::sync::lock_file(&f, false).ok()?;
         Some(f)
     };
     path.parent().and_then(take).or_else(|| {
-        let c = cache?;
-        std::fs::create_dir_all(c).ok()?;
-        take(c)
+        places.iter().find_map(|place| {
+            let dir = place()?;
+            std::fs::create_dir_all(&dir).ok()?;
+            take(&dir)
+        })
     })
 }
 
 /// [`raw_path_in`] once the file at `path` was mapped, its `bytes`: what it decodes to, written in
-/// place or into `cache`; `path` itself when the bytes are raw already, another process's first
-/// read having made it raw between the encoding's check and the mapping (its rename replaces the
-/// file whole, so the bytes mapped are the compact pack's or the raw one's).
-fn unpack_read(path: &Path, bytes: Backing, cache: Option<&Path>) -> Result<PathBuf, Error> {
+/// place, into one of `places` or into memory; `path` itself when the bytes are raw already,
+/// another process's first read having made it raw between the encoding's check and the mapping
+/// (its rename replaces the file whole, so the bytes mapped are the compact pack's or the raw
+/// one's).
+fn unpack_read(path: &Path, bytes: Backing, places: &[Place<'_>]) -> Result<PathBuf, Error> {
     let b: &[u8] = (*bytes).as_ref();
     if !compact::is_compact(b) {
         return Ok(path.to_path_buf());
     }
-    // A copy an earlier read left in the cache, when the pack itself could not be unpacked (under
+    // The copies an earlier read may have left, when the pack itself could not be unpacked (under
     // its content id; a file too short to have one is the decode's to refuse).
-    let cached = b
-        .get(48..80)
-        .and_then(|id| cache.map(|c| c.join(format!("{}.slean", hex(id)))));
-    if let Some(c) = &cached
-        && c.is_file()
-        && !is_compact_file(c)?
-    {
-        return Ok(c.clone());
+    let id: Option<[u8; 32]> = b.get(48..80).and_then(|id| id.try_into().ok());
+    let copies = || {
+        let id = id?;
+        let dirs = places.iter().filter_map(|place| place());
+        Some(dirs.map(move |dir| dir.join(format!("{}.slean", hex(&id)))))
+    };
+    for c in copies().into_iter().flatten() {
+        if c.is_file() && !is_compact_file(&c)? {
+            return Ok(c);
+        }
     }
     match unpack_into(path, &bytes) {
         Ok(()) => Ok(path.to_path_buf()),
@@ -195,19 +206,60 @@ fn unpack_read(path: &Path, bytes: Backing, cache: Option<&Path>) -> Result<Path
         // Another first read may have renamed its own raw copy over it meanwhile.
         Err(Unpack::Io(_)) if !is_compact_file(path)? => Ok(path.to_path_buf()),
         Err(Unpack::Io(e)) => {
-            let Some(c) = cached else {
-                return Err(Error::Io(path.to_path_buf(), e));
-            };
-            if let Some(dir) = c.parent() {
-                std::fs::create_dir_all(dir).map_err(|e| Error::Io(dir.to_path_buf(), e))?;
+            for c in copies().into_iter().flatten() {
+                if let Some(dir) = c.parent() {
+                    let _ = std::fs::create_dir_all(dir);
+                }
+                match unpack_into(&c, &bytes) {
+                    Ok(()) => return Ok(c),
+                    Err(Unpack::Decode(e)) => return Err(Error::Compact(path.to_path_buf(), e)),
+                    // (the next place, then)
+                    Err(Unpack::Io(_)) => {}
+                }
             }
-            match unpack_into(&c, &bytes) {
-                Ok(()) => Ok(c),
-                Err(Unpack::Decode(e)) => Err(Error::Compact(path.to_path_buf(), e)),
-                Err(Unpack::Io(e)) => Err(Error::Io(c, e)),
+            #[cfg(target_os = "linux")]
+            if let Some(id) = id {
+                match in_memory(id, &bytes) {
+                    Ok(p) => return Ok(p),
+                    Err(Unpack::Decode(e)) => return Err(Error::Compact(path.to_path_buf(), e)),
+                    Err(Unpack::Io(_)) => {}
+                }
             }
+            // The pack's own place: what a user can mend.
+            Err(Error::Io(path.to_path_buf(), e))
         }
     }
+}
+
+/// The compact pack `bytes`, of content id `id`, decoded into this process's memory, once: a path that
+/// only this process can open, as long as it lives.
+#[cfg(target_os = "linux")]
+fn in_memory(id: [u8; 32], bytes: &Backing) -> Result<PathBuf, Unpack> {
+    use std::os::fd::AsRawFd as _;
+    type Kept = Vec<([u8; 32], std::fs::File)>;
+    static KEPT: slean_base::sync::Mutex<Kept> = slean_base::sync::Mutex::new(Vec::new());
+    let path = |f: &std::fs::File| PathBuf::from(format!("/proc/self/fd/{}", f.as_raw_fd()));
+    let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, f)) = kept.iter().find(|(k, _)| *k == id) {
+        return Ok(path(f));
+    }
+    let file = slean_olean::archive::memory_file().map_err(Unpack::Io)?;
+    decode_into(bytes, &file)?;
+    let p = path(&file);
+    kept.push((id, file));
+    Ok(p)
+}
+
+/// The compact pack `bytes` decoded into `file`, new and opened to read and write, through a mapping of
+/// it.
+fn decode_into(
+    bytes: &Backing,
+    file: &std::fs::File,
+) -> Result<slean_olean::archive::WritableMap, Unpack> {
+    compact::decode_into_file(bytes.clone(), file, false).map_err(|e| match e {
+        compact::Error::Output(e) => Unpack::Io(e),
+        e => Unpack::Decode(e),
+    })
 }
 
 #[cfg(test)]
@@ -220,14 +272,18 @@ mod tests {
 
     fn sample() -> Vec<u8> {
         let mut v = ValueTable::default();
-        let a = v.intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Scalar(2)], &[]);
+        let a = v
+            .intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Scalar(2)], &[])
+            .unwrap();
         v.intern(
             value_kind::ARRAY,
             0,
             &[Ref::Value(a), Ref::Value(a)],
             &[3; 9],
-        );
-        let sections: Vec<write::Section> = write::value_sections(&v).into_iter().collect();
+        )
+        .unwrap();
+        let sections: Vec<write::Section> =
+            write::value_sections(&v).unwrap().into_iter().collect();
         write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0
     }
 
@@ -252,10 +308,10 @@ mod tests {
         let raw = sample();
         let file = d.join("core.slean");
         std::fs::write(&file, compact_of(&raw)).unwrap();
-        assert_eq!(raw_path_in(&file, None).unwrap(), file);
+        assert_eq!(raw_path_in(&file, &[]).unwrap(), file);
         assert_eq!(std::fs::read(&file).unwrap(), raw);
         // Raw from then on: read as it is.
-        assert_eq!(raw_path_in(&file, None).unwrap(), file);
+        assert_eq!(raw_path_in(&file, &[]).unwrap(), file);
         assert_eq!(std::fs::read(&file).unwrap(), raw);
         // No temporary file left beside it (its lock stays).
         let left: Vec<_> = std::fs::read_dir(&d)
@@ -306,9 +362,9 @@ mod tests {
         let raw = sample();
         let file = d.join("core.slean");
         std::fs::write(&file, compact_of(&raw)).unwrap();
-        let got: Vec<PathBuf> = std::thread::scope(|s| {
+        let got: Vec<PathBuf> = slean_base::sync::scope(|s| {
             let hs: Vec<_> = (0..8)
-                .map(|_| s.spawn(|| raw_path_in(&file, None).unwrap()))
+                .map(|_| s.spawn(|| raw_path_in(&file, &[]).unwrap()))
                 .collect();
             hs.into_iter().map(|h| h.join().unwrap()).collect()
         });
@@ -337,7 +393,7 @@ mod tests {
         let file = d.join("core.slean");
         std::fs::write(&file, &raw).unwrap();
         assert_eq!(
-            unpack_read(&file, Arc::new(raw.clone()), None).unwrap(),
+            unpack_read(&file, Arc::new(raw.clone()), &[]).unwrap(),
             file
         );
         assert_eq!(std::fs::read(&file).unwrap(), raw);
@@ -345,8 +401,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// spec 017 FR52: a compact pack in a directory that cannot be written is unpacked into the
-    /// cache under its content id, once; a corrupt one is an error and is left as it is.
+    /// spec 017 FR52: a compact pack in a directory that cannot be written is unpacked into the first
+    /// place that can, under its content id, once, and into memory where there is none; a corrupt
+    /// one is an error and is left as it is.
     #[cfg(unix)]
     #[test]
     fn a_read_only_or_corrupt_compact_pack() {
@@ -361,7 +418,11 @@ mod tests {
         std::fs::set_permissions(&tc, std::fs::Permissions::from_mode(0o555)).unwrap();
         // A user who may write anywhere (root) unpacks in place: nothing more to check then.
         if std::fs::write(tc.join("probe"), b"").is_err() {
-            let got = raw_path_in(&file, Some(&cache)).unwrap();
+            // (first a cache that cannot be written either)
+            let (none, dir) = (|| None, || Some(tc.join("cache")));
+            let writable = || Some(cache.clone());
+            let read = || raw_path_in(&file, &[&none, &dir, &writable]).unwrap();
+            let got = read();
             assert!(got.starts_with(&cache), "{}", got.display());
             assert_eq!(std::fs::read(&got).unwrap(), raw);
             assert_eq!(
@@ -370,11 +431,16 @@ mod tests {
                 "the compact file left as it is"
             );
             // The cached copy is found again, without a decode.
-            assert_eq!(raw_path_in(&file, Some(&cache)).unwrap(), got);
-            assert!(
-                raw_path_in(&file, None).is_err(),
-                "no cache: nowhere to unpack"
-            );
+            assert_eq!(read(), got);
+            // With nowhere to write, one in memory on Linux, the same for every read.
+            let nowhere = || raw_path_in(&file, &[&none, &dir]);
+            if cfg!(target_os = "linux") {
+                let got = nowhere().unwrap();
+                assert_eq!(std::fs::read(&got).unwrap(), raw);
+                assert_eq!(nowhere().unwrap(), got);
+            } else {
+                assert!(matches!(nowhere(), Err(Error::Io(p, _)) if p == file));
+            }
         }
         std::fs::set_permissions(&tc, std::fs::Permissions::from_mode(0o755)).unwrap();
         let bad = d.join("bad.slean");
@@ -383,7 +449,7 @@ mod tests {
         b[n / 2] ^= 0x5a;
         std::fs::write(&bad, &b).unwrap();
         if compact::decode(&b).is_err() {
-            assert!(matches!(raw_path_in(&bad, None), Err(Error::Compact(..))));
+            assert!(matches!(raw_path_in(&bad, &[]), Err(Error::Compact(..))));
             assert_eq!(std::fs::read(&bad).unwrap(), b);
         }
         let _ = std::fs::remove_dir_all(&d);

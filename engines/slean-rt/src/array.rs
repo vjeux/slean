@@ -12,21 +12,14 @@ use lean_types::{Boxed, List};
 /// `List.toArray l` (`lean_array_mk`): one array of the list's length, filled in order, as Lean's
 /// runtime builds it.
 pub fn array_mk(l: List<Obj>) -> LArray<Obj> {
-    let mut a = LArray::replicate(l.len(), Obj::boxed(0));
-    {
-        let mut m = a.make_mut();
-        for (i, x) in l.iter().enumerate() {
-            m.set(i, x.clone());
-        }
-    }
-    a
+    let room = LArray::with_capacity(l.len());
+    l.iter().fold(room, |a, x| a.push(x.clone()))
 }
 
 /// `Array.toList a` (`lean_array_to_list`): consed from the last element, as Lean's runtime does.
 pub fn array_to_list(a: LArray<Obj>) -> List<Obj> {
-    (0..a.len()).rev().fold(List::nil(), |l, i| {
-        List::cons(a.get(i).expect("in bounds").clone(), l)
-    })
+    let elems = a.as_slice().iter().rev();
+    elems.fold(List::nil(), |l, x| List::cons(x.clone(), l))
 }
 
 /// `Array.replicate n v` (`lean_mk_array`): a size that does not fit a machine word is out of

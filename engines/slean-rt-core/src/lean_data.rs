@@ -906,6 +906,7 @@ pub unsafe fn lean_nat_shiftr(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_ob
 #[inline(always)]
 pub fn lean_int64_to_int(n: i64) -> lean_obj_res {
     if (LEAN_MIN_SMALL_INT..=LEAN_MAX_SMALL_INT).contains(&n) {
+        // fits: in the range of an `i32` (checked above)
         lean_box(n as i32 as u32 as usize)
     } else {
         // SAFETY: a fresh big integer from a plain value (an allocation, no precondition).
@@ -1167,12 +1168,12 @@ pub fn lean_strict_or(b1: u8, b2: u8) -> u8 {
 pub fn lean_strict_and(b1: u8, b2: u8) -> u8 {
     (b1 != 0 && b2 != 0) as u8
 }
-pub const LEAN_VERSION_MAJOR: usize = 4;
-pub const LEAN_VERSION_MINOR: usize = 35;
-pub const LEAN_VERSION_PATCH: usize = 0;
+pub use slean_base::lean_release::{
+    MAJOR as LEAN_VERSION_MAJOR, MANUAL_ROOT as LEAN_MANUAL_ROOT, MINOR as LEAN_VERSION_MINOR,
+    PATCH as LEAN_VERSION_PATCH,
+};
 pub const LEAN_VERSION_IS_RELEASE: u8 = 1;
 pub const LEAN_SPECIAL_VERSION_DESC: &str = "";
-pub const LEAN_MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.35.0/";
 #[cfg(all(target_arch = "x86_64", target_os = "linux"))]
 pub const LEAN_PLATFORM_TARGET: &str = "x86_64-unknown-linux-gnu";
 #[cfg(all(target_arch = "aarch64", target_os = "linux"))]

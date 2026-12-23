@@ -265,7 +265,7 @@ fn native_elab_rewrite(
         arena_elab::restore_macro_scope(t.inner_mut(), scope);
         return Ok(None);
     };
-    let native = crate::meta::whnf_shadow::rewrite_rule(
+    let native = crate::meta::arena::rewrite_rule(
         meta(t),
         lowered.fvar_objs(),
         |st, intern_name, fvars| lowered.build(st, intern_name, fvars),
@@ -274,7 +274,7 @@ fn native_elab_rewrite(
         e,
         symm,
         config,
-        lowered.aux_full_names(),
+        lowered.scope(),
     )?;
     let Some(rr) = native else {
         arena_elab::restore_macro_scope(t.inner_mut(), scope);
@@ -317,7 +317,6 @@ fn native_elab_rewrite(
             crate::tactic::meta::tactic::rewrite::finish_native(
                 m,
                 mvar_id,
-                config,
                 heq.clone(),
                 rr.rewritten,
             )
@@ -652,7 +651,6 @@ pub mod exports {
         super::rewrite_local_decl(t, &stx, symm, &fvar_id, &config)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.foldRWRulesSeq", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn fold_rw_rules_seq(
         t: &mut TacticM<'_>,
         token: Syntax,
@@ -682,37 +680,6 @@ pub mod exports {
                 .map(drop)
                 .map_err(Exception::from_obj)
         })
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.elabRewrite", boxed)]
-    pub fn elab_rewrite(
-        t: &mut TacticM<'_>,
-        mvar_id: MVarId,
-        e: Expr,
-        stx: Syntax,
-        symm: bool,
-        config: RewriteConfig,
-    ) -> TacticResult<RewriteResult> {
-        crate::tactic::init_ports();
-        super::elab_rewrite(t, &mvar_id, &e, &stx, symm, &config)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.rewriteLocalDeclCore", boxed)]
-    pub fn rewrite_local_decl_core(
-        t: &mut TacticM<'_>,
-        stx: Syntax,
-        symm: bool,
-        fvar_id: FVarId,
-        config: RewriteConfig,
-    ) -> TacticResult<FVarId> {
-        crate::tactic::init_ports();
-        super::rewrite_local_decl_core(t, &stx, symm, &fvar_id, &config)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.finishElabRewrite", boxed)]
-    pub fn finish_elab_rewrite(m: &mut MetaM<'_>, r: RewriteResult) -> MetaResult<RewriteResult> {
-        crate::tactic::init_ports();
-        super::finish_elab_rewrite(m, r)
     }
 
     #[lean_obj::builtin_tactic(

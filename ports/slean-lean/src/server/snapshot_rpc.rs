@@ -33,17 +33,16 @@ use lean_types::prelude::*;
 use proof_state::{BranchOptions, BranchOutcome, CaptureError, ProofState};
 use protocol::{BranchParams, ReleaseParams, ms};
 use serde_json::{Value as JsonValue, json};
+use slean_base::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use store::SnapshotStore;
 
 pub use protocol::is_snapshot_method;
 
-/// A file worker's snapshots and their health. Each worker has its own, in its session (spec 044
-/// FR3): the language server's workers are sessions of one session server (spec 044 FR23), and
-/// one file's snapshot ids answered another file's requests, its captures evicted the other's and
-/// its stuck candidates degraded the other.
+/// A file worker's snapshots and their health. Each worker has its own, its session's where a
+/// process runs several (spec 044 FR3): shared, one file's snapshot ids answered another file's
+/// requests, its captures evicted the other's and its stuck candidates degraded the other.
 struct Snapshots {
     store: Mutex<SnapshotStore<Arc<ProofState>>>,
     /// Abandoned candidates whose tasks still run (each holds a thread and a core until it ends,
@@ -90,9 +89,7 @@ fn store(s: &Snapshots) -> std::sync::MutexGuard<'_, SnapshotStore<Arc<ProofStat
 }
 
 fn available_threads() -> usize {
-    std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(1)
+    slean_base::concurrency::budget()
 }
 
 // ---------------------------------------------------------------------------------------------

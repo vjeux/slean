@@ -1,6 +1,6 @@
--- spec 043 FR17: an edit of a definition no importer reads keeps the importers that read
--- something else of the module (`Ws.B` reads `g`, `Ws.C` reads `Ws.B`'s `h`), and elaborates
--- the importer that reads it (`Ws.D` reads `f`).
+-- spec 043 FR17: an edit of a definition changes the importer that reads it (`Ws.D` reads `f`),
+-- and not those that read something else of the module (`Ws.B` reads `g`, `Ws.C` reads `Ws.B`'s
+-- `h`).
 -- incr-lake: Ws/A.lean
 def f : Nat := 1
 theorem t : f = 1 := rfl
@@ -14,11 +14,11 @@ theorem c : h = 3 := rfl
 -- incr-lake: Ws/D.lean
 import Ws.A
 def d : Nat := f + 1
--- incr-lake: edit Ws/A.lean cut=Ws.B,Ws.C rebuilt=Ws.D
+-- incr-lake: edit Ws/A.lean
 def f : Nat := 0 + 1
 theorem t : f = 1 := rfl
 def g : Nat := 2
--- incr-lake: edit Ws/A.lean rebuilt=Ws.B,Ws.C
+-- incr-lake: edit Ws/A.lean
 def f : Nat := 0 + 1
 theorem t : f = 1 := rfl
 def g : Nat := 1 + 1

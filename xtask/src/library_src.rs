@@ -11,6 +11,12 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// Where a build of the library from its sources is, in the repository at `root`.
+pub(crate) fn out_dir(root: &Path) -> PathBuf {
+    use slean_base::lean_release::{MAJOR, MINOR};
+    root.join(format!("target/slean-library/{MAJOR}.{MINOR}"))
+}
+
 /// The bootstrap package of Lean's own build (`src/lakefile.toml.in`): Lean's libraries, built as
 /// Lean artifacts only (no C, no archives), with the options Lean's build sets.
 pub(crate) fn lakefile(src: &Path, build: &Path, include: &Path) -> String {
@@ -29,7 +35,7 @@ srcDir = {src}
 irDir = "lib/temp"
 leanLibDir = "lib/lean"
 nativeLibDir = "lib/lean"
-moreLeanArgs = ["-Dinterpreter.prefer_native=false", "-Dpp.rawOnError=true"]
+moreLeanArgs = ["-Dinterpreter.prefer_native=false", "-Dinternal.parseQuotWithCurrentStage=true", "-Dpp.rawOnError=true"]
 moreLeancArgs = ["-I", {include}]
 leanOptions.linter.coreInternal = true
 
@@ -374,6 +380,31 @@ fn toolchain_key(toolchain: &Path) -> Result<String, String> {
     ))
 }
 
+/// spec 040 FR97: that `toolchain`'s core library is its own compiler's: its `lean` built it from the
+/// sources ([`FROM_SOURCE`], which names that `lean`), or a `lean` of the same sources did (spec 004
+/// FR81: the build stamp says so), or it's a release, whose packing took it from such a toolchain. The
+/// core of a check's toolchain can be another compiler's (`--core-of-any-compiler`).
+pub(crate) fn built_by_its_lean(toolchain: &Path) -> Result<(), String> {
+    if toolchain.join(crate::release::MANIFEST).is_file() {
+        return Ok(());
+    }
+    let built = std::fs::read_to_string(toolchain.join("lib/lean").join(FROM_SOURCE)).ok();
+    if built.is_some_and(|k| toolchain_key(toolchain).is_ok_and(|key| key == k)) {
+        return Ok(());
+    }
+    let stamp =
+        std::fs::read_to_string(toolchain.join(crate::util::BUILD_STAMP)).unwrap_or_default();
+    let stamp: serde_json::Value = serde_json::from_str(&stamp).unwrap_or_default();
+    if stamp[crate::util::CORE_IS_ITS_OWN] == true {
+        return Ok(());
+    }
+    Err(format!(
+        "{}: its core library is another compiler's, or of unknown origin: build the toolchain with \
+         `cargo xtask slean`",
+        toolchain.display()
+    ))
+}
+
 /// The environment of the library build's `lake`: `PATH` (the toolchain's `bin` first) and `HOME`,
 /// nothing else of the caller's, but `SLEAN_LOG` when it is set: a log changes no output, and
 /// `SLEAN_LOG=cold-tail-trace=<file>` must reach every `lean` the build runs for the bootstrap
@@ -621,6 +652,39 @@ pub(crate) fn build_and_install(
 
 #[cfg(test)]
 mod tests {
+    /// spec 040 FR97: a toolchain whose core library another `lean` built, or one of unknown origin,
+    /// is refused; one built from the sources by its own `lean`, or by one of the same sources, is not,
+    /// nor is a release.
+    #[test]
+    fn a_core_library_of_another_lean_is_refused() {
+        let tc = std::env::temp_dir().join(format!("slean-library-of-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tc);
+        for d in ["bin", "lib/lean"] {
+            std::fs::create_dir_all(tc.join(d)).unwrap();
+        }
+        let lean = tc
+            .join("bin")
+            .join(format!("lean{}", std::env::consts::EXE_SUFFIX));
+        let marker = tc.join("lib/lean").join(super::FROM_SOURCE);
+        std::fs::write(&lean, "a slean").unwrap();
+        let refused = super::built_by_its_lean(&tc).unwrap_err();
+        assert!(refused.contains("another compiler's"), "{refused}");
+        let stamp = tc.join(crate::util::BUILD_STAMP);
+        for (own, ok) in [(true, true), (false, false)] {
+            let field = crate::util::CORE_IS_ITS_OWN;
+            std::fs::write(&stamp, format!("{{\"{field}\": {own}}}")).unwrap();
+            assert_eq!(super::built_by_its_lean(&tc).is_ok(), ok);
+        }
+        std::fs::write(&marker, super::toolchain_key(&tc).unwrap()).unwrap();
+        assert_eq!(super::built_by_its_lean(&tc), Ok(()));
+        std::fs::write(&lean, "a later slean").unwrap();
+        assert!(super::built_by_its_lean(&tc).is_err());
+        std::fs::remove_file(&marker).unwrap();
+        std::fs::write(tc.join(crate::release::MANIFEST), "{}").unwrap();
+        assert_eq!(super::built_by_its_lean(&tc), Ok(()));
+        std::fs::remove_dir_all(&tc).unwrap();
+    }
+
     /// spec 004 FR31: a toolchain takes the library another toolchain of the same sources built
     /// from source: each module's `.slean` and `.ilean` (in directories or not), the static
     /// archives and the from-source marker, none of that toolchain's own files (its libraries, a

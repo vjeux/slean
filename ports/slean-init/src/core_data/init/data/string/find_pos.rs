@@ -1,16 +1,9 @@
 //! Init/Data/String/FindPos.lean (Lean 4, Apache 2.0): `String.Slice.posLE` and
 //! `String.Slice.Pos.prevn` (spec 002 FR29), on the slice's bytes (a slice position is its offset).
 
+use super::slice::bytes;
 use lean_obj::{Nat, Value};
-use lean_types::init::data::string::defs::{Slice, SliceApi, SlicePos};
-
-/// The slice's bytes.
-fn bytes(s: &Slice) -> &[u8] {
-    let b = s.start_inclusive().as_obj().unbox().unwrap_or(0);
-    let e = s.end_exclusive().as_obj().unbox().unwrap_or(0);
-    let all = s.str().as_bytes();
-    &all[b.min(all.len())..e.min(all.len()).max(b.min(all.len()))]
-}
+use lean_types::init::data::string::defs::{Slice, SlicePos};
 
 /// The largest valid position at most `i` (`posLE`): a character's first byte, or the end.
 fn pos_le(b: &[u8], i: usize) -> usize {

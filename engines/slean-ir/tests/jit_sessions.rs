@@ -12,12 +12,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Once};
 
 use slean_ir::abi::{self, Obj};
-use slean_ir::code::{Code, FnId, intern, name_of};
+use slean_ir::code::{Code, FnId, HERE, World, intern, name_of};
 use slean_ir::interp::{Env, SharedEnv};
 use slean_ir::jit::{Jit, JitEnv};
 use slean_ir::name::Name;
 use slean_ir::types::{
-    Arg, Decl, DeclInfo, Expr, ExternEntry, FnBody, Instr, IrType, Param, Terminal,
+    Arg, Decl, DeclInfo, Expr, ExternEntry, FnBody, Instr, IrType, LitObj, LitVal, Param, Terminal,
 };
 
 thread_local! {
@@ -42,7 +42,17 @@ extern "C" fn session_tag_boxed(_: Obj) -> Obj {
 /// every interpreter and every session runs the same code.
 struct Decls {
     decls: HashMap<Name, Arc<Decl>>,
-    codes: Mutex<HashMap<Name, Arc<Code>>>,
+    codes: Codes,
+}
+
+/// The code of each declaration, made once.
+type Codes = Arc<Mutex<HashMap<Name, Arc<Code>>>>;
+
+/// The codes of the declarations every environment of these tests imports ([`decls`]): one of each,
+/// whichever environment finds it, as an imported declaration has in a process running sessions.
+fn imported() -> Codes {
+    static CODES: std::sync::OnceLock<Codes> = std::sync::OnceLock::new();
+    CODES.get_or_init(Default::default).clone()
 }
 
 impl Env for Decls {
@@ -56,6 +66,9 @@ impl Env for Decls {
                 .or_insert_with(|| Arc::new(slean_ir::code::compile(d).unwrap()))
                 .clone(),
         )
+    }
+    fn stock_links(&self, _: &Name) -> bool {
+        true
     }
     fn symbol_stem(&self, f: &Name) -> String {
         f.mangle("l_")
@@ -85,7 +98,7 @@ impl Env for Decls {
         SHARED_COPIES.fetch_add(1, Ordering::Relaxed);
         Some(Arc::new(Decls {
             decls: self.decls.clone(),
-            codes: Mutex::new(HashMap::new()),
+            codes: self.codes.clone(),
         }))
     }
 }
@@ -94,7 +107,7 @@ impl Env for Decls {
 static SHARED_COPIES: AtomicUsize = AtomicUsize::new(0);
 
 impl JitEnv for Decls {
-    fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
+    fn body(&self, f: &Name) -> Option<Arc<Decl>> {
         self.decls.get(f).cloned()
     }
 }
@@ -175,7 +188,7 @@ fn decls() -> HashMap<Name, Arc<Decl>> {
 fn setup() {
     static INIT: Once = Once::new();
     INIT.call_once(|| {
-        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
             .expect("load libleanshared");
         // SAFETY: the runtime is loaded; initialized once.
         unsafe { abi::lean_initialize_runtime_module() };
@@ -186,6 +199,7 @@ fn setup() {
         abi::set_session_hooks(abi::SessionHooks {
             id: bound_session,
             hold,
+            hold_init: hold,
         });
     });
 }
@@ -202,7 +216,7 @@ fn compiled_code_reads_each_sessions_constants() {
     setup();
     let env = Arc::new(Decls {
         decls: decls(),
-        codes: Mutex::new(HashMap::new()),
+        codes: imported(),
     });
     let f = Name::from_dotted("Test.f");
     let _ = intern(&f);
@@ -247,7 +261,7 @@ fn a_sessions_recorded_environment_is_its_shared_copy() {
     setup();
     let env: Arc<dyn Env> = Arc::new(Decls {
         decls: decls(),
-        codes: Mutex::new(HashMap::new()),
+        codes: imported(),
     });
     let made = SHARED_COPIES.load(Ordering::Relaxed);
     bind(7);
@@ -275,12 +289,12 @@ fn compiled_code_runs_in_a_session_that_recorded_no_environment() {
     setup();
     let env = Arc::new(Decls {
         decls: decls(),
-        codes: Mutex::new(HashMap::new()),
+        codes: imported(),
     });
     // The environment the code calls back with, gone once compiled (the handle only refers to it).
     let compiling: Arc<SharedEnv> = Arc::new(Decls {
         decls: decls(),
-        codes: Mutex::new(HashMap::new()),
+        codes: imported(),
     });
     let f = Name::from_dotted("Test.f");
     let _ = intern(&f);
@@ -297,7 +311,7 @@ fn compiled_code_runs_in_a_session_that_recorded_no_environment() {
     bind(3);
     let other: Arc<dyn Env> = Arc::new(Decls {
         decls: decls(),
-        codes: Mutex::new(HashMap::new()),
+        codes: imported(),
     });
     slean_ir::interp::with_interpreter(other, None, |_| ());
     // A session that recorded none runs the code.
@@ -314,19 +328,19 @@ fn compiled_code_runs_in_a_session_that_recorded_no_environment() {
 /// declaration the code reads (another module's environment: `Real.termπ._closed_2`, read by a
 /// notation's compiled parser) reads it with an environment that holds it, one another session
 /// recorded, instead of raising `unknown declaration` (which no release build unwinds through
-/// compiled code: a session server aborted with every session it ran); its value is still the
+/// compiled code: the process aborted with every session it ran); its value is still the
 /// running session's.
 #[test]
 fn compiled_code_reads_a_declaration_its_sessions_environment_lacks() {
     setup();
     let env = Arc::new(Decls {
         decls: decls(),
-        codes: Mutex::new(HashMap::new()),
+        codes: imported(),
     });
     // The environment the code calls back with, gone once compiled (the handle only refers to it).
     let compiling: Arc<SharedEnv> = Arc::new(Decls {
         decls: decls(),
-        codes: Mutex::new(HashMap::new()),
+        codes: imported(),
     });
     let f = Name::from_dotted("Test.f");
     let _ = intern(&f);
@@ -343,7 +357,7 @@ fn compiled_code_reads_a_declaration_its_sessions_environment_lacks() {
     bind(25);
     let holder: Arc<dyn Env> = Arc::new(Decls {
         decls: decls(),
-        codes: Mutex::new(HashMap::new()),
+        codes: imported(),
     });
     slean_ir::interp::with_interpreter(holder, None, |_| ());
     // The running session's recorded environment lacks it.
@@ -352,7 +366,7 @@ fn compiled_code_reads_a_declaration_its_sessions_environment_lacks() {
     without.remove(&Name::from_dotted("Test.c"));
     let lacking: Arc<dyn Env> = Arc::new(Decls {
         decls: without,
-        codes: Mutex::new(HashMap::new()),
+        codes: imported(),
     });
     slean_ir::interp::with_interpreter(lacking, None, |_| ());
     // SAFETY: as in `compiled_code_reads_each_sessions_constants`.
@@ -373,12 +387,12 @@ fn compiled_codes_call_back_records_no_environment_as_the_sessions() {
     setup();
     let env = Arc::new(Decls {
         decls: decls(),
-        codes: Mutex::new(HashMap::new()),
+        codes: imported(),
     });
     // The environment the code calls back with, gone once compiled (the handle only refers to it).
     let compiling: Arc<SharedEnv> = Arc::new(Decls {
         decls: decls(),
-        codes: Mutex::new(HashMap::new()),
+        codes: imported(),
     });
     let f = Name::from_dotted("Test.f");
     let _ = intern(&f);
@@ -395,7 +409,7 @@ fn compiled_codes_call_back_records_no_environment_as_the_sessions() {
     bind(50);
     let other: Arc<dyn Env> = Arc::new(Decls {
         decls: decls(),
-        codes: Mutex::new(HashMap::new()),
+        codes: imported(),
     });
     slean_ir::interp::with_interpreter(other, None, |_| ());
     // A session that recorded none runs the code, which calls back for the constant.
@@ -426,7 +440,7 @@ impl IdEnv {
             id,
             decls: Decls {
                 decls,
-                codes: Mutex::new(HashMap::new()),
+                codes: imported(),
             },
         }
     }
@@ -461,7 +475,11 @@ impl Env for IdEnv {
         (abi::lean_box(0), abi::lean_box(0))
     }
     fn shared(&self) -> Option<Arc<SharedEnv>> {
-        Some(Arc::new(IdEnv::new(self.id, self.decls.decls.clone())))
+        let (decls, codes) = (self.decls.decls.clone(), self.decls.codes.clone());
+        Some(Arc::new(IdEnv {
+            id: self.id,
+            decls: Decls { decls, codes },
+        }))
     }
 }
 
@@ -482,7 +500,9 @@ fn a_sessions_import_environment_answers_its_call_backs() {
     let other: Arc<dyn Env> = Arc::new(IdEnv::new(5202, HashMap::new()));
     slean_ir::interp::with_interpreter(other, None, |_| ());
     let session = slean_ir::interp::session_env().map(|e| e.identity());
-    let holder = slean_ir::interp::holder_of(f).map(|e| e.identity());
+    let holder = slean_ir::interp::kept_envs()
+        .find(|e| slean_ir::interp::holds(&**e, f))
+        .map(|e| e.identity());
     bind(0);
     assert_eq!(
         session,
@@ -492,9 +512,185 @@ fn a_sessions_import_environment_answers_its_call_backs() {
     assert_eq!(holder, Some((5201, 0)), "its import holds it");
 }
 
+impl JitEnv for IdEnv {
+    fn body(&self, f: &Name) -> Option<Arc<Decl>> {
+        self.decls.body(f)
+    }
+}
+
+/// An environment of the identity `id` whose declarations have the names every one of these
+/// environments gives its own, for another value `n`: the constant `Twice.c := n`, `Twice.h x := n`,
+/// `Twice.read x := Twice.c` and `Twice.call x := Twice.h x`; those of the module being elaborated.
+/// (`Twice` with the first digits of `id`, a test's own: code of one name is compiled by one thread
+/// at a time.)
+fn twice(id: usize, n: usize) -> Arc<IdEnv> {
+    twice_in(id, n, HERE)
+}
+
+/// The name of `s` in the environments of the test `id` belongs to ([`twice`]).
+fn twice_name(id: usize, s: &str) -> Name {
+    Name::from_dotted(&format!("Twice{}.{s}", id / 100))
+}
+
+/// [`twice`], its declarations in the world `world`: an imported module's.
+fn twice_in(id: usize, n: usize, world: World) -> Arc<IdEnv> {
+    let name = |s: &str| twice_name(id, s);
+    let x = Param {
+        x: 1,
+        borrow: true,
+        ty: IrType::Object,
+    };
+    let lit = Expr::Lit(
+        LitVal::Num(slean_ir::types::Nat::Small(n as u64)),
+        LitObj::default(),
+    );
+    let decl = |s: &str, params: Vec<Param>, e: Expr| {
+        let d = Decl::Fdecl {
+            name: name(s),
+            params,
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: vec![Instr::Vdecl(2, IrType::Object, e)],
+                term: Terminal::Ret(Arg::Var(2)),
+            },
+            info: info(2),
+        };
+        (name(s), Arc::new(d))
+    };
+    let decls = HashMap::from([
+        decl("c", vec![], lit.clone()),
+        decl("h", vec![x.clone()], lit),
+        decl("read", vec![x.clone()], Expr::Fap(name("c"), vec![])),
+        decl("call", vec![x], Expr::Fap(name("h"), vec![Arg::Var(1)])),
+    ]);
+    let codes = decls.iter().map(|(name, d)| {
+        let mut code = slean_ir::code::compile(d).unwrap();
+        code.world = world;
+        (name.clone(), Arc::new(code))
+    });
+    let codes = Arc::new(Mutex::new(codes.collect()));
+    Arc::new(IdEnv {
+        id,
+        decls: Decls { decls, codes },
+    })
+}
+
+/// `Twice.<f>` of `env`, compiled as the interpreter compiles it once it ran often.
+fn compiled_hot(env: &Arc<IdEnv>, f: &str) -> extern "C" fn(Obj) -> Obj {
+    let code = env.code(intern(&twice_name(env.id, f))).expect("its code");
+    slean_ir::jit::compile_hot(env.clone(), &code, &Default::default());
+    let jit = code.jit_code().expect("compiled");
+    // SAFETY: native code of a function taking and returning an object, kept for the process.
+    unsafe { std::mem::transmute::<usize, extern "C" fn(Obj) -> Obj>(jit.unboxed) }
+}
+
+/// spec 015 FR75: two declarations of one name in one session (what two `#eval`s, or two
+/// alternatives of `first`, compile): code compiled from each reads its own constant, whichever ran
+/// first, and whichever environment the interpreter that runs it is on.
+#[test]
+fn compiled_code_reads_the_constant_its_own_environment_gives() {
+    setup();
+    bind(60);
+    let (a, b) = (twice(6001, 1), twice(6002, 2));
+    let (of_a, of_b) = (compiled_hot(&a, "read"), compiled_hot(&b, "read"));
+    let x = abi::lean_box(0);
+    let read = [of_a, of_b, of_a, of_b].map(|f| abi::lean_unbox(f(x)));
+    bind(61);
+    let on_the_other = slean_ir::interp::with_interpreter(b, None, |_| abi::lean_unbox(of_a(x)));
+    bind(0);
+    assert_eq!(read, [1, 2, 1, 2]);
+    assert_eq!(on_the_other, 1);
+}
+
+/// spec 015 FR75: compiled code calls the function the environment it was compiled in gives, not the
+/// one of that name in the environment of the interpreter that runs it; also once the session has
+/// gone on from its own environment, which nothing else keeps (a closure over the code of an
+/// alternative of `first` that failed).
+#[test]
+fn compiled_code_calls_the_function_its_own_environment_gives() {
+    setup();
+    bind(62);
+    let (a, b) = (twice(6201, 1), twice(6202, 2));
+    let (of_a, of_b) = (compiled_hot(&a, "call"), compiled_hot(&b, "call"));
+    drop(a);
+    let x = abi::lean_box(0);
+    let called = slean_ir::interp::with_interpreter(b, None, |_| {
+        [of_a, of_b, of_a].map(|f| abi::lean_unbox(f(x)))
+    });
+    bind(0);
+    assert_eq!(called, [1, 2, 1]);
+}
+
+/// spec 015 FR75: a function that was not looked up when the code calling it was compiled is the one
+/// the caller's module means also once that environment is gone: what an environment gives that
+/// has the caller itself, not what the running session's own has under the name.
+#[test]
+fn a_function_not_looked_up_yet_is_its_callers_modules() {
+    setup();
+    bind(63);
+    let first = twice_in(6301, 1, 9001);
+    let of_first = compiled_hot(&first, "call");
+    drop(first);
+    slean_ir::interp::forget_session(63);
+    bind(64);
+    let import: Arc<dyn Env> = twice_in(6302, 1, 9001);
+    slean_ir::interp::note_bound_session_env(&import);
+    let x = abi::lean_box(0);
+    let v = slean_ir::interp::with_interpreter(twice_in(6303, 2, 9002), None, |_| {
+        abi::lean_unbox(of_first(x))
+    });
+    bind(0);
+    assert_eq!(v, 1);
+}
+
+/// spec 015 FR75: code whose calls back need the environment of an import runs whatever the session
+/// imports later (a session keeps its newest four imports otherwise): code compiled in the session,
+/// and code compiled in another one that its interpreter entered.
+#[test]
+fn an_import_whose_compiled_code_ran_is_kept() {
+    setup();
+    let import = |env: &Arc<IdEnv>| {
+        let env: Arc<dyn Env> = env.clone();
+        slean_ir::interp::note_bound_session_env(&env);
+    };
+    let x = abi::lean_box(0);
+    bind(65);
+    let first = twice_in(6501, 1, 9101);
+    import(&first);
+    let of_first = compiled_hot(&first, "call");
+    let IdEnv { decls, .. } = &*first;
+    let (decls, codes) = (decls.decls.clone(), decls.codes.clone());
+    drop(first);
+    let more = |ids: usize| {
+        for k in 2..9 {
+            import(&twice_in(ids + k, k, 9100 + k as World));
+        }
+    };
+    more(6500);
+    let compiled_here = abi::lean_unbox(of_first(x));
+    slean_ir::interp::forget_session(65);
+    bind(66);
+    let again = Arc::new(IdEnv {
+        id: 6551,
+        decls: Decls { decls, codes },
+    });
+    import(&again);
+    let call = intern(&twice_name(6500, "call"));
+    let entered = slean_ir::interp::with_interpreter(again.clone(), None, |i| {
+        i.call_values(call, &[x as u64])
+    });
+    drop(again);
+    more(6560);
+    let compiled_there = abi::lean_unbox(of_first(x));
+    bind(0);
+    assert_eq!((compiled_here, entered as Obj), (1, abi::lean_box(1)));
+    assert_eq!(compiled_there, 1);
+}
+
 /// The test's declarations as an environment registered for the process (`register_env`, its
-/// number `.0`): a stub closure made on it carries that number, and runs on it.
-struct Registered(AtomicUsize, Decls);
+/// number `.0`): a stub closure made on it carries that number, and runs on it. How often it was asked
+/// for the function of one is counted in `.2`.
+struct Registered(AtomicUsize, Decls, Arc<AtomicUsize>);
 
 impl Registered {
     /// `decls` registered: the environment, its number set.
@@ -503,8 +699,9 @@ impl Registered {
             AtomicUsize::new(0),
             Decls {
                 decls,
-                codes: Mutex::new(HashMap::new()),
+                codes: imported(),
             },
+            Default::default(),
         ));
         let i = slean_ir::interp::register_env(env.clone());
         env.0.store(i, Ordering::Relaxed);
@@ -549,9 +746,20 @@ impl Env for Registered {
             AtomicUsize::new(self.0.load(Ordering::Relaxed)),
             Decls {
                 decls: self.1.decls.clone(),
-                codes: Mutex::new(HashMap::new()),
+                codes: self.1.codes.clone(),
             },
+            self.2.clone(),
         )))
+    }
+    unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
+        self.2.fetch_add(1, Ordering::Relaxed);
+        self.code(abi::lean_unbox(o) as FnId).unwrap()
+    }
+}
+
+impl JitEnv for Registered {
+    fn body(&self, f: &Name) -> Option<Arc<Decl>> {
+        self.1.body(f)
     }
 }
 
@@ -611,4 +819,108 @@ fn a_stub_closure_leaves_the_sessions_recorded_environment() {
         own.identity(),
         "the session's environment, not the closure's"
     );
+}
+
+/// The function a closure runs.
+fn function_of(closure: Obj) -> usize {
+    // SAFETY: a live closure.
+    unsafe { (*(closure as *const abi::lean_closure_object)).m_fun as usize }
+}
+
+/// The closure `c` applied to one more argument, the one it lacks.
+fn apply(c: Obj) -> usize {
+    // SAFETY: a live closure, with a reference for the call.
+    unsafe {
+        abi::lean_inc(c);
+        abi::lean_unbox(abi::lean_apply_n(c, 1, [abi::lean_box(1)].as_mut_ptr()))
+    }
+}
+
+/// `<name>.f x y := x` and `<name>.mk x := pap <name>.f x`, in an environment of their own.
+fn makes_closures(name: &str) -> (Arc<Registered>, [Name; 2]) {
+    let names = ["f", "mk"].map(|s| Name::from_dotted(&format!("{name}.{s}")));
+    let param = |x| Param {
+        x,
+        borrow: false,
+        ty: IrType::Object,
+    };
+    let decl = |name: &Name, params, instrs, result| {
+        let d = Decl::Fdecl {
+            name: name.clone(),
+            params,
+            ty: IrType::Object,
+            body: FnBody {
+                instrs,
+                term: Terminal::Ret(Arg::Var(result)),
+            },
+            info: info(2),
+        };
+        (name.clone(), Arc::new(d))
+    };
+    let pap = Expr::Pap(names[0].clone(), vec![Arg::Var(1)]);
+    let env = Registered::new(HashMap::from([
+        decl(&names[0], vec![param(1), param(2)], vec![], 1),
+        decl(
+            &names[1],
+            vec![param(1)],
+            vec![Instr::Vdecl(2, IrType::Object, pap)],
+            2,
+        ),
+    ]));
+    (env, names)
+}
+
+/// The entry of `f`, compiled as the interpreter compiles it once it ran often.
+fn entry_of(env: &Arc<Registered>, f: &Name) -> usize {
+    let code = env.code(intern(f)).unwrap();
+    slean_ir::jit::compile_hot(env.clone(), &code, &Default::default());
+    code.jit_code().expect("compiled").unboxed
+}
+
+/// spec 015 FR86: saved, a closure over code compiled just in time is the interpreter's own over the same
+/// function, with the same arguments, in the environment that compiled it.
+#[test]
+fn a_closure_over_compiled_code_is_saved_as_the_interpreters() {
+    setup();
+    bind(0);
+    let (env, [f, _]) = makes_closures("Saved");
+    let entry = entry_of(&env, &f);
+    let made = slean_ir::interp::with_interpreter(env, None, |i| {
+        i.pap(intern(&f), &mut [abi::lean_box(7)])
+    });
+    assert_eq!(function_of(made), entry);
+    // SAFETY: live closures.
+    let saved = |c| unsafe { slean_ir::interp::stub_of_compiled(c) };
+    let stub = saved(made).expect("a closure of the interpreter's");
+    assert!(slean_ir::interp::is_stub_fn(function_of(stub)));
+    assert_eq!((apply(stub), apply(made)), (7, 7));
+    assert!(saved(stub).is_none());
+}
+
+/// spec 015 FR85: a closure over a function runs its compiled code, whoever makes the closure and
+/// whenever: the interpreter, which found no native code for the function at first; compiled code; and one
+/// made before the function was compiled, whose stub looks its function up once.
+#[test]
+fn a_closure_runs_its_functions_compiled_code_whenever_it_was_made() {
+    setup();
+    bind(0);
+    let (env, [f, mk]) = makes_closures("Late");
+    slean_ir::interp::with_interpreter(env.clone(), None, |i| {
+        let make = |x: usize| i.call_values(intern(&mk), &[abi::lean_box(x) as u64]) as Obj;
+        let early = make(7);
+        assert!(slean_ir::interp::is_stub_fn(function_of(early)));
+        assert_eq!((apply(early), apply(early)), (7, 7));
+        let entry = entry_of(&env, &f);
+        let late = [make(8), i.pap(intern(&f), &mut [abi::lean_box(9)])];
+        assert_eq!(late.map(function_of), [entry; 2], "the interpreter's");
+        assert_eq!((apply(early), late.map(apply)), (7, [8, 9]));
+        assert_eq!(env.2.load(Ordering::Relaxed), 1, "looked up once");
+
+        // SAFETY: native code of a function taking and returning an object, kept for the process.
+        let native =
+            unsafe { std::mem::transmute::<usize, extern "C" fn(Obj) -> Obj>(entry_of(&env, &mk)) };
+        let of_native = native(abi::lean_box(10));
+        assert_eq!(function_of(of_native), entry, "compiled code's");
+        assert_eq!(apply(of_native), 10);
+    });
 }

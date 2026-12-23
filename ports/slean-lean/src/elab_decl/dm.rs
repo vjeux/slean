@@ -91,16 +91,6 @@ pub fn with_do_ctx<T>(
     m.with_ctx(ctx, |m| k(m))
 }
 
-/// A term context change seen from `DoElabM`.
-pub fn with_term_ctx<T>(
-    m: &mut DoElabM<'_>,
-    ctx: &TermContext,
-    k: impl FnOnce(&mut DoElabM<'_>) -> T,
-) -> T {
-    let mut d = m.map_inner(|t| t.rebind(ctx));
-    k(&mut d)
-}
-
 /// A `MetaM` context change seen from `DoElabM` (`mapMetaM`).
 pub fn with_meta_ctx<T>(
     m: &mut DoElabM<'_>,
@@ -236,13 +226,6 @@ pub fn term_fn(
 pub fn run(m: &mut DoElabM<'_>, x: &Obj, args: Vec<Obj>) -> R<Obj> {
     Closure::cast_ref(x)
         .call(m, args)
-        .map_err(Exception::from_obj)
-}
-
-/// `x args` for a `TermElabM` action, from `DoElabM` (`liftM`).
-pub fn run_term(m: &mut DoElabM<'_>, x: &Obj, args: Vec<Obj>) -> R<Obj> {
-    Closure::cast_ref(x)
-        .call(term(m), args)
         .map_err(Exception::from_obj)
 }
 

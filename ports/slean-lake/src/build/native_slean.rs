@@ -10,9 +10,9 @@ use crate::config::module as md;
 use crate::slean_files::{self, Held};
 use lean_obj::{LString, Obj};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use slean_base::sync::OnceLock;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 /// Whether this process builds natively.
 pub fn enabled() -> bool {
@@ -42,6 +42,13 @@ fn toolchain_root() -> Option<PathBuf> {
     .clone()
 }
 
+/// Whether the modules this process builds are slean's (spec 017 FR73): its toolchain's `lean` is slean's,
+/// whether it writes packs or, under `SLEAN_PACK=0`, `.olean` files.
+pub fn slean_s_lean() -> bool {
+    static E: OnceLock<bool> = OnceLock::new();
+    *E.get_or_init(|| toolchain_root().is_some_and(|r| slean_files::writes_slean(&r)))
+}
+
 /// The toolchain's library directory (where its core store, a delta's base, is).
 fn toolchain_lib_dir() -> Option<PathBuf> {
     Some(toolchain_root()?.join("lib").join("lean"))
@@ -52,8 +59,8 @@ fn toolchain_lib_dir() -> Option<PathBuf> {
 /// the toolchain's. Listed once per library directory and process (spec 031 FR85 step 2.1: a
 /// build's packages do not change while it runs, and `held` asks for every module three times).
 fn search_dirs(lib: &Path) -> Vec<PathBuf> {
-    static DIRS: std::sync::Mutex<Option<std::collections::HashMap<PathBuf, Vec<PathBuf>>>> =
-        std::sync::Mutex::new(None);
+    static DIRS: slean_base::sync::Mutex<Option<std::collections::HashMap<PathBuf, Vec<PathBuf>>>> =
+        slean_base::sync::Mutex::new(None);
     let mut g = DIRS.lock().unwrap_or_else(|e| e.into_inner());
     g.get_or_insert_with(Default::default)
         .entry(lib.to_path_buf())
@@ -111,6 +118,16 @@ pub fn held(m: &Obj) -> Option<(Held, String, Vec<PathBuf>)> {
     Some((h, name, dirs))
 }
 
+/// spec 017 DEC-12: module `m`, whose outputs were removed, out of the package pack holding it, if one
+/// does (`slean_pack::held::hide`).
+pub fn hide(m: &Obj) -> std::io::Result<()> {
+    let lib = path(&crate::config::package::lean_lib_dir(md::module_pkg(m)));
+    match dotted(&lib, &path(&md::olean_file(m.clone()))) {
+        Some(name) => slean_files::hide(&lib, &name),
+        None => Ok(()),
+    }
+}
+
 /// The `.slean` path `lean -o` writes module `m` to in native mode, in place of its `.olean`.
 pub fn output_file(olean: &FilePath) -> FilePath {
     FilePath::mk(LString::new(
@@ -157,7 +174,7 @@ pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<String, P
     // pool from a worker that is one of its threads may run another build job meanwhile, one that
     // waits for this one (a deadlock when the workers were rayon's: Lake's tests/lake/tests/trace,
     // a numeric trace).
-    let files = std::thread::scope(|s| {
+    let files = slean_base::sync::scope(|s| {
         s.spawn(|| slean_pack::held::module_files(held, name))
             .join()
             .map_err(|_| "decoding panicked".to_string())
@@ -258,9 +275,10 @@ pub fn own_file(m: &Obj) -> Option<PathBuf> {
 
 /// spec 031 FR60 (DIFFERENCES.md: Lake's artifact cache holds `.slean` files): the artifact cache's
 /// copy, in its artifact directory `dir`, of a module held in its own `.slean`: named by the hash of
-/// the whole module, so that each version of it has a file of its own.
+/// the whole module, so that each version of it has a file of its own, and by the slean build that
+/// wrote it (spec 031 FR128), whose pack another build may not read.
 pub fn cached_file(dir: &Path, module: &ModuleHash) -> PathBuf {
-    dir.join(format!("{module}.slean"))
+    dir.join(format!("{module}.{}.slean", slean_ir::jit::aot::build_id()))
 }
 
 /// `held`'s path as Lean's `FilePath`.
@@ -294,10 +312,11 @@ mod tests {
         };
         assert_eq!(
             version(0x8b05),
-            dir.join(
+            dir.join(format!(
                 "3e6e28f822f4d526-0d41fd905f605c9f-0000000000008b05-a3ffc5d8d85b838c-\
-                 fca1cdad70b82118-78d3bc6922cd13a4.slean"
-            )
+                 fca1cdad70b82118-78d3bc6922cd13a4.{}.slean",
+                slean_ir::jit::aot::build_id()
+            ))
         );
         assert_ne!(version(0x8b05), version(0x8b06));
     }

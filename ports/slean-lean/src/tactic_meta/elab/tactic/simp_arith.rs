@@ -4,7 +4,7 @@
 use crate::core::rt::core_m::CoreOps as _;
 use crate::tactic::syntax;
 use lean_obj::{LArray, LString};
-use lean_types::init::prelude::{Name, SourceInfo, Syntax, TSyntax};
+use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::try_this::{
     Suggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
@@ -109,7 +109,7 @@ fn add_suggestions(m: &mut MetaM<'_>, stx: &Syntax, token_new: &str, kind_new: &
 
 fn deprecated(t: &mut TacticM<'_>, stx: &Syntax, token: &str, kind: &Name, msg: &str) -> Res<()> {
     add_suggestions(t.inner_mut().inner_mut(), stx, token, kind)?;
-    crate::tactic_meta::helpers::throw_error_meta(
+    crate::core::rt::monad_env::throw_error(
         t.inner_mut().inner_mut(),
         crate::core::rt::message::of_str(msg),
     )
@@ -202,7 +202,4 @@ pub mod exports {
     pub fn eval_simp_all_arith_bang(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         super::eval_simp_all_arith_bang(t, &stx)
     }
-
-    #[allow(dead_code)]
-    fn _unused(_: SourceInfo) {}
 }

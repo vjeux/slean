@@ -760,27 +760,27 @@ impl ASimp {
 
     // --- DiscrM.lean
 
-    /// `findCtor?`.
+    /// `findCtor?`: a variable bound to a constant's application is a constructor only if that
+    /// constant is one, whatever the current alternative says of it (Lean v4.36.0 asks the
+    /// alternative first).
     pub fn find_ctor(&self, m: &CompilerM<'_>, v: V) -> Option<CtorInfo> {
-        if let Some(i) = self.discr.discr_ctor_map.get(&v) {
-            return Some(i.clone());
-        }
-        match self.find_let_val(v)? {
-            Val::Lit(l) => match l.view() {
-                lean_types::lean::compiler::lcnf::basic::LitValueView::Nat { val } => {
-                    Some(CtorInfo::NatVal(val.clone()))
+        match self.find_let_val(v) {
+            Some(Val::Lit(l)) => {
+                if let lean_types::lean::compiler::lcnf::basic::LitValueView::Nat { val } = l.view()
+                {
+                    return Some(CtorInfo::NatVal(val.clone()));
                 }
-                _ => None,
-            },
-            Val::Const(n, _, args) => {
+            }
+            Some(Val::Const(n, _, args)) => {
                 let val = self.ctor_val(m, n)?;
-                Some(CtorInfo::Ctor {
+                return Some(CtorInfo::Ctor {
                     val,
                     args: self.a.args_of(*args).to_vec(),
-                })
+                });
             }
-            _ => None,
+            _ => {}
         }
+        self.discr.discr_ctor_map.get(&v).cloned()
     }
 
     /// `withDiscrCtor`'s `updateCtx`: what to restore.

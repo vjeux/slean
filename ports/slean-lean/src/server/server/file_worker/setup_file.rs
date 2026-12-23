@@ -5,6 +5,7 @@ use crate::server::server::server_task::{io_as_task, wait};
 use crate::server::support;
 use lean_obj::closure::est_out;
 use lean_obj::{LArray, LString, Obj, Shared, Value};
+use lean_types::Option as LOption;
 use lean_types::init::prelude::{Except, ExceptView};
 use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io::{Child, SpawnArgs, Stdio, StdioConfig};
@@ -14,7 +15,6 @@ use lean_types::lean::server::file_worker::setup_file::{FileSetupResult, LakeSet
 use lean_types::lean::server::utils::DocumentMeta;
 use lean_types::lean::setup::ModuleHeader;
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption, Prod};
 
 /// `Char.isWhitespace`.
 fn is_whitespace(c: char) -> bool {
@@ -23,7 +23,6 @@ fn is_whitespace(c: char) -> bool {
 
 /// `Lean.Server.FileWorker.runLakeSetupFile m lakePath filePath header handleStderr` (IO): runs
 /// `lake setup-file <file> -` with the header on its stdin, `handleStderr` on each stderr line.
-#[lean_obj::lean_export("Lean.Server.FileWorker.runLakeSetupFile", io, boxed)]
 pub fn run_lake_setup_file(
     m: &DocumentMeta,
     lake_path: FilePath,
@@ -109,7 +108,6 @@ fn cfg_after_take(cfg: &StdioConfig) -> StdioConfig {
 
 /// `Lean.Server.FileWorker.runLakeSetupFile.processStderr acc` (IO): the child's stderr lines,
 /// each passed to `handleStderr`, concatenated.
-#[lean_obj::lean_export("_private.Lean.Server.FileWorker.SetupFile.0.Lean.Server.FileWorker.runLakeSetupFile.processStderr", io, boxed, red_arg(x1, x3 borrowed, x4, void), red_arg_boxed)]
 pub fn run_lake_setup_file_process_stderr(
     _lake_path: &FilePath,
     handle_stderr: Obj,
@@ -129,9 +127,27 @@ pub fn run_lake_setup_file_process_stderr(
     }
 }
 
+/// The property of `lake setup-file`'s answer that names a file's native imports (spec 015 FR78): slean's
+/// Lake adds it when there are some, and stock Lean's `ModuleSetup` has no such field.
+pub const NATIVE_IMPORTS: &str = "sleanNativeImports";
+
+/// The modules `setup`, `lake setup-file`'s answer, names in [`NATIVE_IMPORTS`].
+fn native_imports(setup: &lean_types::lean::data::json::basic::Json) -> Vec<String> {
+    use lean_types::lean::data::json::basic::JsonView;
+    let key = LString::new(NATIVE_IMPORTS);
+    let listed = crate::data::data::json::get_obj_val_d(setup.clone(), &key);
+    let JsonView::Arr { elems } = listed.view() else {
+        return Vec::new();
+    };
+    let name = |j: &lean_types::lean::data::json::basic::Json| match j.view() {
+        JsonView::Str { s } => Some(s.as_str().to_string()),
+        _ => None,
+    };
+    elems.iter().filter_map(name).collect()
+}
+
 /// `Lean.Server.FileWorker.setupFile m header handleStderr` (IO): the module's setup from
 /// `lake setup-file`, or why there is none.
-#[lean_obj::lean_export("Lean.Server.FileWorker.setupFile", io, boxed)]
 pub fn setup_file(
     m: &DocumentMeta,
     header: ModuleHeader,
@@ -169,6 +185,12 @@ pub fn setup_file(
                 }
                 _ => None,
             };
+            // spec 015 FR78: the precompiled imports, which slean's Lake builds no library of.
+            let natives = match parsed.view() {
+                ExceptView::Ok { a0: j } => native_imports(j),
+                _ => Vec::new(),
+            };
+            crate::compiler_ir::compiler::init_attr::set_native_imports(natives);
             let Some(setup) = setup else {
                 return Ok(FileSetupResult::error(LString::new(&format!(
                     "Invalid output from `{}`:\n{}\nstderr:\n{}",
@@ -194,6 +216,3 @@ pub fn setup_file(
         )))),
     }
 }
-
-#[allow(dead_code)]
-fn _unused(_: List<Obj>, _: Prod<Obj, Obj>) {}

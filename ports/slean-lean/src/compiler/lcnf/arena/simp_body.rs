@@ -695,6 +695,8 @@ pub(crate) fn simp_loop(m: &mut CompilerM<'_>, decl: &LDecl, config: Config) -> 
         }
         s.update_fun_decl_info(m, c, false)?;
         if let Some(log) = s.fdi_log.take() {
+            // The names are read from the local context.
+            s.a.sync_lctx(m);
             use slean_rt::containers::hash_map::HashMapExt;
             let mut map: lean_types::lean_std::data::hash_map::basic::HashMap<
                 lean_types::lean::expr::FVarId,

@@ -20,19 +20,14 @@ fn go(e: &Expr) -> Poly {
         ExprView::Var { i } => cs::poly_of_var(i.clone()),
         ExprView::Add { a, b } => cs::combine(go(a), go(b)),
         ExprView::Mul { a, b } => cs::poly_mul_nc(go(a), go(b)),
-        ExprView::Pow { a, k } => {
-            // v4.36 added the `k = 0` case (before it, `x ^ 0` normalized to the monomial `x ^ 0`).
-            if false {
-                return Poly::num(Int::from_i64(1));
+        // (`x ^ 0` normalizes to the monomial `x ^ 0`: v4.36.0 adds the case of `0`)
+        ExprView::Pow { a, k } => match a.view() {
+            ExprView::Num { k: n } => Poly::num(n.nat_abs().pow(k).to_int()),
+            ExprView::Var { i } => {
+                cs::of_mon(Mon::mult(Power::mk(i.clone(), k.clone()), Mon::unit()))
             }
-            match a.view() {
-                ExprView::Num { k: n } => Poly::num(n.nat_abs().pow(k).to_int()),
-                ExprView::Var { i } => {
-                    cs::of_mon(Mon::mult(Power::mk(i.clone(), k.clone()), Mon::unit()))
-                }
-                _ => cs::poly_pow_nc(go(a), k),
-            }
-        }
+            _ => cs::poly_pow_nc(go(a), k),
+        },
         ExprView::NatCast { k } => Poly::num(Nat::to_int(k)),
         ExprView::Sub { .. } | ExprView::Neg { .. } | ExprView::IntCast { .. } => {
             Poly::num(Int::from_i64(0))

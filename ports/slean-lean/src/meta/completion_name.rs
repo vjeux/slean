@@ -85,11 +85,6 @@ fn is_no_confusion(env: &Environment, n: &Name) -> bool {
             .get()
             .obj(),
     );
-    let mode = ext
-        .to_persistent_env_extension()
-        .to_env_extension()
-        .async_mode()
-        .clone();
     crate::env::env_extension::map_contains_ref(ext, env, n)
 }
 
@@ -175,31 +170,16 @@ pub fn is_recursive_definition(m: &CoreM<'_>, decl_name: &Name) -> bool {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.addToCompletionBlackList")]
     pub fn add_to_completion_black_list(env: Environment, decl_name: Name) -> Environment {
         super::add_to_completion_black_list(env, decl_name)
     }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.CompletionName.0.Lean.Meta.isInternalNameModuloPrivate",
-        boxed
-    )]
-    pub fn is_internal_name_modulo_private(n: &Name) -> bool {
-        super::is_internal_name_modulo_private(n)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.CompletionName.0.Lean.Meta.isBlacklisted", boxed)]
-    pub fn is_blacklisted(env: Environment, decl_name: Name) -> bool {
-        super::is_blacklisted(&env, &decl_name)
-    }
-    #[lean_obj::lean_export("Lean.Meta.allowCompletion", boxed)]
     pub fn allow_completion(env: Environment, decl_name: Name) -> bool {
         super::allow_completion(&env, &decl_name)
     }
-    #[lean_obj::lean_export("Lean.Meta.markAsRecursive", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn mark_as_recursive(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<()> {
         super::mark_as_recursive(m, &decl_name);
         Ok(())
     }
-    #[lean_obj::lean_export("Lean.Meta.isRecursiveDefinition", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn is_recursive_definition(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<bool> {
         Ok(super::is_recursive_definition(m, &decl_name))
     }

@@ -584,10 +584,7 @@ fn lean_core_visit(h: &mut MkNameH<'_>, e: &Expr, omit_top_forall: bool) -> Stri
     }
     let s = lean_core_visit_prime(h, e, omit_top_forall);
     let e = e.clone();
-    h.state().update(|st| {
-        let seen = st.seen().clone().insert(e);
-        st.with_seen(seen)
-    });
+    h.state().update(|st| st.update_seen(|seen| seen.insert(e)));
     s
 }
 
@@ -599,11 +596,12 @@ fn lean_core_visit_prime(h: &mut MkNameH<'_>, e: &Expr, omit_top_forall: bool) -
         ExprView::Const { decl_name, .. } => {
             let n = decl_name.clone();
             h.state().update(|st| {
-                let consts = st.consts().clone().insert(
-                    |a: &Name, b: &Name| slean_rt::containers::name::quick_cmp(a, b),
-                    n,
-                );
-                st.with_consts(consts)
+                st.update_consts(|consts| {
+                    consts.insert(
+                        |a: &Name, b: &Name| slean_rt::containers::name::quick_cmp(a, b),
+                        n,
+                    )
+                })
             });
             match slean_init::core_data::init::prelude::name_erase_macro_scopes(decl_name).view() {
                 NameView::Str { str, .. } => capitalize(str.as_str()),

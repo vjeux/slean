@@ -8,7 +8,7 @@ use lean_obj::{Int, LArray, Nat, Obj, Value};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{
-    BinderInfo, Expr, ExprApi, ExprStructEq, ExprView, FVarId, LiteralView, MVarId,
+    BinderInfo, Expr, ExprApi, ExprStructEq, ExprView, FVarId, LiteralView,
 };
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, List};
@@ -240,18 +240,10 @@ pub fn mk_app_rev_range_aux(rev_args: &LArray<Expr>, start: &Nat, b: Expr, i: Na
 /// and applies the default expression.
 #[lean_obj::lean_export("Lean.Expr.mkAppRevRange", boxed)]
 pub fn mk_app_rev_range(f: Expr, begin: &Nat, end: Nat, rev_args: &LArray<Expr>) -> Expr {
-    let (begin, mut i) = (
-        begin.to_u64().unwrap_or(u64::MAX),
-        end.to_u64().unwrap_or(u64::MAX),
-    );
-    let mut b = f;
-    while i > begin {
-        i -= 1;
-        let a = match usize::try_from(i).ok().and_then(|i| rev_args.get(i)) {
-            Some(a) => a.clone(),
-            None => super::expr::expr_out_of_bounds(),
-        };
-        b = Expr::app(b, a);
+    let (mut b, mut i) = (f, end);
+    while &i > begin {
+        i = i.sub(&nat(1));
+        b = Expr::app(b, super::expr::arg_bang(rev_args, &i));
     }
     b
 }
@@ -392,7 +384,7 @@ fn eta_expanded_aux(e: &Expr, n: u64) -> Option<Expr> {
     let mut n = n;
     while let ExprView::Lam { body, .. } = e.view() {
         e = body;
-        n += 1;
+        n = n.checked_add(1)?;
     }
     eta_expanded_body(e, n, 0)
 }
@@ -405,8 +397,8 @@ pub fn eta_expanded_q(e: Expr) -> LOption<Expr> {
 /// leading lambdas, counted on from `n`, the body's eta-reduced head.
 #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.etaExpandedAux")]
 pub fn eta_expanded_aux_q(e: Expr, n: Nat) -> LOption<Expr> {
-    // A count past `u64` needs as many applications in the body: the walk fails first.
-    LOption::from_option(eta_expanded_aux(&e, n.to_u64().unwrap_or(u64::MAX)))
+    // No body has the applications a count past `u64` asks for.
+    LOption::from_option(n.to_u64().and_then(|n| eta_expanded_aux(&e, n)))
 }
 /// `Expr.etaExpandedStrict? e`: at least one lambda.
 #[lean_obj::lean_export("Lean.Expr.etaExpandedStrict?")]

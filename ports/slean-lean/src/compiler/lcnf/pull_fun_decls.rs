@@ -3,7 +3,7 @@
 
 use crate::compiler::lcnf::basic::{
     FKey, FVarIdHashSet, IdSet, alt_update_code, code_update_alts, code_update_let, fun_decl_fvars,
-    fun_decl_used, map_mono_m,
+    map_mono_m,
 };
 use lean_obj::LArray;
 use lean_types::lean::compiler::lcnf::basic::{
@@ -27,12 +27,9 @@ struct ToPull {
     used: Used,
 }
 
-/// `ToPull.used` (`decl.collectUsed {}`), only asked which variables are in it: a Rust set, and
-/// Lean's `FVarIdHashSet` when Lean code handed the `ToPull` over (given back as it came; one the
-/// port made is built again by `collectUsed`, the same set).
+/// `ToPull.used` (`decl.collectUsed {}`), only asked which variables are in it.
 struct Used {
     ids: rustc_hash::FxHashSet<FKey>,
-    lean: Option<FVarIdHashSet>,
 }
 
 impl Used {
@@ -40,10 +37,7 @@ impl Used {
     fn of_decl(decl: &FunDecl) -> Used {
         let mut k = IdSet::default();
         fun_decl_fvars(decl, &mut k);
-        Used {
-            ids: k.0,
-            lean: None,
-        }
+        Used { ids: k.0 }
     }
 
     /// Lean's set `s`.
@@ -53,19 +47,12 @@ impl Used {
                 acc.insert(FKey(x.clone()));
                 acc
             }),
-            lean: Some(s.clone()),
         }
     }
 
     /// `s.contains x`.
     fn contains(&self, x: &FVarId) -> bool {
         self.ids.contains(&FKey(x.clone()))
-    }
-
-    /// Lean's set, for `decl`'s `ToPull`.
-    fn into_lean(self, decl: &FunDecl) -> FVarIdHashSet {
-        self.lean
-            .unwrap_or_else(|| fun_decl_used(decl, FVarIdHashSet::empty()))
     }
 }
 
@@ -80,19 +67,6 @@ struct PullState {
 }
 
 impl PullState {
-    /// The state holding `list`.
-    fn of_list(list: Vec<ToPull>) -> PullState {
-        let mut st = PullState {
-            list: Vec::new(),
-            uses: Default::default(),
-        };
-        for p in &list {
-            st.count(p);
-        }
-        st.list = list;
-        st
-    }
-
     /// `p`'s variables counted as used by a declaration being pulled.
     fn count(&mut self, p: &ToPull) {
         for x in &p.used.ids {
@@ -342,8 +316,8 @@ pub mod entries {
     use super::*;
     use lean_obj::Obj;
     use lean_types::lean::compiler::lcnf::pull_fun_decls::ToPull as LToPull;
-    use lean_types::monad::{CoreM, PullFunDeclsM};
-    use lean_types::{Boxed, List, Prod};
+
+    use lean_types::{Boxed, Prod};
 
     fn from_lean(p: &LToPull) -> ToPull {
         ToPull {
@@ -351,106 +325,6 @@ pub mod entries {
             decl: p.decl().clone(),
             used: Used::of_lean(p.used()),
         }
-    }
-
-    fn to_lean(p: ToPull) -> LToPull {
-        let used = p.used.into_lean(&p.decl);
-        LToPull::mk(p.is_fun, p.decl, used)
-    }
-
-    fn list(v: Vec<ToPull>) -> List<LToPull> {
-        List::from_vec(v.into_iter().map(to_lean).collect())
-    }
-
-    fn array(v: Vec<ToPull>) -> LArray<LToPull> {
-        LArray::from_vec(v.into_iter().map(to_lean).collect())
-    }
-
-    /// `run` on the handle's state as the port's, written back.
-    fn on_state<T>(
-        m: &mut PullFunDeclsM<'_>,
-        run: impl FnOnce(&mut CompilerM<'_>, &mut PullState) -> Res<T>,
-    ) -> Res<T> {
-        let mut st = PullState::of_list(m.with_state(|s| s.iter().map(from_lean).collect()));
-        let r = run(m.inner_mut(), &mut st);
-        m.state().update(|_| list(st.list));
-        r
-    }
-
-    /// `findFVarDirectDeps fvarId`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullFunDecls.findFVarDirectDeps", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
-    pub fn find_fvar_direct_deps(
-        m: &mut PullFunDeclsM<'_>,
-        fvar_id: &FVarId,
-    ) -> Res<List<LToPull>> {
-        on_state(m, |_, st| {
-            Ok(list(super::find_fvar_direct_deps(st, fvar_id)))
-        })
-    }
-
-    /// `findFVarDirectDeps.go fvarId as keep dep`: `as` split between `keep` and `dep`, each
-    /// prepended.
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.PullFunDecls.0.Lean.Compiler.LCNF.PullFunDecls.findFVarDirectDeps.go", boxed, red_arg(x0 borrowed, x1, x2, x3, void), red_arg_boxed)]
-    pub fn find_fvar_direct_deps_go(
-        _m: &mut CoreM<'_>,
-        fvar_id: &FVarId,
-        as_: List<LToPull>,
-        keep: List<LToPull>,
-        dep: List<LToPull>,
-    ) -> Res<Prod<List<LToPull>, List<LToPull>>> {
-        let (mut keep, mut dep) = (keep, dep);
-        for a in as_.iter() {
-            if a.used().contains(fvar_id) {
-                dep = List::cons(a.clone(), dep);
-            } else {
-                keep = List::cons(a.clone(), keep);
-            }
-        }
-        Ok(Prod::new(keep, dep))
-    }
-
-    /// `findFVarDepsFixpoint todo acc`: `acc` followed by what the fixpoint collects.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullFunDecls.findFVarDepsFixpoint", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
-    pub fn find_fvar_deps_fixpoint(
-        m: &mut PullFunDeclsM<'_>,
-        todo: List<LToPull>,
-        acc: LArray<LToPull>,
-    ) -> Res<LArray<LToPull>> {
-        on_state(m, |_, st| {
-            let found = super::find_fvar_deps_fixpoint(st, todo.iter().map(from_lean).collect());
-            let mut out: Vec<LToPull> = acc.iter().cloned().collect();
-            out.extend(found.into_iter().map(to_lean));
-            Ok(LArray::from_vec(out))
-        })
-    }
-
-    /// `findFVarDeps fvarId`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullFunDecls.findFVarDeps", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
-    pub fn find_fvar_deps(m: &mut PullFunDeclsM<'_>, fvar_id: &FVarId) -> Res<LArray<LToPull>> {
-        on_state(m, |_, st| Ok(array(super::find_fvar_deps(st, fvar_id))))
-    }
-
-    /// `findParamsDeps params`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullFunDecls.findParamsDeps", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed, repr(x0 = u8))]
-    pub fn find_params_deps(
-        m: &mut PullFunDeclsM<'_>,
-        _pu: Purity,
-        params: &LArray<Param>,
-    ) -> Res<LArray<LToPull>> {
-        on_state(m, |_, st| Ok(array(super::find_params_deps(st, params))))
-    }
-
-    /// `ToPull.attach p k`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullFunDecls.ToPull.attach", boxed)]
-    pub fn to_pull_attach(p: &LToPull, k: Code) -> Code {
-        super::to_pull_attach(&from_lean(p), k)
-    }
-
-    /// `attach ps k`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullFunDecls.attach")]
-    pub fn attach(ps: LArray<LToPull>, k: Code) -> Code {
-        let ps: Vec<ToPull> = ps.iter().map(from_lean).collect();
-        super::attach(&ps, k)
     }
 
     type AttachState = Prod<Code, LArray<Boxed<bool>>>;
@@ -508,39 +382,5 @@ pub mod entries {
     pub fn attach_visited(i: &lean_obj::Nat, s: AttachState) -> Obj {
         let v = s.snd().get(index(i)).map(|b| b.get()).unwrap_or(false);
         Prod::<Boxed<bool>, AttachState>::new(Boxed::new(v), s).into_obj()
-    }
-
-    /// `attachFVarDeps fvarId k`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullFunDecls.attachFVarDeps", boxed, red_arg(x0 borrowed, x1, x2 borrowed, void), red_arg_boxed)]
-    pub fn attach_fvar_deps(m: &mut PullFunDeclsM<'_>, fvar_id: &FVarId, k: Code) -> Res<Code> {
-        on_state(m, |_, st| Ok(super::attach_fvar_deps(st, fvar_id, k)))
-    }
-
-    /// `attachParamsDeps params k`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullFunDecls.attachParamsDeps", boxed)]
-    pub fn attach_params_deps(
-        m: &mut PullFunDeclsM<'_>,
-        params: &LArray<Param>,
-        k: Code,
-    ) -> Res<Code> {
-        on_state(m, |_, st| Ok(super::attach_params_deps(st, params, k)))
-    }
-
-    /// `attachJps k`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullFunDecls.attachJps", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-    pub fn attach_jps(m: &mut PullFunDeclsM<'_>, k: Code) -> Res<Code> {
-        on_state(m, |_, st| Ok(super::attach_jps(st, k)))
-    }
-
-    /// `addToPull isFun decl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullFunDecls.addToPull", boxed)]
-    pub fn add_to_pull(m: &mut PullFunDeclsM<'_>, is_fun: bool, decl: FunDecl) -> Res<()> {
-        on_state(m, |cm, st| super::add_to_pull(cm, st, is_fun, &decl))
-    }
-
-    /// `PullFunDecls.pull code`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullFunDecls.pull", boxed)]
-    pub fn pull_entry(m: &mut PullFunDeclsM<'_>, code: Code) -> Res<Code> {
-        on_state(m, |cm, st| super::pull(cm, st, &code))
     }
 }

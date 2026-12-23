@@ -73,6 +73,17 @@ pub fn own_process_group(cmd: &mut std::process::Command) -> &mut std::process::
     cmd
 }
 
+/// Ends the child of [`own_process_group`], and on Unix what it started.
+pub fn kill_process_group(child: &mut std::process::Child) {
+    #[cfg(unix)]
+    {
+        // fits: a process's id
+        let group = nix::unistd::Pid::from_raw(child.id() as i32);
+        let _ = nix::sys::signal::killpg(group, nix::sys::signal::Signal::SIGKILL);
+    }
+    let _ = child.kill();
+}
+
 /// Whether a REPL/daemon socket file at `sock` is accepting connections (Unix domain socket on
 /// Unix, loopback TCP address file on Windows).
 pub fn socket_ready(sock: &Path) -> bool {
@@ -141,106 +152,16 @@ pub fn base_rustflags() -> String {
     base_rustflags_from(std::env::var("RUSTFLAGS").ok())
 }
 
-/// The file in a slean toolchain that `cargo xtask slean` writes last, naming the sources it was
-/// built from (spec 040 FR19): a failed build leaves none, and the oracle refuses a toolchain
-/// without it or built from other sources.
-pub const BUILD_STAMP: &str = "slean-build.json";
+pub use slean_test_env::{BUILD_STAMP, check_build_stamp, key_without, source_key};
 
-/// A fingerprint of the sources a slean build depends on in the tree at `root`: the committed
-/// `crates/`, `Cargo.toml` and `Cargo.lock` (their git object ids, so a new
-/// commit of the same contents keeps it), the uncommitted changes to them, and the untracked
-/// files under `crates/`, except the crates slean doesn't link (the oracle's). Documentation, specs
-/// and tools outside them don't change it.
-pub fn source_key(root: &Path) -> Result<String, String> {
-    let git = |args: &[&str]| -> Result<Vec<u8>, String> {
-        let o = std::process::Command::new("git")
-            .args(args)
-            .current_dir(root)
-            .output()
-            .map_err(|e| format!("git {}: {e}", args.join(" ")))?;
-        if !o.status.success() {
-            return Err(format!(
-                "git {}: {}",
-                args.join(" "),
-                String::from_utf8_lossy(&o.stderr).trim()
-            ));
-        }
-        Ok(o.stdout)
-    };
-    // The oracle's harness is a crate under `crates/` that slean doesn't link: changing it must
-    // not make the oracle refuse the toolchain it is about to test.
-    const NOT_LINKED: &[&str] = &["engines/slean-oracle"];
-    let mut bytes = vec![];
-    for line in String::from_utf8_lossy(&git(&[
-        "ls-tree", "HEAD", "--", "crates/", "engines/", "ports/",
-    ])?)
-    .lines()
-    {
-        if !NOT_LINKED.iter().any(|n| line.ends_with(&format!("\t{n}"))) {
-            bytes.extend(line.as_bytes());
-        }
-    }
-    for p in ["Cargo.toml", "Cargo.lock"] {
-        // A path missing from HEAD contributes its name only.
-        bytes.extend(git(&["rev-parse", &format!("HEAD:{p}")]).unwrap_or_else(|_| p.into()));
-    }
-    let excludes: Vec<String> = NOT_LINKED
-        .iter()
-        .map(|n| format!(":(exclude){n}"))
-        .collect();
-    let mut diff = vec![
-        "diff",
-        "HEAD",
-        "--binary",
-        "--",
-        "crates",
-        "engines",
-        "ports",
-        "Cargo.toml",
-        "Cargo.lock",
-    ];
-    diff.extend(excludes.iter().map(|s| s.as_str()));
-    bytes.extend(git(&diff)?);
-    let mut others = vec![
-        "ls-files",
-        "--others",
-        "--exclude-standard",
-        "--",
-        "crates",
-        "engines",
-        "ports",
-    ];
-    others.extend(excludes.iter().map(|s| s.as_str()));
-    bytes.extend(git(&others)?);
-    let h = slean_base::hash::fnv1a(slean_base::hash::FNV1A_OFFSET, &bytes);
-    Ok(format!("{h:016x}"))
-}
-
-/// Refuses a toolchain at `dir` whose build stamp is missing (its last `cargo xtask slean`
-/// failed, or predates the stamp) or names other sources than `current` (spec 040 FR19).
-pub fn check_build_stamp(dir: &Path, current: &str) -> Result<(), String> {
-    let text = std::fs::read_to_string(dir.join(BUILD_STAMP)).map_err(|_| {
-        format!(
-            "{} has no build stamp ({BUILD_STAMP}): its last `cargo xtask slean` failed or predates the stamp; rebuild it",
-            dir.display()
-        )
-    })?;
-    let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
-    if v["source"].as_str() != Some(current) {
-        return Err(format!(
-            "{} was built from other sources (commit {}, source key {}) than the tree's (source key {current}): run `cargo xtask slean`",
-            dir.display(),
-            v["commit"].as_str().unwrap_or("?"),
-            v["source"].as_str().unwrap_or("?")
-        ));
-    }
-    Ok(())
-}
+/// The build stamp's field for whether the toolchain's core library is its own compiler's.
+pub(crate) const CORE_IS_ITS_OWN: &str = "core_is_its_own";
 
 /// Writes the build stamp of a toolchain just built from the tree at `root`, recording how its
 /// binary was linked (`link`, spec 002 FR28): `all-rust` (`hybrid`, with the originals of the
 /// ported Lean modules, or no field, is a toolchain from before `--hybrid` went), for the tools
-/// that need those originals (the selftests' differential runs) to know whether they are there.
+/// that need those originals (the selftests' differential runs) to know whether they are there. And
+/// whether the core in it is of this compiler's making (spec 004 FR81), not another's standing in.
 pub fn write_build_stamp(dir: &Path, root: &Path, link: &str) -> Result<(), String> {
     let commit = std::process::Command::new("git")
         .args(["rev-parse", "--short=12", "HEAD"])
@@ -257,6 +178,7 @@ pub fn write_build_stamp(dir: &Path, root: &Path, link: &str) -> Result<(), Stri
         "commit": commit,
         "built_unix": unix,
         "link": link,
+        CORE_IS_ITS_OWN: crate::dev_core::stood_in(dir).is_none(),
     });
     std::fs::write(dir.join(BUILD_STAMP), stamp.to_string())
         .map_err(|e| format!("{}: {e}", dir.join(BUILD_STAMP).display()))
@@ -357,17 +279,6 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R +
         .collect()
 }
 
-/// Leaves `SLEAN_LOG`'s `area` out of the environment `cmd` runs with (spec 007 FR4), the caller's
-/// other areas kept: a check that reads what a run logs there keeps the user's own setting out.
-pub fn without_log_area(cmd: &mut std::process::Command, area: &str) {
-    match std::env::var_os("SLEAN_LOG")
-        .and_then(|v| slean_base::env::retain_items(&v, |n| n != area))
-    {
-        Some(v) => cmd.env("SLEAN_LOG", v),
-        None => cmd.env_remove("SLEAN_LOG"),
-    };
-}
-
 #[cfg(test)]
 mod build_stamp_tests {
     use super::*;
@@ -451,10 +362,37 @@ mod build_stamp_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// spec 004 FR64: `dev` and `release` (which the other profiles are built on) build procedural
+    /// macros and build scripts optimized, and no profile overrides that.
+    #[test]
+    fn procedural_macros_are_built_optimized() {
+        let manifest = std::fs::read_to_string(repo_root().join("Cargo.toml")).unwrap();
+        for profile in ["dev", "release"] {
+            let header = format!("[profile.{profile}.build-override]");
+            let mut section = manifest.lines().skip_while(|l| l.trim() != header);
+            assert!(section.next().is_some(), "Cargo.toml has no {header}");
+            assert!(
+                section
+                    .take_while(|l| !l.trim_start().starts_with('['))
+                    .any(|l| l.trim() == "opt-level = 3"),
+                "{header} does not set `opt-level = 3`"
+            );
+        }
+        for l in manifest.lines().map(str::trim) {
+            if l.starts_with("[profile.") && l.ends_with(".build-override]") {
+                assert!(
+                    l == "[profile.dev.build-override]" || l == "[profile.release.build-override]",
+                    "{l} overrides spec 004 FR64's optimized macros"
+                );
+            }
+        }
+    }
+
     /// spec 004 FR35: the repository's cargo configuration gives every build the parallel front
     /// end ([`CONFIG_RUSTFLAGS`], unstable, so `RUSTC_BOOTSTRAP`, with no unstable feature
     /// allowed), and a build that sets `RUSTFLAGS` starts from those flags unless `RUSTFLAGS` is
-    /// set already (positive control: a set `RUSTFLAGS` is kept as it is).
+    /// set already (positive control: a set `RUSTFLAGS` is kept as it is). spec 035 FR12: neither
+    /// the configuration nor the release's Linux step turns on TLS descriptors.
     #[test]
     fn every_build_gets_the_parallel_front_end() {
         let config = std::fs::read_to_string(repo_root().join(".cargo/config.toml")).unwrap();
@@ -475,40 +413,93 @@ mod build_stamp_tests {
                 .any(|l| l.trim() == "RUSTC_BOOTSTRAP = \"1\"")
         );
         assert_eq!(base_rustflags_from(None), "-Zthreads=8 -Zallow-features=");
+        // spec 035 FR12: no TLS descriptors, for the builds here or the release's own flags
+        let release =
+            std::fs::read_to_string(repo_root().join(".github/workflows/release.yml")).unwrap();
+        for (file, text) in [(".cargo/config.toml", &config), ("release.yml", &release)] {
+            assert!(
+                !text.contains("enable-tlsdesc"),
+                "{file} turns on TLS descriptors"
+            );
+        }
         assert_eq!(base_rustflags_from(Some("-Cfoo".into())), "-Cfoo");
     }
 }
 
-/// Lean v4.36.0's toolchain, the reference the checks compare against: `$LEAN_SYSROOT`, else elan's
-/// copy.
-pub fn reference_sysroot() -> Result<std::path::PathBuf, String> {
-    if let Some(p) = std::env::var_os("LEAN_SYSROOT") {
-        return Ok(std::path::PathBuf::from(p));
-    }
-    let home = std::env::var_os("HOME").ok_or("set LEAN_SYSROOT")?;
-    let p = std::path::PathBuf::from(home).join(".elan/toolchains/leanprover--lean4---v4.35.0");
-    if p.join("lib").join("lean").is_dir() {
-        Ok(p)
-    } else {
-        Err(format!(
-            "Lean v4.35.0 not found at {} (set LEAN_SYSROOT)",
-            p.display()
-        ))
+/// Stock Lean's toolchain, which the checks compare with (never slean's: spec 004 FR71), and the
+/// `lean-toolchain` file of the workspaces they write.
+pub use slean_base::lean_release::TOOLCHAIN_FILE;
+pub use slean_test_env::stock_toolchain as lean_sysroot;
+
+/// The stock program `name` that a check compares with: `given` (`--reference`), else the stock toolchain's.
+/// Refused when it's another version's or slean's (spec 004 FR71).
+pub fn stock_program(given: Option<&str>, name: &str) -> Result<PathBuf, String> {
+    match given {
+        Some(program) => slean_test_env::stock_program(Path::new(program)),
+        None => Ok(lean_sysroot()?.join("bin").join(name)),
     }
 }
 
-/// Lean v4.35.0's toolchain, the reference the tools compare against: `LEAN_SYSROOT`, else elan's
-/// install of it.
-pub fn lean_sysroot() -> Result<PathBuf, String> {
-    std::env::var_os("LEAN_SYSROOT")
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME")
-                .map(|h| Path::new(&h).join(".elan/toolchains/leanprover--lean4---v4.35.0"))
-        })
-        .filter(|p| p.is_dir())
-        .ok_or_else(|| "set LEAN_SYSROOT to Lean v4.35.0's toolchain".to_string())
+/// `--stock`'s toolchain of the release `lean`, once it says that it is stock Lean's of that release (spec 004
+/// FR71): `None` without the option.
+pub fn stock_option(args: &Args, lean: &str) -> Result<Option<PathBuf>, String> {
+    let dir = args.value("stock").map(PathBuf::from);
+    if let Some(dir) = &dir {
+        slean_test_env::is_stock_of(dir, lean)?;
+    }
+    Ok(dir)
 }
+
+/// The stock toolchain that a check compares with: `given` (`--stock`), else [`lean_sysroot`]'s; refused as
+/// [`stock_program`] is.
+pub fn stock_dir(given: Option<&str>) -> Result<PathBuf, String> {
+    match given {
+        Some(dir) => slean_test_env::is_stock(Path::new(dir)).map(|()| PathBuf::from(dir)),
+        None => lean_sysroot(),
+    }
+}
+
+#[cfg(all(test, unix))]
+mod stock_option_tests {
+    use super::{Args, stock_option};
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::path::Path;
+
+    /// spec 004 FR71: the release's `--stock` is asked too, for the release it is built for: a toolchain of
+    /// another version and slean's are refused, the right one is taken (positive control), and without the
+    /// option there is none.
+    #[test]
+    fn a_releases_stock_lean_is_asked_too() {
+        let dir = std::env::temp_dir().join(format!("slean-stock-option-{}", std::process::id()));
+        let toolchain = |name: &str, version: &str, unknown: &str| {
+            let bin = dir.join(name).join("bin");
+            std::fs::create_dir_all(&bin).unwrap();
+            let lean = bin.join("lean");
+            let text = format!(
+                "#!/bin/sh\ncase $1 in --version) echo 'Lean (version {version}, x, Release)';; --print-prefix) dirname $(dirname $0);; *) {unknown};; esac\n"
+            );
+            std::fs::write(&lean, text).unwrap();
+            std::fs::set_permissions(&lean, std::fs::Permissions::from_mode(0o755)).unwrap();
+            dir.join(name)
+        };
+        let no = "echo \"unrecognized option '$1'\" >&2; exit 1";
+        // (of a release that isn't this tree's, whose commit nothing here knows)
+        let asked = |stock: Option<&Path>| {
+            let given = stock.map(|d| format!("--stock={}", d.display()));
+            let args = Args::parse(given.into_iter(), &[]).unwrap();
+            stock_option(&args, "4.1.0")
+        };
+        let stock = toolchain("stock", "4.1.0", no);
+        assert_eq!(asked(Some(&stock)), Ok(Some(stock)));
+        assert_eq!(asked(None), Ok(None));
+        let other = asked(Some(&toolchain("other", "4.2.0", no))).unwrap_err();
+        assert!(other.contains("stock Lean 4.1.0's is wanted"), "{other}");
+        let slean = asked(Some(&toolchain("slean", "4.1.0", "echo slean 1.0"))).unwrap_err();
+        assert!(slean.contains("is slean's (slean 1.0)"), "{slean}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
 /// The directories holding workspace crates: `crates/` before the Dec 2026 consolidation,
 /// `engines/` and `ports/` after it (whichever exist), relative to the repository root.
 pub const CRATE_ROOTS: [&str; 3] = ["crates", "engines", "ports"];

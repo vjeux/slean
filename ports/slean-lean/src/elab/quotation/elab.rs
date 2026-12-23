@@ -9,6 +9,13 @@
 
 #![forbid(unsafe_code)]
 
+use super::match_syntax::comma;
+use super::match_syntax::decl;
+use super::match_syntax::namespace;
+use super::match_syntax::quoted_fun1;
+use super::match_syntax::raw;
+use super::match_syntax::term_kind;
+use super::match_syntax::tsyntax;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::core::{Sum, SumApi as _, SumView};
 use lean_types::init::prelude::{
@@ -25,6 +32,7 @@ use lean_types::prelude::*;
 use lean_types::{List, Prod};
 use slean_rt::containers::{HashSetExt as _, TreeMapExt as _};
 
+use super::match_syntax::sep_array;
 use crate::elab::quot::{Quot, arg, name, num_args};
 
 type R<T> = Result<T, Exception>;
@@ -34,14 +42,6 @@ pub type Alt = Prod<List<TSyntax>, TSyntax>;
 
 /// `ArrayStxBuilder`: the elements so far, or an array term.
 pub type ArrayStxBuilder = Sum<LArray<TSyntax>, TSyntax>;
-
-fn tsyntax(stx: Syntax) -> TSyntax {
-    TSyntax::from_obj(stx.into_obj())
-}
-
-fn raw(t: &TSyntax) -> Syntax {
-    Syntax::from_obj(t.as_obj().clone())
-}
 
 fn s(text: &str) -> MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
@@ -63,14 +63,6 @@ pub(crate) fn quot_of(m: &TermM<'_>) -> Quot {
 fn panic_string(msg: LString) -> LString {
     lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(LString::new("")),
-        msg,
-    )
-}
-
-/// `panic msg` at `SyntaxNodeKind` (Lean's panic, its default the anonymous name).
-fn panic_name(msg: LString) -> Name {
-    lean_types::externs::init::prelude::panic_core(
-        &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
         msg,
     )
 }
@@ -311,12 +303,8 @@ pub fn get_quot_kind(m: &mut TermM<'_>, stx: &Syntax) -> R<Name> {
                 };
                 match k.get() {
                     Some(k) => Ok(k.clone()),
-                    None => Ok(panic_name(panic_message(
-                        "Lean.Elab.Term.Quotation.getQuotKind",
-                        231,
-                        59,
-                        "value is none",
-                    ))),
+                    // (`.get!`: an alias registered without a kind, `notFollowedBy`)
+                    None => Ok(crate::compiler_ir::option_get_bang_none(Name::anonymous())),
                 }
             }
             _ => unreachable!("ParserResolution has three constructors"),
@@ -520,16 +508,6 @@ pub(crate) fn unhygienic_quot() -> Quot {
         main_module: name(&["UnhygienicMain"]),
         scp: FIRST_FRONTEND_MACRO_SCOPE.get().clone(),
     }
-}
-
-fn decl(parts: &[&str]) -> lean_types::init::prelude::Preresolved {
-    use lean_types::init::prelude::PreresolvedApi as _;
-    lean_types::init::prelude::Preresolved::decl(name(parts), List::nil())
-}
-
-fn namespace(parts: &[&str]) -> lean_types::init::prelude::Preresolved {
-    use lean_types::init::prelude::PreresolvedApi as _;
-    lean_types::init::prelude::Preresolved::namespace(name(parts))
 }
 
 fn app(q: &Quot, f: Syntax, args: Vec<Syntax>) -> Syntax {
@@ -828,24 +806,6 @@ const OPEN: &[&[&str]] = &[
     &["Lean", "Parser", "Term"],
 ];
 
-fn term_kind(k: &str) -> Name {
-    name(&["Lean", "Parser", "Term", k])
-}
-
-/// `fun x => body` quoted.
-fn quoted_fun1(q: &Quot, x: Syntax, body: Syntax) -> Syntax {
-    q.node(
-        term_kind("fun"),
-        vec![
-            q.atom("fun"),
-            q.node(
-                term_kind("basicFun"),
-                vec![q.null(vec![x]), q.null(Vec::new()), q.atom("=>"), body],
-            ),
-        ],
-    )
-}
-
 /// `mkSyntaxQuotation stx kind`: the term binding the reference's source information, the macro
 /// scope and the quotation context once, then building `stx` (of kind `kind`).
 pub fn mk_syntax_quotation(m: &TermM<'_>, stx: Syntax, kind: &Name) -> Syntax {
@@ -1042,23 +1002,6 @@ fn quote_string(s: &LString) -> Syntax {
         slean_init::core_data::init::meta::defs::syntax_mk_str_lit(s.clone(), SourceInfo::none())
             .into_obj(),
     )
-}
-
-/// `mkAtom ","`, the separator `mkSepArray` puts between the quoted elements of a list.
-fn comma() -> Syntax {
-    Syntax::atom(SourceInfo::none(), LString::new(","))
-}
-
-/// `mkSepArray as sep`.
-fn sep_array(xs: Vec<Syntax>, sep: Syntax) -> Vec<Syntax> {
-    let mut out = Vec::new();
-    for (i, x) in xs.into_iter().enumerate() {
-        if i > 0 {
-            out.push(sep.clone());
-        }
-        out.push(x);
-    }
-    out
 }
 
 /// `floatOutAntiquotTerms stx` (private): every antiquotation of `stx` whose term is not an

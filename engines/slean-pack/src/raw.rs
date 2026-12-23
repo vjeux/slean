@@ -19,6 +19,8 @@ pub enum Error {
     Truncated(&'static str),
     /// Not a pack, or a revision this reader does not know.
     Header(String),
+    /// spec 017 FR73: a pack a slean with another number made.
+    Made,
     /// A directory entry out of place (overlapping, misaligned, unknown codec).
     Directory(String),
     /// A table this read needs is missing.
@@ -41,6 +43,12 @@ pub enum Error {
     /// A row that is no object Lean can hold: a constructor of a tag past Lean's last, of 256
     /// fields or more, or of a scalar area of 4096 bytes or more.
     Shape { table: SectionKind, id: u64 },
+    /// spec 017 FR71: a table to be written needs a number the pack's own cannot hold (they stay
+    /// below `most`).
+    Full { table: SectionKind, most: u32 },
+    /// spec 017 FR71: a table larger than its numbers can say, or whose last offset is not its
+    /// data's end: one written before FR71 with its numbers cut to 32 bits, or a damaged one.
+    Cut { table: SectionKind },
 }
 
 impl fmt::Display for Error {
@@ -48,6 +56,8 @@ impl fmt::Display for Error {
         match self {
             Error::Truncated(what) => write!(f, "pack truncated: {what}"),
             Error::Header(m) => write!(f, "pack header: {m}"),
+            // (stock Lean's words for an `.olean` another version wrote)
+            Error::Made => write!(f, "incompatible header"),
             Error::Directory(m) => write!(f, "pack directory: {m}"),
             Error::Missing(k) => write!(f, "pack has no {k:?} section"),
             Error::Row { table, id, len } => {
@@ -65,6 +75,18 @@ impl fmt::Display for Error {
             Error::Shape { table, id } => {
                 write!(f, "pack {table:?} row {id} is no object Lean can hold")
             }
+            Error::Full { table, most } => {
+                write!(
+                    f,
+                    "too big for a pack: the numbers of its {table:?} table stay below {most}"
+                )
+            }
+            Error::Cut { table } => {
+                write!(
+                    f,
+                    "pack {table:?} table: its sizes are not its data's (past 32 bits, or damaged)"
+                )
+            }
         }
     }
 }
@@ -79,6 +101,12 @@ fn u32_at(b: &[u8], o: usize) -> u32 {
 }
 fn u64_at(b: &[u8], o: usize) -> u64 {
     u64::from_le_bytes(b[o..o + 8].try_into().expect("8 bytes"))
+}
+
+/// spec 017 FR71: the size `n` of `table`, which its rows' 32-bit numbers can say, or the table is
+/// refused: a writer that cut them gave rows that read as others.
+fn in_32_bits(table: SectionKind, n: u64) -> Result<u32, Error> {
+    u32::try_from(n).map_err(|_| Error::Cut { table })
 }
 
 /// One directory entry, checked.
@@ -118,6 +146,7 @@ fn section_kind(k: u16) -> Option<SectionKind> {
         21 => PartHashes,
         22 => LakeTraces,
         23 => Ilean,
+        24 => CText,
         _ => return None,
     })
 }
@@ -125,6 +154,12 @@ fn section_kind(k: u16) -> Option<SectionKind> {
 /// Whether `b` starts as a pack does (its magic).
 pub fn is_pack(b: &[u8]) -> bool {
     b.len() >= 8 && b[..8] == MAGIC
+}
+
+/// spec 017 FR73: whether the pack that begins with `head` is one this slean reads: a slean with its number
+/// made it.
+pub fn is_ours(head: &[u8]) -> bool {
+    head.get(MADE_AT..MADE_AT + 16) == Some(&slean_base::made::number()[..])
 }
 
 /// An open pack: its header and directory, checked.
@@ -143,8 +178,9 @@ impl Pack {
         self.bytes.clone()
     }
 
-    /// Checks the header and the directory: the magic, the revision, every section inside the
-    /// file, aligned, raw, and in increasing order without overlap. Reads nothing else.
+    /// Checks the header and the directory: the magic, the revision, the number of the slean that made
+    /// it, every section inside the file, aligned, raw, and in increasing order without overlap. Reads
+    /// nothing else.
     pub fn open(bytes: Backing) -> Result<Pack, Error> {
         Pack::open_with(bytes, Codec::Raw)
     }
@@ -169,6 +205,9 @@ impl Pack {
             return Err(Error::Header(format!(
                 "revision {rev}, this reader reads {REVISION}"
             )));
+        }
+        if !is_ours(b) {
+            return Err(Error::Made);
         }
         if b[13] != encoding as u8 {
             return Err(Error::Header(format!(
@@ -269,8 +308,10 @@ impl Pack {
         let (rows, n) = self.section(SectionKind::Value)?;
         let (refs, nrefs) = self.section(SectionKind::ValueRefs)?;
         let (scalars, nscalars) = self.section(SectionKind::ValueScalars)?;
-        let n32 = u32::try_from(n).map_err(|_| Error::Truncated("value rows"))?;
-        let refs_len = usize::try_from(nrefs).map_err(|_| Error::Truncated("value refs"))?;
+        // (a row says where its references and scalars start in 32 bits: spec 017 FR71)
+        let n32 = in_32_bits(SectionKind::Value, n)?;
+        let refs_len = in_32_bits(SectionKind::ValueRefs, nrefs)? as usize;
+        in_32_bits(SectionKind::ValueScalars, nscalars)?;
         if (n as usize).checked_mul(VALUE_ROW_LEN) != Some(rows.len())
             || refs_len.checked_mul(4).is_none_or(|l| l > refs.len())
             || nscalars as usize != scalars.len()
@@ -294,7 +335,7 @@ impl Pack {
         }
         Ok(Consts {
             rows,
-            len: n as u32,
+            len: in_32_bits(SectionKind::Const, n)?,
         })
     }
 
@@ -306,24 +347,25 @@ impl Pack {
         }
         Ok(Modules {
             rows,
-            len: n as u32,
+            len: in_32_bits(SectionKind::Module, n)?,
         })
     }
 
     /// The id list table.
     pub fn lists(&self) -> Result<Lists<'_>, Error> {
-        let (b, n) = self.section(SectionKind::List)?;
-        let n = usize::try_from(n).map_err(|_| Error::Truncated("lists"))?;
-        let off_len = n
-            .checked_add(1)
-            .and_then(|k| k.checked_mul(4))
-            .filter(|&l| l <= b.len())
-            .ok_or(Error::Truncated("list offsets"))?;
-        Ok(Lists {
-            offsets: &b[..off_len],
-            ids: &b[off_len..],
-            len: n as u32,
-        })
+        let table = SectionKind::List;
+        let (b, n) = self.section(table)?;
+        let len = in_32_bits(table, n)?;
+        let off_len = (len as usize + 1) * 4;
+        if off_len > b.len() {
+            return Err(Error::Truncated("list offsets"));
+        }
+        let (offsets, ids) = b.split_at(off_len);
+        // spec 017 FR71: the last list's end is the ids' (in 4-byte ids).
+        if u32_at(offsets, off_len - 4) as usize * 4 != ids.len() {
+            return Err(Error::Cut { table });
+        }
+        Ok(Lists { offsets, ids, len })
     }
 }
 
@@ -426,26 +468,28 @@ impl<'a> ValueView<'a> {
             .refs
             .get(i * 4..i * 4 + 4)
             .map(|b| u32::from_le_bytes(b.try_into().expect("4 bytes")))
-            .ok_or(Error::Range {
+            .ok_or_else(|| Error::Range {
                 table,
                 id: self.id as u64,
             })?;
-        let invalid = Error::Ref {
+        let invalid = || Error::Ref {
             table,
             id: self.id as u64,
             word: w as u64,
         };
         let r = if w >> ref32::PAYLOAD_BITS == ref32::WIDE {
             let k = (w & ref32::MAX_INDEX) as usize;
-            let b = self.wide.get(k * 8..k * 8 + 8).ok_or(invalid.clone())?;
-            Ref::Scalar(u64::from_le_bytes(b.try_into().expect("8 bytes")))
+            let b = self.wide.get(k * 8..k * 8 + 8).ok_or_else(invalid)?;
+            let v = u64::from_le_bytes(b.try_into().expect("8 bytes"));
+            // (a boxed scalar has 63 bits: spec 017 FR71)
+            Ref::scalar(v).ok_or_else(invalid)?
         } else {
-            ref32::decode(w, &[]).ok_or(invalid.clone())?
+            ref32::decode(w, &[]).ok_or_else(invalid)?
         };
         if let Ref::Value(c) | Ref::Nat(c) = r
             && c >= self.id
         {
-            return Err(invalid);
+            return Err(invalid());
         }
         Ok(r)
     }
@@ -572,7 +616,7 @@ impl<'a> Lists<'a> {
         let b = self
             .ids
             .get(s.checked_mul(4).unwrap_or(usize::MAX)..e.checked_mul(4).unwrap_or(usize::MAX))
-            .ok_or(Error::Range {
+            .ok_or_else(|| Error::Range {
                 table,
                 id: id as u64,
             })?;
@@ -591,16 +635,22 @@ mod tests {
     /// constructor over both), one id list, one constant.
     fn small() -> Vec<u8> {
         let mut v = ValueTable::default();
-        let a = v.intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Scalar(2)], &[]);
-        let b = v.intern(value_kind::ARRAY, 0, &[Ref::Value(a), Ref::Value(a)], &[]);
-        let _ = v.intern(
-            value_kind::CTOR,
-            3,
-            &[Ref::Value(a), Ref::Value(b)],
-            &[7, 0, 0, 0, 0, 0, 0, 0],
-        );
+        let a = v
+            .intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Scalar(2)], &[])
+            .unwrap();
+        let b = v
+            .intern(value_kind::ARRAY, 0, &[Ref::Value(a), Ref::Value(a)], &[])
+            .unwrap();
+        let _ = v
+            .intern(
+                value_kind::CTOR,
+                3,
+                &[Ref::Value(a), Ref::Value(b)],
+                &[7, 0, 0, 0, 0, 0, 0, 0],
+            )
+            .unwrap();
         let mut l = ListTable::new();
-        l.intern(&[4, 5]);
+        l.intern(&[4, 5]).unwrap();
         let mut d = DeclTables::default();
         d.consts.push(ConstRow {
             name: 1,
@@ -613,7 +663,8 @@ mod tests {
             extra: NONE,
             module: 0,
         });
-        let mut sections: Vec<write::Section> = write::value_sections(&v).into_iter().collect();
+        let mut sections: Vec<write::Section> =
+            write::value_sections(&v).unwrap().into_iter().collect();
         sections.push(write::list_section(&l));
         sections.extend(write::decl_sections(&d));
         write::to_bytes(Profile::Module, "test", &sections).0
@@ -628,11 +679,18 @@ mod tests {
     #[test]
     fn a_constructor_lean_cannot_hold_is_refused() {
         let mut v = ValueTable::default();
-        let fits = v.intern(value_kind::CTOR, value_kind::MAX_CTOR_TAG, &[], &[1]);
-        let tag = v.intern(value_kind::CTOR, value_kind::MAX_CTOR_TAG + 1, &[], &[]);
-        let fields = v.intern(value_kind::CTOR, 0, &[Ref::Scalar(1); 256], &[]);
-        let scalars = v.intern(value_kind::CTOR, 0, &[], &[0; 4096]);
-        let sections: Vec<write::Section> = write::value_sections(&v).into_iter().collect();
+        let fits = v
+            .intern(value_kind::CTOR, value_kind::MAX_CTOR_TAG, &[], &[1])
+            .unwrap();
+        let tag = v
+            .intern(value_kind::CTOR, value_kind::MAX_CTOR_TAG + 1, &[], &[])
+            .unwrap();
+        let fields = v
+            .intern(value_kind::CTOR, 0, &[Ref::Scalar(1); 256], &[])
+            .unwrap();
+        let scalars = v.intern(value_kind::CTOR, 0, &[], &[0; 4096]).unwrap();
+        let sections: Vec<write::Section> =
+            write::value_sections(&v).unwrap().into_iter().collect();
         let p = open(write::to_bytes(Profile::Module, "test", &sections).0).unwrap();
         let vs = p.values().unwrap();
         assert!(vs.get(fits).is_ok());
@@ -720,7 +778,7 @@ mod tests {
         };
         assert_eq!(values_rows, 3);
         let mut b = good.clone();
-        let w = ref32::encode(Ref::Value(2), &mut Vec::new());
+        let w = ref32::encode(Ref::Value(2), &mut Vec::new(), u32::MAX).unwrap();
         b[refs_start..refs_start + 4].copy_from_slice(&w.to_le_bytes());
         let p = open(b).unwrap();
         assert!(matches!(
@@ -754,5 +812,54 @@ mod tests {
             p.values().unwrap().get(1),
             Err(Error::Range { .. })
         ));
+    }
+
+    /// spec 017 FR71: a scalar of more than the 63 bits a boxed one has is refused: an object made
+    /// of it would hold another number.
+    #[test]
+    fn a_scalar_past_63_bits_is_refused() {
+        let top = (1 << 63) - 1;
+        let mut v = ValueTable::default();
+        v.intern(value_kind::CTOR, 0, &[Ref::Scalar(top)], &[])
+            .unwrap();
+        let mut sections = write::value_sections(&v).unwrap();
+        for (word, want) in [(top, Some(Ref::Scalar(top))), (1 << 63, None)] {
+            let refs = &mut sections[1].bytes;
+            let at = refs.len() - 8;
+            refs[at..].copy_from_slice(&u64::to_le_bytes(word));
+            let p = open(write::to_bytes(Profile::Module, "test", &sections).0).unwrap();
+            assert_eq!(p.values().unwrap().get(0).unwrap().field(0).ok(), want);
+            assert_eq!(Ref::scalar(word), want);
+        }
+    }
+
+    /// spec 017 FR71: a reference to a row past the 29 bits it has is an error naming the row's
+    /// table, never a reference to another row.
+    #[test]
+    fn a_reference_past_its_bits_is_an_error() {
+        use SectionKind::*;
+        let most = crate::tables::Most {
+            refs: 5,
+            ..crate::tables::Most::PACK
+        };
+        for (r, table) in [
+            (Ref::Name as fn(u32) -> Ref, Name),
+            (Ref::Level, Level),
+            (Ref::Expr, Expr),
+            (Ref::Str, Str),
+            (Ref::Value, Value),
+            (Ref::Nat, Value),
+        ] {
+            for i in [4, 5] {
+                let mut v = ValueTable::below(most);
+                v.intern(value_kind::CTOR, 0, &[r(i)], &[]).unwrap();
+                let got = write::value_sections(&v).err();
+                assert_eq!(got, (i == 5).then_some(Error::Full { table, most: 5 }));
+            }
+            let past = r(ref32::MAX_INDEX + 1);
+            let most = ref32::MAX_INDEX + 1;
+            let got = ref32::encode(past, &mut Vec::new(), u32::MAX);
+            assert_eq!(got, Err(Error::Full { table, most }));
+        }
     }
 }

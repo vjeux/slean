@@ -704,7 +704,7 @@ fn stamp_file_builtin_docs(
     Ok((out, stamped, exact, diffs, matched))
 }
 
-/// `cargo xtask sync-builtin-docs --tsv <D-4.35.0.tsv> [--exclude <prefix>]... [--dry-run]`:
+/// `cargo xtask sync-builtin-docs --tsv <D-VERSION.tsv> [--exclude <prefix>]... [--dry-run]`:
 /// stamps `doc_end = "\n"` / `doc_end = " "` on `#[lean_obj::builtin_*(..., doc)]` attributes in
 /// `ports/slean-lean/src` to match a stock release's `builtinDocStrings` dump (spec 036 FR5).
 pub fn sync_builtin_docs(mut args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -719,7 +719,7 @@ pub fn sync_builtin_docs(mut args: impl Iterator<Item = String>) -> Result<(), S
             other => return Err(format!("sync-builtin-docs: unknown arg `{other}`")),
         }
     }
-    let tsv = tsv.ok_or("usage: cargo xtask sync-builtin-docs --tsv <D-4.35.0.tsv> [--exclude <prefix>] [--dry-run]")?;
+    let tsv = tsv.ok_or("usage: cargo xtask sync-builtin-docs --tsv <D-VERSION.tsv> [--exclude <prefix>] [--dry-run]")?;
     let expected = parse_builtin_doc_tsv(
         &std::fs::read_to_string(&tsv).map_err(|e| format!("{}: {e}", tsv.display()))?,
     )?;

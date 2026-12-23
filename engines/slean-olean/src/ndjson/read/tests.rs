@@ -184,6 +184,63 @@ fn names_and_levels_across_chunks_do_not_matter() {
     }
 }
 
+/// spec 014 FR13: chunks that define no expression (theorems whose proof was written before) and
+/// lines longer than a chunk (a name of 2 MiB) come between the others, and the read ends, with
+/// every declaration and expression, on any number of threads, again and again: a chunk with nothing
+/// to build once took the place of the next one's, and the read never ended (gruszka-verify on the RH
+/// export, Dec 15).
+#[test]
+fn chunks_without_expressions_and_long_lines_are_read() {
+    const ROUNDS: u64 = 3;
+    const THEOREMS: u64 = 20_000;
+    const EXPRS: u64 = 40_000;
+    let mut text = String::from(META);
+    text.push_str("{\"in\":1,\"str\":{\"pre\":0,\"str\":\"T\"}}\n{\"ie\":0,\"sort\":0}\n");
+    text.push_str("{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":0}}\n");
+    let (mut name, mut ie) = (1u64, 1u64);
+    let theorem = |name: u64, value: u64| {
+        format!(
+            "{{\"thm\":{{\"all\":[{name}],\"levelParams\":[],\"name\":{name},\"type\":0,\"value\":{value}}}}}\n"
+        )
+    };
+    for r in 0..ROUNDS {
+        for i in 0..THEOREMS {
+            name += 1;
+            let long = if i == 7 {
+                "n".repeat(2 << 20)
+            } else {
+                String::new()
+            };
+            text.push_str(&format!(
+                "{{\"in\":{name},\"str\":{{\"pre\":0,\"str\":\"t{long}_{r}_{i}\"}}}}\n"
+            ));
+            text.push_str(&theorem(name, ie - 1));
+        }
+        for _ in 0..EXPRS {
+            text.push_str(&format!(
+                "{{\"app\":{{\"arg\":0,\"fn\":{}}},\"ie\":{ie}}}\n",
+                ie - 1
+            ));
+            ie += 1;
+        }
+    }
+    let (size, src) = (text.len() as u64, SliceSource(text.as_bytes()));
+    assert!(chunking(size, 8).0 == 1 << 20 && THEOREMS * 100 > 1 << 20);
+    for threads in [1, 3, 8, 8, 8, 8] {
+        let e = read_fast(&src, size, threads, ReadOptions::default()).expect("the fast path");
+        assert_eq!(
+            e.decls.len() as u64,
+            1 + ROUNDS * THEOREMS,
+            "{threads} threads"
+        );
+        assert_eq!(u64::from(e.store.expr_capacity()), ie, "{threads} threads");
+        let Some(ExportDecl::Constant(last)) = e.decls.last() else {
+            panic!("a theorem");
+        };
+        assert_eq!(last.value().map(|v| u64::from(v.0)), Some(ie - 1 - EXPRS));
+    }
+}
+
 /// spec 014 FR5: the names the parsers intern themselves (while the thread interning records
 /// in file order is behind) are the names that thread would intern: the same expressions and
 /// declaration names at any thread count and either split of the work; and a name defined
@@ -778,10 +835,10 @@ fn a_file_lean_s_reader_refuses_is_refused() {
     }
 }
 
-/// spec 014 FR22: the store drops `mdata`, and the export says which constants' types had one,
-/// directly or deeper in the type, on any number of threads; a file without one names none.
+/// spec 014 FR22: an `mdata` node is read as one of an empty map, whatever the file says is in it, as
+/// Lean's reader reads it, on any number of threads.
 #[test]
-fn constants_whose_types_had_mdata_are_named() {
+fn metadata_is_kept_as_one_empty_map() {
     let text = r#"{"in":1,"str":{"pre":0,"str":"Eq"}}
 {"in":2,"str":{"pre":0,"str":"P"}}
 {"in":3,"str":{"pre":0,"str":"x"}}
@@ -789,24 +846,29 @@ fn constants_whose_types_had_mdata_are_named() {
 {"ie":1,"mdata":{"data":{"k":{"bool":true}},"expr":0}}
 {"forallE":{"binderInfo":"default","body":1,"name":3,"type":0},"ie":2}
 {"forallE":{"binderInfo":"default","body":0,"name":3,"type":2},"ie":3}
+{"ie":4,"mdata":{"data":{},"expr":0}}
 {"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":3}}
-{"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":0}}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":4}}
 "#;
     for threads in [1, 3] {
         let e = read_bytes(format!("{META}{text}").as_bytes(), threads).expect("read");
-        let names: Vec<String> = e
-            .mdata_types
-            .iter()
-            .map(|&n| e.store.name_to_string(n))
-            .collect();
-        assert_eq!(names, vec!["Eq".to_string()], "{threads} threads");
+        let ty = |k: usize| match &e.decls[k] {
+            ExportDecl::Constant(c) => c.cval().ty,
+            _ => panic!("an axiom"),
+        };
+        let ExprView::Pi(_, inner, _, _) = e.store.expr_view(ty(0)) else {
+            panic!("`(P → Prop) → Prop`");
+        };
+        let ExprView::Pi(_, _, body, _) = e.store.expr_view(inner) else {
+            panic!("`P → Prop`");
+        };
+        assert_eq!(body, ty(1), "one map, {threads} threads");
+        let ExprView::MData(m, x) = e.store.expr_view(body) else {
+            panic!("the metadata");
+        };
+        assert!(e.store.mdata(m).0.is_empty());
+        assert!(matches!(e.store.expr_view(x), ExprView::Sort(_)));
     }
-    assert!(
-        read_bytes(SMALL.as_bytes(), 2)
-            .expect("read")
-            .mdata_types
-            .is_empty()
-    );
 }
 
 /// Lean 4.38's export of `inductive LFalse : Prop` (lean4export 3.2.0, as gruszka's
@@ -894,6 +956,98 @@ fn binder_names_are_kept_unless_a_checker_skips_them() {
             .expect("a binder naming no name is refused");
         assert!(err.msg.contains("undefined name"), "{}", err.msg);
     }
+}
+
+/// spec 014 FR71: a read without binder names interns a name only once something but a binder
+/// names it (a constant, a declaration, a universe parameter, with their prefixes): the names
+/// only binders give (`n`, `x.y`, and `x.3000000000`, a macro scope's number) are not in the
+/// store, which is otherwise the store of a read that interns every name (its digest); a
+/// binder-only name whose prefix is undefined is still refused (positive control: the same names
+/// when binders are kept).
+#[test]
+fn a_name_only_binders_give_is_not_interned() {
+    let text = |pre_of_y: u32| {
+        format!(
+            r#"{{"in":1,"str":{{"pre":0,"str":"Nat"}}}}
+{{"in":2,"str":{{"pre":1,"str":"zero"}}}}
+{{"in":3,"str":{{"pre":0,"str":"u"}}}}
+{{"const":{{"name":1,"us":[]}},"ie":0}}
+{{"in":4,"str":{{"pre":0,"str":"n"}}}}
+{{"in":5,"str":{{"pre":0,"str":"x"}}}}
+{{"in":6,"str":{{"pre":{pre_of_y},"str":"y"}}}}
+{{"in":7,"num":{{"pre":5,"i":3000000000}}}}
+{{"forallE":{{"binderInfo":"default","body":0,"name":4,"type":0}},"ie":1}}
+{{"forallE":{{"binderInfo":"default","body":1,"name":6,"type":0}},"ie":2}}
+{{"forallE":{{"binderInfo":"default","body":2,"name":7,"type":0}},"ie":3}}
+{{"axiom":{{"isUnsafe":false,"levelParams":[3],"name":2,"type":3}}}}
+"#
+        )
+    };
+    let names = |e: &Export| {
+        let mut v = Vec::new();
+        e.store
+            .for_each_name(|n, _| v.push(e.store.name_to_string(n)));
+        v.sort();
+        v
+    };
+    let good = text(5);
+    let src = SliceSource(good.as_bytes());
+    let size = good.len() as u64;
+    let skip = ReadOptions {
+        skip_binder_names: true,
+        ..ReadOptions::default()
+    };
+    let lazy = read_fast(&src, size, 2, skip).expect("fast path");
+    let every = read_slow(&src, size, 2, false).expect("slow path");
+    let kept = read_fast(&src, size, 2, ReadOptions::default()).expect("fast path");
+    let (ln, en, kn) = (names(&lazy), names(&every), names(&kept));
+    for n in ["Nat", "Nat.zero", "u"] {
+        assert!(ln.iter().any(|m| m == n), "{n} is interned: {ln:?}");
+    }
+    for n in ["n", "x", "x.y"] {
+        assert!(
+            !ln.iter().any(|m| m == n),
+            "{n} names only a binder: {ln:?}"
+        );
+        assert!(
+            en.iter().any(|m| m == n),
+            "{n} is interned by a read of every name: {en:?}"
+        );
+        assert!(
+            kn.iter().any(|m| m == n),
+            "{n} is kept with the binders: {kn:?}"
+        );
+    }
+    assert!(ln.len() < en.len());
+    // The stores agree on everything else: names, levels and literals by their content hashes
+    // (what `slean-kcheck --digest` compares), the binders anonymous in both.
+    let shape = |s: &slean_term::Frozen, id: u32| {
+        let n = s.expr(ExprId(id));
+        (
+            n.kind(),
+            s.expr_leaf_hash(ExprId(id)),
+            n.loose_bvar_range(),
+            n.flags(),
+        )
+    };
+    for id in 0..4 {
+        assert_eq!(
+            shape(&lazy.store, id),
+            shape(&every.store, id),
+            "expression {id}"
+        );
+    }
+    let ExportDecl::Constant(ConstantInfo::Axiom(ax)) = &lazy.decls[0] else {
+        panic!("expected an axiom");
+    };
+    assert_eq!(lazy.store.name_to_string(ax.cval.name), "Nat.zero");
+    assert_eq!(lazy.store.name_to_string(ax.cval.level_params[0]), "u");
+    let bad = text(9);
+    let src = SliceSource(bad.as_bytes());
+    let err = read_source(&src, bad.len() as u64, 2, skip)
+        .err()
+        .expect("a binder-only name whose prefix is undefined is refused");
+    assert!(err.msg.contains("undefined name"), "{}", err.msg);
 }
 
 /// spec 014 FR11, FR21: runs of application and binder lines longer than a batch, with every
@@ -1131,34 +1285,23 @@ fn a_level_list_naming_no_level_after_its_prefix_is_refused() {
     assert!(err.msg.contains("undefined level"), "{}", err.msg);
 }
 
-/// spec 014 FR57: the reader finds whether every declaration's terms name only constants declared
-/// before them (`Export::names_only_earlier`), a literal naming its type: `Nat` declared before a
-/// literal a later declaration's type holds is earlier; a declaration before `Nat` whose type
-/// holds a literal, or a constant named and never declared, is not.
+/// spec 014 FR82: a line of as many bytes as its strings' places have no number is an error, and one
+/// a chunk's end or the file's cuts short of that is read to its end.
 #[test]
-fn the_reader_finds_whether_terms_name_only_earlier_constants() {
-    let names = r#"{"in":1,"str":{"pre":0,"str":"Nat"}}
-{"in":2,"str":{"pre":0,"str":"a"}}
-{"in":3,"str":{"pre":0,"str":"b"}}
-{"ie":0,"sort":0}
-"#;
-    let nat = "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":0}}\n";
-    // `b : 5`, its type a literal (only the names matter here, not types).
-    let lit = "{\"natVal\":\"5\",\"ie\":1}\n";
-    let b = "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":3,\"type\":1}}\n";
-    // `a : b` names `b`, declared after it.
-    let names_b = "{\"const\":{\"name\":3,\"us\":[]},\"ie\":2}\n";
-    let a = "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":2,\"type\":2}}\n";
-    for (text, earlier) in [
-        (format!("{names}{nat}{lit}{b}"), true),
-        (format!("{names}{lit}{b}{nat}"), false),
-        (format!("{names}{nat}{lit}{b}{names_b}{a}"), true),
-        (format!("{names}{nat}{lit}{names_b}{a}{b}"), false),
-        (format!("{names}{nat}{names_b}"), false),
-    ] {
-        for threads in [1, 3] {
-            let e = read_bytes(format!("{META}{text}").as_bytes(), threads).expect("read");
-            assert_eq!(e.names_only_earlier, earlier, "{text}");
-        }
-    }
+fn a_line_too_long_for_its_places_is_an_error() {
+    const MIB: usize = 1 << 20;
+    let end = |line: usize, more: usize, most: u32| {
+        let mut text = vec![b'x'; line];
+        text.push(b'\n');
+        text.extend(vec![b'y'; more]);
+        let (src, mut rb) = (SliceSource(&text), ReadBuf::default());
+        line_end(&src, text.len() as u64, &mut rb, 0, 0, most)
+    };
+    // (The buffer grows by 1 MiB: a line is refused once as many bytes of it are read.)
+    let most = 2 * MIB as u32;
+    assert_eq!(end(10, 5, most), Ok(10));
+    assert_eq!(end(2 * MIB - 1, 5, most), Ok(2 * MIB - 1));
+    assert!(end(2 * MIB, 5, most).is_err());
+    assert!(end(5 * MIB, 0, most).is_err());
+    assert_eq!(end(2 * MIB, 5, most + 1), Ok(2 * MIB));
 }

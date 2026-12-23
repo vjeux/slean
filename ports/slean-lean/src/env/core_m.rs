@@ -83,35 +83,28 @@ pub fn get_diag(opts: &Options) -> bool {
 }
 /// `OptionFlags.ofOptions opts`: the definitional-equality flags and `diagnostics`, as bits.
 ///
-/// Memoized per thread by the `Options` object's address (held in [`Kept`] so its address stays
-/// live until region teardown, spec 003 FR17): on `<= v4.35`, `Core.Context` lacks a cached
-/// `optionFlags` field, so `whnf` / `isDefEq` query this on every unfold/comparison (spec 036 FR4).
+/// The last two `Options` objects' answers are kept for the thread's session (spec 003 FR22), with
+/// the objects, so that their addresses stay theirs: v4.35.0's `Core.Context` has no `optionFlags`,
+/// and `whnf` and `isDefEq` ask for them at every step.
 pub fn option_flags_of_options(opts: &Options) -> u16 {
     if opts.as_obj().is_scalar() {
         return 0x0ff;
     }
-    thread_local! {
-        static MEMO: std::cell::RefCell<
-            slean_rt::containers::regions::Kept<[(Option<lean_obj::Obj>, u16); 2]>,
-        > = const {
-            std::cell::RefCell::new(slean_rt::containers::regions::Kept::empty())
-        };
+    use slean_base::session_cache::Fresh as _;
+    type Kept = [(Option<lean_obj::Obj>, u16); 2];
+    slean_base::session_cache! {
+        static LAST: std::cell::RefCell<Kept> =
+            const { std::cell::RefCell::new([(None, 0), (None, 0)]) };
     }
     let addr = opts.as_obj().addr();
-    let hit = MEMO.with(|m| {
-        let mut kept = m.borrow_mut();
-        let slots = kept.get()?;
-        for (k, v) in slots {
-            if let Some(o) = k
-                && o.addr() == addr
-            {
-                return Some(*v);
-            }
-        }
-        None
+    let known = LAST.with_fresh(|last| {
+        let last = last.borrow();
+        let same =
+            |(o, _): &&(Option<lean_obj::Obj>, u16)| o.as_ref().is_some_and(|o| o.addr() == addr);
+        last.iter().find(same).map(|(_, flags)| *flags)
     });
-    if let Some(v) = hit {
-        return v;
+    if let Some(flags) = known {
+        return flags;
     }
     // `((opts.find? n).bind KVMap.Value.ofDataValue?).getD d` at `Bool`.
     let get_b = |n: &'static LeanLazy<Name>, d: bool| match options::find_q(opts, n.get())
@@ -122,7 +115,7 @@ pub fn option_flags_of_options(opts: &Options) -> u16 {
         _ => d,
     };
     let flag = |b: bool, mask: u16| if b { mask } else { 0 };
-    let v = flag(get_b(&RESPECT_TRANSPARENCY, true), 0x001)
+    let flags = flag(get_b(&RESPECT_TRANSPARENCY, true), 0x001)
         | flag(get_b(&RESPECT_TRANSPARENCY_TYPES, true), 0x002)
         | flag(get_b(&RESPECT_TRANSPARENCY_INST, true), 0x004)
         | flag(get_b(&IMPLICIT_BUMP, true), 0x008)
@@ -132,21 +125,14 @@ pub fn option_flags_of_options(opts: &Options) -> u16 {
         | flag(get_b(&SMART_UNFOLDING, true), 0x080)
         | flag(get_b(&THROW_ON_STUCK, false), 0x100)
         | flag(get_diag(opts), 0x200);
-    MEMO.with(|m| {
-        let mut kept = m.borrow_mut();
-        let prev0 = kept.get().and_then(|s| s[0].0.clone().map(|o| (o, s[0].1)));
-        let next = [
-            (Some(opts.as_obj().clone()), v),
-            match prev0 {
-                Some((o, pv)) => (Some(o), pv),
-                None => (None, 0),
-            },
-        ];
-        let old = kept.replace(next);
-        drop(kept);
-        drop(old);
+    let dropped = LAST.with_fresh(|last| {
+        let mut last = last.borrow_mut();
+        last.swap(0, 1);
+        std::mem::replace(&mut last[0], (Some(opts.as_obj().clone()), flags))
     });
-    v
+    // (dropped with nothing borrowed)
+    drop(dropped);
+    flags
 }
 fn is_max_heartbeat_u(ex: &Exception) -> bool {
     match ex.view() {

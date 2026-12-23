@@ -12,7 +12,7 @@ slean is a drop-in replacement for Lean v4.36.0: any project that builds with Le
 
 - **Reference**: the release `lean` and `lake` of Lean v4.36.0 (lean4 tag `v4.36.0`), with Mathlib tag `v4.36.0`. The reference moves to v4.37.0 when that is released.
 - **Outcome**: a command's messages (text, severity, position), whether a file is accepted, and the declarations added to the environment, values included. Proofs of theorems are exempt (FR2).
-- **Fast mode**: any slean behavior that can change an outcome or a heartbeat count compared with the reference: native code (JIT, AOT), alternative kernels in the elaborator, language changes, reordered or cached lookups.
+- **Fast mode**: any slean behavior that can change an outcome or a heartbeat count compared with the reference: native code (the JIT), alternative kernels in the elaborator, language changes, reordered or cached lookups.
 
 ## Requirements
 
@@ -43,7 +43,7 @@ slean is a drop-in replacement for Lean v4.36.0: any project that builds with Le
 | FR8 | `oracle lean-bench`; `oracle mathlib-modules` | integration, corpus |
 | FR9 | `stable_commands_exact_varying_within_range`; `oracle heartbeats` | unit, integration |
 | FR10 | `oracle lean-tests`; `oracle lean-bench` | integration |
-| FR11 | `oracle slean-tests` (tests/lean/compiler/explicit_boxing_unreachable.lean: ExplicitBoxing's and ExplicitRC's panics, in a child lean run with LEAN_BACKTRACE=0; tests/lean/runtime/delegated_panics.lean: the error paths of slean-lean's Expr, Syntax and Lean.Util.Path ports, likewise; tests/lean/meta/delegation_panics.lean: the edge paths of ported Data, MetavarContext, Message, Structure and ResolveName functions that used to call their compiled originals, and the held-compiled accessors whose fallbacks called their own symbol, each panic with its message and default) | integration |
+| FR11 | `oracle slean-tests` (tests/lean/compiler/explicit_boxing_unreachable.lean: ExplicitBoxing's and ExplicitRC's panics, in a child lean run with LEAN_BACKTRACE=0; tests/lean/runtime/delegated_panics.lean: the error paths of slean-lean's Expr, Syntax and Lean.Util.Path ports, likewise; tests/lean/meta/delegation_panics.lean: the edge paths of ported Data, MetavarContext, Message, Structure and ResolveName functions that used to call their compiled originals, the held-compiled accessors whose fallbacks called their own symbol, and the values a panic returns at Expr and SubExpr.Pos, each panic with its message and default; tests/lean/runtime/rpc_ref_default.lean: the default of a WithRpcRef in a compiled program) | integration |
 
 ## Decision log
 
@@ -61,7 +61,7 @@ vjeux, Dec 8: "Can we continue the migration and just use a cheap heuristic for 
 
 ### DEC-5 — Native code by default
 
-vjeux, Dec 9: "Yes make it the default." AOT native code passed FR8's bar (all 8,713 Mathlib modules identical with it on, lean-bench item by item, Lean's tests in the landing gate) and is the default (spec 015 FR4). The JIT stays opt-in (spec 015 FR3): it becomes the default once its Mathlib run is identical and not slower than without it. Its Dec 9 run was identical (8,713/8,713) but took 2,719 s against 1,636 s without it (+66%). Dec 9, 2026.
+vjeux, Dec 9: "Yes make it the default." AOT native code passed FR8's bar (all 8,713 Mathlib modules identical with it on, lean-bench item by item, Lean's tests in the landing gate) and was the default until Dec 21 (spec 015 DEC-5). The JIT stays opt-in (spec 015 FR3): it becomes the default once its Mathlib run is identical and not slower than without it. Its Dec 9 run was identical (8,713/8,713) but took 2,719 s against 1,636 s without it (+66%). Dec 9, 2026.
 
 ### DEC-6 — Kernel tests check verdict parity, not kernel error wording, `[kernel]` diagnostic counts, or kernel resource limits
 

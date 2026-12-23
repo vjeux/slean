@@ -5,34 +5,41 @@ Self-contained pure Lean 4 (`Init` only — zero Mathlib, zero `sorry`, standard
 Verified by both `slean` (`cargo xtask proof-check`) and stock Lean v4.36.0 with byte-identical
 output.
 
-Models and formally proves the exact signed `AtomicIsize` CPU + dynamic memory-headroom protocol of
-`engines/slean-base/src/concurrency.rs` and `engines/slean-base/src/mem.rs` (`spec 010 FR58`):
-- `Budget { cap : usize (>= 1), taken : AtomicIsize }` (`room = cap - 1`)
+Models and formally proves the exact signed `AtomicIsize` CPU + dynamic memory-headroom + fair-share
+protocol of `engines/slean-base/src/concurrency.rs` and `engines/slean-base/src/mem.rs` (`spec 010 FR58`):
+- `Budget { cap : usize (>= 1), taken : AtomicIsize, sessions : AtomicUsize }` (`room = cap - 1`)
+- `Budget::share() = max(1, cap / max(1, sessions))` (fair share among concurrent `occupying` sessions)
 - `Budget::acquire(items, bytes_per_worker, headroom) -> Permits` (single unified non-blocking
-  grant primitive: CPU permit CAS + dynamic memory-headroom cap, all `Relaxed`)
+  grant primitive: `want = min(items - 1, share() - 1)` + memory-headroom cap + CPU permit CAS)
 - `impl Drop for Permits` (exact-once `fetch_sub(taken, n)`, normal & unwind)
-- `yielding(f)` (`fetch_sub(taken, 1)` + RAII `Back::drop` `fetch_add(taken, 1)`, normal & unwind)
-- `occupying(f)` (`fetch_add(taken, 1)` + RAII `Leave::drop` `fetch_sub(taken, 1)`, normal & unwind)
-- `acquire_worker()`, `capacity()`, `machine_capacity()`, `start_pool()` (rayon global pool)
-- `Burst` / `Wave` throughput-feedback waves (`run_spread`, `Burst::done`, `wave_gained`,
-  `helper_done`), `spread_with_mem`, `par_map_init_with_mem`, `par_map_with_mem`, `join_on`
+- `yielding(f)` (`fetch_sub(taken, 1)` + RAII `Back::drop` `fetch_add(taken, 1)`, normal & unwind;
+  wraps coarse waits including idle pool workers, `spec.rs` `take_spec`, and `prevalidate.rs` `before_walk`)
+- `occupying(f)` (`taken += 1`, `sessions += 1` + RAII `Leave::drop` `sessions -= 1`, `taken -= 1`)
+- `acquire_worker()`, `capacity()`, `machine_capacity()`, `start_pool()` (rayon pool for leantar only)
+- `Burst` / `Wave` scoped-thread (`std::thread::scope`) helpers with √-first-wave
+  (`first = isqrt(helpers + 1).max(1) - 1`), window `share = min(div_ceil(items, budget), isqrt(items)).max(1)`,
+  throughput-feedback doubling waves (`run_spread`, `Burst::done`, `wave_gained`), failed-spawn safety,
+  `spread_with_mem`, `par_map_init_with_mem`, `par_map_with_mem`, and `join_on` (`std::thread::scope`)
 - `mem.rs`: cgroup v2 + cgroup v1 memory headroom & hybrid v1+v2 `.min()` across both hierarchies
-- `spec.rs` `Pool` (`PoolState.starting` wave-doubling) & `prevalidate.rs` demand-driven workers
+- `spec.rs` `Pool` (`starting ∈ {0, 1}` +1 growth, capped by `min(workers(), share())`) & `prevalidate.rs`
+  demand-driven workers (capped by `share()`)
 
 ## Structure
 - **Part 1:** Exact 3-term signed conservation (`taken = H + O - Y`), quiescence (`taken = 0`),
   linearization-point cap (`taken' ≤ room`), transient overshoot counterexample & bound, and
   `saturating_sub(1)` guard.
-- **Part 2:** Deadlock freedom & progress of arbitrary-depth nested `spread` on rayon's global
-  pool (`in_place_scope`), even when `cap = 1`, `taken ≥ room`, or `headroom < bytes_per_worker`.
+- **Part 2:** Deadlock freedom & progress of arbitrary-depth nested `spread` (`std::thread::scope`),
+  even when `cap = 1`, `taken ≥ room`, or `headroom < bytes_per_worker`.
 - **Part 3:** `par_map_on` exact-once index bijection & ordered result array.
 - **Part 4:** Shared-pool wakeup liveness (lost-wakeup positive control + verified mutex/condvar)
-  and ARM64 `Relaxed`-`taken` / rayon `Release`-`Acquire` handoff soundness.
+  and ARM64 `Relaxed`-`taken` / scoped-thread `Release`-`Acquire` handoff soundness.
 - **Part 5:** Phase 2 `TaskScheduler.lean` composition hook + `FR58` CPU & memory-headroom
   verification (`memory_headroom_acquire_sound`, `acquire_worker_join_and_capacity_bounds`,
   `budget_signed_arith_no_wrap`, `bug_32bit_div_truncation_and_hybrid_cgroup`), PLUS
-  throughput-feedback wave safety & termination (`wave_burst_safety_and_termination`),
-  `spec.rs` `PoolState.starting` wave invariant (`spec_pool_wave_grow_starting_inv`),
+  `Budget.sessions` / fair-share bounds (`fair_share_and_sessions_bounds`),
+  √-first-wave throughput-feedback burst safety, failed-spawn safety & termination
+  (`wave_burst_safety_and_termination`, `wave_failed_spawn_never_opens_window`),
+  `spec.rs` `PoolState.starting ∈ {0, 1}` + fair-share pool cap (`spec_pool_wave_grow_starting_inv`),
   `occupying` / demand-worker idle-yield composition (`occupying_and_demand_worker_compose_exact`),
   and Positive Controls for Bugs W-1 & W-2 (`bug_w1_and_w2_wave_positive_controls`).
 - **Part 6:** Axiom audit (`#print axioms`).
@@ -313,7 +320,7 @@ theorem signed_budget_exact_conservation {room M : Nat} {s : SignedBudgetState}
     to ANY nesting depth!):
     - `.leaf`: a single unit of leaf work;
     - `.spread maxThreads children`: calls `acquire_up_to(min(maxThreads - 1, pool - 1))`;
-      if `permits.n == 0` runs `work(false)` inline; else runs `rayon_pool.in_place_scope` which
+      if `permits.n == 0` runs `work(false)` inline; else runs `std::thread::scope` which
       waits ONLY on its own scope's jobs via work-stealing (never circularly waiting on permits!). -/
 inductive WorkTree where
   | leaf
@@ -551,7 +558,7 @@ private theorem parMapInv_reachable {R : Type} {n : Nat} {f : Nat → R} {s : Pa
     In EVERY reachable state of `par_map_on`:
     1. **Exact-once claim & disjointness:** every index `< min s.next n` is claimed strictly once
        (`s.claimed i = 1`), and no two threads ever write the same slot (`inprog_disjoint`);
-    2. **Exact index-ordered completion:** once `in_place_scope` joins (`n ≤ s.next` and
+    2. **Exact index-ordered completion:** once `std::thread::scope` joins (`n ≤ s.next` and
        `∀ t, s.inProg t = none`), EVERY index `i < n` has `s.claimed i = 1 ∧ s.out i = some (f i)`! -/
 theorem par_map_on_exact_once_and_ordered {R : Type} {n : Nat} {f : Nat → R} {s : ParMapState R}
     (hr : ParMapReach n f s) :
@@ -672,7 +679,7 @@ inductive Hb (sb sw : PoolEv → PoolEv → Prop) : PoolEv → PoolEv → Prop w
 
 /-- **Theorem 4.2 (`relaxed_taken_and_rayon_handoff_hb`):**
     Because `taken` and `next` publish NO shared payload, `Ordering::Relaxed` on both atomics is
-    100% ARM64-sound: `rayon::in_place_scope`'s Release/Acquire spawn and join latches establish
+    100% ARM64-sound: `std::thread::scope`'s Release/Acquire spawn and join latches establish
     complete happens-before (`callerWriteInput hb helperReadInput` and `helperWriteOut hb callerReadOut`). -/
 theorem relaxed_taken_and_rayon_handoff_hb :
     let sb : PoolEv → PoolEv → Prop := fun a b =>
@@ -920,20 +927,94 @@ theorem bug_32bit_div_truncation_and_hybrid_cgroup :
   decide
 
 -- ============================================================================
--- PART 5c: `aebdd2774` Throughput-Feedback Waves (`Burst`/`Wave`, `window_wave`/`reported`),
---          `spec.rs` `PoolState.starting`, `Budget::occupying` & Positive Controls (Bugs W-1 & W-2)
+-- PART 5c: `711e69867` Scoped-Thread √-First-Wave Bursts (`Burst`/`Wave`, `window_wave`/`reported`),
+--          Fair-Share `Budget.sessions`/`share()`, `spec.rs` +1 `starting` Pool,
+--          `Budget::occupying` & Positive Controls (Bugs W-1 & W-2)
 -- ============================================================================
 
-/-- State of `Burst` + `Wave` (`concurrency.rs:300–525`, `aebdd2774`):
-    - `left`: unstarted lent helpers (`AtomicUsize`, starts at `helpers`);
-    - `workers`: total workers in the burst (`1` caller + spawned helpers, `0..workers-1`);
+/-- `Budget::share()` (`concurrency.rs:62–64`): `(cap / max(1, sessions)).max(1)`. -/
+def fairShare (cap sessions : Nat) : Nat :=
+  max 1 (cap / max 1 sessions)
+
+/-- `run_spread` first-wave helper count (`concurrency.rs:526`, `7dc90643c`):
+    `if items <= 2 * (helpers + 1) { helpers } else { (helpers + 1).isqrt().max(1) - 1 }`. -/
+def firstWaveHelpers (items helpers : Nat) : Nat :=
+  if items ≤ 2 * (helpers + 1) then helpers else max 1 (Nat.sqrt (helpers + 1)) - 1
+
+/-- `Burst.share` minimum window length (`concurrency.rs:528`):
+    `items.div_ceil(budget()).min(items.isqrt()).max(1)`. -/
+def windowShare (items budgetCap : Nat) : Nat :=
+  max 1 (min ((items + budgetCap - 1) / max 1 budgetCap) (Nat.sqrt items))
+
+theorem firstWaveHelpers_le (items helpers : Nat) : firstWaveHelpers items helpers ≤ helpers := by
+  unfold firstWaveHelpers
+  split
+  · exact Nat.le_refl helpers
+  · have h1 : Nat.sqrt (helpers + 1) ≤ helpers + 1 := by
+      have hsq := Nat.sqrt_le (helpers + 1)
+      cases h : Nat.sqrt (helpers + 1) with
+      | zero => omega
+      | succ k =>
+        have hge : k + 1 ≤ (k + 1) * (k + 1) := Nat.le_mul_self (k + 1)
+        rw [h] at hsq
+        omega
+    omega
+
+/-- **Theorem 5.4b (`fair_share_and_sessions_bounds`, `concurrency.rs:30, 62–64, 77, 134–146`,
+    `spec.rs:798`, `prevalidate.rs:264`):**
+    1. **Exact `sessions` accounting:** in every reachable `SignedBudgetState`, the total count of
+       active `occupying` guards `O = sumRange s.occupied M` matches `Budget.sessions` (`sessions ≤ O`,
+       exact equality), and `1 ≤ fairShare cap O ≤ cap` for every `1 ≤ cap`;
+    2. **Fair-share helper cap:** `acquire` passes `want = min (items - 1) (fairShare cap O - 1)`,
+       so every burst's granted helpers `k` satisfy `k ≤ fairShare cap O - 1` (and `k + 1 ≤ fairShare cap O`);
+    3. **Pool size cap:** both `spec.rs` (`threads < min workers (fairShare cap O)`) and `prevalidate.rs`
+       (`workers < fairShare cap O`) keep every newly started pool within `poolSize ≤ fairShare cap O`;
+    4. **Window minimum length:** `1 ≤ windowShare items budgetCap` and
+       `1 ≤ max workers (windowShare items budgetCap)` for all `items`, `budgetCap`, `workers`! -/
+theorem fair_share_and_sessions_bounds (cap sessions items room : Nat) (hcap : 1 ≤ cap)
+    (taken : Int) (poolCap : Nat) :
+    (1 ≤ fairShare cap sessions ∧ fairShare cap sessions ≤ cap) ∧
+    (fairShare cap 0 = cap) ∧
+    (1 ≤ sessions → sessions * (cap / sessions) ≤ cap) ∧
+    (let want := min (items - 1) (fairShare cap sessions - 1)
+     acquireTake room taken want ≤ fairShare cap sessions - 1 ∧
+     acquireTake room taken want + 1 ≤ fairShare cap sessions) ∧
+    (∀ threads, threads < min poolCap (fairShare cap sessions) →
+      threads + 1 ≤ fairShare cap sessions ∧ threads + 1 ≤ poolCap) ∧
+    (∀ workers, 1 ≤ windowShare items cap ∧ 1 ≤ max workers (windowShare items cap)) := by
+  have hsh1 : 1 ≤ fairShare cap sessions := Nat.le_max_left _ _
+  have hshCap : fairShare cap sessions ≤ cap := by
+    unfold fairShare
+    have hdiv : cap / max 1 sessions ≤ cap := Nat.div_le_self cap _
+    omega
+  have hsh0 : fairShare cap 0 = cap := by
+    unfold fairShare
+    have hmax : max 1 0 = 1 := by decide
+    rw [hmax, Nat.div_one]
+    omega
+  refine ⟨⟨hsh1, hshCap⟩, hsh0, fun hs => ?_, ?_, fun threads hlt => ?_, fun workers => ?_⟩
+  · have hmul := Nat.mul_div_le cap sessions
+    exact hmul
+  · dsimp only
+    have hle := (acquireTake_exact_spec room taken (min (items - 1) (fairShare cap sessions - 1))).1
+    have hmin := Nat.min_le_right (items - 1) (fairShare cap sessions - 1)
+    exact ⟨Nat.le_trans hle hmin, by omega⟩
+  · have h1 := Nat.min_le_left poolCap (fairShare cap sessions)
+    have h2 := Nat.min_le_right poolCap (fairShare cap sessions)
+    omega
+  · have hw1 : 1 ≤ windowShare items cap := Nat.le_max_left _ _
+    exact ⟨hw1, Nat.le_trans hw1 (Nat.le_max_right _ _)⟩
+
+/-- State of `Burst` + `Wave` (`concurrency.rs:304–557`, `711e69867`):
+    - `left`: unstarted lent helpers (`AtomicUsize`, starts at `helpers - firstWaveHelpers helpers`);
+    - `workers`: total planned workers in the burst (`1 + first` initially, then `+ add` per wave);
     - `warming`: workers of the current wave not yet finished their first item (`<= workers`);
     - `waveId`: monotonically increasing wave id (`0, 1, 2, … ≤ helpers < usize::MAX`);
     - `windowOpen`: whether `wave.window = Some (started, at)` (`window_wave = waveId`) is open;
     - `reported`: count of distinct workers that finished an item inside the open window (`<= workers`);
     - `reportedIn wid`: per-worker `Cell<usize>` (`none` = `usize::MAX`, `some id` = last reported wave);
     - `openWave`: whether another wave may still start (monotonic: `true → false` only!);
-    - `active` / `finished`: currently live vs completed workers (`workers = active + finished`). -/
+    - `active` / `finished`: currently live vs completed scoped threads (`workers = active + finished`). -/
 structure WaveBurstState where
   left       : Nat
   workers    : Nat
@@ -947,10 +1028,23 @@ structure WaveBurstState where
   finished   : Nat
   deriving Inhabited
 
-def initWaveBurst (helpers : Nat) : WaveBurstState :=
-  { left := helpers, workers := 1, warming := 1, waveId := 0,
+def initWaveBurst (items helpers : Nat) : WaveBurstState :=
+  let first := firstWaveHelpers items helpers
+  { left := helpers - first, workers := 1 + first, warming := 1 + first, waveId := 0,
     windowOpen := false, reported := 0, reportedIn := fun _ => none,
-    openWave := decide (0 < helpers), active := 1, finished := 0 }
+    openWave := decide (first < helpers), active := 1 + first, finished := 0 }
+
+/-- **Corollary (`few_items_starts_all_helpers_no_wave`, `7dc90643c`):**
+    When `items ≤ 2 * (helpers + 1)`, every lent helper starts in wave 0 (`workers = 1 + helpers`,
+    `left = 0`, `openWave = false`), so `Burst::done` returns immediately with zero window and zero
+    follow-on wave while still preserving `left + (workers - 1) = helpers`! -/
+theorem few_items_starts_all_helpers_no_wave (items helpers : Nat)
+    (hfew : items ≤ 2 * (helpers + 1)) :
+    let s := initWaveBurst items helpers
+    s.left = 0 ∧ s.workers = 1 + helpers ∧ s.openWave = false ∧ s.left + (s.workers - 1) = helpers := by
+  unfold initWaveBurst firstWaveHelpers
+  simp only [hfew, ↓reduceIte, Nat.sub_self, Nat.lt_irrefl, decide_false]
+  exact ⟨trivial, trivial, trivial, by omega⟩
 
 def reportedCount (s : WaveBurstState) : Nat :=
   sumRange (fun wid => if s.reportedIn wid == some s.waveId then 1 else 0) s.workers
@@ -985,7 +1079,8 @@ inductive WaveBurstStep (helpers : Nat) : WaveBurstState → WaveBurstState → 
           reportedIn := upd s.reportedIn wid (some s.waveId) }
   /-- Window closed with `reported ≥ workers`, throughput gain (`wave_gained && more()`), and
       `add = min workers left > 0`: strictly decrements `left`, increments `waveId`, adds `add`
-      workers & `warming := add`, clears window (`reported := 0`), drops lock, spawns `add` helpers! -/
+      workers & `warming := add`, clears window (`reported := 0`), drops lock, spawns `add` scoped
+      helpers (`std::thread::scope`)! -/
   | evalAndGrow {s} (hopen : s.openWave = true) (hwin : s.windowOpen = true)
       (hrep : s.workers ≤ s.reported) (hleft : 0 < s.left) :
       WaveBurstStep helpers s
@@ -1005,16 +1100,18 @@ inductive WaveBurstStep (helpers : Nat) : WaveBurstState → WaveBurstState → 
   /-- Stale `window_wave`/`window_end` fast-path skip, already-reported worker, or early lock return
       (proves stale `Relaxed` reads on `window_wave`/`window_end` are 100% harmless!). -/
   | staleWindowNoop {s} : WaveBurstStep helpers s s
-  /-- A worker (helper or asking thread) finishes its loop, runs `HelperDone`, and joins `in_place_scope`. -/
+  /-- A worker (scoped helper or asking thread) finishes its loop and joins `std::thread::scope`. -/
   | workerFinish {s} (hact : 0 < s.active) :
       WaveBurstStep helpers s { s with active := s.active - 1, finished := s.finished + 1 }
 
-inductive WaveBurstReach (helpers : Nat) : WaveBurstState → Prop where
-  | init : WaveBurstReach helpers (initWaveBurst helpers)
-  | step {s s'} : WaveBurstReach helpers s → WaveBurstStep helpers s s' → WaveBurstReach helpers s'
+inductive WaveBurstReach (items helpers : Nat) : WaveBurstState → Prop where
+  | init : WaveBurstReach items helpers (initWaveBurst items helpers)
+  | step {s s'} : WaveBurstReach items helpers s → WaveBurstStep helpers s s' → WaveBurstReach items helpers s'
 
-/-- **Theorem 5.5 (`wave_burst_safety_and_termination`, `concurrency.rs:300–525`, `aebdd2774`):**
-    For EVERY upfront permit grant `helpers : Nat` and EVERY reachable state `s` of `Burst`/`Wave`:
+/-- **Theorem 5.5 (`wave_burst_safety_and_termination`, `concurrency.rs:304–557`, `711e69867` + `7dc90643c`):**
+    For EVERY upfront permit grant `helpers : Nat` and work size `items : Nat` (starting all helpers
+    at once when `items ≤ 2 * (helpers + 1)` or √-first-wave `1 + isqrt(helpers + 1).max(1) - 1`
+    otherwise, inside `std::thread::scope`) and EVERY reachable state `s` of `Burst`/`Wave`:
     1. **Exact permit/worker conservation:** `s.left + (s.workers - 1) = helpers` and `1 ≤ s.workers`
        (so spawned helpers `s.workers - 1 ≤ helpers` NEVER exceed acquired `Permits`!);
     2. **Strict concurrency cap:** `s.workers = s.active + s.finished` and `s.active ≤ 1 + helpers`;
@@ -1024,10 +1121,10 @@ inductive WaveBurstReach (helpers : Nat) : WaveBurstState → Prop where
        - `s.warming ≤ s.workers` (zero `warming` underflow!);
     4. **Monotone wave termination:** `evalAndGrow` strictly decreases `s.left` (`s'.left < s.left`),
        and once `openWave = false`, NO step ever re-opens `openWave` or spawns another helper!
-    5. **Clean `in_place_scope` join:** when `s.active = 0`, `s.finished = s.workers` (every spawned
-       helper + caller joined cleanly even when work ran out before all workers reported!). -/
-theorem wave_burst_safety_and_termination {helpers : Nat} {s : WaveBurstState}
-    (hr : WaveBurstReach helpers s) :
+    5. **Clean `std::thread::scope` join:** when `s.active = 0`, `s.finished = s.workers` (every spawned
+       scoped helper + caller joined cleanly even when work ran out before all workers reported!). -/
+theorem wave_burst_safety_and_termination {items helpers : Nat} {s : WaveBurstState}
+    (hr : WaveBurstReach items helpers s) :
     s.left + (s.workers - 1) = helpers ∧
     1 ≤ s.workers ∧
     s.workers = s.active + s.finished ∧
@@ -1052,7 +1149,8 @@ theorem wave_burst_safety_and_termination {helpers : Nat} {s : WaveBurstState}
     induction hr with
     | init =>
       unfold initWaveBurst; dsimp only
-      refine ⟨by omega, Nat.le_refl 1, rfl, Nat.le_refl 1, by omega, Nat.zero_le _,
+      have hfle := firstWaveHelpers_le items helpers
+      refine ⟨by omega, by omega, by omega, Nat.le_refl _, by omega, Nat.zero_le _,
               fun _ _ h => (by cases h), fun _ _ _ h => (by cases h), fun _ h => (by cases h)⟩
     | @step s0 _ _ hst ih =>
       obtain ⟨hcons, hge1, hact, hwarm, hwl, hrepB, hrepLe, hrepNone, hrepEq⟩ := ih
@@ -1123,11 +1221,23 @@ theorem wave_burst_safety_and_termination {helpers : Nat} {s : WaveBurstState}
   | workerFinish _ =>
     exact ⟨fun hf => ⟨hf, rfl⟩, fun hgt => (by dsimp only at hgt; omega)⟩
 
-/-- State of `spec.rs`'s demand-driven doubling worker pool (`PoolState { threads, starting }`,
-    `ports/slean-kernel-lean/src/spec.rs:755–835`). -/
+/-- **Theorem 5.5b (`wave_failed_spawn_never_opens_window`, `concurrency.rs:451–459, 546–553`):**
+    If a wave planned `planned` new workers (`warming := planned`) and `spawn_scoped` failed after
+    starting only `actual < planned` workers, then after ANY `k ≤ actual` of those workers finish
+    their first item (`warmFirst`), `warming = planned - k ≥ planned - actual > 0`: the window
+    NEVER opens and NO subsequent wave can spawn, while `std::thread::scope` joins the `actual`
+    threads cleanly! -/
+theorem wave_failed_spawn_never_opens_window (planned actual k : Nat)
+    (hfail : actual < planned) (hk : k ≤ actual) :
+    0 < planned - k ∧ decide (planned - k = 0) = false := by
+  exact ⟨by omega, by simp [show planned - k ≠ 0 by omega]⟩
+
+/-- State of `spec.rs`'s demand-driven +1 worker pool (`PoolState { threads, starting }`,
+    `ports/slean-kernel-lean/src/spec.rs:755–835`, `711e69867`), bounded by
+    `poolCap = min(workers(), share())`. -/
 structure SpecPoolState where
-  threads  : Nat   -- live workers (`<= cap`)
-  starting : Nat   -- workers of the last wave that haven't reached their first `pop()` yet
+  threads  : Nat   -- live workers (`<= min workers share`)
+  starting : Nat   -- 0 or 1: newly spawned worker not yet at its first `pop()`
   deriving DecidableEq, Repr
 
 def initSpecPool : SpecPoolState := { threads := 0, starting := 0 }
@@ -1136,8 +1246,9 @@ inductive SpecPoolStep (cap : Nat) : SpecPoolState → SpecPoolState → Prop wh
   /-- `Pool::push` when `threads == 0`: starts 0 or 1 worker (`k ≤ 1`, `k ≤ cap`). -/
   | pushFirst (k : Nat) {s} (ht0 : s.threads = 0) (hk1 : k ≤ 1) (hkc : k ≤ cap) :
       SpecPoolStep cap s { threads := k, starting := k }
-  /-- `Pool::grow` when `starting == 0`: starts `k ≤ max(threads, 1)` workers up to `cap`. -/
-  | growWave (k : Nat) {s} (hs0 : s.starting = 0) (hkw : k ≤ max s.threads 1) (hkc : s.threads + k ≤ cap) :
+  /-- `Pool::grow` when `starting == 0`: starts `k ≤ 1` worker while `threads < cap`
+      (triggered when a check finds queued work or its declaration `Running`). -/
+  | growOne (k : Nat) {s} (hs0 : s.starting = 0) (hk1 : k ≤ 1) (hkc : s.threads + k ≤ cap) :
       SpecPoolStep cap s { threads := s.threads + k, starting := k }
   /-- Worker reaches its first `pop(&mut first)`: decrements `starting` (`saturating_sub(1)`). -/
   | firstPop {s} (hpos : 0 < s.starting) :
@@ -1150,24 +1261,24 @@ inductive SpecPoolReach (cap : Nat) : SpecPoolState → Prop where
   | init : SpecPoolReach cap initSpecPool
   | step {s s'} : SpecPoolReach cap s → SpecPoolStep cap s s' → SpecPoolReach cap s'
 
-/-- **Theorem 5.6 (`spec_pool_wave_grow_starting_inv`, `spec.rs:755–835`):**
-    In EVERY reachable state of `spec.rs`'s doubling `Pool`:
-    1. `s.starting ≤ s.threads ≤ cap` (never exceeds worker cap, never more starting than live!);
-    2. When `s.threads = 0`, `s.starting = 0` (so `pushFirst` never clobbers a live wave!). -/
+/-- **Theorem 5.6 (`spec_pool_wave_grow_starting_inv`, `spec.rs:755–835`, `711e69867`):**
+    In EVERY reachable state of `spec.rs`'s +1 `Pool` (with `cap = min workers share`):
+    1. `s.starting ≤ 1` and `s.starting ≤ s.threads ≤ cap`;
+    2. When `s.threads = 0`, `s.starting = 0` (so `pushFirst` never clobbers a live start!). -/
 theorem spec_pool_wave_grow_starting_inv {cap : Nat} {s : SpecPoolState}
     (hr : SpecPoolReach cap s) :
-    s.starting ≤ s.threads ∧ s.threads ≤ cap ∧ (s.threads = 0 → s.starting = 0) := by
-  have hinv : s.starting ≤ s.threads ∧ s.threads ≤ cap := by
+    s.starting ≤ 1 ∧ s.starting ≤ s.threads ∧ s.threads ≤ cap ∧ (s.threads = 0 → s.starting = 0) := by
+  have hinv : s.starting ≤ 1 ∧ s.starting ≤ s.threads ∧ s.threads ≤ cap := by
     induction hr with
-    | init => exact ⟨Nat.le_refl 0, Nat.zero_le cap⟩
+    | init => exact ⟨Nat.zero_le 1, Nat.le_refl 0, Nat.zero_le cap⟩
     | @step s0 _ _ hst ih =>
-      obtain ⟨h1, h2⟩ := ih
+      obtain ⟨h01, h1, h2⟩ := ih
       cases hst with
-      | pushFirst k _ _ hkc => exact ⟨Nat.le_refl k, hkc⟩
-      | growWave k _ _ hkc => exact ⟨by dsimp only; omega, hkc⟩
-      | firstPop _ => exact ⟨by dsimp only; omega, h2⟩
-      | idleExit hlt => exact ⟨by dsimp only; omega, by dsimp only; omega⟩
-  exact ⟨hinv.1, hinv.2, fun h0 => by omega⟩
+      | pushFirst k _ hk1 hkc => exact ⟨hk1, Nat.le_refl k, hkc⟩
+      | growOne k _ hk1 hkc => exact ⟨hk1, by dsimp only; omega, hkc⟩
+      | firstPop _ => exact ⟨by dsimp only; omega, by dsimp only; omega, h2⟩
+      | idleExit hlt => exact ⟨h01, by dsimp only; omega, by dsimp only; omega⟩
+  exact ⟨hinv.1, hinv.2.1, hinv.2.2, fun h0 => by omega⟩
 
 /-- **Positive Controls — Bugs W-1 & W-2 (`bug_w1_and_w2_wave_positive_controls`, `concurrency.rs:345, 357, 422–441`):**
     1. **Bug W-1 (accidental default-sized global rayon pool when `helpers == 0`):**
@@ -1285,7 +1396,10 @@ theorem occupying_and_demand_worker_compose_exact {room M : Nat} (s : SignedBudg
 #print axioms memory_headroom_acquire_sound
 #print axioms acquire_worker_join_and_capacity_bounds
 #print axioms bug_32bit_div_truncation_and_hybrid_cgroup
+#print axioms fair_share_and_sessions_bounds
+#print axioms few_items_starts_all_helpers_no_wave
 #print axioms wave_burst_safety_and_termination
+#print axioms wave_failed_spawn_never_opens_window
 #print axioms spec_pool_wave_grow_starting_inv
 #print axioms bug_w1_and_w2_wave_positive_controls
 #print axioms occupying_and_demand_worker_compose_exact

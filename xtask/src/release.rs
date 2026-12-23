@@ -21,14 +21,14 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 pub const USAGE: &str =
-    "  release build --tag v4.35.0-slean.X.Y.Z [--profile pgo|release] [--toolchain DIR] [--stock DIR]
+    "  release build --tag v<lean>-slean.X.Y.Z [--profile pgo|release] [--toolchain DIR] [--stock DIR]
                 [--pgo-profile FILE | --pgo-profile-url URL] [--out DIR] [--jobs N]
       Packages slean for elan (spec 035), taking nothing of a stock release (DEC-9): slean's lean,
       lake, leanc, leanchecker, leanexport and leanir (symbol tables stripped), Lean's sources,
       licenses and headers from the vendored stdlib/, Lean's core built from its sources by slean
       as one package pack (lib/lean/core.slean), every file materialized (no hard links, no
       symlink leaving its directory), and slean-release.json, written as
-      OUT/slean-4.36.0-slean.X.Y.Z-<elan target>.tar.zst and its .sha256 (OUT: target/slean-release).
+      OUT/slean-<lean>-slean.X.Y.Z-<elan target>.tar.zst and its .sha256 (OUT: target/slean-release).
       The binaries come from --toolchain (a release-profile toolchain built with
       --library-from-source), else from a build run here (`xtask slean --pgo`, or `--lto` for
       --profile release, with --library-from-source) with the build machine's paths remapped out of
@@ -74,7 +74,7 @@ pub const USAGE: &str =
       (FR11).
 ";
 
-pub const LEAN_VERSION: &str = "4.35.0";
+pub const LEAN_VERSION: &str = slean_base::lean_release::VERSION;
 pub const DEFAULT_REPO: &str = slean_pack::cdn::SLEAN_REPO;
 pub const SLEAN_BINARIES: [&str; 6] = [
     "lean",
@@ -849,7 +849,7 @@ fn machine_dirs() -> Vec<PathBuf> {
 fn build(args: &Args) -> Result<(), String> {
     let tag = Tag::parse(
         args.value("tag")
-            .ok_or("release build: --tag v4.36.0-slean.X.Y.Z is required")?,
+            .ok_or("release build: --tag v<lean>-slean.X.Y.Z is required")?,
     )?;
     let platform = Platform::host().ok_or("release build: this machine has no elan target")?;
     let profile = args.value("profile").unwrap_or("pgo");
@@ -892,7 +892,7 @@ fn build(args: &Args) -> Result<(), String> {
     let stamp = check_toolchain(&toolchain)?;
     let Assembly { bundled_cc } = assembly(&toolchain, platform)?;
     // `--stock` only names a release the core is compared with byte for byte.
-    let stock: Option<PathBuf> = args.value("stock").map(PathBuf::from);
+    let stock = crate::util::stock_option(&args, &tag.lean)?;
     let stock_version = match &stock {
         Some(s) => Some(check_stock(s, &tag.lean)?),
         None => None,
@@ -1071,12 +1071,12 @@ fn build(args: &Args) -> Result<(), String> {
         // The release takes nothing from `--stock`, which only names the release its core was
         // compared with byte for byte.
         "core_compared_with": stock_version.clone(),
-        "lean_source": crate::lean_src::SOURCE_TARBALL_4_35_0.sha256,
+        "lean_source": crate::lean_src::own_tarball().sha256,
         "bundled_cc": bundled_cc,
         "core_pack": core,
     });
     std::fs::write(stage.join(MANIFEST), format!("{manifest:#}\n")).map_err(|e| e.to_string())?;
-    check_tree(&stage, bundled_cc)?;
+    check_tree(&stage, platform, bundled_cc)?;
     let archive = out.join(tag.archive(platform));
     let mtime = git(&root, &["show", "-s", "--format=%ct", &commit])?
         .parse()
@@ -1521,7 +1521,7 @@ fn walk_all(dir: &Path, rel: &Path, out: &mut Vec<PathBuf>) -> Result<(), String
 }
 
 /// spec 035 FR3, FR4: a toolchain directory as an archive carries it.
-fn check_tree(dir: &Path, bundled_cc: bool) -> Result<(), String> {
+fn check_tree(dir: &Path, platform: Platform, bundled_cc: bool) -> Result<(), String> {
     let mut all = Vec::new();
     walk_all(dir, Path::new(""), &mut all)?;
     for rel in &all {
@@ -1529,14 +1529,22 @@ fn check_tree(dir: &Path, bundled_cc: bool) -> Result<(), String> {
             return Err(format!("{}: a name elan refuses", rel.display()));
         }
         let p = dir.join(rel);
-        if let Ok(t) = std::fs::read_link(&p)
-            && !symlink_is_contained(&t)
-        {
-            return Err(format!(
-                "{}: a symlink to {} leaves its directory (spec 035 FR3)",
-                rel.display(),
-                t.display()
-            ));
+        if let Ok(t) = std::fs::read_link(&p) {
+            if platform == Platform::Windows {
+                return Err(format!(
+                    "{}: a symlink to {} in a Windows archive, which a standard user can neither \
+                     install with elan nor unpack (os error 1314; spec 035 FR38)",
+                    rel.display(),
+                    t.display()
+                ));
+            }
+            if !symlink_is_contained(&t) {
+                return Err(format!(
+                    "{}: a symlink to {} leaves its directory (spec 035 FR3)",
+                    rel.display(),
+                    t.display()
+                ));
+            }
         }
     }
     let exe_ok = |m: &std::fs::Metadata| {
@@ -1807,8 +1815,11 @@ fn native_modules(lib: &Path) -> Result<Vec<PathBuf>, String> {
 /// resolves two levels of pending instances answers first); 9 since the native elaborator solves
 /// the postponed universe constraints at each `universeConstraintsCheckpoint` Lean's elaborator
 /// runs (an application's end, `∀`, a `let` before its body), which orders some universes'
-/// `max` as Lean does (`max v u` where a core built before held `max u v`).
-pub(crate) const CORE_PACK_LAYOUT: u32 = 9;
+/// `max` as Lean does (`max v u` where a core built before held `max u v`); 10 since an
+/// application's instance argument its end cannot synthesize stays pending for Lean, as Lean leaves
+/// it (`Std.Data.Internal.Cut`'s `instIsStrictCutCompare`, which a core built before named
+/// `instIsStrictCutCompareOfTransOrd`).
+pub(crate) const CORE_PACK_LAYOUT: u32 = 10;
 
 /// spec 017 FR62, spec 035 FR8: the `.ilean` files of the core in `lib` (a toolchain's `lib/lean`),
 /// keyed by their paths there (`Init/Prelude.ilean`): each one there as a file of its own (a stock
@@ -2189,6 +2200,7 @@ fn check_unpacked_with(
     // field: as its Lean version and platform did then).
     check_tree(
         dir,
+        platform,
         m["bundled_cc"]
             .as_bool()
             .unwrap_or_else(|| bundles_c_compiler(&tag.lean, platform)),
@@ -2340,47 +2352,37 @@ def smokeTasks : IO Unit := do
 #eval smokeTasks
 "#;
 
-const SMOKE_COMPACT_LAKEFILE: &str = r#"name = "projc"
-defaultTargets = ["SmokeCompact"]
+/// The modules of [`write_many_modules`]'s package but its root: one more than an earlier slean kept
+/// as files of their own (64).
+const MANY_LEAVES: usize = 65;
 
-[[lean_lib]]
-name = "SmokeCompact"
-"#;
-
-/// Populates a compact-threshold test workspace (`> COMPACT_THRESHOLD` modules: 64 zero-import
-/// `prelude` leaves + 1 value module + 1 root importing all 65) so cold `lake build` triggers live
-/// post-build DEC-13 compaction (`projc.package.slean`) in ~1-2 s on every platform.
-fn write_dec13_workspace(projc: &Path) -> Result<(), String> {
-    let sub = projc.join("SmokeCompact");
+/// A package of 66 modules in `projc`: 64 `prelude` ones, one with a value and a root importing
+/// them all, and `ReadMany.lean`, which prints the value: `lake build` takes 1 to 2 s.
+fn write_many_modules(projc: &Path) -> Result<(), String> {
+    let sub = projc.join("SmokeMany");
     std::fs::create_dir_all(&sub).map_err(|e| format!("{}: {e}", sub.display()))?;
     let w =
         |p: PathBuf, s: &str| std::fs::write(&p, s).map_err(|e| format!("{}: {e}", p.display()));
-    w(projc.join("lakefile.toml"), SMOKE_COMPACT_LAKEFILE)?;
-    let n_leaves = slean_pack::local_pack::COMPACT_THRESHOLD; // 64
+    w(
+        projc.join("lakefile.toml"),
+        "name = \"projc\"\ndefaultTargets = [\"SmokeMany\"]\n\n[[lean_lib]]\nname = \"SmokeMany\"\n",
+    )?;
     let mut root = String::new();
-    for i in 1..=n_leaves {
-        w(
-            sub.join(format!("M{i:02}.lean")),
-            &format!("prelude\ntheorem SmokeCompact.M{i:02} (p : Prop) (h : p) : p := h\n"),
-        )?;
-        root.push_str(&format!("import SmokeCompact.M{i:02}\n"));
+    for i in 1..=MANY_LEAVES {
+        let text = if i < MANY_LEAVES {
+            format!("prelude\ntheorem SmokeMany.M{i:02} (p : Prop) (h : p) : p := h\n")
+        } else {
+            "def SmokeMany.val : Nat := 65\n".to_string()
+        };
+        w(sub.join(format!("M{i:02}.lean")), &text)?;
+        root.push_str(&format!("import SmokeMany.M{i:02}\n"));
     }
-    let val_idx = n_leaves + 1;
+    root.push_str("theorem SmokeMany.check : True := SmokeMany.M01 True trivial\n");
+    w(projc.join("SmokeMany.lean"), &root)?;
     w(
-        sub.join(format!("M{val_idx:02}.lean")),
-        "def SmokeCompact.val : Nat := 65\n",
-    )?;
-    root.push_str(&format!("import SmokeCompact.M{val_idx:02}\n"));
-    root.push_str(
-        "theorem SmokeCompact.check : True := SmokeCompact.M01 True trivial\n\
-         def SmokeCompact.answer : Nat := SmokeCompact.val + 1\n",
-    );
-    w(projc.join("SmokeCompact.lean"), &root)?;
-    w(
-        projc.join("ReadCompact.lean"),
-        "import SmokeCompact\n#eval IO.println s!\"slean smoke compact: {SmokeCompact.answer}\"\n",
-    )?;
-    Ok(())
+        projc.join("ReadMany.lean"),
+        "import SmokeMany\n#eval IO.println s!\"slean smoke many: {SmokeMany.val}\"\n",
+    )
 }
 
 /// A smoke step: its label, program, arguments, directory, expected output (on stdout or stderr),
@@ -2405,13 +2407,11 @@ struct Bar {
 }
 
 /// The bars of the runs of `import Lean` (spec 017 DEC-7, `import_runs`), the Lean core one package
-/// pack (spec 035 FR8). By itself (no session server), an import of the core pack builds the whole
-/// closure's environment, on eight threads (spec 017 FR58): 6.8-7.3 s user (1.2-1.3 s wall) and
+/// pack (spec 035 FR8). An import of the core pack builds the whole closure's environment, on eight threads (spec 017 FR58): 6.8-7.3 s user (1.2-1.3 s wall) and
 /// 3.2 GB at its peak on Linux x86_64 (176 threads; perf-db, Dec 18, v4.36.0-slean.1.6.0's
 /// candidate); the first run of a release (its cold bar) pays the same, its core unpacked by the
-/// bootstrapper. Served by the session server (Linux), it is a session's import of the parts the
-/// server built for its first run (spec 044 FR23). The 1.5.0 release's image hit, which a core
-/// pack has no use for, was 0.07 s and 433 MB on macOS; no release does worse than its bars.
+/// bootstrapper. The 1.5.0 release's image hit, which a core pack has no use for, was 0.07 s and
+/// 433 MB on macOS; no release does worse than its bars.
 const COLD_IMPORT_BAR: Bar = Bar {
     user_s: 70.0,
     rss_mib: 4608,
@@ -2435,17 +2435,13 @@ const BY_ITSELF_IMPORT_BAR_INTEL_MAC: Bar = Bar {
     user_s: 32.0,
     rss_mib: 4608,
 };
-const WARM_IMPORT_BAR: Bar = Bar {
-    user_s: 1.0,
-    rss_mib: 2048,
-};
 
-/// The bars of the three `import Lean` runs of the toolchain `tc` (cold, image save, image load) on
+/// The bars of the two `import Lean` runs of the toolchain `tc` (the first, and again) on
 /// `platform` (the machine verifying it): those of a release's Lean core held as a value store (spec
 /// 038 DEC-2). A toolchain without one
 /// (a gate build smoked by hand) decodes the core's .olean files on every import, warm or not, and
 /// is not barred.
-fn import_bars(tc: &Path, platform: Option<Platform>) -> [Option<Bar>; 3] {
+fn import_bars(tc: &Path, platform: Option<Platform>) -> [Option<Bar>; 2] {
     if tc
         .join("lib/lean")
         .join(slean_pack::install::CORE)
@@ -2462,10 +2458,9 @@ fn import_bars(tc: &Path, platform: Option<Platform>) -> [Option<Bar>; 3] {
             } else {
                 BY_ITSELF_IMPORT_BAR
             }),
-            Some(WARM_IMPORT_BAR),
         ]
     } else {
-        [None; 3]
+        [None; 2]
     }
 }
 
@@ -2525,43 +2520,23 @@ fn machine() -> String {
     format!("{model}, {threads} threads")
 }
 
-/// The variable that makes a `lean` run by itself what it would ask the session server for
-/// (slean-driver's `session_server::OFF`): a platform without the server's path (spec 044 FR23).
-const SERVER_OFF: &str = "SLEAN_INTERNAL_NO_SESSION_SERVER";
-
-/// What a `lean` that the session server served logs (`SLEAN_LOG=session-server`): `the server
-/// used <user> s user, <system> s system while the run ran, peak <kb> KB`, the server's usage over
-/// the run's session.
-const SERVER_USED: &str = "the server used ";
-
-/// spec 035 FR8, spec 044 FR23, spec 017 DEC-7: the runs of `import Lean` a release's smoke bars,
-/// its Lean core one package pack, with a cache of their own (`cache_env`: a HOME, and on Windows a
-/// LOCALAPPDATA, of their own), on every platform: two by themselves (`SERVER_OFF`: the only path
-/// off Linux, and any `lean` no server serves), the first under the cold bar, on Unix (`unix`)
-/// under a shell's open-file limit (256, launchd's default on macOS: a fill once kept a file open
-/// per module and failed with "Too many open files", olean/db, Dec 14), the second under the
-/// by-itself bar; with a session server (`served`: Linux's, on by default there), three more in its
-/// environment (`SLEAN_LOG=session-server`): the environment's first run, by itself (its server
-/// starting beside it, spec 044 FR23), then two served, each expecting the server's usage, the
-/// second under the warm bar, the server's user time counted. `lean` is the toolchain's,
-/// `lean_path` its path for the shell.
+/// spec 035 FR8, spec 017 DEC-7: the runs of `import Lean` a release's smoke bars, its Lean core one
+/// package pack, with a cache of their own (`cache_env`: a HOME, and on Windows a LOCALAPPDATA, of
+/// their own), on every platform: the first under the cold bar, on Unix (`unix`) under a shell's
+/// open-file limit (256, launchd's default on macOS: a fill once kept a file open per module and
+/// failed with "Too many open files", olean/db, Dec 14), the second under the by-itself bar. `lean`
+/// is the toolchain's, `lean_path` its path for the shell.
 fn import_runs<'a>(
     unix: bool,
-    served: bool,
     lean: PathBuf,
     lean_path: &'a str,
     elab: &'a Path,
     cache_env: &[(&'a str, &'a str)],
-    [cold_bar, by_itself_bar, warm_bar]: [Option<Bar>; 3],
+    [cold_bar, by_itself_bar]: [Option<Bar>; 2],
 ) -> Vec<SmokeStep<'a>> {
-    let with = |k: &'a str, v: &'a str| {
-        let mut env = cache_env.to_vec();
-        env.push((k, v));
-        env
-    };
     let (cold_label, cold_exe, cold_args): (&str, PathBuf, Vec<&str>) = if unix {
         (
-            "lean ImportLean.lean (by itself, at most 256 open files)",
+            "lean ImportLean.lean (at most 256 open files)",
             PathBuf::from("/bin/sh"),
             vec![
                 "-c",
@@ -2572,72 +2547,31 @@ fn import_runs<'a>(
         )
     } else {
         (
-            "lean ImportLean.lean (by itself)",
+            "lean ImportLean.lean",
             lean.clone(),
             vec!["ImportLean.lean"],
         )
     };
-    let mut runs: Vec<SmokeStep<'a>> = vec![
+    vec![
         (
             cold_label,
             cold_exe,
             cold_args,
             elab,
             vec![],
-            with(SERVER_OFF, "1"),
+            cache_env.to_vec(),
             cold_bar,
         ),
         (
-            "lean ImportLean.lean (by itself, again)",
+            "lean ImportLean.lean (again)",
             lean.clone(),
             vec!["ImportLean.lean"],
             elab,
             vec![],
-            with(SERVER_OFF, "1"),
+            cache_env.to_vec(),
             by_itself_bar,
         ),
-    ];
-    if served {
-        runs.push((
-            "lean ImportLean.lean (its environment's first run, by itself, starting its session server)",
-            lean.clone(),
-            vec!["ImportLean.lean"],
-            elab,
-            vec![],
-            with("SLEAN_LOG", "session-server"),
-            None,
-        ));
-        runs.push((
-            "lean ImportLean.lean (served by the session server its first run started)",
-            lean.clone(),
-            vec!["ImportLean.lean"],
-            elab,
-            vec![SERVER_USED.into()],
-            with("SLEAN_LOG", "session-server"),
-            None,
-        ));
-        runs.push((
-            "lean ImportLean.lean (served by its session server)",
-            lean,
-            vec!["ImportLean.lean"],
-            elab,
-            vec![SERVER_USED.into()],
-            with("SLEAN_LOG", "session-server"),
-            warm_bar,
-        ));
-    }
-    runs
-}
-
-/// spec 044 FR23: the session server's user time over a run's session, from what its `lean`
-/// logged (`SLEAN_LOG=session-server`'s `the server used <user> s user, ...`); 0 when it logged
-/// none.
-fn server_user_s(stderr: &str) -> f64 {
-    stderr
-        .lines()
-        .filter_map(|l| l.split(SERVER_USED).nth(1))
-        .filter_map(|r| r.split(' ').next()?.parse::<f64>().ok())
-        .sum()
+    ]
 }
 
 /// spec 035 FR5: a failing smoke step's error `e`, followed by the lines of the steps that `passed`
@@ -2744,7 +2678,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         bin_tool("lean").display().to_string(),
         home256.display().to_string(),
     );
-    let [cold_bar, by_itself_bar, warm_bar] = import_bars(tc, Platform::host());
+    let [cold_bar, by_itself_bar] = import_bars(tc, Platform::host());
     let machine = machine();
     let mut steps: Vec<SmokeStep> = vec![(
         "lean --version",
@@ -2761,13 +2695,11 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     }
     steps.extend(import_runs(
         cfg!(unix),
-        // No session server runs a `lean` (spec 044 FR23).
-        false,
         bin_tool("lean"),
         &lean_path,
         elab.as_path(),
         &cache_env,
-        [cold_bar, by_itself_bar, warm_bar],
+        [cold_bar, by_itself_bar],
     ));
     if cfg!(unix) {
         steps.push((
@@ -2823,11 +2755,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
                 "slean smoke jit: 11997".into(),
                 "slean smoke tasks: 48028 12004".into(),
             ],
-            vec![
-                ("LEAN_PATH", proj_lib_s.as_str()),
-                ("SLEAN_LOG", "jit"),
-                (SERVER_OFF, "1"),
-            ],
+            vec![("LEAN_PATH", proj_lib_s.as_str()), ("SLEAN_LOG", "jit")],
             None,
         ),
         (
@@ -3001,8 +2929,6 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
                 "smoke `{label}`: {st}, missing {missing:?}\nstdout:\n{stdout}\nstderr:\n{stderr}"
             ));
         }
-        // spec 044 FR23: a served run's user time is its session's in the server too.
-        let user_s = user_s + server_user_s(&stderr);
         let secs = t0.elapsed().as_secs_f64();
         out.push(match bar {
             None => format!("ok: {label} ({secs:.1} s)"),
@@ -3018,150 +2944,61 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         for step in steps {
             run_step(step, &mut out)?;
         }
-        // spec 017 FR61, DEC-13 + spec 035 FR5: live post-build `.slean` compaction (`> 64`
-        // modules -> `projc.package.slean`), active mapped reader held across an edit +
-        // incremental rebuild (`Own > Package` overlay + Windows `\` path trace keys), and
-        // re-compaction after in-process `adapter::DIR_PACKS_CACHE` population (catching Windows
-        // open-file `MapViewOfFile` rename locking).
+        // spec 017 FR61 + spec 035 FR5: a package of many modules (more than an earlier slean merged
+        // into one pack after a build) keeps one file a module, and an edit's rebuild is read, by a
+        // program that holds the module's file before the edit mapped (Windows renames over none).
         let projc = work.join("projc");
-        write_dec13_workspace(&projc)?;
+        write_many_modules(&projc)?;
         let projc_lib = projc.join(".lake").join("build").join("lib").join("lean");
         let projc_lib_s = projc_lib.display().to_string();
-        run_step(
+        let build = |label: &'static str| {
             (
-                "lake build (DEC-13 live post-build compaction, 66 modules)",
+                label,
                 bin_tool("lake"),
                 vec!["build"],
                 projc.as_path(),
                 vec![],
                 vec![],
                 None,
-            ),
-            &mut out,
-        )?;
-        let pkg_pack = slean_pack::local_pack::package_pack_path(&projc_lib, "projc");
-        if !pkg_pack.is_file() {
-            return Err(format!(
-                "DEC-13 smoke: cold 66-module `lake build` did not create {}",
-                pkg_pack.display()
-            ));
-        }
-        let leftover = slean_pack::local_pack::list_loose_overlays(&projc_lib);
-        if !leftover.is_empty() {
-            return Err(format!(
-                "DEC-13 smoke: {} loose overlay(s) left after post-build compaction (e.g. {})",
-                leftover.len(),
-                leftover[0].display()
-            ));
-        }
-        if projc_lib.join("SmokeCompact").exists() {
-            return Err(format!(
-                "DEC-13 smoke: empty subdir {} was not pruned after compaction",
-                projc_lib.join("SmokeCompact").display()
-            ));
-        }
-        // Hold a live mapped reader (`MapViewOfFile` on Windows, `mmap` on Unix) on
-        // `projc.package.slean` across an edit + incremental rebuild + no-op rebuild.
-        let active_reader = slean_pack::adapter::open_mapped(&pkg_pack)
-            .ok_or_else(|| format!("DEC-13 smoke: could not map {}", pkg_pack.display()))?;
-        run_step(
+            )
+        };
+        let read = |label: &'static str, answer: &str| {
             (
-                "lean ReadCompact.lean (from compacted projc.package.slean)",
+                label,
                 bin_tool("lean"),
-                vec!["ReadCompact.lean"],
+                vec!["ReadMany.lean"],
                 projc.as_path(),
-                vec!["slean smoke compact: 66".into()],
-                vec![("LEAN_PATH", projc_lib_s.as_str()), (SERVER_OFF, "1")],
+                vec![format!("slean smoke many: {answer}")],
+                vec![("LEAN_PATH", projc_lib_s.as_str())],
                 None,
-            ),
-            &mut out,
-        )?;
-        let val_idx = slean_pack::local_pack::COMPACT_THRESHOLD + 1;
-        let val_file = projc
-            .join("SmokeCompact")
-            .join(format!("M{val_idx:02}.lean"));
-        std::fs::write(&val_file, "def SmokeCompact.val : Nat := 650\n")
-            .map_err(|e| format!("{}: {e}", val_file.display()))?;
-        run_step(
-            (
-                "lake build (DEC-13 incremental rebuild with active reader)",
-                bin_tool("lake"),
-                vec!["build"],
-                projc.as_path(),
-                vec![],
-                vec![],
-                None,
-            ),
-            &mut out,
-        )?;
-        let val_overlay = projc_lib
-            .join("SmokeCompact")
-            .join(format!("M{val_idx:02}.slean"));
-        if !val_overlay.is_file() {
+            )
+        };
+        run_step(build("lake build (66 modules)"), &mut out)?;
+        let merged = slean_pack::local_pack::package_pack_path(&projc_lib, "projc");
+        let val = projc_lib
+            .join("SmokeMany")
+            .join(format!("M{MANY_LEAVES}.slean"));
+        if merged.exists() || !val.is_file() {
             return Err(format!(
-                "DEC-13 smoke: incremental edit did not write overlay {}",
-                val_overlay.display()
+                "smoke: `lake build` of 66 modules left {} ({}) or no {}",
+                merged.display(),
+                merged.exists(),
+                val.display()
             ));
         }
+        let mapped = slean_pack::adapter::open_mapped(&val)
+            .ok_or_else(|| format!("smoke: could not map {}", val.display()))?;
+        run_step(read("lean ReadMany.lean (66 modules)", "65"), &mut out)?;
+        let source = projc.join("SmokeMany").join(format!("M{MANY_LEAVES}.lean"));
+        std::fs::write(&source, "def SmokeMany.val : Nat := 650\n")
+            .map_err(|e| format!("{}: {e}", source.display()))?;
+        run_step(build("lake build (one of 66 modules edited)"), &mut out)?;
         run_step(
-            (
-                "lean ReadCompact.lean (overlay over actively mapped package pack)",
-                bin_tool("lean"),
-                vec!["ReadCompact.lean"],
-                projc.as_path(),
-                vec!["slean smoke compact: 651".into()],
-                vec![("LEAN_PATH", projc_lib_s.as_str()), (SERVER_OFF, "1")],
-                None,
-            ),
+            read("lean ReadMany.lean (the edited module read)", "650"),
             &mut out,
         )?;
-        run_step(
-            (
-                "lake build (DEC-13 no-op trace check with active reader)",
-                bin_tool("lake"),
-                vec!["build"],
-                projc.as_path(),
-                vec![],
-                vec![],
-                None,
-            ),
-            &mut out,
-        )?;
-        drop(active_reader);
-        // Populate `adapter::DIR_PACKS_CACHE` in-process and re-compact overlays back into
-        // `projc.package.slean`, verifying cached mapped handles are evicted before Windows rename.
-        if slean_pack::adapter::held_part_identity(
-            &projc_lib.join("SmokeCompact").join("M01.olean"),
-        )
-        .is_none()
-        {
-            return Err("DEC-13 smoke: adapter::held_part_identity missed SmokeCompact.M01".into());
-        }
-        let stats = slean_pack::local_pack::compact_package(
-            &projc_lib,
-            "projc",
-            &[],
-            &slean_pack::lake_traces::Records::new(),
-        )?;
-        if stats.overlays_compacted < 2
-            || !slean_pack::local_pack::list_loose_overlays(&projc_lib).is_empty()
-        {
-            return Err(format!(
-                "DEC-13 smoke: re-compaction expected >=2 overlays compacted and 0 remaining, got {stats:?}"
-            ));
-        }
-        run_step(
-            (
-                "lean ReadCompact.lean (after re-compaction)",
-                bin_tool("lean"),
-                vec!["ReadCompact.lean"],
-                projc.as_path(),
-                vec!["slean smoke compact: 651".into()],
-                vec![("LEAN_PATH", projc_lib_s.as_str()), (SERVER_OFF, "1")],
-                None,
-            ),
-            &mut out,
-        )?;
+        run_step(build("lake build (66 modules, nothing to do)"), &mut out)?;
+        drop(mapped);
         Ok(())
     })();
     if let Err(e) = ran {
@@ -4402,7 +4239,7 @@ fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, Stri
 }
 
 /// The flags of `release`'s subcommands that take a value.
-const FLAGS: [&str; 24] = [
+const FLAGS: [&str; 25] = [
     "tag",
     "profile",
     "pgo-profile",
@@ -4427,6 +4264,7 @@ const FLAGS: [&str; 24] = [
     "checks",
     "shard",
     "merge",
+    "published",
 ];
 
 /// `release publish` with the arguments `argv` (spec 035 FR26: `release ship` publishes through
@@ -4445,6 +4283,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     match sub.as_str() {
         "build" => known(&[]).and_then(|_| build(&args)),
         "verify" => known(&["keep", "no-hide"]).and_then(|_| verify(&args)),
+        "user-check" => known(&[]).and_then(|_| crate::release_user::run(&args)),
         "publish" => known(&["draft", "finalize", "dry-run"]).and_then(|_| publish(&args)),
         "cut" => known(&["no-watch", "dry-run"]).and_then(|_| crate::release_cut::cut(&args)),
         "ship" => known(&["dry-run"]).and_then(|_| crate::release_cut::ship(&args)),
@@ -4458,9 +4297,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Ok(())
         }),
         _ => Err(format!(
-            "usage:\n{USAGE}{}{}",
+            "usage:\n{USAGE}{}{}{}",
             crate::release_cut::USAGE,
-            crate::release_gate::USAGE
+            crate::release_gate::USAGE,
+            crate::release_user::USAGE
         )),
     }
 }
@@ -4717,14 +4557,14 @@ mod tests {
                 .all(Option::is_none)
         );
         std::fs::write(tc.join("lib/lean").join(slean_pack::install::CORE), b"").unwrap();
-        let [cold, by_itself, warm] = import_bars(&tc, Some(Platform::Linux));
+        let [cold, by_itself] = import_bars(&tc, Some(Platform::Linux));
         assert_eq!(cold.map(|b| b.user_s), Some(COLD_IMPORT_BAR.user_s));
         // Intel macOS runners take twice the user time (56-74 s for a fill, Dec 16): their own
         // cold and by-itself bars.
-        let [intel, intel_by_itself, _] = import_bars(&tc, Some(Platform::Darwin));
+        let [intel, intel_by_itself] = import_bars(&tc, Some(Platform::Darwin));
         assert_eq!(intel.map(|b| b.user_s), Some(100.0));
         assert_eq!(intel_by_itself.map(|b| b.user_s), Some(32.0));
-        let [arm, arm_by_itself, _] = import_bars(&tc, Some(Platform::DarwinAarch64));
+        let [arm, arm_by_itself] = import_bars(&tc, Some(Platform::DarwinAarch64));
         assert_eq!(arm.map(|b| b.user_s), Some(COLD_IMPORT_BAR.user_s));
         assert_eq!(
             arm_by_itself.map(|b| b.user_s),
@@ -4734,7 +4574,6 @@ mod tests {
             by_itself.map(|b| b.user_s),
             Some(BY_ITSELF_IMPORT_BAR.user_s)
         );
-        assert_eq!(warm.map(|b| b.rss_mib), Some(WARM_IMPORT_BAR.rss_mib));
         let _ = std::fs::remove_dir_all(&tc);
     }
 
@@ -4786,74 +4625,38 @@ mod tests {
             "{big}"
         );
         assert!(COLD_IMPORT_BAR.user_s > BY_ITSELF_IMPORT_BAR.user_s);
-        assert!(BY_ITSELF_IMPORT_BAR.user_s > WARM_IMPORT_BAR.user_s);
     }
 
-    /// spec 035 FR8, spec 044 FR23, spec 017 DEC-7: `release verify` runs `import Lean` of the core
-    /// pack twice by itself on every platform, Windows included (the cold bar, then the by-itself
-    /// bar: the import's whole cost with no session server), and, with a session server, three
-    /// times more in its environment: the environment's first run by itself (its server starting
-    /// beside it, spec 044 FR23: `release verify` failed on a run that expected to start it), then
-    /// twice through the server (the second under the warm bar), each served run expecting the
-    /// server's usage; all with the same cache of their own. No run expects an import image's event
-    /// (a core pack has no image: v4.36.0-slean.1.6.0's first dry run waited for one, Dec 18).
+    /// spec 035 FR8, spec 017 DEC-7: `release verify` runs `import Lean` of the core pack twice on
+    /// every platform, Windows included (the cold bar, then the by-itself bar: the import's whole
+    /// cost), with the same cache of their own. No run expects an import image's event (a core pack
+    /// has no image: v4.36.0-slean.1.6.0's first dry run waited for one, Dec 18).
     #[test]
     fn every_platform_bars_its_imports_of_the_core_pack() {
-        let bars = [
-            Some(COLD_IMPORT_BAR),
-            Some(BY_ITSELF_IMPORT_BAR),
-            Some(WARM_IMPORT_BAR),
-        ];
+        let bars = [Some(COLD_IMPORT_BAR), Some(BY_ITSELF_IMPORT_BAR)];
         let env = [("HOME", "h"), ("LOCALAPPDATA", "h")];
-        for (unix, served) in [(true, true), (true, false), (false, false)] {
+        for unix in [true, false] {
             let runs = import_runs(
                 unix,
-                served,
                 PathBuf::from("lean"),
                 "lean",
                 Path::new("elab"),
                 &env,
                 bars,
             );
-            let got: Vec<(Vec<String>, Option<f64>, Vec<(&str, &str)>)> = runs
+            let got: Vec<(Vec<String>, Option<f64>)> = runs
                 .iter()
-                .map(|r| {
-                    let own: Vec<(&str, &str)> =
-                        r.5.iter().filter(|e| !env.contains(e)).copied().collect();
-                    (r.4.clone(), r.6.map(|b| b.user_s), own)
-                })
+                .map(|r| (r.4.clone(), r.6.map(|b| b.user_s)))
                 .collect();
-            let mut want = vec![
-                (vec![], Some(70.0), vec![(SERVER_OFF, "1")]),
-                (vec![], Some(16.0), vec![(SERVER_OFF, "1")]),
-            ];
-            if served {
-                want.push((vec![], None, vec![("SLEAN_LOG", "session-server")]));
-                want.push((
-                    vec![SERVER_USED.to_string()],
-                    None,
-                    vec![("SLEAN_LOG", "session-server")],
-                ));
-                want.push((
-                    vec![SERVER_USED.to_string()],
-                    Some(WARM_IMPORT_BAR.user_s),
-                    vec![("SLEAN_LOG", "session-server")],
-                ));
-            }
-            assert_eq!(got, want, "unix: {unix}, served: {served}");
-            assert!(runs.iter().all(|r| env.iter().all(|e| r.5.contains(e))));
+            assert_eq!(
+                got,
+                [(vec![], Some(70.0)), (vec![], Some(16.0))],
+                "unix: {unix}"
+            );
+            assert!(runs.iter().all(|r| r.5 == env));
             // Only Unix limits the first run's open files, through a shell.
             assert_eq!(runs[0].1 == Path::new("/bin/sh"), unix);
         }
-    }
-
-    /// spec 044 FR23: a served run's user time adds the server's over its session, as its `lean`
-    /// logged it; a run that logged none adds nothing.
-    #[test]
-    fn a_served_run_counts_the_server_s_user_time() {
-        let log = "slean: something\nthe server used 0.207 s user, 0.176 s system while the run ran, peak 2328400 KB\n";
-        assert!((server_user_s(log) - 0.207).abs() < 1e-9);
-        assert_eq!(server_user_s("miss ad7f 364306\n"), 0.0);
     }
 
     /// spec 035 FR5: a smoke failure is followed by the steps that passed before it, with their
@@ -4924,52 +4727,12 @@ mod tests {
         assert!(SMOKE_RUNTIME_LEAN.contains("t.get"));
     }
 
-    /// spec 035 FR5, spec 017 FR61: `write_dec13_workspace` creates more than `COMPACT_THRESHOLD`
-    /// modules (64 zero-import `prelude` leaves + 1 value module + 1 root importing all 65) so cold
-    /// `lake build` triggers live post-build DEC-13 compaction into `projc.package.slean`.
-    #[test]
-    fn smoke_dec13_workspace_exceeds_compact_threshold() {
-        let dir = std::env::temp_dir().join(format!("slean-dec13-smoke-ws-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        write_dec13_workspace(&dir).unwrap();
-        let n_leaves = slean_pack::local_pack::COMPACT_THRESHOLD;
-        assert!(dir.join("lakefile.toml").is_file());
-        assert!(dir.join("SmokeCompact.lean").is_file());
-        assert!(dir.join("ReadCompact.lean").is_file());
-        for i in 1..=n_leaves {
-            let p = dir.join("SmokeCompact").join(format!("M{i:02}.lean"));
-            assert!(p.is_file(), "missing {}", p.display());
-            assert!(
-                std::fs::read_to_string(&p)
-                    .unwrap()
-                    .starts_with("prelude\n")
-            );
-        }
-        let val_mod = dir
-            .join("SmokeCompact")
-            .join(format!("M{:02}.lean", n_leaves + 1));
-        assert!(val_mod.is_file());
-        let root = std::fs::read_to_string(dir.join("SmokeCompact.lean")).unwrap();
-        assert_eq!(
-            root.lines().filter(|l| l.starts_with("import ")).count(),
-            n_leaves + 1
-        );
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
     /// spec 035 FR4: a stock toolchain whose lib/lean holds one of slean's Lean-core files (a core
     /// pack, a store, a first run's marker or lock) is refused, since staging it would ship them as the release's
     /// own (perf-sat, Dec 13).
     #[test]
     fn stock_toolchains_hold_no_slean_core_files() {
-        // Stock Lean as the build finds it: `LEAN_SYSROOT`, else elan's. The landing gate's unit
-        // tests may run with neither (olean/db, Dec 13): the check is then skipped, said so.
-        let Some(sysroot) = std::env::var_os("LEAN_SYSROOT")
-            .map(PathBuf::from)
-            .filter(|p| p.join("bin/lean").exists())
-            .or_else(|| official_toolchain(LEAN_VERSION))
-        else {
-            eprintln!("skipped: no stock Lean v{LEAN_VERSION} (LEAN_SYSROOT, elan)");
+        let Some(sysroot) = slean_test_env::stock_lean() else {
             return;
         };
         let dir = std::env::temp_dir().join(format!("slean-stock-{}", std::process::id()));
@@ -5583,29 +5346,53 @@ mod tests {
         ] {
             std::fs::write(stage.join(f), "x").unwrap();
         }
-        check_tree(&stage, true).unwrap();
+        check_tree(&stage, Platform::Linux, true).unwrap();
         // spec 035 FR4, DEC-9: a release that bundles no C compiler needs only leantar and leanmake.
-        check_tree(&stage, false).unwrap();
+        check_tree(&stage, Platform::Linux, false).unwrap();
         std::fs::remove_file(stage.join("bin/clang")).unwrap();
-        check_tree(&stage, false).unwrap();
-        assert!(check_tree(&stage, true).is_err(), "no bundled clang");
+        check_tree(&stage, Platform::Linux, false).unwrap();
+        assert!(
+            check_tree(&stage, Platform::Linux, true).is_err(),
+            "no bundled clang"
+        );
         exec(stage.join("bin/clang"));
         let relink = |to: &str| {
             std::fs::remove_file(stage.join("bin/lake")).unwrap();
             std::os::unix::fs::symlink(to, stage.join("bin/lake")).unwrap();
         };
         relink("../lean");
-        assert!(check_tree(&stage, true).is_err(), "a link leaving bin");
+        assert!(
+            check_tree(&stage, Platform::Linux, true).is_err(),
+            "a link leaving bin"
+        );
         relink("missing");
-        assert!(check_tree(&stage, true).is_err(), "a dangling link");
+        assert!(
+            check_tree(&stage, Platform::Linux, true).is_err(),
+            "a dangling link"
+        );
         std::fs::write(stage.join("bin/plain"), "x").unwrap();
         relink("plain");
         assert!(
-            check_tree(&stage, true).is_err(),
+            check_tree(&stage, Platform::Linux, true).is_err(),
             "a link to a file that is not executable"
         );
         relink("lean");
-        check_tree(&stage, true).unwrap();
+        check_tree(&stage, Platform::Linux, true).unwrap();
+        // spec 035 FR38 (issue #29): links are for Linux and macOS. A Windows archive's tools are
+        // files, and no other link passes either.
+        let refused = |what: &str| {
+            let e = check_tree(&stage, Platform::Windows, true).unwrap_err();
+            assert!(e.contains(what) && e.contains("os error 1314"), "{e}");
+        };
+        refused("a symlink to lean in a Windows archive");
+        for t in SLEAN_BINARIES.iter().filter(|t| **t != "lean") {
+            std::fs::remove_file(stage.join("bin").join(t)).unwrap();
+            exec(stage.join("bin").join(t));
+        }
+        check_tree(&stage, Platform::Windows, true).unwrap();
+        std::os::unix::fs::symlink("Init.olean", stage.join("lib/lean/Other.olean")).unwrap();
+        refused("lib/lean/Other.olean: a symlink to Init.olean");
+        check_tree(&stage, Platform::Linux, true).unwrap();
         let _ = std::fs::remove_dir_all(d);
     }
 

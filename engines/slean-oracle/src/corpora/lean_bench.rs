@@ -8,7 +8,7 @@
 //! - kernel mode: each program exported like `lean-bench kernels export` does (the constants
 //!   of its own modules, examples given names, and their dependency closure), for
 //!   `leanchecker --from-export`.
-//! - decls mode: the same constants exported by `slean export` from the same `.olean` files,
+//! - decls mode: the same constants exported by slean's `leanexport` from the same `.olean` files,
 //!   compared declaration by declaration.
 //!
 //! The export steps are ported from lean-bench's `runner/src/kernels.rs` (Apache-2.0,
@@ -30,8 +30,6 @@ use std::time::Duration;
 pub const URL: &str = "https://github.com/vjeux/lean-bench";
 /// lean-bench's main on 7 December 2026.
 pub const REV: &str = "05164e870ec2639d46b4e937f2c5a067ac39e1ec";
-/// The Lake project of the `mathlib/…` programs for Lean v4.36.0 (Mathlib fc4f59e).
-const MATHLIB_DIR: &str = "mathlib-v4.36.0";
 /// Bump to rebuild the exports after a change to how they are made.
 const EXPORT_VERSION: u64 = 1;
 
@@ -324,7 +322,10 @@ fn prepare_mathlib(ctx: &Ctx, root: &Path) -> Result<Vec<PathBuf>, String> {
     if !std::fs::read_to_string(&marker).is_ok_and(|s| s.trim() == key) {
         eprintln!("oracle: preparing lean-bench's Mathlib project (downloads Mathlib's oleans)");
         fetch::remove_tree(&proj)?;
-        fetch::copy_tree(&root.join(MATHLIB_DIR), &proj, &[".lake"])?;
+        // The Lake project of the `mathlib/…` programs for the branch's Lean.
+        let theirs = root.join(format!("mathlib-{}", crate::toolchain::TAG));
+        ctx.reference.check_project(&theirs)?;
+        fetch::copy_tree(&theirs, &proj, &[".lake"])?;
         let long = Duration::from_secs(4 * 3600);
         process::run_checked(
             &ctx.reference
@@ -561,7 +562,8 @@ fn build_export(
                 std::fs::write(&p, name_examples(&text)).map_err(|e| e.to_string())?;
             }
             process::run_checked(
-                &tool("lake", &pdir).arg("build"),
+                // (`leanexport` of stock Lean's, which reads what is built here, reads no `.slean`)
+                &tool("lake", &pdir).arg("build").env("SLEAN_PACK", "0"),
                 &dir.join("compile.log"),
                 &format!("lake build for {}", b.name),
             )?;

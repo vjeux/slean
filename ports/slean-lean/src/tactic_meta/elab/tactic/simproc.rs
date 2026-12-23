@@ -100,7 +100,7 @@ pub fn check_simproc_type(c: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
         "` has type",
         crate::core::rt::message::indent_expr(&ty)
     );
-    crate::tactic_meta::helpers::throw_error_core(c, msg)
+    crate::core::rt::monad_env::throw_error(c, msg)
 }
 
 /// `Command.elabSimprocPattern`: `simproc_pattern% $pattern => $declName`.
@@ -227,19 +227,6 @@ pub fn command_elab_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: &Syntax) 
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.elabSimprocKeys", boxed)]
-    pub fn elab_simproc_keys(
-        m: &mut MetaM<'_>,
-        stx: Syntax,
-    ) -> Res<LArray<lean_types::lean::meta::discr_tree::types::Key>> {
-        super::elab_simproc_keys(m, &stx)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.checkSimprocType", boxed)]
-    pub fn check_simproc_type(c: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
-        super::check_simproc_type(c, &decl_name)
-    }
-
     #[lean_obj::builtin_command_elab(
         "Lean.Parser.simprocPattern",
         decl = "Lean.Elab.Command.elabSimprocPattern",
@@ -250,11 +237,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Command.elabSimprocPattern", boxed)]
     pub fn command_elab_simproc_pattern(m: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
         super::command_elab_simproc_pattern(m, &stx)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.elabSimprocPattern", boxed)]
-    pub fn elab_simproc_pattern(m: &mut MetaM<'_>, stx: Syntax) -> Res<Expr> {
-        super::elab_simproc_pattern(m, &stx)
     }
 
     #[lean_obj::builtin_command_elab(

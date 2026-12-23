@@ -166,6 +166,7 @@ fn shared_of_static_in(
     let lt = m.lean_trace();
     m.add_trace(lt);
     crate::build::common::add_pure_strings_trace(m, tr, "pure");
+    m.add_trace(crate::build::common::maker_trace());
     m.add_trace(crate::build::common::platform_trace());
     let dynlib_path = with_extension_t(static_lib.clone(), &LString::new(shared_lib_ext()));
     let (dl, sl) = (

@@ -45,11 +45,3 @@ pub fn is_class_m(
         Ok(is_class(env, ty))
     }
 }
-
-/// `isClass? type`'s v4.37 entry (`MetaM`).
-pub fn entry_is_class_m(
-    m: &mut lean_types::monad::MetaM<'_>,
-    ty: Expr,
-) -> Result<LOption<Name>, lean_types::lean::exception::Exception> {
-    is_class_m(m, &ty)
-}

@@ -29,7 +29,8 @@ Before triggering any release workflow:
    - Latest post-merge cycle has `0` panics, `0` killed clients, `0` `.ilean` diffs, `0` unexplained `lean-tests`/`slean-tests`/Mathlib regressions, and `--memcheck` green.
    - `cargo xtask slean --library-from-source` builds `100%` of vendored `stdlib/` from raw `.lean` sources with zero stock Lean.
    - `cargo check --workspace --all-targets --target x86_64-pc-windows-gnullvm` reports `0` errors.
-   - **CDN channel bump order (critical):** if `cdn::REVISION` is bumped (e.g. `pk2.1 -> pk2.2`), build and publish the new CDN objects FIRST (`cargo xtask cdn build` then `cargo xtask cdn publish --repo vjeux/slean-cdn`), verify `cargo xtask lake-cdn-check` passes `10/10`, and ONLY THEN land the `cdn::REVISION` bump commit before cutting the release.
+   - **What users built before is built again (spec 017 FR73):** the commit that is cut has `release X.Y.Z` as the last line of `engines/slean-base/rebuilds.txt` (`release cut` refuses another). A release after any `Soundness-Fix:` or `Correctness-Fix:` has another number than the last one, and so reads another CDN channel, as it does after a bump of `cdn::REVISION`.
+   - **Fill that channel FIRST (critical):** with a toolchain of the cut commit, build and publish each project's objects (`cargo xtask cdn build`, then `cargo xtask cdn publish --repo vjeux/slean-cdn`), verify `cargo xtask lake-cdn-check`, and check on a machine without any cache that a new Mathlib project's `lake build` compiles none of Mathlib. Otherwise everybody who upgrades compiles all of it.
    - Record the **full 40-character commit SHA** (`git rev-parse origin/main`). Never pass a short SHA to `release.yml` (`actions/checkout@v7` rejects short SHAs).
 
 ---
@@ -102,17 +103,17 @@ Publishing runs only from a maintainer machine via `cargo xtask release publish`
 - **the notes claim only what the commit fixes (`FR36`):** see step 0.
 - **post-merge CI passed (`FR37`):** a green `ci.yml` run, which `release cut` starts on each version's branch.
 
-0. **Write the release notes (mandatory, `spec 035 FR31`).** Every release says what changed since the previous one, in Markdown, one file per train (the same notes for each Lean version unless a version branch has changes of its own):
+0. **Write the release notes (mandatory, `spec 035 FR31`), one file per Lean version.** Every release says what changed since the previous one, in Markdown. Write each version's notes from its own commits, not from `main`'s: a version branch does not carry every commit of `main`, and a release claims only the fixes its commit holds (1.9.0 first shipped `main`'s notes on all five versions and had to correct four of them). Before publishing, check every fix the notes name against that release's commit: its commit subject, or a line it adds.
    ```bash
-   git log --oneline "v4.36.0-slean.${PREV}..<release commit>"            # main's train
-   git log --oneline "v4.34.1-slean.${PREV}..origin/lean-4.34.1"           # a version branch's own
+   git log --oneline "v4.36.0-slean.${PREV}..<release commit>"            # main's version
+   git log --oneline "v4.34.1-slean.${PREV}..<its release commit>"         # each other version, from its branch
    ```
    Group the user-visible changes (speed, memory, fixes, new commands, compatibility) as bullets: these become the release's "What's new". An issue the notes name (`#N`) must be fixed at the release's commit (`spec 035 FR36`): a soundness fix it holds (`FR35`), or an issue one of its commits names. Otherwise its line must say the issue is "not fixed in this release"; `release publish` refuses anything else. `release ship --notes FILE` and `release publish --draft --notes FILE` put them in the draft, `release publish --tag TAG --notes FILE` replaces them on a draft or a published release, and `--finalize` refuses to publish a draft without them.
 1. Download verified artifacts for each version's green `release.yml` run:
    ```bash
    gh run download <run-id> -R vjeux/slean -D "target/release-downloads/v${VER}-slean.${REL}"
    ```
-2. Publish each version with `cargo xtask release ship --version ${REL} --notes notes.md` (or `release publish --draft --notes notes.md`, `--attach`, `--finalize`):
+2. Publish each version with its own notes: `cargo xtask release ship --version ${REL} --leans ${VER} --notes notes-${VER}.md` (or `release publish --draft --notes notes-${VER}.md`, `--attach`, `--finalize`):
    - Mark **only** `main`'s Lean version (`v4.36.0-slean.<X.Y.Z>`) as Latest (`spec 035 FR2`).
    - Tags are immutable: never overwrite or delete a published tag or archive.
    - Attach the bootstrapper (`slean-install-<platform>`) and combined `SHA256SUMS` alongside each platform's `.tar.zst`.

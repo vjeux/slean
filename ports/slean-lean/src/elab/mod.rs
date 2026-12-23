@@ -82,7 +82,6 @@ pub mod proof_cache;
 pub mod synthetic_m_vars;
 pub mod task;
 pub mod term_ops;
-pub mod throw;
 pub mod trace_startup;
 pub mod language {
     pub mod basic;

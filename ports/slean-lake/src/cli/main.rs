@@ -1264,39 +1264,6 @@ fn lake_init_cmd(c: &mut Cli) -> R<()> {
     })
 }
 
-/// spec 015 FR37: what starts a workspace's ahead-of-time library update in the background
-/// (slean-driver's `aot::auto_update`, which the driver's `lake` sets before Lake runs).
-static AOT_UPDATE: std::sync::OnceLock<fn(&std::path::Path)> = std::sync::OnceLock::new();
-
-/// Sets what starts a workspace's ahead-of-time library update in the background (spec 015 FR37).
-pub fn set_aot_update(f: fn(&std::path::Path)) {
-    let _ = AOT_UPDATE.set(f);
-}
-
-/// spec 015 FR37: the ahead-of-time library update of the workspace at `dir` started in the
-/// background (when its imports were just built or fetched, or the server starts on them).
-pub(crate) fn aot_update(dir: &std::path::Path) {
-    // spec 031 FR106: a replay starts it again, deciding against the world as it is then.
-    crate::plan::saw_aot_update(dir);
-    if let Some(f) = AOT_UPDATE.get() {
-        crate::plan::unobserved(|| f(dir));
-    }
-}
-
-/// The directory of the loaded workspace `ws`.
-fn workspace_dir(ws: &Obj) -> std::path::PathBuf {
-    std::path::PathBuf::from(crate::config::workspace::dir(ws).to_string().as_str())
-}
-
-/// The workspace directory the options name (`-d`, else the current directory).
-fn root_dir_of(opts: &Obj) -> std::path::PathBuf {
-    std::path::PathBuf::from(
-        FilePath::cast_ref(field(opts, lo::ROOT_DIR))
-            .to_string()
-            .as_str(),
-    )
-}
-
 /// spec 031 FR84, spec 035 FR16: before a build (not under `--no-build`), the prebuilt
 /// dependencies the CDN serves (`SLEAN_CDN`, unless `--no-cdn`) installed into the loaded
 /// workspace's dependency packages that were never built here; any failure leaves the build to
@@ -1323,13 +1290,9 @@ fn lake_build_cmd(c: &mut Cli) -> R<()> {
     let config = c.load_config()?;
     let ws = c.load_workspace(config)?;
     let filling = cdn_fill(&opts, &ws);
-    // spec 031 FR112: a reused plan's changed sources' headers checked, now that Lean runs.
-    crate::plan::jobs::verify(&ws);
-    // spec 031 FR123: else the jobs another workspace with these dependencies recorded.
-    crate::plan::cdn_jobs::take(&ws);
     lake_build_loaded(c, &opts, &ws)?;
     drop(filling);
-    aot_update(&workspace_dir(&ws));
+    crate::cdn::ended_well();
     Ok(())
 }
 
@@ -1565,9 +1528,6 @@ fn lake_setup_file_cmd(c: &mut Cli) -> R<()> {
             lean_types::Option::from_obj(header),
             build_cfg,
         );
-        if rc == 0 {
-            aot_update(&root_dir_of(&opts));
-        }
         exit(rc)
     })
 }
@@ -1588,6 +1548,9 @@ fn lake_test_cmd(c: &mut Cli) -> R<()> {
             build_config(&opts),
             &ctx,
         ))?;
+        if rc == 0 {
+            crate::cdn::ended_well();
+        }
         exit(rc)
     })
 }
@@ -1764,7 +1727,6 @@ fn lake_serve_cmd(c: &mut Cli) -> R<()> {
     let args = LArray::from_vec(list_vec(field(&opts, lo::SUB_ARGS)));
     let config = c.load_config()?;
     no_args_rem(c, |_| {
-        aot_update(&root_dir_of(&opts));
         let rc = io(serve(config, &args))?;
         exit(rc)
     })
@@ -1821,13 +1783,10 @@ fn lake_exe_cmd(c: &mut Cli) -> R<()> {
     let exe_file = run_build(&ws, lean_exe_fetch_pap(exe), build_config(&opts))?;
     // The executable runs on the packages installed.
     drop(filling);
+    crate::cdn::ended_well();
     let ctx = mk_lake_context(&ws);
     let cmd = FilePath::cast_ref(&exe_file).to_string().clone();
     let rc = io(lake_env(cmd, args.into_obj(), &ctx))?;
-    // What the executable fetched or built (Mathlib's `cache get`).
-    if rc == 0 {
-        aot_update(&workspace_dir(&ws));
-    }
     exit(rc)
 }
 
@@ -2896,7 +2855,7 @@ fn put_core(
             art_dir.clone(),
             crate::config::artifact::rel_path(d),
         );
-        if !slean_init::system::init::system::io::path_exists(&art) {
+        if !crate::util::io::on_disk(&art) {
             logger_log(
                 lg,
                 ERROR,
@@ -3052,7 +3011,7 @@ fn lake_cache_stage_cmd(c: &mut Cli) -> R<()> {
             let cache_path =
                 crate::util::file_path::join_relative_port(art_dir.clone(), rel.clone());
             let staging_path = crate::util::file_path::join_relative_port(staging_dir.clone(), rel);
-            if !(overwrite || !slean_init::system::init::system::io::path_exists(&staging_path)) {
+            if !overwrite && crate::util::io::on_disk(&staging_path) {
                 continue;
             }
             match crate::util::io::copy_file(&cache_path, &staging_path) {
@@ -3125,7 +3084,7 @@ fn lake_cache_unstage_cmd(c: &mut Cli) -> R<()> {
             let cache_path =
                 crate::util::file_path::join_relative_port(art_dir.clone(), rel.clone());
             let staging_path = crate::util::file_path::join_relative_port(staging_dir.clone(), rel);
-            if slean_init::system::init::system::io::path_exists(&cache_path) {
+            if crate::util::io::on_disk(&cache_path) {
                 if overwrite {
                     // Cache artifacts are read-only: the old artifact is deleted first.
                     io(lean_types::externs::init::system::io::remove_file(

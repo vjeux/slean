@@ -21,10 +21,8 @@ pub fn lean_inst_inhabited_scoped_env_extension<A2: lean_obj::Value>(x_2: A2) ->
         let i1_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
         let i1_7: lean_obj::Obj = K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDDESCR___REDARG___CLOSED__3.get().clone();
         let i1_8: lean_obj::Obj = K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDDESCR___REDARG___CLOSED__4.get().clone();
-        let i1_9: u8 = 0u8; let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(0);
-        let mut i1_11: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_6.clone(), i1_7.clone(), i1_2.clone(), i1_3.clone(),
-        i1_4.clone(), i1_8.clone(), i1_5.clone(), i1_10.clone()], 2).finish(); i1_11.make_mut().expect(
-        "a new constructor").set_u8(0, i1_9); i1_11.make_mut().expect("a new constructor").set_u8(1, i1_9);
+        let i1_11: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_6.clone(), i1_7.clone(), i1_2.clone(), i1_3.clone(),
+        i1_4.clone(), i1_8.clone(), i1_5.clone()], 0).finish();
         let i1_12: lean_obj::Obj = K_L_LEAN_INSTINHABITEDSCOPEDENVEXTENSION_DEFAULT___REDARG___CLOSED__5.get().clone();
         let i1_13: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_11.clone(), i1_12.clone()], 0).finish(); i1_13 };
     x_5
@@ -42,10 +40,8 @@ pub fn lean_inst_inhabited_scoped_env_extension_default<A4: lean_obj::Value>(x_4
         let i1_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
         let i1_7: lean_obj::Obj = K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDDESCR___REDARG___CLOSED__3.get().clone();
         let i1_8: lean_obj::Obj = K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDDESCR___REDARG___CLOSED__4.get().clone();
-        let i1_9: u8 = 0u8; let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(0);
-        let mut i1_11: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_6.clone(), i1_7.clone(), i1_2.clone(), i1_3.clone(),
-        i1_4.clone(), i1_8.clone(), i1_5.clone(), i1_10.clone()], 2).finish(); i1_11.make_mut().expect(
-        "a new constructor").set_u8(0, i1_9); i1_11.make_mut().expect("a new constructor").set_u8(1, i1_9);
+        let i1_11: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_6.clone(), i1_7.clone(), i1_2.clone(), i1_3.clone(),
+        i1_4.clone(), i1_8.clone(), i1_5.clone()], 0).finish();
         let i1_12: lean_obj::Obj = K_L_LEAN_INSTINHABITEDSCOPEDENVEXTENSION_DEFAULT___REDARG___CLOSED__5.get().clone();
         let i1_13: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_11.clone(), i1_12.clone()], 0).finish(); i1_13 };
     x_5
@@ -120,12 +116,8 @@ pub fn lean_inst_inhabited_scoped_env_extension_default_red_arg<A1: lean_obj::Va
     let x_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_7: lean_obj::Obj = K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDDESCR___REDARG___CLOSED__3.get().clone();
     let x_8: lean_obj::Obj = K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDDESCR___REDARG___CLOSED__4.get().clone();
-    let x_9: u8 = 0u8;
-    let x_10: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let mut x_11: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_6.clone(), x_7.clone(), x_2.clone(), x_3.clone(),
-        x_4.clone(), x_8.clone(), x_5.clone(), x_10.clone()], 2).finish();
-    x_11.make_mut().expect("a new constructor").set_u8(0, x_9);
-    x_11.make_mut().expect("a new constructor").set_u8(1, x_9);
+    let x_11: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_6.clone(), x_7.clone(), x_2.clone(), x_3.clone(),
+        x_4.clone(), x_8.clone(), x_5.clone()], 0).finish();
     let x_12: lean_obj::Obj = K_L_LEAN_INSTINHABITEDSCOPEDENVEXTENSION_DEFAULT___REDARG___CLOSED__5.get().clone();
     let x_13: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_11.clone(), x_12.clone()], 0).finish();
     x_13
@@ -161,16 +153,12 @@ static K_L_LEAN_INSTINHABITEDENVEXTENSION_DEFAULT___REDARG___CLOSED__0: lean_obj
 /// `Lean.instInhabitedEnvExtension.default._redArg._closed_1`, a closed term the lambdas read, built once.
 static K_L_LEAN_INSTINHABITEDENVEXTENSION_DEFAULT___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
-    let x_1: u8 = 0u8;
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_3: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: lean_obj::Obj = K_L_LEAN_INSTINHABITEDENVEXTENSION_DEFAULT___REDARG___CLOSED__0.get().clone();
     let x_4: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_5: lean_obj::Obj = K_L_LEAN_INSTINHABITEDENVEXTENSION_DEFAULT___REDARG___CLOSED__0.get().clone();
-    let x_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let mut x_7: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_6.clone(), x_5.clone(), x_4.clone(), x_3.clone(),
-        x_2.clone(), x_3.clone()], 1).finish();
-    x_7.make_mut().expect("a new constructor").set_u8(0, x_1);
-    x_7
+    let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+    x_5
 });
 /// `Lean.instInhabitedScopedEnvExtension.default._redArg._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_INSTINHABITEDSCOPEDENVEXTENSION_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(

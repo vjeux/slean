@@ -11,7 +11,7 @@ use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::expr::Expr;
 use lean_types::lean::head_index::{HeadIndex, HeadIndexView};
 use lean_types::lean::meta::tactic::grind::extension::{EMatchTheorem, EMatchTheoremApi};
 use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginView};
@@ -132,7 +132,6 @@ fn lctx(m: &mut GrindM<'_>) -> lean_types::lean::local_context::LocalContext {
 }
 
 /// `saveSplitDiagInfo c gen numCases splitSource`: under `diagnostics`, a case split recorded.
-#[lean_obj::lean_export("Lean.Meta.Grind.saveSplitDiagInfo", boxed, red_arg(x0, x1, x2, x3, x6 borrowed, x9 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn save_split_diag_info(
     m: &mut GrindM<'_>,
     c: Expr,
@@ -152,7 +151,6 @@ pub fn save_split_diag_info(
 }
 
 /// `saveEMatchDiagInfo sources target`: under `grind.ematch` diagnostics, an instance recorded.
-#[lean_obj::lean_export("Lean.Meta.Grind.saveEMatchDiagInfo", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn save_ematch_diag_info(
     m: &mut GrindM<'_>,
     sources: List<EMatchDiagNode>,
@@ -186,7 +184,6 @@ pub fn get_ematch_theorem_num_instances(m: &mut GrindM<'_>, thm: &EMatchTheorem)
 }
 
 /// `isMatchEqLikeDeclName declName`.
-#[lean_obj::lean_export("Lean.Meta.Grind.isMatchEqLikeDeclName", boxed)]
 pub fn is_match_eq_like_decl_name(m: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
     if crate::grind::emt_misc::entry_is_match_congr_eq_decl_name(m, decl_name.clone())? {
         return Ok(true);
@@ -216,7 +213,6 @@ pub fn goal_get_active_match_eq_theorems(
 }
 
 /// `resetAnchors`.
-#[lean_obj::lean_export("Lean.Meta.Grind.resetAnchors", boxed, red_arg(x2 borrowed, void), red_arg_boxed)]
 pub fn reset_anchors(m: &mut GrindM<'_>) -> Res<()> {
     m.inner_mut().state().update(|s| {
         let s = s.with_anchors(Obj::boxed(0));
@@ -246,7 +242,6 @@ pub fn anchor_prefix_to_string(num_digits: &Nat, anchor_prefix: u64) -> lean_obj
 }
 
 /// `anchorToString numDigits anchor`: the anchor's leading `numDigits` hexadecimal digits.
-#[lean_obj::lean_export("Lean.Meta.Grind.anchorToString", boxed)]
 pub fn anchor_to_string(num_digits: &Nat, anchor: u64) -> lean_obj::LString {
     // `numDigits.toUInt64` wraps, and `UInt64` shifts take their amount modulo 64.
     let nd = num_digits.to_u64().unwrap_or_else(|| {
@@ -266,25 +261,21 @@ pub fn anchor_ref_to_string(r: &AnchorRef) -> lean_obj::LString {
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `getEMatchTheoremNumInstances`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.getEMatchTheoremNumInstances", boxed, red_arg(x0 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn entry_get_ematch_theorem_num_instances(m: &mut GrindM<'_>, thm: &EMatchTheorem) -> Res<Nat> {
     Ok(get_ematch_theorem_num_instances(m, thm))
 }
 
 /// `saveEMatchTheorem`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.saveEMatchTheorem", boxed, red_arg(x0, x3 borrowed, x6 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn entry_save_ematch_theorem(m: &mut GrindM<'_>, thm: EMatchTheorem) -> Res<()> {
     save_ematch_theorem(m, &thm)
 }
 
 /// `saveAppOf`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.saveAppOf", boxed, red_arg(x0, x3 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn entry_save_app_of(m: &mut GrindM<'_>, h: HeadIndex) -> Res<()> {
     save_app_of(m, &h)
 }
 
 /// `Goal.getActiveMatchEqTheorems`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Goal.getActiveMatchEqTheorems", boxed)]
 pub fn entry_goal_get_active_match_eq_theorems(
     m: &mut CoreM<'_>,
     goal: lean_types::lean::meta::tactic::grind::types::Goal,
@@ -292,11 +283,7 @@ pub fn entry_goal_get_active_match_eq_theorems(
     goal_get_active_match_eq_theorems(m, &goal)
 }
 
-#[allow(dead_code)]
-fn _unused(_: &ExprView<'_>) {}
-
 /// `abstractNestedProofs e` (`Types.lean`): `Meta.abstractNestedProofs e` (cached).
-#[lean_obj::lean_export("Lean.Meta.Grind.abstractNestedProofs", boxed, red_arg(x0, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn grind_abstract_nested_proofs(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
     crate::meta::abstract_nested_proofs::abstract_nested_proofs(
         m.inner_mut().inner_mut().inner_mut(),

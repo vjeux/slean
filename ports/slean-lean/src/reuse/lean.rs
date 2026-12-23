@@ -147,10 +147,18 @@ fn same(a: &Obj, b: &Obj) -> bool {
     if a.ptr_eq(b) {
         return true;
     }
-    matches!(
-        Walk::new(BUDGET).closures().force_thunks().diff(a, b),
-        Some(None)
-    )
+    let equal = |x: &Obj, y: &Obj| {
+        matches!(
+            Walk::new(BUDGET).closures().force_thunks().diff(x, y),
+            Some(None)
+        )
+    };
+    // Both ways: the diff digests `x` against `y`'s nodes by path, and a node of `x` that `y`
+    // holds at another path counts as a move. Two equal states built by the same `Thunk.map` on a
+    // shared state (Batteries' `NameMapExtension`, one run's thunk forced when the snapshot was
+    // saved and the other's by the walk: Mathlib's `ToDual.translations` after a proof edit in
+    // Order/Basic) differ one way and not the other.
+    equal(a, b) || equal(b, a)
 }
 
 /// spec 031 FR99: whether two scope stacks are the same up to the source positions of the syntax
@@ -310,7 +318,10 @@ pub fn changes(
         (Some(a), Some(b)) if same(&a, &b) => {}
         _ => return Err("linter states changed".into()),
     }
-    let mut changed = Changed::default();
+    let mut changed = Changed {
+        foreign: slean_base::natives::foreign_code(),
+        ..Changed::default()
+    };
     let mut dedup_changed = false;
     let (oenv, nenv) = (old.env(), new.env());
     // Constants.
@@ -375,27 +386,8 @@ pub fn changes(
         if !(differs(oprivate, nprivate) || differs(&ochecked, &nchecked)) {
             continue;
         }
-        // A lazy imported state (slean-env's `lazy_import`: a thunk until a read or a write needs
-        // it) compares by its value: a run that only forced it (a realization's environment, built
-        // from this one, reading it) left the same state.
-        let forced = |a: &LArray<Obj>| {
-            a.get(idx)
-                .map(|s| crate::env::lazy_import::force(idx, s.clone()))
-        };
-        let (fop, fnp, foc, fnc) = (
-            forced(oprivate),
-            forced(nprivate),
-            forced(&ochecked),
-            forced(&nchecked),
-        );
-        let same_forced = |a: &Option<Obj>, b: &Option<Obj>| match (a, b) {
-            (Some(x), Some(y)) => same(x, y),
-            (None, None) => true,
-            _ => false,
-        };
-        if same_forced(&fop, &fnp) && same_forced(&foc, &fnc) {
-            continue;
-        }
+        let at = |a: &LArray<Obj>| a.get(idx).cloned();
+        let (fop, fnp, foc, fnc) = (at(oprivate), at(nprivate), at(&ochecked), at(&nchecked));
         let ext_n = lean_types::compat::env_ext_name(ext);
         let ext_fp = keyed::ext_fp(&ext_n);
         let ext_name = name_str(&ext_n);
@@ -405,6 +397,14 @@ pub fn changes(
         }
         if DEDUP_ONLY.contains(&ext_name.as_str()) {
             dedup_changed = true;
+            continue;
+        }
+        // A state the edited commands wrote by adding entries alone, in both runs, the same
+        // entries in the same order: the same state, though its structural comparison may say
+        // otherwise (spec 043): it walks past the budget on a state holding every imported entry
+        // (Batteries' `NameMapExtension`: a thunk over the imports' arrays, Mathlib's
+        // `ToDual.translations`), or meets one run's thunk forced and the other's not.
+        if entries_alike(ext_fp, old_rec, new_rec) {
             continue;
         }
         changed.names.insert(ext_fp, ext_name.clone());
@@ -436,6 +436,26 @@ pub fn changes(
         names_moved,
         dedup_changed,
     })
+}
+
+/// Whether both recordings wrote the extension `ext` by adding entries only (no other write), and
+/// the same entries (by their structural fingerprints, spec 031 FR90), in the same order.
+fn entries_alike(ext: Fp, old: Option<&Recording>, new: Option<&Recording>) -> bool {
+    let (Some(o), Some(n)) = (old, new) else {
+        return false;
+    };
+    if o.opaque.contains(&ext) || n.opaque.contains(&ext) {
+        return false;
+    }
+    let entries = |r: &Recording| -> Vec<Fp> {
+        r.entries
+            .iter()
+            .filter(|(e, _)| *e == ext)
+            .map(|(_, f)| *f)
+            .collect()
+    };
+    let (a, b) = (entries(o), entries(n));
+    !a.is_empty() && a == b
 }
 
 /// What the edited command changed against the previous run.
@@ -902,6 +922,21 @@ pub struct Report<'a> {
     shifting: bool,
 }
 
+/// The messages of the later commands of the tree `t` as printed now, and what printing them read
+/// (spec 043 FR5): a message may look what it shows up when it is printed (`MessageData.lazy`, a
+/// constant's signature, a term's notation), after its command's own recording ended.
+pub fn printed(t: &SnapshotTree, opts: &Options) -> Result<(String, Recording), String> {
+    use slean_rt::containers::tree_map::TreeMapExt as _;
+    let overrides =
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty().into_obj();
+    let mut report = Report::new(opts, false, &overrides);
+    let ((), read) = slean_record::recording(|| report.tree(t));
+    if report.exited {
+        return Err("a later message is past `maxErrors`".into());
+    }
+    Ok((report.out, read))
+}
+
 impl<'a> Report<'a> {
     pub fn new(opts: &'a Options, json: bool, severity_overrides: &'a Obj) -> Report<'a> {
         let end_pos_opt = crate::lean_globals::lean::language::basic::PRINT_MESSAGE_END_POS.get();
@@ -1113,18 +1148,8 @@ pub fn command_tree(cmd: &CommandParsedSnapshot) -> SnapshotTree {
     )
 }
 
-/// A file's snapshot tree, through its instance.
-pub fn header_tree(snap: &HeaderParsedSnapshot) -> SnapshotTree {
-    crate::elab::language::basic::to_snapshot_tree(
-        Value::from_obj(
-            crate::elab::language::lean::types::inst_to_snapshot_tree_header_parsed_snapshot(),
-        ),
-        snap.clone().into_obj(),
-    )
-}
-
 fn name_str(n: &Name) -> String {
-    slean_init::core_data::init::meta::defs::name_internal_meta_to_string(n.clone(), false)
+    slean_init::core_data::init::meta::defs::name_internal_meta_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }

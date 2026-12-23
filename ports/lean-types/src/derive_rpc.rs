@@ -42,10 +42,6 @@ pub trait RpcRt: JsonRt {
     fn run_state(x: &Obj, st: &mut RpcObjectStore) -> Json;
     /// `pure a : StateM RpcObjectStore Json`.
     fn pure_state(a: Json) -> Obj;
-    /// `Lean.SubExpr.Pos.toString p`.
-    fn pos_to_string(p: &Nat) -> LString;
-    /// `Lean.SubExpr.Pos.fromString? s`.
-    fn pos_from_string(s: &LString) -> Result<Nat, LString>;
 }
 
 /// `RpcEncodable α`.
@@ -83,6 +79,7 @@ rpc_via_json!(
     crate::lean::data::lsp::basic_aux::Range,
     crate::lean::server::go_to::GoToKind,
     crate::lean::widget::interactive_code::DiffTag,
+    crate::lean::sub_expr::Pos,
 );
 
 /// `instRpcEncodableOption`: `toJson <$> v.mapM rpcEncode`; `Option.mapM rpcDecode (← fromJson?
@@ -156,27 +153,14 @@ impl<T: RpcTypeName + Value> RpcEncodable for WithRpcRef<T> {
 /// `StateM RpcObjectStore Json` (a widget's `props`), a closure over the store, as derived code
 /// reads such a field (lean-derive's `cast`).
 pub type StateMJson = lean_obj::Lean<kinds::StateMJson>;
-/// `Lean.SubExpr.Pos` (a `Nat`), as derived code reads such a field (lean-derive's `cast`).
-pub type SubExprPos = lean_obj::Lean<kinds::SubExprPos>;
 pub mod kinds {
     /// The kind of [`super::StateMJson`].
     pub struct StateMJson;
-    /// The kind of [`super::SubExprPos`].
-    pub struct SubExprPos;
 }
 impl lean_obj::Kind for kinds::StateMJson {
     type View<'a> = &'a Obj;
     fn view(o: &Obj) -> &Obj {
         o
-    }
-    fn matches(_: &Obj) -> bool {
-        true
-    }
-}
-impl lean_obj::Kind for kinds::SubExprPos {
-    type View<'a> = &'a Nat;
-    fn view(o: &Obj) -> &Nat {
-        <Nat as Value>::cast_ref(o)
     }
     fn matches(_: &Obj) -> bool {
         true
@@ -191,18 +175,6 @@ impl RpcEncodable for StateMJson {
     }
     fn rpc_decode<R: RpcRt>(j: &Json, _st: &RpcObjectStore) -> Result<Self, LString> {
         Ok(Self::from_obj(R::pure_state(j.clone())))
-    }
-}
-
-/// `instance : ToJson Pos := ⟨toJson ∘ Pos.toString⟩`, `instance : FromJson Pos := ⟨fun j =>
-/// fromJson? j >>= Pos.fromString?⟩` (Lean/SubExpr.lean), through the default instance.
-impl RpcEncodable for SubExprPos {
-    fn rpc_encode<R: RpcRt>(&self, _st: &mut RpcObjectStore) -> Json {
-        Json::str(R::pos_to_string(self.view()))
-    }
-    fn rpc_decode<R: RpcRt>(j: &Json, _st: &RpcObjectStore) -> Result<Self, LString> {
-        let s = <LString as FromJson>::from_json::<R>(j)?;
-        R::pos_from_string(&s).map(|n| Self::from_obj(n.into_obj()))
     }
 }
 
