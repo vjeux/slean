@@ -1,6 +1,6 @@
-# $100 Soundness Bug Bounty ($1,000 Pool)
+# $100 Soundness Bug Bounty ($2,000 Pool)
 
-I will pay **$100** for any standalone Lean file where the latest `slean` release lets you prove `False` (or anything else that is false, or hide a cheat axiom) when official Lean 4 rejects it — up to **10 distinct bugs ($1,000 total)**.
+I will pay **$100** for any standalone Lean file where the latest `slean` release lets you prove `False` (or anything else that is false, or hide a cheat axiom) when official Lean 4 rejects it — up to **20 distinct bugs ($2,000 total)**. The first 10 are taken; on December 23, 2026, I extended the bounty by another 10.
 
 ## How to qualify ($100)
 
@@ -26,5 +26,5 @@ If `slean` accepts some other false statement, prove its negation in the same fi
 ## Rules
 
 - **Latest release only:** must reproduce on the latest published `slean` release against the exact matching official Lean 4 version (`v4.33.1`–`v4.37.0`) with default flags.
-- **One bounty per distinct root cause:** first valid report of each distinct root cause wins, capped at **10 bugs ($1,000 total)**. Maintainer has final say on root-cause deduplication.
+- **One bounty per distinct root cause:** first valid report of each distinct root cause wins, capped at **20 bugs ($2,000 total)**. Maintainer has final say on root-cause deduplication.
 - **How to claim:** open a GitHub issue on [vjeux/slean](https://github.com/vjeux/slean/issues) with `slean --version`, `lean --version`, the standalone `.lean` file, the exact command run, and both outputs.
