@@ -610,12 +610,12 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
     // in it), once the session set one
     let cwd_c = match &a.cwd {
         None => crate::session::current_dir().map(|d| cstring_of_path(&d)),
-        Some(given) => match crate::session::resolve(std::path::Path::new(
-            String::from_utf8_lossy(given).as_ref(),
-        )) {
-            Some(d) => Some(cstring_of_path(&d)),
-            None => Some(cstring(given)),
-        },
+        Some(given) => {
+            match crate::session::resolve(std::path::Path::new(&*crate::io::os_str(given))) {
+                Some(d) => Some(cstring_of_path(&d)),
+                None => Some(cstring(given)),
+            }
+        }
     };
     let argv_b: Vec<&[u8]> = argv_c.iter().map(|s| s.as_bytes()).collect();
     seen.is(|| slean_base::observe::Event::Spawn {

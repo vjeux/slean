@@ -9,11 +9,14 @@ use lean_types::{List, ListApi};
 #[lean_obj::lean_export("List.toString", erased = [0], red_arg(x1, x2))]
 pub fn list_to_string(inst: ToString<Obj>, l: List<Obj>) -> LString {
     let f = Closure::cast_ref(ToStringApi::to_string(&inst));
-    let parts: Vec<String> = l
-        .iter()
-        .map(|a| LString::from_obj(f.apply1(a.clone())).as_str().to_string())
-        .collect();
-    LString::new(&format!("[{}]", parts.join(", ")))
+    let mut out = LString::new("[");
+    for (i, a) in l.iter().enumerate() {
+        if i > 0 {
+            out = out.append(", ");
+        }
+        out = out.append_string(&LString::from_obj(f.apply1(a.clone())));
+    }
+    out.append("]")
 }
 
 /// `instToStringByteArray`'s `toString bs` (`_lam_0`, over the closed `ToString UInt8`

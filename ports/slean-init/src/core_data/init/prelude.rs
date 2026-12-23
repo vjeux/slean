@@ -120,8 +120,7 @@ pub fn char_of_nat(n: &Nat) -> char {
 
 /// `Char.utf8Size c`: the length of `c`'s UTF-8 encoding.
 #[lean_obj::lean_export("Char.utf8Size", boxed)]
-pub fn char_utf8_size(c: char) -> Nat {
-    let v = c as u32;
+pub fn char_utf8_size(v: u32) -> Nat {
     Nat::small(if v <= 0x7F {
         1
     } else if v <= 0x7FF {

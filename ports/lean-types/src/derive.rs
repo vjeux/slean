@@ -422,12 +422,12 @@ impl BEq for Int {
 }
 impl Hashable for LString {
     fn hash(&self) -> u64 {
-        string_hash(self.as_str().as_bytes())
+        string_hash(self.as_bytes())
     }
 }
 impl BEq for LString {
     fn beq(&self, other: &Self) -> bool {
-        self.as_str() == other.as_str()
+        self.as_bytes() == other.as_bytes()
     }
 }
 impl Hashable for bool {
@@ -629,7 +629,7 @@ impl LeanOrd for Int {
 }
 impl LeanOrd for LString {
     fn ord(&self, other: &Self) -> core::cmp::Ordering {
-        self.as_str().as_bytes().cmp(other.as_str().as_bytes())
+        self.as_bytes().cmp(other.as_bytes())
     }
 }
 impl<T: LeanOrd + Value> LeanOrd for crate::Option<T> {

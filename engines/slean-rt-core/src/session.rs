@@ -1449,13 +1449,12 @@ pub fn change_dir(path: &[u8]) -> Option<Result<(), i32>> {
         if path.is_empty() {
             return Err(libc::ENOENT);
         }
-        let text = String::from_utf8_lossy(path);
         let own = lock(&s.cwd).as_ref().map(|d| d.path.clone());
         let here = match own {
             Some(d) => d,
             None => std::env::current_dir().map_err(errno)?,
         };
-        let target = here.join(text.as_ref());
+        let target = here.join(&*crate::io::os_str(path));
         let real = std::fs::canonicalize(&target).map_err(errno)?;
         if !std::fs::metadata(&real).map_err(errno)?.is_dir() {
             return Err(libc::ENOTDIR);

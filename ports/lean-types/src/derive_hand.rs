@@ -375,7 +375,7 @@ fn struct_eq(a: &Syntax, b: &Syntax) -> bool {
                 && a1.iter().zip(a2.iter()).all(|(x, y)| struct_eq(x, y))
         }
         (SyntaxView::Atom { val: v1, .. }, SyntaxView::Atom { val: v2, .. }) => {
-            v1.as_str() == v2.as_str()
+            v1.as_bytes() == v2.as_bytes()
         }
         (
             SyntaxView::Ident {
@@ -891,7 +891,7 @@ impl BEq for Json {
             (JsonView::Null, JsonView::Null) => true,
             (JsonView::Bool { b: x }, JsonView::Bool { b: y }) => x == y,
             (JsonView::Num { n: x }, JsonView::Num { n: y }) => BEq::beq(x, y),
-            (JsonView::Str { s: x }, JsonView::Str { s: y }) => x.as_str() == y.as_str(),
+            (JsonView::Str { s: x }, JsonView::Str { s: y }) => x.as_bytes() == y.as_bytes(),
             (JsonView::Arr { elems: x }, JsonView::Arr { elems: y }) => {
                 x.len() == y.len() && x.iter().zip(y.iter()).all(|(p, q)| BEq::beq(p, q))
             }

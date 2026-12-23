@@ -18,7 +18,7 @@ pub fn add_paren_heuristic(s: LString) -> LString {
     if !t.chars().any(slean_base::chars::is_whitespace) {
         return s;
     }
-    LString::new(&format!("({t})"))
+    LString::new("(").append_string(&s).append(")")
 }
 
 /// `toString a` through the instance (a `ToString` is its function).
@@ -57,7 +57,8 @@ pub fn inst_to_string_option_lam(inst: Obj, o: Obj) -> Obj {
         None => LString::new("none").into_obj(),
         Some(a) => {
             let s = add_paren_heuristic(to_string_with(&inst, a.clone()));
-            LString::new(&format!("(some {})", s.as_str())).into_obj()
+            let text = LString::new("(some ").append_string(&s);
+            text.append(")").into_obj()
         }
     }
 }
@@ -68,7 +69,8 @@ pub fn inst_to_string_prod_lam(inst_a: Obj, inst_b: Obj, p: Obj) -> Obj {
     let p = Prod::<Obj, Obj>::from_obj(p);
     let a = to_string_with(&inst_a, p.fst().clone());
     let b = to_string_with(&inst_b, p.snd().clone());
-    LString::new(&format!("({}, {})", a.as_str(), b.as_str())).into_obj()
+    let text = LString::new("(").append_string(&a).append(", ");
+    text.append_string(&b).append(")").into_obj()
 }
 
 /// `instToStringUInt16`'s `toString` (`instToStringUInt16._lam_0`): `n.toNat`'s decimal digits.
@@ -108,8 +110,7 @@ mod tests {
 /// `instToStringChar`'s `toString c` (`_lam_0`): `String.singleton c`.
 #[lean_obj::lean_export("instToStringChar._lam_0", boxed)]
 pub fn inst_to_string_char_lam(c: u32) -> Obj {
-    let c = char::from_u32(c).unwrap_or('A');
-    LString::new("").push(c).into_obj()
+    slean_rt::string::push(LString::new(""), c).into_obj()
 }
 
 /// `instToStringPUnit`'s `toString ()` (`_lam_0`): `"()"`.

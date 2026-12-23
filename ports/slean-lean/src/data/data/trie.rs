@@ -147,20 +147,20 @@ fn upsert_loop(s: &[u8], i: usize, t: Obj, f: &Closure) -> Obj {
 #[lean_obj::lean_export("Lean.Data.Trie.upsert", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed)]
 pub fn upsert(t: Trie<Obj>, s: &LString, f: Obj) -> Trie<Obj> {
     let f = Closure::from_obj(f);
-    Trie::from_obj(upsert_loop(s.as_str().as_bytes(), 0, t.into_obj(), &f))
+    Trie::from_obj(upsert_loop(s.as_bytes(), 0, t.into_obj(), &f))
 }
 /// `insert t s val`: `upsert t s fun _ => val`.
 #[lean_obj::lean_export("Lean.Data.Trie.insert", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed)]
 pub fn insert(t: Trie<Obj>, s: &LString, val: Obj) -> Trie<Obj> {
     let f = Closure::from_fn_with(vec![val], 1, |c, _| c[0].take());
-    Trie::from_obj(upsert_loop(s.as_str().as_bytes(), 0, t.into_obj(), &f))
+    Trie::from_obj(upsert_loop(s.as_bytes(), 0, t.into_obj(), &f))
 }
 /// `find? t s`.
 #[lean_obj::lean_export("Lean.Data.Trie.find?", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn find_q(t: &Trie<Obj>, s: &LString) -> LOption<Obj> {
     // Walked by reference: the trie is borrowed for the whole call, so no node is cloned on the
     // way (each clone and drop is a reference-count update on shared, often multi-threaded nodes).
-    let s = s.as_str().as_bytes();
+    let s = s.as_bytes();
     let none = || LOption::from_obj(Obj::boxed(0));
     let mut t: &Obj = t.as_obj();
     let mut i = 0;
@@ -234,7 +234,7 @@ pub fn values(t: &Trie<Obj>) -> LArray<Obj> {
 /// `findPrefix t pre`: the values under the node of `pre`.
 #[lean_obj::lean_export("Lean.Data.Trie.findPrefix", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn find_prefix(t: &Trie<Obj>, pre: &LString) -> LArray<Obj> {
-    let pre = pre.as_str().as_bytes();
+    let pre = pre.as_bytes();
     let mut t = t.as_obj().clone();
     for &c in pre {
         let next = match view(&t) {
@@ -315,7 +315,7 @@ pub fn match_prefix(
     i: lean_types::init::prelude::PosRaw,
     end_byte: &Nat,
 ) -> LOption<Obj> {
-    let bytes = s.as_str().as_bytes();
+    let bytes = s.as_bytes();
     let end = end_byte.to_u64().map_or(bytes.len(), |e| e as usize);
     let i = Nat::cast_ref(i.as_obj())
         .to_u64()

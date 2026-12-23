@@ -633,7 +633,7 @@ pub fn suggest_tactic_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
     let found = all
         .iter()
         .filter(|tac| {
-            tac.user_name().as_str() == as_string.as_str() || *tac.internal_name() == as_name
+            tac.user_name().as_bytes() == as_string.as_bytes() || *tac.internal_name() == as_name
         })
         .count();
     if found == 1 {
@@ -675,7 +675,7 @@ pub fn suggest_module_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
     Ok(
         if lean_types::compat::env_header_module_names(&header)
             .iter()
-            .any(|n| ds::name_to_string(n).as_str() == s.as_str())
+            .any(|n| ds::name_to_string(n).as_bytes() == s.as_bytes())
         {
             LArray::from_vec(vec![code_suggestion(MODULE_ROLE.get())])
         } else {
@@ -1987,7 +1987,7 @@ pub fn manual(m: &mut DocM<'_>, domain: TSyntax, name: &LString, content: Obj) -
         domain.raw(),
     ));
     let domains = crate::lean_globals::lean::doc_string::links::MANUAL_DOMAINS.get();
-    if !domains.iter().any(|d| d.as_str() == dom_str.as_str()) {
+    if !domains.iter().any(|d| d.as_bytes() == dom_str.as_bytes()) {
         let suggs = domains.iter().cloned().map(ds::hint_suggestion).collect();
         let r = domain.raw().clone();
         let h = ds::lift(m, |t| {
@@ -2190,7 +2190,8 @@ pub fn tactic(m: &mut DocM<'_>, checked: u8, xs: Obj) -> R<Inl> {
         let found: Vec<TacticDoc> = all
             .iter()
             .filter(|tac| {
-                tac.user_name().as_str() == as_string.as_str() || *tac.internal_name() == as_name
+                tac.user_name().as_bytes() == as_string.as_bytes()
+                    || *tac.internal_name() == as_name
             })
             .cloned()
             .collect();

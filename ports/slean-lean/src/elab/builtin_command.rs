@@ -211,7 +211,7 @@ fn check_end_header_aux(name: &Name, scopes: &[Scope]) -> LOption<Name> {
         (NameView::Anonymous, _) => LOption::none(),
         (NameView::Str { pre, str: s }, Some((scope, rest))) => {
             let h = scope.header();
-            if h.as_str() == s.as_str() {
+            if h.as_bytes() == s.as_bytes() {
                 match check_end_header_aux(pre, rest).get() {
                     Some(n) => LOption::some(Name::str(n.clone(), s.clone())),
                     None => LOption::none(),
@@ -295,7 +295,7 @@ fn find_suffix_match(base: &Name, seg: &Name, allow_offset: bool) -> Option<Name
             }
         }
         (NameView::Str { pre: p, str: s }, NameView::Str { pre: p2, str: s2 }) => {
-            if s.as_str() == s2.as_str() {
+            if s.as_bytes() == s2.as_bytes() {
                 if let Some(nm) = find_suffix_match(p, p2, false) {
                     return Some(Name::str(nm, s.clone()));
                 }

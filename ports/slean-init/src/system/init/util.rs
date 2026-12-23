@@ -7,13 +7,10 @@ use lean_types::init::prelude::Inhabited;
 /// `mkPanicMessage modName line col msg`: `PANIC at <mod>:<line>:<col>: <msg>`.
 #[lean_obj::lean_export("mkPanicMessage", boxed)]
 pub fn mk_panic_message(mod_name: &LString, line: Nat, col: Nat, msg: &LString) -> LString {
-    LString::new(&format!(
-        "PANIC at {}:{}:{}: {}",
-        mod_name.as_str(),
-        line,
-        col,
-        msg.as_str()
-    ))
+    LString::new("PANIC at ")
+        .append_string(mod_name)
+        .append(&format!(":{line}:{col}: "))
+        .append_string(msg)
 }
 
 /// `panicWithPos modName line col msg`: `panic` with that message.
@@ -38,14 +35,12 @@ pub fn mk_panic_message_with_decl(
     col: Nat,
     msg: &LString,
 ) -> LString {
-    LString::new(&format!(
-        "PANIC at {} {}:{}:{}: {}",
-        decl_name.as_str(),
-        mod_name.as_str(),
-        line,
-        col,
-        msg.as_str()
-    ))
+    LString::new("PANIC at ")
+        .append_string(decl_name)
+        .append(" ")
+        .append_string(mod_name)
+        .append(&format!(":{line}:{col}: "))
+        .append_string(msg)
 }
 
 /// `panicWithPosWithDecl modName declName line col msg`: `panic` with that message.

@@ -591,8 +591,8 @@ fn validate_trace(
             && Nat::cast_ref(t.field(0)) == Nat::cast_ref(c.field(3))
             && name_eq(t.field(1), c.field(4)) != 0
             && t.u64(0) == hash
-            && LString::cast_ref(t.field(2)).as_str() == PLATFORM_TARGET.get().as_str()
-            && LString::cast_ref(t.field(3)).as_str() == lean_githash(c.field(0)).as_str();
+            && LString::cast_ref(t.field(2)).as_bytes() == PLATFORM_TARGET.get().as_bytes()
+            && LString::cast_ref(t.field(3)).as_bytes() == lean_githash(c.field(0)).as_bytes();
         // spec 017 FR73: one of a slean with another number is elaborated again. So is one without a number,
         // stock Lake's or that of a slean before there was one, where it can be written.
         use slean_base::made::By;

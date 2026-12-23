@@ -45,7 +45,7 @@ fn to_string(inst: &ToString<Obj>, s: Obj) -> LString {
 
 /// `s.push '\n'`.
 fn with_newline(s: LString) -> LString {
-    LString::new(&format!("{}\n", s.as_str()))
+    s.push('\n')
 }
 
 /// `IO.print s`: `toString s` on the current standard output.
@@ -166,8 +166,8 @@ pub fn of_handle(h: Obj) -> Stream {
 }
 
 /// `IO.userError msg`.
-fn user_error(msg: String) -> Error {
-    super::io_error::user_error(LString::new(&msg))
+fn user_error(msg: &str) -> Error {
+    super::io_error::user_error(LString::new(msg))
 }
 
 /// `String.fromUTF8? data`: Lean's own validation (`ByteArray.validateUTF8`).
@@ -212,7 +212,7 @@ pub fn read_bin_to_end(h: &Obj) -> IoResult<ByteArray> {
 #[lean_obj::lean_export("IO.FS.Handle.readToEnd", io, boxed)]
 pub fn handle_read_to_end(h: &Obj) -> IoResult<LString> {
     from_utf8(read_bin_to_end(h)?)
-        .ok_or_else(|| user_error("Tried to read from handle containing non UTF-8 data.".into()))
+        .ok_or_else(|| user_error("Tried to read from handle containing non UTF-8 data."))
 }
 
 /// `IO.FS.readBinFile fname`: the file's bytes, read in one piece of its size when it has one,
@@ -234,10 +234,8 @@ pub fn read_bin_file(fname: &FilePath) -> IoResult<ByteArray> {
 #[lean_obj::lean_export("IO.FS.readFile", io, boxed)]
 pub fn read_file(fname: &FilePath) -> IoResult<LString> {
     from_utf8(read_bin_file(fname)?).ok_or_else(|| {
-        user_error(format!(
-            "Tried to read file '{}' containing non UTF-8 data.",
-            fname.to_string().as_str()
-        ))
+        let text = LString::new("Tried to read file '").append_string(fname.to_string());
+        super::io_error::user_error(text.append("' containing non UTF-8 data."))
     })
 }
 
@@ -277,12 +275,13 @@ pub fn path_exists(p: &FilePath) -> bool {
 #[lean_obj::lean_export("IO.appDir", io, boxed)]
 pub fn app_dir() -> IoResult<FilePath> {
     let p = lean_types::externs::init::system::io::app_path()?;
-    let shown = p.to_string().as_str().to_string();
+    let shown = p.to_string().clone();
     match super::file_path::parent(p).get().cloned() {
         Some(d) => lean_types::externs::init::system::io::real_path(d),
-        None => Err(user_error(format!(
-            "IO.appDir: unexpected filename '{shown}'"
-        ))),
+        None => {
+            let text = LString::new("IO.appDir: unexpected filename '").append_string(&shown);
+            Err(super::io_error::user_error(text.append("'")))
+        }
     }
 }
 
@@ -447,12 +446,12 @@ pub fn stream_lines(s: Stream) -> IoResult<LArray<LString>> {
     let mut lines: Vec<LString> = Vec::new();
     loop {
         let line = LString::from_obj(io(field(&s, 3).apply1(Obj::boxed(0)))?);
-        let text = line.as_str();
+        let text = line.as_bytes();
         if text.is_empty() {
             break;
         }
-        match text.strip_suffix('\n') {
-            Some(l) => lines.push(LString::new(l.strip_suffix('\r').unwrap_or(l))),
+        match text.strip_suffix(b"\n") {
+            Some(l) => lines.push(line.part(0, l.strip_suffix(b"\r").unwrap_or(l).len())),
             None => {
                 lines.push(line);
                 break;
@@ -552,14 +551,14 @@ pub fn output_of(child: Child) -> IoResult<Output> {
 /// `IO.Process.run args input?`: the process's standard output, when it exits with code 0.
 #[lean_obj::lean_export("IO.Process.run", io, boxed)]
 pub fn run(args: SpawnArgs, input: &Option<LString>) -> IoResult<LString> {
-    let cmd = args.cmd().as_str().to_string();
+    let cmd = args.cmd().clone();
     let out = output(args, input)?;
     if out.exit_code() != 0 {
-        return Err(user_error(format!(
-            "process '{cmd}' exited with code {}\nstderr:\n{}",
-            out.exit_code(),
-            out.stderr().as_str()
-        )));
+        let why = format!("' exited with code {}\nstderr:\n", out.exit_code());
+        let text = LString::new("process '").append_string(&cmd);
+        return Err(super::io_error::user_error(
+            text.append(&why).append_string(out.stderr()),
+        ));
     }
     Ok(out.stdout().clone())
 }
@@ -657,7 +656,7 @@ pub fn of_buffer(r: Obj) -> Stream {
         });
         match from_utf8(ByteArray::from_obj(line)) {
             Some(s) => est_out(Ok(s.into_obj())),
-            None => est_out(Err(user_error("invalid UTF-8".into()).into_obj())),
+            None => est_out(Err(user_error("invalid UTF-8").into_obj())),
         }
     }
     fn put_str(caps: &[Obj], args: &[Obj]) -> Obj {

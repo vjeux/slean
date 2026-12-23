@@ -1798,9 +1798,9 @@ fn non_reserved_symbol_fn_with(
     }
     let back = stack_back(s.stx_stack());
     match back.view() {
-        SyntaxView::Atom { val, .. } if val.as_str() == sym.as_str() => return s,
+        SyntaxView::Atom { val, .. } if val.as_bytes() == sym.as_bytes() => return s,
         SyntaxView::Ident { info, raw_val, .. } => {
-            if substring_to_str(raw_val).as_str() == sym.as_str() {
+            if substring_to_str(raw_val).as_bytes() == sym.as_bytes() {
                 let atom = Syntax::atom(info.clone(), sym.clone());
                 return push_syntax(pop_syntax(s), atom);
             }

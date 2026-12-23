@@ -290,9 +290,7 @@ pub fn nat_obj(st: &impl Terms, n: NatValue) -> Nat {
 
 /// Lean's string `s` in `st`.
 pub fn str_id(st: &mut impl TermsMut, s: &LString) -> Result<StrId, Unfit> {
-    let s = s.as_str();
-    slean_term::number(s.len(), u32::MAX).ok_or(Unfit::LongString)?;
-    Ok(st.intern_str(s))
+    Ok(st.intern_str(crate::names::text(s)?))
 }
 
 /// Lean's number `n` in 32 bits, as a store has the places of variables and fields.

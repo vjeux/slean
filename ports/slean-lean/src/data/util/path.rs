@@ -531,7 +531,7 @@ fn search_path_eq(a: &List<FilePath>, b: &List<FilePath>) -> bool {
     loop {
         match (a.next(), b.next()) {
             (None, None) => return true,
-            (Some(x), Some(y)) if x.to_string().as_str() == y.to_string().as_str() => {}
+            (Some(x), Some(y)) if x.to_string().as_bytes() == y.to_string().as_bytes() => {}
             _ => return false,
         }
     }

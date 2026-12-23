@@ -2767,8 +2767,9 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
     unsafe {
         init();
         let sp = sym as RawLean;
-        let name = lean_obj::ffi::borrow::<LString>(&sp).as_str().to_string();
-        let p = abi::lookup_initializer(&name);
+        // (no compiled module's symbol is one that is no text)
+        let name = std::str::from_utf8(lean_obj::ffi::borrow::<LString>(&sp).as_bytes());
+        let p = name.map_or(std::ptr::null_mut(), abi::lookup_initializer);
         // (a module without one runs `runInitAttrForMod`'s interpreted path)
         if p.is_null() {
             return abi::lean_io_result_mk_ok(abi::lean_box(0));

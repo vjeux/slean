@@ -56,7 +56,7 @@ fn literal_hash(v: &Literal) -> u64 {
     match v.view() {
         lean_types::lean::expr::LiteralView::NatVal { val } => nat_hash(val),
         lean_types::lean::expr::LiteralView::StrVal { val } => {
-            slean_base::hash::string_hash(val.as_str().as_bytes())
+            slean_base::hash::string_hash(val.as_bytes())
         }
     }
 }

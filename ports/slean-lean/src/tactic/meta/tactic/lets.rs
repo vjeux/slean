@@ -93,7 +93,7 @@ fn name_eq(a: &Name, b: &Name) -> bool {
     match (a.view(), b.view()) {
         (NameView::Anonymous, NameView::Anonymous) => true,
         (NameView::Str { pre: p, str: s }, NameView::Str { pre: q, str: t }) => {
-            s.as_str() == t.as_str() && name_eq(p, q)
+            s.as_bytes() == t.as_bytes() && name_eq(p, q)
         }
         (NameView::Num { pre: p, i }, NameView::Num { pre: q, i: j }) => i == j && name_eq(p, q),
         _ => false,

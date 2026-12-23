@@ -880,8 +880,8 @@ fn saw_open(
         }
         // (nothing where the file would be made)
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            let path = std::str::from_utf8(name).ok();
-            saw_nothing_at(seen, path.and_then(parent_of));
+            let path = os_str(name);
+            saw_nothing_at(seen, parent_of(std::path::Path::new(&*path)));
         }
         Err(_) => {}
     }
@@ -1524,7 +1524,7 @@ pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
         seen.known();
         return Owned::none();
     }
-    let found = slean_base::env::any(path_str(name).as_ref().as_ref());
+    let found = slean_base::env::any(&os_str(name));
     seen.is(|| Event::Env {
         name,
         value: found.as_ref().map(|v| v.as_encoded_bytes()),
@@ -1691,7 +1691,7 @@ fn saw_change<T>(
     seen: crate::observe::Outside,
     what: &'static str,
     path: Borrowed<'_>,
-    needs: Option<&str>,
+    needs: Option<&std::path::Path>,
     r: &std::io::Result<T>,
 ) {
     match r {
@@ -1706,13 +1706,13 @@ fn saw_change<T>(
 }
 
 /// spec 031 FR106: `seen` is that there is nothing at `needs`, if that is so.
-fn saw_nothing_at(seen: crate::observe::Outside, needs: Option<&str>) {
-    let absent = |p: &str| {
+fn saw_nothing_at(seen: crate::observe::Outside, needs: Option<&std::path::Path>) {
+    let absent = |p: &std::path::Path| {
         std::fs::symlink_metadata(p).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
     };
     if let Some(path) = needs.filter(|p| !slean_base::observe::on() || absent(p)) {
         seen.is(|| Event::Stat {
-            path: path.as_bytes(),
+            path: path.as_os_str().as_encoded_bytes(),
             follow: false,
             stamp: None,
         });
@@ -1720,11 +1720,8 @@ fn saw_nothing_at(seen: crate::observe::Outside, needs: Option<&str>) {
 }
 
 /// The directory `path` lies in, as `path` names it (none for a name alone).
-fn parent_of(path: &str) -> Option<&str> {
-    std::path::Path::new(path)
-        .parent()
-        .and_then(std::path::Path::to_str)
-        .filter(|p| !p.is_empty())
+fn parent_of(path: &std::path::Path) -> Option<&std::path::Path> {
+    path.parent().filter(|p| !p.as_os_str().is_empty())
 }
 
 /// spec 017 FR45: a file the file system lacks that slean serves (a store-only release's Lean core:
@@ -1818,7 +1815,7 @@ fn stat_on_disk(path: &[u8]) -> std::io::Result<()> {
     }
     // spec 035 FR21: a file under a build directory being installed waits for it.
     slean_base::fsgate::wait_bytes(path);
-    let md = std::fs::metadata(in_session_dir(path_str(path)).as_ref());
+    let md = std::fs::metadata(in_session_dir(path));
     seen.is(|| Event::Stat {
         path,
         follow: true,
@@ -1864,7 +1861,7 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
     let real = std::fs::canonicalize(path.as_ref()).or_else(|e| {
         // spec 017 FR45: a file slean serves, the file system lacking it.
         (e.kind() == std::io::ErrorKind::NotFound)
-            .then(|| virtual_realpath(path.as_bytes()))
+            .then(|| virtual_realpath(path.as_os_str().as_encoded_bytes()))
             .flatten()
             .ok_or(e)
     });
@@ -2209,7 +2206,9 @@ pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
     // `link`, which follows a symbolic link on Darwin; std's `linkat` does not
     #[cfg(target_vendor = "apple")]
     let r = {
-        let c = |p: &str| std::ffi::CString::new(p).expect("no NUL (`fs_path`)");
+        let c = |p: &std::path::Path| {
+            std::ffi::CString::new(p.as_os_str().as_encoded_bytes()).expect("no NUL (`fs_path`)")
+        };
         let (o, l) = (c(&o), c(&l));
         // SAFETY: two C strings, read only.
         match unsafe { libc::link(o.as_ptr(), l.as_ptr()) } {
@@ -2459,7 +2458,7 @@ pub fn lean_io_process_set_current_dir(path: Borrowed<'_>) -> Owned {
             Err(errno) => Owned::io_os_error(errno, Some(&path)),
         };
     }
-    match std::env::set_current_dir(path_str(bytes).as_ref()) {
+    match std::env::set_current_dir(&*os_str(bytes)) {
         Ok(()) => Owned::io_unit(),
         Err(e) => Owned::io_os_error(errno_of(&e), Some(&path)),
     }
@@ -2678,6 +2677,9 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
                             lean_string_cstr(n) as *mut u8,
                             sz,
                         );
+                        if string_may_be_no_text(src) {
+                            string_mark_no_text(n);
+                        }
                         n
                     }
                     LeanMPZ => crate::nat::alloc_mpz(crate::nat::mpz_is_neg(src), mpz_limbs(src)),
@@ -2849,21 +2851,28 @@ mod app_path_tests {
     }
 }
 
-/// A Lean string's bytes as a path or variable name (valid UTF-8, as every Lean string; any other
-/// byte replaced).
-fn path_str(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
-    String::from_utf8_lossy(bytes)
+/// A Lean string's bytes as a path or a variable's name: on Unix as they are, text or not (spec 010 FR84); on Windows, whose
+/// own are UTF-16, with what is no text replaced.
+#[cfg(unix)]
+pub(crate) fn os_str(bytes: &[u8]) -> std::borrow::Cow<'_, std::ffi::OsStr> {
+    std::borrow::Cow::Borrowed(std::os::unix::ffi::OsStrExt::from_bytes(bytes))
+}
+/// A Lean string's bytes as a path or a variable's name: on Unix as they are, text or not (spec 010 FR84); on Windows, whose
+/// own are UTF-16, with what is no text replaced.
+#[cfg(windows)]
+pub(crate) fn os_str(bytes: &[u8]) -> std::borrow::Cow<'_, std::ffi::OsStr> {
+    std::borrow::Cow::Owned(String::from_utf8_lossy(bytes).into_owned().into())
 }
 
 /// The path a borrowed `FilePath` string names, or the `IO` error of one holding a NUL byte.
-fn fs_path(p: Borrowed<'_>) -> Result<std::borrow::Cow<'_, str>, Owned> {
+fn fs_path(p: Borrowed<'_>) -> Result<std::borrow::Cow<'_, std::path::Path>, Owned> {
     let bytes = p.str_bytes().expect("a String");
     if bytes.contains(&0) {
         return Err(Owned::io_embedded_nul(p));
     }
     // spec 035 FR21: a file under a build directory being installed waits for it.
     slean_base::fsgate::wait_bytes(bytes);
-    Ok(in_session_dir(path_str(bytes)))
+    Ok(in_session_dir(bytes))
 }
 
 /// spec 044 FR8: the C path `p` in the bound session's own current directory, when it is relative
@@ -2874,15 +2883,20 @@ fn fs_path(p: Borrowed<'_>) -> Result<std::borrow::Cow<'_, str>, Owned> {
 unsafe fn session_c_path(p: *const c_char) -> Option<std::ffi::CString> {
     // SAFETY: the caller's.
     let b = unsafe { core::ffi::CStr::from_ptr(p) }.to_bytes();
-    let r = crate::session::resolve(std::path::Path::new(String::from_utf8_lossy(b).as_ref()))?;
-    std::ffi::CString::new(r.to_string_lossy().into_owned()).ok()
+    let r = crate::session::resolve(std::path::Path::new(&*os_str(b)))?;
+    std::ffi::CString::new(r.into_os_string().into_encoded_bytes()).ok()
 }
 
-/// spec 044 FR8: a relative path in the bound session's own current directory, once the session
-/// set one (the process's directory is every session's); any other path as it is.
-fn in_session_dir(p: std::borrow::Cow<'_, str>) -> std::borrow::Cow<'_, str> {
-    match crate::session::resolve(std::path::Path::new(p.as_ref())) {
-        Some(r) => std::borrow::Cow::Owned(r.to_string_lossy().into_owned()),
-        None => p,
+/// The path that `bytes` name. spec 044 FR8: a relative one is in the bound session's own current directory, once the session
+/// set one (the process's directory is every session's).
+fn in_session_dir(bytes: &[u8]) -> std::borrow::Cow<'_, std::path::Path> {
+    use std::borrow::Cow;
+    let p = os_str(bytes);
+    if let Some(r) = crate::session::resolve(std::path::Path::new(&*p)) {
+        return Cow::Owned(r);
+    }
+    match p {
+        Cow::Borrowed(p) => Cow::Borrowed(std::path::Path::new(p)),
+        Cow::Owned(p) => Cow::Owned(p.into()),
     }
 }

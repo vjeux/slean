@@ -320,7 +320,7 @@ impl slean_rt::containers::key::KeyOps for StrKey {
         slean_rt::string::hash(LString::cast_ref(k))
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        LString::cast_ref(a).as_str() == LString::cast_ref(b).as_str()
+        LString::cast_ref(a).as_bytes() == LString::cast_ref(b).as_bytes()
     }
 }
 
@@ -4764,7 +4764,7 @@ fn mk_suggestion_edits(
         lean_types::init::prelude::BEq::<LString>::from_obj(
             lean_obj::closure::Closure::from_fn_with(vec![], 2, |_, a| {
                 Obj::boxed(
-                    (LString::cast_ref(&a[0]).as_str() == LString::cast_ref(&a[1]).as_str())
+                    (LString::cast_ref(&a[0]).as_bytes() == LString::cast_ref(&a[1]).as_bytes())
                         as usize,
                 )
             })

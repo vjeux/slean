@@ -119,6 +119,7 @@ lean-obj	closure::class	CLASS	once	immutable	an external class, registered once:
 lean-obj	closure::local_class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 lean-obj	closure::unboxed_trampolines	T	once	immutable	the binary's trampolines' addresses, read once: the same whatever ran before
 lean-obj	containers::LArray::fill	ONE_AT_A_TIME	lock	immutable	guards nothing kept: one array is filled at a time (spec 017 FR72)
+lean-obj	containers::text_of	TEXTS	lock	process	the texts that strings whose bytes are no text are read as, by their bytes (spec 010 FR84): the same for whoever reads one, and few: only `unsafe` code, C code and a false axiom make such a string
 lean-obj	external	CLASSES	lock	immutable	external classes the binary registers (each once, by its descriptor): the same descriptor whatever ran before
 lean-obj	ffi	FORCERS	lock	immutable	the forcers of the globals defined in Rust, registered at start-up by slot address (spec 002 FR5): the same whatever ran before
 lean-obj	lean_export	SENTINEL	static	immutable	a link-section marker, entry or descriptor: a constant

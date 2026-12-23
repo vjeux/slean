@@ -82,7 +82,7 @@ fn beside(path: &FilePath, what: &str) -> FilePath {
 }
 
 fn beside_line(what: &str, text: &LString) -> String {
-    let of = slean_base::hash::digest(text.as_str().as_bytes());
+    let of = slean_base::hash::digest(text.as_bytes());
     format!("{what} {}", seal::holds(&of))
 }
 

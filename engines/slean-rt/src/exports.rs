@@ -30,7 +30,7 @@ lean_obj::export! {
     native fn lean_string_mk(cs: lean_types::List<lean_types::Boxed<u32>>) -> lean_obj::LString = crate::string::mk_list;
     // `String.extract`'s extern (Lean's name for valid positions): `String.Pos.Raw.extract`'s
     // function, whose checks valid positions pass.
-    native fn lean_string_utf8_extract_fast(s: &lean_obj::LString, b: &lean_obj::Nat, e: &lean_obj::Nat) -> lean_obj::LString = crate::string::utf8_extract;
+    native fn lean_string_utf8_extract_fast(s: &lean_obj::LString, b: &lean_obj::Nat, e: &lean_obj::Nat) -> lean_obj::LString = crate::string::utf8_extract_fast;
     native fn lean_slice_hash(s: &lean_types::init::data::string::defs::Slice) -> u64 = crate::string::slice_hash_obj;
     // lean.h's inline behind `Expr.data`'s `@[extern]`, as a symbol for the code that calls an extern
     // by name: slean-ir's JIT and AOT code for user Lean code (spec 010 FR25).

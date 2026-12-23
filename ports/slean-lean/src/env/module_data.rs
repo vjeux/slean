@@ -1400,7 +1400,7 @@ pub(crate) fn same_arts(a: &Obj, b: &Obj, m: &Name) -> bool {
                 a.len() == b.len()
                     && a.iter()
                         .zip(b.iter())
-                        .all(|(p, q)| p.to_string().as_str() == q.to_string().as_str())
+                        .all(|(p, q)| p.to_string().as_bytes() == q.to_string().as_bytes())
             })
     };
     match (find(a), find(b)) {

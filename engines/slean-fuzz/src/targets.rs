@@ -243,7 +243,7 @@ pub fn lsp(bytes: &[u8]) -> Outcome {
     let mut any = false;
     for _ in 0..64 {
         match slean_lean::data::data::stream_io::read_lsp_message_as_string(stream.clone()) {
-            Ok(text) => any |= json(text.as_str().as_bytes()) == Outcome::Accepted,
+            Ok(text) => any |= json(text.as_bytes()) == Outcome::Accepted,
             Err(_) => break,
         }
     }

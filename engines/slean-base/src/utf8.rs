@@ -28,11 +28,11 @@ pub fn width(c: u8) -> usize {
     }
 }
 
-/// The character at `i < s.len()` and its bytes, `None` where none starts or it is cut short
+/// The character at `i` and its bytes, `None` where none starts, or it is cut short, or `s` has ended
 /// (`lean_string_utf8_get_core`). Whether the bytes after the first belong to it isn't asked, as Lean's doesn't.
 #[inline(always)]
 pub fn decode(s: &[u8], i: usize) -> Option<(u32, usize)> {
-    let c = u32::from(s[i]);
+    let c = u32::from(*s.get(i)?);
     if c & 0x80 == 0 {
         return Some((c, 1));
     }
@@ -78,6 +78,17 @@ pub fn encode(c: u32) -> ([u8; 4], usize) {
             4,
         ),
     }
+}
+
+/// [`encode`] as `String.push` writes it (`lean_string_push` of `lean.h`): of a number past the last character its first
+/// byte keeps bits that [`encode`]'s doesn't.
+pub fn encode_pushed(c: u32) -> ([u8; 4], usize) {
+    let (mut bytes, n) = encode(c);
+    if n == 4 {
+        // (cut to a byte, as in C)
+        bytes[0] = 0xF0 | (c >> 18) as u8;
+    }
+    (bytes, n)
 }
 
 /// The text of the bytes `s`: where they are no UTF-8, one `\u{fffd}` stands for the first wrong byte and all after it

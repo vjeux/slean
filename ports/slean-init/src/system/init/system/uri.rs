@@ -56,7 +56,7 @@ fn decode(raw: &[u8]) -> Vec<u8> {
 /// character in UTF-8); `String.fromUTF8!` panics on bytes that are not UTF-8, giving `""`.
 #[lean_obj::lean_export("System.Uri.UriEscape.decodeUri")]
 pub fn decode_uri(uri: LString) -> LString {
-    match String::from_utf8(decode(uri.as_str().as_bytes())) {
+    match String::from_utf8(decode(uri.as_bytes())) {
         Ok(s) => LString::new(&s),
         Err(_) => {
             // `String.fromUTF8!` (inlined): `panic! "invalid UTF-8 string"`

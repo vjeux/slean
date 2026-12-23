@@ -18,7 +18,17 @@ pub fn string_to_slice(s: LString) -> Slice {
 
 /// `String.Internal.pushnImpl s c n` (`lean_string_pushn`): `c` pushed `n` times.
 #[lean_obj::lean_export("String.Internal.pushnImpl", symbol = "lean_string_pushn", boxed)]
-pub fn string_pushn_impl(s: LString, c: char, n: Nat) -> LString {
+pub fn string_pushn_impl(s: LString, c: u32, n: Nat) -> LString {
+    let Some(c) = char::from_u32(c) else {
+        // (a number that is no character, spec 010 FR84: `push`, as often)
+        let mut n = n.to_small().unwrap_or(usize::MAX);
+        let mut s = s;
+        while n > 0 {
+            s = slean_rt::string::push(s, c);
+            n -= 1;
+        }
+        return s;
+    };
     let mut t = String::new();
     push_n(&mut t, c, &n);
     s.append(&t)
@@ -74,14 +84,19 @@ pub fn inst_hsub_raw_slice_lam(p: &lean_obj::Obj, s: &lean_obj::Obj) -> lean_obj
 /// strings of `l` with `s` between each two of them (`""` for no strings).
 #[lean_obj::lean_export("String.Internal.intercalateImpl", symbol = "lean_string_intercalate")]
 pub fn string_intercalate_impl(s: LString, l: List<LString>) -> LString {
-    let mut out = String::new();
-    for (i, a) in l.iter().enumerate() {
+    let l: Vec<&LString> = l.iter().collect();
+    let bytes: usize = l
+        .iter()
+        .map(|a| a.as_bytes().len() + s.as_bytes().len())
+        .sum();
+    let mut out = LString::with_capacity(bytes);
+    for (i, a) in l.into_iter().enumerate() {
         if i > 0 {
-            out.push_str(s.as_str());
+            out = out.append_string(&s);
         }
-        out.push_str(a.as_str());
+        out = out.append_string(a);
     }
-    LString::new(&out)
+    out
 }
 
 #[cfg(test)]

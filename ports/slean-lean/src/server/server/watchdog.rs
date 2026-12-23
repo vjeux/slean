@@ -3902,7 +3902,7 @@ pub mod hashed {
                 continue;
             };
             // Local definitions are not outgoing calls.
-            if item.name().as_str() == p.item().name().as_str() {
+            if item.name().as_bytes() == p.item().name().as_bytes() {
                 continue;
             }
             items.push(CallHierarchyOutgoingCall::mk(
@@ -4109,7 +4109,7 @@ pub mod hashed {
             );
             refs = hm_insert(&ops, refs, uri, map.into_obj());
         }
-        let str_cmp = |a: &LString, b: &LString| a.as_str().cmp(b.as_str());
+        let str_cmp = |a: &LString, b: &LString| a.as_bytes().cmp(b.as_bytes());
         let mut changes: TreeMap<LString, LArray<TextEdit>> = TreeMap::empty();
         for (uri, map) in hm_entries(&refs) {
             let map: TreeMap<Position, Position> = Value::from_obj(map);
@@ -4149,7 +4149,7 @@ pub mod hashed {
             hash_with(&self.hash, k)
         }
         fn eq(&self, a: &Obj, b: &Obj) -> bool {
-            LString::cast_ref(a).as_str() == LString::cast_ref(b).as_str()
+            LString::cast_ref(a).as_bytes() == LString::cast_ref(b).as_bytes()
         }
     }
 }

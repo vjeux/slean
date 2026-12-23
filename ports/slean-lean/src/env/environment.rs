@@ -2941,7 +2941,7 @@ pub fn name_number(n: &Name) -> u64 {
     /// which a program may free).
     #[derive(PartialEq, Eq)]
     enum Part {
-        Str(Box<str>),
+        Str(Box<[u8]>),
         Num(Box<str>),
     }
     type Numbered = slean_base::hash::table::FxHashMap<u64, Vec<(Box<[Part]>, u64)>>;
@@ -2955,7 +2955,7 @@ pub fn name_number(n: &Name) -> u64 {
         rest = match rest.view() {
             NameView::Anonymous => break,
             NameView::Str { pre, str } => {
-                parts.push(Part::Str(str.as_str().into()));
+                parts.push(Part::Str(str.as_bytes().into()));
                 pre.clone()
             }
             NameView::Num { pre, i } => {

@@ -163,7 +163,7 @@ pub fn editable_document_core_append_sticky_diagnostic(
                     crate::data::data::persistent_array::empty(),
                 ),
                 |acc, d| {
-                    if strip(d).as_str() != text.as_str() {
+                    if strip(d).as_bytes() != text.as_bytes() {
                         acc.push(d.clone())
                     } else {
                         acc

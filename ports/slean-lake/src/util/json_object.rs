@@ -43,7 +43,7 @@ type Raw = lean_types::lean_std::data::tree_map::raw::basic::Raw<LString, Json>;
 type Tree = lean_types::lean_std::data::tree_map::basic::TreeMap<LString, Obj>;
 
 fn str_cmp(a: &LString, b: &LString) -> Ordering {
-    a.as_str().as_bytes().cmp(b.as_str().as_bytes())
+    a.as_bytes().cmp(b.as_bytes())
 }
 
 /// `Lake.JsonObject.empty`.

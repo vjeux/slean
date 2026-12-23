@@ -1259,7 +1259,7 @@ pub(crate) fn run_frontend_with_c(
     if let Some(stem) = &slean_stem {
         use crate::env::native_slean::{ModuleText, put_text};
         if let Some((_, text)) = &ilean_json {
-            put_text(stem, ModuleText::Ilean, text.as_str().as_bytes().to_vec());
+            put_text(stem, ModuleText::Ilean, text.as_bytes().to_vec());
         }
         if keep_c {
             match crate::meta_match::shell::c_of(
@@ -1268,7 +1268,7 @@ pub(crate) fn run_frontend_with_c(
                 file_name.clone(),
                 &opts,
             ) {
-                Ok(text) => put_text(stem, ModuleText::C, text.as_str().as_bytes().to_vec()),
+                Ok(text) => put_text(stem, ModuleText::C, text.as_bytes().to_vec()),
                 Err(e) => c_error = Some(e),
             }
         }

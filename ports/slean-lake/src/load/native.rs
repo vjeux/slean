@@ -420,7 +420,7 @@ fn validate_manifest(pkg_entries: &Obj, deps: &LArray<Obj>) -> Result<(), Fallba
                     ..
                 },
             ) => {
-                if url.as_str() != entry_url.as_str() {
+                if url.as_bytes() != entry_url.as_bytes() {
                     return stale("git url");
                 }
                 if revision(rev.get()) != revision(input_rev_q.get()) {

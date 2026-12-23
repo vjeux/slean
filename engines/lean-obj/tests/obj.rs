@@ -158,7 +158,7 @@ fn a_character_is_set_and_a_part_taken() {
                 let s = if linear { s.mark_linear() } else { s };
                 let held = shared.then(|| s.clone());
                 let at = s.as_obj().addr();
-                let r = s.set_char(i, c);
+                let r = s.set_char(i, c.encode_utf8(&mut [0; 4]).as_bytes(), true);
                 assert_eq!((r.as_str(), r.utf8_len()), (want.as_str(), 5));
                 assert_eq!(r.is_marked_linear(), linear);
                 if !shared && c.len_utf8() == old.len_utf8() {
@@ -203,7 +203,79 @@ fn a_character_is_set_and_a_part_taken() {
 #[test]
 #[should_panic(expected = "a character")]
 fn no_character_starts_at_the_end() {
-    let _ = LString::new("ab").set_char(2, 'c');
+    let _ = LString::new("ab").set_char(2, b"c", true);
+}
+
+/// spec 010 FR84: a string whose bytes are no text keeps them, whatever is done with it, and is read as a text of the same
+/// length, with an `A` for each byte that belongs to no character. One that is a text again isn't marked for ever, nor
+/// is one of a text's parts.
+#[test]
+fn a_string_that_is_no_text_keeps_its_bytes() {
+    let bad = LString::from_bytes(b"a\xff\xe2\x82b");
+    let is = |s: &LString, bytes: &[u8], text: &str, len: usize| {
+        assert_eq!((s.as_bytes(), s.as_str(), s.utf8_len()), (bytes, text, len));
+        assert_eq!(s.is_text(), bytes == text.as_bytes());
+        // (the same text each time, not one more for each look)
+        assert_eq!(s.as_str().as_ptr(), s.clone().as_str().as_ptr());
+    };
+    // (counted as Lean does, by what each first byte says of its character: the third takes the `b` along)
+    is(&bad, b"a\xff\xe2\x82b", "aAAAb", 3);
+    is(
+        &LString::from_bytes("aé".as_bytes()),
+        "aé".as_bytes(),
+        "aé",
+        2,
+    );
+    // in place, and as a copy
+    let shared = bad.clone();
+    is(
+        &shared.clone().push('é'),
+        b"a\xff\xe2\x82b\xc3\xa9",
+        "aAAAbé",
+        4,
+    );
+    is(&shared.append("é"), b"a\xff\xe2\x82b\xc3\xa9", "aAAAbé", 4);
+    is(
+        &LString::new("x").append_string(&bad),
+        b"xa\xff\xe2\x82b",
+        "xaAAAb",
+        4,
+    );
+    is(
+        &LString::new("x").push_bytes(b"\xed\xa0\x80", false),
+        b"x\xed\xa0\x80",
+        "xAAA",
+        2,
+    );
+    is(
+        &bad.clone().set_char(0, b"z", true),
+        b"z\xff\xe2\x82b",
+        "zAAAb",
+        3,
+    );
+    is(&bad.clone().mark_linear(), b"a\xff\xe2\x82b", "aAAAb", 3);
+    is(
+        &LString::new("xyz").set_char(1, b"\x80", false),
+        b"x\x80z",
+        "xAz",
+        3,
+    );
+    is(&bad.part(0, 1), b"a", "a", 1);
+    is(&bad.part(4, 5), b"b", "b", 1);
+    is(&bad.part(1, 4), b"\xff\xe2\x82", "AAA", 2);
+    // two halves of a character make one
+    let whole = LString::from_bytes(b"\xc3").append_string(&LString::from_bytes(b"\xa9"));
+    assert_eq!(
+        (whole.as_bytes(), whole.as_str(), whole.is_text()),
+        ("é".as_bytes(), "é", true)
+    );
+    // it's another string than the text that it's read as
+    let text = LString::new(bad.as_str());
+    assert_ne!(
+        slean_rt_full::string::hash(&bad),
+        slean_rt_full::string::hash(&text)
+    );
+    assert!(!slean_rt_full::string::eq(&bad, &text));
 }
 
 #[test]

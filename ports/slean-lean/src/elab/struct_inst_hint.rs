@@ -22,7 +22,7 @@ fn byte_idx(p: &PosRaw) -> Option<usize> {
 /// `mkMissingFieldsHint.findLineEnd s p`: the position of the first `'\n'` at or after `p`
 /// (`(s.pos! p).find '\n'`), or the end of `s`.
 pub fn find_line_end(s: LString, p: &PosRaw) -> PosRaw {
-    let bytes = s.as_str().as_bytes();
+    let bytes = s.as_bytes();
     let start = match byte_idx(p) {
         Some(i) if i <= bytes.len() && s.as_str().is_char_boundary(i) => i,
         // `pos!` panics (its message) and continues from its default position.

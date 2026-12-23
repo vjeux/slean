@@ -554,7 +554,7 @@ pub fn kvmap_hash(kv: &Obj) -> u64 {
     for entry in LKVMap::cast_ref(kv).entries().iter() {
         h.write_u64(entry.fst().hash());
         match entry.snd().view() {
-            DataValueView::OfString { v } => h.write(v.as_str().as_bytes()),
+            DataValueView::OfString { v } => h.write(v.as_bytes()),
             DataValueView::OfBool { v } => h.write_u8(u8::from(v)),
             DataValueView::OfName { v } => h.write_u64(v.hash()),
             // (a value left out makes two maps' hashes one, for `kvmap_eq` to tell apart)
