@@ -320,10 +320,8 @@ pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
             .is_some()
         }
     };
-    let find_local_decl = |given: &MacroScopesView, skip_aux: bool| {
-        let given_name =
-            slean_init::core_data::init::prelude::macro_scopes_view_review(given.clone());
-        index.find_local_decl(given, given_name, skip_aux, &match_aux_rec)
+    let find_local_decl = |given: &MacroScopesView, name: &Name, skip_aux: bool| {
+        index.find_local_decl(given, name.clone(), skip_aux, &match_aux_rec)
     };
     {
         // `loop n projs globalDeclFound`. `globalDeclFound` only decides `skipAuxDecl`, and skipping
@@ -341,7 +339,9 @@ pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
         let mut pending: Vec<Name> = Vec::new();
         loop {
             let given = view.clone().with_name(cur.clone());
-            let mut found = find_local_decl(&given, false);
+            let name =
+                slean_init::core_data::init::prelude::macro_scopes_view_review(given.clone());
+            let mut found = find_local_decl(&given, &name, false);
             if !projs.is_empty() && found.as_ref().is_some_and(ld::is_aux_decl) {
                 for p in pending.drain(..) {
                     if global_decl_found {
@@ -352,7 +352,7 @@ pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
                 }
                 pending.clear();
                 if global_decl_found {
-                    found = find_local_decl(&given, true);
+                    found = find_local_decl(&given, &name, true);
                 }
             }
             if let Some(d) = found {
@@ -364,7 +364,7 @@ pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
                 _ => return Ok(LOption::none()),
             };
             if !global_decl_found {
-                pending.push(slean_init::core_data::init::prelude::macro_scopes_view_review(given));
+                pending.push(name);
             }
             projs.insert(0, s);
             cur = pre;

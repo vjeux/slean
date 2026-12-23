@@ -342,6 +342,7 @@ fn with_tree<T>(
     let addr = d.addr();
     let mut memo = chk
         .ctx
+        .tables()
         .simp_trees
         .borrow_mut()
         .remove(&addr)
@@ -360,7 +361,7 @@ fn with_tree<T>(
         };
         f(chk, &mut t)
     };
-    let mut trees = chk.ctx.simp_trees.borrow_mut();
+    let mut trees = chk.ctx.tables().simp_trees.borrow_mut();
     if trees.len() >= SIMP_TREES {
         trees.clear();
     }
@@ -1510,7 +1511,7 @@ fn promote_at(
             // Lean's exception where the engine stopped, as a native `isDefEq` or `whnf` throws it.
             {
                 use crate::simp::runtime::SimpOps as _;
-                flush_native_effects(sm.meta_m(), stop.map(|s| *s))?;
+                flush_native_effects(sm.meta_m(), stop)?;
             }
             declined(sm, &why)
         }
@@ -1751,14 +1752,15 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         arena,
         dec: pdec,
         session,
-        imported,
+        shared,
         kept: kept_caches,
         synth_memo,
         meta_locals,
         spare_mctx,
         ..
     } = &mut *persist;
-    let mut mctx_new = new_meta_ctx(m, pdec, spare_mctx);
+    let shared = &*shared;
+    let mut mctx_new = new_meta_ctx(m, pdec, spare_mctx, shared);
     let diag_on = mctx_new.diag_on;
     let traces = simp_traces(m.inner());
     let base_cfg = mctx_new.acfg;
@@ -1840,13 +1842,15 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             if !kept {
                 chk.ctx.dec.reset(lctx.clone());
                 *session = None;
-                *imported = Default::default();
+                shared.forget();
                 *kept_caches = None;
                 *synth_memo = None;
             }
             chk.ctx.synth_memo = synth_memo.take();
-            *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
-            let mut ran = false;
+            // The previous question's session continues ([`continue_session`]).
+            chk.ctx.tables = Some(&shared.tables);
+            let last = super::same_side(chk, shared, session.take());
+            continue_session(chk, last);
             let out = (|| {
                 chk.ctx.dec.begin(lctx.clone(), Some(before.mctx.clone()));
                 let id = chk.ctx.dec.expr(&mut chk.st, e.as_obj());
@@ -1926,8 +1930,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     )
                 };
                 chk.ctx.dec.sync_fvar_decls_len();
-                ran = true;
-                continue_session(chk, session);
                 *chk.ctx.arena = slean_meta_arena::MCtx::new(
                     depth,
                     level_assign_depth,
@@ -2036,16 +2038,13 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     l.keep();
                 }
             }
-            if ran {
-                *session = Some(GlueSession::take(chk));
-            }
-            *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
+            *session = Some((chk.take_session(), super::session_env(&mut chk.ctx)));
             *synth_memo = chk.ctx.synth_memo.take();
             left = arena_left(chk);
             out
         },
     );
-    drop(_locals_guard);
+    drop((_locals_guard, fallback));
     super::put_persist(persist, left);
     if slean_base::debug("simp-native-stats") {
         let step = match entry {

@@ -2614,7 +2614,7 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
     env: &Environment,
     constants: &dyn Fn(&Obj) -> Option<Obj>,
     arena: &mut MetaArena,
-    ctx: C,
+    ctx: Box<C>,
     f: impl FnOnce(&mut slean_meta_arena::Checker<'_, C>, bool) -> R,
 ) -> R {
     // The store the arena's overlay is on, when free: the overlay and the caller's records of it
@@ -2641,7 +2641,6 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
             &known.memo,
         );
         loader.constants = Some(constants);
-        let loading = slean_kernel::Loading::new(loader);
         let same = arena.store == (known.id, known.thaws) && !drop_native_caches();
         let (kept, st, seed) = match arena.parts.take() {
             Some((p, seed)) if same => (true, slean_term::Local::from_parts(frozen, p), Some(seed)),
@@ -2656,7 +2655,7 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
         };
         meta_locals_follow_overlay(kept);
         let mut chk = slean_meta_arena::Checker::with_ctx_on(st, &known.env, ctx, seed);
-        chk.set_loader(&loading);
+        chk.set_loader(&loader);
         let _kvt_guard = MetaKvtGuard::enter(known.kvt.clone());
         let r = f(&mut chk, kept);
         drop(_kvt_guard);
@@ -2666,9 +2665,9 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
         // The imported constants and the values this call decoded into the overlay go to the store
         // at the next check's thaw (which empties the overlay): the overlays after it find them
         // there instead of decoding them again.
-        let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
-        let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
-        drop(loading);
+        let imported = std::mem::take(&mut *loader.imported.borrow_mut());
+        let asked = std::mem::take(&mut *loader.asked.borrow_mut());
+        drop(loader);
         known.keep_loaded(imported, Vec::new(), asked);
         r
     })

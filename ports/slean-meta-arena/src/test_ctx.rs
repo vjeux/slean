@@ -250,7 +250,7 @@ pub(crate) fn with_test_checker<R>(f: impl FnOnce(&mut Checker<'_, TestCtx>) -> 
         },
         mock_inst: None,
     };
-    let mut chk = Checker::with_ctx_on(st, &env, ctx, None);
+    let mut chk = Checker::with_ctx_on(st, &env, Box::new(ctx), None);
     f(&mut chk)
 }
 

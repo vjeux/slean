@@ -49,19 +49,6 @@ pub struct Session {
     unfold: FxHashMap<u32, ExprId>,
 }
 
-impl Session {
-    /// Forgets the names it found no constant for: another environment may declare them.
-    pub fn forget_missing(&mut self) {
-        let ensured = &mut self.ensured;
-        self.loaded_consts.retain(|&n, c| {
-            if c.is_none() {
-                ensured.remove(n);
-            }
-            c.is_some()
-        });
-    }
-}
-
 /// A set of the checker's caches of reduction facts ([`Checker::swap_caches`]).
 #[derive(Default)]
 pub struct Caches {
@@ -186,6 +173,15 @@ impl Caches {
         self.whnf_core.clear();
     }
 
+    /// Whether they hold nothing.
+    fn is_empty(&self) -> bool {
+        self.whnf_core.is_empty()
+            && self.whnf.is_empty()
+            && self.whnf_mvars.is_empty()
+            && self.meta_infer.is_empty()
+            && self.fun_info.is_empty()
+    }
+
     /// The most entries one of them has room for.
     pub fn room(&self) -> usize {
         [
@@ -272,11 +268,39 @@ impl Deref for CRef<'_> {
     }
 }
 
+/// What a checker asks for the constants its environment does not hold ([`Checker::set_loader`]):
+/// slean-kernel's [`slean_kernel::EnvLoader`], whatever its type.
+pub trait Loads {
+    /// [`slean_kernel::EnvLoader::load`].
+    fn load_info(
+        &self,
+        name: NameId,
+        local: &mut Local<'_>,
+    ) -> Result<Option<ConstantInfo>, String>;
+    /// [`slean_kernel::EnvLoader::value`].
+    fn load_value(&self, name: NameId, local: &mut Local<'_>) -> Result<ExprId, String>;
+}
+
+impl<L: slean_kernel::EnvLoader> Loads for L {
+    fn load_info(
+        &self,
+        name: NameId,
+        local: &mut Local<'_>,
+    ) -> Result<Option<ConstantInfo>, String> {
+        self.load(name, local)
+    }
+
+    fn load_value(&self, name: NameId, local: &mut Local<'_>) -> Result<ExprId, String> {
+        self.value(name, local)
+    }
+}
+
 /// The engine at work on a question: a term store overlay, caches and a local context. Its reductions
 /// ask their context `C` (spec 027 FR22, [`crate::ctx`]).
 pub struct Checker<'a, C> {
-    /// The context of the reductions.
-    pub ctx: C,
+    /// The context of the reductions, by a pointer: Meta's holds kilobytes, and a checker is made and
+    /// handed over for each question.
+    pub ctx: Box<C>,
     /// The term store.
     pub st: Local<'a>,
     /// The shared environment.
@@ -312,7 +336,7 @@ pub struct Checker<'a, C> {
     loaded: FxHashMap<NameId, ExprId>,
     /// Where the constants `env` does not hold come from ([`Checker::set_loader`]), and what
     /// this session loaded (`None`: no such constant).
-    pub(crate) loader: Option<&'a dyn slean_kernel::loader::DynLoading>,
+    pub(crate) loader: Option<&'a dyn Loads>,
     loaded_consts: FxHashMap<NameId, Option<Rc<ConstantInfo>>>,
     /// The names [`Checker::ensure`] is done with this session: the constants held (by `env` or
     /// the block) whose related constants it made sure of, and those the loader was asked for
@@ -336,11 +360,12 @@ pub struct Checker<'a, C> {
 }
 
 /// The ids a checker interns in its overlay for itself (its names, its well-known terms): valid
-/// as long as the overlay is ([`Checker::into_local`], [`Checker::with_ctx_on`]).
-#[derive(Clone)]
+/// as long as the overlay is ([`Checker::into_local`], [`Checker::with_ctx_on`]). And its tables of
+/// reduction facts, where it left them empty, so that the next checker allocates none.
 pub struct CheckerSeed {
     names: Names,
     e: WellKnown,
+    caches: Option<Box<Caches>>,
 }
 
 /// Well-known expressions of the current store view.
@@ -379,7 +404,7 @@ impl WellKnown {
 impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// A checker over `base` and `env` whose reductions ask `ctx` (spec 027 FR22).
     pub fn with_ctx(base: &'a Frozen, env: &'a Env, ctx: C) -> Checker<'a, C> {
-        Self::with_ctx_on(base.local(), env, ctx, None)
+        Self::with_ctx_on(base.local(), env, Box::new(ctx), None)
     }
 
     /// The checker's overlay, with the ids it interned there for itself, for a later session
@@ -388,6 +413,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let seed = CheckerSeed {
             names: self.names,
             e: self.e,
+            caches: Some(self.caches).filter(|c| c.is_empty()),
         };
         (self.st, seed)
     }
@@ -397,16 +423,16 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     pub fn with_ctx_on(
         st: slean_term::Local<'a>,
         env: &'a Env,
-        ctx: C,
+        ctx: Box<C>,
         seed: Option<CheckerSeed>,
     ) -> Checker<'a, C> {
         let mut st = st;
-        let (names, e) = match seed {
-            Some(s) => (s.names, s.e),
+        let (names, e, caches) = match seed {
+            Some(s) => (s.names, s.e, s.caches),
             None => {
                 let names = Names::new(&mut st);
                 let e = WellKnown::new(&mut st, &names);
-                (names, e)
+                (names, e, None)
             }
         };
         let zeta_track = ctx.tracks_zeta_delta().then(ZetaDeltaFVars::default);
@@ -422,7 +448,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             repeats_run: false,
             zeta_track,
             mvar_reads: 0,
-            caches: Box::default(),
+            caches: caches.unwrap_or_default(),
             unfold_cache: FxHashMap::default(),
             loaded: FxHashMap::default(),
             loader: None,
@@ -493,6 +519,39 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.unfold_cache = s.unfold;
     }
 
+    /// Forgets the names it found no constant for: another environment may declare them.
+    pub fn forget_missing(&mut self) {
+        let ensured = &mut self.ensured;
+        self.loaded_consts.retain(|&n, c| {
+            if c.is_none() {
+                ensured.remove(n);
+            }
+            c.is_some()
+        });
+    }
+
+    /// Forgets the constants `gone`, with their values: another environment has others of these
+    /// names, or none.
+    pub fn forget_consts(&mut self, gone: &crate::FxHashSet<NameId>) {
+        for &n in gone {
+            self.loaded.remove(&n);
+            self.loaded_consts.remove(&n);
+            self.ensured.remove(n);
+        }
+        // One that names a constant that is gone is asked for again, and that one with it ([`Checker::ensure`]).
+        for (&n, c) in &self.loaded_consts {
+            if (c.as_deref()).is_some_and(|c| c.related().any(|m| gone.contains(m))) {
+                self.ensured.remove(n);
+            }
+        }
+        let st = &self.st;
+        self.unfold_cache
+            .retain(|&f, _| match st.expr_view(ExprId(f)) {
+                ExprView::Const(n, _) => !gone.contains(&n),
+                _ => true,
+            });
+    }
+
     /// Meta's `inferType e` kept for the configuration.
     #[inline]
     pub(crate) fn kept_meta_infer(&self, e: ExprId) -> Option<ExprId> {
@@ -559,15 +618,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
     }
 
-    /// Loads the constants this checker's environment does not hold from `loading` (spec 014
+    /// Loads the constants this checker's environment does not hold from `loader` (spec 014
     /// FR15): each the first time a question needs it in a session, its terms in `st`.
-    pub fn set_loader<L: slean_kernel::loader::EnvLoader + 'a>(
-        &mut self,
-        loading: &'a slean_kernel::loader::Loading<L>,
-    ) {
-        if L::LOADS {
-            self.loader = Some(loading);
-        }
+    pub fn set_loader(&mut self, loader: &'a dyn Loads) {
+        self.loader = Some(loader);
     }
 
     /// Loads constant `n` unless the environment or this session has it already
@@ -1659,5 +1713,77 @@ mod shorten_tests {
         let mut short = "ok".to_string();
         shorten(&mut short, 2000);
         assert_eq!(short, "ok");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_ctx::with_test_checker;
+    use slean_term::decl::{ConstantVal, ConstructorVal, InductiveVal};
+
+    /// `inductive New : Type | mk`
+    struct NewType;
+
+    impl Loads for NewType {
+        fn load_info(
+            &self,
+            name: NameId,
+            st: &mut Local<'_>,
+        ) -> Result<Option<ConstantInfo>, String> {
+            let new = st.mk_name_from_dotted("New");
+            let mk = st.mk_name_from_dotted("New.mk");
+            let cval = |ty| ConstantVal {
+                name,
+                level_params: Vec::new(),
+                ty,
+            };
+            Ok(if name == new {
+                let one = st.mk_succ(LevelId::ZERO);
+                Some(ConstantInfo::Induct(InductiveVal {
+                    cval: cval(st.mk_sort(one)),
+                    num_params: 0,
+                    num_indices: 0,
+                    all: vec![new],
+                    ctors: vec![mk],
+                    num_nested: 0,
+                    is_rec: false,
+                    is_unsafe: false,
+                    is_reflexive: false,
+                }))
+            } else if name == mk {
+                Some(ConstantInfo::Ctor(ConstructorVal {
+                    cval: cval(st.mk_const(new, LevelsId::EMPTY)),
+                    induct: new,
+                    cidx: 0,
+                    num_params: 0,
+                    num_fields: 0,
+                    is_unsafe: false,
+                }))
+            } else {
+                None
+            })
+        }
+
+        fn load_value(&self, _name: NameId, _st: &mut Local<'_>) -> Result<ExprId, String> {
+            Err("no value".to_owned())
+        }
+    }
+
+    /// spec 027 FR39: a session that goes on in another environment forgets the constants that changed. One that names
+    /// such a constant is asked for again, and that one with it: a constructor is never there without its type.
+    #[test]
+    fn a_constant_whose_type_was_forgotten_is_asked_for_again() {
+        with_test_checker(|chk| {
+            chk.set_loader(&NewType);
+            let new = chk.st.mk_name_from_dotted("New");
+            let mk = chk.st.mk_name_from_dotted("New.mk");
+            chk.ensure(mk).unwrap();
+            assert!(chk.find_const(new).is_some());
+            chk.forget_consts(&std::iter::once(new).collect());
+            assert!(chk.find_const(new).is_none() && chk.find_const(mk).is_some());
+            chk.ensure(mk).unwrap();
+            assert!(chk.find_const(new).is_some());
+        });
     }
 }

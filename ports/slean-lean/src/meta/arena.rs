@@ -327,11 +327,11 @@ pub(crate) fn throw_exception<T>(
 struct Left {
     /// What it read that a search's cache entry records ([`NATIVE_READS`]).
     reads: u8,
-    eff: Option<NativeEffects>,
+    eff: Option<Box<NativeEffects>>,
     /// The name generator's index past the names it took ([`NATIVE_NGEN`]).
     ngen: u64,
     /// What it wrote besides, however it ended ([`Want::Aux`], [`NATIVE_WRITTEN`]).
-    written: Option<WriteBack>,
+    written: Option<Box<WriteBack>>,
 }
 
 /// Asks the native question `ask`: its answer, and what it leaves. What a question around it left
@@ -361,7 +361,7 @@ fn settle(m: &mut MetaM<'_>, left: Left) -> crate::meta::imports::MetaResult<()>
     meta_tiers::MetaTiers::flush_kept(m);
     advance_ngen(m, left.ngen);
     if let Some(wb) = left.written {
-        apply_write_back(m, None, wb);
+        apply_write_back(m, None, *wb);
     }
     flush_native_effects(m, left.eff)
 }
@@ -829,7 +829,7 @@ struct MetaCtx<'a> {
     /// (`canUnfoldDefault`, or `canUnfoldAtMatcher`).
     env: lean_types::lean::environment::LeanEnvironment,
     /// `env`, where the question's loader finds a constant ([`MetaCtx::constants`]).
-    lookup: std::rc::Rc<RefCell<lean_types::lean::environment::LeanEnvironment>>,
+    lookup: &'a RefCell<Option<lean_types::lean::environment::LeanEnvironment>>,
     transparency: TransparencyMode,
     /// How a projection's structure is reduced (Meta's `proj`).
     proj: ProjMode,
@@ -863,20 +863,15 @@ struct MetaCtx<'a> {
     eta_struct: u8,
     /// The local context smart unfolding bodies are decoded under (they are closed).
     lctx: lean_types::lean::local_context::LocalContext,
-    /// The checker's constant names as Lean's.
-    names: RefCell<FxHashMap<NameId, Name>>,
-    /// Whether a constant unfolds (`canUnfold`) by transparency and matcher reduction, for the
-    /// session.
-    unfold: RefCell<FxHashMap<(u8, bool, NameId), UnfoldCached>>,
+    /// What the session looked up, the thread's ([`Shared`]): the question's once it's in its session
+    /// ([`continue_session`]), before that the last one's, which may have been in another environment.
+    tables: Option<&'a SessionTables>,
     /// Whether the question continues the previous one's session ([`GlueSession`]).
     session_kept: bool,
-    /// What reduction asks of a constant's environment entries, for the session
-    /// ([`const_facts`]).
-    facts: RefCell<FxHashMap<NameId, std::rc::Rc<ConstFacts>>>,
-    /// What this file can say of imported constants too, for the session ([`said`]).
-    said: RefCell<FxHashMap<NameId, std::rc::Rc<Said>>>,
+    /// The environment the previous question left its session and caches in ([`session_env`]).
+    last_env: Option<std::rc::Rc<SessionEnv>>,
     /// What was read of imported constants, kept with the arena ([`ImportedMemo`]).
-    imported: RefCell<ImportedMemo>,
+    imported: &'a RefCell<ImportedMemo>,
     /// Meta's `zetaDeltaSet`.
     zeta_delta_set:
         lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>,
@@ -888,22 +883,8 @@ struct MetaCtx<'a> {
     native_locals: std::cell::RefCell<FxHashMap<u32, Obj>>,
     /// Meta's options, for what a nested resolution reads of them.
     options: Obj,
-    /// `_sunfold` bodies at universe levels, decoded ([`MetaCtx`]'s `delta`).
-    sunfold_values: RefCell<FxHashMap<(NameId, slean_term::LevelsId), ExprId>>,
-    /// Lean's names by object (kept alive: the address is the key), as the checker's names.
-    name_ids: RefCell<FxHashMap<usize, (Obj, NameId)>>,
     /// The reads a resolution's cache entry records, noted as the engine makes them (spec 023 FR38).
     recorded_reads: std::cell::Cell<u8>,
-    /// This file's constants the session loaded, with the objects they were decoded from
-    /// ([`continue_session`]).
-    session_locals: RefCell<FxHashMap<NameId, Obj>>,
-    /// The simp theorems' discrimination trees the session decoded nodes of, by object (kept
-    /// alive: the address is the key).
-    simp_trees: RefCell<FxHashMap<usize, (Obj, simp_native::TreeMemo)>>,
-    /// Whether a constant is a class (`isClass`), for the session.
-    classes: RefCell<FxHashMap<NameId, bool>>,
-    /// Matchers' types and values at universe levels (`(c, us, unfold_dite)`, [`reduce_matcher`]).
-    matchers: RefCell<FxHashMap<(NameId, slean_term::LevelsId, bool), (ExprId, ExprId)>>,
     /// The caches of the other reduction settings the engine switched away from, by
     /// [`slean_meta_arena::Config::reduction_key`] (the checker's reduction facts and
     /// `unfold`), swapped back in when it returns to one.
@@ -1007,18 +988,33 @@ fn kernel_env(
     slean_kernel_lean::environment::Environment::from_obj(private.clone())
 }
 
-impl MetaCtx<'_> {
+impl<'a> MetaCtx<'a> {
     /// Finds a constant in the environment the question is in when it asks, for its loader: the
     /// kernel's, else (this file's, not checked yet) Meta's.
-    pub(super) fn constants(&self) -> impl Fn(&Obj) -> Option<Obj> + use<> {
-        let env = self.lookup.clone();
+    pub(super) fn constants(&self) -> impl Fn(&Obj) -> Option<Obj> + use<'a> {
+        let env = self.lookup;
         move |n| {
             let n = <Name as Value>::cast_ref(n);
             let env = env.borrow();
-            kernel_env(&env)
+            let env = env.as_ref()?;
+            kernel_env(env)
                 .find(n)
-                .or_else(|| crate::env::environment::find_meta(&env, n, false))
+                .or_else(|| crate::env::environment::find_meta(env, n, false))
                 .map(|c| c.into_obj())
+        }
+    }
+
+    /// The session's tables.
+    fn tables(&self) -> &'a SessionTables {
+        self.tables.expect("a question that is in its session")
+    }
+
+    /// Keeps the cache set `c`, emptied, for a setting the question or a later one meets, where there
+    /// is room for it.
+    fn spare(&mut self, mut c: Box<slean_meta_arena::Caches>) {
+        if self.spare_caches.len() < SPARE_CACHES && c.room() <= SPARE_ROOM {
+            c.clear();
+            self.spare_caches.push(c);
         }
     }
 
@@ -1186,12 +1182,12 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn is_class(chk: &mut slean_meta_arena::Checker<'_, Self>, c: NameId) -> bool {
-        if let Some(&b) = chk.ctx.classes.borrow().get(&c) {
+        if let Some(&b) = chk.ctx.tables().classes.borrow().get(&c) {
             return b;
         }
         let n = chk.ctx.name_obj(&chk.st, c);
         let b = crate::env::class::is_class(chk.ctx.env.clone(), &n);
-        chk.ctx.classes.borrow_mut().insert(c, b);
+        chk.ctx.tables().classes.borrow_mut().insert(c, b);
         b
     }
 
@@ -2276,11 +2272,11 @@ impl MetaCtx<'_> {
 
     /// The checker's name for Lean's `n`.
     fn name_id(&self, st: &mut Local<'_>, n: &Name) -> NameId {
-        store_name(st, n, &mut *self.name_ids.borrow_mut())
+        store_name(st, n, &mut *self.tables().name_ids.borrow_mut())
     }
 
     fn name_obj(&self, st: &Local<'_>, n: NameId) -> Name {
-        slean_kernel_lean::names::name_obj(st, n, &mut *self.names.borrow_mut())
+        slean_kernel_lean::names::name_obj(st, n, &mut *self.tables().names.borrow_mut())
     }
 }
 
@@ -2563,7 +2559,7 @@ impl ReduceCtx for MetaCtx<'_> {
             self.custom_can_unfold.as_ref()
         };
         if custom.is_none()
-            && let Some(&cached) = self.unfold.borrow().get(&key)
+            && let Some(&cached) = self.tables().unfold.borrow().get(&key)
         {
             return cached == UnfoldCached::Yes;
         }
@@ -2621,7 +2617,7 @@ impl ReduceCtx for MetaCtx<'_> {
             UnfoldCached::No
         };
         if custom.is_none() {
-            self.unfold.borrow_mut().insert(key, cached);
+            self.tables().unfold.borrow_mut().insert(key, cached);
         }
         cached == UnfoldCached::Yes
     }
@@ -2796,7 +2792,12 @@ impl ReduceCtx for MetaCtx<'_> {
                 .get(&(c, ls, exporting))
                 .copied()
         } else {
-            chk.ctx.sunfold_values.borrow().get(&(c, ls)).copied()
+            chk.ctx
+                .tables()
+                .sunfold_values
+                .borrow()
+                .get(&(c, ls))
+                .copied()
         };
         let v = match known {
             Some(v) => v,
@@ -2816,7 +2817,11 @@ impl ReduceCtx for MetaCtx<'_> {
                         .sunfold_values
                         .insert((c, ls, exporting), v);
                 } else {
-                    chk.ctx.sunfold_values.borrow_mut().insert((c, ls), v);
+                    chk.ctx
+                        .tables()
+                        .sunfold_values
+                        .borrow_mut()
+                        .insert((c, ls), v);
                 }
                 v
             }
@@ -3285,7 +3290,13 @@ struct Sunfold {
 
 /// `c`'s [`Said`] in the session's environment.
 fn said(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, c: NameId) -> std::rc::Rc<Said> {
-    chk.ctx.said.borrow_mut().entry(c).or_default().clone()
+    chk.ctx
+        .tables()
+        .said
+        .borrow_mut()
+        .entry(c)
+        .or_default()
+        .clone()
 }
 
 impl Said {
@@ -3418,7 +3429,7 @@ fn with_const_facts<R>(
 ) -> R {
     let exporting = chk.ctx.env.is_exporting();
     if c.is_local() {
-        if let Some(f) = chk.ctx.facts.borrow().get(&c) {
+        if let Some(f) = chk.ctx.tables().facts.borrow().get(&c) {
             return op(f, &chk.ctx.env);
         }
         if let Some(f) = chk.ctx.imported.borrow().facts.get(&(c, exporting)) {
@@ -3428,7 +3439,7 @@ fn with_const_facts<R>(
         if let Some(f) = chk.ctx.imported.borrow().facts.get(&(c, exporting)) {
             return op(f, &chk.ctx.env);
         }
-        if let Some(f) = chk.ctx.facts.borrow().get(&c) {
+        if let Some(f) = chk.ctx.tables().facts.borrow().get(&c) {
             return op(f, &chk.ctx.env);
         }
     }
@@ -3444,7 +3455,7 @@ fn const_facts(
 ) -> std::rc::Rc<ConstFacts> {
     let exporting = chk.ctx.env.is_exporting();
     if c.is_local() {
-        if let Some(f) = chk.ctx.facts.borrow().get(&c) {
+        if let Some(f) = chk.ctx.tables().facts.borrow().get(&c) {
             return f.clone();
         }
         if let Some(f) = chk.ctx.imported.borrow().facts.get(&(c, exporting)) {
@@ -3454,7 +3465,7 @@ fn const_facts(
         if let Some(f) = chk.ctx.imported.borrow().facts.get(&(c, exporting)) {
             return f.clone();
         }
-        if let Some(f) = chk.ctx.facts.borrow().get(&c) {
+        if let Some(f) = chk.ctx.tables().facts.borrow().get(&c) {
             return f.clone();
         }
     }
@@ -3476,7 +3487,7 @@ fn const_facts(
             .facts
             .insert((c, exporting), f.clone());
     } else {
-        chk.ctx.facts.borrow_mut().insert(c, f.clone());
+        chk.ctx.tables().facts.borrow_mut().insert(c, f.clone());
     }
     f
 }
@@ -3850,6 +3861,7 @@ fn reduce_matcher_core(
             .copied()
     } else {
         chk.ctx
+            .tables()
             .matchers
             .borrow()
             .get(&(c, us_id, need_dite))
@@ -3887,6 +3899,7 @@ fn reduce_matcher_core(
                     .insert((c, us_id, exporting, need_dite), x);
             } else {
                 chk.ctx
+                    .tables()
                     .matchers
                     .borrow_mut()
                     .insert((c, us_id, need_dite), x);
@@ -5114,9 +5127,10 @@ thread_local! {
     static NATIVE_READS: Cell<u8> = const { Cell::new(0) };
     /// Trace, diagnostics, and `trackZetaDelta` side effects recorded by the last promoted
     /// native `is_def_eq` answer (spec 023 FR79).
-    static NATIVE_EFFECTS: RefCell<Option<NativeEffects>> = const { RefCell::new(None) };
+    static NATIVE_EFFECTS: RefCell<Option<Box<NativeEffects>>> = const { RefCell::new(None) };
 }
 
+/// (Kept behind a pointer: most questions have none.)
 struct NativeEffects {
     trace: Vec<synth_shadow::EncodedArenaTrace>,
     trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
@@ -5170,11 +5184,12 @@ fn throw_stop(
 /// FR105).
 fn flush_native_effects(
     m: &mut MetaM<'_>,
-    eff: Option<NativeEffects>,
+    eff: Option<Box<NativeEffects>>,
 ) -> crate::meta::imports::MetaResult<()> {
     let Some(eff) = eff else {
         return Ok(());
     };
+    let eff = *eff;
     for n in eff.exponent_warnings {
         let _ = crate::env::safe_exponentiation::check_exponent(m.inner_mut(), (&n).into(), true)?;
     }
@@ -5361,7 +5376,7 @@ fn stash_native_effects(
             .collect();
         let exponent_warnings = std::mem::take(&mut *chk.ctx.exponent_warnings.borrow_mut());
         NATIVE_EFFECTS.with(|e| {
-            *e.borrow_mut() = Some(NativeEffects {
+            *e.borrow_mut() = Some(Box::new(NativeEffects {
                 trace,
                 trace_mvars,
                 trace_mvar_names: Vec::new(),
@@ -5377,7 +5392,7 @@ fn stash_native_effects(
                 exponent_warnings,
                 custom_unfold_err,
                 exception: None,
-            });
+            }));
         });
     }
 }
@@ -5496,12 +5511,12 @@ thread_local! {
     /// The name generator's index after the last promoted question ([`advance_ngen`]).
     static NATIVE_NGEN: Cell<u64> = const { Cell::new(0) };
     /// What the last question wrote into Meta's state however it ended ([`Want::Aux`]).
-    static NATIVE_WRITTEN: Cell<Option<WriteBack>> = const { Cell::new(None) };
+    static NATIVE_WRITTEN: Cell<Option<Box<WriteBack>>> = const { Cell::new(None) };
 }
 
 /// Leaves what the question on `chk` wrote into Meta's state for [`settle`], whatever it answered.
 fn leave_written(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Result<(), &'static str> {
-    NATIVE_WRITTEN.set(Some(write_back(chk, Some(&[]))?));
+    NATIVE_WRITTEN.set(Some(Box::new(write_back(chk, Some(&[]))?)));
     Ok(())
 }
 
@@ -5954,7 +5969,8 @@ fn new_meta_ctx<'a>(
     m: &MetaM<'_>,
     dec: &'a mut Dec,
     arena: &'a mut slean_meta_arena::MCtx,
-) -> MetaCtx<'a> {
+    shared: &'a Shared,
+) -> Box<MetaCtx<'a>> {
     use lean_types::lean::meta::basic::ContextApi as _;
     let opts = option_values_of(&m.inner().options());
     let cv = config_values(m);
@@ -5973,7 +5989,9 @@ fn new_meta_ctx<'a>(
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         m.inner().ctx().to_cold().cancel_tk_q().get().cloned()
     };
-    MetaCtx {
+    let env = m.with_env_ref(|e| e.clone());
+    shared.look_in(&env);
+    Box::new(MetaCtx {
         dec,
         init_heartbeats,
         max_heartbeats,
@@ -5982,11 +6000,8 @@ fn new_meta_ctx<'a>(
         matcher_fvars: Vec::new(),
         zeta: acfg.zeta,
         zeta_delta: acfg.zeta_delta,
-        lookup: std::rc::Rc::new(RefCell::new(crate::env::environment::set_recording_deps(
-            m.with_env_ref(|e| e.clone()),
-            false,
-        ))),
-        env: m.with_env_ref(|e| e.clone()),
+        lookup: &shared.lookup,
+        env,
         transparency: cv.transparency,
         arena,
         mvar_ids: Vec::new(),
@@ -6008,21 +6023,13 @@ fn new_meta_ctx<'a>(
         lctx: m.lctx().clone(),
         native_locals: Default::default(),
         options: m.inner().options().as_obj().clone(),
-        names: RefCell::new(FxHashMap::default()),
-        unfold: RefCell::new(FxHashMap::default()),
         session_kept: false,
-        matchers: RefCell::new(FxHashMap::default()),
-        classes: RefCell::new(FxHashMap::default()),
-        facts: RefCell::new(FxHashMap::default()),
-        said: RefCell::new(FxHashMap::default()),
-        sunfold_values: RefCell::new(FxHashMap::default()),
-        name_ids: RefCell::new(FxHashMap::default()),
+        last_env: None,
         recorded_reads: std::cell::Cell::new(0),
-        imported: RefCell::new(ImportedMemo::default()),
+        imported: &shared.imported,
+        tables: None,
         zeta_delta_set: m.context().zeta_delta_set().clone(),
         zeta_fvars: RefCell::new(FxHashMap::default()),
-        session_locals: RefCell::new(FxHashMap::default()),
-        simp_trees: RefCell::new(FxHashMap::default()),
         cache_sets: Vec::new(),
         spare_caches: Vec::new(),
         synth: None,
@@ -6057,7 +6064,7 @@ fn new_meta_ctx<'a>(
         exponent_warnings: RefCell::new(Vec::new()),
         rec_depth: rec_depth(&m.inner().ctx()),
         synth_memo: None,
-    }
+    })
 }
 
 /// Asks the native engine `want` about `input`, metavariables read from `mctx` (the context before the call) when
@@ -6121,14 +6128,15 @@ fn shadow_at(
             bytes: _,
             dec,
             session,
-            imported,
+            shared,
             spare,
             kept: kept_caches,
             synth_memo,
             meta_locals,
             spare_mctx,
         } = &mut *persist;
-        let mut ctx = new_meta_ctx(m, dec, spare_mctx);
+        let shared = &*shared;
+        let mut ctx = new_meta_ctx(m, dec, spare_mctx, shared);
         // Meta's `inferType` takes its telescopes' names on a miss of its own cache: an inference
         // question follows that cache, and files what Meta would have (spec 027 FR41). Under
         // `diagnostics`, every question follows the `funInfo` cache, whose hits count no unfolding
@@ -6188,17 +6196,15 @@ fn shadow_at(
                 if !kept {
                     chk.ctx.dec.reset(lctx.clone());
                     *session = None;
-                    *imported = ImportedMemo::default();
+                    shared.forget();
                     *kept_caches = None;
                     *synth_memo = None;
                 }
                 chk.ctx.synth_memo = synth_memo.take();
-                *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
                 chk.ctx.spare_caches = std::mem::take(spare);
-                take_kept_caches(chk, kept_caches.take());
                 let out = shadow_question(
                     chk,
-                    session,
+                    (shared, session, kept_caches),
                     class,
                     input,
                     want,
@@ -6207,20 +6213,22 @@ fn shadow_at(
                     ngen,
                     timed,
                 );
-                *session = Some(GlueSession::take(chk));
+                // A question that needed no session leaves the last one's as it was.
+                if chk.ctx.tables.is_some() {
+                    *session = Some((chk.take_session(), session_env(&mut chk.ctx)));
+                    *kept_caches = Some(keep_caches(chk));
+                }
                 lean_out = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take());
                 meta_out = meta_tiers::MetaTiers::leave(chk);
                 *synth_memo = chk.ctx.synth_memo.take();
-                *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
                 session_kept = chk.ctx.session_kept;
-                *kept_caches = Some(keep_caches(chk));
                 *spare = std::mem::take(&mut chk.ctx.spare_caches);
                 left = arena_left(chk);
                 t_exit = timed.then(std::time::Instant::now);
                 out
             },
         );
-        drop(_locals_guard);
+        drop((_locals_guard, fallback));
         put_persist(persist, left);
         out
     };
@@ -6327,55 +6335,49 @@ fn take_kept_caches(
     kept: Option<KeptCaches>,
 ) {
     use lean_types::lean::environment::LeanEnvironmentApi as _;
-    let key = cache_key(&chk.ctx);
     let rerun = DIAGNOSTICS_RERUN.with(Cell::get);
-    match kept {
-        Some(k)
-            if (rerun || !chk.ctx.diag_on)
-                && k.reader == slean_record::reader()
-                && (k.base.ptr_eq(chk.ctx.env.base().as_obj())
-                    || rerun && same_kernel_reads(&k.base, &chk.ctx.env))
-                && k.async_consts_map
-                    .ptr_eq(chk.ctx.env.async_consts_map().as_obj())
-                && k.local_realization_ctx_map
-                    .ptr_eq(chk.ctx.env.local_realization_ctx_map().as_obj())
-                && k.all_realizations
-                    .ptr_eq(chk.ctx.env.all_realizations().as_obj()) =>
-        {
-            chk.repeats_run = rerun;
-            for (k2, mut c) in k.sets {
-                if chk.ctx.diag_on {
-                    c.retain_closed_whnf(&chk.st);
-                }
-                if k2 == key {
-                    chk.swap_caches(&mut c);
-                } else {
-                    chk.ctx.cache_sets.push((k2, c));
-                }
+    let env = &chk.ctx.env;
+    let holds = |k: &KeptCaches| {
+        (rerun || !chk.ctx.diag_on)
+            && k.at.reader == slean_record::reader()
+            && (k.at.env.ptr_eq(env.as_obj())
+                || (k.at.base.ptr_eq(env.base().as_obj())
+                    || rerun && same_kernel_reads(&k.at.base, env))
+                    && k.at.same_realizations(env))
+    };
+    let own = if kept.as_ref().is_some_and(holds) {
+        let mut sets = kept.map(|k| k.sets).unwrap_or_default();
+        chk.repeats_run = rerun;
+        if chk.ctx.diag_on {
+            for (_, c) in &mut sets {
+                c.retain_closed_whnf(&chk.st);
             }
         }
-        k => {
-            for (_, mut c) in k.into_iter().flat_map(|k| k.sets) {
-                if chk.ctx.spare_caches.len() < SPARE_CACHES && c.room() <= SPARE_ROOM {
-                    c.clear();
-                    chk.ctx.spare_caches.push(c);
-                }
-            }
-            if let Some(mut c) = chk.ctx.spare_caches.pop() {
-                chk.swap_caches(&mut c);
-            }
+        let key = cache_key(&chk.ctx);
+        let own = sets.iter().position(|(k, _)| *k == key);
+        let own = own.map(|i| sets.swap_remove(i).1);
+        chk.ctx.cache_sets = sets;
+        own
+    } else {
+        for (_, c) in kept.into_iter().flat_map(|k| k.sets) {
+            chk.ctx.spare(c);
         }
+        chk.ctx.spare_caches.pop()
+    };
+    if let Some(mut own) = own {
+        chk.swap_caches(&mut own);
+        // The checker's, empty yet.
+        chk.ctx.spare(own);
     }
 }
 
 /// The question's cache sets, their facts about closed terms kept for the next questions
 /// ([`KeptCaches`]); a set past [`KEPT_ROOM`] is dropped, and a custom predicate's.
 fn keep_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> KeptCaches {
-    let key = cache_key(&chk.ctx);
     let mut current = chk.ctx.spare_caches.pop().unwrap_or_default();
     chk.swap_caches(&mut current);
-    let mut sets = vec![(key, current)];
-    sets.extend(std::mem::take(&mut chk.ctx.cache_sets));
+    let mut sets = std::mem::take(&mut chk.ctx.cache_sets);
+    sets.push((cache_key(&chk.ctx), current));
     sets.retain_mut(|(k, c)| {
         if c.room() > KEPT_ROOM || *k & CUSTOM_CAN_UNFOLD != 0 {
             return false;
@@ -6383,161 +6385,255 @@ fn keep_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> KeptCach
         c.retain_closed(&chk.st);
         true
     });
-    use lean_types::lean::environment::LeanEnvironmentApi as _;
     KeptCaches {
-        reader: slean_record::reader(),
-        base: chk.ctx.env.base().as_obj().clone(),
-        async_consts_map: chk.ctx.env.async_consts_map().as_obj().clone(),
-        local_realization_ctx_map: chk.ctx.env.local_realization_ctx_map().as_obj().clone(),
-        all_realizations: chk.ctx.env.all_realizations().as_obj().clone(),
+        at: session_env(&mut chk.ctx),
         sets,
+    }
+}
+
+/// What a thread's questions on one overlay share ([`Persist`]). A question borrows it and fills it in
+/// place: moved into each question's context and out of it again, with the context's own tables made
+/// and dropped, it was most of what a question copied (spec 027 FR39).
+#[derive(Default)]
+pub(super) struct Shared {
+    imported: RefCell<ImportedMemo>,
+    /// The session's ([`GlueSession`]).
+    tables: SessionTables,
+    /// The session of the last question that saw this file's constants from the other side
+    /// ([`same_side`]).
+    other_side: RefCell<Option<GlueSession>>,
+    /// Where the question's loader finds a constant ([`MetaCtx::constants`]).
+    lookup: RefCell<Option<lean_types::lean::environment::LeanEnvironment>>,
+}
+
+impl Shared {
+    /// The question's loader finds constants in `env`.
+    fn look_in(&self, env: &lean_types::lean::environment::LeanEnvironment) {
+        let mut at = self.lookup.borrow_mut();
+        if !(at.as_ref()).is_some_and(|at| at.as_obj().ptr_eq(env.as_obj())) {
+            *at = Some(crate::env::environment::set_recording_deps(
+                env.clone(),
+                false,
+            ));
+        }
+    }
+
+    /// Forgets what holds on the overlay it was found on alone.
+    pub(super) fn forget(&self) {
+        self.imported.take();
+        self.tables.take();
+        self.other_side.take();
     }
 }
 
 /// What the checker and the context loaded in one question that the next one may keep while the
 /// arena and Meta's environment stay the same: the constants the loader decoded, the names of
 /// the checker's constants. Reduction caches are not kept ([`slean_meta_arena::Session`]).
-struct GlueSession {
-    kernel: slean_meta_arena::Session,
-    names: FxHashMap<NameId, Name>,
-    matchers: FxHashMap<(NameId, slean_term::LevelsId, bool), (ExprId, ExprId)>,
-    classes: FxHashMap<NameId, bool>,
-    unfold: FxHashMap<(u8, bool, NameId), UnfoldCached>,
-    facts: FxHashMap<NameId, std::rc::Rc<ConstFacts>>,
-    said: FxHashMap<NameId, std::rc::Rc<Said>>,
-    sunfold_values: FxHashMap<(NameId, slean_term::LevelsId), ExprId>,
-    locals: FxHashMap<NameId, Obj>,
-    name_ids: FxHashMap<usize, (Obj, NameId)>,
-    simp_trees: FxHashMap<usize, (Obj, simp_native::TreeMemo)>,
+#[derive(Default)]
+struct SessionTables {
+    /// The checker's constant names as Lean's.
+    names: RefCell<FxHashMap<NameId, Name>>,
+    /// Whether a constant unfolds (`canUnfold`) by transparency and matcher reduction, for the
+    /// session.
+    unfold: RefCell<FxHashMap<(u8, bool, NameId), UnfoldCached>>,
+    /// What reduction asks of a constant's environment entries, for the session
+    /// ([`const_facts`]).
+    facts: RefCell<FxHashMap<NameId, std::rc::Rc<ConstFacts>>>,
+    /// What this file can say of imported constants too, for the session ([`said`]).
+    said: RefCell<FxHashMap<NameId, std::rc::Rc<Said>>>,
+    /// `_sunfold` bodies at universe levels, decoded ([`MetaCtx`]'s `delta`).
+    sunfold_values: RefCell<FxHashMap<(NameId, slean_term::LevelsId), ExprId>>,
+    /// Lean's names by object (kept alive: the address is the key), as the checker's names.
+    name_ids: RefCell<FxHashMap<usize, (Obj, NameId)>>,
+    /// This file's constants the session loaded, with the objects they were decoded from
+    /// ([`continue_session`]).
+    session_locals: RefCell<FxHashMap<NameId, Obj>>,
+    /// The simp theorems' discrimination trees the session decoded nodes of, by object (kept
+    /// alive: the address is the key).
+    simp_trees: RefCell<FxHashMap<usize, (Obj, simp_native::TreeMemo)>>,
+    /// Whether a constant is a class (`isClass`), for the session.
+    classes: RefCell<FxHashMap<NameId, bool>>,
+    /// Matchers' types and values at universe levels (`(c, us, unfold_dite)`, [`reduce_matcher`]).
+    matchers: RefCell<FxHashMap<(NameId, slean_term::LevelsId, bool), (ExprId, ExprId)>>,
+}
+
+impl SessionTables {
+    /// What they hold, taken out.
+    fn take(&self) -> SessionTables {
+        SessionTables {
+            names: self.names.take().into(),
+            matchers: self.matchers.take().into(),
+            classes: self.classes.take().into(),
+            unfold: self.unfold.take().into(),
+            facts: self.facts.take().into(),
+            said: self.said.take().into(),
+            sunfold_values: self.sunfold_values.take().into(),
+            session_locals: self.session_locals.take().into(),
+            name_ids: self.name_ids.take().into(),
+            simp_trees: self.simp_trees.take().into(),
+        }
+    }
+
+    /// `t` in their place.
+    fn put(&self, t: SessionTables) {
+        self.names.swap(&t.names);
+        self.matchers.swap(&t.matchers);
+        self.classes.swap(&t.classes);
+        self.unfold.swap(&t.unfold);
+        self.facts.swap(&t.facts);
+        self.said.swap(&t.said);
+        self.sunfold_values.swap(&t.sunfold_values);
+        self.session_locals.swap(&t.session_locals);
+        self.name_ids.swap(&t.name_ids);
+        self.simp_trees.swap(&t.simp_trees);
+    }
+}
+
+/// The environment a session or kept caches hold in, and whose reads they were found with
+/// ([`slean_record::reader`]).
+struct SessionEnv {
     env: Obj,
     base: Obj,
     async_consts_map: Obj,
     local_realization_ctx_map: Obj,
     all_realizations: Obj,
     is_exporting: bool,
-    /// Whose reads it was loaded with ([`slean_record::reader`]).
     reader: u64,
 }
 
-/// What a session finds in the environment it is taken into ([`GlueSession::enter`]).
+impl SessionEnv {
+    /// Whether `env` has the realizations and asynchronous constants of this one, its own objects.
+    fn same_realizations(&self, env: &lean_types::lean::environment::LeanEnvironment) -> bool {
+        use lean_types::lean::environment::LeanEnvironmentApi as _;
+        self.async_consts_map
+            .ptr_eq(env.async_consts_map().as_obj())
+            && self
+                .local_realization_ctx_map
+                .ptr_eq(env.local_realization_ctx_map().as_obj())
+            && self
+                .all_realizations
+                .ptr_eq(env.all_realizations().as_obj())
+    }
+}
+
+/// The environment the question is in, for the next question: the last one's record where it's the
+/// same, whose counts other threads change too, so that asking costs none.
+fn session_env(ctx: &mut MetaCtx<'_>) -> std::rc::Rc<SessionEnv> {
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    let reader = slean_record::reader();
+    let env = &ctx.env;
+    match &ctx.last_env {
+        Some(at) if at.reader == reader && at.env.ptr_eq(env.as_obj()) => at.clone(),
+        _ => {
+            let at = std::rc::Rc::new(SessionEnv {
+                env: env.as_obj().clone(),
+                base: env.base().as_obj().clone(),
+                async_consts_map: env.async_consts_map().as_obj().clone(),
+                local_realization_ctx_map: env.local_realization_ctx_map().as_obj().clone(),
+                all_realizations: env.all_realizations().as_obj().clone(),
+                is_exporting: env.is_exporting(),
+                reader,
+            });
+            ctx.last_env = Some(at.clone());
+            at
+        }
+    }
+}
+
+/// What a question's checker loaded, for the next question, and where that and the thread's
+/// [`SessionTables`] hold.
+type LeftSession = (slean_meta_arena::Session, std::rc::Rc<SessionEnv>);
+
+/// A session put aside: its tables ([`SessionTables`]), what the checker loaded, and where both hold.
+struct GlueSession {
+    kernel: slean_meta_arena::Session,
+    tables: SessionTables,
+    at: std::rc::Rc<SessionEnv>,
+}
+
+/// What a session finds in the environment the question is in ([`enter_session`]).
 enum Entered {
     /// Its own environment's parts.
     Same,
-    /// Another's: what it knew of attributes is forgotten.
+    /// Another's: what it knew of attributes is forgotten, and the constants that aren't the same there.
     Other,
-    /// Another's, where a constant it loaded is not the same: the session does not hold there.
-    Redeclared,
+    /// Another's, which shows the constants from the other side: the session doesn't hold there.
+    OtherSide,
 }
 
 impl GlueSession {
     /// The question's session, taken from the checker and the context.
     fn take(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> GlueSession {
-        use lean_types::lean::environment::LeanEnvironmentApi as _;
         GlueSession {
+            tables: chk.ctx.tables().take(),
+            at: session_env(&mut chk.ctx),
             kernel: chk.take_session(),
-            names: std::mem::take(&mut *chk.ctx.names.borrow_mut()),
-            matchers: std::mem::take(&mut *chk.ctx.matchers.borrow_mut()),
-            classes: std::mem::take(&mut *chk.ctx.classes.borrow_mut()),
-            unfold: std::mem::take(&mut *chk.ctx.unfold.borrow_mut()),
-            facts: std::mem::take(&mut *chk.ctx.facts.borrow_mut()),
-            said: std::mem::take(&mut *chk.ctx.said.borrow_mut()),
-            sunfold_values: std::mem::take(&mut *chk.ctx.sunfold_values.borrow_mut()),
-            locals: std::mem::take(&mut *chk.ctx.session_locals.borrow_mut()),
-            name_ids: std::mem::take(&mut *chk.ctx.name_ids.borrow_mut()),
-            simp_trees: std::mem::take(&mut *chk.ctx.simp_trees.borrow_mut()),
-            env: chk.ctx.env.as_obj().clone(),
-            base: chk.ctx.env.base().as_obj().clone(),
-            async_consts_map: chk.ctx.env.async_consts_map().as_obj().clone(),
-            local_realization_ctx_map: chk.ctx.env.local_realization_ctx_map().as_obj().clone(),
-            all_realizations: chk.ctx.env.all_realizations().as_obj().clone(),
-            is_exporting: chk.ctx.env.is_exporting(),
-            reader: slean_record::reader(),
         }
-    }
-
-    /// Takes the session into `ctx`'s environment. In another than its own, what it decoded holds
-    /// while each of this file's constants it loaded is the same object there (a constant declared
-    /// again, as after backtracking, is another): the decoded constants, values and facts about
-    /// them carry over, attributes (reducibility, classes) are asked again.
-    fn enter(&mut self, ctx: &MetaCtx<'_>) -> Entered {
-        use lean_types::lean::environment::LeanEnvironmentApi as _;
-        if self.env.ptr_eq(ctx.env.as_obj()) {
-            return Entered::Same;
-        }
-        // `Environment.setExporting` changes `find` / `can_unfold` visibility for both local and
-        // imported `module` constants (`base.public` vs `base.private`): never reuse `kernel`
-        // across an exporting flip.
-        let cur_exp = ctx.env.is_exporting();
-        if self.is_exporting != cur_exp {
-            return Entered::Redeclared;
-        }
-        let cur_base = ctx.env.base().as_obj();
-        let cur_ac = ctx.env.async_consts_map().as_obj();
-        let cur_lrc = ctx.env.local_realization_ctx_map().as_obj();
-        let cur_ar = ctx.env.all_realizations().as_obj();
-        if self.base.ptr_eq(cur_base)
-            && self.async_consts_map.ptr_eq(cur_ac)
-            && self.local_realization_ctx_map.ptr_eq(cur_lrc)
-            && self.all_realizations.ptr_eq(cur_ar)
-        {
-            self.env = ctx.env.as_obj().clone();
-            return Entered::Same;
-        }
-        // Each constant's name from the session's own names when it has it: the question's
-        // context starts without them (they come back with `put`), and rebuilding each name
-        // for each constant was a fifth of this check.
-        let same = self.locals.iter().all(|(&n, o)| {
-            // The constant's own name, else the session's name for its id: an id of the
-            // session's overlay may be one this checker's overlay does not hold (a new session
-            // drops the overlay's ids).
-            let name = match self.names.get(&n) {
-                Some(name) => name.clone(),
-                None => {
-                    use lean_types::lean::declaration::ConstantValApi as _;
-                    let c = <lean_types::lean::declaration::ConstantInfo as Value>::cast_ref(o);
-                    crate::env::environment::constant_val_ref(c).name().clone()
-                }
-            };
-            // `skipRealize`: a reserved name's predicate reads environment extensions, which a
-            // realization's environment forbids reading unrecorded; Meta asks none here. What
-            // the session read of the constant was recorded when it loaded it.
-            slean_record::unrecorded(|| {
-                crate::env::environment::find(&ctx.env, &name, true)
-                    .is_some_and(|c| c.as_obj().ptr_eq(o))
-            })
-        });
-        if !same {
-            return Entered::Redeclared;
-        }
-        self.kernel.forget_missing();
-        self.unfold.clear();
-        self.classes.clear();
-        self.facts.clear();
-        self.said.clear();
-        self.sunfold_values.clear();
-        self.matchers.clear();
-        self.env = ctx.env.as_obj().clone();
-        self.base = cur_base.clone();
-        self.async_consts_map = cur_ac.clone();
-        self.local_realization_ctx_map = cur_lrc.clone();
-        self.all_realizations = cur_ar.clone();
-        Entered::Other
     }
 
     /// Continues the session on the question's checker.
     fn put(self, chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) {
         chk.put_session(self.kernel);
-        *chk.ctx.names.borrow_mut() = self.names;
-        *chk.ctx.matchers.borrow_mut() = self.matchers;
-        *chk.ctx.classes.borrow_mut() = self.classes;
-        *chk.ctx.unfold.borrow_mut() = self.unfold;
-        *chk.ctx.facts.borrow_mut() = self.facts;
-        *chk.ctx.said.borrow_mut() = self.said;
-        *chk.ctx.sunfold_values.borrow_mut() = self.sunfold_values;
-        *chk.ctx.session_locals.borrow_mut() = self.locals;
-        *chk.ctx.name_ids.borrow_mut() = self.name_ids;
-        *chk.ctx.simp_trees.borrow_mut() = self.simp_trees;
+        chk.ctx.tables().put(self.tables);
     }
+}
+
+/// Takes the question's session, found in the environment `at`, into the one the question is in. In
+/// another than its own, what it decoded holds for each of this file's constants that is the same
+/// object there. One that was declared again, as after backtracking, is another, and one that a task
+/// has yet to add (a theorem's proof on a thread of its own declares it) isn't waited for: the session
+/// forgets both and loads them again when a question asks. Attributes (reducibility, classes) are asked
+/// again.
+fn enter_session(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, at: &SessionEnv) -> Entered {
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    let env = &chk.ctx.env;
+    if at.env.ptr_eq(env.as_obj()) {
+        return Entered::Same;
+    }
+    // `Environment.setExporting` changes `find` / `can_unfold` visibility for both local and
+    // imported `module` constants (`base.public` vs `base.private`): never reuse `kernel`
+    // across an exporting flip.
+    if at.is_exporting != env.is_exporting() {
+        return Entered::OtherSide;
+    }
+    if at.base.ptr_eq(env.base().as_obj()) && at.same_realizations(env) {
+        return Entered::Same;
+    }
+    // Each constant's name from the session's own names when it has it: rebuilding each name
+    // for each constant was a fifth of this check.
+    let t = chk.ctx.tables();
+    let names = t.names.borrow();
+    let mut gone = slean_meta_arena::FxHashSet::default();
+    t.session_locals.borrow_mut().retain(|&n, o| {
+        // The constant's own name, else the session's name for its id: an id of the
+        // session's overlay may be one this checker's overlay does not hold (a new session
+        // drops the overlay's ids).
+        let name = match names.get(&n) {
+            Some(name) => name.clone(),
+            None => {
+                use lean_types::lean::declaration::ConstantValApi as _;
+                let c = <lean_types::lean::declaration::ConstantInfo as Value>::cast_ref(o);
+                crate::env::environment::constant_val_ref(c).name().clone()
+            }
+        };
+        let same = crate::env::environment::holds_now(env, &name, o);
+        if !same {
+            gone.insert(n);
+        }
+        same
+    });
+    drop(names);
+    if !gone.is_empty() {
+        chk.forget_consts(&gone);
+    }
+    chk.forget_missing();
+    t.unfold.take();
+    t.classes.take();
+    t.facts.take();
+    t.said.take();
+    t.sunfold_values.take();
+    t.matchers.take();
+    Entered::Other
 }
 
 /// `k` run where `realizeValue` runs its action, for a constant of realization context `rc`
@@ -6554,7 +6650,7 @@ fn in_realization<'c, T>(
     use slean_meta_arena::ArenaCtx as _;
     let opts = option_values_of(rc.opts());
     let env = crate::env::environment::realization_env(&chk.ctx.env, rc);
-    let lookup = chk.ctx.lookup.replace(env.clone());
+    let lookup = chk.ctx.lookup.replace(Some(env.clone()));
     let session = GlueSession::take(chk);
     let mut caches = Box::<slean_meta_arena::Caches>::default();
     chk.swap_caches(&mut caches);
@@ -6574,13 +6670,17 @@ fn in_realization<'c, T>(
             });
             let locals = slean_kernel_lean::nbe_bridge::swap_meta_locals(Vec::new());
             let kept = chk.ctx.imported.borrow_mut().realizations[local as usize].take();
-            let (mut prev, caches_kept) = kept.unzip();
-            let kept = continue_session(chk, &mut prev);
+            let (prev, caches_kept) = kept.unzip();
+            let prev = prev.map(|p| {
+                chk.ctx.tables().put(p.tables);
+                (p.kernel, p.at)
+            });
+            let kept = continue_session(chk, prev);
             take_kept_caches(chk, caches_kept.filter(|_| kept));
             let r = k(chk);
-            let mut own = GlueSession::take(chk);
+            let own = GlueSession::take(chk);
             let loaded = slean_kernel_lean::nbe_bridge::swap_meta_locals(locals);
-            own.locals.extend(loaded);
+            own.tables.session_locals.borrow_mut().extend(loaded);
             let kept = (own, keep_caches(chk));
             chk.ctx.imported.borrow_mut().realizations[local as usize] = Some(kept);
             $(chk.ctx.$field = $field;)*
@@ -6616,24 +6716,52 @@ fn in_realization<'c, T>(
     r
 }
 
-/// Continues the previous question's session on `chk` (`false`: none, not in this environment, or
-/// another command's, whose reads the current one's recording does not have: spec 031 FR88).
+/// The session that the question on `chk` goes on with, `last` or the one from the same side as its own environment
+/// (`Environment.setExporting`): what a module's constants show, their bodies and which are there, differs between
+/// the two, and an elaboration goes back and forth. Both are kept, the other's tables put aside.
+fn same_side(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    shared: &Shared,
+    last: Option<LeftSession>,
+) -> Option<LeftSession> {
+    let (kernel, at) = last?;
+    if at.is_exporting == chk.ctx.env.is_exporting() {
+        return Some((kernel, at));
+    }
+    let loaded = slean_kernel_lean::nbe_bridge::take_meta_locals();
+    shared.tables.session_locals.borrow_mut().extend(loaded);
+    let left = GlueSession {
+        kernel,
+        tables: shared.tables.take(),
+        at,
+    };
+    let other = shared.other_side.replace(Some(left))?;
+    shared.tables.put(other.tables);
+    Some((other.kernel, other.at))
+}
+
+/// Continues the previous question's session on `chk` (what its checker loaded; its tables are the
+/// thread's). `false`: none, from the environment's other side, or another command's, whose reads the current
+/// one's recording does not have (spec 031 FR88).
 fn continue_session(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    session: &mut Option<GlueSession>,
+    session: Option<LeftSession>,
 ) -> bool {
-    let Some(mut prev) = session.take() else {
-        slean_kernel_lean::nbe_bridge::take_meta_locals();
-        return false;
-    };
-    prev.locals
-        .extend(slean_kernel_lean::nbe_bridge::take_meta_locals());
-    if prev.reader != slean_record::reader() || matches!(prev.enter(&chk.ctx), Entered::Redeclared)
+    let loaded = slean_kernel_lean::nbe_bridge::take_meta_locals();
+    if let Some((kernel, at)) = session
+        && at.reader == slean_record::reader()
     {
-        return false;
+        chk.ctx.tables().session_locals.borrow_mut().extend(loaded);
+        chk.put_session(kernel);
+        let entered = enter_session(chk, &at);
+        chk.ctx.last_env = Some(at);
+        if !matches!(entered, Entered::OtherSide) {
+            return true;
+        }
     }
-    prev.put(chk);
-    true
+    chk.take_session();
+    chk.ctx.tables().take();
+    false
 }
 
 /// The question goes on in the environment `env`, which code of Lean's it called left: what that
@@ -6644,21 +6772,21 @@ fn enter_env(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     env: lean_types::lean::environment::LeanEnvironment,
 ) -> bool {
-    let mut session = GlueSession::take(chk);
-    session
-        .locals
-        .extend(slean_kernel_lean::nbe_bridge::take_meta_locals());
+    let at = session_env(&mut chk.ctx);
+    let loaded = slean_kernel_lean::nbe_bridge::take_meta_locals();
+    chk.ctx.tables().session_locals.borrow_mut().extend(loaded);
     chk.ctx.env = env;
-    let entered = session.enter(&chk.ctx);
-    if matches!(entered, Entered::Redeclared) {
-        session = GlueSession {
-            names: session.names,
-            name_ids: session.name_ids,
-            simp_trees: session.simp_trees,
-            ..GlueSession::take(chk)
-        };
+    let entered = enter_session(chk, &at);
+    if matches!(entered, Entered::OtherSide) {
+        chk.take_session();
+        let had = chk.ctx.tables().take();
+        chk.ctx.tables().put(SessionTables {
+            names: had.names,
+            name_ids: had.name_ids,
+            simp_trees: had.simp_trees,
+            ..Default::default()
+        });
     }
-    session.put(chk);
     let other = !matches!(entered, Entered::Same);
     if other {
         chk.clear_caches();
@@ -6697,8 +6825,8 @@ pub struct Persist {
     /// The arena's bytes after the last question ([`arena_left`]).
     bytes: usize,
     dec: Dec,
-    session: Option<GlueSession>,
-    imported: ImportedMemo,
+    session: Option<LeftSession>,
+    shared: Shared,
     /// Emptied cache sets ([`recycle_caches`]).
     spare: Vec<Box<slean_meta_arena::Caches>>,
     /// The last question's facts about closed terms ([`KeptCaches`]).
@@ -6707,7 +6835,7 @@ pub struct Persist {
     synth_memo: Option<synth_shadow::SynthMemo>,
     /// Overlay-local constants loaded into this `Persist`'s `arena` (`nbe_bridge::META_LOCALS`),
     /// swapped into the thread-local only while this `Persist` is active so nested overlays on
-    /// the same thread never cross-contaminate `GlueSession.locals` `NameId`s.
+    /// the same thread never cross-contaminate [`SessionTables::session_locals`]' `NameId`s.
     meta_locals: Vec<(NameId, Obj)>,
     /// Reusable `MCtx` buffer kept warm across questions so `start`/`leaving` avoid allocating
     /// and freeing 36 `Vec`/`FxHashMap` fields on every `isDefEq`/`whnf` call.
@@ -6740,12 +6868,7 @@ pub(super) fn guard_persist_locals(slot: &mut Vec<(NameId, Obj)>) -> PersistLoca
 /// an option. For the same command's only, when its reads are recorded: they were found by reading
 /// constants.
 struct KeptCaches {
-    /// Whose reads they were found with ([`slean_record::reader`]).
-    reader: u64,
-    base: Obj,
-    async_consts_map: Obj,
-    local_realization_ctx_map: Obj,
-    all_realizations: Obj,
+    at: std::rc::Rc<SessionEnv>,
     sets: Vec<(u32, Box<slean_meta_arena::Caches>)>,
 }
 
@@ -6823,7 +6946,7 @@ pub fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Box
                 bytes: 0,
                 dec: dec_seal::persist_new_dec(lctx.clone()),
                 session: None,
-                imported: ImportedMemo::default(),
+                shared: Shared::default(),
                 spare: Vec::new(),
                 kept: None,
                 synth_memo: None,
@@ -6869,9 +6992,13 @@ pub fn warm_persists() -> usize {
 
 /// One question on the checker, decoded and run natively.
 #[allow(clippy::too_many_arguments)]
-fn shadow_question(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    session: &mut Option<GlueSession>,
+fn shadow_question<'t>(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'t>>,
+    (shared, session, kept_caches): (
+        &'t Shared,
+        &mut Option<LeftSession>,
+        &mut Option<KeptCaches>,
+    ),
     class: Class,
     input: &Expr,
     want: Want<'_>,
@@ -6924,6 +7051,11 @@ fn shadow_question(
             promotion: Promotion::Answer(true, None),
         };
     }
+    // The previous question's session continues ([`continue_session`]), and its caches.
+    chk.ctx.tables = Some(&shared.tables);
+    let last = same_side(chk, shared, session.take());
+    chk.ctx.session_kept = continue_session(chk, last);
+    take_kept_caches(chk, kept_caches.take());
     let mvar_free_whnf = matches!(want, Want::NativeTerm(..))
         && chk.ctx.custom_can_unfold.is_none()
         && !chk.st.expr(id).has_mvar()
@@ -6948,10 +7080,6 @@ fn shadow_question(
     let (_, ids) = chk.ctx.take_mvar_decls(&mut chk.st);
     lap(4, &mut t);
     chk.ctx.dec.sync_fvar_decls_len();
-    // The previous question's session continues ([`continue_session`]).
-    if continue_session(chk, session) {
-        chk.ctx.session_kept = true;
-    }
     // The context's depths, and the number of its next metavariable (`?m.<i>` in a trace).
     let (depth, level_assign_depth, mvar_counter) = {
         use lean_types::lean::metavar_context::MetavarContextApi as _;

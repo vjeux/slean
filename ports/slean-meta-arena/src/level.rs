@@ -689,7 +689,7 @@ pub fn new_level_checker<'a>(
     Checker::with_ctx_on(
         st,
         env,
-        LevelOnlyCtx {
+        Box::new(LevelOnlyCtx {
             mctx: MCtx::default(),
             undeclared: Vec::new(),
             cfg: Config {
@@ -718,7 +718,7 @@ pub fn new_level_checker<'a>(
                 synth_pending_depth: 0,
                 max_synth_pending_depth: 2,
             },
-        },
+        }),
         seed,
     )
 }

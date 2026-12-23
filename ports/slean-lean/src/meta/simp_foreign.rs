@@ -352,7 +352,7 @@ fn take_env(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) 
     };
     if !env.as_obj().ptr_eq(chk.ctx.env.as_obj()) {
         let quiet = crate::env::environment::set_recording_deps(env.clone(), false);
-        chk.ctx.lookup.replace(quiet);
+        chk.ctx.lookup.replace(Some(quiet));
         let other = super::super::enter_env(chk, env.clone());
         if let Some(s) = chk.ctx.synth_seed.as_mut() {
             s.set_env(env, other);

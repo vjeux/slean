@@ -810,6 +810,40 @@ fn find_info(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<Cons
     find_found_rest(env, n, skip_realize).map(|f| f.constant_info())
 }
 
+/// Whether `env` holds the constant `n` as the object `c`, as far as that can be told at once. A task
+/// may have yet to add it: a theorem on a thread of its own, or what its proof declares. [`find`]
+/// waits for that, and where the answer only decides what is kept, that would hold up the caller until
+/// the proof is done. Here it counts as not there. The read isn't recorded: the caller's records of `c` are.
+pub fn holds_now(env: &LeanEnvironment, n: &Name, c: &Obj) -> bool {
+    use lean_types::lean::environment::AsyncConstApi as _;
+    if let Some(found) = map1_find_memo(env, n) {
+        return found.as_obj().ptr_eq(c);
+    }
+    let same = |a: &AsyncConst| {
+        let info = a.const_info().const_info_unrecorded();
+        info.try_get().is_some_and(|i| i.as_obj().ptr_eq(c))
+    };
+    if let Some(same) = env_async_find_read(env, n, same) {
+        return same;
+    }
+    // [`async_consts_find_rec`]
+    let mut nested: Option<AsyncConsts> = None;
+    while let Some(a) = async_consts_find_prefix(nested.as_ref().unwrap_or(async_consts(env)), n) {
+        if a.const_info().name() == n {
+            return same(&a);
+        }
+        if crate::data::data::name_trie::user_names_eq(a.const_info().name(), n) {
+            break;
+        }
+        match a.aconsts_impl().try_get() {
+            Some(consts) => nested = Some(async_consts_of_dynamic(consts)),
+            None => return false,
+        }
+    }
+    let map2 = base_get(env).constants_unrecorded().local();
+    map2.find(n).is_some_and(|i| i.as_obj().ptr_eq(c))
+}
+
 /// `Environment.findAsync? env n skipRealize`: a read of a local constant. Its signature and its
 /// whole `ConstantInfo` are one `Task.get` away (`toConstantVal`, `toConstantInfo`: whnf's
 /// `getUnfoldableConst?` unfolds a definition that way), so it records what callers can read
