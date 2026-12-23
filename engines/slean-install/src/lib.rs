@@ -364,14 +364,19 @@ pub fn install(opts: &Install) -> Result<Installed, String> {
 
 /// spec 035 FR8, spec 017 FR52 (DEC-9's decision 2): the installed toolchain's Lean core pack made
 /// raw where it is (`slean_pack::install::raw_path`), unless `--no-fill` leaves that to its first
-/// `lean`; whether there was a compact core to unpack.
+/// `lean`; whether a compact core was unpacked. One that another release's slean made (spec 017 FR73) is
+/// left to its first `lean` too.
 fn unpack_core(opts: &Install, dir: &Path) -> Result<bool, String> {
-    let core = dir.join("lib/lean").join(slean_pack::install::CORE);
-    if !opts.fill || !slean_pack::install::is_compact_file(&core).unwrap_or(false) {
+    use slean_pack::{compact, install, raw};
+    let core = dir.join("lib/lean").join(install::CORE);
+    if !opts.fill || !install::is_compact_file(&core).unwrap_or(false) {
         return Ok(false);
     }
-    slean_pack::install::raw_path(&core).map_err(|e| e.to_string())?;
-    Ok(true)
+    match install::raw_path(&core) {
+        Ok(_) => Ok(true),
+        Err(install::Error::Compact(_, compact::Error::Pack(raw::Error::Made))) => Ok(false),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 #[cfg(test)]
@@ -479,7 +484,7 @@ mod tests {
 
     /// spec 035 FR8, FR19, spec 017 FR52: a release whose Lean core is a compact pack is installed
     /// with the pack raw, byte for byte the pack it encodes, once; with `--no-fill` it is left
-    /// compact, for its first `lean` to unpack.
+    /// compact, for its first `lean` to unpack, and so is one that another release's slean made.
     #[test]
     fn the_bootstrapper_unpacks_a_compact_core() {
         use slean_pack::format::{Profile, Ref, value_kind};
@@ -501,23 +506,30 @@ mod tests {
         let raw = slean_pack::write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0;
         let pack = slean_pack::raw::Pack::open(std::sync::Arc::new(raw.clone())).unwrap();
         let compact = slean_pack::compact::encode(&pack, 3).unwrap();
+        let mut of_another = compact.clone();
+        of_another[slean_pack::format::MADE_AT] ^= 1;
         let core = format!("lib/lean/{}", slean_pack::install::CORE);
         let tag = "v4.36.0-slean.9.9.8";
-        for fill in [true, false] {
-            let d = scratch(if fill { "core" } else { "core-no-fill" });
+        for (name, compact, fill) in [
+            ("core", &compact, true),
+            ("core-no-fill", &compact, false),
+            ("core-of-another", &of_another, true),
+        ] {
+            let ours = compact != &of_another;
+            let d = scratch(name);
             let opts = Install {
                 repo: REPO.into(),
                 tag: tag.into(),
-                base_url: Some(release_with(&d, tag, false, &[(&core, &compact)])),
+                base_url: Some(release_with(&d, tag, false, &[(&core, compact)])),
                 elan_home: d.join("elan"),
                 curl: "curl".into(),
                 force: false,
                 fill,
             };
             let done = install(&opts).unwrap();
-            assert_eq!(done.core_unpacked, fill);
+            assert_eq!(done.core_unpacked, fill && ours);
             let installed = std::fs::read(done.dir.join(&core)).unwrap();
-            assert_eq!(&installed, if fill { &raw } else { &compact });
+            assert_eq!(&installed, if fill && ours { &raw } else { compact });
             assert!(
                 !install(&opts).unwrap().core_unpacked,
                 "nothing left to unpack"
