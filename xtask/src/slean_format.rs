@@ -436,6 +436,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     a_module_is_its_own_file_s(lean, dir)?;
     a_pack_of_two_modules_is_none_s_own(lean, dir)?;
     a_file_that_says_two_things_is_refused(lean, dir)?;
+    constants_the_kernel_did_not_make_are_refused(lean, dir)?;
     Ok(())
 }
 
@@ -586,6 +587,118 @@ fn a_pack_of_two_modules_is_none_s_own(lean: &Path, dir: &Path) -> Result<(), St
     }
     println!(
         "ok: a package's pack is no module's own, and a module's own holds one, its parts in order"
+    );
+    Ok(())
+}
+
+/// spec 014 FR92: `leanchecker` refuses a module holding a constant the kernel did not make
+/// as the module states it. The test writes each module itself, by changing one constant of a
+/// module slean compiled or adding one to it; the unchanged module passes both ways.
+fn constants_the_kernel_did_not_make_are_refused(lean: &Path, dir: &Path) -> Result<(), String> {
+    let own = dir.join("not-as-made");
+    let _ = std::fs::remove_dir_all(&own);
+    std::fs::create_dir_all(&own).map_err(|e| e.to_string())?;
+    std::fs::write(
+        own.join("G.lean"),
+        "mutual\n\
+         inductive PA : Type\n  | mk : PA\n\
+         inductive PB : Bool → Type\n  | mk : (b : Bool) → (h : b = false) → PB true\n\
+         end\n\
+         inductive Z : Prop\n\
+         def d : Nat := 0\n",
+    )
+    .map_err(|e| e.to_string())?;
+    compile(lean, &own, "G", "G.olean", true)?;
+    std::fs::write(
+        own.join("Make.lean"),
+        r##"import Lean
+open Lean
+
+def nat : Expr := mkConst ``Nat
+
+def changed (d : ModuleData) (n : Name) (f : ConstantInfo → ConstantInfo) : ModuleData :=
+  { d with constants := d.constants.map fun c => if c.name == n then f c else c }
+
+def added (d : ModuleData) (c : ConstantInfo) : ModuleData :=
+  { d with constNames := d.constNames.push c.name, constants := d.constants.push c }
+
+def mapInductive (f : InductiveVal → InductiveVal) : ConstantInfo → ConstantInfo
+  | .inductInfo v => .inductInfo (f v)
+  | c => c
+
+def extraInductive (names : List Name) (ty : Expr := nat) : ConstantInfo :=
+  .inductInfo { name := `bad, levelParams := [], type := ty, numParams := 0, numIndices := 0, all := names, ctors := [], numNested := 0, isRec := false, isUnsafe := false, isReflexive := false }
+
+def extraCtor (ty : Expr) (unsafeFlag : Bool := false) : ConstantInfo :=
+  .ctorInfo { name := `bad, levelParams := [], type := ty, induct := `Z, cidx := 0, numParams := 0, numFields := 0, isUnsafe := unsafeFlag }
+
+def main : IO Unit := do
+  let (d, _) ← readModuleData "G.olean"
+  let save (dir : String) (d : ModuleData) : IO Unit := do
+    IO.FS.createDirAll dir
+    saveModuleData (dir ++ "/G.olean") `G d
+  save "good" d
+  save "stray-inductive" (added d (extraInductive [`Z]))
+  save "empty-inductive" (added d (extraInductive []))
+  save "definition-in-all" (added d (extraInductive [`bad, `d] (mkSort 1)))
+  save "counts" (changed d `PB (mapInductive fun v =>
+    { v with numParams := 1, numIndices := 0 }))
+  save "extra-constructor" (added d (extraCtor nat))
+  save "unsafe-constructor" (added
+    (changed d `Z (mapInductive fun v => { v with ctors := [`bad] }))
+    (extraCtor (mkConst `Z) true))
+  save "definition-as-constructor"
+    (changed d `Z (mapInductive fun v => { v with ctors := [`d] }))
+  save "quotient" (added d (.quotInfo
+    { name := `bad, levelParams := [], type := nat, kind := .type }))
+  save "altered-quotient" (added d (.quotInfo
+    { name := ``Quot, levelParams := [], type := nat, kind := .type }))
+"##,
+    )
+    .map_err(|e| e.to_string())?;
+    let o = Command::new(lean)
+        .args(["--run", "Make.lean"])
+        .current_dir(&own)
+        .env("LEAN_PATH", &own)
+        .env("XDG_CACHE_HOME", own.join("cache-home"))
+        .env_remove("SLEAN_PACK")
+        .env_remove("SLEAN_TUNE")
+        .output()
+        .map_err(|e| format!("{}: {e}", lean.display()))?;
+    if !o.status.success() {
+        return Err(format!(
+            "lean --run Make.lean: {}\n{}{}",
+            o.status,
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        ));
+    }
+    for args in [&["G"][..], &["--fresh", "G"]] {
+        let (code, out) = ran(lean, &own, &own.join("good"), "leanchecker", args)?;
+        if code != 0 {
+            return Err(format!("unchanged: leanchecker {args:?}: {code}\n{out}"));
+        }
+    }
+    for (case, names) in [
+        ("stray-inductive", "bad"),
+        ("empty-inductive", "bad"),
+        ("definition-in-all", "d"),
+        ("counts", "PB"),
+        ("extra-constructor", "bad"),
+        ("unsafe-constructor", "bad"),
+        ("definition-as-constructor", "d"),
+        ("quotient", "bad"),
+        ("altered-quotient", "Quot"),
+    ] {
+        for args in [&["G"][..], &["--fresh", "G"]] {
+            let (code, out) = ran(lean, &own, &own.join(case), "leanchecker", args)?;
+            if code == 0 || !out.contains(names) || out.contains("PANIC") {
+                return Err(format!("{case}: leanchecker {args:?}: {code}\n{out}"));
+            }
+        }
+    }
+    println!(
+        "ok: leanchecker refuses constants the kernel did not make as stated, and accepts the module unchanged"
     );
     Ok(())
 }

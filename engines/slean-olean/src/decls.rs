@@ -491,6 +491,16 @@ pub fn order_decls(
                     decl::ConstantInfo::Rec(v) => v.all.first().copied(),
                     _ => None,
                 };
+                let of_a_block = matches!(
+                    k,
+                    decl::ConstantInfo::Induct(_)
+                        | decl::ConstantInfo::Ctor(_)
+                        | decl::ConstantInfo::Rec(_)
+                );
+                if of_a_block && block_key.is_none() {
+                    let name = store.name_to_string(k.name());
+                    return Err(corrupt(format!("{name} is of no inductive block")));
+                }
                 match block_key {
                     Some(key) => {
                         let u = *blocks.entry(key).or_insert_with(|| {
@@ -588,6 +598,18 @@ pub fn order_decls(
                 };
                 rs.sort_by_key(|r| rec_rank(r));
                 recs.extend(rs.into_iter().cloned());
+                // (no member of the block is left out of its record: what the block's lists don't
+                // name, nobody would check)
+                let mut held: FxHashSet<NameId> = FxHashSet::default();
+                held.extend(types.iter().map(|t| t.cval.name));
+                held.extend(ctors.iter().map(|c| c.cval.name));
+                held.extend(recs.iter().map(|r| r.cval.name));
+                if let Some(m) = members.iter().find(|m| !held.contains(&m.name())) {
+                    let of =
+                        "is not among the types and constructors that its inductive block names";
+                    let name = store.name_to_string(m.name());
+                    return Err(corrupt(format!("{name} {of}")));
+                }
             }
             // Same-module references of each unit.
             let mut visited = FxHashSet::default();

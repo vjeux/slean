@@ -444,7 +444,7 @@ pub fn check(
             };
             // (`Replay` passes over what is unsafe or partial)
             let refused = |e: &&slean_kernel::CheckError| {
-                e.error.failure == slean_kernel::Failure::Reject
+                e.error.failure != slean_kernel::Failure::Decline
                     && decls.get(e.decl).is_some_and(replayed)
             };
             match (errors.iter().find(refused), errors.first()) {
@@ -803,14 +803,18 @@ fn record_name(store: &Frozen, d: &ExportDecl) -> String {
     }
 }
 
-/// Whether `Replay` checks what `d` declares: nothing that is unsafe or partial.
+/// Whether `Replay` checks what `d` declares, or a part of it: nothing that is unsafe or partial.
 fn replayed(d: &ExportDecl) -> bool {
     match d {
         ExportDecl::Constant(ConstantInfo::Defn(d)) => {
             d.safety == slean_term::decl::DefinitionSafety::Safe
         }
         ExportDecl::Constant(c) => !c.is_unsafe(),
-        ExportDecl::Inductive { types, .. } => types.iter().all(|t| !t.is_unsafe),
+        ExportDecl::Inductive { types, ctors, recs } => {
+            types.iter().any(|t| !t.is_unsafe)
+                || ctors.iter().any(|c| !c.is_unsafe)
+                || recs.iter().any(|r| !r.is_unsafe)
+        }
     }
 }
 
