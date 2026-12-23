@@ -1315,7 +1315,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 } else if f == f0 {
                     if !self.ctx.iota() {
                         Ok((e, false))
-                    } else if let Some(r) = C::reduce_app(self, e)? {
+                    } else if let Some(r) = C::reduce_app(self, e, true)? {
                         Ok((self.whnf_core(r)?, false))
                     } else {
                         Ok((e, false))

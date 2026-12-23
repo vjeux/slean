@@ -326,9 +326,14 @@ pub trait ReduceCtx: Sized {
 
     /// A reduction of the application `e`, whose head `whnf_core` left unchanged and is no
     /// `fun`: a recursor's or a quotient's rule, a matcher, an auxiliary definition, a delayed
-    /// assignment. `None`: no such reduction.
+    /// assignment. `None`: no such reduction. `in_whnf_core` is whether `whnfCore` asks, which counts an axiom at the
+    /// head under `diagnostics` (`recordUnfoldAxiom`), or `reduceRecMatcher?`, which doesn't.
     #[inline(always)]
-    fn reduce_app(_chk: &mut Checker<'_, Self>, _e: ExprId) -> R<Option<ExprId>> {
+    fn reduce_app(
+        _chk: &mut Checker<'_, Self>,
+        _e: ExprId,
+        _in_whnf_core: bool,
+    ) -> R<Option<ExprId>> {
         Ok(None)
     }
 

@@ -3097,7 +3097,7 @@ pub fn reduce_rec_matcher<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R
     if !matches!(chk.st.expr_view(e), ExprView::App(..)) {
         return Ok(None);
     }
-    C::reduce_app(chk, e)
+    C::reduce_app(chk, e, false)
 }
 
 /// `expandLet e vs zetaHave` (Lean/Meta/WHNF.lean): the `let`s (and `have`s under `zetaHave`) at

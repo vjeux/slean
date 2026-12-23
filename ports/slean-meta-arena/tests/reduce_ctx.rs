@@ -124,7 +124,11 @@ impl ReduceCtx for Meta {
         self.iota
     }
 
-    fn reduce_app(chk: &mut Checker<'_, Self>, e: ExprId) -> slean_kernel::R<Option<ExprId>> {
+    fn reduce_app(
+        chk: &mut Checker<'_, Self>,
+        e: ExprId,
+        _: bool,
+    ) -> slean_kernel::R<Option<ExprId>> {
         if let Some(&(target, own)) = chk.ctx.reduce_by_whnf.get(&e) {
             chk.ctx.beats.set(chk.ctx.beats.get() + own);
             return chk.whnf(target).map(Some);

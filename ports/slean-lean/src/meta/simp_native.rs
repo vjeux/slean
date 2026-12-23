@@ -1519,6 +1519,8 @@ struct Diag {
     instances: Vec<Name>,
     /// The `recordSynthPendingFailure`s of their `synthPending`s (spec 023 FR105).
     synth_pending_failures: Vec<(Expr, synth_shadow::EngineTerm)>,
+    /// The axioms, and definitions that aren't exposed, that `Meta` tried to unfold (`recordUnfoldAxiom`).
+    unfold_axioms: Vec<Name>,
     /// The theorems the index would not have found (`index := false`).
     bad_keys: Vec<SimpTheorem>,
 }
@@ -1795,6 +1797,9 @@ fn apply_records(
             shown.within(m, |m, shown| {
                 crate::meta::basic_state::record_synth_pending_failure(m, ty, &shown)
             })?;
+        }
+        for n in d.unfold_axioms {
+            crate::meta::basic_state::record_unfold_axiom(m, n);
         }
     }
     for o in used {
@@ -2471,6 +2476,10 @@ fn records(
                 synth_pending_failures: std::mem::take(
                     &mut *chk.ctx.diag_synth_pending.borrow_mut(),
                 ),
+                unfold_axioms: std::mem::take(&mut *chk.ctx.unfold_axioms.borrow_mut())
+                    .into_iter()
+                    .map(|n| chk.ctx.name_obj(&chk.st, n))
+                    .collect(),
             }))
         }
     };

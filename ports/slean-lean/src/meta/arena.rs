@@ -2962,6 +2962,7 @@ impl ReduceCtx for MetaCtx<'_> {
     fn reduce_app(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
+        in_whnf_core: bool,
     ) -> slean_kernel::R<Option<ExprId>> {
         let f = chk.st.app_head(e);
         let TExprView::Const(c, _) = chk.st.expr_view(f) else {
@@ -2985,9 +2986,11 @@ impl ReduceCtx for MetaCtx<'_> {
             }
             return Ok(r);
         }
-        // `| .axiomInfo val => recordUnfoldAxiom val.name; return e`
+        // `whnfCore`: `| .axiomInfo val => recordUnfoldAxiom val.name; return e`
         if facts.vis(&chk.ctx.env) == ConstVis::Axiom {
-            record_unfold_axiom(chk, c);
+            if in_whnf_core {
+                record_unfold_axiom(chk, c);
+            }
             return Ok(None);
         }
         let Some(info) = chk.find_or_load_const(c) else {
@@ -3808,9 +3811,10 @@ fn const_facts(
     f
 }
 
-/// `recordUnfoldAxiom c`, kept for the question's end when diagnostics are on.
+/// `recordUnfoldAxiom c`, kept for the question's end when diagnostics are on; not for work that Lean's run doesn't do
+/// ([`slean_meta_arena::MCtx::is_silent`]).
 fn record_unfold_axiom(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, c: NameId) {
-    if chk.ctx.diag_on {
+    if chk.ctx.diag_on && !chk.ctx.arena.is_silent() {
         chk.ctx.unfold_axioms.borrow_mut().push(c);
     }
 }

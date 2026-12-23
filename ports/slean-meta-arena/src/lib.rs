@@ -1631,6 +1631,11 @@ impl MCtx {
         self.delayed.values()
     }
 
+    /// Whether the engine works for an answer that Lean has in its caches, or for one of its own ([`silently`]).
+    pub fn is_silent(&self) -> bool {
+        self.silent > 0
+    }
+
     /// Whether `m` has a delayed assignment (`MVarId.isDelayedAssigned`).
     pub fn is_delayed_assigned(&self, m: ExprId) -> bool {
         self.delayed.contains_key(&m)
