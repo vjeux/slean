@@ -278,6 +278,10 @@ pub const NO_FIX: &str = "none";
 /// The trailer that marks a soundness fix inapplicable to a version branch, with why.
 pub const INAPPLICABLE: &str = "Soundness-Fix-Inapplicable:";
 
+/// The trailer that says of a soundness fix of main that this release goes without it: its id, and what the release's
+/// notes tell the users about it, word for word.
+pub const LATER: &str = "Soundness-Fix-Later:";
+
 /// The words of a release-notes line about an issue the release does not fix (spec 035 FR36).
 pub const NOT_FIXED: &str = "not fixed in this release";
 
@@ -434,11 +438,11 @@ pub fn soundness_fixes(main: &[Commit]) -> BTreeSet<String> {
 }
 
 /// spec 035 FR35: whether `history` (a release commit and its ancestors) holds the soundness fix
-/// `id`: a commit with its trailer, a commit marking it inapplicable, or for a seeded fix every
-/// commit making it.
+/// `id`: a commit with its trailer, a commit marking it inapplicable or saying that it comes later
+/// ([`untold`]), or for a seeded fix every commit making it.
 pub fn holds_fix(history: &[Commit], id: &str) -> bool {
     let trailer = |key| history.iter().any(|c| trailer_ids(c, key).any(|i| i == id));
-    if trailer(TRAILER) || trailer(INAPPLICABLE) {
+    if trailer(TRAILER) || trailer(INAPPLICABLE) || trailer(LATER) {
         return true;
     }
     let subjects: Vec<&str> = SEEDED
@@ -513,6 +517,26 @@ pub fn unbacked_issues(notes: &str, main: &[Commit], history: &[Commit]) -> Vec<
     out.into_iter().collect()
 }
 
+/// spec 035 FR35: the soundness fixes that a commit of `history` puts off ([`LATER`]) and that `notes` don't tell the users
+/// about in that commit's words, each with these. One that `history` holds after all needs none.
+pub fn untold(notes: &str, history: &[Commit]) -> Vec<String> {
+    let words = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
+    let notes = words(notes);
+    let later = history.iter().flat_map(|c| c.body.lines());
+    let later = later.filter_map(|l| l.trim().strip_prefix(LATER));
+    let mut out = Vec::new();
+    for line in later.map(words) {
+        let (id, told) = line.split_once(' ').unwrap_or((&line, ""));
+        let held = history
+            .iter()
+            .any(|c| trailer_ids(c, TRAILER).any(|i| i == id));
+        if !held && (told.is_empty() || !notes.contains(told)) {
+            out.push(format!("{id}: \"{told}\""));
+        }
+    }
+    out
+}
+
 /// The commits of `rev` and its ancestors in the checkout at `root`.
 pub fn log(root: &Path, rev: &str) -> Result<Vec<Commit>, String> {
     Ok(parse_log(&git(root, &["log", LOG_FORMAT, rev])?))
@@ -533,13 +557,14 @@ pub fn soundness_covered(
     Err(format!(
         "{tag} at {commit} lacks main's soundness fix(es) {} (spec 035 FR35): cherry-pick them \
          onto its branch, or mark one inapplicable there with a commit whose message has \
-         `{INAPPLICABLE} <id> <why>`",
+         `{INAPPLICABLE} <id> <why>`, or, if the release is to go without it, with `{LATER} <id> <what \
+         the release's notes say of it>`",
         missing.join(", ")
     ))
 }
 
-/// spec 035 FR36: refuses release notes `notes` of `tag` at `commit` that name an issue the
-/// commit does not fix.
+/// spec 035 FR35, FR36: refuses release notes `notes` of `tag` at `commit` that name an issue the
+/// commit does not fix, or say nothing of a soundness fix that it puts off.
 pub fn notes_backed(
     root: &Path,
     main_ref: &str,
@@ -547,7 +572,16 @@ pub fn notes_backed(
     commit: &str,
     notes: &str,
 ) -> Result<(), String> {
-    let unbacked = unbacked_issues(notes, &log(root, main_ref)?, &log(root, commit)?);
+    let history = log(root, commit)?;
+    let untold = untold(notes, &history);
+    if !untold.is_empty() {
+        return Err(format!(
+            "{tag}'s release notes say nothing of a soundness fix that {commit} puts off (spec 035 FR35); they're to \
+             have its commit's words: {}",
+            untold.join("; ")
+        ));
+    }
+    let unbacked = unbacked_issues(notes, &log(root, main_ref)?, &history);
     if unbacked.is_empty() {
         return Ok(());
     }
@@ -1131,6 +1165,28 @@ mod tests {
         // A trailer naming another issue, or a mention in the subject, is not a fix.
         let near = vec![commit("mention #30 in passing", "Soundness-Fix: #300\n")];
         assert!(!holds_fix(&near, "#30"));
+    }
+
+    /// spec 035 FR35: a release goes without one of main's soundness fixes only when a commit of its says so, and its notes
+    /// have that commit's words.
+    #[test]
+    fn a_soundness_fix_that_is_put_off_is_in_the_notes() {
+        let main = [commit("slean-lean: fix", "Soundness-Fix: a-key\n")];
+        let words = "A file with its old time can be taken for the one it was. Restart the editor.";
+        let later = |said: &str| commit("say it", &format!("Why.\n\n{LATER} a-key {said}\n"));
+        let branch = [later(words)];
+        assert!(!missing_fixes(&main, &branch).contains(&"a-key".to_string()));
+        let notes = format!(
+            "### Known problems\n- {}\n",
+            words.replace(" the ", "\n  the ")
+        );
+        assert!(untold(&notes, &branch).is_empty());
+        for silent in ["", "### Known problems\n- a-key\n"] {
+            assert_eq!(untold(silent, &branch), [format!("a-key: \"{words}\"")]);
+        }
+        // Without words there's nothing that the notes could have; with the fix itself there's nothing to say.
+        assert_eq!(untold(&notes, &[later("")]), ["a-key: \"\""]);
+        assert!(untold("", &[later(words), main[0].clone()]).is_empty());
     }
 
     /// spec 035 FR36: release notes may name an issue only when the release's commit fixes it:
