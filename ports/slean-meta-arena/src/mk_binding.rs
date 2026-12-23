@@ -80,6 +80,22 @@ pub fn mk_lambda_fvars<C: ArenaCtx>(
     mk_declared(chk, xs, e, how)
 }
 
+/// `LocalContext.mkLambda xs e`, the `xs` variables without a value: their types as they stand, where
+/// [`mk_lambda_fvars`] beta-reduces the head of each.
+pub(crate) fn lctx_mk_lambda<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    xs: &[ExprId],
+    e: ExprId,
+) -> R<ExprId> {
+    let mut r = chk.abstract_fvars(e, xs);
+    for (i, &x) in xs.iter().enumerate().rev() {
+        let x = Var::of(chk, x)?;
+        let ty = chk.abstract_fvars(x.ty, &xs[..i]);
+        r = chk.st.mk_lam(x.name, ty, r, x.bi);
+    }
+    Ok(r)
+}
+
 /// [`mk_binding`] of `xs` as the local context declares them.
 fn mk_declared<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,

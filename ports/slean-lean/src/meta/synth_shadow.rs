@@ -559,10 +559,31 @@ impl SynthHost for MetaCtx<'_> {
         insts
     }
 
-    fn mvar_user_name(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> NameId {
+    fn mvar_to_abstract(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        m: ExprId,
+    ) -> Option<(ExprId, NameId)> {
         chk.ctx.decode_mvar_self(&mut chk.st, m);
-        let d = chk.ctx.arena.decl(m);
-        d.map_or(NameId::ANONYMOUS, |d| d.user_name)
+        let depth = chk.ctx.arena.depth;
+        if let Some(d) = chk.ctx.arena.decl(m) {
+            return (d.depth == depth).then_some((d.ty, d.user_name));
+        }
+        let TExprView::MVar(n) = chk.st.expr_view(m) else {
+            return None;
+        };
+        // `MetavarContext.getDecl`, with its panic.
+        let id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
+        let mctx = chk.ctx.dec.mctx.clone()?;
+        let d = crate::data::vocab::metavar_context::mctx_get_decl(&mctx, id);
+        chk.ctx.undeclared_met += 1;
+        (d.depth().to_u64() == Some(depth.into())).then(|| {
+            let ty = chk.ctx.dec.expr(&mut chk.st, d.r#type().as_obj());
+            (ty, chk.ctx.dec.name(&mut chk.st, d.user_name().as_obj()))
+        })
+    }
+
+    fn undeclared_met(chk: &slean_meta_arena::Checker<'_, Self>) -> u32 {
+        chk.ctx.undeclared_met
     }
 
     fn mvar_at_depth(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> bool {
@@ -618,7 +639,20 @@ impl SynthHost for MetaCtx<'_> {
     }
 
     fn level_mvar_at_depth(chk: &mut slean_meta_arena::Checker<'_, Self>, l: LevelId) -> bool {
-        chk.ctx.decode_level_mvar_self(&mut chk.st, l);
+        use lean_types::lean::metavar_context::MetavarContextApi as _;
+        use slean_rt::containers::PersistentHashMapExt as _;
+        if !chk.ctx.arena.made_level(l) {
+            chk.ctx.decode_level_mvar_self(&mut chk.st, l);
+            let dec = &*chk.ctx.dec;
+            if let TLevelView::MVar(n) = chk.st.level_view(l)
+                && let (Some(mctx), Some(id)) = (&dec.mctx, dec.lmvar_ids.get(&n))
+                && mctx.l_decls().find(id).is_none()
+            {
+                // `MetavarContext.getLevelDepth`, with its panic: the depth is 0.
+                crate::data::vocab::metavar_context::get_level_depth(mctx, id.clone());
+                chk.ctx.undeclared_met += 1;
+            }
+        }
         chk.ctx.arena.level_depth(l) == chk.ctx.arena.depth
     }
 

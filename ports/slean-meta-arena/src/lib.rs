@@ -2426,6 +2426,12 @@ impl MCtx {
         self.by_level.contains_key(&l)
     }
 
+    /// Whether the engine made the universe metavariable `l`, and nothing took it back.
+    pub fn made_level(&self, l: LevelId) -> bool {
+        let at = self.by_level.get(&l);
+        at.is_some_and(|&i| self.created_levels.binary_search(&(i as u32)).is_ok())
+    }
+
     /// The depth of universe metavariable `l` (0 when unknown).
     pub fn level_depth(&self, l: LevelId) -> u32 {
         self.by_level.get(&l).map_or(0, |&i| self.lmvars[i].depth)

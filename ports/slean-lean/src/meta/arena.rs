@@ -18,6 +18,7 @@ use lean_obj::{Obj, Value};
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::local_context::LocalDeclView;
+use lean_types::lean::meta::basic::AbstractMVarsResult;
 use slean_kernel::error::LocalDecl;
 use slean_leanobj::fx::{FxHashMap, FxHashSet};
 use slean_meta_arena::ctx::{FOREIGN_FVAR, ReduceCtx};
@@ -71,6 +72,7 @@ enum Class {
     UnfoldProjInst = 14,
     CheckedAssign = 15,
     FunInfo = 16,
+    AbstractMVars = 17,
 }
 
 impl Class {
@@ -119,6 +121,9 @@ enum Want<'a> {
     KAbstract(&'a Expr, &'a slean_meta_arena::rewrite::Occs),
     /// The native engine works out `getFunInfoAux input n` for Meta ([`fun_info`]); `other` is `input`.
     FunInfo(&'a Expr, usize),
+    /// The native engine runs `abstractMVars input levels` for Meta ([`abstract_mvars`]); `other` is
+    /// `input`.
+    AbstractMVars(&'a Expr, bool),
 }
 
 /// Whether promoted questions are counted and reported (`SLEAN_DEBUG=defeq-native-stats`).
@@ -145,6 +150,8 @@ enum Promotion {
     Abstracted(Box<(WriteBack, Expr)>),
     /// What Meta keeps of a function's arguments ([`Want::FunInfo`]).
     FunInfo(Box<(Option<WriteBack>, lean_types::lean::meta::basic::FunInfo)>),
+    /// A term without its metavariables ([`Want::AbstractMVars`]).
+    AbstractedMVars(Box<(Option<WriteBack>, AbstractMVarsResult)>),
     /// An inference that failed where Meta's `inferType` throws.
     InferFailed(Box<InferFailed>),
     /// A native predicate's answer (`false`, `true`, or `LBool.undef` as 2) and what it writes
@@ -671,7 +678,7 @@ thread_local! {
 }
 
 /// The counts of every thread, reported every 10 seconds and when the process exits.
-static STATS: crate::sync::Mutex<[Stats; 17]> = crate::sync::Mutex::new([
+static STATS: crate::sync::Mutex<[Stats; 18]> = crate::sync::Mutex::new([
     Stats::new("whnf"),
     Stats::new("whnfCore"),
     Stats::new("isDefEq"),
@@ -689,9 +696,10 @@ static STATS: crate::sync::Mutex<[Stats; 17]> = crate::sync::Mutex::new([
     Stats::new("unfoldProjInst?"),
     Stats::new("checkedAssign"),
     Stats::new("getFunInfo"),
+    Stats::new("abstractMVars"),
 ]);
 
-fn with_stats<T>(f: impl FnOnce(&mut [Stats; 17]) -> T) -> T {
+fn with_stats<T>(f: impl FnOnce(&mut [Stats; 18]) -> T) -> T {
     static HOOKED: crate::sync::Once = crate::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::io::at_exit(|| {
@@ -974,6 +982,8 @@ struct MetaCtx<'a> {
     pub(crate) defeq_tracing: bool,
     /// Whether the question records the `synthInstance` and `synthPending` events.
     pub(crate) synth_tracing: bool,
+    /// How often the question panicked at a metavariable that nobody declared.
+    pub(crate) undeclared_met: u32,
     /// Whether `diagnostics` is enabled for this question.
     pub(crate) diag_on: bool,
     /// Instances a type class search tried when `diag_on` is true (`recordInstance`).
@@ -4931,6 +4941,7 @@ fn declined<T>(m: &mut MetaM<'_>, class: Class, why: &str) -> crate::meta::impor
         Class::UnfoldProjInst => "unfoldProjInst?",
         Class::CheckedAssign => "checkedAssign",
         Class::FunInfo => "getFunInfo",
+        Class::AbstractMVars => "abstractMVars",
     };
     let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(&format!(
         "internal error: the native `{what}` declined: {why} (spec 027 FR20)"
@@ -5251,6 +5262,43 @@ pub fn fun_info(
         Some(Promotion::InferFailed(t)) => infer_failed(m, left, *t),
         out => unanswered(m, Class::FunInfo, left, out),
     }
+}
+
+/// `abstractMVars e levels` (Lean/Meta/AbstractMVars.lean).
+pub fn abstract_mvars(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    levels: bool,
+) -> crate::meta::imports::MetaResult<AbstractMVarsResult> {
+    let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
+    let want = Want::AbstractMVars(e, levels);
+    let (out, left) = asking(|| shadow_at(m, Class::AbstractMVars, e, want, mctx, ngen));
+    match out {
+        Some(Promotion::AbstractedMVars(r)) => {
+            let (wb, r) = *r;
+            settle_answer(m, left, None, wb)?;
+            Ok(r)
+        }
+        Some(Promotion::InferFailed(t)) => infer_failed(m, left, *t),
+        out => unanswered(m, Class::AbstractMVars, left, out),
+    }
+}
+
+/// An abstracted term as Meta's `AbstractMVarsResult`.
+fn encode_abstracted(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    r: &slean_meta_arena::synth::AbstractResult,
+) -> Option<AbstractMVarsResult> {
+    let mut memo = FxHashMap::default();
+    let names = r.param_names.iter().map(|&n| chk.ctx.name_obj(&chk.st, n));
+    let mvars = r.mvars.iter().map(|&m| encode(chk, m, &mut memo));
+    let mvars = lean_obj::LArray::from_vec(mvars.collect::<Option<_>>()?);
+    let expr = encode(chk, r.expr, &mut memo)?;
+    Some(AbstractMVarsResult::mk(
+        lean_obj::LArray::from_vec(names.collect()),
+        mvars,
+        expr,
+    ))
 }
 
 /// spec 027 FR21: a native `kabstract` or rewrite whose `isDefEq` met Meta's `isDefEqStuck`
@@ -7038,6 +7086,7 @@ fn new_meta_ctx<'a>(
         defeq_trace: None,
         defeq_tracing: false,
         synth_tracing: false,
+        undeclared_met: 0,
         diag_on: m.inner().is_diagnostics_enabled(),
         diag_instances: RefCell::new(Vec::new()),
         diag_synth_pending: RefCell::new(Vec::new()),
@@ -7258,6 +7307,7 @@ fn shadow_at(
                 | Promotion::Term(_)
                 | Promotion::Abstracted(_)
                 | Promotion::FunInfo(_)
+                | Promotion::AbstractedMVars(_)
                 | Promotion::InferFailed(_)
                 | Promotion::Truth(..) => 0,
                 Promotion::Stuck => 1,
@@ -7922,7 +7972,8 @@ fn shadow_question(
         | Want::Check(out)
         | Want::NativeTerm(out, _)
         | Want::KAbstract(out, _)
-        | Want::FunInfo(out, _) => out,
+        | Want::FunInfo(out, _)
+        | Want::AbstractMVars(out, _) => out,
     };
     let input = input.as_obj();
     let Some(id) = chk.ctx.dec.expr_within(&mut chk.st, input, max) else {
@@ -7955,6 +8006,7 @@ fn shadow_question(
             | Want::Rewrite(..)
             | Want::KAbstract(..)
             | Want::FunInfo(..)
+            | Want::AbstractMVars(..)
     );
     let mvar_free_whnf = matches!(want, Want::NativeTerm(..))
         && chk.ctx.custom_can_unfold.is_none()
@@ -8166,6 +8218,22 @@ fn shadow_question(
                 Err(why) => Promotion::Fallback(why.to_string()),
             },
             Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
+            // not a Lean exception: the native engine's.
+            Err(e) => engine_error(chk, &e),
+        });
+    }
+    if let Want::AbstractMVars(_, levels) = want {
+        let prev = begin_native(chk);
+        let res = slean_meta_arena::synth::abstract_mvars(chk, id, levels);
+        finish_native(chk, &res, prev);
+        return done(match res {
+            Ok((r, _)) => match written(chk, &[r.expr]) {
+                Ok(wb) => match encode_abstracted(chk, &r) {
+                    Some(r) => Promotion::AbstractedMVars(Box::new((wb, r))),
+                    None => Promotion::Fallback("a term the encoding cannot express".into()),
+                },
+                Err(why) => Promotion::Fallback(why.to_string()),
+            },
             // not a Lean exception: the native engine's.
             Err(e) => engine_error(chk, &e),
         });

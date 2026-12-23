@@ -310,8 +310,13 @@ pub trait SynthHost: ArenaCtx {
         home: crate::Home,
     ) -> std::rc::Rc<[(NameId, ExprId)]>;
 
-    /// The user-facing name of metavariable `m` (`MetavarDecl.userName`), anonymous when unknown.
-    fn mvar_user_name(chk: &mut Checker<'_, Self>, m: ExprId) -> NameId;
+    /// What `abstractMVars` reads of the metavariable `m`: its type and user name, `None` when it isn't
+    /// of the context's depth. Lean panics at one that nobody declared, and goes on with the default
+    /// declaration.
+    fn mvar_to_abstract(chk: &mut Checker<'_, Self>, m: ExprId) -> Option<(ExprId, NameId)>;
+
+    /// How often the question panicked at a metavariable that nobody declared.
+    fn undeclared_met(chk: &Checker<'_, Self>) -> u32;
 
     /// Whether the metavariable's depth is the context's (`MetavarDecl.depth == mctx.depth`):
     /// `mkTableKey` and `abstractMVars` turn only those into variables.
@@ -657,14 +662,19 @@ pub(crate) fn with_local_decl<C: ArenaCtx, T>(
     })
 }
 
-/// `abstractMVars e (levels := true)`: the metavariables at the context's depth abstracted, each
-/// expression one a fresh free variable (its name taken from the generator) bound by a leading
-/// `fun`, each universe one a parameter `_abstMVar.<i>`.
-pub fn abstract_mvars<C: SynthHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<AbstractResult> {
+/// `abstractMVars e levels`: the metavariables at the context's depth abstracted, each expression
+/// one a fresh free variable (its name taken from the generator) bound by a leading `fun`, with
+/// `levels` each universe one a parameter `_abstMVar.<i>`. And the heartbeats Lean's pays.
+pub fn abstract_mvars<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    levels: bool,
+) -> R<(AbstractResult, u64)> {
     let e = inst(chk, e);
     let abst = chk.st.mk_name_str(NameId::ANONYMOUS, "_abstMVar");
     let x = chk.st.mk_name_str(NameId::ANONYMOUS, "x");
     let mut s = Abst {
+        levels,
         abst,
         x,
         param_names: Vec::new(),
@@ -676,15 +686,14 @@ pub fn abstract_mvars<C: SynthHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Ab
         heartbeats: 0,
     };
     let (e, heartbeats) = s.expr(chk, e)?;
-    let expr = mk_lambda_fvars(chk, &s.fvars, e, false)?;
-    chk.ctx
-        .charge_heartbeats(heartbeats.saturating_add(s.heartbeats).min(1 << 40));
-    Ok(AbstractResult {
+    let expr = crate::mk_binding::lctx_mk_lambda(chk, &s.fvars, e)?;
+    let r = AbstractResult {
         param_names: s.param_names,
         num_mvars: s.fvars.len(),
         mvars: s.mvars,
         expr,
-    })
+    };
+    Ok((r, heartbeats.saturating_add(s.heartbeats)))
 }
 
 /// spec 001 FR5: the heartbeats Lean's `abstractMVars` pays for a node with metavariables, measured on
@@ -903,6 +912,8 @@ fn charge_tree<C: ArenaCtx>(chk: &Checker<'_, C>, n: u64) {
 }
 
 struct Abst {
+    /// Whether universe metavariables are abstracted too.
+    levels: bool,
     abst: NameId,
     x: NameId,
     param_names: Vec<NameId>,
@@ -912,7 +923,7 @@ struct Abst {
     lmap: FxHashMap<LevelId, LevelId>,
     emap: FxHashMap<ExprId, ExprId>,
     /// Each term abstracted, and the heartbeats of its nodes with metavariables ([`abstract_heartbeats`]),
-    /// a shared one's each time it occurs: Lean walks it each time.
+    /// a shared one's each time it occurs: Lean walks it each time, and so does this one where Lean panics.
     terms: FxHashMap<ExprId, (ExprId, u64)>,
     /// The heartbeats of the abstracted metavariables' types.
     heartbeats: u64,
@@ -920,7 +931,7 @@ struct Abst {
 
 impl Abst {
     fn level<C: SynthHost>(&mut self, chk: &mut Checker<'_, C>, u: LevelId) -> LevelId {
-        if !chk.st.level(u).has_mvar() {
+        if !self.levels || !chk.st.level(u).has_mvar() {
             return u;
         }
         match chk.st.level_view(u) {
@@ -966,6 +977,7 @@ impl Abst {
         if let Some(&r) = self.terms.get(&e) {
             return Ok(r);
         }
+        let undeclared = C::undeclared_met(chk);
         let mut heartbeats = abstract_heartbeats(chk, e);
         let mut part = |s: &mut Self, chk: &mut Checker<'_, C>, x: ExprId| -> R<ExprId> {
             let (x, n) = s.expr(chk, x)?;
@@ -1010,26 +1022,23 @@ impl Abst {
             }
             _ => e,
         };
-        self.terms.insert(e, (r, heartbeats));
+        if C::undeclared_met(chk) == undeclared {
+            self.terms.insert(e, (r, heartbeats));
+        }
         Ok((r, heartbeats))
     }
 
     /// The metavariable `e` abstracted: a free variable for each.
     fn mvar<C: SynthHost>(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
-        if !C::mvar_at_depth(chk, e) {
+        let Some((ty, user)) = C::mvar_to_abstract(chk, e) else {
             return Ok(e);
-        }
+        };
         if let Some(&x) = self.emap.get(&e) {
             return Ok(x);
         }
-        crate::ensure_mvar(chk, e);
-        let Some(ty) = chk.ctx.mctx().decl(e).map(|d| d.ty) else {
-            return decline("abstractMVars: a metavariable without a declaration");
-        };
         let ty = inst(chk, ty);
         let (ty, heartbeats) = self.expr(chk, ty)?;
         self.heartbeats = self.heartbeats.saturating_add(heartbeats);
-        let user = C::mvar_user_name(chk, e);
         let name = if user == NameId::ANONYMOUS {
             // `(`x).appendIndexAfter fvars.size`
             let i = self.fvars.len() as u32;
@@ -1692,7 +1701,8 @@ impl Synth {
         if C::tracing(chk) {
             C::trace_push(chk, SynthTraceEvent::NewAnswer { size: c.size, val });
         }
-        let result = abstract_mvars(chk, val)?;
+        let (result, heartbeats) = abstract_mvars(chk, val, true)?;
+        charge_tree(chk, heartbeats);
         // Inferring the answer's type opens its telescope ([`answer_nodes`]).
         charge_tree(chk, telescope_nodes(chk, result.expr, result.num_mvars));
         let result_type = crate::infer::infer_type(chk, result.expr)?;
