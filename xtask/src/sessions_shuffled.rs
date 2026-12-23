@@ -397,26 +397,7 @@ fn fresh_run(a: &Args, lean: &str, cs: &[Compile], out: &Path) -> Result<Vec<Out
                     let Some(c) = cs.get(i) else {
                         return;
                     };
-                    let args = redirect(&c.args, &a.project, out);
-                    make_parents(&args);
-                    let o = Command::new(lean)
-                        .args(&args)
-                        .envs(run_env(c, &cache))
-                        .current_dir(&a.project)
-                        .stdin(Stdio::null())
-                        .output();
-                    let outcome = match o {
-                        Ok(o) => Outcome {
-                            exit: o.status.code().map_or(-1, i64::from),
-                            stdout: normalized(&o.stdout, out),
-                            stderr: normalized(&o.stderr, out),
-                        },
-                        Err(e) => Outcome {
-                            exit: -1,
-                            stdout: Vec::new(),
-                            stderr: e.to_string().into_bytes(),
-                        },
-                    };
+                    let outcome = run_alone(a, lean, c, out, &cache);
                     results.lock().unwrap_or_else(|e| e.into_inner())[i] = Some(outcome);
                 }
             });
@@ -430,9 +411,37 @@ fn fresh_run(a: &Args, lean: &str, cs: &[Compile], out: &Path) -> Result<Vec<Out
         .collect())
 }
 
+/// The compile `c` in a `lean` of its own, what it writes under `out`.
+fn run_alone(a: &Args, lean: &str, c: &Compile, out: &Path, cache: &Path) -> Outcome {
+    let args = redirect(&c.args, &a.project, out);
+    make_parents(&args);
+    let o = Command::new(lean)
+        .args(&args)
+        .envs(run_env(c, cache))
+        .current_dir(&a.project)
+        .stdin(Stdio::null())
+        .output();
+    match o {
+        Ok(o) => Outcome {
+            exit: o.status.code().map_or(-1, i64::from),
+            stdout: normalized(&o.stdout, out),
+            stderr: normalized(&o.stderr, out),
+        },
+        Err(e) => Outcome {
+            exit: -1,
+            stdout: Vec::new(),
+            stderr: e.to_string().into_bytes(),
+        },
+    }
+}
+
+/// What a worker says of a module that leaves its process, having changed nothing (spec 044 FR48).
+const LEAVES: &str = "it needs a process of its own";
+
 /// Each compile as a session of `lean --lake-worker` processes running `at_once` at a time, in
 /// the order `order` gives; a request a worker declines (it retires past its budget) goes to the
-/// next worker. Errors name the compiles no worker ran.
+/// next worker. One that leaves ([`LEAVES`]) starts over in a process of its own, as in a `lake build`; they are to
+/// be few. Errors name the compiles no worker ran.
 fn sessions_run(
     a: &Args,
     lean: &str,
@@ -446,6 +455,7 @@ fn sessions_run(
     let mut results: Vec<Option<Outcome>> = vec![None; cs.len()];
     let mut pending: VecDeque<usize> = order.iter().copied().collect();
     let mut declined_why = HashMap::new();
+    let mut alone: Vec<usize> = Vec::new();
     for _worker in 0..64 {
         if pending.is_empty() {
             break;
@@ -515,6 +525,7 @@ fn sessions_run(
                         stderr: normalized(se, out),
                     })
                 }
+                Some(Err(why)) if why == LEAVES => alone.push(i),
                 Some(Err(why)) => {
                     declined_why.insert(i, why.clone());
                     pending.push_back(i);
@@ -544,6 +555,24 @@ fn sessions_run(
             pending.len(),
             names.join(", ")
         ));
+    }
+    if alone.len() * 100 > cs.len() {
+        return Err(format!(
+            "{} of {} modules left for a process of their own: the sessions ran too few",
+            alone.len(),
+            cs.len()
+        ));
+    }
+    for &i in &alone {
+        results[i] = Some(run_alone(a, lean, &cs[i], out, &cache));
+    }
+    if !alone.is_empty() {
+        let mut names: Vec<&str> = alone.iter().map(|&i| cs[i].source.as_str()).collect();
+        names.sort_unstable();
+        println!(
+            "  in a process of their own (spec 044 FR48): {}",
+            names.join(", ")
+        );
     }
     Ok(results
         .into_iter()
