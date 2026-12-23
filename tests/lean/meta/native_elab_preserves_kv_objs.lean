@@ -1,8 +1,8 @@
 import Lean
 
 /-!
-spec 027 FR20: `run_arena_term` MUST return `chk.ctx.kv_objs` to `dec` via `give_back_fvars` even
-when `chk.ctx.fvar_objs` is empty (closed term elaboration). Dropping `kv_objs` left `dec.kv_slots`
+spec 027 FR20: a question gives the metadata objects it decoded (`kv_objs`) back to `dec`, even
+when it has no free variables (a closed term). Dropping `kv_objs` left `dec.kv_slots`
 pointing to out-of-bounds `_sleanKV` slots for subsequent `isDefEq` calls on the same thread,
 causing `encode_mdata` to fail with `"a type/value the encoding cannot express"` and return `false`.
 -/

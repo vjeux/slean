@@ -1,5 +1,5 @@
 /-!
-spec 027 FR28: `.id` (`resolveDottedIdentFn`). It is looked up in the namespace of the expected type's
+spec 023 FR114: `.id` (`resolveDottedIdentFn`). It is looked up in the namespace of the expected type's
 head, where it may be a local recursive call or several declarations, and in that of the head's
 unfolding only when it is not there.
 -/

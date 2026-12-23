@@ -1,8 +1,8 @@
--- spec 027 FR28: Lean runs `universeConstraintsCheckpoint` (`processPostponed`) at the end of each
+-- spec 023 FR114: Lean runs `universeConstraintsCheckpoint` (`processPostponed`) at the end of each
 -- application (`elabApp`), `|>.` (`elabPipeProj`), `∀` and dependent arrow (`elabBinders`), and
 -- before a `let`'s body (`elabBindersEx`): `?u + 1 =?= imax (?a + 1) ?b` postponed in the middle
 -- `apply` is solved there once `?b := v + 1`, while `?a` waits for `s`: `max v ?a`, so
--- `Stream'.apply.{max v u, …}`. The native elaborator solved it after `s` assigned `?a := u`:
+-- `Stream'.apply.{max v u, …}`. Solved only after `s` assigned `?a := u`:
 -- `max u v` (Mathlib's `Stream'.composition`, found by the tactics track).
 universe u v w
 def Stream' (α : Type u) := Nat → α

@@ -1,4 +1,4 @@
--- spec 027 FR35: native dotted identifier notation `.ctor` / `.ctor args` / `@.ctor` / `.ctor.{u}`.
+-- spec 023 FR114: dotted identifier notation `.ctor` / `.ctor args` / `@.ctor` / `.ctor.{u}`.
 
 def dotOptSome (n : Nat) : Option Nat := .some (n + 1)
 def dotOptNone : Option Nat := .none

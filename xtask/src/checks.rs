@@ -171,10 +171,6 @@ pub(crate) const TABLE: Table = &[
         No("it needs packages of each Lean version: olean/db runs it before a release"),
     ),
     (
-        "elab-shadow",
-        No("it needs a build of its own: elaborator-core runs it before it lands"),
-    ),
-    (
         "oracle grh",
         No("its project comes from GitHub, and Mathlib covers it"),
     ),

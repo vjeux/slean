@@ -1,5 +1,5 @@
 /-!
-spec 027 FR28: an operator tree's info. `Op.toTree` keeps with each leaf the info trees recorded
+spec 023 FR114: an operator tree's info. `Op.toTree` keeps with each leaf the info trees recorded
 since the leaf before it, the `CompletionInfo.id` of each operator resolved on the way (`resolveId?`)
 among them: they come right before the next leaf's node, inside the innermost operator around it. A
 head identifier's own node has `Syntax.identComponents`' identifier (no macro scopes: `Prod`), its

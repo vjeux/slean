@@ -26,11 +26,6 @@ pub mod ctor;
 pub mod ctx;
 pub mod defeq;
 pub mod discr;
-pub mod elab;
-mod elab_app;
-pub mod elab_binders;
-pub mod elab_lval;
-mod elab_op;
 pub mod error;
 pub mod form;
 pub mod funinfo;
@@ -45,6 +40,8 @@ pub mod simp;
 pub mod simp_arith;
 pub mod synth;
 mod terms;
+#[cfg(test)]
+pub(crate) mod test_ctx;
 pub mod trace;
 
 pub use checker::{CRef, Caches, Checker, CheckerSeed, Counted, Counts, Session};
@@ -65,36 +62,6 @@ pub enum Priority {
 
 /// `eval_prio default`.
 pub const DEFAULT_PRIORITY: Priority = Priority::Word(1000);
-
-/// What `synthesizeInstMVarCore`'s `trySynthInstance` (Lean/Elab/Term/TermElabM.lean) answers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum InstSynth {
-    /// `.some`: the instance.
-    Found(ExprId),
-    /// `.undef`: the search is stuck on metavariables, tried again later.
-    Stuck,
-    /// `.none`: no instance, Lean's `failed to synthesize` error.
-    Failed,
-}
-
-/// [`ArenaCtx::synth_inst_value`]'s default: the search through a fresh metavariable of `m`'s type
-/// ([`ArenaCtx::synth_inst_mvar`]), one more than Lean's `mvarCounter` counts; it cannot tell a
-/// stuck search from a failed one: either is [`InstSynth::Failed`].
-pub fn default_synth_inst_value<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R<InstSynth> {
-    let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
-        return Ok(InstSynth::Failed);
-    };
-    let ty = inst(chk, d.ty);
-    let probe =
-        chk.ctx
-            .mctx_mut()
-            .mk_fresh_expr_mvar_in(&mut chk.st, ty, MVarKind::Synthetic, d.lctx, 0);
-    Ok(if C::synth_inst_mvar(chk, probe)? {
-        InstSynth::Found(inst(chk, probe))
-    } else {
-        InstSynth::Failed
-    })
-}
 
 /// Meta's `TransparencyMode`, in its order (`TransparencyMode.lt`: `none < reducible < instances
 /// < implicit < default < all`).
@@ -2498,16 +2465,6 @@ pub trait ArenaCtx: ReduceCtx {
     /// Keeps [`ArenaCtx::nat_heads`] for the questions after this one.
     fn set_nat_heads(_chk: &mut Checker<'_, Self>, _heads: NatHeads) {}
 
-    /// Direct constructor and field names (in constructor parameter order) for a flat,
-    /// non-inherited structure with a non-private constructor (`ElabTerm::StructInst`). Returns
-    /// `None` if `struct_name` is not such a structure so the elaborator declines cleanly.
-    fn struct_direct_fields(
-        _chk: &mut Checker<'_, Self>,
-        _struct_name: NameId,
-    ) -> Option<(NameId, Vec<NameId>)> {
-        None
-    }
-
     /// spec 001 FR5: charges `n` heartbeats for a walk Lean runs over a set or map of the nodes it
     /// visits, allocating per node, which the engine's walk does not allocate for.
     fn charge_heartbeats(&self, n: u64);
@@ -2561,27 +2518,6 @@ pub trait ArenaCtx: ReduceCtx {
         chk.st.mk_name_lit(name)
     }
 
-    /// Well-known elaborator names (`Nat`, `OfNat.ofNat`, `autoParam`, `a._@._internal._hyg.0`,
-    /// ...): the host may cache this struct once per overlay so `elab_term` interns zero names.
-    fn elab_names(chk: &mut Checker<'_, Self>) -> crate::elab::ElabNames {
-        crate::elab::ElabNames::intern(&mut chk.st)
-    }
-
-    /// Whether Lean has metavariables pending (`pendingMVars`) that the term being elaborated did
-    /// not leave: `synthesizeSyntheticMVars` tries those too.
-    fn other_pending_mvars(&self) -> bool {
-        false
-    }
-
-    /// `getDefaultInstances class`: the names of the default instances (`@[default_instance]`) of
-    /// `class`.
-    fn default_instances(_chk: &mut Checker<'_, Self>, _class: NameId) -> Vec<NameId>
-    where
-        Self: Sized,
-    {
-        Vec::new()
-    }
-
     /// `checkExponent n (warning := warn)`: whether `n` is within `exponentiation.threshold`; the host
     /// records the option's read as Meta does, and logs Lean's warning for one past it.
     fn check_exponent(_chk: &mut Checker<'_, Self>, n: &Natural, _warn: bool) -> bool {
@@ -2623,13 +2559,6 @@ pub trait ArenaCtx: ReduceCtx {
     /// keeps the default, which is it.
     fn synth_inst_mvar(chk: &mut Checker<'_, Self>, m: ExprId) -> R<bool> {
         Self::synth_pending(chk, m)
-    }
-
-    /// The instance `synthesizeInstMVarCore` synthesizes for the type of the instance metavariable
-    /// `m` (its caller unifies the two), without assigning `m`. The default searches through a fresh
-    /// metavariable of that type ([`default_synth_inst_value`]).
-    fn synth_inst_value(chk: &mut Checker<'_, Self>, m: ExprId) -> R<InstSynth> {
-        default_synth_inst_value(chk, m)
     }
 
     /// `annotation?`'s test of the metadata `m`: `kind := true` and nothing else. A context that
@@ -2693,32 +2622,6 @@ pub trait ArenaCtx: ReduceCtx {
     /// `getAuxParentProjectionInfo? c`: the child structure's number of parameters, and whether
     /// it is a class.
     fn aux_parent_projection_info(chk: &mut Checker<'_, Self>, c: NameId) -> Option<(u32, bool)>;
-
-    /// `resolveDottedIdentFn`'s lookup of `.field` against an expected type headed by `type_name`:
-    /// the constant `type_name ++ field` resolves to, `None` when there is none (the type is
-    /// unfolded then). Several candidates, a local recursive call, and what a private name needs
-    /// are declined.
-    fn resolve_dot_ident(
-        _chk: &mut Checker<'_, Self>,
-        _type_name: NameId,
-        _field: NameId,
-    ) -> R<Option<NameId>>
-    where
-        Self: Sized,
-    {
-        Ok(None)
-    }
-
-    /// Dot notation's environment lookups (`resolveLValAux`, Lean.Elab.App): what `key` names
-    /// on a value whose type is headed by the constant `s` (`None`: a function type). Hosts
-    /// without an environment decline.
-    fn lval_target(
-        _chk: &mut Checker<'_, Self>,
-        _s: Option<NameId>,
-        _key: crate::elab_lval::LValKey,
-    ) -> crate::elab_lval::LValLookup {
-        crate::elab_lval::LValLookup::Decline
-    }
 
     /// `f` at default transparency (`checkTypesAndAssign` compares types there).
     fn at_default<T>(

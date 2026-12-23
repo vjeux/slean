@@ -1,9 +1,9 @@
--- spec 027 FR28: a numeral's instance left pending under a `fun` (its type still unknown there:
+-- spec 023 FR114: a numeral's instance left pending under a `fun` (its type still unknown there:
 -- `pure 0`, `pure : (a : α) → StatePreserving (Verity.pure a)`) is abstracted over the binder when
 -- the `fun` closes (`elimMVarDeps`: `?inst := ?n x`), and `synthesizeInstMVarCore` assigns the
--- abstraction through its registered instance once `α` is known (`isDefEq (?n x) inst`). The native
--- elaborator dropped the registration, so `?n` stayed in the proof: "(kernel) declaration has
--- metavariables" (lfglabs-dev/verity's Verity/Specs/StatePreserving.lean, reduced).
+-- abstraction through its registered instance once `α` is known (`isDefEq (?n x) inst`). With the
+-- registration dropped, `?n` stayed in the proof: "(kernel) declaration has metavariables"
+-- (lfglabs-dev/verity's Verity/Specs/StatePreserving.lean, reduced).
 namespace Verity
 structure ContractState where x : Nat
 inductive ContractResult (α : Type) where

@@ -8,7 +8,6 @@
 //! the start.
 
 use crate::R;
-use crate::elab::{ElabErrInfo, ElabInfoRecord, ElabState, ElabTerm};
 use crate::synth::SynthHost;
 use crate::terms::{app_args, is_app_of, mk_const};
 use crate::{ArenaCtx, Checker, MVarKind, Transparency, decline};
@@ -494,61 +493,5 @@ pub fn rewrite<C: SynthHost>(
             eq_proof,
             binder_name_hint,
         },
-    })
-}
-
-/// What [`rewrite_rule`] answers: the rule elaborated (`heq`, instantiated), the instance
-/// arguments its elaboration left pending (stuck searches, in the order they were made), its
-/// `TermInfo` records and its metavariables' error contexts, and the rewrite.
-pub struct RuleRewrite {
-    /// The rule's proof.
-    pub heq: ExprId,
-    /// The instance metavariables still pending.
-    pub pending: Vec<ExprId>,
-    /// The elaboration's `TermInfo` records.
-    pub infos: Vec<ElabInfoRecord>,
-    /// The metavariables' error contexts ([`ElabState::take_errs`]).
-    pub errs: Vec<ElabErrInfo>,
-    /// The `_` holes taken as instance arguments ([`ElabState::skipped_hole_scopes`]).
-    pub skipped_hole_scopes: u32,
-    /// The rewrite.
-    pub rewritten: Rewritten,
-}
-
-/// `elabRewrite mvarId e stx symm config` (`Lean/Elab/Tactic/Rewrite.lean`) with the rule `stx`
-/// lowered for the native elaborator (`rule`): `elabTerm stx none (mayPostpone := true)` — the
-/// elaboration (an application's `synthesizeAppInstMVars`, each instance argument tried once,
-/// `synthesizeInstMVarCore`, and its `universeConstraintsCheckpoint`: the native elaborator's),
-/// `Tactic.elabTerm`'s `synthesizeSyntheticMVars (postpone := .yes)` (the pending ones tried again
-/// while one gets assigned) — then the goal's occurs check and
-/// [`rewrite`]. A search that fails, and anything outside the elaborator's subset, declines.
-#[allow(clippy::too_many_arguments)]
-pub fn rewrite_rule<C: SynthHost>(
-    chk: &mut Checker<'_, C>,
-    rule: &ElabTerm,
-    record_info: bool,
-    goal: ExprId,
-    e: ExprId,
-    symm: bool,
-    cfg: &RewriteConfig,
-) -> R<RuleRewrite> {
-    let mut es = ElabState::for_checker(chk, record_info);
-    let heq = crate::elab::elab_term_with_state(chk, &mut es, rule, None)?;
-    crate::elab::synthesize_pending_insts(chk, &mut es, 0, false)?;
-    let pending = es.pending_insts();
-    let heq = crate::inst(chk, heq);
-    if !crate::assign::occurs_check(chk, goal, heq) {
-        return decline("elabRewrite: the goal occurs in the rule");
-    }
-    let rewritten = rewrite(chk, heq, e, symm, cfg)?;
-    let infos = es.take_infos(chk);
-    let errs = es.take_errs();
-    Ok(RuleRewrite {
-        heq,
-        pending,
-        infos,
-        errs,
-        skipped_hole_scopes: es.skipped_hole_scopes(),
-        rewritten,
     })
 }
