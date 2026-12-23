@@ -909,7 +909,13 @@ pub fn gate(args: &Args) -> Result<(), String> {
                     };
                     timed(&name, || {
                         let mut cmd = Command::new(&xtask);
-                        cmd.args(["oracle", "lean-tests", "--landing-gate", "--full-corpus"])
+                        cmd.args([
+                            "oracle",
+                            "lean-tests",
+                            "--landing-gate",
+                            "--full-corpus",
+                            "--corpus-only",
+                        ])
                             .arg("--slean")
                             .arg(&lean)
                             .current_dir(&root);

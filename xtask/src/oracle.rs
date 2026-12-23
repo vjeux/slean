@@ -77,6 +77,11 @@ struct OracleArgs {
     /// regression must not hide the tests' verdict).
     #[arg(long)]
     startup_report_only: bool,
+    /// With --landing-gate: the corpus alone, without the startup instruction count or the
+    /// snapshot check the landing gate adds (spec 035 FR34: the release gate checks a shipped
+    /// archive on a runner whose kernel refuses `perf`, and its verdict is about Lean's tests).
+    #[arg(long)]
+    corpus_only: bool,
     /// The slean binary to check (default: build `slean` in release mode and use it).
     #[arg(long)]
     slean: Option<PathBuf>,
@@ -764,7 +769,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // (perf/startup-gate.txt), failing over +5% (Dec 10: a tenfold startup regression passed every
         // gate, which checks pass/fail only). About a second; first, so it fails fast.
         let mut startup_failure: Option<String> = None;
-        if let Some(b) = bin.as_ref().filter(|_| core) {
+        if let Some(b) = bin.as_ref().filter(|_| core && !a.corpus_only) {
             let t = std::time::Instant::now();
             match crate::startup::check(b, &crate::util::repo_root()) {
                 Ok(s) => println!("{s}"),
