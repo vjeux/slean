@@ -6293,18 +6293,7 @@ fn apply_write_back(m: &mut MetaM<'_>, def_eq_pair: Option<(&Expr, &Expr)>, wb: 
         m.modify_mctx(|mctx| crate::meta::imports::metavar_context_assign(mctx, id, v));
     }
     for (id, fvars, pending) in wb.delayed_assigns {
-        m.modify_mctx(|mctx| {
-            use lean_types::lean::metavar_context::{
-                DelayedMetavarAssignment, DelayedMetavarAssignmentApi as _, MetavarContextApi as _,
-            };
-            use slean_rt::containers::PersistentHashMapExt as _;
-            mctx.update_d_assignment(|d| {
-                d.insert(
-                    id,
-                    DelayedMetavarAssignment::mk(lean_obj::LArray::from_vec(fvars), pending),
-                )
-            })
-        });
+        m.modify_mctx(|mctx| assign_delayed(mctx, id, fvars, pending));
     }
     for (id, v) in wb.lassigned {
         crate::meta::imports::assign_level_mvar(m, id, v);
@@ -6432,18 +6421,8 @@ fn write_back(
         };
         let new_id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
         if let Some(da) = a.delayed(d.term) {
-            let mut dfvars = Vec::with_capacity(da.fvars.len());
-            for &fv in &da.fvars {
-                dfvars.push(
-                    encode(chk, fv, &mut memo)
-                        .ok_or("a delayed assignment fvar the encoding cannot express")?,
-                );
-            }
-            let TExprView::MVar(pn) = chk.st.expr_view(da.pending) else {
-                return Err("a delayed assignment pending metavariable that is not one");
-            };
-            let pending_id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, pn));
-            delayed_assigns.push((new_id.clone(), dfvars, pending_id));
+            let (fvars, pending) = encode_delayed(chk, da, &mut memo)?;
+            delayed_assigns.push((new_id.clone(), fvars, pending));
         }
         mvars.push((new_id, ty, kind, d.num_scope_args, lctx, insts));
     }
@@ -6552,6 +6531,38 @@ pub(super) fn encode_mdata(
         entries.push(lean_types::Prod::new(chk.ctx.name_obj(&chk.st, n), ldv));
     }
     Some(LKV::mk(lean_types::List::from_vec(entries)))
+}
+
+/// The delayed assignment `da` as Lean's: the variables it abstracts, and the metavariable it waits for.
+fn encode_delayed(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    da: &slean_meta_arena::DelayedAssign,
+    memo: &mut FxHashMap<ExprId, Expr>,
+) -> Result<(Vec<Expr>, lean_types::lean::expr::MVarId), &'static str> {
+    let fvars = da.fvars.iter().map(|&x| encode(chk, x, memo));
+    let fvars = fvars
+        .collect::<Option<Vec<_>>>()
+        .ok_or("a delayed assignment fvar the encoding cannot express")?;
+    let TExprView::MVar(n) = chk.st.expr_view(da.pending) else {
+        return Err("a delayed assignment pending metavariable that is not one");
+    };
+    let pending = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
+    Ok((fvars, pending))
+}
+
+/// `assignDelayedMVar id fvars pending` in `mctx`.
+fn assign_delayed(
+    mctx: lean_types::lean::metavar_context::MetavarContext,
+    id: lean_types::lean::expr::MVarId,
+    fvars: Vec<Expr>,
+    pending: lean_types::lean::expr::MVarId,
+) -> lean_types::lean::metavar_context::MetavarContext {
+    use lean_types::lean::metavar_context::{
+        DelayedMetavarAssignment, DelayedMetavarAssignmentApi as _, MetavarContextApi as _,
+    };
+    use slean_rt::containers::PersistentHashMapExt as _;
+    let da = DelayedMetavarAssignment::mk(lean_obj::LArray::from_vec(fvars), pending);
+    mctx.update_d_assignment(|d| d.insert(id, da))
 }
 
 /// Whether `e` has one of the metavariables `ms`.
