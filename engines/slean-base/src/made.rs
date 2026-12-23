@@ -114,6 +114,14 @@ pub fn numbered(text: &str) -> By {
     }
 }
 
+/// What follows the number in the file that begins with `head`, if slean's Lake wrote it ([`signed`]), whichever slean that
+/// was. None of one of stock Lake's.
+pub fn after_the_number(head: &[u8]) -> Option<&[u8]> {
+    let number = head.strip_prefix(ANY_START.as_bytes())?;
+    let end = number.iter().position(|b| *b == b'\n')?;
+    number.get(end + 2..)
+}
+
 /// The string that the property `name` of the JSON object `text` is, if it is one.
 fn property<'a>(text: &'a str, name: &str) -> Option<std::borrow::Cow<'a, str>> {
     let mut p = crate::json::P::of_text(text, 0);
@@ -164,6 +172,13 @@ mod tests {
         let ours = signed(stock);
         assert!(ours.starts_with(trace_start()) && ours.ends_with("3143573bcda4e95d\"}"));
         assert_eq!(signed(&ours), ours);
+        let rest = after_the_number(ours.as_bytes()).unwrap();
+        assert_eq!([b"{", rest].concat(), stock.as_bytes());
+        let another = ours.replace(&hex(), "0");
+        assert_eq!(after_the_number(another.as_bytes()), Some(rest));
+        for no in ["", "{", stock, &ours[..ours.find('\n').unwrap()]] {
+            assert_eq!(after_the_number(no.as_bytes()), None, "{no}");
+        }
         // As `leantar` writes the trace of an archive; and what only looks like it.
         let last = format!(
             "{{\"log\":[{{\"message\":\"a \\\\\\\"{{\"}}],\"slean\":\"{}\"}}",

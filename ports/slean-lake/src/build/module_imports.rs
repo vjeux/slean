@@ -2514,13 +2514,9 @@ fn compute_artifacts_in(
     is_module: bool,
     skip_ir: bool,
 ) -> Result<Obj, crate::util::elog::Failed> {
-    use crate::config::module as md;
     if let Some((held, name)) = crate::build::native_slean::held(m) {
-        // spec 017 DEC-12: up to date in its pack, whatever build of stock Lake's failed on it since.
-        let olean = md::olean_file(m.clone());
-        let olean = olean.to_string();
-        slean_pack::held::settle(std::path::Path::new(olean.as_str()), held.path())
-            .map_err(|e| jm.log.error(&format!("{}: {e}", olean.as_str())))?;
+        crate::build::native_slean::say_where_the_setup_is(m)
+            .map_err(|e| jm.log.error(&format!("{}: {e}", held.path().display())))?;
         return native_artifacts_in(jm, m, is_module, skip_ir, &held, &name);
     }
     let olean = compute_part_in(jm, m, Part::Olean)?;
@@ -3071,7 +3067,8 @@ fn restore_native_in(
         jm.log
             .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
     }
-    for f in crate::build::native_slean::olean_files(&olean) {
+    let setup = md::setup_file(m.clone());
+    for f in crate::build::native_slean::left_of_before(&olean, &setup) {
         // spec 031 FR117: a part's hash its module's pack holds (spec 017 FR60) is cleared there.
         if slean_pack::lake_traces::clear(&f) {
             continue;
@@ -3109,16 +3106,16 @@ fn restore_native_in(
             let _ = std::fs::remove_file(dst);
         }
     }
-    // spec 031 FR117: write the fetch trace after restoring the `.slean` so it lands inside
-    // the restored pack's `LakeTraces` slot (overwriting the saving checkout's trace and leaving no
-    // loose `.trace` file on disk).
-    if need_fetch_trace {
-        jm.log.io(crate::build::common::write_fetch_trace(
-            md::trace_file(m.clone()),
-            input_hash,
-            out,
-        ))?;
-    }
+    // spec 031 FR117: the module's trace after its `.slean`, so that it lands inside the restored
+    // pack's `LakeTraces` slot, over that of the build that saved the pack (of other inputs, it may
+    // be). One that says already that the module is up to date stays as it was, log and all.
+    let trace_file = md::trace_file(m.clone());
+    let up_to_date = saved.ctor().filter(|_| !need_fetch_trace);
+    jm.log
+        .io(match up_to_date.map(|saved| saved.field(0).clone()) {
+            Some(data) => crate::build::common::write_metadata_by(trace_file, data, true),
+            None => crate::build::common::write_fetch_trace_by(trace_file, input_hash, out, true),
+        })?;
     let is_module = presetup.ctor().expect("a ModulePreSetup").u8(0) != 0;
     let postpone = presetup_postpone_compile_m(presetup.clone()) != 0;
     let arts = compute_artifacts_in(jm, m, is_module, postpone)?;

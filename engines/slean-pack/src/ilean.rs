@@ -1124,9 +1124,11 @@ pub fn of_module_pack(pack: &std::path::Path) -> Option<Vec<u8>> {
 
 /// The `.ilean` files the packs under `dir` hold, at the paths `lean` would have written them: a
 /// module pack's own, a toolchain core pack's (spec 035 FR8: each at its key under the pack's
-/// directory), and a package pack's of its package but those of modules with a pack of their own
-/// (spec 031 FR118: the language server lists them).
+/// directory), and a package pack's of its package, of the modules that the pack is
+/// (`crate::held::own_by`; spec 031 FR118: the language server lists them).
 pub fn under(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    use crate::held::{Now, Own, own_by};
+    let says = |file: &std::path::Path| own_by(&Part::Olean.beside(file), &Now);
     let mut packs = Vec::new();
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {
@@ -1157,7 +1159,8 @@ pub fn under(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
             .file_name()
             .is_some_and(|n| n == crate::cdn::install::PACK_FILE);
         if !package {
-            if held_of(p).is_some_and(|s| s.keys().next().is_some()) {
+            let is_the_module = matches!(says(p), Own::Pack(_));
+            if is_the_module && held_of(p).is_some_and(|s| s.keys().next().is_some()) {
                 out.insert(Part::Ilean.beside(p));
             }
             continue;
@@ -1174,8 +1177,8 @@ pub fn under(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
         for k in section.keys() {
             if let Some(rel) = k.strip_prefix(&prefix) {
                 let path = build.join(rel);
-                // A module with a pack of its own: its `.ilean` is that one's.
-                if !Part::Slean.beside(&path).exists() {
+                // (a module that was built since has its `.ilean` elsewhere, or none)
+                if says(&path) == Own::Unsaid {
                     out.insert(path);
                 }
             }
@@ -1351,6 +1354,16 @@ mod tests {
             [lib.join("A/B.ilean"), lib.join("A/C.ilean")]
         );
         assert_eq!(get(&lib.join("A/C.ilean")), Some(c));
+        // spec 017 FR81: of modules that stock Lake has built since, or taken over, no pack does.
+        let stocks = ["A/B.olean", "A/C.trace"].map(|f| lib.join(f));
+        for f in &stocks {
+            std::fs::write(f, b"{}").unwrap();
+        }
+        assert!(under(&d.join("ws")).is_empty());
+        assert!(!held(&lib.join("A/B.ilean")) && !held(&lib.join("A/C.ilean")));
+        for f in &stocks {
+            std::fs::remove_file(f).unwrap();
+        }
         // Its tree, for a reader that builds its own objects (the language server's `Ilean`).
         let module = with_tree(&lib.join("A/C.ilean"), |t| match t {
             Tree::Obj(fields) => fields.iter().find_map(|(k, v)| match (k, v) {

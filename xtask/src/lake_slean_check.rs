@@ -32,6 +32,7 @@ mod own_libraries;
 mod own_process;
 #[cfg(target_os = "linux")]
 mod reads_of_the_world;
+mod taken_over;
 mod traces;
 mod unsafe_code;
 mod which_lean;
@@ -7487,6 +7488,20 @@ fn step_129(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 132 of [`run`].
+fn step_132(check: &Check) -> Result<(), String> {
+    // 132. A module that stock Lake has taken over since slean's built it (spec 017 FR81): see [`taken_over`].
+    let dir = check.scratch.join("taken-over");
+    let wrong = taken_over::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        132,
+        "a module that stock Lake took over and left without files is nobody's (spec 017 FR81)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -7979,6 +7994,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (126, step_126),
     (128, step_128),
     (129, step_129),
+    (132, step_132),
     (131, step_131),
     (98, step_98),
     (101, step_101_too),

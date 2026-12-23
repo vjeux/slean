@@ -818,7 +818,6 @@ fn find_all(sp: &List<FilePath>, ext: &LString) -> Result<lean_obj::LArray<FileP
     let native = Part::of_ext(ext.as_str()) == Some(Part::Olean);
     let mut paths = Vec::new();
     let mut held: Vec<String> = Vec::new();
-    let mut without_outputs = std::collections::HashSet::new();
     for p in sp.iter() {
         if !slean_init::system::init::system::io::is_dir(p) {
             continue;
@@ -846,10 +845,9 @@ fn find_all(sp: &List<FilePath>, ext: &LString) -> Result<lean_obj::LArray<FileP
                 use slean_pack::held::{Own, own_by};
                 let olean = Part::Olean.name(stem);
                 match own_by(olean.as_ref(), &crate::env::fs_view::Import) {
-                    Own::Nothing => drop(without_outputs.insert(olean)),
                     Own::Pack(_) | Own::Other(_) => held.push(olean),
-                    // (a package's pack, whose modules are listed above, or a module that has its `.olean`)
-                    Own::Unsaid | Own::Files => {}
+                    // (none; a package's pack, whose modules are listed above; a module that has its `.olean`)
+                    Own::Nothing | Own::Unsaid | Own::Files => {}
                 }
             }
         }
@@ -861,7 +859,7 @@ fn find_all(sp: &List<FilePath>, ext: &LString) -> Result<lean_obj::LArray<FileP
             .collect();
         let mut seen = std::collections::HashSet::new();
         for h in held {
-            if !listed.contains(&h) && !without_outputs.contains(&h) && seen.insert(h.clone()) {
+            if !listed.contains(&h) && seen.insert(h.clone()) {
                 paths.push(fp(&h));
             }
         }

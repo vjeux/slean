@@ -1290,8 +1290,6 @@ struct Core<'a> {
     /// spec 044 FR26: the module taken as a stub, and its own imports
     /// ([`crate::env::session_base::set_prepare_stub`]).
     stub: Option<(Name, LArray<Import>)>,
-    /// Whether a module was read from `.olean` files the import found ([`Core::refuse_failed`]).
-    oleans: std::cell::Cell<bool>,
     /// The modules the walk has come to ([`slean_olean_abi::reader::going_round`]).
     entered: std::cell::RefCell<slean_base::hash::table::FxHashSet<NameKey>>,
 }
@@ -1370,46 +1368,12 @@ impl Core<'_> {
                     .collect::<Result<_, _>>()?;
                 (parts, sums)
             }
-            _ => {
-                let (parts, sums) = read_parts_of_mod_summarized(i.module().clone(), reads(3))?;
-                if !sums.is_empty() {
-                    self.oleans.set(true);
-                }
-                (parts, sums)
-            }
+            _ => read_parts_of_mod_summarized(i.module().clone(), reads(3))?,
         };
         if noted {
             self.note_summaries(i.module(), sums);
         }
         Ok(parts)
-    }
-    /// spec 017 DEC-12: refuses, as stock Lean does, a module that stock Lake has tried to build
-    /// since the pack holding it was written, and failed to (`slean_pack::held::tried_since`): its
-    /// version there may be of an older version of an import (`False` followed from the two, with no
-    /// axiom, Dec 21). Stock Lake had built the modules it imports, so an import that reads no
-    /// `.olean` file asks nothing.
-    fn refuse_failed(&self) -> Result<(), IoError> {
-        if !self.oleans.get() {
-            return Ok(());
-        }
-        for m in self.st.get().module_names().iter() {
-            let Some(read) = self.lookup(m) else { continue };
-            let Some(part) = read.parts().iter().next() else {
-                continue;
-            };
-            let file = part.snd().file_path().to_string();
-            let pack = std::path::Path::new(file.as_str());
-            if !Part::Slean.is(pack) || self.find_arts(m).is_some() {
-                continue;
-            }
-            let olean = crate::data::util::path::find_olean_own(m.clone())?;
-            let olean = olean.to_string();
-            let olean = std::path::Path::new(olean.as_str());
-            if slean_pack::held::tried_since(olean, pack) {
-                return Err(no_object_file(olean, m));
-            }
-        }
-        Ok(())
     }
     fn note_summaries(&self, m: &Name, sums: PartSummaries) {
         self.summaries.borrow_mut().insert(NameKey(m.clone()), sums);
@@ -1799,11 +1763,9 @@ pub(crate) fn import_modules_core_own(
         imports: Default::default(),
         loads: Default::default(),
         stub: crate::env::session_base::prepare_stub(),
-        oleans: Default::default(),
         entered: Default::default(),
     };
     core.go(imports, true, is_exported, true, false)?;
-    core.refuse_failed()?;
     // spec 017 FR27: the summaries the walk made, to their libraries' logs.
     slean_olean::summary::flush();
     let [(t_data, n_data), (t_ir, n_ir)] = core.loads.get();

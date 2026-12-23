@@ -1152,10 +1152,11 @@ pub fn is_package_pack(path: &Path) -> bool {
 /// spec 017 FR54: the modules that the search-path directory `dir` has in packages' packs, each as the path of its
 /// `.olean` under `dir` without the extension (what `findAllWithExt` lists them as).
 pub fn package_modules(dir: &Path) -> Result<Vec<String>, IoError> {
+    let view = &crate::env::fs_view::Import;
     let mut out = Vec::new();
-    for here in packages(&crate::env::fs_view::Import, dir) {
+    for here in packages(view, dir) {
         let here = here.map_err(unread_package)?;
-        let modules = here.modules().map_err(|e| fail(&here.path, &e))?;
+        let modules = here.modules(view).map_err(|e| fail(&here.path, &e))?;
         out.extend(modules.iter().map(|m| slean_base::modname::stem(m)));
     }
     Ok(out)

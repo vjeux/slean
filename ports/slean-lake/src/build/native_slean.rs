@@ -92,18 +92,33 @@ pub fn output_file(olean: &FilePath) -> FilePath {
     slean_lean::data::util::path::part_beside(olean, Part::Slean)
 }
 
-/// The files of a module built as `.olean` files, which a native build removes before writing the
-/// module's `.slean` (`lean` reads a module's own `.slean` only when its `.olean` does not exist).
-pub fn olean_files(olean: &FilePath) -> Vec<PathBuf> {
-    let o = path(olean);
-    Part::LEVELS
-        .iter()
-        .flat_map(|part| {
-            let f = part.beside(&o);
-            let h = f.with_added_extension("hash");
-            [f, h]
-        })
-        .collect()
+/// What an earlier build may have left of the module whose first `.olean` file would be `olean`, and its setup file `setup`,
+/// which a native build removes before it writes the module's `.slean`: the `.olean` files, and what stock Lake wrote of its
+/// builds. While one of these is there, the `.slean` isn't the module (`slean_pack::held::own_by`).
+pub fn left_of_before(olean: &FilePath, setup: &FilePath) -> Vec<PathBuf> {
+    let (olean, setup) = (path(olean), path(setup));
+    let mut files = vec![Part::Trace.beside(&olean), setup];
+    for part in Part::LEVELS {
+        let file = part.beside(&olean);
+        files.push(file.with_added_extension("hash"));
+        files.push(file);
+    }
+    files
+}
+
+/// For whoever reads module `m`, whose own `.slean` is there: where its setup file is, unless they look there anyway
+/// (`slean_pack::held::setup_at`).
+pub fn say_where_the_setup_is(m: &Obj) -> std::io::Result<()> {
+    let (olean, setup) = (md::olean_file(m.clone()), md::setup_file(m.clone()));
+    let Some((file, says)) = slean_pack::held::setup_at(&path(&olean), &path(&setup)) else {
+        return Ok(());
+    };
+    if crate::plan::obs::read_to_string(&file).is_ok_and(|said| said == says) {
+        return Ok(());
+    }
+    crate::plan::obs::create_dir_all(file.parent().unwrap_or(&file))?;
+    crate::plan::obs::mutate("write", &file);
+    std::fs::write(&file, says)
 }
 
 /// The hashes of the parts ([`Part::LEVELS`]) of module `m`, held at `held`, as Lake's `u64` hashes. A module's own pack

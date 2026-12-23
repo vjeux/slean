@@ -12,7 +12,6 @@ use crate::format::Profile;
 use crate::raw::Pack;
 use crate::terms::TermTables;
 use crate::{adapter, install};
-use slean_base::file::written;
 use slean_base::modname;
 use slean_base::part::Part;
 use std::path::{Path, PathBuf};
@@ -30,6 +29,8 @@ pub trait View {
     fn pack(&self, path: &Path) -> Result<Arc<Pack>, Unread>;
     /// The real path of the directory at `path`.
     fn real(&self, path: &Path) -> Option<PathBuf>;
+    /// How the file at `path` begins, if there's one: with nothing if it can't be read ([`start`]).
+    fn start(&self, path: &Path) -> Option<Vec<u8>>;
 }
 
 /// Why a pack that's there can't be read. It may have the module that's looked for, so whoever looks can't say where that is.
@@ -53,6 +54,9 @@ impl View for Now {
     }
     fn real(&self, path: &Path) -> Option<PathBuf> {
         path.canonicalize().ok()
+    }
+    fn start(&self, path: &Path) -> Option<Vec<u8>> {
+        start(std::fs::File::open(path))
     }
 }
 
@@ -78,6 +82,23 @@ impl View for Observed {
     fn real(&self, path: &Path) -> Option<PathBuf> {
         slean_base::observe::canonicalize(path).ok()
     }
+    fn start(&self, path: &Path) -> Option<Vec<u8>> {
+        start(slean_base::observe::open(path))
+    }
+}
+
+/// The first bytes of the file that was `opened`, all that's asked of what Lake writes beside a module
+/// ([`is_stock_lake_s`]). One that's there and can't be read has none.
+fn start(opened: std::io::Result<std::fs::File>) -> Option<Vec<u8>> {
+    use std::io::ErrorKind::{IsADirectory, NotADirectory, NotFound};
+    let mut start = vec![0; 4096];
+    let read = opened.and_then(|mut file| std::io::Read::read(&mut file, &mut start));
+    match read {
+        Ok(n) => start.truncate(n),
+        Err(e) if matches!(e.kind(), NotFound | NotADirectory | IsADirectory) => return None,
+        Err(_) => start.clear(),
+    }
+    Some(start)
 }
 
 /// Where a module is.
@@ -172,11 +193,16 @@ impl Here {
         row_of(&self.pack, parts).filter(|&row| self.has(row))
     }
 
-    /// The keys of the directory's modules ([`slean_base::modname`]).
-    pub fn modules(&self) -> Result<Vec<String>, adapter::Error> {
+    /// The keys ([`slean_base::modname`]) of those of the directory's modules that are what this pack holds of them: no
+    /// file has what somebody has built since ([`own_by`]).
+    pub fn modules(&self, view: &impl View) -> Result<Vec<String>, adapter::Error> {
+        let dir = self.path.parent().unwrap_or(Path::new(""));
+        let olean = |key: &str| Part::Olean.at(dir.join(slean_base::modname::stem(key)));
         let names = (0..).zip(adapter::module_names(&self.pack)?);
-        let ours = names.filter(|(row, _)| self.has(*row));
-        Ok(ours.map(|(_, name)| name).collect())
+        let ours = names.filter(|(row, _)| self.has(*row)).map(|(_, key)| key);
+        Ok(ours
+            .filter(|key| own_by(&olean(key), view) == Own::Unsaid)
+            .collect())
     }
 
     fn has(&self, row: u32) -> bool {
@@ -388,7 +414,7 @@ impl Is {
 /// - Its `.olean` files, `olean` the first: a build that writes a pack removes them, so they are a
 ///   later build's, stock Lean's or one under `SLEAN_PACK=0`.
 /// - Else its own `.slean`, which its last build wrote, or nothing, while it has no outputs
-///   ([`hide`]).
+///   ([`hide`]); nothing too when stock Lake has taken the module over since ([`is_stock_lake_s`]).
 /// - Else ([`Own::Unsaid`]) a package's pack, which holds the version its install brought, whatever its name:
 ///   `core.slean` is no module `core`.
 ///
@@ -401,11 +427,79 @@ pub fn own_by(olean: &Path, view: &impl View) -> Own {
         return Own::Files;
     }
     match view.is(&own) {
-        Is::Pack => Own::Pack(own),
+        // (nobody reads it, whoever built the module since)
         Is::Other => Own::Other(own),
         Is::None if view.exists(&own) => Own::Nothing,
+        _ if is_stock_lake_s(olean, view) => Own::Nothing,
+        Is::Pack => Own::Pack(own),
         Is::None | Is::Package => Own::Unsaid,
     }
+}
+
+/// Whether stock Lake has taken over the module whose `.olean` files aren't there, `olean` the first of them: no pack that
+/// holds the module says what it is then, and stock Lean has no such module. Stock Lake removes every output that it knows
+/// of, and a pack is none, and then
+/// - it builds the module, for which it writes its setup file first: the build failed, or its files are gone since;
+/// - or it takes the module from its artifact cache, and writes its trace: the files stay in the cache, and only the
+///   `lean`s that it runs are told where.
+///
+/// Both files are stock Lake's when they aren't signed (`slean_base::made::signed`), or can't be read: slean's Lake signs its
+/// own, removes stock Lake's before it writes a pack, and an install brings none. Their times say nothing, which a copy may
+/// not keep. (Stock Lake writes neither when it's ended after it has removed the outputs, to unpack a module's archive. Then
+/// it has removed its own `.olean` files too, and an older module that imports this one stands there as with stock Lean.)
+///
+/// (Until Dec 23, 2026 only an import that also read `.olean` files asked, of the setup file alone, and went by the times. So
+/// `lake env lean` read a module's older version beside a newer one of what it imports, and proved `False` with no axiom,
+/// once stock Lake had taken the module from its cache; and `leanchecker` checked the older version of one whose build had
+/// failed.)
+fn is_stock_lake_s(olean: &Path, view: &impl View) -> bool {
+    use slean_base::made::after_the_number;
+    let signed = |file: &Path| Some(after_the_number(&view.start(file)?).is_some());
+    let trace = Part::Trace.beside(olean);
+    if view.exists(&trace) && signed(&trace) == Some(false) {
+        return true;
+    }
+    let Some(setup) = view.start(&setup_file(olean, view)) else {
+        return false;
+    };
+    let Some(says) = after_the_number(&setup) else {
+        return true;
+    };
+    let elsewhere = || {
+        let place = std::str::from_utf8(says.strip_prefix(SETUP_AT.as_bytes())?).ok()?;
+        let place = slean_base::json::P::of_text(place, 0).string().ok()?;
+        signed(Path::new(&*place))
+    };
+    elsewhere() == Some(false)
+}
+
+/// Where the setup file of the module whose `.olean` path is `olean` is looked for: where Lake has it by default,
+/// `<build>/ir/A/B.setup.json` for `<build>/lib/lean/A/B.olean`, and beside the `.olean` in a library directory called
+/// otherwise, by its path and where it really is. A package that has them elsewhere has a file there that says where
+/// ([`setup_at`]).
+fn setup_file(olean: &Path, view: &impl View) -> PathBuf {
+    let beside = |olean: &Path| {
+        let (ir, module) = slean_base::layout::ir_beside(olean)?;
+        Some(ir.join(module))
+    };
+    let really = || beside(&view.real(olean.parent()?)?.join(olean.file_name()?));
+    let module = beside(olean).or_else(really);
+    Part::Setup.beside(module.as_deref().unwrap_or(olean))
+}
+
+/// How a setup file begins that names another one.
+const SETUP_AT: &str = "\"setup\": ";
+
+/// For Lake, before it runs `lean` for the module whose `.olean` path is `olean`, with the setup file `setup`: where that isn't
+/// what readers look for ([`setup_file`]), the file there and what it says, which leads them to it.
+pub fn setup_at(olean: &Path, setup: &Path) -> Option<(PathBuf, String)> {
+    let looked_for = setup_file(olean, &Observed);
+    if looked_for == setup {
+        return None;
+    }
+    let place = slean_base::json::quoted(&setup.to_string_lossy());
+    let says = slean_base::made::signed(&format!("{{{SETUP_AT}{place}}}"));
+    Some((looked_for, says))
 }
 
 /// What the file at `path` is, by its header.
@@ -476,44 +570,6 @@ pub fn remove_others(dir: &Path) {
 
 fn is_others_package(head: &[u8]) -> bool {
     crate::raw::is_package(head) && !crate::raw::is_ours(head)
-}
-
-/// Whether stock Lake has tried to build the module whose `.olean` path is `olean` since `pack`,
-/// which holds it, was written: before it runs `lean`, it writes the module's `.setup.json`. With no
-/// `.olean` files there, that build failed, and stock Lean then has no such module: it removes
-/// every output it knows of first, and a pack is none. (An install writes setup files too, as old
-/// as the publisher's build.) A copy that keeps no times may say so of any module: only an import
-/// that also reads `.olean` files asks, and [`settle`] takes it back.
-pub fn tried_since(olean: &Path, pack: &Path) -> bool {
-    // (observed: a `lake build` that says what an earlier one said settles nothing, so it has to see a newer time)
-    let at = |p: &Path| written(&slean_base::observe::metadata(p).ok()?).ok();
-    match (setup_file(olean).and_then(|s| at(&s)), at(pack)) {
-        (Some(tried), Some(written)) => tried > written,
-        _ => false,
-    }
-}
-
-/// The module whose `.olean` path is `olean` is `pack`'s after all, its build up to date with its
-/// source and imports: its setup file, when it is newer ([`tried_since`]), is made as old.
-pub fn settle(olean: &Path, pack: &Path) -> std::io::Result<()> {
-    if tried_since(olean, pack)
-        && let Some(setup) = setup_file(olean)
-    {
-        let written = written(&std::fs::metadata(pack)?)?;
-        slean_base::observe::mutate("touch", &setup);
-        std::fs::File::options()
-            .append(true)
-            .open(setup)?
-            .set_modified(written)?;
-    }
-    Ok(())
-}
-
-/// Lake's `.setup.json` of the module whose `.olean` path is `olean`: `<build>/ir/A/B.setup.json`
-/// for `<build>/lib/lean/A/B.olean`.
-fn setup_file(olean: &Path) -> Option<PathBuf> {
-    let (ir, module) = slean_base::layout::ir_beside(olean)?;
-    Some(Part::Setup.beside(&ir.join(module)))
 }
 
 /// The part files of the module that is in the pack `held`, made from the pack's rows, in chain order.

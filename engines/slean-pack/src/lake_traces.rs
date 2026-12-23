@@ -1169,9 +1169,9 @@ mod tests {
         assert!(get(&lib.join("A/B.olean.hash")).is_none(), "none held");
         // Read only: nothing written into the package pack; a clear removes Lake's file.
         assert!(!put(&lib.join("A/C.olean.hash"), b"0123456789abcdef"));
-        std::fs::write(lib.join("A/C.trace"), b"left").unwrap();
-        assert!(clear(&lib.join("A/C.trace")));
-        assert!(!lib.join("A/C.trace").exists());
+        std::fs::write(lib.join("A/C.olean.hash"), b"left").unwrap();
+        assert!(clear(&lib.join("A/C.olean.hash")));
+        assert!(!lib.join("A/C.olean.hash").exists());
         // Built here: its own `.slean` holds its records from then on.
         std::fs::write(lib.join("A/B.slean"), module_pack_bytes()).unwrap();
         std::fs::write(lib.join("A/B.olean.hash"), b"left behind").unwrap();
