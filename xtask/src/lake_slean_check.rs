@@ -9592,6 +9592,8 @@ def own : Nat → Nat → Nat
 /// enough to be compiled, and what their definitions say of them. What a file printed, where it is
 /// something else.
 ///
+/// - `signature`: exported under names that Lean's runtime has, of a module of the module system whose code the file
+///   hasn't loaded: errors, as for a function that isn't exported.
 /// - `runtime`: exported under names that the C library and Lean's runtime have.
 /// - `library`: of a module of no package, with the name of a function of Lean's library that nothing here
 ///   imports, and one of the file itself.
@@ -9610,7 +9612,7 @@ def own : Nat → Nat → Nat
 ///   the C library that only the C compiler names (gcc `sincos` for a sine and a cosine, and any `roundf` for a
 ///   `round` of a `Float32`), while a module beside it in the library exports one under that name.
 ///
-/// Red first: a crash; a panic in the library's function; `(672, 668)` and `(11, 810, …)` for `exported`, and
+/// Red first: `"ab"` and `2`, twice; a crash; a panic in the library's function; `(672, 668)` and `(11, 810, …)` for `exported`, and
 /// `(605, 600, …)` with the module in no library; `(1, 9, 5)`; `(11, 15, 11, 11, 111)` for `twice`;
 /// `(1.000000, 1.000000, 3.000000)` and `(10, 10, 11)` for `apart`; and `(1.000000, 0.000000, 0.000000)` and
 /// `(9.500000, 9.500000)` for the last two. (`hidden` was right, and has to stay so.)
@@ -9668,7 +9670,38 @@ def sixes : Nat → Nat → Nat
         "@[noinline] def Dep.f (n : Nat) : Nat := n * 2\n",
     );
     // The name of each, its files (`Check.lean` last), and what that one prints.
-    let cases: [(&str, &[(&str, &str)], &str); 10] = [
+    let cases: [(&str, &[(&str, &str)], &str); 11] = [
+        (
+            "signature",
+            &[
+                ("lakefile.toml", "name = \"names\"\n[[lean_lib]]\nname = \"Named\"\n"),
+                (
+                    "Named.lean",
+                    "module
+@[export lean_string_append] public def joined (a b : String) : String := b ++ a
+@[export lean_nat_gcd] public def sum (a b : Nat) : Nat := a + b
+public def next (n : Nat) : Nat := n + 1
+",
+                ),
+                (
+                    "Check.lean",
+                    "module
+import Named
+set_option compiler.checkMeta false
+#guard_msgs (drop error) in #eval next 1
+#guard_msgs (drop error) in #eval joined \"a\" \"b\"
+#guard_msgs (drop error) in #eval sum 4 6
+@[noinline] def often (n : Nat) : Nat := if n < 100000 then n + 1 else sum 4 6
+@[specialize] def times (f : Nat → Nat) : Nat → Nat → Nat
+  | 0, s => s
+  | k + 1, s => times f k (f s)
+#guard_msgs (drop error) in #eval times often 100001 0
+#eval times often 100000 0
+",
+                ),
+            ],
+            "100000\n",
+        ),
         (
             "runtime",
             &[

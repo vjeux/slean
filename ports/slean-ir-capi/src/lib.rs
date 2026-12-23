@@ -977,7 +977,9 @@ impl<O: Objects> LeanEnv<O> {
             match &*d {
                 Decl::Fdecl { body, .. } => body.callees(&mut used),
                 // (C code of its own, or a function of a module read without its definitions)
-                Decl::Extern { .. } if d.names_in_c().is_none() => return true,
+                Decl::Extern { .. } if d.names_in_c().is_none() || !self.is_extern(&g) => {
+                    return true;
+                }
                 Decl::Extern { .. } => {}
             }
             // (`g._boxed` is `g`'s boxed version, or a function that has that name of its own)
@@ -1016,6 +1018,16 @@ impl<O: Objects> LeanEnv<O> {
             self.exports().may_be_anothers(c) || self.misbound().is_none_or(|m| m.contains(c))
         };
         [c, boxed].iter().any(is_shared)
+    }
+
+    /// Whether `f` is an `@[extern]`, by that attribute. Its declaration doesn't say: a module of the module system has
+    /// `.extern` in its `.olean` for a definition too, whose body is in its `.ir`, with the name that it's exported
+    /// under where an extern has that of its C function (`declMapExt`'s `exportEntriesFnEx?`). Anyone chooses that name.
+    fn is_extern(&self, f: &Name) -> bool {
+        slean_lean::compiler_ir::compiler::extern_attr::is_extern(
+            self.env().clone(),
+            name_obj(intern(f)),
+        )
     }
 
     /// The declaration of `f`, decoded.
@@ -1466,9 +1478,10 @@ impl<O: Objects> Env for LeanEnv<O> {
         };
         // An extern's wrapper, as Lean finds it: a file may declare one of the library's again.
         let wrapped = || {
-            use slean_ir::types::Callable as _;
+            use slean_ir::{jit::c_extern_entry, types::Callable as _};
             let d = self.decoded(f);
-            d.is_some_and(|d| d.ext().and_then(slean_ir::jit::c_extern_entry).is_some())
+            let names_c = d.is_some_and(|d| d.ext().and_then(c_extern_entry).is_some());
+            names_c && self.is_extern(f)
         };
         let is_signature = matches!(kind, Kind::Signature | Kind::Variable);
         if object.is_none() && is_signature && wrapped() {
@@ -1692,7 +1705,7 @@ impl<O: Objects> Env for LeanEnv<O> {
             Scope::Library => true,
             Scope::Module(_) => (self.find_decl_at(intern(f), false, Some(m.idx)))
                 .and_then(|d| decoded_decl(d.as_obj()))
-                .is_some_and(|d| slean_ir::c_types::links(&*d)),
+                .is_some_and(|d| slean_ir::c_types::links(&*d) && self.is_extern(f)),
             Scope::Env => false,
         }
     }
