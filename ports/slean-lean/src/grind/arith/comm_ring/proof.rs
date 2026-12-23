@@ -24,7 +24,6 @@ use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{Res, meta, panic_m, throw_error};
 use crate::grind::var_rename::{found_vars_to_array, mk_var_rename};
 use crate::m;
-use crate::name;
 use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr, of_mon, of_poly, of_ring_expr};
 use crate::sym::arith::var_rename::{
     expr_collect_vars, expr_rename_vars, mon_collect_vars, mon_rename_vars, poly_collect_vars,
@@ -52,56 +51,56 @@ use lean_types::{Boxed, BoxedApi, List, Option as LOption, Prod};
 use slean_rt::containers::key::Instances;
 use slean_rt::containers::{HashMapExt, HashSetExt, PersistentArrayExt};
 
-name! {
-    CORE = "Lean.Grind.CommRing.Stepwise.core",
-    CORE_C = "Lean.Grind.CommRing.Stepwise.coreC",
-    SUPERPOSE = "Lean.Grind.CommRing.Stepwise.superpose",
-    SUPERPOSE_C = "Lean.Grind.CommRing.Stepwise.superposeC",
-    SIMP = "Lean.Grind.CommRing.Stepwise.simp",
-    SIMP_C = "Lean.Grind.CommRing.Stepwise.simpC",
-    MUL = "Lean.Grind.CommRing.Stepwise.mul",
-    MUL_C = "Lean.Grind.CommRing.Stepwise.mulC",
-    DIV = "Lean.Grind.CommRing.Stepwise.div",
-    DIV_C = "Lean.Grind.CommRing.Stepwise.divC",
-    D_INIT = "Lean.Grind.CommRing.Stepwise.d_init",
-    D_STEP1 = "Lean.Grind.CommRing.Stepwise.d_step1",
-    D_STEP1_C = "Lean.Grind.CommRing.Stepwise.d_step1C",
-    D_STEPK = "Lean.Grind.CommRing.Stepwise.d_stepk",
-    D_STEPK_C = "Lean.Grind.CommRing.Stepwise.d_stepkC",
-    IMP_1EQ = "Lean.Grind.CommRing.Stepwise.imp_1eq",
-    IMP_1EQ_C = "Lean.Grind.CommRing.Stepwise.imp_1eqC",
-    IMP_KEQ = "Lean.Grind.CommRing.Stepwise.imp_keq",
-    IMP_KEQ_C = "Lean.Grind.CommRing.Stepwise.imp_keqC",
-    UNSAT_EQ = "Lean.Grind.CommRing.Stepwise.unsat_eq",
-    UNSAT_EQ_C = "Lean.Grind.CommRing.Stepwise.unsat_eqC",
-    OF_EQ = "Lean.Grind.Ring.OfSemiring.of_eq",
-    OF_DISEQ = "Lean.Grind.Ring.OfSemiring.of_diseq",
-    EQ_GCD = "Lean.Grind.CommRing.eq_gcd",
-    EQ_NORM_EQ0 = "Lean.Grind.CommRing.eq_normEq0",
-    D_NORM_EQ0 = "Lean.Grind.CommRing.d_normEq0",
-    ONE_EQ_ZERO_UNSAT = "Lean.Grind.CommRing.one_eq_zero_unsat",
-    EQ_NORM_S = "Lean.Grind.CommRing.eq_normS",
-    EQ_NORM_S_NC = "Lean.Grind.CommRing.eq_normS_nc",
-    EQ_OF_TO_POLY_C_NC_EQ = "Lean.Grind.CommRing.Expr.eq_of_toPolyC_nc_eq",
-    EQ_OF_TO_POLY_NC_EQ = "Lean.Grind.CommRing.Expr.eq_of_toPoly_nc_eq",
-    EQ_OF_TO_POLY_EQ = "Lean.Grind.CommRing.Expr.eq_of_toPoly_eq",
-    LE_NORM_EXPR = "Lean.Grind.CommRing.le_norm_expr",
-    LT_NORM_EXPR = "Lean.Grind.CommRing.lt_norm_expr",
-    LE_NORM_EXPR_NC = "Lean.Grind.CommRing.le_norm_expr_nc",
-    LT_NORM_EXPR_NC = "Lean.Grind.CommRing.lt_norm_expr_nc",
-    POLY = "Lean.Grind.CommRing.Poly",
-    MON = "Lean.Grind.CommRing.Mon",
-    EXPR = "Lean.Grind.CommRing.Expr",
-    RARRAY = "Lean.RArray",
-    EQ = "Eq",
-    LE = "LE.le",
-    LT = "LT.lt",
-    N_P = "p",
-    N_M = "m",
-    N_E = "e",
-    N_S = "s",
-    N_CTX = "ctx",
-    N_SCTX = "sctx",
+names! {
+    CORE = "Lean.Grind.CommRing.Stepwise.core";
+    CORE_C = "Lean.Grind.CommRing.Stepwise.coreC";
+    SUPERPOSE = "Lean.Grind.CommRing.Stepwise.superpose";
+    SUPERPOSE_C = "Lean.Grind.CommRing.Stepwise.superposeC";
+    SIMP = "Lean.Grind.CommRing.Stepwise.simp";
+    SIMP_C = "Lean.Grind.CommRing.Stepwise.simpC";
+    MUL = "Lean.Grind.CommRing.Stepwise.mul";
+    MUL_C = "Lean.Grind.CommRing.Stepwise.mulC";
+    DIV = "Lean.Grind.CommRing.Stepwise.div";
+    DIV_C = "Lean.Grind.CommRing.Stepwise.divC";
+    D_INIT = "Lean.Grind.CommRing.Stepwise.d_init";
+    D_STEP1 = "Lean.Grind.CommRing.Stepwise.d_step1";
+    D_STEP1_C = "Lean.Grind.CommRing.Stepwise.d_step1C";
+    D_STEPK = "Lean.Grind.CommRing.Stepwise.d_stepk";
+    D_STEPK_C = "Lean.Grind.CommRing.Stepwise.d_stepkC";
+    IMP_1EQ = "Lean.Grind.CommRing.Stepwise.imp_1eq";
+    IMP_1EQ_C = "Lean.Grind.CommRing.Stepwise.imp_1eqC";
+    IMP_KEQ = "Lean.Grind.CommRing.Stepwise.imp_keq";
+    IMP_KEQ_C = "Lean.Grind.CommRing.Stepwise.imp_keqC";
+    UNSAT_EQ = "Lean.Grind.CommRing.Stepwise.unsat_eq";
+    UNSAT_EQ_C = "Lean.Grind.CommRing.Stepwise.unsat_eqC";
+    OF_EQ = "Lean.Grind.Ring.OfSemiring.of_eq";
+    OF_DISEQ = "Lean.Grind.Ring.OfSemiring.of_diseq";
+    EQ_GCD = "Lean.Grind.CommRing.eq_gcd";
+    EQ_NORM_EQ0 = "Lean.Grind.CommRing.eq_normEq0";
+    D_NORM_EQ0 = "Lean.Grind.CommRing.d_normEq0";
+    ONE_EQ_ZERO_UNSAT = "Lean.Grind.CommRing.one_eq_zero_unsat";
+    EQ_NORM_S = "Lean.Grind.CommRing.eq_normS";
+    EQ_NORM_S_NC = "Lean.Grind.CommRing.eq_normS_nc";
+    EQ_OF_TO_POLY_C_NC_EQ = "Lean.Grind.CommRing.Expr.eq_of_toPolyC_nc_eq";
+    EQ_OF_TO_POLY_NC_EQ = "Lean.Grind.CommRing.Expr.eq_of_toPoly_nc_eq";
+    EQ_OF_TO_POLY_EQ = "Lean.Grind.CommRing.Expr.eq_of_toPoly_eq";
+    LE_NORM_EXPR = "Lean.Grind.CommRing.le_norm_expr";
+    LT_NORM_EXPR = "Lean.Grind.CommRing.lt_norm_expr";
+    LE_NORM_EXPR_NC = "Lean.Grind.CommRing.le_norm_expr_nc";
+    LT_NORM_EXPR_NC = "Lean.Grind.CommRing.lt_norm_expr_nc";
+    POLY = "Lean.Grind.CommRing.Poly";
+    MON = "Lean.Grind.CommRing.Mon";
+    EXPR = "Lean.Grind.CommRing.Expr";
+    RARRAY = "Lean.RArray";
+    EQ = "Eq";
+    LE = "LE.le";
+    LT = "LT.lt";
+    N_P = "p";
+    N_M = "m";
+    N_E = "e";
+    N_S = "s";
+    N_CTX = "ctx";
+    N_SCTX = "sctx";
 }
 
 const MODULE: &str = "Lean.Meta.Tactic.Grind.Arith.CommRing.Proof";

@@ -214,7 +214,11 @@ fn prelude_contents() {
     let md = ModuleData::read(&img, img.root()).unwrap();
     assert!(md.is_module);
     assert!(md.imports.is_empty());
-    assert!(md.entries_of(&img, "Lean.IR.declMapExt").unwrap().is_some());
+    assert!(
+        md.entries_of(&img, slean_base::name!("Lean.IR.declMapExt"))
+            .unwrap()
+            .is_some()
+    );
     let store = Store::new();
     let mut b = store.builder();
     let mut sink = TermsSink(&mut b);

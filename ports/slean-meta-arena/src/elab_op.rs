@@ -5,6 +5,7 @@
 //! would insert a coercion (`hasCoe`, `mkCoe`), the native elaborator declines.
 
 use crate::R;
+use slean_base::name;
 use slean_term::{ExprId, ExprView, NameId, NameView, Terms as _, TermsMut as _};
 
 use crate::elab::{
@@ -199,7 +200,7 @@ fn has_coe<C: ArenaCtx>(
     let v = infer::get_level(chk, to)?;
     let us = chk.st.intern_levels(&[u, v]);
     let coe_t = chk.st.mk_const(coe_t, us);
-    let x = C::static_name(chk, "x");
+    let x = C::static_name(chk, name!("x"));
     let found = crate::synth::with_local_decl(chk, x, from, |chk, x| {
         let ty = chk.st.mk_apps(coe_t, &[from, x, to]);
         has_instance(chk, ty)

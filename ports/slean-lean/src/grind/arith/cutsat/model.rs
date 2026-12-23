@@ -11,7 +11,6 @@ use crate::grind::arith::model_util::is_interpreted_term;
 use crate::grind::handles::{Res, get_goal, meta};
 use crate::grind::meta_calls::{infer_type, is_def_eq};
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::Int;
 use lean_types::init::data::rat::basic::Rat;
@@ -23,36 +22,36 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_init::arith::init::data::rat::basic as rat;
 
-name! {
-    FIN_VAL = "Fin.val",
-    BV_TO_NAT = "BitVec.toNat",
-    BV_TO_INT = "BitVec.toInt",
-    U8_TO_BV = "UInt8.toBitVec",
-    U16_TO_BV = "UInt16.toBitVec",
-    U32_TO_BV = "UInt32.toBitVec",
-    U64_TO_BV = "UInt64.toBitVec",
-    USIZE_TO_BV = "USize.toBitVec",
-    I8_TO_BV = "Int8.toBitVec",
-    I16_TO_BV = "Int16.toBitVec",
-    I32_TO_BV = "Int32.toBitVec",
-    I64_TO_BV = "Int64.toBitVec",
-    ISIZE_TO_BV = "ISize.toBitVec",
-    NAT_CAST = "NatCast.natCast",
-    INST_NAT_CAST_INT = "instNatCastInt",
-    INT = "Int",
-    NAT = "Nat",
-    INT8 = "Int8",
-    INT16 = "Int16",
-    INT32 = "Int32",
-    INT64 = "Int64",
-    OF_NAT = "OfNat.ofNat",
-    NEG = "Neg.neg",
-    HMUL = "HMul.hMul",
-    HDIV = "HDiv.hDiv",
-    HMOD = "HMod.hMod",
-    LE = "LE.le",
-    DVD = "Dvd.dvd",
-    LT = "LT.lt",
+names! {
+    FIN_VAL = "Fin.val";
+    BV_TO_NAT = "BitVec.toNat";
+    BV_TO_INT = "BitVec.toInt";
+    U8_TO_BV = "UInt8.toBitVec";
+    U16_TO_BV = "UInt16.toBitVec";
+    U32_TO_BV = "UInt32.toBitVec";
+    U64_TO_BV = "UInt64.toBitVec";
+    USIZE_TO_BV = "USize.toBitVec";
+    I8_TO_BV = "Int8.toBitVec";
+    I16_TO_BV = "Int16.toBitVec";
+    I32_TO_BV = "Int32.toBitVec";
+    I64_TO_BV = "Int64.toBitVec";
+    ISIZE_TO_BV = "ISize.toBitVec";
+    NAT_CAST = "NatCast.natCast";
+    INST_NAT_CAST_INT = "instNatCastInt";
+    INT = "Int";
+    NAT = "Nat";
+    INT8 = "Int8";
+    INT16 = "Int16";
+    INT32 = "Int32";
+    INT64 = "Int64";
+    OF_NAT = "OfNat.ofNat";
+    NEG = "Neg.neg";
+    HMUL = "HMul.hMul";
+    HDIV = "HDiv.hDiv";
+    HMOD = "HMod.hMod";
+    LE = "LE.le";
+    DVD = "Dvd.dvd";
+    LT = "LT.lt";
 }
 
 fn last_arg_of(e: &Expr, f: &lean_types::init::prelude::Name, n: usize) -> Option<Expr> {
@@ -340,8 +339,8 @@ pub fn entry_nat_cast_to_int_q(e: Expr) -> LOption<Expr> {
     LOption::from_option(nat_cast_to_int(&e))
 }
 
-crate::name! {
-    CLS_LIA_MODEL = "grind.lia.model",
+names! {
+    CLS_LIA_MODEL = "grind.lia.model";
 }
 
 /// `mkModel goal`: a model of cutsat's constraints (the assignment over the roots of `Int` / `Nat`

@@ -51,6 +51,7 @@ pub use checker::{CRef, Caches, Checker, CheckerSeed, Counted, Counts, Session};
 pub use ctx::ReduceCtx;
 pub use error::{R, Stop, Throw};
 pub use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::names::NameLit;
 use slean_base::number::Natural;
 use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
 
@@ -2556,8 +2557,8 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// A name of the engine's own vocabulary (`Nat.add`, `instOfNatNat`, ...) in the overlay:
     /// the host may remember it while the overlay lives.
-    fn static_name(chk: &mut Checker<'_, Self>, dotted: &'static str) -> NameId {
-        chk.st.mk_name_from_dotted(dotted)
+    fn static_name(chk: &mut Checker<'_, Self>, name: NameLit) -> NameId {
+        chk.st.mk_name_lit(name)
     }
 
     /// Well-known elaborator names (`Nat`, `OfNat.ofNat`, `autoParam`, `a._@._internal._hyg.0`,
@@ -2633,11 +2634,7 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// `annotation?`'s test of the metadata `m`: `kind := true` and nothing else. A context that
     /// holds Lean's metadata otherwise than by its entries reads it itself.
-    fn is_annotation(
-        chk: &mut Checker<'_, Self>,
-        m: slean_term::MDataId,
-        kind: &'static str,
-    ) -> bool {
+    fn is_annotation(chk: &mut Checker<'_, Self>, m: slean_term::MDataId, kind: NameLit) -> bool {
         let kind = Self::static_name(chk, kind);
         matches!(&chk.st.mdata(m).0[..], [(k, slean_term::DataValue::Bool(true))] if *k == kind)
     }

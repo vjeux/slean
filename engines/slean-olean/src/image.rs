@@ -13,6 +13,7 @@
 use crate::error::{Error, Result, corrupt};
 use crate::header::{Header, Wrong};
 use memmap2::Mmap;
+use slean_base::names::{self, NameLit};
 use slean_base::number::{Integer, Natural};
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -446,23 +447,11 @@ impl Image {
         Ok(s)
     }
 
-    /// Whether the `Name` at `p` is the dotted name `dotted` (components without dots).
-    pub fn name_is(&self, p: Ptr, dotted: &str) -> Result<bool> {
+    /// Whether the `Name` at `p` is `want`.
+    pub fn name_is(&self, p: Ptr, want: NameLit) -> Result<bool> {
         let comps = self.name_components(p)?;
-        let mut want = dotted.split('.');
-        for c in &comps {
-            let Some(w) = want.next() else {
-                return Ok(false);
-            };
-            let ok = match c {
-                NameComponent::Str(x) => *x == w,
-                NameComponent::Num(n) => w.parse::<u64>() == Ok(*n),
-            };
-            if !ok {
-                return Ok(false);
-            }
-        }
-        Ok(want.next().is_none() && !comps.is_empty())
+        let same = comps.iter().zip(want.parts()).all(|(c, p)| c.is(p));
+        Ok(same && comps.len() == want.parts().count())
     }
 
     /// `ModuleData.isModule` of the module data at `p`.
@@ -486,10 +475,20 @@ pub fn check_child(parent: Ptr, child: Ptr) -> Result<()> {
     Ok(())
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum NameComponent<'a> {
     Str(&'a str),
     Num(u64),
+}
+
+impl NameComponent<'_> {
+    pub fn is(&self, part: names::Part<'_>) -> bool {
+        match (self, part) {
+            (NameComponent::Str(x), names::Part::Str(s)) => *x == s,
+            (NameComponent::Num(n), names::Part::Num(k)) => *n == k,
+            _ => false,
+        }
+    }
 }
 
 #[inline]

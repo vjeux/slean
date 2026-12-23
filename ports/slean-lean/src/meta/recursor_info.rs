@@ -525,7 +525,7 @@ pub fn get_major_pos_q(env: Environment, decl_name: Name) -> Option<Nat> {
     .cloned()
 }
 
-crate::static_name! {
+names! {
     K_ATTR_RECURSOR = "Lean.Parser.Attr.recursor";
 }
 

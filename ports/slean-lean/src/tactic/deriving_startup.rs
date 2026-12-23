@@ -10,12 +10,13 @@ use lean_obj::Obj;
 use lean_obj::closure::Closure;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
+use slean_base::names::NameLit;
 
 /// `registerDerivingHandler cls handler` for each `(cls, handler)` in order, then
 /// `registerTraceClass` for each class. Everything stored is multi-threaded (spec 002 FR25).
 fn register(
     handlers: &[(&[&str], Closure)],
-    classes: &[(&str, bool)],
+    classes: &[(NameLit, bool)],
     r: impl FnOnce() -> Name,
 ) -> Result<Obj, IoError> {
     use lean_obj::Value as _;
@@ -41,7 +42,7 @@ fn register(
 pub fn init_fn_deriving_beq() -> Result<Obj, IoError> {
     register(
         &[(&["BEq"], beq())],
-        &[("Elab.Deriving.beq", false)],
+        &[(name!("Elab.Deriving.beq"), false)],
         || {
             hygienic_private_name(
                 &["Lean", "Elab", "Deriving", "BEq"],
@@ -63,7 +64,7 @@ pub fn init_fn_deriving_beq() -> Result<Obj, IoError> {
 pub fn init_fn_deriving_dec_eq() -> Result<Obj, IoError> {
     register(
         &[(&["DecidableEq"], dec_eq())],
-        &[("Elab.Deriving.decEq", false)],
+        &[(name!("Elab.Deriving.decEq"), false)],
         || {
             hygienic_private_name(
                 &["Lean", "Elab", "Deriving", "DecEq"],
@@ -89,8 +90,8 @@ pub fn init_fn_deriving_from_to_json() -> Result<Obj, IoError> {
             (&["Lean", "FromJson"], from_json()),
         ],
         &[
-            ("Elab.Deriving.toJson", false),
-            ("Elab.Deriving.fromJson", false),
+            (name!("Elab.Deriving.toJson"), false),
+            (name!("Elab.Deriving.fromJson"), false),
         ],
         || {
             hygienic_private_name(
@@ -113,7 +114,7 @@ pub fn init_fn_deriving_from_to_json() -> Result<Obj, IoError> {
 pub fn init_fn_deriving_hashable() -> Result<Obj, IoError> {
     register(
         &[(&["Hashable"], hashable())],
-        &[("Elab.Deriving.hashable", false)],
+        &[(name!("Elab.Deriving.hashable"), false)],
         || {
             hygienic_private_name(
                 &["Lean", "Elab", "Deriving", "Hashable"],
@@ -135,7 +136,7 @@ pub fn init_fn_deriving_hashable() -> Result<Obj, IoError> {
 pub fn init_fn_deriving_inhabited() -> Result<Obj, IoError> {
     register(
         &[(&["Inhabited"], inhabited())],
-        &[("Elab.Deriving.inhabited", false)],
+        &[(name!("Elab.Deriving.inhabited"), false)],
         || {
             hygienic_private_name(
                 &["Lean", "Elab", "Deriving", "Inhabited"],
@@ -157,7 +158,7 @@ pub fn init_fn_deriving_inhabited() -> Result<Obj, IoError> {
 pub fn init_fn_deriving_lawful_beq() -> Result<Obj, IoError> {
     register(
         &[(&["LawfulBEq"], lawful_beq())],
-        &[("Elab.Deriving.lawfulBEq", false)],
+        &[(name!("Elab.Deriving.lawfulBEq"), false)],
         || {
             hygienic_private_name(
                 &["Lean", "Elab", "Deriving", "LawfulBEq"],
@@ -190,7 +191,7 @@ pub fn init_fn_deriving_nonempty() -> Result<Obj, IoError> {
 pub fn init_fn_deriving_ord() -> Result<Obj, IoError> {
     register(
         &[(&["Ord"], ord())],
-        &[("Elab.Deriving.ord", false)],
+        &[(name!("Elab.Deriving.ord"), false)],
         || {
             hygienic_private_name(
                 &["Lean", "Elab", "Deriving", "Ord"],
@@ -212,7 +213,7 @@ pub fn init_fn_deriving_ord() -> Result<Obj, IoError> {
 pub fn init_fn_deriving_refl_beq() -> Result<Obj, IoError> {
     register(
         &[(&["ReflBEq"], refl_beq())],
-        &[("Elab.Deriving.reflBEq", false)],
+        &[(name!("Elab.Deriving.reflBEq"), false)],
         || {
             hygienic_private_name(
                 &["Lean", "Elab", "Deriving", "ReflBEq"],
@@ -234,7 +235,7 @@ pub fn init_fn_deriving_refl_beq() -> Result<Obj, IoError> {
 pub fn init_fn_deriving_repr() -> Result<Obj, IoError> {
     register(
         &[(&["Repr"], repr())],
-        &[("Elab.Deriving.repr", false)],
+        &[(name!("Elab.Deriving.repr"), false)],
         || {
             hygienic_private_name(
                 &["Lean", "Elab", "Deriving", "Repr"],
@@ -267,7 +268,7 @@ pub fn init_fn_deriving_size_of() -> Result<Obj, IoError> {
 pub fn init_fn_deriving_to_expr() -> Result<Obj, IoError> {
     register(
         &[(&["Lean", "ToExpr"], to_expr())],
-        &[("Elab.Deriving.toExpr", false)],
+        &[(name!("Elab.Deriving.toExpr"), false)],
         || {
             hygienic_private_name(
                 &["Lean", "Elab", "Deriving", "ToExpr"],

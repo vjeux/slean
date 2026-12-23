@@ -8,15 +8,15 @@ use lean_obj::LString;
 use lean_types::lean::declaration::{ConstantValApi, InductiveValApi};
 use lean_types::lean::level::{Level, LevelView};
 
-crate::meta_match_name! {
-    PULIFT = "PULift",
-    PULIFT_UP = "PULift.up",
-    PULIFT_DOWN = "PULift.down",
-    NAT = "Nat",
-    EQ = "Eq",
-    CTOR_IDX = "ctorIdx",
-    H = "h",
-    K = "k",
+names! {
+    PULIFT = "PULift";
+    PULIFT_UP = "PULift.up";
+    PULIFT_DOWN = "PULift.down";
+    NAT = "Nat";
+    EQ = "Eq";
+    CTOR_IDX = "ctorIdx";
+    H = "h";
+    K = "k";
 }
 
 /// `reassocMax l`: a right-nested `max`.

@@ -28,8 +28,8 @@ use lean_types::lean::meta::tactic::r#try::collect::{
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-crate::name! {
-    EQ_DEF = "eq_def",
+names! {
+    EQ_DEF = "eq_def";
 }
 
 /// The collector's state: `Result`, threaded by `&mut`.

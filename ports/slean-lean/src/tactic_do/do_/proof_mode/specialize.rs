@@ -24,7 +24,6 @@ use crate::tactic_do::util::{
     app_c1, arg, args, beta, get_app_fn, is_of_kind, matches_null, meta, mk_app_n, mk_const1,
     mk_const2, mk_synthetic_opaque, mvar_id_bang, panic_at,
 };
-use crate::tactic_do_name;
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResultApi;
@@ -34,25 +33,25 @@ use lean_types::lean::level::{Level, LevelApi};
 use lean_types::monad::TacticM;
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    SPRED = "Std.Do.SPred",
-    SPRED_IMP = "Std.Do.SPred.imp",
-    SPRED_FORALL = "Std.Do.SPred.forall",
-    SPRED_ENTAILS_TRANS = "Std.Do.SPred.entails.trans",
-    IS_PURE = "Std.Do.SPred.Tactic.IsPure",
-    TAUTOLOGICAL = "Std.Do.SPred.Tactic.tautological",
-    PROP_AS_SPRED_TAUTOLOGY = "Std.Do.SPred.Tactic.PropAsSPredTautology",
-    SPECIALIZE_IMP_STATEFUL = "Std.Do.SPred.Tactic.Specialize.imp_stateful",
-    SPECIALIZE_IMP_PURE = "Std.Do.SPred.Tactic.Specialize.imp_pure",
-    SPECIALIZE_PURE_TAUT = "Std.Do.SPred.Tactic.Specialize.pure_taut",
-    SPECIALIZE_FORALL = "Std.Do.SPred.Tactic.Specialize.forall",
-    SPECIALIZE_FOCUS = "Std.Do.SPred.Tactic.Specialize.focus",
-    SPECIALIZE_PURE_START = "Std.Do.SPred.Tactic.Specialize.pure_start",
-    SPECIALIZE = "specialize",
-    TRACE_SPECIALIZE = "Meta.Tactic.Do.specialize",
-    KIND_MSPECIALIZE = "Lean.Parser.Tactic.mspecialize",
-    KIND_MSPECIALIZE_PURE = "Lean.Parser.Tactic.mspecializePure",
-    KIND_APP = "Lean.Parser.Term.app",
+names! {
+    SPRED = "Std.Do.SPred";
+    SPRED_IMP = "Std.Do.SPred.imp";
+    SPRED_FORALL = "Std.Do.SPred.forall";
+    SPRED_ENTAILS_TRANS = "Std.Do.SPred.entails.trans";
+    IS_PURE = "Std.Do.SPred.Tactic.IsPure";
+    TAUTOLOGICAL = "Std.Do.SPred.Tactic.tautological";
+    PROP_AS_SPRED_TAUTOLOGY = "Std.Do.SPred.Tactic.PropAsSPredTautology";
+    SPECIALIZE_IMP_STATEFUL = "Std.Do.SPred.Tactic.Specialize.imp_stateful";
+    SPECIALIZE_IMP_PURE = "Std.Do.SPred.Tactic.Specialize.imp_pure";
+    SPECIALIZE_PURE_TAUT = "Std.Do.SPred.Tactic.Specialize.pure_taut";
+    SPECIALIZE_FORALL = "Std.Do.SPred.Tactic.Specialize.forall";
+    SPECIALIZE_FOCUS = "Std.Do.SPred.Tactic.Specialize.focus";
+    SPECIALIZE_PURE_START = "Std.Do.SPred.Tactic.Specialize.pure_start";
+    SPECIALIZE = "specialize";
+    TRACE_SPECIALIZE = "Meta.Tactic.Do.specialize";
+    KIND_MSPECIALIZE = "Lean.Parser.Tactic.mspecialize";
+    KIND_MSPECIALIZE_PURE = "Lean.Parser.Tactic.mspecializePure";
+    KIND_APP = "Lean.Parser.Term.app";
 }
 
 const MODULE: &str = "Lean.Elab.Tactic.Do.ProofMode.Specialize";

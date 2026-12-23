@@ -32,6 +32,8 @@ pub mod made;
 pub mod mag;
 pub mod mem;
 pub mod modname;
+/// spec 002 FR44: which name a text is.
+pub mod names;
 pub mod natives;
 pub mod number;
 /// spec 031 FR106: what the process observes, for a recorder.

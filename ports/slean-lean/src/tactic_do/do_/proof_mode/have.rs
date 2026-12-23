@@ -19,7 +19,6 @@ use crate::tactic_do::do_::proof_mode::m_goal::{
 use crate::tactic_do::util::{
     app_c1, arg, consume_mdata, is_of_kind, meta, mk_const1, mk_synthetic_opaque, mvar_id_bang,
 };
-use crate::tactic_do_name;
 use lean_types::List;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResultApi;
@@ -28,14 +27,14 @@ use lean_types::lean::expr::{Expr, ExprApi};
 use lean_types::monad::TacticM;
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    SPRED = "Std.Do.SPred",
-    HAVE_DUP = "Std.Do.SPred.Tactic.Have.dup",
-    HAVE_HAVE = "Std.Do.SPred.Tactic.Have.have",
-    HAVE_REPLACE = "Std.Do.SPred.Tactic.Have.replace",
-    KIND_MDUP = "Lean.Parser.Tactic.mdup",
-    KIND_MHAVE = "Lean.Parser.Tactic.mhave",
-    KIND_MREPLACE = "Lean.Parser.Tactic.mreplace",
+names! {
+    SPRED = "Std.Do.SPred";
+    HAVE_DUP = "Std.Do.SPred.Tactic.Have.dup";
+    HAVE_HAVE = "Std.Do.SPred.Tactic.Have.have";
+    HAVE_REPLACE = "Std.Do.SPred.Tactic.Have.replace";
+    KIND_MDUP = "Lean.Parser.Tactic.mdup";
+    KIND_MHAVE = "Lean.Parser.Tactic.mhave";
+    KIND_MREPLACE = "Lean.Parser.Tactic.mreplace";
 }
 
 /// `elabMDup`: `mdup h => h₂`.

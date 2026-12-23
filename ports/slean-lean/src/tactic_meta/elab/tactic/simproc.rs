@@ -17,10 +17,10 @@ use lean_types::monad::{CommandM, CoreM, MetaM, TermFamily};
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    N_SIMPROC = "Lean.Meta.Simp.Simproc",
-    N_DSIMPROC = "Lean.Meta.Simp.DSimproc",
-    K_SIMPROC_PATTERN = "Lean.Parser.simprocPattern",
+names! {
+    N_SIMPROC = "Lean.Meta.Simp.Simproc";
+    N_DSIMPROC = "Lean.Meta.Simp.DSimproc";
+    K_SIMPROC_PATTERN = "Lean.Parser.simprocPattern";
 }
 
 /// `elabSimprocPattern stx`: the pattern term, elaborated in a fresh `TermElabM` with its
@@ -128,15 +128,15 @@ pub fn command_elab_simproc_pattern(m: &mut CommandM<'_>, stx: &Syntax) -> Res<(
     Ok(())
 }
 
-crate::name! {
-    K_SIMPROC_PATTERN_BUILTIN = "Lean.Parser.simprocPatternBuiltin",
-    N_REGISTER_BUILTIN_SIMPROC = "Lean.Meta.Simp.registerBuiltinSimproc",
-    N_REGISTER_BUILTIN_DSIMPROC = "Lean.Meta.Simp.registerBuiltinDSimproc",
-    N_KEY = "Lean.Meta.DiscrTree.Key",
-    N_LIST_NIL = "List.nil",
-    N_LIST_CONS = "List.cons",
-    N_LIST_TO_ARRAY = "List.toArray",
-    N_DECLARE = "declare",
+names! {
+    K_SIMPROC_PATTERN_BUILTIN = "Lean.Parser.simprocPatternBuiltin";
+    N_REGISTER_BUILTIN_SIMPROC = "Lean.Meta.Simp.registerBuiltinSimproc";
+    N_REGISTER_BUILTIN_DSIMPROC = "Lean.Meta.Simp.registerBuiltinDSimproc";
+    N_KEY = "Lean.Meta.DiscrTree.Key";
+    N_LIST_NIL = "List.nil";
+    N_LIST_CONS = "List.cons";
+    N_LIST_TO_ARRAY = "List.toArray";
+    N_DECLARE = "declare";
 }
 
 lean_obj::import! {

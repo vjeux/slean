@@ -13,7 +13,7 @@ struct PtrOps;
 
 impl KeyOps for PtrOps {
     fn hash(&self, k: &Obj) -> u64 {
-        slean_leanobj::statics::mix_hash(k.addr() as u64, 11)
+        slean_base::hash::mix_hash(k.addr() as u64, 11)
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
         a.addr() == b.addr()

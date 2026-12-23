@@ -89,7 +89,7 @@ pub fn log_to_string(log: &LArray<LogEntry>) -> LString {
     pretty(log_format(log))
 }
 
-crate::static_name! {
+names! {
     COMPILER_IR = "Compiler.IR";
 }
 
@@ -593,7 +593,7 @@ fn _unused(n: &Name) -> bool {
     matches!(n.view(), NameView::Anonymous)
 }
 
-crate::static_name! {
+names! {
     LEAN_IR_DECL_MAP_EXT = "Lean.IR.declMapExt";
     ALL = "all";
 }

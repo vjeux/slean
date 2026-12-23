@@ -9,6 +9,7 @@
 //! compiler and the IR it was compiled from.
 
 use crate::code::{FxMap, FxSet};
+use slean_base::name;
 use slean_base::part::Part;
 use slean_base::toolchain::Toolchain;
 use std::collections::{BTreeMap, BTreeSet};
@@ -54,19 +55,24 @@ pub fn undefined_symbols(path: &Path) -> Result<Vec<String>, String> {
 /// library's gets any of Lean's modules through it, which nothing in it names: all of them then.
 fn imported_modules(undefined: &[String], search_path: &[PathBuf]) -> Vec<Name> {
     let has = |m: &Name| FileEnv::has_module(search_path, m);
-    let (mut lean, others): (Vec<Name>, Vec<Name>) = undefined
-        .iter()
-        .filter_map(|s| s.strip_prefix("initialize_"))
-        .map(|m| Name::from_dotted(&m.replace('_', ".")))
-        .partition(has);
+    let inits = undefined.iter().filter(|s| s.starts_with("initialize_"));
+    let (lean, others): (Vec<_>, Vec<_>) = inits
+        .map(|s| initialized_by(s))
+        .partition(|m| m.as_ref().is_some_and(has));
+    let mut lean = lean.into_iter().flatten().collect();
     if !others.is_empty() {
         and_all_of_leans(&mut lean, search_path);
     }
     lean
 }
 
+/// The module whose initializer has the symbol `s`: `initialize_` and the module's name mangled.
+fn initialized_by(s: &str) -> Option<Name> {
+    Name::demangle(s.strip_prefix("initialize_")?)
+}
+
 fn and_all_of_leans(modules: &mut Vec<Name>, search_path: &[PathBuf]) {
-    let all = ["Init", "Std", "Lean", "Lake"].map(Name::from_dotted);
+    let all = [name!("Init"), name!("Std"), name!("Lean"), name!("Lake")].map(Name::from);
     let there = all.into_iter();
     modules.extend(there.filter(|m| FileEnv::has_module(search_path, m)));
     modules.sort_by_cached_key(Name::to_string);
@@ -106,10 +112,8 @@ pub fn of_leans(
     asked: &BTreeSet<String>,
     search_path: &[PathBuf],
 ) -> Result<BTreeSet<String>, String> {
-    let is_module = |s: &str| {
-        let name = s.strip_prefix("initialize_").map(|m| m.replace('_', "."));
-        name.is_some_and(|m| FileEnv::has_module(search_path, &Name::from_dotted(&m)))
-    };
+    let is_module =
+        |s: &str| initialized_by(s).is_some_and(|m| FileEnv::has_module(search_path, &m));
     let (functions, others): (BTreeSet<&String>, BTreeSet<&String>) =
         asked.iter().partition(|s| s.starts_with("l_"));
     let mut leans: BTreeSet<String> = others
@@ -509,7 +513,7 @@ pub fn shim_name(
     let mut parts = vec![compiler.as_str(), ir.as_str()];
     parts.extend(wanted.iter().chain(&inits).map(String::as_str));
     let name = &format!("{prefix}_{}", shim_key(&parts));
-    Ok(Some(Name::from_dotted(name)))
+    Ok(Some(Name::anonymous().str(name)))
 }
 
 /// The functions (`l_…`) and module initializers (`initialize_…`) of `undefined` that the
@@ -768,7 +772,8 @@ mod tests {
     fn imported_modules_from_initializers() {
         let dir = std::env::temp_dir().join(format!("slean-shim-test-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("Lake/Util")).unwrap();
-        for m in ["Init", "Std", "Lean", "Lake/Util/NativeLib"] {
+        std::fs::create_dir_all(dir.join("My_Mod")).unwrap();
+        for m in ["Init", "Std", "Lean", "Lake/Util/NativeLib", "My_Mod/1"] {
             std::fs::write(dir.join(format!("{m}.ir")), b"").unwrap();
         }
         let of = |undefined: &[&str]| -> Vec<String> {
@@ -780,6 +785,16 @@ mod tests {
         assert_eq!(
             of(&["initialize_Init", lake, "l_Lean_foo"]),
             ["Init", "Lake.Util.NativeLib"]
+        );
+        // (`_` and a part that begins with a digit are written so in a symbol)
+        let mine = "initialize_My__Mod_001";
+        let named = Name::anonymous()
+            .str("My_Mod")
+            .str("1")
+            .mangle("initialize_");
+        assert_eq!(
+            (of(&[mine]), named.as_str()),
+            (vec!["My_Mod.«1»".to_string()], mine)
         );
         let all = ["Init", "Lake.Util.NativeLib", "Lean", "Std"];
         assert_eq!(of(&["initialize_Init", lake, "initialize_p_Other"]), all);

@@ -5,7 +5,6 @@
 
 #![forbid(unsafe_code)]
 
-use crate::core::rt::names::name_dotted;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Except, ExceptApi, Name};
@@ -184,7 +183,7 @@ pub fn run_sat_solver(
 /// clauses added to the incremental solver, and the solver run: a counterexample's equations when
 /// satisfiable, the LRAT certificate (from the LRAT bitblaster) when not.
 pub fn check_bit_vec(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
-    let bv = name_dotted("Meta.Tactic.bv");
+    let bv = lean_name!("Meta.Tactic.bv");
     crate::core::rt::trace::with_trace_node(
         d,
         &bv,
@@ -210,10 +209,7 @@ fn trace_str(d: &mut CegarM<'_>, cls: &Name, msg: String) -> Res<()> {
 }
 
 fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
-    let (bv, sat) = (
-        name_dotted("Meta.Tactic.bv"),
-        name_dotted("Meta.Tactic.sat"),
-    );
+    let (bv, sat) = (lean_name!("Meta.Tactic.bv"), lean_name!("Meta.Tactic.sat"));
     let ctx = super::basic::get_tactic_context(d);
     let bv_expr = d.with_state(|s| s.sat_expr().bv_expr().clone());
     let state = take_bv_state(d);

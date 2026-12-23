@@ -15,7 +15,6 @@ use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::{get_tag, get_type, throw_error};
 use crate::tactic_do::do_::conjunctive_pre::match_expr;
 use crate::tactic_do::util::{app3_q, has_macro_scopes, is_app_of, mk_const0, mvar_id_bang};
-use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -28,18 +27,18 @@ use lean_types::lean::meta::sym::intro::IntrosResultView;
 use lean_types::monad::{MetaM, SymM, VCGenM};
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    PROD = "Prod",
-    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    LE_OF_FORALL_LE = "Lean.Order.le_of_forall_le",
-    TRUE = "True",
-    TRUE_INTRO = "True.intro",
-    AND = "And",
-    AND_INTRO = "And.intro",
-    AND_LEFT = "And.left",
-    AND_RIGHT = "And.right",
-    EQ = "Eq",
-    EQ_REFL = "Eq.refl",
+names! {
+    PROD = "Prod";
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
+    LE_OF_FORALL_LE = "Lean.Order.le_of_forall_le";
+    TRUE = "True";
+    TRUE_INTRO = "True.intro";
+    AND = "And";
+    AND_INTRO = "And.intro";
+    AND_LEFT = "And.left";
+    AND_RIGHT = "And.right";
+    EQ = "Eq";
+    EQ_REFL = "Eq.refl";
 }
 
 /// `synthInstanceOpt? cls xs`: the class application `@cls x₁ … xₙ` completed to an instance,

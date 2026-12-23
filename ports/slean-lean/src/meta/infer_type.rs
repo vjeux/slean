@@ -394,7 +394,7 @@ impl ArrowProp {
     }
 }
 
-crate::static_name! {
+names! {
     N_OUT_PARAM = "outParam";
 }
 

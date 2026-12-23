@@ -15,10 +15,10 @@ use lean_types::{List, Prod};
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    N_TRUE = "True",
-    N_FALSE = "False",
-    N_X = "x",
+names! {
+    N_TRUE = "True";
+    N_FALSE = "False";
+    N_X = "x";
 }
 
 /// `mkImpossibleNegType mainGoal goalType cfg`: `∀ ms, ¬(∀ xs, body)` over the goal's expression
@@ -101,8 +101,8 @@ pub fn mk_impossible_neg_type(
     })
 }
 
-crate::name! {
-    N_IMPOSSIBLE_KIND = "_impossible",
+names! {
+    N_IMPOSSIBLE_KIND = "_impossible";
 }
 
 lean_obj::global! {

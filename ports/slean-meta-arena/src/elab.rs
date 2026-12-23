@@ -13,6 +13,8 @@
 use crate::R;
 use crate::elab_app::{App, Arg, NamedArg, elab_app_args};
 use crate::{ArenaCtx, Checker, MVarKind, decline, defeq, infer, inst, level};
+use slean_base::name;
+use slean_base::names::NameLit;
 use slean_kernel::level::LevelOps as _;
 use slean_term::decl::ConstantInfo;
 use slean_term::{
@@ -386,16 +388,16 @@ impl ElabNames {
         let ab = st.mk_name_str(ab, "_hyg");
         let arrow_binder = st.mk_name_num(ab, 0);
         ElabNames {
-            nat: st.mk_name_from_dotted("Nat"),
-            char_of_nat: st.mk_name_from_dotted("Char.ofNat"),
-            of_nat: st.mk_name_from_dotted("OfNat"),
-            of_nat_of_nat: st.mk_name_from_dotted("OfNat.ofNat"),
-            auto_param: st.mk_name_from_dotted("autoParam"),
-            opt_param: st.mk_name_from_dotted("optParam"),
-            out_param: st.mk_name_from_dotted("outParam"),
-            coe_m: st.mk_name_from_dotted("Lean.Internal.coeM"),
-            coe_t: st.mk_name_from_dotted("CoeT"),
-            semi_out_param: st.mk_name_from_dotted("semiOutParam"),
+            nat: st.mk_name_lit(name!("Nat")),
+            char_of_nat: st.mk_name_lit(name!("Char.ofNat")),
+            of_nat: st.mk_name_lit(name!("OfNat")),
+            of_nat_of_nat: st.mk_name_lit(name!("OfNat.ofNat")),
+            auto_param: st.mk_name_lit(name!("autoParam")),
+            opt_param: st.mk_name_lit(name!("optParam")),
+            out_param: st.mk_name_lit(name!("outParam")),
+            coe_m: st.mk_name_lit(name!("Lean.Internal.coeM")),
+            coe_t: st.mk_name_lit(name!("CoeT")),
+            semi_out_param: st.mk_name_lit(name!("semiOutParam")),
             arrow_binder,
         }
     }
@@ -914,7 +916,7 @@ fn compound_info_idx(term: &ElabTerm) -> u32 {
 
 /// `isPrivateName n` (Lean/PrivateName.lean): `_private` at the root of `n`.
 fn is_private_name<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut n: NameId) -> bool {
-    let header = C::static_name(chk, "_private");
+    let header = C::static_name(chk, name!("_private"));
     while n != header {
         n = match chk.st.name_view(n) {
             NameView::Str(p, _) | NameView::Num(p, _) => p,
@@ -1385,15 +1387,15 @@ fn name_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: NameId) -> R<ExprId> {
         }
     };
     if simple {
-        const MK_STR: [&str; 8] = [
-            "Lean.Name.mkStr1",
-            "Lean.Name.mkStr2",
-            "Lean.Name.mkStr3",
-            "Lean.Name.mkStr4",
-            "Lean.Name.mkStr5",
-            "Lean.Name.mkStr6",
-            "Lean.Name.mkStr7",
-            "Lean.Name.mkStr8",
+        const MK_STR: [NameLit; 8] = [
+            name!("Lean.Name.mkStr1"),
+            name!("Lean.Name.mkStr2"),
+            name!("Lean.Name.mkStr3"),
+            name!("Lean.Name.mkStr4"),
+            name!("Lean.Name.mkStr5"),
+            name!("Lean.Name.mkStr6"),
+            name!("Lean.Name.mkStr7"),
+            name!("Lean.Name.mkStr8"),
         ];
         let ctor_name = C::static_name(chk, MK_STR[parts.len() - 1]);
         if chk.find_or_load_const(ctor_name).is_none() {
@@ -1406,9 +1408,9 @@ fn name_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: NameId) -> R<ExprId> {
         }
         return Ok(e);
     }
-    let nm_anon = C::static_name(chk, "Lean.Name.anonymous");
-    let nm_str = C::static_name(chk, "Lean.Name.str");
-    let nm_num = C::static_name(chk, "Lean.Name.num");
+    let nm_anon = C::static_name(chk, name!("Lean.Name.anonymous"));
+    let nm_str = C::static_name(chk, name!("Lean.Name.str"));
+    let nm_num = C::static_name(chk, name!("Lean.Name.num"));
     if chk.find_or_load_const(nm_anon).is_none()
         || chk.find_or_load_const(nm_str).is_none()
         || chk.find_or_load_const(nm_num).is_none()

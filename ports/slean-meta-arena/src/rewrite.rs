@@ -13,6 +13,7 @@ use crate::synth::SynthHost;
 use crate::terms::{app_args, is_app_of, mk_const};
 use crate::{ArenaCtx, Checker, MVarKind, Transparency, decline};
 use slean_base::hash::table::FxHashSet;
+use slean_base::name;
 use slean_kernel::walk;
 use slean_term::{BinderInfo, ExprId, ExprView, NameId, NatValue, Terms as _, TermsMut as _};
 
@@ -308,29 +309,29 @@ pub struct RewriteConfig {
 pub(crate) fn mk_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<ExprId> {
     let ty = crate::infer::infer_type(chk, a)?;
     let u = crate::infer::get_level(chk, ty)?;
-    let c = mk_const(chk, "Eq", &[u]);
+    let c = mk_const(chk, name!("Eq"), &[u]);
     Ok(chk.st.mk_apps(c, &[ty, a, b]))
 }
 
 /// `mkEqSymm h`.
 fn mk_eq_symm<C: ArenaCtx>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
-    if is_app_of(chk, h, "Eq.refl") {
+    if is_app_of(chk, h, name!("Eq.refl")) {
         return Ok(h);
     }
     // `infer h`: `whnfD (← inferType h)`.
     let ty = crate::infer::infer_type(chk, h)?;
     let ty = crate::funinfo::default_whnf(chk, ty)?;
-    let Some(args) = app_args(chk, ty, "Eq", 3) else {
+    let Some(args) = app_args(chk, ty, name!("Eq"), 3) else {
         return decline("mkEqSymm: equality proof expected");
     };
     let u = crate::infer::get_level(chk, args[0])?;
-    let c = mk_const(chk, "Eq.symm", &[u]);
+    let c = mk_const(chk, name!("Eq.symm"), &[u]);
     Ok(chk.st.mk_apps(c, &[args[0], args[1], args[2], h]))
 }
 
 /// Whether `binderNameHint` occurs in `e` (`hasBinderNameHint`).
 pub(crate) fn has_binder_name_hint<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
-    let hint = C::static_name(chk, "binderNameHint");
+    let hint = C::static_name(chk, name!("binderNameHint"));
     let is_hint = |x| matches!(chk.st.expr_view(x), ExprView::Const(c, _) if c == hint);
     walk::find(&chk.st, e, |_, _| true, is_hint)
 }
@@ -387,20 +388,20 @@ pub fn rewrite<C: SynthHost>(
     };
     let heq = chk.st.mk_apps(heq, &mvars);
     // An `↔` rule rewrites by `propext`.
-    let (heq, ty) = match app_args(chk, ty, "Iff", 2) {
+    let (heq, ty) = match app_args(chk, ty, name!("Iff"), 2) {
         Some(ab) => {
             let eq_ty = mk_eq(chk, ab[0], ab[1])?;
-            let c = mk_const(chk, "propext", &[]);
+            let c = mk_const(chk, name!("propext"), &[]);
             (chk.st.mk_apps(c, &[ab[0], ab[1], heq]), eq_ty)
         }
         None => (heq, ty),
     };
     // `matchEq? heqType`: the type, or its `whnf`.
-    let sides = match app_args(chk, ty, "Eq", 3) {
+    let sides = match app_args(chk, ty, name!("Eq"), 3) {
         Some(s) => s,
         None => {
             let w = chk.whnf(ty)?;
-            match app_args(chk, w, "Eq", 3) {
+            match app_args(chk, w, name!("Eq"), 3) {
                 Some(s) => s,
                 None => {
                     return Ok(Rewritten {
@@ -449,7 +450,7 @@ pub fn rewrite<C: SynthHost>(
     let e_new = crate::inst(chk, e_new);
     let binder_name_hint = has_binder_name_hint(chk, rhs);
     let e_type = crate::infer::infer_type(chk, e)?;
-    let a_name = C::static_name(chk, "_a");
+    let a_name = C::static_name(chk, name!("_a"));
     let motive = chk.st.mk_lam(a_name, alpha, e_abst, BinderInfo::Default);
     let failed = |outcome| Rewritten {
         mvars: mvars.clone(),
@@ -479,7 +480,7 @@ pub fn rewrite<C: SynthHost>(
     }
     let u1 = crate::infer::get_level(chk, alpha)?;
     let u2 = crate::infer::get_level(chk, e_type)?;
-    let congr_arg = C::static_name(chk, "congrArg");
+    let congr_arg = C::static_name(chk, name!("congrArg"));
     let ls = chk.st.intern_levels(&[u1, u2]);
     let c = chk.st.mk_const(congr_arg, ls);
     let eq_proof = chk.st.mk_apps(c, &[alpha, e_type, lhs, rhs, motive, heq]);

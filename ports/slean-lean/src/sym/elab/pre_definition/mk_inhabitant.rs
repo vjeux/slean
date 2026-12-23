@@ -14,11 +14,11 @@ use lean_types::lean::message::MessageData;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-crate::name! {
-    INHABITED = "Inhabited",
-    INHABITED_MK = "Inhabited.mk",
-    NONEMPTY = "Nonempty",
-    INST = "inst",
+names! {
+    INHABITED = "Inhabited";
+    INHABITED_MK = "Inhabited.mk";
+    NONEMPTY = "Nonempty";
+    INST = "inst";
 }
 
 fn cst(n: &Name, ls: Vec<Level>) -> Expr {

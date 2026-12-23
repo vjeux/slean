@@ -13,7 +13,7 @@ use lean_types::lean::parser::extension::{
     AliasValue, AliasValueApi, ParserAliasInfo, ParserAliasInfoApi,
 };
 
-use slean_lean::core::rt::names::{Part as P, name_parts as name};
+use slean_lean::core::rt::names::{Component as P, name_parts as name};
 
 lean_obj::import! {
     /// `Lean.Parser.andthen` as a value

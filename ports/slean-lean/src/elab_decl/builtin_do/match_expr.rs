@@ -187,7 +187,7 @@ pub fn elab_do_match_expr(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) ->
         let f = q.ident(
             "instantiateMVarsIfMVarApp",
             name_of(&["instantiateMVarsIfMVarApp"]),
-            vec![pre_decl("Lean.Meta.instantiateMVarsIfMVarApp")],
+            vec![pre_decl(name!("Lean.Meta.instantiateMVarsIfMVarApp"))],
         );
         let rhs = q.node(
             K_DO_EXPR.get(),

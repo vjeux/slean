@@ -1,6 +1,7 @@
 //! `Lean.Elab.Tactic.Do.ProofMode.Exfalso` (`Lean/Elab/Tactic/Do/ProofMode/Exfalso.lean`):
 //! `mexfalso`.
 
+use crate::const_exprs;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::tactic::calls;
@@ -12,7 +13,6 @@ use crate::tactic_do::do_::proof_mode::m_goal::{
     mgoal_to_expr, parse_mgoal_q, spred_mk_pure, with_target,
 };
 use crate::tactic_do::util::{app_c1, meta};
-use crate::{cexpr, tactic_do_name};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoalApi;
@@ -21,8 +21,8 @@ use lean_types::lean::level::Level;
 use lean_types::monad::TacticM;
 use lean_types::prelude::*;
 
-tactic_do_name! { SPRED_EXFALSO = "Std.Do.SPred.exfalso" }
-cexpr! { FALSE_EXPR = "False" }
+names! { SPRED_EXFALSO = "Std.Do.SPred.exfalso"; }
+const_exprs! { FALSE_EXPR = "False" }
 
 /// `falseProp u σs`: `⌜False⌝`.
 pub fn false_prop(u: &Level, σs: &Expr) -> Expr {

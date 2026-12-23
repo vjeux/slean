@@ -1,6 +1,6 @@
 //! Names built from literal components: [`name`] for Lean's closed terms (a call site's literal
-//! components, which compiled Lean allocates once), [`name_dotted`] for the same given as one
-//! dotted literal, [`name_fresh`] for components known only at run time (what compiled Lean
+//! components, which compiled Lean allocates once), [`of`] for the same given as one text, a [`NameLit`]
+//! that is checked when slean is compiled, [`name_fresh`] for components known only at run time (what compiled Lean
 //! builds at each call), and [`name_parts`] for names with numeric components (startup
 //! registrations' hygienic names). Every port uses these instead of a local fold (PLAN Phase 1 #5;
 //! the cache was slean-core's `rt::names::name`, perf-rt).
@@ -8,6 +8,7 @@
 use lean_obj::LString;
 use lean_types::init::prelude::{Name, NameApi as _, NameView};
 use slean_base::hash::table::{FxHashMap, FxHasher};
+use slean_base::names::{NameLit, Part};
 use std::cell::{Cell, RefCell};
 use std::mem::ManuallyDrop;
 
@@ -65,7 +66,7 @@ pub fn name(parts: &[&str]) -> Name {
 
 type ByAddr = FxHashMap<(usize, usize), (Box<[Box<str>]>, Name)>;
 type ByContent = FxHashMap<u64, Vec<(Box<[Box<str>]>, Name)>>;
-type DottedByAddr = FxHashMap<(usize, usize), (Box<str>, Name)>;
+type OfLiterals = FxHashMap<(usize, usize), Name>;
 
 thread_local! {
     /// [`name`]'s cache, by the literal's address and length.
@@ -74,8 +75,8 @@ thread_local! {
     /// [`name_by_content`]'s cache, by the components' FxHash: each built name with its
     /// components.
     static CACHE: RefCell<ManuallyDrop<ByContent>> = RefCell::new(ManuallyDrop::new(FxHashMap::default()));
-    /// [`name_dotted`]'s cache, by the literal's address and length.
-    static DOTTED_BY_ADDR: RefCell<ManuallyDrop<DottedByAddr>> =
+    /// [`of`]'s names, by their texts' addresses and lengths: those of `'static` texts, which stay.
+    static OF_LITERALS: RefCell<ManuallyDrop<OfLiterals>> =
         RefCell::new(ManuallyDrop::new(FxHashMap::default()));
     /// Whether this thread registered [`release_at_thread_end`].
     static AT_THREAD_END: Cell<bool> = const { Cell::new(false) };
@@ -95,14 +96,22 @@ fn release_at_end() {
 extern "C" fn release_at_thread_end(_: *mut core::ffi::c_void) {
     let by_addr = BY_ADDR.try_with(|c| std::mem::take(&mut **c.borrow_mut()));
     let cache = CACHE.try_with(|c| std::mem::take(&mut **c.borrow_mut()));
-    let dotted = DOTTED_BY_ADDR.try_with(|c| std::mem::take(&mut **c.borrow_mut()));
-    drop((by_addr, cache, dotted));
+    let literals = OF_LITERALS.try_with(|c| std::mem::take(&mut **c.borrow_mut()));
+    drop((by_addr, cache, literals));
     let _ = AT_THREAD_END.try_with(|c| c.set(false));
 }
 
 /// A bound on the names a thread keeps in each cache (a caller passing names it reads at run
 /// time would otherwise grow them without end); past it, names are built at every call.
 const MAX_CACHED: usize = 1 << 16;
+
+/// What `build` makes, off the heartbeat count, as a closed term is (`LeanLazy` too).
+fn off_the_heartbeats(build: impl FnOnce() -> Name) -> Name {
+    let before = slean_leanobj::abi::heartbeats();
+    let n = build();
+    slean_leanobj::abi::set_heartbeats(before);
+    n
+}
 
 /// [`name`]'s second level: by the components' FxHash.
 fn name_by_content(parts: &[&str]) -> Name {
@@ -136,11 +145,8 @@ fn name_by_content(parts: &[&str]) -> Name {
     if full {
         return build();
     }
-    // built off the heartbeat count, as a closed term is (`LeanLazy` too); released at the
-    // thread's end ([`release_at_end`])
-    let hb = slean_leanobj::abi::heartbeats();
-    let n = build();
-    slean_leanobj::abi::set_heartbeats(hb);
+    // released at the thread's end ([`release_at_end`])
+    let n = off_the_heartbeats(build);
     let key: Box<[Box<str>]> = parts.iter().map(|s| Box::<str>::from(*s)).collect();
     release_at_end();
     CACHE.with(|c| c.borrow_mut().entry(h).or_default().push((key, n.clone())));
@@ -156,53 +162,41 @@ pub fn name_fresh(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
 }
 
-/// [`name`] of a dotted literal (`"Lean.Parser.Term.app"`): its components split at dots, the
-/// name built once per thread (keyed by the literal's address, then its contents).
-pub fn name_dotted(dotted: &str) -> Name {
-    let addr = (dotted.as_ptr() as usize, dotted.len());
-    let hit = DOTTED_BY_ADDR.with(|c| {
-        c.borrow()
-            .get(&addr)
-            .and_then(|(k, n)| (&**k == dotted).then(|| n.clone()))
-    });
-    if let Some(n) = hit {
+/// The name that stands in the source as `lit`, built once per thread ([`lean_name!`](crate::lean_name)).
+pub fn of(lit: NameLit) -> Name {
+    let text = lit.text();
+    let addr = (text.as_ptr() as usize, text.len());
+    if let Some(n) = OF_LITERALS.with(|c| c.borrow().get(&addr).cloned()) {
         return n;
     }
-    let parts: Vec<&str> = dotted.split('.').collect();
-    let n = name_by_content(&parts);
-    DOTTED_BY_ADDR.with(|c| {
-        let mut c = c.borrow_mut();
-        if c.len() < MAX_CACHED {
-            c.insert(addr, (Box::from(dotted), n.clone()));
-        }
-    });
+    let strings: Option<Vec<&str>> = lit
+        .parts()
+        .map(|p| match p {
+            Part::Str(s) => Some(s),
+            Part::Num(_) | Part::Big(_) => None,
+        })
+        .collect();
+    let n = match strings {
+        Some(parts) => name_by_content(&parts),
+        None => off_the_heartbeats(|| lean_types::names::of(lit)),
+    };
+    release_at_end();
+    OF_LITERALS.with(|c| c.borrow_mut().insert(addr, n.clone()));
     n
 }
 
 /// A component of [`name_parts`]: a string or a number.
 #[derive(Clone, Copy, Debug)]
-pub enum Part {
+pub enum Component {
     S(&'static str),
     N(u64),
 }
 
 /// The name with these components, strings and numbers, built at each call: the hygienic names
 /// of startup registrations (`_private.M.0.….initFn._@.M.123._hygCtx._hyg.2`), each used once.
-pub fn name_parts(parts: &[Part]) -> Name {
+pub fn name_parts(parts: &[Component]) -> Name {
     parts.iter().fold(Name::anonymous(), |n, p| match p {
-        Part::S(s) => Name::str(n, LString::new(s)),
-        Part::N(k) => Name::num(n, lean_obj::Nat::from_u64(*k)),
+        Component::S(s) => Name::str(n, LString::new(s)),
+        Component::N(k) => Name::num(n, lean_obj::Nat::from_u64(*k)),
     })
-}
-
-/// The name Lean prints as `dotted`, a component of digits a number (`_private.M.0.T`), built at
-/// each call: the closed constants that hold a declaration's name (`deriving TypeName`'s
-/// instances, each computed once by its constant).
-pub fn printed_name(dotted: &str) -> Name {
-    dotted
-        .split('.')
-        .fold(Name::anonymous(), |n, c| match c.parse::<u64>() {
-            Ok(k) => Name::num(n, lean_obj::Nat::from_u64(k)),
-            Err(_) => Name::str(n, LString::new(c)),
-        })
 }

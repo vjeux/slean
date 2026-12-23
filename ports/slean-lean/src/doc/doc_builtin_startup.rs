@@ -31,8 +31,8 @@ pub fn init_fn_lean_output_ext() -> Result<Obj, IoError> {
         lean_types::Option::none(),
         AsyncMode::local(),
         sh(crate::data::data::options::private_name(
-            "Lean.Elab.DocString.Builtin",
-            "Lean.Doc.leanOutputExt",
+            name!("Lean.Elab.DocString.Builtin"),
+            name!("Lean.Doc.leanOutputExt"),
         )),
         false,
         false,

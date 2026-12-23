@@ -4,8 +4,6 @@
 //!
 //! Safe code over lean-types handles; its C entries are
 //! generated (by its `#[lean_export]` attributes).
-
-use crate::name;
 use lean_obj::{Int, Nat};
 use lean_types::List;
 use lean_types::init::grind::ring::comm_solver::{
@@ -16,18 +14,18 @@ use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
 use lean_types::prelude::*;
 
-name! {
-    POWER_MK = "Lean.Grind.CommRing.Power.mk",
-    MON_UNIT = "Lean.Grind.CommRing.Mon.unit",
-    MON_MULT = "Lean.Grind.CommRing.Mon.mult",
-    POLY_NUM = "Lean.Grind.CommRing.Poly.num",
-    POLY_ADD = "Lean.Grind.CommRing.Poly.add",
-    EXPR_NUM = "Lean.Grind.CommRing.Expr.num",
-    EXPR_INT_CAST = "Lean.Grind.CommRing.Expr.intCast",
-    EXPR_NAT_CAST = "Lean.Grind.CommRing.Expr.natCast",
-    EXPR_VAR = "Lean.Grind.CommRing.Expr.var",
-    RARRAY_LEAF = "Lean.RArray.leaf",
-    RARRAY_BRANCH = "Lean.RArray.branch",
+names! {
+    POWER_MK = "Lean.Grind.CommRing.Power.mk";
+    MON_UNIT = "Lean.Grind.CommRing.Mon.unit";
+    MON_MULT = "Lean.Grind.CommRing.Mon.mult";
+    POLY_NUM = "Lean.Grind.CommRing.Poly.num";
+    POLY_ADD = "Lean.Grind.CommRing.Poly.add";
+    EXPR_NUM = "Lean.Grind.CommRing.Expr.num";
+    EXPR_INT_CAST = "Lean.Grind.CommRing.Expr.intCast";
+    EXPR_NAT_CAST = "Lean.Grind.CommRing.Expr.natCast";
+    EXPR_VAR = "Lean.Grind.CommRing.Expr.var";
+    RARRAY_LEAF = "Lean.RArray.leaf";
+    RARRAY_BRANCH = "Lean.RArray.branch";
 }
 
 /// `RArray.toExpr type id (RArray.ofFn (vars[·]))` (shared by `Sym.Arith.Norm` and `grind` proof builders).
@@ -62,16 +60,15 @@ pub fn mk_context(
     Ok(go(&leaf, &branch, ty, vars, 0, vars.len()))
 }
 
-name! {
-    _TO_EXPR_SENTINEL = "",
-    EXPR_ADD = "Lean.Grind.CommRing.Expr.add",
-    EXPR_MUL = "Lean.Grind.CommRing.Expr.mul",
-    EXPR_SUB = "Lean.Grind.CommRing.Expr.sub",
-    EXPR_NEG = "Lean.Grind.CommRing.Expr.neg",
-    EXPR_POW = "Lean.Grind.CommRing.Expr.pow",
-    NEG_NEG = "Neg.neg",
-    INT = "Int",
-    INT_INST_NEG = "Int.instNegInt",
+names! {
+    EXPR_ADD = "Lean.Grind.CommRing.Expr.add";
+    EXPR_MUL = "Lean.Grind.CommRing.Expr.mul";
+    EXPR_SUB = "Lean.Grind.CommRing.Expr.sub";
+    EXPR_NEG = "Lean.Grind.CommRing.Expr.neg";
+    EXPR_POW = "Lean.Grind.CommRing.Expr.pow";
+    NEG_NEG = "Neg.neg";
+    INT = "Int";
+    INT_INST_NEG = "Int.instNegInt";
 }
 
 /// `mkConst n` (no universe levels).
@@ -182,11 +179,11 @@ fn ring_expr(e: &RExpr) -> Expr {
 // The `ToExpr` instances (spec 002 FR16: built here, each `toExpr` an `import!` pap of the
 // exported Rust function, `toTypeExpr` the type's constant).
 
-name! {
-    POWER = "Lean.Grind.CommRing.Power",
-    MON = "Lean.Grind.CommRing.Mon",
-    POLY = "Lean.Grind.CommRing.Poly",
-    COMM_RING_EXPR = "Lean.Grind.CommRing.Expr",
+names! {
+    POWER = "Lean.Grind.CommRing.Power";
+    MON = "Lean.Grind.CommRing.Mon";
+    POLY = "Lean.Grind.CommRing.Poly";
+    COMM_RING_EXPR = "Lean.Grind.CommRing.Expr";
 }
 
 mod inst_paps {

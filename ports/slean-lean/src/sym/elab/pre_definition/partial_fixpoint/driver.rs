@@ -19,6 +19,7 @@ use lean_types::lean::message::MessageData;
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
+use slean_base::names::NameLit;
 
 type R<T> = Result<T, Exception>;
 
@@ -44,8 +45,8 @@ lean_obj::import! {
         "l___private_Lean_Elab_PreDefinition_PartialFixpoint_Main_0__Lean_Elab_mkMonoPProd___boxed" / 7;
 }
 
-fn nm(s: &str) -> Name {
-    crate::sym::names::make(s)
+fn nm(s: NameLit) -> Name {
+    crate::data::names::of(s)
 }
 
 /// An `m!` literal chunk: `stringToMessageData s`.
@@ -126,7 +127,7 @@ fn mk_forall_fvars_default(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> R<E
 }
 
 static TRACE_PF: lean_obj::statics::LeanLazy<Name> =
-    lean_obj::statics::LeanLazy::new(|| nm("Elab.definition.partialFixpoint"));
+    lean_obj::statics::LeanLazy::new(|| nm(name!("Elab.definition.partialFixpoint")));
 
 /// `trace[Elab.definition.partialFixpoint] msg`.
 fn trace_pf<'a, M: crate::core::rt::trace::TraceM<'a>>(
@@ -235,7 +236,7 @@ fn fixpoint_inst(m: &mut MetaM<'_>, pre_def: &PreDefinition, hint: &PartialFixpo
             pre_def.r#type().clone(),
             &xs_arr,
         )?;
-        let lattice = |m: &mut MetaM<'_>, which: &str, inst: &str| -> R<Expr> {
+        let lattice = |m: &mut MetaM<'_>, which: &str, inst: NameLit| -> R<Expr> {
             let which = which.to_string();
             let inst = nm(inst);
             m.forall_telescope_reducing(ty.clone(), false, false, |m, xs, e| {
@@ -256,18 +257,18 @@ fn fixpoint_inst(m: &mut MetaM<'_>, pre_def: &PreDefinition, hint: &PartialFixpo
             PartialFixpointType::CoinductiveFixpoint => lattice(
                 m,
                 "coinductive_fixpoint",
-                "Lean.Order.ReverseImplicationOrder.instCompleteLattice",
+                name!("Lean.Order.ReverseImplicationOrder.instCompleteLattice"),
             )?,
             PartialFixpointType::InductiveFixpoint => lattice(
                 m,
                 "inductive_fixpoint",
-                "Lean.Order.ImplicationOrder.instCompleteLattice",
+                name!("Lean.Order.ImplicationOrder.instCompleteLattice"),
             )?,
             PartialFixpointType::PartialFixpoint => {
                 let ccpo = (|| -> R<Expr> {
                     let c = crate::meta::app_builder::exports::mk_app_m(
                         m,
-                        nm("Lean.Order.CCPO"),
+                        nm(name!("Lean.Order.CCPO")),
                         LArray::from_vec(vec![ty.clone()]),
                     )?;
                     crate::meta::synth_instance::synth_instance(m, c, None)
@@ -292,17 +293,17 @@ fn fixpoint_inst(m: &mut MetaM<'_>, pre_def: &PreDefinition, hint: &PartialFixpo
                         let w = mk_inhabitant_for(m, msg, LArray::new(), pre_def.r#type().clone())?;
                         let inst_nonempty = crate::meta::app_builder::exports::mk_app_m(
                             m,
-                            nm("Nonempty.intro"),
+                            nm(name!("Nonempty.intro")),
                             LArray::from_vec(vec![crate::data::vocab::expr::mk_app_n(w, &xs_arr)]),
                         )?;
                         let classical_witness = crate::meta::app_builder::exports::mk_app_opt_m(
                             m,
-                            nm("Classical.ofNonempty"),
+                            nm(name!("Classical.ofNonempty")),
                             LArray::from_vec(vec![LOption::none(), LOption::some(inst_nonempty)]),
                         )?;
                         crate::meta::app_builder::exports::mk_app_opt_m(
                             m,
-                            nm("Lean.Order.FlatOrder.instCCPO"),
+                            nm(name!("Lean.Order.FlatOrder.instCCPO")),
                             LArray::from_vec(vec![
                                 LOption::none(),
                                 LOption::some(classical_witness),
@@ -377,7 +378,7 @@ fn fail_k_body(m: &mut MetaM<'_>, mono_thms: &LArray<Name>, t: Expr) -> R<Obj> {
             crate::data::vocab::message::message_and_list(lean_types::List::from_vec(thms)),
             text(", but failed.\nPossible cause: A missing `"),
             crate::data::vocab::message_format::of_const_name_port(
-                nm("Lean.Order.MonoBind"),
+                nm(name!("Lean.Order.MonoBind")),
                 false,
             ),
             text("` instance.\nUse `set_option trace.Elab.Tactic.monotonicity true` to debug."),
@@ -592,8 +593,10 @@ fn partial_fixpoint_body(
                 pre_def.value().clone(),
                 fixed_args.clone(),
             )?;
-            let f_name =
-                crate::env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), nm("f"))?;
+            let f_name = crate::env::core_m_ops::mk_fresh_user_name(
+                m.inner_mut().inner_mut(),
+                nm(name!("f")),
+            )?;
             let mm = m.inner_mut();
             let fv = mm.with_local_decl(
                 f_name,
@@ -641,7 +644,7 @@ fn partial_fixpoint_body(
             let inst = to_partial_order(m.inner_mut(), inst_i, LOption::some(ty.clone()))?;
             let goal = crate::meta::app_builder::exports::mk_app_opt_m(
                 m.inner_mut(),
-                nm("Lean.Order.monotone"),
+                nm(name!("Lean.Order.monotone")),
                 LArray::from_vec(vec![
                     LOption::some(packed_type.clone()),
                     LOption::some(packed_partial_order_inst.clone()),
@@ -760,7 +763,7 @@ fn partial_fixpoint_body(
     } else {
         slean_init::core_data::init::prelude::name_append(
             pre_def0.decl_name().clone(),
-            nm("mutual"),
+            nm(name!("mutual")),
         )
     };
     let packed_type2 = mk_forall_fvars_default(m.inner_mut(), &fixed_args, packed_type.clone())?;

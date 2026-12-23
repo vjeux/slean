@@ -83,8 +83,8 @@ pub fn doc_string_ext_lam_0(_env: &Obj, s: &Obj) -> Obj {
 pub fn init_fn_inherit_doc_string_ext() -> Result<Obj, IoError> {
     map_ext(
         crate::data::data::options::private_name(
-            "Lean.DocString.Extension",
-            "Lean.inheritDocStringExt",
+            name!("Lean.DocString.Extension"),
+            name!("Lean.inheritDocStringExt"),
         ),
         lean_types::lean::environment::AsyncBranch::MainEnv,
         inherit_doc_string_ext_export(),
@@ -186,7 +186,10 @@ fn empty_persistent_array() -> Obj {
 )]
 pub fn init_fn_module_doc_ext() -> Result<Obj, IoError> {
     module_doc_ext(
-        crate::data::data::options::private_name("Lean.DocString.Extension", "Lean.moduleDocExt"),
+        crate::data::data::options::private_name(
+            name!("Lean.DocString.Extension"),
+            name!("Lean.moduleDocExt"),
+        ),
         persistent_array_push(),
         module_doc_ext_add_imported(Obj::boxed(0)),
         module_doc_ext_to_array(),
@@ -231,8 +234,8 @@ pub fn module_doc_ext_lam_2(_zero: Obj, _imported: &Obj) -> Obj {
 pub fn init_fn_verso_module_doc_ext() -> Result<Obj, IoError> {
     module_doc_ext(
         crate::data::data::options::private_name(
-            "Lean.DocString.Extension",
-            "Lean.versoModuleDocExt",
+            name!("Lean.DocString.Extension"),
+            name!("Lean.versoModuleDocExt"),
         ),
         verso_module_docs_add(),
         verso_module_doc_ext_add_imported(Obj::boxed(0)),

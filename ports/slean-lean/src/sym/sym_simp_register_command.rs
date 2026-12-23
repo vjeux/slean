@@ -11,6 +11,7 @@ use lean_types::init::prelude::{
     SyntaxApi as _, SyntaxView, TSyntax,
 };
 use lean_types::prelude::*;
+use slean_init::core_data::init::meta::defs::quote_name;
 
 use crate::core::rt::names::{name as names, name_fresh};
 
@@ -68,33 +69,6 @@ fn get_optional(stx: &Syntax) -> Option<Syntax> {
             args.iter().next().cloned()
         }
         _ => None,
-    }
-}
-
-/// `quote n` for a name (`Lean.instQuoteNameMkStr1`): the escaped name literal `` `a.b `` when
-/// the name allows it, else its `Name.mkStr …` term (`quoteNameMk`); no source information.
-fn quote_name(n: &Name) -> Syntax {
-    match slean_init::core_data::init::meta::defs::get_escaped_name_parts_q(
-        lean_types::List::nil(),
-        n.clone(),
-    )
-    .get()
-    {
-        Some(parts) => {
-            let ss: Vec<String> = parts.iter().map(|s| s.as_str().to_string()).collect();
-            let lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
-                LString::new(&format!("`{}", ss.join("."))),
-                SourceInfo::none(),
-            );
-            Syntax::node(
-                SourceInfo::none(),
-                names(&["Lean", "Parser", "Term", "quotedName"]),
-                LArray::from_vec(vec![Syntax::from_obj(lit.into_obj())]),
-            )
-        }
-        None => Syntax::from_obj(
-            slean_init::core_data::init::meta::defs::quote_name_mk(n.clone()).into_obj(),
-        ),
     }
 }
 

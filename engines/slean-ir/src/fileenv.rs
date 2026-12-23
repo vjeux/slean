@@ -9,6 +9,8 @@ mod linked;
 
 use crate::code::FxSet;
 pub(crate) use linked::Linked;
+use slean_base::name;
+use slean_base::names::{self, NameLit};
 use slean_base::part::Part;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use std::collections::BTreeMap;
@@ -182,11 +184,11 @@ impl Olean {
     fn starts(&self, m: &Name) -> Result<Places, String> {
         let mut dec = Decoder::new();
         let read = self.with(m, true, |md| {
-            let later = md.entries("Lean.Compiler.LCNF.postponedCompileDeclsExt")?;
+            let later = md.entries(name!("Lean.Compiler.LCNF.postponedCompileDeclsExt"))?;
             if !later.is_empty() {
                 return Err("its declarations were compiled in another order".to_string());
             }
-            let entries = md.entries("Lean.declRangeExt")?.into_iter();
+            let entries = md.entries(name!("Lean.declRangeExt"))?.into_iter();
             let mut place = |o: AnyObj<'_>| entry_place(o, &mut dec).map_err(|e| e.to_string());
             entries.map(|at| md.obj(at, &mut place)?).collect()
         })?;
@@ -370,16 +372,15 @@ impl Md<'_> {
         }
     }
 
-    /// The entries of extension `ext` (dotted): under its name, or under the name Lean gives a
+    /// The entries of extension `ext`: under its name, or under the name Lean gives a
     /// `private` declaration (`ext_entries`).
-    fn entries(&self, ext: &str) -> Result<Vec<At>, String> {
+    fn entries(&self, ext: NameLit) -> Result<Vec<At>, String> {
         match self {
             Md::File(img, md) => Ok(entries(img, md, ext)?.into_iter().map(At::Ptr).collect()),
             Md::Pack(o, _) => {
-                let want: Vec<&str> = ext.split('.').collect();
                 for pair in o.array().map_err(|e| e.to_string())? {
                     let name = pair.field(0).map_err(|e| e.to_string())?;
-                    if is_extension(name, &want).map_err(|e| e.to_string())? {
+                    if is_extension(name, ext).map_err(|e| e.to_string())? {
                         let arr = pair.field(1).map_err(|e| e.to_string())?;
                         return Ok(arr
                             .array()
@@ -404,7 +405,7 @@ impl Md<'_> {
     }
 
     /// The `(Name × Name)` entries of a parametric attribute.
-    fn name_pairs(&self, ext: &str, dec: &mut Decoder) -> Result<Vec<(Name, Name)>, String> {
+    fn name_pairs(&self, ext: NameLit, dec: &mut Decoder) -> Result<Vec<(Name, Name)>, String> {
         let mut out = Vec::new();
         for at in self.entries(ext)? {
             out.push(self.obj(at, |o| -> Result<(Name, Name), String> {
@@ -489,7 +490,7 @@ impl Module {
     ) -> Result<(Module, Vec<u64>), String> {
         let (decls, hashes, mut inits, package, imports, is_module, leanirs) = img
             .with_md(|md| {
-                let decls = md.entries("Lean.IR.declMapExt")?;
+                let decls = md.entries(name!("Lean.IR.declMapExt"))?;
                 let mut hashes = Vec::with_capacity(decls.len());
                 for &at in &decls {
                     let h = md.obj(at, |o| -> Result<u64, String> {
@@ -497,9 +498,9 @@ impl Module {
                     })??;
                     hashes.push(h);
                 }
-                let inits = md.name_pairs("Lean.regularInitAttr", dec)?;
+                let inits = md.name_pairs(name!("Lean.regularInitAttr"), dec)?;
                 let mut package = None;
-                if let Some(&at) = md.entries("Lean.modPkgExt")?.first() {
+                if let Some(&at) = md.entries(name!("Lean.modPkgExt"))?.first() {
                     package = md.obj(at, |o| -> Result<Option<String>, String> {
                         if o.is_scalar() {
                             return Ok(None);
@@ -516,7 +517,9 @@ impl Module {
             })
             .map_err(|e| format!("{m}: {e}"))?;
         if leanirs {
-            let of_data = olean.with(&m, true, |md| md.name_pairs("Lean.regularInitAttr", dec))?;
+            let of_data = olean.with(&m, true, |md| {
+                md.name_pairs(name!("Lean.regularInitAttr"), dec)
+            })?;
             inits = of_data.ok_or_else(|| {
                 format!(
                     "{m}: its code was made after the module and doesn't say what the module initializes, and its .olean \
@@ -588,17 +591,17 @@ impl Module {
             is_module: Some(md.is_module()),
             ..Attrs::default()
         };
-        for (d, i) in md.name_pairs("Lean.builtinInitAttr", &mut dec)? {
+        for (d, i) in md.name_pairs(name!("Lean.builtinInitAttr"), &mut dec)? {
             a.builtin_init.insert(d.clone(), i.clone());
             a.builtin_inits.push((d, i));
         }
-        for (d, e) in md.name_pairs("Lean.exportAttr", &mut dec)? {
+        for (d, e) in md.name_pairs(name!("Lean.exportAttr"), &mut dec)? {
             a.exports
                 .insert(d, e.last_str().unwrap_or_default().to_string());
         }
-        let by = md.name_pairs("Lean.Compiler.implementedByAttr", &mut dec)?;
+        let by = md.name_pairs(name!("Lean.Compiler.implementedByAttr"), &mut dec)?;
         a.implement.extend(by.into_iter().map(|(_, by)| by));
-        for at in md.entries("Lean.metaExt")? {
+        for at in md.entries(name!("Lean.metaExt"))? {
             a.meta
                 .insert(md.obj(at, |o| dec.name(o))?.map_err(|e| e.to_string())?);
         }
@@ -667,7 +670,7 @@ pub struct FileEnv {
 fn olean_main_returns_uint32(o: &Image) -> Result<Option<bool>, String> {
     let md = ModuleData::read(o, o.root()).map_err(|e| e.to_string())?;
     for (i, &n) in md.const_names.iter().enumerate() {
-        if o.name_is(n, "main").map_err(|e| e.to_string())? {
+        if o.name_is(n, name!("main")).map_err(|e| e.to_string())? {
             return type_returns_uint32(FileObj {
                 img: o,
                 ptr: md.constants[i],
@@ -742,7 +745,7 @@ fn open_code(sig: &Path, ir: &Path) -> Result<Src, String> {
 }
 
 /// The entries of extension `ext` of the module data in `img`.
-pub(crate) fn entries(img: &Image, md: &ModuleData, ext: &str) -> Result<Vec<Ptr>, String> {
+pub(crate) fn entries(img: &Image, md: &ModuleData, ext: NameLit) -> Result<Vec<Ptr>, String> {
     match crate::load::ext_entries(img, md, ext).map_err(|e| e.to_string())? {
         Some(arr) => Ok(img.array(arr).map_err(|e| e.to_string())?.collect()),
         None => Ok(Vec::new()),
@@ -767,9 +770,13 @@ fn name_obj_hash(name: AnyObj<'_>) -> Result<u64, String> {
 
 /// Whether the name object `o` is `want`, by its components, or the name Lean gives a `private` declaration of that
 /// name: after `_private`, a module's name and a number.
-fn is_extension<V: View>(mut o: V, want: &[&str]) -> crate::decode::Result<bool> {
-    for c in want.iter().rev() {
-        if o.is_scalar() || o.tag()? != 1 || !o.field(1)?.str_eq(c) {
+fn is_extension<V: View>(mut o: V, want: NameLit) -> crate::decode::Result<bool> {
+    let want: Vec<names::Part<'_>> = want.parts().collect();
+    for part in want.into_iter().rev() {
+        let names::Part::Str(s) = part else {
+            return Ok(false);
+        };
+        if o.is_scalar() || o.tag()? != 1 || !o.field(1)?.str_eq(s) {
             return Ok(false);
         }
         o = o.field(0)?;
@@ -917,7 +924,7 @@ impl FileEnv {
             Some(o) => Olean::Open(o),
             None => Olean::Missing,
         };
-        env.add_module(Name::from_dotted("_main"), None, ir_img, olean, &mut dec)?;
+        env.add_module(Name::from(name!("_main")), None, ir_img, olean, &mut dec)?;
         env.by_hash.sort_unstable();
         Ok(env)
     }
@@ -1013,7 +1020,7 @@ impl FileEnv {
         }
         self.module_order.push((m.name.clone(), m.inits.clone()));
         // (dependencies first: every other module of the library imports it)
-        if m.name == Name::from_dotted("Init.Prelude") {
+        if m.name == Name::from(name!("Init.Prelude")) {
             self.library = dir.map(Path::to_path_buf);
         }
         m.library = dir.is_some() && dir == self.library.as_deref();
@@ -1170,7 +1177,7 @@ impl FileEnv {
 
     /// `usesModuleFrom env Lean` of each module: a module of package `Lean` in its import closure.
     fn uses_lean(&self, by_name: &FxMap<&Name, usize>) -> Vec<bool> {
-        let lean = Name::from_dotted("Lean");
+        let lean = Name::from(name!("Lean"));
         let mut uses_lean = vec![false; self.mods.len()];
         for (i, m) in self.mods.iter().enumerate() {
             uses_lean[i] = m.imports.iter().any(|(n, _)| {

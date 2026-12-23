@@ -13,7 +13,7 @@ use slean_rt::containers::phash_map::PersistentHashMapExt as _;
 /// `FunctionSummaries`: `PHashMap Name Value`.
 type Summaries = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, Obj>;
 
-crate::static_name! {
+names! {
     FUNCTION_SUMMARIES_EXT = "Lean.Compiler.LCNF.UnreachableBranches.functionSummariesExt";
 }
 

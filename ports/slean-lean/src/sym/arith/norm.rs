@@ -293,36 +293,36 @@ use lean_types::init::grind::ring::comm_solver::{Mon, Poly, PolyView};
 use lean_types::init::prelude::Name;
 use lean_types::lean::level::Level;
 
-crate::name! {
-    NAT = "Nat",
-    INT = "Int",
-    EQ = "Eq",
-    EQ_REFL = "Eq.refl",
-    LIST = "List",
-    NAT_CAST = "NatCast.natCast",
-    INT_CAST = "IntCast.intCast",
-    HMUL = "HMul.hMul",
-    HPOW = "HPow.hPow",
-    NEG = "Neg.neg",
-    INV = "Inv.inv",
-    OF_NAT = "OfNat.ofNat",
-    SMUL_NAT_EQ_MUL = "Lean.Grind.smul_nat_eq_mul",
-    SMUL_INT_EQ_MUL = "Lean.Grind.smul_int_eq_mul",
-    NAT_CAST_EQ_OF_NAT = "Lean.Grind.Semiring.natCast_eq_ofNat",
-    INT_CAST_NONPOS = "Lean.Grind.Ring.intCast_eq_ofNat_of_nonpos",
-    INT_CAST_NONNEG = "Lean.Grind.Ring.intCast_eq_ofNat_of_nonneg",
-    DIV_EQ_MUL_INV = "Lean.Grind.Field.div_eq_mul_inv",
-    INV_MUL = "Lean.Grind.Field.inv_mul",
-    INV_POW = "Lean.Grind.Field.inv_pow",
-    INV_NEG = "Lean.Grind.Field.inv_neg",
-    INV_INV = "Lean.Grind.Field.inv_inv",
-    INV_ZERO = "Lean.Grind.Field.inv_zero",
-    INV_ONE = "Lean.Grind.Field.inv_one",
-    DENOTE_VARS = "Lean.Grind.CommRing.InvVars.denoteVars",
-    IFF_SYMM = "Iff.symm",
-    PROPEXT = "propext",
-    MAX_TERMS = "sym.arith.maxTerms",
-    MAX_DEGREE = "sym.arith.maxDegree",
+names! {
+    NAT = "Nat";
+    INT = "Int";
+    EQ = "Eq";
+    EQ_REFL = "Eq.refl";
+    LIST = "List";
+    NAT_CAST = "NatCast.natCast";
+    INT_CAST = "IntCast.intCast";
+    HMUL = "HMul.hMul";
+    HPOW = "HPow.hPow";
+    NEG = "Neg.neg";
+    INV = "Inv.inv";
+    OF_NAT = "OfNat.ofNat";
+    SMUL_NAT_EQ_MUL = "Lean.Grind.smul_nat_eq_mul";
+    SMUL_INT_EQ_MUL = "Lean.Grind.smul_int_eq_mul";
+    NAT_CAST_EQ_OF_NAT = "Lean.Grind.Semiring.natCast_eq_ofNat";
+    INT_CAST_NONPOS = "Lean.Grind.Ring.intCast_eq_ofNat_of_nonpos";
+    INT_CAST_NONNEG = "Lean.Grind.Ring.intCast_eq_ofNat_of_nonneg";
+    DIV_EQ_MUL_INV = "Lean.Grind.Field.div_eq_mul_inv";
+    INV_MUL = "Lean.Grind.Field.inv_mul";
+    INV_POW = "Lean.Grind.Field.inv_pow";
+    INV_NEG = "Lean.Grind.Field.inv_neg";
+    INV_INV = "Lean.Grind.Field.inv_inv";
+    INV_ZERO = "Lean.Grind.Field.inv_zero";
+    INV_ONE = "Lean.Grind.Field.inv_one";
+    DENOTE_VARS = "Lean.Grind.CommRing.InvVars.denoteVars";
+    IFF_SYMM = "Iff.symm";
+    PROPEXT = "propext";
+    MAX_TERMS = "sym.arith.maxTerms";
+    MAX_DEGREE = "sym.arith.maxDegree";
 }
 
 fn mk_expected_prop_hint(h: Expr, p: Expr) -> Expr {
@@ -809,11 +809,11 @@ pub fn poly_config(
 
 // ----- Helpers of the certificates and the relations
 
-crate::name! {
-    RARRAY_LEAF = "Lean.RArray.leaf",
-    RARRAY_BRANCH = "Lean.RArray.branch",
-    DVD_NORM_UNSAT = "Lean.Grind.CommRing.dvd_norm_unsat_expr",
-    DVD_NORM = "Lean.Grind.CommRing.dvd_norm_expr",
+names! {
+    RARRAY_LEAF = "Lean.RArray.leaf";
+    RARRAY_BRANCH = "Lean.RArray.branch";
+    DVD_NORM_UNSAT = "Lean.Grind.CommRing.dvd_norm_unsat_expr";
+    DVD_NORM = "Lean.Grind.CommRing.dvd_norm_expr";
 }
 
 /// `mkContext type zero vars` (private): the `RArray` of the variables (`zero` for none).
@@ -1091,7 +1091,10 @@ pub fn rel_thm_name(rel: u8, comm: bool, char: bool) -> Name {
     };
     let c = if char { "C" } else { "" };
     let nc = if comm { "" } else { "_nc" };
-    crate::sym::names::make(&format!("Lean.Grind.CommRing.{r}_norm_expr{c}{nc}"))
+    Name::str(
+        lean_name!("Lean.Grind.CommRing"),
+        lean_obj::LString::new(&format!("{r}_norm_expr{c}{nc}")),
+    )
 }
 
 // ----- C entries (the compiled signatures' argument forms)
@@ -1386,22 +1389,22 @@ pub fn entry_normalize_dvd_core(
 
 // ----- Certificates
 
-crate::name! {
-    TRUE_INTRO = "True.intro",
-    MUL_INV_CANCEL = "Lean.Grind.Field.mul_inv_cancel",
-    INV_ATOMS_OK_CONS = "Lean.Grind.CommRing.InvAtoms.ok_cons",
-    PROD = "Prod",
-    PROD_MK = "Prod.mk",
-    LIST_NIL = "List.nil",
-    LIST_CONS = "List.cons",
-    EQ_OF_TO_POLY_Q = "Lean.Grind.CommRing.Expr.eq_of_toPolyQ_eq",
-    EQ_OF_CANCEL_INVS = "Lean.Grind.CommRing.Expr.eq_of_cancelInvs_eq",
-    EQ_OF_TO_POLY_C = "Lean.Grind.CommRing.Expr.eq_of_toPolyC_eq",
-    EQ_OF_TO_POLY = "Lean.Grind.CommRing.Expr.eq_of_toPoly_eq",
-    EQ_OF_TO_POLY_C_NC = "Lean.Grind.CommRing.Expr.eq_of_toPolyC_nc_eq",
-    EQ_OF_TO_POLY_NC = "Lean.Grind.CommRing.Expr.eq_of_toPoly_nc_eq",
-    EQ_NORM_S = "Lean.Grind.CommRing.eq_normS",
-    EQ_NORM_S_NC = "Lean.Grind.CommRing.eq_normS_nc",
+names! {
+    TRUE_INTRO = "True.intro";
+    MUL_INV_CANCEL = "Lean.Grind.Field.mul_inv_cancel";
+    INV_ATOMS_OK_CONS = "Lean.Grind.CommRing.InvAtoms.ok_cons";
+    PROD = "Prod";
+    PROD_MK = "Prod.mk";
+    LIST_NIL = "List.nil";
+    LIST_CONS = "List.cons";
+    EQ_OF_TO_POLY_Q = "Lean.Grind.CommRing.Expr.eq_of_toPolyQ_eq";
+    EQ_OF_CANCEL_INVS = "Lean.Grind.CommRing.Expr.eq_of_cancelInvs_eq";
+    EQ_OF_TO_POLY_C = "Lean.Grind.CommRing.Expr.eq_of_toPolyC_eq";
+    EQ_OF_TO_POLY = "Lean.Grind.CommRing.Expr.eq_of_toPoly_eq";
+    EQ_OF_TO_POLY_C_NC = "Lean.Grind.CommRing.Expr.eq_of_toPolyC_nc_eq";
+    EQ_OF_TO_POLY_NC = "Lean.Grind.CommRing.Expr.eq_of_toPoly_nc_eq";
+    EQ_NORM_S = "Lean.Grind.CommRing.eq_normS";
+    EQ_NORM_S_NC = "Lean.Grind.CommRing.eq_normS_nc";
 }
 
 type RingExpr = lean_types::init::grind::ring::comm_solver::Expr;
@@ -1569,29 +1572,29 @@ pub fn compact_vars(
     (f, vs)
 }
 
-crate::name! {
-    STD_IS_LINEAR_ORDER = "Std.IsLinearOrder",
-    EQ_NORM_UNSAT = "Lean.Grind.CommRing.eq_norm_unsat_expr",
-    EQ_NORM_DIV = "Lean.Grind.CommRing.eq_norm_div_expr",
-    LE_NORM_TIGHT = "Lean.Grind.CommRing.le_norm_tight_expr",
-    EQ_NORM_MUL_C = "Lean.Grind.CommRing.eq_norm_mul_exprC",
-    EQ_NORM_A = "Lean.Grind.CommRing.eq_normA_expr",
-    LE_NORM_A = "Lean.Grind.CommRing.le_normA_expr",
-    LT_NORM_A = "Lean.Grind.CommRing.lt_normA_expr",
-    EQ_NORM_Q = "Lean.Grind.CommRing.eq_normQ_expr",
-    LE_NORM_Q = "Lean.Grind.CommRing.le_normQ_expr",
-    LT_NORM_Q = "Lean.Grind.CommRing.lt_normQ_expr",
-    ADD = "Add",
-    ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel",
-    ADD_RIGHT_CANCEL_IFF = "Lean.Grind.AddRightCancel.add_right_cancel_iff",
-    INST_HADD = "instHAdd",
-    TO_ADD = "Lean.Grind.Semiring.toAdd",
-    HADD = "HAdd.hAdd",
-    TO_ORDERED_ADD = "Lean.Grind.OrderedRing.toOrderedAdd",
-    ADD_LE_LEFT_IFF = "Lean.Grind.OrderedAdd.add_le_left_iff",
-    ADD_LT_LEFT_IFF = "Lean.Grind.OrderedAdd.add_lt_left_iff",
-    TO_ADD_COMM_MONOID = "Lean.Grind.NatModule.toAddCommMonoid",
-    TO_NAT_MODULE = "Lean.Grind.Semiring.toNatModule",
+names! {
+    STD_IS_LINEAR_ORDER = "Std.IsLinearOrder";
+    EQ_NORM_UNSAT = "Lean.Grind.CommRing.eq_norm_unsat_expr";
+    EQ_NORM_DIV = "Lean.Grind.CommRing.eq_norm_div_expr";
+    LE_NORM_TIGHT = "Lean.Grind.CommRing.le_norm_tight_expr";
+    EQ_NORM_MUL_C = "Lean.Grind.CommRing.eq_norm_mul_exprC";
+    EQ_NORM_A = "Lean.Grind.CommRing.eq_normA_expr";
+    LE_NORM_A = "Lean.Grind.CommRing.le_normA_expr";
+    LT_NORM_A = "Lean.Grind.CommRing.lt_normA_expr";
+    EQ_NORM_Q = "Lean.Grind.CommRing.eq_normQ_expr";
+    LE_NORM_Q = "Lean.Grind.CommRing.le_normQ_expr";
+    LT_NORM_Q = "Lean.Grind.CommRing.lt_normQ_expr";
+    ADD = "Add";
+    ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel";
+    ADD_RIGHT_CANCEL_IFF = "Lean.Grind.AddRightCancel.add_right_cancel_iff";
+    INST_HADD = "instHAdd";
+    TO_ADD = "Lean.Grind.Semiring.toAdd";
+    HADD = "HAdd.hAdd";
+    TO_ORDERED_ADD = "Lean.Grind.OrderedRing.toOrderedAdd";
+    ADD_LE_LEFT_IFF = "Lean.Grind.OrderedAdd.add_le_left_iff";
+    ADD_LT_LEFT_IFF = "Lean.Grind.OrderedAdd.add_lt_left_iff";
+    TO_ADD_COMM_MONOID = "Lean.Grind.NatModule.toAddCommMonoid";
+    TO_NAT_MODULE = "Lean.Grind.Semiring.toNatModule";
 }
 
 /// `mkPolyQExpr q vars invs` (private): the reification of a rational polynomial, its
@@ -2779,9 +2782,9 @@ pub fn all_inv_vars(inv_vars: &PersistentHashMap<Nat, Nat>, m: &Mon) -> bool {
     }
 }
 
-crate::name! {
-    BIT_VEC_OF_NAT = "BitVec.ofNat",
-    OF_NAT_OF_NAT_N = "OfNat.ofNat",
+names! {
+    BIT_VEC_OF_NAT = "BitVec.ofNat";
+    OF_NAT_OF_NAT_N = "OfNat.ofNat";
 }
 
 /// `isInterpreted e` (private): `visit` interprets the head of `e` (an arithmetic operator, a
@@ -2860,25 +2863,25 @@ use lean_types::lean::meta::sym::arith::safe_poly::PolyConfig;
 use lean_types::lean::meta::sym::arith::types::{ClassifyResultView, Order};
 use lean_types::monad::SimpM;
 
-crate::name! {
-    V_HADD = "HAdd.hAdd",
-    V_HMUL = "HMul.hMul",
-    V_HSUB = "HSub.hSub",
-    V_NEG = "Neg.neg",
-    V_HPOW = "HPow.hPow",
-    V_HSMUL = "HSMul.hSMul",
-    V_HDIV = "HDiv.hDiv",
-    V_INV = "Inv.inv",
-    V_NAT_CAST = "NatCast.natCast",
-    V_INT_CAST = "IntCast.intCast",
-    V_OF_NAT = "OfNat.ofNat",
-    V_NAT = "Nat",
-    V_INT = "Int",
-    V_NE = "Ne",
-    V_EQ = "Eq",
-    V_LE = "LE.le",
-    V_LT = "LT.lt",
-    V_DVD = "Dvd.dvd",
+names! {
+    V_HADD = "HAdd.hAdd";
+    V_HMUL = "HMul.hMul";
+    V_HSUB = "HSub.hSub";
+    V_NEG = "Neg.neg";
+    V_HPOW = "HPow.hPow";
+    V_HSMUL = "HSMul.hSMul";
+    V_HDIV = "HDiv.hDiv";
+    V_INV = "Inv.inv";
+    V_NAT_CAST = "NatCast.natCast";
+    V_INT_CAST = "IntCast.intCast";
+    V_OF_NAT = "OfNat.ofNat";
+    V_NAT = "Nat";
+    V_INT = "Int";
+    V_NE = "Ne";
+    V_EQ = "Eq";
+    V_LE = "LE.le";
+    V_LT = "LT.lt";
+    V_DVD = "Dvd.dvd";
 }
 
 /// A visited arithmetic subterm (Norm.lean's private `Node`): `r : e = e₁`, `re` the reification

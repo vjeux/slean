@@ -14,31 +14,26 @@ use lean_types::init::meta_types::TransparencyMode;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     N_INT_INSTADD = "Int.instAdd";
     N_INT_INSTDIV = "Int.instDiv";
     N_INT_INSTDVD = "Int.instDvd";
     N_INT_INSTLEINT = "Int.instLEInt";
-    N_INT_INSTLTINT = "Int.instLTInt";
     N_INT_INSTMOD = "Int.instMod";
     N_INT_INSTMUL = "Int.instMul";
     N_INT_INSTNATPOW = "Int.instNatPow";
     N_INT_INSTNEGINT = "Int.instNegInt";
     N_INT_INSTSUB = "Int.instSub";
-    N_NAT_INSTANDOP = "Nat.instAndOp";
     N_NAT_INSTDIV = "Nat.instDiv";
     N_NAT_INSTDVD = "Nat.instDvd";
     N_NAT_INSTMOD = "Nat.instMod";
     N_INSTADDNAT = "instAddNat";
     N_INSTHADD = "instHAdd";
-    N_INSTHANDOFANDOP = "instHAndOfAndOp";
     N_INSTHDIV = "instHDiv";
     N_INSTHMOD = "instHMod";
     N_INSTHMUL = "instHMul";
     N_INSTHPOW = "instHPow";
     N_INSTHSUB = "instHSub";
-    N_INSTLENAT = "instLENat";
-    N_INSTLTNAT = "instLTNat";
     N_INSTMULNAT = "instMulNat";
     N_INSTNATPOWNAT = "instNatPowNat";
     N_INSTOFNAT = "instOfNat";

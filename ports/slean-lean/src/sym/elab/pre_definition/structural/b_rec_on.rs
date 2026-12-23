@@ -21,13 +21,13 @@ use std::collections::HashMap;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    PPROD = "PProd",
-    AND = "And",
-    PUNIT = "PUnit",
-    TRUE = "True",
-    ELAB_DEFINITION_STRUCTURAL = "Elab.definition.structural",
-    C = "C",
+names! {
+    PPROD = "PProd";
+    AND = "And";
+    PUNIT = "PUnit";
+    TRUE = "True";
+    ELAB_DEFINITION_STRUCTURAL = "Elab.definition.structural";
+    pub(crate) C = "C";
 }
 
 fn cls() -> &'static Name {

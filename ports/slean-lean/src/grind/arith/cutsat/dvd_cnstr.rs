@@ -12,7 +12,6 @@ use super::util::{
 };
 use crate::grind::arith::util::gcd_ext;
 use crate::grind::handles::{Res, config, meta, report_issue, trace, with_inc_rec_depth};
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, is_const_of, spine};
 use lean_obj::{Int, Nat, Value};
 use lean_types::Option as LOption;
@@ -26,17 +25,17 @@ use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use slean_init::arith::init::data::int::linear as poly_ops;
 
-name! {
-    CLS_SUBST = "grind.debug.lia.subst",
-    CLS_ASSERT = "grind.lia.assert",
-    CLS_UNSAT = "grind.lia.assert.unsat",
-    CLS_TRIVIAL = "grind.lia.assert.trivial",
-    CLS_STORE = "grind.lia.assert.store",
-    DVD = "Dvd.dvd",
-    NAT = "Nat",
-    OF_NOT_DVD = "Int.Internal.Linear.of_not_dvd",
-    NAT_TO_INT_OF_DVD = "Nat.ToInt.of_dvd",
-    EMOD_POS_OF_NOT_DVD = "Nat.emod_pos_of_not_dvd",
+names! {
+    CLS_SUBST = "grind.debug.lia.subst";
+    CLS_ASSERT = "grind.lia.assert";
+    CLS_UNSAT = "grind.lia.assert.unsat";
+    CLS_TRIVIAL = "grind.lia.assert.trivial";
+    CLS_STORE = "grind.lia.assert.store";
+    DVD = "Dvd.dvd";
+    NAT = "Nat";
+    OF_NOT_DVD = "Int.Internal.Linear.of_not_dvd";
+    NAT_TO_INT_OF_DVD = "Nat.ToInt.of_dvd";
+    EMOD_POS_OF_NOT_DVD = "Nat.emod_pos_of_not_dvd";
 }
 
 fn int(n: i64) -> Int {

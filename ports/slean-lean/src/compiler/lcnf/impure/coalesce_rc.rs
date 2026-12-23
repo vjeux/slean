@@ -167,7 +167,7 @@ lean_obj::import! {
 )]
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::core::rt::trace::register_trace_classes(
-        &[("Compiler.coalesceRc", true)],
+        &[(name!("Compiler.coalesceRc"), true)],
         crate::core::rt::names::hygienic_private_name(
             &["Lean", "Compiler", "LCNF", "CoalesceRC"],
             &["Lean", "Compiler", "LCNF", "initFn"],

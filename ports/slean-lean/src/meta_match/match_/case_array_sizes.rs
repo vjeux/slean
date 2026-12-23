@@ -15,16 +15,16 @@ use lean_types::lean::meta::r#match::case_array_sizes::{
 use lean_types::lean::meta::r#match::case_values::CaseValuesSubgoalApi;
 use lean_types::prelude::*;
 
-crate::meta_match_name! {
-    ARRAY = "Array",
-    ARRAY_GET_LIT = "Array.getLit",
-    ARRAY_TO_ARRAY_LIT_EQ = "Array.toArrayLit_eq",
-    ARRAY_SIZE = "Array.size",
-    H_EQ_A_LIT = "hEqALit",
-    A_SIZE = "aSize",
-    NAT = "Nat",
-    X = "x",
-    H = "h",
+names! {
+    ARRAY = "Array";
+    ARRAY_GET_LIT = "Array.getLit";
+    ARRAY_TO_ARRAY_LIT_EQ = "Array.toArrayLit_eq";
+    ARRAY_SIZE = "Array.size";
+    H_EQ_A_LIT = "hEqALit";
+    A_SIZE = "aSize";
+    NAT = "Nat";
+    X = "x";
+    H = "h";
 }
 
 fn mk_raw_nat_lit(n: usize) -> Expr {

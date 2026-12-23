@@ -10,6 +10,7 @@ repository.workspace = true
 proc-macro = true
 
 [dependencies]
+slean-base = { path = "../slean-base" }
 lean-abi = { path = "../lean-abi" }
 proc-macro2 = { workspace = true }
 quote = { workspace = true }

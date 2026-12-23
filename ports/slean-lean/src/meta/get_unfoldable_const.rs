@@ -8,7 +8,7 @@ use crate::meta::imports::MetaResult;
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
 use lean_types::lean::meta::basic::Config as MetaConfig;
 
-crate::static_name! {
+names! {
     N_OF_NAT = "OfNat.ofNat";
     N_NAT_CAST = "NatCast.natCast";
     N_ZERO = "Zero.zero";

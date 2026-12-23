@@ -17,7 +17,7 @@ use lean_types::lean::meta::tactic::simp::types::{
     Context as SimpContext, Diagnostics, Simprocs, Stats, UsedSimps,
 };
 
-crate::static_name! {
+names! {
     C_SIMP_ALL = "Meta.Tactic.simp.all";
 }
 

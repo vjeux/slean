@@ -4,6 +4,7 @@
 //! search-path directory (a release's `lib/lean/core.slean`, the CDN's `cdn.package.slean`) or a
 //! module's own pack (`lean -o M.slean` under the pack writer).
 
+use slean_base::name;
 use slean_base::sync::OnceLock;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -182,7 +183,7 @@ impl PackSrc {
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
         let consts = self.pack.consts().map_err(|x| e(&x))?;
         let (tt, _) = self.views()?;
-        let main = Name::from_dotted("main");
+        let main = Name::from(name!("main"));
         for i in part.consts.0..part.consts.1 {
             let c = consts.get(i).map_err(|x| e(&x))?;
             if !name_is(tt, c.name, &main)? {
@@ -195,7 +196,7 @@ impl PackSrc {
             if let ExprView::App(_, arg) = ty
                 && let ExprView::Const(n, _) = tt.expr(arg.0).map_err(|x| e(&x))?
             {
-                return name_is(tt, n.0, &Name::from_dotted("UInt32")).map(Some);
+                return name_is(tt, n.0, &Name::from(name!("UInt32"))).map(Some);
             }
             return Ok(Some(false));
         }

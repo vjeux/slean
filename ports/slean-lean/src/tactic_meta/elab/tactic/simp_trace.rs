@@ -18,28 +18,28 @@ use lean_types::lean::meta::tactic::simp::types::{
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 
-crate::name! {
-    SIMP_TRACE = "Lean.Parser.Tactic.simpTrace",
-    SIMP_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpTraceArgsRest",
-    SIMP_ALL_TRACE = "Lean.Parser.Tactic.simpAllTrace",
-    SIMP_ALL_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpAllTraceArgsRest",
-    DSIMP_TRACE = "Lean.Parser.Tactic.dsimpTrace",
-    DSIMP_TRACE_ARGS_REST = "Lean.Parser.Tactic.dsimpTraceArgsRest",
-    OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
-    SIMP_ARGS = "Lean.Parser.Tactic.simpArgs",
-    DSIMP_ARGS = "Lean.Parser.Tactic.dsimpArgs",
-    SIMP = "Lean.Parser.Tactic.simp",
-    SIMP_AUTO_UNFOLD = "Lean.Parser.Tactic.simpAutoUnfold",
-    SIMP_ALL = "Lean.Parser.Tactic.simpAll",
-    SIMP_ALL_AUTO_UNFOLD = "Lean.Parser.Tactic.simpAllAutoUnfold",
-    DSIMP = "Lean.Parser.Tactic.dsimp",
-    DSIMP_AUTO_UNFOLD = "Lean.Parser.Tactic.dsimpAutoUnfold",
-    SIMP_LEMMA = "Lean.Parser.Tactic.simpLemma",
-    TACTIC = "tactic",
-    CONFIG_ITEM = "Lean.Parser.Tactic.configItem",
-    POS_CONFIG_ITEM = "Lean.Parser.Tactic.posConfigItem",
-    SUGGESTIONS = "suggestions",
-    LOCALS = "locals",
+names! {
+    SIMP_TRACE = "Lean.Parser.Tactic.simpTrace";
+    SIMP_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpTraceArgsRest";
+    SIMP_ALL_TRACE = "Lean.Parser.Tactic.simpAllTrace";
+    SIMP_ALL_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpAllTraceArgsRest";
+    DSIMP_TRACE = "Lean.Parser.Tactic.dsimpTrace";
+    DSIMP_TRACE_ARGS_REST = "Lean.Parser.Tactic.dsimpTraceArgsRest";
+    OPT_CONFIG = "Lean.Parser.Tactic.optConfig";
+    SIMP_ARGS = "Lean.Parser.Tactic.simpArgs";
+    DSIMP_ARGS = "Lean.Parser.Tactic.dsimpArgs";
+    SIMP = "Lean.Parser.Tactic.simp";
+    SIMP_AUTO_UNFOLD = "Lean.Parser.Tactic.simpAutoUnfold";
+    SIMP_ALL = "Lean.Parser.Tactic.simpAll";
+    SIMP_ALL_AUTO_UNFOLD = "Lean.Parser.Tactic.simpAllAutoUnfold";
+    DSIMP = "Lean.Parser.Tactic.dsimp";
+    DSIMP_AUTO_UNFOLD = "Lean.Parser.Tactic.dsimpAutoUnfold";
+    SIMP_LEMMA = "Lean.Parser.Tactic.simpLemma";
+    TACTIC = "tactic";
+    CONFIG_ITEM = "Lean.Parser.Tactic.configItem";
+    POS_CONFIG_ITEM = "Lean.Parser.Tactic.posConfigItem";
+    SUGGESTIONS = "suggestions";
+    LOCALS = "locals";
 }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {

@@ -7,7 +7,6 @@
 
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::tactic::syntax::{arg, get_id, is_ident, num_args};
 use crate::tactic_meta::grind_elab::basic::{
     ensure_sym, get_main_goal, lift_grind_m, lift_sym_m, replace_main_goal,
@@ -28,9 +27,9 @@ use lean_types::monad::{GrindM, GrindTacticM};
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;
 
-name! {
-    TACTIC_HYGIENIC = "tactic.hygienic",
-    H = "h",
+names! {
+    TACTIC_HYGIENIC = "tactic.hygienic";
+    H = "h";
 }
 
 /// `tactic.hygienic.get (← getOptions)` (default `true`).
@@ -226,11 +225,11 @@ pub fn mk_default_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
     crate::sym::grind::entry_goal_mk_sym_simp_discharger(&mut g2, goal)
 }
 
-name! {
-    K_SYM_INTRO = "Lean.Parser.Tactic.Grind.symIntro",
-    K_SYM_INTROS = "Lean.Parser.Tactic.Grind.symIntros",
-    ATOM_FALSE = "token.false",
-    ATOM_TRUE = "token.true",
+names! {
+    K_SYM_INTRO = "Lean.Parser.Tactic.Grind.symIntro";
+    K_SYM_INTROS = "Lean.Parser.Tactic.Grind.symIntros";
+    ATOM_FALSE = "token.false";
+    ATOM_TRUE = "token.true";
 }
 
 /// The `(internalize := b)` option of `intro`/`intros`: `Some(true)` when absent, `None` when the
@@ -255,8 +254,8 @@ fn internalize_option(opt: &Syntax) -> Option<bool> {
     None
 }
 
-name! {
-    NULL_KIND = "null",
+names! {
+    NULL_KIND = "null";
 }
 
 /// `evalSymIntro`: `intro ((internalize := b))? ids*`.
@@ -300,8 +299,8 @@ pub fn eval_sym_intros(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax()
 }
 
-name! {
-    K_SYM_APPLY = "Lean.Parser.Tactic.Grind.symApply",
+names! {
+    K_SYM_APPLY = "Lean.Parser.Tactic.Grind.symApply";
 }
 
 /// `getOrCreateBackwardRuleFromTerm term`: the term's backward rule, cached by its source range.
@@ -611,8 +610,8 @@ lean_obj::import! {
     pap fn simp_pap(e: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_simp___boxed" / 11;
 }
 
-crate::name! {
-    K_SYM_SIMP = "Lean.Parser.Tactic.Grind.symSimp",
+names! {
+    K_SYM_SIMP = "Lean.Parser.Tactic.Grind.symSimp";
 }
 
 /// `goal.withContext x` at `GrindM`: `x` in the goal's local context and instances.

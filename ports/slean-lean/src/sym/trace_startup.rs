@@ -6,6 +6,7 @@ use crate::core::rt::names::hygienic_private_name;
 use crate::core::rt::trace::register_trace_classes;
 use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
+use slean_base::names::NameLit;
 
 /// `src/Lean/Elab/PreDefinition/PartialFixpoint/Induction.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
 #[lean_obj::lean_export(
@@ -16,7 +17,7 @@ use lean_types::init::system::io_error::Error as IoError;
 )]
 pub fn init_fn_trace_induction_486719255() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.definition.partialFixpoint.induction", false)],
+        &[(name!("Elab.definition.partialFixpoint.induction"), false)],
         hygienic_private_name(
             &[
                 "Lean",
@@ -41,7 +42,7 @@ pub fn init_fn_trace_induction_486719255() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_main_1869300320() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.definition.partialFixpoint", false)],
+        &[(name!("Elab.definition.partialFixpoint"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "PreDefinition", "PartialFixpoint", "Main"],
             &["initFn"],
@@ -60,7 +61,7 @@ pub fn init_fn_trace_main_1869300320() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_unfold_417821031() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.definition.wf.eqns", false)],
+        &[(name!("Elab.definition.wf.eqns"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "PreDefinition", "WF", "Unfold"],
             &["Lean", "Elab", "WF", "initFn"],
@@ -78,14 +79,14 @@ pub fn init_fn_trace_unfold_417821031() -> Result<Obj, IoError> {
     boxed
 )]
 pub fn init_fn_wf_preprocess_simp_extension() -> Result<Obj, IoError> {
-    let s = |v: &str| lean_obj::Shared::new(crate::data::data::options::name(v)).into_inner();
+    let s = |v: NameLit| lean_obj::Shared::new(crate::data::names::of(v)).into_inner();
     crate::simp::attr::exports::register_simp_attr(
-        s("wf_preprocess"),
+        s(name!("wf_preprocess")),
         lean_obj::Shared::new(lean_obj::LString::new(
             "simp lemma used in the preprocessing of well-founded recursive function definitions, in particular to add additional hypotheses to the context. Also see `wfParam`.",
         ))
         .into_inner(),
-        s("Lean.Elab.WF.wfPreprocessSimpExtension"),
+        s(name!("Lean.Elab.WF.wfPreprocessSimpExtension")),
     )
     .map(lean_obj::Value::into_obj)
 }
@@ -113,7 +114,7 @@ fn register_getter(unfold: bool, f: lean_obj::closure::Closure) -> Result<(), Io
 pub fn init_fn_structural_eqns_getters() -> Result<Obj, IoError> {
     register_getter(true, structural_get_unfold_for())?;
     register_trace_classes(
-        &[("Elab.definition.structural.eqns", false)],
+        &[(name!("Elab.definition.structural.eqns"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "PreDefinition", "Structural", "Eqns"],
             &["Lean", "Elab", "Structural", "initFn"],

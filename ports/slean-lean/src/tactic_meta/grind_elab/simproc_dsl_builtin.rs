@@ -76,14 +76,14 @@ pub(crate) fn simproc_or_else(f: Obj, g: Obj) -> Obj {
     .into_obj()
 }
 
-crate::name! {
-    K_ARITH = "Lean.Parser.Sym.Simp.arith",
-    K_REWRITE_SET = "Lean.Parser.Sym.Simp.rewriteSet",
-    K_REWRITE_INLINE = "Lean.Parser.Sym.Simp.rewriteInline",
-    K_AND_THEN = "Lean.Parser.Sym.Simp.andThen",
-    K_OR_ELSE = "Lean.Parser.Sym.Simp.orElse",
-    K_SIMPROC_PAREN = "Lean.Parser.Sym.Simp.simprocParen",
-    K_DISCH_PAREN = "Lean.Parser.Sym.Simp.dischParen",
+names! {
+    K_ARITH = "Lean.Parser.Sym.Simp.arith";
+    K_REWRITE_SET = "Lean.Parser.Sym.Simp.rewriteSet";
+    K_REWRITE_INLINE = "Lean.Parser.Sym.Simp.rewriteInline";
+    K_AND_THEN = "Lean.Parser.Sym.Simp.andThen";
+    K_OR_ELSE = "Lean.Parser.Sym.Simp.orElse";
+    K_SIMPROC_PAREN = "Lean.Parser.Sym.Simp.simprocParen";
+    K_DISCH_PAREN = "Lean.Parser.Sym.Simp.dischParen";
 }
 
 fn unsupported<T>() -> Res<T> {

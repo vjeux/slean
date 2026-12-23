@@ -15,8 +15,8 @@ lean_obj::import! {
     pap fn check_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_check___boxed" / 11;
 }
 
-crate::name! {
-    K_RING = "Lean.Parser.Tactic.Grind.ring",
+names! {
+    K_RING = "Lean.Parser.Tactic.Grind.ring";
 }
 
 /// `Action.ring._lam_0`: the quotation `(grind| ring)` at the current reference.

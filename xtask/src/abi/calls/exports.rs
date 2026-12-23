@@ -242,7 +242,7 @@ pub fn port_items(
             // module's `lean_consts`) is no IR declaration on some Lean versions (v4.37): its global
             // is its name's C symbol.
             if p.rust.contains("lean_consts::") && is_boxed_const(&p.lean) {
-                let sym = c_name(&Name::parse_escaped(&p.lean));
+                let sym = c_name(&Name::printed(&p.lean));
                 let _ = writeln!(code, "    global {sym} = {};", rust_path(&p.rust));
                 symbols.push(sym);
                 continue;

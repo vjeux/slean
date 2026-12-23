@@ -17,7 +17,6 @@ use crate::grind::handles::Res;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::expr_match::safe::app_args;
-use crate::name;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::data::rat::basic::{Rat, RatApi};
 use lean_types::init::grind::config::{Config, ConfigApi};
@@ -37,32 +36,32 @@ use lean_types::{List, Option as LOption};
 use slean_rt::containers::persistent_array::PersistentArrayExt;
 use slean_rt::containers::phash_map::PersistentHashMapExt;
 
-name! {
-    NODE_DEF = "Lean.Grind.node_def",
-    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable",
-    LEFT_INV = "Lean.Grind.leftInv",
-    ITE = "ite",
-    DITE = "dite",
-    CAST = "cast",
-    HADD = "HAdd.hAdd",
-    HSUB = "HSub.hSub",
-    HMUL = "HMul.hMul",
-    HDIV = "HDiv.hDiv",
-    HMOD = "HMod.hMod",
-    HPOW = "HPow.hPow",
-    NEG = "Neg.neg",
-    OF_NAT = "OfNat.ofNat",
-    CLS_EQC = "eqc",
-    CLS_PROP = "prop",
-    CLS_THM = "thm",
-    CLS_EMATCH = "ematch",
-    CLS_ASSIGN = "assign",
-    CLS_CUTSAT = "cutsat",
-    CLS_LIMIT = "limit",
-    CLS_LIMITS = "limits",
-    CLS_CASES = "cases",
-    CLS_FACTS = "facts",
-    CLS_GRIND = "grind",
+names! {
+    NODE_DEF = "Lean.Grind.node_def";
+    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable";
+    LEFT_INV = "Lean.Grind.leftInv";
+    ITE = "ite";
+    DITE = "dite";
+    CAST = "cast";
+    HADD = "HAdd.hAdd";
+    HSUB = "HSub.hSub";
+    HMUL = "HMul.hMul";
+    HDIV = "HDiv.hDiv";
+    HMOD = "HMod.hMod";
+    HPOW = "HPow.hPow";
+    NEG = "Neg.neg";
+    OF_NAT = "OfNat.ofNat";
+    CLS_EQC = "eqc";
+    CLS_PROP = "prop";
+    CLS_THM = "thm";
+    CLS_EMATCH = "ematch";
+    CLS_ASSIGN = "assign";
+    CLS_CUTSAT = "cutsat";
+    CLS_LIMIT = "limit";
+    CLS_LIMITS = "limits";
+    CLS_CASES = "cases";
+    CLS_FACTS = "facts";
+    CLS_GRIND = "grind";
 }
 
 /// `.trace { cls, collapsed } msg children` (the other `TraceData` fields at their defaults).

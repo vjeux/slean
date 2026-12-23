@@ -18,7 +18,7 @@ use lean_types::lean::metavar_context::MetavarKind;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     N_CHECK_GOAL_TYPE = "Lean.Meta.CheckTactic.CheckGoalType";
 }
 

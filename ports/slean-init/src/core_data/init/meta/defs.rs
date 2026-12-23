@@ -5,7 +5,7 @@
 //! (spec 002 FR29).
 
 use crate::core_data::init::data::repr::{char_quote, repr_add_app_paren, string_quote};
-use crate::core_data::init::data::to_string::name::{escape_part, is_id_rest, name_to_string};
+use crate::core_data::init::data::to_string::name::{escape_part, name_to_string};
 use crate::core_data::init::prelude::{
     add_macro_scope, char_lit_kind, extract_macro_scopes, field_idx_kind, group_kind, hexnum_kind,
     macro_expand_macro_q, macro_scopes_view_review, max_rec_depth_error_message, mk_atom,
@@ -31,6 +31,7 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, List, ListApi, Prod, ProdApi};
 use slean_base::chars;
 use slean_base::lean_text::Text;
+use slean_base::names;
 use slean_rt::string as rt_string;
 
 type LOption<T> = lean_types::Option<T>;
@@ -1349,188 +1350,49 @@ pub fn get_escaped_name_parts_q(acc: List<LString>, n: Name) -> LOption<List<LSt
 
 // ----- Name literals -----
 
-/// A `Substring.Raw` as Lean's `Substring.Raw.Internal` functions see it: its string and its
-/// byte bounds, numbers of any size (`front` and `get` read the string itself, past the bounds
-/// too).
-#[derive(Clone)]
-struct Sub {
-    s: LString,
-    b: Nat,
-    e: Nat,
-}
-
-impl Sub {
-    fn of(ss: &SubstringRaw) -> Sub {
-        Sub {
-            s: ss.str().clone(),
-            b: ss.start_pos().byte_idx().clone(),
-            e: ss.stop_pos().byte_idx().clone(),
+/// `splitNameLitAux ss []`: the parts of the name that `ss` is, in order; `None` where Lean's list is empty.
+fn name_lit(ss: &SubstringRaw) -> Option<Vec<SubstringRaw>> {
+    let s = ss.str();
+    let (from, stop) = (ss.start_pos().byte_idx(), ss.stop_pos().byte_idx());
+    match from.to_small() {
+        Some(from) if from < s.as_str().len() => {
+            let text = Text::up_to(s.as_str(), stop.to_small().unwrap_or(usize::MAX));
+            let at = |i| PosRaw::mk(Nat::small(i));
+            let part = |(from, stop)| SubstringRaw::mk(s.clone(), at(from), at(stop));
+            Some(text.name_lit(from)?.into_iter().map(part).collect())
         }
-    }
-
-    /// `s.toRawSubstring`.
-    fn all(s: LString) -> Sub {
-        let e = Nat::small(s.as_bytes().len());
-        let b = Nat::small(0);
-        Sub { s, b, e }
-    }
-
-    fn raw(&self) -> SubstringRaw {
-        SubstringRaw::mk(
-            self.s.clone(),
-            PosRaw::mk(self.b.clone()),
-            PosRaw::mk(self.e.clone()),
-        )
-    }
-
-    fn bsize(&self) -> Nat {
-        self.e.sub(&self.b)
-    }
-
-    fn is_empty(&self) -> bool {
-        self.bsize().is_zero()
-    }
-
-    /// `get ss p`: the character at `b + p` of the string.
-    fn get(&self, p: &Nat) -> char {
-        char_at(&self.s, &self.b.add(p))
-    }
-
-    /// `front ss`.
-    fn front(&self) -> char {
-        char_at(&self.s, &self.b)
-    }
-
-    /// `drop ss 1`.
-    fn drop1(&self) -> Sub {
-        let b = if self.b == self.e {
-            self.b.clone()
-        } else {
-            rt_string::utf8_next(&self.s, &self.b)
-        };
-        Sub { b, ..self.clone() }
-    }
-
-    /// `takeWhile ss p`.
-    fn take_while(&self, p: impl Fn(char) -> bool) -> Sub {
-        let mut i = self.b.clone();
-        while i < self.e && p(char_at(&self.s, &i)) {
-            i = rt_string::utf8_next(&self.s, &i);
-        }
-        Sub {
-            e: i,
-            ..self.clone()
-        }
-    }
-
-    /// `prev ss p` (relative positions).
-    fn prev(&self, p: Nat) -> Nat {
-        let abs = self.b.add(&p);
-        if abs == self.b {
-            p
-        } else {
-            rt_string::utf8_prev(&self.s, &abs).sub(&self.b)
-        }
-    }
-
-    /// `extract ss b' e'` (relative positions): the empty substring of `""` when `b' ≥ e'`.
-    fn extract(&self, b2: &Nat, e2: &Nat) -> Sub {
-        if b2 >= e2 {
-            return Sub::all(S_EMPTY.get().clone());
-        }
-        let at = |p: &Nat| self.b.add(p).min(self.e.clone());
-        Sub {
-            s: self.s.clone(),
-            b: at(b2),
-            e: at(e2),
-        }
-    }
-
-    fn to_lstring(&self) -> LString {
-        rt_string::utf8_extract(&self.s, &self.b, &self.e)
-    }
-}
-
-/// [`get`] at a position of any size.
-fn char_at(s: &LString, i: &Nat) -> char {
-    char::from_u32(rt_string::utf8_get(s, i)).unwrap_or('A')
-}
-
-/// `splitNameLitAux ss acc`: the components of a name literal in order (Lean's list holds them
-/// last first); empty when it is not one.
-fn split_name_lit_aux(ss: Sub, acc: Vec<Sub>) -> Vec<Sub> {
-    let mut ss = ss;
-    let mut acc = acc;
-    loop {
-        if ss.is_empty() {
-            return Vec::new();
-        }
-        let curr = ss.front();
-        let part = if curr == '«' {
-            let mut esc = ss.take_while(|c| c != '»');
-            esc.e = ss.e.clone().min(rt_string::utf8_next(&esc.s, &esc.e));
-            if esc.get(&esc.prev(esc.bsize())) != '»' {
-                return Vec::new();
-            }
-            esc
-        } else if is_id_first(curr) {
-            ss.take_while(is_id_rest)
-        } else if is_digit(curr) {
-            ss.take_while(is_digit)
-        } else {
-            return Vec::new();
-        };
-        let rest = ss.extract(&part.bsize(), &ss.bsize());
-        acc.push(part);
-        // `splitRest`
-        if rest.front() == '.' {
-            ss = rest.drop1();
-        } else if rest.is_empty() {
-            return acc;
-        } else {
-            return Vec::new();
-        }
+        // (behind the end of its string a substring is a row of `A`s, `String.get`'s default, and one part)
+        _ => (from < stop).then(|| vec![ss.clone()]),
     }
 }
 
 /// `Lean.Syntax.splitNameLit ss`: the components of a name literal, in order.
 #[lean_obj::lean_export("Lean.Syntax.splitNameLit")]
 pub fn syntax_split_name_lit(ss: SubstringRaw) -> List<SubstringRaw> {
-    let parts = split_name_lit_aux(Sub::of(&ss), Vec::new());
-    List::from_vec(parts.iter().map(Sub::raw).collect())
+    List::from_vec(name_lit(&ss).unwrap_or_default())
 }
 
-/// `Substring.Raw.toName`: a name literal's name, `anonymous` when it is not one.
-fn substring_to_name(ss: Sub) -> Name {
-    let parts = split_name_lit_aux(ss, Vec::new());
-    let mut n = Name::anonymous();
-    for comp in &parts {
-        let comp = comp.to_lstring();
-        let first = get(&comp, 0);
-        n = if first == '«' {
-            // `(comp.drop 1).dropRight 1`
-            let t = comp.as_str();
-            let mut cs = t.chars();
-            cs.next();
-            cs.next_back();
-            Name::str(n, LString::new(cs.as_str()))
-        } else if is_digit(first) {
-            // A run of ASCII digits always decodes (Lean's `unreachable!` branch).
-            match decode_nat_lit_val(&comp) {
-                Some(k) => Name::num(n, k),
-                None => Name::anonymous(),
-            }
-        } else {
-            Name::str(n, comp)
-        };
-    }
-    n
+/// `Substring.Raw.toName s`: a name literal's name, `anonymous` when it is not one.
+#[lean_obj::lean_export("Substring.Raw.toName")]
+pub fn substring_raw_to_name(s: SubstringRaw) -> Name {
+    let parts = name_lit(&s).unwrap_or_default();
+    parts.iter().fold(Name::anonymous(), |n, part| {
+        let (from, stop) = (part.start_pos().byte_idx(), part.stop_pos().byte_idx());
+        let part = rt_string::utf8_extract(part.str(), from, stop);
+        lean_types::names::with(n, names::Part::of(part.as_str()))
+    })
+}
+
+/// `s.toRawSubstring` from byte `from` on.
+fn raw_from(s: LString, from: usize) -> SubstringRaw {
+    let stop = PosRaw::mk(Nat::small(s.as_bytes().len()));
+    SubstringRaw::mk(s, PosRaw::mk(Nat::small(from)), stop)
 }
 
 /// `String.toName s`.
 #[lean_obj::lean_export("String.toName")]
 pub fn string_to_name(s: LString) -> Name {
-    substring_to_name(Sub::all(s))
+    substring_raw_to_name(raw_from(s, 0))
 }
 
 /// `Lean.Syntax.decodeNameLit s`: the name of a literal `` `n ``.
@@ -1543,7 +1405,7 @@ fn decode_name_lit(s: &LString) -> Option<Name> {
     if get(s, 0) != '`' {
         return None;
     }
-    let n = substring_to_name(Sub::all(s.clone()).drop1());
+    let n = substring_raw_to_name(raw_from(s.clone(), 1));
     if matches!(n.view(), NameView::Anonymous) {
         None
     } else {
@@ -1819,27 +1681,26 @@ static BOOL_TRUE: LeanLazy<Name> = LeanLazy::new(|| lean_name(&["Bool", "true"])
 static TO_RAW_SUBSTRING: LeanLazy<Name> =
     LeanLazy::new(|| lean_name(&["String", "toRawSubstring'"]));
 
-/// `instQuoteNameMkStr1`'s `quote n` (`_lam_0`): the name literal `` `a.b `` when the name prints
-/// with escapes (`getEscapedNameParts?`), in a `quotedName` node, else `quoteNameMk n`.
+/// The literal `` `n ``, where `n` can be written as one (`getEscapedNameParts?`).
+pub fn name_literal(n: &Name) -> Option<TSyntax> {
+    let parts = get_escaped_name_parts_q(List::nil(), n.clone());
+    let text = names::literal(parts.get()?.iter().map(|p| p.as_str()));
+    Some(syntax_mk_name_lit(LString::new(&text), SourceInfo::none()))
+}
+
+/// `quote n` of a name (`Quote Name`): `` `n `` in a `quotedName` node, else `quoteNameMk n`.
+pub fn quote_name(n: &Name) -> Syntax {
+    let Some(lit) = name_literal(n) else {
+        return Syntax::from_obj(quote_name_mk(n.clone()).into_obj());
+    };
+    let args = LArray::from_vec(vec![lit.raw().clone()]);
+    Syntax::node(SourceInfo::none(), QUOTED_NAME.get().clone(), args)
+}
+
+/// `instQuoteNameMkStr1`'s `quote n` (`_lam_0`).
 #[lean_obj::lean_export("Lean.instQuoteNameMkStr1._lam_0")]
 pub fn inst_quote_name_lam(n: lean_obj::Obj) -> lean_obj::Obj {
-    let n = Name::from_obj(n);
-    match get_escaped_name_parts_q(List::nil(), n.clone()).get() {
-        None => quote_name_mk(n).into_obj(),
-        Some(parts) => {
-            let parts: Vec<&str> = parts.iter().map(|p| p.as_str()).collect();
-            let lit = syntax_mk_name_lit(
-                LString::new(&format!("`{}", parts.join("."))),
-                SourceInfo::none(),
-            );
-            Syntax::node(
-                SourceInfo::none(),
-                QUOTED_NAME.get().clone(),
-                LArray::from_vec(vec![lit.raw().clone()]),
-            )
-            .into_obj()
-        }
-    }
+    quote_name(&Name::from_obj(n)).into_obj()
 }
 
 /// `instQuoteNatNumLitKind`'s `quote n` (`_lam_0`): `Syntax.mkNumLit (Nat.reprFast n)`.
@@ -2016,10 +1877,12 @@ pub fn syntax_is_nat_lit_aux(lit_kind: &Name, stx: &Syntax) -> LOption<Nat> {
 /// the name literal's components on top, or `[]` when it is not one.
 #[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.splitNameLitAux")]
 pub fn syntax_split_name_lit_aux(ss: SubstringRaw, acc: List<SubstringRaw>) -> List<SubstringRaw> {
-    let mut before: Vec<Sub> = acc.iter().map(Sub::of).collect();
-    before.reverse();
-    let parts = split_name_lit_aux(Sub::of(&ss), before);
-    List::from_vec(parts.iter().rev().map(Sub::raw).collect())
+    match name_lit(&ss) {
+        Some(parts) => parts
+            .into_iter()
+            .fold(acc, |rest, part| List::cons(part, rest)),
+        None => List::nil(),
+    }
 }
 
 // Init.Meta.Defs keeps its own copy of the name printer (`Name.Internal.Meta.*`, used before
@@ -2077,12 +1940,6 @@ pub fn meta_name_to_string_with_sep_no_tokens(
 pub fn sep_array_get_elems(_sep: &LString, sa: &SepArray) -> LArray<Syntax> {
     let all = LArray::<Syntax>::cast_ref(sa.elems_and_seps().as_obj());
     LArray::from_vec(all.as_slice().iter().step_by(2).cloned().collect())
-}
-
-/// `Substring.Raw.toName s`: a name literal's name, `anonymous` when it is not one.
-#[lean_obj::lean_export("Substring.Raw.toName")]
-pub fn substring_raw_to_name(s: SubstringRaw) -> Name {
-    substring_to_name(Sub::of(&s))
 }
 
 #[cfg(test)]

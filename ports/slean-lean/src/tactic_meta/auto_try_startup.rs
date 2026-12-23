@@ -49,12 +49,12 @@ pub fn init_fn_tactic_try_on_empty_by() -> Result<
     lean_types::init::system::io_error::Error,
 > {
     crate::data::data::options::register_builtin_bool_option_deprecated(
-        crate::data::data::options::name("tactic.tryOnEmptyBy"),
+        lean_name!("tactic.tryOnEmptyBy"),
         false,
         "deprecated alias for `autoTry.onEmptyProof`",
         crate::data::data::options::private_name(
-            "Lean.Elab.Tactic.AutoTry",
-            "Lean.Elab.Tactic.AutoTry.tactic.tryOnEmptyBy",
+            name!("Lean.Elab.Tactic.AutoTry"),
+            name!("Lean.Elab.Tactic.AutoTry.tactic.tryOnEmptyBy"),
         ),
         "2026-06-29",
         Some("use `autoTry.onEmptyProof` instead"),

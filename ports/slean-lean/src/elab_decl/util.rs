@@ -6,8 +6,8 @@ pub(crate) use crate::core::rt::monad_env::{
     get_const_info_ctor, get_const_info_defn, get_const_info_induct, mk_const_with_level_params,
     throw_error, throw_error_at,
 };
-pub(crate) use crate::core::rt::names::name_dotted as name_of;
 use crate::core::rt::trace::TraceM;
+pub(crate) use crate::data::names::of as name_of;
 use lean_obj::{HashEq, LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, SourceInfo, SourceInfoView, Syntax, SyntaxView};
 use lean_types::lean::exception::Exception;
@@ -16,19 +16,9 @@ use lean_types::prelude::*;
 
 pub(crate) type R<T> = core::result::Result<T, Exception>;
 
-/// `static_names! { X = "a.b"; }`: names built once on first use (`LeanLazy`), as Lean's closed
-/// terms are.
-macro_rules! static_names {
-    ($($id:ident = $s:literal;)*) => {$(
-        pub(crate) static $id: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
-            lean_obj::LeanLazy::new(|| $crate::elab_decl::util::name_of($s));
-    )*};
-}
-pub(crate) use static_names;
-
-static_names! {
+names! {
     NULL_KIND = "null";
-    IDENT_KIND = "ident";
+    pub(crate) IDENT_KIND = "ident";
     MISSING_KIND = "missing";
 }
 
@@ -251,7 +241,7 @@ pub(crate) fn unit() -> Obj {
 
 /// `stx.isNodeOf nullKind n` (`Syntax.matchesNull stx n`).
 pub(crate) fn is_node_of_null(stx: &Syntax, n: usize) -> bool {
-    is_of_kind(stx, &name_of("null")) && num_args(stx) == n
+    is_of_kind(stx, &name_of(name!("null"))) && num_args(stx) == n
 }
 
 /// A closure's Lean captures packed into one (`Closure::from_fn_with` takes at most 15 captures

@@ -22,10 +22,10 @@ use lean_types::monad::{GrindM, MetaM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-crate::name! {
-    CLS_SPLIT = "grind.split",
-    GRIND_EM = "Lean.Grind.em",
-    FALSE = "False",
+names! {
+    CLS_SPLIT = "grind.split";
+    GRIND_EM = "Lean.Grind.em";
+    FALSE = "False";
 }
 
 fn grind_meta<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {

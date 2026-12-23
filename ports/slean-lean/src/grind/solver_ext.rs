@@ -16,15 +16,13 @@ use lean_types::lean::meta::tactic::grind::types::{
     ENode, ParentSet, SolverExtension, SolverTerms, SolverTermsView,
 };
 
-use lean_types::lean::meta::tactic::grind::types::ToProcessElement;
-
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
+use lean_types::lean::meta::tactic::grind::types::ToProcessElement;
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 
-name! {
-    EQ = "Eq",
+names! {
+    EQ = "Eq";
 }
 
 fn push_to_process(g: &mut GoalM<'_>, el: ToProcessElement) {

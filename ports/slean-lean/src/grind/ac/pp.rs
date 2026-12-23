@@ -8,7 +8,6 @@ use crate::grind::ac::eq::struct_var;
 use crate::grind::handles::{Res, panic_m};
 use crate::grind::main_result::trace_node;
 use crate::m;
-use crate::name;
 use lean_obj::Value;
 use lean_types::List;
 use lean_types::init::grind::ac::{Seq, SeqView};
@@ -26,14 +25,14 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentArrayExt;
 
-name! {
-    CLS_ELEM = "_",
-    CLS_BASIS = "basis",
-    CLS_DISEQS = "diseqs",
-    CLS_PROPERTIES = "properties",
-    CLS_ASSOC = "assoc",
-    PP_EQ = "Eq",
-    PP_NE = "Ne",
+names! {
+    CLS_ELEM = "_";
+    CLS_BASIS = "basis";
+    CLS_DISEQS = "diseqs";
+    CLS_PROPERTIES = "properties";
+    CLS_ASSOC = "assoc";
+    PP_EQ = "Eq";
+    PP_NE = "Ne";
 }
 
 /// `toTraceElem e` (`cls := _`).

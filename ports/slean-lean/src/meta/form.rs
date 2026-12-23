@@ -6,6 +6,7 @@ use crate::meta::basic::{MetaM, MetaOps as _};
 use crate::meta::derived_ctx;
 use crate::meta::imports::MetaResult;
 use lean_types::lean::meta::basic::{Context, ContextApi as _};
+use slean_base::names::NameLit;
 use slean_leanobj::form::{Kept, Objects, Term};
 use slean_meta_arena::Transparency;
 use slean_meta_arena::form::MetaForm;
@@ -21,8 +22,8 @@ pub struct MetaObjects<'a, 'm, 'c> {
 slean_term::forward_form! {
     impl['a, 'm, 'c] for MetaObjects<'a, 'm, 'c> => terms: Objects<'a>;
 
-    fn known(&mut self, dotted: &'static str) -> &'a Name {
-        self.terms.known(dotted)
+    fn known(&mut self, name: NameLit) -> &'a Name {
+        self.terms.known(name)
     }
 }
 

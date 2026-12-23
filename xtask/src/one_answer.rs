@@ -308,7 +308,7 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "name-of-text",
         asks: "which name is this text?",
-        owner: &[],
+        owner: &["engines/slean-base/src/names.rs"],
         words: &[
             AtDot("split"),
             AtDot("rsplit"),

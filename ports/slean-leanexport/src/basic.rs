@@ -8,6 +8,7 @@ use lean_types::lean::declaration::{
 };
 use lean_types::lean::expr::BinderInfo;
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 
 fn str_json(s: &str) -> Json {
     Json::str(LString::new(s))
@@ -503,10 +504,10 @@ pub fn dump_level(l: lean_types::lean::level::Level, _ctx: &Context, s: State) -
 
 /// `dumpExprAux.dumpNatDeps` / `dumpStrDeps`: `c` dumped first when the environment has it
 /// and it is not exported yet.
-fn dump_const_dep(c: &str, ctx: &Context, s: State) -> Result<State, IoError> {
+fn dump_const_dep(c: NameLit, ctx: &Context, s: State) -> Result<State, IoError> {
     use lean_types::lean_export::basic::ContextApi;
     use slean_rt::containers::HashSetExt;
-    let n = dotted(c);
+    let n = lean_types::names::of(c);
     if s.visited_constants().contains(&n) {
         return Ok(s);
     }
@@ -544,12 +545,12 @@ pub(crate) fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat
                 use lean_types::lean::expr::LiteralView;
                 match a0.view() {
                     LiteralView::NatVal { val } => {
-                        let s = dump_const_dep("Nat", ctx, s)?;
+                        let s = dump_const_dep(slean_base::name!("Nat"), ctx, s)?;
                         Ok((Line::NatLit(val.clone()), s))
                     }
                     LiteralView::StrVal { val } => {
-                        let s = dump_const_dep("Char.ofNat", ctx, s)?;
-                        let s = dump_const_dep("String.ofList", ctx, s)?;
+                        let s = dump_const_dep(slean_base::name!("Char.ofNat"), ctx, s)?;
+                        let s = dump_const_dep(slean_base::name!("String.ofList"), ctx, s)?;
                         Ok((Line::StrLit(val.clone()), s))
                     }
                     LiteralView::_Phantom(..) => unreachable!(),
@@ -631,13 +632,6 @@ pub(crate) fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat
 pub fn dump_expr_aux(e: Expr, ctx: &Context, s: State) -> M<Nat> {
     let (i, s) = dump_expr_aux_go(&e, ctx, s)?;
     Ok(lean_types::Prod::new(i, s))
-}
-
-/// The `Name` of a dotted string (`Nat`, `Char.ofNat`).
-pub(crate) fn dotted(s: &str) -> lean_types::init::prelude::Name {
-    use lean_types::init::prelude::{Name, NameApi};
-    s.split('.')
-        .fold(Name::anonymous(), |p, c| Name::str(p, LString::new(c)))
 }
 
 pub(crate) fn dump_names_go(
@@ -730,7 +724,7 @@ pub(crate) fn print_json(j: Json) -> Result<(), IoError> {
     boxed
 )]
 pub fn dump_nat_deps(ctx: &Context, s: State) -> M<lean_obj::Obj> {
-    let s = dump_const_dep("Nat", ctx, s)?;
+    let s = dump_const_dep(slean_base::name!("Nat"), ctx, s)?;
     Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
 }
 
@@ -741,8 +735,8 @@ pub fn dump_nat_deps(ctx: &Context, s: State) -> M<lean_obj::Obj> {
     boxed
 )]
 pub fn dump_str_deps(ctx: &Context, s: State) -> M<lean_obj::Obj> {
-    let s = dump_const_dep("Char.ofNat", ctx, s)?;
-    let s = dump_const_dep("String.ofList", ctx, s)?;
+    let s = dump_const_dep(slean_base::name!("Char.ofNat"), ctx, s)?;
+    let s = dump_const_dep(slean_base::name!("String.ofList"), ctx, s)?;
     Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
 }
 

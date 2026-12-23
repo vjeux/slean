@@ -28,7 +28,6 @@ use crate::grind::arith::util::is_int_module_virtual_parent;
 use crate::grind::handles::{Res, config, meta, trace_goal};
 use crate::grind::meta_calls::{mk_eq, mk_expected_prop_hint};
 use crate::m;
-use crate::name;
 use crate::sym::expr_match::safe::app_args;
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
@@ -42,31 +41,31 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt};
 
-name! {
-    HADD = "HAdd.hAdd",
-    HSUB = "HSub.hSub",
-    HMUL = "HMul.hMul",
-    HSMUL = "HSMul.hSMul",
-    HPOW = "HPow.hPow",
-    HDIV = "HDiv.hDiv",
-    HMOD = "HMod.hMod",
-    NEG = "Neg.neg",
-    OF_NAT = "OfNat.ofNat",
-    NAT_CAST = "NatCast.natCast",
-    INT_CAST = "IntCast.intCast",
-    INV = "Inv.inv",
-    LE = "LE.le",
-    LT = "LT.lt",
-    NAT = "Nat",
-    INT = "Int",
-    INV_ZERO = "Lean.Grind.Field.inv_zero",
-    INV_INT_EQ = "Lean.Grind.CommRing.inv_int_eq",
-    INV_ZERO_EQ_C = "Lean.Grind.CommRing.inv_zero_eqC",
-    INV_INT_EQ_C = "Lean.Grind.CommRing.inv_int_eqC",
-    INV_SPLIT = "Lean.Grind.CommRing.inv_split",
-    POW_EQ = "Lean.Grind.PowIdentity.pow_eq",
-    CLS_RING = "grind.ring",
-    CLS_INTERNALIZE = "grind.ring.internalize",
+names! {
+    HADD = "HAdd.hAdd";
+    HSUB = "HSub.hSub";
+    HMUL = "HMul.hMul";
+    HSMUL = "HSMul.hSMul";
+    HPOW = "HPow.hPow";
+    HDIV = "HDiv.hDiv";
+    HMOD = "HMod.hMod";
+    NEG = "Neg.neg";
+    OF_NAT = "OfNat.ofNat";
+    NAT_CAST = "NatCast.natCast";
+    INT_CAST = "IntCast.intCast";
+    INV = "Inv.inv";
+    LE = "LE.le";
+    LT = "LT.lt";
+    NAT = "Nat";
+    INT = "Int";
+    INV_ZERO = "Lean.Grind.Field.inv_zero";
+    INV_INT_EQ = "Lean.Grind.CommRing.inv_int_eq";
+    INV_ZERO_EQ_C = "Lean.Grind.CommRing.inv_zero_eqC";
+    INV_INT_EQ_C = "Lean.Grind.CommRing.inv_int_eqC";
+    INV_SPLIT = "Lean.Grind.CommRing.inv_split";
+    POW_EQ = "Lean.Grind.PowIdentity.pow_eq";
+    CLS_RING = "grind.ring";
+    CLS_INTERNALIZE = "grind.ring.internalize";
 }
 
 fn goal<'b, 'a>(m: &'b mut RingM<'a>) -> &'b mut GoalM<'a> {

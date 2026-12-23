@@ -12,14 +12,11 @@ macro_rules! meta_bool_options {
     ($($(#[$init_lean:meta])* $init:ident = $name:literal, $def:literal, $descr:literal;)*) => {$(
         #[doc = concat!("`register_builtin_option ", $name, " : Bool` (`namespace Lean.Meta`).")]
         $(#[$init_lean])* pub fn $init() -> Result<LeanOption<Obj>, IoError> {
-            let parts: Vec<&str> = $name.split('.').collect();
-            let mut r = vec!["Lean", "Meta"];
-            r.extend_from_slice(&parts);
             crate::data::data::options::register_builtin_bool_option(
-                crate::core::rt::names::name(&parts),
+                lean_name!($name),
                 $def,
                 $descr,
-                crate::core::rt::names::name(&r),
+                lean_name!(concat!("Lean.Meta.", $name)),
             )
         }
     )*};

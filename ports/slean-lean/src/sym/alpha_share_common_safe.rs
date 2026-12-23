@@ -15,10 +15,10 @@ use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
 use slean_rt::containers::{HashMapExt, Key};
-crate::name! {
-    EQ_MATCH = "Lean.Grind.EqMatch",
-    MATCH_COND = "Lean.Grind.MatchCond",
-    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable",
+names! {
+    EQ_MATCH = "Lean.Grind.EqMatch";
+    MATCH_COND = "Lean.Grind.MatchCond";
+    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable";
 }
 
 type Cache = HashMap<ExprPtr, Expr>;

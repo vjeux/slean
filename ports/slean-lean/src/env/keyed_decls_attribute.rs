@@ -526,7 +526,7 @@ pub fn kda_builtin_add_lam(
     }
 }
 
-crate::static_name! {
+names! {
     N_ADD_BUILTIN = "Lean.KeyedDeclsAttribute.addBuiltin";
 }
 

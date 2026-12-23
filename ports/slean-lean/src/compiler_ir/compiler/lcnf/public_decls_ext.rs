@@ -25,7 +25,7 @@ fn ext() -> EnvExtension<Obj> {
     EnvExtension::<Obj>::from_obj(PUBLIC_DECLS_EXT.get().clone())
 }
 
-crate::static_name! {
+names! {
     MK_ORDERED_DECL_SET_EXT = "Lean.Compiler.LCNF.mkOrderedDeclSetExt";
 }
 

@@ -23,15 +23,15 @@ use std::collections::BTreeMap;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    BITVEC = "BitVec",
-    BITVEC_INST_MUL = "BitVec.instMul",
-    INST_HMUL = "instHMul",
-    BITVEC_OF_NAT = "BitVec.ofNat",
-    HMUL = "HMul.hMul",
-    BEQ_BEQ = "BEq.beq",
-    EQ = "Eq",
-    META_TACTIC_BV = "Meta.Tactic.bv",
+names! {
+    BITVEC = "BitVec";
+    BITVEC_INST_MUL = "BitVec.instMul";
+    INST_HMUL = "instHMul";
+    BITVEC_OF_NAT = "BitVec.ofNat";
+    HMUL = "HMul.hMul";
+    BEQ_BEQ = "BEq.beq";
+    EQ = "Eq";
+    META_TACTIC_BV = "Meta.Tactic.bv";
 }
 
 fn c(n: &Name) -> Expr {

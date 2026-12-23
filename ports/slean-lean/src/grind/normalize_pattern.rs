@@ -15,7 +15,6 @@ use crate::grind::e_match_theorem::{
 use crate::grind::handles::Res;
 use crate::grind::internalize::HeadIndexOps;
 use crate::m;
-use crate::name;
 use lean_obj::{Nat, Value};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
@@ -32,11 +31,11 @@ use slean_rt::containers::PersistentHashMapExt;
 use slean_rt::containers::hash_set::HashSetExt;
 use slean_rt::containers::key::KeyOps;
 
-name! {
-    GEN_PATTERN = "Lean.Grind.genPattern",
-    GEN_HEQ_PATTERN = "Lean.Grind.genHEqPattern",
-    EQ_BWD_PATTERN = "Lean.Grind.eqBwdPattern",
-    DONT_CARE = "[grind_dontcare]",
+names! {
+    GEN_PATTERN = "Lean.Grind.genPattern";
+    GEN_HEQ_PATTERN = "Lean.Grind.genHEqPattern";
+    EQ_BWD_PATTERN = "Lean.Grind.eqBwdPattern";
+    DONT_CARE = "«[grind_dontcare]»";
 }
 
 /// `SymbolPriorities.getPrio s declName` (`eval_prio default` = 1000 when absent).

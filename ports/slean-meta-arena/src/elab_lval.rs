@@ -17,6 +17,7 @@ use crate::elab::{
 };
 use crate::elab_app::{App, Arg, NamedArg, elab_app_args};
 use crate::{ArenaCtx, Checker, MVarKind, Transparency, decline, infer, inst};
+use slean_base::name;
 use slean_term::{BinderInfo, ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
 /// One access of a dot-notation chain (`LVal`).
@@ -135,7 +136,7 @@ pub(crate) fn elab_lvals<C: ArenaCtx>(
                 let pf = elab_const_head(chk, proj_fn, levels)?;
                 es.record(info_idx, pf, None);
                 named_args.push(NamedArg {
-                    name: C::static_name(chk, "self"),
+                    name: C::static_name(chk, name!("self")),
                     val: Arg::Expr(e),
                     num_implicit_params: num_params,
                 });
@@ -390,7 +391,7 @@ fn type_matches_base_name<C: ArenaCtx>(
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Instances;
     C::with_config(chk, cfg, |chk| {
-        if base == C::static_name(chk, "Function") {
+        if base == C::static_name(chk, name!("Function")) {
             let t = chk.whnf(ty)?;
             return Ok(matches!(chk.st.expr_view(t), ExprView::Pi(..)));
         }

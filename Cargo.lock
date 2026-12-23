@@ -692,6 +692,7 @@ version = "0.0.0"
 dependencies = [
  "proc-macro2",
  "quote",
+ "slean-base",
  "syn",
 ]
 
@@ -721,6 +722,7 @@ dependencies = [
  "lean-abi",
  "proc-macro2",
  "quote",
+ "slean-base",
  "syn",
 ]
 

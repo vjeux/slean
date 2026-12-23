@@ -20,6 +20,7 @@ use crate::jit::JitEnv;
 use crate::library::{Failed, ModuleAt, Steps, Version, closure_object, closure_of};
 use crate::name::{IrPhases, Owner};
 use crate::types::{Arg, DeclInfo, Expr, FnBody, Instr, Signature, Terminal};
+use slean_base::name;
 
 /// The libraries' environment.
 pub(crate) struct Linked {
@@ -176,7 +177,7 @@ impl Linked {
     /// one module, whose declarations are found by their names (nothing read of the others); else the
     /// modules the library's import. Every import is one of them, or in the library.
     fn add_core(&mut self, dirs: &[PathBuf], dec: &mut Decoder) -> Result<(), String> {
-        let prelude = Name::from_dotted("Init.Prelude");
+        let prelude = Name::from(name!("Init.Prelude"));
         let held = held_by_pack(dirs, &prelude, &mut |p| PackSrc::open(p).ok());
         let whole = held.filter(|(src, ..)| src.module_count() > 1);
         let mut seen: FxSet<Name> = self.places.keys().cloned().collect();
@@ -199,7 +200,7 @@ impl Linked {
             let rows = 0..src.module_count();
             self.core_attrs = rows.map(|_| OnceLock::new()).collect();
             self.files.mods.push(Module {
-                name: Name::from_dotted("Init"),
+                name: Name::from(name!("Init")),
                 library: true,
                 img: Src::Pack(src.clone(), WHOLE),
                 olean: Olean::Pack(src, WHOLE),
@@ -492,7 +493,7 @@ impl Linked {
                 (Src::Pack(src, WHOLE), At::Row(Ref::Value(row))) => {
                     let has = |m: u32| {
                         let decls = Src::Pack(src.clone(), m)
-                            .with_md(|md| md.entries("Lean.IR.declMapExt"))?;
+                            .with_md(|md| md.entries(name!("Lean.IR.declMapExt")))?;
                         let is = |at: &At| matches!(at, At::Row(Ref::Value(r)) if *r == row);
                         Ok::<_, String>(decls.iter().any(is))
                     };
@@ -593,7 +594,7 @@ impl Linked {
             // (one that is not found is taken for one that it sees)
             let is_seen = m == i || name.as_ref().is_none_or(|name| sees.contains(name));
             if is_seen || (name.as_ref()).map_or(Ok(false), |m| self.implements(sees, m, f))? {
-                seen.push((m, name.unwrap_or_else(|| Name::from_dotted("Lean")), f));
+                seen.push((m, name.unwrap_or_else(|| Name::from(name!("Lean"))), f));
             }
         }
         match seen[..] {

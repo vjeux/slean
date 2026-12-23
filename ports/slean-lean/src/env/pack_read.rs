@@ -34,6 +34,7 @@ use lean_types::lean::expr::{
 use lean_types::lean::level::{Level, LevelMVarId, LevelMVarIdApi};
 use lean_types::{List, ListApi, Prod, ProdApi};
 use slean_base::hash::table::{FxHashMap as HashMap, FxHashSet as HashSet};
+use slean_base::names::NameLit;
 use slean_base::part::Part;
 use slean_olean::decode as od;
 use slean_pack::format::{Profile, Ref, value_kind};
@@ -138,19 +139,19 @@ impl Memo {
 /// signatures, declaration ranges and docstrings. A pack-held module's entries of them are built
 /// when first read, not at import (Mathlib's closure: 445 MB of its 677 MB of entries, core's
 /// 516 MB of 606 MB, that an import built and few runs read).
-const DEFERRED_EXTS: [&str; 6] = [
-    "Lean.Compiler.LCNF.baseExt",
-    "Lean.Compiler.LCNF.monoExt",
-    "Lean.Compiler.LCNF.impureSigExt",
-    "Lean.declRangeExt",
-    "Lean.docStringExt",
+const DEFERRED_EXTS: [NameLit; 6] = [
+    name!("Lean.Compiler.LCNF.baseExt"),
+    name!("Lean.Compiler.LCNF.monoExt"),
+    name!("Lean.Compiler.LCNF.impureSigExt"),
+    name!("Lean.declRangeExt"),
+    name!("Lean.docStringExt"),
     IR_EXT,
 ];
 
 /// spec 017 FR59: the interpreter's IR declarations (`.ir` parts' `declMapExt` entries, read a
 /// module at a time by `findEnvDecl` through `getModuleIREntries`): deferred, also when the parts
 /// are built ahead (190 MB of an `import Lean`'s 971 MB of objects from the core's package pack).
-const IR_EXT: &str = "Lean.IR.declMapExt";
+const IR_EXT: NameLit = name!("Lean.IR.declMapExt");
 
 /// [`DEFERRED_EXTS`] as names.
 fn deferred_ext_names() -> Vec<Name> {
@@ -160,10 +161,8 @@ fn deferred_ext_names() -> Vec<Name> {
         .get_or_init(|| {
             DEFERRED_EXTS
                 .iter()
-                .filter_map(|s| {
-                    let n = s.split('.').fold(c::name_anonymous(), |p, comp| {
-                        c::name_str(p, LString::new(comp))
-                    });
+                .filter_map(|&lit| {
+                    let n = lean_types::names::of(lit);
                     n.as_obj().mark_persistent();
                     lean_obj::Persistent::of(&n)
                 })

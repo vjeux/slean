@@ -7,7 +7,6 @@
 //! generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
-use crate::name;
 use crate::sym::infer_type::get_level;
 use crate::sym::simp::simp_m::{Res, mk_app_n, mk_const};
 use lean_types::Option as LOption;
@@ -17,10 +16,10 @@ use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
 use lean_types::monad::{CoreM, SymM};
 use lean_types::prelude::*;
 
-name! {
-    EQ_MPR = "Eq.mpr",
-    TRUE_INTRO = "True.intro",
-    TRUE = "True",
+names! {
+    EQ_MPR = "Eq.mpr";
+    TRUE_INTRO = "True.intro";
+    TRUE = "True";
 }
 
 /// `r.toOption`: the new goal, `none` when closed; an error when `simp` made no progress.

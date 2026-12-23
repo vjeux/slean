@@ -43,20 +43,13 @@ static K_DSIMP_TRACE: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
 static K_TACTIC: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
     lean_obj::LeanStatic::new();
 
-fn dotted(s: &str) -> lean_types::init::prelude::Name {
-    s.split('.')
-        .fold(crate::tactic::names::anonymous(), |n, c| {
-            lean_types::init::prelude::Name::str(n, lean_obj::LString::new(c))
-        })
-}
-
 /// The module's closed terms, set once at initialization.
 pub fn init() {
-    K_TACTIC_SIMP.set(dotted("Lean.Parser.Tactic.simp"));
-    K_TACTIC_DSIMP.set(dotted("Lean.Parser.Tactic.dsimp"));
-    K_SIMP_TRACE.set(dotted("Lean.Parser.Tactic.Conv.simpTrace"));
-    K_DSIMP_TRACE.set(dotted("Lean.Parser.Tactic.Conv.dsimpTrace"));
-    K_TACTIC.set(dotted("tactic"));
+    K_TACTIC_SIMP.set(lean_name!("Lean.Parser.Tactic.simp"));
+    K_TACTIC_DSIMP.set(lean_name!("Lean.Parser.Tactic.dsimp"));
+    K_SIMP_TRACE.set(lean_name!("Lean.Parser.Tactic.Conv.simpTrace"));
+    K_DSIMP_TRACE.set(lean_name!("Lean.Parser.Tactic.Conv.dsimpTrace"));
+    K_TACTIC.set(lean_name!("tactic"));
 }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut lean_types::monad::MetaM<'b> {

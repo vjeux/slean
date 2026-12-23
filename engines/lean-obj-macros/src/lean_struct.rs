@@ -637,7 +637,7 @@ pub(crate) fn expand(opts: ItemOpts, mut item: ItemStruct) -> syn::Result<Tokens
         // One constructor, described as an inductive's (`mk` and its fields).
         let short = match lean.split_once("._@.") {
             Some(_) => "mk".to_string(),
-            None => ctor.rsplit('.').next().unwrap_or("mk").to_string(),
+            None => lean_abi::last_part(&ctor).to_string(),
         };
         let variant = {
             let mut cs = short.chars();

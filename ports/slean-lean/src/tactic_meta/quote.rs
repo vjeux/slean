@@ -31,6 +31,6 @@ pub fn tsyntax(stx: Syntax) -> TSyntax {
     TSyntax::from_obj(stx.into_obj())
 }
 
-crate::name! {
-    NULL = "null",
+names! {
+    NULL = "null";
 }

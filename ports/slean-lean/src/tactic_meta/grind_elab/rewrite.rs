@@ -5,7 +5,6 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use crate::tactic_meta::grind_elab::basic::{get_main_goal, lift_sym_m, replace_main_goal};
 use crate::tactic_meta::grind_elab::runtime::{Res, meta, with_mvar_context};
@@ -17,15 +16,15 @@ use lean_types::lean::metavar_context::MetavarDeclApi;
 use lean_types::monad::GrindTacticM;
 use lean_types::prelude::*;
 
-name! {
-    TRUE = "True",
-    TRUE_INTRO = "True.intro",
-    EQ = "Eq",
-    IFF = "Iff",
-    HEQ = "HEq",
-    EQ_REFL = "Eq.refl",
-    IFF_REFL = "Iff.refl",
-    HEQ_REFL = "HEq.refl",
+names! {
+    TRUE = "True";
+    TRUE_INTRO = "True.intro";
+    EQ = "Eq";
+    IFF = "Iff";
+    HEQ = "HEq";
+    EQ_REFL = "Eq.refl";
+    IFF_REFL = "Iff.refl";
+    HEQ_REFL = "HEq.refl";
 }
 
 /// The arguments of `e` when it is `n a₁ … aₖ` (`match_expr`, annotations cleaned up).
@@ -92,10 +91,10 @@ pub fn try_trivial_close(t: &mut GrindTacticM<'_>) -> Res<()> {
     })
 }
 
-name! {
-    K_SYM_RW = "Lean.Parser.Tactic.Grind.symRw",
-    K_RW_RULE_SEQ = "Lean.Parser.Tactic.rwRuleSeq",
-    K_NULL = "null",
+names! {
+    K_SYM_RW = "Lean.Parser.Tactic.Grind.symRw";
+    K_RW_RULE_SEQ = "Lean.Parser.Tactic.rwRuleSeq";
+    K_NULL = "null";
 }
 
 /// `Term.withSynthesize k` at `GrindTacticM` (`monadMap` of `withSynthesizeImp · .no` through the

@@ -23,7 +23,6 @@ use crate::grind::handles::{
     Res, config, meta, panic_m, report_issue, sym, throw_error, trace, with_inc_rec_depth,
 };
 use crate::m;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::{Expr as LinExpr, Poly, PolyView};
@@ -47,69 +46,69 @@ use slean_rt::containers::{
     PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt,
 };
 
-name! {
-    CLS_SUBST = "grind.debug.lia.subst",
-    CLS_ASSERT = "grind.lia.assert",
-    CLS_UNSAT = "grind.lia.assert.unsat",
-    CLS_TRIVIAL = "grind.lia.assert.trivial",
-    CLS_STORE = "grind.lia.assert.store",
-    CLS_ELIM_EQ = "grind.debug.lia.elimEq",
-    CLS_INTERNALIZE = "grind.debug.lia.internalize",
-    CLS_TO_INT = "grind.debug.lia.toInt",
-    HADD = "HAdd.hAdd",
-    HSUB = "HSub.hSub",
-    HMUL = "HMul.hMul",
-    HDIV = "HDiv.hDiv",
-    HMOD = "HMod.hMod",
-    HPOW = "HPow.hPow",
-    OF_NAT = "OfNat.ofNat",
-    NEG = "Neg.neg",
-    NAT_ABS = "Int.natAbs",
-    TO_NAT = "Int.toNat",
-    NAT_CAST = "NatCast.natCast",
-    FIN = "Fin",
-    FIN_VAL = "Fin.val",
-    FIN_MK = "Fin.mk",
-    FIN_SUCC = "Fin.succ",
-    BIT_VEC = "BitVec",
-    BV_TO_NAT = "BitVec.toNat",
-    BV_TO_INT = "BitVec.toInt",
-    UINT8 = "UInt8",
-    UINT16 = "UInt16",
-    UINT32 = "UInt32",
-    UINT64 = "UInt64",
-    INT8 = "Int8",
-    INT16 = "Int16",
-    INT32 = "Int32",
-    INT64 = "Int64",
-    UINT8_TO_BV = "UInt8.toBitVec",
-    UINT16_TO_BV = "UInt16.toBitVec",
-    UINT32_TO_BV = "UInt32.toBitVec",
-    UINT64_TO_BV = "UInt64.toBitVec",
-    USIZE_TO_BV = "USize.toBitVec",
-    INT8_TO_BV = "Int8.toBitVec",
-    INT16_TO_BV = "Int16.toBitVec",
-    INT32_TO_BV = "Int32.toBitVec",
-    INT64_TO_BV = "Int64.toBitVec",
-    ISIZE_TO_BV = "ISize.toBitVec",
-    NAT = "Nat",
-    INT = "Int",
-    LE = "LE.le",
-    DVD = "Dvd.dvd",
-    OF_EQ = "Nat.ToInt.of_eq",
-    OF_DISEQ = "Nat.ToInt.of_diseq",
-    EMOD_ZERO = "Int.emod_zero",
-    EDIV_ZERO = "Int.ediv_zero",
-    EMOD_ONE = "Int.emod_one",
-    EDIV_ONE = "Int.ediv_one",
-    EMOD_MINUS_ONE = "Int.emod_minus_one",
-    EDIV_MINUS_ONE = "Int.ediv_minus_one",
-    EDIV_EMOD = "Int.Internal.Linear.ediv_emod",
-    EMOD_NONNEG = "Int.Internal.Linear.emod_nonneg",
-    EMOD_LE = "Int.Internal.Linear.emod_le",
-    OF_NAT_NAT_ABS = "Lean.Omega.Int.ofNat_natAbs",
-    OF_NAT_TO_NAT = "Nat.ToInt.ofNat_toNat",
-    NAT_CAST_SUB = "Int.Internal.Linear.natCast_sub",
+names! {
+    CLS_SUBST = "grind.debug.lia.subst";
+    CLS_ASSERT = "grind.lia.assert";
+    CLS_UNSAT = "grind.lia.assert.unsat";
+    CLS_TRIVIAL = "grind.lia.assert.trivial";
+    CLS_STORE = "grind.lia.assert.store";
+    CLS_ELIM_EQ = "grind.debug.lia.elimEq";
+    CLS_INTERNALIZE = "grind.debug.lia.internalize";
+    CLS_TO_INT = "grind.debug.lia.toInt";
+    HADD = "HAdd.hAdd";
+    HSUB = "HSub.hSub";
+    HMUL = "HMul.hMul";
+    HDIV = "HDiv.hDiv";
+    HMOD = "HMod.hMod";
+    HPOW = "HPow.hPow";
+    OF_NAT = "OfNat.ofNat";
+    NEG = "Neg.neg";
+    NAT_ABS = "Int.natAbs";
+    TO_NAT = "Int.toNat";
+    NAT_CAST = "NatCast.natCast";
+    FIN = "Fin";
+    FIN_VAL = "Fin.val";
+    FIN_MK = "Fin.mk";
+    FIN_SUCC = "Fin.succ";
+    BIT_VEC = "BitVec";
+    BV_TO_NAT = "BitVec.toNat";
+    BV_TO_INT = "BitVec.toInt";
+    UINT8 = "UInt8";
+    UINT16 = "UInt16";
+    UINT32 = "UInt32";
+    UINT64 = "UInt64";
+    INT8 = "Int8";
+    INT16 = "Int16";
+    INT32 = "Int32";
+    INT64 = "Int64";
+    UINT8_TO_BV = "UInt8.toBitVec";
+    UINT16_TO_BV = "UInt16.toBitVec";
+    UINT32_TO_BV = "UInt32.toBitVec";
+    UINT64_TO_BV = "UInt64.toBitVec";
+    USIZE_TO_BV = "USize.toBitVec";
+    INT8_TO_BV = "Int8.toBitVec";
+    INT16_TO_BV = "Int16.toBitVec";
+    INT32_TO_BV = "Int32.toBitVec";
+    INT64_TO_BV = "Int64.toBitVec";
+    ISIZE_TO_BV = "ISize.toBitVec";
+    NAT = "Nat";
+    INT = "Int";
+    LE = "LE.le";
+    DVD = "Dvd.dvd";
+    OF_EQ = "Nat.ToInt.of_eq";
+    OF_DISEQ = "Nat.ToInt.of_diseq";
+    EMOD_ZERO = "Int.emod_zero";
+    EDIV_ZERO = "Int.ediv_zero";
+    EMOD_ONE = "Int.emod_one";
+    EDIV_ONE = "Int.ediv_one";
+    EMOD_MINUS_ONE = "Int.emod_minus_one";
+    EDIV_MINUS_ONE = "Int.ediv_minus_one";
+    EDIV_EMOD = "Int.Internal.Linear.ediv_emod";
+    EMOD_NONNEG = "Int.Internal.Linear.emod_nonneg";
+    EMOD_LE = "Int.Internal.Linear.emod_le";
+    OF_NAT_NAT_ABS = "Lean.Omega.Int.ofNat_natAbs";
+    OF_NAT_TO_NAT = "Nat.ToInt.ofNat_toNat";
+    NAT_CAST_SUB = "Int.Internal.Linear.natCast_sub";
 }
 
 fn int(n: i64) -> Int {

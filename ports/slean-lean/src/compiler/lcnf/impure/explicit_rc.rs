@@ -29,7 +29,7 @@ use slean_rt::containers::hash_set::HashSetExt;
 type Res<T> = Result<T, Exception>;
 type FSet = LeanHashSet<FVarId>;
 
-crate::static_name! {
+names! {
     ARRAY_GET_INTERNAL = "Array.getInternal";
     ARRAY_GET_BANG_INTERNAL = "Array.get!Internal";
     ARRAY_UGET = "Array.uget";
@@ -1028,7 +1028,7 @@ fn option_get_bang_none<T>(default: T) -> T {
 )]
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::core::rt::trace::register_trace_classes(
-        &[("Compiler.explicitRc", true)],
+        &[(name!("Compiler.explicitRc"), true)],
         crate::core::rt::names::hygienic_private_name(
             &["Lean", "Compiler", "LCNF", "ExplicitRC"],
             &["Lean", "Compiler", "LCNF", "initFn"],

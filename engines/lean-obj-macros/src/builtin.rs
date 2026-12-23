@@ -17,6 +17,7 @@
 
 use proc_macro2::TokenStream as Tokens;
 use quote::{format_ident, quote};
+use slean_base::names::{self, Part};
 use syn::parse::{Parse, ParseStream};
 use syn::{ItemFn, LitStr, Token};
 
@@ -205,21 +206,6 @@ impl Parse for Args {
     }
 }
 
-/// A name's components: a component of digits only is a number (how Lean prints one).
-enum Part {
-    Str(String),
-    Num(u64),
-}
-
-fn parts(name: &str) -> Vec<Part> {
-    name.split('.')
-        .map(|p| match p.parse::<u64>() {
-            Ok(n) if !p.is_empty() => Part::Num(n),
-            _ => Part::Str(p.to_string()),
-        })
-        .collect()
-}
-
 /// `String.Internal.mangle`.
 fn mangle_str(s: &str, out: &mut String) {
     for c in s.chars() {
@@ -264,18 +250,18 @@ fn check_disambiguation(s: &str) -> bool {
 /// `Lean.Name.mangle n "l_"`: the C symbol of the declaration `name`, a constant's global.
 fn symbol(name: &str) -> String {
     let mut out = String::from("l_");
-    let mut prev: Option<String> = None;
-    for (i, p) in parts(name).into_iter().enumerate() {
+    let mut prev: Option<&str> = None;
+    for (i, p) in names::printed(name).enumerate() {
         match p {
             Part::Str(s) => {
                 let mut m = String::new();
-                mangle_str(&s, &mut m);
+                mangle_str(s, &mut m);
                 if i == 0 {
                     if check_disambiguation(&m) {
                         out.push_str("00");
                     }
                 } else {
-                    let prev_underscore = prev.as_ref().is_some_and(|p| p.ends_with('_'));
+                    let prev_underscore = prev.is_some_and(|p| p.ends_with('_'));
                     out.push_str(if prev_underscore || check_disambiguation(&m) {
                         "_00"
                     } else {
@@ -285,11 +271,11 @@ fn symbol(name: &str) -> String {
                 out.push_str(&m);
                 prev = Some(s);
             }
-            Part::Num(k) => {
+            Part::Num(_) | Part::Big(_) => {
                 if i == 0 {
-                    out.push_str(&format!("{k}_"));
+                    out.push_str(&format!("{p}_"));
                 } else {
-                    out.push_str(&format!("_{k}_"));
+                    out.push_str(&format!("_{p}_"));
                 }
                 prev = None;
             }

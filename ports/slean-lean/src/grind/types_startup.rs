@@ -7,27 +7,12 @@ use lean_obj::{Obj, Value as _};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::options::Option as LeanOption;
 
-/// The option's name and its `decl_name%`, in `namespace Lean.Meta.Grind`.
-fn option(
-    name: &str,
-) -> (
-    lean_types::init::prelude::Name,
-    lean_types::init::prelude::Name,
-) {
-    let parts: Vec<&str> = name.split('.').collect();
-    let mut r = vec!["Lean", "Meta", "Grind"];
-    r.extend_from_slice(&parts);
-    (
-        crate::core::rt::names::name(&parts),
-        crate::core::rt::names::name(&r),
-    )
-}
-
 macro_rules! bool_options {
     ($($(#[$init_lean:meta])* $init:ident = $name:literal, $def:literal, $descr:literal;)*) => {$(
         #[doc = concat!("`register_builtin_option ", $name, " : Bool`.")]
         $(#[$init_lean])* pub fn $init() -> Result<LeanOption<Obj>, IoError> {
-            let (n, r) = option($name);
+            let n = lean_name!($name);
+            let r = lean_name!(concat!("Lean.Meta.Grind.", $name));
             crate::data::data::options::register_builtin_bool_option(n, $def, $descr, r)
         }
     )*};
@@ -37,7 +22,8 @@ macro_rules! nat_options {
     ($($(#[$init_lean:meta])* $init:ident = $name:literal, $def:literal, $descr:literal;)*) => {$(
         #[doc = concat!("`register_builtin_option ", $name, " : Nat`.")]
         $(#[$init_lean])* pub fn $init() -> Result<LeanOption<Obj>, IoError> {
-            let (n, r) = option($name);
+            let n = lean_name!($name);
+            let r = lean_name!(concat!("Lean.Meta.Grind.", $name));
             crate::data::data::options::register_builtin_nat_option(
                 n,
                 lean_obj::Nat::from_u64($def),

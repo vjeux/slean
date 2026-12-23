@@ -34,7 +34,7 @@ pub mod exports {
     }
 }
 
-crate::static_name! {
+names! {
     N_EQ_TRUE = "eq_true";
     N_EQ_FALSE = "eq_false";
     N_EQ_REFL = "Eq.refl";

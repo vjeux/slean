@@ -10,7 +10,6 @@ use crate::core::rt::message::indent_d;
 use crate::grind::handles::Res;
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -27,10 +26,10 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use std::collections::HashSet;
 
-name! {
-    SEMI_OUT_PARAM = "semiOutParam",
-    OUT_PARAM = "outParam",
-    CLS_EMATCH_PATTERN = "grind.ematch.pattern",
+names! {
+    SEMI_OUT_PARAM = "semiOutParam";
+    OUT_PARAM = "outParam";
+    CLS_EMATCH_PATTERN = "grind.ematch.pattern";
 }
 
 /// `checkTypeFVars thmVars fvarsFound type` (private).

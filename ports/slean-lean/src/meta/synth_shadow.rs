@@ -11,7 +11,7 @@ use slean_meta_arena::synth::{
     AbstractResult, CachedAnswer, InstanceEntry, PreprocessKind, Query, SynthHost,
 };
 
-crate::static_name! {
+names! {
     N_EXPONENTIATION_THRESHOLD = "exponentiation.threshold";
 }
 
@@ -29,7 +29,7 @@ const HEARTBEATS_PER_TERM: u64 = 4;
 /// and 500 a step made the native search twice as dear, a timeout where Lean fails cleanly.
 const HEARTBEATS_PER_STEP: u64 = 150;
 
-crate::static_name! {
+names! {
     TR_SYNTH = "Meta.synthInstance";
     TR_INSTANCES = "Meta.synthInstance.instances";
     TR_APPLY = "Meta.synthInstance.apply";

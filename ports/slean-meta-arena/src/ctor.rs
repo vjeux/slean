@@ -3,6 +3,7 @@
 use crate::R;
 use crate::simp_arith::{from_expr, match_app_meta, of_nat_value};
 use crate::{ArenaCtx, Checker, inst};
+use slean_base::name;
 use slean_term::decl::ConstantInfo;
 use slean_term::{ExprId, ExprView, NameId, Natural, Terms as _};
 
@@ -14,28 +15,28 @@ pub fn constructor_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Op
     // `getNatValue?`
     if let Some(n) = from_expr(chk, e)? {
         let c = if n == Natural::ZERO {
-            "Nat.zero"
+            name!("Nat.zero")
         } else {
-            "Nat.succ"
+            name!("Nat.succ")
         };
         return Ok(Some(C::static_name(chk, c)));
     }
     // `getIntValue?`: `OfNat.ofNat` at `Int`, or `Neg.neg` of one.
-    if of_nat_value(chk, e, "Int")?.is_some() {
-        return Ok(Some(C::static_name(chk, "Int.ofNat")));
+    if of_nat_value(chk, e, name!("Int"))?.is_some() {
+        return Ok(Some(C::static_name(chk, name!("Int.ofNat"))));
     }
-    if let Some(a) = match_app_meta(chk, e, "Neg.neg", 3)
-        && let Some((n, _)) = of_nat_value(chk, a[2], "Int")?
+    if let Some(a) = match_app_meta(chk, e, name!("Neg.neg"), 3)
+        && let Some((n, _)) = of_nat_value(chk, a[2], name!("Int"))?
     {
         let c = if n == Natural::ZERO {
-            "Int.ofNat"
+            name!("Int.ofNat")
         } else {
-            "Int.negSucc"
+            name!("Int.negSucc")
         };
         return Ok(Some(C::static_name(chk, c)));
     }
     if fin_value(chk, e)?.is_some() {
-        return Ok(Some(C::static_name(chk, "Fin.mk")));
+        return Ok(Some(C::static_name(chk, name!("Fin.mk"))));
     }
     // (A string literal stays itself: `litToCtor` has no case for it.)
     let mut args = Vec::new();
@@ -58,7 +59,7 @@ pub(crate) fn fin_value<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
 ) -> R<Option<(Natural, Natural)>> {
-    let Some((v, ty)) = of_nat_value(chk, e, "Fin")? else {
+    let Some((v, ty)) = of_nat_value(chk, e, name!("Fin"))? else {
         return Ok(None);
     };
     let ExprView::App(_, bound) = chk.st.expr_view(ty) else {

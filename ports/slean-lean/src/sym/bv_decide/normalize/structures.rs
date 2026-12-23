@@ -25,9 +25,9 @@ use slean_rt::containers::HashSetExt;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
-    H = "h",
+names! {
+    META_TACTIC_BV = "Meta.Tactic.bv";
+    H = "h";
 }
 
 fn sym<'b, 'a>(m: &'b mut PreProcessM<'a>) -> &'b mut SymM<'a> {

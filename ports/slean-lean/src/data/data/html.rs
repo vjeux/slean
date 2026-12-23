@@ -2988,7 +2988,7 @@ pub mod lean_consts {
         ctor(0, [v772_x_2.clone(), v772_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instTypeNameHtml", module = "Lean.Data.Html.Basic")] pub c_l_lean_insttypenamehtml "Lean.instTypeNameHtml" = { c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140", module = "Lean.Data.Html.Basic")] pub c_lean_instimpl_lean_data_html_basic_2686543190_hygctx_hyg_140 "Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Html")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140", module = "Lean.Data.Html.Basic")] pub c_lean_instimpl_lean_data_html_basic_2686543190_hygctx_hyg_140 "Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140" = { lean_obj::Value::into_obj(lean_name!("Lean.Html")) } }
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

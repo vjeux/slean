@@ -22,6 +22,7 @@ use lean_types::lean::elab::deriving::util::{Context, ContextApi, Header, Header
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{CoreM, MetaM, TermFamily, TermM};
 use lean_types::prelude::*;
+use slean_init::core_data::init::meta::defs::quote_name;
 
 macro_rules! names {
     ($($s:ident = [$($p:literal),*];)*) => {
@@ -243,33 +244,6 @@ fn quote_nat(n: usize) -> Syntax {
         K_NUM.get().clone(),
         LArray::from_vec(vec![Syntax::atom(info, LString::new(&n.to_string()))]),
     )
-}
-
-/// `quote n` for a `Name` (Init/Meta/Defs.lean's `Quote Name` instance).
-fn quote_name(n: &Name) -> Syntax {
-    match slean_init::core_data::init::meta::defs::get_escaped_name_parts_q(
-        lean_types::List::nil(),
-        n.clone(),
-    )
-    .get()
-    {
-        Some(ss) => {
-            let parts: Vec<String> = ss.iter().map(|s| s.as_str().to_string()).collect();
-            let lit = format!("`{}", parts.join("."));
-            let name_lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
-                LString::new(&lit),
-                none_info(),
-            );
-            Syntax::node(
-                none_info(),
-                K_QUOTED_NAME.get().clone(),
-                LArray::from_vec(vec![Syntax::from_obj(name_lit.into_obj())]),
-            )
-        }
-        None => Syntax::from_obj(
-            slean_init::core_data::init::meta::defs::quote_name_mk(n.clone()).into_obj(),
-        ),
-    }
 }
 
 fn hole(m: &MetaM<'_>) -> Syntax {

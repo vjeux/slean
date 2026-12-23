@@ -7,8 +7,6 @@
 //! `CanonM` function is ported and none escapes (PORT-DESIGN: data that never escapes). Safe
 //! code over lean-types handles; its C entries are
 //! generated (by its `#[lean_export]` attributes).
-
-use crate::name;
 use crate::sym::arith::eval_num::{eval_nat_q, is_offset_q};
 use crate::sym::eta::eta_reduce;
 use crate::sym::expr_match::safe::{app_of, spine, spine_m};
@@ -30,32 +28,32 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-name! {
-    OF_NAT = "OfNat.ofNat",
-    NAT = "Nat",
-    INT = "Int",
-    BITVEC = "BitVec",
-    BITVEC_OF_NAT = "BitVec.ofNat",
-    BITVEC_OF_NAT_LT = "BitVec.ofNatLT",
-    FIN = "Fin",
-    FIN_OF_NAT = "Fin.ofNat",
-    CHAR_OF_NAT = "Char.ofNat",
-    TRUE = "True",
-    FALSE = "False",
-    EQ = "Eq",
-    NAT_ZERO = "Nat.zero",
-    NAT_SUCC = "Nat.succ",
-    HADD = "HAdd.hAdd",
-    HMUL = "HMul.hMul",
-    HSUB = "HSub.hSub",
-    HDIV = "HDiv.hDiv",
-    HMOD = "HMod.hMod",
-    DECIDABLE = "Decidable",
-    NESTED_PROOF = "Lean.Grind.nestedProof",
-    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable",
-    ITE = "ite",
-    COND = "cond",
-    SYM_DEBUG_CANON = "sym.debug.canon",
+names! {
+    OF_NAT = "OfNat.ofNat";
+    NAT = "Nat";
+    INT = "Int";
+    BITVEC = "BitVec";
+    BITVEC_OF_NAT = "BitVec.ofNat";
+    BITVEC_OF_NAT_LT = "BitVec.ofNatLT";
+    FIN = "Fin";
+    FIN_OF_NAT = "Fin.ofNat";
+    CHAR_OF_NAT = "Char.ofNat";
+    TRUE = "True";
+    FALSE = "False";
+    EQ = "Eq";
+    NAT_ZERO = "Nat.zero";
+    NAT_SUCC = "Nat.succ";
+    HADD = "HAdd.hAdd";
+    HMUL = "HMul.hMul";
+    HSUB = "HSub.hSub";
+    HDIV = "HDiv.hDiv";
+    HMOD = "HMod.hMod";
+    DECIDABLE = "Decidable";
+    NESTED_PROOF = "Lean.Grind.nestedProof";
+    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable";
+    ITE = "ite";
+    COND = "cond";
+    SYM_DEBUG_CANON = "sym.debug.canon";
 }
 
 /// The `MetaM` layer of a `SymM` handle.

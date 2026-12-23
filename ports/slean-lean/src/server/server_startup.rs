@@ -22,7 +22,7 @@ pub fn init_fn_rpc_encodable_deriving() -> Result<Obj, IoError> {
         lean_obj::Shared::new(rpc_encodable_derive_instance().into_obj()).into_inner(),
     )?;
     crate::core::rt::trace::register_trace_classes(
-        &[("Elab.Deriving.RpcEncodable", false)],
+        &[(name!("Elab.Deriving.RpcEncodable"), false)],
         crate::core::rt::names::hygienic_private_name(
             &["Lean", "Server", "Rpc", "Deriving"],
             &["Lean", "Server", "RpcEncodable", "initFn"],
@@ -60,8 +60,8 @@ pub fn init_fn_module_registry() -> Result<Obj, IoError> {
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
     let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         lean_obj::Shared::new(crate::data::data::options::private_name(
-            "Lean.Widget.UserWidget",
-            "Lean.Widget.moduleRegistry",
+            name!("Lean.Widget.UserWidget"),
+            name!("Lean.Widget.moduleRegistry"),
         ))
         .into_inner(),
         shared(module_registry_add_entry().into_obj()),
@@ -142,8 +142,8 @@ pub fn init_fn_panel_widgets_ext() -> Result<Obj, IoError> {
 
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         crate::data::data::options::private_name(
-            "Lean.Widget.UserWidget",
-            "Lean.Widget.panelWidgetsExt",
+            name!("Lean.Widget.UserWidget"),
+            name!("Lean.Widget.panelWidgetsExt"),
         ),
         panel_widgets_add_entry().into_obj(),
         Obj::boxed(1),

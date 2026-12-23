@@ -2,17 +2,18 @@
 //! name and a term by its head. Its free variables are [`slean_kernel::walk::fvars`].
 
 use crate::{ArenaCtx, Checker, SpineArgs};
+use slean_base::names::NameLit;
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
 /// The name `dotted` ([`ArenaCtx::static_name`]).
-pub(crate) fn name<C: ArenaCtx>(chk: &mut Checker<'_, C>, dotted: &'static str) -> NameId {
+pub(crate) fn name<C: ArenaCtx>(chk: &mut Checker<'_, C>, dotted: NameLit) -> NameId {
     C::static_name(chk, dotted)
 }
 
 /// `mkConst c us`
 pub(crate) fn mk_const<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
-    c: &'static str,
+    c: NameLit,
     us: &[LevelId],
 ) -> ExprId {
     let n = name(chk, c);
@@ -29,7 +30,7 @@ pub(crate) fn head_const<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option
 }
 
 /// `e.isAppOf c`
-pub(crate) fn is_app_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, c: &'static str) -> bool {
+pub(crate) fn is_app_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, c: NameLit) -> bool {
     head_const(chk, e).is_some_and(|k| k == name(chk, c))
 }
 
@@ -37,7 +38,7 @@ pub(crate) fn is_app_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, c: &'s
 pub(crate) fn is_app_of_arity<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
-    c: &'static str,
+    c: NameLit,
     n: usize,
 ) -> bool {
     let (f, arity) = crate::app_head_arity(&chk.st, e);
@@ -48,7 +49,7 @@ pub(crate) fn is_app_of_arity<C: ArenaCtx>(
 pub(crate) fn app_args<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
-    c: &'static str,
+    c: NameLit,
     n: usize,
 ) -> Option<SpineArgs> {
     is_app_of_arity(chk, e, c, n).then(|| chk.spine(e).1)

@@ -13,7 +13,7 @@ use lean_obj::{Obj, Value};
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::lean::meta::canonicalizer::State;
 use lean_types::monad::MetaCanonM;
-use slean_leanobj::statics::mix_hash;
+use slean_base::hash::mix_hash;
 use slean_rt::containers::hash_map::raw;
 use slean_rt::containers::key::KeyOps;
 

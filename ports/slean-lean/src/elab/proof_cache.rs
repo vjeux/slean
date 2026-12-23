@@ -162,7 +162,7 @@ fn writable(d: &Path) -> bool {
     ok
 }
 
-crate::static_name! {
+names! {
     ELAB_ASYNC = "Elab.async";
     ELAB_IN_SERVER = "Elab.inServer";
     DOC_VERSO = "doc.verso";
@@ -4613,7 +4613,7 @@ fn deferred_class() -> lean_obj::external::ExternalClass<DeferredBody> {
     *CLASS
 }
 
-crate::static_name! {
+names! {
     DEFERRED_BODY_TYPE = "Slean.ProofCache.DeferredBody";
 }
 

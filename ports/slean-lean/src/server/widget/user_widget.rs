@@ -427,7 +427,7 @@ pub fn get_widgets(
     requests::request_m_map_task_costly(task, f.into_obj(), rc)
 }
 
-crate::static_name! {
+names! {
     N_WIDGET_MODULE = "Lean.Widget.Module";
     N_WIDGET_INSTANCE = "Lean.Widget.WidgetInstance";
 }

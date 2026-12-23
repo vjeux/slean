@@ -12,6 +12,7 @@ use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, Literal, Liter
 use lean_types::lean::level::{Level, LevelApi};
 use lean_types::prelude::*;
 use lean_types::{List, Prod, ProdApi};
+use slean_base::names::NameLit;
 
 type LOption<T> = lean_types::Option<T>;
 
@@ -384,8 +385,8 @@ fn get(l: &'static Lazy<Expr>) -> Expr {
 fn levels(us: &[Level]) -> List<Level> {
     List::from_vec(us.to_vec())
 }
-fn cl(n: &str, us: &[Level]) -> Expr {
-    Expr::r#const(closed::mk_name(n), levels(us))
+fn cl(n: NameLit, us: &[Level]) -> Expr {
+    Expr::r#const(crate::data::names::of(n), levels(us))
 }
 fn l0() -> Level {
     Level::zero()
@@ -437,43 +438,43 @@ pub fn mk_iff(p: Expr, q: Expr) -> Expr {
 // closed constants of Lean/Expr.lean (`natAddFn` and friends).
 // The constants they share, once each (Lean's closed-term cache shares `mkConst ``Eq [1]` between
 // `natEqPred`, `propEq` and `intEqPred`, and so on).
-static C_INST_HADD_0: Lazy<Expr> = Lazy::new(|| cl("instHAdd", &[l0()]));
-static C_INST_HSUB_0: Lazy<Expr> = Lazy::new(|| cl("instHSub", &[l0()]));
-static C_INST_HMUL_0: Lazy<Expr> = Lazy::new(|| cl("instHMul", &[l0()]));
-static C_INST_HDIV_0: Lazy<Expr> = Lazy::new(|| cl("instHDiv", &[l0()]));
-static C_INST_HMOD_0: Lazy<Expr> = Lazy::new(|| cl("instHMod", &[l0()]));
-static C_INST_POW_NAT_0: Lazy<Expr> = Lazy::new(|| cl("instPowNat", &[l0()]));
-static C_INST_HPOW_00: Lazy<Expr> = Lazy::new(|| cl("instHPow", &[l0(), l0()]));
-static C_HADD_000: Lazy<Expr> = Lazy::new(|| cl("HAdd.hAdd", &[l0(), l0(), l0()]));
-static C_HSUB_000: Lazy<Expr> = Lazy::new(|| cl("HSub.hSub", &[l0(), l0(), l0()]));
-static C_HMUL_000: Lazy<Expr> = Lazy::new(|| cl("HMul.hMul", &[l0(), l0(), l0()]));
-static C_HDIV_000: Lazy<Expr> = Lazy::new(|| cl("HDiv.hDiv", &[l0(), l0(), l0()]));
-static C_HMOD_000: Lazy<Expr> = Lazy::new(|| cl("HMod.hMod", &[l0(), l0(), l0()]));
-static C_HPOW_000: Lazy<Expr> = Lazy::new(|| cl("HPow.hPow", &[l0(), l0(), l0()]));
-static C_LE_0: Lazy<Expr> = Lazy::new(|| cl("LE.le", &[l0()]));
-static C_EQ_1: Lazy<Expr> = Lazy::new(|| cl("Eq", &[one()]));
+static C_INST_HADD_0: Lazy<Expr> = Lazy::new(|| cl(name!("instHAdd"), &[l0()]));
+static C_INST_HSUB_0: Lazy<Expr> = Lazy::new(|| cl(name!("instHSub"), &[l0()]));
+static C_INST_HMUL_0: Lazy<Expr> = Lazy::new(|| cl(name!("instHMul"), &[l0()]));
+static C_INST_HDIV_0: Lazy<Expr> = Lazy::new(|| cl(name!("instHDiv"), &[l0()]));
+static C_INST_HMOD_0: Lazy<Expr> = Lazy::new(|| cl(name!("instHMod"), &[l0()]));
+static C_INST_POW_NAT_0: Lazy<Expr> = Lazy::new(|| cl(name!("instPowNat"), &[l0()]));
+static C_INST_HPOW_00: Lazy<Expr> = Lazy::new(|| cl(name!("instHPow"), &[l0(), l0()]));
+static C_HADD_000: Lazy<Expr> = Lazy::new(|| cl(name!("HAdd.hAdd"), &[l0(), l0(), l0()]));
+static C_HSUB_000: Lazy<Expr> = Lazy::new(|| cl(name!("HSub.hSub"), &[l0(), l0(), l0()]));
+static C_HMUL_000: Lazy<Expr> = Lazy::new(|| cl(name!("HMul.hMul"), &[l0(), l0(), l0()]));
+static C_HDIV_000: Lazy<Expr> = Lazy::new(|| cl(name!("HDiv.hDiv"), &[l0(), l0(), l0()]));
+static C_HMOD_000: Lazy<Expr> = Lazy::new(|| cl(name!("HMod.hMod"), &[l0(), l0(), l0()]));
+static C_HPOW_000: Lazy<Expr> = Lazy::new(|| cl(name!("HPow.hPow"), &[l0(), l0(), l0()]));
+static C_LE_0: Lazy<Expr> = Lazy::new(|| cl(name!("LE.le"), &[l0()]));
+static C_EQ_1: Lazy<Expr> = Lazy::new(|| cl(name!("Eq"), &[one()]));
 static NAT_INST_HADD: Lazy<Expr> = Lazy::new(|| {
     apps(
         get(&C_INST_HADD_0),
-        vec![get(&closed::C_NAT), cl("instAddNat", &[])],
+        vec![get(&closed::C_NAT), cl(name!("instAddNat"), &[])],
     )
 });
 static NAT_INST_HSUB: Lazy<Expr> = Lazy::new(|| {
     apps(
         get(&C_INST_HSUB_0),
-        vec![get(&closed::C_NAT), cl("instSubNat", &[])],
+        vec![get(&closed::C_NAT), cl(name!("instSubNat"), &[])],
     )
 });
 static NAT_INST_HMUL: Lazy<Expr> = Lazy::new(|| {
     apps(
         get(&C_INST_HMUL_0),
-        vec![get(&closed::C_NAT), cl("instMulNat", &[])],
+        vec![get(&closed::C_NAT), cl(name!("instMulNat"), &[])],
     )
 });
 static NAT_INST_HPOW: Lazy<Expr> = Lazy::new(|| {
     let pow = apps(
         get(&C_INST_POW_NAT_0),
-        vec![get(&closed::C_NAT), cl("instNatPowNat", &[])],
+        vec![get(&closed::C_NAT), cl(name!("instNatPowNat"), &[])],
     );
     apps(
         get(&C_INST_HPOW_00),
@@ -491,7 +492,7 @@ static NAT_POW_FN: Lazy<Expr> = Lazy::new(|| nat_binop(&C_HPOW_000, &NAT_INST_HP
 static NAT_LE_PRED: Lazy<Expr> = Lazy::new(|| {
     apps(
         get(&C_LE_0),
-        vec![get(&closed::C_NAT), cl("instLENat", &[])],
+        vec![get(&closed::C_NAT), cl(name!("instLENat"), &[])],
     )
 });
 static NAT_EQ_PRED: Lazy<Expr> = Lazy::new(|| Expr::app(get(&C_EQ_1), get(&closed::C_NAT)));
@@ -538,7 +539,7 @@ pub fn mk_prop_eq(a: Expr, b: Expr) -> Expr {
     apps(get(&PROP_EQ), vec![a, b])
 }
 
-fn int_inst_h(cls: &'static Lazy<Expr>, inst: &str) -> Expr {
+fn int_inst_h(cls: &'static Lazy<Expr>, inst: NameLit) -> Expr {
     apps(get(cls), vec![get(&closed::C_INT), cl(inst, &[])])
 }
 fn int_binop(op: &'static Lazy<Expr>, h_inst: Expr) -> Expr {
@@ -547,51 +548,71 @@ fn int_binop(op: &'static Lazy<Expr>, h_inst: Expr) -> Expr {
 }
 static INT_NEG_FN: Lazy<Expr> = Lazy::new(|| {
     apps(
-        cl("Neg.neg", &[l0()]),
-        vec![get(&closed::C_INT), cl("Int.instNegInt", &[])],
+        cl(name!("Neg.neg"), &[l0()]),
+        vec![get(&closed::C_INT), cl(name!("Int.instNegInt"), &[])],
     )
 });
-static INT_ADD_FN: Lazy<Expr> =
-    Lazy::new(|| int_binop(&C_HADD_000, int_inst_h(&C_INST_HADD_0, "Int.instAdd")));
-static INT_SUB_FN: Lazy<Expr> =
-    Lazy::new(|| int_binop(&C_HSUB_000, int_inst_h(&C_INST_HSUB_0, "Int.instSub")));
-static INT_MUL_FN: Lazy<Expr> =
-    Lazy::new(|| int_binop(&C_HMUL_000, int_inst_h(&C_INST_HMUL_0, "Int.instMul")));
-static INT_DIV_FN: Lazy<Expr> =
-    Lazy::new(|| int_binop(&C_HDIV_000, int_inst_h(&C_INST_HDIV_0, "Int.instDiv")));
-static INT_MOD_FN: Lazy<Expr> =
-    Lazy::new(|| int_binop(&C_HMOD_000, int_inst_h(&C_INST_HMOD_0, "Int.instMod")));
+static INT_ADD_FN: Lazy<Expr> = Lazy::new(|| {
+    int_binop(
+        &C_HADD_000,
+        int_inst_h(&C_INST_HADD_0, name!("Int.instAdd")),
+    )
+});
+static INT_SUB_FN: Lazy<Expr> = Lazy::new(|| {
+    int_binop(
+        &C_HSUB_000,
+        int_inst_h(&C_INST_HSUB_0, name!("Int.instSub")),
+    )
+});
+static INT_MUL_FN: Lazy<Expr> = Lazy::new(|| {
+    int_binop(
+        &C_HMUL_000,
+        int_inst_h(&C_INST_HMUL_0, name!("Int.instMul")),
+    )
+});
+static INT_DIV_FN: Lazy<Expr> = Lazy::new(|| {
+    int_binop(
+        &C_HDIV_000,
+        int_inst_h(&C_INST_HDIV_0, name!("Int.instDiv")),
+    )
+});
+static INT_MOD_FN: Lazy<Expr> = Lazy::new(|| {
+    int_binop(
+        &C_HMOD_000,
+        int_inst_h(&C_INST_HMOD_0, name!("Int.instMod")),
+    )
+});
 static INT_POW_NAT_FN: Lazy<Expr> = Lazy::new(|| {
     let (i, n) = (get(&closed::C_INT), get(&closed::C_NAT));
     let pow = apps(
         get(&C_INST_POW_NAT_0),
-        vec![i.clone(), cl("Int.instNatPow", &[])],
+        vec![i.clone(), cl(name!("Int.instNatPow"), &[])],
     );
     let hpow = apps(get(&C_INST_HPOW_00), vec![i.clone(), n.clone(), pow]);
     apps(get(&C_HPOW_000), vec![i.clone(), n, i, hpow])
 });
 static INT_NAT_CAST_FN: Lazy<Expr> = Lazy::new(|| {
     apps(
-        cl("NatCast.natCast", &[l0()]),
-        vec![get(&closed::C_INT), cl("instNatCastInt", &[])],
+        cl(name!("NatCast.natCast"), &[l0()]),
+        vec![get(&closed::C_INT), cl(name!("instNatCastInt"), &[])],
     )
 });
 static INT_LE_PRED: Lazy<Expr> = Lazy::new(|| {
     apps(
         get(&C_LE_0),
-        vec![get(&closed::C_INT), cl("Int.instLEInt", &[])],
+        vec![get(&closed::C_INT), cl(name!("Int.instLEInt"), &[])],
     )
 });
 static INT_LT_PRED: Lazy<Expr> = Lazy::new(|| {
     apps(
-        cl("LT.lt", &[l0()]),
-        vec![get(&closed::C_INT), cl("Int.instLTInt", &[])],
+        cl(name!("LT.lt"), &[l0()]),
+        vec![get(&closed::C_INT), cl(name!("Int.instLTInt"), &[])],
     )
 });
 static INT_EQ_PRED: Lazy<Expr> = Lazy::new(|| Expr::app(get(&C_EQ_1), get(&closed::C_INT)));
-static C_DVD_DVD_0: Lazy<Expr> = Lazy::new(|| cl("Dvd.dvd", &[l0()]));
-static C_INT_INST_DVD: Lazy<Expr> = Lazy::new(|| cl("Int.instDvd", &[]));
-static C_INST_OF_NAT: Lazy<Expr> = Lazy::new(|| cl("instOfNat", &[]));
+static C_DVD_DVD_0: Lazy<Expr> = Lazy::new(|| cl(name!("Dvd.dvd"), &[l0()]));
+static C_INT_INST_DVD: Lazy<Expr> = Lazy::new(|| cl(name!("Int.instDvd"), &[]));
+static C_INST_OF_NAT: Lazy<Expr> = Lazy::new(|| cl(name!("instOfNat"), &[]));
 
 /// `mkIntNeg a`.
 #[lean_obj::lean_export("Lean.mkIntNeg")]

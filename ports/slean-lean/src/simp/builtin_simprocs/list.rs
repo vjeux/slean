@@ -3,7 +3,7 @@
 
 use super::*;
 
-crate::static_name! {
+names! {
     N_REPLICATE = "List.replicate";
 }
 

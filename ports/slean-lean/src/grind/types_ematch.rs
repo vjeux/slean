@@ -12,7 +12,6 @@ use crate::grind::goal_types::is_eq_true;
 use crate::grind::handles::{Res, grind, grind_ctx, trace_goal};
 use crate::grind::split_info::add_split_candidate;
 use crate::m;
-use crate::name;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -31,9 +30,9 @@ use lean_types::prelude::*;
 use slean_rt::containers::key::KeyOps;
 use slean_rt::containers::{Key, PersistentHashMapExt};
 
-name! {
-    CLS_EMATCH_INSTANCE = "grind.ematch.instance",
-    CLS_EMATCH_INSTANCE_DELAYED = "grind.ematch.instance.delayed",
+names! {
+    CLS_EMATCH_INSTANCE = "grind.ematch.instance";
+    CLS_EMATCH_INSTANCE_DELAYED = "grind.ematch.instance.delayed";
 }
 
 // `mixHash` (`lean_uint64_mix_hash`): the workspace's one copy.

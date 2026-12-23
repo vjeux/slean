@@ -9,26 +9,26 @@ use super::util::eval_prop_step;
 use super::*;
 use lean_obj::closure::Closure;
 
-crate::static_name! {
-    N_HADD = "HAdd.hAdd";
-    N_HMUL = "HMul.hMul";
-    N_HSUB = "HSub.hSub";
-    N_HDIV = "HDiv.hDiv";
-    N_HMOD = "HMod.hMod";
+names! {
+    pub(crate) N_HADD = "HAdd.hAdd";
+    pub(crate) N_HMUL = "HMul.hMul";
+    pub(crate) N_HSUB = "HSub.hSub";
+    pub(crate) N_HDIV = "HDiv.hDiv";
+    pub(crate) N_HMOD = "HMod.hMod";
     N_HAND = "HAnd.hAnd";
     N_HOR = "HOr.hOr";
     N_HXOR = "HXor.hXor";
     N_HSHL = "HShiftLeft.hShiftLeft";
     N_HSHR = "HShiftRight.hShiftRight";
     N_COMPLEMENT = "Complement.complement";
-    N_LT = "LT.lt";
+    pub(crate) N_LT = "LT.lt";
     N_LE = "LE.le";
-    N_GT = "GT.gt";
+    pub(crate) N_GT = "GT.gt";
     N_GE = "GE.ge";
     N_EQ = "Eq";
     N_NE = "Ne";
-    N_BEQ = "BEq.beq";
-    N_BNE = "bne";
+    pub(crate) N_BEQ = "BEq.beq";
+    pub(crate) N_BNE = "bne";
     N_USIZE = "USize";
     N_USIZE_TO_NAT = "USize.toNat";
     N_USIZE_TO_NAT_OF_NAT_OF_LT_32 = "USize.toNat_ofNat_of_lt_32";
@@ -91,7 +91,7 @@ impl Ty {
     }
 }
 
-crate::static_name! {
+names! {
     T_UINT8 = "UInt8";
     T_UINT8_OF_NAT = "UInt8.ofNat";
     T_UINT8_OF_NAT_LT = "UInt8.ofNatLT";
@@ -1075,7 +1075,7 @@ pub mod exports {
 
 // --- the simprocs `declare_uint_simprocs` declares under hygienic names -----------------------
 
-crate::static_name! {
+names! {
     N_OF_NAT_OF_NAT = "OfNat.ofNat";
 }
 

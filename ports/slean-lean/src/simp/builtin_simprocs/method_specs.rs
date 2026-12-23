@@ -6,7 +6,7 @@
 use super::*;
 use lean_obj::LString;
 
-crate::static_name! {
+names! {
     N_BEQ_BEQ = "BEq.beq";
     N_ORD_COMPARE = "Ord.compare";
 }

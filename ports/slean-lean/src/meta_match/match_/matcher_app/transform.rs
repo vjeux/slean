@@ -16,10 +16,10 @@ use lean_types::lean::meta::r#match::matcher_app::basic::{MatcherApp, MatcherApp
 use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
 use lean_types::prelude::*;
 
-crate::meta_match_name! {
-    UNIT_UNIT = "Unit.unit",
-    UNIT = "Unit",
-    FUNCTION_CONST = "Function.const",
+names! {
+    UNIT_UNIT = "Unit.unit";
+    UNIT = "Unit";
+    FUNCTION_CONST = "Function.const";
 }
 
 /// `lambdaTelescope e k`.

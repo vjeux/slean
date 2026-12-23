@@ -14,8 +14,8 @@ use lean_types::lean::meta::r#match::matcher_info::{AltParamInfo, AltParamInfoAp
 use lean_types::lean::metavar_context::LocalInstanceApi;
 use lean_types::prelude::*;
 
-crate::meta_match_name! {
-    UNIT_UNIT = "Unit.unit",
+names! {
+    UNIT_UNIT = "Unit.unit";
 }
 
 fn whnf_forall(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {

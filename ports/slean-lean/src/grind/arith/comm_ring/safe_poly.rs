@@ -9,7 +9,6 @@
 use crate::grind::arith::comm_ring::ring_m::{check_coeff_dvd, get_comm_ring, no_zero_divisors};
 use crate::grind::handles::Res;
 use crate::m;
-use crate::name;
 use crate::sym::arith::safe_poly as sym_poly;
 use crate::sym::arith::safe_poly::{PolyConfig, PolyConfigApi};
 use lean_obj::{Int, Nat};
@@ -25,9 +24,9 @@ use lean_types::monad::{GoalM, RingM};
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
 
-name! {
-    INV_INV = "Inv.inv",
-    OF_NAT_OF_NAT = "OfNat.ofNat",
+names! {
+    INV_INV = "Inv.inv";
+    OF_NAT_OF_NAT = "OfNat.ofNat";
 }
 
 fn goal<'b, 'a>(m: &'b mut RingM<'a>) -> &'b mut GoalM<'a> {

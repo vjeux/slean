@@ -7,6 +7,7 @@ use crate::R;
 use crate::defeq::{LB, implicit_config_traced, is_expr_def_eq_aux};
 use crate::infer::{ArrowProp, infer_type, is_never_zero};
 use crate::{ArenaCtx, Checker, Config, Transparency};
+use slean_base::name;
 use slean_term::decl::RecursorVal;
 use slean_term::{BinderInfo, ExprId, ExprView, LevelId, LevelView, LevelsId, Terms as _};
 
@@ -55,7 +56,9 @@ pub(crate) fn check_prop<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, n: us
         ExprView::Pi(_, _, b, _) if n > 0 => check_prop(chk, b, n - 1),
         ExprView::MData(_, x) => check_prop(chk, x, n),
         ExprView::App(f, a) => match chk.st.expr_view(f) {
-            ExprView::Const(c, _) if c == C::static_name(chk, "outParam") => check_prop(chk, a, n),
+            ExprView::Const(c, _) if c == C::static_name(chk, name!("outParam")) => {
+                check_prop(chk, a, n)
+            }
             _ => ArrowProp::Unknown,
         },
         _ => ArrowProp::Unknown,

@@ -17,7 +17,7 @@ use slean_rt::containers::smap::SMapExt as _;
 /// The folders by declaration: `SMap Name Folder`.
 type Folders = lean_types::lean::data::s_map::SMap<Name, Obj>;
 
-crate::static_name! {
+names! {
     FOLDER_EXT = "Lean.Compiler.LCNF.Simp.ConstantFold.folderExt";
 }
 

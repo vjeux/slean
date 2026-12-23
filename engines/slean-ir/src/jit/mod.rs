@@ -13,6 +13,7 @@
 //! symbols, where the interpreter's native lookup finds them.
 
 use crate::code::FxMap;
+use slean_base::name;
 use std::sync::Arc;
 
 use cranelift_codegen::Context;
@@ -2078,7 +2079,7 @@ impl Jit {
             return Ok(None);
         };
         let sig = self.heartbeats_signature();
-        let name = Name::from_dotted("_slean_add_heartbeats");
+        let name = Name::from(name!("_slean_add_heartbeats"));
         aot::define_with(self, id, sig, &name, |t, params| {
             t.heartbeats_body(params[0]);
             Ok(())
@@ -2120,7 +2121,7 @@ impl Jit {
             return Ok(None);
         };
         let sig = self.throw_signature();
-        let name = Name::from_dotted("_slean_throw");
+        let name = Name::from(name!("_slean_throw"));
         aot::define_with(self, id, sig, &name, |t, params| {
             t.throw_body(params[0], params[1]);
             Ok(())
@@ -2194,7 +2195,7 @@ impl Jit {
         todo.sort();
         for (n, id) in todo {
             let sig = self.tail_apply_signature(n);
-            let name = Name::from_dotted(&format!("_slean_tail_apply_{n}"));
+            let name = Name::anonymous().str(&format!("_slean_tail_apply_{n}"));
             aot::define_with(self, id, sig, &name, |t, params| {
                 t.tail_apply_body(n, params);
                 Ok(())
