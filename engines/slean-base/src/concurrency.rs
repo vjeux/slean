@@ -17,6 +17,7 @@
 //! The counts here only bound how many threads work at once: no other memory is published through
 //! them, so their atomics are relaxed (the threads' joins order the work's own data).
 
+use crate::fsgate::lent;
 use crate::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicIsize, AtomicUsize, Ordering};
 
@@ -489,7 +490,7 @@ impl<'s> Burst<'s> {
             for _ in 0..add {
                 let started = std::thread::Builder::new()
                     .name("slean-helper".into())
-                    .spawn_scoped(scope, move || self.run(Some(scope), true, id));
+                    .spawn_scoped(scope, lent(move || self.run(Some(scope), true, id)));
                 if started.is_err() {
                     // (the lent place goes back with the permits; the work runs on the others)
                     break;
@@ -592,7 +593,7 @@ fn run_spread(
             for _ in 0..first {
                 let started = std::thread::Builder::new()
                     .name("slean-helper".into())
-                    .spawn_scoped(s, move || burst.run(Some(s), true, 0));
+                    .spawn_scoped(s, lent(move || burst.run(Some(s), true, 0)));
                 if started.is_err() {
                     break;
                 }
@@ -705,7 +706,7 @@ pub fn join_on<RA: Send, RB>(
     crate::sync::scope(|s| {
         let ra = std::thread::Builder::new()
             .name("slean-helper".into())
-            .spawn_scoped(s, a);
+            .spawn_scoped(s, lent(a));
         let rb = b();
         let ra = ra
             .expect("a helper thread")
