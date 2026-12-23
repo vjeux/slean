@@ -412,12 +412,14 @@ mod tests {
             ("isType", 47_399),
             ("a new kind", 5_000),
         ]);
+        let says = |kind| QUESTIONS.iter().find(|q| q.0 == kind).unwrap().1;
+        let (is_type, unfold) = (says("isType"), says("unfoldDefinition?"));
         assert_eq!(
             asked_too_often(&lost),
             [
-                "`a new kind` 5000 times, where the table says 0",
-                "`isType` 47399 times, where the table says 1534",
-                "`unfoldDefinition?` 87491 times, where the table says 5206",
+                "`a new kind` 5000 times, where the table says 0".to_string(),
+                format!("`isType` 47399 times, where the table says {is_type}"),
+                format!("`unfoldDefinition?` 87491 times, where the table says {unfold}"),
             ]
         );
     }

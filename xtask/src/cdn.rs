@@ -1043,7 +1043,10 @@ mod tests {
             plan(&published, &ch, std::slice::from_ref(&lean), &[]).unwrap(),
             []
         );
-        let mathlib = (entry("mathlib@v4.36.0", 'b'), PathBuf::from("/x/m.slean"));
+        let mathlib = (
+            entry(&format!("mathlib@{}", slean_base::lean_release::TAG), 'b'),
+            PathBuf::from("/x/m.slean"),
+        );
         let more = plan(&published, &ch, &[lean.clone(), mathlib.clone()], &[]).unwrap();
         assert_eq!(more.len(), 2, "{more:?}");
         assert!(matches!(&more[0], Action::Upload { name, .. } if *name == mathlib.0.file_name()));

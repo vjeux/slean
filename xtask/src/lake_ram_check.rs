@@ -104,7 +104,7 @@ fn write_package(pkg: &Path) -> Result<(), String> {
                  theorem t{i} (a b : Nat) : a + b + {i} = b + a + {i} := by omega\n\n\
                  example (xs : List Nat) : (xs ++ []).length = xs.length := by simp\n\n\
                  def names{i} : MetaM (List Name) := do\n  \
-                 return (← getEnv).constants.map₁.toList.take {i} |>.map (·.1)\n"
+                 return (← getEnv).constants.toList.take {i} |>.map (·.1)\n"
             ),
         )?;
     }

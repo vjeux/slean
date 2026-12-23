@@ -897,8 +897,8 @@ mod tests {
         };
         let rep = Report {
             tier: "smoke".into(),
-            manifest: "corpus/v4.36-tier1.json".into(),
-            reference: "Lean (version 4.36.0)".into(),
+            manifest: "corpus/tier1.json".into(),
+            reference: "Lean".into(),
             slean: Some("abc".into()),
             jobs: 12,
             rounds: 1,
@@ -960,7 +960,7 @@ mod tests {
         let rep = Report {
             tier: "law".into(),
             manifest: "m.json".into(),
-            reference: "Lean (version 4.36.0)".into(),
+            reference: "Lean".into(),
             slean: Some("abc".into()),
             jobs: 8,
             rounds: 1,
@@ -1011,7 +1011,7 @@ mod tests {
         let rep = Report {
             tier: "smoke".into(),
             manifest: "m.json".into(),
-            reference: "Lean (version 4.36.0)".into(),
+            reference: "Lean".into(),
             slean: Some("abc".into()),
             jobs: 8,
             rounds: 1,

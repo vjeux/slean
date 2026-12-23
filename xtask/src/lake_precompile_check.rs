@@ -419,7 +419,8 @@ fn without_a_home(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<
         };
         let built = run(lake, &["build"])?;
         seen.push(format!("home {homes:?}: exit {}", built.code));
-        seen.extend(messages(&built.out, &ws));
+        let said = messages(&built.out, &ws);
+        seen.extend(said.iter().map(|m| in_lakes_words(m, dir)));
         let ran = run(&ws.join(".lake/build/bin/w"), &[])?;
         seen.push(format!(
             "exit {}, {}{}",
@@ -438,6 +439,18 @@ fn without_a_home(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<
         }
     }
     Ok(seen)
+}
+
+/// A message about a file below `dir`, each side's own directory, with the file's name as Lake has it: what
+/// slean's Lake keeps of a build has slean's in its name too.
+#[cfg(unix)]
+fn in_lakes_words(message: &str, dir: &Path) -> String {
+    let message = message.replace(&*dir.to_string_lossy(), "<dir>");
+    let Some((name, rest)) = message.split_once(".slean-") else {
+        return message;
+    };
+    let rest = rest.trim_start_matches(|c: char| c.is_ascii_hexdigit());
+    format!("{name}{rest}")
 }
 
 /// spec 015 FR83: constants that a library exports under names that this process has for functions of its
@@ -1007,5 +1020,23 @@ pub fn run(args: &Args) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!("lake-precompile-check:\n{}", failures.join("\n\n")))
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    /// spec 007 FR11, spec 004 FR71: what the two lakes say of a file below their directories is compared
+    /// without what is each one's own in its path.
+    #[test]
+    fn a_files_name_is_lakes_own() {
+        let lean = "error: /w/lean/cache/outputs/t/b8474bc9094450a1.json: read failed";
+        let slean = "error: /w/slean/cache/outputs/t/b8474bc9094450a1.slean-732464028c67eabf.json: read failed";
+        let same = "error: <dir>/cache/outputs/t/b8474bc9094450a1.json: read failed";
+        assert_eq!(in_lakes_words(lean, Path::new("/w/lean")), same);
+        assert_eq!(in_lakes_words(slean, Path::new("/w/slean")), same);
+        let other = in_lakes_words(&slean.replace("read failed", "gone"), Path::new("/w/slean"));
+        assert_ne!(other, same);
     }
 }
