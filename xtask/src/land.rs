@@ -1,5 +1,5 @@
-//! spec 004 FR79: how a commit gets on `main`, or on a Lean version's branch: `cargo xtask land`, after the full check
-//! ([`crate::checks`]) was right on it, and in no other way.
+//! spec 004 FR79: how a commit gets on `main`, or on a Lean version's branch: `cargo xtask land`, after the checks that its files
+//! ask for ([`crate::landing`]) were right on it, and in no other way.
 
 use std::path::Path;
 
@@ -7,34 +7,55 @@ use crate::git::out as git;
 
 pub const USAGE: &str = "  land [--branch lean-<version>] [--checked COMMIT]
       Puts the commit checked out on origin's main, or on a Lean version's branch (spec 004 FR79): a fast-forward and
-      nothing else, of a commit on which `full-check` was right on this machine, and reads the branch back. Refused when
+      nothing else, of a commit on which `full-check --landing` was right, on this machine or on others whose records lie
+      beside its own, and reads the branch back. Refused when
       a commit that it adds holds a name that the public repository must not have, or when this machine has no list of
       them (FR72; SLEAN_DENY_TERMS names the file), when one adds a difference that nobody approved (FR80) or a file
       that a build left (FR83), or names no reader, when it's for another Lean than the branch, and on a version's
-      branch when a merge took what is the branch's own (`undone`). --checked: `full-check` was right on COMMIT, from
-      which this one differs in documentation alone.
+      branch when a merge took what is the branch's own (`undone`). --checked: `full-check --landing` was right on COMMIT,
+      from which this one differs in documentation alone.
 ";
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = crate::util::Args::parse(args, &["branch", "checked"])?;
     let dir = crate::util::repo_root();
-    let checked = args.value("checked").unwrap_or("HEAD");
-    checked_as(&dir, checked, |commit| crate::checks::right(&dir, commit))?;
-    if args.value("checked").is_some() {
-        // The specs are documentation, and `spec-check` reads them.
-        let beside = git(&dir, &["status", "--porcelain"])?;
-        if !beside.is_empty() {
-            return Err("land: nothing pushed: there are changes beside the commit".into());
-        }
-        crate::specs::run(std::iter::empty()).map_err(|e| format!("land: nothing pushed: {e}"))?;
-    }
     let branch = args.value("branch").unwrap_or("main");
+    fetch(&dir, branch)?;
+    let checked = args.value("checked").unwrap_or("HEAD");
+    let right = |commit: &str| crate::checks::right(&dir, &there(branch), commit);
+    checked_as(&dir, checked, right)?;
+    // The specs are documentation, for which no check is asked, and `spec-check` reads them.
+    let beside = git(&dir, &["status", "--porcelain"])?;
+    if !beside.is_empty() {
+        return Err("land: nothing pushed: there are changes beside the commit".into());
+    }
+    crate::specs::run(std::iter::empty()).map_err(|e| format!("land: nothing pushed: {e}"))?;
     let new = land(&dir, branch)?;
     println!("land: {branch} is at {new}");
     Ok(())
 }
 
-/// Refuses HEAD unless `right` says that the full check was right on `checked`, and HEAD is that commit, or differs from
+/// Where this clone has origin's `branch`.
+fn there(branch: &str) -> String {
+    format!("refs/remotes/origin/{branch}")
+}
+
+/// Fetches origin's `branch`, and `main` beside a version's.
+fn fetch(dir: &Path, branch: &str) -> Result<(), String> {
+    let of = |branch: &str| format!("+refs/heads/{branch}:{}", there(branch));
+    let mut args = vec![
+        "fetch".to_string(),
+        "-q".into(),
+        "origin".into(),
+        of(branch),
+    ];
+    if branch != "main" {
+        args.push(of("main"));
+    }
+    git(dir, &args.iter().map(String::as_str).collect::<Vec<_>>()).map(drop)
+}
+
+/// Refuses HEAD unless `right` says that `checked` may land, and HEAD is that commit, or differs from
 /// it in documentation alone.
 fn checked_as(
     dir: &Path,
@@ -51,7 +72,7 @@ fn checked_as(
     match other[..] {
         [] => Ok(()),
         [first, ..] => Err(format!(
-            "land: nothing pushed: {} file(s) are not those that the full check was right on, {first} the first: run it on this commit",
+            "land: nothing pushed: {} file(s) are not those that the checks were right on, {first} the first: run them on this commit",
             other.len()
         )),
     }
@@ -73,16 +94,8 @@ pub(crate) fn land(dir: &Path, branch: &str) -> Result<String, String> {
             "{branch} is neither main nor a Lean version's branch, lean-<version>"
         )));
     }
-    let remote = format!("refs/remotes/origin/{branch}");
-    let fetch = || {
-        let mut args = vec!["fetch".to_string(), "-q".into(), "origin".into()];
-        args.push(format!("+refs/heads/{branch}:{remote}"));
-        if branch != "main" {
-            args.push("+refs/heads/main:refs/remotes/origin/main".into());
-        }
-        git(dir, &args.iter().map(String::as_str).collect::<Vec<_>>())
-    };
-    fetch()?;
+    let remote = there(branch);
+    fetch(dir, branch)?;
     let at = |rev: &str| git(dir, &["rev-parse", rev]);
     let (old, new) = (at(&remote)?, at("HEAD")?);
     if git(dir, &["merge-base", &old, &new])? != old {
@@ -111,11 +124,11 @@ pub(crate) fn land(dir: &Path, branch: &str) -> Result<String, String> {
     let mut args = crate::git::auth_options();
     args.extend(["push", "origin", &format!("{new}:refs/heads/{branch}")].map(String::from));
     git(dir, &args.iter().map(String::as_str).collect::<Vec<_>>())?;
-    fetch()?;
-    let there = at(&remote)?;
-    if there != new {
+    fetch(dir, branch)?;
+    let now = at(&remote)?;
+    if now != new {
         return Err(format!(
-            "land: {branch} was pushed to {new}, and is at {there}"
+            "land: {branch} was pushed to {new}, and is at {now}"
         ));
     }
     Ok(new)
@@ -192,8 +205,8 @@ mod tests {
         assert_eq!(r.at("main"), main);
     }
 
-    /// spec 004 FR79: a commit lands that the full check was right on, or one that has other documentation than that; one with another
-    /// file doesn't, nor one that the check was wrong on or never ran on.
+    /// spec 004 FR79: a commit lands that its checks were right on, or one that has other documentation than that; one with another
+    /// file doesn't, nor one that a check was wrong on or never ran on.
     #[test]
     fn only_a_checked_commit_lands() {
         let r = Repo::new("checked");
@@ -202,7 +215,7 @@ mod tests {
         let on = |c: &str| {
             (c == right)
                 .then_some(())
-                .ok_or_else(|| "no full check was right on it".to_string())
+                .ok_or_else(|| "no check was right on it".to_string())
         };
         assert_eq!(checked_as(&w, "HEAD", on), Ok(()));
         r.commit("notes.md", "a word\n", "a word");

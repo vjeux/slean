@@ -14,8 +14,8 @@ pub const USAGE: &str = "  pre-push [--base REF] [--tests] [--no-fetch]
       --workspace --all-targets`, unsafe-report, byname-check, env-check, concurrency-check, lossy-check, one-answer,
       global-state, abi-verify, and where the commits touch them the elaborator's smoke check, the proofs' and the
       kernel's. Last it names what it left out. --tests: the tests of every crate that the commits touch, too.
-      Then push `ready/<name>`: `full-check` runs everything on it with what others have ready, and `land` puts it on
-      main (spec 004 FR79).
+      Then push `ready/<name>`: `full-check --landing` runs what its files can have broken, and `land` puts it on main
+      (spec 004 FR79).
 ";
 
 fn git(args: &[&str]) -> Result<String, String> {

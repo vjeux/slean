@@ -12,7 +12,7 @@ This document defines the repeatable end-to-end process for cutting, verifying, 
 
 A release MUST NEVER be the moment broken stdlib builds, broken Windows compiles, or untriaged test regressions are discovered. The following gates run continuously between releases:
 
-- **One check of everything (`cargo xtask full-check`, spec 004 FR82):** every check there is, once, on one commit, with a release build: Lean's tests, Mathlib, the soundness corpus and the fuzzers, Lake against stock Lake, every crate's tests, the sources, the other systems, and what long items cost. Nothing gets on `main`, or on a version's branch, that it wasn't right on (`cargo xtask land`, FR79), so any commit of `main` can be released.
+- **One check of everything (`cargo xtask full-check`, spec 004 FR82):** every check there is, once, on one commit, with a release build: Lean's tests, Mathlib, the soundness corpus and the fuzzers, Lake against stock Lake, every crate's tests, the sources, the other systems, and what long items cost. It runs on `main` all the time; before a commit gets there, the checks are right that its files can have broken (`cargo xtask land`, FR79). A release is made from a commit that all of it was right on.
 - **Version branches:** `main` is merged into every active `lean-4.*` branch as it moves (a clean 2-parent merge, then the full check on that branch, which is of its Lean), so that a release has no merges to make.
 - **Permanent CDN rule:** NEVER delete or overwrite `pgo-data-*` releases/tags on `vjeux/slean-cdn`.
 

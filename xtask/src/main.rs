@@ -70,6 +70,7 @@ mod lake_smoke;
 mod lake_tests;
 mod lake_upgrade;
 mod land;
+mod landing;
 mod lean_export;
 mod lean_scan;
 mod lean_src;
@@ -528,6 +529,7 @@ mod tests {
         for (task, known) in [
             ("pre-push", &["--no-fetch", "--base", "x", "--tests"][..]),
             ("full-check", &["--release", "--only", "a", "--again"]),
+            ("full-check", &["--landing", "--since", "a"]),
             ("land", &["--branch", "lean-4.0.0", "--checked", "a"]),
             ("session-stress", &["--tsan"]),
         ] {
