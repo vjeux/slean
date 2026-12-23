@@ -134,6 +134,12 @@ pub trait MetaForm: Values {
     fn check_exponent(&mut self, n: &Natural) -> Result<bool, Self::Error>;
     /// `Nat.pow b n`, as Lean's runtime computes it.
     fn nat_pow(&self, b: &Natural, n: &Natural) -> Natural;
+    /// `evalNat e`, where the form has it from before, with how many terms and instances that looked at; never on objects.
+    fn nat_value(&self, _e: Self::Expr) -> Option<(Natural, u64)> {
+        None
+    }
+    /// Keeps `evalNat e`, if the form does.
+    fn keep_nat_value(&mut self, _e: Self::Expr, _v: &Natural, _looked_at: u64) {}
     /// The function of `Nat`'s that `c` is, where the offsets know it.
     fn nat_head(&mut self, c: Self::Name) -> Option<&'static NatHead>;
 
@@ -335,6 +341,17 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
 
     fn nat_pow(&self, b: &Natural, n: &Natural) -> Natural {
         C::nat_pow(b, n)
+    }
+
+    fn nat_value(&self, e: ExprId) -> Option<(Natural, u64)> {
+        self.ctx.mctx().nat_values.get(e).cloned()
+    }
+
+    fn keep_nat_value(&mut self, e: ExprId, v: &Natural, looked_at: u64) {
+        if !self.st.expr(e).has_expr_mvar() {
+            let mctx = self.ctx.mctx_mut();
+            mctx.nat_values.keep(e, v, looked_at);
+        }
     }
 
     fn nat_head(&mut self, c: NameId) -> Option<&'static NatHead> {

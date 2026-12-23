@@ -1357,7 +1357,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn charge_heartbeats(&self, n: u64) {
-        slean_leanobj::abi::add_heartbeats(n);
+        lean_obj::charge(n.min(slean_meta_arena::beats::MOST));
     }
 
     fn forget_exception(chk: &mut slean_meta_arena::Checker<'_, Self>) {
@@ -1366,9 +1366,9 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn check_heartbeats(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::R<()> {
-        // One per step, not per term the step made: what the overlay already holds from earlier
+        // By the step, not by the terms it made: what the overlay already holds from earlier
         // questions on the thread (which the scheduling decides) would decide the count.
-        lean_obj::charge(1);
+        lean_obj::charge(slean_meta_arena::beats::UNIFY);
         if chk.ctx.past_heartbeat_limit() {
             chk.ctx
                 .defeq_stop
@@ -2858,7 +2858,7 @@ impl ReduceCtx for MetaCtx<'_> {
     }
 
     fn check_whnf(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::R<()> {
-        lean_obj::charge(8);
+        lean_obj::charge(slean_meta_arena::beats::WHNF);
         if chk.ctx.past_heartbeat_limit() {
             chk.ctx
                 .defeq_stop

@@ -8,9 +8,11 @@ arrays. slean's walks allocate far less, so a doomed `simp` ran several times mo
 Lean before `maxHeartbeats` stopped it.
 
 Each case prints whether the heartbeats of a `simp`/`dsimp` call without lemmas on an `n`-deep
-tower reach a bound per level far below Lean's own count. Measured per level, Lean then slean
-before the charges: `Nat.succⁿ y` simp 55 / 16, dsimp 92 / 17; `y + (y + … + y)` simp 176 / 87,
-dsimp 140 / 36. -/
+tower are in a range per level that contains Lean's own count and excludes both a walk that
+charges almost nothing and a uniform charge that makes plain applications dearer than Lean's.
+Applications charge by their arguments and telescopes by their binders, since that is where
+Lean's allocations are. Measured per level in stock Lean: `Nat.succⁿ y` simp 55, dsimp 92;
+`y + (y + … + y)` simp 176, dsimp 140. -/
 
 set_option maxRecDepth 100000
 
@@ -31,9 +33,9 @@ def heartbeatsOf (x : MetaM Unit) : MetaM Nat := do
   let h1 ← IO.getNumHeartbeats
   return h1 - h0
 
-/-- Prints whether `used` reaches `k` heartbeats per level of an `n`-deep tower. -/
-def report (what : String) (n used k : Nat) : MetaM Unit :=
-  IO.println s!"{what} {n}: at least {k} per level: {decide (used ≥ k * n)}"
+/-- Prints whether `used` is between `lo` and `hi` heartbeats per level of an `n`-deep tower. -/
+def report (what : String) (n used lo hi : Nat) : MetaM Unit :=
+  IO.println s!"{what} {n}: {lo} to {hi} per level: {decide (lo * n ≤ used ∧ used ≤ hi * n)}"
 
 /-- `Simp.main e` and `dsimp e` without simp lemmas or simprocs. -/
 def simpAndDSimp (e : Expr) : MetaM (Nat × Nat) := do
@@ -46,9 +48,9 @@ def simpAndDSimp (e : Expr) : MetaM (Nat × Nat) := do
   withLocalDeclD `y (mkConst ``Nat) fun y => do
     for n in [100, 1000] do
       let (s, d) ← simpAndDSimp (succTower n y)
-      report "simp succ" n s 40
-      report "dsimp succ" n d 45
+      report "simp succ" n s 30 60
+      report "dsimp succ" n d 40 105
     for n in [100, 400] do
       let (s, d) ← simpAndDSimp (← addTower y n)
-      report "simp add" n s 120
-      report "dsimp add" n d 80
+      report "simp add" n s 75 190
+      report "dsimp add" n d 55 150

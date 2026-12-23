@@ -378,13 +378,6 @@ mod have_telescope;
 mod let_to_have;
 pub mod simproc;
 
-/// The heartbeats a step of the engine charges (each `checkSystem "simp"` point of a
-/// `simpLoop`, a `dsimp` visit or a congruence argument; a candidate theorem charges through the
-/// unifier's own steps): what the Obj port of Lean's `simp` allocates per step, about 90
-/// (`simp [Nat.add_comm]` on `a + b = b + a`: 2,400 heartbeats over 29 steps; on three
-/// variables, 6,600 over 67). Stock Lean allocates about four times as much.
-const STEP_HEARTBEATS: u64 = 90;
-
 /// Lean's side of a `simp` call: the context's simp theorems, unfolding sets, congruence
 /// theorems and simprocs, the state's records.
 pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
@@ -993,6 +986,7 @@ pub(crate) fn mk_const_app_m<C: ArenaCtx>(
 
 /// [`mk_const_app_m`] of the constant named `c`.
 fn mk_app_m<C: SimpHost>(chk: &mut Checker<'_, C>, c: NameLit, xs: &[ExprId]) -> R<ExprId> {
+    chk.ctx.charge_heartbeats(crate::beats::SIMP_APP_M);
     let n = name(chk, c);
     mk_const_app_m(chk, n, xs)
 }
@@ -1010,6 +1004,7 @@ fn simp_lambda<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         let mut xs = Vec::new();
         let mut t = e;
         while let ExprView::Lam(n, d, b, bi) = chk.st.expr_view(t) {
+            chk.ctx.charge_heartbeats(crate::beats::SIMP_BINDER);
             let d = dsimp(chk, s, d)?;
             let x = open_binder(chk, n, d, bi)?;
             xs.push(x);
@@ -1395,6 +1390,7 @@ fn congr_arg_q<C: SimpHost>(
 
 /// `mkCongrArg f h`
 fn mk_congr_arg<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId, h: ExprId) -> R<ExprId> {
+    chk.ctx.charge_heartbeats(crate::beats::SIMP_CONGR);
     if let Some(a) = is_refl(chk, h) {
         let fa = chk.st.mk_app(f, a);
         return mk_eq_refl(chk, fa);
@@ -1423,6 +1419,7 @@ fn mk_congr_arg<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId, h: ExprId) -> 
 
 /// `mkCongrFun h a`
 fn mk_congr_fun<C: SimpHost>(chk: &mut Checker<'_, C>, h: ExprId, a: ExprId) -> R<ExprId> {
+    chk.ctx.charge_heartbeats(crate::beats::SIMP_CONGR);
     if let Some(f) = is_refl(chk, h) {
         let fa = chk.st.mk_app(f, a);
         return mk_eq_refl(chk, fa);
@@ -1517,6 +1514,7 @@ fn update_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, f: ExprId, a: Ex
 
 /// `mkCongrPrefix declName e`
 fn mk_congr_prefix<C: SimpHost>(chk: &mut Checker<'_, C>, decl: NameLit, e: ExprId) -> R<ExprId> {
+    chk.ctx.charge_heartbeats(crate::beats::SIMP_CONGR);
     let ExprView::App(_, a) = chk.st.expr_view(e) else {
         return decline("simp: congruence prefix of a non-application");
     };
@@ -1760,7 +1758,7 @@ fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         return Ok(r);
     }
     let r = chk.with_inc_rec_depth(|chk| {
-        C::check_system_at(chk, STEP_HEARTBEATS, "simp")?;
+        C::check_system_at(chk, crate::beats::DSIMP_TERM, "simp")?;
         match dsimp_pre(chk, s, e)? {
             DStep::Done(e2) => Ok(e2),
             DStep::Visit(e2) => dsimp_visit(chk, s, e2),
@@ -1771,6 +1769,8 @@ fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
                     ExprView::Let(..) => dsimp_visit_let(chk, s, e),
                     ExprView::App(..) => {
                         let (f, args) = chk.spine(e);
+                        chk.ctx
+                            .charge_heartbeats(crate::beats::DSIMP_ARG * args.len() as u64);
                         let f2 = dsimp_visit(chk, s, f)?;
                         let infos = if s.cfg.instances {
                             None
@@ -1830,6 +1830,7 @@ fn dsimp_visit_binders<C: SimpHost>(
                 ExprView::Lam(n, d, b, bi) if !pi => (n, d, b, bi),
                 _ => break,
             };
+            chk.ctx.charge_heartbeats(crate::beats::DSIMP_BINDER);
             let d2 = dsimp_visit(chk, s, d)?;
             let x = fresh_local(chk, name, d2, bi, None);
             let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
@@ -1864,6 +1865,7 @@ fn dsimp_visit_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprI
         let mut xs = Vec::new();
         let mut decls: Vec<Var> = Vec::new();
         while let ExprView::Let(name, ty, v, b, nondep) = chk.st.expr_view(t) {
+            chk.ctx.charge_heartbeats(crate::beats::DSIMP_BINDER);
             let ty2 = dsimp_visit(chk, s, ty)?;
             let v2 = dsimp_visit(chk, s, v)?;
             let x = fresh_local(
@@ -2043,7 +2045,7 @@ fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         if s.num_steps > s.cfg.max_steps {
             return Err(C::simp_throw(chk, SimpThrow::MaxSteps));
         }
-        C::check_system_at(chk, STEP_HEARTBEATS, "simp")?;
+        C::check_system_at(chk, crate::beats::SIMP_TERM, "simp")?;
         s.num_steps += 1;
         match pre(chk, s, e)? {
             Step::Done(r) => Ok(cache_result(chk, s, e, r)),
@@ -2073,6 +2075,11 @@ fn visit_pre_continue<C: SimpHost>(
         let r = res_trans(chk, r, r2)?;
         Ok(cache_result(chk, s, e, r))
     } else {
+        if matches!(chk.st.expr_view(r.expr), ExprView::App(..)) {
+            let args = crate::app_head_arity(&chk.st, r.expr).1 as u64;
+            chk.ctx
+                .charge_heartbeats(crate::beats::SIMP_APP + crate::beats::SIMP_APP_ARG * args);
+        }
         let r2 = simp_step(chk, s, r.expr)?;
         let r = res_trans(chk, r, r2)?;
         visit_post(chk, s, e, r)
@@ -2937,7 +2944,7 @@ fn visit_app<C: SimpHost>(
     if i == 0 {
         return simp(chk, s, f0);
     }
-    C::check_system_at(chk, STEP_HEARTBEATS, "simp")?;
+    C::check_system_at(chk, crate::beats::SIMP_ARG, "simp")?;
     let i = i - 1;
     let ExprView::App(f, a) = chk.st.expr_view(e) else {
         unreachable!("an application")
@@ -3830,6 +3837,7 @@ fn forall_meta_telescope_reducing<C: SimpHost>(
                 .mctx_mut()
                 .mk_fresh_expr_mvar_in(&mut chk.st, d, kind, scope, 0);
             chk.ctx.mctx_mut().name_last_mvar(n);
+            chk.ctx.charge_heartbeats(crate::beats::SIMP_MVAR);
             xs.push(m);
             bis.push(bi);
             t = b;
@@ -4024,6 +4032,7 @@ fn try_theorem_core<C: SimpHost>(
     } else {
         rhs
     };
+    chk.ctx.charge_heartbeats(crate::beats::SIMP_REWRITE);
     C::simp_record(chk, thm.origin);
     let r = Res {
         expr: rhs,
@@ -4117,6 +4126,7 @@ fn discharge_prime_core<C: SimpHost>(
     if s.discharge_depth >= max {
         return Ok(DischargeOutcome::MaxDepth);
     }
+    chk.ctx.charge_heartbeats(crate::beats::SIMP_DISCHARGE);
     let used = C::simp_used_mark(chk);
     let cache_mark = C::simp_cache_mark(chk);
     let mark = s.cache_order.len();
@@ -4268,6 +4278,7 @@ fn synthesize_instance<C: SimpHost>(
     x: ExprId,
     ty: ExprId,
 ) -> R<bool> {
+    chk.ctx.charge_heartbeats(crate::beats::SIMP_INSTANCE);
     let Some(val) = C::simp_synth_instance(chk, ty)? else {
         if s.traces.discharge {
             let ty = inst_shown(chk, ty);

@@ -145,8 +145,30 @@ fn nat_app<F: MetaForm>(
     (h.arity == args.len()).then_some((h, args))
 }
 
+/// What an `evalNat` looks at.
+#[derive(Default)]
+struct Looked {
+    /// How many terms and instances.
+    at: u64,
+    /// Whether a power is one of them.
+    power: bool,
+}
+
 /// `evalNat e`
-pub fn eval_nat<F: MetaForm>(f: &mut F, mut e: F::Expr) -> Result<Option<Natural>, F::Error> {
+pub fn eval_nat<F: MetaForm>(f: &mut F, e: F::Expr) -> Result<Option<Natural>, F::Error> {
+    let mut looked = Looked::default();
+    let v = eval_nat_visit(f, e, &mut looked);
+    f.charge(crate::beats::EVAL_NAT * looked.at);
+    v
+}
+
+/// `evalNat.visit e`. A value that the form knows from before counts as many terms as when it was worked out.
+fn eval_nat_visit<F: MetaForm>(
+    f: &mut F,
+    mut e: F::Expr,
+    looked: &mut Looked,
+) -> Result<Option<Natural>, F::Error> {
+    looked.at = looked.at.saturating_add(1);
     loop {
         match f.view(e) {
             View::MData(_, x) => e = x,
@@ -158,23 +180,48 @@ pub fn eval_nat<F: MetaForm>(f: &mut F, mut e: F::Expr) -> Result<Option<Natural
             _ => return Ok(None),
         }
     }
-    // `evalNat.visit`: a metavariable whose value is a number is none of its patterns.
+    if let Some((v, at)) = f.nat_value(e) {
+        looked.at = looked.at.saturating_add(at);
+        return Ok(Some(v));
+    }
+    let mut below = Looked::default();
+    let v = eval_nat_app(f, e, &mut below);
+    looked.at = looked.at.saturating_add(below.at);
+    looked.power |= below.power;
+    // A power depends on the options where it's asked (`exponentiation.threshold`, and whether a refusal warns), which a
+    // simproc can change inside a question. So neither it nor what it's a part of is kept.
+    if let Ok(Some(v)) = &v
+        && !below.power
+    {
+        f.keep_nat_value(e, v, below.at);
+    }
+    v
+}
+
+/// [`eval_nat_visit`] of an application or a metavariable.
+fn eval_nat_app<F: MetaForm>(
+    f: &mut F,
+    e: F::Expr,
+    looked: &mut Looked,
+) -> Result<Option<Natural>, F::Error> {
+    // A metavariable whose value is a number is none of `evalNat.visit`'s patterns.
     let e = f.instantiate_if_mvar_app(e);
     let Some((h, args)) = nat_app(f, e) else {
         return Ok(None);
     };
+    looked.at += h.inst.map_or(0, LibInst::depth);
     let inst = |f: &mut F, at: usize| h.inst.is_none_or(|i| is_inst(f, i, args[at]));
     let [.., x, y] = args[..] else {
         // `Nat.succ`, or an annotation
         return Ok(match h.op {
-            NatOp::Succ => eval_nat(f, args[0])?.map(|n| n + Natural::ONE),
+            NatOp::Succ => eval_nat_visit(f, args[0], looked)?.map(|n| n + Natural::ONE),
             _ => None,
         });
     };
     if h.op == NatOp::Number {
         // `@OfNat.ofNat _ x y`
         return match inst(f, 2) {
-            true => eval_nat(f, x),
+            true => eval_nat_visit(f, x, looked),
             false => Ok(None),
         };
     }
@@ -182,14 +229,15 @@ pub fn eval_nat<F: MetaForm>(f: &mut F, mut e: F::Expr) -> Result<Option<Natural
         return Ok(None);
     }
     if h.op == NatOp::Pow {
+        looked.power = true;
         // `evalPow`: `guard (← checkExponent n)`, a warning and no value past `exponentiation.threshold`.
-        let Some(n) = eval_nat(f, y)? else {
+        let Some(n) = eval_nat_visit(f, y, looked)? else {
             return Ok(None);
         };
         if !f.check_exponent(&n)? {
             return Ok(None);
         }
-        return Ok(eval_nat(f, x)?.map(|b| f.nat_pow(&b, &n)));
+        return Ok(eval_nat_visit(f, x, looked)?.map(|b| f.nat_pow(&b, &n)));
     }
     let op: fn(Natural, Natural) -> Natural = match h.op {
         NatOp::Add => |a, b| a + b,
@@ -199,10 +247,10 @@ pub fn eval_nat<F: MetaForm>(f: &mut F, mut e: F::Expr) -> Result<Option<Natural
         NatOp::Mod => |a, b| a % b,
         _ => return Ok(None),
     };
-    let Some(x) = eval_nat(f, x)? else {
+    let Some(x) = eval_nat_visit(f, x, looked)? else {
         return Ok(None);
     };
-    Ok(eval_nat(f, y)?.map(|y| op(x, y)))
+    Ok(eval_nat_visit(f, y, looked)?.map(|y| op(x, y)))
 }
 
 /// `isOffset? e`: `a` and `k`, where `e` is `a + k`.
@@ -582,6 +630,25 @@ mod tests {
         for i in 0..NAT_HEADS.len() {
             assert!(table.get(NameId(id(i).0 + 1)).is_none());
         }
+    }
+
+    /// spec 001 FR5: neither a power nor what it's a part of is kept in a question's values, as the options where it's
+    /// asked decide it; what has none in it is.
+    #[test]
+    fn a_power_is_not_kept_in_a_questions_values() {
+        with_test_checker(|chk| {
+            let (add, pow) = (konst(chk, "Nat.add"), konst(chk, "Nat.pow"));
+            let [one, two, five] = [1, 2, 5].map(|n| chk.st.mk_nat_small(n));
+            let mut sum = one;
+            for _ in 0..20 {
+                sum = chk.mk_apps(add, &[sum, one]);
+            }
+            let power = chk.mk_apps(pow, &[two, five]);
+            let both = chk.mk_apps(add, &[sum, power]);
+            assert_eq!(eval_nat(chk, both).unwrap(), Some(Natural::from(53u64)));
+            let kept = |e| chk.ctx.mctx().nat_values.get(e).is_some();
+            assert_eq!([sum, power, both].map(kept), [true, false, false]);
+        });
     }
 
     /// spec 027 FR20: `Nat.shiftLeft` and `Nat.pow` of literals reduce as Lean's do: a shift by 2^25 to

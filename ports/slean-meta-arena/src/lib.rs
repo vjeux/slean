@@ -19,6 +19,7 @@
 
 pub mod ac_lt;
 pub mod assign;
+pub mod beats;
 pub use assign::checked_assign;
 pub mod check;
 pub mod checker;
@@ -1016,6 +1017,47 @@ pub struct MCtx {
     /// binder through `simp`'s `withLocalDecl`, by its number: Meta's `FVarId` is the generator's
     /// prefix with it.
     pub fvar_ngen: FxHashMap<u32, u64>,
+    pub(crate) nat_values: NatValues,
+}
+
+/// `evalNat`'s values of the question's larger terms without metavariables, each with the number of steps it
+/// took. A comparison that unfolds a function on `2 * n` evaluates `2 * (2 * …)` at every step, one longer
+/// each time.
+#[derive(Default, Debug)]
+pub(crate) struct NatValues {
+    values: FxHashMap<ExprId, (Natural, u64)>,
+    /// The bits of all the values.
+    bits: u64,
+}
+
+impl NatValues {
+    /// The steps below which a term is evaluated again.
+    const FEW_STEPS: u64 = 16;
+    /// The values that are kept, in bits (64 MiB); past it, it starts again.
+    const MAX_BITS: u64 = 1 << 29;
+
+    pub(crate) fn get(&self, e: ExprId) -> Option<&(Natural, u64)> {
+        // (most questions keep none)
+        if self.values.is_empty() {
+            return None;
+        }
+        self.values.get(&e)
+    }
+
+    pub(crate) fn keep(&mut self, e: ExprId, v: &Natural, steps: u64) {
+        if steps < Self::FEW_STEPS {
+            return;
+        }
+        self.bits += v.bits() as u64;
+        if self.bits > Self::MAX_BITS {
+            self.clear();
+        }
+        self.values.insert(e, (v.clone(), steps));
+    }
+
+    fn clear(&mut self) {
+        *self = NatValues::default();
+    }
 }
 
 /// Runs `f`, a computation Meta makes on a miss of its `inferType` or `funInfo` cache: the
@@ -1298,6 +1340,7 @@ impl MCtx {
         self.side_gen = 0;
         self.inst_memo.clear(CAP);
         clear_map!(self.fvar_ngen);
+        self.nat_values.clear();
     }
 
     /// The metavariables the engine assigned (not the base), in order.
@@ -2456,8 +2499,8 @@ pub trait ArenaCtx: ReduceCtx {
     /// Keeps [`ArenaCtx::nat_heads`] for the questions after this one.
     fn set_nat_heads(_chk: &mut Checker<'_, Self>, _heads: NatHeads) {}
 
-    /// spec 001 FR5: charges `n` heartbeats for a walk Lean runs over a set or map of the nodes it
-    /// visits, allocating per node, which the engine's walk does not allocate for.
+    /// spec 001 FR5: charges `n` heartbeats for what Lean allocates in a step or a walk and the engine
+    /// doesn't, at most [`beats::MOST`].
     fn charge_heartbeats(&self, n: u64);
 
     /// spec 001 FR5: `checkSystem` at an `isExprDefEqAux` step: charges the step and declines past

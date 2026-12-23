@@ -67,6 +67,11 @@ impl<K: Key> Default for Seen<K> {
 }
 
 impl<K: Key> Seen<K> {
+    /// Whether the walk is past its first parts.
+    pub fn past_first_parts(&self) -> bool {
+        self.table.is_some()
+    }
+
     /// Whether `k` is met for the first time.
     #[inline]
     pub fn first(&mut self, k: K) -> bool {

@@ -31,6 +31,15 @@ impl LibInst {
         LibInst { name, args }
     }
 
+    /// How many instances it is, one inside the other: `instHAdd` and in it `instAddNat`.
+    pub(crate) fn depth(&self) -> u64 {
+        let inner = |a: &Arg| match a {
+            Arg::Inst(i) => i.depth(),
+            Arg::Type(_) | Arg::Number => 0,
+        };
+        1 + self.args.iter().map(inner).sum::<u64>()
+    }
+
     /// The instance as a term (`Nat.mkInstAdd`, …), where it's the same for all numbers.
     pub fn term<F: Form>(&self, f: &mut F) -> F::Expr {
         let (mut args, mut levels) = (Vec::new(), Vec::new());

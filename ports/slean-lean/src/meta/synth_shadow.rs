@@ -15,20 +15,6 @@ names! {
     N_EXPONENTIATION_THRESHOLD = "exponentiation.threshold";
 }
 
-/// Heartbeats charged per term the native search makes (spec 001 FR5's heuristic): Lean's search
-/// allocates about 9 heartbeats per term the native one makes (Mathlib's Order/Field/Basic: 6.1M
-/// heartbeats, 690K terms), and charging less than half of it keeps a search's count below Lean's
-/// while a runaway one, whose terms grow, still meets `synthInstance.maxHeartbeats` in step.
-const HEARTBEATS_PER_TERM: u64 = 4;
-
-/// Heartbeats charged per step besides those for its terms: a search whose terms are all shared
-/// (e.g. an infinite typeclass loop like `tcloop.lean`) meets `synthInstance.maxHeartbeats`
-/// natively in linear time without needing an Obj fallback (spec 023 FR39, spec 001 FR5). Below
-/// what a Lean step allocates besides its terms: in a chain of instance applications (`A 20050`
-/// from `instance [A n] : A n.succ`, two steps a link) Lean spends about 528 heartbeats a link,
-/// and 500 a step made the native search twice as dear, a timeout where Lean fails cleanly.
-const HEARTBEATS_PER_STEP: u64 = 150;
-
 names! {
     TR_SYNTH = "Meta.synthInstance";
     TR_INSTANCES = "Meta.synthInstance.instances";
@@ -77,8 +63,6 @@ pub(crate) struct SynthState {
     steps: u64,
     /// `synthInstance.maxHeartbeats` (times 1000; 0: no limit).
     max_heartbeats: u64,
-    /// The overlay's terms at the last step (the terms made since are charged).
-    terms: usize,
     /// `synthInstance.maxSize`: a nested resolution's maximum answer size.
     max_size: usize,
     /// This resolution's answers to its queries with metavariables.
@@ -417,13 +401,9 @@ impl SynthHost for MetaCtx<'_> {
 
     fn check_system(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::R<()> {
         // `SynthInstance.checkSystem` (spec 023 FR39), its heartbeats charged natively.
-        let terms = chk.st.num_local_exprs();
+        lean_obj::charge(slean_meta_arena::beats::SEARCH);
         let s = state(chk);
         s.steps += 1;
-        lean_obj::charge(
-            HEARTBEATS_PER_STEP + HEARTBEATS_PER_TERM * terms.saturating_sub(s.terms) as u64,
-        );
-        s.terms = terms;
         let max = s.max_heartbeats;
         let stop = if chk.ctx.interrupted() {
             slean_meta_arena::DefEqStop::Interrupted
@@ -1299,7 +1279,6 @@ pub(super) fn resolution<R>(
         tree: Some(InstTree::new(&globals, memo)),
         steps: 0,
         max_heartbeats: seed.opts.max_heartbeats,
-        terms: chk.st.num_local_exprs(),
         max_size: seed.opts.max_size,
         open_answers: Default::default(),
         answers: std::mem::take(&mut seed.answers),
