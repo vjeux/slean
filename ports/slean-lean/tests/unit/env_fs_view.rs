@@ -469,7 +469,7 @@ fn concurrent_sessions_share_dir_and_root_lookups_without_epoch_thrash() {
     let stats_after = slean_lean::env::fs_view::dir_read_count();
     let delta = stats_after.saturating_sub(stats_before);
     // 64 sessions * 200 iterations * 61 directories would list 780,000 and more if each import undid the others;
-    // with `IMPORT_CLOCK` and `ROOT_CACHE`, every directory is listed once or twice a burst.
+    // with `IMPORT_CLOCK`, every directory is listed once or twice a burst.
     assert!(
         delta < 2_500,
         "the 64 concurrent sessions listed {delta} directories"

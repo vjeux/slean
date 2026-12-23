@@ -259,26 +259,6 @@ fn dir_holds_root(base: &str, pkg: &str, ext: &str) -> Result<bool, IoError> {
     Ok(crate::env::fs_view::exists(file) || slean_pack::adapter::held_part_pack(file).is_some())
 }
 
-/// The first of the entries `sp` that [`dir_holds_root`].
-fn holds_root<S: AsRef<str>>(sp: &[S], pkg: &str, ext: &str) -> Result<Option<usize>, IoError> {
-    for (i, base) in sp.iter().enumerate() {
-        if dir_holds_root(base.as_ref(), pkg, ext)? {
-            return Ok(Some(i));
-        }
-    }
-    Ok(None)
-}
-
-/// The search-path entry holding a root package, found once an import (`fs_view`'s clock) and shared
-/// by the sessions with the same `LEAN_PATH`.
-struct RootCacheEntry {
-    checked_at: u64,
-    ext: String,
-    pkg: String,
-    sp: Vec<String>,
-    found: String,
-}
-
 /// The first entry of `sp` with a directory or file for `m`'s root package, as they are now.
 fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Result<Option<FilePath>, IoError> {
     crate::env::fs_view::now(|| find_root_seen(sp, ext, m))
@@ -286,67 +266,13 @@ fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Result<Option<FilePath
 
 /// [`find_root`] as the import sees them (spec 044 FR22).
 fn find_root_seen(sp: &List<FilePath>, ext: &str, m: &Name) -> Result<Option<FilePath>, IoError> {
-    use slean_base::sync::{Arc, RwLock};
-    use std::hash::{Hash as _, Hasher as _};
-    static ROOT_CACHE: RwLock<
-        Option<slean_base::hash::table::FxHashMap<u64, Arc<RootCacheEntry>>>,
-    > = RwLock::new(None);
     let pkg = root_string(m);
-    let all_abs = sp
-        .iter()
-        .all(|p| std::path::Path::new(p.to_string().as_str()).is_absolute());
-    if all_abs && let Some(e_since) = crate::env::fs_view::current_epoch() {
-        let mut h = slean_base::hash::table::FxHasher::default();
-        (ext, &pkg).hash(&mut h);
-        for p in sp.iter() {
-            (p.to_string().as_str(), 0u8).hash(&mut h);
+    for entry in sp.iter() {
+        if dir_holds_root(entry.to_string().as_str(), &pkg, ext)? {
+            return Ok(Some(entry.clone()));
         }
-        let k = h.finish();
-        let held = ROOT_CACHE
-            .read()
-            .unwrap_or_else(|e| e.into_inner())
-            .as_ref()
-            .and_then(|m| m.get(&k).cloned());
-        if let Some(entry) = held
-            && entry.checked_at >= e_since
-            && entry.ext == ext
-            && entry.pkg == pkg
-            && entry.sp.len() == sp.iter().count()
-            && entry
-                .sp
-                .iter()
-                .zip(sp.iter())
-                .all(|(a, b)| a == b.to_string().as_str())
-        {
-            return Ok(Some(fp(&entry.found)));
-        }
-        let sp: Vec<String> = sp
-            .iter()
-            .map(|p| p.to_string().as_str().to_owned())
-            .collect();
-        let Some(at) = holds_root(&sp, &pkg, ext)? else {
-            return Ok(None);
-        };
-        let found = sp[at].clone();
-        let entry = Arc::new(RootCacheEntry {
-            checked_at: e_since,
-            ext: ext.to_owned(),
-            pkg,
-            found: found.clone(),
-            sp,
-        });
-        ROOT_CACHE
-            .write()
-            .unwrap_or_else(|e| e.into_inner())
-            .get_or_insert_with(Default::default)
-            .insert(k, entry);
-        return Ok(Some(fp(&found)));
     }
-    let entries: Vec<FilePath> = sp.iter().cloned().collect();
-    let names: Vec<LString> = entries.iter().map(|p| p.to_string().clone()).collect();
-    let names: Vec<&str> = names.iter().map(|p| p.as_str()).collect();
-    let at = holds_root(&names, &pkg, ext)?;
-    Ok(at.map(|i| entries[i].clone()))
+    Ok(None)
 }
 /// `SearchPath.findRootWithExt sp ext mod`: the first entry with a directory or file for the
 /// module's root package.
