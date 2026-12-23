@@ -194,8 +194,7 @@ fn secret_at(path: &Path, make: bool) -> Result<Key, String> {
         .map_err(|_| format!("{p}: slean's key is 32 bytes"))
 }
 
-/// Writes a new secret at `path`, unless another process just did: the complete file is linked
-/// into place, so that no reader sees part of one, and the first link wins.
+/// Writes a new secret at `path`, whole, unless another process just did: that one's is everybody's then.
 fn make_secret(path: &Path) -> Result<(), String> {
     let dir = path.parent().ok_or("slean's key path has no directory")?;
     let mut builder = std::fs::DirBuilder::new();
@@ -215,29 +214,11 @@ fn make_secret(path: &Path) -> Result<(), String> {
         .map_err(|e| format!("/dev/urandom: {e}"))?;
     #[cfg(windows)]
     getrandom::fill(&mut secret).map_err(|e| format!("system randomness: {e}"))?;
-    let tmp = dir.join(format!(
-        ".key.{}.{:?}",
-        std::process::id(),
-        std::thread::current().id()
-    ));
-    let mut opts = std::fs::OpenOptions::new();
-    opts.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        opts.mode(0o600);
-    }
-    let written = opts.open(&tmp).and_then(|mut f| {
-        f.write_all(&secret)?;
-        f.sync_all()
+    let made = replace::New::private(path).and_then(|mut new| {
+        new.write_all(&secret)?;
+        new.put_first()
     });
-    let linked = written.and_then(|()| std::fs::hard_link(&tmp, path));
-    let _ = std::fs::remove_file(&tmp);
-    match linked {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
-        Err(e) => Err(format!("{}: {e}", path.display())),
-    }
+    made.map_err(|e| format!("{}: {e}", path.display()))
 }
 
 #[cfg(test)]
@@ -322,6 +303,21 @@ mod tests {
         assert_eq!(secret_at(&path, false).unwrap(), [7u8; 32]);
         std::fs::write(&path, [7u8; 16]).unwrap();
         assert!(secret_at(&path, false).unwrap_err().contains("32 bytes"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 017 FR77: a secret is made whatever a process that was killed while it made one has left, also one with the same
+    /// number, as the first process of each container has. Red first: the name that it wrote under was made of the
+    /// process's number and the thread's, a file there was taken for the finished secret, and there was none.
+    #[test]
+    fn a_secret_is_made_whatever_a_killed_process_left() {
+        let d = scratch("left");
+        std::fs::create_dir_all(&d).unwrap();
+        let (process, thread) = (std::process::id(), std::thread::current().id());
+        std::fs::write(d.join(format!(".key.{process}.{thread:?}")), [7u8; 5]).unwrap();
+        let path = d.join("key");
+        let secret = secret_at(&path, true).unwrap();
+        assert_eq!(secret_at(&path, false).unwrap(), secret);
         let _ = std::fs::remove_dir_all(&d);
     }
 

@@ -123,6 +123,18 @@ impl New {
         part.put()
     }
 
+    /// Puts it in place, with all of it on the disk before, unless a file stands there by then: where several make one at
+    /// once, the first that's put there stays, and whoever read it has read the one that everybody has.
+    pub fn put_first(self) -> io::Result<()> {
+        self.file.sync_all()?;
+        let New { file, part } = self;
+        drop(file);
+        match std::fs::hard_link(&part.part, &part.path) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+            linked => linked,
+        }
+    }
+
     /// Puts it in place, with all of it on the disk before, and its name there after: a machine that stops meanwhile
     /// has the file whole, or the one before.
     pub fn put_on_disk(self) -> io::Result<()> {
