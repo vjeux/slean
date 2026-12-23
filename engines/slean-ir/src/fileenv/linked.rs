@@ -294,7 +294,8 @@ impl Linked {
         let mut names: Vec<(usize, FxMap<String, Name>)> = Vec::new();
         for file in &files {
             for c in crate::jit::shim::undefined_symbols(file)? {
-                if !c.starts_with("lp_") && !exports.contains(c.as_str()) {
+                if !c.starts_with(slean_base::symbol::OF_A_PACKAGE) && !exports.contains(c.as_str())
+                {
                     continue;
                 }
                 // (most often one of them has it, and it is that one's)
@@ -972,7 +973,7 @@ impl Linked {
     pub fn c_names(&self, i: usize) -> Result<FxMap<String, Name>, String> {
         let m = &self.files.mods[i];
         let exports = &self.own_attrs(i)?.exports;
-        let prefix = package_symbol_prefix(m.package.as_deref());
+        let prefix = slean_base::symbol::package_prefix(m.package.as_deref());
         let in_c = |d: &Name| {
             let exported = exports.get(d).cloned();
             exported.unwrap_or_else(|| d.mangle(&prefix))
@@ -1027,10 +1028,15 @@ impl Env for Linked {
     fn symbol_stem(&self, f: &Name) -> String {
         match (f.owner(), self.shared_of(f)) {
             (None, _) => f.mangle("l_"),
-            (_, None) => format!("{}.{}", f.mangle("lp_"), intern(f)),
+            (_, None) => format!(
+                "{}.{}",
+                f.mangle(slean_base::symbol::OF_A_PACKAGE),
+                intern(f)
+            ),
             (_, Some(i)) => {
                 let package = self.files.mods[i].package.as_deref();
-                f.plain().mangle(&package_symbol_prefix(package))
+                f.plain()
+                    .mangle(&slean_base::symbol::package_prefix(package))
             }
         }
     }

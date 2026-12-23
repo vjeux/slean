@@ -24,7 +24,7 @@ use crate::decode::{Decoder, View};
 use crate::init_order::{Init, Places, entry_place};
 use crate::interp::{Env, register_env, type_returns_uint32};
 use crate::load::{FileObj, find_module_file};
-use crate::name::{Comp, Name, package_symbol_prefix};
+use crate::name::{Comp, Name};
 use crate::packobj::{PackObj, PackSrc};
 use crate::types::Decl;
 use slean_pack::format::Ref;
@@ -1448,7 +1448,7 @@ impl Env for FileEnv {
     }
 
     fn symbol_stem(&self, f: &Name) -> String {
-        f.mangle(&package_symbol_prefix(self.package_of(f)))
+        f.mangle(&slean_base::symbol::package_prefix(self.package_of(f)))
     }
 
     fn export_name(&self, f: &Name) -> Option<String> {

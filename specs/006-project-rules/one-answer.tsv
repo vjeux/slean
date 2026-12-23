@@ -28,6 +28,7 @@ name-of-text	ports/slean-lean/src/compiler_ir/compiler/init_attr.rs	1
 name-of-text	ports/slean-lean/src/data/names.rs	1
 name-of-text	ports/slean-lean/src/elab/app.rs	1
 name-of-text	ports/slean-lean/src/server/server/completion/completion_collectors.rs	1
+symbol	ports/slean-lean/src/env/load_dynlib.rs	1
 json	engines/slean-driver/src/lake_worker.rs	19
 json	engines/slean-driver/src/lib.rs	2
 json	engines/slean-driver/src/repl/ext.rs	3

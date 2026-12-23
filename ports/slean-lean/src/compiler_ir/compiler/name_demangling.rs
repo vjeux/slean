@@ -374,7 +374,7 @@ pub fn demangle_core(s: &str) -> Option<String> {
             return Some(demangle_body(body));
         }
     }
-    if let Some(after) = drop_prefix_q(s, "lp_") {
+    if let Some(after) = drop_prefix_q(s, slean_base::symbol::OF_A_PACKAGE) {
         if let Some((name, pkg)) = demangle_with_pkg(after) {
             return Some(format!("{name} ({pkg})"));
         }

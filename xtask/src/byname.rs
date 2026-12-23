@@ -741,9 +741,9 @@ fn scan_code(krate: &str, rel: &str, text: &str, rows: &mut Vec<Row>, dynamic: &
         };
         let decl_for = |boxed: bool| {
             if boxed {
-                (mangle::boxed_symbol(&of), "decl_closure: the boxed entry")
+                (lean_abi::mangle_boxed(&of), "decl_closure: the boxed entry")
             } else {
-                (mangle::symbol(&of), "decl_global: the constant's global")
+                (lean_abi::mangle(&of), "decl_global: the constant's global")
             }
         };
         if let Some(boxed) = form {
@@ -760,7 +760,7 @@ fn scan_code(krate: &str, rel: &str, text: &str, rows: &mut Vec<Row>, dynamic: &
                 krate: krate.to_string(),
                 loc: loc.clone(),
                 api: format!("#[{kind}] wrap (builtin registry: decl_pap of the wrapper)"),
-                symbol: mangle::boxed_symbol(&w),
+                symbol: lean_abi::mangle_boxed(&w),
             });
         }
     }
@@ -931,117 +931,6 @@ macro_rules! m { ($g:ident) => { $crate::port::resolve::<F>(stringify!($g)) } }
     }
 }
 
-/// Lean's name mangling, as lean-obj-macros' builtin attributes compute the symbols they
-/// register (a copy of engines/lean-obj-macros/src/builtin.rs's: a proc-macro crate cannot be
-/// imported; keep the two in step).
-mod mangle {
-
-    /// A name's components: a component of digits only is a number (how Lean prints one).
-    enum Part {
-        Str(String),
-        Num(u64),
-    }
-
-    fn parts(name: &str) -> Vec<Part> {
-        name.split('.')
-            .map(|p| match p.parse::<u64>() {
-                Ok(n) if !p.is_empty() => Part::Num(n),
-                _ => Part::Str(p.to_string()),
-            })
-            .collect()
-    }
-
-    /// `String.Internal.mangle`.
-    fn mangle_str(s: &str, out: &mut String) {
-        for c in s.chars() {
-            if c.is_ascii_alphanumeric() {
-                out.push(c);
-            } else if c == '_' {
-                out.push_str("__");
-            } else if (c as u32) < 0x100 {
-                out.push_str(&format!("_x{:02x}", c as u32));
-            } else if (c as u32) < 0x10000 {
-                out.push_str(&format!("_u{:04x}", c as u32));
-            } else {
-                out.push_str(&format!("_U{:08x}", c as u32));
-            }
-        }
-    }
-
-    /// `Lean.checkDisambiguation`: whether a mangled component could be read as an escape.
-    fn check_disambiguation(s: &str) -> bool {
-        let hex = |k: usize, rest: &str| {
-            rest.len() >= k
-                && rest[..k]
-                    .chars()
-                    .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c))
-        };
-        let mut rest = s;
-        loop {
-            let Some(b) = rest.chars().next() else {
-                return true;
-            };
-            let after = &rest[b.len_utf8()..];
-            match b {
-                '_' => rest = after,
-                'x' => return hex(2, after),
-                'u' => return hex(4, after),
-                'U' => return hex(8, after),
-                _ => return b.is_ascii_digit(),
-            }
-        }
-    }
-
-    /// `Lean.Name.mangle n "l_"`: the C symbol of the declaration `name`, a constant's global.
-    pub fn symbol(name: &str) -> String {
-        let mut out = String::from("l_");
-        let mut prev: Option<String> = None;
-        for (i, p) in parts(name).into_iter().enumerate() {
-            match p {
-                Part::Str(s) => {
-                    let mut m = String::new();
-                    mangle_str(&s, &mut m);
-                    if i == 0 {
-                        if check_disambiguation(&m) {
-                            out.push_str("00");
-                        }
-                    } else {
-                        let prev_underscore = prev.as_ref().is_some_and(|p| p.ends_with('_'));
-                        out.push_str(if prev_underscore || check_disambiguation(&m) {
-                            "_00"
-                        } else {
-                            "_"
-                        });
-                    }
-                    out.push_str(&m);
-                    prev = Some(s);
-                }
-                Part::Num(k) => {
-                    if i == 0 {
-                        out.push_str(&format!("{k}_"));
-                    } else {
-                        out.push_str(&format!("_{k}_"));
-                    }
-                    prev = None;
-                }
-            }
-        }
-        out
-    }
-
-    /// [`symbol`], then `mkMangledBoxedName`: the C symbol of the declaration's boxed entry, which the
-    /// export of its port defines.
-    pub fn boxed_symbol(name: &str) -> String {
-        let mut out = symbol(name);
-        if out.ends_with("__") {
-            out.push_str("_00__boxed");
-        } else {
-            out.push_str("___boxed");
-        }
-        out
-    }
-}
-
 /// A port whose call into compiled Lean comes back to itself in the finish tree (every port on,
 /// held ones included): the call's target symbol is provided by the port, or by a port that calls
 /// back into it (spec 040; the coordinator, Dec 12, found by perf-meta: `Expr.*!`
@@ -1100,7 +989,7 @@ fn providers(root: &Path) -> std::collections::BTreeMap<String, (String, String)
             }
             let path = path.split(" (via ").next().unwrap_or(path).trim();
             let path = path.strip_prefix("crate::").unwrap_or(path).to_string();
-            for s in [mangle::symbol(decl), mangle::boxed_symbol(decl)] {
+            for s in [lean_abi::mangle(decl), lean_abi::mangle_boxed(decl)] {
                 out.entry(s)
                     .or_insert_with(|| (krate.clone(), path.clone()));
             }

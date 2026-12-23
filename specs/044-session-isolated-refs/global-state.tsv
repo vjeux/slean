@@ -315,7 +315,6 @@ slean-ir	jit::refused_symbol	C	lock	process	symbols the JIT refused, the process
 slean-ir	jit::register_win_unwind	SLABS	lock	process	Windows unwind tables of compiled code, kept for the process's life
 slean-ir	jit::tier2_runs	T	once	immutable	a tuning value read once from the process environment or configuration, before any session
 slean-ir	leanc	PLANNER	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
-slean-ir	name	PLAIN	static	immutable	constant data, no interior mutability
 slean-ir	packobj::PackSrc::open	KEYS	atomic	process	a counter keying open packs, which only needs to be unique
 slean-ir	packobj::PackSrc::open	PACKS	static	process	the packs open for reading IR, kept while used and a few after (spec 015 FR55's open cache), the process's machinery
 slean-ir	probe::first_miss	SEEN	lock	process	names already logged (SLEAN_LOG), for a log
@@ -2770,6 +2769,7 @@ slean-base	concurrency::start_pool	POOL	once	process	whether rayon's own pool ha
 slean-base	mem	INTERPRETER_CHECK	once	immutable	the function that asks how much memory the process holds, registered with a limit (`lean -M`), which a process of sessions declines: the same whatever ran before
 slean-base	replace::beside	OURS	once	process	a number that the system drew for this process's temporary files, which only needs to be its own
 slean-base	replace::beside	WRITES	atomic	process	a counter naming each write's temporary file, which only needs to be unique
+slean-base	symbol	PLAIN	static	immutable	constant data, no interior mutability
 slean-rt-core	session	CURRENT	thread-local	thread	the session bound to this thread: the binding itself (spec 044)
 slean-rt-core	session	LAST_SESSION	thread-local	thread	the session whose task this thread ran last, which decides when the session-switch hooks run (spec 044 FR3): the runtime's machinery
 slean-rt-core	session	LOCALS	thread-local	immutable	spec 003 FR22: each session-local's value this thread used last, with the session it is of (a session's id is never reused), used only for that session: the same value whatever ran before

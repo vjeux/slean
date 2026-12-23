@@ -194,9 +194,9 @@ pub(crate) fn names(env: &dyn Env, code: &Code, boxed: bool) -> (String, Option<
     if code.scope != Scope::Library {
         return env.native_names(&code.name, boxed);
     }
-    let prefix = crate::name::package_symbol_prefix(None);
+    let prefix = slean_base::symbol::package_prefix(None);
     let stem = code.name.mangle(&prefix);
-    let boxed = boxed.then(|| crate::name::mangled_boxed_name(&stem));
+    let boxed = boxed.then(|| slean_base::symbol::boxed(&stem));
     (stem, boxed)
 }
 

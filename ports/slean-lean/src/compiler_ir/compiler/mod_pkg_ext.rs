@@ -79,7 +79,7 @@ pub fn symbol_stem(env: &LeanEnvironment, decl_name: &Name) -> String {
     };
     crate::compiler_ir::compiler::name_mangling::name_mangle_str(
         decl_name,
-        &crate::compiler_ir::compiler::name_mangling::package_symbol_prefix(&pkg_q),
+        &slean_base::symbol::package_prefix(pkg_q.get().map(LString::as_str)),
     )
 }
 

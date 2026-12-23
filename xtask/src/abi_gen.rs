@@ -1012,7 +1012,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                         let s = env
                             .export_name(d.name())
                             .unwrap_or_else(|| env.symbol_stem(d.name()));
-                        all_syms.push(format!("{s}___boxed"));
+                        all_syms.push(slean_base::symbol::boxed(&s));
                         all_syms.push(s);
                     }
                 }
@@ -1078,7 +1078,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 ));
             }
             let name = module.replace('.', "_").to_lowercase();
-            let init = module.replace('.', "_");
+            let init = slean_ir::name::Name::from_dotted(module).mangle("");
             let _ = writeln!(out, "lean_obj::export! {{");
             let _ = writeln!(out, "    module {name} = \"{module}\";");
             let _ = writeln!(
@@ -1369,7 +1369,8 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                         .export_name(d.name())
                         .unwrap_or_else(|| env.symbol_stem(d.name()));
                     if crate::abi::calls::compiler_made(&s)
-                        && (rust_refs.contains(&s) || rust_refs.contains(&format!("{s}___boxed")))
+                        && (rust_refs.contains(&s)
+                            || rust_refs.contains(&slean_base::symbol::boxed(&s)))
                         && !symbols.contains(&s)
                     {
                         unported.push(format!("{module}: {}", d.name()));

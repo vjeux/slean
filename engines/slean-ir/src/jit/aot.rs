@@ -328,7 +328,7 @@ impl Jit {
                 Some(ExternEntry::Standard(_, sym)) => {
                     let executable = self.unit().executable;
                     let stem = self.env.symbol_stem(f);
-                    let bsym = crate::name::mangled_boxed_name(&stem);
+                    let bsym = slean_base::symbol::boxed(&stem);
                     // As the interpreter's error when it is called (`call` in ir_interpreter.cpp).
                     let missing = format!(
                         "Could not find native implementation of external declaration '{f}' (symbols '{bsym}' or '{stem}').\nFor declarations from `Init`, `Std`, or `Lean`, you need to set `supportInterpreter := true` in the relevant `lean_exe` statement in your `lakefile.lean`."
@@ -810,7 +810,8 @@ fn signature_in(made: &[&FxMap<Name, Arc<Decl>>], f: &Name, env: &dyn JitEnv) ->
 /// Whether a package declares `d`, not Lean: the package of the module that declares it, as the
 /// symbol of its name says (`mkPackageSymbolPrefix`: `lp_<pkg>_`), not the symbol `@[export]` gives it.
 fn of_package(env: &dyn JitEnv, d: &impl Callable) -> bool {
-    env.symbol_stem(d.name()).starts_with("lp_")
+    env.symbol_stem(d.name())
+        .starts_with(slean_base::symbol::OF_A_PACKAGE)
 }
 
 /// The object of module `info` at `out`; `batch_summary`: the escape summary of the batch it compiles in

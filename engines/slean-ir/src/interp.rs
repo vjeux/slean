@@ -29,7 +29,7 @@ use std::mem::ManuallyDrop;
 use crate::abi::{self, Obj};
 use crate::code::*;
 use crate::decode::{Decoder, View};
-use crate::name::{Name, mangled_boxed_name};
+use crate::name::Name;
 use crate::native::{self, Entry, Kind, Native};
 
 /// The C++ class of an error `ir_interpreter.cpp` throws: `lean::exception`, or the plain
@@ -414,7 +414,7 @@ pub trait Env {
     /// made (fewer allocations than `ir_interpreter.cpp`'s, so fewer heartbeats: spec 015 FR2).
     fn native_names(&self, f: &Name, boxed: bool) -> (String, Option<String>) {
         let stem = self.symbol_stem(f);
-        let boxed = boxed.then(|| mangled_boxed_name(&stem));
+        let boxed = boxed.then(|| slean_base::symbol::boxed(&stem));
         (stem, boxed)
     }
     /// spec 015 FR77: the loaded library it is the environment of
@@ -4479,7 +4479,7 @@ mod native_lookup_tests {
         fn native_names(&self, f: &Name, boxed: bool) -> (String, Option<String>) {
             self.0.lock().unwrap().push((f.to_string(), boxed));
             let stem = self.symbol_stem(f);
-            let b = boxed.then(|| mangled_boxed_name(&stem));
+            let b = boxed.then(|| slean_base::symbol::boxed(&stem));
             (stem, b)
         }
         fn export_name(&self, _: &Name) -> Option<String> {

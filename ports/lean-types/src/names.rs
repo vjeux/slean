@@ -24,11 +24,9 @@ pub fn with(n: Name, part: Part<'_>) -> Name {
     match part {
         Part::Str(s) => Name::str(n, LString::new(s)),
         Part::Num(k) => Name::num(n, Nat::from_u64(k)),
-        Part::Big(digits) => {
-            let ten = Nat::from_u64(10);
-            let digits = digits.bytes().map(|d| Nat::from_u64((d - b'0').into()));
-            let k = digits.fold(Nat::from_u64(0), |k, d| k.mul(&ten).add(&d));
-            Name::num(n, k)
-        }
+        Part::Big(digits) => Name::num(
+            n,
+            Nat::from_decimal(digits.as_bytes()).expect("a part's digits"),
+        ),
     }
 }

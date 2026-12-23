@@ -882,7 +882,9 @@ impl<O: Objects> LeanEnv<O> {
                     }
                     if abi::LIBM_NATIVES.contains(&name) {
                         exports.maths.get_or_insert_with(|| name.to_string());
-                    } else if !exports.all.insert(name.to_string()) || name.starts_with("lp_") {
+                    } else if !exports.all.insert(name.to_string())
+                        || name.starts_with(slean_base::symbol::OF_A_PACKAGE)
+                    {
                         exports.shared.insert(name.to_string());
                     }
                     if exports.anyones.is_none() && abi::is_called_by_any(name) {
@@ -923,7 +925,7 @@ impl<O: Objects> LeanEnv<O> {
                         }
                     };
                 for c in calls {
-                    if !c.starts_with("lp_") && !self.exports().all.contains(&c) {
+                    if !c.starts_with(slean_base::symbol::OF_A_PACKAGE) && !self.exports().all.contains(&c) {
                         continue;
                     }
                     let got = abi::lookup_symbol(&c);
@@ -1005,7 +1007,7 @@ impl<O: Objects> LeanEnv<O> {
     fn goes_by_a_shared_name(&self, f: &Name) -> bool {
         use slean_ir::types::Callable as _;
         let stem = self.symbol_stem(f);
-        let boxed = slean_ir::name::mangled_boxed_name(&stem);
+        let boxed = slean_base::symbol::boxed(&stem);
         let c = self
             .decoded(f)
             .and_then(|d| d.names_in_c().map(str::to_string));
@@ -1402,10 +1404,10 @@ impl<O: Objects> Env for LeanEnv<O> {
             ),
             None => mod_pkg_ext::environment_get_module_package_q(self.env().clone()),
         };
-        let stem = f.mangle(&slean_ir::name::package_symbol_prefix(
+        let stem = f.mangle(&slean_base::symbol::package_prefix(
             pkg.get().map(|p| p.as_str()),
         ));
-        let boxed = boxed.then(|| slean_ir::name::mangled_boxed_name(&stem));
+        let boxed = boxed.then(|| slean_base::symbol::boxed(&stem));
         (stem, boxed)
     }
 

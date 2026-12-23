@@ -10,6 +10,7 @@
 
 #![allow(non_camel_case_types, clippy::missing_safety_doc)]
 
+use crate::name::{IrPhases, Name, module_init_fn_name};
 use slean_base::sync::OnceLock;
 use slean_base::toolchain::Toolchain;
 use std::ffi::{CString, c_char, c_int, c_void};
@@ -514,12 +515,14 @@ pub fn is_hidden(name: &str) -> bool {
 pub fn package_symbols(p: &str) -> (Vec<String>, Vec<String>) {
     let mut exact = Vec::new();
     let mut prefixes = Vec::new();
-    for phase in ["", "runtime_", "meta_"] {
-        exact.push(format!("{phase}initialize_{p}"));
-        prefixes.push(format!("{phase}initialize_{p}_"));
+    let name = Name::from_dotted(p);
+    for phases in [IrPhases::All, IrPhases::Runtime, IrPhases::Comptime] {
+        let initializer = module_init_fn_name(&name, None, phases);
+        prefixes.push(format!("{initializer}_"));
+        exact.push(initializer);
     }
-    prefixes.push(format!("l_{p}_"));
-    prefixes.push(format!("l___private_{p}_"));
+    let private = Name::from_dotted("_private").str(p);
+    prefixes.extend([name, private].map(|n| format!("{}_", n.mangle("l_"))));
     (exact, prefixes)
 }
 

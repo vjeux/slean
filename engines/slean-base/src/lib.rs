@@ -56,6 +56,8 @@ pub mod session_cache;
 /// spec 002 FR39: Lean's two sorts.
 pub mod sort;
 pub mod stack;
+/// spec 002 FR43: the symbols in C of Lean's names.
+pub mod symbol;
 pub mod sync;
 /// spec 001 FR3: the word `data` of each universe level and each expression.
 pub mod term_data;

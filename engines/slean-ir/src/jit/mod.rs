@@ -30,7 +30,7 @@ use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, default
 use crate::abi::{self, Obj};
 use crate::code::{FnId, Scope, intern, intern_in, name_of};
 use crate::interp::{self, Env, Named, SharedEnv};
-use crate::name::{Name, mangled_boxed_name};
+use crate::name::Name;
 use crate::native::{self, Kind};
 use crate::opt::reuse::{Outcome, Reused};
 use crate::types::*;
@@ -1730,7 +1730,7 @@ impl Jit {
             return Ok(Callee::Direct { func, decl, how });
         }
         if !own.boxed.is_null() {
-            let bsym = mangled_boxed_name(&self.env.symbol_stem(f));
+            let bsym = slean_base::symbol::boxed(&self.env.symbol_stem(f));
             return self.boxed_callee(decl, &bsym, own.boxed);
         }
         if let Some(code_now) = code.jit_code()
@@ -4899,11 +4899,6 @@ impl Translator<'_, '_> {
             _ => o,
         }
     }
-}
-
-/// The boxed symbol of `stem` (`mkMangledBoxedName`), re-exported for callers of [`Jit`].
-pub fn boxed_symbol(stem: &str) -> String {
-    mangled_boxed_name(stem)
 }
 
 #[cfg(test)]

@@ -50,7 +50,7 @@ pub fn undefined_symbols(path: &Path) -> Result<Vec<String>, String> {
 }
 
 /// The modules a plugin's code comes from, read from the module initializers it calls
-/// (`initialize_<module>`, each `_` a `.`), where the search path has them: as files, or held in a
+/// (`initialize_<module>`), where the search path has them: as files, or held in a
 /// directory's package pack (a release's Lean core, spec 017 FR56). One that calls another
 /// library's gets any of Lean's modules through it, which nothing in it names: all of them then.
 fn imported_modules(undefined: &[String], search_path: &[PathBuf]) -> Vec<Name> {

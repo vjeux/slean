@@ -320,6 +320,23 @@ const QUESTIONS: &[Question] = &[
         ],
     },
     Question {
+        name: "symbol",
+        asks: "which symbol does this name have in C?",
+        owner: &["engines/slean-base/src/symbol.rs"],
+        words: &[
+            Is("_00"),
+            Is("___boxed"),
+            Ends("}___boxed"),
+            Is("_00__boxed"),
+            Is("lp_"),
+            Starts("lp_{"),
+            Starts("initialize_{"),
+            Starts("runtime_initialize_{"),
+            Starts("meta_initialize_{"),
+            Ends("initialize_{}"),
+        ],
+    },
+    Question {
         name: "json",
         asks: "what does this JSON say?",
         owner: &[],

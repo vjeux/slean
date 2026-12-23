@@ -405,7 +405,7 @@ pub fn port_items(
             let boxed = if d.params().is_empty() {
                 String::new()
             } else {
-                let bsym = format!("{}___boxed", d.name().mangle("l_"));
+                let bsym = slean_base::symbol::boxed(&d.name().mangle("l_"));
                 symbols.push(bsym.clone());
                 format!(" boxed {bsym}")
             };
@@ -466,14 +466,14 @@ pub fn port_items(
                 "        red_arg {rsym}({}){};",
                 items.join(", "),
                 if rboxed {
-                    format!(" boxed {rsym}___boxed")
+                    format!(" boxed {}", slean_base::symbol::boxed(&rsym))
                 } else {
                     String::new()
                 }
             );
             symbols.push(rsym.clone());
             if rboxed {
-                symbols.push(format!("{rsym}___boxed"));
+                symbols.push(slean_base::symbol::boxed(&rsym));
             }
         }
         let _ = writeln!(code, "    }}");

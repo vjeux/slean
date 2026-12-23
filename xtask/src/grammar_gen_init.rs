@@ -334,7 +334,7 @@ fn closure_in(
         || params.len() > 16;
     let sym = name.mangle("l_");
     let sym = if boxed {
-        slean_ir::name::mangled_boxed_name(&sym)
+        slean_base::symbol::boxed(&sym)
     } else {
         sym
     };
