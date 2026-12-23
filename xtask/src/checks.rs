@@ -143,6 +143,10 @@ pub(crate) const TABLE: Table = &[
         No("the cycle runs its parts: Lean's tests, lean-bench, Mathlib and the memory checker"),
     ),
     (
+        "border-check",
+        No("it needs packages of each Lean version: olean/db runs it before a release"),
+    ),
+    (
         "cdn-consumer-check",
         No("it reads the public packs: the release workflow runs it"),
     ),
@@ -153,6 +157,10 @@ pub(crate) const TABLE: Table = &[
     (
         "corpus",
         No("its packages come from GitHub: perf-corpus-lake runs it before a release"),
+    ),
+    (
+        "damage-check",
+        No("it needs packages of each Lean version: olean/db runs it before a release"),
     ),
     (
         "elab-shadow",

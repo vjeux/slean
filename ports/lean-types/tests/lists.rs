@@ -3,6 +3,8 @@
 
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::{List, ListApi};
+// The runtime's big-number C entries, which lean-obj's `Nat` calls, linked into the test binary.
+use slean_rt_full as _;
 
 // Init is not linked: the runtime's panic path needs this symbol.
 #[unsafe(no_mangle)]

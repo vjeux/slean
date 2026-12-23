@@ -259,9 +259,11 @@ pub unsafe extern "C" fn lean_compacted_region_save(
     prev: lean_obj_arg,
     allow_closures: u8,
 ) -> lean_obj_res {
+    let seen = slean_rt::observe::outside();
     // SAFETY: the function's contract.
     unsafe {
         save_region(
+            seen,
             fname,
             key,
             data,
@@ -286,16 +288,18 @@ pub unsafe extern "C" fn slean_module_part_save(
     data: b_lean_obj_arg,
     prev: lean_obj_arg,
 ) -> lean_obj_res {
+    let seen = slean_rt::observe::outside();
     // SAFETY: the function's contract.
-    unsafe { save_region(fname, key, data, Vec::new(), prev, (false, true)) }
+    unsafe { save_region(seen, fname, key, data, Vec::new(), prev, (false, true)) }
 }
 
 /// `data` saved at `fname`, after the parts of `prev`; whether closures may be in it, and whether equal big numbers
-/// become one.
+/// become one. `seen` is the effect that the caller told.
 ///
 /// # Safety
 /// As [`lean_compacted_region_save`]'s.
 unsafe fn save_region(
+    seen: slean_rt::observe::Outside,
     fname: b_lean_obj_arg,
     key: b_lean_obj_arg,
     data: b_lean_obj_arg,
@@ -303,7 +307,6 @@ unsafe fn save_region(
     prev: lean_obj_arg,
     (allow, share_mpz): (bool, bool),
 ) -> lean_obj_res {
-    let seen = slean_rt::observe::outside();
     // SAFETY: the function's contract.
     unsafe {
         let handle = if lean_is_scalar(prev) {
