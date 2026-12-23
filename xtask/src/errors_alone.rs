@@ -69,7 +69,7 @@ const ENDING: &[Ending] = &[
     },
     Ending {
         name: "Text",
-        text: "unsafe def text (n : Nat) : String := @String.ofByteArray (ByteArray.mk #[0xff, 0xfe, n.toUInt8]) lcProof\n#eval show IO Unit from do IO.println (unsafe text 3)\n",
+        text: "axiom no (p : Prop) : p\ndef text (n : Nat) : String := @String.ofByteArray (ByteArray.mk #[0xff, 0xfe, n.toUInt8]) (no _)\n#eval show IO Unit from do IO.println (text 3)\n",
         stock: "invalid UTF-8 string",
         slean: "UTF-8",
     },
@@ -109,13 +109,14 @@ const GOES_ON: &[(&str, &str, &str)] = &[
     ),
     (
         "GivenEarlier",
-        "#eval cell.set (fun n => missing n + 1)\nunsafe def keptU (n : Nat) : Nat := (unsafeBaseIO cell.get) n\n@[implemented_by keptU] def kept (n : Nat) : Nat := n\nexample : kept 3 = 3 := by native_decide\n",
+        "#eval cell.set (fun n => missing n + 1)\nexample : kept 3 = 3 := by native_decide\n",
         CALLED,
     ),
 ];
 
-/// A module with a place for a function, for [`GOES_ON`]'s.
-const CELL: &str = "import Lean\ninitialize cell : IO.Ref (Nat → Nat) ← IO.mkRef id\n";
+/// A module with a place for a function, for [`GOES_ON`]'s. (Theirs have no `unsafe` code, which would give each a process
+/// of its own, spec 044 FR50.)
+const CELL: &str = "import Lean\ninitialize cell : IO.Ref (Nat → Nat) ← IO.mkRef id\nunsafe def keptU (n : Nat) : Nat := (unsafeBaseIO cell.get) n\n@[implemented_by keptU] def kept (n : Nat) : Nat := n\n";
 
 const ACTION: &str = "#eval show IO Unit from do IO.println s!\"{missing 3}\"\n";
 const MACRO: &str = "open Lean in\nmacro \"one\" : term => do\n  let xs := (List.range 3).map fun x => x + missing x\n  return Syntax.mkNatLit xs.length\n#check one\n";
