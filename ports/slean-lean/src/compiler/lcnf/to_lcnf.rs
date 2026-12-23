@@ -1195,7 +1195,7 @@ fn idx(n: &Nat) -> usize {
 
 /// `xs[i]!` of expressions.
 fn at(xs: &LArray<Expr>, i: usize) -> Expr {
-    crate::elab_decl::util::get_bang(xs, i, crate::meta::meta_tactic::calls::default_expr)
+    crate::elab_decl::util::get_bang(xs, i, crate::tactic::calls::default_expr)
 }
 
 /// `unreachable!` in `toLCNF.<decl>`: its report, and `M`'s default there, the argument `erased`.

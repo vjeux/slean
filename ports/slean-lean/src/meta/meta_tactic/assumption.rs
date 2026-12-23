@@ -3,8 +3,8 @@
 
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use crate::meta::meta_tactic::calls;
 use crate::meta::tactic_util::{check_not_assigned, get_type, throw_tactic_ex};
+use crate::tactic::calls;
 use lean_obj::LeanStatic;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprApi, FVarId, MVarId};
@@ -13,7 +13,7 @@ static NAME_ASSUMPTION: LeanStatic<Name> = LeanStatic::new();
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
-    NAME_ASSUMPTION.set(crate::meta::meta_tactic::names::simple("assumption"));
+    NAME_ASSUMPTION.set(crate::tactic::names::simple("assumption"));
 }
 
 /// `findLocalDeclWithType? type`: the last hypothesis (not an implementation detail) whose type

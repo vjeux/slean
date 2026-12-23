@@ -4,8 +4,8 @@ use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use crate::meta::meta_tactic::calls;
 use crate::meta::tactic_util::{check_not_assigned, get_tag, throw_tactic_ex};
+use crate::tactic::calls;
 use lean_obj::{LArray, LeanStatic};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
@@ -16,7 +16,7 @@ static NAME_CLEAR: LeanStatic<Name> = LeanStatic::new();
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
-    NAME_CLEAR.set(crate::meta::meta_tactic::names::simple("clear"));
+    NAME_CLEAR.set(crate::tactic::names::simple("clear"));
 }
 
 fn is_fvar_of(e: &Expr, id: &FVarId) -> bool {

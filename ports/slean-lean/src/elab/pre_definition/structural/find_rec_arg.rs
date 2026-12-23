@@ -32,8 +32,7 @@ fn expr_eq(a: &Expr, b: &Expr) -> bool {
 /// `prettyParam xs i`: the `i`th parameter, or `#i+1` when its name is inaccessible.
 #[lean_obj::lean_export("Lean.Elab.Structural.prettyParam", boxed)]
 pub fn pretty_param(m: &mut MetaM<'_>, xs: &LArray<Expr>, i: &Nat) -> MetaResult<MessageData> {
-    let x =
-        crate::elab_decl::util::get_bang(xs, idx(i), crate::meta::meta_tactic::calls::default_expr);
+    let x = crate::elab_decl::util::get_bang(xs, idx(i), crate::tactic::calls::default_expr);
     let n = crate::meta::meta_basic::exports::fvar_id_get_user_name(m, fvar_id(&x))?;
     let msg = if slean_init::core_data::init::prelude::name_has_macro_scopes(&n) {
         text(&format!("#{}", i.add(&Nat::small(1))))
@@ -71,11 +70,7 @@ pub fn pretty_parameter_set(
     rec_arg_infos: LArray<RecArgInfo>,
 ) -> MetaResult<MessageData> {
     if fn_names.len() == 1 {
-        let v = crate::elab_decl::util::get_bang(
-            &values,
-            0,
-            crate::meta::meta_tactic::calls::default_expr,
-        );
+        let v = crate::elab_decl::util::get_bang(&values, 0, crate::tactic::calls::default_expr);
         let r = crate::elab_decl::util::get_bang(
             &rec_arg_infos,
             0,

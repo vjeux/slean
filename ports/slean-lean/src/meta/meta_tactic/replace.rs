@@ -8,13 +8,13 @@ use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use crate::meta::meta_tactic::assert::{AssertAfterResult, assert_after_prime};
-use crate::meta::meta_tactic::calls;
 use crate::meta::meta_tactic::clear::try_clear;
 use crate::meta::meta_tactic::intro::intro_np;
 use crate::meta::meta_tactic::revert::{revert, revert_from};
 use crate::meta::tactic_util::{
     check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar, throw_tactic_ex,
 };
+use crate::tactic::calls;
 use lean_obj::{LString, LeanStatic};
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameApi};
@@ -33,7 +33,7 @@ static NAME_EQ_MPR: LeanStatic<Name> = LeanStatic::new();
 static MSG_UNEXPECTED_TARGET: LeanStatic<MessageData> = LeanStatic::new();
 
 fn simple_name(s: &str) -> Name {
-    crate::meta::meta_tactic::names::simple(s)
+    crate::tactic::names::simple(s)
 }
 
 /// The module's closed terms, built once at initialization.

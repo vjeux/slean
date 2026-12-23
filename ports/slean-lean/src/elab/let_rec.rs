@@ -101,22 +101,15 @@ pub fn register_let_recs_to_lift(
     let local_instances = m.inner().ctx().local_instances().clone();
     let mut to_lift: Vec<LetRecToLift> = Vec::with_capacity(views.len());
     for (i, view) in views.iter().enumerate() {
-        let value = crate::elab_decl::util::get_bang(
-            &values,
-            i,
-            crate::meta::meta_tactic::calls::default_expr,
-        );
+        let value =
+            crate::elab_decl::util::get_bang(&values, i, crate::tactic::calls::default_expr);
         let termination =
             crate::elab::pre_definition::termination_hint::termination_hints_remember_extra_params(
                 &lean_obj::Nat::from_u64(view.binder_ids().len() as u64),
                 view.termination().clone(),
                 &value,
             );
-        let fvar = crate::elab_decl::util::get_bang(
-            fvars,
-            i,
-            crate::meta::meta_tactic::calls::default_expr,
-        );
+        let fvar = crate::elab_decl::util::get_bang(fvars, i, crate::tactic::calls::default_expr);
         to_lift.push(LetRecToLift::mk(
             view.r#ref().clone(),
             crate::data::vocab::expr::fvar_id_bang(&fvar),

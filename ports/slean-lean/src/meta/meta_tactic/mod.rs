@@ -3,9 +3,6 @@
 //! UnifyEq): moved down from slean-tactic, which re-exports them, so that slean-meta, slean-meta-match,
 //! slean-simp, slean-sym and slean-grind call them directly (spec 016).
 
-pub(crate) mod calls;
-pub(crate) mod expr_util;
-pub(crate) mod names;
 pub mod startup;
 
 pub mod apply;
