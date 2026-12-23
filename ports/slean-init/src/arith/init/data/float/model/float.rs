@@ -4,8 +4,9 @@
 use crate::arith::init::data::float::model::format::basic::Spec;
 use crate::arith::init::data::float::model::unpacked::basic::Unpacked;
 use crate::arith::init::data::float::model::unpacked::operations::of_nat::of_nat_spec;
+use crate::arith::init::data::float::model::unpacked::operations::of_scientific::of_scientific_spec;
 use crate::arith::init::data::float::model::unpacked::pack::basic::pack_spec;
-use lean_obj::Nat;
+use lean_obj::{Int, Nat};
 use lean_types::init::data::float::model::unpacked::basic::UnpackedFloat;
 
 fn bits(f: &Unpacked) -> u64 {
@@ -25,6 +26,11 @@ pub fn pack(f: &UnpackedFloat) -> u64 {
 #[lean_obj::lean_export("Float.Model.ofNat", boxed)]
 pub fn of_nat(n: Nat) -> u64 {
     bits(&of_nat_spec(&Spec::binary64(), &n))
+}
+
+/// `Float.Model.ofScientific m e`: `pack (UnpackedFloat.ofScientific Format.binary64 m e)`.
+pub(crate) fn of_scientific(m: &Nat, e: &Int) -> u64 {
+    bits(&of_scientific_spec(&Spec::binary64(), m, e))
 }
 
 // The arithmetic of the model (`Float.Model.add` ... `Float.Model.minimum`): each unpacks its

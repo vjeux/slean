@@ -2,14 +2,14 @@
 //! over this crate's ports of Lean.Data.Json, so a derived `ToJson`/`FromJson` calls the same
 //! `Json.mkObj`, `getObjValD`, `getTag?`, `parseCtorFields` and `Json.pretty` as Lean's.
 
-use crate::data::data::json::{get_obj_val_d, mk_obj, pretty};
+use crate::data::data::json::{get_obj_val_d, mk_obj, pretty, to_float};
 use crate::data::data::json_from_to::{
     get_tag_q, name_from_json_q, parse_ctor_fields, uint64_from_json_q, usize_from_json_q,
 };
 use lean_obj::{LArray, LString, Nat, Value as _};
 use lean_types::derive::JsonRt;
 use lean_types::init::prelude::{ExceptView, Name, NameApi};
-use lean_types::lean::data::json::basic::Json;
+use lean_types::lean::data::json::basic::{Json, JsonNumber};
 use lean_types::prelude::*;
 use lean_types::{List, Prod, ProdApi};
 
@@ -60,6 +60,9 @@ impl JsonRt for Rt {
     }
     fn name_to_string(n: &Name) -> LString {
         slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+    }
+    fn number_to_float(n: &JsonNumber) -> f64 {
+        to_float(n.clone())
     }
     fn name_from_json(j: &Json) -> Result<Name, LString> {
         match name_from_json_q(j.clone()).view() {
