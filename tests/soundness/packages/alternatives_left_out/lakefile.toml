@@ -1,0 +1,11 @@
+# A constant that its initializer sets to another constructor than the one it's declared as. Lean's compiler leaves that
+# one out of a `match`: the interpreter ends there with "incomplete case", and code compiled just in time has to.
+name = "alternatives_left_out"
+defaultTargets = ["Left"]
+
+[[lean_lib]]
+name = "Left"
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckLeft"]

@@ -466,7 +466,9 @@ impl Decoder {
                 tag @ (6 | 7) => {
                     let x = self.var(f(0)?)?;
                     let n = self.small(f(1)?, "rc count")?;
-                    let check = cur.ctor_u8(3 * 8)? != 0;
+                    // (Lean's `checkRef`, at byte 24, goes by the variable's type, which says `obj` of
+                    // a constructor that holds nothing at run time too: not believed, spec 046 FR14.)
+                    let check = true;
                     let persistent = cur.ctor_u8(3 * 8 + 1)? != 0;
                     let instr = if tag == 6 {
                         Instr::Inc {
