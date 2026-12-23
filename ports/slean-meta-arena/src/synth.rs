@@ -22,7 +22,9 @@ use crate::mk_binding::{mk_forall_fvars, mk_lambda_fvars};
 use crate::{ArenaCtx, Lctx, MCtx, MVarKind, Snap, Transparency, decline, eqv_key_of, inst};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::R;
-use slean_term::{BinderInfo, ExprId, ExprView, FVarId, LevelId, LevelView, NameId, Terms as _};
+use slean_term::{
+    BinderInfo, ExprId, ExprNode, ExprView, FVarId, LevelId, LevelView, NameId, Terms as _,
+};
 use slean_term::{NameView, TermsMut as _};
 
 /// `AbstractMVarsResult`: an answer with its universe metavariables abstracted as parameters
@@ -698,265 +700,199 @@ fn abstract_heartbeats<C: SynthHost>(chk: &Checker<'_, C>, e: ExprId) -> u64 {
     }
 }
 
-/// A walk Lean makes over an answer as a tree (spec 001 FR5). `abstractMVars` keeps no memo, so
-/// every node it rebuilt is a new object, however much the term it came from shared; the engine
-/// hash-conses the same answer, and a walk over its graph would count such a part once. A part
-/// it didn't rebuild stays shared, which [`assignment_nodes`] has to know.
-#[derive(Clone, Copy, PartialEq)]
-enum TreeWalk {
-    /// `instantiateLevelParamsArray`: the nodes with a universe parameter.
-    Levels,
-    /// `instantiateRev`: the nodes with a loose bound variable to replace.
-    Loose,
-    /// The nodes of an answer's type that name one of its binders, which comparing the type
-    /// walks again for each metavariable it assigns.
-    Bound,
-}
-
-/// How many nodes [`TreeWalk`] visits in `e` as a tree, a shared part each time it occurs.
-fn tree_nodes<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, walk: TreeWalk) -> u64 {
-    fn go<C: ArenaCtx>(
-        chk: &Checker<'_, C>,
-        e: ExprId,
-        offset: u32,
-        walk: TreeWalk,
-        memo: &mut FxHashMap<(ExprId, u32), u64>,
-    ) -> u64 {
+/// How many nodes a walk of Lean's visits in the `parts` of an answer, of those `visited` tells
+/// from a node and how many binders of its part it is under (spec 001 FR5).
+///
+/// `abstractMVars` keeps no memo, so a node it made anew is another object wherever it occurs, and
+/// the walk visits it at each occurrence; `made` tells these nodes. Lean's update functions return
+/// the object they were given where nothing below it changed, so any other part is one object
+/// however often it occurs, and the walk's pointer cache visits it once. The engine hash-conses the
+/// answer: its graph has too few nodes for a search whose answers double, which then never ends,
+/// and its tree too many for an answer that names a shared term of the local context, for which six
+/// modules of Mathlib were refused.
+fn answer_nodes<C: ArenaCtx>(
+    chk: &Checker<'_, C>,
+    parts: &[ExprId],
+    visited: fn(&ExprNode, u32) -> bool,
+    made: &mut dyn FnMut(ExprId, u32) -> bool,
+) -> u64 {
+    struct Walk<'a> {
+        visited: fn(&ExprNode, u32) -> bool,
+        made: &'a mut dyn FnMut(ExprId, u32) -> bool,
+        counts: FxHashMap<(ExprId, u32), u64>,
+        shared: Vec<ExprId>,
+    }
+    fn go<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, under: u32, w: &mut Walk<'_>) -> u64 {
         let n = chk.st.expr(e);
-        let visited = match walk {
-            TreeWalk::Levels => n.has_level_param(),
-            TreeWalk::Loose => n.loose_bvar_range() > offset,
-            TreeWalk::Bound => true,
-        };
-        if !visited {
+        // (every depth past a node's own range is the same to it)
+        let under = under.min(n.loose_bvar_range());
+        if !(w.visited)(n, under) {
             return 0;
         }
-        if let Some(&r) = memo.get(&(e, offset)) {
+        if let Some(&r) = w.counts.get(&(e, under)) {
             return r;
         }
-        let mut r = match walk {
-            TreeWalk::Bound => u64::from(n.loose_bvar_range() > 0),
-            _ => 1,
-        };
-        let under = if walk == TreeWalk::Loose {
-            offset + 1
-        } else {
-            0
-        };
-        match chk.st.expr_view(e) {
-            ExprView::App(f, a) => {
-                r = r
-                    .saturating_add(go(chk, f, offset, walk, memo))
-                    .saturating_add(go(chk, a, offset, walk, memo));
-            }
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                r = r
-                    .saturating_add(go(chk, t, offset, walk, memo))
-                    .saturating_add(go(chk, b, under, walk, memo));
-            }
-            ExprView::Let(_, t, v, b, _) => {
-                r = r
-                    .saturating_add(go(chk, t, offset, walk, memo))
-                    .saturating_add(go(chk, v, offset, walk, memo))
-                    .saturating_add(go(chk, b, under, walk, memo));
-            }
-            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => {
-                r = r.saturating_add(go(chk, x, offset, walk, memo));
-            }
-            _ => {}
+        if !(w.made)(e, under) {
+            w.shared.push(e);
+            return 0;
         }
-        memo.insert((e, offset), r);
+        let mut r = 1u64;
+        for (k, binders) in children(chk, e).into_iter().flatten() {
+            r = r.saturating_add(go(chk, k, under + binders, w));
+        }
+        w.counts.insert((e, under), r);
         r
     }
-    go(chk, e, 0, walk, &mut FxHashMap::default())
+    let mut w = Walk {
+        visited,
+        made,
+        counts: FxHashMap::default(),
+        shared: Vec::new(),
+    };
+    let mut r = 0u64;
+    for &p in parts {
+        r = r.saturating_add(go(chk, p, 0, &mut w));
+    }
+    let mut seen = FxHashSet::default();
+    while let Some(x) = w.shared.pop() {
+        let n = chk.st.expr(x);
+        if visited(n, n.loose_bvar_range()) && seen.insert(x) {
+            r = r.saturating_add(1);
+            w.shared
+                .extend(children(chk, x).into_iter().flatten().map(|(k, _)| k));
+        }
+    }
+    r
 }
 
-/// How many nodes an assignment's checks visit in an opened answer. Lean rebuilt exactly the
-/// nodes that name one of the fresh metavariables opening introduced, expression or universe,
-/// so those are a tree. Its update functions return the original object where nothing below
-/// changed, which leaves every other part shared however often it occurs — a part holding a
-/// metavariable from a lower depth included — and the checks' pointer set walks it once.
-/// Counting the whole answer as a tree charged tens of millions of heartbeats for a shared
-/// local-context term in ordinary Mathlib searches, and refused six modules stock accepts.
+/// The terms `e` is made of, each with how many more binders it is under.
+fn children<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> [Option<(ExprId, u32)>; 3] {
+    match chk.st.expr_view(e) {
+        ExprView::App(f, a) => [Some((f, 0)), Some((a, 0)), None],
+        ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => [Some((t, 0)), Some((b, 1)), None],
+        ExprView::Let(_, t, v, b, _) => [Some((t, 0)), Some((v, 0)), Some((b, 1))],
+        ExprView::MData(_, x) | ExprView::Proj(_, _, x) => [Some((x, 0)), None, None],
+        _ => [None; 3],
+    }
+}
+
+/// Which nodes name one of some metavariables or universes, each node asked once.
+struct Naming<'a> {
+    mvars: &'a [ExprId],
+    levels: &'a [LevelId],
+    /// Whether a node's flags allow it to name one.
+    can: fn(&ExprNode) -> bool,
+    of_exprs: FxHashMap<ExprId, bool>,
+    of_levels: FxHashMap<LevelId, bool>,
+}
+
+impl<'a> Naming<'a> {
+    fn new(mvars: &'a [ExprId], levels: &'a [LevelId], can: fn(&ExprNode) -> bool) -> Self {
+        Naming {
+            mvars,
+            levels,
+            can,
+            of_exprs: FxHashMap::default(),
+            of_levels: FxHashMap::default(),
+        }
+    }
+
+    fn level<C: ArenaCtx>(&mut self, chk: &Checker<'_, C>, l: LevelId) -> bool {
+        if self.levels.contains(&l) {
+            return true;
+        }
+        if let Some(&r) = self.of_levels.get(&l) {
+            return r;
+        }
+        let r = match chk.st.level_view(l) {
+            LevelView::Succ(u) => self.level(chk, u),
+            LevelView::Max(u, v) | LevelView::IMax(u, v) => {
+                self.level(chk, u) || self.level(chk, v)
+            }
+            _ => false,
+        };
+        self.of_levels.insert(l, r);
+        r
+    }
+
+    fn expr<C: ArenaCtx>(&mut self, chk: &Checker<'_, C>, e: ExprId) -> bool {
+        if !(self.can)(chk.st.expr(e)) {
+            return false;
+        }
+        if let Some(&r) = self.of_exprs.get(&e) {
+            return r;
+        }
+        let r = match chk.st.expr_view(e) {
+            ExprView::MVar(_) => self.mvars.contains(&e),
+            ExprView::Sort(l) => self.level(chk, l),
+            ExprView::Const(_, ls) => chk.st.levels(ls).iter().any(|&l| self.level(chk, l)),
+            _ => children(chk, e)
+                .into_iter()
+                .flatten()
+                .any(|(k, _)| self.expr(chk, k)),
+        };
+        self.of_exprs.insert(e, r);
+        r
+    }
+}
+
+/// How many nodes an assignment's checks visit in an opened answer ([`answer_nodes`]), of those
+/// with a metavariable or a free variable. Lean made anew exactly the nodes that name one of the
+/// fresh metavariables opening introduced, expression or universe; one that names a metavariable
+/// of a lower depth it left as it was.
 fn assignment_nodes<C: ArenaCtx>(
     chk: &Checker<'_, C>,
     e: ExprId,
     fresh_mvars: &[ExprId],
     fresh_levels: &[LevelId],
 ) -> u64 {
-    fn fresh_level<C: ArenaCtx>(
-        chk: &Checker<'_, C>,
-        l: LevelId,
-        fresh_levels: &[LevelId],
-        memo: &mut FxHashMap<LevelId, bool>,
-    ) -> bool {
-        if fresh_levels.contains(&l) {
-            return true;
-        }
-        if let Some(&r) = memo.get(&l) {
-            return r;
-        }
-        let r = match chk.st.level_view(l) {
-            LevelView::Succ(u) => fresh_level(chk, u, fresh_levels, memo),
-            LevelView::Max(u, v) | LevelView::IMax(u, v) => {
-                fresh_level(chk, u, fresh_levels, memo) || fresh_level(chk, v, fresh_levels, memo)
-            }
-            _ => false,
-        };
-        memo.insert(l, r);
-        r
-    }
-    fn rebuilt<C: ArenaCtx>(
-        chk: &Checker<'_, C>,
-        e: ExprId,
-        fresh_mvars: &[ExprId],
-        fresh_levels: &[LevelId],
-        memo: &mut FxHashMap<ExprId, bool>,
-        levels: &mut FxHashMap<LevelId, bool>,
-    ) -> bool {
-        if !chk.st.expr(e).has_mvar() {
-            return false;
-        }
-        if let Some(&r) = memo.get(&e) {
-            return r;
-        }
-        let mut go = |x, memo: &mut FxHashMap<ExprId, bool>, levels: &mut _| {
-            rebuilt(chk, x, fresh_mvars, fresh_levels, memo, levels)
-        };
-        let r = match chk.st.expr_view(e) {
-            ExprView::MVar(_) => fresh_mvars.contains(&e),
-            ExprView::Sort(l) => fresh_level(chk, l, fresh_levels, levels),
-            ExprView::Const(_, ls) => chk
-                .st
-                .levels(ls)
-                .iter()
-                .any(|&l| fresh_level(chk, l, fresh_levels, levels)),
-            ExprView::App(f, a) => go(f, memo, levels) || go(a, memo, levels),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                go(t, memo, levels) || go(b, memo, levels)
-            }
-            ExprView::Let(_, t, v, b, _) => {
-                go(t, memo, levels) || go(v, memo, levels) || go(b, memo, levels)
-            }
-            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => go(x, memo, levels),
-            _ => false,
-        };
-        memo.insert(e, r);
-        r
-    }
-    fn tree<C: ArenaCtx>(
-        chk: &Checker<'_, C>,
-        e: ExprId,
-        fresh_mvars: &[ExprId],
-        fresh_levels: &[LevelId],
-        rebuilt_memo: &mut FxHashMap<ExprId, bool>,
-        levels: &mut FxHashMap<LevelId, bool>,
-        memo: &mut FxHashMap<ExprId, u64>,
-    ) -> u64 {
-        let n = chk.st.expr(e);
-        if !(n.has_expr_mvar() || n.has_fvar())
-            || !rebuilt(chk, e, fresh_mvars, fresh_levels, rebuilt_memo, levels)
-        {
-            return 0;
-        }
-        if let Some(&r) = memo.get(&e) {
-            return r;
-        }
-        let mut r = 1u64;
-        let mut add = |x,
-                       rebuilt_memo: &mut FxHashMap<ExprId, bool>,
-                       levels: &mut FxHashMap<LevelId, bool>,
-                       memo: &mut FxHashMap<ExprId, u64>| {
-            r = r.saturating_add(tree(
-                chk,
-                x,
-                fresh_mvars,
-                fresh_levels,
-                rebuilt_memo,
-                levels,
-                memo,
-            ));
-        };
-        match chk.st.expr_view(e) {
-            ExprView::App(f, a) => {
-                add(f, rebuilt_memo, levels, memo);
-                add(a, rebuilt_memo, levels, memo);
-            }
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                add(t, rebuilt_memo, levels, memo);
-                add(b, rebuilt_memo, levels, memo);
-            }
-            ExprView::Let(_, t, v, b, _) => {
-                add(t, rebuilt_memo, levels, memo);
-                add(v, rebuilt_memo, levels, memo);
-                add(b, rebuilt_memo, levels, memo);
-            }
-            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => add(x, rebuilt_memo, levels, memo),
-            _ => {}
-        }
-        memo.insert(e, r);
-        r
-    }
-    let mut rebuilt_memo = FxHashMap::default();
-    let mut levels = FxHashMap::default();
-    let mut seen = FxHashSet::default();
-    let mut todo = vec![e];
-    let mut shared = 0u64;
-    while let Some(x) = todo.pop() {
-        let n = chk.st.expr(x);
-        if !(n.has_expr_mvar() || n.has_fvar()) || !seen.insert(x) {
-            continue;
-        }
-        if !rebuilt(
-            chk,
-            x,
-            fresh_mvars,
-            fresh_levels,
-            &mut rebuilt_memo,
-            &mut levels,
-        ) {
-            shared += 1;
-        }
-        match chk.st.expr_view(x) {
-            ExprView::App(f, a) => todo.extend([f, a]),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => todo.extend([t, b]),
-            ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => todo.push(x),
-            _ => {}
-        }
-    }
-    tree(
-        chk,
-        e,
-        fresh_mvars,
-        fresh_levels,
-        &mut rebuilt_memo,
-        &mut levels,
-        &mut FxHashMap::default(),
-    )
-    .saturating_add(shared)
+    let mut fresh = Naming::new(fresh_mvars, fresh_levels, ExprNode::has_mvar);
+    let visited = |n: &ExprNode, _: u32| n.has_expr_mvar() || n.has_fvar();
+    answer_nodes(chk, &[e], visited, &mut |x, _| fresh.expr(chk, x))
 }
 
-/// The heartbeats of a telescope over the first `num` binders of `e` (spec 001 FR5): Lean
-/// instantiates each domain with the variables before it, and the body once, each walk a
-/// heartbeat a node with a loose bound variable (measured on stock Lean).
-fn telescope_heartbeats<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId, num: usize) -> u64 {
-    let mut r = 0u64;
-    let mut i = 0;
-    while i < num {
-        let ExprView::Lam(_, d, b, _) = chk.st.expr_view(e) else {
+/// How many nodes `instantiateLevelParamsArray` visits in the value of the answer `a`
+/// ([`answer_nodes`]), of those with a universe parameter. Lean made anew those that name one of
+/// the answer's own (`params`) or a variable of its telescope; a term of the local context names
+/// the universes of the declaration, and stays shared.
+fn level_param_nodes<C: ArenaCtx>(
+    chk: &Checker<'_, C>,
+    a: &AbstractResult,
+    params: &[LevelId],
+) -> u64 {
+    let parts = telescope_parts(chk, a.expr, a.num_mvars);
+    let mut own = Naming::new(&[], params, ExprNode::has_level_param);
+    let mut made = |x, under| chk.st.expr(x).loose_bvar_range() > under || own.expr(chk, x);
+    let binders = parts.len() as u64 - 1;
+    binders.saturating_add(answer_nodes(
+        chk,
+        &parts,
+        |n, _| n.has_level_param(),
+        &mut made,
+    ))
+}
+
+/// The types of the first `num` binders of `e`, a function or the type of one, and its body.
+fn telescope_parts<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId, num: usize) -> Vec<ExprId> {
+    let mut parts = Vec::with_capacity(num + 1);
+    while parts.len() < num {
+        let (ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _)) = chk.st.expr_view(e) else {
             break;
         };
-        if i > 0 {
-            r = r.saturating_add(tree_nodes(chk, d, TreeWalk::Loose));
-        }
+        parts.push(d);
         e = b;
-        i += 1;
     }
-    if i > 0 {
-        r = r.saturating_add(tree_nodes(chk, e, TreeWalk::Loose));
-    }
-    r
+    parts.push(e);
+    parts
+}
+
+/// How many nodes instantiating the first `num` binders of `e` visits ([`answer_nodes`]): Lean
+/// instantiates each binder's type with the variables before it, and the body once, each a walk
+/// over the nodes that name one of these variables, all made anew.
+fn telescope_nodes<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, num: usize) -> u64 {
+    let parts = telescope_parts(chk, e, num);
+    let visited = |n: &ExprNode, under: u32| n.loose_bvar_range() > under;
+    answer_nodes(chk, &parts, visited, &mut |_, _| true)
 }
 
 /// Charges `n` heartbeats for a walk over an answer as a tree, capped well past every limit:
@@ -1142,13 +1078,14 @@ fn open_abstract_mvars_result_fresh<C: SynthHost>(
         .iter()
         .map(|_| mk_fresh_level_mvar(chk))
         .collect();
-    // Lean's answer shares nothing ([`TreeWalk`]), so opening it walks the whole tree: a
-    // heartbeat a node with a universe parameter, then the telescope's.
+    // Opening the answer walks it for its universe parameters, then for its telescope, a
+    // heartbeat a node on stock Lean ([`answer_nodes`]).
     if !a.param_names.is_empty() {
-        charge_tree(chk, tree_nodes(chk, a.expr, TreeWalk::Levels));
+        let params: Vec<LevelId> = a.param_names.iter().map(|&n| chk.st.mk_param(n)).collect();
+        charge_tree(chk, level_param_nodes(chk, a, &params));
     }
     let mut e = chk.instantiate_level_params(a.expr, &a.param_names, &us);
-    charge_tree(chk, telescope_heartbeats(chk, e, a.num_mvars));
+    charge_tree(chk, telescope_nodes(chk, e, a.num_mvars));
     let lctx = chk.ctx.mctx().current_lctx();
     let mut mvars: Vec<ExprId> = Vec::new();
     while mvars.len() < a.num_mvars {
@@ -1712,7 +1649,7 @@ impl Synth {
         with_mctx(chk, mctx, |chk| {
             let (val, fresh_mvars, fresh_levels) =
                 open_abstract_mvars_result_fresh(chk, &answer.result)?;
-            // Assigning the answer walks its tree again ([`TreeWalk`]): the quick check and
+            // Assigning the answer walks it again ([`answer_nodes`]): the quick check and
             // `typeOccursCheck` over the nodes with a metavariable, some four heartbeats a node
             // on stock Lean, and comparing its type over the nodes that name a binder of it.
             // This is where a search whose answers grow spends most of a round, and where Lean
@@ -1722,7 +1659,11 @@ impl Synth {
                 chk,
                 assignment_nodes(chk, val, &fresh_mvars, &fresh_levels)
                     .saturating_mul(4)
-                    .saturating_add(tree_nodes(chk, answer.result_type, TreeWalk::Bound)),
+                    .saturating_add(telescope_nodes(
+                        chk,
+                        answer.result_type,
+                        answer.result.num_mvars,
+                    )),
             );
             if crate::defeq::is_def_eq(chk, mvar, val)? {
                 Ok(Some(snapshot(chk)))
@@ -1764,11 +1705,8 @@ impl Synth {
             C::trace_push(chk, SynthTraceEvent::NewAnswer { size: c.size, val });
         }
         let result = abstract_mvars(chk, val)?;
-        // Inferring the answer's type opens its telescope over the whole tree ([`TreeWalk`]).
-        charge_tree(
-            chk,
-            telescope_heartbeats(chk, result.expr, result.num_mvars),
-        );
+        // Inferring the answer's type opens its telescope ([`answer_nodes`]).
+        charge_tree(chk, telescope_nodes(chk, result.expr, result.num_mvars));
         let result_type = crate::infer::infer_type(chk, result.expr)?;
         Ok(Answer {
             result,
@@ -2909,6 +2847,89 @@ mod tests {
             }
             assert!(assignment_nodes(chk, rebuilt, &[], &[u]) > 1_000);
             assert!(assignment_nodes(chk, rebuilt, &[], &[]) < 30);
+        });
+    }
+
+    /// `f e e`, then `f` of that twice, and so on: `rounds` applications deep, 2^`rounds` `e`s.
+    fn doubled<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut e: ExprId, rounds: u32) -> ExprId {
+        let f_name = chk.st.mk_name_from_dotted("f");
+        let f = chk.st.mk_const(f_name, LevelsId::EMPTY);
+        for _ in 0..rounds {
+            e = chk.st.mk_apps(f, &[e, e]);
+        }
+        e
+    }
+
+    /// spec 001 FR5: opening an answer walks a shared part once, which names the declaration's own
+    /// universe, and what names an abstracted universe or a variable of the telescope at each
+    /// occurrence.
+    #[test]
+    fn opening_an_answer_walks_a_shared_part_once() {
+        with_test_checker(|chk| {
+            let (u, abst) = (
+                chk.st.mk_name_from_dotted("u"),
+                chk.st.mk_name_from_dotted("_abstMVar"),
+            );
+            let (own, param) = (chk.st.mk_param(u), chk.st.mk_param(abst));
+            let c_name = chk.st.mk_name_from_dotted("c");
+            let own = chk.st.intern_levels(&[own]);
+            let own = chk.st.mk_const(c_name, own);
+            let of_param = chk.st.intern_levels(&[param]);
+            let of_param = chk.st.mk_const(c_name, of_param);
+            let domain = chk.st.mk_sort(param);
+            let x = chk.st.mk_bvar(0);
+            // `fun x : Sort _abstMVar => body`
+            let nodes = |chk: &mut Checker<'_, _>, body| {
+                let expr = chk
+                    .st
+                    .mk_lam(NameId::ANONYMOUS, domain, body, BinderInfo::Default);
+                let a = AbstractResult {
+                    param_names: vec![abst],
+                    num_mvars: 1,
+                    mvars: vec![],
+                    expr,
+                };
+                level_param_nodes(chk, &a, &[param])
+            };
+            // The function, its domain, two applications of `x`, and once the 41 of the shared part.
+            let shared = doubled(chk, own, 20);
+            let body = chk.st.mk_apps(x, &[shared, shared]);
+            assert_eq!(nodes(chk, body), 45);
+            let named = doubled(chk, of_param, 10);
+            assert!(nodes(chk, named) > 1_000);
+            let bound = chk.st.mk_app(own, x);
+            let bound = doubled(chk, bound, 10);
+            assert!(nodes(chk, bound) > 1_000);
+        });
+    }
+
+    /// spec 001 FR5: instantiating a telescope, and comparing an answer's type, walk what names one
+    /// of its binders at each occurrence, and nothing of a shared part, whose own binders are not
+    /// the answer's.
+    #[test]
+    fn a_telescope_s_walk_leaves_the_binders_of_a_shared_part() {
+        with_test_checker(|chk| {
+            let prop = chk.st.mk_sort(LevelId::ZERO);
+            let (a, x) = (prop, chk.st.mk_bvar(0));
+            let px = doubled(chk, x, 1);
+            let pi = |chk: &mut Checker<'_, _>, body| {
+                chk.st
+                    .mk_pi(NameId::ANONYMOUS, a, body, BinderInfo::Default)
+            };
+            let own_binder = pi(chk, px);
+            let shared = doubled(chk, own_binder, 20);
+            assert_eq!(telescope_nodes(chk, shared, 0), 0);
+            let answer = pi(chk, shared);
+            assert_eq!(telescope_nodes(chk, answer, 1), 0);
+            let naming = doubled(chk, x, 10);
+            let answer = pi(chk, naming);
+            assert!(telescope_nodes(chk, answer, 1) > 1_000);
+            // Under another binder the answer's variable is one further.
+            let y = chk.st.mk_bvar(1);
+            let naming = doubled(chk, y, 10);
+            let under = pi(chk, naming);
+            let answer = pi(chk, under);
+            assert!(telescope_nodes(chk, answer, 1) > 1_000);
         });
     }
 }
