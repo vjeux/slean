@@ -5,6 +5,7 @@
 //! A `ModuleInput` holds `[path, trace, header, imports]`; a `ModuleImport` `[toImport,
 //! module?]`. Modules are equal when their names (field 1) are (`ModuleSet`).
 
+use crate::build::common::json_value;
 use crate::build::fetch::build_info_fetch;
 use crate::build::infos;
 use crate::build::job_m::Store;
@@ -439,13 +440,7 @@ pub(crate) fn archived_lib_job(
     plugin: bool,
 ) -> Option<Obj> {
     let path = file.to_string().as_str().to_string();
-    let hash_file = format!("{path}.hash");
-    // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) reads them there.
-    let text = match slean_pack::lake_traces::get(std::path::Path::new(&hash_file)) {
-        Some(r) => String::from_utf8(r.data).ok()?,
-        None => crate::plan::obs::read_to_string(hash_file).ok()?,
-    };
-    let hash = crate::build::trace::of_hex_opt(text.as_bytes())?;
+    let hash = crate::build::common::load_hash_file(&format!("{path}.hash"))?;
     let trace_file =
         lean_types::init::system::file_path::FilePath::mk(LString::new(&format!("{path}.trace")));
     let mtime = crate::build::trace::get_file_m_time(&trace_file)
@@ -3098,14 +3093,6 @@ fn artifact_dir_of(cache: Obj) -> std::path::PathBuf {
     )
 }
 
-/// Lean's `Json` object `j`, as serde's.
-fn json_value(j: &lean_types::lean::data::json::basic::Json) -> Option<serde_json::Value> {
-    let text = slean_lean::data::data::json::compress(j.clone());
-    serde_json::from_str::<serde_json::Value>(text.as_str())
-        .ok()
-        .filter(serde_json::Value::is_object)
-}
-
 /// spec 031 FR60, spec 017 FR77: the cached artifact `src` put at `dst`, with `hash`, its content's, in the hash file
 /// beside it as Lake's `restoreArtifact` writes it. The hash of the file before goes first: a build that ends in between
 /// leaves none, never the one of another file. Without one (the module's `.slean`, cached under its parts') none is left
@@ -3819,11 +3806,10 @@ impl Lent {
             Part::Ilean,
             &bytes.map_err(|e| format!("{}: {e}", ilean.display()))?,
         )?;
-        let record = slean_pack::lake_traces::get(trace).map(|r| r.data);
-        let bytes = record.map_or_else(|| std::fs::read(trace), Ok);
-        let bytes = bytes.map_err(|e| format!("{}: {e}", trace.display()))?;
+        let text = crate::build::common::record_text(trace)
+            .map_err(|e| format!("{}: {e}", trace.display()))?;
         // (what a pack holds has its number in the pack: spec 017 FR73)
-        let text = slean_base::made::signed(&with_c(&String::from_utf8_lossy(&bytes), c));
+        let text = slean_base::made::signed(&with_c(&text, c));
         write(Part::Trace, text.as_bytes())?;
         Ok(lent)
     }
@@ -3832,16 +3818,11 @@ impl Lent {
 /// The trace `text` of a module with its C, the artifact `c`, among the outputs, as stock Lake's `lean` writes it
 /// with the others; not where it lists no IR either, which `leanir` made after (`compiler.postponeCompile`).
 fn with_c(text: &str, c: &str) -> String {
-    let Ok(mut trace) = serde_json::from_str::<serde_json::Value>(text) else {
-        return text.to_string();
-    };
-    let outputs = trace.get_mut("outputs").and_then(|o| o.as_object_mut());
-    if let Some(o) = outputs
-        && (o.get("m") != Some(&true.into()) || o.contains_key("r"))
-    {
-        o.entry("c").or_insert_with(|| c.into());
-    }
-    trace.to_string()
+    crate::build::common::with_outputs(text, |o| {
+        if o.get("m") != Some(&true.into()) || o.contains_key("r") {
+            o.entry("c").or_insert_with(|| c.into());
+        }
+    })
 }
 
 impl Drop for Lent {
@@ -6022,14 +6003,11 @@ pub(crate) fn steps_c_file(m: &Obj) -> Option<std::path::PathBuf> {
 /// `at`, the file of a module's C, when the module's trace, in the file `trace`, recorded that one.
 fn recorded_c(at: std::path::PathBuf, trace: &std::path::Path) -> Option<std::path::PathBuf> {
     let c = crate::plan::obs::read(&at).ok()?;
-    let trace = match slean_pack::lake_traces::get(trace) {
-        Some(r) => String::from_utf8(r.data).ok()?,
-        None => crate::plan::obs::read_to_string(trace).ok()?,
-    };
-    let trace: serde_json::Value = serde_json::from_str(&trace).ok()?;
-    let recorded = trace.get("outputs")?.get("c")?.as_str()?;
-    let hash = format!("{:016x}", crate::build::trace::of_bytes(&c));
-    (recorded.split('.').next() == Some(&hash)).then_some(at)
+    let outputs = crate::build::common::recorded_outputs(trace)?;
+    // (`<hash>.c`, a hash having sixteen digits)
+    let hash = crate::build::trace::hex(crate::build::trace::of_bytes(&c));
+    let recorded = outputs.get("c")?.as_str()?;
+    recorded.starts_with(hash.as_str()).then_some(at)
 }
 
 /// `prepareLeanCommand.mkSpawnArgs leanFile setup cfgArgs` within a job: the setup written
@@ -6301,7 +6279,8 @@ pub mod derived;
 mod tests {
     use super::*;
 
-    /// spec 015 FR82: the C beside a module's `.olean` counts where the trace says that the last build wrote it.
+    /// spec 015 FR82: the C beside a module's `.olean` counts where the trace says that the last build wrote it, and that
+    /// this slean or stock Lean made it (spec 017 FR73).
     #[test]
     fn a_c_counts_that_the_last_build_wrote() {
         let dir = std::env::temp_dir().join(format!("slean-lake-c-{}", std::process::id()));
@@ -6312,7 +6291,12 @@ mod tests {
         std::fs::write(&c, "// C").unwrap();
         assert!(!counts());
         let hash = format!("{:016x}", crate::build::trace::of_bytes(b"// C"));
-        let says = |outputs: &str| std::fs::write(&trace, format!(r#"{{"outputs": {outputs}}}"#));
+        let of = |start: &str, outputs: &str| {
+            let rest =
+                r#""schemaVersion": "2025-09-10", "depHash": "0000000000000009", "log": []}"#;
+            std::fs::write(&trace, format!("{start}\"outputs\": {outputs}, {rest}"))
+        };
+        let says = |outputs: &str| of("{", outputs);
         for name in [hash.clone(), format!("{hash}.c")] {
             says(&format!(r#"{{"o": ["0.olean"], "c": "{name}"}}"#)).unwrap();
             assert!(counts(), "{name}");
@@ -6326,6 +6310,12 @@ mod tests {
             says(outputs).unwrap();
             assert!(!counts(), "{outputs}");
         }
+        let c_s = format!(r#"{{"o": ["0.olean"], "c": "{hash}.c"}}"#);
+        of(slean_base::made::trace_start(), &c_s).unwrap();
+        assert!(counts());
+        let another = "0".repeat(32);
+        of(&format!("{{\"slean\": \"{another}\",\n "), &c_s).unwrap();
+        assert!(!counts(), "another slean's");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

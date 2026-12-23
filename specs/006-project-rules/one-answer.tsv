@@ -59,7 +59,7 @@ name-of-text	engines/slean-rt-core/src/rc_census.rs	1
 name-of-text	engines/slean-term/src/terms.rs	2
 name-of-text	ports/lean-types/src/derive_expr.rs	1
 name-of-text	ports/slean-init/src/core_data/init/meta/defs.rs	1
-name-of-text	ports/slean-lake/src/build/module_imports.rs	2
+name-of-text	ports/slean-lake/src/build/module_imports.rs	1
 name-of-text	ports/slean-lake/src/cli/check.rs	1
 name-of-text	ports/slean-lake/src/cli/main.rs	1
 name-of-text	ports/slean-lake/src/cli/shake.rs	1
@@ -138,10 +138,10 @@ json	engines/slean-pack/src/cdn/mod.rs	3
 json	engines/slean-snapshot/src/cli.rs	13
 json	engines/slean-snapshot/src/lsp.rs	39
 json	engines/slean-snapshot/src/session.rs	26
+json	ports/slean-lake/src/build/common.rs	7
 json	ports/slean-lake/src/build/lake_workers.rs	6
 json	ports/slean-lake/src/build/module_hash.rs	4
-json	ports/slean-lake/src/build/module_imports.rs	10
-json	ports/slean-lake/src/build/native_slean.rs	3
+json	ports/slean-lake/src/build/module_imports.rs	2
 json	ports/slean-lean/src/server/server/file_worker/fast_report.rs	2
 json	ports/slean-lean/src/server/snapshot_rpc.rs	23
 json	ports/slean-lean/src/server/snapshot_rpc/protocol.rs	31

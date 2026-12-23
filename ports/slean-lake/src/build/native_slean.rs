@@ -152,20 +152,18 @@ pub fn olean_files(olean: &FilePath) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The hashes of the parts ([`Part::LEVELS`]) of module `m`, held at `held`, as Lake's `u64` hashes: from its
-/// trace file when the trace
-/// records them for the module's content id ([`recorded_part_hashes`]); else from the store's
-/// table of them (Lake's hashes of the parts' bytes, recorded when the store was written: what a
-/// rehash computes); else, for a store written before the table, hashed from the decoded parts.
+/// The hashes of the parts ([`Part::LEVELS`]) of module `m`, held at `held`, as Lake's `u64` hashes. A module's own pack
+/// records them itself (the trace may be that of the build before: Lake writes the new one after this). For a module of
+/// its package's pack they are in the trace that the install wrote with it. Where neither says them, the parts are made
+/// from the pack, and hashed.
 pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<Part, PartHash>, String> {
-    let trace = path(&md::trace_file(m.clone()));
-    // (The module's content id is read only for a trace that records one: spec 031 FR85 step 2.1.)
-    let id = || module_id(held, name);
-    if let Some(p) = recorded_part_hashes(&trace, id, matches!(held, Held::Own(_)))? {
-        return Ok(p);
-    }
-    if let Some(t) = slean_pack::held::part_hashes(held) {
-        return Ok(t.into_iter().map(|(p, h)| (p, PartHash::new(h))).collect());
+    let recorded = match held {
+        Held::Own(_) => slean_pack::held::part_hashes(held)
+            .map(|t| t.into_iter().map(|(p, h)| (p, PartHash::new(h))).collect()),
+        Held::Package(_) => recorded_part_hashes(&path(&md::trace_file(m.clone()))),
+    };
+    if let Some(recorded) = recorded {
+        return Ok(recorded);
     }
     // Decoding runs on a thread of its own, outside the build's workers: a decoder using rayon's
     // pool from a worker that is one of its threads may run another build job meanwhile, one that
@@ -182,76 +180,15 @@ pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<Part, Par
         .collect())
 }
 
-/// A content id in lowercase hexadecimal.
-fn hex_id(id: &[u8; 16]) -> String {
-    id.iter().map(|b| format!("{b:02x}")).collect()
-}
-
-/// The content id of the module `name` where it is held.
-fn module_id(held: &Held, name: &str) -> Result<[u8; 16], String> {
-    slean_pack::held::module_id(held)
-        .ok_or_else(|| format!("{}: no module {name}", held.path().display()))
-}
-
-/// The hashes of a natively held module's parts as a trace file records them (its outputs
-/// descriptor: `o`, `rs`, `r`), when it records them for the module `id` (`s`). A trace
-/// without `s` is taken as it is only for a module a package's store holds (`own` false: a CDN
-/// install writes the store and the traces together); a module's own `.slean` is written by a
-/// build, and right after one the trace on disk is the previous build's (Lake writes the new trace
-/// after computing the new artifacts), whose hashes are the old file's (Lake's
-/// tests/lake/tests/rebuild: the importer was replayed with its import's old hash).
-fn recorded_part_hashes(
-    trace_file: &Path,
-    id: impl FnOnce() -> Result<[u8; 16], String>,
-    own: bool,
-) -> Result<Option<HashMap<Part, PartHash>>, String> {
-    // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) reads them there.
-    let text = match slean_pack::lake_traces::get(trace_file) {
-        Some(r) => String::from_utf8_lossy(&r.data).into_owned(),
-        None => match slean_base::observe::read_to_string(trace_file) {
-            Ok(text) => text,
-            Err(_) => return Ok(None),
-        },
-    };
-    // spec 031 FR85 step 2.1: a trace with no `"s"` anywhere records no content id, and for a
-    // module's own `.slean` it is not taken: neither its JSON nor the module's content id is read
-    // (every trace Lake writes for a module's own `.slean` is one).
-    if own && !text.contains("\"s\"") {
-        return Ok(None);
-    }
-    // `BuildMetadata.fromJson?`'s outputs: only an object (the current schema) records them.
-    let Ok(serde_json::Value::Object(trace)) = serde_json::from_str::<serde_json::Value>(&text)
-    else {
-        return Ok(None);
-    };
-    let Some(o) = trace.get("outputs").filter(|o| !o.is_null()) else {
-        return Ok(None);
-    };
-    match o.get("s") {
-        Some(s) if own => {
-            let Some(s) = s.as_str() else {
-                return Ok(None);
-            };
-            if s != Part::Slean.name(&hex_id(&id()?)) {
-                return Ok(None);
-            }
-        }
-        // (a module of the CDN's pack, whose trace is that of the module's own pack it was published
-        // from: its content id isn't this one's)
-        Some(_) => return Ok(None),
-        None if own => return Ok(None),
-        None => {}
-    }
-    let recorded = (|| {
-        let others = ["rs", "r"].iter().filter_map(|k| o.get(*k));
-        o.get("o")?
-            .as_array()?
-            .iter()
-            .chain(others)
-            .map(|v| PartHash::of_record(v).map(|(h, part)| (part, h)))
-            .collect()
-    })();
-    Ok(recorded)
+/// The hashes of a module's parts as the trace in the file `trace` records them, among its outputs (`o`, `rs`, `r`).
+fn recorded_part_hashes(trace: &Path) -> Option<HashMap<Part, PartHash>> {
+    let outputs = crate::build::common::recorded_outputs(trace)?;
+    let others = ["rs", "r"].iter().filter_map(|k| outputs.get(*k));
+    let data = outputs.get("o")?.as_array()?;
+    data.iter()
+        .chain(others)
+        .map(|v| PartHash::of_record(v).map(|(h, part)| (part, h)))
+        .collect()
 }
 
 /// spec 017 FR45: module `m`'s own `.slean`, when it is held in its own file (not in a store,
@@ -312,66 +249,44 @@ mod tests {
         assert_ne!(version(0x8b05), version(0x8b06));
     }
 
-    /// spec 017 FR45: a natively held module's part hashes come from its trace's outputs descriptor
-    /// when the trace names its content id (or names none, as a CDN install's does, for a module a
-    /// store holds), and not when it names another, nor when it names none for a module's own
-    /// `.slean` (after a build, the trace on disk is the previous build's).
+    /// spec 017 FR45: the part hashes of a module of its package's pack are those that its trace records, and none are
+    /// where there's no trace, another slean's (spec 017 FR73), or something else in its place.
     #[test]
-    fn part_hashes_are_read_from_traces_naming_the_module() {
+    fn a_trace_says_the_hashes_of_its_module_s_parts() {
         let dir = std::env::temp_dir().join(format!("slean-parts-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("M.trace");
-        let id = [7u8; 16];
-        let write = |s: Option<&str>| {
-            let mut o = serde_json::json!({
-                "m": true,
-                "o": ["0000000000000001.olean", "0000000000000002.olean.server", "0000000000000003.olean.private"],
-                "rs": "0000000000000004.ir.sig",
-                "r": "0000000000000005.ir",
-                "i": "0000000000000006.ilean",
-            });
-            if let Some(s) = s {
-                o["s"] = serde_json::Value::String(s.into());
-            }
-            let t = serde_json::json!({"depHash": "0000000000000009", "inputs": [], "outputs": o, "log": [], "synthetic": false});
-            std::fs::write(&f, t.to_string()).unwrap();
+        let trace = |outputs: serde_json::Value| {
+            serde_json::json!({
+                "schemaVersion": "2025-09-10", "depHash": "0000000000000009", "inputs": [], "outputs": outputs,
+                "log": [], "synthetic": false,
+            })
         };
-        write(Some(&format!("{}.slean", hex_id(&id))));
-        let p = recorded_part_hashes(&f, || Ok(id), true)
-            .unwrap()
-            .expect("recorded");
+        let outputs = serde_json::json!({
+            "m": true,
+            "o": ["0000000000000001.olean", "0000000000000002.olean.server", "0000000000000003.olean.private"],
+            "rs": "0000000000000004.ir.sig",
+            "r": "0000000000000005.ir",
+            "i": "0000000000000006.ilean",
+        });
+        assert!(recorded_part_hashes(&f).is_none(), "no trace");
+        let good = trace(outputs).to_string();
+        std::fs::write(&f, &good).unwrap();
+        let p = recorded_part_hashes(&f).expect("recorded");
+        for (part, n) in Part::LEVELS.into_iter().zip(1..) {
+            assert_eq!(p[&part].lake(), n, "{part:?}");
+        }
         assert_eq!(p.len(), 5);
-        assert_eq!(p[&Part::Private].lake(), 3);
-        assert_eq!(p[&Part::Ir].lake(), 5);
-        // A trace without the content id: a CDN install's, taken for a module a store holds, not
-        // for a module's own `.slean` (Lake's tests/lake/tests/rebuild: the previous build's trace).
-        write(None);
-        assert!(
-            recorded_part_hashes(&f, || Ok(id), false)
-                .unwrap()
-                .is_some()
-        );
-        assert!(recorded_part_hashes(&f, || Ok(id), true).unwrap().is_none());
-        // spec 031 FR85 step 2.1: a module's own `.slean` with such a trace: its content id is not
-        // read.
-        assert!(
-            recorded_part_hashes(&f, || Err("not to be read".into()), true)
-                .unwrap()
-                .is_none()
-        );
-        write(Some(&format!("{}.slean", hex_id(&[8u8; 16]))));
-        assert!(recorded_part_hashes(&f, || Ok(id), true).unwrap().is_none());
-        assert!(
-            recorded_part_hashes(&f, || Ok(id), false)
-                .unwrap()
-                .is_none()
-        );
-        // A module of a package's pack has no content id of its own, and is not asked for one.
-        assert!(
-            recorded_part_hashes(&f, || Err("no module id in package pack".into()), false)
-                .unwrap()
-                .is_none()
-        );
+        for other in [
+            good.replacen('{', &format!("{{\"slean\": \"{}\",\n ", "0".repeat(32)), 1),
+            trace(serde_json::Value::Null).to_string(),
+            trace(serde_json::json!({"o": ["1.olean"]})).to_string(),
+            "9".into(),
+            "{".into(),
+        ] {
+            std::fs::write(&f, &other).unwrap();
+            assert!(recorded_part_hashes(&f).is_none(), "{other}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -164,6 +164,21 @@ const QUESTIONS: &[Question] = &[
         ],
     },
     Question {
+        name: "lake-record",
+        asks: "what does Lake's record of a file say?",
+        // The reader and writer of traces and hashes; the one that asks when a record was made; and the one that gives
+        // Lean code the hash file that it asks for.
+        owner: &[
+            "ports/slean-lake/src/build/common.rs",
+            "ports/slean-lake/src/build/trace.rs",
+            "ports/slean-lean/src/env/native_slean.rs",
+        ],
+        words: &[
+            In("slean_pack::lake_traces::get"),
+            In("slean_pack::lake_traces::get_now"),
+        ],
+    },
+    Question {
         name: "whole-file",
         asks: "is this file written whole?",
         owner: &["engines/slean-base/src/replace.rs"],

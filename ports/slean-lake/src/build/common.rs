@@ -627,6 +627,56 @@ pub(crate) fn read_trace(p: FilePath, log: Obj, module: bool) -> (Obj, slean_bas
     (log.finish(r), made)
 }
 
+/// The text of Lake's record at `p`, a trace or a hash: from its module's pack, if that holds it (spec 017 FR60), or from
+/// the file.
+pub(crate) fn record_text(p: &std::path::Path) -> std::io::Result<String> {
+    let held = slean_pack::lake_traces::get(p).map(|r| r.data);
+    let bytes = held.map_or_else(|| crate::plan::obs::read(p), Ok)?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// The outputs that the trace of a module in the file `p` records, as [`read_trace`] reads it; `None` where there's
+/// no trace, or one that records none.
+pub(crate) fn recorded_outputs(p: &std::path::Path) -> Option<serde_json::Value> {
+    let file = FilePath::mk(LString::new(&p.to_string_lossy()));
+    let (read, _) = read_trace(file, empty_array(), true);
+    let read = read.ctor().filter(|c| c.tag() == 0)?;
+    let saved = read.field(0).ctor().filter(|c| c.tag() == 2)?;
+    let data = saved.field(0).ctor().expect("a BuildMetadata");
+    json_value(LOption::<Json>::cast_ref(data.field(1)).get()?)
+}
+
+/// The trace `text` with the outputs that `change` makes of those it records; `text` as it is, if it's no trace or
+/// records none.
+pub(crate) fn with_outputs(
+    text: &str,
+    change: impl FnOnce(&mut serde_json::Map<String, serde_json::Value>),
+) -> String {
+    let changed = || {
+        let data = parse_metadata(LString::new(text)).ok()?;
+        let c = data.ctor().expect("a BuildMetadata");
+        let mut outputs = json_value(LOption::<Json>::cast_ref(c.field(1)).get()?)?;
+        change(outputs.as_object_mut()?);
+        let outputs = LString::new(&outputs.to_string());
+        let outputs = match slean_lean::data::data::json_parse::parse(outputs).view() {
+            ExceptView::Ok { a0 } => LOption::some(a0.clone()),
+            ExceptView::Error { .. } => return None,
+        };
+        let (inputs, log) = (c.field(0).clone(), c.field(2).clone());
+        let data = metadata(inputs, outputs, log, c.u64(0), c.u8(8) != 0);
+        Some(pretty(&metadata_to_json(data)))
+    };
+    changed().map_or_else(|| text.to_string(), |t| t.as_str().to_string())
+}
+
+/// `j`, an object, as serde's.
+pub(crate) fn json_value(j: &Json) -> Option<serde_json::Value> {
+    let text = slean_lean::data::data::json::compress(j.clone());
+    serde_json::from_str::<serde_json::Value>(text.as_str())
+        .ok()
+        .filter(serde_json::Value::is_object)
+}
+
 /// `Lake.BuildMetadata.writeFile path data`: the metadata's JSON, pretty-printed.
 #[lean_obj::lean_export("Lake.BuildMetadata.writeFile", io, boxed)]
 pub fn write_metadata(p: FilePath, data: Obj) -> Result<(), IoError> {
