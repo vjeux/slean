@@ -765,7 +765,7 @@ fn closure_specialize(
     let mut names = CopyNames::new(&declared);
     for _ in 0..3 {
         let decl = |f: &Name| overlay.get(f).cloned().or_else(|| env.body(f));
-        let spec = plan(&round, &decl, &mut names);
+        let spec = plan(&round, &decl, &|c| env.constant(c), &mut names);
         if spec.rewritten.is_empty() && spec.copies.is_empty() {
             break;
         }
@@ -887,15 +887,14 @@ fn compile_module(
     // spec 015 FR56: the constants whose bodies build them from literals alone, laid out as static
     // data, each once the constants it reads are (a pass over the others until none is added);
     // never one an initializer sets.
-    let inits: crate::code::FxSet<&Name> = info.inits.iter().map(|(d, _, _)| d).collect();
     let mut grounds: FxMap<FnId, Ground> = FxMap::default();
     loop {
         let mut added = false;
         for n in &info.decls {
-            if inits.contains(n) || grounds.contains_key(&intern(n)) {
+            if grounds.contains_key(&intern(n)) {
                 continue;
             }
-            let Some(d) = env.body(n) else {
+            let Some(d) = env.constant(n) else {
                 continue;
             };
             if let Some((nodes, root)) = ground_body(&d, &grounds) {
@@ -998,7 +997,7 @@ fn compile_module(
     // that literal.
     for d in funcs.iter_mut() {
         if let Some(rw) =
-            crate::conv::scalar_const::fold(d, &|f| env.body(f), &|f| env.signature(f))
+            crate::conv::scalar_const::fold(d, &|c| env.constant(c), &|f| env.signature(f))
         {
             *d = Arc::new(rw);
             overlay_decls.insert(d.name().clone(), d.clone());
@@ -1142,13 +1141,7 @@ fn compile_module(
     // the bodies as they are compiled.
     if executable {
         let decls: Vec<&Decl> = prepared.iter().map(|pf| &*pf.decl).collect();
-        let constant = |f: &Name| {
-            overlay_decls
-                .get(f)
-                .cloned()
-                .or_else(|| env.body(f))
-                .and_then(|d| crate::conv::mv::constant_ctor(&d))
-        };
+        let constant = |c: &Name| crate::conv::mv::constant_ctor(&*env.constant(c)?);
         let plans = crate::conv::mv::plans(&decls, &|d| jit.mv_eligible(d), &constant);
         jit.declare_mv(plans)?;
     }
