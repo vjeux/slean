@@ -10,9 +10,9 @@ use lean_types::prelude::*;
 
 type LOption<T> = lean_types::Option<T>;
 
-/// `Level.hasMVar`: bit 32 of the cached data.
+/// `Level.hasMVar`.
 fn level_has_mvar(u: &Level) -> bool {
-    (u.data() >> 32) & 1 == 1
+    slean_base::term_data::level_has_mvar(u.data())
 }
 
 fn visit_(p: &Closure, e: &Expr, s: &mut Option<LMVarId>) {

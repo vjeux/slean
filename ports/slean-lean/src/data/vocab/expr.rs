@@ -13,6 +13,7 @@ use lean_types::lean::expr::{
 use lean_types::lean::level::{Level, LevelView};
 use lean_types::prelude::*;
 use lean_types::{List, Prod, ProdApi};
+use slean_base::term_data;
 
 type LOption<T> = lean_types::Option<T>;
 
@@ -92,38 +93,38 @@ pub fn is_strict_implicit(bi: BinderInfo) -> bool {
 
 #[lean_obj::lean_export("Lean.Expr.Data.hash", boxed)]
 pub fn data_hash(c: u64) -> u64 {
-    c as u32 as u64
+    term_data::hash(c)
 }
 
 /// `Expr.Data.approxDepth`.
 #[lean_obj::lean_export("Lean.Expr.Data.approxDepth", boxed)]
 pub fn data_approx_depth(c: u64) -> u8 {
-    ((c >> 32) & 255) as u8
+    term_data::expr_depth(c) as u8
 }
 /// `Expr.Data.looseBVarRange`.
 #[lean_obj::lean_export("Lean.Expr.Data.looseBVarRange", boxed)]
 pub fn data_loose_bvar_range(c: u64) -> u32 {
-    (c >> 44) as u32
+    term_data::expr_range(c) as u32
 }
 /// `Expr.Data.hasFVar`.
 #[lean_obj::lean_export("Lean.Expr.Data.hasFVar", boxed)]
 pub fn data_has_fvar(c: u64) -> bool {
-    (c >> 40) & 1 == 1
+    term_data::expr_has_fvar(c)
 }
 /// `Expr.Data.hasExprMVar`.
 #[lean_obj::lean_export("Lean.Expr.Data.hasExprMVar", boxed)]
 pub fn data_has_expr_mvar(c: u64) -> bool {
-    (c >> 41) & 1 == 1
+    term_data::expr_has_expr_mvar(c)
 }
 /// `Expr.Data.hasLevelMVar`.
 #[lean_obj::lean_export("Lean.Expr.Data.hasLevelMVar", boxed)]
 pub fn data_has_level_mvar(c: u64) -> bool {
-    (c >> 42) & 1 == 1
+    term_data::expr_has_level_mvar(c)
 }
 /// `Expr.Data.hasLevelParam`.
 #[lean_obj::lean_export("Lean.Expr.Data.hasLevelParam", boxed)]
 pub fn data_has_level_param(c: u64) -> bool {
-    (c >> 43) & 1 == 1
+    term_data::expr_has_level_param(c)
 }
 
 // ----- the cached data of an expression -----

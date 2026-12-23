@@ -3,13 +3,13 @@
 //! `leanchecker` asks [`check`] for all of it.
 
 use crate::decode::{ConstantInfo, Decoder, DefinitionSafety, tag};
-use crate::encode::{ExprOf, LevelOf, expr_data, level_data, nat_hash};
 use crate::error::{Result, corrupt};
 use crate::image::{Image, NameComponent, Obj, Ptr, check_child};
 use crate::module::ModuleData;
 use crate::term::TermsSink;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::number::Natural;
+use slean_base::term_data::{self, Levels};
 use slean_term::hash::{lean_mix_hash as mix_hash, lean_string_hash};
 
 /// `Name.hash .anonymous`.
@@ -277,7 +277,6 @@ fn in_tree(img: &Image, p: Ptr, listed: Vec<(Ptr, Option<Ptr>)>) -> Result<()> {
 /// isn't.
 struct Fields<'a> {
     img: &'a Image,
-    v4_37: bool,
     seen_names: FxHashSet<u64>,
     seen_levels: FxHashSet<u64>,
     seen_exprs: FxHashSet<u64>,
@@ -287,8 +286,6 @@ impl<'a> Fields<'a> {
     fn new(img: &'a Image) -> Self {
         Fields {
             img,
-            // `.olean` format 4 is v4.37's, with its `Expr` hashes.
-            v4_37: img.parts().iter().any(|p| p.header().version == 4),
             seen_names: FxHashSet::default(),
             seen_levels: FxHashSet::default(),
             seen_exprs: FxHashSet::default(),
@@ -355,7 +352,7 @@ impl<'a> Fields<'a> {
 
     fn level_data(&self, p: Ptr) -> Result<u64> {
         if p.is_scalar() {
-            return level_data(LevelOf::Zero);
+            return Ok(term_data::LEVEL_ZERO);
         }
         self.img.ctor(p, "a Level")?.scalar_u64(0)
     }
@@ -374,15 +371,15 @@ impl<'a> Fields<'a> {
                 todo.push(c);
                 s.level_data(c)
             };
-            let of = match o.tag() {
-                tag::LEVEL_ZERO => LevelOf::Zero,
-                tag::LEVEL_SUCC => LevelOf::Succ(kid(self, 0)?),
-                tag::LEVEL_MAX => LevelOf::Max(kid(self, 0)?, kid(self, 1)?),
-                tag::LEVEL_IMAX => LevelOf::IMax(kid(self, 0)?, kid(self, 1)?),
-                tag::LEVEL_PARAM => LevelOf::Param(self.name(o.field(0)?)?),
-                _ => LevelOf::MVar(self.name(o.field(0)?)?),
+            let is = match o.tag() {
+                tag::LEVEL_ZERO => term_data::LEVEL_ZERO,
+                tag::LEVEL_SUCC => term_data::level_succ(kid(self, 0)?)?,
+                tag::LEVEL_MAX => term_data::level_max(kid(self, 0)?, kid(self, 1)?)?,
+                tag::LEVEL_IMAX => term_data::level_imax(kid(self, 0)?, kid(self, 1)?)?,
+                tag::LEVEL_PARAM => term_data::level_param(self.name(o.field(0)?)?),
+                _ => term_data::level_mvar(self.name(o.field(0)?)?),
             };
-            self.found("level", q, o.scalar_u64(0)?, level_data(of)?)?;
+            self.found("level", q, o.scalar_u64(0)?, is)?;
         }
         self.level_data(p)
     }
@@ -449,58 +446,47 @@ impl<'a> Fields<'a> {
                 todo.push(c);
                 img.ctor(c, "an Expr")?.scalar_u64(0)
             };
-            let of = match o.tag() {
-                tag::EXPR_BVAR => ExprOf::BVar(small(self.nat(o.field(0)?)?)?),
-                tag::EXPR_FVAR => ExprOf::FVar(self.name(o.field(0)?)?),
-                tag::EXPR_MVAR => ExprOf::MVar(self.name(o.field(0)?)?),
-                tag::EXPR_SORT => ExprOf::Sort(self.level(o.field(0)?)?),
+            let is = match o.tag() {
+                tag::EXPR_BVAR => term_data::expr_bvar(small(self.nat(o.field(0)?)?)?)?,
+                tag::EXPR_FVAR => term_data::expr_fvar(self.name(o.field(0)?)?),
+                tag::EXPR_MVAR => term_data::expr_mvar(self.name(o.field(0)?)?),
+                tag::EXPR_SORT => term_data::expr_sort(self.level(o.field(0)?)?),
                 tag::EXPR_CONST => {
                     let n = self.name(o.field(0)?)?;
-                    let ls = img.list(o.field(1)?)?;
-                    let ls = ls
-                        .into_iter()
-                        .map(|l| self.level(l))
-                        .collect::<Result<_>>()?;
-                    ExprOf::Const(n, ls)
-                }
-                tag::EXPR_APP => ExprOf::App(kid(0)?, kid(1)?),
-                t @ (tag::EXPR_LAM | tag::EXPR_FORALL) => {
-                    self.name(o.field(0)?)?;
-                    ExprOf::Binder {
-                        lam: t == tag::EXPR_LAM,
-                        dt: kid(1)?,
-                        db: kid(2)?,
+                    let mut us = Levels::NONE;
+                    for l in img.list(o.field(1)?)? {
+                        us = us.and(self.level(l)?);
                     }
+                    term_data::expr_const(n, us)
+                }
+                tag::EXPR_APP => term_data::expr_app(kid(0)?, kid(1)?),
+                tag::EXPR_LAM => {
+                    self.name(o.field(0)?)?;
+                    term_data::expr_lam(kid(1)?, kid(2)?)
+                }
+                tag::EXPR_FORALL => {
+                    self.name(o.field(0)?)?;
+                    term_data::expr_forall(kid(1)?, kid(2)?)
                 }
                 tag::EXPR_LET => {
                     self.name(o.field(0)?)?;
-                    ExprOf::Let {
-                        nd: o.scalar_bool(8)?,
-                        dt: kid(1)?,
-                        dv: kid(2)?,
-                        db: kid(3)?,
-                    }
+                    term_data::expr_let(kid(1)?, kid(2)?, kid(3)?)
                 }
                 tag::EXPR_LIT => {
                     let l = img.ctor(o.field(0)?, "a Literal")?;
-                    ExprOf::Lit(match l.tag() {
-                        0 => nat_hash(self.nat(l.field(0)?)?.limbs(), self.v4_37),
+                    term_data::expr_lit(match l.tag() {
+                        0 => term_data::nat_literal(self.nat(l.field(0)?)?.limbs()),
                         _ => lean_string_hash(self.str(l.field(0)?)?),
                     })
                 }
-                tag::EXPR_MDATA => ExprOf::MData(kid(1)?),
+                tag::EXPR_MDATA => term_data::expr_mdata(kid(1)?),
                 tag::EXPR_PROJ => {
                     let s = self.name(o.field(0)?)?;
-                    ExprOf::Proj(s, small(self.nat(o.field(1)?)?)?, kid(2)?)
+                    term_data::expr_proj(s, small(self.nat(o.field(1)?)?)?, kid(2)?)
                 }
                 t => return Err(corrupt(format!("expected an Expr at {q:?}, found tag {t}"))),
             };
-            self.found(
-                "expression",
-                q,
-                o.scalar_u64(0)?,
-                expr_data(&of, self.v4_37)?,
-            )?;
+            self.found("expression", q, o.scalar_u64(0)?, is)?;
         }
         Ok(())
     }

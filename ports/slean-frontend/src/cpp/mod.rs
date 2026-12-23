@@ -13,9 +13,7 @@
 pub mod abstract_;
 pub mod config;
 pub mod const_cache;
-pub mod expr;
 pub mod expr_lt;
 pub mod instantiate;
 pub mod instantiate_mvars;
-pub mod level;
 pub mod loose_bvars;

@@ -31,25 +31,25 @@ pub fn nat_imax(n: &Nat, m: &Nat) -> Nat {
     }
 }
 
-/// `Level.Data.hash`: the low 32 bits.
+/// `Level.Data.hash`.
 #[lean_obj::lean_export("Lean.Level.Data.hash", boxed)]
 pub fn data_hash(c: u64) -> u64 {
-    c as u32 as u64
+    term_data::hash(c)
 }
-/// `Level.Data.depth`: bits 40 and up.
+/// `Level.Data.depth`.
 #[lean_obj::lean_export("Lean.Level.Data.depth", boxed)]
 pub fn data_depth(c: u64) -> u32 {
-    (c >> 40) as u32
+    term_data::level_depth(c) as u32
 }
-/// `Level.Data.hasMVar`: bit 32.
+/// `Level.Data.hasMVar`.
 #[lean_obj::lean_export("Lean.Level.Data.hasMVar", boxed)]
 pub fn data_has_mvar(c: u64) -> bool {
-    (c >> 32) & 1 == 1
+    term_data::level_has_mvar(c)
 }
-/// `Level.Data.hasParam`: bit 33.
+/// `Level.Data.hasParam`.
 #[lean_obj::lean_export("Lean.Level.Data.hasParam", boxed)]
 pub fn data_has_param(c: u64) -> bool {
-    (c >> 33) & 1 == 1
+    term_data::level_has_param(c)
 }
 /// `Level.hash u`.
 #[lean_obj::lean_export("Lean.Level.hash", boxed)]
@@ -645,6 +645,7 @@ pub fn mk_level_imax_ex(u: Level, v: Level) -> Level {
 // of each formula, `lean_types::computed`).
 
 use lean_types::computed;
+use slean_base::term_data;
 
 /// `Level.succ u`.
 #[lean_obj::lean_export("Lean.Level.succ._override")]

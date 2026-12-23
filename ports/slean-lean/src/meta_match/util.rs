@@ -22,6 +22,7 @@ use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
 use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
+use slean_base::term_data;
 
 pub type R<T> = MetaResult<T>;
 
@@ -180,20 +181,17 @@ pub fn default_expr() -> Expr {
 
 /// `e.hasExprMVar`.
 pub fn has_expr_mvar(e: &Expr) -> bool {
-    // `Expr.Data.hasExprMVar`: bit 41 of the cached data (Lean/Expr.lean).
-    (e.data() >> 41) & 1 == 1
+    term_data::expr_has_expr_mvar(e.data())
 }
 
 /// `e.hasMVar` (expression or level metavariables).
 pub fn has_mvar(e: &Expr) -> bool {
-    // `hasExprMVar || hasLevelMVar`: bits 41 and 42.
-    (e.data() >> 41) & 3 != 0
+    term_data::expr_has_mvar(e.data())
 }
 
 /// `e.hasFVar`.
 pub fn has_fvar(e: &Expr) -> bool {
-    // `Expr.Data.hasFVar`: bit 40.
-    (e.data() >> 40) & 1 == 1
+    term_data::expr_has_fvar(e.data())
 }
 
 /// `a == b` on expressions (`Expr.eqv`).

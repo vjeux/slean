@@ -57,6 +57,8 @@ pub mod session_cache;
 pub mod sort;
 pub mod stack;
 pub mod sync;
+/// spec 001 FR3: the word `data` of each universe level and each expression.
+pub mod term_data;
 pub mod toolchain;
 pub mod utf16;
 /// spec 010 FR11: the bytes of a character.

@@ -959,7 +959,7 @@ thread_local! {
 pub fn run_instantiate_all(m: ObjRef, e: Expr) -> ObjRef {
     use lean_types::lean::metavar_context::{MetavarContext, MetavarContextApi as _};
     // Shallow expressions are cheaper to instantiate again than to look up.
-    if (ExprNode::of(&e).data >> 32) & 255 < MEMO_MIN_DEPTH {
+    if slean_base::term_data::expr_depth(ExprNode::of(&e).data) < MEMO_MIN_DEPTH {
         return run_instantiate_all_uncached(m, e);
     }
     let mc = <MetavarContext as Value>::cast_ref(&m);
