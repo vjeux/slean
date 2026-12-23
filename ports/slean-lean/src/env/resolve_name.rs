@@ -21,6 +21,7 @@ use lean_types::lean::environment::{
 };
 use lean_types::prelude::*;
 use lean_types::{List, Prod, ProdApi};
+use rustc_hash::FxHashMap;
 use slean_rt::containers::SMapExt;
 
 type LOption<T> = lean_types::Option<T>;
@@ -356,10 +357,8 @@ pub fn resolve_global_name(
             }
         };
         // Most recently used first.
-        let memo = m.remove(i);
-        let r = memo.answers.get(&key).cloned();
-        m.insert(0, memo);
-        r
+        m[..=i].rotate_right(1);
+        m[0].answers.get(&key).cloned()
     });
     if let Some(r) = hit {
         return r;
@@ -411,7 +410,7 @@ struct GlobalNameMemo {
     ns: Name,
     open_decls: List<OpenDecl>,
     private_in_public: bool,
-    answers: std::collections::HashMap<NameKey, List<Prod<Name, List<LString>>>>,
+    answers: FxHashMap<NameKey, List<Prod<Name, List<LString>>>>,
 }
 
 impl GlobalNameMemo {
@@ -425,7 +424,7 @@ impl GlobalNameMemo {
             ns: ns.clone(),
             open_decls: open_decls.clone(),
             private_in_public: pip,
-            answers: std::collections::HashMap::new(),
+            answers: FxHashMap::default(),
         }
     }
 
@@ -638,27 +637,70 @@ pub fn resolve_namespace(
     List::from_vec(v)
 }
 
-/// `getRevAliases env e`: the aliases whose targets contain `e`, folded over the alias state as
-/// `SMap.fold` does (the stage-1 hash map, then the stage-2 persistent map), each consed in front.
+/// The aliases of an environment's imports by each of their targets, in the order of `SMap.fold` over them. Lean goes
+/// through all of them for each constant that it prints.
+struct RevAliases {
+    /// The stage-1 map that they are of, alive while they are.
+    of: Obj,
+    by_target: FxHashMap<NameKey, Vec<Name>>,
+}
+
+slean_base::session_cache! {
+    /// The last imports' (a [`Kept`](slean_rt::containers::regions::Kept), as [`GLOBAL_NAME_MEMO`]).
+    static REV_ALIASES: std::cell::RefCell<slean_rt::containers::regions::Kept<RevAliases>> =
+        const { std::cell::RefCell::new(slean_rt::containers::regions::Kept::empty()) };
+}
+
+/// spec 010 FR24: releases this thread's [`REV_ALIASES`] as a task manager's worker goes idle.
+fn release_rev_aliases() {
+    let old = REV_ALIASES.try_with_fresh(|r| r.try_borrow_mut().ok().map(|mut r| r.take()));
+    // (outside the borrow)
+    drop(old);
+}
+
+/// `getRevAliases env e`: the aliases whose targets contain `e`, as `SMap.fold` comes to them (the
+/// stage-1 hash map, then the stage-2 persistent map), each consed in front.
 #[lean_obj::lean_export("Lean.getRevAliases")]
 pub fn get_rev_aliases(env: LeanEnvironment, e: Name) -> List<Name> {
-    let e = &e;
     use lean_types::lean::data::s_map::SMapApi;
     use slean_rt::containers::{HashMapExt, PersistentHashMapExt};
     type Map2 = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, List<Name>>;
+    static IDLE: crate::sync::Once = crate::sync::Once::new();
+    IDLE.call_once(|| slean_rt::task::on_worker_idle(release_rev_aliases));
     let st = alias_state(&env);
-    let step = |acc: List<Name>, a: &Name, es: &List<Name>| {
-        if es
-            .iter()
-            .any(|x| lean_types::externs::init::prelude::name_beq(x, e))
-        {
-            List::cons(a.clone(), acc)
+    let map1 = st.map1();
+    let key = NameKey(e);
+    let (imported, old) = REV_ALIASES.with_fresh(|r| {
+        let mut r = r.borrow_mut();
+        let same = r.get().is_some_and(|r| r.of.ptr_eq(map1.as_obj()));
+        let old = (!same).then(|| {
+            let mut by_target: FxHashMap<NameKey, Vec<Name>> = FxHashMap::default();
+            map1.fold((), |(), a, es| {
+                for x in es.iter() {
+                    let of_x = by_target.entry(NameKey(x.clone())).or_default();
+                    // (a target that stands there twice)
+                    if of_x.last() != Some(a) {
+                        of_x.push(a.clone());
+                    }
+                }
+            });
+            let of = map1.as_obj().clone();
+            r.replace(RevAliases { of, by_target })
+        });
+        let imported = r.get().and_then(|r| r.by_target.get(&key).cloned());
+        (imported.unwrap_or_default(), old)
+    });
+    // (outside the borrow)
+    drop(old);
+    let cons = |acc, a: &Name| List::cons(a.clone(), acc);
+    let imported = imported.iter().fold(List::nil(), cons);
+    Map2::cast_ref(st.map2()).foldl(imported, |acc, a, es| {
+        if es.iter().any(|x| *x == key.0) {
+            cons(acc, a)
         } else {
             acc
         }
-    };
-    let acc = st.map1().fold(List::nil(), step);
-    Map2::cast_ref(st.map2()).foldl(acc, step)
+    })
 }
 
 /// `registerReservedNamePredicate p`: appended to `reservedNamePredicatesRef`, only during

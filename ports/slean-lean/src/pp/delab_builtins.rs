@@ -3162,10 +3162,8 @@ pub mod entries18 {
 // ---------------------------------------------------------------------------------------------
 // Constants (Builtins.lean: delabConst)
 
-/// `unresolveNameGlobalAvoidingLocals? n₀ (fullNames)` at `DelabM` (src/Lean/ResolveName.lean;
-/// the compiled `delabConst`'s specialization): slean-env's port of the generic declaration over
-/// `MetaM`'s dictionaries, run at the inner `MetaM` (`DelabM` lifts every class it uses from
-/// `MetaM`). One delaboration computes each answer once (`crate::pp::delab_memo`).
+/// `unresolveNameGlobalAvoidingLocals? n₀ (fullNames)` at `DelabM`, which lifts every class it uses from `MetaM`. One
+/// delaboration computes each answer once ([`crate::pp::delab_memo`]).
 fn unresolve_name_global_avoiding_locals_q(
     m: &mut DelabM<'_>,
     n: Name,
@@ -3190,67 +3188,14 @@ fn unresolve_name_global_avoiding_locals_q(
         ns.clone().into_obj(),
         open_decls.clone().into_obj(),
     ];
-    crate::pp::delab_memo::unresolve(objs, &n.clone(), full_names, || {
-        match crate::pp::unresolve::unresolve_avoiding_locals(
-            &env,
-            &opts,
-            &ns,
-            &open_decls,
-            &lctx,
+    crate::pp::delab_memo::unresolve(objs, &n, full_names, || {
+        crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals_q(
+            m.inner_mut(),
             &n,
             full_names,
-        ) {
-            Some(answer) => {
-                if unresolve_check() {
-                    let expected =
-                        unresolve_name_global_avoiding_locals_q_uncached(m, n.clone(), full_names)?;
-                    let show = |a: &lean_types::Option<Name>| {
-                        a.get().map(|a| {
-                            slean_init::core_data::init::data::to_string::name::name_to_string(
-                                a.clone(),
-                                true,
-                            )
-                            .as_str()
-                            .to_owned()
-                        })
-                    };
-                    let name = slean_init::core_data::init::data::to_string::name::name_to_string(
-                        n.clone(),
-                        true,
-                    );
-                    assert!(
-                        show(&answer) == show(&expected),
-                        "SLEAN_DEBUG=pp-unresolve-check: {} (fullNames {full_names}): {:?} vs {:?}",
-                        name.as_str(),
-                        show(&answer),
-                        show(&expected),
-                    );
-                }
-                Ok(answer)
-            }
-            None => unresolve_name_global_avoiding_locals_q_uncached(m, n, full_names),
-        }
+        )
+        .map(lean_types::Option::from_option)
     })
-}
-
-/// `SLEAN_DEBUG=pp-unresolve-check`: each answer of [`crate::pp::unresolve`] is checked against the one
-/// `MetaM` computes (a panic on a difference).
-fn unresolve_check() -> bool {
-    static CHECK: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
-    *CHECK.get_or_init(|| slean_base::debug("pp-unresolve-check"))
-}
-
-fn unresolve_name_global_avoiding_locals_q_uncached(
-    m: &mut DelabM<'_>,
-    n: Name,
-    full_names: bool,
-) -> Result<lean_types::Option<Name>, Exception> {
-    crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals_q(
-        m.inner_mut(),
-        &n,
-        full_names,
-    )
-    .map(lean_types::Option::from_option)
 }
 
 /// `Name.modifyBase n privateToUserName`.
