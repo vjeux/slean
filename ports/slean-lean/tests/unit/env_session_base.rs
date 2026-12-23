@@ -98,25 +98,54 @@ fn an_unused_parser_is_each_sessions() {
 #[test]
 fn the_imported_constants_are_not_walked() {
     use lean_types::lean::environment::{
-        KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,
+        KernelEnvironment, KernelEnvironmentApi as _, LeanEnvironment, LeanEnvironmentApi as _,
+        VisibilityMap, VisibilityMapApi as _,
     };
-    use slean_lean::env::session_base::without_cells;
-    use slean_rt::containers::const_map::ConstMapExt as _;
-    let env = slean_lean::env::environment::mk_empty_environment(0)
-        .ok()
-        .expect("an environment");
-    let kenv = env.base().private();
-    let imported = kenv.constants_unrecorded().imported_obj().clone();
-    let shared = without_cells(&env);
-    let tree = imported.ctor().unwrap().field(1).clone();
-    for o in [
-        kenv.header().as_obj(),
-        kenv.constants_unrecorded().as_obj(),
-        &tree,
+    use slean_rt::containers::const_map::{self, ConstMapExt as _};
+    let any = || Obj::boxed(0);
+    let consts = const_map::empty();
+    let (extra, header) = (const_map::empty_const_mod_idx(), arr(vec![]));
+    let kenv = KernelEnvironment::mk(
+        consts.clone(),
+        false,
+        Value::from_obj(any()),
+        extra.clone(),
+        LArray::new(),
+        LArray::new(),
+        LArray::new(),
+        lean_obj::Nat::from_u64(0),
+        Value::from_obj(header.clone()),
+    );
+    let env = LeanEnvironment::mk(
+        VisibilityMap::mk(kenv.clone(), kenv),
+        LArray::new(),
+        Value::from_obj(any()),
+        Value::from_obj(any()),
+        lean_types::OptionApi::none(),
+        lean_types::OptionApi::none(),
+        any(),
+        Value::from_obj(any()),
+        false,
+        false,
+        lean_types::OptionApi::none(),
+        Value::from_obj(any()),
+        lean_obj::Nat::from_u64(0),
+        any(),
+        lean_obj::Nat::from_u64(0),
+    );
+    let left_out = slean_lean::env::session_base::without_cells(&env);
+    let imported = consts.imported_obj();
+    let tree = |c: &Obj| c.ctor().unwrap().field(1).addr();
+    for a in [
+        consts.as_obj().addr(),
+        extra.as_obj().addr(),
+        header.addr(),
+        tree(imported),
+        tree(extra.as_obj()),
     ] {
-        assert!(shared.contains(&o.addr()));
+        assert!(left_out.contains(&a));
     }
-    assert!(!shared.contains(&imported.addr()));
+    assert!(!left_out.contains(&imported.addr()));
 }
 
 /// spec 044 FR19: an external object (a thread-local Rust closure's here, as a mutex's or a
