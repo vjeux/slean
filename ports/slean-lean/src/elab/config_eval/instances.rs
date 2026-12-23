@@ -45,12 +45,6 @@ fn c(n: &[&str], lvls: usize) -> Expr {
     Expr::r#const(name(n), List::from_vec(ls))
 }
 
-fn info_enabled(m: &TermM<'_>) -> bool {
-    use crate::elab::info_tree::main::InfoTreeM as _;
-    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
-    m.get_info_state().enabled()
-}
-
 /// `EvalTerm.evalTermWithInfo expectedType? f stx`: `f` on the unparenthesized syntax at `stx`,
 /// then term information for `stx` when info trees are on.
 pub fn eval_term_with_info<T>(
@@ -398,17 +392,32 @@ pub fn eval_data_value_stx(m: &mut TermM<'_>, stx: &Syntax) -> R<(Obj, Expr)> {
     )
 }
 
-mod name_imports {
-    lean_obj::import! {
-        /// `evalNameStx stx` (TermElabM; not ported: `realizeGlobalConstNoOverloadWithInfo`).
-        pub fn eval_name_stx(m: &mut lean_types::monad::TermM<'_>, stx: lean_types::init::prelude::Syntax) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_Elab_ConfigEval_EvalTerm_evalNameStx"(stx, m..6);
-    }
-}
-
+/// `evalNameStx stx`: a name literal, or a declaration's in double backquotes.
 pub(crate) fn name_stx(m: &mut TermM<'_>, stx: &Syntax) -> R<(Name, Expr)> {
-    let p: Prod<Name, Expr> = Prod::from_obj(name_imports::eval_name_stx(m, stx.clone())?);
-    Ok((p.fst().clone(), p.snd().clone()))
+    let inst = crate::lean_globals::lean::to_expr::INST_TO_EXPR_NAME
+        .get()
+        .clone();
+    eval_term_with_info_prime(m, &inst, stx, |m, s| {
+        if is_of_kind(&s, &term("quotedName"))
+            && let Some(n) =
+                slean_init::core_data::init::meta::defs::syntax_is_name_lit_q(&arg(&s, 0)).get()
+        {
+            return Ok(n.clone());
+        }
+        if is_of_kind(&s, &term("doubleQuotedName")) {
+            // (Private names may always be quoted.)
+            return crate::elab::quotation::elab::without_exporting(m, |m| {
+                let n = crate::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                    m.inner_mut().inner_mut(),
+                    &arg(&s, 2),
+                    None,
+                )?;
+                crate::elab::term_ops::record_extra_mod_use_from_decl(m, n.clone(), false)?;
+                Ok(n)
+            });
+        }
+        unsupported()
+    })
 }
 
 /// Port entries of the `EvalTerm` evaluators.
@@ -496,6 +505,7 @@ pub mod entries {
 // ---------------------------------------------------------------------------------------------
 // `EvalExpr` evaluators (Instances.lean, namespace EvalExpr)
 
+use super::basic::info_enabled;
 use super::basic::{throw_unsupported_expr, with_whnf};
 use lean_types::lean::expr::ExprView;
 use lean_types::lean::message::MessageData;
@@ -721,8 +731,7 @@ pub fn eval_list_expr(m: &mut MetaM<'_>, ev: &Obj, e: &Expr, did_whnf: bool) -> 
             .into_iter()
             .reduce(MessageData::compose)
             .unwrap();
-            super::basic::imports::throw_error_meta(m, msg)?;
-            unreachable!("throwError returned");
+            return crate::core::rt::monad_env::throw_error(m, msg);
         }
         e = crate::meta::whnf::exports::whnf_imp(m, e)?;
         did_whnf = true;

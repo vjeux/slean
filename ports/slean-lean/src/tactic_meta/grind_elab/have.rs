@@ -98,9 +98,6 @@ pub fn eval_have_silent(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     with_main_context(t, |t| {
         // `have $[$id?:ident]? : $prop:term`
-        if num_args(stx) != 4 {
-            return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
-        }
         let id_opt = arg(stx, 1);
         let prop_stx = arg(stx, 3);
         let id = if num_args(&id_opt) == 0 {
@@ -152,34 +149,6 @@ pub fn eval_have_silent(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         set_goals(t, List::cons(goal, goals))?;
         lift_action_core(t, &intros0()).map(drop)
     })
-}
-
-/// The export of `elabTerm` (the syntax owned).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Have.0.Lean.Elab.Tactic.Grind.elabTerm",
-    boxed
-)]
-pub fn entry_elab_term(
-    t: &mut GrindTacticM<'_>,
-    stx: Syntax,
-    expected_type: lean_types::Option<Expr>,
-    may_postpone: bool,
-) -> Res<Expr> {
-    elab_term(t, &stx, expected_type, may_postpone)
-}
-
-/// The export of `elabTerm.go` (the syntax owned).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Have.0.Lean.Elab.Tactic.Grind.elabTerm.go",
-    boxed
-)]
-pub fn entry_elab_term_go(
-    t: &mut GrindTacticM<'_>,
-    stx: Syntax,
-    expected_type: lean_types::Option<Expr>,
-    may_postpone: bool,
-) -> Res<Expr> {
-    elab_term_go(t, &stx, expected_type, may_postpone)
 }
 
 name! {

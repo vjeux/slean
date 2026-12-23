@@ -58,6 +58,7 @@ pub fn compute_absolute_lsp_semantic_tokens(
     end_pos_q: &LOption<PosRaw>,
     tokens: &LArray<LeanSemanticToken>,
 ) -> LArray<Tok> {
+    crate::env::raw_fields::read_the_file();
     let mut out = Vec::new();
     for tok in tokens.iter() {
         let (pos, tail_pos) = (tok.range().start(), tok.range().stop());
@@ -550,6 +551,7 @@ pub fn collect_syntax_based_semantic_tokens(
     text: FileMap,
     stx: Syntax,
 ) -> LArray<LeanSemanticToken> {
+    crate::env::raw_fields::read_the_file();
     let mut toks = Vec::new();
     collect_syntax_based(&text, &stx, &mut toks);
     LArray::from_vec(toks)
@@ -1233,6 +1235,7 @@ pub fn collect_markdown_tokens(
     end_pos: PosRaw,
     indent: &Nat,
 ) -> LArray<LeanSemanticToken> {
+    crate::env::raw_fields::read_the_file();
     LArray::from_vec(markdown_tokens(text, start_pos, end_pos, indent))
 }
 
@@ -1680,6 +1683,7 @@ pub fn code_line(line: &Syntax, value: &lean_obj::LString) -> LOption<Syntax> {
 /// each, as `toString` prints the tuples, the type and the modifiers as JSON.
 #[lean_obj::lean_export("Lean.Server.FileWorker.dbgShowTokens", boxed)]
 pub fn dbg_show_tokens(text: FileMap, toks: &LArray<LeanSemanticToken>) -> lean_obj::LString {
+    crate::env::raw_fields::read_the_file();
     type Entry = (Nat, Nat, LeanSemanticToken);
     let json = |j| crate::data::data::json::pretty(j, &Nat::small(80));
     // `byLine`, its keys in first-seen order (sorted below, and keys are distinct).

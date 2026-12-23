@@ -9,7 +9,10 @@
 
 #![forbid(unsafe_code)]
 
+// (for the code the derive generates)
 use lean_obj::{Int, LArray, LString, Nat, Obj, Value};
+#[doc(hidden)]
+pub use slean_base::sync::OnceLock;
 
 /// How a field type is evaluated.
 #[derive(Clone, Copy)]

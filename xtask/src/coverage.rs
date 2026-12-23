@@ -112,11 +112,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             .current_dir(&tree)
             .stdout(log)
             .stderr(err)
-            .env("LLVM_PROFILE_FILE", profiles.join("lean-%8m.profraw"))
-            .env(
-                crate::perf::NO_SESSION_SERVER.0,
-                crate::perf::NO_SESSION_SERVER.1,
-            );
+            .env("LLVM_PROFILE_FILE", profiles.join("lean-%8m.profraw"));
         if let Some(j) = &jobs {
             c.args(["-j", j]);
         }
@@ -182,34 +178,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
 /// The instrumented toolchain: a worktree of HEAD (uncommitted changes are not in it), built
 /// with `-C instrument-coverage` in its own target directory, then its Lean core packed.
 fn build(root: &Path, tree: &Path) -> Result<(), String> {
-    let git = |args: &[&str]| -> Result<(), String> {
-        let s = Command::new("git")
-            .args(args)
-            .current_dir(root)
-            .status()
-            .map_err(|e| format!("git {}: {e}", args.join(" ")))?;
-        if s.success() {
-            Ok(())
-        } else {
-            Err(format!("git {} failed ({s})", args.join(" ")))
-        }
-    };
-    let t = tree.to_string_lossy().to_string();
-    if tree.exists() {
-        let head = head_commit(root)?;
-        git(&[
-            "-C", &t, "checkout", "--quiet", "--detach", "--force", &head,
-        ])?;
-    } else {
-        git(&["worktree", "add", "--quiet", "--detach", &t, "HEAD"])?;
-    }
-    // The Lean sources a build reads (`target/lean4`), the checkout's own.
-    let lean4 = root.join("target/lean4");
-    if lean4.exists() && !tree.join("target/lean4").exists() {
-        std::fs::create_dir_all(tree.join("target")).map_err(|e| e.to_string())?;
-        crate::util::symlink_any(&lean4, &tree.join("target/lean4"))
-            .map_err(|e| format!("{}: {e}", tree.display()))?;
-    }
+    crate::util::worktree_of_head(root, tree)?;
     let flags = format!("{} -C instrument-coverage", crate::util::base_rustflags());
     for step in [
         &["xtask", "slean"][..],

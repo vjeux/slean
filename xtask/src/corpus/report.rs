@@ -2,6 +2,7 @@
 //! computed from it.
 
 use super::compare::Verdict;
+use super::modules::Modules;
 use super::prepare::{LakeProbes, Prepared, ProbeRun, SideRun};
 use serde::{Deserialize, Serialize};
 
@@ -20,6 +21,10 @@ pub struct PackageResult {
     #[serde(default)]
     pub targets: Vec<String>,
     pub verdict: Verdict,
+    /// FR94: the modules of the first round's builds, reference against slean; none before both
+    /// sides ended, nor in reports older than the counts.
+    #[serde(default)]
+    pub modules: Option<Modules>,
     #[serde(default)]
     pub problems: Vec<String>,
     #[serde(default)]
@@ -50,6 +55,11 @@ pub struct PackageResult {
 /// (FR17).
 pub const RSS_OUTLIER: f64 = 1.25;
 
+/// How many times stock Lean's time a module, or a package, may take, and the seconds from which that counts
+/// (FR104).
+const TIMES: f64 = 2.0;
+const TIMES_FROM: f64 = 2.0;
+
 /// The run of `runs` that counts for timing (FR6, spec 004 FR38–FR39): the fastest without
 /// major faults, else the fastest.
 pub fn best(runs: &[SideRun]) -> Option<&SideRun> {
@@ -64,6 +74,43 @@ pub fn best(runs: &[SideRun]) -> Option<&SideRun> {
 }
 
 impl PackageResult {
+    /// The package's name in the report, with what tells packages of one repository apart: the
+    /// rest of its key after the commit (its subdirectory, its slice).
+    pub fn label(&self) -> String {
+        match self.key.split_once('~') {
+            Some((_, rest)) => format!("{} ({})", self.name, rest.replace("--", "/")),
+            None => self.name.clone(),
+        }
+    }
+
+    /// spec 040 FR104: what slean takes more than twice stock Lean's time for, each side's best round, and
+    /// two seconds at least: the package, and each target both built. The worst first.
+    pub fn too_slow(&self) -> Vec<String> {
+        let least = |runs: &[SideRun], of: &str| {
+            let took = runs.iter().filter_map(|r| r.seconds.get(of).copied());
+            took.min_by(f64::total_cmp)
+        };
+        let whole = |runs: &[SideRun]| best(runs).map(|r| r.usage.wall_s);
+        let targets: std::collections::BTreeSet<&String> =
+            self.slean.iter().flat_map(|r| r.seconds.keys()).collect();
+        let both = |what: String, r: Option<f64>, s: Option<f64>| Some((what, r?, s?));
+        let package = both(
+            "the package".into(),
+            whole(&self.reference),
+            whole(&self.slean),
+        );
+        let mut slow: Vec<_> = targets
+            .into_iter()
+            .filter_map(|t| both(t.clone(), least(&self.reference, t), least(&self.slean, t)))
+            .chain(package)
+            .filter(|(_, r, s)| *s >= TIMES_FROM && *s > TIMES * r)
+            .collect();
+        slow.sort_by(|a, b| (b.2 / b.1).total_cmp(&(a.2 / a.1)));
+        slow.into_iter()
+            .map(|(what, r, s)| format!("{what}: {} against stock Lean's {}", secs(s), secs(r)))
+            .collect()
+    }
+
     /// The reference's best wall time over slean's (above 1: slean is faster), only for a
     /// package whose builds agree (FR6).
     pub fn speedup(&self) -> Option<f64> {
@@ -229,9 +276,9 @@ impl Report {
             self.rounds
         );
         if self.out_of_the_box {
-            s.push_str("Out of the box (spec 040 FR78): slean ran with its own defaults (no SLEAN_* settings: native `.slean` files, the CDN and the proof-term cache as shipped), so its outputs are its own; each verdict says whether **Lean's results match** (exit status, failing targets, every module's messages).\n\n");
+            s.push_str("Out of the box (spec 040 FR78): slean ran with its own defaults (no SLEAN_* settings: native `.slean` files, the CDN and the proof-term cache as shipped), so its outputs are its own; each verdict says whether **Lean's results match** (exit status, failing targets, every module's messages, and every module the reference built was built on slean).\n\n");
         }
-        s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | ref wall | slean wall | speedup | ref CPU÷wall | slean CPU÷wall | ref RSS GB | slean RSS GB | ref no-op | slean no-op | no-op speedup | ref Ginstr | slean Ginstr | setup-file ref/slean | edit ref/slean |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | modules same/different/not built | ref wall | slean wall | speedup | ref CPU÷wall | slean CPU÷wall | ref RSS GB | slean RSS GB | ref no-op | slean no-op | no-op speedup | ref Ginstr | slean Ginstr | setup-file ref/slean | edit ref/slean |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
         let mut speedups = vec![];
         let mut pars: Vec<(f64, f64)> = vec![];
@@ -311,8 +358,8 @@ impl Report {
                 edit_speedups.push(x);
             }
             s.push_str(&format!(
-                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
-                p.name,
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                p.label(),
                 p.category,
                 p.verdict.as_str(),
                 exit(r),
@@ -321,6 +368,7 @@ impl Report {
                     .map(|j| j.to_string())
                     .unwrap_or_else(|| "-".into()),
                 outputs,
+                p.modules.as_ref().map_or("-".into(), Modules::counts),
                 r.map(|r| secs(r.usage.wall_s))
                     .unwrap_or_else(|| "-".into()),
                 sl.map(|r| secs(r.usage.wall_s))
@@ -347,6 +395,13 @@ impl Report {
                 ginstr(sl),
                 probe(setup_of),
                 probe(edit_of),
+            ));
+        }
+        let slow = self.packages.iter().map(|p| (p.label(), p.too_slow()));
+        for (label, slow) in slow.filter(|(_, slow)| !slow.is_empty()) {
+            s.push_str(&format!(
+                "\nMore than twice stock Lean's time (spec 040 FR104) in {label}: {}\n",
+                slow.join("; ")
             ));
         }
         s.push_str("\nVerdicts: ");
@@ -424,7 +479,7 @@ impl Report {
                 outliers.len()
             ));
             for (p, why) in outliers {
-                s.push_str(&format!("- **{}**: {}\n", p.name, why.join("; ")));
+                s.push_str(&format!("- **{}**: {}\n", p.label(), why.join("; ")));
             }
         }
         if self.packages.iter().any(|p| p.reference_cached) {
@@ -438,7 +493,7 @@ impl Report {
         if !problems.is_empty() {
             s.push_str("\n## Differences, failures and notes\n");
             for p in problems {
-                s.push_str(&format!("\n### {} ({})\n\n", p.name, p.verdict.as_str()));
+                s.push_str(&format!("\n### {} ({})\n\n", p.label(), p.verdict.as_str()));
                 for l in p.problems.iter().chain(&p.olean_diffs).chain(&p.notes) {
                     s.push_str(&format!("- {}\n", l.replace('\n', " ⏎ ")));
                 }
@@ -508,7 +563,7 @@ impl Report {
             };
             s.push_str(&format!(
                 "| {} | {} | {} | {} | {w:.2}x | {} | {} | {c:.2}x | {} | {} | {} | {by_round} | {} / {} |\n",
-                p.name,
+                p.label(),
                 p.ab_verdict.map(|v| v.as_str()).unwrap_or("-"),
                 secs(a.usage.wall_s),
                 secs(b.usage.wall_s),
@@ -590,7 +645,9 @@ mod tests {
                 pss_anon_kb: None,
             },
             log: NormalizedLog::default(),
+            seconds: Default::default(),
             outputs: Default::default(),
+            packs: None,
             noop: None,
             probes: None,
             tree: None,
@@ -599,6 +656,36 @@ mod tests {
             stderr: "e".into(),
             started_unix: 0,
         }
+    }
+
+    /// spec 040 FR104: a target, or the package, that takes more than twice stock Lean's time and two
+    /// seconds at least is named, each side's best round against the other's.
+    #[test]
+    fn what_takes_twice_as_long_is_named() {
+        let took = |wall: f64, of: &[(&str, f64)]| {
+            let mut r = run(wall, 0);
+            r.seconds = of.iter().map(|(n, s)| (n.to_string(), *s)).collect();
+            r
+        };
+        let stock = [
+            took(9.0, &[("A", 1.0), ("B", 0.5), ("C", 3.0), ("D", 1.2)]),
+            took(8.0, &[("A", 2.0), ("B", 0.5), ("C", 3.0)]),
+        ];
+        let slean = [
+            took(20.0, &[("A", 9.0), ("B", 1.9), ("C", 6.0), ("Mine", 99.0)]),
+            took(17.0, &[("A", 2.5), ("B", 1.9), ("C", 6.5), ("D", 3.6)]),
+        ];
+        let mut p: PackageResult = serde_json::from_value(serde_json::json!({
+            "name": "a/b", "rev": "0", "verdict": "lean-match",
+        }))
+        .unwrap();
+        (p.reference, p.slean) = (stock.to_vec(), slean.to_vec());
+        let want = [
+            "D: 3.6s against stock Lean's 1.2s",
+            "A: 2.5s against stock Lean's 1.0s",
+            "the package: 17.0s against stock Lean's 8.0s",
+        ];
+        assert_eq!(p.too_slow(), want);
     }
 
     /// spec 040 FR69: the fastest run without major faults counts, and a speedup is reported only
@@ -612,6 +699,7 @@ mod tests {
             category: String::new(),
             targets: vec![],
             verdict: Verdict::Identical,
+            modules: None,
             problems: vec![],
             prepared: None,
             reference: vec![run(10.0, 0), run(8.0, 5000), run(9.0, 3)],
@@ -646,6 +734,7 @@ mod tests {
             category: String::new(),
             targets: vec![],
             verdict,
+            modules: None,
             problems: vec![],
             prepared: None,
             reference: vec![r],
@@ -729,6 +818,7 @@ mod tests {
             category: String::new(),
             targets: vec![],
             verdict,
+            modules: None,
             problems: vec![],
             prepared: None,
             reference: vec![r],
@@ -794,6 +884,7 @@ mod tests {
             category: "tactics".into(),
             targets: vec![],
             verdict: Verdict::Identical,
+            modules: None,
             problems: vec![],
             prepared: None,
             reference: vec![run(r, 0)],
@@ -854,6 +945,7 @@ mod tests {
             category: String::new(),
             targets: vec![],
             verdict: Verdict::LeanMatch,
+            modules: None,
             problems: vec![],
             prepared: None,
             reference: vec![r(3985.0, 33869.0)],
@@ -904,6 +996,7 @@ mod tests {
             category: String::new(),
             targets: vec![],
             verdict: Verdict::LeanMatch,
+            modules: None,
             problems: vec![],
             prepared: None,
             reference: vec![r(100.0, 3000)],
@@ -962,7 +1055,9 @@ mod noop_tests {
             exit: Exit::Code(0),
             usage: usage(10.0),
             log: NormalizedLog::default(),
+            seconds: Default::default(),
             outputs: Default::default(),
+            packs: None,
             noop: noop.map(|w| NoopRun {
                 exit: Exit::Code(0),
                 usage: usage(w),
@@ -999,6 +1094,7 @@ mod noop_tests {
             category: String::new(),
             targets: vec![],
             verdict: Verdict::Identical,
+            modules: None,
             problems: vec![],
             prepared: None,
             reference: vec![run(Some(4.0)), run(Some(3.0))],

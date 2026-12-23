@@ -10,6 +10,7 @@
 //! (by its `#[lean_export]` attributes).
 
 use crate::core::rt::views::{ExprExt, LevelExt};
+use crate::data::vocab::expr::mvar_id_bang;
 use crate::meta::basic::MetaOps;
 use crate::name;
 use crate::sym::abstract_s::mk_lambda_fvars_s;
@@ -1947,17 +1948,6 @@ pub fn pattern_unify_q(
     zeta_delta: bool,
 ) -> Res<Option<MatchUnifyResult>> {
     main(s, p, e, true, zeta_delta)
-}
-
-/// `e.mvarId!`: the metavariable, or Lean's panic and `default` (the anonymous id).
-fn mvar_id_bang(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => {
-            lean_panic("PANIC at Lean.Expr.mvarId! Lean.Expr:1064:14: mvar expected");
-            MVarId::mk(Name::anonymous())
-        }
-    }
 }
 
 /// `e.isApp`.

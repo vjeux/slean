@@ -94,7 +94,7 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> Result<(), Exception> {
                     .into_iter()
                     .reduce(MessageData::compose)
                     .unwrap();
-                    crate::elab::log::throw_error_at::<()>(m, &info_stx, msg)?;
+                    crate::elab::log::throw_error_at::<_, ()>(m, &info_stx, msg)?;
                     continue;
                 }
                 mask.iter()

@@ -4,7 +4,8 @@
 use lean_obj::{LArray, LString, LThunk, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi};
 use slean_lean::env::const_trie::{
-    collect_duplicates, first_entry, merge_module_trees_lazy, of_arrays, of_names,
+    Taken, collect_duplicates, first_entry, merge_module_trees_lazy, of_arrays, of_names,
+    taken_names,
 };
 use slean_rt::containers::const_trie as rt;
 
@@ -142,6 +143,73 @@ fn merged_module_trees_find_every_constant() {
     assert_eq!(collect_duplicates(&trees, &[0b01, 0b10]).len(), 1);
 }
 
+/// spec 015 FR73: an import notes each name of a module that the environment gives to another one
+/// (`Environment.getModuleIdxFor?`): a name of its IR that is another module's constant or IR name, a
+/// constant whose name looks like the compiler's that is another's IR name; not a constant both
+/// define alike, nor a name of its IR that is a constant of its own. The boxed version of a function is
+/// not looked for by name: the name is the constant's.
+#[test]
+fn the_names_another_module_took_are_noted() {
+    const TWICE: &str = "P.thm";
+    let consts: [&[&str]; 3] = [
+        &["P.a", TWICE, "P.f._closed_0", "P.i._lam_0"],
+        &["P.b", TWICE],
+        &["P.c", "P.d", "P.e._lam_0", "P.h._boxed"],
+    ];
+    let extra: [&[&str]; 3] = [
+        &["P.d", "P.f._closed_1", "P.h._boxed", "P.i._lam_0._boxed"],
+        &[
+            "P.b",
+            "P.a",
+            "P.e._lam_0",
+            "P.i._lam_0",
+            "P.i._lam_0._boxed",
+        ],
+        &["P.f._closed_1", "P.f._closed_0", "P.g._lam_1"],
+    ];
+    let of = |all: &[&[&str]; 3], values: bool| -> Vec<Obj> {
+        let tree = |ns: &[&str]| match values {
+            true => of_arrays(&names(ns), &ns.iter().map(|_| val(1)).collect::<Vec<_>>()),
+            false => of_names(&names(ns)),
+        };
+        all.iter()
+            .enumerate()
+            .map(|(i, ns)| module(i, tree(ns)))
+            .collect()
+    };
+    let at = |m: u32, ir: bool, n: &Name| {
+        let all = if ir { extra } else { consts }[m as usize];
+        let i = all.iter().position(|s| is(n.as_obj(), s));
+        i.expect("a name of the module") as u32
+    };
+    let taken = |consts: &[Obj], extra: &[Obj]| taken_names(consts, extra, at);
+    let name = |module, ir, at, by| Taken { module, ir, at, by };
+    assert_eq!(
+        taken(&of(&consts, true), &of(&extra, false)),
+        [
+            // its helper is module 2's: that name is looked up among the IR's names first
+            name(0, false, 2, 2),
+            // `P.i._lam_0` is module 1's IR's
+            name(0, false, 3, 1),
+            // `P.d` is a constant of module 2
+            name(0, true, 0, 2),
+            // so is `P.h._boxed`
+            name(0, true, 2, 2),
+            // the boxed version of `P.i._lam_0` goes with it
+            name(0, true, 3, 1),
+            // `P.a` is a constant of module 0
+            name(1, true, 1, 0),
+            // `P.e._lam_0` is module 1's IR's
+            name(2, false, 2, 1),
+            // `P.f._closed_1` is module 0's IR's
+            name(2, true, 0, 0),
+        ]
+    );
+    let alone: [&[&str]; 3] = [&[], &["P.b"], &["P.g._lam_1"]];
+    assert_eq!(taken(&of(&consts, true), &of(&alone, false)), []);
+    assert_eq!(taken(&[], &[]), [], "a module that imports nothing");
+}
+
 /// spec 036 FR4: v4.37's per-module constant tries (`ModuleData.constTrie?`/`extraConstTrie?`,
 /// built by Lean's `ModuleData.setupTries` when it wrote the files) against the reference
 /// toolchain's (LEAN_SYSROOT, else `lean --print-prefix`): every module of its `Init`, read with
@@ -167,16 +235,7 @@ mod v4_37_reference {
     }
 
     fn lib_lean() -> PathBuf {
-        let root = match std::env::var_os("LEAN_SYSROOT") {
-            Some(p) => PathBuf::from(p),
-            None => {
-                let out = std::process::Command::new("lean")
-                    .arg("--print-prefix")
-                    .output()
-                    .expect("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH");
-                PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
-            }
-        };
+        let root = slean_test_env::stock_lean().expect("stock Lean");
         root.join("lib").join("lean")
     }
 

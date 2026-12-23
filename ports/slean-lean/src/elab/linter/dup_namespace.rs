@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::names::name;
+use crate::elab::declaration::components;
 use lean_obj::{LArray, LString, Obj};
 use lean_types::init::prelude::{Name, NameView, Syntax};
 use lean_types::lean::exception::Exception;
@@ -24,7 +25,7 @@ lean_obj::import! {
 }
 
 /// A generic `CommandElabM` action (built over CommandElabM's instances) run on the handle.
-fn run_command_action<T: lean_obj::Value>(m: &mut CommandM<'_>, act: Obj) -> R<T> {
+pub(crate) fn run_command_action<T: lean_obj::Value>(m: &mut CommandM<'_>, act: Obj) -> R<T> {
     <lean_obj::closure::Closure as lean_obj::Value>::from_obj(act)
         .call(m, Vec::new())
         .map(lean_obj::Value::from_obj)
@@ -156,13 +157,6 @@ pub fn get_alias_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> R<Vec<Syntax>> {
         }
     }
     Ok(aliases)
-}
-
-fn components(n: &Name) -> Vec<Name> {
-    crate::data::data::name::components(n.clone())
-        .iter()
-        .cloned()
-        .collect()
 }
 
 /// `dupNamespace.run`'s body (`dupNamespace._lam_1`, under `withSetOptionIn`).

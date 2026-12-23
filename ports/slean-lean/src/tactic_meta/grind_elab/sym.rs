@@ -89,19 +89,7 @@ pub fn eval_intro_core(t: &mut GrindTacticM<'_>, internalize: bool, ids: &[Synta
     replace_main_goal(t, List::cons(goal, List::nil()))
 }
 
-/// The export of `evalIntroCore` (`ids`, a `TSyntaxArray`, as the compiled array object).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalIntroCore",
-    boxed
-)]
-pub fn entry_eval_intro_core(t: &mut GrindTacticM<'_>, internalize: bool, ids: Obj) -> Res<()> {
-    let ids = lean_obj::LArray::<Syntax>::from_obj(ids);
-    let ids: Vec<Syntax> = ids.iter().cloned().collect();
-    eval_intro_core(t, internalize, &ids)
-}
-
 /// `evalIntrosCore internalize`: every binder introduced, then the goal internalized when asked.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalIntrosCore", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_intros_core(t: &mut GrindTacticM<'_>, internalize: bool) -> Res<()> {
     ensure_sym(t)?;
     let hyg = hygienic(t);
@@ -126,7 +114,6 @@ pub fn eval_intros_core(t: &mut GrindTacticM<'_>, internalize: bool) -> Res<()> 
 }
 
 /// `getOrCreateBackwardRule declName`: the declaration's backward rule, cached by name.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.getOrCreateBackwardRule", boxed, red_arg(x0, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn get_or_create_backward_rule(t: &mut GrindTacticM<'_>, decl_name: Name) -> Res<BackwardRule> {
     let cache = get(t).cache().clone();
     let by_name =
@@ -223,9 +210,6 @@ pub fn eval_sym_by_contra(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
 }
 
 /// `defaultDischargerConfig cfg`: one round of E-matching with few instances.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.defaultDischargerConfig"
-)]
 pub fn default_discharger_config(cfg: Config) -> Config {
     cfg.with_ematch(Nat::small(1))
         .with_gen(Nat::small(1))
@@ -234,7 +218,6 @@ pub fn default_discharger_config(cfg: Config) -> Config {
 }
 
 /// `mkDefaultDischarger goal`: `grind` on `goal` with `defaultDischargerConfig`.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.mkDefaultDischarger", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn mk_default_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
     let ctx = g.inner().ctx().clone();
     let cfg = default_discharger_config(ctx.config().clone());
@@ -322,10 +305,6 @@ name! {
 }
 
 /// `getOrCreateBackwardRuleFromTerm term`: the term's backward rule, cached by its source range.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.getOrCreateBackwardRuleFromTerm",
-    boxed
-)]
 pub fn get_or_create_backward_rule_from_term(
     t: &mut GrindTacticM<'_>,
     term: Syntax,
@@ -402,9 +381,7 @@ pub fn eval_sym_apply(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     use lean_types::lean::meta::sym::grind::ApplyResultView;
     ensure_sym(t)?;
-    if !crate::tactic_meta::grind_elab::runtime::stx_is_of_kind(stx, K_SYM_APPLY.get())
-        || num_args(stx) != 2
-    {
+    if !crate::tactic_meta::grind_elab::runtime::stx_is_of_kind(stx, K_SYM_APPLY.get()) {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
     let term = arg(stx, 1);
@@ -447,10 +424,6 @@ pub fn eval_sym_apply(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 
 /// `resolveExtraTheorems ids?`: the extra `simp` theorems, local hypotheses first by user name,
 /// then global declarations.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.resolveExtraTheorems",
-    boxed
-)]
 pub fn resolve_extra_theorems(
     t: &mut GrindTacticM<'_>,
     ids: &lean_types::Option<lean_obj::LArray<lean_types::init::prelude::TSyntax>>,
@@ -643,76 +616,6 @@ pub fn elab_simp_variant(
     let d = elab_opt_discharger(t, d_opt)?;
     let post = add_extra_theorems(t, post0, extra_thms, d)?;
     Ok((Methods::mk(pre, post), v.config().clone()))
-}
-
-/// The export of `elabOptSimproc`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.elabOptSimproc",
-    boxed
-)]
-pub fn entry_elab_opt_simproc(
-    t: &mut GrindTacticM<'_>,
-    stx: lean_types::Option<Syntax>,
-) -> Res<Obj> {
-    elab_opt_simproc(t, stx.get().cloned())
-}
-
-/// The export of `elabOptDischarger`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.elabOptDischarger",
-    boxed
-)]
-pub fn entry_elab_opt_discharger(
-    t: &mut GrindTacticM<'_>,
-    stx: lean_types::Option<Syntax>,
-) -> Res<Obj> {
-    elab_opt_discharger(t, stx.get().cloned())
-}
-
-/// The export of `addExtraTheorems`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.addExtraTheorems",
-    boxed
-)]
-pub fn entry_add_extra_theorems(
-    t: &mut GrindTacticM<'_>,
-    post: Obj,
-    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
-    d: Obj,
-) -> Res<Obj> {
-    add_extra_theorems(t, post, extra_thms, d)
-}
-
-/// The export of `mkSimpDefaultMethods`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.mkSimpDefaultMethods",
-    boxed
-)]
-pub fn entry_mk_simp_default_methods(
-    t: &mut GrindTacticM<'_>,
-    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
-    d: Obj,
-) -> Res<lean_types::lean::meta::sym::simp::simp_m::Methods> {
-    mk_simp_default_methods(t, extra_thms, d)
-}
-
-/// The export of `elabSimpVariant`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.elabSimpVariant",
-    boxed
-)]
-pub fn entry_elab_simp_variant(
-    t: &mut GrindTacticM<'_>,
-    variant_name: Name,
-    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
-) -> Res<
-    lean_types::Prod<
-        lean_types::lean::meta::sym::simp::simp_m::Methods,
-        lean_types::lean::meta::sym::simp::simp_m::Config,
-    >,
-> {
-    let (m, c) = elab_simp_variant(t, variant_name, extra_thms)?;
-    Ok(lean_types::Prod::new(m, c))
 }
 
 lean_obj::import! {

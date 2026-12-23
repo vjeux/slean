@@ -1,0 +1,48 @@
+One module takes six texts in turn, then goes back to the first, the second and the fifth: more than
+slean keeps of a module's files (four besides the current one), so some come back from there and some are
+built again. The body importers see and the one they do not change together.
+
+--! file Adv/A.lean
+def Adv.a : Nat := 1
+--! file Adv/M.lean
+module
+
+public section
+def Adv.m (n : Nat) : Nat := n + 1
+--! file Adv/B.lean
+import Adv.A
+import Adv.M
+def Adv.b : Nat := Adv.a * 100 + Adv.m 0
+--! file Main.lean
+import Adv.B
+def main : IO Unit := IO.println s!"{Adv.b} {Adv.a} {Adv.m 0}"
+--! probe
+#eval (Adv.b, Adv.a, Adv.m 0)
+#print Adv.m
+--! step 2
+--! edit Adv/A.lean: := 1 ==> := 2
+--! edit Adv/M.lean: n + 1 ==> n + 2
+--! step 3
+--! edit Adv/A.lean: := 2 ==> := 3
+--! edit Adv/M.lean: n + 2 ==> n + 3
+--! step 4
+--! edit Adv/A.lean: := 3 ==> := 4
+--! edit Adv/M.lean: n + 3 ==> n + 4
+--! step 5
+--! edit Adv/A.lean: := 4 ==> := 5
+--! edit Adv/M.lean: n + 4 ==> n + 5
+--! step 6
+--! edit Adv/A.lean: := 5 ==> := 6
+--! edit Adv/M.lean: n + 5 ==> n + 6
+--! step 1 again
+--! edit Adv/A.lean: := 6 ==> := 1
+--! edit Adv/M.lean: n + 6 ==> n + 1
+--! step 2 again
+--! edit Adv/A.lean: := 1 ==> := 2
+--! edit Adv/M.lean: n + 1 ==> n + 2
+--! step 5 again
+--! edit Adv/A.lean: := 2 ==> := 5
+--! edit Adv/M.lean: n + 2 ==> n + 5
+--! step one of them at 6, the other at 1
+--! edit Adv/A.lean: := 5 ==> := 6
+--! edit Adv/M.lean: n + 5 ==> n + 1

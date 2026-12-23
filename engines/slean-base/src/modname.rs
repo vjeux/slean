@@ -68,6 +68,12 @@ pub fn of_path(rel: &Path) -> Option<String> {
     (!parts.is_empty()).then(|| join(&parts))
 }
 
+/// The files of the module with key `key` relative to their search-path directory, without an
+/// extension ([`of_path`]'s inverse, with `/` on every platform): `Fc/Arxiv/2607.27197`.
+pub fn stem(key: &str) -> String {
+    split(key).join("/")
+}
+
 /// The file of the module with key `key` under `dir` with extension `ext` (no `.`): its
 /// components as the path's, then `.ext` added (never put in place of a component's own last
 /// `.`-part, as `Path::with_extension` would).
@@ -118,6 +124,7 @@ mod tests {
             of_path(Path::new("Fc/Arxiv/2607.27197")).as_deref(),
             Some("Fc.Arxiv.«2607.27197»")
         );
+        assert_eq!(stem(&key), "Fc/Arxiv/2607.27197");
         assert_eq!(
             path(Path::new("lib"), "Mathlib.Order.Basic", "slean"),
             Path::new("lib/Mathlib/Order/Basic.slean")

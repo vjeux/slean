@@ -1,0 +1,33 @@
+# Lean 4.33.1, 4.34.1
+a proof of a conjunction: not expanded; `rfl` fails; `simp` fails
+a proved conjunction: not expanded; `rfl` fails; `simp` fails
+by cases: not expanded; `rfl` fails; `simp` leaves a goal
+a proof of an equivalence: not expanded; `rfl` fails; `simp` fails
+the constructor itself: expanded; `rfl` proves it; `simp` proves it
+a value of a structure: expanded; `rfl` proves it; `simp` proves it
+a proof of `True`: expanded; `rfl` proves it; `simp` proves it
+an existential: not expanded; `rfl` proves it; `simp` proves it
+a value, only into `Prop`: expanded; `rfl` proves it; `simp` proves it
+of a type whose type is a definition: expanded; `rfl` proves it; `simp` proves it
+# Lean 4.35.0, 4.36.0
+a proof of a conjunction: not expanded; `rfl` fails; `simp` fails
+a proved conjunction: not expanded; `rfl` fails; `simp` fails
+by cases: not expanded; `rfl` proves it; `simp` proves it
+a proof of an equivalence: not expanded; `rfl` fails; `simp` fails
+the constructor itself: expanded; `rfl` proves it; `simp` proves it
+a value of a structure: expanded; `rfl` proves it; `simp` proves it
+a proof of `True`: expanded; `rfl` proves it; `simp` proves it
+an existential: not expanded; `rfl` proves it; `simp` proves it
+a value, only into `Prop`: expanded; `rfl` proves it; `simp` proves it
+of a type whose type is a definition: expanded; `rfl` proves it; `simp` proves it
+# Lean 4.37.0
+a proof of a conjunction: expanded; `rfl` proves it; `simp` proves it
+a proved conjunction: expanded; `rfl` proves it; `simp` proves it
+by cases: not expanded; `rfl` proves it; `simp` proves it
+a proof of an equivalence: expanded; `rfl` proves it; `simp` proves it
+the constructor itself: expanded; `rfl` proves it; `simp` proves it
+a value of a structure: expanded; `rfl` proves it; `simp` proves it
+a proof of `True`: expanded; `rfl` proves it; `simp` proves it
+an existential: not expanded; `rfl` proves it; `simp` proves it
+a value, only into `Prop`: not expanded; `rfl` proves it; `simp` proves it
+of a type whose type is a definition: expanded; `rfl` proves it; `simp` proves it

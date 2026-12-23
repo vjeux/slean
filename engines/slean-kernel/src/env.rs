@@ -22,8 +22,15 @@ struct Slot {
     order: u32,
 }
 
-/// [`Slot::at`]: the constant is `owned[at & !OWNED]`.
-const OWNED: u32 = 1 << 31;
+/// [`Slot::at`]: the constant is `owned[at & !OWNED]`. So an environment has fewer declarations and
+/// constants than this ([`crate::build_env`] refuses more; spec 014 FR82).
+pub(crate) const OWNED: u32 = 1 << 31;
+
+/// The place `at` of a declaration or a constant, below [`OWNED`]. (The names of a store are fewer,
+/// and a name is taken once.)
+fn place(at: usize) -> u32 {
+    slean_term::number(at, OWNED).expect("fewer than 2^31 declarations and constants")
+}
 
 /// The constants known to the kernel. The constants an export declares one by one are read in
 /// place, from the declarations the environment was built from ([`Env::of_decls`]): copying them
@@ -126,7 +133,7 @@ impl<'d> Env<'d> {
         if self.slot_of(n).is_some() {
             return false;
         }
-        let i = self.entries.len() as u32;
+        let i = place(self.entries.len());
         if Self::is_dense(n) {
             if self.dense.len() <= n.0 as usize {
                 self.dense.resize(n.0 as usize + 1, u32::MAX);
@@ -145,7 +152,7 @@ impl<'d> Env<'d> {
         if self.slot_of(n).is_some() {
             return false;
         }
-        let at = self.owned.len() as u32 | OWNED;
+        let at = place(self.owned.len()) | OWNED;
         self.owned.push(info);
         self.push(n, Slot { at, order })
     }
@@ -159,7 +166,7 @@ impl<'d> Env<'d> {
         self.push(
             c.name(),
             Slot {
-                at: k as u32,
+                at: place(k),
                 order,
             },
         )
@@ -168,7 +175,7 @@ impl<'d> Env<'d> {
     /// Replaces a constant in place (same name).
     pub fn replace(&mut self, info: ConstantInfo) {
         if let Some(i) = self.slot_of(info.name()) {
-            let at = self.owned.len() as u32 | OWNED;
+            let at = place(self.owned.len()) | OWNED;
             self.owned.push(info);
             self.entries[i as usize].at = at;
         }
@@ -212,6 +219,32 @@ mod tests {
             },
             is_unsafe: false,
         })
+    }
+
+    /// spec 014 FR82: an export with as many declarations as places have no number is declined, one
+    /// fewer is not, and no place past them is another's.
+    #[test]
+    fn a_declaration_past_the_last_place_is_declined() {
+        let store = slean_term::Store::new();
+        let decls: Vec<ExportDecl> = {
+            use slean_term::TermsMut;
+            let mut b = store.builder();
+            let ty = b.mk_sort(slean_term::LevelId::ZERO);
+            let names = ["a", "b", "c"].map(|s| b.mk_name_str(NameId::ANONYMOUS, s));
+            names.map(|n| ExportDecl::Constant(axiom(n.0, ty))).to_vec()
+        };
+        let store = store.freeze();
+        let env = crate::build_env_below(4, &store, &decls).expect("fewer than four");
+        assert_eq!(env.len(), 3);
+        let Err(e) = crate::build_env_below(3, &store, &decls) else {
+            panic!("three are not fewer than three");
+        };
+        assert_eq!((e.decl, e.name.as_str()), (2, "c"));
+        assert_eq!(e.error.failure, crate::error::Failure::Decline);
+        assert_eq!(place(OWNED as usize - 1), OWNED - 1);
+        for past in [OWNED as usize, 1 << 32] {
+            std::panic::catch_unwind(|| place(past)).expect_err("no place");
+        }
     }
 
     /// spec 014 FR69, FR20: a declared constant is read in place from its declaration, an added one is

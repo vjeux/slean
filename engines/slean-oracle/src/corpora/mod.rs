@@ -33,6 +33,8 @@ pub struct Options {
     /// Only the items of shard `(I, N)` (spec 040 FR91): the corpus split into N stable parts by a
     /// hash of each item's id (`shard_of`), so N parallel runs check it exactly once.
     pub shard: Option<(usize, usize)>,
+    /// The seed of a corpus that generates its programs, in place of its own (`--seed`).
+    pub seed: Option<u64>,
 }
 
 impl Options {

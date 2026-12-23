@@ -86,6 +86,11 @@ fn key_eq(k: &[u32], e: ExprId, tag: u32, a: &[u32], b: &[u32]) -> bool {
 }
 
 impl SubstMemo {
+    /// The heap bytes of its entries.
+    pub(crate) fn bytes(&self) -> usize {
+        self.table.capacity() * (std::mem::size_of::<Entry>() + 1) + self.keys.capacity() * 4
+    }
+
     /// The result of substitution `s` in `e` (its parts `a` and `b`: parameters and levels, or
     /// the terms and nothing), if kept.
     pub fn get(&self, e: ExprId, s: Subst, a: &[u32], b: &[u32]) -> Option<ExprId> {
@@ -108,13 +113,32 @@ impl SubstMemo {
 
     /// Keeps `result` as substitution `s` in `e` (its parts `a` and `b`).
     pub fn insert(&mut self, e: ExprId, s: Subst, a: &[u32], b: &[u32], result: ExprId) {
+        self.insert_below(u32::MAX, e, s, a, b, result);
+    }
+
+    /// [`SubstMemo::insert`] while the keys hold fewer than `most` words, whose places are 32-bit
+    /// numbers; past them the result is not kept, and made again when it is asked for (spec 014 FR82).
+    fn insert_below(
+        &mut self,
+        most: u32,
+        e: ExprId,
+        s: Subst,
+        a: &[u32],
+        b: &[u32],
+        result: ExprId,
+    ) {
+        let start = self.keys.len();
+        let Some(end) = crate::number(start + 3 + a.len() + b.len(), most) else {
+            return;
+        };
         let tag = s.tag();
         let hash = key_hash(e, tag, a, b);
-        let start = self.keys.len() as u32;
-        self.keys.extend([e.raw(), tag, a.len() as u32]);
+        // (Both are below `end`.)
+        let (start, params) = (start as u32, a.len() as u32);
+        self.keys.extend([e.raw(), tag, params]);
         self.keys.extend_from_slice(a);
         self.keys.extend_from_slice(b);
-        let len = self.keys.len() as u32 - start;
+        let len = end - start;
         self.table.insert_unique(
             spread(hash),
             Entry {
@@ -141,5 +165,26 @@ impl SubstMemo {
     /// Whether no result is kept.
     pub fn is_empty(&self) -> bool {
         self.table.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 014 FR82: once the keys have no place left, a result is not kept, and none is found
+    /// under another's key.
+    #[test]
+    fn a_result_past_the_last_key_is_not_kept() {
+        let mut m = SubstMemo::default();
+        let [x, y, z] = [7, 8, 9].map(ExprId);
+        // Four words each, and room for two: their end is below 9.
+        for (e, kept) in [(x, true), (y, true), (z, false)] {
+            m.insert_below(9, e, Subst::Rev, &[1], &[], e);
+            let got = m.get(e, Subst::Rev, &[1], &[]);
+            assert_eq!(got, kept.then_some(e));
+        }
+        assert_eq!(m.get(x, Subst::Rev, &[1], &[]), Some(x));
+        assert_eq!(m.len(), 2);
     }
 }

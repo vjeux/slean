@@ -13,7 +13,7 @@ pub const USAGE: &str =
     "  core-modules --toolchain DIR [--reference DIR] [--against DIR] [--json FILE]
       A toolchain whose library was built from source (`xtask slean --library-from-source`)
       checked module by module (spec 040 FR63): every core module of the stock release
-      (--reference, default elan's v4.37.0, the branch's release) against the toolchain's own `.slean`, as modules
+      (--reference, default stock Lean's) against the toolchain's own `.slean`, as modules
       (`slean_olean::equiv`: the same declarations but for theorem proofs); with --against,
       the `.slean` files of two such toolchains byte for byte (determinism). Exits 1 on any
       missing, extra or different module.
@@ -64,6 +64,39 @@ pub fn slean_modules(lib: &Path) -> std::collections::BTreeMap<String, PathBuf> 
         .collect()
 }
 
+/// The modules of the pack `core`, their files written under `to`, by module name: each one's `.olean`.
+fn unpacked(core: &Path, to: &Path) -> Result<std::collections::BTreeMap<String, PathBuf>, String> {
+    let at = |e: &dyn std::fmt::Display| format!("{}: {e}", core.display());
+    let pack = slean_pack::adapter::open_mapped(core).ok_or_else(|| at(&"no pack"))?;
+    let names = slean_pack::adapter::module_names(&pack).map_err(|e| at(&e))?;
+    let mut dirs = std::collections::BTreeSet::new();
+    let mut failed: Option<std::io::Error> = None;
+    // (one decoding of the pack's tables serves them all)
+    slean_pack::adapter::for_each_module_file(&pack, |info, bytes| {
+        let suffix = slean_pack::adapter::part_suffix(info.level).unwrap_or(".unknown");
+        let name = &names[info.module as usize];
+        let file = slean_base::modname::path(to, name, suffix.trim_start_matches('.'));
+        let dir = file.parent().unwrap_or(to);
+        let made = match dirs.insert(dir.to_path_buf()) {
+            true => std::fs::create_dir_all(dir),
+            false => Ok(()),
+        };
+        if let Err(e) = made.and_then(|()| std::fs::write(&file, bytes)) {
+            failed.get_or_insert(e);
+        }
+        Ok(())
+    })
+    .map_err(|e| at(&e))?;
+    if let Some(e) = failed {
+        return Err(format!("{}: {e}", to.display()));
+    }
+    let files = names.into_iter().map(|n| {
+        let file = slean_base::modname::path(to, &n, "olean");
+        (n, file)
+    });
+    Ok(files.collect())
+}
+
 /// Every stock module's verdict, with `compare` judging a pair (the stock `.olean`, the
 /// toolchain's `.slean`, the module's name), and the toolchain's modules the release lacks.
 pub fn check_with(
@@ -96,12 +129,34 @@ pub fn check_with(
 /// The stock module at `olean` and the toolchain's `.slean`, as modules: the number of theorem
 /// proofs that differ, or the first difference.
 fn compare_modules(olean: &Path, slean: &Path, name: &str) -> Result<usize, String> {
-    let x = slean_olean::image::Image::open_module(olean).map_err(|e| e.to_string())?;
-    let y = slean_image(slean, name)?;
-    slean_olean::equiv::equivalent(&x, &y)
+    use slean_olean::image::Image;
+    use slean_oracle::olean_store::ir_same;
+    let x = Image::open_module(olean).map_err(|e| e.to_string())?;
+    let y = match slean.extension() {
+        Some(e) if e == "olean" => Image::open_module(slean).map_err(|e| e.to_string())?,
+        _ => slean_image(slean, name)?,
+    };
+    // (its compiled code, where both have it in files of their own)
+    let code = |olean: &Path| -> Option<Image> {
+        let parts = ["ir.sig", "ir"].map(|e| olean.with_extension(e));
+        let parts: Vec<PathBuf> = parts.into_iter().filter(|p| p.is_file()).collect();
+        match parts.is_empty() {
+            true => None,
+            false => Image::open_chain(&parts).ok(),
+        }
+    };
+    let code_differs = match (code(olean), code(slean)) {
+        (Some(a), Some(b)) => !ir_same(&a, &b),
+        (a, b) => a.is_some() != b.is_some() && slean.extension().is_some_and(|e| e == "olean"),
+    };
+    slean_olean::equiv::equivalent_with(&x, &y, &ir_same)
         .map(|e| e.proofs_differ.len())
+        .map_err(|e| e.to_string())
+        .and_then(|n| match code_differs {
+            true => Err("its compiled code differs".to_string()),
+            false => Ok(n),
+        })
         .map_err(|e| {
-            let e = e.to_string();
             // spec 040 FR63: which names, when the names are what differs.
             match module_names(&x).zip(module_names(&y)) {
                 Some((a, b)) if e.contains("names") => format!("{e}: {}", name_difference(&a, &b)),
@@ -205,18 +260,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         args.value("toolchain")
             .ok_or_else(|| format!("--toolchain is required\n\nusage:\n{USAGE}"))?,
     );
-    let reference = match args.value("reference") {
-        Some(r) => PathBuf::from(r),
-        None => crate::stdlib::official_toolchain().ok_or_else(|| {
-            format!(
-                "no stock {} toolchain installed (pass --reference)",
-                slean_base::lean_release::TAG
-            )
-        })?,
-    };
+    let reference = crate::util::stock_dir(args.value("reference"))?;
     let lib = toolchain.join("lib/lean");
     let stock = stock_modules(&reference.join("lib/lean"));
-    let slean = slean_modules(&lib);
+    // (a toolchain holds the core library in one pack)
+    let core = lib.join(slean_pack::install::CORE);
+    let scratch = std::env::temp_dir().join(format!("slean-core-files-{}", std::process::id()));
+    let slean = match core.is_file() {
+        true => unpacked(&core, &scratch)?,
+        false => slean_modules(&lib),
+    };
     if slean.is_empty() {
         return Err(format!(
             "{}: no `.slean` module (a toolchain built with --library-from-source?)",
@@ -225,6 +278,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let t = std::time::Instant::now();
     let (verdicts, extra) = check_with(&stock, &slean, &compare_modules);
+    let _ = std::fs::remove_dir_all(&scratch);
     let (line, mut ok) = summary(&verdicts, &extra);
     println!("{line} in {} s", t.elapsed().as_secs());
     for (name, v) in &verdicts {

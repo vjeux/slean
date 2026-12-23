@@ -126,7 +126,7 @@ crate::static_name! {
 
 /// An I/O error lifted into `MetaM` (`liftIOCore`): an error at the current reference with the
 /// error's text.
-fn io_error_exception(
+pub(super) fn io_error_exception(
     m: &MetaM<'_>,
     err: lean_types::init::system::io_error::Error,
 ) -> lean_types::lean::exception::Exception {
@@ -902,7 +902,6 @@ pub mod exports {
 
     /// `realizeValue forConst key realize` with its four instances.
     #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("Lean.Meta.realizeValue", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5, x6, x7, x8, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn realize_value(
         m: &mut MetaM<'_>,
         inst_beq: lean_types::init::prelude::BEq<Obj>,
@@ -925,16 +924,6 @@ pub mod exports {
         )
     }
     use super::*;
-
-    /// `setAllDiagRanges snap pos endPos` (private).
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.setAllDiagRanges", world, boxed)]
-    pub fn set_all_diag_ranges(
-        snap: SnapshotTree,
-        pos: Position,
-        end_pos: Position,
-    ) -> SnapshotTree {
-        super::set_all_diag_ranges(&snap, &pos, &end_pos)
-    }
 }
 
 thread_local! {

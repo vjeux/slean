@@ -41,7 +41,6 @@ fn ext_id() -> usize {
 }
 
 /// `get'`: the order solver's state in the goal (`orderExt.getState`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.get'", boxed, red_arg(x0 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn get_prime(g: &mut GoalM<'_>) -> Res<State> {
     let id = ext_id();
     let s = g.with_state(|goal| goal.to_goal_state().sstates().get(id).cloned());
@@ -56,14 +55,6 @@ pub fn get_prime(g: &mut GoalM<'_>) -> Res<State> {
 pub fn modify_with(g: &mut GoalM<'_>, f: impl FnOnce(State) -> State) {
     let id = ext_id();
     crate::grind::goal_types::modify_solver_state(g, id, |s| f(State::from_obj(s)).into_obj());
-}
-
-/// `modify' f` with a Lean closure `f`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.modify'", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-pub fn modify_prime(g: &mut GoalM<'_>, f: Obj) -> Res<()> {
-    let f = Closure::from_obj(f);
-    modify_with(g, |s| State::from_obj(f.apply1(s.into_obj())));
-    Ok(())
 }
 
 /// `OrderM.run structId x`.
@@ -387,7 +378,6 @@ fn weight_sign(a: &Weight) -> std::cmp::Ordering {
 }
 
 /// `Weight.isNeg a`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.Weight.isNeg", boxed)]
 pub fn weight_is_neg(a: &Weight) -> bool {
     match weight_sign(a) {
         std::cmp::Ordering::Less => true,
@@ -397,7 +387,6 @@ pub fn weight_is_neg(a: &Weight) -> bool {
 }
 
 /// `Weight.isZero a`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.Weight.isZero", boxed)]
 pub fn weight_is_zero(a: &Weight) -> bool {
     weight_sign(a) == std::cmp::Ordering::Equal && !a.strict()
 }
@@ -478,22 +467,6 @@ pub fn to_propagate_pp(
     }
 }
 
-/// `Cnstr.getWeight`'s C entry signature (any carrier: the constraint's node type is erased).
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.Cnstr.getWeight", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
-pub fn entry_cnstr_get_weight(c: &Cnstr<lean_obj::Obj>) -> Weight {
-    cnstr_get_weight(Cnstr::<Nat>::cast_ref(c.obj()))
-}
-
-/// `ToPropagate.pp`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.ToPropagate.pp", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_to_propagate_pp(
-    m: &mut OrderM<'_>,
-    todo: lean_types::lean::meta::tactic::grind::order::types::ToPropagate,
-) -> Res<lean_types::lean::message::MessageData> {
-    let todo = &todo;
-    to_propagate_pp(m, todo)
-}
-
 /// `Cnstr.pp c`: `u ≤ v + k` / `u < v + k` (the offset omitted when zero), terms quoted when
 /// arithmetic.
 pub fn cnstr_pp(m: &mut OrderM<'_>, c: &Cnstr<Nat>) -> Res<lean_types::lean::message::MessageData> {
@@ -519,15 +492,6 @@ pub fn cnstr_pp(m: &mut OrderM<'_>, c: &Cnstr<Nat>) -> Res<lean_types::lean::mes
     } else {
         Ok(crate::m!(q(u), " ", op, " ", q(v)))
     }
-}
-
-/// `Cnstr.pp`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.Cnstr.pp", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_cnstr_pp(
-    m: &mut OrderM<'_>,
-    c: &Cnstr<Nat>,
-) -> Res<lean_types::lean::message::MessageData> {
-    cnstr_pp(m, c)
 }
 
 /// `OrderM.run`'s C entry signature (`x` a Lean `OrderM α`).
@@ -558,47 +522,11 @@ pub fn inst_lt_weight() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
 
-/// `Order.instDecidableLEWeight a b` (`Order/Util.lean`): `compare a b ≠ .gt`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.instDecidableLEWeight", boxed)]
-pub fn inst_decidable_le_weight(a: &Weight, b: &Weight) -> bool {
-    weight_compare(a, b) != std::cmp::Ordering::Greater
-}
-
-/// `Order.instDecidableLTWeight a b` (`Order/Util.lean`): `compare a b = .lt`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.instDecidableLTWeight", boxed)]
-pub fn inst_decidable_lt_weight(a: &Weight, b: &Weight) -> bool {
-    weight_compare(a, b) == std::cmp::Ordering::Less
-}
-
 // `Weight`'s `Ord`, `Add` and `ToString` instances (`Order/Util.lean`), built as Lean builds
 // them: paps over the functions (one-field classes: the closure itself).
 
 lean_obj::import! {
-    pap fn weight_compare_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Order_Weight_compare___boxed" / 2;
-    pap fn weight_add_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Order_Weight_add___boxed" / 2;
     pap fn weight_to_string_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Order_instToStringWeight___lam__0___boxed" / 1;
-}
-
-/// `instOrdWeight` (`compare := Weight.compare`).
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.Order.instOrdWeight",
-    module = "Lean.Meta.Tactic.Grind.Order.Util"
-)]
-pub fn inst_ord_weight() -> Obj {
-    static V: lean_obj::LeanLazy<Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(weight_compare_closure()));
-    V.get().clone()
-}
-
-/// `instAddWeight` (`add := Weight.add`).
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.Order.instAddWeight",
-    module = "Lean.Meta.Tactic.Grind.Order.Util"
-)]
-pub fn inst_add_weight() -> Obj {
-    static V: lean_obj::LeanLazy<Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(weight_add_closure()));
-    V.get().clone()
 }
 
 /// `instToStringWeight`'s `toString a`: `k`, or `k-ε` when strict.

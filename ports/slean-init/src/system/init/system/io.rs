@@ -8,7 +8,7 @@ use lean_types::init::data::to_string::basic::{ToString, ToStringApi as _};
 use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::init::system::io::{
-    BinOutput, BinOutputApi as _, Buffer, BufferApi as _, ChildApi as _, DirEntryApi as _,
+    BinOutput, BinOutputApi as _, Buffer, BufferApi as _, Child, ChildApi as _, DirEntryApi as _,
     FileType, MetadataApi as _, Output, OutputApi as _, SpawnArgs, SpawnArgsApi as _, Stdio,
     StdioConfig, StdioConfigApi as _, Stream, StreamApi as _,
 };
@@ -103,7 +103,7 @@ pub fn mk_ref(a: Obj) -> Obj {
 /// `IO.sleep ms` (BaseIO): `dbgSleep ms`, the thread paused for `ms` milliseconds.
 #[lean_obj::lean_export("IO.sleep", world, boxed)]
 pub fn sleep(ms: u32) {
-    std::thread::sleep(std::time::Duration::from_millis(u64::from(ms)));
+    slean_rt_core::task::sleep(ms);
 }
 
 /// `IO.addHeartbeats count` (BaseIO): the thread's heartbeat counter moved by `count`.
@@ -219,7 +219,8 @@ pub fn handle_read_to_end(h: &Obj) -> IoResult<LString> {
 /// then to its end.
 #[lean_obj::lean_export("IO.FS.readBinFile", io, boxed)]
 pub fn read_bin_file(fname: &FilePath) -> IoResult<ByteArray> {
-    let size = lean_types::externs::init::system::io::metadata(fname)?.byte_size() as usize;
+    let md = slean_rt_core::observe::own(|| lean_types::externs::init::system::io::metadata(fname));
+    let size = md?.byte_size() as usize;
     let h = lean_types::externs::init::system::io::mk(fname, MODE_READ)?;
     let buf = if size > 0 {
         lean_types::externs::init::system::io::handle_read(&h, size)?
@@ -258,12 +259,15 @@ pub fn write_bin_file(fname: &FilePath, content: &ByteArray) -> IoResult<()> {
 /// directory.
 #[lean_obj::lean_export("System.FilePath.isDir", world, boxed)]
 pub fn is_dir(p: &FilePath) -> bool {
-    lean_types::externs::init::system::io::metadata(p).is_ok_and(|m| m.r#type() == FileType::Dir)
+    slean_rt_core::observe::own(|| {
+        lean_types::externs::init::system::io::metadata(p)
+            .is_ok_and(|m| m.r#type() == FileType::Dir)
+    })
 }
 
 /// `System.FilePath.pathExists p` (BaseIO): whether the path's metadata (through symlinks) can be
 /// read, asked without its size (slean-rt's `path_exists`: a module part slean serves from a
-/// `.slean`, spec 017 FR45, is not decoded for it).
+/// `.slean`, spec 017 FR45, is not decoded for it; `path_exists_on_disk` serves none).
 #[lean_obj::lean_export("System.FilePath.pathExists", world, boxed)]
 pub fn path_exists(p: &FilePath) -> bool {
     slean_rt_core::io::path_exists(p.to_string().as_bytes())
@@ -514,6 +518,26 @@ fn dedicated_task(
     io_as_task(f.into_obj(), Nat::from_u64(PRIORITY_DEDICATED))
 }
 
+/// A process of [`bin_output`]'s, started.
+pub struct Started {
+    /// The process, its standard input taken.
+    child: Child,
+    /// The task that writes its standard input.
+    written: std::option::Option<Task<Except<Error, Obj>>>,
+}
+
+impl Started {
+    /// The process's streams, its standard input taken (or null).
+    fn stdio() -> StdioConfig {
+        StdioConfig::mk(Stdio::Null, Stdio::Piped, Stdio::Piped)
+    }
+
+    /// `IO.Process.Child.pid`.
+    pub fn pid(&self) -> u32 {
+        lean_types::externs::init::system::io::child_pid(&Started::stdio(), &self.child)
+    }
+}
+
 /// `IO.Process.binOutput args input?`: the process run to completion with its exit code and its
 /// standard output and error as bytes, its standard input `input?` (or null). The input is
 /// written on a task of its own while the output is read, so the child need not read all of it
@@ -521,9 +545,12 @@ fn dedicated_task(
 /// error); write and read errors are thrown once the child has exited, in that order.
 #[lean_obj::lean_export("IO.Process.binOutput", io, boxed)]
 pub fn bin_output(args: SpawnArgs, input: Option<ByteArray>) -> IoResult<BinOutput> {
+    bin_output_of(spawn_for_bin_output(args, input)?)
+}
+
+/// [`bin_output`]'s process, started.
+fn spawn_for_bin_output(args: SpawnArgs, input: Option<ByteArray>) -> IoResult<Started> {
     let piped = |stdin| StdioConfig::mk(stdin, Stdio::Piped, Stdio::Piped);
-    // The configuration of the child once its standard input is taken (or null).
-    let cfg = piped(Stdio::Null);
     let (child, written) = match input.get() {
         Some(input) => {
             let args = args.with_to_stdio_config(piped(Stdio::Piped));
@@ -556,12 +583,18 @@ pub fn bin_output(args: SpawnArgs, input: Option<ByteArray>) -> IoResult<BinOutp
             None,
         ),
     };
+    Ok(Started { child, written })
+}
+
+/// What [`bin_output`]'s process wrote, once it ended.
+fn bin_output_of(started: Started) -> IoResult<BinOutput> {
+    let Started { child, written } = started;
     let stdout = dedicated_task(vec![child.stdout().clone()], |caps| {
         read_bin_to_end(&caps[0]).map(Value::into_obj)
     });
     // `child.stderr.readBinToEnd.toBaseIO`: its error is thrown after the others.
     let stderr = read_bin_to_end(child.stderr());
-    let exit_code = lean_types::externs::init::system::io::child_wait(&cfg, &child)?;
+    let exit_code = lean_types::externs::init::system::io::child_wait(&Started::stdio(), &child)?;
     if let Some(written) = &written {
         task_result(written)?;
     }
@@ -587,9 +620,19 @@ pub fn decode_output(cmd: &LString, stream: &LString, bytes: ByteArray) -> IoRes
 #[lean_obj::lean_export("IO.Process.output", io, boxed)]
 pub fn output(args: SpawnArgs, input: Option<LString>) -> IoResult<Output> {
     let cmd = args.cmd().clone();
-    let out = bin_output(args, utf8_input(input))?;
-    let stdout = decode_output(&cmd, &LString::new("standard output"), out.stdout().clone())?;
-    let stderr = decode_output(&cmd, &LString::new("standard error"), out.stderr().clone())?;
+    output_of(&cmd, spawn_for_output(args, input)?)
+}
+
+/// [`output`]'s process, started.
+pub fn spawn_for_output(args: SpawnArgs, input: Option<LString>) -> IoResult<Started> {
+    spawn_for_bin_output(args, utf8_input(input))
+}
+
+/// What [`output`]'s process ([`spawn_for_output`] of the command `cmd`) wrote, once it ended.
+pub fn output_of(cmd: &LString, started: Started) -> IoResult<Output> {
+    let out = bin_output_of(started)?;
+    let stdout = decode_output(cmd, &LString::new("standard output"), out.stdout().clone())?;
+    let stderr = decode_output(cmd, &LString::new("standard error"), out.stderr().clone())?;
     Ok(Output::mk(out.exit_code(), stdout, stderr))
 }
 

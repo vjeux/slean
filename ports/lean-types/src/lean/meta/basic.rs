@@ -279,7 +279,6 @@ pub struct SynthInstanceCacheKey {
 
 #[lean_obj::lean_struct("Lean.Meta.SynthInstanceRelevantLocalInsts")]
 #[derive(LeanBEq)]
-#[lean(skip(BEq))]
 pub struct SynthInstanceRelevantLocalInsts {
     classes: lean_obj::LArray<crate::init::prelude::Name>,
     canon_local_insts: lean_obj::LArray<crate::lean::metavar_context::LocalInstance>,

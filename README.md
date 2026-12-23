@@ -19,18 +19,20 @@ Pre-built toolchains for Linux (`x86_64`, `aarch64`), macOS (`darwin_aarch64`, `
 ### With `elan` (recommended)
 
 ```bash
-elan toolchain install vjeux/slean:v4.36.0-slean.1.7.0
+elan toolchain install vjeux/slean:v4.36.0-slean.1.9.0
 ```
 
 ### Standalone bootstrapper (without `elan`)
 
-Download `slean-install-<platform>` (~1.2 MB) from the [v4.36.0-slean.1.7.0 release](https://github.com/vjeux/slean/releases/tag/v4.36.0-slean.1.7.0) and run:
+Download `slean-install-<platform>` (~1.2 MB) from the [v4.36.0-slean.1.9.0 release](https://github.com/vjeux/slean/releases/tag/v4.36.0-slean.1.9.0) and run:
 
 ```bash
-./slean-install-linux --tag v4.36.0-slean.1.7.0
+./slean-install-linux --tag v4.36.0-slean.1.9.0
 ```
 
 It verifies the release archive against `SHA256SUMS` and installs the toolchain into your `elan` toolchain directory.
+
+**Windows without administrator rights:** both ways fail for releases up to `1.9.0` (`os error 1314`). Turn on Developer Mode first (Settings → System → For developers), or use the workaround in [#29](https://github.com/vjeux/slean/issues/29).
 
 ### Supported platforms
 
@@ -48,16 +50,16 @@ It verifies the release archive against `SHA256SUMS` and installs the toolchain 
 
 - **Run one command without touching your project:**
   ```bash
-  elan run vjeux/slean:v4.36.0-slean.1.7.0 lake build
+  elan run vjeux/slean:v4.36.0-slean.1.9.0 lake build
   ```
 - **Set a local directory override (does not edit `lean-toolchain`):**
   ```bash
-  elan override set vjeux/slean:v4.36.0-slean.1.7.0
+  elan override set vjeux/slean:v4.36.0-slean.1.9.0
   lake build
   ```
 - **Or pin directly in `lean-toolchain`:**
   ```text
-  vjeux/slean:v4.36.0-slean.1.7.0
+  vjeux/slean:v4.36.0-slean.1.9.0
   ```
 - **Verify `slean` is active:**
   ```bash
@@ -68,7 +70,7 @@ It verifies the release archive against `SHA256SUMS` and installs the toolchain 
 
 ## Built-in features
 
-- **Built-in REPL (`lake env lean repl`):** 100% JSON-compatible with the [community Lean `repl`](https://github.com/leanprover-community/repl), plus proof-state snapshots, pipelined lookahead, multi-client `--serve` sharing one imported environment, and pointer-free `.slean` pickles.
+- **Built-in REPL (`lake env lean repl`):** 100% JSON-compatible with the [community Lean `repl`](https://github.com/leanprover-community/repl), plus proof-state snapshots, commands and tactics checked side by side when a request lists them, multi-client `--serve`, and pointer-free `.slean` pickles.
 - **Compact `.slean` CDN (on by default; `SLEAN_CDN=0` turns it off):** downloads compact, pointer-free `.slean` package packs of Mathlib from [vjeux/slean-cdn](https://github.com/vjeux/slean-cdn) instead of `lake exe cache get`.
 - **Safe disk loading (no arbitrary code execution):** structural validation of `.olean` regions (pointer bounds, alignment, tags, bignums), pointer-free `.slean` packs, and Cranelift JIT/AOT execution for pure-Lean `precompileModules` libraries without downloading or `dlopen`-ing untrusted `.so` plugins.
 

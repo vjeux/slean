@@ -71,7 +71,7 @@ fn state(env: &LeanEnvironment) -> SimpleGroundExtState {
 /// `simpleGroundDeclExt.getState env` for a lookup of `decl_name` only: spec 031 FR99, recorded as
 /// a read of that key (the state is a map by name).
 fn state_at(env: &LeanEnvironment, decl_name: &Name) -> SimpleGroundExtState {
-    if slean_record::wants_reads() {
+    if slean_record::active() {
         slean_record::keyed::read(
             slean_record::keyed::ext_fp(
                 &lean_types::lean::environment::EnvExtensionApi::name(ext()).clone(),
@@ -120,12 +120,6 @@ pub fn get_simple_ground_expr_ref(
         .cloned()
 }
 
-/// `Lean.Compiler.LCNF.getSimpleGroundExpr`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getSimpleGroundExpr", boxed)]
-pub fn get_simple_ground_expr(env: LeanEnvironment, decl_name: &Name) -> LOption<SimpleGroundExpr> {
-    LOption::from_option(get_simple_ground_expr_ref(&env, decl_name))
-}
-
 /// `Lean.Compiler.LCNF.getSimpleGroundExprWithResolvedRefs` on a borrowed environment: through
 /// `reference`s to an actual value.
 pub fn get_simple_ground_expr_with_resolved_refs_ref(
@@ -142,25 +136,9 @@ pub fn get_simple_ground_expr_with_resolved_refs_ref(
     }
 }
 
-/// `Lean.Compiler.LCNF.getSimpleGroundExprWithResolvedRefs`.
-pub fn get_simple_ground_expr_with_resolved_refs(
-    env: LeanEnvironment,
-    decl_name: &Name,
-) -> LOption<SimpleGroundExpr> {
-    LOption::from_option(get_simple_ground_expr_with_resolved_refs_ref(
-        &env, decl_name,
-    ))
-}
-
 /// `Lean.Compiler.LCNF.isSimpleGroundDecl` on a borrowed environment.
 pub fn is_simple_ground_decl_ref(env: &LeanEnvironment, decl_name: &Name) -> bool {
     const_names(&state_at(env, decl_name)).contains(decl_name)
-}
-
-/// `Lean.Compiler.LCNF.isSimpleGroundDecl`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.isSimpleGroundDecl", boxed)]
-pub fn is_simple_ground_decl(env: LeanEnvironment, decl_name: &Name) -> bool {
-    is_simple_ground_decl_ref(&env, decl_name)
 }
 
 /// `Lean.Compiler.LCNF.uint64ToByteArrayLE`.
@@ -169,7 +147,6 @@ pub fn uint64_to_byte_array_le_rs(n: u64) -> Vec<u8> {
 }
 
 /// `Lean.Compiler.LCNF.uint64ToByteArrayLE`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.uint64ToByteArrayLE", boxed)]
 pub fn uint64_to_byte_array_le(n: u64) -> LArray<Boxed<u8>> {
     bytes_array(&uint64_to_byte_array_le_rs(n))
 }
@@ -832,15 +809,6 @@ pub fn decl_detect_simple_ground(m: &mut CompilerM<'_>, d: &Decl) -> Result<Obj,
 #[allow(dead_code)]
 fn _unused(n: &Name) -> Option<&str> {
     name1(n)
-}
-
-/// `Lean.Compiler.LCNF.getSimpleGroundExprWithResolvedRefs` (owned name).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getSimpleGroundExprWithResolvedRefs")]
-pub fn get_simple_ground_expr_with_resolved_refs_entry(
-    env: LeanEnvironment,
-    decl_name: Name,
-) -> LOption<SimpleGroundExpr> {
-    get_simple_ground_expr_with_resolved_refs(env, &decl_name)
 }
 
 /// `Lean.Compiler.LCNF.Decl.detectSimpleGround` (owned declaration).

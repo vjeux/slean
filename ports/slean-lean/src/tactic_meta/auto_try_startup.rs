@@ -52,7 +52,10 @@ pub fn init_fn_tactic_try_on_empty_by() -> Result<
         crate::data::data::options::name("tactic.tryOnEmptyBy"),
         false,
         "deprecated alias for `autoTry.onEmptyProof`",
-        crate::data::data::options::name("Lean.Elab.Tactic.AutoTry.tactic.tryOnEmptyBy"),
+        crate::data::data::options::private_name(
+            "Lean.Elab.Tactic.AutoTry",
+            "Lean.Elab.Tactic.AutoTry.tactic.tryOnEmptyBy",
+        ),
         "2026-06-29",
         Some("use `autoTry.onEmptyProof` instead"),
     )

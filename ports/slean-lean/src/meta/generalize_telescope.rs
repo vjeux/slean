@@ -10,10 +10,9 @@ use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, Nat, Obj, Value};
+use lean_obj::{LArray, Obj, Value};
 use lean_types::init::meta_types::Occurrences;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::meta::generalize_telescope::Entry as LEntry;
 
 type R<T> = MetaResult<T>;
 
@@ -130,59 +129,6 @@ pub mod exports {
             .map_err(Exception::from_obj)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.GeneralizeTelescope.updateTypes", boxed)]
-    pub fn update_types(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        e_new: &Expr,
-        entries: LArray<LEntry>,
-        i: Nat,
-    ) -> R<LArray<LEntry>> {
-        let mut es: Vec<Entry> = entries
-            .iter()
-            .map(|x| Entry {
-                expr: x.expr().clone(),
-                ty: x.r#type().clone(),
-                modified: x.modified(),
-            })
-            .collect();
-        let i = i
-            .to_u64()
-            .map(|i| i as usize)
-            .unwrap_or(usize::MAX)
-            .min(es.len());
-        super::update_types(m, &e, e_new, &mut es, i)?;
-        Ok(LArray::from_vec(
-            es.into_iter()
-                .map(|x| LEntry::mk(x.expr, x.ty, x.modified))
-                .collect(),
-        ))
-    }
-    #[lean_obj::lean_export("Lean.Meta.GeneralizeTelescope.generalizeTelescopeAux", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-    pub fn generalize_telescope_aux(
-        m: &mut MetaM<'_>,
-        k: Obj,
-        entries: LArray<LEntry>,
-        i: Nat,
-        fvars: LArray<Expr>,
-    ) -> R<Obj> {
-        let es: Vec<Entry> = entries
-            .iter()
-            .map(|x| Entry {
-                expr: x.expr().clone(),
-                ty: x.r#type().clone(),
-                modified: x.modified(),
-            })
-            .collect();
-        let i = i.to_u64().map(|i| i as usize).unwrap_or(usize::MAX);
-        super::aux(
-            m,
-            &|m, fv| call_k(m, &k, fv),
-            es,
-            i,
-            fvars.iter().cloned().collect(),
-        )
-    }
     #[lean_obj::lean_export("Lean.Meta.generalizeTelescope", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn generalize_telescope(m: &mut MetaM<'_>, es: LArray<Expr>, k: Obj) -> R<Obj> {
         let es: Vec<Expr> = es.iter().cloned().collect();

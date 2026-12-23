@@ -7,7 +7,7 @@
 //! `CollectM := ReaderT BVDecideConfig StateRefT State GoalM` is the `GoalM` handle with the
 //! configuration and the collected hypotheses passed along.
 
-use crate::core::rt::message::{MessageData, of_expr, of_str};
+use crate::core::rt::message::{of_expr, of_str};
 use lean_obj::LArray;
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
@@ -565,6 +565,3 @@ pub fn entry_setup_target(m: &mut PreProcessM<'_>) -> Res<lean_types::Option<LAr
         None => lean_types::Option::none(),
     })
 }
-
-#[allow(dead_code)]
-fn _unused(_: MessageData) {}

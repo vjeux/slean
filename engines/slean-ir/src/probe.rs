@@ -10,7 +10,7 @@
 //! once per symbol per process. A module whose initializer the process lacks has none of its
 //! natives used (FR16): its initializer's symbol is the one logged, with the module's name.
 
-use std::sync::{Mutex, OnceLock};
+use slean_base::sync::{Mutex, OnceLock};
 
 use crate::code::FxSet;
 use crate::name::{Comp, Name};

@@ -26,13 +26,12 @@ pub(crate) fn rpc_encodable(info: &Info) -> Tokens {
             let encs = fields.iter().map(|f| {
                 let get = access(quote!(self), f);
                 // A field read as another type with the same object (`cast`): its instance.
-                if let Some(c) = &f.cast {
-                    let k = lit(f.name.trim_end_matches('?'));
-                    return quote! {
-                        let v = <#c as #rt::RpcEncodable>::rpc_encode::<R>(<#c as lean_obj::Value>::cast_ref(lean_obj::Value::as_obj(#get)), #st);
-                        #pairs.push((lean_obj::LString::new(#k), v));
-                    };
-                }
+                let get = match &f.cast {
+                    Some(c) => {
+                        quote!(<#c as lean_obj::Value>::cast_ref(lean_obj::Value::as_obj(#get)))
+                    }
+                    None => get,
+                };
                 match f.name.strip_suffix('?') {
                     Some(k) => {
                         let k = lit(k.trim_end_matches('?'));

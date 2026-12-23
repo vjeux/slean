@@ -151,7 +151,6 @@ fn elab_config_with(
 }
 
 /// `elabGrindConfig cfg init logExceptions`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.elabGrindConfig", boxed, red_arg(x0, x1, x2, x3 borrowed, x5 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn elab_grind_config(t: &mut TacticM<'_>, cfg: Syntax, init: Config, log: bool) -> Res<Config> {
     elab_config_with(
         t,
@@ -249,7 +248,6 @@ pub fn elab_grobner_config(
 
 /// `elabConfigItems init items`: the items applied to `init`, nothing logged, then
 /// `elabDeprecatedSplits`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.elabConfigItems", boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_config_items(m: &mut TermM<'_>, init: Config, items: LArray<Syntax>) -> Res<Config> {
     let cfg = slean_init::core_data::init::prelude::mk_null_node(items);
     let config = elab_grind_config_core(
@@ -299,20 +297,6 @@ pub fn with_config_items<R>(
         .with_active_solvers(active_solvers);
     let c = c.with_ctx(gctx);
     with_ctx(t, &c, k)
-}
-
-/// The export of `withConfigItems`: `k` is the Lean closure.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.withConfigItems", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_with_config_items(
-    t: &mut GrindTacticM<'_>,
-    items: LArray<Syntax>,
-    k: lean_obj::Obj,
-) -> Res<lean_obj::Obj> {
-    let k = lean_obj::closure::Closure::from_obj(k);
-    with_config_items(t, items, |t| {
-        k.call(t, vec![])
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-    })
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

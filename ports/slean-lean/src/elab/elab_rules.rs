@@ -4,9 +4,10 @@
 
 #![forbid(unsafe_code)]
 
+use super::macro_rules::attributes;
 use crate::elab::macro_arg_util::command_quot;
 use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name};
-use crate::elab::syntax::{expand_no_kind_macro_rules_aux, throw_error_at_cmd};
+use crate::elab::syntax::expand_no_kind_macro_rules_aux;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax, SyntaxApi};
@@ -46,24 +47,7 @@ fn s(t: &str) -> MessageData {
 
 /// `throwError msg` at `CommandElabM`.
 fn throw_error<T>(m: &mut CommandM<'_>, mm: MessageData) -> R<T> {
-    crate::elab::syntax::throw_error_cmd(m, mm)
-}
-
-/// `@[$attrs,*]` for an array of attribute instances: `mkAtom ","` separators.
-fn attributes(q: &Quot, attrs: Vec<Syntax>) -> Syntax {
-    let mut items = Vec::new();
-    for (i, a) in attrs.into_iter().enumerate() {
-        if i > 0 {
-            items.push(slean_init::core_data::init::prelude::mk_atom(LString::new(
-                ",",
-            )));
-        }
-        items.push(a);
-    }
-    q.node(
-        term("attributes"),
-        vec![q.atom("@["), q.null(items), q.atom("]")],
-    )
+    crate::elab::log::throw_error(m, mm)
 }
 
 fn opt(q: &Quot, x: Option<Syntax>) -> Syntax {
@@ -262,7 +246,7 @@ pub fn elab_elab_rules_aux(
             crate::data::vocab::message::message_of_name(cat_name),
             s("` does not support expected type specification"),
         ]);
-        return throw_error_at_cmd(m, exp_id, mm);
+        return crate::elab::log::throw_error_at(m, exp_id, mm);
     }
     if is("term") {
         let attrs = mk_attrs(m, &["term_elab"]);

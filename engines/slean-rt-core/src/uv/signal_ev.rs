@@ -30,7 +30,7 @@ pub struct Signal {
 }
 
 impl Signal {
-    pub const fn new() -> Signal {
+    pub fn new() -> Signal {
         Signal {
             handle: Handle::new(Kind::Signal),
             signum: 0,
@@ -79,11 +79,14 @@ mod imp {
     static TABLE_LOCK: AtomicBool = AtomicBool::new(false);
 
     fn table_lock() {
-        while TABLE_LOCK
-            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
-            .is_err()
+        let mut spinning = slean_base::sync::Spinning::new();
+        // spec 010 FR69: the swap is tried only when the lock reads free
+        while TABLE_LOCK.load(Ordering::Relaxed)
+            || TABLE_LOCK
+                .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
+                .is_err()
         {
-            core::hint::spin_loop();
+            spinning.pause();
         }
     }
 
@@ -364,7 +367,7 @@ mod imp {
 #[cfg(windows)]
 mod imp {
     use super::*;
-    use std::sync::{Mutex, OnceLock};
+    use slean_base::sync::{Mutex, OnceLock};
 
     struct WinState {
         async_fd: super::super::net_os::RawSock,

@@ -4,6 +4,7 @@
 
 use crate::elab::def_view::{def_kind_is_example, def_kind_is_theorem};
 use crate::elab::options::name_of;
+use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -19,13 +20,8 @@ use lean_types::{List, ListApi, Option as LOption, OptionApi};
 
 type Result<T> = core::result::Result<T, Exception>;
 
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
-
 fn throw_error<T>(m: &mut TermM<'_>, msg: &str) -> Result<T> {
-    crate::elab::term::term_elab_m::throw_error_spec(m, text(msg))
-        .map(|_| unreachable!("throwError returns no value"))
+    crate::core::rt::monad_env::throw_error(m, text(msg))
 }
 
 fn name_beq(a: &Name, b: &Name) -> bool {
@@ -507,8 +503,7 @@ pub fn check_let_recs_to_lift_types(
             );
             let r = to_lift.r#ref().clone();
             return crate::elab::term::term_elab_m::with_ref(m, &r, |m| {
-                crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-                    .map(|_| unreachable!("throwError returns no value"))
+                crate::core::rt::monad_env::throw_error(m, msg)
             });
         }
     }
@@ -658,10 +653,11 @@ pub fn push_main(
         let data = header.to_def_view_elab_header_data();
         let termination =
             crate::elab::mutual_def::decl_val_to_termination_hint(m, view.value().clone())?;
-        let main_val = main_vals
-            .get(i)
-            .cloned()
-            .expect("pushMain: a value per header");
+        let main_val = crate::elab_decl::util::get_bang(
+            main_vals,
+            i,
+            crate::meta::meta_tactic::calls::default_expr,
+        );
         let termination =
             crate::elab::pre_definition::termination_hint::termination_hints_remember_extra_params(
                 data.num_params(),
@@ -696,7 +692,7 @@ pub fn push_main(
                 text("` is not a proposition"),
                 crate::data::vocab::message_format::indent_expr_port(ty),
             ];
-            crate::elab::log::term_throw_error_at::<lean_obj::Obj>(
+            crate::elab::log::throw_error_at::<_, lean_obj::Obj>(
                 m,
                 view.r#ref(),
                 parts
@@ -751,7 +747,7 @@ pub fn check_all_decl_names_distinct(
             );
             let dup_stx = dup_stx.clone();
             crate::core::rt::log::log_error_at(m, &dup_stx, msg.clone())?;
-            crate::elab::log::term_throw_error_at::<lean_obj::Obj>(m, pre_def.r#ref(), msg)?;
+            crate::elab::log::throw_error_at::<_, lean_obj::Obj>(m, pre_def.r#ref(), msg)?;
             unreachable!("throwErrorAt returns no value");
         }
         match names
@@ -1113,7 +1109,7 @@ pub fn with_header_sec_vars(
                         crate::data::vocab::expr::mk_fvar(id),
                         "`"
                     );
-                    return crate::elab::port_util::throw_error(m, msg);
+                    return crate::elab::port_util::throw_error(m.inner_mut(), msg);
                 }
             }
         }
@@ -2534,7 +2530,7 @@ pub fn command_elab_mutual_def(
             is_example,
         )?;
         if ds.len() > 1 && crate::elab::decl_modifiers::modifiers_is_nonrec(&modifiers) {
-            crate::elab::syntax::throw_error_at_cmd::<()>(
+            crate::elab::log::throw_error_at::<_, ()>(
                 m,
                 &d,
                 text("invalid use of 'nonrec' modifier in 'mutual' block"),
@@ -2904,23 +2900,17 @@ pub fn term_elab_mutual_def(
             return elab_mutual_def_go(m, vars, sc, views);
         }
         // `withoutModifyingEnv do withSaveInfoContext do try go finally reportDiag`
-        use crate::core::rt::CoreOps;
-        let saved_env = m.inner().inner().env();
-        let env = crate::env::environment::unlock_async(saved_env.clone());
-        // `withEnv env x`: `setEnv env`, then `x`, then `setEnv saved` (also when `x` fails), each a
-        // `MetaM` `modifyEnv` that resets Meta's caches as well as Core's
-        crate::meta::imports::meta_modify_env(m.inner_mut(), |_| env);
-        let r = crate::elab::info_tree::main::with_save_info_context_term(m, |m| {
-            let r = elab_mutual_def_go(m, vars, sc, views);
-            let d = crate::meta::diagnostics::exports::report_diag(m.inner_mut());
-            match (r, d) {
-                (_, Err(e)) => Err(e),
-                (Err(e), Ok(_)) => Err(e),
-                (Ok(()), Ok(_)) => Ok(()),
-            }
-        });
-        crate::meta::imports::meta_modify_env(m.inner_mut(), |_| saved_env);
-        r
+        crate::env::monad_env::without_modifying_env(m, |m| {
+            crate::elab::info_tree::main::with_save_info_context_term(m, |m| {
+                let r = elab_mutual_def_go(m, vars, sc, views);
+                let d = crate::meta::diagnostics::exports::report_diag(m.inner_mut());
+                match (r, d) {
+                    (_, Err(e)) => Err(e),
+                    (Err(e), Ok(_)) => Err(e),
+                    (Ok(()), Ok(_)) => Ok(()),
+                }
+            })
+        })
     }
 }
 
@@ -2974,6 +2964,11 @@ pub fn elab_mutual_def_go(
         })?;
         expanded.push(r);
     }
+    // spec 033 FR12: what the command declares is a claim, an `example` too
+    crate::env::claims::declared(
+        &crate::core::rt::CoreOps::env(m.inner().inner()),
+        expanded.iter().map(|e| e.decl_name()),
+    );
     for (view, decl_id) in views.iter().zip(expanded.iter()) {
         let name = decl_id.decl_name().clone();
         match view.modifiers().compute_kind() {
@@ -4104,8 +4099,10 @@ pub fn elab_mutual_def_elab_async(
                 .map_err(|e| e.into_obj())
         });
         let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-        profileit_term(m, "elaboration", &opts, Name::anonymous(), act.into_obj())
-            .map_err(|e| e.into_obj())
+        let r = profileit_term(m, "elaboration", &opts, Name::anonymous(), act.into_obj())
+            .map_err(|e| e.into_obj());
+        crate::meta::arena::declaration_done();
+        r
     });
     let ct = cancel_tk.clone();
     let hdn = header.to_def_view_elab_header_data().decl_name().clone();
@@ -4144,10 +4141,12 @@ pub fn elab_mutual_def_elab_async(
             .clone()
             .into_obj()
     });
-    let ktask = lean_types::externs::init::system::io::base_io_map_task::<
-        lean_types::lean::environment::KernelEnvironment,
-        lean_types::lean::language::basic::SnapshotTree,
-    >(f.into_obj(), checked, Nat::from_u64(0), false);
+    let ktask = slean_rt::task_reads::by_ports(|| {
+        lean_types::externs::init::system::io::base_io_map_task::<
+            lean_types::lean::environment::KernelEnvironment,
+            lean_types::lean::language::basic::SnapshotTree,
+        >(f.into_obj(), checked, Nat::from_u64(0), false)
+    });
     crate::env::core_m_ops::log_snapshot_task(
         m.inner_mut().inner_mut(),
         SnapshotTask::mk(
@@ -4384,8 +4383,8 @@ fn deferred_finish_elab(
     ));
     let value = Shared::new(header.to_def_view().value().clone());
     Some(Box::new(move || {
-        let out: std::sync::Arc<std::sync::Mutex<Option<Shared<DeferredTree>>>> =
-            std::sync::Arc::new(std::sync::Mutex::new(None));
+        let out: std::sync::Arc<crate::sync::Mutex<Option<Shared<DeferredTree>>>> =
+            std::sync::Arc::new(crate::sync::Mutex::new(None));
         let (o2, meta_ctx, meta_st, term_ctx, term_st, parts, value) = (
             out.clone(),
             meta_ctx.clone(),
@@ -4429,7 +4428,7 @@ fn deferred_run(
         lean_types::Prod<LArray<DefView>, LArray<DefViewElabHeader>>,
     >,
     value: &lean_types::init::prelude::Syntax,
-    out: &std::sync::Mutex<Option<lean_obj::Shared<DeferredTree>>>,
+    out: &crate::sync::Mutex<Option<lean_obj::Shared<DeferredTree>>>,
 ) -> core::result::Result<lean_obj::Obj, lean_obj::Obj> {
     use lean_types::ProdApi as _;
     use lean_types::lean::elab::info_tree::types::{

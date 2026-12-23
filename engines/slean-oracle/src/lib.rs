@@ -14,6 +14,7 @@
 #![forbid(unsafe_code)]
 
 pub mod cache;
+pub mod calls;
 pub mod corpora;
 pub mod corpus;
 pub mod deferred;
@@ -25,6 +26,7 @@ pub mod fetch;
 pub mod gate;
 pub mod hash;
 pub mod ir_equiv;
+pub mod library;
 pub mod lister;
 pub mod machine;
 pub mod modules;
@@ -33,6 +35,7 @@ pub mod olean_store;
 pub mod perf;
 pub mod pool;
 pub mod process;
+pub mod rebuilds;
 pub mod report;
 pub mod run;
 pub mod slean;

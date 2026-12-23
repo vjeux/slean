@@ -7,8 +7,7 @@ use crate::abi::types::TypeDb;
 /// module) stays a call. The computed-field accessors (Expr's `data` here) are `#[inline]` too.
 #[test]
 fn hot_views_are_inline() {
-    let sysroot =
-        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.37.0 toolchain");
+    let sysroot = crate::util::lean_sysroot().unwrap_or_else(|e| panic!("{e}"));
     let lib = std::path::Path::new(&sysroot).join("lib").join("lean");
     let mut tdb = TypeDb::load(&lib).expect("the toolchain's .olean files load");
     let (views, _) = tdb.emit_safe_views(&|m: &str| m == "Lean.Expr");
@@ -26,14 +25,35 @@ fn hot_views_are_inline() {
     );
 }
 
+/// spec 002 FR17: a derived instance over a field whose type is a definition with an instance of its
+/// own takes that one: lean-types has `SubExpr.Pos`'s JSON, which is not `Nat`'s, and a class it does not
+/// have for it is not derived over it. (`abi-verify` holds each item to it.)
+#[test]
+fn a_derive_takes_a_definition_s_own_instance() {
+    let sysroot = crate::util::lean_sysroot().unwrap_or_else(|e| panic!("{e}"));
+    let lib = std::path::Path::new(&sysroot).join("lib").join("lean");
+    // A function's IR is decoded by recursion over its cases, too deep for a test's own thread.
+    let read = move || {
+        let mut tdb = TypeDb::load(&lib).expect("the toolchain's .olean files load");
+        tdb.find_derived(&[lib]).expect("the derived instances");
+        tdb
+    };
+    let big_stack = std::thread::Builder::new().stack_size(256 << 20);
+    let tdb = big_stack.spawn(read).unwrap().join().unwrap();
+    let unreached = |c: &str| tdb.own_inst(c, "Lean.SubExpr.Pos");
+    assert!(!unreached("ToJson") && !unreached("FromJson"));
+    assert!(unreached("Repr") && unreached("Ord") && unreached("DecidableEq"));
+    assert!(!unreached("Hashable"), "Lean has none");
+    assert!(!tdb.own_inst("ToJson", "Lean.Name"), "no definition");
+}
+
 /// spec 016: a structure's object field gets an in-place `update_<field>` only when asked
 /// for — both on the declarative `lean_structure!` macro path (`Core.Cache.instLevelType` here,
 /// not its sibling `instLevelValue`) and on the expanded `safe_structure` path
 /// (`Core.Context.currRecDepth` here, not its sibling `ref`).
 #[test]
 fn in_place_updates_on_request() {
-    let sysroot =
-        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.37.0 toolchain");
+    let sysroot = crate::util::lean_sysroot().unwrap_or_else(|e| panic!("{e}"));
     let lib = std::path::Path::new(&sysroot).join("lib").join("lean");
     let mut tdb = TypeDb::load(&lib).expect("the toolchain's .olean files load");
     tdb.updates = [
@@ -71,8 +91,7 @@ fn in_place_updates_on_request() {
 /// (<= v4.35.0) whose `ToImpureType` still emitted constructor layouts for predicates.
 #[test]
 fn prop_inductives_get_no_views() {
-    let sysroot =
-        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the target Lean toolchain");
+    let sysroot = crate::util::lean_sysroot().unwrap_or_else(|e| panic!("{e}"));
     let lib = std::path::Path::new(&sysroot).join("lib").join("lean");
     let mut tdb = TypeDb::load(&lib).expect("the toolchain's .olean files load");
     for name in ["Eq", "Or", "True", "Nonempty", "Acc", "Std.DHashMap.Raw.WF"] {

@@ -8,8 +8,10 @@ pub enum Error {
     Io(PathBuf, std::io::Error),
     /// The file does not start with an olean header.
     NotOlean(PathBuf),
-    /// A header field this reader does not support (version, flags, Lean release).
+    /// A header field this reader does not support (version, flags).
     Unsupported(PathBuf, String),
+    /// Another Lean wrote the file (spec 017 FR2).
+    AnotherLean(PathBuf),
     /// The object graph is malformed; the message says where.
     Corrupt(String),
     /// An error with the file it happened in.
@@ -24,6 +26,14 @@ impl fmt::Display for Error {
             Error::Io(p, e) => write!(f, "{}: {e}", p.display()),
             Error::NotOlean(p) => write!(f, "{}: not an olean file", p.display()),
             Error::Unsupported(p, what) => write!(f, "{}: unsupported {what}", p.display()),
+            // (stock Lean's words)
+            Error::AnotherLean(p) => {
+                write!(
+                    f,
+                    "failed to read file '{}', incompatible header",
+                    p.display()
+                )
+            }
             Error::Corrupt(msg) => write!(f, "corrupt olean: {msg}"),
             Error::In(p, e) => write!(f, "{}: {e}", p.display()),
         }

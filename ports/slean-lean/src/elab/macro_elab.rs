@@ -4,11 +4,10 @@
 
 #![forbid(unsafe_code)]
 
+use super::syntax::opt_node;
 use crate::elab::macro_arg_util::{command_quot, expand_macro_arg, imports as mau};
 use crate::elab::macro_rules::cmd_with_ref;
-use crate::elab::quot::{
-    Quot, arg, args, is_none, is_of_kind, matches_null, name, quote_name, quote_nat,
-};
+use crate::elab::quot::{Quot, arg, args, is_of_kind, matches_null, name, quote_name, quote_nat};
 use lean_obj::{LArray, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax};
@@ -44,17 +43,6 @@ const OPENS: &[&[&str]] = &[
     &["Lean", "Parser", "Term"],
     &["Lean", "Syntax"],
 ];
-
-/// `$[x]?`-style optional splice of a node of kind `k`: `Some(None)` for an empty node.
-fn opt_node(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
-    if is_none(stx) {
-        return Some(None);
-    }
-    if matches_null(stx, 1) && is_of_kind(&arg(stx, 0), k) {
-        return Some(Some(arg(stx, 0)));
-    }
-    None
-}
 
 /// `elabMacro stx`: `syntax …` for the macro's arguments (its kind from `elabSyntax`), then the
 /// `macro_rules` rewriting the pattern to the right-hand side.

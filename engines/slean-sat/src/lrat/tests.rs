@@ -2,24 +2,31 @@
 //! semantics, then randomized differential runs.
 
 use super::model::{self, Action, Case, Clause};
-use super::random::random_case;
-use super::{Unsupported, check};
+use super::random::{over_others_atoms, random_case};
+use super::{Checker, check};
 use crate::rng::Rng;
 
-/// Both verdicts, asserted equal; the flat one is `Err` when the case does not encode.
-fn verdict(case: &Case) -> Result<bool, Unsupported> {
+/// Both verdicts, asserted equal.
+fn valid(case: &Case) -> bool {
     let expected = model::check(case);
-    let p = case.encode()?;
-    let got = check(&p).valid;
+    let p = case.encode().expect("a small problem");
+    let got = check(p).expect("a small problem").valid;
     assert_eq!(
         got, expected,
         "flat checker disagrees with the model on {case:#?}"
     );
-    Ok(got)
-}
-
-fn valid(case: &Case) -> bool {
-    verdict(case).expect("encodable")
+    // The same, a step at a time.
+    let mut c = Checker::new(case.encode_formula().expect("a small problem"));
+    let mut got = None;
+    for step in &case.proof {
+        step.encode(c.problem()).expect("a small problem");
+        got = c.steps().expect("a small problem").map(|v| v.valid);
+        if got.is_some() {
+            break;
+        }
+    }
+    assert_eq!(got.unwrap_or(false), expected, "step by step: {case:#?}");
+    expected
 }
 
 fn x(a: u128) -> (u128, bool) {
@@ -317,27 +324,33 @@ fn lrat_rat_groups() {
 
 /// spec 028 FR1: numbers the buffer cannot hold are refused.
 #[test]
-fn lrat_numbers_beyond_the_buffer() {
-    // An atom beyond 2^31 - 2 in a step's clause or the formula declines the flat encoding.
-    let big = model::Case {
-        cnf: cnf(&[&[x(0)], &[nx(0)]]),
-        proof: vec![rup(&[1 << 31], &[1]), empty(&[1, 2])],
-    };
-    assert!(big.encode().is_err());
-    let big = model::Case {
-        cnf: cnf(&[&[x(1 << 31)], &[nx(0)]]),
-        proof: vec![empty(&[1, 2])],
-    };
-    assert!(big.encode().is_err());
-    // The largest atom is fine.
-    let edge = model::Case {
-        cnf: cnf(&[
-            &[x(super::MAX_ATOM as u128)],
-            &[nx(super::MAX_ATOM as u128)],
-        ]),
-        proof: vec![empty(&[1, 2])],
-    };
-    assert!(valid(&edge));
+fn lrat_atoms_of_any_size() {
+    // Around where the buffer gives atoms other numbers, where its literals and Lean's boxed numbers
+    // end, and past 64 bits.
+    let edges = [24, 31, 32, 62, 63, 64, 100].map(|bits| 1u128 << bits);
+    for a in edges.into_iter().flat_map(|e| [e - 2, e - 1, e, e + 1]) {
+        let lit = a as i128 + 1;
+        for b in [a, a + 1, 0] {
+            // refuted when the two clauses are of one atom
+            let formula = model::Case {
+                cnf: cnf(&[&[x(a)], &[nx(b)]]),
+                proof: vec![empty(&[1, 2])],
+            };
+            assert_eq!(valid(&formula), a == b, "{a} {b}");
+            // the atom in the formula, in a RUP step and as a RAT step's pivot
+            let steps = model::Case {
+                cnf: cnf(&[&[x(b), x(7)], &[x(b), nx(7)], &[nx(b)]]),
+                proof: vec![rup(&[lit], &[1, 2]), empty(&[3, 4])],
+            };
+            assert_eq!(valid(&steps), a == b, "{a} {b}");
+            // (added, without a hint for the clause holding its negation: right when there is none)
+            let pivot = model::Case {
+                cnf: cnf(&[&[nx(b), x(7)], &[x(9)], &[nx(9)]]),
+                proof: vec![rat(&[lit, 3], (a + 1, true), &[], &[]), empty(&[2, 3])],
+            };
+            assert_eq!(valid(&pivot), a != b, "{a} {b}");
+        }
+    }
 }
 
 /// spec 028 FR1: randomized differential run against the model: valid refutations, near misses
@@ -345,26 +358,22 @@ fn lrat_numbers_beyond_the_buffer() {
 #[test]
 fn lrat_random_cases_match_the_model() {
     let mut rng = Rng::new(0x05ee_d1a7);
-    let (mut yes, mut no, mut declined) = (0, 0, 0);
+    let (mut yes, mut no) = (0, 0);
     for _ in 0..30_000 {
-        let case = random_case(&mut rng);
-        match verdict(&case) {
-            Ok(true) => yes += 1,
-            Ok(false) => no += 1,
-            Err(_) => declined += 1,
+        match valid(&random_case(&mut rng)) {
+            true => yes += 1,
+            false => no += 1,
         }
     }
-    // Both verdicts are well represented, and few cases fall back.
-    eprintln!("random cases: valid {yes}, invalid {no}, declined {declined}");
+    // Both verdicts are well represented.
     assert!(yes > 5_000 && no > 5_000, "valid {yes}, invalid {no}");
-    assert!(declined < 3_000, "declined {declined}");
 }
 
 // ----- The LRAT formats.
 
 use super::format::{Recorder, to_binary, to_text};
 use super::random::{printable, random_proof_bytes};
-use super::{Int, Nat, Reject, Sink, parse};
+use super::{Atom, Int, Nat, Reject, Sink, parse};
 
 fn parsed(input: &[u8]) -> Result<String, Reject> {
     let mut r = Recorder::default();
@@ -464,7 +473,6 @@ fn lrat_binary_format_cases() {
 /// record no action kind: `None` when the printed step does not parse back.
 fn reparsed(a: &Action, r: &mut Recorder) -> Option<()> {
     let n = |x: u128| u64::try_from(x).map_or(Nat::Big, Nat::Small);
-    let i = |x: i128| i64::try_from(x).map_or(Int::Big { positive: x > 0 }, Int::Small);
     let ns = |xs: &[u128]| xs.iter().map(|&x| n(x)).collect::<Vec<_>>();
     type Fields<'a> = (u128, &'a [i128], &'a [u128], &'a [(u128, Vec<u128>)]);
     let (id, clause, hints, groups): Fields = match a {
@@ -482,8 +490,12 @@ fn reparsed(a: &Action, r: &mut Recorder) -> Option<()> {
             return Some(());
         }
     };
-    let lits: Vec<Int> = clause.iter().map(|&l| i(l)).collect();
-    let pivot = |l: i128| (n(l.unsigned_abs()), l > 0);
+    let lits: Vec<Int> = clause.iter().map(|&l| model::int(l)).collect();
+    // (the recorder writes a pivot past 64 bits as `B` whatever it is)
+    let pivot = |l: i128| match lits.first() {
+        Some(Int::Big { limbs, .. }) => (Atom::Big(limbs), l > 0),
+        _ => (Atom::Small(l.unsigned_abs() as u64), l > 0),
+    };
     let gs: Vec<(Nat, Vec<Nat>)> = groups.iter().map(|(g, hs)| (n(*g), ns(hs))).collect();
     match (clause.first(), groups.is_empty()) {
         (None, true) => r.add_empty(n(id), &ns(hints)).unwrap(),
@@ -777,4 +789,90 @@ fn lrat_print_numbers() {
             hint
         );
     }
+}
+
+/// spec 028 FR1: a clause with the atoms of another and its own signs is what it is with its own literals,
+/// also when that other one is deleted and records move.
+#[test]
+fn a_clause_with_anothers_atoms_keeps_its_signs() {
+    let mut rng = Rng::new(0x51c5);
+    let mut yes = 0;
+    for _ in 0..10_000 {
+        let case = random_case(&mut rng);
+        let case = over_others_atoms(&mut rng, &case);
+        yes += valid(&case) as u32;
+    }
+    assert!(yes > 1_000, "valid {yes}");
+    // 33 atoms, whose signs take two words: clause 2 is clause 1 but for the last sign, and each of the
+    // others refutes one of their first 32.
+    let first: Vec<_> = (0..33).map(|a| (a, a % 4 == 0)).collect();
+    let mut second = first.clone();
+    second[32].1 = false;
+    let mut cnf = vec![first.clone(), second];
+    cnf.extend(first[..32].iter().map(|&(a, s)| vec![(a, !s)]));
+    let others = |last: &[u128]| (3..=34).chain(last.iter().copied()).collect();
+    // `x_32` by clause 1, which goes; many clauses that come and go; and the refutation by clause 2.
+    let mut proof = vec![
+        Action::AddRup {
+            id: 0,
+            clause: vec![33],
+            hints: others(&[1]),
+        },
+        Action::Del { ids: vec![1] },
+    ];
+    for i in 0..20 {
+        let clause = (0..40).map(|a| 100 + 40 * i + a).chain([33]).collect();
+        let hints = vec![35];
+        proof.push(Action::AddRup {
+            id: 0,
+            clause,
+            hints,
+        });
+        let ids = vec![36 + i as u128];
+        proof.push(Action::Del { ids });
+    }
+    let hints = others(&[35, 2]);
+    proof.push(Action::AddEmpty { id: 0, hints });
+    assert!(valid(&Case { cnf, proof }));
+}
+
+/// spec 028 FR1: the room of deleted clauses is used again, and the live ones keep their numbers: a
+/// proof that adds and deletes clauses takes the room of those it has at once.
+#[test]
+fn deleted_clauses_leave_their_room() {
+    let formula = cnf(&[&[x(0)], &[nx(0), x(1)], &[nx(1)]]);
+    let mut c = Checker::new(
+        model::Case {
+            cnf: formula,
+            proof: Vec::new(),
+        }
+        .encode_formula()
+        .expect("a small problem"),
+    );
+    let mut step = |s: model::Action| {
+        s.encode(c.problem()).expect("a small problem");
+        let verdict = c.steps().expect("a small problem").map(|v| v.valid);
+        (verdict, c.problem().clause_words())
+    };
+    // Clauses of 1,001 literals, each added by the first two and deleted two later.
+    let wide = |i: i128| (0..1000).map(|a| 10 + 1000 * i + a).chain([2]).collect();
+    for i in 0..1000 {
+        let (verdict, _) = step(model::Action::AddRup {
+            id: 0,
+            clause: wide(i),
+            hints: vec![1, 2],
+        });
+        assert_eq!(verdict, None);
+        if i >= 2 {
+            let ids = vec![4 + i as u128 - 2];
+            assert_eq!(step(model::Action::Del { ids }).0, None);
+        }
+    }
+    let (verdict, words) = step(model::Action::Del { ids: vec![7] });
+    assert_eq!(verdict, None);
+    assert!(words < 10_000, "{words}");
+    // The input clauses are where they were, and so is the last added one.
+    let hints = vec![1, 2, 3];
+    let id = 0;
+    assert_eq!(step(model::Action::AddEmpty { id, hints }).0, Some(true));
 }

@@ -1,0 +1,26 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+word "a": 1, tried #[(eq_1, 1)]
+word "c": 3, tried #[(eq_1, 1), (eq_2, 1), (eq_3, 1)]
+word "z": match "z" with
+| "a" => 1
+| "b" => 2
+| "c" => 3
+| x => 4, tried #[(eq_1, 2), (eq_2, 2), (eq_3, 2), (eq_4, 2)]
+number 30: 3, tried #[(eq_1, 1), (eq_2, 1), (eq_3, 1)]
+number 40: 4, tried #[(eq_1, 1), (eq_2, 1), (eq_3, 1), (eq_4, 1)]
+pair "b" 20: 2, tried #[(eq_1, 1), (eq_2, 1)]
+pair "c" 20: 3, tried #[(eq_1, 1), (eq_2, 1), (eq_3, 1)]
+letter 'b': 2, tried #[(eq_1, 1), (eq_2, 1)]
+# Lean 4.37.0
+word "a": 1, tried #[(eq_1, 1)]
+word "c": 3, tried #[(eq_3, 1)]
+word "z": match "z" with
+| "a" => 1
+| "b" => 2
+| "c" => 3
+| x => 4, tried #[(eq_1, 1), (eq_2, 1), (eq_3, 1), (eq_4, 2)]
+number 30: 3, tried #[(eq_3, 1)]
+number 40: 4, tried #[(eq_4, 1)]
+pair "b" 20: 2, tried #[(eq_2, 1)]
+pair "c" 20: 3, tried #[(eq_3, 1)]
+letter 'b': 2, tried #[(eq_2, 1)]

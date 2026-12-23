@@ -3,7 +3,7 @@
 //! (object.cpp, where GMP's `mpz_gcdext` does not answer), exported as
 //! `lean_nat_extended_gcd_fallback` for it and for compiled code that names it.
 
-use lean_obj::{Nat, Value as _};
+use lean_obj::Nat;
 use lean_types::init::data::nat::extended_gcd::ExtendedGcdResult;
 
 /// `extendedGcdFallback a b := extendedGcd.go a 1 0 b 0 1` (private, `@[export

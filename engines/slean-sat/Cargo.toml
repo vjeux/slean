@@ -9,4 +9,4 @@ repository.workspace = true
 [dependencies]
 
 [dev-dependencies]
-slean-base = { path = "../slean-base" }
+slean-test-env = { path = "../slean-test-env" }

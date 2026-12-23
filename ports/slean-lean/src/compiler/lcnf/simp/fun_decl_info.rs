@@ -123,36 +123,7 @@ fn update_map(
 pub mod entries {
     use super::*;
 
-    /// `FunDeclInfoMap.add`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.FunDeclInfoMap.add")]
-    pub fn add(s: FunDeclInfoMap, f: FVarId) -> FunDeclInfoMap {
-        FunDeclInfoMap::mk(add_occ(s.map().clone(), &f))
-    }
-    /// `FunDeclInfoMap.addHo`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.FunDeclInfoMap.addHo")]
-    pub fn add_ho(s: FunDeclInfoMap, f: FVarId) -> FunDeclInfoMap {
-        FunDeclInfoMap::mk(add_ho_occ(s.map().clone(), &f))
-    }
-    /// `FunDeclInfoMap.addMustInline`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.FunDeclInfoMap.addMustInline")]
-    pub fn add_must_inline(s: FunDeclInfoMap, f: FVarId) -> FunDeclInfoMap {
-        FunDeclInfoMap::mk(set(s.map().clone(), &f, FunDeclInfo::MustInline))
-    }
-    /// `FunDeclInfoMap.restore`: the entry erased (`none`) or put back.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.FunDeclInfoMap.restore")]
-    pub fn restore(
-        s: FunDeclInfoMap,
-        f: FVarId,
-        saved: lean_types::Option<Boxed<FunDeclInfo>>,
-    ) -> FunDeclInfoMap {
-        let map = s.map().clone();
-        FunDeclInfoMap::mk(match saved.get() {
-            None => map.erase(&f),
-            Some(i) => map.insert(f, i.clone()),
-        })
-    }
     /// `FunDeclInfoMap.update s code mustInline`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.FunDeclInfoMap.update", boxed)]
     pub fn update(
         m: &mut CompilerM<'_>,
         s: FunDeclInfoMap,
@@ -161,7 +132,7 @@ pub mod entries {
     ) -> Result<FunDeclInfoMap, Exception> {
         Ok(FunDeclInfoMap::mk(update_map(
             m,
-            s.map().clone(),
+            s.into_map(),
             &code,
             must_inline,
         )?))
@@ -169,7 +140,6 @@ pub mod entries {
 
     /// `FunDeclInfoMap.format s`: `\n<binder name> ↦ <repr info>` per entry, in the order of
     /// `s.map.toList` (the hash map's fold order); the `Repr` is lean-derive's.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.FunDeclInfoMap.format", boxed)]
     pub fn format(
         m: &mut CompilerM<'_>,
         s: &FunDeclInfoMap,

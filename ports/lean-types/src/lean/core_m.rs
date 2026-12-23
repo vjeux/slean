@@ -304,7 +304,7 @@ pub struct DeclNameGenerator {
 
 #[lean_obj::lean_enum("Lean.InstanceChange")]
 #[derive(LeanBEq)]
-#[lean(skip(BEq), skip(Elim))]
+#[lean(skip(Elim))]
 pub enum InstanceChange {
     Add {
         val: crate::lean::expr::Expr,

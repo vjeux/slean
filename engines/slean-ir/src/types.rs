@@ -5,6 +5,7 @@
 //! instructions followed by one terminal, so long bodies need no deep recursion.
 
 use crate::name::Name;
+use std::sync::Arc;
 
 /// Variable index (`VarId.idx`). Lean numbers variables from 1.
 pub type VarId = u32;
@@ -267,6 +268,23 @@ pub struct FnBody {
 }
 
 impl FnBody {
+    /// Gives each function that this body calls or, with `true`, partially applies the name `to` says.
+    pub fn map_callees(&mut self, to: &mut dyn FnMut(&Name, bool) -> Name) {
+        for i in &mut self.instrs {
+            match i {
+                Instr::Vdecl(_, _, Expr::Fap(f, _)) => *f = to(f, false),
+                Instr::Vdecl(_, _, Expr::Pap(f, _)) => *f = to(f, true),
+                Instr::Jdecl(_, _, b) => b.map_callees(to),
+                _ => {}
+            }
+        }
+        if let Terminal::Case { alts, .. } = &mut self.term {
+            for Alt::Ctor(_, b) | Alt::Default(b) in alts {
+                b.map_callees(to);
+            }
+        }
+    }
+
     /// Adds the functions this body calls or partially applies to `out`.
     pub fn callees(&self, out: &mut Vec<Name>) {
         for i in &self.instrs {
@@ -337,6 +355,70 @@ impl Decl {
         match self {
             Decl::Fdecl { ty, .. } | Decl::Extern { ty, .. } => ty,
         }
+    }
+}
+
+/// What code calling a declaration needs of it: a [`Decl`] has it, and so has a [`Signature`],
+/// which has nothing more.
+pub trait Callable {
+    fn name(&self) -> &Name;
+    fn params(&self) -> &[Param];
+    fn result_type(&self) -> &IrType;
+    /// An `extern`'s entries; `None` for a function with a body.
+    fn ext(&self) -> Option<&[ExternEntry]>;
+
+    /// The C function that a call of the declaration is, by its symbol; `None` when it isn't declared as
+    /// one. What a callee does is known by this and never by its name: a file that doesn't import
+    /// Lean's `Nat.xor` may declare its own (spec 047 FR1).
+    fn c_symbol(&self) -> Option<&str> {
+        match crate::jit::c_extern_entry(self.ext()?)? {
+            ExternEntry::Standard(_, f) => Some(f),
+            _ => None,
+        }
+    }
+}
+
+impl Callable for Decl {
+    fn name(&self) -> &Name {
+        self.name()
+    }
+    fn params(&self) -> &[Param] {
+        self.params()
+    }
+    fn result_type(&self) -> &IrType {
+        self.result_type()
+    }
+    fn ext(&self) -> Option<&[ExternEntry]> {
+        match self {
+            Decl::Fdecl { .. } => None,
+            Decl::Extern { ext, .. } => Some(ext),
+        }
+    }
+}
+
+/// A declaration without its body: what [`crate::jit::JitEnv::signature`] gives. No method reaches
+/// the body, which only [`crate::jit::JitEnv::body`] hands out.
+#[derive(Clone)]
+pub struct Signature(Arc<Decl>);
+
+impl Signature {
+    pub fn new(d: Arc<Decl>) -> Signature {
+        Signature(d)
+    }
+}
+
+impl Callable for Signature {
+    fn name(&self) -> &Name {
+        self.0.name()
+    }
+    fn params(&self) -> &[Param] {
+        self.0.params()
+    }
+    fn result_type(&self) -> &IrType {
+        self.0.result_type()
+    }
+    fn ext(&self) -> Option<&[ExternEntry]> {
+        self.0.ext()
     }
 }
 

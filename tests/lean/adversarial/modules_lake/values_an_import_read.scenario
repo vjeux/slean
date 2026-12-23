@@ -1,0 +1,57 @@
+Modules of one build with the same import, one after the other. An initializer of the module they import reads the
+clock, and the state of an extension that the module registers holds what it read (spec 044 FR17). From the third
+module on slean gave each the import kept from the second: its own `stamp`, and the second one's in the state.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Fourth"]
+
+[[lean_lib]]
+name = "Stamp"
+
+[[lean_lib]]
+name = "First"
+
+[[lean_lib]]
+name = "Second"
+needs = ["First"]
+
+[[lean_lib]]
+name = "Third"
+needs = ["Second"]
+
+[[lean_lib]]
+name = "Fourth"
+needs = ["Third"]
+--! file Stamp.lean
+import Lean
+open Lean
+initialize stamp : Nat ← IO.monoNanosNow
+initialize ext : PersistentEnvExtension Nat Nat Nat ← registerPersistentEnvExtension {
+  mkInitial := pure 0
+  addImportedFn := fun _ => pure stamp
+  addEntryFn := fun s _ => s
+  exportEntriesFn := fun _ => #[] }
+elab "stamp?" : command => do
+  let kept := ext.getState (← getEnv)
+  logInfo m!"the state has this import's value: {kept == stamp}"
+--! file First.lean
+import Stamp
+stamp?
+--! file Second.lean
+import Stamp
+stamp?
+--! file Third.lean
+import Stamp
+stamp?
+--! file Fourth.lean
+import Stamp
+stamp?
+--! probe
+import Stamp
+stamp?
+--! step each asks twice
+--! edit First.lean: stamp? ==> stamp? stamp?
+--! edit Second.lean: stamp? ==> stamp? stamp?
+--! edit Third.lean: stamp? ==> stamp? stamp?
+--! edit Fourth.lean: stamp? ==> stamp? stamp?

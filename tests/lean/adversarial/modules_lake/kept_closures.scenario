@@ -1,0 +1,151 @@
+Modules that import other ones while they run, with functions of the same names as their own imports have,
+on the thread that elaborates and in tasks, for as long as the process lives (`leakEnv`) and not. Modules
+before them have the same imports, so slean keeps these, with closures of a run that is over: `which` was the
+other module's macro, and `helper`, which an extension of the package evaluates and keeps, the other module's
+function (spec 044 FR33). A command in the other module's environment does get that one's. Then the macro and
+the function change.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv", "Asks4"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+needs = ["Other"]
+
+[[lean_lib]]
+name = "Other"
+globs = ["Other.+"]
+
+[[lean_lib]]
+name = "Asks1"
+needs = ["Other"]
+
+[[lean_lib]]
+name = "Asks2"
+needs = ["Asks1"]
+
+[[lean_lib]]
+name = "Asks3"
+needs = ["Asks2"]
+
+[[lean_lib]]
+name = "Asks4"
+needs = ["Asks3"]
+--! file Other/Which.lean
+syntax (name := Adv.ofWhich) "which" : term
+@[macro Adv.ofWhich] def Adv.expandWhich : Lean.Macro := fun _ => `(2)
+--! file Adv/Which.lean
+syntax (name := Adv.ofWhich) "which" : term
+@[macro Adv.ofWhich] def Adv.expandWhich : Lean.Macro := fun _ => `(1)
+--! file Other/Helper.lean
+def helper (n : Nat) : Nat := n + 100
+@[noinline] def ap (f : Nat → Nat) (n : Nat) : Nat := f n
+@[noinline] def own (n : Nat) : Nat := helper n
+--! file Adv/Ext.lean
+import Lean
+open Lean
+initialize fnExt : PersistentEnvExtension Name (Name × (Nat → Nat)) (List Name × List (Nat → Nat)) ←
+  registerPersistentEnvExtension {
+    mkInitial := pure ([], [])
+    addImportedFn := fun es => do
+      let env := (← read).env
+      let opts := (← read).opts
+      let mut fs := []
+      for e in es do for n in e do
+        fs := (← IO.ofExcept (unsafe env.evalConst (Nat → Nat) opts n)) :: fs
+      return ([], fs)
+    addEntryFn := fun (ns, fs) (n, f) => (n :: ns, f :: fs)
+    exportEntriesFn := fun (ns, _) => ns.toArray
+  }
+--! file Adv/Helper.lean
+import Adv.Ext
+open Lean
+def helper (n : Nat) : Nat := n + 1
+run_cmd modifyEnv (fnExt.addEntry · (`helper, helper))
+--! file Adv/Asked.lean
+import Adv.Ext
+open Lean
+unsafe def others (kept : Bool) : IO ((Nat → Nat) × ((Nat → Nat) → Nat → Nat)) := do
+  initSearchPath (← findSysroot)
+  if kept then enableInitializersExecution
+  let env ← importModules #[{ module := `Other.Helper }] {} (leakEnv := kept) (loadExts := kept)
+  let ap ← IO.ofExcept (env.evalConst ((Nat → Nat) → Nat → Nat) {} `ap)
+  return (← IO.ofExcept (env.evalConst (Nat → Nat) {} `own), ap)
+def says (f : Nat → Nat) : (Nat → Nat) × ((Nat → Nat) → Nat → Nat) → List Nat
+  | (own, ap) =>
+    let onTask := Task.map f (Task.spawn fun _ => 1)
+    let apOnTask := Task.map (fun n => ap f n) (Task.spawn fun _ => 1)
+    [f 1, ap f 1, ap own 1, onTask.get, apOnTask.get]
+unsafe def asked : CoreM (List (List Nat)) := do
+  let [f] := (fnExt.getState (← getEnv)).2 | throwError "none"
+  let mut all := [[(Task.map f (Task.spawn fun _ => 1)).get]]
+  for kept in [false, true] do
+    all := all ++ [says f (← others kept), says f (← IO.ofExcept (← IO.asTask (others kept)).get)]
+  return all
+--! file Asks1.lean
+import Adv.Helper
+import Adv.Asked
+#eval asked
+--! file Asks2.lean
+import Adv.Helper
+import Adv.Asked
+#eval asked
+--! file Asks3.lean
+import Adv.Helper
+import Adv.Asked
+#eval asked
+--! file Asks4.lean
+import Adv.Helper
+import Adv.Asked
+#eval asked
+--! file Adv/First.lean
+import Lean
+import Adv.Which
+def Adv.first := 1
+--! file Adv/Second.lean
+import Lean
+import Adv.Which
+def Adv.second := 2
+--! file Adv/Tasks.lean
+import Lean
+import Adv.Which
+import Adv.First
+import Adv.Second
+open Lean
+unsafe def Adv.others (leak : Bool) : IO Environment := do
+  initSearchPath (← findSysroot)
+  enableInitializersExecution
+  importModules #[{ module := `Other.Which }] {} (leakEnv := leak) (loadExts := true)
+unsafe def Adv.tasks (leak : Bool) : IO Unit := do
+  for i in [0:4] do
+    let t ← IO.asTask (Adv.others leak)
+    let env ← IO.ofExcept t.get
+    unless env.contains `Adv.expandWhich && i < 4 do throw (IO.userError "not there")
+def Adv.its : Nat := 1
+#eval Adv.tasks false
+example : which = Adv.its := rfl
+#eval Adv.tasks true
+example : which = Adv.its := rfl
+unsafe def Adv.inOther : IO Unit := do
+  let env ← Adv.others true
+  let ctx := Parser.mkInputContext "example : which = 2 := rfl\nexample : which = 1 := rfl" "Other"
+  let s ← Elab.IO.processCommands ctx {} (Elab.Command.mkState env)
+  for m in s.commandState.messages.toList do IO.print (← m.toString)
+#eval Adv.inOther
+example : which = Adv.its := rfl
+--! probe
+import Adv.Tasks
+import Asks4
+#eval (Adv.its, which, helper 1)
+--! step only the modules that ask, which the first of them keeps its import for
+--! edit Asks1.lean: #eval asked ==> #eval asked -- again
+--! edit Asks2.lean: #eval asked ==> #eval asked -- again
+--! edit Asks3.lean: #eval asked ==> #eval asked -- again
+--! edit Asks4.lean: #eval asked ==> #eval asked -- again
+--! step the macro
+--! edit Adv/Which.lean: `(1) ==> `(3)
+--! edit Adv/Tasks.lean: Adv.its : Nat := 1 ==> Adv.its : Nat := 3
+--! step the function
+--! edit Adv/Helper.lean: n + 1 ==> n + 2

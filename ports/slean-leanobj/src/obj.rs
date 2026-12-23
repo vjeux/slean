@@ -586,7 +586,8 @@ fn level_object_data(l: &Level) -> u64 {
 /// on every call (an export call chain per read, about 3% of big_omega's instructions); read once
 /// through Lean's own functions.
 fn zero_data() -> (u32, u32, bool, bool) {
-    static ZERO: std::sync::OnceLock<(u32, u32, bool, bool)> = std::sync::OnceLock::new();
+    static ZERO: slean_base::sync::OnceLock<(u32, u32, bool, bool)> =
+        slean_base::sync::OnceLock::new();
     *ZERO.get_or_init(|| {
         let zero = ObjRef::boxed(0);
         let z = Level::cast_ref(&zero);

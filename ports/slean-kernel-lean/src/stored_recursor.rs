@@ -185,7 +185,8 @@ impl Builder<'_> {
         Some(d.get_type().clone())
     }
 
-    /// `is_valid_ind_app(t)`: the index of the block's type `t` applies, to the parameters.
+    /// `is_valid_ind_app(t)`: the index of the block's type `t` applies, to the parameters and to indices
+    /// none of its types occurs in.
     fn is_valid_ind_app(&self, t: &Expr) -> Option<usize> {
         let (f, args) = app_args(t);
         (0..self.types.len()).find(|&i| {
@@ -199,6 +200,7 @@ impl Builder<'_> {
                 && f == self.ind_cnsts[i]
                 && args.len() == self.nparams + self.nindices[i]
                 && (0..self.nparams).all(|j| args[j] == self.params[j])
+                && !args[self.nparams..].iter().any(|a| self.has_ind_occ(a))
         })
     }
 

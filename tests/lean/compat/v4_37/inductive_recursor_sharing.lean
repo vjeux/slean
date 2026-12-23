@@ -10,8 +10,10 @@ pointer sharing, and a miss mints fresh names. `cases` builds its goals from `T.
 `LinearAlgebra.FreeProduct.rel` built a goal of 729 distinct nodes against stock's 987, and the
 module took one fresh name fewer than stock.
 
-For each recursor this prints the distinct objects and the visits of a walk that enters each object
-once, for its type and each rule's right-hand side, and the same for `casesOn`'s type.
+Each block is declared once more, as `Vec'` for `Vec`, from terms that share all they can: so both
+kernels are given the same objects, whatever the elaborator shared. For each recursor made of them this
+prints the distinct objects and the visits of a walk that enters each object once, for its type and each
+rule's right-hand side, and the same for `casesOn`'s type.
 -/
 
 open Lean
@@ -63,18 +65,39 @@ unsafe def stats (e : Expr) : Nat × Nat := Id.run do
       | _ => pure ()
   return (seen.size, visits)
 
-unsafe def report (n : Name) : CoreM String := do
-  let env ← getEnv
-  let some (.recInfo r) := env.find? (n ++ `rec) | return s!"{n}: no recursor"
-  let casesOn := match env.find? (n ++ `casesOn) with
-    | some ci => toString (stats ci.type)
-    | none => "-"
-  return s!"{n}.rec: type {stats r.type}, rules {r.rules.map (stats ·.rhs)}, casesOn type {casesOn}"
+/-- Declares the block `ns` again, `n'` for `n`, from maximally shared terms. -/
+def again (ns : List Name) : CoreM Unit := do
+  let prime (n : Name) := ns.foldl (fun n m => n.replacePrefix m (m.appendAfter "'")) n
+  let ctors ← ns.flatMapM fun n => return (← getConstInfoInduct n).ctors
+  let ren (e : Expr) := e.replace fun
+    | .const n us => if ns.contains n || ctors.contains n then some (.const (prime n) us) else none
+    | _ => none
+  let mut lps := []
+  let mut nparams := 0
+  let mut types := []
+  for n in ns.reverse do
+    let v ← getConstInfoInduct n
+    let ctors ← v.ctors.mapM fun c => return { name := prime c, type := ren (← getConstInfo c).type }
+    lps := v.levelParams
+    nparams := v.numParams
+    types := { name := prime n, type := ren v.type, ctors } :: types
+  addDecl (ShareCommon.shareCommon' (.inductDecl lps nparams types false))
+  for n in ns do Meta.MetaM.run' (mkCasesOn (prime n))
 
-#eval! show CoreM String from report ``Vec
-#eval! show CoreM String from report ``Rel
-#eval! show CoreM String from report ``W
-#eval! show CoreM String from report ``Even
-#eval! show CoreM String from report ``Odd
-#eval! show CoreM String from report ``P
-#eval! show CoreM String from report ``Eq
+unsafe def report (ns : List Name) : CoreM Unit := do
+  again ns
+  let env ← getEnv
+  for n in ns do
+    let n := n.appendAfter "'"
+    let some (.recInfo r) := env.find? (n ++ `rec) | IO.println s!"{n}: no recursor"
+    let casesOn := match env.find? (n ++ `casesOn) with
+      | some ci => toString (stats ci.type)
+      | none => "-"
+    IO.println s!"{n}.rec: type {stats r.type}, rules {r.rules.map (stats ·.rhs)}, casesOn type {casesOn}"
+
+#eval! report [``Vec]
+#eval! report [``Rel]
+#eval! report [``W]
+#eval! report [``Even, ``Odd]
+#eval! report [``P]
+#eval! report [``Eq]

@@ -42,22 +42,7 @@ fn get_const_info_ctor(
     m: &mut MetaM<'_>,
     n: &Name,
 ) -> R<lean_types::lean::declaration::ConstructorVal> {
-    use lean_types::lean::declaration::ConstantInfoView;
-    match crate::meta::imports::environment_find_q(&m.env(), n)
-        .as_ref()
-        .map(|c| c.view())
-    {
-        Some(ConstantInfoView::CtorInfo { val }) => Ok(val.clone()),
-        Some(_) => crate::meta::imports::throw_error_meta(
-            m,
-            crate::m!(
-                "`",
-                crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-                "` is not a constructor"
-            ),
-        ),
-        None => crate::meta::imports::throw_unknown_constant(m, n.clone()),
-    }
+    crate::core::rt::monad_env::get_const_info_ctor(m, n.clone())
 }
 
 /// The `forallTelescope` body of `getCasesInfo?`.
@@ -193,7 +178,6 @@ pub fn num_alts(c: &CasesInfo) -> usize {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.getCasesInfo?", boxed)]
     pub fn get_cases_info_q(
         m: &mut CoreM<'_>,
         decl_name: Name,
@@ -202,7 +186,6 @@ pub mod exports {
             m, &decl_name,
         )?))
     }
-    #[lean_obj::lean_export("Lean.CasesInfo.numAlts", boxed)]
     pub fn num_alts(c: &CasesInfo) -> Nat {
         Nat::small(super::num_alts(c))
     }

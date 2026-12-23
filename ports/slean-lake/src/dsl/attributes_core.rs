@@ -370,7 +370,7 @@ fn validate(
     if valid(name, env) != 0 {
         return Ok(Obj::boxed(0));
     }
-    slean_lean::elab::throw::throw_error(m, slean_lean::core::rt::message::of_text(msg))
+    slean_lean::core::rt::monad_env::throw_error(m, slean_lean::core::rt::message::of_text(msg))
 }
 
 /// `default_script`'s `validate`: only on a `script`.

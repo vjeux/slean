@@ -9,9 +9,8 @@
 //! - [`read`] and [`slean_sat::bitblast::bitblast`] for the tactic's own bitblasting
 //!   (`lratBitblaster`).
 //!
-//! An expression with a number beyond the flat structures (a width or a variable index past
-//! 32 bits), a CNF the LRAT buffer cannot hold, or a certificate slean-sat's parser rejects goes
-//! to the compiled original, so every verdict is Lean's.
+//! Every verdict is Lean's. A vector of more than 2^32 bits, or a formula of 2^32 literals, which takes
+//! Lean tens of GiB, has none: the process ends as one out of memory does ([`crate::lrat::give_up`]).
 
 use lean_obj::{LString, Nat as LNat, Value};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
@@ -21,7 +20,7 @@ use slean_sat::aig::FxHashMap;
 use slean_sat::bitblast::{
     BinOp, BinPred, BoolId, BoolNode, BvId, BvNode, GateOp, Pred, Problem, UnOp,
 };
-use slean_sat::lrat::Nat;
+use slean_sat::lrat::Atom;
 
 /// `Std.Tactic.BVDecide.BVLogicalExpr`: from v4.37 an inductive of its own (the same
 /// constructors, with a computed `hashCode`) instead of `BoolExpr BVPred`.
@@ -30,18 +29,16 @@ use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
     BVLogicalExprView as BoolExprView, Gate,
 };
 
-/// Widths and indices past this are left to the compiled original.
-const LIMIT: u64 = 1 << 32;
+/// The longest vector blasted, in bits: Lean makes an object or more for each.
+const LONGEST: u64 = 1 << 32;
 
-/// A number the flat structures hold exactly.
-fn small(n: &LNat) -> Option<u64> {
-    n.to_small().map(|v| v as u64).filter(|&v| v <= LIMIT)
+/// The width `n`; `None` past [`LONGEST`].
+fn width(n: &LNat) -> Option<u64> {
+    n.to_small().map(|v| v as u64).filter(|&v| v <= LONGEST)
 }
 
-/// A distance or an index, saturated: past `u64::MAX` it selects the same bits.
-fn saturated(n: &LNat) -> u64 {
-    n.to_small().map_or(u64::MAX, |v| v as u64)
-}
+/// The numbers [`Reader`] gives to those past 2^63 start here.
+const NAMED: u64 = 1 << 63;
 
 /// `n % m` for `m > 0`.
 fn rem(n: &LNat, m: u64) -> u64 {
@@ -75,6 +72,9 @@ pub struct Reader {
     bool_memo: FxHashMap<usize, BoolId>,
     /// The first object read of each expression, by id.
     objs: Vec<BVExpr>,
+    /// The numbers past 2^63 read that no width bounds: the arenas have `NAMED + i` for the `i`-th.
+    big: Vec<LNat>,
+    big_ids: FxHashMap<Vec<u64>, u64>,
 }
 
 impl Reader {
@@ -93,7 +93,29 @@ impl Reader {
         }
     }
 
-    /// The id of `root` (and of every subexpression), `None` for a number beyond the arenas.
+    /// What the arenas have for the number `n`: itself below 2^63 (Lean's boxed numbers), else one from
+    /// there on, the same for equal numbers.
+    fn number(&mut self, n: &LNat) -> u64 {
+        if let Some(v) = n.to_small() {
+            return v as u64;
+        }
+        let next = NAMED + self.big.len() as u64;
+        let id = *self.big_ids.entry(limbs(n)).or_insert(next);
+        if id == next {
+            self.big.push(n.clone());
+        }
+        id
+    }
+
+    /// The number the arenas have `n` for ([`Reader::number`]): a variable's index.
+    pub fn number_of(&self, n: u64) -> LNat {
+        match n.checked_sub(NAMED) {
+            Some(i) => self.big[i as usize].clone(),
+            None => LNat::from_u64(n),
+        }
+    }
+
+    /// The id of `root` (and of every subexpression), `None` for a vector past [`LONGEST`].
     pub fn bv(&mut self, root: &BVExpr) -> Option<BvId> {
         let mut stack: Vec<(&BVExpr, bool)> = vec![(root, false)];
         while let Some((e, expanded)) = stack.pop() {
@@ -114,11 +136,11 @@ impl Reader {
             let id = |r: &Reader, o: &BVExpr| r.bv_memo[&o.as_obj().addr()];
             let node = match e.view() {
                 BVExprView::Var { w, idx } => BvNode::Var {
-                    w: small(w)?,
-                    idx: small(idx)?,
+                    w: width(w)?,
+                    idx: self.number(idx),
                 },
                 BVExprView::Const { w, val } => BvNode::Const {
-                    w: small(w)?,
+                    w: width(w)?,
                     limbs: limbs(<LNat as Value>::cast_ref(val.as_obj())),
                 },
                 BVExprView::Extract {
@@ -127,13 +149,13 @@ impl Reader {
                     len,
                     expr,
                 } => BvNode::Extract {
-                    w: small(w)?,
-                    start: saturated(start),
-                    len: small(len)?,
+                    w: width(w)?,
+                    start: self.number(start),
+                    len: width(len)?,
                     expr: id(self, expr),
                 },
                 BVExprView::Bin { w, lhs, op, rhs } => BvNode::Bin {
-                    w: small(w)?,
+                    w: width(w)?,
                     lhs: id(self, lhs),
                     op: match op {
                         BVBinOp::And => BinOp::And,
@@ -147,16 +169,22 @@ impl Reader {
                     rhs: id(self, rhs),
                 },
                 BVExprView::Un { w, op, operand } => {
-                    let w = small(w)?;
-                    let rot = |n: &LNat| if w == 0 { 0 } else { rem(n, w) };
+                    let w = width(w)?;
+                    let by = |n: &LNat| if w == 0 { 0 } else { rem(n, w) };
                     BvNode::Un {
                         w,
                         op: match op.view() {
                             BVUnOpView::Not => UnOp::Not,
-                            BVUnOpView::RotateLeft { n } => UnOp::RotateLeft(rot(n)),
-                            BVUnOpView::RotateRight { n } => UnOp::RotateRight(rot(n)),
+                            BVUnOpView::RotateLeft { n } => UnOp::RotateLeft {
+                                by: by(n),
+                                n: self.number(n),
+                            },
+                            BVUnOpView::RotateRight { n } => UnOp::RotateRight {
+                                by: by(n),
+                                n: self.number(n),
+                            },
                             BVUnOpView::ArithShiftRightConst { n } => {
-                                UnOp::ArithShiftRightConst(saturated(n))
+                                UnOp::ArithShiftRightConst { n: self.number(n) }
                             }
                             BVUnOpView::Reverse => UnOp::Reverse,
                             BVUnOpView::Clz => UnOp::Clz,
@@ -167,9 +195,9 @@ impl Reader {
                     }
                 }
                 BVExprView::Append { l, r, w, lhs, rhs } => BvNode::Append {
-                    l: small(l)?,
-                    r: small(r)?,
-                    w: small(w)?,
+                    l: width(l)?,
+                    r: width(r)?,
+                    w: width(w)?,
                     lhs: id(self, lhs),
                     rhs: id(self, rhs),
                 },
@@ -179,26 +207,26 @@ impl Reader {
                     n,
                     expr,
                 } => BvNode::Replicate {
-                    w: small(w)?,
-                    w2: small(w_prime)?,
-                    n: small(n)?,
+                    w: width(w)?,
+                    w2: width(w_prime)?,
+                    n: self.number(n),
                     expr: id(self, expr),
                 },
                 BVExprView::ShiftLeft { m, n, lhs, rhs } => BvNode::ShiftLeft {
-                    m: small(m)?,
-                    n: small(n)?,
+                    m: width(m)?,
+                    n: width(n)?,
                     lhs: id(self, lhs),
                     rhs: id(self, rhs),
                 },
                 BVExprView::ShiftRight { m, n, lhs, rhs } => BvNode::ShiftRight {
-                    m: small(m)?,
-                    n: small(n)?,
+                    m: width(m)?,
+                    n: width(n)?,
                     lhs: id(self, lhs),
                     rhs: id(self, rhs),
                 },
                 BVExprView::ArithShiftRight { m, n, lhs, rhs } => BvNode::ArithShiftRight {
-                    m: small(m)?,
-                    n: small(n)?,
+                    m: width(m)?,
+                    n: width(n)?,
                     lhs: id(self, lhs),
                     rhs: id(self, rhs),
                 },
@@ -213,7 +241,7 @@ impl Reader {
         Some(self.bv_memo[&root.as_obj().addr()])
     }
 
-    /// `p` with its operands read, `None` for a number beyond the arenas.
+    /// `p` with its operands read, `None` for a vector past [`LONGEST`].
     pub fn pred(&mut self, p: &BVPred) -> Option<Pred> {
         Some(match p.view() {
             BVPredView::Bin { lhs, op, rhs, .. } => Pred::Bin {
@@ -226,7 +254,7 @@ impl Reader {
             },
             BVPredView::GetLsbD { expr, idx, .. } => Pred::GetLsbD {
                 expr: self.bv(expr)?,
-                idx: saturated(idx),
+                idx: self.number(idx),
             },
             BVPredView::_Phantom(..) => unreachable!(),
         })
@@ -298,38 +326,33 @@ impl Reader {
     }
 }
 
-/// `expr` in slean-sat's arenas, with its root; `None` for a number beyond them.
-pub fn read(expr: &BVLogicalExpr) -> Option<(Problem, BoolId)> {
+/// `expr` read into slean-sat's arenas, with its root; `None` for a vector past [`LONGEST`].
+pub fn read(expr: &BVLogicalExpr) -> Option<(Reader, BoolId)> {
     let mut r = Reader::default();
     let root = r.boolean(expr)?;
-    Some((r.p, root))
+    Some((r, root))
 }
 
-/// The flat verdict of `verifyBVExpr`. An expression beyond the arenas (a width, length, count or
-/// variable index past 2^32) or a formula beyond the buffer is false (spec 028 FR3,
-/// DIFFERENCES.md): Lean's bitblaster would build a node per bit. A certificate slean-sat's parser
-/// rejects is one Lean's rejects (spec 028 FR2).
+/// The verdict of `verifyBVExpr`, or none (spec 028 FR3).
 fn verify_flat(bv: &BVLogicalExpr, cert: &LString) -> bool {
-    let Some((p, root)) = read(bv) else {
-        return false;
+    let Some((r, root)) = read(bv) else {
+        crate::lrat::give_up("a bit vector of more than 2^32 bits");
     };
-    let (aig, out) = slean_sat::bitblast::bitblast(&p, root);
+    let (aig, out) = slean_sat::bitblast::bitblast(r.problem(), root);
     let bytes = cert.as_str().as_bytes();
-    let mut prob = slean_sat::lrat::Problem::with_capacity(8 * aig.len() + bytes.len() / 3);
-    let mut ok = true;
+    // (Every atom of the formula is a node.)
+    let mut prob = slean_sat::lrat::Problem::with_capacity(8 * aig.len(), bytes.len() / 3)
+        .with_atoms(aig.len());
     let mut clauses = 0u64;
     aig.to_cnf(out, |c| {
         clauses += 1;
-        if ok {
-            ok = prob
-                .push_formula_clause(c.iter().map(|&(v, b)| (Nat::Small(v), b)))
-                .is_ok();
-        }
+        let lits = c.iter().map(|&(v, b)| (Atom::Small(v), b));
+        crate::lrat::known(prob.push_formula_clause(lits));
     });
     // spec 001 FR5: a heartbeat per node and per clause, where Lean's bitblaster allocates
     // several objects for each.
     lean_obj::charge(aig.len() as u64 + clauses);
-    ok && slean_sat::lrat::parse(bytes, &mut prob).is_ok() && crate::lrat::check_charged(&prob)
+    crate::lrat::parsed(bytes, &mut prob) && crate::lrat::check_charged(prob)
 }
 
 /// `verifyBVExpr` certificate parameter: owned `LString` in >= v4.36, borrowed `&LString` in

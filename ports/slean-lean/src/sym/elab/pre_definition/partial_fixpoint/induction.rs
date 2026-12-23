@@ -7,7 +7,7 @@
 use crate::core::rt::message::{indent_expr, of_expr, of_str};
 use crate::meta::basic::MetaOps;
 use crate::sym::elab::pre_definition::structural::b_rec_on::{
-    get_app, mk_app_n, mk_forall_fvars, mk_lambda_fvars,
+    mk_app_n, mk_forall_fvars, mk_lambda_fvars,
 };
 use crate::sym::elab::pre_definition::util::{Res, c, get_bang, throw};
 use lean_obj::{LArray, Nat};
@@ -107,9 +107,9 @@ pub fn mk_adm_proj(m: &mut MetaM<'_>, packed_inst: &Expr, i: &Nat, e: &Expr) -> 
         );
     }
     if !i.is_zero() {
-        crate::sym::sym_m::lean_panic(
+        return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(
             "PANIC at _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkAdmProj Lean.Elab.PreDefinition.PartialFixpoint.Induction:33:4: assertion violation: i == 0\n    ",
-        );
+        ));
     }
     Ok(e.clone())
 }
@@ -357,12 +357,6 @@ pub fn mk_option_adm(m: &mut MetaM<'_>, motive: &Expr) -> Res<Expr> {
         }
         Ok(inst)
     })
-}
-
-#[allow(dead_code)]
-fn _unused(e: &Expr) -> bool {
-    let _ = get_app(e);
-    matches!(e.view(), ExprView::Lam { .. })
 }
 
 // ----- C entries (the compiled signatures' argument forms)
@@ -1208,30 +1202,6 @@ crate::name! {
     IH_NAME = "ih",
 }
 
-/// `mkConstWithLevelParams n` in `MetaM`.
-fn mk_const_with_level_params(m: &mut MetaM<'_>, n: &Name) -> Res<Expr> {
-    use crate::core::rt::core_m::CoreOps;
-    use lean_types::lean::declaration::ConstantValApi;
-    use lean_types::lean::expr::ExprApi;
-    use lean_types::lean::level::{Level, LevelApi};
-    let env = m.inner().env();
-    match crate::env::environment::find_q(env, n.clone(), false)
-        .get()
-        .cloned()
-    {
-        Some(info) => {
-            let cval = crate::data::vocab::declaration::to_constant_val(&info);
-            let us: Vec<Level> = cval
-                .level_params()
-                .iter()
-                .map(|u| Level::param(u.clone()))
-                .collect();
-            Ok(Expr::r#const(n.clone(), lean_types::List::from_vec(us)))
-        }
-        None => crate::core::rt::monad_env::throw_unknown_constant(m, n.clone()),
-    }
-}
-
 /// `lambdaTelescope value fun ys _ => mkLambdaFVars ys (mkAppN f ys)`: `f` eta-expanded over
 /// `value`'s binders.
 fn eta_expand_over(m: &mut MetaM<'_>, value: Expr, f: &Expr) -> Res<Expr> {
@@ -1475,7 +1445,7 @@ fn derive_induction_body(
         let f_insts = |m: &mut MetaM<'_>| -> Res<Vec<Expr>> {
             let mut out = Vec::with_capacity(n_infos);
             for (i, info) in infos.iter().enumerate() {
-                let f = mk_const_with_level_params(m, &info.name)?;
+                let f = crate::core::rt::monad_env::mk_const_with_level_params(m, &info.name)?;
                 let f_eta = eta_expand_over(m, info.value.clone(), &f)?;
                 let f_inst = crate::meta::fixed_params::perm_instantiate_lambda(
                     m,
@@ -2084,7 +2054,9 @@ fn derive_induction_body(
                         let mut concls = Vec::with_capacity(n_m);
                         for (i, motive) in motives.iter().enumerate() {
                             let info = &infos[i.min(n_infos.saturating_sub(1))];
-                            let f = mk_const_with_level_params(m, &info.name)?;
+                            let f = crate::core::rt::monad_env::mk_const_with_level_params(
+                                m, &info.name,
+                            )?;
                             let f_eta = eta_expand_over(m, info.value.clone(), &f)?;
                             let f_inst = crate::meta::fixed_params::perm_instantiate_lambda(
                                 m,

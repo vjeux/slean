@@ -1,0 +1,82 @@
+Proofs that take long enough for slean to keep them (5 ms and more: the scenarios' other proofs are not kept),
+and the edits after which a kept proof is no answer: what it is about changes below it, a lemma it cites
+gets another statement, another proof or an axiom, the simp set, an instance, a notation or an option it was
+found with changes, or the same text stands for something else.
+
+--! file Adv/Base.lean
+namespace Adv
+def size : Nat := 60
+def step (n : Nat) : Nat := n + 3
+@[simp] theorem step_eq (n : Nat) : step n = n + 3 := rfl
+theorem cited (a b : Nat) : a + b = b + a := Nat.add_comm a b
+def sum : List Nat → Nat | [] => 0 | x :: xs => x + sum xs
+class Weight (α : Type) where w : Nat
+instance (priority := low) heavy : Weight Nat := ⟨7⟩
+notation "limit" => 50
+end Adv
+--! file Adv/Slow.lean
+import Adv.Base
+namespace Adv
+theorem decided : ∀ a < size, ∀ b < 20, (a + b) * (a + b) = a * a + 2 * a * b + b * b := by decide
+theorem simplified (a b c d : Nat) :
+    [step (step (step (step a))), step (step b) + step (step c), step d + (step a + step b), step (a + step (b + step (c + step d)))] =
+    [a + 12, b + 6 + (c + 6), d + 3 + (a + 3 + (b + 3)), a + (b + (c + (d + 3) + 3) + 3) + 3] := by simp
+theorem by_omega (a b c d e f g h : Nat) (h1 : a + 2 * b < c) (h2 : c + 3 * d < e) (h3 : e < f + g) (h4 : f ≤ 2 * h) (h5 : g ≤ 3 * h) :
+    a + 2 * b + 3 * d < 5 * h ∧ (a % 7 < 7 ∧ b / 3 ≤ b ∧ (c + d) % 5 < 5) := by omega
+theorem cites (f : Nat → Nat) (a b c d e : Nat) : f (a + b) + f (c + d) + (e + f 0) = e + f 0 + (f (d + c) + f (b + a)) := by
+  have h1 : a + b = b + a := cited a b; have h2 : c + d = d + c := cited c d
+  have h3 := cited (f (d + c)) (f (b + a)); have h4 := cited e (f 0); rw [h1, h2]; omega
+theorem weighed : ∀ n < 60, ∀ m < 9, (n + m) * Weight.w Nat ≤ 67 * 7 := by decide
+theorem limited : ∀ n < limit, ∀ m < 20, n + m < 70 := by decide
+theorem inducted (xs ys : List Nat) : sum (xs ++ ys) = sum xs + sum ys := by
+  induction xs with
+  | nil => simp [sum]
+  | cons x xs ih => simp only [List.cons_append, sum, ih]; omega
+end Adv
+--! file Adv/Uses.lean
+import Adv.Slow
+#print axioms Adv.decided
+#print axioms Adv.simplified
+#print axioms Adv.cites
+#print axioms Adv.inducted
+theorem Adv.uses : (3 + 4) * (3 + 4) = 3 * 3 + 2 * 3 * 4 + 4 * 4 := Adv.decided 3 (by decide) 4 (by decide)
+--! probe
+#check @Adv.weighed
+#check @Adv.limited
+#print axioms Adv.cites
+--! step the size
+--! edit Adv/Base.lean: size : Nat := 60 ==> size : Nat := 61
+--! step a definition two proofs unfold
+--! fails
+--! edit Adv/Base.lean: n + 3\n@[simp] ==> n + 4\n@[simp]
+--! edit Adv/Base.lean: step n = n + 3 ==> step n = n + 4
+--! step and back
+--! edit Adv/Base.lean: n + 4\n@[simp] ==> n + 3\n@[simp]
+--! edit Adv/Base.lean: step n = n + 4 ==> step n = n + 3
+--! step a cited lemma unproved
+--! edit Adv/Base.lean: Nat.add_comm a b ==> sorry
+--! step a cited lemma proved otherwise
+--! edit Adv/Base.lean: sorry ==> by omega
+--! step a cited lemma says something else that the proofs can use
+--! edit Adv/Base.lean: cited (a b : Nat) : a + b = b + a ==> cited (a b : Nat) : a + b = (b + a) + 0
+--! step a simp lemma that is none
+--! fails
+--! edit Adv/Base.lean: @[simp] theorem step_eq ==> theorem step_eq
+--! step one again
+--! edit Adv/Base.lean: theorem step_eq ==> @[simp] theorem step_eq
+--! step another instance, with which the bound no longer holds
+--! fails
+--! edit Adv/Base.lean: ⟨7⟩ ==> ⟨7⟩\ninstance heavier : Weight Nat := ⟨8⟩
+--! step only the first instance, and another limit
+--! edit Adv/Base.lean: \ninstance heavier : Weight Nat := ⟨8⟩ ==> \n
+--! edit Adv/Base.lean: "limit" => 50 ==> "limit" => 51
+--! step a limit with which it no longer holds
+--! fails
+--! edit Adv/Base.lean: "limit" => 51 ==> "limit" => 52
+--! step the first text again
+--! edit Adv/Base.lean: "limit" => 52 ==> "limit" => 50
+--! edit Adv/Base.lean: size : Nat := 61 ==> size : Nat := 60
+--! edit Adv/Base.lean: a + b = (b + a) + 0 ==> a + b = b + a
+--! step the proofs in another order, one of them renamed
+--! edit Adv/Slow.lean: theorem limited : ==> theorem bounded :
+--! edit Adv/Slow.lean: theorem decided : ∀ a < size ==> theorem limited : ∀ n < limit, ∀ m < 20, n + m < 71 := by decide\ntheorem decided : ∀ a < size

@@ -359,11 +359,6 @@ pub fn fn_body_flatten(b: FnBody) -> Prod<LArray<FnBody>, FnBody> {
     flatten_aux(b, LArray::new())
 }
 
-/// `Lean.IR.FnBody.flatten` as a Rust pair.
-pub fn fn_body_flatten_rs(b: FnBody) -> (LArray<FnBody>, FnBody) {
-    flatten_aux_rs(b, LArray::new())
-}
-
 /// `Lean.IR.reshapeAux`: the instructions `a[0:i]` (each alone) continued by `b`.
 #[lean_obj::lean_export("Lean.IR.reshapeAux")]
 pub fn reshape_aux(a: LArray<FnBody>, i: Nat, b: FnBody) -> FnBody {
@@ -382,12 +377,12 @@ fn reshape_aux_rs(mut a: LArray<FnBody>, mut i: usize, mut b: FnBody) -> FnBody 
             c
         } else {
             crate::compiler_ir::panic_at(
-                FnBody::unreachable(),
+                <FnBody as lean_types::derive::Inhabited>::default_value(),
                 "Array.swapAt!",
                 "Init.Data.Array.Basic",
-                0,
-                0,
-                "index out of bounds",
+                463,
+                4,
+                &format!("index {i} out of bounds"),
             )
         };
         b = fn_body_set_body(curr, b);
@@ -496,7 +491,7 @@ pub fn decl_update_body_bang(d: Decl, b_new: FnBody) -> Decl {
             ..
         } => Decl::fdecl(f.clone(), xs.clone(), r#type.clone(), b_new, info.clone()),
         _ => crate::compiler_ir::panic_at(
-            d.clone(),
+            <Decl as lean_types::derive::Inhabited>::default_value(),
             "Lean.IR.Decl.updateBody!",
             "Lean.Compiler.IR.Basic",
             384,

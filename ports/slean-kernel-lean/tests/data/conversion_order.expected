@@ -1,0 +1,22 @@
+goal: accept
+goal_after_reducing: reject
+goal_between: reject
+other_argument_count: accept
+other_argument_count_then_goal: reject
+other_argument_count_sym_then_goal: reject
+stuck_heads: accept
+stuck_heads_then_goal: reject
+dependent_field: accept
+dependent_field_then_goal: reject
+dependent_field_sym_then_goal: reject
+expansion: accept
+expansion_after_reducing: reject
+expansion_again_after_reducing: reject
+function_type: reject
+function_type_then_goal: reject
+function_type_sym_then_goal: reject
+function_type_goal_first: reject
+conversion_order.lean:54:0: error: (kernel) type expected
+  D (s3 Q).1
+conversion_order.lean:54:0: error: (kernel) type expected
+  D (s3 Q).1

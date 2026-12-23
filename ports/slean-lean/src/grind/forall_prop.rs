@@ -66,7 +66,6 @@ fn has_loose_bvars(e: &Expr) -> bool {
 }
 
 /// `propagateForallPropUp e`: `∀ (h : p), q[h]` with `p` a proposition.
-#[lean_obj::lean_export("Lean.Meta.Grind.propagateForallPropUp", boxed)]
 pub fn propagate_forall_prop_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let ExprView::ForallE {
         binder_name,
@@ -253,7 +252,6 @@ fn meta_of<'b, 'a>(g: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
 
 /// `checkAnchorRefsEMatchTheoremProof proof`: no anchor references, or one that matches the
 /// anchor of `proof`'s type.
-#[lean_obj::lean_export("Lean.Meta.Grind.checkAnchorRefsEMatchTheoremProof", boxed)]
 pub fn check_anchor_refs_ematch_theorem_proof(g: &mut GrindM<'_>, proof: Expr) -> Res<bool> {
     let Some(refs) = crate::grind::grind_m::get_anchor_refs(g)?.get().cloned() else {
         return Ok(true);
@@ -331,7 +329,6 @@ fn add_local_ematch_theorems(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
 }
 
 /// `propagateForallPropDown e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.propagateForallPropDown", boxed)]
 pub fn propagate_forall_prop_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let ExprView::ForallE {
         binder_name,
@@ -485,14 +482,7 @@ pub fn propagate_exists_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     Ok(())
 }
 
-/// `propagateForallPropUp.propagateImpliesUp`'s C entry signature (`e`, the captured term,
-/// first).
-pub fn entry_propagate_implies_up(g: &mut GoalM<'_>, e: Expr, a: Expr, b: Expr) -> Res<()> {
-    propagate_implies_up(g, &e, a, b)
-}
-
 /// `addForallSimproc s`: `simpForall` and `simpExists` added as post simprocs.
-#[lean_obj::lean_export("Lean.Meta.Grind.addForallSimproc", boxed)]
 pub fn add_forall_simproc(
     m: &mut lean_types::monad::CoreM<'_>,
     s: lean_types::lean::meta::tactic::simp::types::Simprocs,

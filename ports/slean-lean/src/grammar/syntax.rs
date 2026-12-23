@@ -201,7 +201,6 @@ pub fn command_macro_arg() -> Parser {
 }
 
 /// `Lean.Parser.syntaxParser`
-#[lean_obj::lean_export("Lean.Parser.syntaxParser")]
 pub fn syntax_parser(rbp: Nat) -> Parser {
     crate::parser::safe::entries::category_parser(name(&["stx"]), rbp.clone())
 }
@@ -413,7 +412,6 @@ pub fn command_notation() -> Parser {
 }
 
 /// `Lean.Parser.precedenceParser`
-#[lean_obj::lean_export("Lean.Parser.precedenceParser")]
 pub fn precedence_parser(rbp: Nat) -> Parser {
     crate::parser::safe::entries::category_parser(name(&["prec"]), rbp.clone())
 }

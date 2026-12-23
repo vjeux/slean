@@ -14,7 +14,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// The exact Lean release this branch targets (spec 036 DEC-3, DEC-4).
-pub const DEFAULT_LEAN_VERSION: &str = slean_base::lean_release::VERSION;
+pub use slean_base::lean_release::VERSION as DEFAULT_LEAN_VERSION;
 
 /// Pinned upstream GitHub source tarball for a Lean release (spec 036 FR7, DEC-3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,6 +93,11 @@ pub fn source_tarball_for(raw: &str) -> Result<SourceTarball, String> {
             "unsupported Lean version `{raw}` (pinned: 4.33.0, 4.33.1, 4.34.0, 4.34.1, 4.35.0, 4.36.0, 4.37.0)"
         )),
     }
+}
+
+/// The pinned tarball of the release this branch implements.
+pub fn own_tarball() -> SourceTarball {
+    source_tarball_for(DEFAULT_LEAN_VERSION).expect("the branch's own release is pinned")
 }
 
 /// Verified upstream `leanprover/lean4` git commit hash for an exact patch tag (`"4.33.0"`..`"4.37.0"`)
@@ -205,6 +210,14 @@ pub fn files_at(repo: &Path, rev: &str, prefix: &str) -> Result<Vec<(String, Vec
             .ok_or_else(|| format!("git ls-tree: {path} outside {prefix}"))?;
         entries.push((rel.to_string(), sha.to_string()));
     }
+    let ids: Vec<String> = entries.iter().map(|(_, id)| id.clone()).collect();
+    let names = entries.into_iter().map(|(rel, _)| rel);
+    Ok(names.zip(objects(repo, ids)?).collect())
+}
+
+/// The contents of the objects `ids` of the repository at `repo`, in their order.
+pub(crate) fn objects(repo: &Path, ids: Vec<String>) -> Result<Vec<Vec<u8>>, String> {
+    use std::io::{BufRead, Write};
     let mut cat = Command::new("git")
         .args(["cat-file", "--batch"])
         .current_dir(repo)
@@ -213,19 +226,17 @@ pub fn files_at(repo: &Path, rev: &str, prefix: &str) -> Result<Vec<(String, Vec
         .spawn()
         .map_err(|e| format!("git cat-file: {e}"))?;
     let mut stdin = cat.stdin.take().ok_or("git cat-file: no stdin")?;
-    let shas: Vec<String> = entries.iter().map(|(_, s)| s.clone()).collect();
+    let n = ids.len();
     let writer = std::thread::spawn(move || {
-        use std::io::Write;
-        for s in shas {
-            if writeln!(stdin, "{s}").is_err() {
+        for id in ids {
+            if writeln!(stdin, "{id}").is_err() {
                 break;
             }
         }
     });
     let mut out = BufReader::new(cat.stdout.take().ok_or("git cat-file: no stdout")?);
-    let mut files = Vec::with_capacity(entries.len());
-    for (rel, _) in entries {
-        use std::io::BufRead;
+    let mut all = Vec::with_capacity(n);
+    for _ in 0..n {
         let mut header = String::new();
         out.read_line(&mut header).map_err(|e| e.to_string())?;
         let size: usize = header
@@ -237,11 +248,11 @@ pub fn files_at(repo: &Path, rev: &str, prefix: &str) -> Result<Vec<(String, Vec
         out.read_exact(&mut bytes).map_err(|e| e.to_string())?;
         let mut nl = [0u8; 1];
         out.read_exact(&mut nl).map_err(|e| e.to_string())?;
-        files.push((rel, bytes));
+        all.push(bytes);
     }
     let _ = writer.join();
     let _ = cat.wait();
-    Ok(files)
+    Ok(all)
 }
 
 /// The repository's vendored Lean sources ([`STDLIB`]), checked byte for byte: a tree with any other
@@ -533,7 +544,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let raw_version = args.value("lean-version");
     let pin = match raw_version {
         Some(v) => source_tarball_for(v)?,
-        None => source_tarball_for(DEFAULT_LEAN_VERSION)?,
+        None => own_tarball(),
     };
     let cache_root = match args.value("cache-dir") {
         Some(d) => PathBuf::from(d),

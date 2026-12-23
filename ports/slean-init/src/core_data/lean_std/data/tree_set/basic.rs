@@ -9,7 +9,7 @@ use slean_rt::containers::tree_map::raw;
 /// `Std.TreeSet.isEmpty t` (`Impl.isEmpty`: `true` for `leaf`).
 #[lean_obj::lean_export("Std.TreeSet.isEmpty", erased = [0], boxed, red_arg(x2 borrowed), red_arg_boxed)]
 pub fn tree_set_is_empty(_cmp: &Obj, t: &TreeSet<Obj>) -> bool {
-    raw::size(t.as_obj()) == 0
+    raw::is_empty(t.as_obj())
 }
 
 /// `Std.TreeSet.toList t` (`Impl.keys`, a `foldr` consing each key): the elements in order.

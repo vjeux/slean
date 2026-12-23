@@ -6,9 +6,9 @@
 //! functions by C symbol ([`resolve`], spec 002 FR22): the ports' `#[lean_export]` entries, which
 //! any crate of the binary can define.
 
+use slean_base::sync::OnceLock;
 use slean_rt::lean::*;
 use std::ffi::{CString, c_void};
-use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
 
 /// The address of the executable's symbol `name` (spec 002 FR22): its GNU hash table's, else
@@ -30,8 +30,7 @@ pub unsafe fn resolve<F: Copy>(name: &str) -> F {
     assert_eq!(size_of::<F>(), size_of::<*mut c_void>());
     let p = find_symbol(name.as_bytes());
     if p.is_null() {
-        eprintln!("slean: {name} is not linked");
-        std::process::abort();
+        slean_base::panic::abort_with(&format!("slean: {name} is not linked"));
     }
     // SAFETY: a found symbol is a function of type `F` (the caller's contract).
     unsafe { std::mem::transmute_copy::<*mut c_void, F>(&p) }
@@ -204,7 +203,8 @@ fn defer_now(st: &ModuleState, module: &str) -> bool {
 }
 
 /// `runtime_initialize_<M>` ([`module_init!`]): once, the runtime module, the imports' runtime
-/// initializers (`imports`), then `body`, unless deferred (spec 031 FR85).
+/// initializers (`imports`), then `body` and the module's constants an executable's shim defines
+/// ([`run_shim_constants`]), unless deferred (spec 031 FR85).
 ///
 /// # Safety
 /// Called by Lean's module initialization; each of `imports` is a module initializer.
@@ -239,11 +239,12 @@ pub unsafe fn run_runtime(
     if let Some(err) = with_init_module(module, || body(builtin)) {
         return err;
     }
+    run_shim_constants(module, false);
     io_ok()
 }
 
 /// `meta_initialize_<M>` ([`module_init!`]): once, the `meta` imports' runtime initializers
-/// (`imports`), then `body`.
+/// (`imports`), then `body` and the module's `meta` constants an executable's shim defines.
 ///
 /// # Safety
 /// As [`run_runtime`].
@@ -266,6 +267,7 @@ pub unsafe fn run_meta(
     if let Some(err) = with_init_module(module, || body(builtin)) {
         return err;
     }
+    run_shim_constants(module, true);
     io_ok()
 }
 
@@ -296,39 +298,6 @@ pub unsafe fn run_init(
         }
     }
     io_ok()
-}
-
-/// The evaluator of a nullary declaration's IR body (slean-ir's interpreter), which a binary
-/// registers before Lean's initializers run: an `init!` step computes with it a constant of a
-/// module whose ported constants the compiled initializer would register (spec 002 FR5).
-static CONSTANT_EVALUATOR: OnceLock<fn(&str, &str) -> Result<usize, String>> = OnceLock::new();
-
-/// Registers the constant evaluator (the first registration wins).
-pub fn set_constant_evaluator(f: fn(&str, &str) -> Result<usize, String>) {
-    let _ = CONSTANT_EVALUATOR.set(f);
-}
-
-/// The value (owned) of the nullary declaration `decl` of `module`, computed from its IR by the
-/// registered evaluator (`init!`).
-pub fn eval_constant(module: &str, decl: &str) -> *mut lean_object {
-    eval_constant_bits(module, decl) as usize as *mut lean_object
-}
-
-/// As [`eval_constant`], for a declaration of a scalar type: its value's bits.
-pub fn eval_constant_bits(module: &str, decl: &str) -> u64 {
-    let Some(f) = CONSTANT_EVALUATOR.get() else {
-        eprintln!(
-            "slean: init! of {module} computes {decl} with the interpreter, which this binary did not register (port::set_constant_evaluator)"
-        );
-        std::process::abort();
-    };
-    match f(module, decl) {
-        Ok(p) => p as u64,
-        Err(e) => {
-            eprintln!("slean: init! of {module}: {decl}: {e}");
-            std::process::abort();
-        }
-    }
 }
 
 /// Where an init step stores its value (spec 002 FR5): one of its module's globals, by address,
@@ -383,8 +352,6 @@ pub enum Step {
         global: *mut *mut lean_object,
         value: Lit,
     },
-    /// An eager constant the interpreter computes from the declaration's IR.
-    Constant { decl: &'static str, store: Store },
 }
 
 // SAFETY: a step's pointers are its module's globals, which only the module's initializers write,
@@ -475,26 +442,6 @@ pub unsafe fn run_steps(
                     *global = v;
                 }
             }
-            // SAFETY: `store` is the constant's global, of its type (the caller's contract).
-            Step::Constant { decl, store } => unsafe {
-                if let Store::Obj(g) = store {
-                    let v = eval_constant(module, decl);
-                    lean_mark_persistent(v);
-                    *g = v;
-                    continue;
-                }
-                let bits = eval_constant_bits(module, decl);
-                match store {
-                    Store::None | Store::Obj(_) => {}
-                    Store::U8(g) => *g = bits as u8,
-                    Store::U16(g) => *g = bits as u16,
-                    Store::U32(g) => *g = bits as u32,
-                    Store::U64(g) => *g = bits,
-                    Store::Usize(g) => *g = bits as usize,
-                    Store::F32(g) => *g = f32::from_bits(bits as u32),
-                    Store::F64(g) => *g = f64::from_bits(bits),
-                }
-            },
         }
     }
     None
@@ -584,6 +531,31 @@ pub fn set_frontend_hook(hook: fn()) {
     let _ = FRONTEND_HOOK.set(hook);
 }
 
+/// What a program that defers the `Lean` package ([`set_environment_hook`]) runs before it makes an
+/// environment of its own or reads every option's declaration.
+static ENVIRONMENT_HOOK: OnceLock<fn()> = OnceLock::new();
+
+/// spec 035 FR33: registers what initializes the rest of `Lean` before a program makes an empty
+/// environment or reads the options' declarations (which every module's registrations fill); `lake`
+/// registers none: its TOML configuration's empty environment needs none of its frontend.
+pub fn set_environment_hook(hook: fn()) {
+    let _ = ENVIRONMENT_HOOK.set(hook);
+}
+
+/// spec 035 FR33: a program is about to make an environment of its own or to read every option's
+/// declaration: runs the hook a program that deferred the `Lean` package registered, if any.
+pub fn environment_needed() {
+    if let Some(hook) = ENVIRONMENT_HOOK.get() {
+        hook();
+    }
+}
+
+/// spec 031 FR85: whether this program deferred Lean's frontend at startup ([`set_frontend_hook`]):
+/// what it does lazily (the language server's references) waits for its first use.
+pub fn frontend_deferred() -> bool {
+    FRONTEND_HOOK.get().is_some()
+}
+
 /// spec 031 FR85: Lean's frontend is about to be used (modules are imported into an environment:
 /// their extensions and attribute implementations are the frontend's modules' registrations): runs
 /// the hook a program that deferred the frontend registered, if any.
@@ -638,7 +610,7 @@ fn shim_constants_table() -> *const ShimConstants {
 /// initializer of the module computes its constants then. The shim's own initializer runs only
 /// from `lean_initialize`, which a program on `Init` and `Std` never calls, and the program's
 /// code reads these constants (`Std.Http.Response.ok`) after initializing its imports.
-pub fn run_shim_constants(module: &str, meta: bool) {
+fn run_shim_constants(module: &str, meta: bool) {
     let table = shim_constants_table();
     if table.is_null() {
         return;

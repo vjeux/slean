@@ -19,7 +19,7 @@ pub enum DiffTag {
     RpcEncodable = "Lean.Widget.instRpcEncodableSubexprInfo._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1"
 ))]
 #[lean(field = "info", get = info, ty = crate::lean::server::rpc::basic::WithRpcRef<crate::lean::elab::info_tree::util::InfoWithCtx>)]
-#[lean(field = "subexprPos", get = subexpr_pos, ty = lean_obj::Nat, cast = crate::derive_rpc::SubExprPos)]
+#[lean(field = "subexprPos", get = subexpr_pos, ty = lean_obj::Nat, cast = crate::lean::sub_expr::Pos)]
 #[lean(field = "diffStatus?", get = diff_status_q, ty = crate::Option<crate::Boxed<DiffTag>>, cast = crate::Option<crate::derive_rpc::DiffTagBoxed>)]
 pub struct SubexprInfo {
     info: crate::lean::server::rpc::basic::WithRpcRef<

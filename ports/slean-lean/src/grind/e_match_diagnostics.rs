@@ -11,7 +11,6 @@
 use crate::grind::handles::Res;
 use crate::m;
 use lean_obj::{Nat, Obj, Value};
-use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
 use lean_types::lean::local_context::LocalContext;
 use lean_types::lean::message::MessageData;
@@ -113,18 +112,16 @@ impl Graph {
         g
     }
 
-    /// `info.toList`: the reverse of the map's traversal order.
+    /// `info.toList` (`Std.HashMap.toList`: `foldRev` consing each entry, so the map's traversal
+    /// order).
     fn to_list(&self) -> Vec<(EMatchDiagNode, usize)> {
-        let mut v =
-            slean_rt::containers::hash_map::raw::fold(&self.map, Vec::new(), |mut acc, k, x| {
-                acc.push((
-                    EMatchDiagNode::cast_ref(k).clone(),
-                    Nat::cast_ref(x).to_small().unwrap_or(0),
-                ));
-                acc
-            });
-        v.reverse();
-        v
+        slean_rt::containers::hash_map::raw::fold(&self.map, Vec::new(), |mut acc, k, x| {
+            acc.push((
+                EMatchDiagNode::cast_ref(k).clone(),
+                Nat::cast_ref(x).to_small().unwrap_or(0),
+            ));
+            acc
+        })
     }
 
     /// `info.keysArray`: the map's traversal order.
@@ -183,10 +180,8 @@ pub fn format_cost(cost: f64) -> String {
     format!("{}.{}", tenths / 10, tenths % 10)
 }
 
-fn opt_nat(m: &mut MetaM<'_>, o: &lean_types::lean::data::options::Option<Nat>) -> usize {
-    let (name, default) = crate::core::rt::imports::nat_option(o);
-    let opts = m.inner().ctx().to_cold().options();
-    crate::core::rt::options::get_nat(&opts, &name, default)
+fn opt_nat(m: &mut MetaM<'_>, o: &lean_types::lean::data::options::Option<Nat>) -> Nat {
+    crate::core::rt::options::nat_of(m.inner().ctx().to_cold().options(), o)
 }
 
 /// `addMessageContext msg` under `withLCtx' lctx`.
@@ -228,10 +223,10 @@ fn mk_cost_messages(
             }
         }
     }
-    let limit = opt_nat(
+    let limit = slean_init::core_data::init::data::of_scientific::float_of_nat(opt_nat(
         m,
         crate::lean_globals::lean::meta::tactic::grind::types::COST_THRESHOLD.get(),
-    ) as f64;
+    ));
     let nodes: Vec<(EMatchDiagNode, usize)> = g
         .to_list()
         .into_iter()
@@ -279,7 +274,8 @@ fn mk_branching_messages(m: &mut MetaM<'_>, g: &Graph, costs: &[f64]) -> Res<Opt
     let limit = opt_nat(
         m,
         crate::lean_globals::lean::meta::tactic::grind::types::BRANCH_THRESHOLD.get(),
-    );
+    )
+    .saturating_usize();
     let nodes: Vec<(EMatchDiagNode, usize)> = g
         .to_list()
         .into_iter()
@@ -441,22 +437,6 @@ pub fn mk_ematch_diag_messages(
         m!("E-matching Diagnostics"),
         msgs,
     )))
-}
-
-/// `mkEMatchDiagMessages`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkEMatchDiagMessages", boxed)]
-pub fn entry_mk_ematch_diag_messages(
-    m: &mut MetaM<'_>,
-    trace: &Obj,
-    counters: &Counters,
-) -> Res<LOption<MessageData>> {
-    let trace =
-        lean_types::lean::data::persistent_array::PersistentArray::<EMatchDiagInfo>::cast_ref(
-            trace,
-        );
-    Ok(LOption::from_option(mk_ematch_diag_messages(
-        m, trace, counters,
-    )?))
 }
 
 /// `instInhabitedFloat` boxed: the constant `mkBranchingMessages`' `get!` panic specialization

@@ -203,7 +203,16 @@ fn init_go_code(pm: &mut PMap, decl_name: &Name, code: &Code) {
             CodeView::Let { k, .. } | CodeView::Uset { k, .. } | CodeView::Sset { k, .. } => {
                 code = k
             }
-            _ => return,
+            CodeView::Return { .. } | CodeView::Jmp { .. } | CodeView::Unreach { .. } => return,
+            _ => {
+                crate::compiler::unreachable_unit(
+                    "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.mkInitParamMap.goCode",
+                    "Lean.Compiler.LCNF.InferBorrow",
+                    127,
+                    61,
+                );
+                return;
+            }
         }
     }
 }
@@ -217,6 +226,7 @@ enum Reason<'a> {
     ForwardProjectionProp(&'a FVarId),
     BackwardProjectionProp(&'a FVarId),
     FunctionCallResult(&'a FVarId),
+    LiteralResult(&'a FVarId),
     FunctionCallArg(&'a FVarId),
     FvarCall(&'a FVarId),
     PartialApplication(&'a FVarId),
@@ -224,6 +234,17 @@ enum Reason<'a> {
     JpArgPropagation(&'a FVarId),
     JpTailCallPreservation(&'a FVarId),
     OwnedAnnotation,
+}
+
+/// `LitValue.isPossibleRef` (src/Lean/Compiler/LCNF/Basic.lean): a string, or a `Nat` past
+/// `2^31 - 1` (`Nat.isPossibleRef`), which are allocated at run time.
+fn lit_value_is_possible_ref(v: &lean_types::lean::compiler::lcnf::basic::LitValue) -> bool {
+    use lean_types::lean::compiler::lcnf::basic::LitValueView;
+    match v.view() {
+        LitValueView::Str { .. } => true,
+        LitValueView::Nat { val } => *val > lean_obj::Nat::from_u64((1 << 31) - 1),
+        _ => false,
+    }
 }
 
 /// `PP.run (PP.ppFVar fvarId)`: the binder name, else (`try .. catch _`) the variable's name.
@@ -243,6 +264,7 @@ impl Reason<'_> {
             ForwardProjectionProp(f) => format!("fwd projection propagation {}", pp_fvar(m, f)?),
             BackwardProjectionProp(f) => format!("bkwd projection propagation {}", pp_fvar(m, f)?),
             FunctionCallResult(f) => format!("result of function call {}", pp_fvar(m, f)?),
+            LiteralResult(f) => format!("allocated literal {}", pp_fvar(m, f)?),
             FunctionCallArg(f) => format!("owned function argument {}", pp_fvar(m, f)?),
             FvarCall(f) => format!("argument to closure call {}", pp_fvar(m, f)?),
             PartialApplication(f) => format!("argument to pap {}", pp_fvar(m, f)?),
@@ -320,6 +342,7 @@ enum FReason {
     ForwardProjectionProp(Var),
     BackwardProjectionProp(Var),
     FunctionCallResult(Var),
+    LiteralResult(Var),
     FunctionCallArg(Var),
     FvarCall(Var),
     PartialApplication(Var),
@@ -369,6 +392,8 @@ enum Op {
     },
     /// `args[i]!` past the arguments: `Array.get!`'s panic (malformed code).
     ArgOutOfBounds,
+    /// `collectCode`'s `unreachable!` (code that a later pass makes).
+    Unreachable,
 }
 
 /// A declaration of the SCC with code: its name (a tail call's reason).
@@ -487,7 +512,7 @@ impl Flat {
                     self.key_readers[key as usize].push(op);
                     self.arg_readers(op, start, len);
                 }
-                Op::ArgOutOfBounds => self.always[i] = true,
+                Op::ArgOutOfBounds | Op::Unreachable => self.always[i] = true,
                 Op::Own { .. } | Op::OwnArgsIfParam { .. } | Op::OwnArgs { .. } => {}
             }
         }
@@ -654,7 +679,8 @@ impl Flat {
                     );
                 }
             }
-            _ => {}
+            CodeView::Return { .. } | CodeView::Unreach { .. } => {}
+            _ => self.ops.push(Op::Unreachable),
         }
         for &(d, k) in lets.iter().rev() {
             self.compile_let_value(d.fvar_id(), d.value());
@@ -777,6 +803,14 @@ impl Flat {
                     len,
                 });
             }
+            // `.lit val => if val.isPossibleRef then ownFVar z (.literalResult z)`: nothing releases
+            // a literal a jump passes to a borrowed join point parameter.
+            LetValueView::Lit { value } if lit_value_is_possible_ref(value) => {
+                self.ops.push(Op::Own {
+                    v: zv,
+                    r: FReason::LiteralResult(zv),
+                });
+            }
             _ => {}
         }
     }
@@ -825,6 +859,7 @@ impl Flat {
             FReason::ForwardProjectionProp(x) => Reason::ForwardProjectionProp(v(x)),
             FReason::BackwardProjectionProp(x) => Reason::BackwardProjectionProp(v(x)),
             FReason::FunctionCallResult(x) => Reason::FunctionCallResult(v(x)),
+            FReason::LiteralResult(x) => Reason::LiteralResult(v(x)),
             FReason::FunctionCallArg(x) => Reason::FunctionCallArg(v(x)),
             FReason::FvarCall(x) => Reason::FvarCall(v(x)),
             FReason::PartialApplication(x) => Reason::PartialApplication(v(x)),
@@ -941,10 +976,8 @@ impl Flat {
                 let s = self.slots[(ks + i) as usize];
                 !(s.borrow || s.scalar)
             } else {
-                let p = crate::compiler_ir::array_get_bang_out_of_bounds(Param::from_obj(
-                    Obj::boxed(0),
-                ));
-                !(p.borrow() || expr_is_scalar(p.r#type()))
+                // (the default parameter: owned, its type no scalar)
+                crate::compiler_ir::array_get_bang_out_of_bounds(true)
             };
             if owns && a != NO_VAR {
                 self.own(m, op, a, r)?;
@@ -1041,6 +1074,14 @@ impl Flat {
             }
             Op::ArgOutOfBounds => {
                 let _ = crate::compiler_ir::array_get_bang_out_of_bounds(Arg::erased());
+            }
+            Op::Unreachable => {
+                crate::compiler::unreachable_unit(
+                    "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer.collectCode",
+                    "Lean.Compiler.LCNF.InferBorrow",
+                    443,
+                    61,
+                );
             }
         }
         Ok(())
@@ -1266,7 +1307,20 @@ fn apply_go(
             let k = apply_go(m, get, decl_name, k)?;
             Ok(code_update_cont(code, k))
         }
-        _ => Ok(code.clone()),
+        CodeView::Return { .. } | CodeView::Jmp { .. } | CodeView::Unreach { .. } => {
+            Ok(code.clone())
+        }
+        _ => {
+            crate::compiler::unreachable_unit(
+                "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.apply.go",
+                "Lean.Compiler.LCNF.InferBorrow",
+                157,
+                61,
+            );
+            Ok(crate::compiler::lcnf::basic_ports::entries::default_code(
+                lean_types::lean::compiler::lcnf::basic::Purity::Impure,
+            ))
+        }
     }
 }
 

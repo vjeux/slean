@@ -9,14 +9,12 @@ use lean_types::lean::environment::LeanEnvironment;
 
 /// `hasPPUsingAnonymousConstructorAttribute env declName`: the
 /// `@[pp_using_anonymous_constructor]` tag.
-#[lean_obj::lean_export("Lean.hasPPUsingAnonymousConstructorAttribute", boxed)]
 pub fn has_pp_using_anonymous_constructor_attribute(env: LeanEnvironment, decl: Name) -> bool {
     let attr = crate::lean_globals::lean::pretty_printer::delaborator::attributes::PP_USING_ANONYMOUS_CONSTRUCTOR_ATTR.get();
     crate::env::attributes::has_tag(attr, env, decl)
 }
 
 /// `hasPPNoDotAttribute env declName`: the `@[pp_nodot]` tag.
-#[lean_obj::lean_export("Lean.hasPPNoDotAttribute", boxed)]
 pub fn has_pp_no_dot_attribute(env: LeanEnvironment, decl: Name) -> bool {
     let attr =
         crate::lean_globals::lean::pretty_printer::delaborator::attributes::PP_NO_DOT_ATTR.get();

@@ -842,29 +842,20 @@ fn tree_value<'a>(r: &mut Reader<'a>, strings: &Spans<'a>) -> Option<Tree<'a>> {
     })
 }
 
-/// `f` over `items` on the machine's threads (the process's kept ones, spec 044 FR28), the results
-/// in order (each item dropped on the thread that took it).
+/// `f` over `items`, an item each on the threads the process's budget lends (spec 010 FR58), the
+/// results in order (each item dropped on the thread that took it).
 fn par_map<T: Send, R: Send>(items: Vec<T>, f: impl Fn(T) -> R + Sync) -> Vec<R> {
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
-    let per = items.len().div_ceil(threads.max(1)).max(1);
-    let mut chunks: Vec<std::sync::Mutex<Option<Vec<T>>>> = Vec::new();
-    let mut items = items.into_iter().peekable();
-    while items.peek().is_some() {
-        chunks.push(std::sync::Mutex::new(Some(
-            items.by_ref().take(per).collect(),
-        )));
-    }
-    slean_base::threads::on_threads(chunks.len(), |c| {
-        let chunk = chunks[c]
+    let items: Vec<slean_base::sync::Mutex<Option<T>>> = items
+        .into_iter()
+        .map(|t| slean_base::sync::Mutex::new(Some(t)))
+        .collect();
+    slean_base::concurrency::par_map(items.len(), |k| {
+        f(items[k]
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .take()
-            .expect("each chunk taken once");
-        chunk.into_iter().map(&f).collect::<Vec<R>>()
+            .expect("each item taken once"))
     })
-    .into_iter()
-    .flatten()
-    .collect()
 }
 
 /// The section bytes holding `ileans` (key → the `.ilean`'s bytes): each parsed, its tree encoded
@@ -1184,8 +1175,8 @@ type HeldCell = Option<std::sync::Arc<Section>>;
 
 /// The `Ilean` sections read so far, by pack path, with the stamp of the file they were read from
 /// (read by a build's every job: Lake asks about each module's `.ilean` six times).
-static HELD: std::sync::RwLock<Option<HashMap<std::path::PathBuf, (Stamp, HeldCell)>>> =
-    std::sync::RwLock::new(None);
+static HELD: slean_base::sync::RwLock<Option<HashMap<std::path::PathBuf, (Stamp, HeldCell)>>> =
+    slean_base::sync::RwLock::new(None);
 
 /// The least `Ilean` section kept mapped rather than read ([`held_of`]): a package pack's.
 const MAPPED_SECTION_MIN: usize = 32 << 20;
@@ -1209,7 +1200,7 @@ fn held_of(pack: &std::path::Path) -> HeldCell {
         return c;
     }
     // One reader at a time: a build's jobs ask for a package pack's at once.
-    static LOADING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    static LOADING: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
     let _one = LOADING.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(c) = cached() {
         return c;
@@ -1267,41 +1258,37 @@ fn core_place(path: &std::path::Path) -> Option<(std::path::PathBuf, String)> {
     None
 }
 
-/// The pack that would hold the `.ilean` at `path` and its key there (none: a module pack's own):
-/// the module's own `.slean` beside it (`lean -o M.slean -i M.ilean`, whatever the build directory
-/// is called: Lean's library built from source has its own), else the toolchain's core pack above
-/// it when that holds it ([`core_place`]), else, in a package's build directory, the next existing
-/// pack of [`crate::lake_traces::packs_of`].
+/// The pack that would hold the `.ilean` at `path` and its key there (none: a module pack's own),
+/// where its module is one's (`crate::held::own_by`'s order): the module's own `.slean` beside it
+/// (`lean -o M.slean -i M.ilean`, whatever the build directory is called: Lean's library built from
+/// source has its own), else the toolchain's core pack above it when that holds it ([`core_place`]),
+/// else, in a package's build directory, the first package pack of [`crate::lake_traces::packs_of`]
+/// that exists.
 fn place(path: &std::path::Path) -> Option<(std::path::PathBuf, Option<String>)> {
+    use crate::held::Own;
     use crate::lake_traces::Holder;
     if !is_ilean_path(path.to_str()?) {
         return None;
     }
-    // (Not observed: Lake's own look at the module's `.slean` is.)
-    let own = path.with_extension("slean");
-    if std::fs::metadata(&own).is_ok() {
-        return Some((own, None));
+    // (Not observed: Lake's own look at the module's files is.)
+    match crate::held::own_of(&path.with_extension("olean")) {
+        Own::Pack(own) => return Some((own, None)),
+        Own::Apart | Own::Other(_) => return None,
+        Own::Unsaid => {}
     }
     if let Some((core, key)) = core_place(path) {
         return Some((core, Some(key)));
     }
     let (build, pkg, rel) = crate::lake_traces::split_if(path, is_ilean_path)?;
     let module = crate::lake_traces::module_of(&rel)?;
-    for h in crate::lake_traces::packs_of(&build, &pkg, module) {
-        match h {
-            Holder::Own(own) => {
-                if std::fs::metadata(&own).is_ok() {
-                    return Some((own, None));
-                }
+    crate::lake_traces::packs_of(&build, &pkg, module)
+        .into_iter()
+        .find_map(|h| match h {
+            Holder::Package(pack) if std::fs::metadata(&pack).is_ok() => {
+                Some((pack, Some(format!("{pkg}/{rel}"))))
             }
-            Holder::Package(pack) => {
-                if std::fs::metadata(&pack).is_ok() {
-                    return Some((pack, Some(format!("{pkg}/{rel}"))));
-                }
-            }
-        }
-    }
-    None
+            _ => None,
+        })
 }
 
 /// The bytes of the `.ilean` at `path` when a pack holds its module's (spec 031 FR118): as `lean`

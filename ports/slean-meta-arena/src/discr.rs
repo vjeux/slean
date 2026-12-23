@@ -58,8 +58,11 @@ impl Key {
 pub enum TrieView<N, V> {
     /// `.node vs children`: its values and its children in `Key.lt` order.
     Node(Vec<V>, Vec<(Key, N)>),
-    /// A chain of one child (v4.36's `Trie` has none: only for a source that compresses).
+    /// `.chain key child`.
     Chain(Key, N),
+    /// A key of a `.suffix keys i v`, the end of a path no other pattern shares, and the rest of it: a
+    /// star there takes its argument without the argument's key (`matchesSuffix`).
+    Suffix(Key, N),
 }
 
 /// The tree's nodes, decoded lazily from Lean's objects by whoever decoded the question (into
@@ -91,7 +94,7 @@ pub trait TrieSource<C: ArenaCtx> {
     ) -> Option<Self::Node> {
         match view {
             TrieView::Node(_, cs) => cs.iter().find(|(ck, _)| ck == k).map(|(_, c)| c.clone()),
-            TrieView::Chain(..) => None,
+            TrieView::Chain(..) | TrieView::Suffix(..) => None,
         }
     }
 }
@@ -138,6 +141,14 @@ impl Overlay {
         }
         if !self.nodes[n].0.contains(&v) {
             self.nodes[n].0.push(v);
+        }
+    }
+
+    /// Whether one path alone goes through the node `n`: a `.suffix` in Lean's tree.
+    fn is_suffix(&self, n: usize) -> bool {
+        match &self.nodes[n] {
+            (vs, cs) if cs.is_empty() => vs.len() == 1,
+            (vs, cs) => vs.is_empty() && cs.len() == 1 && self.is_suffix(cs[0].1),
         }
     }
 
@@ -209,9 +220,15 @@ impl<C: ArenaCtx, S: TrieSource<C>> TrieSource<C> for Merged<'_, S> {
         n: &Self::Node,
     ) -> std::rc::Rc<TrieView<Self::Node, Self::Value>> {
         let (bvals, bchildren) = match &n.0 {
-            Some(b) => match &*self.base.view(chk, b) {
-                TrieView::Node(vs, cs) => (vs.clone(), cs.clone()),
-                TrieView::Chain(k, c) => (Vec::new(), vec![(k.clone(), c.clone())]),
+            Some(b) => match (&*self.base.view(chk, b), n.1) {
+                (TrieView::Node(vs, cs), _) => (vs.clone(), cs.clone()),
+                (TrieView::Suffix(k, c), None) => {
+                    let rest = (Some(c.clone()), None);
+                    return std::rc::Rc::new(TrieView::Suffix(k.clone(), rest));
+                }
+                (TrieView::Chain(k, c) | TrieView::Suffix(k, c), _) => {
+                    (Vec::new(), vec![(k.clone(), c.clone())])
+                }
             },
             None => (Vec::new(), Vec::new()),
         };
@@ -219,6 +236,11 @@ impl<C: ArenaCtx, S: TrieSource<C>> TrieSource<C> for Merged<'_, S> {
             Some(o) => self.overlay.nodes[o].clone(),
             None => (Vec::new(), Vec::new()),
         };
+        if let (None, Some(o), [(k, c)]) = (&n.0, n.1, &ochildren[..])
+            && self.overlay.is_suffix(o)
+        {
+            return std::rc::Rc::new(TrieView::Suffix(k.clone(), (None, Some(*c))));
+        }
         let mut vals: Vec<Self::Value> = bvals.into_iter().map(MergedValue::Base).collect();
         vals.extend(ovals.into_iter().map(MergedValue::Overlay));
         let mut children: Vec<(Key, Self::Node)> = bchildren
@@ -531,10 +553,6 @@ pub fn get_unify<C: ArenaCtx, S: TrieSource<C>>(
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Reducible;
     C::with_config(chk, cfg, |chk| {
-        // Recorded for another environment: every unfolding decision made afresh.
-        if FRESH.with(|f| f.get()) {
-            chk.clear_caches();
-        }
         let (k, e) = get_key(chk, e, true, false)?;
         let mut result = Vec::new();
         crate::trace(|| format!("getUnify root key {k:?}"));
@@ -570,7 +588,7 @@ fn process<C: ArenaCtx, S: TrieSource<C>>(
     let view = d.view(chk, c);
     if skip > 0 {
         return match &*view {
-            TrieView::Chain(key, child) => {
+            TrieView::Chain(key, child) | TrieView::Suffix(key, child) => {
                 process(chk, d, skip - 1 + key.arity(), todo, child, result)
             }
             TrieView::Node(_, children) => {
@@ -585,7 +603,7 @@ fn process<C: ArenaCtx, S: TrieSource<C>>(
         format!(
             "  process skip {skip} node {}",
             match &*view {
-                TrieView::Chain(k, _) => format!("chain {k:?}"),
+                TrieView::Chain(k, _) | TrieView::Suffix(k, _) => format!("chain {k:?}"),
                 TrieView::Node(vs, cs) => format!(
                     "node {} values, keys {:?}",
                     vs.len(),
@@ -601,7 +619,7 @@ fn process<C: ArenaCtx, S: TrieSource<C>>(
         return Ok(());
     };
     match &*view {
-        TrieView::Chain(key, child) => {
+        TrieView::Chain(key, child) | TrieView::Suffix(key, child) => {
             // A star edge takes any argument, but Lean works out the argument's key all the same:
             // its reduction may take the generator's names (`reduceMatcher?`'s telescopes) and
             // throw `isDefEqStuck`.
@@ -726,7 +744,7 @@ fn all_values<C: ArenaCtx, S: TrieSource<C>>(
     result: &mut Vec<S::Value>,
 ) {
     match &*d.view(chk, c) {
-        TrieView::Chain(_, child) => all_values(chk, d, child, result),
+        TrieView::Chain(_, child) | TrieView::Suffix(_, child) => all_values(chk, d, child, result),
         TrieView::Node(vs, cs) => {
             result.extend(vs.iter().cloned());
             for (_, child) in cs {
@@ -812,14 +830,21 @@ fn match_loop<C: ArenaCtx, S: TrieSource<C>>(
             }
             Ok(())
         }
-        TrieView::Chain(key, child) => {
+        TrieView::Chain(key, child) | TrieView::Suffix(key, child) => {
             let Some((e, todo)) = todo.pop() else {
                 return Ok(());
             };
-            if *key == Key::Star {
+            // In a chain Lean works out the key all the same: `diagnostics` counts its unfoldings, and it
+            // may save the value of a metavariable, instantiated.
+            let worked_out = matches!(&*view, TrieView::Chain(..))
+                && (chk.counts.is_some() || chk.st.expr(e).has_mvar());
+            if *key == Key::Star && !worked_out {
                 return match_loop(chk, d, todo, child, result);
             }
             let (k, e) = get_key(chk, e, false, true)?;
+            if *key == Key::Star {
+                return match_loop(chk, d, todo, child, result);
+            }
             if k == *key {
                 let todo = todo.with_key_args(chk, &k, e);
                 match_loop(chk, d, todo, child, result)?;
@@ -827,18 +852,4 @@ fn match_loop<C: ArenaCtx, S: TrieSource<C>>(
             Ok(())
         }
     }
-}
-
-thread_local! {
-    /// Whether [`get_unify`] starts with empty reduction caches ([`with_fresh_caches`]).
-    static FRESH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// Runs `f` with [`get_unify`] starting from empty reduction caches: every unfolding decision it
-/// rests on is then made (and seen, by a host recording them) within it.
-pub fn with_fresh_caches<T>(f: impl FnOnce() -> T) -> T {
-    let prev = FRESH.with(|x| x.replace(true));
-    let r = f();
-    FRESH.with(|x| x.set(prev));
-    r
 }

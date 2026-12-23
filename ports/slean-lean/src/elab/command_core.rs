@@ -19,14 +19,6 @@ use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
 
-/// `Option.get opts maxRecDepth`.
-fn max_rec_depth_of(opts: &lean_types::lean::data::options::Options) -> Nat {
-    use lean_types::lean::data::options::OptionApi as _;
-    let o = crate::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
-    let default = o.def_value().to_small().unwrap_or(usize::MAX);
-    Nat::from_u64(crate::core::rt::options::get_nat(opts, o.name(), default) as u64)
-}
-
 /// `{}` of `PersistentHashMap`.
 fn phm_empty<K: Value + slean_rt::containers::Key, V: Value>()
 -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<K, V> {
@@ -44,8 +36,6 @@ fn phm_empty<K: Value + slean_rt::containers::Key, V: Value>()
 /// replaced by the command's), snapshot tasks and lazy assignments, and appends the info trees and
 /// messages; an exception leaves the command state as it was.
 pub fn run_core(m: &mut CommandM<'_>, x: Obj) -> R<Obj> {
-    // version-diff 4.36..4.37 (V4_37): the Core context gets v4.37 `checkDeprecated` where it is built
-    // (`if_else_ge_4_37!`).
     run_core_with(m, |core| {
         Closure::cast_ref(&x)
             .call(core, Vec::new())
@@ -60,14 +50,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
     let ctx = m.ctx().clone();
     let heartbeats = lean_types::externs::init::system::io::get_num_heartbeats();
     let env = crate::env::environment::kernel_reset_diag_env(s.env().clone());
-    let scope: Scope = s.scopes().iter().next().cloned().unwrap_or_else(|| {
-        Scope::from_obj(
-            crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE
-                .get()
-                .clone()
-                .into_obj(),
-        )
-    });
+    let scope: Scope = crate::elab::command::head_scope(s.scopes());
     // `MonadQuotation.getMainModule`: the context's quotation context, else the main module.
     let quot = match ctx.quot_context_q().get() {
         Some(n) => n.clone(),
@@ -87,7 +70,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         ctx.file_name().clone(),
         ctx.file_map().clone(),
         opts.clone(),
-        max_rec_depth_of(&opts),
+        crate::core::rt::options::max_rec_depth(&opts),
         scope.curr_namespace().clone(),
         scope.open_decls().clone(),
         heartbeats,
@@ -105,9 +88,9 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         ctx.suppress_elab_errors(),
         false,
     );
-    // v4.37's `checkDeprecated := ctx.checkDeprecated`: the command's (`Command.withoutCheckDeprecated`
-    // turns it off for generated code such as `declare_config_elab`'s, tests/elab/deprecated_config).
-    let core_ctx = core_ctx;
+    // `checkDeprecated := ctx.checkDeprecated`: the command's (`Command.withoutCheckDeprecated` turns
+    // it off for generated code such as `declare_config_elab`'s, tests/elab/deprecated_config).
+    let core_ctx = core_ctx.with_check_deprecated(ctx.check_deprecated());
     let info: InfoState = s.info_state().clone();
     let core_info = InfoState::mk(
         info.enabled(),
@@ -211,8 +194,8 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
         cold.cancel_tk_q().clone(),
         ctx.suppress_elab_errors(),
     );
-    // v4.37 forwards Core's `checkDeprecated` (Lean/Elab/Command.lean's `liftCommandElabMCore`).
-    let cmd_ctx = cmd_ctx;
+    // Core's `checkDeprecated` forwarded (Lean/Elab/Command.lean's `liftCommandElabMCore`).
+    let cmd_ctx = cmd_ctx.with_check_deprecated(ctx.check_deprecated());
     let scope = Scope::mk(
         LString::new(""),
         cold.options().clone(),
@@ -288,7 +271,7 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
             .iter()
             .find(|msg| msg.severity() == lean_types::lean::message::MessageSeverity::Error)
         {
-            return crate::elab::throw::throw_error(core, err.data().clone());
+            return crate::elab::log::throw_error(core, err.data().clone());
         }
     }
     core.state().update(|s| {

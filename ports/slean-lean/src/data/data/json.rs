@@ -392,10 +392,6 @@ pub fn count_digits_loop(n: Nat, digits: Nat) -> Nat {
 pub fn dec_eq_json_number(a: &JsonNumber, b: &JsonNumber) -> bool {
     a.mantissa() == b.mantissa() && a.exponent() == b.exponent()
 }
-/// `instDecidableEqJsonNumber a b`.
-pub fn inst_dec_eq_json_number(a: &JsonNumber, b: &JsonNumber) -> bool {
-    dec_eq_json_number(a, b)
-}
 closed_inst!(
     /// `instHashableJsonNumber`: `⟨instHashableJsonNumber.hash⟩`.
     inst_hashable_json_number,
@@ -681,10 +677,6 @@ closed_inst!(
 #[lean_obj::lean_export("Lean.Json.instOfNat")]
 pub fn inst_of_nat(n: Nat) -> Json {
     Json::num(from_nat(n))
-}
-/// `instInhabitedJson`: `Json.null`.
-pub fn inst_inhabited_json() -> Json {
-    Json::null()
 }
 /// `Json.instCoeArrayStructured`'s `Structured.arr`.
 #[lean_obj::lean_export("Lean.Json.instCoeArrayStructured._lam_0")]
@@ -1181,15 +1173,17 @@ pub fn escape_lam_0(end_pos: &Obj, s: &Obj, pos: &Obj, acc: Obj, rec: Obj) -> Ob
     if pos == end_pos {
         return acc;
     }
-    let i = pos.to_u64().unwrap_or(u64::MAX) as usize;
-    let c = s.as_str().get(i..).and_then(|t| t.chars().next());
+    let c = pos
+        .to_u64()
+        .and_then(|i| s.as_str().get(i as usize..))
+        .and_then(|t| t.chars().next());
     let (c, len) = match c {
         Some(c) => (c, c.len_utf8()),
         // `String.decodeChar` off a character boundary: Lean's default character
         None => ('A', 1),
     };
     let acc = escape_aux(LString::from_obj(acc), c);
-    let next = Nat::from_u64((i + len) as u64);
+    let next = pos.add(&Nat::small(len));
     lean_obj::closure::Closure::from_obj(rec).apply4(
         next.into_obj(),
         acc.into_obj(),
@@ -1204,8 +1198,7 @@ pub fn queue_push_kind(
     q: CompressWorkItemQueue,
     kind: CompressWorkItemKind,
 ) -> CompressWorkItemQueue {
-    let kinds = q.kinds().clone().push(lean_types::Boxed::new(kind));
-    q.with_kinds(kinds)
+    q.update_kinds(|kinds| kinds.push(lean_types::Boxed::new(kind)))
 }
 /// `CompressWorkItemQueue.pushValue q value`.
 #[lean_obj::lean_export(
@@ -1394,10 +1387,6 @@ closed_inst!(
 fn pop_arr<T: Value>(mut xs: LArray<T>) -> LArray<T> {
     xs.make_mut().pop();
     xs
-}
-/// `instInhabitedJson.default`: `Json.null`.
-pub fn inst_inhabited_json_default() -> Json {
-    Json::null()
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

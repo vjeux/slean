@@ -13,7 +13,7 @@ use crate::frame::{AsObj, Borrowed, Owned};
 use crate::lean::*;
 use core::ffi::c_void;
 use core::ptr::null_mut;
-use std::sync::OnceLock;
+use slean_base::sync::OnceLock;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum State {
@@ -326,18 +326,21 @@ impl<'a> TimerRef<'a> {
 /// `Std.Internal.UV.Timer.mk (timeout : UInt64) (repeating : Bool) : IO Timer`
 #[abi(frame)]
 pub fn lean_uv_timer_mk(timeout: u64, repeating: u8) -> Owned {
+    crate::observe::outside();
     Owned::io_ok(TimerRef::make(timeout, repeating != 0))
 }
 
 /// `Std.Internal.UV.Timer.next (timer : @& Timer) : IO (IO.Promise Unit)`
 #[abi(frame)]
 pub fn lean_uv_timer_next(obj: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     Owned::io_ok(TimerRef::of(obj).next())
 }
 
 /// `Std.Internal.UV.Timer.reset (timer : @& Timer) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_timer_reset(obj: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     TimerRef::of(obj).reset();
     Owned::io_unit()
 }
@@ -345,6 +348,7 @@ pub fn lean_uv_timer_reset(obj: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.Timer.stop (timer : @& Timer) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_timer_stop(obj: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     TimerRef::of(obj).stop();
     Owned::io_unit()
 }
@@ -352,6 +356,7 @@ pub fn lean_uv_timer_stop(obj: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.Timer.cancel (timer : @& Timer) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_timer_cancel(obj: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     TimerRef::of(obj).cancel();
     Owned::io_unit()
 }

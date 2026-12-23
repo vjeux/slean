@@ -18,14 +18,6 @@ pub fn make(s: &str) -> Name {
     })
 }
 
-/// The name with exactly these string components (`Name.mkStr` of each, digits included).
-pub fn make_strs(parts: &[&str]) -> Name {
-    let anonymous = Name::from_obj(Obj::boxed(0));
-    parts
-        .iter()
-        .fold(anonymous, |n, c| Name::str(n, LString::new(c)))
-}
-
 /// `Name.anonymous`.
 pub fn anonymous() -> Name {
     Name::from_obj(Obj::boxed(0))

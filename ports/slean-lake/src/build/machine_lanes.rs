@@ -10,9 +10,9 @@
 //! worktrees take half each, rather than each sizing itself to the whole machine. The operating
 //! system releases a build's locks when it ends, however it ends. Std only.
 
+use slean_base::sync::Mutex;
 use std::fs::{File, OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 /// The builds that register at once; one more runs unregistered, counted as one.

@@ -2,8 +2,6 @@
 //! Lean's ABI: alternatives equivalent to a root alternative folded into a `default` one, over
 //! Lean's `Simp.State` (the Rust driver keeps its own, `simp.rs`).
 
-use crate::compiler::lcnf::basic::alt_code;
-use crate::compiler::lcnf::simp::simp_m::mark_simplified;
 use crate::compiler::lcnf::simp::used::is_used;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::compiler::lcnf::basic::{Alt, AltView, Param};
@@ -51,64 +49,9 @@ pub fn choose_root_alt(s: &LcnfSimpM<'_>, alts: &LArray<Alt>) -> Option<(Alt, Ve
     Some((root, others))
 }
 
-/// `addDefaultAlt alts`: the alternatives alpha-equivalent to the root one (and without used
-/// parameters) replaced by one `default` alternative.
-pub fn add_default_alt(s: &mut LcnfSimpM<'_>, alts: LArray<Alt>) -> Res<LArray<Alt>> {
-    if alts.len() <= 1 {
-        return Ok(alts);
-    }
-    let Some((root, others)) = choose_root_alt(s, &alts) else {
-        return Ok(alts);
-    };
-    let mut different: Vec<Alt> = Vec::new();
-    let mut eqv: Vec<Alt> = Vec::new();
-    for alt in others {
-        if has_no_used_params(s, &alt)
-            && crate::compiler::lcnf::alpha_eqv::code_alpha_eqv_entry(
-                lean_types::lean::compiler::lcnf::basic::Purity::Pure,
-                alt_code(&alt).clone(),
-                alt_code(&root).clone(),
-            )
-        {
-            eqv.push(alt);
-        } else {
-            different.push(alt);
-        }
-    }
-    if eqv.is_empty() {
-        return Ok(alts);
-    }
-    mark_simplified(s);
-    let m = s.inner_mut().inner_mut();
-    crate::compiler::lcnf::compiler_m_ports::entries::erase_params(
-        m,
-        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
-        &alt_params(&root),
-    )?;
-    for alt in &eqv {
-        crate::compiler::lcnf::compiler_m_ports::entries::erase_params(
-            m,
-            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
-            &alt_params(alt),
-        )?;
-        crate::compiler::lcnf::compiler_m_ports::entries::erase_code(
-            m,
-            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
-            alt_code(alt),
-        )?;
-    }
-    different.push(Alt::default(alt_code(&root).clone()));
-    Ok(LArray::from_vec(different))
-}
-
 /// Entries for the generated exports (`ports.txt`, tactic-do's section).
 pub mod entries {
     use super::*;
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.addDefaultAlt", boxed)]
-    pub fn add_default_alt(s: &mut LcnfSimpM<'_>, alts: LArray<Alt>) -> Res<LArray<Alt>> {
-        super::add_default_alt(s, alts)
-    }
 
     #[lean_obj::lean_export(
         "_private.Lean.Compiler.LCNF.Simp.DefaultAlt.0.Lean.Compiler.LCNF.Simp.addDefaultAlt.chooseRootAlt",

@@ -380,20 +380,23 @@ pub const STALL: Duration = Duration::from_secs(60);
 /// limit when that is shorter).
 const STALL_SAMPLE: Duration = Duration::from_secs(5);
 
-/// spec 040 FR89: the clock ticks of CPU time a sample may add and still count as none (a
-/// deadlocked runtime's timers wake now and then).
-const STALL_TICKS: u64 = 2;
+/// spec 040 FR89: the CPU time a run may gain and still count as standing still, in clock ticks a
+/// second (2 of a core's 100): what a deadlocked program's timers take. `lake build`'s monitor wakes
+/// ten times a second, and with 2 ticks a sample it kept a deadlocked build running (Dec 21).
+const IDLE_TICKS_PER_S: u64 = 2;
 
-/// spec 040 FR89: a measured run's progress: the CPU time of its processes (its tree, the groups
-/// it started, and the session servers listening in its runtime directory, which do a served
-/// run's work while its `lean` waits) and the size of what it writes.
+/// The clock ticks of CPU time a program standing still for `t` may have gained.
+fn idle_ticks(t: Duration) -> u64 {
+    2 + t.as_secs() * IDLE_TICKS_PER_S
+}
+
+/// spec 040 FR89: a measured run's progress: the CPU time of its processes (its tree and the groups
+/// it started) and the size of what it writes.
 struct Progress {
     root: i32,
-    runtime: Option<PathBuf>,
-    /// The run's program, its binary's canonical path: only that binary's servers serve it.
-    exe: Option<PathBuf>,
     files: Vec<PathBuf>,
     groups: std::collections::BTreeSet<i32>,
+    /// The CPU time at `since`, in clock ticks, and the sizes then.
     cpu: u64,
     sizes: Vec<u64>,
     since: Instant,
@@ -402,17 +405,9 @@ struct Progress {
 }
 
 impl Progress {
-    fn new(
-        root: i32,
-        runtime: Option<PathBuf>,
-        exe: Option<PathBuf>,
-        files: Vec<PathBuf>,
-        limit: Duration,
-    ) -> Progress {
+    fn new(root: i32, files: Vec<PathBuf>, limit: Duration) -> Progress {
         Progress {
             root,
-            runtime,
-            exe,
             files,
             groups: Default::default(),
             cpu: 0,
@@ -422,15 +417,9 @@ impl Progress {
         }
     }
 
-    /// The run's processes: its tree's, then the session servers in its runtime directory.
-    fn processes(&mut self) -> (Vec<i32>, Vec<i32>) {
-        let rows = crate::tree::scan();
-        let tree = crate::tree::members(&rows, self.root, &mut self.groups);
-        let servers = match &self.runtime {
-            Some(dir) => servers_under(&rows, dir, self.exe.as_deref()),
-            None => vec![],
-        };
-        (tree, servers)
+    /// The run's processes.
+    fn processes(&mut self) -> Vec<i32> {
+        crate::tree::members(&crate::tree::scan(), self.root, &mut self.groups)
     }
 
     /// Samples the run: whether it has gained no CPU time and written nothing for [`STALL`].
@@ -440,28 +429,29 @@ impl Progress {
             .iter()
             .map(|f| std::fs::metadata(f).map(|m| m.len()).unwrap_or(0))
             .collect();
-        let (tree, servers) = self.processes();
-        let cpu: u64 = tree
-            .iter()
-            .chain(&servers)
-            .map(|&p| {
+        let cpu: u64 = self
+            .processes()
+            .into_iter()
+            .map(|p| {
                 let t = crate::tree::times(p);
                 t.user_ticks + t.sys_ticks
             })
             .sum();
-        if sizes != self.sizes || cpu.abs_diff(self.cpu) > STALL_TICKS {
+        let still = self.since.elapsed();
+        if sizes != self.sizes || cpu.abs_diff(self.cpu) > idle_ticks(still) {
             self.since = Instant::now();
+            self.sizes = sizes;
+            self.cpu = cpu;
+            return false;
         }
-        self.sizes = sizes;
-        self.cpu = cpu;
-        self.since.elapsed() >= self.limit
+        still >= self.limit
     }
 
-    /// The stacks of the run's processes and of the session servers serving it.
+    /// The stacks of the run's processes.
     fn stacks(&mut self) -> String {
-        let (_, servers) = self.processes();
+        self.processes();
         let mut out = group_stacks(self.root);
-        for g in servers.iter().copied().chain(self.groups.iter().copied()) {
+        for g in self.groups.iter().copied() {
             let s = group_stacks(g);
             if !s.is_empty() && !out.contains(&s) {
                 out.push_str(&s);
@@ -469,29 +459,6 @@ impl Progress {
         }
         out
     }
-}
-
-/// spec 040 FR89: the session servers among `rows` listening under `runtime`
-/// (`--slean-session-server <runtime>/slean/session-….sock`), each leading its own group, of the
-/// binary `exe` when known.
-fn servers_under(rows: &[crate::tree::Row], runtime: &Path, exe: Option<&Path>) -> Vec<i32> {
-    let dir = runtime.join("slean");
-    rows.iter()
-        .filter(|r| r.pid == r.pgid)
-        .filter_map(|r| {
-            let cmd = std::fs::read(format!("/proc/{}/cmdline", r.pid)).ok()?;
-            let args: Vec<&[u8]> = cmd.split(|&b| b == 0).collect();
-            let i = args.iter().position(|a| *a == b"--slean-session-server")?;
-            let sock = std::str::from_utf8(args.get(i + 1)?).ok()?;
-            if !Path::new(sock).starts_with(&dir) {
-                return None;
-            }
-            let same = exe.is_none_or(|e| {
-                std::fs::read_link(format!("/proc/{}/exe", r.pid)).is_ok_and(|x| x == e)
-            });
-            same.then_some(r.pid)
-        })
-        .collect()
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -511,10 +478,27 @@ pub struct Usage {
     /// every run).
     #[serde(default)]
     pub load1: Option<f64>,
-    /// spec 004 FR49: the peak summed `Pss_Anon` (KiB) of the run's whole tree, the session server
-    /// it started included, when the run was watched ([`Spec::tree`]).
+    /// spec 004 FR49: the peak summed `Pss_Anon` (KiB) of the run's whole tree, when it was watched
+    /// ([`Spec::tree`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pss_anon_kb: Option<u64>,
+}
+
+impl Usage {
+    /// The usage of something only timed.
+    pub fn wall(t: Duration) -> Usage {
+        Usage {
+            wall_s: t.as_secs_f64(),
+            user_s: 0.0,
+            sys_s: 0.0,
+            max_rss_kb: 0,
+            major_faults: 0,
+            instructions: None,
+            cycles: None,
+            load1: None,
+            pss_anon_kb: None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -524,10 +508,13 @@ pub struct Outcome {
 }
 
 /// How to run a program.
+#[derive(Clone)]
 pub struct Spec {
     pub program: PathBuf,
     pub args: Vec<OsString>,
     pub cwd: PathBuf,
+    /// The file the program reads as its standard input (`None`: nothing to read).
+    pub stdin: Option<PathBuf>,
     /// Variables to set (`Some`) or remove (`None`), on top of the oracle's environment.
     pub env: Vec<(OsString, Option<OsString>)>,
     pub timeout: Duration,
@@ -535,9 +522,8 @@ pub struct Spec {
     pub stack_limit: Option<u64>,
     /// Count instructions and cycles with `perf stat -e instructions:u,cycles:u`.
     pub perf: bool,
-    /// spec 004 FR49: watch the run's whole tree (Linux): a private `XDG_RUNTIME_DIR`, so that a
-    /// `lean` starts a session server of its own (spec 044 FR23); the usage's CPU time then holds the
-    /// groups the run started, its `pss_anon_kb` the tree's peak; what it left running is ended.
+    /// spec 004 FR49: watch the run's whole tree (Linux): the usage's CPU time then holds the groups
+    /// the run started, its `pss_anon_kb` the tree's peak; what it left running is ended.
     pub tree: bool,
     /// Run with this file as `/etc/hosts`: in a new user namespace (with the same user id) and
     /// mount namespace, where it is bind-mounted over `/etc/hosts`.
@@ -555,6 +541,7 @@ impl Spec {
             program: program.into(),
             args: vec![],
             cwd: cwd.into(),
+            stdin: None,
             env: vec![],
             timeout: Duration::from_secs(3600),
             stack_limit: None,
@@ -604,6 +591,48 @@ impl Spec {
         }
         s
     }
+}
+
+/// Starts `spec` leading its own process group, its standard input and output piped (a language
+/// server's), its standard error discarded, for the caller to talk to and to end
+/// ([`end_piped`]); the oracle's own end by a signal ends it too.
+pub fn spawn_piped(spec: &Spec) -> Result<std::process::Child, String> {
+    let mut cmd = Command::new(&spec.program);
+    cmd.args(&spec.args)
+        .current_dir(&spec.cwd)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    #[cfg(unix)]
+    cmd.process_group(0);
+    #[cfg(windows)]
+    cmd.creation_flags(0x0000_0200); // CREATE_NEW_PROCESS_GROUP
+    for (k, v) in &spec.env {
+        match v {
+            Some(v) => cmd.env(k, v),
+            None => cmd.env_remove(k),
+        };
+    }
+    let child = cmd
+        .spawn()
+        .map_err(|e| format!("cannot start {}: {e}", spec.display()))?;
+    RUNNING.lock().unwrap().push(child.id() as i32);
+    Ok(child)
+}
+
+/// Ends a [`spawn_piped`] child: waits up to `grace` for it to exit by itself, then kills its
+/// group.
+pub fn end_piped(child: &mut std::process::Child, grace: Duration) {
+    let pid = child.id() as i32;
+    let until = Instant::now() + grace;
+    while Instant::now() < until && !matches!(child.try_wait(), Ok(Some(_))) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    if !matches!(child.try_wait(), Ok(Some(_))) {
+        kill_group(pid);
+        let _ = child.wait();
+    }
+    RUNNING.lock().unwrap().retain(|p| *p != pid);
 }
 
 /// Runs `spec` with stdin closed and stdout and stderr both written to `log` (like
@@ -704,8 +733,14 @@ fn run_with(
         c.args(args);
         c
     };
+    let input = match &spec.stdin {
+        Some(p) => File::open(p)
+            .map_err(|e| format!("{}: {e}", p.display()))?
+            .into(),
+        None => Stdio::null(),
+    };
     cmd.current_dir(&spec.cwd)
-        .stdin(Stdio::null())
+        .stdin(input)
         .stdout(out)
         .stderr(err);
     #[cfg(unix)]
@@ -735,19 +770,6 @@ fn run_with(
             },
         });
     }
-    // spec 004 FR49: a watched run's own runtime directory, so that the session server its `lean`
-    // starts is its own (a short path: a socket's holds at most 107 bytes).
-    #[cfg(target_os = "linux")]
-    let runtime = spec.tree.then(|| {
-        static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        PathBuf::from(format!("/tmp/slean-tree-{}-{n}", std::process::id()))
-    });
-    #[cfg(target_os = "linux")]
-    if let Some(dir) = &runtime {
-        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        cmd.env("XDG_RUNTIME_DIR", dir);
-    }
     let load1 = crate::machine::load_average();
     let start = Instant::now();
     #[allow(unused_mut)]
@@ -757,7 +779,7 @@ fn run_with(
     let pid = child.id() as i32;
     RUNNING.lock().unwrap().push(pid);
     #[cfg(target_os = "linux")]
-    let watch = runtime.as_ref().map(|_| crate::tree::Watch::start(pid));
+    let watch = spec.tree.then(|| crate::tree::Watch::start(pid));
     let (done_tx, done_rx) = mpsc::channel::<()>();
     let (fired_tx, fired_rx) = mpsc::channel::<()>();
     // A run-wide deadline (the landing gate's check-pass budget) shortens the timeout.
@@ -767,30 +789,19 @@ fn run_with(
             .min(d.saturating_duration_since(Instant::now())),
         None => spec.timeout,
     };
-    // spec 040 FR57: the watchdog also kills the group when the program's resident memory passes
-    // [`max_rss_kb`] (Linux, read from `/proc` twice a second).
+    // spec 040 FR57: the watchdog also kills the group when the resident memory of the program, or of
+    // a child of its (it is one of `perf stat`'s), passes [`max_rss_kb`] (Linux, read from `/proc` twice
+    // a second).
     let (mem_tx, mem_rx) = mpsc::channel::<u64>();
     let cap = spec.max_rss_kb;
     let what = spec.display().to_string();
     let stacks_dir = spec.cwd.clone();
-    // spec 040 FR89: a measured run's progress, sampled by the watchdog: its processes' CPU time
-    // (the session servers serving from its runtime directory included) and its output's size.
+    // spec 040 FR89: a measured run's progress, sampled by the watchdog: its processes' CPU time and
+    // its output's size.
     let (stall_tx, stall_rx) = mpsc::channel::<()>();
-    #[cfg(target_os = "linux")]
-    let runtime_dir: Option<PathBuf> = runtime.clone().or_else(|| {
-        match spec.env.iter().rev().find(|(k, _)| k == "XDG_RUNTIME_DIR") {
-            Some((_, v)) => v.clone().map(PathBuf::from),
-            None => std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from),
-        }
-    });
-    #[cfg(not(target_os = "linux"))]
-    let runtime_dir: Option<PathBuf> = None;
-    let mut progress = watched.filter(|_| cfg!(target_os = "linux")).map(|files| {
-        // The servers of this program's binary: other toolchains' servers in the same runtime
-        // directory serve other runs.
-        let exe = std::fs::canonicalize(&spec.program).ok();
-        Progress::new(pid, runtime_dir, exe, files, spec.stall_after)
-    });
+    let mut progress = watched
+        .filter(|_| cfg!(target_os = "linux"))
+        .map(|files| Progress::new(pid, files, spec.stall_after));
     // Three samples at least within the stall limit.
     let sample_every = STALL_SAMPLE.min(spec.stall_after / 3);
     let watchdog = std::thread::spawn(move || {
@@ -820,10 +831,7 @@ fn run_with(
             if !cfg!(target_os = "linux") {
                 continue;
             }
-            let rss = std::fs::read_to_string(format!("/proc/{pid}/status"))
-                .ok()
-                .as_deref()
-                .and_then(rss_kb_of);
+            let rss = crate::workers::family_rss_kb(pid);
             if rss.is_some_and(|r| r > cap) {
                 let _ = mem_tx.send(rss.unwrap_or_default());
                 kill_group(pid);
@@ -892,9 +900,8 @@ fn run_with(
     // Make sure nothing the program left behind in its group keeps running.
     kill_group(pid);
     #[cfg(target_os = "linux")]
-    if let (Some(dir), Some(u)) = (&runtime, &used) {
-        crate::tree::end(&dir.join("slean"), &u.groups);
-        let _ = std::fs::remove_dir_all(dir);
+    if let Some(u) = &used {
+        crate::tree::end(&u.groups);
     }
     // A watched run's CPU time holds the groups it started, which it never waited for.
     #[cfg(target_os = "linux")]
@@ -956,6 +963,26 @@ fn run_with(
             load1,
             pss_anon_kb,
         },
+    })
+}
+
+/// Whether `perf stat` can run here: it counts, and it says how the program ended (some versions exit
+/// with 0 when a signal killed it).
+pub fn perf_here() -> bool {
+    static HERE: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
+    *HERE.get_or_init(|| {
+        let stat = |program: &[&str]| {
+            Command::new("perf")
+                .args(["stat", "-x,", "-e", "instructions:u"])
+                .args(program)
+                .stdin(Stdio::null())
+                .output()
+        };
+        let counts = stat(&["true"]).is_ok_and(|o| {
+            let counted = String::from_utf8_lossy(&o.stderr);
+            o.status.success() && parse_perf_instructions(&counted).is_some()
+        });
+        counts && stat(&["sh", "-c", "kill -ABRT $$"]).is_ok_and(|o| !o.status.success())
     })
 }
 
@@ -1023,9 +1050,6 @@ mod tests {
         assert!(!Exit::Code(0).limit() && !Exit::Signal(9).limit());
     }
 
-    /// spec 040 FR57: a program past the memory limit has its group killed and reports so
-    /// (positive control: the same program under a generous limit exits normally).
-    #[cfg(target_os = "linux")]
     /// spec 040 FR62: a program killed at its timeout leaves the stacks of its processes in its
     /// working directory, naming where it was (positive control: a program that ends in time
     /// leaves none). Skipped without eu-stack.
@@ -1054,6 +1078,18 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// spec 040 FR62: reading a killed program's stacks waits for no symbol server.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn reading_stacks_asks_no_symbol_server() {
+        let c = super::eu_stack(7);
+        assert_eq!(c.get_args().collect::<Vec<_>>(), ["-p", "7"]);
+        let removed = c
+            .get_envs()
+            .any(|(k, v)| k == "DEBUGINFOD_URLS" && v.is_none());
+        assert!(removed, "{c:?}");
+    }
+
     /// spec 040 FR89: a measured run whose processes gain no CPU time and write nothing for its
     /// stall limit stops as deadlocked, leaving its stacks in its working directory (where
     /// eu-stack exists); one that keeps computing, or keeps writing, runs into its timeout
@@ -1070,15 +1106,19 @@ mod tests {
         let stacks = dir.join(TIMEOUT_STACKS_FILE);
         let _ = std::fs::remove_file(&stacks);
         let sh = |script: &str, timeout_s: u64| {
-            // A runtime directory of its own: no session server's CPU time counts for it.
             let mut spec = Spec::new("sh", &dir)
                 .args(["-c", script])
-                .env("XDG_RUNTIME_DIR", dir.join("run"))
                 .timeout(Duration::from_secs(timeout_s));
             spec.stall_after = Duration::from_secs(3);
             spec
         };
         let log = dir.join("log");
+        // A monitor that wakes twice a second, like Lake's, beside threads that wait for each other.
+        let monitored = "while :; do sleep 0.5; done & sleep 60";
+        for still in ["sleep 60", monitored] {
+            let o = run(&sh(still, 30), &log).unwrap();
+            assert_eq!(o.exit, Exit::Deadlock, "{still}");
+        }
         let o = run(&sh("sleep 60", 30), &log).unwrap();
         assert_eq!(o.exit, Exit::Deadlock);
         assert!(o.usage.wall_s < 15.0, "{}", o.usage.wall_s);
@@ -1105,50 +1145,29 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// spec 040 FR89: a served run's session servers are the processes leading their own group
-    /// whose `--slean-session-server` socket lies in its runtime directory, of its program's
-    /// binary when that is known (positive controls: another directory or another binary finds
-    /// none).
-    #[test]
-    fn a_runs_session_servers_are_found_by_their_socket() {
-        if !cfg!(target_os = "linux") {
-            return;
-        }
-        let dir = std::env::temp_dir().join(format!("slean-oracle-servers-{}", std::process::id()));
-        let sock = dir.join("slean/session-1.sock");
-        let mut c = Command::new("sh");
-        c.args(["-c", "sleep 30; true", "server"])
-            .arg("--slean-session-server")
-            .arg(&sock);
-        #[cfg(unix)]
-        c.process_group(0);
-        let mut child = c.spawn().unwrap();
-        let pid = child.id() as i32;
-        std::thread::sleep(Duration::from_millis(200));
-        let exe = std::fs::read_link(format!("/proc/{pid}/exe")).unwrap();
-        let rows = crate::tree::scan();
-        assert!(servers_under(&rows, &dir, None).contains(&pid));
-        assert!(servers_under(&rows, &dir, Some(&exe)).contains(&pid));
-        assert!(!servers_under(&rows, &dir, Some(Path::new("/nonexistent/lean"))).contains(&pid));
-        assert!(!servers_under(&rows, &dir.join("elsewhere"), None).contains(&pid));
-        let _ = child.kill();
-        let _ = child.wait();
-    }
-
+    /// spec 040 FR57: a program past the memory limit, or a child of its, has its group killed and
+    /// reports so (positive control: the same under a generous limit exits normally).
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_program_past_the_memory_limit_is_killed() {
         let _l = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("slean-oracle-mem-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let run = |limit_kb: u64| {
-            let mut spec = Spec::new("sleep", &dir)
-                .arg("3")
-                .timeout(Duration::from_secs(30));
-            spec.max_rss_kb = limit_kb;
-            run(&spec, &dir.join("log")).unwrap().exit
-        };
-        assert_eq!(run(1), Exit::Memory);
-        assert_eq!(run(16 * 1024 * 1024), Exit::Code(0));
+        // The program itself, or a child of what is started, as under `perf stat`.
+        // (`true` last: a shell becomes its last command.)
+        let large = "x=$(head -c 60000000 /dev/zero | tr '\\0' x); sleep 4; true";
+        let child = format!("sh -c \"{large}\"; true");
+        for (args, perf) in [(large, false), (&child, false), (large, perf_here())] {
+            let run = |limit_kb: u64| {
+                let mut spec = Spec::new("sh", &dir)
+                    .args(["-c", args])
+                    .timeout(Duration::from_secs(30));
+                (spec.max_rss_kb, spec.perf) = (limit_kb, perf);
+                run(&spec, &dir.join("log")).unwrap().exit
+            };
+            assert_eq!(run(40 * 1024), Exit::Memory, "{args}");
+            assert_eq!(run(16 * 1024 * 1024), Exit::Code(0), "{args}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1255,6 +1274,15 @@ mod tests {
 /// directory (the oracle reports them with the timeout).
 pub const TIMEOUT_STACKS_FILE: &str = ".oracle-timeout-stacks";
 
+/// `eu-stack` on `pid`, asking no debuginfod server for symbols: a machine whose `DEBUGINFOD_URLS`
+/// names one that does not answer would hold it past its time (Dec 21).
+fn eu_stack(pid: i32) -> Command {
+    let mut c = Command::new("eu-stack");
+    c.args(["-p", &pid.to_string()])
+        .env_remove("DEBUGINFOD_URLS");
+    c
+}
+
 /// spec 040 FR62: the stacks of the processes of group `pgid` (`eu-stack -p`, at most four
 /// processes, shells last, 80 lines each; empty without eu-stack or off Linux), so that a hang
 /// names its spinning frame (runtime, Dec 15: a rare 99%-CPU hang of a test could not be
@@ -1279,8 +1307,7 @@ pub fn group_stacks(pgid: i32) -> String {
     procs.sort();
     let mut out = String::new();
     for (_, pid) in procs.into_iter().take(4) {
-        let Ok(mut child) = Command::new("eu-stack")
-            .args(["-p", &pid.to_string()])
+        let Ok(mut child) = eu_stack(pid)
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::null())
             .spawn()

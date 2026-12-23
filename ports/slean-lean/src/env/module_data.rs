@@ -4,6 +4,7 @@
 //! compiled helpers Lean's compiler splits them into.
 
 use crate::data::vocab::declaration::to_constant_val;
+use crate::env::const_trie::Taken;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Value};
@@ -21,6 +22,8 @@ use lean_types::lean::environment::{
 };
 use lean_types::prelude::*;
 use lean_types::{Prod, ProdApi};
+use rustc_hash::FxHashMap;
+use slean_base::sync::{Arc, OnceLock, RwLock};
 
 type Entries = LArray<Prod<Name, LArray<Obj>>>;
 type Ext = PersistentEnvExtension<Obj, Obj, Obj>;
@@ -85,7 +88,7 @@ pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>
             AsyncModeView::Async { .. } => AsyncMode::sync(),
             _ => e.async_mode().clone(),
         };
-        let state = crate::env::environment::persistent_export_state(
+        let state = crate::env::environment::persistent_state_ref(
             || {
                 crate::lean_globals::lean::environment::INST_INHABITED_ENV_EXTENSION_STATE
                     .get()
@@ -95,8 +98,9 @@ pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>
             p_ext,
             &env,
             &mode,
-        )
-        .map_err(IoError::from_obj)?;
+            &Name::anonymous(),
+            false,
+        );
         let oe = Closure::cast_ref(p_ext.export_entries_fn()).apply2(env.clone().into_obj(), state);
         all.push((p_ext.name().clone(), OLeanEntries::from_obj(oe)));
     }
@@ -123,7 +127,7 @@ fn fold_stage2<A>(
     init: A,
     f: impl FnMut(A, &Obj, &Obj) -> A,
 ) -> A {
-    let constants = kenv.constants();
+    let constants = kenv.constants_unrecorded();
     use slean_rt::containers::const_map::ConstMapExt as _;
     let m2 = constants.local().as_obj();
     slean_rt::containers::phash_map::raw::foldl(m2, init, f)
@@ -152,7 +156,7 @@ pub fn mk_module_data(
             .clone()
         }
     };
-    let kenv = crate::env::environment::to_kernel_env(env.clone());
+    let kenv = env.checked().get().clone();
     let constants: LArray<ConstantInfo> = if level == OLeanLevel::Private {
         fold_stage2(&kenv, LArray::new(), |cs: LArray<ConstantInfo>, _, c| {
             cs.push(ConstantInfo::cast_ref(c).clone())
@@ -165,15 +169,9 @@ pub fn mk_module_data(
         let mut cs: Vec<ConstantInfo> = names
             .into_iter()
             .filter_map(|n| {
-                let found = crate::env::environment::find_q(env.clone(), n.clone(), false)
+                crate::env::environment::find_q(env.clone(), n, false)
                     .get()
-                    .cloned();
-                // Up to v4.35 an old code generator's auxiliary constant (`_cstage`, `_spec_`,
-                // `_elambda`) the exporting view hides is taken from the kernel environment.
-                {
-                    let _ = n;
-                    found
-                }
+                    .cloned()
             })
             .collect();
         // Distinct names: any sort by `Name.quickCmp` gives `qsort`'s order.
@@ -195,9 +193,15 @@ pub fn mk_module_data(
         header.imports().clone(),
         const_names,
         constants,
+        // Every olean part of a module carries the same IR (`declMapExt`): the exported level's
+        // extra constants, the `.ir` part listing the rest.
         crate::compiler_ir::compiler::ir::compiler_m::get_ir_extra_const_names(
             env.clone(),
-            lean_types::lean::environment::OLeanLevel::from_repr(level as u8),
+            if header.is_module() {
+                OLeanLevel::Exported
+            } else {
+                OLeanLevel::Private
+            },
             false,
         ),
         entries,
@@ -244,6 +248,12 @@ pub fn olean_forced() -> bool {
     slean_base::packs_off(std::env::var_os("SLEAN_PACK").as_deref())
 }
 
+/// Whether `lean -o file` writes one `.slean` file, which holds the run's other outputs too: its
+/// `.ilean` (spec 017 FR62) and its C (FR69).
+pub(crate) fn writes_slean(file: &FilePath) -> bool {
+    file.to_string().as_str().ends_with(".slean") && !olean_forced()
+}
+
 /// spec 017 FR44, FR50: the parts `writeModule` saves (`.olean`, `.olean.server`, `.olean.private`,
 /// `.ir.sig`, `.ir`) as one module pack at `target` (spec 017 DEC-9), written under a temporary
 /// name and renamed into place. The parts are saved to memory (slean-olean-abi's
@@ -278,9 +288,7 @@ fn write_module_slean(
     if slean_pack::mem_store::is_enabled()
         && let Some((lib_dir, pkg_name)) = slean_pack::local_pack::package_of_slean(target)
     {
-        let dotted = crate::env::native_slean::components(&main_name)
-            .map(|c| c.join("."))
-            .unwrap_or_else(|| main.clone());
+        let dotted = crate::env::native_slean::dotted(&main_name).unwrap_or_else(|| main.clone());
         slean_pack::mem_store::global()
             .put_module(&lib_dir, &pkg_name, &dotted, bytes)
             .map_err(|e| at(&e))?;
@@ -299,31 +307,23 @@ fn pack_bytes(
     at: &dyn Fn(&dyn std::fmt::Display) -> IoError,
 ) -> Result<Vec<u8>, IoError> {
     // spec 017 DEC-9: the parts as one module pack (slean-pack's stock adapter), under the name's
-    // components unescaped, as readers look modules up (`native_slean::dotted`: `Foo.«3d»` is
-    // `Foo.3d`).
-    let name = crate::env::native_slean::components(main_name)
-        .map(|c| c.join("."))
-        .unwrap_or_else(|| main.to_owned());
+    // key, as readers look modules up (`native_slean::dotted`: `Foo.«3d»` is `Foo.3d`,
+    // `Fc.Arxiv.«2607.27197»` stays so).
+    let name = crate::env::native_slean::dotted(main_name).unwrap_or_else(|| main.to_owned());
     let image = |suffixes: &[&str]| -> Result<Option<slean_olean::image::Image>, IoError> {
-        let mut ps = Vec::new();
-        for s in suffixes {
-            if let Some((_, b)) = parts.iter().find(|(x, _)| x == s) {
-                let p = std::path::PathBuf::from(format!("{stem}{s}"));
-                ps.push(slean_olean::image::Part::from_vec(p, b.clone()).map_err(|e| at(&e))?);
-            }
-        }
-        if ps.is_empty() {
-            return Ok(None);
-        }
-        slean_olean::image::Image::from_parts(ps)
-            .map(Some)
+        let of = |s: &&str| parts.iter().find(|(x, _)| x == s);
+        let files: Vec<_> = suffixes.iter().filter_map(of).collect();
+        let files = files.iter().map(|(s, b)| (format!("{stem}{s}"), b));
+        (files.len() > 0)
+            .then(|| image_of(files))
+            .transpose()
             .map_err(|e| at(&e))
     };
     let img = image(&slean_pack::records::DATA_SUFFIXES)?
         .ok_or_else(|| at(&"no .olean part was saved"))?;
     let ir = image(&slean_pack::records::IR_SUFFIXES)?;
     // spec 017 FR48 tier 2: the proof-term cache entries its elaboration stored.
-    let proofs = crate::env::native_slean::take_proof_entries(main);
+    let proofs = crate::env::native_slean::take_proof_entries();
     // spec 017 FR50: Lake's hashes of its part files, which a build's checks of the modules
     // importing it read instead of making the files again from the pack to hash them.
     let mut extra = vec![slean_pack::adapter::part_hashes_section(
@@ -334,31 +334,71 @@ fn pack_bytes(
             slean_pack::records::proof_cache_record(proofs),
         ));
     }
-    // spec 017 FR62: its `.ilean`, last of them (just before the `LakeTraces` slot).
-    if let Some(json) = crate::env::native_slean::take_ilean(stem) {
+    // spec 017 FR62, FR69: its `.ilean` and its C, last of them (just before the `LakeTraces`
+    // slot).
+    use crate::env::native_slean::{ModuleText, take_text};
+    if let Some(json) = take_text(stem, ModuleText::Ilean) {
         extra.push(slean_pack::ilean::module_section(&name, &json));
+    }
+    if let Some(c) = take_text(stem, ModuleText::C) {
+        extra.push(slean_pack::c_text::section(&c).map_err(|e| at(&e))?);
     }
     slean_pack::adapter::module_pack(&name, &img, ir.as_ref(), extra).map_err(|e| at(&e))
 }
 
-/// `writeModule`'s own parts: the `.olean` files Lean writes. v4.37 adds the constant tries to each
-/// part before saving (`ModuleData.setupTries`), which this port does not build: there Lean's
-/// compiled function runs (held by ports-compat).
-fn write_module_parts(
-    env: LeanEnvironment,
-    fname: FilePath,
-    write_ir: bool,
-) -> Result<Obj, IoError> {
-    // spec 043 FR13: what writing the module reads of its own state (every extension's exported
-    // entries) is no read of its imports.
-    if slean_record::import_reads::on() {
-        slean_record::unrecorded(|| write_module_parts_unrecorded(env, fname, write_ir))
-    } else {
-        write_module_parts_unrecorded(env, fname, write_ir)
-    }
+/// The image of the regions `files` that a run saved to memory, each the path it has and its bytes, in their order.
+pub(crate) fn image_of<'a>(
+    files: impl Iterator<Item = (String, &'a Vec<u8>)>,
+) -> slean_olean::Result<slean_olean::image::Image> {
+    let part = |(path, bytes): (String, &Vec<u8>)| {
+        slean_olean::image::Part::from_vec(path.into(), bytes.clone())
+    };
+    slean_olean::image::Image::from_parts(files.map(part).collect::<Result<_, _>>()?)
 }
 
-fn write_module_parts_unrecorded(
+/// spec 017 FR46: writes the code that `leanir` makes of the module `main` after the module: `parts`, its `.ir.sig`
+/// and its `.ir`. They have the form that the module has: where its data is in a pack (`in_pack`), each file is a pack,
+/// the second of both parts; where it's in `.olean` files, they are the files Lean writes.
+pub fn write_module_code(
+    main: &Name,
+    parts: &LArray<Prod<FilePath, ModuleData>>,
+    in_pack: bool,
+) -> Result<(), IoError> {
+    let key = Name::str(main.clone(), lean_obj::LString::new("ir"));
+    let save = || save_module_data_parts_own(&key, parts);
+    if !in_pack {
+        return save().map(|_| ());
+    }
+    let (saved, files) = slean_olean_abi::externs::capture_saves(save);
+    saved?;
+    let name = crate::env::native_slean::dotted(main).unwrap_or_else(|| name_string(main));
+    for (i, (path, _)) in files.iter().enumerate() {
+        let at = |e: &dyn std::fmt::Display| user_error(&format!("{path}: {e}"));
+        let code = image_of(files[..=i].iter().map(|(p, b)| (p.clone(), b)));
+        let pack = slean_pack::adapter::code_pack(&name, &code.map_err(|e| at(&e))?);
+        slean_pack::local_pack::atomic_write(path.as_ref(), &pack.map_err(|e| at(&e))?)
+            .map_err(|e| at(&e))?;
+    }
+    Ok(())
+}
+
+/// The IR parts of a module in its files `fnames`, its `.ir.sig` and then its `.ir`: those that Lean writes, or a pack's
+/// ([`write_module_code`]).
+fn read_ir_files(
+    fnames: &LArray<FilePath>,
+) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
+    // (the last file has the parts of those before it)
+    let last = fnames.iter().last().filter(|_| !olean_forced());
+    let code = last.and_then(|f| {
+        let path = f.to_string();
+        crate::env::pack_read::read_code(path.as_str().as_ref(), fnames.len())
+    });
+    code.unwrap_or_else(|| read_module_data_parts_own(fnames))
+}
+
+/// `writeModule`'s own parts: the `.olean` files Lean writes, each with its constants' prefix trees
+/// ([`setup_tries`]).
+fn write_module_parts(
     env: LeanEnvironment,
     fname: FilePath,
     write_ir: bool,
@@ -374,12 +414,9 @@ fn write_module_parts_unrecorded(
             OLeanLevel::Private,
         ] {
             let data = mk_module_data(env.clone(), level, &ext_entries)?;
-            if level == OLeanLevel::Private {
-                crate::reuse::cross::note_exports(&data);
-            }
             parts = parts.push(Prod::new(adjust_file_name(fname.clone(), level), data));
         }
-        save_module_data_parts(&main, &parts)?;
+        save_module_data_parts_own(&main, &parts)?;
         if write_ir {
             let ir_data = mk_ir_data(env.clone());
             let default =
@@ -396,13 +433,12 @@ fn write_module_parts_unrecorded(
                     ir_data,
                 ),
             ]);
-            save_module_data_parts(&Name::str(main, lean_obj::LString::new("ir")), &ir_parts)?;
+            save_module_data_parts_own(&Name::str(main, lean_obj::LString::new("ir")), &ir_parts)?;
         }
         Ok(Obj::boxed(0))
     } else {
         let data = mk_module_data(env, OLeanLevel::Private, &LOption::none())?;
-        crate::reuse::cross::note_exports(&data);
-        save_module_data(&fname, &main, &setup_tries(&data))
+        save_module_data_own(&fname, &main, &setup_tries(&data))
     }
 }
 
@@ -422,38 +458,54 @@ pub(crate) fn setup_tries(data: &ModuleData) -> ModuleData {
         .with_extra_const_trie_q(LOption::some(ConstTrie::from_obj(extra)))
 }
 
-/// `saveModuleDataParts mod parts`: each part saved after the previous ones (`Compactor` chain).
-/// v4.37 first adds each part's constant tries (`ModuleData.setupTries`): there Lean's compiled
-/// function runs (held by ports-compat).
-#[lean_obj::lean_export(
-    "Lean.saveModuleDataParts",
-    io,
-    boxed,
-    types(
-        x1 = "lean_obj::LArray<lean_types::Prod<lean_types::init::system::file_path::FilePath, lean_types::lean::environment::ModuleData>>",
-        ret = "()"
-    )
-)]
+/// `saveModuleDataParts mod parts`: each part, its constants' prefix trees added
+/// (`ModuleData.setupTries`), saved after the previous ones (`Compactor` chain).
+#[lean_obj::lean_export("Lean.saveModuleDataParts", io, boxed, types(ret = "()"))]
 pub fn save_module_data_parts(
     m: &Name,
-    parts: impl std::borrow::Borrow<LArray<Prod<FilePath, ModuleData>>>,
+    parts: LArray<Prod<FilePath, ModuleData>>,
 ) -> Result<Obj, IoError> {
+    slean_rt::observe::outside();
+    save_parts(&parts, |f, d, cs| {
+        region::save(f, m, d, &LArray::new(), cs, 0)
+    })
+}
+
+/// [`save_module_data_parts`], for the files of a module that slean writes (spec 017 FR75).
+fn save_module_data_parts_own(
+    m: &Name,
+    parts: &LArray<Prod<FilePath, ModuleData>>,
+) -> Result<Obj, IoError> {
+    save_parts(parts, |f, d, cs| region::save_own(f, m, d, cs))
+}
+
+fn save_parts(
+    parts: &LArray<Prod<FilePath, ModuleData>>,
+    save: impl Fn(&FilePath, &ModuleData, LOption<Obj>) -> Result<Obj, IoError>,
+) -> Result<Obj, IoError> {
+    // The tries go to every part before the first save: the chained compactor knows an object it has
+    // written by its address, so what the earlier parts hold has to live until the last save.
     let parts: Vec<(FilePath, ModuleData)> = parts
-        .borrow()
         .iter()
         .map(|p| (p.fst().clone(), setup_tries(p.snd())))
         .collect();
-    let mut cs: LOption<Obj> = LOption::none();
+    let mut cs = LOption::none();
     for (fname, data) in &parts {
-        // `unsafe CompactedRegion.save fname mod data #[] cs`
-        let c = region::save(fname, m, data, &LArray::new(), cs, 0)?;
-        cs = LOption::some(c);
+        cs = LOption::some(save(fname, data, cs)?);
     }
     Ok(Obj::boxed(0))
 }
 /// `readModuleDataParts fnames`: each part read with the regions of the previous ones.
 #[lean_obj::lean_export("Lean.readModuleDataParts", io, boxed)]
 pub fn read_module_data_parts(
+    fnames: &LArray<FilePath>,
+) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
+    slean_rt::observe::outside();
+    read_module_data_parts_own(fnames)
+}
+
+/// [`read_module_data_parts`], for slean's own code.
+pub(crate) fn read_module_data_parts_own(
     fnames: &LArray<FilePath>,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
     let mut dep_regions: LArray<CompactedRegion> = LArray::new();
@@ -468,12 +520,42 @@ pub fn read_module_data_parts(
 /// `saveModuleData fname mod data`.
 #[lean_obj::lean_export("Lean.saveModuleData", io, boxed, types(ret = "()"))]
 pub fn save_module_data(fname: &FilePath, m: &Name, data: &ModuleData) -> Result<Obj, IoError> {
+    slean_rt::observe::outside();
     region::save(fname, m, data, &LArray::new(), LOption::none(), 0).map(|_| Obj::boxed(0))
+}
+
+/// [`save_module_data`], for the file of a module that slean writes (spec 017 FR75).
+pub(crate) fn save_module_data_own(
+    fname: &FilePath,
+    m: &Name,
+    data: &ModuleData,
+) -> Result<Obj, IoError> {
+    region::save_own(fname, m, data, LOption::none()).map(|_| Obj::boxed(0))
 }
 /// `readModuleData fname`.
 #[lean_obj::lean_export("Lean.readModuleData", io, boxed)]
 pub fn read_module_data(fname: &FilePath) -> Result<Prod<ModuleData, CompactedRegion>, IoError> {
+    slean_rt::observe::outside();
     region::read(fname, &LArray::new())
+}
+
+/// What [`write_module`] wrote at `fname`, for slean's Lake, which keeps its configurations so (spec 017
+/// FR76): the data of its `.olean` part, from that file or from a `.slean`. (An import's entries wait
+/// in the latter: [`crate::env::pack_read::build`].)
+pub fn read_written(fname: &FilePath) -> Result<ModuleData, IoError> {
+    let path = fname.to_string();
+    let path = std::path::Path::new(path.as_str());
+    if path.extension().is_none_or(|x| x != "slean") {
+        return region::read(fname, &LArray::new()).map(|p| p.fst().clone());
+    }
+    let parts = crate::env::pack_read::read_parts(path, false, 1)?;
+    let first = parts.iter().next().map(|p| p.fst().clone());
+    first.ok_or_else(|| {
+        user_error(&format!(
+            "failed to read '{}': it holds no module",
+            path.display()
+        ))
+    })
 }
 
 pub(crate) mod region {
@@ -485,6 +567,8 @@ pub(crate) mod region {
         pub fn array_set_panic(a: lean_obj::Obj, v: lean_obj::Obj) -> lean_obj::Obj = "lean_array_set_panic";
         /// `CompactedRegion.save fname key data depRegions prev allowClosures`.
         pub fn save(fname: &lean_types::init::system::file_path::FilePath, key: &lean_types::init::prelude::Name, data: &lean_types::lean::environment::ModuleData, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>, prev: lean_types::Option<lean_obj::Obj>, allow_closures: u8) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_compacted_region_save";
+        /// `save` of a module's part that slean writes (slean-olean-abi).
+        pub fn save_own(fname: &lean_types::init::system::file_path::FilePath, key: &lean_types::init::prelude::Name, data: &lean_types::lean::environment::ModuleData, prev: lean_types::Option<lean_obj::Obj>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "slean_module_part_save";
     }
 }
 
@@ -556,7 +640,7 @@ pub fn set_imported_entries(
         // reading the module's entries later (`[init]`'s scan of every module) reads no object
         // mapped from the module's file; but one standing for a pack-held
         // module's deferred entries (spec 017 FR59) is placed.
-        if entries.is_empty() && !crate::env::pack_read::is_deferred_marker(&entries) {
+        if crate::env::pack_read::entries_len(&entries) == 0 {
             return states;
         }
         crate::env::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
@@ -591,7 +675,7 @@ pub fn set_imported_entries(
             }
             if let Some(d) = crate::env::parallel_import::graph_diff(full.as_obj(), states.as_obj())
             {
-                eprintln!("slean: import-rescan-check: the states differ ({d})");
+                slean_base::eprintln!("slean: import-rescan-check: the states differ ({d})");
             }
         }
         return Ok(states);
@@ -634,12 +718,8 @@ fn set_imported_entries_from(
         let base = ext
             .idx()
             .to_small()
-            .and_then(|idx| Some((idx, from.exts.get(idx)?.clone())))
-            .map(|(idx, s)| {
-                pees(crate::env::lazy_import::force(idx, s))
-                    .imported_entries()
-                    .clone()
-            })
+            .and_then(|idx| from.exts.get(idx).cloned())
+            .map(|s| pees(s).imported_entries().clone())
             .filter(|ie| ie.len() == nb);
         let entries = match base {
             Some(ie) => {
@@ -666,7 +746,7 @@ fn set_imported_entries_from(
             .get(entry_idx)
             .expect("an index of the extensions");
         let entries = e.snd().clone();
-        if entries.is_empty() && !crate::env::pack_read::is_deferred_marker(&entries) {
+        if crate::env::pack_read::entries_len(&entries) == 0 {
             return states;
         }
         crate::env::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
@@ -813,8 +893,7 @@ pub fn set_imported_ir_entries(
                 // spec 017 FR27: an empty array leaves the slot's shared empty array (as in
                 // `set_imported_entries`), but FR59's marker of deferred entries; the module-sized
                 // array is made all the same.
-                let empty =
-                    entries.is_empty() && !crate::env::pack_read::is_deferred_marker(&entries);
+                let empty = crate::env::pack_read::entries_len(&entries) == 0;
                 states = crate::env::environment::modify_state_impl_port(
                     d.to_env_extension(),
                     states,
@@ -846,7 +925,7 @@ pub fn set_imported_ir_entries(
 pub fn read_module_data_parts_of_mod(
     m: Name,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
-    let m_file = crate::data::util::path::find_olean(m.clone())?;
+    let m_file = crate::data::util::path::find_olean_own(m.clone())?;
     // spec 017 FR54: a module a package pack of its directory holds.
     if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, false, usize::MAX)
     {
@@ -861,14 +940,26 @@ pub fn read_module_data_parts_of_mod(
         }
         // a part slean serves only as a file (spec 017 FR45), or none
         if !slean_init::system::init::system::io::path_exists(&m_file) {
-            return Err(user_error(&format!(
-                "object file '{}' of module {} does not exist",
-                m_file.to_string().as_str(),
-                name_string(&m)
-            )));
+            return Err(no_object_file(&m_file, &m));
         }
     }
     Ok(read_parts_summarized(&m_file, usize::MAX)?.0)
+}
+
+/// Lean's error for a module `m` whose `.olean` path `m_file` names no file; or for the pack that may hold it,
+/// when a slean with another number made that (spec 017 FR73).
+fn no_object_file(m_file: &FilePath, m: &Name) -> IoError {
+    let olean = m_file.to_string();
+    if let Some(e) = crate::env::native_slean::search_dir(m, olean.as_str())
+        .and_then(|dir| crate::env::pack_read::in_another_s(std::path::Path::new(dir)))
+    {
+        return e;
+    }
+    user_error(&format!(
+        "object file '{}' of module {} does not exist",
+        m_file.to_string().as_str(),
+        name_string(m)
+    ))
 }
 
 /// spec 017 FR44: whether the file system itself has `p` (following symbolic links), the test
@@ -885,7 +976,7 @@ pub fn on_disk(p: &FilePath) -> bool {
 /// [`read_module_data_parts_of_mod`] up to its first `limit` parts (spec 017 FR65: those the
 /// import reads), with the parts' summaries (none for a module read from a `.slean`).
 fn read_parts_of_mod_summarized(m: Name, limit: usize) -> Result<(Parts, PartSummaries), IoError> {
-    let m_file = crate::data::util::path::find_olean(m.clone())?;
+    let m_file = crate::data::util::path::find_olean_own(m.clone())?;
     // spec 017 FR54: a module a package pack of its directory holds, read once (asking whether the
     // pack holds it reads the parts).
     if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, false, limit) {
@@ -911,7 +1002,7 @@ fn read_parts_summarized(
     limit: usize,
 ) -> Result<(Parts, PartSummaries), IoError> {
     let main = region::read(m_file, &LArray::new())?;
-    let main_sum = part_summary(m_file, &main);
+    let main_sum = part_summary(m_file, &main)?;
     let is_module = main_sum
         .as_ref()
         .map_or_else(|| main.fst().is_module(), |s| s.is_module);
@@ -921,7 +1012,7 @@ fn read_parts_summarized(
     let s_file = adjust_file_name(m_file.clone(), OLeanLevel::Server);
     let server = region::read(&s_file, &LArray::from_vec(vec![main.snd().clone()]))?;
     if limit == 2 {
-        let sums = vec![main_sum, part_summary(&s_file, &server)];
+        let sums = vec![main_sum, part_summary(&s_file, &server)?];
         return Ok((LArray::from_vec(vec![main, server]), sums));
     }
     let p_file = adjust_file_name(m_file.clone(), OLeanLevel::Private);
@@ -931,8 +1022,8 @@ fn read_parts_summarized(
     )?;
     let sums = vec![
         main_sum,
-        part_summary(&s_file, &server),
-        part_summary(&p_file, &private),
+        part_summary(&s_file, &server)?,
+        part_summary(&p_file, &private)?,
     ];
     Ok((LArray::from_vec(vec![main, server, private]), sums))
 }
@@ -941,22 +1032,67 @@ fn read_parts_summarized(
 pub(crate) type PartSummaries = Vec<Option<std::sync::Arc<slean_olean::summary::Summary>>>;
 
 /// The summary of the part file `path`, read into `part`: the recorded one, else made from its data
-/// (reading its root) and recorded.
+/// (reading its root) and recorded, by the file's identity: only of a file whose identity tells of every
+/// change ([`slean_olean::archive::told`]). Any other's is what the file holds when the import's walk ends
+/// ([`slean_olean_abi::reader::gone_by`]). A part that lists a constant under another name than its own is refused
+/// ([`listed`]): where the summary is recorded, it was asked before.
 fn part_summary(
     path: &FilePath,
     part: &Prod<ModuleData, CompactedRegion>,
-) -> Option<std::sync::Arc<slean_olean::summary::Summary>> {
-    if !slean_olean::summary::enabled() {
-        return None;
+) -> Result<Option<std::sync::Arc<slean_olean::summary::Summary>>, IoError> {
+    // The identity of the bytes the reader mapped (its `fstat`), not of whatever the path names now, or
+    // named at another import's read.
+    let (p, root) = (path.to_string(), part.snd().root());
+    let (p, root) = (p.as_str(), lean_obj::Value::as_obj(root).addr());
+    // (none: another import has read another version since; what this one read is asked as any)
+    let Some(known) = slean_olean_abi::reader::identity_of(p, root) else {
+        return Ok(None);
+    };
+    if let Some((id, tells)) = known {
+        if let Some(s) = slean_olean::summary::lookup(p.as_bytes(), &id) {
+            return Ok(Some(s));
+        }
+        if tells {
+            listed(p, part.fst())?;
+            let note = |s| slean_olean::summary::note(p.as_bytes(), &id, s);
+            let records = slean_olean::summary::records(p.as_bytes());
+            return Ok(records.then(|| note(summary_of(part.fst()))));
+        }
     }
-    // The identity of the bytes the reader mapped (its `fstat`), not of whatever the path names now.
-    let p = path.to_string();
-    let p = p.as_str().as_bytes();
-    let id = slean_olean::archive::read_identity(p)?;
-    if let Some(s) = slean_olean::summary::lookup(p, &id) {
-        return Some(s);
+    // (its data is looked at by that alone, once its bytes may be: they can be another version's by now)
+    let mut said = Ok(());
+    let made = |d: &Obj| {
+        let d = ModuleData::cast_ref(d);
+        said = listed(p, d);
+        summary_of(d)
+    };
+    let s = slean_olean_abi::reader::gone_by(p, root, made);
+    said.map(|()| Some(s))
+}
+
+/// spec 014 FR90: refuses the part `d`, read from `file`, when it lists a constant under another name than its own.
+fn listed(file: &str, d: &ModuleData) -> Result<(), IoError> {
+    let (constants, names) = (d.constants().len(), d.const_names().len());
+    if constants != names {
+        return Err(user_error(&format!(
+            "failed to read file '{file}': {constants} constants are listed under {names} names"
+        )));
     }
-    let d = part.fst();
+    let mut constants = d.constants().iter().zip(d.const_names().iter());
+    match constants.find(|(c, n)| crate::data::vocab::declaration::ci_name(c) != **n) {
+        Some((c, n)) => {
+            let own = name_string(&crate::data::vocab::declaration::ci_name(c));
+            let n = name_string(n);
+            Err(user_error(&format!(
+                "failed to read file '{file}': the constant {own} is listed as {n}"
+            )))
+        }
+        None => Ok(()),
+    }
+}
+
+/// The summary of the module data `d`.
+fn summary_of(d: &ModuleData) -> slean_olean::summary::Summary {
     let imports: Vec<slean_olean::summary::Import> = d
         .imports()
         .iter()
@@ -967,8 +1103,7 @@ fn part_summary(
             is_meta: i.is_meta(),
         })
         .collect();
-    let s = slean_olean::summary::Summary::new(d.is_module(), &imports);
-    Some(slean_olean::summary::note(p, &id, s))
+    slean_olean::summary::Summary::new(d.is_module(), &imports)
 }
 
 /// A name's components from its root.
@@ -1007,7 +1142,7 @@ fn name_of_components<'a>(
 /// `readIRPartsOfMod mod`: the `.ir.sig` and `.ir` when the signature file exists.
 #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.readIRPartsOfMod", io, boxed)]
 pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
-    let m_file = crate::data::util::path::find_olean(m.clone())?;
+    let m_file = crate::data::util::path::find_olean_own(m.clone())?;
     // spec 017 FR54: a module a package pack of its directory holds.
     if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, true, usize::MAX)
     {
@@ -1029,10 +1164,8 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
     if !sig_on_disk {
         return Ok(LArray::new());
     }
-    let ir_sig = region::read(&ir_sig_file, &LArray::new())?;
     let ir_file = crate::data::util::path::file_path_with_extension(&m_file, "ir");
-    let ir = region::read(&ir_file, &LArray::from_vec(vec![ir_sig.snd().clone()]))?;
-    Ok(LArray::from_vec(vec![ir_sig, ir]))
+    read_ir_files(&LArray::from_vec(vec![ir_sig_file, ir_file]))
 }
 pub(crate) fn user_error(msg: &str) -> IoError {
     IoError::user_error(lean_obj::LString::new(msg))
@@ -1231,12 +1364,10 @@ struct Core<'a> {
     /// spec 044 FR26: the module taken as a stub, and its own imports
     /// ([`crate::env::session_base::set_prepare_stub`]).
     stub: Option<(Name, LArray<Import>)>,
-    /// spec 015 FR52: the modules walked as reached by a native import's code (their IR read, and
-    /// their imports walked so), each walked so once.
-    ir_closure: std::cell::RefCell<slean_leanobj::fx::FxHashSet<NameKey>>,
-    /// spec 015 FR52: the modules in the closure only because a native import's code reaches them
-    /// (their IR only): an import that reaches one gives it its flags as to a new module.
-    closure_only: std::cell::RefCell<slean_leanobj::fx::FxHashSet<NameKey>>,
+    /// Whether a module was read from `.olean` files the import found ([`Core::refuse_failed`]).
+    oleans: std::cell::Cell<bool>,
+    /// The modules the walk has come to ([`slean_olean_abi::reader::going_round`]).
+    entered: std::cell::RefCell<slean_leanobj::fx::FxHashSet<NameKey>>,
 }
 
 /// A module name as a hash map key: its cached hash and `Name.beq`, without making a string of it.
@@ -1286,9 +1417,8 @@ impl Core<'_> {
             .as_ref()
             .and_then(|a| crate::env::native_slean::setup_slean(art(a, 0, 0).as_ref()));
         let noted = slean.is_none();
-        // spec 017 FR65: the parts `getData` reads: the exported part, the server's in the server,
-        // and the private part (the module's proofs and private bodies) only for an import of it
-        // `all` (an `import all`, or the importer's private level).
+        // spec 017 FR65: the parts `getData` reads: the exported part, the server's in the server, and
+        // the private part only for an import of it `all` (or at the importer's private level).
         let reads = |n: usize| {
             if all {
                 n
@@ -1306,48 +1436,89 @@ impl Core<'_> {
             (_, Some(files)) => {
                 let files =
                     LArray::from_vec(files.iter().take(reads(files.len())).cloned().collect());
-                let parts = read_module_data_parts(&files)?;
+                let parts = read_module_data_parts_own(&files)?;
                 let sums = files
                     .iter()
                     .zip(parts.iter())
                     .map(|(f, p)| part_summary(f, p))
-                    .collect();
+                    .collect::<Result<_, _>>()?;
                 (parts, sums)
             }
-            _ => read_parts_of_mod_summarized(i.module().clone(), reads(3))?,
+            _ => {
+                let (parts, sums) = read_parts_of_mod_summarized(i.module().clone(), reads(3))?;
+                if !sums.is_empty() {
+                    self.oleans.set(true);
+                }
+                (parts, sums)
+            }
         };
         if noted {
             self.note_summaries(i.module(), sums);
         }
         Ok(parts)
     }
+    /// spec 017 DEC-12: refuses, as stock Lean does, a module that stock Lake has tried to build
+    /// since the pack holding it was written, and failed to (`slean_pack::held::tried_since`): its
+    /// version there may be of an older version of an import (`False` followed from the two, with no
+    /// axiom, Dec 21). Stock Lake had built the modules it imports, so an import that reads no
+    /// `.olean` file asks nothing.
+    fn refuse_failed(&self) -> Result<(), IoError> {
+        if !self.oleans.get() {
+            return Ok(());
+        }
+        for m in self.st.get().module_names().iter() {
+            let Some(read) = self.lookup(m) else { continue };
+            let Some(part) = read.parts().iter().next() else {
+                continue;
+            };
+            let file = part.snd().file_path().to_string();
+            let pack = std::path::Path::new(file.as_str());
+            if pack.extension().is_none_or(|x| x != "slean") || self.find_arts(m).is_some() {
+                continue;
+            }
+            let olean = crate::data::util::path::find_olean_own(m.clone())?;
+            if slean_pack::held::tried_since(olean.to_string().as_str().as_ref(), pack) {
+                return Err(no_object_file(&olean, m));
+            }
+        }
+        Ok(())
+    }
     fn note_summaries(&self, m: &Name, sums: PartSummaries) {
         self.summaries.borrow_mut().insert(NameKey(m.clone()), sums);
     }
-    /// spec 017 FR27: the imports `goRec` walks for `m` (its `mainModule?`'s), from its parts'
-    /// summaries: `None` when one it needs was not recorded (the caller reads the data).
-    fn summary_imports(&self, m: &ImportedModule) -> Option<LArray<Import>> {
+    /// spec 017 FR27: whether `m`'s `mainModule?` is in the module system, and the imports `goRec` walks
+    /// for it: by the summary of that part, or by its data where it has none.
+    fn main_of(&self, m: &ImportedModule) -> Option<(bool, LArray<Import>)> {
+        type Known<'a> = Option<&'a slean_olean::summary::Summary>;
+        let by = |s: Known<'_>, part: &Prod<ModuleData, CompactedRegion>| match s {
+            Some(s) => (s.is_module, self.imports_of(s)),
+            None => (part.fst().is_module(), part.fst().imports().clone()),
+        };
         let ei = m.to_effective_import();
         if !ei.has_data() {
-            return None;
+            let part = m.ir_parts().iter().last()?;
+            // (code: no constant to be listed, [`Core::load_ir`])
+            let summary = part_summary(part.snd().file_path(), part).ok()?;
+            return Some(by(summary.as_deref(), part));
         }
-        let imp = ei.to_import();
         let sums = self.summaries.borrow();
-        let sums = sums.get(&NameKey(imp.module().clone()))?;
+        let sums = sums.get(&NameKey(ei.to_import().module().clone()));
+        let part = |level: OLeanLevel| {
+            let i = level as usize;
+            let summary = sums.and_then(|s| s.get(i)?.as_deref());
+            Some(by(summary, m.parts().get(i)?))
+        };
         // `mainModule?` = `getData? (if importAll then .private else .exported)`, whose level is
         // `.exported` outside the module system: the part at that index, if there is one.
-        let public = sums.first()?.as_ref()?;
-        let level = if public.is_module && imp.import_all() {
-            OLeanLevel::Private
-        } else {
-            OLeanLevel::Exported
-        };
-        let Some(part) = sums.get(level as usize) else {
-            return Some(LArray::new());
-        };
-        let s = part.as_ref()?;
-        // Each distinct import made once, by its record.
-        Some(LArray::from_vec(
+        let public = part(OLeanLevel::Exported)?;
+        if public.0 && ei.to_import().import_all() {
+            return part(OLeanLevel::Private);
+        }
+        Some(public)
+    }
+    /// The imports of a summary, each distinct one made once, by its record.
+    fn imports_of(&self, s: &slean_olean::summary::Summary) -> LArray<Import> {
+        LArray::from_vec(
             s.imports()
                 .map(|i| {
                     if let Some(known) = self.imports.borrow().get(i.bytes) {
@@ -1365,7 +1536,7 @@ impl Core<'_> {
                     made
                 })
                 .collect(),
-        ))
+        )
     }
     /// `loadIR i`.
     fn load_ir(&self, i: &Import) -> Result<Parts, IoError> {
@@ -1375,100 +1546,44 @@ impl Core<'_> {
         if ir.as_ref().is_some_and(|ir| ir.is_empty()) {
             return Ok(LArray::new());
         }
-        match ir {
-            // spec 017 FR44, FR45: the IR in the `.slean` its list names; a module whose IR a step
-            // of its own wrote (`compiler.postponeCompile`: `leanir`'s `.ir.sig` and `.ir`) lists
-            // those files, whatever holds its data (Lake's tests/lake/tests/moduleCodegen).
+        let parts = match ir {
+            // spec 017 FR44, FR45: the IR in the `.slean` its list names; `leanir`'s own files for a
+            // module compiled later (`compiler.postponeCompile`), whatever holds its data.
             Some(ir) => match crate::env::native_slean::setup_slean(ir.get(0)) {
                 Some(p) => crate::env::native_slean::read_setup(&p, i.module(), true, ir.len()),
-                None => read_module_data_parts(&ir),
+                None => read_ir_files(&ir),
             },
             None => read_ir_parts_of_mod(i.module().clone()),
+        }?;
+        // spec 014 FR90: a module's code holds no constant.
+        match parts.iter().last() {
+            Some(code) if !code.fst().constants().is_empty() => {
+                let file = code.snd().file_path().to_string();
+                let what = "the module's code holds a constant";
+                Err(user_error(&format!(
+                    "failed to read file '{}': {what}",
+                    file.as_str()
+                )))
+            }
+            _ => Ok(parts),
         }
     }
     fn lookup(&self, m: &Name) -> Option<ImportedModule> {
         self.st.get().module_name_map().get(m).cloned()
     }
     /// `goRec mod`: the module's imports, with the flags `goRec` was defined with.
-    fn go_rec(
-        &self,
-        m: &ImportedModule,
-        flags: (bool, bool, bool, bool, bool),
-    ) -> Result<(), IoError> {
-        let (import_all, is_exported, needs_data, needs_ir_trans, ir_closure) = flags;
-        if let Some(imports) = self.summary_imports(m) {
-            return self.go(
-                &imports,
-                import_all,
-                is_exported,
-                needs_data,
-                needs_ir_trans,
-                ir_closure,
-            );
-        }
-        if let Some(d) = main_module(m) {
-            self.go(
-                d.imports(),
-                import_all,
-                is_exported,
-                needs_data,
-                needs_ir_trans,
-                ir_closure,
-            )?;
-        }
-        Ok(())
-    }
-    /// spec 015 FR52: the module `i` names reached by a native import's code only: its IR read (a
-    /// module not imported yet enters the closure with its IR only, its flags unset), and its
-    /// imports walked so, each module once; its import is otherwise as it was.
-    fn walk_closure_only(&self, i: &Import) -> Result<(), IoError> {
-        let key = i.module().clone();
-        if !self.ir_closure.borrow_mut().insert(NameKey(key.clone())) {
+    fn go_rec(&self, m: &ImportedModule, flags: (bool, bool, bool, bool)) -> Result<(), IoError> {
+        let (import_all, is_exported, needs_data, needs_ir_trans) = flags;
+        let Some((_, imports)) = self.main_of(m) else {
             return Ok(());
-        }
-        let flags = (false, false, false, false, true);
-        if let Some(m) = self.lookup(&key) {
-            let m = if m.ir_parts().is_empty() {
-                let ir_parts = self.timed(1, || self.load_ir(i))?;
-                let read = ImportedModule::mk(
-                    m.to_effective_import().clone(),
-                    m.parts().clone(),
-                    ir_parts,
-                    m.needs_ir_trans(),
-                );
-                let stored = read.clone();
-                self.st.modify(|s| {
-                    let names = s.module_names().clone();
-                    let map = s.module_name_map().clone();
-                    drop(s);
-                    ImportState::mk(map.insert(key, stored), names)
-                });
-                read
-            } else {
-                m
-            };
-            return self.go_rec(&m, flags);
-        }
-        let ir_parts = self.timed(1, || self.load_ir(i))?;
-        let m = ImportedModule::mk(
-            EffectiveImport::mk(
-                Import::mk(key.clone(), false, false, i.is_meta()),
-                IRPhases::Runtime,
-                false,
-            ),
-            LArray::new(),
-            ir_parts,
-            false,
-        );
-        self.closure_only.borrow_mut().insert(NameKey(key.clone()));
-        self.go_rec(&m, flags)?;
-        self.st.modify(|s| {
-            let names = s.module_names().clone();
-            let map = s.module_name_map().clone();
-            drop(s);
-            ImportState::mk(map.insert(key.clone(), m), names.push(key))
-        });
-        Ok(())
+        };
+        self.go(
+            &imports,
+            import_all,
+            is_exported,
+            needs_data,
+            needs_ir_trans,
+        )
     }
     /// spec 017 FR28: the chains of region files of the module `i` names (its `.olean` parts, its
     /// `.ir.sig` and `.ir`), for validation ahead of the walk; none for a module in a `.slean`.
@@ -1490,7 +1605,7 @@ impl Core<'_> {
                 ]
             }
             None => {
-                let Ok(m_file) = crate::data::util::path::find_olean(i.module().clone()) else {
+                let Ok(m_file) = crate::data::util::path::find_olean_own(i.module().clone()) else {
                     return Vec::new();
                 };
                 let exists = |f: &FilePath| {
@@ -1519,8 +1634,7 @@ impl Core<'_> {
         };
         chains.into_iter().filter(|c| !c.is_empty()).collect()
     }
-    /// `importModulesCore.go imports importAll isExported needsData needsIRTrans`; `ir_closure`:
-    /// the imports are reached by a native import's code (spec 015 FR52).
+    /// `importModulesCore.go imports importAll isExported needsData needsIRTrans`.
     fn go(
         &self,
         imports: &LArray<Import>,
@@ -1528,7 +1642,6 @@ impl Core<'_> {
         is_exported: bool,
         needs_data: bool,
         needs_ir_trans: bool,
-        ir_closure: bool,
     ) -> Result<(), IoError> {
         let level = self.global_level as u8;
         // spec 017 FR28: on a cold import, the modules about to be read validated on workers ahead
@@ -1552,29 +1665,13 @@ impl Core<'_> {
             let import_all = level == OLeanLevel::Private as u8 || import_all && i.import_all();
             let is_exported = is_exported && i.is_exported();
             let needs_ir_trans = needs_ir_trans || (!self.load_ir_sig && needs_data && i.is_meta());
-            // spec 015 FR47: a module whose native code stock Lake loads into this process (a
-            // precompiled library's) runs here through its IR, its private declarations included:
-            // the `[builtin_init]` registrations it runs as its native initializer would, and the
-            // code they register. Its IR is read as for `import all`, whatever the import.
-            let native = crate::compiler_ir::compiler::init_attr::is_native_import(i.module());
             let needs_ir = needs_ir_trans
                 || import_all
-                || native
                 || level > OLeanLevel::Exported as u8
                 || (self.load_ir_sig && needs_data);
-            // spec 015 FR52: and its imports' IR, transitively: the code its initializers run
-            // reaches what its native code would have linked, which the importer may not import
-            // itself (Batteries' linters, registered over `withSetOptionIn` in a meta section,
-            // reach `Lean.Linter.Basic` through Batteries' `public meta import` only). The IR is
-            // read for the interpreter: no import's flags or phases change for it.
-            let ir_closure = ir_closure || native;
             if !needs_data && !needs_ir {
-                if ir_closure {
-                    self.walk_closure_only(i)?;
-                }
                 continue;
             }
-            let needs_ir = needs_ir || ir_closure;
             let ir_phases = if import_all {
                 IRPhases::All
             } else if needs_ir_trans {
@@ -1582,35 +1679,16 @@ impl Core<'_> {
             } else {
                 IRPhases::Runtime
             };
-            let flags = (
-                import_all,
-                is_exported,
-                needs_data,
-                needs_ir_trans,
-                ir_closure,
-            );
-            // The first walk of this module from a native import's code (FR52).
-            let closure_walk = ir_closure
-                && self
-                    .ir_closure
-                    .borrow_mut()
-                    .insert(NameKey(i.module().clone()));
+            let flags = (import_all, is_exported, needs_data, needs_ir_trans);
             if let Some(m) = self.lookup(i.module()) {
                 // Already imported: bump the flags.
                 let mi = m.to_effective_import();
-                // A module only a native import's code reached (its flags all unset) takes this
-                // import's phases as a new module would (FR52).
-                let fresh = self
-                    .closure_only
-                    .borrow_mut()
-                    .remove(&NameKey(i.module().clone()));
                 let import_all = import_all || mi.to_import().import_all();
                 let is_exported = is_exported || mi.to_import().is_exported();
                 let needs_data = needs_data || mi.has_data();
                 let needs_ir_trans = needs_ir_trans || m.needs_ir_trans();
-                let needs_ir =
-                    needs_ir_trans || import_all || ir_closure || (self.load_ir_sig && needs_data);
-                let ir_phases = if fresh || ir_phases == mi.ir_phases() {
+                let needs_ir = needs_ir_trans || import_all || (self.load_ir_sig && needs_data);
+                let ir_phases = if ir_phases == mi.ir_phases() {
                     ir_phases
                 } else {
                     IRPhases::All
@@ -1623,8 +1701,7 @@ impl Core<'_> {
                 } else {
                     m.parts().clone()
                 };
-                let ir_read = needs_ir && m.ir_parts().is_empty();
-                let ir_parts = if ir_read {
+                let ir_parts = if needs_ir && m.ir_parts().is_empty() {
                     self.timed(1, || self.load_ir(i))?
                 } else {
                     m.ir_parts().clone()
@@ -1634,7 +1711,10 @@ impl Core<'_> {
                     || needs_ir_trans != m.needs_ir_trans()
                     || needs_data != mi.has_data()
                     || ir_phases != mi.ir_phases();
-                if bumped_flags || ir_read || closure_walk {
+                // (IR needed only now comes with a flag that changed. IR not found is no reason: a
+                // module outside the module system never has any, and each way to reach it was a walk
+                // of all below it.)
+                if bumped_flags {
                     let imp = mi.to_import();
                     let bumped = ImportedModule::mk(
                         EffectiveImport::mk(
@@ -1675,8 +1755,16 @@ impl Core<'_> {
                     is_exported,
                     needs_data,
                     needs_ir_trans,
-                    ir_closure,
                 )?;
+                continue;
+            }
+            // (it's in the closure once its imports are)
+            if !self
+                .entered
+                .borrow_mut()
+                .insert(NameKey(i.module().clone()))
+                && slean_olean_abi::reader::going_round()
+            {
                 continue;
             }
             let parts = if needs_data {
@@ -1712,6 +1800,26 @@ impl Core<'_> {
     }
 }
 
+/// `importModulesCore (globalLevel := level) imports arts |>.run`, from `{}` or the state `from`, by the rule for an
+/// import's files ([`crate::env::fs_view::reading`]).
+pub(crate) fn walk_imports(
+    imports: &LArray<Import>,
+    level: OLeanLevel,
+    arts: &Obj,
+    from: Option<&Obj>,
+) -> Result<Ref<Obj, ImportState>, IoError> {
+    crate::env::fs_view::reading(|| {
+        let st = match from {
+            Some(from) => ImportState::from_obj(from.clone()),
+            None => ImportState::mk(slean_rt::containers::HashMapExt::empty(), LArray::new()),
+        };
+        let st = lean_types::externs::init::system::st::prim_mk_ref::<Obj, _>(st);
+        let exported = (level as u8) < (OLeanLevel::Private as u8);
+        import_modules_core_own(imports, level, arts.clone(), exported, false, &st)?;
+        Ok(st)
+    })
+}
+
 /// `importModulesCore imports globalLevel arts isExported loadIRSig` (in `ImportStateM`, the
 /// state reference `st`): the import closure with each module's import level.
 #[lean_obj::lean_export("Lean.importModulesCore", io, boxed, repr(x1 = u8), types(ret = "()"))]
@@ -1723,6 +1831,20 @@ pub fn import_modules_core(
     load_ir_sig: bool,
     st: &Ref<Obj, ImportState>,
 ) -> Result<Obj, IoError> {
+    slean_rt::observe::outside();
+    import_modules_core_own(imports, global_level, arts, is_exported, load_ir_sig, st)
+}
+
+/// [`import_modules_core`], for slean's own code.
+pub(crate) fn import_modules_core_own(
+    imports: &LArray<Import>,
+    global_level: OLeanLevel,
+    arts: Obj,
+    is_exported: bool,
+    load_ir_sig: bool,
+    st: &Ref<Obj, ImportState>,
+) -> Result<Obj, IoError> {
+    let _reading = crate::env::pack_read::reading();
     // spec 017 FR58: the parts of the closure's modules that packs hold, built ahead (a large
     // closure on threads sharing each pack's memo) for the walk below to read; what fails here,
     // the walk reads and reports itself.
@@ -1733,6 +1855,15 @@ pub fn import_modules_core(
     )
     .unwrap_or(0);
     let t_preload = t0.elapsed();
+    /// The files validated ahead of the walk are read no more once it ends, however it does.
+    struct Ahead;
+    impl Drop for Ahead {
+        fn drop(&mut self) {
+            slean_olean::prevalidate::end();
+            slean_olean_abi::reader::import_ended();
+        }
+    }
+    let _ahead = Ahead;
     let core = Core {
         global_level,
         arts: &arts,
@@ -1742,10 +1873,11 @@ pub fn import_modules_core(
         imports: Default::default(),
         loads: Default::default(),
         stub: crate::env::session_base::prepare_stub(),
-        ir_closure: Default::default(),
-        closure_only: Default::default(),
+        oleans: Default::default(),
+        entered: Default::default(),
     };
-    core.go(imports, true, is_exported, true, false, false)?;
+    core.go(imports, true, is_exported, true, false)?;
+    core.refuse_failed()?;
     // spec 017 FR27: the summaries the walk made, to their libraries' logs.
     slean_olean::summary::flush();
     let [(t_data, n_data), (t_ir, n_ir)] = core.loads.get();
@@ -1759,13 +1891,12 @@ pub fn import_modules_core(
     );
     if (global_level as u8) < OLeanLevel::Private as u8 {
         for i in imports.iter() {
-            if let Some(d) = core.lookup(i.module()).and_then(|m| main_module(&m)) {
-                if !d.is_module() {
-                    return Err(user_error(&format!(
-                        "cannot import non-`module` {} from `module`",
-                        name_string(i.module())
-                    )));
-                }
+            let main = core.lookup(i.module()).and_then(|m| core.main_of(&m));
+            if main.is_some_and(|(is_module, _)| !is_module) {
+                return Err(user_error(&format!(
+                    "cannot import non-`module` {} from `module`",
+                    name_string(i.module())
+                )));
             }
         }
     }
@@ -1868,39 +1999,12 @@ lean_obj::import! {
     fn fi_mk_ref(v: Obj) -> Obj = "lean_st_mk_ref";
 }
 
-/// `const2ModIdx` as `finalizeImport`'s loop has built it when module `mod_idx` fails on
-/// `cname`, at `cname`: the first module before it whose constants or IR `extraConstNames` name
-/// `cname` (`insertIfNew`, module by module). `throwAlreadyImported` reads nothing else.
-fn first_module_of(
-    module_data: &[ModuleData],
-    ir_data: &[ModuleData],
-    mod_idx: &Nat,
-    cname: &Name,
-) -> HashMap<Name, Nat> {
-    use slean_rt::containers::key::Key;
-    let before = mod_idx.to_u64().map_or(usize::MAX, |i| i as usize);
-    let names_it = |a: &LArray<Name>| a.iter().any(|n| n.key_eq(cname));
-    let first = (0..before.min(module_data.len())).find(|&j| {
-        names_it(module_data[j].const_names())
-            || ir_data
-                .get(j)
-                .is_some_and(|d| names_it(d.extra_const_names()))
-    });
-    let map: HashMap<Name, Nat> = HashMap::empty();
-    match first {
-        Some(j) => map.insert(cname.clone(), Nat::from_u64(j as u64)),
-        None => map,
-    }
-}
-
 /// `ST.Prim.mkRef v` (a fresh `IO.Ref`).
 pub(crate) fn mk_ref(v: Obj) -> Obj {
     fi_mk_ref(v)
 }
 
-/// `finalizeImport s imports opts trustLevel leakEnv loadExts level isModule loadIRSig`. v4.37
-/// rewrote it (the modules' prefix trees merged lazily, `checkImportConflicts`), so its port is
-/// held there (ports-compat) and the compiled original serves Rust callers too.
+/// `finalizeImport s imports opts trustLevel leakEnv loadExts level isModule loadIRSig`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
     "Lean.finalizeImport",
@@ -1930,7 +2034,7 @@ pub fn finalize_import(
     // kept every session's imported environment, 26 MiB a session, and its maps, 8.7 MiB)
     let leak_env = leak_env && !lean_obj::session::bound();
 
-    finalize_import_v436(
+    finalize_import_core(
         s,
         imports,
         opts,
@@ -1943,14 +2047,11 @@ pub fn finalize_import(
     )
 }
 
-/// `finalizeImport` up to v4.36: the imported environment: its constant maps (slean's native
-/// `importConstMaps`; a constant two modules define differently fails the import with
-/// `throwAlreadyImported`'s error), the imported extension entries, then the extensions'
-/// finalization, the realization context last. Nothing here calls the compiled original
-/// (lean-patches' `SLEAN_IMPORT_CHECK=1` check of the native maps against Lean's runs in Lean's
-/// own `finalizeImport`, with this port switched off).
+/// The imported environment: its constant maps ([`import_const_maps`]; a constant two modules define
+/// differently fails the import with `throwAlreadyImported`'s error), the imported extension entries, then
+/// the extensions' finalization, the realization context last.
 #[allow(clippy::too_many_arguments)]
-fn finalize_import_v436(
+fn finalize_import_core(
     s: &ImportState,
     imports: LArray<Import>,
     opts: lean_types::lean::data::options::Options,
@@ -1961,7 +2062,7 @@ fn finalize_import_v436(
     is_module: bool,
     load_ir_sig: bool,
 ) -> Result<LeanEnvironment, IoError> {
-    let parts = import_parts(s, is_module, load_ir_sig)?;
+    let parts = import_parts(s, load_ir_sig)?;
     let maps = import_const_maps(s, &imports, &parts, is_module, leak_env)?;
     assemble_import(
         &parts,
@@ -2015,6 +2116,26 @@ pub fn extend_import(
     }
 }
 
+/// The toolchain's libraries whose compiled code Lake's process may have, and `lean` never has.
+const TOOLS: [&str; 4] = ["Lake", "LakeMain", "LeanExport", "LeanChecker"];
+
+/// Whether `module` is one of [`TOOLS`]'.
+pub fn is_a_tool_s(module: &Name) -> bool {
+    TOOLS.contains(&name_string(&crate::data::util::path::get_root(module)).as_str())
+}
+
+/// spec 044 FR45: the run of the module `main` itself, in Lake's process, leaves it when the module is one
+/// of [`TOOLS`]': what it declares has the names of the compiled code there.
+pub fn leave_lakes_process_as(main: &Name) -> Result<(), IoError> {
+    if slean_rt::session::may_leave()
+        && is_a_tool_s(main)
+        && slean_rt::session::leave("a module of Lake's")
+    {
+        return Err(user_error("the run of this file is over"));
+    }
+    Ok(())
+}
+
 /// spec 011 FR31: an extension of a base to an import, decided ([`plan_extend`]) before anything
 /// of it runs: the import's parts and its constant maps, extended from the base's.
 pub struct ExtendPlan {
@@ -2040,7 +2161,7 @@ pub fn plan_extend(
     leak_env: bool,
 ) -> Result<Option<ExtendPlan>, IoError> {
     slean_leanobj::port::frontend_needed();
-    let parts = import_parts(s, is_module, load_ir_sig)?;
+    let parts = import_parts(s, load_ir_sig)?;
     if extendable(base, &parts, is_module).is_none() {
         return Ok(None);
     }
@@ -2111,8 +2232,7 @@ fn continued_state(
     ctx: &lean_types::lean::environment::Context,
 ) -> Option<Result<Obj, IoError>> {
     use lean_types::lean::environment::PersistentEnvExtensionStateApi as _;
-    let base = crate::env::lazy_import::force(idx, from.exts.get(idx)?.clone());
-    let base = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&base);
+    let base = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(from.exts.get(idx)?);
     let later = LArray::from_vec(
         s.imported_entries()
             .iter()
@@ -2136,12 +2256,11 @@ fn continued_state(
 }
 
 /// What `finalizeImport` reads of an import's modules, in its order: each module, its main data
-/// (`level`'s), its IR data, and the exported modules' public data when the importer is a `module`.
+/// (`level`'s) and its IR data.
 struct ImportParts {
     modules: Vec<ImportedModule>,
     module_data: Vec<ModuleData>,
     ir_data: Vec<ModuleData>,
-    public_data: Vec<ModuleData>,
 }
 
 /// The imported constant maps: `const2ModIdx`, the private constants, the public constants.
@@ -2152,11 +2271,7 @@ type ConstMaps = (
 );
 
 /// The parts of the import `s` ([`ImportParts`]); an error for a module without its data file.
-fn import_parts(
-    s: &ImportState,
-    is_module: bool,
-    load_ir_sig: bool,
-) -> Result<ImportParts, IoError> {
+fn import_parts(s: &ImportState, load_ir_sig: bool) -> Result<ImportParts, IoError> {
     use lean_types::lean::environment::{EffectiveImportApi, ImportStateApi, ImportedModuleApi};
     let modules: Vec<ImportedModule> = s
         .module_names()
@@ -2188,21 +2303,10 @@ fn import_parts(
             }
         }
     }
-    let is_exported = |m: &ImportedModule| m.to_effective_import().to_import().is_exported();
-    let public_data: Vec<ModuleData> = if is_module {
-        modules
-            .iter()
-            .filter(|m| is_exported(m))
-            .filter_map(public_module)
-            .collect()
-    } else {
-        Vec::new()
-    };
     Ok(ImportParts {
         modules,
         module_data,
         ir_data,
-        public_data,
     })
 }
 
@@ -2248,7 +2352,8 @@ fn import_const_maps(
     use crate::env::const_trie as ct;
     check_import_conflicts(s, imports, parts)?;
     let with_cache = |t: Obj| if leak_env { t } else { ct::with_cache(&t) };
-    let private = with_cache(merge_resolved(&const_trees(&parts.module_data)));
+    let trees = const_trees(&parts.module_data);
+    let private = with_cache(merge_resolved(&trees));
     let extra_trees: Vec<Obj> = parts
         .ir_data
         .iter()
@@ -2262,6 +2367,19 @@ fn import_const_maps(
         &extra_trees,
         &ct::first_entry(),
     ));
+    let place = |module: u32, ir: bool, name: &Name| {
+        use slean_rt::containers::key::Key as _;
+        let (data, ir_data) = (&parts.module_data[module as usize], &parts.ir_data);
+        let names = if ir {
+            ir_data[module as usize].extra_const_names()
+        } else {
+            data.const_names()
+        };
+        let at = names.iter().position(|n| n.key_eq(name));
+        at.expect("a name of the module's tree") as u32
+    };
+    let taken = ct::taken_names(&trees, &extra_trees, place);
+    note_taken(extra.addr(), taken);
     let mut public_trees = Vec::new();
     if is_module {
         for (i, m) in parts.modules.iter().enumerate() {
@@ -2279,6 +2397,36 @@ fn import_const_maps(
         ImportedConsts::from_obj(public),
         ImportedConsts::from_obj(extra),
     ))
+}
+
+/// The names taken in the constants an import made ([`crate::env::const_trie::Taken`]), by the
+/// address of its `importedExtraConsts`: what the last import whose object is there has, none when
+/// it has none. (An address is another one's once the first is freed, and every import is noted.)
+fn taken_in_imports() -> &'static RwLock<FxHashMap<usize, Arc<[Taken]>>> {
+    static T: OnceLock<RwLock<FxHashMap<usize, Arc<[Taken]>>>> = OnceLock::new();
+    T.get_or_init(Default::default)
+}
+
+/// Notes the names `taken` in the import whose `importedExtraConsts` is at `extra`
+/// ([`taken_in`]).
+fn note_taken(extra: usize, taken: Vec<Taken>) {
+    let noted = taken_in_imports();
+    if taken.is_empty() {
+        let stale = noted.read().unwrap().contains_key(&extra);
+        if stale {
+            noted.write().unwrap().remove(&extra);
+        }
+        return;
+    }
+    slean_base::logln!("env-loader", "{} names are another module's", taken.len());
+    noted.write().unwrap().insert(extra, taken.into());
+}
+
+/// spec 015 FR73: the names other modules took in the environment whose `importedExtraConsts` is at
+/// `extra`, in the order of the modules that have them. None for an environment read from a snapshot
+/// (spec 043), which no import made: its process has no other.
+pub(crate) fn taken_in(extra: usize) -> Option<Arc<[Taken]>> {
+    taken_in_imports().read().unwrap().get(&extra).cloned()
 }
 
 /// `mergeModuleTreesLazy trees (resolveImportedEntry find?)`, where `find?` finds the first
@@ -2508,7 +2656,8 @@ fn extendable(base: &LeanEnvironment, parts: &ImportParts, is_module: bool) -> O
     }
     let (private, public) = (base.base().private(), base.base().public());
     let local = |k: &lean_types::lean::environment::KernelEnvironment| {
-        !PersistentHashMap::<Name, ConstantInfo>::cast_ref(k.constants().map2()).is_empty()
+        !PersistentHashMap::<Name, ConstantInfo>::cast_ref(k.constants_unrecorded().map2())
+            .is_empty()
     };
     if local(private) || local(public) {
         return declined(format_args!("local constants"));
@@ -2549,6 +2698,7 @@ fn assemble_import(
     let (modules, module_data, ir_data) = (modules.clone(), module_data.clone(), ir_data.clone());
     let (private_imported, public_imported, extra_consts) = maps;
     let md_arr = LArray::from_vec(module_data.clone());
+    crate::compiler_ir::compiler::init_attr::note_libraries(md_arr.as_obj());
     // its phases' times (`SLEAN_LOG=env-loader`)
     let t0 = std::time::Instant::now();
     let exts = crate::env::environment::env_ext_mk_initial_ext_states()?;
@@ -2674,15 +2824,11 @@ fn assemble_import(
         ms(t_server - t_ir),
         ms(t0.elapsed() - t_server)
     );
-    let r = fi_mk_ref(
-        <lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Obj> as slean_rt::containers::TreeMapExt<Name, Obj>>::empty()
-            .into_obj(),
-    );
     crate::env::import_census::report(&env);
     let ctx = RealizationContext::mk(
         lean_types::init::core::NonScalar::from_obj(env.clone().into_obj()),
         opts,
-        r,
+        crate::env::environment::realize_map_ref(),
     );
     Ok(env.with_import_realization_ctx_q(LOption::some(ctx)))
 }
@@ -2695,6 +2841,33 @@ fn assemble_import(
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.importModules", io, boxed, repr(x6 = u8))]
 pub fn import_modules(
+    imports: LArray<Import>,
+    opts: lean_types::lean::data::options::Options,
+    trust_level: u32,
+    plugins: LArray<lean_types::lean::setup::Plugin>,
+    leak_env: bool,
+    load_exts: bool,
+    level: OLeanLevel,
+    arts: Obj,
+) -> Result<LeanEnvironment, IoError> {
+    slean_rt::observe::outside();
+    import_modules_own(
+        imports,
+        opts,
+        trust_level,
+        plugins,
+        leak_env,
+        load_exts,
+        level,
+        arts,
+    )
+}
+
+/// [`import_modules`], for slean's own code: Lake's, which imports what a configuration does, the
+/// toolchain's modules. Lean code that imports reads files nobody lists (spec 031 FR106): which of the
+/// search path's directories has a module, and what each holds.
+#[allow(clippy::too_many_arguments)]
+pub fn import_modules_own(
     imports: LArray<Import>,
     opts: lean_types::lean::data::options::Options,
     trust_level: u32,
@@ -2818,26 +2991,8 @@ fn import_modules_body(
     importing.set(Obj::boxed(1));
     let r = (|| {
         // `plugins.forM fun {path, initFn?} => Lean.loadPlugin path initFn?`
-        for p in plugins.iter() {
-            use lean_types::lean::setup::PluginApi as _;
-            crate::env::load_dynlib::load_plugin(p.path().clone(), p.init_fn_q().clone())?;
-        }
-        let st = fi_mk_ref(
-            lean_types::lean::environment::ImportState::mk(
-                slean_rt::containers::HashMapExt::empty(),
-                LArray::new(),
-            )
-            .into_obj(),
-        );
-        let st_ref = Ref::<Obj, ImportState>::from_obj(st);
-        import_modules_core(
-            &imports,
-            level,
-            arts,
-            (level as u8) < (OLeanLevel::Private as u8),
-            false,
-            &st_ref,
-        )?;
+        crate::compiler_ir::compiler::init_attr::load_plugins(&plugins)?;
+        let st_ref = walk_imports(&imports, level, &arts, None)?;
         // spec 017 FR54: every part is read: the packs opened for it are let go of (their memos
         // and mappings), the parts built from them kept for later imports of the process.
         crate::env::pack_read::release_open();
@@ -2871,7 +3026,8 @@ pub fn with_import_modules(
     act: Obj,
     trust_level: u32,
 ) -> Result<Obj, IoError> {
-    let env = import_modules(
+    slean_rt::observe::outside();
+    let env = import_modules_own(
         imports,
         opts,
         trust_level,
@@ -3000,10 +3156,7 @@ fn finalize_loop(
     );
     // Parallel import (crate::env::parallel_import): the pure extensions' imported states,
     // computed on workers from the start, each taken at its extension's index below.
-    // Lazy import (crate::env::lazy_import): the pure extensions' imported states computed on
-    // first use instead (nothing left for the workers).
-    let lazy = crate::env::lazy_import::mode();
-    let mut prefetch = if i == 0 && lazy == crate::env::lazy_import::Mode::Off {
+    let mut prefetch = if i == 0 {
         let descrs = persistent_env_extensions();
         let ctx = lean_types::lean::environment::Context::mk(env.clone(), opts.clone());
         crate::env::parallel_import::start(&descrs, ctx.into_obj(), |j| {
@@ -3026,6 +3179,7 @@ fn finalize_loop(
     loop {
         let descrs = persistent_env_extensions();
         if i >= descrs.len() {
+            crate::compiler_ir::compiler::init_attr::run_left_initializers(&env, &opts)?;
             return Ok(env);
         }
         if outside(i) {
@@ -3048,44 +3202,22 @@ fn finalize_loop(
                 .to_u64()
                 .map_or(usize::MAX, |x| x as usize)
         };
-        let lazy_state = (lazy != crate::env::lazy_import::Mode::Off
-            && crate::env::parallel_import::is_pure(ext_idx))
-        .then(|| {
-            crate::env::lazy_import::lazy_state(
-                ext_idx,
-                descr.add_imported_fn().clone(),
-                s.imported_entries().clone().into_obj(),
-                ctx.clone().into_obj(),
-            )
-        })
-        .flatten();
         let sequential = || {
-            lean_obj::closure::decode_est_out(Closure::cast_ref(descr.add_imported_fn()).apply3(
-                s.imported_entries().clone().into_obj(),
-                ctx.clone().into_obj(),
-                Obj::boxed(0),
-            ))
+            let whose = || format!("{}'s addImportedFn", name_string(descr.name()));
+            crate::env::session_base::extension_function(whose, || {
+                lean_obj::closure::decode_est_out(
+                    Closure::cast_ref(descr.add_imported_fn()).apply3(
+                        s.imported_entries().clone().into_obj(),
+                        ctx.clone().into_obj(),
+                        Obj::boxed(0),
+                    ),
+                )
+            })
         };
         let continued = from.and_then(|f| continued_state(f, &descr, ext_idx, &s, &ctx));
-        let slot = match (continued, lazy_state) {
-            (Some(r), _) => r?,
-            (None, Some(thunk)) => {
-                if lazy == crate::env::lazy_import::Mode::Check {
-                    let eager = sequential().map_err(IoError::from_obj)?;
-                    let eager = PersistentEnvExtensionState::<Obj, Obj>::mk(
-                        s.imported_entries().clone(),
-                        eager,
-                    );
-                    crate::env::lazy_import::check(
-                        &name_string(descr.name()),
-                        ext_idx,
-                        &thunk,
-                        eager.as_obj(),
-                    );
-                }
-                thunk
-            }
-            (None, None) => {
+        let slot = match continued {
+            Some(r) => r?,
+            None => {
                 let r = match prefetch.as_mut() {
                     Some(p) => match p.take(i, &name_string(descr.name()), sequential) {
                         Some(r) => r,
@@ -3208,7 +3340,7 @@ pub fn ir_decl_hashes(entries: &LArray<Obj>) -> Option<std::sync::Arc<[u64]>> {
         usize,
         (slean_olean::archive::FileId, Option<std::sync::Arc<[u64]>>),
     >;
-    static CACHE: std::sync::OnceLock<std::sync::Mutex<Cache>> = std::sync::OnceLock::new();
+    static CACHE: crate::sync::OnceLock<crate::sync::Mutex<Cache>> = crate::sync::OnceLock::new();
     let at = entries.as_obj().addr();
     let (path, id) = slean_olean::archive::ir_region_of(at)?;
     let cache = CACHE.get_or_init(Default::default);
@@ -3222,6 +3354,8 @@ pub fn ir_decl_hashes(entries: &LArray<Obj>) -> Option<std::sync::Arc<[u64]>> {
         let hashes = match recorded {
             Some(ir) => ir.hashes,
             None => {
+                // (recorded where the file's identity is no other version's)
+                let told = slean_olean::archive::told(&path, &id);
                 // Each `Decl`'s name is its first field (`fdecl f …`, `extern f …`).
                 let hashes: Option<Box<[u64]>> = entries
                     .iter()
@@ -3233,15 +3367,14 @@ pub fn ir_decl_hashes(entries: &LArray<Obj>) -> Option<std::sync::Arc<[u64]>> {
                     })
                     .collect();
                 let hashes = hashes?;
-                slean_olean::summary::note_ir(
-                    &path,
-                    &id,
-                    slean_olean::summary::IrDecls {
+                if told == slean_olean::archive::Told::All {
+                    let ir = slean_olean::summary::IrDecls {
                         at: at as u64,
                         hashes: hashes.clone(),
-                    },
-                );
-                slean_olean::summary::flush();
+                    };
+                    slean_olean::summary::note_ir(&path, &id, ir);
+                    slean_olean::summary::flush();
+                }
                 hashes
             }
         };

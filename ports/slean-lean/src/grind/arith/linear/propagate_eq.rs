@@ -160,7 +160,6 @@ fn diseq_apply_eq_q(
 }
 
 /// `inSameStruct? a b` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.inSameStruct?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn in_same_struct_q(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<LOption<Nat>> {
     let Some(s1) = get_term_struct_id_q(g, a)?.get().cloned() else {
         return Ok(LOption::none());
@@ -429,7 +428,6 @@ fn diseq_ignore(m: &mut LinearM<'_>, c: &DiseqCnstr) -> Res<()> {
 
 /// `DiseqCnstr.applySubsts? c₂`: every eliminated variable substituted, `none` (and the
 /// disequality ignored) when a substitution is impossible.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.DiseqCnstr.applySubsts?", owned_slots = [9], boxed)]
 pub fn diseq_apply_substs_q(m: &mut LinearM<'_>, c2: DiseqCnstr) -> Res<LOption<DiseqCnstr>> {
     with_inc_rec_depth_l(m, |m| {
         let Some(r) = poly_find_var_to_subst(m, c2.p())?.get().cloned() else {
@@ -834,46 +832,4 @@ fn _beq(a: &Poly, b: &Poly) -> bool {
     ::lean_types::init::grind::ordered::linarith::lean_grind_linarith_inst_beq_poly_beq::<
         crate::data::derive_rt::Rt,
     >(a, b)
-}
-
-fn split_result<T: Value>(
-    r: (PersistentArray<T>, Vec<(Int, T)>),
-) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<Int, T>>> {
-    use lean_types::ProdApi;
-    let todo = lean_obj::LArray::from_vec(
-        r.1.into_iter()
-            .map(|(b, c)| lean_types::Prod::new(b, c))
-            .collect(),
-    );
-    lean_types::Prod::new(r.0.into_obj(), todo)
-}
-
-/// `splitIneqCnstrs x cs` (private): `split cs (·.p.coeff x)`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.splitIneqCnstrs",
-    boxed
-)]
-pub fn entry_split_ineq_cnstrs(
-    x: &Nat,
-    cs: &lean_obj::Obj,
-) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<Int, IneqCnstr>>> {
-    split_result(split_by(
-        PersistentArray::<IneqCnstr>::cast_ref(cs),
-        |c: &IneqCnstr| coeff(c.p(), x),
-    ))
-}
-
-/// `splitDiseqs x cs` (private): `split cs (·.p.coeff x)`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.splitDiseqs",
-    boxed
-)]
-pub fn entry_split_diseqs(
-    x: &Nat,
-    cs: &lean_obj::Obj,
-) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<Int, DiseqCnstr>>> {
-    split_result(split_by(
-        PersistentArray::<DiseqCnstr>::cast_ref(cs),
-        |d: &DiseqCnstr| coeff(d.p(), x),
-    ))
 }

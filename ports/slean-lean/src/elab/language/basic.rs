@@ -15,7 +15,6 @@ use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{Name, PosRaw, SubstringRaw, Syntax};
 use lean_types::init::system::cancel_token::CancelToken;
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::data::kv_map::DataValueView;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::position::Position;
 use lean_types::lean::elab::info_tree::types::InfoTree;
@@ -247,17 +246,6 @@ pub fn get_all(s: SnapshotTree) -> LArray<Snapshot> {
     go(&s, LArray::new())
 }
 
-/// `opt.get opts` for a `Nat` option: its `ofNat` value, else its default.
-fn option_get_nat(opts: &Options, name: &Name, default: &Nat) -> Nat {
-    match crate::data::data::options::find_q(opts, name).get() {
-        Some(v) => match v.view() {
-            DataValueView::OfNat { v } => v.clone(),
-            _ => default.clone(),
-        },
-        None => default.clone(),
-    }
-}
-
 /// `IO.print s` at `IO`, through the standard output's `putStr`.
 fn print(s: LString) -> Result<Obj, IoError> {
     let stdout = lean_types::externs::init::system::io::get_stdout();
@@ -315,7 +303,7 @@ pub fn report_messages(
         if msg.severity() == MessageSeverity::Error {
             num_errors = num_errors.add(&Nat::small(1));
         }
-        let max_errors = option_get_nat(opts, max_errors_opt.name(), max_errors_opt.def_value());
+        let max_errors = crate::core::rt::options::nat_of(opts, max_errors_opt);
         let max_errors_reached = !max_errors.is_zero() && num_errors > max_errors;
         if max_errors_reached {
             let text = format!(

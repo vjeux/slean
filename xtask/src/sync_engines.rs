@@ -56,7 +56,13 @@ pub const PORT_CRATES: &[&str] = &[
 ];
 
 /// Non-compiler workspace tooling / oracle / fuzz / installer crates.
-pub const TOOL_CRATES: &[&str] = &["slean-install", "slean-oracle", "slean-fuzz"];
+pub const TOOL_CRATES: &[&str] = &[
+    "slean-install",
+    "slean-start",
+    "slean-oracle",
+    "slean-fuzz",
+    "slean-test-env",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CrateLayer {

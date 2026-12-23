@@ -2,7 +2,7 @@
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
-#[lean_obj::lean_enum("Lean.Meta.Grind.ApplyResult")]
+#[lean_obj::lean_enum("Lean.Meta.Grind.ApplyResult", carries)]
 pub enum ApplyResult {
     Failed,
     Goals {
@@ -10,7 +10,7 @@ pub enum ApplyResult {
     },
 }
 
-#[lean_obj::lean_enum("Lean.Meta.Grind.GrindResult")]
+#[lean_obj::lean_enum("Lean.Meta.Grind.GrindResult", carries)]
 pub enum GrindResult {
     Failed {
         goal: crate::lean::meta::tactic::grind::types::Goal,
@@ -18,7 +18,7 @@ pub enum GrindResult {
     Closed,
 }
 
-#[lean_obj::lean_enum("Lean.Meta.Grind.IntrosResult")]
+#[lean_obj::lean_enum("Lean.Meta.Grind.IntrosResult", carries)]
 pub enum IntrosResult {
     Failed,
     Goal {
@@ -27,7 +27,7 @@ pub enum IntrosResult {
     },
 }
 
-#[lean_obj::lean_enum("Lean.Meta.Grind.SimpGoalResult")]
+#[lean_obj::lean_enum("Lean.Meta.Grind.SimpGoalResult", carries)]
 pub enum SimpGoalResult {
     NoProgress,
     Closed,

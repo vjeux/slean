@@ -1,11 +1,11 @@
-//! `Lean.Meta.Tactic.Constructor` (`Lean/Meta/Tactic/Constructor.lean`): `constructor` (apply the
-//! first constructor of the target's inductive type that applies) and `exists` (`existsIntro`).
+//! `Lean.Meta.Tactic.Constructor` (`Lean/Meta/Tactic/Constructor.lean`): `constructor`, which applies
+//! the first constructor of the target's inductive type that applies.
 
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
-use crate::tactic::expr_util::{app_fn_args, mk_app_n};
-use crate::tactic::meta::tactic::apply::{apply, default_config, match_const_induct};
+use crate::tactic::expr_util::app_fn_args;
+use crate::tactic::meta::tactic::apply::{apply, match_const_induct};
 use crate::tactic::meta::tactic::util::{check_not_assigned, get_type_prime, throw_tactic_ex};
 use crate::tactic::names;
 use lean_obj::LeanStatic;
@@ -14,34 +14,19 @@ use lean_types::init::meta::defs::ApplyConfig;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprApi, MVarId};
 use lean_types::lean::message::MessageData;
-use lean_types::prelude::*;
 
 static NAME_CONSTRUCTOR: LeanStatic<Name> = LeanStatic::new();
-static NAME_EXISTS: LeanStatic<Name> = LeanStatic::new();
 static MSG_NOT_INDUCTIVE: LeanStatic<MessageData> = LeanStatic::new();
 static MSG_NO_CTOR: LeanStatic<MessageData> = LeanStatic::new();
-static MSG_NOT_STRUCTURE: LeanStatic<MessageData> = LeanStatic::new();
-static MSG_TWO_FIELDS: LeanStatic<MessageData> = LeanStatic::new();
-static MSG_SUBGOALS: LeanStatic<MessageData> = LeanStatic::new();
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
     NAME_CONSTRUCTOR.set(names::simple("constructor"));
-    NAME_EXISTS.set(names::simple("exists"));
     MSG_NOT_INDUCTIVE.set(calls::string_to_message_data(
         "target is not an inductive datatype",
     ));
     MSG_NO_CTOR.set(calls::string_to_message_data(
         "no applicable constructor found",
-    ));
-    MSG_NOT_STRUCTURE.set(calls::string_to_message_data(
-        "target is not an inductive datatype with one constructor",
-    ));
-    MSG_TWO_FIELDS.set(calls::string_to_message_data(
-        "constructor must have at least two fields",
-    ));
-    MSG_SUBGOALS.set(calls::string_to_message_data(
-        "unexpected number of subgoals",
     ));
 }
 
@@ -103,52 +88,9 @@ pub fn constructor(
     Ok(constructor_core(m, mvar_id, cfg, false)?.0)
 }
 
-/// `mvarId.existsIntro w`: the constructor of the target's one-constructor type (with at least
-/// two fields) applied with `w` as its second-to-last field.
-pub fn exists_intro(m: &mut MetaM<'_>, mvar_id: &MVarId, w: Expr) -> MetaResult<MVarId> {
-    m.with_mvar_context(mvar_id, |m| {
-        check_not_assigned(m, mvar_id, NAME_EXISTS.get())?;
-        let target = get_type_prime(m, mvar_id)?;
-        let (f, args) = app_fn_args(&target);
-        let Some((ctor, us, num_params, num_fields)) = calls::match_const_structure(m, &f) else {
-            return throw_tactic_ex(m, NAME_EXISTS.get(), mvar_id, Some(MSG_NOT_STRUCTURE.get()));
-        };
-        if num_fields < 2 {
-            return throw_tactic_ex(m, NAME_EXISTS.get(), mvar_id, Some(MSG_TWO_FIELDS.get()));
-        }
-        let params: Vec<Expr> = args.into_iter().take(num_params).collect();
-        let ctor = mk_app_n(Expr::r#const(ctor, us), params);
-        let ctor_type = m.infer_type(ctor.clone())?;
-        let (mvars, _, _) =
-            calls::forall_meta_telescope_reducing(m, ctor_type, Some(num_fields - 2))?;
-        let f = mk_app_n(ctor, mvars);
-        calls::check_app(m, f.clone(), w.clone())?;
-        let gs = apply(m, mvar_id, Expr::app(f, w), &default_config(), None)?;
-        let mut it = gs.iter();
-        match (it.next(), it.next()) {
-            (Some(g), None) => Ok(g.clone()),
-            _ => throw_tactic_ex(m, NAME_EXISTS.get(), mvar_id, Some(MSG_SUBGOALS.get())),
-        }
-    })
-}
-
 /// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
-    use lean_obj::LArray;
-    use lean_types::Prod;
-
-    #[lean_obj::lean_export("Lean.MVarId.constructorCore", boxed)]
-    pub fn constructor_core(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        cfg: ApplyConfig,
-        find_all: bool,
-    ) -> MetaResult<Prod<List<MVarId>, LArray<Name>>> {
-        crate::tactic::init_ports();
-        let (gs, ctors) = super::constructor_core(m, &mvar_id, &cfg, find_all)?;
-        Ok(Prod::new(gs, LArray::from_vec(ctors)))
-    }
 
     #[lean_obj::lean_export("Lean.MVarId.constructor", boxed)]
     pub fn constructor(
@@ -158,11 +100,5 @@ pub mod exports {
     ) -> MetaResult<List<MVarId>> {
         crate::tactic::init_ports();
         super::constructor(m, &mvar_id, &cfg)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.existsIntro", boxed)]
-    pub fn exists_intro(m: &mut MetaM<'_>, mvar_id: MVarId, w: Expr) -> MetaResult<MVarId> {
-        crate::tactic::init_ports();
-        super::exists_intro(m, &mvar_id, w)
     }
 }

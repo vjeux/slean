@@ -72,6 +72,7 @@ crate::import! {
 /// `lean_string_utf8_next_fast` (`String.Pos.next`, the position valid and not the end by the
 /// caller's proof): one past an ASCII byte (the byte at the end being the terminating NUL), else
 /// the runtime's cold path.
+#[inline]
 pub fn string_utf8_next_fast(s: &crate::LString, i: &Nat) -> Obj {
     let i = small_index(i).expect("String.Pos.next: a valid position is a small Nat");
     let c = s.as_str().as_bytes().get(i).copied().unwrap_or(0);
@@ -191,6 +192,7 @@ pub fn array_uget(a: &LArray<Obj>, i: usize) -> Obj {
 
 /// `lean_array_fset` (`Array.set`): `a` with `a[i] := v`, in place when `a` is exclusive and a copy
 /// otherwise (lean-obj's `LArray::set`); the index in bounds by the caller's proof.
+#[inline]
 pub fn array_fset(a: Obj, i: &Nat, v: Obj) -> Obj {
     let i = small_index(i).expect("Array.set: an index in bounds is a small Nat");
     LArray::<Obj>::from_obj(a).set(i, v).into_obj()
@@ -198,12 +200,14 @@ pub fn array_fset(a: Obj, i: &Nat, v: Obj) -> Obj {
 
 /// `lean_array_uset` (`Array.uset`): `a` with `a[i] := v`, in place when `a` is exclusive and a copy
 /// otherwise; the index in bounds by the caller's proof.
+#[inline]
 pub fn array_uset(a: Obj, i: usize, v: Obj) -> Obj {
     LArray::<Obj>::from_obj(a).set(i, v).into_obj()
 }
 
 /// `lean_array_fswap` (`Array.swap`): `a` with `a[i]` and `a[j]` exchanged, in place when `a` is
 /// exclusive and a copy otherwise; both indices in bounds by the caller's proofs.
+#[inline]
 pub fn array_fswap(a: Obj, i: &Nat, j: &Nat) -> Obj {
     let i = small_index(i).expect("Array.swap: an index in bounds is a small Nat");
     let j = small_index(j).expect("Array.swap: an index in bounds is a small Nat");
@@ -217,6 +221,7 @@ pub fn array_fswap(a: Obj, i: &Nat, j: &Nat) -> Obj {
 
 /// `lean_array_propagate_mark` (`Array.propagateMark xs ys`, which is `ys` in the logic): `ys`, given
 /// `xs`'s linear mark (in place when `ys` is exclusive, else on a copy) when `xs` carries one.
+#[inline]
 pub fn array_propagate_mark(src: &Obj, dst: Obj) -> Obj {
     if LArray::<Obj>::cast_ref(src).is_marked_linear() {
         LArray::<Obj>::from_obj(dst).mark_linear().into_obj()

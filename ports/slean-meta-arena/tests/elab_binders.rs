@@ -3,7 +3,7 @@
 
 use slean_kernel::R;
 use slean_meta_arena::ctx::ReduceCtx;
-use slean_meta_arena::elab::{ElabTerm, NO_SCOPE, elab_term};
+use slean_meta_arena::elab::{ElabTerm, InfoKind, NO_SCOPE, elab_term};
 use slean_meta_arena::elab_binders::FunBinder;
 use slean_meta_arena::{
     ArenaCtx, Checker, Config, Flags, MCtx, NameGen, ProjInfo, ProjMode, Transparency,
@@ -40,7 +40,6 @@ const EXPORT: &str = concat!(
 struct Host {
     mctx: MCtx,
     cfg: Config,
-    local_insts: Vec<(NameId, ExprId)>,
     classes: Vec<NameId>,
 }
 
@@ -73,9 +72,6 @@ impl ArenaCtx for Host {
     }
     fn mctx_mut(&mut self) -> &mut MCtx {
         &mut self.mctx
-    }
-    fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)> {
-        &mut chk.ctx.local_insts
     }
     fn config(&self) -> Config {
         self.cfg
@@ -118,9 +114,6 @@ impl ArenaCtx for Host {
     fn is_pattern_annotation(_chk: &mut Checker<'_, Self>, _m: slean_term::MDataId) -> bool {
         false
     }
-    fn is_nondep_let(_chk: &mut Checker<'_, Self>, _x: ExprId) -> bool {
-        false
-    }
     fn let_decls_between(_chk: &mut Checker<'_, Self>, _a: ExprId, _b: ExprId) -> bool {
         false
     }
@@ -149,7 +142,6 @@ fn with_host<T>(f: impl FnOnce(&mut Checker<'_, Host>) -> T) -> T {
     mctx.ngen = NameGen { prefix, idx: 1 };
     let host = Host {
         mctx,
-        local_insts: Vec::new(),
         classes: Vec::new(),
         cfg: Config {
             transparency: Transparency::Default,
@@ -171,6 +163,8 @@ fn with_host<T>(f: impl FnOnce(&mut Checker<'_, Host>) -> T) -> T {
             unification_hints: false,
             offset_cnstrs: true,
             config_univ_approx: true,
+            can_unfold_at_matcher: false,
+            string_lit_to_ctor: true,
             in_type_class_resolution: false,
             univ_approx: true,
             synth_pending_depth: 0,
@@ -258,7 +252,15 @@ fn a_fun_with_a_typed_binder_elaborates_under_its_local() {
         let infos: Vec<(u32, u32, ExprId, u32, bool)> = out
             .infos
             .iter()
-            .map(|r| (r.info_idx, r.parent, r.expr, r.scope, r.binder))
+            .map(|r| {
+                (
+                    r.info_idx,
+                    r.parent,
+                    r.expr,
+                    r.scope,
+                    r.kind == InfoKind::Binder,
+                )
+            })
             .collect();
         let root = u32::MAX;
         assert_eq!(
@@ -357,7 +359,15 @@ fn a_forall_elaborates_its_body_as_a_type_under_its_local() {
         let infos: Vec<(u32, u32, ExprId, u32, bool)> = out
             .infos
             .iter()
-            .map(|r| (r.info_idx, r.parent, r.expr, r.scope, r.binder))
+            .map(|r| {
+                (
+                    r.info_idx,
+                    r.parent,
+                    r.expr,
+                    r.scope,
+                    r.kind == InfoKind::Binder,
+                )
+            })
             .collect();
         assert_eq!(
             infos,
@@ -398,6 +408,7 @@ fn a_let_elaborates_value_and_body_under_its_local() {
             }),
             nondep: false,
             ref_idx: 0,
+            ty_idx: slean_meta_arena::elab::NO_INFO,
             info_idx: 3,
         };
         let (t_c, f_c) = (konst(chk, "T"), konst(chk, "f"));
@@ -423,7 +434,7 @@ fn a_let_elaborates_value_and_body_under_its_local() {
                     r.parent,
                     slean_meta_arena::inst(chk, r.expr),
                     r.scope,
-                    r.binder,
+                    r.kind == InfoKind::Binder,
                 )
             })
             .collect();
@@ -479,6 +490,7 @@ fn a_have_keeps_its_binding_nondependent_and_opaque() {
             }),
             nondep: true,
             ref_idx: 0,
+            ty_idx: slean_meta_arena::elab::NO_INFO,
             info_idx: 3,
         };
         let (t_c, f_c) = (konst(chk, "T"), konst(chk, "f"));
@@ -515,6 +527,7 @@ fn a_let_with_uninferred_type_declines() {
             }),
             nondep: false,
             ref_idx: 0,
+            ty_idx: slean_meta_arena::elab::NO_INFO,
             info_idx: 3,
         };
         let before = chk.ctx.mctx().created_mark();
@@ -557,6 +570,7 @@ fn a_let_with_class_type_declines() {
             }),
             nondep: false,
             ref_idx: 0,
+            ty_idx: slean_meta_arena::elab::NO_INFO,
             info_idx: 1,
         };
         let before = chk.ctx.mctx().created_mark();

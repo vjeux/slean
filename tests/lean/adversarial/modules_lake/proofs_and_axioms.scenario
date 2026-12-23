@@ -1,0 +1,58 @@
+Only a proof changes, and with it only what no type shows: which axioms a theorem stands on, whether it
+is finished, whether a definition can run, whether a term is opaque. A module above asks each of them
+while it is built, and again after every edit two imports below it.
+
+--! file Adv/Low.lean
+def Adv.fuel (n : Nat) : Nat := if h : n = 0 then 0 else Adv.fuel (n / 2) + 1
+theorem Adv.low (n : Nat) : n + 0 = n := by simp
+theorem Adv.classical (p : Prop) : p ∨ ¬ p := Classical.em p
+def Adv.pick : Nat := 5
+@[irreducible] def Adv.sealed : Nat := 6
+--! file Adv/Mid.lean
+import Adv.Low
+theorem Adv.mid (n : Nat) : n + 0 + 0 = n := (Adv.low (n + 0)).trans (Adv.low n)
+theorem Adv.mid' : (True ∨ ¬ True) := Adv.classical True
+--! file Adv/High.lean
+import Adv.Mid
+import Lean.Elab.Command
+open Lean Elab Command
+#print axioms Adv.mid
+#print axioms Adv.mid'
+run_cmd do
+  let env ← getEnv
+  for n in [``Adv.low, ``Adv.pick, ``Adv.sealed, ``Adv.fuel] do
+    let some c := env.find? n | continue
+    logInfo m!"{n}: {repr (← getReducibilityStatus n)}, theorem {c matches .thmInfo _}, compiled {(IR.findEnvDecl env n).isSome}, axioms {← collectAxioms n}"
+theorem Adv.pick_eq : Adv.pick = 5 := by decide
+def Adv.high : Nat := Adv.pick + Adv.fuel 8
+--! file Main.lean
+import Adv.High
+def main : IO Unit := IO.println s!"{Adv.high}"
+--! probe
+#print axioms Adv.mid
+#print axioms Adv.mid'
+#eval Adv.high
+--! step another proof, on another axiom
+--! edit Adv/Low.lean: n + 0 = n := by simp ==> n + 0 = n := by have := Classical.em (n = n); rcases this with h | h <;> rfl
+--! step unfinished
+--! edit Adv/Low.lean: by have := Classical.em (n = n); rcases this with h | h <;> rfl ==> sorry
+--! step finished
+--! edit Adv/Low.lean: n + 0 = n := sorry ==> n + 0 = n := rfl
+--! step an axiom of its own
+--! edit Adv/Low.lean: := Classical.em p ==> := Adv.em p
+--! edit Adv/Low.lean: theorem Adv.low ==> axiom Adv.em (p : Prop) : p ∨ ¬ p\ntheorem Adv.low
+--! step no longer
+--! edit Adv/Low.lean: := Adv.em p ==> := Classical.em p
+--! step a definition sealed, another not
+--! fails
+--! edit Adv/Low.lean: def Adv.pick ==> @[irreducible] def Adv.pick
+--! edit Adv/Low.lean: @[irreducible] def Adv.sealed ==> def Adv.sealed
+--! step the proof that needed it says so
+--! edit Adv/High.lean: Adv.pick = 5 := by decide ==> Adv.pick = 5 := by unfold Adv.pick; rfl
+--! step a definition that cannot run
+--! fails
+--! edit Adv/Low.lean: @[irreducible] def Adv.pick : Nat := 5 ==> noncomputable def Adv.pick : Nat := Classical.choice ⟨5⟩
+--! step it runs again, by another definition
+--! edit Adv/Low.lean: noncomputable def Adv.pick : Nat := Classical.choice ⟨5⟩ ==> def Adv.pick : Nat := 2 + 3
+--! step a definition becomes a theorem's twin
+--! edit Adv/Low.lean: def Adv.sealed : Nat := 6 ==> theorem Adv.sealed : 6 = 6 := rfl

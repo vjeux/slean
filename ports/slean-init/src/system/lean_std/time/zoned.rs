@@ -1,7 +1,8 @@
 //! Std.Time's zone rules (src/Std/Time/Zoned/ZoneRules.lean, TimeZone.lean and
 //! Zoned/Database/Windows.lean).
 
-use lean_obj::{Int, LArray, LString, Obj, Value as _};
+use super::exact::{Exact, bounded};
+use lean_obj::{Int, LArray, LString, Value as _};
 use lean_types::lean_std::time::internal::unit_val::UnitVal;
 use lean_types::lean_std::time::zoned::recurring_rule::{
     TransitionRule, TransitionRuleApi as _, TransitionSpec, TransitionSpecView,
@@ -12,33 +13,21 @@ use lean_types::lean_std::time::zoned::zone_rules::{
 };
 use lean_types::{Option, OptionApi as _};
 
-fn int(o: &Obj) -> i128 {
-    let i = Int::cast_ref(o);
-    i.to_i64()
-        .map_or_else(|| i.to_string().parse().unwrap_or(0), i128::from)
-}
-
-/// `Std.Time.TimeZone.Offset.toIsoString offset colon` (Lean v4.37.0): `±HH:MM`, then `:SS` when the
-/// seconds are not zero, the parts separated by colons only when `colon` is set.
-pub(crate) fn iso_offset(seconds: i128, colon: bool) -> String {
-    let (sign, t) = if seconds >= 0 {
-        ("+", seconds)
-    } else {
-        ("-", -seconds)
-    };
-    let pad = |v: i128| {
-        if v < 10 {
-            format!("0{v}")
-        } else {
-            v.to_string()
-        }
-    };
+/// `Std.Time.TimeZone.Offset.toIsoString offset colon` (Lean v4.37.0): `±HH:MM`, the hours of the
+/// whole offset, then `:SS` when the seconds are not zero, the parts separated by colons only when
+/// `colon` is set.
+pub(crate) fn iso_offset(seconds: &Exact, colon: bool) -> String {
+    let (neg, t) = seconds.sign_and_magnitude();
+    let sign = if neg { "-" } else { "+" };
     let sep = if colon { ":" } else { "" };
-    let hour_minute = format!("{sign}{}{sep}{}", pad(t / 3600), pad(t % 3600 / 60));
-    if t % 60 == 0 {
-        hour_minute
-    } else {
-        format!("{hour_minute}{sep}{}", pad(t % 60))
+    let hour_minute = format!(
+        "{sign}{:0>2}{sep}{:02}",
+        t.ediv(3600).to_string(),
+        t.emod(3600) / 60
+    );
+    match t.emod(60) {
+        0 => hour_minute,
+        s => format!("{hour_minute}{sep}{s:02}"),
     }
 }
 
@@ -53,10 +42,8 @@ pub fn transition_utc_seconds(rule: TransitionRule, year: Int, wall_offset: &Off
         rule.spec().clone(),
         year,
     );
-    let secs = Int::cast_ref(day.as_obj())
-        .mul(&Int::from_i64(86_400))
-        .add(Int::cast_ref(rule.time().as_obj()))
-        .sub(Int::cast_ref(wall_offset.as_obj()));
+    let secs = Exact::of(day.as_obj()) * 86_400 + Exact::of(rule.time().as_obj())
+        - Exact::of(wall_offset.as_obj());
     UnitVal::from_obj(secs.into_obj())
 }
 
@@ -68,7 +55,7 @@ pub fn fixed_offset_zone(
     identifier: Option<LString>,
     abbreviation: Option<LString>,
 ) -> ZoneRules {
-    let iso = || LString::new(&iso_offset(int(second.as_obj()), true));
+    let iso = || LString::new(&iso_offset(&Exact::of(second.as_obj()), true));
     let abbreviation = abbreviation.get().cloned().unwrap_or_else(iso);
     let identifier = identifier.get().cloned().unwrap_or_else(iso);
     let ltt = LocalTimeType::mk(
@@ -112,13 +99,14 @@ mod tests {
             .as_str()
             .to_string()
         };
+        let iso_offset = |s: i64| super::iso_offset(&s.into(), true);
         assert_eq!(iso(-(9 * 3600 + 30 * 60), false), "-0930");
         assert_eq!(iso(14 * 3600, true), "+14:00");
         assert_eq!(iso(-(5400 + 15), false), "-013015");
-        assert_eq!(super::iso_offset(0, true), "+00:00");
-        assert_eq!(super::iso_offset(-8 * 3600, true), "-08:00");
-        assert_eq!(super::iso_offset(5 * 3600 + 45 * 60, true), "+05:45");
-        assert_eq!(super::iso_offset(-(3600 + 1), true), "-01:00:01");
+        assert_eq!(iso_offset(0), "+00:00");
+        assert_eq!(iso_offset(-8 * 3600), "-08:00");
+        assert_eq!(iso_offset(5 * 3600 + 45 * 60), "+05:45");
+        assert_eq!(iso_offset(-(3600 + 1)), "-01:00:01");
     }
 }
 
@@ -126,7 +114,7 @@ mod tests {
 /// colons.
 #[lean_obj::lean_export("Std.Time.TimeZone.Offset.toIsoString", boxed)]
 pub fn offset_to_iso_string(offset: Offset, colon: bool) -> LString {
-    LString::new(&iso_offset(int(offset.as_obj()), colon))
+    LString::new(&iso_offset(&Exact::of(offset.as_obj()), colon))
 }
 
 /// `Std.Time.TimeZone.TransitionSpec.toEpochDay spec year`: the epoch day of the spec's
@@ -134,11 +122,10 @@ pub fn offset_to_iso_string(offset: Offset, colon: bool) -> LString {
 #[lean_obj::lean_export("Std.Time.TimeZone.TransitionSpec.toEpochDay")]
 pub fn transition_spec_to_epoch_day(spec: TransitionSpec, year: Int) -> UnitVal {
     use super::format::{days_in_month, is_leap, to_epoch_day, weekday};
-    let y = year.to_i64().unwrap_or(0);
-    let i = |o: &Obj| Int::cast_ref(o).to_i64().unwrap_or(0);
+    let y = &Exact::of(year.as_obj());
     let day = match spec.view() {
         TransitionSpecView::Mwd { month, week, day } => {
-            let (m, w, d) = (i(month), i(week), i(day));
+            let (m, w, d) = (bounded(month), bounded(week), bounded(day));
             if w == 5 {
                 // the last `d` of the month: back from its last day to that weekday
                 let last = days_in_month(is_leap(y), m);
@@ -152,13 +139,13 @@ pub fn transition_spec_to_epoch_day(spec: TransitionSpec, year: Int) -> UnitVal 
         }
         TransitionSpecView::Julian { day } => {
             // `Jn`: Feb 29 never counted, days from 60 on shifted in a leap year
-            let n = i(day);
+            let n = bounded(day);
             let extra = i64::from(is_leap(y) && n >= 60);
             to_epoch_day(y, 1, 1) + n - 1 + extra
         }
-        TransitionSpecView::Julian0 { day } => to_epoch_day(y, 1, 1) + i(day),
+        TransitionSpecView::Julian0 { day } => to_epoch_day(y, 1, 1) + bounded(day),
     };
-    UnitVal::from_obj(Int::from_i64(day).into_obj())
+    UnitVal::from_obj(day.into_obj())
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

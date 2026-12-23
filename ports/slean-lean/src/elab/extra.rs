@@ -6,6 +6,7 @@
 //! literal tree (`elabListLitAux`).
 
 use crate::elab::options::name_of;
+use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m as tem;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
@@ -19,10 +20,6 @@ use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi};
 
 type Result<T> = core::result::Result<T, Exception>;
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
 
 static ELAB_BINOP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "binop"]));
 
@@ -460,14 +457,14 @@ fn compose_all(parts: Vec<MessageData>) -> MessageData {
     it.fold(first, MessageData::compose)
 }
 
-fn option_expr_msg(o: &LOption<Expr>) -> MessageData {
+pub(crate) fn option_expr_msg(o: &LOption<Expr>) -> MessageData {
     match o.get() {
         Some(e) => crate::data::vocab::message_format::of_expr_port(e.clone()),
         None => text("<not-available>"),
     }
 }
 
-fn bool_msg(b: bool) -> MessageData {
+pub(crate) fn bool_msg(b: bool) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     crate::data::vocab::message::message_of_format(Format::text(LString::new(if b {
         "true"
@@ -623,11 +620,10 @@ pub fn elab_default_or_nonempty(
 ) -> Result<Expr> {
     tem::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
     let Some(expected_type) = expected_type_q.get().cloned() else {
-        return crate::elab::term::term_elab_m::throw_error_spec(
+        return crate::core::rt::monad_env::throw_error(
             m,
             text("invalid 'default_or_ofNonempty%', expected type is not known"),
-        )
-        .map(|_| unreachable!("throwError returns no value"));
+        );
     };
     let uncatchable = |e: &Exception| {
         crate::env::exception::is_interrupt(e) || crate::env::core_m::is_runtime(e.clone())
@@ -656,8 +652,7 @@ pub fn elab_default_or_nonempty(
                 "\n\nIf this type is defined using the 'structure' or 'inductive' command, you can try adding a 'deriving Nonempty' clause to it.",
             ),
         ]);
-        return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-            .map(|_| unreachable!("throwError returns no value"));
+        return crate::core::rt::monad_env::throw_error(m, msg);
     }
     crate::meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), expected_type, false, true)
 }
@@ -721,7 +716,7 @@ pub fn elab_bin_rel_core(
         .cloned()
     else {
         let id = slean_init::core_data::init::prelude::syntax_get_id(&f_stx);
-        return throw_unknown_constant_at(m.inner_mut(), &f_stx, id);
+        return crate::core::rt::monad_env::throw_unknown_constant_at(m, &f_stx, id);
     };
     let (lhs_stx, rhs_stx) = (arg(2), arg(3));
     let (k, _scope_k) = action(move |m| {
@@ -949,7 +944,7 @@ fn to_tree_process_bin_op(
         .cloned()
     else {
         let id = slean_init::core_data::init::prelude::syntax_get_id(&f);
-        return throw_unknown_constant_at(m.inner_mut(), &f, id);
+        return crate::core::rt::monad_env::throw_unknown_constant_at(m, &f, id);
     };
     let lhs = if kind == BinOpKind::Leftact {
         to_tree_process_leaf(m, lhs)?
@@ -971,7 +966,7 @@ fn to_tree_process_un_op(m: &mut TermM<'_>, r: &Syntax, f: Syntax, a: Syntax) ->
         .cloned()
     else {
         let id = slean_init::core_data::init::prelude::syntax_get_id(&f);
-        return throw_unknown_constant_at(m.inner_mut(), &f, id);
+        return crate::core::rt::monad_env::throw_unknown_constant_at(m, &f, id);
     };
     let arg = to_tree_go(m, a)?;
     Ok(Tree::unop(r.clone(), fe, arg))
@@ -1462,16 +1457,6 @@ pub fn to_tree_process_un_op_entry(
     a: Syntax,
 ) -> Result<Tree> {
     to_tree_process_un_op(m, &r, f, a)
-}
-
-/// `throwUnknownConstantAt ref c` at the `MetaM` under `TermElabM` (src/Lean/Exception.lean).
-fn throw_unknown_constant_at<T>(m: &mut MetaM<'_>, r: &Syntax, c: Name) -> Result<T> {
-    crate::core::rt::monad_env::throw_unknown_constant_at_with(
-        m,
-        r,
-        c,
-        &mut crate::core::rt::monad_env::default_add,
-    )
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

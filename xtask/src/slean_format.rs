@@ -2,7 +2,8 @@
 //! module as one `.slean` file holding exactly what it writes as `.olean` files, `SLEAN_PACK=0`
 //! keeps the `.olean` files, and `leanchecker` finds and replays a module held in its own `.slean`
 //! or in a directory's package pack; `slean-kcheck --olean --pack` checks a self-contained package
-//! pack and refuses one that is not (spec 017 FR55).
+//! pack and refuses one that is not (spec 017 FR55); a module is its own file's, whatever that says of itself, and
+//! `leanchecker` refuses a file that says two things of its module (spec 017 FR74, spec 014 FR90).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -12,7 +13,8 @@ pub const USAGE: &str = "  slean-format-check [--lean PATH]
       `lean -o M.slean`, and checks that each `.slean` (a module pack: spec 017 DEC-9) gives back
       the `.olean` files byte for byte, and that `SLEAN_PACK=0` writes `.olean`
       files for `-o M.slean`; spec 017 FR46: `leanchecker` replays each module from its own
-      `.slean` alone. PATH defaults to
+      `.slean` alone; spec 015 FR52: an import loads each module's parts once for each `import`
+      line, not for each way to it. PATH defaults to
       target/slean-toolchain/bin/lean.
 ";
 
@@ -26,7 +28,7 @@ const SOURCES: [(&str, &str); 2] = [
     ),
     (
         "P",
-        "/-- Twice n. -/\ndef double (n : Nat) : Nat := 2 * n\n\ntheorem double_two : double 2 = 4 := rfl\n\ninstance : Inhabited Bool := ⟨true⟩\n",
+        "/-- Twice n. -/\ndef double (n : Nat) : Nat := 2 * n\n\ntheorem double_two : double 2 = 4 := rfl\n\ninstance : Inhabited Bool := ⟨true⟩\n\n/-- One big number twice. -/\ndef big : Nat := 36893488147419103232\n\ntheorem big_eq : big = 36893488147419103232 := rfl\n",
     ),
 ];
 
@@ -170,7 +172,6 @@ fn a_prelude_file_builds_no_module_ahead(lean: &Path, dir: &Path) -> Result<(), 
         let o = Command::new(lean)
             .arg(file)
             .current_dir(&work)
-            .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")
             .env("SLEAN_LOG", "env-loader")
             .output()
             .map_err(|e| format!("{}: {e}", lean.display()))?;
@@ -194,12 +195,85 @@ fn a_prelude_file_builds_no_module_ahead(lean: &Path, dir: &Path) -> Result<(), 
     Ok(())
 }
 
+/// spec 015 FR52: an import goes through a module's imports once for each way it is imported, not
+/// for each way it is reached. The last of 24 modules, each importing the two before it, reaches the
+/// first in 46,368 ways: its import loads as many parts as there are `import` lines, whatever its
+/// files (counted, not timed: a slow machine passes, and a walk for each way fails in a second).
+fn an_import_walks_each_import_once(lean: &Path, dir: &Path) -> Result<(), String> {
+    const MODULES: usize = 24;
+    const MOST: usize = 2 * MODULES;
+    let loads = |work: &Path, file: &str| -> Result<(usize, usize), String> {
+        let o = Command::new(lean)
+            .arg(file)
+            .current_dir(work)
+            .env("LEAN_PATH", work)
+            .env_remove("SLEAN_PACK")
+            .env("SLEAN_LOG", "env-loader")
+            .output()
+            .map_err(|e| format!("{}: {e}", lean.display()))?;
+        let err = String::from_utf8_lossy(&o.stderr).into_owned();
+        if !o.status.success() {
+            return Err(format!("lean {file}: {}\n{err}", o.status));
+        }
+        let line = err
+            .lines()
+            .find(|l| l.starts_with("read: preload "))
+            .ok_or_else(|| format!("lean {file}: no `read: preload` line\n{err}"))?;
+        let before = |what: &str| -> Option<usize> {
+            line.split(what)
+                .next()?
+                .rsplit(|c: char| !c.is_ascii_digit())
+                .find(|n| !n.is_empty())?
+                .parse()
+                .ok()
+        };
+        before(" data loads")
+            .zip(before(" IR loads"))
+            .ok_or_else(|| format!("lean {file}: {line}"))
+    };
+    for (header, import, olean) in [
+        ("", "import", false),
+        ("", "import", true),
+        ("module\n", "public import", false),
+    ] {
+        let work = dir.join(format!("many-ways-{}-{olean}", header.len()));
+        std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+        std::fs::write(work.join("Empty.lean"), header).map_err(|e| e.to_string())?;
+        for i in 0..MODULES {
+            let imports: String = (i.saturating_sub(2)..i)
+                .map(|j| format!("{import} M{j}\n"))
+                .collect();
+            let stem = format!("M{i}");
+            std::fs::write(
+                work.join(format!("{stem}.lean")),
+                format!("{header}{imports}def v{i} : Nat := {i}\n"),
+            )
+            .map_err(|e| e.to_string())?;
+            let out = format!("{stem}.{}", if olean { "olean" } else { "slean" });
+            compile(lean, &work, &stem, &out, olean)?;
+        }
+        let last = format!("M{}.lean", MODULES - 1);
+        let (empty, full) = (loads(&work, "Empty.lean")?, loads(&work, &last)?);
+        if full.0 > empty.0 + MOST || full.1 > empty.1 + MOST {
+            return Err(format!(
+                "{last}'s import of {MODULES} modules ({header:?}) loaded {} data and {} IR parts, an empty file's {} and {}: more than {MOST} besides",
+                full.0, full.1, empty.0, empty.1
+            ));
+        }
+    }
+    println!(
+        "ok: importing {MODULES} modules, each importing the two before it, loads a part an import line"
+    );
+    Ok(())
+}
+
 fn compile(lean: &Path, dir: &Path, src: &str, out: &str, olean: bool) -> Result<(), String> {
     let mut cmd = Command::new(lean);
     cmd.arg(format!("{src}.lean"))
         .arg("-o")
         .arg(out)
         .current_dir(dir)
+        .env("LEAN_PATH", dir)
         .env_remove("SLEAN_PACK")
         .env_remove("SLEAN_TUNE");
     if olean {
@@ -300,6 +374,17 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
                 names(&want)
             ));
         }
+        // spec 017 FR75: these are the files whose hashes the pack records.
+        let recorded = slean_pack::adapter::part_hashes_of(&pack, 0).unwrap_or_default();
+        let hash =
+            |(e, b): &(String, Vec<u8>)| (format!(".{e}"), slean_pack::records::lake_hash(b));
+        let mut hashes: Vec<(String, u64)> = got.iter().map(hash).collect();
+        for (suffix, h) in recorded {
+            hashes.retain(|x| *x != (suffix.to_owned(), h));
+        }
+        if !hashes.is_empty() {
+            return Err(at(&format!("recorded with other hashes: {hashes:?}")));
+        }
         let size = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
         println!(
             "ok: {stem}.lean: {native}.slean ({size} B) rebuilds its {} .olean files byte for byte",
@@ -346,8 +431,506 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     package_import(lean, dir)?;
     pack_kernel_check(lean, dir)?;
     a_prelude_file_builds_no_module_ahead(lean, dir)?;
+    an_import_walks_each_import_once(lean, dir)?;
     compiled_read(lean, dir)?;
+    a_module_is_its_own_file_s(lean, dir)?;
+    a_pack_of_two_modules_is_none_s_own(lean, dir)?;
+    a_file_that_says_two_things_is_refused(lean, dir)?;
+    constants_the_kernel_did_not_make_are_refused(lean, dir)?;
     Ok(())
+}
+
+/// spec 017 FR74: two modules' packs, one of which says that it has the other's contents (its content id): an
+/// import of both reads each from its own file, whichever comes first, and `leanchecker` refuses the one whose
+/// contents are not those it names, whatever else it checks in the same run. The same in package packs.
+fn a_module_is_its_own_file_s(lean: &Path, dir: &Path) -> Result<(), String> {
+    let own = dir.join("one-id");
+    let _ = std::fs::remove_dir_all(&own);
+    std::fs::create_dir_all(&own).map_err(|e| e.to_string())?;
+    let put = |file: &str, b: &[u8]| {
+        let path = own.join(file);
+        if let Some(d) = path.parent() {
+            std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(&path, b).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    let mut packs = Vec::new();
+    for (m, n) in [("One", 1), ("Two", 2)] {
+        put(
+            &format!("{m}.lean"),
+            format!("def {m}.n : Nat := {n}\n").as_bytes(),
+        )?;
+        compile(lean, &own, m, &format!("{m}.slean"), false)?;
+        packs.push(std::fs::read(own.join(format!("{m}.slean"))).map_err(|e| e.to_string())?);
+        let pack = slean_pack::raw::Pack::open(std::sync::Arc::new(packs[packs.len() - 1].clone()));
+        let pack = pack.map_err(|e| format!("{m}.slean: {e}"))?;
+        packs.push(slean_pack::merge::package(&[&pack]).map_err(|e| format!("merge: {e}"))?);
+    }
+    let [one, one_s, two, two_s] = &mut packs[..] else {
+        return Err("two modules' packs, and a package pack of each".into());
+    };
+    two[48..80].copy_from_slice(&one[48..80]);
+    two_s[48..80].copy_from_slice(&one_s[48..80]);
+    put("modules/One.slean", one)?;
+    put("modules/Two.slean", two)?;
+    put("packages/One.package.slean", one_s)?;
+    put("packages/Two.package.slean", two_s)?;
+    let said = |dir: &Path, tool: &str, args: &[&str]| ran(lean, &own, dir, tool, args);
+    for d in ["modules", "packages"] {
+        let d = own.join(d);
+        for (a, b) in [("One", "Two"), ("Two", "One")] {
+            let user = format!("import {a}\nimport {b}\n#eval (One.n, Two.n)\n");
+            put("User.lean", user.as_bytes())?;
+            let (code, out) = said(&d, "lean", &["User.lean"])?;
+            if code != 0 || out.trim() != "(1, 2)" {
+                return Err(format!("import {a}, {b} ({}): {code}\n{out}", d.display()));
+            }
+            let (code, out) = said(&d, "leanchecker", &[a, b])?;
+            if code == 0 || !out.contains("its contents are not those that its content id names") {
+                return Err(format!(
+                    "leanchecker {a} {b} ({}): {code}\n{out}",
+                    d.display()
+                ));
+            }
+        }
+        let (code, out) = said(&d, "leanchecker", &["One"])?;
+        if code != 0 {
+            return Err(format!("leanchecker One ({}): {code}\n{out}", d.display()));
+        }
+    }
+    println!(
+        "ok: two modules' packs of one content id: each module is its own file's, and leanchecker refuses"
+    );
+    Ok(())
+}
+
+/// spec 017 FR74: a package's pack is no module's own file, whatever its name: `core` is no module, for stock Lean
+/// neither, and in a directory with a pack `Two.slean` of `One` and `Two` each name is its module's, for `lean`
+/// and `leanchecker` alike. One that says it is a module's own, of two modules or with its module's parts out of
+/// order, is refused by both.
+fn a_pack_of_two_modules_is_none_s_own(lean: &Path, dir: &Path) -> Result<(), String> {
+    let own = dir.join("two-in-one");
+    let lib = own.join("lib");
+    let _ = std::fs::remove_dir_all(&own);
+    std::fs::create_dir_all(&lib).map_err(|e| e.to_string())?;
+    let write = |path: &Path, b: &[u8]| {
+        std::fs::write(path, b).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    let mut packs = Vec::new();
+    for (m, n) in [("One", 1), ("Two", 2)] {
+        let text = format!(
+            "module\npublic def {m}.n : Nat := {n}\npublic theorem {m}.t : {n} = {n} := rfl\n"
+        );
+        write(&own.join(format!("{m}.lean")), text.as_bytes())?;
+        compile(lean, &own, m, &format!("{m}.slean"), false)?;
+        packs.push(std::fs::read(own.join(format!("{m}.slean"))).map_err(|e| e.to_string())?);
+    }
+    let open = |b: &[u8]| {
+        slean_pack::raw::Pack::open(std::sync::Arc::new(b.to_vec())).map_err(|e| e.to_string())
+    };
+    let both = slean_pack::merge::package(&[&open(&packs[0])?, &open(&packs[1])?])
+        .map_err(|e| format!("merge: {e}"))?;
+    let said = |tool: &str, args: &[&str]| ran(lean, &own, &lib, tool, args);
+    write(&own.join("User.lean"), b"import Two\n#eval Two.n\n")?;
+    write(&own.join("Core.lean"), b"import core\n")?;
+    write(&lib.join("Two.slean"), &both)?;
+    let (code, out) = said("lean", &["User.lean"])?;
+    if code != 0 || out.trim() != "2" {
+        return Err(format!(
+            "a package pack named after a module: {code}\n{out}"
+        ));
+    }
+    let (code, out) = said("leanchecker", &["One", "Two"])?;
+    if code != 0 {
+        return Err(format!(
+            "leanchecker One Two, of a package pack: {code}\n{out}"
+        ));
+    }
+    let (code, out) = said("lean", &["Core.lean"])?;
+    if code == 0 || !out.contains("unknown module prefix 'core'") {
+        return Err(format!("import core: {code}\n{out}"));
+    }
+    // The profile (byte 12) of a module's own pack; and in a module's own, the levels of its first and its last
+    // data part exchanged (the first byte of each part's row).
+    let mut of_two = both.clone();
+    of_two[12] = slean_pack::format::Profile::Module as u8;
+    let mut order = packs[1].clone();
+    let pack = open(&order)?;
+    let parts = pack
+        .sections
+        .iter()
+        .find(|s| s.kind == slean_pack::format::SectionKind::Parts);
+    let start = parts.ok_or("Two.slean: no parts")?.range.start;
+    let of: Vec<usize> = slean_pack::adapter::part_infos(&pack)
+        .map_err(|e| e.to_string())?
+        .iter()
+        .scan(start, |at, p| {
+            let row = *at;
+            *at += slean_pack::raw::PART_HEAD_LEN + 8 + p.lean_version.len() + p.githash.len();
+            Some(row)
+        })
+        .collect();
+    order.swap(of[0], of[2]);
+    for (what, b, says) in [
+        ("two modules", of_two, "a module's own pack, of 2 modules"),
+        ("parts out of order", order, "out of place"),
+    ] {
+        write(&lib.join("Two.slean"), &b)?;
+        for (tool, arg) in [("lean", "User.lean"), ("leanchecker", "Two")] {
+            let (code, out) = said(tool, &[arg])?;
+            if code == 0 || !out.contains(says) {
+                return Err(format!(
+                    "a module's own pack, {what}: {tool}: {code}\n{out}"
+                ));
+            }
+        }
+    }
+    println!(
+        "ok: a package's pack is no module's own, and a module's own holds one, its parts in order"
+    );
+    Ok(())
+}
+
+/// spec 014 FR93: `leanchecker` refuses a module holding a constant the kernel did not make
+/// as the module states it. The test writes each module itself, by changing one constant of a
+/// module slean compiled or adding one to it; the unchanged module passes both ways.
+fn constants_the_kernel_did_not_make_are_refused(lean: &Path, dir: &Path) -> Result<(), String> {
+    let own = dir.join("not-as-made");
+    let _ = std::fs::remove_dir_all(&own);
+    std::fs::create_dir_all(&own).map_err(|e| e.to_string())?;
+    std::fs::write(
+        own.join("G.lean"),
+        "mutual\n\
+         inductive PA : Type\n  | mk : PA\n\
+         inductive PB : Bool → Type\n  | mk : (b : Bool) → (h : b = false) → PB true\n\
+         end\n\
+         inductive Z : Prop\n\
+         def d : Nat := 0\n",
+    )
+    .map_err(|e| e.to_string())?;
+    compile(lean, &own, "G", "G.olean", true)?;
+    std::fs::write(
+        own.join("Make.lean"),
+        r##"import Lean
+open Lean
+
+def nat : Expr := mkConst ``Nat
+
+def changed (d : ModuleData) (n : Name) (f : ConstantInfo → ConstantInfo) : ModuleData :=
+  { d with constants := d.constants.map fun c => if c.name == n then f c else c }
+
+def added (d : ModuleData) (c : ConstantInfo) : ModuleData :=
+  { d with constNames := d.constNames.push c.name, constants := d.constants.push c }
+
+def mapInductive (f : InductiveVal → InductiveVal) : ConstantInfo → ConstantInfo
+  | .inductInfo v => .inductInfo (f v)
+  | c => c
+
+def extraInductive (names : List Name) (ty : Expr := nat) : ConstantInfo :=
+  .inductInfo { name := `bad, levelParams := [], type := ty, numParams := 0, numIndices := 0, all := names, ctors := [], numNested := 0, isRec := false, isUnsafe := false, isReflexive := false }
+
+def extraCtor (ty : Expr) (unsafeFlag : Bool := false) : ConstantInfo :=
+  .ctorInfo { name := `bad, levelParams := [], type := ty, induct := `Z, cidx := 0, numParams := 0, numFields := 0, isUnsafe := unsafeFlag }
+
+def main : IO Unit := do
+  let (d, _) ← readModuleData "G.olean"
+  let save (dir : String) (d : ModuleData) : IO Unit := do
+    IO.FS.createDirAll dir
+    -- the tree that Lean finds constants by, of the same constants
+    let d := { d with constTrie? := some (.ofArrays d.constNames d.constants) }
+    saveModuleData (dir ++ "/G.olean") `G d
+  save "good" d
+  save "stray-inductive" (added d (extraInductive [`Z]))
+  save "empty-inductive" (added d (extraInductive []))
+  save "definition-in-all" (added d (extraInductive [`bad, `d] (mkSort 1)))
+  save "counts" (changed d `PB (mapInductive fun v =>
+    { v with numParams := 1, numIndices := 0 }))
+  save "extra-constructor" (added d (extraCtor nat))
+  save "unsafe-constructor" (added
+    (changed d `Z (mapInductive fun v => { v with ctors := [`bad] }))
+    (extraCtor (mkConst `Z) true))
+  save "definition-as-constructor"
+    (changed d `Z (mapInductive fun v => { v with ctors := [`d] }))
+  save "quotient" (added d (.quotInfo
+    { name := `bad, levelParams := [], type := nat, kind := .type }))
+  save "altered-quotient" (added d (.quotInfo
+    { name := ``Quot, levelParams := [], type := nat, kind := .type }))
+"##,
+    )
+    .map_err(|e| e.to_string())?;
+    let o = Command::new(lean)
+        .args(["--run", "Make.lean"])
+        .current_dir(&own)
+        .env("LEAN_PATH", &own)
+        .env("XDG_CACHE_HOME", own.join("cache-home"))
+        .env_remove("SLEAN_PACK")
+        .env_remove("SLEAN_TUNE")
+        .output()
+        .map_err(|e| format!("{}: {e}", lean.display()))?;
+    if !o.status.success() {
+        return Err(format!(
+            "lean --run Make.lean: {}\n{}{}",
+            o.status,
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        ));
+    }
+    for args in [&["G"][..], &["--fresh", "G"]] {
+        let (code, out) = ran(lean, &own, &own.join("good"), "leanchecker", args)?;
+        if code != 0 {
+            return Err(format!("unchanged: leanchecker {args:?}: {code}\n{out}"));
+        }
+    }
+    for (case, names) in [
+        ("stray-inductive", "bad"),
+        ("empty-inductive", "bad"),
+        ("definition-in-all", "d"),
+        ("counts", "PB"),
+        ("extra-constructor", "bad"),
+        ("unsafe-constructor", "bad"),
+        ("definition-as-constructor", "d"),
+        ("quotient", "bad"),
+        ("altered-quotient", "Quot"),
+    ] {
+        for args in [&["G"][..], &["--fresh", "G"]] {
+            // (a name of one of its imports: v4.37.0's import, and `--fresh` with it, takes the import's constant and
+            // looks at no other, in stock Lean too)
+            let not_taken = case == "altered-quotient" && args.len() == 2;
+            let (code, out) = ran(lean, &own, &own.join(case), "leanchecker", args)?;
+            let refused = code != 0 && out.contains(names);
+            if refused == not_taken || not_taken && code != 0 || out.contains("PANIC") {
+                return Err(format!("{case}: leanchecker {args:?}: {code}\n{out}"));
+            }
+        }
+    }
+    std::fs::write(own.join("User.lean"), "import G\n#check @Quot\n").map_err(|e| e.to_string())?;
+    let altered = own.join("altered-quotient");
+    let (code, out) = ran(lean, &own, &altered, "lean", &["User.lean"])?;
+    if code != 0 || !out.contains("(α → α → Prop) → Sort") {
+        return Err(format!("import G with a `Quot` of its own: {code}\n{out}"));
+    }
+    println!(
+        "ok: leanchecker refuses constants the kernel did not make as stated, and accepts the module unchanged"
+    );
+    Ok(())
+}
+
+/// spec 014 FR90: `leanchecker` refuses a module whose files hold two different things of it (here each changed in
+/// one place, in `.olean` files and in a pack), and `lean` one whose names or code do. The same files unchanged both
+/// accept.
+fn a_file_that_says_two_things_is_refused(lean: &Path, dir: &Path) -> Result<(), String> {
+    use slean_olean::{Image, ModuleData, Ptr};
+    let own = dir.join("two-sayings");
+    let _ = std::fs::remove_dir_all(&own);
+    std::fs::create_dir_all(own.join("lib")).map_err(|e| e.to_string())?;
+    let text = "module\npublic theorem t : 1 + 1 = 2 := rfl\npublic def n : Nat := 2\n";
+    std::fs::write(own.join("S.lean"), text).map_err(|e| e.to_string())?;
+    compile(lean, &own, "S", "S.olean", true)?;
+    let parts = [
+        "S.olean",
+        "S.olean.server",
+        "S.olean.private",
+        "S.ir.sig",
+        "S.ir",
+    ];
+    let read = |f: &str| std::fs::read(own.join(f)).map_err(|e| format!("{f}: {e}"));
+    let good: Vec<Vec<u8>> = parts.iter().map(|f| read(f)).collect::<Result<_, _>>()?;
+    let bad = |e: slean_olean::Error| format!("S.olean: {e}");
+    let img = Image::open_module(&own.join("S.olean")).map_err(bad)?;
+    let shown = ModuleData::read(&img, img.parts()[0].root()).map_err(bad)?;
+    let whole = ModuleData::read(&img, img.root()).map_err(bad)?;
+    // (which file holds the object at `p`, and where)
+    let at = |p: Ptr| -> Result<(usize, usize), String> {
+        let i = img.part_of(p.0).ok_or("a pointer into no part")?;
+        Ok((i, (p.0 - img.parts()[i].base()) as usize))
+    };
+    let list = |data: &ModuleData, i| img.ctor(data.ptr, "a module").and_then(|o| o.field(i));
+    // The axiom that stands for `t` in the exported part, and `t`'s name.
+    let axiom = shown
+        .constants
+        .iter()
+        .zip(&shown.const_names)
+        .find(|(_, n)| img.name_is(**n, "t").unwrap_or(false))
+        .ok_or("S.olean: no t")?;
+    let value = img
+        .ctor(*axiom.0, "t")
+        .and_then(|o| o.field(0))
+        .map_err(bad)?;
+    // The root of the module's code, and where in it the names of what the code declares are.
+    let code = [own.join(parts[3]), own.join(parts[4])];
+    let code = Image::open_chain(&code).map_err(bad)?;
+    let root = (code.root().0 - code.parts()[1].base()) as usize;
+    let (names, n) = (at(list(&whole, 1).map_err(bad)?)?, whole.const_names.len());
+    let constants = at(list(&whole, 2).map_err(bad)?)?;
+    let place = |name: &str| {
+        let is = |p: &Ptr| img.name_is(*p, name).unwrap_or(false);
+        whole
+            .const_names
+            .iter()
+            .position(is)
+            .ok_or(format!("S.olean: no {name}"))
+    };
+    let (t_at, n_at) = (place("t")?, place("n")?);
+    // Each change: the file, where in it, what `leanchecker` then says, and `lean` (which compares the names, and looks
+    // for constants in the code).
+    type Change = Box<dyn Fn(&mut [u8])>;
+    let changes: [(&str, (usize, usize), Change, &str, Option<&str>); 5] = [
+        (
+            "one constant listed twice",
+            (names.0, 0),
+            Box::new(move |b| {
+                // (`n`'s name and `n` in the places of `t`'s: elements of the two arrays)
+                for list in [names.1, constants.1] {
+                    b.copy_within(
+                        list + 24 + 8 * n_at..list + 32 + 8 * n_at,
+                        list + 24 + 8 * t_at,
+                    );
+                }
+            }),
+            "t is another constant in the module's last part",
+            // (`lean` of v4.37.0, stock Lean's too, finds the constants by the tree beside the lists)
+            None,
+        ),
+        (
+            "two names changed places in the list",
+            names,
+            Box::new(move |b| {
+                // (an array's elements begin at its 24th byte)
+                for i in 0..8 {
+                    b.swap(24 + i, 24 + 8 * (n - 1) + i);
+                }
+            }),
+            "is listed as",
+            Some("is listed as"),
+        ),
+        (
+            "the exported part's theorem is unsafe",
+            at(value)?,
+            Box::new(|b| b[16] = 1),
+            "t is another constant in the module's last part",
+            None,
+        ),
+        (
+            "a name's hash changed",
+            at(*axiom.1)?,
+            Box::new(|b| b[24] ^= 1),
+            "the name at",
+            None,
+        ),
+        (
+            "the names that the code declares, listed as constants",
+            (4, root),
+            Box::new(|b| {
+                // (`ModuleData`'s fields 1 and 2, the constants' names and the constants, as 3)
+                b.copy_within(32..40, 16);
+                b.copy_within(32..40, 24);
+            }),
+            "the module's code holds",
+            Some("the module's code holds"),
+        ),
+    ];
+    let lib = own.join("lib");
+    let put = |files: &[Vec<u8>]| -> Result<(), String> {
+        for (f, b) in parts.iter().zip(files) {
+            std::fs::write(lib.join(f), b).map_err(|e| format!("{f}: {e}"))?;
+        }
+        Ok(())
+    };
+    let checked = |args: &[&str]| ran(lean, &own, &lib, "leanchecker", args);
+    let refused = |what: &str, says: &str| -> Result<(), String> {
+        for args in [&["S"][..], &["--fresh", "S"]] {
+            let (code, out) = checked(args)?;
+            if code == 0 || !out.contains(says) {
+                return Err(format!("{what}: leanchecker {args:?}: {code}\n{out}"));
+            }
+        }
+        Ok(())
+    };
+    put(&good)?;
+    std::fs::write(own.join("User.lean"), "import S\n#eval n\n").map_err(|e| e.to_string())?;
+    let imported = || ran(lean, &own, &lib, "lean", &["User.lean"]);
+    for (tool, (code, out)) in [
+        ("leanchecker S", checked(&["S"])?),
+        ("import S", imported()?),
+    ] {
+        if code != 0 {
+            return Err(format!("{tool}: {code}\n{out}"));
+        }
+    }
+    for (what, (file, offset), change, says, import_says) in &changes {
+        let mut files = good.clone();
+        change(&mut files[*file][*offset..]);
+        put(&files)?;
+        refused(what, says)?;
+        let (code, out) = imported()?;
+        let refused_too = code != 0 && import_says.is_some_and(|says| out.contains(says));
+        if !refused_too && (code != 0 || import_says.is_some()) {
+            return Err(format!("{what}: lean: {code}\n{out}"));
+        }
+        // The same parts in a pack, which keeps no list of names and no hash.
+        if says.contains("part") {
+            let img = Image::open_module(&lib.join("S.olean")).map_err(bad)?;
+            let pack = slean_pack::adapter::module_pack("S", &img, None, Vec::new());
+            let pack = pack.map_err(|e| format!("S.slean: {e}"))?;
+            for f in parts {
+                std::fs::remove_file(lib.join(f)).map_err(|e| e.to_string())?;
+            }
+            std::fs::write(lib.join("S.slean"), pack).map_err(|e| e.to_string())?;
+            refused(&format!("{what}, in a pack"), says)?;
+            std::fs::remove_file(lib.join("S.slean")).map_err(|e| e.to_string())?;
+        }
+    }
+    // What is no `module`, with the server's part of one beside it.
+    std::fs::write(own.join("S.lean"), "def n : Nat := 2\n").map_err(|e| e.to_string())?;
+    compile(lean, &own, "S", "S.olean", true)?;
+    for f in &parts[2..] {
+        std::fs::remove_file(lib.join(f)).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(lib.join(parts[0]), read(parts[0])?).map_err(|e| e.to_string())?;
+    std::fs::write(lib.join(parts[1]), &good[1]).map_err(|e| e.to_string())?;
+    let (code, out) = checked(&["S"])?;
+    if code == 0 || !out.contains("is a part of no module") {
+        return Err(format!(
+            "a server's part beside no module's file: leanchecker S: {code}\n{out}"
+        ));
+    }
+    std::fs::remove_file(lib.join(parts[1])).map_err(|e| e.to_string())?;
+    let (code, out) = checked(&["S"])?;
+    if code != 0 {
+        return Err(format!("leanchecker S, no module: {code}\n{out}"));
+    }
+    println!(
+        "ok: leanchecker refuses a module whose files say two things of it, and accepts it as it was written"
+    );
+    Ok(())
+}
+
+/// The toolchain's `tool` with `args`, run in `dir` with `lib` on its search path: its exit code, and what it
+/// says.
+fn ran(
+    lean: &Path,
+    dir: &Path,
+    lib: &Path,
+    tool: &str,
+    args: &[&str],
+) -> Result<(i32, String), String> {
+    let bin = lean.parent().unwrap_or(Path::new("."));
+    let o = Command::new(bin.join(tool))
+        .args(args)
+        .current_dir(dir)
+        // (`leanchecker` asks the first `lean` there for its toolchain)
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .env("LEAN_PATH", lib)
+        .env("XDG_CACHE_HOME", dir.join("cache-home"))
+        .env_remove("SLEAN_PACK")
+        .env_remove("SLEAN_TUNE")
+        .output()
+        .map_err(|e| format!("{tool}: {e}"))?;
+    let (out, err) = (
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr),
+    );
+    Ok((o.status.code().unwrap_or(-1), format!("{out}{err}")))
 }
 
 /// spec 017 FR57: a program compiled against slean's runtime (`lean -c`, then `leanc`; it imports
@@ -456,21 +1039,32 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
     let user = dir.join("pkg-user");
     std::fs::create_dir_all(&user).map_err(|e| e.to_string())?;
     // spec 017 FR59: P's docstring and declaration ranges, entries the package pack's import
-    // defers, read when asked for.
+    // defers, read when asked for, and a definition compiled against P's and Lean's: each lookup of
+    // one name builds its entry alone, no module's entries whole (the compiler built every
+    // declaration of `Init.Prelude` to compile a file's first `def`).
+    let log = user.join("deferred-entries.log");
+    let _ = std::fs::remove_file(&log);
     std::fs::write(
         user.join("Use.lean"),
-        "import Lean\nimport M\nimport P\n#check answer\n#eval answer + double 2\nopen Lean in\n#eval show MetaM Unit from do\n  IO.println s!\"doc: {(← findDocString? (← getEnv) ``double)}\"\n  IO.println s!\"range: {(← findDeclarationRanges? ``double).isSome}\"\n",
+        "import Lean\nimport M\nimport P\n#check answer\ndef two (n : Nat) : Nat := double n + 0\n#eval answer + two 2\nopen Lean in\n#eval show MetaM Unit from do\n  IO.println s!\"doc: {(← findDocString? (← getEnv) ``double)}\"\n  IO.println s!\"range: {(← findDeclarationRanges? ``double).isSome}\"\n",
     )
     .map_err(|e| e.to_string())?;
     let o = Command::new(lean)
         .arg("Use.lean")
         .current_dir(&user)
         .env("LEAN_PATH", &lib)
+        .env("SLEAN_LOG", format!("deferred-entries={}", log.display()))
         .env_remove("SLEAN_PACK")
         .env_remove("SLEAN_TUNE")
         .output()
         .map_err(|e| format!("{}: {e}", lean.display()))?;
     let out = String::from_utf8_lossy(&o.stdout);
+    let whole = std::fs::read_to_string(&log).unwrap_or_default();
+    if !whole.is_empty() {
+        return Err(format!(
+            "a lookup of one name built a module's entries whole:\n{whole}"
+        ));
+    }
     // spec 035 FR22: a package pack where a module is held is read by the pack readers alone (a
     // store reader opening it printed "corrupt database" on every such import).
     if !o.status.success()

@@ -511,7 +511,7 @@ pub fn add_extension(path: &Path, ext: &str) -> PathBuf {
     PathBuf::from(s)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum NameComponent<'a> {
     Str(&'a str),
     Num(u64),
@@ -724,13 +724,6 @@ impl<'a> Obj<'a> {
                 self.ptr
             ))),
         }
-    }
-
-    /// The closure of an unevaluated thunk (`m_value` null, as only heap images write), or
-    /// `None` for an evaluated one.
-    pub fn thunk_closure(&self) -> Result<Option<Ptr>> {
-        self.expect(TAG_THUNK, "a thunk")?;
-        Ok((self.word(8) == 0).then(|| Ptr(self.word(16))))
     }
 
     /// Sign and little-endian 64-bit limbs of a bignum.

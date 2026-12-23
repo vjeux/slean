@@ -89,7 +89,7 @@ pub struct Scope {
     join_points: lean_obj::Obj,
 }
 
-#[lean_obj::lean_struct("Lean.Elab.Tactic.VCGen.State")]
+#[lean_obj::lean_struct("Lean.Elab.Tactic.VCGen.State", state = 6, carries)]
 pub struct State {
     spec_backward_rule_cache: crate::lean_std::data::hash_map::basic::HashMap<
         crate::Prod<

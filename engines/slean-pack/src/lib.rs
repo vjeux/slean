@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 pub mod adapter;
+pub mod c_text;
 pub mod cdn;
 pub mod compact;
 pub mod format;
@@ -24,9 +25,6 @@ pub mod mem_store;
 pub mod merge;
 pub mod raw;
 pub mod records;
-pub mod row;
 pub mod tables;
 pub mod terms;
 pub mod write;
-
-pub use row::{PackRow, RowTable};

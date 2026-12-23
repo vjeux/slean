@@ -2,7 +2,9 @@
 //! Apache 2.0; author Joe Hendrix): the `#check_tactic` and `#check_tactic_failure` elaborators and
 //! the `#check_simp` macros.
 
+use crate::core::rt::monad_env::throw_error_at;
 use crate::elab::macro_m::{MResult, MacroM};
+use crate::elab::port_util::text;
 use crate::elab::quot::{arg, is_of_kind, name};
 use lean_obj::LeanLazy;
 use lean_types::init::prelude::{
@@ -135,37 +137,11 @@ use lean_types::lean::message::MessageDataApi as _;
 type TermResult<T> = core::result::Result<T, lean_types::lean::exception::Exception>;
 type MessageData = lean_types::lean::message::MessageData;
 
-/// `toMessageData "…"` (`stringToMessageData`).
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-}
-
 /// `m!"…"`: the interpolated pieces joined left to right.
 fn msg(parts: Vec<MessageData>) -> MessageData {
     let mut it = parts.into_iter();
     let first = it.next().expect("m! has a piece");
     it.fold(first, MessageData::compose)
-}
-
-/// `throwErrorAt stx msg`.
-fn throw_error_at<T>(
-    m: &mut lean_types::monad::TermM<'_>,
-    stx: &Syntax,
-    msg: MessageData,
-) -> TermResult<T> {
-    crate::elab::term::term_elab_m::with_ref(m, stx, |m| {
-        crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-    })?;
-    unreachable!("throwError returns no value")
-}
-
-/// `withoutModifyingEnv x` in `CommandElabM`: [`crate::elab::recall::without_modifying_env`] (the
-/// environment unlocked for `x`, as Lean's `withEnv (← getEnv).unlockAsync x`).
-fn without_modifying_env(
-    m: &mut lean_types::monad::CommandM<'_>,
-    x: impl FnOnce(&mut lean_types::monad::CommandM<'_>) -> TermResult<lean_obj::Obj>,
-) -> TermResult<lean_obj::Obj> {
-    crate::elab::recall::without_modifying_env(m, x)
 }
 
 /// `runTermElabM fun _ => body` for a Rust `body` (run synchronously).
@@ -249,7 +225,7 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
     let (t, result, tac) = (arg(&stx, 1), arg(&stx, 3), arg(&stx, 5));
-    without_modifying_env(m, move |m| {
+    crate::env::monad_env::without_modifying_env(m, move |m| {
         run_term_elab_m(m, move |m| {
             use crate::meta::basic::MetaOps as _;
             use lean_types::ListApi as _;
@@ -361,7 +337,7 @@ pub fn elab_check_tactic_failure(
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
     let (t, tactic) = (arg(&stx, 1), arg(&stx, 3));
-    without_modifying_env(m, move |m| {
+    crate::env::monad_env::without_modifying_env(m, move |m| {
         run_term_elab_m(m, move |m| {
             use lean_types::ProdApi as _;
             use lean_types::lean::elab::term::term_elab_m::ContextApi as _;

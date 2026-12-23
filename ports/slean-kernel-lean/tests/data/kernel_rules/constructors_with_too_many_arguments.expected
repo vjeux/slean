@@ -1,0 +1,16 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+a pair: different; Pair.mk 1 2 3 is no function's application
+a value of another structure: different; Pair.mk 1 2 3 is no function's application
+a number: different; Pair.mk 1 2 3 is no function's application
+one with as many as it takes: Pair.mk 1 2 3 is no function's application; Pair.mk 1 2 3 is no function's application
+one with fewer: different; Pair.mk 1 2 3 is no function's application
+another structure's: Alone.mk 1 2 is no function's application; Pair.mk 1 2 3 is no function's application
+the same with another argument: Pair.mk 1 2 4 is no function's application; Pair.mk 1 2 3 is no function's application
+# Lean 4.37.0
+a pair: Pair.mk 1 2 3 is no function's application; Pair.mk 1 2 3 is no function's application
+a value of another structure: Pair.mk 1 2 3 is no function's application; Pair.mk 1 2 3 is no function's application
+a number: Pair.mk 1 2 3 is no function's application; Pair.mk 1 2 3 is no function's application
+one with as many as it takes: Pair.mk 1 2 3 is no function's application; Pair.mk 1 2 3 is no function's application
+one with fewer: Pair.mk 1 2 3 is no function's application; Pair.mk 1 2 3 is no function's application
+another structure's: Alone.mk 1 2 is no function's application; Pair.mk 1 2 3 is no function's application
+the same with another argument: Pair.mk 1 2 4 is no function's application; Pair.mk 1 2 3 is no function's application

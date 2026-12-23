@@ -18,7 +18,8 @@ Copyright (c) 2015-present libuv project contributors, licensed under the MIT li
 
 This product includes Cranelift (https://github.com/bytecodealliance/wasmtime/tree/main/cranelift),
 Copyright the Bytecode Alliance and the Cranelift contributors, licensed under the Apache License,
-Version 2.0, with the LLVM exception.
+Version 2.0, with the LLVM exception. vendor/cranelift-codegen is cranelift-codegen 0.138.1 as
+published (vendor/cranelift-codegen/LICENSE), with one function added in src/machinst/vcode.rs.
 
 This product includes CaDiCaL (https://github.com/arminbiere/cadical), Copyright (c) Armin Biere
 and the CaDiCaL contributors, licensed under the MIT license.

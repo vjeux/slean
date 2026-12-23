@@ -148,31 +148,10 @@ pub fn reindented(i: usize, src: &str) -> String {
     out
 }
 
-/// Port entries of `Lean.DocString.Formatter`, with abi-gen's signatures.
-pub mod entries {
-    use lean_obj::LString;
-
-    /// `textString`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.textString",
-        boxed
-    )]
-    pub fn text_string(at_line_start: bool, value: LString) -> LString {
-        LString::new(&super::text_string(at_line_start, value.as_str()))
-    }
-    /// `codeString`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.codeString")]
-    pub fn code_string(value: LString) -> LString {
-        LString::new(&super::code_string(value.as_str()))
-    }
-}
-
 /// Entries over slices and syntax.
 pub mod entries2 {
-    use lean_obj::{LString, Nat};
+    use lean_obj::Nat;
     use lean_types::init::data::string::defs::{Slice, SliceView, StringPosApi};
-    use lean_types::init::prelude::{Syntax, SyntaxView};
-    use lean_types::prelude::*;
 
     fn slice_str(s: &Slice) -> String {
         let SliceView {
@@ -188,83 +167,12 @@ pub mod entries2 {
         str.as_str().get(b..e).unwrap_or("").to_owned()
     }
 
-    /// `endsWithEscapedNewline`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.endsWithEscapedNewline",
-        boxed
-    )]
-    pub fn ends_with_escaped_newline(s: Slice) -> bool {
-        super::ends_with_escaped_newline(&slice_str(&s))
-    }
-    /// `trailingLineEndings`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.trailingLineEndings"
-    )]
-    pub fn trailing_line_endings(s: Slice) -> Nat {
-        Nat::small(super::trailing_line_endings(&slice_str(&s)))
-    }
     /// `blank`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.blank", boxed)]
     pub fn blank(s: &Slice) -> bool {
         super::blank(&slice_str(s))
     }
     /// `indentation`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.indentation",
-        boxed
-    )]
     pub fn indentation(s: &Slice) -> Nat {
         Nat::small(super::indentation(&slice_str(s)))
-    }
-    /// `reindented`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.reindented")]
-    pub fn reindented(i: Nat, src: LString) -> LString {
-        LString::new(&super::reindented(
-            i.to_small().unwrap_or(usize::MAX),
-            src.as_str(),
-        ))
-    }
-
-    fn stx_string(stx: &Syntax) -> String {
-        slean_init::core_data::init::data::format::basic::pretty(
-            slean_init::core_data::init::data::format::syntax::syntax_format_stx(
-                stx.clone(),
-                lean_types::Option::none(),
-                false,
-            ),
-            slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
-            Nat::small(0),
-            Nat::small(0),
-        )
-        .as_str()
-        .to_owned()
-    }
-
-    /// `atomString`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.atomString")]
-    pub fn atom_string(stx: Syntax) -> LString {
-        match stx.view() {
-            SyntaxView::Node { args, .. } if args.len() == 1 => {
-                atom_string(args.iter().next().cloned().unwrap())
-            }
-            SyntaxView::Atom { val, .. } => val.clone(),
-            _ => LString::new(&format!("NON-ATOM {}", stx_string(&stx))),
-        }
-    }
-    /// `identString`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.identString")]
-    pub fn ident_string(stx: Syntax) -> LString {
-        match stx.view() {
-            SyntaxView::Node { args, .. } if args.len() == 1 => {
-                ident_string(args.iter().next().cloned().unwrap())
-            }
-            SyntaxView::Ident { val, .. } => {
-                slean_init::core_data::init::data::to_string::name::name_to_string(
-                    slean_init::core_data::init::prelude::name_erase_macro_scopes(val),
-                    true,
-                )
-            }
-            _ => LString::new(&format!("NON-IDENT {}", stx_string(&stx))),
-        }
     }
 }

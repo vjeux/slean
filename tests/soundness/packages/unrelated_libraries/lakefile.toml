@@ -1,0 +1,48 @@
+# Precompiled libraries that know nothing of each other, loaded by one file: each calls the functions that it
+# imports, whatever another one has under the same name in Lean (`f`, `g`) or in C (`lean_nat_gcd`, `sin`).
+name = "unrelated_libraries"
+defaultTargets = ["P", "Q", "Through", "Other", "Exports", "Externs", "Inits", "Uses"]
+
+[[lean_lib]]
+name = "P"
+roots = ["P.Hid", "P"]
+precompileModules = true
+
+[[lean_lib]]
+name = "Q"
+roots = ["Q.Hid", "Q"]
+precompileModules = true
+
+[[lean_lib]]
+name = "Through"
+roots = ["Through.A", "Through.B", "Through.C", "Through.D"]
+precompileModules = true
+
+[[lean_lib]]
+name = "Other"
+roots = ["Other"]
+precompileModules = true
+
+[[lean_lib]]
+name = "Exports"
+roots = ["Exports"]
+precompileModules = true
+
+[[lean_lib]]
+name = "Externs"
+roots = ["Externs"]
+precompileModules = true
+
+[[lean_lib]]
+name = "Inits"
+roots = ["Inits.A", "Inits.B"]
+precompileModules = true
+
+[[lean_lib]]
+name = "Uses"
+roots = ["Uses"]
+precompileModules = true
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckExternsFirst", "CheckExternsLast", "CheckInits", "CheckThrough", "CheckTwo"]

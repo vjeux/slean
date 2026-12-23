@@ -13,7 +13,7 @@
 //! `GoalM`. Entries from export!.
 
 use crate::grind::goal_types::{
-    get_parents, get_root_enode, has_same_type_i, is_eq_false, is_eqv, is_inconsistent, set_enode,
+    get_parents, get_root_enode, has_same_type_i, is_eq_false, is_eqv, is_inconsistent,
 };
 use crate::grind::handles::Res;
 use crate::name;
@@ -92,7 +92,6 @@ fn active_solvers(g: &GoalM<'_>) -> Vec<Nat> {
 }
 
 /// `Solvers.internalize e parent?`: the active solvers' `internalize`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.internalize", boxed)]
 pub fn solvers_internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
     let exts = extensions();
     for id in active_solvers(g) {
@@ -107,7 +106,6 @@ pub fn solvers_internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) ->
 }
 
 /// `Solvers.checkInvariants`: the active solvers' `checkInv`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.checkInvariants", boxed)]
 pub fn solvers_check_invariants(g: &mut GoalM<'_>) -> Res<()> {
     let exts = extensions();
     for id in active_solvers(g) {
@@ -118,7 +116,6 @@ pub fn solvers_check_invariants(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 /// `Solvers.check?`: the active solvers that made progress (the to-do queue processed after them).
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.check?", boxed)]
 pub fn solvers_check_q(g: &mut GoalM<'_>) -> Res<LOption<LArray<Nat>>> {
     let exts = extensions();
     let mut result: Vec<Nat> = Vec::new();
@@ -140,7 +137,6 @@ pub fn solvers_check_q(g: &mut GoalM<'_>) -> Res<LOption<LArray<Nat>>> {
 }
 
 /// `Solvers.mbtc`: the active solvers' model-based theory combination.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mbtc", boxed)]
 pub fn solvers_mbtc(g: &mut GoalM<'_>) -> Res<bool> {
     let exts = extensions();
     let mut result = false;
@@ -272,14 +268,12 @@ pub fn propagate_diseq_of(g: &mut GoalM<'_>, id: &Nat, lhs: &Expr, rhs: &Expr) -
 }
 
 /// `Solvers.newEq solverId lhs rhs`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.newEq", boxed)]
 pub fn solvers_new_eq(g: &mut GoalM<'_>, solver_id: &Nat, lhs: Expr, rhs: Expr) -> Res<()> {
     let ext = extension(solver_id);
     call(g, ext.new_eq(), vec![lhs.into_obj(), rhs.into_obj()]).map(|_| ())
 }
 
 /// `Solvers.newDiseq solverId lhs rhs`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.newDiseq", boxed)]
 pub fn solvers_new_diseq(g: &mut GoalM<'_>, solver_id: &Nat, lhs: Expr, rhs: Expr) -> Res<()> {
     let ext = extension(solver_id);
     call(g, ext.new_diseq(), vec![lhs.into_obj(), rhs.into_obj()]).map(|_| ())
@@ -514,14 +508,12 @@ pub fn solvers_merge_terms(
     };
     if !matches!(s_terms.view(), SolverTermsView::Nil) {
         let self_e = rhs_root.self_().clone();
-        let n = crate::grind::goal_types::get_enode(g, &self_e)?;
-        set_enode(g, self_e, n.with_s_terms(s_terms))?;
+        crate::grind::egraph_store::set_solver_terms(g, &self_e, s_terms);
     }
     Ok(PendingSolverPropagations::mk(data))
 }
 
 /// `PendingSolverPropagations.propagate p`.
-#[lean_obj::lean_export("Lean.Meta.Grind.PendingSolverPropagations.propagate", boxed)]
 pub fn pending_solver_propagations_propagate(
     g: &mut GoalM<'_>,
     p: PendingSolverPropagations,
@@ -572,41 +564,8 @@ pub fn pending_solver_propagations_propagate(
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `Solvers.propagateDiseqs`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.propagateDiseqs", boxed)]
 pub fn entry_solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<()> {
     solvers_propagate_diseqs(g, lhs, rhs)
-}
-
-/// `Solvers.mergeTerms rhsRoot lhsRoot heqProofs`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mergeTerms", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn entry_solvers_merge_terms(
-    g: &mut GoalM<'_>,
-    rhs_root: ENode,
-    lhs_root: ENode,
-    heq_proofs: bool,
-) -> Res<PendingSolverPropagations> {
-    solvers_merge_terms(g, &rhs_root, &lhs_root, heq_proofs)
-}
-
-/// `propagateDiseqOf`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.propagateDiseqOf",
-    boxed
-)]
-pub fn entry_propagate_diseq_of(g: &mut GoalM<'_>, id: Nat, lhs: Expr, rhs: Expr) -> Res<()> {
-    propagate_diseq_of(g, &id, &lhs, &rhs)
-}
-
-/// `forEachDiseq`'s C entry signature (`k` a Lean closure in `GoalM`).
-#[lean_obj::lean_export("Lean.Meta.Grind.forEachDiseq", boxed)]
-pub fn entry_for_each_diseq(g: &mut GoalM<'_>, parents: &ParentSet, k: lean_obj::Obj) -> Res<()> {
-    let k = &k;
-    for_each_diseq(g, parents, |g, b, c| {
-        lean_obj::closure::Closure::cast_ref(k)
-            .call(g, vec![b.clone().into_obj(), c.clone().into_obj()])
-            .map(|_| ())
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-    })
 }
 
 lean_obj::import! {
@@ -619,7 +578,6 @@ lean_obj::import! {
 /// `Solvers.mkActionCore`: the action combining the active solvers' actions with
 /// `Action.andAlso` (`Action.notApplicable` when no solver is active). The extensions are read
 /// once; the active solvers are read from the context each time the action runs.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mkActionCore", io, boxed)]
 pub fn mk_action_core() -> Result<Obj, lean_types::init::system::io_error::Error> {
     let exts = extensions();
     let action = Closure::from_monadic_fn_with::<lean_types::monad::GrindFamily>(
@@ -666,7 +624,6 @@ pub fn solvers_active_ids(
 
 /// `Solvers.mkInitialStates` (tactic-meta track): each registered solver's initial state, its
 /// `mkInitial : IO SolverExtensionState` run in order.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mkInitialStates", io, boxed)]
 pub fn solvers_mk_initial_states() -> Result<LArray<Obj>, lean_types::init::system::io_error::Error>
 {
     let mut out = Vec::new();
@@ -786,7 +743,6 @@ pub fn register_solver_extension(
 
 /// `SolverExtension.setMethods ext enabled internalize newEq newDiseq mbtc action check checkInv`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Meta.Grind.SolverExtension.setMethods", erased = [0], io, boxed, red_arg(x1 borrowed, x2, x3, x4, x5, x6, x7, x8, x9, void), red_arg_boxed)]
 pub fn solver_extension_set_methods(
     ext: &SolverExtension<Obj>,
     enabled: Obj,
@@ -830,18 +786,4 @@ pub fn solver_extension_set_methods(
         exts
     });
     Ok(())
-}
-
-static BUILTIN_SOLVER_IDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-pub(crate) fn register_builtin_solver_extension(
-    mk_initial: Obj,
-) -> Result<SolverExtension<Obj>, lean_types::init::system::io_error::Error> {
-    let ext = register_solver_extension(mk_initial)?;
-    if let Some(i) = ext.id().to_u64()
-        && i < 64
-    {
-        BUILTIN_SOLVER_IDS.fetch_or(1u64 << i, std::sync::atomic::Ordering::Relaxed);
-    }
-    Ok(ext)
 }

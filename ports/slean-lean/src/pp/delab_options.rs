@@ -24,17 +24,6 @@ pub fn get_bool(opts: &Options, n: &Name, def: bool) -> bool {
     }
 }
 
-/// `opts.get name defValue` at `Nat`.
-pub fn get_nat(opts: &Options, n: &Name, def: &Nat) -> Nat {
-    match crate::data::data::options::find_q(opts, n).get() {
-        Some(v) => match v.view() {
-            DataValueView::OfNat { v } => v.clone(),
-            _ => def.clone(),
-        },
-        None => def.clone(),
-    }
-}
-
 fn b(opt: &LeanOption<Boxed<bool>>, opts: &Options, def: bool) -> bool {
     get_bool(opts, opt.name(), def)
 }
@@ -44,7 +33,7 @@ fn dv(opt: &LeanOption<Boxed<bool>>) -> bool {
 }
 
 fn n(opt: &LeanOption<Nat>, opts: &Options) -> Nat {
-    get_nat(opts, opt.name(), opt.def_value())
+    crate::data::data::options::nat_of(opts, opt)
 }
 
 macro_rules! bool_getters {

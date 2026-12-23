@@ -512,7 +512,7 @@ fn build_tools(ctx: &Ctx, src: &Path, logs: &Path) -> Result<BuildTools, String>
         .unwrap_or_default()
         .trim()
         .to_string();
-    if tc.is_empty() || tc == crate::toolchain::TOOLCHAIN || tc == slean_base::lean_release::TAG {
+    if tc.is_empty() || tc == crate::toolchain::TOOLCHAIN || tc == crate::toolchain::TAG {
         return Ok(BuildTools {
             bin: ctx.reference.dir.join("bin"),
             leanexport: ctx.reference.bin("leanexport"),

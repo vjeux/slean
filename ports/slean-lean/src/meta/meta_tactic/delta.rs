@@ -2,14 +2,14 @@
 //! `MVarId.deltaLocalDecl`.
 //! `delta?` and `deltaExpand` (a `Core.transform`) too.
 
-use crate::meta::basic::{LocalDeclExt, MetaOps};
+use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::meta::meta_tactic::names;
-use crate::meta::meta_tactic::replace::{change, change_local_decl};
+use crate::meta::meta_tactic::replace::change;
 use crate::meta::tactic_util::{check_not_assigned, get_type};
 use lean_obj::{LeanStatic, Obj};
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{Expr, FVarId, MVarId};
+use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
@@ -102,38 +102,12 @@ pub fn delta_target(m: &mut MetaM<'_>, mvar_id: &MVarId, p: &Obj) -> MetaResult<
     })
 }
 
-/// `mvarId.deltaLocalDecl fvarId p`.
-pub fn delta_local_decl(
-    m: &mut MetaM<'_>,
-    mvar_id: &MVarId,
-    fvar_id: &FVarId,
-    p: &Obj,
-) -> MetaResult<MVarId> {
-    m.with_mvar_context(mvar_id, |m| {
-        check_not_assigned(m, mvar_id, NAME_DELTA.get())?;
-        let ty = m.get_fvar_decl(fvar_id)?.type_().clone();
-        let t2 = delta_expand(m.inner_mut(), &ty, &name_pred(p), false)?;
-        change_local_decl(m, mvar_id, fvar_id, t2, false)
-    })
-}
-
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.MVarId.deltaTarget", boxed)]
     pub fn delta_target(m: &mut MetaM<'_>, mvar_id: MVarId, p: Obj) -> MetaResult<MVarId> {
         super::delta_target(m, &mvar_id, &p)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.deltaLocalDecl", boxed)]
-    pub fn delta_local_decl(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        fvar_id: FVarId,
-        p: Obj,
-    ) -> MetaResult<MVarId> {
-        super::delta_local_decl(m, &mvar_id, &fvar_id, &p)
     }
 
     #[lean_obj::lean_export("Lean.Meta.delta?", boxed)]

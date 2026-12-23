@@ -10,6 +10,10 @@ use slean_term::{BinderInfo, ExprId, NameId};
 pub enum Failure {
     /// The input is wrong: Lean's kernel throws an exception.
     Reject,
+    /// The export contradicts itself: what it records of an inductive type is not what the type's own
+    /// constructors make. Nothing it declares is found false, and nothing after it is checked: later
+    /// checks would read the record.
+    Malformed,
     /// slean cannot decide (a resource limit); never a verdict.
     Decline,
 }
@@ -42,6 +46,9 @@ pub enum Detail {
     InvalidProj(ExprId),
     /// `thmTypeIsNotProp`: the theorem, its type.
     ThmTypeIsNotProp(NameId, ExprId),
+    /// No exception of Lean's kernel, but its replay's (`checkPostponedConstructors`,
+    /// `checkPostponedRecursors`): an export's constructor or recursor that is not the one the kernel makes.
+    NotAsMade(NameId),
     /// `other`: the message (the error's) as Lean's kernel words it.
     Other,
 }
@@ -60,6 +67,29 @@ pub struct Rejection {
     /// block for nested occurrences, its constructors): Lean's exception holds the environment
     /// with them, where the names it prints are resolved.
     pub declared: Vec<ConstantInfo>,
+}
+
+impl Rejection {
+    /// Each of its terms made `f` of it.
+    pub(crate) fn map_terms(&mut self, f: &mut impl FnMut(ExprId) -> ExprId) {
+        use Detail::*;
+        match &mut self.detail {
+            DeclTypeMismatch(e)
+            | DeclHasMVars(_, e)
+            | DeclHasFVars(_, e)
+            | FunExpected(e)
+            | TypeExpected(e)
+            | InvalidProj(e)
+            | ThmTypeIsNotProp(_, e) => *e = f(*e),
+            LetTypeMismatch(_, a, b) | ExprTypeMismatch(a, b) => (*a, *b) = (f(*a), f(*b)),
+            AppTypeMismatch(a, b, c) => (*a, *b, *c) = (f(*a), f(*b), f(*c)),
+            AlreadyDeclared(_) | UnknownConstant(_) | NotAsMade(_) | Other => {}
+        }
+        for (_, d) in &mut self.lctx {
+            d.ty = f(d.ty);
+            d.value = d.value.map(&mut *f);
+        }
+    }
 }
 
 /// A kernel error.
@@ -110,6 +140,15 @@ pub fn reject_as<T>(msg: impl Into<String>, detail: Detail, in_value: bool) -> R
             in_value,
             declared: Vec::new(),
         })),
+    }))
+}
+
+/// An export that contradicts itself ([`Failure::Malformed`]).
+pub(crate) fn malformed<T>(msg: impl Into<String>) -> R<T> {
+    Err(Box::new(KernelError {
+        failure: Failure::Malformed,
+        msg: msg.into(),
+        detail: None,
     }))
 }
 

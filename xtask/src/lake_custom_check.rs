@@ -171,13 +171,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         .map(PathBuf::from)
         .unwrap_or_else(|| repo_root().join("target/slean-toolchain/bin/lake"));
     let lake = std::path::absolute(&lake).map_err(|e| format!("{}: {e}", lake.display()))?;
-    let reference = match args.value("reference") {
-        Some(r) => PathBuf::from(r),
-        None => PathBuf::from(
-            std::env::var_os("LEAN_SYSROOT").ok_or("set LEAN_SYSROOT or pass --reference")?,
-        )
-        .join("bin/lake"),
-    };
+    let reference = crate::util::stock_program(args.value("reference"), "lake")?;
     let scratch = repo_root().join("target/lake-custom-check");
     let _ = std::fs::remove_dir_all(&scratch);
     let (ours, theirs) = (scratch.join("slean"), scratch.join("lean"));

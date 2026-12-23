@@ -23,7 +23,6 @@ crate::static_name! {
 
 /// `registerReservedNameAction act`: appended to `reservedNameActionsRef`, only during
 /// initialization.
-#[lean_obj::lean_export("Lean.registerReservedNameAction", io, boxed)]
 pub fn register_reserved_name_action(act: Obj) -> Result<(), IoError> {
     if !crate::data::util::importing_flag::initializing() {
         return Err(IoError::user_error(LString::new(
@@ -129,38 +128,24 @@ pub fn realize_global_name(
 }
 
 /// `realizeGlobalConstCore n`: `filterFieldList n (← realizeGlobalName n)`.
-#[lean_obj::lean_export("Lean.realizeGlobalConstCore", boxed)]
 pub fn realize_global_const_core(core: &mut CoreM<'_>, n: Name) -> CoreResult<List<Name>> {
     let cs = realize_global_name(core, n.clone())?;
-    crate::env::resolve_name::direct::filter_field_list(
-        core,
-        &n,
-        &cs,
-        &mut crate::core::rt::monad_env::default_add,
-    )
+    crate::env::resolve_name::direct::filter_field_list(core, &n, &cs)
 }
 
 /// `realizeGlobalConstNoOverloadCore n`: `ensureNoOverload n (← realizeGlobalConstCore n)`.
-#[lean_obj::lean_export("Lean.realizeGlobalConstNoOverloadCore", boxed)]
 pub fn realize_global_const_no_overload_core(core: &mut CoreM<'_>, n: Name) -> CoreResult<Name> {
     let cs = realize_global_const_core(core, n.clone())?;
-    crate::env::resolve_name::direct::ensure_no_overload(
-        core,
-        &n,
-        &cs,
-        &mut crate::core::rt::monad_env::default_add,
-    )
+    crate::env::resolve_name::direct::ensure_no_overload(core, &n, &cs)
 }
 
 /// `realizeGlobalConst stx`: `withRef stx do preprocessSyntaxAndResolve stx realizeGlobalConstCore`.
-#[lean_obj::lean_export("Lean.realizeGlobalConst", boxed)]
 pub fn realize_global_const(core: &mut CoreM<'_>, stx: Syntax) -> CoreResult<List<Name>> {
     core.with_ref(stx.clone(), |core| {
         crate::env::resolve_name::direct::preprocess_syntax_and_resolve(
             core,
             &stx,
             &mut |core, _r, n| realize_global_const_core(core, n),
-            &mut crate::core::rt::monad_env::default_add,
         )
     })
 }
@@ -169,10 +154,5 @@ pub fn realize_global_const(core: &mut CoreM<'_>, stx: Syntax) -> CoreResult<Lis
 #[lean_obj::lean_export("Lean.realizeGlobalConstNoOverload", boxed)]
 pub fn realize_global_const_no_overload(core: &mut CoreM<'_>, id: Syntax) -> CoreResult<Name> {
     let cs = realize_global_const(core, id.clone())?;
-    crate::env::resolve_name::direct::ensure_non_ambiguous(
-        core,
-        &id,
-        &cs,
-        &mut crate::core::rt::monad_env::default_add,
-    )
+    crate::env::resolve_name::direct::ensure_non_ambiguous(core, &id, &cs)
 }

@@ -40,6 +40,8 @@ fn r(f: Fanin) -> R {
 /// Lean's AIG, as slean-sat's circuits extend it.
 struct LeanAig<'a> {
     b: Builder<'a>,
+    /// Who read the predicate: its variables' indices ([`Reader::number_of`]).
+    reader: &'a Reader,
 }
 
 impl AigOps for LeanAig<'_> {
@@ -48,7 +50,7 @@ impl AigOps for LeanAig<'_> {
     /// `mkAtomCached aig ⟨var, idx⟩` (`blastVar`'s atoms: `BVBit.mk var w idx`, `idx : Fin w`).
     fn mk_atom(&mut self, a: BvBit) -> Fanin {
         let bit = BVBit::mk(
-            Nat::from_u64(a.var),
+            self.reader.number_of(a.var),
             Nat::from_u64(a.w),
             Fin::from_obj(Nat::from_u64(a.idx).into_obj()),
         );
@@ -209,10 +211,11 @@ pub fn bitblast_pred(aig: AIG<BVBit>, pred: &BVPred, cache: Cache) -> Return {
     let mut reader = Reader::default();
     let p = reader
         .pred(pred)
-        .expect("bv_decide: a bit-vector width or variable index beyond 2^32");
+        .expect("bv_decide: a bit vector of more than 2^32 bits");
     let (hash, deq) = instances();
     let mut g = LeanAig {
         b: Builder::new(&hash, &deq, lean_obj::retype(aig)),
+        reader: &reader,
     };
     let mut c = LeanCache {
         reader: &reader,

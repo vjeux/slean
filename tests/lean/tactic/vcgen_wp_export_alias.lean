@@ -34,10 +34,7 @@ axiom wp_add : ∀ {l r : Lang} {Φ : Value → Prop},
   wp (Lang.add l r) Φ
 
 instance instWP_Lang : WP Lang Value Prop EStack⟨⟩ where
-  trans l := ⟨fun Φ _ => wp l Φ⟩
-  trans_monotone x := by
-    simp [PredTrans.Monotone, Lean.Order.PartialOrder.rel]
-    intros; apply wp_mono <;> trivial
+  trans l := PredTrans.mk (fun Φ _ => _root_.wp l Φ) fun h _ => wp_mono _ _ h
 
 @[spec]
 theorem spec_nat {n : Nat} {Φ : Value → Prop} : ⦃ Φ ⟨.nat n, .nat⟩ ⦄ (Lang.nat n) ⦃ Φ; estack⟨⟩⦄ :=

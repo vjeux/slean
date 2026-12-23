@@ -13,7 +13,7 @@ use slean_term::decl::*;
 use slean_term::*;
 
 use super::block::BlockTc;
-use crate::error::{R, reject};
+use crate::error::{Detail, R, malformed, reject, reject_as};
 use crate::expr::*;
 use crate::level::LevelOps;
 
@@ -42,8 +42,11 @@ pub struct IndType {
 pub struct IndDecl {
     /// Universe parameters.
     pub lparams: Vec<NameId>,
-    /// Number of parameters.
-    pub nparams: u32,
+    /// Number of parameters, as the declaration states it: Lean v4.37's kernel reads it as a
+    /// `size_t` and refuses only what is no scalar (`check_uniform_ind_occs`), so a count past
+    /// 2^32 reaches its checks and gets their answers. Past 2^64 the bridge gives `u64::MAX`,
+    /// which those checks refuse the same way.
+    pub nparams: u64,
     /// The types.
     pub types: Vec<IndType>,
     /// `unsafe inductive`
@@ -79,35 +82,43 @@ fn append_after_base<T: TermsMut>(st: &mut T, n: NameId, suffix: &str) -> NameId
     }
 }
 
-/// One component of a name.
+/// One component of a name, in the order of Lean's `name::cmp_core` (util/name.cpp).
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum NamePart {
-    Str(String),
     Num(u64),
+    Str(String),
+}
+
+/// The components of `n`, the last first, and the name before each.
+fn name_parts<T: Terms>(st: &T, n: NameId) -> (Vec<NamePart>, Vec<NameId>) {
+    let (mut parts, mut before) = (Vec::new(), Vec::new());
+    let mut m = n;
+    loop {
+        let (p, part) = match st.name_view(m) {
+            NameView::Anonymous => return (parts, before),
+            NameView::Str(p, s) => (p, NamePart::Str(st.str(s).to_string())),
+            NameView::Num(p, k) => (p, NamePart::Num(k)),
+        };
+        parts.push(part);
+        before.push(p);
+        m = p;
+    }
+}
+
+/// What orders the names of a `name_map` of Lean's (`quick_cmp`, util/name.h): the low half of their
+/// hashes, then their components.
+fn quick_key<T: Terms>(st: &T, n: NameId) -> (u32, Vec<NamePart>) {
+    let (mut parts, _) = name_parts(st, n);
+    parts.reverse();
+    (st.name_hash(n) as u32, parts)
 }
 
 /// `Name.hasMacroScopes` and `extractMacroScopes`, as `Name.modifyBase` uses them: a name whose
 /// last string component is `_hyg` splits into its base (the components before the `_@` nearest
 /// that `_hyg`) and the rest, from that `_@` on.
+#[allow(clippy::indexing_slicing)] // positions found in the lists they index
 fn split_macro_scopes<T: TermsMut>(st: &T, n: NameId) -> Option<(NameId, Vec<NamePart>)> {
-    let mut parts = Vec::new();
-    let mut ids = Vec::new();
-    let mut m = n;
-    loop {
-        match st.name_view(m) {
-            NameView::Anonymous => break,
-            NameView::Str(p, s) => {
-                parts.push(NamePart::Str(st.str(s).to_string()));
-                ids.push(p);
-                m = p;
-            }
-            NameView::Num(p, k) => {
-                parts.push(NamePart::Num(k));
-                ids.push(p);
-                m = p;
-            }
-        }
-    }
-    // `parts[i]` is the i-th component from the end; `ids[i]` the name before it.
+    let (mut parts, ids) = name_parts(st, n);
     let hyg = parts.iter().position(|p| !matches!(p, NamePart::Num(_)))?;
     if !matches!(&parts[hyg], NamePart::Str(s) if s == "_hyg") {
         return None;
@@ -196,7 +207,7 @@ pub(crate) fn check_name<const FLAT: bool, L: crate::loader::EnvLoader>(
             "constant has already been declared '{}'",
             tc.st().name_to_string(n)
         );
-        return Err(tc.rejection(msg, crate::error::Detail::AlreadyDeclared(n)));
+        return Err(tc.rejection(msg, Detail::AlreadyDeclared(n)));
     }
     Ok(())
 }
@@ -219,25 +230,20 @@ pub(crate) fn check_no_mvar_no_fvar<const FLAT: bool, L: crate::loader::EnvLoade
             "declaration has metavariables '{}'",
             tc.st().name_to_string(n)
         );
-        return Err(tc.rejection(msg, crate::error::Detail::DeclHasMVars(n, e)));
+        return Err(tc.rejection(msg, Detail::DeclHasMVars(n, e)));
     }
     if node.has_fvar() {
         let msg = format!(
             "declaration has free variables '{}'",
             tc.st().name_to_string(n)
         );
-        return Err(tc.rejection(msg, crate::error::Detail::DeclHasFVars(n, e)));
-    }
-    if node.loose_bvar_range() > 0 {
-        return crate::error::reject(format!(
-            "declaration '{}' contains loose bound variables",
-            tc.st().name_to_string(n)
-        ));
+        return Err(tc.rejection(msg, Detail::DeclHasFVars(n, e)));
     }
     Ok(())
 }
 
 /// `check_duplicated_univ_params`
+#[allow(clippy::indexing_slicing)] // `i` is a position of the list it slices
 pub(crate) fn check_duplicated_univ_params<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc: &mut BlockTc<'_, '_, FLAT, L>,
     ls: &[NameId],
@@ -249,20 +255,6 @@ pub(crate) fn check_duplicated_univ_params<const FLAT: bool, L: crate::loader::E
                 tc.st().name_to_string(*p)
             ));
         }
-    }
-    Ok(())
-}
-
-/// Lean v4.37 refuses loose bound variables in an inductive block's types too (environment.cpp's
-/// `add_inductive`).
-fn check_no_loose_bvars<const FLAT: bool, L: crate::loader::EnvLoader>(
-    tc: &mut BlockTc<'_, '_, FLAT, L>,
-    e: ExprId,
-) -> R<()> {
-    if tc.st().expr(e).loose_bvar_range() > 0 {
-        return crate::error::reject_other(
-            "type checker does not support loose bound variables, replace them with free variables before invoking it",
-        );
     }
     Ok(())
 }
@@ -291,8 +283,9 @@ fn check_uniform_ind_occs<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc: &mut BlockTc<'_, '_, FLAT, L>,
     d: &IndDecl,
 ) -> R<()> {
+    super::rules::check_parameter_count(d.nparams)?;
     let st = tc.st();
-    let nparams = d.nparams as usize;
+    let nparams = usize::try_from(d.nparams).unwrap_or(usize::MAX);
     let lvls: Vec<LevelId> = d.lparams.iter().map(|&p| st.mk_param(p)).collect();
     let lvls = st.intern_levels(&lvls);
     let ind_names: Vec<NameId> = d.types.iter().map(|t| t.name).collect();
@@ -375,11 +368,11 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc.set_ambient(&[]);
     for t in &d.types {
         check_no_mvar_no_fvar(tc, t.name, t.ty)?;
-        check_no_loose_bvars(tc, t.ty)?;
+        super::rules::check_block_type(tc, t.ty)?;
         check_no_nested_aux(tc, t.name, t.ty)?;
         for c in &t.ctors {
             check_no_mvar_no_fvar(tc, c.name, c.ty)?;
-            check_no_loose_bvars(tc, c.ty)?;
+            super::rules::check_block_type(tc, c.ty)?;
             check_no_nested_aux(tc, c.name, c.ty)?;
         }
     }
@@ -388,8 +381,7 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
     let nnested = res.aux2nested.len() as u32;
     if nnested > 0 {
         // spec 014 FR9: the auxiliary block declares the block's types and constructors again,
-        // with its nested occurrences replaced: what the checker learnt about those names (from
-        // a check of a later declaration, which saw the block as the export states it) is not
+        // with its nested occurrences replaced: what the checker knows about those names is not
         // about these.
         tc.forget();
     }
@@ -410,7 +402,12 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc.forget();
     let aux_get = |n: NameId| aux_env.get(&n).cloned();
     let all_ind_names: Vec<NameId> = d.types.iter().map(|t| t.name).collect();
-    let main_name = d.types[0].name;
+    let Some(main) = d.types.first() else {
+        return reject(
+            "invalid empty (mutual) inductive datatype declaration, it must contain at least one inductive type.",
+        );
+    };
+    let main_name = main.name;
     let main_all = match aux_get(main_name).as_deref() {
         Some(ConstantInfo::Induct(v)) => v.all.clone(),
         _ => return reject("failed to restore nested inductive types"),
@@ -514,7 +511,7 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
     }
     for &ar in &aux_rec_names {
         process_rec(tc, &mut ctor_out, ar)?;
-        new_rec_names.push(aux_rec_map[&ar]);
+        new_rec_names.push(aux_rec_map.get(&ar).copied().unwrap_or(ar));
     }
     // Type check the nested occurrences and everything restore rewrote.
     let saved_safety = tc.set_safety(safety);
@@ -522,27 +519,35 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
         // In the local context of the parameters, as Lean's kernel checks them (spec 014 FR31:
         // its exception's), then in an empty one.
         tc.set_ambient(&res.params);
-        for &(_, nested) in &res.aux2nested {
-            tc.check(nested, &d.lparams)?;
-        }
+        // One checker for all of them, in the order of Lean's `name_map` of the auxiliary types.
+        let mut nested = res.aux2nested.clone();
+        nested.sort_by_cached_key(|&(n, _)| quick_key(tc.st(), n));
+        tc.with_one_checker(|tc| {
+            for &(_, nested) in &nested {
+                tc.check(nested, &d.lparams)?;
+            }
+            Ok(())
+        })?;
         tc.set_ambient(&[]);
-        for t in &d.types {
-            for c in &t.ctors {
-                let ty = tc.get_const(c.name)?.cval().ty;
-                tc.check(ty, &d.lparams)?;
+        tc.with_one_checker(|tc| {
+            for t in &d.types {
+                for c in &t.ctors {
+                    let ty = tc.get_const(c.name)?.cval().ty;
+                    tc.check(ty, &d.lparams)?;
+                }
             }
-        }
-        for &rn in &new_rec_names {
-            let info = tc.get_const(rn)?;
-            let ConstantInfo::Rec(rv) = &*info else {
-                return reject("recursor expected");
-            };
-            tc.check(rv.cval.ty, &rv.cval.level_params)?;
-            for rule in &rv.rules {
-                tc.check(rule.rhs, &rv.cval.level_params)?;
+            for &rn in &new_rec_names {
+                let info = tc.get_const(rn)?;
+                let ConstantInfo::Rec(rv) = &*info else {
+                    return reject("recursor expected");
+                };
+                tc.check(rv.cval.ty, &rv.cval.level_params)?;
+                for rule in &rv.rules {
+                    tc.check(rule.rhs, &rv.cval.level_params)?;
+                }
             }
-        }
-        Ok(())
+            Ok(())
+        })
     })();
     tc.set_safety(saved_safety);
     r?;
@@ -587,7 +592,7 @@ impl<'d> AddInductive<'d> {
     fn new(d: &'d IndDecl, nnested: u32) -> Self {
         AddInductive {
             d,
-            nparams: d.nparams as usize,
+            nparams: usize::try_from(d.nparams).unwrap_or(usize::MAX),
             nnested,
             levels: Vec::new(),
             levels_id: LevelsId::EMPTY,
@@ -603,6 +608,16 @@ impl<'d> AddInductive<'d> {
             rec_infos: Vec::new(),
             rec_fields: Default::default(),
             out: Vec::new(),
+        }
+    }
+
+    /// The parameter count of the records this block makes. The types and constructors it was
+    /// checked against hold that many binders, so it is a count a record holds; one that isn't
+    /// declines rather than wrapping (spec 014 FR78).
+    fn num_params(&self) -> R<u32> {
+        match u32::try_from(self.nparams) {
+            Ok(n) => Ok(n),
+            Err(_) => crate::error::decline("an index or a count past 2^32"),
         }
     }
 
@@ -651,6 +666,7 @@ impl<'d> AddInductive<'d> {
         self.mk_local_decl(tc, n, d, bi)
     }
 
+    #[allow(clippy::indexing_slicing)] // `i` is one of the block's parameters (the caller's contract)
     fn param_type<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -669,6 +685,7 @@ impl<'d> AddInductive<'d> {
         }
     }
 
+    #[allow(clippy::indexing_slicing)] // `i` runs below the block's parameter count
     fn check_inductive_types<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -776,6 +793,7 @@ impl<'d> AddInductive<'d> {
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
     ) -> bool {
+        let whole = tc.whole_context();
         for it in &self.d.types {
             for c in &it.ctors {
                 // spec 014 FR54: on the type's own binders: whether a domain is a `Pi` and names
@@ -786,13 +804,19 @@ impl<'d> AddInductive<'d> {
                     if tc.st().expr(d).kind() == ExprKind::Pi && self.has_ind_occ(tc, d) {
                         return true;
                     }
-                    t = b;
+                    t = if whole {
+                        let l = self.mk_local_decl_for(tc, t);
+                        instantiate1(tc.st(), b, l)
+                    } else {
+                        b
+                    };
                 }
             }
         }
         false
     }
 
+    #[allow(clippy::indexing_slicing)] // a type of the block indexes its per-type lists
     fn declare_inductive_types<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -806,7 +830,7 @@ impl<'d> AddInductive<'d> {
                     level_params: self.d.lparams.clone(),
                     ty: it.ty,
                 },
-                num_params: self.d.nparams,
+                num_params: self.num_params()?,
                 num_indices: self.nindices[idx],
                 all: self.ind_names.clone(),
                 ctors: it.ctors.iter().map(|c| c.name).collect(),
@@ -821,6 +845,7 @@ impl<'d> AddInductive<'d> {
         Ok(())
     }
 
+    #[allow(clippy::indexing_slicing)] // a type of the block indexes its per-type lists; the arguments' count is checked first
     fn is_valid_ind_app_idx<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -860,9 +885,10 @@ impl<'d> AddInductive<'d> {
     ) -> R<Option<usize>> {
         // spec 014 FR54: a type that names none of the block's types is no recursive argument
         // whatever it reduces to: the constants it unfolds were declared before the block, so
-        // their values cannot name its types either (Lean's `is_rec_argument` brings it to weak
-        // head normal form first, which for most fields unfolds definitions for nothing).
-        if !self.has_ind_occ(tc, t) {
+        // their values cannot name its types either. Lean's `is_rec_argument` brings it to weak
+        // head normal form first, as `check_positivity` did without failing, but for an `unsafe`
+        // block, whose fields it does not check.
+        if !self.d.is_unsafe && !self.has_ind_occ(tc, t) && !tc.whole_context() {
             return Ok(None);
         }
         let mut t = tc.whnf(t)?;
@@ -906,6 +932,7 @@ impl<'d> AddInductive<'d> {
         }
     }
 
+    #[allow(clippy::indexing_slicing)] // `i` runs below the block's parameter count
     fn check_constructors<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -983,7 +1010,7 @@ impl<'d> AddInductive<'d> {
     ) -> R<()> {
         for it in &self.d.types {
             for (cidx, c) in it.ctors.iter().enumerate() {
-                let mut arity = 0;
+                let mut arity = 0usize;
                 let mut t = c.ty;
                 while let Some((_, b)) = Self::pi_parts(tc, t) {
                     t = b;
@@ -997,8 +1024,11 @@ impl<'d> AddInductive<'d> {
                     },
                     induct: it.name,
                     cidx: cidx as u32,
-                    num_params: self.d.nparams,
-                    num_fields: arity - self.d.nparams,
+                    num_params: self.num_params()?,
+                    num_fields: match u32::try_from(arity - self.nparams) {
+                        Ok(n) => n,
+                        Err(_) => return crate::error::decline("an index or a count past 2^32"),
+                    },
                     is_unsafe: self.d.is_unsafe,
                 });
                 add_to_overlay(tc, info.clone())?;
@@ -1015,18 +1045,16 @@ impl<'d> AddInductive<'d> {
         if self.is_not_zero {
             return Ok(false);
         }
-        if self.d.types.len() > 1 {
-            return Ok(true);
-        }
-        let n = self.d.types[0].ctors.len();
-        if n > 1 {
-            return Ok(true);
-        }
-        if n == 0 {
-            return Ok(false);
-        }
+        let [t] = self.d.types.as_slice() else {
+            return Ok(self.d.types.len() > 1);
+        };
+        let ctor = match t.ctors.as_slice() {
+            [] => return Ok(false),
+            [c] => c,
+            _ => return Ok(true),
+        };
         // spec 014 FR54: each domain instantiated with the locals before it, the result type once.
-        let mut ty = self.d.types[0].ctors[0].ty;
+        let mut ty = ctor.ty;
         let mut i = 0;
         let mut to_check = Vec::new();
         let mut crossed: Vec<ExprId> = Vec::new();
@@ -1072,6 +1100,7 @@ impl<'d> AddInductive<'d> {
         Ok(())
     }
 
+    #[allow(clippy::indexing_slicing)] // one type and one constructor, checked above
     fn init_k_target<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1095,6 +1124,7 @@ impl<'d> AddInductive<'d> {
         }
     }
 
+    #[allow(clippy::indexing_slicing)] // an application of the block's type, checked to have its parameters and indices
     fn get_i_indices<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1117,6 +1147,7 @@ impl<'d> AddInductive<'d> {
     /// constructor of `n` fields rebuilt its type `n` times). Which fields are recursive is
     /// found once per constructor (`is_rec_argument` brings each field's type to weak head
     /// normal form, and the recursor's infos and its rules both ask).
+    #[allow(clippy::indexing_slicing)] // below the block's parameter count; positions found in the fields they index
     fn ctor_fields<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1183,6 +1214,7 @@ impl<'d> AddInductive<'d> {
         Ok((xs, it_idx, it_indices))
     }
 
+    #[allow(clippy::indexing_slicing)] // a type of the block indexes its per-type lists; parameters below their count
     fn mk_rec_infos<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1291,6 +1323,7 @@ impl<'d> AddInductive<'d> {
         (cs, minors)
     }
 
+    #[allow(clippy::indexing_slicing)] // a type of the block indexes its per-type lists; a minor premise per constructor, in order
     fn mk_rec_rules<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1337,6 +1370,7 @@ impl<'d> AddInductive<'d> {
         Ok(rules)
     }
 
+    #[allow(clippy::indexing_slicing)] // a type of the block indexes its per-type lists
     fn declare_recursors<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1367,7 +1401,7 @@ impl<'d> AddInductive<'d> {
                     ty: rec_ty,
                 },
                 all: self.ind_names.clone(),
-                num_params: self.d.nparams,
+                num_params: self.num_params()?,
                 num_indices: self.nindices[d_idx],
                 num_motives: cs.len() as u32,
                 num_minors: minors.len() as u32,
@@ -1381,6 +1415,7 @@ impl<'d> AddInductive<'d> {
         Ok(())
     }
 
+    #[allow(clippy::indexing_slicing)] // a type of the block indexes its per-type lists
     fn check_recursors<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1440,6 +1475,7 @@ struct ElimState<'d> {
 }
 
 impl ElimNested {
+    #[allow(clippy::indexing_slicing)] // a non-empty block (checked above) and its queue's positions
     fn run<const FLAT: bool, L: crate::loader::EnvLoader>(
         tc: &mut BlockTc<'_, '_, FLAT, L>,
         d: &IndDecl,
@@ -1528,6 +1564,7 @@ impl ElimNested {
         Ok(replace_prefix(tc.st(), cname, aux_i, i_name))
     }
 
+    #[allow(clippy::indexing_slicing)] // an application to all the parameters, checked above
     fn restore_nested<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1683,6 +1720,7 @@ impl ElimState<'_> {
         Ok(instantiate_rev(tc.st(), e, args))
     }
 
+    #[allow(clippy::indexing_slicing)] // `np <= args.len()`, checked above
     fn is_nested_inductive_app<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1731,6 +1769,7 @@ impl ElimState<'_> {
         Ok(Some(iv))
     }
 
+    #[allow(clippy::indexing_slicing)] // an application to all the parameters (`is_nested_inductive_app`)
     fn replace_if_nested<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1908,7 +1947,8 @@ mod name_tests {
 
 /// Checks an inductive block as an export states it: the block's types and constructors are
 /// checked as Lean's kernel does, and every constant the kernel generates must equal (up to binder
-/// names and binder infos) the one the export states, with no extra constants.
+/// names and binder infos) the one the export states, with no extra constants ([`same_block`]).
+#[allow(clippy::indexing_slicing)] // a position found in the constructors, and their marks
 pub(crate) fn check_inductive_block<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc: &mut BlockTc<'_, '_, FLAT, L>,
     types: &[InductiveVal],
@@ -1924,8 +1964,8 @@ pub(crate) fn check_inductive_block<const FLAT: bool, L: crate::loader::EnvLoade
         let mut ics = Vec::new();
         for &cn in &t.ctors {
             let Some(k) = ctors.iter().position(|c| c.cval.name == cn) else {
-                return reject(format!(
-                    "missing constructor '{}'",
+                return malformed(format!(
+                    "'{}' is missing from its inductive type",
                     tc.st().name_to_string(cn)
                 ));
             };
@@ -1949,34 +1989,53 @@ pub(crate) fn check_inductive_block<const FLAT: bool, L: crate::loader::EnvLoade
     }
     let decl = IndDecl {
         lparams: first.cval.level_params.clone(),
-        nparams: first.num_params,
+        nparams: u64::from(first.num_params),
         types: itypes,
         is_unsafe: first.is_unsafe,
     };
-    let generated = add_inductive(tc, &decl)?;
-    let mut exported: Vec<ConstantInfo> = Vec::new();
-    exported.extend(types.iter().cloned().map(ConstantInfo::Induct));
-    exported.extend(ctors.iter().cloned().map(ConstantInfo::Ctor));
-    exported.extend(recs.iter().cloned().map(ConstantInfo::Rec));
-    if generated.len() != exported.len() {
-        return reject("the inductive block does not have the constants the kernel generates");
-    }
-    let st = tc.st();
-    for g in &generated {
-        let Some(e) = exported.iter().find(|e| e.name() == g.name()) else {
-            return reject(format!(
-                "the export lacks the generated constant '{}'",
-                st.name_to_string(g.name())
-            ));
+    let made = add_inductive(tc, &decl)?;
+    let exported = (types.iter().cloned().map(ConstantInfo::Induct))
+        .chain(ctors.iter().cloned().map(ConstantInfo::Ctor))
+        .chain(recs.iter().cloned().map(ConstantInfo::Rec));
+    same_block(&*tc.st(), &made, &exported.collect::<Vec<_>>())
+}
+
+/// Whether an export's constants of an inductive block are those the kernel made of it. Lean's replay
+/// (`checkPostponedConstructors` and `checkPostponedRecursors`, src/Lean/Replay.lean) compares the
+/// constructors, then the recursors, each in the order of a `NameSet`, and rejects the first that differs;
+/// the rest of what the block's types make it works out itself and does not compare. The checks of later
+/// declarations read that from the export's constants here, so an export that says otherwise is refused.
+fn same_block<T: Terms>(st: &T, made: &[ConstantInfo], exported: &[ConstantInfo]) -> R<()> {
+    let mut differ: Vec<(u8, &ConstantInfo)> = (exported.iter())
+        .filter(|e| !made.iter().any(|g| same_constant(st, g, e)))
+        .map(|e| match e {
+            ConstantInfo::Ctor(_) => (0, e),
+            ConstantInfo::Rec(_) => (1, e),
+            _ => (2, e),
+        })
+        .collect();
+    differ.sort_by_key(|&(kind, e)| (kind, st.name_hash(e.name())));
+    let name = |c: &ConstantInfo| st.name_to_string(c.name());
+    if let Some(&(kind, e)) = differ.first() {
+        let what = match kind {
+            0 => "constructor",
+            1 => "recursor",
+            _ => {
+                return malformed(format!(
+                    "inductive type '{}' is not described as its constructors make it",
+                    name(e)
+                ));
+            }
         };
-        if !same_constant(&*st, g, e) {
-            return reject(format!(
-                "the exported '{}' differs from the one the kernel generates",
-                st.name_to_string(g.name())
-            ));
-        }
+        let is_made = made.iter().any(|g| g.name() == e.name());
+        let why = if is_made { "Invalid" } else { "No such" };
+        let detail = Detail::NotAsMade(e.name());
+        return reject_as(format!("{why} {what} {}", name(e)), detail, false);
     }
-    Ok(())
+    match (made.iter()).find(|g| !exported.iter().any(|e| e.name() == g.name())) {
+        Some(g) => malformed(format!("'{}' is missing from its inductive type", name(g))),
+        None => Ok(()),
+    }
 }
 
 fn same_cval<T: Terms>(st: &T, a: &ConstantVal, b: &ConstantVal) -> bool {

@@ -293,32 +293,9 @@ pub fn eval_user_widget_definition(
     m: &mut MetaM<'_>,
     id: &Name,
 ) -> Result<UserWidgetDefinition, Exception> {
-    use crate::meta::prelude::{CoreOps as _, TraceM as _};
-    let env = m.inner().env();
-    let opts = m.inner().options().clone();
-    let type_name = Name::str(
-        Name::str(
-            Name::str(Name::anonymous(), LString::new("Lean")),
-            LString::new("Widget"),
-        ),
-        LString::new("UserWidgetDefinition"),
-    );
-    let r: lean_types::init::prelude::Except<LString, UserWidgetDefinition> = Value::from_obj(
-        crate::env::environment::eval_const_check(env, &opts, type_name, id.clone()),
-    );
-    match r.view() {
-        lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
-        lean_types::init::prelude::ExceptView::Error { a0 } => {
-            // `throwError` in `MetaM`: `addMessageContextFull`.
-            let msg = crate::data::vocab::message::message_of_format(
-                lean_types::init::data::format::basic::Format::text(a0.clone()),
-            );
-            let r = m.inner().ref_();
-            let msg = m.add_message_context(msg)?;
-            Err(Exception::error(r, msg))
-        }
-        _ => unreachable!(),
-    }
+    let type_name = crate::server::support::name(&["Lean", "Widget", "UserWidgetDefinition"]);
+    let definition = crate::core::rt::monad_env::env_eval_const_check(m, type_name, id)?;
+    Ok(UserWidgetDefinition::from_obj(definition))
 }
 
 /// `env.find? id |>.filter (·.type.isConstOf ``UserWidgetDefinition) |>.mapM fun _ => return
@@ -487,10 +464,6 @@ pub fn eval_widget_instance_unsafe_ported(
 pub mod exports {
 
     /// `evalModuleUnsafe e` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.Widget.UserWidget.0.Lean.Widget.evalModuleUnsafe",
-        boxed
-    )]
     pub fn eval_module_unsafe(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -498,10 +471,6 @@ pub mod exports {
         super::eval_module_unsafe_ported(m, e)
     }
     /// `evalWidgetInstanceUnsafe e` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.Widget.UserWidget.0.Lean.Widget.evalWidgetInstanceUnsafe",
-        boxed
-    )]
     pub fn eval_widget_instance_unsafe(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -549,6 +518,7 @@ pub mod exports {
     }
     #[lean_obj::lean_export("Lean.Widget.widgetInfosAt?")]
     pub fn widget_infos_at_q(text: FileMap, t: InfoTree, hover_line: Nat) -> List<UserWidgetInfo> {
+        crate::env::raw_fields::read_the_file();
         super::widget_infos_at_q(text, t, hover_line)
     }
 }
@@ -623,20 +593,21 @@ pub(crate) fn add_panel_widget_env(
     env: lean_types::lean::environment::LeanEnvironment,
     h: u64,
     n: Name,
-    kind: u8,
+    kind: lean_types::lean::attributes::AttributeKind,
     ns: Name,
 ) -> lean_types::lean::environment::LeanEnvironment {
+    use lean_types::lean::attributes::AttributeKind;
     let entry: Prod<Hash, Name> = Prod::new(Boxed::new(h), n);
     match kind {
-        0 => {
+        AttributeKind::Global => {
             crate::env::scoped_env_extension::add_entry(panel_widgets_ext(), env, entry.into_obj())
         }
-        1 => crate::env::scoped_env_extension::add_local_entry(
+        AttributeKind::Local => crate::env::scoped_env_extension::add_local_entry(
             panel_widgets_ext(),
             env,
             entry.into_obj(),
         ),
-        _ => crate::env::scoped_env_extension::add_scoped_entry(
+        AttributeKind::Scoped => crate::env::scoped_env_extension::add_scoped_entry(
             panel_widgets_ext(),
             env,
             ns,
@@ -743,53 +714,6 @@ pub fn erase_panel_widget(
     h: u64,
 ) -> Obj {
     modify_panel_widgets(&inst_menv, erase_fn(h))
-}
-
-/// `evalUserWidgetDefinitionUnsafe id`: `ofExcept <| (← getEnv).evalConstCheck UserWidgetDefinition
-/// (← getOptions) ``UserWidgetDefinition id`.
-#[lean_obj::lean_export("_private.Lean.Widget.UserWidget.0.Lean.Widget.evalUserWidgetDefinitionUnsafe", erased = [0], red_arg(x1, x2, x3, x4, x5))]
-pub fn eval_user_widget_definition_unsafe(
-    inst_monad: lean_types::init::prelude::Monad<Obj>,
-    inst_menv: lean_types::lean::environment::MonadEnv<Obj>,
-    inst_options: lean_types::lean::data::options::MonadOptions<Obj>,
-    inst_error: lean_types::lean::exception::MonadError<Obj>,
-    id: Name,
-) -> Obj {
-    use crate::data::monad::Dict;
-    use lean_types::lean::environment::MonadEnvApi as _;
-    let d = Dict::new(&inst_monad);
-    let get_env = inst_menv.get_env().clone();
-    let caps = vec![
-        d.inst(),
-        inst_options.into_obj(),
-        inst_error.into_obj(),
-        id.into_obj(),
-    ];
-    d.bind_with(get_env, caps, |c, env| {
-        use lean_types::lean::data::options::{MonadOptions, MonadOptionsApi as _};
-        let d = Dict::of(&c[0]);
-        let get_options = MonadOptions::<Obj>::cast_ref(&c[1]).get_options().clone();
-        let caps = vec![c[0].clone(), c[2].clone(), c[3].clone(), env];
-        d.bind_with(get_options, caps, |c, opts| {
-            let ty = ["Lean", "Widget", "UserWidgetDefinition"]
-                .iter()
-                .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)));
-            let env = lean_types::lean::environment::LeanEnvironment::from_obj(c[3].clone());
-            let opts = lean_types::lean::data::options::Options::from_obj(opts);
-            let r = crate::env::environment::eval_const_check(
-                env,
-                &opts,
-                ty,
-                Name::from_obj(c[2].clone()),
-            );
-            crate::env::exception::of_except(
-                Value::from_obj(c[0].clone()),
-                Value::from_obj(c[1].clone()),
-                Value::from_obj(string_to_message_data_pap().into_obj()),
-                Value::from_obj(r),
-            )
-        })
-    })
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

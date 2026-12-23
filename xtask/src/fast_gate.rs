@@ -24,6 +24,7 @@ pub const LOCAL: &[(&str, &[&str])] = &[
     ("slean-olean", &["export", "ndjson"]),
     ("slean-snapshot", &["snapshot"]),
     ("slean-oracle", &[]),
+    ("slean-test-env", &[]),
 ];
 
 /// Crates whose changes reach everything (the object model, the runtime, the environment, the
@@ -245,7 +246,7 @@ pub const UNIT_TESTS_UNLINKED: &[(&str, &str)] = &[];
 /// (`lean_alloc_object`, `lean_mk_string_unchecked`, ...).
 pub const UNIT_TEST_FEATURES: &[(&str, &str)] = &[
     ("slean-rt-core", "abi"),
-    // its lib tests (the AOT library's among them) link Lean's runtime
+    // its lib tests link Lean's runtime
     ("slean-driver", "slean-runtime"),
     // tests/unit links the runtime as slean's binary does
     ("slean-lean", "test-runtime"),
@@ -424,7 +425,7 @@ pub fn selection(t: &Tier, costs: &BTreeMap<String, f64>) -> (BTreeSet<String>, 
 pub fn changed_paths(root: &Path, base: &str) -> Vec<String> {
     let run = |args: &[&str]| {
         std::process::Command::new("git")
-            .args(args)
+            .args(crate::push::both_names(args))
             .current_dir(root)
             .output()
             .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
@@ -629,10 +630,12 @@ mod tests {
         assert_eq!(
             tier(&v(&[
                 "specs/004-gates-and-benchmarks/spec.md",
-                "perf/startup-gate.txt"
+                "perf/OPPORTUNITIES.md"
             ])),
             Tier::Docs
         );
+        // A gate's ceiling raised is no documentation.
+        assert_ne!(tier(&v(&["perf/startup-gate.txt"])), Tier::Docs);
         assert_eq!(tier(&v(&["xtask/src/oracle.rs"])), Tier::Tool);
         match tier(&v(&["engines/slean-sat/src/a.rs", "specs/x.md"])) {
             Tier::Local { crates, keywords } => {

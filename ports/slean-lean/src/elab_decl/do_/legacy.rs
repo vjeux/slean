@@ -1824,12 +1824,17 @@ type MSt = lean_types::init::prelude::State;
 type MRes<T> = lean_types::init::prelude::Result<lean_types::init::prelude::Exception, MSt, T>;
 
 /// The current namespace and `open`s of `Lean/Elab/Do/Legacy.lean`, latest first.
-const LEGACY_NS: &[&str] = &[
-    "Lean.Elab.Term.Do",
-    "Lean.TSyntax.Compat",
-    "Lean.Meta",
-    "Lean.Parser.Term",
-];
+/// The namespaces a quotation's `(` carries: the file's `open`s after the namespace it stands in.
+macro_rules! quotation_ns {
+    ($($id:ident = $ns:literal;)*) => {
+        $(const $id: &[&str] = &[$ns, "Lean.TSyntax.Compat", "Lean.Meta", "Lean.Parser.Term"];)*
+    };
+}
+quotation_ns! {
+    DO_NS = "Lean.Elab.Term.Do";
+    TO_TERM_NS = "Lean.Elab.Term.Do.ToTerm";
+    TO_CODE_BLOCK_NS = "Lean.Elab.Term.Do.ToCodeBlock";
+}
 
 macro_rules! lkinds {
     ($($id:ident = [$($p:literal),*];)*) => {
@@ -1865,7 +1870,7 @@ pub fn mk_unit(ctx: &MCtx, st: MSt) -> MRes<Syntax> {
             crate::elab_decl::quote::pre_ns("PUnit"),
         ],
     );
-    mres_ok(q.type_ascription(unit, ty, LEGACY_NS), st)
+    mres_ok(q.type_ascription(unit, ty, DO_NS), st)
 }
 
 /// `mkPureUnit` (private): ``(pure PUnit.unit)``.
@@ -2030,12 +2035,14 @@ fn q_const(q: &crate::elab_decl::quote::Q, raw: &str, decl: &str, with_ns: bool)
     q.ident(raw, crate::elab_decl::quote::name_of_dotted(&val), pre)
 }
 
-/// `(e)` (`Term.paren`).
+/// `(e)` (`Term.paren`) in `ToTerm`.
 fn q_paren(q: &crate::elab_decl::quote::Q, e: Syntax) -> Syntax {
-    let lp = q.node(
-        QK_HYG_LPAREN.get(),
-        vec![q.atom("("), q.hygiene_info(LEGACY_NS)],
-    );
+    q_paren_in(q, TO_TERM_NS, e)
+}
+
+/// `(e)` (`Term.paren`) in the namespace `ns`.
+fn q_paren_in(q: &crate::elab_decl::quote::Q, ns: &[&str], e: Syntax) -> Syntax {
+    let lp = q.node(QK_HYG_LPAREN.get(), vec![q.atom("("), q.hygiene_info(ns)]);
     q.node(QK_PAREN.get(), vec![lp, e, q.atom(")")])
 }
 
@@ -2061,11 +2068,11 @@ fn q_mprod(q: &crate::elab_decl::quote::Q, a: Syntax, b: Syntax) -> Syntax {
     q_app_n(q, q_const(q, "MProd.mk", "MProd.mk", true), vec![a, b])
 }
 
-/// The `default` an `unreachable!` in `MacroM` evaluates to.
-fn macro_unreachable<T: Value>(st: MSt) -> MRes<T> {
-    use lean_types::init::prelude::{ExceptionApi, ResultApi};
-    MRes::error(
-        lean_types::init::prelude::Exception::error(Syntax::missing(), lean_obj::LString::new("")),
+/// `unreachable!` in `MacroM`: its report, then the result's default.
+fn macro_unreachable<T: Value>(default: T, decl: &str, line: u64, col: u64, st: MSt) -> MRes<T> {
+    let decl = format!("Lean.Elab.Term.Do.{decl}");
+    mres_ok(
+        crate::data::panic::unreachable_at(default, "Lean.Elab.Do.Legacy", &decl, line, col),
         st,
     )
 }
@@ -2106,7 +2113,9 @@ pub fn return_to_term(val: Syntax, c: &ToTermContext, ctx: &MCtx, st: MSt) -> MR
                 let m = q_mprod(&q, q_paren(&q, some), u);
                 q_pure_of(&q, "ForInStep.done", "ForInStep.done", vec![q_paren(&q, m)])
             }
-            TKind::NestedBC => return macro_unreachable(st),
+            TKind::NestedBC => {
+                return macro_unreachable(Syntax::missing(), "ToTerm.returnToTerm", 1006, 24, st);
+            }
             TKind::NestedPR => {
                 q_pure_of(&q, "DoResultPR.«return»", "DoResultPR.return", vec![val, u])
             }
@@ -2134,7 +2143,12 @@ pub fn continue_to_term(c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> 
     mbind(mk_u_var_tuple(c, ctx, st), |u, st| {
         let q = crate::elab_decl::quote::Q::of_macro(ctx);
         let r = match kind {
-            TKind::Regular | TKind::NestedPR => return macro_unreachable(st),
+            TKind::Regular => {
+                return macro_unreachable(Syntax::missing(), "ToTerm.continueToTerm", 1015, 24, st);
+            }
+            TKind::NestedPR => {
+                return macro_unreachable(Syntax::missing(), "ToTerm.continueToTerm", 1019, 24, st);
+            }
             TKind::ForIn => q_pure_of(&q, "ForInStep.yield", "ForInStep.yield", vec![u]),
             TKind::ForInWithReturn => {
                 let m = q_mprod(&q, q_const(&q, "none", "Option.none", false), u);
@@ -2172,7 +2186,12 @@ pub fn break_to_term(c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
     mbind(mk_u_var_tuple(c, ctx, st), |u, st| {
         let q = crate::elab_decl::quote::Q::of_macro(ctx);
         let r = match kind {
-            TKind::Regular | TKind::NestedPR => return macro_unreachable(st),
+            TKind::Regular => {
+                return macro_unreachable(Syntax::missing(), "ToTerm.breakToTerm", 1027, 24, st);
+            }
+            TKind::NestedPR => {
+                return macro_unreachable(Syntax::missing(), "ToTerm.breakToTerm", 1031, 24, st);
+            }
             TKind::ForIn => q_pure_of(&q, "ForInStep.done", "ForInStep.done", vec![u]),
             TKind::ForInWithReturn => {
                 let m = q_mprod(&q, q_const(&q, "none", "Option.none", false), u);
@@ -2220,7 +2239,7 @@ fn q_fun(q: &crate::elab_decl::quote::Q, binder: Syntax, body: Syntax) -> Syntax
 /// `(_ : PUnit)`.
 fn q_unit_binder(q: &crate::elab_decl::quote::Q) -> Syntax {
     let hole = q.node(QK_HOLE.get(), vec![q.atom("_")]);
-    q.type_ascription(hole, q_const(q, "PUnit", "PUnit", true), LEGACY_NS)
+    q.type_ascription(hole, q_const(q, "PUnit", "PUnit", true), TO_TERM_NS)
 }
 
 /// `ToTerm.actionTerminalToTerm action`.
@@ -2278,7 +2297,15 @@ pub fn action_terminal_to_term(
                         vec![a2.clone(), q_fun(&q, q_unit_binder(&q), body)],
                     )
                 }
-                TKind::NestedBC => return macro_unreachable(st),
+                TKind::NestedBC => {
+                    return macro_unreachable(
+                        Syntax::missing(),
+                        "ToTerm.actionTerminalToTerm",
+                        1042,
+                        24,
+                        st,
+                    );
+                }
                 TKind::NestedPR => bind_y("DoResultPR.«pure»", "DoResultPR.pure"),
                 TKind::NestedSBC => bind_y("DoResultSBC.«pureReturn»", "DoResultSBC.pureReturn"),
                 TKind::NestedPRBC => bind_y("DoResultPRBC.«pure»", "DoResultPRBC.pure"),
@@ -2327,7 +2354,7 @@ pub fn seq_to_term(
                 c.m().clone(),
                 vec![q_const(&q2, "PUnit", "PUnit", true)],
             );
-            q2.type_ascription(a2.clone(), ty, LEGACY_NS)
+            q2.type_ascription(a2.clone(), ty, TO_TERM_NS)
         };
         // ``(Bind.bind $action (fun (_ : PUnit) => $k))``
         let f = q_paren(&q, q_fun(&q, q_unit_binder(&q), k.clone()));
@@ -2465,11 +2492,11 @@ pub fn decl_to_term(
                             q2.type_ascription(
                                 action.clone(),
                                 q_app_n(&q2, c.m().clone(), vec![ty.clone()]),
-                                LEGACY_NS,
+                                TO_TERM_NS,
                             )
                         };
                         // ``(Bind.bind $action (fun ($id:ident : $type) => $k))``
-                        let binder = q.type_ascription(id, ty, LEGACY_NS);
+                        let binder = q.type_ascription(id, ty, TO_TERM_NS);
                         let f = q_paren(&q, q_fun(&q, binder, k));
                         mres_ok(
                             q_app_n(
@@ -2854,7 +2881,7 @@ fn to_term_go(code: Code, c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax
                     c.m().clone(),
                     vec![q.node(QK_HOLE.get(), vec![q.atom("_")])],
                 );
-                let rhs = q.type_ascription(rhs, ty, LEGACY_NS);
+                let rhs = q.type_ascription(rhs, ty, TO_TERM_NS);
                 let opt_var = match alt.var_q().get() {
                     Some(var) => mk_node_none(
                         &name_of(&["null"]),
@@ -2951,7 +2978,7 @@ fn to_term_go(code: Code, c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax
             let _ = ctx.r#ref();
             mres_ok(r, st)
         }
-        _ => macro_unreachable(st),
+        _ => unreachable!("Code has twelve constructors"),
     }
 }
 
@@ -2979,8 +3006,16 @@ pub fn mk_nested_kind(a: bool, r: bool, bc: bool) -> TKind {
         (true, true, false) => TKind::NestedPR,
         (true, false, true) | (false, true, true) => TKind::NestedSBC,
         (true, true, true) => TKind::NestedPRBC,
-        // `unreachable!`: `default`
-        (false, false, false) => TKind::Regular,
+        (false, false, false) => {
+            crate::data::panic::unreachable_at(
+                lean_obj::Obj::boxed(0),
+                "Lean.Elab.Do.Legacy",
+                "Lean.Elab.Term.Do.ToTerm.mkNestedKind",
+                1202,
+                27,
+            );
+            TKind::Regular
+        }
     }
 }
 
@@ -3261,7 +3296,15 @@ pub fn match_nested_term_result(
                     n.alt("continue", &["u"], n.cont()),
                 ]),
             ]),
-            (false, false, false) => return macro_unreachable(st),
+            (false, false, false) => {
+                return macro_unreachable(
+                    List::nil(),
+                    "ToTerm.matchNestedTermResult",
+                    1258,
+                    27,
+                    st,
+                );
+            }
         };
         mres_ok(to_do_elems(block), st)
     })
@@ -3567,7 +3610,7 @@ fn mk_jmp(
     r: Syntax,
     rs: VarSet,
     val: Syntax,
-    mk_jp_body: impl FnOnce(Syntax, &MCtx, MSt) -> MRes<Code> + 'static,
+    mk_jp_body: impl Fn(Syntax, &MCtx, MSt) -> MRes<Code> + 'static,
 ) -> R<Code> {
     use lean_types::BoxedApi;
     let xs = var_set_to_array(rs);
@@ -3584,14 +3627,10 @@ fn mk_jmp(
             lean_types::Boxed::new(false),
         ),
     );
-    let f = std::cell::RefCell::new(Some(mk_jp_body));
     let x = Closure::from_fn_local(2, move |args| {
         let ctx = MCtx::cast_ref(&args[0]);
         let st = MSt::from_obj(args[1].clone());
-        match f.borrow_mut().take() {
-            Some(g) => g(y_fresh.clone(), ctx, st).into_obj(),
-            None => macro_unreachable::<Code>(st).into_obj(),
-        }
+        mk_jp_body(y_fresh.clone(), ctx, st).into_obj()
     });
     let jp_body = Code::from_obj(crate::elab::util::lift_macro_m(m, &x.into_obj())?);
     let jp = add_fresh_jp(m, jps, LArray::from_vec(ps), jp_body)?;
@@ -3664,7 +3703,7 @@ fn pull_exit_points_aux(m: &mut TermM<'_>, jps: &mut Vec<JPDecl>, rs: VarSet, c:
                 r#ref.clone(),
                 rs,
                 val.clone(),
-                move |y, _ctx, st| mres_ok(Code::r#return(r, y), st),
+                move |y, _ctx, st| mres_ok(Code::r#return(r.clone(), y), st),
             )
         }
         CodeView::Action { action } => {
@@ -4275,7 +4314,7 @@ fn destruct_tuple_destruct(
                 },
             )
         }
-        _ => macro_unreachable(st),
+        _ => macro_unreachable(Syntax::missing(), "destructTuple.destruct", 862, 13, st),
     }
 }
 
@@ -4366,7 +4405,7 @@ fn q_ensure_for(q: &crate::elab_decl::quote::Q, e: Syntax) -> Syntax {
 /// `Pure.pure (ensure_expected_type% "type mismatch, `for`" PUnit.unit)` (`doExpr`).
 fn q_pure_unit_for(q: &crate::elab_decl::quote::Q) -> Syntax {
     let unit = q_const(q, "PUnit.unit", "PUnit.unit", true);
-    let e = q_paren(q, q_ensure_for(q, unit));
+    let e = q_paren_in(q, TO_CODE_BLOCK_NS, q_ensure_for(q, unit));
     q.node(
         QK_DO_EXPR.get(),
         vec![q_app_n(
@@ -4412,8 +4451,8 @@ pub fn do_for_to_code(
         // Extract second element
         let decl = decls[1].clone();
         if !slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&decl, 0)) {
-            return term_throw_error_at(
-                m.inner_mut(),
+            return crate::core::rt::monad_env::throw_error_at(
+                m,
                 &arg(&decl, 0),
                 text("the proof annotation here has not been implemented yet"),
             );
@@ -4487,7 +4526,7 @@ pub fn do_for_to_code(
             );
             let lp = q.node(
                 QK_HYG_LPAREN.get(),
-                vec![q.atom("("), q.hygiene_info(LEGACY_NS)],
+                vec![q.atom("("), q.hygiene_info(TO_CODE_BLOCK_NS)],
             );
             let tuple = q.node(
                 QK_TUPLE.get(),
@@ -4560,7 +4599,7 @@ pub fn do_for_to_code(
     }
     let df = do_for.clone();
     tcb_with_ref(m, &df, move |m| {
-        let d0 = decls[0].clone();
+        let d0 = crate::data::panic::elem(&decls, 0, lean_types::init::prelude::SyntaxApi::missing);
         let h_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&d0, 0)) {
             None
         } else {
@@ -4637,16 +4676,20 @@ pub fn do_for_to_code(
             let none_t = q.type_ascription(
                 q_const(&q, "none", "Option.none", false),
                 opt_type.clone(),
-                LEGACY_NS,
+                TO_CODE_BLOCK_NS,
             );
-            let init = q_paren(&q, q_mprod(&q, none_t, uvars_tuple.clone()));
+            let init = q_paren_in(
+                &q,
+                TO_CODE_BLOCK_NS,
+                q_mprod(&q, none_t, uvars_tuple.clone()),
+            );
             // `(r : MProd $optType _)`
             let mprod_ty = q_app_n(
                 &q,
                 q_const(&q, "MProd", "MProd", true),
                 vec![opt_type, q.node(QK_HOLE.get(), vec![q.atom("_")])],
             );
-            let r_binder = q.type_ascription(id("r"), mprod_ty, LEGACY_NS);
+            let r_binder = q.type_ascription(id("r"), mprod_ty, TO_CODE_BLOCK_NS);
             // `let r := r.2; $forInBody`
             let body = q_let_ident(&q, id("r"), q_proj(&q, id("r"), "2"), for_in_body);
             let term = for_in(with_h(vec![x.clone()], r_binder), init, body);
@@ -4885,7 +4928,11 @@ pub fn do_try_to_code(
         let catch_term = to_term(m, c.code_block().clone())?;
         let q = crate::elab_decl::quote::Q::of_core(m.inner().inner().inner().ctx());
         // `(fun $(«catch».x):ident => $catchTerm)`
-        let f = q_paren(&q, q_fun_n(&q, vec![c.x().clone()], catch_term));
+        let f = q_paren_in(
+            &q,
+            TO_CODE_BLOCK_NS,
+            q_fun_n(&q, vec![c.x().clone()], catch_term),
+        );
         let t = if slean_init::core_data::init::meta::defs::syntax_is_none(c.opt_type()) {
             // ``(MonadExcept.tryCatch $term (fun $(«catch».x):ident => $catchTerm))``
             q_app_n(
@@ -4992,8 +5039,8 @@ fn expand_nested_action_aux(
                     .all(|(x, y)| slean_init::core_data::init::meta::defs::syntax_struct_eq(x, y))
         };
         if !alts.iter().all(|a| same(&a.1)) {
-            return term_throw_error_at(
-                m.inner_mut(),
+            return crate::core::rt::monad_env::throw_error_at(
+                m,
                 &stx,
                 text(
                     "cannot lift `(<- ...)` over inconsistent syntax variants, consider lifting out the binding manually",
@@ -5028,8 +5075,8 @@ fn expand_nested_action_aux(
     if dm::name_eq(&k, QK_NESTED_ACTION.get()) && !in_quot {
         return tcb_with_fresh_macro_scope(m, |m| {
             if in_binder {
-                return term_throw_error_at(
-                    m.inner_mut(),
+                return crate::core::rt::monad_env::throw_error_at(
+                    m,
                     &stx,
                     text(
                         "cannot lift `(<- ...)` over a binder, this error usually happens when you are trying to lift a method nested in a `fun`, `let`, or `match`-alternative, and it can often be fixed by adding a missing `do`",
@@ -5054,8 +5101,8 @@ fn expand_nested_action_aux(
             let term_arg = if crate::elab_decl::dm::name_eq(&kind(&a), QK_DO_EXPR.get()) {
                 arg(&a, 0)
             } else if is_do_elem {
-                return term_throw_error_at(
-                    m.inner_mut(),
+                return crate::core::rt::monad_env::throw_error_at(
+                    m,
                     &a,
                     text(
                         "the legacy `do` elaborator only supports a term after `←`; use `set_option backward.do.legacy false` to enable the new elaborator with full `doElem` support",

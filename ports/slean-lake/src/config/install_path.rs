@@ -453,7 +453,7 @@ fn lean_install_get(sysroot: &FilePath, collocated: bool) -> Obj {
     let githash = if collocated {
         slean_init::core_data::init::meta::defs::githash()
     } else {
-        let args = spawn_args(&s(&lean_exe(sysroot.clone())), &["--githash"]);
+        let args = spawn_args(&s(&lean_exe(sysroot.clone())), &["--githash"], None);
         match slean_init::system::init::system::io::output(args, LOption::none()) {
             Ok(out) => LString::new(trim(out.stdout().as_str())),
             Err(_) => LString::new(""),
@@ -508,8 +508,12 @@ fn s(p: &FilePath) -> String {
     p.to_string().as_str().to_string()
 }
 
-/// `{cmd, args}` with the other `SpawnArgs` fields at their defaults.
-fn spawn_args(cmd: &str, args: &[&str]) -> lean_types::init::system::io::SpawnArgs {
+/// `{cmd, args, cwd := dir}` with the other `SpawnArgs` fields at their defaults.
+fn spawn_args(
+    cmd: &str,
+    args: &[&str],
+    dir: Option<&FilePath>,
+) -> lean_types::init::system::io::SpawnArgs {
     use lean_types::init::system::io::{
         SpawnArgs, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi,
     };
@@ -519,16 +523,16 @@ fn spawn_args(cmd: &str, args: &[&str]) -> lean_types::init::system::io::SpawnAr
         cfg,
         LString::new(cmd),
         args,
-        LOption::none(),
+        LOption::from_option(dir.cloned()),
         LArray::new(),
         true,
         false,
     )
 }
 
-fn lean_sysroot(lean: &str) -> Option<FilePath> {
+fn lean_sysroot(lean: &str, dir: Option<&FilePath>) -> Option<FilePath> {
     match slean_init::system::init::system::io::output(
-        spawn_args(lean, &["--print-prefix"]),
+        spawn_args(lean, &["--print-prefix"], dir),
         LOption::none(),
     ) {
         Ok(out) if out.exit_code() == 0 => Some(path(trim(out.stdout().as_str()))),
@@ -539,32 +543,53 @@ fn lean_sysroot(lean: &str) -> Option<FilePath> {
 /// `Lake.findLeanSysroot? lean`: what `lean --print-prefix` prints, when it succeeds.
 #[lean_obj::lean_export("Lake.findLeanSysroot?", world, boxed)]
 pub fn find_lean_sysroot_q(lean: LString) -> LOption<FilePath> {
-    LOption::from_option(lean_sysroot(lean.as_str()))
+    LOption::from_option(lean_sysroot(lean.as_str(), None))
 }
 
 /// `Lake.findLeanCmdInstall? lean`.
 #[lean_obj::lean_export("Lake.findLeanCmdInstall?", world, boxed)]
 pub fn find_lean_cmd_install_q(lean: LString) -> LOption<Obj> {
-    LOption::from_option(lean_sysroot(lean.as_str()).map(|r| lean_install_get(&r, false)))
+    let root = lean_sysroot(lean.as_str(), None);
+    LOption::from_option(root.map(|r| lean_install_get(&r, false)))
 }
 
-fn lean_install_of_env() -> Option<Obj> {
+/// Where `Lake.findLeanInstall?` finds Lean; `LEAN`, or the `lean` in `PATH`, is asked in the directory `dir`.
+fn lean_root_of_env(dir: Option<&FilePath>) -> Option<FilePath> {
     if let Some(sysroot) = get_env("LEAN_SYSROOT") {
-        return Some(lean_install_get(&path(&sysroot), false));
+        return Some(path(&sysroot));
     }
     let lean = match get_env("LEAN") {
         Some(lean) if is_blank(&lean) => return None,
         Some(lean) => lean,
         None => "lean".to_string(),
     };
-    lean_sysroot(&lean).map(|r| lean_install_get(&r, false))
+    lean_sysroot(&lean, dir)
+}
+
+/// Whether `LAKE_OVERRIDE_LEAN` asks for another Lean than the one Lake is installed with.
+fn overridden() -> bool {
+    get_env("LAKE_OVERRIDE_LEAN")
+        .and_then(|v| env_to_bool_q(LString::new(&v)).get().map(|b| b.get()))
+        .unwrap_or(false)
+}
+
+/// spec 031 FR130: where the Lean that Lake builds with is installed, as [`find_install_q`] finds it: beside
+/// this program, whatever `LEAN_SYSROOT` says (another Lake's `lake env` leaves it set), unless
+/// `LAKE_OVERRIDE_LEAN` is; else as [`lean_root_of_env`] does in the directory `dir`.
+pub fn lean_root(dir: Option<&std::path::Path>) -> Option<std::path::PathBuf> {
+    let joint = find_lake_lean_joint_home_q().get().cloned();
+    let dir = dir.map(|d| path(&d.to_string_lossy()));
+    let root = joint
+        .filter(|_| !overridden())
+        .or_else(|| lean_root_of_env(dir.as_ref()));
+    root.map(|r| std::path::PathBuf::from(r.to_string().as_str()))
 }
 
 /// `Lake.findLeanInstall?`: `LEAN_SYSROOT`, else the sysroot of `LEAN` (blank disables Lean) or
 /// of the `lean` in `PATH`.
 #[lean_obj::lean_export("Lake.findLeanInstall?", world, boxed)]
 pub fn find_lean_install_q() -> LOption<Obj> {
-    LOption::from_option(lean_install_of_env())
+    LOption::from_option(lean_root_of_env(None).map(|r| lean_install_get(&r, false)))
 }
 
 /// `Lake.findInstall?`: Elan, then Lean and Lake as one installation when `lake` sits next to
@@ -575,10 +600,7 @@ pub fn find_install_q()
     let elan = find_elan_install_q().into_obj();
     let (lean, lake) = match find_lake_lean_joint_home_q().get() {
         Some(sysroot) => {
-            let overridden = get_env("LAKE_OVERRIDE_LEAN")
-                .and_then(|v| env_to_bool_q(LString::new(&v)).get().map(|b| b.get()))
-                .unwrap_or(false);
-            if overridden {
+            if overridden() {
                 let bare = lean_install(
                     lean_install_default(sysroot, LString::new(""), path("ar")),
                     true,
@@ -728,7 +750,7 @@ pub fn shared_libs(f: Obj) -> LArray<Obj> {
     boxed
 )]
 pub fn get_githash(sysroot: FilePath) -> LString {
-    let args = spawn_args(&s(&lean_exe(sysroot)), &["--githash"]);
+    let args = spawn_args(&s(&lean_exe(sysroot)), &["--githash"], None);
     match slean_init::system::init::system::io::output(args, LOption::none()) {
         Ok(out) => LString::new(trim(out.stdout().as_str())),
         Err(_) => LString::new(""),

@@ -33,36 +33,39 @@ def main (args : List String) : IO UInt32 := do
   return 0
 "#
 
-/-- The command's output, both streams into one file, and its exit code. -/
-def merged (cmd : String) (env : Array (String × Option String)) : IO Unit := do
+/-- The command's output in the directory `dir`, both streams into one file, and its exit code. -/
+def merged (dir : System.FilePath) (cmd : String) (env : Array (String × Option String)) : IO Unit := do
   let r ← IO.Process.output {
     cmd := "sh"
     args := #["-c", s!"{cmd} > process_end_out.txt 2>&1"]
+    cwd := dir
     env := env ++ #[("LEAN_BACKTRACE", some "0")]
   }
-  let out ← IO.FS.readFile "process_end_out.txt"
+  let out ← IO.FS.readFile (dir / "process_end_out.txt")
   IO.println s!"exit code {r.exitCode}: {out.replace "\n" " | "}"
 
-#eval show IO Unit from do
-  IO.FS.writeFile "process_end_prog.lean" (prog.replace "args.head?" "args.headD \"\"")
-  IO.FS.writeFile "process_end_file.lean" "#eval 1\n#eval IO.println \"two\"\n"
+#eval show IO Unit from IO.FS.withTempDir fun dir => do
+  IO.FS.writeFile (dir / "process_end_prog.lean") (prog.replace "args.head?" "args.headD \"\"")
+  IO.FS.writeFile (dir / "process_end_file.lean") "#eval 1\n#eval IO.println \"two\"\n"
   let lean ← IO.appPath
   let some bin := lean.parent | throw <| .userError "no toolchain bin directory"
   let compile ← IO.Process.output {
     cmd := lean.toString
     args := #["-c", "process_end_prog.c", "process_end_prog.lean"]
+    cwd := dir
   }
   let link ← IO.Process.output {
     cmd := (bin / "leanc").toString
     args := #["-O3", "-DNDEBUG", "-o", "process_end_prog", "process_end_prog.c"]
+    cwd := dir
   }
   IO.println s!"lean -c: {compile.exitCode}, leanc: {link.exitCode}"
   for how in ["array", "overflow", "size", "bytes", "shift", "panic", "exit", "throw", "return", ""] do
     IO.println s!"{how}:"
     for env in [#[], #[("LEAN_ABORT_ON_PANIC", some "1")]] do
-      merged s!"./process_end_prog {how}" env
-      merged s!"'{lean}' --run process_end_prog.lean {how}" env
+      merged dir s!"./process_end_prog {how}" env
+      merged dir s!"'{lean}' --run process_end_prog.lean {how}" env
   -- the error that ends `lean`
   for args in ["-o none/x.olean", "-i none/x.ilean", "--run"] do
     IO.println s!"lean {args}:"
-    merged s!"'{lean}' {args} process_end_file.lean" #[]
+    merged dir s!"'{lean}' {args} process_end_file.lean" #[]

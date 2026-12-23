@@ -209,7 +209,6 @@ pub(crate) static CORE_MONAD_ERROR: LeanLazy<MonadError<Obj>> = LeanLazy::new(||
 });
 
 /// `labelled attrName`: the declarations labelled with `attrName`, else "No extension named".
-#[lean_obj::lean_export("Lean.labelled", boxed)]
 pub fn labelled(m: &mut CoreM<'_>, attr_name: Name) -> Result<LArray<Name>, Exception> {
     use lean_types::lean::core_m::StateApi;
     use slean_rt::containers::HashMapExt;

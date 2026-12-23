@@ -706,7 +706,7 @@ pub fn parse_line(line: &[u8], ar: &mut Arenas) -> JResult<Rec> {
                         "type" => ty = Some(p.u64()?),
                         "value" => val = Some(p.u64()?),
                         "body" => b = Some(p.u64()?),
-                        "nondep" | "nonDep" => nd = Some(p.bool()?),
+                        "nondep" => nd = Some(p.bool()?),
                         _ => return p.err(format!("unknown letE field {k2:?}")),
                     }
                 }
@@ -715,7 +715,7 @@ pub fn parse_line(line: &[u8], ar: &mut Arenas) -> JResult<Rec> {
                     need(&p, ty, "type")?,
                     need(&p, val, "value")?,
                     need(&p, b, "body")?,
-                    nd.unwrap_or(false),
+                    need(&p, nd, "nondep")?,
                 ))
             }
             "proj" => {
@@ -736,11 +736,7 @@ pub fn parse_line(line: &[u8], ar: &mut Arenas) -> JResult<Rec> {
                 ))
             }
             "natVal" => {
-                let digits: std::borrow::Cow<'_, str> = if p.peek() == b'"' {
-                    p.string()?
-                } else {
-                    std::borrow::Cow::Borrowed(p.digits()?)
-                };
+                let digits = p.string()?;
                 if digits.is_empty() || !digits.bytes().all(|c| c.is_ascii_digit()) {
                     return p.err("natVal is not a decimal number");
                 }
@@ -759,14 +755,19 @@ pub fn parse_line(line: &[u8], ar: &mut Arenas) -> JResult<Rec> {
                 Body::Expr(ERec::Str(ar.push_str(&s)))
             }
             "mdata" => {
-                let mut e = None;
+                let (mut e, mut data) = (None, None);
                 let mut o2 = p.obj()?;
                 while let Some(k2) = o2.next_key(&mut p)? {
                     match &*k2 {
                         "expr" => e = Some(p.u64()?),
+                        "data" if p.peek() != b'{' => {
+                            return p.err("mdata's data is not an object");
+                        }
+                        "data" => data = Some(p.skip()?),
                         _ => p.skip()?,
                     }
                 }
+                need(&p, data, "data")?;
                 Body::Expr(ERec::MData(need(&p, e, "expr")?))
             }
             "axiom" | "def" | "thm" | "opaque" | "quot" | "inductive" => {
@@ -835,11 +836,11 @@ pub fn parse_line(line: &[u8], ar: &mut Arenas) -> JResult<Rec> {
 /// kernel slean does not have (slean targets Lean v4.36.0 alone, spec 036 DEC-4).
 fn no_ind_flags(p: &P<'_>, f: &DeclFields) -> JResult<()> {
     if f.flags.iter().any(Option::is_some) {
-        return p.err(
+        return p.err(format!(
             "an inductive type has Lean 4.38's flags (isImpredicative, isK, hasProjections, hasEta, \
-             hasLargeElim): an export of a Lean version slean does not check (Lean v4.36.0)"
-                .to_string(),
-        );
+             hasLargeElim): an export of a Lean version slean does not check (Lean {})",
+            slean_base::lean_release::TAG
+        ));
     }
     Ok(())
 }

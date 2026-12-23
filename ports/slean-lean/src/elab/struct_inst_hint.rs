@@ -325,7 +325,7 @@ pub fn mk_missing_fields_hint(
         None => intervening.unwrap_or_else(|| view.leader_tail_pos().clone()),
     };
     let opts = crate::env::core_m_ops::checked_options(m.inner().ctx());
-    let width = crate::meta::try_this::exports::get_input_width(&opts);
+    let width = crate::meta::try_this::get_input_width(&opts);
     let s = slean_init::core_data::init::data::format::basic::pretty(
         text,
         &width,

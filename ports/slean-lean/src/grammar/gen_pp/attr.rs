@@ -145,7 +145,6 @@ pub fn attr_parser_formatter(m: &mut FormatterM<'_>, rbp: Nat) -> Result<(),
         Exception> { crate::pp::entries::category_parser_formatter(m, PP_N2.get().clone()).map(drop) }
 
 /// `Lean.Parser.attrParser.formatter` with compiled Lean's borrowed parameters (its port entry).
-#[lean_obj::lean_export("Lean.Parser.attrParser.formatter", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn attr_parser_formatter_entry(m: &mut FormatterM<'_>, rbp: &Nat) -> Result<(), Exception> { attr_parser_formatter(m,
         rbp.clone()) }
 
@@ -178,7 +177,6 @@ pub fn priority_parser_formatter(m: &mut FormatterM<'_>, rbp: Nat) -> Result<(),
         Exception> { crate::pp::entries::category_parser_formatter(m, PP_N6.get().clone()).map(drop) }
 
 /// `Lean.Parser.priorityParser.formatter` with compiled Lean's borrowed parameters (its port entry).
-#[lean_obj::lean_export("Lean.Parser.priorityParser.formatter", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn priority_parser_formatter_entry(m: &mut FormatterM<'_>, rbp: &Nat) -> Result<(),
         Exception> { priority_parser_formatter(m, rbp.clone()) }
 
@@ -199,7 +197,6 @@ pub fn attr_instance_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         PP_C31.get().clone()).map(drop) }
 
 /// `Lean.Parser.attrParser.parenthesizer`
-#[lean_obj::lean_export("Lean.Parser.attrParser.parenthesizer", boxed)]
 pub fn attr_parser_parenthesizer(m: &mut ParenthesizerM<'_>, rbp: Nat) -> Result<(),
         Exception> { crate::pp::parenthesizer::entries2::category_parser_parenthesizer(m, PP_N2.get().clone(),
         rbp.clone()).map(drop) }
@@ -317,7 +314,6 @@ pub fn attr_tactic_name_formatter(m: &mut FormatterM<'_>) -> Result<(),
         PP_C94.get().clone()).map(drop) }
 
 /// `Lean.Parser.priorityParser.parenthesizer`
-#[lean_obj::lean_export("Lean.Parser.priorityParser.parenthesizer", boxed)]
 pub fn priority_parser_parenthesizer(m: &mut ParenthesizerM<'_>, rbp: Nat) -> Result<(),
         Exception> { crate::pp::parenthesizer::entries2::category_parser_parenthesizer(m, PP_N6.get().clone(),
         rbp.clone()).map(drop) }
@@ -331,7 +327,6 @@ pub fn attr_specialize_formatter(m: &mut FormatterM<'_>) -> Result<(),
         PP_C99.get().clone()).map(drop) }
 
 /// `Lean.Parser.Priority.numPrio.parenthesizer`
-#[lean_obj::lean_export("Lean.Parser.Priority.numPrio.parenthesizer", boxed)]
 pub fn priority_num_prio_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { { crate::grammar::gen_pp::extra::num_lit_parenthesizer(m).map(drop)?;
         crate::pp::paren_entries::check_prec_parenthesizer(m,
@@ -362,7 +357,6 @@ pub fn attr_macro_formatter(m: &mut FormatterM<'_>) -> Result<(),
         PP_C112.get().clone()).map(drop) }
 
 /// `Lean.Parser.Priority.numPrio.formatter`
-#[lean_obj::lean_export("Lean.Parser.Priority.numPrio.formatter", boxed)]
 pub fn priority_num_prio_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { { crate::grammar::gen_pp::extra::num_lit_formatter(m).map(drop)?;
         crate::pp::entries::check_prec_formatter(m).map(drop) } }

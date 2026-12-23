@@ -6,9 +6,7 @@ use lean_types::init::prelude::{Except, ExceptApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
 use lean_types::lean::data::json::basic::{Json, JsonView};
-use lean_types::lean::setup::{
-    ImportArtifacts, ModuleArtifacts, ModuleArtifactsApi, ModuleSetup, Plugin, PluginApi,
-};
+use lean_types::lean::setup::{ImportArtifacts, ModuleSetup, Plugin, PluginApi};
 use lean_types::prelude::*;
 
 type LOption<T> = lean_types::Option<T>;
@@ -23,68 +21,24 @@ fn art(arts: &ImportArtifacts, i: usize, j: usize) -> LOption<FilePath> {
     }
 }
 /// `ImportArtifacts.olean? arts`.
-#[lean_obj::lean_export("Lean.ImportArtifacts.olean?", boxed)]
 pub fn olean_q(arts: &ImportArtifacts) -> LOption<FilePath> {
     art(arts, 0, 0)
 }
 /// `ImportArtifacts.oleanServer? arts`.
-#[lean_obj::lean_export("Lean.ImportArtifacts.oleanServer?", boxed)]
 pub fn olean_server_q(arts: &ImportArtifacts) -> LOption<FilePath> {
     art(arts, 0, 1)
 }
 /// `ImportArtifacts.oleanPrivate? arts`.
-#[lean_obj::lean_export("Lean.ImportArtifacts.oleanPrivate?", boxed)]
 pub fn olean_private_q(arts: &ImportArtifacts) -> LOption<FilePath> {
     art(arts, 0, 2)
 }
 /// `ImportArtifacts.irSig? arts`.
-#[lean_obj::lean_export("Lean.ImportArtifacts.irSig?", boxed)]
 pub fn ir_sig_q(arts: &ImportArtifacts) -> LOption<FilePath> {
     art(arts, 1, 0)
 }
 /// `ImportArtifacts.ir? arts`.
-#[lean_obj::lean_export("Lean.ImportArtifacts.ir?", boxed)]
 pub fn ir_q(arts: &ImportArtifacts) -> LOption<FilePath> {
     art(arts, 1, 1)
-}
-/// `ImportArtifacts.oleanParts inServer arts`: the `.olean`, its `.olean.server` when in the
-/// server or needed for the `.olean.private`, and the `.olean.private`.
-#[lean_obj::lean_export("Lean.ImportArtifacts.oleanParts", boxed)]
-pub fn import_artifacts_olean_parts(in_server: bool, arts: &ImportArtifacts) -> LArray<FilePath> {
-    crate::env::module_data::import_artifacts_olean_parts(in_server, arts.as_obj())
-}
-/// `ImportArtifacts.irParts arts`.
-#[lean_obj::lean_export("Lean.ImportArtifacts.irParts", boxed)]
-pub fn import_artifacts_ir_parts(arts: &ImportArtifacts) -> LArray<FilePath> {
-    crate::env::module_data::import_artifacts_ir_parts(arts.as_obj())
-}
-/// `ModuleArtifacts.oleanParts arts`: the `.olean`, then `.olean.server`, then `.olean.private`,
-/// each only after the previous one.
-#[lean_obj::lean_export("Lean.ModuleArtifacts.oleanParts")]
-pub fn module_artifacts_olean_parts(arts: ModuleArtifacts) -> LArray<FilePath> {
-    let mut fnames = LArray::new();
-    if let Some(m) = arts.olean_q().get() {
-        fnames = fnames.push(m.clone());
-        if let Some(s) = arts.olean_server_q().get() {
-            fnames = fnames.push(s.clone());
-            if let Some(p) = arts.olean_private_q().get() {
-                fnames = fnames.push(p.clone());
-            }
-        }
-    }
-    fnames
-}
-/// `ModuleArtifacts.irParts arts`: the `.ir.sig`, then the `.ir`.
-#[lean_obj::lean_export("Lean.ModuleArtifacts.irParts")]
-pub fn module_artifacts_ir_parts(arts: ModuleArtifacts) -> LArray<FilePath> {
-    let mut fnames = LArray::new();
-    if let Some(s) = arts.ir_sig_q().get() {
-        fnames = fnames.push(s.clone());
-        if let Some(i) = arts.ir_q().get() {
-            fnames = fnames.push(i.clone());
-        }
-    }
-    fnames
 }
 /// `Plugin.ofFilePath path`: the initialization function derived from the library's name.
 #[lean_obj::lean_export("Lean.Plugin.ofFilePath")]
@@ -126,7 +80,6 @@ pub fn plugin_from_json_q(data: Json) -> Except<LString, Plugin> {
     }
 }
 /// `ModuleSetup.load path`: the JSON file parsed as a `ModuleSetup`.
-#[lean_obj::lean_export("Lean.ModuleSetup.load", io, boxed)]
 pub fn module_setup_load(path: &FilePath) -> Result<ModuleSetup, IoError> {
     let contents = slean_init::system::init::system::io::read_file(path)?;
     let parsed = crate::data::data::json_parse::parse(contents);

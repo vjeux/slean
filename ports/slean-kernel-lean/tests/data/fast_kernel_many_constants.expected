@@ -1,0 +1,6 @@
+12288 constants, all right: accept
+12288 constants, number 0 wrong: reject
+12288 constants, all right: accept
+12288 constants, number 4096 wrong: reject
+12288 constants, number 12287 wrong: reject
+12288 constants, all right: accept

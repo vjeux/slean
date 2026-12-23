@@ -22,14 +22,10 @@ pub const PROCESS_WIDE: &[&str] = &[
     // panic of any session would then end
     "-e",
     "--exitOnPanic",
+    // spec 014 FR31: the memory of the process, whatever else it runs
+    "--memory",
+    "-Dmax_memory",
 ];
-
-/// spec 043 FR8: the snapshot options, which the session server declines: a snapshot's closures
-/// are relocated against the AOT library (spec 015 FR37) that the run saving it loaded, which the
-/// session server does not load, so a served `--incr-load` failed to map the snapshot and
-/// elaborated the whole file again, as if it had no cut-off. Lake runs them by themselves too
-/// (its workers' sessions load snapshots without libraries: `xtask incr-check`'s sessions pass).
-const SNAPSHOTS: &[&str] = &["--incr-load", "--incr-save"];
 
 /// Why the command line `argv` (run in `cwd`) cannot run here, if it cannot: an option that
 /// changes the process ([`PROCESS_WIDE`]), or a setup file (`--setup FILE`, as Lake passes a
@@ -38,9 +34,12 @@ const SNAPSHOTS: &[&str] = &["--incr-load", "--incr-save"];
 /// modules), or that cannot be read (the `lean` the build then runs says why).
 pub fn declined(argv: &[String], cwd: &Path) -> Option<String> {
     if let Some(a) = argv.iter().find(|a| {
-        PROCESS_WIDE
-            .iter()
-            .any(|o| *a == o || a.strip_prefix(o).is_some_and(|r| r.starts_with('=')))
+        // `-M 4096`, `-M4096`, `-D max_memory=4096`
+        a.starts_with("-M")
+            || a.starts_with("max_memory=")
+            || PROCESS_WIDE
+                .iter()
+                .any(|o| *a == o || a.strip_prefix(o).is_some_and(|r| r.starts_with('=')))
     }) {
         return Some(format!("{a} changes the process"));
     }
@@ -48,31 +47,19 @@ pub fn declined(argv: &[String], cwd: &Path) -> Option<String> {
     let Some(json) = read_json(&path) else {
         return Some(format!("its setup file {} cannot be read", path.display()));
     };
+    // (spec 015 FR77: those that a run loads in memory are its session's, and end with it)
+    let in_memory = |lib: &Json| {
+        let path = lib.get("path").unwrap_or(lib).as_str();
+        path.is_some_and(slean_base::natives::is_load_list)
+    };
     ["plugins", "dynlibs"]
         .into_iter()
         .find(|k| {
             json.get(*k)
                 .and_then(Json::as_array)
-                .is_some_and(|a| !a.is_empty())
+                .is_some_and(|a| !a.iter().all(in_memory))
         })
         .map(|k| format!("its setup file loads {k}"))
-}
-
-/// spec 044 FR23: why the session server cannot run the command line `argv` (run in `cwd`) as a
-/// session, if it cannot: what a lake worker declines ([`declined`]), but `--worker`, a language
-/// server's file worker, whose standard streams are its session's.
-pub fn served(argv: &[String], cwd: &Path) -> Result<(), String> {
-    if let Some(a) = argv.iter().find(|a| {
-        SNAPSHOTS
-            .iter()
-            .any(|o| *a == o || a.strip_prefix(o).is_some_and(|r| r.starts_with('=')))
-    }) {
-        return Err(format!(
-            "{a} needs the run's AOT library, which the server does not load"
-        ));
-    }
-    let argv: Vec<String> = argv.iter().filter(|a| *a != "--worker").cloned().collect();
-    declined(&argv, cwd).map_or(Ok(()), Err)
 }
 
 /// The setup file of the command line `argv` run in `cwd` (`--setup FILE` or `--setup=FILE`).

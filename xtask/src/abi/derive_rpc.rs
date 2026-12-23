@@ -120,7 +120,7 @@ impl TypeDb {
     pub(crate) fn rpc_cast(&self, ty: &RustTy, e: Option<ExprId>) -> Option<String> {
         let (head, args) = e.map_or((None, Vec::new()), |e| self.head_args(e));
         match head.as_deref() {
-            Some("Lean.SubExpr.Pos") => Some("crate::derive_rpc::SubExprPos".to_string()),
+            Some("Lean.SubExpr.Pos") => Some("crate::lean::sub_expr::Pos".to_string()),
             Some("StateM" | "StateT")
                 if args.first().and_then(|a| self.head_args(*a).0).as_deref()
                     == Some("Lean.Server.RpcObjectStore") =>
@@ -140,7 +140,12 @@ impl TypeDb {
         if self.rpc_cast(ty, e).is_some() {
             return true;
         }
-        let (_, args) = e.map_or((None, Vec::new()), |e| self.head_args(e));
+        let (head, args) = e.map_or((None, Vec::new()), |e| self.head_args(e));
+        // A type with `ToJson` and `FromJson` has the default instance over them.
+        let classes = ["ToJson", "FromJson", "RpcEncodable"];
+        if head.is_some_and(|h| classes.iter().any(|c| self.own_inst(c, &h))) {
+            return false;
+        }
         let arg = |i: usize| args.get(i).copied();
         let last = args.last().copied();
         match ty {

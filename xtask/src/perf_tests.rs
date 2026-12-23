@@ -39,13 +39,6 @@ fn min_of(a: Option<u64>, b: Option<u64>) -> Option<u64> {
     }
 }
 
-/// Elan's `lean` of the branch's Lean release.
-fn reference_lean() -> PathBuf {
-    crate::stdlib::official_toolchain_path()
-        .unwrap_or_default()
-        .join("bin/lean")
-}
-
 /// `bin file` in `dir` under `perf stat`, its count written to `out`: the instructions, or
 /// `None` on a timeout or a missing count (a nonzero exit is fine: tests expect errors).
 fn measure(
@@ -115,9 +108,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let slean = value("--slean")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target/slean-toolchain/bin/lean"));
-    let reference = value("--reference")
-        .map(PathBuf::from)
-        .unwrap_or_else(reference_lean);
+    let reference = crate::util::stock_program(value("--reference").as_deref(), "lean")?;
     let dir = value("--dir")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target/lean4/tests/elab"));

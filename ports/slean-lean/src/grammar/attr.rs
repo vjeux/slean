@@ -40,7 +40,6 @@ pub fn attr_instance() -> Parser {
 }
 
 /// `Lean.Parser.attrParser`
-#[lean_obj::lean_export("Lean.Parser.attrParser")]
 pub fn attr_parser(rbp: Nat) -> Parser {
     crate::parser::safe::entries::category_parser(name(&["attr"]), rbp.clone())
 }
@@ -85,7 +84,6 @@ pub fn attr_specialize() -> Parser {
 }
 
 /// `Lean.Parser.priorityParser`
-#[lean_obj::lean_export("Lean.Parser.priorityParser")]
 pub fn priority_parser(rbp: Nat) -> Parser {
     crate::parser::safe::entries::category_parser(name(&["prio"]), rbp.clone())
 }

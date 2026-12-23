@@ -6,6 +6,10 @@ two_regular_defs: accept
 two_regular_defs_sym: accept
 same_abbrev: accept
 same_opaque_hints: accept
+same_regular_ctor: accept
+same_opaque_ctor: reject
+same_abbrev_ctor: reject
+direct_ctor: reject
 direct_recursors: accept
 direct_recursors_sym: accept
 def_against_recursor: accept

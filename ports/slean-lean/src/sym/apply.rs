@@ -196,7 +196,7 @@ pub fn backward_rule_apply(
                 Some(a) => a.clone(),
                 None => {
                     lean_panic("Error: index out of bounds");
-                    Expr::bvar(Nat::small(0))
+                    crate::data::vocab::expr_consts::inst_inhabited_expr()
                 }
             };
             goals.push(match a.view() {

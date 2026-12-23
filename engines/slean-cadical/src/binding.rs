@@ -10,6 +10,7 @@
 
 use crate::bridge::ffi;
 use cxx::UniquePtr;
+use slean_base::sync::OnceLock;
 use slean_rt::lean::{
     lean_alloc_external, lean_box, lean_external_class, lean_get_external_data,
     lean_io_result_mk_ok, lean_mk_string_from_bytes, lean_object, lean_register_external_class,
@@ -17,7 +18,6 @@ use slean_rt::lean::{
 };
 use std::ffi::{CStr, c_char, c_void};
 use std::mem::ManuallyDrop;
-use std::sync::OnceLock;
 
 type Obj = *mut lean_object;
 

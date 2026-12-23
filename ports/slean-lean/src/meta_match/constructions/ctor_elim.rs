@@ -40,6 +40,16 @@ pub fn reassoc_max(l: &Level) -> Level {
 
 /// `maxLevels es`: the normalized `max` of the universe levels of `es`.
 pub fn max_levels(m: &mut MetaM<'_>, es: &[Expr]) -> R<Level> {
+    if es.is_empty() {
+        return crate::meta::imports::panic_meta(
+            m,
+            "_private.Lean.Meta.Constructions.CtorElim.0.Lean.maxLevels",
+            "Lean.Meta.Constructions.CtorElim",
+            32,
+            2,
+            "assertion violation: es.size > 0\n  ",
+        );
+    }
     let mut max_level = get_level(m, &es[0])?;
     for e in &es[1..] {
         let l = get_level(m, e)?;
@@ -131,7 +141,13 @@ fn mk_ctor_elim_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
-        unreachable!()
+        return crate::meta::imports::unreachable_meta(
+            m,
+            "Lean.mkCtorElimType",
+            "Lean.Meta.Constructions.CtorElim",
+            81,
+            60,
+        );
     };
     if info.ctors().len() == 0 {
         return Ok(());
@@ -185,7 +201,13 @@ fn mk_ind_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
-        unreachable!()
+        return crate::meta::imports::unreachable_meta(
+            m,
+            "Lean.mkIndCtorElim",
+            "Lean.Meta.Constructions.CtorElim",
+            109,
+            60,
+        );
     };
     let ctor_elim_type_name = mk_ctor_elim_type_name(ind_name);
     let cases_on_name = crate::core::aux_recursor::mk_cases_on_name(ind_name.clone());

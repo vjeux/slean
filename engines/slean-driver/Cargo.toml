@@ -17,7 +17,7 @@ slean-base = { path = "../slean-base" }
 slean-cadical = { path = "../slean-cadical" }
 # Lean data structures' Rust ports, called directly (spec 016).
 slean-olean = { path = "../slean-olean" }
-# `slean snapshot`, the REPL's and `slean verify-batch`'s header keys (specs 032, 033).
+# `slean snapshot` (spec 032).
 slean-snapshot = { path = "../slean-snapshot" }
 # spec 035: slean-cdn's workspace packages (AOT) and its cache (`slean gc`).
 slean-pack = { path = "../slean-pack" }
@@ -49,7 +49,6 @@ serde_json = { workspace = true, features = ["preserve_order"] }
 slean-lake = { path = "../../ports/slean-lake" }
 # The offer's entry (spec 031 FR25), behind `SLEAN_DEBUG=lake-runner-entry`.
 slean-leanexport = { path = "../../ports/slean-leanexport" }
-rayon = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
 # `slean verify-batch`: its workers write no core files when a checked file crashes them;

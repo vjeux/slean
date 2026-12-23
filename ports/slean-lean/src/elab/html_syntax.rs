@@ -8,6 +8,7 @@
 //! monad-generic views stay compiled.
 
 use crate::data::names::{name, name_fresh};
+use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::core::{Sum, SumView};
@@ -208,10 +209,6 @@ fn throw_error_at<T>(m: &mut CoreM<'_>, r: Syntax, msg: MessageData) -> CoreResu
         .call(m, vec![])
         .map_err(Exception::from_obj)?;
     Err(Exception::error(r, MessageData::from_obj(msg)))
-}
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `decodeCharacterReferenceAt.skipAlphanum s i` (private): past the ASCII alphanumerics at `i`.
@@ -1089,8 +1086,7 @@ pub mod lambdas {
         let expected = lean_types::List::cons(LString::from_obj(expected), lean_types::List::nil());
         let sat = satisfy_char_fn_pap(first_p, expected.into_obj());
         let take = take_while_fn_pap(many_p);
-        let s =
-            crate::parser::safe::entries::andthen_fn(sat.into_obj(), take.into_obj(), c.clone(), s);
+        let s = crate::parser::safe::basic::andthen_fn(sat, take, c.clone(), s);
         crate::parser::safe::entries::mk_node_token(Name::from_obj(kind), start_pos, true, c, s)
             .into_obj()
     }
@@ -1131,16 +1127,17 @@ pub mod lambdas {
             .quot_depth()
             .clone();
         if Nat::small(0) < quot_depth {
-            crate::parser::safe::entries::with_antiquot_fn(
-                antiquot_fn,
-                content_fn,
+            crate::parser::safe::basic::with_antiquot_fn(
+                lean_obj::retype(antiquot_fn),
+                lean_obj::retype(content_fn),
                 lean_types::lean::parser::basic::OrElseOnAntiquotBehavior::from_repr(1),
                 c,
                 s,
             )
             .into_obj()
         } else {
-            crate::parser::safe::entries::node_fn(Name::from_obj(kind), many, c, s).into_obj()
+            crate::parser::safe::basic::node_fn(Name::from_obj(kind), lean_obj::retype(many), c, s)
+                .into_obj()
         }
     }
 }
@@ -1191,7 +1188,8 @@ pub fn get_syntax(v: TextCommentsView) -> Syntax {
 // ## The views, monad-generic (plain Rust over the caller's `Monad` and `MonadError`
 // dictionaries; `Elab.throwUnsupportedSyntax` through its `MonadExceptOf Exception`)
 
-use crate::elab::html_elab::{arg, args, kind_is, num_args};
+use crate::elab::html_elab::{arg, args, num_args};
+use crate::elab::struct_inst::kind_is;
 use lean_types::lean::data::html::syntax as hs;
 
 /// The dictionaries a view runs over.

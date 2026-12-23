@@ -90,20 +90,6 @@ mod linked {
 #[cfg(slean_linked)]
 pub fn main() -> ! {
     slean_base::panic::install_hook();
-    // The oracle's convention (as `slean`'s and `lake`'s): with `SLEAN_INTERNAL_TRACE` naming a file, every
-    // invocation appends its arguments to it.
-    if let Some(trace) = std::env::var_os("SLEAN_INTERNAL_TRACE")
-        && let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(trace)
-    {
-        use std::io::Write;
-        let line: Vec<String> = std::env::args_os()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        let _ = writeln!(f, "{}", line.join(" "));
-    }
     std::process::exit(linked::run());
 }
 

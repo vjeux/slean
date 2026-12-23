@@ -15,7 +15,7 @@ use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::inline_attrs::InlineAttributeKind;
 use lean_types::lean::compiler::lcnf::basic::{
-    Arg, Cases, Code, CodeView, Decl, FunDecl, LetDecl, LetValue, LetValueView, Param, Purity,
+    Arg, Code, CodeView, Decl, FunDecl, LetDecl, LetValue, LetValueView, Param, Purity,
 };
 use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal};
 use lean_types::lean::exception::Exception;
@@ -29,7 +29,6 @@ use slean_rt::containers::key::Key;
 pub mod default_alt;
 pub mod discr_m;
 pub mod fun_decl_info;
-pub mod inline_candidate;
 pub mod inline_proj;
 pub(crate) mod jp_cases;
 pub(crate) mod lean_api;
@@ -37,7 +36,7 @@ mod main;
 pub mod simp_m;
 pub mod simp_value;
 pub mod used;
-pub use main::{decl_simp, decl_simp_go};
+pub use main::decl_simp;
 
 type Res<T> = Result<T, Exception>;
 
@@ -61,42 +60,12 @@ fn nat_name(s: &str) -> Name {
 }
 
 impl CtorInfo {
-    /// Lean's `CtorInfo` (the exported entries' argument).
-    fn from_lean(c: &lean_types::lean::compiler::lcnf::simp::discr_m::CtorInfo) -> CtorInfo {
-        use lean_types::lean::compiler::lcnf::simp::discr_m::CtorInfoView;
-        match c.view() {
-            CtorInfoView::Ctor { val, args } => CtorInfo::Ctor {
-                val: val.clone(),
-                args: args.clone(),
-            },
-            CtorInfoView::NatVal { n } => CtorInfo::NatVal(n.clone()),
-            _ => unreachable!(),
-        }
-    }
-
     /// `CtorInfo.getName`.
     fn name(&self) -> Name {
         match self {
             CtorInfo::Ctor { val, .. } => val.to_constant_val().name().clone(),
             CtorInfo::NatVal(n) if n.to_u64() == Some(0) => nat_name("zero"),
             CtorInfo::NatVal(_) => nat_name("succ"),
-        }
-    }
-
-    /// `CtorInfo.getNumParams`.
-    fn num_params(&self) -> Nat {
-        match self {
-            CtorInfo::Ctor { val, .. } => val.num_params().clone(),
-            CtorInfo::NatVal(_) => Nat::small(0),
-        }
-    }
-
-    /// `CtorInfo.getNumFields`.
-    fn num_fields(&self) -> Nat {
-        match self {
-            CtorInfo::Ctor { val, .. } => val.num_fields().clone(),
-            CtorInfo::NatVal(n) if n.to_u64() == Some(0) => Nat::small(0),
-            CtorInfo::NatVal(_) => Nat::small(1),
         }
     }
 }
@@ -404,7 +373,6 @@ pub(crate) fn get_ind_info(
 pub mod tdo_entries {
     use super::*;
     use lean_types::lean::compiler::lcnf::basic::Purity;
-    use lean_types::lean::compiler::lcnf::simp::discr_m::CtorInfo as LeanCtorInfo;
 
     #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.findFunDecl'?", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn find_fun_decl_follow(
@@ -415,41 +383,5 @@ pub mod tdo_entries {
         Ok(lean_types::Option::from_option(
             super::find_fun_decl_follow_pu(m, pu as u8, &f)?,
         ))
-    }
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.CtorInfo.getName", boxed)]
-    pub fn ctor_info_get_name(c: &LeanCtorInfo) -> Name {
-        CtorInfo::from_lean(c).name()
-    }
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.CtorInfo.getNumParams", boxed)]
-    pub fn ctor_info_get_num_params(c: &LeanCtorInfo) -> Nat {
-        CtorInfo::from_lean(c).num_params()
-    }
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.CtorInfo.getNumFields", boxed)]
-    pub fn ctor_info_get_num_fields(c: &LeanCtorInfo) -> Nat {
-        CtorInfo::from_lean(c).num_fields()
-    }
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.getIndInfo?", boxed)]
-    pub fn get_ind_info_q(
-        m: &mut lean_types::monad::CoreM<'_>,
-        ty: Expr,
-        ind: &Name,
-    ) -> Res<lean_types::Option<lean_types::Prod<List<lean_types::lean::level::Level>, LArray<Arg>>>>
-    {
-        Ok(lean_types::Option::from_option(
-            super::get_ind_info(m, &ty, ind)?
-                .map(|(us, args)| lean_types::Prod::new(us, LArray::from_vec(args))),
-        ))
-    }
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.InlineCandidateInfo.arity", boxed)]
-    pub fn inline_candidate_info_arity(
-        info: &lean_types::lean::compiler::lcnf::simp::inline_candidate::InlineCandidateInfo,
-    ) -> Nat {
-        use lean_types::lean::compiler::lcnf::simp::inline_candidate::InlineCandidateInfoApi;
-        Nat::from_u64(info.params().len() as u64)
     }
 }

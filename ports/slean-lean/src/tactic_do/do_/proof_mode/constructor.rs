@@ -98,15 +98,6 @@ pub fn elab_m_constructor(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mConstructorCore", boxed)]
-    pub fn m_constructor_core(
-        m: &mut MetaM<'_>,
-        mvar: MVarId,
-    ) -> MetaResult<lean_types::Prod<MVarId, MVarId>> {
-        let (a, b) = super::m_constructor_core(m, &mvar)?;
-        Ok(lean_types::Prod::new(a, b))
-    }
-
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.mconstructor",
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMConstructor",
