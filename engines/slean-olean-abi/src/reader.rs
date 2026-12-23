@@ -15,7 +15,7 @@ use slean_olean::file::Told;
 use slean_olean::summary::Summary;
 use slean_rt::lean::*;
 #[cfg(unix)]
-use std::ffi::{CStr, CString};
+use std::ffi::CString;
 #[cfg(unix)]
 use std::os::fd::{AsRawFd as _, FromRawFd as _};
 
@@ -1898,7 +1898,8 @@ mod tests {
     /// The string at `root`, a region's.
     fn text_at(root: usize) -> String {
         // SAFETY: the root of a region of `region_of`'s is a string object, which stays.
-        let s = unsafe { CStr::from_ptr(lean_string_cstr(root as *mut lean_object).cast()) };
+        let s =
+            unsafe { std::ffi::CStr::from_ptr(lean_string_cstr(root as *mut lean_object).cast()) };
         s.to_str().unwrap().to_string()
     }
 
