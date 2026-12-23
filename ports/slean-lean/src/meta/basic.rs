@@ -830,13 +830,16 @@ impl Telescope {
                 });
             }
             let ty = crate::meta::imports::instantiate_rev_range_slice(&ty, j, fvars.len(), &fvars);
+            // The new variables alone, for their instances. All of them go on to the rest of the telescope: a
+            // copy of all kept here, once for each time the type is reduced, was `n²` for `n` arrows.
+            let new = fvars[j..].to_vec();
             return m.with_lctx(lctx.clone(), |m| {
-                m.with_new_local_instances(&fvars, j, |m| {
+                m.with_new_local_instances(&new, 0, move |m| {
                     if self.reducing && self.lt_max(fvars.len()) {
                         let new_ty = m.whnf(ty.clone())?;
                         if new_ty.is_forall() {
                             let n = fvars.len();
-                            return self.process(m, lctx, fvars.clone(), n, new_ty, k);
+                            return self.process(m, lctx, fvars, n, new_ty, k);
                         }
                         if self.whnf_type_if_reducing {
                             return k(m, &fvars, new_ty);
