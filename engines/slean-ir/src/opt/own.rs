@@ -1630,7 +1630,7 @@ mod tests {
                 Instr::Set(1, 0, Arg::Erased),
             ];
             let case = Terminal::Case {
-                tid: Name::from_dotted("Bool"),
+                tid: Name::from_dotted("Bool").into(),
                 x: 5,
                 x_ty: UInt8,
                 alts: vec![alt(0, write), alt(1, vec![])],

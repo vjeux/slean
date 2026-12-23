@@ -1161,7 +1161,7 @@ mod tests {
     fn case(instrs: &[Instr], x: VarId, x_ty: IrType, alts: [FnBody; 2]) -> FnBody {
         let [no, yes] = alts;
         let term = Terminal::Case {
-            tid: Name::from_dotted("Bool"),
+            tid: Name::from_dotted("Bool").into(),
             x,
             x_ty,
             alts: vec![Alt::Ctor(ctor(0, 0), no), Alt::Ctor(ctor(1, 0), yes)],

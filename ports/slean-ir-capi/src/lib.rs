@@ -457,7 +457,7 @@ fn lazy_code(d: &LObj, known: Option<FnId>, scope: Scope) -> Result<Code, String
         let decl = Decoder::new()
             .decl(LiveObj(raw(r.get())), Some(decl_name.clone()))
             .map_err(|e| e.to_string())?;
-        slean_ir::code::compile_body(&decl, scope)
+        slean_ir::code::compile_body(&slean_ir::packobj::as_run(decl, scope), scope)
     });
     Code::lazy(sig, d.addr(), scope, source)
 }
@@ -1034,7 +1034,13 @@ impl<O: Objects> LeanEnv<O> {
 
     /// The declaration of `f`, decoded.
     fn decoded(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
-        decoded_decl(self.find_decl(intern(f), false)?.as_obj())
+        decoded_decl(self.find_decl(intern(f), false)?.as_obj(), self.scope_of(f))
+    }
+
+    /// Whose function `f` is here: Lean's library's, or one of any other module's.
+    fn scope_of(&self, f: &Name) -> Scope {
+        let scope = |m: ImportedModule| self.imports().scopes[m.idx as usize];
+        self.imported_module(f).map_or(Scope::Env, scope)
     }
 
     /// This environment holding its own references, for this thread ([`Owned`]).
@@ -1704,7 +1710,7 @@ impl<O: Objects> Env for LeanEnv<O> {
         match self.imports().scopes[m.idx as usize] {
             Scope::Library => true,
             Scope::Module(_) => (self.find_decl_at(intern(f), false, Some(m.idx)))
-                .and_then(|d| decoded_decl(d.as_obj()))
+                .and_then(|d| decoded_decl(d.as_obj(), self.scope_of(f)))
                 .is_some_and(|d| slean_ir::c_types::links(&*d) && self.is_extern(f)),
             Scope::Env => false,
         }
@@ -1762,11 +1768,12 @@ impl LeanEnv<SharedObjs> {
             }
             if !listed && let Some(m) = of {
                 let d = self.find_decl_at(intern(&g), true, Some(m.idx));
-                return d.and_then(|d| decoded_decl(d.as_obj()));
+                let scope = self.imports().scopes[m.idx as usize];
+                return d.and_then(|d| decoded_decl(d.as_obj(), scope));
             }
         }
         self.find_decl(intern(f), false)
-            .and_then(|d| decoded_decl(d.as_obj()))
+            .and_then(|d| decoded_decl(d.as_obj(), self.scope_of(f)))
     }
 }
 
@@ -1787,9 +1794,7 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
     }
 
     fn id(&self, f: &Name) -> FnId {
-        let module = self.imported_module(f);
-        let scope = |m: ImportedModule| self.imports().scopes[m.idx as usize];
-        intern_in(module.map_or(Scope::Env, scope), f)
+        intern_in(self.scope_of(f), f)
     }
 
     fn compiles(&self, d: &slean_ir::types::Decl) -> bool {
@@ -1815,15 +1820,16 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
 }
 
 /// The IR declaration of a `Decl` object, decoded (cached for persistent, imported objects, until
-/// their regions are released: [`ByAddr`]).
-fn decoded_decl(d: &LObj) -> Option<Arc<slean_ir::types::Decl>> {
+/// their regions are released: [`ByAddr`]), as stock Lean runs a function of its module, which is `scope`'s.
+fn decoded_decl(d: &LObj, scope: Scope) -> Option<Arc<slean_ir::types::Decl>> {
     static CACHE: OnceLock<RwLock<ByAddr<Arc<slean_ir::types::Decl>>>> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     let persistent = is_persistent(d);
     if persistent && let Some(x) = cache.read().unwrap().get(d.addr()) {
         return Some(x.clone());
     }
-    let decl = Arc::new(Decoder::new().decl(LiveObj(raw(d)), None).ok()?);
+    let decl = Decoder::new().decl(LiveObj(raw(d)), None).ok()?;
+    let decl = Arc::new(slean_ir::packobj::as_run(decl, scope));
     if persistent {
         cache.write().unwrap().insert(d.addr(), decl.clone());
     }

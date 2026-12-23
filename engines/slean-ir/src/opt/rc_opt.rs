@@ -1998,7 +1998,7 @@ fn emit_scalar_box_reuse_split(
         return FnBody {
             instrs: out,
             term: Terminal::Case {
-                tid: Name::from(name!("Bool")),
+                tid: Name::from(name!("Bool")).into(),
                 x: sh_var,
                 x_ty: IrType::UInt8,
                 alts: vec![
@@ -2045,7 +2045,7 @@ fn emit_scalar_box_reuse_split(
     FnBody {
         instrs: out,
         term: Terminal::Case {
-            tid: Name::from(name!("Bool")),
+            tid: Name::from(name!("Bool")).into(),
             x: sh_var,
             x_ty: IrType::UInt8,
             alts: vec![
@@ -2275,7 +2275,7 @@ mod tests {
                 persistent: true,
             }],
             term: Terminal::Case {
-                tid: Name::from_dotted("Bool"),
+                tid: Name::from_dotted("Bool").into(),
                 x: 1,
                 x_ty: IrType::UInt8,
                 alts: vec![
@@ -2417,7 +2417,7 @@ mod tests {
                     },
                 ],
                 term: Terminal::Case {
-                    tid: Name::from_dotted("Bool"),
+                    tid: Name::from_dotted("Bool").into(),
                     x: 6,
                     x_ty: IrType::UInt8,
                     alts: vec![
@@ -2470,7 +2470,7 @@ mod tests {
                     ),
                 ],
                 term: Terminal::Case {
-                    tid: Name::from_dotted("Bool"),
+                    tid: Name::from_dotted("Bool").into(),
                     x: 6,
                     x_ty: IrType::UInt8,
                     alts: vec![
@@ -2662,7 +2662,7 @@ mod tests {
                     },
                 ],
                 term: Terminal::Case {
-                    tid: Name::from_dotted("Bool"),
+                    tid: Name::from_dotted("Bool").into(),
                     x: 2,
                     x_ty: IrType::UInt8,
                     alts: vec![
@@ -2787,7 +2787,7 @@ mod tests {
                 },
             )],
             term: Terminal::Case {
-                tid: Name::from_dotted("T"),
+                tid: Name::from_dotted("T").into(),
                 x: 1,
                 x_ty: IrType::TObject,
                 alts: vec![

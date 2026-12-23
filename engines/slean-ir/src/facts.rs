@@ -1030,7 +1030,7 @@ mod tests {
                 ),
             )],
             term: Terminal::Case {
-                tid: Name::from_dotted("Bool"),
+                tid: Name::from_dotted("Bool").into(),
                 x: 4,
                 x_ty: IrType::UInt8,
                 alts: vec![
@@ -1112,7 +1112,7 @@ mod tests {
                 ),
             ],
             term: Terminal::Case {
-                tid: Name::from_dotted("Bool"),
+                tid: Name::from_dotted("Bool").into(),
                 x: 4,
                 x_ty: IrType::UInt8,
                 alts: vec![
@@ -1178,7 +1178,7 @@ mod tests {
                 ),
             ],
             term: Terminal::Case {
-                tid: Name::from_dotted("Bool"),
+                tid: Name::from_dotted("Bool").into(),
                 x: 4,
                 x_ty: IrType::UInt8,
                 alts: vec![
@@ -1242,7 +1242,7 @@ mod tests {
                 ),
             ],
             term: Terminal::Case {
-                tid: Name::from_dotted("Bool"),
+                tid: Name::from_dotted("Bool").into(),
                 x: 6,
                 x_ty: IrType::UInt8,
                 alts: vec![

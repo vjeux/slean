@@ -531,7 +531,7 @@ fn is_shared_is_whether_there_is_another_reference() {
     let body = |alts: Vec<Alt>| FnBody {
         instrs: vec![set(3, UInt8, Expr::IsShared(1))],
         term: Terminal::Case {
-            tid: name("Bool"),
+            tid: name("Bool").into(),
             x: 3,
             x_ty: UInt8,
             alts,
@@ -589,7 +589,7 @@ fn a_case_goes_by_the_tag() {
     let body = || FnBody {
         instrs: vec![],
         term: Terminal::Case {
-            tid: name("T"),
+            tid: name("T").into(),
             x: 1,
             x_ty: TObject,
             alts: vec![

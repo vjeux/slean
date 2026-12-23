@@ -100,13 +100,6 @@ pub trait JitEnv: Env + Send + Sync {
         aot::named_as_closed_term(f)
     }
 
-    /// spec 015 FR40: how many constructors the inductive type `t` has, by its declaration; none for an
-    /// environment that reads no modules, or no type of that name.
-    fn constructors(&self, t: &Name) -> Option<usize> {
-        let _ = t;
-        None
-    }
-
     /// spec 015 FR82: where the declarations of module `m` start in its source; none for an
     /// environment that reads no modules.
     fn places(&self, m: &Name) -> Result<crate::init_order::Places, String> {
@@ -3627,7 +3620,7 @@ impl Translator<'_, '_> {
                 // alternative that it believes never comes, by a proof or by what a constant was
                 // declared as, whatever an initializer sets that to; then a value nobody names comes.
                 // Where every constructor is named, only C code can give such a value (a `bool` that is
-                // 4), and a program's and a library's code goes on with the last alternative, as C's.
+                // 4), and what stock Lean runs as C goes on with the last alternative (`CaseOf::last`).
                 // spec 046 FR12: alternatives that are the same code up to the names they bind,
                 // and know the same of the discriminant, share one block (clang's tail merging
                 // of C's identical cases), unless the alternatives learn something apart (a
@@ -3660,13 +3653,9 @@ impl Translator<'_, '_> {
                     .map(|&r| own[r].expect("a representative's block"))
                     .collect();
                 let default = alts.iter().position(|a| matches!(a, Alt::Default(_)));
-                let every = |t: &Self| {
-                    let n = t.jit.env.constructors(tid);
-                    t.jit.executable() && n.is_some_and(|n| Alt::name_all(alts, n))
-                };
                 let otherwise = match (default, blocks.last()) {
                     (Some(d), _) => blocks[d],
-                    (None, Some(&last)) if every(self) => last,
+                    (None, Some(&last)) if tid.last => last,
                     _ => self.incomplete_case(),
                 };
                 let named = |refs: Option<bool>| -> Vec<(u128, ir::Block)> {

@@ -126,9 +126,6 @@ fn has_files(root: &Path) -> bool {
     root.is_dir() || parts.any(|part| part.at(root).is_file())
 }
 
-/// The row that stands for all the modules of a pack ([`Linked::add_core`]).
-const WHOLE: u32 = u32::MAX;
-
 impl Linked {
     /// The environment of the libraries `number`: the modules `modules`, each in the shared libraries that
     /// `shared` names or, without any, in memory, read from the files they name; and Lean's own library, found
@@ -225,7 +222,7 @@ impl Linked {
         if let Some(src) = whole {
             let rows = 0..src.module_count();
             self.core_attrs = rows.map(|_| OnceLock::new()).collect();
-            self.files.mods.push(Module {
+            self.files.hold(Module {
                 name: Name::from(name!("Init")),
                 library: true,
                 img: Src::Pack(src.clone(), WHOLE),
@@ -805,6 +802,9 @@ impl Linked {
         let (m, p) = self.find(f)?;
         let d = self.written_at(m, p, f);
         let mut d = d.unwrap_or_else(|e| crate::interp::throw(e));
+        if body {
+            d = d.as_in_c(&|t| self.files.constructors(t));
+        }
         if !body || f.owner().is_none() {
             return Some(d);
         }

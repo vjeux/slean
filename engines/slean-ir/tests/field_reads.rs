@@ -84,7 +84,7 @@ fn decls() -> Arc<Decls> {
     let matched = FnBody {
         instrs: vec![],
         term: Terminal::Case {
-            tid: Name::from_dotted("Test.T"),
+            tid: Name::from_dotted("Test.T").into(),
             x: 1,
             x_ty: IrType::Object,
             alts: vec![alt(0), alt(1)],

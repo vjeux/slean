@@ -500,7 +500,7 @@ mod tests {
                 Alt::Ctor(c.clone(), FnBody { instrs, term })
             };
             let term = Terminal::Case {
-                tid: Name::from_dotted("T"),
+                tid: Name::from_dotted("T").into(),
                 x: 7,
                 x_ty,
                 alts: alts.iter().map(end).collect(),
@@ -637,7 +637,7 @@ mod tests {
         let case = |x: VarId, x_ty: IrType, of: CtorInfo| {
             let (instrs, term) = (vec![], ret(1));
             let one = Alt::Ctor(of, FnBody { instrs, term });
-            let tid = Name::from_dotted("T");
+            let tid = Name::from_dotted("T").into();
             let alts = vec![one];
             with(nothing(), Terminal::Case { tid, x, x_ty, alts })
         };
@@ -672,7 +672,7 @@ mod tests {
             let boxed = |x| Instr::Vdecl(8, IrType::TObject, Expr::Box(IrType::UInt8, x));
             let block = Instr::Jdecl(1, vec![], body(vec![number(6), boxed(6)], ret(1)));
             let case = Terminal::Case {
-                tid: Name::from_dotted("Bool"),
+                tid: Name::from_dotted("Bool").into(),
                 x: 5,
                 x_ty: IrType::UInt8,
                 alts: vec![

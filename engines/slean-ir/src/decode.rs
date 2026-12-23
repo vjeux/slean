@@ -529,7 +529,7 @@ impl Decoder {
                 }
                 8 => (Instr::Del(self.var(f(0)?)?), f(1)?),
                 9 => {
-                    let tid = self.name(f(0)?)?;
+                    let tid = self.name(f(0)?)?.into();
                     let x = self.var(f(1)?)?;
                     let x_ty = self.ir_type(f(2)?)?;
                     let alts = f(3)?

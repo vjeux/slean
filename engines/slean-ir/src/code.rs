@@ -1600,7 +1600,7 @@ impl Compiler<'_> {
                 })?;
                 Term::Jmp(idx, self.args(ys)?)
             }
-            Terminal::Case { x, x_ty, alts, .. } => {
+            Terminal::Case { tid, x, x_ty, alts } => {
                 let scalar = match ty(x_ty) {
                     Ok(t) => t.is_scalar(),
                     Err(msg) => return Ok(self.throwing(ops, saved, msg)),
@@ -1611,6 +1611,11 @@ impl Compiler<'_> {
                         Alt::Ctor(i, b) => out.push((Some(i.cidx), self.block(b)?)),
                         Alt::Default(b) => out.push((None, self.block(b)?)),
                     }
+                }
+                if tid.last
+                    && let Some((constructor, _)) = out.last_mut()
+                {
+                    *constructor = None;
                 }
                 Term::Case(self.slot(*x)?, scalar, out.into_boxed_slice())
             }

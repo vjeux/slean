@@ -20,8 +20,8 @@ use crate::code::{FxMap, FxSet};
 use crate::name::Name;
 use crate::rename::Numbers;
 use crate::types::{
-    Alt, Arg, Callable, CtorInfo, Decl, Expr, FnBody, Instr, IrType, JoinPointId, LitObj, LitVal,
-    Nat, Param, Terminal, VarId,
+    Alt, Arg, Callable, CaseOf, CtorInfo, Decl, Expr, FnBody, Instr, IrType, JoinPointId, LitObj,
+    LitVal, Nat, Param, Terminal, VarId,
 };
 
 /// What a variable of the old code is in the new one.
@@ -644,7 +644,7 @@ impl<'a> Pass<'a> {
     fn case(
         &mut self,
         s: &mut St<'a>,
-        tid: &Name,
+        tid: &CaseOf,
         x: VarId,
         x_ty: &IrType,
         alts: &'a [Alt],
@@ -1244,7 +1244,7 @@ mod tests {
                 body: FnBody {
                     instrs: vec![more.clone(), asked],
                     term: Terminal::Case {
-                        tid: Name::from_dotted("Bool"),
+                        tid: Name::from_dotted("Bool").into(),
                         x: 3,
                         x_ty: IrType::UInt8,
                         alts,

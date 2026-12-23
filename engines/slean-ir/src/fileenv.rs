@@ -176,6 +176,9 @@ enum Olean {
     Pack(Arc<PackSrc>, u32),
 }
 
+/// The row that stands for all the modules of a pack (`Linked::add_core`).
+const WHOLE: u32 = u32::MAX;
+
 impl Olean {
     /// `k` of the module data of the module's `.olean`: of its first part, or with `whole` of its
     /// last, which holds what a module of the module system does not export too. `None` without an
@@ -864,7 +867,7 @@ pub struct FileEnv {
     /// spec 015 FR74: the directory of Lean's own library, the one `Init.Prelude` is in: its modules are the
     /// library's, whatever a package calls its own.
     library: Option<PathBuf>,
-    /// spec 015 FR40: how many constructors the inductive types asked for have ([`FileEnv::type_of`]).
+    /// spec 015 FR40: how many constructors the inductive types asked for have ([`FileEnv::constructors`]).
     constructors: RwLock<FxMap<Name, Option<usize>>>,
     /// Those of every type of the modules that no package pack holds, read when a type isn't in one.
     types: OnceLock<Result<FxMap<Name, usize>, String>>,
@@ -1178,6 +1181,14 @@ impl FileEnv {
             self.library = dir.map(Path::to_path_buf);
         }
         m.library = dir.is_some() && dir == self.library.as_deref();
+        self.hold(m);
+    }
+
+    /// Adds the module `m`, and the pack it is in to those held.
+    fn hold(&mut self, m: Module) {
+        if let Olean::Pack(src, _) = &m.olean {
+            self.packs.insert(src.path.clone(), src.clone());
+        }
         self.mods.push(m);
     }
 
@@ -1238,8 +1249,11 @@ impl FileEnv {
     /// of the package pack that holds its module, or else among those of all other modules.
     fn type_of(&self, t: &Name) -> Result<Option<usize>, String> {
         let held = |src: &Arc<PackSrc>, row: u32| {
-            let is = |m: &Module| matches!(&m.olean, Olean::Pack(s, r) if Arc::ptr_eq(s, src) && *r == row);
-            self.mods.iter().any(is)
+            let mut packed = self.mods.iter().filter_map(|m| match &m.olean {
+                Olean::Pack(of, row) => Some((of, *row)),
+                _ => None,
+            });
+            packed.any(|(of, r)| Arc::ptr_eq(of, src) && (r == row || r == WHOLE))
         };
         let mut indexed = FxSet::default();
         for (path, src) in &self.packs {
@@ -1435,8 +1449,21 @@ impl FileEnv {
             self.mods[m]
                 .img
                 .with(p, |o| Decoder::new().decl(o, Some(f.clone())))?
+                .map(|d| d.as_in_c(&|t| self.constructors(t)))
                 .map_err(|e| format!("decoding the IR of {f}: {e}"))
         })
+    }
+
+    /// spec 015 FR40: how many constructors the inductive type `t` has, by its declaration; none if these modules have
+    /// no type of that name.
+    fn constructors(&self, t: &Name) -> Option<usize> {
+        if let Some(n) = self.constructors.read().unwrap().get(t) {
+            return *n;
+        }
+        let n = self.type_of(t);
+        let n = n.unwrap_or_else(|e| crate::interp::throw(e));
+        self.constructors.write().unwrap().insert(t.clone(), n);
+        n
     }
 }
 
@@ -1460,16 +1487,6 @@ impl crate::jit::JitEnv for FileEnv {
         };
         self.decoded.write().unwrap().insert(f.clone(), d.clone());
         d
-    }
-
-    fn constructors(&self, t: &Name) -> Option<usize> {
-        if let Some(n) = self.constructors.read().unwrap().get(t) {
-            return *n;
-        }
-        let n = self.type_of(t);
-        let n = n.unwrap_or_else(|e| crate::interp::throw(e));
-        self.constructors.write().unwrap().insert(t.clone(), n);
-        n
     }
 
     fn places(&self, m: &Name) -> Result<Places, String> {
@@ -1664,7 +1681,7 @@ mod tests {
                 "Option.some",
                 "id",
             ];
-            types.map(|t| crate::jit::JitEnv::constructors(&env, &Name::from_dotted(t)))
+            types.map(|t| env.constructors(&Name::from_dotted(t)))
         };
         let prelude = [Some(2), Some(2), Some(4), None, None, None];
         let core = [Some(2), Some(2), Some(4), Some(2), None, None];

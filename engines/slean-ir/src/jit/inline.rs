@@ -837,7 +837,7 @@ mod tests {
                     fap("M.done", vec![Arg::Var(2)]),
                 )],
                 term: Terminal::Case {
-                    tid: Name::from_dotted("Bool"),
+                    tid: Name::from_dotted("Bool").into(),
                     x: 3,
                     x_ty: IrType::UInt8,
                     alts: vec![
@@ -1162,7 +1162,7 @@ mod sr_tests {
                     Expr::Fap(Name::from_dotted("M.pair"), vec![Arg::Var(1), Arg::Var(2)]),
                 )],
                 term: Terminal::Case {
-                    tid: Name::from_dotted("Prod"),
+                    tid: Name::from_dotted("Prod").into(),
                     x: 3,
                     x_ty: IrType::Object,
                     alts: vec![Alt::Ctor(

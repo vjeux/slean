@@ -113,10 +113,6 @@ impl JitEnv for OverlayEnv {
         }
         self.base.signature(f)
     }
-
-    fn constructors(&self, t: &Name) -> Option<usize> {
-        self.base.constructors(t)
-    }
 }
 
 /// The variable each of `params` is when they are given `args`. An erased argument is `box(0)` in a

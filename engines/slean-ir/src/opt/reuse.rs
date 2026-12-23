@@ -633,7 +633,7 @@ mod tests {
     fn case(instrs: Vec<Instr>, x: VarId, alts: Vec<FnBody>) -> FnBody {
         let alts = alts.into_iter().enumerate();
         let term = Terminal::Case {
-            tid: Name::from_dotted("Bool"),
+            tid: Name::from_dotted("Bool").into(),
             x,
             x_ty: UInt8,
             // fits: a few alternatives
@@ -700,7 +700,7 @@ mod tests {
         body(
             vec![],
             Terminal::Case {
-                tid: Name::from_dotted("T"),
+                tid: Name::from_dotted("T").into(),
                 x: 1,
                 x_ty: TObject,
                 alts: vec![

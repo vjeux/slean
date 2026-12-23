@@ -921,7 +921,7 @@ mod tests {
                 )
             };
             let term = Terminal::Case {
-                tid: Name::from_dotted("Bool"),
+                tid: Name::from_dotted("Bool").into(),
                 x: 1,
                 x_ty: IrType::UInt8,
                 alts: vec![alt(0, yes), alt(1, no)],

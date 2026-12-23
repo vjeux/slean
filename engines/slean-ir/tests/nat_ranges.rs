@@ -412,7 +412,7 @@ fn a_loop_runs_its_in_range_copy_with_the_same_results() {
             ),
         )],
         term: Terminal::Case {
-            tid: Name::from_dotted("Bool"),
+            tid: Name::from_dotted("Bool").into(),
             x: 4,
             x_ty: IrType::UInt8,
             alts: vec![
@@ -628,7 +628,7 @@ fn a_for_loop_over_a_range_gives_the_same_sums_inside_and_outside_its_guard() {
             ),
         ],
         term: Terminal::Case {
-            tid: Name::from_dotted("Bool"),
+            tid: Name::from_dotted("Bool").into(),
             x: 6,
             x_ty: IrType::UInt8,
             alts: vec![

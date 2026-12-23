@@ -345,6 +345,21 @@ pub(crate) fn name_is(
     ))
 }
 
+/// spec 015 FR40: the function `d` of a module of `scope` as stock Lean runs it: one of its own library's as C, any
+/// other in its interpreter.
+pub fn as_run(d: crate::types::Decl, scope: crate::code::Scope) -> crate::types::Decl {
+    /// The pack of Lean's library, whose types those of its functions are; none where the library is in no pack.
+    static LIBRARY: OnceLock<Option<Arc<PackSrc>>> = OnceLock::new();
+    if scope != crate::code::Scope::Library {
+        return d;
+    }
+    let library = LIBRARY.get_or_init(|| {
+        let core = slean_base::toolchain::Toolchain::loaded().ok()?.lib_dir();
+        PackSrc::open(&core.join(slean_pack::install::CORE)).ok()
+    });
+    d.as_in_c(&|t| Some(library.as_ref()?.types_named(t).ok()??.first()?.1))
+}
+
 /// spec 015 FR64: the code of the pack's IR declaration at value row `d`, named `name`: its
 /// signature decoded now and its body when it first runs, from the pack itself (no Lean object
 /// made; its origin [`crate::code::PACK_ORIGIN`]). `None` when the row is no declaration of that
@@ -384,7 +399,7 @@ pub fn pack_decl_code(
         let decl = crate::decode::Decoder::new()
             .decl(o, Some(decl_name.clone()))
             .map_err(|e| e.to_string())?;
-        crate::code::compile_body(&decl, scope)
+        crate::code::compile_body(&as_run(decl, scope), scope)
     });
     crate::code::Code::lazy(sig, crate::code::PACK_ORIGIN, scope, source).map(Some)
 }
