@@ -172,7 +172,6 @@ engines/slean-rt-core/src/stack_overflow.rs	segv_handler	libc::sigaction	process
 engines/slean-rt-core/src/stack_overflow.rs	segv_handler	libc::write	process	a stack overflow ends the process, as Lean's runtime does
 engines/slean-rt-core/src/stack_overflow.rs	veh_handler	libc::abort	process	a stack overflow ends the process, as Lean's runtime does
 engines/slean-rt-core/src/stack_overflow.rs	veh_handler	libc::write	process	a stack overflow ends the process, as Lean's runtime does
-engines/slean-rt-core/src/startup.rs	consume_io_result	libc::abort	process	the pristine phase: an initializer's uncaught exception aborts the process, as Lean's does
 engines/slean-rt-core/src/string.rs	lean_mk_ascii_string_unchecked	libc::strlen	process	the length of a C string: no state
 engines/slean-rt-core/src/string.rs	lean_mk_string	libc::strlen	process	the length of a C string: no state
 engines/slean-rt-core/src/uv/dns.rs	translate_eai	std::process::abort	process	a broken invariant of the runtime ends the process, as Lean's does
