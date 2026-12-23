@@ -57,6 +57,13 @@ pub trait JitEnv: Env + Send + Sync {
     /// The IR declaration of `f`, its body included.
     fn body(&self, f: &Name) -> Option<Arc<Decl>>;
 
+    /// spec 046 FR11: the constant `c`, where its body is its value: not one that an initializer sets. `attribute [init f] c`
+    /// after `c`'s definition leaves it a body, which nothing runs.
+    fn constant(&self, c: &Name) -> Option<Arc<Decl>> {
+        let d = self.body(c)?;
+        (d.params().is_empty() && !self.has_init_attr(c)).then_some(d)
+    }
+
     /// The IR declaration of `f` but its body.
     fn signature(&self, f: &Name) -> Option<Signature> {
         let linked = |d: &Decl| self.stock_links(d.name());
@@ -2180,7 +2187,7 @@ impl Jit {
         } else {
             ir_dump::Path::Library
         };
-        ir_dump::lines(d, path, &notes, &|f| self.env.body(f), &|f| self.called(f))
+        ir_dump::lines(d, path, &notes, &*self.env, &|f| self.called(f))
     }
 
     /// What the ownership checker knows of `f`, a function called: its signature.
@@ -2201,7 +2208,7 @@ impl Jit {
             Outcome::Written(new) => {
                 slean_base::logln!("jit", "reuse: {}: {} cells", d.name(), new.cells().len());
                 if let Some(log) = slean_base::log("ir-damage") {
-                    log.write(&ir_dump::damaged(d, &new, &|f| self.env.body(f), &sigs));
+                    log.write(&ir_dump::damaged(d, &new, &*self.env, &sigs));
                 }
                 self.cells = new.cells().clone();
                 Some(new)
