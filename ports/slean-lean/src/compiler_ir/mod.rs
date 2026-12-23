@@ -103,27 +103,36 @@ pub(crate) fn bin_search_by<'a, T: Value, K>(
     key: impl Fn(&T) -> &K,
     lt: impl Fn(&K, &K) -> bool,
 ) -> Option<&'a T> {
-    let n = as_.len();
-    if n == 0 {
-        return None;
-    }
-    let (mut lo, mut hi) = (0usize, n - 1);
+    use std::cmp::Ordering::{Equal, Greater, Less};
+    let at = bin_search_at(as_.len(), |m| {
+        let a = key(as_.get(m).expect("in bounds"));
+        let greater = || if lt(k, a) { Greater } else { Equal };
+        Ok::<_, std::convert::Infallible>(if lt(a, k) { Less } else { greater() })
+    });
+    let Ok(at) = at;
+    as_.get(at?)
+}
+
+/// The steps of `Array.binSearchAux` over `n` sorted elements, `order` saying how the element at a place compares with
+/// the one looked for: the place of the one that it finds. Every search of a module's sorted entries takes these steps:
+/// where a module has two entries of one name, as after a function was compiled again with other code, Lean finds the
+/// one that they come to first, which is neither always the first of the two nor always the last.
+pub(crate) fn bin_search_at<E>(
+    n: usize,
+    mut order: impl FnMut(usize) -> Result<std::cmp::Ordering, E>,
+) -> Result<Option<usize>, E> {
+    use std::cmp::Ordering::{Equal, Greater, Less};
+    let Some(mut hi) = n.checked_sub(1) else {
+        return Ok(None);
+    };
+    let mut lo = 0;
     loop {
         let m = (lo + hi) / 2;
-        let a = as_.get(m).expect("in bounds");
-        if lt(key(a), k) {
-            if m + 1 <= hi {
-                lo = m + 1;
-            } else {
-                return None;
-            }
-        } else if lt(k, key(a)) {
-            if m == 0 || m - 1 < lo {
-                return None;
-            }
-            hi = m - 1;
-        } else {
-            return Some(a);
+        match order(m)? {
+            Less if m < hi => lo = m + 1,
+            Greater if m > lo => hi = m - 1,
+            Equal => return Ok(Some(m)),
+            _ => return Ok(None),
         }
     }
 }

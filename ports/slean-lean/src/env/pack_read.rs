@@ -527,41 +527,35 @@ pub fn deferred_source(entries: &LArray<Obj>) -> Option<(Arc<Path>, Key)> {
 }
 
 /// The value row of the entry named `name` among the deferred entries at row `row` of `pack` (a
-/// module's entries sorted by `Name.quickCmp`): a binary search on the names of the pack's table,
-/// by the hashes it keeps, building none of them.
+/// module's entries sorted by `Name.quickCmp`): Lean's binary search ([`crate::compiler_ir::bin_search_at`]) on the names
+/// of the pack's table, by the hashes it keeps, building none of them.
 /// An entry's name is its first field (an IR declaration's, a signature's, a pair's), or that of the
 /// structure its first field is: an LCNF `Decl` extends its `Signature`, which holds the name.
 fn deferred_row(pack: &Pack, row: u32, name: &Name) -> Result<Option<u32>, Error> {
     use slean_rt::containers::name::{hash_of, quick_cmp};
-    use std::cmp::Ordering::{Equal, Greater, Less};
     let key = hash_of(name.as_obj());
     let (tt, values) = (TermTables::of(pack)?, pack.values()?);
     let arr = values.get(row)?;
-    let (mut lo, mut hi) = (0usize, arr.len());
-    while lo < hi {
-        let mid = lo + (hi - lo) / 2;
-        let Ref::Value(d) = arr.field(mid)? else {
-            return Err(bad("a named entry that is not a value".to_string()));
-        };
+    let entry = |at: usize| match arr.field(at)? {
+        Ref::Value(d) => Ok(d),
+        _ => Err(bad("a named entry that is not a value".to_string())),
+    };
+    let found = crate::compiler_ir::bin_search_at(arr.len(), |at| {
+        let d = entry(at)?;
         let mut field = values.get(d)?.field(0)?;
         if let Ref::Value(parent) = field {
             field = values.get(parent)?.field(0)?;
         }
-        let ord = match field {
+        match field {
             Ref::Name(id) => match tt.name(id)?.hash().cmp(&key) {
-                Equal => cmp_name(&tt, id, name)?,
-                o => o,
+                std::cmp::Ordering::Equal => cmp_name(&tt, id, name),
+                o => Ok(o),
             },
-            Ref::Scalar(0) => quick_cmp(&c::name_anonymous(), name),
-            _ => return Err(bad("an entry whose first field is no name".to_string())),
-        };
-        match ord {
-            Less => lo = mid + 1,
-            Greater => hi = mid,
-            Equal => return Ok(Some(d)),
+            Ref::Scalar(0) => Ok(quick_cmp(&c::name_anonymous(), name)),
+            _ => Err(bad("an entry whose first field is no name".to_string())),
         }
-    }
-    Ok(None)
+    })?;
+    found.map(entry).transpose()
 }
 
 /// A pack's value row, for a reader that maps the pack again: the pack's path, which pack it is, and the row.

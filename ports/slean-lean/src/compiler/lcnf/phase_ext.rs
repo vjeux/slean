@@ -803,36 +803,14 @@ pub fn get_impure_decl_indices(
     map
 }
 
-/// `as.binSearch k lt` (Init/Data/Array/BinSearch.lean, `binSearchAux` with its `lo`/`hi` steps and
-/// its two `none` exits) for `lt` comparing names by `Name.quickLt` and a key `k` carrying `key`.
+/// `as.binSearch k lt` for `lt` comparing names by `Name.quickLt` and a key `k` carrying `key`.
 fn bin_search_by_name<T: Value>(
     xs: &lean_obj::LArray<T>,
     name_of: impl Fn(&T) -> &Name,
     key: &Name,
 ) -> LOption<T> {
-    let n = xs.len();
-    if n == 0 {
-        return LOption::none();
-    }
-    let (mut lo, mut hi) = (0usize, n - 1);
-    loop {
-        let m = (lo + hi) / 2;
-        let a = xs.get(m).expect("binSearchAux's midpoint is in bounds");
-        if crate::data::data::name::quick_lt(name_of(a), key) {
-            if m < hi {
-                lo = m + 1;
-            } else {
-                return LOption::none();
-            }
-        } else if crate::data::data::name::quick_lt(key, name_of(a)) {
-            if m == 0 || m - 1 < lo {
-                return LOption::none();
-            }
-            hi = m - 1;
-        } else {
-            return LOption::some(a.clone());
-        }
-    }
+    let lt = crate::data::data::name::quick_lt;
+    LOption::from_option(crate::compiler_ir::bin_search_by(xs, key, name_of, lt).cloned())
 }
 
 /// `findDeclAtSorted? decls declName`: `decls.binSearch { default with name := declName } declLt`.
