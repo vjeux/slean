@@ -432,7 +432,9 @@ thread_local! {
 }
 
 /// std's `thread::scope`. What the threads started in it borrow of the calling thread's stack was
-/// there before it: at higher addresses than [`lent_above`] says while `f` runs.
+/// there before it: at higher addresses than [`lent_above`] says while `f` runs. (Never inlined: a
+/// function's frame is below its caller's, and the values of one frame lie in any order.)
+#[inline(never)]
 pub fn scope<'env, F, T>(f: F) -> T
 where
     F: for<'scope> FnOnce(&'scope std::thread::Scope<'scope, 'env>) -> T,
@@ -453,8 +455,8 @@ impl Drop for Outer {
     }
 }
 
-/// The address on the calling thread's stack (give or take a frame) above which threads of its
-/// [`scope`]s may read; `None` when it is in none. For a signal handler too.
+/// The address on the calling thread's stack above which threads of its [`scope`]s may read; `None`
+/// when it is in none. For a signal handler too.
 pub fn lent_above() -> Option<usize> {
     SCOPE_AT.try_with(Cell::get).ok().filter(|&at| at != 0)
 }
