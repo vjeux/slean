@@ -62,6 +62,7 @@ mod lake_precompile_check;
 mod lake_precompile_packages;
 mod lake_precompile_turns;
 mod lake_ram_check;
+mod lake_repeats;
 mod lake_slean_check;
 mod lake_smoke;
 mod lake_tests;
@@ -210,6 +211,7 @@ fn usage() -> String {
         lake_plan_check::USAGE,
         lake_catalog_check::USAGE,
         lake_precompile_check::USAGE,
+        lake_repeats::USAGE,
         lake_ram_check::USAGE,
         coverage::USAGE,
         dead_code::USAGE,
@@ -432,6 +434,7 @@ fn main() {
         Some("lake-plan-check") => lake_plan_check::run_cmd(args),
         Some("lake-catalog-check") => lake_catalog_check::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
+        Some("lake-repeats") => lake_repeats::run_cmd(args),
         Some("lake-ram-check") => lake_ram_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("stale-code-check") => stale_code_check::run_cmd(args),

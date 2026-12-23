@@ -84,6 +84,7 @@ pub(crate) const TABLE: Table = &[
     ),
     ("lake-precompile-check", Every(1, 2)),
     ("lake-ram-check", Every(1, 1)),
+    ("lake-repeats --lean-src {lean4}", Every(1, 3)),
     // (Stock Lean's kernel does not end on the two left out, and either answer would do.)
     (
         "oracle arena --strict --no-latest --exclude eta-struct-major --slean {lean}",
