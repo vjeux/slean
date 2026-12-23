@@ -601,7 +601,9 @@ fn stage_from(
         // FR24: with no local build, the raw pack an earlier install made, from the cache (the
         // object neither fetched nor decoded again); else the object made raw, kept for the next.
         let fresh = local_builds(packages).is_empty();
-        let kept = cache.filter(|_| fresh).zip(seal::key().ok());
+        let kept = cache
+            .filter(|_| fresh)
+            .zip(slean_base::Cache::Cdn.key().ok());
         let kept = kept.map(|(cache, key)| KeptRaw::of(cache, entry, key));
         if !kept.as_ref().is_some_and(|k| k.link(&stagings)) {
             let digest = stage_pack(&object()?, entry, &stagings, kept.is_some())?;
@@ -1150,6 +1152,7 @@ impl KeptRaw {
             let _ = std::fs::remove_file(&dst);
             return false;
         }
+        slean_base::cache::mark_used(&self.at);
         holders[1..].iter().all(|staging| {
             lib_of(staging).is_some_and(|to| {
                 std::fs::hard_link(&dst, &to).is_ok() || std::fs::copy(&dst, &to).is_ok()
@@ -1715,7 +1718,11 @@ mod tests {
         let (staging, at, digest) = staged("kept", true);
         std::fs::write(d.join("other"), &other).unwrap();
         std::fs::rename(d.join("other"), &at).unwrap();
-        let by = KeptRaw::of(kept.parent().unwrap(), &entry, seal::key().unwrap());
+        let by = KeptRaw::of(
+            kept.parent().unwrap(),
+            &entry,
+            slean_base::Cache::Cdn.key().unwrap(),
+        );
         by.keep(&staging, &digest.unwrap());
         assert!(!by.link(&[&d.join("next")]));
         let _ = std::fs::remove_dir_all(d);

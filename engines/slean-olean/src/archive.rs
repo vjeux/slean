@@ -306,12 +306,12 @@ pub fn writable_dir(dir: &Path) -> bool {
     std::fs::create_dir_all(dir).is_ok() && may(dir)
 }
 
-/// The directory `<name>-<user>` in the system's directory for temporary files, this user's alone: made
-/// now, or found so (no link, no other user's, open to no one else). `None` where there is none to
-/// have.
-pub fn own_temp_dir(name: &str) -> Option<PathBuf> {
+/// Where `cache` is for a user without a home (spec 007 FR11): the directory `slean-<its name>-<user>` in the system's
+/// directory for temporary files, this user's alone: made now, or found so (no link, no other user's, open to no one
+/// else). `None` where there is none to have.
+pub fn own_temp_dir(cache: slean_base::Cache) -> Option<PathBuf> {
     let temp = slean_base::env::temp_dir();
-    own_dir_in(&temp, name).filter(|d| d.is_absolute())
+    own_dir_in(&temp, &format!("slean-{}", cache.name())).filter(|d| d.is_absolute())
 }
 
 fn own_dir_in(temp: &Path, name: &str) -> Option<PathBuf> {

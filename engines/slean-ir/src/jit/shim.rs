@@ -20,6 +20,7 @@ use crate::interp::Env;
 use crate::jit::JitEnv;
 use crate::name::{IrPhases, Name};
 use crate::types::{Callable, Decl};
+use slean_base::Cache;
 
 /// The symbols a shared object or executable `path` imports, by their C names: an ELF file's
 /// undefined dynamic symbols, a Mach-O file's undefined symbols without the leading underscore
@@ -417,6 +418,7 @@ fn build_for(
         && slean_olean::seal::verify_with(key, &lib).is_ok()
         && (exe.is_none() || !cfg!(windows) || import_library(&lib).is_file())
     {
+        slean_base::cache::mark_used(&lib);
         return Ok(Some((lib, name)));
     }
     // spec 035 FR10: its own directory, as another thread of this process may build the same shim
@@ -588,14 +590,15 @@ pub fn search_path() -> Vec<PathBuf> {
     loaded.iter().map(Toolchain::lib_dir).collect()
 }
 
-/// What `make` finds or makes where shims are kept: in slean-base's cache `plugin-shims`, sealed under this user's
+/// What `make` finds or makes where shims are kept: in their cache ([`Cache::PluginShims`]), sealed under this user's
 /// key; or where that cannot be written (no home, or a read-only one: spec 007 FR11), in a directory of the
 /// user's own among the temporary files, under a key that is kept there. Stock Lean needs no home to load a
 /// plugin or to link a program.
 pub fn in_cache<T>(
     make: impl Fn(&Path, &slean_olean::seal::Key) -> Result<T, String>,
 ) -> Result<T, String> {
-    let why = match (cache_dir(), slean_olean::seal::key()) {
+    let shims = Cache::PluginShims;
+    let why = match (shims.dir(), shims.key()) {
         (Some(dir), Ok(key)) => match make(&dir, &key) {
             Err(why) if !slean_olean::archive::writable_dir(&dir) => why,
             made => return made,
@@ -603,14 +606,9 @@ pub fn in_cache<T>(
         (None, _) => "no cache directory for plugin shims".into(),
         (_, Err(why)) => why,
     };
-    let dir = slean_olean::archive::own_temp_dir("slean-plugin-shims").ok_or(why)?;
-    let key = slean_base::secret_key_in(&dir, slean_base::SEAL_KEY)?;
+    let dir = slean_olean::archive::own_temp_dir(shims).ok_or(why)?;
+    let key = shims.key_in(&dir)?;
     make(&dir, &key)
-}
-
-/// slean-base's cache `plugin-shims` (spec 007 FR1).
-pub fn cache_dir() -> Option<PathBuf> {
-    slean_base::cache_dir("plugin-shims")
 }
 
 /// The shared libraries of Lean's binary that a plugin built against it needs by name.
@@ -722,14 +720,8 @@ pub fn prepare(plugin: &Path) -> Result<Option<PathBuf>, String> {
         let Some((lib, name)) = build(plugin, &search_path(), cache, &has, key)? else {
             return Ok(None);
         };
-        // spec 007 FR9: the shims kept under `SLEAN_TUNE=plugin-shims-max-bytes` (default 1 GiB),
-        // least recently used first; one that goes is built again when a plugin asks for it.
-        slean_base::evict_lru(
-            cache,
-            slean_base::tune("plugin-shims-max-bytes")
-                .unwrap_or_else(|| slean_base::lru::budget("plugin-shims")),
-            &[&lib, &cache.join("key")],
-        );
+        // (one that goes is built again when a plugin asks for it)
+        Cache::PluginShims.trim(cache, &[&lib]);
         load_sealed(key, &lib)?;
         Ok(Some((lib, name)))
     })?;

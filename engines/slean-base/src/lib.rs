@@ -1,9 +1,8 @@
 //! slean's configuration surface (spec 007): where slean keeps its caches and its secret, read
 //! from the environment in one place.
 //!
-//! - [`cache_root`]: `$XDG_CACHE_HOME/slean`, else `$HOME/.cache/slean`. Every cache slean writes
-//!   is a directory of it ([`cache_dir`]: `images`, `regions`, `proofs`, `cdn`, …), so that one
-//!   directory holds them all.
+//! - [`Cache`]: what slean keeps for its user, each a directory of `$XDG_CACHE_HOME/slean`, else
+//!   `$HOME/.cache/slean`.
 //! - [`secret_key`]: the keys that authenticate what slean reads back from its caches (import
 //!   images, sealed shared libraries: spec 003 FR14), each derived for its purpose from one
 //!   per-user secret kept apart from the caches, in [`config_root`]`/key`.
@@ -12,6 +11,8 @@
 /// spec 002 FR40: where Lean's `Std.HashMap` keeps an entry.
 pub mod buckets;
 pub mod c_number;
+/// spec 007 FR1, FR9: what slean keeps for its user.
+pub mod cache;
 /// spec 002 FR29: which characters are letters of a name.
 pub mod chars;
 pub mod concurrency;
@@ -24,7 +25,7 @@ pub mod hash;
 pub mod layout;
 pub mod lean_release;
 pub mod lean_text;
-pub mod lru;
+mod lru;
 /// spec 017 FR73: the number of what this slean writes.
 pub mod made;
 /// spec 014 FR92: arithmetic on the magnitudes of big numbers.
@@ -56,8 +57,8 @@ pub mod toolchain;
 pub mod utf16;
 /// spec 010 FR11: the bytes of a character.
 pub mod utf8;
+pub use cache::Cache;
 pub use env::{LogTarget, debug, log, off, tune};
-pub use lru::evict_lru;
 
 /// std's `eprintln!`, for code a session may run: a thread that stops for good in the middle of it
 /// doesn't keep the lock of the process's standard error (spec 044 FR10).
@@ -95,7 +96,12 @@ fn user_dir(
             set(windows)
         })
         .or_else(|| set(env::USERPROFILE).map(|h| h.join(fallback)));
-    base.map(|d| d.join("slean"))
+    base.map(|d| own_in(&d))
+}
+
+/// slean's own directory in `dir`, where each program of the user's has one.
+fn own_in(dir: &Path) -> PathBuf {
+    dir.join("slean")
 }
 
 /// spec 017 FR44, spec 007 DEC-3: `SLEAN_PACK=0` (`--olean`): modules are read from `.olean` files
@@ -112,23 +118,6 @@ pub fn packs_off(v: Option<&std::ffi::OsStr>) -> bool {
         .is_some_and(|v| matches!(v, "0" | "off" | "false"))
 }
 
-/// spec 007 FR1: the root of slean's caches: `$XDG_CACHE_HOME/slean`, else `$HOME/.cache/slean`
-/// (`None` with neither).
-pub fn cache_root() -> Option<PathBuf> {
-    user_dir(env::Var::get, env::XDG_CACHE_HOME, ".cache")
-}
-
-/// spec 007 FR1: the cache `name`, a directory of [`cache_root`].
-pub fn cache_dir(name: &str) -> Option<PathBuf> {
-    cache_root().map(|r| r.join(name))
-}
-
-/// spec 007 FR1: the cache `name` [`cache_dir`] names when `XDG_CACHE_HOME` is `cache_home`: the
-/// oracle, xtask's checks and tests give a run a cache home of their own and read its caches.
-pub fn cache_dir_in(cache_home: &Path, name: &str) -> PathBuf {
-    cache_home.join("slean").join(name)
-}
-
 /// The root of slean's own configuration: `$XDG_CONFIG_HOME/slean`, else `$HOME/.config/slean`
 /// (`None` with neither).
 pub fn config_root() -> Option<PathBuf> {
@@ -138,18 +127,26 @@ pub fn config_root() -> Option<PathBuf> {
 /// A key: 32 bytes.
 pub type Key = [u8; 32];
 
-/// The purpose of the key that seals the shared libraries slean-ir caches (plugin shims).
+/// The purpose of the key that seals what lies elsewhere than in a cache ([`Cache::key`]): a snapshot, a shared library.
 pub const SEAL_KEY: &str = "slean 2026-12-14 shared library seal";
-/// The purpose of the key that seals the record of validated `.olean` files (slean-olean).
-pub const OLEAN_VALIDATED_KEY: &str = "slean 2026-12-14 validated olean record";
+
+/// Where the seal of `file` is.
+pub fn seal_path(file: &Path) -> PathBuf {
+    let mut s = file.as_os_str().to_owned();
+    s.push(".seal");
+    PathBuf::from(s)
+}
+
+/// The name of a user's secret, in the directory where it is.
+const SECRET: &str = "key";
 
 /// Where this user's secret lives: [`config_root`]`/key` (tests keep their own through
 /// `XDG_CONFIG_HOME`).
 pub fn key_path() -> Option<PathBuf> {
-    config_root().map(|c| c.join("key"))
+    config_root().map(|c| c.join(SECRET))
 }
 
-/// spec 007 FR2: the key of `purpose` ([`SEAL_KEY`], [`OLEAN_VALIDATED_KEY`]), derived from this user's
+/// spec 007 FR2: the key of `purpose` ([`SEAL_KEY`], [`Cache::key`]), derived from this user's
 /// secret, which is made when there is none (32 bytes of the system's randomness, readable by
 /// its owner only). Keys of different purposes are unrelated, so that what one authenticates
 /// never passes for another's.
@@ -161,7 +158,7 @@ pub fn secret_key(purpose: &str) -> Result<Key, String> {
 /// [`secret_key`] of a secret of its own in `dir`, a directory that nobody but this user can read: for what is
 /// kept there alone.
 pub fn secret_key_in(dir: &Path, purpose: &str) -> Result<Key, String> {
-    secret_at(&dir.join("key"), true).map(|s| derive(purpose, &s))
+    secret_at(&dir.join(SECRET), true).map(|s| derive(purpose, &s))
 }
 
 /// The key of `purpose` when this user's secret already exists (a reader with nothing to check
@@ -289,7 +286,7 @@ mod tests {
             let mode = std::fs::metadata(&path).unwrap().permissions().mode();
             assert_eq!(mode & 0o777, 0o600);
         }
-        let validated = derive(OLEAN_VALIDATED_KEY, &s);
+        let validated = derive("another purpose", &s);
         let seal = derive(SEAL_KEY, &s);
         assert_ne!(validated, seal);
         assert_ne!(validated, s);

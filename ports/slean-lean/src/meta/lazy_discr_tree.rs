@@ -1426,7 +1426,7 @@ pub fn find_import_matches(
     let import_tree = match r.get().get().cloned() {
         Some(t) => t,
         None => {
-            slean_base::lru::remove_search_trees();
+            slean_base::cache::remove_search_trees();
             let opts = meta_options(m);
             let add_entry = add_entry.clone();
             let dropped_keys = dropped_keys.clone();

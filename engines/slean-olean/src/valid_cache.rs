@@ -10,7 +10,7 @@
 //! project's artifacts in), and such a file is checked by its digest, not walked ([`known_bytes`]);
 //! a file rewritten in place with its size and modification time restored has other bytes, and
 //! is walked. The record is two files of fixed-size entries
-//! under the user's cache directory (`$XDG_CACHE_HOME/slean` or `~/.cache/slean`), in [`SHARDS`]
+//! in a cache of its own ([`Cache::CheckedOleans`]), in [`SHARDS`]
 //! shards by identity (`<record>.NN`): a log each
 //! process appends the identities it validates to and, once the log passes [`LOG_MAX`], a sorted
 //! index it is merged into (`<record>.idx`, at most [`INDEX_MAX`] identities: the oldest merges'
@@ -26,6 +26,7 @@
 //! region is walked).
 
 use rustc_hash::FxHashMap;
+use slean_base::Cache;
 use slean_base::file::FileId;
 use slean_base::hash::{FNV1A_OFFSET, digest, fold};
 use slean_base::sync::{Mutex, OnceLock};
@@ -224,14 +225,11 @@ fn same(a: &[u8; 32], b: &[u8; 32]) -> bool {
     a.iter().zip(b).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
 }
 
-/// The record's file name in the cache directory: its format's version, and the number of what this slean
-/// writes (spec 017 FR73: what an older slean's checks let pass is checked again).
-pub fn record_name() -> String {
-    format!("olean-validated-v{VERSION}-{}", slean_base::made::hex())
-}
-
+/// The record, by the name that its files begin with: its format's version, and the number of what this slean writes
+/// (spec 017 FR73: what an older slean's checks let pass is checked again).
 fn record_path() -> Option<PathBuf> {
-    Some(slean_base::cache_root()?.join(record_name()))
+    let name = format!("v{VERSION}-{}", slean_base::made::hex());
+    Some(Cache::CheckedOleans.dir()?.join(name))
 }
 
 struct Record {
@@ -291,7 +289,7 @@ fn shard_path(base: &Path, i: usize) -> PathBuf {
 /// This user's key for the record's seals, derived once.
 fn key() -> Option<[u8; 32]> {
     static K: OnceLock<Option<[u8; 32]>> = OnceLock::new();
-    *K.get_or_init(|| slean_base::secret_key(slean_base::OLEAN_VALIDATED_KEY).ok())
+    *K.get_or_init(|| Cache::CheckedOleans.key().ok())
 }
 
 /// Shard `i` of the record, its log and index read the first time.

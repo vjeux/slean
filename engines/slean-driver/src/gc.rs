@@ -1,19 +1,5 @@
-//! `slean gc` (spec 007 FR9): every cache slean keeps for its user brought under its budget now,
-//! least recently used entries first (each cache also does so as it writes), and the entries no
-//! version of slean reads any more removed; prints each cache's size before and after.
-
-use std::path::Path;
-
-/// The caches of the cache root `slean gc` reports, by directory name.
-const CACHES: &[&str] = &[
-    "proofs",
-    "cdn",
-    "plugin-shims",
-    "delegated",
-    "durations",
-    "module-summaries",
-    "load-lists",
-];
+//! `slean gc` (spec 007 FR9): every cache slean keeps for its user brought within what it may be, now, and what no slean
+//! reads any more removed; prints how much each held before and holds after.
 
 fn human(bytes: u64) -> String {
     const UNITS: &[&str] = &["B", "KiB", "MiB", "GiB", "TiB"];
@@ -37,69 +23,34 @@ pub fn main(args: &[String]) -> i32 {
         );
         return 2;
     }
-    let Some(root) = slean_base::cache_root() else {
+    // (where the user has the proofs, which may be elsewhere)
+    slean_lean::elab::proof_cache::gc();
+    let Some(done) = slean_base::cache::collect() else {
         eprintln!("slean gc: no cache directory (neither XDG_CACHE_HOME nor HOME is set)");
         return 1;
     };
-    let before: Vec<u64> = CACHES
-        .iter()
-        .map(|c| slean_base::lru::usage(&root.join(c)))
-        .collect();
-    // The entries no version reads, first: their bytes are no cache's.
-    let validated = slean_olean::valid_cache::record_name();
-    let stale =
-        slean_base::lru::stale_entries(&root, slean_base::config_root().as_deref(), &validated);
-    let mut stale_bytes = 0;
-    for p in &stale {
-        stale_bytes += slean_base::lru::size(p);
-        let gone = if p.is_dir() {
-            std::fs::remove_dir_all(p)
-        } else {
-            std::fs::remove_file(p)
-        };
-        if let Err(e) = gone {
-            eprintln!("slean gc: {}: {e}", p.display());
-        }
+    for e in &done.errors {
+        eprintln!("slean gc: {e}");
     }
-    // Only the caches that exist: a cache's own lookup may create its directory.
-    let has = |c: &str| root.join(c).is_dir();
-    if has("proofs") {
-        slean_lean::elab::proof_cache::gc();
-    }
-    slean_pack::cdn::gc_cache(&root.join("cdn"), Path::new(""));
-    slean_base::evict_lru(
-        &root.join("plugin-shims"),
-        slean_base::tune("plugin-shims-max-bytes")
-            .unwrap_or_else(|| slean_base::lru::budget("plugin-shims")),
-        &[],
-    );
-    // slean-olean's module summaries (a log and its seal per library; either may go alone: a log
-    // without its seal is checked entry by entry, a seal without its log seals nothing)
-    slean_base::evict_lru(
-        &root.join("module-summaries"),
-        slean_base::lru::module_summaries_budget(),
-        &[],
-    );
-    slean_base::evict_lru(
-        &root.join("load-lists"),
-        slean_base::lru::LOAD_LISTS_BUDGET,
-        &[],
-    );
     println!("{:<16} {:>12} {:>12}", "cache", "before", "after");
-    for (c, b) in CACHES.iter().zip(&before) {
-        let a = slean_base::lru::usage(&root.join(c));
-        if *b > 0 || a > 0 {
-            println!("{c:<16} {:>12} {:>12}", human(*b), human(a));
+    for (cache, before, after) in &done.held {
+        if *before > 0 || *after > 0 {
+            println!(
+                "{:<16} {:>12} {:>12}",
+                cache.name(),
+                human(*before),
+                human(*after)
+            );
         }
     }
-    if !stale.is_empty() {
+    let (n, bytes) = done.removed;
+    if n > 0 {
         println!(
-            "removed {} entr{} no version reads ({})",
-            stale.len(),
-            if stale.len() == 1 { "y" } else { "ies" },
-            human(stale_bytes)
+            "removed {n} entr{} no version reads ({})",
+            if n == 1 { "y" } else { "ies" },
+            human(bytes)
         );
     }
-    println!("cache root: {}", root.display());
+    println!("cache root: {}", done.root.display());
     0
 }
