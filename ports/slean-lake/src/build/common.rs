@@ -2618,7 +2618,7 @@ pub fn internal_build_lean_o(
         weak_args,
         trace_args,
         lean_include_dir_q,
-        &[],
+        false,
         fetch,
         pkg,
         stack,
@@ -2628,13 +2628,47 @@ pub fn internal_build_lean_o(
     )
 }
 
-/// spec 015 FR80: what a C compiler is told that compiles a module's C. It puts calls of the C library's functions
-/// into a file that names none of them (gcc makes one `sincos` of a `sin` and a `cos`), and any module of the program
-/// may export a function under such a name.
-pub(crate) const NO_BUILTIN: &str = "-fno-builtin";
+/// spec 015 FR80: what the C compiler `cc` is told besides its other arguments when it compiles `c`, a module's C: to
+/// make of the C library's functions what clang makes of them, stock Lean's compiler. gcc puts calls of others into a
+/// file that names none (one `sincos` of a `sin` and a `cos`) and computes `floor` itself, while any module of the
+/// program may export a function under such a name: it's to know none of them. But clang does compute four in place,
+/// whatever a module exports: `fabs`, and `sqrt` of what isn't below 0, except where the file defines a `sqrt`.
+///
+/// It isn't part of the trace: it's this slean's, whose number is (spec 017 FR73).
+pub(crate) fn as_clang(cc: &FilePath, c: &FilePath) -> Vec<String> {
+    static CLANG: slean_base::sync::Mutex<Vec<(String, bool)>> =
+        slean_base::sync::Mutex::new(Vec::new());
+    let cc = path_string(cc);
+    let mut known = CLANG.lock().unwrap_or_else(|e| e.into_inner());
+    let is_clang = match known.iter().find(|(k, _)| *k == cc) {
+        Some((_, is)) => *is,
+        None => {
+            let said = std::process::Command::new(&cc).arg("--version").output();
+            let is = said.is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("clang"));
+            known.push((cc, is));
+            is
+        }
+    };
+    drop(known);
+    if is_clang {
+        return Vec::new();
+    }
+    let text = std::fs::read_to_string(path_string(c)).unwrap_or_default();
+    let defines = |f: &str| {
+        let of = format!(" {f}(");
+        text.lines()
+            .any(|l| l.starts_with("LEAN_EXPORT ") && l.contains(&of))
+    };
+    let mut args = vec!["-fno-builtin".to_string()];
+    for f in ["fabs", "fabsf", "sqrt", "sqrtf"] {
+        if !f.starts_with("sqrt") || !defines(f) {
+            args.push(format!("-D{f}=__builtin_{f}"));
+        }
+    }
+    args
+}
 
-/// [`internal_build_lean_o`] with the arguments `ours` of the C compiler, which are not part of the trace: they are
-/// this slean's, whose number is (spec 017 FR73).
+/// [`internal_build_lean_o`], of a module's C if so ([`as_clang`]).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn build_lean_o_with(
     o_file: FilePath,
@@ -2642,7 +2676,7 @@ pub(crate) fn build_lean_o_with(
     weak_args: LArray<LString>,
     trace_args: LArray<LString>,
     lean_include_dir_q: LOption<lean_types::Prod<FilePath, Obj>>,
-    ours: &'static [&'static str],
+    of_a_module: bool,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -2677,8 +2711,10 @@ pub(crate) fn build_lean_o_with(
             args.extend(strings(LArray::<LString>::cast_ref(l.field(18))));
             args.extend(weak.iter().cloned());
             args.extend(tr.iter().cloned());
-            args.extend(ours.iter().map(|a| a.to_string()));
             let cc = FilePath::cast_ref(l.field(14)).clone();
+            if of_a_module {
+                args.extend(as_clang(&cc, src.get()));
+            }
             compile_o_in(m, o2.get(), src.get(), &args, &cc)
         });
         let art = build_artifact_in(

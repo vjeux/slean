@@ -4561,9 +4561,9 @@ fn rec_build_ir_to_o(
                 cc_args.extend(strings(LArray::<LString>::cast_ref(l.field(18))));
                 cc_args.extend(weak.iter().cloned());
                 cc_args.extend(leanc.iter().cloned());
-                cc_args.push(crate::build::common::NO_BUILTIN.to_string());
                 let cc =
                     lean_types::init::system::file_path::FilePath::cast_ref(l.field(14)).clone();
+                cc_args.extend(crate::build::common::as_clang(&cc, &c_file));
                 crate::build::common::compile_o_in(&mut jm, o_file, &c_file, &cc_args, &cc)
             })();
             jm.finish(r)
@@ -4661,7 +4661,7 @@ fn rec_build_c_to_o(
                     md::module_weak_leanc_args(m.clone()),
                     LArray::from_vec(leanc),
                     LOption::from_obj(inc),
-                    &[crate::build::common::NO_BUILTIN],
+                    true,
                     fetch.clone(),
                     &cur,
                     stack,

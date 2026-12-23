@@ -12,6 +12,7 @@ mod another_lean;
 mod another_slean;
 mod archives;
 mod c_by_symbol;
+mod c_library_names;
 mod cache_of_stock;
 mod directories;
 mod git_answers;
@@ -7548,6 +7549,20 @@ fn step_111_too(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 127 of [`run`].
+fn step_127(check: &Check) -> Result<(), String> {
+    // 127. A package exports a function under a name of the C library (spec 015 FR80): see [`c_library_names`].
+    let dir = check.scratch.join("c-library-names");
+    let wrong = c_library_names::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        127,
+        "Lean's functions compute what stock's do beside a package's own of a C name (spec 015 FR80)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 113 of [`run`].
 fn step_113_too(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -7924,6 +7939,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (110, step_110_too),
     (111, step_111_too),
     (113, step_113_too),
+    (127, step_127),
     (94, step_94),
     (95, step_95),
     (96, step_96),
@@ -10004,9 +10020,14 @@ def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
             ),
         ),
     ];
-    let right = format!("{} [] 2\n", slean_ir::abi::LIBM_NATIVES.len());
+    // (In C a call of the program's `fabs` is a call of Lean's too, and stock Lean's clang computes these four in
+    // place. Its program prints the same.)
+    let right = format!(
+        "{} [fabs, fabsf, sqrt, sqrtf] 2\n",
+        slean_ir::abi::LIBM_NATIVES.len()
+    );
     // Built from nothing; and with the modules' files in Lake's artifact cache alone, from stock Lake's build
-    // of the same (whose program is no matter here).
+    // of the same.
     let cache = scratch.join("cache").to_string_lossy().into_owned();
     let cached = |lakes| {
         let cache = ("LAKE_CACHE_DIR", cache.as_str());
@@ -10028,7 +10049,7 @@ def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
             0 => run_in(&d, &program, &[], &[])?.out,
             _ => String::new(),
         };
-        if env[0] == sysroot && ran != right {
+        if ran != right {
             wrong.push(format!(
                 "a program with the math library's names, {what}: exit {}, it prints {ran:?}\n{}{}",
                 built.code, built.out, built.err
