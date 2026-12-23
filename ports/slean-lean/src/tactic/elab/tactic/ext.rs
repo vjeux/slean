@@ -288,12 +288,6 @@ pub fn eval_ext(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Ext.applyExtTheoremAt", boxed)]
-    pub fn apply_ext_theorem_at(m: &mut MetaM<'_>, goal: MVarId) -> MetaResult<List<MVarId>> {
-        crate::tactic::init_ports();
-        super::apply_ext_theorem_at(m, &goal)
-    }
-
     /// Apply a single extensionality theorem to the current goal.
     #[lean_obj::builtin_tactic(
         "Lean.Elab.Tactic.Ext.applyExtTheorem",
@@ -316,29 +310,6 @@ pub mod exports {
     pub fn eval_ext(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_ext(t, &stx)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Ext.extCore", boxed)]
-    pub fn ext_core(
-        t: &mut TermM<'_>,
-        g: MVarId,
-        pats: List<TSyntax>,
-        depth: &lean_obj::Nat,
-        fail_if_unchanged: bool,
-    ) -> MetaResult<lean_types::Prod<lean_obj::Nat, LArray<lean_types::Prod<MVarId, List<TSyntax>>>>>
-    {
-        crate::tactic::init_ports();
-        let pats: Vec<TSyntax> = pats.iter().cloned().collect();
-        let depth = calls::nat_to_usize(depth);
-        let (n, acc) = super::ext_core(t, &g, &pats, depth, fail_if_unchanged)?;
-        let acc: Vec<_> = acc
-            .into_iter()
-            .map(|(g, ps)| lean_types::Prod::new(g, List::from_vec(ps)))
-            .collect();
-        Ok(lean_types::Prod::new(
-            lean_obj::Nat::from_u64(n as u64),
-            LArray::from_vec(acc),
-        ))
     }
 }
 
@@ -374,7 +345,7 @@ pub fn with_ext_hyps<R>(
             ),
         );
     }
-    let struct_c = crate::tactic::meta::tactic::util::mk_const_with_level_params(m, struct_name)?;
+    let struct_c = crate::core::rt::monad_env::mk_const_with_level_params(m, struct_name)?;
     let ty = m.infer_type(struct_c.clone())?;
     let struct_name = struct_name.clone();
     m.forall_telescope(ty, false, move |m, params, _| {
@@ -595,62 +566,7 @@ pub fn mk_ext_iff_type(
 }
 
 /// Exported entry points (Lean's ABI shapes) of the `@[ext]` structure-lemma types.
-pub mod ext_type_exports {
-    use super::*;
-
-    /// `withExtHyps struct flat k`, `k` a compiled continuation.
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.withExtHyps", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-    pub fn with_ext_hyps(
-        m: &mut MetaM<'_>,
-        struct_name: Name,
-        flat: bool,
-        k: lean_obj::Obj,
-    ) -> MRes<lean_obj::Obj> {
-        use lean_obj::Value as _;
-        use lean_obj::closure::Closure;
-        super::with_ext_hyps(m, &struct_name, flat, move |m, params, x, y, hyps| {
-            let hyps = LArray::from_vec(
-                hyps.into_iter()
-                    .map(|(n, h)| lean_types::Prod::new(n, h))
-                    .collect::<Vec<_>>(),
-            );
-            Closure::cast_ref(&k)
-                .call(
-                    m,
-                    vec![
-                        LArray::from_vec(params.to_vec()).into_obj(),
-                        x.into_obj(),
-                        y.into_obj(),
-                        hyps.into_obj(),
-                    ],
-                )
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.mkExtType",
-        boxed
-    )]
-    pub fn mk_ext_type(
-        m: &mut MetaM<'_>,
-        struct_name: Name,
-        flat: bool,
-    ) -> MRes<lean_types::lean::expr::Expr> {
-        super::mk_ext_type(m, &struct_name, flat)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.mkExtIffType",
-        boxed
-    )]
-    pub fn mk_ext_iff_type(
-        m: &mut MetaM<'_>,
-        ext_thm_name: Name,
-    ) -> MRes<lean_types::lean::expr::Expr> {
-        super::mk_ext_iff_type(m, &ext_thm_name)
-    }
-}
+pub mod ext_type_exports {}
 
 // ---- `realizeExtTheorem` / `realizeExtIffTheorem` and the `@[ext]` attribute (src/Lean/Elab/Tactic/Ext.lean).
 
@@ -1058,7 +974,7 @@ fn elab_realized_proof(
             "` proof contains metavariables",
             crate::core::rt::message::indent_d(crate::core::rt::message::of_expr(&pf))
         );
-        return throw_error(t.inner_mut(), msg);
+        return crate::core::rt::monad_env::throw_error(t, msg);
     }
     Ok(pf)
 }
@@ -1092,7 +1008,7 @@ pub fn realize_ext_theorem(t: &mut TermM<'_>, struct_name: &Name, flat: bool) ->
             struct_name.clone(),
             "` is not a structure"
         );
-        return throw_error(t.inner_mut(), msg);
+        return crate::core::rt::monad_env::throw_error(t, msg);
     }
     let ext_name = Name::str(struct_name.clone(), lean_obj::LString::new("ext"));
     if !crate::env::environment::contains(env.clone(), ext_name.clone(), true) {
@@ -1148,7 +1064,7 @@ pub fn realize_ext_theorem(t: &mut TermM<'_>, struct_name: &Name, flat: bool) ->
                 "`: ",
                 crate::env::exception::to_message_data(e)
             );
-            return throw_error(t.inner_mut(), msg);
+            return crate::core::rt::monad_env::throw_error(t, msg);
         }
     }
     Ok(ext_name)
@@ -1221,7 +1137,7 @@ pub fn realize_ext_iff_theorem(t: &mut TermM<'_>, ext_name: &Name) -> TermRes<Na
                     "Try `@[ext (iff := false)]` to prevent generating an `ext_iff` theorem."
                 )),
             );
-            return throw_error(t.inner_mut(), msg);
+            return crate::core::rt::monad_env::throw_error(t, msg);
         }
     }
     Ok(ext_iff_name)
@@ -1253,7 +1169,7 @@ fn ext_attr_add_term(
 ) -> TermRes<()> {
     use lean_types::lean::meta::tactic::ext::ExtTheoremApi as _;
     let invalid = |t: &mut TermM<'_>| -> TermRes<()> {
-        throw_error(t.inner_mut(), m!("Invalid `[ext]` attribute syntax"))
+        crate::core::rt::monad_env::throw_error(t, m!("Invalid `[ext]` attribute syntax"))
     };
     let args: Vec<Syntax> = crate::tactic::syntax::args(stx).iter().cloned().collect();
     if !crate::tactic::syntax::is_of_kind(stx, &qn("Lean.Parser.Attr.ext")) || args.len() != 4 {

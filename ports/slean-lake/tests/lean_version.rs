@@ -2,11 +2,12 @@
 //! binary's identity, so a cold `lake build` starts no `lean` for it once known, and a changed
 //! binary is asked again.
 
-#[allow(dead_code)]
-#[path = "../src/toolchain.rs"]
-mod toolchain;
+use slean_lake::toolchain::{lean_version_line, version_cache_file, version_key};
 
-use toolchain::{lean_version_line, version_cache_file, version_key};
+// The C entries slean-lake's ports reach, defined by the crates the `slean` binary links.
+use slean_cadical as _;
+use slean_init as _;
+use slean_ir_capi as _;
 
 /// spec 031 FR111: a known line answers without starting the binary (the fake `lean` here is not
 /// even executable); a changed binary (another size and modification time) has another identity,

@@ -61,12 +61,6 @@ pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<MetaSavedState> {
     crate::meta::basic_state::save_state(m)
 }
 
-/// `Lean.Meta.SavedState.restore s`.
-pub fn saved_state_restore(m: &mut MetaM<'_>, s: MetaSavedState) -> MetaResult<()> {
-    // slean-meta's port, called directly
-    crate::meta::basic_state::saved_state_restore(m, &s)
-}
-
 /// `Lean.FVarId.getDecl id`.
 pub fn fvar_id_get_decl(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<LocalDecl> {
     crate::meta::meta_basic::exports::fvar_id_get_decl(m, id)
@@ -216,16 +210,6 @@ pub fn expr_cleanup_annotations(e: Expr) -> Expr {
     crate::data::vocab::expr2::cleanup_annotations(e)
 }
 
-/// `Lean.Expr.instantiateLevelParams e ps us`, through Lean's entry point (v4.37's compiled code
-/// borrows the lists; slean-env's version-neutral call).
-pub fn instantiate_level_params_call(
-    e: &Expr,
-    ps: &lean_types::List<Name>,
-    us: &lean_types::List<lean_types::lean::level::Level>,
-) -> Expr {
-    crate::env::environment::instantiate_level_params_call(e, ps, us)
-}
-
 /// `{} : CollectFVars.State` (`instInhabitedState`'s default).
 pub fn collect_fvars_state_default() -> lean_types::lean::util::collect_f_vars::State {
     {
@@ -242,16 +226,6 @@ pub fn expr_is_true(e: &Expr) -> bool {
     crate::data::vocab::expr2::is_true(e.clone())
 }
 
-/// `Lean.privatePrefix? n` (direct Rust call).
-pub fn private_prefix_q(n: &Name) -> lean_types::Option<Name> {
-    crate::core::private_name::private_prefix_q(n)
-}
-
-/// `Lean.isHasNotBit? e` (direct Rust call).
-pub fn is_has_not_bit_q(e: &Expr) -> lean_types::Option<Expr> {
-    crate::meta::small_utils::exports::is_has_not_bit_q(e)
-}
-
 /// `Lean.Expr.isFalse e` (direct Rust call).
 pub fn expr_is_false(e: &Expr) -> bool {
     crate::data::vocab::expr2::is_false(e.clone())
@@ -262,19 +236,9 @@ pub fn expr_instantiate_rev(e: &Expr, subst: &LArray<Expr>) -> Expr {
     slean_leanobj::instantiate::instantiate_rev(e, subst)
 }
 
-/// `Lean.Expr.betaRev f revArgs useZeta preserveMData`.
-pub fn expr_beta_rev(f: Expr, rev: &LArray<Expr>, use_zeta: bool, preserve_mdata: bool) -> Expr {
-    crate::data::vocab::expr2::beta_rev(f, rev, use_zeta, preserve_mdata)
-}
-
 /// `Lean.Expr.hasLooseBVar e i`.
 pub fn expr_has_loose_bvar(e: &Expr, i: usize) -> bool {
     slean_leanobj::loose_bvars::has_loose_bvar_at(e, &Nat::small(i))
-}
-
-/// `Lean.Expr.containsFVar e id`.
-pub fn expr_contains_fvar(e: &Expr, id: &FVarId) -> bool {
-    crate::data::vocab::expr2::contains_fvar(e, id)
 }
 
 /// `Lean.mkAppN f args`.
@@ -455,18 +419,6 @@ pub fn metavar_context_assign(mctx: MetavarContext, id: MVarId, val: Expr) -> Me
     crate::data::vocab::metavar_context::assign_exp(mctx, id, val)
 }
 
-/// `mvarId.markInstanceTyped`.
-pub fn mvar_id_mark_instance_typed(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<()> {
-    {
-        use slean_rt::containers::PersistentHashMapExt;
-        crate::meta::basic::MetaOps::modify_mctx(m, |mctx| {
-            let set = mctx.instance_typed_m_vars().clone();
-            mctx.with_instance_typed_m_vars(set.insert(id, Obj::boxed(0)))
-        });
-    };
-    Ok(())
-}
-
 /// `erased.contains n` on a `PHashSet Name`.
 pub fn name_set_contains(set: &Obj, n: &Name) -> bool {
     use slean_rt::containers::PersistentHashSetExt;
@@ -534,22 +486,17 @@ pub fn profileit_meta<T: Value>(
     r.map(|o| o.get().cloned())
 }
 
-/// `synthInstance.maxHeartbeats`'s name.
-pub fn synth_instance_max_heartbeats_name() -> Name {
-    crate::lean_globals::lean::meta::synth_instance::MAX_HEARTBEATS
-        .get()
-        .name()
-        .clone()
+/// A `Lean.Option Nat`.
+pub type NatOption = lean_types::lean::data::options::Option<Nat>;
+
+/// `synthInstance.maxSize`.
+pub fn synth_instance_max_size_option() -> &'static NatOption {
+    crate::lean_globals::lean::meta::synth_instance::MAX_SIZE.get()
 }
 
-/// `synthInstance.maxSize`'s name and default.
-pub fn synth_instance_max_size_option() -> (Name, usize) {
-    core_lean::nat_option(crate::lean_globals::lean::meta::synth_instance::MAX_SIZE.get())
-}
-
-/// `synthInstance.maxHeartbeats`'s name and default.
-pub fn synth_instance_max_heartbeats_option() -> (Name, usize) {
-    core_lean::nat_option(crate::lean_globals::lean::meta::synth_instance::MAX_HEARTBEATS.get())
+/// `synthInstance.maxHeartbeats`.
+pub fn synth_instance_max_heartbeats_option() -> &'static NatOption {
+    crate::lean_globals::lean::meta::synth_instance::MAX_HEARTBEATS.get()
 }
 
 /// `backward.synthInstance.canonInstances`'s name and default.
@@ -601,9 +548,9 @@ pub fn is_def_eq_stuck_exception_id() -> usize {
         .expect("isDefEqStuckExceptionId is a small index")
 }
 
-/// `maxSynthPendingDepth`'s name and default.
-pub fn max_synth_pending_depth_option() -> (Name, usize) {
-    core_lean::nat_option(crate::lean_globals::lean::meta::basic::MAX_SYNTH_PENDING_DEPTH.get())
+/// `maxSynthPendingDepth`.
+pub fn max_synth_pending_depth_option() -> &'static NatOption {
+    crate::lean_globals::lean::meta::basic::MAX_SYNTH_PENDING_DEPTH.get()
 }
 
 /// `Lean.Meta.recordSynthPendingFailure type`.
@@ -689,45 +636,6 @@ pub fn instantiate_type_level_params(
     crate::env::core_m_ops::instantiate_type_level_params(m.inner_mut(), c, us)
 }
 
-/// `matchConstStructure e`: the structure, its universe levels and its one constructor, when `e`
-/// is the constant of a structure-like inductive type.
-pub fn match_const_structure(
-    m: &mut MetaM<'_>,
-    e: &Expr,
-) -> MetaResult<
-    Option<(
-        lean_types::lean::declaration::InductiveVal,
-        List<Level>,
-        lean_types::lean::declaration::ConstructorVal,
-    )>,
-> {
-    use crate::meta::basic::MetaOps;
-    use lean_types::lean::declaration::ConstantInfoView;
-    let ExprView::Const { decl_name, us } = e.view() else {
-        return Ok(None);
-    };
-    let env = m.env();
-    let Some(info) = crate::env::environment::find_non_thm(&env, decl_name, false) else {
-        return Ok(None);
-    };
-    let ConstantInfoView::InductInfo { val } = info.view() else {
-        return Ok(None);
-    };
-    let mut ctors = val.ctors().iter();
-    let (Some(ctor), None) = (ctors.next(), ctors.next()) else {
-        return Ok(None);
-    };
-    let Some(cinfo) = crate::env::environment::find_non_thm(&env, ctor, false) else {
-        unreachable!("the constructor of an inductive type is declared")
-    };
-    match cinfo.view() {
-        ConstantInfoView::CtorInfo { val: cval } => {
-            Ok(Some((val.clone(), us.clone(), cval.clone())))
-        }
-        _ => Ok(None),
-    }
-}
-
 /// `env.find? n`: slean-env's native lookup (the imported constants' `map₁`, then the
 /// asynchronous constants and `map₂`), borrowed, with no `Option` object and no call through the
 /// compiled `findAsyncCore?`/`AsyncConstantInfo.toConstantInfo` (perf/OPPORTUNITIES.md: 2.3 G
@@ -752,13 +660,8 @@ pub fn metavar_context_find_decl_q(mctx: &MetavarContext, id: &MVarId) -> Option
 }
 
 /// `fvarId.throwUnknown`.
-pub fn fvar_id_throw_unknown<T: Value>(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<T> {
+pub fn fvar_id_throw_unknown<T>(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<T> {
     crate::meta::basic_misc::fvar_id_throw_unknown(m.inner_mut(), &id)
-}
-
-/// `Core.checkInterrupted`.
-pub fn core_check_interrupted(c: &mut CoreM<'_>) -> MetaResult<()> {
-    crate::core::rt::imports::core_check_interrupted(c)
 }
 
 /// `ProjReductionKind.yesWithDelta`.
@@ -916,15 +819,6 @@ pub fn lambda_telescope_imp<R>(
     }
 }
 
-/// `lambdaLetTelescope e k` (`cleanupAnnotations := false`, `preserveNondepLet := true`).
-pub fn lambda_let_telescope<R>(
-    m: &mut MetaM<'_>,
-    e: Expr,
-    k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
-) -> MetaResult<R> {
-    lambda_telescope_imp(m, e, true, true, true, false, None, false, k)
-}
-
 /// `fvarId.getDecl`.
 pub fn get_local_decl(m: &mut MetaM<'_>, id: &FVarId) -> MetaResult<LocalDecl> {
     // `lctx.find? fvarId` read in place (see `meta_basic::fvar_id_find_decl_q`)
@@ -980,14 +874,24 @@ pub fn panic_meta<T>(
     msg: &str,
 ) -> MetaResult<T> {
     let text = format!("PANIC at {decl} {module}:{line}:{col}: {msg}");
-    let _: Nat = lean_types::externs::init::prelude::panic_core(
-        &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
-        lean_obj::LString::new(&text),
-    );
-    Err(lean_types::lean::exception::Exception::error(
-        lean_types::init::prelude::Syntax::missing(),
-        crate::core::rt::message::of_format(lean_types::init::data::format::basic::Format::nil()),
-    ))
+    crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(&text))
+}
+
+/// `unreachable!` at `decl` (`mod:line:col`) in `CoreM` or a layer above it whose default throws.
+pub fn unreachable_core<T>(decl: &str, module: &str, line: usize, col: usize) -> MetaResult<T> {
+    let text = format!("PANIC at {decl} {module}:{line}:{col}: unreachable code has been reached");
+    crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(&text))
+}
+
+/// `unreachable!` in `MetaM`: [`unreachable_core`].
+pub fn unreachable_meta<T>(
+    _m: &mut MetaM<'_>,
+    decl: &str,
+    module: &str,
+    line: usize,
+    col: usize,
+) -> MetaResult<T> {
+    unreachable_core(decl, module, line, col)
 }
 
 /// `Meta.Cache` field indices.
@@ -997,10 +901,6 @@ pub const CACHE_SYNTH_INSTANCE: usize = 2;
 pub const CACHE_WHNF: usize = 3;
 pub const CACHE_DEF_EQ_TRANS: usize = 4;
 pub const CACHE_DEF_EQ_PERM: usize = 5;
-/// `Meta.Cache.unfold`. The replay memos (spec 027 FR12) do not log its writes: an entry is a pure
-/// function of its key and the environment (`deltaBetaCached`), so a replay that skips one changes
-/// no result.
-pub const CACHE_UNFOLD: usize = 6;
 
 /// `modifyCache fun c => { c with <field i> := f c.<field i> }`: each level moved out of its
 /// parent, so that exclusive objects are updated in place as Lean's compiled code updates them.

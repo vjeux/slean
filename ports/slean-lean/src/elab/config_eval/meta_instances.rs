@@ -1,4 +1,7 @@
-//! The closed constants of the Lean module this file stands for (spec 016).
+//! The closed constants of Lean v4.37.0's `src/Lean/Elab/ConfigEval/MetaInstances.lean` (Copyright
+//! Lean FRO, LLC, Apache 2.0): the `EvalTerm` and `EvalExpr` instances of Lean's own configuration
+//! types. An `EvalTerm` holds its `evalTerm` and the type's expression, an `EvalExpr` its `evalExpr`
+//! and its `expectedType?` (spec 002 FR17).
 
 #![forbid(unsafe_code)]
 
@@ -13,6 +16,10 @@ pub mod lean_consts {
         pap fn p_l_lean_elab_configeval_instevaltermetastructmode_evalterm_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalTermEtaStructMode_evalTerm___boxed" / 8;
         pap fn p_l_lean_elab_configeval_instevaltermoccurrences_evalterm_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalTermOccurrences_evalTerm___boxed" / 8;
         pap fn p_l_lean_elab_configeval_instevaltermtransparencymode_evalterm_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalTermTransparencyMode_evalTerm___boxed" / 8;
+        pap fn p_l_lean_elab_configeval_instevalexprapplynewgoals_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprApplyNewGoals_evalExpr___boxed" / 6;
+        pap fn p_l_lean_elab_configeval_instevalexpretastructmode_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprEtaStructMode_evalExpr___boxed" / 6;
+        pap fn p_l_lean_elab_configeval_instevalexproccurrences_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprOccurrences_evalExpr___boxed" / 6;
+        pap fn p_l_lean_elab_configeval_instevalexprtransparencymode_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprTransparencyMode_evalExpr___boxed" / 6;
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalTermApplyNewGoals", module = "Lean.Elab.ConfigEval.MetaInstances")] pub c_l_lean_elab_configeval_instevaltermapplynewgoals "Lean.Elab.ConfigEval.instEvalTermApplyNewGoals" = {
         let v296_x_1 = boxed(0);
@@ -55,5 +62,37 @@ pub mod lean_consts {
         let v312_x_1 = f_l_lean_expr_const_override(v311_x_2.clone(), v311_x_1.clone());
         let v312_x_2 = obj(p_l_lean_elab_configeval_instevaltermtransparencymode_evalterm_boxed_0());
         ctor(0, [v312_x_2.clone(), v312_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprApplyNewGoals", module = "Lean.Elab.ConfigEval.MetaInstances")] pub c_l_lean_elab_configeval_instevalexprapplynewgoals "Lean.Elab.ConfigEval.instEvalExprApplyNewGoals" = {
+        let lean = c_l_lean_elab_configeval_instevaltermapplynewgoals_evalterm_closed_0();
+        let meta = c_l_lean_elab_configeval_instevaltermapplynewgoals_evalterm_closed_1();
+        let name = f_l_lean_name_mkstr3(lean, meta, s("ApplyNewGoals"));
+        let expected_type = ctor(1, [f_l_lean_expr_const_override(name, boxed(0))], 0).finish();
+        let eval_expr = obj(p_l_lean_elab_configeval_instevalexprapplynewgoals_evalexpr_boxed_0());
+        ctor(0, [eval_expr, expected_type], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprEtaStructMode", module = "Lean.Elab.ConfigEval.MetaInstances")] pub c_l_lean_elab_configeval_instevalexpretastructmode "Lean.Elab.ConfigEval.instEvalExprEtaStructMode" = {
+        let lean = c_l_lean_elab_configeval_instevaltermapplynewgoals_evalterm_closed_0();
+        let meta = c_l_lean_elab_configeval_instevaltermapplynewgoals_evalterm_closed_1();
+        let name = f_l_lean_name_mkstr3(lean, meta, s("EtaStructMode"));
+        let expected_type = ctor(1, [f_l_lean_expr_const_override(name, boxed(0))], 0).finish();
+        let eval_expr = obj(p_l_lean_elab_configeval_instevalexpretastructmode_evalexpr_boxed_0());
+        ctor(0, [eval_expr, expected_type], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprOccurrences", module = "Lean.Elab.ConfigEval.MetaInstances")] pub c_l_lean_elab_configeval_instevalexproccurrences "Lean.Elab.ConfigEval.instEvalExprOccurrences" = {
+        let lean = c_l_lean_elab_configeval_instevaltermapplynewgoals_evalterm_closed_0();
+        let meta = c_l_lean_elab_configeval_instevaltermapplynewgoals_evalterm_closed_1();
+        let name = f_l_lean_name_mkstr3(lean, meta, s("Occurrences"));
+        let expected_type = ctor(1, [f_l_lean_expr_const_override(name, boxed(0))], 0).finish();
+        let eval_expr = obj(p_l_lean_elab_configeval_instevalexproccurrences_evalexpr_boxed_0());
+        ctor(0, [eval_expr, expected_type], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprTransparencyMode", module = "Lean.Elab.ConfigEval.MetaInstances")] pub c_l_lean_elab_configeval_instevalexprtransparencymode "Lean.Elab.ConfigEval.instEvalExprTransparencyMode" = {
+        let lean = c_l_lean_elab_configeval_instevaltermapplynewgoals_evalterm_closed_0();
+        let meta = c_l_lean_elab_configeval_instevaltermapplynewgoals_evalterm_closed_1();
+        let name = f_l_lean_name_mkstr3(lean, meta, s("TransparencyMode"));
+        let expected_type = ctor(1, [f_l_lean_expr_const_override(name, boxed(0))], 0).finish();
+        let eval_expr = obj(p_l_lean_elab_configeval_instevalexprtransparencymode_evalexpr_boxed_0());
+        ctor(0, [eval_expr, expected_type], 0).finish()
     } }
 }

@@ -20,18 +20,18 @@ fn check_eq_type<const FLAT: bool, L: crate::loader::EnvLoader>(
     let ConstantInfo::Induct(eqv) = &*info else {
         return reject("failed to initialize quot module, environment does not have 'Eq' type");
     };
-    if eqv.cval.level_params.len() != 1 {
+    let &[eq_u] = eqv.cval.level_params.as_slice() else {
         return reject(
             "failed to initialize quot module, unexpected number of universe params at 'Eq' type",
         );
-    }
-    if eqv.ctors.len() != 1 {
+    };
+    let &[eq_refl] = eqv.ctors.as_slice() else {
         return reject(
             "failed to initialize quot module, unexpected number of constructors for 'Eq' type",
         );
-    }
+    };
     let st = tc.st();
-    let u = st.mk_param(eqv.cval.level_params[0]);
+    let u = st.mk_param(eq_u);
     let sort_u = st.mk_sort(u);
     let prop = st.mk_sort(LevelId::ZERO);
     let (an, xn) = (n.alpha, n.a_);
@@ -44,15 +44,14 @@ fn check_eq_type<const FLAT: bool, L: crate::loader::EnvLoader>(
     if !expr_eqv(&*st, expected, eqv.cval.ty) {
         return reject("failed to initialize quot module, 'Eq' has an expected type");
     }
-    let refl = tc.get_const(eqv.ctors[0])?;
-    let rl = refl.cval().level_params.clone();
-    if rl.len() != 1 {
+    let refl = tc.get_const(eq_refl)?;
+    let &[refl_u] = refl.cval().level_params.as_slice() else {
         return reject(
             "failed to initialize quot module, unexpected type for 'Eq' type constructor",
         );
-    }
+    };
     let st = tc.st();
-    let u = st.mk_param(rl[0]);
+    let u = st.mk_param(refl_u);
     let sort_u = st.mk_sort(u);
     let ls = st.intern_levels(&[u]);
     let eqc = st.mk_const(n.eq, ls);
@@ -77,8 +76,11 @@ fn quot_type<const FLAT: bool, L: crate::loader::EnvLoader>(
     ps: &[NameId],
 ) -> R<ExprId> {
     let n = tc.names().clone();
+    let Some(&p0) = ps.first() else {
+        return reject("a quotient constant needs a universe parameter");
+    };
     let st = tc.st();
-    let u = st.mk_param(ps[0]);
+    let u = st.mk_param(p0);
     let sort_u = st.mk_sort(u);
     let prop = st.mk_sort(LevelId::ZERO);
     let lu = st.intern_levels(&[u]);
@@ -112,10 +114,10 @@ fn quot_type<const FLAT: bool, L: crate::loader::EnvLoader>(
         QuotKind::Lift => {
             // {α : Sort u} {r : α → α → Prop} {β : Sort v} (f : α → β)
             //   → (∀ a b : α, r a b → f a = f b) → @Quot α r → β
-            if ps.len() < 2 {
+            let Some(&p1) = ps.get(1) else {
                 return reject("Quot.lift needs two universe parameters");
-            }
-            let v = st.mk_param(ps[1]);
+            };
+            let v = st.mk_param(p1);
             let sort_v = st.mk_sort(v);
             let lv = st.intern_levels(&[v]);
             let eq_c = st.mk_const(n.eq, lv);

@@ -195,18 +195,6 @@ fn trace_match<'a, M: crate::core::rt::trace::TraceM<'a>>(
     crate::core::rt::trace::trace(m, ELAB_MATCH.get(), msg)
 }
 
-/// `throwError msg` at a monad at or above `MetaM`.
-fn throw_error_m<'a, M: crate::core::rt::trace::TraceM<'a>, T>(
-    m: &mut M,
-    msg: MessageData,
-) -> Result<T> {
-    use crate::core::rt::CoreOps;
-    use lean_types::lean::exception::ExceptionApi;
-    let r = m.trace_core().ref_();
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(r, msg))
-}
-
 fn has_loose_bvars(e: &Expr) -> bool {
     use lean_types::expr_data::ExprDataApi;
     e.loose_bvar_range() > 0
@@ -218,21 +206,6 @@ fn env_of(m: &TermM<'_>) -> lean_types::lean::environment::LeanEnvironment {
 
 fn meta_env(m: &MetaM<'_>) -> lean_types::lean::environment::LeanEnvironment {
     m.inner().with_state(|s| s.env().clone())
-}
-
-/// `instantiateMVars e` at `MetaM`.
-fn instantiate_mvars_meta(m: &mut MetaM<'_>, e: Expr) -> Expr {
-    use lean_types::expr_data::ExprDataApi;
-    use lean_types::lean::meta::basic::StateApi;
-    if !e.has_expr_mvar() && !e.has_level_mvar() {
-        return e;
-    }
-    let mctx = m.with_state(|s| s.mctx().clone());
-    let p = crate::data::vocab::metavar_context::instantiate::instantiate_mvars_core(mctx, e);
-    let (r, mctx) = (p.fst().clone(), p.snd().clone());
-    drop(p);
-    m.state().update(|s| s.with_mctx(mctx));
-    r
 }
 
 /// The Meta context a compiled MetaM combinator (`run`, given its continuation) gives its
@@ -470,7 +443,7 @@ pub fn elab_discrs_with_match_type(
                     discr_stxs.len(),
                     " expected"
                 );
-                return throw_error_m(m, msg);
+                return crate::core::rt::monad_env::throw_error(m, msg);
             }
         }
     }
@@ -829,6 +802,7 @@ pub fn erase_indices(m: &mut MetaM<'_>, ty: Expr) -> Result<Expr> {
 
 // ------------------------------------------------------------------------- ToDepElimPattern
 
+use super::port_util::instantiate_mvars_meta;
 use lean_types::lean::elab::r#match::{
     Context as DepElimContext, ContextApi as DepElimContextApi, TopSortState, TopSortStateApi,
 };
@@ -888,7 +862,7 @@ pub fn throw_invalid_pattern(m: &mut MetaM<'_>, e: Expr) -> Result<Obj> {
         mtext("Invalid pattern"),
         crate::data::vocab::message_format::indent_expr_port(e),
     );
-    throw_error_m(m, msg)
+    crate::core::rt::monad_env::throw_error(m, msg)
 }
 
 /// `ToDepElimPattern.isExplicitPatternVar e`: `e` is a pattern variable the user wrote.
@@ -925,8 +899,12 @@ fn with_mvar_core<T>(
     x: impl FnOnce(&mut ToDepElimPatternM<'_>) -> Result<T>,
 ) -> Result<T> {
     use lean_types::lean::metavar_context::MetavarDeclApi;
-    let decl =
-        crate::meta::meta_basic::exports::mvar_id_get_decl(m.inner_mut().inner_mut(), mvar_id)?;
+    // `Term.getMVarDecl`: a metavariable not in the context is a `panic!` with the default's name
+    let mctx = m.inner().inner().with_state(|s| {
+        use lean_types::lean::meta::basic::StateApi as _;
+        s.mctx().clone()
+    });
+    let decl = crate::data::vocab::metavar_context::mctx_get_decl(&mctx, mvar_id);
     let user_name = decl.user_name().clone();
     if !is_anon(&user_name) && is_anon(m.ctx().user_name()) {
         let ctx = m.ctx().clone().with_user_name(user_name);
@@ -1018,7 +996,7 @@ pub fn normalize(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<Expr> {
         if !(is_fvar(&crate::data::vocab::expr::consume_mdata(&x))
             && is_fvar(&crate::data::vocab::expr::consume_mdata(&h)))
         {
-            return throw_error_m(
+            return crate::core::rt::monad_env::throw_error(
                 m,
                 mtext("Unexpected occurrence of auxiliary declaration 'namedPattern'"),
             );
@@ -1261,7 +1239,7 @@ pub fn to_pattern(m: &mut MetaM<'_>, e: Expr) -> Result<Pattern> {
             (ExprView::Fvar { fvar_id: x }, ExprView::Fvar { fvar_id: h }) => {
                 Ok(Pattern::r#as(x.clone(), p, h.clone()))
             }
-            _ => throw_error_m(
+            _ => crate::core::rt::monad_env::throw_error(
                 m,
                 mtext("Unexpected occurrence of auxiliary declaration 'namedPattern'"),
             ),
@@ -1484,7 +1462,7 @@ pub fn main(
                 ),
                 crate::data::vocab::message::indent_d(joined),
             );
-            return with_in_pattern(m, |m| throw_error_m(m, msg));
+            return with_in_pattern(m, |m| crate::core::rt::monad_env::throw_error(m, msg));
         }
     }
     let packed = crate::elab::match_elab::main_pack(m.inner_mut(), pattern_vars, ps, match_type)?;
@@ -1554,12 +1532,11 @@ fn with_in_pattern<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> Resul
             .inner_mut()
             .modify_env(|env| core_lean::kernel_enable_diag(env, diag));
     }
-    let (name, default) = core_lean::max_rec_depth_option();
-    let max_rec_depth = crate::core::rt::options::get_nat(&options, &name, default);
+    let max_rec_depth = crate::core::rt::options::max_rec_depth(&options);
     let ctx = m.inner().inner().ctx().clone();
     let cold = crate::core::rt::core_m::copy_of(ctx.to_cold())
         .with_options(options)
-        .with_max_rec_depth(Nat::small(max_rec_depth));
+        .with_max_rec_depth(max_rec_depth);
     let cctx =
         lean_types::lean::core_m::ContextApi::with_option_flags(ctx.with_to_cold(cold), flags);
     m.with_inner(|meta| meta.map_inner(|c| c.rebind(&cctx)), |m| x(m))
@@ -2309,7 +2286,7 @@ pub fn elab_match_aux(
         let mut generalizing_q = generalizing_q;
         if !is_none_stx(&match_opt_motive) {
             if generalizing_q.get().map(|g| g.get()) == Some(true) {
-                return throw_error_m(
+                return crate::core::rt::monad_env::throw_error(
                     m,
                     mtext(
                         "The '(generalizing := true)' parameter is not supported when the 'match' motive is explicitly provided",
@@ -2712,7 +2689,7 @@ pub fn elab_match_default(
     if !is_none_stx(&match_opt_motive) && discrs.iter().any(|d| !is_none_stx(&arg(d, 0))) {
         let mo = match_opt_motive.clone();
         return tem::with_ref(m, &mo, |m| {
-            throw_error_m(
+            crate::core::rt::monad_env::throw_error(
                 m,
                 mtext(
                     "match motive should not be provided when discriminants with equality proofs are used",
@@ -2814,7 +2791,7 @@ pub fn elab_patterns(
                     idx,
                     " discriminants, but more were found"
                 );
-                return throw_error_m(m, msg);
+                return crate::core::rt::monad_env::throw_error(m.inner_mut(), msg);
             };
             let (d, b) = (binder_type.clone(), body.clone());
             let s = crate::elab::term::term_elab_m::save_state(m)?;
@@ -3227,7 +3204,10 @@ fn elab_alt_rhs_body(
             LOption::none(),
             &LArray::new(),
         )?;
-        return throw_error_m(m, mcat(mtext("Type mismatch: Alternative "), msg));
+        return crate::core::rt::monad_env::throw_error(
+            m,
+            mcat(mtext("Type mismatch: Alternative "), msg),
+        );
     }
     let mut xs: Vec<Expr> = alt_lhs
         .fvar_decls()
@@ -3272,13 +3252,8 @@ pub fn report_matcher_result_errors(
     let cexs = result.counter_examples().clone();
     if !cexs.is_empty() {
         let opt = crate::lean_globals::lean::meta::r#match::r#match::MAX_COUNTER_EXAMPLES.get();
-        let default = opt
-            .def_value()
-            .to_u64()
-            .map(|v| v as usize)
-            .unwrap_or(usize::MAX);
         let max_cex =
-            crate::core::rt::options::get_nat(m.inner().inner().options(), opt.name(), default);
+            crate::core::rt::options::nat_of(m.inner().inner().options(), opt).saturating_usize();
         let (shown, truncated) = if cexs.len() > max_cex {
             (
                 LArray::from_vec(cexs.iter().take(max_cex).cloned().collect()),
@@ -4230,14 +4205,17 @@ pub fn elab_match_alt_views_loop(
     let indices = collect_deps(m, &LArray::from_vec(vec![index]), &discr_exprs)?;
     let mt = match_type.clone();
     let idx2 = indices.clone();
-    let match_type =
-        match tem::try_catch(m, move |m| update_match_type(m, &idx2, mt), |_, ex| Err(ex)) {
-            Ok(t) => t,
-            Err(_) => {
-                throw_ex(m, first.clone())?;
-                unreachable!("throwEx throws");
-            }
-        };
+    // `try updateMatchType indices matchType catch _ => throwEx first`: a limit's exception is not
+    // caught.
+    let first2 = first.clone();
+    let match_type = tem::try_catch(
+        m,
+        move |m| update_match_type(m, &idx2, mt),
+        move |m, _| {
+            throw_ex(m, first2)?;
+            unreachable!("throwEx throws");
+        },
+    )?;
     let r = m.inner().inner().ref_();
     let i3 = indices.clone();
     trace_match(m, move || {
@@ -4586,7 +4564,7 @@ fn expr_depends_on_t(
     e: Expr,
     fvar_id: lean_types::lean::expr::FVarId,
 ) -> Result<bool> {
-    crate::meta::expr_def_eq::expr_depends_on(m.inner_mut(), &e, &fvar_id)
+    crate::meta::depends_on::expr_depends_on(m.inner_mut(), &e, &fvar_id)
 }
 
 /// `localDeclDependsOn localDecl fvarId generalizeNondepLet`, on the state's metavariable context

@@ -10,9 +10,11 @@
 pub mod install;
 
 use serde::{Deserialize, Serialize};
+use std::fs::{File, TryLockError};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, Instant};
 
 /// The index schema this fetcher reads and the publisher writes (FR2).
 pub const SCHEMA: u32 = 1;
@@ -25,8 +27,11 @@ pub const SLEAN_REPO: &str = "vjeux/slean";
 pub const CDN_REPO: &str = "vjeux/slean-cdn";
 
 /// The CDN's revision of the channels this build reads and publishes: the second number of a
-/// channel's tag (FR3, DEC-7, FR22). Keep `REVISION = 1` (`pk2.1`) on non-v4.36.0 branches until
-/// their `pk2.2` channels are published on `vjeux/slean-cdn`.
+/// channel's tag (FR3, DEC-7, FR22). `v4.37.0-pk2.2` serves the toolchains whose Lean core is a
+/// package pack of pack revision 2, with objects that hold their Lake files (FR23); `-pk2.1`'s
+/// objects did not, and served the releases up to 1.6. (The channels of value stores,
+/// `v4.37.0-f6.3` to `-f7.5`, served the releases up to 1.5, whose objects were deltas over their
+/// Lean core's store.)
 pub const REVISION: u32 = 2;
 
 /// The pack revision this slean reads and publishes (FR22).
@@ -47,12 +52,22 @@ pub struct Channel {
     pub revision: u32,
     /// The pack revision of its objects ([`PACK`]).
     pub pack: u32,
+    /// The number of the slean that made its objects, in hexadecimal (spec 017 FR73): no other reads them.
+    /// (None in the channels from before there was one.)
+    #[serde(default)]
+    pub made: String,
 }
 
 impl Channel {
-    /// The channel's release tag on the CDN repository (FR3, DEC-7, FR22): `v4.36.0-pk2.2`.
+    /// The channel's release tag on the CDN repository (FR3, DEC-7, FR22): `v4.36.0-pk2.2.` and the
+    /// first 8 digits of its number.
     pub fn tag(&self) -> String {
-        format!("v{}-pk{}.{}", self.lean_version, self.pack, self.revision)
+        let made = self
+            .made
+            .get(..8)
+            .map_or_else(String::new, |n| format!(".{n}"));
+        let (version, pack, revision) = (&self.lean_version, self.pack, self.revision);
+        format!("v{version}-pk{pack}.{revision}{made}")
     }
 
     /// The channel of the Lean `lean_version` built as `lean_githash` that this slean reads and
@@ -63,6 +78,7 @@ impl Channel {
             lean_githash: lean_githash.to_string(),
             revision: REVISION,
             pack: PACK,
+            made: slean_base::made::hex(),
         }
     }
 }
@@ -178,7 +194,7 @@ impl Index {
             ));
         }
         let c = &index.channel;
-        if c.pack != PACK {
+        if c.pack != PACK || c.made != slean_base::made::hex() {
             return Err(format!(
                 "index.json: channel {} (pack revision {}) is not one this slean reads",
                 c.tag(),
@@ -325,12 +341,12 @@ pub struct Fetcher {
 
 impl Fetcher {
     /// A fetcher of `base_url` into the default cache (FR4).
-    pub fn new(base_url: &str) -> Fetcher {
-        Fetcher {
+    pub fn new(base_url: &str) -> Result<Fetcher, String> {
+        Ok(Fetcher {
             base_url: base_url.trim_end_matches('/').to_string(),
-            cache: default_cache(),
+            cache: default_cache()?,
             curl: PathBuf::from("curl"),
-        }
+        })
     }
 
     /// Where `entry`'s object is (or will be) in the cache.
@@ -363,34 +379,34 @@ impl Fetcher {
             return Err(format!("{}: not an asset name", asset.name));
         }
         let dst = self.cache.join(&asset.name);
-        if dst.exists() {
-            match verify_asset(&dst, asset) {
-                Ok(()) => return Ok(dst),
-                Err(e) => {
-                    log(&format!("slean-cdn: {e}; downloading it again"));
-                    let _ = std::fs::remove_file(&dst);
-                }
-            }
+        if let Some(kept) = kept(&dst, asset) {
+            return Ok(kept);
         }
         std::fs::create_dir_all(&self.cache)
             .map_err(|e| format!("{}: {e}", self.cache.display()))?;
-        let part = self.cache.join(format!("{}.part", asset.name));
+        // spec 035 FR39: one download of an asset at a time: a build that began it first is waited for.
+        let shared = self.cache.join(format!("{}.part", asset.name));
+        // (longer than all the tries of a holder that gets nothing)
+        let patience = Duration::from_secs(TRIES * (STALL_SECS + 5));
+        let lock = self.cache.join(format!("{}.lock", asset.name));
+        let lock = hold(&lock, &shared, patience);
+        if let Some(kept) = kept(&dst, asset) {
+            return Ok(kept);
+        }
+        // (No lock: its holder doesn't get on, or this file system has none. A download of its own.)
+        let own = || format!("{}.{}.part", asset.name, std::process::id());
+        let part = lock
+            .as_ref()
+            .map_or_else(|| self.cache.join(own()), |_| shared);
         let url = format!("{}/{}", self.base_url, asset.name);
-        if let Err(e) = self.download(&url, &part, true) {
-            // A server that cannot resume (no byte ranges) fails a resumed download: start over.
-            if !part.exists() {
-                return Err(e);
-            }
-            log(&format!(
-                "slean-cdn: {e}; downloading {what} from the start"
-            ));
-            let _ = std::fs::remove_file(&part);
-            self.download(&url, &part, false)?;
-        }
-        if let Err(e) = verify_asset(&part, asset) {
-            let _ = std::fs::remove_file(&part);
-            return Err(e);
-        }
+        download(
+            &self.curl,
+            &url,
+            &part,
+            Some(asset.size),
+            lock.as_ref(),
+            &|p| verify_asset(p, asset),
+        )?;
         std::fs::rename(&part, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
         log(&format!(
             "slean-cdn: fetched {what} ({} bytes) from {url}",
@@ -407,21 +423,180 @@ impl Fetcher {
         let tmp = self
             .cache
             .join(format!("index.json.{}.part", std::process::id()));
-        let r = self.download_small(&format!("{}/index.json", self.base_url), &tmp);
-        let text = r.and_then(|()| {
-            std::fs::read_to_string(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))
-        });
-        let _ = std::fs::remove_file(&tmp);
-        Index::parse(&text?)
+        let once = || {
+            let r = curl_small(&self.curl, &format!("{}/index.json", self.base_url), &tmp);
+            let text = r.and_then(|()| {
+                std::fs::read_to_string(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))
+            });
+            let _ = std::fs::remove_file(&tmp);
+            Index::parse(&text?)
+        };
+        // spec 035 FR39: a second try for a connection that dropped or stalled, or another file in the
+        // index's place.
+        once().or_else(|e| {
+            if next_try(&e, false) == Try::No {
+                return Err(e);
+            }
+            log(&format!("slean-cdn: {e}; asking for it again"));
+            std::thread::sleep(Duration::from_millis(300));
+            once()
+        })
     }
+}
 
-    fn download(&self, url: &str, to: &Path, resume: bool) -> Result<(), String> {
-        curl(&self.curl, url, to, resume)
+/// `dst`, when it is there and is `asset`; another file there is deleted.
+fn kept(dst: &Path, asset: &Asset) -> Option<PathBuf> {
+    if !dst.exists() {
+        return None;
     }
+    match verify_asset(dst, asset) {
+        Ok(()) => Some(dst.to_path_buf()),
+        Err(e) => {
+            log(&format!("slean-cdn: {e}; downloading it again"));
+            let _ = std::fs::remove_file(dst);
+            None
+        }
+    }
+}
 
-    fn download_small(&self, url: &str, to: &Path) -> Result<(), String> {
-        curl_small(&self.curl, url, to)
+/// spec 035 FR39: `lock` held, once no other build downloads into `part`; `None` when the one that
+/// does has got no further for `patience` (its process is stopped, say), or there are no locks here.
+fn hold(lock: &Path, part: &Path, patience: Duration) -> Option<File> {
+    let file = File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(lock)
+        .ok()?;
+    let len = || std::fs::metadata(part).map_or(0, |m| m.len());
+    let mut last = (len(), Instant::now());
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Some(file),
+            Err(TryLockError::Error(_)) => return None,
+            Err(TryLockError::WouldBlock) => {}
+        }
+        let now = len();
+        if now != last.0 {
+            last = (now, Instant::now());
+        }
+        if last.1.elapsed() > patience {
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(50));
     }
+}
+
+/// spec 035 FR39: a transfer of fewer than [`STALL_BYTES`] bytes a second for this long has stalled.
+const STALL_SECS: u64 = 10;
+
+/// See [`STALL_SECS`].
+const STALL_BYTES: u64 = 1024;
+
+/// spec 035 FR39: how many tries in a row may get less than [`FURTHER`].
+const TRIES: u64 = 3;
+
+/// See [`TRIES`].
+const FURTHER: u64 = 1 << 20;
+
+/// spec 035 FR39: `url`'s file at `part`, as `check` accepts it, of `size` bytes when that is known. A
+/// download that was cut off, by an earlier run too, goes on from what it got, as long as each try
+/// gets further ([`FURTHER`]) and [`TRIES`] times where none does; it begins from the start once,
+/// when the server can't go on or what came together is not the file. curl holds `lock` too: it
+/// writes on when this process is killed.
+pub fn download(
+    curl: &Path,
+    url: &str,
+    part: &Path,
+    size: Option<u64>,
+    lock: Option<&File>,
+    check: &dyn Fn(&Path) -> Result<(), String>,
+) -> Result<(), String> {
+    let len = || std::fs::metadata(part).map_or(0, |m| m.len());
+    let (mut idle, mut got, mut anew) = (0, 0, false);
+    loop {
+        let had = len();
+        let whole = had > 0 && size.is_some_and(|n| had >= n);
+        let tried = if whole {
+            Ok(())
+        } else {
+            let mut cmd = curl_command(curl, url);
+            if let Some(n) = size {
+                cmd.args(["--max-filesize", &n.to_string()]);
+            }
+            if had > 0 {
+                cmd.args(["-C", "-"]);
+            }
+            if let Some(lock) = lock.and_then(|l| l.try_clone().ok()) {
+                cmd.stdin(lock);
+            }
+            run(cmd.arg("-o").arg(part).arg(url), curl, url).map(drop)
+        };
+        let (e, next) = match tried {
+            Ok(()) => match check(part) {
+                Ok(()) => return Ok(()),
+                Err(e) => (e, Try::Anew),
+            },
+            Err(e) => {
+                let more = len().saturating_sub(had);
+                got += more;
+                idle = if more < FURTHER { idle + 1 } else { 0 };
+                let next = next_try(&e, got > 0);
+                (e, if idle == TRIES { Try::No } else { next })
+            }
+        };
+        match next {
+            Try::On => std::thread::sleep(Duration::from_millis(300 * (idle + 1))),
+            Try::Anew => {
+                let _ = std::fs::remove_file(part);
+                if anew {
+                    return Err(e);
+                }
+                anew = true;
+            }
+            Try::No => return Err(e),
+        }
+        log(&format!("slean-cdn: {e}; trying again"));
+    }
+}
+
+/// What to do after a [`curl`] error.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Try {
+    /// Go on from what came.
+    On,
+    /// Begin from the start.
+    Anew,
+    /// Nothing: another try gets the same answer.
+    No,
+}
+
+/// [`Try`] after the error `err` (any that is not curl's is about what came), `some` of the file
+/// having come.
+fn next_try(err: &str, some: bool) -> Try {
+    let Some(code) = exit_code(err) else {
+        return Try::Anew;
+    };
+    let status = |of: &[&str]| of.iter().any(|s| err.contains(&format!("error: {s}")));
+    match code {
+        // The server can't go on from there, its file ends before, or is larger than the one asked for.
+        33 | 36 | 63 => Try::Anew,
+        22 if status(&["416"]) => Try::Anew,
+        // An error of the moment.
+        22 if status(&["408", "425", "429", "5"]) => Try::On,
+        // The transfer cut off, stalled or broken: a stream of HTTP/2 or 3 (16, 92, 95), too little
+        // sent (18), a timeout (28), TLS (35), the connection (52, 55, 56).
+        16 | 18 | 28 | 35 | 52 | 55 | 56 | 92 | 95 => Try::On,
+        // No address, or no server there: when it was there a moment ago.
+        5..=7 if some => Try::On,
+        _ => Try::No,
+    }
+}
+
+/// curl's exit code in the error [`run`] made.
+fn exit_code(err: &str) -> Option<u32> {
+    let after = err.strip_prefix("curl ")?.split_once(": exit ")?.1;
+    after.split_once(':')?.0.parse().ok()
 }
 
 /// The protocols curl may use for `url` (DEC-2): https and file, and plain http only to this
@@ -454,11 +629,14 @@ fn is_loopback_http(url: &str) -> bool {
 
 /// The system's curl (DEC-2) for `url`: failing on HTTP errors, silent but for errors, following
 /// redirects over the protocols [`protocols`] allows, and giving up on a connection that does not
-/// open within 5 seconds (FR5), so that a machine offline or behind a firewall falls back at once.
+/// open within 5 seconds (FR5), so that a machine offline or behind a firewall falls back at once, and
+/// on one that has stalled ([`STALL_SECS`], FR39).
 fn curl_command(curl: &Path, url: &str) -> Command {
     let mut cmd = Command::new(curl);
     cmd.args(["-fsSL", "--connect-timeout", "5", "--proto", protocols(url)])
-        .args(["--proto-redir", "=https,file"]);
+        .args(["--proto-redir", "=https,file"])
+        .args(["--speed-limit", &STALL_BYTES.to_string()])
+        .args(["--speed-time", &STALL_SECS.to_string()]);
     cmd
 }
 
@@ -486,7 +664,7 @@ pub fn curl(curl: &Path, url: &str, to: &Path, resume: bool) -> Result<(), Strin
     .map(drop)
 }
 
-/// [`curl`] for a small file a build waits on, a channel's index: at most 15 seconds, one retry.
+/// [`curl`] for a small file a build waits on, a channel's index: one try of at most 15 seconds.
 pub fn curl_small(curl: &Path, url: &str, to: &Path) -> Result<(), String> {
     run(&mut download_command(curl, url, to, false, true), curl, url).map(drop)
 }
@@ -495,7 +673,8 @@ pub fn curl_small(curl: &Path, url: &str, to: &Path) -> Result<(), String> {
 fn download_command(curl: &Path, url: &str, to: &Path, resume: bool, small: bool) -> Command {
     let mut cmd = curl_command(curl, url);
     if small {
-        cmd.args(["--max-time", "15", "--retry", "1"]);
+        // (no index is larger: what it is then has no use)
+        cmd.args(["--max-time", "15", "--max-filesize", "67108864"]);
     } else {
         cmd.args(["--retry", "3"]);
     }
@@ -529,10 +708,7 @@ fn run(cmd: &mut Command, curl: &Path, url: &str) -> Result<std::process::Output
 pub fn unreachable(err: &str) -> bool {
     // curl's exit codes: 5 and 6 (no proxy or host address), 7 (no connection), 28 (timeout), 35
     // (TLS handshake), 52, 55 and 56 (the connection dropped).
-    err.starts_with("curl ")
-        && [5, 6, 7, 28, 35, 52, 55, 56]
-            .iter()
-            .any(|c| err.contains(&format!(": exit {c}: ")))
+    exit_code(err).is_some_and(|c| [5, 6, 7, 28, 35, 52, 55, 56].contains(&c))
 }
 
 /// spec 007 FR9: the CDN cache kept under `SLEAN_TUNE=cdn-max-bytes` (default 20 GiB), its
@@ -546,14 +722,20 @@ pub fn gc_cache(cache: &Path, keep: &Path) {
 }
 
 /// slean-config's cache `cdn` (FR4: `$XDG_CACHE_HOME/slean/cdn`, else `~/.cache/slean/cdn`;
-/// spec 007 FR1), else the temporary directory's `slean/cdn`.
-pub fn default_cache() -> PathBuf {
-    slean_base::cache_dir("cdn").unwrap_or_else(|| std::env::temp_dir().join("slean").join("cdn"))
+/// spec 007 FR1), or where there is none and none can be made a directory of the user's own among the temporary
+/// files: what lies there is believed by its name, so nobody else may put it there (spec 007 FR11).
+pub fn default_cache() -> Result<PathBuf, String> {
+    let cache = slean_base::cache_dir("cdn").filter(|d| std::fs::create_dir_all(d).is_ok());
+    let temp = || slean_olean::archive::own_temp_dir("slean-cdn");
+    cache.or_else(temp).ok_or_else(|| {
+        "no directory of this user's own to download to (set XDG_CACHE_HOME)".to_string()
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slean_base::lean_release::{GITHASH, TAG, VERSION};
 
     fn scratch(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("slean-cdn-{name}-{}", std::process::id()));
@@ -563,7 +745,7 @@ mod tests {
     }
 
     fn channel() -> Channel {
-        Channel::of("4.36.0", "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9")
+        Channel::of(VERSION, GITHASH)
     }
 
     /// spec 035 DEC-11: a page's body through the system's curl, as a file's is written (the one
@@ -583,26 +765,31 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// spec 035 FR15, DEC-16, FR22: a channel's tag names its pack revision and the CDN's
-    /// revision; the channel `v4.36.0-pk2.1` was published with the fields of a channel of value
-    /// stores (`format` and `layout`, 0), which a reader ignores.
+    /// spec 035 FR15, DEC-16, FR22, spec 017 FR73: a channel's tag names its pack revision, the CDN's
+    /// revision and the number of the slean that made its objects.
     #[test]
-    fn channel_tags_name_the_cdn_revision() {
+    fn channel_tags_name_the_cdn_revision_and_the_number() {
         let ch = channel();
-        assert_eq!(ch.tag(), format!("v4.36.0-pk{PACK}.{REVISION}"));
+        let number = slean_base::made::hex();
+        assert_eq!(
+            ch.tag(),
+            format!("{TAG}-pk{PACK}.{REVISION}.{}", &number[..8])
+        );
         let json = serde_json::to_string(&ch).unwrap();
         assert!(json.contains(&format!("\"revision\":{REVISION}")), "{json}");
         assert!(json.contains(&format!("\"pack\":{PACK}")), "{json}");
-        let published: Channel = serde_json::from_str(
-            r#"{"lean_version": "4.36.0", "lean_githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9", "format": 0, "layout": 0, "revision": 1, "pack": 2}"#,
-        )
-        .unwrap();
-        assert_eq!(published.tag(), "v4.36.0-pk2.1");
-        let later = Channel {
-            revision: REVISION + 1,
-            ..channel()
-        };
-        assert_ne!(later.tag(), ch.tag());
+        assert!(json.contains(&format!("\"made\":\"{number}\"")), "{json}");
+        let others = [
+            Channel {
+                revision: REVISION + 1,
+                ..channel()
+            },
+            Channel {
+                made: "0".repeat(32),
+                ..channel()
+            },
+        ];
+        assert!(others.iter().all(|o| o.tag() != ch.tag()));
     }
 
     /// An object with these bytes, published in `dir`, and its entry.
@@ -634,7 +821,7 @@ mod tests {
     /// spec 035 FR15, FR22: a channel's release tag names its Lean version and pack revision.
     #[test]
     fn channels_are_tagged_by_lean_and_pack_revision() {
-        assert!(channel().tag().starts_with(&format!("v4.36.0-pk{PACK}.")));
+        assert!(channel().tag().starts_with(&format!("{TAG}-pk{PACK}.")));
     }
 
     /// spec 035 FR14: an index round-trips, unknown fields are ignored, and a newer schema, an
@@ -642,8 +829,8 @@ mod tests {
     /// spec 035 DEC-11: curl fetches over https or from files, and over plain http only from this
     /// machine (a loopback mirror, perf-sat's benchmark): nothing between to tamper, and objects
     /// are checked by digest anyway (FR1).
-    /// spec 035 FR17: a CDN that cannot be reached fails at once (a connection opens within 5
-    /// seconds; the index arrives within 15, with one retry), and the error says so.
+    /// spec 035 FR17, FR39: a CDN that cannot be reached fails at once (a connection opens within 5
+    /// seconds and does not stall for 10; the index arrives within 15), and the error says so.
     #[test]
     fn an_unreachable_cdn_fails_fast() {
         let d = scratch("unreachable");
@@ -664,7 +851,7 @@ mod tests {
         for w in [
             ["--connect-timeout", "5"],
             ["--max-time", "15"],
-            ["--retry", "1"],
+            ["--speed-time", "10"],
         ] {
             assert!(small.windows(2).any(|p| p == w), "{small:?}");
         }
@@ -675,7 +862,11 @@ mod tests {
             false,
             false,
         ));
-        for w in [["--connect-timeout", "5"], ["--retry", "3"]] {
+        for w in [
+            ["--connect-timeout", "5"],
+            ["--retry", "3"],
+            ["--speed-time", "10"],
+        ] {
             assert!(big.windows(2).any(|p| p == w), "{big:?}");
         }
         assert!(!big.iter().any(|a| a == "--max-time"), "{big:?}");
@@ -800,7 +991,7 @@ mod tests {
             channel: channel(),
             objects: vec![mathlib.clone(), lean.clone()],
         };
-        assert!(index.serves("611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"));
+        assert!(index.serves(GITHASH));
         assert!(!index.serves("0000000000000000000000000000000000000000"));
         assert_eq!(index.covering(&["Lean"]), Some(&lean));
         assert_eq!(index.covering(&["Lean", "Mathlib"]), Some(&mathlib));
@@ -921,8 +1112,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
-    /// spec 035 FR16: an interrupted download resumes where it stopped: kept bytes are not fetched
-    /// again (a wrong prefix makes the resumed object fail its check, and is then deleted).
+    /// spec 035 FR16, FR39: an interrupted download resumes where it stopped: kept bytes are not fetched
+    /// again. A wrong prefix makes the resumed object fail its check: it is deleted, and the download
+    /// begins from the start, once.
     #[test]
     fn interrupted_downloads_resume() {
         let d = scratch("resume");
@@ -933,15 +1125,126 @@ mod tests {
         let entry = publish(&release, "lean", &bytes, &["Init"]);
         let part = cache.join(format!("{}.part", entry.file_name()));
         let f = fetcher(&release, &cache);
-        std::fs::write(&part, vec![0u8; 77_777]).unwrap();
-        assert!(f.fetch(&entry).is_err(), "resumed after the wrong prefix");
-        assert!(
-            !part.exists(),
-            "a partial download that fails its check is deleted"
-        );
         std::fs::write(&part, &bytes[..77_777]).unwrap();
         let path = f.fetch(&entry).unwrap();
-        assert_eq!(std::fs::read(path).unwrap(), bytes);
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        for wrong in [77_777, 200_000, 300_000] {
+            std::fs::remove_file(&path).unwrap();
+            std::fs::write(&part, vec![0u8; wrong]).unwrap();
+            f.fetch(&entry).unwrap();
+            assert_eq!(
+                std::fs::read(&path).unwrap(),
+                bytes,
+                "after {wrong} wrong bytes"
+            );
+        }
+        std::fs::remove_file(&path).unwrap();
+        std::fs::write(&part, vec![0u8; 77_777]).unwrap();
+        std::fs::write(release.join(entry.file_name()), &bytes[1..]).unwrap();
+        assert!(f.fetch(&entry).is_err(), "the release's file is another");
+        assert!(
+            !part.exists() && !path.exists(),
+            "a download that fails its check is deleted"
+        );
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 035 FR39: what a download does after each of curl's errors: go on, begin from the start (once),
+    /// or give up, as after an answer that another try gets too.
+    #[test]
+    fn a_failed_download_is_tried_again_where_that_can_help() {
+        let of = |code: u32, said: &str| {
+            format!("curl https://x/y.slean: exit {code}: curl: ({code}) {said}")
+        };
+        let http = |status: u32| of(22, &format!("The requested URL returned error: {status}"));
+        for (err, some, next) in [
+            (
+                of(18, "transfer closed with 9 bytes remaining to read"),
+                true,
+                Try::On,
+            ),
+            (of(28, "Operation too slow"), false, Try::On),
+            (of(52, "Empty reply from server"), false, Try::On),
+            (
+                of(56, "Recv failure: Connection reset by peer"),
+                false,
+                Try::On,
+            ),
+            (of(33, "Cannot resume"), true, Try::Anew),
+            (http(416), true, Try::Anew),
+            (http(503), false, Try::On),
+            (http(429), false, Try::On),
+            (http(404), true, Try::No),
+            (http(403), false, Try::No),
+            (of(6, "Could not resolve host"), false, Try::No),
+            (of(6, "Could not resolve host"), true, Try::On),
+            (
+                of(23, "Failure writing output to destination"),
+                true,
+                Try::No,
+            ),
+            (of(63, "Maximum file size exceeded"), false, Try::Anew),
+            ("index.json: not an index".to_string(), false, Try::Anew),
+        ] {
+            assert_eq!(
+                next_try(&err, some),
+                next,
+                "{err}, some of it there: {some}"
+            );
+        }
+    }
+
+    /// spec 035 FR39: a download waits for another of the same file as long as that one gets further, and
+    /// no longer: then it is made apart, in a file no other writes.
+    #[test]
+    fn a_download_waits_for_one_that_gets_further() {
+        let d = scratch("hold");
+        let (lock, part) = (d.join("x.lock"), d.join("x.part"));
+        let ms = Duration::from_millis;
+        let held = hold(&lock, &part, ms(300)).expect("nobody holds it");
+        let t = Instant::now();
+        assert!(
+            hold(&lock, &part, ms(300)).is_none(),
+            "its holder gets nothing"
+        );
+        assert!(t.elapsed() >= ms(300));
+        slean_base::sync::scope(|s| {
+            s.spawn(|| {
+                for n in 1..=8 {
+                    std::fs::write(&part, vec![0u8; n]).unwrap();
+                    std::thread::sleep(ms(200));
+                }
+                drop(held);
+            });
+            assert!(
+                hold(&lock, &part, ms(1000)).is_some(),
+                "its holder gets further, then ends"
+            );
+        });
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 035 FR39: threads that want one asset at once download it once; one that finds the lock held
+    /// by a download that gets no further would fetch a copy of its own ([`hold`]).
+    #[test]
+    fn an_asset_is_downloaded_once_at_a_time() {
+        let d = scratch("once");
+        let (release, cache) = (d.join("release"), d.join("cache"));
+        std::fs::create_dir_all(&release).unwrap();
+        let entry = publish(&release, "lean", &[3u8; 300_000], &["Init"]);
+        let f = fetcher(&release, &cache);
+        slean_base::sync::scope(|s| {
+            for _ in 0..8 {
+                s.spawn(|| assert!(verify(&f.fetch(&entry).unwrap(), &entry).is_ok()));
+            }
+        });
+        let mut there: Vec<String> = std::fs::read_dir(&cache)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        there.sort();
+        let name = entry.file_name();
+        assert_eq!(there, [name.clone(), format!("{name}.lock")]);
         let _ = std::fs::remove_dir_all(d);
     }
 
@@ -964,19 +1267,19 @@ mod tests {
         .unwrap();
         let f = fetcher(&release, &cache);
         assert_eq!(f.fetch_index().unwrap(), index);
-        let other = Index {
-            channel: Channel {
-                pack: PACK + 1,
-                ..channel()
-            },
-            ..index
-        };
-        std::fs::write(
-            release.join("index.json"),
-            serde_json::to_string(&other).unwrap(),
-        )
-        .unwrap();
-        assert!(f.fetch_index().is_err(), "another pack revision's channel");
+        let (pack, made) = (PACK + 1, "0".repeat(32));
+        for channel in [Channel { pack, ..channel() }, Channel { made, ..channel() }] {
+            let other = Index {
+                channel,
+                ..index.clone()
+            };
+            let json = serde_json::to_string(&other).unwrap();
+            std::fs::write(release.join("index.json"), json).unwrap();
+            assert!(
+                f.fetch_index().is_err(),
+                "a channel of another pack revision, or another slean's"
+            );
+        }
         let _ = std::fs::remove_dir_all(d);
     }
 

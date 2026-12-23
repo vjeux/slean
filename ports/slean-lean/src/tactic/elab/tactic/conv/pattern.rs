@@ -15,7 +15,7 @@ use crate::tactic::names;
 use crate::tactic::runtime::{TacticCtxOps, TacticResult};
 use crate::tactic::syntax;
 use lean_obj::closure::Closure;
-use lean_obj::{LeanStatic, Obj, Value};
+use lean_obj::{LeanStatic, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::exception::Exception;
@@ -95,7 +95,7 @@ enum State {
     All(Vec<MVarId>),
     /// `(occs := a₁ a₂ …)`: the subgoals with their position in the list, the number of matches
     /// so far, and the `(occurrence, position)` pairs not reached yet.
-    Occs(Vec<(usize, MVarId)>, usize, Vec<(usize, usize)>),
+    Occs(Vec<(usize, MVarId)>, Nat, Vec<(Nat, usize)>),
 }
 
 impl State {
@@ -115,7 +115,7 @@ impl State {
 
     fn skip(&mut self) {
         if let State::Occs(_, idx, _) = self {
-            *idx += 1;
+            *idx = idx.add(&Nat::small(1));
         }
     }
 
@@ -126,7 +126,7 @@ impl State {
                 if !remaining.is_empty() {
                     let (_, n) = remaining.remove(0);
                     gs.push((n, g));
-                    *idx += 1;
+                    *idx = idx.add(&Nat::small(1));
                 }
             }
         }
@@ -237,7 +237,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         let lhs = get_lhs(t)?;
         let occs_opt = syntax::get_optional(&syntax::arg(stx, 1));
         let initial = match occs_opt {
-            None => State::Occs(Vec::new(), 0, vec![(0, 0)]),
+            None => State::Occs(Vec::new(), Nat::small(0), vec![(Nat::small(0), 0)]),
             Some(occs) => {
                 let spec = syntax::arg(&occs, 3);
                 let k = syntax::kind(&spec);
@@ -247,18 +247,18 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                     let mut ids = Vec::new();
                     for (i, id) in syntax::args(&syntax::arg(&spec, 0)).iter().enumerate() {
                         let n = calls::syntax_to_nat(id);
-                        if n == 0 {
+                        if n.is_zero() {
                             let msg = calls::string_to_message_data("positive integer expected");
                             return calls::throw_error_at(t.inner_mut().inner_mut(), id, msg);
                         }
-                        ids.push((n - 1, i));
+                        ids.push((n.sub(&Nat::small(1)), i));
                     }
-                    ids.sort_by_key(|(n, _)| *n);
+                    ids.sort_by(|(a, _), (b, _)| a.cmp(b));
                     if ids.windows(2).any(|w| w[0].0 == w[1].0) {
                         let msg = calls::string_to_message_data("occurrence list is not distinct");
                         return throw_error(t.inner_mut().inner_mut(), msg);
                     }
-                    State::Occs(Vec::new(), 0, ids)
+                    State::Occs(Vec::new(), Nat::small(0), ids)
                 } else {
                     return throw_unsupported_syntax();
                 }
@@ -293,7 +293,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 );
                 return throw_error(m, msg);
             }
-            State::Occs(_, 0, _) => {
+            State::Occs(_, idx, _) if idx.is_zero() => {
                 let msg = m!(
                     "`pattern` conv tactic failed, pattern was not found",
                     indent_expr(pattern_a.expr())
@@ -307,7 +307,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                         "`pattern` conv tactic failed, pattern was found only ",
                         calls::string_to_message_data(&idx.to_string()),
                         " times but ",
-                        calls::string_to_message_data(&(i + 1).to_string()),
+                        calls::string_to_message_data(&i.add(&Nat::small(1)).to_string()),
                         " expected"
                     );
                     return throw_error(m, msg);
@@ -350,7 +350,6 @@ pub mod exports {
     use super::*;
 
     /// `getContext` (private).
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Conv.Pattern.0.Lean.Elab.Tactic.Conv.getContext", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn get_context(
         m: &mut MetaM<'_>,
     ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {

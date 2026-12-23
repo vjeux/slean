@@ -133,19 +133,6 @@ impl CtorKey {
         CtorKey::new(name, us, args)
     }
 
-    /// The key of an `Expr` key of Lean's map (a constant applied to arguments), if it is one.
-    pub fn of_expr(e: &Expr) -> Option<CtorKey> {
-        let f = crate::data::vocab::expr::get_app_fn(e);
-        let lean_types::lean::expr::ExprView::Const { decl_name, us } = f.view() else {
-            return None;
-        };
-        let args = crate::data::vocab::expr::get_app_args(e.clone())
-            .iter()
-            .map(KeyArg::of_expr)
-            .collect();
-        Some(CtorKey::new(decl_name, us, args))
-    }
-
     pub fn head(&self) -> &Name {
         &self.name
     }

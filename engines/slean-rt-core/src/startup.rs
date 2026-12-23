@@ -152,6 +152,17 @@ unsafe fn register_interpreter_prefer_native() {
 
 static INITIALIZED: AtomicBool = AtomicBool::new(false);
 
+/// spec 035 FR33: whether `lean_initialize` leaves the `Lean` package's modules but the core the
+/// runtime calls to the program's initializer and its first use ([`defer_lean_package`]).
+static LEAN_DEFERRED: AtomicBool = AtomicBool::new(false);
+
+/// spec 035 FR33: makes `lean_initialize` initialize, of the `Lean` package, only the core the
+/// runtime calls (a program's library setup, which runs first, asks it: the program's own
+/// initializer runs its imports', and what initializes the rest on first use is the setup's).
+pub fn defer_lean_package() {
+    LEAN_DEFERRED.store(true, Ordering::SeqCst);
+}
+
 /// `initialize_impl`
 unsafe fn initialize_impl(minimal: bool) {
     if INITIALIZED.swap(true, Ordering::SeqCst) {
@@ -179,27 +190,33 @@ unsafe fn initialize_impl(minimal: bool) {
         if minimal {
             initialize_minimal_core(builtin);
         } else {
-            // Initializing `Lean` registers the builtin elaborators and attributes, which live in
-            // leaf modules nothing imports.
-            consume_io_result(initialize_Lean(builtin));
             // spec 035 FR10: in a program linked against slean's libleanshared, the shims of the
             // Lean functions the library's Rust ports never define, compiled from IR: the stock
             // toolchain's bundled programs' (linked into the library, exported as
             // `slean_bundled_shim_initialize`) and the program's own (slean-ir's `exe_link`, beside
             // it, `slean_exe_shim_initialize`), initialized once Lean is (absent from every other
             // process).
-            for name in [
+            let shims = [
                 c"slean_bundled_shim_initialize",
                 c"slean_exe_shim_initialize",
-            ] {
-                let shim = crate::os::lookup_process_symbol(name);
-                if !shim.is_null() {
-                    let init = std::mem::transmute::<
-                        *mut core::ffi::c_void,
-                        unsafe extern "C" fn(u8) -> lean_obj_res,
-                    >(shim);
-                    consume_io_result(init(builtin));
-                }
+            ]
+            .map(|name| crate::os::lookup_process_symbol(name));
+            // Initializing `Lean` registers the builtin elaborators and attributes, which live in
+            // leaf modules nothing imports. spec 035 FR33: a program linked against slean's
+            // `libleanshared` initializes the core the runtime calls here and its own imports from
+            // its initializer, the rest of `Lean` when it first needs it. Not one with a shim: the
+            // shim's constants are computed next, before those imports, and read other modules'.
+            if LEAN_DEFERRED.load(Ordering::SeqCst) && shims.iter().all(|s| s.is_null()) {
+                initialize_minimal_core(builtin);
+            } else {
+                consume_io_result(initialize_Lean(builtin));
+            }
+            for shim in shims.into_iter().filter(|s| !s.is_null()) {
+                let init = std::mem::transmute::<
+                    *mut core::ffi::c_void,
+                    unsafe extern "C" fn(u8) -> lean_obj_res,
+                >(shim);
+                consume_io_result(init(builtin));
             }
         }
         register_interpreter_prefer_native();
@@ -394,10 +411,22 @@ impl WinGetopt {
 }
 
 /// How long `initialize_impl` took in this process (the `initialization` line of `--profile`).
-static INIT_TIME: std::sync::OnceLock<std::time::Duration> = std::sync::OnceLock::new();
+static INIT_TIME: slean_base::sync::OnceLock<std::time::Duration> =
+    slean_base::sync::OnceLock::new();
+
+/// spec 031 FR85: what [`init_runtime`] initializes the packages with in place of every module's
+/// initializer ([`set_initializer`]).
+static INITIALIZER: slean_base::sync::OnceLock<fn()> = slean_base::sync::OnceLock::new();
+
+/// spec 031 FR85: makes [`init_runtime`] initialize the packages with `init` (which defers some
+/// modules' initializers: the language server's watchdog defers Lean's frontend until it is first
+/// needed) instead of running every module's initializer.
+pub fn set_initializer(init: fn()) {
+    let _ = INITIALIZER.set(init);
+}
 
 /// spec 010 FR33: `lean_main`'s first half, and the setup of a process running sessions (a lake
-/// worker, the session server, `lake` itself, spec 044): the runtime and the packages initialized,
+/// worker, `lake` itself, spec 044): the runtime and the packages initialized,
 /// the search path read from `LEAN_PATH`, initializers' execution enabled and the thread stack
 /// default read from the environment. No command line is read and no task manager starts (tasks
 /// run where they are spawned until one does), and `IO.initializing` stays true: each session then
@@ -407,7 +436,10 @@ pub fn init_runtime() -> Result<(), String> {
     // idempotent; the Lean results are consumed.
     unsafe {
         let init_start = std::time::Instant::now();
-        initialize_impl(false);
+        match INITIALIZER.get() {
+            Some(init) => init(),
+            None => initialize_impl(false),
+        }
         let _ = INIT_TIME.set(init_start.elapsed());
         // Remark: This currently runs under `IO.initializing = true`.
         let r = lean_init_search_path();
@@ -473,6 +505,7 @@ pub fn run_shell(args: &[String]) -> i32 {
     argv.push(std::ptr::null_mut());
     // SAFETY: `argv` holds the NUL-terminated strings of `owned`, alive until `shell` returns;
     // the process is set up (above); `shell` parses its options under a lock of its own.
+    // fits: a command line's arguments, which the system passed as a `c_int`
     unsafe { shell(owned.len() as c_int, argv.as_mut_ptr()) }
 }
 
@@ -500,6 +533,7 @@ pub fn lean_main_args(args: &[std::ffi::OsString]) -> c_int {
     argv.push(std::ptr::null_mut());
     // SAFETY: `argv` holds the NUL-terminated strings of `owned`, alive until `lean_main`
     // returns, then a null pointer, as `main`'s arguments.
+    // fits: a command line's arguments, which the system passed as a `c_int`
     unsafe { lean_main(owned.len() as c_int, argv.as_mut_ptr()) }
 }
 
@@ -516,27 +550,9 @@ pub unsafe extern "C-unwind" fn lean_main(argc: c_int, argv: *mut *mut c_char) -
     }
 }
 
-/// `lean_main` after `init_runtime` ([`shell_run`]), with what the run observes of the
-/// workspace recorded when Lake asked (spec 031 FR105: `SLEAN_INTERNAL_OBSERVE`).
+/// `lean_main` after `init_runtime`: the options of `argv` parsed into the shell's options, the end of
+/// initialization, the task manager, and the shell run on the remaining arguments.
 unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
-    // SAFETY: `argv` holds `argc` C strings, read before the option parser reorders them.
-    let args: Vec<String> = (1..argc.max(1) as usize)
-        .map(|i| {
-            unsafe { core::ffi::CStr::from_ptr(*argv.add(i)) }
-                .to_string_lossy()
-                .into_owned()
-        })
-        .collect();
-    crate::observe::arm_from_env(&args);
-    // SAFETY: as `shell_run` requires, passed through.
-    let rc = unsafe { shell_run(argc, argv) };
-    crate::observe::finish();
-    rc
-}
-
-/// The options of `argv` parsed into the shell's options, the end of initialization, the task
-/// manager, and the shell run on the remaining arguments.
-unsafe fn shell_run(argc: c_int, argv: *mut *mut c_char) -> c_int {
     // SAFETY: `argv` holds `argc` C strings (the C library's option parser may reorder them);
     // every Lean result is consumed and the shell options' references balanced around each
     // borrowing call.
@@ -544,16 +560,16 @@ unsafe fn shell_run(argc: c_int, argv: *mut *mut c_char) -> c_int {
         let init_time = INIT_TIME.get().copied().unwrap_or_default();
         // The C library's option parser is the process's: shells running at once (sessions, spec
         // 044 FR1) parse one at a time.
-        static PARSING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        static PARSING: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
         let parsing = PARSING.lock().unwrap_or_else(|e| e.into_inner());
         let mut shell_opts = lean_shell_options_mk(lean_box(0));
-        // the language server or one of its file workers: long-lived (`init::batch_elaboration`)
-        let mut server = false;
+        // spec 010 FR77: whether the command line gave `-j`, which its number alone doesn't say
+        let mut threads_asked = false;
         #[cfg(unix)]
         let rest_args: (c_int, *mut *mut c_char) = {
             use crate::shell_args::Next;
             let parsed = crate::shell_args::each_option(argc, argv, |c, optarg| {
-                server |= c == b'S' as c_int || c == b'W' as c_int;
+                threads_asked |= c == c_int::from(b'j');
                 let arg = match optarg {
                     None => lean_box(0),
                     Some(s) => {
@@ -597,7 +613,7 @@ unsafe fn shell_run(argc: c_int, argv: *mut *mut c_char) -> c_int {
             }
             let mut parser = WinGetopt::new(raw_args);
             while let Some((c, opt_val)) = parser.next_opt() {
-                server |= c == b'S' as c_int || c == b'W' as c_int;
+                threads_asked |= c == c_int::from(b'j');
                 let arg = match opt_val {
                     None => lean_box(0),
                     Some(v) => {
@@ -632,22 +648,23 @@ unsafe fn shell_run(argc: c_int, argv: *mut *mut c_char) -> c_int {
         };
         #[cfg(windows)]
         let rest_args: (c_int, *mut *mut c_char) = (
+            // fits: a command line's arguments, which the system passed as a `c_int`
             win_rest_storage.1.len() as c_int,
             win_rest_storage.1.as_ptr() as *mut *mut c_char,
         );
         drop(parsing);
         crate::io::lean_io_mark_end_initialization();
         lean_inc(shell_opts);
-        let script = lean_shell_options_get_run(shell_opts) != 0;
-        crate::init::set_batch_elaboration(!server && !script);
-        lean_inc(shell_opts);
         if lean_shell_options_get_profiler(shell_opts) != 0 {
             crate::time_task::PROFILING.with(|p| p.report_blocked.store(true, Ordering::Relaxed));
             crate::time_task::report_profiling_time("initialization", init_time.as_secs_f64());
         }
         lean_inc(shell_opts);
-        // (a session keeps the process's manager, with the shell's worker limit)
-        crate::task::init_or_resize_task_manager(lean_shell_options_get_num_threads(shell_opts));
+        // (a session keeps the process's manager)
+        crate::task::keep_or_init_task_manager(
+            lean_shell_options_get_num_threads(shell_opts),
+            threads_asked,
+        );
         let rest = rest_args;
         // Do not rely on OS thread stack size, as for Lean executables
         let job = SendPtr((rest, shell_opts));
@@ -681,7 +698,7 @@ unsafe fn shell_run(argc: c_int, argv: *mut *mut c_char) -> c_int {
         };
         #[cfg(windows)]
         drop(win_rest_storage);
-        // spec 044 FR1: a session waits for its own tasks (`Session::wait_tasks`); the process's
+        // spec 044 FR39: a session's own end leaves its tasks (`Session::end`); the process's
         // task manager serves the other sessions
         if !crate::session::bound() {
             crate::task::lean_finalize_task_manager();

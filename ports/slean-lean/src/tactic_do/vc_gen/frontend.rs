@@ -118,27 +118,8 @@ fn token_invariants_q() -> lean_types::init::prelude::Name {
 }
 
 /// `s.dropPrefix? "inv" >>= String.Slice.toNat?`.
-fn inv_label_index(s: &str) -> Option<usize> {
-    let rest = s.strip_prefix("inv")?;
-    let mut last_was_digit = false;
-    for c in rest.chars() {
-        if c == '_' {
-            if !last_was_digit {
-                return None;
-            }
-            last_was_digit = false;
-        } else if c.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return None;
-        }
-    }
-    if !last_was_digit {
-        return None;
-    }
-    Some(rest.chars().filter(|c| *c != '_').fold(0usize, |n, c| {
-        n.wrapping_mul(10).wrapping_add(c as usize - '0' as usize)
-    }))
+fn inv_label_index(s: &str) -> Option<lean_obj::Nat> {
+    slean_init::core_data::init::data::string::slice::str_to_nat_q(s.strip_prefix("inv")?)
 }
 
 /// The string of a name `.str .anonymous s`.
@@ -241,7 +222,7 @@ pub fn parse_invariant_map(
                 atomic_name_str(&id).and_then(|s| inv_label_index(&s))
             } else {
                 // positional fallback
-                Some(i + 1)
+                Some(lean_obj::Nat::small(i + 1))
             };
             let Some(n) = n_q else {
                 return crate::core::rt::monad_env::throw_error_at::<_, lean_obj::Obj>(
@@ -253,7 +234,7 @@ pub fn parse_invariant_map(
                 )
                 .map(|_| None);
             };
-            if map.contains(&lean_obj::Nat::small(n)) {
+            if map.contains(&n) {
                 return crate::core::rt::monad_env::throw_error_at::<_, lean_obj::Obj>(
                     m,
                     &tag,
@@ -263,7 +244,7 @@ pub fn parse_invariant_map(
                 )
                 .map(|_| None);
             }
-            map = map.insert(lean_obj::Nat::small(n), alt.clone());
+            map = map.insert(n, alt.clone());
         } else {
             return crate::core::rt::monad_env::throw_error_at::<_, lean_obj::Obj>(
                 m,
@@ -569,7 +550,7 @@ pub fn elab_simp_theorems(
     for arg in args {
         let kind = slean_init::core_data::init::prelude::syntax_get_kind(arg.clone());
         if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_ERASE_T.get()) {
-            return crate::elab::log::term_throw_error_at(
+            return crate::core::rt::monad_env::throw_error_at(
                 m,
                 arg,
                 m!("`vcgen simp [...]` cannot erase a theorem"),
@@ -587,7 +568,7 @@ pub fn elab_simp_theorems(
             ) && slean_init::core_data::init::meta::defs::syntax_is_none(
                 &crate::tactic_do::util::arg(arg, 1),
             )) {
-                return crate::elab::log::term_throw_error_at(
+                return crate::core::rt::monad_env::throw_error_at(
                     m,
                     arg,
                     m!("`vcgen simp [...]` takes no `←`, `↑` or `↓` modifier"),
@@ -617,7 +598,7 @@ pub fn elab_simp_theorems(
                         continue;
                     };
                     if !level_params.is_empty() {
-                        return crate::elab::log::term_throw_error_at(
+                        return crate::core::rt::monad_env::throw_error_at(
                             m,
                             &term,
                             m!("`vcgen simp [...]` takes no universe-polymorphic proof term"),
@@ -882,13 +863,7 @@ pub fn mk_context(
                                     let n = slean_init::core_data::init::prelude::name_erase_macro_scopes(
                                         &slean_init::core_data::init::prelude::syntax_get_id(&id),
                                     );
-                                    return with_ref_term(m, &id, |m| {
-                                        crate::core::rt::monad_env::throw_unknown_constant_with(
-                                            m,
-                                            n,
-                                            &mut crate::elab::builtin_notation::term_add_error_message_context,
-                                        )
-                                    });
+                                    return crate::core::rt::monad_env::throw_unknown_constant_at(m, &id, n);
                                 }
                             }
                         }
@@ -1350,8 +1325,8 @@ pub fn parse_args(
             let (ctx, scope) = mk_context(m, &crate::tactic_do::util::arg(stx, 2), goal, false)?;
             let goal_ty = crate::tactic::meta::tactic::util::get_type(m.inner_mut(), goal)?;
             let Some(prog_ty) = infer_prog_type_q(m.inner_mut(), &goal_ty)? else {
-                return crate::tactic::meta::tactic::util::throw_error(
-                    m.inner_mut(),
+                return crate::core::rt::monad_env::throw_error(
+                    m,
                     m!("vcgen: could not determine the program type of the goal"),
                 );
             };
@@ -1395,7 +1370,7 @@ pub fn parse_args(
             } else if simp_args.is_empty() {
                 None
             } else {
-                return crate::elab::log::term_throw_error_at(
+                return crate::core::rt::monad_env::throw_error_at(
                     m,
                     &a6,
                     m!("`vcgen simp [...]` conflicts with the config option `simp := false`"),
@@ -1783,7 +1758,6 @@ pub fn elab_vcgen(
 
 /// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
-    use super::*;
 
     /// Tactic-level `vcgen`. Reuses the grind-mode implementation by re-quoting the
     /// input as `Grind.vcgen …` and running it inside a `GrindTacticM` context built
@@ -1805,54 +1779,6 @@ pub mod exports {
         super::elab_vcgen(t, &stx)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabProofArg",
-        boxed
-    )]
-    pub fn elab_proof_arg(
-        m: &mut lean_types::monad::TermM<'_>,
-        term: lean_types::init::prelude::Syntax,
-    ) -> Result<
-        lean_types::Option<
-            lean_types::Prod<lean_obj::LArray<lean_types::init::prelude::Name>, Expr>,
-        >,
-        lean_types::lean::exception::Exception,
-    > {
-        crate::tactic_do::util::init();
-        Ok(lean_types::Option::from_option(
-            super::elab_proof_arg(m, &term)?.map(|(ps, e)| lean_types::Prod::new(ps, e)),
-        ))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabSimpTheorems",
-        boxed
-    )]
-    pub fn elab_simp_theorems(
-        m: &mut lean_types::monad::TermM<'_>,
-        args: &lean_obj::LArray<lean_types::init::prelude::Syntax>,
-    ) -> Result<
-        lean_types::lean::meta::sym::simp::theorems::Theorems,
-        lean_types::lean::exception::Exception,
-    > {
-        crate::tactic_do::util::init();
-        let args: Vec<lean_types::init::prelude::Syntax> = args.iter().cloned().collect();
-        super::elab_simp_theorems(m, &args)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.checkStdWPGoal",
-        boxed
-    )]
-    pub fn check_std_wp_goal(
-        m: &mut MetaM<'_>,
-        goal: lean_types::lean::expr::MVarId,
-    ) -> MetaResult<()> {
-        crate::tactic_do::util::init();
-        super::check_std_wp_goal(m, &goal)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkContext", boxed)]
     pub fn mk_context(
         m: &mut lean_types::monad::TermM<'_>,
         lemmas: &lean_types::init::prelude::Syntax,
@@ -1869,23 +1795,6 @@ pub mod exports {
         crate::tactic_do::util::init();
         let (c, s) = super::mk_context(m, lemmas, &goal, ignore_star_arg)?;
         Ok(lean_types::Prod::new(c, s))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabFrameDB",
-        boxed
-    )]
-    pub fn elab_frame_db(
-        m: &mut lean_types::monad::TermM<'_>,
-        prog_ty: Expr,
-        alts: lean_obj::LArray<lean_types::init::prelude::Syntax>,
-    ) -> Result<
-        lean_types::lean::elab::tactic::vc_gen::context::FrameDB,
-        lean_types::lean::exception::Exception,
-    > {
-        crate::tactic_do::util::init();
-        let alts: Vec<_> = alts.iter().cloned().collect();
-        super::elab_frame_db(m, &prog_ty, &alts)
     }
 
     /// `vcgen` step inside `sym => …` blocks.
@@ -1907,24 +1816,6 @@ pub mod exports {
         super::eval_sym_vcgen(t, &stx)
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.runTacticM", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-    pub fn run_tactic_m(
-        m: &mut lean_types::monad::TermM<'_>,
-        x: lean_obj::Obj,
-        goals: lean_types::List<lean_types::lean::expr::MVarId>,
-    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
-        crate::tactic_do::util::init();
-        let f = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(x);
-        super::run_tactic_m(m, goals, |t| {
-            f.call(t, vec![])
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.parseArgs",
-        boxed
-    )]
     pub fn parse_args(
         m: &mut lean_types::monad::TermM<'_>,
         stx: lean_types::init::prelude::Syntax,
@@ -1935,149 +1826,6 @@ pub mod exports {
     > {
         crate::tactic_do::util::init();
         super::parse_args(m, &stx, &goal)
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.withPatternElab", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-    pub fn with_pattern_elab(
-        m: &mut lean_types::monad::TermM<'_>,
-        k: lean_obj::Obj,
-    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
-        crate::tactic_do::util::init();
-        super::with_pattern_elab(
-            m,
-            <lean_obj::closure::Closure as lean_obj::Value>::from_obj(k),
-        )
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabProgPattern",
-        boxed
-    )]
-    pub fn elab_prog_pattern(
-        m: &mut lean_types::monad::TermM<'_>,
-        prog_ty: Expr,
-        p: lean_types::init::prelude::TSyntax,
-    ) -> Result<
-        lean_types::Prod<lean_obj::LArray<Expr>, lean_types::lean::meta::sym::pattern::Pattern>,
-        lean_types::lean::exception::Exception,
-    > {
-        use lean_types::init::prelude::TSyntaxApi;
-        crate::tactic_do::util::init();
-        let (xs, pat) = super::elab_prog_pattern(m, &prog_ty, p.raw())?;
-        use lean_types::ProdApi;
-        Ok(lean_types::Prod::new(lean_obj::LArray::from_vec(xs), pat))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabUntilPattern",
-        boxed
-    )]
-    pub fn elab_until_pattern(
-        m: &mut lean_types::monad::TermM<'_>,
-        prog_ty: Expr,
-        p: lean_types::init::prelude::TSyntax,
-    ) -> Result<lean_types::lean::meta::sym::pattern::Pattern, lean_types::lean::exception::Exception>
-    {
-        use lean_types::init::prelude::TSyntaxApi;
-        crate::tactic_do::util::init();
-        super::elab_until_pattern(m, &prog_ty, p.raw())
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.mkUntilPattern",
-        boxed
-    )]
-    pub fn mk_until_pattern(
-        m: &mut MetaM<'_>,
-        xs: &lean_obj::LArray<Expr>,
-        e: &Expr,
-    ) -> MetaResult<lean_types::lean::meta::sym::pattern::Pattern> {
-        crate::tactic_do::util::init();
-        let xs: Vec<Expr> = xs.iter().cloned().collect();
-        super::mk_until_pattern(m, &xs, e)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabVCGenDischarge",
-        boxed
-    )]
-    pub fn elab_vcgen_discharge(
-        t: &mut lean_types::monad::TacticM<'_>,
-        w_q: lean_types::Option<lean_types::init::prelude::TSyntax>,
-    ) -> Result<
-        lean_types::Option<lean_types::init::prelude::TSyntax>,
-        lean_types::lean::exception::Exception,
-    > {
-        use lean_types::init::prelude::{TSyntax, TSyntaxApi};
-        crate::tactic_do::util::init();
-        let w = w_q.get().map(|w| w.raw().clone());
-        super::elab_vcgen_discharge(t, w.as_ref())
-            .map(|r| lean_types::Option::from_option(r.map(TSyntax::mk)))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.parseInvariantMap",
-        boxed
-    )]
-    pub fn parse_invariant_map(
-        m: &mut lean_types::monad::TermM<'_>,
-        stx: &lean_types::init::prelude::Syntax,
-    ) -> Result<
-        lean_types::Option<
-            lean_types::lean_std::data::hash_map::basic::HashMap<
-                lean_obj::Nat,
-                lean_types::init::prelude::Syntax,
-            >,
-        >,
-        lean_types::lean::exception::Exception,
-    > {
-        crate::tactic_do::util::init();
-        super::parse_invariant_map(m, stx).map(lean_types::Option::from_option)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabRemainingInvariants",
-        boxed
-    )]
-    pub fn elab_remaining_invariants(
-        s: &mut lean_types::monad::SymM<'_>,
-        alts: &lean_types::lean_std::data::hash_map::basic::HashMap<
-            lean_obj::Nat,
-            lean_types::init::prelude::Syntax,
-        >,
-        invariants: &lean_obj::LArray<lean_types::lean::expr::MVarId>,
-        inline_handled: lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Nat>,
-    ) -> Result<(), lean_types::lean::exception::Exception> {
-        crate::tactic_do::util::init();
-        let invs: Vec<lean_types::lean::expr::MVarId> = invariants.iter().cloned().collect();
-        super::elab_remaining_invariants(s, alts, &invs, &inline_handled)
-    }
-    use lean_types::Option as LOption;
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.isWPMonad",
-        boxed
-    )]
-    pub fn is_wp_monad(m: &mut MetaM<'_>, mo: Expr) -> MetaResult<bool> {
-        super::is_wp_monad(m, &mo)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.warnIgnoredConfig",
-        boxed
-    )]
-    pub fn warn_ignored_config(
-        m: &mut MetaM<'_>,
-        config: &lean_types::lean_std::tactic::r#do::syntax::Config,
-    ) -> MetaResult<()> {
-        super::warn_ignored_config(m, config)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.inferProgType?", boxed)]
-    pub fn infer_prog_type_q(m: &mut MetaM<'_>, goal_type: Expr) -> MetaResult<LOption<Expr>> {
-        Ok(LOption::from_option(super::infer_prog_type_q(
-            m, &goal_type,
-        )?))
     }
 }
 

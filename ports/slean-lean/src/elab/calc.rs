@@ -1,6 +1,7 @@
 //! Port of `Lean/Elab/Calc.lean`: `calc` chains (the step views are built by the compiled
 //! `mkCalcStepViews`, whose quotations stay compiled).
 
+use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Syntax, TSyntaxApi};
@@ -13,10 +14,6 @@ use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
 
 type Result<T> = core::result::Result<T, Exception>;
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
 
 fn compose_all<const N: usize>(parts: [MessageData; N]) -> MessageData {
     parts
@@ -238,7 +235,7 @@ pub fn elab_calc_steps(
                 text("invalid 'calc' step, relation expected"),
                 crate::data::vocab::message_format::indent_expr_port(ty),
             );
-            crate::elab::log::term_throw_error_at::<lean_obj::Obj>(m, &term_stx, msg)?;
+            crate::elab::log::throw_error_at::<_, lean_obj::Obj>(m, &term_stx, msg)?;
             unreachable!("throwErrorAt returns no value");
         };
         if let Some(prev_rhs) = &prev_rhs_q {
@@ -255,7 +252,7 @@ pub fn elab_calc_steps(
                     text("\nbut previous right-hand side is"),
                     p,
                 ]);
-                crate::elab::log::term_throw_error_at::<lean_obj::Obj>(m, &term_stx, msg)?;
+                crate::elab::log::throw_error_at::<_, lean_obj::Obj>(m, &term_stx, msg)?;
                 unreachable!("throwErrorAt returns no value");
             }
         }

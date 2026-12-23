@@ -224,11 +224,11 @@ fn rename_if_new_refuses_an_existing_target() {
     let s = |p: &std::path::Path| slean_rt_core::string::mk_string(p.to_str().unwrap());
     unsafe {
         let (sa, sb, sc) = (s(&a), s(&b), s(&c));
-        let r = slean_rt_core::io::rename_if_new(sa, sb);
+        let r = lean_io_rename_if_new(sa, sb);
         assert!(lean_io_result_is_ok(r), "onto a new name");
         lean_dec(r);
         assert_eq!(std::fs::read(&b).unwrap(), b"a");
-        let r = slean_rt_core::io::rename_if_new(sb, sc);
+        let r = lean_io_rename_if_new(sb, sc);
         assert!(!lean_io_result_is_ok(r), "onto an existing name");
         lean_dec(r);
         assert_eq!(std::fs::read(&b).unwrap(), b"a");
@@ -573,10 +573,13 @@ fn uint64_mul_mod_keeps_the_high_half() {
     assert_eq!(mul_mod(1 << 63, 1 << 63, u64::MAX), 1 << 62);
 }
 
-unsafe extern "C" {
-    fn lean_nat_hash(a: *mut slean_rt_core::lean::lean_object) -> u64;
-    fn lean_uint32_mix_hash(h: u32, k: u32) -> u32;
-    fn lean_uint64_mul_mod(a: u64, b: u64, modulus: u64) -> u64;
+/// The C symbols themselves (the runtime's Rust functions have the same names).
+mod symbols {
+    unsafe extern "C" {
+        pub fn lean_nat_hash(a: *mut slean_rt_core::lean::lean_object) -> u64;
+        pub fn lean_uint32_mix_hash(h: u32, k: u32) -> u32;
+        pub fn lean_uint64_mul_mod(a: u64, b: u64, modulus: u64) -> u64;
+    }
 }
 
 /// spec 036 FR3: under v4.37 the lean.h inlines behind `Literal.natHash`, `mixHash32` and
@@ -586,15 +589,18 @@ unsafe extern "C" {
 fn v4_37_inlines_are_exported_as_symbols() {
     use slean_rt_core::lean::*;
     unsafe {
-        assert_eq!(lean_nat_hash(lean_box(12345)), 12345);
+        assert_eq!(symbols::lean_nat_hash(lean_box(12345)), 12345);
         let big = slean_rt_core::nat::lean_cstr_to_nat(c"123456789012345678901234567890".as_ptr());
-        assert_eq!(lean_nat_hash(big), slean_rt_core::lean::lean_nat_hash(big));
+        assert_eq!(symbols::lean_nat_hash(big), lean_nat_hash(big));
         lean_dec(big);
         assert_eq!(
-            lean_uint32_mix_hash(7, 11),
-            slean_rt_core::lean::lean_uint32_mix_hash(7, 11)
+            symbols::lean_uint32_mix_hash(7, 11),
+            lean_uint32_mix_hash(7, 11)
         );
-        assert_eq!(lean_uint64_mul_mod(1 << 63, 1 << 63, u64::MAX), 1 << 62);
+        assert_eq!(
+            symbols::lean_uint64_mul_mod(1 << 63, 1 << 63, u64::MAX),
+            1 << 62
+        );
     }
 }
 

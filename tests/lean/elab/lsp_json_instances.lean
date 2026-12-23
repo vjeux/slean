@@ -28,10 +28,10 @@ def showNote {α} [FromJson α] [ToJson α] (s : String) : String :=
     | .error e => s!"error {e}"
 
 def ilean : String :=
-  "{\"version\":5,\"module\":\"Foo.Bar\",\"directImports\":[[\"Init\",false,false,false],[\"Lean.Elab\",true,false,true]]," ++
-  "\"references\":{\"{\\\"c\\\":{\\\"m\\\":\\\"Foo.Bar\\\",\\\"n\\\":\\\"f\\\"}}\":{\"definition\":[1,4,1,5,\"\"],\"usages\":[[3,2,3,3,\"g\"],[7,0,7,1]]}," ++
-  "\"{\\\"f\\\":{\\\"m\\\":\\\"Foo.Bar\\\",\\\"i\\\":\\\"_uniq.12\\\"}}\":{\"definition\":null,\"usages\":[[9,9,9,10,\"h\"]]}," ++
-  "\"{\\\"c\\\":{\\\"m\\\":\\\"Foo.Bar\\\",\\\"n\\\":\\\"a\\\"}}\":{\"definition\":[2,0,2,1],\"usages\":[]}}," ++
+  "{\"version\":6,\"module\":\"Foo.Bar\",\"directImports\":[[\"Init\",false,false,false],[\"Lean.Elab\",true,false,true]]," ++
+  "\"references\":[[0,\"Foo.Bar\",\"f\"],{\"definition\":[1,4,1,5,\"\"],\"usages\":[[3,2,3,3,\"g\"],[7,0,7,1]]}," ++
+  "[1,\"Foo.Bar\",\"_uniq.12\"],{\"definition\":null,\"usages\":[[9,9,9,10,\"h\"]]}," ++
+  "[0,\"Foo.Bar\",\"a\"],{\"definition\":[2,0,2,1],\"usages\":[]}]," ++
   "\"decls\":{\"f\":[0,0,1,10,0,4,0,5],\"a\":[2,0,2,8,2,0,2,1]}}"
 
 #eval IO.println (showDec (α := Server.Ilean) ilean)
@@ -41,7 +41,12 @@ def ilean : String :=
 #eval IO.println (showDec (α := Lsp.RefInfo) "{\"usages\": 3}")
 #eval IO.println (showDec (α := Lsp.RefInfo) "{\"definition\": [1,2,3,4,5,6], \"usages\": []}")
 #eval IO.println (showDec (α := Lsp.ModuleRefs) "{\"x\": {}}")
-#eval IO.println (showDec (α := Lsp.ModuleRefs) "{\"{\\\"q\\\":{}}\": {}}")
+#eval IO.println (showDec (α := Lsp.ModuleRefs) "[[0,\"M\",\"x\"]]")
+#eval IO.println (showDec (α := Lsp.ModuleRefs) "[[0,\"M\",\"x\"], {}]")
+#eval IO.println (showDec (α := Lsp.ModuleRefs) "[[2,\"M\",\"x\"], {}]")
+#eval IO.println (showDec (α := Lsp.ModuleRefs) "[[0,\"M\"], {}]")
+#eval IO.println (showDec (α := Lsp.ModuleRefs) "[[0,1,\"x\"], {}]")
+#eval IO.println (showDec (α := Lsp.ModuleRefs) "[{\"q\":{}}, {}]")
 #eval IO.println (showDec (α := Decls) "{\"f\": [1]}")
 #eval IO.println (showDec (α := ImportInfo) "[\"A\", true, false]")
 #eval IO.println (showDec (α := ImportInfo) "[\"A\", 1, false, true]")

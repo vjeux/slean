@@ -61,7 +61,6 @@ pub fn core_state(env: Obj) -> Obj {
     );
 
     {
-        use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
         let nat0 = || Nat::from_u64(0);
         let recorded_deps = lean_types::compat::recorded_deps_mk(
             LArray::new(),

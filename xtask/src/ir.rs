@@ -10,7 +10,7 @@ pub const USAGE: &str =
     "  ir-tests --lean-src <lean4 checkout> [--pile compile] [--filter TEXT] [--jobs N] [--no-native] [--jit] [--aot] [--hot] [--verbose]
       Run the interpreted half of a Lean test pile (default tests/compile: each test's `main`
       under `lean --run`) with slean-ir instead of Lean's interpreter, against the expected
-      outputs. Lean v4.37.0 elaborates the tests ($LEAN_SYSROOT or `lean --print-prefix`).
+      outputs. Stock Lean elaborates the tests ($LEAN_SYSROOT or `lean --print-prefix`).
       --no-native interprets everything but externs and initializers (prefer_native false).
       --jit compiles each test's own functions with Cranelift before running them; --aot
       compiles each test's module to a shared library first (slean-ir aot --file) and runs
@@ -63,7 +63,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     if !st.success() {
         return Err("building slean-ir failed".to_string());
     }
-    let toolchain = slean_ir::abi::toolchain_dir()?;
+    let toolchain = crate::util::lean_sysroot()?;
     let tools = Tools {
         lean: toolchain.join("bin").join("lean"),
         slean_ir: root.join("target").join("release").join("slean-ir"),
@@ -134,7 +134,7 @@ fn lean_files(p: &std::path::Path, out: &mut Vec<PathBuf>) -> Result<(), String>
 }
 
 /// Runs `cmd` with a time limit; `None` when it timed out (and was killed).
-fn output_with_timeout(
+pub(crate) fn output_with_timeout(
     mut cmd: Command,
     timeout: Duration,
 ) -> Result<Option<std::process::Output>, String> {
@@ -360,7 +360,7 @@ pub fn heartbeats(mut args: impl Iterator<Item = String>) -> Result<(), String> 
         let mut val = || args.next().ok_or_else(|| format!("{a} needs a value"));
         match a.as_str() {
             "--slean" => slean = Some(PathBuf::from(val()?)),
-            "--reference" => reference = Some(PathBuf::from(val()?)),
+            "--reference" => reference = Some(val()?),
             "--jobs" => jobs = val()?.parse().map_err(|e| format!("--jobs: {e}"))?,
             "--timeout" => {
                 timeout =
@@ -376,14 +376,7 @@ pub fn heartbeats(mut args: impl Iterator<Item = String>) -> Result<(), String> 
     let canon = |p: PathBuf| std::fs::canonicalize(&p).map_err(|e| format!("{}: {e}", p.display()));
     let slean = canon(slean.ok_or_else(|| format!("--slean is required\n{USAGE}"))?)?;
     // The release `lean` the heartbeats are compared with: --reference, else $LEAN_SYSROOT's.
-    let reference = match reference {
-        Some(r) => r,
-        None => PathBuf::from(std::env::var_os("LEAN_SYSROOT").ok_or_else(|| {
-            format!("--reference (a release `lean`) or $LEAN_SYSROOT is required\n{USAGE}")
-        })?)
-        .join("bin/lean"),
-    };
-    let reference = canon(reference)?;
+    let reference = canon(crate::util::stock_program(reference.as_deref(), "lean")?)?;
     let driver = canon(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../engines/slean-ir/tests/lean/HbDriver.lean"),

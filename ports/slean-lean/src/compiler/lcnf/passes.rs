@@ -9,7 +9,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::init::prelude::NameApi as _;
-use lean_types::lean::compiler::lcnf::basic::{Decl, Purity};
+use lean_types::lean::compiler::lcnf::basic::Decl;
 use lean_types::lean::compiler::lcnf::compiler_m::Phase;
 use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi, PassManager, PassManagerApi};
 use lean_types::lean::compiler::lcnf::simp::config::{Config, ConfigApi};
@@ -194,16 +194,14 @@ pub fn pass_save_impure() -> Pass {
 /// (`recordFinalImpureDecl`) and returns the normalized ones (its `decl` is rebound).
 fn save_all(
     m: &mut CompilerM<'_>,
-    pu: Purity,
+    phase: Phase,
     decls: LArray<Decl>,
-    save: fn(&mut CoreM<'_>, Decl) -> crate::core::rt::core_m::CoreResult<Obj>,
     impure: bool,
 ) -> Res<LArray<Decl>> {
     let mut out = Vec::with_capacity(decls.len());
     for d in decls.iter() {
-        let n =
-            crate::compiler::lcnf::internalize::normalize_fvar_ids(m.inner_mut(), pu, d.clone())?;
-        save(m.inner_mut(), n.clone())?;
+        // (saved with its free variables numbered from the start: `normalizeFVarIds`)
+        let n = crate::compiler::lcnf::phase_ext::save_normalized(m.inner_mut(), phase, d.clone())?;
         if impure {
             let name = n.to_signature().name().clone();
             m.inner_mut().modify_env(|env| {
@@ -224,14 +222,7 @@ fn save_all(
     boxed
 )]
 pub fn pass_save_base_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
-    save_all(
-        m,
-        Purity::Pure,
-        LArray::from_obj(decls),
-        crate::compiler::lcnf::phase_ext::decl_save_base,
-        false,
-    )
-    .map(Value::into_obj)
+    save_all(m, Phase::Base, LArray::from_obj(decls), false).map(Value::into_obj)
 }
 
 /// `Pass.saveMono`'s `run`.
@@ -241,14 +232,7 @@ pub fn pass_save_base_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
     boxed
 )]
 pub fn pass_save_mono_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
-    save_all(
-        m,
-        Purity::Pure,
-        LArray::from_obj(decls),
-        crate::compiler::lcnf::phase_ext::decl_save_mono,
-        false,
-    )
-    .map(Value::into_obj)
+    save_all(m, Phase::Mono, LArray::from_obj(decls), false).map(Value::into_obj)
 }
 
 /// `Pass.saveImpure`'s `run`: also records each declaration as final (`recordFinalImpureDecl`).
@@ -258,14 +242,7 @@ pub fn pass_save_mono_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
     boxed
 )]
 pub fn pass_save_impure_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
-    save_all(
-        m,
-        Purity::Impure,
-        LArray::from_obj(decls),
-        crate::compiler::lcnf::phase_ext::decl_save_impure,
-        true,
-    )
-    .map(Value::into_obj)
+    save_all(m, Phase::Impure, LArray::from_obj(decls), true).map(Value::into_obj)
 }
 
 fn passes(v: Vec<Obj>) -> LArray<Pass> {
@@ -368,9 +345,9 @@ lean_obj::global! {
 /// which reads the local context through `lctx_store`. Once an installer has run
 /// ([`installers_applied`]), any other pass may be compiled or interpreted Lean, run under
 /// `lctx_store::suspend` (spec 023 FR73).
-pub fn is_builtin_pass(pass: &lean_types::lean::compiler::lcnf::pass_manager::Pass) -> bool {
-    use lean_types::lean::compiler::lcnf::pass_manager::PassManagerApi as _;
-    static BUILTIN: std::sync::OnceLock<rustc_hash::FxHashSet<usize>> = std::sync::OnceLock::new();
+pub fn is_builtin_pass(pass: &Pass) -> bool {
+    static BUILTIN: crate::sync::OnceLock<rustc_hash::FxHashSet<usize>> =
+        crate::sync::OnceLock::new();
     BUILTIN
         .get_or_init(|| {
             let pm = PassManager::from_obj(BUILTIN_PASS_MANAGER_VALUE.get().clone());
@@ -410,7 +387,6 @@ fn pass_manager_state(m: &CoreM<'_>) -> Obj {
 }
 
 /// `getPassManager`: the pass manager in `passManagerExt`'s state.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getPassManager", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_pass_manager(m: &mut CoreM<'_>) -> Res<PassManager> {
     let s = pass_manager_state(m);
     Ok(PassManager::from_obj(
@@ -436,11 +412,11 @@ pub fn installers_applied(m: &CoreM<'_>) -> bool {
     else {
         return false;
     };
-    let Some(st) = m.env().base().private().extensions().get(idx).cloned() else {
+    let env = m.env();
+    let Some(st) = env.base().private().extensions().get(idx) else {
         return false;
     };
-    let st = crate::env::lazy_import::force(idx, st);
-    lean_types::lean::environment::PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&st)
+    lean_types::lean::environment::PersistentEnvExtensionState::<Obj, Obj>::cast_ref(st)
         .imported_entries()
         .iter()
         .any(|es| !es.is_empty())
@@ -448,7 +424,6 @@ pub fn installers_applied(m: &CoreM<'_>) -> bool {
 
 /// `addPass declName`: the pass installer `declName` run on the current pass manager, the result
 /// recorded in `passManagerExt`; an error when `declName` is not a `PassInstaller`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.addPass", boxed)]
 pub fn add_pass(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
     let info = get_const_info(m, decl_name.clone())?;
     let ty = crate::data::vocab::declaration::ci_type(&info);

@@ -413,25 +413,9 @@ fn preprocess(m: &mut MetaM<'_>, cache: &mut Cache, e: Expr) -> Res<Expr> {
     let e = crate::meta::transform::exports::beta_reduce(m.inner_mut(), e)?;
     let e = crate::sym::sym_m::entry_unfold_reducible(m, e)?;
     let e = visit(m, cache, &e)?;
-    let flags = crate::grind::arena_bridge::scan_obj_preprocess_flags(&e);
-    use slean_meta_arena::grind::preprocess::{
-        FLAG_MDATA_OUTSIDE_BINDER, FLAG_PROJ, FLAG_UNNORM_LEVEL,
-    };
-    let e = if flags & FLAG_MDATA_OUTSIDE_BINDER != 0 {
-        crate::grind::util::entry_erase_irrelevant_mdata(m.inner_mut(), e)?
-    } else {
-        e
-    };
-    let e = if flags & FLAG_PROJ != 0 {
-        crate::grind::util::fold_projs(m, e)?
-    } else {
-        e
-    };
-    if flags & (FLAG_UNNORM_LEVEL | FLAG_PROJ) != 0 {
-        crate::sym::util::entry_normalize_levels(m.inner_mut(), e)
-    } else {
-        Ok(e)
-    }
+    let e = crate::grind::util::entry_erase_irrelevant_mdata(m.inner_mut(), e)?;
+    let e = crate::grind::util::fold_projs(m, e)?;
+    crate::sym::util::entry_normalize_levels(m.inner_mut(), e)
 }
 
 /// `markNestedSubsingletons e`: the nested proofs and `Decidable` instances of `e` marked, under

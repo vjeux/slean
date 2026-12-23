@@ -71,11 +71,11 @@ fn doc_comment_markdown(c: &mut CommandM<'_>, doc: TSyntax) -> MetaResult<LStrin
 }
 
 fn throw_at<T>(c: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> MetaResult<T> {
-    crate::elab::syntax::throw_error_at_cmd(c, r, msg)
+    crate::elab::log::throw_error_at(c, r, msg)
 }
 
 fn throw<T>(c: &mut CommandM<'_>, msg: &str) -> MetaResult<T> {
-    crate::elab::syntax::throw_error_cmd(c, crate::tactic::calls::string_to_message_data(msg))
+    crate::elab::log::throw_error(c, crate::tactic::calls::string_to_message_data(msg))
 }
 
 fn env(c: &CommandM<'_>) -> LeanEnvironment {
@@ -326,21 +326,6 @@ pub fn first_tactic_tokens(env: &LeanEnvironment) -> Obj {
     add_first_tokens(&tactics, tables.trailing_table(), first)
 }
 
-/// `firstTacticTokens` at any monad (`[Monad m] [MonadEnv m]`): `getEnv >>= fun env => pure …`.
-pub fn first_tactic_tokens_generic(
-    monad: lean_types::init::prelude::Monad<Obj>,
-    menv: lean_types::lean::environment::MonadEnv<Obj>,
-) -> Obj {
-    use lean_types::lean::environment::MonadEnvApi;
-    let get_env = menv.get_env().clone();
-    let m = crate::tactic::generic::Monad(monad.clone());
-    m.bind_with(get_env, vec![monad.into_obj()], |c, env| {
-        let m =
-            crate::tactic::generic::Monad(lean_types::init::prelude::Monad::from_obj(c[0].clone()));
-        m.pure(first_tactic_tokens(&LeanEnvironment::from_obj(env)))
-    })
-}
-
 /// `firstTacticTokens.addFirstTokens tactics table firsts`: each syntax kind of the category
 /// that a parser of `table` (a token map) produces gets that token, unless it has one already.
 pub fn add_first_tokens(tactics: &ParserCategory, table: &Obj, firsts: Obj) -> Obj {
@@ -397,7 +382,10 @@ fn show_parser_name(c: &mut CommandM<'_>, firsts: &Obj, n: &Name) -> MetaResult<
     let env = env(c);
     // v4.37's `Environment.constants` is no longer an `SMap` (spec 036 FR4): `env.find?` without
     // realizing, which finds the same declarations.
-    let found = crate::env::environment::find(&env, n, true);
+    let found = {
+        let kenv = env.checked().get();
+        crate::env::environment::kernel_find(kenv, n, slean_record::ConstPart::Interface).cloned()
+    };
     let params: lean_types::List<Level> = match found.as_ref() {
         Some(ci) => lean_types::List::from_vec(
             crate::data::vocab::declaration::level_params(ci)
@@ -673,10 +661,6 @@ pub fn init() {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.docCommentMarkdown",
-        boxed
-    )]
     pub fn doc_comment_markdown(c: &mut CommandM<'_>, doc: TSyntax) -> MetaResult<LString> {
         crate::tactic::init_ports();
         super::doc_comment_markdown(c, doc)
@@ -731,23 +715,6 @@ pub mod exports {
         crate::tactic::init_ports();
         super::all_tactic_docs(m, include_unnamed)
     }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Doc.firstTacticTokens", erased = [0], red_arg(x1, x2))]
-    pub fn first_tactic_tokens(
-        monad: lean_types::init::prelude::Monad<Obj>,
-        menv: lean_types::lean::environment::MonadEnv<Obj>,
-    ) -> Obj {
-        crate::tactic::init_ports();
-        super::first_tactic_tokens_generic(monad, menv)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.firstTacticTokens.addFirstTokens"
-    )]
-    pub fn add_first_tokens(tactics: ParserCategory, table: Obj, firsts: Obj) -> Obj {
-        crate::tactic::init_ports();
-        super::add_first_tokens(&tactics, &table, firsts)
-    }
 }
 
 /// `getDocStringText doc` at `CommandElabM`: the text of the comment's body, or an error at `doc`.
@@ -759,7 +726,7 @@ fn get_doc_string_text(
     if let Some(text) = crate::parser::safe::doc_extension::extract_doc_string_text(&raw) {
         return Ok(text);
     }
-    crate::elab::syntax::throw_error_at_cmd(
+    crate::elab::log::throw_error_at(
         c,
         &raw,
         crate::m!(

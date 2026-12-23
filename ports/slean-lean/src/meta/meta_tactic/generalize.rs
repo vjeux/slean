@@ -2,6 +2,7 @@
 //! terms at once, with optional equations) and `generalizeHyp` (within hypotheses too).
 
 use crate::core::rt::message::indent_expr;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
@@ -16,7 +17,7 @@ use lean_obj::LeanStatic;
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::meta_types::{Occurrences, OccurrencesApi};
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, FVarId, MVarId};
 use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
 use lean_types::lean::meta::tactic::generalize::{GeneralizeArg, GeneralizeArgApi};
 use lean_types::monad::MetaM;
@@ -29,13 +30,6 @@ static NAME_X: LeanStatic<Name> = LeanStatic::new();
 pub fn init() {
     NAME_GENERALIZE.set(names::simple("generalize"));
     NAME_X.set(names::simple("x"));
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a metavariable"),
-    }
 }
 
 /// `kabstract type e` (all occurrences) at transparency `t`.

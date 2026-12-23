@@ -284,6 +284,138 @@ fn collect_dups_aux(covered: &[u64], key: Obj, cands: &[Cand], acc: &mut Vec<Obj
     }
 }
 
+/// spec 015 FR73: whether the name `n`, where a module declares a constant and another one's code has a
+/// function under it, is the latter: a name that looks like one the code generator makes
+/// (`looksLikeCodegenName`), but for the boxed version of a function, `g._boxed`. Compiled code names that
+/// in a closure alone, which the interpreter tells from a call (`Env::closed_over`): a call is of the
+/// constant.
+pub(crate) fn is_a_helper_s(n: &Name) -> bool {
+    boxed_of(n).is_none() && slean_rt::containers::const_map::looks_like_codegen_name(n)
+}
+
+/// The `g` of a name `g._boxed`.
+pub(crate) fn boxed_of(n: &Name) -> Option<&Name> {
+    let c = n.as_obj().ctor().filter(|c| c.tag() == 1)?;
+    let boxed = lean_obj::LString::cast_ref(c.field(1)).as_str() == "_boxed";
+    boxed.then(|| Name::cast_ref(c.field(0)))
+}
+
+/// spec 015 FR73: a name of a module that the environment gives to another one
+/// (`Environment.getModuleIdxFor?`), so that the environment finds that module's declaration under
+/// it, or none, where the first one's code means its own: a helper the compiler named, which
+/// nothing reserves (`P.word._closed_0`), when another module declares it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Taken {
+    /// The module whose name it is, by its index.
+    pub module: u32,
+    /// Its place among the module's constants, or (`ir`) among its IR's `extraConstNames`.
+    pub ir: bool,
+    pub at: u32,
+    /// The index of the module it is found in.
+    pub by: u32,
+}
+
+/// A module's node for one name prefix in [`taken_names`]' walk: of its constants' tree, or (`ir`)
+/// of its IR's extra names'.
+#[derive(Clone, Copy)]
+struct Side<'a> {
+    module: u32,
+    ir: bool,
+    node: &'a Obj,
+}
+
+/// The names that several modules have and the environment gives to one ([`Taken`]): `consts` are
+/// the modules' trees over their constants and `extra` those over their IR's extra names (`(index,
+/// tree)` pairs, in module order), `at` a name's place in a module's constants or its IR's extra
+/// names. A name is the first module's that has it as a constant, else the first one's that has it
+/// among its extra names, for `g._boxed` the module of `g` before others; the other way round for a helper's
+/// ([`is_a_helper_s`]). A constant two modules declare alike is not taken: a theorem or an axiom (`subsumesInfo`), which has no code. Only the prefixes
+/// that several modules share are walked, where one of them has an extra name below.
+pub fn taken_names(
+    consts: &[Obj],
+    extra: &[Obj],
+    at: impl Fn(u32, bool, &Name) -> u32,
+) -> Vec<Taken> {
+    let root = |tree: &'_ Obj, ir: bool| {
+        let (i, node) = unpair(tree);
+        (i.unbox().expect("a module's index") as u32, ir, node)
+    };
+    let roots: Vec<(u32, bool, Obj)> = (consts.iter().map(|t| root(t, false)))
+        .chain(extra.iter().map(|t| root(t, true)))
+        .collect();
+    let side = |r: &'_ (u32, bool, Obj)| (r.0, r.1);
+    // (each with the module that the name above it is given to)
+    let mut work: Vec<(Option<u32>, Vec<Side<'_>>)> = vec![(
+        None,
+        (roots.iter())
+            .map(|r| {
+                let (module, ir) = side(r);
+                Side {
+                    module,
+                    ir,
+                    node: &r.2,
+                }
+            })
+            .collect(),
+    )];
+    let mut taken = Vec::new();
+    while let Some((above, sides)) = work.pop() {
+        let named = |s: &&Side<'_>| trie_val(s.node).is_some();
+        // (none where nothing is imported)
+        let Some(any) = sides.first() else {
+            break;
+        };
+        let name = Name::cast_ref(rt::trie_key(any.node));
+        let first = |ir: bool| {
+            let of = sides.iter().filter(named).filter(|s| s.ir == ir);
+            of.min_by_key(|s| s.module)
+        };
+        let its = || {
+            let of = above.filter(|_| boxed_of(name).is_some())?;
+            (sides.iter().filter(named)).find(|s| s.ir && s.module == of)
+        };
+        let by = if is_a_helper_s(name) {
+            first(true).or(first(false))
+        } else {
+            first(false).or_else(its).or(first(true))
+        };
+        if let Some(by) = by {
+            for s in sides.iter().filter(named) {
+                if s.module != by.module && (s.ir || by.ir) {
+                    taken.push(Taken {
+                        module: s.module,
+                        ir: s.ir,
+                        at: at(s.module, s.ir, name),
+                        by: by.module,
+                    });
+                }
+            }
+        }
+        let mut below: Vec<(u64, Side<'_>)> = Vec::new();
+        for s in &sides {
+            let node = |node| (rt::name_hash(rt::trie_key(node)), Side { node, ..*s });
+            below.extend(trie_children(s.node).iter().map(node));
+        }
+        below.sort_unstable_by_key(|(hash, s)| (*hash, s.module, s.ir));
+        for run in below.chunk_by(|a, b| a.0 == b.0) {
+            let mut run: Vec<Side<'_>> = run.iter().map(|(_, s)| *s).collect();
+            while let Some(first) = run.first() {
+                let key = rt::trie_key(first.node);
+                let same = |s: &Side<'_>| rt::last_part_eq(rt::trie_key(s.node), key);
+                let (group, others): (Vec<Side<'_>>, Vec<Side<'_>>) =
+                    run.iter().partition(|s| same(s));
+                let several = group.iter().any(|s| s.module != group[0].module);
+                if several && group.iter().any(|s| s.ir) {
+                    work.push((by.map(|by| by.module), group));
+                }
+                run = others;
+            }
+        }
+    }
+    taken.sort_unstable();
+    taken
+}
+
 /// `mergeLazy resolve key cands`: a single candidate's own node (`mod`), else a `lazy` node whose
 /// entry `resolve` picks among the candidates' (when there are several) and whose children merge
 /// on first access.

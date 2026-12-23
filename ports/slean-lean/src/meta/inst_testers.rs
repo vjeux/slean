@@ -140,10 +140,6 @@ pub mod nat_structural {
         };
         is_inst_pow_nat(m, &a[2])
     }
-    /// `Structural.isInstLTNat e`.
-    pub fn is_inst_l_t_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        Ok(app_args_m(m, e, N_INSTLTNAT.get(), 0).is_some())
-    }
     /// `Structural.isInstLENat e`.
     pub fn is_inst_l_e_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         Ok(app_args_m(m, e, N_INSTLENAT.get(), 0).is_some())
@@ -151,17 +147,6 @@ pub mod nat_structural {
     /// `Structural.isInstDvdNat e`.
     pub fn is_inst_dvd_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         Ok(app_args_m(m, e, N_NAT_INSTDVD.get(), 0).is_some())
-    }
-    /// `Structural.isInstAndOpNat e`.
-    pub fn is_inst_and_op_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        Ok(app_args_m(m, e, N_NAT_INSTANDOP.get(), 0).is_some())
-    }
-    /// `Structural.isInstHAndNat e`.
-    pub fn is_inst_h_and_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        let Some(a) = app_args_m(m, e, N_INSTHANDOFANDOP.get(), 2) else {
-            return Ok(false);
-        };
-        is_inst_and_op_nat(m, &a[1])
     }
 }
 /// `Lean.Meta.Structural`'s int_structural testers.
@@ -233,10 +218,6 @@ pub mod int_structural {
             return Ok(false);
         };
         is_inst_mod_int(m, &a[1])
-    }
-    /// `Structural.isInstLTInt e`.
-    pub fn is_inst_l_t_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        Ok(app_args_m(m, e, N_INT_INSTLTINT.get(), 0).is_some())
     }
     /// `Structural.isInstLEInt e`.
     pub fn is_inst_l_e_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
@@ -312,32 +293,6 @@ pub mod nat_def_eq {
             m,
             e,
             crate::lean_globals::lean::expr::NAT_MK_INST_H_MUL
-                .get()
-                .clone(),
-        )
-    }
-    /// `DefEq.isInstLTNat e`.
-    pub fn is_inst_l_t_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        if super::nat_structural::is_inst_l_t_nat(m, e)? {
-            return Ok(true);
-        }
-        is_def_eq_i(
-            m,
-            e,
-            crate::lean_globals::lean::expr::NAT_MK_INST_LT
-                .get()
-                .clone(),
-        )
-    }
-    /// `DefEq.isInstLENat e`.
-    pub fn is_inst_l_e_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        if super::nat_structural::is_inst_l_e_nat(m, e)? {
-            return Ok(true);
-        }
-        is_def_eq_i(
-            m,
-            e,
-            crate::lean_globals::lean::expr::NAT_MK_INST_LE
                 .get()
                 .clone(),
         )
@@ -435,259 +390,100 @@ pub mod int_def_eq {
                 .clone(),
         )
     }
-    /// `DefEq.isInstLTInt e`.
-    pub fn is_inst_l_t_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        if super::int_structural::is_inst_l_t_int(m, e)? {
-            return Ok(true);
-        }
-        is_def_eq_i(
-            m,
-            e,
-            crate::lean_globals::lean::expr::INT_MK_INST_LT
-                .get()
-                .clone(),
-        )
-    }
-    /// `DefEq.isInstLEInt e`.
-    pub fn is_inst_l_e_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        if super::int_structural::is_inst_l_e_int(m, e)? {
-            return Ok(true);
-        }
-        is_def_eq_i(
-            m,
-            e,
-            crate::lean_globals::lean::expr::INT_MK_INST_LE
-                .get()
-                .clone(),
-        )
-    }
-    /// `DefEq.isInstDvdInt e`.
-    pub fn is_inst_dvd_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        if super::int_structural::is_inst_dvd_int(m, e)? {
-            return Ok(true);
-        }
-        is_def_eq_i(
-            m,
-            e,
-            Expr::r#const(N_INT_INSTDVD.get().clone(), List::nil()),
-        )
-    }
 }
 
 /// The compiled entries.
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstOfNatNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn nat_s_is_inst_of_nat_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_structural::is_inst_of_nat_nat(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstAddNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn nat_s_is_inst_add_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::nat_structural::is_inst_add_nat(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstSubNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn nat_s_is_inst_sub_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::nat_structural::is_inst_sub_nat(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstMulNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn nat_s_is_inst_mul_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::nat_structural::is_inst_mul_nat(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstDivNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn nat_s_is_inst_div_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::nat_structural::is_inst_div_nat(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstModNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn nat_s_is_inst_mod_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::nat_structural::is_inst_mod_nat(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstNatPowNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn nat_s_is_inst_nat_pow_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::nat_structural::is_inst_nat_pow_nat(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstPowNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn nat_s_is_inst_pow_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::nat_structural::is_inst_pow_nat(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstHAddNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn nat_s_is_inst_h_add_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_structural::is_inst_h_add_nat(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstHSubNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn nat_s_is_inst_h_sub_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_structural::is_inst_h_sub_nat(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstHMulNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn nat_s_is_inst_h_mul_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_structural::is_inst_h_mul_nat(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstHDivNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn nat_s_is_inst_h_div_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_structural::is_inst_h_div_nat(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstHModNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn nat_s_is_inst_h_mod_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_structural::is_inst_h_mod_nat(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstHPowNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn nat_s_is_inst_h_pow_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_structural::is_inst_h_pow_nat(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstLTNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn nat_s_is_inst_l_t_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::nat_structural::is_inst_l_t_nat(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstLENat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn nat_s_is_inst_l_e_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_structural::is_inst_l_e_nat(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstDvdNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn nat_s_is_inst_dvd_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_structural::is_inst_dvd_nat(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstAndOpNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn nat_s_is_inst_and_op_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::nat_structural::is_inst_and_op_nat(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstHAndNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn nat_s_is_inst_h_and_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::nat_structural::is_inst_h_and_nat(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstOfNatInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn int_s_is_inst_of_nat_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_structural::is_inst_of_nat_int(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstNegInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn int_s_is_inst_neg_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_structural::is_inst_neg_int(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstAddInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn int_s_is_inst_add_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::int_structural::is_inst_add_int(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstSubInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn int_s_is_inst_sub_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::int_structural::is_inst_sub_int(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstMulInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn int_s_is_inst_mul_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::int_structural::is_inst_mul_int(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstDivInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn int_s_is_inst_div_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::int_structural::is_inst_div_int(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstModInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn int_s_is_inst_mod_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::int_structural::is_inst_mod_int(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstDvdInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn int_s_is_inst_dvd_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_structural::is_inst_dvd_int(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstHAddInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn int_s_is_inst_h_add_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_structural::is_inst_h_add_int(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstHSubInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn int_s_is_inst_h_sub_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_structural::is_inst_h_sub_int(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstHMulInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn int_s_is_inst_h_mul_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_structural::is_inst_h_mul_int(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstHDivInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn int_s_is_inst_h_div_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_structural::is_inst_h_div_int(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstHModInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn int_s_is_inst_h_mod_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_structural::is_inst_h_mod_int(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstLTInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn int_s_is_inst_l_t_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::int_structural::is_inst_l_t_int(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstLEInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn int_s_is_inst_l_e_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_structural::is_inst_l_e_int(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstNatPowInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn int_s_is_inst_nat_pow_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::int_structural::is_inst_nat_pow_int(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstPowInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn int_s_is_inst_pow_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::int_structural::is_inst_pow_int(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstHPowInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn int_s_is_inst_h_pow_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_structural::is_inst_h_pow_int(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.DefEq.isInstAddNat", boxed)]
     pub fn nat_d_is_inst_add_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_def_eq::is_inst_add_nat(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.DefEq.isInstHAddNat", boxed)]
     pub fn nat_d_is_inst_h_add_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_def_eq::is_inst_h_add_nat(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.DefEq.isInstMulNat", boxed)]
     pub fn nat_d_is_inst_mul_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_def_eq::is_inst_mul_nat(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.DefEq.isInstHMulNat", boxed)]
     pub fn nat_d_is_inst_h_mul_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_def_eq::is_inst_h_mul_nat(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.DefEq.isInstLTNat", boxed)]
-    pub fn nat_d_is_inst_l_t_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::nat_def_eq::is_inst_l_t_nat(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DefEq.isInstLENat", boxed)]
-    pub fn nat_d_is_inst_l_e_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::nat_def_eq::is_inst_l_e_nat(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DefEq.isInstNegInt", boxed)]
     pub fn int_d_is_inst_neg_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_def_eq::is_inst_neg_int(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.DefEq.isInstAddInt", boxed)]
     pub fn int_d_is_inst_add_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_def_eq::is_inst_add_int(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.DefEq.isInstHAddInt", boxed)]
     pub fn int_d_is_inst_h_add_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_def_eq::is_inst_h_add_int(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.DefEq.isInstSubInt", boxed)]
     pub fn int_d_is_inst_sub_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_def_eq::is_inst_sub_int(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.DefEq.isInstHSubInt", boxed)]
     pub fn int_d_is_inst_h_sub_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_def_eq::is_inst_h_sub_int(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.DefEq.isInstMulInt", boxed)]
     pub fn int_d_is_inst_mul_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_def_eq::is_inst_mul_int(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.DefEq.isInstHMulInt", boxed)]
     pub fn int_d_is_inst_h_mul_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_def_eq::is_inst_h_mul_int(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DefEq.isInstLTInt", boxed)]
-    pub fn int_d_is_inst_l_t_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::int_def_eq::is_inst_l_t_int(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DefEq.isInstLEInt", boxed)]
-    pub fn int_d_is_inst_l_e_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::int_def_eq::is_inst_l_e_int(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DefEq.isInstDvdInt", boxed)]
-    pub fn int_d_is_inst_dvd_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::int_def_eq::is_inst_dvd_int(m, &e)
     }
 }

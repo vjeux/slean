@@ -5,8 +5,10 @@
 //! and `simpArith` (over `Arith.normalize?` at `SimpM`, in arith/norm.rs). Safe code over
 //! lean-types handles; its C entries are generated (by its `#[lean_export]` attributes).
 
+use crate::data::vocab::expr::app_arg_bang as app_arg;
+use crate::data::vocab::expr::app_fn_bang as app_fn;
 use crate::name;
-use crate::sym::expr_match::safe::{app_of, spine};
+use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use crate::sym::lit_values::get_nat_value;
 use crate::sym::simp::simp_m::{Res, mk_app_n, mk_const, sym};
 use crate::sym::sym_m::{get_false_expr, get_true_expr};
@@ -54,9 +56,7 @@ fn is_nat_const(e: &Expr) -> bool {
 /// `simpNatRel e`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpNatRel", boxed, red_arg(x0, x4 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn simp_nat_rel(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    // A `match_expr` `do` element: on `instantiateMVarsIfMVarApp e`.
-    let em = crate::meta::offset::instantiate_mvars_if_mvar_app(sym(d).inner_mut(), &e);
-    let (f, args) = spine(&em);
+    let (f, args) = spine_m(sym(d).inner_mut(), &e);
     if let Some([alpha, lhs, rhs]) = app_of(&f, &args, EQ.get(), 3) {
         if !is_nat_const(alpha) {
             return Ok(SResult::rfl(false, false));
@@ -118,22 +118,6 @@ use lean_types::lean::meta::sym::simp::simp_m::ResultView;
 name! {
     LT = "LT.lt",
     DVD = "Dvd.dvd",
-}
-
-/// `e.appArg!` of a relation application.
-fn app_arg(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { arg, .. } => arg.clone(),
-        _ => unreachable!("a relation is an application"),
-    }
-}
-
-/// `e.appFn!` of a relation application.
-fn app_fn(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { r#fn, .. } => r#fn.clone(),
-        _ => unreachable!("a relation is an application"),
-    }
 }
 
 /// `isRelation e` (private): `=`, `≤`, `<` or `∣`.

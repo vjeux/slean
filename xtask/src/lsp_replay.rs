@@ -34,7 +34,12 @@ pub const USAGE: &str =
       each --env to its environment. The server's fast reports (spec 031 FR99) are counted from
       its log, and a full run that contradicted one fails the run.
       With --versions, each file (or each `.lean` file of a directory) holds its versions, between
-      `-- lsp-edits: next version` lines (tests/lsp-edits), instead of random edits.
+      `-- lsp-edits: next version` lines (tests/lsp-edits), instead of random edits. It may start
+      with a module they import, from a line `-- lsp-edits: module NAME` to a line
+      `-- lsp-edits: first version`: each server's `lean` compiles it first. A file whose commands
+      change what their process keeps (a global reference) says `-- lsp-edits: after the same
+      edits`: with --reference, its versions are compared with those of a server given all of them,
+      not a fresh one each, and without it not at all.
       With --rapid MS, after the initial didOpen finishes processing, intermediate didChange
       versions are sent MS milliseconds apart without waiting for `$/lean/fileProgress` done
       (exercising overlapping edits, cancellations, fast-report races and FR12 splices); only the
@@ -45,6 +50,9 @@ pub const USAGE: &str =
       pages, stacks), the largest first.
       BIN defaults to target/slean-toolchain/bin/lean.
 ";
+
+/// Lean's `LeanFileProgressKind.fatalError`: a range no worker processes any more.
+const FATAL: u64 = 2;
 
 /// A language server over standard input and output: JSON-RPC messages with `Content-Length`
 /// headers, read on a thread.
@@ -141,6 +149,32 @@ impl Lsp {
         self.send(&json!({"jsonrpc": "2.0", "method": method, "params": params}))
     }
 
+    /// The document `uri`'s version `version`: opened with `text` (the first), or changed to it.
+    pub(crate) fn send_version(
+        &mut self,
+        uri: &str,
+        version: u64,
+        text: &str,
+    ) -> Result<(), String> {
+        if version == 1 {
+            self.notify(
+                "textDocument/didOpen",
+                json!({
+                    "textDocument": {"uri": uri, "languageId": "lean4", "version": version, "text": text},
+                    "dependencyBuildMode": "never",
+                }),
+            )
+        } else {
+            self.notify(
+                "textDocument/didChange",
+                json!({
+                    "textDocument": {"uri": uri, "version": version},
+                    "contentChanges": [{"text": text}],
+                }),
+            )
+        }
+    }
+
     /// The next message before `deadline`, answering the server's own requests on the way.
     pub(crate) fn next(&mut self, deadline: Instant) -> Result<Value, String> {
         loop {
@@ -229,7 +263,7 @@ impl Lsp {
 
     /// Waits until the file worker reports `uri` at `version` processed; the time it took and
     /// the last diagnostics published for that version.
-    fn processed(
+    pub(crate) fn processed(
         &mut self,
         uri: &str,
         version: u64,
@@ -246,6 +280,14 @@ impl Lsp {
                     if p["version"].as_u64().is_none_or(|w| w == version) {
                         diagnostics = p["diagnostics"].clone();
                     }
+                }
+                Some("$/lean/fileProgress")
+                    if p["textDocument"]["uri"] == uri
+                        && p["processing"]
+                            .as_array()
+                            .is_some_and(|a| a.iter().any(|r| r["kind"] == FATAL)) =>
+                {
+                    return Err(format!("{uri}: its worker crashed, or its header failed"));
                 }
                 Some("$/lean/fileProgress")
                     if p["textDocument"]["uri"] == uri
@@ -279,6 +321,13 @@ impl Lsp {
             .fold((0, 0, 0), |(r, p, a), c| {
                 (r + c.rss_kib, p + c.peak_kib, a + c.anon_kib)
             })
+    }
+
+    /// The peak resident memory of the largest of the server's children, in KiB: what the file that
+    /// takes most of it takes, whether each file has a process of its own or they share one.
+    pub(crate) fn largest_worker_peak(&self) -> u64 {
+        let workers = children_of(self.child.id());
+        workers.iter().map(|w| w.peak_kib).max().unwrap_or(0)
     }
 
     /// The server and every process below it, each with its anonymous memory in KiB, a page
@@ -326,26 +375,15 @@ impl Lsp {
             .collect()
     }
 
-    /// Whether the server's children (its session server, which holds the workers' sessions, and
-    /// the workers' shims) run without transparent huge pages (spec 042 FR6); `None` without a
-    /// session server (stock Lean's server, or no /proc).
+    /// Whether the server's file workers run without transparent huge pages (spec 042 FR6); `None`
+    /// where there is no /proc.
     pub(crate) fn workers_without_thp(&self) -> Option<bool> {
-        if !cfg!(target_os = "linux") {
-            return None;
-        }
-        let w = workers_below(proc_table(), self.child.id());
-        w.iter()
-            .any(|w| w.session_server)
-            .then(|| w.iter().all(|w| !w.thp))
+        cfg!(target_os = "linux").then(|| children_of(self.child.id()).iter().all(|w| !w.thp))
     }
 
-    /// The server's file workers: its children but its session server, which serves them all and
-    /// ends with the server.
+    /// The server's file workers: its children.
     pub(crate) fn workers(&self) -> usize {
-        children_of(self.child.id())
-            .iter()
-            .filter(|c| !c.session_server)
-            .count()
+        children_of(self.child.id()).len()
     }
 
     /// `shutdown` (its answer awaited), then `exit`: the server's exit status, once it has exited.
@@ -373,6 +411,12 @@ impl Lsp {
         Err("the server did not exit after `exit`".into())
     }
 
+    /// Ends the server at once, as a client that crashed leaves it.
+    pub(crate) fn kill(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+
     pub(crate) fn stop(mut self) {
         let _ = self.request("shutdown", Value::Null);
         let _ = self.notify("exit", Value::Null);
@@ -388,8 +432,30 @@ impl Lsp {
     }
 }
 
+/// Whether two answers to a hover or a definition request are the same. A definition's `targetRange` is the
+/// whole declaration, or its name alone once the server has read the module's `.ilean`, which it does while
+/// it answers already (Lean's too): a link differs by it only when neither side's is the name.
+fn same_answer(a: &Value, b: &Value) -> bool {
+    let named = |l: &Value| l["targetRange"] == l["targetSelectionRange"];
+    let same_link = |(a, b): (&Value, &Value)| {
+        let but_the_range = |l: &Value| {
+            let mut l = l.clone();
+            l["targetRange"].take();
+            l
+        };
+        a == b || (named(a) || named(b)) && but_the_range(a) == but_the_range(b)
+    };
+    match (a.as_array(), b.as_array()) {
+        (Some(x), Some(y)) if a != b => {
+            let links = x.iter().chain(y).all(|l| l["targetRange"].is_object());
+            links && x.len() == y.len() && x.iter().zip(y).all(same_link)
+        }
+        _ => a == b,
+    }
+}
+
 /// Diagnostics in a canonical order (the server publishes them in processing order).
-fn sorted(d: &Value) -> Vec<String> {
+pub(crate) fn sorted(d: &Value) -> Vec<String> {
     let mut v: Vec<String> = d
         .as_array()
         .map(|a| a.iter().map(Value::to_string).collect())
@@ -451,6 +517,60 @@ pub(crate) fn splice_marks(text: &str) -> Vec<bool> {
         }
     }
     out
+}
+
+/// The module a scenario file (tests/lsp-edits) starts with, its name and its text, if any, and the
+/// versions that import it: `-- lsp-edits: module NAME`, the module, `-- lsp-edits: first version`.
+fn split_module(text: &str) -> Result<(Option<(&str, &str)>, &str), String> {
+    let Some((name, rest)) = text
+        .strip_prefix("-- lsp-edits: module ")
+        .and_then(|t| t.split_once('\n'))
+    else {
+        return Ok((None, text));
+    };
+    let (module, versions) = rest
+        .split_once("-- lsp-edits: first version\n")
+        .ok_or("a scenario's module ends at `-- lsp-edits: first version`")?;
+    Ok((Some((name.trim_end(), module)), versions))
+}
+
+/// Compiles a scenario's module with `lean` into `dir`, and puts it first in `env`'s `LEAN_PATH`.
+fn compile_module(
+    lean: &Path,
+    dir: &Path,
+    (name, text): (&str, &str),
+    env: &mut Vec<(String, String)>,
+) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let file = dir.join(format!("{name}.lean"));
+    std::fs::write(&file, text).map_err(|e| e.to_string())?;
+    let out = Command::new(lean)
+        .arg("-o")
+        .arg(dir.join(format!("{name}.olean")))
+        .arg(&file)
+        .current_dir(dir)
+        .envs(env.iter().map(|(k, v)| (k, v)))
+        .output()
+        .map_err(|e| format!("{}: {e}", lean.display()))?;
+    if !out.status.success() {
+        let (said, err) = (&out.stdout, &out.stderr);
+        let said = [said, err].map(|s| String::from_utf8_lossy(s));
+        return Err(format!("{} on {name}: {}", lean.display(), said.concat()));
+    }
+    let path = match env.iter_mut().find(|(k, _)| k == "LEAN_PATH") {
+        Some((_, v)) => v,
+        None => {
+            env.push(("LEAN_PATH".to_string(), String::new()));
+            &mut env.last_mut().expect("just pushed").1
+        }
+    };
+    let rest = std::mem::take(path);
+    *path = [dir.display().to_string(), rest]
+        .into_iter()
+        .filter(|p| !p.is_empty())
+        .collect::<Vec<_>>()
+        .join(":");
+    Ok(())
 }
 
 /// The versions of a scenario file (tests/lsp-edits): the texts between
@@ -534,12 +654,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let timeout = Duration::from_secs(num("timeout", 600)?);
     let kinds = kinds_arg(args.value("kinds"))?;
     // The fresh servers --compare starts: the binary under test, or --reference (stock Lean).
-    let reference = match args.value("reference") {
-        Some(r) => std::fs::canonicalize(r).map_err(|e| format!("{r}: {e}"))?,
-        None => bin.clone(),
+    let reference = match args.has("reference") {
+        true => crate::util::stock_program(args.value("reference"), "lean")?,
+        false => bin.clone(),
     };
     let hovers = args.has("hovers");
-    let compare = hovers || args.has("compare") || args.value("reference").is_some();
+    let compare = hovers || args.has("compare") || args.has("reference");
     let maps = args.has("maps");
     let rapid: Option<Duration> = match args.value("rapid") {
         Some(v) => Some(Duration::from_millis(
@@ -608,8 +728,16 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         } else {
             Vec::new()
         };
+        // The environments of the server under test and of the fresh ones.
+        let (mut env, mut fresh_env) = (env.clone(), env.clone());
         let texts = if versions_mode {
-            split_versions(&original)
+            let (module, versions) = split_module(&original)?;
+            if let Some(m) = module {
+                let dir = scratch.join("modules").join(m.0);
+                compile_module(&bin, &dir.join("tested"), m, &mut env)?;
+                compile_module(&reference, &dir.join("fresh"), m, &mut fresh_env)?;
+            }
+            split_versions(versions)
         } else {
             session(&original, &rel, seed, edits, same_proof, &kinds)
         };
@@ -639,23 +767,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         for (k, (kind, desc, text)) in texts.iter().enumerate() {
             let version = k as u64 + 1;
             let sent = Instant::now();
-            if k == 0 {
-                lsp.notify(
-                    "textDocument/didOpen",
-                    json!({
-                        "textDocument": {"uri": uri, "languageId": "lean4", "version": version, "text": text},
-                        "dependencyBuildMode": "never",
-                    }),
-                )?;
-            } else {
-                lsp.notify(
-                    "textDocument/didChange",
-                    json!({
-                        "textDocument": {"uri": uri, "version": version},
-                        "contentChanges": [{"text": text}],
-                    }),
-                )?;
-            }
+            lsp.send_version(&uri, version, text)?;
             if let Some(gap) = rapid
                 && rapid_should_overlap(k, texts.len())
             {
@@ -751,6 +863,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 }
             }
         }
+        // The reference's server given the same edits, for a file whose commands change what their
+        // process keeps: a fresh one's answers are those of a process that kept nothing yet.
+        let same_edits = original.contains("\n-- lsp-edits: after the same edits\n");
+        let mut edited: Option<Lsp> = None;
         for (k, kind, desc, took, diagnostics, hovered, hovers_ms) in session_versions {
             let decision = fast_versions.get(&(k as u64 + 1)).cloned();
             if rapid.is_none() && spliced_marks.get(k).copied().unwrap_or(false) {
@@ -777,30 +893,35 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                     decision.as_deref().unwrap_or("no decision")
                 ));
             }
-            let mismatch = if compare {
-                // A fresh server opening the same text.
-                let mut fresh = Lsp::start(&reference, &server_args, &scratch, &env, None)?;
-                fresh.initialize(&scratch, timeout)?;
-                fresh.notify(
-                    "textDocument/didOpen",
-                    json!({
-                        "textDocument": {"uri": uri, "languageId": "lean4", "version": 1, "text": texts[k].2},
-                        "dependencyBuildMode": "never",
-                    }),
-                )?;
-                let (_, cold) = fresh.processed(&uri, 1, Instant::now(), timeout)?;
+            let mismatch = if compare && (!same_edits || reference != bin) {
+                // A fresh server opening the same text, or the one given the versions before it.
+                let (mut fresh, version) = match edited.take() {
+                    Some(server) => (server, k as u64 + 1),
+                    None => {
+                        let mut server =
+                            Lsp::start(&reference, &server_args, &scratch, &fresh_env, None)?;
+                        server.initialize(&scratch, timeout)?;
+                        (server, 1)
+                    }
+                };
+                fresh.send_version(&uri, version, &texts[k].2)?;
+                let (_, cold) = fresh.processed(&uri, version, Instant::now(), timeout)?;
                 let positions = hover_positions(&texts[k].2);
                 let cold_hovers = if hovers {
                     fresh.hovers(&uri, &positions, timeout)?
                 } else {
                     Vec::new()
                 };
-                fresh.stop();
+                if same_edits {
+                    edited = Some(fresh);
+                } else {
+                    fresh.stop();
+                }
                 let hover_diff = hovered
                     .iter()
                     .zip(&cold_hovers)
                     .enumerate()
-                    .find(|(_, (a, b))| a != b)
+                    .find(|(_, (a, b))| !same_answer(a, b))
                     .map(|(k, (a, b))| {
                         let (l, c) = positions[k / 2];
                         let what = if k % 2 == 0 { "hover" } else { "definition" };
@@ -829,6 +950,9 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 fast: decision,
                 hovers_ms,
             });
+        }
+        if let Some(server) = edited {
+            server.stop();
         }
     }
     if let Some(out) = args.value("out") {
@@ -939,13 +1063,41 @@ mod tests {
 
     /// spec 031 FR98: `--maps` shows a process's anonymous memory by kind of mapping, the
     /// largest first, each group at least 1 MiB, adding up to no more than the process's
-    /// anonymous resident memory (positive control: a fresh 64 MiB block shows up).
+    /// anonymous resident memory (positive control: a fresh 64 MiB block shows up). The process is
+    /// this test alone, run again to hold the block: no other test moves its memory between the reads.
     #[test]
     fn a_process_s_anonymous_memory_is_grouped_by_kind_of_mapping() {
-        let block = vec![1u8; 64 << 20];
-        let groups = super::map_groups(std::process::id());
+        use std::io::{BufRead, BufReader, Read};
+        use std::process::{Command, Stdio};
+        const HOLDER: &str = "XTASK_TEST_HOLDS_A_BLOCK";
+        if std::env::var_os(HOLDER).is_some() {
+            let block = vec![1u8; 64 << 20];
+            println!("\nholding");
+            let _ = std::io::stdin().read_to_string(&mut String::new());
+            assert_eq!(block.iter().map(|&b| b as usize).sum::<usize>(), 64 << 20);
+            return;
+        }
+        let own = "lsp_replay::tests::a_process_s_anonymous_memory_is_grouped_by_kind_of_mapping";
+        let mut holder = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", own, "--nocapture"])
+            .env(HOLDER, "1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut said = BufReader::new(holder.stdout.take().unwrap()).lines();
+        assert!(said.any(|l| l.is_ok_and(|l| l == "holding")));
+        let groups = super::map_groups(holder.id());
+        let status = std::fs::read_to_string(format!("/proc/{}/status", holder.id())).unwrap();
+        drop(holder.stdin.take());
+        assert_eq!(
+            said.map_while(Result::ok)
+                .filter(|l| l.contains("1 passed"))
+                .count(),
+            1
+        );
+        assert!(holder.wait().unwrap().success());
         let total: u64 = groups.iter().map(|g| g.1).sum();
-        let status = std::fs::read_to_string("/proc/self/status").unwrap();
         let anon: u64 = status
             .lines()
             .find_map(|l| l.strip_prefix("RssAnon:"))
@@ -959,7 +1111,6 @@ mod tests {
         );
         assert!(groups.windows(2).all(|w| w[0].1 >= w[1].1), "{groups:?}");
         assert!(groups.iter().all(|g| g.1 >= 1024), "{groups:?}");
-        assert_eq!(block.iter().map(|&b| b as usize).sum::<usize>(), 64 << 20);
     }
 
     /// spec 031 FR99: scenario files (tests/lsp-edits) split into their versions, the marked ones apart.
@@ -972,6 +1123,34 @@ mod tests {
         let texts: Vec<&str> = v.iter().map(|x| x.2.as_str()).collect();
         assert_eq!(kinds, ["original", "version", "marked fast"]);
         assert_eq!(texts, ["a\n", "b\n", "c\n"]);
+        assert_eq!(split_module("a\n"), Ok((None, "a\n")));
+        assert_eq!(
+            split_module("-- lsp-edits: module M\nm\n-- lsp-edits: first version\na\n"),
+            Ok((Some(("M", "m\n")), "a\n"))
+        );
+        assert!(split_module("-- lsp-edits: module M\nm\n").is_err());
+    }
+
+    /// spec 031 FR98, spec 043 FR12: a definition is the same place whether the server had read its module's
+    /// `.ilean` already or not; another range of the declaration, another place and none are not.
+    #[test]
+    fn lsp_replay_definitions_compare_but_for_what_the_server_has_read() {
+        let link = |line: u64, range: u64, name: u64| {
+            let r = |c: u64| json!({"start": {"line": line, "character": 0}, "end": {"line": line, "character": c}});
+            json!([{"targetUri": "a", "targetRange": r(range), "targetSelectionRange": r(name)}])
+        };
+        assert!(same_answer(&link(1, 40, 4), &link(1, 4, 4)));
+        assert!(same_answer(&link(1, 4, 4), &link(1, 40, 4)));
+        assert!(
+            !same_answer(&link(1, 40, 4), &link(1, 50, 4)),
+            "two declarations"
+        );
+        assert!(!same_answer(&link(1, 4, 4), &link(2, 4, 4)), "two places");
+        assert!(!same_answer(&link(1, 4, 4), &json!([])), "none");
+        assert!(
+            !same_answer(&json!({"contents": "x"}), &json!({"contents": "y"})),
+            "a hover"
+        );
     }
 
     /// spec 031 FR98: diagnostics compare in any order.
@@ -1007,19 +1186,17 @@ mod tests {
     }
 }
 
-/// A child process: its resident, peak resident and anonymous resident memory in KiB, whether it
-/// may map transparent huge pages (`THP_enabled` of /proc's status; true where there is none), and
-/// whether it is the language server's session server (spec 044 FR23).
+/// A child process: its resident, peak resident and anonymous resident memory in KiB, and whether
+/// it may map transparent huge pages (`THP_enabled` of /proc's status; true where there is none).
 pub(crate) struct Worker {
     pub rss_kib: u64,
     pub peak_kib: u64,
     pub anon_kib: u64,
     pub thp: bool,
-    pub session_server: bool,
 }
 
 /// The processes below the process `pid` (the language server), with their memory: its children,
-/// its session server among them (spec 044 FR23), which holds the workers' sessions.
+/// the file workers.
 /// On Linux from /proc (`VmRSS`, `VmHWM`, `RssAnon`; `/proc/PID/task/TID/children` needs a
 /// kernel option). Elsewhere (macOS, which has no /proc) from `ps -A -o pid=,ppid=,rss=`, whose
 /// resident size is the current one: the peak there is the resident size when asked.
@@ -1036,8 +1213,7 @@ pub(crate) fn children_of(pid: u32) -> Vec<Worker> {
     ps_children(&String::from_utf8_lossy(&o.stdout), pid)
 }
 
-/// A process as /proc shows it: its id, its parent's, and its memory (whether its command line is
-/// the language server's session server's, `--slean-session-server`, among it).
+/// A process as /proc shows it: its id, its parent's, and its memory.
 struct Proc {
     pid: u32,
     ppid: u32,
@@ -1100,7 +1276,6 @@ fn proc_table() -> Vec<Proc> {
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(0)
         };
-        let cmdline = std::fs::read(e.path().join("cmdline")).unwrap_or_default();
         out.push(Proc {
             pid,
             ppid: field("PPid:") as u32,
@@ -1112,17 +1287,13 @@ fn proc_table() -> Vec<Proc> {
                     l.strip_prefix("THP_enabled:")
                         .is_some_and(|v| v.trim() == "0")
                 }),
-                session_server: cmdline
-                    .split(|&b| b == 0)
-                    .any(|a| a == b"--slean-session-server"),
             },
         });
     }
     out
 }
 
-/// The processes below `pid` in `procs`: its children (its file workers' shims and its session
-/// server, whose sessions they are), not theirs.
+/// The processes below `pid` in `procs`: its children, not theirs.
 fn workers_below(procs: Vec<Proc>, pid: u32) -> Vec<Worker> {
     procs
         .into_iter()
@@ -1137,13 +1308,11 @@ fn ps_children(ps: &str, pid: u32) -> Vec<Worker> {
         .filter_map(|l| {
             let mut w = l.split_whitespace().map(|v| v.parse::<u64>().ok());
             let (_child, ppid, rss) = (w.next()??, w.next()??, w.next()??);
-            // no session server off Linux (spec 044 FR23)
             (ppid == u64::from(pid)).then_some(Worker {
                 rss_kib: rss,
                 peak_kib: rss,
                 anon_kib: 0,
                 thp: true,
-                session_server: false,
             })
         })
         .collect()
@@ -1153,12 +1322,11 @@ fn ps_children(ps: &str, pid: u32) -> Vec<Worker> {
 mod children_tests {
     use super::*;
 
-    /// spec 004 FR29, spec 044 FR23: the language server's children are measured, its session
-    /// server among them (the workers' sessions live there), but the server is no worker; the
-    /// workers' own children are not measured.
+    /// spec 004 FR29: the language server's children, its file workers, are measured; the workers'
+    /// own children and another server's are not.
     #[test]
-    fn the_session_server_is_measured_but_is_no_worker() {
-        let p = |pid, ppid, session_server, rss_kib| Proc {
+    fn the_file_workers_are_the_server_s_children() {
+        let p = |pid, ppid, rss_kib| Proc {
             pid,
             ppid,
             mem: Worker {
@@ -1166,22 +1334,19 @@ mod children_tests {
                 peak_kib: rss_kib,
                 anon_kib: rss_kib / 2,
                 thp: false,
-                session_server,
             },
         };
-        // The server 10: a worker 11, its session server 12 and the worker's child 14; 20 is
-        // another server's session server.
+        // The server 10: its workers 11 and 12, and a worker's child 14; 20 is another server.
         let procs = vec![
-            p(10, 1, false, 100),
-            p(11, 10, false, 20),
-            p(12, 10, true, 1500),
-            p(14, 11, false, 7),
-            p(20, 1, true, 300),
+            p(10, 1, 100),
+            p(11, 10, 20),
+            p(12, 10, 1500),
+            p(14, 11, 7),
+            p(20, 1, 300),
         ];
         let w = workers_below(procs, 10);
         assert_eq!(w.iter().map(|w| w.rss_kib).collect::<Vec<_>>(), [20, 1500]);
         assert_eq!(w.iter().map(|w| w.anon_kib).sum::<u64>(), 760);
-        assert_eq!(w.iter().filter(|w| !w.session_server).count(), 1);
     }
 
     /// spec 004 FR29: the file workers are found and measured without /proc (macOS): from `ps`,
@@ -1249,6 +1414,9 @@ pub fn open_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
     let uri = format!("file://{}", file.display());
     let mut plain_env = env.clone();
+    if !env.iter().any(|(k, _)| k == "SLEAN_PROOF_CACHE") {
+        env.push(("SLEAN_PROOF_CACHE".to_string(), "1".to_string()));
+    }
     plain_env.retain(|(k, _)| k != "SLEAN_PROOF_CACHE");
     plain_env.push(("SLEAN_PROOF_CACHE".to_string(), "0".to_string()));
     let mut times: [Vec<f64>; 2] = [Vec::new(), Vec::new()];

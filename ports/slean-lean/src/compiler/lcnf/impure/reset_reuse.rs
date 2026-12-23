@@ -146,7 +146,18 @@ fn s_go(
             let (k, changed) = s_go(m, ctx, w, info, k)?;
             Ok((code_update_cont(c, k), changed))
         }
-        _ => Ok((c.clone(), false)),
+        CodeView::Return { .. } | CodeView::Jmp { .. } | CodeView::Unreach { .. } => {
+            Ok((c.clone(), false))
+        }
+        _ => {
+            crate::compiler::unreachable_unit(
+                "_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.S.go",
+                "Lean.Compiler.LCNF.ResetReuse",
+                125,
+                61,
+            );
+            Ok((default_impure_code(), false))
+        }
     }
 }
 
@@ -302,7 +313,7 @@ fn d_go(
                 Use::None => Ok((code_update_cont(c, k), false)),
             }
         }
-        _ => {
+        CodeView::Return { .. } | CodeView::Jmp { .. } | CodeView::Unreach { .. } => {
             let live = crate::compiler::lcnf::live_vars::entries::code_is_fvar_live_in(
                 m,
                 c.clone(),
@@ -310,7 +321,23 @@ fn d_go(
             )?;
             Ok((c.clone(), live))
         }
+        _ => {
+            crate::compiler::unreachable_unit(
+                "_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.D.go",
+                "Lean.Compiler.LCNF.ResetReuse",
+                247,
+                61,
+            );
+            Ok((default_impure_code(), false))
+        }
     }
+}
+
+/// `Code .impure`'s `default`.
+fn default_impure_code() -> Code {
+    crate::compiler::lcnf::basic_ports::entries::default_code(
+        lean_types::lean::compiler::lcnf::basic::Purity::Impure,
+    )
 }
 
 /// `Lean.Compiler.LCNF.Code.insertResetReuse` (`R`).
@@ -382,7 +409,16 @@ fn insert_reset_reuse(m: &mut CompilerM<'_>, ctx: &mut Ctx<'_>, c: &Code) -> Res
             let k = insert_reset_reuse(m, ctx, k)?;
             Ok(code_update_cont(c, k))
         }
-        _ => Ok(c.clone()),
+        CodeView::Return { .. } | CodeView::Jmp { .. } | CodeView::Unreach { .. } => Ok(c.clone()),
+        _ => {
+            crate::compiler::unreachable_unit(
+                "_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.Code.insertResetReuse",
+                "Lean.Compiler.LCNF.ResetReuse",
+                281,
+                59,
+            );
+            Ok(default_impure_code())
+        }
     }
 }
 
@@ -408,7 +444,16 @@ fn collect_resets(c: &Code, s: &mut FxHashSet<FKey>) {
                 }
                 return;
             }
-            _ => return,
+            CodeView::Return { .. } | CodeView::Jmp { .. } | CodeView::Unreach { .. } => return,
+            _ => {
+                crate::compiler::unreachable_unit(
+                    "_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.Decl.insertResetReuseCore.collectResets",
+                    "Lean.Compiler.LCNF.ResetReuse",
+                    304,
+                    61,
+                );
+                return;
+            }
         }
     }
 }

@@ -164,47 +164,7 @@ pub mod exports {
             ),
         )
     }
-    fn bis_of(bis: &LArray<Boxed<BinderInfo>>) -> Vec<BinderInfo> {
-        bis.iter().map(|b| b.get()).collect()
-    }
-    fn usize_of(n: &Nat) -> usize {
-        n.to_u64().map_or(usize::MAX, |n| n as usize)
-    }
 
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.forallMetaTelescopeReducingAux", boxed, repr(x3 = u8))]
-    pub fn forall_meta_telescope_reducing_aux(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        reducing: bool,
-        max_mvars: lean_types::Option<Nat>,
-        kind: MetavarKind,
-    ) -> MetaResult<Out> {
-        super::forall_meta_telescope_reducing_aux(m, e, reducing, max_mvars.get(), kind).map(out)
-    }
-    #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.forallMetaTelescopeReducingAux.process", boxed, repr(x2 = u8))]
-    pub fn forall_meta_telescope_reducing_aux_process(
-        m: &mut MetaM<'_>,
-        reducing: bool,
-        max_mvars: lean_types::Option<Nat>,
-        kind: MetavarKind,
-        mvars: LArray<Expr>,
-        bis: LArray<Boxed<BinderInfo>>,
-        j: Nat,
-        ty: Expr,
-    ) -> MetaResult<Out> {
-        super::forall_meta_telescope_reducing_aux_process(
-            m,
-            reducing,
-            max_mvars.get(),
-            kind,
-            mvars.iter().cloned().collect(),
-            bis_of(&bis),
-            usize_of(&j),
-            ty,
-        )
-        .map(out)
-    }
     #[lean_obj::lean_export("Lean.Meta.forallMetaTelescope", boxed, repr(x1 = u8))]
     pub fn forall_meta_telescope(m: &mut MetaM<'_>, e: Expr, kind: MetavarKind) -> MetaResult<Out> {
         super::forall_meta_telescope_reducing_aux(m, e, false, None, kind).map(out)
@@ -226,28 +186,6 @@ pub mod exports {
         kind: MetavarKind,
     ) -> MetaResult<Out> {
         super::forall_meta_telescope_reducing_aux(m, e, true, Some(&max_mvars), kind).map(out)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Basic.0.Lean.Meta.lambdaMetaTelescope.process",
-        boxed
-    )]
-    pub fn lambda_meta_telescope_process(
-        m: &mut MetaM<'_>,
-        max_mvars: &lean_types::Option<Nat>,
-        mvars: LArray<Expr>,
-        bis: LArray<Boxed<BinderInfo>>,
-        j: &Nat,
-        ty: &Expr,
-    ) -> MetaResult<Out> {
-        super::lambda_meta_telescope_process(
-            m,
-            max_mvars.get(),
-            mvars.iter().cloned().collect(),
-            bis_of(&bis),
-            usize_of(j),
-            ty.clone(),
-        )
-        .map(out)
     }
     #[lean_obj::lean_export("Lean.Meta.lambdaMetaTelescope", boxed)]
     pub fn lambda_meta_telescope(

@@ -22,7 +22,6 @@ use lean_obj::{Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Syntax, TSyntax, TSyntaxApi};
 use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{MGoal, MGoalApi};
-use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean_std::tactic::r#do::syntax::{MRefinePat, MRefinePatApi, MRefinePatView};
 use lean_types::monad::TacticM;
@@ -386,7 +385,6 @@ pub mod exports {
         crate::tactic_do::util::init();
         super::elab_m_refine(t, &stx)
     }
-    use lean_types::Option as LOption;
 
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.mexists",
@@ -397,35 +395,5 @@ pub mod exports {
     pub fn elab_m_exists(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_m_exists(t, &stx)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.patAsTerm", boxed)]
-    pub fn pat_as_term(
-        t: &mut TacticM<'_>,
-        pat: MRefinePat,
-        expected: LOption<Expr>,
-    ) -> TacticResult<LOption<Expr>> {
-        crate::tactic_do::util::init();
-        Ok(LOption::from_option(super::pat_as_term(
-            t,
-            &pat,
-            expected.get().cloned(),
-        )?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mRefineCore", boxed)]
-    pub fn m_refine_core(
-        t: &mut TacticM<'_>,
-        goal: MGoal,
-        pat: MRefinePat,
-        k: Obj,
-    ) -> TacticResult<Expr> {
-        crate::tactic_do::util::init();
-        let k = Closure::from_obj(k);
-        super::m_refine_core(t, &goal, &pat, &mut |t, g, name| {
-            k.call(t, vec![g.into_obj(), name.into_obj()])
-                .map(Expr::from_obj)
-                .map_err(Exception::from_obj)
-        })
     }
 }

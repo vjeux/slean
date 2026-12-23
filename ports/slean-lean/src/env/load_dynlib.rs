@@ -12,9 +12,11 @@ use lean_types::prelude::*;
 /// library).
 #[lean_obj::lean_export("Lean.loadDynlib", symbol = "lean_load_dynlib", io, boxed)]
 pub fn load_dynlib(path: FilePath) -> Result<(), IoError> {
-    let dynlib = lean_types::externs::lean::load_dynlib::load(&path)?;
-    let _ = lean_types::externs::init::system::io::mark_persistent(dynlib);
-    Ok(())
+    // spec 015 FR77: a precompiled library, which slean's Lake does not link
+    if crate::compiler_ir::compiler::init_attr::load_list(path.to_string().as_str()).is_some() {
+        return Ok(());
+    }
+    open(&path).map(|_| ())
 }
 
 /// The default initializer of the plugin at `path` (a real path): `initialize_<stem>`, the stem
@@ -61,19 +63,14 @@ fn is_own_library(path: &FilePath) -> bool {
 /// initialized as they are imported.
 #[lean_obj::lean_export("Lean.loadPlugin", symbol = "lean_load_plugin", io, boxed)]
 pub fn load_plugin(path: FilePath, init_fn: lean_types::Option<LString>) -> Result<(), IoError> {
-    let given = path.clone();
-    let path = lean_types::externs::init::system::io::real_path(path)?;
-    let own = is_own_library(&path);
-    if !own {}
+    let (real, own) = real_library(&path)?;
     let name = match (own, init_fn.get()) {
         (true, _) => None,
         (false, Some(n)) => Some(n.clone()),
-        (false, None) => Some(default_init_fn(&path)?),
+        (false, None) => Some(default_init_fn(&real)?),
     };
-    let dynlib: Obj =
-        lean_types::externs::lean::load_dynlib::load(if own { &given } else { &path })?;
+    let dynlib = open(if own { &path } else { &real })?;
     let Some(name) = name else {
-        let _ = lean_types::externs::init::system::io::mark_persistent(dynlib);
         return Ok(());
     };
     let Some(sym) = lean_types::externs::lean::load_dynlib::get_q(&dynlib, &name)
@@ -85,9 +82,29 @@ pub fn load_plugin(path: FilePath, init_fn: lean_types::Option<LString>) -> Resu
             name.as_str()
         ))));
     };
-    let dynlib = lean_types::externs::init::system::io::mark_persistent(dynlib);
     lean_types::externs::lean::load_dynlib::run_as_init(&dynlib, &sym)?;
     Ok(())
+}
+
+/// Opens the library of the plugin `path`, whose initializer runs later ([`load_plugin`]).
+pub(crate) fn open_plugin(path: &FilePath) -> Result<(), IoError> {
+    let (real, own) = real_library(path)?;
+    open(if own { path } else { &real }).map(|_| ())
+}
+
+/// The real path of the library `path`, and whether it is this toolchain's own.
+pub(crate) fn real_library(path: &FilePath) -> Result<(FilePath, bool), IoError> {
+    let real = lean_types::externs::init::system::io::real_path(path.clone())?;
+    let own = is_own_library(&real);
+    Ok((real, own))
+}
+
+/// The library `path`, opened for good: its handle would close it when freed.
+fn open(path: &FilePath) -> Result<Obj, IoError> {
+    let dynlib = lean_types::externs::lean::load_dynlib::load(path)?;
+    Ok(lean_types::externs::init::system::io::mark_persistent(
+        dynlib,
+    ))
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

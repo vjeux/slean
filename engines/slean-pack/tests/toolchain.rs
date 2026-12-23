@@ -8,23 +8,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 fn lib_lean() -> PathBuf {
-    let root = match std::env::var_os("LEAN_SYSROOT") {
-        Some(p) => PathBuf::from(p),
-        None => {
-            let out = std::process::Command::new("lean")
-                .arg("--print-prefix")
-                .output()
-                .expect("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH");
-            PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
-        }
-    };
-    let lib = root.join("lib").join("lean");
-    assert!(
-        lib.join("Init.olean").is_file(),
-        "no Init.olean in {}",
-        lib.display()
-    );
-    lib
+    let stock = slean_test_env::stock_toolchain().unwrap_or_else(|e| panic!("{e}"));
+    stock.join("lib/lean")
 }
 
 /// spec 017 FR50: a module's files (its data parts and its IR parts) through a module pack and
@@ -73,7 +58,31 @@ fn module_packs_give_back_the_module_files() {
     }
 }
 
-/// spec 015 FR4, spec 017 FR54: a module part file a pack holds and the file system does not is
+/// spec 017 FR46: a module's code alone, as `leanir` writes it: its `.ir` is a pack that gives back both files that Lean
+/// writes, byte for byte, its `.ir.sig` one that gives back the first. Who reads the file at its path is given the bytes
+/// of Lean's.
+#[test]
+fn a_modules_code_alone_gives_back_its_files() {
+    let expr = lib_lean().join("Lean/Expr.olean");
+    let of_lean = ["ir.sig", "ir"].map(|x| expr.with_extension(x));
+    let dir = std::env::temp_dir().join(format!("slean-pack-code-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for n in 1..=of_lean.len() {
+        let img = Image::open_chain(&of_lean[..n]).unwrap();
+        let pack = adapter::code_pack("Lean.Expr", &img).unwrap();
+        assert!(adapter::code_pack("Lean.Expr", &img).unwrap() == pack);
+        let lean = slean_olean::writer::recompact_with(&img, true).unwrap();
+        let back = adapter::module_files(&Pack::open(Arc::new(pack.clone())).unwrap()).unwrap();
+        assert!(back.iter().map(|(_, b)| b).eq(&lean), "{n} parts");
+        let at = dir.join(of_lean[n - 1].file_name().unwrap());
+        std::fs::write(&at, pack).unwrap();
+        assert!(adapter::holds_code(&at) && !adapter::holds_code(&of_lean[n - 1]));
+        assert!(adapter::held_part_file(&at).as_ref() == lean.last());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR54: a module part file a pack holds and the file system does not is
 /// identified by the pack, nothing decoded: a module pack by its content id, a package pack by its
 /// content id and the module's row; another pack (a module rebuilt) gives another identity, and a
 /// module no pack holds none.

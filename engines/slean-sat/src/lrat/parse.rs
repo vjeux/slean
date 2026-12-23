@@ -26,6 +26,8 @@
 //! and `'d' id* 0`, each number a variable-length unsigned integer whose low bit is the sign; an
 //! input starting with `a` or `d` is binary, anything else text.
 
+use super::dimacs::Atom;
+use super::limbs;
 use super::problem::{Int, Nat, Problem, Unsupported};
 
 /// Why [`parse`] gave up.
@@ -51,7 +53,7 @@ pub trait Sink {
         &mut self,
         id: Nat,
         clause: &[Int],
-        pivot: (Nat, bool),
+        pivot: (Atom<'_>, bool),
         rup_hints: &[Nat],
         rat_hints: &[(Nat, Vec<Nat>)],
     ) -> Result<(), Unsupported>;
@@ -64,24 +66,24 @@ impl Sink for Problem {
     }
 
     fn add_rup(&mut self, _id: Nat, clause: &[Int], rup_hints: &[Nat]) -> Result<(), Unsupported> {
-        self.push_add_rup(clause.iter().copied(), rup_hints.iter().copied())
+        self.push_add_rup(clause.iter().cloned(), rup_hints.iter().copied())
     }
 
     fn add_rat(
         &mut self,
         _id: Nat,
         clause: &[Int],
-        pivot: (Nat, bool),
+        pivot: (Atom<'_>, bool),
         rup_hints: &[Nat],
         rat_hints: &[(Nat, Vec<Nat>)],
     ) -> Result<(), Unsupported> {
         self.push_add_rat(
-            clause.iter().copied(),
+            clause.iter().cloned(),
             pivot,
             rup_hints.iter().copied(),
             rat_hints
                 .iter()
-                .map(|(id, hints)| (*id, hints.iter().copied())),
+                .map(|(id, hints)| (*id, None, hints.iter().copied())),
         )
     }
 
@@ -122,11 +124,11 @@ impl Step {
             (None, false) => Err(Reject::Syntax(
                 "There cannot be any ratHints for adding the empty clause",
             )),
-            (Some(&first), true) if self.hints.is_empty() => {
+            (Some(first), true) if self.hints.is_empty() => {
                 Ok(sink.add_rat(id, &self.clause, pivot(first), &[], &[])?)
             }
             (Some(_), true) => Ok(sink.add_rup(id, &self.clause, &self.hints)?),
-            (Some(&first), false) => {
+            (Some(first), false) => {
                 Ok(sink.add_rat(id, &self.clause, pivot(first), &self.hints, &self.rat)?)
             }
         }
@@ -134,10 +136,10 @@ impl Step {
 }
 
 /// `getPivot`: the first literal as `(natAbs, positive)`.
-fn pivot(first: Int) -> (Nat, bool) {
+fn pivot(first: &Int) -> (Atom<'_>, bool) {
     match first {
-        Int::Small(v) => (Nat::Small(v.unsigned_abs()), v > 0),
-        Int::Big { positive } => (Nat::Big, positive),
+        Int::Small(v) => (Atom::Small(v.unsigned_abs()), *v > 0),
+        Int::Big { positive, limbs } => (Atom::Big(limbs), *positive),
     }
 }
 
@@ -195,11 +197,15 @@ impl Text<'_> {
         if neg {
             self.i += 1;
         }
+        let digits = self.i;
         let int = match self.pos() {
             Some(Nat::Small(v)) if v <= i64::MAX as u64 => {
                 Int::Small(if neg { -(v as i64) } else { v as i64 })
             }
-            Some(_) => Int::Big { positive: !neg },
+            Some(_) => Int::Big {
+                positive: !neg,
+                limbs: limbs::from_decimal(&self.s[digits..self.i]),
+            },
             None => {
                 self.i = start;
                 return None;

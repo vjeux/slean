@@ -12,7 +12,57 @@ unsafe extern "C" {
 }
 
 #[cfg(unix)]
-unsafe fn is_within_stack_guard(addr: *mut c_void) -> bool {
+thread_local! {
+    /// The lowest address of this thread's stack, and one near its first frame ([`note_stack`]); 0
+    /// when not noted.
+    static STACK: core::cell::Cell<(usize, usize)> = const { core::cell::Cell::new((0, 0)) };
+}
+
+/// Notes where the calling thread's stack ends, which the handler then reads instead of asking the
+/// C library, whose answer allocates: a stack can overflow in the allocator. Called as the thread
+/// starts.
+#[cfg(unix)]
+pub(crate) fn note_stack() {
+    let here = 0u8;
+    // SAFETY: the calling thread's own stack.
+    let low = unsafe { stack_low() }.unwrap_or(core::ptr::null_mut());
+    STACK.with(|s| s.set((low as usize, (&raw const here).addr().max(s.get().1))));
+}
+
+/// How much of a stopped thread's stack stays beside what others may read: frames whose size is not
+/// known to the byte.
+#[cfg(target_os = "linux")]
+const KEPT: usize = 64 * 1024;
+
+/// spec 044 FR10: gives back the memory of the calling thread's stack, a runaway recursion's 1 GiB:
+/// the thread never runs again. What other threads may read stays: the frames from its innermost
+/// scope up ([`slean_base::sync::scope`]), and the thread's own data above its first frame. Usable
+/// in a signal handler.
+#[cfg(target_os = "linux")]
+pub(crate) fn give_back_stack() {
+    let (low, first) = STACK.try_with(core::cell::Cell::get).unwrap_or((0, 0));
+    if low == 0 {
+        return;
+    }
+    let here = 0u8;
+    let here = (&raw const here).addr();
+    // (a stack overflow's handler runs on a stack of its own)
+    let used = (low..first).contains(&here).then_some(here);
+    let kept_from = [Some(first), used, slean_base::sync::lent_above()];
+    let kept_from = kept_from.into_iter().flatten().min().unwrap_or(first);
+    // SAFETY: `sysconf` has no preconditions.
+    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
+    let end = kept_from.saturating_sub(KEPT) / page * page;
+    if end > low {
+        // SAFETY: whole pages of the calling thread's own stack, below every frame that is used
+        // again or read by another thread.
+        unsafe { libc::madvise(low as *mut c_void, end - low, libc::MADV_DONTNEED) };
+    }
+}
+
+/// The lowest address of the calling thread's stack.
+#[cfg(unix)]
+unsafe fn stack_low() -> Option<*mut c_void> {
     // SAFETY: the pthread queries read the calling thread's own stack; on Linux `attr` is a local
     // that `pthread_attr_init` initializes before `pthread_getattr_np` fills it and
     // `pthread_attr_destroy` releases it; `sysconf` has no preconditions.
@@ -23,7 +73,7 @@ unsafe fn is_within_stack_guard(addr: *mut c_void) -> bool {
         let stackaddr = {
             let mut attr: libc::pthread_attr_t = core::mem::zeroed();
             if libc::pthread_attr_init(&mut attr) != 0 {
-                return false;
+                return None;
             }
             pthread_getattr_np(libc::pthread_self(), &mut attr);
             let mut stackaddr: *mut c_void = core::ptr::null_mut();
@@ -38,25 +88,69 @@ unsafe fn is_within_stack_guard(addr: *mut c_void) -> bool {
             (libc::pthread_get_stackaddr_np(me) as *mut u8)
                 .wrapping_sub(libc::pthread_get_stacksize_np(me)) as *mut c_void
         };
-        // close enough; the actual guard might be bigger, but it's unlikely a Lean function will
-        // have stack frames that big. The stack guard is *below* the stack.
-        let guard = libc::sysconf(libc::_SC_PAGESIZE) as usize;
-        let lo = (stackaddr as usize).wrapping_sub(guard);
-        lo <= addr as usize && (addr as usize) < stackaddr as usize
+        Some(stackaddr)
     }
 }
 
 #[cfg(unix)]
-extern "C" fn segv_handler(signum: i32, info: *mut libc::siginfo_t, _: *mut c_void) {
-    // SAFETY: the kernel calls this handler (installed with SA_SIGINFO) with a valid `info`;
-    // `write`, `abort` and `sigaction` are async-signal-safe; an all-zero `sigaction` (integers,
-    // a signal mask, a handler address) is a valid value.
+fn is_within_stack_guard(addr: *mut c_void) -> bool {
+    let low = match STACK.try_with(core::cell::Cell::get) {
+        Ok((low, _)) if low != 0 => low,
+        // SAFETY: the calling thread's own stack.
+        _ => match unsafe { stack_low() } {
+            Some(low) => low as usize,
+            None => return false,
+        },
+    };
+    // close enough; the actual guard might be bigger, but it's unlikely a Lean function will
+    // have stack frames that big. The stack guard is *below* the stack.
+    // SAFETY: `sysconf` has no preconditions.
+    let guard = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
+    low.wrapping_sub(guard) <= addr as usize && (addr as usize) < low
+}
+
+/// The address of the instruction a signal's context stopped at (0 where unknown).
+///
+/// # Safety
+/// `context` is what the kernel gave a signal handler.
+#[cfg(unix)]
+unsafe fn stopped_at(context: *mut c_void) -> usize {
+    // SAFETY: the kernel's own context (the caller's contract).
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    let pc = unsafe {
+        (*(context as *const libc::ucontext_t)).uc_mcontext.gregs[libc::REG_RIP as usize] as usize
+    };
+    // SAFETY: as above.
+    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+    let pc = unsafe { (*(context as *const libc::ucontext_t)).uc_mcontext.pc as usize };
+    #[cfg(not(all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    )))]
+    let pc = {
+        let _ = context;
+        0
+    };
+    pc
+}
+
+#[cfg(unix)]
+extern "C" fn segv_handler(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) {
+    // SAFETY: the kernel calls this handler (installed with SA_SIGINFO) with a valid `info` and
+    // context; `write`, `abort` and `sigaction` are async-signal-safe; an all-zero `sigaction`
+    // (integers, a signal mask, a handler address) is a valid value.
     unsafe {
         if is_within_stack_guard((*info).si_addr()) {
             let msg = b"\nStack overflow detected. Aborting.\n";
+            // spec 044 FR10: in a session, only the session ends
+            if !crate::stop::in_system_code(stopped_at(context)) {
+                crate::stop::stop(crate::stop::ABORTED, msg);
+            }
             libc::write(2, msg.as_ptr() as *const c_void, msg.len());
+            crate::runs::fatal(libc::SIGABRT, true);
             libc::abort();
         } else {
+            crate::runs::fatal(signum, true);
             // reset the signal handler and return: the fault happens again with the default action
             let mut action: libc::sigaction = core::mem::zeroed();
             action.sa_sigaction = libc::SIG_DFL;
@@ -82,6 +176,7 @@ unsafe extern "system" fn veh_handler(
             libc::write(
                 2,
                 msg.as_ptr() as *const core::ffi::c_void,
+                // fits: a message of one line
                 msg.len() as u32,
             );
             libc::abort();
@@ -100,6 +195,7 @@ pub struct StackGuard {
 impl StackGuard {
     #[cfg(unix)]
     pub fn new() -> StackGuard {
+        note_stack();
         // SAFETY: `sigaltstack` gets a block of `size` bytes from `malloc` for the calling thread;
         // the block lives until `drop` disables the alternate stack, then frees it.
         unsafe {
@@ -154,24 +250,39 @@ impl Drop for StackGuard {
     }
 }
 
-/// Installs the handler (unless one is already set) and a stack guard for the main thread.
-pub fn initialize_stack_overflow() {
-    // The main thread's guard lives for the whole process.
-    core::mem::forget(StackGuard::new());
+/// Lean's handler in place of the one Rust's standard library installs as a Rust program starts,
+/// whose message is another ("thread ... has overflowed its stack") and which ends the process
+/// where only a session should end (spec 044 FR10): slean's own binaries call this first thing in
+/// `main`, before anything else could install one.
+pub fn replace_rust_handler() {
     #[cfg(unix)]
+    install(true);
+}
+
+/// Installs the handler, over one there already when `replace`.
+#[cfg(unix)]
+fn install(replace: bool) {
     for signum in [libc::SIGSEGV, libc::SIGBUS] {
         // SAFETY: `sigaction` reads the current action into a zeroed (valid) struct, then installs
         // `segv_handler`, an `extern "C"` function of the SA_SIGINFO handler's signature.
         unsafe {
             let mut action: libc::sigaction = core::mem::zeroed();
             libc::sigaction(signum, core::ptr::null(), &mut action);
-            if action.sa_sigaction == libc::SIG_DFL {
+            if replace || action.sa_sigaction == libc::SIG_DFL {
                 action.sa_flags = libc::SA_SIGINFO | libc::SA_ONSTACK;
                 action.sa_sigaction = segv_handler as *const () as usize;
                 libc::sigaction(signum, &action, core::ptr::null_mut());
             }
         }
     }
+}
+
+/// Installs the handler (unless one is already set) and a stack guard for the main thread.
+pub fn initialize_stack_overflow() {
+    // The main thread's guard lives for the whole process.
+    core::mem::forget(StackGuard::new());
+    #[cfg(unix)]
+    install(false);
     #[cfg(windows)]
     // SAFETY: registers `veh_handler` as a process-wide vectored exception handler (last in chain,
     // `first = 0`, matching Lean's `stack_overflow.cpp`).

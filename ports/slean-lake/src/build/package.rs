@@ -838,6 +838,7 @@ fn fetch_build_archive_in(
         &build,
         crate::build::job_m::FETCH,
         &old,
+        false,
     )?;
     let build_dir = crate::config::package::build_dir(p.clone());
     if !(up_to_date && slean_init::system::init::system::io::path_exists(&build_dir)) {

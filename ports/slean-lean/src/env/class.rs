@@ -12,8 +12,6 @@ use lean_types::lean::environment::{
 };
 use lean_types::prelude::*;
 use slean_rt::containers::SMapExt;
-use slean_rt::containers::name::quick_cmp;
-use std::cmp::Ordering;
 
 type LOption<T> = lean_types::Option<T>;
 type PosMap = SMap<Name, LArray<Nat>>;
@@ -21,11 +19,6 @@ type PosMap = SMap<Name, LArray<Nat>>;
 static CLASS_DEFAULT: lean_obj::LeanLazy<Obj> =
     lean_obj::LeanLazy::new(|| ClassState::mk(PosMap::empty(), PosMap::empty()).into_obj());
 
-/// `ClassEntry.lt a b`: by `Name.quickLt` on the class names.
-#[lean_obj::lean_export("Lean.ClassEntry.lt", boxed)]
-pub fn class_entry_lt(a: &ClassEntry, b: &ClassEntry) -> bool {
-    quick_cmp(a.name(), b.name()) == Ordering::Less
-}
 /// `ClassState.addEntry s entry`.
 #[lean_obj::lean_export("Lean.ClassState.addEntry")]
 pub fn class_state_add_entry(s: ClassState, entry: ClassEntry) -> ClassState {
@@ -40,7 +33,6 @@ pub fn class_state_add_entry(s: ClassState, entry: ClassEntry) -> ClassState {
     s.with_out_param_map(out).with_out_level_param_map(lvl)
 }
 /// `ClassState.switch s`: both maps into their persistent stage.
-#[lean_obj::lean_export("Lean.ClassState.switch")]
 pub fn class_state_switch(s: ClassState) -> ClassState {
     let out = s.out_param_map().clone().switch();
     let lvl = s.out_level_param_map().clone().switch();
@@ -70,12 +62,10 @@ fn out_params(env: &LeanEnvironment, n: &Name) -> Option<LArray<Nat>> {
     class_state(env).out_param_map().find(n).cloned()
 }
 /// `getOutParamPositions? env declName`.
-#[lean_obj::lean_export("Lean.getOutParamPositions?", boxed)]
 pub fn get_out_param_positions_q(env: LeanEnvironment, n: &Name) -> LOption<LArray<Nat>> {
     LOption::from_option(out_params(&env, n))
 }
 /// `hasOutParams env declName`.
-#[lean_obj::lean_export("Lean.hasOutParams", boxed)]
 pub fn has_out_params(env: LeanEnvironment, n: &Name) -> bool {
     out_params(&env, n).is_some_and(|ps| !ps.is_empty())
 }
@@ -189,7 +179,6 @@ fn compute_out_level_params(
         .collect()
 }
 /// `addClass env clsName`: registers the class with its output parameter positions.
-#[lean_obj::lean_export("Lean.addClass")]
 pub fn add_class(
     env: LeanEnvironment,
     cls_name: Name,

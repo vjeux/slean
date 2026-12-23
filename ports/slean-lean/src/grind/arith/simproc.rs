@@ -91,7 +91,6 @@ fn step_visit(expr: Expr, proof: Option<Expr>) -> Step {
 }
 
 /// `mkSemiringThm declName α`: `declName α inst` for `α`'s `Grind.Semiring` instance.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.mkSemiringThm", boxed)]
 pub fn mk_semiring_thm(m: &mut MetaM<'_>, decl_name: Name, alpha: Expr) -> Res<LOption<Expr>> {
     let Some(u) = crate::meta::dec_level::exports::get_dec_level_q(m, alpha.clone())?
         .get()
@@ -169,10 +168,6 @@ pub fn expand_pow01(m: &mut MetaSimpM<'_>, e: &Expr) -> Res<Step> {
 }
 
 /// `isNotFieldQuick type` (private; `notField` names `Int64` twice and not `UInt64`).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Simproc.0.Lean.Meta.Grind.Arith.isNotFieldQuick",
-    boxed
-)]
 pub fn is_not_field_quick(ty: &Expr) -> bool {
     let mut f = ty;
     while let ExprView::App { r#fn, .. } = f.view() {
@@ -583,39 +578,8 @@ pub fn norm_int_cast_num(m: &mut MetaSimpM<'_>, e: &Expr) -> Res<Step> {
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
-/// `normInst`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.normInst", boxed)]
-pub fn entry_norm_inst(
-    m: &mut MetaSimpM<'_>,
-    inst_pos: &Nat,
-    inst: Expr,
-    e: Expr,
-) -> Res<TransformStep> {
-    let pos = inst_pos.to_u64().map_or(usize::MAX, |v| v as usize);
-    norm_inst(m, pos, &inst, e)
-}
-
-/// `isNormNatNum`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Simproc.0.Lean.Meta.Grind.Arith.isNormNatNum",
-    boxed
-)]
-pub fn entry_is_norm_nat_num(alpha: &Expr, n: &Expr, inst: &Expr) -> bool {
-    is_norm_nat_num(alpha, n, inst)
-}
-
-/// `isNormIntNum`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Simproc.0.Lean.Meta.Grind.Arith.isNormIntNum",
-    boxed
-)]
-pub fn entry_is_norm_int_num(alpha: &Expr, n: &Expr, inst: &Expr) -> bool {
-    is_norm_int_num(alpha, n, inst)
-}
-
 /// `addSimproc s`: grind's arithmetic simprocs added (`expandPow01` and `expandDiv` as post,
 /// the instance and numeral normalizers as pre), in `Simproc.lean`'s order.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.addSimproc", boxed)]
 pub fn add_simproc(
     m: &mut lean_types::monad::CoreM<'_>,
     s: lean_types::lean::meta::tactic::simp::types::Simprocs,

@@ -69,4 +69,5 @@ slean-init = { path = "../../ports/slean-init" }
 # slean-rt-std's C entries (big-number arithmetic, float printing), which slean-init's ports and
 # lean-obj's inline arithmetic call: the integration tests link them (`use slean_rt_std as _`).
 slean-rt = { path = "../slean-rt", features = ["abi"] }
+slean-test-env = { path = "../slean-test-env" }
 

@@ -117,7 +117,7 @@ pub fn get_fvar_set_to_generalize(
     }
     let mut r: FVarIdSet = TreeSet::empty();
     let lctx = m.lctx().clone();
-    for decl in crate::meta::expr_def_eq::local_decls(&lctx) {
+    for decl in crate::meta::depends_on::local_decls(&lctx) {
         let id = crate::data::vocab::local_context::fvar_id(&decl);
         if forbidden.contains(cmp, &id) {
             continue;
@@ -133,7 +133,12 @@ pub fn get_fvar_set_to_generalize(
             acc.push(k.clone());
             acc
         });
-        if crate::meta::expr_def_eq::find_local_decl_depends_on(m, &decl, &members)? {
+        if crate::meta::depends_on::find_local_decl_depends_on(
+            m,
+            &decl,
+            &|x| members.contains(x),
+            true,
+        ) {
             r = r.insert(cmp, id.clone());
             s = s.insert(cmp, id);
         }
@@ -166,24 +171,6 @@ pub mod exports {
         a.iter().cloned().collect()
     }
 
-    #[lean_obj::lean_export("Lean.Meta.mkGeneralizationForbiddenSet", boxed)]
-    pub fn mk_generalization_forbidden_set(
-        m: &mut MetaM<'_>,
-        targets: &LArray<Expr>,
-        forbidden: FVarIdSet,
-    ) -> R<FVarIdSet> {
-        super::mk_generalization_forbidden_set(m, &v(&targets), forbidden)
-    }
-    #[lean_obj::lean_export("Lean.Meta.getFVarSetToGeneralize", boxed)]
-    pub fn get_fvar_set_to_generalize(
-        m: &mut MetaM<'_>,
-        targets: &LArray<Expr>,
-        forbidden: &FVarIdSet,
-        ignore_let_decls: bool,
-    ) -> R<FVarIdSet> {
-        super::get_fvar_set_to_generalize(m, &v(&targets), &forbidden, ignore_let_decls)
-    }
-    #[lean_obj::lean_export("Lean.Meta.getFVarsToGeneralize", boxed)]
     pub fn get_fvars_to_generalize(
         m: &mut MetaM<'_>,
         targets: &LArray<Expr>,

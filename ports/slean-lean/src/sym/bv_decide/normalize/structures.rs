@@ -3,7 +3,7 @@
 //! Apache 2.0): hypotheses about the fields of the interesting structures in the local context,
 //! then the structure simp lemmas. `addStructureSimpLemmas` stays compiled.
 
-use crate::core::rt::message::{MessageData, of_str};
+use crate::core::rt::message::MessageData;
 use crate::meta::basic::MetaOps;
 use crate::sym::bv_decide::normalize::basic::{map_simp_hyps, target_mvar_id, with_mvar_context};
 use lean_obj::closure::Closure;
@@ -51,32 +51,6 @@ fn get_app(e: &Expr) -> (Expr, Vec<Expr>) {
     (f, args.to_vec())
 }
 
-/// `getConstInfo declName` (an inductive type or a constructor), `throwError` on another kind.
-fn const_info(
-    m: &mut PreProcessM<'_>,
-    n: &Name,
-    what: &str,
-) -> Res<lean_types::lean::declaration::ConstantInfo> {
-    use crate::core::rt::core_m::CoreOps;
-    let env = sym(m).inner().inner().env();
-    let found = crate::env::environment::find_q(env, n.clone(), false)
-        .get()
-        .cloned();
-    match found {
-        Some(i) => Ok(i),
-        None => {
-            let msg = MessageData::compose(
-                MessageData::compose(
-                    of_str("`"),
-                    crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-                ),
-                of_str(what),
-            );
-            crate::meta::imports::throw_error_meta(sym(m).inner_mut(), msg)
-        }
-    }
-}
-
 /// `structuresPass.postprocess goal`: the hypotheses simplified with the structure and default
 /// type-analysis lemmas.
 pub fn postprocess(m: &mut PreProcessM<'_>, goal: &MVarId) -> Res<bool> {
@@ -94,7 +68,7 @@ type Item = (Expr, Name, lean_types::List<Level>, Vec<Expr>);
 /// `structuresPass.run'`.
 pub fn structures_run(m: &mut PreProcessM<'_>) -> Res<bool> {
     use crate::core::rt::core_m::CoreOps;
-    use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi};
+    use lean_types::lean::declaration::InductiveValApi;
     use lean_types::lean::structure::StructureInfoApi;
     let interesting = m.with_state(|s| s.type_analysis().interesting_structures().clone());
     if interesting.is_empty() {
@@ -128,20 +102,10 @@ pub fn structures_run(m: &mut PreProcessM<'_>) -> Res<bool> {
                 crate::env::structure::get_structure_info(env.clone(), struct_const.clone())
                     .field_names()
                     .len();
-            let ind_info = const_info(m, &struct_const, "` is not an inductive type")?;
-            let ConstantInfoView::InductInfo { val } = ind_info.view() else {
-                let msg = MessageData::compose(
-                    MessageData::compose(
-                        of_str("`"),
-                        crate::data::vocab::message_format::of_const_name_port(
-                            struct_const.clone(),
-                            false,
-                        ),
-                    ),
-                    of_str("` is not an inductive type"),
-                );
-                return crate::meta::imports::throw_error_meta(sym(m).inner_mut(), msg);
-            };
+            let val = crate::core::rt::monad_env::get_const_info_induct(
+                sym(m).inner_mut(),
+                struct_const.clone(),
+            )?;
             let ctor = match val.ctors().iter().next() {
                 Some(c) => c.clone(),
                 None => {
@@ -151,18 +115,8 @@ pub fn structures_run(m: &mut PreProcessM<'_>) -> Res<bool> {
                     Name::anonymous()
                 }
             };
-            let ctor_info = const_info(m, &ctor, "` is not a constructor")?;
-            let ConstantInfoView::CtorInfo { val: ctor_val } = ctor_info.view() else {
-                let msg = MessageData::compose(
-                    MessageData::compose(
-                        of_str("`"),
-                        crate::data::vocab::message_format::of_const_name_port(ctor.clone(), false),
-                    ),
-                    of_str("` is not a constructor"),
-                );
-                return crate::meta::imports::throw_error_meta(sym(m).inner_mut(), msg);
-            };
-            let ctor_val = ctor_val.clone();
+            let ctor_val =
+                crate::core::rt::monad_env::get_const_info_ctor(sym(m).inner_mut(), ctor.clone())?;
             let params_arr = LArray::from_vec(params.clone());
             for proj in 0..fields {
                 let pv = crate::meta::whnf::exports::mk_proj_fn(
@@ -225,24 +179,7 @@ fn get_const_info_induct(
     m: &mut PreProcessM<'_>,
     n: Name,
 ) -> Result<lean_types::lean::declaration::InductiveVal, Exception> {
-    use crate::core::rt::trace::TraceM as _;
-    let env = m.trace_core().with_state(|s| s.env().clone());
-    if let Some(v) = crate::env::monad_env::is_inductive_core_q(env, n.clone()).get() {
-        return Ok(v.clone());
-    }
-    let s = |t: &str| {
-        crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
-    };
-    let msg = MessageData::compose(
-        MessageData::compose(
-            s("`"),
-            crate::data::vocab::message_format::of_const_name_port(n, false),
-        ),
-        s("` is not an inductive type"),
-    );
-    let r = m.trace_core().ctx().r#ref().clone();
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(r, msg))
+    crate::core::rt::monad_env::get_const_info_induct(m, n)
 }
 
 /// `getConstVal n` (src/Lean/MonadEnv.lean): `findConstVal? n`, else `throwUnknownConstant n`.

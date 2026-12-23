@@ -278,7 +278,7 @@ pub fn elab_exact_q_term(
     use crate::meta::basic::MetaOps as _;
     use lean_obj::Value as _;
     use lean_types::lean::metavar_context::MetavarKind;
-    if !syntax::is_of_kind(stx, K_EXACT_Q_TERM.get()) || syntax::num_args(stx) != 1 {
+    if !syntax::is_of_kind(stx, K_EXACT_Q_TERM.get()) {
         return throw_unsupported_syntax();
     }
     // `withExpectedType expectedType? fun expectedType => …`

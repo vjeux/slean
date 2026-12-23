@@ -26,7 +26,6 @@ type LLVMModule = usize;
 type R<T> = Result<T, String>;
 
 /// `leanMainFn`.
-#[lean_obj::lean_export("Lean.IR.leanMainFn", module = "Lean.Compiler.IR.EmitLLVM")]
 pub fn lean_main_fn() -> LString {
     LString::new("_lean_main")
 }
@@ -122,25 +121,17 @@ fn is_scalar(t: &IRType) -> bool {
 // ## `namespace LLVM`
 
 /// `LLVM.size_tType ctx`: `i64`.
-#[lean_obj::lean_export("Lean.IR.LLVM.size_tType", world, boxed, types(ret = "usize"))]
 pub fn size_t_type(llvmctx: usize) -> LLVMType {
     crate::compiler_ir::compiler::ir::llvm_bindings::i64_type(llvmctx)
 }
 
 /// `LLVM.unsignedType ctx`: `i32`.
-#[lean_obj::lean_export("Lean.IR.LLVM.unsignedType", world, boxed, types(ret = "usize"))]
 pub fn unsigned_type(llvmctx: usize) -> LLVMType {
     crate::compiler_ir::compiler::ir::llvm_bindings::i32_type(llvmctx)
 }
 
 /// `LLVM.getOrAddFunction m name type`: the module's function `name`, else a new one (with
 /// `probe-stack=inline-asm`, as clang's `-fstack-clash-protection`).
-#[lean_obj::lean_export(
-    "Lean.IR.LLVM.getOrAddFunction",
-    world,
-    boxed,
-    types(x1 = "usize", x3 = "usize", ret = "usize")
-)]
 pub fn get_or_add_function(
     llvmctx: usize,
     m: LLVMModule,
@@ -165,12 +156,6 @@ pub fn get_or_add_function(
 }
 
 /// `LLVM.getOrAddGlobal m name type`.
-#[lean_obj::lean_export(
-    "Lean.IR.LLVM.getOrAddGlobal",
-    world,
-    boxed,
-    types(x1 = "usize", x3 = "usize", ret = "usize")
-)]
 pub fn get_or_add_global(llvmctx: usize, m: LLVMModule, name: &LString, ty: LLVMType) -> LLVMValue {
     let n = name.clone();
     match llvm::get_named_global(llvmctx, m, &n).get() {
@@ -216,20 +201,6 @@ pub struct M {
     llvmmodule: LLVMModule,
     var2val: HashMap<u64, (LLVMType, LLVMValue)>,
     jp2bb: HashMap<u64, LLVMBasicBlock>,
-}
-
-/// `instInhabitedM`: `default := throw "Error: inhabitant"` (an `M` action: state reference,
-/// context, world).
-#[lean_obj::lean_export("Lean.IR.EmitLLVM.instInhabitedM", erased = [1], boxed, red_arg(void), red_arg_boxed)]
-pub fn inst_inhabited_m(_llvmctx: usize) -> lean_types::init::prelude::Inhabited<Obj> {
-    use lean_types::init::prelude::{Except, ExceptApi as _};
-    let act = crate::server::support::closure_fn(3, |_| {
-        lean_obj::closure::est_out(Ok(Except::<LString, Obj>::error(LString::new(
-            "Error: inhabitant",
-        ))
-        .into_obj()))
-    });
-    Value::from_obj(act.into_obj())
 }
 
 const INT_PREDICATE_NE: u64 = 33;
@@ -1213,43 +1184,6 @@ fn closure_max_args() -> usize {
     nat_usize(crate::lean_globals::lean::runtime::CLOSURE_MAX_ARGS.get())
 }
 
-/// `toHexDigit c`.
-#[lean_obj::lean_export("Lean.IR.EmitLLVM.toHexDigit", boxed)]
-pub fn to_hex_digit(c: &Nat) -> LString {
-    let d = c.to_u64().unwrap_or(u64::MAX);
-    // `Nat.digitChar`: `0`-`9`, `a`-`f`, else `*`.
-    let ch = match d {
-        0..=9 => (b'0' + d as u8) as char,
-        10..=15 => (b'a' + (d - 10) as u8) as char,
-        _ => '*',
-    };
-    LString::new(&ch.to_string())
-}
-
-/// `quoteString s`: a C string literal (`\n`, `\r`, `\t`, `\\`, `\"` escaped, other control
-/// characters as `\xHH`).
-#[lean_obj::lean_export("Lean.IR.EmitLLVM.quoteString", boxed)]
-pub fn quote_string(s: &LString) -> LString {
-    let mut q = String::from("\"");
-    for c in s.as_str().chars() {
-        match c {
-            '\n' => q.push_str("\\n"),
-            '\r' => q.push_str("\\r"),
-            '\t' => q.push_str("\\t"),
-            '\\' => q.push_str("\\\\"),
-            '"' => q.push_str("\\\""),
-            c if (c as u32) <= 31 => {
-                q.push_str("\\x");
-                q.push_str(to_hex_digit(&Nat::small(c as usize / 16)).as_str());
-                q.push_str(to_hex_digit(&Nat::small(c as usize % 16)).as_str());
-            }
-            c => q.push(c),
-        }
-    }
-    q.push('"');
-    LString::new(&q)
-}
-
 /// A Lean panic with `msg`, then `M`'s `Inhabited` default: `throw "Error: inhabitant"`.
 fn panic_m<T>(msg: &str) -> R<T> {
     let _: Obj = lean_types::externs::init::prelude::panic_core(
@@ -1822,7 +1756,6 @@ impl M {
 }
 
 /// `IRType.isIntegerType t`.
-#[lean_obj::lean_export("Lean.IR.EmitLLVM.IRType.isIntegerType", boxed)]
 pub fn ir_type_is_integer_type(t: &IRType) -> bool {
     matches!(
         t.view(),
@@ -2217,7 +2150,6 @@ impl M {
 }
 
 /// `ensureHasDefault' alts`: the last alternative turned into the default when none is.
-#[lean_obj::lean_export("Lean.IR.EmitLLVM.ensureHasDefault'")]
 pub fn ensure_has_default_prime(alts: LArray<Alt>) -> LArray<Alt> {
     if alts
         .iter()
@@ -3324,7 +3256,6 @@ impl M {
 type IoError = lean_types::init::system::io_error::Error;
 
 /// `getLeanHBcPath`: `<lib dir>/lean.h.bc`.
-#[lean_obj::lean_export("Lean.IR.getLeanHBcPath", io, boxed)]
 pub fn get_lean_h_bc_path() -> Result<lean_types::init::system::file_path::FilePath, IoError> {
     use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
     let lib = crate::data::util::path::get_lib_dir(crate::data::util::path::get_build_dir()?)?;
@@ -3332,15 +3263,6 @@ pub fn get_lean_h_bc_path() -> Result<lean_types::init::system::file_path::FileP
         lib,
         FilePath::mk(LString::new("lean.h.bc")),
     ))
-}
-
-/// `getModuleGlobals mod`: the module's globals, in order.
-#[lean_obj::lean_export("Lean.IR.getModuleGlobals", io, boxed, types(x1 = "usize"))]
-pub fn get_module_globals(
-    llvmctx: usize,
-    m: LLVMModule,
-) -> Result<LArray<lean_types::Boxed<usize>>, IoError> {
-    Ok(handles(&module_globals(llvmctx, m)))
 }
 
 fn module_globals(llvmctx: usize, m: LLVMModule) -> Vec<LLVMValue> {
@@ -3351,15 +3273,6 @@ fn module_globals(llvmctx: usize, m: LLVMModule) -> Vec<LLVMValue> {
         v = llvm::get_next_global(llvmctx, v);
     }
     acc
-}
-
-/// `getModuleFunctions mod`: the module's functions, in order.
-#[lean_obj::lean_export("Lean.IR.getModuleFunctions", io, boxed, types(x1 = "usize"))]
-pub fn get_module_functions(
-    llvmctx: usize,
-    m: LLVMModule,
-) -> Result<LArray<lean_types::Boxed<usize>>, IoError> {
-    Ok(handles(&module_functions(llvmctx, m)))
 }
 
 fn module_functions(llvmctx: usize, m: LLVMModule) -> Vec<LLVMValue> {
@@ -3444,47 +3357,6 @@ pub fn emit_llvm(env: LeanEnvironment, mod_name: Name, filepath: LString) -> Res
         }
         Err(err) => Err(IoError::user_error(LString::new(&err))),
     }
-}
-
-/// `emitLhsSlot_ x` (Lean.Compiler.IR.EmitLLVM), exported for compiled callers: the variable's
-/// type and slot from the state's `var2val`, else `throw s!"unable to find variable {x}"`.
-#[lean_obj::lean_export("Lean.IR.EmitLLVM.emitLhsSlot_", io, boxed, red_arg(x1, x2 borrowed, void), red_arg_boxed)]
-pub fn emit_lhs_slot_export(
-    _llvmctx: usize,
-    x: VarId,
-    st: &lean_types::init::system::st::Ref<Obj, lean_types::lean::compiler::ir::emit_llvm::State>,
-    _ctx: &lean_types::lean::compiler::ir::emit_llvm::Context,
-) -> Result<
-    lean_types::init::prelude::Except<
-        LString,
-        lean_types::Prod<lean_types::Boxed<usize>, lean_types::Boxed<usize>>,
-    >,
-    IoError,
-> {
-    use lean_types::init::prelude::{Except, ExceptApi as _};
-    use lean_types::lean::compiler::ir::basic::VarIdApi as _;
-    use lean_types::lean::compiler::ir::emit_llvm::StateApi as _;
-    type Slot = lean_types::Prod<lean_types::Boxed<usize>, lean_types::Boxed<usize>>;
-    let state = lean_obj::monad::LeanRef::<lean_types::lean::compiler::ir::emit_llvm::State>::new(
-        st.as_obj().clone(),
-    )
-    .expect("emitLhsSlot_: the state is a reference")
-    .get();
-    // `state.var2val[x]?`: keys are unique, and `VarId`'s `BEq` compares indices.
-    let found = slean_rt::containers::hash_map::raw::fold(
-        state.var2val().as_obj(),
-        None,
-        |acc: Option<Slot>, k, v| {
-            acc.or_else(|| (VarId::cast_ref(k).idx() == x.idx()).then(|| Slot::cast_ref(v).clone()))
-        },
-    );
-    Ok(match found {
-        Some(v) => Except::ok(v),
-        None => Except::error(LString::new(&format!(
-            "unable to find variable {}",
-            var_str(&x)
-        ))),
-    })
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

@@ -4,36 +4,51 @@
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::PosRaw;
 use lean_types::lean::data::position::{FileMap, FileMapApi, Position, PositionApi};
+use std::cmp::Ordering;
 
 fn nat(n: usize) -> Nat {
     Nat::from_u64(n as u64)
 }
 
-/// A raw position's byte index (`String.Pos.Raw` is its `byteIdx`).
-fn byte(p: &PosRaw) -> usize {
+/// A raw position's byte index (`String.Pos.Raw` is its `byteIdx`): any natural number, since
+/// nothing ties a position to a string (spec 002 FR35).
+pub(crate) fn byte_idx(p: &PosRaw) -> &Nat {
     Nat::cast_ref(p.as_obj())
-        .to_u64()
-        .map_or(usize::MAX, |n| n as usize)
+}
+
+/// Where a walk over the text starts or stops: a byte index past every string is `usize::MAX`,
+/// which is past every string too. Only for reading the text: positions are compared, subtracted
+/// and returned as the numbers they are ([`byte_idx`]).
+pub(crate) fn text_index(n: &Nat) -> usize {
+    n.to_u64().map_or(usize::MAX, |n| n as usize)
 }
 
 fn pos(n: usize) -> PosRaw {
     PosRaw::from_obj(nat(n).into_obj())
 }
 
-/// `String.Pos.Raw.next s i`: past the character starting at `i`; one byte when no character
-/// starts there (`get` returns the default character, one byte).
-fn next(s: &[u8], i: usize) -> usize {
-    let at_boundary = i < s.len() && (s[i] & 0xC0) != 0x80;
-    if !at_boundary {
-        return i + 1;
+/// The bytes and the UTF-16 units of the character at byte `i` of `s` (`i < s.len()`), as
+/// `String.Pos.Raw.get` reads it: where none starts, the default character `'A'`, one of each.
+///
+/// ASCII is a branch of its own, which the processor predicts: with a width computed from the byte
+/// each step of a walk waits for the one before, 6 times slower on ASCII text.
+#[inline(always)]
+pub(crate) fn char_widths(s: &[u8], i: usize) -> (usize, u64) {
+    let c = s[i];
+    if c.is_ascii() {
+        return (1, 1);
     }
-    let len = match s[i] {
-        b if b < 0x80 => 1,
-        b if b >= 0xF0 => 4,
-        b if b >= 0xE0 => 3,
-        _ => 2,
-    };
-    i + len
+    match c {
+        0xF0.. => (4, 2),
+        0xE0.. => (3, 1),
+        0xC0.. => (2, 1),
+        _ => (1, 1),
+    }
+}
+
+/// `String.Pos.Raw.next s i` before the end.
+fn next(s: &[u8], i: usize) -> usize {
+    i + char_widths(s, i).0
 }
 
 /// Whether a character starts at byte `i` of `s`, or `i` is its end.
@@ -53,11 +68,19 @@ pub fn lt(a: Position, b: Position) -> bool {
 }
 /// `FileMap.getLastLine fmap`: `positions.size - 1`.
 #[lean_obj::lean_export("Lean.FileMap.getLastLine", boxed)]
+pub fn get_last_line_entry(fmap: &FileMap) -> Nat {
+    crate::env::raw_fields::read_the_file();
+    get_last_line(fmap)
+}
 pub fn get_last_line(fmap: &FileMap) -> Nat {
     nat(fmap.positions().len().saturating_sub(1))
 }
 /// `FileMap.getLine fmap x`: `min (x + 1) fmap.getLastLine`.
 #[lean_obj::lean_export("Lean.FileMap.getLine", boxed)]
+pub fn get_line_entry(fmap: &FileMap, x: &Nat) -> Nat {
+    crate::env::raw_fields::read_the_file();
+    get_line(fmap, x)
+}
 pub fn get_line(fmap: &FileMap, x: &Nat) -> Nat {
     let a = x.add(&nat(1));
     let b = get_last_line(fmap);
@@ -66,18 +89,7 @@ pub fn get_line(fmap: &FileMap, x: &Nat) -> Nat {
 /// `FileMap.ofString s`: the start of each line, then the end.
 #[lean_obj::lean_export("Lean.FileMap.ofString")]
 pub fn of_string(s: LString) -> FileMap {
-    let bytes = s.as_str().as_bytes();
-    let mut ps = vec![pos(0)];
-    let mut i = 0;
-    while i < bytes.len() {
-        let c = bytes[i];
-        i = next(bytes, i);
-        if c == b'\n' {
-            ps.push(pos(i));
-        }
-    }
-    ps.push(pos(i));
-    FileMap::mk(s, LArray::from_vec(ps))
+    of_string_loop(s, pos(0), LArray::from_vec(vec![pos(0)]))
 }
 /// `String.toFileMap s`.
 #[lean_obj::lean_export("Lean.String.toFileMap")]
@@ -86,52 +98,30 @@ pub fn string_to_file_map(s: LString) -> FileMap {
 }
 /// `FileMap.toPosition fmap pos`: the line by binary search, the column in characters.
 #[lean_obj::lean_export("Lean.FileMap.toPosition", boxed)]
+pub fn to_position_entry(fmap: FileMap, p: &PosRaw) -> Position {
+    crate::env::raw_fields::read_the_file();
+    to_position(fmap, p)
+}
 pub fn to_position(fmap: FileMap, p: &PosRaw) -> Position {
-    let src = fmap.source().as_str().as_bytes();
     // The line starts are read in place: copying them was O(lines) per call.
-    let positions = fmap.positions();
-    let n = positions.len();
-    let at = |i: usize| byte(positions.get(i).expect("FileMap: a position index"));
-    let target = byte(p);
-    if n >= 2 && target <= at(n - 1) {
-        let to_column = |mut i: usize| {
-            // From a character boundary to one, the steps of `next` are the characters between:
-            // count their first bytes at once (a long line made each call walk it char by char).
-            if i <= target && target <= src.len() && is_boundary(src, i) && is_boundary(src, target)
-            {
-                return Nat::from_u64(char_starts(&src[i..target]));
-            }
-            let mut c = 0u64;
-            while !(i == target || i >= src.len()) {
-                i = next(src, i);
-                c += 1;
-            }
-            Nat::from_u64(c)
-        };
-        let (mut b, mut e) = (0usize, n - 1);
-        loop {
-            if e == b + 1 {
-                return Position::mk(get_line(&fmap, &nat(b)), to_column(at(b)));
-            }
-            let m = (b + e) / 2;
-            if target == at(m) {
-                return Position::mk(get_line(&fmap, &nat(m)), nat(0));
-            } else if target > at(m) {
-                b = m;
-            } else {
-                e = m;
-            }
-        }
-    } else if n == 0 {
-        Position::mk(nat(0), nat(0))
+    let ps = fmap.positions();
+    let n = ps.len();
+    let Some(last) = n.checked_sub(1).and_then(|i| ps.get(i)) else {
+        return Position::mk(nat(0), nat(0));
+    };
+    if n >= 2 && byte_idx(p) <= byte_idx(last) {
+        to_position_loop(&fmap, p, fmap.source(), ps, nat(0), nat(n - 1))
     } else {
         // `ps.back!.byteDistance pos`: the truncated difference of the byte indices.
-        let last = at(n - 1);
-        Position::mk(get_last_line(&fmap), nat(target.saturating_sub(last)))
+        Position::mk(get_last_line(&fmap), byte_idx(p).sub(byte_idx(last)))
     }
 }
 /// `FileMap.lineStart map line`: the start of (1-based) line `line`, else the last position.
 #[lean_obj::lean_export("Lean.FileMap.lineStart", boxed)]
+pub fn line_start_entry(map: &FileMap, line: &Nat) -> PosRaw {
+    crate::env::raw_fields::read_the_file();
+    line_start(map, line)
+}
 pub fn line_start(map: &FileMap, line: &Nat) -> PosRaw {
     let ps = map.positions();
     let idx = line.sub(&nat(1));
@@ -149,6 +139,10 @@ pub fn line_start(map: &FileMap, line: &Nat) -> PosRaw {
 /// start that is not a character boundary of the source goes through Init's own
 /// `String.Slice.pos!` (its panic) and `String.Slice.Pos.nextn`, as the compiled original does.
 #[lean_obj::lean_export("Lean.FileMap.ofPosition", boxed)]
+pub fn of_position_entry(text: &FileMap, p: Position) -> PosRaw {
+    crate::env::raw_fields::read_the_file();
+    of_position(text, p)
+}
 pub fn of_position(text: &FileMap, p: Position) -> PosRaw {
     let positions = text.positions();
     let line = p.line().to_u64().map_or(usize::MAX, |n| n as usize);
@@ -165,7 +159,7 @@ pub fn of_position(text: &FileMap, p: Position) -> PosRaw {
             .expect("nonempty")
             .clone()
     };
-    let col_pos = byte(&col_pos_raw);
+    let col_pos = text_index(byte_idx(&col_pos_raw));
     let src = text.source().as_str();
     if !src.is_char_boundary(col_pos.min(src.len())) || col_pos > src.len() {
         lean_obj::import! {
@@ -201,20 +195,22 @@ pub fn of_position(text: &FileMap, p: Position) -> PosRaw {
 }
 
 /// `FileMap.ofString.loop s i line` (private): the line starts from `i` on (a start after each
-/// `'\n'`), then the end.
+/// `'\n'`), then the end (`i` itself when it is past the text).
 #[lean_obj::lean_export("_private.Lean.Data.Position.0.Lean.FileMap.ofString.loop")]
 pub fn of_string_loop(s: LString, i: PosRaw, line: LArray<PosRaw>) -> FileMap {
     let bytes = s.as_str().as_bytes();
     let mut ps: Vec<PosRaw> = line.iter().cloned().collect();
-    let mut i = byte(&i);
-    while i < bytes.len() {
-        let c = bytes[i];
-        i = next(bytes, i);
+    let mut at = text_index(byte_idx(&i));
+    let mut end = i;
+    while at < bytes.len() {
+        let c = bytes[at];
+        at = next(bytes, at);
+        end = pos(at);
         if c == b'\n' {
-            ps.push(pos(i));
+            ps.push(end.clone());
         }
     }
-    ps.push(pos(i));
+    ps.push(end);
     FileMap::mk(s, LArray::from_vec(ps))
 }
 
@@ -226,8 +222,12 @@ pub fn of_string_loop(s: LString, i: PosRaw, line: LArray<PosRaw>) -> FileMap {
 )]
 pub fn to_position_to_column(split_pos: &PosRaw, s: &LString, p: PosRaw, c: Nat) -> Nat {
     let bytes = s.as_str().as_bytes();
-    let target = byte(split_pos);
-    let mut i = byte(&p);
+    let (mut i, target) = (text_index(byte_idx(&p)), text_index(byte_idx(split_pos)));
+    // From a character boundary to one, the steps of `next` are the characters between: count
+    // their first bytes at once (a long line made each call walk it char by char).
+    if i <= target && target <= bytes.len() && is_boundary(bytes, i) && is_boundary(bytes, target) {
+        return c.add(&Nat::from_u64(char_starts(&bytes[i..target])));
+    }
     let mut n = 0u64;
     while !(i == target || i >= bytes.len()) {
         i = next(bytes, i);
@@ -237,8 +237,19 @@ pub fn to_position_to_column(split_pos: &PosRaw, s: &LString, p: PosRaw, c: Nat)
 }
 
 /// `FileMap.toPosition.loop fmap pos str ps b e` (private): the binary search for `pos`'s line
-/// between `ps[b]` and `ps[e]`.
+/// between `ps[b]` and `ps[e]`, positions and indices as the numbers they are.
 #[lean_obj::lean_export("_private.Lean.Data.Position.0.Lean.FileMap.toPosition.loop", boxed)]
+pub fn to_position_loop_entry(
+    fmap: &FileMap,
+    p: &PosRaw,
+    s: &LString,
+    ps: &LArray<PosRaw>,
+    b: Nat,
+    e: Nat,
+) -> Position {
+    crate::env::raw_fields::read_the_file();
+    to_position_loop(fmap, p, s, ps, b, e)
+}
 pub fn to_position_loop(
     fmap: &FileMap,
     p: &PosRaw,
@@ -249,32 +260,27 @@ pub fn to_position_loop(
 ) -> Position {
     use lean_types::init::prelude::{Inhabited, InhabitedApi};
     // `ps[i]!`: Lean's out-of-bounds panic and `0` past the end.
-    let at = |i: usize| match ps.get(i) {
-        Some(x) => byte(x),
-        None => byte(&lean_types::externs::init::prelude::panic_core(
+    let at = |i: &Nat| match i.to_u64().and_then(|i| ps.get(i as usize)) {
+        Some(x) => x.clone(),
+        None => lean_types::externs::init::prelude::panic_core(
             &Inhabited::mk(pos(0)),
             LString::new("Error: index out of bounds"),
-        )),
+        ),
     };
-    let small = |n: &Nat| n.to_u64().map_or(usize::MAX, |n| n as usize);
-    let target = byte(p);
-    let (mut b, mut e) = (small(&b), small(&e));
+    let (mut b, mut e) = (b, e);
     loop {
-        if e == b + 1 {
-            let pb = at(b);
+        if e == b.add(&nat(1)) {
             return Position::mk(
-                get_line(fmap, &nat(b)),
-                to_position_to_column(p, s, pos(pb), nat(0)),
+                get_line(fmap, &b),
+                to_position_to_column(p, s, at(&b), nat(0)),
             );
         }
-        let m = (b + e) >> 1;
-        let pm = at(m);
-        if target == pm {
-            return Position::mk(get_line(fmap, &nat(m)), nat(0));
-        } else if pm < target {
-            b = m;
-        } else {
-            e = m;
+        let m = b.add(&e).div(&nat(2));
+        let pm = at(&m);
+        match byte_idx(p).cmp(byte_idx(&pm)) {
+            Ordering::Equal => return Position::mk(get_line(fmap, &m), nat(0)),
+            Ordering::Greater => b = m,
+            Ordering::Less => e = m,
         }
     }
 }

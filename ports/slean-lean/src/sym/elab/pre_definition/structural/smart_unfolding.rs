@@ -187,7 +187,7 @@ pub fn add_smart_unfolding_def_aux(
     rec_fns: &[(Name, Nat)],
 ) -> Res<PreDefinition> {
     let decl_name = pre_def.decl_name().clone();
-    let name = crate::meta::whnf::exports::mk_smart_unfolding_name_for(decl_name.clone());
+    let name = crate::meta::whnf::mk_smart_unfolding_name_for(&decl_name);
     let value = visit(m, rec_fns, pre_def.value())?;
     let modifiers = crate::lean_globals::lean::elab::decl_modifiers::INST_INHABITED_MODIFIERS
         .get()

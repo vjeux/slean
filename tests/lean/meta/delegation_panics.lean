@@ -10,7 +10,7 @@ default, `getLevelDecl`/`getLevelDepth`, `LocalInstances.erase` over a non-fvar 
 `instantiateLCtxMVars` on an auxiliary declaration without a full name, `MessageData.ofLazy`
 whose value is not a `MessageData`, `getStructureInfo`/`getStructureCtor` on a non-structure,
 a second local `registerStructure`, `resolveNamespaceUsingScope?` on a numeric namespace,
-`ensureNonAmbiguous []`, and the held-compiled accessors whose fallbacks called their own symbol: Lean.Expr's `*!` accessors on the wrong kind of expression, `ConstantInfo.value!`/`inductiveVal!`, `Level.mvarId!`, `LocalDecl.value`/`setBinderInfo` and `LocalContext.lastDecl`/`getAt?` out of range (only the all-Rust binary runs their Rust panics from Lean; Rust callers reach them in every build). They run in a child `lean` with
+`ensureNonAmbiguous []`, and the held-compiled accessors whose fallbacks called their own symbol: Lean.Expr's `*!` accessors on the wrong kind of expression, `ConstantInfo.value!`/`inductiveVal!`, `Level.mvarId!`, `LocalDecl.value`/`setBinderInfo`, `LocalContext.lastDecl`/`getAt?` out of range, `LocalContext.get!` on an unknown variable, `SubExpr.Pos.tail`/`head`/`push` at the root or past 3, and `SplitInfo.resTy`/`altInfos` of a term that is no `ite` (only the all-Rust binary runs their Rust panics from Lean; Rust callers reach them in every build). They run in a child `lean` with
 `LEAN_BACKTRACE=0`: a panic's backtrace (the native stack) differs between implementations.
 -/
 
@@ -127,6 +127,20 @@ def ld : LocalDecl := .ldecl 1 ⟨`b⟩ `b (mkConst `Nat) (mkNatLit 1) true .def
   IO.println ((lctx.getAt? 0).map (·.userName))
   IO.println ((lctx.getAt? 3).map (·.userName))
   IO.println ((lctx.lastDecl).map (·.userName))
+
+-- An unknown variable: `LocalContext.get!`, and what reads the context through it.
+#eval show MetaM Unit from do
+  let lctx := ({} : LocalContext).mkLocalDecl ⟨`c⟩ `c (mkConst `Nat)
+  IO.println s!"{(lctx.get! ⟨`c⟩).userName} {(lctx.get! ⟨`d⟩).userName} {(lctx.get! ⟨`d⟩).type}"
+  IO.println (lctx.getFVar! (.fvar ⟨`d⟩)).userName
+  IO.println (lctx.getFVar! (mkConst `c)).userName
+  let renamed := lctx.setUserName ⟨`d⟩ `e
+  IO.println s!"{renamed.contains ⟨`d⟩} {(renamed.get! ⟨`c⟩).userName} {renamed.decls.size}"
+
+-- `default : Expr` and `default : SubExpr.Pos` after a panic.
+#eval IO.println s!"{SubExpr.Pos.root.tail.asNat} {SubExpr.Pos.root.head} {(SubExpr.Pos.root.push 4).asNat} {(SubExpr.Pos.root.push 3).tail.asNat}"
+open Lean.Elab.Tactic.Do in
+#eval IO.println s!"{(SplitInfo.ite (mkConst `x)).resTy} {(SplitInfo.cond (mkConst `x)).altInfos.map (·.2)}"
 "#
 
 #eval show IO Unit from do

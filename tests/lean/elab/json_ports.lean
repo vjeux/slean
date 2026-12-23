@@ -65,7 +65,9 @@ def parseOrNull (s : String) : Json := (Json.parse s).toOption.getD .null
 #eval (Json.Parser.strCore "pre-" |>.run "x\"")
 #eval (Json.Parser.escapedChar.run "u0041", Json.Parser.hexChar.run "g")
 #eval (Json.Parser.natCore 7 |>.run "123", Json.Parser.natCoreNumDigits 1 1 |>.run "05")
-#eval (Json.Parser.anyCore.run "[1, {\"a\": null}]").map Json.compress
+#eval (Json.Parser.anyCore 2 |>.run "[1, {\"a\": null}]").map Json.compress
+#eval (Json.Parser.anyCore 1 |>.run "[1, {\"a\": null}]").map Json.compress
+#eval (Json.Parser.anyCore 0 |>.run "1").map Json.compress
 #eval (Json.Parser.any.run "  {}  ").map Json.compress
 #eval (Json.Parser.exponent (JsonNumber.mk 5 0) |>.run "e-3").map toString
 #eval (Json.Parser.lookahead (· = 'x') "an x" |>.run "y")

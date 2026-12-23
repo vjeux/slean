@@ -24,27 +24,11 @@ pub fn mk_spec_theorem_name(
     }
 }
 
-/// `String.Slice.isNat`: decimal digits, `_` allowed only between digits, not empty.
-fn slice_is_nat(s: &str) -> bool {
-    let mut last_was_digit = false;
-    for c in s.chars() {
-        if c == '_' {
-            if !last_was_digit {
-                return false;
-            }
-            last_was_digit = false;
-        } else if c.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return false;
-        }
-    }
-    last_was_digit
-}
-
 /// `startsWithFollowedByNumber s p`: `(s.dropPrefix? p).any (·.isNat)`.
 pub fn starts_with_followed_by_number(s: &str, p: &str) -> bool {
-    s.strip_prefix(p).is_some_and(slice_is_nat)
+    s.strip_prefix(p).is_some_and(|n| {
+        slean_init::core_data::init::data::string::slice::str_to_nat_q(n).is_some()
+    })
 }
 
 /// `isSpecThmLikeSuffix fieldName s`.
@@ -68,7 +52,6 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Value};
-use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::meta::method_specs::{
     MethodSpecTheorem, MethodSpecsAttrData, MethodSpecsInfo,
 };
@@ -102,13 +85,7 @@ fn get_const_info_defn(
     m: &mut MetaM<'_>,
     n: &Name,
 ) -> R<lean_types::lean::declaration::DefinitionVal> {
-    match crate::meta::imports::environment_find_q(&m.env(), n)
-        .as_ref()
-        .map(|c| c.view())
-    {
-        Some(ConstantInfoView::DefnInfo { val }) => Ok(val.clone()),
-        _ => throw(m, m!("`", of_const_name(n), "` is not a definition")),
-    }
+    crate::core::rt::monad_env::get_const_info_defn(m, n.clone())
 }
 
 /// `getMethodSpecsInfo instName`.
@@ -121,7 +98,7 @@ pub fn get_method_specs_info(m: &mut MetaM<'_>, inst_name: &Name) -> R<MethodSpe
             "expected `",
             of_const_name(inst_name),
             "` to be a type class instance, but its type",
-            crate::data::vocab::message_inline::inline_expr(inst_ty.clone(), Nat::small(30)),
+            crate::data::vocab::message_inline::inline_expr(inst_ty.clone()),
             "does not look like a class."
         );
         return throw(m, msg);
@@ -606,26 +583,6 @@ pub fn gen_specs(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
     Ok(())
 }
 
-/// `getMethodSpecTheorem instName op`.
-pub fn get_method_spec_theorem(m: &mut MetaM<'_>, inst_name: &Name, op: &str) -> R<Option<Name>> {
-    let env = m.env().clone();
-    let Some(info) = get_attr_param(&env, inst_name) else {
-        return Ok(None);
-    };
-    let thm_name = mk_spec_theorem_name(
-        &env,
-        inst_name,
-        info.private_specs(),
-        &LString::new(&format!("{op}_spec")),
-    );
-    Ok(Some(
-        crate::meta::reserved_name_action::realize_global_const_no_overload_core(
-            m.core_mut(),
-            thm_name,
-        )?,
-    ))
-}
-
 /// `getMethodSpecTheorems instName op`.
 pub fn get_method_spec_theorems(
     m: &mut MetaM<'_>,
@@ -669,10 +626,6 @@ pub fn get_method_spec_theorems(
 /// The compiled entries.
 pub mod exports {
 
-    #[lean_obj::lean_export("_private.Lean.Meta.MethodSpecs.0.Lean.getMethodSpecsInfo", boxed)]
-    pub fn get_method_specs_info(m: &mut MetaM<'_>, inst_name: Name) -> R<MethodSpecsInfo> {
-        super::get_method_specs_info(m, &inst_name)
-    }
     #[lean_obj::lean_export("_private.Lean.Meta.MethodSpecs.0.Lean.getParam", boxed, red_arg(x0, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn get_param(
         m: &mut CoreM<'_>,
@@ -681,39 +634,6 @@ pub mod exports {
     ) -> CoreResult<MethodSpecsAttrData> {
         super::get_param(m, &inst_name)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.MethodSpecs.0.Lean.isSpecThmNameFor")]
-    pub fn is_spec_thm_name_for(env: Environment, name: Name) -> lean_types::Option<Name> {
-        lean_types::Option::from_option(super::is_spec_thm_name_for(&env, &name))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.MethodSpecs.0.Lean.rewriteThm", boxed)]
-    pub fn rewrite_thm(
-        m: &mut MetaM<'_>,
-        ctx: lean_types::lean::meta::tactic::simp::types::Context,
-        simprocs: lean_types::lean::meta::tactic::simp::types::Simprocs,
-        eq_thm_name: Name,
-        dest_thm_name: Name,
-    ) -> R<()> {
-        super::rewrite_thm(m, ctx, simprocs, &eq_thm_name, &dest_thm_name)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.MethodSpecs.0.Lean.genSpecs", boxed)]
-    pub fn gen_specs(m: &mut MetaM<'_>, inst_name: Name) -> R<()> {
-        super::gen_specs(m, &inst_name)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.MethodSpecs.0.Lean.genSpecs.doRealize", boxed)]
-    pub fn gen_specs_do_realize(m: &mut MetaM<'_>, inst_name: Name) -> R<()> {
-        super::gen_specs_do_realize(m, &inst_name)
-    }
-    #[lean_obj::lean_export("Lean.getMethodSpecTheorem", boxed, red_arg(x0, x1, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
-    pub fn get_method_spec_theorem(
-        m: &mut MetaM<'_>,
-        inst_name: Name,
-        op: LString,
-    ) -> R<lean_types::Option<Name>> {
-        Ok(lean_types::Option::from_option(
-            super::get_method_spec_theorem(m, &inst_name, op.as_str())?,
-        ))
-    }
-    #[lean_obj::lean_export("Lean.getMethodSpecTheorems", boxed)]
     pub fn get_method_spec_theorems(
         m: &mut MetaM<'_>,
         inst_name: Name,
@@ -725,26 +645,6 @@ pub mod exports {
     }
     use super::*;
 
-    #[lean_obj::lean_export("_private.Lean.Meta.MethodSpecs.0.Lean.mkSpecTheoremName", boxed)]
-    pub fn mk_spec_theorem_name(
-        env: &Environment,
-        inst_name: Name,
-        private_specs: bool,
-        suffix: LString,
-    ) -> Name {
-        super::mk_spec_theorem_name(env, &inst_name, private_specs, &suffix)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.MethodSpecs.0.Lean.startsWithFollowedByNumber",
-        boxed
-    )]
-    pub fn starts_with_followed_by_number(s: LString, p: &LString) -> bool {
-        super::starts_with_followed_by_number(s.as_str(), p.as_str())
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.MethodSpecs.0.Lean.isSpecThmLikeSuffix", boxed)]
-    pub fn is_spec_thm_like_suffix(field_name: Name, s: LString) -> bool {
-        super::is_spec_thm_like_suffix(&field_name, s.as_str())
-    }
     /// `isSpecThmLikeSuffixCandidate s`: `s.endsWith "_spec" || s.contains "_spec_"`, the
     /// last components a spec theorem name can have (the reserved-name predicate's filter).
     #[lean_obj::lean_export(

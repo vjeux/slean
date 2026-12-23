@@ -145,6 +145,21 @@ pub trait Terms {
         parts.join(".")
     }
 
+    /// The text of the name `n` of a constant of Lean's: its components joined with dots. `None` for a name
+    /// that is not such a constant's: one with a number, or with a component that holds a `.` itself
+    /// (`«Nat.add»`, one component, is another constant than `Nat.add`). To know a constant by its text, use
+    /// this; [`Terms::name_to_string`] gives both the same.
+    fn lean_constant_text(&self, n: NameId) -> Option<String> {
+        let mut cur = n;
+        while let NameView::Str(p, s) = self.name_view(cur) {
+            if self.str(s).contains('.') {
+                return None;
+            }
+            cur = p;
+        }
+        (cur == NameId::ANONYMOUS && n != cur).then(|| self.name_to_string(n))
+    }
+
     /// The function at the head of an application spine.
     #[inline]
     fn app_head(&self, mut e: ExprId) -> ExprId {
@@ -392,6 +407,38 @@ pub trait TermsMut: Terms {
     fn mk_proj(&mut self, s: NameId, i: u32, e: ExprId) -> ExprId {
         self.intern_expr(ExprView::Proj(s, i, e))
     }
+}
+
+// spec 014 FR92: `Nat.gcd`, `Nat.mul` and `Nat.pow` of literals for the kernel and `Meta`, in times
+// that grow with the numbers as GMP's do, with which Lean computes them.
+
+/// `Nat.gcd a b`. (num-bigint's `gcd` is the binary one: with a number of 10^5 bits it takes 50 ms
+/// whatever the other number is, and proofs ask for it thousands of times.)
+pub fn nat_gcd(a: &BigUint, b: &BigUint) -> BigUint {
+    let g = slean_base::mag::gcd_mag(&a.to_u64_digits(), &b.to_u64_digits());
+    nat_from_limbs(&g)
+}
+
+/// The bits of a product, or of its shorter factor, from which slean-base's transform is faster than
+/// num-bigint's algorithm of Toom and Cook.
+const LONG: u64 = 1 << 20;
+
+/// `a * b`.
+pub fn nat_mul(a: &BigUint, b: &BigUint) -> BigUint {
+    if a.bits().min(b.bits()) < LONG {
+        return a * b;
+    }
+    let r = slean_base::mag::mul_mag(&a.to_u64_digits(), &b.to_u64_digits());
+    nat_from_limbs(&r)
+}
+
+/// `b ^ e`.
+pub fn nat_pow(b: &BigUint, e: u32) -> BigUint {
+    if b.bits() == 0 || b.bits().saturating_mul(u64::from(e)) < 4 * LONG {
+        return b.pow(e);
+    }
+    let r = slean_base::mag::pow_mag(&b.to_u64_digits(), e as usize);
+    nat_from_limbs(&r)
 }
 
 /// A `BigUint` from little-endian 64-bit limbs.

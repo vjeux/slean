@@ -4,6 +4,7 @@
 
 use core::ffi::c_void;
 use slean_rt_core::lean::*;
+use slean_rt_core::object::is_kept;
 
 // Lean's `Init` is not linked into the tests, and the runtime's panic path needs this symbol.
 #[unsafe(no_mangle)]
@@ -61,7 +62,7 @@ fn graph(p: *mut lean_object) -> (*mut lean_object, Vec<*mut lean_object>) {
 }
 
 /// spec 010 FR1: the marks reach every heap object of a graph, through shared children and past
-/// persistent and scalar ones, which they leave alone.
+/// persistent and scalar ones, which they leave alone; and a graph marked persistent is never freed.
 #[test]
 fn marks_reach_every_heap_object() {
     // SAFETY: the graphs' objects stay alive: marked persistent, they are never freed.
@@ -75,12 +76,12 @@ fn marks_reach_every_heap_object() {
             assert!(lean_is_mt(o), "object {i} of the graph is multi-threaded");
         }
         assert!(lean_is_persistent(p));
+        // spec 010 FR26: other threads may hold these: the count of each frees nothing any more, and
+        // is not 0, which a reference dropped at that moment would change
         lean_mark_persistent(root);
         for (i, &o) in heap.iter().enumerate() {
-            assert!(
-                lean_is_persistent(o),
-                "object {i} of the graph is persistent"
-            );
+            let rc = lean_internal_get_rc(o);
+            assert!(is_kept(o) && rc != 0, "object {i} of the graph: count {rc}");
         }
         let (root, heap) = graph(p);
         lean_mark_persistent(root);

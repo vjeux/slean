@@ -102,8 +102,8 @@ pub fn mk_backward_rule_from_expr(
         .collect();
     let e2 = crate::meta::level_params::exports::instantiate_level_params(
         e,
-        level_params.clone(),
-        List::from_vec(us),
+        level_params,
+        &List::from_vec(us),
     );
     let mut rp = List::nil();
     for p in result_pos.into_iter().rev() {

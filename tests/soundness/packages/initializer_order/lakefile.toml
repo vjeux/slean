@@ -1,0 +1,21 @@
+# Both kinds of initializers in turn: what they compute depends on their order.
+name = "initializer_order"
+defaultTargets = ["Order", "Linked", "Behind"]
+
+[[lean_lib]]
+name = "Order"
+precompileModules = true
+
+[[lean_lib]]
+name = "Behind"
+precompileModules = true
+
+# `moreLinkArgs`: a shared library is made of it.
+[[lean_lib]]
+name = "Linked"
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckBehind", "CheckLinked", "CheckLinkedOther", "CheckOrder", "CheckOther"]

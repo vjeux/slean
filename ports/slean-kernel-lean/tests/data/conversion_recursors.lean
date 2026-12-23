@@ -1,5 +1,6 @@
 import Lean
 open Lean
+set_option linter.defProp false
 
 /-! spec 014 FR83: definitional equality on a recursor whose major premise is a proof that reduces on
 one side and is a variable on the other: which of the two forms are compared before they unfold is
@@ -8,6 +9,9 @@ Lean's kernel's. Each line is one declaration given to the kernel alone. -/
 noncomputable section
 def R (_ _ : Unit) : Prop := False
 theorem Q : Acc R () := Acc.intro () (fun _ h => False.elim h)
+/-- The same proof as a definition, for its constructor term: a recursor takes a proof as it
+stands since v4.37, so only a constructor written out still reduces there. -/
+def Qd : Acc R () := Acc.intro () (fun _ h => False.elim h)
 def g1 (p : Acc R ()) : Nat := Acc.rec (motive := fun _ _ => Nat) (fun _ _ _ => 0) p
 def g2 (p : Acc R ()) : Nat := Acc.rec (motive := fun _ _ => Nat) (fun _ _ _ => 0) p
 abbrev ga (p : Acc R ()) : Nat := Acc.rec (motive := fun _ _ => Nat) (fun _ _ _ => 0) p
@@ -60,6 +64,13 @@ run_meta do
   run "two_regular_defs_sym" (app ``g2 q) (app ``g1 p)
   run "same_abbrev" (app ``ga p) (app ``ga q)
   run "same_opaque_hints" (app `go p) (app `go q)
+  -- the same with the constructor written out, which reduces in every version: since v4.37 a
+  -- recursor takes a proof as it stands, so `Q` above is stuck on both sides and tells nothing
+  let c := (← getConstInfo ``Qd).value!
+  run "same_regular_ctor" (app ``g1 p) (app ``g1 c)
+  run "same_opaque_ctor" (app `go p) (app `go c)
+  run "same_abbrev_ctor" (app ``ga p) (app ``ga c)
+  run "direct_ctor" (← recOf ``g1 p) (← recOf ``g1 c)
   run "direct_recursors" (← recOf ``g1 p) (← recOf ``g1 q)
   run "direct_recursors_sym" (← recOf ``g1 q) (← recOf ``g1 p)
   run "def_against_recursor" (app ``g1 p) (← recOf ``g1 q)

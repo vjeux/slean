@@ -6,8 +6,6 @@
 //!   file or a module's `.ir`) with slean-ir's interpreter, like `lean --run` does with Lean's;
 //!   compiled code comes from the reference toolchain (`$LEAN_SYSROOT` or `lean --print-prefix`).
 //! - `slean-ir aot ... ROOT_MODULE...`: compile packages to a shared library ([`slean_ir::jit::aot`]).
-//! - `slean-ir custom-externs FILE...`: the externs of `.lean` sources or built `.ir`/`.olean` files
-//!   that need C code (spec 015 FR21, [`slean_ir::custom_externs`]), one per line.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -34,22 +32,6 @@ fn dump(files: &[String]) -> Result<(), String> {
         }
     }
     out.flush().map_err(|e| e.to_string())
-}
-
-/// `custom-externs`: the externs of the sources (`.lean`) and built modules (`.ir`, `.olean`) in
-/// `files` that need C code, with the reference toolchain's runtime loaded as `run` has it.
-fn custom_externs(files: &[String]) -> Result<(), String> {
-    abi::load_toolchain(&abi::toolchain_dir()?)?;
-    let (src, ir): (Vec<PathBuf>, Vec<PathBuf>) = files
-        .iter()
-        .map(PathBuf::from)
-        .partition(|p| p.extension().is_some_and(|e| e == "lean"));
-    let mut out = slean_ir::custom_externs_in_sources(&src)?;
-    out.extend(slean_ir::custom_externs(&ir)?);
-    for e in out {
-        println!("{e}");
-    }
-    Ok(())
 }
 
 fn exts(files: &[String]) -> Result<(), String> {
@@ -86,7 +68,7 @@ fn run(args: &[String]) -> Result<u32, String> {
   --jit-verbose  list the compiled functions on stderr
   --dynlib       load the shared library LIB (from `slean-ir aot`) and run the main module's
                  native initializer before `main`; several are loaded in order, so that an
-                 earlier one's symbols interpose on a later one's (an overlay before its base)";
+                 earlier one's symbols interpose on a later one's";
     let mut args = args;
     let mut prefer_native = true;
     let mut jit = false;
@@ -138,15 +120,9 @@ fn run(args: &[String]) -> Result<u32, String> {
         None
     } else {
         for lib in &dynlibs {
-            // spec 015 FR18: the shim its note names first (the functions of Lean's own libraries
-            // it calls that this process lacks: on the all-Rust binary, Lean's specializations), as
-            // the loader of `lean` loads it.
-            if let Some(cache) = slean_ir::jit::shim::cache_dir() {
-                let key = slean_ir::jit::seal::key()?;
-                let has = |s: &str| abi::bindable(s);
-                let search = slean_ir::jit::shim::library_search_path();
-                slean_ir::jit::shim::load_library_shim(lib, &search, &cache, &has, &key)?;
-            }
+            // spec 015 FR18: with its shim (the functions of Lean's own libraries it calls that this
+            // process lacks: on the all-Rust binary, Lean's specializations), as `lean` loads it.
+            slean_ir::jit::shim::prepare(lib)?;
             abi::load_library(lib)?;
         }
         let info = env
@@ -233,7 +209,7 @@ fn compile_main_module(
         let mut groups: Vec<slean_ir::Name> = names.iter().map(base).collect();
         groups.sort_by_key(|n| n.to_string());
         groups.dedup();
-        let keep: std::collections::HashSet<_> = groups[a.min(groups.len())..b.min(groups.len())]
+        let keep: slean_ir::code::FxSet<_> = groups[a.min(groups.len())..b.min(groups.len())]
             .iter()
             .cloned()
             .collect();
@@ -255,11 +231,11 @@ fn compile_main_module(
 /// FR18) for this process, as if it lacked the `--lack` symbols too, into DIR.
 fn shim(args: &[String]) -> Result<u32, String> {
     let mut plugin = None;
-    let mut lack = std::collections::HashSet::new();
-    let mut out = std::env::temp_dir().join("slean-plugin-shims");
+    let mut lack = slean_ir::code::FxSet::default();
+    let mut out = slean_ir::jit::shim::cache_dir().ok_or("no cache directory: --out DIR")?;
     // `--exports FILE`: the symbols the target process defines, one per line, instead of this
     // process's.
-    let mut exports: Option<std::collections::HashSet<String>> = None;
+    let mut exports: Option<slean_ir::code::FxSet<String>> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -278,7 +254,7 @@ fn shim(args: &[String]) -> Result<u32, String> {
                 exports = Some(
                     text.lines()
                         .map(str::to_string)
-                        .collect::<std::collections::HashSet<_>>(),
+                        .collect::<slean_ir::code::FxSet<_>>(),
                 );
             }
             p => plugin = Some(PathBuf::from(p)),
@@ -288,10 +264,7 @@ fn shim(args: &[String]) -> Result<u32, String> {
     let plugin = plugin.ok_or("usage: slean-ir shim PLUGIN [--lack SYMBOL]... [--out DIR]")?;
     let dir = abi::toolchain_dir()?;
     abi::load_toolchain(&dir)?;
-    let mut search: Vec<PathBuf> = std::env::var_os("LEAN_PATH")
-        .map(|p| std::env::split_paths(&p).collect())
-        .unwrap_or_default();
-    search.push(dir.join("lib").join("lean"));
+    let search = slean_ir::jit::shim::search_path();
     let has = |s: &str| {
         !lack.contains(s)
             && match &exports {
@@ -321,7 +294,7 @@ fn aot(args: &[String]) -> Result<u32, String> {
   The search path is --lean-path, else $LEAN_PATH, followed by the toolchain's library.";
     let mut search: Vec<PathBuf> = Vec::new();
     let mut packages: Vec<String> = Vec::new();
-    let mut jobs = std::thread::available_parallelism().map_or(8, |n| n.get());
+    let mut jobs = slean_base::concurrency::budget();
     let mut out = None;
     let mut lib = None;
     let mut roots = Vec::new();
@@ -416,14 +389,65 @@ fn aot(args: &[String]) -> Result<u32, String> {
     Ok(0)
 }
 
+/// `slean-ir lower exe|lib|jit ROOT`: compiles every module of the toolchain's library whose name
+/// starts with ROOT, on one path, and keeps nothing: what `SLEAN_LOG=ir-dump` writes meanwhile is the
+/// IR that path lowers (spec 048 FR1).
+fn lower(args: &[String]) -> Result<(), String> {
+    let [path, root] = args else {
+        return Err("usage: slean-ir lower exe|lib|jit ROOT_MODULE".into());
+    };
+    let dir = abi::toolchain_dir()?;
+    abi::load_toolchain(&dir)?;
+    // SAFETY: initialization of the loaded runtime.
+    unsafe { abi::lean_initialize_runtime_module() };
+    let name = slean_ir::name::Name::from_dotted(root);
+    let env = Arc::new(FileEnv::open_modules(
+        std::slice::from_ref(&name),
+        &[dir.join("lib").join("lean")],
+    )?);
+    let mods: Vec<_> = (env.module_infos()?.into_iter())
+        .filter(|m| name.is_prefix_of(&m.name))
+        .map(Arc::new)
+        .collect();
+    if path == "jit" {
+        let mut n = 0;
+        for m in &mods {
+            for batch in m.decls.chunks(40) {
+                let mut jit = slean_ir::jit::Jit::new(env.clone(), env.clone())?;
+                n += jit.compile_addresses_unregistered(batch)?.len();
+            }
+        }
+        println!("lowered {} modules, {n} functions", mods.len());
+        return Ok(());
+    }
+    use slean_ir::jit::aot::{Order, compile_executable_module, compile_modules};
+    let tmp = std::env::temp_dir().join(format!("slean-ir-lower-{}", std::process::id()));
+    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    let done = match path.as_str() {
+        "exe" => {
+            let results = slean_base::concurrency::par_map(mods.len(), |i| {
+                let (env, info, out) = (env.clone(), mods[i].clone(), tmp.join(format!("{i}.o")));
+                compile_executable_module(env, info, &out, Order::Files)
+                    .map(|s| s.functions)
+                    .map_err(|e| format!("{}: {e}", mods[i].name))
+            });
+            results.into_iter().sum::<Result<usize, String>>()
+        }
+        "lib" => compile_modules(env, &mods, &tmp, slean_base::concurrency::budget())
+            .map(|(_, stats)| stats.functions),
+        _ => Err(format!("unknown path {path}")),
+    };
+    let _ = std::fs::remove_dir_all(&tmp);
+    let done = done?;
+    println!("lowered {} modules, {} functions", mods.len(), done);
+    Ok(())
+}
+
 fn main() -> ExitCode {
     // Keep the symbols object code calls (exported by build.rs) in the binary.
     std::hint::black_box(slean_ir::interp::slean_ir_throw as *const ());
-    std::hint::black_box(slean_ir::jit::aot::slean_aot_resolve as *const ());
     std::hint::black_box(slean_ir::interp::slean_ir_rt_stack_escape as *const ());
     std::hint::black_box(slean_ir::interp::slean_ir_add_heartbeats as *const ());
-    std::hint::black_box(slean_ir::interp::slean_aot_session_const as *const ());
-    std::hint::black_box(&raw const slean_ir::abi::slean_aot_sessions);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.first().map(String::as_str) {
         Some("dump") => dump(&args[1..]).map(|()| 0),
@@ -431,9 +455,9 @@ fn main() -> ExitCode {
         Some("run") => run(&args[1..]),
         Some("aot") => aot(&args[1..]),
         Some("shim") => shim(&args[1..]),
-        Some("custom-externs") => custom_externs(&args[1..]).map(|()| 0),
+        Some("lower") => lower(&args[1..]).map(|()| 0),
         _ => Err(
-            "usage: slean-ir dump FILE... | exts FILE... | run [--no-native] [--jit] FILE [ARGS...] | aot ... | custom-externs FILE..."
+            "usage: slean-ir dump FILE... | exts FILE... | run [--no-native] [--jit] FILE [ARGS...] | aot ... | lower exe|lib|jit ROOT_MODULE"
                 .to_string(),
         ),
     };

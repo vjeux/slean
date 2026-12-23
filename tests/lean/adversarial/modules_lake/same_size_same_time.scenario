@@ -1,0 +1,44 @@
+Edits that keep a file's size and its modification time, as restoring a file from an archive does: the
+text alone says that anything changed. Each edit comes right after the build that read the file, and
+once two files swap their texts, so that nothing but a name tells them apart.
+
+--! file Adv/A.lean
+def Adv.a : Nat := 10
+--! file Adv/B.lean
+def Adv.b : Nat := 77
+--! file Adv/C.lean
+import Adv.A
+import Adv.B
+def Adv.c : Nat := Adv.a * 1000 + Adv.b
+--! file Main.lean
+import Adv.C
+def main : IO Unit := IO.println s!"{Adv.a} {Adv.b} {Adv.c}"
+--! probe
+#eval (Adv.a, Adv.b, Adv.c)
+#print Adv.a
+--! step 20, the same size and time
+--! keep-times
+--! edit Adv/A.lean: := 10 ==> := 20
+--! step 30, the same size and time
+--! keep-times
+--! edit Adv/A.lean: := 20 ==> := 30
+--! step 10 again
+--! keep-times
+--! edit Adv/A.lean: := 30 ==> := 10
+--! step the two values swapped
+--! keep-times
+--! edit Adv/A.lean: := 10 ==> := 77
+--! edit Adv/B.lean: := 77 ==> := 10
+--! step an error of the same size
+--! fails
+--! keep-times
+--! edit Adv/A.lean: := 77 ==> := x7
+--! step repaired, the same size
+--! keep-times
+--! edit Adv/A.lean: := x7 ==> := 17
+--! step the module above only
+--! keep-times
+--! edit Adv/C.lean: 1000 ==> 2000
+--! step the program only
+--! keep-times
+--! edit Main.lean: {Adv.b} {Adv.c} ==> {Adv.c} {Adv.b}

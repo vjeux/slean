@@ -1,0 +1,6 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+∀ h : p, q h: fails
+p → r: left as it is, with a proof
+# Lean 4.37.0
+∀ h : p, q h: left as it is, without a proof
+p → r: left as it is, with a proof

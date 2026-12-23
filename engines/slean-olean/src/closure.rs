@@ -16,12 +16,15 @@ use std::path::{Path, PathBuf};
 /// A module name as its components (`Mathlib.Data.Nat.Basic` → `["Mathlib", "Data", ...]`).
 pub type ModName = Vec<String>;
 
+/// The components of the module key `dotted` ([`slean_base::modname::split`]: a component with a
+/// `.` of its own is written `«2607.27197»`).
 pub fn mod_name(dotted: &str) -> ModName {
-    dotted.split('.').map(str::to_owned).collect()
+    slean_base::modname::split(dotted)
 }
 
+/// The key of the module `m` ([`slean_base::modname::join`]).
 pub fn mod_name_string(m: &ModName) -> String {
-    m.join(".")
+    slean_base::modname::join(m)
 }
 
 /// Directories searched for `.olean` files, in order (Lean's `LEAN_PATH` / search path).
@@ -66,21 +69,20 @@ pub struct ClosureModule {
     pub data: ModuleData,
 }
 
-/// The imports of `img`'s module as names.
+/// The imports of `img`'s module as names (no number in them: Lean finds no file for such a name,
+/// `modToFilePath`'s "ill-formed import").
 pub fn imports_of(img: &Image, data: &ModuleData) -> Result<Vec<ModName>> {
-    data.imports
-        .iter()
-        .map(|i| {
-            Ok(img
-                .name_components(i.module)?
-                .iter()
-                .map(|c| match c {
-                    crate::image::NameComponent::Str(s) => s.to_string(),
-                    crate::image::NameComponent::Num(n) => n.to_string(),
-                })
-                .collect())
-        })
-        .collect()
+    let component = |c: &crate::image::NameComponent<'_>| match c {
+        crate::image::NameComponent::Str(s) => Ok(s.to_string()),
+        crate::image::NameComponent::Num(_) => {
+            Err(crate::error::corrupt("ill-formed import: a number"))
+        }
+    };
+    let name = |i: &crate::module::Import| {
+        let components = img.name_components(i.module)?;
+        components.iter().map(component).collect()
+    };
+    data.imports.iter().map(name).collect()
 }
 
 /// Open the import closure of `roots` with every part of every module (what a non-`module`
@@ -122,6 +124,7 @@ pub fn open_closure(search: &SearchPath, roots: &[ModName]) -> Result<Vec<Closur
         })?;
         let image = Image::open_module(&path)?;
         let data = ModuleData::read(&image, image.root()).map_err(|e| e.in_file(&path))?;
+        crate::agree::listed(&image, &data).map_err(|e| e.in_file(&path))?;
         let imports = imports_of(&image, &data).map_err(|e| e.in_file(&path))?;
         stack.push((
             ClosureModule {

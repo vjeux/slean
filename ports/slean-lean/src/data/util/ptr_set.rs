@@ -20,6 +20,7 @@ impl KeyOps for PtrOps {
     }
 }
 
+/// A capacity that fits no machine word is one no memory holds (`bucket_count` ends the process).
 fn capacity(n: &Nat) -> usize {
     n.to_u64().map_or(usize::MAX, |n| n as usize)
 }

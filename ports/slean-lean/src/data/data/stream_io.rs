@@ -175,13 +175,15 @@ fn read_header_fields(h: &Stream) -> IoResult<Vec<(LString, LString)>> {
 fn read_lsp_header(h: &Stream) -> IoResult<Nat> {
     let fields = read_header_fields(h)?;
     match fields.iter().find(|(k, _)| k.as_str() == "Content-Length") {
-        Some((_, length)) => match string_to_nat_q(length.as_str()) {
-            Some(n) => Ok(n),
-            None => Err(user_error(format!(
-                "Content-Length header field value '{}' is not a Nat",
-                length.as_str()
-            ))),
-        },
+        Some((_, length)) => {
+            match slean_init::core_data::init::data::string::slice::str_to_nat_q(length.as_str()) {
+                Some(n) => Ok(n),
+                None => Err(user_error(format!(
+                    "Content-Length header field value '{}' is not a Nat",
+                    length.as_str()
+                ))),
+            }
+        }
         None => {
             let shown: Vec<String> = fields
                 .iter()
@@ -193,29 +195,6 @@ fn read_lsp_header(h: &Stream) -> IoResult<Nat> {
             )))
         }
     }
-}
-/// `String.toNat? s` (v4.36: `_` separates digits, never leading, trailing or doubled).
-fn string_to_nat_q(s: &str) -> Option<Nat> {
-    let mut last_was_digit = false;
-    for c in s.chars() {
-        if c == '_' {
-            if !last_was_digit {
-                return None;
-            }
-            last_was_digit = false;
-        } else if c.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return None;
-        }
-    }
-    if !last_was_digit {
-        return None;
-    }
-    let ten = Nat::small(10);
-    Some(s.chars().filter(|c| *c != '_').fold(Nat::small(0), |n, c| {
-        n.mul(&ten).add(&Nat::small((c as u8 - b'0') as usize))
-    }))
 }
 /// `IO.FS.Stream.readLspMessage h`.
 #[lean_obj::lean_export("Lean.IO.FS.Stream.readLspMessage", io, boxed)]

@@ -1,0 +1,11 @@
+computes_on_the_left: reject
+computes_on_the_right: reject
+found_different_and_turned: reject
+found_equal_and_turned: reject
+found_different_and_asked_again: reject
+under_a_function: reject
+under_a_function_turned: reject
+a_part_found_equal_before: reject
+found_different_then_a_part_equal: reject
+found_different_then_a_part_s_part_equal: reject
+found_different_then_a_larger_part_equal: reject

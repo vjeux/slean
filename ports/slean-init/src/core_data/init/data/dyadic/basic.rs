@@ -1,6 +1,7 @@
 //! Init/Data/Dyadic/Basic.lean (Lean 4, Apache 2.0) (spec 002 FR28): dyadic rationals, `zero` or
 //! `ofOdd n k` (`n * 2^(-k)` with `n` odd), and their arithmetic as Lean defines it.
 
+use crate::arith::num::int_pow;
 use lean_obj::{Int, Nat, Obj, Value};
 use lean_types::init::data::dyadic::basic::Dyadic;
 use lean_types::init::data::rat::basic::Rat;
@@ -107,18 +108,7 @@ pub fn dyadic_pow(x: Dyadic, i: Nat) -> Dyadic {
                 Dyadic::zero()
             }
         }
-        Some((n, k)) => {
-            let e = i.to_u64().expect("a dyadic exponent fits in 64 bits");
-            let (mut acc, mut base, mut e2) = (Int::from_i64(1), n, e);
-            while e2 > 0 {
-                if e2 & 1 == 1 {
-                    acc = acc.mul(&base);
-                }
-                base = base.mul(&base);
-                e2 >>= 1;
-            }
-            of_odd(acc, k.mul(&Int::of_nat(&i)))
-        }
+        Some((n, k)) => of_odd(int_pow(&n, &i), k.mul(&i.to_int())),
     }
 }
 

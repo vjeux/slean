@@ -35,6 +35,8 @@ pub(super) fn has_inline(name: &str) -> bool {
 const INTS: &[&str] = &[
     "lean_int_add",
     "lean_int_sub",
+    "lean_int_mul",
+    "lean_int_neg",
     "lean_int_dec_eq",
     "lean_int_dec_lt",
     "lean_int_dec_le",
@@ -175,6 +177,14 @@ fn uint_op(name: &str) -> Option<(ir::Type, UOp)> {
     Some((ty, op))
 }
 
+/// spec 015 FR27: a small-integer operation of two operands compiled inline.
+#[derive(Clone, Copy)]
+enum IntOp {
+    Add,
+    Sub,
+    Mul,
+}
+
 /// `a[i]!`'s default value: a value, or a variable bound to a constant computed once (spec 015
 /// FR48), read only when the index is out of bounds.
 pub(super) enum ArrayDefault {
@@ -183,7 +193,7 @@ pub(super) enum ArrayDefault {
 }
 
 /// spec 047 FR3: what is known of a natural number argument of an inline primitive: its range,
-/// with the bounds the kernel types give, and its value when the IR defines it as a literal.
+/// and its value when the IR defines it as a literal.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Known {
     pub range: Range,
@@ -196,9 +206,7 @@ impl Known {
         literal: None,
     };
 
-    /// A small number, so a scalar: its tag test can go (spec 047 FR4: a value only a false proof
-    /// makes a big number then gives a wrong number, never a pointer, as every result such code
-    /// makes is a scalar).
+    /// A small number, so a scalar: its tag test can go.
     fn scalar(&self) -> bool {
         self.range.small()
     }
@@ -248,8 +256,10 @@ impl Translator<'_, '_> {
                 "lean_nat_big_le",
                 k(0).scalar() && k(1).scalar(),
             ),
-            "lean_int_add" => self.int_add_sub(args[0], args[1], true),
-            "lean_int_sub" => self.int_add_sub(args[0], args[1], false),
+            "lean_int_add" => self.int_arith(args[0], args[1], IntOp::Add),
+            "lean_int_sub" => self.int_arith(args[0], args[1], IntOp::Sub),
+            "lean_int_mul" => self.int_arith(args[0], args[1], IntOp::Mul),
+            "lean_int_neg" => self.int_neg(args[0]),
             "lean_int_dec_eq" => self.int_cmp(args[0], args[1], IntCC::Equal, "lean_int_big_eq"),
             "lean_int_dec_lt" => {
                 self.int_cmp(args[0], args[1], IntCC::SignedLessThan, "lean_int_big_lt")
@@ -312,19 +322,7 @@ impl Translator<'_, '_> {
             "lean_string_uget_byte_fast" => self.string_byte(args[0], args[1], types::I8),
             "lean_string_utf8_get_fast" => self.string_utf8_get_fast(args[0], args[1]),
             "lean_string_utf8_next_fast" => self.string_utf8_next_fast(args[0], args[1]),
-            "lean_string_utf8_at_end" => {
-                // `!lean_is_scalar(i) || lean_unbox(i) >= lean_string_size(s) - 1`, branch free.
-                let tag = self.b.ins().band_imm_u(args[1], 1);
-                let big = self.b.ins().icmp_imm_u(IntCC::Equal, tag, 0);
-                let i = self.unbox_small(args[1]);
-                let size = self.b.ins().load(types::I64, NOTRAP, args[0], 8);
-                let last = self.b.ins().iadd_imm_s(size, -1);
-                let end = self
-                    .b
-                    .ins()
-                    .icmp(IntCC::UnsignedGreaterThanOrEqual, i, last);
-                self.b.ins().bor(big, end)
-            }
+            "lean_string_utf8_at_end" => self.string_at_end(args[0], args[1]),
             "lean_string_dec_eq" => self.string_dec_eq(args[0], args[1]),
             "lean_array_get_borrowed" => self.array_get(
                 ArrayDefault::Value(args[0]),
@@ -445,6 +443,11 @@ impl Translator<'_, '_> {
         v
     }
 
+    /// Whether this code boxed `v` from a number ([`Self::box_usize_small`]): a scalar.
+    fn boxed_here(&self, v: ir::Value) -> bool {
+        self.facts.unboxed.contains_key(&v)
+    }
+
     /// The number the boxed small `Nat` `v` holds: the value this code boxed it from (spec 015
     /// FR49), else `v >> 1`.
     pub(super) fn unbox_small(&mut self, v: ir::Value) -> ir::Value {
@@ -560,6 +563,10 @@ impl Translator<'_, '_> {
 
     /// `lean_usize_to_nat`.
     fn usize_to_nat(&mut self, n: ir::Value) -> ir::Value {
+        // spec 047 FR15: a number known small (`h &&& 31`) is boxed without the test.
+        if self.top_bit_clear(n) {
+            return self.box_usize_small(n);
+        }
         // `n <= LEAN_MAX_SMALL_NAT` (`i64::MAX`): its top bit is clear.
         let small = self
             .b
@@ -606,7 +613,9 @@ impl Translator<'_, '_> {
         self.nat_binop_known(a, b, false, ty, slow_name, fast)
     }
 
-    /// [`Self::nat_binop`], only `fast` when both operands are known scalars (spec 047 FR3).
+    /// [`Self::nat_binop`], only `fast` when both operands are known scalars: by the IR's facts
+    /// (spec 047 FR3), or boxed by this code from their numbers (spec 047 FR16: `USize.toNat`'s
+    /// result, an array's size).
     fn nat_binop_known(
         &mut self,
         a: ir::Value,
@@ -616,7 +625,7 @@ impl Translator<'_, '_> {
         slow_name: &str,
         fast: impl FnOnce(&mut Self, ir::Value, ir::Value) -> ir::Value,
     ) -> ir::Value {
-        if scalars {
+        if scalars || self.boxed_here(a) && self.boxed_here(b) {
             return fast(self, a, b);
         }
         let both = self.b.ins().band(a, b);
@@ -656,23 +665,22 @@ impl Translator<'_, '_> {
             let s = self.b.ins().iadd_imm_s(s, -1);
             return self.b.ins().bor_imm_u(s, 1);
         }
+        // spec 047 FR14: the tag test, then the carry branched on as the `add` sets it (a carry
+        // combined with the tag test into one condition is materialized: `setb`, `movzx`, `cmp`).
         let both = self.b.ins().band(a, b);
         let scalar = self.b.ins().band_imm_u(both, 1);
-        let a1 = self.b.ins().iadd_imm_s(a, -1);
-        let (sum, carry) = self.b.ins().uadd_overflow(a1, b);
-        let carry = self.b.ins().uextend(types::I64, carry);
-        let ok = self.b.ins().icmp(IntCC::UnsignedGreaterThan, scalar, carry);
-        let slow = self.b.create_block();
+        let add = self.b.create_block();
         let small = self.b.create_block();
         let big = self.b.create_block();
         let join = self.b.create_block();
         let r = self.b.append_block_param(join, types::I64);
-        self.b.set_cold_block(slow);
         self.b.set_cold_block(small);
         self.b.set_cold_block(big);
-        self.b.ins().brif(ok, join, &[sum.into()], slow, &[]);
-        self.b.switch_to_block(slow);
-        self.b.ins().brif(scalar, small, &[], big, &[]);
+        self.b.ins().brif(scalar, add, &[], big, &[]);
+        self.b.switch_to_block(add);
+        let a1 = self.b.ins().iadd_imm_s(a, -1);
+        let (sum, carry) = self.b.ins().uadd_overflow(a1, b);
+        self.b.ins().brif(carry, small, &[], join, &[sum.into()]);
         self.b.switch_to_block(small);
         let x = self.unbox_small(a);
         let y = self.unbox_small(b);
@@ -702,17 +710,19 @@ impl Translator<'_, '_> {
         }
         self.nat_binop_known(a, b, scalars, types::I64, "lean_nat_big_sub", |t, a, b| {
             // Boxing preserves order; `box(x - y) == a - b + 1`.
-            let lt = t.b.ins().icmp(IntCC::UnsignedLessThan, a, b);
+            let ge = t.b.ins().icmp(IntCC::UnsignedGreaterThanOrEqual, a, b);
             let d = t.b.ins().isub(a, b);
             let r = t.b.ins().iadd_imm_s(d, 1);
-            // A scalar even for operands only types say are (spec 047 FR4).
+            // A scalar whatever the operands are (spec 047 FR4).
             let r = if scalars {
                 t.b.ins().bor_imm_u(r, 1)
             } else {
                 r
             };
+            // spec 015 FR66: the boxed 0 the value a `cmov` replaces, an immediate moved into its
+            // register (as the alternative read, a constant was read from the constant pool).
             let zero = t.b.ins().iconst(types::I64, 1);
-            t.b.ins().select(lt, zero, r)
+            t.b.ins().select(ge, r, zero)
         })
     }
 
@@ -731,6 +741,52 @@ impl Translator<'_, '_> {
             let y = self.unbox_small(b);
             let r = self.b.ins().imul(x, y);
             return self.box_usize_small(r);
+        }
+        // spec 047 FR13: by a literal k of at least 2 the product is small exactly when the other
+        // factor is at most `MAX_SMALL / k`: one compare, no high half of the product.
+        let lit = |k: &Known| k.literal.filter(|&n| (2..=u32::MAX as u128).contains(&n));
+        let by_literal = match (lit(&kb), lit(&ka)) {
+            (Some(k), _) => Some((a, b, ka, k)),
+            (None, Some(k)) => Some((b, a, kb, k)),
+            _ => None,
+        };
+        if let Some((x, lit_box, kx, k)) = by_literal {
+            return self.nat_binop_known(
+                x,
+                lit_box,
+                kx.scalar(),
+                types::I64,
+                "lean_nat_big_mul",
+                |t, x, _| {
+                    let xu = t.unbox_small(x);
+                    let over = t.b.ins().icmp_imm_u(
+                        IntCC::UnsignedGreaterThan,
+                        xu,
+                        (MAX_SMALL / k) as i64,
+                    );
+                    let ok_blk = t.b.create_block();
+                    let over_blk = t.b.create_block();
+                    let join = t.b.create_block();
+                    let res = t.b.append_block_param(join, types::I64);
+                    t.b.set_cold_block(over_blk);
+                    t.b.ins().brif(over, over_blk, &[], ok_blk, &[]);
+                    t.b.switch_to_block(ok_blk);
+                    let r = t.b.ins().imul_imm_u(xu, k as i64);
+                    let v = t.box_usize_small(r);
+                    t.b.ins().jump(join, &[v.into()]);
+                    t.b.switch_to_block(over_blk);
+                    let kv = t.b.ins().iconst(types::I64, k as i64);
+                    let v = t.call_c(
+                        "lean_nat_overflow_mul",
+                        &[xu, kv],
+                        &[types::I64, types::I64],
+                        types::I64,
+                    );
+                    t.b.ins().jump(join, &[v.into()]);
+                    t.b.switch_to_block(join);
+                    res
+                },
+            );
         }
         self.nat_binop_known(a, b, scalars, types::I64, "lean_nat_big_mul", |t, a, b| {
             let x = t.unbox_small(a);
@@ -763,8 +819,7 @@ impl Translator<'_, '_> {
     }
 
     /// spec 047 FR3/FR5: by a nonzero literal divisor, no zero test (a power of two: a shift or a
-    /// mask); a divisor only a type says is nonzero keeps the branch-free test, so a false proof
-    /// never divides by zero.
+    /// mask); any other divisor keeps the branch-free test.
     fn nat_div_mod(
         &mut self,
         a: ir::Value,
@@ -817,7 +872,7 @@ impl Translator<'_, '_> {
                 let r = t.b.ins().urem(x, d);
                 let br = t.box_usize_small(r);
                 let r = t.b.ins().select(zero, a, br);
-                // `x % 0 = x`: a scalar even for an `x` only types say is (spec 047 FR4).
+                // `x % 0 = x`: a scalar whatever `x` is (spec 047 FR4).
                 if scalars {
                     t.b.ins().bor_imm_u(r, 1)
                 } else {
@@ -834,50 +889,99 @@ impl Translator<'_, '_> {
         self.b.ins().sextend(types::I64, x)
     }
 
-    /// spec 015 FR27: `lean_int_add` / `lean_int_sub` as `lean.h` inlines them: two small integers
-    /// give a small result when it fits `LEAN_MIN_SMALL_INT..=LEAN_MAX_SMALL_INT`
-    /// (`lean_int64_to_int`), else a big one; any big operand takes `lean_int_big_*`.
-    fn int_add_sub(&mut self, a: ir::Value, b: ir::Value, add: bool) -> ir::Value {
-        let slow = if add {
-            "lean_int_big_add"
-        } else {
-            "lean_int_big_sub"
+    /// spec 015 FR67: `lean_string_utf8_at_end(s, i)`, `!lean_is_scalar(i) || lean_unbox(i) >=
+    /// lean_string_size(s) - 1`, as one comparison of words, which a `case` on it branches on: a
+    /// position `2k + 1` (boxed) is at the end exactly when it is at least `2 * size - 1` (the size
+    /// counts the terminator, so it is at least 1, and an object's size is far below `2^62`), and a
+    /// big position (an even word) with its top bit set is above any such bound. Two conditions
+    /// or-ed together were each materialized (`sete`, `setae`, `or`, `test`).
+    fn string_at_end(&mut self, s: ir::Value, i: ir::Value) -> ir::Value {
+        let even = self.b.ins().bnot(i);
+        let top = self.b.ins().ishl_imm_u(even, 63);
+        let word = self.b.ins().bor(i, top);
+        let size = self.b.ins().load(types::I64, NOTRAP, s, 8);
+        let twice = self.b.ins().iadd(size, size);
+        let bound = self.b.ins().iadd_imm_s(twice, -1);
+        self.b
+            .ins()
+            .icmp(IntCC::UnsignedGreaterThanOrEqual, word, bound)
+    }
+
+    /// spec 015 FR27: `lean_int_add` / `lean_int_sub` / `lean_int_mul` as `lean.h` inlines them:
+    /// two small integers give a small result when it fits `LEAN_MIN_SMALL_INT..=LEAN_MAX_SMALL_INT`
+    /// (`lean_int64_to_int`), else a big one; any big operand takes `lean_int_big_*`. The values
+    /// are 32-bit, so their product fits 64 bits as their sum does.
+    fn int_arith(&mut self, a: ir::Value, b: ir::Value, op: IntOp) -> ir::Value {
+        let slow = match op {
+            IntOp::Add => "lean_int_big_add",
+            IntOp::Sub => "lean_int_big_sub",
+            IntOp::Mul => "lean_int_big_mul",
         };
         self.nat_binop(a, b, types::I64, slow, |t, a, b| {
             let x = t.int_unbox(a);
             let y = t.int_unbox(b);
-            let v = if add {
-                t.b.ins().iadd(x, y)
-            } else {
-                t.b.ins().isub(x, y)
+            let v = match op {
+                IntOp::Add => t.b.ins().iadd(x, y),
+                IntOp::Sub => t.b.ins().isub(x, y),
+                IntOp::Mul => t.b.ins().imul(x, y),
             };
-            let lo =
-                t.b.ins()
-                    .icmp_imm_s(IntCC::SignedGreaterThanOrEqual, v, i32::MIN as i64);
-            let hi =
-                t.b.ins()
-                    .icmp_imm_s(IntCC::SignedLessThanOrEqual, v, i32::MAX as i64);
-            let small = t.b.ins().band(lo, hi);
-            let fast = t.b.create_block();
-            let big = t.b.create_block();
-            let join = t.b.create_block();
-            let r = t.b.append_block_param(join, types::I64);
-            t.b.set_cold_block(big);
-            t.b.ins().brif(small, fast, &[], big, &[]);
-            t.b.switch_to_block(fast);
-            // `lean_box((unsigned)((int)n))`: the number's 32 bits zero extended, the only box
-            // of a small integer (C compares two such boxes as words, `lean_int_eq`).
-            let w = t.b.ins().ireduce(types::I32, v);
-            let z = t.b.ins().uextend(types::I64, w);
-            let s = t.b.ins().ishl_imm_u(z, 1);
-            let boxed = t.b.ins().bor_imm_u(s, 1);
-            t.b.ins().jump(join, &[boxed.into()]);
-            t.b.switch_to_block(big);
-            let o = t.call_c("lean_big_int64_to_int", &[v], &[types::I64], types::I64);
-            t.b.ins().jump(join, &[o.into()]);
-            t.b.switch_to_block(join);
-            r
+            t.int64_to_int(v)
         })
+    }
+
+    /// spec 015 FR27: `lean_int_neg` as `lean.h` inlines it: a small integer's negation
+    /// (`lean_int64_to_int`), a big one's `lean_int_big_neg`.
+    fn int_neg(&mut self, a: ir::Value) -> ir::Value {
+        let scalar = self.b.ins().band_imm_u(a, 1);
+        let fast = self.b.create_block();
+        let slow = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.set_cold_block(slow);
+        self.b.ins().brif(scalar, fast, &[], slow, &[]);
+        self.b.switch_to_block(fast);
+        let x = self.int_unbox(a);
+        let v = self.b.ins().ineg(x);
+        let v = self.int64_to_int(v);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(slow);
+        let v = self.call_c("lean_int_big_neg", &[a], &[types::I64], types::I64);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
+    /// `lean_int64_to_int`: `v` small (`LEAN_MIN_SMALL_INT..=LEAN_MAX_SMALL_INT`) boxed, else a big
+    /// integer (cold).
+    fn int64_to_int(&mut self, v: ir::Value) -> ir::Value {
+        let lo = self
+            .b
+            .ins()
+            .icmp_imm_s(IntCC::SignedGreaterThanOrEqual, v, i32::MIN as i64);
+        let hi = self
+            .b
+            .ins()
+            .icmp_imm_s(IntCC::SignedLessThanOrEqual, v, i32::MAX as i64);
+        let small = self.b.ins().band(lo, hi);
+        let fast = self.b.create_block();
+        let big = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.set_cold_block(big);
+        self.b.ins().brif(small, fast, &[], big, &[]);
+        self.b.switch_to_block(fast);
+        // `lean_box((unsigned)((int)n))`: the number's 32 bits zero extended, the only box
+        // of a small integer (C compares two such boxes as words, `lean_int_eq`).
+        let w = self.b.ins().ireduce(types::I32, v);
+        let z = self.b.ins().uextend(types::I64, w);
+        let s = self.b.ins().ishl_imm_u(z, 1);
+        let boxed = self.b.ins().bor_imm_u(s, 1);
+        self.b.ins().jump(join, &[boxed.into()]);
+        self.b.switch_to_block(big);
+        let o = self.call_c("lean_big_int64_to_int", &[v], &[types::I64], types::I64);
+        self.b.ins().jump(join, &[o.into()]);
+        self.b.switch_to_block(join);
+        r
     }
 
     /// spec 015 FR27: `lean_int_dec_eq` / `_lt` / `_le` on two small integers compare their values.
@@ -898,6 +1002,11 @@ impl Translator<'_, '_> {
         slow: &str,
         scalars: bool,
     ) -> ir::Value {
+        // spec 047 FR16: two numbers this code boxed compare as the numbers themselves (no box made
+        // for the comparison: an array's size was boxed only to be compared).
+        if let (Some(&x), Some(&y)) = (self.facts.unboxed.get(&a), self.facts.unboxed.get(&b)) {
+            return self.b.ins().icmp(cc, x, y);
+        }
         // Boxed small numbers compare like the numbers.
         self.nat_binop_known(a, b, scalars, types::I8, slow, |t, a, b| {
             t.b.ins().icmp(cc, a, b)
@@ -916,8 +1025,7 @@ impl Translator<'_, '_> {
     }
 
     /// `lean_array_get` / `lean_array_get_borrowed`; `small`: the index is known small (spec 047
-    /// FR3: no tag test; a big index a false proof let through is out of bounds, as its address
-    /// halved is past any size). `def` is read in the out-of-bounds path alone (spec 015 FR48).
+    /// FR3: no tag test). `def` is read in the out-of-bounds path alone (spec 015 FR48).
     pub(super) fn array_get(
         &mut self,
         def: ArrayDefault,
@@ -947,12 +1055,14 @@ impl Translator<'_, '_> {
         let v = self.array_elem(a, idx, owned);
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(panic);
-        let def = match def {
-            ArrayDefault::Value(v) => v,
-            ArrayDefault::Var(x) => self.get(x),
-        };
-        self.inc(def, 1, true);
-        let v = self.call_c("lean_array_get_panic", &[def], &[types::I64], types::I64);
+        let v = self.cold_code(|t| {
+            let def = match def {
+                ArrayDefault::Value(v) => v,
+                ArrayDefault::Var(x) => t.get(x),
+            };
+            t.inc(def, 1, true);
+            t.call_c("lean_array_get_panic", &[def], &[types::I64], types::I64)
+        });
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
         r
@@ -1030,7 +1140,7 @@ impl Translator<'_, '_> {
         self.b.switch_to_block(in_place);
         let p = self.b.ins().iadd(a, size);
         self.b.ins().store(NOTRAP, byte, p, 24);
-        let grown = self.b.ins().iadd_imm(size, 1);
+        let grown = self.b.ins().iadd_imm_u(size, 1);
         self.b.ins().store(NOTRAP, grown, a, 8);
         self.b.ins().jump(join, &[a.into()]);
         self.b.switch_to_block(slow);

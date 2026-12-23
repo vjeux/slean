@@ -61,7 +61,7 @@ pub fn exportable(name: &str) -> bool {
     // Everything the symbol table holds (`build_win_symtab`'s Lean-ABI names, which a Linux
     // library exports dynamically: Lean's compiled functions and data, `lp_` for a package's, the
     // runtime's C ABI, the module initializers, and slean's own C entry points such as the
-    // `slean_aot_resolve` that compiled shims call), but the table's own entry (its lookup), which
+    // `slean_ir_add_heartbeats` that compiled shims call), but the table's own entry (its lookup), which
     // the main DLL exports itself.
     !name.is_empty() && !name.starts_with("slean_win_symtab")
 }
@@ -491,7 +491,7 @@ mod tests {
             "lean_alloc_small",
             "initialize_Init_Prelude",
             "slean_win_symtab_lookup",
-            "slean_aot_resolve",
+            "slean_ir_throw",
             "l___private_Lean_Elab_0__foo",
         ]);
         let data: BTreeSet<String> = ["l_Lean_instInhabited".to_string()].into();
@@ -504,7 +504,7 @@ mod tests {
                 "initialize_Init_Prelude",
                 "l_Lean_instInhabited",
                 "lean_alloc_small",
-                "slean_aot_resolve",
+                "slean_ir_throw",
                 "l_List_map",
                 "l_Std_HashMap_insert",
                 "l_Lean_Meta_run",

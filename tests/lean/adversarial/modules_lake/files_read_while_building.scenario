@@ -1,0 +1,63 @@
+What a module's build reads besides its imports: a text file included in it, a file an `#eval` reads, the
+file's own position and name, and a file `needs` names. Lake follows a file only where the lakefile says
+so, so an edit of the text alone builds nothing in one library and builds again in the other, and any
+later build of the module sees the new text.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv", "Follows", "main"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[input_file]]
+name = "words"
+path = "data/words.txt"
+text = true
+
+[[lean_lib]]
+name = "Follows"
+needs = ["words"]
+
+[[lean_exe]]
+name = "main"
+root = "Main"
+--! file data/words.txt
+one two
+--! file data/read.txt
+alpha
+--! file Adv/Included.lean
+def Adv.words : String := include_str "../data/words.txt"
+--! file Adv/Reads.lean
+import Lean
+open Lean Elab Term
+elab "file_text" : term => return mkStrLit (← IO.FS.readFile "data/read.txt")
+def Adv.read : String := file_text
+def Adv.whereabouts : String := toString decl_name%
+--! file Follows.lean
+def Follows.words : String := include_str "data/words.txt"
+--! file Main.lean
+import Adv.Included
+import Adv.Reads
+import Follows
+def main : IO Unit := IO.println s!"{repr Adv.words} {repr Adv.read} {repr Follows.words}"
+--! probe
+import Follows
+#eval (Adv.words, Adv.read, Follows.words)
+--! step both texts
+--! file data/words.txt
+three four five
+--! file data/read.txt
+beta
+--! step and the modules' own texts
+--! edit Adv/Included.lean: def Adv.words ==> def Adv.version : Nat := 2\ndef Adv.words
+--! edit Adv/Reads.lean: def Adv.read ==> def Adv.version' : Nat := 2\ndef Adv.read
+--! step the texts back, the modules not
+--! file data/words.txt
+one two
+--! file data/read.txt
+alpha
+--! step the modules back, too
+--! edit Adv/Included.lean: def Adv.version : Nat := 2\n ==> \n
+--! edit Adv/Reads.lean: def Adv.version' : Nat := 2\n ==> \n

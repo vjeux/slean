@@ -443,10 +443,8 @@ use lean_types::monad::LemmaM;
 
 /// `LemmaM.addLemma lemma`.
 pub fn lemma_add_lemma(m: &mut LemmaM<'_>, lemma: SatAtBVLogical) {
-    m.state().update(|s| {
-        let lemmas = s.lemmas().clone().push(lemma);
-        s.with_lemmas(lemmas)
-    });
+    m.state()
+        .update(|s| s.update_lemmas(|lemmas| lemmas.push(lemma)));
 }
 
 /// `LemmaM.resetLemmas`.
@@ -984,14 +982,6 @@ pub fn modify_theory_state(
         let ts = f(s.theory_state().clone());
         s.with_theory_state(ts)
     });
-}
-
-/// `ReifyM.getHyps`: the hypotheses being reflected.
-pub fn get_hyps(
-    m: &mut ReifyM<'_>,
-) -> LArray<lean_types::lean::meta::tactic::bv_decide::normalize::hyp::Hyp> {
-    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::ContextApi;
-    m.ctx().hypotheses().clone()
 }
 
 /// `ReifyM.simplifyBinaryProof' mkFRefl fst fproof mkSRefl snd sproof`

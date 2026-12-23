@@ -19,7 +19,7 @@ pub struct Params {
     interactive: bool,
 }
 
-#[lean_obj::lean_struct("Lean.Meta.Grind.Result")]
+#[lean_obj::lean_struct("Lean.Meta.Grind.Result", carries)]
 pub struct Result {
     identity: crate::init::prelude::Name,
     #[lean("failure?")]

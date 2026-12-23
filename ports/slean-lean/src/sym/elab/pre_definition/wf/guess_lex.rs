@@ -1855,7 +1855,7 @@ pub fn collect_rec_calls(
             unary_pre_def.value().clone(),
             num_fixed.saturating_add(1),
             |m, xs, body| {
-                if xs.len() != num_fixed + 1 {
+                if xs.len().checked_sub(1) != Some(num_fixed) {
                     return crate::sym::elab::pre_definition::util::throw(
                         m,
                         of_str("Unexpected number of lambdas in unary pre-definition"),
@@ -1866,7 +1866,7 @@ pub fn collect_rec_calls(
                 let name = unary_pre_def.decl_name().clone();
                 let calls =
                     with_rec_apps_with(m, &name, num_fixed, param, body, &mut |m, param, args| {
-                        if args.len() < num_fixed + 1 {
+                        if args.len() <= num_fixed {
                             return crate::sym::elab::pre_definition::util::throw(
                                 m,
                                 of_str("Insufficient arguments in recursive call"),

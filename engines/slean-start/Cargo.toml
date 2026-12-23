@@ -1,0 +1,26 @@
+[package]
+name = "slean-start"
+description = "A Windows toolchain's lake.exe, leanc.exe, ...: starts the lean.exe beside it as that tool (spec 035 FR38)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# None elsewhere: a Linux or macOS toolchain's tools are links to `lean`.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Console",
+    "Win32_System_Environment",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
+
+[[bin]]
+name = "slean-start"
+path = "src/main.rs"
+
+# Its own `main`: the test's program is also the `lean.exe` that the starter starts.
+[[test]]
+name = "start"
+harness = false

@@ -45,10 +45,6 @@ fn priv_decl(name: &str) -> String {
 }
 
 /// `Lean.Grind.Linarith.Poly.isSorted p`: the variables in decreasing order.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.Lean.Grind.Linarith.Poly.isSorted",
-    boxed
-)]
 pub fn poly_is_sorted(p: &Poly) -> bool {
     let mut prev: Option<&Nat> = None;
     let mut p = p;
@@ -65,10 +61,6 @@ pub fn poly_is_sorted(p: &Poly) -> bool {
 }
 
 /// `Lean.Grind.Linarith.Poly.checkCoeffs p`: no coefficient is `0`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.Lean.Grind.Linarith.Poly.checkCoeffs",
-    boxed
-)]
 pub fn poly_check_coeffs(p: &Poly) -> bool {
     let zero = Int::from_i64(0);
     let mut p = p;

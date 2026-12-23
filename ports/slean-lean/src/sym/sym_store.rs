@@ -1,341 +1,107 @@
-//! Flat-arena thread-local stores for `SymM`'s `AlphaShareCommonState` and `Sym.State` caches
-//! (`inferType`, `getLevel`, `isDefEqI`, `Canon.State`) (spec 027 FR26).
-//!
-//! Follows the exact `ExternalValue` + `Kept<Pool>` pattern of `grind::egraph_store`:
-//! - Tokens (`AlphaShareToken`, `SymCacheToken`) are 16-byte `Send + Sync + 'static` structs with
-//!   zero `Obj` fields, stored in `AlphaShareCommonState.set` and `SymState.infer_type` (field 4).
-//! - Exclusive updates (`token.is_exclusive()`) mutate flat Rust `FxHashMap`/`FxHashSet` slots in
-//!   place with zero `PersistentHashSet`/`PersistentHashMap`/`ExprPtr`/`AlphaKey` allocations.
-//! - Shared states (`!token.is_exclusive()`, e.g. after `saveState`) clone the flat slot on first
-//!   mutation, preserving exact persistent semantics.
-//! - `Drop` queues slot ids for deferred recycling without touching Lean RCs or panicking inside
-//!   the finalizer; `release()` frees all pools on worker idle / thread exit (spec 003 FR17,
-//!   spec 010 FR24).
+//! `SymM`'s hash-consed terms (`AlphaShareCommon.State.set`) and the caches of `Sym.State`
+//! (`inferType`, `getLevel`, `defEqI`, `canon`), in the maps Lean has for them, which any code can read
+//! and make (spec 003 FR27).
 
+use crate::core::rt::fields::modify_field;
 use crate::sym::alpha_share_common_safe::{alpha_eq, alpha_hash, is_reducible_ref};
 use crate::sym::expr_ptr::is_same_expr;
-use lean_obj::external::{ManagedClass, ManagedValue};
 use lean_obj::{Obj, Value};
-use lean_types::lean::expr::{Expr, ExprApi as _, ExprView};
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
+use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::alpha_share_common::{
-    AlphaShareCommonState, AlphaShareCommonStateApi as _, Context as ShareCtx,
-    ContextApi as ShareCtxApi,
+    AlphaKey, AlphaShareCommonState, AlphaShareCommonStateApi as _, Context as ShareCtx,
+    ContextApi as _,
 };
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi as _};
-use lean_types::lean::meta::sym::sym_m::{SymState, SymStateApi};
+use lean_types::lean::meta::sym::sym_m::{CanonState, SymState, SymStateApi as _};
 use lean_types::lean_std::data::hash_map::basic::HashMap as LeanHashMap;
 use lean_types::monad::SymM;
-use rustc_hash::{FxHashMap, FxHashSet};
-use slean_rt::containers::HashMapExt as _;
-use smallvec::SmallVec;
-use std::hash::{Hash, Hasher};
-use std::sync::OnceLock;
+use lean_types::prelude::*;
+use lean_types::{Boxed, Prod};
+use rustc_hash::FxHashMap;
+use slean_rt::containers::key::KeyOps;
+use slean_rt::containers::phash_map::raw;
+use slean_rt::containers::{HashMapExt as _, PersistentHashMapExt as _, PersistentHashSetExt as _};
 
-/// Field index of `infer_type` in `SymState` (`ports/lean-types/src/lean/meta/sym/sym_m.rs`;
-/// slot 5 on Lean v4.37.0, after `proof_inst_info_f_var` and `let_value`).
-pub(crate) const SYM_STATE_INFER_TYPE_FIELD: usize = 5;
-
-// -----------------------------------------------------------------------------
-// AlphaShareCommon flat-arena store (ManagedClass, zero TLS pools: spec 003 FR22)
-// -----------------------------------------------------------------------------
-
-fn alpha_class() -> ManagedClass<AlphaShareSlot> {
-    static CLASS: OnceLock<ManagedClass<AlphaShareSlot>> = OnceLock::new();
-    *CLASS.get_or_init(ManagedClass::<AlphaShareSlot>::of)
+/// The fields of `Sym.State` this module changes in place.
+mod field {
+    pub const INFER_TYPE: usize = 5;
+    pub const GET_LEVEL: usize = 6;
+    pub const DEF_EQ_I: usize = 8;
+    pub const CANON: usize = 11;
 }
 
-#[derive(Clone, Default)]
-struct AlphaShareSlot {
-    /// Addresses of every expression currently stored as a canonical representative in `buckets`.
-    /// Every address is kept alive by the `Expr` owned inside `buckets`.
-    by_addr: FxHashSet<usize>,
-    /// `alpha_hash(e)` -> canonical representatives with that hash.
-    buckets: FxHashMap<u64, SmallVec<[Expr; 2]>>,
-}
+// ----- The hash-consed terms: a `PHashSet AlphaKey`, whose keys are their terms -----
 
-impl AlphaShareSlot {
-    #[inline]
-    fn find(&self, e: &Expr) -> Option<Expr> {
-        let addr = e.as_obj().addr();
-        if self.by_addr.contains(&addr) {
-            return Some(e.clone());
-        }
-        let h = alpha_hash(e);
-        let bucket = self.buckets.get(&h)?;
-        for prev in bucket {
-            if alpha_eq(e, prev) {
-                return Some(prev.clone());
-            }
-        }
-        None
+/// `AlphaKey`'s `Hashable` and `BEq`.
+struct AlphaOps;
+
+impl KeyOps for AlphaOps {
+    fn hash(&self, k: &Obj) -> u64 {
+        alpha_hash(Expr::cast_ref(k))
     }
-
-    #[inline]
-    fn contains_exact(&self, e: &Expr) -> bool {
-        if self.by_addr.contains(&e.as_obj().addr()) {
-            return true;
-        }
-        self.find(e).is_some_and(|prev| is_same_expr(&prev, e))
-    }
-
-    #[inline]
-    fn save_inc(&mut self, e: Expr) -> Expr {
-        let addr = e.as_obj().addr();
-        if self.by_addr.contains(&addr) {
-            return e;
-        }
-        let h = alpha_hash(&e);
-        if let Some(bucket) = self.buckets.get(&h) {
-            for prev in bucket {
-                if alpha_eq(&e, prev) {
-                    return prev.clone();
-                }
-            }
-        }
-        self.by_addr.insert(addr);
-        self.buckets.entry(h).or_default().push(e.clone());
-        e
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        alpha_eq(Expr::cast_ref(a), Expr::cast_ref(b))
     }
 }
 
-impl ManagedValue for AlphaShareSlot {
-    fn visit_objs(&self, f: &mut dyn FnMut(&Obj)) {
-        for bucket in self.buckets.values() {
-            for e in bucket {
-                f(e.as_obj());
-            }
-        }
-    }
-}
-
-// -----------------------------------------------------------------------------
-// Sym.State cache flat-arena store (`inferType`, `getLevel`, `isDefEqI`, `Canon.State`)
-// -----------------------------------------------------------------------------
-
-#[derive(Clone)]
-pub(crate) struct EqvExprKey {
-    expr: Expr,
-    hash: u32,
-}
-
-impl EqvExprKey {
-    #[inline(always)]
-    fn new(expr: Expr) -> Self {
-        let hash = expr.data() as u32;
-        Self { expr, hash }
-    }
-}
-
-impl PartialEq for EqvExprKey {
-    #[inline(always)]
-    fn eq(&self, other: &Self) -> bool {
-        self.expr.as_obj().addr() == other.expr.as_obj().addr()
-            || (self.hash == other.hash
-                && slean_leanobj::expr_eq::expr_eqv(&self.expr, &other.expr))
-    }
-}
-
-impl Eq for EqvExprKey {}
-
-impl Hash for EqvExprKey {
-    #[inline(always)]
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.hash.hash(state);
-    }
-}
-
-fn sym_cache_class() -> ManagedClass<SymCacheSlot> {
-    static CLASS: OnceLock<ManagedClass<SymCacheSlot>> = OnceLock::new();
-    *CLASS.get_or_init(ManagedClass::<SymCacheSlot>::of)
-}
-
-#[derive(Clone, Default)]
-pub(crate) struct SymCacheSlot {
-    pub(crate) infer_type: FxHashMap<usize, Expr>,
-    pub(crate) get_level: FxHashMap<usize, Level>,
-    pub(crate) def_eq_i: FxHashMap<(usize, usize), bool>,
-    pub(crate) canon_addr: FxHashMap<usize, Expr>,
-    pub(crate) canon: FxHashMap<EqvExprKey, Expr>,
-    pub(crate) canon_in_type_addr: FxHashMap<usize, Expr>,
-    pub(crate) canon_in_type: FxHashMap<EqvExprKey, Expr>,
-    /// Objects kept alive so address keys in `infer_type`/`get_level`/`def_eq_i`/`canon*_addr`
-    /// can never be freed and reused while the `SymState` lives.
-    pub(crate) kept_keys: Vec<Obj>,
-}
-
-impl ManagedValue for SymCacheSlot {
-    fn visit_objs(&self, f: &mut dyn FnMut(&Obj)) {
-        for v in self.infer_type.values() {
-            f(v.as_obj());
-        }
-        for v in self.get_level.values() {
-            f(v.as_obj());
-        }
-        for v in self.canon_addr.values() {
-            f(v.as_obj());
-        }
-        for (k, v) in &self.canon {
-            f(k.expr.as_obj());
-            f(v.as_obj());
-        }
-        for v in self.canon_in_type_addr.values() {
-            f(v.as_obj());
-        }
-        for (k, v) in &self.canon_in_type {
-            f(k.expr.as_obj());
-            f(v.as_obj());
-        }
-        for o in &self.kept_keys {
-            f(o);
-        }
-    }
-}
-
-/// Test probe verifying `AlphaShareSlot` and `SymCacheSlot` owned directly by `ManagedClass` mark
-/// every held `Obj` multi-threaded through `m_foreach`, survive `run_idle_hooks`, COW-clone cleanly
-/// across threads without mutating originals, and drop safely on another thread (`spec 003 FR22`,
-/// `spec 027 FR26`, `spec 044 FR3`).
-#[doc(hidden)]
-pub fn assert_managed_sym_stores_mark_mt_and_cow_across_threads() {
-    use lean_types::lean::expr::LiteralApi as _;
-    let mut a = new_alpha_share_token();
-    let mut c = new_sym_cache_token();
-    let e1 = Expr::lit(lean_types::lean::expr::Literal::str_val(
-        lean_obj::LString::new("sym-alpha-1"),
-    ));
-    let ty1 = Expr::lit(lean_types::lean::expr::Literal::str_val(
-        lean_obj::LString::new("sym-ty-1"),
-    ));
-    let k1 = lean_obj::LString::new("sym-kept-1").into_obj();
-    assert!(e1.as_obj().rc() > 0 && ty1.as_obj().rc() > 0 && k1.rc() > 0);
-    let _ = alpha_save_inc_obj(&mut a, e1.clone());
-    {
-        let slot = sym_cache_class().make_mut(&mut c).expect("SymCacheSlot");
-        slot.infer_type.insert(e1.as_obj().addr(), ty1.clone());
-        slot.kept_keys.push(k1.clone());
-    }
-    slean_rt::task::run_idle_hooks();
-    assert!(alpha_find_obj(&a, &e1).is_some());
-    assert!(
-        sym_cache_class()
-            .get(&c)
-            .unwrap()
-            .infer_type
-            .contains_key(&e1.as_obj().addr())
-    );
-    let sa = lean_obj::Shared::new(a);
-    let sc = lean_obj::Shared::new(c);
-    assert!(sa.get().rc() < 0 && sc.get().rc() < 0);
-    assert!(e1.as_obj().rc() < 0, "AlphaShareSlot Expr marked MT");
-    assert!(
-        ty1.as_obj().rc() < 0,
-        "SymCacheSlot infer_type Expr marked MT"
-    );
-    assert!(k1.rc() < 0, "SymCacheSlot kept_keys Obj marked MT");
-    let (ra, rc) = (sa.clone(), sc.clone());
-    std::thread::spawn(move || {
-        let mut la = ra.into_inner();
-        let mut lc = rc.into_inner();
-        let oa = la.addr();
-        let oc = lc.addr();
-        let e2 = Expr::lit(lean_types::lean::expr::Literal::str_val(
-            lean_obj::LString::new("sym-alpha-2"),
-        ));
-        let _ = alpha_save_inc_obj(&mut la, e2.clone());
-        sym_cache_class()
-            .make_mut(&mut lc)
-            .unwrap()
-            .kept_keys
-            .push(e2.into_obj());
-        assert_ne!(la.addr(), oa, "MT AlphaShareSlot COW-clones on make_mut");
-        assert_ne!(lc.addr(), oc, "MT SymCacheSlot COW-clones on make_mut");
-        assert_eq!(sym_cache_class().get(&lc).unwrap().kept_keys.len(), 2);
-        drop(la);
-        drop(lc);
-    })
-    .join()
-    .unwrap();
-    assert_eq!(sym_cache_class().get(sc.get()).unwrap().kept_keys.len(), 1);
-    drop(sa);
-    drop(sc);
-}
-
-// -----------------------------------------------------------------------------
-// AlphaShareCommon public API
-// -----------------------------------------------------------------------------
-
-/// Allocates a fresh empty flat-arena `AlphaShareSlot` external object.
-pub(crate) fn new_alpha_share_token() -> Obj {
-    alpha_class().wrap(AlphaShareSlot::default())
-}
-
-/// Allocates a fresh empty flat-arena `AlphaShareCommonState`.
+/// An empty `AlphaShareCommon.State`.
 pub(crate) fn new_alpha_share_state() -> AlphaShareCommonState {
-    AlphaShareCommonState::mk(new_alpha_share_token())
+    AlphaShareCommonState::mk(PersistentHashSet::<AlphaKey>::empty().into_obj())
 }
 
-/// Zero-allocation placeholder `AlphaShareCommonState` used only while swapping `share` out of
-/// `SymState` for an exclusive update.
+/// What stands for the state's terms while they are taken out of it.
 #[inline(always)]
 pub(crate) fn dummy_share_state() -> AlphaShareCommonState {
     AlphaShareCommonState::mk(Obj::boxed(0))
 }
 
-/// Looks up `e` in `set_obj` (returns `None` when not found or when `set_obj` is an empty
-/// uninitialized state).
-#[inline]
-pub(crate) fn alpha_find_obj(set_obj: &Obj, e: &Expr) -> Option<Expr> {
-    alpha_class().get(set_obj)?.find(e)
+/// The term of `set` that is `e` up to the names of its bound variables.
+pub(crate) fn alpha_find_obj(set: &Obj, e: &Expr) -> Option<Expr> {
+    find(set, alpha_hash(e), e)
 }
 
-/// Checks whether `e` is its own canonical representative in `set_obj`.
-#[inline]
-pub(crate) fn alpha_contains_exact_obj(set_obj: &Obj, e: &Expr) -> bool {
-    alpha_class()
-        .get(set_obj)
-        .is_some_and(|s| s.contains_exact(e))
+fn find(set: &Obj, hash: u64, e: &Expr) -> Option<Expr> {
+    let (k, _) = raw::find_entry_aux(&AlphaOps, set, hash, e.as_obj())?;
+    Some(Expr::cast_ref(k).clone())
 }
 
-/// Mutates an `AlphaShareSlot` managed external in place when ST-exclusive, COW-clones it when
-/// shared or MT, or lazily installs a fresh empty `AlphaShareSlot` when `*set_obj` came from a
-/// default empty state.
-fn with_alpha_obj_mut<R>(set_obj: &mut Obj, f: impl FnOnce(&mut AlphaShareSlot) -> R) -> R {
-    if alpha_class().get(set_obj).is_none() {
-        let old = std::mem::replace(set_obj, new_alpha_share_token());
-        drop(old);
+/// Whether `e` itself is in `set`.
+pub(crate) fn alpha_contains_exact_obj(set: &Obj, e: &Expr) -> bool {
+    alpha_find_obj(set, e).is_some_and(|prev| is_same_expr(&prev, e))
+}
+
+/// The term of `set` that is `e`, `e` itself put there if there is none; and whether it was.
+fn save(set: &mut Obj, e: Expr) -> (Expr, bool) {
+    let hash = alpha_hash(&e);
+    if let Some(prev) = find(set, hash, &e) {
+        return (prev, false);
     }
-    let s = alpha_class().make_mut(set_obj).expect("installed above");
-    f(s)
+    let s = std::mem::replace(set, Obj::boxed(0));
+    *set = raw::insert_aux(&AlphaOps, s, hash, 1, e.clone().into_obj(), Obj::boxed(0));
+    (e, true)
 }
 
-/// Inserts `e` into `set_obj`, returning its canonical representative.
-#[inline]
-pub(crate) fn alpha_save_inc_obj(set_obj: &mut Obj, e: Expr) -> Expr {
-    with_alpha_obj_mut(set_obj, |s| s.save_inc(e))
+/// `saveInc e`.
+pub(crate) fn alpha_save_inc_obj(set: &mut Obj, e: Expr) -> Expr {
+    save(set, e).0
 }
 
-/// Inserts `(e, r)` into `set_obj` and records `e -> canon` (plus `canon -> canon` when newly
-/// inserted) in `cache` (for `Lean.Meta.Sym.save`).
+/// `save e r`: `r`'s representative, noted for `e` in `cache`, and for itself where it's new.
 pub(crate) fn alpha_save_st_obj(
-    set_obj: &mut Obj,
+    set: &mut Obj,
     mut cache: LeanHashMap<ExprPtr, Expr>,
     e: &Expr,
     r: Expr,
 ) -> (Expr, LeanHashMap<ExprPtr, Expr>) {
-    let (canon, was_new) = with_alpha_obj_mut(set_obj, |slot| {
-        if let Some(prev) = slot.find(&r) {
-            (prev, false)
-        } else {
-            let c = slot.save_inc(r);
-            (c, true)
-        }
-    });
-    cache = cache.insert(ExprPtr::mk(e.clone()), canon.clone());
-    if was_new {
-        cache = cache.insert(ExprPtr::mk(canon.clone()), canon.clone());
+    let (r, new) = save(set, r);
+    cache = cache.insert(ExprPtr::mk(e.clone()), r.clone());
+    if new {
+        cache = cache.insert(ExprPtr::mk(r.clone()), r.clone());
     }
-    (canon, cache)
+    (r, cache)
 }
 
 fn update_app(e: &Expr, f: Expr, a: Expr) -> Expr {
@@ -424,340 +190,267 @@ fn update_proj(e: &Expr, b: Expr) -> Expr {
     }
 }
 
-/// Fast flat-arena `shareCommonAlphaInc.go`: zero `PersistentHashSet` / `AlphaKey` allocations.
-fn go_inc_slot(ctx: &ShareCtx, slot: &mut AlphaShareSlot, e: &Expr) -> Option<Expr> {
-    if let Some(prev) = slot.find(e) {
-        return Some(prev);
+/// What `shareCommonAlpha` noted of the terms it went through, by address and in order.
+#[derive(Default)]
+struct Seen {
+    by_addr: FxHashMap<usize, Expr>,
+    /// The pairs that Lean's code puts in its map, which hold the terms the addresses are of.
+    noted: Vec<(Expr, Expr)>,
+}
+
+impl Seen {
+    fn note(&mut self, e: Expr, r: &Expr) {
+        self.by_addr.insert(e.as_obj().addr(), r.clone());
+        self.noted.push((e, r.clone()));
     }
-    match e.view() {
-        ExprView::Bvar { .. }
-        | ExprView::Mvar { .. }
-        | ExprView::Fvar { .. }
-        | ExprView::Sort { .. }
-        | ExprView::Lit { .. } => Some(slot.save_inc(e.clone())),
-        ExprView::Const { decl_name, .. } => {
-            if is_reducible_ref(ctx, decl_name) {
-                return None;
-            }
-            Some(slot.save_inc(e.clone()))
-        }
-        ExprView::App { r#fn, arg } => {
-            let f = go_inc_slot(ctx, slot, r#fn)?;
-            let a = go_inc_slot(ctx, slot, arg)?;
-            Some(slot.save_inc(update_app(e, f, a)))
-        }
-        ExprView::LetE {
-            r#type,
-            value,
-            body,
-            ..
-        } => {
-            let t = go_inc_slot(ctx, slot, r#type)?;
-            let v = go_inc_slot(ctx, slot, value)?;
-            let b = go_inc_slot(ctx, slot, body)?;
-            Some(slot.save_inc(update_let(e, t, v, b)))
-        }
-        ExprView::ForallE {
-            binder_type, body, ..
-        }
-        | ExprView::Lam {
-            binder_type, body, ..
-        } => {
-            let d = go_inc_slot(ctx, slot, binder_type)?;
-            let b = go_inc_slot(ctx, slot, body)?;
-            Some(slot.save_inc(update_binder(e, d, b)))
-        }
-        ExprView::Mdata { expr, .. } => {
-            let b = go_inc_slot(ctx, slot, expr)?;
-            Some(slot.save_inc(update_mdata(e, b)))
-        }
-        ExprView::Proj { r#struct, .. } => {
-            if ctx.check_proj() {
-                return None;
-            }
-            let b = go_inc_slot(ctx, slot, r#struct)?;
-            Some(slot.save_inc(update_proj(e, b)))
-        }
+
+    /// `cache` with what was noted.
+    fn into_cache(self, cache: LeanHashMap<ExprPtr, Expr>) -> LeanHashMap<ExprPtr, Expr> {
+        let noted = self.noted.into_iter();
+        noted.fold(cache, |c, (e, r)| c.insert(ExprPtr::mk(e), r))
     }
 }
 
-/// Runs `shareCommonAlphaInc` on `set_obj`.
-pub(crate) fn alpha_share_inc_obj(set_obj: &mut Obj, ctx: &ShareCtx, e: &Expr) -> Option<Expr> {
-    if let Some(prev) = alpha_find_obj(set_obj, e) {
-        return Some(prev);
-    }
-    with_alpha_obj_mut(set_obj, |slot| go_inc_slot(ctx, slot, e))
+/// Hash-consing one term: `shareCommonAlpha.go`, and `shareCommonAlphaInc.go`, which has no `cache`.
+///
+/// Lean's `shareCommonAlphaInc` notes nothing: its terms are built of the set's own, each found at once
+/// wherever they hold it. A type of slean's `Meta` can be built of an earlier question's objects instead,
+/// equal to the set's and walked once for every path to them. So `seen` has those, and only those.
+struct Sharing<'a> {
+    ctx: &'a ShareCtx,
+    set: &'a mut Obj,
+    cache: Option<&'a LeanHashMap<ExprPtr, Expr>>,
+    seen: Seen,
 }
 
-/// Fast flat-arena `shareCommonAlpha.go` using a stack-local Rust `FxHashMap<usize, (Expr, Expr)>`
-/// memo instead of allocating a Lean `HashMap<ExprPtr, Expr>` + `ExprPtr::mk` on every node.
-fn go_full_slot(
-    ctx: &ShareCtx,
-    slot: &mut AlphaShareSlot,
-    memo: &mut FxHashMap<usize, (Expr, Expr)>,
-    ext_cache: &LeanHashMap<ExprPtr, Expr>,
-    e: &Expr,
-) -> Option<Expr> {
-    let addr = e.as_obj().addr();
-    if let Some((_, r)) = memo.get(&addr) {
-        return Some(r.clone());
-    }
-    if !ext_cache.is_empty()
-        && let Some(r) = ext_cache.get(ExprPtr::cast_ref(e.as_obj()))
-    {
-        return Some(r.clone());
-    }
-    if let Some(prev) = slot.find(e) {
-        return Some(prev);
-    }
-    match e.view() {
-        ExprView::Bvar { .. }
-        | ExprView::Mvar { .. }
-        | ExprView::Fvar { .. }
-        | ExprView::Sort { .. }
-        | ExprView::Lit { .. } => Some(slot.save_inc(e.clone())),
-        ExprView::Const { decl_name, .. } => {
-            if is_reducible_ref(ctx, decl_name) {
+impl Sharing<'_> {
+    /// `e` maximally shared; `None` where a check fails.
+    fn go(&mut self, e: &Expr) -> Option<Expr> {
+        let atom = matches!(
+            e.view(),
+            ExprView::Bvar { .. }
+                | ExprView::Mvar { .. }
+                | ExprView::Fvar { .. }
+                | ExprView::Sort { .. }
+                | ExprView::Lit { .. }
+        );
+        if atom {
+            return Some(alpha_save_inc_obj(self.set, e.clone()));
+        }
+        if let ExprView::Const { decl_name, .. } = e.view() {
+            if let Some(prev) = alpha_find_obj(self.set, e) {
+                return Some(prev);
+            }
+            if is_reducible_ref(self.ctx, decl_name) {
                 return None;
             }
-            Some(slot.save_inc(e.clone()))
+            return Some(alpha_save_inc_obj(self.set, e.clone()));
         }
-        ExprView::App { r#fn, arg } => {
-            let f = go_full_slot(ctx, slot, memo, ext_cache, r#fn)?;
-            let a = go_full_slot(ctx, slot, memo, ext_cache, arg)?;
-            let r = slot.save_inc(update_app(e, f, a));
-            memo.insert(addr, (e.clone(), r.clone()));
-            Some(r)
+        if let Some(r) = self.seen.by_addr.get(&e.as_obj().addr()) {
+            return Some(r.clone());
         }
-        ExprView::LetE {
-            r#type,
-            value,
-            body,
-            ..
-        } => {
-            let t = go_full_slot(ctx, slot, memo, ext_cache, r#type)?;
-            let v = go_full_slot(ctx, slot, memo, ext_cache, value)?;
-            let b = go_full_slot(ctx, slot, memo, ext_cache, body)?;
-            let r = slot.save_inc(update_let(e, t, v, b));
-            memo.insert(addr, (e.clone(), r.clone()));
-            Some(r)
+        if let Some(cache) = self.cache
+            && !cache.is_empty()
+            && let Some(r) = cache.get(ExprPtr::cast_ref(e.as_obj()))
+        {
+            return Some(r.clone());
         }
-        ExprView::ForallE {
-            binder_type, body, ..
+        if let Some(prev) = alpha_find_obj(self.set, e) {
+            return Some(prev);
         }
-        | ExprView::Lam {
-            binder_type, body, ..
-        } => {
-            let d = go_full_slot(ctx, slot, memo, ext_cache, binder_type)?;
-            let b = go_full_slot(ctx, slot, memo, ext_cache, body)?;
-            let r = slot.save_inc(update_binder(e, d, b));
-            memo.insert(addr, (e.clone(), r.clone()));
-            Some(r)
-        }
-        ExprView::Mdata { expr, .. } => {
-            let b = go_full_slot(ctx, slot, memo, ext_cache, expr)?;
-            let r = slot.save_inc(update_mdata(e, b));
-            memo.insert(addr, (e.clone(), r.clone()));
-            Some(r)
-        }
-        ExprView::Proj { r#struct, .. } => {
-            if ctx.check_proj() {
-                return None;
+        let shared = match e.view() {
+            ExprView::App { r#fn, arg } => {
+                let f = self.go(r#fn)?;
+                update_app(e, f, self.go(arg)?)
             }
-            let b = go_full_slot(ctx, slot, memo, ext_cache, r#struct)?;
-            let r = slot.save_inc(update_proj(e, b));
-            memo.insert(addr, (e.clone(), r.clone()));
-            Some(r)
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                let (t, v) = (self.go(r#type)?, self.go(value)?);
+                update_let(e, t, v, self.go(body)?)
+            }
+            ExprView::ForallE {
+                binder_type, body, ..
+            }
+            | ExprView::Lam {
+                binder_type, body, ..
+            } => {
+                let d = self.go(binder_type)?;
+                update_binder(e, d, self.go(body)?)
+            }
+            ExprView::Mdata { expr, .. } => update_mdata(e, self.go(expr)?),
+            ExprView::Proj { r#struct, .. } => {
+                if self.ctx.check_proj() {
+                    return None;
+                }
+                update_proj(e, self.go(r#struct)?)
+            }
+            _ => unreachable!("an atom"),
+        };
+        let (r, new) = save(self.set, shared);
+        if self.cache.is_some() {
+            self.seen.note(e.clone(), &r);
+            if new {
+                self.seen.note(r.clone(), &r);
+            }
+        } else if !is_same_expr(&r, e) {
+            self.seen.note(e.clone(), &r);
         }
+        Some(r)
     }
 }
 
-/// Runs `shareCommonAlpha` on `set_obj` (`Ok(expr)` on success, `Err(updated_cache)` on check failure).
+/// `shareCommonAlphaInc e`; `None` where a check fails.
+pub(crate) fn alpha_share_inc_obj(set: &mut Obj, ctx: &ShareCtx, e: &Expr) -> Option<Expr> {
+    let (cache, seen) = (None, Seen::default());
+    Sharing {
+        ctx,
+        set,
+        cache,
+        seen,
+    }
+    .go(e)
+}
+
+/// `shareCommonAlpha e cache`; where a check fails, `cache` with what was noted until there.
 pub(crate) fn alpha_share_full_obj(
-    set_obj: &mut Obj,
+    set: &mut Obj,
     ctx: &ShareCtx,
-    mut cache: LeanHashMap<ExprPtr, Expr>,
+    cache: LeanHashMap<ExprPtr, Expr>,
     e: &Expr,
 ) -> Result<Expr, LeanHashMap<ExprPtr, Expr>> {
-    if let Some(prev) = alpha_find_obj(set_obj, e) {
+    if let Some(prev) = alpha_find_obj(set, e) {
         return Ok(prev);
     }
-    let mut memo: FxHashMap<usize, (Expr, Expr)> = FxHashMap::default();
-    let res = with_alpha_obj_mut(set_obj, |slot| {
-        go_full_slot(ctx, slot, &mut memo, &cache, e)
-    });
-    match res {
-        Some(r) => Ok(r),
-        None => {
-            for (_, (k, v)) in memo {
-                cache = cache.insert(ExprPtr::mk(k), v);
-            }
-            Err(cache)
-        }
-    }
+    let (r, seen) = share(set, ctx, &cache, e);
+    r.ok_or_else(|| seen.into_cache(cache))
 }
 
-/// Runs `shareCommonAlpha.go` returning both the updated `cache` and the result (for `Lean.Meta.Sym.go`).
+/// `shareCommonAlpha.go e`, with `cache` and what was noted.
 pub(crate) fn alpha_share_go_obj(
-    set_obj: &mut Obj,
+    set: &mut Obj,
     ctx: &ShareCtx,
-    mut cache: LeanHashMap<ExprPtr, Expr>,
+    cache: LeanHashMap<ExprPtr, Expr>,
     e: &Expr,
 ) -> (Option<Expr>, LeanHashMap<ExprPtr, Expr>) {
-    let mut memo: FxHashMap<usize, (Expr, Expr)> = FxHashMap::default();
-    let res = with_alpha_obj_mut(set_obj, |slot| {
-        go_full_slot(ctx, slot, &mut memo, &cache, e)
-    });
-    for (_, (k, v)) in memo {
-        cache = cache.insert(ExprPtr::mk(k), v);
+    let (r, seen) = share(set, ctx, &cache, e);
+    (r, seen.into_cache(cache))
+}
+
+fn share(
+    set: &mut Obj,
+    ctx: &ShareCtx,
+    cache: &LeanHashMap<ExprPtr, Expr>,
+    e: &Expr,
+) -> (Option<Expr>, Seen) {
+    let (cache, seen) = (Some(cache), Seen::default());
+    let mut s = Sharing {
+        ctx,
+        set,
+        cache,
+        seen,
+    };
+    let r = s.go(e);
+    (r, s.seen)
+}
+
+// ----- The caches of `Sym.State` -----
+
+type TypeCache = PersistentHashMap<ExprPtr, Expr>;
+type LevelCache = PersistentHashMap<ExprPtr, Level>;
+type DefEqKey = Prod<ExprPtr, ExprPtr>;
+type DefEqCache = PersistentHashMap<DefEqKey, Boxed<bool>>;
+
+/// `f` on the map in the field `i` of the state, taken out of it.
+fn modify_cache<M: Value>(
+    s: &mut SymM<'_>,
+    i: usize,
+    get: fn(&SymState) -> &Obj,
+    f: impl FnOnce(M) -> M,
+) {
+    s.state()
+        .update(|st| modify_field(st, i, get, |m| f(M::from_obj(m)).into_obj()));
+}
+
+/// `s.inferType.find? { expr := e }`.
+pub(crate) fn infer_type_get(s: &mut SymM<'_>, e: &Expr) -> Option<Expr> {
+    let key = ExprPtr::mk(e.clone());
+    s.with_state(|st| TypeCache::cast_ref(st.infer_type()).find(&key).cloned())
+}
+
+/// `s.inferType.insert { expr := e } ty`.
+pub(crate) fn infer_type_insert(s: &mut SymM<'_>, e: Expr, ty: Expr) {
+    let insert = |c: TypeCache| c.insert(ExprPtr::mk(e), ty);
+    modify_cache(s, field::INFER_TYPE, SymState::infer_type, insert);
+}
+
+/// `s.getLevel.find? { expr := ty }`.
+pub(crate) fn get_level_get(s: &mut SymM<'_>, ty: &Expr) -> Option<Level> {
+    let key = ExprPtr::mk(ty.clone());
+    s.with_state(|st| LevelCache::cast_ref(st.get_level()).find(&key).cloned())
+}
+
+/// `s.getLevel.insert { expr := ty } u`.
+pub(crate) fn get_level_insert(s: &mut SymM<'_>, ty: Expr, u: Level) {
+    let insert = |c: LevelCache| c.insert(ExprPtr::mk(ty), u);
+    modify_cache(s, field::GET_LEVEL, SymState::get_level, insert);
+}
+
+fn def_eq_key(a: &Expr, b: &Expr) -> DefEqKey {
+    DefEqKey::new(ExprPtr::mk(a.clone()), ExprPtr::mk(b.clone()))
+}
+
+/// `s.defEqI.find? ({ expr := a }, { expr := b })`.
+pub(crate) fn def_eq_i_get(s: &mut SymM<'_>, a: &Expr, b: &Expr) -> Option<bool> {
+    let key = def_eq_key(a, b);
+    s.with_state(|st| {
+        let r = DefEqCache::cast_ref(st.def_eq_i()).find(&key);
+        r.map(|r| r.get())
+    })
+}
+
+/// `s.defEqI.insert ({ expr := a }, { expr := b }) r`.
+pub(crate) fn def_eq_i_insert(s: &mut SymM<'_>, a: Expr, b: Expr, r: bool) {
+    let insert = |c: DefEqCache| c.insert(def_eq_key(&a, &b), Boxed::new(r));
+    modify_cache(s, field::DEF_EQ_I, SymState::def_eq_i, insert);
+}
+
+/// `s.canon.cache.get? e`, or `cacheInType`'s.
+pub(crate) fn canon_get(s: &mut SymM<'_>, inside_type: bool, e: &Expr) -> Option<Expr> {
+    s.with_state(|st| canon_cache(st.canon(), inside_type).get(e).cloned())
+}
+
+fn canon_cache(c: &CanonState, inside_type: bool) -> &LeanHashMap<Expr, Expr> {
+    if inside_type {
+        c.cache_in_type()
+    } else {
+        c.cache()
     }
-    (res, cache)
 }
 
-// -----------------------------------------------------------------------------
-// Sym.State flat-arena cache API (`inferType`, `getLevel`, `isDefEqI`, `Canon.State`)
-// -----------------------------------------------------------------------------
-
-/// Allocates a fresh empty `SymCacheSlot` external object to store in `SymState.infer_type`
-/// (field 4).
-pub(crate) fn new_sym_cache_token() -> Obj {
-    sym_cache_class().wrap(SymCacheSlot::default())
-}
-
-#[inline]
-fn with_sym_cache_ref<R>(s: &mut SymM<'_>, f: impl FnOnce(&SymCacheSlot) -> R) -> Option<R> {
-    s.with_state(|st| sym_cache_class().get(st.infer_type()).map(f))
-}
-
-fn with_sym_cache_mut<R>(s: &mut SymM<'_>, f: impl FnOnce(&mut SymCacheSlot) -> R) -> R {
-    let mut dropped_old: Option<Obj> = None;
-    let mut out: Option<R> = None;
+/// `s.canon.cache.insert e r`, or `cacheInType`'s.
+pub(crate) fn canon_insert(s: &mut SymM<'_>, inside_type: bool, e: Expr, r: Expr) {
+    let insert = |m: Obj| {
+        let m = LeanHashMap::<Expr, Expr>::from_obj(m);
+        m.insert(e, r).into_obj()
+    };
     s.state().update(|st| {
-        crate::core::rt::fields::modify_field(
+        modify_field(
             st,
-            SYM_STATE_INFER_TYPE_FIELD,
-            <SymState as SymStateApi>::infer_type,
-            |mut v| {
-                if sym_cache_class().get(&v).is_none() {
-                    dropped_old = Some(std::mem::replace(&mut v, new_sym_cache_token()));
-                }
-                let c = sym_cache_class().make_mut(&mut v).expect("installed above");
-                out = Some(f(c));
-                v
+            field::CANON,
+            |st| st.canon().as_obj(),
+            |c| {
+                let c = CanonState::from_obj(c);
+                let c = if inside_type {
+                    modify_field(c, 1, |c| c.cache_in_type().as_obj(), insert)
+                } else {
+                    modify_field(c, 0, |c| c.cache().as_obj(), insert)
+                };
+                c.into_obj()
             },
         )
     });
-    drop(dropped_old);
-    out.expect("populated")
-}
-
-/// Fast flat-arena `Sym.inferType` cache lookup.
-#[inline]
-pub(crate) fn infer_type_get(s: &mut SymM<'_>, e: &Expr) -> Option<Expr> {
-    let addr = e.as_obj().addr();
-    with_sym_cache_ref(s, |c| c.infer_type.get(&addr).cloned()).flatten()
-}
-
-/// Fast flat-arena `Sym.inferType` cache insert.
-#[inline]
-pub(crate) fn infer_type_insert(s: &mut SymM<'_>, e: Expr, ty: Expr) {
-    let addr = e.as_obj().addr();
-    let mut old = None;
-    with_sym_cache_mut(s, |c| {
-        if let Some(prev) = c.infer_type.insert(addr, ty) {
-            old = Some(prev);
-        } else {
-            c.kept_keys.push(e.into_obj());
-        }
-    });
-    drop(old);
-}
-
-/// Fast flat-arena `Sym.getLevel` cache lookup.
-#[inline]
-pub(crate) fn get_level_get(s: &mut SymM<'_>, ty: &Expr) -> Option<Level> {
-    let addr = ty.as_obj().addr();
-    with_sym_cache_ref(s, |c| c.get_level.get(&addr).cloned()).flatten()
-}
-
-/// Fast flat-arena `Sym.getLevel` cache insert.
-#[inline]
-pub(crate) fn get_level_insert(s: &mut SymM<'_>, ty: Expr, u: Level) {
-    let addr = ty.as_obj().addr();
-    let mut old = None;
-    with_sym_cache_mut(s, |c| {
-        if let Some(prev) = c.get_level.insert(addr, u) {
-            old = Some(prev);
-        } else {
-            c.kept_keys.push(ty.into_obj());
-        }
-    });
-    drop(old);
-}
-
-/// Fast flat-arena `Sym.isDefEqI` cache lookup.
-#[inline]
-pub(crate) fn def_eq_i_get(s: &mut SymM<'_>, a: &Expr, b: &Expr) -> Option<bool> {
-    let k = (a.as_obj().addr(), b.as_obj().addr());
-    with_sym_cache_ref(s, |c| c.def_eq_i.get(&k).copied()).flatten()
-}
-
-/// Fast flat-arena `Sym.isDefEqI` cache insert.
-#[inline]
-pub(crate) fn def_eq_i_insert(s: &mut SymM<'_>, a: Expr, b: Expr, r: bool) {
-    let k = (a.as_obj().addr(), b.as_obj().addr());
-    with_sym_cache_mut(s, |c| {
-        if c.def_eq_i.insert(k, r).is_none() {
-            c.kept_keys.push(a.into_obj());
-            c.kept_keys.push(b.into_obj());
-        }
-    });
-}
-
-/// Fast flat-arena `Sym.canon` L1 (address) + L2 (structural `Expr.eqv`) cache lookup.
-#[inline]
-pub(crate) fn canon_get(s: &mut SymM<'_>, inside_type: bool, e: &Expr) -> Option<Expr> {
-    let addr = e.as_obj().addr();
-    with_sym_cache_ref(s, |c| {
-        if inside_type {
-            if let Some(r) = c.canon_in_type_addr.get(&addr) {
-                return Some(r.clone());
-            }
-            c.canon_in_type.get(&EqvExprKey::new(e.clone())).cloned()
-        } else {
-            if let Some(r) = c.canon_addr.get(&addr) {
-                return Some(r.clone());
-            }
-            c.canon.get(&EqvExprKey::new(e.clone())).cloned()
-        }
-    })
-    .flatten()
-}
-
-/// Fast flat-arena `Sym.canon` cache insert.
-#[inline]
-pub(crate) fn canon_insert(s: &mut SymM<'_>, inside_type: bool, e: Expr, r: Expr) {
-    let addr = e.as_obj().addr();
-    let mut old1 = None;
-    let mut old2 = None;
-    with_sym_cache_mut(s, |c| {
-        let key = EqvExprKey::new(e.clone());
-        if inside_type {
-            if let Some(prev) = c.canon_in_type_addr.insert(addr, r.clone()) {
-                old1 = Some(prev);
-            } else {
-                c.kept_keys.push(e.into_obj());
-            }
-            old2 = c.canon_in_type.insert(key, r);
-        } else {
-            if let Some(prev) = c.canon_addr.insert(addr, r.clone()) {
-                old1 = Some(prev);
-            } else {
-                c.kept_keys.push(e.into_obj());
-            }
-            old2 = c.canon.insert(key, r);
-        }
-    });
-    drop(old1);
-    drop(old2);
 }

@@ -1,6 +1,8 @@
 //! `RustAlloc::alloc_zeroed` leaves a large block's untouched pages out of the resident set
 //! (spec 010 FR23): this binary's Rust allocations come from the runtime's allocator, as slean's do.
-#![cfg(feature = "abi")]
+//! Not in a `memcheck` build, which clears every zeroed block itself (its blocks are the
+//! checker's, never `calloc`'s).
+#![cfg(all(feature = "abi", not(feature = "memcheck")))]
 
 #[global_allocator]
 static GLOBAL: slean_rt_core::alloc::RustAlloc = slean_rt_core::alloc::RustAlloc;

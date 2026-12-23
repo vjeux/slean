@@ -1,0 +1,30 @@
+What an `initialize` leaves running: a task, one that a reference holds, a promise's, and one that a
+thunk holds. The file that imports the module starts once each has ended, so what they print comes
+before the file's own output (spec 010 FR26). They write to stderr: stdout is the language server's
+message stream.
+
+--! file Adv/Tasks.lean
+def later (ms : UInt32) (what : String) : IO (Task (Except IO.Error Unit)) :=
+  IO.asTask (prio := .dedicated) do IO.sleep ms; IO.eprintln what
+initialize started : Task (Except IO.Error Unit) ← later 100 "the task"
+initialize held : IO.Ref (Option (Task (Except IO.Error Unit))) ← do
+  let r ← IO.mkRef none
+  let t ← IO.asTask (prio := .dedicated) do IO.sleep 250; let _ ← r.get; IO.eprintln "the reference's task"
+  r.set (some t)
+  return r
+initialize promised : IO.Promise Unit ← do
+  let p ← IO.Promise.new
+  let _ ← IO.asTask (prio := .dedicated) do IO.sleep 400; IO.eprintln "the promise's task"; p.resolve ()
+  return p
+initialize forced : Thunk (Task (Except IO.Error Unit)) ← do
+  let t ← later 550 "the thunk's task"
+  let th : Thunk (Task (Except IO.Error Unit)) := Thunk.mk fun _ => t
+  let force ← IO.asTask do let _ := th.get; pure ()
+  let _ ← IO.wait force
+  return th
+--! file Main.lean
+def main : IO Unit := IO.println "main"
+--! probe
+#eval IO.println "the file"
+--! step other output
+--! edit Adv/Tasks.lean: "the task" ==> "the task, edited"

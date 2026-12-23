@@ -1,0 +1,55 @@
+# Libraries with `precompileModules`, loaded whole before a file importing from them is elaborated
+# (`lake build`, `lake lean`, the editor): their constants are computed and their `initialize`s run then, in
+# order, once, whatever the file imports of them and uses first. Loaded by none (`lake env lean`), they are
+# interpreted, and compute other values.
+name = "precompiled_loaded"
+defaultTargets = ["Loaded", "Kept", "OfModules", "Plain", "Over", "NamedTwo", "OverNamed"]
+
+[[lean_lib]]
+name = "Loaded"
+roots = ["Loaded.A", "Loaded.B"]
+precompileModules = true
+
+[[lean_lib]]
+name = "Kept"
+precompileModules = true
+
+# Of the module system: what a module does not export is loaded too.
+[[lean_lib]]
+name = "OfModules"
+roots = ["OfModules.A", "OfModules.B"]
+precompileModules = true
+
+# Not precompiled, and loaded with the library that imports it.
+[[lean_lib]]
+name = "Plain"
+
+[[lean_lib]]
+name = "Over"
+precompileModules = true
+
+# Two that `@[export]` a function each by one C name.
+[[lean_lib]]
+name = "NamedOne"
+precompileModules = true
+
+[[lean_lib]]
+name = "NamedTwo"
+precompileModules = true
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckOne", "CheckTwo", "CheckOver", "CheckChanged", "CheckModule", "CheckNames"]
+
+# One the lakefile has `lean` load, its option registered once, though a library loaded in memory imports it.
+[[lean_lib]]
+name = "Named"
+
+[[lean_lib]]
+name = "OverNamed"
+precompileModules = true
+
+[[lean_lib]]
+name = "ChecksOfNamed"
+roots = ["CheckNamed"]
+plugins = ["Named:shared"]

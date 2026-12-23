@@ -261,13 +261,15 @@ pub fn get_file_m_time(file: &FilePath) -> Result<SystemTime, IoError> {
     // spec 031 FR118: a module's `.ilean` its pack holds has the pack's time.
     if let Some(pack) = slean_pack::ilean::holder(std::path::Path::new(file.to_string().as_str())) {
         let pack = FilePath::mk(LString::new(&pack.to_string_lossy()));
-        return Ok(lean_types::externs::init::system::io::metadata(&pack)?
-            .modified()
-            .clone());
+        return modified(&pack);
     }
-    Ok(lean_types::externs::init::system::io::metadata(file)?
-        .modified()
-        .clone())
+    modified(file)
+}
+
+/// The time `file` was modified, of its metadata.
+fn modified(file: &FilePath) -> Result<SystemTime, IoError> {
+    let md = slean_rt::observe::own(|| lean_types::externs::init::system::io::metadata(file));
+    Ok(md?.modified().clone())
 }
 
 // ---- BuildTrace ---------------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 //! The machine's memory as a process may use it: its total and what is available, under the
-//! limits of the process's cgroup (v2) and its ancestors. Std only.
+//! limits of the process's cgroup (v2, or v1's memory hierarchy) and its ancestors. Std only:
+//! Linux's files (elsewhere, unknown).
 
 /// The bytes the machine has available (`MemAvailable`) or, when less, the room under the
 /// memory limits of the process's cgroup and its ancestors (cgroup v2: `memory.max` less
@@ -38,6 +39,14 @@ pub fn process_anon_mib(pid: Option<u32>) -> Option<u64> {
     anon_kib(&std::fs::read_to_string(path).ok()?).map(|k| k >> 10)
 }
 
+/// The process's resident memory in bytes (`VmRSS` of `/proc/self/status`), where it is known.
+pub fn resident() -> Option<u64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let line = status.lines().find(|l| l.starts_with("VmRSS:"))?;
+    let kib: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kib.saturating_mul(1024))
+}
+
 /// The machine's memory in bytes (`MemTotal`), or, when less, the tightest `memory.max` of the
 /// process's cgroup and its ancestors; `None` when neither is known.
 pub fn total() -> Option<u64> {
@@ -59,46 +68,99 @@ fn meminfo(field: &str) -> Option<u64> {
     Some(kb.saturating_mul(1024))
 }
 
-/// The cgroup v2 path in `proc_cgroup` (the contents of `/proc/self/cgroup`) and each of its
-/// ancestors, as directories under /sys/fs/cgroup, the deepest first.
-fn cgroup_dirs(proc_cgroup: &str) -> Option<Vec<String>> {
-    let path = proc_cgroup
+/// The process's cgroups in `proc_cgroup` (the contents of `/proc/self/cgroup`) that may hold a
+/// memory controller, each with its ancestors as directories, the deepest first, and the names of
+/// the files holding their limit and their use: cgroup v2's (`0::/path` under /sys/fs/cgroup:
+/// `memory.max`, `memory.current`) and cgroup v1's memory hierarchy (`N:memory:/path` under
+/// /sys/fs/cgroup/memory: `memory.limit_in_bytes`, `memory.usage_in_bytes`), both on a hybrid host,
+/// whose v2 hierarchy may have no memory controller while v1's holds the limit.
+fn cgroup_dirs(proc_cgroup: &str) -> Vec<(Vec<String>, &'static str, &'static str)> {
+    let v2 = proc_cgroup
         .lines()
-        .find_map(|l| l.strip_prefix("0::"))?
-        .trim_end_matches('/');
-    let mut dirs = Vec::new();
-    let mut p = path;
-    loop {
-        dirs.push(format!("/sys/fs/cgroup{p}"));
-        match p.rfind('/') {
-            Some(i) if !p.is_empty() => p = &p[..i],
-            _ => break,
-        }
-    }
-    Some(dirs)
+        .find_map(|l| l.strip_prefix("0::"))
+        .map(|p| ("/sys/fs/cgroup", p, "memory.max", "memory.current"));
+    let v1 = proc_cgroup
+        .lines()
+        .find_map(|l| {
+            let mut f = l.splitn(3, ':');
+            let (_, controllers, path) = (f.next()?, f.next()?, f.next()?);
+            controllers
+                .split(',')
+                .any(|c| c == "memory")
+                .then_some(path)
+        })
+        .map(|p| {
+            (
+                "/sys/fs/cgroup/memory",
+                p,
+                "memory.limit_in_bytes",
+                "memory.usage_in_bytes",
+            )
+        });
+    [v2, v1]
+        .into_iter()
+        .flatten()
+        .map(|(root, path, limit, usage)| {
+            let mut dirs = Vec::new();
+            let mut p = path.trim_end_matches('/');
+            loop {
+                dirs.push(format!("{root}{p}"));
+                match p.rfind('/') {
+                    Some(i) if !p.is_empty() => p = &p[..i],
+                    _ => break,
+                }
+            }
+            (dirs, limit, usage)
+        })
+        .collect()
 }
 
-/// The room under the memory limits of the cgroup v2 path in `proc_cgroup` and its ancestors,
-/// their files read with `read`.
+/// The room under the memory limits of the process's cgroups in `proc_cgroup` and their
+/// ancestors ([`cgroup_dirs`]), their files read with `read`: the least of those that have one.
 pub fn cgroup_room(proc_cgroup: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<u64> {
     let num = |p: String| read(&p).and_then(|s| s.trim().parse::<u64>().ok());
-    cgroup_dirs(proc_cgroup)?
+    cgroup_dirs(proc_cgroup)
         .into_iter()
-        .filter_map(|dir| {
-            let max = num(format!("{dir}/memory.max"))?;
-            let current = num(format!("{dir}/memory.current"))?;
-            Some(max.saturating_sub(current))
+        .flat_map(|(dirs, limit, usage)| {
+            dirs.into_iter()
+                .filter_map(|dir| {
+                    let max = num(format!("{dir}/{limit}"))?;
+                    let current = num(format!("{dir}/{usage}"))?;
+                    Some(max.saturating_sub(current))
+                })
+                .collect::<Vec<_>>()
         })
         .min()
 }
 
-/// The tightest memory limit (`memory.max`) of the cgroup v2 path in `proc_cgroup` and its
-/// ancestors, their files read with `read`.
+/// The tightest memory limit of the process's cgroups in `proc_cgroup` and their ancestors
+/// ([`cgroup_dirs`]), their files read with `read`.
 pub fn cgroup_limit(proc_cgroup: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<u64> {
-    cgroup_dirs(proc_cgroup)?
+    cgroup_dirs(proc_cgroup)
         .into_iter()
-        .filter_map(|dir| read(&format!("{dir}/memory.max")).and_then(|s| s.trim().parse().ok()))
+        .flat_map(|(dirs, limit, _)| {
+            dirs.into_iter()
+                .filter_map(|dir| {
+                    read(&format!("{dir}/{limit}")).and_then(|s| s.trim().parse().ok())
+                })
+                .collect::<Vec<_>>()
+        })
         .min()
+}
+
+/// What reads the process's memory in the interpreter's calls, under the limit `lean -M` sets
+/// (spec 014 FR31): the runtime's, which the interpreter does not depend on.
+static INTERPRETER_CHECK: crate::sync::OnceLock<fn()> = crate::sync::OnceLock::new();
+
+/// Sets [`interpreter_check`].
+pub fn set_interpreter_check(check: fn()) {
+    INTERPRETER_CHECK.get_or_init(|| check);
+}
+
+/// What an interpreted call runs under a limit on the process's memory; `None` without one.
+#[inline]
+pub fn interpreter_check() -> Option<fn()> {
+    INTERPRETER_CHECK.get().copied()
 }
 
 #[cfg(test)]
@@ -114,6 +176,10 @@ mod tests {
                 "/sys/fs/cgroup/a/b/memory.current" => "300",
                 "/sys/fs/cgroup/memory.max" => "10000",
                 "/sys/fs/cgroup/memory.current" => "1000",
+                "/sys/fs/cgroup/memory/v1/memory.limit_in_bytes" => "2000",
+                "/sys/fs/cgroup/memory/v1/memory.usage_in_bytes" => "500",
+                "/sys/fs/cgroup/memory/memory.limit_in_bytes" => "9223372036854771712",
+                "/sys/fs/cgroup/memory/memory.usage_in_bytes" => "7000",
                 _ => return None,
             }
             .to_string(),
@@ -126,7 +192,20 @@ mod tests {
     fn the_room_of_a_cgroup_is_its_tightest_ancestors() {
         assert_eq!(cgroup_room("0::/a/b\n", &files), Some(600));
         assert_eq!(cgroup_room("0::/\n", &files), Some(9000));
-        assert_eq!(cgroup_room("1:memory:/x\n", &files), None);
+        assert_eq!(cgroup_room("1:cpuset:/x\n", &files), None);
+    }
+
+    /// spec 010 FR58: cgroup v1's memory hierarchy counts too (its root's limit, unset, the
+    /// largest number), also on a hybrid host whose v2 hierarchy holds no memory controller.
+    #[test]
+    fn cgroup_v1_memory_limits_count_too() {
+        assert_eq!(cgroup_room("0::/none\n4:memory:/v1\n", &files), Some(1500));
+        assert_eq!(cgroup_limit("0::/none\n4:memory:/v1\n", &files), Some(2000));
+        assert_eq!(cgroup_room("4:cpu,memory:/v1\n", &files), Some(1500));
+        assert_eq!(
+            cgroup_limit("4:memory:/v1\n1:cpuset:/\n", &files),
+            Some(2000)
+        );
     }
 
     /// spec 044 FR35: a process's anonymous memory counts its swapped-out pages.
@@ -144,15 +223,15 @@ mod tests {
     fn the_limit_of_a_cgroup_is_its_tightest_ancestors() {
         assert_eq!(cgroup_limit("0::/a/b\n", &files), Some(1000));
         assert_eq!(cgroup_limit("0::/\n", &files), Some(10000));
-        assert_eq!(cgroup_limit("1:memory:/x\n", &files), None);
+        assert_eq!(cgroup_limit("1:cpuset:/x\n", &files), None);
     }
 }
 
 /// A process-wide structure's own memory: its name and how many bytes it holds now.
 pub type Footprint = (&'static str, fn() -> usize);
 
-fn footprints_registry() -> &'static std::sync::Mutex<Vec<Footprint>> {
-    static R: std::sync::Mutex<Vec<Footprint>> = std::sync::Mutex::new(Vec::new());
+fn footprints_registry() -> &'static crate::sync::Mutex<Vec<Footprint>> {
+    static R: crate::sync::Mutex<Vec<Footprint>> = crate::sync::Mutex::new(Vec::new());
     &R
 }
 

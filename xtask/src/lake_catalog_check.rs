@@ -19,6 +19,7 @@
 //! toolchain alone.
 
 use crate::util::{Args, repo_root};
+use slean_oracle::toolchain::users_command;
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -29,9 +30,9 @@ pub const USAGE: &str = "  lake-catalog-check [--slean DIR] [--lean-tests DIR] [
              [--packages-from DIR] [--phase toml|lakefile|catalog]...
       Checks slean's native lakefile.toml reading and workspace loading (spec 031 FR113,
       FR114): the TOML golden's 605 files through `lake script run` (tables and messages equal to
-      stock Lake v4.36.0's), the lakefile golden's 81 lakefile.toml files through `lake env true`
+      stock Lake's), the lakefile golden's 81 lakefile.toml files through `lake env true`
       (stock Lake's exit codes and output), and each workspace under --lean-tests DIR (Lean
-      v4.36.0's tests/lake/tests) and each --workspace DIR loaded both ways in one process
+      its tests/lake/tests) and each --workspace DIR loaded both ways in one process
       (`SLEAN_DEBUG=lake-catalog-check`): it must match Lake's load or fall back. Workspaces are
       copied first, their Git dependencies cloned from --packages-from DIR (a directory of
       repositories by package name) at their manifest's revisions. DIR (--slean) is a slean
@@ -154,13 +155,11 @@ fn lake_in(
     args: &[&str],
     env: &[(&str, &str)],
 ) -> Result<(i32, String, String), String> {
-    let mut c = Command::new(lake);
+    let mut c = users_command(lake);
     c.args(args)
         .current_dir(dir)
         .env("SLEAN_CDN", "0")
         .env("GIT_TERMINAL_PROMPT", "0")
-        .env_remove("SLEAN_DEBUG")
-        .env_remove("SLEAN_LOG")
         .stdin(Stdio::null());
     for (k, v) in env {
         c.env(k, v);
@@ -368,13 +367,12 @@ fn clone_git_deps(ws: &Path, from: &Path) -> Result<(), String> {
 /// The verdict line of `lake env true` under `SLEAN_DEBUG=lake-catalog-check` in `dir`: read as it
 /// comes; a fallback's process is stopped there (what follows is Lake's own load).
 fn verdict(lake: &Path, dir: &Path) -> Result<String, String> {
-    let mut child = Command::new(lake)
+    let mut child = users_command(lake)
         .args(["env", "true"])
         .current_dir(dir)
         .env("SLEAN_CDN", "0")
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("SLEAN_DEBUG", "lake-catalog-check")
-        .env_remove("SLEAN_LOG")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())

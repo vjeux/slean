@@ -27,7 +27,6 @@ use crate::image::{Image, Ptr};
 use crate::module::ModuleData;
 use crate::ndjson::write as w;
 use crate::term::TermsSink;
-use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::{
     BinderInfo, ExprId, ExprView, Frozen, LevelId, LevelView, Local, NameId, NameView, Store,
@@ -361,11 +360,15 @@ pub fn load(search: &SearchPath, modules: &[ModName]) -> Result<ExportEnv> {
         .map(|m| m.image.parts()[0].header().githash.clone())
         .unwrap_or_default();
     let store = Store::new();
-    let decoded: Vec<(Vec<(NameId, CI)>, ModTrie)> = closure
-        .par_iter()
-        .map_init(
+    // On the threads the process's budget lends as the decoding gains from them (spec 010 FR58),
+    // not on rayon's global pool, which sized itself from the processors.
+    let decoded: Vec<(Vec<(NameId, CI)>, ModTrie)> =
+        slean_base::concurrency::par_map_init_with_mem(
+            closure.len(),
+            0,
             || store.builder(),
-            |b, m| -> Result<(Vec<(NameId, CI)>, ModTrie)> {
+            |b, i| -> Result<(Vec<(NameId, CI)>, ModTrie)> {
+                let m = &closure[i];
                 let mut sink = TermsSink(b);
                 let mut dec = Decoder::new(&m.image, &mut sink);
                 let mut v = Vec::with_capacity(m.data.constants.len());
@@ -379,6 +382,7 @@ pub fn load(search: &SearchPath, modules: &[ModName]) -> Result<ExportEnv> {
                 Ok((v, trie))
             },
         )
+        .into_iter()
         .collect::<Result<_>>()?;
     let store = store.freeze();
     let (decoded, tries): (Vec<_>, Vec<_>) = decoded.into_iter().unzip();

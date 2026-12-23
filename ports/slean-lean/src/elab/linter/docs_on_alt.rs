@@ -4,9 +4,11 @@
 
 #![forbid(unsafe_code)]
 
+use super::basic::kind;
 use crate::core::rt::names::name;
 use crate::elab::linter::info_util::syntax_find;
 use crate::elab::linter::rt_helpers::{get_linter_options, log_lint};
+use crate::elab::quot::arg;
 use lean_obj::{LString, Obj};
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
 use lean_types::lean::elab::info_tree::types::{InfoTree, InfoView};
@@ -35,10 +37,6 @@ lean_obj::global! {
     pub static LINTER_DOCS_ON_ALT: Obj = "l_Lean_Linter_linter_tactic_docsOnAlt";
 }
 
-fn kind(stx: &Syntax) -> Name {
-    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
-}
-
 /// `getLinterDocsOnAlt o` (private).
 pub fn get_linter_docs_on_alt(o: &LinterOptions) -> bool {
     crate::elab::linter::init::get_linter_value(&name(&["linter", "tactic", "docsOnAlt"]), true, o)
@@ -60,15 +58,6 @@ fn is_doc_comment(stx: &Syntax) -> bool {
 fn is_modifiers(stx: &Syntax) -> bool {
     let k = kind(stx);
     k == cmd("declModifiers") || k == cmd("syntax")
-}
-
-fn arg(stx: &Syntax, i: usize) -> Syntax {
-    match stx.view() {
-        SyntaxView::Node { args, .. } => {
-            args.iter().nth(i).cloned().unwrap_or_else(Syntax::missing)
-        }
-        _ => Syntax::missing(),
-    }
 }
 
 fn s(text: &str) -> MessageData {

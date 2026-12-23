@@ -1,30 +1,22 @@
-//! Thread-local flat-arena E-graph store behind `GoalState` (spec 027 FR26).
+//! `grind`'s E-graph in slean's own form (spec 027 FR26): what Lean keeps in persistent maps of the
+//! goal's state (`GoalState.enodeMap`, `exprs`, `parents`, `congrTable`, `appMap`, `indicesFound`,
+//! `nextIdx`, `EMatch.State.preInstances` and `Homo.State.internalized`) is one [`EGraphSlot`], flat
+//! tables indexed by [`NodeId`].
 //!
-//! Each `Goal` created by `mk_goal_core` stores a tiny 16-byte `ExternalClass<EGraphToken>`
-//! inside `GoalState.enode_map` (`Send + Sync + 'static`, holding zero `Obj`s). All `ENodeData`,
-//! congruence spines, parent lists, and the congruence table live in a flat `EGraphSlot`
-//! (`slean_meta_arena::grind::egraph::EGraphCore` + parallel `Vec`s for `Expr`, proof edges,
-//! `SolverTerms`, and `EMatchDiagSource`) inside a thread-local `Kept<EGraphPool>` (obeying
-//! spec 003 FR17 region safety and spec 010 FR24 worker-idle / thread-exit cleanup).
-//!
-//! Copy-on-write branching is exact and O(1) on the linear path:
-//! - While `Goal` is uniquely owned (`enode_map.is_exclusive()`), every mutation updates
-//!   `EGraphSlot` in place with zero `PersistentHashMap` / `PersistentArray` / `ENode` `Obj`
-//!   allocations.
-//! - When `splitNext` / `cases` / `Action.orElse` / `saveState` clones a `Goal`, `enode_map`'s
-//!   refcount rises above 1 (`!is_exclusive()`), so the first mutation on either branch clones the
-//!   flat `EGraphSlot` into a fresh slot before mutating, preserving 100% persistent value
-//!   semantics.
-//! - When the last `Goal` referencing a token is freed, `EGraphToken::drop` queues its slot id
-//!   for deferred recycling (never touching Lean `Obj`s or panicking inside the finalizer).
+//! The store is an external object in a field past Lean's of `enodeMap`'s root (`Node.entries`): a goal
+//! that is copied (`splitNext`, `cases`, `saveState`) shares it, and the first change on either side
+//! copies it, as with Lean's maps. The Lean fields themselves are filled only for Lean's code, and the
+//! store is made again from them where Lean's code made or changed them ([`super::goal_fields`]).
 
 use crate::grind::goal_types::{gs_field, modify_goal_state};
 use crate::name;
 use crate::sym::expr_match::safe::app_args;
 use lean_obj::external::{ManagedClass, ManagedValue};
 use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprApi as _, ExprView};
 use lean_types::lean::head_index::HeadIndex;
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::types::{
     EMatchDiagSource, ENode, ENodeApi as _, Goal, GoalApi as _, GoalState, GoalStateApi, ParentSet,
     ParentSetApi as _, SolverTerms, SolverTermsApi as _,
@@ -33,17 +25,18 @@ use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::sync::OnceLock;
 use slean_meta_arena::grind::NodeId;
 use slean_meta_arena::grind::egraph::{CongrArg, CongrKind, EGraphCore, ENodeData, node_flag};
+use slean_rt::containers::PersistentHashMapExt as _;
 use smallvec::SmallVec;
 use std::hash::{Hash, Hasher};
-use std::sync::OnceLock;
 
 /// `HeadIndex` wrapper hashed with Lean's `HeadIndex.hash` and compared with `HeadIndex.beq`.
 #[derive(Clone)]
 pub(crate) struct HeadIndexKey {
     pub(crate) key: HeadIndex,
-    hash: u64,
+    pub(super) hash: u64,
 }
 
 impl HeadIndexKey {
@@ -71,19 +64,44 @@ impl Hash for HeadIndexKey {
     }
 }
 
-/// Compact pointer-keyed `PreInstance` key (`proof_addr`, `[arg_addr, ...]`), eliminating
-/// `PreInstance` `Obj` boxing and 32-way `PersistentHashSet` tries in `markTheoremInstance`.
-#[derive(Clone, PartialEq, Eq, Hash)]
+/// A `PreInstance` as `BEq` and `Hashable` see it: the proof by its structure (two objects of one
+/// theorem's proof are the same instance's), the assignment by address.
+#[derive(Clone)]
 struct PreInstanceKey {
-    proof_addr: usize,
+    proof: Expr,
     args: SmallVec<[usize; 4]>,
 }
 
-/// App entry in `EGraphSlot::app_map`: dense `NodeId` when internalized, fallback `Expr` otherwise.
+impl PartialEq for PreInstanceKey {
+    fn eq(&self, other: &Self) -> bool {
+        self.args == other.args && slean_leanobj::expr_eq::expr_eqv(&self.proof, &other.proof)
+    }
+}
+
+impl Eq for PreInstanceKey {}
+
+impl Hash for PreInstanceKey {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        state.write_u32(self.proof.data() as u32);
+        self.args.hash(state);
+    }
+}
+
+/// A term in a list of the store's: by its node if it had one when it was added.
 #[derive(Clone)]
-enum AppEntry {
+pub(super) enum Term {
     Node(NodeId),
     Unint(Expr),
+}
+
+/// The applications `GoalState.appMap` has under one key, the first one first.
+#[derive(Clone, Default)]
+pub(super) struct Apps {
+    pub(super) terms: SmallVec<[Term; 8]>,
+    /// Which key it was, in the order they were met.
+    pub(super) nth: u32,
+    /// How many of them the Lean field has.
+    pub(super) filled: u32,
 }
 
 name! {
@@ -100,42 +118,37 @@ fn egraph_class() -> ManagedClass<EGraphSlot> {
     *CLASS.get_or_init(ManagedClass::<EGraphSlot>::of)
 }
 
-/// Complete flat-arena E-graph state for one `Goal` (pure Rust `EGraphCore` + parallel `Obj`
-/// side-tables indexed by `NodeId.0`).
-#[derive(Clone)]
+/// The E-graph of one goal: [`EGraphCore`], and beside it what of a node is an object, indexed by
+/// [`NodeId`].
+#[derive(Clone, Default)]
 pub(crate) struct EGraphSlot {
     pub(crate) core: EGraphCore,
     pub(crate) exprs: Vec<Expr>,
     pub(crate) proofs: Vec<Option<Expr>>,
     pub(crate) solver_terms: Vec<SolverTerms>,
     pub(crate) diags: Vec<EMatchDiagSource>,
-    pub(crate) indices_found: FxHashSet<HeadIndexKey>,
-    app_map: FxHashMap<HeadIndexKey, SmallVec<[AppEntry; 8]>>,
+    /// `GoalState.indicesFound`, and in the order found.
+    indices_found: FxHashSet<HeadIndexKey>,
+    pub(super) indices: Vec<HeadIndex>,
+    /// `GoalState.appMap`.
+    pub(super) app_map: FxHashMap<HeadIndexKey, Apps>,
+    /// `EMatch.State.preInstances`, and in the order found.
     pre_instances: FxHashSet<PreInstanceKey>,
-    kept_pre_objs: Vec<Obj>,
-    hom_internalized: FxHashSet<usize>,
+    pub(super) instances: Vec<(Expr, LArray<Expr>)>,
+    /// `Homo.State.internalized` in the order visited, and the addresses of its terms that had no node.
+    pub(super) hom: Vec<Term>,
+    hom_unint: FxHashSet<usize>,
+    /// The terms without a node that have parents, by address.
+    pub(super) unint: FxHashMap<usize, Expr>,
+    /// What the goal's Lean fields hold; `None` while they were never filled.
+    pub(super) filled: Option<Box<super::goal_fields::Filled>>,
 }
 
 impl EGraphSlot {
-    fn new() -> Self {
-        Self {
-            core: EGraphCore::new(),
-            exprs: Vec::new(),
-            proofs: Vec::new(),
-            solver_terms: Vec::new(),
-            diags: Vec::new(),
-            indices_found: FxHashSet::default(),
-            app_map: FxHashMap::default(),
-            pre_instances: FxHashSet::default(),
-            kept_pre_objs: Vec::new(),
-            hom_internalized: FxHashSet::default(),
-        }
-    }
-
-    /// Reconstructs a full Lean `ENode` object for `id` (only for cold/external `getENode` callers).
+    /// The `ENode` of `id`.
     pub(crate) fn materialize_enode(&self, id: NodeId) -> ENode {
         let i = id.0 as usize;
-        let d = &self.core.nodes[i];
+        let d = self.core.node(id);
         let self_e = self.exprs[i].clone();
         let next_e = self.exprs[d.next.0 as usize].clone();
         let root_e = self.exprs[d.root.0 as usize].clone();
@@ -159,8 +172,8 @@ impl EGraphSlot {
             d.has_flag(node_flag::CTOR),
             d.has_flag(node_flag::HAS_LAMBDAS),
             d.has_flag(node_flag::HEQ_PROOFS),
-            Nat::from_u64(id.0 as u64),
-            Nat::from_u64(d.generation as u64),
+            Nat::from_u64(d.idx),
+            Nat::from_u64(d.generation),
             Nat::from_u64(d.mt as u64),
             self.solver_terms[i].clone(),
             d.has_flag(node_flag::FUN_CC),
@@ -168,25 +181,22 @@ impl EGraphSlot {
         )
     }
 
-    /// Materializes the `ParentSet` (`List<Expr>`) of `id` (or `addr` if not yet internalized).
+    /// The entry of the term at `addr` in `GoalState.parents`, or an empty one.
     pub(crate) fn materialize_parents(&self, addr: usize) -> ParentSet {
-        let slice: Option<&[NodeId]> = match self.core.find(addr) {
-            Some(id) => Some(&self.core.parents[id.0 as usize]),
-            None => self.core.unint_parents.get(&addr).map(|v| v.as_slice()),
+        let parents = match self.core.find(addr) {
+            Some(id) => self.core.parents_of(id),
+            None => self.core.unint_parents_of(addr).unwrap_or_default(),
         };
-        let Some(ps) = slice else {
-            return ParentSet::mk(List::nil());
-        };
-        if ps.is_empty() {
-            return ParentSet::mk(List::nil());
-        }
-        // Build `List<Expr>` with the most recently added parent at the head (matching
-        // `ParentSet.insert`'s `List.cons`).
-        let mut list = List::nil();
-        for &pid in ps {
-            list = List::cons(self.exprs[pid.0 as usize].clone(), list);
-        }
-        ParentSet::mk(list)
+        self.parent_set(List::nil(), parents)
+    }
+
+    /// The `ParentSet` of the parents `old` and then `new` (`ParentSet.insert` puts the newest in
+    /// front).
+    pub(super) fn parent_set(&self, old: List<Expr>, new: &[NodeId]) -> ParentSet {
+        ParentSet::mk(
+            new.iter()
+                .fold(old, |l, p| List::cons(self.exprs[p.0 as usize].clone(), l)),
+        )
     }
 
     /// Appends a fresh singleton node to this slot and returns its [`NodeId`].
@@ -196,16 +206,14 @@ impl EGraphSlot {
         e: Expr,
         interpreted: bool,
         ctor: bool,
-        generation: u32,
+        generation: u64,
         gmt: u32,
         fun_cc: bool,
         diag: EMatchDiagSource,
     ) -> NodeId {
         let addr = e.as_obj().addr();
         let expr_hash = e.data() as u32;
-        let (congr_kind, congr_args, is_eq3) = classify_congr(&self.core, &e, fun_cc);
-        let is_congr_rel = crate::grind::core::is_congr_relevant(&e);
-        let mut flags = 0u16;
+        let (congr_kind, congr_args, mut flags) = self.shape(&e, fun_cc);
         if interpreted {
             flags |= node_flag::INTERPRETED;
         }
@@ -218,12 +226,6 @@ impl EGraphSlot {
         if fun_cc {
             flags |= node_flag::FUN_CC;
         }
-        if is_eq3 {
-            flags |= node_flag::IS_EQ3;
-        }
-        if is_congr_rel {
-            flags |= node_flag::IS_CONGR_RELEVANT;
-        }
         let id = self.core.mk_node(
             addr,
             expr_hash,
@@ -233,50 +235,87 @@ impl EGraphSlot {
             congr_kind,
             &congr_args,
         );
+        self.push_objs(e, diag);
+        id
+    }
+
+    /// How `e` is congruent to others, and the flags that say what kind of term it is.
+    fn shape(&self, e: &Expr, fun_cc: bool) -> (CongrKind, SmallVec<[CongrArg; 8]>, u16) {
+        let (kind, args, is_eq3) = classify_congr(&self.core, e, fun_cc);
+        let mut flags = 0;
+        if is_eq3 {
+            flags |= node_flag::IS_EQ3;
+        }
+        if crate::grind::core::is_congr_relevant(e) {
+            flags |= node_flag::IS_CONGR_RELEVANT;
+        }
+        (kind, args, flags)
+    }
+
+    /// A node for `e`, which a program gives an `ENode`: it isn't in `exprs`.
+    pub(crate) fn mk_unlisted_node(&mut self, e: Expr, n: &ENode) -> NodeId {
+        let diag = n.ematch_diag_source().clone();
+        let id = self.mk_node(e, false, false, 0, 0, n.fun_cc(), diag);
+        self.core.node_mut(id).set_flag(node_flag::UNLISTED, true);
+        id
+    }
+
+    /// The node that stands for `e`, which may have no `ENode` ([`node_flag::ABSENT`]).
+    pub(crate) fn node_of(&mut self, e: &Expr) -> NodeId {
+        let addr = e.as_obj().addr();
+        if let Some(id) = self.core.named(addr) {
+            return id;
+        }
+        let (kind, args, flags) = self.shape(e, false);
+        let hash = e.data() as u32;
+        let id = self.core.absent_node(addr, hash, flags, kind, &args);
+        self.push_objs(e.clone(), EMatchDiagSource::other());
+        id
+    }
+
+    /// The objects of the newest node.
+    fn push_objs(&mut self, e: Expr, diag: EMatchDiagSource) {
         self.exprs.push(e);
         self.proofs.push(None);
         self.solver_terms.push(SolverTerms::nil());
         self.diags.push(diag);
-        id
     }
 
-    /// Writes back all fields from a Lean `ENode` object (cold `setENode` entry).
-    /// Returns any replaced `Obj`s so the caller drops them outside the `POOL` borrow.
-    pub(crate) fn overwrite_from_enode(
-        &mut self,
-        id: NodeId,
-        n: &ENode,
-    ) -> (Option<Expr>, SolverTerms, EMatchDiagSource) {
+    /// `setENode`: every field of `n` for the node `id`.
+    pub(crate) fn overwrite_from_enode(&mut self, id: NodeId, n: &ENode) {
         let i = id.0 as usize;
-        let next_id = self.core.find(n.next().as_obj().addr()).unwrap_or(id);
-        let root_id = self.core.find(n.root().as_obj().addr()).unwrap_or(id);
-        let congr_id = self.core.find(n.congr().as_obj().addr()).unwrap_or(id);
-        let target_id = n
-            .target_q()
-            .get()
-            .and_then(|t| self.core.find(t.as_obj().addr()))
-            .unwrap_or(NodeId::NONE);
-        let new_proof = n.proof_q().get().cloned();
-        let has_proof = new_proof.is_some();
-        let d = &mut self.core.nodes[i];
-        d.next = next_id;
-        d.root = root_id;
-        d.congr = congr_id;
-        d.target = target_id;
-        d.size = n.size().to_u64().unwrap_or(u32::MAX as u64) as u32;
-        d.generation = n.generation().to_u64().unwrap_or(u32::MAX as u64) as u32;
-        d.mt = n.mt().to_u64().unwrap_or(u32::MAX as u64) as u32;
+        let (next, root, congr) = (
+            self.node_of(n.next()),
+            self.node_of(n.root()),
+            self.node_of(n.congr()),
+        );
+        let target = match n.target_q().get() {
+            Some(t) => self.node_of(t),
+            None => NodeId::NONE,
+        };
+        if n.fun_cc() != self.core.node(id).has_flag(node_flag::FUN_CC) {
+            let (kind, args, _) = classify_congr(&self.core, &self.exprs[i], n.fun_cc());
+            self.core.set_congr(id, kind, &args);
+        }
+        let d = self.core.node_mut(id);
+        d.next = next;
+        d.root = root;
+        d.congr = congr;
+        d.target = target;
+        d.idx = n.idx().to_u64().unwrap_or(u64::MAX);
+        d.generation = n.generation().to_u64().unwrap_or(u64::MAX);
+        d.size = small(n.size());
+        d.mt = small(n.mt());
         d.set_flag(node_flag::FLIPPED, n.flipped());
         d.set_flag(node_flag::INTERPRETED, n.interpreted());
         d.set_flag(node_flag::CTOR, n.ctor());
         d.set_flag(node_flag::HAS_LAMBDAS, n.has_lambdas());
         d.set_flag(node_flag::HEQ_PROOFS, n.heq_proofs());
         d.set_flag(node_flag::FUN_CC, n.fun_cc());
-        d.set_flag(node_flag::HAS_PROOF, has_proof);
-        let old_proof = std::mem::replace(&mut self.proofs[i], new_proof);
-        let old_st = std::mem::replace(&mut self.solver_terms[i], n.s_terms().clone());
-        let old_diag = std::mem::replace(&mut self.diags[i], n.ematch_diag_source().clone());
-        (old_proof, old_st, old_diag)
+        d.set_flag(node_flag::HAS_PROOF, n.proof_q().get().is_some());
+        self.proofs[i] = n.proof_q().get().cloned();
+        self.solver_terms[i] = n.s_terms().clone();
+        self.diags[i] = n.ematch_diag_source().clone();
     }
 
     /// Reverses the proof-forest path from `start` to its tree root in both `core` and `proofs`.
@@ -298,11 +337,14 @@ impl EGraphSlot {
         dropped
     }
 
-    /// Registers `parent` as a parent of `child_addr`'s root, deduplicating via `NodeId` and
-    /// `expr_hash` + `lean_expr_eqv` (exact `ParentSet.insert` semantics).
-    pub(crate) fn register_parent(&mut self, parent: NodeId, child_addr: usize) {
+    /// `registerParent`: `parent` in the parents of `child`'s root.
+    pub(crate) fn register_parent(&mut self, parent: NodeId, child: &Expr) {
+        let addr = child.as_obj().addr();
+        if self.core.find(addr).is_none() {
+            self.unint.entry(addr).or_insert_with(|| child.clone());
+        }
         let exprs = &self.exprs;
-        self.core.register_parent(parent, child_addr, |a, b| {
+        self.core.register_parent(parent, addr, |a, b| {
             lean_glue::instances::lean_expr_eqv(
                 exprs[a.0 as usize].obj(),
                 exprs[b.0 as usize].obj(),
@@ -322,7 +364,107 @@ impl EGraphSlot {
     }
 }
 
+impl PreInstanceKey {
+    fn new(proof: &Expr, assignment: &LArray<Expr>) -> Self {
+        PreInstanceKey {
+            proof: proof.clone(),
+            args: assignment.iter().map(|a| a.as_obj().addr()).collect(),
+        }
+    }
+}
+
+/// The parts Lean keeps in maps of their own: added to here, by `grind` and from the Lean fields.
+impl EGraphSlot {
+    /// `GoalState.exprs`: the terms that have a node, the first one first.
+    pub(crate) fn terms(&self) -> impl Iterator<Item = &Expr> {
+        self.core.listed().map(|id| &self.exprs[id.0 as usize])
+    }
+
+    /// The term `t`.
+    pub(super) fn term<'a>(&'a self, t: &'a Term) -> &'a Expr {
+        match t {
+            Term::Node(id) => &self.exprs[id.0 as usize],
+            Term::Unint(e) => e,
+        }
+    }
+
+    /// The node of the term `t`, if it has one now.
+    fn node_of_term(&self, t: &Term) -> Option<NodeId> {
+        match t {
+            Term::Node(id) => Some(*id),
+            Term::Unint(e) => self.core.find(e.as_obj().addr()),
+        }
+    }
+
+    /// `e` for a list of the store's.
+    fn as_term(&self, e: Expr) -> Term {
+        match self.core.find(e.as_obj().addr()) {
+            Some(id) => Term::Node(id),
+            None => Term::Unint(e),
+        }
+    }
+
+    pub(super) fn add_index(&mut self, k: HeadIndex) {
+        if self.indices_found.insert(HeadIndexKey::new(k.clone())) {
+            self.indices.push(k);
+        }
+    }
+
+    pub(super) fn add_app(&mut self, key: HeadIndex, e: Expr) {
+        let term = self.as_term(e);
+        let nth = self.app_map.len() as u32;
+        let apps = self.app_map.entry(HeadIndexKey::new(key.clone()));
+        let apps = apps.or_insert_with(|| Apps {
+            nth,
+            ..Apps::default()
+        });
+        if apps.filled as usize == apps.terms.len()
+            && let Some(f) = &mut self.filled
+        {
+            f.note_app(key);
+        }
+        apps.terms.push(term);
+    }
+
+    fn add_instance(&mut self, k: PreInstanceKey, proof: Expr, assignment: LArray<Expr>) -> bool {
+        let new = self.pre_instances.insert(k);
+        if new {
+            self.instances.push((proof, assignment));
+        }
+        new
+    }
+
+    /// Adds an instance the Lean field has.
+    pub(super) fn add_known_instance(&mut self, proof: Expr, assignment: LArray<Expr>) {
+        self.add_instance(PreInstanceKey::new(&proof, &assignment), proof, assignment);
+    }
+
+    pub(super) fn hom_visited(&self, e: &Expr) -> bool {
+        let addr = e.as_obj().addr();
+        let node = self.core.find(addr);
+        node.is_some_and(|id| self.core.node(id).has_flag(node_flag::HOM))
+            || self.hom_unint.contains(&addr)
+    }
+
+    pub(super) fn hom_visit(&mut self, e: &Expr) {
+        let term = self.as_term(e.clone());
+        match &term {
+            Term::Node(id) => self.core.set_hom(*id),
+            Term::Unint(e) => {
+                self.hom_unint.insert(e.as_obj().addr());
+            }
+        }
+        self.hom.push(term);
+    }
+}
+
 impl ManagedValue for EGraphSlot {
+    /// Nothing: a goal Lean's code writes to a file has its fields filled, and what reads it makes the
+    /// store from them.
+    fn compact_as(&self) -> Option<Obj> {
+        Some(Obj::boxed(0))
+    }
+
     fn visit_objs(&self, f: &mut dyn FnMut(&Obj)) {
         for e in &self.exprs {
             f(e.as_obj());
@@ -336,21 +478,42 @@ impl ManagedValue for EGraphSlot {
         for d in &self.diags {
             f(d.as_obj());
         }
+        for k in &self.indices {
+            f(k.as_obj());
+        }
         for k in &self.indices_found {
             f(k.key.as_obj());
         }
-        for (k, entries) in &self.app_map {
-            f(k.key.as_obj());
-            for entry in entries {
-                if let AppEntry::Unint(e) = entry {
-                    f(e.as_obj());
-                }
+        let listed = self.app_map.values().flat_map(|a| &a.terms);
+        for t in listed.chain(&self.hom) {
+            if let Term::Unint(e) = t {
+                f(e.as_obj());
             }
         }
-        for o in &self.kept_pre_objs {
+        for k in self.app_map.keys() {
+            f(k.key.as_obj());
+        }
+        for k in &self.pre_instances {
+            f(k.proof.as_obj());
+        }
+        for (proof, assignment) in &self.instances {
+            f(proof.as_obj());
+            f(assignment.as_obj());
+        }
+        for e in self.unint.values() {
+            f(e.as_obj());
+        }
+        for o in self.filled.iter().flat_map(|f| f.objs()) {
             f(o);
         }
     }
+}
+
+/// A number of a node's in 32 bits: `grind` counts terms and rounds, one by one from 0.
+pub(crate) fn small(n: &Nat) -> u32 {
+    n.to_u64()
+        .and_then(|n| u32::try_from(n).ok())
+        .unwrap_or(u32::MAX)
 }
 
 /// Test probe verifying `EGraphSlot` owned directly by `ManagedClass` marks every held `Obj`
@@ -359,12 +522,14 @@ impl ManagedValue for EGraphSlot {
 /// (`spec 003 FR22`, `spec 027 FR26`, `spec 044 FR3`).
 #[doc(hidden)]
 pub fn assert_managed_egraph_marks_mt_and_cows_across_threads() {
-    let mut ext = new_egraph_token();
+    let mut ext = egraph_class().wrap(EGraphSlot::default());
     let e1 = Expr::lit(lean_types::lean::expr::Literal::str_val(
         lean_obj::LString::new("egraph-node-1"),
     ));
-    let k1 = lean_obj::LString::new("pre-obj-1").into_obj();
-    assert!(e1.as_obj().rc() > 0 && k1.rc() > 0);
+    let k1 = Expr::lit(lean_types::lean::expr::Literal::str_val(
+        lean_obj::LString::new("a term without a node"),
+    ));
+    assert!(e1.as_obj().rc() > 0 && k1.as_obj().rc() > 0);
     {
         let eg = egraph_class().make_mut(&mut ext).expect("EGraphSlot");
         let _ = eg.mk_node(
@@ -376,7 +541,7 @@ pub fn assert_managed_egraph_marks_mt_and_cows_across_threads() {
             true,
             EMatchDiagSource::other(),
         );
-        eg.kept_pre_objs.push(k1.clone());
+        eg.hom.push(Term::Unint(k1.clone()));
     }
     // Session switch / worker idle hooks have no pool to wipe: `ext` remains live and intact.
     slean_rt::task::run_idle_hooks();
@@ -385,7 +550,7 @@ pub fn assert_managed_egraph_marks_mt_and_cows_across_threads() {
     let shared = lean_obj::Shared::new(ext);
     assert!(shared.get().rc() < 0, "external is MT");
     assert!(e1.as_obj().rc() < 0, "EGraphSlot.exprs[0] marked MT");
-    assert!(k1.rc() < 0, "EGraphSlot.kept_pre_objs[0] marked MT");
+    assert!(k1.as_obj().rc() < 0, "EGraphSlot.hom[0] marked MT");
     let remote = shared.clone();
     std::thread::spawn(move || {
         let mut local = remote.into_inner();
@@ -413,232 +578,81 @@ pub fn assert_managed_egraph_marks_mt_and_cows_across_threads() {
     drop(shared);
 }
 
-/// Allocates a fresh empty flat-arena E-graph external object to store in `GoalState.enode_map`
-/// (`mk_goal_core`).
-pub(crate) fn new_egraph_token() -> Obj {
-    egraph_class().wrap(EGraphSlot::new())
+/// `enodeMap`'s root (`Node.entries`): Lean's field, the entries, and past it the store.
+pub(super) fn root(entries: Obj, store: Obj) -> Obj {
+    Obj::new_ctor(0, [entries, store], 0).finish()
 }
 
-/// Runs `f` with a shared borrow of `goal`'s `EGraphSlot`, returning `None` if `goal` does not
-/// carry an `EGraphSlot` external (legacy fallback).
-#[inline]
-pub(crate) fn with_egraph_ref<R>(goal: &Goal, f: impl FnOnce(&EGraphSlot) -> R) -> Option<R> {
+/// `enodeMap`'s root for the store `s`.
+pub(super) fn root_with(entries: Obj, s: EGraphSlot) -> Obj {
+    root(entries, egraph_class().wrap(s))
+}
+
+/// An empty `enodeMap` with an empty store, a new goal's.
+pub(crate) fn empty_enode_map() -> Obj {
+    let map = PersistentHashMap::<ExprPtr, ENode>::empty().into_obj();
+    let entries = map.ctor().expect("a node").field(0).clone();
+    root_with(entries, EGraphSlot::default())
+}
+
+/// The store in `enodeMap`'s root, if slean's code has seen the goal.
+pub(super) fn store_in(enode_map: &Obj) -> Option<&EGraphSlot> {
+    match enode_map.ctor()?.fields() {
+        [_, store] => egraph_class().get(store),
+        _ => None,
+    }
+}
+
+/// `enodeMap`'s root changed by `f`, with the store its own (copied if another goal has it too).
+pub(super) fn with_store<R>(
+    enode_map: Obj,
+    f: impl FnOnce(&mut Obj, &mut EGraphSlot) -> R,
+) -> (Obj, R) {
+    let mut o = enode_map;
+    let mut m = o.make_mut().expect("enodeMap's root");
+    let (mut entries, mut store) = (m.take(0), m.take(1));
+    let s = egraph_class()
+        .make_mut(&mut store)
+        .expect("the goal's store");
+    let r = f(&mut entries, s);
+    m.set(0, entries);
+    m.set(1, store);
+    drop(m);
+    (o, r)
+}
+
+/// `f` on the store of `goal`, a value that Lean's code may have made or changed: one made from its
+/// fields where they are no longer slean's.
+pub(crate) fn with_egraph_ref<R>(goal: &Goal, f: impl FnOnce(&EGraphSlot) -> R) -> R {
     let gs = goal.to_goal_state();
-    // Fast path: `EGraphSlot` sits in `enode_map`. While a user-registered `SolverExtension`
-    // (`slean-ir` bytecode) is executing, `enode_map` temporarily holds a materialized Lean
-    // `PersistentHashMap<ExprPtr, ENode>` and the external is parked in `congr_table`.
-    let eg = egraph_class()
-        .get(gs.enode_map())
-        .or_else(|| egraph_class().get(gs.congr_table()))?;
-    Some(f(eg))
+    match store_in(gs.enode_map()) {
+        Some(s) if s.holds(gs) => f(s),
+        _ => f(&EGraphSlot::of_fields(gs)),
+    }
 }
 
-/// Runs `f` with a shared borrow of the current `GoalM`'s `EGraphSlot`.
+/// `f` on the store of `GoalM`'s goal, which its cell holds in slean's form (`slean_rt::states`).
 #[inline]
-pub(crate) fn with_goal_egraph_ref<R>(
-    g: &mut GoalM<'_>,
-    f: impl FnOnce(&EGraphSlot) -> R,
-) -> Option<R> {
-    g.with_state(|goal| with_egraph_ref(goal, f))
+pub(crate) fn with_goal_egraph_ref<R>(g: &mut GoalM<'_>, f: impl FnOnce(&EGraphSlot) -> R) -> R {
+    g.with_state(|goal| f(store_in(goal.to_goal_state().enode_map()).expect("the goal's store")))
 }
 
-/// Materializes every node of `eg` into a genuine Lean `PersistentHashMap<ExprPtr, ENode>` so
-/// user-compiled `.ir` (`SolverExtension` callbacks executing in `slean-ir`) can inspect
-/// `goal.enodeMap` (e.g. `s.enodeMap.contains { expr := e }`) with exact Lean ABI compatibility.
-fn materialize_enode_map(eg: &EGraphSlot) -> Obj {
-    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-    use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi as _};
-    use slean_rt::containers::PersistentHashMapExt as _;
-    let mut map = PersistentHashMap::<ExprPtr, ENode>::empty();
-    for i in 0..eg.exprs.len() {
-        let id = NodeId(i as u32);
-        let enode = eg.materialize_enode(id);
-        map = map.insert(ExprPtr::mk(eg.exprs[i].clone()), enode);
-    }
-    map.into_obj()
-}
-
-/// Non-monadic variant of [`enter_user_solver`] for `Action` chains when any user-registered
-/// `SolverExtension` is present: returns `goal` with a materialized Lean
-/// `PersistentHashMap<ExprPtr, ENode>` in `GoalState.enode_map` and its `EGraphToken` parked in
-/// `GoalState.congr_table`.
-pub(crate) fn materialize_goal_for_user_solver(goal: Goal) -> Goal {
-    use lean_types::lean::meta::tactic::grind::types::GoalApi as _;
-    let gs = goal.to_goal_state();
-    if egraph_class().get(gs.enode_map()).is_none() {
-        return goal;
-    }
-    let Some(phm) = with_egraph_ref(&goal, materialize_enode_map) else {
-        return goal;
-    };
-    let tok = gs.enode_map().clone();
-    let new_gs = gs.clone().with_enode_map(phm).with_congr_table(tok);
-    goal.with_to_goal_state(new_gs)
-}
-
-/// Prepares `g` for invoking a user-registered `SolverExtension` (`slean-ir` bytecode): parks
-/// the `EGraphSlot` external in `GoalState.congr_table` and installs a materialized Lean
-/// `PersistentHashMap<ExprPtr, ENode>` in `GoalState.enode_map`. Returns `true` if `g` was already
-/// in user-solver mode (nested call), so only the outermost caller runs [`leave_user_solver`].
-pub(crate) fn enter_user_solver(g: &mut GoalM<'_>) -> bool {
-    let already_materialized = g.with_state(|goal| {
-        let gs = goal.to_goal_state();
-        egraph_class().get(gs.enode_map()).is_none()
-            && egraph_class().get(gs.congr_table()).is_some()
-    });
-    if already_materialized {
-        return true;
-    }
-    let Some(phm) = with_goal_egraph_ref(g, materialize_enode_map) else {
-        return true;
-    };
-    let mut tok_obj: Option<Obj> = None;
-    let mut dropped: Option<Obj> = None;
+/// `f` on the store of `GoalM`'s goal, which it may change: in place unless a copy of the goal has the
+/// store too.
+pub(crate) fn with_egraph_mut<R>(g: &mut GoalM<'_>, f: impl FnOnce(&mut EGraphSlot) -> R) -> R {
+    let mut out = None;
     modify_goal_state(g, |gs| {
         gs.modify_field(
             gs_field::ENODE_MAP,
             <GoalState as GoalStateApi>::enode_map,
-            |v| {
-                tok_obj = Some(v);
-                phm
+            |map| {
+                let (map, r) = with_store(map, |_, s| f(s));
+                out = Some(r);
+                map
             },
         );
-        if let Some(tok) = tok_obj.take() {
-            gs.modify_field(
-                gs_field::CONGR_TABLE,
-                <GoalState as GoalStateApi>::congr_table,
-                |old| {
-                    dropped = Some(old);
-                    tok
-                },
-            );
-        }
     });
-    drop(dropped);
-    false
-}
-
-/// Restores `EGraphToken` from `GoalState.congr_table` back to `GoalState.enode_map` after a
-/// user-registered `SolverExtension` callback finishes. Any `Goal` snapshot captured inside the user
-/// callback keeps its immutable `PersistentHashMap<ExprPtr, ENode>` untouched.
-pub(crate) fn leave_user_solver(g: &mut GoalM<'_>) {
-    use slean_rt::containers::PersistentHashSetExt as _;
-    let has_parked = g.with_state(|goal| {
-        egraph_class()
-            .get(goal.to_goal_state().congr_table())
-            .is_some()
-    });
-    if !has_parked {
-        return;
-    }
-    let empty_congr = lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
-        lean_types::lean::meta::sym::expr_ptr::ExprPtr,
-    >::empty()
-    .into_obj();
-    let mut tok_obj: Option<Obj> = None;
-    let mut dropped: Option<Obj> = None;
-    modify_goal_state(g, |gs| {
-        gs.modify_field(
-            gs_field::CONGR_TABLE,
-            <GoalState as GoalStateApi>::congr_table,
-            |v| {
-                tok_obj = Some(v);
-                empty_congr
-            },
-        );
-        if let Some(tok) = tok_obj.take() {
-            gs.modify_field(
-                gs_field::ENODE_MAP,
-                <GoalState as GoalStateApi>::enode_map,
-                |old| {
-                    dropped = Some(old);
-                    tok
-                },
-            );
-        }
-    });
-    drop(dropped);
-}
-
-/// Mutates an `EGraphSlot` managed external in place when ST-exclusive, COW-clones when shared or
-/// MT, or lazily wraps a fresh empty `EGraphSlot`, returning
-/// `(new_obj, Option<old_obj_to_drop>, Option<result>, Option<mirrored_phm>)`.
-fn mutate_token_obj<R>(
-    mut v: Obj,
-    mirror_enode_map: bool,
-    f: impl FnOnce(&mut EGraphSlot) -> R,
-) -> (Obj, Option<Obj>, Option<R>, Option<Obj>) {
-    let old = if egraph_class().get(&v).is_none() {
-        Some(std::mem::replace(&mut v, new_egraph_token()))
-    } else {
-        None
-    };
-    let eg = egraph_class().make_mut(&mut v).expect("live EGraphSlot");
-    let res = f(eg);
-    let phm = mirror_enode_map.then(|| materialize_enode_map(eg));
-    (v, old, Some(res), phm)
-}
-
-/// Runs `f` with an exclusive mutable borrow of `GoalM`'s `EGraphSlot`, performing O(1) in-place
-/// mutation when the `Goal` is single-threaded and uniquely owned and copy-on-write cloning on the
-/// first mutation after a branch/split or cross-thread handoff. Lazily installs a fresh
-/// `EGraphSlot` if `Goal` was created from `GoalState::default()`. While a user-registered
-/// `SolverExtension` is active (`EGraphSlot` parked in `congr_table`), updates both the parked
-/// external and the materialized `enode_map`.
-pub(crate) fn with_egraph_mut<R>(
-    g: &mut GoalM<'_>,
-    f: impl FnOnce(&mut EGraphSlot) -> R,
-) -> Option<R> {
-    let parked_in_congr = g.with_state(|goal| {
-        let gs = goal.to_goal_state();
-        egraph_class().get(gs.enode_map()).is_none()
-            && egraph_class().get(gs.congr_table()).is_some()
-    });
-    let mut dropped_old: Option<Obj> = None;
-    let mut dropped_phm: Option<Obj> = None;
-    let mut out: Option<R> = None;
-    if !parked_in_congr {
-        modify_goal_state(g, |gs| {
-            gs.modify_field(
-                gs_field::ENODE_MAP,
-                <GoalState as GoalStateApi>::enode_map,
-                |v| {
-                    let (nv, old, r, _) = mutate_token_obj(v, false, f);
-                    dropped_old = old;
-                    out = r;
-                    nv
-                },
-            );
-        });
-    } else {
-        let mut new_phm: Option<Obj> = None;
-        modify_goal_state(g, |gs| {
-            gs.modify_field(
-                gs_field::CONGR_TABLE,
-                <GoalState as GoalStateApi>::congr_table,
-                |v| {
-                    let (nv, old, r, phm) = mutate_token_obj(v, true, f);
-                    dropped_old = old;
-                    out = r;
-                    new_phm = phm;
-                    nv
-                },
-            );
-            if let Some(phm) = new_phm.take() {
-                gs.modify_field(
-                    gs_field::ENODE_MAP,
-                    <GoalState as GoalStateApi>::enode_map,
-                    |old| {
-                        dropped_phm = Some(old);
-                        phm
-                    },
-                );
-            }
-        });
-    }
-    drop(dropped_old);
-    drop(dropped_phm);
-    out
+    out.expect("set by the update")
 }
 
 /// Resolves an expression reference into a [`CongrArg`] using `core.by_addr`.
@@ -763,7 +777,7 @@ pub(crate) fn classify_congr(
 
 /// Fast zero-ENode query for `congr_table_find` (handles both internalized nodes and ad-hoc
 /// non-internalized queries such as `Diseq.getDiseqFor?`).
-pub(crate) fn congr_find(g: &mut GoalM<'_>, e: &Expr) -> Option<Option<Expr>> {
+pub(crate) fn congr_find(g: &mut GoalM<'_>, e: &Expr) -> Option<Expr> {
     with_goal_egraph_ref(g, |eg| {
         let addr = e.as_obj().addr();
         let found = if let Some(id) = eg.core.find(addr) {
@@ -776,79 +790,76 @@ pub(crate) fn congr_find(g: &mut GoalM<'_>, e: &Expr) -> Option<Option<Expr>> {
     })
 }
 
-/// Fast zero-ENode `goal_has_same_root` for `Goal`.
-#[inline]
-pub(crate) fn goal_has_same_root(goal: &Goal, a: &Expr, b: &Expr) -> Option<bool> {
-    if a.ptr_eq(b) {
-        return Some(true);
+impl EGraphSlot {
+    /// `hasSameRoot`: the same term, or two of one class.
+    pub(crate) fn has_same_root(&self, a: &Expr, b: &Expr) -> bool {
+        let (a, b) = (a.as_obj().addr(), b.as_obj().addr());
+        a == b || self.core.has_same_root_addrs(a, b)
     }
-    with_egraph_ref(goal, |eg| {
-        eg.core
-            .has_same_root_addrs(a.as_obj().addr(), b.as_obj().addr())
-    })
-}
 
-/// Fast zero-ENode `goal_is_congruent` for `Goal`.
-#[inline]
-pub(crate) fn goal_is_congruent(goal: &Goal, a: &Expr, b: &Expr) -> Option<bool> {
-    with_egraph_ref(goal, |eg| {
+    /// `isCongruent`.
+    pub(crate) fn is_congruent(&self, a: &Expr, b: &Expr) -> bool {
         let aa = a.as_obj().addr();
         let ba = b.as_obj().addr();
-        match (eg.core.find(aa), eg.core.find(ba)) {
-            (Some(na), Some(nb)) => eg.core.is_congruent_nodes(na, nb),
+        match (self.core.find(aa), self.core.find(ba)) {
+            (Some(na), Some(nb)) => self.core.is_congruent_nodes(na, nb),
             (None, Some(nb)) => {
-                let (kind, args, _) = classify_congr(&eg.core, a, false);
-                eg.core.is_congruent_query(kind, &args, nb)
+                let (kind, args, _) = classify_congr(&self.core, a, false);
+                self.core.is_congruent_query(kind, &args, nb)
             }
             (Some(na), None) => {
-                let (kind, args, _) = classify_congr(&eg.core, b, false);
-                eg.core.is_congruent_query(kind, &args, na)
+                let (kind, args, _) = classify_congr(&self.core, b, false);
+                self.core.is_congruent_query(kind, &args, na)
             }
             (None, None) => {
                 // Rare: both uninternalized — compare classified spines directly.
-                let (ka, aa_args, _) = classify_congr(&eg.core, a, false);
-                let (kb, bb_args, _) = classify_congr(&eg.core, b, false);
+                let (ka, aa_args, _) = classify_congr(&self.core, a, false);
+                let (kb, bb_args, _) = classify_congr(&self.core, b, false);
                 if ka != kb {
                     return false;
                 }
                 match ka {
                     CongrKind::Other => false,
                     CongrKind::Arrow => {
-                        eg.core.root_addr_of_arg(aa_args[0]) == eg.core.root_addr_of_arg(bb_args[0])
-                            && eg.core.root_addr_of_arg(aa_args[1])
-                                == eg.core.root_addr_of_arg(bb_args[1])
+                        self.core.root_addr_of_arg(aa_args[0])
+                            == self.core.root_addr_of_arg(bb_args[0])
+                            && self.core.root_addr_of_arg(aa_args[1])
+                                == self.core.root_addr_of_arg(bb_args[1])
                     }
                     CongrKind::NestedProof | CongrKind::NestedDecidable => {
-                        eg.core.root_addr_of_arg(aa_args[0]) == eg.core.root_addr_of_arg(bb_args[0])
+                        self.core.root_addr_of_arg(aa_args[0])
+                            == self.core.root_addr_of_arg(bb_args[0])
                     }
                     CongrKind::Eq => {
-                        let l1 = eg.core.root_addr_of_arg(aa_args[0]);
-                        let r1 = eg.core.root_addr_of_arg(aa_args[1]);
-                        let l2 = eg.core.root_addr_of_arg(bb_args[0]);
-                        let r2 = eg.core.root_addr_of_arg(bb_args[1]);
+                        let l1 = self.core.root_addr_of_arg(aa_args[0]);
+                        let r1 = self.core.root_addr_of_arg(aa_args[1]);
+                        let l2 = self.core.root_addr_of_arg(bb_args[0]);
+                        let r2 = self.core.root_addr_of_arg(bb_args[1]);
                         (l1 == l2 && r1 == r2) || (l1 == r2 && r1 == l2)
                     }
                     CongrKind::FunCC => {
-                        eg.core.root_addr_of_arg(aa_args[1]) == eg.core.root_addr_of_arg(bb_args[1])
-                            && eg.core.root_addr_of_arg(aa_args[0])
-                                == eg.core.root_addr_of_arg(bb_args[0])
+                        self.core.root_addr_of_arg(aa_args[1])
+                            == self.core.root_addr_of_arg(bb_args[1])
+                            && self.core.root_addr_of_arg(aa_args[0])
+                                == self.core.root_addr_of_arg(bb_args[0])
                     }
                     CongrKind::App => {
                         aa_args.len() == bb_args.len()
                             && aa_args.iter().zip(bb_args.iter()).all(|(&x, &y)| {
-                                eg.core.root_addr_of_arg(x) == eg.core.root_addr_of_arg(y)
+                                self.core.root_addr_of_arg(x) == self.core.root_addr_of_arg(y)
                             })
                     }
                 }
             }
         }
-    })
+    }
 }
 
 /// Snapshot of a node's scalar flags needed by `add_eq_step` without allocating an `ENode` `Obj`.
 #[derive(Clone, Copy)]
 pub(crate) struct NodeMeta {
     pub(crate) id: NodeId,
+    pub(crate) congr: NodeId,
     pub(crate) size: u32,
     pub(crate) interpreted: bool,
     pub(crate) ctor: bool,
@@ -860,6 +871,7 @@ impl NodeMeta {
     pub(crate) fn from_data(id: NodeId, d: &ENodeData) -> Self {
         Self {
             id,
+            congr: d.congr,
             size: d.size,
             interpreted: d.has_flag(node_flag::INTERPRETED),
             ctor: d.has_flag(node_flag::CTOR),
@@ -869,19 +881,18 @@ impl NodeMeta {
     }
 }
 
-/// Cold-path helper: returns all internalized `Expr`s in creation order.
-pub(crate) fn goal_exprs_vec(goal: &Goal) -> Option<Vec<Expr>> {
-    with_egraph_ref(goal, |eg| eg.exprs.clone())
+/// `goal.exprs`: the goal's terms in the order they were internalized.
+pub(crate) fn goal_exprs(goal: &Goal) -> Vec<Expr> {
+    with_egraph_ref(goal, |eg| eg.terms().cloned().collect())
 }
 
-/// Cold-path helper: returns whether `e` is internalized in `goal`.
-#[inline]
-pub(crate) fn goal_contains_expr(goal: &Goal, e: &Expr) -> Option<bool> {
+/// Whether `e` has a node in `goal`.
+pub(crate) fn goal_contains_expr(goal: &Goal, e: &Expr) -> bool {
     with_egraph_ref(goal, |eg| eg.core.find(e.as_obj().addr()).is_some())
 }
 
-/// Cold-path helper: returns all `Expr`s currently in `congr_table`.
-pub(crate) fn goal_congr_table_exprs(g: &mut GoalM<'_>) -> Option<Vec<Expr>> {
+/// The terms in the congruence table.
+pub(crate) fn goal_congr_table_exprs(g: &mut GoalM<'_>) -> Vec<Expr> {
     with_goal_egraph_ref(g, |eg| {
         let mut ids = Vec::new();
         eg.core.congr_table_entries(&mut ids);
@@ -891,16 +902,8 @@ pub(crate) fn goal_congr_table_exprs(g: &mut GoalM<'_>) -> Option<Vec<Expr>> {
     })
 }
 
-/// Cold-path helper: returns `ParentSet` for `e` on a borrowed `Goal`.
-pub(crate) fn goal_get_parents(goal: &Goal, e: &Expr) -> Option<ParentSet> {
-    with_egraph_ref(goal, |eg| eg.materialize_parents(e.as_obj().addr()))
-}
-
 /// Fast zero-ENode helper: returns `(root_expr, solver_terms)` for `e`'s equivalence class root.
-pub(crate) fn root_solver_terms(
-    g: &mut GoalM<'_>,
-    e: &Expr,
-) -> Option<Option<(Expr, SolverTerms)>> {
+pub(crate) fn root_solver_terms(g: &mut GoalM<'_>, e: &Expr) -> Option<(Expr, SolverTerms)> {
     with_goal_egraph_ref(g, |eg| {
         let id = eg.core.find(e.as_obj().addr())?;
         let r = eg.core.root_of(id);
@@ -911,27 +914,22 @@ pub(crate) fn root_solver_terms(
     })
 }
 
-/// Fast zero-ENode helper: sets `solver_terms` on node `e` (if internalized).
-pub(crate) fn set_solver_terms(g: &mut GoalM<'_>, e: &Expr, terms: SolverTerms) -> Option<()> {
+/// Sets the solver terms of `e`, if it has a node.
+pub(crate) fn set_solver_terms(g: &mut GoalM<'_>, e: &Expr, terms: SolverTerms) {
     let addr = e.as_obj().addr();
-    let mut dropped = None;
-    let res = with_egraph_mut(g, |eg| {
+    with_egraph_mut(g, |eg| {
         if let Some(id) = eg.core.find(addr) {
-            dropped = Some(std::mem::replace(
-                &mut eg.solver_terms[id.0 as usize],
-                terms,
-            ));
+            eg.core.node_mut(id);
+            eg.solver_terms[id.0 as usize] = terms;
         }
-    });
-    drop(dropped);
-    res
+    })
 }
 
 /// Fast zero-ENode helper: returns `(target?, proof?, flipped)` for `proof.rs` path walks.
 pub(crate) fn proof_step(
     g: &mut GoalM<'_>,
     e: &Expr,
-) -> Option<Option<(Option<Expr>, Option<Expr>, bool)>> {
+) -> Option<(Option<Expr>, Option<Expr>, bool)> {
     with_goal_egraph_ref(g, |eg| {
         let id = eg.core.find(e.as_obj().addr())?;
         let d = eg.core.node(id);
@@ -969,106 +967,62 @@ fn app_num_args_ref(e: &Expr) -> usize {
     k
 }
 
-/// Inserts `k` into `indices_found` in the flat arena (no-op if already present).
-#[inline]
-pub(crate) fn update_indices_found(g: &mut GoalM<'_>, k: HeadIndex) -> Option<()> {
-    let hk = HeadIndexKey::new(k);
-    if with_goal_egraph_ref(g, |eg| eg.indices_found.contains(&hk))? {
-        return Some(());
+/// Adds `k` to `indicesFound`.
+pub(crate) fn update_indices_found(g: &mut GoalM<'_>, k: HeadIndex) {
+    if !indices_found_contains(g, &k) {
+        with_egraph_mut(g, |eg| eg.add_index(k));
     }
-    with_egraph_mut(g, |eg| {
-        eg.indices_found.insert(hk);
-    })
 }
 
-/// Checks whether `sym` is in `indices_found` in the flat arena.
+/// Whether `sym` is in `indicesFound`.
 #[inline]
-pub(crate) fn indices_found_contains(g: &mut GoalM<'_>, sym: &HeadIndex) -> Option<bool> {
+pub(crate) fn indices_found_contains(g: &mut GoalM<'_>, sym: &HeadIndex) -> bool {
     let hk = HeadIndexKey::new(sym.clone());
     with_goal_egraph_ref(g, |eg| eg.indices_found.contains(&hk))
 }
 
-/// Records `e` under `key` in the flat-arena `app_map` (stores dense `NodeId` when internalized).
+/// `updateAppMap`: `e` under `key` in `appMap`.
 #[inline]
-pub(crate) fn update_app_map(g: &mut GoalM<'_>, key: HeadIndex, e: Expr) -> Option<()> {
-    let hk = HeadIndexKey::new(key);
-    let addr = e.as_obj().addr();
-    with_egraph_mut(g, |eg| {
-        let entry = match eg.core.find(addr) {
-            Some(id) => AppEntry::Node(id),
-            None => AppEntry::Unint(e),
-        };
-        eg.app_map.entry(hk).or_default().push(entry);
-    })
+pub(crate) fn update_app_map(g: &mut GoalM<'_>, key: HeadIndex, e: Expr) {
+    with_egraph_mut(g, |eg| eg.add_app(key, e))
 }
 
-/// Returns all `Expr`s recorded under `key` in `app_map`, newest-first (matching Lean `List::cons`
-/// order).
-pub(crate) fn app_map_exprs(g: &mut GoalM<'_>, key: &HeadIndex) -> Option<Vec<Expr>> {
+/// The applications `appMap` has under `key`, the newest first.
+pub(crate) fn app_map_exprs(g: &mut GoalM<'_>, key: &HeadIndex) -> Vec<Expr> {
     let hk = HeadIndexKey::new(key.clone());
     with_goal_egraph_ref(g, |eg| {
-        let Some(entries) = eg.app_map.get(&hk) else {
-            return Vec::new();
-        };
-        entries
-            .iter()
-            .rev()
-            .map(|ent| match ent {
-                AppEntry::Node(id) => eg.exprs[id.0 as usize].clone(),
-                AppEntry::Unint(e) => e.clone(),
-            })
+        let apps = eg.app_map.get(&hk).map(|a| a.terms.iter().rev());
+        apps.into_iter()
+            .flatten()
+            .map(|t| eg.term(t).clone())
             .collect()
     })
 }
 
-/// Returns `Some(List<Expr>)` of apps under `key` in `app_map` (newest-first), or `None` if absent.
-pub(crate) fn app_map_list(g: &mut GoalM<'_>, key: &HeadIndex) -> Option<Option<List<Expr>>> {
+/// `appMap.find? key`.
+pub(crate) fn app_map_list(g: &mut GoalM<'_>, key: &HeadIndex) -> Option<List<Expr>> {
     let hk = HeadIndexKey::new(key.clone());
     with_goal_egraph_ref(g, |eg| {
-        let entries = eg.app_map.get(&hk)?;
-        if entries.is_empty() {
-            return None;
-        }
-        let mut list = List::nil();
-        for ent in entries.iter() {
-            let e = match ent {
-                AppEntry::Node(id) => eg.exprs[id.0 as usize].clone(),
-                AppEntry::Unint(e) => e.clone(),
-            };
-            list = List::cons(e, list);
-        }
-        Some(list)
+        let apps = eg.app_map.get(&hk)?;
+        Some(
+            apps.terms
+                .iter()
+                .fold(List::nil(), |l, t| List::cons(eg.term(t).clone(), l)),
+        )
     })
 }
 
-/// Flat-arena `markTheoremInstance`: O(1) pointer-keyed `FxHashSet` lookup/insert with zero
-/// `PreInstance` boxing and zero 32-way `PersistentHashSet` path-copies.
-#[inline]
+/// `markTheoremInstance`: whether the instance is new.
 pub(crate) fn mark_theorem_instance(
     g: &mut GoalM<'_>,
     proof: Expr,
     assignment: LArray<Expr>,
-) -> Option<bool> {
-    let mut args: SmallVec<[usize; 4]> = SmallVec::with_capacity(assignment.len());
-    for a in assignment.iter() {
-        args.push(a.as_obj().addr());
+) -> bool {
+    let key = PreInstanceKey::new(&proof, &assignment);
+    if with_goal_egraph_ref(g, |eg| eg.pre_instances.contains(&key)) {
+        return false;
     }
-    let key = PreInstanceKey {
-        proof_addr: proof.as_obj().addr(),
-        args,
-    };
-    if with_goal_egraph_ref(g, |eg| eg.pre_instances.contains(&key))? {
-        return Some(false);
-    }
-    with_egraph_mut(g, |eg| {
-        if eg.pre_instances.insert(key) {
-            eg.kept_pre_objs.push(proof.into_obj());
-            eg.kept_pre_objs.push(assignment.into_obj());
-            true
-        } else {
-            false
-        }
-    })
+    with_egraph_mut(g, |eg| eg.add_instance(key, proof, assignment))
 }
 
 /// Zero-`ENode`, zero-`List` candidate filter for `EMatch.main`: returns `(app, generation)` for
@@ -1079,7 +1033,7 @@ pub(crate) fn ematch_main_candidates(
     p: &Expr,
     use_mt: bool,
     gmt: u32,
-) -> Option<Vec<(Expr, u32)>> {
+) -> Vec<(Expr, u64)> {
     if matches!(p.view(), ExprView::Const { .. }) {
         let addr = p.as_obj().addr();
         return with_goal_egraph_ref(g, |eg| {
@@ -1096,17 +1050,13 @@ pub(crate) fn ematch_main_candidates(
     }
     let hk = HeadIndexKey::new(crate::core::head_index::to_head_index(p.clone()));
     with_goal_egraph_ref(g, |eg| {
-        let Some(entries) = eg.app_map.get(&hk) else {
+        let Some(apps) = eg.app_map.get(&hk) else {
             return Vec::new();
         };
         let mut out = Vec::new();
-        for ent in entries.iter().rev() {
-            let id = match ent {
-                AppEntry::Node(id) => *id,
-                AppEntry::Unint(e) => match eg.core.find(e.as_obj().addr()) {
-                    Some(id) => id,
-                    None => continue,
-                },
+        for t in apps.terms.iter().rev() {
+            let Some(id) = eg.node_of_term(t) else {
+                continue;
             };
             let d = eg.core.node(id);
             if (d.has_flag(node_flag::HEQ_PROOFS) || d.congr == id) && (!use_mt || d.mt == gmt) {
@@ -1123,8 +1073,8 @@ pub(crate) fn ematch_main_candidates(
 pub(crate) fn ematch_continue_candidates(
     g: &mut GoalM<'_>,
     p: &Expr,
-    max_gen: u32,
-) -> Option<Vec<(Expr, u32)>> {
+    max_gen: u64,
+) -> Vec<(Expr, u64)> {
     if matches!(p.view(), ExprView::Const { .. }) {
         let addr = p.as_obj().addr();
         return with_goal_egraph_ref(g, |eg| {
@@ -1141,17 +1091,13 @@ pub(crate) fn ematch_continue_candidates(
     }
     let hk = HeadIndexKey::new(crate::core::head_index::to_head_index(p.clone()));
     with_goal_egraph_ref(g, |eg| {
-        let Some(entries) = eg.app_map.get(&hk) else {
+        let Some(apps) = eg.app_map.get(&hk) else {
             return Vec::new();
         };
         let mut out = Vec::new();
-        for ent in entries.iter().rev() {
-            let id = match ent {
-                AppEntry::Node(id) => *id,
-                AppEntry::Unint(e) => match eg.core.find(e.as_obj().addr()) {
-                    Some(id) => id,
-                    None => continue,
-                },
+        for t in apps.terms.iter().rev() {
+            let Some(id) = eg.node_of_term(t) else {
+                continue;
             };
             let d = eg.core.node(id);
             if d.generation < max_gen && (d.has_flag(node_flag::HEQ_PROOFS) || d.congr == id) {
@@ -1169,8 +1115,8 @@ pub(crate) fn ematch_eqc_candidates(
     e: &Expr,
     p_fn: &Expr,
     num_args: usize,
-    max_gen: u32,
-) -> Option<SmallVec<[(Expr, u32); 4]>> {
+    max_gen: u64,
+) -> SmallVec<[(Expr, u64); 4]> {
     let addr = e.as_obj().addr();
     with_goal_egraph_ref(g, |eg| {
         let mut out = SmallVec::new();
@@ -1202,8 +1148,8 @@ pub(crate) fn ematch_eqc_candidates(
 pub(crate) fn ematch_offset_candidates(
     g: &mut GoalM<'_>,
     e: &Expr,
-    max_gen: u32,
-) -> Option<SmallVec<[(Expr, u32); 8]>> {
+    max_gen: u64,
+) -> SmallVec<[(Expr, u64); 8]> {
     let addr = e.as_obj().addr();
     with_goal_egraph_ref(g, |eg| {
         let mut out = SmallVec::new();
@@ -1232,7 +1178,7 @@ pub(crate) fn ematch_bwd_eq_candidates(
     false_e: &Expr,
     use_mt: bool,
     gmt: u32,
-) -> Option<Vec<(Expr, u32)>> {
+) -> Vec<(Expr, u64)> {
     let addr = false_e.as_obj().addr();
     with_goal_egraph_ref(g, |eg| {
         let mut out = Vec::new();
@@ -1257,23 +1203,11 @@ pub(crate) fn ematch_bwd_eq_candidates(
     })
 }
 
-/// Flat-arena `Homo.State.internalized` check-and-insert: returns `Some(true)` if `e` was newly
-/// marked, `Some(false)` if already internalized by the homomorphism solver, or `None` on legacy
-/// goals.
-#[inline]
-pub(crate) fn hom_mark_internalized(g: &mut GoalM<'_>, e: &Expr) -> Option<bool> {
-    let addr = e.as_obj().addr();
-    if with_goal_egraph_ref(g, |eg| eg.hom_internalized.contains(&addr))? {
-        return Some(false);
+/// The homomorphism solver's mark on a term it visits (`Homo.State.internalized`): whether `e` had none.
+pub(crate) fn hom_mark_internalized(g: &mut GoalM<'_>, e: &Expr) -> bool {
+    if with_goal_egraph_ref(g, |eg| eg.hom_visited(e)) {
+        return false;
     }
-    with_egraph_mut(g, |eg| {
-        if eg.hom_internalized.insert(addr) {
-            if eg.core.find(addr).is_none() {
-                eg.kept_pre_objs.push(e.as_obj().clone());
-            }
-            true
-        } else {
-            false
-        }
-    })
+    with_egraph_mut(g, |eg| eg.hom_visit(e));
+    true
 }

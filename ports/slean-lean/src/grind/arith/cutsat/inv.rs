@@ -45,7 +45,6 @@ fn int(n: i64) -> Int {
 }
 
 /// `Poly.checkCoeffs p`: no coefficient is `0`.
-#[lean_obj::lean_export("Int.Internal.Linear.Poly.checkCoeffs", boxed)]
 pub fn poly_check_coeffs(p: &Poly) -> bool {
     let mut p = p;
     loop {
@@ -80,7 +79,6 @@ pub fn poly_check_no_elim_vars(g: &mut GoalM<'_>, p: &Poly) -> Res<()> {
 }
 
 /// `Poly.checkOccs p`: the leading variable occurs in every other variable's occurrences.
-#[lean_obj::lean_export("Int.Internal.Linear.Poly.checkOccs", boxed)]
 pub fn poly_check_occs(g: &mut GoalM<'_>, p: &Poly) -> Res<()> {
     let PolyView::Add { v: y, p: rest, .. } = p.view() else {
         return Ok(());

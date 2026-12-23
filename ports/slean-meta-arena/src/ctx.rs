@@ -20,7 +20,7 @@
 use slean_term::decl::ConstantInfo;
 use slean_term::{ExprId, FVarId, Local};
 
-use crate::checker::Checker;
+use crate::checker::{CRef, Checker};
 use slean_kernel::error::{LocalDecl, R};
 
 /// What a context decides about unfolding the head of a term `whnf` reached
@@ -38,6 +38,35 @@ pub enum Delta {
 /// The free variables a context declares carry this bit ([`ReduceCtx::FOREIGN_FVARS`]); the
 /// checker's own, opened under binders, are `FVarId(i)` for its local context's entry `i`.
 pub const FOREIGN_FVAR: u32 = 1 << 31;
+
+/// How often the rules read what decides a reduction and Meta's caches are not keyed by, so that
+/// they may hold an answer found under another. A result worked out without a read is the same
+/// whatever it is; one with a read is Meta's own cache's to give (spec 027 FR43).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct UnkeyedReads {
+    /// An option (`smartUnfolding`, `exponentiation.threshold`, …).
+    pub options: u64,
+    /// Whether a constant unfolds, which a custom `canUnfold?` predicate decides where there is
+    /// one. Meta's `whnf` cache is not used under a predicate; its `inferType` and `funInfo` caches
+    /// are.
+    pub unfolds: u64,
+}
+
+impl UnkeyedReads {
+    /// An option was read.
+    pub const OPTION: u32 = 1 << 31;
+    /// Whether something unfolds was asked.
+    pub const UNFOLD: u32 = 1 << 30;
+    /// Either.
+    pub const ANY: u32 = Self::OPTION | Self::UNFOLD;
+
+    /// What was read from `before` to `self`, of [`Self::ANY`].
+    #[inline(always)]
+    pub fn since(self, before: UnkeyedReads) -> u32 {
+        (((self.options != before.options) as u32) << 31)
+            | (((self.unfolds != before.unfolds) as u32) << 30)
+    }
+}
 
 /// The context of a [`Checker`]'s reductions. Every answer has the kernel's as its default.
 pub trait ReduceCtx: Sized {
@@ -156,6 +185,13 @@ pub trait ReduceCtx: Sized {
         true
     }
 
+    /// Meta's `stringLitToCtor`: whether a reduction step may take a `String` literal for its
+    /// constructor applied, or throws ([`crate::throw_string_lit_to_ctor`]).
+    #[inline(always)]
+    fn string_lit_to_ctor(&self) -> bool {
+        true
+    }
+
     /// Meta's `zetaDelta`: whether a `let` variable of the local context reduces to its value.
     #[inline(always)]
     fn zeta_delta(&self) -> bool {
@@ -169,6 +205,12 @@ pub trait ReduceCtx: Sized {
     #[inline(always)]
     fn zeta_delta_fvar(&self, _fv: slean_term::FVarId) -> bool {
         self.zeta_delta()
+    }
+
+    /// Whether the question notes the `let` variables that reduce to their values
+    /// (`Meta.Context.trackZetaDelta`, [`Checker::zeta_track`]).
+    fn tracks_zeta_delta(&self) -> bool {
+        false
     }
 
     /// Whether universe parameters are instantiated as Meta does (`instantiateTypeLevelParams`,
@@ -185,31 +227,27 @@ pub trait ReduceCtx: Sized {
         Ok(None)
     }
 
-    /// One more definition unfolded by the same `whnf` (`steps` so far): Meta's `whnfImp` recurses
-    /// once per unfolding (`withIncRecDepth`), where the kernel's loops; a context counting
-    /// Meta's recursion depth may refuse it.
-    fn whnf_step(_chk: &mut Checker<'_, Self>, _steps: u32) -> R<()>
+    /// `checkSystem "whnf"` (`whnfImp`'s): the heartbeats or an interrupt may stop the reduction.
+    fn check_whnf(_chk: &mut Checker<'_, Self>) -> R<()>
     where
         Self: Sized,
     {
         Ok(())
     }
 
-    /// Called on entering a `whnf` / `whnf_core` frame (`depth` frames deep), matching Lean's
-    /// `withIncRecDepth` + `checkSystem "whnf"` in `whnfImp`.
-    fn whnf_enter(_chk: &mut Checker<'_, Self>, _depth: u32) -> R<()>
+    /// The recursion depth the question is asked at (`currRecDepth`) and the most it may reach
+    /// (`maxRecDepth`; `u32::MAX`: no limit): [`Checker::with_inc_rec_depth`]'s.
+    fn rec_depth(&self) -> (u32, u32) {
+        (0, u32::MAX)
+    }
+
+    /// The question's recursion reached `maxRecDepth`, or took the stack the thread has left
+    /// ([`crate::checker::stack_budget`]): Lean throws `maxRecDepth`'s error.
+    fn throw_max_rec_depth<T>(_chk: &mut Checker<'_, Self>) -> R<T>
     where
         Self: Sized,
     {
-        Ok(())
-    }
-
-    /// Whether a reduction, type or definitional equality fact may be cached now: a context
-    /// whose `let` variables' values have metavariables answers `false` once one was unfolded
-    /// (what it reduced to depends on their assignments, which change).
-    #[inline(always)]
-    fn caches_reliable(&self) -> bool {
-        true
+        crate::decline(slean_kernel::nbe::OUT_OF_STACK)
     }
 
     /// The names a reduction takes as it goes (Meta's name generator; `None`: a context whose
@@ -232,6 +270,13 @@ pub trait ReduceCtx: Sized {
     /// must not depend on what its caches kept from earlier questions (spec 001 DEC-9).
     #[inline(always)]
     fn replays_every_hit(&self) -> bool {
+        false
+    }
+
+    /// Whether a custom `canUnfold?` predicate decides (`customCanUnfoldPredicate?`), under which
+    /// Meta keeps no reduction.
+    #[inline(always)]
+    fn custom_can_unfold(&self) -> bool {
         false
     }
 
@@ -258,6 +303,48 @@ pub trait ReduceCtx: Sized {
     /// computation around it does not take them again ([`Self::name_counter`]).
     #[inline(always)]
     fn lean_cached_names(&mut self, _n: u32) {}
+
+    /// How often the rules read what Meta's caches are not keyed by.
+    #[inline(always)]
+    fn unkeyed_reads(&self) -> UnkeyedReads {
+        UnkeyedReads::default()
+    }
+
+    /// Counts the reads of a kept result that is used ([`UnkeyedReads::since`]).
+    #[inline(always)]
+    fn note_unkeyed(&self, _reads: u32) {}
+
+    /// Fails for the free variable `e` when no local context declares it (Meta's `FVarId.getDecl`,
+    /// spec 027 FR55).
+    #[inline(always)]
+    fn declared_fvar(_chk: &mut Checker<'_, Self>, _e: ExprId) -> R<()> {
+        Ok(())
+    }
+
+    /// The constant `n`, which the kernel's environment holds as `c`, as the context's shows it:
+    /// a module's public view, which Meta's `env.find?` reads there, lacks what the module imports
+    /// privately, and has a definition whose body is not exposed as an axiom (spec 027 FR50).
+    #[inline(always)]
+    fn const_in_view<'a>(
+        _chk: &Checker<'a, Self>,
+        _n: slean_term::NameId,
+        c: CRef<'a>,
+    ) -> Option<CRef<'a>> {
+        Some(c)
+    }
+
+    /// Meta's `whnf` cache entry for `e` under the current configuration (`cached?`), as the
+    /// question found the cache plus what the question filed in it since ([`Self::lean_whnf_insert`]);
+    /// `None` when the context does not follow that cache. Asked for every term Meta's `useWHNFCache`
+    /// keeps (no free variable, no expression metavariable) that the engine's own cache lacks, before
+    /// it is reduced (spec 027 FR43).
+    fn lean_whnf_cached(_chk: &mut Checker<'_, Self>, _e: ExprId) -> Option<ExprId> {
+        None
+    }
+
+    /// Records that Meta's `whnf` cache gets `e ↦ r` under the current configuration (`cache
+    /// useCache e r`), with the question's answer (spec 027 FR43).
+    fn lean_whnf_insert(_chk: &mut Checker<'_, Self>, _e: ExprId, _r: ExprId) {}
 
     /// A reduction of the application `e`, whose head `whnf_core` left unchanged and is no
     /// `fun`, that the context knows and the kernel does not (Meta's matchers, auxiliary

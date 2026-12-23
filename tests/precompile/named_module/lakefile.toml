@@ -1,0 +1,18 @@
+# For `cargo xtask lake-precompile-check`: a lakefile that names a module's own shared library (`+P:dynlib`), beside a
+# precompiled library that imports the module. That one and `P.Low`, which it is linked to, are there for everybody, and
+# the rest of their library is in memory: one state for each module.
+name = "named_module"
+defaultTargets = ["Uses"]
+
+[[lean_lib]]
+name = "P"
+roots = ["P", "P.Rest"]
+
+[[lean_lib]]
+name = "Over"
+precompileModules = true
+
+[[lean_lib]]
+name = "Uses"
+roots = ["Uses", "OverFirst"]
+plugins = ["+P:dynlib"]

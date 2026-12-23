@@ -2163,8 +2163,8 @@ zwj \u{200D} \
 zwnj \u{200C}";
 
 /// `namedCharacterReferences`: `parseNamedCharRefData namedCharRefData`, sorted by name.
-static NAMED_CHARACTER_REFERENCES: std::sync::OnceLock<Vec<(&'static str, &'static str)>> =
-    std::sync::OnceLock::new();
+static NAMED_CHARACTER_REFERENCES: crate::sync::OnceLock<Vec<(&'static str, &'static str)>> =
+    crate::sync::OnceLock::new();
 
 /// `parseNamedCharRefData data`: name, space, denotation, space, … (no name or denotation holds a
 /// space).

@@ -160,13 +160,13 @@ pub fn varying_var_names(
     let idx = pre_def_idx.to_usize().unwrap_or(usize::MAX);
     m.forall_telescope_reducing_aux(pre_def.r#type().clone(), Some(arity), false, false, |m, xs, _| {
         if xs.len() != arity {
-            crate::sym::sym_m::lean_panic(&format!("{VARYING}:119:4: assertion violation: xs.size = arity\n    "));
+            return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(&format!("{VARYING}:119:4: assertion violation: xs.size = arity\n    ")));
         }
         let perm = perm_bang(fpp, idx);
         if perm.len() != arity {
-            crate::sym::sym_m::lean_panic(&format!(
+            return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(&format!(
                 "{VARYING}:120:4: assertion violation: fixedParamPerms.perms[preDefIdx]!.size = arity\n    "
-            ));
+            )));
         }
         let mut ns = Vec::new();
         for (x, info) in xs.iter().zip(perm.iter()) {
@@ -193,7 +193,7 @@ pub fn pre_defs_from_unary_non_rec(
     pre_defs: &LArray<PreDefinition>,
     unary: &PreDefinition,
 ) -> Res<LArray<PreDefinition>> {
-    crate::sym::elab::pre_definition::util::without_modifying_env(m, |m| {
+    crate::env::monad_env::without_modifying_env(m, |m| {
         let us = unary
             .level_params()
             .iter()
@@ -212,7 +212,7 @@ pub fn pre_defs_from_unary_non_rec(
             let us2 = us.clone();
             let value = m.forall_telescope_reducing_aux(pre_def.r#type().clone(), Some(arity), false, false, |m, params, _| {
                 if arity != params.len() {
-                    crate::sym::sym_m::lean_panic(&format!("{UNARY_NON_REC}:135:8: assertion violation: arity = params.size\n        "));
+                    return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(&format!("{UNARY_NON_REC}:135:8: assertion violation: arity = params.size\n        ")));
                 }
                 let params_arr = LArray::from_vec(params.to_vec());
                 let xs = crate::meta::fixed_params::perm_pick_fixed_as(&perm, &params_arr);

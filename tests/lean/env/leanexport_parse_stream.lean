@@ -1,3 +1,4 @@
+-- min-lean: 4.35.0 (`LeanExport` is new there)
 import LeanExport.Parse
 open Lean
 

@@ -1136,6 +1136,17 @@ pub fn get_bang<T: Value>(inst: &Inhabited<T>, t: &PersistentArray<T>, i: &Nat) 
     ))
 }
 
+/// `t[i]!` in Lean code: [`get_bang`] within the bound, `outOfBounds` past it.
+pub fn get_elem_bang<T: Value>(inst: &Inhabited<T>, t: &PersistentArray<T>, i: &Nat) -> T {
+    use lean_types::init::prelude::InhabitedApi as _;
+    use lean_types::lean::data::persistent_array::PersistentArrayApi as _;
+    if i < t.size() {
+        get_bang(inst, t, i)
+    } else {
+        crate::data::panic::out_of_bounds(inst.default().clone())
+    }
+}
+
 /// `PersistentArray.set` ([`set_obj`]).
 #[lean_obj::lean_export("Lean.PersistentArray.set", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed, types(x1 = "lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>", x3 = "lean_obj::Obj"))]
 pub fn set<T: Value>(t: PersistentArray<T>, i: &Nat, a: T) -> PersistentArray<T> {

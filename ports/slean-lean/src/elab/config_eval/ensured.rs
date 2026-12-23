@@ -4,7 +4,8 @@
 //! `declare_config_elab` commands of the tactics' modules and from `MetaInstances.lean` (spec 002
 //! FR17). Each method is the engine's reader over the type's descriptor, which
 //! `#[derive(LeanConfig)]` writes on the type's lean-types item: [`derived_eval_expr`],
-//! [`derived_eval_term`]. An instance object is the closure over its one method.
+//! [`derived_eval_term`]. The instances holding them are constants of the modules that derive them
+//! (`meta_instances.rs`).
 
 #![forbid(unsafe_code)]
 
@@ -145,48 +146,4 @@ eval_term! {
     solver_mode_term: lean_types::lean_std::tactic::bv_decide::syntax::SolverMode;
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermEprSymBreak.evalTerm", boxed, types(x0 = "lean_types::init::prelude::TSyntax"))]
     epr_sym_break_term: lean_types::lean_std::tactic::bv_decide::syntax::EprSymBreak;
-}
-
-lean_obj::import! {
-    pap fn apply_new_goals_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprApplyNewGoals_evalExpr___boxed" / 6;
-    pap fn eta_struct_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprEtaStructMode_evalExpr___boxed" / 6;
-    pap fn occurrences_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprOccurrences_evalExpr___boxed" / 6;
-    pap fn transparency_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprTransparencyMode_evalExpr___boxed" / 6;
-}
-
-/// `MetaInstances.lean`'s `instance : EvalExpr ApplyNewGoals`: the closure over its `evalExpr`.
-#[lean_obj::lean_export(
-    "Lean.Elab.ConfigEval.instEvalExprApplyNewGoals",
-    module = "Lean.Elab.ConfigEval.MetaInstances"
-)]
-pub fn inst_apply_new_goals() -> Obj {
-    Value::into_obj(apply_new_goals_closure())
-}
-
-/// `MetaInstances.lean`'s `instance : EvalExpr EtaStructMode`: the closure over its `evalExpr`.
-#[lean_obj::lean_export(
-    "Lean.Elab.ConfigEval.instEvalExprEtaStructMode",
-    module = "Lean.Elab.ConfigEval.MetaInstances"
-)]
-pub fn inst_eta_struct_mode() -> Obj {
-    Value::into_obj(eta_struct_mode_closure())
-}
-
-/// `MetaInstances.lean`'s `instance : EvalExpr Occurrences`: the closure over its `evalExpr`.
-#[lean_obj::lean_export(
-    "Lean.Elab.ConfigEval.instEvalExprOccurrences",
-    module = "Lean.Elab.ConfigEval.MetaInstances"
-)]
-pub fn inst_occurrences() -> Obj {
-    Value::into_obj(occurrences_closure())
-}
-
-/// `MetaInstances.lean`'s `instance : EvalExpr TransparencyMode`: the closure over its
-/// `evalExpr`.
-#[lean_obj::lean_export(
-    "Lean.Elab.ConfigEval.instEvalExprTransparencyMode",
-    module = "Lean.Elab.ConfigEval.MetaInstances"
-)]
-pub fn inst_transparency_mode() -> Obj {
-    Value::into_obj(transparency_mode_closure())
 }

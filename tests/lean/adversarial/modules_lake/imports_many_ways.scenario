@@ -1,0 +1,220 @@
+Forty modules outside the module system, each importing the two before it, so that the first is reached in
+a hundred million ways from the last; ten more inside it, the same way. An import goes through each module
+once, whatever the ways to it: one that goes through them again for every way never ends. One module in
+the middle is edited, then the first.
+
+--! file Adv/M00.lean
+def Adv.v00 : Nat := 1
+--! file Adv/M01.lean
+import Adv.M00
+def Adv.v01 : Nat := Adv.v00
+--! file Adv/M02.lean
+import Adv.M01
+import Adv.M00
+def Adv.v02 : Nat := (Adv.v01 + Adv.v00) % 1000
+--! file Adv/M03.lean
+import Adv.M02
+import Adv.M01
+def Adv.v03 : Nat := (Adv.v02 + Adv.v01) % 1000
+--! file Adv/M04.lean
+import Adv.M03
+import Adv.M02
+def Adv.v04 : Nat := (Adv.v03 + Adv.v02) % 1000
+--! file Adv/M05.lean
+import Adv.M04
+import Adv.M03
+def Adv.v05 : Nat := (Adv.v04 + Adv.v03) % 1000
+--! file Adv/M06.lean
+import Adv.M05
+import Adv.M04
+def Adv.v06 : Nat := (Adv.v05 + Adv.v04) % 1000
+--! file Adv/M07.lean
+import Adv.M06
+import Adv.M05
+def Adv.v07 : Nat := (Adv.v06 + Adv.v05) % 1000
+--! file Adv/M08.lean
+import Adv.M07
+import Adv.M06
+def Adv.v08 : Nat := (Adv.v07 + Adv.v06) % 1000
+--! file Adv/M09.lean
+import Adv.M08
+import Adv.M07
+def Adv.v09 : Nat := (Adv.v08 + Adv.v07) % 1000
+--! file Adv/M10.lean
+import Adv.M09
+import Adv.M08
+def Adv.v10 : Nat := (Adv.v09 + Adv.v08) % 1000
+--! file Adv/M11.lean
+import Adv.M10
+import Adv.M09
+def Adv.v11 : Nat := (Adv.v10 + Adv.v09) % 1000
+--! file Adv/M12.lean
+import Adv.M11
+import Adv.M10
+def Adv.v12 : Nat := (Adv.v11 + Adv.v10) % 1000
+--! file Adv/M13.lean
+import Adv.M12
+import Adv.M11
+def Adv.v13 : Nat := (Adv.v12 + Adv.v11) % 1000
+--! file Adv/M14.lean
+import Adv.M13
+import Adv.M12
+def Adv.v14 : Nat := (Adv.v13 + Adv.v12) % 1000
+--! file Adv/M15.lean
+import Adv.M14
+import Adv.M13
+def Adv.v15 : Nat := (Adv.v14 + Adv.v13) % 1000
+--! file Adv/M16.lean
+import Adv.M15
+import Adv.M14
+def Adv.v16 : Nat := (Adv.v15 + Adv.v14) % 1000
+--! file Adv/M17.lean
+import Adv.M16
+import Adv.M15
+def Adv.v17 : Nat := (Adv.v16 + Adv.v15) % 1000
+--! file Adv/M18.lean
+import Adv.M17
+import Adv.M16
+def Adv.v18 : Nat := (Adv.v17 + Adv.v16) % 1000
+--! file Adv/M19.lean
+import Adv.M18
+import Adv.M17
+def Adv.v19 : Nat := (Adv.v18 + Adv.v17) % 1000
+--! file Adv/M20.lean
+import Adv.M19
+import Adv.M18
+def Adv.v20 : Nat := (Adv.v19 + Adv.v18) % 1000
+--! file Adv/M21.lean
+import Adv.M20
+import Adv.M19
+def Adv.v21 : Nat := (Adv.v20 + Adv.v19) % 1000
+--! file Adv/M22.lean
+import Adv.M21
+import Adv.M20
+def Adv.v22 : Nat := (Adv.v21 + Adv.v20) % 1000
+--! file Adv/M23.lean
+import Adv.M22
+import Adv.M21
+def Adv.v23 : Nat := (Adv.v22 + Adv.v21) % 1000
+--! file Adv/M24.lean
+import Adv.M23
+import Adv.M22
+def Adv.v24 : Nat := (Adv.v23 + Adv.v22) % 1000
+--! file Adv/M25.lean
+import Adv.M24
+import Adv.M23
+def Adv.v25 : Nat := (Adv.v24 + Adv.v23) % 1000
+--! file Adv/M26.lean
+import Adv.M25
+import Adv.M24
+def Adv.v26 : Nat := (Adv.v25 + Adv.v24) % 1000
+--! file Adv/M27.lean
+import Adv.M26
+import Adv.M25
+def Adv.v27 : Nat := (Adv.v26 + Adv.v25) % 1000
+--! file Adv/M28.lean
+import Adv.M27
+import Adv.M26
+def Adv.v28 : Nat := (Adv.v27 + Adv.v26) % 1000
+--! file Adv/M29.lean
+import Adv.M28
+import Adv.M27
+def Adv.v29 : Nat := (Adv.v28 + Adv.v27) % 1000
+--! file Adv/M30.lean
+import Adv.M29
+import Adv.M28
+def Adv.v30 : Nat := (Adv.v29 + Adv.v28) % 1000
+--! file Adv/M31.lean
+import Adv.M30
+import Adv.M29
+def Adv.v31 : Nat := (Adv.v30 + Adv.v29) % 1000
+--! file Adv/M32.lean
+import Adv.M31
+import Adv.M30
+def Adv.v32 : Nat := (Adv.v31 + Adv.v30) % 1000
+--! file Adv/M33.lean
+import Adv.M32
+import Adv.M31
+def Adv.v33 : Nat := (Adv.v32 + Adv.v31) % 1000
+--! file Adv/M34.lean
+import Adv.M33
+import Adv.M32
+def Adv.v34 : Nat := (Adv.v33 + Adv.v32) % 1000
+--! file Adv/M35.lean
+import Adv.M34
+import Adv.M33
+def Adv.v35 : Nat := (Adv.v34 + Adv.v33) % 1000
+--! file Adv/M36.lean
+import Adv.M35
+import Adv.M34
+def Adv.v36 : Nat := (Adv.v35 + Adv.v34) % 1000
+--! file Adv/M37.lean
+import Adv.M36
+import Adv.M35
+def Adv.v37 : Nat := (Adv.v36 + Adv.v35) % 1000
+--! file Adv/M38.lean
+import Adv.M37
+import Adv.M36
+def Adv.v38 : Nat := (Adv.v37 + Adv.v36) % 1000
+--! file Adv/M39.lean
+import Adv.M38
+import Adv.M37
+def Adv.v39 : Nat := (Adv.v38 + Adv.v37) % 1000
+--! file Adv/S00.lean
+module
+public def Adv.s00 : Nat := 1
+--! file Adv/S01.lean
+module
+public import Adv.S00
+public def Adv.s01 : Nat := Adv.s00
+--! file Adv/S02.lean
+module
+public import Adv.S01
+import Adv.S00
+public def Adv.s02 : Nat := Adv.s01 + 1
+--! file Adv/S03.lean
+module
+public import Adv.S02
+import all Adv.S01
+public def Adv.s03 : Nat := Adv.s02 + 1
+--! file Adv/S04.lean
+module
+public import Adv.S03
+import Adv.S02
+public def Adv.s04 : Nat := Adv.s03 + 1
+--! file Adv/S05.lean
+module
+public import Adv.S04
+public import Adv.S03
+public def Adv.s05 : Nat := Adv.s04 + 1
+--! file Adv/S06.lean
+module
+public import Adv.S05
+import all Adv.S04
+public def Adv.s06 : Nat := Adv.s05 + 1
+--! file Adv/S07.lean
+module
+public import Adv.S06
+public import Adv.S05
+public def Adv.s07 : Nat := Adv.s06 + 1
+--! file Adv/S08.lean
+module
+public import Adv.S07
+import Adv.S06
+public def Adv.s08 : Nat := Adv.s07 + 1
+--! file Adv/S09.lean
+module
+public import Adv.S08
+import all Adv.S07
+public def Adv.s09 : Nat := Adv.s08 + 1
+--! file Main.lean
+import Adv.M39
+import Adv.S09
+def main : IO Unit := IO.println s!"{Adv.v39} {Adv.s09}"
+--! probe
+#eval (Adv.v39, Adv.s09)
+--! step one in the middle
+--! edit Adv/M20.lean: % 1000 ==> % 100
+--! step the first
+--! edit Adv/M00.lean: Nat := 1 ==> Nat := 2
+--! edit Adv/S00.lean: Nat := 1 ==> Nat := 2

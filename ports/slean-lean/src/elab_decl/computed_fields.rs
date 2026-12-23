@@ -120,8 +120,8 @@ pub fn get_computed_field_value(
             let f = crate::data::vocab::expr::get_app_fn(&val);
             let value = crate::meta::level_params::exports::instantiate_level_params(
                 wf_eqn.value(),
-                wf_eqn.level_params().clone(),
-                crate::data::vocab::expr::const_levels_bang(&f),
+                wf_eqn.level_params(),
+                &crate::data::vocab::expr::const_levels_bang(&f),
             );
             crate::data::vocab::expr::mk_app_n(value, &crate::data::vocab::expr::get_app_args(val))
         }

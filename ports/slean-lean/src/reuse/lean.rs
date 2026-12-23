@@ -320,7 +320,10 @@ pub fn changes(
         (Some(a), Some(b)) if same(&a, &b) => {}
         _ => return Err("linter states changed".into()),
     }
-    let mut changed = Changed::default();
+    let mut changed = Changed {
+        foreign: slean_base::natives::foreign_code(),
+        ..Changed::default()
+    };
     let mut dedup_changed = false;
     let (oenv, nenv) = (old.env(), new.env());
     // Constants.
@@ -386,31 +389,12 @@ pub fn changes(
         if !(differs(oprivate, nprivate) || differs(&ochecked, &nchecked)) {
             continue;
         }
-        // A lazy imported state (slean-env's `lazy_import`: a thunk until a read or a write needs
-        // it) compares by its value: a run that only forced it (a realization's environment, built
-        // from this one, reading it) left the same state.
-        let forced = |a: &LArray<Obj>| {
-            a.get(idx)
-                .map(|s| crate::env::lazy_import::force(idx, s.clone()))
-        };
-        let (fop, fnp, foc, fnc) = (
-            forced(oprivate),
-            forced(nprivate),
-            forced(&ochecked),
-            forced(&nchecked),
-        );
-        let same_forced = |a: &Option<Obj>, b: &Option<Obj>| match (a, b) {
-            (Some(x), Some(y)) => same(x, y),
-            (None, None) => true,
-            _ => false,
-        };
-        if same_forced(&fop, &fnp) && same_forced(&foc, &fnc) {
-            continue;
-        }
-        let ext_n = lean_types::lean::environment::EnvExtensionApi::name(ext).clone();
+        let at = |a: &LArray<Obj>| a.get(idx).cloned();
+        let (fop, fnp, foc, fnc) = (at(oprivate), at(nprivate), at(&ochecked), at(&nchecked));
+        let ext_n = lean_types::compat::env_ext_name(ext);
         let ext_fp = keyed::ext_fp(&ext_n);
         let ext_name = name_str(&ext_n);
-        // Every later command is parsed with the parser the edit leaves, outside its recording.
+        // Every later command is parsed with the parser the edit leaves.
         if PARSER.contains(&ext_name.as_str()) {
             return Err("the edit changed the parser".into());
         }
@@ -530,9 +514,8 @@ fn compiler_extension(name: &str) -> bool {
         .any(|p| name.starts_with(p))
 }
 
-/// Extensions the parser reads (tokens, syntax kinds, categories, parsers): a command's parse is
-/// not in its recording, so a change to them (new notation, a `syntax` command) reaches every later
-/// command.
+/// Extensions Lean's own parsers read (tokens, syntax kinds, categories, parsers), for every command: a
+/// change to them (new notation, a `syntax` command) reaches every later one.
 pub const PARSER: &[&str] = &["Lean.Parser.parserExtension"];
 
 /// Extensions that elaboration reads only to avoid adding an entry twice (`extraModUses`, the
@@ -941,6 +924,21 @@ pub struct Report<'a> {
     shifting: bool,
 }
 
+/// The messages of the later commands of the tree `t` as printed now, and what printing them read
+/// (spec 043 FR5): a message may look what it shows up when it is printed (`MessageData.lazy`, a
+/// constant's signature, a term's notation), after its command's own recording ended.
+pub fn printed(t: &SnapshotTree, opts: &Options) -> Result<(String, Recording), String> {
+    use slean_rt::containers::tree_map::TreeMapExt as _;
+    let overrides =
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty().into_obj();
+    let mut report = Report::new(opts, false, &overrides);
+    let ((), read) = slean_record::recording(|| report.tree(t));
+    if report.exited {
+        return Err("a later message is past `maxErrors`".into());
+    }
+    Ok((report.out, read))
+}
+
 impl<'a> Report<'a> {
     pub fn new(opts: &'a Options, json: bool, severity_overrides: &'a Obj) -> Report<'a> {
         let end_pos_opt = crate::lean_globals::lean::language::basic::PRINT_MESSAGE_END_POS.get();
@@ -1152,18 +1150,8 @@ pub fn command_tree(cmd: &CommandParsedSnapshot) -> SnapshotTree {
     )
 }
 
-/// A file's snapshot tree, through its instance.
-pub fn header_tree(snap: &HeaderParsedSnapshot) -> SnapshotTree {
-    crate::elab::language::basic::to_snapshot_tree(
-        Value::from_obj(
-            crate::elab::language::lean::types::inst_to_snapshot_tree_header_parsed_snapshot(),
-        ),
-        snap.clone().into_obj(),
-    )
-}
-
 fn name_str(n: &Name) -> String {
-    slean_init::core_data::init::meta::defs::name_internal_meta_to_string(n.clone(), false)
+    slean_init::core_data::init::meta::defs::name_internal_meta_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }

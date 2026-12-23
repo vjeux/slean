@@ -1,0 +1,14 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+Foo (Nat × Nat): true
+  [Meta.synthInstance.instances] #[@instFooProd.{?u, ?u}]
+  [Meta.synthInstance.instances] #[instFooNat]
+Foo (ULift Nat): true
+  [Meta.synthInstance.instances] #[@instFooULift.{?u, ?u}]
+  [Meta.synthInstance.instances] #[instFooNat]
+# Lean 4.37.0
+Foo (Nat × Nat): true
+  [Meta.synthInstance.instances] #[@instFooProd.{u, v}]
+  [Meta.synthInstance.instances] #[instFooNat]
+Foo (ULift Nat): true
+  [Meta.synthInstance.instances] #[@instFooULift.{u, v}]
+  [Meta.synthInstance.instances] #[instFooNat]

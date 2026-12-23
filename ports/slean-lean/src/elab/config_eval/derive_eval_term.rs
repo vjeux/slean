@@ -4,6 +4,8 @@
 
 #![forbid(unsafe_code)]
 
+use super::basic::info_enabled;
+use super::derive_eval_config_item::add_const_info;
 use crate::elab::quot::{arg, args, is_of_kind, name};
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameView, Syntax};
@@ -13,30 +15,6 @@ use lean_types::monad::TermM;
 use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
-
-/// `addConstInfo stx n expectedType?` at `TermElabM`.
-fn add_const_info(
-    m: &mut TermM<'_>,
-    stx: Syntax,
-    n: Name,
-    expected: Obj,
-) -> Result<Obj, Exception> {
-    crate::elab::log::term_add_const_info(m, &stx, &n, lean_types::Option::from_obj(expected))
-        .map(|()| Obj::boxed(0))
-}
-
-/// `mkConstWithLevelParams c` at `TermElabM`.
-fn mk_const_with_level_params(m: &mut TermM<'_>, c: Name) -> Result<Expr, Exception> {
-    crate::elab::log::term_mk_const_with_level_params(m, &c)
-}
-
-/// `throwError msg` at `TermElabM`.
-fn throw_error(
-    m: &mut TermM<'_>,
-    msg: lean_types::lean::message::MessageData,
-) -> Result<Obj, Exception> {
-    crate::elab::log::term_throw_error(m, msg)
-}
 
 lean_obj::import! {
     /// `realizeGlobalConstNoOverloadWithInfo id expectedType?` (CoreM).
@@ -51,12 +29,6 @@ fn unsupported<T>() -> R<T> {
 fn env(m: &TermM<'_>) -> lean_types::lean::environment::LeanEnvironment {
     use lean_types::lean::core_m::StateApi as _;
     m.inner().inner().with_state(|s| s.env().clone())
-}
-
-fn info_enabled(m: &TermM<'_>) -> bool {
-    use crate::elab::info_tree::main::InfoTreeM as _;
-    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
-    m.get_info_state().enabled()
 }
 
 /// `checkDeprecatedInNamespace ref pfx n` (private): `n` reported if it is deprecated; when the
@@ -140,7 +112,7 @@ pub fn resolve_dotted_atomic_name_for_const_namespace(
         return unsupported();
     }
     let s = s.clone();
-    let ty = mk_const_with_level_params(m, c.clone())?;
+    let ty = crate::core::rt::monad_env::mk_const_with_level_params(m, &c)?;
     crate::elab::info_tree::main::add_completion_info(
         m,
         CompletionInfo::dot_id(
@@ -255,8 +227,7 @@ pub fn check_expected_number_of_arguments(
     .into_iter()
     .reduce(lean_types::lean::message::MessageData::compose)
     .unwrap();
-    throw_error(m, msg)?;
-    unreachable!("throwError returned")
+    crate::core::rt::monad_env::throw_error(m, msg)
 }
 
 /// Port entries of the derived `EvalTerm` helpers.

@@ -17,32 +17,80 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
-mod assign;
+pub mod assign;
+pub use assign::checked_assign;
 pub mod check;
 pub mod checker;
 pub mod corpus;
+pub mod ctor;
 pub mod ctx;
 pub mod defeq;
 pub mod discr;
 pub mod elab;
+mod elab_app;
 pub mod elab_binders;
 pub mod elab_lval;
+mod elab_op;
 pub mod funinfo;
 pub mod grind;
 pub mod infer;
 pub mod level;
+pub mod mk_binding;
 pub mod offset;
 pub mod rewrite;
+pub mod rules;
 pub mod simp;
 pub mod simp_arith;
 pub mod synth;
 pub mod trace;
 
-pub use checker::{Caches, Checker, CheckerSeed, Session};
+pub use checker::{CRef, Caches, Checker, CheckerSeed, Counted, Counts, Session};
 pub use ctx::{Kernel, ReduceCtx};
+use num_bigint::BigUint;
 pub use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::{Failure, KernelError, R};
 use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
+
+/// The priority of an instance or a simp theorem: a `Nat`, of any size (a word is less than a `Big`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Priority {
+    Word(u64),
+    /// Past 64 bits.
+    Big(Box<BigUint>),
+}
+
+/// `eval_prio default`.
+pub const DEFAULT_PRIORITY: Priority = Priority::Word(1000);
+
+/// What `synthesizeInstMVarCore`'s `trySynthInstance` (Lean/Elab/Term/TermElabM.lean) answers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InstSynth {
+    /// `.some`: the instance.
+    Found(ExprId),
+    /// `.undef`: the search is stuck on metavariables, tried again later.
+    Stuck,
+    /// `.none`: no instance, Lean's `failed to synthesize` error.
+    Failed,
+}
+
+/// [`ArenaCtx::synth_inst_value`]'s default: the search through a fresh metavariable of `m`'s type
+/// ([`ArenaCtx::synth_inst_mvar`]), one more than Lean's `mvarCounter` counts; it cannot tell a
+/// stuck search from a failed one: either is [`InstSynth::Failed`].
+pub fn default_synth_inst_value<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R<InstSynth> {
+    let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
+        return Ok(InstSynth::Failed);
+    };
+    let ty = inst(chk, d.ty);
+    let probe =
+        chk.ctx
+            .mctx_mut()
+            .mk_fresh_expr_mvar_in(&mut chk.st, ty, MVarKind::Synthetic, d.lctx, 0);
+    Ok(if C::synth_inst_mvar(chk, probe)? {
+        InstSynth::Found(inst(chk, probe))
+    } else {
+        InstSynth::Failed
+    })
+}
 
 /// Meta's `TransparencyMode`, in its order (`TransparencyMode.lt`: `none < reducible < instances
 /// < implicit < default < all`).
@@ -117,6 +165,12 @@ pub struct Config {
     /// `univApprox` (the configuration's: whether `processPostponed` may approximate; the
     /// context's own is [`Config::univ_approx`]).
     pub config_univ_approx: bool,
+    /// `canUnfoldPredicateConfig`: whether `canUnfoldAtMatcher` says what unfolds (`whnfMatcher`
+    /// reduces a `match`'s scrutinee), not `canUnfoldDefault`.
+    pub can_unfold_at_matcher: bool,
+    /// `stringLitToCtor`: whether a reduction step may take a `String` literal as its constructor
+    /// applied, or throws ([`throw_string_lit_to_ctor`]).
+    pub string_lit_to_ctor: bool,
     /// The context's `inTypeClassResolution`.
     pub in_type_class_resolution: bool,
     /// The context's `univApprox`.
@@ -130,7 +184,7 @@ pub struct Config {
 
 impl Config {
     /// `Config.toKey` (`src/Lean/Meta/Basic.lean`): the key Meta's caches file results under
-    /// (`configKey`), outside a matcher's reduction (`canUnfoldPredicateConfig` off).
+    /// (`configKey`).
     pub fn lean_key(&self) -> u64 {
         // `TransparencyMode`'s constructors: all, default, reducible, instances, none, implicit.
         let transparency: u64 = match self.transparency {
@@ -161,6 +215,8 @@ impl Config {
             | (self.proj as u64) << 19
             | b(self.zeta_have) << 21
             | b(self.zeta_unused) << 22
+            | b(self.can_unfold_at_matcher) << 23
+            | b(self.string_lit_to_ctor) << 24
     }
 
     /// What `withConfigWithKey c` sees: it replaces the whole `Meta.Config`, so every field of it
@@ -187,30 +243,17 @@ impl Config {
             unification_hints: true,
             offset_cnstrs: true,
             config_univ_approx: true,
+            can_unfold_at_matcher: false,
+            string_lit_to_ctor: true,
             ..self
         }
     }
 
-    /// The fields the checker's reduction and definitional equality caches depend on, packed:
-    /// transparency, beta, iota, the zetas, proj, etaStruct, proofIrrelevance,
-    /// inTypeClassResolution, unificationHints, isDefEqStuckEx, offsetCnstrs and
-    /// assignSyntheticOpaque.
+    /// What the checker's reduction and definitional equality caches depend on, packed: all of
+    /// Meta's `Config` ([`Config::lean_key`], 25 bits: a reduction asks `isDefEq`, which assigns a
+    /// unification hint's metavariables by the approximations) and `inTypeClassResolution`.
     pub fn reduction_key(&self) -> u32 {
-        (self.transparency as u32)
-            | (self.beta as u32) << 3
-            | (self.iota as u32) << 4
-            | (self.zeta as u32) << 5
-            | (self.zeta_have as u32) << 6
-            | (self.zeta_delta as u32) << 7
-            | (self.zeta_unused as u32) << 8
-            | (self.proj as u32) << 9
-            | (self.eta_struct as u32) << 12
-            | (self.proof_irrelevance as u32) << 15
-            | (self.in_type_class_resolution as u32) << 16
-            | (self.unification_hints as u32) << 17
-            | (self.is_def_eq_stuck_ex as u32) << 18
-            | (self.offset_cnstrs as u32) << 19
-            | (self.assign_synthetic_opaque as u32) << 20
+        self.lean_key() as u32 | (self.in_type_class_resolution as u32) << 25
     }
 
     /// The context's `univApprox`.
@@ -303,6 +346,31 @@ pub(crate) fn ensure_level_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelI
 
 /// `MVarId.isAssignable` for metavariable `m` under the current configuration (an unknown one is
 /// not).
+/// A variable of the checker's for a binder Meta opens with `mkFreshFVarId` (a `let` variable
+/// with `value`): the name it takes from Meta's generator skipped ([`MCtx::skip_name`]), and its
+/// index noted ([`MCtx::fvar_ngen`]), so that the variable is named as Meta's is wherever a term
+/// names it: a local hypothesis's origin, `Expr.lt`'s order of atoms, a term handed to Lean (the
+/// type of the auxiliary metavariable `isDefEqMVarSelf` declares under `isDefEqBinding`'s
+/// binders, which the answer's write-back declares in Meta's context, spec 027 FR20).
+pub(crate) fn fresh_local<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    n: NameId,
+    ty: ExprId,
+    bi: slean_term::BinderInfo,
+    value: Option<ExprId>,
+) -> ExprId {
+    let idx = chk.ctx.mctx().next_name_idx();
+    chk.ctx.mctx_mut().skip_name();
+    let x = match value {
+        Some(v) => chk.mk_let_decl(n, ty, v),
+        None => chk.mk_local_decl(n, ty, bi),
+    };
+    if let (Some(i), ExprView::FVar(slean_term::FVarId(k))) = (idx, chk.st.expr_view(x)) {
+        chk.ctx.mctx_mut().fvar_ngen.insert(k, i);
+    }
+    x
+}
+
 pub(crate) fn is_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> bool {
     ensure_mvar(chk, m);
     let aso = chk.ctx.config().assign_synthetic_opaque;
@@ -313,10 +381,10 @@ pub(crate) fn is_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) ->
 
 /// `withNewMCtxDepth k` (Lean/Meta/Basic.lean, `allowLevelAssignments := false`): `k` one depth
 /// deeper (`incDepth`: the outer depths' metavariables, universe ones too, read-only), then the
-/// metavariable context put back as it was saved (`finally` restores `mctx`): what `k` assigned
-/// or made is gone, even an outer metavariable `checkAssignment`'s `assignToConstFun` assigned;
-/// its answer, instantiated before, stays.
-pub(crate) fn with_new_mctx_depth<C: ArenaCtx, T>(
+/// metavariable context and the postponed constraints put back as they were saved (`finally` restores
+/// `mctx` and `postponed`): what `k` assigned or made is gone, even an outer metavariable
+/// `checkAssignment`'s `assignToConstFun` assigned; its answer, instantiated before, stays.
+pub fn with_new_mctx_depth<C: ArenaCtx, T>(
     chk: &mut Checker<'_, C>,
     k: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
 ) -> R<T> {
@@ -325,14 +393,18 @@ pub(crate) fn with_new_mctx_depth<C: ArenaCtx, T>(
         let m = chk.ctx.mctx();
         (m.depth, m.level_assign_depth)
     };
-    {
+    let postponed = {
         let m = chk.ctx.mctx_mut();
         m.depth = depth + 1;
         m.level_assign_depth = depth + 1;
-    }
+        (m.take_postponed(), m.waiting_lost)
+    };
+    chk.ctx.enter_mctx_depth();
     let r = k(chk);
+    chk.ctx.leave_mctx_depth();
     let m = chk.ctx.mctx_mut();
     m.rollback(cp);
+    (m.postponed, m.waiting_lost) = postponed;
     m.depth = depth;
     m.level_assign_depth = level_depth;
     r
@@ -432,6 +504,24 @@ pub fn is_stuck(e: &KernelError) -> bool {
     e.failure == Failure::Decline && e.msg == STUCK
 }
 
+/// The message of Meta's `stringLitToCtor` exception ([`throw_string_lit_to_ctor`]).
+const STRING_LIT_TO_CTOR: &str = "stringLitToCtor";
+
+/// The internal exception a reduction step throws that needs the constructor of a `String` literal
+/// where [`Config::string_lit_to_ctor`] is off (`Expr.toCtorIfLit`, `src/Lean/Meta/WHNF.lean`).
+pub fn throw_string_lit_to_ctor<T>() -> R<T> {
+    Err(Box::new(KernelError {
+        failure: Failure::Decline,
+        msg: STRING_LIT_TO_CTOR.to_string(),
+        detail: None,
+    }))
+}
+
+/// Whether `e` is Meta's `stringLitToCtor` exception ([`throw_string_lit_to_ctor`]).
+pub fn is_string_lit_to_ctor(e: &KernelError) -> bool {
+    e.failure == Failure::Decline && e.msg == STRING_LIT_TO_CTOR
+}
+
 /// The marker of a Lean exception that code of Lean's the engine ran (a closure) threw: its host
 /// keeps the exception. It unwinds the engine as a decline does, but Lean's `try … catch` points
 /// catch it, a runtime exception (`maxHeartbeats`, `maxRecDepth`) apart ([`thrown`]).
@@ -439,16 +529,16 @@ const THROWN: &str = "a Lean exception";
 const THROWN_RUNTIME: &str = "a Lean runtime exception";
 
 /// [`THROWN`]'s error, a runtime exception's under `runtime`.
-pub fn throw_lean<T>(runtime: bool) -> R<T> {
+pub fn lean_exception(runtime: bool) -> Box<KernelError> {
     trace(|| "THROWN".to_string());
-    Err(Box::new(KernelError {
+    Box::new(KernelError {
         failure: Failure::Decline,
         msg: if runtime { THROWN_RUNTIME } else { THROWN }.to_string(),
         detail: None,
-    }))
+    })
 }
 
-/// `Some(runtime)` where `e` is a Lean exception code of Lean's threw ([`throw_lean`]).
+/// `Some(runtime)` where `e` is a Lean exception its host keeps ([`lean_exception`]).
 pub fn thrown(e: &KernelError) -> Option<bool> {
     if e.failure != Failure::Decline {
         return None;
@@ -458,6 +548,18 @@ pub fn thrown(e: &KernelError) -> Option<bool> {
         THROWN_RUNTIME => Some(true),
         _ => None,
     }
+}
+
+/// Whether `try … catch _` catches `e`: a Lean exception that is no runtime one (the host forgets the
+/// one it kept), an inference that failed (its record dropped), a stuck `isDefEq`, or a `String`
+/// literal's constructor refused. The engine's own declines are no exceptions of Lean's.
+pub fn caught<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &KernelError) -> bool {
+    if thrown(e) == Some(false) {
+        C::forget_exception(chk);
+        return true;
+    }
+    let failure = &mut chk.ctx.mctx_mut().infer_failure;
+    failure.take_if(|(_, why)| *why == e.msg).is_some() || is_stuck(e) || is_string_lit_to_ctor(e)
 }
 
 /// A traversal's record of the terms it visited, made only after its first visits: most
@@ -610,11 +712,6 @@ impl<K: Pooled> LazySeen<K> {
         }
     }
 
-    #[inline]
-    pub(crate) fn visits(&self) -> u32 {
-        self.visits
-    }
-
     /// Whether `k` is to be visited: always during the first visits, then once.
     pub(crate) fn first(&mut self, k: K) -> bool {
         self.visits += 1;
@@ -678,6 +775,11 @@ impl LazyMemo {
         if self.visits <= LazySeen::<ExprId>::UNRECORDED {
             return;
         }
+        self.record(e, r);
+    }
+
+    /// Records `r` as `e`'s result, among the first visits too.
+    pub(crate) fn record(&mut self, e: ExprId, r: ExprId) {
         self.memo
             .get_or_insert_with(|| MEMO_POOL.with(|p| p.borrow_mut().pop()).unwrap_or_default())
             .insert(e, r);
@@ -700,33 +802,159 @@ impl Drop for LazyMemo {
     }
 }
 
-/// Lazy membership set for a metavariable's local context (`MVarDecl.scope`):
-/// small contexts (`<= 24` locals) scan `lctx` inline with zero heap allocation;
-/// larger contexts share a `OnceCell<FxHashSet<u32>>` materialized only if `contains` is called.
-#[derive(Clone, Debug)]
-pub struct ScopeSet {
-    lctx: std::rc::Rc<[u32]>,
-    set: Option<std::rc::Rc<std::cell::OnceCell<FxHashSet<u32>>>>,
+/// Which of Lean's local contexts, with its local instances, declares a local context's foreign
+/// variables: the number its host gave it. Two contexts of one home declare a variable they both
+/// have alike.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Home(pub u32);
+
+impl Home {
+    /// The question's own local context.
+    pub const QUESTION: Home = Home(0);
 }
 
-impl ScopeSet {
-    /// Creates a lazy `ScopeSet` for `lctx` without building any hash set up front.
+/// A local context with its local instances: its free variables in order (`LocalContext` order:
+/// what `isSubPrefixOf` compares), by code (a foreign variable's index, without [`FOREIGN_FVAR`], a
+/// variable of the checker's with [`LOCAL_FVAR`]), and where the foreign ones are declared.
+///
+/// A small one (`<= 24` variables) looks a variable up in the list, a larger one in a set made when
+/// first asked, which its clones share.
+#[derive(Clone, Debug, Default)]
+pub struct Lctx {
+    codes: std::rc::Rc<[u32]>,
+    set: Option<std::rc::Rc<std::cell::OnceCell<FxHashSet<u32>>>>,
+    home: Home,
+    /// Whether it lacks variables of its home (`LocalContext.erase`).
+    partial: bool,
+    /// The local instances of the checker's own variables, each class and variable's code; those of
+    /// the foreign ones are its home's.
+    insts: Option<std::rc::Rc<[(NameId, u32)]>>,
+    /// Whether its home's local instances are none of its (`withLCtx lctx {}`).
+    bare: bool,
+}
+
+impl Lctx {
+    /// The local context of the variables `codes`: all of the home `home`, and binders of the
+    /// checker's after them.
     #[inline]
-    pub fn new(lctx: std::rc::Rc<[u32]>) -> Self {
-        let set = (lctx.len() > 24).then(|| std::rc::Rc::new(std::cell::OnceCell::new()));
-        Self { lctx, set }
+    pub fn new(codes: std::rc::Rc<[u32]>, home: Home) -> Self {
+        let set = (codes.len() > 24).then(Default::default);
+        Lctx {
+            codes,
+            set,
+            home,
+            partial: false,
+            insts: None,
+            bare: false,
+        }
     }
 
-    /// Whether `k` is in this local context.
+    /// The local context without local instances (`withLCtx lctx {}`).
+    pub fn without_insts(&self) -> Self {
+        Lctx {
+            insts: None,
+            bare: true,
+            ..self.clone()
+        }
+    }
+
+    /// Whether its home's local instances are none of its.
+    #[inline]
+    pub fn bare(&self) -> bool {
+        self.bare
+    }
+
+    /// With the local instances `insts` of the checker's variables.
+    pub fn with_insts(self, insts: &[(NameId, u32)]) -> Self {
+        let insts = (!insts.is_empty()).then(|| insts.into());
+        Lctx { insts, ..self }
+    }
+
+    /// The local instances of the checker's own variables ([`Lctx::with_insts`]).
+    pub fn insts(&self) -> &[(NameId, u32)] {
+        self.insts.as_deref().unwrap_or_default()
+    }
+
+    /// The same variables, declared in `home`.
+    #[inline]
+    pub fn at(&self, home: Home) -> Self {
+        Lctx {
+            home,
+            ..self.clone()
+        }
+    }
+
+    /// Where its foreign variables are declared.
+    #[inline]
+    pub fn home(&self) -> Home {
+        self.home
+    }
+
+    /// Whether it lacks variables of its home.
+    #[inline]
+    pub fn partial(&self) -> bool {
+        self.partial
+    }
+
+    /// Whether it has the variable `k`.
     #[inline]
     pub fn contains(&self, k: &u32) -> bool {
         match &self.set {
-            None => self.lctx.contains(k),
-            Some(cell) => cell
-                .get_or_init(|| self.lctx.iter().copied().collect())
+            None => self.codes.contains(k),
+            Some(set) => set
+                .get_or_init(|| self.codes.iter().copied().collect())
                 .contains(k),
         }
     }
+
+    /// Whether `other` has the same variables, declared alike.
+    #[inline]
+    pub fn is(&self, other: &Lctx) -> bool {
+        self.home == other.home
+            && (std::rc::Rc::ptr_eq(&self.codes, &other.codes) || self.codes == other.codes)
+            && self.insts() == other.insts()
+            && self.bare == other.bare
+    }
+
+    /// The local context with the checker's variables `own` after it, `insts` their local instances.
+    pub fn extended(&self, own: &[u32], insts: &[(NameId, u32)]) -> Self {
+        let codes = self.codes.iter().chain(own).copied().collect();
+        Lctx {
+            partial: self.partial,
+            bare: self.bare,
+            ..Lctx::new(codes, self.home)
+        }
+        .with_insts(insts)
+    }
+
+    /// The local context without the variables `erased` (`LocalContext.erase`).
+    pub fn without(&self, erased: &[u32]) -> Self {
+        let left = self.codes.iter().filter(|k| !erased.contains(k));
+        let lacks = |k: &u32| k & LOCAL_FVAR == 0 && self.contains(k);
+        let insts = self.insts().iter().filter(|(_, k)| !erased.contains(k));
+        Lctx {
+            partial: self.partial || erased.iter().any(lacks),
+            bare: self.bare,
+            ..Lctx::new(left.copied().collect(), self.home)
+        }
+        .with_insts(&insts.copied().collect::<Vec<_>>())
+    }
+}
+
+impl std::ops::Deref for Lctx {
+    type Target = [u32];
+    #[inline]
+    fn deref(&self) -> &[u32] {
+        &self.codes
+    }
+}
+
+/// Where the engine stood ([`MCtx::enter`]): a local context and the binders opened in it.
+pub struct Position {
+    base: Lctx,
+    open: Vec<u32>,
+    insts: Vec<(NameId, u32)>,
+    current: Option<(Vec<u32>, Lctx)>,
 }
 
 /// An unassigned expression metavariable of a question.
@@ -736,12 +964,8 @@ pub struct MVarDecl {
     pub term: ExprId,
     /// Its type.
     pub ty: ExprId,
-    /// The free variables of its local context in order (`LocalContext` order: what
-    /// `isSubPrefixOf` compares), by code: a foreign variable's index (without
-    /// [`FOREIGN_FVAR`]), a variable of the checker's with [`LOCAL_FVAR`].
-    pub lctx: std::rc::Rc<[u32]>,
-    /// Lazy membership set for `lctx` (materialized on demand for contexts with >24 locals).
-    pub scope: ScopeSet,
+    /// Its local context.
+    pub lctx: Lctx,
     /// Its kind.
     pub kind: MVarKind,
     /// Its depth (`MetavarDecl.depth`): read-only unless the context's ([`MCtx::depth`]).
@@ -750,6 +974,8 @@ pub struct MVarDecl {
     pub num_scope_args: u32,
     /// Its type is a class (`MVarId.isInstanceTyped`).
     pub instance_typed: bool,
+    /// Its name for the user (`MetavarDecl.userName`), anonymous for the engine's own.
+    pub user_name: NameId,
 }
 
 /// A delayed metavariable assignment (`DelayedMetavarAssignment` in `Lean.MetavarContext`):
@@ -782,6 +1008,72 @@ impl Default for MCtxId {
     fn default() -> Self {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         MCtxId(NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+    }
+}
+
+/// `PostponedEntry`: a universe level constraint `lhs =?= rhs` the engine postponed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Postponed {
+    /// The left level.
+    pub lhs: LevelId,
+    /// The right level.
+    pub rhs: LevelId,
+    /// `ctx?`: the sides of the `isDefEq` it was met in ([`MCtx::def_eq_ctx`]).
+    pub ctx: Option<(ExprId, ExprId)>,
+}
+
+/// The answers in one of Meta's `isDefEq` caches: by the two terms (up to `Expr.eqv`, the one with the
+/// smaller number first) and the configuration's key.
+pub type DefEqAnswers = FxHashMap<(ExprId, ExprId, u64), bool>;
+
+/// One of Meta's `isDefEq` caches as a question finds and leaves it (spec 027 FR59).
+#[derive(Default, Debug)]
+pub struct DefEqCache {
+    /// What the question put there since it last emptied it.
+    own: DefEqAnswers,
+    /// What earlier questions left there, until this one empties it.
+    before: Option<std::rc::Rc<DefEqAnswers>>,
+    /// Whether the question changed it.
+    changed: bool,
+}
+
+impl DefEqCache {
+    /// The question starts with what earlier ones left there.
+    pub fn begin(&mut self, before: Option<std::rc::Rc<DefEqAnswers>>) {
+        self.before = before;
+    }
+
+    /// The question ends: what is there now, `None` where it changed nothing. `table` gives an empty
+    /// table for the next one.
+    pub fn end(&mut self, table: impl FnOnce() -> DefEqAnswers) -> Option<DefEqAnswers> {
+        let before = self.before.take();
+        if !std::mem::take(&mut self.changed) {
+            return None;
+        }
+        if self.own.is_empty() && before.is_none() {
+            return Some(DefEqAnswers::default());
+        }
+        let mut left = std::mem::replace(&mut self.own, table());
+        for (&k, &r) in before.iter().flat_map(|b| b.iter()) {
+            left.entry(k).or_insert(r);
+        }
+        Some(left)
+    }
+
+    fn get(&self, k: &(ExprId, ExprId, u64)) -> Option<bool> {
+        let r = self.own.get(k);
+        r.or_else(|| self.before.as_ref()?.get(k)).copied()
+    }
+
+    fn insert(&mut self, k: (ExprId, ExprId, u64), r: bool) {
+        self.changed = true;
+        self.own.insert(k, r);
+    }
+
+    fn empty(&mut self) {
+        self.changed = true;
+        self.before = None;
+        self.own.clear();
     }
 }
 
@@ -819,7 +1111,13 @@ pub struct MCtx {
     evalue: FxHashMap<ExprId, ExprId>,
     lvalue: FxHashMap<LevelId, LevelId>,
     /// Postponed universe level constraints (`Meta.State.postponed`) added by the engine, in order.
-    postponed: Vec<(LevelId, LevelId)>,
+    postponed: Vec<Postponed>,
+    /// Whether those that waited in Meta's state before the question are gone: `checkpointDefEq` takes
+    /// them out (`getResetPostponed`), and the exception of a limit passes what puts them back.
+    pub waiting_lost: bool,
+    /// The innermost `isDefEq`'s two sides (`Meta.Context.defEqCtx?`), `None` when it is the one
+    /// the question was asked in.
+    pub def_eq_ctx: Option<(ExprId, ExprId)>,
     /// The metavariables the engine assigned, in order, and those whose values its
     /// `instantiateMVars` replaced by their instantiation ([`MCtx::compress`], a base one's
     /// included): [`MCtx::rollback`] undoes a suffix, each entry putting back the value it
@@ -837,29 +1135,20 @@ pub struct MCtx {
     pub ngen: NameGen,
     /// `mvarCounter`, restored with a snapshot (a `MetavarContext` field).
     pub mvar_counter: u64,
-    /// The question's `getFunInfoNArgs` results (transparency, function, arguments): they outlive
-    /// rollbacks and snapshots.
-    pub(crate) fun_info_done: FxHashMap<funinfo::FunInfoKey, std::rc::Rc<[funinfo::ParamInfo]>>,
-    /// The question's whole `FunInfo`s ([`funinfo::full_fun_info`]).
-    pub(crate) full_fun_info_done:
-        FxHashMap<funinfo::FunInfoKey, std::rc::Rc<funinfo::FullFunInfo>>,
-    /// The question's `inferType` results for terms without metavariables (none in the type
-    /// either).
-    pub(crate) infer_done: FxHashMap<ExprId, ExprId>,
-    /// `Meta.Cache.defEqPerm` (the pair ordered by id, and the configuration key): it outlives
-    /// rollbacks and snapshots, and every `isDefEq` empties it (`resetDefEqPermCaches`).
-    pub(crate) def_eq_perm: FxHashMap<(ExprId, ExprId, u64), bool>,
+    /// `Meta.Cache.defEqPerm`: it outlives rollbacks and snapshots, and every `isDefEq` empties it
+    /// (`resetDefEqPermCaches`).
+    pub(crate) def_eq_perm: DefEqCache,
     /// `Meta.Cache.defEqTrans`: emptied by every `checkpointDefEq`.
-    pub(crate) def_eq_trans: FxHashMap<(ExprId, ExprId, u64), bool>,
+    pub(crate) def_eq_trans: DefEqCache,
     /// The question's local context (codes, [`MVarDecl::lctx`]): with the binders the engine
     /// opened since ([`MCtx::current_lctx`]), a new metavariable's at the current position.
-    pub base_lctx: std::rc::Rc<[u32]>,
+    pub base_lctx: Lctx,
     pub(crate) open_locals: Vec<u32>,
+    /// The open binders whose types are classes (`withNewLocalInstances`), each class and variable's
+    /// code, in order.
+    pub(crate) open_insts: Vec<(NameId, u32)>,
     /// [`MCtx::current_lctx`] for the binders open when it was made.
-    current: std::cell::RefCell<Option<(Vec<u32>, std::rc::Rc<[u32]>)>>,
-    /// The scope sets of the engine's metavariables' local contexts, by list (the same list
-    /// object, the same set).
-    scopes: Vec<(std::rc::Rc<[u32]>, ScopeSet)>,
+    current: std::cell::RefCell<Option<(Vec<u32>, Lctx)>>,
     instance_typed: FxHashSet<ExprId>,
     /// The engine's instance-typed marks, in order ([`MCtx::rollback`] undoes a suffix, as
     /// `checkpointDefEq` restores `instanceTypedMVars` with the rest of the context).
@@ -877,12 +1166,6 @@ pub struct MCtx {
     snap_etrail: usize,
     snap_ltrail: usize,
     snap_itrail: usize,
-    /// The `inferType` results Meta's cache gets during the question (configuration key, term):
-    /// a later inference of the term hits there ([`ArenaCtx::lean_infer_cached`]).
-    pub(crate) lean_infer_seen: FxHashSet<(u64, ExprId)>,
-    /// The `getFunInfoNArgs` results Meta's cache gets during the question (configuration key,
-    /// function, arguments) ([`ArenaCtx::lean_fun_info_cached`]).
-    pub(crate) lean_fun_info_seen: FxHashSet<(u64, ExprId, u32)>,
     /// Inside a computation Meta does not make (what Meta's cache holds, worked out again): its
     /// telescopes take no names ([`MCtx::skip_name`]).
     pub(crate) silent: u32,
@@ -890,10 +1173,6 @@ pub struct MCtx {
     /// and the names the outermost ones took.
     pub(crate) miss_depth: u32,
     pub(crate) miss_names: u64,
-    /// `isOffset?`'s `matchesInstance` answers of the question (instance, Lean's instance,
-    /// configuration key): the answer and the names it took outside Meta's cache misses
-    /// ([`offset::matches_instance`]).
-    pub(crate) match_memo: FxHashMap<(ExprId, ExprId, u64), MatchMemo>,
     /// The assignments' generation: it moves whenever an assignment, a rollback, a snapshot put
     /// back or a new base value may change what [`inst`] gives ([`MCtx::compress`], which saves
     /// an instantiation, gives the same and leaves it).
@@ -910,6 +1189,45 @@ pub struct MCtx {
     /// binder through `simp`'s `withLocalDecl`, by its number: Meta's `FVarId` is the generator's
     /// prefix with it.
     pub fvar_ngen: FxHashMap<u32, u64>,
+    /// The last of Meta's `inferType` failures the question met, with the decline it made
+    /// (spec 027 FR41): what Meta throws there.
+    pub infer_failure: Option<(InferFailure, &'static str)>,
+}
+
+/// One of Meta's `inferType` failures (Lean v4.36.0 `src/Lean/Meta/InferType.lean`), its terms on
+/// the arena: what Meta throws when a native `inferType` declines there.
+#[derive(Clone, Copy, Debug)]
+pub enum InferFailure {
+    /// `throwFunctionExpected (mkAppRange f 0 (i+1) args)`.
+    FunctionExpected(ExprId),
+    /// `throwIncorrectNumberOfLevels c us`: the constant at the levels.
+    IncorrectLevels(ExprId),
+    /// `inferProjType`'s "invalid projection": the projection and its structure's type.
+    InvalidProjection(ExprId, ExprId),
+    /// `throwTypeExpected type`.
+    TypeExpected(ExprId),
+    /// "unexpected bound variable".
+    LooseBVar(ExprId),
+    /// `throwUnknownConstant c`.
+    UnknownConstant(NameId),
+    /// `instantiateValueLevelParams`' "Not a definition or theorem": a constant without a value.
+    NoValue(NameId),
+    /// `FVarId.throwUnknown`: the free variable.
+    UnknownFVar(ExprId),
+    /// `throwUnknownMVar`: the metavariable.
+    UnknownMVar(ExprId),
+    /// `throwAppBuilderException op "invalid motive"` (`mkEqNDRec`, `mkEqRec`): the constant to
+    /// apply and the motive.
+    InvalidMotive(&'static str, ExprId),
+    /// `throwAppTypeMismatch f a`: the function and the argument.
+    AppTypeMismatch(ExprId, ExprId),
+    /// `throwLetTypeMismatchMessage`: the value, the type it hasn't got, and whether the binding is
+    /// a `have`.
+    LetTypeMismatch(ExprId, ExprId, bool),
+    /// `throwAppBuilderException op "result contains metavariables"`: the builder and the result.
+    ResultHasMVars(&'static str, ExprId),
+    /// `throwError` with a text that names no term.
+    Text(&'static str),
 }
 
 /// [`inst`]'s memo: each term's instantiation with the generation it holds for
@@ -920,7 +1238,18 @@ pub struct MCtx {
 #[derive(Default, Debug)]
 pub(crate) struct InstMemo {
     generation: u64,
-    map: FxHashMap<ExprId, (ExprId, u64)>,
+    /// What the first pass makes of a term, and whether it leaves a delayed assignment in it for
+    /// the second.
+    map: FxHashMap<ExprId, (ExprId, bool, u64)>,
+    /// What the second pass makes of a term of the first's.
+    resolved: FxHashMap<ExprId, (ExprId, u64)>,
+    /// Whether the terms the first pass met so far leave the second something to do.
+    delayed: bool,
+    /// Whether the second pass saved a value.
+    saved: bool,
+    /// The second pass's terms, and pending metavariables, known to be left without a metavariable,
+    /// or not ([`resolvable`]); of one call.
+    resolvable: FxHashMap<ExprId, bool>,
     /// The nodes with metavariables the current call visits, a term the memo holds counting one
     /// (spec 001 FR5's charge).
     visits: u64,
@@ -930,34 +1259,51 @@ impl InstMemo {
     /// The most entries the memo keeps before it starts over (stale generations' included).
     const ROOM: usize = 1 << 16;
 
-    /// `e`'s instantiation in this generation, the visit counted.
-    #[inline]
-    fn get(&mut self, e: ExprId) -> Option<ExprId> {
-        match self.map.get(&e) {
-            Some(&(r, g)) if g == self.generation => {
-                self.visits += 1;
-                Some(r)
-            }
-            _ => None,
+    /// A call of [`inst`] starts, in `generation`.
+    fn begin(&mut self, generation: u64) {
+        if self.map.len() > Self::ROOM {
+            self.map.clear();
         }
+        if self.resolved.len() > Self::ROOM {
+            self.resolved.clear();
+        }
+        self.generation = generation;
+        self.delayed = false;
+        self.saved = false;
+        self.visits = 0;
+    }
+
+    /// `e`'s instantiation in this generation, the visit counted: the first pass's, or the second's
+    /// (`DELAYED`) of a term of the first's.
+    #[inline]
+    fn get<const DELAYED: bool>(&mut self, e: ExprId) -> Option<ExprId> {
+        let r = if DELAYED {
+            let &(r, g) = self.resolved.get(&e)?;
+            (g == self.generation).then_some(r)
+        } else {
+            let &(r, delayed, g) = self.map.get(&e)?;
+            (g == self.generation).then(|| {
+                self.delayed |= delayed;
+                r
+            })
+        };
+        self.visits += u64::from(r.is_some());
+        r
     }
 
     #[inline]
-    fn insert(&mut self, e: ExprId, r: ExprId) {
-        self.map.insert(e, (r, self.generation));
+    fn insert<const DELAYED: bool>(&mut self, e: ExprId, r: ExprId) {
+        if DELAYED {
+            self.resolved.insert(e, (r, self.generation));
+            return;
+        }
+        let entry = (r, self.delayed, self.generation);
+        self.map.insert(e, entry);
         if r != e {
-            self.map.insert(r, (r, self.generation));
+            self.map.insert(r, entry);
         }
     }
 }
-
-/// A `matchesInstance` answer of the question ([`MCtx::match_memo`]): the answer, the names its
-/// check took outside Meta's cache misses, and `defEqPerm` as its `isDefEq` left it.
-pub(crate) type MatchMemo = (
-    bool,
-    u64,
-    std::rc::Rc<FxHashMap<(ExprId, ExprId, u64), bool>>,
-);
 
 /// Runs `f`, a computation Meta makes on a miss of its `inferType` or `funInfo` cache: the
 /// names it takes are counted ([`MCtx::miss_names`]) for answers replayed once its results are
@@ -975,6 +1321,20 @@ pub(crate) fn lean_miss<C: ArenaCtx, T>(
     if depth == 0 {
         m.miss_names += m.ngen.idx - idx;
     }
+    r
+}
+
+/// Runs `f` for an answer Meta's caches already hold, or the engine's alone: it takes none of the
+/// generator's names and counts nothing under `diagnostics`.
+pub(crate) fn silently<C: ArenaCtx, T>(
+    chk: &mut Checker<'_, C>,
+    f: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
+) -> R<T> {
+    chk.ctx.mctx_mut().silent += 1;
+    let counts = chk.counts.take();
+    let r = f(chk);
+    chk.counts = counts;
+    chk.ctx.mctx_mut().silent -= 1;
     r
 }
 
@@ -1003,7 +1363,7 @@ struct SnapNode {
     lprev: Box<[Option<LevelId>]>,
     lnext: Box<[LevelId]>,
     itrail: Box<[ITrail]>,
-    postponed: Box<[(LevelId, LevelId)]>,
+    postponed: Box<[Postponed]>,
     mvar_counter: u64,
     created: Created,
 }
@@ -1056,7 +1416,8 @@ struct Layer {
     lnext: Vec<LevelId>,
     instance_typed: FxHashSet<ExprId>,
     itrail: Vec<ITrail>,
-    postponed: Vec<(LevelId, LevelId)>,
+    postponed: Vec<Postponed>,
+    waiting_lost: bool,
     snap_head: Option<std::rc::Rc<SnapNode>>,
     snap_etrail: usize,
     snap_ltrail: usize,
@@ -1135,13 +1496,18 @@ impl MCtx {
         }
     }
 
+    /// Meta's `isDefEq` caches, `defEqPerm` and `defEqTrans`.
+    pub fn def_eq_caches(&mut self) -> [&mut DefEqCache; 2] {
+        [&mut self.def_eq_perm, &mut self.def_eq_trans]
+    }
+
     /// Resets this `MCtx` for a fresh question while reusing its warm heap buffers (capped so one
     /// huge question never pins excess memory) and issuing a brand-new `MCtxId`.
     pub fn reset_for_question(
         &mut self,
         depth: u32,
         level_assign_depth: u32,
-        base_lctx: std::rc::Rc<[u32]>,
+        base_lctx: Lctx,
         ngen: Option<NameGen>,
     ) {
         const CAP: usize = 1024;
@@ -1180,6 +1546,8 @@ impl MCtx {
         clear_map!(self.evalue);
         clear_map!(self.lvalue);
         clear_vec!(self.postponed);
+        self.waiting_lost = false;
+        self.def_eq_ctx = None;
         clear_vec!(self.etrail);
         clear_vec!(self.eprev);
         clear_vec!(self.enext);
@@ -1188,15 +1556,16 @@ impl MCtx {
         clear_vec!(self.lnext);
         self.ngen = ngen.unwrap_or_default();
         self.mvar_counter = 0;
-        clear_map!(self.fun_info_done);
-        clear_map!(self.full_fun_info_done);
-        clear_map!(self.infer_done);
-        clear_map!(self.def_eq_perm);
-        clear_map!(self.def_eq_trans);
+        self.infer_failure = None;
+        for cache in [&mut self.def_eq_perm, &mut self.def_eq_trans] {
+            clear_map!(cache.own);
+            cache.before = None;
+            cache.changed = false;
+        }
         self.base_lctx = base_lctx;
         clear_vec!(self.open_locals);
+        clear_vec!(self.open_insts);
         *self.current.get_mut() = None;
-        clear_vec!(self.scopes);
         clear_map!(self.instance_typed);
         clear_vec!(self.itrail);
         self.frozen = None;
@@ -1205,17 +1574,15 @@ impl MCtx {
         self.snap_etrail = 0;
         self.snap_ltrail = 0;
         self.snap_itrail = 0;
-        clear_map!(self.lean_infer_seen);
-        clear_map!(self.lean_fun_info_seen);
         self.silent = 0;
         self.miss_depth = 0;
         self.miss_names = 0;
-        clear_map!(self.match_memo);
         self.assign_gen = 0;
         self.id = MCtxId::default();
         self.side_gen = 0;
         self.inst_memo.generation = 0;
         clear_map!(self.inst_memo.map);
+        clear_map!(self.inst_memo.resolved);
         self.inst_memo.visits = 0;
         clear_map!(self.fvar_ngen);
     }
@@ -1233,14 +1600,15 @@ impl MCtx {
     }
 
     /// The universe level constraints the engine postponed (`postponeIsLevelDefEq`), in order.
-    pub fn engine_postponed(&self) -> &[(LevelId, LevelId)] {
+    pub fn engine_postponed(&self) -> &[Postponed] {
         debug_assert!(self.frozen.is_none(), "read at a frozen depth");
         &self.postponed
     }
 
     /// Records a postponed universe level constraint (`postponeIsLevelDefEq lhs rhs`).
     pub fn postpone_level(&mut self, lhs: LevelId, rhs: LevelId) {
-        self.postponed.push((lhs, rhs));
+        let ctx = self.def_eq_ctx;
+        self.postponed.push(Postponed { lhs, rhs, ctx });
     }
 
     /// Number of postponed universe level constraints recorded so far at the current depth.
@@ -1249,12 +1617,12 @@ impl MCtx {
     }
 
     /// Takes the postponed universe level constraints at the current depth (`getResetPostponed`).
-    pub(crate) fn take_postponed(&mut self) -> Vec<(LevelId, LevelId)> {
+    pub(crate) fn take_postponed(&mut self) -> Vec<Postponed> {
         std::mem::take(&mut self.postponed)
     }
 
     /// Prepends `saved` before any newly postponed constraints (`checkpointDefEq`'s `append`).
-    pub(crate) fn restore_prepend_postponed(&mut self, mut saved: Vec<(LevelId, LevelId)>) {
+    pub(crate) fn restore_prepend_postponed(&mut self, mut saved: Vec<Postponed>) {
         if saved.is_empty() {
             return;
         }
@@ -1263,7 +1631,7 @@ impl MCtx {
     }
 
     /// Restores `saved` as the postponed list (on `checkpointDefEq` rollback).
-    pub(crate) fn set_postponed(&mut self, saved: Vec<(LevelId, LevelId)>) {
+    pub(crate) fn set_postponed(&mut self, saved: Vec<Postponed>) {
         self.postponed = saved;
     }
 
@@ -1355,6 +1723,11 @@ impl MCtx {
         true
     }
 
+    /// The open binders' local instances, in order: each class and variable's code.
+    pub fn open_insts(&self) -> &[(NameId, u32)] {
+        &self.open_insts
+    }
+
     /// The binders the engine opened, in order (their variables' local-context codes): what a
     /// host hands to Lean with a term under them.
     pub fn open_locals(&self) -> &[u32] {
@@ -1363,7 +1736,7 @@ impl MCtx {
 
     /// The local context at the current position: the question's, then the binders the engine
     /// opened (`isDefEqBinding`).
-    pub fn current_lctx(&self) -> std::rc::Rc<[u32]> {
+    pub fn current_lctx(&self) -> Lctx {
         if self.open_locals.is_empty() {
             return self.base_lctx.clone();
         }
@@ -1371,34 +1744,46 @@ impl MCtx {
         if let Some((open, l)) = &*current
             && *open == self.open_locals
         {
+            if *l.insts() != *self.open_insts {
+                return l.clone().with_insts(&self.open_insts);
+            }
             return l.clone();
         }
-        let l: std::rc::Rc<[u32]> = self
-            .base_lctx
-            .iter()
-            .chain(&self.open_locals)
-            .copied()
-            .collect();
+        let l = self.base_lctx.extended(&self.open_locals, &self.open_insts);
         *current = Some((self.open_locals.clone(), l.clone()));
         l
     }
 
-    /// The lazy scope set of the local context `lctx` (made once per list object, zero hash-set
-    /// allocation unless `contains` is queried on a >24-local context).
-    fn scope_of(&mut self, lctx: &std::rc::Rc<[u32]>) -> ScopeSet {
-        if let Some((_, s)) = self
-            .scopes
-            .iter()
-            .find(|(l, _)| std::rc::Rc::ptr_eq(l, lctx))
-        {
-            return s.clone();
+    /// Makes `lctx` the local context at the current position; [`MCtx::leave`] goes back.
+    pub fn enter(&mut self, lctx: &Lctx) -> Position {
+        // The checker's own variables are the binders open there, after the foreign ones.
+        let foreign = lctx.iter().take_while(|k| *k & LOCAL_FVAR == 0).count();
+        let (base, open) = lctx.split_at(foreign);
+        let (base, open) = match open.is_empty() {
+            true => (lctx.clone(), Vec::new()),
+            false => (Lctx::new(base.into(), lctx.home), open.to_vec()),
+        };
+        let base = Lctx {
+            partial: lctx.partial,
+            bare: lctx.bare,
+            insts: None,
+            ..base
+        };
+        let current = (!open.is_empty()).then(|| (open.clone(), lctx.clone()));
+        Position {
+            base: std::mem::replace(&mut self.base_lctx, base),
+            open: std::mem::replace(&mut self.open_locals, open),
+            insts: std::mem::replace(&mut self.open_insts, lctx.insts().to_vec()),
+            current: std::mem::replace(self.current.get_mut(), current),
         }
-        let s = ScopeSet::new(lctx.clone());
-        if self.scopes.len() >= 8 {
-            self.scopes.remove(0);
-        }
-        self.scopes.push((lctx.clone(), s.clone()));
-        s
+    }
+
+    /// Goes back to where [`MCtx::enter`] was called.
+    pub fn leave(&mut self, outer: Position) {
+        self.base_lctx = outer.base;
+        self.open_locals = outer.open;
+        self.open_insts = outer.insts;
+        *self.current.get_mut() = outer.current;
     }
 
     /// `MVarId.isReadOnly`: its depth is not the context's.
@@ -1751,6 +2136,7 @@ impl MCtx {
             instance_typed: std::mem::take(&mut self.instance_typed),
             itrail: std::mem::take(&mut self.itrail),
             postponed: std::mem::take(&mut self.postponed),
+            waiting_lost: std::mem::take(&mut self.waiting_lost),
             snap_head: self.snap_head.take(),
             snap_etrail: std::mem::take(&mut self.snap_etrail),
             snap_ltrail: std::mem::take(&mut self.snap_ltrail),
@@ -1789,6 +2175,7 @@ impl MCtx {
         self.instance_typed = layer.instance_typed;
         self.itrail = layer.itrail;
         self.postponed = layer.postponed;
+        self.waiting_lost = layer.waiting_lost;
         self.snap_head = layer.snap_head;
         self.snap_etrail = layer.snap_etrail;
         self.snap_ltrail = layer.snap_ltrail;
@@ -1855,7 +2242,7 @@ impl MCtx {
         &mut self,
         st: &mut slean_term::Local<'_>,
         ty: ExprId,
-        lctx: std::rc::Rc<[u32]>,
+        lctx: Lctx,
         num_scope_args: u32,
     ) -> ExprId {
         self.mk_fresh_expr_mvar_in(st, ty, MVarKind::Natural, lctx, num_scope_args)
@@ -1868,7 +2255,7 @@ impl MCtx {
         chk: &mut Checker<'_, C>,
         ty: ExprId,
         kind: MVarKind,
-        lctx: std::rc::Rc<[u32]>,
+        lctx: Lctx,
         num_scope_args: u32,
     ) -> ExprId {
         self.mk_fresh_expr_mvar_in(&mut chk.st, ty, kind, lctx, num_scope_args)
@@ -1879,7 +2266,7 @@ impl MCtx {
         st: &mut slean_term::Local<'_>,
         ty: ExprId,
         kind: MVarKind,
-        lctx: std::rc::Rc<[u32]>,
+        lctx: Lctx,
         num_scope_args: u32,
     ) -> ExprId {
         let n = self.fresh_name(st);
@@ -1889,16 +2276,15 @@ impl MCtx {
         self.created.push(self.mvars.len() as u32);
         self.created_indices.push((term, mvar_index, ty));
         self.by_term.insert(term, self.mvars.len());
-        let scope = self.scope_of(&lctx);
         self.mvars.push(MVarDecl {
             term,
             ty,
             lctx,
-            scope,
             kind,
             depth: self.depth,
             num_scope_args,
             instance_typed: false,
+            user_name: NameId::ANONYMOUS,
         });
         term
     }
@@ -1906,6 +2292,11 @@ impl MCtx {
     /// `mkFreshLevelMVar` at the current depth.
     pub fn mk_fresh_level_mvar<C: ReduceCtx>(&mut self, chk: &mut Checker<'_, C>) -> LevelId {
         self.mk_fresh_level_mvar_in(&mut chk.st)
+    }
+
+    /// Names the metavariable just made `n` (`mkFreshExprMVar ty kind n`).
+    pub(crate) fn name_last_mvar(&mut self, n: NameId) {
+        self.mvars.last_mut().expect("a metavariable").user_name = n;
     }
 
     pub(crate) fn mk_fresh_level_mvar_in(&mut self, st: &mut slean_term::Local<'_>) -> LevelId {
@@ -2018,21 +2409,28 @@ impl MCtx {
         self.assign(m, v);
     }
 
+    /// Records `v`, which Lean's code the engine called gave the unassigned universe
+    /// metavariable `m` the engine knows, as `m`'s value (undone by [`MCtx::rollback`] as the
+    /// engine's own assignments are).
+    pub fn assign_level_from_lean(&mut self, m: LevelId, v: LevelId) {
+        self.assign_level(m, v);
+    }
+
+    /// `MVarId.assign`: the value `m` had, if any, comes back with a checkpoint
+    /// (`isDefEqMVarSelf` assigns a constant function over one its arguments gave).
     fn assign(&mut self, m: ExprId, v: ExprId) {
-        debug_assert!(self.value(m).is_none());
         self.assign_gen += 1;
-        self.evalue.insert(m, v);
+        let prev = self.evalue.insert(m, v);
         self.etrail.push(m);
-        self.eprev.push(None);
+        self.eprev.push(prev);
         self.enext.push(v);
     }
 
     fn assign_level(&mut self, m: LevelId, v: LevelId) {
-        debug_assert!(self.level_value(m).is_none());
         self.assign_gen += 1;
-        self.lvalue.insert(m, v);
+        let prev = self.lvalue.insert(m, v);
         self.ltrail.push(m);
-        self.lprev.push(None);
+        self.lprev.push(prev);
         self.lnext.push(v);
     }
 
@@ -2057,7 +2455,7 @@ impl MCtx {
         self.lnext.push(v);
     }
 
-    pub(crate) fn level_assignable(&self, l: LevelId) -> bool {
+    pub fn level_assignable(&self, l: LevelId) -> bool {
         self.level_value(l).is_none() && !self.level_read_only(l)
     }
 
@@ -2096,23 +2494,28 @@ pub enum RecordedRead {
     ExponentiationThreshold = 8,
     /// The unification hints' generation (`getRecordedHints`).
     UnificationHints = 16,
+    /// `shiftLeft.threshold`.
+    ShiftLeftThreshold = 32,
 }
 
-/// A checker context with a native metavariable context and Meta's configuration: what the
-/// engine needs from whoever decoded the question.
-/// Runtime stop condition hit inside native `isDefEq` (throws Lean's exact runtime exception).
+/// Why a question stopped, where Lean throws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DefEqStop {
     /// `maxRecDepth` exceeded (`throwMaxRecDepthAt`).
     MaxRecDepth,
-    /// `maxHeartbeats` exceeded in `isDefEq` (`deterministic timeout at 'definitional equality'`).
-    MaxHeartbeats,
-    /// `maxHeartbeats` exceeded in `whnf` (`deterministic timeout at 'whnf'`).
-    MaxHeartbeatsWhnf,
+    /// `maxHeartbeats` exceeded where Lean asks `checkSystem` with this name.
+    MaxHeartbeats(&'static str),
+    /// `synthInstance.maxHeartbeats` exceeded (`SynthInstance.checkSystem`).
+    SynthHeartbeats,
     /// `CancelToken` set (`interrupted`).
     Interrupted,
-    /// `Nat.shiftLeft` on a nonzero base with shift past 32 bits or `MAX_META_NAT_BYTES`.
-    NatShiftLeftTooBig,
+}
+
+impl DefEqStop {
+    /// `Exception.isRuntime`: a limit's.
+    pub fn is_runtime(self) -> bool {
+        self != DefEqStop::Interrupted
+    }
 }
 
 /// Host callbacks required by `slean-meta-arena` (`defeq`, `assign`, `infer`, `synth`, `simp`, `elab`).
@@ -2135,25 +2538,59 @@ pub trait ArenaCtx: ReduceCtx {
     /// The question's metavariable context, to assign.
     fn mctx_mut(&mut self) -> &mut MCtx;
 
-    /// The question's local instances, in order: each class name and free variable. Every
-    /// binder-opening telescope (`with_new_local_instances`, `telescope_reducing`) pushes class-
-    /// typed binders here and restores on scope exit so typeclass resolution and foreign callbacks
-    /// always see them.
-    fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)>
+    /// `withNewMCtxDepth` begins ([`with_new_mctx_depth`]).
+    fn enter_mctx_depth(&mut self) {}
+
+    /// `withNewMCtxDepth` ends: where the engine runs code of Lean's, its host puts the metavariable
+    /// context that code shares back too, as it was at [`ArenaCtx::enter_mctx_depth`].
+    fn leave_mctx_depth(&mut self) {}
+
+    /// Runs `k` in the local context `lctx`, with its local instances (`withLCtx`): the one new
+    /// metavariables get, whose home declares the foreign variables.
+    fn with_lctx<T>(
+        chk: &mut Checker<'_, Self>,
+        lctx: &Lctx,
+        k: impl FnOnce(&mut Checker<'_, Self>) -> T,
+    ) -> T
     where
-        Self: Sized;
+        Self: Sized,
+    {
+        let outer = chk.ctx.mctx_mut().enter(lctx);
+        let r = k(chk);
+        chk.ctx.mctx_mut().leave(outer);
+        r
+    }
+
+    /// The declaration of the free variable `x` in the local context `lctx`, a metavariable's: its
+    /// home's (`lctx.getFVar!`), wherever the engine stands.
+    fn local_decl_in(
+        chk: &mut Checker<'_, Self>,
+        _lctx: &Lctx,
+        x: ExprId,
+    ) -> Option<slean_kernel::error::LocalDecl>
+    where
+        Self: Sized,
+    {
+        chk.local_decl(x)
+    }
 
     /// The current configuration.
     fn config(&self) -> Config;
 
-    /// `f` in the context `realizeValue` runs its action in (Lean/Meta/Basic.lean): a fresh
-    /// `Meta.Context`, so Lean's default configuration and no custom `canUnfold` predicate.
-    fn with_realize_value_ctx<T>(
+    /// `realizeValue c k` (Lean/Meta/Basic.lean) for `getFunInfoNArgs`'s `key` (`c` at its
+    /// levels, the number of arguments): `k` runs in a fresh `Meta.Context` (Lean's default
+    /// configuration, no custom `canUnfold?` predicate) on the environment and options `c` was
+    /// declared with, and its answer is kept with `c`, for every later question. `full`: a kept
+    /// answer without every field is worked out again.
+    fn realize_fun_info(
         chk: &mut Checker<'_, Self>,
-        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
-    ) -> T {
+        _c: NameId,
+        _key: (ExprId, u32),
+        _full: bool,
+        k: impl FnOnce(&mut Checker<'_, Self>) -> R<funinfo::FunInfo>,
+    ) -> R<std::rc::Rc<funinfo::FunInfo>> {
         let cfg = chk.ctx.config().with_meta_defaults();
-        Self::with_config(chk, cfg, f)
+        Self::with_config(chk, cfg, k).map(std::rc::Rc::new)
     }
 
     /// `f` under configuration `cfg` (the checker's caches answer for the configuration they
@@ -2177,6 +2614,17 @@ pub trait ArenaCtx: ReduceCtx {
     /// `l` now has a declaration.
     fn decode_level_mvar(_chk: &mut Checker<'_, Self>, _l: LevelId) -> bool {
         false
+    }
+
+    /// `getConstVal c` for a theorem: Meta's `findConstVal?` answers an asynchronous theorem's
+    /// header signature, which the declaration the environment ends up with need not have (a
+    /// theorem whose syntax ends early is added as `sorry`'s). Its universe parameters and type;
+    /// `None`: the loaded constant's.
+    fn theorem_signature(
+        _chk: &mut Checker<'_, Self>,
+        _c: NameId,
+    ) -> Option<(Vec<NameId>, ExprId)> {
+        None
     }
 
     /// `isReducible c`
@@ -2209,24 +2657,6 @@ pub trait ArenaCtx: ReduceCtx {
     /// `unfoldProjInstWhenInstances? e`
     fn unfold_proj_inst(chk: &mut Checker<'_, Self>, e: ExprId) -> R<Option<ExprId>>;
 
-    /// A `getFunInfoNArgs` result an earlier question computed for a closed function (no free
-    /// variable, no metavariable: it depends on the environment alone, [`funinfo::FunInfoKey`]).
-    fn fun_info_memo(
-        _chk: &mut Checker<'_, Self>,
-        _key: funinfo::FunInfoKey,
-    ) -> Option<std::rc::Rc<[funinfo::ParamInfo]>> {
-        None
-    }
-
-    /// An `inferType` result an earlier question computed for a closed term (no free variable,
-    /// no metavariable), by the reduction settings it ran with ([`Config::reduction_key`]).
-    fn infer_memo(_chk: &mut Checker<'_, Self>, _key: (u32, ExprId)) -> Option<ExprId> {
-        None
-    }
-
-    /// Records an `inferType` result for a closed term ([`ArenaCtx::infer_memo`]).
-    fn infer_memo_insert(_chk: &mut Checker<'_, Self>, _key: (u32, ExprId), _ty: ExprId) {}
-
     /// Whether the engine follows Meta's own caches (`Meta.Cache.inferType`), whose misses take
     /// the generator's names (a telescope's `mkFreshFVarId`): where it does not, its own caches
     /// decide and its telescopes take none.
@@ -2234,20 +2664,34 @@ pub trait ArenaCtx: ReduceCtx {
         false
     }
 
-    /// Whether Meta's `inferType` cache holds `e` under the current configuration
-    /// (`checkInferTypeCache`'s lookup), as the question found it.
-    fn lean_infer_cached(_chk: &mut Checker<'_, Self>, _e: ExprId) -> bool {
+    /// Follows Meta's caches from here, or no longer ([`ArenaCtx::follows_lean_caches`]): whether
+    /// the question has them.
+    fn follow_lean_caches(&mut self, _follow: bool) -> bool {
         false
+    }
+
+    /// Whether the engine follows Meta's `funInfo` cache, computing a function's information where
+    /// that cache misses: with [`ArenaCtx::follows_lean_caches`], and under `diagnostics`, whose
+    /// counts include the unfoldings that computation does (`outParam` in a binder's type).
+    fn follows_lean_fun_info(&self) -> bool {
+        self.follows_lean_caches()
+    }
+
+    /// `Meta.Context.cacheInferType`: whether `checkInferTypeCache` reads and files Meta's
+    /// inference cache at all (`Sym`'s inference turns it off).
+    fn cache_infer_type(&self) -> bool {
+        true
+    }
+
+    /// The type Meta's `inferType` cache holds for `e` under the current configuration
+    /// (`checkInferTypeCache`'s lookup), as the question found it and with what it filed since.
+    fn lean_infer_cached(_chk: &mut Checker<'_, Self>, _e: ExprId) -> Option<ExprId> {
+        None
     }
 
     /// Records that Meta's `inferType` cache gets `e ↦ ty` under the current configuration
     /// (`modifyInferTypeCache`), with the question's answer.
     fn lean_infer_insert(_chk: &mut Checker<'_, Self>, _e: ExprId, _ty: ExprId) {}
-
-    /// The key Meta's caches file a result under in the current configuration (`configKey`).
-    fn lean_config_key(&self) -> u64 {
-        self.config().lean_key()
-    }
 
     /// Whether `realizeValue` computes values for `c` in a context of its own
     /// (`areRealizationsEnabledForConst`): its names are not the question's.
@@ -2255,10 +2699,15 @@ pub trait ArenaCtx: ReduceCtx {
         true
     }
 
-    /// Whether Meta's `getFunInfoNArgs` cache holds `f` with `n` arguments under the current
-    /// configuration (`checkFunInfoCache`'s lookup), as the question found it.
-    fn lean_fun_info_cached(_chk: &mut Checker<'_, Self>, _f: ExprId, _n: usize) -> bool {
-        false
+    /// What Meta's `getFunInfoNArgs` cache holds for `f` with `n` arguments under the current
+    /// configuration (`checkFunInfoCache`'s lookup), as the question found it and with what it
+    /// filed since.
+    fn lean_fun_info_cached(
+        _chk: &mut Checker<'_, Self>,
+        _f: ExprId,
+        _n: usize,
+    ) -> Option<std::rc::Rc<funinfo::FunInfo>> {
+        None
     }
 
     /// Records that Meta's `getFunInfoNArgs` cache gets `info` for `f` with `n` arguments under
@@ -2267,7 +2716,7 @@ pub trait ArenaCtx: ReduceCtx {
         _chk: &mut Checker<'_, Self>,
         _f: ExprId,
         _n: usize,
-        _info: &funinfo::FullFunInfo,
+        _info: &std::rc::Rc<funinfo::FunInfo>,
     ) {
     }
 
@@ -2296,14 +2745,6 @@ pub trait ArenaCtx: ReduceCtx {
         None
     }
 
-    /// Records a `getFunInfoNArgs` result for a closed function ([`ArenaCtx::fun_info_memo`]).
-    fn fun_info_memo_insert(
-        _chk: &mut Checker<'_, Self>,
-        _key: funinfo::FunInfoKey,
-        _infos: std::rc::Rc<[funinfo::ParamInfo]>,
-    ) {
-    }
-
     /// spec 001 FR5: charges `n` heartbeats for a walk Lean runs over a set or map of the nodes it
     /// visits, allocating per node, which the engine's walk does not allocate for.
     fn charge_heartbeats(&self, n: u64);
@@ -2313,18 +2754,14 @@ pub trait ArenaCtx: ReduceCtx {
     /// message), so that a runaway comparison stops as Lean's does.
     fn check_heartbeats(chk: &mut Checker<'_, Self>) -> R<()>;
 
+    /// A `try … catch _` of Lean's caught the Lean exception ([`lean_exception`]) the host keeps:
+    /// forget it.
+    fn forget_exception(_chk: &mut Checker<'_, Self>) {}
+
     /// Notes a read Lean records as a dependency of a type class resolution's cache entry
     /// (`getRecordedOption`, `getRecordedHints`), where Lean reads it: a host answering resolutions
     /// records them for its answers (spec 023 FR38, FR10). Nothing by default.
     fn note_recorded_read(&self, _read: RecordedRead) {}
-
-    /// The reads noted so far ([`ArenaCtx::note_recorded_read`]), as [`RecordedRead`] bits.
-    fn recorded_reads(&self) -> u8 {
-        0
-    }
-
-    /// Replaces the reads noted so far (a nested resolution records its own).
-    fn set_recorded_reads(&self, _reads: u8) {}
 
     /// The unification hints whose pattern may match `t`: `getMatch` of the hints' tree
     /// (`tryUnificationHints`' candidates, in Lean's order).
@@ -2342,15 +2779,58 @@ pub trait ArenaCtx: ReduceCtx {
         crate::elab::ElabNames::intern(&mut chk.st)
     }
 
-    /// `getRecordedOption exponentiation.threshold` (`checkExponent`): the host records the read
-    /// as Meta does.
-    fn exponent_threshold(_chk: &mut Checker<'_, Self>) -> u64 {
-        256
+    /// Whether Lean has metavariables pending (`pendingMVars`) that the term being elaborated did
+    /// not leave: `synthesizeSyntheticMVars` tries those too.
+    fn other_pending_mvars(&self) -> bool {
+        false
     }
 
-    /// Records a `Nat.pow` exponent (little-endian `u64` limbs) that exceeded
-    /// `exponentiation.threshold` (`checkExponent`), so the host emits Lean's warning.
-    fn warn_exponent(_chk: &mut Checker<'_, Self>, _exp_limbs: &[u64]) {}
+    /// `getDefaultInstances class`: the names of the default instances (`@[default_instance]`) of
+    /// `class`.
+    fn default_instances(_chk: &mut Checker<'_, Self>, _class: NameId) -> Vec<NameId>
+    where
+        Self: Sized,
+    {
+        Vec::new()
+    }
+
+    /// `checkExponent n (warning := warn)`: whether `2 ^ n` is safe to evaluate, by `exponentiation.threshold`
+    /// and [`rules::fits_the_runtime`]; the host records the option's read as Meta does, and logs Lean's warning
+    /// for one that is not.
+    fn check_exponent(_chk: &mut Checker<'_, Self>, n: &BigUint, _warn: bool) -> bool {
+        *n <= BigUint::from(256u32)
+    }
+
+    /// `checkShiftLeft a n`: whether `a <<< n` is safe to evaluate, by `shiftLeft.threshold`, as
+    /// [`ArenaCtx::check_exponent`].
+    fn check_shift_left(_chk: &mut Checker<'_, Self>, a: &BigUint, n: &BigUint) -> bool {
+        *a == BigUint::ZERO || *n <= BigUint::from(65536u32)
+    }
+
+    /// `b ^ e` as Lean's runtime computes it (`lean_nat_pow`), which ends the process for an exponent past
+    /// 32 bits, unless `b` is 0 or 1.
+    fn nat_pow(b: &BigUint, e: &BigUint) -> BigUint {
+        let e = u32::try_from(e).expect("Nat.pow exponent is too big");
+        slean_term::nat_pow(b, e)
+    }
+
+    /// `n <<< s` as Lean's runtime computes it (`lean_nat_shiftl`), which ends the process for a shift past
+    /// 32 bits, unless `n` is 0.
+    fn nat_shift_left(n: &BigUint, s: &BigUint) -> BigUint {
+        if *n == BigUint::ZERO {
+            return BigUint::ZERO;
+        }
+        n << u32::try_from(s).expect("Nat.shiftl exponent is too big")
+    }
+
+    /// How many messages the question has logged ([`ArenaCtx::check_exponent`]).
+    fn log_mark(_chk: &Checker<'_, Self>) -> usize {
+        0
+    }
+
+    /// `checkpointDefEq`'s `s.restore`: the message log back to `mark` messages (Lean restores
+    /// `Core.State.messages`, so a unification that fails takes its warnings with it).
+    fn log_rollback(_chk: &mut Checker<'_, Self>, _mark: usize) {}
 
     /// `Meta.synthPending m` (`synthPendingImp`): instance synthesis for a stuck metavariable,
     /// `true` when it assigned `m`. The default declines whenever Lean would run a resolution (the
@@ -2368,13 +2848,27 @@ pub trait ArenaCtx: ReduceCtx {
         Self::synth_pending(chk, m)
     }
 
+    /// The instance `synthesizeInstMVarCore` synthesizes for the type of the instance metavariable
+    /// `m` (its caller unifies the two), without assigning `m`. The default searches through a fresh
+    /// metavariable of that type ([`default_synth_inst_value`]).
+    fn synth_inst_value(chk: &mut Checker<'_, Self>, m: ExprId) -> R<InstSynth> {
+        default_synth_inst_value(chk, m)
+    }
+
+    /// `annotation?`'s test of the metadata `m`: `kind := true` and nothing else. A context that
+    /// holds Lean's metadata otherwise than by its entries reads it itself.
+    fn is_annotation(
+        chk: &mut Checker<'_, Self>,
+        m: slean_term::MDataId,
+        kind: &'static str,
+    ) -> bool {
+        let kind = Self::static_name(chk, kind);
+        matches!(&chk.st.mdata(m).0[..], [(k, slean_term::DataValue::Bool(true))] if *k == kind)
+    }
+
     /// Whether the metadata map `m` is a pattern annotation (`patternAnnotation?`:
     /// `_inaccessible`, `_patWithRef`).
     fn is_pattern_annotation(chk: &mut Checker<'_, Self>, m: slean_term::MDataId) -> bool;
-
-    /// Whether the free variable `x` is a `have` (a non-dependent `let`, locally an assumption:
-    /// `checkAssignment` does not unfold it).
-    fn is_nondep_let(chk: &mut Checker<'_, Self>, x: ExprId) -> bool;
 
     /// A mark of Meta's environment as it is now, for [`ArenaCtx::env_rollback`]
     /// (`checkpointDefEq`'s `saveState`).
@@ -2390,9 +2884,15 @@ pub trait ArenaCtx: ReduceCtx {
     /// Runtime stop condition hit inside native `isDefEq` (spec 023 FR39, spec 027 FR20).
     fn record_defeq_stop(_chk: &mut Checker<'_, Self>, _stop: DefEqStop) {}
 
-    /// Maximum `isDefEq` recursion depth (`Core.Context.maxRecDepth`, defaulting to 512).
-    fn max_rec_depth(_chk: &Checker<'_, Self>) -> u32 {
-        512
+    /// Whether a stop is recorded: the exception passes Lean's `try … catch` (`Core.tryCatch` lets a
+    /// runtime exception and an interruption through).
+    fn stopped(&self) -> bool {
+        false
+    }
+
+    /// The stop recorded, taken.
+    fn take_defeq_stop(_chk: &mut Checker<'_, Self>) -> Option<DefEqStop> {
+        None
     }
 
     /// Whether `let` declarations lie between the free variables `a` and `b` in the local
@@ -2421,15 +2921,19 @@ pub trait ArenaCtx: ReduceCtx {
     /// it is a class.
     fn aux_parent_projection_info(chk: &mut Checker<'_, Self>, c: NameId) -> Option<(u32, bool)>;
 
-    /// Resolves dotted identifier notation `.field` (`resolveDottedIdentFn`, `src/Lean/Elab/App.lean`)
-    /// against an expected type headed by `type_name`: returns `Some(const_name)` when
-    /// `type_name ++ field` resolves to a single unambiguous accessible global constant.
+    /// `resolveDottedIdentFn`'s lookup of `.field` against an expected type headed by `type_name`:
+    /// the constant `type_name ++ field` resolves to, `None` when there is none (the type is
+    /// unfolded then). Several candidates, a local recursive call, and what a private name needs
+    /// are declined.
     fn resolve_dot_ident(
         _chk: &mut Checker<'_, Self>,
         _type_name: NameId,
         _field: NameId,
-    ) -> Option<NameId> {
-        None
+    ) -> R<Option<NameId>>
+    where
+        Self: Sized,
+    {
+        Ok(None)
     }
 
     /// Dot notation's environment lookups (`resolveLValAux`, Lean.Elab.App): what `key` names
@@ -2453,6 +2957,23 @@ pub trait ArenaCtx: ReduceCtx {
         Self::with_config(chk, cfg, f)
     }
 
+    /// C++ `mdata_data(a) == mdata_data(b)` (`src/kernel/expr_eq_fn.cpp`) of two metadata maps with
+    /// different ids: two different maps, as the store interns them, except to a host whose maps
+    /// stand for Lean's objects (equal objects can have two ids).
+    fn mdata_eq(
+        _chk: &Checker<'_, Self>,
+        _a: slean_term::MDataId,
+        _b: slean_term::MDataId,
+    ) -> bool {
+        false
+    }
+
+    /// A hash of metadata map `m`'s content, the same for the maps [`ArenaCtx::mdata_eq`] finds equal;
+    /// `None` where no other map has its content, as the store interns them.
+    fn mdata_hash(_chk: &Checker<'_, Self>, _m: slean_term::MDataId) -> Option<u64> {
+        None
+    }
+
     /// Whether `trace.Meta.isDefEq*` / `trace.Meta.isLevelDefEq*` event recording is enabled for
     /// this question (false on normal runs: single predicted branch, zero tracing overhead).
     fn defeq_tracing(_chk: &Checker<'_, Self>) -> bool {
@@ -2468,17 +2989,18 @@ pub trait ArenaCtx: ReduceCtx {
 
 /// The class of `e` under `Expr.eqv`, which compares binder names and binder infos alike (Lean's
 /// `BEq Expr` and `Hashable Expr`, with which type class resolution's tables, answers and cache
-/// compare their keys): `e` with every binder anonymous and default. A key or answer equal to an
+/// compare their keys): `e` with every binder anonymous and default, and for each metadata map the
+/// first one met of its content ([`ArenaCtx::mdata_eq`]). A key or answer equal to an
 /// earlier one up to them finds the earlier one's entry, as in Lean (the binders of the answers
 /// it holds are the earlier question's).
-pub(crate) fn eqv_key<T: slean_term::TermsMut>(
-    st: &mut T,
+pub(crate) fn eqv_key<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
     memo: &mut slean_term::EqvMemo,
     e: ExprId,
 ) -> ExprId {
     // A leaf (`BVar`, `FVar`, `MVar`, `Sort`, `Const`, `NatLit`, `StrLit`) is its own key and is
     // never inserted into `memo`: skip the guaranteed-miss hash probe.
-    match st.expr(e).kind() {
+    match chk.st.expr(e).kind() {
         slean_term::ExprKind::BVar
         | slean_term::ExprKind::FVar
         | slean_term::ExprKind::MVar
@@ -2494,50 +3016,62 @@ pub(crate) fn eqv_key<T: slean_term::TermsMut>(
     }
     // A binder already anonymous and default over keys is its own key.
     let plain = |n: NameId, bi| n == NameId::ANONYMOUS && bi == slean_term::BinderInfo::Default;
-    let r = match st.expr_view(e) {
+    let r = match chk.st.expr_view(e) {
         ExprView::App(f, a) => {
-            let (f2, a2) = (eqv_key(st, memo, f), eqv_key(st, memo, a));
+            let (f2, a2) = (eqv_key(chk, memo, f), eqv_key(chk, memo, a));
             if (f2, a2) == (f, a) {
                 e
             } else {
-                st.mk_app(f2, a2)
+                chk.st.mk_app(f2, a2)
             }
         }
         ExprView::Lam(n, t, b, bi) => {
-            let (t2, b2) = (eqv_key(st, memo, t), eqv_key(st, memo, b));
+            let (t2, b2) = (eqv_key(chk, memo, t), eqv_key(chk, memo, b));
             if plain(n, bi) && (t2, b2) == (t, b) {
                 e
             } else {
-                st.mk_lam(NameId::ANONYMOUS, t2, b2, slean_term::BinderInfo::Default)
+                chk.st
+                    .mk_lam(NameId::ANONYMOUS, t2, b2, slean_term::BinderInfo::Default)
             }
         }
         ExprView::Pi(n, t, b, bi) => {
-            let (t2, b2) = (eqv_key(st, memo, t), eqv_key(st, memo, b));
+            let (t2, b2) = (eqv_key(chk, memo, t), eqv_key(chk, memo, b));
             if plain(n, bi) && (t2, b2) == (t, b) {
                 e
             } else {
-                st.mk_pi(NameId::ANONYMOUS, t2, b2, slean_term::BinderInfo::Default)
+                chk.st
+                    .mk_pi(NameId::ANONYMOUS, t2, b2, slean_term::BinderInfo::Default)
             }
         }
         ExprView::Let(n, t, v, b, nondep) => {
             let (t2, v2, b2) = (
-                eqv_key(st, memo, t),
-                eqv_key(st, memo, v),
-                eqv_key(st, memo, b),
+                eqv_key(chk, memo, t),
+                eqv_key(chk, memo, v),
+                eqv_key(chk, memo, b),
             );
             if n == NameId::ANONYMOUS && (t2, v2, b2) == (t, v, b) {
                 e
             } else {
-                st.mk_let(NameId::ANONYMOUS, t2, v2, b2, nondep)
+                chk.st.mk_let(NameId::ANONYMOUS, t2, v2, b2, nondep)
             }
         }
         ExprView::MData(m, x) => {
-            let x2 = eqv_key(st, memo, x);
-            if x2 == x { e } else { st.mk_mdata(m, x2) }
+            let x2 = eqv_key(chk, memo, x);
+            let m2 = memo
+                .mdata(m)
+                .unwrap_or_else(|| match C::mdata_hash(chk, m) {
+                    Some(content) => memo.insert_mdata(m, content, |f| C::mdata_eq(chk, f, m)),
+                    None => m,
+                });
+            if (m2, x2) == (m, x) {
+                e
+            } else {
+                chk.st.mk_mdata(m2, x2)
+            }
         }
         ExprView::Proj(s, i, x) => {
-            let x2 = eqv_key(st, memo, x);
-            if x2 == x { e } else { st.mk_proj(s, i, x2) }
+            let x2 = eqv_key(chk, memo, x);
+            if x2 == x { e } else { chk.st.mk_proj(s, i, x2) }
         }
         // a leaf is its own key, found again without the memo
         _ => return e,
@@ -2549,10 +3083,10 @@ pub(crate) fn eqv_key<T: slean_term::TermsMut>(
 /// [`eqv_key`] with the overlay's own memo of classes ([`slean_term::Local::eqv_memo`]), which
 /// holds for its terms' lifetime: the `isDefEq` caches and type class resolution key the same
 /// terms question after question.
-pub(crate) fn eqv_key_of(st: &mut slean_term::Local<'_>, e: ExprId) -> ExprId {
-    let mut memo = std::mem::take(st.eqv_memo());
-    let k = eqv_key(st, &mut memo, e);
-    *st.eqv_memo() = memo;
+pub(crate) fn eqv_key_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    let mut memo = std::mem::take(chk.st.eqv_memo());
+    let k = eqv_key(chk, &mut memo, e);
+    *chk.st.eqv_memo() = memo;
     k
 }
 
@@ -2596,7 +3130,11 @@ pub fn beta_rev<C: ReduceCtx>(
 /// `instantiateLevelMVars` with the context's universe assignments (C++
 /// `lean_instantiate_level_mvars`, as `instantiateMVars` instantiates universes).
 pub fn inst_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId {
-    if chk.ctx.mctx().no_level_assigned() || !chk.st.level(l).has_mvar() {
+    if !chk.st.level(l).has_mvar() {
+        return l;
+    }
+    chk.mvar_reads += 1;
+    if chk.ctx.mctx().no_level_assigned() {
         return l;
     }
     // C++ `update_succ`/`update_max` (`lean_instantiate_level_mvars`): rebuilt only when a
@@ -2639,122 +3177,6 @@ pub fn inst_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId 
     }
 }
 
-/// `elimMVarDeps xs e`'s instantiation (Lean v4.36.0 `src/Lean/MetavarContext.lean`,
-/// `MkBinding.elim` and `elimApp`): an assigned expression metavariable is replaced by its value,
-/// an assigned head whose value is a `fun` applied with `betaRev` (no zeta); universes stay as
-/// they are, assigned or not, so a binder type keeps its universe metavariables as Meta's does.
-/// The callers decline the metavariables `elimMVar` would abstract.
-pub fn elim_inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    if chk.ctx.mctx().nothing_assigned() {
-        return e;
-    }
-    elim_rec(chk, e, &mut LazyMemo::new())
-}
-
-/// `MkBinding.visit`/`elim`: `e` itself when nothing under it changed.
-fn elim_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut LazyMemo) -> ExprId {
-    if !chk.st.expr(e).has_mvar() {
-        return e;
-    }
-    if let Some(r) = memo.get(e) {
-        return r;
-    }
-    let r = match chk.st.expr_view(e) {
-        ExprView::App(..) | ExprView::MVar(_) => {
-            let mut args = Vec::new();
-            let f = chk.st.app_spine(e, &mut args);
-            elim_app(chk, e, f, args, memo)
-        }
-        ExprView::Lam(n, t, b, bi) => {
-            let (t2, b2) = (elim_rec(chk, t, memo), elim_rec(chk, b, memo));
-            if (t2, b2) == (t, b) {
-                e
-            } else {
-                chk.st.mk_lam(n, t2, b2, bi)
-            }
-        }
-        ExprView::Pi(n, t, b, bi) => {
-            let (t2, b2) = (elim_rec(chk, t, memo), elim_rec(chk, b, memo));
-            if (t2, b2) == (t, b) {
-                e
-            } else {
-                chk.st.mk_pi(n, t2, b2, bi)
-            }
-        }
-        ExprView::Let(n, t, v, b, nd) => {
-            let (t2, v2, b2) = (
-                elim_rec(chk, t, memo),
-                elim_rec(chk, v, memo),
-                elim_rec(chk, b, memo),
-            );
-            if (t2, v2, b2) == (t, v, b) {
-                e
-            } else {
-                chk.st.mk_let(n, t2, v2, b2, nd)
-            }
-        }
-        ExprView::MData(m, x) => {
-            let x2 = elim_rec(chk, x, memo);
-            if x2 == x { e } else { chk.st.mk_mdata(m, x2) }
-        }
-        ExprView::Proj(sn, i, x) => {
-            let x2 = elim_rec(chk, x, memo);
-            if x2 == x {
-                e
-            } else {
-                chk.st.mk_proj(sn, i, x2)
-            }
-        }
-        // Sorts and constants keep their universes.
-        _ => e,
-    };
-    memo.insert(e, r);
-    r
-}
-
-/// `elimApp xs f args`: an assigned head is followed, its value applied with `betaRev` when it is
-/// a `fun` (the arguments eliminated first, the result again), else in place of the head.
-fn elim_app<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    f: ExprId,
-    mut args: Vec<ExprId>,
-    memo: &mut LazyMemo,
-) -> ExprId {
-    let mut head = f;
-    while matches!(chk.st.expr_view(head), ExprView::MVar(_)) {
-        ensure_mvar(chk, head);
-        let Some(new_f) = chk.ctx.mctx().value(head) else {
-            break;
-        };
-        if matches!(chk.st.expr_view(new_f), ExprView::Lam(..)) {
-            for a in args.iter_mut() {
-                *a = elim_rec(chk, *a, memo);
-            }
-            let b = beta_rev(chk, new_f, &args, false);
-            return elim_rec(chk, b, memo);
-        }
-        head = new_f;
-    }
-    // `mkAppN (← visit xs f) (← args.mapM (visit xs))`, an unassigned head as it is.
-    let head2 = if matches!(chk.st.expr_view(head), ExprView::MVar(_)) {
-        head
-    } else {
-        elim_rec(chk, head, memo)
-    };
-    let mut changed = head2 != f;
-    for a in args.iter_mut() {
-        let a2 = elim_rec(chk, *a, memo);
-        changed |= a2 != *a;
-        *a = a2;
-    }
-    if changed {
-        chk.st.mk_apps(head2, &args)
-    } else {
-        e
-    }
-}
-
 /// Native `Lean.Meta.whnfDelayedAssigned? f e` (`src/Lean/Meta/WHNF.lean`): expands a
 /// delayed-assigned metavariable `f` applied to `e`'s arguments when `d.fvars.len() <= args.len()`
 /// and `inst(d.pending)` has no expression metavariables.
@@ -2780,21 +3202,40 @@ pub fn whnf_delayed_assigned<C: ArenaCtx>(
     Ok(Some(chk.st.mk_apps(result, &args[d.fvars.len()..])))
 }
 
+/// `instantiateMVarsIfMVarApp e` (Lean v4.36.0's `src/Lean/Meta/Basic.lean`), what `match_expr`
+/// and `let_expr` do first in `MetaM`: `e` instantiated when a metavariable heads it (not one
+/// under metadata). An unassigned head, which no pattern matches, leaves `e` as it is.
+pub(crate) fn inst_if_mvar_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    if !chk.st.expr(e).has_expr_mvar() {
+        return e;
+    }
+    let h = chk.st.app_head(e);
+    if chk.st.expr(h).kind() != slean_term::ExprKind::MVar {
+        return e;
+    }
+    ensure_mvar(chk, h);
+    let m = chk.ctx.mctx();
+    if m.value(h).is_some() || m.is_delayed_assigned(h) {
+        return inst(chk, e);
+    }
+    e
+}
+
 /// `instantiateMVars` with the context's assignments: an assigned head is beta-reduced with
 /// its arguments (C++ `apply_beta` with zeta, metadata not preserved), as Meta's is, and
-/// universes are instantiated by [`inst_level`].
+/// universes are instantiated by [`inst_level`]. Two passes, as Lean's ([`inst_rec`]).
 pub fn inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     if chk.ctx.mctx().nothing_assigned() || !chk.st.expr(e).has_mvar() {
         return e;
     }
     let m = chk.ctx.mctx_mut();
     let mut memo = std::mem::take(&mut m.inst_memo);
-    if memo.map.len() > InstMemo::ROOM {
-        memo.map.clear();
+    memo.begin(m.assign_gen);
+    let mut r = inst_rec::<C, false>(chk, e, &mut memo);
+    if memo.delayed {
+        memo.resolvable.clear();
+        r = inst_rec::<C, true>(chk, r, &mut memo);
     }
-    memo.generation = m.assign_gen;
-    memo.visits = 0;
-    let r = inst_rec(chk, e, &mut memo);
     // spec 001 FR5: C++ `instantiateMVars` records each node with metavariables it visits in its
     // cache, which this walk does not allocate for: one heartbeat per node visited, a term the
     // generation's memo holds counting one (counting the nodes under it again overcharged shared
@@ -2803,47 +3244,73 @@ pub fn inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     // of `Inhabited (Fin (succⁿ ?x))`) under Lean's count (about 54) and over the bound runaway
     // searches need.
     chk.ctx.charge_heartbeats(memo.visits);
-    chk.ctx.mctx_mut().inst_memo = memo;
+    let m = chk.ctx.mctx_mut();
+    // (a pending metavariable's value saved now can be all another one's lacked)
+    m.assign_gen += u64::from(memo.saved);
+    m.inst_memo = memo;
     r
 }
 
-/// `inst_rec`'s term: `e` itself when nothing under it changed (`instantiateMVars` keeps an
-/// unchanged term as it is, `updateApp!` and the like), else interned from its new children.
-fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMemo) -> ExprId {
-    if !chk.st.expr(e).has_mvar() {
+/// What a trace shows of `e`: its instantiation, no value saved (`MessageData` instantiates in a
+/// metavariable context of its own).
+pub fn inst_shown<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    let before = chk.ctx.mctx().checkpoint();
+    let r = inst(chk, e);
+    chk.ctx.mctx_mut().rollback(before);
+    r
+}
+
+/// The value of the metavariable `m` as this pass leaves it, saved as its value; `None` when it has none.
+fn inst_value<C: ArenaCtx, const DELAYED: bool>(
+    chk: &mut Checker<'_, C>,
+    m: ExprId,
+    memo: &mut InstMemo,
+) -> Option<ExprId> {
+    ensure_mvar(chk, m);
+    let v = chk.ctx.mctx().value(m)?;
+    let w = inst_rec::<C, DELAYED>(chk, v, memo);
+    if w != v {
+        chk.ctx.mctx_mut().compress(m, w);
+        memo.saved |= DELAYED;
+    }
+    Some(w)
+}
+
+/// One of `instantiateMVars`'s two passes (Lean's src/library/instantiate_mvars.cpp): `e` itself when
+/// nothing under it changed (`updateApp!` and the like), else interned from its new children.
+///
+/// The first puts in the values of assigned metavariables and of universes, and saves a metavariable's
+/// value as it leaves it. A delayed assignment stays: the value of its pending metavariable is
+/// instantiated and saved alone. The second (`DELAYED`) goes over what the first made: a delayed
+/// assignment whose pending metavariable is [`resolvable`] gives way to that one's value, which isn't
+/// saved; the value of another's is saved with what could be put in. So Meta reads the same values as in
+/// Lean later on (`whnf` of an assigned metavariable is its value as saved).
+fn inst_rec<C: ArenaCtx, const DELAYED: bool>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    memo: &mut InstMemo,
+) -> ExprId {
+    let node = chk.st.expr(e);
+    if !node.has_mvar() || (DELAYED && !node.has_expr_mvar()) {
         return e;
     }
-    if let Some(r) = memo.get(e) {
+    if let Some(r) = memo.get::<DELAYED>(e) {
         return r;
     }
     memo.visits += 1;
+    let outer = std::mem::replace(&mut memo.delayed, false);
     let r = match chk.st.expr_view(e) {
-        ExprView::MVar(_) => {
-            ensure_mvar(chk, e);
-            match chk.ctx.mctx().value(e) {
-                Some(v) => {
-                    let w = inst_rec(chk, v, memo);
-                    if w != v {
-                        chk.ctx.mctx_mut().compress(e, w);
-                    }
-                    w
+        // (what the first pass left unassigned)
+        ExprView::MVar(_) if DELAYED => e,
+        ExprView::MVar(_) => match inst_value::<C, false>(chk, e, memo) {
+            Some(w) => w,
+            None => {
+                if let Some(pending) = chk.ctx.mctx().delayed(e).map(|d| d.pending) {
+                    memo.delayed |= inst_value::<C, false>(chk, pending, memo).is_some();
                 }
-                None => {
-                    if let Some(d) = chk.ctx.mctx().delayed(e).cloned()
-                        && d.fvars.is_empty()
-                    {
-                        let new_val = inst_rec(chk, d.pending, memo);
-                        if !chk.st.expr(new_val).has_expr_mvar() {
-                            new_val
-                        } else {
-                            e
-                        }
-                    } else {
-                        e
-                    }
-                }
+                e
             }
-        }
+        },
         ExprView::Sort(l) => {
             let l2 = inst_level(chk, l);
             if l2 == l { e } else { chk.st.mk_sort(l2) }
@@ -2876,63 +3343,47 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
             // The arguments instantiated in place; the first one that changed.
             let mut first_changed = args.len();
             for (i, a) in args.iter_mut().enumerate() {
-                let a2 = inst_rec(chk, *a, memo);
+                let a2 = inst_rec::<C, DELAYED>(chk, *a, memo);
                 if a2 != *a {
                     first_changed = first_changed.min(i);
                     *a = a2;
                 }
             }
-            if matches!(chk.st.expr_view(f), ExprView::MVar(_)) {
+            let is_mvar = matches!(chk.st.expr_view(f), ExprView::MVar(_));
+            if is_mvar {
                 ensure_mvar(chk, f);
             }
-            if let Some(v) = chk.ctx.mctx().value(f) {
-                let w = inst_rec(chk, v, memo);
-                if w != v {
-                    chk.ctx.mctx_mut().compress(f, w);
-                }
-                beta_rev(chk, w, &args, true)
-            } else if let Some(d) = chk.ctx.mctx().delayed(f).cloned()
-                && d.fvars.len() <= args.len()
-            {
-                let new_val = inst_rec(chk, d.pending, memo);
-                if !chk.st.expr(new_val).has_expr_mvar() {
-                    let abs = chk.abstract_fvars(new_val, &d.fvars);
-                    let res = chk.instantiate_rev(abs, &args[..d.fvars.len()]);
-                    chk.st.mk_apps(res, &args[d.fvars.len()..])
-                } else {
-                    let kept = first_changed;
-                    if kept == args.len() {
-                        e
-                    } else {
-                        let mut h = e;
-                        for _ in kept..args.len() {
-                            h = chk.st.expr(h).app_fn();
+            if DELAYED && is_mvar {
+                let d = chk.ctx.mctx().delayed(f).cloned();
+                match d.filter(|d| d.fvars.len() <= args.len()) {
+                    Some(d) if resolvable_pending(chk, d.pending, &mut memo.resolvable) => {
+                        let v = chk.ctx.mctx().value(d.pending).expect("a resolvable one's");
+                        let v = inst_rec::<C, true>(chk, v, memo);
+                        let abs = chk.abstract_fvars(v, &d.fvars);
+                        let (vars, more) = args.split_at(d.fvars.len());
+                        let v = chk.instantiate_rev(abs, vars);
+                        beta_rev(chk, v, more, true)
+                    }
+                    d => {
+                        if let Some(d) = d {
+                            inst_value::<C, true>(chk, d.pending, memo);
                         }
-                        chk.st.mk_apps(h, &args[kept..])
+                        rebuild_app(chk, e, f, &args, first_changed)
                     }
                 }
+            } else if is_mvar && let Some(w) = inst_value::<C, false>(chk, f, memo) {
+                beta_rev(chk, w, &args, true)
             } else {
-                let f2 = inst_rec(chk, f, memo);
+                // (a metavariable without a value: its delayed assignment's is instantiated)
+                let f2 = inst_rec::<C, DELAYED>(chk, f, memo);
                 // The spine's applications before the first argument that changed are kept.
                 let kept = if f2 == f { first_changed } else { 0 };
-                if kept == args.len() {
-                    e
-                } else {
-                    let head = if kept == 0 {
-                        f2
-                    } else {
-                        let mut h = e;
-                        for _ in kept..args.len() {
-                            h = chk.st.expr(h).app_fn();
-                        }
-                        h
-                    };
-                    chk.st.mk_apps(head, &args[kept..])
-                }
+                rebuild_app(chk, e, f2, &args, kept)
             }
         }
         ExprView::Lam(n, t, b, bi) => {
-            let (t2, b2) = (inst_rec(chk, t, memo), inst_rec(chk, b, memo));
+            let t2 = inst_rec::<C, DELAYED>(chk, t, memo);
+            let b2 = inst_rec::<C, DELAYED>(chk, b, memo);
             if (t2, b2) == (t, b) {
                 e
             } else {
@@ -2940,7 +3391,8 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
             }
         }
         ExprView::Pi(n, t, b, bi) => {
-            let (t2, b2) = (inst_rec(chk, t, memo), inst_rec(chk, b, memo));
+            let t2 = inst_rec::<C, DELAYED>(chk, t, memo);
+            let b2 = inst_rec::<C, DELAYED>(chk, b, memo);
             if (t2, b2) == (t, b) {
                 e
             } else {
@@ -2948,11 +3400,9 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
             }
         }
         ExprView::Let(n, t, v, b, nd) => {
-            let (t2, v2, b2) = (
-                inst_rec(chk, t, memo),
-                inst_rec(chk, v, memo),
-                inst_rec(chk, b, memo),
-            );
+            let t2 = inst_rec::<C, DELAYED>(chk, t, memo);
+            let v2 = inst_rec::<C, DELAYED>(chk, v, memo);
+            let b2 = inst_rec::<C, DELAYED>(chk, b, memo);
             if (t2, v2, b2) == (t, v, b) {
                 e
             } else {
@@ -2960,11 +3410,11 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
             }
         }
         ExprView::MData(m, x) => {
-            let x2 = inst_rec(chk, x, memo);
+            let x2 = inst_rec::<C, DELAYED>(chk, x, memo);
             if x2 == x { e } else { chk.st.mk_mdata(m, x2) }
         }
         ExprView::Proj(sn, i, x) => {
-            let x2 = inst_rec(chk, x, memo);
+            let x2 = inst_rec::<C, DELAYED>(chk, x, memo);
             if x2 == x {
                 e
             } else {
@@ -2973,7 +3423,91 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
         }
         _ => e,
     };
-    memo.insert(e, r);
+    memo.insert::<DELAYED>(e, r);
+    memo.delayed |= outer;
+    r
+}
+
+/// The application `e` with the head `f` and the arguments `args`, its first `kept` arguments (and with
+/// them its head) unchanged: `e`'s own applications up to there.
+fn rebuild_app<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    f: ExprId,
+    args: &[ExprId],
+    kept: usize,
+) -> ExprId {
+    if kept == args.len() {
+        return e;
+    }
+    let mut head = f;
+    if kept > 0 {
+        head = e;
+        for _ in kept..args.len() {
+            head = chk.st.expr(head).app_fn();
+        }
+    }
+    chk.st.mk_apps(head, &args[kept..])
+}
+
+/// `is_resolvable_pending`: whether the pending metavariable `m` has a value, and that one is
+/// [`resolvable`].
+fn resolvable_pending<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    m: ExprId,
+    known: &mut FxHashMap<ExprId, bool>,
+) -> bool {
+    if let Some(&r) = known.get(&m) {
+        return r;
+    }
+    ensure_mvar(chk, m);
+    let v = chk.ctx.mctx().value(m);
+    let r = v.is_some_and(|v| resolvable(chk, v, known));
+    known.insert(m, r);
+    r
+}
+
+/// `is_resolvable_expr`: whether no metavariable is left in `e`, a term of the first pass, once the values
+/// of its delayed assignments are put in. An argument of one counts also where its value drops it.
+fn resolvable<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    known: &mut FxHashMap<ExprId, bool>,
+) -> bool {
+    if !chk.st.expr(e).has_expr_mvar() {
+        return true;
+    }
+    let view = chk.st.expr_view(e);
+    if matches!(view, ExprView::MVar(_)) {
+        return false;
+    }
+    if let Some(&r) = known.get(&e) {
+        return r;
+    }
+    let r = match view {
+        ExprView::App(..) => {
+            let mut args = Vec::new();
+            let f = chk.st.app_spine(e, &mut args);
+            let head = if matches!(chk.st.expr_view(f), ExprView::MVar(_)) {
+                ensure_mvar(chk, f);
+                let d = chk.ctx.mctx().delayed(f);
+                let d = d.filter(|d| d.fvars.len() <= args.len()).map(|d| d.pending);
+                d.is_some_and(|pending| resolvable_pending(chk, pending, known))
+            } else {
+                resolvable(chk, f, known)
+            };
+            head && args.iter().all(|&a| resolvable(chk, a, known))
+        }
+        ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+            resolvable(chk, t, known) && resolvable(chk, b, known)
+        }
+        ExprView::Let(_, t, v, b, _) => {
+            resolvable(chk, t, known) && resolvable(chk, v, known) && resolvable(chk, b, known)
+        }
+        ExprView::MData(_, x) | ExprView::Proj(_, _, x) => resolvable(chk, x, known),
+        _ => true,
+    };
+    known.insert(e, r);
     r
 }
 
@@ -2982,7 +3516,7 @@ fn name_site(idx: u64) {
     if !tracing() {
         return;
     }
-    let bt = std::backtrace::Backtrace::force_capture().to_string();
+    let bt = slean_base::panic::backtrace();
     let frames: Vec<&str> = bt
         .lines()
         .filter_map(|l| {
@@ -3067,29 +3601,35 @@ mod tests {
     #[test]
     fn eqv_keys_are_the_terms_with_plain_binders() {
         let base = slean_term::Store::new().freeze();
-        let mut st = base.local();
-        let x = st.mk_name_from_dotted("x");
-        let ty = st.mk_sort(LevelId::ZERO);
-        let b0 = st.mk_bvar(0);
-        let named = st.mk_lam(x, ty, b0, slean_term::BinderInfo::Implicit);
-        let plain = st.mk_lam(NameId::ANONYMOUS, ty, b0, slean_term::BinderInfo::Default);
-        let app = st.mk_app(named, ty);
-        let plain_app = st.mk_app(plain, ty);
-        let pi = st.mk_pi(x, ty, ty, slean_term::BinderInfo::Default);
-        let plain_pi = st.mk_pi(NameId::ANONYMOUS, ty, ty, slean_term::BinderInfo::Default);
+        let env = slean_kernel::Env::new();
+        let mut chk = level::new_level_checker(base.local(), None, &env, true, false);
+        let chk = &mut chk;
+        let x = chk.st.mk_name_from_dotted("x");
+        let ty = chk.st.mk_sort(LevelId::ZERO);
+        let b0 = chk.st.mk_bvar(0);
+        let (implicit, plain) = (
+            slean_term::BinderInfo::Implicit,
+            slean_term::BinderInfo::Default,
+        );
+        let named = chk.st.mk_lam(x, ty, b0, implicit);
+        let plain_lam = chk.st.mk_lam(NameId::ANONYMOUS, ty, b0, plain);
+        let app = chk.st.mk_app(named, ty);
+        let plain_app = chk.st.mk_app(plain_lam, ty);
+        let pi = chk.st.mk_pi(x, ty, ty, plain);
+        let plain_pi = chk.st.mk_pi(NameId::ANONYMOUS, ty, ty, plain);
         let mut memo = slean_term::EqvMemo::default();
-        assert_eq!(eqv_key(&mut st, &mut memo, named), plain);
-        assert_eq!(eqv_key(&mut st, &mut memo, plain), plain);
-        assert_eq!(eqv_key(&mut st, &mut memo, app), plain_app);
-        assert_eq!(eqv_key(&mut st, &mut memo, pi), plain_pi);
-        assert_eq!(eqv_key(&mut st, &mut memo, ty), ty);
+        assert_eq!(eqv_key(chk, &mut memo, named), plain_lam);
+        assert_eq!(eqv_key(chk, &mut memo, plain_lam), plain_lam);
+        assert_eq!(eqv_key(chk, &mut memo, app), plain_app);
+        assert_eq!(eqv_key(chk, &mut memo, pi), plain_pi);
+        assert_eq!(eqv_key(chk, &mut memo, ty), ty);
         assert_eq!(memo.len(), 4);
         assert!(memo.get(ty).is_none() && memo.get(b0).is_none());
         // the overlay's own memo, kept with its terms and cleared with them
-        assert_eq!(eqv_key_of(&mut st, app), plain_app);
-        assert_eq!(st.eqv_memo().len(), 2);
-        st.clear_terms();
-        assert!(st.eqv_memo().is_empty());
+        assert_eq!(eqv_key_of(chk, app), plain_app);
+        assert_eq!(chk.st.eqv_memo().len(), 2);
+        chk.st.clear_terms();
+        assert!(chk.st.eqv_memo().is_empty());
     }
 
     /// spec 027 FR20: a failed `checkpointDefEq` restores the metavariable context it saved,
@@ -3103,7 +3643,7 @@ mod tests {
         let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
         a.ngen = NameGen { prefix, idx: 1 };
         let ty = st.mk_sort(LevelId::ZERO);
-        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let lctx = Lctx::default();
         let m1 = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
         let m2 = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx, 0);
         a.mark_instance_typed(m1);
@@ -3131,7 +3671,7 @@ mod tests {
             let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
             a.ngen = NameGen { prefix, idx: 1 };
             let ty = st.mk_sort(LevelId::ZERO);
-            let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+            let lctx = Lctx::default();
             let mut mk = |a: &mut MCtx| {
                 a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0)
             };
@@ -3180,7 +3720,7 @@ mod tests {
         let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
         a.ngen = NameGen { prefix, idx: 1 };
         let ty = st.mk_sort(LevelId::ZERO);
-        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let lctx = Lctx::default();
         let root_snap = a.snapshot();
         // Build a 4,000-step chain + branching side-trees (previously O(N^2) hash-map copies).
         let mut snaps = Vec::with_capacity(4_000);
@@ -3237,7 +3777,7 @@ mod tests {
         let mut st = base.local();
         let prefix = st.mk_name_from_dotted("_uniq");
         let ty = st.mk_sort(LevelId::ZERO);
-        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let lctx = Lctx::default();
         let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
         a.ngen = NameGen { prefix, idx: 1 };
         let mut mk =
@@ -3274,7 +3814,7 @@ mod tests {
         let mut st = base.local();
         let prefix = st.mk_name_from_dotted("_uniq");
         let ty = st.mk_sort(LevelId::ZERO);
-        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let lctx = Lctx::default();
         let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
         let b = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
         assert_ne!(
@@ -3327,7 +3867,7 @@ mod tests {
         let mut st = base.local();
         let prefix = st.mk_name_from_dotted("_uniq");
         let ty = st.mk_sort(LevelId::ZERO);
-        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let lctx = Lctx::default();
         let found = st.mk_name_from_dotted("_uniq.99");
         let found = st.mk_mvar(found);
         let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
@@ -3371,12 +3911,13 @@ mod tests {
             generation: a.assign_gen,
             ..Default::default()
         };
-        memo.insert(m, ty);
-        assert_eq!((memo.get(m), memo.get(ty)), (Some(ty), Some(ty)));
+        memo.insert::<false>(m, ty);
+        let both = |memo: &mut InstMemo| (memo.get::<false>(m), memo.get::<false>(ty));
+        assert_eq!(both(&mut memo), (Some(ty), Some(ty)));
         // spec 001 FR5: a hit counts one visit.
         assert_eq!(memo.visits, 2);
         memo.generation += 1;
-        assert_eq!((memo.get(m), memo.get(ty)), (None, None));
+        assert_eq!(both(&mut memo), (None, None));
     }
 
     /// spec 027 FR20: a `SyntheticOpaque` metavariable from an outer `MCtx` depth remains
@@ -3387,7 +3928,7 @@ mod tests {
         let mut st = base.local();
         let prefix = st.mk_name_from_dotted("_uniq");
         let ty = st.mk_sort(LevelId::ZERO);
-        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let lctx = Lctx::default();
         let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
         a.ngen = NameGen { prefix, idx: 1 };
         let outer =

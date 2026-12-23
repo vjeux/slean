@@ -43,9 +43,6 @@ names! {
     N_HADD = ["HAdd", "hAdd"];
     N_NAT = ["Nat"];
     N_INT = ["Int"];
-    N_INT_INST_DECIDABLE_EQ = ["Int", "instDecidableEq"];
-    N_LIST_DECIDABLE_BALL = ["List", "decidableBAll"];
-    N_INST_DECIDABLE_OR = ["instDecidableOr"];
     N_NAT_CAST_NAT_CAST = ["NatCast", "natCast"];
     N_INT_OF_NAT = ["Int", "ofNat"];
     N_INT_CAST = ["IntCast", "intCast"];
@@ -1201,57 +1198,6 @@ fn rewrite(m: &mut OmegaM<'_>, lhs: &Expr, rw: Expr) -> MetaResult<LcResult> {
     Ok((lc, prf2, facts))
 }
 
-/// The instance of `Decidable (Coeffs.isZero x ∨ Coeffs.isZero y)` that instance synthesis finds:
-/// `instDecidableOr` of `List.decidableBAll (fun x => x = 0) (fun a => Int.instDecidableEq a 0) x`
-/// and of the same over `y` (spec 027 FR18: the proof of each product's linear combination
-/// decides that one factor is a constant).
-fn is_zero_or_instance(x: &Expr, y: &Expr) -> Expr {
-    let ball = |c: &Expr| {
-        [
-            N_INT.expr(vec![]),
-            closed!(is_zero_lambda(false)),
-            closed!(is_zero_lambda(true)),
-            c.clone(),
-        ]
-        .into_iter()
-        .fold(cnst(&N_LIST_DECIDABLE_BALL, vec![Level::zero()]), Expr::app)
-    };
-    let is_zero = |c: &Expr| Expr::app(cnst(&N_COEFFS_IS_ZERO, vec![]), c.clone());
-    [is_zero(x), is_zero(y), ball(x), ball(y)]
-        .into_iter()
-        .fold(cnst(&N_INST_DECIDABLE_OR, vec![]), Expr::app)
-}
-
-/// `fun x => x = 0` (`decidable`: `fun a => Int.instDecidableEq a 0`), as `Coeffs.isZero`'s
-/// instance names them.
-fn is_zero_lambda(decidable: bool) -> Expr {
-    let int = || N_INT.expr(vec![]);
-    let args = [Expr::bvar(Nat::small(0)), int_to_expr(&Int::from_i64(0))];
-    let (name, body) = if decidable {
-        (
-            "a",
-            args.into_iter()
-                .fold(cnst(&N_INT_INST_DECIDABLE_EQ, vec![]), Expr::app),
-        )
-    } else {
-        (
-            "x",
-            std::iter::once(int())
-                .chain(args)
-                .fold(cnst(&N_EQ, vec![Level::succ(Level::zero())]), Expr::app),
-        )
-    };
-    Expr::lam(
-        lean_types::init::prelude::Name::str(
-            crate::tactic::names::anonymous(),
-            lean_obj::LString::new(name),
-        ),
-        int(),
-        body,
-        lean_types::lean::expr::BinderInfo::Default,
-    )
-}
-
 /// The sides `(a, b)` of the equation `p` proves, as its type is inferred (`Expr.eq?`, without
 /// reducing it); `None` when the type is not one, or has metavariables.
 fn eq_sides(m: &mut MetaM<'_>, p: &Expr) -> MetaResult<Option<(Expr, Expr)>> {
@@ -1420,7 +1366,6 @@ pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult
             let (cx, cy) = (coeffs_to_expr(xl.coeffs()), coeffs_to_expr(yl.coeffs()));
             let is_zero = |c: &Expr| Expr::app(cnst(&N_COEFFS_IS_ZERO, vec![]), c.clone());
             let or = app(&N_OR, vec![is_zero(&cx), is_zero(&cy)]);
-            let inst = is_zero_or_instance(&cx, &cy);
             let caps = vec![
                 xl.clone().into_obj(),
                 yl.clone().into_obj(),
@@ -1429,15 +1374,14 @@ pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult
                 or.into_obj(),
                 cx.into_obj(),
                 cy.into_obj(),
-                inst.into_obj(),
             ];
             let prf = proof_fn_with(caps, |m, c| {
                 let (a, b) = (Lc::cast_ref(&c[0]), Lc::cast_ref(&c[1]));
                 let (xp, yp) = (&c[2], &c[3]);
-                let h = super::core::decide_proof(
+                let h = meta_err(super::core::decide_proof(
+                    meta(m),
                     Expr::cast_ref(&c[4]).clone(),
-                    Expr::cast_ref(&c[7]).clone(),
-                );
+                ))?;
                 let xe = super::core::linear_combo_to_expr_with(
                     a.r#const(),
                     Expr::cast_ref(&c[5]).clone(),
@@ -2376,13 +2320,6 @@ pub fn omega_tactic(
     })
 }
 
-/// `omegaDefault`: `omegaTactic {}`.
-pub fn omega_default(
-    t: &mut lean_types::monad::TacticM<'_>,
-) -> crate::tactic::runtime::TacticResult<()> {
-    omega_tactic(t, default_omega_config())
-}
-
 fn default_omega_config() -> lean_types::init::meta::defs::OmegaConfig {
     lean_types::init::meta::defs::OmegaConfig::mk(true, true, true, true)
 }
@@ -2538,35 +2475,6 @@ pub mod exports {
         })
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.mkEvalRflProof", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-    pub fn mk_eval_rfl_proof(m: &mut OmegaM<'_>, e: Expr, lc: &Lc) -> MetaResult<Expr> {
-        crate::tactic::init_ports();
-        super::mk_eval_rfl_proof(m, &e, lc)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.mkCoordinateEvalAtomsEq", boxed, red_arg(x0, x1, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-    pub fn mk_coordinate_eval_atoms_eq(m: &mut OmegaM<'_>, e: Expr, n: Nat) -> MetaResult<Expr> {
-        crate::tactic::init_ports();
-        super::mk_coordinate_eval_atoms_eq(m, &e, &n)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.omegaTactic", boxed)]
-    pub fn omega_tactic(
-        t: &mut lean_types::monad::TacticM<'_>,
-        cfg: lean_types::init::meta::defs::OmegaConfig,
-    ) -> crate::tactic::runtime::TacticResult<()> {
-        crate::tactic::init_ports();
-        super::omega_tactic(t, cfg)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.omegaDefault", boxed)]
-    pub fn omega_default(
-        t: &mut lean_types::monad::TacticM<'_>,
-    ) -> crate::tactic::runtime::TacticResult<()> {
-        crate::tactic::init_ports();
-        super::omega_default(t)
-    }
-
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.omega",
         decl = "Lean.Elab.Tactic.Omega.evalOmega",
@@ -2583,75 +2491,10 @@ pub mod exports {
         super::eval_omega(t, &stx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.omegaImpl", boxed)]
-    pub fn omega_impl(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr> {
-        crate::tactic::init_ports();
-        super::omega_impl(m, p)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.splitDisjunction", boxed)]
-    pub fn split_disjunction(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr> {
-        crate::tactic::init_ports();
-        super::split_disjunction(m, p)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.succ?")]
-    pub fn succ_q(e: Expr) -> lean_types::Option<Expr> {
-        crate::tactic::init_ports();
-        lean_types::Option::from_option(super::succ_q(&e))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.MetaProblem.pushNot", boxed)]
-    pub fn push_not(m: &mut MetaM<'_>, h: Expr, p: Expr) -> MetaResult<lean_types::Option<Expr>> {
-        crate::tactic::init_ports();
-        Ok(lean_types::Option::from_option(super::push_not(m, &h, &p)?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.MetaProblem.addIntEquality", boxed)]
-    pub fn add_int_equality(
-        m: &mut OmegaM<'_>,
-        p: MetaProblem,
-        h: Expr,
-        x: Expr,
-    ) -> MetaResult<MetaProblem> {
-        crate::tactic::init_ports();
-        super::add_int_equality(m, p, h, x)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.MetaProblem.addIntInequality", boxed)]
-    pub fn add_int_inequality(
-        m: &mut OmegaM<'_>,
-        p: MetaProblem,
-        h: Expr,
-        y: Expr,
-    ) -> MetaResult<MetaProblem> {
-        crate::tactic::init_ports();
-        super::add_int_inequality(m, p, h, y)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.MetaProblem.addFact", boxed)]
-    pub fn add_fact(
-        m: &mut OmegaM<'_>,
-        p: MetaProblem,
-        h: Expr,
-    ) -> MetaResult<Prod<MetaProblem, Nat>> {
-        crate::tactic::init_ports();
-        let (p, n) = super::add_fact(m, p, h)?;
-        Ok(Prod::new(p, n))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.MetaProblem.processFacts", boxed)]
-    pub fn process_facts(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Prod<MetaProblem, Nat>> {
-        crate::tactic::init_ports();
-        let (p, n) = super::process_facts(m, p)?;
-        Ok(Prod::new(p, n))
-    }
-
     fn lc_result(r: LcResult) -> Prod<Lc, Prod<Obj, List<Expr>>> {
         Prod::new(r.0, Prod::new(r.1, List::from_vec(r.2)))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.asLinearCombo", boxed)]
     pub fn as_linear_combo(
         m: &mut OmegaM<'_>,
         e: Expr,
@@ -2660,20 +2503,7 @@ pub mod exports {
         Ok(lc_result(super::as_linear_combo(m, &e)?))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.asLinearComboImpl", boxed)]
-    pub fn as_linear_combo_impl(
-        m: &mut OmegaM<'_>,
-        e: Expr,
-    ) -> MetaResult<Prod<Lc, Prod<Obj, List<Expr>>>> {
-        crate::tactic::init_ports();
-        Ok(lc_result(super::as_linear_combo_impl(m, &e)?))
-    }
-
     /// `asLinearComboImpl.rewrite lhs rw` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.asLinearComboImpl.rewrite",
-        boxed
-    )]
     pub fn rewrite(
         m: &mut OmegaM<'_>,
         lhs: Expr,
@@ -2684,10 +2514,6 @@ pub mod exports {
     }
 
     /// `asLinearComboImpl.handleNatCast e i n` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.asLinearComboImpl.handleNatCast",
-        boxed
-    )]
     pub fn handle_nat_cast(
         m: &mut OmegaM<'_>,
         e: Expr,
@@ -2699,10 +2525,6 @@ pub mod exports {
     }
 
     /// `asLinearComboImpl.handleFinVal e i n x` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.asLinearComboImpl.handleFinVal",
-        boxed
-    )]
     pub fn handle_fin_val(
         m: &mut OmegaM<'_>,
         e: Expr,
@@ -2714,59 +2536,6 @@ pub mod exports {
         Ok(lc_result(super::handle_fin_val(m, &e, &i, &n, &x)?))
     }
 
-    fn strings(a: &lean_obj::LArray<lean_obj::LString>) -> Vec<String> {
-        a.iter().map(|s| s.as_str().to_owned()).collect()
-    }
-
-    /// `formatErrorMessage.prettyConstraints names constraints` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.prettyConstraints",
-        boxed
-    )]
-    pub fn pretty_constraints(
-        names: &lean_obj::LArray<lean_obj::LString>,
-        constraints: &lean_types::lean_std::data::hash_map::basic::HashMap<
-            List<Int>,
-            lean_types::lean::elab::tactic::omega::core::Fact,
-        >,
-    ) -> lean_obj::LString {
-        lean_obj::LString::new(&super::pretty_constraints(&strings(names), constraints))
-    }
-
-    /// `formatErrorMessage.prettyAtoms names atoms mask` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.prettyAtoms",
-        boxed
-    )]
-    pub fn pretty_atoms(
-        names: &lean_obj::LArray<lean_obj::LString>,
-        atoms: &lean_obj::LArray<Expr>,
-        mask: &lean_obj::LArray<lean_types::Boxed<bool>>,
-    ) -> lean_types::lean::message::MessageData {
-        let atoms: Vec<Expr> = atoms.iter().cloned().collect();
-        let mask: Vec<bool> = mask.iter().map(|b| b.get()).collect();
-        super::pretty_atoms(&strings(names), &atoms, &mask)
-    }
-
-    /// `formatErrorMessage.mentioned atoms constraints` (private, at `MetaM`).
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.mentioned", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
-    pub fn mentioned(
-        _m: &mut MetaM<'_>,
-        atoms: &lean_obj::LArray<Expr>,
-        constraints: &lean_types::lean_std::data::hash_map::basic::HashMap<
-            List<Int>,
-            lean_types::lean::elab::tactic::omega::core::Fact,
-        >,
-    ) -> MetaResult<lean_obj::LArray<lean_types::Boxed<bool>>> {
-        Ok(lean_obj::LArray::from_vec(
-            super::mentioned(atoms.len(), constraints)
-                .into_iter()
-                .map(lean_types::Boxed::new)
-                .collect(),
-        ))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.mkAtomLinearCombo", boxed)]
     pub fn mk_atom_linear_combo(
         m: &mut OmegaM<'_>,
         e: Expr,
@@ -2775,19 +2544,11 @@ pub mod exports {
         Ok(lc_result(super::mk_atom_linear_combo(m, &e)?))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.inScope",
-        boxed
-    )]
     pub fn in_scope(m: &mut MetaM<'_>, s: lean_obj::LString) -> MetaResult<bool> {
         crate::tactic::init_ports();
         super::in_scope(m, s.as_str())
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.varNames",
-        boxed
-    )]
     pub fn var_names(
         m: &mut MetaM<'_>,
         mask: &lean_obj::LArray<lean_types::Boxed<bool>>,
@@ -2798,49 +2559,6 @@ pub mod exports {
         Ok(lean_obj::LArray::from_vec(
             names.iter().map(|n| lean_obj::LString::new(n)).collect(),
         ))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.varNameOf",
-        boxed
-    )]
-    pub fn var_name_of(i: &Nat) -> lean_obj::LString {
-        crate::tactic::init_ports();
-        lean_obj::LString::new(&super::var_name_of(calls::nat_to_usize(i)))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.prettyConstraint",
-        boxed
-    )]
-    pub fn pretty_constraint(
-        e: lean_obj::LString,
-        c: &lean_types::init::omega::constraint::Constraint,
-    ) -> lean_obj::LString {
-        crate::tactic::init_ports();
-        lean_obj::LString::new(&super::pretty_constraint(e.as_str(), c))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.prettyCoeffs",
-        boxed
-    )]
-    pub fn pretty_coeffs(
-        names: &lean_obj::LArray<lean_obj::LString>,
-        coeffs: List<Int>,
-    ) -> lean_obj::LString {
-        crate::tactic::init_ports();
-        let names: Vec<String> = names.iter().map(|s| s.as_str().to_string()).collect();
-        lean_obj::LString::new(&super::pretty_coeffs(&names, &coeffs))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.formatErrorMessage", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn format_error_message(
-        m: &mut OmegaM<'_>,
-        p: lean_types::lean::elab::tactic::omega::core::Problem,
-    ) -> MetaResult<lean_types::lean::message::MessageData> {
-        crate::tactic::init_ports();
-        super::format_error_message(m, &p)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.omega", boxed)]

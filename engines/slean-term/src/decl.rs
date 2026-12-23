@@ -179,6 +179,19 @@ pub struct RecursorVal {
     pub is_unsafe: bool,
 }
 
+impl RecursorVal {
+    /// `Lean.RecursorVal.getFirstIndexIdx`: how many arguments come before the indices. A sum of
+    /// counts the record states, which 32 bits may not hold (spec 014 FR82).
+    pub fn first_index_idx(&self) -> usize {
+        self.num_params as usize + self.num_motives as usize + self.num_minors as usize
+    }
+
+    /// `Lean.RecursorVal.getMajorIdx`: the position of the major premise.
+    pub fn major_idx(&self) -> usize {
+        self.first_index_idx() + self.num_indices as usize
+    }
+}
+
 /// `Lean.ConstantInfo`.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ConstantInfo {

@@ -11,5 +11,5 @@ reserved-name predicate registered after initialization.
   catch e => IO.println e
 
 #eval show IO Unit from do
-  try registerReservedNamePredicate fun _ _ => false
+  try registerReservedNamePredicate (fun _ => true) fun _ _ => false
   catch e => IO.println e

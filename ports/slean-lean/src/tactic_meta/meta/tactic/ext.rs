@@ -95,77 +95,24 @@ pub fn is_ext_theorem(c: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     Ok(ext_theorems_contains(&ext_state(c.env()), decl_name))
 }
 
-/// `ExtTheorems.erase d declName` at any monad (`[Monad m] [MonadError m]`): `d` without the
-/// `[ext]` theorem `declName`, failing when `d` does not contain it (the binds compiled Lean
-/// runs: `throwError msg >>= fun _ => pure (d.eraseCore declName)` then).
-pub fn ext_theorems_erase(
-    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
-    error: lean_types::lean::exception::MonadError<lean_obj::Obj>,
-    d: lean_types::lean::meta::tactic::ext::ExtTheorems,
-    decl_name: lean_types::init::prelude::Name,
-) -> lean_obj::Obj {
-    use crate::tactic::generic::Monad;
-    use lean_obj::Value;
-    use lean_types::init::prelude::Name;
-    use lean_types::lean::meta::tactic::ext::ExtTheorems;
-    let m = Monad(monad.clone());
-    if crate::tactic_meta::meta::tactic::ext::exports::ext_theorems_contains(&d, decl_name.clone())
-    {
-        return m.pure(
-            crate::tactic_meta::meta::tactic::ext::exports::ext_theorems_erase_core(d, decl_name)
-                .into_obj(),
-        );
-    }
-    let msg = crate::m!(
-        "Cannot erase `[ext]` attribute from `",
-        crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
-        "`: It does not have this attribute"
-    );
-    let thrown = crate::env::exception::throw_error(monad.clone(), error, msg);
-    let caps = vec![monad.into_obj(), d.into_obj(), decl_name.into_obj()];
-    m.bind_with(thrown, caps, |c, _| {
-        let m = Monad(lean_types::init::prelude::Monad::from_obj(c[0].clone()));
-        let d = ExtTheorems::from_obj(c[1].clone());
-        let erased = crate::tactic_meta::meta::tactic::ext::exports::ext_theorems_erase_core(
-            d,
-            Name::cast_ref(&c[2]).clone(),
-        );
-        m.pure(erased.into_obj())
-    })
-}
-
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.Ext.getExtTheorems", boxed)]
     pub fn get_ext_theorems(m: &mut MetaM<'_>, ty: Expr) -> Res<LArray<ExtTheorem>> {
         super::get_ext_theorems(m, ty)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Ext.ExtTheorems.eraseCore")]
     pub fn ext_theorems_erase_core(d: ExtTheorems, decl_name: Name) -> ExtTheorems {
         super::ext_theorems_erase_core(d, decl_name)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Ext.ExtTheorems.contains", boxed)]
     pub fn ext_theorems_contains(d: &ExtTheorems, decl_name: Name) -> bool {
         super::ext_theorems_contains(d, &decl_name)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Ext.isExtTheorem", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn is_ext_theorem(c: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
         super::is_ext_theorem(c, &decl_name)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.Ext.ExtTheorems.erase", erased = [0], red_arg(x1, x2, x3, x4))]
-    pub fn ext_theorems_erase(
-        monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
-        error: lean_types::lean::exception::MonadError<lean_obj::Obj>,
-        d: ExtTheorems,
-        decl_name: Name,
-    ) -> lean_obj::Obj {
-        super::ext_theorems_erase(monad, error, d, decl_name)
     }
 }
 

@@ -30,15 +30,20 @@ impl Outcome {
 /// validated, read through slean-olean's views ([`olean_decode`]).
 pub fn olean_region(bytes: &[u8]) -> Outcome {
     use slean_olean::header::HEADER_SIZE;
+    use slean_olean_abi::reader::data_section;
     use slean_olean_abi::validate::{Policy, object_starts, validate};
-    if bytes.len() < HEADER_SIZE || &bytes[..5] != b"olean" || bytes[5] != 2 {
+    // (format 4 is the only one of Lean v4.37.0)
+    if bytes.len() < HEADER_SIZE || &bytes[..5] != b"olean" || bytes[5] != 4 {
         return Outcome::Refused;
     }
     let addr = u64::from_le_bytes(bytes[80..88].try_into().unwrap());
-    let Some(base) = addr.checked_add(HEADER_SIZE as u64) else {
+    let Ok(at) = data_section(bytes, 4) else {
         return Outcome::Refused;
     };
-    let data = &bytes[HEADER_SIZE..];
+    let Some(base) = addr.checked_add(at.start as u64) else {
+        return Outcome::Refused;
+    };
+    let data = &bytes[at];
     let _ = object_starts(data, base, Policy::DATA);
     let ok = validate(data, base, &[], Policy::DATA).is_ok();
     if ok {
@@ -77,32 +82,6 @@ pub fn olean_decode(bytes: &[u8]) -> Outcome {
         ok &= img.array(entries).is_ok();
     }
     Outcome::of(ok)
-}
-
-/// A `.slean-regions` archive (slean-olean's `Archive`), written to `dir` and opened: its tables,
-/// and each entry's region read through it (its header, first page and last word).
-pub fn regions_archive(bytes: &[u8], dir: &Path) -> Outcome {
-    use slean_olean::archive::{Archive, FILE_NAME};
-    let _ = std::fs::create_dir_all(dir);
-    let path = dir.join(FILE_NAME);
-    if std::fs::write(&path, bytes).is_err() {
-        return Outcome::Refused;
-    }
-    let Some(a) = Archive::open(dir) else {
-        return Outcome::Refused;
-    };
-    let _ = (a.len(), a.is_empty());
-    for e in a.entries() {
-        let _ = a.read_at(&e, 0, e.size.min(4096) as usize);
-        let _ = a.read_at(&e, 88, 8);
-        let _ = a.read_at(&e, e.size.saturating_sub(8), 8);
-    }
-    for name in ["FuzzTiny.olean", "FuzzBig.olean", "Init/Data/Ord.olean", ""] {
-        if let Some(e) = a.find(name.as_bytes()) {
-            let _ = a.read_at(&e, 0, 88);
-        }
-    }
-    Outcome::Accepted
 }
 
 /// A `.slean` module pack as `lean` imports one (spec 017 FR44, FR54: slean-lean's `pack_read`):
@@ -172,6 +151,7 @@ pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
         }
         for kind in [
             slean_pack::format::SectionKind::Ilean,
+            slean_pack::format::SectionKind::CText,
             slean_pack::format::SectionKind::LakeTraces,
         ] {
             if let Ok((sec, _)) = pack.section(kind) {
@@ -183,6 +163,9 @@ pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
                                 let _ = s.get(&k);
                             }
                         }
+                    }
+                    slean_pack::format::SectionKind::CText => {
+                        let _ = slean_pack::c_text::decode(sec);
                     }
                     _ => {
                         let _ = slean_pack::lake_traces::decode(sec);
@@ -197,7 +180,7 @@ pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
 
 /// A built part's module data read as far as the pack's reader answers for it: its arrays, and
 /// each extension's entries built from the pack where they were deferred ([`slean_lean`]'s
-/// `deferred_entries`). The objects' types are the writer's: a pack whose rows are well formed but
+/// `pack_read::build`). The objects' types are the writer's: a pack whose rows are well formed but
 /// not the module data's shapes is no part of this boundary, as an `.olean`'s objects are not
 /// (validated, then trusted).
 fn read_module_data(md: &lean_types::lean::environment::ModuleData) {
@@ -220,9 +203,7 @@ fn read_module_data(md: &lean_types::lean::environment::ModuleData) {
             continue;
         }
         let es = lean_obj::LArray::<lean_obj::Obj>::from_obj(pair.field(1).clone());
-        if slean_lean::env::pack_read::is_deferred_marker(&es) {
-            let _ = slean_lean::env::pack_read::deferred_entries(&es);
-        }
+        let _ = slean_lean::env::pack_read::build(&es);
     }
 }
 

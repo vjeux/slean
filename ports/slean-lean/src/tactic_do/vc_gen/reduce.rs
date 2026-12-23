@@ -9,7 +9,7 @@ use crate::sym::expr_ptr::is_same_expr;
 use crate::sym::instantiate_s::beta_rev_s;
 use crate::sym::sym_m::share_common_inc;
 use crate::tactic_do::util::{get_app_args, get_app_fn};
-use lean_obj::{LArray, Nat};
+use lean_obj::LArray;
 use lean_types::lean::expr::{Expr, ExprApi, ExprView};
 use lean_types::monad::{MetaM, SymM};
 use lean_types::prelude::*;
@@ -181,7 +181,4 @@ pub mod exports {
     pub fn reduce_head(s: &mut SymM<'_>, e: Expr) -> MetaResult<Expr> {
         super::reduce_head(s, &e)
     }
-
-    #[allow(dead_code)]
-    fn _unused(_: Nat) {}
 }

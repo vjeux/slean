@@ -1,0 +1,126 @@
+A function of a file that is compiled again, with other code, in an environment that is dropped. The function that calls
+it is one declaration in both environments, and gets hot in one of them: in the other it calls the other one, in
+`#eval` and in `native_decide`, which accepts what is false otherwise. The third module calls a closure from before.
+(The same files run alone in tests/lean/adversarial/elab, with one more, where it is compiled again for good: stock Lean
+panics when it writes that module.) Then the functions compute something else.
+
+--! file Adv/New.lean
+import Lean
+open Lean Meta Elab
+namespace New
+
+@[noinline] def base (n : Nat) : Nat := n + 100
+@[noinline] def base2 (n : Nat) : Nat := n + 200
+@[noinline] def other (n : Nat) : Nat := base n * 2
+@[noinline] def helper (which n : Nat) : Nat := if which == 1 then other n else n + 2
+def many (which : Nat) : Nat → Nat
+  | 0 => 0
+  | n + 1 => helper which n + many which n
+
+/-- Has `other` compiled again, now with `base2` in the place of `base`. -/
+def again : Command.CommandElabM Unit := Command.liftCoreM do
+  setEnv (← ofExcept (Compiler.setImplementedBy (← getEnv) ``base ``base2))
+  Lean.Compiler.compile #[``other]
+
+-- in an environment that is dropped, `helper` runs often enough to be compiled there
+run_cmd do
+  let env ← getEnv
+  again
+  let n ← unsafe Command.liftCoreM (evalConst (Nat → Nat → Nat) ``many)
+  logInfo m!"{n 0 5000}"
+  setEnv env
+
+#eval helper 1 5
+theorem right : helper 1 5 = 210 := by native_decide
+example : True := by
+  fail_if_success have wrong : helper 1 5 = 410 := by native_decide
+  trivial
+
+end New
+--! file Adv/Ran.lean
+import Lean
+open Lean Meta Elab
+namespace Ran
+
+@[noinline] def base (n : Nat) : Nat := n + 100
+@[noinline] def base2 (n : Nat) : Nat := n + 200
+@[noinline] def other (n : Nat) : Nat := base n * 2
+@[noinline] def helper (which n : Nat) : Nat := if which == 1 then other n else n + 2
+def many (which : Nat) : Nat → Nat
+  | 0 => 0
+  | n + 1 => helper which n + many which n
+
+/-- Has `other` compiled again, now with `base2` in the place of `base`. -/
+def again : Command.CommandElabM Unit := Command.liftCoreM do
+  setEnv (← ofExcept (Compiler.setImplementedBy (← getEnv) ``base ``base2))
+  Lean.Compiler.compile #[``other]
+
+-- in an environment that is dropped, `helper` runs often enough to be compiled there
+run_cmd do
+  let env ← getEnv
+  again
+  let n ← unsafe Command.liftCoreM (evalConst (Nat → Nat → Nat) ``many)
+  logInfo m!"{n 1 5000}"
+  setEnv env
+
+#eval helper 1 5
+theorem right : helper 1 5 = 210 := by native_decide
+example : True := by
+  fail_if_success have wrong : helper 1 5 = 410 := by native_decide
+  trivial
+
+end Ran
+--! file Adv/Closure.lean
+import Lean
+open Lean Meta Elab
+namespace Closure
+
+@[noinline] def base (n : Nat) : Nat := n + 100
+@[noinline] def base2 (n : Nat) : Nat := n + 200
+@[noinline] def other (n : Nat) : Nat := base n * 2
+@[noinline] def mid (n : Nat) : Nat := other n + 1
+def table : Nat := other 7 + 1
+@[noinline] def helper (which n : Nat) : Nat :=
+  if which == 1 then mid n else if which == 2 then table + n else n + 2
+@[noinline] def make (which : Nat) : Nat → Nat := helper which
+def many : Nat → Nat
+  | 0 => 0
+  | n + 1 => make 0 n + many n
+@[noinline] def twice (f : Nat → Nat) (n : Nat) : Nat := f n + f n
+
+/-- Has `other` compiled again, now with `base2` in the place of `base`. -/
+def again : Command.CommandElabM Unit := Command.liftCoreM do
+  setEnv (← ofExcept (Compiler.setImplementedBy (← getEnv) ``base ``base2))
+  Lean.Compiler.compile #[``other]
+
+#eval many 5000
+
+-- `make 1` closes over `helper`, compiled by now; what `helper` calls has not run yet
+run_cmd do
+  let made ← unsafe Command.liftCoreM (evalConst (Nat → Nat → Nat) ``make)
+  let (one, two) := (made 1, made 2)
+  let env ← getEnv
+  again
+  let call ← unsafe Command.liftCoreM (evalConst ((Nat → Nat) → Nat → Nat) ``twice)
+  let there ← unsafe Command.liftCoreM (evalConst (Nat → Nat → Nat) ``helper)
+  logInfo m!"{call one 5} {call two 5} {there 1 5} {there 2 5}"
+  setEnv env
+
+#eval (helper 1 5, helper 2 5, table)
+example : helper 1 5 = 211 := by native_decide
+example : helper 2 5 = 220 := by native_decide
+
+end Closure
+--! step the functions compute something else
+--! edit Adv/New.lean: base (n : Nat) : Nat := n + 100 ==> base (n : Nat) : Nat := n + 130
+--! edit Adv/New.lean: base2 (n : Nat) : Nat := n + 200 ==> base2 (n : Nat) : Nat := n + 100
+--! edit Adv/Ran.lean: base (n : Nat) : Nat := n + 100 ==> base (n : Nat) : Nat := n + 130
+--! edit Adv/Ran.lean: base2 (n : Nat) : Nat := n + 200 ==> base2 (n : Nat) : Nat := n + 100
+--! edit Adv/New.lean: right : helper 1 5 = 210 ==> right : helper 1 5 = 270
+--! edit Adv/New.lean: wrong : helper 1 5 = 410 ==> wrong : helper 1 5 = 210
+--! edit Adv/Ran.lean: right : helper 1 5 = 210 ==> right : helper 1 5 = 270
+--! edit Adv/Ran.lean: wrong : helper 1 5 = 410 ==> wrong : helper 1 5 = 210
+--! edit Adv/Closure.lean: base (n : Nat) : Nat := n + 100 ==> base (n : Nat) : Nat := n + 130
+--! edit Adv/Closure.lean: base2 (n : Nat) : Nat := n + 200 ==> base2 (n : Nat) : Nat := n + 100
+--! edit Adv/Closure.lean: helper 1 5 = 211 ==> helper 1 5 = 271
+--! edit Adv/Closure.lean: helper 2 5 = 220 ==> helper 2 5 = 280

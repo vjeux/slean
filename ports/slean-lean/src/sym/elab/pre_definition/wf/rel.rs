@@ -56,7 +56,9 @@ pub fn check_codomains(
             false,
             |m, xs, codomain| {
                 if xs.len() != arity_n {
-                    crate::sym::sym_m::lean_panic(ASSERT);
+                    return crate::core::rt::monad_env::panic_throw_default(
+                        lean_obj::LString::new(ASSERT),
+                    );
                 }
                 let fvars: Vec<lean_types::lean::expr::FVarId> = xs
                     .iter()

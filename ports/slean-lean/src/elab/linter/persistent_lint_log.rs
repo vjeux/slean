@@ -119,7 +119,7 @@ pub fn record_lints(
                 m.file_name().clone(),
             );
             let mode = ext.to_env_extension().async_mode().clone();
-            env = crate::core::rt::compat::persistent_ext_add_entry(
+            env = crate::env::typed::persistent_ext_add_entry(
                 ext.clone(),
                 env,
                 entry,
@@ -188,6 +188,7 @@ pub mod entries {
             >,
         >,
     ) -> LeanEnvironment {
+        crate::env::raw_fields::read_the_file();
         super::record_lints(file_map, env, command_lints)
     }
 
@@ -217,7 +218,6 @@ fn log_ext_descr(
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
-        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi as _,
     };
     let empty = || LArray::<Obj>::new().into_obj();
     // `mkInitial := pure #[]` (`IO`: the world token).

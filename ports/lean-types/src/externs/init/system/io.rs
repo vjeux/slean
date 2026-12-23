@@ -105,6 +105,8 @@ lean_obj::import! {
     pub fn get_random_bytes(n_bytes0: usize) -> core::result::Result<lean_types::ByteArray, lean_types::init::system::io_error::Error> = "lean_io_get_random_bytes";
     /// `IO.Process.getPID`
     pub fn get_pid() -> u32 = "lean_io_process_get_pid";
+    /// `IO.Process.Child.pid`.
+    pub fn child_pid(cfg0: &lean_types::init::system::io::StdioConfig, a1: &lean_types::init::system::io::Child) -> u32 = "lean_io_process_child_pid";
     /// `IO.Process.Child.kill`
     pub fn kill(cfg0: &lean_types::init::system::io::StdioConfig, a1: &lean_types::init::system::io::Child, force2: bool) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_io_process_child_kill";
     /// `IO.FS.hardLink`

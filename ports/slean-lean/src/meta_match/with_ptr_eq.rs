@@ -209,8 +209,8 @@ fn check_inductive(
         let cv = ctor_val.to_constant_val();
         let ctor_type = crate::meta::level_params::exports::instantiate_level_params(
             cv.r#type(),
-            cv.level_params().clone(),
-            us.clone(),
+            cv.level_params(),
+            &us,
         );
         let ctor_type =
             crate::meta::basic_misc::exports::instantiate_forall(m, ctor_type, &params)?;

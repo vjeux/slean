@@ -8,7 +8,7 @@ use slean_kernel::{CheckOptions, Failure};
 /// `axiom deep : ∀ (x₀ … xₙ₋₁ : Prop), x₀`: a closed type whose innermost term is the
 /// variable `n - 1` binders up.
 fn export(n: u32) -> String {
-    let mut s = String::new();
+    let mut s = String::from("{\"meta\":{}}\n");
     s.push_str("{\"ie\":0,\"sort\":0}\n");
     s.push_str("{\"in\":1,\"str\":{\"pre\":0,\"str\":\"x\"}}\n");
     s.push_str("{\"in\":2,\"str\":{\"pre\":0,\"str\":\"deep\"}}\n");

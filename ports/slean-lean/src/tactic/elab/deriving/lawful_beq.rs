@@ -124,29 +124,4 @@ pub mod exports {
         let names: Vec<Name> = decl_names.iter().cloned().collect();
         super::mk_lawful_beq_instance_handler(c, &names)
     }
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.LawfulBEq.0.Lean.Elab.Deriving.LawfulBEq.mkLawfulBEqInstance",
-        boxed
-    )]
-    pub fn mk_lawful_beq_instance(
-        c: &mut lean_types::monad::CommandM<'_>,
-        decl_name: Name,
-    ) -> MetaResult<()> {
-        crate::tactic::init_ports();
-        super::mk_lawful_beq_instance(c, &decl_name)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.LawfulBEq.0.Lean.Elab.Deriving.LawfulBEq.mkLawfulBEqInstanceCmds",
-        boxed
-    )]
-    pub fn mk_lawful_beq_instance_cmds(
-        t: &mut TermM<'_>,
-        decl_name: Name,
-    ) -> MetaResult<LArray<Syntax>> {
-        crate::tactic::init_ports();
-        Ok(LArray::from_vec(super::mk_lawful_beq_instance_cmds(
-            t, &decl_name,
-        )?))
-    }
 }

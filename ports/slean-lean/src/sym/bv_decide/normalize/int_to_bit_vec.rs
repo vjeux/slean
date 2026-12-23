@@ -212,29 +212,6 @@ pub fn entry_add_int_to_bit_vec_lemmas(
     add_int_to_bit_vec_lemmas(m, &goal, methods)
 }
 
-/// `M.addSizeTerm e` (Lean defines it and uses it nowhere): `e` recorded among the `USize`/`ISize`
-/// terms of the size state.
-pub fn add_size_term(
-    s: lean_types::lean::meta::tactic::bv_decide::normalize::int_to_bit_vec::SizeState,
-    e: lean_types::lean::expr::Expr,
-) -> lean_types::lean::meta::tactic::bv_decide::normalize::int_to_bit_vec::SizeState {
-    use lean_types::lean::meta::tactic::bv_decide::normalize::int_to_bit_vec::SizeStateApi;
-    use slean_rt::containers::HashSetExt;
-    let terms = s.relevant_terms().clone().insert(e);
-    s.with_relevant_terms(terms)
-}
-
-/// `M.addSizeHyp f` (unused in Lean as well): `f` recorded among the hypotheses that mention them.
-pub fn add_size_hyp(
-    s: lean_types::lean::meta::tactic::bv_decide::normalize::int_to_bit_vec::SizeState,
-    f: lean_types::lean::expr::FVarId,
-) -> lean_types::lean::meta::tactic::bv_decide::normalize::int_to_bit_vec::SizeState {
-    use lean_types::lean::meta::tactic::bv_decide::normalize::int_to_bit_vec::SizeStateApi;
-    use slean_rt::containers::HashSetExt;
-    let hyps = s.relevant_hyps().clone().insert(f);
-    s.with_relevant_hyps(hyps)
-}
-
 /// `intToBitVecPass._lam_0`: `Sym.Simp.Methods`' default `pre`/`post`, `fun _ => return .rfl`.
 #[lean_obj::lean_export(
     "Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass._lam_0",

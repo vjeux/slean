@@ -13,6 +13,7 @@ use crate::compiler::lcnf::compiler_m_ports::entries as compiler_m;
 use crate::compiler::lcnf::depends_on::{FVarSet, code_decl_depends_on, code_depends_on};
 use crate::compiler::lcnf::infer_type::entries as infer_type;
 use crate::compiler::lcnf::internalize::Internalize;
+use crate::compiler_ir::array_get_bang_out_of_bounds as out_of_bounds;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
@@ -167,9 +168,27 @@ fn extract_jp_cases(code: &Code) -> (Vec<CodeDecl>, Cases) {
                 c = k;
             }
             CodeView::Cases { cases } => return (decls, cases.clone()),
-            _ => unreachable!("extractJpCases: not the body of a join point satisfying isJpCases?"),
+            // Not the body of a join point that satisfies `isJpCases?`.
+            _ => {
+                crate::compiler::unreachable_unit(
+                    "_private.Lean.Compiler.LCNF.Simp.JpCases.0.Lean.Compiler.LCNF.Simp.extractJpCases.go",
+                    "Lean.Compiler.LCNF.Simp.JpCases",
+                    100,
+                    11,
+                );
+                return (Vec::new(), no_cases());
+            }
         }
     }
+}
+
+/// `Cases`' `Inhabited` default.
+fn no_cases() -> Cases {
+    Cases::from_obj(
+        crate::compiler::lcnf::basic_ports::derived::lean_compiler_lcnf_inst_inhabited_cases(
+            Purity::Pure as u8,
+        ),
+    )
 }
 
 /// `mkJpAlt`: the auxiliary join point for one alternative.
@@ -182,8 +201,12 @@ fn mk_jp_alt(
     k: &Code,
     default: bool,
 ) -> Res<JpCasesAlt> {
-    let target_param = params.get(target).expect("the target parameter");
-    let singleton: FVarSet = [FKey(target_param.fvar_id().clone())].into_iter().collect();
+    let target_param = match params.get(target) {
+        Some(p) => p.fvar_id().clone(),
+        // (`params[targetParamIdx]!` of none: the default parameter's name)
+        None => out_of_bounds(FVarId::mk(Name::anonymous())),
+    };
+    let singleton: FVarSet = [FKey(target_param)].into_iter().collect();
     let depends_on_discr =
         code_depends_on(&singleton, k) || decls.iter().any(|d| code_decl_depends_on(&singleton, d));
     let (params_new, value) = {
@@ -581,15 +604,6 @@ pub(crate) fn simp_jp_cases(m: &mut CompilerM<'_>, code: &Code) -> Res<Option<Co
     Ok(Some(v.visit(m, code)?))
 }
 
-/// `Simp.simpJpCases?` as exported: the code owned.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.simpJpCases?", boxed)]
-pub fn simp_jp_cases_entry(m: &mut CompilerM<'_>, code: Code) -> Res<lean_types::Option<Code>> {
-    Ok(match simp_jp_cases(m, &code)? {
-        Some(c) => lean_types::Option::some(c),
-        None => lean_types::Option::none(),
-    })
-}
-
 /// Port entries of JpCases' helpers on Lean's values. An index past an array is taken as its
 /// size, which Lean's clamping slices make equivalent.
 pub mod entries {
@@ -608,12 +622,6 @@ pub mod entries {
         n.to_u64()
             .and_then(|n| usize::try_from(n).ok())
             .map_or(len, |n| n.min(len))
-    }
-
-    /// `Simp.isJpCases? decl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.isJpCases?", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
-    pub fn is_jp_cases_q(m: &mut CompilerM<'_>, decl: &FunDecl) -> Res<lean_types::Option<Nat>> {
-        Ok(opt(is_jp_cases(m, decl)))
     }
 
     /// `isJpCases?.go code prefixSize` (its `decl` and `small` captured).
@@ -712,43 +720,5 @@ pub mod entries {
         let fields: Vec<Param> = fields.iter().cloned().collect();
         let target = index(&target_param_idx, params.len());
         mk_jmp_args_at_jp(&params, target, &fields, depends_on_target)
-    }
-
-    type LInfo = lean_types::lean::compiler::lcnf::simp::jp_cases::JpCasesInfo;
-    type InfoMap = lean_types::lean_std::data::tree_map::basic::TreeMap<FVarId, LInfo>;
-
-    /// `JpCasesInfoMap.isCandidate info`: some join point has a constructor jump.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.JpCasesInfoMap.isCandidate", boxed)]
-    pub fn jp_cases_info_map_is_candidate(info: &lean_obj::Obj) -> bool {
-        use lean_obj::Value;
-        use slean_rt::containers::tree_map::TreeMapExt;
-        use slean_rt::containers::tree_set::TreeSetExt;
-        InfoMap::cast_ref(info).foldl(false, |any, _, i| any || !i.ctor_names().is_empty())
-    }
-
-    /// `Simp.collectJpCasesInfo code`: the native collection from a fresh state, as Lean's
-    /// `FVarIdMap JpCasesInfo` (keys by `Name.quickCmp` of their names, constructor names in a
-    /// `NameSet`).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.collectJpCasesInfo", boxed)]
-    pub fn collect_jp_cases_info_entry(m: &mut CompilerM<'_>, code: Code) -> Res<lean_obj::Obj> {
-        use slean_rt::containers::tree_map::TreeMapExt;
-        use slean_rt::containers::tree_set::TreeSetExt;
-        let mut c = Collect {
-            discr: Discr::default(),
-            map: FxHashMap::default(),
-        };
-        c.go(m, &code)?;
-        let fvar_cmp =
-            |a: &FVarId, b: &FVarId| slean_rt::containers::name::quick_cmp(a.name(), b.name());
-        let mut out = InfoMap::empty();
-        for (k, info) in c.map {
-            let names = info.ctor_names.into_iter().fold(
-                lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::empty(),
-                |s, n| s.insert(slean_rt::containers::name::quick_cmp, n),
-            );
-            let linfo = LInfo::mk(Nat::from_u64(info.param_idx as u64), names);
-            out = out.insert(fvar_cmp, k.0, linfo);
-        }
-        Ok(out.into_obj())
     }
 }

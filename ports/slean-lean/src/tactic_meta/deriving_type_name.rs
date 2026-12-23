@@ -146,23 +146,6 @@ fn type_name_commands(q: &Quot, decl_name: &Name) -> Syntax {
     q.node(null_kind(), vec![cmd1, cmd2, cmd3])
 }
 
-/// `getConstInfo n` at `CommandElabM`.
-fn get_const_info(
-    m: &mut CommandM<'_>,
-    n: &Name,
-) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> {
-    use lean_types::OptionApi as _;
-    use lean_types::lean::elab::command::StateApi as _;
-    let env = m.with_state(|s| s.env().clone());
-    match crate::env::environment::find_q(env, n.clone(), false)
-        .get()
-        .cloned()
-    {
-        Some(info) => Ok(info),
-        None => crate::elab::log::throw_unknown_constant(m, n),
-    }
-}
-
 /// `deriveTypeNameInstance declNames` (private): for each declaration, which must have no
 /// universe level parameters, the `TypeName` instance commands above elaborated, the quotation
 /// in a fresh macro scope, all with `warn.classDefReducibility` off (`withScope`).
@@ -178,7 +161,7 @@ pub fn derive_type_name_instance(
     use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     for decl_name in decl_names.iter() {
-        let cinfo = get_const_info(m, decl_name)?;
+        let cinfo = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
         if !crate::data::vocab::declaration::level_params(&cinfo).is_nil() {
             let msg = MessageData::compose(
                 crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
@@ -186,7 +169,7 @@ pub fn derive_type_name_instance(
                     lean_obj::LString::new(" has universe level parameters"),
                 ),
             );
-            return crate::elab::command::throw_error(m, msg);
+            return crate::core::rt::monad_env::throw_error(m, msg);
         }
         // `withScope (fun scope => { scope with opts := scope.opts.setBool
         // `warn.classDefReducibility false })`

@@ -77,7 +77,7 @@ fn decl_and_ns(n: Name) -> Vec<Preresolved> {
 }
 
 /// `@[$attrs,*]` for an array of attribute instances: `mkAtom ","` separators.
-fn attributes(q: &Quot, attrs: Vec<Syntax>) -> Syntax {
+pub(crate) fn attributes(q: &Quot, attrs: Vec<Syntax>) -> Syntax {
     let mut items = Vec::new();
     for (i, a) in attrs.into_iter().enumerate() {
         if i > 0 {
@@ -98,7 +98,7 @@ fn opt(q: &Quot, x: Option<Syntax>) -> Syntax {
 }
 
 /// `(matchAltExpr| | $pats,* => $rhs)`: the comma-separated patterns and the right-hand side.
-fn match_alt_parts(alt: &Syntax) -> Option<(Syntax, Syntax)> {
+pub(crate) fn match_alt_parts(alt: &Syntax) -> Option<(Syntax, Syntax)> {
     let a1 = arg(alt, 1);
     if is_of_kind(alt, &term("matchAlt")) && matches_null(&a1, 1) {
         Some((arg(&a1, 0), arg(alt, 3)))

@@ -10,7 +10,7 @@ native simp's candidate lookup runs) the type of `ST.bind a f w` unfolds `ST σ 
 def dir : System.FilePath := "whnf_to_ctor_infer_default_dir"
 
 def src : String := "
-example (a : ST σ α) (f : α → ST σ β) (w : Void σ) (P : ST.Out σ β → Prop)
+example (a : ST σ α) (f : α → ST σ β) (w) (P : ST.Out σ β → Prop)
     (h : P (ST.bind a f w)) : P (ST.bind a f w) := by
   simp only [ST.bind]
   exact h

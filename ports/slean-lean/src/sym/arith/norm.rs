@@ -8,6 +8,10 @@
 //! callers' monad, `SimpM` (`Sym.Simp`'s `simpArith` and `simpNatSub`). Safe code over
 //! lean-types handles; its C entries are generated (by its `#[lean_export]` attributes).
 
+use crate::data::names::lean_constant_text;
+use crate::data::vocab::expr::app_arg_bang as v_app_arg;
+use crate::data::vocab::expr::app_fn_bang as app_fn;
+use crate::data::vocab::expr::app_fn_bang as v_app_fn;
 use crate::sym::arith::types::{get_arith_state, modify_arith_state};
 use crate::sym::sym_m::{lean_panic, share_common};
 use lean_obj::{LArray, Nat, Value};
@@ -246,9 +250,8 @@ pub fn mk_var(d: &mut NormM<'_>, e: &Expr) -> Nat {
     let x = Nat::from_u64(d.with_state(|s| s.vars().len()) as u64);
     let x2 = x.clone();
     d.state().update(|s| {
-        let vars = s.vars().clone().push(e.clone());
-        let m = VarMap::from_obj(s.var_map().clone()).insert(key, x2);
-        s.with_vars(vars).with_var_map(m.into_obj())
+        s.update_vars(|vars| vars.push(e.clone()))
+            .update_var_map(|m| VarMap::from_obj(m).insert(key, x2).into_obj())
     });
     x
 }
@@ -256,7 +259,11 @@ pub fn mk_var(d: &mut NormM<'_>, e: &Expr) -> Nat {
 /// `MonadGetVar NormM`'s `getVar x`.
 pub fn get_var(d: &mut NormM<'_>, x: &Nat) -> Expr {
     let vars = d.with_state(|s| s.vars().clone());
-    get_bang(&vars, x, || Expr::bvar(Nat::small(0)))
+    get_bang(
+        &vars,
+        x,
+        crate::data::vocab::expr_consts::inst_inhabited_expr,
+    )
 }
 
 /// `kind.isRing`.
@@ -279,7 +286,7 @@ use crate::sym::arith::functions::{
     app, cl, get_int_cast_fn, get_inv_fn, get_mul_fn, get_mul_fn_p, get_nat_cast_fn,
     get_nat_cast_fn_p, get_neg_fn, get_pow_fn,
 };
-use crate::sym::expr_match::safe::{app_of, spine};
+use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use crate::sym::lit_values::{get_int_value, get_nat_value};
 use crate::sym::sym_m::share;
 use lean_obj::Int;
@@ -343,17 +350,6 @@ fn mk_eq(u: &Level, ty: &Expr, a: &Expr, b: &Expr) -> Expr {
     app(cl(EQ.get(), &[&Level::succ(u.clone())]), &[ty, a, b])
 }
 
-/// `e.appFn!`.
-fn app_fn(e: &Expr) -> Expr {
-    match e.view() {
-        lean_types::lean::expr::ExprView::App { r#fn, .. } => r#fn.clone(),
-        _ => {
-            lean_panic("PANIC at Lean.Expr.appFn! Lean.Expr:974:15: application expected");
-            Expr::bvar(Nat::small(0))
-        }
-    }
-}
-
 /// `type.isConstOf n`.
 fn is_const_of(e: &Expr, n: &Name) -> bool {
     matches!(e.view(), lean_types::lean::expr::ExprView::Const { decl_name, .. } if decl_name == n)
@@ -381,7 +377,7 @@ pub fn is_cast_pushable(is_nat: bool, a: &Expr) -> bool {
     let lean_types::lean::expr::ExprView::Const { decl_name, .. } = f.view() else {
         return false;
     };
-    let Some(n) = name_str(decl_name) else {
+    let Some(n) = lean_constant_text(decl_name) else {
         return false;
     };
     match (n.as_str(), args.len()) {
@@ -405,7 +401,7 @@ pub fn get_arith_type_q(e: &Expr) -> Option<Expr> {
     let lean_types::lean::expr::ExprView::Const { decl_name, .. } = f.view() else {
         return None;
     };
-    let n = name_str(decl_name)?;
+    let n = lean_constant_text(decl_name)?;
     let k = args.len();
     match (n.as_str(), k) {
         ("HAdd.hAdd" | "HSub.hSub" | "HMul.hMul" | "HDiv.hDiv", 6) => {
@@ -436,26 +432,6 @@ pub fn get_arith_type_q(e: &Expr) -> Option<Expr> {
         .then(|| args[0].clone()),
         _ => None,
     }
-}
-
-/// The dotted string of a name of string components.
-pub(crate) fn name_str(n: &Name) -> Option<String> {
-    use lean_types::init::prelude::NameView;
-    let mut parts = Vec::new();
-    let mut cur = n.clone();
-    loop {
-        let next = match cur.view() {
-            NameView::Anonymous => break,
-            NameView::Str { pre, str } => {
-                parts.push(str.as_str().to_string());
-                pre.clone()
-            }
-            NameView::Num { .. } => return None,
-        };
-        cur = next;
-    }
-    parts.reverse();
-    Some(parts.join("."))
 }
 
 /// `isFieldKind kind` (private).
@@ -523,7 +499,7 @@ pub fn mk_smul_step(
 
 /// `mkCastLitStep? kind e` (private): a cast of a numeral rewritten to the numeral.
 pub fn mk_cast_lit_step_q(d: &mut NormM<'_>, kind: &Kind, e: &Expr) -> Res<Option<(Expr, Expr)>> {
-    let (f, args) = spine(e);
+    let (f, args) = spine_m(nsym(d).inner_mut(), e);
     if let Some([_, _, a]) = app_of(&f, &args, NAT_CAST.get(), 3) {
         let a = a.clone();
         let Some(k) = get_nat_value(&a) else {
@@ -831,7 +807,7 @@ pub fn mk_inv_step_q(d: &mut NormM<'_>, e: &Expr, x: &Expr) -> Res<Option<(Expr,
     let u = ring.to_ring().u().clone();
     let ty = ring.to_ring().r#type().clone();
     let thm = |n: &Name| app(cl(n, &[&u]), &[&ty, &field_inst]);
-    let (f, args) = spine(x);
+    let (f, args) = spine_m(nsym(d).inner_mut(), x);
     if let Some([_, _, _, _, a, b]) = app_of(&f, &args, HMUL.get(), 6) {
         let (a, b) = (a.clone(), b.clone());
         if !distrib {
@@ -1079,8 +1055,8 @@ pub fn poly_config(
             LOption::from_option(char_q),
             !kind_is_ring(&kind),
             kind_is_comm(&kind),
-            LOption::some(Nat::from_u64(max_terms as u64)),
-            LOption::some(Nat::from_u64(max_degree as u64)),
+            LOption::some(max_terms),
+            LOption::some(max_degree),
         ),
     )
 }
@@ -1898,7 +1874,7 @@ pub fn compact_vars(
     let get = |i: &Nat| {
         vars.get(idx(i))
             .cloned()
-            .unwrap_or_else(|| Expr::bvar(Nat::small(0)))
+            .unwrap_or_else(crate::data::vocab::expr_consts::inst_inhabited_expr)
     };
     qsort(&mut used, |i, j| {
         slean_leanobj::expr_lt::lt(&get(i), &get(j))
@@ -5384,20 +5360,18 @@ struct Node {
     kept: bool,
 }
 
-/// `e.appFn!` of an application.
-fn v_app_fn(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { r#fn, .. } => r#fn.clone(),
-        _ => unreachable!("an application"),
-    }
-}
-
-/// `e.appArg!` of an application.
-fn v_app_arg(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { arg, .. } => arg.clone(),
-        _ => unreachable!("an application"),
-    }
+/// `unreachable!` in `visitCore`, at `line` and `column`: `default`, a node of the numeral 0, which the visit goes on with. A term
+/// whose head is an assigned metavariable gets there: `match_expr` sees its value, the match on the term doesn't.
+fn node_default(line: u32, column: u32) -> Res<Node> {
+    lean_panic(&format!(
+        "PANIC at _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.visitCore Lean.Meta.Sym.Arith.Norm:{line}:{column}: unreachable code has been reached"
+    ));
+    Ok(Node {
+        r: rfl0(),
+        re: RingExpr::num(Int::from_i64(0)),
+        p: Poly::num(Int::from_i64(0)),
+        kept: false,
+    })
 }
 
 /// `e = .app (.app f a) b`: `(fa, f, a, b)`.
@@ -5878,7 +5852,7 @@ impl Visit<'_> {
         op: impl FnOnce(&mut SymM<'_>, &PolyConfig, &Poly, &Poly) -> Res<Option<Poly>>,
     ) -> Res<Node> {
         let Some((fa, f, a, b)) = bin_parts(e) else {
-            unreachable!("a binary operator application")
+            return node_default(1508, 11);
         };
         let na = self.visit(d, &a)?;
         let nb = self.visit(d, &b)?;
@@ -5960,7 +5934,7 @@ impl Visit<'_> {
             return self.visit_atom(d, e);
         }
         let ExprView::App { r#fn: f, arg: a } = e.view() else {
-            unreachable!("an application")
+            return node_default(1479, 11);
         };
         let (f, a) = (f.clone(), a.clone());
         let comm = self.ctx.poly_cfg().commutative();
@@ -6033,7 +6007,7 @@ impl Visit<'_> {
             };
             return Ok(Node { r, ..n });
         }
-        let (head, args) = spine_m(d, e);
+        let (head, args) = spine_m(crate::sym::simp::simp_m::sym(d).inner_mut(), e);
         let of = |n: &Name, k: usize| crate::sym::expr_match::safe::app_of(&head, &args, n, k);
         if of(V_HADD.get(), 6).is_some() {
             let f = self.op_fn(d, |n| v_get_add_fn(n), |n| v_get_add_fn_p(n))?;
@@ -6043,7 +6017,7 @@ impl Visit<'_> {
         }
         if of(V_HMUL.get(), 6).is_some() {
             let Some((fa, f, a, b)) = bin_parts(e) else {
-                unreachable!("a binary operator application")
+                return node_default(1530, 11);
             };
             let na = self.visit(d, &a)?;
             let nb = self.visit(d, &b)?;
@@ -6077,7 +6051,7 @@ impl Visit<'_> {
                 return self.visit_atom(d, e);
             }
             let ExprView::App { r#fn: f, arg: a } = e.view() else {
-                unreachable!("an application")
+                return node_default(1553, 11);
             };
             let (f, a) = (f.clone(), a.clone());
             let na = self.visit(d, &a)?;
@@ -6132,7 +6106,7 @@ impl Visit<'_> {
                     return self.visit_atom(d, e);
                 };
                 let Some((fa, f, a, k)) = bin_parts(e) else {
-                    unreachable!("a binary operator application")
+                    return node_default(1567, 13);
                 };
                 let zpow_fn = self.norm(d, |n| crate::sym::arith::functions::get_zpow_fn(n))?;
                 if !self.is_inst(d, &zpow_fn, &f)? {
@@ -6149,7 +6123,7 @@ impl Visit<'_> {
                 return self.visit_atom(d, e);
             };
             let Some((fa, f, a, k)) = bin_parts(e) else {
-                unreachable!("a binary operator application")
+                return node_default(1580, 11);
             };
             let na = self.visit(d, &a)?;
             let pow_fn = self.op_fn(d, |n| v_get_pow_fn(n), |n| v_get_pow_fn_p(n))?;
@@ -6197,7 +6171,7 @@ impl Visit<'_> {
                 return self.visit_atom(d, e);
             }
             let Some((fk, f, k, a)) = bin_parts(e) else {
-                unreachable!("a binary operator application")
+                return node_default(1598, 11);
             };
             // The scalar is an atom of its own type; `k • a` is then `↑k * a`, visited as such.
             let rk = self.simp_atom(d, &k)?;
@@ -6249,7 +6223,7 @@ impl Visit<'_> {
             }
             // Simplify `x` (a proper subterm), then rewrite `x'⁻¹`.
             let ExprView::App { r#fn: f, arg: x } = e.view() else {
-                unreachable!("an application")
+                return node_default(1618, 11);
             };
             let (f, x) = (f.clone(), x.clone());
             let rx = self.simp_atom(d, &x)?;
@@ -6486,12 +6460,18 @@ fn normalize_rel_q(
     run_norm(d, &kind, distrib, disch, |v, d| {
         let nl = v.visit(d, lhs)?;
         let nr = v.visit(d, rhs)?;
-        let Some((fa, f, a, b)) = bin_parts(e) else {
-            unreachable!("a relation application")
+        let r0 = match bin_parts(e) {
+            Some((fa, f, a, b)) => congr_bin(d, e, &fa, &f, &a, &b, &nl.r, &nr.r)?,
+            None => {
+                lean_panic(
+                    "PANIC at _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.normalizeRel? Lean.Meta.Sym.Arith.Norm:2576:13: unreachable code has been reached",
+                );
+                rfl0()
+            }
         };
-        let r0 = congr_bin(d, e, &fa, &f, &a, &b, &nl.r, &nr.r)?;
         let e1 = result_get_result_expr(e, &r0);
-        let lhs1 = v_app_arg(&v_app_fn(&e1));
+        let fn1 = v_app_fn(&e1);
+        let lhs1 = v_app_arg(&fn1);
         let rhs1 = v_app_arg(&e1);
         let rel_fn = match (rel, &order_q) {
             (REL_LE, Some(o)) => o.le_fn().clone(),
@@ -6499,7 +6479,7 @@ fn normalize_rel_q(
                 lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
                 lean_types::lean::expr::Expr::bvar(Nat::small(0))
             }),
-            _ => v_app_fn(&v_app_fn(&e1)),
+            _ => v_app_fn(&fn1),
         };
         // In a field, the inverse pairs are those of `lhs - rhs`.
         let kind2 = kind.clone();
@@ -6610,7 +6590,7 @@ fn normalize_term_q(
     let is_ring = kind_is_ring(&kind);
     let is_field = is_field_kind(crate::sym::simp::simp_m::sym(d), &kind)?;
     // Roots that the structure does not interpret are atoms.
-    let (head, args) = spine_m(d, e);
+    let (head, args) = spine_m(crate::sym::simp::simp_m::sym(d).inner_mut(), e);
     let of = |n: &Name, k: usize| crate::sym::expr_match::safe::app_of(&head, &args, n, k);
     if let Some([_, beta, _, _, _, k]) = of(V_HPOW.get(), 6) {
         if is_const_of(beta, V_INT.get()) {
@@ -6658,10 +6638,17 @@ fn normalize_dvd_q(
     }
     run_norm(d, &kind, distrib, disch, |v, d| {
         let n = v.visit(d, arg)?;
-        let ExprView::App { r#fn: f, arg: a } = e.view() else {
-            unreachable!("an application")
+        let r0 = match e.view() {
+            ExprView::App { r#fn: f, arg: a } => {
+                mk_congr_arg(crate::sym::simp::simp_m::sym(d), e, f, a, &n.r)?
+            }
+            _ => {
+                lean_panic(
+                    "PANIC at _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.normalizeDvd? Lean.Meta.Sym.Arith.Norm:2665:13: unreachable code has been reached",
+                );
+                rfl0()
+            }
         };
-        let r0 = mk_congr_arg(crate::sym::simp::simp_m::sym(d), e, f, a, &n.r)?;
         let e1 = result_get_result_expr(e, &r0);
         let r: CoreResult = v.norm(d, |nm| {
             let (f, vars) = compact_vars(nm, &n.re);
@@ -6790,7 +6777,7 @@ fn mk_nat_sub_cancel_step(
 /// `x * y + 3 - (x * y + z + 1)` is `2 - z`; `a' - 0` and `0 - b'` are left to the caller. `.rfl`
 /// when `c` is zero; the result is not `done`. The atoms are simplified with `simp`.
 pub fn cancel_nat_sub_q(d: &mut SimpM<'_>, e: &Expr, distrib: bool) -> Res<SResult> {
-    let (head, args) = spine_m(d, e);
+    let (head, args) = spine_m(crate::sym::simp::simp_m::sym(d).inner_mut(), e);
     let Some([alpha, beta, gamma, inst, a, b]) =
         crate::sym::expr_match::safe::app_of(&head, &args, V_HSUB.get(), 6)
     else {
@@ -6820,7 +6807,10 @@ pub fn cancel_nat_sub_q(d: &mut SimpM<'_>, e: &Expr, distrib: bool) -> Res<SResu
     };
     run_norm(d, &kind, distrib, None, |v, d| {
         let Some((fa, sub_fn, a, b)) = bin_parts(e) else {
-            unreachable!("a subtraction")
+            lean_panic(
+                "PANIC at Lean.Meta.Sym.Arith.cancelNatSub? Lean.Meta.Sym.Arith.Norm:2737:11: unreachable code has been reached",
+            );
+            return Ok(rfl0());
         };
         let na = v.visit(d, &a)?;
         let nb = v.visit(d, &b)?;
@@ -6858,7 +6848,7 @@ pub fn normalize_q(
     max_char: Option<&Nat>,
 ) -> Res<SResult> {
     let disch = Some(disch);
-    let (head, args) = spine_m(d, e);
+    let (head, args) = spine_m(crate::sym::simp::simp_m::sym(d).inner_mut(), e);
     let of = |n: &Name, k: usize| crate::sym::expr_match::safe::app_of(&head, &args, n, k);
     if let Some([alpha, lhs, rhs]) = of(V_EQ.get(), 3) {
         return normalize_rel_q(
@@ -6894,14 +6884,6 @@ pub fn normalize_q(
         return normalize_term_q(d, disch, e, distrib, max_char);
     }
     normalize_term_q(d, disch, e, distrib, max_char)
-}
-
-/// What a `match_expr e with` `do` element (`meta := true`, the default) matches on:
-/// `instantiateMVarsIfMVarApp e`'s head and arguments.
-fn spine_m(d: &mut SimpM<'_>, e: &Expr) -> (Expr, Vec<Expr>) {
-    let meta = crate::sym::simp::simp_m::sym(d).inner_mut();
-    let e = crate::meta::offset::instantiate_mvars_if_mvar_app(meta, e);
-    crate::sym::expr_match::safe::spine(&e)
 }
 
 // ---- The lambdas of `NormM`'s instances (src/Lean/Meta/Sym/Arith/Norm.lean), which main's

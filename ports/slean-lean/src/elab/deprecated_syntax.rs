@@ -234,7 +234,12 @@ pub fn is_deprecated_syntax(env: LeanEnvironment, kind: &Name) -> bool {
 
 /// `(deprecatedSyntaxExt.getState env).find? kind`.
 pub fn deprecation_entry(env: LeanEnvironment, kind: &Name) -> Option<SyntaxDeprecationEntry> {
-    crate::data::data::name_map::basic::name_map_find_q(&state(env), kind)
+    let st = state(env);
+    // Fast path: empty `NameMap` is scalar `1` (`TreeMap.leaf`).
+    if st.unbox() == Some(1) {
+        return None;
+    }
+    crate::data::data::name_map::basic::name_map_find_q(&st, kind)
         .get()
         .cloned()
         .map(SyntaxDeprecationEntry::from_obj)

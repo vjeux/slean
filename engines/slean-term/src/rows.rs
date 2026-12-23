@@ -93,13 +93,9 @@ pub fn split_view(v: &ExprView) -> ([u8; ROW], Option<[u32; 2]>) {
 
 /// The view of a row [`split_view`] (or [`ExprNode::to_le_bytes`]) wrote, with the cold fields
 /// `cold` (exactly when its kind has them); `None` for an unused slot or a row no node has.
+#[inline]
 pub fn join_view(r: &[u8; ROW], cold: Option<[u32; 2]>) -> Option<ExprView> {
-    let n = ExprNode::from_le_bytes(r)?;
-    match (n.has_cold(), cold) {
-        (true, Some([x, y])) => Some(n.view(Cold { x, y })),
-        (false, None) => Some(n.view(Cold::default())),
-        _ => None,
-    }
+    ExprNode::view_row(r, cold)
 }
 
 /// An environment of no node: [`split_view`]'s build reads its children's cached data from it,
@@ -248,13 +244,20 @@ impl<'a> ExprSection<'a> {
 
     /// Expression `i` (`None` for an unused id, a row no node has, or an entry in the cold table
     /// where its kind has none, or none where it has): its fields as the row says, its ids
-    /// checked by whoever reads them.
+    /// checked by whoever reads them. Inlined into the reader, so that its checks fold into the
+    /// decoding's one match.
+    #[inline]
     pub fn view(&self, i: u32) -> Option<ExprView> {
+        self.view_checked(i, &crate::node::Unchecked).ok()
+    }
+
+    /// [`ExprSection::view`] with each id the row holds checked by `c` as it is decoded
+    /// ([`ExprNode::view_row_checked`]); no row is `c`'s malformed one.
+    #[inline]
+    pub fn view_checked<C: RowCheck>(&self, i: u32, c: &C) -> Result<ExprView, C::Error> {
         let o = ROW * i as usize;
-        join_view(
-            self.rows.get(o..o + ROW)?.try_into().expect("a row"),
-            self.cold.get(i),
-        )
+        let row = self.rows.get(o..o + ROW).ok_or_else(|| c.malformed())?;
+        ExprNode::view_row_checked(row.try_into().expect("a row"), self.cold.get(i), c)
     }
 }
 

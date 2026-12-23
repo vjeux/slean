@@ -7,6 +7,7 @@
 //! `registerFolder` runs as its Lean closure.
 
 use crate::core::rt::names::name;
+use crate::data::names::lean_constant_text;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::Name;
@@ -14,7 +15,6 @@ use lean_types::lean::compiler::lcnf::basic::{
     Arg, ArgView, CodeDecl, LetDecl, LetDeclApi as _, LetValue, LetValueView, LitValue,
     LitValueView, Purity,
 };
-use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean::level::Level;
@@ -559,22 +559,6 @@ fn run(fm: &mut FolderM<'_, '_>, f: &F, args: &[Arg]) -> Res<Option<LetValue>> {
             };
             Ok(Some(fm.mk_lit(op(x))?))
         }
-        F::NatShiftLeft => {
-            let Some((a, b)) = args2(args) else {
-                return Ok(None);
-            };
-            let Some(x) = get_lit(fm.m, Ty::Nat, &a)? else {
-                return Ok(None);
-            };
-            let Some(y) = get_lit(fm.m, Ty::Nat, &b)? else {
-                return Ok(None);
-            };
-            // `natShiftLeftThreshold`
-            if nat(y.clone()) >= Nat::from_u64(65536) {
-                return Ok(None);
-            }
-            Ok(Some(fm.mk_lit(nat_shl_l(x, y))?))
-        }
         F::Binary(ta, tb, op) => {
             let Some((a, b)) = args2(args) else {
                 return Ok(None);
@@ -898,6 +882,22 @@ fn run(fm: &mut FolderM<'_, '_>, f: &F, args: &[Arg]) -> Res<Option<LetValue>> {
             } else {
                 Ok(None)
             }
+        }
+        F::NatShiftLeft => {
+            let Some((a, b)) = args2(args) else {
+                return Ok(None);
+            };
+            let Some(x) = get_nat_lit(fm.m, &a)? else {
+                return Ok(None);
+            };
+            let Some(y) = get_nat_lit(fm.m, &b)? else {
+                return Ok(None);
+            };
+            // `natShiftLeftThreshold`
+            if y >= Nat::from_u64(65536) {
+                return Ok(None);
+            }
+            Ok(Some(LetValue::lit(LitValue::nat(nat_shiftl(&x, &y)))))
         }
         F::OfNat(mk) => {
             let Some(a) = args1(args) else {
@@ -1240,9 +1240,6 @@ fn nat_div_l(a: Lit, b: Lit) -> Lit {
 }
 fn nat_mod_l(a: Lit, b: Lit) -> Lit {
     Lit::Nat(nat_mod(&nat(a), &nat(b)))
-}
-fn nat_shl_l(a: Lit, b: Lit) -> Lit {
-    Lit::Nat(nat_shiftl(&nat(a), &nat(b)))
 }
 fn nat_shr_l(a: Lit, b: Lit) -> Lit {
     Lit::Nat(nat_shiftr(&nat(a), &nat(b)))
@@ -1659,12 +1656,6 @@ impl FromLit for LitValue {
     }
 }
 
-/// `foldConstants decl`: the folded value and its auxiliary declarations, or `none`.
-pub fn fold_constants(m: &mut CompilerM<'_>, decl: LetDecl) -> Res<Option<LArray<CodeDecl>>> {
-    let folders = get_folders(m.inner_mut())?;
-    apply_folders(m, decl, &folders)
-}
-
 /// `folder args |>.run #[]` for a folder that is a Lean closure (`registerFolder`'s): `FolderM`
 /// is `StateRefT (Array (CodeDecl .pure)) CompilerM`, so the closure takes the state's reference
 /// after the arguments.
@@ -1682,8 +1673,6 @@ fn run_lean_folder(
     Ok((res, aux.get().iter().cloned().collect()))
 }
 
-/// `applyFolders decl folders` (src/Lean/Compiler/LCNF/Simp/ConstantFold.lean): the folder of the
-/// constant `decl` applies, a builtin one in Rust and a registered one through its closure.
 /// Which folder `applyFolders` runs for a constant: `Some(true)` for one of this table's Rust
 /// folders, `Some(false)` for a folder in Lean (a closure, which may read any of the local
 /// context), `None` for none (the arena simplifier's question before it hands a declaration
@@ -1697,12 +1686,14 @@ pub(crate) fn folder_kind(decl_name: &Name, folders: &Obj) -> Option<bool> {
     let is_builtin = builtins.find(decl_name).is_some_and(|b| b.ptr_eq(folder));
     Some(
         is_builtin
-            && name_to_string(decl_name)
+            && lean_constant_text(decl_name)
                 .and_then(|s| builtin_folder(&s))
                 .is_some(),
     )
 }
 
+/// `applyFolders decl folders` (src/Lean/Compiler/LCNF/Simp/ConstantFold.lean): the folder of the
+/// constant `decl` applies, a builtin one in Rust and a registered one through its closure.
 pub fn apply_folders(
     m: &mut CompilerM<'_>,
     decl: LetDecl,
@@ -1723,7 +1714,7 @@ pub fn apply_folders(
     let builtins = SMap::<Name, Obj>::from_obj(BUILTIN_FOLDERS.get().clone());
     let is_builtin = builtins.find(decl_name).is_some_and(|b| b.ptr_eq(&folder));
     let rust_folder = if is_builtin {
-        name_to_string(decl_name).and_then(|s| builtin_folder(&s))
+        lean_constant_text(decl_name).and_then(|s| builtin_folder(&s))
     } else {
         None
     };
@@ -1762,47 +1753,10 @@ pub fn apply_folders(
 pub mod entries {
     use super::*;
 
-    /// `foldConstants`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.foldConstants", boxed)]
-    pub fn fold_constants(
-        m: &mut CompilerM<'_>,
-        decl: LetDecl,
-    ) -> Result<lean_types::Option<LArray<CodeDecl>>, Exception> {
-        Ok(match super::fold_constants(m, decl)? {
-            Some(a) => lean_types::Option::some(a),
-            None => lean_types::Option::none(),
-        })
-    }
     #[allow(dead_code)]
     fn _c(c: Closure) -> Closure {
         c
     }
-}
-
-/// The dotted string of a name with string components only.
-fn name_to_string(n: &Name) -> Option<String> {
-    use lean_types::init::prelude::NameView;
-    let mut parts = Vec::new();
-    let mut cur = n.clone();
-    loop {
-        let next = match cur.view() {
-            NameView::Anonymous => break,
-            NameView::Str { pre, str } => {
-                parts.push(str.as_str().to_string());
-                pre.clone()
-            }
-            _ => return None,
-        };
-        cur = next;
-    }
-    parts.reverse();
-    Some(parts.join("."))
-}
-
-/// `getFolders`, as exported.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.getFolders", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
-pub fn get_folders_entry(m: &mut lean_types::monad::CoreM<'_>) -> Result<Obj, Exception> {
-    get_folders(m)
 }
 
 lean_obj::import! {
@@ -1869,20 +1823,6 @@ pub fn mk_uint_instance(match_lit: Obj, lit_value_ctor: Obj) -> Obj {
     .into_obj()
 }
 
-/// `applyFolders`, as exported.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.applyFolders", boxed)]
-pub fn apply_folders_entry(
-    m: &mut CompilerM<'_>,
-    decl: LetDecl,
-    folders: &lean_types::lean::data::s_map::SMap<Name, Obj>,
-) -> Result<lean_types::Option<LArray<CodeDecl>>, Exception> {
-    use lean_obj::Value as _;
-    Ok(match apply_folders(m, decl, folders.as_obj())? {
-        Some(a) => lean_types::Option::some(a),
-        None => lean_types::Option::none(),
-    })
-}
-
 // ---------------------------------------------------------------------------------------------
 // The module's definitions as entries, in `FolderM` (`StateRefT (Array (CodeDecl .pure))
 // CompilerM`, lean-types' `LcnfFolderM`) and `CompilerM`
@@ -1910,7 +1850,6 @@ fn with_folder<R>(
 }
 
 /// `mkAuxLetDecl e prefixName`: the declaration recorded in the state, its variable returned.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.mkAuxLetDecl", boxed)]
 pub fn mk_aux_let_decl_entry(
     fm: &mut lean_types::monad::LcnfFolderM<'_>,
     e: LetValue,
@@ -1929,22 +1868,6 @@ pub fn mk_aux_let_decl_entry(
         LArray::from_vec(v)
     });
     Ok(f)
-}
-
-/// `mkAuxLit x prefixName` (`[Literal α]`): `mkLit x` through the instance, then `mkAuxLetDecl`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.mkAuxLit", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-pub fn mk_aux_lit_entry(
-    fm: &mut lean_types::monad::LcnfFolderM<'_>,
-    inst: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<Obj>,
-    x: Obj,
-    prefix_name: Name,
-) -> Res<FVarId> {
-    use lean_obj::Value as _;
-    use lean_types::lean::compiler::lcnf::simp::constant_fold::LiteralApi as _;
-    let lit = Closure::cast_ref(inst.mk_lit())
-        .call(fm, vec![x])
-        .map_err(Exception::from_obj)?;
-    mk_aux_let_decl_entry(fm, LetValue::from_obj(lit), prefix_name)
 }
 
 /// `getNatLit fvarId`.
@@ -2041,17 +1964,6 @@ pub fn mk_char_lit_entry(fm: &mut lean_types::monad::LcnfFolderM<'_>, c: char) -
     with_folder(fm, |f| f.mk_lit(Lit::Char(c as u32)))
 }
 
-/// `getUSizeLit fvarId`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.getUSizeLit", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
-pub fn get_usize_lit_entry(
-    m: &mut CompilerM<'_>,
-    fvar_id: &FVarId,
-) -> Res<lean_types::Option<lean_types::Boxed<u64>>> {
-    Ok(lean_types::Option::from_option(
-        get_usize_lit(m, fvar_id)?.map(lean_types::Boxed::new),
-    ))
-}
-
 /// `mkUSizeLit x`.
 #[lean_obj::lean_export(
     "Lean.Compiler.LCNF.Simp.ConstantFold.mkUSizeLit",
@@ -2061,59 +1973,6 @@ pub fn get_usize_lit_entry(
 )]
 pub fn mk_usize_lit_entry(_m: &mut CompilerM<'_>, x: u64) -> Res<LetValue> {
     Ok(mk_usize_lit(x))
-}
-
-/// `getPseudoListLiteral fvarId`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.getPseudoListLiteral", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-pub fn get_pseudo_list_literal_entry(
-    m: &mut CompilerM<'_>,
-    fvar_id: FVarId,
-) -> Res<
-    lean_types::Option<lean_types::Prod<lean_types::List<FVarId>, lean_types::Prod<Expr, Level>>>,
-> {
-    Ok(lean_types::Option::from_option(
-        get_pseudo_list_literal(m, fvar_id)?.map(|(ids, typ, lvl)| {
-            lean_types::Prod::new(
-                lean_types::List::from_vec(ids),
-                lean_types::Prod::new(typ, lvl),
-            )
-        }),
-    ))
-}
-
-/// `getPseudoListLiteral.go fvarId fvarIds`: the chain from `fvarId`, after the elements
-/// `fvarIds` (in reverse) already read.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.getPseudoListLiteral.go", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed)]
-pub fn get_pseudo_list_literal_go_entry(
-    m: &mut CompilerM<'_>,
-    fvar_id: FVarId,
-    fvar_ids: lean_types::List<FVarId>,
-) -> Res<
-    lean_types::Option<lean_types::Prod<lean_types::List<FVarId>, lean_types::Prod<Expr, Level>>>,
-> {
-    let mut prefix: Vec<FVarId> = fvar_ids.iter().cloned().collect();
-    prefix.reverse();
-    Ok(lean_types::Option::from_option(
-        get_pseudo_list_literal(m, fvar_id)?.map(|(ids, typ, lvl)| {
-            prefix.extend(ids);
-            lean_types::Prod::new(
-                lean_types::List::from_vec(prefix),
-                lean_types::Prod::new(typ, lvl),
-            )
-        }),
-    ))
-}
-
-/// `mkPseudoArrayLiteral elements typ typLevel`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.mkPseudoArrayLiteral", boxed)]
-pub fn mk_pseudo_array_literal_entry(
-    fm: &mut lean_types::monad::LcnfFolderM<'_>,
-    elements: &LArray<FVarId>,
-    typ: Expr,
-    typ_level: Level,
-) -> Res<LetValue> {
-    let els: Vec<FVarId> = elements.iter().cloned().collect();
-    with_folder(fm, |f| mk_pseudo_array_literal(f, &els, typ, typ_level))
 }
 
 /// `foldArrayLiteral args`: `List.toArray` of a list literal as `Array.push`es.
@@ -2452,7 +2311,6 @@ pub fn folder_mk_unary_of_usize(
 }
 
 /// `Folder.leftNeutralUSize n64 n32 args`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutralUSize", monad = LcnfFolderM, boxed, red_arg(x0, x1, x2 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn folder_left_neutral_usize(
     fm: &mut FolderH<'_>,
     n64: u64,
@@ -2542,7 +2400,6 @@ pub fn folder_right_annihilator_usize(
 }
 
 /// `Folder.leftNeutral neutral op args`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral", erased = [0, 5], monad = LcnfFolderM, boxed, red_arg(x1, x2, x3, x6 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn folder_left_neutral(
     fm: &mut FolderH<'_>,
     inst: LiteralD,
@@ -2744,7 +2601,6 @@ pub fn folder_div_shift(
 }
 
 /// `Folder.mulRhsShift shiftLeft pow2 log2 args`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulRhsShift", erased = [0], monad = LcnfFolderM, boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn folder_mul_rhs_shift(
     fm: &mut FolderH<'_>,
     inst: LiteralD,
@@ -2758,7 +2614,6 @@ pub fn folder_mul_rhs_shift(
 }
 
 /// `Folder.mulLhsShift shiftLeft pow2 log2 args`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulLhsShift", erased = [0], monad = LcnfFolderM, boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn folder_mul_lhs_shift(
     fm: &mut FolderH<'_>,
     inst: LiteralD,
@@ -2821,13 +2676,11 @@ pub fn folder_div_shift_usize(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt 
 }
 
 /// `Folder.mulRhsShiftUSize args`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulRhsShiftUSize", monad = LcnfFolderM, boxed)]
 pub fn folder_mul_rhs_shift_usize(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
     folder_shift_usize(fm, &["USize", "shiftLeft"], args, false)
 }
 
 /// `Folder.mulLhsShiftUSize args`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulLhsShiftUSize", monad = LcnfFolderM, boxed)]
 pub fn folder_mul_lhs_shift_usize(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
     folder_shift_usize(fm, &["USize", "shiftLeft"], args, true)
 }
@@ -3089,38 +2942,6 @@ pub fn get_folder_entry(m: &mut lean_types::monad::CoreM<'_>, decl_name: Name) -
             Err(crate::compiler::lcnf::types::throw_core_error(m, msg))
         }
     }
-}
-
-/// `registerFolder declName folderDeclName` (`CoreM`): `folderDeclName`'s folder added to
-/// `folderExt` for `declName`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.registerFolder", boxed)]
-pub fn register_folder_entry(
-    m: &mut lean_types::monad::CoreM<'_>,
-    decl_name: Name,
-    folder_decl_name: Name,
-) -> Res<()> {
-    use crate::core::rt::core_m::CoreOps;
-    use lean_types::lean::compiler::lcnf::simp::constant_fold::{
-        FolderEntry, FolderEntryApi as _, FolderOleanEntry, FolderOleanEntryApi as _,
-    };
-    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    let folder = get_folder_entry(m, folder_decl_name.clone())?;
-    let entry = FolderEntry::mk(FolderOleanEntry::mk(decl_name, folder_decl_name), folder);
-    let ext = crate::lean_globals::lean::compiler::lcnf::simp::constant_fold::FOLDER_EXT
-        .get()
-        .clone();
-    let async_mode = ext.to_env_extension().async_mode().clone();
-    m.modify_env(|env| {
-        crate::env::typed::persistent_ext_add_entry(
-            ext,
-            env,
-            entry,
-            &async_mode,
-            Name::anonymous(),
-            lean_types::lean::environment::WriteLog::missing(),
-        )
-    });
-    Ok(())
 }
 
 /// `getFolderCoreUnsafe env opts declName`: `declName`'s value as a `Folder`

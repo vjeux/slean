@@ -8,6 +8,7 @@
 //! originals, through [`crate::meta::meta_tactic::calls`].
 
 use crate::core::rt::message::indent_expr;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
@@ -71,13 +72,6 @@ pub fn init() {
     MSG_NOT_INDUCTIVE.set(calls::string_to_message_data(
         "target is not an inductive datatype",
     ));
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a metavariable"),
-    }
 }
 
 fn is_mvar(e: &Expr) -> bool {
@@ -460,11 +454,6 @@ fn split_go(m: &mut MetaM<'_>, tag: &Name, ty: Expr, goals: &mut Vec<MVarId>) ->
     Ok(g)
 }
 
-/// `mvarId.splitAnd`.
-pub fn split_and(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<List<MVarId>> {
-    split_and_core(m, mvar_id)
-}
-
 /// `mvarId.exfalso`: the goal `False`.
 pub fn exfalso(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
     m.with_mvar_context(mvar_id, |m| {
@@ -739,52 +728,10 @@ pub fn throw_apply_error<T>(
 
 /// types out. Each builds the ports' closed terms first (the init hook is not wired yet).
 pub mod exports {
-    /// `reorderGoals mvars newGoals` (private; Mathlib's compiled code calls it).
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Apply.0.Lean.Meta.reorderGoals", boxed, repr(x1 = u8))]
-    pub fn reorder_goals(
-        m: &mut MetaM<'_>,
-        mvars: lean_obj::LArray<Expr>,
-        new_goals: ApplyNewGoals,
-    ) -> MetaResult<lean_types::List<MVarId>> {
-        let mvars: Vec<Expr> = mvars.iter().cloned().collect();
-        Ok(lean_types::List::from_vec(super::reorder_goals(
-            m, &mvars, new_goals,
-        )?))
-    }
-
     use super::*;
     use lean_obj::LArray;
     use lean_types::lean::expr::BinderInfo;
-    use lean_types::{Boxed, BoxedApi, Option as LOption, Prod};
-
-    /// `isDefEqApply approx a b` (private).
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Apply.0.Lean.Meta.isDefEqApply", boxed)]
-    pub fn is_def_eq_apply(m: &mut MetaM<'_>, approx: bool, a: Expr, b: Expr) -> MetaResult<bool> {
-        super::is_def_eq_apply(m, approx, a, b)
-    }
-
-    /// `throwApplyError mvarId eType conclusionType? targetType term? approx` (private; `α` erased).
-    #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Apply.0.Lean.Meta.throwApplyError", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-    pub fn throw_apply_error(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        e_type: Expr,
-        conclusion: LOption<Expr>,
-        target: Expr,
-        term: LOption<MessageData>,
-        approx: bool,
-    ) -> MetaResult<lean_obj::Obj> {
-        super::throw_apply_error(
-            m,
-            &mvar_id,
-            e_type,
-            conclusion.view().cloned(),
-            target,
-            term.view().cloned(),
-            approx,
-        )
-    }
+    use lean_types::{Boxed, Option as LOption};
 
     fn infos(bis: &LArray<Boxed<BinderInfo>>) -> Vec<BinderInfo> {
         bis.iter().map(|b| b.view()).collect()
@@ -792,20 +739,6 @@ pub mod exports {
 
     fn exprs(es: &LArray<Expr>) -> Vec<Expr> {
         es.iter().cloned().collect()
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.getExpectedNumArgsAux", boxed)]
-    pub fn get_expected_num_args_aux(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> MetaResult<Prod<Nat, Boxed<bool>>> {
-        let (n, b) = super::get_expected_num_args_aux(m, e)?;
-        Ok(Prod::new(Nat::small(n), Boxed::new(b)))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.getExpectedNumArgs", boxed)]
-    pub fn get_expected_num_args(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Nat> {
-        Ok(Nat::small(super::get_expected_num_args(m, e)?))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -828,16 +761,6 @@ pub mod exports {
             synth_assigned_instances,
             allow_synth_failures,
         )
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.appendParentTag", boxed)]
-    pub fn append_parent_tag(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        new_mvars: &LArray<Expr>,
-        binder_infos: &LArray<Boxed<BinderInfo>>,
-    ) -> MetaResult<()> {
-        super::append_parent_tag(m, &mvar_id, &exprs(new_mvars), &infos(binder_infos))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -883,7 +806,6 @@ pub mod exports {
         super::apply_const(m, &mvar_id, &c, &cfg)
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.applyN", boxed)]
     pub fn apply_n(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -894,12 +816,10 @@ pub mod exports {
         super::apply_n(m, &mvar_id, e, &n, use_approx_def_eq)
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.splitAnd", boxed)]
     pub fn split_and(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<List<MVarId>> {
         split_and_core(m, mvar_id)
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.splitAndCore", boxed)]
     pub fn split_and_core(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<List<MVarId>> {
         super::split_and_core(m, &mvar_id)
     }

@@ -8,7 +8,6 @@ use lean_types::lean::compiler::lcnf::basic::{Decl, DeclApi as _, Purity, Signat
 use lean_types::lean::exception::Exception;
 use lean_types::monad::{CompilerM, CoreM};
 use lean_types::prelude::*;
-use slean_base::hash::mix_hash;
 
 lean_obj::global! {
     /// `auxDeclCacheExt : CacheExtension AuxDeclCacheKey Name`.
@@ -16,8 +15,6 @@ lean_obj::global! {
 }
 
 lean_obj::import! {
-    fn purity_hash(pu: u8) -> u64 = "l_Lean_Compiler_LCNF_instHashablePurity_hash";
-    fn decl_beq(pu: u8, a: &Decl, b: &Decl) -> bool = "l_Lean_Compiler_LCNF_instBEqDecl_beq";
     fn normalize_fvar_ids(m: &mut CoreM<'_>, pu: u8, decl: Decl) -> Result<Decl, Exception> =
         "l_Lean_Compiler_LCNF_normalizeFVarIds"(pu, decl, m..2);
 }
@@ -73,27 +70,6 @@ fn mk_key(pu: Purity, decl: Decl) -> Obj {
         .finish()
 }
 
-fn key_parts(k: &Obj) -> (u8, Decl) {
-    let c = k.ctor().unwrap();
-    (c.u8(0), Decl::from_obj(c.field(0).clone()))
-}
-
-/// The derived `hash` of an `AuxDeclCacheKey`.
-pub fn key_hash(k: &Obj) -> u64 {
-    let (pu, decl) = key_parts(k);
-    mix_hash(
-        mix_hash(0, purity_hash(pu)),
-        crate::compiler::lcnf::decl_hash::decl_hash(pu, &decl),
-    )
-}
-
-/// The derived `==` of `AuxDeclCacheKey`s.
-pub fn key_beq(a: &Obj, b: &Obj) -> bool {
-    let (pa, da) = key_parts(a);
-    let (pb, db) = key_parts(b);
-    pa == pb && decl_beq(pa, &da, &db)
-}
-
 /// The result of `cacheAuxDecl`.
 pub enum CacheAuxDeclResult {
     New,
@@ -117,30 +93,5 @@ pub fn cache_aux_decl(
             cache_insert(m.inner_mut(), ext, key, decl.to_signature().name().clone())?;
             Ok(CacheAuxDeclResult::New)
         }
-    }
-}
-
-/// Port entries of `Lean.Compiler.LCNF.AuxDeclCache`.
-pub mod entries {
-    use super::*;
-
-    /// `instHashableAuxDeclCacheKey.hash`.
-    pub fn key_hash(k: &lean_types::lean::compiler::lcnf::aux_decl_cache::AuxDeclCacheKey) -> u64 {
-        super::key_hash(lean_obj::Value::as_obj(k))
-    }
-    /// `instBEqAuxDeclCacheKey.beq`.
-    pub fn key_beq(
-        a: &lean_types::lean::compiler::lcnf::aux_decl_cache::AuxDeclCacheKey,
-        b: &lean_types::lean::compiler::lcnf::aux_decl_cache::AuxDeclCacheKey,
-    ) -> bool {
-        super::key_beq(lean_obj::Value::as_obj(a), lean_obj::Value::as_obj(b))
-    }
-    /// `cacheAuxDecl`: `.new` is the boxed scalar 0, `.alreadyCached n` a constructor.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.cacheAuxDecl", boxed, red_arg(x0, x1, x4 borrowed, x5 borrowed, void), red_arg_boxed, repr(x0 = u8))]
-    pub fn cache_aux_decl(m: &mut CompilerM<'_>, pu: Purity, decl: Decl) -> Result<Obj, Exception> {
-        Ok(match super::cache_aux_decl(m, pu, &decl)? {
-            CacheAuxDeclResult::New => Obj::boxed(0),
-            CacheAuxDeclResult::AlreadyCached(n) => Obj::new_ctor(1, [n.into_obj()], 0).finish(),
-        })
     }
 }

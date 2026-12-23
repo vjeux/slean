@@ -1,0 +1,89 @@
+{
+  "description": "Smoke tier of Lean v4.34.1: public packages at the last commits their authors made for Lean v4.34 (September and October 2026), from a kernel checker and tactics to a C library, documentation, computer science and physics. Stock Lean v4.34.1 builds each; those on Mathlib with the release's tag of it. Light packages come first.",
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "packages": [
+    {
+      "name": "leanprover-community/batteries",
+      "url": "https://github.com/leanprover-community/batteries",
+      "rev": "f2effa3d803fda822b1f97b806c47cf2adfbcbc2",
+      "category": "library",
+      "pinned_toolchain": "leanprover/lean4:v4.34.0"
+    },
+    {
+      "name": "leanprover-community/repl",
+      "url": "https://github.com/leanprover-community/repl",
+      "rev": "193cf4bb9a22bb3fc6d25774f0fe6a70db1fd6ee",
+      "category": "tooling",
+      "pinned_toolchain": "leanprover/lean4:v4.34.0"
+    },
+    {
+      "name": "leanprover/leansqlite",
+      "url": "https://github.com/leanprover/leansqlite",
+      "rev": "f9cdb9eacb5c8b8ecc02ee9fd9e568d7d28c1416",
+      "category": "ffi",
+      "pinned_toolchain": "leanprover/lean4:v4.34.0"
+    },
+    {
+      "name": "leanprover-community/aesop",
+      "url": "https://github.com/leanprover-community/aesop",
+      "rev": "355695d523e41d0554926416cba2a2b3544fbbc9",
+      "category": "tactics",
+      "pinned_toolchain": "leanprover/lean4:v4.34.0"
+    },
+    {
+      "name": "bergmannjg/regex",
+      "url": "https://github.com/bergmannjg/regex",
+      "rev": "9ae8717cf400410408dad65b8f4b6b491725949c",
+      "category": "parsing",
+      "pinned_toolchain": "leanprover/lean4:v4.34.0"
+    },
+    {
+      "name": "digama0/lean4lean",
+      "url": "https://github.com/digama0/lean4lean",
+      "rev": "0985461090fdbfc0d69aaf3454bbf9fc25679431",
+      "category": "kernel",
+      "pinned_toolchain": "leanprover/lean4:v4.34.0"
+    },
+    {
+      "name": "leanprover/verso",
+      "url": "https://github.com/leanprover/verso",
+      "rev": "cad4b633e75ea769b851f12f9ca3b4f0dfcc625f",
+      "category": "docs",
+      "targets": [
+        "Verso",
+        "MultiVerso",
+        "VersoSearch",
+        "VersoBlog",
+        "VersoManual",
+        "VersoTutorial",
+        "VersoLiterate"
+      ],
+      "pinned_toolchain": "leanprover/lean4:v4.34.0",
+      "notes": "its libraries: the default targets build a sample site through elan"
+    },
+    {
+      "name": "leanprover/cslib",
+      "url": "https://github.com/leanprover/cslib",
+      "rev": "990e65a685bed413f43b139db900a36ad5322a10",
+      "category": "cs",
+      "pinned_toolchain": "leanprover/lean4:v4.34.0",
+      "mathlib": "5ed2965256430c3649e86755f9576b54eca72435"
+    },
+    {
+      "name": "lean-dojo/FloatLib",
+      "url": "https://github.com/lean-dojo/FloatLib",
+      "rev": "21865090ba7c1cd39381c198d5cdd8fb1d8728a3",
+      "category": "numerics",
+      "pinned_toolchain": "leanprover/lean4:v4.34.0",
+      "mathlib": "5ed2965256430c3649e86755f9576b54eca72435"
+    },
+    {
+      "name": "leanprover-community/physlib",
+      "url": "https://github.com/leanprover-community/physlib",
+      "rev": "ef4d2abbf9e353bb72d6f7eb40ff848dcd331a72",
+      "category": "physics",
+      "pinned_toolchain": "leanprover/lean4:v4.34.1",
+      "mathlib": "d13f23b723b8a846827a245b89c10fc7d3f11612"
+    }
+  ]
+}

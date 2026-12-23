@@ -3,7 +3,10 @@
 //! `Dynlib.load`) or a module initializer registered, for the facts kept about modules found
 //! without one (slean-lean's `run_init_attr_for_mod`).
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use crate::stamp::Stamp;
+use crate::sync::{Mutex, Once, OnceLock};
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
@@ -16,6 +19,69 @@ pub fn initializers_generation() -> u64 {
 /// initializer may have one now.
 pub fn note_initializers_changed() {
     GENERATION.fetch_add(1, Ordering::AcqRel);
+}
+
+static FOREIGN: AtomicBool = AtomicBool::new(false);
+
+/// What the process does before any such code runs.
+static BEFORE_FOREIGN: OnceLock<fn()> = OnceLock::new();
+
+/// spec 017 FR59: has `f` run before native code runs that reads objects' fields without telling (once per
+/// process, and before any is noted).
+pub fn before_foreign_code(f: fn()) {
+    let _ = BEFORE_FOREIGN.set(f);
+}
+
+/// spec 043 FR20: native code that reads objects' fields without telling (slean-ir's `field_reads`) and may
+/// call C functions of its own is part of this process, or about to be: a library's that no one here
+/// compiled for it (a plugin, `Dynlib.load`, `precompileModules`), or the program's own that slean's
+/// `libleanshared` is linked into.
+pub fn note_foreign_code() {
+    static ONCE: Once = Once::new();
+    FOREIGN.store(true, Ordering::SeqCst);
+    // (a second library waits for it too)
+    ONCE.call_once(|| {
+        if let Some(f) = BEFORE_FOREIGN.get() {
+            f();
+        }
+    });
+}
+
+/// Whether there is such code in this process.
+pub fn foreign_code() -> bool {
+    FOREIGN.load(Ordering::SeqCst)
+}
+
+/// The extension of the files that say what `lean` loads in memory in the place of a shared library (spec 015
+/// FR77, `slean_ir::library::LoadList`): Lake gives it their paths where it would that library's.
+pub const LOAD_LIST: &str = "slean-load";
+
+/// Whether the library at `path` is one that `lean` loads in memory.
+pub fn is_load_list(path: &str) -> bool {
+    let extension = std::path::Path::new(path).extension();
+    extension.is_some_and(|e| e == LOAD_LIST)
+}
+
+/// spec 043 FR10: what the file of each library this process loads was just before, by the path it is
+/// loaded from; `None` when it had none, or another library was loaded from that path too.
+static LIBRARIES: Mutex<BTreeMap<String, Option<Stamp>>> = Mutex::new(BTreeMap::new());
+
+/// A library is about to be loaded from `path`: its code is this file's, whatever is at the path later.
+pub fn note_library(path: &str) {
+    let now = Stamp::at(std::path::Path::new(path), true);
+    let mut libraries = LIBRARIES.lock().unwrap_or_else(|e| e.into_inner());
+    let known = libraries.entry(path.to_owned()).or_insert(now);
+    if *known != now {
+        *known = None;
+    }
+}
+
+/// The file this process's library `path` was loaded from ([`note_library`]); the file there now when it
+/// was not loaded, or not by slean.
+pub fn library_file(path: &str) -> Option<Stamp> {
+    let libraries = LIBRARIES.lock().unwrap_or_else(|e| e.into_inner());
+    let noted = libraries.get(path).copied();
+    noted.unwrap_or_else(|| Stamp::at(std::path::Path::new(path), true))
 }
 
 /// Keys known to hold while a generation stays the same (spec 044 FR18: the modules found

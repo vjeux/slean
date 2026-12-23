@@ -139,10 +139,6 @@ fn is_forall(e: &Expr) -> bool {
 }
 
 /// `isBoolEqTarget declName` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.SimpUtil.0.Lean.Meta.Grind.isBoolEqTarget",
-    boxed
-)]
 pub fn is_bool_eq_target(decl_name: &Name) -> bool {
     [
         BOOL_AND.get(),
@@ -537,7 +533,6 @@ name! {
 
 /// `getNormTheorems`: the `[grind norm]` theorems, with `GE.ge`, `GT.gt`, `Nat.cast`, `Bool.xor`
 /// and `Ne` unfolded.
-#[lean_obj::lean_export("Lean.Meta.Grind.getNormTheorems", boxed)]
 pub fn get_norm_theorems(
     m: &mut MetaM<'_>,
 ) -> Res<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> {
@@ -572,18 +567,18 @@ pub fn get_norm_theorems(
 /// while the environment's state is the same object: `[grind]` attributes and the normalizer call
 /// this once per theorem, and each rebuild re-inserted some 30 simprocs into their discrimination
 /// trees.
-#[lean_obj::lean_export("Lean.Meta.Grind.getSimprocs", boxed, red_arg(x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn get_simprocs(
     m: &mut MetaM<'_>,
 ) -> Res<lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>> {
     type Procs = lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>;
     type Seval = lean_types::lean::meta::tactic::simp::types::Simprocs;
-    thread_local! {
+    use slean_base::session_cache::Fresh as _;
+    slean_base::session_cache! {
         static LAST: std::cell::RefCell<Option<(Seval, Procs)>> =
             const { std::cell::RefCell::new(None) };
     }
     let seval = crate::simp::simproc::exports::get_seval_simprocs(m.inner_mut())?;
-    let hit = LAST.with(|c| {
+    let hit = LAST.with_fresh(|c| {
         c.borrow().as_ref().and_then(|(k, v)| {
             (lean_obj::Value::as_obj(k).addr() == lean_obj::Value::as_obj(&seval).addr())
                 .then(|| v.clone())
@@ -593,7 +588,7 @@ pub fn get_simprocs(
         return Ok(v);
     }
     let v = build_simprocs(m, seval.clone())?;
-    LAST.with(|c| *c.borrow_mut() = Some((seval, v.clone())));
+    LAST.with_fresh(|c| *c.borrow_mut() = Some((seval, v.clone())));
     Ok(v)
 }
 
@@ -628,7 +623,6 @@ fn build_simprocs(
 /// normalization theorems, simp's congruence theorems, and arithmetic on, `zeta`/`zetaDelta` from
 /// `config`, `bitVecOfNat`, `catchRuntime`, `warnExponents` and `implicitDefEqProofs` off (the
 /// other fields at their defaults).
-#[lean_obj::lean_export("Lean.Meta.Grind.getSimpContext", boxed)]
 pub fn get_simp_context(
     m: &mut MetaM<'_>,
     config: &lean_types::init::grind::config::Config,
@@ -688,7 +682,6 @@ pub fn get_simp_context(
 /// `normSymExt`, with the `Sym.simp` normalizer's `Nat.not_le_eq`/`Int.not_le_eq` rewrite rules
 /// (the legacy `pushNot` simproc uses them only as proofs) and the declarations
 /// `getNormTheorems` unfolds.
-#[lean_obj::lean_export("Lean.Meta.Grind.registerNormTheorems", boxed)]
 pub fn register_norm_theorems(
     m: &mut MetaM<'_>,
     pre_decl_names: &lean_obj::LArray<Name>,

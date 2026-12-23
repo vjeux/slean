@@ -95,7 +95,10 @@ pub fn get_goal_at_depth(g: &mut GoalM<'_>, depth: &Nat) -> Res<Goal> {
         return Ok(goal);
     }
     match stack.get(index_of(depth)) {
-        Some(p) => Ok(Goal::mk(p.snd().clone(), p.fst().clone())),
+        Some(p) => Ok(Goal::mk(
+            crate::grind::goal_fields::take_up_state(p.snd().clone()),
+            p.fst().clone(),
+        )),
         None => throw_error(
             g,
             crate::m!(

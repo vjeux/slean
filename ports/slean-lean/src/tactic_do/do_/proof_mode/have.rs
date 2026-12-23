@@ -10,7 +10,7 @@ use crate::tactic::elab::tactic::elab_term::{
 };
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::runtime::{TacticOps, TacticResult};
-use crate::tactic::syntax::get_id;
+use crate::tactic::syntax::{get_id, match_optional};
 use crate::tactic_do::do_::proof_mode::basic::mk_fresh_expr_mvar;
 use crate::tactic_do::do_::proof_mode::focus::mgoal_focus_hyp;
 use crate::tactic_do::do_::proof_mode::m_goal::{
@@ -18,7 +18,6 @@ use crate::tactic_do::do_::proof_mode::m_goal::{
 };
 use crate::tactic_do::util::{
     app_c1, arg, consume_mdata, is_of_kind, meta, mk_const1, mk_synthetic_opaque, mvar_id_bang,
-    optional_arg,
 };
 use crate::tactic_do_name;
 use lean_types::List;
@@ -96,11 +95,14 @@ fn elab_hyp_type(t: &mut TacticM<'_>, ty: Option<Syntax>, spred: Expr) -> Tactic
 /// `elabMHave`: `mhave h : φ := e`.
 pub fn elab_m_have(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     // `(tactic| mhave $h $[: $ty?]? := $rhs)`
-    if !is_of_kind(stx, KIND_MHAVE.get()) {
+    let (true, Some(ty)) = (
+        is_of_kind(stx, KIND_MHAVE.get()),
+        match_optional(&arg(stx, 2), 2),
+    ) else {
         return throw_unsupported_syntax();
-    }
+    };
     let h = arg(stx, 1);
-    let ty = optional_arg(&arg(stx, 2), 1);
+    let ty = ty.map(|g| arg(&g, 1));
     let rhs = arg(stx, 4);
     let (mvar, goal) = ensure_mgoal(t)?;
     t.with_mvar_context_tactic(&mvar, |t| {
@@ -132,11 +134,14 @@ pub fn elab_m_have(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 /// `elabMReplace`: `mreplace h : φ := e`.
 pub fn elab_m_replace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     // `(tactic| mreplace $h $[: $ty?]? := $rhs)`
-    if !is_of_kind(stx, KIND_MREPLACE.get()) {
+    let (true, Some(ty)) = (
+        is_of_kind(stx, KIND_MREPLACE.get()),
+        match_optional(&arg(stx, 2), 2),
+    ) else {
         return throw_unsupported_syntax();
-    }
+    };
     let h = arg(stx, 1);
-    let ty = optional_arg(&arg(stx, 2), 1);
+    let ty = ty.map(|g| arg(&g, 1));
     let rhs = arg(stx, 4);
     let (mvar, goal) = ensure_mgoal(t)?;
     t.with_mvar_context_tactic(&mvar, |t| {

@@ -4,29 +4,12 @@
 
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, SyntaxApi, SyntaxView};
-use lean_types::lean::data::kv_map::{DataValue, DataValueView};
-use lean_types::lean::data::options::{Options, OptionsApi};
+use lean_types::lean::data::options::Options;
 use lean_types::lean::hygiene::{NameSanitizerState, NameSanitizerStateApi};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::{Prod, ProdApi};
 use slean_rt::containers::TreeMapExt;
 use slean_rt::containers::name::quick_cmp;
-
-/// `getSanitizeNames o`: `pp.sanitizeNames.get o`, `true` by default.
-#[lean_obj::lean_export("Lean.getSanitizeNames", boxed)]
-pub fn get_sanitize_names(o: &Options) -> bool {
-    let k = Name::str(
-        Name::str(Name::anonymous(), LString::new("pp")),
-        LString::new("sanitizeNames"),
-    );
-    match TreeMap::<Name, DataValue>::cast_ref(o.map())
-        .get(quick_cmp, &k)
-        .map(|v| v.view())
-    {
-        Some(DataValueView::OfBool { v }) => v,
-        _ => true,
-    }
-}
 
 // ----- sanitizeName / sanitizeSyntax -----
 
@@ -151,7 +134,6 @@ fn sanitize(user_name: &Name, s: &mut St) -> Name {
     san
 }
 /// `sanitizeName userName` (a `StateM NameSanitizerState` action).
-#[lean_obj::lean_export("Lean.sanitizeName")]
 pub fn sanitize_name(user_name: Name, s: NameSanitizerState) -> Obj {
     let mut st = St::of(s);
     let n = sanitize(&user_name, &mut st);
@@ -183,7 +165,6 @@ fn sanitize_syntax_aux(stx: &Syntax, s: &mut St) -> Syntax {
 }
 /// `sanitizeSyntax stx`: every hygienic identifier renamed as `sanitizeName` does, when
 /// `pp.sanitizeNames` is on.
-#[lean_obj::lean_export("Lean.sanitizeSyntax")]
 pub fn sanitize_syntax(stx: Syntax, s: NameSanitizerState) -> Obj {
     if !crate::data::data::options::get_bool(
         s.options(),

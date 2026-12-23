@@ -738,8 +738,9 @@ pub fn instance_module_summary_add_imported(
     let tree = lean_types::lean::meta::discr_tree::types::DiscrTree::<Entry>::from_obj(
         crate::meta::discr_tree::basic::of_module_roots(&beq, &roots).into_obj(),
     );
+    // (the imports' alone, which no edit of the file changes: nothing to record)
     let consts = crate::env::environment::to_kernel_env(env.clone())
-        .constants()
+        .constants_unrecorded()
         .map1()
         .clone();
     let owned: Vec<(LArray<Name>, LArray<Entry>)> = mods
@@ -907,20 +908,6 @@ pub fn add_default_instance(m: &mut MetaM<'_>, decl_name: &Name, prio: Nat) -> M
 /// The compiled entries.
 pub mod exports {
 
-    /// `addDefaultInstance declName prio`.
-    #[lean_obj::lean_export("Lean.Meta.addDefaultInstance", boxed)]
-    pub fn add_default_instance(m: &mut MetaM<'_>, decl_name: Name, prio: Nat) -> MetaResult<()> {
-        super::add_default_instance(m, &decl_name, prio)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.addDefaultInstanceEntry")]
-    pub fn add_default_instance_entry(
-        d: lean_types::lean::meta::instances::DefaultInstances,
-        e: lean_types::lean::meta::instances::DefaultInstanceEntry,
-    ) -> lean_types::lean::meta::instances::DefaultInstances {
-        super::add_default_instance_entry(d, &e)
-    }
-
     // The instance table's accessors.
 
     #[lean_obj::lean_export("Lean.Meta.InstanceModuleSummary.ofEntries")]
@@ -956,31 +943,9 @@ pub mod exports {
     pub fn add_imported_instance_entry(d: super::Instances, e: super::Entry) -> super::Instances {
         super::add_imported_instance_entry(d, e)
     }
-    #[lean_obj::lean_export("Lean.Meta.InstanceEntry.keyClass", boxed)]
-    pub fn instance_entry_key_class(e: &super::Entry) -> Name {
-        super::instance_entry_key_class(e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Instances.getClassChanges", boxed)]
-    pub fn instances_get_class_changes(
-        d: &super::Instances,
-        class_name: &Name,
-    ) -> lean_types::List<lean_types::lean::core_m::InstanceChange> {
-        super::instances_get_class_changes(d, class_name)
-    }
-    #[lean_obj::lean_export("Lean.Meta.getInstanceClassChanges", boxed)]
-    pub fn get_instance_class_changes(
-        env: lean_types::lean::environment::LeanEnvironment,
-        class_name: &Name,
-    ) -> lean_types::List<lean_types::lean::core_m::InstanceChange> {
-        super::get_instance_class_changes(&env, class_name)
-    }
     #[lean_obj::lean_export("Lean.Meta.addInstanceEntry")]
     pub fn add_instance_entry(d: super::Instances, e: super::Entry) -> super::Instances {
         super::add_instance_entry(d, e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Instances.eraseCore")]
-    pub fn instances_erase_core(d: super::Instances, decl_name: Name) -> super::Instances {
-        super::instances_erase_core(d, decl_name)
     }
     #[lean_obj::lean_export("Lean.Meta.getGlobalInstancesIndex", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_global_instances_index(
@@ -990,7 +955,6 @@ pub mod exports {
         use lean_types::lean::meta::instances::InstancesApi as _;
         Ok(super::instances_state(&c.env()).discr_tree().clone())
     }
-    #[lean_obj::lean_export("Lean.Meta.getErasedInstances", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_erased_instances(
         c: &mut crate::core::rt::core_m::CoreM<'_>,
     ) -> MetaResult<lean_obj::Obj> {
@@ -998,7 +962,6 @@ pub mod exports {
         use lean_types::lean::meta::instances::InstancesApi as _;
         Ok(super::instances_state(&c.env()).erased().clone())
     }
-    #[lean_obj::lean_export("Lean.Meta.isInstanceCore", boxed)]
     pub fn is_instance_core(
         env: lean_types::lean::environment::LeanEnvironment,
         decl_name: &Name,
@@ -1044,41 +1007,6 @@ pub mod exports {
 
     use super::*;
 
-    /// `Lean.Meta.computeSynthOrder` (private).
-    #[lean_obj::lean_export("_private.Lean.Meta.Instances.0.Lean.Meta.computeSynthOrder", boxed)]
-    pub fn compute_synth_order(
-        m: &mut MetaM<'_>,
-        inst: Expr,
-        proj_info: lean_types::Option<lean_types::lean::proj_fns::ProjectionFunctionInfo>,
-    ) -> MetaResult<LArray<Nat>> {
-        let r = super::compute_synth_order(m, &inst, proj_info.get())?;
-        Ok(LArray::from_vec(r.into_iter().map(Nat::small).collect()))
-    }
-
-    /// `Lean.Meta.mkInstanceKey` (private).
-    #[lean_obj::lean_export("_private.Lean.Meta.Instances.0.Lean.Meta.mkInstanceKey", boxed)]
-    pub fn mk_instance_key(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> MetaResult<LArray<lean_types::lean::meta::discr_tree::types::Key>> {
-        super::mk_instance_key(m, &e)
-    }
-
-    /// `Lean.Meta.checkNonClassInstance`.
-    #[lean_obj::lean_export("Lean.Meta.checkNonClassInstance", boxed)]
-    pub fn check_non_class_instance(m: &mut MetaM<'_>, c: Expr) -> MetaResult<()> {
-        super::check_non_class_instance(m, &c)
-    }
-
-    /// `Lean.Meta.checkImpossibleInstance`.
-    #[lean_obj::lean_export("Lean.Meta.checkImpossibleInstance", boxed)]
-    pub fn check_impossible_instance(
-        m: &mut MetaM<'_>,
-        cinfo: &lean_types::lean::declaration::ConstantInfo,
-    ) -> MetaResult<()> {
-        super::check_impossible_instance(m, cinfo)
-    }
-
     /// `Lean.Meta.addInstance`.
     #[lean_obj::lean_export("Lean.Meta.addInstance", boxed, repr(x1 = u8))]
     pub fn add_instance(
@@ -1105,9 +1033,32 @@ pub mod exports {
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    use lean_obj::cst::obj;
+    use lean_obj::cst::{ctor, obj};
     lean_obj::import! {
         pap fn p_l_lean_meta_instbeqinstanceentry_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqInstanceEntry___lam__0___boxed" / 2;
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instBEqInstanceEntry", module = "Lean.Meta.Instances")] pub c_l_lean_meta_instbeqinstanceentry "Lean.Meta.instBEqInstanceEntry" = { obj(p_l_lean_meta_instbeqinstanceentry_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instInhabitedInstanceModuleSummary", module = "Lean.Meta.Instances")] pub c_l_lean_meta_instinhabitedinstancemodulesummary "Lean.Meta.instInhabitedInstanceModuleSummary" = {
+        let x_1 = c_l_lean_meta_instinhabitedinstancemodulesummary_default();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instInhabitedInstanceModuleSummary.default", module = "Lean.Meta.Instances")] pub c_l_lean_meta_instinhabitedinstancemodulesummary_default "Lean.Meta.instInhabitedInstanceModuleSummary.default" = {
+        let x_1 = c_l_lean_meta_instinhabitedinstancemodulesummary_default_closed_2();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_instinhabitedinstancemodulesummary_default_closed_0 "Lean.Meta.instInhabitedInstanceModuleSummary.default._closed_0" = {
+        let x_2 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_instinhabitedinstancemodulesummary_default_closed_1 "Lean.Meta.instInhabitedInstanceModuleSummary.default._closed_1" = {
+        let x_1 = c_l_lean_meta_instinhabitedinstancemodulesummary_default_closed_0();
+        let x_2 = ctor(0, [x_1.clone(), x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_instinhabitedinstancemodulesummary_default_closed_2 "Lean.Meta.instInhabitedInstanceModuleSummary.default._closed_2" = {
+        let x_1 = c_l_lean_meta_instinhabitedinstancemodulesummary_default_closed_1();
+        let x_2 = c_l_lean_meta_instinhabitedinstancemodulesummary_default_closed_0();
+        let x_3 = ctor(0, [x_2.clone(), x_1.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
 }

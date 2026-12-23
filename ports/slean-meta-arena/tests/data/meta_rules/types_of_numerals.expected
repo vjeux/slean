@@ -1,0 +1,14 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+3: a synthetic metavariable
+3 at an unknown type: a synthetic metavariable
+id 3: a synthetic metavariable
+id (id (id 3)): a synthetic metavariable
+3 at `Fin 5`: Fin (OfNat.ofNat.{0} Nat 5 (instOfNatNat 5))
+id (id (id 3)) at `Fin 5`: Fin (OfNat.ofNat.{0} Nat 5 (instOfNatNat 5))
+# Lean 4.37.0
+3: a synthetic metavariable
+3 at an unknown type: a natural metavariable, the expected type
+id 3: a natural metavariable
+id (id (id 3)): a natural metavariable
+3 at `Fin 5`: Fin (OfNat.ofNat.{0} Nat 5 (instOfNatNat 5))
+id (id (id 3)) at `Fin 5`: Fin (OfNat.ofNat.{0} Nat 5 (instOfNatNat 5))

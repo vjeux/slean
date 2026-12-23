@@ -1,0 +1,17 @@
+# One name for two declarations. What a failed alternative of `first`, a `try`, an `example`, a `run_cmd`
+# or an `#eval` declares is taken back, and the next one's functions and constants get the same names;
+# `NamedOne` and `NamedTwo` name different things alike. Each check runs both in loops long enough to be
+# compiled just in time, and asks for what it would get if one took the other's constant or function.
+name = "names_given_twice"
+defaultTargets = ["Named"]
+
+[[lean_lib]]
+name = "Named"
+roots = ["NamedOne", "NamedTwo"]
+
+[[lean_lib]]
+name = "Checks"
+roots = [
+  "CheckCommands", "CheckEnvironments", "CheckExamples", "CheckFirst", "CheckImportsOne",
+  "CheckImportsTwo", "CheckTry",
+]

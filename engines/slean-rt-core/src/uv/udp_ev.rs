@@ -252,7 +252,7 @@ pub unsafe fn send(
         }
         let empty_queue = (*u).send_queue_count == 0;
         let l = lp();
-        l.req_register();
+        l.req_register((*u).handle.of);
         if let Some(a) = addr {
             core::ptr::copy_nonoverlapping(
                 a as *const u8,
@@ -333,6 +333,7 @@ unsafe fn sendmsg(u: *mut Udp) {
                     .collect();
                 #[cfg(target_os = "linux")]
                 let n = loop {
+                    // fits: at most 20 messages (`take` above)
                     let n = libc::sendmmsg((*u).io.fd, hdrs.as_mut_ptr(), hdrs.len() as u32, 0);
                     if !(n == -1 && sock_errno() == libc::EINTR) {
                         break n;
@@ -371,6 +372,7 @@ unsafe fn sendmsg(u: *mut Udp) {
                     let rc = WSASendTo(
                         (*u).io.fd,
                         (*r).bufs.as_ptr(),
+                        // fits: the buffers of one datagram
                         (*r).bufs.len() as u32,
                         &mut bytes,
                         0,
@@ -420,7 +422,7 @@ unsafe fn run_completed(u: *mut Udp) {
     unsafe {
         (*u).flags |= PROCESSING;
         while let Some(r) = (*u).write_completed.pop_front() {
-            lp().req_unregister();
+            lp().req_unregister((*u).handle.of);
             (*u).send_queue_count -= 1;
             let status = if (*r).status >= 0 {
                 0

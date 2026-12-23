@@ -13,9 +13,7 @@ also in `dsimp`, `pushNot`, `simpEq`, `simpOr`, `simpDIte`, `reduceCtorEqCheap`,
 `simpExists`, its arithmetic instance normalizers `normNatAddInst` … `normIntOfNatInst`,
 `expandDiv` and `expandPow01`), `Fin.reduceFinMk`/`Fin.isValue`, and `reduceCtorEq`'s and
 `reduceCtorEqCheap`'s `noConfusion` proofs of two different constructors' equations. A file
-elaborated in a child process with `SLEAN_DEBUG=simp-shadow` reports no `Simp.main` call whose
-native result (the expression and the proof) differs from Meta's. (The reference prints no shadow
-count.)
+elaborated in a child process with `SLEAN_DEBUG=simp-native-stats` answers every call natively, none declined. (The reference prints no stats.)
 -/
 
 def dir : System.FilePath := "simp_shadow_simprocs_dir"
@@ -162,10 +160,11 @@ example (c : Color) (h : c = Color.green) : c ≠ Color.red := by grind
 example (xs : List Nat) (h : xs = [1, 2]) : xs ≠ [] := by grind
 "
 
-/-- The simp shadow's count on standard error, when it reports a differing call. -/
+/-- The native simp's stats on standard error (none from the reference): the calls it
+declined. -/
 def differing (err : String) : List String :=
   (err.splitOn "\n").filter fun l =>
-    (l.splitOn "simp-shadow: ").length > 1 && !((l.splitOn "differ 0,").length > 1)
+    (l.splitOn "simp-shadow declined").length > 1 && (l.splitOn ": promoted").length == 1
 
 #eval show IO Unit from do
   IO.FS.createDirAll dir
@@ -174,9 +173,9 @@ def differing (err : String) : List String :=
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := #[file.toString]
-    env := #[("SLEAN_DEBUG", some "simp-shadow")]
+    env := #[("SLEAN_DEBUG", some "simp-native-stats")]
   }
   IO.print s!"exit {out.exitCode}\n{out.stdout}"
   match differing out.stderr with
-  | [] => IO.println "no differing simp"
-  | ls => IO.println s!"differing simp:\n{String.intercalate "\n" ls}"
+  | [] => IO.println "no declined simp"
+  | ls => IO.println s!"declined simp:\n{String.intercalate "\n" ls}"

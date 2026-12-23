@@ -32,7 +32,15 @@ fn location(l: &lean_types::lean::data::lsp::internal::Location) -> (Vec<u64>, S
 /// their parent declaration) and declarations.
 #[test]
 fn a_held_ilean_loads_from_its_tree() {
-    let json = r#"{"decls":{"Lib.A.f":[1,4,1,5,1,0,1,25],"Lib.A.g":[6,0,7,2,6,4,6,9]},"directImports":[["Init",false,false,true],["Lib.B",true,true,false]],"module":"Lib.A","references":{"{\"c\":{\"m\":\"Init.Prelude\",\"n\":\"Nat\"}}":{"definition":null,"usages":[[1,8,1,11],[2,3,2,6,"Lib.A.f"]]},"{\"c\":{\"m\":\"Lib.A\",\"n\":\"Lib.A.f\"}}":{"definition":[1,4,1,5],"usages":[[3,0,3,1,"Lib.A.g"]]},"{\"f\":{\"i\":\"_uniq.12\",\"m\":\"Lib.A\"}}":{"definition":[3,1,3,2],"usages":[]}},"version":5}"#;
+    let json = r#"{"decls":{"Lib.A.f":[1,4,1,5,1,0,1,25],"Lib.A.g":[6,0,7,2,6,4,6,9]},"directImports":[["Init",false,false,true],["Lib.B",true,true,false]],"module":"Lib.A","references":[[0,"Init.Prelude","Nat"],{"definition":null,"usages":[[1,8,1,11],[2,3,2,6,"Lib.A.f"]]},[0,"Lib.A","Lib.A.f"],{"definition":[1,4,1,5],"usages":[[3,0,3,1,"Lib.A.g"]]},[1,"Lib.A","_uniq.12"],{"definition":[3,1,3,2],"usages":[]}],"version":6}"#;
+    let of_tree = |t: slean_pack::ilean::Tree<'_>| {
+        slean_lean::data::data::lsp::ilean_json::ilean_of_tree(&t).is_some()
+    };
+    assert_eq!(
+        slean_pack::ilean::with_text_tree(json.as_bytes(), of_tree),
+        Some(true),
+        "built from its tree, not from Lean's JSON"
+    );
     let d = std::env::temp_dir().join(format!("slean-ilean-load-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     let held = d.join("build/lib/lean/Lib");
@@ -69,7 +77,7 @@ fn a_held_ilean_loads_from_its_tree() {
 
 /// The `Ilean` of the test's `.ilean`.
 fn check(i: &lean_types::lean::server::references::Ilean) {
-    assert_eq!(i.version().to_u64(), Some(5));
+    assert_eq!(i.version().to_u64(), Some(6));
     assert_eq!(
         slean_init::core_data::init::data::to_string::name::name_to_string(
             i.module().clone(),

@@ -1,0 +1,21 @@
+# Nothing reserves the names the compiler gives a function's helpers. `Takes` declares those of `word`, and
+# `word` runs with its own all the same, whether `Takes` is imported before `Word`, later or not at all
+# (up to 4.36 Lean took the constants of `Takes` in the first case). The two `Runs` modules are built side by
+# side, and the checks run after one another in one process.
+name = "names_taken"
+defaultTargets = ["Counts", "Takes", "Runs"]
+
+[[lean_lib]]
+name = "Counts"
+roots = ["Word", "Counts", "Adds"]
+
+[[lean_lib]]
+name = "Takes"
+
+[[lean_lib]]
+name = "Runs"
+roots = ["RunsAlone", "RunsTaken"]
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckAlone", "CheckTaken", "CheckTakenLater", "CheckTypes"]

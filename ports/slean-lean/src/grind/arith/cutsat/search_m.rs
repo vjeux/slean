@@ -26,7 +26,6 @@ crate::name! {
 
 /// `Search.Kind.rat` (constructor 0); `int` is 1.
 pub const KIND_RAT: u8 = 0;
-pub const KIND_INT: u8 = 1;
 
 pub type FVarIdSet = TreeSet<FVarId>;
 pub type Cases = PersistentArray<Case>;

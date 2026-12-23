@@ -100,6 +100,36 @@ fn a_stock_archive_unpacks_as_stock_leantar_unpacks_it() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 031 FR132: the trace of a module that a slean built says which, and says so after the archive too, packed
+/// without the hash of what it was built from and unpacked with one, as Lake does; stock Lean's stays without.
+#[test]
+fn an_archive_keeps_the_number_of_the_slean_that_built_its_module() {
+    let dir = std::env::temp_dir().join(format!("slean-leantar-number-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (stock, ours) = (
+        "{\"schemaVersion\": \"2025-09-10\", \"depHash\": \"01\"}",
+        "\"slean\": \"3f\"",
+    );
+    for (trace, says) in [
+        (stock.to_string(), None),
+        (stock.replacen('{', &format!("{{{ours}, "), 1), Some("3f")),
+    ] {
+        std::fs::write(dir.join("M.trace"), trace).unwrap();
+        let mut archive = Vec::new();
+        let dirs = std::slice::from_ref(&dir);
+        slean_olean::leantar::ltar::pack(dirs, &mut archive, "M.trace", [], false, false).unwrap();
+        std::fs::remove_file(dir.join("M.trace")).unwrap();
+        slean_olean::leantar::ltar::unpack(dirs, Cursor::new(archive), false, Some(0xab), false)
+            .unwrap_or_else(|e| panic!("{e}"));
+        let text = std::fs::read_to_string(dir.join("M.trace")).unwrap();
+        let got: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(got["depHash"], "00000000000000ab");
+        assert_eq!(got.get("slean").and_then(|v| v.as_str()), says, "{text}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 004 FR26: the object-graph compression of a module's three parts decompresses to them.
 #[test]
 fn a_module_s_parts_compress_and_decompress_to_themselves() {

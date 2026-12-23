@@ -1,5 +1,5 @@
 //! spec 017 FR61, DEC-13: standalone unit tests for `slean-lake`'s local package pack driver
-//! (`note_module_built`, `compact_touched_packages`, `flush_on_exit`, `install_signal_flush`).
+//! (`flush_on_exit`, `end_at_signals`).
 
 #[path = "../src/build/local_pack.rs"]
 mod local_pack;
@@ -25,13 +25,13 @@ impl ObjGraph for Empty {
 }
 
 fn make_pack(dotted: &str, tag: u8) -> Vec<u8> {
-    let githash = format!("{:040x}", tag as u64 + 1);
+    let version = format!("4.0.{}", tag);
     let bytes = Compactor::new(0x1000_0000)
         .write_part(
             &Empty,
             Child::Obj(0),
-            "4.36.0",
-            &githash,
+            &version,
+            slean_base::lean_release::GITHASH,
             slean_olean::header::FLAG_GMP,
             2,
         )
@@ -59,27 +59,6 @@ fn package_of_slean_extracts_lib_dir_and_pkg_name() {
     assert!(sp_local::package_of_slean(Path::new("/tmp/plain/Foo.slean")).is_none());
 }
 
-/// spec 017 FR61: `compact_touched_packages` compacts packages recorded via `note_module_built`
-/// once loose overlays exceed `threshold`.
-#[test]
-fn compact_touched_packages_compacts_past_threshold() {
-    let root = std::env::temp_dir().join(format!("slean-lake-lp-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    let lib = root.join("MyPkg/.lake/build/lib/lean");
-    std::fs::create_dir_all(lib.join("MyPkg")).unwrap();
-    for i in 0..3u8 {
-        let p = lib.join(format!("MyPkg/M{i}.slean"));
-        std::fs::write(&p, make_pack(&format!("MyPkg.M{i}"), i)).unwrap();
-        local_pack::note_module_built(&p);
-    }
-    let compacted = local_pack::compact_touched_packages(2);
-    assert_eq!(compacted.len(), 1);
-    assert_eq!(compacted[0].overlays_compacted, 3);
-    assert!(sp_local::package_pack_path(&lib, "MyPkg").is_file());
-    assert!(sp_local::list_loose_overlays(&lib).is_empty());
-    let _ = std::fs::remove_dir_all(&root);
-}
-
 /// spec 017 FR61: `flush_on_exit` flushes buffered in-memory modules from `mem_store::global()`
 /// into `<Pkg>.package.slean` and is idempotent on repeat calls.
 #[test]
@@ -100,8 +79,8 @@ fn flush_on_exit_flushes_mem_store_once_and_is_idempotent() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// spec 017 FR61, DEC-13: receiving `SIGTERM` while compiled modules are buffered in RAM flushes
-/// them into `<Pkg>.package.slean` before exiting with `128 + SIGTERM`.
+/// spec 017 FR61, DEC-13, spec 031 FR125: receiving `SIGTERM` while compiled modules are buffered in
+/// RAM flushes them into `<Pkg>.package.slean` before the signal ends the process.
 #[cfg(unix)]
 #[test]
 fn signal_flush_persists_in_memory_pack_on_sigterm() {
@@ -115,7 +94,7 @@ fn signal_flush_persists_in_memory_pack_on_sigterm() {
         mem_store::global()
             .put_module(&lib, "SigPkg", "SigPkg.M", make_pack("SigPkg.M", 7))
             .unwrap();
-        local_pack::install_signal_flush(|| {});
+        local_pack::end_at_signals(|| {});
         println!("READY");
         std::thread::sleep(std::time::Duration::from_secs(30));
         panic!("child was not terminated by SIGTERM");
@@ -159,11 +138,8 @@ fn signal_flush_persists_in_memory_pack_on_sigterm() {
     assert!(status.success());
 
     let exit = child.wait().unwrap();
-    assert_eq!(
-        exit.code(),
-        Some(128 + 15),
-        "exits 128 + SIGTERM after flush"
-    );
+    use std::os::unix::process::ExitStatusExt as _;
+    assert_eq!(exit.signal(), Some(15), "SIGTERM ends it after the flush");
     let pkg_path = sp_local::package_pack_path(&lib, "SigPkg");
     assert!(pkg_path.is_file(), "SIGTERM flushed SigPkg.package.slean");
     let pack = adapter::open_mapped(&pkg_path).unwrap();

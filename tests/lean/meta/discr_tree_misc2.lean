@@ -33,7 +33,7 @@ def MyNat := Nat
   IO.println s!"{format' () fmtNat d}"
   IO.println s!"{format' () fmtNat {}}"
   let t : DiscrTree.Trie Nat := (inh ()).default
-  IO.println s!"{repr (match t with | .node vs cs => (vs.size, cs.size) | .chain .. => (0, 1))}"
+  IO.println s!"{repr (match t with | .node vs cs => (vs.size, cs.size) | .chain .. => (0, 1) | _ => (0, 2))}"
   let withNote ← getFn (Unit → Unit → NonScalar → NonScalar → Expr → TermElabM String → TermElabM String) ``withInstancesTypeCheckNote
   let bad ← withLocalDeclD `x (mkConst ``MyNat) fun x => do
     mkLambdaFVars #[x] (mkApp2 (mkConst ``id [Level.one]) (mkConst ``Nat) x)

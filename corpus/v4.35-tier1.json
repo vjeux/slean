@@ -1,14 +1,89 @@
 {
-  "description": "Lean v4.35.0 flagship verification and compiler corpus (spec 036 FR5 Layer 4, Milestone 1).",
+  "description": "Smoke tier of Lean v4.35.0: public packages at the last commits their authors made for Lean v4.35 (October and November 2026), from a kernel checker and tactics to a C library, documentation, computer science and physics. Stock Lean v4.35.0 builds each; those on Mathlib with the release's tag of it. (google/anneal, listed before, is left out until somebody has built it with stock Lean.) Light packages come first.",
   "toolchain": "leanprover/lean4:v4.35.0",
   "packages": [
     {
-      "name": "google/anneal",
-      "url": "https://github.com/google/anneal",
-      "rev": "56aad5bb53ffd6bca927294d75f6df9f9c8f0486",
-      "category": "verification",
+      "name": "leanprover-community/batteries",
+      "url": "https://github.com/leanprover-community/batteries",
+      "rev": "66e469188fe07963e5cf666c7d4433f45b8131c5",
+      "category": "library",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "leanprover-community/repl",
+      "url": "https://github.com/leanprover-community/repl",
+      "rev": "58bdde1ff173117960083cc5a052a11d51c49ff1",
+      "category": "tooling",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "leanprover/leansqlite",
+      "url": "https://github.com/leanprover/leansqlite",
+      "rev": "4ed2f27ecf81792abc8ff848670ac4356d0c4794",
+      "category": "ffi",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "leanprover-community/aesop",
+      "url": "https://github.com/leanprover-community/aesop",
+      "rev": "4a174c490d8707121c4a9290800489f105d85e07",
+      "category": "tactics",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "digama0/lean4lean",
+      "url": "https://github.com/digama0/lean4lean",
+      "rev": "b3ad4b39d94526395d2f39682208c7bd6fb0c1f3",
+      "category": "kernel",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "leanprover/verso",
+      "url": "https://github.com/leanprover/verso",
+      "rev": "a9297ba911439963d6a71156bfdf5d46c07f090a",
+      "category": "docs",
+      "targets": [
+        "Verso",
+        "MultiVerso",
+        "VersoSearch",
+        "VersoBlog",
+        "VersoManual",
+        "VersoTutorial",
+        "VersoLiterate"
+      ],
       "pinned_toolchain": "leanprover/lean4:v4.35.0",
-      "notes": "Trusted Lean 4 MIR verification foundation at trusted/lean/ (36 prelude modules; 36/36 compile, 33/36 byte-identical on slean v4.35.0)"
+      "notes": "its libraries: the default targets build a sample site through elan"
+    },
+    {
+      "name": "leanprover/con-leche",
+      "url": "https://github.com/leanprover/con-leche",
+      "rev": "c11cd433a330e1e397172454553b684d471e725d",
+      "category": "kernel",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "leanprover/cslib",
+      "url": "https://github.com/leanprover/cslib",
+      "rev": "0b1e3680b43ad9cd482a66f183764f33fc8a4e8f",
+      "category": "cs",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0",
+      "mathlib": "56a005855ea17e0b0958f73ec801ae140b0a1679"
+    },
+    {
+      "name": "lean-dojo/FloatLib",
+      "url": "https://github.com/lean-dojo/FloatLib",
+      "rev": "acba2057e452f32f4ed4f06bb0adbeda5342ba92",
+      "category": "numerics",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0",
+      "mathlib": "56a005855ea17e0b0958f73ec801ae140b0a1679"
+    },
+    {
+      "name": "leanprover-community/physlib",
+      "url": "https://github.com/leanprover-community/physlib",
+      "rev": "acb218ef79a228b13865b4d0cadb0599ce82ad83",
+      "category": "physics",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0",
+      "mathlib": "56a005855ea17e0b0958f73ec801ae140b0a1679"
     }
   ]
 }

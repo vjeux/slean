@@ -2,30 +2,34 @@
 //!
 //! Organized cleanly under `engines/slean-ir/src/opt/` to stay disjoint from Cranelift lowering
 //! (`jit/mod.rs`, `jit/ops.rs`) and calling-convention work (`conv/`):
-//! - [`rc_opt`]: whole-program `Task`-freeness (single-threaded RC lowering), `isShared` constant
-//!   folding after an `inc`, and reference counts that cancel within a function.
+//! - [`rc_opt`]: `isShared` constant folding after an `inc`, and reference counts that cancel within
+//!   a function.
 
-pub mod cross_inline;
+pub mod own;
 pub mod rc_opt;
+pub mod reuse;
 
-use std::collections::{HashMap, HashSet};
+use crate::code::{FxMap, FxSet};
 use std::sync::Arc;
 
 use crate::code::{Code, FnId, name_of};
 use crate::interp::Env;
 use crate::jit::JitEnv;
 use crate::name::Name;
-use crate::types::{Alt, Arg, Decl, Expr, FnBody, Instr, JoinPointId, Param, Terminal, VarId};
+use crate::types::{
+    Alt, Arg, Decl, Expr, FnBody, Instr, JoinPointId, LitObj, LitVal, Nat, Param, Signature,
+    Terminal, VarId,
+};
 
-/// A lightweight `JitEnv` overlay that exposes module-local specialized clones (such as
-/// `<f>._slean_mono_0`) to `Jit::callee` without mutating the underlying `FileEnv`.
+/// A `JitEnv` with the declarations the passes over a module made or rewrote (such as the copies
+/// `<f>._slean_spec_<i>.<closure>`, spec 046 FR7) in front of `base`'s.
 pub struct OverlayEnv {
     base: Arc<dyn JitEnv>,
-    extra: HashMap<Name, Arc<Decl>>,
+    extra: FxMap<Name, Arc<Decl>>,
 }
 
 impl OverlayEnv {
-    pub fn new(base: Arc<dyn JitEnv>, extra: HashMap<Name, Arc<Decl>>) -> Self {
+    pub fn new(base: Arc<dyn JitEnv>, extra: FxMap<Name, Arc<Decl>>) -> Self {
         Self { base, extra }
     }
 }
@@ -39,10 +43,6 @@ impl Env for OverlayEnv {
     }
 
     fn symbol_stem(&self, f: &Name) -> String {
-        if self.extra.contains_key(f) {
-            let suffix = f.last_str().unwrap_or("_slean_opt");
-            return format!("{}{}", self.base.symbol_stem(&f.prefix()), suffix);
-        }
         self.base.symbol_stem(f)
     }
 
@@ -51,6 +51,10 @@ impl Env for OverlayEnv {
             return None;
         }
         self.base.export_name(f)
+    }
+
+    fn stock_links(&self, f: &Name) -> bool {
+        !self.extra.contains_key(f) && self.base.stock_links(f)
     }
 
     fn has_init_attr(&self, f: &Name) -> bool {
@@ -88,11 +92,18 @@ impl Env for OverlayEnv {
 }
 
 impl JitEnv for OverlayEnv {
-    fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
+    fn body(&self, f: &Name) -> Option<Arc<Decl>> {
         if let Some(d) = self.extra.get(f) {
             return Some(d.clone());
         }
-        self.base.decl(f)
+        self.base.body(f)
+    }
+
+    fn signature(&self, f: &Name) -> Option<Signature> {
+        if let Some(d) = self.extra.get(f) {
+            return Some(Signature::new(d.clone()));
+        }
+        self.base.signature(f)
     }
 
     fn jitted(&self, f: &Name) -> Option<usize> {
@@ -101,76 +112,6 @@ impl JitEnv for OverlayEnv {
         }
         self.base.jitted(f)
     }
-
-    fn facts(&self, f: &Name) -> Option<Arc<crate::facts::DeclFacts>> {
-        if self.extra.contains_key(f) {
-            return None;
-        }
-        self.base.facts(f)
-    }
-}
-
-/// Clones a `Decl::Fdecl` under a fresh local symbol name `new_name`, optionally renaming self-calls
-/// from `old_name` to `new_name` and/or remapping a subset of callees via `call_remap`.
-///
-/// Designed as a clean shared helper usable by constant/tag cloning and calling-convention
-/// specialization.
-pub fn clone_decl(decl: &Decl, new_name: Name, call_remap: &HashMap<Name, Name>) -> Option<Decl> {
-    let Decl::Fdecl {
-        params,
-        ty,
-        body,
-        info,
-        ..
-    } = decl
-    else {
-        return None;
-    };
-    let body = remap_calls(body, call_remap);
-    Some(Decl::Fdecl {
-        name: new_name,
-        params: params.clone(),
-        ty: ty.clone(),
-        body,
-        info: info.clone(),
-    })
-}
-
-/// Rewrites every direct `Expr::Fap(f, args)` in `b` whose `f` appears in `remap` to its mapped
-/// target name. Partial applications (`Expr::Pap`) keep the original exported function so closure
-/// ABI and equality are preserved.
-pub fn remap_calls(b: &FnBody, remap: &HashMap<Name, Name>) -> FnBody {
-    if remap.is_empty() {
-        return b.clone();
-    }
-    let instrs = b
-        .instrs
-        .iter()
-        .map(|i| match i {
-            Instr::Vdecl(x, ty, Expr::Fap(f, args)) => {
-                let target = remap.get(f).cloned().unwrap_or_else(|| f.clone());
-                Instr::Vdecl(*x, ty.clone(), Expr::Fap(target, args.clone()))
-            }
-            Instr::Jdecl(j, ps, jb) => Instr::Jdecl(*j, ps.clone(), remap_calls(jb, remap)),
-            other => other.clone(),
-        })
-        .collect();
-    let term = match &b.term {
-        Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
-            tid: tid.clone(),
-            x: *x,
-            x_ty: x_ty.clone(),
-            alts: alts
-                .iter()
-                .map(|a| match a {
-                    Alt::Ctor(c, ab) => Alt::Ctor(c.clone(), remap_calls(ab, remap)),
-                    Alt::Default(ab) => Alt::Default(remap_calls(ab, remap)),
-                })
-                .collect(),
-        },
-        t => t.clone(),
-    };
-    FnBody { instrs, term }
 }
 
 /// Computes `max_var` and `max_jp` present in `params` and `b` so `DeclInfo` stays accurate after
@@ -202,62 +143,89 @@ pub(crate) fn recompute_max_ids(params: &[Param], b: &FnBody) -> (VarId, JoinPoi
     (mv, mj)
 }
 
+/// The variable each of `params` is when they are given `args`. An erased argument is `box(0)` in a
+/// variable of its own, added to `out`, as Lean's C passes it: the parameter may be used where an
+/// instruction takes a variable (`inc`, `dec`, a projection), which an [`Arg::Erased`] is not.
+pub(crate) fn bind_args(
+    params: &[Param],
+    args: &[Arg],
+    next_var: &mut VarId,
+    out: &mut Vec<Instr>,
+) -> FxMap<VarId, VarId> {
+    let bound = params.iter().zip(args).map(|(p, a)| match a {
+        Arg::Var(v) => (p.x, *v),
+        Arg::Erased => {
+            *next_var += 1;
+            out.push(Instr::Vdecl(*next_var, p.ty.clone(), BOXED_ZERO));
+            (p.x, *next_var)
+        }
+    });
+    bound.collect()
+}
+
+/// What an erased value is in compiled code: `box(0)`.
+pub(crate) const BOXED_ZERO: Expr = Expr::Lit(LitVal::Num(Nat::Small(0)), LitObj(0));
+
 /// Substitutes variable occurrences in `b` according to `map` (binders unchanged).
-pub(crate) fn subst_vars<S: std::hash::BuildHasher>(
-    b: &FnBody,
-    map: &HashMap<VarId, Arg, S>,
-) -> FnBody {
+pub(crate) fn subst_vars(b: &FnBody, map: &FxMap<VarId, VarId>) -> FnBody {
     if map.is_empty() {
         return b.clone();
     }
-    let get_arg = |a: &Arg| -> Arg {
-        match a {
-            Arg::Var(x) => map.get(x).copied().unwrap_or(Arg::Var(*x)),
-            Arg::Erased => Arg::Erased,
-        }
-    };
-    let get_var = |x: VarId| -> VarId {
-        match map.get(&x) {
-            Some(Arg::Var(y)) => *y,
-            _ => x,
-        }
-    };
-    let get_args = |args: &[Arg]| -> Vec<Arg> { args.iter().map(get_arg).collect() };
-
-    let instrs = b
-        .instrs
-        .iter()
-        .map(|i| match i {
+    let mut cur_map = map.clone();
+    let mut instrs = Vec::with_capacity(b.instrs.len());
+    for i in &b.instrs {
+        let get_var = |m: &FxMap<VarId, VarId>, x: VarId| rename_v(x, m);
+        let get_arg = |m: &FxMap<VarId, VarId>, a: &Arg| rename_arg(a, m);
+        let get_args = |m: &FxMap<VarId, VarId>, args: &[Arg]| -> Vec<Arg> {
+            args.iter().map(|a| get_arg(m, a)).collect()
+        };
+        let ni = match i {
             Instr::Vdecl(x, ty, e) => {
                 let e = match e {
-                    Expr::Ctor(c, a) => Expr::Ctor(c.clone(), get_args(a)),
-                    Expr::Reset(n, y) => Expr::Reset(*n, get_var(*y)),
-                    Expr::Reuse(y, c, u, a) => Expr::Reuse(get_var(*y), c.clone(), *u, get_args(a)),
-                    Expr::Proj(n, y) => Expr::Proj(*n, get_var(*y)),
-                    Expr::UProj(n, y) => Expr::UProj(*n, get_var(*y)),
-                    Expr::SProj(n, o, y) => Expr::SProj(*n, *o, get_var(*y)),
-                    Expr::Fap(f, a) => Expr::Fap(f.clone(), get_args(a)),
-                    Expr::Pap(f, a) => Expr::Pap(f.clone(), get_args(a)),
-                    Expr::Ap(y, a) => Expr::Ap(get_var(*y), get_args(a)),
-                    Expr::Box(t, y) => Expr::Box(t.clone(), get_var(*y)),
-                    Expr::Unbox(y) => Expr::Unbox(get_var(*y)),
+                    Expr::Ctor(c, a) => Expr::Ctor(c.clone(), get_args(&cur_map, a)),
+                    Expr::Reset(n, y) => Expr::Reset(*n, get_var(&cur_map, *y)),
+                    Expr::Reuse(y, c, u, a) => {
+                        Expr::Reuse(get_var(&cur_map, *y), c.clone(), *u, get_args(&cur_map, a))
+                    }
+                    Expr::Proj(n, y) => Expr::Proj(*n, get_var(&cur_map, *y)),
+                    Expr::UProj(n, y) => Expr::UProj(*n, get_var(&cur_map, *y)),
+                    Expr::SProj(n, o, y) => Expr::SProj(*n, *o, get_var(&cur_map, *y)),
+                    Expr::Fap(f, a) => Expr::Fap(f.clone(), get_args(&cur_map, a)),
+                    Expr::Pap(f, a) => Expr::Pap(f.clone(), get_args(&cur_map, a)),
+                    Expr::Ap(y, a) => Expr::Ap(get_var(&cur_map, *y), get_args(&cur_map, a)),
+                    Expr::Box(t, y) => Expr::Box(t.clone(), get_var(&cur_map, *y)),
+                    Expr::Unbox(y) => Expr::Unbox(get_var(&cur_map, *y)),
                     Expr::Lit(v, o) => Expr::Lit(v.clone(), *o),
-                    Expr::IsShared(y) => Expr::IsShared(get_var(*y)),
+                    Expr::IsShared(y) => Expr::IsShared(get_var(&cur_map, *y)),
                 };
+                // Shadowing hygiene: any subsequent reference to `x` refers to this new binding.
+                cur_map.remove(x);
                 Instr::Vdecl(*x, ty.clone(), e)
             }
-            Instr::Jdecl(j, ps, jb) => Instr::Jdecl(*j, ps.clone(), subst_vars(jb, map)),
-            Instr::Set(x, n, a) => Instr::Set(get_var(*x), *n, get_arg(a)),
-            Instr::SetTag(x, c) => Instr::SetTag(get_var(*x), *c),
-            Instr::USet(x, n, y) => Instr::USet(get_var(*x), *n, get_var(*y)),
-            Instr::SSet(x, n, o, y, t) => Instr::SSet(get_var(*x), *n, *o, get_var(*y), t.clone()),
+            Instr::Jdecl(j, ps, jb) => {
+                let mut jmap = cur_map.clone();
+                for p in ps {
+                    jmap.remove(&p.x);
+                }
+                Instr::Jdecl(*j, ps.clone(), subst_vars(jb, &jmap))
+            }
+            Instr::Set(x, n, a) => Instr::Set(get_var(&cur_map, *x), *n, get_arg(&cur_map, a)),
+            Instr::SetTag(x, c) => Instr::SetTag(get_var(&cur_map, *x), *c),
+            Instr::USet(x, n, y) => Instr::USet(get_var(&cur_map, *x), *n, get_var(&cur_map, *y)),
+            Instr::SSet(x, n, o, y, t) => Instr::SSet(
+                get_var(&cur_map, *x),
+                *n,
+                *o,
+                get_var(&cur_map, *y),
+                t.clone(),
+            ),
             Instr::Inc {
                 x,
                 n,
                 check,
                 persistent,
             } => Instr::Inc {
-                x: get_var(*x),
+                x: get_var(&cur_map, *x),
                 n: *n,
                 check: *check,
                 persistent: *persistent,
@@ -268,58 +236,68 @@ pub(crate) fn subst_vars<S: std::hash::BuildHasher>(
                 check,
                 persistent,
             } => Instr::Dec {
-                x: get_var(*x),
+                x: get_var(&cur_map, *x),
                 n: *n,
                 check: *check,
                 persistent: *persistent,
             },
-            Instr::Del(x) => Instr::Del(get_var(*x)),
-        })
-        .collect();
+            Instr::Del(x) => Instr::Del(get_var(&cur_map, *x)),
+        };
+        instrs.push(ni);
+    }
+    let get_arg_t = |a: &Arg| rename_arg(a, &cur_map);
+    let get_var_t = |x: VarId| rename_v(x, &cur_map);
+    let get_args_t = |args: &[Arg]| -> Vec<Arg> { args.iter().map(get_arg_t).collect() };
     let term = match &b.term {
         Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
             tid: tid.clone(),
-            x: get_var(*x),
+            x: get_var_t(*x),
             x_ty: x_ty.clone(),
             alts: alts
                 .iter()
                 .map(|a| match a {
-                    Alt::Ctor(c, ab) => Alt::Ctor(c.clone(), subst_vars(ab, map)),
-                    Alt::Default(ab) => Alt::Default(subst_vars(ab, map)),
+                    Alt::Ctor(c, ab) => Alt::Ctor(c.clone(), subst_vars(ab, &cur_map)),
+                    Alt::Default(ab) => Alt::Default(subst_vars(ab, &cur_map)),
                 })
                 .collect(),
         },
-        Terminal::Ret(a) => Terminal::Ret(get_arg(a)),
-        Terminal::Jmp(j, a) => Terminal::Jmp(*j, get_args(a)),
+        Terminal::Ret(a) => Terminal::Ret(get_arg_t(a)),
+        Terminal::Jmp(j, a) => Terminal::Jmp(*j, get_args_t(a)),
         Terminal::Unreachable => Terminal::Unreachable,
     };
     FnBody { instrs, term }
 }
 
-/// Alpha-renames every `VarId` and `JoinPointId` locally bound inside `b` to fresh ids starting
-/// at `*next_var` / `*next_jp`. Free variables (outer bindings / parameters) are left untouched.
-pub fn alpha_rename_body(b: &FnBody, next_var: &mut u32, next_jp: &mut u32) -> FnBody {
-    let mut vmap: HashMap<VarId, VarId> = HashMap::new();
-    let mut jmap: HashMap<JoinPointId, JoinPointId> = HashMap::new();
-    alpha_rename_go(b, &mut vmap, &mut jmap, next_var, next_jp)
+/// A copy of `b` for another place: every variable and join point it binds under a fresh number (after
+/// `*next_var` and `*next_jp`), its free variables as `vars` says (its parameters, given their
+/// arguments), any other as it is. In one pass: a variable is looked up by the number it has in `b`,
+/// never by one it was just given, so that a fresh number that is also a parameter's is not taken for
+/// it (spec 046 FR8).
+pub(crate) fn alpha_rename_body(
+    b: &FnBody,
+    mut vars: FxMap<VarId, VarId>,
+    next_var: &mut u32,
+    next_jp: &mut u32,
+) -> FnBody {
+    alpha_rename_go(b, &mut vars, &mut FxMap::default(), next_var, next_jp)
 }
 
-fn rename_v(v: VarId, vmap: &HashMap<VarId, VarId>) -> VarId {
+fn rename_v(v: VarId, vmap: &FxMap<VarId, VarId>) -> VarId {
     vmap.get(&v).copied().unwrap_or(v)
 }
 
-fn rename_arg(a: &Arg, vmap: &HashMap<VarId, VarId>) -> Arg {
+fn rename_arg(a: &Arg, vmap: &FxMap<VarId, VarId>) -> Arg {
     match a {
         Arg::Var(v) => Arg::Var(rename_v(*v, vmap)),
         Arg::Erased => Arg::Erased,
     }
 }
 
-fn rename_args(args: &[Arg], vmap: &HashMap<VarId, VarId>) -> Vec<Arg> {
+fn rename_args(args: &[Arg], vmap: &FxMap<VarId, VarId>) -> Vec<Arg> {
     args.iter().map(|a| rename_arg(a, vmap)).collect()
 }
 
-fn rename_expr(e: &Expr, vmap: &HashMap<VarId, VarId>) -> Expr {
+fn rename_expr(e: &Expr, vmap: &FxMap<VarId, VarId>) -> Expr {
     match e {
         Expr::Ctor(ci, args) => Expr::Ctor(ci.clone(), rename_args(args, vmap)),
         Expr::Reset(n, x) => Expr::Reset(*n, rename_v(*x, vmap)),
@@ -344,8 +322,8 @@ fn rename_expr(e: &Expr, vmap: &HashMap<VarId, VarId>) -> Expr {
 
 fn alpha_rename_go(
     b: &FnBody,
-    vmap: &mut HashMap<VarId, VarId>,
-    jmap: &mut HashMap<JoinPointId, JoinPointId>,
+    vmap: &mut FxMap<VarId, VarId>,
+    jmap: &mut FxMap<JoinPointId, JoinPointId>,
     next_var: &mut u32,
     next_jp: &mut u32,
 ) -> FnBody {
@@ -456,16 +434,16 @@ fn alpha_rename_go(
 /// targets a dominating `Instr::Jdecl`. Returns `Err(bad_var)` on the first undefined `VarId` (or
 /// `Err(u32::MAX)` on an undefined `JoinPointId`).
 pub fn verify_vars_defined(params: &[Param], body: &FnBody) -> Result<(), VarId> {
-    let mut vars: HashSet<VarId> = params.iter().map(|p| p.x).collect();
-    let mut jps: HashSet<JoinPointId> = HashSet::new();
+    let mut vars: FxSet<VarId> = params.iter().map(|p| p.x).collect();
+    let mut jps: FxSet<JoinPointId> = FxSet::default();
     verify_body_go(body, &mut vars, &mut jps)
 }
 
-fn check_var(v: VarId, vars: &HashSet<VarId>) -> Result<(), VarId> {
+fn check_var(v: VarId, vars: &FxSet<VarId>) -> Result<(), VarId> {
     if vars.contains(&v) { Ok(()) } else { Err(v) }
 }
 
-fn check_args(args: &[Arg], vars: &HashSet<VarId>) -> Result<(), VarId> {
+fn check_args(args: &[Arg], vars: &FxSet<VarId>) -> Result<(), VarId> {
     for a in args {
         if let Arg::Var(v) = a {
             check_var(*v, vars)?;
@@ -476,8 +454,8 @@ fn check_args(args: &[Arg], vars: &HashSet<VarId>) -> Result<(), VarId> {
 
 fn verify_body_go(
     b: &FnBody,
-    vars: &mut HashSet<VarId>,
-    jps: &mut HashSet<JoinPointId>,
+    vars: &mut FxSet<VarId>,
+    jps: &mut FxSet<JoinPointId>,
 ) -> Result<(), VarId> {
     for i in &b.instrs {
         match i {

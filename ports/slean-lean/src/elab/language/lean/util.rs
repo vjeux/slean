@@ -63,6 +63,15 @@ fn raw_end_pos(text: &FileMap) -> Nat {
 /// `FileMap.rangeContainsHoverPos text r hoverPos includeStop`: whether `r` contains `hoverPos`,
 /// its end included when `r` ends at the end of the file.
 #[lean_obj::lean_export("Lean.FileMap.rangeContainsHoverPos", boxed)]
+pub fn file_map_range_contains_hover_pos_entry(
+    text: &FileMap,
+    r: &Range,
+    hover_pos: &PosRaw,
+    include_stop: bool,
+) -> bool {
+    crate::env::raw_fields::read_the_file();
+    file_map_range_contains_hover_pos(text, r, hover_pos, include_stop)
+}
 pub fn file_map_range_contains_hover_pos(
     text: &FileMap,
     r: &Range,
@@ -76,6 +85,22 @@ pub fn file_map_range_contains_hover_pos(
 /// `FileMap.rangeOverlapsRequestedRange text documentRange requestedRange
 /// includeDocumentRangeStop includeRequestedRangeStop`.
 #[lean_obj::lean_export("Lean.FileMap.rangeOverlapsRequestedRange", boxed)]
+pub fn file_map_range_overlaps_requested_range_entry(
+    text: &FileMap,
+    document_range: &Range,
+    requested_range: &Range,
+    include_document_range_stop: bool,
+    include_requested_range_stop: bool,
+) -> bool {
+    crate::env::raw_fields::read_the_file();
+    file_map_range_overlaps_requested_range(
+        text,
+        document_range,
+        requested_range,
+        include_document_range_stop,
+        include_requested_range_stop,
+    )
+}
 pub fn file_map_range_overlaps_requested_range(
     text: &FileMap,
     document_range: &Range,
@@ -95,6 +120,22 @@ pub fn file_map_range_overlaps_requested_range(
 /// `FileMap.rangeIncludesRequestedRange text documentRange requestedRange
 /// includeDocumentRangeStop includeRequestedRangeStop`.
 #[lean_obj::lean_export("Lean.FileMap.rangeIncludesRequestedRange", boxed)]
+pub fn file_map_range_includes_requested_range_entry(
+    text: &FileMap,
+    document_range: &Range,
+    requested_range: &Range,
+    include_document_range_stop: bool,
+    include_requested_range_stop: bool,
+) -> bool {
+    crate::env::raw_fields::read_the_file();
+    file_map_range_includes_requested_range(
+        text,
+        document_range,
+        requested_range,
+        include_document_range_stop,
+        include_requested_range_stop,
+    )
+}
 pub fn file_map_range_includes_requested_range(
     text: &FileMap,
     document_range: &Range,
@@ -234,6 +275,15 @@ fn snap_range(snap: &SnapshotTask<SnapshotTree>, no_stx: bool) -> Result<Range, 
 /// snapshot task (in pre-order) whose syntax contains `hoverPos` and that has one, waiting on the
 /// tasks on the way; subtrees that do not contain the position are skipped unforced.
 #[lean_obj::lean_export("Lean.Language.SnapshotTree.findInfoTreeAtPos", boxed)]
+pub fn snapshot_tree_find_info_tree_at_pos_entry(
+    text: FileMap,
+    tree: SnapshotTree,
+    hover_pos: PosRaw,
+    include_stop: bool,
+) -> lean_types::Task<LOption<InfoTree>> {
+    crate::env::raw_fields::read_the_file();
+    snapshot_tree_find_info_tree_at_pos(text, tree, hover_pos, include_stop)
+}
 pub fn snapshot_tree_find_info_tree_at_pos(
     text: FileMap,
     tree: SnapshotTree,
@@ -407,6 +457,14 @@ pub fn snapshot_tree_collect_messages_in_range(
     "_private.Lean.Language.Lean.Util.0.Lean.Language.Lean.findCmdParsedSnap.containsHoverPos",
     boxed
 )]
+pub fn find_cmd_parsed_snap_contains_hover_pos_entry(
+    text: &FileMap,
+    hover_pos: &PosRaw,
+    cmd_parsed: &CommandParsedSnapshot,
+) -> bool {
+    crate::env::raw_fields::read_the_file();
+    find_cmd_parsed_snap_contains_hover_pos(text, hover_pos, cmd_parsed)
+}
 pub fn find_cmd_parsed_snap_contains_hover_pos(
     text: &FileMap,
     hover_pos: &PosRaw,
@@ -438,6 +496,14 @@ pub fn find_cmd_parsed_snap_is_after_hover_pos(
 #[lean_obj::lean_export(
     "_private.Lean.Language.Lean.Util.0.Lean.Language.Lean.findCmdParsedSnap.go"
 )]
+pub fn find_cmd_parsed_snap_go_entry(
+    text: FileMap,
+    hover_pos: PosRaw,
+    cmd_parsed: CommandParsedSnapshot,
+) -> lean_types::Task<LOption<CommandParsedSnapshot>> {
+    crate::env::raw_fields::read_the_file();
+    find_cmd_parsed_snap_go(text, hover_pos, cmd_parsed)
+}
 pub fn find_cmd_parsed_snap_go(
     text: FileMap,
     hover_pos: PosRaw,
@@ -478,6 +544,14 @@ fn go_closure(text: &FileMap, hover_pos: &PosRaw) -> Closure {
 /// `findCmdParsedSnap initSnap text hoverPos`: the first command snapshot containing
 /// `hoverPos`, asynchronously.
 #[lean_obj::lean_export("Lean.Language.Lean.findCmdParsedSnap")]
+pub fn find_cmd_parsed_snap_entry(
+    init_snap: HeaderParsedSnapshot,
+    text: FileMap,
+    hover_pos: PosRaw,
+) -> lean_types::Task<LOption<CommandParsedSnapshot>> {
+    crate::env::raw_fields::read_the_file();
+    find_cmd_parsed_snap(init_snap, text, hover_pos)
+}
 pub fn find_cmd_parsed_snap(
     init_snap: HeaderParsedSnapshot,
     text: FileMap,
@@ -514,6 +588,15 @@ fn cmd_parsed_snap(init_snap: &HeaderParsedSnapshot, text: &FileMap, hover_pos: 
 /// command snapshot task containing `hoverPos` (the info tree possibly of a nested snapshot,
 /// else the command's own), asynchronously.
 #[lean_obj::lean_export("Lean.Language.Lean.findCmdDataAtPos", boxed)]
+pub fn find_cmd_data_at_pos_entry(
+    init_snap: HeaderParsedSnapshot,
+    text: FileMap,
+    hover_pos: PosRaw,
+    include_stop: bool,
+) -> lean_types::Task<LOption<Prod<Syntax, InfoTree>>> {
+    crate::env::raw_fields::read_the_file();
+    find_cmd_data_at_pos(init_snap, text, hover_pos, include_stop)
+}
 pub fn find_cmd_data_at_pos(
     init_snap: HeaderParsedSnapshot,
     text: FileMap,
@@ -621,6 +704,15 @@ fn find_cmd_data_at_pos_info_tree(
 /// `findInfoTreeAtPos initSnap text hoverPos includeStop`: the info tree of
 /// [`find_cmd_data_at_pos`], asynchronously.
 #[lean_obj::lean_export("Lean.Language.Lean.findInfoTreeAtPos", boxed)]
+pub fn find_info_tree_at_pos_entry(
+    init_snap: HeaderParsedSnapshot,
+    text: FileMap,
+    hover_pos: PosRaw,
+    include_stop: bool,
+) -> lean_types::Task<LOption<InfoTree>> {
+    crate::env::raw_fields::read_the_file();
+    find_info_tree_at_pos(init_snap, text, hover_pos, include_stop)
+}
 pub fn find_info_tree_at_pos(
     init_snap: HeaderParsedSnapshot,
     text: FileMap,

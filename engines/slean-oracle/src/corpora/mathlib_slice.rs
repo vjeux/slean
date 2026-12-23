@@ -31,6 +31,7 @@ pub fn build_project(
     env: &[(String, String)],
     version: &str,
 ) -> Result<PathBuf, String> {
+    ctx.reference.check_project(src)?;
     let dir = ctx.work.join(name);
     let mut k = KeyBuilder::new("lake-project");
     k.hash(ctx.reference_id)
