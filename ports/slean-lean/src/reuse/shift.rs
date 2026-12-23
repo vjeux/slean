@@ -11,7 +11,9 @@ use lean_types::lean::data::declaration_range::{
     DeclarationRange, DeclarationRangeApi as _, DeclarationRanges, DeclarationRangesApi as _,
 };
 use lean_types::lean::data::lsp::basic_aux::{self as lsp, PositionApi as _, RangeApi as _};
-use lean_types::lean::data::lsp::internal::{DeclInfo, DeclInfoApi as _};
+use lean_types::lean::data::lsp::internal::{
+    DeclInfo, DeclInfoApi as _, Location, LocationApi as _,
+};
 use lean_types::lean::data::position::{Position, PositionApi as _};
 use lean_types::lean::language::basic::{
     DiagnosticsApi as _, Snapshot, SnapshotApi as _, SnapshotTaskApi as _, SnapshotTree,
@@ -32,9 +34,12 @@ pub fn line_of(text: &str, at: usize) -> u64 {
 /// The lines that an edit moves, and by how many.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Shift {
-    /// The line that the edited commands start on, in the old text, from 0.
+    /// Where the edited commands start, the same place in both texts: the line, from 0, and its columns before that, as
+    /// Lean counts them and as a language client does.
     edited: u64,
-    /// The line that the commands below them start on, the first on it.
+    column: u64,
+    character: u64,
+    /// The line that the commands below them start on, in the old text, the first on it.
     below: u64,
     /// How many lines down these move; up, when negative.
     by: i64,
@@ -62,8 +67,12 @@ impl Shift {
         if was.is_none() || was != now.and_then(|at| indentation(new, at)) {
             return Err("a later command shares a line with the edit".into());
         }
+        let edited = edited.min(old.len());
+        let first = &old[old[..edited].rfind('\n').map_or(0, |i| i + 1)..edited];
         Ok(Shift {
             edited: line_of(old, edited),
+            column: first.chars().count() as u64,
+            character: slean_base::utf16::columns_of(first),
             below: line_of(old, below),
             by: super::fast::line_shift(old, new, e),
         })
@@ -74,57 +83,84 @@ impl Shift {
         self.by == 0
     }
 
-    /// Whether the line `n` of the old text, from 0, is above the edited commands'.
-    pub fn stays(self, n: &Nat) -> bool {
-        n.to_u64().is_some_and(|line| line < self.edited)
+    /// Whether the place on the line `line`, from 0, at `column` is above the edited commands, whose column on their
+    /// first line is `first`, counted alike. A range may end where they start (`end`).
+    fn stays(self, line: &Nat, column: &Nat, first: u64, end: bool) -> bool {
+        let before = |c: u64| c < first || (end && c == first);
+        line.to_u64().is_some_and(|line| {
+            line < self.edited || (line == self.edited && column.to_u64().is_some_and(before))
+        })
     }
 
-    /// Where the line `n` of the old text is in the new one, both from 0. `None`: it was one of the edited commands'.
-    pub fn line(self, n: &Nat) -> Option<Nat> {
+    /// The line of that place in the new text. `None`: it was in the edited commands.
+    fn line(self, line: &Nat, column: &Nat, first: u64, end: bool) -> Option<Nat> {
         let by = Nat::from_u64(self.by.unsigned_abs());
-        match n.to_u64() {
-            _ if self.stays(n) => Some(n.clone()),
+        match line.to_u64() {
+            _ if self.stays(line, column, first, end) => Some(line.clone()),
             Some(line) if line < self.below => None,
-            _ if self.by < 0 => Some(n.sub(&by)),
-            _ => Some(n.add(&by)),
+            _ if self.by < 0 => Some(line.sub(&by)),
+            _ => Some(line.add(&by)),
         }
+    }
+
+    /// Where a language client's place is, whose lines count from 0.
+    fn lsp_line(self, line: &Nat, character: &Nat, end: bool) -> Option<Nat> {
+        self.line(line, character, self.character, end)
     }
 
     /// Where Lean's position `p` is, whose lines count from 1. (No text has a line 0.)
-    pub fn position(self, p: &Position) -> Option<Position> {
+    fn position(self, p: &Position, end: bool) -> Option<Position> {
         let one = Nat::small(1);
-        match p.line().is_zero() {
-            true => Some(p.clone()),
-            false => {
-                let line = self.line(&p.line().sub(&one))?.add(&one);
-                Some(p.clone().with_line(line))
-            }
+        if p.line().is_zero() {
+            return Some(p.clone());
         }
+        let line = self.line(&p.line().sub(&one), p.column(), self.column, end)?;
+        Some(p.clone().with_line(line.add(&one)))
     }
 
-    /// Where a language client's range `r` is, whose lines count from 0.
+    /// Where a language client's range `r` is.
     pub fn lsp_range(self, r: &lsp::Range) -> Option<lsp::Range> {
-        let place = |p: &lsp::Position| Some(p.clone().with_line(self.line(p.line())?));
-        let (start, end) = (place(r.start())?, place(r.end())?);
+        let place = |p: &lsp::Position, end| {
+            let line = self.lsp_line(p.line(), p.character(), end)?;
+            Some(p.clone().with_line(line))
+        };
+        let (start, end) = (place(r.start(), false)?, place(r.end(), true)?);
         Some(r.clone().with_start(start).with_end(end))
     }
 
     /// Where an `.ilean` says that a declaration is.
     pub fn decl_info(self, d: &DeclInfo) -> Option<DeclInfo> {
+        let line = |line, character, end| self.lsp_line(line, character, end);
+        let (start, end) = (d.range_start_pos_character(), d.range_end_pos_character());
+        let selected = d.selection_range_start_pos_character();
+        let selected_end = d.selection_range_end_pos_character();
         Some(DeclInfo::mk(
-            self.line(d.range_start_pos_line())?,
-            d.range_start_pos_character().clone(),
-            self.line(d.range_end_pos_line())?,
-            d.range_end_pos_character().clone(),
-            self.line(d.selection_range_start_pos_line())?,
-            d.selection_range_start_pos_character().clone(),
-            self.line(d.selection_range_end_pos_line())?,
-            d.selection_range_end_pos_character().clone(),
+            line(d.range_start_pos_line(), start, false)?,
+            start.clone(),
+            line(d.range_end_pos_line(), end, true)?,
+            end.clone(),
+            line(d.selection_range_start_pos_line(), selected, false)?,
+            selected.clone(),
+            line(d.selection_range_end_pos_line(), selected_end, true)?,
+            selected_end.clone(),
+        ))
+    }
+
+    /// Where an `.ilean` says that a name is used or declared.
+    pub fn location(self, l: &Location) -> Option<Location> {
+        let (start, end) = (l.start_pos_character(), l.end_pos_character());
+        Some(Location::mk(
+            self.lsp_line(l.start_pos_line(), start, false)?,
+            start.clone(),
+            self.lsp_line(l.end_pos_line(), end, true)?,
+            end.clone(),
+            l.parent_decl().clone(),
         ))
     }
 
     fn declaration_range(self, d: &DeclarationRange) -> Option<DeclarationRange> {
-        let (pos, end) = (self.position(d.pos())?, self.position(d.end_pos())?);
+        let pos = self.position(d.pos(), false)?;
+        let end = self.position(d.end_pos(), true)?;
         Some(d.clone().with_pos(pos).with_end_pos(end))
     }
 
@@ -146,17 +182,67 @@ impl Shift {
         Some(Obj::new_ctor(0, [text.clone(), range.into_obj()], 0).finish())
     }
 
+    /// What the command says whose bytes in the old text are `at`: its messages.
+    pub fn said_by(self, old: &str, at: (usize, usize)) -> Said {
+        // (the line that the next command starts on isn't its own; the one that the file ends on is)
+        let last = match at.1 < old.len() {
+            true => at.1.saturating_sub(1).max(at.0),
+            false => old.len(),
+        };
+        Said {
+            shift: self,
+            first: line_of(old, at.0),
+            last: line_of(old, last),
+        }
+    }
+}
+
+/// [`Shift`] for the messages of one command below the edit. One in its own lines moves with them, and one above the
+/// edit stays. Any other place is one that a program made: at another command below the edit, or a number that stands in
+/// the program. Only the command itself can say where that is now.
+#[derive(Clone, Copy, Debug)]
+pub struct Said {
+    shift: Shift,
+    /// The lines the command stands on in the old text, from 0.
+    first: u64,
+    last: u64,
+}
+
+impl Said {
+    /// Whether the line `line`, from 0, is one of the command's own.
+    fn owns(self, line: &Nat) -> bool {
+        let own = self.first..=self.last;
+        line.to_u64().is_some_and(|l| own.contains(&l))
+    }
+
+    fn position(self, p: &Position, end: bool) -> Option<Position> {
+        let line = p.line().sub(&Nat::small(1));
+        let above = self.shift.stays(&line, p.column(), self.shift.column, end);
+        match above || self.owns(&line) {
+            true => self.shift.position(p, end),
+            false => None,
+        }
+    }
+
+    /// Where the range `r` of a diagnostic is that's in the command's own lines; `None` for any other.
+    pub fn own_range(self, r: &lsp::Range) -> Option<lsp::Range> {
+        match self.owns(r.start().line()) && self.owns(r.end().line()) {
+            true => self.shift.lsp_range(r),
+            false => None,
+        }
+    }
+
     fn message(self, m: &BaseMessage<MessageData>) -> Option<BaseMessage<MessageData>> {
         use lean_types::lean::message::BaseMessageApi as _;
         let end = match m.end_pos().get() {
-            Some(end) => lean_types::Option::some(self.position(end)?),
+            Some(end) => lean_types::Option::some(self.position(end, true)?),
             None => lean_types::Option::none(),
         };
-        let pos = self.position(m.pos())?;
+        let pos = self.position(m.pos(), false)?;
         Some(m.clone().with_pos(pos).with_end_pos(end))
     }
 
-    /// The messages of a command below the edit. `None` where one is in the edited commands' lines.
+    /// The messages, moved. `None` where only the command can say where one is.
     pub fn log(self, log: &MessageLog) -> Option<MessageLog> {
         use lean_types::lean::data::persistent_array::PersistentArray;
         use lean_types::lean::message::MessageLogApi as _;
@@ -173,8 +259,7 @@ impl Shift {
         Some(log.with_unreported(unreported))
     }
 
-    /// A snapshot of a command below the edit with its messages moved, their interactive diagnostics, a cache of them,
-    /// left out.
+    /// A snapshot of the command with its messages moved, their interactive diagnostics, a cache of them, left out.
     pub fn snapshot(self, s: &Snapshot) -> Option<Snapshot> {
         let d = s.diagnostics().clone();
         let log = self.log(d.msg_log())?;

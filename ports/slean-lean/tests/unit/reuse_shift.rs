@@ -1,36 +1,50 @@
 //! Unit tests of `slean_lean::reuse::shift` (the crate's library has no unit-test target: spec 004 FR34).
 
 use lean_obj::Nat;
-use lean_types::lean::data::position::Position;
+use lean_types::lean::data::lsp::basic_aux as lsp;
 use lean_types::prelude::*;
 use slean_lean::reuse::fast::edit;
-use slean_lean::reuse::shift::Shift;
+use slean_lean::reuse::shift::{Said, Shift};
 
-/// Where `Shift` puts each line, from 0, of a text of nine lines whose edited command stands on the lines 3 and 4.
-fn places(new_command: &str, lines: impl IntoIterator<Item = Nat>) -> Vec<Option<Nat>> {
-    let old = "0\n1\n2\n3\n4\n5\n6\n7\n8\n";
-    let new = old.replace("3\n4\n", new_command);
-    let shift = Shift::of(old, &new, &edit(old, &new).unwrap(), 6, 10).unwrap();
-    lines.into_iter().map(|n| shift.line(&n)).collect()
+/// A text of nine lines whose edited command begins on the line 3, after another one, and ends with the line 4; the one
+/// that begins there has a character of two UTF-16 units.
+const OLD: &str = "0\n1\n2\n𝔸 3\n4\n5\n6\n7\n8\n";
+
+fn shift(command: &str) -> Shift {
+    let new = OLD.replace("3\n4\n", command);
+    let at = |text: &str| OLD.find(text).unwrap();
+    let edit = edit(OLD, &new).unwrap();
+    Shift::of(OLD, &new, &edit, at("3"), at("5")).unwrap()
 }
 
-/// spec 043 FR24: a line above the edited commands stays, one below them moves by the lines the edit added or
+fn range(lines: [&Nat; 2], characters: [usize; 2]) -> lsp::Range {
+    let [start, end] = [0, 1].map(|i| {
+        let character = Nat::small(characters[i]);
+        lsp::Position::mk(lines[i].clone(), character)
+    });
+    lsp::Range::mk(start, end)
+}
+
+/// spec 043 FR24: a place above the edited commands stays, one below them moves by the lines the edit added or
 /// took, one of theirs is known no more; a line is a number of any size (spec 002 FR35).
 #[test]
 fn only_what_stands_below_the_edit_moves() {
+    let place = |shift: Shift, line: &Nat| {
+        let moved = shift.lsp_range(&range([line, line], [7, 8]))?;
+        assert_eq!(moved.start().line(), moved.end().line());
+        assert_eq!(moved.start().character(), &Nat::small(7));
+        Some(moved.start().line().clone())
+    };
+    let is = |n: usize| Some(Nat::small(n));
+    let (longer, shorter) = (shift("3\n\n\n4\n"), shift("34\n"));
     let lines = [0, 2, 3, 4, 5, 8].map(Nat::small);
-    let at = |n: usize| Some(Nat::small(n));
-    assert_eq!(
-        places("3\n\n\n4\n", lines.clone()),
-        [at(0), at(2), None, None, at(7), at(10)]
-    );
-    assert_eq!(
-        places("34\n", lines),
-        [at(0), at(2), None, None, at(4), at(7)]
-    );
+    let after = [is(0), is(2), None, None, is(7), is(10)];
+    assert_eq!(lines.each_ref().map(|n| place(longer, n)), after);
+    let after = [is(0), is(2), None, None, is(4), is(7)];
+    assert_eq!(lines.each_ref().map(|n| place(shorter, n)), after);
     let big = Nat::from_u64(u64::MAX).add(&Nat::small(5));
     let after = big.add(&Nat::small(2));
-    assert_eq!(places("3\n\n\n4\n", [big]), [Some(after)]);
+    assert_eq!(place(longer, &big), Some(after));
 }
 
 /// spec 043 FR24: lines alone move where the first command below the edit is the first on its line, indented as before.
@@ -55,21 +69,43 @@ fn a_command_that_shares_a_line_with_the_edit_is_no_later_one() {
     }
 }
 
-/// spec 043 FR24: Lean's positions count lines from 1, and columns stay; a position with the line 0, which no text has,
-/// stays as it is.
+/// spec 031 FR99: on the line that the edited commands start on, what stands before them stays, by the columns the
+/// range counts in; a range may end where they start.
 #[test]
-fn lean_s_positions_count_lines_from_one() {
-    let (old, new) = ("a\nb\nc\nd\n", "a\nb\n\nc\nd\n");
-    let shift = Shift::of(old, new, &edit(old, new).unwrap(), 2, 4).unwrap();
-    let at = |line, column| Position::mk(Nat::small(line), Nat::small(column));
-    let place = |line| {
-        shift
-            .position(&at(line, 7))
-            .map(|p| (p.line().clone(), p.column().clone()))
+fn what_stands_before_the_edit_on_its_first_line_stays() {
+    let three = Nat::small(3);
+    let stays = |from, to| {
+        let r = range([&three, &three], [from, to]);
+        let moved = shift("3\n\n4\n").lsp_range(&r);
+        assert!(moved.as_ref().is_none_or(|m| m.end().line() == &three));
+        moved.is_some()
     };
-    let is = |line| Some((Nat::small(line), Nat::small(7)));
-    assert_eq!(
-        [0, 1, 2, 3, 4].map(place),
-        [is(0), is(1), None, is(4), is(5)]
-    );
+    // (the client's columns: the letter has two, the blank one)
+    assert!(stays(0, 2) && stays(0, 3));
+    assert!(!stays(0, 4) && !stays(3, 4));
+}
+
+/// spec 031 FR99: a diagnostic in the command's own lines moves with them, to the end of the file for the last one; the
+/// early report has no other.
+#[test]
+fn a_diagnostic_goes_with_its_command() {
+    let at = |text: &str| OLD.find(text).unwrap();
+    let place = |said: Said, line| {
+        let n = Nat::small(line);
+        let moved = said.own_range(&range([&n, &n], [0, 1]))?;
+        moved.start().line().to_u64()
+    };
+    let shift = shift("3\n\n4\n");
+    // (the command on the lines 6 and 7, and one on the line 8, which ends the file on the line 9)
+    let (middle, end) = ((at("6"), at("8")), (at("8"), OLD.len()));
+    let [middle, end] = [middle, end].map(|bytes| shift.said_by(OLD, bytes));
+    let lines = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    let after = lines.map(|line| (place(middle, line), place(end, line)));
+    let nobody = (None, None);
+    let is = [nobody, nobody, nobody, nobody, nobody];
+    let own = [(Some(7), None), (Some(8), None), (None, Some(9))];
+    let last = [(None, Some(10)), nobody];
+    assert_eq!(after[..5], is);
+    assert_eq!(after[5..8], own);
+    assert_eq!(after[8..], last);
 }

@@ -21,13 +21,12 @@
 //! text ([`crate::reuse::rebase`]) and each one's state is patched, not only the last one's, since
 //! the next version continues from them.
 
-use crate::reuse::shift::{LOST, Shift, line_of};
+use crate::reuse::shift::{LOST, Said, Shift};
 use crate::reuse::{fast, lean as rl};
 use lean_obj::session::SessionLocal;
-use lean_obj::{Nat, Obj, Shared, Value};
+use lean_obj::{Obj, Shared, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
-use lean_types::lean::data::position::{Position, PositionApi as _};
 use lean_types::lean::elab::command::State as CmdState;
 use lean_types::lean::environment::EnvExtension;
 use lean_types::lean::language::basic::{
@@ -624,18 +623,7 @@ fn changed_by_its_place(
     if shift.is_none() {
         return None;
     }
-    // A message in the command's own lines moves with them, and one above the edit stays. Any other place is one
-    // that a program made: of another command that moved too, or a number that stands in the program.
-    let line = |at: usize| Nat::from_u64(line_of(&a.old_text, at));
-    // (its last byte's: the next command's line isn't its own)
-    let (first, last) = (line(at.0), line(at.1.saturating_sub(1).max(at.0)));
-    let known = |p: &Position| {
-        let line = p.line().sub(&Nat::small(1));
-        shift.stays(&line) || (first <= line && line <= last)
-    };
-    if any_message(tree, &|m| {
-        !known(m.pos()) || m.end_pos().get().is_some_and(|p| !known(p))
-    }) {
+    if shift.said_by(&a.old_text, at).tree(tree).is_none() {
         return Some("has a message outside its own lines and lines moved");
     }
     let text = &a.old_text[at.0..at.1];
@@ -1024,6 +1012,7 @@ fn splice(
         match rebase.as_mut() {
             Some(r) if a.lsp.is_some() => {
                 r.whole_envs = lint.contains_key(&idx);
+                r.said = shift.said_by(&a.old_text, spans[idx]);
                 c = r.command(&c)?;
                 let state = if is_last {
                     final_state.clone()
@@ -1065,7 +1054,7 @@ fn splice(
                 };
                 rev_cmds = lean_types::List::cons(stx, rev_cmds);
                 if !shift.is_none() {
-                    c = shift_command(c, shift).ok_or(LOST)?;
+                    c = shift_command(c, shift.said_by(&a.old_text, spans[idx])).ok_or(LOST)?;
                 }
                 if is_last {
                     c = with_cmd_state(c, final_state.clone());
@@ -1431,7 +1420,7 @@ fn moved_entries<T>(
 }
 
 /// A later command's snapshots, every message moved.
-fn shift_command(c: CommandParsedSnapshot, shift: Shift) -> Option<CommandParsedSnapshot> {
+fn shift_command(c: CommandParsedSnapshot, shift: Said) -> Option<CommandParsedSnapshot> {
     use lean_types::lean::language::basic::{
         DynamicSnapshot, DynamicSnapshotApi as _, SnapshotLeaf, SnapshotLeafApi as _,
         SnapshotTaskApi as _,

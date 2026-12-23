@@ -17,7 +17,7 @@
 //! An info node whose payload this module cannot see into (a `CustomInfo`'s `Dynamic` value, a
 //! widget's properties) may hold positions of its own: [`Rebase::command`] then declines.
 
-use crate::reuse::shift::{LOST, Shift};
+use crate::reuse::shift::{LOST, Said, Shift};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{
@@ -68,6 +68,8 @@ pub struct Rebase<'a> {
     delta: i64,
     /// Where their lines go.
     shift: Shift,
+    /// The same for the messages of the command being moved.
+    pub said: Said,
     /// An info context's environment as the patched states have it: all of it, or the declaration
     /// ranges alone ([`Rebase::whole_envs`]).
     env_patch: Box<dyn FnMut(&LeanEnvironment, bool) -> Result<LeanEnvironment, String> + 'a>,
@@ -117,6 +119,7 @@ impl<'a> Rebase<'a> {
             from,
             delta,
             shift,
+            said: shift.said_by(old_text.as_str(), (from, from)),
             env_patch,
             envs: HashMap::new(),
             whole_envs: false,
@@ -517,7 +520,7 @@ impl<'a> Rebase<'a> {
         // 031 FR99); the old cell holds the old lines.
         let s = if !self.shift.is_none() {
             use lean_types::lean::language::basic::{DiagnosticsApi as _, SnapshotApi as _};
-            let log = self.shift.log(s.diagnostics().msg_log()).ok_or(LOST)?;
+            let log = self.said.log(s.diagnostics().msg_log()).ok_or(LOST)?;
             s.clone()
                 .with_diagnostics(crate::elab::language::basic::of_message_log(log))
         } else {
@@ -606,7 +609,7 @@ impl<'a> Rebase<'a> {
             tasks.push(self.task(t, |r, v| r.snapshot_tree(v))?);
         }
         let s = if !self.shift.is_none() {
-            let messages = self.shift.log(s.messages()).ok_or(LOST)?;
+            let messages = self.said.log(s.messages()).ok_or(LOST)?;
             s.clone().with_messages(messages)
         } else {
             s.clone()
