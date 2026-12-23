@@ -2,15 +2,18 @@
 //! written once for both of slean's forms of a term, over [`MetaForm`].
 
 use crate::core::rt::views::*;
-use crate::meta::basic::{MetaM, MetaOps as _};
+use crate::meta::basic::{MetaM, MetaOps as _, TransparencyMode};
 use crate::meta::derived_ctx;
 use crate::meta::imports::MetaResult;
 use crate::meta::transform::ExprStructEq;
 use lean_types::lean::meta::basic::Context;
 use slean_base::names::NameLit;
-use slean_leanobj::form::{Kept, Objects, Term};
+use slean_leanobj::form::{Kept, Objects, Once, Term, once};
 use slean_meta_arena::form::{Bound, MetaForm, Telescope, Values};
+use slean_meta_arena::inst_testers::LibInst;
+use slean_meta_arena::offset::{NAT_HEADS, NatHead};
 use slean_meta_arena::{Throw, Transparency};
+use slean_term::Natural;
 use slean_term::form::{Form as _, View};
 
 /// Lean's terms, as a `MetaM` sees them.
@@ -179,6 +182,43 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
     fn check_system(&mut self, heartbeats: u64, place: &'static str) -> MetaResult<()> {
         lean_obj::charge(heartbeats);
         self.ask(|m| m.check_system(place))
+    }
+
+    /// (A closed term in Lean's compiled code, `Nat.mkInstAdd` for one: made once.)
+    fn lib_inst(&mut self, inst: &'static LibInst) -> Term<'a> {
+        static INSTS: Once<&LibInst, Expr> = Once::new();
+        Term(once(&INSTS, inst, |inst| {
+            inst.term(&mut Objects::new(&mut Kept::default())).0.clone()
+        }))
+    }
+
+    fn matches_instance(&mut self, i: Term<'a>, inst: Term<'a>) -> MetaResult<bool> {
+        self.ask(|m| {
+            m.with_new_mctx_depth(false, |m| {
+                m.with_transparency(TransparencyMode::Instances, |m| {
+                    m.is_def_eq(i.0.clone(), inst.0.clone())
+                })
+            })
+        })
+    }
+
+    fn check_exponent(&mut self, n: &Natural) -> MetaResult<bool> {
+        use crate::env::safe_exponentiation::check_exponent;
+        self.ask(|m| check_exponent(m.inner_mut(), n.into(), true))
+    }
+
+    fn nat_pow(&self, b: &Natural, n: &Natural) -> Natural {
+        (&slean_rt::nat::pow(&b.into(), &n.into())).into()
+    }
+
+    fn nat_head(&mut self, c: &'a Name) -> Option<&'static NatHead> {
+        let lean_types::init::prelude::NameView::Str { str: last, .. } = c.view() else {
+            return None;
+        };
+        let mut like = NAT_HEADS
+            .iter()
+            .filter(|h| h.name.text().ends_with(last.as_str()));
+        like.find(|h| self.terms.known(h.name) == c)
     }
 
     fn instance_params(&mut self, f: Term<'a>, n: usize) -> MetaResult<Vec<bool>> {

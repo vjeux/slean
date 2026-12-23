@@ -32,6 +32,7 @@ pub mod form;
 pub mod funinfo;
 pub mod grind;
 pub mod infer;
+pub mod inst_testers;
 mod instantiate_mvars;
 pub mod level;
 pub mod mk_binding;
@@ -438,17 +439,19 @@ pub fn decline<T>(why: impl Into<std::borrow::Cow<'static, str>>) -> R<T> {
 #[derive(Clone)]
 pub struct NatHeads {
     bloom: u128,
-    map: std::rc::Rc<FxHashMap<NameId, &'static str>>,
+    map: std::rc::Rc<FxHashMap<NameId, &'static offset::NatHead>>,
 }
 
 impl NatHeads {
-    /// Builds a Bloom-filtered lookup table from `(NameId, &'static str)` entries.
-    pub fn from_entries(entries: impl IntoIterator<Item = (NameId, &'static str)>) -> Self {
+    /// The table of `entries`.
+    pub fn from_entries(
+        entries: impl IntoIterator<Item = (NameId, &'static offset::NatHead)>,
+    ) -> Self {
         let mut bloom = 0u128;
         let mut map = FxHashMap::default();
-        for (id, name) in entries {
+        for (id, head) in entries {
             bloom |= Self::bit(id);
-            map.insert(id, name);
+            map.insert(id, head);
         }
         Self {
             bloom,
@@ -463,7 +466,7 @@ impl NatHeads {
 
     /// Looks up `id` in the `Nat` head table (`None` for 80%+ of non-`Nat` names without hashing).
     #[inline]
-    pub fn get(&self, id: NameId) -> Option<&'static str> {
+    pub fn get(&self, id: NameId) -> Option<&'static offset::NatHead> {
         if (self.bloom & Self::bit(id)) == 0 {
             return None;
         }
@@ -2443,7 +2446,10 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// Direct in-place lookup into [`ArenaCtx::nat_heads`] without cloning the table: returns
     /// `Some(hit)` when the table is already populated on this overlay, `None` if uninitialized.
-    fn lookup_nat_head(chk: &mut Checker<'_, Self>, c: NameId) -> Option<Option<&'static str>> {
+    fn lookup_nat_head(
+        chk: &mut Checker<'_, Self>,
+        c: NameId,
+    ) -> Option<Option<&'static offset::NatHead>> {
         Self::nat_heads(chk).map(|h| h.get(c))
     }
 

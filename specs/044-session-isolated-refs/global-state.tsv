@@ -1161,6 +1161,7 @@ slean-lean	meta::derived_ctx	DERIVED_T4	thread-local	immutable	spec 003 FR22: an
 slean-lean	meta::derived_ctx	DERIVED_T5	thread-local	immutable	spec 003 FR22: an IdMemo (a pure derivation's memo by the identities of the objects it holds, so no address is reused while an entry lives and a hit returns what the derivation returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24) (a derived Meta or Core context by the context it derives from)
 slean-lean	meta::eqns	EQNS_FN_TAGS	static	immutable	spec 011 FR32: the modules whose initializers registered each equation function; an environment sees only its imports'
 slean-lean	meta::eqns	UNFOLD_EQN_FN_TAGS	static	immutable	spec 011 FR32: the modules whose initializers registered each unfold-equation function; an environment sees only its imports'
+slean-lean	meta::form::MetaObjects::lib_inst	INSTS	once	immutable	instances of Lean's library written in the code, each made once
 slean-lean	meta::fun_info	INST_BEQ_FUN_INFO_ENV_CACHE_KEY	static	immutable	global! reader of l___private_Lean_Meta_FunInfo_0__Lean_Meta_instBEqFunInfoEnvCacheKey: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	meta::fun_info	INST_HASHABLE_FUN_INFO_ENV_CACHE_KEY	static	immutable	global! reader of l___private_Lean_Meta_FunInfo_0__Lean_Meta_instHashableFunInfoEnvCacheKey: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	meta::fun_info	INST_TYPE_NAME_FUN_INFO	static	immutable	global! reader of l_Lean_Meta_instTypeNameFunInfo: a builtin global its module initializer stores once, in the pristine phase
@@ -2755,7 +2756,8 @@ slean-lean	meta::arena::simp_native::foreign	CONGR_REALIZED	thread-local	thread	
 slean-lean	meta::arena::simp_native::foreign	NESTED_CACHE	thread-local	thread	the state of the call running on this thread (per closure call the native simp runs, innermost last: the Simp.State reference the closure runs in and the cache entries the native calls answered in that state added, which the engine takes in after the closure)
 slean-lean	parser::safe::extension	PARSER_ENV_CACHE	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the scoped caches of parse_command, each popped on Drop
 slean-leanobj	abstract_	ABSTRACT_TABLES	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (abstract's tables)
-slean-leanobj	form::known_name	KNOWN	lock	immutable	names written in the code, each made once
+slean-leanobj	form::known_const	CONSTS	once	immutable	constants written in the code, each made once
+slean-leanobj	form::known_name	NAMES	once	immutable	names written in the code, each made once
 slean-leanobj	port	CURRENT_INIT_MODULE	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the builtin module whose initializer runs, with_init_module, spec 011 FR32)
 slean-meta-arena	crate	TRACE	thread-local	thread	this thread's debug trace lines, while a trace is asked for
 slean-rt-core	init_watch	WATCH	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the thread's watch while watching_writes runs)

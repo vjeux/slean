@@ -1,11 +1,9 @@
 import Lean
 open Lean Meta
 
-/-! spec 027 FR10: `evalNat` of an application without metavariables is memoized by object. Against
-Lean: a closed sum whose subterms are shared, evaluated again and again (the memo's hits); an
-exponent the threshold refuses, in two commands and twice in one (each refusal warns: an evaluation
-that checks an exponent is never memoized), then accepted under a higher threshold; and a term
-whose value appears once a metavariable in it is assigned (never memoized). -/
+/-! spec 027 FR10: `evalNat` against Lean: a closed sum whose subterms are shared, evaluated again and again; an exponent
+the threshold refuses, in two commands and twice in one (each refusal warns), then accepted under a higher threshold; a term
+whose value appears once a metavariable in it is assigned; every function it knows; and what `match_expr` leaves out. -/
 
 /-- `a + b` on `Nat`, as elaboration writes it. -/
 def add (a b : Expr) : Expr := mkNatAdd a b
@@ -69,3 +67,16 @@ partial def elems (e : Expr) : List Expr :=
 example (n : Nat) : (n + 3 + 3) + (n + 3 + 3) + 0 = (n + 6) + (n + 6) := rfl
 example : (3 + 3) * (3 + 3) + (3 + 3) = 42 := rfl
 example : 2 ^ 300 = 2 ^ 300 + 0 := rfl
+
+/-! Metadata and type annotations, around a term, its function parts and its instances. -/
+#eval show MetaM Unit from do
+  let md := mkMData (KVMap.empty.insert `k (.ofNat 1))
+  let out := mkApp (mkConst ``outParam [1])
+  let opt := fun e => mkApp2 (mkConst ``optParam [1]) e (mkNatLit 9)
+  let (two, succ, plus) := (mkNatLit 2, mkConst ``Nat.succ, add (mkNatLit 3) (mkNatLit 4))
+  let hadd := fun inst => mkApp6 (mkConst ``HAdd.hAdd [0, 0, 0]) Nat.mkType Nat.mkType Nat.mkType inst two two
+  for e in [out plus, opt plus, out (opt (md plus)), mkApp (out succ) two, mkApp (opt succ) two, mkApp (md succ) (md two), mkApp2 (out (mkConst ``Nat.add)) two two,
+      out two, mkApp (out two) two, mkConst ``outParam [1], hadd (out Nat.mkInstHAdd), hadd (md Nat.mkInstHAdd), hadd (mkApp2 (mkConst ``instHAdd [0]) Nat.mkType (opt Nat.mkInstAdd)),
+      mkApp (mkApp (mkConst ``Nat.add) (out two)) (opt two), mkApp succ (out (mkApp succ (mkConst ``Nat.zero)))] do
+    let offset := (← (isOffset? e).run).map fun (a, k) => s!"{a} + {k}"
+    IO.println s!"{← (evalNat e).run} {offset} {← matchesInstance (hadd (md Nat.mkInstHAdd)) e}"

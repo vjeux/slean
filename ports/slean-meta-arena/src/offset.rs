@@ -1,16 +1,20 @@
-//! `isDefEqOffset` (Lean v4.36.0's `src/Lean/Meta/Offset.lean`: `evalNat`, `isOffset?`,
-//! `mkOffset`; Copyright (c) 2019 Microsoft Corporation, Apache 2.0): `s + k₁ =?= t + k₂` and
-//! numerals, with the structural `Nat` instance tests of `NatInstTesters.lean`.
+//! Lean v4.36.0's `src/Lean/Meta/Offset.lean` and `NatInstTesters.lean` (Copyright (c) 2019 Microsoft Corporation, Apache
+//! 2.0). `evalNat` and `isOffset?`, for both forms of a term (spec 027 FR66), and `isDefEqOffset`, by which the engine
+//! compares `s + k₁` with `t + k₂` and numerals.
 
 use crate::Checker;
 use crate::R;
 use crate::defeq::{LB, is_expr_def_eq_aux};
+use crate::form::MetaForm;
+use crate::inst_testers::{LibInst, is_inst, nat};
 use crate::terms::name;
 use crate::{ArenaCtx, Transparency, inst};
 use slean_base::name;
 use slean_base::names::NameLit;
 use slean_base::number::Natural;
-use slean_term::{ExprId, ExprView, LevelView, NameId, NatValue, Terms as _, TermsMut as _};
+use slean_term::form::{Form as _, View};
+use slean_term::{ExprId, ExprView, NameId, NatValue, Terms as _, TermsMut as _};
+use smallvec::SmallVec;
 
 /// `e.consumeMData` (reads 16-byte `ExprNode` directly, zero cold-table access).
 #[inline]
@@ -24,217 +28,231 @@ pub fn consume_mdata<C: crate::ReduceCtx>(chk: &Checker<'_, C>, mut e: ExprId) -
     }
 }
 
-/// The head and arguments of `e` as `match_expr` sees them: `Expr.cleanupAnnotations` of the
-/// term, then of each function part (`appFnCleanup`: a pattern's `succ` is a constant under
-/// metadata, applied).
-#[inline]
-fn clean_spine_small<C: ArenaCtx>(
-    chk: &Checker<'_, C>,
-    mut e: ExprId,
-) -> (ExprId, crate::SpineArgs) {
-    let mut args = crate::SpineArgs::new();
-    loop {
-        let n = chk.st.expr(e);
-        match n.kind() {
-            slean_term::ExprKind::App => {
-                args.push(n.app_arg());
-                e = n.app_fn();
-            }
-            slean_term::ExprKind::MData => e = ExprId(n.raw_b()),
-            _ => break,
-        }
+/// What a function of `Nat`'s does, in whichever way it's written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NatOp {
+    /// The number itself (`OfNat.ofNat`).
+    Number,
+    Succ,
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Mod,
+    Pow,
+    /// One that `evalNat` doesn't know: `reduceNat?`'s.
+    Other,
+    /// None: an annotation of a type, which `match_expr` leaves out (`Expr.cleanupAnnotations`).
+    Annotation,
+}
+
+/// A function of `Nat`'s written in one way: its name, how many arguments it has, and, where it's a class's, which
+/// instance it has to have.
+pub struct NatHead {
+    /// The constant.
+    pub name: NameLit,
+    op: NatOp,
+    arity: usize,
+    inst: Option<&'static LibInst>,
+}
+
+const fn own(name: NameLit, op: NatOp, arity: usize) -> NatHead {
+    NatHead {
+        name,
+        op,
+        arity,
+        inst: None,
     }
-    args.reverse();
-    (e, args)
 }
 
-/// What `match_expr`/`let_expr` look at (`meta := true`): `instantiateMVarsIfMVarApp e`, then
-/// `Expr.cleanupAnnotations`.
-#[inline]
-fn matched<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    let e = crate::inst_if_mvar_app(chk, e);
-    consume_mdata(chk, e)
+const fn of_class(name: NameLit, op: NatOp, arity: usize, inst: &'static LibInst) -> NatHead {
+    NatHead {
+        name,
+        op,
+        arity,
+        inst: Some(inst),
+    }
 }
 
-/// The head constant's name and the arguments when `e` is an application of a constant.
-#[inline]
-fn const_app<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<(NameId, crate::SpineArgs)> {
-    let (f, args) = clean_spine_small(chk, e);
-    let nf = chk.st.expr(f);
-    (nf.kind() == slean_term::ExprKind::Const).then_some((NameId(nf.raw_a()), args))
-}
-
-/// The constants `evalNat`, `isOffset?` and `reduceNat?` look at.
-const NAT_HEADS: [NameLit; 29] = [
-    name!("Nat.succ"),
-    name!("Nat.add"),
-    name!("Nat.sub"),
-    name!("Nat.mul"),
-    name!("Nat.div"),
-    name!("Nat.mod"),
-    name!("Nat.pow"),
-    name!("Nat.gcd"),
-    name!("Nat.beq"),
-    name!("Nat.ble"),
-    name!("Nat.land"),
-    name!("Nat.lor"),
-    name!("Nat.xor"),
-    name!("Nat.shiftLeft"),
-    name!("Nat.shiftRight"),
-    name!("Add.add"),
-    name!("HAdd.hAdd"),
-    name!("Sub.sub"),
-    name!("HSub.hSub"),
-    name!("Mul.mul"),
-    name!("HMul.hMul"),
-    name!("Div.div"),
-    name!("HDiv.hDiv"),
-    name!("Mod.mod"),
-    name!("HMod.hMod"),
-    name!("Pow.pow"),
-    name!("HPow.hPow"),
-    name!("NatPow.pow"),
-    name!("OfNat.ofNat"),
+/// The constants that `evalNat`, `isOffset?` and `reduceNat?` look at.
+pub const NAT_HEADS: &[NatHead] = &[
+    of_class(name!("OfNat.ofNat"), NatOp::Number, 3, &nat::OF_NAT),
+    own(name!("Nat.succ"), NatOp::Succ, 1),
+    own(name!("Nat.add"), NatOp::Add, 2),
+    of_class(name!("Add.add"), NatOp::Add, 4, &nat::ADD),
+    of_class(name!("HAdd.hAdd"), NatOp::Add, 6, &nat::HADD),
+    own(name!("Nat.sub"), NatOp::Sub, 2),
+    of_class(name!("Sub.sub"), NatOp::Sub, 4, &nat::SUB),
+    of_class(name!("HSub.hSub"), NatOp::Sub, 6, &nat::HSUB),
+    own(name!("Nat.mul"), NatOp::Mul, 2),
+    of_class(name!("Mul.mul"), NatOp::Mul, 4, &nat::MUL),
+    of_class(name!("HMul.hMul"), NatOp::Mul, 6, &nat::HMUL),
+    own(name!("Nat.div"), NatOp::Div, 2),
+    of_class(name!("Div.div"), NatOp::Div, 4, &nat::DIV),
+    of_class(name!("HDiv.hDiv"), NatOp::Div, 6, &nat::HDIV),
+    own(name!("Nat.mod"), NatOp::Mod, 2),
+    of_class(name!("Mod.mod"), NatOp::Mod, 4, &nat::MOD),
+    of_class(name!("HMod.hMod"), NatOp::Mod, 6, &nat::HMOD),
+    own(name!("Nat.pow"), NatOp::Pow, 2),
+    of_class(name!("NatPow.pow"), NatOp::Pow, 4, &nat::NAT_POW),
+    of_class(name!("Pow.pow"), NatOp::Pow, 5, &nat::POW),
+    of_class(name!("HPow.hPow"), NatOp::Pow, 6, &nat::HPOW),
+    own(name!("Nat.gcd"), NatOp::Other, 2),
+    own(name!("Nat.beq"), NatOp::Other, 2),
+    own(name!("Nat.ble"), NatOp::Other, 2),
+    own(name!("Nat.land"), NatOp::Other, 2),
+    own(name!("Nat.lor"), NatOp::Other, 2),
+    own(name!("Nat.xor"), NatOp::Other, 2),
+    own(name!("Nat.shiftLeft"), NatOp::Other, 2),
+    own(name!("Nat.shiftRight"), NatOp::Other, 2),
+    own(name!("optParam"), NatOp::Annotation, 2),
+    own(name!("autoParam"), NatOp::Annotation, 2),
+    own(name!("outParam"), NatOp::Annotation, 1),
+    own(name!("semiOutParam"), NatOp::Annotation, 1),
 ];
 
-/// Whether `e`'s head is one of [`NAT_HEADS`]: no other head is looked at (its name is not
-/// spelled out).
-#[inline]
-fn nat_head<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<&'static str> {
-    // Every entry in `NAT_HEADS` has arity >= 1 (`Nat.succ`, `Nat.add`, ..., `OfNat.ofNat`):
-    // bare constants, fvars, mvars, sorts, binders, and literals can never match.
-    let n0 = chk.st.expr(e);
-    let mut cur = match n0.kind() {
-        slean_term::ExprKind::App => n0.app_fn(),
-        slean_term::ExprKind::MData => ExprId(n0.raw_b()),
-        _ => return None,
-    };
-    let c = loop {
-        let n = chk.st.expr(cur);
-        match n.kind() {
-            slean_term::ExprKind::App => cur = n.app_fn(),
-            slean_term::ExprKind::MData => cur = ExprId(n.raw_b()),
-            slean_term::ExprKind::Const => break NameId(n.raw_a()),
-            _ => return None,
+/// The function of `Nat`'s at the head of `e`, metadata left out. Few terms have one, so this is asked before anything else.
+fn head_of<F: MetaForm>(f: &mut F, mut e: F::Expr) -> Option<&'static NatHead> {
+    loop {
+        e = match f.app(e) {
+            Some((g, _)) => g,
+            None => match f.view(e) {
+                View::MData(_, x) => x,
+                View::Const(c, _) => return f.nat_head(c),
+                _ => return None,
+            },
         }
+    }
+}
+
+/// `e` as `match_expr` sees it, where it's a function of `Nat`'s with all its arguments: which, and those.
+fn nat_app<F: MetaForm>(
+    f: &mut F,
+    e: F::Expr,
+) -> Option<(&'static NatHead, SmallVec<[F::Expr; 8]>)> {
+    head_of(f, e)?;
+    let mut args = SmallVec::new();
+    let mut e = f.cleanup_annotations(e);
+    while let Some((g, a)) = f.app(e) {
+        args.push(a);
+        e = f.cleanup_annotations(g);
+    }
+    args.reverse();
+    let View::Const(c, _) = f.view(e) else {
+        return None;
     };
+    let h = f.nat_head(c)?;
+    (h.arity == args.len()).then_some((h, args))
+}
+
+/// `evalNat e`
+pub fn eval_nat<F: MetaForm>(f: &mut F, mut e: F::Expr) -> Result<Option<Natural>, F::Error> {
+    loop {
+        match f.view(e) {
+            View::MData(_, x) => e = x,
+            View::Nat(n) => return Ok(Some(f.natural(n))),
+            View::Const(c, _) => {
+                return Ok((c == f.known(name!("Nat.zero"))).then_some(Natural::ZERO));
+            }
+            View::App(..) | View::MVar(_) => break,
+            _ => return Ok(None),
+        }
+    }
+    // `evalNat.visit`: a metavariable whose value is a number is none of its patterns.
+    let e = f.instantiate_if_mvar_app(e);
+    let Some((h, args)) = nat_app(f, e) else {
+        return Ok(None);
+    };
+    let inst = |f: &mut F, at: usize| h.inst.is_none_or(|i| is_inst(f, i, args[at]));
+    let [.., x, y] = args[..] else {
+        // `Nat.succ`, or an annotation
+        return Ok(match h.op {
+            NatOp::Succ => eval_nat(f, args[0])?.map(|n| n + Natural::ONE),
+            _ => None,
+        });
+    };
+    if h.op == NatOp::Number {
+        // `@OfNat.ofNat _ x y`
+        return match inst(f, 2) {
+            true => eval_nat(f, x),
+            false => Ok(None),
+        };
+    }
+    if h.inst.is_some() && !inst(f, h.arity - 3) {
+        return Ok(None);
+    }
+    if h.op == NatOp::Pow {
+        // `evalPow`: `guard (← checkExponent n)`, a warning and no value past `exponentiation.threshold`.
+        let Some(n) = eval_nat(f, y)? else {
+            return Ok(None);
+        };
+        if !f.check_exponent(&n)? {
+            return Ok(None);
+        }
+        return Ok(eval_nat(f, x)?.map(|b| f.nat_pow(&b, &n)));
+    }
+    let op: fn(Natural, Natural) -> Natural = match h.op {
+        NatOp::Add => |a, b| a + b,
+        NatOp::Sub => |a, b| a - b,
+        NatOp::Mul => |a, b| a * b,
+        NatOp::Div => |a, b| a / b,
+        NatOp::Mod => |a, b| a % b,
+        _ => return Ok(None),
+    };
+    let Some(x) = eval_nat(f, x)? else {
+        return Ok(None);
+    };
+    Ok(eval_nat(f, y)?.map(|y| op(x, y)))
+}
+
+/// `isOffset? e`: `a` and `k`, where `e` is `a + k`.
+pub fn is_offset<F: MetaForm>(
+    f: &mut F,
+    e: F::Expr,
+) -> Result<Option<(F::Expr, Natural)>, F::Error> {
+    let e = f.instantiate_if_mvar_app(e);
+    let Some((h, args)) = nat_app(f, e) else {
+        return Ok(None);
+    };
+    if h.op == NatOp::Succ {
+        let (a, k) = get_offset(f, args[0])?;
+        return Ok(Some((a, k + Natural::ONE)));
+    }
+    if h.op != NatOp::Add {
+        return Ok(None);
+    }
+    if let Some(inst) = h.inst {
+        let inst = f.lib_inst(inst);
+        if !f.matches_instance(args[h.arity - 3], inst)? {
+            return Ok(None);
+        }
+    }
+    let (a, b) = (args[h.arity - 2], args[h.arity - 1]);
+    let Some(b) = eval_nat(f, b)? else {
+        return Ok(None);
+    };
+    let (a, k) = get_offset(f, a)?;
+    Ok(Some((a, k + b)))
+}
+
+/// `getOffset e`
+fn get_offset<F: MetaForm>(f: &mut F, e: F::Expr) -> Result<(F::Expr, Natural), F::Error> {
+    Ok(is_offset(f, e)?.unwrap_or((e, Natural::ZERO)))
+}
+
+/// What the engine's constant `c` is of [`NAT_HEADS`].
+#[inline]
+pub(crate) fn nat_head<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    c: NameId,
+) -> Option<&'static NatHead> {
     if let Some(hit) = C::lookup_nat_head(chk, c) {
         return hit;
     }
-    let h = crate::NatHeads::from_entries(NAT_HEADS.iter().map(|&d| (name(chk, d), d.text())));
+    let h = crate::NatHeads::from_entries(NAT_HEADS.iter().map(|h| (name(chk, h.name), h)));
     let hit = h.get(c);
     C::set_nat_heads(chk, h);
     hit
-}
-
-fn is_const<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, dotted: NameLit) -> bool {
-    let n = name(chk, dotted);
-    let e = matched(chk, e);
-    matches!(chk.st.expr_view(e), ExprView::Const(c, _) if c == n)
-}
-
-/// `let_expr inst _ i ← e`: `e` is `inst` applied to `arity` arguments, the last one `i`.
-fn app_of<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    dotted: NameLit,
-    arity: usize,
-) -> Option<crate::SpineArgs> {
-    let n = name(chk, dotted);
-    let e = matched(chk, e);
-    let (c, args) = const_app(chk, e)?;
-    (c == n && args.len() == arity).then_some(args)
-}
-
-/// The structural instance tests (`Structural.isInst*Nat`).
-pub(crate) fn is_inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &str, i: ExprId) -> bool {
-    match which {
-        "OfNat" => app_of(chk, i, name!("instOfNatNat"), 1).is_some(),
-        "Add" => is_const(chk, i, name!("instAddNat")),
-        "Sub" => is_const(chk, i, name!("instSubNat")),
-        "Mul" => is_const(chk, i, name!("instMulNat")),
-        "Div" => is_const(chk, i, name!("Nat.instDiv")),
-        "Mod" => is_const(chk, i, name!("Nat.instMod")),
-        "NatPow" => is_const(chk, i, name!("instNatPowNat")),
-        "Pow" => {
-            app_of(chk, i, name!("instPowNat"), 2).is_some_and(|a| is_inst(chk, "NatPow", a[1]))
-        }
-        "HAdd" => app_of(chk, i, name!("instHAdd"), 2).is_some_and(|a| is_inst(chk, "Add", a[1])),
-        "HSub" => app_of(chk, i, name!("instHSub"), 2).is_some_and(|a| is_inst(chk, "Sub", a[1])),
-        "HMul" => app_of(chk, i, name!("instHMul"), 2).is_some_and(|a| is_inst(chk, "Mul", a[1])),
-        "HDiv" => app_of(chk, i, name!("instHDiv"), 2).is_some_and(|a| is_inst(chk, "Div", a[1])),
-        "HMod" => app_of(chk, i, name!("instHMod"), 2).is_some_and(|a| is_inst(chk, "Mod", a[1])),
-        "HPow" => app_of(chk, i, name!("instHPow"), 3).is_some_and(|a| is_inst(chk, "Pow", a[2])),
-        _ => false,
-    }
-}
-
-/// `evalNat e` (structural instance tests).
-pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<Natural> {
-    let e = consume_mdata(chk, e);
-    match chk.st.expr_view(e) {
-        ExprView::Nat(NatValue::Small(n)) => return Some(Natural::from(n)),
-        ExprView::Nat(NatValue::Big(n)) => return Some(chk.st.nat(n).clone()),
-        ExprView::Const(c, _) => {
-            return (c == name(chk, name!("Nat.zero"))).then(|| Natural::ZERO);
-        }
-        ExprView::App(..) | ExprView::MVar(_) => {}
-        _ => return None,
-    }
-    // `visit`: a metavariable assigned a raw literal or `Nat.zero` is none of its patterns.
-    let e = matched(chk, e);
-    let s = nat_head(chk, e)?;
-    let (_, a) = const_app(chk, e)?;
-    let bin = |chk: &mut Checker<'_, C>,
-               x: ExprId,
-               y: ExprId,
-               op: fn(Natural, Natural) -> Option<Natural>| {
-        let x = eval_nat(chk, x)?;
-        let y = eval_nat(chk, y)?;
-        op(x, y)
-    };
-    let add = |x: Natural, y: Natural| Some(x + y);
-    let sub = |x: Natural, y: Natural| Some(x - y);
-    let mul = |x: Natural, y: Natural| Some(x * y);
-    let div = |x: Natural, y: Natural| Some(x / y);
-    let rem = |x: Natural, y: Natural| Some(x % y);
-    let pow = |chk: &mut Checker<'_, C>, b: ExprId, n: ExprId| {
-        let n = eval_nat(chk, n)?;
-        // `guard (← checkExponent n)`: past `exponentiation.threshold`, a warning and no value.
-        if !C::check_exponent(chk, &n, true) {
-            return None;
-        }
-        Some(C::nat_pow(&eval_nat(chk, b)?, &n))
-    };
-    match (s, a.len()) {
-        ("OfNat.ofNat", 3) => {
-            if !is_inst(chk, "OfNat", a[2]) {
-                return None;
-            }
-            eval_nat(chk, a[1])
-        }
-        ("Nat.succ", 1) => Some(eval_nat(chk, a[0])? + Natural::ONE),
-        ("Nat.add", 2) => bin(chk, a[0], a[1], add),
-        ("Add.add", 4) if is_inst(chk, "Add", a[1]) => bin(chk, a[2], a[3], add),
-        ("HAdd.hAdd", 6) if is_inst(chk, "HAdd", a[3]) => bin(chk, a[4], a[5], add),
-        ("Nat.sub", 2) => bin(chk, a[0], a[1], sub),
-        ("Sub.sub", 4) if is_inst(chk, "Sub", a[1]) => bin(chk, a[2], a[3], sub),
-        ("HSub.hSub", 6) if is_inst(chk, "HSub", a[3]) => bin(chk, a[4], a[5], sub),
-        ("Nat.mul", 2) => bin(chk, a[0], a[1], mul),
-        ("Mul.mul", 4) if is_inst(chk, "Mul", a[1]) => bin(chk, a[2], a[3], mul),
-        ("HMul.hMul", 6) if is_inst(chk, "HMul", a[3]) => bin(chk, a[4], a[5], mul),
-        ("Nat.div", 2) => bin(chk, a[0], a[1], div),
-        ("Div.div", 4) if is_inst(chk, "Div", a[1]) => bin(chk, a[2], a[3], div),
-        ("HDiv.hDiv", 6) if is_inst(chk, "HDiv", a[3]) => bin(chk, a[4], a[5], div),
-        ("Nat.mod", 2) => bin(chk, a[0], a[1], rem),
-        ("Mod.mod", 4) if is_inst(chk, "Mod", a[1]) => bin(chk, a[2], a[3], rem),
-        ("HMod.hMod", 6) if is_inst(chk, "HMod", a[3]) => bin(chk, a[4], a[5], rem),
-        ("Nat.pow", 2) => pow(chk, a[0], a[1]),
-        ("NatPow.pow", 4) if is_inst(chk, "NatPow", a[1]) => pow(chk, a[2], a[3]),
-        ("Pow.pow", 5) if is_inst(chk, "Pow", a[2]) => pow(chk, a[3], a[4]),
-        ("HPow.hPow", 6) if is_inst(chk, "HPow", a[3]) => pow(chk, a[4], a[5]),
-        _ => None,
-    }
 }
 
 /// `matchesInstance i inst`: `withNewMCtxDepth (withTransparency .instances (isDefEq i inst))`.
@@ -258,25 +276,8 @@ fn nat_ty(chk: &mut Checker<'_, impl ArenaCtx>) -> ExprId {
 }
 
 fn zero_levels(chk: &mut Checker<'_, impl ArenaCtx>, k: usize) -> slean_term::LevelsId {
-    let z = chk.st.intern_level(LevelView::Zero);
+    let z = chk.st.intern_level(slean_term::LevelView::Zero);
     chk.st.intern_levels(&vec![z; k])
-}
-
-/// `Nat.mkInstAdd`
-pub(crate) fn mk_inst_add(chk: &mut Checker<'_, impl ArenaCtx>) -> ExprId {
-    let n = name(chk, name!("instAddNat"));
-    let ls = chk.st.intern_levels(&[]);
-    chk.st.mk_const(n, ls)
-}
-
-/// `Nat.mkInstHAdd`
-pub(crate) fn mk_inst_hadd(chk: &mut Checker<'_, impl ArenaCtx>) -> ExprId {
-    let n = name(chk, name!("instHAdd"));
-    let ls = zero_levels(chk, 1);
-    let f = chk.st.mk_const(n, ls);
-    let t = nat_ty(chk);
-    let a = mk_inst_add(chk);
-    chk.st.mk_apps(f, &[t, a])
 }
 
 /// `mkNatLit n`: `OfNat.ofNat Nat n (instOfNatNat n)`.
@@ -290,7 +291,7 @@ pub(crate) fn mk_nat_lit(chk: &mut Checker<'_, impl ArenaCtx>, v: &Natural) -> E
     let ls0 = chk.st.intern_levels(&[]);
     let ic = chk.st.mk_const(i, ls0);
     let inst_e = chk.st.mk_app(ic, r);
-    chk.st.mk_apps(f, &[t, r, inst_e])
+    chk.mk_apps(f, &[t, r, inst_e])
 }
 
 /// `mkNatAdd a b`
@@ -299,66 +300,15 @@ pub(crate) fn mk_nat_add(chk: &mut Checker<'_, impl ArenaCtx>, a: ExprId, b: Exp
     let ls = zero_levels(chk, 3);
     let f = chk.st.mk_const(n, ls);
     let t = nat_ty(chk);
-    let i = mk_inst_hadd(chk);
-    chk.st.mk_apps(f, &[t, t, t, i, a, b])
-}
-
-/// `isOffset? e`
-pub(crate) fn is_offset<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-) -> R<Option<(ExprId, Natural)>> {
-    let e0 = matched(chk, e);
-    let Some(s) = nat_head(chk, e0) else {
-        return Ok(None);
-    };
-    if !matches!(s, "Nat.succ" | "Nat.add" | "Add.add" | "HAdd.hAdd") {
-        return Ok(None);
-    }
-    let Some((_, a)) = const_app(chk, e0) else {
-        return Ok(None);
-    };
-    let add = |chk: &mut Checker<'_, C>, x: ExprId, y: ExprId| -> R<Option<(ExprId, Natural)>> {
-        let Some(v) = eval_nat(chk, y) else {
-            return Ok(None);
-        };
-        let (s, k) = get_offset(chk, x)?;
-        Ok(Some((s, k + v)))
-    };
-    match (s, a.len()) {
-        ("Nat.succ", 1) => {
-            let (s, k) = get_offset(chk, a[0])?;
-            Ok(Some((s, k + Natural::ONE)))
-        }
-        ("Nat.add", 2) => add(chk, a[0], a[1]),
-        ("Add.add", 4) => {
-            let i = mk_inst_add(chk);
-            if !matches_instance(chk, a[1], i)? {
-                return Ok(None);
-            }
-            add(chk, a[2], a[3])
-        }
-        ("HAdd.hAdd", 6) => {
-            let i = mk_inst_hadd(chk);
-            if !matches_instance(chk, a[3], i)? {
-                return Ok(None);
-            }
-            add(chk, a[4], a[5])
-        }
-        _ => Ok(None),
-    }
-}
-
-/// `getOffset e`
-fn get_offset<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<(ExprId, Natural)> {
-    Ok(is_offset(chk, e)?.unwrap_or((e, Natural::ZERO)))
+    let i = nat::HADD.term(chk);
+    chk.mk_apps(f, &[t, t, t, i, a, b])
 }
 
 /// `mkOffset e k`
 fn mk_offset<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, k: Natural) -> R<ExprId> {
     Ok(if k == Natural::ZERO {
         e
-    } else if eval_nat(chk, e).is_some_and(|v| v == Natural::ZERO) {
+    } else if eval_nat(chk, e)?.is_some_and(|v| v == Natural::ZERO) {
         mk_nat_lit(chk, &k)
     } else {
         let lit = mk_nat_lit(chk, &k);
@@ -443,7 +393,7 @@ pub(crate) fn is_def_eq_offset<C: ArenaCtx>(
                     def_eq(chk, s2, t1)
                 }
             }
-            None => match eval_nat(chk, t) {
+            None => match eval_nat(chk, t)? {
                 Some(v2) => {
                     if v2 >= k1 {
                         let lit = mk_nat_lit(chk, &(v2 - k1));
@@ -457,7 +407,7 @@ pub(crate) fn is_def_eq_offset<C: ArenaCtx>(
                 None => Ok(LB::Undef),
             },
         },
-        None => match eval_nat(chk, s) {
+        None => match eval_nat(chk, s)? {
             Some(v1) => match is_offset(chk, t)? {
                 Some((t1, k2)) => {
                     if v1 >= k2 {
@@ -469,7 +419,7 @@ pub(crate) fn is_def_eq_offset<C: ArenaCtx>(
                         Ok(LB::Undef)
                     }
                 }
-                None => match eval_nat(chk, t) {
+                None => match eval_nat(chk, t)? {
                     Some(v2) => {
                         if if_nat(chk)? {
                             Ok(LB::of(v1 == v2))
@@ -507,7 +457,7 @@ fn with_nat_value<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId) -> R<Option<
 /// `reduceNat? e`: a `Nat` operation on literals evaluated (`Nat.succ`, the arithmetic, the
 /// comparisons `beq`/`ble`, the bitwise operations and shifts).
 pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
-    let Some(op) = nat_head(chk, e) else {
+    let Some(op) = head_of(chk, e).map(|h| h.name.text()) else {
         return Ok(None);
     };
     let mut args = Vec::new();
@@ -623,18 +573,15 @@ mod tests {
     /// spec 027 DEC-2: `NatHeads` finds every head it was made of, and no other name.
     #[test]
     fn nat_heads_bloom_filter_matches_all_entries() {
-        let entries = [
-            (NameId(1), "Nat.succ"),
-            (NameId(17), "Nat.add"),
-            (NameId(999), "OfNat.ofNat"),
-            (NameId(123_456), "HAdd.hAdd"),
-        ];
-        let table = crate::NatHeads::from_entries(entries);
-        for (id, nm) in entries {
-            assert_eq!(table.get(id), Some(nm));
+        let id = |i: usize| NameId((i * i * 977 + 1) as u32);
+        let entries = NAT_HEADS.iter().enumerate();
+        let table = crate::NatHeads::from_entries(entries.map(|(i, h)| (id(i), h)));
+        for (i, h) in NAT_HEADS.iter().enumerate() {
+            assert!(table.get(id(i)).is_some_and(|found| std::ptr::eq(found, h)));
         }
-        assert_eq!(table.get(NameId(2)), None);
-        assert_eq!(table.get(NameId(543_210)), None);
+        for i in 0..NAT_HEADS.len() {
+            assert!(table.get(NameId(id(i).0 + 1)).is_none());
+        }
     }
 
     /// spec 027 FR20: `Nat.shiftLeft` and `Nat.pow` of literals reduce as Lean's do: a shift by 2^25 to
@@ -648,7 +595,7 @@ mod tests {
             let two = chk.st.mk_nat_small(2);
             let mid_exp = chk.st.mk_nat_small(1u64 << 25);
 
-            let e_shl_mid = chk.st.mk_apps(shl, &[one, mid_exp]);
+            let e_shl_mid = chk.mk_apps(shl, &[one, mid_exp]);
             let r_mid = reduce_nat(chk, e_shl_mid)
                 .unwrap()
                 .expect("1 <<< (1 << 25) reduces");
@@ -659,11 +606,11 @@ mod tests {
 
             // `checkExponent` refuses 257 (`exponentiation.threshold` is 256).
             let past = chk.st.mk_nat_small(257);
-            let e_pow_past = chk.st.mk_apps(pow, &[two, past]);
+            let e_pow_past = chk.mk_apps(pow, &[two, past]);
             assert_eq!(reduce_nat(chk, e_pow_past).unwrap(), None);
 
             let ten = chk.st.mk_nat_small(10);
-            let e_pow10 = chk.st.mk_apps(pow, &[two, ten]);
+            let e_pow10 = chk.mk_apps(pow, &[two, ten]);
             let expected_1024 = chk.st.mk_nat_small(1024);
             assert_eq!(reduce_nat(chk, e_pow10).unwrap(), Some(expected_1024));
         });

@@ -6,12 +6,13 @@
 
 use super::var::mk_var;
 use crate::grind::handles::{Res, meta, sym};
+use crate::meta::inst_testers::{self, LibInst};
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::Nat;
 use lean_types::Option as LOption;
 use lean_types::init::data::int::linear::Expr as LinExpr;
 use lean_types::lean::expr::Expr;
-use lean_types::monad::{GoalM, MetaM};
+use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 
 names! {
@@ -46,25 +47,18 @@ pub fn to_linear_expr(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<LinExp
         };
     }
     if let Some([_, i, a]) = app_of(&head, &args, NEG.get(), 3) {
-        if crate::meta::inst_testers::exports::int_s_is_inst_neg_int(meta(g), i.clone())? {
+        if inst_testers::is_inst(meta(g), &inst_testers::int::NEG, i) {
             return Ok(LinExpr::neg(to_linear_expr(g, a.clone(), Nat::small(0))?));
         }
         return to_var(g, &e);
     }
-    type Tester = fn(&mut MetaM<'_>, Expr) -> Res<bool>;
-    let bins: [(&_, Tester); 2] = [
-        (
-            HADD.get(),
-            crate::meta::inst_testers::exports::int_s_is_inst_h_add_int,
-        ),
-        (
-            HSUB.get(),
-            crate::meta::inst_testers::exports::int_s_is_inst_h_sub_int,
-        ),
+    let bins: [(&_, &LibInst); 2] = [
+        (HADD.get(), &inst_testers::int::HADD),
+        (HSUB.get(), &inst_testers::int::HSUB),
     ];
-    for (i, (op, tester)) in bins.into_iter().enumerate() {
+    for (i, (op, lib)) in bins.into_iter().enumerate() {
         if let Some([_, _, _, inst, a, b]) = app_of(&head, &args, op, 6) {
-            if !tester(meta(g), inst.clone())? {
+            if !inst_testers::is_inst(meta(g), lib, inst) {
                 return to_var(g, &e);
             }
             let la = to_linear_expr(g, a.clone(), Nat::small(0))?;
@@ -77,7 +71,7 @@ pub fn to_linear_expr(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<LinExp
         }
     }
     if let Some([_, _, _, inst, a, b]) = app_of(&head, &args, HMUL.get(), 6) {
-        if !crate::meta::inst_testers::exports::int_s_is_inst_h_mul_int(meta(g), inst.clone())? {
+        if !inst_testers::is_inst(meta(g), &inst_testers::int::HMUL, inst) {
             return to_var(g, &e);
         }
         if let Some(k) = crate::meta::lit_values::exports::get_int_value_q(meta(g), a.clone())?

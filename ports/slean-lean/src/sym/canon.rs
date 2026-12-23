@@ -7,6 +7,8 @@
 //! `CanonM` function is ported and none escapes (PORT-DESIGN: data that never escapes). Safe
 //! code over lean-types handles; its C entries are
 //! generated (by its `#[lean_export]` attributes).
+
+use crate::meta::inst_testers;
 use crate::sym::arith::eval_num::{eval_nat_q, is_offset_q};
 use crate::sym::eta::eta_reduce;
 use crate::sym::expr_match::safe::{app_of, spine, spine_m};
@@ -79,13 +81,13 @@ pub fn norm_of_nat_args_q(m: &mut MetaM<'_>, args: &[Expr]) -> Res<Option<Vec<Ex
         }
     }
     let inst = args[2].clone();
-    if crate::meta::inst_testers::exports::nat_s_is_inst_of_nat_nat(m, inst.clone())?
+    if inst_testers::is_inst(m, &inst_testers::nat::OF_NAT, &inst)
         && !is_const_of(&args[0], NAT.get())
     {
         args[0] = crate::lean_globals::lean::expr::NAT_MK_TYPE.get().clone();
         return Ok(Some(args));
     }
-    if crate::meta::inst_testers::exports::int_s_is_inst_of_nat_int(m, inst)?
+    if inst_testers::is_inst(m, &inst_testers::int::OF_NAT, &inst)
         && !is_const_of(&args[0], INT.get())
     {
         args[0] = crate::lean_globals::lean::expr::INT_MK_TYPE.get().clone();

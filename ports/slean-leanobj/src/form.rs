@@ -139,21 +139,40 @@ fn literal<'a>(l: &'a Literal) -> ViewOf<Objects<'a>> {
     }
 }
 
-/// The name `lit`, made once for the process.
-fn known_name(lit: NameLit) -> &'static Name {
-    type Known = &'static LeanLazyWith<NameLit, Name>;
-    static KNOWN: OnceLock<RwLock<slean_base::hash::table::FxHashMap<NameLit, Known>>> =
-        OnceLock::new();
-    let known = KNOWN.get_or_init(Default::default);
-    let found = known.read().expect("no panic").get(&lit).copied();
+/// What's made once for the process of each `K` in the code, a name for one.
+pub type Once<K, T> =
+    OnceLock<RwLock<slean_base::hash::table::FxHashMap<K, &'static LeanLazyWith<K, T>>>>;
+
+/// What `make` makes of `key`.
+pub fn once<K: Copy + Eq + Hash, T: Value>(
+    known: &'static Once<K, T>,
+    key: K,
+    make: fn(K) -> T,
+) -> &'static T {
+    let known = known.get_or_init(Default::default);
+    let found = known.read().expect("no panic").get(&key).copied();
     let new = || {
         *known
             .write()
             .expect("no panic")
-            .entry(lit)
-            .or_insert_with(|| Box::leak(Box::new(LeanLazyWith::new(lean_types::names::of, lit))))
+            .entry(key)
+            .or_insert_with(|| Box::leak(Box::new(LeanLazyWith::new(make, key))))
     };
     found.unwrap_or_else(new).get()
+}
+
+/// The name `name`.
+fn known_name(name: NameLit) -> &'static Name {
+    static NAMES: Once<NameLit, Name> = OnceLock::new();
+    once(&NAMES, name, lean_types::names::of)
+}
+
+/// The constant `name`, without levels, as Lean's compiled code has it: a closed term, made once.
+fn known_const(name: NameLit) -> &'static Expr {
+    static CONSTS: Once<NameLit, Expr> = OnceLock::new();
+    once(&CONSTS, name, |name| {
+        Expr::r#const(known_name(name).clone(), List::nil())
+    })
 }
 
 /// A binder's info as Lean has it.
@@ -274,6 +293,10 @@ impl<'a> Form for Objects<'a> {
         n.to_u64()
     }
 
+    fn natural(&self, n: &'a Nat) -> Natural {
+        n.into()
+    }
+
     #[inline(always)]
     fn loose_bvar_range(&self, e: Term<'a>) -> u32 {
         ExprExt::loose_bvar_range(e.0)
@@ -379,5 +402,9 @@ impl<'a> Form for Objects<'a> {
 
     fn known(&mut self, name: NameLit) -> &'a Name {
         known_name(name)
+    }
+
+    fn known_const(&mut self, name: NameLit) -> Term<'a> {
+        Term(known_const(name))
     }
 }

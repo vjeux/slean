@@ -4,11 +4,13 @@
 
 use crate::ctx::ReduceCtx;
 use crate::defeq::eqv;
+use crate::inst_testers::LibInst;
+use crate::offset::NatHead;
 use crate::{ArenaCtx, Checker, Stop, Throw, Transparency};
 use slean_base::names::NameLit;
 use slean_term::form::{Form, View};
 use slean_term::{
-    BinderInfo, ExprId, ExprView, FOREIGN_FVAR, FVarId, LevelId, Local, NameId, Terms as _,
+    BinderInfo, ExprId, ExprView, FOREIGN_FVAR, FVarId, LevelId, Local, NameId, Natural, Terms as _,
 };
 use smallvec::SmallVec;
 use std::hash::Hash;
@@ -123,6 +125,17 @@ pub trait MetaForm: Values {
     fn charge(&mut self, heartbeats: u64);
     /// `checkSystem place`, after `heartbeats` that Lean spends where the engine doesn't (spec 001 FR5).
     fn check_system(&mut self, heartbeats: u64, place: &'static str) -> Result<(), Self::Error>;
+
+    /// The instance `inst` as a term.
+    fn lib_inst(&mut self, inst: &'static LibInst) -> Self::Expr;
+    /// `matchesInstance i inst`
+    fn matches_instance(&mut self, i: Self::Expr, inst: Self::Expr) -> Result<bool, Self::Error>;
+    /// `checkExponent n`
+    fn check_exponent(&mut self, n: &Natural) -> Result<bool, Self::Error>;
+    /// `Nat.pow b n`, as Lean's runtime computes it.
+    fn nat_pow(&self, b: &Natural, n: &Natural) -> Natural;
+    /// The function of `Nat`'s that `c` is, where the offsets know it.
+    fn nat_head(&mut self, c: Self::Name) -> Option<&'static NatHead>;
 
     /// Which of `f`'s parameters are instances (`ParamInfo.isInstance` in `getFunInfoNArgs f n`).
     fn instance_params(&mut self, f: Self::Expr, n: usize) -> Result<Vec<bool>, Self::Error>;
@@ -306,6 +319,26 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
 
     fn check_system(&mut self, heartbeats: u64, place: &'static str) -> Result<(), Self::Error> {
         C::check_system_at(self, heartbeats, place)
+    }
+
+    fn lib_inst(&mut self, inst: &'static LibInst) -> ExprId {
+        inst.term(self)
+    }
+
+    fn matches_instance(&mut self, i: ExprId, inst: ExprId) -> Result<bool, Self::Error> {
+        crate::offset::matches_instance(self, i, inst)
+    }
+
+    fn check_exponent(&mut self, n: &Natural) -> Result<bool, Self::Error> {
+        Ok(C::check_exponent(self, n, true))
+    }
+
+    fn nat_pow(&self, b: &Natural, n: &Natural) -> Natural {
+        C::nat_pow(b, n)
+    }
+
+    fn nat_head(&mut self, c: NameId) -> Option<&'static NatHead> {
+        crate::offset::nat_head(self, c)
     }
 
     fn instance_params(&mut self, f: ExprId, n: usize) -> Result<Vec<bool>, Self::Error> {

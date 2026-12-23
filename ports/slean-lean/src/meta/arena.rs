@@ -1274,7 +1274,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn lookup_nat_head(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
-    ) -> Option<Option<&'static str>> {
+    ) -> Option<Option<&'static slean_meta_arena::offset::NatHead>> {
         chk.ctx
             .imported
             .borrow()

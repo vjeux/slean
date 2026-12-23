@@ -11,6 +11,7 @@
 use super::*;
 use crate::ctor::{constructor_app, fin_value};
 use crate::form::{MetaForm, match_expr};
+use crate::inst_testers::{LibInst, int, nat};
 use crate::offset::{consume_mdata, mk_nat_add};
 use crate::simp_arith::int::{mk_int_bin, mk_int_le};
 use crate::simp_arith::{from_expr, int_from_expr, int_to_expr, mk_nat_le};
@@ -408,20 +409,20 @@ own_simprocs! { |chk, s, e, in_dsimp|
         },
         "Int.reduceBNe" => reduce_bool_pred(chk, e, name!("bne"), int_from_expr, |a, b| a != b)?,
         "Lean.Meta.Grind.unfoldReducibleSimproc" => grind_unfold_reducible(chk, e)?,
-        "Lean.Meta.Grind.Arith.normNatAddInst" => norm_inst(chk, e, 3, NormInst::NatHAdd)?,
-        "Lean.Meta.Grind.Arith.normNatMulInst" => norm_inst(chk, e, 3, NormInst::NatHMul)?,
-        "Lean.Meta.Grind.Arith.normNatSubInst" => norm_inst(chk, e, 3, NormInst::NatHSub)?,
-        "Lean.Meta.Grind.Arith.normNatDivInst" => norm_inst(chk, e, 3, NormInst::NatHDiv)?,
-        "Lean.Meta.Grind.Arith.normNatModInst" => norm_inst(chk, e, 3, NormInst::NatMod)?,
-        "Lean.Meta.Grind.Arith.normNatPowInst" => norm_inst(chk, e, 3, NormInst::NatHPow)?,
-        "Lean.Meta.Grind.Arith.normIntNegInst" => norm_inst(chk, e, 1, NormInst::IntNeg)?,
-        "Lean.Meta.Grind.Arith.normIntAddInst" => norm_inst(chk, e, 3, NormInst::IntHAdd)?,
-        "Lean.Meta.Grind.Arith.normIntMulInst" => norm_inst(chk, e, 3, NormInst::IntHMul)?,
-        "Lean.Meta.Grind.Arith.normIntSubInst" => norm_inst(chk, e, 3, NormInst::IntHSub)?,
-        "Lean.Meta.Grind.Arith.normIntDivInst" => norm_inst(chk, e, 3, NormInst::IntHDiv)?,
-        "Lean.Meta.Grind.Arith.normIntModInst" => norm_inst(chk, e, 3, NormInst::IntMod)?,
-        "Lean.Meta.Grind.Arith.normIntPowInst" => norm_inst(chk, e, 3, NormInst::IntHPow)?,
-        "Lean.Meta.Grind.Arith.normNatCastInst" => norm_inst(chk, e, 1, NormInst::IntNatCast)?,
+        "Lean.Meta.Grind.Arith.normNatAddInst" => norm_inst(chk, e, 3, &nat::HADD)?,
+        "Lean.Meta.Grind.Arith.normNatMulInst" => norm_inst(chk, e, 3, &nat::HMUL)?,
+        "Lean.Meta.Grind.Arith.normNatSubInst" => norm_inst(chk, e, 3, &nat::HSUB)?,
+        "Lean.Meta.Grind.Arith.normNatDivInst" => norm_inst(chk, e, 3, &nat::HDIV)?,
+        "Lean.Meta.Grind.Arith.normNatModInst" => norm_inst(chk, e, 3, &nat::MOD)?,
+        "Lean.Meta.Grind.Arith.normNatPowInst" => norm_inst(chk, e, 3, &nat::HPOW)?,
+        "Lean.Meta.Grind.Arith.normIntNegInst" => norm_inst(chk, e, 1, &int::NEG)?,
+        "Lean.Meta.Grind.Arith.normIntAddInst" => norm_inst(chk, e, 3, &int::HADD)?,
+        "Lean.Meta.Grind.Arith.normIntMulInst" => norm_inst(chk, e, 3, &int::HMUL)?,
+        "Lean.Meta.Grind.Arith.normIntSubInst" => norm_inst(chk, e, 3, &int::HSUB)?,
+        "Lean.Meta.Grind.Arith.normIntDivInst" => norm_inst(chk, e, 3, &int::HDIV)?,
+        "Lean.Meta.Grind.Arith.normIntModInst" => norm_inst(chk, e, 3, &int::MOD)?,
+        "Lean.Meta.Grind.Arith.normIntPowInst" => norm_inst(chk, e, 3, &int::HPOW)?,
+        "Lean.Meta.Grind.Arith.normNatCastInst" => norm_inst(chk, e, 1, &int::NAT_CAST)?,
         "Lean.Meta.Grind.Arith.normNatOfNatInst" => norm_of_nat_inst(chk, e, false)?,
         "Lean.Meta.Grind.Arith.normIntOfNatInst" => norm_of_nat_inst(chk, e, true)?,
         "Nat.reduceDvd" => reduce_dvd(chk, e, false)?,
@@ -1040,7 +1041,7 @@ fn as_offset<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<(Expr
     };
     if is_app_of_arity(chk, e, name!("HAdd.hAdd"), 6) {
         let a = args(chk, e, 6);
-        let inst = crate::offset::mk_inst_hadd(chk);
+        let inst = nat::HADD.term(chk);
         if !crate::offset::matches_instance(chk, a[3], inst)? {
             return Ok(None);
         }
@@ -1051,7 +1052,7 @@ fn as_offset<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<(Expr
     }
     if is_app_of_arity(chk, e, name!("Add.add"), 4) {
         let a = args(chk, e, 4);
-        let inst = crate::offset::mk_inst_add(chk);
+        let inst = nat::ADD.term(chk);
         if !crate::offset::matches_instance(chk, a[1], inst)? {
             return Ok(None);
         }
@@ -1924,79 +1925,19 @@ fn int_reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, warn: bool) 
     Ok(done(int_to_expr(chk, &if neg { -r } else { r })))
 }
 
-// ---------------------------------------------------------------------------------------------
-// `grind`'s arithmetic instance normalizers (Grind/Arith/Simproc.lean, Copyright (c) 2025
-// Amazon.com, Inc. or its affiliates, Apache 2.0) and its `∀`/`∃` simprocs (Grind/ForallProp.lean,
-// Copyright (c) 2024 Amazon.com, Inc. or its affiliates, Apache 2.0).
-
-/// The standard instances `normInst` puts back (`Nat.mkInstHAdd` …, Lean/Expr.lean). `Mod`'s is
-/// `Nat.mkInstMod`/`Int.mkInstMod`, a `Mod` instance at an `HMod` argument, as Lean has it.
-#[derive(Clone, Copy)]
-enum NormInst {
-    NatHAdd,
-    NatHMul,
-    NatHSub,
-    NatHDiv,
-    NatMod,
-    NatHPow,
-    IntNeg,
-    IntHAdd,
-    IntHMul,
-    IntHSub,
-    IntHDiv,
-    IntMod,
-    IntHPow,
-    IntNatCast,
-}
-
-fn norm_inst_expr<C: SimpHost>(chk: &mut Checker<'_, C>, which: NormInst) -> ExprId {
-    let z = LevelId::ZERO;
-    let h = |chk: &mut Checker<'_, C>, cls: NameLit, ty: NameLit, base: NameLit| {
-        let k = mk_const(chk, cls, &[z]);
-        let t = mk_const(chk, ty, &[]);
-        let b = mk_const(chk, base, &[]);
-        chk.st.mk_apps(k, &[t, b])
-    };
-    let hpow = |chk: &mut Checker<'_, C>, ty: NameLit, natpow: NameLit| {
-        let t = mk_const(chk, ty, &[]);
-        let nat = mk_const(chk, name!("Nat"), &[]);
-        let np = mk_const(chk, natpow, &[]);
-        let pn = mk_const(chk, name!("instPowNat"), &[z]);
-        let pow = chk.st.mk_apps(pn, &[t, np]);
-        let k = mk_const(chk, name!("instHPow"), &[z, z]);
-        chk.st.mk_apps(k, &[t, nat, pow])
-    };
-    match which {
-        NormInst::NatHAdd => h(chk, name!("instHAdd"), name!("Nat"), name!("instAddNat")),
-        NormInst::NatHMul => h(chk, name!("instHMul"), name!("Nat"), name!("instMulNat")),
-        NormInst::NatHSub => h(chk, name!("instHSub"), name!("Nat"), name!("instSubNat")),
-        NormInst::NatHDiv => h(chk, name!("instHDiv"), name!("Nat"), name!("Nat.instDiv")),
-        NormInst::NatMod => mk_const(chk, name!("Nat.instMod"), &[]),
-        NormInst::NatHPow => hpow(chk, name!("Nat"), name!("instNatPowNat")),
-        NormInst::IntNeg => mk_const(chk, name!("Int.instNegInt"), &[]),
-        NormInst::IntHAdd => h(chk, name!("instHAdd"), name!("Int"), name!("Int.instAdd")),
-        NormInst::IntHMul => h(chk, name!("instHMul"), name!("Int"), name!("Int.instMul")),
-        NormInst::IntHSub => h(chk, name!("instHSub"), name!("Int"), name!("Int.instSub")),
-        NormInst::IntHDiv => h(chk, name!("instHDiv"), name!("Int"), name!("Int.instDiv")),
-        NormInst::IntMod => mk_const(chk, name!("Int.instMod"), &[]),
-        NormInst::IntHPow => hpow(chk, name!("Int"), name!("Int.instNatPow")),
-        NormInst::IntNatCast => mk_const(chk, name!("instNatCastInt"), &[]),
-    }
-}
-
 /// `normInst instPos inst e`: an instance argument `isDefEq` to the standard one
 /// (`withReducibleAndInstances`) and not it is replaced by it.
 fn norm_inst<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     pos: usize,
-    which: NormInst,
+    inst: &LibInst,
 ) -> R<Step> {
     let (f, mut args) = chk.spine(e);
     if pos >= args.len() {
         return Ok(Step::Continue(None));
     }
-    let inst = norm_inst_expr(chk, which);
+    let inst = inst.term(chk);
     let cur = args[pos];
     if crate::defeq::eqv(chk, inst, cur) {
         return Ok(Step::Continue(None));
@@ -2668,7 +2609,7 @@ fn fin_reduce_mk<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("Fin.mk"), 3) else {
         return Ok(Step::Continue(None));
     };
-    let Some(n) = crate::offset::eval_nat(chk, a[0]) else {
+    let Some(n) = crate::offset::eval_nat(chk, a[0])? else {
         return Ok(Step::Continue(None));
     };
     let Some(v) = from_expr(chk, a[1])? else {

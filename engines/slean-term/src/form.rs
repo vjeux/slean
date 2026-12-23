@@ -12,10 +12,10 @@ pub mod instantiate_mvars;
 pub mod linear;
 
 use crate::{
-    BinderInfo, ExprId, FVarId, LevelId, LevelsId, MDataId, NameId, NatValue, StrId, TermsMut,
+    BinderInfo, ExprId, FVarId, LevelId, LevelsId, MDataId, NameId, NatValue, Natural, StrId,
+    TermsMut,
 };
 use slean_base::names::NameLit;
-use slean_base::number::Natural;
 use smallvec::SmallVec;
 use std::cmp::Ordering;
 use std::fmt::Debug;
@@ -68,6 +68,8 @@ pub trait Form {
     fn cmp_nat(&self, a: Self::Nat, b: Self::Nat) -> Ordering;
     /// The number `n`, below 2^64.
     fn small_nat(&self, n: Self::Nat) -> Option<u64>;
+    /// The number `n`.
+    fn natural(&self, n: Self::Nat) -> Natural;
 
     /// `e.looseBVarRange`; `u32::MAX` for one too large for the node to say.
     fn loose_bvar_range(&self, e: Self::Expr) -> u32;
@@ -124,10 +126,15 @@ pub trait Form {
         args.iter().fold(f, |f, &a| self.mk(View::App(f, a)))
     }
 
+    /// The constant `c`, without levels.
+    fn known_const(&mut self, c: NameLit) -> Self::Expr {
+        let (c, us) = (self.known(c), self.mk_levels(&[]));
+        self.mk(View::Const(c, us))
+    }
+
     /// `c args…`, of a constant without levels.
     fn mk_const_apps(&mut self, c: NameLit, args: &[Self::Expr]) -> Self::Expr {
-        let (c, us) = (self.known(c), self.mk_levels(&[]));
-        let c = self.mk(View::Const(c, us));
+        let c = self.known_const(c);
         self.mk_apps(c, args)
     }
 }
@@ -231,6 +238,7 @@ macro_rules! forward_form {
                 fn text(&self, s: Self::Str) -> &str;
                 fn cmp_nat(&self, a: Self::Nat, b: Self::Nat) -> std::cmp::Ordering;
                 fn small_nat(&self, n: Self::Nat) -> Option<u64>;
+                fn natural(&self, n: Self::Nat) -> $crate::Natural;
                 fn loose_bvar_range(&self, e: Self::Expr) -> u32;
                 fn has_fvar(&self, e: Self::Expr) -> bool;
                 fn has_expr_mvar(&self, e: Self::Expr) -> bool;
@@ -326,6 +334,13 @@ impl<S: TermsMut> Form for S {
         match n {
             NatValue::Small(n) => Some(n),
             NatValue::Big(_) => None,
+        }
+    }
+
+    fn natural(&self, n: NatValue) -> Natural {
+        match n {
+            NatValue::Small(n) => n.into(),
+            NatValue::Big(n) => self.nat(n).clone(),
         }
     }
 
