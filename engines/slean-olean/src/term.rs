@@ -4,7 +4,6 @@
 //! `Local` overlay) to the decoder's [`TermSink`] interface.
 
 use crate::decode::{self, TermSink};
-use crate::image::{Int, Nat};
 use slean_term::{
     BinderInfo, DataValue, ExprId, FVarId, KVMap, LevelId, LevelView, LevelsId, MDataId, NameId,
     NatValue, Natural, Preresolved, SourceInfo, Substring, SyntaxId, SyntaxNode, TermsMut,
@@ -23,13 +22,10 @@ fn binder_info(bi: decode::BinderInfo) -> BinderInfo {
 }
 
 impl<T: TermsMut> TermsSink<'_, T> {
-    fn nat_value(&mut self, n: &Nat) -> NatValue {
-        match n {
-            Nat::Small(v) => NatValue::Small(*v),
-            Nat::Big(limbs) => {
-                let n = Natural::from_limbs(limbs.to_vec());
-                NatValue::Big(self.0.intern_big_nat(n))
-            }
+    fn nat_value(&mut self, n: &Natural) -> NatValue {
+        match n.to_u64() {
+            Some(v) => NatValue::Small(v),
+            None => NatValue::Big(self.0.intern_big_nat(n.clone())),
         }
     }
 
@@ -177,11 +173,8 @@ impl<T: TermsMut> TermSink for TermsSink<'_, T> {
     fn expr_let(&mut self, n: NameId, ty: ExprId, v: ExprId, b: ExprId, nd: bool) -> ExprId {
         self.0.mk_let(n, ty, v, b, nd)
     }
-    fn expr_lit_nat(&mut self, n: &Nat) -> ExprId {
-        match n {
-            Nat::Small(v) => self.0.mk_nat_small(*v),
-            Nat::Big(limbs) => self.0.mk_nat_from_limbs(limbs),
-        }
+    fn expr_lit_nat(&mut self, n: &Natural) -> ExprId {
+        self.0.mk_nat_lit(n)
     }
     fn expr_lit_str(&mut self, s: &str) -> ExprId {
         self.0.mk_str_lit(s)
@@ -200,16 +193,10 @@ impl<T: TermsMut> TermSink for TermsSink<'_, T> {
                 decode::DataValue::Bool(b) => DataValue::Bool(b),
                 decode::DataValue::Name(n) => DataValue::Name(n),
                 decode::DataValue::Nat(n) => DataValue::Nat(self.nat_value(&n)),
-                decode::DataValue::Int(i) => {
-                    let (neg, mag) = match i {
-                        Int::Small(v) => (v < 0, Nat::Small(v.unsigned_abs())),
-                        Int::Big { neg, limbs } => (neg, Nat::from_limbs(&limbs)),
-                    };
-                    DataValue::Int {
-                        neg,
-                        mag: self.nat_value(&mag),
-                    }
-                }
+                decode::DataValue::Int(i) => DataValue::Int {
+                    neg: i.is_below_zero(),
+                    mag: self.nat_value(i.magnitude()),
+                },
                 decode::DataValue::Syntax(s) => DataValue::Syntax(self.syntax(&s)),
             };
             out.push((k, v));

@@ -144,8 +144,8 @@ impl TermSink for Arena {
     fn expr_let(&mut self, _: u32, _: u32, val: u32, body: u32, _: bool) -> u32 {
         self.push(Node::Let(val, body))
     }
-    fn expr_lit_nat(&mut self, n: &slean_olean::image::Nat) -> u32 {
-        self.push(Node::Nat(format!("{n:?}")))
+    fn expr_lit_nat(&mut self, n: &slean_base::number::Natural) -> u32 {
+        self.push(Node::Nat(n.to_string()))
     }
     fn expr_lit_str(&mut self, s: &str) -> u32 {
         self.push(Node::Str(s.to_string()))
@@ -940,11 +940,7 @@ fn term(a: &Arena, index: &Index, e: u32, depth: usize) -> Term {
             Some(p) => Term::Param(p),
             None => Term::Unsupported(format!("bound variable {i}")),
         },
-        Node::Nat(n) => Term::Nat(
-            n.trim_start_matches("Small(")
-                .trim_end_matches(')')
-                .to_string(),
-        ),
+        Node::Nat(n) => Term::Nat(n.clone()),
         Node::Str(s) => Term::Str(s.clone()),
         Node::Const(n) => match a.name(*n).as_str() {
             "Bool.true" => Term::Bool(true),

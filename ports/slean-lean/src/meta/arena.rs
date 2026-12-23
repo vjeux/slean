@@ -9880,7 +9880,7 @@ impl Dec {
                     None => {
                         let limbs = val.limbs().expect("a big numeral's limbs");
                         self.fresh += 1;
-                        let id = st.mk_nat_from_limbs(limbs);
+                        let id = st.mk_nat_lit(&slean_term::Natural::from_limbs(limbs.to_vec()));
                         self.exprs.insert(o.addr(), id);
                         self.record_rev(id, o);
                         return Some(id);
@@ -10020,7 +10020,8 @@ impl Dec {
                         None => {
                             let limbs = val.limbs().expect("a big numeral's limbs");
                             self.fresh += 1;
-                            let id = st.mk_nat_from_limbs(limbs);
+                            let id =
+                                st.mk_nat_lit(&slean_term::Natural::from_limbs(limbs.to_vec()));
                             self.exprs.insert(o.addr(), id);
                             self.record_rev(id, o);
                             done.push(id);

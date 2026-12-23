@@ -1124,7 +1124,7 @@ mod tests {
                 b.intern_levels(&[LevelId::ZERO; 100]);
             }
             SectionKind::Nat => {
-                b.mk_nat_from_limbs(&[1; 50]);
+                b.mk_nat_lit(&Natural::from_limbs(vec![1; 50]));
             }
             SectionKind::MData => {
                 b.intern_mdata(KVMap(vec![(n, DataValue::Bool(true)); 200]));

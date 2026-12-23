@@ -13,6 +13,7 @@
 use crate::error::{Error, Result, corrupt};
 use crate::header::{Header, Wrong};
 use memmap2::Mmap;
+use slean_base::number::{Integer, Natural};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -345,34 +346,32 @@ impl Image {
     }
 
     /// A `Nat`: a boxed scalar or a bignum.
-    pub fn nat(&self, p: Ptr) -> Result<Nat> {
+    pub fn nat(&self, p: Ptr) -> Result<Natural> {
         if let Some(n) = p.unbox() {
-            return Ok(Nat::Small(n));
+            return Ok(Natural::from(n));
         }
         let o = self.obj_tagged(p, TAG_MPZ, "a Nat")?;
         let (neg, limbs) = o.mpz_limbs()?;
         if neg {
             return Err(corrupt(format!("negative Nat at {p:?}")));
         }
-        Ok(Nat::from_limbs(&limbs))
+        Ok(Natural::from_limbs(limbs))
     }
 
     /// A `Nat` that must fit in a `u64`.
     pub fn small_nat(&self, p: Ptr) -> Result<u64> {
-        match self.nat(p)? {
-            Nat::Small(n) => Ok(n),
-            Nat::Big(_) => Err(corrupt(format!("Nat at {p:?} does not fit in 64 bits"))),
-        }
+        let n = self.nat(p)?.to_u64();
+        n.ok_or_else(|| corrupt(format!("Nat at {p:?} does not fit in 64 bits")))
     }
 
     /// An `Int`: a boxed 32-bit scalar or a bignum (`lean_scalar_to_int`).
-    pub fn int(&self, p: Ptr) -> Result<Int> {
+    pub fn int(&self, p: Ptr) -> Result<Integer> {
         if p.is_scalar() {
-            return Ok(Int::Small(((p.0 >> 1) as u32) as i32 as i64));
+            return Ok(Integer::from(((p.0 >> 1) as u32) as i32 as i64));
         }
         let o = self.obj_tagged(p, TAG_MPZ, "an Int")?;
         let (neg, limbs) = o.mpz_limbs()?;
-        Ok(Int::from_sign_limbs(neg, &limbs))
+        Ok(Integer::new(neg, Natural::from_limbs(limbs)))
     }
 
     /// The elements of an `Array`.
@@ -794,103 +793,5 @@ impl Iterator for ArrayIter<'_> {
         let p = self.obj.array_get(self.i).ok()?;
         self.i += 1;
         Some(p)
-    }
-}
-
-/// A natural number: `Small` when it fits in 64 bits, else little-endian limbs without
-/// trailing zeros.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum Nat {
-    Small(u64),
-    Big(Box<[u64]>),
-}
-
-impl Nat {
-    pub fn from_limbs(limbs: &[u64]) -> Nat {
-        let n = limbs.iter().rposition(|&l| l != 0).map_or(0, |i| i + 1);
-        match n {
-            0 => Nat::Small(0),
-            1 => Nat::Small(limbs[0]),
-            _ => Nat::Big(limbs[..n].into()),
-        }
-    }
-
-    pub fn limbs(&self) -> Vec<u64> {
-        match self {
-            Nat::Small(0) => Vec::new(),
-            Nat::Small(n) => vec![*n],
-            Nat::Big(l) => l.to_vec(),
-        }
-    }
-}
-
-impl fmt::Display for Nat {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Nat::Small(n) => write!(f, "{n}"),
-            Nat::Big(limbs) => f.write_str(&slean_base::mag::to_decimal(limbs)),
-        }
-    }
-}
-
-/// An integer: `Small` when it fits in an `i64`, else sign and magnitude limbs.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum Int {
-    Small(i64),
-    Big { neg: bool, limbs: Box<[u64]> },
-}
-
-impl Int {
-    pub fn from_sign_limbs(neg: bool, limbs: &[u64]) -> Int {
-        match Nat::from_limbs(limbs) {
-            Nat::Small(m) if !neg && m <= i64::MAX as u64 => Int::Small(m as i64),
-            Nat::Small(m) if neg && m <= 1 << 63 => Int::Small((m as i64).wrapping_neg()),
-            Nat::Small(0) => Int::Small(0),
-            n => Int::Big {
-                neg,
-                limbs: n.limbs().into(),
-            },
-        }
-    }
-}
-
-impl fmt::Display for Int {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Int::Small(n) => write!(f, "{n}"),
-            Int::Big { neg, limbs } => {
-                let digits = slean_base::mag::to_decimal(limbs);
-                write!(f, "{}{digits}", if *neg { "-" } else { "" })
-            }
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn decimal() {
-        assert_eq!(Nat::from_limbs(&[]).to_string(), "0");
-        assert_eq!(Nat::from_limbs(&[5, 0]).to_string(), "5");
-        assert_eq!(Nat::from_limbs(&[0, 1]).to_string(), "18446744073709551616");
-        assert_eq!(
-            Nat::from_limbs(&[u64::MAX, u64::MAX]).to_string(),
-            "340282366920938463463374607431768211455"
-        );
-    }
-
-    #[test]
-    fn ints() {
-        assert_eq!(Int::from_sign_limbs(true, &[5]), Int::Small(-5));
-        assert_eq!(Int::from_sign_limbs(true, &[1 << 63]), Int::Small(i64::MIN));
-        assert_eq!(
-            Int::from_sign_limbs(false, &[1 << 63]),
-            Int::Big {
-                neg: false,
-                limbs: vec![1 << 63].into()
-            }
-        );
     }
 }

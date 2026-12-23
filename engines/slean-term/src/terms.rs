@@ -367,11 +367,6 @@ pub trait TermsMut: Terms {
         self.intern_expr(ExprView::Nat(crate::NatValue::Big(id)))
     }
 
-    /// A natural number literal from little-endian 64-bit limbs.
-    fn mk_nat_from_limbs(&mut self, limbs: &[u64]) -> ExprId {
-        self.mk_nat_lit(&Natural::from_limbs(limbs.to_vec()))
-    }
-
     /// A string literal.
     fn mk_str_lit(&mut self, s: &str) -> ExprId {
         let s = self.intern_str(s);

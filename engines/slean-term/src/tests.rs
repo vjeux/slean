@@ -59,14 +59,14 @@ fn hash_consing_and_metadata() {
     assert_eq!(lam, b.mk_lam(x, s, app, BinderInfo::Implicit));
     let f = b.mk_fvar(FVarId(7));
     assert!(b.expr(f).has_fvar());
-    let big = b.mk_nat_from_limbs(&[1, 2]);
-    let big2 = b.mk_nat_from_limbs(&[1, 2]);
+    let big = b.mk_nat_lit(&Natural::from_limbs(vec![1, 2]));
+    let big2 = b.mk_nat_lit(&Natural::from_limbs(vec![1, 2]));
     assert_eq!(big, big2);
     assert!(matches!(
         b.expr_view(big),
         ExprView::Nat(crate::NatValue::Big(_))
     ));
-    let small = b.mk_nat_from_limbs(&[5, 0, 0]);
+    let small = b.mk_nat_lit(&Natural::from_limbs(vec![5, 0, 0]));
     assert_eq!(b.expr_view(small), ExprView::Nat(crate::NatValue::Small(5)));
     let lit = b.mk_str_lit("héllo");
     match b.expr_view(lit) {
@@ -369,7 +369,7 @@ fn every_node_rebuilds_from_its_structural_fields() {
     let app = b.mk_app(k, v0);
     let lam = b.mk_lam(n7, s, app, BinderInfo::Implicit);
     let body = b.mk_app(lam, v1);
-    let big = b.mk_nat_from_limbs(&[1, 2]);
+    let big = b.mk_nat_lit(&Natural::from_limbs(vec![1, 2]));
     let lit = b.mk_str_lit("héllo");
     let inner = b.mk_app(body, lit);
     let l2 = b.mk_let(x, s, big, inner, false);
