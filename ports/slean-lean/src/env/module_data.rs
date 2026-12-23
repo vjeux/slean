@@ -991,7 +991,7 @@ pub(crate) type PartSummaries = Vec<Option<std::sync::Arc<slean_olean::summary::
 
 /// The summary of the part file `path`, read into `part`: the recorded one, else made from its data
 /// (reading its root) and recorded, by the file's identity: only of a file whose identity tells of every
-/// change ([`slean_olean::archive::told`]). Any other's is what the file holds when the import's walk ends
+/// change ([`slean_olean::file::told`]). Any other's is what the file holds when the import's walk ends
 /// ([`slean_olean_abi::reader::gone_by`]). A part that lists a constant under another name than its own is refused
 /// ([`listed`]): where the summary is recorded, it was asked before.
 fn part_summary(
@@ -3197,7 +3197,7 @@ pub fn ir_decl_hashes(entries: &LArray<Obj>) -> Option<std::sync::Arc<[u64]>> {
     // there since has other declarations).
     type Cache = slean_leanobj::fx::FxHashMap<
         usize,
-        (slean_olean::archive::FileId, Option<std::sync::Arc<[u64]>>),
+        (slean_base::file::FileId, Option<std::sync::Arc<[u64]>>),
     >;
     static CACHE: crate::sync::OnceLock<crate::sync::Mutex<Cache>> = crate::sync::OnceLock::new();
     let at = entries.as_obj().addr();
@@ -3214,7 +3214,8 @@ pub fn ir_decl_hashes(entries: &LArray<Obj>) -> Option<std::sync::Arc<[u64]>> {
             Some(ir) => ir.hashes,
             None => {
                 // (recorded where the file's identity is no other version's)
-                let told = slean_olean::archive::told(&path, &id);
+                use slean_olean::file::{Told, told};
+                let told = std::str::from_utf8(&path).map_or(Told::None, |p| told(p.as_ref(), &id));
                 // Each `Decl`'s name is its first field (`fdecl f …`, `extern f …`).
                 let hashes: Option<Box<[u64]>> = entries
                     .iter()
@@ -3226,7 +3227,7 @@ pub fn ir_decl_hashes(entries: &LArray<Obj>) -> Option<std::sync::Arc<[u64]>> {
                     })
                     .collect();
                 let hashes = hashes?;
-                if told == slean_olean::archive::Told::All {
+                if told == Told::All {
                     let ir = slean_olean::summary::IrDecls {
                         at: at as u64,
                         hashes: hashes.clone(),

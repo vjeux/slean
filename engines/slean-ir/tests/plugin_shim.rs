@@ -5,7 +5,8 @@
 use std::collections::HashSet;
 
 use slean_ir::abi;
-use slean_ir::jit::{seal, shim};
+use slean_ir::jit::shim;
+use slean_olean::seal;
 
 /// The tests' seal key (never the user's).
 const KEY: seal::Key = [0x5e; 32];
@@ -64,7 +65,7 @@ fn a_shim_defines_what_the_process_lacks_and_imports_what_it_has() {
     {
         assert!(has(s), "{s}: imported, but the process lacks it");
     }
-    seal::load_with(&KEY, &lib).expect("the sealed shim loads");
+    shim::load_sealed(&KEY, &lib).expect("the sealed shim loads");
     // spec 003 FR14 (gap 6): a loaded shim's functions may implement declarations.
     let some = defined
         .iter()

@@ -4,6 +4,7 @@
 //! and Lake's hashes of its parts.
 
 use crate::adapter;
+use slean_base::file::written;
 use std::path::{Path, PathBuf};
 
 /// Where a module is held natively.
@@ -194,7 +195,7 @@ fn is_others_package(head: &[u8]) -> bool {
 /// as the publisher's build.) A copy that keeps no times may say so of any module: only an import
 /// that also reads `.olean` files asks, and [`settle`] takes it back.
 pub fn tried_since(olean: &Path, pack: &Path) -> bool {
-    let at = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    let at = |p: &Path| std::fs::metadata(p).and_then(|md| written(&md)).ok();
     match (setup_file(olean).and_then(|s| at(&s)), at(pack)) {
         (Some(tried), Some(written)) => tried > written,
         _ => false,
@@ -207,7 +208,7 @@ pub fn settle(olean: &Path, pack: &Path) -> std::io::Result<()> {
     if tried_since(olean, pack)
         && let Some(setup) = setup_file(olean)
     {
-        let written = std::fs::metadata(pack)?.modified()?;
+        let written = written(&std::fs::metadata(pack)?)?;
         std::fs::File::options()
             .append(true)
             .open(setup)?

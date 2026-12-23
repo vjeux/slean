@@ -6,7 +6,7 @@
 //! repository that is not a plain one bounds nothing.
 
 use slean_base::env;
-use slean_base::stamp::Stamp;
+use slean_base::file::{FileId, Kind};
 use std::path::{Path, PathBuf};
 
 /// The read-only git commands Lake runs as it loads a workspace (`GitRepo.hasDiff`,
@@ -39,13 +39,13 @@ pub(crate) fn allowed(argv: &[&[u8]], cwd: Option<&[u8]>, root: &Path) -> Option
     })
 }
 
-type Obs = (Vec<u8>, bool, Option<Stamp>);
+type Obs = (Vec<u8>, bool, Option<FileId>);
 
 fn obs(path: &Path, follow: bool) -> Obs {
     (
         path.as_os_str().as_encoded_bytes().to_vec(),
         follow,
-        Stamp::at(path, follow),
+        FileId::at(path, follow),
     )
 }
 
@@ -129,7 +129,7 @@ pub(crate) fn inputs(dirs: &[PathBuf]) -> Result<Vec<Obs>, String> {
     if let Some(path) = env::PATH.in_the_process() {
         for d in std::env::split_paths(&path) {
             let candidate = d.join("git");
-            let found = Stamp::at(&candidate, true).is_some_and(|s| s.kind == 1);
+            let found = FileId::at(&candidate, true).is_some_and(|s| s.kind() == Kind::File);
             files.push(candidate);
             if found {
                 break;

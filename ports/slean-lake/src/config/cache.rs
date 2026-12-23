@@ -67,7 +67,7 @@ pub(crate) fn own_outputs_file(cache: Obj, scope: LString, input_hash: u64) -> F
 pub(crate) fn last_entry(cache: &Obj, scope: &LString, input_hash: u64) -> (FilePath, bool) {
     let written = |f: &FilePath| {
         let md = crate::plan::obs::metadata(f.to_string().as_str()).ok()?;
-        md.modified().ok()
+        slean_base::file::written(&md).ok()
     };
     let lakes = outputs_file(cache.clone(), scope.clone(), input_hash);
     let own = own_outputs_file(cache.clone(), scope.clone(), input_hash);

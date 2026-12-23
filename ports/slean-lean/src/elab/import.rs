@@ -1064,7 +1064,7 @@ pub fn check_is_of(env: &LeanEnvironment, asked: &LArray<Import>) -> Result<(), 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum ReadFrom {
     Pack(slean_pack::raw::Key),
-    File(slean_olean::archive::FileId),
+    File(slean_base::file::FileId),
 }
 
 /// What an import made now would read at one path after another: the last one's answer is kept, a package
@@ -1083,10 +1083,7 @@ impl ReadNow {
         let file = std::path::Path::new(path);
         // spec 044 FR22: within an import, asked of the file system once an import; a recorded build's
         // (spec 031 FR106) from the file system, each an event
-        let recorded = slean_base::observe::on().then(|| {
-            let bytes = path.as_bytes();
-            slean_olean::archive::FileId::of_path(bytes)
-        });
+        let recorded = slean_base::observe::on().then(|| slean_base::observe::file_id(path));
         let read = if pack {
             crate::env::pack_read::pack_id(file).map(ReadFrom::Pack)
         } else {

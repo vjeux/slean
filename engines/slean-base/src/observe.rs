@@ -16,7 +16,7 @@ use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-pub use crate::stamp::Stamp;
+use crate::file::FileId;
 
 /// One observation.
 #[derive(Debug)]
@@ -25,13 +25,13 @@ pub enum Event<'a> {
     Stat {
         path: &'a [u8],
         follow: bool,
-        stamp: Option<Stamp>,
+        stamp: Option<FileId>,
     },
     /// `path` opened for reading: its stamp as the open found it, or `None` when it could not be
     /// opened.
     Read {
         path: &'a [u8],
-        stamp: Option<Stamp>,
+        stamp: Option<FileId>,
     },
     /// The time `path` was last read (seconds and nanoseconds), given to Lean code with the rest of
     /// what `stat` says ([`Event::Stat`], whose stamp leaves it out: slean's own readers never look).
@@ -121,7 +121,7 @@ pub fn emit(event: &Event<'_>) {
 /// its stamp as opened.
 pub fn read_file(path: &std::path::Path, file: Option<&std::fs::File>) {
     if on() {
-        let stamp = file.and_then(|f| f.metadata().ok()).map(|m| Stamp::of(&m));
+        let stamp = file.and_then(|f| f.metadata().ok()).map(|m| FileId::of(&m));
         emit(&Event::Read {
             path: path.as_os_str().as_encoded_bytes(),
             stamp,
@@ -171,7 +171,7 @@ pub fn open(path: impl AsRef<Path>) -> std::io::Result<std::fs::File> {
             .as_ref()
             .ok()
             .and_then(|f| f.metadata().ok())
-            .map(|m| Stamp::of(&m));
+            .map(|m| FileId::of(&m));
         emit(&Event::Read {
             path: bytes(path),
             stamp,
@@ -189,10 +189,15 @@ pub fn metadata(path: impl AsRef<Path>) -> std::io::Result<std::fs::Metadata> {
         emit(&Event::Stat {
             path: bytes(path),
             follow: true,
-            stamp: r.as_ref().ok().map(Stamp::of),
+            stamp: r.as_ref().ok().map(FileId::of),
         });
     }
     r
+}
+
+/// What the file at `path` is (through symbolic links), or `None` when there is none, observed.
+pub fn file_id(path: impl AsRef<Path>) -> Option<FileId> {
+    metadata(path).ok().map(|md| FileId::of(&md))
 }
 
 /// `std::fs::symlink_metadata`, observed.
@@ -204,7 +209,7 @@ pub fn symlink_metadata(path: impl AsRef<Path>) -> std::io::Result<std::fs::Meta
         emit(&Event::Stat {
             path: bytes(path),
             follow: false,
-            stamp: r.as_ref().ok().map(Stamp::of),
+            stamp: r.as_ref().ok().map(FileId::of),
         });
     }
     r

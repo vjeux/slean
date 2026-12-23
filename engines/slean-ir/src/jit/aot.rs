@@ -2174,7 +2174,7 @@ pub fn compile_modules(
 
 /// [`link_shared_with`] under this user's key.
 pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
-    link_shared_with(objs, out, &crate::jit::seal::key()?, &[])
+    link_shared_with(objs, out, &slean_olean::seal::key()?, &[])
 }
 
 /// Links object files into the shared library `out` with the system C compiler driver (`cc`) and
@@ -2183,12 +2183,12 @@ pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
 /// own references are bound to its own definitions. The library is linked next to `out` and renamed
 /// into place: a process may have the old one mapped.
 ///
-/// spec 003 FR14: the library is sealed under `key` ([`crate::jit::seal`]) as it is renamed into
+/// spec 003 FR14: the library is sealed under `key` ([`slean_olean::seal`]) as it is renamed into
 /// place, since slean loads a cached library only with its seal.
 pub fn link_shared_with(
     objs: &[PathBuf],
     out: &Path,
-    key: &crate::jit::seal::Key,
+    key: &slean_olean::seal::Key,
     extra: &[String],
 ) -> Result<(), String> {
     // The link's own files, named for this link alone: processes (Lake's jobs) and threads may link
@@ -2233,7 +2233,7 @@ pub fn link_shared_with(
         let _ = std::fs::remove_file(&tmp);
         return Err(format!("cc -shared failed: {status}"));
     }
-    if let Err(e) = crate::jit::seal::seal_as_with(key, &tmp, out) {
+    if let Err(e) = slean_olean::seal::seal_as_with(key, &tmp, out) {
         let _ = std::fs::remove_file(&tmp);
         return Err(e);
     }
@@ -2452,7 +2452,7 @@ mod tests {
         for l in links {
             l.join().unwrap().expect("every link succeeds");
         }
-        crate::jit::seal::verify_with(&key, &out).expect("the library verifies");
+        slean_olean::seal::verify_with(&key, &out).expect("the library verifies");
         let left: Vec<_> = std::fs::read_dir(&dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())

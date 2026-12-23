@@ -62,6 +62,8 @@ enum Word {
     Path(&'static str),
     /// A method or a field of this name.
     Dot(&'static str),
+    /// A method of this name, called with nothing: a field of it may be anything.
+    Call(&'static str),
     /// A string that is this.
     Is(&'static str),
     /// A string that begins so.
@@ -83,22 +85,26 @@ struct Question {
     words: &'static [Word],
 }
 
-use Word::{AtDot, Dot, Ends, Is, Number, Path as In, Starts};
+use Word::{AtDot, Call, Dot, Ends, Is, Number, Path as In, Starts};
 
 const QUESTIONS: &[Question] = &[
     Question {
         name: "same-file",
         asks: "is this still the same file?",
-        owner: &["engines/slean-olean/src/archive.rs"],
+        owner: &["engines/slean-base/src/file.rs"],
         words: &[
-            Dot("ino"),
-            Dot("mtime"),
-            Dot("mtime_nsec"),
-            Dot("ctime"),
-            Dot("ctime_nsec"),
-            Dot("modified"),
-            Dot("last_write_time"),
-            Dot("file_index"),
+            Call("dev"),
+            Call("ino"),
+            Call("mtime"),
+            Call("mtime_nsec"),
+            Call("ctime"),
+            Call("ctime_nsec"),
+            Call("modified"),
+            Call("created"),
+            Call("creation_time"),
+            Call("last_write_time"),
+            Call("file_index"),
+            Call("volume_serial_number"),
             Dot("st_ino"),
             Dot("st_mtime"),
             Dot("st_mtime_nsec"),
@@ -781,18 +787,21 @@ fn words_in(text: &str) -> Vec<Found> {
         let line = toks[i].line;
         match &toks[i].kind {
             Kind::Name(n) if i > 0 && mark(i - 1, '.') => {
-                hit(line, &format!(".{n}"), &|w| matches!(w, Dot(d) if d == n));
+                let kind = |j: usize| toks.get(j).map(|t| &t.kind);
+                let open = kind(i + 1) == Some(&Kind::Open(Delimiter::Parenthesis));
+                let called = open && matches!(kind(i + 2), Some(Kind::Close(_)));
+                hit(line, &format!(".{n}"), &|w| match w {
+                    Dot(d) => d == n,
+                    Call(d) => d == n && called,
+                    _ => false,
+                });
                 let dot = |k: &Kind| {
                     matches!(k, Kind::Text(t) if t == ".")
                         || matches!(k, Kind::Literal(l) if l == "'.'")
                 };
                 let given = (i + 1..toks.len())
                     .find(|j| dot(&toks[*j].kind) || matches!(toks[*j].kind, Kind::Close(_)));
-                if toks
-                    .get(i + 1)
-                    .is_some_and(|t| t.kind == Kind::Open(Delimiter::Parenthesis))
-                    && given.is_some_and(|j| dot(&toks[j].kind))
-                {
+                if open && given.is_some_and(|j| dot(&toks[j].kind)) {
                     hit(
                         line,
                         &format!(".{n}('.')"),
@@ -1445,6 +1454,9 @@ mod tests {
         );
         let stat = asked("same-file", "fn f() { m.ino(); st.st_ino; ino() }");
         assert_eq!(stat, [(1, ".ino".to_string()), (1, ".st_ino".to_string())]);
+        let stat = "fn f() { m.modified(); s.modified; s.modified = true; b.modified(true) }";
+        let stat = asked("same-file", stat);
+        assert_eq!(stat, [(1, ".modified".to_string())]);
         let dots =
             "fn f() { s.split('.'); s.split(',').next('.'); v.join(\".\"); s.split(\"..\") }";
         let dots = asked("name-of-text", dots);

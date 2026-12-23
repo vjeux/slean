@@ -1396,8 +1396,8 @@ pub fn proof_cache_section(bytes: Vec<u8>) -> Section {
 /// The pack at `path` (its raw copy when it is compact, [`crate::install::raw_path`]), mapped.
 pub fn open_mapped(path: &std::path::Path) -> Option<Pack> {
     let raw = crate::install::raw_path(path).ok()?;
-    let map = slean_olean::archive::map_readonly(&raw)?;
-    Pack::of_file(std::sync::Arc::new(map)).ok()
+    let map = slean_olean::file::open(&raw).ok()?.mapped().ok()?;
+    Pack::of_file(map).ok()
 }
 
 /// Whether the file at `path`, a module's `.ir` or `.ir.sig`, is a pack of its code ([`code_pack`]).
@@ -1627,9 +1627,9 @@ pub fn module_row_in(pack: &Pack, dotted: &str) -> Option<u32> {
         .find(|&row| module_named(pack, &tt, row, dotted))
 }
 
-/// The files [`package_pack`] opened, by path: each one's identity then, and the package pack it is.
+/// The files [`package_pack`] opened, by path: each one's version then, and the package pack it is.
 type OpenPacks =
-    FxHashMap<std::path::PathBuf, (slean_olean::archive::FileId, Option<std::sync::Arc<Pack>>)>;
+    FxHashMap<std::path::PathBuf, (slean_olean::file::Version, Option<std::sync::Arc<Pack>>)>;
 
 static OPEN_PACKS: slean_base::sync::Mutex<Option<OpenPacks>> = slean_base::sync::Mutex::new(None);
 
@@ -1655,13 +1655,13 @@ fn dir_packs(dir: &std::path::Path) -> Vec<(std::path::PathBuf, std::sync::Arc<P
 
 /// The package pack at `path`, mapped, the same one while the file is; `None` for any other file.
 fn package_pack(path: &std::path::Path) -> Option<std::sync::Arc<Pack>> {
-    let id = slean_olean::archive::FileId::of_path(path.as_os_str().as_encoded_bytes())?;
+    let version = slean_olean::file::open(path).ok()?.number();
     if let Some((then, pack)) = OPEN_PACKS
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .as_ref()
         .and_then(|open| open.get(path))
-        && *then == id
+        && *then == version
     {
         return pack.clone();
     }
@@ -1678,7 +1678,7 @@ fn package_pack(path: &std::path::Path) -> Option<std::sync::Arc<Pack>> {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .get_or_insert_with(FxHashMap::default)
-        .insert(path.to_path_buf(), (id, pack.clone()));
+        .insert(path.to_path_buf(), (version, pack.clone()));
     pack
 }
 

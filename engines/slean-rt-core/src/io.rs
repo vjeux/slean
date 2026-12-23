@@ -7,7 +7,8 @@ use crate::abi;
 use crate::frame::{Borrowed, FromC, Owned, OwnedString, errno_of};
 use crate::lean::*;
 use core::ffi::{c_char, c_int, c_void};
-use slean_base::observe::{Event, Stamp};
+use slean_base::file::FileId;
+use slean_base::observe::Event;
 use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -858,7 +859,7 @@ fn saw_open(
             if let Ok(md) = f.metadata() {
                 seen.is(|| Event::Read {
                     path: name,
-                    stamp: Some(Stamp::of(&md)),
+                    stamp: Some(FileId::of(&md)),
                 });
             }
         }
@@ -1886,7 +1887,7 @@ fn stat_on_disk(path: &[u8]) -> std::io::Result<()> {
     seen.is(|| Event::Stat {
         path,
         follow: true,
-        stamp: md.as_ref().ok().map(Stamp::of),
+        stamp: md.as_ref().ok().map(FileId::of),
     });
     md.map(|_| ())
 }
@@ -1969,7 +1970,7 @@ pub fn lean_io_read_dir(dirname: Borrowed<'_>) -> Owned {
         // Lean code gets the entries in the directory's order, which an entry removed and made again
         // changes, and the names alone do not tell: the directory's stamp does.
         let stamp = std::fs::metadata(path.as_ref()).ok();
-        let stamp = stamp.as_ref().map(Stamp::of);
+        let stamp = stamp.as_ref().map(FileId::of);
         slean_base::observe::emit(&Event::Stat {
             path: dirname.str_bytes().unwrap_or_default(),
             follow: true,
@@ -2041,7 +2042,7 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
     };
     let (accessed, modified, size, nlink, ty) = match md {
         Ok(md) => {
-            seen.is(|| stat(Some(Stamp::of(&md))));
+            seen.is(|| stat(Some(FileId::of(&md))));
             let ft = md.file_type();
             let ty: u8 = if ft.is_symlink() {
                 2
@@ -2053,23 +2054,17 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
                 3
             };
             #[cfg(unix)]
-            let (a, m, nlink) = {
+            let (a, nlink) = {
                 use std::os::unix::fs::MetadataExt;
-                (
-                    (md.atime(), md.atime_nsec()),
-                    (md.mtime(), md.mtime_nsec()),
-                    md.nlink(),
-                )
+                ((md.atime(), md.atime_nsec()), md.nlink())
             };
             #[cfg(windows)]
-            let (a, m, nlink) = {
+            let (a, nlink) = {
                 use std::os::windows::fs::MetadataExt;
-                (
-                    filetime_to_unix(md.last_access_time()),
-                    filetime_to_unix(md.last_write_time()),
-                    1u64,
-                )
+                (filetime_to_unix(md.last_access_time()), 1u64)
             };
+            let (s, ns) = FileId::of(&md).written_at();
+            let m = (s, i64::from(ns));
             crate::observe::accessed(name, follow, a);
             (a, m, md.len(), nlink, ty)
         }

@@ -33,6 +33,7 @@ use lean_types::lean::expr::{
 use lean_types::lean::level::{Level, LevelMVarId, LevelMVarIdApi};
 use lean_types::{List, ListApi, Prod, ProdApi};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
+use slean_base::file::FileId;
 use slean_olean::decode as od;
 use slean_pack::format::{Profile, Ref, value_kind};
 use slean_pack::raw::{Consts, Error, Key, Lists, Pack, ValueView, Values};
@@ -868,7 +869,7 @@ thread_local! {
     /// answers it, where reading the pack's header (its content id) opened the file each time
     /// (`lake build` of a file importing Mathlib: 202,000 opens of the CDN pack, 21.5 s of 33).
     static OPEN_AT: std::cell::RefCell<
-        HashMap<PathBuf, (crate::env::fs_view::FileIdentity, Rc<PackMat>)>,
+        HashMap<PathBuf, (FileId, Rc<PackMat>)>,
     > = Default::default();
     /// The packs this thread builds deferred entries from ([`deferred_pack`]).
     static DEFERRED_OPEN: std::cell::RefCell<HashMap<Key, Rc<PackMat>>> = Default::default();
@@ -897,20 +898,14 @@ fn mapping_with(path: &Path, fresh: bool) -> Result<Pack, IoError> {
         Err(slean_pack::raw::Error::Truncated(_)) if !fresh => mapping_fresh(path),
         r => r.map_err(|e| not_open(path, &e)),
     };
-    use crate::env::fs_view::{Facts, FileIdentity};
+    use crate::env::fs_view::Facts;
     use slean_olean::archive::ReadOnlyMap as Map;
     // (the file's identity when mapped, the mapping, and in a process running sessions, a
     // reference that keeps it)
-    static MAPS: Facts<(FileIdentity, std::sync::Weak<Map>, Option<Arc<Map>>)> = Facts::new();
-    let identity = if fresh {
-        crate::env::fs_view::refresh_stamp(path).ok_or_else(|| {
-            std::fs::metadata(path)
-                .map(|m| crate::env::fs_view::identity_of(&m))
-                .map_err(|e| fail(path, &e))
-                .unwrap_err()
-        })?
-    } else {
-        identity(path)?
+    static MAPS: Facts<(FileId, std::sync::Weak<Map>, Option<Arc<Map>>)> = Facts::new();
+    let identity = match fresh {
+        true => crate::env::fs_view::refresh_file_id(path).map_or_else(|| missing(path), Ok)?,
+        false => identity(path)?,
     };
     if !fresh
         && let Some((held, m, _)) = MAPS.get(path)
@@ -929,13 +924,14 @@ fn mapping_with(path: &Path, fresh: bool) -> Result<Pack, IoError> {
 
 /// The identity of the file at `path`, asked of the file system once an import (spec 044 FR22), or
 /// why it cannot be read.
-fn identity(path: &Path) -> Result<crate::env::fs_view::FileIdentity, IoError> {
-    match crate::env::fs_view::stamp(path) {
-        Some(identity) => Ok(identity),
-        None => std::fs::metadata(path)
-            .map(|m| crate::env::fs_view::identity_of(&m))
-            .map_err(|e| fail(path, &e)),
-    }
+fn identity(path: &Path) -> Result<FileId, IoError> {
+    crate::env::fs_view::file_id(path).map_or_else(|| missing(path), Ok)
+}
+
+/// What the file at `path` is after all, there being none when it was asked for before, or why it cannot be read.
+fn missing(path: &Path) -> Result<FileId, IoError> {
+    let md = std::fs::metadata(path);
+    md.map(|md| FileId::of(&md)).map_err(|e| fail(path, &e))
 }
 
 fn fail(path: &Path, e: &dyn std::fmt::Display) -> IoError {

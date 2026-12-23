@@ -36,21 +36,21 @@ type Views<'a> = (TermTables<'a>, Values<'a>);
 impl PackSrc {
     /// The pack at `path` (its raw copy when it is compact: a release's `core.slean`,
     /// `slean_pack::install::raw_path`), mapped and its parts read once a process while it is used,
-    /// the 8 packs used last kept (by its path and its file's identity: a pack replaced since is
+    /// the 8 packs used last kept (by its path and its file's version: a pack replaced since is
     /// mapped again), opened outside the lock of the packs (spec 015 FR55: a module loaded from a
     /// pack opens it, and fifty Lake threads waited fifteen minutes behind its parts read again
     /// under that lock, for every module of a Mathlib build).
     pub fn open(path: &Path) -> std::result::Result<Arc<PackSrc>, String> {
-        type Id = (u64, u64, u64, std::time::SystemTime);
+        type Id = slean_olean::file::Version;
         static PACKS: crate::open_cache::OpenCache<PathBuf, Id, PackSrc> =
             crate::open_cache::OpenCache::new(8);
         static KEYS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", path.display());
         let raw = slean_pack::install::raw_path(path).map_err(|x| e(&x))?;
+        let file = slean_olean::file::open(&raw).map_err(|x| e(&x))?;
         let open = || -> std::result::Result<PackSrc, String> {
-            let map =
-                slean_olean::archive::map_readonly(&raw).ok_or_else(|| e(&"cannot be mapped"))?;
-            let pack = Pack::of_file(Arc::new(map)).map_err(|x| e(&x))?;
+            let map = file.mapped().map_err(|x| e(&x))?;
+            let pack = Pack::of_file(map).map_err(|x| e(&x))?;
             let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
             Ok(PackSrc {
                 path: path.to_path_buf(),
@@ -60,10 +60,7 @@ impl PackSrc {
                 views: OnceLock::new(),
             })
         };
-        match crate::fileenv::file_id(&raw) {
-            Some(id) => PACKS.get_or_open(path.to_path_buf(), id, open),
-            None => open().map(Arc::new),
-        }
+        PACKS.get_or_open(path.to_path_buf(), file.number(), open)
     }
 
     /// What tells this pack's objects apart from every other source's (a pack opened again has

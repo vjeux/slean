@@ -60,8 +60,7 @@ fn absolute(path: &[u8]) -> Option<PathBuf> {
 
 /// The modification time of `file`.
 fn modified(file: &Path) -> Option<(i64, u32)> {
-    let mtime = std::fs::metadata(file).ok()?.modified().ok()?;
-    Some(slean_pack::lake_traces::mtime_of(mtime))
+    slean_base::file::FileId::at(file, true).map(|id| id.written_at())
 }
 
 /// spec 017 FR45: the text and the time of the `.hash` file at `path` that stock Lake would have left

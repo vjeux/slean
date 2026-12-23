@@ -8,12 +8,15 @@
 use crate::RegionView;
 use crate::libs::loaded_libs;
 use crate::validate::{Dep, Policy, Starts, object_starts, validate};
+use slean_base::file::FileId;
 use slean_base::sync::OnceLock;
-use slean_olean::archive::{FileId, Told};
+use slean_olean::file::Told;
 use slean_olean::summary::Summary;
 use slean_rt::lean::*;
 #[cfg(unix)]
 use std::ffi::{CStr, CString};
+#[cfg(unix)]
+use std::os::fd::{AsRawFd as _, FromRawFd as _};
 
 /// `olean_header`'s size: slean-olean's.
 pub use slean_olean::header::HEADER_SIZE;
@@ -62,17 +65,6 @@ fn readn(fd: libc::c_int, buf: &mut [u8]) -> isize {
     done as isize
 }
 
-#[cfg(unix)]
-struct Fd(libc::c_int);
-
-#[cfg(unix)]
-impl Drop for Fd {
-    fn drop(&mut self) {
-        // SAFETY: our descriptor.
-        unsafe { libc::close(self.0) };
-    }
-}
-
 // ----- spec 011 FR32: regions shared by the reads of a process -----
 
 /// spec 011 FR32: what a region is, as [`read_file_with`] reads it: its file's identity, or its bytes' digest.
@@ -86,7 +78,7 @@ enum Source {
 /// The [`Source`] of the region file `path`, asked of it now (one rewritten in place leaves its
 /// directory as it was); `None` when there is none.
 fn source_of(path: &str) -> Option<Source> {
-    FileId::of_path(path.as_bytes()).map(Source::File)
+    slean_base::observe::file_id(path).map(Source::File)
 }
 
 /// spec 011 FR32: the region a read loaded under [`Policy::DATA`], for later reads of the file with
@@ -427,9 +419,17 @@ fn again_and_again() -> bool {
     SHARING.load(Relaxed) || !ONE_IMPORT.load(Relaxed)
 }
 
+/// Whether something is recorded of what this process imports for other processes to go by ([`told_identity`]).
+static RECORDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// From now on each file is asked what its identity tells before it's read, for [`told_identity`]: 4 us a file.
+pub fn ask_each_file() {
+    RECORDED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// What the identity `id` of the file `path`, about to be read as data, tells of its later changes: asked
-/// where a later read needs it, or what may be recorded of the file, valid or its imports (`may_tell`:
-/// [`slean_olean::archive::may_tell_all`]), isn't yet.
+/// where a later read or another process needs it ([`ask_each_file`]), or what may be recorded of the file, valid
+/// or its imports (`may_tell`: [`slean_olean::file::may_tell_all`]), isn't yet.
 fn told_if_needed(
     path: &str,
     id: &FileId,
@@ -440,8 +440,9 @@ fn told_if_needed(
         crate::valid_cache::known(id, Policy::DATA)
             && (slean_olean::summary::recorded(path.as_bytes(), id) || !may_tell())
     };
-    let needed = !policy.allow_code && (again_and_again() || !recorded());
-    needed.then(|| slean_olean::archive::told(path.as_bytes(), id))
+    let asked = RECORDED.load(std::sync::atomic::Ordering::Relaxed) || again_and_again();
+    let needed = !policy.allow_code && (asked || !recorded());
+    needed.then(|| slean_olean::file::told(path.as_ref(), id))
 }
 
 /// Whether the region's root `root` has the count of an object in a region, 0, so that a reference to it is
@@ -571,6 +572,14 @@ pub fn identity_of(path: &str, root: usize) -> Option<Option<(FileId, bool)>> {
     Some((r.root == root).then_some((id, tells)))
 }
 
+/// spec 011 FR32: the identity of the file that the region of root `root`, of the path `path`, was read from
+/// ([`identity_of`]), if it told of every change, having been asked before ([`ask_each_file`]): then it stands for the
+/// region's bytes in what is recorded for other processes.
+pub fn told_identity(path: &str, root: usize) -> Option<FileId> {
+    let (id, tells) = identity_of(path, root)??;
+    tells.then_some(id)
+}
+
 /// spec 011 FR32: whether the file `path`, of key `key`, is what it was at the read `read`, and so holds
 /// the bytes it held: `None` when its identity doesn't tell, being the same, and its bytes' digest does. A
 /// read whose file neither tells of is not known again.
@@ -608,7 +617,7 @@ fn same_digest(path: &str, key: u128, read: &Read) -> bool {
         return true;
     }
     let at = IMPORT_CLOCK.load(Acquire);
-    let told = slean_olean::archive::told(path.as_bytes(), &id);
+    let told = slean_olean::file::told(path.as_ref(), &id);
     let of = read.take_digest();
     if of.is_none() || crate::valid_cache::digest_file(path, &id) != of {
         return false;
@@ -742,23 +751,22 @@ pub unsafe fn read_file_with(
             if fd < 0 {
                 return Err(format!("failed to open file '{path}': {}", failure()));
             }
-            let fd = Fd(fd);
-            // SAFETY: `st` is written by fstat.
-            let mut st: libc::stat = unsafe { std::mem::zeroed() };
-            if unsafe { libc::fstat(fd.0, &mut st) } == -1 {
-                return Err(format!("failed to stat file '{path}': {}", failure()));
-            }
-            let file_id = FileId::of_stat(&st);
+            // SAFETY: the descriptor just opened, which nobody else has.
+            let file = unsafe { std::fs::File::from_raw_fd(fd) };
+            let fd = file.as_raw_fd();
+            let meta = file.metadata();
+            let meta = meta.map_err(|_| format!("failed to stat file '{path}': {}", failure()))?;
+            let file_id = FileId::of(&meta);
             // (before its bytes are read)
-            let may_tell = || slean_olean::archive::may_tell_all(fd.0, st.st_uid);
+            let may_tell = || slean_olean::file::may_tell_all(&file, &meta);
             let told = told_if_needed(path, &file_id, policy, may_tell);
-            let size = st.st_size as usize;
+            let size = meta.len() as usize;
             // The header, and the 16 bytes after it (a version 3 or 4 region's data length, the root
             // slot): read from the file, not through the mapping, so that loading a region touches none
             // of its pages (each first touch maps the 64 KiB around it: 2 GB of `import Mathlib`'s
             // resident memory was the first page of each of its 44,000 region files).
             let mut header = [0u8; HEADER_SIZE + 16];
-            let n = readn(fd.0, &mut header);
+            let n = readn(fd, &mut header);
             if n < 0 {
                 return Err(format!("failed to read file '{path}': {}", failure()));
             }
@@ -773,7 +781,7 @@ pub unsafe fn read_file_with(
 
             // Map copy-on-write at the base address (slean-olean's mapping); the
             // fixup walk may write into the mapping.
-            let mut buffer = slean_olean::archive::map_at(fd.0, 0, size, base_addr as u64, false)
+            let mut buffer = slean_olean::archive::map_at(fd, 0, size, base_addr as u64, false)
                 .unwrap_or(std::ptr::null_mut());
             let is_mmap = !buffer.is_null();
             if buffer.is_null() {
@@ -783,8 +791,8 @@ pub unsafe fn read_file_with(
                     if buffer.is_null() {
                         return Err(format!("failed to read file '{path}'"));
                     }
-                    libc::lseek(fd.0, 0, libc::SEEK_SET);
-                    let r = readn(fd.0, std::slice::from_raw_parts_mut(buffer, size));
+                    libc::lseek(fd, 0, libc::SEEK_SET);
+                    let r = readn(fd, std::slice::from_raw_parts_mut(buffer, size));
                     if r < 0 || r as usize != size {
                         libc::free(buffer as *mut libc::c_void);
                         return Err(format!("failed to read file '{path}'"));
@@ -804,7 +812,7 @@ pub unsafe fn read_file_with(
             let meta = file
                 .metadata()
                 .map_err(|e| format!("failed to stat file '{path}': {e}"))?;
-            let file_id = FileId::of_metadata(&meta);
+            let file_id = FileId::of(&meta);
             let told = told_if_needed(path, &file_id, policy, || false);
             let size = meta.len() as usize;
             let mut header = [0u8; HEADER_SIZE];
@@ -991,10 +999,7 @@ pub unsafe fn read_bytes_with(
 /// its object starts; the parts that validate are recorded. Lake counts a module whose files do
 /// not validate as unbuilt, and rebuilds it from its source.
 pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
-    let ids: Vec<Option<FileId>> = parts
-        .iter()
-        .map(|p| FileId::of_path(p.as_bytes()))
-        .collect();
+    let ids: Vec<Option<FileId>> = parts.iter().map(slean_base::observe::file_id).collect();
     if ids.iter().all(|i| {
         i.as_ref()
             .is_some_and(|i| crate::valid_cache::known(i, Policy::DATA))
@@ -1007,9 +1012,9 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
         let read = || {
             use std::io::Read as _;
             let mut file = std::fs::File::open(path)?;
-            let id = FileId::of_metadata(&file.metadata()?);
-            let told = slean_olean::archive::told(path.as_bytes(), &id);
-            let mut bytes = Vec::with_capacity(id.size as usize);
+            let id = FileId::of(&file.metadata()?);
+            let told = slean_olean::file::told(path.as_ref(), &id);
+            let mut bytes = Vec::with_capacity(id.size() as usize);
             file.read_to_end(&mut bytes)?;
             Ok(((told != Told::None).then_some(id), bytes))
         };
@@ -1952,7 +1957,7 @@ mod tests {
             // (as an earlier process may have recorded it, at the identity it keeps)
             let path = path.to_str().unwrap().to_string();
             let recorded = || {
-                let id = FileId::of_path(path.as_bytes()).unwrap();
+                let id = slean_base::observe::file_id(&path).unwrap();
                 crate::valid_cache::note(&id, Policy::DATA, &crate::valid_cache::NO_DIGEST);
             };
             recorded();
@@ -2076,12 +2081,12 @@ mod tests {
             modules.push((before, moved, at, map, paths, other));
         }
         // (a file that changed just now is asked when it's first read)
-        std::thread::sleep(slean_olean::archive::SETTLED + std::time::Duration::from_millis(200));
+        std::thread::sleep(slean_base::file::SETTLED + std::time::Duration::from_millis(200));
         for (before, moved, at, map, paths, other) in modules {
             let what =
                 format!("read before: {before}, root moved: {moved}, stored before step {at}");
             for p in &paths {
-                let id = FileId::of_path(p.as_bytes()).unwrap();
+                let id = slean_base::observe::file_id(&p).unwrap();
                 crate::valid_cache::note(&id, Policy::DATA, &crate::valid_cache::NO_DIGEST);
             }
             let map = std::cell::RefCell::new(map);
@@ -2165,7 +2170,7 @@ mod tests {
         let text = |l: &Loaded| text_at(l.root as usize);
         // The file has the identity it had, which told little then; the digest of `was` was taken, if any.
         let unseen = |was: Option<&[u8]>| {
-            let now = Source::File(FileId::of_path(path.as_bytes()).unwrap());
+            let now = Source::File(slean_base::observe::file_id(&path).unwrap());
             let mut t = shared().write().unwrap();
             let r = &mut t.get_mut(&key).expect("read before").read;
             (r.source, r.told) = (now, Some(Told::Most));
@@ -2202,7 +2207,7 @@ mod tests {
             read().unwrap()
         };
         let recorded = |b: &[u8]| {
-            let id = FileId::of_path(path.as_bytes()).unwrap();
+            let id = slean_base::observe::file_id(&path).unwrap();
             crate::valid_cache::note(&id, Policy::DATA, &crate::valid_cache::digest(b));
         };
         recorded(&y);
@@ -2263,7 +2268,7 @@ mod tests {
             });
             begins.recv().unwrap();
             let read = |_: &u32| {
-                let id = FileId::of_path(path.as_bytes()).unwrap();
+                let id = slean_base::observe::file_id(&path).unwrap();
                 crate::valid_cache::note(&id, Policy::DATA, &crate::valid_cache::NO_DIGEST);
                 // SAFETY: a region of the test's own, which nothing looks into.
                 let r = unsafe { read_file_with(path, vec![], Policy::DATA) };
@@ -2283,14 +2288,14 @@ mod tests {
     fn what_an_import_asked_answers_for_those_that_had_begun() {
         let path = std::env::current_exe().unwrap();
         let path = path.to_str().unwrap();
-        let id = FileId::of_path(path.as_bytes()).unwrap();
+        let id = slean_base::observe::file_id(&path).unwrap();
         let key = slean_olean::archive::path_key(path.as_bytes());
         let of = crate::valid_cache::digest_file(path, &id).unwrap();
         let read = |of| Read::new(Source::File(id), Some(Told::Most), Some(taken(of)));
         let loaded = Loaded {
             root: std::ptr::null_mut(),
             buffer: std::ptr::null_mut(),
-            size: id.size as usize,
+            size: id.size() as usize,
             base_addr: 0,
             is_mmap: true,
         };

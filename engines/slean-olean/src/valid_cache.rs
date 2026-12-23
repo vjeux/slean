@@ -25,8 +25,8 @@
 //! their own record through `XDG_CACHE_HOME`; without a cache directory none is kept (every
 //! region is walked).
 
-use crate::archive::FileId;
 use rustc_hash::FxHashMap;
+use slean_base::file::FileId;
 use slean_base::sync::{Mutex, OnceLock};
 use std::io::Write;
 #[cfg(unix)]
@@ -88,7 +88,7 @@ const INDEX_MAX: usize = 1 << 19;
 /// the file's bytes (see [`known_bytes`]). Version 3: entries are sealed with keyed BLAKE3
 /// instead of HMAC-SHA256.
 /// Version 4: the record is in [`SHARDS`] shards. Version 5: a file is recorded once its identity
-/// tells of its later changes ([`crate::archive::told`]); an older record may hold one that changed after.
+/// tells of its later changes ([`crate::file::told`]); an older record may hold one that changed after.
 pub const VERSION: u32 = 5;
 /// The version a snapshot's seal is made under (unchanged by the record's). Version 2: keyed
 /// BLAKE3 instead of HMAC-SHA256.
@@ -104,16 +104,10 @@ type Words = [u64; 8];
 /// The identity, with the policy the region was validated under (a sealed region's record never
 /// vouches for a data region).
 fn words(id: &FileId, policy: Policy) -> Words {
-    [
-        id.size,
-        id.mtime as u64,
-        id.mtime_ns,
-        id.ctime as u64,
-        id.ctime_ns,
-        id.dev,
-        id.ino,
-        u64::from(policy.allow_code),
-    ]
+    let mut w = id.words();
+    // (every region is a regular file: its kind says nothing)
+    w[7] = u64::from(policy.allow_code);
+    w
 }
 
 /// The identity `w` without its change time, by which an entry is found: hard links move a
@@ -409,13 +403,12 @@ pub fn known_file(id: &FileId, policy: Policy, path: &str, bytes: &[u8], lasting
 /// change time, which a write moves).
 pub fn digest_file(path: &str, id: &FileId) -> Option<[u8; 32]> {
     let mut f = std::fs::File::open(path).ok()?;
-    let same_file =
-        |f: &std::fs::File| f.metadata().ok().map(|m| FileId::of_metadata(&m)) == Some(*id);
+    let same_file = |f: &std::fs::File| f.metadata().ok().map(|m| FileId::of(&m)) == Some(*id);
     if !same_file(&f) {
         return None;
     }
     let mut h = blake3::Hasher::new();
-    let mut buf = vec![0u8; (id.size as usize).clamp(1, 1 << 18)];
+    let mut buf = vec![0u8; (id.size() as usize).clamp(1, 1 << 18)];
     loop {
         match std::io::Read::read(&mut f, &mut buf).ok()? {
             0 => return same_file(&f).then(|| *h.finalize().as_bytes()),
@@ -826,7 +819,7 @@ fn begin_merge(log: &Path, index: &Path) -> std::io::Result<Option<Pending>> {
     };
     if take().is_err() {
         let stale = std::fs::metadata(&lock)
-            .and_then(|m| m.modified())
+            .and_then(|m| slean_base::file::written(&m))
             .is_ok_and(|t| t.elapsed().is_ok_and(|d| d.as_secs() > 60));
         if !stale && !holder_exited(&lock) {
             return Ok(None);
@@ -1020,7 +1013,7 @@ fn seal_path(path: &str) -> String {
 /// keyed seal, so that [`snapshot_sealed`] lets this user's own unchanged snapshot be read with its
 /// closures. Best effort: without a key, the snapshot is refused when read.
 pub fn seal_snapshot(path: &str) {
-    let (Some(id), Some(key)) = (FileId::of_path(path.as_bytes()), key()) else {
+    let (Some(id), Some(key)) = (slean_base::observe::file_id(path), key()) else {
         return;
     };
     let w = words(&id, Policy::SEALED);
@@ -1073,15 +1066,14 @@ mod tests {
     use super::*;
 
     fn id() -> FileId {
-        FileId {
-            size: 1,
-            mtime: 2,
-            mtime_ns: 3,
-            ctime: 4,
-            ctime_ns: 5,
-            dev: 6,
-            ino: 7,
-        }
+        FileId::of_words([1, 2, 3, 4, 5, 6, 7, 0]).unwrap()
+    }
+
+    /// [`id`] but for its number `at` ([`FileId::words`]), which is `by` more.
+    fn id_but(at: usize, by: u64) -> FileId {
+        let mut w = id().words();
+        w[at] += by;
+        FileId::of_words(w).unwrap()
     }
 
     /// The bytes of an entry for `w` without a digest, sealed under `key`.
@@ -1111,9 +1103,8 @@ mod tests {
             digest: digest(bytes),
             seal: keyed.seal(&w, &digest(bytes)),
         };
-        let mut linked = id();
-        linked.ctime += 7;
-        let moved = words(&linked, Policy::DATA);
+        // (another change time)
+        let moved = words(&id_but(3, 7), Policy::DATA);
         assert_eq!(stable(&moved), stable(&w));
         assert_eq!(verdict(&keyed, &e, &w, None), Verdict::Known);
         assert_eq!(
@@ -1150,9 +1141,8 @@ mod tests {
             Verdict::Unknown
         );
         // A rewrite in place (other size or modification time) is another identity.
-        let mut rewritten = id();
-        rewritten.mtime_ns += 1;
-        assert_ne!(stable(&words(&rewritten, Policy::DATA)), stable(&w));
+        let rewritten = words(&id_but(2, 1), Policy::DATA);
+        assert_ne!(stable(&rewritten), stable(&w));
         // Merged, the change time recorded last stands for the identity.
         let dir = std::env::temp_dir().join(format!("slean-valid-moved-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1209,8 +1199,7 @@ mod tests {
         let k2 = [2u8; 32];
         let (d, d2) = ([1u8; 32], [2u8; 32]);
         let a = words(&id(), Policy::DATA);
-        let mut b = id();
-        b.ctime_ns += 1;
+        let b = id_but(4, 1);
         assert!(!same(&seal(&k1, &a, &d), &seal(&k2, &a, &d)));
         assert!(!same(
             &seal(&k1, &a, &d),
@@ -1237,9 +1226,8 @@ mod tests {
         let (log, idx) = (dir.join("rec"), dir.join("rec.idx"));
         let lock = dir.join("rec.idx.lock");
         let entry = |i: u64| {
-            let mut x = id();
-            x.ino = 2000 + i;
-            let w = words(&x, Policy::DATA);
+            let x = FileId::of_words([1, 2, 3, 4, 5, 6, 2000 + i, 0]);
+            let w = words(&x.unwrap(), Policy::DATA);
             let b = Entry {
                 words: w,
                 digest: NO_DIGEST,
@@ -1280,9 +1268,8 @@ mod tests {
         let (log, idx) = (dir.join("rec"), dir.join("rec.idx"));
         let key = [5u8; 32];
         let ident = |i: u64| {
-            let mut x = id();
-            x.ino = 1000 + i;
-            words(&x, Policy::DATA)
+            let x = FileId::of_words([1, 2, 3, 4, 5, 6, 1000 + i, 0]);
+            words(&x.unwrap(), Policy::DATA)
         };
         let write = |path: &Path, ws: &[Words], cut: usize| {
             let mut b = Vec::new();
@@ -1337,7 +1324,7 @@ mod tests {
         let bytes: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
         std::fs::write(&p, &bytes).unwrap();
         let path = p.to_str().unwrap();
-        let id = FileId::of_path(path.as_bytes()).unwrap();
+        let id = FileId::at(&p, true).unwrap();
         assert_eq!(digest_file(path, &id), Some(digest(&bytes)));
         std::fs::write(&p, b"another file").unwrap();
         assert_eq!(digest_file(path, &id), None, "another file at the path");
@@ -1348,14 +1335,8 @@ mod tests {
     /// is found by its identity without change time), and identities spread over the shards.
     #[test]
     fn identities_spread_over_shards_change_times_kept_together() {
-        let id = |ino: u64, ctime: i64| FileId {
-            size: 4096 + ino,
-            mtime: 1_700_000_000,
-            mtime_ns: 7,
-            ctime,
-            ctime_ns: 3,
-            dev: 42,
-            ino,
+        let id = |ino: u64, ctime: u64| {
+            FileId::of_words([4096 + ino, 1_700_000_000, 7, ctime, 3, 42, ino, 0]).unwrap()
         };
         let mut used = [false; SHARDS];
         for ino in 0..4096 {
@@ -1385,10 +1366,8 @@ mod tests {
         let key = [8u8; 32];
         let keyed = Keyed::new(&key);
         let ident = |i: u64| {
-            let mut x = id();
-            x.ino = 3000 + i;
-            x.size = i * 5 % 11;
-            words(&x, Policy::DATA)
+            let x = FileId::of_words([i * 5 % 11, 2, 3, 4, 5, 6, 3000 + i, 0]);
+            words(&x.unwrap(), Policy::DATA)
         };
         let good: Vec<Words> = (0..20).map(ident).collect();
         let forged = ident(99);
@@ -1462,10 +1441,8 @@ mod tests {
         let (log, idx) = (dir.join("rec"), dir.join("rec.idx"));
         let key = [9u8; 32];
         let ident = |i: u64| {
-            let mut x = id();
-            x.ino = i;
-            x.size = i * 7 % 13;
-            words(&x, Policy::DATA)
+            let x = FileId::of_words([i * 7 % 13, 2, 3, 4, 5, 6, i, 0]);
+            words(&x.unwrap(), Policy::DATA)
         };
         let append = |ws: &[Words]| {
             let mut f = std::fs::OpenOptions::new()

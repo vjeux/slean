@@ -418,7 +418,7 @@ pub unsafe extern "C" fn lean_compacted_region_read(
         // absence: a part a store holds is observed through the store).
         seen.is(|| slean_base::observe::Event::Read {
             path: path.as_bytes(),
-            stamp: slean_base::observe::Stamp::at(std::path::Path::new(&path), true),
+            stamp: slean_base::file::FileId::at(std::path::Path::new(&path), true),
         });
         let deps = dep_regions(deps);
         let read = match read_file_with(&path, deps.clone(), crate::validate::Policy::DATA) {

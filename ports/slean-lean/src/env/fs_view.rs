@@ -24,31 +24,12 @@
 //! module gets what is there then ([`now`]), as Lean's does, a module it has just built included.
 
 use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::file::FileId;
 use slean_base::sync::{Arc, Mutex, RwLock};
 use slean_olean_abi::reader::IMPORT_CLOCK;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-
-/// What tells a file replaced or rewritten since it was read: its device, inode, size and the time
-/// of its last change on Unix (`st_ctime`: a copy that keeps modification times sets an old one),
-/// its size and modification time elsewhere.
-pub type FileIdentity = (u64, u64, u64, Option<std::time::SystemTime>);
-
-/// The [`FileIdentity`] in `meta`.
-pub fn identity_of(meta: &std::fs::Metadata) -> FileIdentity {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt as _;
-        let since = u64::try_from(meta.ctime())
-            .ok()
-            .map(|s| std::time::Duration::new(s, meta.ctime_nsec() as u32));
-        let changed = since.and_then(|d| std::time::UNIX_EPOCH.checked_add(d));
-        (meta.dev(), meta.ino(), meta.len(), changed)
-    }
-    #[cfg(not(unix))]
-    (0, 0, meta.len(), meta.modified().ok())
-}
 
 /// The number of directories [`dir`] listed, for the tests.
 static DIR_READS: AtomicU64 = AtomicU64::new(0);
@@ -94,6 +75,10 @@ pub(crate) fn resolve_path<'a>(p: &'a Path) -> std::borrow::Cow<'a, Path> {
 
 /// An import begins on the calling thread, finding its modules in `roots`.
 pub fn begin_import_in(roots: Vec<PathBuf>) {
+    // (what a proof is kept under says which files the import read: spec 017 FR48)
+    if crate::elab::proof_cache::dir().is_some() {
+        slean_olean_abi::reader::ask_each_file();
+    }
     let roots = roots
         .into_iter()
         .filter(|r| !r.as_os_str().is_empty())
@@ -302,31 +287,14 @@ pub fn exists(path: &Path) -> bool {
     }
 }
 
-/// The identity of the file at `path` (following symbolic links), or `None` when there is none:
-/// asked of the file system once an import.
-pub fn stamp(path: &Path) -> Option<FileIdentity> {
-    known(&STAMP_FILES, path, |path| {
-        std::fs::metadata(path).ok().map(|m| identity_of(&m))
-    })
+/// What the file at `path` is (following symbolic links), or `None` when there is none:
+/// asked of the file system once an import. An import base asks it of each of its files (spec 044 FR17).
+pub fn file_id(path: &Path) -> Option<FileId> {
+    known(&FILE_IDS, path, |path| FileId::at(path, true))
 }
 
-/// The files' identities for [`stamp`].
-static STAMP_FILES: Facts<(u64, FileIdentity)> = Facts::new();
-
-/// The region files' identities for [`file_id`].
-static FILE_IDS: Facts<(u64, slean_olean::archive::FileId)> = Facts::new();
-
-/// The identity of the file at `path` as a region read records one (`FileId`: size, times, device,
-/// inode; following symbolic links), or `None` when there is none: within an import, asked of the
-/// file system once an import, as [`stamp`]. An import base asks it of each of its files (spec 044
-/// FR17).
-pub fn file_id(path: &Path) -> Option<slean_olean::archive::FileId> {
-    known(&FILE_IDS, path, |path| {
-        std::fs::metadata(path)
-            .ok()
-            .map(|m| slean_olean::archive::FileId::of_metadata(&m))
-    })
-}
+/// The files' identities for [`file_id`].
+static FILE_IDS: Facts<(u64, FileId)> = Facts::new();
 
 /// What `ask` says of the file at `path`, kept in `facts` with the import clock then: asked once an
 /// import. (Its directory's identity does not tell it for later ones: a file rewritten in place,
@@ -359,16 +327,14 @@ fn known<T: Clone>(
     Some(v)
 }
 
-/// Re-stats `path` directly and refreshes [`stamp`]'s and [`file_id`]'s answers for the current
+/// Asks the file system what `path` is and refreshes [`file_id`]'s answer for the current
 /// import. Used when an in-place slot write (such as `lake_traces::fill_pack`) grew a pack file.
-pub fn refresh_stamp(path: &Path) -> Option<FileIdentity> {
+pub fn refresh_file_id(path: &Path) -> Option<FileId> {
     let path = resolve_path(path);
     let path = path.as_ref();
     let at = IMPORT_CLOCK.load(Ordering::Acquire);
-    let meta = std::fs::metadata(path).ok()?;
-    let id = identity_of(&meta);
-    STAMP_FILES.put(path, (at, id));
-    FILE_IDS.put(path, (at, slean_olean::archive::FileId::of_metadata(&meta)));
+    let id = FileId::at(path, true)?;
+    FILE_IDS.put(path, (at, id));
     Some(id)
 }
 
@@ -384,12 +350,12 @@ pub struct PackHeader {
 }
 
 /// The header of the pack at `path`, or `None` when it is no pack (or cannot be read): read once
-/// while the file is unchanged ([`stamp`]).
+/// while the file is unchanged ([`file_id`]).
 pub fn pack_header(path: &Path) -> Option<PackHeader> {
     let path = resolve_path(path);
     let path = path.as_ref();
-    static HEADERS: Facts<(FileIdentity, Option<PackHeader>)> = Facts::new();
-    let identity = stamp(path)?;
+    static HEADERS: Facts<(FileId, Option<PackHeader>)> = Facts::new();
+    let identity = file_id(path)?;
     if let Some((held, h)) = HEADERS.get(path)
         && held == identity
     {
@@ -401,7 +367,6 @@ pub fn pack_header(path: &Path) -> Option<PackHeader> {
 }
 
 fn read_header(path: &Path) -> Option<PackHeader> {
-    use slean_olean::archive::Place;
     use std::io::Read as _;
     let mut head = [0u8; slean_pack::format::HEADER_LEN];
     let mut f = std::fs::File::open(path).ok()?;
@@ -421,7 +386,10 @@ fn read_header(path: &Path) -> Option<PackHeader> {
         package: slean_pack::raw::is_package(&head[..n]),
         key: head[..n]
             .get(48..80)
-            .and_then(|id| Some((id.try_into().ok()?, Place::of(&f).ok()?)))
+            .and_then(|id| {
+                let place = slean_olean::file::place_of(&f, &f.metadata().ok()?);
+                Some((id.try_into().ok()?, place.ok()?))
+            })
             .map(|(id, place)| slean_pack::raw::Key::of_file(id, place)),
         ours: slean_pack::raw::is_ours(&head[..n]),
     })

@@ -284,7 +284,7 @@ fn lakes_check_of_a_modules_parts() {
 /// nor when they are still those recorded for it before, only its change time having moved.
 #[test]
 fn a_file_is_recorded_once_its_identity_lasts() {
-    use slean_olean::archive::{FileId, SETTLED};
+    use slean_base::file::{FileId, SETTLED};
     use slean_olean_abi::valid_cache::{Policy, known};
     let _serial = serial();
     init();
@@ -301,7 +301,7 @@ fn a_file_is_recorded_once_its_identity_lasts() {
         } else {
             slean_olean_abi::reader::parts_validate(&[path]).unwrap();
         }
-        known(&FileId::of_path(path.as_bytes()).unwrap(), Policy::DATA)
+        known(&FileId::at(path.as_ref(), true).unwrap(), Policy::DATA)
     };
     // Open for writing, where the kernel says so, or just changed, where it doesn't.
     let while_written = || {
@@ -368,11 +368,11 @@ fn parts_validated_ahead_are_recorded_with_their_digests() {
         .collect();
     let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
     // (a file just written is not recorded: its identity may be another version's too)
-    std::thread::sleep(slean_olean::archive::SETTLED + std::time::Duration::from_millis(100));
+    std::thread::sleep(slean_base::file::SETTLED + std::time::Duration::from_millis(100));
     slean_olean_abi::reader::parts_validate(&refs).expect("Prelude's parts validate");
     use slean_olean_abi::valid_cache::{Policy, digest, recorded_digest};
     for (p, bytes) in &copies {
-        let id = slean_olean::archive::FileId::of_path(p.to_str().unwrap().as_bytes()).unwrap();
+        let id = slean_base::file::FileId::at(&p, true).unwrap();
         assert_eq!(
             recorded_digest(&id, Policy::DATA),
             (true, Some(digest(bytes))),

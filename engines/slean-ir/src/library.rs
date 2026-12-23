@@ -17,6 +17,7 @@
 //! that imports one of a shared library calls that one's native code, reads its variables and runs its
 //! initializers.
 
+use slean_base::file::FileId;
 use slean_base::sync::{Arc, Mutex, OnceLock, RwLock, Weak};
 use std::collections::VecDeque;
 use std::collections::hash_map::Entry;
@@ -155,7 +156,7 @@ impl ModuleAt {
         if self.ir.is_empty() {
             return pack;
         }
-        let ids: Vec<_> = self.ir.iter().map(|f| crate::fileenv::file_id(f)).collect();
+        let ids: Vec<_> = self.ir.iter().map(|f| FileId::at(f, true)).collect();
         *blake3::hash(format!("{pack:?} {ids:?}").as_bytes()).as_bytes()
     }
 
@@ -168,7 +169,7 @@ impl ModuleAt {
             return Ok(self.version_in(key));
         }
         let files = self.files.iter().chain(&self.ir);
-        let ids: Vec<_> = files.map(|f| crate::fileenv::file_id(f)).collect();
+        let ids: Vec<_> = files.map(|f| FileId::at(f, true)).collect();
         Ok(*blake3::hash(format!("{ids:?}").as_bytes()).as_bytes())
     }
 

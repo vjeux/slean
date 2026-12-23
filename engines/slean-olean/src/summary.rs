@@ -14,8 +14,8 @@
 //! change and keep it is not recorded. Tests keep
 //! their own logs through `XDG_CACHE_HOME`; without a cache directory none is kept.
 
-use crate::archive::FileId;
 use rustc_hash::FxHashMap;
+use slean_base::file::FileId;
 use slean_base::sync::{Mutex, OnceLock};
 use std::io::Write;
 use std::path::PathBuf;
@@ -170,7 +170,7 @@ fn record_at(b: &[u8], at: usize) -> Option<(usize, &[u8])> {
 /// library's log keeps only each path's last summary when it is compacted ([`shard`]). Version 5:
 /// an IR file's declarations are kept in a log of their own ([`ir_library`]). Version 6: a library is a
 /// package's modules under a `lib/lean` directory ([`library_of`]). Version 7: only a file whose
-/// identity tells all of its later changes ([`crate::archive::told`]) is recorded.
+/// identity tells all of its later changes ([`crate::file::told`]) is recorded.
 const VERSION: u32 = 7;
 /// The log's first bytes.
 const MAGIC: &[u8; 8] = b"SLMSUM01";
@@ -187,17 +187,10 @@ fn path_hash(path: &[u8]) -> u64 {
     })
 }
 
-/// The identity words an entry is found by.
+/// The identity's words an entry is found by: all but the file's kind, a regular one.
 fn words(id: &FileId) -> [u64; 7] {
-    [
-        id.size,
-        id.mtime as u64,
-        id.mtime_ns,
-        id.ctime as u64,
-        id.ctime_ns,
-        id.dev,
-        id.ino,
-    ]
+    let [w @ .., _] = id.words();
+    w
 }
 
 /// An entry's payload: `[is_module: u8][imports: u32]`, then the imports' records.

@@ -16,6 +16,7 @@
 
 pub use crate::ended::{free_one as free_an_ended_session, on_session_end, to_free};
 use crate::lean::*;
+use slean_base::file::Place;
 use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::any::Any;
 use std::cell::RefCell;
@@ -169,23 +170,13 @@ pub fn freeze() -> usize {
 #[derive(Clone)]
 struct Dir {
     path: std::path::PathBuf,
-    id: Option<(u64, u64)>,
+    id: Option<Place>,
 }
 
 impl Dir {
-    /// The device and file number of the directory at `path`, where the system has them.
-    fn id(path: &std::path::Path) -> std::io::Result<Option<(u64, u64)>> {
-        let m = std::fs::metadata(path)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::MetadataExt as _;
-            Ok(Some((m.dev(), m.ino())))
-        }
-        #[cfg(not(unix))]
-        {
-            let _ = m;
-            Ok(None)
-        }
+    /// Which directory is at `path`, where the system says it.
+    fn id(path: &std::path::Path) -> std::io::Result<Option<Place>> {
+        std::fs::metadata(path).map(|md| Place::of(&md))
     }
 }
 

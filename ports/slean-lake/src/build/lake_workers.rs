@@ -59,21 +59,7 @@ pub fn is_own_binary(lean: &str) -> bool {
     let Ok(exe) = std::env::current_exe() else {
         return false;
     };
-    let lean_path = std::path::Path::new(lean);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt as _;
-        if let (Ok(a), Ok(b)) = (std::fs::metadata(&exe), std::fs::metadata(lean_path)) {
-            return a.dev() == b.dev() && a.ino() == b.ino();
-        }
-    }
-    match (
-        std::fs::canonicalize(&exe),
-        std::fs::canonicalize(lean_path),
-    ) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => false,
-    }
+    slean_olean::file::same_file(&exe, lean.as_ref())
 }
 
 /// The file a module's command line `args` builds.

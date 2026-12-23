@@ -24,7 +24,7 @@ mod record;
 
 pub(crate) use record::lakes_session;
 pub use record::{saw_job, unrecordable};
-pub use slean_base::observe::Stamp;
+use slean_base::file::FileId;
 pub(crate) use slean_base::plan_file::{FileObs, Plan};
 
 /// The workspace plan's file in the workspace at `root`: beside Lake's own configuration cache

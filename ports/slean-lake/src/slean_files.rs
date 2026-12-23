@@ -25,26 +25,7 @@ pub fn is_own(sysroot: &Path) -> bool {
     let own = std::env::current_exe()
         .ok()
         .and_then(|e| Some(e.parent()?.join(lean_bin)));
-    own.is_some_and(|own| same_file(&own, &sysroot.join("bin").join(lean_bin)))
-}
-
-/// Whether two paths name the same file (its device and inode on Unix; canonical path on Windows).
-fn same_file(a: &Path, b: &Path) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        match (crate::plan::obs::metadata(a), crate::plan::obs::metadata(b)) {
-            (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
-            _ => false,
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
-            (Ok(a), Ok(b)) => a == b,
-            _ => false,
-        }
-    }
+    own.is_some_and(|own| slean_olean::file::same_file(&own, &sysroot.join("bin").join(lean_bin)))
 }
 
 /// Whether a build with the toolchain at `sysroot` keeps modules as `.slean` files: [`from_env`],

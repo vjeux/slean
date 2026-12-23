@@ -676,35 +676,22 @@ fn err<E: std::fmt::Display>(path: &Path) -> impl Fn(E) -> String + '_ {
     move |e| format!("{}: {e}", path.display())
 }
 
-/// What identifies a file's contents between two opens: its device, inode, size and modification
-/// time; `None` for a path that is not a file.
-pub(crate) fn file_id(path: &Path) -> Option<FileId> {
-    #[cfg(unix)]
-    use std::os::unix::fs::MetadataExt;
-    let m = std::fs::metadata(path).ok()?;
-    #[cfg(unix)]
-    let (dev, ino) = (m.dev(), m.ino());
-    #[cfg(not(unix))]
-    let (dev, ino) = (0, 0);
-    Some((dev, ino, m.len(), m.modified().ok()?))
-}
-
-/// [`file_id`]'s answer.
-type FileId = (u64, u64, u64, std::time::SystemTime);
-
 /// The image of the files `paths` (a chain [`Image::open_chain`] opens), opened once for every
 /// environment of the process that holds it at the same time (spec 035 FR10: Lake links a
 /// package's executables at once, each shim opening `Lean`'s 2,600 IR files, 350 MB mapped and
 /// read once per executable), outside the lock of the images (spec 015 FR55). An image is kept
 /// while an environment holds it, and opened again once a file of it changed (a rebuilt module).
+/// (A loose file's version is no word for its bytes where the kernel doesn't vouch for them, spec 011 FR33. Here nothing is
+/// kept beyond the mapping, which shows what the file holds.)
 fn shared_image(
     paths: &[PathBuf],
     open: impl FnOnce() -> Result<Image, String>,
 ) -> Result<Arc<Image>, String> {
-    type Id = Vec<Option<FileId>>;
+    type Id = Vec<Option<slean_olean::file::Version>>;
     static IMAGES: crate::open_cache::OpenCache<Vec<PathBuf>, Id, Image> =
         crate::open_cache::OpenCache::new(0);
-    let id: Id = paths.iter().map(|p| file_id(p)).collect();
+    let version = |p: &PathBuf| slean_olean::file::open(p).ok().map(|f| f.number());
+    let id: Id = paths.iter().map(version).collect();
     // A part that is no file (read out of an archive) has no identity to check: not shared.
     if id.iter().any(Option::is_none) {
         return open().map(Arc::new);
@@ -1544,6 +1531,8 @@ mod tests {
         for f in ["Prelude.ir", "Prelude.ir.sig", "Prelude.olean"] {
             std::fs::copy(lib.join("Init").join(f), d.join("Init").join(f)).unwrap();
         }
+        // (what was just written may be being written)
+        std::thread::sleep(slean_base::file::SETTLED + std::time::Duration::from_millis(100));
         let prelude = Name::from_dotted("Init.Prelude");
         let search = vec![d.clone()];
         let a = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
@@ -1557,6 +1546,10 @@ mod tests {
         let c = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
         assert!(!Arc::ptr_eq(a.mods[0].image(), c.mods[0].image()));
         assert_eq!(a.num_decls(), c.num_decls());
+        // Stored over with as many bytes, its time put back (spec 011 FR33. Red first: the image before was used.)
+        slean_test_env::store_over(&ir, &std::fs::read(&ir).unwrap());
+        let e = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
+        assert!(!Arc::ptr_eq(c.mods[0].image(), e.mods[0].image()));
         // Kept only while an environment holds it.
         let weak = Arc::downgrade(c.mods[0].image());
         drop((a, b, c));

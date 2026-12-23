@@ -79,15 +79,10 @@ pub fn version_cache_file(dir: &Path) -> PathBuf {
         .join("slean-plan.toolchain")
 }
 
-/// The identity [`lean_version_line`] keeps the binary at `lean`'s line under: its device, inode,
-/// size, modification and change times, so another binary at the same path is asked again.
+/// The identity [`lean_version_line`] keeps the binary at `lean`'s line under, so another binary at the same path is
+/// asked again.
 pub fn version_key(lean: &Path) -> Option<String> {
-    let m = slean_base::observe::metadata(lean).ok()?;
-    let id = slean_olean::archive::FileId::of_metadata(&m);
-    Some(format!(
-        "{} {} {} {}.{} {}.{}",
-        id.dev, id.ino, id.size, id.mtime, id.mtime_ns, id.ctime, id.ctime_ns
-    ))
+    slean_base::observe::file_id(lean).map(|id| id.to_string())
 }
 
 /// spec 031 FR11, FR111: `lean --version`'s line for the binary at `lean`, kept in the file

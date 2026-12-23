@@ -190,13 +190,13 @@ pub struct Key {
 /// See [`Key`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Of {
-    File(slean_olean::archive::Place),
+    File(slean_base::file::Place),
     Memory(u64),
 }
 
 impl Key {
     /// The pack of content id `id` in the file `file`.
-    pub fn of_file(id: [u8; 32], file: slean_olean::archive::Place) -> Key {
+    pub fn of_file(id: [u8; 32], file: slean_base::file::Place) -> Key {
         let of = Of::File(file);
         Key { id, of }
     }

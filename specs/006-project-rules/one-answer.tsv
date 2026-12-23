@@ -1,34 +1,8 @@
 # spec 006 FR18: where a question that has an owner is still answered beside it. The question, the file, and how
 # many places it has. A number only falls: `cargo xtask one-answer --lower` takes out what is gone.
-same-file	engines/slean-base/src/lru.rs	1
-same-file	engines/slean-base/src/plan_file.rs	11
-same-file	engines/slean-base/src/stamp.rs	6
-same-file	engines/slean-ir/src/fileenv.rs	2
-same-file	engines/slean-ir/src/jit/seal.rs	5
-same-file	engines/slean-olean-abi/src/libs.rs	1
-same-file	engines/slean-olean/src/summary.rs	3
-same-file	engines/slean-olean/src/valid_cache.rs	4
-same-file	engines/slean-pack/src/cdn/install.rs	3
-same-file	engines/slean-pack/src/held.rs	2
-same-file	engines/slean-pack/src/ilean.rs	1
-same-file	engines/slean-pack/src/lake_traces.rs	5
-same-file	engines/slean-rt-core/src/io.rs	4
-same-file	engines/slean-rt-core/src/session.rs	1
-same-file	ports/slean-lake/src/build/lake_workers.rs	2
-same-file	ports/slean-lake/src/build/trace.rs	3
-same-file	ports/slean-lake/src/config/cache.rs	1
-same-file	ports/slean-lake/src/slean_files.rs	2
-same-file	ports/slean-lake/src/toolchain.rs	3
-same-file	ports/slean-lean/src/compiler/lcnf/impure/infer_borrow.rs	5
-same-file	ports/slean-lean/src/compiler/lcnf/impure/propagate_borrow.rs	3
-same-file	ports/slean-lean/src/compiler_ir/compiler/ir/sorry.rs	3
+same-file	engines/slean-pack/src/cdn/install.rs	1
+same-file	ports/slean-lake/src/build/trace.rs	1
 same-file	ports/slean-lean/src/elab/mutual_closure.rs	2
-same-file	ports/slean-lean/src/elab/proof_cache.rs	7
-same-file	ports/slean-lean/src/env/fs_view.rs	4
-same-file	ports/slean-lean/src/env/native_slean.rs	2
-same-file	ports/slean-lean/src/meta/generalize_telescope.rs	1
-same-file	ports/slean-lean/src/simp/simp_all.rs	4
-same-file	ports/slean-meta-arena/src/simp/have_telescope.rs	4
 toolchain	engines/slean-driver/src/lake_worker.rs	2
 toolchain	engines/slean-driver/src/repl/mod.rs	1
 toolchain	engines/slean-ir/src/abi.rs	3
@@ -111,7 +85,6 @@ module-files	ports/slean-lean/src/server/snapshot_rpc.rs	1
 whole-file	engines/slean-install/src/lib.rs	1
 whole-file	engines/slean-ir/src/exe_link.rs	1
 whole-file	engines/slean-ir/src/jit/aot.rs	1
-whole-file	engines/slean-ir/src/jit/seal.rs	1
 whole-file	engines/slean-ir/src/jit/shim.rs	1
 whole-file	engines/slean-olean-abi/src/externs.rs	1
 whole-file	engines/slean-olean/src/leantar/mod.rs	1

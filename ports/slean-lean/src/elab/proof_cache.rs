@@ -47,6 +47,7 @@ use lean_types::lean::expr::{
 };
 use lean_types::lean::level::{Level, LevelApi, LevelView};
 use lean_types::{List, ListApi, Prod, ProdApi};
+use slean_base::file;
 use slean_base::sync::OnceLock;
 use slean_leanobj::fx::FxHashMap;
 use std::path::{Path, PathBuf};
@@ -259,53 +260,48 @@ const MAGIC: &[u8] = b"slean-fr6-v7\n";
 /// each imported module, in the header's order, by its content where the pack holding it records
 /// it (Lake's hashes of its part files, `slean_pack::held::content`: its own pack does); a pack that
 /// records none, or is no longer where it was read, by its path and content id; each other
-/// file by its path, size, modification time and inode as this process read it (the cache is the
-/// machine's, DEC-8: a build and the language server read the same files). Named by its file, every
+/// file by its path and its identity as this process read it. Named by its file, every
 /// entry a full `lake build` of Mathlib stored named its imports' packs before the build merged
-/// them into its package pack, and no later build hit one (Dec 21). `None` when what a file was isn't
-/// known.
+/// them into its package pack, and no later build hit one (Dec 21).
+///
+/// `None`, for no proof to be kept or served, when a file's identity doesn't tell of every change (spec 011 FR32: on
+/// tmpfs, in a Docker image, another user's file): only its bytes would, and all of Mathlib's `.olean` files, 5 GB, take
+/// 2.2 s on 176 processors.
 fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u128> {
     static MEMO: lean_obj::session::SessionLocal<crate::sync::Mutex<Option<u128>>> =
         lean_obj::session::SessionLocal::new();
     if let Some(v) = *MEMO.get().lock().unwrap_or_else(|e| e.into_inner()) {
         return Some(v);
     }
-    use crate::elab::import::ReadFrom;
-    use lean_types::lean::compacted_region::CompactedRegionApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     #[allow(unused_imports)]
     use lean_types::prelude::*;
     let header = crate::env::environment::header(env);
-    let regions = header.regions();
-    let read = crate::elab::import::module_files(env);
     // Each file once (a pack's modules each have regions named after it): its contents, else what
     // tells it from others.
     let mut seen = rustc_hash::FxHashSet::default();
     let mut content: rustc_hash::FxHashMap<String, Vec<u8>> = rustc_hash::FxHashMap::default();
     let mut files = Vec::new();
-    for (r, read) in regions.iter().zip(read) {
-        let read = read?;
-        let path = r.file_path().to_string().as_str().to_owned();
-        if !seen.insert((path.clone(), read)) {
+    for (path, root, pack) in crate::elab::import::regions_of(env) {
+        let file = match pack {
+            Some(_) => None,
+            None => Some(slean_olean_abi::reader::told_identity(&path, root)?),
+        };
+        if !seen.insert((path.clone(), pack, file)) {
             continue;
         }
-        let told = match read {
-            ReadFrom::Pack(id) => {
-                match slean_pack::held::content(std::path::Path::new(&path), id) {
-                    Some(module) => {
-                        // (two versions of it, its data and its IR read from one each: both)
-                        content
-                            .entry(module.name)
-                            .or_default()
-                            .extend(module.hashes);
-                        continue;
-                    }
-                    None => id.content_id().to_vec(),
+        let told = match pack {
+            Some(id) => match slean_pack::held::content(std::path::Path::new(&path), id) {
+                Some(module) => {
+                    // (two versions of it, its data and its IR read from one each: both)
+                    let hashes = content.entry(module.name).or_default();
+                    hashes.extend(module.hashes);
+                    continue;
                 }
-            }
-            ReadFrom::File(id) => [id.size, id.mtime as u64, id.mtime_ns, id.dev, id.ino]
-                .iter()
-                .flat_map(|x| x.to_le_bytes())
+                None => id.content_id().to_vec(),
+            },
+            None => (file.iter().flat_map(|id| id.words()))
+                .flat_map(u64::to_le_bytes)
                 .collect(),
         };
         files.push((path, told));
@@ -330,7 +326,7 @@ fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u1
     h.update(b"files\0");
     for (path, told) in files {
         h.update(path.as_bytes());
-        h.update(&[0]);
+        h.update(&[0, told.len() as u8]);
         h.update(&told);
     }
     let v = u128::from_le_bytes(h.finalize().as_bytes()[..16].try_into().ok()?);
@@ -338,29 +334,14 @@ fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u1
     Some(v)
 }
 
-/// spec 017 FR48: this `lean` binary, by its size and modification time: its tactics make the
-/// proofs it caches.
-fn binary_fp() -> u128 {
-    static FP: OnceLock<u128> = OnceLock::new();
+/// spec 017 FR48: this `lean` binary, by its file's identity: its tactics make the
+/// proofs it caches. `None` when it has none.
+fn binary_fp() -> Option<u128> {
+    static FP: OnceLock<Option<u128>> = OnceLock::new();
     *FP.get_or_init(|| {
-        let Some(md) = std::env::current_exe()
-            .ok()
-            .and_then(|p| std::fs::metadata(p).ok())
-        else {
-            return 0;
-        };
-        let t = md
-            .modified()
-            .ok()
-            .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
-            .map_or(0, |d| d.as_nanos());
-        let mut b = md.len().to_le_bytes().to_vec();
-        b.extend_from_slice(&t.to_le_bytes());
-        u128::from_le_bytes(
-            blake3::hash(&b).as_bytes()[..16]
-                .try_into()
-                .unwrap_or([0; 16]),
-        )
+        let id = slean_olean_abi::libs::library_identity("")?;
+        let of = blake3::hash(id.as_bytes());
+        of.as_bytes().first_chunk().map(|b| u128::from_le_bytes(*b))
     })
 }
 
@@ -1897,7 +1878,7 @@ fn note_written(len: u64) {
         }
     } else if !MARKER_SEEN.swap(true, Relaxed) {
         let due = std::fs::metadata(&marker)
-            .and_then(|m| m.modified())
+            .and_then(|m| file::written(&m))
             .map_or(true, |t| t.elapsed().is_ok_and(|e| e > USE_GRAIN));
         if due {
             let _ = std::fs::write(&marker, b"");
@@ -1927,7 +1908,7 @@ pub fn gc() {
 
 fn collect(dir: &Path, max: u64) {
     let stale = |m: &std::fs::Metadata| {
-        m.modified()
+        file::written(m)
             .ok()
             .and_then(|t| t.elapsed().ok())
             .is_some_and(|e| e > USE_GRAIN)
@@ -1961,7 +1942,7 @@ fn collect(dir: &Path, max: u64) {
                 }
                 continue;
             }
-            let used = m.modified().unwrap_or(std::time::UNIX_EPOCH);
+            let used = file::written(&m).unwrap_or(std::time::UNIX_EPOCH);
             entries.push((used, m.len(), f.path()));
         }
     }
@@ -1985,7 +1966,7 @@ fn collect(dir: &Path, max: u64) {
 fn mark_used(path: &Path) {
     let now = std::time::SystemTime::now();
     let recent = std::fs::metadata(path)
-        .and_then(|m| m.modified())
+        .and_then(|m| file::written(&m))
         .is_ok_and(|t| now.duration_since(t).is_ok_and(|d| d <= USE_GRAIN));
     if !recent {
         if let Ok(f) = std::fs::File::options().write(true).open(path) {
@@ -2264,7 +2245,7 @@ fn probe_or_miss(
         scope.extend_from_slice(&(text.len() as u64).to_le_bytes());
         scope.extend_from_slice(text);
         scope.extend_from_slice(&imports.to_le_bytes());
-        scope.extend_from_slice(&binary_fp().to_le_bytes());
+        scope.extend_from_slice(&binary_fp()?.to_le_bytes());
         let mut by_text = scope.clone();
         by_text.push(0);
         let before = src.get(..usize::try_from(s).ok()?)?;

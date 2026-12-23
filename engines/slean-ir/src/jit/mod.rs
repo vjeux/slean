@@ -40,7 +40,6 @@ mod inline;
 mod ir_dump;
 mod ops;
 mod perf_map;
-pub mod seal;
 pub mod shim;
 mod stack_alloc;
 

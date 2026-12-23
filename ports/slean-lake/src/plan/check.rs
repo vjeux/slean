@@ -1,7 +1,7 @@
 //! spec 031 FR106, FR108: a plan's observations checked again, in parallel, before Lean's runtime
 //! starts: the first that no longer holds is why the plan is not taken.
 
-use super::{Command, FileObs, Plan, Stamp};
+use super::{Command, FileId, FileObs, Plan};
 use slean_base::plan_file::racy;
 use slean_base::sync::Mutex;
 use std::path::Path;
@@ -71,7 +71,7 @@ pub(super) fn holds(plan: &Plan, cmd: &Command) -> Result<(), String> {
     }
     let exe = std::env::current_exe().map_err(|e| format!("the executable: {e}"))?;
     if exe.as_os_str().as_encoded_bytes() != plan.exe.as_slice()
-        || Stamp::at(&exe, true) != plan.exe_stamp
+        || FileId::at(&exe, true) != plan.exe_stamp
     {
         return Err("another executable".into());
     }
@@ -171,7 +171,7 @@ fn file_holds(path: &[u8], f: &FileObs, start: (i64, u32)) -> Result<(), String>
         {
             return Err(format!("{} is too recent to trust", show(path)));
         }
-        if Stamp::at(path_of(path), follow) != seen {
+        if FileId::at(path_of(path), follow) != seen {
             return Err(format!("{} changed", show(path)));
         }
     }

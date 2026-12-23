@@ -1,7 +1,7 @@
 //! slean_lean::env::fs_view: what an import knows of the files it reads (spec 044 FR22).
 
 use slean_lean::env::fs_view::{
-    begin_import_in, current_epoch, exists, file_id, is_dir, now, pack_header, stamp,
+    begin_import_in, current_epoch, exists, file_id, is_dir, now, pack_header,
 };
 use std::path::{Path, PathBuf};
 
@@ -76,13 +76,13 @@ fn an_import_reads_a_directory_once() {
         assert!(!exists(&d.join("b.olean")));
         put(&d.join("b.olean"), b"b");
         assert!(!exists(&d.join("b.olean")), "the import keeps what it saw");
-        assert!(stamp(&d.join("b.olean")).is_none());
+        assert!(file_id(&d.join("b.olean")).is_none());
         begin_import_in(Vec::new());
         assert!(
             exists(&d.join("b.olean")),
             "the next import sees the new file"
         );
-        assert!(stamp(&d.join("b.olean")).is_some());
+        assert!(file_id(&d.join("b.olean")).is_some());
         std::fs::remove_file(d.join("a.olean")).unwrap();
         assert!(exists(&d.join("a.olean")));
         begin_import_in(Vec::new());
@@ -144,7 +144,7 @@ fn a_directory_answers_as_each_of_its_files_would() {
         {
             assert_eq!(exists(&f), f.exists(), "{}", f.display());
             assert_eq!(is_dir(&f), f.is_dir(), "{}", f.display());
-            assert_eq!(stamp(&f).is_some(), f.exists(), "{}", f.display());
+            assert_eq!(file_id(&f).is_some(), f.exists(), "{}", f.display());
         }
         std::fs::set_permissions(&hidden, std::fs::Permissions::from_mode(0o755)).unwrap();
         let _ = std::fs::remove_dir_all(&d);
@@ -161,8 +161,7 @@ fn a_files_identity_is_asked_once_an_import() {
     in_session(|| {
         let d = scratch("ids");
         let f = d.join("a.olean");
-        let of_path =
-            |f: &Path| slean_olean::archive::FileId::of_path(f.to_str().unwrap().as_bytes());
+        let of_path = |f: &Path| slean_base::file::FileId::at(f, true);
         put(&f, b"one");
         begin_import_in(Vec::new());
         let first = file_id(&f);
@@ -174,6 +173,9 @@ fn a_files_identity_is_asked_once_an_import() {
         let second = file_id(&f);
         assert_ne!(second, first, "the next import sees the file replaced");
         assert_eq!(second, of_path(&f));
+        slean_test_env::store_over(&f, b"two, LONGER");
+        begin_import_in(Vec::new());
+        assert_ne!(file_id(&f), second, "and stored over, its time put back");
         assert!(file_id(&d.join("b.olean")).is_none());
         let _ = std::fs::remove_dir_all(&d);
     });
@@ -290,7 +292,7 @@ fn a_pack_grown_in_place_by_fill_pack_is_remapped() {
         let bytes = adapter::module_pack("FillDemo", &img, None, vec![slot_section()]).unwrap();
         std::fs::write(&own, &bytes).unwrap();
 
-        // First import caches `fs_view::stamp(&own)` and `pack_read::MAPS[&own]` at the shorter size.
+        // First import caches `fs_view::file_id(&own)` and `pack_read::MAPS[&own]` at the shorter size.
         begin_import_in(vec![lib.clone()]);
         let first = slean_lean::env::pack_read::PackMat::load(&own).expect("load before fill_pack");
         assert!(first.has_part(0, 0));

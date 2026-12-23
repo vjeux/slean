@@ -13,6 +13,8 @@
 pub mod chars;
 pub mod concurrency;
 pub mod env;
+/// spec 011 FR32: what a file was, and which file it is.
+pub mod file;
 pub mod fsgate;
 pub mod hash;
 pub mod lean_release;
@@ -37,8 +39,6 @@ pub mod regions;
 pub mod replace;
 pub mod scoped;
 pub mod session_cache;
-/// spec 031 FR106: file stamps.
-pub mod stamp;
 pub mod sync;
 /// spec 010 FR11: the bytes of a character.
 pub mod utf8;
