@@ -468,15 +468,26 @@ pub(crate) fn save_module_data_own(
 #[lean_obj::lean_export("Lean.readModuleData", io, boxed)]
 pub fn read_module_data(fname: &FilePath) -> Result<Prod<ModuleData, CompactedRegion>, IoError> {
     slean_rt::observe::outside();
-    read_module_data_own(fname)
+    region::read(fname, &LArray::new())
 }
 
-/// [`read_module_data`], for slean's own code: Lake's, which reads a configuration's `.olean` (the
-/// region's reader says which file it reads).
-pub fn read_module_data_own(
-    fname: &FilePath,
-) -> Result<Prod<ModuleData, CompactedRegion>, IoError> {
-    region::read(fname, &LArray::new())
+/// What [`write_module`] wrote at `fname`, for slean's Lake, which keeps its configurations so (spec 017
+/// FR76): the data of its `.olean` part, from that file or from a `.slean`. (An import's entries wait
+/// in the latter: [`crate::env::pack_read::build`].)
+pub fn read_written(fname: &FilePath) -> Result<ModuleData, IoError> {
+    let path = fname.to_string();
+    let path = std::path::Path::new(path.as_str());
+    if path.extension().is_none_or(|x| x != "slean") {
+        return region::read(fname, &LArray::new()).map(|p| p.fst().clone());
+    }
+    let parts = crate::env::pack_read::read_parts(path, false, 1)?;
+    let first = parts.iter().next().map(|p| p.fst().clone());
+    first.ok_or_else(|| {
+        user_error(&format!(
+            "failed to read '{}': it holds no module",
+            path.display()
+        ))
+    })
 }
 
 pub(crate) mod region {

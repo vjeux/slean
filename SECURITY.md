@@ -33,8 +33,8 @@ Files slean loads from disk are data, never code ([spec 003](specs/003-memory-sa
   [CDN](https://github.com/vjeux/slean-cdn) serves) hold no pointers, and are validated when opened
   ([spec 017](specs/017-storage-and-format/spec.md)). slean keeps no file with pointers in it for its own
   later runs (FR76): it writes one only where somebody asks for Lean's own formats (`.olean` files,
-  `--incr-save` snapshots), and for the configuration that Lake elaborates of a `lakefile.lean`, as stock
-  Lake does.
+  `--incr-save` snapshots), and for a module whose code is generated later (`compiler.postponeCompile`),
+  whose `.ir` files hold them as stock Lean's do.
 - **Authenticated caches.** The record of validated files, the shared libraries that slean's own
   compiler built and `--incr-save` snapshots are authenticated with a keyed MAC under a per-user key
   kept outside the cache directories (mode 0600): write access to a cache directory is not enough to

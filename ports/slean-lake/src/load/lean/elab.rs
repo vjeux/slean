@@ -102,8 +102,6 @@ lean_obj::import! {
     fn name_set_contains(s: &Obj, n: &Obj) -> u8 = "l_Lean_NameSet_contains";
     /// `Lean.PersistentEnvExtension.addEntry`
     fn persistent_add_entry(a: Obj, b: Obj, c: Obj, ext: Obj, env: Obj, entry: Obj, async_mode: &Obj, async_decl: Obj, write_log: Obj) -> Obj = "l_Lean_PersistentEnvExtension_addEntry";
-    /// `Lean.writeModule`
-    fn write_module(env: Obj, path: FilePath, write_ir: u8) -> Result<Obj, IoError> = "l_Lean_writeModule";
 }
 
 lean_obj::global! {
@@ -244,10 +242,9 @@ fn elab_config_file(
 }
 
 /// `Lake.importConfigFileCore olean leanOpts`: the configuration's imports (through the cache)
-/// with the `.olean`'s constants and its entries of Lake's extensions added on top.
-fn import_config_file_core(olean: &FilePath, lean_opts: Obj) -> Result<Obj, IoError> {
-    let r = slean_lean::env::module_data::read_module_data_own(olean)?.into_obj();
-    let module = field(&r, 0).clone();
+/// with the constants of the file `held` ([`Paths`]) and its entries of Lake's extensions added on top.
+fn import_config_file_core(held: &FilePath, lean_opts: Obj) -> Result<Obj, IoError> {
+    let module = slean_lean::env::module_data::read_written(held)?.into_obj();
     let m = module.ctor().expect("a ModuleData");
     let imports = m.field(0).clone();
     let mut env = import_modules_using_cache_obj(imports, lean_opts, 1024)?;
@@ -269,7 +266,10 @@ fn import_config_file_core(olean: &FilePath, lean_opts: Obj) -> Result<Obj, IoEr
         else {
             continue;
         };
-        for entry in LArray::<Obj>::cast_ref(entries).iter() {
+        let entries = LArray::<Obj>::cast_ref(entries);
+        // (a `.slean`'s documentation and IR are made when they're read: spec 017 FR59)
+        slean_lean::env::pack_read::build(entries)?;
+        for entry in entries.iter() {
             // `ext.addEntry env entry (asyncMode := .sync)`.
             env = persistent_add_entry(
                 Obj::boxed(0),
@@ -385,6 +385,10 @@ fn join(a: &FilePath, b: &FilePath) -> FilePath {
 }
 
 struct Paths {
+    /// What slean's Lake keeps of the elaborated configuration (spec 017 FR76), but where `.olean` files
+    /// were asked for (`SLEAN_PACK=0`).
+    slean: FilePath,
+    /// What stock Lake keeps.
     olean: FilePath,
     trace_file: FilePath,
     lock_file: FilePath,
@@ -435,6 +439,7 @@ fn import_config_file_go(cfg: &Obj, log: &mut Log) -> Result<Obj, Failed> {
         )
     };
     let p = Paths {
+        slean: with("slean"),
         olean: with("olean"),
         trace_file: with("olean.trace"),
         lock_file: with("olean.lock"),
@@ -469,7 +474,7 @@ fn import_config_file_go(cfg: &Obj, log: &mut Log) -> Result<Obj, Failed> {
 }
 
 /// The `elabConfig h lakeOpts` of `importConfigFile`: the trace written first (so a failed
-/// elaboration reconfigures next time), then the configuration elaborated and its `.olean` saved.
+/// elaboration reconfigures next time), then the configuration elaborated and saved ([`Paths`]).
 fn elab_config(
     cfg: &Obj,
     p: &Paths,
@@ -479,19 +484,21 @@ fn elab_config(
     log: &mut Log,
 ) -> Result<Obj, Failed> {
     let c = cfg.ctor().expect("a LoadConfig");
-    match lean_types::externs::init::system::io::remove_file(&p.olean) {
-        Ok(_) => {}
-        Err(e) if e.as_obj().ctor().is_some_and(|c| c.tag() == 11) => {}
-        Err(e) => {
-            // `errorWithLog do logError (toString e); h.unlock; IO.FS.removeFile traceFile`.
-            let ini = log.pos();
-            let msg = slean_init::system::init::system::io_error::to_string(e);
-            log.push(crate::util::elog::ERROR, msg.as_str());
-            log.io(crate::util::lock::unlock(h))?;
-            log.io(lean_types::externs::init::system::io::remove_file(
-                &p.trace_file,
-            ))?;
-            return Err(Failed(ini));
+    for f in [&p.slean, &p.olean] {
+        match lean_types::externs::init::system::io::remove_file(f) {
+            Ok(_) => {}
+            Err(e) if e.as_obj().ctor().is_some_and(|c| c.tag() == 11) => {}
+            Err(e) => {
+                // `errorWithLog do logError (toString e); h.unlock; IO.FS.removeFile traceFile`.
+                let ini = log.pos();
+                let msg = slean_init::system::init::system::io_error::to_string(e);
+                log.push(crate::util::elog::ERROR, msg.as_str());
+                log.io(crate::util::lock::unlock(h))?;
+                log.io(lean_types::externs::init::system::io::remove_file(
+                    &p.trace_file,
+                ))?;
+                return Err(Failed(ini));
+            }
         }
     }
     let hash = config_hash.ctor().expect("a boxed UInt64").u64(0);
@@ -525,13 +532,18 @@ fn elab_config(
         c.field(13).clone(),
         FilePath::cast_ref(c.field(8)),
     )?;
-    log.io(write_module(env.clone(), p.olean.clone(), 1))?;
+    // (the `.olean` instead, under `SLEAN_PACK=0`)
+    log.io(slean_lean::env::module_data::write_module(
+        lean_types::lean::environment::LeanEnvironment::from_obj(env.clone()),
+        p.slean.clone(),
+        true,
+    ))?;
     log.io(crate::util::lock::unlock(h))?;
     Ok(env)
 }
 
-/// The `validateTrace h` of `importConfigFile`: the `.olean` imported when the trace matches the
-/// configuration, its package and the toolchain; otherwise reconfigured (with the trace's Lake
+/// The `validateTrace h` of `importConfigFile`: the file kept ([`Paths`]) imported when the trace matches
+/// the configuration, its package and the toolchain; otherwise reconfigured (with the trace's Lake
 /// options, when it still has them).
 fn validate_trace(
     cfg: &Obj,
@@ -565,7 +577,14 @@ fn validate_trace(
         let trace = tc.field(0).clone();
         let t = trace.ctor().expect("a ConfigTrace");
         let hash = config_hash.ctor().expect("a boxed UInt64").u64(0);
-        let up_to_date = path_exists(&p.olean) != 0
+        // (its trace says whose it is: slean leaves one of the two, stock Lake its own beside slean's)
+        let by_stock = matches!(made, slean_base::made::By::Stock);
+        let held = if !by_stock && path_exists(&p.slean) != 0 {
+            &p.slean
+        } else {
+            &p.olean
+        };
+        let up_to_date = path_exists(held) != 0
             && Nat::cast_ref(t.field(0)) == Nat::cast_ref(c.field(3))
             && name_eq(t.field(1), c.field(4)) != 0
             && t.u64(0) == hash
@@ -584,7 +603,7 @@ fn validate_trace(
             By::Stock => writable().is_err(),
         };
         if up_to_date && ours {
-            let env = log.io(import_config_file_core(&p.olean, c.field(13).clone()))?;
+            let env = log.io(import_config_file_core(held, c.field(13).clone()))?;
             log.io(crate::util::lock::unlock(&h))?;
             return Ok(env);
         }

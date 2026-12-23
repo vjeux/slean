@@ -281,7 +281,7 @@ fn modules(
 }
 
 /// The configuration of a workspace, elaborated by the other slean from a file that says 2 where the one there
-/// says 3.
+/// says 3. And by stock Lake.
 fn configurations(
     scratch: &Path,
     lake: &Path,
@@ -298,8 +298,8 @@ fn configurations(
     side.source(3)?;
     // (`0`: the workspace's first package)
     let config = side.ws.join(".lake/config/0");
-    let (olean, trace) = (
-        config.join("lakefile.olean"),
+    let (held, trace) = (
+        config.join("lakefile.slean"),
         config.join("lakefile.olean.trace"),
     );
     let kept = side.ws.join("kept");
@@ -309,7 +309,7 @@ fn configurations(
     };
     write(&side.ws.join("lakefile.lean"), &lakefile(2))?;
     value()?;
-    copy(&olean, &kept)?;
+    copy(&held, &kept)?;
     write(&side.ws.join("lakefile.lean"), &lakefile(3))?;
     let mut wrong = Vec::new();
     // (stock Lean's, too: an older slean's elaboration says nothing of whose it is)
@@ -319,11 +319,43 @@ fn configurations(
         if value()? != "3" {
             wrong.push(format!("the configuration, {by:?}: not the file's"));
         }
-        copy(&kept, &olean)?;
+        copy(&kept, &held)?;
         trace_says(&trace, by)?;
         let got = value()?;
         if got != want {
             wrong.push(format!("the configuration, {by:?}: {got}, not {want}"));
+        }
+    }
+    // (spec 017 FR76) The two Lakes in one directory, and `.olean` files asked for: what the file says each
+    // time, whichever of the two forms is there. slean leaves one of them.
+    let stock = super::reference_lake()?;
+    let with = |lake, sysroot| Side {
+        ws: side.ws.clone(),
+        lake,
+        sysroot,
+        pack: false,
+    };
+    let (stock, olean) = (with(&stock, None), with(lake, Some(sysroot)));
+    for (step, (by, value, forms)) in [
+        (&stock, 3, "olean slean"),
+        (&stock, 4, "olean slean"),
+        (&side, 4, "slean"),
+        (&olean, 4, "slean"),
+        (&olean, 5, "olean"),
+        (&side, 5, "olean"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        write(&side.ws.join("lakefile.lean"), &lakefile(value))?;
+        let got = by.run(&["script", "run", "value"])?;
+        let mut kept = vec!["olean", "slean"];
+        kept.retain(|x| config.join("lakefile").with_extension(x).is_file());
+        if got.out.trim() != value.to_string() || kept.join(" ") != forms {
+            wrong.push(format!(
+                "the configuration, step {step}: {}{}, not {value}, in {kept:?}, not {forms}",
+                got.out, got.err
+            ));
         }
     }
     Ok(wrong)

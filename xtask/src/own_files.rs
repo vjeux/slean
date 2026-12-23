@@ -114,9 +114,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 /// The files that still hold addresses by default. The list only gets shorter: one that isn't there any more is an
-/// error too. `leanir` writes the first two, of a module whose code is generated later; the last one is what Lake
-/// elaborated of a `lakefile.lean`.
-const KNOWN: [&str; 3] = ["Later.ir", "Later.ir.sig", "lakefile.olean"];
+/// error too. `leanir` writes these two, of a module whose code is generated later.
+const KNOWN: [&str; 2] = ["Later.ir", "Later.ir.sig"];
 
 /// What [`look_at`] found.
 pub struct Found {
