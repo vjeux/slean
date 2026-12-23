@@ -591,7 +591,7 @@ fn a_pack_of_two_modules_is_none_s_own(lean: &Path, dir: &Path) -> Result<(), St
     Ok(())
 }
 
-/// spec 014 FR92: `leanchecker` refuses a module holding a constant the kernel did not make
+/// spec 014 FR93: `leanchecker` refuses a module holding a constant the kernel did not make
 /// as the module states it. The test writes each module itself, by changing one constant of a
 /// module slean compiled or adding one to it; the unchanged module passes both ways.
 fn constants_the_kernel_did_not_make_are_refused(lean: &Path, dir: &Path) -> Result<(), String> {

@@ -1,6 +1,6 @@
 //! Lean/Replay.lean: `Kernel.Environment.replay` (and the deprecated `Environment.replay`): the
 //! constants of a map sent to the kernel in dependency order, with every generated constant
-//! checked against the one the kernel makes (spec 014 FR92).
+//! checked against the one the kernel makes (spec 014 FR93).
 
 use crate::data::vocab::declaration::to_constant_val;
 use lean_obj::{LString, Nat};
@@ -258,7 +258,7 @@ impl Replay<'_> {
                     lean_types::List::from_vec(types),
                     false,
                 ))?;
-                // spec 014 FR92: this type, which may be none of its own block's, every type of
+                // spec 014 FR93: this type, which may be none of its own block's, every type of
                 // the block, and every constructor those types name. Constructors and recursors
                 // no type names are compared at the end, where the replay postpones them.
                 self.as_made(to_constant_val(ci).name())?;
