@@ -7,6 +7,7 @@
 use super::{Res, Simp, SimpHost, dsimp, get_proof, mk_const, simp, with_new_lemmas};
 use crate::Checker;
 use crate::R;
+use crate::defeq::eqv;
 use rustc_hash::FxHashSet;
 use slean_kernel::walk::{self, Walk};
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
@@ -237,7 +238,7 @@ fn aux<C: SimpHost>(
     if tel.fixed.get(i).copied().unwrap_or(true) {
         // A fixed `have`: its value `dsimp`ed, the body simplified.
         let val2 = dsimp(chk, s, val)?;
-        let v_modified = val != val2;
+        let v_modified = !eqv(chk, val, val2);
         let v2 = if v_modified {
             chk.abstract_fvars(val2, xs)
         } else {
@@ -274,7 +275,7 @@ fn aux<C: SimpHost>(
     }
     // A `have` that is not fixed: its value and the body simplified.
     let r = simp(chk, s, val)?;
-    let (v2, val_modified, vproof) = if r.expr == val {
+    let (v2, val_modified, vproof) = if eqv(chk, r.expr, val) {
         (v, false, eq_refl(chk, hinfo.level, t, v))
     } else {
         let val2 = r.expr;
@@ -341,7 +342,7 @@ fn body<C: SimpHost>(
 ) -> R<SimpHaveResult> {
     let expr_type = chk.abstract_fvars(info.body_type, xs);
     let r = simp(chk, s, info.body)?;
-    if r.expr == info.body {
+    if eqv(chk, r.expr, info.body) {
         let proof = eq_refl(chk, info.level, expr_type, e);
         return Ok(SimpHaveResult {
             expr: e,
