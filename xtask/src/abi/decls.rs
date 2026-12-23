@@ -6,9 +6,10 @@
 use rayon::prelude::*;
 use slean_base::hash::table::FxHashMap;
 use slean_olean::closure::ClosureModule;
-use slean_olean::decode::{ConstantInfo, Decoder, DefinitionSafety, ReducibilityHints};
+use slean_olean::decode::{ConstantInfo, Decoder};
 use slean_olean::term::TermsSink;
 use slean_pack::format::const_kind as kind;
+use slean_term::decl::{DefinitionVal, OpaqueVal, ReducibilityHints};
 use slean_term::{ExprId, Frozen, NameId, Store};
 
 /// A constant decoded from a module's `.olean` parts.
@@ -130,20 +131,16 @@ impl Decls {
 }
 
 fn record(ci: &CI, module: u32) -> Rec {
-    let cv = ci.cv();
+    let cv = ci.cval();
     let (kind, value, misc) = match ci {
-        ConstantInfo::Axiom { .. } => (kind::AXIOM, ExprId::NONE, 0),
-        ConstantInfo::Defn {
+        ConstantInfo::Axiom(_) => (kind::AXIOM, ExprId::NONE, 0),
+        ConstantInfo::Defn(DefinitionVal {
             value,
             hints,
             safety,
             ..
-        } => {
-            let s = match safety {
-                DefinitionSafety::Unsafe => 0,
-                DefinitionSafety::Safe => 1,
-                DefinitionSafety::Partial => 2,
-            };
+        }) => {
+            let s = *safety as u8;
             let h = match hints {
                 ReducibilityHints::Opaque => 0,
                 ReducibilityHints::Abbrev => 1,
@@ -151,12 +148,12 @@ fn record(ci: &CI, module: u32) -> Rec {
             };
             (kind::DEFN, *value, s | h << 2)
         }
-        ConstantInfo::Thm { .. } => (kind::THM, ExprId::NONE, 0),
-        ConstantInfo::Opaque { value, .. } => (kind::OPAQUE, *value, 0),
-        ConstantInfo::Quot { .. } => (kind::QUOT, ExprId::NONE, 0),
-        ConstantInfo::Induct { .. } => (kind::INDUCT, ExprId::NONE, 0),
-        ConstantInfo::Ctor { .. } => (kind::CTOR, ExprId::NONE, 0),
-        ConstantInfo::Rec { .. } => (kind::REC, ExprId::NONE, 0),
+        ConstantInfo::Thm(_) => (kind::THM, ExprId::NONE, 0),
+        ConstantInfo::Opaque(OpaqueVal { value, .. }) => (kind::OPAQUE, *value, 0),
+        ConstantInfo::Quot(_) => (kind::QUOT, ExprId::NONE, 0),
+        ConstantInfo::Induct(_) => (kind::INDUCT, ExprId::NONE, 0),
+        ConstantInfo::Ctor(_) => (kind::CTOR, ExprId::NONE, 0),
+        ConstantInfo::Rec(_) => (kind::REC, ExprId::NONE, 0),
     };
     Rec {
         name: cv.name.0,

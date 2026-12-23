@@ -36,10 +36,9 @@ use lean_types::lean::data::kv_map::{DataValue as LDataValue, DataValueView, KVM
 use lean_types::lean::declaration::{
     ConstantInfo as LInfo, ConstantInfoView as LInfoView, ConstantVal as LConstantVal,
     Declaration as LDecl, DeclarationView as LDeclView, DefinitionSafety as LSafety,
-    DefinitionVal as LDefn, QuotKind as LQuotKind, ReducibilityHints as LHints,
-    ReducibilityHintsView as LHintsView,
+    DefinitionVal as LDefn,
 };
-use lean_types::lean::expr::{BinderInfo as LBinderInfo, Expr, ExprView as LExprView, LiteralView};
+use lean_types::lean::expr::{Expr, ExprView as LExprView, LiteralView};
 use lean_types::lean::level::{Level, LevelView as LLevelView};
 use lean_types::prelude::*;
 
@@ -47,10 +46,11 @@ use lean_types::prelude::*;
 type SharedObj = lean_obj::Shared<Obj>;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::sync::{Mutex, OnceLock};
-use slean_term::decl::{self as td, ConstantInfo, ExportDecl};
+use slean_leanobj::decl::{self as lift, Constant};
+use slean_leanobj::form::binder_info_obj;
+use slean_term::decl::{self as td, ConstantInfo, ExportDecl, Valued};
 use slean_term::{
-    BinderInfo as TBinderInfo, ExprId, ExprView, FVarId, KVMap, LevelId, LevelView, NameId,
-    NatValue, Natural, Store, TermsMut,
+    ExprId, ExprView, FVarId, KVMap, LevelId, LevelView, NameId, NatValue, Natural, Store, TermsMut,
 };
 use slean_term::{Frozen, Terms};
 use std::time::Instant;
@@ -857,6 +857,36 @@ struct Dec<'s, B: TermsMut> {
     base_exprs: bool,
 }
 
+/// A constant of Lean's into the store ([`Dec::into_store`]). What the store can't hold is noted
+/// ([`Dec::unsupported`]) and something else stands in its place, so nothing fails.
+struct Lifting<'a, 's, B: TermsMut> {
+    dec: &'a mut Dec<'s, B>,
+    /// Whether definitions, theorems and opaque constants get their values, or [`ExprId::NONE`].
+    values: [bool; 3],
+}
+
+impl<B: TermsMut> td::Parts<&Name, &Expr, &lean_obj::Nat> for Lifting<'_, '_, B> {
+    type Name = NameId;
+    type Expr = ExprId;
+    type Count = u32;
+    type Error = std::convert::Infallible;
+    fn name(&mut self, n: &Name) -> Result<NameId, Self::Error> {
+        Ok(self.dec.name(n))
+    }
+    fn expr(&mut self, e: &Expr) -> Result<ExprId, Self::Error> {
+        Ok(self.dec.expr(e))
+    }
+    fn value(&mut self, e: &Expr, of: Valued) -> Result<ExprId, Self::Error> {
+        match self.values[of as usize] {
+            true => self.expr(e),
+            false => Ok(ExprId::NONE),
+        }
+    }
+    fn count(&mut self, c: &lean_obj::Nat, _: &'static str) -> Result<u32, Self::Error> {
+        Ok(self.dec.count(c))
+    }
+}
+
 impl<'s, B: TermsMut> Dec<'s, B> {
     fn new(b: &'s mut B, m: Memo, theorems: bool, kvt: &'s SharedKvTable) -> Self {
         Dec {
@@ -1100,7 +1130,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 ..
             } => {
                 let n = self.name(binder_name);
-                ExprView::Lam(n, k[0], k[1], tbinder(binder_info))
+                ExprView::Lam(n, k[0], k[1], slean_leanobj::form::binder_info(binder_info))
             }
             LExprView::ForallE {
                 binder_name,
@@ -1108,7 +1138,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 ..
             } => {
                 let n = self.name(binder_name);
-                ExprView::Pi(n, k[0], k[1], tbinder(binder_info))
+                ExprView::Pi(n, k[0], k[1], slean_leanobj::form::binder_info(binder_info))
             }
             LExprView::LetE {
                 decl_name, nondep, ..
@@ -1224,139 +1254,18 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         }
     }
 
-    fn cval(&mut self, v: &LConstantVal) -> td::ConstantVal {
-        td::ConstantVal {
-            name: self.name(v.name()),
-            level_params: self.names(v.level_params()),
-            ty: self.expr(v.r#type()),
-        }
-    }
-
-    fn safety(s: LSafety) -> td::DefinitionSafety {
-        match s {
-            LSafety::Unsafe => td::DefinitionSafety::Unsafe,
-            LSafety::Safe => td::DefinitionSafety::Safe,
-            LSafety::Partial => td::DefinitionSafety::Partial,
-        }
-    }
-
-    fn hints(h: &LHints) -> td::ReducibilityHints {
-        match h.view() {
-            LHintsView::Abbrev => td::ReducibilityHints::Abbrev,
-            LHintsView::Regular { a0 } => td::ReducibilityHints::Regular(a0),
-            _ => td::ReducibilityHints::Opaque,
-        }
-    }
-
-    /// A definition value (`DefinitionVal`).
-    fn defn(&mut self, v: &LDefn, with_value: bool) -> td::DefinitionVal {
-        td::DefinitionVal {
-            cval: self.cval(v.to_constant_val()),
-            value: if with_value && self.values {
-                self.expr(v.value())
-            } else {
-                ExprId::NONE
-            },
-            hints: Self::hints(v.hints()),
-            safety: Self::safety(v.safety()),
-            all: self.names(v.all()),
-        }
+    /// `c` in the store, with the values of definitions, theorems and opaque constants where `values` says so.
+    fn into_store(&mut self, c: Constant<'_>, values: [bool; 3]) -> ConstantInfo {
+        let Ok(c) = c.map(&mut Lifting { dec: self, values });
+        c
     }
 
     /// A constant of the environment (its value left out for a theorem or opaque constant;
     /// the constants its inductive block holds queued).
     fn constant(&mut self, ci: &LInfo) -> ConstantInfo {
-        match ci.view() {
-            LInfoView::AxiomInfo { val } => ConstantInfo::Axiom(td::AxiomVal {
-                cval: self.cval(val.to_constant_val()),
-                is_unsafe: val.is_unsafe(),
-            }),
-            LInfoView::DefnInfo { val } => ConstantInfo::Defn(self.defn(val, true)),
-            LInfoView::ThmInfo { val } => ConstantInfo::Thm(td::TheoremVal {
-                cval: self.cval(val.to_constant_val()),
-                value: if self.theorems && self.values {
-                    self.expr(val.value())
-                } else {
-                    ExprId::NONE
-                },
-                all: self.names(val.all()),
-            }),
-            LInfoView::OpaqueInfo { val } => ConstantInfo::Opaque(td::OpaqueVal {
-                cval: self.cval(val.to_constant_val()),
-                value: ExprId::NONE,
-                is_unsafe: val.is_unsafe(),
-                all: self.names(val.all()),
-            }),
-            LInfoView::QuotInfo { val } => {
-                let cval = self.cval(val.to_constant_val());
-                let kind = match val.kind() {
-                    LQuotKind::Ctor => td::QuotKind::Ctor,
-                    LQuotKind::Lift => td::QuotKind::Lift,
-                    LQuotKind::Ind => td::QuotKind::Ind,
-                    LQuotKind::Type => td::QuotKind::Type,
-                };
-                ConstantInfo::Quot(td::QuotVal { cval, kind })
-            }
-            LInfoView::InductInfo { val } => {
-                for n in val.all().iter() {
-                    self.queue_name(n);
-                }
-                for n in val.ctors().iter() {
-                    self.queue_name(n);
-                }
-                ConstantInfo::Induct(td::InductiveVal {
-                    cval: self.cval(val.to_constant_val()),
-                    num_params: self.count(val.num_params()),
-                    num_indices: self.count(val.num_indices()),
-                    all: self.names(val.all()),
-                    ctors: self.names(val.ctors()),
-                    num_nested: self.count(val.num_nested()),
-                    is_rec: val.is_rec(),
-                    is_unsafe: val.is_unsafe(),
-                    is_reflexive: val.is_reflexive(),
-                })
-            }
-            LInfoView::CtorInfo { val } => {
-                self.queue_name(val.induct());
-                ConstantInfo::Ctor(td::ConstructorVal {
-                    cval: self.cval(val.to_constant_val()),
-                    induct: self.name(val.induct()),
-                    cidx: self.count(val.cidx()),
-                    num_params: self.count(val.num_params()),
-                    num_fields: self.count(val.num_fields()),
-                    is_unsafe: val.is_unsafe(),
-                })
-            }
-            LInfoView::RecInfo { val } => {
-                for n in val.all().iter() {
-                    self.queue_name(n);
-                }
-                let rules = val
-                    .rules()
-                    .iter()
-                    .map(|r| {
-                        self.queue_name(r.ctor());
-                        td::RecursorRule {
-                            ctor: self.name(r.ctor()),
-                            nfields: self.count(r.nfields()),
-                            rhs: self.expr(r.rhs()),
-                        }
-                    })
-                    .collect();
-                ConstantInfo::Rec(td::RecursorVal {
-                    cval: self.cval(val.to_constant_val()),
-                    all: self.names(val.all()),
-                    num_params: self.count(val.num_params()),
-                    num_indices: self.count(val.num_indices()),
-                    num_motives: self.count(val.num_motives()),
-                    num_minors: self.count(val.num_minors()),
-                    rules,
-                    k: val.k(),
-                    is_unsafe: val.is_unsafe(),
-                })
-            }
-            _ => unreachable!("a constant info"),
-        }
+        let c = lift::constant(ci);
+        c.related().for_each(|n| self.queue_name(n));
+        self.into_store(c, [self.values, self.theorems && self.values, false])
     }
 
     /// Looks up the constants queued now in `env` and brings `known` up to date with each, not with
@@ -2293,52 +2202,30 @@ fn decode_own<B: TermsMut>(
 ) {
     let mut own: Vec<ExportDecl> = Vec::new();
     let mut ind: Option<slean_kernel::nbe::inductive::IndDecl> = None;
+    let mut add = |c: Constant<'_>| own.push(ExportDecl::Constant(dec.into_store(c, [true; 3])));
     match d.view() {
-        LDeclView::AxiomDecl { val } => {
-            own.push(ExportDecl::Constant(ConstantInfo::Axiom(td::AxiomVal {
-                cval: dec.cval(val.to_constant_val()),
-                is_unsafe: val.is_unsafe(),
-            })));
-        }
+        LDeclView::AxiomDecl { val } => add(Constant::Axiom(lift::axiom(val))),
         LDeclView::DefnDecl { val } => {
-            let mut v = dec.defn(val, true);
+            let mut v = lift::definition(val);
             // `add_definition` checks a partial definition as a safe one, alone (`check_definition`:
             // the safe mode, itself not visible); slean-kernel's partial mode is `add_mutual`'s.
             if v.safety == td::DefinitionSafety::Partial {
                 v.safety = td::DefinitionSafety::Safe;
             }
-            own.push(ExportDecl::Constant(ConstantInfo::Defn(v)));
+            add(Constant::Defn(v));
         }
-        LDeclView::ThmDecl { val } => {
-            let cval = dec.cval(val.to_constant_val());
-            own.push(ExportDecl::Constant(ConstantInfo::Thm(td::TheoremVal {
-                cval,
-                value: dec.expr(val.value()),
-                all: dec.names(val.all()),
-            })));
-        }
-        LDeclView::OpaqueDecl { val } => {
-            let cval = dec.cval(val.to_constant_val());
-            own.push(ExportDecl::Constant(ConstantInfo::Opaque(td::OpaqueVal {
-                cval,
-                value: dec.expr(val.value()),
-                is_unsafe: val.is_unsafe(),
-                all: dec.names(val.all()),
-            })));
-        }
+        LDeclView::ThmDecl { val } => add(Constant::Thm(lift::theorem(val))),
+        LDeclView::OpaqueDecl { val } => add(Constant::Opaque(lift::opaque(val))),
         LDeclView::MutualDefnDecl { defns } => {
             // `add_mutual` adds every member of the block before it checks any value, whatever
             // the members' `all` say: Mathlib's `compile_inductive` gives its partial
             // definitions (`Foo.rec✝`, `Foo.rec_1✝`, calling each other) their inductive types'
             // `all`, where slean-kernel looks for a partial definition's block.
-            let block: Vec<NameId> = defns
-                .iter()
-                .map(|v| dec.name(v.to_constant_val().name()))
-                .collect();
+            let block: Vec<&Name> = defns.iter().map(|v| v.to_constant_val().name()).collect();
             for v in defns.iter() {
-                let mut d = dec.defn(v, true);
+                let mut d = lift::definition(v);
                 d.all = block.clone();
-                own.push(ExportDecl::Constant(ConstantInfo::Defn(d)));
+                add(Constant::Defn(d));
             }
         }
         LDeclView::InductDecl {
@@ -2611,11 +2498,6 @@ impl<'t, T: Terms> Enc<'t, T> {
         crate::names::name_obj(self.t, n, &mut self.names)
     }
 
-    fn names(&mut self, ns: &[NameId]) -> List<Name> {
-        let v: Vec<Name> = ns.iter().map(|&n| self.name(n)).collect();
-        List::from_vec(v)
-    }
-
     fn level(&mut self, l: LevelId) -> Option<Level> {
         if let Some(o) = self.levels.get(&l) {
             return Some(o.clone());
@@ -2645,15 +2527,6 @@ impl<'t, T: Terms> Enc<'t, T> {
             v.push(self.level(l)?);
         }
         Some(List::from_vec(v))
-    }
-
-    fn binder(bi: TBinderInfo) -> LBinderInfo {
-        match bi {
-            TBinderInfo::Default => LBinderInfo::Default,
-            TBinderInfo::Implicit => LBinderInfo::Implicit,
-            TBinderInfo::StrictImplicit => LBinderInfo::StrictImplicit,
-            TBinderInfo::InstImplicit => LBinderInfo::InstImplicit,
-        }
     }
 
     /// Children first, with an explicit stack (generated types nest as deep as their inputs).
@@ -2702,7 +2575,7 @@ impl<'t, T: Terms> Enc<'t, T> {
                         n,
                         get(&self.exprs, t)?,
                         get(&self.exprs, b)?,
-                        Self::binder(bi),
+                        binder_info_obj(bi),
                     )
                 }
                 ExprView::Pi(n, t, b, bi) => {
@@ -2711,7 +2584,7 @@ impl<'t, T: Terms> Enc<'t, T> {
                         n,
                         get(&self.exprs, t)?,
                         get(&self.exprs, b)?,
-                        Self::binder(bi),
+                        binder_info_obj(bi),
                     )
                 }
                 ExprView::Let(n, t, val, b, nondep) => {
@@ -2762,116 +2635,26 @@ impl<'t, T: Terms> Enc<'t, T> {
         self.exprs.get(&root).cloned()
     }
 
-    /// A constant as Lean's `ConstantInfo` (a generated one, or an export's: [`crate::exported_env`]).
+    /// A constant as Lean's `ConstantInfo` (a generated one, or an export's: [`crate::exported_env`]);
+    /// `None` for one with a term that Lean's objects don't hold.
     pub(crate) fn constant(&mut self, c: &ConstantInfo) -> Option<LInfo> {
-        use lean_types::lean::declaration::{
-            AxiomVal, ConstructorVal, InductiveVal, OpaqueVal, QuotVal, RecursorRule, RecursorVal,
-            TheoremVal,
-        };
-        let cv = c.cval();
-        let n = self.name(cv.name);
-        let lps = self.names(&cv.level_params);
-        let ty = self.expr(cv.ty)?;
-        let nat = |x: u32| lean_obj::Nat::from_u64(u64::from(x));
-        // The record's `ConstantVal` is made after the fields Lean's `mk*ValEx` takes, as its
-        // allocations are ordered.
-        Some(match c {
-            ConstantInfo::Axiom(v) => {
-                LInfo::axiom_info(AxiomVal::mk(LConstantVal::mk(n, lps, ty), v.is_unsafe))
-            }
-            ConstantInfo::Defn(v) => {
-                let value = self.expr(v.value)?;
-                let hints = match v.hints {
-                    td::ReducibilityHints::Opaque => LHints::opaque(),
-                    td::ReducibilityHints::Abbrev => LHints::abbrev(),
-                    td::ReducibilityHints::Regular(h) => LHints::regular(h),
-                };
-                let safety = match v.safety {
-                    td::DefinitionSafety::Unsafe => LSafety::Unsafe,
-                    td::DefinitionSafety::Safe => LSafety::Safe,
-                    td::DefinitionSafety::Partial => LSafety::Partial,
-                };
-                let all = self.names(&v.all);
-                LInfo::defn_info(LDefn::mk(
-                    LConstantVal::mk(n, lps, ty),
-                    value,
-                    hints,
-                    safety,
-                    all,
-                ))
-            }
-            ConstantInfo::Thm(v) => {
-                let value = self.expr(v.value)?;
-                let all = self.names(&v.all);
-                LInfo::thm_info(TheoremVal::mk(LConstantVal::mk(n, lps, ty), value, all))
-            }
-            ConstantInfo::Opaque(v) => {
-                let value = self.expr(v.value)?;
-                let all = self.names(&v.all);
-                LInfo::opaque_info(OpaqueVal::mk(
-                    LConstantVal::mk(n, lps, ty),
-                    value,
-                    v.is_unsafe,
-                    all,
-                ))
-            }
-            ConstantInfo::Induct(v) => {
-                let all = self.names(&v.all);
-                let ctors = self.names(&v.ctors);
-                LInfo::induct_info(InductiveVal::mk(
-                    LConstantVal::mk(n, lps, ty),
-                    nat(v.num_params),
-                    nat(v.num_indices),
-                    all,
-                    ctors,
-                    nat(v.num_nested),
-                    v.is_rec,
-                    v.is_unsafe,
-                    v.is_reflexive,
-                ))
-            }
-            ConstantInfo::Ctor(v) => {
-                let induct = self.name(v.induct);
-                LInfo::ctor_info(ConstructorVal::mk(
-                    LConstantVal::mk(n, lps, ty),
-                    induct,
-                    nat(v.cidx),
-                    nat(v.num_params),
-                    nat(v.num_fields),
-                    v.is_unsafe,
-                ))
-            }
-            ConstantInfo::Quot(v) => LInfo::quot_info(QuotVal::mk(
-                LConstantVal::mk(n, lps, ty),
-                match v.kind {
-                    td::QuotKind::Type => LQuotKind::Type,
-                    td::QuotKind::Ctor => LQuotKind::Ctor,
-                    td::QuotKind::Lift => LQuotKind::Lift,
-                    td::QuotKind::Ind => LQuotKind::Ind,
-                },
-            )),
-            ConstantInfo::Rec(v) => {
-                let all = self.names(&v.all);
-                let mut rules = Vec::with_capacity(v.rules.len());
-                for r in &v.rules {
-                    let ctor = self.name(r.ctor);
-                    let rhs = self.expr(r.rhs)?;
-                    rules.push(RecursorRule::mk(ctor, nat(r.nfields), rhs));
-                }
-                let rules = List::from_vec(rules);
-                LInfo::rec_info(RecursorVal::mk(
-                    LConstantVal::mk(n, lps, ty),
-                    all,
-                    nat(v.num_params),
-                    nat(v.num_indices),
-                    nat(v.num_motives),
-                    nat(v.num_minors),
-                    rules,
-                    v.k,
-                    v.is_unsafe,
-                ))
-            }
-        })
+        c.clone().map(self).ok().map(lift::constant_obj)
+    }
+}
+
+impl<T: Terms> td::Parts<NameId, ExprId, u32> for Enc<'_, T> {
+    type Name = Name;
+    type Expr = Expr;
+    type Count = lean_obj::Nat;
+    type Error = ();
+    fn name(&mut self, n: NameId) -> Result<Name, ()> {
+        Ok(self.name(n))
+    }
+    fn expr(&mut self, e: ExprId) -> Result<Expr, ()> {
+        self.expr(e).ok_or(())
+    }
+    fn count(&mut self, c: u32, _: &'static str) -> Result<lean_obj::Nat, ()> {
+        Ok(lean_obj::Nat::from_u64(u64::from(c)))
     }
 }
 
@@ -3434,16 +3217,6 @@ pub(crate) fn kernel_query(
     })
 }
 
-/// slean-term's binder information for Lean's.
-fn tbinder(bi: LBinderInfo) -> TBinderInfo {
-    match bi {
-        LBinderInfo::Default => TBinderInfo::Default,
-        LBinderInfo::Implicit => TBinderInfo::Implicit,
-        LBinderInfo::StrictImplicit => TBinderInfo::StrictImplicit,
-        LBinderInfo::InstImplicit => TBinderInfo::InstImplicit,
-    }
-}
-
 /// The declarations of `lctx` that `args` name, with those their types and values name, in the
 /// context's order; `None` when one is not `lctx`'s (the reference reports it).
 fn query_decls(lctx: &Obj, args: &[&Expr]) -> Option<Vec<crate::local_ctx::LocalDecl>> {
@@ -3643,7 +3416,7 @@ fn encode_rejection<T: Terms>(
                 lctx.mk_let_decl_core(&n, &un, &ty, &v);
             }
             None => {
-                lctx.mk_local_decl_core(&n, &un, &ty, Enc::<'_, T>::binder(ld.bi));
+                lctx.mk_local_decl_core(&n, &un, &ty, binder_info_obj(ld.bi));
             }
         }
         enc.fvars.insert(i, Expr::fvar(lean_obj::retype(n)));

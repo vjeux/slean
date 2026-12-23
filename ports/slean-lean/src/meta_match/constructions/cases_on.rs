@@ -14,9 +14,8 @@ names! {
 
 /// `isLargeEliminating declName` (`Lean/MonadEnv.lean`) at `MetaM`.
 pub fn is_large_eliminating(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
-    let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: ind_val } = c.view() else {
         return Ok(false);
     };
     let rec_info = crate::core::rt::monad_env::get_const_info(
@@ -31,9 +30,8 @@ pub fn is_large_eliminating(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
 
 /// `isCasesOnViaProjs declName`: whether `casesOn` is built by [`mk_cases_on_via_projs_q`].
 pub fn is_cases_on_via_projs(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
-    let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: ind_val } = c.view() else {
         return Ok(false);
     };
     if !(ind_val.ctors().len() == 1 && small(ind_val.num_indices()) == 0 && !ind_val.is_rec()) {

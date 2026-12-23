@@ -20,6 +20,7 @@
 
 pub mod abi;
 pub mod abstract_;
+pub mod decl;
 pub mod expr_eq;
 pub mod expr_eq_budgeted;
 pub mod expr_lt;

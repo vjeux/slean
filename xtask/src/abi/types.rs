@@ -18,10 +18,10 @@ use crate::abi::decls::Decls;
 use rayon::prelude::*;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_olean::closure::mod_name;
-use slean_olean::decode::ConstantInfo;
 use slean_olean::image::{Image, Ptr};
 use slean_olean::module::ModuleData;
 use slean_pack::format::const_kind as kind;
+use slean_term::decl::{ConstantInfo, InductiveVal};
 use slean_term::{ExprId, ExprView, NameId, NameView, Terms};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -703,13 +703,13 @@ impl TypeDb {
             return None;
         }
         match self.db.constant(i).ok()? {
-            ConstantInfo::Induct {
+            ConstantInfo::Induct(InductiveVal {
                 num_params,
                 num_indices,
                 ctors,
                 is_rec,
                 ..
-            } => Some(Inductive {
+            }) => Some(Inductive {
                 name: name.to_string(),
                 module: self.db.module_name(r.module),
                 num_params: num_params as u32,
@@ -886,7 +886,7 @@ impl TypeDb {
         {
             return None;
         }
-        self.db.constant(i).ok()?.value().copied()
+        self.db.constant(i).ok()?.value()
     }
 
     fn named_type<T: Terms>(

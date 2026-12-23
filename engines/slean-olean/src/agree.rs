@@ -2,7 +2,7 @@
 //! parts) is the same both times, as Lean writes it. Whoever reads a module's constants asks [`listed`];
 //! `leanchecker` asks [`check`] for all of it.
 
-use crate::decode::{ConstantInfo, Decoder, DefinitionSafety, tag};
+use crate::decode::{ConstantInfo, Decoder, tag};
 use crate::error::{Result, corrupt};
 use crate::image::{Image, NameComponent, Obj, Ptr, check_child};
 use crate::module::ModuleData;
@@ -10,6 +10,7 @@ use crate::term::TermsSink;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::number::Natural;
 use slean_base::term_data::{self, Levels};
+use slean_term::decl::DefinitionSafety;
 use slean_term::hash::{lean_mix_hash as mix_hash, lean_string_hash};
 
 /// `Name.hash .anonymous`.
@@ -139,14 +140,14 @@ pub fn shown<N: PartialEq, E: PartialEq>(
     part: &ConstantInfo<N, E>,
     whole: &ConstantInfo<N, E>,
 ) -> bool {
-    use ConstantInfo::{Axiom, Defn, Opaque, Thm};
+    use slean_term::decl::ConstantInfo::{Axiom, Defn, Opaque, Thm};
     let is_unsafe = match (part, whole) {
-        (Axiom { .. }, Thm { .. }) => false,
-        (Axiom { .. }, Defn { safety, .. }) => *safety != DefinitionSafety::Safe,
-        (Axiom { .. }, Opaque { is_unsafe, .. }) => *is_unsafe,
+        (Axiom(_), Thm(_)) => false,
+        (Axiom(_), Defn(d)) => d.safety != DefinitionSafety::Safe,
+        (Axiom(_), Opaque(o)) => o.is_unsafe,
         _ => return part == whole,
     };
-    part.is_unsafe() == is_unsafe && part.cv() == whole.cv()
+    part.is_unsafe() == is_unsafe && part.cval() == whole.cval()
 }
 
 /// v4.33: whether `part`, an axiom that isn't unsafe, may stand for `whole`, the `partial` definition that is the
@@ -157,18 +158,18 @@ fn code_of<N: PartialEq, E: PartialEq>(
     whole: &ConstantInfo<N, E>,
     of: &ConstantInfo<N, E>,
 ) -> bool {
-    use ConstantInfo::{Axiom, Defn, Opaque, Thm};
+    use slean_term::decl::ConstantInfo::{Axiom, Defn, Opaque, Thm};
     let (safe, partial) = (DefinitionSafety::Safe, DefinitionSafety::Partial);
-    let axiom = matches!(part, Axiom { is_unsafe, .. } if !is_unsafe);
-    let is_partial = matches!(whole, Defn { safety, .. } if *safety == partial);
+    let axiom = matches!(part, Axiom(a) if !a.is_unsafe);
+    let is_partial = matches!(whole, Defn(d) if d.safety == partial);
     let checked = match of {
-        Defn { safety, .. } => *safety == safe,
-        Opaque { is_unsafe, .. } => !is_unsafe,
-        _ => matches!(of, Thm { .. }),
+        Defn(d) => d.safety == safe,
+        Opaque(o) => !o.is_unsafe,
+        _ => matches!(of, Thm(_)),
     };
-    let (w, o) = (whole.cv(), of.cv());
+    let (w, o) = (whole.cval(), of.cval());
     let of_its_type = w.level_params == o.level_params && w.ty == o.ty;
-    axiom && is_partial && checked && part.cv() == w && of_its_type
+    axiom && is_partial && checked && part.cval() == w && of_its_type
 }
 
 type Name<'a> = Vec<NameComponent<'a>>;
@@ -500,10 +501,10 @@ fn small(n: Natural) -> Result<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::decode::{ConstantVal, ReducibilityHints};
     use crate::encode::{Encoder, HybridGraph};
     use crate::image::Part;
     use crate::writer::{Child, Compactor};
+    use slean_term::decl::{AxiomVal, ConstantVal, DefinitionVal, ReducibilityHints, TheoremVal};
     use slean_term::{ExprId, NameId, Store, Terms as _, TermsMut as _};
 
     type Constant = ConstantInfo<NameId, ExprId>;
@@ -555,18 +556,20 @@ mod tests {
             ty: pi,
         };
         let (p, t, code) = (val("X.p"), val("X.t"), val("X.t._unsafe_rec"));
-        let partial = |cv: ConstantVal<_, _>| ConstantInfo::Defn {
-            all: vec![cv.name],
-            cv,
-            value: e,
-            hints: ReducibilityHints::Regular(2),
-            safety: DefinitionSafety::Partial,
+        let partial = |cv: ConstantVal<_, _>| {
+            ConstantInfo::Defn(DefinitionVal {
+                all: vec![cv.name],
+                cval: cv,
+                value: e,
+                hints: ReducibilityHints::Regular(2),
+                safety: DefinitionSafety::Partial,
+            })
         };
-        let t = ConstantInfo::Thm {
+        let t = ConstantInfo::Thm(TheoremVal {
             all: vec![t.name],
-            cv: t,
+            cval: t,
             value: e,
-        };
+        });
         [partial(p), t, partial(code)]
     }
 
@@ -664,16 +667,22 @@ mod tests {
 
     /// An axiom of `c`'s type that isn't unsafe.
     fn safe(c: &Constant) -> Constant {
-        let cv = c.cv().clone();
+        let cv = c.cval().clone();
         let is_unsafe = false;
-        ConstantInfo::Axiom { cv, is_unsafe }
+        ConstantInfo::Axiom(AxiomVal {
+            cval: cv,
+            is_unsafe,
+        })
     }
 
     /// The axiom that stands for `c` where its value isn't shown.
     fn hidden(c: &Constant) -> Constant {
-        let is_unsafe = matches!(c, ConstantInfo::Defn { .. });
-        let cv = c.cv().clone();
-        ConstantInfo::Axiom { cv, is_unsafe }
+        let is_unsafe = matches!(c, ConstantInfo::Defn(_));
+        let cv = c.cval().clone();
+        ConstantInfo::Axiom(AxiomVal {
+            cval: cv,
+            is_unsafe,
+        })
     }
 
     /// spec 014 FR90: a module whose exported part shows its theorem and its partial definition as axioms says
@@ -705,18 +714,27 @@ mod tests {
             (|p, t| (safe(p), hidden(t)), "X.p"),
             (
                 |p, t| {
-                    let ConstantInfo::Axiom { cv, .. } = hidden(t) else {
+                    let ConstantInfo::Axiom(AxiomVal { cval: cv, .. }) = hidden(t) else {
                         unreachable!()
                     };
                     let is_unsafe = true;
-                    (hidden(p), ConstantInfo::Axiom { cv, is_unsafe })
+                    (
+                        hidden(p),
+                        ConstantInfo::Axiom(AxiomVal {
+                            cval: cv,
+                            is_unsafe,
+                        }),
+                    )
                 },
                 "X.t",
             ),
             (
                 |p, t| {
                     let mut p = p.clone();
-                    if let ConstantInfo::Defn { cv, value, .. } = &mut p {
+                    if let ConstantInfo::Defn(DefinitionVal {
+                        cval: cv, value, ..
+                    }) = &mut p
+                    {
                         *value = cv.ty;
                     }
                     (p, hidden(t))
@@ -726,7 +744,7 @@ mod tests {
             (
                 |p, t| {
                     let (p, mut t) = (hidden(p), hidden(t));
-                    if let ConstantInfo::Axiom { cv, .. } = &mut t {
+                    if let ConstantInfo::Axiom(AxiomVal { cval: cv, .. }) = &mut t {
                         cv.level_params.clear();
                     }
                     (p, t)

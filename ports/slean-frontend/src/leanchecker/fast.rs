@@ -1137,7 +1137,7 @@ fn closure_infos_targets(
     let mut proof_refs = Vec::with_capacity(decoded.len());
     for (cs, left_out, refs) in decoded {
         let mut ks: Vec<ConstantInfo> = cs
-            .iter()
+            .into_iter()
             .map(slean_olean::decls::to_kernel)
             .collect::<Result<_, _>>()
             .map_err(|e| e.to_string())?;
@@ -1198,7 +1198,7 @@ impl slean_kernel::EnvLoader for ClosureLoader {
             let mut dec = slean_olean::decode::Decoder::new(image, &mut sink);
             dec.constant_opts(c, false).map_err(|e| e.to_string())?
         };
-        let mut k = slean_olean::decls::to_kernel(&ci).map_err(|e| e.to_string())?;
+        let mut k = slean_olean::decls::to_kernel(ci).map_err(|e| e.to_string())?;
         if proof.is_some()
             && let ConstantInfo::Thm(t) = &mut k
         {
@@ -1207,7 +1207,7 @@ impl slean_kernel::EnvLoader for ClosureLoader {
         let mut refs = FxHashSet::default();
         let mut visited = FxHashSet::default();
         let mut lit = false;
-        for e in constant_terms(&k) {
+        for e in terms_of(&k) {
             lit |= term_refs(&*local, e, &mut visited, &mut refs);
         }
         if lit && !self.prelude.is_some_and(|q| self.reach.sees(m, q)) {
@@ -1223,19 +1223,9 @@ impl slean_kernel::EnvLoader for ClosureLoader {
     }
 }
 
-/// A constant's terms: its type, its value (a definition's, a theorem's or an opaque
-/// constant's, when held) and a recursor's rules.
-fn constant_terms(c: &ConstantInfo) -> Vec<ExprId> {
-    let mut out = vec![c.cval().ty];
-    match c {
-        ConstantInfo::Defn(d) => out.push(d.value),
-        ConstantInfo::Thm(t) => out.push(t.value),
-        ConstantInfo::Opaque(o) => out.push(o.value),
-        ConstantInfo::Rec(r) => out.extend(r.rules.iter().map(|x| x.rhs)),
-        _ => {}
-    }
-    out.retain(|&e| e != ExprId::NONE);
-    out
+/// A constant's terms, without a value that is left out.
+fn terms_of(c: &ConstantInfo) -> impl Iterator<Item = ExprId> {
+    c.exprs().filter(|&e| e != ExprId::NONE)
 }
 
 /// The copies the reference checks besides the first ones, which the first check covers: with
@@ -1331,35 +1321,6 @@ fn term_refs(
     lit
 }
 
-/// The terms of a record.
-fn record_terms(d: &ExportDecl, out: &mut Vec<ExprId>) {
-    let mut add = |c: &ConstantInfo| {
-        out.push(c.cval().ty);
-        if let Some(v) = c.value()
-            && v != ExprId::NONE
-        {
-            out.push(v);
-        }
-        if let ConstantInfo::Rec(r) = c {
-            out.extend(r.rules.iter().map(|x| x.rhs));
-        }
-    };
-    match d {
-        ExportDecl::Constant(c) => add(c),
-        ExportDecl::Inductive { types, ctors, recs } => {
-            for t in types {
-                add(&ConstantInfo::Induct(t.clone()));
-            }
-            for c in ctors {
-                add(&ConstantInfo::Ctor(c.clone()));
-            }
-            for r in recs {
-                add(&ConstantInfo::Rec(r.clone()));
-            }
-        }
-    }
-}
-
 /// Every record (of `only`, or all) refers only to constants its module's environment holds,
 /// and a theorem several modules declare does so from each of them: all its terms when the
 /// copies have one proof, its type otherwise (`Err((record, constant, module))`). A record
@@ -1408,7 +1369,7 @@ fn visibility(
             let d = &decls[k];
             terms.clear();
             refs.clear();
-            record_terms(d, terms);
+            d.constants().iter().for_each(|c| terms.extend(terms_of(c)));
             let mut lit = false;
             for &e in terms.iter() {
                 lit |= term_refs(store, e, visited, refs);

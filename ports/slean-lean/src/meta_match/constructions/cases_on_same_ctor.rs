@@ -148,9 +148,8 @@ fn elab_as_elim_set_tag(m: &mut MetaM<'_>, decl: &Name) -> R<()> {
 
 /// `mkCasesOnSameCtorHet declName indName`.
 pub fn mk_cases_on_same_ctor_het(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
-    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
             "Lean.mkCasesOnSameCtorHet",
@@ -471,9 +470,8 @@ fn with_new_eqs<T>(
 /// `mkCasesOnSameCtor declName indName`: `declName` eliminating two values of `indName` with
 /// equal constructor indices, registered as a matcher.
 pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
-    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
             "Lean.mkCasesOnSameCtor",

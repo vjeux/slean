@@ -499,7 +499,7 @@ fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, Strin
                     let row = consts.get(i).map_err(|x| e(&x))?;
                     let ci = slean_pack::adapter::const_info(&row, &lists, &values)
                         .map_err(|x| e(&x))?;
-                    slean_olean::decls::to_kernel(&ci).map_err(|x| e(&x))
+                    slean_olean::decls::to_kernel(ci).map_err(|x| e(&x))
                 })
                 .collect()
         })
