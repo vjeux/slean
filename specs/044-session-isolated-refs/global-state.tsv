@@ -2457,7 +2457,6 @@ slean-leanobj	expr_eq::memo_insert	IDLE	once	immutable	registers an idle hook on
 slean-leanobj	for_each	VISITED	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (the visited sets of forEach traversals)
 slean-leanobj	for_each	VISITED_OFFSET	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (the visited sets of forEachOffset traversals)
 slean-leanobj	instantiate_mvars	INSTANTIATED	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
-slean-leanobj	obj::zero_data	ZERO	once	immutable	constants computed once from the binary
 slean-leanobj	port	CONSTANT_EVALUATOR	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-leanobj	port	DEFERRAL	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-leanobj	port	DEFERRED	atomic	process	how many initializers were deferred, which an importer compares around its imports' initializers (the pristine phase's machinery)

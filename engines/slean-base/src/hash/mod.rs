@@ -1,6 +1,6 @@
 //! The hash functions slean shares, one copy each.
 //!
-//! - Lean's own: [`mix_hash`] (`mixHash`, `lean_uint64_mix_hash`) and [`murmur64a`] /
+//! - Lean's own: [`mix_hash`] (`mixHash`, `lean_uint64_mix_hash`), [`mix_hash32`] and [`murmur64a`] /
 //!   [`string_hash`] (`String.hash`, `lean_string_hash`). Lean programs observe them (a hash map's
 //!   iteration order, a name's cached hash in an `.olean`), so they match Lean bit for bit (spec
 //!   001 FR7 and FR3). Ported from `src/runtime/hash.h` and `src/runtime/hash.cpp` (Lean 4,
@@ -30,6 +30,18 @@ pub const fn mix_hash(mut h: u64, mut k: u64) -> u64 {
     k ^= MURMUR_M;
     h ^= k;
     h.wrapping_mul(MURMUR_M)
+}
+
+/// `mixHash32 h k` (`lean_uint32_mix_hash` in lean.h, from Lean v4.37 on): the block step of
+/// MurmurHash3_x86_32, with `k ^= k >> 15` in place of its rotation.
+#[inline(always)]
+pub const fn mix_hash32(mut h: u32, mut k: u32) -> u32 {
+    k = k.wrapping_mul(0xcc9e_2d51);
+    k ^= k >> 15;
+    k = k.wrapping_mul(0x1b87_3593);
+    h ^= k;
+    h = h.rotate_left(13);
+    h.wrapping_mul(5).wrapping_add(0xe654_6b64)
 }
 
 /// MurmurHash2, 64-bit version (MurmurHash64A, by Austin Appleby): `lean::hash_str` (hash.cpp).

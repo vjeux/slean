@@ -1,22 +1,7 @@
 //! Port of parts of Lean v4.36.0's `src/kernel/level.cpp` (Copyright Microsoft Corporation,
-//! Apache 2.0): `Level.mkData` (the hash, depth and has-mvar/param flags stored in every
-//! `Level` object), level equality, and the simplifying constructors `mk_max`/`mk_imax`.
+//! Apache 2.0): level equality, and the simplifying constructors `mk_max`/`mk_imax`.
 
-use crate::obj::{Level, LevelExt, LevelKind, ObjRef};
-use std::ffi::CStr;
-
-/// `lean_level_mk_data` without its panics: `Err` carries the panic message.
-pub fn mk_data(h: u64, depth: &ObjRef, has_mvar: u8, has_param: u8) -> Result<u64, &'static CStr> {
-    let d = match depth.unbox() {
-        Some(d) if d <= 16777215 => d,
-        _ => return Err(c"universe level depth is too big"),
-    };
-    let h1 = h as u32;
-    Ok((h1 as u64)
-        .wrapping_add((has_mvar as u64) << 32)
-        .wrapping_add((has_param as u64) << 33)
-        .wrapping_add((d as u64) << 40))
-}
+use crate::obj::{Level, LevelExt, LevelKind};
 
 lean_obj::import! {
     // `src/Lean/Level.lean` exports; arguments owned.
@@ -135,20 +120,6 @@ pub fn update_max(l: &Level, new_lhs: &Level, new_rhs: &Level) -> Level {
         mk_max(new_lhs, new_rhs)
     } else {
         mk_imax(new_lhs, new_rhs)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn packs_fields() {
-        let d = mk_data(0xffff_ffff_0000_0042, &ObjRef::boxed(7), 1, 1).unwrap();
-        assert_eq!(d as u32, 0x42);
-        assert_eq!((d >> 32) & 3, 3);
-        assert_eq!(d >> 40, 7);
-        assert!(mk_data(0, &ObjRef::boxed(16777216), 0, 0).is_err());
     }
 }
 

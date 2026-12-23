@@ -9,9 +9,9 @@ use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
 use slean_rt::containers::HashSetExt;
 
-/// `Level.hasMVar`: bit 32 of the cached data.
+/// `Level.hasMVar`.
 fn level_has_mvar(u: &Level) -> bool {
-    (u.data() >> 32) & 1 == 1
+    slean_base::term_data::level_has_mvar(u.data())
 }
 
 /// The state's fields, owned (in place when the state is exclusive).
