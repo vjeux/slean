@@ -3,7 +3,7 @@
 //! solver and an LRAT proof in either of Lean's formats (bv_decide's own certificate is the trimmed
 //! proof in the text format). Prints the parse and check times of each round.
 
-use slean_sat::lrat::{Atom, Problem, check, parse};
+use slean_sat::lrat::{Nat, Problem, check, parse};
 use std::time::Instant;
 
 fn main() {
@@ -22,7 +22,7 @@ fn main() {
                 .split_ascii_whitespace()
                 .map(|w| w.parse::<i64>().expect("a DIMACS literal"))
                 .filter(|&l| l != 0)
-                .map(|l| (Atom::Small(l.unsigned_abs() - 1), l > 0));
+                .map(|l| (Nat::Small(l.unsigned_abs() - 1), l > 0));
             p.push_formula_clause(lits).expect("encodable formula");
         }
         let t1 = Instant::now();

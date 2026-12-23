@@ -229,9 +229,20 @@ impl Problem {
 
 /// `BVLogicalExpr.bitblast root`: the AIG and the reference to its output.
 pub fn bitblast(p: &Problem, root: BoolId) -> (Aig<BvBit>, Fanin) {
-    let mut aig = Aig::new();
-    let out = Blaster::new(p, &mut aig, &mut NoCache).blast_bool(root);
+    let mut aig = Aig::default();
+    let out = bitblast_with_cache(p, root, &mut aig, &mut NoCache);
     (aig, out)
+}
+
+/// `BVLogicalExpr.bitblastWithCache root aig cache`: the reference to its output in the AIG extended, its
+/// expressions' bits taken from `cache` when an equal one was blasted before, and added to it otherwise.
+pub fn bitblast_with_cache<G: AigOps<Atom = BvBit>, C: ExprCache>(
+    p: &Problem,
+    root: BoolId,
+    aig: &mut G,
+    cache: &mut C,
+) -> Fanin {
+    Blaster::new(p, aig, cache).blast_bool(root)
 }
 
 /// `BVPred.bitblast aig ⟨pred, cache⟩` (Circuit/Impl/Pred.lean): the predicate's reference, its
@@ -796,6 +807,7 @@ fn blast_cpop<G: AigOps>(aig: &mut G, x: &[Fanin]) -> Vec<Fanin> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::aig::Nodes as _;
 
     fn var(p: &mut Problem, w: u64, idx: u64) -> BvId {
         p.bv(BvNode::Var { w, idx })
@@ -829,7 +841,7 @@ mod tests {
         let (aig, out) = bitblast(&p, e);
         // `x + y = x + y` folds to `true` through `mkBEqCached`'s equal-inputs rule.
         assert_eq!(out, Fanin::constant(true));
-        assert!(aig.len() > 9);
+        assert!(aig.size() > 9);
     }
 
     /// spec 028 FR9: shifts by a symbolic distance stage `2 ^ pow` shifts, saturating past 63

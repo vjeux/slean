@@ -17,10 +17,11 @@ use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
     BVBinOp, BVBinPred, BVExpr, BVExprView, BVPred, BVPredView, BVUnOpView,
 };
 use slean_base::hash::table::FxHashMap;
+use slean_sat::aig::Nodes;
 use slean_sat::bitblast::{
     BinOp, BinPred, BoolId, BoolNode, BvId, BvNode, GateOp, Pred, Problem, UnOp,
 };
-use slean_sat::lrat::Atom;
+use slean_sat::lrat::Nat;
 
 use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{
     BoolExpr, BoolExprView, Gate,
@@ -324,25 +325,28 @@ pub fn read(expr: &BVLogicalExpr) -> Option<(Reader, BoolId)> {
     Some((r, root))
 }
 
+/// Ends the process, for a vector past [`LONGEST`].
+pub fn too_long() -> ! {
+    crate::lrat::give_up("a bit vector of more than 2^32 bits")
+}
+
 /// The verdict of `verifyBVExpr`, or none (spec 028 FR3).
 fn verify_flat(bv: &BVLogicalExpr, cert: &LString) -> bool {
-    let Some((r, root)) = read(bv) else {
-        crate::lrat::give_up("a bit vector of more than 2^32 bits");
-    };
+    let (r, root) = read(bv).unwrap_or_else(|| too_long());
     let (aig, out) = slean_sat::bitblast::bitblast(r.problem(), root);
     let bytes = cert.as_str().as_bytes();
     // (Every atom of the formula is a node.)
-    let mut prob = slean_sat::lrat::Problem::with_capacity(8 * aig.len(), bytes.len() / 3)
-        .with_atoms(aig.len());
+    let mut prob = slean_sat::lrat::Problem::with_capacity(8 * aig.size(), bytes.len() / 3)
+        .with_atoms(aig.size());
     let mut clauses = 0u64;
     aig.to_cnf(out, |c| {
         clauses += 1;
-        let lits = c.iter().map(|&(v, b)| (Atom::Small(v), b));
+        let lits = c.iter().map(|&(v, b)| (Nat::Small(v), b));
         crate::lrat::known(prob.push_formula_clause(lits));
     });
     // spec 001 FR5: a heartbeat per node and per clause, where Lean's bitblaster allocates
     // several objects for each.
-    lean_obj::charge(aig.len() as u64 + clauses);
+    lean_obj::charge(aig.size() as u64 + clauses);
     crate::lrat::parsed(bytes, &mut prob) && crate::lrat::check_charged(prob)
 }
 

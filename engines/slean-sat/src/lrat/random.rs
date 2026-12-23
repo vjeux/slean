@@ -576,3 +576,119 @@ pub fn dense(case: &Case) -> Vec<Action> {
         })
         .collect()
 }
+
+/// A proof that no solver writes, but whose numbers Lean's tables have room for: ids that have gaps, repeat or go down, hints
+/// that name no step, or a number past 64 bits, and several empty clauses or none. (A hint of a step names a lower id: Lean's
+/// `trim` never ends on a step past the end of its table that depends on itself, as it never notes that it was there.)
+pub fn odd(rng: &mut Random) -> Vec<Action> {
+    let mut id = 2 + rng.below(9u64);
+    let mut proof = Vec::new();
+    for _ in 0..1 + rng.below(9) {
+        id = match rng.below(8) {
+            0 => 2 + rng.below(12),
+            1 => id + 2 + rng.below(3),
+            _ => id + 1,
+        };
+        let mut hint = || match rng.below(24) {
+            0 => u128::MAX - rng.below(2u128),
+            1 => 1 << (60 + rng.below(6)),
+            2 | 3 => 40 + rng.below(3u128),
+            _ => 1 + u128::from(rng.below(id - 1)),
+        };
+        let hints: Vec<u128> = (0..id % 4).map(|_| hint()).collect();
+        let groups: Vec<(u128, Vec<u128>)> = (0..id % 3)
+            .map(|n| (hint(), vec![hint(); n as usize]))
+            .collect();
+        let clause: Vec<i128> = vec![1 + (id as i128 % 5), -(1 << (id % 70))];
+        let id = u128::from(id);
+        proof.push(match rng.below(6) {
+            0 => Action::Del { ids: hints },
+            1 | 2 => Action::AddEmpty { id, hints },
+            3 => Action::AddRat {
+                id,
+                pivot: (clause[0].unsigned_abs(), true),
+                clause,
+                hints,
+                rat_hints: groups,
+            },
+            _ => Action::AddRup { id, clause, hints },
+        });
+    }
+    proof
+}
+
+/// A formula of a few clauses on two or three atoms and the empty clause; one to three steps, most of them RAT steps whose
+/// groups name the clauses with the pivot's negation; and the empty clause again, by a hint of the first one. That's valid
+/// if each step before it passes.
+pub fn tiny_steps(rng: &mut Random) -> Case {
+    let atoms = 2 + rng.below(2u128);
+    let literal = |rng: &mut Random| (rng.below(atoms), rng.chance(1, 2));
+    let clause = |rng: &mut Random| -> Clause {
+        let n = 1 + rng.below(3);
+        (0..n).map(|_| literal(rng)).collect()
+    };
+    let mut cnf: Vec<Clause> = (0..1 + rng.below(4)).map(|_| clause(rng)).collect();
+    cnf.push(Vec::new());
+    let last = cnf.len() as u128;
+    let mut clauses = cnf.clone();
+    let mut proof = Vec::new();
+    for _ in 0..1 + rng.below(3) {
+        let n = clauses.len() as u64;
+        let hints = |rng: &mut Random, most: u64| -> Vec<u128> {
+            // (not the empty clause, but now and then: it ends each propagation)
+            let hint = |rng: &mut Random| match u128::from(rng.below(n + 2)) {
+                h if h == last && rng.chance(7, 8) => 1,
+                h => h,
+            };
+            (0..rng.below(most + 1)).map(|_| hint(rng)).collect()
+        };
+        if rng.chance(1, 8) {
+            let ids = hints(rng, 2);
+            proof.push(Action::Del {
+                ids: ids.into_iter().filter(|&id| id != last).collect(),
+            });
+            continue;
+        }
+        let new = clause(rng);
+        let ints: Vec<i128> = new.iter().map(|&(a, b)| int_lit(a, b)).collect();
+        let (atom, sign) = new[0];
+        if rng.chance(1, 4) {
+            proof.push(Action::AddRup {
+                id: 0,
+                clause: ints,
+                hints: hints(rng, 3),
+            });
+        } else {
+            let (atom, sign) = match rng.below(12) {
+                0 => literal(rng),
+                _ => (atom, sign),
+            };
+            let mut groups: Vec<(u128, Vec<u128>)> = Vec::new();
+            for (i, c) in clauses.iter().enumerate() {
+                let needed = c.contains(&(atom, !sign));
+                if (needed && rng.chance(15, 16)) || (!needed && rng.chance(1, 12)) {
+                    groups.push((i as u128 + 1, hints(rng, 2)));
+                }
+            }
+            if rng.chance(1, 8) {
+                groups.reverse();
+            }
+            if rng.chance(1, 24) {
+                groups.push((u128::from(rng.below(n + 3)), hints(rng, 2)));
+            }
+            proof.push(Action::AddRat {
+                id: 0,
+                clause: ints,
+                pivot: (atom + 1, sign),
+                hints: hints(rng, 1),
+                rat_hints: groups,
+            });
+        }
+        clauses.push(new);
+    }
+    proof.push(Action::AddEmpty {
+        id: 0,
+        hints: vec![last],
+    });
+    Case { cnf, proof }
+}
