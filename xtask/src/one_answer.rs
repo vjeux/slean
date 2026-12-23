@@ -391,7 +391,6 @@ const QUESTIONS: &[Question] = &[
         words: &[
             In("slean_pack::held::own_by"),
             In("slean_pack::held::packages"),
-            In("slean_pack::held::PACKAGES"),
             In("slean_pack::index::Index::modules"),
         ],
     },

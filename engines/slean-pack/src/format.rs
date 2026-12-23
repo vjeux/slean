@@ -278,7 +278,8 @@ pub const NONE: u32 = u32::MAX;
 
 /// One module, 64 bytes: its name, flags, imports (a value), the constants of each level
 /// (`[start, end)` of the constant table, one range per data level), its extra constant names
-/// (a list), its entries per data level (values), its IR parts (values).
+/// (a list), its entries per data level (values), its IR parts (values), and in the pack of an install the package that
+/// it's of ([`crate::raw::Pack::package_of`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ModuleRow {
     pub name: u32,
@@ -288,6 +289,9 @@ pub struct ModuleRow {
     pub extra_const_names: u32,
     pub entries: [u32; 3],
     pub ir: [u32; 2],
+    /// A name of one component, Lake's name of the package. The anonymous one (0) where the pack doesn't say, a module's own
+    /// and that of Lean's library.
+    pub package: u32,
 }
 
 /// A module row's length on disk.

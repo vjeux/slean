@@ -81,6 +81,7 @@ slean-lean	env::fs_view	DIR_READS	atomic	process	a count of directories listed, 
 slean-lean	env::fs_view	FILE_IDS	static	immutable	region files' identities by path, each with the import clock it was asked at: an import takes none asked before it began
 slean-lean	env::fs_view	IMPORTS	static	session-scoped	a SessionLocal: each session's import's file facts (FR3)
 slean-lean	env::fs_view	NO_IMPORT	thread-local	thread	whether the thread's question is a program's, answered by the file system: set for the question alone
+slean-lean	env::fs_view	REAL_PATHS	static	immutable	directories' real paths by path, each with the import clock it was asked at: an import takes none asked before it began
 slean-lean	env::native_slean::texts	E	lock	process	the .ilean data and the C of the modules the process writes, by the path of the module's .slean (each run's own module)
 slean-lean	env::pack_read	PRELOADED	lock	process	the headers whose imports the process built ahead, by header (spec 017 FR58)
 slean-lean	env::pack_read::in_flight	F	lock	process	pack parts being built, by part key: concurrent builds of one part wait for each other

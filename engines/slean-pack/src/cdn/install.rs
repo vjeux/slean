@@ -106,8 +106,7 @@ pub fn expected(ws: &Path) -> Result<Workspace, String> {
                 };
                 let dir = match says("dir") {
                     Some(dir) if says("type") == Some("path") => ws.join(dir),
-                    // (`Lake.PackageEntry.materialize`: the name without its quotes)
-                    _ => elsewhere.join(name.replace(['«', '»'], "")),
+                    _ => elsewhere.join(slean_base::layout::directory_of(name)),
                 };
                 packages.push(Layout::by_default(name, &dir));
             }
@@ -128,10 +127,10 @@ pub fn expected(ws: &Path) -> Result<Workspace, String> {
     Ok(Workspace { dir: ws, packages })
 }
 
-/// The packages of `ws` whose files can come from the channel: those that set no directory of their own
-/// ([`Layout::is_default`]).
+/// The packages of `ws` whose files can come from the channel ([`Layout::takes_an_install`]).
 fn served(ws: &Workspace) -> Vec<&Layout> {
-    ws.packages.iter().filter(|p| p.is_default()).collect()
+    let packages = ws.packages.iter();
+    packages.filter(|p| p.takes_an_install()).collect()
 }
 
 /// The package that the file `key` of an object is of, and the file's path in its build directory. Refused is one that
@@ -207,23 +206,18 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-/// The packages an object is installed into (spec 017 FR45): every package of the workspace's,
-/// past its own, that the entry's pins name, else the workspace's own; the first is where the
-/// object is installed, the others link to it. Their indexes in `packages`, those that the channel can serve
-/// ([`served`]).
+/// The packages that `entry`'s object is installed into (spec 017 FR45): those of the workspace that it names, or the
+/// workspace's own when it names none. The first is where the object is installed, the others link to it. Their indexes in
+/// `packages`, those that can take an install ([`served`]).
 fn holders(entry: &Entry, ws: &Workspace, packages: &[&Layout]) -> Vec<usize> {
-    let pins: std::collections::HashSet<&str> =
+    let named: std::collections::HashSet<&str> =
         entry.packages.iter().map(|p| p.name.as_str()).collect();
-    let own = |p: &Layout| p.dir == ws.dir;
-    let of = |is: &dyn Fn(&Layout) -> bool| -> Vec<usize> {
-        let of = packages.iter().enumerate().filter(|(_, p)| is(p));
-        of.map(|(i, _)| i).collect()
+    let takes = |p: &Layout| {
+        let own = p.dir == ws.dir;
+        own == named.is_empty() && (own || named.contains(p.name.as_str()))
     };
-    let holders = of(&|p| !own(p) && pins.contains(p.name.as_str()));
-    match holders.is_empty() {
-        true => of(&own),
-        false => holders,
-    }
+    let holders = packages.iter().enumerate().filter(|(_, p)| takes(p));
+    holders.map(|(i, _)| i).collect()
 }
 
 /// spec 017 FR67: the raw pack that `object`, a compact one fetched for `entry`, decodes to, with `slots` laid out with its
@@ -273,7 +267,7 @@ fn stage_pack(
     holders: &[&Path],
     kept: bool,
 ) -> Result<Option<Digest>, String> {
-    let primary = holders.first().ok_or("a workspace with no package")?;
+    let primary = holders.first().ok_or("no package takes it")?;
     let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
     let lib_of = |staging: &Path| -> Result<PathBuf, String> {
         let lib = staging.join(LEAN_LIB);
@@ -573,6 +567,13 @@ fn stage_from(
     lake_files: impl FnOnce() -> Result<PathBuf, String> + Send,
 ) -> Result<Staged, String> {
     let packages = &served(ws)[..];
+    let holders = holders(entry, ws, packages);
+    if holders.is_empty() {
+        let project = &entry.project;
+        return Err(format!(
+            "no package of the workspace takes what {project} has: each sets a directory of its own, or is in one of another name"
+        ));
+    }
     let (root, lock) = staging_in(&ws.dir.join(slean_base::layout::LAKE_DIR))?;
     let mut staged = Staged {
         dirs: packages
@@ -592,9 +593,8 @@ fn stage_from(
     let targets: Vec<(String, PathBuf)> = packages
         .iter()
         .zip(&staged.dirs)
-        .map(|(p, d)| (p.name.clone(), d.staging.clone()))
+        .map(|(p, d)| (p.key(), d.staging.clone()))
         .collect();
-    let holders = holders(entry, ws, packages);
     let stagings: Vec<&Path> = holders.iter().map(|&i| targets[i].1.as_path()).collect();
     // spec 035 FR23: an object holding its Lake files installs as a package pack on its own.
     if mode == Mode::Pack && entry.lake_files_in_pack {
@@ -775,7 +775,7 @@ impl Job {
     }
 }
 
-/// The Lake files unpacked into `targets` (a package's name, the directory its files go into),
+/// The Lake files unpacked into `targets` (a package's [`Layout::key`], the directory its files go into),
 /// each where Lake wrote it under its package's. The archive is read in
 /// order on this thread while writers create the files (a Mathlib install's 91 173 of them).
 fn unpack_lake_files(
@@ -1227,7 +1227,7 @@ fn unbuilt(key: &str, local: &[&Layout]) -> bool {
     key.split_once('/').is_none_or(|(pkg, rel)| {
         local
             .iter()
-            .find(|p| p.name == pkg)
+            .find(|p| p.key() == pkg)
             .is_none_or(|p| p.build.join(rel).symlink_metadata().is_err())
     })
 }
@@ -1850,7 +1850,11 @@ mod tests {
             .join(".lake/packages/dep/.lake/build");
         let lib = build.join("lib/lean");
         let staged = stage(&object, &entry, Some(&lake), &packages, Mode::Pack).unwrap();
-        let staging = staged.dirs[1].staging.clone();
+        // (`dep`'s alone: the workspace's own package, `root`, isn't in a directory of that name)
+        let [dir] = &staged.dirs[..] else {
+            panic!("one package")
+        };
+        let staging = dir.staging.clone();
         assert!(staging.starts_with(ws.canonicalize().unwrap().join(".lake")));
         assert!(!build.exists(), "nothing in place before the commit");
         assert!(
@@ -1951,7 +1955,8 @@ mod tests {
 
     /// spec 031 FR135: a package whose configuration sets a directory of its own gets nothing from an object, neither there
     /// nor where Lake's defaults would have it; the others get theirs. And an install prepared for what a manifest says
-    /// is known not to be for such a workspace.
+    /// is known not to be for such a workspace. Where that leaves none of an object's packages, nothing is installed: not
+    /// in the workspace's own package either, which the object has nothing of.
     #[test]
     fn a_package_with_directories_of_its_own_gets_nothing() {
         let d = std::env::temp_dir().join(format!("slean-cdn-own-dirs-{}", std::process::id()));
@@ -1959,7 +1964,7 @@ mod tests {
         std::fs::create_dir_all(d.join("ws")).unwrap();
         std::fs::write(
             d.join("ws/lake-manifest.json"),
-            r#"{"name": "root", "packages": [{"name": "dep", "type": "git", "rev": "abc"}, {"name": "dep2", "type": "git", "rev": "def"}]}"#,
+            r#"{"name": "ws", "packages": [{"name": "dep", "type": "git", "rev": "abc"}, {"name": "dep2", "type": "git", "rev": "def"}]}"#,
         )
         .unwrap();
         let (compact, id) = compact_object();
@@ -1999,6 +2004,15 @@ mod tests {
         assert_eq!(done.modules, 0);
         assert_eq!(done.pack, Some(dep2.lib.join(PACK_FILE)));
         assert!(dep2.lib.join(PACK_FILE).is_file());
+        let mut none = by_lake.clone();
+        none.packages[2].lib = none.packages[2].build.join("modules");
+        assert!(none.packages[0].takes_an_install());
+        let nobody = install(&object, &entry, Some(&lake), &none, Mode::Pack).unwrap_err();
+        assert!(
+            nobody.starts_with("no package of the workspace takes what dep has"),
+            "{nobody}"
+        );
+        assert!(!none.packages[0].build.exists());
         let _ = std::fs::remove_dir_all(&d);
     }
 

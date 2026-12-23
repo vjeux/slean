@@ -39,6 +39,9 @@ pub enum Error {
     Compact(PathBuf, compact::Error),
     /// It's no pack, or not one that this slean reads.
     Pack(PathBuf, raw::Error),
+    /// spec 017 FR79: what an install brings, in a directory that isn't a package's: whose modules it stands for there,
+    /// nobody can say.
+    Place(PathBuf),
 }
 
 impl Error {
@@ -46,14 +49,15 @@ impl Error {
     pub fn of_pack(&self) -> Option<&raw::Error> {
         match self {
             Error::Pack(_, e) | Error::Compact(_, compact::Error::Pack(e)) => Some(e),
-            Error::Io(..) | Error::Compact(..) => None,
+            Error::Io(..) | Error::Compact(..) | Error::Place(_) => None,
         }
     }
 
     /// The file that can't be read.
     pub fn path(&self) -> &Path {
-        let (Error::Io(p, _) | Error::Compact(p, _) | Error::Pack(p, _)) = self;
-        p
+        match self {
+            Error::Io(p, _) | Error::Compact(p, _) | Error::Pack(p, _) | Error::Place(p) => p,
+        }
     }
 
     /// What is wrong, without the path.
@@ -62,6 +66,9 @@ impl Error {
             Error::Io(_, e) => e,
             Error::Compact(_, e) => e,
             Error::Pack(_, e) => e,
+            Error::Place(_) => {
+                &"it holds the modules of packages, and this is no package's directory (`<package>/.lake/build/lib/lean`)"
+            }
         }
     }
 }

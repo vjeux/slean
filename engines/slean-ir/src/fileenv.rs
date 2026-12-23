@@ -1579,8 +1579,9 @@ mod tests {
             return;
         };
         let lib = sysroot.join("lib").join("lean");
-        let d = std::env::temp_dir().join(format!("slean-ir-own-pack-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
+        let tmp = std::env::temp_dir().join(format!("slean-ir-own-pack-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let d = tmp.join("p/.lake/build/lib/lean");
         std::fs::create_dir_all(&d).unwrap();
         // Two versions of `P.M`: what `Init.Coe` holds, then what `Init.Data.Fin.Basic` does.
         let version = |olean: &str| {
@@ -1588,7 +1589,7 @@ mod tests {
             slean_pack::adapter::module_pack("P.M", &img, None, vec![]).unwrap()
         };
         let first = slean_pack::raw::Pack::of_bytes(version("Coe.olean")).unwrap();
-        let package = slean_pack::merge::package(&[&first]).unwrap();
+        let package = slean_pack::merge::packages_of([("p", &first)]).unwrap();
         std::fs::write(d.join(slean_pack::cdn::install::PACK_FILE), package).unwrap();
         let m = Name::from_dotted("P.M");
         let holds_the_second = || {
@@ -1600,7 +1601,7 @@ mod tests {
         std::fs::create_dir_all(d.join("P")).unwrap();
         std::fs::write(d.join("P/M.slean"), version("Data/Fin/Basic.olean")).unwrap();
         assert!(holds_the_second());
-        let _ = std::fs::remove_dir_all(&d);
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     /// spec 035 FR10: environments of one process open at the same time share a module's image

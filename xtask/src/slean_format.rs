@@ -92,6 +92,11 @@ fn slean_kcheck() -> Result<PathBuf, String> {
         .join(format!("slean-kcheck{}", std::env::consts::EXE_SUFFIX)))
 }
 
+/// Where the package `package` below `dir` has its modules.
+fn library_of(dir: &Path, package: &str) -> PathBuf {
+    dir.join(package).join(".lake/build/lib/lean")
+}
+
 /// spec 017 FR55: `slean-kcheck --olean --pack=PATH` (the cargo target: no toolchain ships it)
 /// checks every declaration of a self-contained pack
 /// with slean's kernel (here the package pack of one `prelude` module, which imports nothing), and
@@ -140,7 +145,7 @@ fn pack_kernel_check(lean: &Path, dir: &Path) -> Result<(), String> {
             pack.display()
         ));
     }
-    let foreign = dir.join("pkg").join(PACK_FILE);
+    let foreign = library_of(dir, "pkg").join(PACK_FILE);
     let (ok, out) = run(&foreign)?;
     if ok || !out.contains("not self-contained") || !out.contains("imports Init") {
         return Err(format!(
@@ -468,7 +473,12 @@ fn a_module_is_its_own_file_s(lean: &Path, dir: &Path) -> Result<(), String> {
         packs.push(std::fs::read(own.join(format!("{m}.slean"))).map_err(|e| e.to_string())?);
         let pack = slean_pack::raw::Pack::of_bytes(packs[packs.len() - 1].clone());
         let pack = pack.map_err(|e| format!("{m}.slean: {e}"))?;
-        packs.push(slean_pack::merge::package(&[&pack]).map_err(|e| format!("merge: {e}"))?);
+        // (One in Lean's library, Two in what an install left)
+        let package = match m {
+            "One" => slean_pack::merge::package(&[&pack]),
+            _ => slean_pack::merge::packages_of([("packages", &pack)]),
+        };
+        packs.push(package.map_err(|e| format!("merge: {e}"))?);
     }
     let [one, one_s, two, two_s] = &mut packs[..] else {
         return Err("two modules' packs, and a package pack of each".into());
@@ -477,11 +487,10 @@ fn a_module_is_its_own_file_s(lean: &Path, dir: &Path) -> Result<(), String> {
     two_s[48..80].copy_from_slice(&one_s[48..80]);
     put("modules/One.slean", one)?;
     put("modules/Two.slean", two)?;
-    put(&format!("packages/{CORE}"), one_s)?;
-    put(&format!("packages/{PACK_FILE}"), two_s)?;
+    put(&format!("packages/.lake/build/lib/lean/{CORE}"), one_s)?;
+    put(&format!("packages/.lake/build/lib/lean/{PACK_FILE}"), two_s)?;
     let said = |dir: &Path, tool: &str, args: &[&str]| ran(lean, &own, dir, tool, args);
-    for d in ["modules", "packages"] {
-        let d = own.join(d);
+    for d in [own.join("modules"), library_of(&own, "packages")] {
         for (a, b) in [("One", "Two"), ("Two", "One")] {
             let user = format!("import {a}\nimport {b}\n#eval (One.n, Two.n)\n");
             put("User.lean", user.as_bytes())?;
@@ -514,7 +523,7 @@ fn a_module_is_its_own_file_s(lean: &Path, dir: &Path) -> Result<(), String> {
 /// module's parts out of order, is refused by both.
 fn a_pack_of_two_modules_is_none_s_own(lean: &Path, dir: &Path) -> Result<(), String> {
     let own = dir.join("two-in-one");
-    let lib = own.join("lib");
+    let lib = library_of(&own, "both");
     let _ = std::fs::remove_dir_all(&own);
     std::fs::create_dir_all(&lib).map_err(|e| e.to_string())?;
     let write = |path: &Path, b: &[u8]| {
@@ -530,8 +539,8 @@ fn a_pack_of_two_modules_is_none_s_own(lean: &Path, dir: &Path) -> Result<(), St
         packs.push(std::fs::read(own.join(format!("{m}.slean"))).map_err(|e| e.to_string())?);
     }
     let open = |b: &[u8]| slean_pack::raw::Pack::of_bytes(b.to_vec()).map_err(|e| e.to_string());
-    let both = slean_pack::merge::package(&[&open(&packs[0])?, &open(&packs[1])?])
-        .map_err(|e| format!("merge: {e}"))?;
+    let modules = [("both", open(&packs[0])?), ("both", open(&packs[1])?)];
+    let both = slean_pack::merge::packages_of(modules).map_err(|e| format!("merge: {e}"))?;
     let said = |tool: &str, args: &[&str]| ran(lean, &own, &lib, tool, args);
     write(&own.join("User.lean"), b"import Two\n#eval Two.n\n")?;
     write(&own.join("Core.lean"), b"import core\n")?;
@@ -623,10 +632,15 @@ fn a_package_in_two_directories(lean: &Path, dir: &Path) -> Result<(), String> {
     let stock = slean_test_env::stock_lean()
         .ok_or("stock Lean: set LEAN_SYSROOT")?
         .join("bin/lean");
-    // Each directory's modules, as `form` has them, in `<form>/First` and `<form>/Second`.
+    // Each directory's modules, as `form` has them, in `<form>/First` and `<form>/Second`; in an install's pack where Lake
+    // has those of a package `First` and a package `Second`.
+    let library = |form: &str, d: &str| match form {
+        "package" => library_of(&own.join(form), d),
+        _ => own.join(form).join(d),
+    };
     let build = |form: &str, with: &Path, end: &str| -> Result<(), String> {
         for d in ["First", "Second"] {
-            let to = own.join(form).join(d);
+            let to = library(form, d);
             std::fs::create_dir_all(to.join("Solo")).map_err(|e| e.to_string())?;
             let from = own.join(d);
             let there = |m: &&str| from.join(format!("{m}.lean")).is_file();
@@ -648,8 +662,9 @@ fn a_package_in_two_directories(lean: &Path, dir: &Path) -> Result<(), String> {
         let packs: Result<Vec<_>, _> = packs.map(|p| slean_pack::install::open(p)).collect();
         let packs = packs.map_err(|e| e.to_string())?;
         let packs: Vec<_> = packs.iter().map(|p| &**p).collect();
-        let pack = slean_pack::merge::package(&packs).map_err(|e| e.to_string())?;
-        let to = own.join("package").join(d);
+        let pack = slean_pack::merge::packages_of(packs.into_iter().map(|p| (d, p)));
+        let pack = pack.map_err(|e| e.to_string())?;
+        let to = library("package", d);
         std::fs::create_dir_all(&to).map_err(|e| e.to_string())?;
         std::fs::write(to.join(PACK_FILE), pack).map_err(|e| e.to_string())?;
     }
@@ -658,10 +673,7 @@ fn a_package_in_two_directories(lean: &Path, dir: &Path) -> Result<(), String> {
     for (first, second) in [("First", "Second"), ("Second", "First")] {
         // what the first form's tool says, with its directories named the same
         let said = |with: &Path, forms: [&str; 2], tool: &str, args: &[&str]| {
-            let dirs = [
-                own.join(forms[0]).join(first),
-                own.join(forms[1]).join(second),
-            ];
+            let dirs = [library(forms[0], first), library(forms[1], second)];
             let path = std::env::join_paths(&dirs).map_err(|e| e.to_string())?;
             let (code, mut out) = ran(with, &own, Path::new(&path), tool, args)?;
             for (d, name) in dirs.iter().zip([first, second]) {
@@ -1093,7 +1105,7 @@ fn compiled_read(lean: &Path, dir: &Path) -> Result<(), String> {
     let reads = [
         own.join("M.olean"),
         own.join("M.slean"),
-        dir.join("pkg").join("P.olean"),
+        library_of(dir, "pkg").join("P.olean"),
     ];
     let reads: Vec<&Path> = reads.iter().map(|p| p.as_path()).collect();
     // A failed read is run again with the held parts' log (`SLEAN_LOG=held-parts`), which says
@@ -1130,8 +1142,9 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
         slean_pack::raw::Pack::of_bytes(b).map_err(|e| format!("{}: {e}", p.display()))
     };
     let (m, p) = (read("MN")?, read("PN")?);
-    let pkg = slean_pack::merge::package(&[&m, &p]).map_err(|e| format!("merge: {e}"))?;
-    let lib = dir.join("pkg");
+    let pkg = slean_pack::merge::packages_of([("pkg", &m), ("pkg", &p)]);
+    let pkg = pkg.map_err(|e| format!("merge: {e}"))?;
+    let lib = library_of(dir, "pkg");
     std::fs::create_dir_all(&lib).map_err(|e| e.to_string())?;
     std::fs::write(lib.join(PACK_FILE), pkg).map_err(|e| e.to_string())?;
     let user = dir.join("pkg-user");

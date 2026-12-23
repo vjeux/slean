@@ -4,9 +4,8 @@
 use slean_olean::image::{Image, Part};
 use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
 use slean_pack::cdn::install::PACK_FILE;
-use slean_pack::lake_traces;
 use slean_pack::raw::Pack;
-use slean_pack::{adapter, install, merge, records};
+use slean_pack::{adapter, held, install, lake_traces, merge, records};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -56,14 +55,23 @@ fn module_pack(dotted: &str, version: u8) -> Vec<u8> {
     adapter::module_pack(dotted, &img, None, vec![hashes]).unwrap()
 }
 
-/// The modules' own packs `own` of `lib` in one package's pack there, as the CDN has them, and gone.
+/// Where the package `pkg` has its modules, in a new directory.
+fn library(tag: &str) -> PathBuf {
+    let lib = tmp_dir(tag).join("pkg/.lake/build/lib/lean");
+    std::fs::create_dir_all(&lib).unwrap();
+    lib
+}
+
+/// The modules' own packs `own` of the package's library `lib` in one pack there, as the CDN has them, and gone.
 fn gathered(lib: &Path, own: &[&str]) -> PathBuf {
     let packs: Vec<Pack> = own
         .iter()
         .map(|f| Pack::of_bytes(std::fs::read(lib.join(f)).unwrap()).unwrap())
         .collect();
     let pack = lib.join(PACK_FILE);
-    let raw = merge::package(&packs.iter().collect::<Vec<_>>()).unwrap();
+    let package = lib.ancestors().nth(4).unwrap().file_name().unwrap();
+    let package = package.to_str().unwrap();
+    let raw = merge::packages_of(packs.iter().map(|p| (package, p))).unwrap();
     std::fs::write(&pack, raw).unwrap();
     for f in own {
         std::fs::remove_file(lib.join(f)).unwrap();
@@ -76,7 +84,7 @@ fn gathered(lib: &Path, own: &[&str]) -> PathBuf {
 #[test]
 fn a_module_is_another_in_the_package_s_pack() {
     use slean_pack::held::{find, identity};
-    let lib = tmp_dir("held-part");
+    let lib = library("held-part");
     std::fs::create_dir_all(lib.join("Pkg")).unwrap();
     for (name, n) in [("A", 1), ("B", 2)] {
         let raw = module_pack(&format!("Pkg.{name}"), n);
@@ -88,7 +96,96 @@ fn a_module_is_another_in_the_package_s_pack() {
     let package = identities();
     let all: std::collections::BTreeSet<_> = own.iter().chain(&package).collect();
     assert_eq!(all.len(), 4, "{own:?} {package:?}");
-    let _ = std::fs::remove_dir_all(&lib);
+    let _ = std::fs::remove_dir_all(lib.ancestors().nth(5).unwrap());
+}
+
+/// spec 017 FR79, spec 035 FR22: a pack that an install brought holds the modules of several packages, and lies in the
+/// directory of each: there it stands for that one's modules, and for no other's. One that doesn't say whose its modules are
+/// is refused, and so is one in a directory that's no package's. Lean's own library is all of its directory.
+///
+/// (Until Dec 23, 2026 it stood for all of them in each: what had been built since in the package's own directory was never
+/// looked at when another one's came first on the search path.)
+#[test]
+fn an_installed_pack_stands_for_the_modules_of_its_directory_s_package() {
+    use slean_pack::held::{Found, Held, Now, has_directory, module_in, packages};
+    let root = tmp_dir("several");
+    let lib = |package: &str| root.join(package).join(".lake/build/lib/lean");
+    let of = [("a", "A"), ("a", "A.M"), ("b", "B.M")];
+    let packs = of.map(|(_, m)| Pack::of_bytes(module_pack(m, 1)).unwrap());
+    let several = || of.iter().zip(&packs).map(|((of, _), p)| (*of, p));
+    let raw = merge::packages_of(several()).unwrap();
+    // (none of `c`'s, which another one of the packages requires)
+    for package in ["a", "b", "c", "none"] {
+        std::fs::create_dir_all(lib(package)).unwrap();
+        std::fs::write(lib(package).join(PACK_FILE), &raw).unwrap();
+    }
+    let modules = |dir: &Path| -> Vec<String> {
+        let here = packages(&Now, dir).map(|here| here.unwrap().modules().unwrap());
+        here.flatten().collect()
+    };
+    for (dir, has) in [
+        (lib("a"), &["A", "A.M"][..]),
+        (lib("b"), &["B.M"]),
+        (lib("c"), &[]),
+    ] {
+        assert_eq!(modules(&dir), has, "{dir:?}");
+        for (row, (_, m)) in of.iter().enumerate() {
+            let parts = slean_base::modname::split(m);
+            let there = has.contains(m).then(|| {
+                let held = Held::Package(dir.join(PACK_FILE), row as u32);
+                assert_eq!(held::find(&dir, m).as_ref(), Some(&held));
+                Found::Held(held)
+            });
+            assert_eq!(
+                module_in(&Now, &dir, &parts).unwrap(),
+                there,
+                "{m} in {dir:?}"
+            );
+            let file = slean_base::modname::file(&dir, &parts, slean_base::part::Part::Olean);
+            assert_eq!(adapter::held_part_pack(&file).is_some(), there.is_some());
+        }
+        for (name, below) in [("A", "A.M"), ("B", "B.M")] {
+            let is = has_directory(&Now, &dir, name).unwrap();
+            assert_eq!(is, has.contains(&below), "{name} in {dir:?}");
+        }
+    }
+    // one that doesn't say it
+    let unnamed = merge::package(&packs.iter().collect::<Vec<_>>()).unwrap();
+    std::fs::write(lib("a").join(PACK_FILE), &unnamed).unwrap();
+    let refused = module_in(&Now, &lib("a"), &["A"]).unwrap_err();
+    assert_eq!(refused.path(), lib("a").join(PACK_FILE));
+    assert_eq!(refused.of_pack(), Some(&slean_pack::raw::Error::NoPackage));
+    assert_eq!(held::find(&lib("a"), "A"), None);
+    // in a directory that's no package's, and in a link to one that is
+    let plain = root.join("plain");
+    std::fs::create_dir_all(&plain).unwrap();
+    std::fs::write(plain.join(PACK_FILE), &raw).unwrap();
+    let refused = module_in(&Now, &plain, &["A"]).unwrap_err();
+    assert!(matches!(&*refused, install::Error::Place(p) if *p == plain.join(PACK_FILE)));
+    // However the way there is written, and by a link: it's the package's whose directory it really is.
+    for way in ["b//.lake", "b/./.lake", "b/.lake/../.lake", "a/../b/.lake"] {
+        let lib = root.join(way).join("build/lib/lean");
+        assert_eq!(modules(&lib), ["B.M"], "{way}");
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        symlink(lib("b"), root.join("link")).unwrap();
+        assert_eq!(modules(&root.join("link")), ["B.M"]);
+        std::fs::create_dir_all(root.join("packages")).unwrap();
+        for name in ["packages/a", "packages/other"] {
+            symlink(root.join("b"), root.join(name)).unwrap();
+            assert_eq!(modules(&lib(name)), ["B.M"], "{name}");
+        }
+        std::fs::rename(root.join("b/.lake"), root.join("disk")).unwrap();
+        symlink(root.join("disk"), root.join("b/.lake")).unwrap();
+        assert_eq!(modules(&lib("b")), ["B.M"]);
+    }
+    // Lean's own library, wherever it is
+    std::fs::remove_file(plain.join(PACK_FILE)).unwrap();
+    std::fs::write(plain.join(install::CORE), &unnamed).unwrap();
+    assert_eq!(modules(&plain), of.map(|(_, m)| m));
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// spec 017 FR45: modules whose names have a component with a `.` (`Fc.Arxiv.«2607.27197»`) or
@@ -100,7 +197,7 @@ fn a_module_is_another_in_the_package_s_pack() {
 fn modules_with_dots_and_digits_in_their_names_are_found() {
     use slean_base::modname;
     use slean_pack::held::{Held, find};
-    let lib = tmp_dir("guillemets");
+    let lib = library("guillemets");
     let dotted = modname::join(&["Fc", "Arxiv", "2607.27197"]);
     let digits = modname::join(&["Fc", "ErdosProblems", "103"]);
     assert_eq!(dotted, "Fc.Arxiv.«2607.27197»");
@@ -130,7 +227,7 @@ fn modules_with_dots_and_digits_in_their_names_are_found() {
         assert_eq!(find(&lib, key), Some(there), "{key}");
     }
     assert_eq!(find(&lib, "Fc.Arxiv.2607.27197"), None);
-    let _ = std::fs::remove_dir_all(&lib);
+    let _ = std::fs::remove_dir_all(lib.ancestors().nth(5).unwrap());
 }
 
 /// spec 017 FR48: a module is named by its content (Lake's hashes of its part files, `held::content`: what
@@ -140,7 +237,7 @@ fn modules_with_dots_and_digits_in_their_names_are_found() {
 #[test]
 fn a_module_s_content_is_its_own_pack_s() {
     use slean_pack::held::content;
-    let dir = tmp_dir("content");
+    let dir = library("content");
     let (a, mut b) = (module_pack("Pkg.A", 1), module_pack("Pkg.B", 2));
     b[48..80].copy_from_slice(&a[48..80]);
     let write = |name: &str, bytes: &[u8]| {
@@ -163,7 +260,7 @@ fn a_module_s_content_is_its_own_pack_s() {
     assert_ne!(other, own);
     let package = gathered(&dir, &["A.slean"]);
     assert_eq!(content(&package, key(&package)), None);
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(dir.ancestors().nth(5).unwrap());
 }
 
 /// spec 017 DEC-12: of the files holding a module, the last written is the module, for every reader:
@@ -171,8 +268,8 @@ fn a_module_s_content_is_its_own_pack_s() {
 /// removed to build it again, none is, its version in the package's pack neither.
 #[test]
 fn the_last_written_of_a_module_s_files_is_the_module() {
-    use slean_pack::held::{self, Found, Held, Now, module_in};
-    let lib = tmp_dir("order");
+    use slean_pack::held::{Found, Held, Now, module_in};
+    let lib = library("order");
     std::fs::create_dir_all(lib.join("P")).unwrap();
     for (dotted, file) in [("P.M", "P/M.slean"), ("P.N", "P/N.slean")] {
         let raw = module_pack(dotted, 1);
@@ -202,7 +299,7 @@ fn the_last_written_of_a_module_s_files_is_the_module() {
     // Nothing is left for a module no package pack holds.
     held::hide(&lib, "P.Q").unwrap();
     assert!(!lib.join("P/Q.slean").exists());
-    let _ = std::fs::remove_dir_all(&lib);
+    let _ = std::fs::remove_dir_all(lib.ancestors().nth(5).unwrap());
 }
 
 /// `raw`, as if a slean with another number had made it (spec 017 FR73).
@@ -217,7 +314,7 @@ fn as_another(raw: &[u8]) -> Vec<u8> {
 /// holds no module.
 #[test]
 fn a_module_of_another_number_is_built_again() {
-    use slean_pack::held::{self, Found, Held, Now, module_in};
+    use slean_pack::held::{Found, Held, Now, module_in};
     let build = tmp_dir("another").join(".lake/build");
     let lib = build.join("lib/lean");
     std::fs::create_dir_all(lib.join("P")).unwrap();
@@ -254,7 +351,7 @@ fn a_module_of_another_number_is_built_again() {
 /// and a module's own of another number stay.
 #[test]
 fn a_package_s_pack_of_another_number_goes() {
-    let lib = tmp_dir("leftover");
+    let lib = library("leftover");
     std::fs::create_dir_all(lib.join("P")).unwrap();
     std::fs::write(lib.join("P/M.slean"), module_pack("P.M", 1)).unwrap();
     let installed = gathered(&lib, &["P/M.slean"]);
@@ -268,7 +365,7 @@ fn a_package_s_pack_of_another_number_goes() {
     slean_pack::held::remove_others(&lib);
     assert!(!others.exists());
     assert!(installed.exists() && ours.exists() && own.exists());
-    let _ = std::fs::remove_dir_all(&lib);
+    let _ = std::fs::remove_dir_all(lib.ancestors().nth(5).unwrap());
 }
 
 /// spec 017 FR73: a package's build directory is out of date when the pack an install left there is

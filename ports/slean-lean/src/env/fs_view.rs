@@ -331,6 +331,16 @@ fn known<T: Clone>(
     if !dir(d, e).holds(name, path) {
         return None;
     }
+    asked(facts, path, e, ask)
+}
+
+/// What `ask` says of `path`, kept in `facts` with the import clock then: asked once an import.
+fn asked<T: Clone>(
+    facts: &Facts<(u64, T)>,
+    path: &Path,
+    e: Epoch,
+    ask: impl Fn(&Path) -> Option<T>,
+) -> Option<T> {
     if let Some((at, v)) = facts.get(path)
         && at >= e.since
     {
@@ -367,6 +377,19 @@ pub fn pack(path: &Path) -> Result<Arc<Pack>, Arc<slean_pack::install::Error>> {
     Ok(pack)
 }
 
+/// The real path of the directory at `path`: asked of the file system once an import.
+pub fn real(path: &Path) -> Option<PathBuf> {
+    let ask = |path: &Path| path.canonicalize().ok();
+    let path = resolve_path(path);
+    match epoch() {
+        Some(e) => asked(&REAL_PATHS, &path, e, ask),
+        None => ask(&path),
+    }
+}
+
+/// The directories' real paths for [`real`].
+static REAL_PATHS: Facts<(u64, PathBuf)> = Facts::new();
+
 /// The files as the import that the calling thread works for sees them, for whoever looks for a module
 /// (`slean_pack::held`).
 pub struct Import;
@@ -383,6 +406,9 @@ impl slean_pack::held::View for Import {
     }
     fn pack(&self, path: &Path) -> Result<Arc<Pack>, slean_pack::held::Unread> {
         pack(path)
+    }
+    fn real(&self, path: &Path) -> Option<PathBuf> {
+        real(path)
     }
 }
 

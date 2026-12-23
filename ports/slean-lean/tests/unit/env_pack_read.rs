@@ -949,7 +949,7 @@ fn a_lookup_in_a_pack_builds_no_name() {
 /// module of a `lake build` read the names again, and let go of them without freeing them.
 #[test]
 fn a_closure_walked_before_is_not_read_again() {
-    use slean_lean::env::pack_read::{PackMat, held_by_packs, release_open};
+    use slean_lean::env::pack_read::{held_by_packs, release_open};
     let dir = std::env::temp_dir().join(format!("slean-pack-walk-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -1238,7 +1238,7 @@ fn concurrent_package_pack_readers_share_one_memo_and_drop_it_on_release() {
     let m1 = make_mod("SharedDemo.A", 11);
     let m2 = make_mod("SharedDemo.B", 22);
     let pkg_bytes = slean_pack::merge::package(&[&m1, &m2]).unwrap();
-    std::fs::write(dir.join(slean_pack::cdn::install::PACK_FILE), &pkg_bytes).unwrap();
+    std::fs::write(dir.join(slean_pack::install::CORE), &pkg_bytes).unwrap();
 
     slean_lean::env::pack_read::release_open();
     let before_live = slean_lean::env::pack_read::live_shared_memos();

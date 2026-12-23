@@ -18,6 +18,14 @@ use std::path::{Path, PathBuf};
 /// The two modules that are looked for: a package's root, and one below it.
 const MODULES: [&[&str]; 2] = [&["P"], &["P", "M"]];
 
+/// The package that the directories are of.
+const MINE: &str = "mine";
+
+/// Where Lake builds its modules, in `dir`.
+fn library(dir: &Path) -> PathBuf {
+    dir.join(MINE).join(".lake/build/lib/lean")
+}
+
 /// A module's own `.slean`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Own {
@@ -30,13 +38,23 @@ enum Own {
     APackage,
 }
 
+/// What a pack has of a module.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum In {
+    Nothing,
+    /// The module, of the directory's package.
+    It,
+    /// One of that name, but of another package, in whose directory the same pack lies.
+    AnotherPackageS,
+}
+
 /// What a directory has of a module.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Has {
     olean: bool,
     own: Own,
     core: bool,
-    installed: bool,
+    installed: In,
 }
 
 /// What a directory has.
@@ -54,6 +72,8 @@ enum Beside {
     Directory,
     /// A third module, in the pack that an install left.
     AnotherModule,
+    /// The same, of another package.
+    AnotherPackageS,
 }
 
 /// The same directory without a pack: whether it has `P.olean`, `P/M.olean` and the directory `P`.
@@ -74,10 +94,15 @@ impl Has {
                     olean: bits & 1 > 0,
                     own,
                     core: bits & 2 > 0,
-                    installed: bits & 4 > 0,
+                    installed: if bits & 4 > 0 { In::It } else { In::Nothing },
                 });
             }
         }
+        let installed = In::AnotherPackageS;
+        all.push(Has {
+            installed,
+            ..all[0]
+        });
         all
     }
 
@@ -98,7 +123,7 @@ impl Has {
             } => None,
             Has { core: true, .. } => Some(package(CORE)),
             Has {
-                installed: true, ..
+                installed: In::It, ..
             } => Some(package(PACK_FILE)),
             _ => None,
         }
@@ -106,30 +131,33 @@ impl Has {
 }
 
 impl Dir {
-    /// Which of the modules `P`, `P.M` and `P.N` are in the directory's package pack `name`.
-    fn pack(&self, name: &str) -> [bool; 3] {
+    /// What the directory's package pack `name` has of the modules `P`, `P.M` and `P.N`.
+    fn pack(&self, name: &str) -> [In; 3] {
         let [root, below] = self.of;
-        match name == CORE {
-            true => [root.core, below.core, false],
-            false => {
-                let third = self.beside == Beside::AnotherModule;
-                [root.installed, below.installed, third]
-            }
+        if name == CORE {
+            let has = [root.core, below.core, false];
+            return has.map(|has| if has { In::It } else { In::Nothing });
         }
+        let third = match self.beside {
+            Beside::Nothing | Beside::Directory => In::Nothing,
+            Beside::AnotherModule => In::It,
+            Beside::AnotherPackageS => In::AnotherPackageS,
+        };
+        [root.installed, below.installed, third]
     }
 
     /// Where the module `m` is in this directory, at `dir`.
     fn found(&self, dir: &Path, m: usize) -> Option<Found> {
         let [core, installed] = [CORE, PACK_FILE].map(|name| self.pack(name));
         let pack = if self.of[m].core { core } else { installed };
-        let row = pack[..m].iter().filter(|there| **there).count();
+        let row = pack[..m].iter().filter(|has| **has != In::Nothing).count();
         self.of[m].found(dir, MODULES[m], row as u32)
     }
 
     fn as_files(&self, dir: &Path) -> AsFiles {
         let [root, module] = [0, 1].map(|m| self.found(dir, m).is_some());
         let below = self.of[1];
-        let in_a_pack = |name| self.pack(name)[1..].contains(&true);
+        let in_a_pack = |name| self.pack(name)[1..].contains(&In::It);
         let directory = self.beside == Beside::Directory
             || below.olean
             || below.own != Own::No
@@ -156,17 +184,24 @@ impl Made {
             std::fs::write(dir.join(format!("{m}-another")), another_s).unwrap();
             Pack::of_bytes(raw).unwrap()
         });
-        for bits in 1..8 {
-            let there = [0, 1, 2].map(|i| bits & 1 << i > 0);
-            let packs: Vec<&Pack> = of.iter().zip(there).filter(|p| p.1).map(|p| p.0).collect();
-            let raw = slean_pack::merge::package(&packs).unwrap();
-            std::fs::write(Made::package(dir, there), raw).unwrap();
+        for bits in 1..27 {
+            let has = [1, 3, 9].map(|i| [In::Nothing, In::It, In::AnotherPackageS][bits / i % 3]);
+            let modules = of.iter().zip(has).filter(|(_, has)| *has != In::Nothing);
+            let modules = modules.map(|(p, has)| {
+                let of = if has == In::It { MINE } else { "another" };
+                (of, p)
+            });
+            let modules: Vec<_> = modules.collect();
+            let raw = slean_pack::merge::packages_of(modules.iter().copied()).unwrap();
+            std::fs::write(Made::package(dir, PACK_FILE, has), raw).unwrap();
+            let raw = slean_pack::merge::package_of(modules.iter().map(|m| m.1)).unwrap();
+            std::fs::write(Made::package(dir, CORE, has), raw).unwrap();
         }
         Made(dir.to_path_buf())
     }
 
-    fn package(dir: &Path, there: [bool; 3]) -> PathBuf {
-        dir.join(format!("{there:?}"))
+    fn package(dir: &Path, name: &str, has: [In; 3]) -> PathBuf {
+        dir.join(format!("{name} {has:?}"))
     }
 
     fn write(&self, dir: &Path, has: &Dir) {
@@ -191,13 +226,16 @@ impl Made {
                     link(self.0.join(format!("{name}-another")), file(Part::Slean))
                 }
                 Own::Empty => std::fs::write(file(Part::Slean), b"").unwrap(),
-                Own::APackage => link(Made::package(&self.0, [true; 3]), file(Part::Slean)),
+                Own::APackage => {
+                    let package = Made::package(&self.0, PACK_FILE, [In::It; 3]);
+                    link(package, file(Part::Slean))
+                }
             }
         }
         for name in [CORE, PACK_FILE] {
-            let there = has.pack(name);
-            if there.contains(&true) {
-                link(Made::package(&self.0, there), dir.join(name));
+            let in_it = has.pack(name);
+            if in_it != [In::Nothing; 3] {
+                link(Made::package(&self.0, name, in_it), dir.join(name));
             }
         }
     }
@@ -252,7 +290,8 @@ fn ask_stock_lean(stock: &Path, dir: &Path, n: usize) -> Vec<Vec<[Option<(usize,
 /// come about is looked at, by itself, before each directory of `.olean` files and after it.
 ///
 /// (Until Dec 23, 2026, an import looked through the search path twice, for `.olean` files and then for packs, so that a
-/// module in a later directory was taken for the one in an earlier directory's pack.)
+/// module in a later directory was taken for the one in an earlier directory's pack. And the pack of an install counted
+/// in the directory of each package that has modules in it, for all of them.)
 #[test]
 fn a_module_is_where_stock_lean_finds_it() {
     let Some(stock) = slean_test_env::stock_lean() else {
@@ -284,12 +323,17 @@ fn a_module_is_where_stock_lean_finds_it() {
     let mut dirs = Vec::new();
     for root in Has::all() {
         for below in Has::all() {
-            for beside in [Beside::Nothing, Beside::Directory, Beside::AnotherModule] {
+            for beside in [
+                Beside::Nothing,
+                Beside::Directory,
+                Beside::AnotherModule,
+                Beside::AnotherPackageS,
+            ] {
                 let has = Dir {
                     of: [root, below],
                     beside,
                 };
-                let dir = tmp.join(format!("dirs/{}", dirs.len()));
+                let dir = library(&tmp.join(format!("dirs/{}", dirs.len())));
                 made.write(&dir, &has);
                 dirs.push((dir, has));
             }
@@ -371,8 +415,9 @@ fn a_package_s_pack_that_can_t_be_read_is_never_passed_over_in_silence() {
     let tmp = std::env::temp_dir().join(format!("slean-where-unread-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     let made = Made::new(&tmp.join("made"), &stock);
-    let raw = std::fs::read(Made::package(&made.0, [true; 3])).unwrap();
-    let dirs = ["first", "second"].map(|d| tmp.join(d));
+    let package = |name| std::fs::read(Made::package(&made.0, name, [In::It; 3])).unwrap();
+    let raw = package(PACK_FILE);
+    let dirs = ["first", "second"].map(|d| library(&tmp.join(d)));
     dirs.iter()
         .for_each(|d| std::fs::create_dir_all(d).unwrap());
     let pack = dirs[0].join(PACK_FILE);
@@ -405,6 +450,15 @@ fn a_package_s_pack_that_can_t_be_read_is_never_passed_over_in_silence() {
         );
         let name = slean_ir::name::Name::from_dotted("P");
         assert!(!FileEnv::has_module(&dirs, &name));
+        // One that doesn't say which package its modules are of.
+        std::fs::write(&pack, package(CORE)).unwrap();
+        begin_import_in(dirs.to_vec());
+        directory(&Import, &dirs, "P").map_err(is).unwrap_err();
+        let e = said("P").unwrap_err();
+        assert!(
+            e.ends_with("doesn't say which package its modules are of"),
+            "{e}"
+        );
         // Its own file is the module, whatever is in the pack.
         std::fs::write(dirs[0].join("P.olean"), b"").unwrap();
         begin_import_in(dirs.to_vec());

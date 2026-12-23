@@ -1,7 +1,7 @@
 //! slean_lean::env::fs_view: what an import knows of the files it reads (spec 044 FR22).
 
 use slean_lean::env::fs_view::{
-    Import, begin_import_in, current_epoch, exists, file_id, is, is_dir, now, pack,
+    Import, begin_import_in, current_epoch, exists, file_id, is, is_dir, now, pack, real,
 };
 use std::path::{Path, PathBuf};
 
@@ -202,6 +202,40 @@ fn a_files_identity_is_asked_once_an_import() {
         begin_import_in(Vec::new());
         assert_ne!(file_id(&f), second, "and stored over, its time put back");
         assert!(file_id(&d.join("b.olean")).is_none());
+        let _ = std::fs::remove_dir_all(&d);
+    });
+}
+
+/// spec 044 FR22, spec 017 FR80: a directory's real path, which says whose modules an installed pack stands for there, is
+/// asked once an import: a link that leads elsewhere since is seen by the next one.
+#[test]
+#[cfg(unix)]
+fn a_directory_s_real_path_is_asked_once_an_import() {
+    use std::os::unix::fs::symlink;
+    in_session(|| {
+        let d = scratch("real").canonicalize().unwrap();
+        let [one, two, link] = ["one", "two", "link"].map(|name| d.join(name));
+        for dir in [&one, &two] {
+            std::fs::create_dir(dir).unwrap();
+        }
+        symlink(&one, &link).unwrap();
+        begin_import_in(Vec::new());
+        assert_eq!(real(&link).as_ref(), Some(&one));
+        std::fs::remove_file(&link).unwrap();
+        symlink(&two, &link).unwrap();
+        assert_eq!(
+            real(&link).as_ref(),
+            Some(&one),
+            "the import keeps what it saw"
+        );
+        assert_eq!(
+            now(|| real(&link)).as_ref(),
+            Some(&two),
+            "a program's question"
+        );
+        begin_import_in(Vec::new());
+        assert_eq!(real(&link).as_ref(), Some(&two));
+        assert_eq!(real(&d.join("none")), None);
         let _ = std::fs::remove_dir_all(&d);
     });
 }

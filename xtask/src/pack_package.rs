@@ -53,7 +53,7 @@ pub fn gather(build: &Path, pkg: &str) -> Result<(), String> {
         }
     }
     let to = lib.join(slean_pack::cdn::install::PACK_FILE);
-    let raw = merge::package(&packs.iter().collect::<Vec<_>>()).map_err(|e| at(&to, &e))?;
+    let raw = merge::packages_of(packs.iter().map(|p| (pkg, p))).map_err(|e| at(&to, &e))?;
     let raw = slean_pack::cdn::install::with_lake_files(&raw, files).map_err(|e| at(&to, &e))?;
     std::fs::write(&to, raw).map_err(|e| at(&to, &e))?;
     drop(packs);

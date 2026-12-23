@@ -5,7 +5,7 @@
 //! read out of bounds.
 
 use crate::format::*;
-use slean_base::hash::table::FxHashSet;
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
@@ -22,6 +22,8 @@ pub enum Error {
     Header(String),
     /// spec 017 FR73: a pack a slean with another number made.
     Made,
+    /// spec 035 FR22: the pack of an install that doesn't say of each of its modules which package it's of.
+    NoPackage,
     /// A directory entry out of place (overlapping, misaligned, unknown codec).
     Directory(String),
     /// A table this read needs is missing.
@@ -59,6 +61,7 @@ impl fmt::Display for Error {
             Error::Header(m) => write!(f, "pack header: {m}"),
             // (stock Lean's words for an `.olean` another version wrote)
             Error::Made => write!(f, "incompatible header"),
+            Error::NoPackage => write!(f, "pack doesn't say which package its modules are of"),
             Error::Directory(m) => write!(f, "pack directory: {m}"),
             Error::Missing(k) => write!(f, "pack has no {k:?} section"),
             Error::Row { table, id, len } => {
@@ -217,25 +220,49 @@ pub struct Pack {
     pub content_id: [u8; 32],
     pub toolchain: [u8; 32],
     pub sections: Vec<SectionEntry>,
-    packages: slean_base::sync::OnceLock<Arc<FxHashSet<String>>>,
+    below: slean_base::sync::OnceLock<Result<Arc<Below>, Error>>,
 }
 
+/// See [`Pack::below`], by the package.
+type Below = FxHashMap<String, FxHashSet<String>>;
+
 impl Pack {
-    /// The names that modules of it are below: `Init` of `Init.Data.List`, and nothing of `Init` itself. As files, these
-    /// would be the directories.
-    pub fn packages(&self) -> &FxHashSet<String> {
-        self.packages.get_or_init(|| {
-            let mut below = FxHashSet::default();
-            // (a table that doesn't read has no module that's found)
-            let _ = self.roots(&mut below);
-            Arc::new(below)
-        })
+    /// The package that the module `row` is of, by Lake's name of it; the empty one where the pack doesn't say. (The pack of
+    /// an install holds the modules of several packages, and lies in the directory of each: spec 035 FR22.)
+    pub fn package_of(&self, row: u32) -> Result<&str, Error> {
+        use slean_term::NameView;
+        let table = SectionKind::Module;
+        let tt = crate::terms::TermTables::of(self)?;
+        let word = self.modules()?.get(row)?.package;
+        match tt.name(word)?.view() {
+            NameView::Anonymous => Ok(""),
+            NameView::Str(p, s) if p == slean_term::NameId::ANONYMOUS => tt.str(s.0),
+            _ => Err(Error::Ref {
+                table,
+                id: row.into(),
+                word: word.into(),
+            }),
+        }
     }
 
-    fn roots(&self, below: &mut FxHashSet<String>) -> Result<(), Error> {
+    /// The names that modules of the package `package` ([`Pack::package_of`]) are below: `Init` of `Init.Data.List`, and
+    /// nothing of `Init` itself. As files, these would be the directories. `None` when it has no module of that package.
+    pub fn below(&self, package: &str) -> Result<Option<&FxHashSet<String>>, Error> {
+        let below = self.below.get_or_init(|| self.each_below().map(Arc::new));
+        let below = below.as_ref().map_err(Error::clone)?;
+        Ok(below.get(package))
+    }
+
+    fn each_below(&self) -> Result<Below, Error> {
         use slean_term::NameView;
         let (tt, modules) = (crate::terms::TermTables::of(self)?, self.modules()?);
+        let mut all = Below::default();
         for row in 0..modules.len() {
+            let package = self.package_of(row)?;
+            if !all.contains_key(package) {
+                all.insert(package.to_owned(), FxHashSet::default());
+            }
+            let below = all.get_mut(package).expect("it's there");
             let mut name = modules.get(row)?.name;
             let mut parts = 0;
             // (by the string's row, made a string once for each package)
@@ -256,7 +283,7 @@ impl Pack {
                 }
             }
         }
-        Ok(())
+        Ok(all)
     }
 
     /// The pack's shared backing bytes (`Arc<dyn AsRef<[u8]> + Send + Sync>`).
@@ -415,7 +442,7 @@ impl Pack {
         static MADE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let of = Of::Memory(MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
         Ok(Pack {
-            packages: Default::default(),
+            below: Default::default(),
             bytes,
             of,
             profile,
@@ -806,6 +833,7 @@ impl Modules<'_> {
             extra_const_names: u32_at(r, 36),
             entries: [u32_at(r, 40), u32_at(r, 44), u32_at(r, 48)],
             ir: [u32_at(r, 52), u32_at(r, 56)],
+            package: u32_at(r, 60),
         })
     }
 }

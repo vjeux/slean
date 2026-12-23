@@ -1149,47 +1149,16 @@ pub fn is_package_pack(path: &Path) -> bool {
     crate::env::fs_view::is(path) == Is::Package
 }
 
-/// spec 017 FR54: the modules the package packs of the search-path directory `dir` hold, each as
-/// the path of its `.olean` under `dir` without the extension (what `findAllWithExt` lists them
-/// as).
+/// spec 017 FR54: the modules that the search-path directory `dir` has in packages' packs, each as the path of its
+/// `.olean` under `dir` without the extension (what `findAllWithExt` lists them as).
 pub fn package_modules(dir: &Path) -> Result<Vec<String>, IoError> {
     let mut out = Vec::new();
-    for pack in packages(&crate::env::fs_view::Import, dir) {
-        let (path, _) = pack.map_err(unread_package)?;
-        let modules = PackMat::open(&path)?.module_paths();
-        out.extend(modules.map_err(|e| fail(&path, &e))?);
+    for here in packages(&crate::env::fs_view::Import, dir) {
+        let here = here.map_err(unread_package)?;
+        let modules = here.modules().map_err(|e| fail(&here.path, &e))?;
+        out.extend(modules.iter().map(|m| slean_base::modname::stem(m)));
     }
     Ok(out)
-}
-
-impl PackMat {
-    /// Each of the pack's modules as the path of its `.olean` under its search-path directory,
-    /// without the extension (`Init/Data/List`).
-    fn module_paths(&self) -> Result<Vec<String>, Error> {
-        let tt = TermTables::of(&self.pack)?;
-        let modules = self.pack.modules()?;
-        let mut out = Vec::with_capacity(modules.len() as usize);
-        for row in 0..modules.len() {
-            let mut n = modules.get(row)?.name;
-            let mut parts = Vec::new();
-            loop {
-                match tt.name(n)?.view() {
-                    slean_term::NameView::Anonymous => break,
-                    slean_term::NameView::Str(p, s) => {
-                        parts.push(tt.str(s.0)?.to_owned());
-                        n = p.0;
-                    }
-                    slean_term::NameView::Num(p, k) => {
-                        parts.push(tt.name_number_digits(k)?.into_owned());
-                        n = p.0;
-                    }
-                }
-            }
-            parts.reverse();
-            out.push(parts.join("/"));
-        }
-        Ok(out)
-    }
 }
 
 /// spec 017 FR54: the parts of the module that is in the pack `held` (its data parts, or with `ir` its IR parts), the first
