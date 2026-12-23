@@ -123,11 +123,29 @@ pub fn llvm_unavailable(line: u32) -> ! {
     slean_base::panic::abort()
 }
 
+/// The panic of a program's or a library's code whose `case` doesn't name the value it gets (spec 015 FR40).
+const INCOMPLETE_CASE: &[u8] = b"incomplete case";
+
+/// What that panic does first in a process with an interpreter ([`on_incomplete_case`]).
+static RAISE_INCOMPLETE_CASE: slean_base::sync::OnceLock<fn()> = slean_base::sync::OnceLock::new();
+
+/// Has `raise` called before the panic of an incomplete case, as the process starts: it raises the interpreter's error
+/// where an evaluation is there to take it, for a library that `lean` has loaded, and returns elsewhere.
+pub fn on_incomplete_case(raise: fn()) {
+    let _ = RAISE_INCOMPLETE_CASE.set(raise);
+}
+
 /// `lean_internal_panic` of `lean.h`: the C entry; Rust code calls `internal_panic`.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_internal_panic(msg: *const c_char) -> ! {
     // SAFETY: `msg` is a NUL-terminated string (the caller's contract).
-    internal_panic(unsafe { core::ffi::CStr::from_ptr(msg) }.to_bytes())
+    let msg = unsafe { core::ffi::CStr::from_ptr(msg) }.to_bytes();
+    if msg == INCOMPLETE_CASE
+        && let Some(raise) = RAISE_INCOMPLETE_CASE.get()
+    {
+        raise();
+    }
+    internal_panic(msg)
 }
 
 #[abi]
