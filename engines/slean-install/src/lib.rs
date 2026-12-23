@@ -349,7 +349,7 @@ pub fn install(opts: &Install) -> Result<Installed, String> {
     if dir.exists() {
         std::fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
-    std::fs::rename(&part, &dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    slean_base::replace::place(&part, &dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let _ = std::fs::remove_file(&archive);
     let core_unpacked = unpack_core(opts, &dir)?;
     Ok(Installed {

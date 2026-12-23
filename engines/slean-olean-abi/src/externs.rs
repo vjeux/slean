@@ -218,20 +218,15 @@ pub unsafe fn new_state(
     }
 }
 
-/// Write `bytes` to `path` through a temporary file renamed into place, as Lean does (so that a
-/// partially written or still-mapped file is never exposed or modified). One for each write (spec 044
-/// FR49): the modules of a build are threads of one process here.
-fn write_atomically(path: &str, bytes: &[u8]) -> Result<(), String> {
-    let tmp = slean_base::replace::beside(path.as_ref());
-    let written = std::fs::File::create(&tmp).and_then(|mut f| {
-        f.write_all(bytes)?;
-        f.flush()
-    });
-    if written.is_err() {
-        let _ = std::fs::remove_file(&tmp);
+/// `bytes` written as the file at `path`, as Lean's `save` does ([`slean_base::replace::New`]; one for each write, spec
+/// 044 FR49: the modules of a build are threads of one process here), with its words for what goes wrong.
+fn write_whole(path: &str, bytes: &[u8]) -> Result<(), String> {
+    let made = slean_base::replace::New::at(path.as_ref())
+        .and_then(|mut new| new.write_all(bytes).map(|()| new));
+    let Ok(new) = made else {
         return Err(format!("failed to write '{path}': failed to create file"));
-    }
-    if let Err(e) = std::fs::rename(&tmp, path) {
+    };
+    if let Err(e) = new.put() {
         let errno = e.raw_os_error().unwrap_or(0);
         let msg = slean_base::os_error::text(&e);
         return Err(format!("failed to write '{path}': {errno} {msg}"));
@@ -402,7 +397,7 @@ unsafe fn save_unsealed(
                 let Some(bytes) = capture_save(&path, bytes) else {
                     return Ok(None);
                 };
-                write_atomically(&path, &bytes)?;
+                write_whole(&path, &bytes)?;
                 let closures = bytes.get(5) == Some(&3) || (allow && bytes.get(5) == Some(&4));
                 Ok(closures.then(|| crate::valid_cache::digest(&bytes)))
             });

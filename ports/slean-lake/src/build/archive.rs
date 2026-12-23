@@ -60,6 +60,6 @@ pub fn strip_native(dir: &std::path::Path) -> std::io::Result<usize> {
 pub fn mark_archive(dir: &std::path::Path, url: &str) -> std::io::Result<usize> {
     let n = strip_native(dir)?;
     slean_base::observe::mutate("write", &dir.join(ARCHIVE_MARKER));
-    std::fs::write(dir.join(ARCHIVE_MARKER), format!("{url}\n"))?;
+    slean_base::replace::replace_file(&dir.join(ARCHIVE_MARKER), format!("{url}\n").as_bytes())?;
     Ok(n)
 }

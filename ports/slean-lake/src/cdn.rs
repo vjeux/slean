@@ -316,16 +316,17 @@ fn record_check(ws: &Path, toolchain: &str, missed: Option<u64>) {
     let Some(pins) = pins_key(ws) else {
         return;
     };
-    let _ = match missed {
+    let (marker, says) = match missed {
         None => {
             let unbuilt = unbuilt_names(ws).unwrap_or_default();
-            std::fs::write(
+            (
                 marker(ws),
                 format!("{toolchain}\n{pins}unbuilt {unbuilt}\n"),
             )
         }
-        Some(secs) => std::fs::write(offline_marker(ws), format!("{}\n{pins}", now_secs() + secs)),
+        Some(secs) => (offline_marker(ws), format!("{}\n{pins}", now_secs() + secs)),
     };
+    let _ = slean_base::replace::replace_file(&marker, says.as_bytes());
 }
 
 /// `lake --no-cdn` (spec 035 FR16): this process fetches nothing, whatever `SLEAN_CDN` says.

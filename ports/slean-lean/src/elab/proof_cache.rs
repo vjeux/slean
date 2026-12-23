@@ -1813,17 +1813,8 @@ fn file_bytes(key: &Key, enc: &[u8]) -> Vec<u8> {
 /// Writes an encoded entry at `path`, `key`'s; a failure leaves the cache as it was (the write
 /// goes to a temporary file renamed into place).
 fn write_entry(path: &Path, key: &Key, enc: &[u8]) -> bool {
-    let Some(parent) = path.parent() else {
-        return false;
-    };
-    if std::fs::create_dir_all(parent).is_err() {
-        return false;
-    }
-    // (hidden: [`collect`] takes no such file for an entry)
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let tmp = slean_base::replace::beside(&parent.join(format!(".{name}")));
     let bytes = file_bytes(key, enc);
-    let ok = std::fs::write(&tmp, &bytes).is_ok() && std::fs::rename(&tmp, path).is_ok();
+    let ok = slean_base::replace::replace_file(path, &bytes).is_ok();
     if ok {
         note_written(bytes.len() as u64);
     }
@@ -1936,7 +1927,8 @@ fn collect(dir: &Path, max: u64) {
             let Ok(m) = f.metadata() else {
                 continue;
             };
-            if f.file_name().to_string_lossy().starts_with('.') {
+            // (one in the making, which stays when its process ends then)
+            if slean_base::replace::is_part(&f.file_name().to_string_lossy()) {
                 if stale(&m) {
                     let _ = std::fs::remove_file(f.path());
                 }

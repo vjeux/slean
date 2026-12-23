@@ -204,9 +204,7 @@ pub fn save_object(path: &Path, key: &Name, data: lean_obj::Obj) -> Result<(), I
     let pack =
         slean_pack::adapter::module_pack(&dotted(key).unwrap_or_default(), &img, None, vec![])
             .map_err(|e| fail(e.to_string()))?;
-    let tmp = slean_base::replace::beside(path);
-    std::fs::write(&tmp, pack).map_err(|e| fail(e.to_string()))?;
-    std::fs::rename(&tmp, path).map_err(|e| fail(e.to_string()))
+    slean_base::replace::replace_file(path, &pack).map_err(|e| fail(e.to_string()))
 }
 
 /// spec 017 FR46: the value [`save_object`] wrote at `path`, built from the pack's rows, nothing written,

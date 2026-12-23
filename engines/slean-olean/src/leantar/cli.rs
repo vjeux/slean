@@ -285,7 +285,7 @@ pub fn main(args: impl Iterator<Item = String>) -> ! {
         let trace_path = args
             .next()
             .unwrap_or_else(|| help_err("expected FILE.trace"));
-        let mut temp = crate::leantar::TempFile::new(tarfile.into()).unwrap();
+        let mut temp = slean_base::replace::New::at(tarfile.as_ref()).unwrap();
         ltar::pack(
             &basedirs,
             BufWriter::new(&mut *temp),
@@ -295,7 +295,7 @@ pub fn main(args: impl Iterator<Item = String>) -> ! {
             verbose,
         )
         .unwrap();
-        temp.save().unwrap();
+        temp.put().unwrap();
     }
     std::process::exit(0)
 }

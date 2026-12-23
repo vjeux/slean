@@ -818,7 +818,7 @@ fn begin_merge(log: &Path, index: &Path) -> std::io::Result<Option<Pending>> {
     let found = (|| -> std::io::Result<Vec<PathBuf>> {
         // The log moved aside (none when every entry is an orphan's, below).
         let mut logs = Vec::new();
-        match std::fs::rename(log, &moved) {
+        match slean_base::replace::place(log, &moved) {
             Ok(()) => logs.push(moved.clone()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => return Err(e),
@@ -971,16 +971,9 @@ fn finish_merge(p: Pending, max: usize, keyed: &Keyed) -> std::io::Result<()> {
         out.extend_from_slice(INDEX_MAGIC);
         out.extend_from_slice(&keyed.index_mac(&entries));
         out.extend_from_slice(&entries);
-        let tmp = with_suffix(index, &format!(".tmp.{}", std::process::id()));
-        private_mode(
-            std::fs::OpenOptions::new()
-                .write(true)
-                .create(true)
-                .truncate(true),
-        )
-        .open(&tmp)?
-        .write_all(&out)?;
-        std::fs::rename(&tmp, index)?;
+        let mut new = slean_base::replace::New::private(index)?;
+        new.write_all(&out)?;
+        new.put()?;
         for l in &logs {
             std::fs::remove_file(l)?;
         }

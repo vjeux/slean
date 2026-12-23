@@ -4,6 +4,7 @@
 //! `lake build` replays what the object holds. `xtask cdn get` and lake's own use share it.
 
 use crate::cdn::{Entry, PackageRev};
+use slean_base::replace::{place, replace_with};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
@@ -186,7 +187,7 @@ pub fn hydrated(object: &Path, entry: &Entry, cache: &Path) -> Result<PathBuf, S
     written?;
     std::fs::create_dir_all(&tmp).map_err(|e| at(&tmp, &e))?;
     std::fs::write(tmp.join(".slean-hydrated"), b"").map_err(|e| at(&tmp, &e))?;
-    if std::fs::rename(&tmp, &dir).is_err() {
+    if place(&tmp, &dir).is_err() {
         let _ = std::fs::remove_dir_all(&tmp);
         if !marker.is_file() {
             return Err(at(&dir, &"could not be put in place"));
@@ -316,7 +317,7 @@ fn stage_pack(object: &Path, entry: &Entry, holders: &[&Path]) -> Result<(), Str
         if decoded {
             // Unmapped first (Windows renames no mapped file).
             drop(raw);
-            return std::fs::rename(&unpacked, &dst).map_err(|e| err(&dst, &e));
+            return place(&unpacked, &dst).map_err(|e| err(&dst, &e));
         }
         // spec 017 DEC-10: with a `LakeTraces` slot, which [`stage_from`] fills.
         crate::lake_traces::write_with_slots((*raw).as_ref(), &dst)
@@ -395,10 +396,10 @@ fn staging_in(lake_dir: &Path) -> Result<(PathBuf, std::fs::File), String> {
 
 /// `from` moved to `to`: renamed, else (another file system) copied and removed.
 fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
-    if std::fs::rename(from, to).is_ok() {
+    if place(from, to).is_ok() {
         return Ok(());
     }
-    std::fs::copy(from, to)?;
+    replace_with(to, |part| std::fs::copy(from, part).map(|_| ()))?;
     std::fs::remove_file(from)
 }
 
@@ -425,7 +426,7 @@ impl Staged {
             // One whose modules are of another number goes: nothing in it would be read again.
             if outdated(&d.build) {
                 let old = d.staging.with_added_extension("old");
-                if std::fs::rename(&d.build, &old).is_ok() {
+                if place(&d.build, &old).is_ok() {
                     let _ = std::fs::remove_dir_all(&old);
                 }
             }
@@ -436,7 +437,7 @@ impl Staged {
                 && d.build
                     .parent()
                     .is_some_and(|p| std::fs::create_dir_all(p).is_ok())
-                && std::fs::rename(&d.staging, &d.build).is_ok()
+                && place(&d.staging, &d.build).is_ok()
             {
                 done.written += d.files;
                 continue;
@@ -1172,11 +1173,7 @@ fn keep_raw(cache: &Path, entry: &Entry, holders: &[&Path]) {
         perms.set_readonly(true);
         let _ = std::fs::set_permissions(&pack, perms);
     }
-    let part = kept.with_extension(format!("slean.{}.part", std::process::id()));
-    if std::fs::hard_link(&pack, &part).is_ok() {
-        let _ = std::fs::rename(&part, &kept);
-    }
-    let _ = std::fs::remove_file(&part);
+    let _ = replace_with(&kept, |part| std::fs::hard_link(&pack, part));
 }
 
 /// The packages whose build directory a local build wrote into (it is not empty), and whose files are read.

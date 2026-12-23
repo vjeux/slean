@@ -1229,7 +1229,8 @@ fn compile_module(
     #[cfg(windows)]
     write_win_unwind(&mut product, &win_unwind).map_err(|e| format!("{}: {e}", info.name))?;
     let bytes = product.emit().map_err(|e| format!("{}: {e}", info.name))?;
-    std::fs::write(out, bytes).map_err(|e| format!("{}: {e}", out.display()))?;
+    slean_base::replace::replace_file(out, &bytes)
+        .map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(stats)
 }
 
@@ -2207,7 +2208,6 @@ pub fn link_shared_with(
         args.push_str(&format!("\"{p}\"\n"));
     }
     std::fs::write(&rsp, args).map_err(|e| format!("{}: {e}", rsp.display()))?;
-    let tmp = out.with_extension(format!("{tag}.tmp"));
     let mut cc = std::process::Command::new(if cfg!(windows) { "clang" } else { "cc" });
     if cfg!(target_vendor = "apple") {
         // Mach-O (spec 035 FR7): references to the host slean resolve when the library is
@@ -2221,23 +2221,20 @@ pub fn link_shared_with(
     } else {
         cc.args(["-shared", "-Wl,-Bsymbolic"]);
     }
-    let status = cc
-        .args(extra)
-        .arg("-o")
-        .arg(&tmp)
-        .arg(format!("@{}", rsp.display()))
-        .status()
-        .map_err(|e| format!("cc: {e}"))?;
+    cc.args(extra);
+    use std::io::Error;
+    let linked = slean_base::replace::replace_with(out, |part| {
+        let link = cc.arg("-o").arg(part).arg(format!("@{}", rsp.display()));
+        let status = link
+            .status()
+            .map_err(|e| Error::other(format!("cc: {e}")))?;
+        if !status.success() {
+            return Err(Error::other(format!("cc -shared failed: {status}")));
+        }
+        slean_olean::seal::seal_as_with(key, part, out).map_err(Error::other)
+    });
     let _ = std::fs::remove_file(&rsp);
-    if !status.success() {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(format!("cc -shared failed: {status}"));
-    }
-    if let Err(e) = slean_olean::seal::seal_as_with(key, &tmp, out) {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(e);
-    }
-    std::fs::rename(&tmp, out).map_err(|e| format!("{}: {e}", out.display()))
+    linked.map_err(|e| format!("{}: {e}", out.display()))
 }
 
 /// A tag no other link or seal of this process or of another running one uses: the process id and

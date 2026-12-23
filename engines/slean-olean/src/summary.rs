@@ -518,21 +518,19 @@ fn sealed_prefix(seal_file: &std::path::Path, bytes: &[u8], key: &[u8; 32]) -> u
     }
 }
 
-/// Seals the log's bytes `bytes` (all of its entries checked), through a file renamed into place.
+/// Seals the log's bytes `bytes` (all of its entries checked).
 fn write_seal(seal_file: &std::path::Path, bytes: &[u8], key: &[u8; 32]) {
-    #[cfg(unix)]
-    use std::os::unix::fs::OpenOptionsExt;
     let mut s = (bytes.len() as u64).to_le_bytes().to_vec();
     s.extend_from_slice(&prefix_seal(key, bytes));
-    let tmp = seal_file.with_extension(format!("seal.{}", std::process::id()));
-    let mut opts = std::fs::OpenOptions::new();
-    opts.create(true).write(true).truncate(true);
-    #[cfg(unix)]
-    opts.mode(0o600);
-    let written = opts.open(&tmp).and_then(|mut f| f.write_all(&s));
-    if written.is_err() || std::fs::rename(&tmp, seal_file).is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
+    let _ = replaced(seal_file, &[&s]);
+}
+
+/// `parts`, one after the other, as the file at `path`, for its user alone to read, in place of the one there: what has
+/// that open or mapped keeps its bytes ([`Log`]).
+fn replaced(path: &std::path::Path, parts: &[&[u8]]) -> std::io::Result<()> {
+    let mut new = slean_base::replace::New::private(path)?;
+    parts.iter().try_for_each(|part| new.write_all(part))?;
+    new.put()
 }
 
 /// The shard of `library`, its log read and checked the first time.
@@ -644,12 +642,7 @@ fn compacted(
         let len = u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize;
         out.extend_from_slice(bytes.get(at..at + 4 + len)?);
     }
-    let tmp = log.with_extension(format!("log.{}", std::process::id()));
-    std::fs::write(&tmp, &out).ok()?;
-    if std::fs::rename(&tmp, log).is_err() {
-        let _ = std::fs::remove_file(&tmp);
-        return None;
-    }
+    replaced(log, &[&out]).ok()?;
     write_seal(seal_file, &out, key);
     Some(out)
 }
@@ -820,38 +813,20 @@ pub fn footprint() -> (usize, usize) {
     (logs, maps)
 }
 
-/// Appends `entry` to the log in one write. A new or oversized log is started afresh, with the
-/// magic, as another file renamed into place: a process mapping the old one keeps its bytes
-/// ([`Log`]; truncated in place, its pages past the new end would fault).
+/// Appends `entry` to the log in one write. A new log, or one past its bound, is started afresh, with the magic, as
+/// another file: cut short in place, the pages past its new end would fault in a process that has it mapped.
 fn append(path: &std::path::Path, entry: &[u8]) -> std::io::Result<()> {
-    #[cfg(unix)]
-    use std::os::unix::fs::OpenOptionsExt;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
     let len = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-    let fresh = len == 0 || len > LOG_MAX;
-    let target = if fresh {
-        path.with_extension(format!("log.{}", std::process::id()))
-    } else {
-        path.to_path_buf()
-    };
-    let mut opts = std::fs::OpenOptions::new();
-    opts.create(true).write(true).append(!fresh).truncate(fresh);
-    #[cfg(unix)]
-    opts.mode(0o600);
-    let mut f = opts.open(&target)?;
-    let mut buf = Vec::with_capacity(MAGIC.len() + entry.len());
-    if fresh {
-        buf.extend_from_slice(MAGIC);
+    if len == 0 || len > LOG_MAX {
+        return replaced(path, &[MAGIC, entry]);
     }
-    buf.extend_from_slice(entry);
-    f.write_all(&buf)?;
-    if fresh && let Err(e) = std::fs::rename(&target, path) {
-        let _ = std::fs::remove_file(&target);
-        return Err(e);
-    }
-    Ok(())
+    std::fs::File::options()
+        .append(true)
+        .open(path)?
+        .write_all(entry)
 }
 
 #[cfg(test)]

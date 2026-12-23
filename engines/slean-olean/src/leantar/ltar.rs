@@ -1,7 +1,6 @@
 //! Port of leangz v0.1.20's `src/ltar.rs` (Copyright Mario Carneiro, Apache 2.0): the `.ltar`
 //! archive format.
 
-use crate::leantar::TempFile;
 use crate::leantar::byteorder::{LE, ReadBytesExt, WriteBytesExt};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -9,6 +8,7 @@ use std::io::{self, BufRead, ErrorKind, Seek, Write};
 use std::path::{Path, PathBuf};
 
 use crate::leantar::lgz;
+use slean_base::replace::New;
 
 #[cfg(feature = "zstd")]
 const COMPRESSION_LEVEL: i32 = 19;
@@ -528,7 +528,7 @@ pub fn unpack<R: BufRead + Seek>(
     } else {
         cached_create_dir_all(trace_path.parent().ok_or(UnpackError::BadLtar)?)?;
         if version < LtarVersion::V2 {
-            let mut file = TempFile::new(trace_path)?;
+            let mut file = New::at(&trace_path)?;
             write!(&mut file, "{trace}")?;
             uncommitted.push(file);
         } else {
@@ -584,10 +584,10 @@ pub fn unpack<R: BufRead + Seek>(
         }
     }
     let mut rollback = vec![];
-    if let Err(e) = uncommitted
-        .into_iter()
-        .try_for_each(|file| file.save().map(|path| rollback.push(path)))
-    {
+    if let Err(e) = uncommitted.into_iter().try_for_each(|file| {
+        let path = file.path().to_owned();
+        file.put().map(|()| rollback.push(path))
+    }) {
         rollback
             .into_iter()
             .for_each(|file| drop(std::fs::remove_file(file)));
@@ -607,7 +607,7 @@ fn unpack_one<R: BufRead>(
     compression: u8,
     extra: Vec<PathBuf>,
     buf: &mut Vec<u8>,
-    uncommitted: &mut Vec<TempFile>,
+    uncommitted: &mut Vec<New>,
     #[cfg(all(feature = "zstd", feature = "zstd-dict"))] dict: &zstd::dict::DecoderDictionary<'_>,
 ) -> Result<(), UnpackError> {
     if verbose {
@@ -624,7 +624,7 @@ fn unpack_one<R: BufRead>(
             let reader = std::io::Cursor::new(&**buf);
             #[cfg(feature = "zstd")]
             let reader = zstd::stream::Decoder::new(reader)?;
-            let mut file = TempFile::new(path)?;
+            let mut file = New::at(&path)?;
             if let Some(hash) = trace_override {
                 // The depHash was stripped from this opaque trace at pack time; parse the
                 // JSON straight out of the decompression stream and splice it back in,
@@ -656,13 +656,13 @@ fn unpack_one<R: BufRead>(
             let reader = zstd::stream::Decoder::new(reader)?;
             let (buf, ranges) = lgz::decompress(reader, extra.len() + 1);
             for (r, path) in ranges.into_iter().zip([path].into_iter().chain(extra)) {
-                let mut file = TempFile::new(path)?;
+                let mut file = New::at(&path)?;
                 file.write_all(&buf[r])?;
                 uncommitted.push(file);
             }
         }
         COMPRESSION_HASH_PLAIN => {
-            let mut file = TempFile::new(path)?;
+            let mut file = New::at(&path)?;
             let trace = trace_override.unwrap_or(tarfile.read_u64::<LE>()?);
             write!(&mut file, "{trace}")?;
             uncommitted.push(file);
@@ -672,7 +672,7 @@ fn unpack_one<R: BufRead>(
             let b = BuildTraceV2 {
                 dep_hash: HashDec(trace),
             };
-            let mut file = TempFile::new(path)?;
+            let mut file = New::at(&path)?;
             file.write_all(&serde_json::to_vec(&b).unwrap())?;
             uncommitted.push(file);
         }
@@ -729,7 +729,7 @@ fn unpack_one<R: BufRead>(
                 }
             }
             let b = BuildTraceV3::from_hash(hash, Some(Outputs::LeanModule(m)));
-            let mut file = TempFile::new(path)?;
+            let mut file = New::at(&path)?;
             file.write_all(&serde_json::to_vec(&b).unwrap())?;
             uncommitted.push(file);
         }

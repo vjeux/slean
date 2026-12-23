@@ -2172,7 +2172,7 @@ pub fn lean_io_rename(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
     // `rename` on Unix, `MoveFileExW` replacing an existing file on Windows (std's `rename`)
     crate::runs::effect_on(f.as_ref());
     crate::runs::effect_on(t.as_ref());
-    let r = std::fs::rename(f.as_ref(), t.as_ref());
+    let r = slean_base::replace::place((*f).as_ref(), (*t).as_ref());
     saw_change(crate::observe::outside(), "rename", from, Some(&*f), &r);
     saw_change(seen, "rename", to, Some(&*f), &r);
     match r {

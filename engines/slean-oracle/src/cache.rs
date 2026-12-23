@@ -70,17 +70,7 @@ impl Cache {
     }
 }
 
-/// Writes a file through a temporary name in the same directory and a rename, so that a
-/// reader never sees a partial file.
+/// [`slean_base::replace::replace_file`], its error with the file's name.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let dir = path.parent().ok_or("a path without a parent")?;
-    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let tmp = dir.join(format!(
-        ".{}.tmp.{}.{:?}",
-        path.file_name().unwrap().to_string_lossy(),
-        std::process::id(),
-        std::thread::current().id()
-    ));
-    std::fs::write(&tmp, bytes).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+    slean_base::replace::replace_file(path, bytes).map_err(|e| format!("{}: {e}", path.display()))
 }

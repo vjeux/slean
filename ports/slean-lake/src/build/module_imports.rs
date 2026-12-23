@@ -3157,6 +3157,35 @@ fn json_value(j: &lean_types::lean::data::json::basic::Json) -> Option<serde_jso
         .filter(serde_json::Value::is_object)
 }
 
+/// spec 031 FR60, spec 017 FR77: the cached artifact `src` put at `dst`, with `hash`, its content's, in the hash file
+/// beside it as Lake's `restoreArtifact` writes it. The hash of the file before goes first: a build that ends in between
+/// leaves none, never the one of another file. Without one (the module's `.slean`, cached under its parts') none is left
+/// to be read, in its pack neither (spec 031 FR117, spec 017 FR60).
+fn put_restored(
+    src: &std::path::Path,
+    dst: &std::path::Path,
+    hash: Option<u64>,
+) -> std::io::Result<()> {
+    let hash_file = std::path::PathBuf::from(format!("{}.hash", dst.display()));
+    let forget = || match slean_pack::lake_traces::clear(&hash_file) {
+        true => Ok(()),
+        false => std::fs::remove_file(&hash_file).or_else(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => Ok(()),
+            _ => Err(e),
+        }),
+    };
+    forget()?;
+    slean_base::replace::replace_with(dst, |part| std::fs::copy(src, part).map(|_| ()))?;
+    let Some(hash) = hash else {
+        return forget();
+    };
+    let text = crate::util::string::lower_hex_u64(hash);
+    match slean_pack::lake_traces::put(&hash_file, text.as_bytes()) {
+        true => Ok(()),
+        false => slean_base::replace::replace_file(&hash_file, text.as_bytes()),
+    }
+}
+
 /// spec 017 FR45: [`fetch_from_cache`] for a module whose cache entry holds its `.slean`
 /// ([`cache_native_artifacts_in`]): the outputs this input recorded (the saved trace's, else the
 /// cache's), whose parts' hashes name the cached `.slean`; the log replayed or the fetch trace
@@ -3262,7 +3291,6 @@ fn restore_native_in(
     let restored: Vec<std::path::PathBuf> = copies.iter().map(|(_, dst)| dst.clone()).collect();
     for (src, dst) in copies {
         crate::plan::obs::mutate("write", &dst);
-        let tmp = slean_base::replace::beside(&dst);
         // spec 031 FR60: a cached artifact is named after its content's hash, which goes in the
         // hash file beside the restored one, as Lake's `restoreArtifact` writes it: a hash file
         // left by the workspace's earlier build made the jobs reading the artifact (its `.c`'s
@@ -3275,39 +3303,8 @@ fn restore_native_in(
             .and_then(|n| n.split_once('.'))
             .filter(|(h, _)| h.len() == 16)
             .and_then(|(h, _)| u64::from_str_radix(h, 16).ok());
-        let r = dst
-            .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|()| std::fs::copy(&src, &tmp))
-            .and_then(|_| std::fs::rename(&tmp, &dst))
-            .and_then(|()| {
-                let hash_file = std::path::PathBuf::from(format!("{}.hash", dst.display()));
-                match hash {
-                    Some(h) if dst != copies_pack => crate::build::common::write_file_hash(
-                        lean_types::init::system::file_path::FilePath::mk(LString::new(
-                            &dst.to_string_lossy(),
-                        )),
-                        h,
-                    )
-                    .map_err(|e| {
-                        std::io::Error::other(
-                            slean_init::system::init::system::io_error::to_string(e)
-                                .as_str()
-                                .to_string(),
-                        )
-                    }),
-                    // No hash of its own (the module's `.slean`, cached under its parts'):
-                    // none is left beside it to be read (spec 031 FR117: nor in its pack,
-                    // spec 017 FR60).
-                    _ if slean_pack::lake_traces::clear(&hash_file) => Ok(()),
-                    _ => match std::fs::remove_file(&hash_file) {
-                        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
-                        _ => Ok(()),
-                    },
-                }
-            });
+        let r = put_restored(&src, &dst, hash.filter(|_| dst != copies_pack));
         if let Err(e) = r {
-            let _ = std::fs::remove_file(&tmp);
             return Err(jm.log.error(&format!(
                 "failed to restore artifact {}: {e}",
                 src.display()
@@ -6405,6 +6402,33 @@ mod tests {
             assert!(!counts(), "{outputs}");
         }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 017 FR77: Lake believes the hash beside an artifact without looking at the file. While a restored one takes
+    /// the place of the file before there's none, so that a build stopped then leaves none; after that it's the new
+    /// file's. Red first: the earlier file's stayed until the new one was there.
+    #[test]
+    fn a_restored_artifact_never_has_the_hash_of_the_one_before() {
+        let d = std::env::temp_dir().join(format!("slean-lake-restored-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (dst, hash_file) = (d.join("a.o"), d.join("a.o.hash"));
+        let hash = || std::fs::read_to_string(&hash_file).ok();
+        let one = crate::build::trace::of_bytes(b"one");
+        std::fs::write(&dst, "one").unwrap();
+        std::fs::write(&hash_file, format!("{one:016x}")).unwrap();
+        // (nothing to copy: it ends in between)
+        assert!(put_restored(&d.join("gone"), &dst, Some(1)).is_err());
+        assert_eq!(std::fs::read_to_string(&dst).unwrap(), "one");
+        assert_eq!(hash(), None);
+        let two = crate::build::trace::of_bytes(b"two");
+        let cached = d.join(format!("{two:016x}.o"));
+        std::fs::write(&cached, "two").unwrap();
+        put_restored(&cached, &dst, Some(two)).unwrap();
+        assert_eq!(std::fs::read_to_string(&dst).unwrap(), "two");
+        assert_eq!(hash(), Some(format!("{two:016x}")));
+        put_restored(&cached, &dst, None).unwrap();
+        assert_eq!(hash(), None);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// spec 031 FR18: a library linked with others is asked about once for each of them, not once for

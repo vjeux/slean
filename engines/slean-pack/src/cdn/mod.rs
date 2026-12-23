@@ -407,7 +407,7 @@ impl Fetcher {
             lock.as_ref(),
             &|p| verify_asset(p, asset),
         )?;
-        std::fs::rename(&part, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
+        slean_base::replace::place(&part, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
         log(&format!(
             "slean-cdn: fetched {what} ({} bytes) from {url}",
             asset.size

@@ -71,32 +71,11 @@ enum Unpack {
 /// no handle opened only to read, "Access is denied"), renamed over `dest` once unmapped, and the
 /// directory synced, so that a crash right after cannot lose the rename.
 fn unpack_into(dest: &Path, bytes: &Backing) -> Result<(), Unpack> {
-    let tmp = slean_base::replace::beside(dest);
-    let made = (|| {
-        let file = std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create_new(true)
-            .open(&tmp)
-            .map_err(Unpack::Io)?;
-        let raw = decode_into(bytes, &file)?;
-        raw.flush().map_err(Unpack::Io)?;
-        drop(raw);
-        file.sync_all().map_err(Unpack::Io)?;
-        drop(file);
-        std::fs::rename(&tmp, dest).map_err(Unpack::Io)
-    })();
-    if made.is_err() {
-        let _ = std::fs::remove_file(&tmp);
-        return made;
-    }
-    // A directory opened for syncing (not on every system: Windows opens no directory as a file).
-    if let Some(dir) = dest.parent()
-        && let Ok(d) = std::fs::File::open(dir)
-    {
-        let _ = d.sync_all();
-    }
-    Ok(())
+    let new = slean_base::replace::New::at(dest).map_err(Unpack::Io)?;
+    let raw = decode_into(bytes, &new)?;
+    raw.flush().map_err(Unpack::Io)?;
+    drop(raw);
+    new.put_on_disk().map_err(Unpack::Io)
 }
 
 /// spec 017 FR67: the file at `path` mapped read-only (read, where it cannot be mapped): a
