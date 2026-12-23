@@ -774,6 +774,13 @@ pub fn debug(flag: &str) -> bool {
     items(SLEAN_DEBUG).iter().any(|f| f == flag)
 }
 
+/// Whether what slean knows or answers a quicker way is found again, or looked at once more:
+/// `SLEAN_DEBUG=recheck` (spec 014 FR81, spec 027 FR43 and FR57).
+pub fn rechecking() -> bool {
+    static ON: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
+    *ON.get_or_init(|| debug("recheck"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

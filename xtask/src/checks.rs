@@ -112,6 +112,17 @@ pub(crate) const TABLE: Table = &[
         "oracle ir-fuzz --slean {toolchain} --stock {stock} --seed {seed} --cases 540 --jobs 20",
         Every(1, 5),
     ),
+    // What slean keeps, or answers a quicker way than Lean, is looked at once more, and another answer ends the
+    // process. (In the two left out the kernel says that its second look decided nothing.)
+    (
+        "oracle lean-tests --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck \
+         --exclude kernel_is_def_eq_equiv_manager",
+        Every(1, 4),
+    ),
+    (
+        "oracle slean-tests --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
+        Every(1, 3),
+    ),
     (
         "oracle lean-bench --strict --no-latest --slean {lean}",
         Every(1, 5),

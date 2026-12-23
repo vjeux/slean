@@ -261,7 +261,7 @@ pub(crate) fn add_checked(env: &Environment, d: &LDecl) -> R<Environment> {
 /// [`add_checked`]'s verdict; under `SLEAN_DEBUG=recheck`, checked again (spec 014 FR81).
 fn decide(env: &Environment, d: &LDecl) -> R<Environment> {
     let (r, how) = decide_cached(env, d);
-    if recheck() {
+    if slean_base::rechecking() {
         recheck_decl(env, d, how);
     }
     r
@@ -274,12 +274,6 @@ enum Decided {
     Rejected,
     /// A limit or a cancellation stopped it, or the kernel declined it: no verdict.
     Undecided,
-}
-
-/// `SLEAN_DEBUG=recheck` (spec 014 FR81).
-fn recheck() -> bool {
-    static ON: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
-    *ON.get_or_init(|| slean_base::debug("recheck"))
 }
 
 /// [`decide`]'s verdict, on the caches.

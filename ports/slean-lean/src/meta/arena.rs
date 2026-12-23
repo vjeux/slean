@@ -4697,7 +4697,37 @@ pub enum DefEq {
 /// spec 027 FR20, spec 006 FR11): the old Obj `ExprDefEq` engine is deleted; every call runs on
 /// `slean-meta-arena::defeq`, but where the answer is at hand and nothing is traced
 /// ([`is_def_eq_at_hand`]): equal terms, two sorts, two literals, two bound variables.
+///
+/// `checkpointDefEq`: a no, and an exception that a `try` catches, leave the metavariables and the postponed
+/// constraints as they were. Under `SLEAN_DEBUG=recheck` anything else panics.
 pub fn is_def_eq_native(
+    m: &mut MetaM<'_>,
+    question: DefEq,
+    t: Expr,
+    s: Expr,
+) -> crate::meta::imports::MetaResult<bool> {
+    if question == DefEq::Aux || !slean_base::rechecking() {
+        return is_def_eq_answer(m, question, t, s);
+    }
+    let before = (m.mctx(), crate::meta::meta_basic::get_postponed(m));
+    let r = is_def_eq_answer(m, question, t.clone(), s.clone());
+    let no = match &r {
+        Ok(b) => !b,
+        Err(ex) => crate::meta::meta_basic::caught(ex),
+    };
+    let after = (m.mctx(), crate::meta::meta_basic::get_postponed(m));
+    let same =
+        after.0.as_obj().ptr_eq(before.0.as_obj()) && after.1.as_obj().ptr_eq(before.1.as_obj());
+    assert!(
+        !no || same,
+        "slean recheck: `isDefEq` failed and left other metavariables than it found: {} =?= {}",
+        crate::meta::imports::expr_dbg_to_string(&t).as_str(),
+        crate::meta::imports::expr_dbg_to_string(&s).as_str(),
+    );
+    r
+}
+
+fn is_def_eq_answer(
     m: &mut MetaM<'_>,
     question: DefEq,
     t: Expr,
@@ -4760,7 +4790,16 @@ fn is_def_eq_at_hand(
         m.check_system("isDefEq")?;
         match (t.view(), s.view()) {
             (ExprView::Sort { u }, ExprView::Sort { u: v }) if !known => {
-                sorts_def_eq(m, question, t, s, u, v)
+                // `checkpointDefEq`: what a failure assigned or postponed is taken back. (Without a universe
+                // metavariable it leaves nothing.)
+                let leaves = u.has_mvar() || v.has_mvar();
+                if question == DefEq::Whole && leaves {
+                    crate::meta::meta_basic::checkpoint_def_eq(m, true, |m| {
+                        sorts_def_eq(m, question, t, s, u, v)
+                    })
+                } else {
+                    sorts_def_eq(m, question, t, s, u, v)
+                }
             }
             _ => Ok(known),
         }

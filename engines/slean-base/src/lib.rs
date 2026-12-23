@@ -64,7 +64,7 @@ pub mod utf16;
 /// spec 010 FR11: the bytes of a character.
 pub mod utf8;
 pub use cache::Cache;
-pub use env::{LogTarget, debug, log, off, tune};
+pub use env::{LogTarget, debug, log, off, rechecking, tune};
 
 /// std's `eprintln!`, for code a session may run: a thread that stops for good in the middle of it
 /// doesn't keep the lock of the process's standard error (spec 044 FR10).
