@@ -48,6 +48,8 @@ def main : IO Unit := do
   show' "environ" (fun a => s!"{a.any (·.1 == "NEW")} {a.all (·.1 != "")}") osEnviron
   show' "a child" (fun o => o.stdout) (IO.Process.output { cmd := "/bin/sh", args := #["-c", "echo ${#NEW}"] })
   show' "hostname" id osGetHostname
+  -- (its own, whatever the suite runs at: anyone may take the lowest)
+  show' "setpriority 19" unit (osSetPriority 0 19)
   for p in [0, 1, 999999999, 4294967296, 18446744073709551615] do show' s!"getpriority {p}" (fun p => s!"{p}") (osGetPriority p)
   for p in [(0 : Int64), -100, 20, 100, 2147483648, -2147483649] do
     show' s!"setpriority {p}" unit (osSetPriority 0 p)
