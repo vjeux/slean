@@ -254,6 +254,44 @@ pub fn machine_capacity(bytes_per_worker: u64) -> usize {
     n.max(1)
 }
 
+/// The memory workers hold together where part of it is the same for however many run (Lake's
+/// module workers: the imports every session shares, spec 010 FR58): `shared` bytes once, `each`
+/// bytes for every worker past them, and never fewer workers than one for each
+/// `never_fewer_than_one_per` bytes, so that a small machine loses nothing to the shared part.
+#[derive(Clone, Copy)]
+pub struct WorkersMemory {
+    pub shared: u64,
+    pub each: u64,
+    pub never_fewer_than_one_per: u64,
+}
+
+impl WorkersMemory {
+    /// How many workers `total` bytes hold, by this memory alone (it may be none).
+    fn room(self, total: u64) -> usize {
+        let past_shared = total.saturating_sub(self.shared) / self.each.max(1);
+        let floor = total / self.never_fewer_than_one_per.max(1);
+        usize::try_from(past_shared.max(floor)).unwrap_or(usize::MAX)
+    }
+}
+
+/// [`capacity`] for workers whose memory is part shared ([`WorkersMemory`]).
+pub fn capacity_sharing(items: usize, memory: WorkersMemory) -> usize {
+    let mut n = budget().min(items);
+    if let Some(total) = crate::mem::total() {
+        n = n.min(memory.room(total));
+    }
+    n.max(1)
+}
+
+/// [`machine_capacity`] for workers whose memory is part shared ([`WorkersMemory`]).
+pub fn machine_capacity_sharing(memory: WorkersMemory) -> usize {
+    let mut n = processors();
+    if let Some(total) = crate::mem::total() {
+        n = n.min(memory.room(total));
+    }
+    n.max(1)
+}
+
 /// [`Budget::acquire`] on the process's budget: helpers for `items` items, each worker holding
 /// `bytes_per_worker` bytes, within the memory's room now.
 pub fn acquire_for_work(items: usize, bytes_per_worker: u64) -> Permits<'static> {
@@ -919,5 +957,26 @@ mod tests {
         assert_eq!(high_water(32), 16, "two items for each thread: all at once");
         assert!(high_water(33) < 16, "more: the square root first");
         assert_eq!(b.taken(), 0);
+    }
+
+    /// spec 010 FR58: workers that share part of their memory get one for each of their own
+    /// share past the shared part, and never fewer than the floor gives a small machine. The
+    /// totals are what real machines of 8 to 64 GB report (their kernel keeps about 3%), and
+    /// the memory is Lake's measured one (7.5 GiB shared, 1.7 GiB a module, one for each 4 GiB at
+    /// least).
+    #[test]
+    fn workers_sharing_memory_get_what_the_room_past_the_shared_part_holds() {
+        let m = WorkersMemory {
+            shared: 15 << 29,
+            each: 1740 << 20,
+            never_fewer_than_one_per: 4 << 30,
+        };
+        let machine = |gb: u64| m.room((gb << 30) * 97 / 100);
+        assert_eq!(machine(8), 1, "8 GB: as before");
+        assert_eq!(machine(16), 4, "16 GB");
+        assert_eq!(machine(24), 9, "24 GB");
+        assert_eq!(machine(32), 13, "32 GB");
+        assert_eq!(machine(64), 32, "64 GB");
+        assert_eq!(m.room(0), 0, "nothing holds none; the callers keep one");
     }
 }

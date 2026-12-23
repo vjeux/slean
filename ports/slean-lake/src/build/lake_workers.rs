@@ -492,20 +492,33 @@ pub fn threads() -> usize {
     slean_base::concurrency::budget()
 }
 
-/// What a module's build holds at most, as the workers' sizing counts it: 4 GiB.
-const MODULE_BYTES: u64 = 4 << 30;
+/// spec 010 FR58: what a build's modules hold, measured on cold builds of Mathlib. The imports
+/// every session shares are there however many modules run, and so are the imports a worker
+/// process holds again once a build passes its budget (spec 044 FR35); together they are most
+/// of a small machine's peak, which the files running at once only add to. The count leaves
+/// 7.5 GiB for that shared part and 1.7 GiB for each module past it, and a machine never gets
+/// fewer than one module for each 4 GiB, which is what it got before. Sixteen GB then runs four
+/// files at once and 32 GB thirteen. Counting 4 GiB a module alone ran seven files at once on
+/// a 32 GB machine with sixteen cores; counting five files into 16 GB put its peak a little
+/// past what such a machine can give a build.
+const MODULE_MEMORY: slean_base::concurrency::WorkersMemory =
+    slean_base::concurrency::WorkersMemory {
+        shared: 15 << 29,
+        each: 1740 << 20,
+        never_fewer_than_one_per: 4 << 30,
+    };
 
 /// How many modules a build runs at once in its workers: as many as the process's thread budget
-/// and its memory's room for [`MODULE_BYTES`] each allow (spec 010 FR58); its workers are
+/// and its memory's room for [`MODULE_MEMORY`] allow (spec 010 FR58); its workers are
 /// `ceil(count / AT_ONCE)`.
 pub fn count() -> usize {
-    slean_base::concurrency::capacity(usize::MAX, MODULE_BYTES)
+    slean_base::concurrency::capacity_sharing(usize::MAX, MODULE_MEMORY)
 }
 
 /// spec 031 FR104: the machine's lanes, the same for every build on it: one per processor, and at
-/// most one per [`MODULE_BYTES`] of its memory (spec 010 FR58).
+/// most what its memory holds by [`MODULE_MEMORY`] (spec 010 FR58).
 pub fn machine_count() -> usize {
-    slean_base::concurrency::machine_capacity(MODULE_BYTES)
+    slean_base::concurrency::machine_capacity_sharing(MODULE_MEMORY)
 }
 
 /// spec 044 FR35: the build's memory budget (MiB): half the machine's memory (its cgroup's limit

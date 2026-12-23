@@ -866,15 +866,51 @@ impl TaskManager {
                 let next = match next {
                     Ok(next) => next,
                     Err(at_most) => {
+                        // spec 010 FR16, FR18: a worker held back gives back what its heap no
+                        // longer uses, on the same delays as an idle one, and without the lock.
+                        // Tasks waiting in the queue are not work this worker may run, and in a
+                        // build they kept every worker past the seats from ever collecting: a cold
+                        // Mathlib with sixteen files at once held 28.5 GB at its peak, and 19.9 to
+                        // 21.1 GB with the held-back workers collecting. It waits no longer than
+                        // whichever comes first, the clock that lets one more task run or its
+                        // collect, and the wait's end is not its reason, so the queue and shutdown
+                        // are asked again before it collects; a worker that collected is no longer
+                        // warm (FR37). It stops counting as looking after the queue first: a
+                        // notification sent while it collects would find nobody waiting.
+                        let collect_after = collect_in.map(|after| {
+                            after.max(COLLECT_EVERY.saturating_sub(collected.elapsed()))
+                        });
+                        let wait = match (at_most, collect_after) {
+                            (Some(a), Some(c)) => Some(a.min(c)),
+                            (a, c) => a.or(c),
+                        };
                         st.queue_waiters += 1;
                         st.timed_queue_waiters += u32::from(at_most.is_some());
-                        match at_most {
-                            Some(d) => _ = lock.wait_timeout(&self.queue_cv, d),
-                            None => lock.wait(&self.queue_cv),
-                        }
+                        let timed_out = match wait {
+                            Some(d) => lock.wait_timeout(&self.queue_cv, d),
+                            None => {
+                                lock.wait(&self.queue_cv);
+                                false
+                            }
+                        };
                         let st = self.st();
                         st.queue_waiters -= 1;
                         st.timed_queue_waiters -= u32::from(at_most.is_some());
+                        let due = collect_after.is_some_and(|c| wait == Some(c));
+                        if timed_out
+                            && due
+                            && st.queues_size != 0
+                            && !self.shutting_down.load(Ordering::Relaxed)
+                            && st.next().is_err()
+                        {
+                            lock.unlock();
+                            run_idle_hooks();
+                            let pending = crate::alloc::collect();
+                            collected = Instant::now();
+                            lock.lock();
+                            collect_in = pending.then_some(purge_after);
+                            ran_task = false;
+                        }
                         continue;
                     }
                 };
