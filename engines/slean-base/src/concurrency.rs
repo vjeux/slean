@@ -2,7 +2,7 @@
 //! import's maps and its packs' parts, a pack's sections, a store's chunks, a shim's
 //! compilation, Lake's module workers): `budget()` threads, the calling thread included, and, for
 //! work whose helpers each hold memory, what the process's memory has room for now
-//! (`memory_headroom`). Work says how much it has (its items, and for memory-heavy work the bytes a
+//! (`mem::available`). Work says how much it has (its items, and for memory-heavy work the bytes a
 //! worker holds); the budget decides how many threads take it: no caller names a thread count of
 //! its own. A request never blocks: it lends what is left, possibly no helper,
 //! and the work then runs on the asking thread. A burst's helpers are threads started for it, only
@@ -255,12 +255,6 @@ pub fn budget() -> usize {
     process().cap().min(at_most())
 }
 
-/// The bytes the process has room for now (slean-base's `mem::available`: the machine's available
-/// memory, or less under its cgroup's limits); `None` where unknown.
-pub fn memory_headroom() -> Option<u64> {
-    crate::mem::available()
-}
-
 /// How many workers `items` items of work get at most, each holding `bytes_per_worker` bytes (0:
 /// threads alone count): the budget's threads, the items and what the process's memory holds (its
 /// total, slean-base's `mem::total`: the workers' own memory is part of what is used once they
@@ -269,10 +263,8 @@ pub fn memory_headroom() -> Option<u64> {
 /// spec 031 FR104) rather than borrows helpers ([`acquire_for_work`]).
 pub fn capacity(items: usize, bytes_per_worker: u64) -> usize {
     let mut n = budget().min(items);
-    if bytes_per_worker > 0
-        && let Some(total) = crate::mem::total()
-    {
-        n = n.min(usize::try_from(total / bytes_per_worker).unwrap_or(usize::MAX));
+    if bytes_per_worker > 0 {
+        n = n.min(usize::try_from(crate::mem::total() / bytes_per_worker).unwrap_or(usize::MAX));
     }
     n.max(1)
 }
@@ -282,10 +274,8 @@ pub fn capacity(items: usize, bytes_per_worker: u64) -> usize {
 /// (slean-base's `mem::total`: the machine's, or less under the cgroup's limit), at least 1.
 pub fn machine_capacity(bytes_per_worker: u64) -> usize {
     let mut n = processors();
-    if bytes_per_worker > 0
-        && let Some(total) = crate::mem::total()
-    {
-        n = n.min(usize::try_from(total / bytes_per_worker).unwrap_or(usize::MAX));
+    if bytes_per_worker > 0 {
+        n = n.min(usize::try_from(crate::mem::total() / bytes_per_worker).unwrap_or(usize::MAX));
     }
     n.max(1)
 }
@@ -313,29 +303,21 @@ impl WorkersMemory {
 /// [`capacity`] for workers whose memory is part shared ([`WorkersMemory`]).
 pub fn capacity_sharing(items: usize, memory: WorkersMemory) -> usize {
     let mut n = budget().min(items);
-    if let Some(total) = crate::mem::total() {
-        n = n.min(memory.room(total));
-    }
+    n = n.min(memory.room(crate::mem::total()));
     n.max(1)
 }
 
 /// [`machine_capacity`] for workers whose memory is part shared ([`WorkersMemory`]).
 pub fn machine_capacity_sharing(memory: WorkersMemory) -> usize {
     let mut n = processors();
-    if let Some(total) = crate::mem::total() {
-        n = n.min(memory.room(total));
-    }
+    n = n.min(memory.room(crate::mem::total()));
     n.max(1)
 }
 
 /// [`Budget::acquire`] on the process's budget: helpers for `items` items, each worker holding
 /// `bytes_per_worker` bytes, within the memory's room now.
 pub fn acquire_for_work(items: usize, bytes_per_worker: u64) -> Permits<'static> {
-    let headroom = if bytes_per_worker > 0 {
-        memory_headroom()
-    } else {
-        None
-    };
+    let headroom = (bytes_per_worker > 0).then(crate::mem::available);
     process().acquire(items.min(at_most()), bytes_per_worker, headroom)
 }
 

@@ -400,7 +400,7 @@ pub fn check_memory(calls: u32) -> bool {
     let unit = if cfg!(target_os = "macos") { 1 } else { 1024 };
     made >= 200
         && crate::uv::sys::getrusage().is_ok_and(|u| u[2] * unit >= max)
-        && slean_base::mem::resident().is_some_and(|r| r >= max)
+        && slean_base::mem::held().resident >= max
 }
 
 #[abi(frame)]

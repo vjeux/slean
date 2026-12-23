@@ -1,6 +1,7 @@
 //! What only the operating system can say, as plain numbers. slean-base, slean-ir and the runtime all ask, and the
 //! first two hold no such call: so this crate is below them, and one of SAFETY.md's tier 1. What slean makes of the
-//! numbers is above it, in one place each: `slean_base::stack` calls [`stack`] and [`has_room_for`].
+//! numbers is above it, in one place each: `slean_base::stack` calls [`stack`] and [`has_room_for`],
+//! `slean_base::concurrency` [`processors_online`], and `slean_base::mem` the rest.
 //!
 //! Every function has an arm for Linux, macOS and Windows. On a system without one it does not compile.
 
@@ -86,8 +87,253 @@ pub fn processors_online() -> Option<usize> {
     usize::try_from(n).ok().filter(|&n| n > 0)
 }
 
+/// The machine's memory, in bytes.
+#[derive(Clone, Copy, Debug)]
+pub struct Memory {
+    pub total: u64,
+    /// What programs can still have before the system swaps or compresses what others hold: what is free, and what only
+    /// copies files.
+    pub available: u64,
+    /// What libuv calls free: [`Memory::available`], but on macOS without the copies of files.
+    pub free: u64,
+}
+
+/// The machine's memory now. (0 is what a system says that fails to answer: no room.)
+pub fn memory() -> Memory {
+    #[cfg(target_os = "linux")]
+    {
+        let text = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
+        let field = |name| kib(&text, name).filter(|&n| n > 0);
+        let without = || {
+            // SAFETY: a plain C struct, which `sysinfo` fills in.
+            unsafe {
+                let mut info: libc::sysinfo = core::mem::zeroed();
+                libc::sysinfo(&mut info);
+                let unit = u64::from(info.mem_unit);
+                (info.totalram * unit, info.freeram * unit)
+            }
+        };
+        let total = field("MemTotal").unwrap_or_else(|| without().0);
+        let available = field("MemAvailable").unwrap_or_else(|| without().1);
+        Memory {
+            total,
+            available,
+            free: available,
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let number = |name: &core::ffi::CStr| {
+            let (mut n, mut size) = (0u64, size_of::<u64>());
+            // SAFETY: at most the 8 bytes of `n` are written (a 32-bit number fills its low half).
+            unsafe {
+                let at = (&raw mut n).cast();
+                libc::sysctlbyname(name.as_ptr(), at, &mut size, core::ptr::null_mut(), 0);
+            }
+            n
+        };
+        // SAFETY: a plain C struct, of which the system fills in as much as it knows.
+        let pages = unsafe {
+            let mut pages: libc::vm_statistics64 = core::mem::zeroed();
+            let mut words = libc::HOST_VM_INFO64_COUNT;
+            #[allow(
+                deprecated,
+                reason = "libc's own binding, which names another crate for more of them"
+            )]
+            let host = libc::mach_host_self();
+            libc::host_statistics64(
+                host,
+                libc::HOST_VM_INFO64,
+                (&raw mut pages).cast(),
+                &mut words,
+            );
+            pages
+        };
+        let page = number(c"hw.pagesize");
+        // (as the Activity Monitor counts what is used: programs' own memory that can't be thrown away, the system's,
+        // and what is compressed)
+        let used = u64::from(pages.internal_page_count)
+            .saturating_sub(pages.purgeable_count.into())
+            + u64::from(pages.wire_count)
+            + u64::from(pages.compressor_page_count);
+        let total = number(c"hw.memsize");
+        Memory {
+            total,
+            available: total.saturating_sub(used * page),
+            free: u64::from(pages.free_count) * page,
+        }
+    }
+    #[cfg(windows)]
+    // SAFETY: a plain C struct that says its size, which the system fills in.
+    unsafe {
+        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        let mut status: MEMORYSTATUSEX = core::mem::zeroed();
+        // fits: a struct's size
+        status.dwLength = size_of::<MEMORYSTATUSEX>() as u32;
+        GlobalMemoryStatusEx(&mut status);
+        let available = status.ullAvailPhys;
+        Memory {
+            total: status.ullTotalPhys,
+            available,
+            free: available,
+        }
+    }
+}
+
+/// The memory that a process holds, in bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Held {
+    /// What is in the machine's memory now, with the files that it maps, and the most that ever was.
+    pub resident: u64,
+    pub most: u64,
+    /// The process's own, no copy of a file: in memory, compressed or swapped out.
+    pub own: u64,
+}
+
+/// What the process `pid` holds, this one where `None`. `None` when there is no such process that this one may ask about.
+pub fn held(pid: Option<u32>) -> Option<Held> {
+    #[cfg(target_os = "linux")]
+    {
+        let of = pid.map_or_else(|| "self".to_owned(), |pid| pid.to_string());
+        held_as_status_says(&std::fs::read_to_string(format!("/proc/{of}/status")).ok()?)
+    }
+    #[cfg(target_os = "macos")]
+    // SAFETY: a plain C struct of the version asked for, which the system fills in.
+    unsafe {
+        let pid = pid.unwrap_or_else(std::process::id);
+        let mut info: libc::rusage_info_v4 = core::mem::zeroed();
+        let at = (&raw mut info).cast();
+        if libc::proc_pid_rusage(i32::try_from(pid).ok()?, libc::RUSAGE_INFO_V4, at) != 0 {
+            return None;
+        }
+        Some(Held {
+            resident: info.ri_resident_size,
+            most: info
+                .ri_lifetime_max_phys_footprint
+                .max(info.ri_resident_size),
+            own: info.ri_phys_footprint,
+        })
+    }
+    #[cfg(windows)]
+    // SAFETY: a handle of its own, closed again (this process's needs no closing), and a plain C struct that says its
+    // size, which the system fills in.
+    unsafe {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::ProcessStatus::{
+            K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX,
+        };
+        use windows_sys::Win32::System::Threading::{
+            GetCurrentProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+        };
+        let process = match pid {
+            Some(pid) => OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid),
+            None => GetCurrentProcess(),
+        };
+        if process.is_null() {
+            return None;
+        }
+        let mut info: PROCESS_MEMORY_COUNTERS_EX = core::mem::zeroed();
+        // fits: a struct's size
+        info.cb = size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
+        let size = info.cb;
+        let got = K32GetProcessMemoryInfo(process, (&raw mut info).cast(), size) != 0;
+        if pid.is_some() {
+            CloseHandle(process);
+        }
+        got.then(|| Held {
+            resident: info.WorkingSetSize as u64,
+            most: info.PeakWorkingSetSize as u64,
+            own: info.PrivateUsage as u64,
+        })
+    }
+}
+
+/// [`held`] as a `/proc/<pid>/status` has it. Pages that are swapped out are still the process's: a budget that left them
+/// out let a Lake process whose cold pages the system had swapped out go on past twice its budget. (A sandbox's `/proc`
+/// may not tell the pages of files apart: then all are its own.)
+#[cfg(target_os = "linux")]
+fn held_as_status_says(status: &str) -> Option<Held> {
+    let field = |name| kib(status, name);
+    let resident = field("VmRSS")?;
+    Some(Held {
+        resident,
+        most: field("VmHWM").unwrap_or(resident),
+        own: field("RssAnon").unwrap_or(resident) + field("VmSwap").unwrap_or(0),
+    })
+}
+
+/// The bytes of the field `name` in a text of `<name>: <n> kB` lines.
+#[cfg(target_os = "linux")]
+fn kib(text: &str, name: &str) -> Option<u64> {
+    let line = text
+        .lines()
+        .find_map(|l| l.strip_prefix(name)?.strip_prefix(':'))?;
+    let kib: u64 = line.split_whitespace().next()?.parse().ok()?;
+    kib.checked_mul(1024)
+}
+
+/// The size of a page of memory, in bytes.
+pub fn page_size() -> usize {
+    #[cfg(unix)]
+    // SAFETY: `sysconf` has no preconditions.
+    let n = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
+    #[cfg(windows)]
+    // SAFETY: `SYSTEM_INFO` is a plain C struct, which `GetSystemInfo` fills in.
+    let n = unsafe {
+        use windows_sys::Win32::System::SystemInformation::{GetSystemInfo, SYSTEM_INFO};
+        let mut info: SYSTEM_INFO = core::mem::zeroed();
+        GetSystemInfo(&mut info);
+        info.dwPageSize
+    };
+    usize::try_from(n)
+        .ok()
+        .filter(|n| n.is_power_of_two())
+        .expect("a page has a size")
+}
+
 #[cfg(test)]
 mod tests {
+    /// spec 010 FR78: the machine has memory, some of it is to be had, and what this process takes of its own counts as
+    /// its own, in memory and in the most that there ever was, while a page is a page.
+    #[test]
+    fn the_memory_of_the_machine_and_of_this_process() {
+        let m = super::memory();
+        assert!(m.total > 256 << 20 && m.available > 0, "{m:?}");
+        assert!(m.available <= m.total && m.free <= m.total, "{m:?}");
+        let before = super::held(None).expect("this process");
+        assert!(
+            before.resident > 0 && before.most >= before.resident,
+            "{before:?}"
+        );
+        let taken = std::hint::black_box(vec![1u8; 256 << 20]);
+        let with = super::held(Some(std::process::id())).expect("this process by its number");
+        let more = |now: u64, then: u64| now.saturating_sub(then) >> 20;
+        assert!(more(with.own, before.own) > 200, "{before:?} {with:?}");
+        assert!(
+            more(with.most, before.resident) > 200,
+            "{before:?} {with:?}"
+        );
+        drop(taken);
+        let after = super::held(None).expect("this process");
+        // (Linux counts pages for each thread first)
+        assert!(more(with.resident, after.most) < 16, "{with:?} {after:?}");
+        assert!(super::page_size() >= 4096);
+        assert_eq!(super::held(Some(u32::MAX - 1)), None);
+    }
+
+    /// spec 044 FR35: a process's own memory counts what is swapped out; in a sandbox whose `/proc` doesn't say which
+    /// pages are files', all of them.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_processs_own_memory_counts_what_is_swapped_out() {
+        let own = |status: &str| super::held_as_status_says(status).map(|h| h.own >> 10);
+        let status = "Name:\tlake\nVmHWM:\t 9500 kB\nVmRSS:\t 9000 kB\nRssAnon:\t 5000 kB\nVmSwap:\t 3000 kB\n";
+        assert_eq!(own(status), Some(8000));
+        assert_eq!(own("VmRSS:\t 9000 kB\nRssAnon:\t 5000 kB\n"), Some(5000));
+        assert_eq!(own("VmRSS:\t 9000 kB\n"), Some(9000));
+        assert_eq!(own("Name:\tzombie\n"), None);
+    }
+
     /// spec 010 FR65: a thread's stack holds its locals, has at least the size that was asked for, and is another one
     /// on each of the threads alive at once.
     #[test]

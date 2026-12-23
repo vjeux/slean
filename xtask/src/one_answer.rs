@@ -200,7 +200,7 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "memory",
         asks: "how much memory is there?",
-        owner: &["engines/slean-base/src/mem.rs"],
+        owner: &["engines/slean-os", "engines/slean-base/src/mem.rs"],
         words: &[
             Starts("/proc/meminfo"),
             Starts("/proc/self/stat"),

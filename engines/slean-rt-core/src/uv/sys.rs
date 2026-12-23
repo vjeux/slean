@@ -534,158 +534,6 @@ mod unix_imp {
         Ok(out)
     }
 
-    #[cfg(target_os = "linux")]
-    fn read_proc_meminfo(what: &str) -> u64 {
-        let Ok(b) = slurp(c"/proc/meminfo", 4096) else {
-            return 0;
-        };
-        let s = String::from_utf8_lossy(&b);
-        let Some(i) = s.find(what) else { return 0 };
-        let rest = s[i + what.len()..].trim_start();
-        let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
-        digits.parse::<u64>().unwrap_or(0) * 1024
-    }
-
-    #[cfg(target_os = "linux")]
-    fn sysinfo() -> Option<libc::sysinfo> {
-        let mut info: libc::sysinfo = crate::os::zeroed();
-        // SAFETY: `info` is writable for `libc::sysinfo`.
-        (unsafe { libc::sysinfo(&mut info) } == 0).then_some(info)
-    }
-
-    #[cfg(target_os = "linux")]
-    pub fn get_free_memory() -> u64 {
-        match read_proc_meminfo("MemAvailable:") {
-            0 => sysinfo()
-                .map(|i| i.freeram * i.mem_unit as u64)
-                .unwrap_or(0),
-            r => r,
-        }
-    }
-
-    #[cfg(target_os = "linux")]
-    pub fn get_total_memory() -> u64 {
-        match read_proc_meminfo("MemTotal:") {
-            0 => sysinfo()
-                .map(|i| i.totalram * i.mem_unit as u64)
-                .unwrap_or(0),
-            r => r,
-        }
-    }
-
-    #[cfg(target_os = "linux")]
-    fn read_uint64(path: &str) -> u64 {
-        let Ok(c) = std::ffi::CString::new(path) else {
-            return 0;
-        };
-        let Ok(b) = slurp(&c, 32) else { return 0 };
-        let s = String::from_utf8_lossy(&b);
-        let digits: String = s
-            .trim_start()
-            .chars()
-            .take_while(|c| c.is_ascii_digit())
-            .collect();
-        match digits.parse::<u64>() {
-            Ok(v) => v,
-            Err(_) if s == "max\n" => u64::MAX,
-            Err(_) => 0,
-        }
-    }
-
-    #[cfg(target_os = "linux")]
-    fn cgroup1_memory_controller(buf: &str) -> Option<&str> {
-        let mut p = buf.find(':');
-        while let Some(i) = p {
-            if buf[i..].starts_with(":memory:") {
-                break;
-            }
-            p = buf[i..]
-                .find('\n')
-                .map(|j| i + j)
-                .and_then(|j| buf[j..].find(':').map(|k| j + k));
-        }
-        let i = p?;
-        let rest = buf.get(i + ":memory:/".len()..).unwrap_or("");
-        Some(rest.split('\n').next().unwrap_or(""))
-    }
-
-    #[cfg(target_os = "linux")]
-    fn cgroup_memory_limits(buf: &str) -> (u64, u64) {
-        if let Some(p) = buf.strip_prefix("0::/") {
-            let p = p.split('\n').next().unwrap_or("");
-            let max = read_uint64(&format!("/sys/fs/cgroup/{p}/memory.max"));
-            let high = read_uint64(&format!("/sys/fs/cgroup/{p}/memory.high"));
-            return (high, max);
-        }
-        let (mut high, mut max) = (0, 0);
-        let mut found = false;
-        if let Some(p) = cgroup1_memory_controller(buf) {
-            high = read_uint64(&format!(
-                "/sys/fs/cgroup/memory/{p}/memory.soft_limit_in_bytes"
-            ));
-            max = read_uint64(&format!("/sys/fs/cgroup/memory/{p}/memory.limit_in_bytes"));
-            found = high != 0 && max != 0;
-        }
-        if !found {
-            high = read_uint64("/sys/fs/cgroup/memory/memory.soft_limit_in_bytes");
-            max = read_uint64("/sys/fs/cgroup/memory/memory.limit_in_bytes");
-        }
-        // SAFETY: `sysconf(_SC_PAGESIZE)` has no preconditions.
-        let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as u64;
-        let cgroup1_max = (i64::MAX as u64) & !(page - 1);
-        if high == cgroup1_max {
-            high = u64::MAX;
-        }
-        if max == cgroup1_max {
-            max = u64::MAX;
-        }
-        (high, max)
-    }
-
-    #[cfg(target_os = "linux")]
-    fn cgroup_constrained_memory(buf: &str) -> u64 {
-        let (high, max) = cgroup_memory_limits(buf);
-        if high == 0 || max == 0 {
-            0
-        } else {
-            high.min(max)
-        }
-    }
-
-    #[cfg(target_os = "linux")]
-    pub fn get_constrained_memory() -> u64 {
-        match slurp(c"/proc/self/cgroup", 1024) {
-            Ok(b) => cgroup_constrained_memory(&String::from_utf8_lossy(&b)),
-            Err(_) => 0,
-        }
-    }
-
-    #[cfg(target_os = "linux")]
-    pub fn get_available_memory() -> u64 {
-        let Ok(b) = slurp(c"/proc/self/cgroup", 1024) else {
-            return 0;
-        };
-        let buf = String::from_utf8_lossy(&b);
-        let constrained = cgroup_constrained_memory(&buf);
-        if constrained == 0 || constrained > get_total_memory() {
-            return get_free_memory();
-        }
-        let current = if let Some(p) = buf.strip_prefix("0::/") {
-            let p = p.split('\n').next().unwrap_or("");
-            read_uint64(&format!("/sys/fs/cgroup/{p}/memory.current"))
-        } else {
-            let mut cur = 0;
-            if let Some(p) = cgroup1_memory_controller(&buf) {
-                cur = read_uint64(&format!("/sys/fs/cgroup/memory/{p}/memory.usage_in_bytes"));
-            }
-            if cur == 0 {
-                cur = read_uint64("/sys/fs/cgroup/memory/memory.usage_in_bytes");
-            }
-            cur
-        };
-        constrained.saturating_sub(current)
-    }
-
     #[cfg(target_os = "macos")]
     mod darwin {
         use super::CpuInfo;
@@ -769,27 +617,9 @@ mod unix_imp {
                 Ok(out)
             }
         }
-
-        pub fn get_free_memory() -> u64 {
-            sysctl_u64(c"vm.page_free_count").unwrap_or(0) * sysctl_u64(c"hw.pagesize").unwrap_or(0)
-        }
-
-        pub fn get_total_memory() -> u64 {
-            sysctl_u64(c"hw.memsize").unwrap_or(0)
-        }
-
-        pub fn get_constrained_memory() -> u64 {
-            0
-        }
-
-        pub fn get_available_memory() -> u64 {
-            get_free_memory()
-        }
     }
     #[cfg(target_os = "macos")]
-    pub use darwin::{
-        cpu_info, get_available_memory, get_constrained_memory, get_free_memory, get_total_memory,
-    };
+    pub use darwin::cpu_info;
 
     unsafe fn sockaddr_ip(sa: *const libc::sockaddr) -> (c_int, Vec<u8>) {
         // SAFETY: `sa` is a valid non-null IPv4 or IPv6 sockaddr from `getifaddrs`.
@@ -1302,33 +1132,6 @@ mod win_imp {
                 irq: 0,
             })
             .collect())
-    }
-
-    fn mem_status() -> windows_sys::Win32::System::SystemInformation::MEMORYSTATUSEX {
-        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
-        // SAFETY: initializes `dwLength` as required by `GlobalMemoryStatusEx`.
-        unsafe {
-            let mut ms: MEMORYSTATUSEX = core::mem::zeroed();
-            ms.dwLength = core::mem::size_of::<MEMORYSTATUSEX>() as u32;
-            GlobalMemoryStatusEx(&mut ms);
-            ms
-        }
-    }
-
-    pub fn get_free_memory() -> u64 {
-        mem_status().ullAvailPhys
-    }
-
-    pub fn get_total_memory() -> u64 {
-        mem_status().ullTotalPhys
-    }
-
-    pub fn get_constrained_memory() -> u64 {
-        0
-    }
-
-    pub fn get_available_memory() -> u64 {
-        get_free_memory()
     }
 
     pub fn interface_addresses() -> Result<Vec<InterfaceAddress>, c_int> {

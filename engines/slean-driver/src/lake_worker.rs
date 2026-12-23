@@ -195,14 +195,14 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
                     slean_base::logln!(
                         "lake-worker",
                         "session {file} (sessions made {made}, freed {freed}; tasks {tasks}; anon {} MiB)",
-                        anon_rss_mib().unwrap_or(0)
+                        anon_rss_mib()
                     )
                 }
                 Err(why) => slean_base::logln!("lake-worker", "decline {file} {why}"),
             }
             // spec 044 OQ2: what a session leaves behind stays, as a worker's imports did
             let retire = ran.is_ok()
-                && anon_rss_mib().is_some_and(|m| m > rss_budget_mib())
+                && anon_rss_mib() > rss_budget_mib()
                 && !retiring.swap(true, Ordering::AcqRel);
             answer(&out, &id, ran, retire);
             // spec 044 FR47 (a worker that retires frees everything as it ends)
@@ -337,7 +337,7 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
         exit,
         stdout: read(&mut out)?,
         stderr: read(&mut err)?,
-        peak_kib: status_kib("VmHWM").unwrap_or(0),
+        peak_kib: slean_base::mem::held().most >> 10,
         base,
     })
 }
@@ -355,8 +355,8 @@ fn command_line(req: &Json) -> Option<(Vec<String>, std::path::PathBuf)> {
 }
 
 /// The anonymous memory the worker holds, resident or swapped out, in MiB (spec 044 FR35).
-fn anon_rss_mib() -> Option<u64> {
-    slean_base::mem::process_anon_mib(None)
+fn anon_rss_mib() -> u64 {
+    slean_base::mem::held().own >> 20
 }
 
 /// The anonymous memory (MiB) past which the worker retires: the build's share, from its command line.
@@ -386,19 +386,6 @@ fn at_once() -> usize {
         .and_then(|a| a.parse().ok())
         .filter(|&n| n > 0)
         .unwrap_or(1)
-}
-
-/// A memory field of `/proc/self/status` (`VmHWM`, `RssAnon`…), in KiB.
-fn status_kib(field: &str) -> Option<u64> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    status
-        .lines()
-        .find_map(|l| l.strip_prefix(field)?.strip_prefix(':'))?
-        .trim()
-        .trim_end_matches("kB")
-        .trim()
-        .parse()
-        .ok()
 }
 
 /// spec 044 FR49: this program as a process that does nothing, whose id is a run's. Linux finds the
@@ -580,7 +567,7 @@ pub fn run_in_process(
     slean_base::logln!(
         "lake-worker",
         "in-process session {file} (sessions made {made}, freed {freed}; tasks {tasks}; anon {} MiB)",
-        anon_rss_mib().unwrap_or(0)
+        anon_rss_mib()
     );
     Some(Here::Ran(Ran {
         exit: exit as u32,

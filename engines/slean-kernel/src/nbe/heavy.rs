@@ -136,7 +136,7 @@ impl HeavyGate {
     pub(crate) fn for_run() -> Option<HeavyGate> {
         let budget = match slean_base::tune::<usize>("nbe-heavy-budget-mib") {
             Some(mib) => mib.saturating_mul(1 << 20),
-            None => usize::try_from(slean_base::mem::available()?).unwrap_or(usize::MAX) / 4 * 3,
+            None => usize::try_from(slean_base::mem::available()).unwrap_or(usize::MAX) / 4 * 3,
         };
         Some(HeavyGate::new(budget))
     }

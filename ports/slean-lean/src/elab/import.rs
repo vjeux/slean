@@ -990,17 +990,10 @@ pub fn release_packs() {
     // the tables were Rust's, from glibc's arenas, which keep what is freed into them
     slean_rt::alloc::trim_system_heap();
     if slean_base::log("import-census").is_some() {
-        let anon = std::fs::read_to_string("/proc/self/status")
-            .ok()
-            .and_then(|s| {
-                s.lines()
-                    .find(|l| l.starts_with("RssAnon:"))
-                    .map(|l| l.trim_start_matches("RssAnon:").trim().to_string())
-            })
-            .unwrap_or_default();
         slean_base::logln!(
             "import-census",
-            "after the packs' release: anonymous resident {anon}\n{}",
+            "after the packs' release: {} MiB of its own\n{}",
+            slean_base::mem::held().own >> 20,
             slean_rt::alloc::heap_stats()
         );
     }

@@ -15,10 +15,7 @@ package-files	ports/slean-lake/src/load/native.rs	1
 package-files	ports/slean-lake/src/plan/mod.rs	1
 package-files	ports/slean-lake/src/toolchain.rs	1
 whole-file	engines/slean-ir/src/jit/shim.rs	1
-memory	engines/slean-driver/src/lake_worker.rs	1
 memory	engines/slean-rt-core/src/os.rs	1
-memory	engines/slean-rt-core/src/uv/sys.rs	13
-memory	ports/slean-lean/src/elab/import.rs	1
 memory	ports/slean-lean/src/env/import_census.rs	3
 process-end	engines/slean-driver/src/lib.rs	11
 process-end	engines/slean-driver/src/repl/mod.rs	2

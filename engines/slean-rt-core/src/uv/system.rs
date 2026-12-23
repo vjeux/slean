@@ -413,28 +413,28 @@ pub fn lean_uv_exepath() -> Owned {
 #[abi(frame)]
 pub fn lean_uv_get_free_memory() -> Owned {
     crate::observe::outside();
-    ok_u64(sys::get_free_memory())
+    ok_u64(slean_base::mem::as_libuv::free())
 }
 
 /// `Std.Internal.UV.System.totalMemory : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_get_total_memory() -> Owned {
     crate::observe::outside();
-    ok_u64(sys::get_total_memory())
+    ok_u64(slean_base::mem::as_libuv::total())
 }
 
 /// `Std.Internal.UV.System.constrainedMemory : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_get_constrained_memory() -> Owned {
     crate::observe::outside();
-    ok_u64(sys::get_constrained_memory())
+    ok_u64(slean_base::mem::as_libuv::constrained())
 }
 
 /// `Std.Internal.UV.System.availableMemory : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_get_available_memory() -> Owned {
     crate::observe::outside();
-    ok_u64(sys::get_available_memory())
+    ok_u64(slean_base::mem::as_libuv::available())
 }
 
 #[cfg(test)]

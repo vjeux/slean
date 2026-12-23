@@ -33,7 +33,7 @@ fn a_worker_gets_what_the_builds_budget_leaves() {
         "never below 4 GiB"
     );
     assert_eq!(worker_budget_mib(64_000, 0, 0), 64_000);
-    let total = slean_base::mem::total().map_or(u64::MAX, |b| b >> 20);
+    let total = slean_base::mem::total() >> 20;
     assert!(build_budget_mib() <= (total / 2).max(4096));
 }
 

@@ -17,13 +17,13 @@ fn dir(name: &str) -> PathBuf {
     d
 }
 
-fn plenty() -> Option<u64> {
-    Some(1 << 50)
+fn plenty() -> u64 {
+    1 << 50
 }
 
 /// Room for one lane past the margin and the half of another's reserve.
-fn scarce() -> Option<u64> {
-    Some(LANE_RESERVE + MARGIN + LANE_RESERVE / 2)
+fn scarce() -> u64 {
+    LANE_RESERVE + MARGIN + LANE_RESERVE / 2
 }
 
 /// Past the time a build's count of the registered builds stays fresh.
