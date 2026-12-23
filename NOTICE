@@ -5,21 +5,20 @@ This product includes software ported from Lean 4 (https://github.com/leanprover
 Copyright (c) Microsoft Corporation and the Lean FRO contributors,
 licensed under the Apache License, Version 2.0.
 
-This product includes Lean 4's own sources, v4.36.0 (https://github.com/leanprover/lean4/tree/v4.36.0),
+This product includes Lean 4's own sources, v4.37.0 (https://github.com/leanprover/lean4/tree/v4.37.0),
 unmodified in stdlib/: its standard library, compiler and Lake in `.lean` files, their `.md` files,
 and lean.mk.in and the Windows manifest files, Copyright (c) Microsoft Corporation and the Lean FRO
 contributors, licensed under the Apache License, Version 2.0 (stdlib/LICENSE, stdlib/LICENSES).
-crates/slean-rt/include/lean/lean_gmp.h and lean_libuv.h are Lean's own headers, unmodified; lean.h,
+engines/slean-rt/include/lean/lean_gmp.h and lean_libuv.h are Lean's own headers, unmodified; lean.h,
 config.h and version.h there are derived from Lean's.
 
 This product includes software ported from libuv (https://github.com/libuv/libuv),
 Copyright (c) 2015-present libuv project contributors, licensed under the MIT license
-(crates/slean-rt/src/uv/LICENSE-libuv).
+(engines/slean-rt-core/src/uv/LICENSE-libuv).
 
 This product includes Cranelift (https://github.com/bytecodealliance/wasmtime/tree/main/cranelift),
 Copyright the Bytecode Alliance and the Cranelift contributors, licensed under the Apache License,
-Version 2.0, with the LLVM exception. vendor/cranelift-codegen is cranelift-codegen 0.138.1 as
-published (vendor/cranelift-codegen/LICENSE), with one function added in src/machinst/vcode.rs.
+Version 2.0, with the LLVM exception, unmodified as published on crates.io.
 
 This product includes CaDiCaL (https://github.com/arminbiere/cadical), Copyright (c) Armin Biere
 and the CaDiCaL contributors, licensed under the MIT license.
@@ -38,5 +37,5 @@ zstd dictionary and, as test data, leangz's test modules and a module of Plausib
 (https://github.com/leanprover-community/plausible), licensed under the Apache License, Version 2.0.
 
 This product includes, as test data, the TOML files of toml-test (https://github.com/toml-lang/toml-test),
-Copyright (c) 2018 TOML authors, licensed under the MIT license, as Lean 4 v4.36.0 carries them
+Copyright (c) 2018 TOML authors, licensed under the MIT license, as Lean 4 v4.37.0 carries them
 (tests/lake/tests/toml): ports/slean-lake/tests/data/toml-golden.tsv.
