@@ -39,8 +39,8 @@ const PRECOMPILED: [&str; 3] = [":c.o", ":dynlib", ":shared"];
 
 /// A package: its name, the directory a copy is made of (a package of Lean's tests may name its neighbours in
 /// the test's directory), and its own directory there.
-struct Package {
-    name: String,
+pub(crate) struct Package {
+    pub(crate) name: String,
     top: PathBuf,
     within: PathBuf,
     precompiles: bool,
@@ -92,13 +92,13 @@ fn directories(dir: &Path) -> Result<Vec<PathBuf>, String> {
 
 /// What one build did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct Build {
+pub(crate) struct Build {
     /// How it ended.
-    exit: String,
+    pub(crate) exit: String,
     /// The jobs it names, each with what it did (`Built A:c.o`).
-    jobs: BTreeSet<String>,
+    pub(crate) jobs: BTreeSet<String>,
     /// Its messages, sorted.
-    said: Vec<String>,
+    pub(crate) said: Vec<String>,
 }
 
 /// What a build did whose output is `log`, `names` in it said otherwise: each directory of its own by a name that
@@ -161,28 +161,36 @@ fn differences(stock: &[Build], slean: &[Build], precompiles: bool) -> Vec<Strin
     all
 }
 
-/// The builds of a fresh copy of `package` in `dir` by `lake`, with these variables.
-fn build(
-    package: &Package,
-    dir: &Path,
-    lake: &Path,
-    env: &[(&str, &str)],
-) -> Result<Vec<Build>, String> {
+/// The directories beside a copy that its builds have to themselves: a home, slean's caches and Lake's artifacts.
+pub(crate) const CACHES: [&str; 3] = ["home", "caches", "artifacts"];
+
+/// A fresh copy of `package` in `dir`, for the Lean version `lean`: its directory there.
+pub(crate) fn fresh(package: &Package, dir: &Path, lean: &str) -> Result<PathBuf, String> {
     remove_tree(dir)?;
     let copy = dir.join("test");
     copy_tree(&package.top, &copy, &[".lake", ".git"])?;
     let ws = copy.join(&package.within);
     if !ws.join("lean-toolchain").is_file() {
-        std::fs::write(ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)
+        std::fs::write(ws.join("lean-toolchain"), lean)
             .map_err(|e| format!("{}: {e}", ws.display()))?;
     }
+    Ok(ws)
+}
+
+/// `n` builds in the package `ws` of the copy at `dir` by `lake`, with these variables.
+pub(crate) fn builds(
+    n: usize,
+    (ws, dir): (&Path, &Path),
+    lake: &Path,
+    env: &[(&str, &str)],
+) -> Result<Vec<Build>, String> {
     let bin = lake.parent().unwrap_or(lake);
     let toolchain = bin.parent().unwrap_or(bin);
     let mut path = vec![bin.to_path_buf()];
     path.extend(std::env::split_paths(
         &std::env::var_os("PATH").unwrap_or_default(),
     ));
-    let mut spec = slean_oracle::toolchain::clean_env(Spec::new(lake, &ws));
+    let mut spec = slean_oracle::toolchain::clean_env(Spec::new(lake, ws));
     spec.args = vec!["build".into()];
     spec.timeout = Duration::from_secs(600);
     let mut set = |k: &str, v: std::ffi::OsString| spec.env.push((k.into(), Some(v)));
@@ -190,27 +198,37 @@ fn build(
         "PATH",
         std::env::join_paths(path).map_err(|e| e.to_string())?,
     );
-    for (k, sub) in [
-        ("HOME", "home"),
-        ("XDG_CACHE_HOME", "caches"),
-        ("LAKE_CACHE_DIR", "artifacts"),
-    ] {
+    for (k, sub) in ["HOME", "XDG_CACHE_HOME", "LAKE_CACHE_DIR"]
+        .into_iter()
+        .zip(CACHES)
+    {
         set(k, dir.join(sub).into_os_string());
     }
     set("LEAN_NUM_THREADS", "4".into());
     set("SLEAN_CDN", "0".into());
     env.iter().for_each(|(k, v)| set(k, v.into()));
     let names = [(dir, "<dir>"), (toolchain, "<toolchain>")];
-    let mut builds = Vec::new();
-    for n in 1..=BUILDS {
-        let log = dir.join(format!("{n}.log"));
+    let log = dir.join("build.log");
+    let one = |_| {
         let ended = process::run(&spec, &log)?;
         let text = std::fs::read(&log).map_err(|e| format!("{}: {e}", log.display()))?;
         let text = String::from_utf8_lossy(&text);
-        builds.push(read(format!("{:?}", ended.exit), &text, &names));
-    }
+        Ok(read(format!("{:?}", ended.exit), &text, &names))
+    };
+    (0..n).map(one).collect()
+}
+
+/// The builds of a fresh copy of `package` in `dir` by `lake`, with these variables.
+fn build(
+    package: &Package,
+    dir: &Path,
+    lake: &Path,
+    env: &[(&str, &str)],
+) -> Result<Vec<Build>, String> {
+    let ws = fresh(package, dir, crate::util::TOOLCHAIN_FILE)?;
+    let all = builds(BUILDS, (&ws, dir), lake, env)?;
     remove_tree(dir)?;
-    Ok(builds)
+    Ok(all)
 }
 
 /// How slean builds `package` otherwise than stock Lake, whose own answer may vary: a difference that stock Lake has
@@ -248,20 +266,11 @@ fn compare(
     Ok(all)
 }
 
-/// `cargo xtask lake-repeats`.
-pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let options = ["lean-src", "slean", "reference", "filter", "jobs"];
-    let args = Args::parse(args, &options)?;
-    args.check(&options)?;
+/// The packages of Lean's sources `lean_src` and of ours whose path holds `--filter`'s text.
+pub(crate) fn chosen(args: &Args) -> Result<Vec<Package>, String> {
     let lean_src = args
         .value("lean-src")
-        .ok_or_else(|| format!("--lean-src is required\n{USAGE}"))?;
-    let slean = match args.value("slean") {
-        Some(lake) => PathBuf::from(lake),
-        None => repo_root().join("target/slean-toolchain/bin/lake"),
-    };
-    let slean = std::path::absolute(&slean).map_err(|e| format!("{}: {e}", slean.display()))?;
-    let stock = crate::util::stock_program(args.value("reference"), "lake")?;
+        .ok_or("--lean-src DIR (Lean's source tree) is required")?;
     let mut all = Vec::new();
     for group in ["tests/lake/tests", "tests/lake/examples"] {
         packages(Path::new(lean_src), group, &mut all)?;
@@ -269,31 +278,62 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     packages(&repo_root(), "tests/soundness/packages", &mut all)?;
     let filter = args.value("filter").unwrap_or("");
     all.retain(|p| p.name.contains(filter));
-    if all.is_empty() {
-        return Err(format!("no package has `{filter}` in its path"));
+    match all.is_empty() {
+        true => Err(format!("no package has `{filter}` in its path")),
+        false => Ok(all),
     }
+}
+
+/// `--slean`'s `lake`, or the one of the toolchain built here.
+pub(crate) fn sleans_lake(args: &Args) -> Result<PathBuf, String> {
+    let lake = match args.value("slean") {
+        Some(lake) => PathBuf::from(lake),
+        None => repo_root().join("target/slean-toolchain/bin/lake"),
+    };
+    std::path::absolute(&lake).map_err(|e| format!("{}: {e}", lake.display()))
+}
+
+/// What `f` finds in each of the packages `all`, given a directory of its own under `scratch`: `--jobs` at once.
+pub(crate) fn on_each<'a, T: Send + Ord>(
+    all: &'a [Package],
+    args: &Args,
+    scratch: &Path,
+    f: impl Fn(&Package, &Path) -> T + Sync,
+) -> Result<Vec<(&'a str, T)>, String> {
     let threads = std::thread::available_parallelism().map_or(1, usize::from);
     let at_once = match args.value("jobs") {
         Some(n) => n.parse().map_err(|e| format!("--jobs {n}: {e}"))?,
         None => (threads / 16).clamp(1, 12),
     };
-    let scratch = repo_root().join("target/lake-repeats");
-    remove_tree(&scratch)?;
+    remove_tree(scratch)?;
     let (next, found) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
     std::thread::scope(|s| {
         for _ in 0..at_once {
             s.spawn(|| {
                 while let Some(p) = all.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    let dir = scratch.join(p.name.replace('/', "-"));
-                    let differ = compare(p, &dir, &stock, &slean)
-                        .unwrap_or_else(|why| vec![format!("{}: {why}", p.name)]);
-                    found.lock().unwrap().push((p.name.as_str(), differ));
+                    let of = f(p, &scratch.join(p.name.replace('/', "-")));
+                    found.lock().unwrap().push((p.name.as_str(), of));
                 }
             });
         }
     });
     let mut found = found.into_inner().unwrap();
     found.sort();
+    Ok(found)
+}
+
+/// `cargo xtask lake-repeats`.
+pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let options = ["lean-src", "slean", "reference", "filter", "jobs"];
+    let args = Args::parse(args, &options)?;
+    args.check(&options)?;
+    let all = chosen(&args)?;
+    let slean = sleans_lake(&args)?;
+    let stock = crate::util::stock_program(args.value("reference"), "lake")?;
+    let scratch = repo_root().join("target/lake-repeats");
+    let found = on_each(&all, &args, &scratch, |p, dir| {
+        compare(p, dir, &stock, &slean).unwrap_or_else(|why| vec![format!("{}: {why}", p.name)])
+    })?;
     let wrong = judge(&found);
     println!(
         "{} packages, each built {BUILDS} times by stock Lake, by slean and with SLEAN_PACK=0, with Lake's artifact cache off and on: {} as stock Lake's, {} of the {} listed otherwise, {} differences",

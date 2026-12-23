@@ -117,11 +117,19 @@ pub fn link_tree(src: &Path, dest: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Removes a directory tree if it exists.
+/// Removes a directory tree if it exists: again for a second where a program that is about to end still wrote
+/// a file there.
 pub fn remove_tree(p: &Path) -> Result<(), String> {
     if p.symlink_metadata().is_ok() {
         if p.is_dir() && !p.symlink_metadata().unwrap().file_type().is_symlink() {
-            std::fs::remove_dir_all(p).map_err(|e| format!("{}: {e}", p.display()))?;
+            let mut left = 10;
+            while let Err(e) = std::fs::remove_dir_all(p) {
+                if e.kind() != std::io::ErrorKind::DirectoryNotEmpty || left == 0 {
+                    return Err(format!("{}: {e}", p.display()));
+                }
+                left -= 1;
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
         } else {
             std::fs::remove_file(p).map_err(|e| format!("{}: {e}", p.display()))?;
         }
