@@ -28,6 +28,8 @@ pub trait JsonRt {
     fn to_string(j: &Json) -> String;
     /// `toString n` (`Name.toString`).
     fn name_to_string(n: &Name) -> LString;
+    /// `JsonNumber.toFloat n`.
+    fn number_to_float(n: &JsonNumber) -> f64;
     /// `Name.fromJson? j`.
     fn name_from_json(j: &Json) -> Result<Name, LString>;
     /// `UInt64.fromJson? j` (a string-encoded number).

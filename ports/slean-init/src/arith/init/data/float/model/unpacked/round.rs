@@ -14,6 +14,14 @@ fn is_zero(n: &Nat) -> bool {
     n.to_small() == Some(0)
 }
 
+/// `Accuracy`: where the value is whose leading bits a mantissa holds.
+pub(crate) enum Accuracy {
+    /// `exact`: the mantissa is all of it.
+    Exact,
+    /// `inexact relativeToPlusOneHalfUlp`: above the mantissa by less than a unit, and so far from half a unit.
+    Inexact(Ordering),
+}
+
 /// `ExtendedMantissa`: a mantissa with its round bit (the next, less significant bit) and its
 /// sticky bit (the `or` of every bit after that).
 struct ExtendedMantissa {
@@ -23,12 +31,18 @@ struct ExtendedMantissa {
 }
 
 impl ExtendedMantissa {
-    /// `ExtendedMantissa.ofMantissaAndAccuracy mantissa .exact`: no residual bits.
-    fn exact(mantissa: Nat) -> ExtendedMantissa {
+    /// `ExtendedMantissa.ofMantissaAndAccuracy mantissa accuracy`: the residual bits that say the accuracy.
+    fn of_mantissa_and_accuracy(mantissa: Nat, accuracy: Accuracy) -> ExtendedMantissa {
+        let (round_bit, sticky_bit) = match accuracy {
+            Accuracy::Exact => (false, false),
+            Accuracy::Inexact(Ordering::Less) => (false, true),
+            Accuracy::Inexact(Ordering::Equal) => (true, false),
+            Accuracy::Inexact(Ordering::Greater) => (true, true),
+        };
         ExtendedMantissa {
             mantissa,
-            round_bit: false,
-            sticky_bit: false,
+            round_bit,
+            sticky_bit,
         }
     }
 
@@ -90,26 +104,42 @@ pub fn repeat_tr_loop_at_shift_to_exponent(n: Obj, em: Obj) -> Obj {
         .into_obj()
 }
 
-/// `shiftToExponent mantissa exponent .exact targetExponent`: the mantissa shifted right to the
+/// `shiftToExponent mantissa exponent accuracy targetExponent`: the mantissa shifted right to the
 /// target exponent (never left), and its exponent.
-fn shift_to_exponent(mantissa: Nat, exponent: &Int, target: &Int) -> (ExtendedMantissa, Int) {
+fn shift_to_exponent(
+    mantissa: Nat,
+    exponent: &Int,
+    accuracy: Accuracy,
+    target: &Int,
+) -> (ExtendedMantissa, Int) {
     let shift = target.sub(exponent).to_nat();
-    let em = ExtendedMantissa::exact(mantissa).shift_right(&shift);
+    let em = ExtendedMantissa::of_mantissa_and_accuracy(mantissa, accuracy).shift_right(&shift);
     (em, exponent.add(&of_nat(&shift)))
 }
 
-/// `shiftToTargetExponent spec mantissa exponent .exact`.
-fn shift_to_target_exponent(spec: &Spec, mantissa: Nat, exponent: &Int) -> (ExtendedMantissa, Int) {
+/// `shiftToTargetExponent spec mantissa exponent accuracy`.
+fn shift_to_target_exponent(
+    spec: &Spec,
+    mantissa: Nat,
+    exponent: &Int,
+    accuracy: Accuracy,
+) -> (ExtendedMantissa, Int) {
     let target = spec.target_exponent(&total_exponent(&mantissa, exponent));
-    shift_to_exponent(mantissa, exponent, &target)
+    shift_to_exponent(mantissa, exponent, accuracy, &target)
 }
 
-/// `roundWithAccuracy spec sign mantissa exponent .exact`: shift to the target exponent, round
+/// `roundWithAccuracy spec sign mantissa exponent accuracy`: shift to the target exponent, round
 /// the mantissa, and shift once more in case rounding carried into a new bit.
-fn round_with_accuracy(spec: &Spec, sign: Sign, mantissa: Nat, exponent: &Int) -> Unpacked {
-    let (em1, e1) = shift_to_target_exponent(spec, mantissa, exponent);
+pub(crate) fn round_with_accuracy(
+    spec: &Spec,
+    sign: Sign,
+    mantissa: Nat,
+    exponent: &Int,
+    accuracy: Accuracy,
+) -> Unpacked {
+    let (em1, e1) = shift_to_target_exponent(spec, mantissa, exponent, accuracy);
     let rounded = em1.rounded_mantissa();
-    let (em2, e2) = shift_to_target_exponent(spec, rounded, &e1);
+    let (em2, e2) = shift_to_target_exponent(spec, rounded, &e1, Accuracy::Exact);
     if is_zero(&em2.mantissa) {
         Unpacked::Zero(sign)
     } else {
@@ -128,7 +158,7 @@ fn decrease_exponent(mantissa: Nat, exponent: &Int, target: &Int) -> (Nat, Int) 
 fn round(spec: &Spec, sign: Sign, mantissa: Nat, exponent: &Int) -> Unpacked {
     let target = spec.target_exponent(&total_exponent(&mantissa, exponent));
     let (m, e) = decrease_exponent(mantissa, exponent, &target);
-    round_with_accuracy(spec, sign, m, &e)
+    round_with_accuracy(spec, sign, m, &e, Accuracy::Exact)
 }
 
 /// `normalize spec mantissa exponent zeroSign`: `mantissa * 2 ^ exponent` rounded to the format.
