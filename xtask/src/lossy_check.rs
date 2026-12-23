@@ -17,6 +17,9 @@
 //!   one file ([`NAMES`]), for the kernel and for Meta. Each of them had functions of its own, with other
 //!   rules, and an export could pass off an axiom as `propext`. The check finds a call in their two crates
 //!   that makes a store's name of a component, or takes one apart, anywhere else.
+//! - **A second walk over terms** (spec 014 FR95). Lean's terms become a store's, and a store's Lean's, in one
+//!   file too ([`TERMS`]). There were eight such walks, and one read the literal -2^70 as 2^70. A file of the two
+//!   crates that takes apart the binders of one form and makes binders of the other is one more.
 
 use std::path::Path;
 
@@ -57,6 +60,29 @@ const NAME_PARTS: &[&str] = &[
     ".name_view(",
 ];
 
+/// The one file of [`BRIDGES`] that makes a store's term of Lean's, and Lean's of a store's.
+const TERMS: &str = "ports/slean-kernel-lean/src/codec.rs";
+
+/// How each form of a term writes a binder: where one is taken apart, and where one is made.
+const BINDERS: [(&str, &[&str], &[&str]); 2] = [
+    (
+        "Lean's",
+        &["ForallE {", "Lam {", "LetE {"],
+        &["Expr::forall_e(", "Expr::lam(", "Expr::let_e("],
+    ),
+    (
+        "a store's",
+        &["View::Pi(", "View::Lam(", "View::Let("],
+        &[".mk_pi(", ".mk_lam(", ".mk_let(", ".intern_expr("],
+    ),
+];
+
+/// Files of [`BRIDGES`] that seem to do both, with the reason why they aren't a walk.
+const NO_WALK: &[(&str, &str)] = &[(
+    "ports/slean-kernel-lean/src/cases_on.rs",
+    "its `mk_pi` is the C++ local context's, over Lean's own terms",
+)];
+
 /// The reads of a number that can fail.
 const READS: &[&str] = &[
     "to_u64", "to_u32", "to_usize", "to_i64", "to_small", "unbox",
@@ -94,7 +120,7 @@ pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
     let n = check(&crate::util::repo_root())?;
     eprintln!(
         "lossy-check: {n} files of the trusted core and the runtime: no number read with a default, \
-         no length narrowed without its reason, one spelling of names"
+         no length narrowed without its reason, one spelling of names, one walk between two forms of a term"
     );
     Ok(())
 }
@@ -127,6 +153,17 @@ pub fn check(root: &Path) -> Result<usize, String> {
                 format!(
                     "{rel}:{line}: a store's name made or taken apart, `{call}…)` (spec 014 FR20): use `name_id` and `name_obj` of {NAMES}"
                 )
+            }));
+        }
+    }
+    for f in sources(BRIDGES) {
+        let rel = rel(&f);
+        let Ok(text) = std::fs::read_to_string(&f) else {
+            continue;
+        };
+        if rel != TERMS && !NO_WALK.iter().any(|(f, _)| *f == rel) {
+            errors.extend(walks(&text).into_iter().map(|(line, from, to)| {
+                format!("{rel}:{line}: {to} binder is made in a file that takes {from} apart (spec 014 FR95): use {TERMS}")
             }));
         }
     }
@@ -167,6 +204,29 @@ fn name_parts(text: &str) -> Vec<(usize, &'static str)> {
         out.extend(calls.map(|c| (i + 1, *c)));
     }
     out
+}
+
+/// Where `text`, outside its test modules and comments, makes a binder of one form of a term and takes apart one of
+/// the other: the line (1-based) that makes it, and the two forms. (`ForallE { .. }` only asks for the kind.)
+fn walks(text: &str) -> Vec<(usize, &'static str, &'static str)> {
+    let lines: Vec<&str> = text.lines().collect();
+    let tests = test_lines(&lines);
+    let first = |what: &[&str]| {
+        lines.iter().enumerate().find_map(|(i, line)| {
+            let code = line.split("//").next().unwrap_or("");
+            let has = |w: &str| {
+                let mut at = code.match_indices(w);
+                at.any(|(k, _)| !code[k + w.len()..].trim_start().starts_with(".. }"))
+            };
+            (!tests[i] && what.iter().any(|w| has(w))).then_some(i + 1)
+        })
+    };
+    let of = |from: usize, to: usize| {
+        let ((from, parts, _), (to, _, made)) = (BINDERS[from], BINDERS[to]);
+        first(parts)?;
+        Some((first(made)?, from, to))
+    };
+    [of(0, 1), of(1, 0)].into_iter().flatten().collect()
 }
 
 /// The lines (1-based) of `text` where a number read is followed by a default, with the read.
@@ -296,7 +356,22 @@ fn is_length(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{lossy_reads, name_parts, narrowed_lengths};
+    use super::{lossy_reads, name_parts, narrowed_lengths, walks};
+
+    /// spec 014 FR95: a file that takes the binders of one form of a term apart and makes those of the other is found,
+    /// either way; one that stays in one form, or only asks what kind a term is, is not.
+    #[test]
+    fn a_second_walk_between_two_forms_of_a_term_is_found() {
+        let read = "match e.view() {\n    ExprView::Lam { binder_type, body, .. } => {\n        ";
+        let there = format!("{read}st.mk_lam(n, t, b, bi)\n");
+        assert_eq!(walks(&there), [(3, "Lean's", "a store's")]);
+        let same = format!("{read}Expr::lam(n, t, b, bi)\n");
+        assert_eq!(walks(&same), []);
+        let back = "match st.expr_view(e) {\n    TExprView::Let(n, t, v, b, nd) => Expr::let_e(n, t, v, b, nd),\n";
+        assert_eq!(walks(back), [(2, "a store's", "Lean's")]);
+        let kind = "matches!(e.view(), ExprView::ForallE { .. });\nst.mk_pi(n, t, b, bi); // ExprView::Lam { body }\n";
+        assert_eq!(walks(kind), []);
+    }
 
     /// spec 014 FR20: a store's name made of a component, or taken apart, is found; one made of a Lean
     /// name by the one function, a comment and a test's are not.

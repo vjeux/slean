@@ -722,140 +722,6 @@ impl SynthHost for MetaCtx<'_> {
     }
 }
 
-/// Lean's universe level for `l` (the inverse of the decoding: names as Lean's).
-fn encode_level(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    l: LevelId,
-) -> lean_types::lean::level::Level {
-    use lean_types::lean::level::{Level, LevelApi as _};
-    match chk.st.level_view(l) {
-        TLevelView::Zero => Level::zero(),
-        TLevelView::Succ(a) => Level::succ(encode_level(chk, a)),
-        TLevelView::Max(a, b) => Level::max(encode_level(chk, a), encode_level(chk, b)),
-        TLevelView::IMax(a, b) => Level::imax(encode_level(chk, a), encode_level(chk, b)),
-        TLevelView::Param(n) => Level::param(chk.ctx.name_obj(&chk.st, n)),
-        TLevelView::MVar(n) => Level::mvar(lean_types::lean::level::LevelMVarId::mk(
-            chk.ctx.name_obj(&chk.st, n),
-        )),
-    }
-}
-
-/// Lean's expression for a function head the FunInfo cache is keyed by: a constant, a decoded
-/// free variable or a decoded metavariable (`None` otherwise: Lean's cache cannot hold it).
-fn encode_head(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, f: ExprId) -> Option<Expr> {
-    match chk.st.expr_view(f) {
-        TExprView::Const(c, ls) => {
-            let us: Vec<lean_types::lean::level::Level> = chk
-                .st
-                .levels(ls)
-                .iter()
-                .map(|&l| encode_level(chk, l))
-                .collect();
-            Some(Expr::r#const(
-                chk.ctx.name_obj(&chk.st, c),
-                lean_types::List::from_vec(us),
-            ))
-        }
-        TExprView::FVar(FVarId(i)) if i == slean_meta_arena::synth::WILD_FVAR => {
-            use lean_types::lean::expr::FVarIdApi as _;
-            Some(Expr::fvar(lean_types::lean::expr::FVarId::mk(Name::str(
-                Name::anonymous(),
-                lean_obj::LString::new("__wild__"),
-            ))))
-        }
-        TExprView::FVar(FVarId(i)) if i & FOREIGN_FVAR != 0 => {
-            let o = chk.ctx.dec.fvar_objs.get((i & !FOREIGN_FVAR) as usize)?;
-            Some(Expr::fvar(
-                <lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone(),
-            ))
-        }
-        TExprView::MVar(n) => {
-            use lean_types::lean::expr::MVarIdApi as _;
-            match chk.ctx.mvar_ids.iter().find(|(t, _)| *t == f) {
-                Some((_, id)) => Some(Expr::mvar(id.clone())),
-                // One the engine made: its name is the generator's.
-                None => Some(Expr::mvar(lean_types::lean::expr::MVarId::mk(
-                    chk.ctx.name_obj(&chk.st, n),
-                ))),
-            }
-        }
-        _ => None,
-    }
-}
-
-/// Lean's expression for `e`: names, levels and decoded free variables and metavariables as
-/// Lean's (`None` for a term with checker-local free variables or metadata).
-fn encode_expr(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-    memo: &mut FxHashMap<ExprId, Expr>,
-) -> Option<Expr> {
-    encode_expr_from(chk, e, memo)
-}
-
-/// [`encode_expr`], a term the question's decoder `dec` decoded written back as the object it was
-/// decoded from, as Lean's answer holds the question's objects (spec 002 FR27: the `.olean` writer
-/// merges equal terms, not equal big numbers held by distinct objects).
-fn encode_expr_from(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-    memo: &mut FxHashMap<ExprId, Expr>,
-) -> Option<Expr> {
-    use lean_types::lean::expr::{ExprApi as _, Literal, LiteralApi as _};
-    if let Some(x) = memo.get(&e) {
-        return Some(x.clone());
-    }
-    if let Some(o) = chk.ctx.dec.original(e) {
-        return Some(o);
-    }
-    let r = match chk.st.expr_view(e) {
-        TExprView::BVar(i) => Expr::bvar(lean_obj::Nat::small(i as usize)),
-        TExprView::FVar(_) | TExprView::MVar(_) | TExprView::Const(..) => encode_head(chk, e)?,
-        TExprView::Sort(l) => Expr::sort(encode_level(chk, l)),
-        TExprView::App(f, a) => Expr::app(
-            encode_expr_from(chk, f, memo)?,
-            encode_expr_from(chk, a, memo)?,
-        ),
-        TExprView::Lam(n, d, b, i) => Expr::lam(
-            chk.ctx.name_obj(&chk.st, n),
-            encode_expr_from(chk, d, memo)?,
-            encode_expr_from(chk, b, memo)?,
-            slean_leanobj::form::binder_info_obj(i),
-        ),
-        TExprView::Pi(n, d, b, i) => Expr::forall_e(
-            chk.ctx.name_obj(&chk.st, n),
-            encode_expr_from(chk, d, memo)?,
-            encode_expr_from(chk, b, memo)?,
-            slean_leanobj::form::binder_info_obj(i),
-        ),
-        TExprView::Let(n, t, v, b, nondep) => Expr::let_e(
-            chk.ctx.name_obj(&chk.st, n),
-            encode_expr_from(chk, t, memo)?,
-            encode_expr_from(chk, v, memo)?,
-            encode_expr_from(chk, b, memo)?,
-            nondep,
-        ),
-        TExprView::Nat(slean_term::NatValue::Small(v)) => {
-            Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v)))
-        }
-        TExprView::Nat(slean_term::NatValue::Big(n)) => {
-            Expr::lit(Literal::nat_val(chk.st.nat(n).into()))
-        }
-        TExprView::Str(s) => Expr::lit(Literal::str_val(lean_obj::LString::new(chk.st.str(s)))),
-        TExprView::Proj(n, i, x) => Expr::proj(
-            chk.ctx.name_obj(&chk.st, n),
-            super::proj_index(chk, i)?,
-            encode_expr_from(chk, x, memo)?,
-        ),
-        TExprView::MData(m, b) => Expr::mdata(
-            super::encode_mdata(chk, m)?,
-            encode_expr_from(chk, b, memo)?,
-        ),
-    };
-    memo.insert(e, r.clone());
-    Some(r)
-}
-
 /// The native answer as Lean's `AbstractMVarsResult` (`None` when a part cannot be encoded).
 fn encode_result(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
@@ -873,9 +739,9 @@ fn encode_result(
     let mut memo = FxHashMap::default();
     let mut mvars = Vec::with_capacity(a.mvars.len());
     for &mv in &a.mvars {
-        mvars.push(encode_expr_from(chk, mv, &mut memo)?);
+        mvars.push(encode_for_cache(chk, mv, &mut memo)?);
     }
-    let expr = encode_expr_from(chk, a.expr, &mut memo)?;
+    let expr = encode_for_cache(chk, a.expr, &mut memo)?;
     Some(Some(
         lean_types::lean::meta::basic::AbstractMVarsResult::mk(
             lean_obj::LArray::from_vec(params),
@@ -1560,9 +1426,9 @@ fn lean_cache_find(
                memo: &mut FxHashMap<ExprId, Expr>,
                ty: ExprId,
                insts: &[(NameId, ExprId)]| {
-        let ty = encode_expr(chk, ty, memo)?;
+        let ty = encode_for_cache(chk, ty, memo)?;
         let insts = insts.iter().map(|&(c, f)| {
-            let f = encode_expr(chk, f, memo)?;
+            let f = encode_for_cache(chk, f, memo)?;
             Some(LocalInstance::mk(chk.ctx.name_obj(&chk.st, c), f))
         });
         let insts = lean_obj::LArray::from_vec(insts.collect::<Option<Vec<_>>>()?);
@@ -1590,7 +1456,7 @@ fn lean_cache_find(
     };
     let norm = norm.and_then(|n| {
         let k = key(chk, &mut memo, n.norm_type, &n.canon_local_insts)?;
-        let types = n.types.iter().map(|&t| encode_expr(chk, t, &mut memo));
+        let types = n.types.iter().map(|&t| encode_for_cache(chk, t, &mut memo));
         let types = lean_obj::LArray::from_vec(types.collect::<Option<Vec<Expr>>>()?);
         Some((k.with_norm_f_var_types(types), n.idx2fvar))
     });
@@ -1599,7 +1465,7 @@ fn lean_cache_find(
     {
         // Re-instantiated with the closure's variables, it also goes under the raw key, if Meta can name
         // them all.
-        let names = xs.iter().map(|&x| encode_expr(chk, x, &mut memo));
+        let names = xs.iter().map(|&x| encode_for_cache(chk, x, &mut memo));
         if let (Some(raw), Some(names)) = (raw, names.collect::<Option<Vec<Expr>>>()) {
             let names = lean_obj::LArray::from_vec(names);
             let r = e.result_q().get().map(|r| {
@@ -2020,91 +1886,17 @@ pub(super) fn trace_fvar_id(i: u32) -> lean_types::lean::expr::FVarId {
     ))
 }
 
-pub(super) fn encode_trace_expr(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-    memo: &mut FxHashMap<ExprId, Expr>,
-) -> Expr {
-    use lean_types::lean::expr::{
-        ExprApi as _, FVarIdApi as _, Literal, LiteralApi as _, MVarIdApi as _,
-    };
-    if let Some(o) = chk.ctx.dec.original(e) {
-        return o;
+/// The name that a trace has for the variable `i` in a term: one that instance search opened has a name of its own.
+pub(super) fn trace_fvar_name(i: u32) -> Name {
+    use lean_types::lean::expr::FVarIdApi as _;
+    use slean_meta_arena::synth::TC_FVAR;
+    if i & FOREIGN_FVAR == 0 && i & TC_FVAR != 0 {
+        return Name::num(
+            N_TC.get().clone(),
+            lean_obj::Nat::from_u64((i & !TC_FVAR).into()),
+        );
     }
-    if let Some(x) = memo.get(&e) {
-        return x.clone();
-    }
-    let name = |n: NameId| chk.ctx.name_obj(&chk.st, n);
-    let r = match chk.st.expr_view(e) {
-        TExprView::BVar(i) => Expr::bvar(lean_obj::Nat::small(i as usize)),
-        TExprView::FVar(FVarId(i)) if i & FOREIGN_FVAR != 0 => {
-            match chk.ctx.dec.fvar_objs.get((i & !FOREIGN_FVAR) as usize) {
-                Some(o) => {
-                    Expr::fvar(<lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
-                }
-                None => Expr::fvar(trace_fvar_id(i)),
-            }
-        }
-        TExprView::FVar(FVarId(i)) if i & slean_meta_arena::synth::TC_FVAR != 0 => {
-            Expr::fvar(lean_types::lean::expr::FVarId::mk(Name::num(
-                N_TC.get().clone(),
-                lean_obj::Nat::from_u64((i & !slean_meta_arena::synth::TC_FVAR) as u64),
-            )))
-        }
-        TExprView::FVar(FVarId(i)) => Expr::fvar(trace_fvar_id(i)),
-        TExprView::MData(m, b) => match encode_mdata(chk, m) {
-            Some(kv) => Expr::mdata(kv, encode_trace_expr(chk, b, memo)),
-            None => encode_trace_expr(chk, b, memo),
-        },
-        TExprView::MVar(n) => Expr::mvar(lean_types::lean::expr::MVarId::mk(name(n))),
-        TExprView::Sort(l) => Expr::sort(encode_level(chk, l)),
-        TExprView::Const(c, ls) => {
-            let us: Vec<lean_types::lean::level::Level> = chk
-                .st
-                .levels(ls)
-                .iter()
-                .map(|&l| encode_level(chk, l))
-                .collect();
-            Expr::r#const(name(c), lean_types::List::from_vec(us))
-        }
-        TExprView::App(f, a) => Expr::app(
-            encode_trace_expr(chk, f, memo),
-            encode_trace_expr(chk, a, memo),
-        ),
-        TExprView::Lam(n, d, b, i) => Expr::lam(
-            name(n),
-            encode_trace_expr(chk, d, memo),
-            encode_trace_expr(chk, b, memo),
-            slean_leanobj::form::binder_info_obj(i),
-        ),
-        TExprView::Pi(n, d, b, i) => Expr::forall_e(
-            name(n),
-            encode_trace_expr(chk, d, memo),
-            encode_trace_expr(chk, b, memo),
-            slean_leanobj::form::binder_info_obj(i),
-        ),
-        TExprView::Let(n, t, v, b, nondep) => Expr::let_e(
-            name(n),
-            encode_trace_expr(chk, t, memo),
-            encode_trace_expr(chk, v, memo),
-            encode_trace_expr(chk, b, memo),
-            nondep,
-        ),
-        TExprView::Nat(slean_term::NatValue::Small(v)) => {
-            Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v)))
-        }
-        TExprView::Nat(slean_term::NatValue::Big(n)) => {
-            Expr::lit(Literal::nat_val(chk.st.nat(n).into()))
-        }
-        TExprView::Str(s) => Expr::lit(Literal::str_val(lean_obj::LString::new(chk.st.str(s)))),
-        TExprView::Proj(n, i, x) => Expr::proj(
-            name(n),
-            super::proj_index(chk, i).unwrap_or_else(|| lean_obj::Nat::small(i as usize)),
-            encode_trace_expr(chk, x, memo),
-        ),
-    };
-    memo.insert(e, r.clone());
-    r
+    trace_fvar_id(i).name().clone()
 }
 
 fn transparency_str(t: slean_meta_arena::Transparency) -> &'static str {

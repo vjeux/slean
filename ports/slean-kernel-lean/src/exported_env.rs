@@ -31,7 +31,8 @@ pub fn read(file: &std::path::Path) -> Result<ExportedEnv, String> {
     let export =
         slean_olean::ndjson::read_file_with(file, threads.min(mib.saturating_add(1)), opts)
             .map_err(|e| e.to_string())?;
-    let mut enc = Enc::new(&export.store);
+    let terms = slean_term::Local::new(&export.store);
+    let mut enc = Enc::new(&terms);
     let mut map: HashMap<Name, LInfo> = HashMap::empty();
     let mut order: Vec<Name> = Vec::with_capacity(export.decls.len());
     let mut add = |c: ConstantInfo| -> Result<(), String> {

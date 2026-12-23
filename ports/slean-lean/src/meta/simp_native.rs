@@ -101,10 +101,6 @@ pub(crate) struct SimpSeed {
     /// [`SimpHost::simp_thm_proof`]'s answers, by theorem: a theorem the engine rewrites with
     /// again and again is decoded once.
     thm_proofs: FxHashMap<u32, ExprId>,
-    /// The question's free variables (`MetaCtx::fvar_objs`, the first `fvar_indexed` of them) by
-    /// their names' hashes, for [`decode_proof`].
-    fvar_index: FxHashMap<u64, Vec<u32>>,
-    fvar_indexed: usize,
     origins: Vec<Origin>,
     /// The origins by their hash (`Origin`'s `Hashable`), for [`origin_ref`].
     origin_index: FxHashMap<u64, Vec<u32>>,
@@ -372,172 +368,6 @@ fn with_tree<T>(
     r
 }
 
-/// A level of a theorem's proof (its universe parameters and constants).
-fn decode_level(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    l: &lean_types::lean::level::Level,
-) -> Option<LevelId> {
-    use lean_types::lean::level::LevelView as L;
-    use slean_term::LevelView as T;
-    Some(match l.view() {
-        L::Zero => chk.st.intern_level(T::Zero),
-        L::Succ { a0 } => {
-            let a = decode_level(chk, a0)?;
-            chk.st.intern_level(T::Succ(a))
-        }
-        L::Max { a0, a1 } => {
-            let (a, b) = (decode_level(chk, a0)?, decode_level(chk, a1)?);
-            chk.st.intern_level(T::Max(a, b))
-        }
-        L::Imax { a0, a1 } => {
-            let (a, b) = (decode_level(chk, a0)?, decode_level(chk, a1)?);
-            chk.st.intern_level(T::IMax(a, b))
-        }
-        L::Param { a0 } => {
-            let n = chk.ctx.name_id(&mut chk.st, a0);
-            chk.st.intern_level(T::Param(n))
-        }
-        L::Mvar { .. } => return None,
-    })
-}
-
-/// A theorem's proof: a term over constants (at universe parameters), the question's free
-/// variables, sorts, literals, binders and projections; metavariables, `let` and metadata are
-/// declined. Each object is decoded once (`memo`, by address: `p` keeps them alive), so a proof
-/// that shares its subterms costs its graph, not its tree (one of FLT's `AdeleRing` took
-/// 33,000 visits a decoding).
-fn decode_proof(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    p: &Expr,
-    memo: &mut FxHashMap<usize, ExprId>,
-) -> slean_meta_arena::R<ExprId> {
-    if let Some(&e) = memo.get(&p.as_obj().addr()) {
-        return Ok(e);
-    }
-    let e = decode_proof_node(chk, p, memo)?;
-    memo.insert(p.as_obj().addr(), e);
-    Ok(e)
-}
-
-/// [`decode_proof`] of `p`'s own node, its children through the memo.
-fn decode_proof_node(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    p: &Expr,
-    memo: &mut FxHashMap<usize, ExprId>,
-) -> slean_meta_arena::R<ExprId> {
-    use lean_types::lean::expr::BinderInfo as L;
-    use slean_term::BinderInfo as B;
-    let bi = |b: &L| match b {
-        L::Default => B::Default,
-        L::Implicit => B::Implicit,
-        L::StrictImplicit => B::StrictImplicit,
-        L::InstImplicit => B::InstImplicit,
-    };
-    Ok(match p.view() {
-        ExprView::Bvar { de_bruijn_index } => match de_bruijn_index.to_small() {
-            Some(i) => chk.st.mk_bvar(i as u32),
-            None => return slean_meta_arena::decline("simp: a theorem's proof term"),
-        },
-        ExprView::Sort { u } => match decode_level(chk, u) {
-            Some(l) => chk.st.mk_sort(l),
-            None => return slean_meta_arena::decline("simp: a theorem's universe"),
-        },
-        ExprView::Const { decl_name, us } => {
-            let n = chk.ctx.name_id(&mut chk.st, decl_name);
-            let mut ls = Vec::new();
-            for u in us.iter() {
-                match decode_level(chk, u) {
-                    Some(l) => ls.push(l),
-                    None => return slean_meta_arena::decline("simp: a theorem's universe"),
-                }
-            }
-            let ls = chk.st.intern_levels(&ls);
-            chk.st.mk_const(n, ls)
-        }
-        ExprView::Fvar { fvar_id } => {
-            let pos = foreign_fvar_pos(chk, fvar_id);
-            match pos {
-                Some(i) => chk.st.mk_fvar(FVarId(FOREIGN_FVAR | i as u32)),
-                None => return slean_meta_arena::decline("simp: a theorem's free variable"),
-            }
-        }
-        ExprView::App { r#fn, arg } => {
-            let (f, a) = (
-                decode_proof(chk, r#fn, memo)?,
-                decode_proof(chk, arg, memo)?,
-            );
-            chk.st.mk_app(f, a)
-        }
-        ExprView::Lam {
-            binder_name,
-            binder_type,
-            body,
-            binder_info,
-        } => {
-            let n = chk.ctx.name_id(&mut chk.st, binder_name);
-            let (t, b) = (
-                decode_proof(chk, binder_type, memo)?,
-                decode_proof(chk, body, memo)?,
-            );
-            chk.st.mk_lam(n, t, b, bi(&binder_info))
-        }
-        ExprView::ForallE {
-            binder_name,
-            binder_type,
-            body,
-            binder_info,
-        } => {
-            let n = chk.ctx.name_id(&mut chk.st, binder_name);
-            let (t, b) = (
-                decode_proof(chk, binder_type, memo)?,
-                decode_proof(chk, body, memo)?,
-            );
-            chk.st.mk_pi(n, t, b, bi(&binder_info))
-        }
-        ExprView::Lit { a0 } => match a0.view() {
-            lean_types::lean::expr::LiteralView::NatVal { val } => match val.to_u64() {
-                Some(v) => chk.st.mk_nat_small(v),
-                None => return slean_meta_arena::decline("simp: a theorem's literal"),
-            },
-            lean_types::lean::expr::LiteralView::StrVal { val } => chk.st.mk_str_lit(val.as_str()),
-            _ => return slean_meta_arena::decline("simp: a theorem's literal"),
-        },
-        ExprView::Proj {
-            type_name,
-            idx,
-            r#struct,
-        } => {
-            let n = chk.ctx.name_id(&mut chk.st, type_name);
-            let i = chk.ctx.dec.proj_idx(idx);
-            let b = decode_proof(chk, r#struct, memo)?;
-            chk.st.mk_proj(n, i, b)
-        }
-        _ => return slean_meta_arena::decline("simp: a theorem's proof term"),
-    })
-}
-
-/// The position of `x` among the question's free variables (`MetaCtx::fvar_objs`), found by its
-/// name's hash (the variables decoded since the last lookup indexed first).
-fn foreign_fvar_pos(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    x: &lean_types::lean::expr::FVarId,
-) -> Option<usize> {
-    use lean_types::lean::expr::{FVarId, FVarIdApi as _};
-    let hash = |x: &FVarId| slean_rt::containers::name::hash_of(x.name().as_obj());
-    let objs = &chk.ctx.dec.fvar_objs;
-    let s = chk.ctx.simp.as_mut().expect("a simp question's seed");
-    for (i, o) in objs.iter().enumerate().skip(s.fvar_indexed) {
-        let h = hash(<FVarId as Value>::cast_ref(o));
-        s.fvar_index.entry(h).or_default().push(i as u32);
-    }
-    s.fvar_indexed = objs.len();
-    s.fvar_index
-        .get(&hash(x))?
-        .iter()
-        .map(|&i| i as usize)
-        .find(|&i| <FVarId as Value>::cast_ref(&objs[i]) == x)
-}
-
 /// `Expr.lt` orders free variables by their names (`simpArith`'s atoms): a foreign one's, from
 /// the question's local context; one the engine opened has none it knows (declined).
 impl slean_meta_arena::simp_arith::ArithHost for MetaCtx<'_> {
@@ -693,13 +523,7 @@ impl SimpHost for MetaCtx<'_> {
             return Ok(p);
         }
         let thm = seed(chk).thms[t.0 as usize].clone();
-        if let Ok(p) = decode_proof(chk, thm.proof(), &mut FxHashMap::default()) {
-            seed(chk).thm_proofs.insert(t.0, p);
-            return Ok(p);
-        }
-        // Metavariables, universe metavariables or metadata: the question's single decoder decodes
-        // the proof as it decoded the input (its metavariables and kept metadata registered
-        // directly in `chk.ctx.dec`).
+        // (metavariables and metadata as the question's own terms have them)
         let p = chk.ctx.dec.expr(&mut chk.st, thm.proof().as_obj());
         seed(chk).thm_proofs.insert(t.0, p);
         Ok(p)
@@ -1966,8 +1790,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         thm_index: FxHashMap::default(),
         thm_data: FxHashMap::default(),
         thm_proofs: FxHashMap::default(),
-        fvar_index: FxHashMap::default(),
-        fvar_indexed: 0,
         origins: Vec::new(),
         origin_index: FxHashMap::default(),
         erased: FxHashMap::default(),
@@ -2816,24 +2638,12 @@ fn traced_messages(
     let locals = local_decls_of(chk, roots)
         .into_iter()
         .map(|(i, d)| {
-            let bi = match d.bi {
-                slean_term::BinderInfo::Default => lean_types::lean::expr::BinderInfo::Default,
-                slean_term::BinderInfo::Implicit => lean_types::lean::expr::BinderInfo::Implicit,
-                slean_term::BinderInfo::StrictImplicit => {
-                    lean_types::lean::expr::BinderInfo::StrictImplicit
-                }
-                slean_term::BinderInfo::InstImplicit => {
-                    lean_types::lean::expr::BinderInfo::InstImplicit
-                }
-            };
             let local = TraceLocal {
                 id: synth_shadow::trace_fvar_id(i),
                 name: chk.ctx.name_obj(&chk.st, d.name),
-                ty: synth_shadow::encode_trace_expr(chk, d.ty, &mut memo),
-                value: d
-                    .value
-                    .map(|v| synth_shadow::encode_trace_expr(chk, v, &mut memo)),
-                bi,
+                ty: encode_trace_expr(chk, d.ty, &mut memo),
+                value: d.value.map(|v| encode_trace_expr(chk, v, &mut memo)),
+                bi: slean_leanobj::form::binder_info_obj(d.bi),
             };
             (i, local)
         })
@@ -2869,7 +2679,7 @@ impl TraceEnc {
     /// `x` encoded as recorded.
     fn enc(&mut self, chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, x: ExprId) -> Expr {
         self.roots.push(x);
-        synth_shadow::encode_trace_expr(chk, x, &mut self.memo)
+        encode_trace_expr(chk, x, &mut self.memo)
     }
 
     /// The origin `o`: a local hypothesis's (`simp +contextual`) is its variable, declared where

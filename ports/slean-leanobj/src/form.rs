@@ -90,7 +90,7 @@ impl<'a> Objects<'a> {
     }
 
     /// `v`, kept.
-    fn keep<T: Value>(&mut self, v: T) -> &'a T {
+    pub fn keep<T: Value>(&mut self, v: T) -> &'a T {
         let at = self.free.next().unwrap_or_else(|| {
             let chunk = self.next.get_or_init(Box::default);
             (self.free, self.next) = (chunk.objs.iter(), &chunk.next);
@@ -182,7 +182,7 @@ impl<'a> Form for Objects<'a> {
     type Str = &'a LString;
     type MData = &'a KVMap;
 
-    #[inline]
+    #[inline(always)]
     fn view(&self, e: Term<'a>) -> ViewOf<Self> {
         let e: &'a Expr = e.0;
         match e.view() {
