@@ -24,27 +24,11 @@ const EQN1_THM_SUFFIX: &str = "eq_1";
 const UNFOLD_THM_SUFFIX: &str = "eq_def";
 const EQ_UNFOLD_THM_SUFFIX: &str = "eq_unfold";
 
-/// `String.isNat`: decimal digits, `_` only between digits.
-fn is_nat(s: &str) -> bool {
-    let mut last_was_digit = false;
-    for c in s.chars() {
-        if c == '_' {
-            if !last_was_digit {
-                return false;
-            }
-            last_was_digit = false;
-        } else if c.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return false;
-        }
-    }
-    last_was_digit
-}
-
 /// `isEqnReservedNameSuffix s`.
 pub fn is_eqn_reserved_name_suffix(s: &str) -> bool {
-    s.starts_with(EQN_THM_SUFFIX_BASE_PREFIX) && is_nat(&s.chars().skip(3).collect::<String>())
+    s.strip_prefix(EQN_THM_SUFFIX_BASE_PREFIX).is_some_and(|n| {
+        slean_init::core_data::init::data::string::slice::str_to_nat_q(n).is_some()
+    })
 }
 
 /// `isEqnLikeSuffix s`.

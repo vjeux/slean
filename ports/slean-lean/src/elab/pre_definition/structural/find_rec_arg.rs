@@ -4,13 +4,14 @@
 //! (with its assertion and panics), `getRecArgInfos`, `argsInGroup`, `findRecArgCandidates` and
 //! `tryCandidates` stay compiled for now.
 
+use crate::data::vocab::expr::fvar_id_bang as fvar_id;
 use crate::elab::port_util::text;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst;
 use lean_types::lean::elab::pre_definition::structural::rec_arg_info::{RecArgInfo, RecArgInfoApi};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprView, FVarId};
+use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::{MetaFamily, MetaM};
 use lean_types::prelude::*;
@@ -24,14 +25,6 @@ fn idx(n: &Nat) -> usize {
         .unwrap_or(usize::MAX)
 }
 
-/// `e.fvarId!` on the telescope's free variables.
-fn fvar_id(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => panic!("fvarId!: not a free variable"),
-    }
-}
-
 fn expr_eq(a: &Expr, b: &Expr) -> bool {
     slean_leanobj::expr_eq::expr_eqv(a, b)
 }
@@ -39,16 +32,11 @@ fn expr_eq(a: &Expr, b: &Expr) -> bool {
 /// `prettyParam xs i`: the `i`th parameter, or `#i+1` when its name is inaccessible.
 #[lean_obj::lean_export("Lean.Elab.Structural.prettyParam", boxed)]
 pub fn pretty_param(m: &mut MetaM<'_>, xs: &LArray<Expr>, i: &Nat) -> MetaResult<MessageData> {
-    let x = xs
-        .get(idx(i))
-        .cloned()
-        .expect("prettyParam: index out of bounds");
+    let x =
+        crate::elab_decl::util::get_bang(xs, idx(i), crate::meta::meta_tactic::calls::default_expr);
     let n = crate::meta::meta_basic::exports::fvar_id_get_user_name(m, fvar_id(&x))?;
     let msg = if slean_init::core_data::init::prelude::name_has_macro_scopes(&n) {
-        let k = i
-            .to_u64()
-            .map_or_else(|| "#?".to_string(), |k| format!("#{}", k + 1));
-        text(&k)
+        text(&format!("#{}", i.add(&Nat::small(1))))
     } else {
         crate::data::vocab::message_format::of_expr_port(x)
     };
@@ -83,14 +71,16 @@ pub fn pretty_parameter_set(
     rec_arg_infos: LArray<RecArgInfo>,
 ) -> MetaResult<MessageData> {
     if fn_names.len() == 1 {
-        let v = values
-            .get(0)
-            .cloned()
-            .expect("prettyParameterSet: no value");
-        let r = rec_arg_infos
-            .get(0)
-            .cloned()
-            .expect("prettyParameterSet: no argument");
+        let v = crate::elab_decl::util::get_bang(
+            &values,
+            0,
+            crate::meta::meta_tactic::calls::default_expr,
+        );
+        let r = crate::elab_decl::util::get_bang(
+            &rec_arg_infos,
+            0,
+            <RecArgInfo as lean_types::derive::Inhabited>::default_value,
+        );
         Ok(MessageData::compose(
             text("parameter "),
             pretty_rec_arg(m, xs, v, r)?,

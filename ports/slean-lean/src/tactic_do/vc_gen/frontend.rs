@@ -129,27 +129,8 @@ fn token_invariants_q() -> lean_types::init::prelude::Name {
 }
 
 /// `s.dropPrefix? "inv" >>= String.Slice.toNat?`.
-fn inv_label_index(s: &str) -> Option<usize> {
-    let rest = s.strip_prefix("inv")?;
-    let mut last_was_digit = false;
-    for c in rest.chars() {
-        if c == '_' {
-            if !last_was_digit {
-                return None;
-            }
-            last_was_digit = false;
-        } else if c.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return None;
-        }
-    }
-    if !last_was_digit {
-        return None;
-    }
-    Some(rest.chars().filter(|c| *c != '_').fold(0usize, |n, c| {
-        n.wrapping_mul(10).wrapping_add(c as usize - '0' as usize)
-    }))
+fn inv_label_index(s: &str) -> Option<lean_obj::Nat> {
+    slean_init::core_data::init::data::string::slice::str_to_nat_q(s.strip_prefix("inv")?)
 }
 
 /// The string of a name `.str .anonymous s`.
@@ -252,7 +233,7 @@ pub fn parse_invariant_map(
                 atomic_name_str(&id).and_then(|s| inv_label_index(&s))
             } else {
                 // positional fallback
-                Some(i + 1)
+                Some(lean_obj::Nat::small(i + 1))
             };
             let Some(n) = n_q else {
                 return crate::core::rt::monad_env::throw_error_at::<_, lean_obj::Obj>(
@@ -264,7 +245,7 @@ pub fn parse_invariant_map(
                 )
                 .map(|_| None);
             };
-            if map.contains(&lean_obj::Nat::small(n)) {
+            if map.contains(&n) {
                 return crate::core::rt::monad_env::throw_error_at::<_, lean_obj::Obj>(
                     m,
                     &tag,
@@ -274,7 +255,7 @@ pub fn parse_invariant_map(
                 )
                 .map(|_| None);
             }
-            map = map.insert(lean_obj::Nat::small(n), alt.clone());
+            map = map.insert(n, alt.clone());
         } else {
             return crate::core::rt::monad_env::throw_error_at::<_, lean_obj::Obj>(
                 m,

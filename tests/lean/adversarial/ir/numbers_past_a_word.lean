@@ -1,7 +1,7 @@
 /-
 Numbers past a machine word where slean's own code takes them: the formatter's widths, columns and
-indentations, the positions of substrings and of the literal decoders, and exponents. Each is a `Nat`
-or an `Int` of any size in Lean, and a number cut to 64 bits is another number: `native_decide` then
+indentations, the positions of substrings and of the literal decoders. (Exponents: `powers_past_a_word`.)
+Each is a `Nat` or an `Int` of any size in Lean, and a number cut to 64 bits is another number: `native_decide` then
 proves what the kernel refutes.
 -/
 open Std Format
@@ -95,20 +95,11 @@ def decoders : IO Unit := do
     Lean.Syntax.decodeStringGap "a \n b" ⟨i⟩ |>.map (·.byteIdx)
   IO.println <| repr <| (List.range 6).map fun i => Lean.Syntax.decodeStrLitAux "\"ab\"c" ⟨i⟩ ""
 
--- An odd numerator of 1 or -1 to any power.
-def parts : Dyadic → Int × Int
-  | .zero => (0, 0)
-  | .ofOdd n k _ => (n, k)
-def powers : IO Unit := do
-  edges "of 2" fun e => parts (Dyadic.ofInt 2 ^ e)
-  edges "of -2" fun e => parts (Dyadic.ofInt (-2) ^ e)
-
 def main : IO Unit := do
   indentations
   columns
   inAMonad
   substrings
   decoders
-  powers
 
 #eval main

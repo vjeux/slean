@@ -27,6 +27,7 @@
 
 use crate::environment::Environment;
 use crate::exception::R;
+use crate::stack::room_to_check;
 use lean_obj::{LString, Obj, Value as _};
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameView as LNameView};
@@ -242,6 +243,7 @@ pub(crate) fn add_checked(env: &Environment, d: &LDecl) -> R<Environment> {
         Err(e) => match **e {
             crate::exception::KernelError::DeterministicTimeout
             | crate::exception::KernelError::DeepRecursion
+            | crate::exception::KernelError::OutOfStack
             | crate::exception::KernelError::ExcessiveMemory
             | crate::exception::KernelError::Interrupted => "stop",
             _ => "reject",
@@ -320,11 +322,7 @@ fn decide_cached(env: &Environment, d: &LDecl) -> (R<Environment>, Decided) {
             IndOutcome::Declined(why) => (declined(env, d, &why), Decided::Undecided),
         };
     }
-    let (mut v, mut counts) = counted_check(env, d, diag);
-    // spec 014 FR31: out of this thread's stack, the check runs again on a thread with a large one.
-    if matches!(&v, Verdict::Decline(why) if why == slean_kernel::nbe::OUT_OF_STACK) {
-        (v, counts) = counted_check_on_big_stack(env, d, diag);
-    }
+    let (v, counts) = counted_check(env, d, diag);
     match v {
         Verdict::Accept => (
             match counts {
@@ -473,59 +471,6 @@ fn counted_check(env: &Environment, d: &LDecl, diag: bool) -> (Verdict, Option<V
     let v = check_caught::<cache_access::VerifiedCache>(env, d);
     let counts = UNFOLDS.with(|u| u.borrow_mut().take());
     (v, counts)
-}
-
-/// The stack of the thread a check runs on again when its own thread's stack is too small for it
-/// (spec 014 FR31): Lean's tests/elab_bench/simp_congr checks a large inductive's auxiliary
-/// definitions on a thread with less than the evaluation-based kernel's margin left.
-const BIG_STACK: usize = 1 << 30;
-
-/// [`counted_check`] on a thread of its own with a [`BIG_STACK`] stack, in this thread's session (whose
-/// stores it takes, [`KNOWNS`]) and kernel scope, whose tick count it leaves where the check ends.
-fn counted_check_on_big_stack(
-    env: &Environment,
-    d: &LDecl,
-    diag: bool,
-) -> (Verdict, Option<Vec<(Name, u64)>>) {
-    let (shared_env, shared_d) = (
-        SharedObj::new(env.obj().clone()),
-        SharedObj::new(d.obj().clone()),
-    );
-    let scope = crate::interrupt::Scope::current();
-    let run = || {
-        let _scopes = scope.enter();
-        let env = Environment::from_obj(shared_env.get().clone());
-        let (v, counts) = counted_check(&env, LDecl::cast_ref(shared_d.get()), diag);
-        let counts: Option<Vec<(SharedObj, u64)>> = counts.map(|c| {
-            c.into_iter()
-                .map(|(n, k)| (SharedObj::new(n.into_obj()), k))
-                .collect()
-        });
-        (v, counts, crate::interrupt::ticks())
-    };
-    let joined = slean_base::sync::scope(|s| {
-        std::thread::Builder::new()
-            .name("slean-kernel-deep".into())
-            .stack_size(BIG_STACK)
-            .spawn_scoped(s, lean_obj::session::carry(run))
-            .map(|h| h.join())
-    });
-    match joined {
-        Ok(Ok((v, counts, ticks))) => {
-            crate::interrupt::set_ticks(ticks);
-            let counts = counts.map(|c| {
-                c.into_iter()
-                    .map(|(n, k)| (Name::from_obj(n.into_inner()), k))
-                    .collect()
-            });
-            (v, counts)
-        }
-        // No such thread, or its check panicked (which `check_caught` catches): out of stack.
-        _ => (
-            Verdict::Decline(slean_kernel::nbe::OUT_OF_STACK.into()),
-            None,
-        ),
-    }
 }
 
 /// Whether this thread's heartbeats are at the current scope's limit or past it: a check of Lean's
@@ -1573,25 +1518,24 @@ struct Loader<'e> {
     own_kvs: Option<&'e OwnKvTable>,
     /// The store's memo ([`Known::memo`], [`Dec::base`]).
     memo: &'e Memo,
-    /// Where a constant the kernel environment lacks is looked up next (a Meta context's
-    /// environment, whose constants the kernel has not received yet:
-    /// [`with_persistent_meta_checker`]).
-    fallback: Option<&'e dyn Fn(&Obj) -> Option<Obj>>,
+    /// Where a Meta question's constants are looked up instead of [`Loader::env`]: the environment
+    /// it is in now ([`with_persistent_meta_checker`]).
+    constants: Option<&'e dyn Fn(&Obj) -> Option<Obj>>,
 }
 
 impl Loader<'_> {
-    /// `n`'s constant: the kernel environment's, else the fallback's.
     fn find(&self, n: &Name) -> Option<LInfo> {
-        self.env
-            .find(n)
-            .or_else(|| self.fallback.and_then(|f| f(n.obj())).map(LInfo::from_obj))
+        match self.constants {
+            Some(f) => f(n.obj()).map(LInfo::from_obj),
+            None => self.env.find(n),
+        }
     }
 
     /// Notes that a Meta checker loaded this file's constant `name` (or its value) from `ci`, at
     /// once: what a question runs in another environment ([`swap_meta_locals`]) has a record of its
     /// own, which the question's end is too late for.
     fn note_meta_local(&self, name: NameId, ci: &Obj) {
-        if self.fallback.is_some() {
+        if self.constants.is_some() {
             META_LOCALS.with(|v| v.borrow_mut().push((name, ci.clone())));
         }
     }
@@ -1625,7 +1569,7 @@ impl<'e> Loader<'e> {
             fresh: Default::default(),
             values: Default::default(),
             asked: Default::default(),
-            fallback: None,
+            constants: None,
         }
     }
 }
@@ -2290,6 +2234,9 @@ fn check_with<P: cache_access::CachePolicy>(
     d: &LDecl,
     kind: DeclKind,
 ) -> Verdict {
+    let Some(room) = room_to_check() else {
+        return Verdict::Decline(slean_kernel::nbe::OUT_OF_STACK.into());
+    };
     let t0 = Instant::now();
     let decoded = prepare(known, env, d);
     let t_decode = t0.elapsed();
@@ -2322,19 +2269,7 @@ fn check_with<P: cache_access::CachePolicy>(
     let too_deep = std::cell::Cell::new(false);
     UNSUPPORTED.with(|c| c.set(None));
     REJECTION.with(|r| *r.borrow_mut() = None);
-    // On this thread: Lean's threads have 1 GB stacks, and a thread per declaration cost more than
-    // most checks (its start, its runtime heap, its scheduling on a loaded machine). A check that
-    // needs more stack than is left declines.
-    let room =
-        crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
     let run = || -> (slean_kernel::R<()>, Option<slean_kernel::nbe::Buffers>, Option<String>) {
-                    if room < slean_kernel::limits::STACK_MARGIN {
-                        return (
-                            slean_kernel::error::decline(slean_kernel::nbe::OUT_OF_STACK),
-                            Some(buffers),
-                            None,
-                        );
-                    }
                     if kind == DeclKind::Inductive || quot {
                         // spec 014 FR9: the worker's block checker builds what the block
                         // generates, on the evaluation-based kernel.
@@ -2445,7 +2380,7 @@ fn check_with<P: cache_access::CachePolicy>(
         Err(p) => std::panic::resume_unwind(p),
     };
     if too_deep.get() {
-        return Verdict::Decline(TOO_DEEP.into());
+        return Verdict::Decline(slean_kernel::nbe::PAST_REC_DEPTH.into());
     }
     if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
         return Verdict::Unsupported(why);
@@ -2618,7 +2553,7 @@ fn decode_own<B: TermsMut>(
 
 impl<B: TermsMut> Dec<'_, B> {
     /// Whether Lean's kernel's calls to check `own`, the declaration just decoded, are nested past the
-    /// scope's recursion depth ([`crate::depth`]): its types, then its values, as Lean checks them.
+    /// scope's recursion depth ([`slean_kernel::depth`]): its types, then its values, as Lean checks them.
     fn past_the_depth_limit(&mut self, own: &[ExportDecl]) -> bool {
         let Some(limit) = crate::interrupt::rec_depth_budget() else {
             return false;
@@ -2635,7 +2570,10 @@ impl<B: TermsMut> Dec<'_, B> {
         let types = constants().map(|c| c.cval().ty);
         let mut terms: Vec<ExprId> = types.chain(constants().filter_map(|c| c.value())).collect();
         terms.retain(|&e| e != ExprId::NONE);
-        crate::depth::past_limit(self.b, &terms, limit)
+        terms
+            .iter()
+            .any(|&e| slean_kernel::depth::nested_past(self.b, e, limit))
+            && slean_kernel::depth::past_limit(self.b, &terms, limit, 0)
     }
 }
 
@@ -2698,11 +2636,6 @@ fn mutual_rejection(defns: &List<LDefn>) -> Option<&'static str> {
         Some(_) => None,
     }
 }
-
-/// A declaration whose check by Lean's kernel goes past the scope's recursion depth
-/// ([`Dec::past_the_depth_limit`], spec 014 FR31): `deepRecursion`. (spec 001 DEC-6: slean-kernel
-/// may meet its own stack's end sooner, or pass where Lean's kernel's reductions meet the limit.)
-const TOO_DEEP: &str = "a term nested past the scope's recursion depth";
 
 fn decode_with<B: TermsMut>(
     env: &Environment,
@@ -2834,6 +2767,9 @@ fn set_value(c: &mut ConstantInfo, value: ExprId) {
 /// past 2^64).
 pub(crate) struct Enc<'t, T: Terms> {
     t: &'t T,
+    /// Whether `t` marks a root string that begins with a NUL, as every store does that this bridge
+    /// fills ([`encode_root_str`]).
+    marked: bool,
     names: FxHashMap<NameId, Name>,
     levels: FxHashMap<LevelId, Level>,
     exprs: FxHashMap<ExprId, Expr>,
@@ -2845,14 +2781,25 @@ pub(crate) struct Enc<'t, T: Terms> {
 }
 
 impl<'t, T: Terms> Enc<'t, T> {
+    /// For a store that this bridge filled.
     pub(crate) fn new(t: &'t T) -> Self {
         Enc {
             t,
+            marked: true,
             names: FxHashMap::default(),
             levels: FxHashMap::default(),
             exprs: FxHashMap::default(),
             fvars: FxHashMap::default(),
             kvs: None,
+        }
+    }
+
+    /// For the store of an export file: its names are as the file spells them, so a NUL in front is the
+    /// name's own (spec 014 FR20).
+    pub(crate) fn of_export(t: &'t T) -> Self {
+        Enc {
+            marked: false,
+            ..Enc::new(t)
         }
     }
 
@@ -2862,7 +2809,7 @@ impl<'t, T: Terms> Enc<'t, T> {
         }
         let o = match self.t.name_view(n) {
             NameView::Anonymous => Name::anonymous(),
-            NameView::Str(NameId::ANONYMOUS, s) => decode_root_str(self.t.str(s)),
+            NameView::Str(NameId::ANONYMOUS, s) if self.marked => decode_root_str(self.t.str(s)),
             NameView::Str(p, s) => {
                 let p = self.name(p);
                 Name::str(p, LString::new(self.t.str(s)))
@@ -3162,18 +3109,28 @@ impl MetaArena {
     }
 }
 
+/// Whether every question of Meta's engine starts on an empty overlay (`SLEAN_DEBUG=drop-native-caches`),
+/// as one does after another thread's kernel check thawed the store: whether an overlay is kept depends
+/// on the threads' timing, so nothing a question answers or leaves may (spec 023 FR83, spec 027 FR43).
+fn drop_native_caches() -> bool {
+    static ON: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
+    *ON.get_or_init(|| slean_base::debug("drop-native-caches"))
+}
+
 /// Step 3 P2 (spec 027 FR22): runs `f` with a reference checker under `ctx` over the fast kernel's
-/// store for `env`: its frozen base of decoded constants (for `env`'s imports, [`reset_for`]), a
-/// loader that decodes `env`'s other constants when the checker needs them, asking `fallback` for a
-/// constant `env` lacks (one Meta's environment has that the kernel has not received yet), and the
-/// overlay `arena` kept from earlier calls on the same store (a new one when the store is another,
-/// was reset, or was thawed since: interning finds an object in the store first, so an overlay must
-/// not hold what the store gained): what earlier calls interned stays, with its ids. The store goes
-/// back to the pool with nothing thawed.
-/// `f` learns whether the overlay is the kept one (`false`: the caller's records of ids are void).
+/// store for `env`: its frozen base of decoded constants (for `env`'s imports, [`reset_for`]), and a
+/// loader that decodes the other constants when the checker needs them, asking `constants` for them,
+/// which looks in the environment the question is in at the time (Lean's code that the question
+/// calls may leave another than `env`), Meta's constants the kernel has not received yet included.
+///
+/// The checker's overlay is `arena`'s, kept from earlier calls on the same store (a new one when the
+/// store is another, was reset, or was thawed since: interning finds an object in the store first,
+/// so an overlay must not hold what the store gained): what earlier calls interned stays, with its
+/// ids. `f` learns whether the overlay is the kept one (`false`: the caller's records of ids are
+/// void).
 pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
     env: &Environment,
-    fallback: &dyn Fn(&Obj) -> Option<Obj>,
+    constants: &dyn Fn(&Obj) -> Option<Obj>,
     arena: &mut MetaArena,
     ctx: C,
     f: impl FnOnce(&mut slean_meta_arena::Checker<'_, C>, bool) -> R,
@@ -3201,9 +3158,9 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
             &known.kvt,
             &known.memo,
         );
-        loader.fallback = Some(fallback);
+        loader.constants = Some(constants);
         let loading = slean_kernel::Loading::new(loader);
-        let same = arena.store == (known.id, known.thaws);
+        let same = arena.store == (known.id, known.thaws) && !drop_native_caches();
         let (kept, st, seed) = match arena.parts.take() {
             Some((p, seed)) if same => (true, slean_term::Local::from_parts(frozen, p), Some(seed)),
             // Another store's overlay: its ids mean nothing here. It is emptied (its room kept, up
@@ -3349,6 +3306,9 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
     d: &LDecl,
     unfolds: bool,
 ) -> IndOutcome {
+    let Some(room) = room_to_check() else {
+        return IndOutcome::Stopped(Box::new(crate::exception::KernelError::OutOfStack));
+    };
     let kind = decl_kind(d);
     {
         let decoded = prepare(known, env, d);
@@ -3389,9 +3349,6 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
             let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
                 frozen, &known.env, buffers, &loading,
             );
-            // This thread's own stack, but a small buffer for the loader's calls into Lean (spec
-            // 014 FR31): a check that needs more declines.
-            let room = crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN);
             w.set_stack_room(room);
             w.set_limits(crate::interrupt::limits());
             // Under diagnostics, the worker counts the definitions it unfolds (spec 014 FR15).
@@ -3553,6 +3510,9 @@ pub(crate) fn kernel_query(
     q: Query,
     args: &[&Expr],
 ) -> Result<Result<Obj, Box<crate::exception::KernelError>>, String> {
+    let Some(room) = room_to_check() else {
+        return Ok(Err(Box::new(crate::exception::KernelError::OutOfStack)));
+    };
     let decls = query_decls(lctx, args).ok_or("a context index past 2^64")?;
     with_known_for(env, |known| {
         let store = thaw_for(known, env);
@@ -3587,13 +3547,8 @@ pub(crate) fn kernel_query(
         let loading = slean_kernel::Loading::new(loader);
         let theorems = known.theorems;
         let kvt = &known.kvt;
-        let room =
-            crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
         let env_ref = &known.env;
         let run = || -> (Result<Result<Obj, Box<crate::exception::KernelError>>, String>, Option<slean_kernel::nbe::Buffers>) {
-            if room < slean_kernel::limits::STACK_MARGIN {
-                return (Ok(Err(Box::new(crate::exception::KernelError::DeepRecursion))), Some(buffers));
-            }
             let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
                 frozen, env_ref, buffers, &loading,
             );
@@ -3786,11 +3741,14 @@ fn decode_query(
 /// with `why` (spec 014 FR31, spec 001 DEC-6): past the scope's heartbeats (their step budgets,
 /// [`slean_kernel::nbe::Worker::set_limits`]), a deterministic timeout, the thread's count left past
 /// the limit as Lean's kernel leaves it, where the next check (the declaration `addDecl` then adds
-/// as an axiom) stops at its first step; cancelled, an interruption; out of stack, or a
-/// declaration's own term nested past the scope's recursion depth, `deepRecursion`.
+/// as an axiom) stops at its first step; cancelled, an interruption; a declaration's own term nested
+/// past the scope's recursion depth, `deepRecursion`; out of stack, that too, once a large one has run
+/// out ([`crate::exception::KernelError::OutOfStack`]).
 fn limit_exception(why: &str) -> Option<Box<crate::exception::KernelError>> {
     use crate::exception::KernelError as K;
-    use slean_kernel::nbe::{CANCELLED, OUT_OF_MEMORY, OUT_OF_NUMBERS, OUT_OF_STACK, OUT_OF_STEPS};
+    use slean_kernel::nbe::{
+        CANCELLED, OUT_OF_MEMORY, OUT_OF_NUMBERS, OUT_OF_STACK, OUT_OF_STEPS, PAST_REC_DEPTH,
+    };
     if why == OUT_OF_STEPS {
         if let Some(max) = crate::interrupt::heartbeat_budget() {
             crate::interrupt::set_ticks(crate::interrupt::ticks().max(max));
@@ -3800,7 +3758,9 @@ fn limit_exception(why: &str) -> Option<Box<crate::exception::KernelError>> {
         Some(Box::new(K::Interrupted))
     } else if why == OUT_OF_MEMORY {
         Some(Box::new(K::ExcessiveMemory))
-    } else if why == OUT_OF_STACK || why == TOO_DEEP {
+    } else if why == OUT_OF_STACK {
+        Some(Box::new(K::OutOfStack))
+    } else if why == PAST_REC_DEPTH {
         Some(Box::new(K::DeepRecursion))
     } else if why == OUT_OF_NUMBERS {
         Some(Box::new(K::ExcessiveMemory))
@@ -3817,12 +3777,6 @@ fn stopped_at_limit(
         .then(|| limit_exception(&e.msg))
         .flatten()
 }
-
-/// Stack slean-kernel's port leaves below its recursion, for the calls into Lean its loader makes:
-/// like Lean's kernel, which checks its stack against a small buffer, it uses the rest of what the
-/// thread has, and past it reports `deepRecursion` ([`limit_exception`]; spec 014 FR31). The
-/// evaluation-based kernel keeps `STACK_MARGIN` (32 MiB) and declines below it, for the port.
-const PORT_STACK_MARGIN: usize = 1 << 20;
 
 /// Lean's exception for slean-kernel's rejection `rej` of `d` (its terms in `t`, the objects they
 /// were decoded from in `by_id`, its metadata in `kvs`): the local context's variables named as the
@@ -4172,13 +4126,14 @@ mod tests {
     }
 
     /// spec 014 FR31: the checkers' declines at their limits are Lean's kernel's exceptions (out of
-    /// steps a deterministic timeout, cancelled an interruption, out of stack or too deep
-    /// `deepRecursion`), no other decline or rejection is, and the port keeps only a small buffer
-    /// below its stack room.
+    /// steps a deterministic timeout, cancelled an interruption, too deep `deepRecursion`, out of stack
+    /// a check to make again), and no other decline or rejection is.
     #[test]
     fn the_checkers_limits_are_lean_s_exceptions() {
         use crate::exception::KernelError as K;
-        use slean_kernel::nbe::{CANCELLED, OUT_OF_NUMBERS, OUT_OF_STACK, OUT_OF_STEPS};
+        use slean_kernel::nbe::{
+            CANCELLED, OUT_OF_NUMBERS, OUT_OF_STACK, OUT_OF_STEPS, PAST_REC_DEPTH,
+        };
         let e = |r: slean_kernel::R<()>| r.expect_err("an error");
         let stop = |r| stopped_at_limit(&e(r)).map(|b| *b);
         assert!(matches!(
@@ -4191,10 +4146,10 @@ mod tests {
         ));
         assert!(matches!(
             stop(slean_kernel::error::decline(OUT_OF_STACK)),
-            Some(K::DeepRecursion)
+            Some(K::OutOfStack)
         ));
         assert!(matches!(
-            stop(slean_kernel::error::decline(TOO_DEEP)),
+            stop(slean_kernel::error::decline(PAST_REC_DEPTH)),
             Some(K::DeepRecursion)
         ));
         assert!(matches!(
@@ -4203,7 +4158,6 @@ mod tests {
         ));
         assert!(stop(slean_kernel::error::decline("unsupported")).is_none());
         assert!(stop(slean_kernel::error::reject(OUT_OF_STACK)).is_none());
-        assert!(PORT_STACK_MARGIN < slean_kernel::limits::STACK_MARGIN);
     }
 
     /// spec 014 FR78: Lean's numbers are decoded without loss. A name whose number is past 2^64 is

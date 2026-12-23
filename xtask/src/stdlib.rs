@@ -803,6 +803,9 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
         .filter(|a| *a != "--pgo" && *a != "--prune-pgo-gen")
         .cloned()
         .collect();
+    // (the training files first: without them the instrumented build and its library are for nothing)
+    let tests = pgo_tests_dir(&root, crate::release::LEAN_VERSION);
+    let mut files = pgo_training_files(&tests)?;
     let mut generate = base.clone();
     generate.push("--pgo-generate".into());
     build_slean(generate.into_iter())?;
@@ -815,8 +818,6 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
         std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
     let lean = root.join("target/slean-pgo-gen-toolchain/bin/lean");
-    let tests = pgo_tests_dir(&root, crate::release::LEAN_VERSION);
-    let mut files = pgo_training_files(&tests)?;
     // Also train on `import Lean` so module import + core startup paths carry real PGO counts.
     let import_lean = dir.join("ImportLean.lean");
     std::fs::write(
@@ -872,7 +873,13 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
     if !status.success() {
         return Err(format!("{} merge failed", profdata_tool.display()));
     }
-    eprintln!("pgo: profile {}", profdata.display());
+    let shown = Command::new(&profdata_tool)
+        .arg("show")
+        .arg(&profdata)
+        .output()
+        .map_err(|e| format!("{}: {e}", profdata_tool.display()))?;
+    let counts = trained_counts(&String::from_utf8_lossy(&shown.stdout), files.len())?;
+    eprintln!("pgo: profile {} ({counts} counts)", profdata.display());
     if args.has("prune-pgo-gen") {
         prune_pgo_gen_dirs(&root, &raw_dir);
     }
@@ -885,6 +892,26 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
         let _ = std::fs::remove_dir_all(&generated);
     }
     Ok(())
+}
+
+/// spec 004 FR21: the counts in a merged profile, from what `llvm-profdata show` prints of it.
+/// Refused when they are too few for `files` training files, about a billion each: then a process
+/// whose counts were lost did the work, and the build would be optimized for next to nothing.
+fn trained_counts(shown: &str, files: usize) -> Result<u64, String> {
+    const OF_A_FILE: u64 = 100_000_000;
+    let counts: u64 = shown
+        .lines()
+        .find_map(|l| l.strip_prefix("Total count: "))
+        .and_then(|n| n.trim().parse().ok())
+        .ok_or("pgo: `llvm-profdata show` gives no total count of the merged profile")?;
+    if counts < OF_A_FILE * files as u64 {
+        return Err(format!(
+            "pgo: the profile holds {counts} counts from {files} files, about a billion each when \
+             training counts: `lean` must do its work in the process that is started, whose counts \
+             are written when it ends (spec 004 FR21)"
+        ));
+    }
+    Ok(counts)
 }
 
 /// spec 004 FR21, FR31: the optimized build's arguments, `base` (`xtask slean --pgo`'s, less
@@ -2304,6 +2331,26 @@ mod tests {
             bin_dir(t, "release", &["--features", "x", "--target", HOST_TARGET]),
             t.join(HOST_TARGET).join("release")
         );
+    }
+
+    /// spec 004 FR21: a merged profile with too few counts for its training files is refused, and
+    /// so is one whose total isn't known.
+    #[test]
+    fn a_profile_of_next_to_no_training_is_refused() {
+        let shown = |n: u64| {
+            format!(
+                "Instrumentation level: IR  entry_first = 0\nTotal functions: 276836\nTotal count: {n}\n"
+            )
+        };
+        // Linux and macOS profiles whose training counted, and two of 1.9.0's Linux archives', from
+        // the same number of files.
+        for n in [377_167_720_345, 427_253_444_460] {
+            assert_eq!(super::trained_counts(&shown(n), 425), Ok(n));
+        }
+        for n in [2_707_186_619, 1_968_763_833, 0] {
+            assert!(super::trained_counts(&shown(n), 425).is_err());
+        }
+        assert!(super::trained_counts("Total functions: 3\n", 1).is_err());
     }
 
     /// spec 004 FR21, FR31: `--pgo`'s optimized build takes the library its instrumented build

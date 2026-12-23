@@ -632,7 +632,7 @@ impl Emit {
                 "Lean.Compiler.LCNF.EmitC",
                 383,
                 4,
-                "assertion violation: args.size > 0\n  ",
+                "assertion violation: args.size > 0\n    ",
             );
         }
         if args.len() == 1 {

@@ -9,8 +9,9 @@
 //! Apache 2.0. Any other candidate, and any `decide` proof, is declined (Meta's answer stands).
 
 use super::*;
+use crate::ctor::{constructor_app, fin_value};
 use crate::offset::consume_mdata;
-use crate::simp_arith::{from_expr, gcd, int_ediv_emod, int_from_expr, int_to_expr, of_nat_value};
+use crate::simp_arith::{from_expr, int_ediv_emod, int_from_expr, int_to_expr, of_nat_value};
 use num_bigint::{BigInt, BigUint};
 
 /// A simproc's procedure, by the number its host gave it.
@@ -466,7 +467,9 @@ fn run<C: SimpHost>(
         "Nat.reduceAnd" => reduce_bin(chk, e, "HAnd.hAnd", 6, |a, b| Some(a & b))?,
         "Nat.reduceOr" => reduce_bin(chk, e, "HOr.hOr", 6, |a, b| Some(a | b))?,
         "Nat.reduceXor" => reduce_bin(chk, e, "HXor.hXor", 6, |a, b| Some(a ^ b))?,
-        "Nat.reduceGcd" => reduce_bin(chk, e, "Nat.gcd", 2, |a, b| Some(gcd(a, b)))?,
+        "Nat.reduceGcd" => reduce_bin(chk, e, "Nat.gcd", 2, |a, b| {
+            Some(slean_term::nat_gcd(&a, &b))
+        })?,
         "Nat.reducePow" => reduce_pow(chk, e, s.cfg.warn_exponents)?,
         "Nat.reduceBEq" => reduce_bool_pred(chk, e, "BEq.beq", from_expr, |a, b| a == b)?,
         "Nat.reduceBNe" => reduce_bool_pred(chk, e, "bne", from_expr, |a, b| a != b)?,
@@ -736,13 +739,13 @@ fn reduce_ctor_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 /// runs at the simproc's transparency, `mkEqFalse'` (`mkAppM ``eq_false'`) at `default`.
 fn ctor_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let open = chk.ctx.mctx().open_locals.len();
-    let insts = C::local_instances(chk).len();
+    let insts = chk.ctx.mctx().open_insts.len();
     let r = (|| {
         let hn = name(chk, "h");
         let h = super::fresh_local(chk, hn, e, slean_term::BinderInfo::Default, None);
         let c = crate::assign::lctx_code(chk, h).expect("a binder's variable");
         chk.ctx.mctx_mut().open_locals.push(c);
-        crate::synth::with_new_local_instances(chk, &[h], 0)?;
+        crate::synth::with_new_local_instances(chk, &[h])?;
         let f = mk_const(chk, "False", &[]);
         let nc = mk_no_confusion_ctors(chk, f, h)?;
         let lam = super::mk_lambda_fvars(chk, &[h], nc, false)?;
@@ -750,7 +753,7 @@ fn ctor_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         cfg.transparency = Transparency::Default;
         with_cfg(chk, cfg, |chk| mk_app_m(chk, "eq_false'", &[lam]))
     })();
-    C::local_instances(chk).truncate(insts);
+    chk.ctx.mctx_mut().open_insts.truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     let proof = r?;
     let f = mk_const(chk, "False", &[]);
@@ -829,62 +832,6 @@ fn constructor_app_name<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<O
         return decline("simp: constructorApp'?: whnf failed");
     };
     constructor_app(chk, w)
-}
-
-/// `constructorApp? e`'s constructor: `litToCtor` (Lean/Meta/LitValues.lean: a `Nat`, `Int` or
-/// `Fin` literal is its constructor's application), then a constructor applied to all its
-/// parameters and fields.
-fn constructor_app<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<NameId>> {
-    let e = crate::inst(chk, e);
-    // `getNatValue?`
-    if let Some(n) = from_expr(chk, e)? {
-        let c = if n == BigUint::ZERO {
-            "Nat.zero"
-        } else {
-            "Nat.succ"
-        };
-        return Ok(Some(name(chk, c)));
-    }
-    // `getIntValue?`: `OfNat.ofNat` at `Int`, or `Neg.neg` of one.
-    if of_nat_value(chk, e, "Int")?.is_some() {
-        return Ok(Some(name(chk, "Int.ofNat")));
-    }
-    if let Some(a) = crate::simp_arith::match_app_meta(chk, e, "Neg.neg", 3)
-        && let Some((n, _)) = of_nat_value(chk, a[2], "Int")?
-    {
-        let c = if n == BigUint::ZERO {
-            "Int.ofNat"
-        } else {
-            "Int.negSucc"
-        };
-        return Ok(Some(name(chk, c)));
-    }
-    // `getFinValue?`: `OfNat.ofNat` at `Fin n` with `n` (after `whnfD`) a positive literal.
-    if let Some((_, ty)) = of_nat_value(chk, e, "Fin")? {
-        let ExprView::App(_, n) = chk.st.expr_view(ty) else {
-            return decline("simp: getFinValue? of an unapplied Fin");
-        };
-        let n = crate::funinfo::default_whnf(chk, n)?;
-        if matches!(from_expr(chk, n)?, Some(n) if n != BigUint::ZERO) {
-            return Ok(Some(name(chk, "Fin.mk")));
-        }
-    }
-    // A string literal stays itself (`litToCtor` has no case for it): its head is no constant.
-    if matches!(chk.st.expr_view(e), ExprView::Str(_)) {
-        return Ok(None);
-    }
-    let (h, args) = spine(chk, e);
-    let ExprView::Const(k, _) = chk.st.expr_view(h) else {
-        return Ok(None);
-    };
-    Ok(match chk.find_or_load_const(k).as_deref() {
-        Some(slean_term::decl::ConstantInfo::Ctor(cv))
-            if (cv.num_params + cv.num_fields) as usize == args.len() =>
-        {
-            Some(k)
-        }
-        _ => None,
-    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2223,16 +2170,16 @@ fn level_under<C: SimpHost>(
     beta: ExprId,
 ) -> R<LevelId> {
     let open = chk.ctx.mctx().open_locals.len();
-    let insts = C::local_instances(chk).len();
+    let insts = chk.ctx.mctx().open_insts.len();
     let r = (|| {
         let x = super::fresh_local(chk, n, alpha, slean_term::BinderInfo::Default, None);
         let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
         chk.ctx.mctx_mut().open_locals.push(c);
-        crate::synth::with_new_local_instances(chk, &[x], 0)?;
+        crate::synth::with_new_local_instances(chk, &[x])?;
         let b = chk.instantiate_body(beta, x);
         get_level(chk, b)
     })();
-    C::local_instances(chk).truncate(insts);
+    chk.ctx.mctx_mut().open_insts.truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
 }
@@ -2858,27 +2805,6 @@ fn fin_is_value<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         return Ok(done(e));
     }
     Ok(done(fin_to_expr(chk, &n, &v)))
-}
-
-/// `getFinValue? e` (Lean/Meta/LitValues.lean): a `Fin n` numeral (`getOfNatValue? e ``Fin`)
-/// whose bound's `whnfD` is a non-zero literal: the bound, and the value modulo it
-/// (`Fin.ofNat`).
-fn fin_value<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<(BigUint, BigUint)>> {
-    let Some((v, ty)) = of_nat_value(chk, e, "Fin")? else {
-        return Ok(None);
-    };
-    let ExprView::App(_, bound) = chk.st.expr_view(ty) else {
-        return Ok(None);
-    };
-    let bound = crate::funinfo::default_whnf(chk, bound)?;
-    let Some(n) = from_expr(chk, bound)? else {
-        return Ok(None);
-    };
-    if n == BigUint::ZERO {
-        return Ok(None);
-    }
-    let v = v % &n;
-    Ok(Some((n, v)))
 }
 
 /// [`fin_value`]'s value.

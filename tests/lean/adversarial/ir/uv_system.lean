@@ -1,3 +1,4 @@
+-- min-lean: 4.35.0 (stock Lean v4.34.1 ends in `getProcessTitle`, out of memory)
 import Std.Internal.UV.System
 /-! Every function of `Std.Internal.UV.System` (stock's src/runtime/uv/system.cpp): the process's title, its
 directory, its environment with names and values no variable has, users and groups, priorities, sizes of random
@@ -53,7 +54,7 @@ def main : IO Unit := do
     show' "getpriority" (fun p => s!"{p}") (osGetPriority 0)
   show' "uname" (fun u => s!"{u.sysname} {u.release} {u.version} {u.machine}") osUname
   show' "hrtime" (fun (a, b) => s!"{decide (a ≤ b)}") (do return (← hrtime, ← hrtime))
-  -- (stock Lean before v4.36.0 makes the array before it looks at the size: from 2147483648 on, up to 1 TiB of it)
+  -- (sizes past what the system gives: `uv_random_sizes`)
   for n in [0, 1, 1000] do
     show' s!"random {n}" id (do
       let p ← random n

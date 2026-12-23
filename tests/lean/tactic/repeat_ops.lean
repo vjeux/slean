@@ -9,6 +9,10 @@ given and how often the function was called.
 -/
 open Lean Meta Elab Tactic
 
+/-- Apart from the application around it: up to v4.35.0 stock Lean's interpreter ends the process where it applies a
+closure to more than 16 arguments at once. -/
+@[noinline] def apart (x : α) : α := x
+
 /-- The types of the three functions. -/
 abbrev Core := ∀ (m : Type → Type) (ε σ : Type), Monad m → MonadExcept ε m → MonadBacktrack σ m → MonadMCtx m →
   (MVarId → m (List MVarId)) → List MVarId → Nat → m (Bool × List MVarId)
@@ -77,16 +81,16 @@ def tests (how : String) (core : Core) (rep : Rep) (rep1 : Rep1) : MetaM Unit :=
           inferInstance inferInstance counted gs n).run 0
         return s!"{p} {← showGoals r} calls {calls}"
       case s!"StateT repeat1' {w}" types fun gs => do
-        let (r, calls) ← (rep1 (StateT Nat MetaM) Exception (Meta.SavedState × Nat) inferInstance inferInstance inferInstance
-          inferInstance inferInstance counted gs n).run 0
+        let (r, calls) ← (apart (rep1 (StateT Nat MetaM) Exception (Meta.SavedState × Nat) inferInstance inferInstance inferInstance
+          inferInstance inferInstance counted gs n)).run 0
         return s!"{← showGoals r} calls {calls}"
       case s!"TacticM repeat' {w}" types fun gs => do
         showGoals (← Term.TermElabM.run' do
           let mut rest := []
           for root in gs do
             rest := rest ++ (← Tactic.run root do
-              setGoals (← rep TacticM Exception Tactic.SavedState inferInstance inferInstance inferInstance inferInstance
-                (fun x => liftMetaM (splitStep x)) (← getGoals) n))
+              setGoals (← apart (rep TacticM Exception Tactic.SavedState inferInstance inferInstance inferInstance inferInstance
+                (fun x => liftMetaM (splitStep x)) (← getGoals) n)))
           return rest)
   -- A goal assigned behind `repeat'`'s back is skipped, not passed to the function.
   case s!"{how} assigned goal skipped" [tru, tru] fun gs => do

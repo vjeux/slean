@@ -326,6 +326,89 @@ fn what_a_session_starts_is_its_own() {
     });
 }
 
+/// spec 044 FR6: a lock made before any session was (Lean has one, `eligibleHeaderDeclsMutex`) is each
+/// session's own: what one holds for ever, another takes at once, and the process's own code too. The
+/// threads of one session share it, and a lock that a session made is one lock wherever it goes.
+#[test]
+fn a_global_lock_is_each_session_s_own() {
+    use slean_rt_core::mutex::*;
+    in_a_child("a_global_lock_is_each_session_s_own", || {
+        /// Each kind of lock: how one is made, taken, taken unless somebody has it, and let go.
+        type Kind = (
+            unsafe extern "C-unwind" fn() -> *mut lean_object,
+            fn(usize),
+            fn(usize) -> bool,
+            fn(usize),
+        );
+        macro_rules! kind {
+            ($new:ident, $lock:ident, $try:ident, $unlock:ident) => {{
+                // SAFETY: a lock of this kind, alive to the end of the process.
+                let kind: Kind = (
+                    $new,
+                    |l| unsafe { drop($lock(l as *mut lean_object)) },
+                    |l| unsafe { $try(l as *mut lean_object) != 0 },
+                    |l| unsafe { drop($unlock(l as *mut lean_object)) },
+                );
+                kind
+            }};
+        }
+        let kinds = [
+            kind!(
+                lean_io_basemutex_new,
+                lean_io_basemutex_lock,
+                lean_io_basemutex_try_lock,
+                lean_io_basemutex_unlock
+            ),
+            kind!(
+                lean_io_baserecmutex_new,
+                lean_io_baserecmutex_lock,
+                lean_io_baserecmutex_try_lock,
+                lean_io_baserecmutex_unlock
+            ),
+            kind!(
+                lean_io_basesharedmutex_new,
+                lean_io_basesharedmutex_write,
+                lean_io_basesharedmutex_try_write,
+                lean_io_basesharedmutex_unlock_write
+            ),
+        ];
+        let make = |new: unsafe extern "C-unwind" fn() -> *mut lean_object| {
+            // SAFETY: an owned object, never released, which threads share.
+            unsafe {
+                let l = new();
+                slean_rt_core::object::lean_mark_mt(l);
+                l as usize
+            }
+        };
+        for (new, lock, try_lock, unlock) in kinds {
+            let global = session::run_pristine_tracking(|| make(new));
+            let elsewhere = move |l: usize| {
+                let there = session::carry(move || try_lock(l));
+                std::thread::spawn(there).join().unwrap()
+            };
+            for _ in 0..2 {
+                let held = run_apart(&sharing(false), move || {
+                    assert!(try_lock(global), "no other session holds it");
+                    let own = make(new);
+                    lock(own);
+                    (elsewhere(global), elsewhere(own), own)
+                });
+                let (again, own_again, own) = held.unwrap().unwrap();
+                assert!(!again && !own_again, "a lock is held");
+                assert!(!try_lock(own), "it is held here too");
+            }
+            assert!(elsewhere(global), "no session holds the process's own");
+            assert!(!elsewhere(global));
+            let free = run_apart(&sharing(false), move || {
+                lock(global);
+                unlock(global);
+                elsewhere(global)
+            });
+            assert!(free.unwrap().unwrap(), "let go");
+        }
+    });
+}
+
 /// spec 044 FR43: code of the process's own that loads a native library waits until the runs that share
 /// the process are over, whose tasks go on meanwhile: it waits on the only worker, whose place another
 /// waiting task was given already. None starts there from then on.
@@ -569,4 +652,67 @@ fn the_loop_is_alive_for_the_session_that_has_work_in_it() {
             assert!(run_apart(&sharing(false), alive).unwrap().unwrap());
         },
     );
+}
+
+/// spec 044 FR6: a `Std.Condvar` made before any session was is each session's own, as the lock that goes with it
+/// is: another session's notifications wake nobody here, this one's do.
+#[test]
+fn a_global_condvar_is_each_session_s_own() {
+    use slean_rt_core::mutex::*;
+    in_a_child("a_global_condvar_is_each_session_s_own", || {
+        let on = |f: unsafe extern "C-unwind" fn(*mut lean_object) -> *mut lean_object,
+                  o: usize| {
+            // SAFETY: a lock or a condition variable, never freed.
+            unsafe { drop(f(o as *mut lean_object)) }
+        };
+        let (condvar, lock) = session::run_pristine_tracking(|| {
+            // SAFETY: new objects.
+            unsafe {
+                (
+                    lean_io_condvar_new() as usize,
+                    lean_io_basemutex_new() as usize,
+                )
+            }
+        });
+        static WAITS: AtomicBool = AtomicBool::new(false);
+        static NOTIFIED_ELSEWHERE: AtomicBool = AtomicBool::new(false);
+        static WOKEN: AtomicBool = AtomicBool::new(false);
+        let until = |what: &AtomicBool| {
+            while !what.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        };
+        let waits = std::thread::spawn(move || {
+            run_apart(&sharing(false), move || {
+                let waiter = std::thread::spawn(session::carry(move || {
+                    on(lean_io_basemutex_lock, lock);
+                    WAITS.store(true, Ordering::SeqCst);
+                    // SAFETY: as above; the lock is held.
+                    let (c, m) = (condvar as *mut lean_object, lock as *mut lean_object);
+                    unsafe { drop(lean_io_condvar_wait(c, m)) };
+                    WOKEN.store(true, Ordering::SeqCst);
+                    on(lean_io_basemutex_unlock, lock);
+                }));
+                until(&WAITS);
+                // (free once it waits)
+                on(lean_io_basemutex_lock, lock);
+                on(lean_io_basemutex_unlock, lock);
+                until(&NOTIFIED_ELSEWHERE);
+                std::thread::sleep(Duration::from_millis(100));
+                assert!(!WOKEN.load(Ordering::SeqCst), "by another session");
+                on(lean_io_condvar_notify_one, condvar);
+                waiter.join().unwrap();
+            })
+        });
+        until(&WAITS);
+        let other = run_apart(&sharing(false), move || {
+            on(lean_io_basemutex_lock, lock);
+            on(lean_io_condvar_notify_all, condvar);
+            on(lean_io_basemutex_unlock, lock);
+        });
+        other.unwrap().unwrap();
+        NOTIFIED_ELSEWHERE.store(true, Ordering::SeqCst);
+        waits.join().unwrap().unwrap().unwrap();
+        assert!(WOKEN.load(Ordering::SeqCst));
+    });
 }

@@ -1353,6 +1353,9 @@ const PRECOMPILED: &str = "precompileModules = true\nmoreLinkArgs = [\"-lm\"]\n"
 /// How long a program has: one that evaluates early what it never needs may not end.
 const RUN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 
+/// How long a build of all the programs has: a few minutes on a machine of its own.
+const BUILD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1800);
+
 fn run_lean_file(
     lean_bin: &Path,
     cwd: &Path,
@@ -2118,8 +2121,8 @@ fn run_round(
     let aot_xdg = tmp_root.join(".xdg-aot");
     std::fs::create_dir_all(&aot_xdg).map_err(|e| e.to_string())?;
     let lake_build = |dir: &Path, targets: &[String]| -> Result<(bool, String), String> {
-        let out = Command::new(&slean_lake)
-            .args(["build", "-v"])
+        let mut cmd = Command::new(&slean_lake);
+        cmd.args(["build", "-v"])
             .args(targets)
             .current_dir(dir)
             .env("PATH", &path_env)
@@ -2128,9 +2131,8 @@ fn run_round(
             // more processes and threads than it may have.
             .env("LEAN_NUM_THREADS", "32")
             .env_remove("LEAN_SYSROOT")
-            .env_remove("LEAN_PATH")
-            .output()
-            .map_err(|e| format!("lake build: {e}"))?;
+            .env_remove("LEAN_PATH");
+        let out = crate::ide_smoke::output_within(cmd, BUILD_TIMEOUT)?;
         let log = [&out.stdout, &out.stderr].map(|o| String::from_utf8_lossy(o).into_owned());
         Ok((out.status.success(), log.concat()))
     };
@@ -2207,14 +2209,13 @@ fn run_round(
         if !helper.exists() {
             return Ok(());
         }
-        let out = Command::new(&stock.lean)
-            .arg("-R")
+        let mut cmd = Command::new(&stock.lean);
+        cmd.arg("-R")
             .arg(tmp_root)
             .arg("-o")
             .arg(stock_lib.join(format!("Help{idx:03}.olean")))
-            .arg(&helper)
-            .output()
-            .map_err(|e| format!("stock helper compile: {e}"))?;
+            .arg(&helper);
+        let out = crate::ide_smoke::output_within(cmd, RUN_TIMEOUT)?;
         if out.status.success() {
             Ok(())
         } else {

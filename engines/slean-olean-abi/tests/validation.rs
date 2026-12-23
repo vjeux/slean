@@ -167,27 +167,6 @@ fn a_corrupted_ir_part_is_refused_cleanly() {
     }
 }
 
-/// spec 003 FR14, spec 027 FR7: the exact index's caches (its saved trees and module slices, under
-/// the cache directory) are region files read through `lean_compacted_region_read`, refused as an
-/// `.olean` is when one holds a closure: a cache can hold no code.
-#[test]
-fn an_exact_index_cache_holding_a_closure_is_refused() {
-    let _serial = serial();
-    init();
-    let bytes = std::fs::read(lib_lean().join("Init/Prelude.olean")).unwrap();
-    let d = temp_dir().join("exact-index");
-    std::fs::create_dir_all(&d).unwrap();
-    let mut closure = bytes.clone();
-    closure[HEADER + 8 + 7] = CLOSURE_TAG;
-    let p = d.join("0123456789abcdef.slice");
-    std::fs::write(&p, &closure).unwrap();
-    // SAFETY: the externs on region files of this test.
-    unsafe {
-        let e = read(&p, &[]).unwrap_err();
-        assert!(e.contains(REFUSED), "{e}");
-    }
-}
-
 /// spec 017 FR22: Prelude's main part, validated once (and so recorded), is read again without a
 /// walk; a fresh copy of its server part read with it as a dependency is validated, its pointers
 /// into the main part checked against the main part's object starts, walked on demand: the copy
@@ -389,11 +368,11 @@ fn parts_validated_ahead_are_recorded_with_their_digests() {
         .collect();
     let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
     // (a file just written is not recorded: its identity may be another version's too)
-    std::thread::sleep(slean_olean_abi::archive::SETTLED + std::time::Duration::from_millis(100));
+    std::thread::sleep(slean_olean::archive::SETTLED + std::time::Duration::from_millis(100));
     slean_olean_abi::reader::parts_validate(&refs).expect("Prelude's parts validate");
     use slean_olean_abi::valid_cache::{Policy, digest, recorded_digest};
     for (p, bytes) in &copies {
-        let id = slean_olean_abi::archive::FileId::of_path(p.to_str().unwrap().as_bytes()).unwrap();
+        let id = slean_olean::archive::FileId::of_path(p.to_str().unwrap().as_bytes()).unwrap();
         assert_eq!(
             recorded_digest(&id, Policy::DATA),
             (true, Some(digest(bytes))),

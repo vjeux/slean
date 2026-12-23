@@ -686,6 +686,17 @@ fn read_again(own: &Path) {
     }
 }
 
+/// The files of the module of the record at `path` were written by another process (`leantar`): what is known of
+/// them here is asked again.
+pub fn written_elsewhere(path: &Path) {
+    if let Some((build, pkg, rel)) = split(path)
+        && let Some(module) = module_of(&rel)
+        && let [Holder::Own(own), ..] = packs_of(&build, &pkg, module)
+    {
+        read_again(&own);
+    }
+}
+
 fn path_of(h: &Holder) -> &Path {
     match h {
         Holder::Own(p) | Holder::Package(p) => p,
@@ -737,12 +748,6 @@ pub fn get_now(path: &Path) -> Option<Record> {
         }
     }
     None
-}
-
-/// Whether a pack with a slot holds the module of the record at `path`: its record is read there,
-/// never from a file of its own.
-pub fn held(path: &Path) -> bool {
-    holder(path).is_some()
 }
 
 /// `data` written as the record at `path` into its module's own `.slean`, in place: whether it
@@ -882,6 +887,12 @@ fn forget() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whether a pack with a slot holds the module of the record at `path`: its record is read there,
+    /// never from a file of its own.
+    fn held(path: &Path) -> bool {
+        holder(path).is_some()
+    }
 
     /// spec 003 FR18: a pack whose header counts more directory entries than its file holds, or
     /// whose directory holds a section longer than the file or ending past the address space, has

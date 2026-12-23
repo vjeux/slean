@@ -3,20 +3,13 @@
 //! `isNatCastInst`), generic over the monad's classes as Lean's are. `reifyRing?` and
 //! `reifySemiring?` are still compiled, specialized at their callers.
 
+use crate::data::vocab::expr::app_arg_bang as app_arg;
 use crate::sym::arith::functions::{get_int_cast_fn, get_nat_cast_fn, get_neg_fn, get_pow_fn};
 use crate::sym::arith::monad::ArithM;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 
 type Res<T> = Result<T, Exception>;
-
-/// `f.appArg!` (Lean's, with its panic) of a canonical function.
-fn app_arg(f: &Expr) -> Expr {
-    match f.view() {
-        ExprView::App { arg, .. } => arg.clone(),
-        _ => crate::data::vocab::expr::app_arg_bang(f),
-    }
-}
 
 /// `isNegInst inst`: `inst` is the instance argument of the structure's `Neg.neg`.
 pub fn is_neg_inst<'a, A: ArithM<'a>>(d: &mut A, inst: &Expr) -> Res<bool> {

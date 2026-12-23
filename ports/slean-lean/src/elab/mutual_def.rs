@@ -653,10 +653,11 @@ pub fn push_main(
         let data = header.to_def_view_elab_header_data();
         let termination =
             crate::elab::mutual_def::decl_val_to_termination_hint(m, view.value().clone())?;
-        let main_val = main_vals
-            .get(i)
-            .cloned()
-            .expect("pushMain: a value per header");
+        let main_val = crate::elab_decl::util::get_bang(
+            main_vals,
+            i,
+            crate::meta::meta_tactic::calls::default_expr,
+        );
         let termination =
             crate::elab::pre_definition::termination_hint::termination_hints_remember_extra_params(
                 data.num_params(),
@@ -4060,8 +4061,10 @@ pub fn elab_mutual_def_elab_async(
                 .map_err(|e| e.into_obj())
         });
         let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-        profileit_term(m, "elaboration", &opts, Name::anonymous(), act.into_obj())
-            .map_err(|e| e.into_obj())
+        let r = profileit_term(m, "elaboration", &opts, Name::anonymous(), act.into_obj())
+            .map_err(|e| e.into_obj());
+        crate::meta::arena::declaration_done();
+        r
     });
     let ct = cancel_tk.clone();
     let hdn = header.to_def_view_elab_header_data().decl_name().clone();

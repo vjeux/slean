@@ -285,6 +285,25 @@ pub trait Env {
         self.code(intern_beside(f, &name_of(f).str("_boxed")))
     }
 
+    /// spec 015 FR75: whether asking for the code of `f` waits: no import has a function of that name, and what the
+    /// file declares before this environment is not all checked yet. One of those declarations can be a theorem
+    /// that waits for the very thread that asks.
+    fn waits_for(&self, _f: FnId) -> bool {
+        false
+    }
+
+    /// spec 015 FR75: whether the file declared a function again under a name that it had, in this environment or
+    /// another of its own. The environments then give one caller, whose declaration they share, two functions
+    /// under one name.
+    fn names_again(&self) -> bool {
+        false
+    }
+
+    /// Why it gives no function `f`, where that is more than that none has the name.
+    fn why_missing(&self, _f: FnId) -> Option<String> {
+        None
+    }
+
     /// spec 015 FR73: the function that a closure over the name `f` runs: another one than a call of `f`
     /// where `f` is `g._boxed`, which closures over `g` run, and a declaration of another module too.
     fn closed_over(&self, f: FnId) -> Result<FnId, String> {
@@ -310,7 +329,12 @@ pub trait Env {
         let boxed = boxed.then(|| mangled_boxed_name(&stem));
         (stem, boxed)
     }
-    /// spec 015 FR74, FR78: whether the function this environment gives the name `f` is one that
+    /// spec 015 FR77: the loaded library it is the environment of
+    /// ([`crate::library::Library::number`]), 0 for none.
+    fn library(&self) -> u32 {
+        0
+    }
+    /// spec 015 FR74: whether the function this environment gives the name `f` is one that
     /// `scope`'s library or module declares. What it says of a name (its module, its attributes) is
     /// about `scope`'s function of that name only then: the name can be another module's here, or no
     /// one's.
@@ -426,7 +450,7 @@ pub trait Env {
     unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
         numbered_stub_code(self, abi::lean_unbox(o) as FnId)
     }
-    /// spec 015 FR74, FR78: the function of Lean's library or of a precompiled one that a stub
+    /// spec 015 FR74: the function of Lean's library or of a precompiled one that a stub
     /// closure's third fixed argument `o` names: such a closure is over that function in every
     /// environment.
     ///
@@ -480,13 +504,6 @@ pub trait Env {
 /// spec 003 FR21: an environment any thread may use: one holding no object of a thread, or holding
 /// them marked multi-threaded (lean-obj's `Shared`).
 pub type SharedEnv = dyn Env + Send + Sync;
-
-/// Whether module `m` is one of the libraries stock Lean's `lean` links natively (its
-/// libleanshared): Init, Std or Lean.
-pub fn stock_library_module(m: &Name) -> bool {
-    matches!(m.comps().first(),
-        Some(crate::name::Comp::Str(s)) if matches!(&**s, "Init" | "Std" | "Lean"))
-}
 
 /// `src/library/ir_interpreter.cpp` as `__FILE__` names it in Lean's release builds (their CI
 /// checkout), whole, so that release verification knows it as Lean's (xtask's `LEAN_RELEASE_FILES`,
@@ -1090,15 +1107,16 @@ pub fn session_constant(
     own: impl Fn() -> Option<Arc<SharedEnv>>,
     start: impl FnOnce() -> Option<Arc<SharedEnv>>,
 ) -> u64 {
-    if let Some(code) = d.code.get()
-        && let Some(v) = known_session_const(code.number)
-    {
+    let named = d.code.get().map(|code| code.number);
+    if let Some(v) = named.and_then(known_session_const) {
         return v;
     }
-    with_interpreter_giving(d, site, own, start, |i| {
+    let v = with_interpreter_giving(d, site, own, start, |i| {
         let code = i.given(d.f).unwrap_or_else(|| raise_unknown(d.f));
         session_const(code.number, || session_value(i, d.f))
-    })
+    });
+    // (the session's environment can give the declaration as another code: [`Code::is`])
+    named.map_or(v, |named| session_const(named, || v))
 }
 
 /// The value of the constant `f` for the bound session, computed on `i`: the interpreter's borrowed
@@ -1161,9 +1179,96 @@ pub fn forget_session(session: u64) {
         drop(env);
         let imports = session_import_envs().write().unwrap().remove(&session);
         drop(imports);
+        library_values()
+            .write()
+            .unwrap()
+            .retain(|k, _| k.0 != session);
+        crate::library::forget_session(session);
         let stubs = forget_stub_envs(session);
         drop(stubs);
     }
+}
+
+/// spec 015 FR77: the values the constants of a loaded library have in a session, boxed, by function:
+/// those its initializers computed, those `[init]` declarations got, and the closed terms its code read
+/// since, each computed once, as the variables of native code hold them.
+type LibraryValues = RwLock<FxMap<FnId, usize>>;
+
+/// The values of each library in each session ([`LibraryValues`]).
+fn library_values() -> &'static RwLock<FxMap<(u64, u32), Arc<LibraryValues>>> {
+    static V: OnceLock<RwLock<FxMap<(u64, u32), Arc<LibraryValues>>>> = OnceLock::new();
+    V.get_or_init(Default::default)
+}
+
+/// The closure context of a stub closure made in the environment of the loaded library `number`
+/// ([`Env::closure_ctx`]): the closure runs there, whoever calls it.
+pub(crate) fn library_ctx(number: u32) -> (Obj, Obj) {
+    // (with the process's own number: a closure that another one saved has another)
+    let process = crate::library::process() as u32 >> 1;
+    let library = u64::from(process) << 32 | u64::from(number);
+    (abi::lean_box(library as usize), abi::lean_box(OF_LIBRARY))
+}
+
+/// What a loaded library's closure has where one that a session made has its function's world ([`World`]) and one:
+/// more than any of these.
+const OF_LIBRARY: usize = 1 << 40;
+
+/// Whether a closure's first two fixed arguments are those of a loaded library's ([`library_ctx`]).
+fn is_library_ctx(a: Obj, b: Obj) -> bool {
+    abi::lean_is_scalar(a) && b == abi::lean_box(OF_LIBRARY)
+}
+
+/// Whether the library `number` is there for the bound session.
+pub(crate) fn has_library(number: u32) -> bool {
+    let session = abi::session_id();
+    let of = |i: &std::rc::Rc<Interp>| i.library == number && i.session == session;
+    LIBRARIES.with_fresh(|l| l.borrow().iter().any(of))
+        || crate::library::numbered(number).is_some()
+}
+
+slean_base::session_cache! {
+    /// This thread's interpreters over the libraries that the bound session loaded: none is the active
+    /// interpreter ([`CURRENT`]) while it runs, as no native code is one, so that a closure of the
+    /// module being elaborated that library code calls finds its own. Dropped as [`CACHED`] is.
+    static LIBRARIES: ManuallyDrop<RefCell<Vec<std::rc::Rc<Interp>>>> =
+        ManuallyDrop::new(RefCell::new(Vec::new()));
+}
+
+/// This thread's interpreters over loaded libraries, out of their cell.
+fn take_libraries() -> Vec<std::rc::Rc<Interp>> {
+    let kept =
+        LIBRARIES.try_with_fresh(|l| l.try_borrow_mut().map(|mut l| std::mem::take(&mut *l)));
+    kept.ok().and_then(Result::ok).unwrap_or_default()
+}
+
+/// spec 015 FR77: runs `f` on this thread's interpreter over the loaded library `number`, for the bound
+/// session: what native code of the library is run by. It may be running already, further up the
+/// stack.
+pub fn with_library<R>(number: u32, f: impl FnOnce(&Interp) -> R) -> R {
+    let session = abi::session_id();
+    let of = |i: &std::rc::Rc<Interp>| i.library == number && i.session == session;
+    let known = LIBRARIES.with_fresh(|l| l.borrow().iter().find(|i| of(i)).cloned());
+    let interp = known.unwrap_or_else(|| {
+        let Some(library) = crate::library::numbered(number) else {
+            throw(format!("(interpreter) no library {number} is loaded"));
+        };
+        let new = std::rc::Rc::new(Interp::new(library.env.clone()));
+        LIBRARIES.with_fresh(|l| l.borrow_mut().push(new.clone()));
+        register_cache_finalizer();
+        new
+    });
+    /// What the run leaves on the interpreter's stack when an error or a panic ends it.
+    struct Unwind<'a>(&'a Interp, usize, usize);
+    impl Drop for Unwind<'_> {
+        fn drop(&mut self) {
+            let st = self.0.st();
+            st.stack.truncate(self.1);
+            st.frames.truncate(self.2);
+        }
+    }
+    let (stack, frames) = (interp.st().stack.len(), interp.st().frames.len());
+    let _unwind = Unwind(&interp, stack, frames);
+    f(&interp)
 }
 
 /// spec 044 FR32: the environments the stub closures made in each session were made in, by number.
@@ -1304,15 +1409,13 @@ pub fn any_session_env() -> Option<Arc<SharedEnv>> {
 /// environment replaced by the base's, which lacks the modules the extension read, after its import
 /// recorded the extension: a cold in-process Lake build of Mathlib v4.37 aborted on `unknown
 /// declaration 'Mathlib.Linter.declTypeLinter._lam_0._boxed'` (the session's environment base
-/// 678's, 678 modules, the extension 2,360).
+/// 678's, 678 modules, the extension 2,360). All of them, until the session ends: what an import brings
+/// can be called at any time after it (the newest four were kept, so a program that imported four
+/// environments took the file's own away).
 fn session_import_envs() -> &'static RwLock<FxMap<u64, Vec<Arc<SharedEnv>>>> {
     static C: OnceLock<RwLock<FxMap<u64, Vec<Arc<SharedEnv>>>>> = OnceLock::new();
     C.get_or_init(Default::default)
 }
-
-/// spec 044 FR34: the most import environments a session keeps ([`session_import_envs`]): its
-/// imports are one per session but for a `prepare` request's, and the newest are kept.
-const SESSION_IMPORT_ENVS: usize = 4;
 
 /// The bound session's import environments ([`session_import_envs`]), newest first.
 pub fn session_import_env_list() -> Vec<Arc<SharedEnv>> {
@@ -1345,12 +1448,6 @@ pub fn note_bound_session_env(env: &Arc<dyn Env>) {
             && let Some(shared) = env.shared()
         {
             es.push(shared);
-            if es.len() > SESSION_IMPORT_ENVS {
-                // released once the map is not locked any more
-                let gone = es.remove(0);
-                drop(m);
-                drop(gone);
-            }
         }
     }
 }
@@ -1375,7 +1472,8 @@ fn unknown(f: FnId) -> Box<InterpError> {
 /// on to other environments, which give other declarations under the same names.
 pub fn kept_env(env: &Arc<SharedEnv>, f: FnId, code: &Code) -> Arc<SharedEnv> {
     let s = abi::session_id();
-    if s == 0 {
+    // (spec 015 FR77: a loaded library's is the process's, and no other gives what its code names)
+    if s == 0 || env.library() != 0 {
         return env.clone();
     }
     let imports = session_import_env_list()
@@ -1386,19 +1484,27 @@ pub fn kept_env(env: &Arc<SharedEnv>, f: FnId, code: &Code) -> Arc<SharedEnv> {
     kept.unwrap_or(own)
 }
 
-/// The code of `f` when `f` is `g._boxed`, found through `g` in `env` ([`Interp::boxed_via_base`]).
-pub fn boxed_via_base(env: &dyn Env, f: FnId) -> Option<Arc<Code>> {
-    let name = name_of(f);
-    if name.last_str() != Some("_boxed") {
-        return None;
-    }
-    env.code_boxed(intern_beside(f, &name.prefix()))
+/// The code of `f` that an interpreter on `env` finds, as its first call of `f` looks it up: under `f`'s own
+/// name, or, for `g._boxed`, `g`'s boxed version through `g` (`findInterpDeclBoxed`: in `g`'s module). spec 015
+/// FR39: an imported declaration's boxed version is not a constant of the environment, so a lookup by
+/// its own name searches the current module's declarations, which hold an imported module's only once
+/// they are built (spec 017 FR59 builds them when first read): compiled code naming it (`rt::pap` of a
+/// closure over `g._boxed`) failed so on a session's thread that had not read that module's declarations
+/// yet. Where `waits` is false, a name that `env` would wait for ([`Env::waits_for`]) is one it does not give.
+fn code_of<E: Env + ?Sized>(env: &E, f: FnId, waits: bool) -> Option<Arc<Code>> {
+    let asked = |f: FnId| waits || !env.waits_for(f);
+    let named = asked(f).then(|| env.code(f)).flatten();
+    named.or_else(|| {
+        let name = name_of(f);
+        let of = (name.last_str() == Some("_boxed")).then(|| intern_beside(f, &name.prefix()))?;
+        asked(of).then(|| env.code_boxed(of)).flatten()
+    })
 }
 
-/// The code of `f` an interpreter on `env` finds, as its first call of `f` looks it up: under `f`'s
-/// own name, or, for `g._boxed`, through `g` ([`Interp::boxed_via_base`]).
-pub fn given(env: &dyn Env, f: FnId) -> Option<Arc<Code>> {
-    env.code(f).or_else(|| boxed_via_base(env, f))
+/// The code that `env` gives for `f` ([`code_of`]). It never waits (spec 015 FR75): whoever asks an environment that
+/// may not be the one its thread runs in asks here.
+pub fn given<E: Env + ?Sized>(env: &E, f: FnId) -> Option<Arc<Code>> {
+    code_of(env, f, false)
 }
 
 /// spec 044 FR27: whether an interpreter on `env` finds a declaration named `f` ([`given`]).
@@ -1437,20 +1543,24 @@ impl Named {
         if let Some(code) = self.code.get() {
             return Some(code.clone());
         }
-        let (id, caller) = match &self.caller {
-            Some((id, caller)) => (Some(*id), Some(caller)),
-            None => (None, None),
+        let caller = self.caller.as_ref();
+        let the_callers = |e: Arc<SharedEnv>| {
+            let (id, caller) = caller?;
+            let code = given(&*e, *id).filter(|c| c.is(caller))?;
+            Some((e, code.world == caller.world))
         };
-        let gives_the_caller = |e: &Arc<SharedEnv>| {
-            let given = id.and_then(|id| given(&**e, id));
-            given.zip(caller).is_some_and(|(c, caller)| c.is(caller))
+        let (code, same_imports) = match own {
+            Some(own) => (given(&**own, self.f)?, true),
+            None => {
+                let (env, same_imports) = kept_envs().find_map(the_callers)?;
+                (given(&*env, self.f)?, same_imports)
+            }
         };
-        let code = match own {
-            Some(own) => given(&**own, self.f)?,
-            None => given(&*kept_envs().find(gives_the_caller)?, self.f)?,
-        };
-        // (code of every session: what the module being elaborated gives stays that session's)
-        if code.world > HERE || caller.is_none_or(|c| c.world == HERE) {
+        // (code of every session: what the module being elaborated gives stays that session's, and so
+        // does what an environment gives where the calling code's module has an import more)
+        let every_sessions =
+            code.world > HERE || caller.is_none_or(|(_, caller)| caller.world == HERE);
+        if same_imports && every_sessions {
             let _ = self.code.set(code.clone());
         }
         Some(code)
@@ -1478,7 +1588,11 @@ pub fn with_interpreter_giving<R>(
     let mut run = Some(run);
     let mut go = |i: &Interp| (run.take().expect("runs once"))(i);
     let gives = |i: &Interp| i.given(f).is_some_and(|c| c.is(&code));
+    // Once the file has declared a function again, another environment that gives `d` can mean another function by a
+    // name in `d`'s body: only the one that compiled the code means what the code does.
+    let only_own = code.world == HERE && own.as_ref().is_some_and(|e| e.names_again());
     let first = match start() {
+        _ if only_own => None,
         // spec 044 FR33: not recorded as the bound session's: that environment may be the compiling
         // session's or another session's, and recorded as the bound session's it sent the session's
         // later call backs to an environment that lacks their declarations.
@@ -1488,6 +1602,8 @@ pub fn with_interpreter_giving<R>(
     if let Some(r) = first {
         return r;
     }
+    // (the environment that the code was compiled in always answers: the compiler takes a function of the file only
+    // from one that waits for nothing any more, `compilers_decl`)
     let holder = own
         .filter(|e| holds(&**e, f))
         .or_else(|| kept_envs().find(|e| given(&**e, f).is_some_and(|c| c.is(&code))));
@@ -1521,12 +1637,22 @@ fn recorded_session_envs() -> Vec<Arc<SharedEnv>> {
     out
 }
 
-/// spec 044 FR33: every environment this process keeps: the bound session's, those the sessions
-/// recorded, those the sessions' stub closures hold (FR32) and those registered for the rest of the
-/// process ([`register_env`]). For compiled code's call back and a stub closure's call once the
-/// environment they would use does not give the declaration: they then raised `unknown declaration`
-/// inside compiled code, which nothing unwinds, and the process ended (a cold in-process Lake build
-/// of Mathlib, `Mathlib.Linter.declTypeLinter._lam_0._boxed`).
+/// spec 044 FR33, FR34: the environments of sessions: first the imports the bound session made, which took or
+/// extended the kept import that a closure of an ended session comes with; then the one the session last
+/// ran on, which can be one that a program imported for itself; then those of other sessions.
+fn sessions_envs() -> impl Iterator<Item = Arc<SharedEnv>> {
+    session_import_env_list()
+        .into_iter()
+        .chain(session_env())
+        .chain(std::iter::once_with(recorded_session_envs).flatten())
+}
+
+/// spec 044 FR33: every environment this process keeps: the bound session's and those the sessions
+/// recorded ([`sessions_envs`]), those the sessions' stub closures hold (FR32) and those registered for
+/// the rest of the process ([`register_env`]). For compiled code's call back and a stub closure's call
+/// once the environment they would use does not give the declaration: they then raised `unknown
+/// declaration` inside compiled code, which nothing unwinds, and the process ended (a cold in-process
+/// Lake build of Mathlib, `Mathlib.Linter.declTypeLinter._lam_0._boxed`).
 pub fn kept_envs() -> impl Iterator<Item = Arc<SharedEnv>> {
     let stubs: Vec<Arc<SharedEnv>> = stub_envs()
         .read()
@@ -1536,12 +1662,7 @@ pub fn kept_envs() -> impl Iterator<Item = Arc<SharedEnv>> {
         .map(|(_, e)| e.clone())
         .collect();
     let registered: Vec<Arc<SharedEnv>> = env_registry().read().unwrap().clone();
-    session_env()
-        .into_iter()
-        .chain(session_import_env_list())
-        .chain(recorded_session_envs())
-        .chain(stubs)
-        .chain(registered)
+    sessions_envs().chain(stubs).chain(registered)
 }
 
 /// spec 044 FR33: `SLEAN_LOG=interp-env`: what `site` searched when no environment held `f` and it
@@ -1789,12 +1910,30 @@ pub struct Interp {
     /// The session it was made in (spec 044 FR5: its constants may hold that session's `[init]`
     /// values), 0 for none.
     session: u64,
+    /// The loaded library whose environment it runs on ([`Env::library`]), 0 for none, and the values
+    /// of its constants in the session.
+    library: u32,
+    values: Option<Arc<LibraryValues>>,
     /// spec 044 FR32: the session and number its environment has in [`stub_envs`], once a stub
     /// closure made in that session needed it; `(0, 0)` before.
     stub_env: Cell<(u64, u64)>,
     /// Whether the import its environment extends is kept for the session
     /// ([`Interp::jit_native`]).
     kept_imports: Cell<bool>,
+    /// [`Interp::runs_natively`]'s answer for the file's functions, once asked.
+    files_natively: Cell<Option<bool>>,
+    /// Whether it waits for what the file declares ([`Env::waits_for`]): as stock Lean's does on the environment that
+    /// its thread runs in, and not on one that was searched for, nor for compiled code's call back.
+    waits: Cell<bool>,
+}
+
+/// Has an interpreter wait as before once dropped.
+struct Waits<'a>(&'a Cell<bool>, bool);
+
+impl Drop for Waits<'_> {
+    fn drop(&mut self) {
+        self.0.set(self.1);
+    }
 }
 
 thread_local! {
@@ -1827,6 +1966,14 @@ fn take_cached() -> Option<Box<Interp>> {
 extern "C" fn drop_cached(_: *mut c_void) {
     CACHED_FINALIZER.with(|r| r.set(false));
     drop(take_cached());
+    drop(take_libraries());
+}
+
+/// Has the thread drop its cached interpreters at its end ([`drop_cached`]).
+fn register_cache_finalizer() {
+    if !CACHED_FINALIZER.with(|r| r.replace(true)) {
+        abi::register_thread_finalizer(drop_cached, std::ptr::null_mut());
+    }
 }
 
 /// spec 010 FR24: drops this thread's cached interpreter, and the references to the environment and
@@ -1836,6 +1983,7 @@ extern "C" fn drop_cached(_: *mut c_void) {
 /// finalizer stays registered, for a later cache.
 pub fn release_thread_interpreter() {
     drop(take_cached());
+    drop(take_libraries());
 }
 
 struct Restore(*const Interp);
@@ -1870,6 +2018,7 @@ pub fn with_interpreter_of<R>(
 ) -> R {
     fresh(env, decl, |env| {
         let interp = Interp::new(env);
+        interp.waits.set(false);
         let _restore = Restore(CURRENT.with(|c| c.replace(&interp)));
         f(&interp)
     })
@@ -1917,6 +2066,8 @@ fn enter<R>(
         // SAFETY: CURRENT points to an interpreter alive further up this thread's stack.
         let active = unsafe { &*cur };
         if any_active || active.env.identity() == env.identity() {
+            // (a run of the thread's own waits, inside a call back too)
+            let _as_before = active.waiting(active.waits.get() || !any_active);
             return f(active);
         }
         return fresh(env, decl, |env| {
@@ -1935,15 +2086,14 @@ fn enter<R>(
         if record && session != 0 {
             note_session_env(session, &cached.env);
         }
+        cached.waits.set(!any_active);
         let r = {
             let _restore = Restore(CURRENT.with(|c| c.replace(&*cached)));
             f(&cached)
         };
         // Not kept when `f` unwinds: its frames may be half-popped.
         CACHED.with_fresh(|c| *c.borrow_mut() = Some(cached));
-        if !CACHED_FINALIZER.with(|r| r.replace(true)) {
-            abi::register_thread_finalizer(drop_cached, std::ptr::null_mut());
-        }
+        register_cache_finalizer();
         r
     })
 }
@@ -2188,8 +2338,15 @@ unsafe fn curry(f: *mut c_void, args: &mut [Obj]) -> Obj {
 impl Interp {
     pub fn new(env: Arc<dyn Env>) -> Interp {
         let prefer_native = env.start_interpreter();
+        let library = env.library();
+        let values = (library != 0).then(|| {
+            let mut all = library_values().write().unwrap();
+            all.entry((abi::session_id(), library)).or_default().clone()
+        });
         Interp {
             env,
+            library,
+            values,
             prefer_native,
             st: UnsafeCell::new(State {
                 stack: Vec::new(),
@@ -2201,7 +2358,29 @@ impl Interp {
             session: abi::session_id(),
             stub_env: Cell::new((0, 0)),
             kept_imports: Cell::new(false),
+            files_natively: Cell::new(None),
+            waits: Cell::new(true),
         }
+    }
+
+    /// spec 015 FR75: whether `code` may run as code compiled just in time, which has the functions that the
+    /// environment that compiled it means by the names in its body. A function of the file does until the file
+    /// declares one again under a name that it had: from then on this environment can mean another function
+    /// there, and the interpreter asks it. (Asked once the environment gave a function of the file, so that
+    /// whatever the file declares before it is there: whoever finds no second declaration then has compiled code
+    /// of environments that agree with this one.)
+    fn runs_natively(&self, code: &Code) -> bool {
+        code.world != HERE
+            || self.files_natively.get().unwrap_or_else(|| {
+                let natively = !self.env.names_again();
+                self.files_natively.set(Some(natively));
+                natively
+            })
+    }
+
+    /// Whether it `waits`, until what this gives is dropped.
+    fn waiting(&self, waits: bool) -> Waits<'_> {
+        Waits(&self.waits, self.waits.replace(waits))
     }
 
     pub fn env(&self) -> &Arc<dyn Env> {
@@ -2213,7 +2392,7 @@ impl Interp {
     /// the code can have been compiled in another session, and a closure over it called once this
     /// one has made other imports.
     fn jit_native(&self, code: &Code) -> Option<Native> {
-        let native = jit_native(code)?;
+        let native = jit_native(code).filter(|_| self.runs_natively(code))?;
         if self.session != 0 && !self.kept_imports.replace(true) {
             let imports = self.env.imports();
             let import = session_import_env_list()
@@ -2226,11 +2405,87 @@ impl Interp {
         Some(native)
     }
 
-    /// Runs `f`, turning interpreter errors into `Err` and dropping the frames the error
-    /// abandoned, so this interpreter stays usable.
+    /// spec 015 FR77: whether `code` is a loaded library's that this interpreter does not run on: its
+    /// code runs in its own environment ([`with_library`]), as its native code would.
+    fn is_away(&self, code: &Code) -> bool {
+        code.library != 0 && code.library != self.library
+    }
+
+    /// Has the constant `f`, the owned value `r` just computed for it, one value from now on: this one,
+    /// or the first that a thread of the session gave. Returns it, borrowed. (A loaded library's.)
+    fn keep(&self, values: &LibraryValues, f: FnId, r: u64, t: Ty) -> u64 {
+        // SAFETY: an owned value of type `t`, given to the session or the process; the slot takes a
+        // reference of its own to the value kept.
+        unsafe {
+            let o = box_t(r, t);
+            give_to_session(o);
+            let kept = *values.write().unwrap().entry(f).or_insert(o as usize) as Obj;
+            self.cache_const(f, kept, t)
+        }
+    }
+
+    /// Caches the constant `f`, whose (borrowed, boxed) value is `o`, in its slot: its slot value.
+    ///
+    /// # Safety
+    /// `o` is a live object, a boxed value of type `t`.
+    unsafe fn cache_const(&self, f: FnId, o: Obj, t: Ty) -> u64 {
+        // SAFETY: the caller's; dropping the interpreter releases the slot's reference.
+        let v = unsafe {
+            if t.is_scalar() {
+                unbox_t(o, t)
+            } else {
+                abi::lean_inc(o);
+                o as u64
+            }
+        };
+        if let Some(s) = self.st().slots.get_mut(f) {
+            s.constant = Some(v);
+        }
+        v
+    }
+
+    /// spec 015 FR77: computes the constant `f` of a library being loaded.
+    pub(crate) fn compute_const(&self, f: FnId) -> IResult<()> {
+        let t = self.slot(f)?.0.ret;
+        self.load(f, t).map(|_| ())
+    }
+
+    /// spec 015 FR77: runs the `[init]` or `[builtin_init]` declaration `decl` of a library being loaded:
+    /// `by`, whose result is `decl`'s value, or `decl` itself, an `IO Unit` action. An `IO.Error`
+    /// (owned) when it failed.
+    pub(crate) fn run_initializer(&self, decl: FnId, by: Option<FnId>) -> IResult<Result<(), Obj>> {
+        // SAFETY: a boxed-ABI call and its owned IO result.
+        unsafe {
+            let mut args = [abi::lean_io_mk_world()];
+            let r = self.call_boxed(by.unwrap_or(decl), &mut args)?;
+            let ok = abi::lean_io_result_is_ok(r);
+            // (the value, or the error)
+            let o = abi::lean_ctor_get(r, 0);
+            abi::lean_inc(o);
+            abi::lean_dec_ref(r);
+            if !ok {
+                return Ok(Err(o));
+            }
+            match (by, &self.values) {
+                (Some(_), Some(values)) => {
+                    give_to_session(o);
+                    values.write().unwrap().insert(decl, o as usize);
+                }
+                _ => abi::lean_dec(o),
+            }
+            Ok(Ok(()))
+        }
+    }
+
+    /// Runs `f`, turning interpreter errors into `Err`; this interpreter stays usable ([`Interp::clean`]).
     pub fn catch<R>(&self, f: impl FnOnce() -> IResult<R>) -> Result<R, String> {
+        self.clean(|| catch(f))
+    }
+
+    /// `f`'s result; the frames an error abandoned are dropped.
+    fn clean<R, E>(&self, f: impl FnOnce() -> Result<R, E>) -> Result<R, E> {
         let (stack, frames) = (self.st().stack.len(), self.st().frames.len());
-        let r = catch(f);
+        let r = f();
         if r.is_err() {
             let st = self.st();
             st.stack.truncate(stack);
@@ -2301,17 +2556,6 @@ impl Interp {
         Ok(())
     }
 
-    /// The code of `f` when `f` is `g._boxed`, `g`'s boxed version, found through `g`
-    /// (`findInterpDeclBoxed`: in `g`'s module), for an environment that finds none under the
-    /// boxed name itself. spec 015 FR39: an imported declaration's boxed version is not a constant
-    /// of the environment, so a lookup by its own name searches the current module's declarations,
-    /// which hold an imported module's only once they are built (spec 017 FR59 builds them when
-    /// first read): compiled code naming it (`rt::pap` of a closure over `g._boxed`) failed so on
-    /// a session's thread that had not read that module's declarations yet.
-    fn boxed_via_base(&self, f: FnId) -> Option<Arc<Code>> {
-        boxed_via_base(&*self.env, f)
-    }
-
     /// The slot of `f`, resolving its code and native symbol on first use (`lookup_symbol`).
     fn slot(&self, f: FnId) -> IResult<(&Code, Option<Native>)> {
         // SAFETY (both returns): slots are never removed while the interpreter lives, and the
@@ -2319,12 +2563,23 @@ impl Interp {
         if let Some(s) = self.st().slots.get(f) {
             return Ok((unsafe { &*Arc::as_ptr(&s.code) }, s.native));
         }
-        let Some(code) = self.env.code(f).or_else(|| self.boxed_via_base(f)) else {
-            return Err(unknown(f));
+        let waits = self.waits.get();
+        let Some(code) = code_of(&*self.env, f, waits) else {
+            if !waits && self.env.waits_for(f) {
+                return Err(fail(format!(
+                    "(interpreter) compiled code calls '{}' before what the file declares until there is checked",
+                    name_of(f).display_cpp()
+                )));
+            }
+            return Err(self.env.why_missing(f).map_or_else(|| unknown(f), fail));
         };
-        let native = self
-            .resolve_native(&code, self.st().frames.last().copied())
-            .or_else(|| self.jit_native(&code));
+        let native = match self.is_away(&code) {
+            // (its own interpreter looks its symbols up)
+            true => self.jit_native(&code),
+            false => self
+                .resolve_native(&code, self.st().frames.last().copied())
+                .or_else(|| self.jit_native(&code)),
+        };
         // spec 015 FR60: a signature without native code runs its module's body.
         let body = match native {
             None if code.is_extern => self.env.ir_body(f),
@@ -2396,7 +2651,7 @@ impl Interp {
         }
         let mut r = None;
         let told = self.told_of(code, &code.name);
-        // spec 015 FR74, FR78: `g._boxed` of a library is in `g`'s module, whichever module has the
+        // spec 015 FR74: `g._boxed` of a library is in `g`'s module, whichever module has the
         // boxed name here.
         let declared = match code.name.last_str() {
             Some("_boxed") if code.scope != Scope::Env => code.name.prefix(),
@@ -2414,7 +2669,9 @@ impl Interp {
         // (an extern's boxed wrapper has its name, spec 015 FR79: the one found is `code`'s only where
         // the name is)
         let wrapped = code.is_extern && (told || code.scope == Scope::Library);
-        if wrapped || may_have() {
+        // (spec 015 FR77: a module of a loaded library has native code or none of it has any, its externs too)
+        let is_library_s = code.name.owner().is_some();
+        if wrapped && !is_library_s || may_have() {
             // `ExplicitBoxing.requiresBoxedVersion`: a declaration without parameters has no
             // boxed version, so only its own symbol is looked up (spec 015 FR34: the lookup of a
             // symbol no process defines costs the dynamic linker a scan of every object).
@@ -2428,7 +2685,7 @@ impl Interp {
             }
             let kind = Kind::of(code.params.len(), code.is_extern);
             let own = match code.scope {
-                Scope::Library => None,
+                Scope::Library if !is_library_s => None,
                 _ => self.env.own_code(&code.name, Some(code.world), kind),
             };
             let (its_boxed, its_entry) = match own {
@@ -2749,12 +3006,17 @@ impl Interp {
 
     /// A closure over the interpreter stub for `code` with the given (owned) fixed arguments
     /// (`mk_stub_closure`). The first three fixed arguments are the environment's closure context
-    /// ([`Env::closure_ctx`]), or in a session its number in [`stub_envs`] (spec 044 FR32), and the
-    /// declaration ([`Env::closure_decl`]).
+    /// ([`Env::closure_ctx`]), or in a session its number in [`stub_envs`] (spec 044 FR32) and one more than
+    /// the world of `code` there (FR33), and the declaration ([`Env::closure_decl`]).
     unsafe fn stub_closure(&self, code: &Code, args: &mut [Obj]) -> Obj {
         // SAFETY: a closure over the stub of arity `3 + params`, its fixed arguments the owned
         // closure context, the boxed function id and the owned `args`.
         unsafe {
+            // spec 015 FR77: a loaded library's function is one of its environment, wherever it is
+            // closed over.
+            if self.is_away(code) {
+                return with_library(code.library, |i| i.stub_closure(code, args));
+            }
             let size = 3 + code.params.len();
             let cls = abi::lean_alloc_closure(
                 stub_closure_fn(size),
@@ -2762,7 +3024,10 @@ impl Interp {
                 (3 + args.len()) as u32,
             );
             let (a, b) = match self.session_stub_env() {
-                Some(n) => (abi::lean_box(n as usize), abi::lean_box(1)),
+                Some(n) => (
+                    abi::lean_box(n as usize),
+                    abi::lean_box(code.world as usize + 1),
+                ),
                 None => self.env.closure_ctx(),
             };
             abi::lean_closure_set(cls, 0, a);
@@ -2884,8 +3149,12 @@ impl Interp {
     /// A saturated call of `f` with the given slot values as arguments (borrowed parameters
     /// borrowed, owned ones consumed), for compiled code calling interpreted code.
     pub fn call_values(&self, f: FnId, vals: &[u64]) -> u64 {
+        self.call_slots(f, vals).unwrap_or_else(|e| reraise(e))
+    }
+
+    /// [`Interp::call_values`], its error returned.
+    fn call_slots(&self, f: FnId, vals: &[u64]) -> IResult<u64> {
         self.call_with(f, vals.len(), |i| vals[i])
-            .unwrap_or_else(|e| reraise(e))
     }
 
     /// A saturated call of `f` with `n` arguments, the `i`-th being `arg(i)`.
@@ -2894,6 +3163,9 @@ impl Interp {
         let (code, native) = self.slot(f)?;
         if let Some(nat) = native {
             self.call_native(f, code, nat, n, arg)
+        } else if self.is_away(code) {
+            let vals: Vec<u64> = (0..n).map(arg).collect();
+            with_library(code.library, |i| i.call_slots(code.id, &vals))
         } else {
             if code.is_extern {
                 // The message names the boxed symbol as Lean's does, whatever the arity.
@@ -2971,6 +3243,7 @@ impl Interp {
                 .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
                 + 1
                 == jit_threshold()
+            && self.runs_natively(code)
         {
             // The functions this interpreter resolved, the only ones the compiler may look up:
             // looking another up can wait for environment state that the running code itself
@@ -3034,7 +3307,7 @@ impl Interp {
         {
             return Ok(v);
         }
-        // spec 015 FR74, FR78: when the name gives a library's function here too, one value for both.
+        // spec 015 FR74: when the name gives a library's function here too, one value for both.
         if let Some((_, own)) = scoped(f)
             && let used = std::ptr::from_ref(self.slot(f)?.0)
             && let Ok((code, _)) = self.slot(own)
@@ -3051,7 +3324,23 @@ impl Interp {
             }
             return Ok(v);
         }
-        if let Some(o) = init_global(f) {
+        // spec 015 FR77: a loaded library's constant has its value there.
+        let (code, _) = self.slot(f)?;
+        if self.is_away(code) {
+            let v = with_library(code.library, |i| i.load(code.id, t))?;
+            // SAFETY: the library's value, which the session holds.
+            return Ok(match t.is_scalar() {
+                true => v,
+                false => unsafe { self.cache_const(f, v as Obj, t) },
+            });
+        }
+        if let Some(values) = &self.values {
+            let kept = values.read().unwrap().get(&f).copied();
+            if let Some(o) = kept {
+                // SAFETY: a value of the library's constant, which the session holds.
+                return Ok(unsafe { self.cache_const(f, o as Obj, t) });
+            }
+        } else if let Some(o) = init_global(f) {
             // Persistent, so no `inc` needed.
             // SAFETY: a value stored by `run_init`.
             return Ok(if t.is_scalar() {
@@ -3067,6 +3356,13 @@ impl Interp {
             // All native code has been initialized (see `evalConst`). Constants have no boxed
             // wrappers: read the global variable.
             return Ok(variable(n.addr));
+        }
+        // spec 015 FR77: its variable has no value yet.
+        if self.values.is_some() && self.env.has_init_attr(&code.name) {
+            return Err(fail(format!(
+                "cannot evaluate `[init]` declaration '{}' before its module's initializer ran it",
+                code.name.display_cpp()
+            )));
         }
         // No native code, so it might be part of the current module.
         if self.told_of(code, &code.name) && self.env.regular_init_fn_name(&code.name).is_some() {
@@ -3093,6 +3389,9 @@ impl Interp {
         }
         let bp = self.st().stack.len();
         let r = self.invoke(code, bp)?;
+        if let Some(values) = &self.values {
+            return Ok(self.keep(values, f, r, t));
+        }
         if let Some(s) = self.st().slots.get_mut(f) {
             s.constant = Some(r);
         }
@@ -3115,6 +3414,8 @@ impl Interp {
             } else if let Some(n) = native {
                 // `lookup_symbol` always prefers the boxed version for compiled functions.
                 abi::lean_alloc_closure(n.addr, code.params.len() as u32, 0)
+            } else if self.is_away(code) {
+                return with_library(code.library, |i| i.call_boxed(code.id, args));
             } else {
                 // Interpreted functions: use the boxed version if there is one.
                 let boxed = self.env.code_boxed(f);
@@ -3129,10 +3430,9 @@ impl Interp {
         }
     }
 
-    /// `lean_apply_n(f, args)`, `f` and `args` owned. A stub closure of this interpreter's
-    /// environment given at least its arity runs here (as its stub would: [`stub_entry`]), so that
-    /// its errors return to this interpreter's `catch` (spec 015 FR29); anything else goes through
-    /// the runtime.
+    /// `lean_apply_n(f, args)`, `f` and `args` owned. A stub closure given at least its arity runs as its
+    /// stub would ([`run_closure`]), so that its errors return to this interpreter's `catch` (spec 015
+    /// FR29); anything else goes through the runtime.
     ///
     /// # Safety
     /// `f` is a closure (or object `lean_apply_n` takes) and `args` owned objects.
@@ -3150,33 +3450,24 @@ impl Interp {
             }
             let c = &*(f as *const abi::lean_closure_object);
             let (arity, fixed) = (c.m_arity as usize, c.m_num_fixed as usize);
-            if !is_stub_fn(c.m_fun as usize)
-                || fixed < 3
-                || fixed + args.len() < arity
-                || self.env.identity()
-                    != (
-                        abi::lean_closure_get(f, 0) as usize,
-                        abi::lean_closure_get(f, 1) as usize,
-                    )
-            {
+            if !is_stub_fn(c.m_fun as usize) || fixed < 3 || fixed + args.len() < arity {
                 return through_runtime(args);
             }
             let take = arity - fixed;
-            let mut all: Vec<Obj> = Vec::with_capacity(arity);
-            for i in 0..fixed {
-                let o = abi::lean_closure_get(f, i);
-                abi::lean_inc(o);
-                all.push(o);
+            let mut buf = ArgBuf::new(arity);
+            let all = buf.slice();
+            for (i, a) in all[..fixed].iter_mut().enumerate() {
+                *a = abi::lean_closure_get(f, i);
+                abi::lean_inc(*a);
             }
             abi::lean_dec(f);
-            all.extend_from_slice(&args[..take]);
-            // The context and declaration arguments are released when the call ends, as the stub
-            // releases them.
-            let r = self.run_stub(all[2], |_| arity, all.as_mut_ptr());
-            for o in &all[..3] {
-                abi::lean_dec(*o);
-            }
-            let r = match r {
+            all[fixed..].copy_from_slice(&args[..take]);
+            // (spec 015 FR77: a loaded library's interpreter is never the active one)
+            let cur = match self.library {
+                0 => Some(self),
+                _ => CURRENT.with(|c| c.get()).as_ref(),
+            };
+            let r = match run_closure(cur, all.as_mut_ptr(), Some(arity)) {
                 Ok(r) => r,
                 // The arguments past the stub's arity were for its result, which the failed call
                 // never gave: released, as they are owned (alloc-proof's bug IR-3: they leaked).
@@ -3350,19 +3641,26 @@ pub fn eval_constant_for_init(module: &str, decl: &str) -> Result<usize, String>
     Ok(v as usize)
 }
 
-/// The running toolchain's `lib/lean`: beside the executable (`<prefix>/bin/lean`), holding Lean's
-/// core as `.olean` files or as a package pack (a release, spec 035 FR8: no `.olean` in it), else
-/// `$LEAN_SYSROOT`'s (or the reference toolchain's).
+/// The running toolchain's `lib/lean` ([`abi::toolchain_dir`]), holding Lean's core as `.olean` files
+/// or as a package pack (a release, spec 035 FR8: no `.olean` in it).
 fn init_lib_dir() -> Result<std::path::PathBuf, String> {
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(prefix) = exe.parent().and_then(|b| b.parent())
-    {
-        let lib = prefix.join("lib").join("lean");
-        if lib.join("Init.olean").exists() || lib.join(slean_pack::install::CORE).exists() {
-            return Ok(lib);
+    Ok(abi::toolchain_dir()?.join("lib").join("lean"))
+}
+
+/// Gives the (owned) object `o` to the bound session, whose threads share it and which releases it
+/// when it ends (spec 044 OQ2), or to the process outside any, once the tasks it holds ended, as
+/// `lean_mark_persistent` waits for them (spec 044 FR5).
+///
+/// # Safety
+/// `o` is an owned object.
+unsafe fn give_to_session(o: Obj) {
+    // SAFETY: the caller's object, whose reference the session or the process takes.
+    unsafe {
+        match abi::session_hooks() {
+            Some(hooks) if abi::session_id() != 0 => (hooks.hold_init)(o as usize),
+            _ => abi::lean_mark_persistent(o),
         }
     }
-    Ok(abi::toolchain_dir()?.join("lib").join("lean"))
 }
 
 /// Runs the initializer `init_decl` of `decl` and stores its value for global access
@@ -3377,26 +3675,22 @@ pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
                 let o = abi::lean_io_result_get_value(r);
                 let (code, native) = interp.slot(decl)?;
                 let session = abi::session_id();
-                match abi::session_hooks() {
-                    // spec 044 OQ2: a session's value, shared by its threads and released when
-                    // the session ends (the map forgets it then, [`forget_session`]), once the tasks
-                    // it holds ended, as in `lean_mark_persistent` (spec 044 FR5)
-                    Some(hooks) if session != 0 && native.is_none() => {
-                        abi::lean_inc(o);
-                        (hooks.hold_init)(o as usize);
-                    }
-                    _ => abi::lean_mark_persistent(o),
-                }
-                abi::lean_dec_ref(r);
                 match native {
-                    Some(n) => set_variable(n.addr, code.ret, o),
+                    Some(n) => {
+                        abi::lean_mark_persistent(o);
+                        set_variable(n.addr, code.ret, o);
+                    }
+                    // (the map forgets it when the session ends, [`forget_session`])
                     None => {
+                        abi::lean_inc(o);
+                        give_to_session(o);
                         init_globals()
                             .write()
                             .unwrap()
                             .insert((session, decl), o as usize);
                     }
                 }
+                abi::lean_dec_ref(r);
                 abi::lean_io_result_mk_ok(abi::lean_box(0))
             } else {
                 r
@@ -3518,13 +3812,24 @@ fn env_from_closure(a: Obj, b: Obj) -> Arc<dyn Env> {
     }
 }
 
-/// The entry of every stub closure: `args` holds the closure context, the declaration (see
-/// [`Env::closure_decl`]), then the function's arguments, all owned; `n` is their total number
-/// when the stub knows it statically (`stub_m_aux`).
+/// The entry of every stub closure, for compiled code, through which its error cannot return: `args` and `n`
+/// are [`run_closure`]'s.
 unsafe fn stub_entry(args: *mut Obj, n: Option<usize>) -> Obj {
     // spec 015 FR31: a stub closure can be the process's first evaluation, before any initializer
     // or C entry point bound the runtime (an OnceLock check).
     abi::load_process().expect("the Lean runtime symbols of this process");
+    // SAFETY: a stub closure's arguments; CURRENT points to an interpreter alive further up this thread's
+    // stack.
+    unsafe {
+        let cur = CURRENT.with(|c| c.get()).as_ref();
+        run_closure(cur, args, n).unwrap_or_else(|e| reraise(e))
+    }
+}
+
+/// Runs the function of a stub closure: `args` holds the closure context, the declaration (see
+/// [`Env::closure_decl`]), then the function's arguments, all owned; `n` is their total number
+/// when the stub knows it statically (`stub_m_aux`). `cur` is the interpreter that runs now, if one does.
+unsafe fn run_closure(cur: Option<&Interp>, args: *mut Obj, n: Option<usize>) -> IResult<Obj> {
     // The context and declaration arguments are released when the call ends, as the C++ stub's
     // object wrappers do.
     struct Release([Obj; 3]);
@@ -3542,82 +3847,109 @@ unsafe fn stub_entry(args: *mut Obj, n: Option<usize>) -> Obj {
         let _release = Release([a, b, d]);
         let run = |interp: &Interp| {
             let arity = |code: &Code| n.unwrap_or(3 + code.params.len());
-            // Compiled code called the stub: its error cannot return through that code.
-            interp
-                .run_stub(d, arity, args)
-                .unwrap_or_else(|e| reraise(e))
+            interp.clean(|| interp.run_stub(d, arity, args))
         };
-        let cur = CURRENT.with(|c| c.get());
-        // spec 044 FR32: a closure made in a session, which holds its environment's number: that
-        // environment while the session lives, else one of the caller's that holds the
-        // declaration (a closure a shared state kept past the session that made it).
-        if abi::lean_is_scalar(a) && abi::lean_unbox(b) == 1 {
-            // (the environment that runs already: no number is given twice)
-            if !cur.is_null() && (*cur).stub_env.get().1 == abi::lean_unbox(a) as u64 {
-                return run(&*cur);
+        match home_of(cur, a, b, d)? {
+            Home::Here(interp, waits) => {
+                let _as_before = interp.waiting(waits || interp.waits.get());
+                run(interp)
             }
-            let env: Option<Arc<dyn Env>> = match stub_env(abi::lean_unbox(a) as u64) {
-                Some(e) => {
-                    if !cur.is_null() && (*cur).env.identity() == e.identity() {
-                        return run(&*cur);
-                    }
-                    Some(e)
-                }
-                None if abi::lean_is_scalar(d) => {
-                    // spec 044 FR33: a declaration number (the default `closure_decl`), asked of
-                    // each environment without a lookup that raises where it is missing: `stub_code`
-                    // raised `unknown declaration` at the first environment lacking it.
-                    let f = abi::lean_unbox(d) as FnId;
-                    if !cur.is_null() && holds(&*(*cur).env, f) {
-                        return run(&*cur);
-                    }
-                    kept_envs()
-                        .find(|e| holds(&**e, f))
-                        .map(|e| e as Arc<dyn Env>)
-                }
-                None => {
-                    // An object (`closure_decl` of an environment over Lean's objects), whose
-                    // number is no unboxing of it (a toolchain's library build panicked on one):
-                    // such an environment's `stub_code` decodes a declaration without a lookup, and
-                    // a name of a library's is looked up without raising (spec 015 FR74, FR78).
-                    let held = |e: &dyn Env| {
-                        let f = e.scoped_stub(d).unwrap_or_else(|| e.stub_code(d).id);
-                        holds(e, f)
-                    };
-                    if !cur.is_null() && held(&*(*cur).env) {
-                        return run(&*cur);
-                    }
-                    session_env()
-                        .into_iter()
-                        .chain(recorded_session_envs())
-                        .find(|e| held(&**e))
-                        .map(|e| e as Arc<dyn Env>)
-                }
-            };
-            let Some(env) = env else {
-                if abi::lean_is_scalar(d) {
-                    log_no_holder(
-                        "a stub closure whose session ended",
-                        abi::lean_unbox(d) as FnId,
-                    );
-                }
-                throw("(interpreter) a closure's environment ended with its session");
-            };
-            let decl = env.stub_code(d).id;
-            return enter(env, false, false, Some(decl), run);
+            Home::Library(library) => with_library(library, run),
+            // C++'s `with_interpreter(env, opts, decl_fun_id(decl), ...)`. spec 044 FR27: the
+            // environment the closure was made in, not recorded as the session's: a closure in a
+            // shared state (a macro table of an import base) holds the environment of another
+            // session, or of an import's first modules, which lacks the declarations of the session's
+            // own imports, and compiled code calling back then raised `unknown declaration`.
+            Home::There(env, waits) => {
+                let decl = env.stub_code(d).id;
+                enter(env, false, false, Some(decl), |i| {
+                    let _as_before = i.waiting(waits);
+                    run(i)
+                })
+            }
         }
-        if !cur.is_null() && (*cur).env.identity() == (a as usize, b as usize) {
-            return run(&*cur);
-        }
-        // C++'s `with_interpreter(env, opts, decl_fun_id(decl), ...)`. spec 044 FR27: the
-        // environment the closure was made in, not recorded as the session's: a closure in a
-        // shared state (a macro table of an import base) holds the environment of another
-        // session, or of an import's first modules, which lacks the declarations of the session's
-        // own imports, and compiled code calling back then raised `unknown declaration`.
-        let env = env_from_closure(a, b);
-        let decl = env.stub_code(d).id;
-        enter(env, false, false, Some(decl), run)
     }
+}
+
+/// Where a stub closure's function runs.
+enum Home<'a> {
+    /// On the interpreter that runs now, which waits for what the file declares ([`Interp::waits`]) where the
+    /// closure was made in its environment, inside a call back too, or as it does already.
+    Here(&'a Interp, bool),
+    /// On one of this environment: it waits where the closure was made there.
+    There(Arc<dyn Env>, bool),
+    /// spec 015 FR77: on this thread's of the loaded library of this number.
+    Library(u32),
+}
+
+/// Where the function of the stub closure over the context `a` and `b` and the declaration `d` runs: in the
+/// environment the closure was made in.
+unsafe fn home_of(cur: Option<&Interp>, a: Obj, b: Obj, d: Obj) -> IResult<Home<'_>> {
+    if is_library_ctx(a, b) {
+        // SAFETY: the declaration of such a closure is one of its objects.
+        let of = unsafe { crate::library::closure_of(d) };
+        return Ok(Home::Library(of.map_err(fail)?.0));
+    }
+    if !abi::lean_is_scalar(a) || abi::lean_unbox(b) == 0 {
+        let is_home = |i: &&Interp| i.env.identity() == (a as usize, b as usize);
+        return Ok(match cur.filter(is_home) {
+            Some(cur) => Home::Here(cur, true),
+            None => Home::There(env_from_closure(a, b), true),
+        });
+    }
+    // spec 044 FR32: a closure made in a session, which holds its environment's number: that
+    // environment while the session lives, else one that gives this very function (a closure
+    // that a shared state kept past the session that made it): [`Code::is_closures`].
+    let number = abi::lean_unbox(a) as u64;
+    // (the environment that runs already: no number is given twice)
+    if let Some(cur) = cur.filter(|i| i.stub_env.get().1 == number) {
+        return Ok(Home::Here(cur, true));
+    }
+    if let Some(env) = stub_env(number) {
+        let is_home = |i: &&Interp| i.env.identity() == env.identity();
+        return Ok(match cur.filter(is_home) {
+            Some(cur) => Home::Here(cur, true),
+            None => Home::There(env, true),
+        });
+    }
+    let world = (abi::lean_unbox(b) - 1) as World;
+    // spec 044 FR33: asked without a lookup that raises where the function is missing
+    // (`unknown declaration`)
+    let gives = |e: &dyn Env| {
+        // the default `closure_decl`: the declaration's number
+        if abi::lean_is_scalar(d) {
+            return given(e, abi::lean_unbox(d) as FnId)
+                .is_some_and(|code| code.is_closures(world));
+        }
+        // An object (`closure_decl` of an environment over Lean's objects), whose
+        // number is no unboxing of it (a toolchain's library build panicked on
+        // one): a library's function, by its name in every environment (spec 015
+        // FR74), or a declaration, which `stub_code` decodes.
+        // SAFETY: the caller's declaration.
+        unsafe {
+            e.scoped_stub(d).map_or_else(
+                || {
+                    let code = e.stub_code(d);
+                    code.is_closures(world) && holds(e, code.id)
+                },
+                |f| holds(e, f),
+            )
+        }
+    };
+    if let Some(cur) = cur.filter(|i| gives(&*i.env)) {
+        return Ok(Home::Here(cur, false));
+    }
+    let env = if abi::lean_is_scalar(d) {
+        kept_envs().find(|e| gives(&**e))
+    } else {
+        sessions_envs().find(|e| gives(&**e))
+    };
+    if env.is_none() && abi::lean_is_scalar(d) {
+        let f = abi::lean_unbox(d) as FnId;
+        log_no_holder("a stub closure whose session ended", f);
+    }
+    let ended = || fail("(interpreter) a closure's environment ended with its session");
+    env.map(|env| Home::There(env, false)).ok_or_else(ended)
 }
 
 /// spec 003 FR14: the stubs are exported under Lean-style `l_` names, so that an import image (whose
@@ -3663,22 +3995,14 @@ stubs! {
 /// default [`Env::closure_decl`] made (or a code decoded from a pack, spec 015 FR64), as `env`
 /// finds it.
 pub fn numbered_stub_code<E: Env + ?Sized>(env: &E, f: FnId) -> Arc<Code> {
-    env.code(f)
-        // spec 044 FR27, FR33: `g._boxed` through `g`, as this environment's interpreter finds it
-        // ([`boxed_via_base`]).
-        .or_else(|| {
-            let name = name_of(f);
-            (name.last_str() == Some("_boxed"))
-                .then(|| env.code_boxed(intern_beside(f, &name.prefix())))
-                .flatten()
-        })
-        .unwrap_or_else(|| {
-            log_no_holder("a stub closure's environment", f);
-            throw(format!(
-                "(interpreter) unknown declaration '{}'",
-                name_of(f).display_cpp()
-            ))
-        })
+    // (spec 044 FR27, FR33: `g._boxed` through `g`, as this environment's interpreter finds it)
+    given(env, f).or_else(|| env.code(f)).unwrap_or_else(|| {
+        log_no_holder("a stub closure's environment", f);
+        throw(format!(
+            "(interpreter) unknown declaration '{}'",
+            name_of(f).display_cpp()
+        ))
+    })
 }
 
 /// Whether `f` is a stub function (of any arity): the closure runs interpreted code. Its first
@@ -3701,22 +4025,31 @@ pub unsafe fn stub_of_compiled(o: Obj) -> Option<Obj> {
     unsafe {
         let c = &*(o as *const abi::lean_closure_object);
         let (code, own) = crate::jit::compiled_at(c.m_fun as usize)?;
-        let gives = |env: &dyn Env| given(env, code.id).is_some_and(|c| c.is(&code));
-        let make = |interp: &Interp| {
+        // (an environment's own code for the function: [`Env::closure_decl`])
+        let its = |env: &dyn Env| given(env, code.id).filter(|c| c.is(&code));
+        let make = |interp: &Interp, code: &Code| {
             let arg = |i| {
                 let x = abi::lean_closure_get(o, i);
                 abi::lean_inc(x);
                 x
             };
             let mut args: Vec<Obj> = (0..c.m_num_fixed as usize).map(arg).collect();
-            interp.stub_closure(&code, &mut args)
+            interp.stub_closure(code, &mut args)
         };
-        let cur = CURRENT.with(|c| c.get());
-        if !cur.is_null() && gives(&*(*cur).env) {
-            return Some(make(&*cur));
+        // spec 015 FR77: a loaded library's is one of its environment.
+        let library = code.library;
+        if library != 0 {
+            return has_library(library).then(|| with_library(library, |i| make(i, &code)));
         }
-        let env = own.into_iter().chain(kept_envs()).find(|e| gives(&**e))?;
-        Some(enter(env, false, false, None, make))
+        let cur = CURRENT.with(|c| c.get());
+        if !cur.is_null()
+            && let Some(code) = its(&*(*cur).env)
+        {
+            return Some(make(&*cur, &code));
+        }
+        let mut envs = own.into_iter().chain(kept_envs());
+        let (env, code) = envs.find_map(|e| its(&*e).map(|code| (e, code)))?;
+        Some(enter(env, false, false, None, |i| make(i, &code)))
     }
 }
 
@@ -3822,7 +4155,7 @@ mod stub_codes_tests {
 #[cfg(test)]
 mod session_stub_tests {
     use super::*;
-    use crate::types::{Arg, Decl, DeclInfo, FnBody, IrType, Param, Terminal};
+    use crate::types::{Arg, Decl, DeclInfo, Expr, FnBody, Instr, IrType, Param, Terminal};
 
     thread_local! {
         static SESSION: Cell<u64> = const { Cell::new(0) };
@@ -3844,7 +4177,8 @@ mod session_stub_tests {
 
     /// An environment whose environment and options objects are two objects of the test, holding
     /// references to them when `owning` (its shared copy); its declarations, every one or those
-    /// whose names begin with `only`, take one parameter and return it. With `decl_objects`, its
+    /// whose names begin with `only`, take one parameter and return it, but `….fails`, which calls a
+    /// function there is not. With `decl_objects`, its
     /// stub closures hold a declaration object (a constructor of the declaration's number), as an
     /// environment over Lean's objects holds its `Decl`, rather than the boxed number.
     struct ObjEnv {
@@ -3875,6 +4209,9 @@ mod session_stub_tests {
             {
                 return None;
             }
+            let fails = name_of(f).last_str() == Some("fails");
+            let missing = Expr::Fap(Name::from_dotted("Nowhere.missing"), vec![Arg::Var(1)]);
+            let calls = fails.then(|| Instr::Vdecl(2, IrType::Object, missing));
             let d = Decl::Fdecl {
                 name: name_of(f),
                 params: vec![Param {
@@ -3884,13 +4221,13 @@ mod session_stub_tests {
                 }],
                 ty: IrType::Object,
                 body: FnBody {
-                    instrs: Vec::new(),
-                    term: Terminal::Ret(Arg::Var(1)),
+                    instrs: calls.into_iter().collect(),
+                    term: Terminal::Ret(Arg::Var(if fails { 2 } else { 1 })),
                 },
                 info: DeclInfo {
                     sorry_dep: None,
                     max_jp: 0,
-                    max_var: 1,
+                    max_var: 2,
                 },
             };
             Some(Arc::new(crate::code::compile(&d).unwrap()))
@@ -4028,6 +4365,155 @@ mod session_stub_tests {
         }
     }
 
+    /// spec 015 FR75: a closure that compiled code's call back applies waits as in stock Lean, in the environment that
+    /// it was made in, when the call back runs there too; the call back itself waits for nothing, before or after.
+    #[test]
+    fn a_closure_waits_where_it_was_made() {
+        thread_local! {
+            static ASKED: Cell<u32> = const { Cell::new(0) };
+        }
+        /// An [`ObjEnv`] whose file declares `Nowhere.missing`, which is not checked yet.
+        struct Unchecked(ObjEnv);
+        impl Env for Unchecked {
+            fn code(&self, f: FnId) -> Option<Arc<Code>> {
+                if self.waits_for(f) {
+                    ASKED.with(|n| n.set(n.get() + 1));
+                    return None;
+                }
+                self.0.code(f)
+            }
+            fn waits_for(&self, f: FnId) -> bool {
+                name_of(f) == Name::from_dotted("Nowhere.missing")
+            }
+            fn symbol_stem(&self, f: &Name) -> String {
+                self.0.symbol_stem(f)
+            }
+            fn native_names(&self, f: &Name, boxed: bool) -> (String, Option<String>) {
+                self.0.native_names(f, boxed)
+            }
+            fn export_name(&self, f: &Name) -> Option<String> {
+                self.0.export_name(f)
+            }
+            fn has_init_attr(&self, f: &Name) -> bool {
+                self.0.has_init_attr(f)
+            }
+            fn regular_init_fn_name(&self, f: &Name) -> Option<Name> {
+                self.0.regular_init_fn_name(f)
+            }
+            fn sorry_dep(&self, f: &Name) -> Option<Name> {
+                self.0.sorry_dep(f)
+            }
+            fn main_returns_uint32(&self) -> bool {
+                self.0.main_returns_uint32()
+            }
+            fn identity(&self) -> (usize, usize) {
+                self.0.identity()
+            }
+            fn closure_ctx(&self) -> (Obj, Obj) {
+                self.0.closure_ctx()
+            }
+            fn closure_decl(&self, code: &Code) -> Obj {
+                self.0.closure_decl(code)
+            }
+            unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
+                // SAFETY: the caller's declaration.
+                unsafe { self.0.stub_code(o) }
+            }
+        }
+        let _turn = alone();
+        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
+            .expect("the toolchain's runtime");
+        let asked = || ASKED.with(|n| n.replace(0));
+        // SAFETY: two fresh objects standing for an environment and its options, and stub closures of an
+        // interpreter over them, each applied to an owned argument.
+        unsafe {
+            let (e, o) = (abi::lean_alloc_ctor(0, 0, 0), abi::lean_alloc_ctor(0, 0, 0));
+            let env = Arc::new(Unchecked(ObjEnv {
+                env: e as usize,
+                opts: o as usize,
+                owning: false,
+                only: None,
+                decl_objects: false,
+            }));
+            let missing = intern(&Name::from_dotted("Nowhere.missing"));
+            let f = intern(&Name::from_dotted("fr75Closure.fails"));
+            let made = |i: &Interp| i.stub_closure(i.slot(f).ok().expect("given").0, &mut []);
+            with_active_unrecorded(env.clone(), None, |back| {
+                assert!(!back.knows(missing));
+                assert_eq!(asked(), 0, "the call back waits for nothing");
+                assert!(back.apply(made(back), &mut [abi::lean_box(5)]).is_err());
+                assert_eq!(asked(), 1, "the closure's function does");
+                assert!(!back.knows(missing));
+                assert_eq!(asked(), 0, "and the call back goes on as before");
+            });
+            abi::lean_dec(e);
+            abi::lean_dec(o);
+        }
+    }
+
+    /// spec 015 FR29: the error of a closure comes back as a value to the interpreter that applies it: the
+    /// one that made it, another of its environment, and one of another environment; also when the closure
+    /// was made in a session and holds its environment's number, and once that session is over. (No `catch`
+    /// is around them: a raised error ends the process.)
+    #[test]
+    fn a_closure_returns_its_error_to_whoever_applies_it() {
+        let _turn = alone();
+        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+            .expect("the toolchain's runtime");
+        abi::set_session_hooks(abi::SessionHooks {
+            id: session,
+            hold,
+            hold_init: hold,
+        });
+        // SAFETY: fresh objects standing for two environments and their options, and stub closures of an
+        // interpreter over the first, each applied to an owned argument.
+        unsafe {
+            let obj = || abi::lean_alloc_ctor(0, 0, 0);
+            let (e, o, e2, o2) = (obj(), obj(), obj(), obj());
+            let over = |env: Obj, opts: Obj| {
+                Interp::new(Arc::new(ObjEnv {
+                    env: env as usize,
+                    opts: opts as usize,
+                    owning: false,
+                    only: Some("fr29Fails."),
+                    decl_objects: false,
+                }))
+            };
+            let (made, same, other) = (over(e, o), over(e, o), over(e2, o2));
+            let f = intern(&Name::from_dotted("fr29Fails.fails"));
+            let closure = || {
+                let (code, _) = made.slot(f).unwrap();
+                made.stub_closure(code, &mut [])
+            };
+            let error_of = |i: &Interp, c: Obj| {
+                let r = i.apply(c, &mut [abi::lean_box(5)]);
+                let e = r.map_err(|e| e.0).expect_err("an error");
+                assert_eq!(e, "(interpreter) unknown declaration 'Nowhere.missing'");
+                assert_eq!((i.st().stack.len(), i.st().frames.len()), (0, 0));
+            };
+            SESSION.with(|s| s.set(13));
+            for i in [&made, &same, &other] {
+                let c = closure();
+                assert!(abi::lean_is_scalar(abi::lean_closure_get(c, 0)));
+                error_of(i, c);
+            }
+            let kept = closure();
+            release_thread_interpreter();
+            forget_session(13);
+            error_of(&other, kept);
+            SESSION.with(|s| s.set(0));
+            for i in [&made, &same] {
+                error_of(i, closure());
+            }
+            release_thread_interpreter();
+            drop((made, same, other));
+            assert_eq!((*e).m_rc, 1, "nothing of the failed calls is left");
+            for x in [e, o, e2, o2] {
+                abi::lean_dec(x);
+            }
+        }
+    }
+
     /// spec 044 FR33: a stub closure whose session ended runs on an environment that holds its
     /// declaration (here one registered for the process), past the caller's, which lacks it: each
     /// environment was asked through `stub_code`, which raised `unknown declaration` at the first
@@ -4127,20 +4613,6 @@ mod session_stub_tests {
             abi::lean_dec(e);
             abi::lean_dec(o);
         }
-    }
-}
-
-#[cfg(test)]
-mod stock_library_tests {
-    use crate::name::Name;
-
-    /// spec 015 FR1: stock Lean's `lean` links Init, Std and Lean natively, and nothing else
-    /// (a module named like them included).
-    #[test]
-    fn stock_lean_links_init_std_and_lean() {
-        let m = |s: &str| super::stock_library_module(&Name::from_dotted(s));
-        assert!(m("Init") && m("Init.Data.Array.Basic") && m("Std.Time") && m("Lean.Elab.Term"));
-        assert!(!m("Lake.Build") && !m("Mathlib.Data.Nat") && !m("Initial.Thing") && !m("User"));
     }
 }
 
@@ -4486,7 +4958,7 @@ mod scoped_names_tests {
         }
     }
 
-    /// spec 015 FR74, FR78: a body of a library's (Lean's own, or a precompiled one's module) calls
+    /// spec 015 FR74: a body of a library's (Lean's own, or a precompiled one's module) calls
     /// the library's function under a name a module of the user's has declared too, and none when the
     /// environment gives the name the user's: a module's `Std.Http.Status.reasonPhrase._closed_4` ran
     /// in the library's `reasonPhrase`, and `native_decide` proved what it then answered. The user's
@@ -4587,6 +5059,80 @@ mod boxed_lookup_tests {
         assert!(i.slot(other).is_err(), "M.g has no boxed version");
         let plain = intern(&Name::from_dotted("M.f"));
         assert!(i.slot(plain).is_err(), "no declaration under its own name");
+    }
+
+    /// spec 015 FR75: an environment that would wait for a name gives no function of it to whoever searches, and one
+    /// that it need not wait for still through its base; compiled code's call back runs on it under the same rule,
+    /// while a run of the thread's own asks it, inside that call back too, and not after it.
+    #[test]
+    fn only_a_run_of_the_threads_own_waits() {
+        thread_local! {
+            static ASKED: Cell<u32> = const { Cell::new(0) };
+        }
+        /// [`BoxedViaBase`], whose file has declarations that are not checked yet: every name but `M.f` is one of
+        /// the file's.
+        struct Unchecked(BoxedViaBase);
+        impl Env for Unchecked {
+            fn code(&self, f: FnId) -> Option<Arc<Code>> {
+                if self.waits_for(f) {
+                    ASKED.with(|n| n.set(n.get() + 1));
+                }
+                self.0.code(f)
+            }
+            fn code_boxed(&self, f: FnId) -> Option<Arc<Code>> {
+                self.0.code_boxed(f)
+            }
+            fn waits_for(&self, f: FnId) -> bool {
+                name_of(f) != Name::from_dotted("M.f")
+            }
+            fn symbol_stem(&self, f: &Name) -> String {
+                self.0.symbol_stem(f)
+            }
+            fn export_name(&self, f: &Name) -> Option<String> {
+                self.0.export_name(f)
+            }
+            fn has_init_attr(&self, f: &Name) -> bool {
+                self.0.has_init_attr(f)
+            }
+            fn regular_init_fn_name(&self, f: &Name) -> Option<Name> {
+                self.0.regular_init_fn_name(f)
+            }
+            fn sorry_dep(&self, f: &Name) -> Option<Name> {
+                self.0.sorry_dep(f)
+            }
+            fn main_returns_uint32(&self) -> bool {
+                self.0.main_returns_uint32()
+            }
+            fn identity(&self) -> (usize, usize) {
+                (abi::lean_box(37) as usize, abi::lean_box(0) as usize)
+            }
+            fn closure_ctx(&self) -> (Obj, Obj) {
+                let (a, b) = self.identity();
+                (a as Obj, b as Obj)
+            }
+        }
+        let env = || Arc::new(Unchecked(BoxedViaBase));
+        let (own, boxed) = (
+            intern(&Name::from_dotted("M.own")),
+            intern(&Name::from_dotted("M.f").str("_boxed")),
+        );
+        let asked = || ASKED.with(|n| n.replace(0));
+        assert!(!holds(&*env(), own) && holds(&*env(), boxed));
+        with_active_unrecorded(env(), None, |back| {
+            assert!(!back.knows(own) && back.knows(boxed));
+            assert_eq!(asked(), 0, "nothing waited for");
+            with_interpreter(env(), None, |same| {
+                assert!(std::ptr::eq(back, same));
+                assert!(!same.knows(own));
+                assert_eq!(asked(), 1, "a run of the thread's own waits");
+            });
+            assert!(!back.knows(own));
+            assert_eq!(asked(), 0, "the call back goes on");
+        });
+        with_interpreter(env(), None, |i| assert!(!i.knows(own)));
+        assert_eq!(asked(), 1, "on the interpreter that the call back left");
+        with_interpreter_of(env(), None, |i| assert!(!i.knows(own) && i.knows(boxed)));
+        assert_eq!(asked(), 0, "nor on an environment that was searched for");
     }
 
     /// spec 044 FR27: an environment holds `M.f._boxed` for compiled code's call back (`rt::pap` of

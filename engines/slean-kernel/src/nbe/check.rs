@@ -21,14 +21,21 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     pub(super) fn check_v(&mut self, v: V) -> R<V> {
         stat!(self.infers);
         let k = self.key(v)?;
-        let m = *self.memo(k);
-        if let Some(scoped) = m.checked.answers(self.query, self.uparams) {
-            if scoped {
-                self.scoped += 1;
-            }
-            return Ok(m.ty);
+        match self.checked_before(k) {
+            Some(t) => Ok(t),
+            None => self.check_v_miss(v, k),
         }
-        self.check_v_miss(v, k)
+    }
+
+    /// The type an earlier check found for the term of the key `k`, where that check answers this one.
+    #[inline(always)]
+    fn checked_before(&mut self, k: V) -> Option<V> {
+        let m = *self.memo(k);
+        let scoped = m.checked.answers(self.query, self.uparams)?;
+        if scoped {
+            self.scoped += 1;
+        }
+        Some(m.checked_ty)
     }
 
     #[inline(never)]
@@ -37,8 +44,16 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.count_step()?;
         self.guard()?;
         self.refuse_loose(v)?;
-        let (mark, mode_mark) = (self.scoped, self.mode_uses);
+        let marks = (self.scoped, self.mode_uses);
         let t = self.check_node(v)?;
+        self.keep_check(k, t, marks);
+        Ok(t)
+    }
+
+    /// Keeps `t`, the type a check found for the term of the key `k`, begun when [`Vk::scoped`] and
+    /// [`Vk::mode_uses`] were `mark` and `mode_mark`.
+    #[inline(always)]
+    fn keep_check(&mut self, k: V, t: V, (mark, mode_mark): (u64, u64)) {
         // A check that used a constant only the declaration's safety mode or block allows holds
         // for that declaration alone. A query skips universe-parameter scope checks (`check_level`
         // returns early when `self.query` is true): its check is tagged as a query's, which
@@ -47,14 +62,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if self.mode_uses == mode_mark {
             let tag = self.checked_tag(mark);
             let mm = self.memo_mut(k);
-            if mm.ty.is_none() {
-                mm.ty = t;
-            }
             if tag.replaces(mm.checked) {
-                mm.checked = tag;
+                (mm.checked_ty, mm.checked) = (t, tag);
             }
         }
-        Ok(t)
     }
 
     /// The tag of a check that ends now, begun when [`Vk::scoped`] was `mark` (spec 014 FR79).
@@ -74,7 +85,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let b = self.ex(e).binder_body();
         let bn = self.ex(b);
         if !self.holes_off && !self.reads_binder(b, &bn) {
-            self.holed = true;
             return self.w.dummy;
         }
         let x = self.open_local(d, V::NONE);
@@ -119,6 +129,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Tag::MData => self.check_v(V::of_field(n.c)),
             // The types of a lambda and a `let` are made by the checker, never evaluated from a term.
             Tag::PiTyped | Tag::LetTyped => self.type_of(v),
+            Tag::Expansion => self.expansion_type(v, false),
         }
     }
 
@@ -127,6 +138,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// type after the last argument.
     #[allow(clippy::indexing_slicing)] // `i` runs below the spine's length
     fn check_app_v(&mut self, v: V) -> R<V> {
+        if self.shown() {
+            return self.check_app_shown(v);
+        }
         let (h, k) = self.head(v);
         let args = self.args(v);
         let len = k as usize;
@@ -196,6 +210,51 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(ft)
     }
 
+    /// [`Vk::check_app_v`] where the terms the check finds are shown: argument by argument, as Lean's
+    /// `infer_app`, whose cache keeps the type of each part of an application and gives it to a part that
+    /// differs in the names of bound variables alone (spec 014 FR31).
+    #[cold]
+    #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // `parts[i]` is the head applied to the arguments before `i`
+    fn check_app_shown(&mut self, v: V) -> R<V> {
+        let (h, _) = self.head(v);
+        let args = self.args(v);
+        let marks = (self.scoped, self.mode_uses);
+        let mut parts = vec![h];
+        for &a in &args {
+            let f = self.mk_app(parts[parts.len() - 1], a);
+            parts.push(f);
+        }
+        // The longest part checked before.
+        let (mut i, mut ft) = (args.len(), None);
+        while i > 1 && ft.is_none() {
+            i -= 1;
+            let k = self.key(parts[i])?;
+            ft = self.checked_before(k);
+        }
+        let (mut i, mut ft) = match ft {
+            Some(t) => (i, t),
+            None => (0, self.check_v(h)?),
+        };
+        while i < args.len() {
+            let p = match self.ensure_pi(ft) {
+                Ok(p) => p,
+                Err(err) => return self.fun_expected_value(err, parts[i + 1]),
+            };
+            let d = self.dom(p)?;
+            if let Err(err) = self.check_arg_v(args[i], d) {
+                return self.app_mismatch_v(err, h, &args, i, FnType::Value(p));
+            }
+            ft = self.inst(p, args[i])?;
+            i += 1;
+            if i < args.len() {
+                let k = self.key(parts[i])?;
+                self.keep_check(k, ft, marks);
+            }
+        }
+        Ok(ft)
+    }
+
     /// Checks the argument value `a` against the domain `d` of its function's type.
     #[inline(always)]
     fn check_arg_v(&mut self, a: V, d: V) -> R<()> {
@@ -210,8 +269,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let saved = std::mem::replace(&mut self.eager, true);
                 let r = self.def_eq(at, d);
                 self.eager = saved;
-                // The pairs it found equal answer comparisons that failed before.
-                self.next_turn();
                 if !r? {
                     return reject("application type mismatch");
                 }

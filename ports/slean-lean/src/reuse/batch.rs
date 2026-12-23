@@ -500,7 +500,7 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
     });
 }
 
-/// spec 043 FR1: at the start of the command at byte `pos` of the new text `file_map` maps, after
+/// spec 043 FR1: at the start of the command at byte `pos` of the new text, which `ctx` holds, after
 /// the edited commands left `cmd_state`, the later commands' snapshots taken from the loaded
 /// snapshot (the last one's state patched, FR3) up to the first that read what the edited commands
 /// changed, with what the run elaborates on with; `None` to elaborate every later command.
@@ -509,11 +509,12 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
 pub fn try_splice(
     pos: usize,
     cmd_state: &CmdState,
-    file_map: &lean_types::lean::data::position::FileMap,
+    ctx: &lean_types::lean::language::lean::LeanProcessingContext,
     edited: &lean_obj::LArray<lean_types::init::prelude::Syntax>,
     next: impl FnOnce(&lean_types::init::prelude::PosRaw) -> SnapshotTask<CommandParsedSnapshot>,
 ) -> Option<Splice> {
     use lean_types::lean::data::position::FileMapApi as _;
+    let file_map = ctx.to_processing_context().to_input_context().file_map();
     // The armed cut-off is taken out for the decision, which may wait for the edited commands'
     // recordings: the language server arms the next version meanwhile without waiting for it.
     let mut a = {
@@ -533,7 +534,7 @@ pub fn try_splice(
         armed.take()?
     };
     a.decided = true;
-    let r = match splice(&a, cmd_state, file_map, edited, next) {
+    let r = match splice(&a, cmd_state, ctx, edited, next) {
         Ok((s, spliced)) => {
             a.spliced = Some(spliced);
             Some(s)
@@ -554,17 +555,7 @@ pub fn try_splice(
 
 /// The recordings of several commands as one.
 pub(crate) fn merged(recs: &[Arc<Recording>]) -> Recording {
-    let mut m = Recording::default();
-    for r in recs {
-        m.reads.extend(r.reads.iter().cloned());
-        m.writes.extend(r.writes.iter().cloned());
-        m.added.extend(r.added.iter().cloned());
-        m.entries.extend(r.entries.iter().cloned());
-        m.opaque.extend(r.opaque.iter().cloned());
-        m.key_writes.extend(r.key_writes.iter().cloned());
-        m.whole.extend(r.whole.iter().cloned());
-    }
-    m
+    Recording::of_all(recs.iter().flat_map(|r| r.parts()))
 }
 
 /// The recordings of the commands whose syntax is `stxs`, all of which ended, once nothing can
@@ -654,11 +645,14 @@ fn changed_by_its_place(
 fn splice(
     a: &Armed,
     new_state: &CmdState,
-    file_map: &lean_types::lean::data::position::FileMap,
+    ctx: &lean_types::lean::language::lean::LeanProcessingContext,
     edited: &lean_obj::LArray<lean_types::init::prelude::Syntax>,
     next: impl FnOnce(&lean_types::init::prelude::PosRaw) -> SnapshotTask<CommandParsedSnapshot>,
 ) -> Result<(Splice, SplicedCommands), String> {
+    use crate::elab::command_linters::before_linters;
+    use crate::elab::language::lean::main::{GivenBack, lint_again};
     let started = std::time::Instant::now();
+    let file_map = ctx.to_processing_context().to_input_context().file_map();
     let old_snap = a.old_snap.get();
     let oc = rl::commands(old_snap).ok_or("the snapshot has no commands")?;
     let spans = oc.spans(a.old_len);
@@ -739,33 +733,59 @@ fn splice(
     }
     // The first later command to elaborate again (FR1): one that read what the edited commands
     // changed, or whose reads are not known, or that its new place in the text changes; and the end
-    // of the input at the latest, whose module linters are given every command's syntax.
+    // of the input at the latest, whose module linters are given every command's syntax. A command
+    // whose linters alone did is given back, and they run again (FR21).
     let opts = new_state_opts(new_state);
-    let conflict = |at: usize| -> Option<String> {
-        let Some(rec) = a.recs.get(&(spans[at].0 as u64)) else {
-            return Some("was not recorded".into());
-        };
-        if rec.is_volatile() {
-            return Some("made a volatile read".into());
+    let conflict = |r: &Recording, again: &HashSet<Read>| match r {
+        _ if r.is_volatile() => Some("made a volatile read".into()),
+        _ if r.reads.iter().any(|(read, _)| again.contains(read)) => {
+            Some("read a global reference that linters before it write again".into())
         }
-        if let Some(why) = fast::conflict(rec, changed) {
-            return Some(why);
+        _ => fast::conflict_of_part(r, changed),
+    };
+    let given_back = |at: usize, again: &HashSet<Read>| -> Result<_, String> {
+        let rec = a.recs.get(&(spans[at].0 as u64));
+        let rec = rec.ok_or("was not recorded")?;
+        if let Some(why) = conflict(rec, again) {
+            return Err(why);
+        }
+        let linted = rec.linters.as_ref();
+        let lint = linted.and_then(|l| conflict(&l.rec, again).map(|why| (l, why)));
+        if let Some((l, why)) = &lint
+            && (l.in_its_cells || before_linters(&oc.state_after(at), &*l.from).is_none())
+        {
+            return Err(format!("{why}, its linters did"));
         }
         let alone = oc.cmds[at].clone().with_next_cmd_snap_q(LOption::none());
         let tree = rl::command_tree(&alone);
-        let (shown, printing) = match rl::printed(&tree, &opts) {
-            Ok(p) => p,
-            Err(why) => return Some(why),
-        };
+        let (shown, printing) = rl::printed(&tree, &opts)?;
         if let Some(why) = fast::conflict(&printing, changed) {
-            return Some(format!("has a message whose printing {why}"));
+            return Err(format!("has a message whose printing {why}"));
         }
         let text = &a.old_text[spans[at].0..spans[at].1];
-        changed_by_its_place(a, dl, &tree, text, &shown).map(str::to_string)
+        match changed_by_its_place(a, dl, &tree, text, &shown) {
+            Some(why) => Err(why.into()),
+            None => Ok(lint.map(|(l, _)| (rec.clone(), l.rec.global_writes()))),
+        }
     };
-    let (until, why) = (j..last)
-        .find_map(|at| conflict(at).map(|why| (at, why)))
-        .unwrap_or((last, String::new()));
+    // Those whose linters run again, with their recordings, and the references these linters wrote: they
+    // will again, and what the commands after them read there is no more what it was.
+    let mut lint: HashMap<usize, Arc<Recording>> = HashMap::new();
+    let mut again: HashSet<Read> = HashSet::new();
+    let (mut until, mut why) = (last, String::new());
+    for at in j..last {
+        match given_back(at, &again) {
+            Ok(None) => {}
+            Ok(Some((rec, writes))) => {
+                again.extend(writes);
+                lint.insert(at, rec);
+            }
+            Err(e) => {
+                (until, why) = (at, e);
+                break;
+            }
+        }
+    }
     if until == j {
         return Err(if why.is_empty() {
             "no command between the edit and the end of the input".into()
@@ -892,9 +912,10 @@ fn splice(
         }
         Ok(env)
     };
-    let patch = |old: &CmdState| -> Result<CmdState, String> {
+    let patch_env = |env: &lean_types::lean::environment::LeanEnvironment|
+     -> Result<lean_types::lean::environment::LeanEnvironment, String> {
         let mut env = crate::env::environment::replace_local_constants(
-            old.env().clone(),
+            env.clone(),
             new_state.env(),
             &names,
         )?;
@@ -922,15 +943,26 @@ fn splice(
                 &rl::same_obj,
             )?;
         }
+        Ok(env)
+    };
+    let patch = |old: &CmdState| -> Result<CmdState, String> {
         let quot_ctxts = patched_quot_ctxts(&before_j, new_state, old);
+        let env = patch_env(old.env())?;
         Ok(old.clone().with_env(env).with_used_quot_ctxts(quot_ctxts))
     };
     let final_state = patch(&old_final)?;
     // An info context's environment in the language server: the edited constants' declaration
     // ranges as the new run has them, and the later declarations' ones moved by the edit's lines,
-    // as in the patched states (go-to-definition reads them there).
-    let context_env = |env: &lean_types::lean::environment::LeanEnvironment|
-     -> Result<lean_types::lean::environment::LeanEnvironment, String> { ranges(env.clone()) };
+    // as in the patched states (go-to-definition reads them there); all of the patch where the command's
+    // linters run again and read what they like of it.
+    let context_env = |env: &lean_types::lean::environment::LeanEnvironment,
+                       whole: bool|
+     -> Result<lean_types::lean::environment::LeanEnvironment, String> {
+        match whole {
+            true => patch_env(env),
+            false => ranges(env.clone()),
+        }
+    };
     let delta = a.new_len as i64 - a.old_len as i64;
     // The move onto the new text: of everything the spliced commands keep in the language server; in
     // a batch run whose edit moved their text, of what it elaborates on with alone (the scopes'
@@ -962,14 +994,17 @@ fn splice(
     // one's, and each moved onto the new text), and what the run elaborates on with after them.
     let mut cmds: Vec<CommandParsedSnapshot> = Vec::with_capacity(until - j);
     let mut given = Vec::new();
-    let mut before = edited.clone();
+    let mut cmds_before = edited.clone();
     let mut parser_state = oc.cmds[until - 1].parser_state().clone();
     let mut cmd_state = final_state.clone();
+    let mut before = new_state.clone();
+    let mut relint = Vec::new();
     for idx in j..until {
         let mut c = oc.cmds[idx].clone();
         let is_last = idx + 1 == until;
         match rebase.as_mut() {
             Some(r) if a.lsp.is_some() => {
+                r.whole_envs = lint.contains_key(&idx);
                 c = r.command(&c)?;
                 let state = if is_last {
                     final_state.clone()
@@ -977,15 +1012,21 @@ fn splice(
                     patch(&oc.state_after(idx))?
                 };
                 let state = r.cmd_state(&state)?;
-                before = before.push(c.stx().clone());
                 // The moved command is found by its syntax, as an elaborated one is, by the version's
                 // keep and by a later edit's decision.
                 let old_pos = spans[idx].0;
-                if let Some(rec) = a.recs.get(&(old_pos as u64)) {
-                    let pos = (old_pos as i64 + delta).max(0) as u64;
+                let pos = (old_pos as i64 + delta).max(0) as u64;
+                if let Some(rec) = lint.remove(&idx) {
+                    let from = rec.linters.as_ref().map(|l| l.from.clone());
+                    let left = from.and_then(|from| before_linters(&state, &*from));
+                    let left = left.ok_or("a later command's linters cannot run again")?;
+                    relint.push((cmds.len(), left, rec, pos, before, cmds_before.clone()));
+                } else if let Some(rec) = a.recs.get(&(old_pos as u64)) {
                     let stx = c.stx().as_obj();
                     given.push(CollectedCommand::given(pos, stx, rec.clone()));
                 }
+                before = state.clone();
+                cmds_before = cmds_before.push(c.stx().clone());
                 if is_last {
                     parser_state = c.parser_state().clone();
                     cmd_state = state.clone();
@@ -1003,7 +1044,7 @@ fn splice(
                     }
                     None => c.stx().clone(),
                 };
-                before = before.push(stx);
+                cmds_before = cmds_before.push(stx);
                 if dl != 0 {
                     c = shift_command(c, dl);
                 }
@@ -1015,7 +1056,16 @@ fn splice(
         cmds.push(c);
     }
     with_stash(|stash| stash.append(&mut given));
-    let count = cmds.len();
+    let (count, linted) = (cmds.len(), relint.len());
+    for (at, left, rec, pos, before, cmds_before) in relint {
+        let pos = lean_types::init::prelude::PosRaw::mk(lean_obj::Nat::from_u64(pos));
+        let given = GivenBack { left, rec: &rec };
+        let (cmd, state) = lint_again(cmds[at].clone(), given, pos, before, cmds_before, ctx);
+        cmds[at] = cmd;
+        if at + 1 == count {
+            cmd_state = state;
+        }
+    }
     let mut head = cmds
         .pop()
         .map(|c| c.with_next_cmd_snap_q(LOption::some(next(parser_state.pos()))))
@@ -1035,7 +1085,7 @@ fn splice(
         _ => HashSet::new(),
     };
     log(&format!(
-        "{}spliced {count} later commands in {:.1} ms ({} constants patched)",
+        "{}spliced {count} later commands in {:.1} ms ({} constants patched, the linters of {linted} run again)",
         a.label(),
         started.elapsed().as_secs_f64() * 1000.0,
         names.len()
@@ -1050,7 +1100,7 @@ fn splice(
             head,
             parser_state,
             cmd_state,
-            cmds: before,
+            cmds: cmds_before,
         },
         spliced,
     ))

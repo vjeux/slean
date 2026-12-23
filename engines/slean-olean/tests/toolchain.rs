@@ -71,6 +71,20 @@ fn object_walk_invariants() {
     }
 }
 
+/// spec 014 FR90: what a module's files say twice, each of stock Lean's says the same both times: the modules
+/// of `Init/Data/Nat`, one of every kind of literal, and one that shows little of itself.
+#[test]
+fn stock_modules_say_the_same_twice() {
+    let lib = lib_lean();
+    let mut files = find_oleans(&lib.join("Init/Data/Nat")).unwrap();
+    assert!(files.len() > 20, "{}", files.len());
+    files.extend(["Init/Prelude.olean", "Lean/Expr.olean"].map(|m| lib.join(m)));
+    for f in files {
+        let img = Image::open_module(&f).unwrap();
+        slean_olean::agree::check(&img).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
+    }
+}
+
 /// Every module under `Init/Data/Nat` decodes (all constants, into one shared store). The whole
 /// library and Mathlib are read through stores by `xtask slean-native-corpus` at milestones
 /// (debug builds are too slow for all of it in CI).
@@ -340,23 +354,6 @@ fn a_string_size_past_the_region_is_refused() {
         },
     };
     assert!(refused);
-}
-
-/// spec 003 FR18 (perf-sat's fuzzing): a damaged region archive whose records start near
-/// `u64::MAX` does not open, never a panic on the overflow.
-#[test]
-fn an_archive_whose_records_overflow_does_not_open() {
-    let dir = std::env::temp_dir().join(format!("slean-olean-archive-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::copy(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/data/records-past-u64.slean-regions"),
-        dir.join(".slean-regions"),
-    )
-    .unwrap();
-    assert!(slean_olean::archive::Archive::open(&dir).is_none());
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// spec 017 FR22's region reading (perf-corpus-lake: compfiles' Usa2011P4, `2 ^ 2 ^ n`): a bignum

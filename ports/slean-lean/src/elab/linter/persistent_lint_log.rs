@@ -180,6 +180,7 @@ pub mod entries {
             >,
         >,
     ) -> LeanEnvironment {
+        crate::env::raw_fields::read_the_file();
         super::record_lints(file_map, env, command_lints)
     }
 

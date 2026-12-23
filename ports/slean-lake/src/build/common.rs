@@ -530,6 +530,8 @@ fn parse_metadata_fast(text: &str) -> Option<Obj> {
         let k = r.string()?;
         r.eat(b':')?;
         match k.as_ref() {
+            // (who wrote it, [`slean_base::made`]: stock Lake passes over it)
+            "slean" => drop(r.string()?),
             "synthetic" if synthetic.is_none() => synthetic = Some(r.boolean()?),
             "schemaVersion" if schema.is_none() => schema = Some(r.string()?),
             "outputs" if outputs.is_none() => outputs = Some(r.value()?),
@@ -574,13 +576,13 @@ pub fn parse(contents: LString) -> Except<LString, Obj> {
 /// warning) when it does not decode.
 #[lean_obj::lean_export("Lake.readTraceFile", world, boxed)]
 pub fn read_trace_file(p: FilePath, log: Obj) -> Obj {
-    read_trace(p, log).0
+    read_trace(p, log, false).0
 }
 
-/// [`read_trace_file`], and who wrote the module when it is a module's trace: one that a slean with another
-/// number wrote has none (spec 017 FR73).
-pub(crate) fn read_trace(p: FilePath, log: Obj) -> (Obj, slean_base::made::By) {
-    use slean_base::made::{By, by, trace_start};
+/// [`read_trace_file`], and who wrote the module when it is a module's trace (`module`): one that a slean with
+/// another number wrote has none (spec 017 FR73).
+pub(crate) fn read_trace(p: FilePath, log: Obj, module: bool) -> (Obj, slean_base::made::By) {
+    use slean_base::made::{By, by, numbered};
     let mut log = Log::of(log);
     if slean_pack::lake_traces::another_s(std::path::Path::new(p.to_string().as_str())) {
         return (log.finish(Ok(Obj::boxed(0))), By::Another);
@@ -588,17 +590,23 @@ pub(crate) fn read_trace(p: FilePath, log: Obj) -> (Obj, slean_base::made::By) {
     // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) reads them there.
     let kept = slean_pack::lake_traces::get(std::path::Path::new(p.to_string().as_str()))
         .map(|r| String::from_utf8_lossy(&r.data).into_owned());
+    let held = kept.is_some();
     let read = match kept {
         Some(text) => Ok(LString::new(&text)),
         None => crate::util::io::read_file(&p),
     };
-    let made = read.as_ref().map_or(By::Stock, |t| by(t.as_str()));
+    let made = match &read {
+        // (a pack that is read has this slean's number)
+        _ if held => By::Us,
+        Ok(text) if module && crate::build::native_slean::own_lean() => by(text.as_str()),
+        // (another target may run a slean's `lean` too, and its trace has no number; nor has one of another
+        // `lean`'s module)
+        Ok(text) => numbered(text.as_str()),
+        Err(_) => By::Stock,
+    };
     let r = match read {
         Ok(_) if made == By::Another => Ok(Obj::boxed(0)),
-        Ok(contents) => match parse_metadata(match contents.as_str().strip_prefix(trace_start()) {
-            Some(rest) => LString::new(&format!("{{{rest}")),
-            None => contents,
-        }) {
+        Ok(contents) => match parse_metadata(contents) {
             Ok(data) => Ok(Obj::new_ctor(2, [data], 0).finish()),
             Err(e) => {
                 log.push(2, &format!("{}: {e}", path_string(&p)));
@@ -636,9 +644,9 @@ fn write_metadata_by(p: FilePath, data: Obj, made: bool) -> Result<(), IoError> 
         return Ok(());
     }
     create_parent_dirs(p.clone())?;
-    let text = match text.strip_prefix('{') {
-        Some(rest) if made => format!("{}{rest}", slean_base::made::trace_start()),
-        _ => text,
+    let text = match made {
+        true => slean_base::made::signed(&text),
+        false => text,
     };
     slean_init::system::init::system::io::write_file(&p, &LString::new(&text)).map(|_| ())
 }
@@ -1332,7 +1340,7 @@ pub(crate) fn build_unless_in(
     made: bool,
 ) -> Result<bool, Failed> {
     let (saved, by) = {
-        let (r, by) = read_trace(trace_file.clone(), m.log.take());
+        let (r, by) = read_trace(trace_file.clone(), m.log.take(), made);
         let c = r.ctor().expect("an EResult");
         m.log = Log::of(c.field(1).clone());
         if c.tag() != 0 {
@@ -2550,7 +2558,7 @@ pub fn internal_build_lean_o(
         weak_args,
         trace_args,
         lean_include_dir_q,
-        |_, _| Ok(Vec::new()),
+        &[],
         fetch,
         pkg,
         stack,
@@ -2560,8 +2568,13 @@ pub fn internal_build_lean_o(
     )
 }
 
-/// [`internal_build_lean_o`] with the arguments `more` of the C compiler, given the C file once it is there
-/// and not part of the trace: what they say follows from what is.
+/// spec 015 FR80: what a C compiler is told that compiles a module's C. It puts calls of the C library's functions
+/// into a file that names none of them (gcc makes one `sincos` of a `sin` and a `cos`), and any module of the program
+/// may export a function under such a name.
+pub(crate) const NO_BUILTIN: &str = "-fno-builtin";
+
+/// [`internal_build_lean_o`] with the arguments `ours` of the C compiler, which are not part of the trace: they are
+/// this slean's, whose number is (spec 017 FR73).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn build_lean_o_with(
     o_file: FilePath,
@@ -2569,7 +2582,7 @@ pub(crate) fn build_lean_o_with(
     weak_args: LArray<LString>,
     trace_args: LArray<LString>,
     lean_include_dir_q: LOption<lean_types::Prod<FilePath, Obj>>,
-    more: impl Fn(&mut JobM<'_>, &FilePath) -> Result<Vec<String>, Failed> + Send + Sync + 'static,
+    ours: &'static [&'static str],
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -2580,7 +2593,6 @@ pub(crate) fn build_lean_o_with(
     let o = lean_obj::Shared::new(o_file);
     let include = lean_obj::Shared::new(lean_include_dir_q.into_obj());
     let (weak, tr) = (strings(&weak_args), strings(&trace_args));
-    let more = std::sync::Arc::new(more);
     let body = move |m: &mut JobM<'_>, src: Obj, pkg_q: &LOption<Obj>| -> Result<Obj, Failed> {
         let lt = m.lean_trace();
         m.add_trace(lt);
@@ -2592,7 +2604,7 @@ pub(crate) fn build_lean_o_with(
         m.add_trace(maker_trace());
         m.add_trace(platform_trace());
         let src = lean_obj::Shared::new(FilePath::from_obj(src));
-        let (o2, include2, more) = (o.clone(), include.clone(), more.clone());
+        let (o2, include2) = (o.clone(), include.clone());
         let (weak, tr) = (weak.clone(), tr.clone());
         let build = job_action(move |m| {
             let lean = lean_install(m);
@@ -2605,7 +2617,7 @@ pub(crate) fn build_lean_o_with(
             args.extend(strings(LArray::<LString>::cast_ref(l.field(18))));
             args.extend(weak.iter().cloned());
             args.extend(tr.iter().cloned());
-            args.extend(more(m, src.get())?);
+            args.extend(ours.iter().map(|a| a.to_string()));
             let cc = FilePath::cast_ref(l.field(14)).clone();
             compile_o_in(m, o2.get(), src.get(), &args, &cc)
         });

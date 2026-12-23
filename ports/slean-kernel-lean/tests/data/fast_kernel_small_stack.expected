@@ -1,0 +1,18 @@
+Nat
+3
+true
+false
+error: (kernel) function expected
+  @HAdd.hAdd Nat Nat Nat instHAdd 1 2 (1 + 2)
+Nat
+Type
+false
+Deep: [u]
+Negative: (kernel) arg #1 of 'Negative.mk' has a non positive occurrence of the datatypes being declared
+right: added
+wrong: added
+fast_kernel_small_stack.lean:56:0: error: (kernel) declaration type mismatch, 'wrong' has type
+  Nat
+but it is expected to have type
+  True
+'sums' does not depend on any axioms

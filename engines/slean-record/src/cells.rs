@@ -7,10 +7,11 @@
 //! A read of another's cell is recorded with how often the cell had been written: while that count
 //! stands, elaborating the command again would read the same value, the state of the process going
 //! on from one version of the file to the next, as in Lean's own server. A command that writes
-//! another's cell is never given back: Lean would write it again.
+//! another's cell is never given back: Lean would write it again. Nor is the one that made the cell:
+//! Lean would make a new one, without that write.
 
 use crate::{CURRENT, Fp, PerSession, Read, Recording, record_with, wrote};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 /// The mark of a cell the frame's command made ([`shared`]).
 pub(crate) const OWN: u8 = 4;
@@ -25,6 +26,10 @@ struct Cells {
     registries: u64,
     /// Whether a command being recorded wrote any.
     by_command: bool,
+    /// Whose each cell is: the number of the frame it became shared in ([`shared`]).
+    made: FxHashMap<u64, u64>,
+    /// The frames whose cells another one has written.
+    written_by_others: FxHashSet<u64>,
 }
 
 static CELLS: PerSession<Cells> = PerSession::new();
@@ -38,6 +43,11 @@ fn key(cell: usize) -> Read {
 /// The cell becomes shared between threads: the command being recorded made it, since another's
 /// was shared (or persistent) before this command could reach it.
 pub fn shared(cell: usize) {
+    let maker = CURRENT.with(|c| c.try_borrow().ok()?.last().map(|f| f.1));
+    CELLS.with(|c| match maker {
+        Some(maker) => c.made.insert(cell as u64, maker),
+        None => c.made.remove(&(cell as u64)),
+    });
     CURRENT.with(|c| {
         // Marking an object shared may happen inside the recorder's own work: a frame in use is left
         // out, and the cell then counts as another's, which only costs a reuse.
@@ -54,7 +64,25 @@ pub fn shared(cell: usize) {
 /// where the reads of an extension's state are off, [`crate::unrecorded`]: whoever turned them off
 /// records those itself, and knows nothing of what the code it runs does with cells.)
 pub fn read(cell: usize) {
-    record_with(key(cell), || times_written(cell as u64));
+    if !its_commands(cell) {
+        record_with(key(cell), || times_written(cell as u64));
+    }
+}
+
+/// Whether the current frame is of a command's linters and the cell one that the command made, which is noted
+/// ([`crate::Linted::in_its_cells`]).
+fn its_commands(cell: usize) -> bool {
+    CURRENT.with(|c| {
+        let c = c.borrow();
+        let Some(f) = c.last() else { return false };
+        let mut st = f.0.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(command) = st.lints else {
+            return false;
+        };
+        let its = CELLS.with(|c| c.made.get(&(cell as u64)) == Some(&command));
+        st.in_its_cells |= its;
+        its
+    })
 }
 
 /// The cell was written; `registry` when it is one of the builtin initializers'.
@@ -67,12 +95,15 @@ pub fn written(cell: usize, registry: bool) {
             st.marks.get(&read).is_some_and(|m| m & OWN != 0)
         })
     });
-    if own == Some(true) {
+    if own == Some(true) || its_commands(cell) {
         return;
     }
     let by_command = own.is_some();
     CELLS.with(|c| {
         *c.written.entry(cell as u64).or_insert(0) += 1;
+        if let Some(maker) = c.made.get(&(cell as u64)) {
+            c.written_by_others.insert(*maker);
+        }
         if registry {
             c.registries = crate::frames_made();
         }
@@ -90,12 +121,19 @@ fn times_written(cell: u64) -> Fp {
 impl Recording {
     /// Whether the command wrote a cell it did not make.
     pub fn wrote_a_cell(&self) -> bool {
-        self.writes.iter().any(|w| matches!(w, Read::Global { .. }))
+        !self.global_writes().is_empty()
+    }
+
+    /// The cells the command wrote and did not make, as their reads.
+    pub fn global_writes(&self) -> Vec<Read> {
+        let cell = |w: &&Read| matches!(w, Read::Global { .. });
+        self.writes.iter().filter(cell).copied().collect()
     }
 }
 
 /// Why the command recorded as `rec` would see or leave another state of the process if it were elaborated
-/// again now, for what it or others did with cells; `None` when it would not. `loaded`: its recording
+/// again now, for what it or others did with cells; `None` when it would not (`rec`: one of its
+/// recording's parts, [`Recording::parts`]). `loaded`: its recording
 /// is another process's, whose writes this one never saw: here a cell is as the initializers left it,
 /// but for what this process's commands wrote.
 pub fn moved(rec: &Recording, loaded: bool) -> Option<&'static str> {
@@ -117,6 +155,9 @@ pub fn moved(rec: &Recording, loaded: bool) -> Option<&'static str> {
     }
     if CELLS.with(|c| c.registries) >= rec.frame {
         return Some("ran before a registry was written");
+    }
+    if CELLS.with(|c| c.written_by_others.contains(&rec.frame)) {
+        return Some("made a global reference that another command wrote");
     }
     reads()
         .any(|(cell, fp)| times_written(cell) != fp)
@@ -179,6 +220,19 @@ mod tests {
         });
         assert_eq!(rec.reads.len(), 1);
         assert!(rec.wrote_a_cell());
+
+        // A cell that another command writes: the one that made it stands no more, whose cell Lean would make
+        // again, nor does the writer. Its own writes are its own work.
+        let ((), maker) = crate::recording(|| {
+            shared(0x5000);
+            written(0x5000, false);
+        });
+        assert_eq!(moved(&maker, false), None);
+        crate::recording(|| written(0x5000, false));
+        assert!(moved(&maker, false).is_some());
+        // (another cell by now, of a later command, where that one was)
+        let ((), later) = crate::recording(|| shared(0x5000));
+        assert_eq!(moved(&later, false), None);
 
         let ((), before) = crate::recording(|| {});
         assert_eq!(moved(&before, false), None);

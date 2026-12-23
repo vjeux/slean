@@ -87,6 +87,8 @@ impl Before {
 /// What the engine reads of the call's Lean side ([`SimpHost`]).
 pub(crate) struct SimpSeed {
     trees: Vec<SimpTheorems>,
+    /// How many of `trees` the call's context has: `trees` holds an empty one where it has none.
+    own_trees: usize,
     /// A step's own theorem tree and erased set (`rewrite? e s erased`), past `trees`
     /// ([`slean_meta_arena::simp::rewrite_extra`]).
     extra_tree: Option<(Obj, Obj)>,
@@ -578,7 +580,7 @@ impl SimpHost for MetaCtx<'_> {
     }
 
     fn simp_tree_count(chk: &mut slean_meta_arena::Checker<'_, Self>) -> usize {
-        seed(chk).trees.len()
+        seed(chk).own_trees
     }
 
     fn simp_candidates(
@@ -980,10 +982,6 @@ impl SimpHost for MetaCtx<'_> {
         seed(chk).trace_names.push((m, n));
     }
 
-    fn simp_thrown_caught(_chk: &mut slean_meta_arena::Checker<'_, Self>) {
-        foreign::forget_thrown();
-    }
-
     fn simp_throw(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         what: slean_meta_arena::simp::SimpThrow,
@@ -1091,12 +1089,9 @@ impl SimpHost for MetaCtx<'_> {
     ) -> slean_kernel::R<Option<ExprId>> {
         // At the current position: under the engine's binders, their local context and local
         // instances. Meta's `trySynthInstance` answers under a trace option (its search traces
-        // as Lean's); for a query naming one of the engine's own variables, whose answer the
-        // native search does not keep (the variable's id is reused by a later binder) where
-        // Meta's cache keys it by the variable's `FVarId` (each query under the same binder
-        // answered once, as in Lean); and where the native search declines (a
-        // `synthInstance.maxHeartbeats` of its own), from the state before the native search
-        // and with its heartbeats taken back.
+        // as Lean's); for a query naming one of the engine's own variables, which Meta's cache
+        // keys by the variable's `FVarId`; and where the native search declines, from the state
+        // before the native search and with its heartbeats taken back.
         if seed(chk).has_trace || slean_meta_arena::synth::names_checker_fvar(chk, ty) {
             return match foreign::synth_instance(chk, ty)? {
                 Some(r) => Ok(r),
@@ -1538,6 +1533,8 @@ struct Diag {
     counts: Vec<(slean_meta_arena::Counted, Name, u64)>,
     /// The instances the nested type class searches used.
     instances: Vec<Name>,
+    /// The `recordSynthPendingFailure`s of their `synthPending`s (spec 023 FR105).
+    synth_pending_failures: Vec<(Expr, synth_shadow::EngineTerm)>,
     /// The theorems the index would not have found (`index := false`).
     bad_keys: Vec<SimpTheorem>,
 }
@@ -1609,6 +1606,11 @@ fn run_op(
             engine::rewrite_extra(chk, s, id, *rfl_only).map(Answer::OptResult)
         }
     }
+}
+
+/// Forgets the exception a closure of the run threw.
+pub(super) fn forget_thrown() {
+    foreign::forget_thrown();
 }
 
 /// [`promote`] for a `Simp.dsimpMain` call.
@@ -1805,6 +1807,11 @@ fn apply_records(
         for n in d.instances {
             crate::meta::imports::record_instance(m, n)?;
         }
+        for (ty, shown) in d.synth_pending_failures {
+            shown.within(m, |m, shown| {
+                crate::meta::basic_state::record_synth_pending_failure(m, ty, &shown)
+            })?;
+        }
     }
     for o in used {
         crate::simp::types::record_used_theorem(sm, o)?;
@@ -1891,17 +1898,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             crate::lean_globals::lean::meta::tactic::simp::simp_theorems::USE_DEF_EQ_ATTR.get();
         crate::data::data::options::get_bool(&m.options(), opt.name(), opt.def_value().get())
     };
-    let kenv = m.inner().with_state(|s| {
-        let base = s
-            .env()
-            .as_obj()
-            .ctor()
-            .expect("an environment")
-            .field(0)
-            .clone();
-        base.ctor().expect("a visibility map").field(0).clone()
-    });
-    let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
+    let kenv = m.with_env_ref(super::kernel_env);
     let lctx = m.lctx().clone();
     let mut persist = super::take_persist(&lctx);
     let Persist {
@@ -1924,22 +1921,21 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
     mctx_new.meta_tiers = Some(before.tiers);
     // A metavariable the engine assigns by `synthPending` is resolved natively in its context.
     mctx_new.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
-        mctx: before.mctx.clone(),
         opts: synth_shadow::synth_options(&m.inner().options()),
         lean: Some(before.lean),
         lazy_lean: None,
-        nested_telescope: Default::default(),
-        id: synth_shadow::SynthSeed::next_id(),
-        base_local_instances: Some(m.local_instances().clone()),
+        answers: Default::default(),
     }));
     // `SimpTheoremsArray.addTheorem` adds a hypothesis to the first set, a new one where there is
     // none.
     let mut trees: Vec<SimpTheorems> = ctx.simp_theorems().iter().cloned().collect();
+    let own_trees = trees.len();
     if trees.is_empty() {
         trees.push(crate::simp::simp_theorems::empty_simp_theorems());
     }
     mctx_new.simp = Some(Box::new(SimpSeed {
         trees,
+        own_trees,
         extra_tree: None,
         simprocs,
         simprocs_on,
@@ -1986,7 +1982,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             })
             .collect()
     };
-    let mut too_big = false;
+    let mut left = None;
     let _locals_guard = super::guard_persist_locals(meta_locals);
     // The reference cells the run writes (through the Lean closures it hands terms to: an
     // `IO.Ref` a tactic captured, the monads' states), journaled until its answer is known. The
@@ -2073,34 +2069,9 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
                     &chk.ctx.env,
                 ));
-                let scope = chk.ctx.dec.lctx_list(&mut chk.st, &lctx);
-                let mut mdecls = Vec::with_capacity(chk.ctx.dec.mvars.len());
-                let mut ids = Vec::new();
-                for i in std::mem::take(&mut chk.ctx.dec.mvars) {
-                    let (mlctx, mscope) = chk.ctx.dec.lctx_scope(&mut chk.st, &i.lctx);
-                    mdecls.push(slean_meta_arena::MVarDecl {
-                        term: i.term,
-                        ty: i.ty,
-                        lctx: mlctx,
-                        scope: mscope,
-                        kind: match i.kind {
-                            0 => slean_meta_arena::MVarKind::Natural,
-                            1 => slean_meta_arena::MVarKind::Synthetic,
-                            _ => slean_meta_arena::MVarKind::SyntheticOpaque,
-                        },
-                        depth: i.depth,
-                        num_scope_args: i.num_scope_args,
-                        instance_typed: i.instance_typed,
-                    });
-                    ids.push((i.term, i.id));
-                }
-                let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars)
-                    .into_iter()
-                    .map(|i| slean_meta_arena::LMVarDecl {
-                        level: i.level,
-                        depth: i.depth,
-                    })
-                    .collect();
+                let base_lctx = chk.ctx.question_lctx(&mut chk.st);
+                let (mdecls, ids) = chk.ctx.take_mvar_decls(&mut chk.st);
+                let ldecls = chk.ctx.take_lmvar_decls();
                 let (depth, level_assign_depth) = {
                     use lean_types::lean::metavar_context::MetavarContextApi as _;
                     (
@@ -2126,7 +2097,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     chk.ctx.arena.add_delayed(m, da);
                 }
                 chk.ctx.mvar_ids = ids;
-                chk.ctx.arena.base_lctx = scope;
+                chk.ctx.arena.base_lctx = base_lctx;
                 {
                     use lean_types::init::meta_types::NameGeneratorApi as _;
                     let prefix = chk.ctx.name_id(&mut chk.st, before.ngen.name_prefix());
@@ -2211,7 +2182,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             // The answer stands for Lean's: the entries its inferences and nested resolutions
             // left in Meta's caches go there, as Meta's own would.
             if let Ran::Answer(_) = out {
-                if let Some(t) = chk.ctx.meta_tiers.take() {
+                if let Some(t) = meta_tiers::MetaTiers::leave(chk) {
                     t.keep();
                 }
                 if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take()) {
@@ -2223,15 +2194,12 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             }
             *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
             *synth_memo = chk.ctx.synth_memo.take();
-            too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
-                || chk.ctx.dec.roots.len() > ARENA_ROOTS_MAX;
+            left = arena_left(chk);
             out
         },
     );
     drop(_locals_guard);
-    if !too_big {
-        super::put_persist(persist);
-    }
+    super::put_persist(persist, left);
     // Where the engine's answer stands, what Lean's code wrote stays, and so where the run threw, as
     // in Lean (an exception puts nothing back). Otherwise every cell is put back (but for what a
     // task that code spawned wrote): the caller throws the internal error.
@@ -2282,9 +2250,9 @@ fn native_stop(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     infer_throw: Option<super::InferFailed>,
 ) -> Option<Box<NativeEffects>> {
-    let defeq_stop = chk.ctx.defeq_stop.take();
+    let (defeq_stop, search_error, assigned_until_then) = super::take_stop(chk);
     let thrown = super::take_thrown(chk);
-    if defeq_stop.is_none() && thrown.is_none() && infer_throw.is_none() {
+    if defeq_stop.is_none() && search_error.is_none() && thrown.is_none() && infer_throw.is_none() {
         return None;
     }
     Some(Box::new(NativeEffects {
@@ -2294,9 +2262,12 @@ fn native_stop(
         trace_lmvars: Vec::new(),
         diag_counts: Vec::new(),
         diag_instances: Vec::new(),
+        synth_pending_failures: std::mem::take(&mut *chk.ctx.diag_synth_pending.borrow_mut()),
         unfold_axioms: Vec::new(),
         zeta_delta_fvars: Vec::new(),
         defeq_stop,
+        search_error,
+        assigned_until_then,
         exponent_warnings: Vec::new(),
         custom_unfold_err: None,
         thrown,
@@ -2360,15 +2331,21 @@ fn promoted(
             reach.push(v);
         }
     }
-    // Each value the run assigned, instantiated as `instantiateMVars` saves it (`MCtx::compress`):
-    // a metavariable the engine's `elimMVarDeps` abstracted under several of its binders is
-    // assigned through metavariables at those binders' local contexts, which the write-back
-    // cannot declare to Lean, and its value names them no more.
-    let assigned: Vec<ExprId> = chk.ctx.arena.engine_assigned().to_vec();
-    for m in assigned {
-        let _ = slean_meta_arena::inst(chk, m);
-    }
-    let write_back = write_back(chk, Some(&reach))?;
+    // The values as the run left them. Where one names a metavariable at a binder's local
+    // context, which the write-back can't declare to Lean, the assigned ones are instantiated
+    // first: such a metavariable is assigned through them, and its value names them no more.
+    // (Lean declares it at that context; nothing else here asks for that.)
+    let write_back_ = write_back(chk, Some(&reach));
+    let write_back = match write_back_ {
+        Err("a metavariable at another local context") => {
+            let assigned: Vec<ExprId> = chk.ctx.arena.engine_assigned().to_vec();
+            for m in assigned {
+                let _ = slean_meta_arena::inst(chk, m);
+            }
+            write_back(chk, Some(&reach))?
+        }
+        r => r?,
+    };
     let mut memo = FxHashMap::default();
     let mut enc = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
                    x: ExprId,
@@ -2507,6 +2484,9 @@ fn records(
                     .into_iter()
                     .map(|n| chk.ctx.name_obj(&chk.st, n))
                     .collect(),
+                synth_pending_failures: std::mem::take(
+                    &mut *chk.ctx.diag_synth_pending.borrow_mut(),
+                ),
             }))
         }
     };

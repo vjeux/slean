@@ -20,7 +20,7 @@ thread_local! {
     static EQNS: std::cell::RefCell<Vec<(Realize, Option<Eqns>)>> =
         const { std::cell::RefCell::new(Vec::new()) };
     /// The exception a closure the run called threw, which unwinds the engine
-    /// (`slean_meta_arena::throw_lean`) to the run's caller, who throws it ([`take_thrown`]),
+    /// (`slean_meta_arena::lean_exception`) to the run's caller, who throws it ([`take_thrown`]),
     /// unless a `try … catch` of Lean's simp catches it ([`forget_thrown`]).
     static THROWN: std::cell::RefCell<Option<lean_types::lean::exception::Exception>> =
         const { std::cell::RefCell::new(None) };
@@ -83,7 +83,7 @@ pub(super) fn forget_thrown() {
 }
 
 /// The Lean exception `what` Lean's simp throws where the engine is, at the call's syntax
-/// (`getRef`), kept as a closure's is ([`THROWN`]): `slean_meta_arena::throw_lean`'s error.
+/// (`getRef`), kept as a closure's is ([`THROWN`]): `slean_meta_arena::lean_exception`'s error.
 pub(super) fn throw(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     what: slean_meta_arena::simp::SimpThrow,
@@ -116,10 +116,7 @@ pub(super) fn throw(
         ),
     };
     THROWN.with(|t| *t.borrow_mut() = Some(ex));
-    match slean_meta_arena::throw_lean::<()>(runtime) {
-        Err(e) => e,
-        Ok(()) => unreachable!("an error"),
-    }
+    slean_meta_arena::lean_exception(runtime)
 }
 
 /// Keeps `ex`, an exception of Lean's code the engine ran (a custom `canUnfold` predicate's), for
@@ -189,7 +186,7 @@ fn unwind<T>(ex: lean_types::lean::exception::Exception) -> slean_kernel::R<T> {
     use lean_obj::except::LeanException as _;
     let passes = ex.is_runtime() || crate::env::exception::is_interrupt(&ex);
     THROWN.with(|t| *t.borrow_mut() = Some(ex));
-    slean_meta_arena::throw_lean(passes)
+    Err(slean_meta_arena::lean_exception(passes))
 }
 
 /// `f`, code of Lean's, run where the engine is, in `re`'s `SimpM` at the contexts `meta_ctx` and
@@ -208,6 +205,17 @@ fn in_lean<T>(
     Result<T, lean_types::lean::exception::Exception>,
 ) {
     MCtxScope::note(chk, re);
+    let depth = chk.rec_depth;
+    // It finds in Meta's caches what Lean's run would have filed there by now.
+    let mut tiers = chk.ctx.meta_tiers.as_mut();
+    let mut lean = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut());
+    let filed = re.run(&re.meta_ctx, &re.simp_ctx, depth, |sm| {
+        use crate::simp::runtime::SimpOps as _;
+        if let Some(t) = &mut tiers {
+            t.file(sm.meta_m());
+        }
+        lean.as_mut().map_or(Ok(()), |l| l.file(sm.meta_m()))
+    });
     let journal = slean_rt::refs::journal_begin();
     re.advance_ngen(chk.ctx.arena.ngen.idx);
     // Its Meta questions start sessions of their own, `Meta.check` and the elaborator the ported
@@ -217,7 +225,7 @@ fn in_lean<T>(
         slean_base::scoped::raise(&IN_CLOSURE),
         slean_base::scoped::raise(&DEPTH),
     );
-    let out = re.run(meta_ctx, simp_ctx, chk.rec_depth, f);
+    let out = filed.and_then(|()| re.run(meta_ctx, simp_ctx, depth, f));
     (journal, out)
 }
 
@@ -280,14 +288,21 @@ impl MCtxScope {
     }
 }
 
-/// The engine after code of Lean's whose writes stay: its names and environment those Lean's code
-/// left.
+/// The engine after code of Lean's whose writes stay: its names, its environment and Meta's caches
+/// those Lean's code left (`setEnv` in `MetaM` empties the caches).
 fn after_lean(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) {
     let idx = re.ngen();
     if idx > chk.ctx.arena.ngen.idx {
         chk.ctx.arena.ngen.idx = idx;
     }
     take_env(chk, re);
+    let st = re.meta_st.get();
+    if let Some(t) = &mut chk.ctx.meta_tiers {
+        t.take_up(&st);
+    }
+    if let Some(s) = chk.ctx.synth_seed.as_mut() {
+        s.take_up(&st);
+    }
 }
 
 /// `r` realized by Lean where the engine met it, as Lean's call does: what the run made before it
@@ -305,9 +320,9 @@ pub(super) fn realize_here(
     out.or_else(unwind)
 }
 
-/// The environment Lean's code the run called left: the engine's from here on, and where its loader
-/// finds the constants that code added (a theorem it realized, an auxiliary definition a simproc
-/// made).
+/// The environment Lean's code the run called left: the engine's from here on, where its loader finds
+/// the constants that code added (a theorem it realized, an auxiliary definition a simproc made),
+/// and what the engine found in the one before is found again where it may differ ([`enter_env`]).
 fn take_env(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) {
     let env = {
         use lean_types::lean::core_m::StateApi as _;
@@ -316,7 +331,10 @@ fn take_env(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) 
     if !env.as_obj().ptr_eq(chk.ctx.env.as_obj()) {
         let quiet = crate::env::environment::set_recording_deps(env.clone(), false);
         chk.ctx.lookup.replace(quiet);
-        chk.ctx.env = env;
+        let other = super::super::enter_env(chk, env.clone());
+        if let Some(s) = chk.ctx.synth_seed.as_mut() {
+            s.set_env(env, other);
+        }
     }
 }
 
@@ -1013,7 +1031,8 @@ impl Locals {
         }
         // The binders' instances the engine's telescopes kept aside (`withNewLocalInstances`).
         let mut insts = re.meta_ctx.local_instances().clone();
-        for (cls, x) in chk.ctx.outside_local_insts.clone() {
+        for (cls, k) in chk.ctx.mctx().open_insts().to_vec() {
+            let x = chk.st.mk_fvar(FVarId(k & !slean_meta_arena::LOCAL_FVAR));
             if let Some(f) = memo.get(&x) {
                 insts = insts.push(LocalInstance::mk(chk.ctx.name_obj(&chk.st, cls), f.clone()));
             }
@@ -1331,7 +1350,7 @@ fn exports_of(
                 continue;
             }
             let d = chk.ctx.mctx().decl(m)?.clone();
-            let ty = slean_meta_arena::inst(chk, d.ty);
+            let ty = slean_meta_arena::inst_shown(chk, d.ty);
             todo.push(ty);
             found.push((m, d, ty));
         }
@@ -1456,7 +1475,7 @@ fn level_exports_of(
     let mut terms = vec![e];
     for x in exports {
         let ty = chk.ctx.mctx().decl(x.term)?.ty;
-        terms.push(slean_meta_arena::inst(chk, ty));
+        terms.push(slean_meta_arena::inst_shown(chk, ty));
     }
     let mut lacking: Vec<NameId> = Vec::new();
     for t in terms {
@@ -1707,24 +1726,28 @@ fn import_mvars(
     true
 }
 
-/// The local context `lctx` of a metavariable a closure made under the engine's binders, by
-/// code: the question's variables (a prefix of its context) and the binders' (named in `names`,
-/// as [`Locals::of`] named them); `None` where it has a variable the closure opened.
+/// The local context `lctx`, with the local instances `insts`, of a metavariable a closure made
+/// under the engine's binders: the question's variables (a prefix of its context) and the binders'
+/// (named in `names`, as [`Locals::of`] named them); `None` where it has a variable the closure
+/// opened.
 fn binder_lctx(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     names: &FxHashMap<NameId, ExprId>,
     lctx: &lean_types::lean::local_context::LocalContext,
-) -> Option<std::rc::Rc<[u32]>> {
+    insts: &lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>,
+) -> Option<slean_meta_arena::Lctx> {
     use lean_types::lean::expr::FVarIdApi as _;
+    use lean_types::lean::metavar_context::LocalInstanceApi as _;
+    let question = chk.ctx.question_lctx(&mut chk.st);
     let mut base: FxHashMap<NameId, u32> = FxHashMap::default();
-    for &k in chk.ctx.arena.base_lctx.clone().iter() {
+    for &k in question.iter() {
         let o = chk.ctx.dec.fvar_objs.get(k as usize)?.clone();
         let n = <lean_types::lean::expr::FVarId as Value>::cast_ref(&o)
             .name()
             .clone();
         base.insert(chk.ctx.name_id(&mut chk.st, &n), k);
     }
-    let mut codes = Vec::new();
+    let mut own = Vec::new();
     for id in crate::data::vocab::local_context::get_fvar_ids(lctx).iter() {
         let n = chk.ctx.name_id(&mut chk.st, id.name());
         match names.get(&n) {
@@ -1732,12 +1755,28 @@ fn binder_lctx(
                 let TExprView::FVar(FVarId(i)) = chk.st.expr_view(x) else {
                     return None;
                 };
-                codes.push(i | slean_meta_arena::LOCAL_FVAR);
+                own.push((n, i | slean_meta_arena::LOCAL_FVAR));
             }
-            None => codes.push(*base.get(&n)?),
+            None => drop(base.remove(&n)?),
         }
     }
-    Some(codes.into())
+    let mut own_insts = Vec::new();
+    for li in insts.iter() {
+        let lean_types::lean::expr::ExprView::Fvar { fvar_id } = li.fvar().view() else {
+            return None;
+        };
+        let n = chk.ctx.name_id(&mut chk.st, fvar_id.name());
+        if let Some(&(_, k)) = own.iter().find(|(o, _)| *o == n) {
+            own_insts.push((chk.ctx.name_id(&mut chk.st, li.class_name()), k));
+        }
+    }
+    let erased: Vec<u32> = base.into_values().collect();
+    let own: Vec<u32> = own.into_iter().map(|(_, k)| k).collect();
+    let question = match erased.is_empty() {
+        true => question,
+        false => question.without(&erased),
+    };
+    Some(question.extended(&own, &own_insts))
 }
 
 /// The metavariable `m`, made by a closure, declared to the engine from its declaration in
@@ -1775,26 +1814,20 @@ fn import_mvar(
         }
     };
     let d = crate::meta::meta_basic::mctx_find_decl(mctx, &id)?;
-    let (lctx, scope) = if names.is_empty() {
-        let (lctx, scope) = chk.ctx.dec.lctx_scope(&mut chk.st, d.lctx());
+    let lctx = if names.is_empty() {
+        let lctx = chk.ctx.lctx_of(&mut chk.st, d.lctx(), d.local_instances());
         // Its local context is the question's (or a prefix of it); or, for a synthetic opaque
         // metavariable, which the engine never assigns (a delayed assignment's pending one), one
-        // with variables the closure opened, kept as Lean has it for the write-back.
+        // with variables the closure opened.
         let base = &chk.ctx.arena.base_lctx;
-        if !lctx.iter().all(|k| base.contains(k)) {
-            if d.kind() as u8 != 2 {
-                return None;
-            }
-            if !chk.ctx.mvar_lctxs.iter().any(|(c, _)| **c == *lctx) {
-                chk.ctx.mvar_lctxs.push((lctx.clone(), d.lctx().clone()));
-            }
+        if d.kind() as u8 != 2 && !lctx.iter().all(|k| base.contains(k)) {
+            return None;
         }
-        (lctx, scope)
+        lctx
     } else {
-        let lctx = binder_lctx(chk, names, d.lctx())?;
-        let scope = slean_meta_arena::ScopeSet::new(lctx.clone());
-        (lctx, scope)
+        binder_lctx(chk, names, d.lctx(), d.local_instances())?
     };
+    let user_name = chk.ctx.name_id(&mut chk.st, d.user_name());
     let p = crate::meta::imports::instantiate_mvars_core(mctx.clone(), d.r#type().clone());
     let ty = with_locals(chk, names, p.fst(), &mut FxHashMap::default());
     chk.ctx.arena.add_decl(
@@ -1802,7 +1835,6 @@ fn import_mvar(
             term: m,
             ty,
             lctx,
-            scope,
             kind: match d.kind() as u8 {
                 0 => slean_meta_arena::MVarKind::Natural,
                 1 => slean_meta_arena::MVarKind::Synthetic,
@@ -1811,6 +1843,7 @@ fn import_mvar(
             depth: d.depth().to_u64().unwrap_or(0) as u32,
             num_scope_args: d.num_scope_args().to_u64().unwrap_or(0) as u32,
             instance_typed: mctx.instance_typed_m_vars().contains(&id),
+            user_name,
         },
         None,
     );

@@ -121,7 +121,6 @@ engines/slean-rt-core/src/os.rs	lookup_process_symbol	libc::dlsym	process	the pr
 engines/slean-rt-core/src/os.rs	pipe_cloexec	libc::close	process	the event loop's descriptors (its wake-up and signal pipes, its sockets), the process's
 engines/slean-rt-core/src/os.rs	pipe_cloexec	libc::pipe	process	the event loop's descriptors (its wake-up and signal pipes, its sockets), the process's
 engines/slean-rt-core/src/os.rs	pipe_cloexec	libc::pipe2	process	the event loop's descriptors (its wake-up and signal pipes, its sockets), the process's
-engines/slean-rt-core/src/os.rs	process_exited	libc::kill	subprocess-only	a child the run spawned: whether it runs, its signals, its exit
 engines/slean-rt-core/src/os.rs	set_cloexec_nonblock	libc::fcntl	process	the event loop's descriptors (its wake-up and signal pipes, its sockets), the process's
 engines/slean-rt-core/src/process.rs	-	extern "C" fn clearenv	subprocess-only	the child's environment, set between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	-	extern "C" static environ	subprocess-only	the child's environment, set between `fork` and `exec`
@@ -185,6 +184,7 @@ engines/slean-rt-core/src/string.rs	check_string_linearity	std::env::var_os	proc
 engines/slean-rt-core/src/string.rs	lean_mk_ascii_string_unchecked	libc::strlen	process	the length of a C string: no state
 engines/slean-rt-core/src/string.rs	lean_mk_string	libc::strlen	process	the length of a C string: no state
 engines/slean-rt-core/src/task.rs	get_lean_num_threads	std::env::var	process	the pristine phase: `LEAN_NUM_THREADS`, the task manager's threads, every session's (FR13: the task manager is the process's)
+engines/slean-rt-core/src/task.rs	stock_leans_workers	libc::sysconf	process	how many processors the machine has: the machine's
 engines/slean-rt-core/src/time_task.rs	report_task_get_blocked_time::TRACE	std::env::var_os	process	`LEAN_TRACE_TASK_GET_BLOCKED`: a debugging switch of the process's environment, every session's
 engines/slean-rt-core/src/uv/dns.rs	translate_eai	std::process::abort	process	a broken invariant of the runtime ends the process, as Lean's does
 engines/slean-rt-core/src/uv/ev.rs	Loop::async_send_fd	libc::write	process	the event loop, the process's: every session's IO events and timers go through it
@@ -310,6 +310,7 @@ engines/slean-rt-core/src/io.rs	Stream::fd	libc::fileno	process	a C stream the r
 engines/slean-rt-core/src/io.rs	Stream::flush	libc::fflush	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::get_line	libc::feof	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::get_line	libc::ferror	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
+engines/slean-rt-core/src/io.rs	Stream::is_a_file	libc::fstat	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::is_tty	libc::isatty	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::lock	libc::flock	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::read	libc::feof	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's

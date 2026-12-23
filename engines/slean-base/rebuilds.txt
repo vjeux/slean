@@ -3,3 +3,4 @@
 # added, unless one stands below the last release already. No line is ever changed or taken out.
 release 1.9.0
 2026-12-22
+release 1.10.0

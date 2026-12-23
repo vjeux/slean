@@ -145,10 +145,10 @@ pub fn lean_io_process_child_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Ow
     // (how it ends is the process's own, whose start was told)
     crate::observe::outside().known();
     #[cfg(unix)]
-    let code =
-        crate::os::wait_child(pid_of(child), true).and_then(|s| s.map(exit_code).ok_or(libc::EIO));
+    let code = crate::task::waiting(|| crate::os::wait_child(pid_of(child), true))
+        .and_then(|s| s.map(exit_code).ok_or(libc::EIO));
     #[cfg(windows)]
-    let code = win_child_wait(pid_of(child));
+    let code = crate::task::waiting(|| win_child_wait(pid_of(child)));
     match code {
         Ok(code) => Owned::io_ok(Owned::uint32(code)),
         Err(e) => Owned::io_os_error(e, None),

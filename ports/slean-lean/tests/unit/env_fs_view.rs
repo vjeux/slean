@@ -226,13 +226,13 @@ fn a_replaced_pack_is_read_again() {
         begin_import_in(Vec::new());
         let h = pack_header(&p).expect("a pack");
         assert!(!h.package);
-        assert_eq!(h.id, Some([1; 32]));
+        assert_eq!(h.key.map(|k| k.content_id()), Some([1; 32]));
         begin_import_in(Vec::new());
         put(&p, &header(package, 2));
         begin_import_in(Vec::new());
         let h = pack_header(&p).expect("a pack");
         assert!(h.package);
-        assert_eq!(h.id, Some([2; 32]));
+        assert_eq!(h.key.map(|k| k.content_id()), Some([2; 32]));
         put(&d.join("N.slean"), b"SLEANDB1 not a pack");
         begin_import_in(Vec::new());
         assert_eq!(pack_header(&d.join("N.slean")), None);
@@ -318,7 +318,7 @@ fn an_in_memory_module_pack_is_found_and_opened_without_touching_disk() {
         let st1 = stamp(&mod_path).expect("synthetic RAM stamp");
         let hdr1 = pack_header(&mod_path).expect("RAM pack header");
         assert!(!hdr1.package);
-        assert_eq!(hdr1.id, Some(v1_pack.content_id));
+        assert_eq!(hdr1.key, Some(v1_pack.key()));
         assert_eq!(
             held::find(&lib, "RamDemo.M"),
             Some(held::Held::Own(mod_path.clone()))
@@ -341,7 +341,7 @@ fn an_in_memory_module_pack_is_found_and_opened_without_touching_disk() {
         begin_import_in(vec![lib.clone()]);
         let st2 = stamp(&mod_path).expect("updated RAM stamp");
         assert_ne!(st1, st2);
-        assert_eq!(pack_header(&mod_path).unwrap().id, Some(v2_pack.content_id));
+        assert_eq!(pack_header(&mod_path).unwrap().key, Some(v2_pack.key()));
         assert_eq!(
             held::part_hashes(&held::Held::Own(mod_path.clone())).unwrap(),
             vec![(".olean", v2_hash)]

@@ -631,14 +631,7 @@ pub fn uses_user_name(l: &LocalContext, n: &Name) -> bool {
 }
 /// `decls[i]!` out of range: Init's `outOfBounds` panic (Init/GetElem.lean:18), returning `none`.
 fn decl_out_of_bounds() -> LOption<LocalDecl> {
-    crate::data::panic::panic_with_pos(
-        LOption::from_option(None),
-        "Init.GetElem",
-        "outOfBounds",
-        18,
-        2,
-        "index out of bounds",
-    )
+    crate::data::panic::out_of_bounds(LOption::from_option(None))
 }
 /// `LocalContext.lastDecl l`: `decls[decls.size - 1]!` (empty: out of bounds). Held compiled:
 /// the fallback must not call the compiled `lastDecl`, which is this function once held entries

@@ -812,8 +812,9 @@ fn match_loop<C: ArenaCtx, S: TrieSource<C>>(
             let Some((e, todo)) = todo.pop() else {
                 return Ok(());
             };
-            // Lean works out the key all the same, which `diagnostics` counts the unfoldings of.
-            if *key == Key::Star && chk.counts.is_none() {
+            // Lean works out the key all the same: `diagnostics` counts its unfoldings, and it may
+            // save the value of a metavariable, instantiated.
+            if *key == Key::Star && chk.counts.is_none() && !chk.st.expr(e).has_mvar() {
                 return match_loop(chk, d, todo, child, result);
             }
             let (k, e) = get_key(chk, e, false, true)?;

@@ -118,9 +118,9 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "object code: C symbols of the declarations a module calls",
     ),
     (
-        "engines/slean-ir/src/exe_object.rs",
+        "engines/slean-ir/src/fileenv/linked.rs",
         "lookup_symbol",
-        "spec 015 FR80: whether this process has the functions that a module's C names, which its C compiler may compute itself; none is called",
+        "spec 015 FR77: which function the process has under the name of a shared library's module's initializer, or under one that such a library calls (its ELF dynamic symbols), compared with the module's own; none is called",
     ),
     (
         "engines/slean-ir/src/interp.rs",
@@ -150,7 +150,7 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
         "ports/slean-ir-capi/src/lib.rs",
         "lookup_symbol",
-        "slean-ir's C API: `slean_cpp_<symbol>` for the C++ symbol its caller names; boxed forms of IR declarations",
+        "slean-ir's C API: `slean_cpp_<symbol>` for the C++ symbol its caller names; boxed forms of IR declarations; which function the process has under a name that a library calls (its ELF dynamic symbols), compared with the module's own, none called (spec 003 FR25)",
     ),
     (
         "engines/slean-ir/src/main.rs",

@@ -85,6 +85,7 @@ pub(crate) const TABLE: Table = &[
     ),
     ("lake-precompile-check", Every(1, 2)),
     ("lake-ram-check", Every(1, 1)),
+    ("lake-repeats --lean-src {lean4}", Every(1, 3)),
     // (Stock Lean's kernel does not end on the two left out, and either answer would do.)
     (
         "oracle arena --strict --no-latest --exclude eta-struct-major --slean {lean}",
@@ -117,6 +118,7 @@ pub(crate) const TABLE: Table = &[
         "oracle lean-core --strict --no-latest --slean {lean}",
         Every(1, 3),
     ),
+    ("oracle kernel-rules --stock {stock}", Every(1, 8)),
     ("oracle library --slean {lean}", Every(1, 1)),
     ("op-bench --toolchain {toolchain}", Every(1, 4)),
     ("proof-check", Every(1, 1)),
@@ -132,6 +134,7 @@ pub(crate) const TABLE: Table = &[
     ("slean-format-check", Every(1, 1)),
     ("snapshot test", Every(1, 1)),
     ("stale-code-check", Every(1, 3)),
+    ("own-files-check", Every(1, 1)),
     ("stale-native-check --toolchain {toolchain}", Every(1, 4)),
     ("stock-names --check --stock {stock}", Every(1, 1)),
     ("c-functions --check --stock {stock}", Every(1, 1)),
@@ -141,6 +144,10 @@ pub(crate) const TABLE: Table = &[
     (
         "batch-check",
         No("the cycle runs its parts: Lean's tests, lean-bench, Mathlib and the memory checker"),
+    ),
+    (
+        "border-check",
+        No("it needs packages of each Lean version: olean/db runs it before a release"),
     ),
     (
         "cdn-consumer-check",
@@ -153,6 +160,10 @@ pub(crate) const TABLE: Table = &[
     (
         "corpus",
         No("its packages come from GitHub: perf-corpus-lake runs it before a release"),
+    ),
+    (
+        "damage-check",
+        No("it needs packages of each Lean version: olean/db runs it before a release"),
     ),
     (
         "elab-shadow",
@@ -203,8 +214,8 @@ pub(crate) const TABLE: Table = &[
     ("pre-push", Tool),
     ("push", Tool),
     ("push-branch", Tool),
+    ("undone", In("internal_names.rs")),
     ("record-report", Tool),
-    ("regions-archive", Tool),
     ("release", Tool),
     ("rt-bench", Tool),
     ("slean-pack-toolchain", Tool),

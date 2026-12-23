@@ -2,13 +2,15 @@
 //! `.olean` files of Mathlib's cache, and its modules share Lake's process, many at a time. First all of
 //! it, and a project that imports it; then two of its modules are edited, several times in a row, with a
 //! build after each edit. Every module of the first build, and every one that stock Lean or slean built
-//! again after an edit, is compared with what stock Lean's `lake build` made of the same text.
+//! again after an edit, is compared with what stock Lean's `lake build` made of the same text. Last, one
+//! of them is opened in the editor and edited near its top.
 //!
 //! Dec 21: from the second module on, a process read another extension's state through native code of
 //! Mathlib's (it kept the first module's extension indexes), and `lake build` crashed on every edit of
 //! `Mathlib/Algebra/Group/Basic.lean`; a fix beside it deadlocked the first build. Every check of
 //! Mathlib's modules compiled each by a `lean` of its own.
 
+use crate::lsp_replay::Lsp;
 use crate::util::{Args, repo_root};
 use slean_oracle::process::{self, Exit, Spec, Usage};
 use slean_oracle::toolchain::{Reference, clean_env};
@@ -21,7 +23,9 @@ pub const USAGE: &str = "  mathlib-edit-check [--toolchain DIR] [--edits-only]
       in a copy with the dependencies' .olean files of Mathlib's cache and an empty cache of its own,
       and a project of 20 modules that import it, as stock Lean does too; then edits two of its
       modules six times in all and builds again after each edit (--edits-only builds only what the
-      edits need first, and no project). Fails when a build does or stands still, when a module that
+      edits need first, and no project), and edits an opened one in the editor. Fails when a build
+      does or stands still, when the editor says something else than stock Lean's or takes longer
+      than stock Lean's to answer the edit, when a module that
       slean or stock Lean built is not what stock Lean makes of the same text, when one ran in a
       `lean` of its own, when the project costs twice stock Lean's processor time, and when all of
       Mathlib costs a quarter more than its cheapest build on this machine (spec 004 FR76). Needs
@@ -31,6 +35,9 @@ pub const USAGE: &str = "  mathlib-edit-check [--toolchain DIR] [--edits-only]
 
 /// What is built after each edit.
 const TARGET: &str = "Mathlib.Data.Matrix.Basic";
+
+/// The edit of [`TARGET`] in the editor: parentheses around this line of a proof, a fifth down the file.
+const TYPED: &str = "simp_rw [scalar_apply, ← smul_eq_diagonal_mul, ← op_smul_eq_mul_diagonal]";
 
 /// The modules edited, in order, each as many times as said: a second edit in a row found what a first
 /// did not.
@@ -214,6 +221,7 @@ impl Check {
                 wrong.extend(differ);
             }
         }
+        also.extend(self.in_the_editor()?);
         if !wrong.is_empty() {
             let wrong: Vec<String> = wrong.into_iter().collect();
             also.insert(
@@ -269,6 +277,65 @@ impl Check {
             ));
         }
         Ok(wrong)
+    }
+
+    /// spec 043 FR21: [`TARGET`] opened in the editor and edited near its top, by slean and by stock Lean. What is
+    /// wrong with slean's: that it says something else after the edit, or takes longer for it than stock Lean's.
+    ///
+    /// The limit was a third of what opening the file took, and is to be that again once the splice goes on
+    /// after a command that it elaborated again. Now it ends at the first command below the edit that read the
+    /// file's text (spec 043 FR23), and one of Mathlib's does a few commands on, so that most of the file is
+    /// elaborated again. (Dec 22: Mathlib's linter of overlapping instances fills a cache while the file is
+    /// opened, and the first edit elaborated every command again whose linters had written it.)
+    fn in_the_editor(&self) -> Result<Option<String>, String> {
+        let limit = Duration::from_secs(600);
+        let (mut said, mut took) = (Vec::new(), Vec::new());
+        for (ws, toolchain) in [
+            (&self.own, &self.toolchain),
+            (&self.stock, &self.reference.dir),
+        ] {
+            let file = ws.join(path(TARGET)).with_extension("lean");
+            let text = std::fs::read_to_string(&file).map_err(|e| at(&file, e))?;
+            let edited = text.replacen(TYPED, &format!("({TYPED})"), 1);
+            if edited == text {
+                return Err(format!("{}: no line {TYPED:?}", file.display()));
+            }
+            let packages = ws.join(".lake/packages");
+            let mut libraries = vec![ws.join(".lake/build/lib/lean")];
+            for p in std::fs::read_dir(&packages).map_err(|e| at(&packages, e))? {
+                let p = p.map_err(|e| at(&packages, e))?.path();
+                libraries.push(p.join(".lake/build/lib/lean"));
+            }
+            let search = std::env::join_paths(libraries).map_err(|e| e.to_string())?;
+            let env = [("LEAN_PATH".to_string(), search.to_string_lossy().into())];
+            let mut lsp = Lsp::start(&toolchain.join("bin/lean"), &[], ws, &env, None)?;
+            lsp.initialize(ws, limit)?;
+            let uri = format!("file://{}", file.display());
+            for (version, text) in [(1, text), (2, edited)] {
+                let t = Instant::now();
+                lsp.send_version(&uri, version, &text)?;
+                let (time, diagnostics) = lsp.processed(&uri, version, t, limit)?;
+                took.push(time.as_secs_f64());
+                said.push(crate::lsp_replay::sorted(&diagnostics));
+            }
+            lsp.stop();
+        }
+        println!(
+            "mathlib-edit-check: {TARGET} opened in the editor in {:.2} s, an edit near its top answered in {:.2}; stock Lean's {:.2} and {:.2}",
+            took[0], took[1], took[2], took[3]
+        );
+        if said[1] != said[3] {
+            return Ok(Some(format!(
+                "after an edit of {TARGET} the editor says {:?}, stock Lean's {:?}",
+                said[1], said[3]
+            )));
+        }
+        Ok((took[1] > took[3]).then(|| {
+            format!(
+                "an edit of {TARGET} takes {:.2} s in the editor, stock Lean's {:.2}",
+                took[1], took[3]
+            )
+        }))
     }
 
     /// [`Check::build_in`] slean's Mathlib, or stock Lean's.

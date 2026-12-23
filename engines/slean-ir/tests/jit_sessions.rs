@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Once};
 
 use slean_ir::abi::{self, Obj};
-use slean_ir::code::{Code, FnId, HERE, World, intern, name_of};
+use slean_ir::code::{Code, FnId, HERE, SeenModule, World, intern, name_of, worlds};
 use slean_ir::interp::{Env, SharedEnv};
 use slean_ir::jit::{Jit, JitEnv};
 use slean_ir::name::Name;
@@ -575,6 +575,24 @@ fn twice_in(id: usize, n: usize, world: World) -> Arc<IdEnv> {
     })
 }
 
+/// A module an environment imports, for [`worlds`].
+fn module(name: &str, version: usize, imports: &[&str]) -> SeenModule {
+    let id = |m: &str| intern(&Name::from_dotted(m));
+    SeenModule {
+        name: id(name),
+        version: Some((version, version)),
+        imports: imports.iter().map(|m| id(m)).collect(),
+        taken: Vec::new(),
+        library: 0,
+        shown: false,
+    }
+}
+
+/// The world of a module that imports nothing, another for each `n`.
+fn world(n: usize) -> World {
+    worlds(&[module("Twice.Alone", n, &[])])[0]
+}
+
 /// `Twice.<f>` of `env`, compiled as the interpreter compiles it once it ran often.
 fn compiled_hot(env: &Arc<IdEnv>, f: &str) -> extern "C" fn(Obj) -> Obj {
     let code = env.code(intern(&twice_name(env.id, f))).expect("its code");
@@ -628,24 +646,143 @@ fn compiled_code_calls_the_function_its_own_environment_gives() {
 fn a_function_not_looked_up_yet_is_its_callers_modules() {
     setup();
     bind(63);
-    let first = twice_in(6301, 1, 9001);
+    let first = twice_in(6301, 1, world(6301));
     let of_first = compiled_hot(&first, "call");
     drop(first);
     slean_ir::interp::forget_session(63);
     bind(64);
-    let import: Arc<dyn Env> = twice_in(6302, 1, 9001);
+    let import: Arc<dyn Env> = twice_in(6302, 1, world(6301));
     slean_ir::interp::note_bound_session_env(&import);
     let x = abi::lean_box(0);
-    let v = slean_ir::interp::with_interpreter(twice_in(6303, 2, 9002), None, |_| {
+    let v = slean_ir::interp::with_interpreter(twice_in(6303, 2, world(6303)), None, |_| {
         abi::lean_unbox(of_first(x))
     });
     bind(0);
     assert_eq!(v, 1);
 }
 
+/// spec 015 FR73, spec 044 FR21: code compiled in an ended session reads its constants and calls its functions
+/// in a session whose import extends that one's, with a module that the code's own imports privately. It
+/// raised `unknown declaration`: the code's module has another world there. The session keeps the constant
+/// for the code, whatever it imports later.
+#[test]
+fn code_of_a_kept_import_runs_where_its_module_has_more_of_its_imports() {
+    setup();
+    let m = || module("Kept.M", 8, &["Kept.P"]);
+    let without = worlds(&[m()])[0];
+    let with = worlds(&[m(), module("Kept.P", 16, &[])])[0];
+    assert_ne!(without, with);
+    let import = |env: Arc<IdEnv>| {
+        let env: Arc<dyn Env> = env;
+        slean_ir::interp::note_bound_session_env(&env);
+    };
+    bind(67);
+    let first = twice_in(6701, 1, without);
+    let [reads, calls] = ["read", "call"].map(|f| compiled_hot(&first, f));
+    drop(first);
+    slean_ir::interp::forget_session(67);
+    bind(68);
+    import(twice_in(6702, 1, with));
+    let x = abi::lean_box(0);
+    let ran = [reads, calls].map(|f| abi::lean_unbox(f(x)));
+    for k in 3..9 {
+        import(twice_in(6700 + k, k, world(6700 + k)));
+    }
+    let read_again = abi::lean_unbox(reads(x));
+    bind(0);
+    assert_eq!(ran, [1, 1]);
+    assert_eq!(read_again, 1);
+}
+
+/// spec 015 FR75: a function that compiled code did not look up is, with the environment that compiled the
+/// code gone, what the running session's import gives, for that session alone where the code's module has
+/// more of its imports there: the next session's has another version of them.
+#[test]
+fn what_an_import_with_more_gives_stays_its_sessions() {
+    use slean_ir::interp::{Named, session_env, with_interpreter_giving};
+    setup();
+    let m = || module("Kept.N", 8, &["Kept.Q"]);
+    let without = worlds(&[m()])[0];
+    let [call, h] = ["call", "h"].map(|f| intern(&twice_name(6900, f)));
+    let caller = twice_in(6901, 1, without).code(call).expect("its code");
+    let d = Named::new(h, None, Some((call, caller)));
+    let ran = [1, 2].map(|version| {
+        let with = worlds(&[m(), module("Kept.Q", version, &[])])[0];
+        bind(68 + version as u64);
+        let import: Arc<dyn Env> = twice_in(6901 + version, version, with);
+        slean_ir::interp::note_bound_session_env(&import);
+        let run = with_interpreter_giving(
+            &d,
+            "a test",
+            || None,
+            session_env,
+            |i| i.call_values(h, &[abi::lean_box(0) as u64]),
+        );
+        bind(0);
+        abi::lean_unbox(run as Obj)
+    });
+    assert_eq!(ran, [1, 2]);
+}
+
+/// spec 044 FR33: a closure over an interpreted function whose session ended, which a kept import holds, runs
+/// its own module's function, whatever the session imported or ran on since: programs import environments
+/// that have another module's function of that name.
+#[test]
+fn a_closure_of_an_ended_session_runs_its_modules_function() {
+    setup();
+    let h = intern(&twice_name(7000, "h"));
+    let m = || module("Kept.R", 8, &["Kept.S"]);
+    let without = worlds(&[m()])[0];
+    let with = worlds(&[m(), module("Kept.S", 16, &[])])[0];
+    // (even numbers: an odd one is a registered environment's)
+    let import = |env: Arc<IdEnv>| {
+        let env: Arc<dyn Env> = env;
+        slean_ir::interp::note_bound_session_env(&env);
+    };
+    bind(72);
+    let made = twice_in(7002, 1, without);
+    let c = slean_ir::interp::with_interpreter(made, None, |i| i.pap(h, &mut []));
+    slean_ir::interp::forget_session(72);
+    bind(73);
+    import(twice_in(7004, 1, with));
+    for k in 2..9 {
+        import(twice_in(7002 + 2 * k, k, world(7000 + k)));
+    }
+    slean_ir::interp::with_interpreter(twice_in(7020, 9, world(7009)), None, |_| ());
+    let ran = apply(c);
+    bind(0);
+    assert_eq!(ran, 1);
+}
+
+/// spec 044 FR33, FR34: a closure over a function of the module that its session elaborated, or of a module
+/// whose version nothing tells, knows it by its name: the session's import has it before what the session
+/// ran on last.
+#[test]
+fn a_closure_that_knows_its_function_by_name_asks_the_import_first() {
+    setup();
+    for (ids, unknown) in [(7100, false), (7200, true)] {
+        let h = intern(&twice_name(ids, "h"));
+        let mut m = module("Kept.T", 0, &[]);
+        m.version = None;
+        let its = if unknown { worlds(&[m])[0] } else { HERE };
+        bind(74);
+        let made = twice_in(ids + 2, 1, its);
+        let c = slean_ir::interp::with_interpreter(made, None, |i| i.pap(h, &mut []));
+        slean_ir::interp::forget_session(74);
+        bind(75);
+        let import: Arc<dyn Env> = twice_in(ids + 4, 1, HERE);
+        slean_ir::interp::note_bound_session_env(&import);
+        slean_ir::interp::with_interpreter(twice(ids + 6, 2), None, |_| ());
+        let ran = apply(c);
+        slean_ir::interp::forget_session(75);
+        bind(0);
+        assert_eq!(ran, 1, "{unknown}");
+    }
+}
+
 /// spec 015 FR75: code whose calls back need the environment of an import runs whatever the session
-/// imports later (a session keeps its newest four imports otherwise): code compiled in the session,
-/// and code compiled in another one that its interpreter entered.
+/// imports later: code compiled in the session, and code compiled in another one that its interpreter
+/// entered.
 #[test]
 fn an_import_whose_compiled_code_ran_is_kept() {
     setup();
@@ -655,7 +792,7 @@ fn an_import_whose_compiled_code_ran_is_kept() {
     };
     let x = abi::lean_box(0);
     bind(65);
-    let first = twice_in(6501, 1, 9101);
+    let first = twice_in(6501, 1, world(6501));
     import(&first);
     let of_first = compiled_hot(&first, "call");
     let IdEnv { decls, .. } = &*first;
@@ -663,7 +800,7 @@ fn an_import_whose_compiled_code_ran_is_kept() {
     drop(first);
     let more = |ids: usize| {
         for k in 2..9 {
-            import(&twice_in(ids + k, k, 9100 + k as World));
+            import(&twice_in(ids + k, k, world(6500 + k)));
         }
     };
     more(6500);

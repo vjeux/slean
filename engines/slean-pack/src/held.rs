@@ -42,10 +42,12 @@ pub enum Own {
 /// What a `.slean` is ([`own_by`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Is {
-    /// A pack this slean reads.
+    /// A module's own pack, which this slean reads.
     Pack,
     /// A pack of another number (spec 017 FR73).
     Other,
+    /// A package's pack, which this slean reads: no module's own file, whatever it is called.
+    Package,
     /// No pack, or no file.
     None,
 }
@@ -55,8 +57,9 @@ impl Is {
     pub fn of(head: &[u8]) -> Is {
         match (crate::raw::is_pack(head), crate::raw::is_ours(head)) {
             (false, _) => Is::None,
-            (true, true) => Is::Pack,
             (true, false) => Is::Other,
+            (true, true) if crate::raw::is_package(head) => Is::Package,
+            (true, true) => Is::Pack,
         }
     }
 }
@@ -67,7 +70,8 @@ impl Is {
 ///   later build's, stock Lean's or one under `SLEAN_PACK=0`.
 /// - Else its own `.slean`, which its last build wrote, or nothing, while it has no outputs
 ///   ([`hide`]).
-/// - Else ([`Own::Unsaid`]) a package pack, which holds the version its install brought.
+/// - Else ([`Own::Unsaid`]) a package pack, which holds the version its install brought, whatever its name:
+///   `core.slean` is no module `core`.
 ///
 /// (Dec 21: slean-ir had the package's first: programs and native code kept the code from before
 /// every edit. All readers had it before the `.olean` files: what stock Lean had built since was
@@ -81,7 +85,7 @@ pub fn own_by(olean: &Path, exists: impl Fn(&Path) -> bool, is: impl Fn(&Path) -
         Is::Pack => Own::Pack(own),
         Is::Other => Own::Other(own),
         Is::None if exists(&own) => Own::Apart,
-        Is::None => Own::Unsaid,
+        Is::None | Is::Package => Own::Unsaid,
     }
 }
 
@@ -313,24 +317,24 @@ pub fn part_hashes_bytes(hashes: &[(&str, u64)]) -> Vec<u8> {
     b
 }
 
-/// [`Contents`] of the pack of content id `id`, which its reader read at `path`, asked of the file once
-/// a content; `None` when the file there is another pack or none by now, or its modules' records are
+/// [`Contents`] of the pack `id`, which its reader read at `path`, asked of the file once;
+/// `None` when the file there is another pack or none by now, or its modules' records are
 /// not all there (a package pack merged from module packs some of which had none).
-pub fn contents(path: &Path, id: [u8; 32]) -> Option<Contents> {
-    type Memo = rustc_hash::FxHashMap<[u8; 32], Option<Contents>>;
+pub fn contents(path: &Path, id: crate::raw::Key) -> Option<Contents> {
+    type Memo = rustc_hash::FxHashMap<crate::raw::Key, Option<Contents>>;
     static MEMO: slean_base::sync::OnceLock<slean_base::sync::Mutex<Memo>> =
         slean_base::sync::OnceLock::new();
     // An in-memory module pack (spec 017 DEC-13) is read where it is: it has no file to name.
     if crate::mem_store::is_enabled()
         && let Some((_, pack)) = crate::mem_store::global().get_by_path(path)
     {
-        return (pack.content_id == id).then(|| contents_in(&pack))?;
+        return (pack.key() == id).then(|| contents_in(&pack))?;
     }
     let memo = MEMO.get_or_init(Default::default);
     if let Some(c) = memo.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
         return c.clone();
     }
-    let pack = adapter::open_mapped(path).filter(|pack| pack.content_id == id)?;
+    let pack = adapter::open_mapped(path).filter(|pack| pack.key() == id)?;
     let c = contents_in(&pack);
     memo.lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -371,6 +375,26 @@ mod tests {
         std::fs::write(d.join("A/C.slean"), b"").unwrap();
         assert_eq!(find(&d, "A.C"), None, "the .olean is read");
         assert_eq!(find(&d, "A.D"), None);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 017 FR74: a package's pack is no module's own file, whatever its name: of the module `core` the file
+    /// `core.slean` of a package says nothing, and one of a module's own is it.
+    #[test]
+    fn a_package_s_pack_is_no_module_s_own() {
+        use crate::format::Profile;
+        let d = std::env::temp_dir().join(format!("slean-pack-own-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let (core, olean) = (d.join("core.slean"), d.join("core.olean"));
+        for (profile, says) in [
+            (Profile::Package, Own::Unsaid),
+            (Profile::Module, Own::Pack(core.clone())),
+        ] {
+            std::fs::write(&core, crate::write::to_bytes(profile, "t", &[]).0).unwrap();
+            assert_eq!(own_of(&olean), says);
+            assert_eq!(own_observed(&olean), says);
+        }
         let _ = std::fs::remove_dir_all(&d);
     }
 }

@@ -24,27 +24,11 @@ pub fn mk_spec_theorem_name(
     }
 }
 
-/// `String.Slice.isNat`: decimal digits, `_` allowed only between digits, not empty.
-fn slice_is_nat(s: &str) -> bool {
-    let mut last_was_digit = false;
-    for c in s.chars() {
-        if c == '_' {
-            if !last_was_digit {
-                return false;
-            }
-            last_was_digit = false;
-        } else if c.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return false;
-        }
-    }
-    last_was_digit
-}
-
 /// `startsWithFollowedByNumber s p`: `(s.dropPrefix? p).any (·.isNat)`.
 pub fn starts_with_followed_by_number(s: &str, p: &str) -> bool {
-    s.strip_prefix(p).is_some_and(slice_is_nat)
+    s.strip_prefix(p).is_some_and(|n| {
+        slean_init::core_data::init::data::string::slice::str_to_nat_q(n).is_some()
+    })
 }
 
 /// `isSpecThmLikeSuffix fieldName s`.
@@ -68,7 +52,6 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Value};
-use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::meta::method_specs::{
     MethodSpecTheorem, MethodSpecsAttrData, MethodSpecsInfo,
 };
@@ -102,13 +85,7 @@ fn get_const_info_defn(
     m: &mut MetaM<'_>,
     n: &Name,
 ) -> R<lean_types::lean::declaration::DefinitionVal> {
-    match crate::meta::imports::environment_find_q(&m.env(), n)
-        .as_ref()
-        .map(|c| c.view())
-    {
-        Some(ConstantInfoView::DefnInfo { val }) => Ok(val.clone()),
-        _ => throw(m, m!("`", of_const_name(n), "` is not a definition")),
-    }
+    crate::core::rt::monad_env::get_const_info_defn(m, n.clone())
 }
 
 /// `getMethodSpecsInfo instName`.

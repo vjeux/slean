@@ -68,9 +68,14 @@ fn built_modules_need_c_for_the_externs_slean_cannot_call() {
             "slean_fr21_ir_defined".to_string(),
         ])
     );
-    let misdeclared = |m: &(std::path::PathBuf, Name)| slean_ir::misdeclared(&m.0, &m.1).unwrap();
-    assert!(misdeclared(&pure).is_empty() && misdeclared(&ffi).is_empty());
-    let mut errors = misdeclared(&wrong);
+    // spec 003 FR26: what the C compiler refuses, in stock Lean.
+    let refused = |(dir, m): &(std::path::PathBuf, Name)| {
+        let files = (vec![dir.join(format!("{m}.olean"))], Vec::new());
+        let m = slean_ir::library::ModuleAt::new(m.clone(), None, files, None).unwrap();
+        m.refused().unwrap()
+    };
+    assert!(refused(&pure).is_empty() && refused(&ffi).is_empty());
+    let mut errors = refused(&wrong);
     errors.sort();
     assert_eq!(
         errors,
@@ -81,7 +86,5 @@ fn built_modules_need_c_for_the_externs_slean_cannot_call() {
              and 'lean_object*(uint32_t)' where Wrong.low is declared",
         ]
     );
-    // A module that is not built has none yet.
-    assert!(misdeclared(&(dir.clone(), Name::from_dotted("Later"))).is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }

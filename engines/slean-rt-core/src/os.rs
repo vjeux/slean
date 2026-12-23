@@ -25,38 +25,6 @@ unsafe extern "C" {
     pub(crate) fn mkostemp(template: *mut core::ffi::c_char, flags: c_int) -> c_int;
 }
 
-/// Whether no process with `pid` is currently running on this machine.
-pub fn process_exited(pid: u32) -> bool {
-    if pid == 0 {
-        return true;
-    }
-    #[cfg(unix)]
-    // SAFETY: `kill(pid, 0)` checks process existence without sending a signal.
-    unsafe {
-        match i32::try_from(pid) {
-            Ok(p) if p > 0 => libc::kill(p, 0) == -1 && crate::io::errno() == libc::ESRCH,
-            _ => true,
-        }
-    }
-    #[cfg(windows)]
-    // SAFETY: queries `pid`'s exit code via `OpenProcess` + `GetExitCodeProcess` and closes the handle.
-    unsafe {
-        use windows_sys::Win32::Foundation::{CloseHandle, ERROR_INVALID_PARAMETER, GetLastError};
-        use windows_sys::Win32::System::Threading::{
-            GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
-        };
-        const STILL_ACTIVE: u32 = 259;
-        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-        if h.is_null() {
-            return GetLastError() == ERROR_INVALID_PARAMETER;
-        }
-        let mut code: u32 = 0;
-        let ok = GetExitCodeProcess(h, &mut code) != 0;
-        CloseHandle(h);
-        ok && code != STILL_ACTIVE
-    }
-}
-
 /// Process-wide dynamic symbol lookup (`dlsym(RTLD_DEFAULT, name)` on Unix; `GetProcAddress` on
 /// the current executable and loaded modules on Windows, spec 035 FR11).
 ///

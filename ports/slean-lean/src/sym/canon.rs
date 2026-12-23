@@ -11,7 +11,7 @@
 use crate::name;
 use crate::sym::arith::eval_num::{eval_nat_q, is_offset_q};
 use crate::sym::eta::eta_reduce;
-use crate::sym::expr_match::safe::{app_of, spine};
+use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use crate::sym::expr_ptr::is_same_expr;
 use crate::sym::sym_m::{is_def_eq_i, report_issue_if_verbose};
 use crate::sym::synth_instance::synth_instance_q;
@@ -100,7 +100,7 @@ pub fn norm_of_nat_args_q(m: &mut MetaM<'_>, args: &[Expr]) -> Res<Option<Vec<Ex
 
 /// `normNumLit? e`: a numeral of a wrapping type in its canonical `OfNat.ofNat` form.
 pub fn norm_num_lit_q(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<Expr>> {
-    let (f, args) = spine(e);
+    let (f, args) = spine_m(m, e);
     if app_of(&f, &args, BITVEC_OF_NAT.get(), 2).is_some() {
         return bit_vec_of_nat_form(m, e);
     }
@@ -484,9 +484,9 @@ fn canon_inst_dec(
 }
 
 /// The head `g` and arguments of `Grind.nestedDecidable prop inst` (`g@Grind.nestedDecidable
-/// prop inst` in `match_expr`).
-fn nested_app(e: &Expr, n: &Name) -> Option<(Expr, Expr, Expr)> {
-    let (f, args) = spine(e);
+/// prop inst` in `match_expr e with`).
+fn nested_app(s: &mut SymM<'_>, e: &Expr, n: &Name) -> Option<(Expr, Expr, Expr)> {
+    let (f, args) = spine_m(meta(s), e);
     match app_of(&f, &args, n, 2) {
         Some([a, b]) => Some((f.clone(), a.clone(), b.clone())),
         _ => None,
@@ -495,7 +495,7 @@ fn nested_app(e: &Expr, n: &Name) -> Option<(Expr, Expr, Expr)> {
 
 /// `canon.canonInstDecCore e`.
 fn canon_inst_dec_core(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
-    match nested_app(e, NESTED_DECIDABLE.get()) {
+    match nested_app(s, e, NESTED_DECIDABLE.get()) {
         Some((g, prop, inst)) => canon_inst_dec(s, it, &g, &prop, &inst, e),
         None => canon_inst(s, it, e, false),
     }
@@ -673,9 +673,9 @@ fn canon_app_default(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
             ShouldCanonResult::CanonType => canon_inside_type_prime(s, it, &arg)?,
             ShouldCanonResult::CanonImplicit | ShouldCanonResult::Visit => canon(s, it, &arg)?,
             ShouldCanonResult::CanonInst => {
-                if let Some((g, prop, h)) = nested_app(&arg, NESTED_DECIDABLE.get()) {
+                if let Some((g, prop, h)) = nested_app(s, &arg, NESTED_DECIDABLE.get()) {
                     canon_inst_dec(s, it, &g, &prop, &h, &arg)?
-                } else if let Some((g, prop, h)) = nested_app(&arg, NESTED_PROOF.get()) {
+                } else if let Some((g, prop, h)) = nested_app(s, &arg, NESTED_PROOF.get()) {
                     canon_inst_prop(s, it, &g, &prop, &h, &arg)?
                 } else {
                     canon_inst(s, it, &arg, true)?
@@ -810,7 +810,7 @@ fn canon_match(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
 
 /// `canon.canonApp e`.
 fn canon_app(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
-    let (f, args) = spine(e);
+    let (f, args) = spine_m(meta(s), e);
     if let Some([alpha, c, i, a, b]) = app_of(&f, &args, ITE.get(), 5) {
         let (alpha, c, i, a, b) = (alpha.clone(), c.clone(), i.clone(), a.clone(), b.clone());
         return canon_ite(s, it, &f, &alpha, &c, &i, &a, &b);

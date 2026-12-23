@@ -4,7 +4,8 @@ open Lean
 /-! spec 014 FR83: two terms compared one way round, and then turned. Each side is a function of a proof
 of an equation, and the variable of the comparison has the type the right one's binder has: `t` computes
 for a proof that `g Q = 0`, not for one that `g ax = 0`, so that `t` is found different from `s`, and `s`
-equal to `t`. Each line is one declaration given to the kernel alone. -/
+equal to `t`. Each line is one declaration given to the kernel alone. The last ones ask again of two terms
+found different, once a part of them was found equal the other way round: Lean's kernel compares them again. -/
 
 noncomputable section
 def R (_ _ : Unit) : Prop := False
@@ -14,6 +15,9 @@ axiom ax : Acc R ()
 def g (p : Acc R ()) : Nat := Acc.rec (motive := fun _ _ => Nat) (fun _ _ _ => 0) p
 def second (_ y : Nat → Nat) : Nat → Nat := y
 def skip (_ : g Q = 0 → Nat) (n : Nat) : Nat := n
+def skipNat (_ : Nat) (n : Nat) : Nat := n
+axiom F : (g Q = 0 → Nat) → Nat
+axiom G : Nat → Nat
 end
 
 def nat := mkConst ``Nat
@@ -50,3 +54,14 @@ run_meta do
   check "found_different_and_turned" (both (unread t s) (feq s t, frefl s))
   check "found_equal_and_turned" (both (unread s t) (feq t s, frefl t))
   check "found_different_and_asked_again" (both (unread t s) (feq t s, frefl t))
+  let F (x : Expr) := mkApp (mkConst ``F) x
+  let G (x : Expr) := mkApp (mkConst ``G) x
+  let skipped (x : Expr) := mkApp2 (mkConst ``skipNat) x zero
+  let unread (a b : Expr) := (eqn (skipped a) (skipped b), refl (skipped a))
+  let equal (a b : Expr) := (eqn a b, refl a)
+  check "under_a_function" (equal (F t) (F s))
+  check "under_a_function_turned" (equal (F s) (F t))
+  check "a_part_found_equal_before" (both (feq s t, frefl s) (equal (F t) (F s)))
+  check "found_different_then_a_part_equal" (both (unread (F t) (F s)) (both (feq s t, frefl s) (equal (F t) (F s))))
+  check "found_different_then_a_part_s_part_equal" (both (unread (G (F t)) (G (F s))) (both (feq s t, frefl s) (equal (G (F t)) (G (F s)))))
+  check "found_different_then_a_larger_part_equal" (both (unread (G (F t)) (G (F s))) (both (equal (F s) (F t)) (equal (G (F t)) (G (F s)))))

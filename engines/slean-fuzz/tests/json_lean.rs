@@ -73,6 +73,18 @@ fn deep() -> Vec<String> {
     ]
 }
 
+/// Whether `s` has a number that ends the process before Lean v4.36.0, stock Lean's as slean's: `10 ^ n` for an exponent
+/// `n` past 32 bits (`lean_nat_pow`).
+fn ends_the_process(s: &str) -> bool {
+    let past_32_bits = |after: &str| {
+        let after = after.strip_prefix('+').unwrap_or(after);
+        let end = after.find(|c: char| !c.is_ascii_digit());
+        let digits = after[..end.unwrap_or(after.len())].trim_start_matches('0');
+        !digits.is_empty() && digits.parse::<u32>().is_err()
+    };
+    slean_test_env::MINOR < 36 && s.split(['e', 'E']).skip(1).any(past_32_bits)
+}
+
 #[test]
 fn json_parse_matches_lean() {
     let Some(root) = slean_test_env::stock_lean() else {
@@ -87,6 +99,7 @@ fn json_parse_matches_lean() {
         .map(|i| String::from_utf8_lossy(&run::input("json", &seeds, i)).into_owned())
         .collect();
     inputs.extend(deep());
+    inputs.retain(|s| !ends_the_process(s));
     let dir = std::env::temp_dir().join(format!("slean-fuzz-json-lean-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut file = Vec::new();

@@ -533,7 +533,6 @@ fn buffers_hold_nothing_by_an_overlay_level_list() {
     let b1 = b.mk_bvar(1);
     let b2 = b.mk_bvar(2);
     let b3 = b.mk_bvar(3);
-    let b4 = b.mk_bvar(4);
 
     let eq_i1 = b.mk_pi(n_b, b1, prop, BinderInfo::Default);
     let eq_i2 = b.mk_pi(n_a, b0, eq_i1, BinderInfo::Default);
@@ -547,7 +546,7 @@ fn buffers_hold_nothing_by_an_overlay_level_list() {
     let m_t = b.mk_app(b3, b0);
     let pi_t = b.mk_pi(n_x, nat_c, m_t, BinderInfo::Default);
     let succ_n = b.mk_app(nat_succ_c, b1);
-    let m_succ_n = b.mk_app(b4, succ_n);
+    let m_succ_n = b.mk_app(b3, succ_n);
     let m_n = b.mk_app(b2, b0);
     let step_inner = b.mk_pi(n_x, m_n, m_succ_n, BinderInfo::Default);
     let step_ty = b.mk_pi(n_x, nat_c, step_inner, BinderInfo::Default);

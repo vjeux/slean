@@ -1,3 +1,4 @@
+-- min-lean: 4.34.0 (`Std.Internal.ForIn` is new there)
 import Std.Internal.ForIn.Basic
 import Init.Data.List.Control
 import Init.Data.Array.Basic

@@ -31,7 +31,7 @@ pub const LEANC_INTERNAL_FLAGS: &str = "--sysroot ROOT -nostdinc -isystem ROOT/i
 
 /// Linker flags for linking against Lean's static libraries (`getLinkerFlags' true`, spec 035
 /// FR10): Lean's `Std` and `Init` over slean's runtime, `libslean_rt_static.a`, in place of stock
-/// Lean's C++ runtime and library, GMP and libuv; a program that imports Lean or Lake links
+/// Lean's C++ runtime and library, GMP and libuv; a program that needs more of Lean links
 /// against slean's `libleanshared` instead (slean-ir's `exe_link`, which Lake's `compileExe` and
 /// leanc's links run).
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]

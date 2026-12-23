@@ -1,5 +1,5 @@
-//! The rules of the kernel that supported Lean versions have differently, as Lean v4.36.0 has them. `main` and every
-//! version branch has its own version of this file and the same callers, so that merging `main` into a branch
+//! The rules of the kernel that supported Lean versions have differently, as Lean v4.35.0 has them, which are v4.36.0's too: native evaluation went in v4.35.0 and every
+//! other rule here changed in v4.37.0. `main` and every version branch has its own version of this file and the same callers, so that merging `main` into a branch
 //! cannot change one of them unseen (spec 036 FR13): a rule that starts to differ moves here, and gets a file in
 //! slean-kernel-lean's `tests/data/kernel_rules/` with every version's answers (spec 036 FR12).
 

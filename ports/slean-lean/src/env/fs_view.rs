@@ -408,8 +408,8 @@ pub fn refresh_stamp(path: &Path) -> Option<FileIdentity> {
 pub struct PackHeader {
     /// A package pack's profile rather than a module pack's.
     pub package: bool,
-    /// The pack's content id (bytes 48..80), `None` when the file stops before it.
-    pub id: Option<[u8; 32]>,
+    /// Which pack it is (its content id is at bytes 48..80), `None` when the file stops before that.
+    pub key: Option<slean_pack::raw::Key>,
     /// Whether this slean reads it: a slean with its number made it (spec 017 FR73).
     pub ours: bool,
 }
@@ -422,7 +422,7 @@ pub fn pack_header(path: &Path) -> Option<PackHeader> {
     {
         return Some(PackHeader {
             package: pack.profile == slean_pack::format::Profile::Package as u8,
-            id: Some(pack.content_id),
+            key: Some(pack.key()),
             ours: true,
         });
     }
@@ -441,6 +441,7 @@ pub fn pack_header(path: &Path) -> Option<PackHeader> {
 }
 
 fn read_header(path: &Path) -> Option<PackHeader> {
+    use slean_olean::archive::Place;
     use std::io::Read as _;
     let mut head = [0u8; slean_pack::format::HEADER_LEN];
     let mut f = std::fs::File::open(path).ok()?;
@@ -457,8 +458,11 @@ fn read_header(path: &Path) -> Option<PackHeader> {
         return None;
     }
     Some(PackHeader {
-        package: n >= 16 && head[12] == slean_pack::format::Profile::Package as u8,
-        id: (n >= 80).then(|| head[48..80].try_into().expect("32 bytes")),
+        package: slean_pack::raw::is_package(&head[..n]),
+        key: head[..n]
+            .get(48..80)
+            .and_then(|id| Some((id.try_into().ok()?, Place::of(&f).ok()?)))
+            .map(|(id, place)| slean_pack::raw::Key::of_file(id, place)),
         ours: slean_pack::raw::is_ours(&head[..n]),
     })
 }

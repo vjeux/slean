@@ -18,7 +18,9 @@ use slean_term::*;
 use super::terms::ReadBack;
 use super::value::{EnvId, Sub, V};
 use super::{R, Vk};
-use crate::error::{Detail, Failure, KernelError, LocalDecl, Rejection, reject, reject_other};
+use crate::error::{
+    Detail, Failure, KernelError, LocalDecl, Rejection, decline, reject, reject_other,
+};
 use crate::expr::abstract_fvars;
 
 /// The checker of one inductive block (or of the quotient package) on `vk`, whose overlay holds
@@ -56,6 +58,8 @@ pub(crate) struct BlockTc<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader>
     safety: DefinitionSafety,
     /// The questions asked now go to one `type_checker` of Lean's ([`BlockTc::with_one_checker`]).
     one_checker: bool,
+    /// The terms that checker was given to check, in order ([`BlockTc::within_rec_depth`]).
+    checked: Vec<ExprId>,
 }
 
 impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT, L> {
@@ -93,6 +97,7 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
             shadowed: Vec::new(),
             safety: DefinitionSafety::Safe,
             one_checker: false,
+            checked: Vec::new(),
         }
     }
 
@@ -100,6 +105,7 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
     /// next. Every other question starts from nothing ([`Vk::forget_answers`]).
     pub(crate) fn with_one_checker<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
         self.vk.forget_answers();
+        self.checked.clear();
         self.one_checker = true;
         let r = f(self);
         self.one_checker = false;
@@ -352,6 +358,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         if self.vk.ex(e).loose_bvar_range() > 0 {
             return reject_other(super::terms::LOOSE_BVARS);
         }
+        self.within_rec_depth(e)?;
         self.run(|s| {
             let ab = s.abstract_own(e, s.fvars.len());
             s.begin(lparams);
@@ -359,6 +366,26 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
             let v = s.vk.eval(ab, s.env, Sub::ID)?;
             s.vk.check_v(v).map(|_| ())
         })
+    }
+
+    /// spec 014 FR31: a decline where Lean's kernel's calls to check `e` are nested past the scope's
+    /// recursion depth, by a `type_checker` of its own or the one that checked the terms before it
+    /// ([`BlockTc::with_one_checker`]).
+    fn within_rec_depth(&mut self, e: ExprId) -> R<()> {
+        let Some(limit) = self.vk.limits.rec_depth else {
+            return Ok(());
+        };
+        if !self.one_checker {
+            self.checked.clear();
+        }
+        self.checked.push(e);
+        let (st, first) = (&mut self.vk.st, super::terms::LOCAL_FVAR_BASE);
+        if crate::depth::nested_past(st, e, limit)
+            && crate::depth::past_limit(st, &self.checked, limit, first)
+        {
+            return decline(super::PAST_REC_DEPTH);
+        }
+        Ok(())
     }
 
     /// Whether the recursor rule `lhs` (the recursor applied to a constructor application) keeps
@@ -423,10 +450,9 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         self.fvar_index(fvar).map(|i| self.lctx[i])
     }
 
-    /// Whether this check is to open every local Lean's opens, for the local context of an exception; a
-    /// check that is not has it made again when it rejects ([`Vk::holed`]).
-    pub(crate) fn whole_context(&mut self) -> bool {
-        self.vk.holed |= !self.vk.holes_off;
+    /// Whether this check is to open every local Lean's opens, for the local context of an exception
+    /// ([`Vk::with_whole_context`]).
+    pub(crate) fn whole_context(&self) -> bool {
         self.vk.holes_off
     }
 

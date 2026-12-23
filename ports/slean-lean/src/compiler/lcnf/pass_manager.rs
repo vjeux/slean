@@ -313,25 +313,10 @@ pub mod instance_entries {
         m: &mut CoreM<'_>,
         decl_name: Name,
     ) -> Result<lean_types::lean::compiler::lcnf::pass_manager::PassInstaller, Exception> {
-        use crate::core::rt::core_m::CoreOps as _;
-        use crate::core::rt::trace::TraceM as _;
-        use lean_types::init::prelude::{Except, ExceptView};
-        let env = m.env();
-        let opts = m.options().clone();
-        let type_name = ["Lean", "Compiler", "LCNF", "PassInstaller"]
-            .iter()
-            .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
-        let r = Except::<LString, Obj>::from_obj(crate::env::environment::eval_const_check(
-            env, &opts, type_name, decl_name,
-        ));
-        let err = match r.view() {
-            ExceptView::Ok { a0 } => return Ok(Value::from_obj(a0.clone())),
-            ExceptView::Error { a0 } => a0.clone(),
-            _ => unreachable!("an Except"),
-        };
-        let msg = crate::data::vocab::message_format::string_to_message_data_port(err);
-        let msg = m.add_message_context(msg)?;
-        Err(Exception::error(m.ref_(), msg))
+        let type_name =
+            crate::elab::options::name_of(&["Lean", "Compiler", "LCNF", "PassInstaller"]);
+        crate::core::rt::monad_env::env_eval_const_check(m, type_name, &decl_name)
+            .map(Value::from_obj)
     }
 }
 

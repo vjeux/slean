@@ -162,34 +162,6 @@ pub fn check_opt_arg(opt_name: &LString, opt_arg: LOption<LString>) -> IoResult<
     }
 }
 
-/// `String.toNat? s` (`String.Slice.toNat?`): decimal digits, with `_` between digits.
-fn to_nat_q(s: &str) -> Option<Nat> {
-    let mut last_was_digit = false;
-    for c in s.chars() {
-        if c == '_' {
-            if !last_was_digit {
-                return None;
-            }
-            last_was_digit = false;
-        } else if c.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return None;
-        }
-    }
-    if !last_was_digit {
-        return None;
-    }
-    let ten = Nat::small(10);
-    Some(s.chars().fold(Nat::small(0), |n, c| {
-        if c == '_' {
-            n
-        } else {
-            n.mul(&ten).add(&Nat::small(c as usize - '0' as usize))
-        }
-    }))
-}
-
 /// `setConfigOption opts arg` (`-D name=value`): a registered option's value parsed by its
 /// declaration, any other one stored as a string (imports may register it later).
 #[lean_obj::lean_export("_private.Lean.Shell.0.Lean.setConfigOption", io, boxed)]
@@ -404,7 +376,9 @@ fn process_core(
         }
         'j' => {
             let arg = arg_of("j", &opt_arg)?;
-            let Some(num_threads) = to_nat_q(arg.as_str()) else {
+            let Some(num_threads) =
+                slean_init::core_data::init::data::string::slice::str_to_nat_q(arg.as_str())
+            else {
                 return throw_expected_numeric("j");
             };
             if num_threads < uint32_size() {
@@ -446,7 +420,9 @@ fn process_core(
         }
         's' => {
             let arg = arg_of("s", &opt_arg)?;
-            let Some(stack_size) = to_nat_q(arg.as_str()) else {
+            let Some(stack_size) =
+                slean_init::core_data::init::data::string::slice::str_to_nat_q(arg.as_str())
+            else {
                 return throw_expected_numeric("s");
             };
             let stack_size = stack_size
@@ -488,7 +464,9 @@ fn process_core(
         }
         'M' => {
             let arg = arg_of("M", &opt_arg)?;
-            let Some(val) = to_nat_q(arg.as_str()) else {
+            let Some(val) =
+                slean_init::core_data::init::data::string::slice::str_to_nat_q(arg.as_str())
+            else {
                 return throw_expected_numeric("M");
             };
             let lean_opts = set_nat_option(sh::MAX_MEMORY.get(), opts.lean_opts().clone(), val);
@@ -499,7 +477,9 @@ fn process_core(
         }
         'T' => {
             let arg = arg_of("T", &opt_arg)?;
-            let Some(val) = to_nat_q(arg.as_str()) else {
+            let Some(val) =
+                slean_init::core_data::init::data::string::slice::str_to_nat_q(arg.as_str())
+            else {
                 return throw_expected_numeric("T");
             };
             let lean_opts = set_nat_option(sh::TIMEOUT.get(), opts.lean_opts().clone(), val);
@@ -510,7 +490,9 @@ fn process_core(
         }
         't' => {
             let arg = arg_of("t", &opt_arg)?;
-            let Some(trust_level) = to_nat_q(arg.as_str()) else {
+            let Some(trust_level) =
+                slean_init::core_data::init::data::string::slice::str_to_nat_q(arg.as_str())
+            else {
                 return throw_expected_numeric("t");
             };
             if trust_level < uint32_size() {

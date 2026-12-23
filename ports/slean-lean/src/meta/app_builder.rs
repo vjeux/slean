@@ -3,11 +3,13 @@
 //! `mkCongrArg`, `mkCongrFun`, `mkCongr`, `mkEqNDRec`, …) and `mkAppM`/`mkAppOptM`, which elaborate
 //! a constant's implicit and instance arguments. `mkNoConfusion` and `mkProjection` stay compiled.
 
-use crate::core::rt::message::{indent_d, indent_expr, of_expr, of_list, of_name};
+use crate::core::rt::message::{indent_d, indent_expr, of_array_expr, of_expr, of_list, of_name};
 use crate::core::rt::trace::{
     add_trace, default_trace_result, is_tracing_enabled_for, with_trace_node,
 };
 use crate::core::rt::views::*;
+use crate::data::vocab::expr::app_arg_bang as app_arg;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::{self as lean, MetaResult};
@@ -180,10 +182,6 @@ pub fn is_app_of_arity(e: &Expr, n: &Name, k: usize) -> bool {
 /// `e.isRawNatLit`.
 pub fn is_raw_nat_lit(e: &Expr) -> bool {
     matches!(e.view(), ExprView::Lit { a0 } if matches!(a0.view(), lean_types::lean::expr::LiteralView::NatVal { .. }))
-}
-
-fn app_arg(e: &Expr) -> Expr {
-    crate::data::vocab::expr::app_arg_bang(e)
 }
 
 fn beta(f: &Expr, args: Vec<Expr>) -> Expr {
@@ -649,13 +647,6 @@ fn instantiate_rev_range(e: &Expr, begin: usize, args: &[Expr]) -> Expr {
     crate::meta::imports::instantiate_rev_range_slice(e, begin, args.len(), args)
 }
 
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("mkFreshExprMVar: a metavariable"),
-    }
-}
-
 /// `mkAppMArgs f fType xs`.
 fn mk_app_m_args(m: &mut MetaM<'_>, f: Expr, f_type: Expr, xs: &[Expr]) -> MetaResult<Expr> {
     let mut ty = f_type;
@@ -729,7 +720,7 @@ fn mk_app_m_args(m: &mut MetaM<'_>, f: Expr, f_type: Expr, xs: &[Expr]) -> MetaR
                         "too many explicit arguments provided to",
                         indent_expr(&f),
                         "\narguments",
-                        indent_d(msg_exprs(xs))
+                        indent_d(of_array_expr(&LArray::from_vec(xs.to_vec())))
                     );
                     return throw_app_builder_exception(m, N_MK_APP_M.get(), msg);
                 }
@@ -913,7 +904,7 @@ fn mk_app_opt_m_aux(
                             lean_types::init::data::format::basic::Format::line()
                         }),
                         "arguments",
-                        msg_exprs(&given)
+                        of_array_expr(&LArray::from_vec(given))
                     );
                     return throw_app_builder_exception(m, N_MK_APP_OPT_M.get(), msg);
                 }

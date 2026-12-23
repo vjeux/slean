@@ -816,6 +816,19 @@ fn platform_version_and_io_error_entries_answer() {
             "file already exists",
         );
         kind(lean_decode_uv_error(-libc::EIO, name), 2, None, "i/o error");
+        // what the libuv of Lean v4.36.0 (1.48.0) has no text for, and its own number for what Linux doesn't have
+        for of in [
+            lean_decode_io_error(libc::ENOEXEC, name),
+            lean_decode_uv_error(-libc::ENOEXEC, name),
+        ] {
+            kind(of, 19, Some(b"f.txt"), "Unknown system error -8");
+        }
+        kind(
+            lean_decode_uv_error(-4028, name),
+            7,
+            None,
+            "inappropriate file type or format",
+        );
         // sizes by layout
         assert_eq!(lean_object_byte_size(name), lean_string_byte_size(name));
         assert_eq!(

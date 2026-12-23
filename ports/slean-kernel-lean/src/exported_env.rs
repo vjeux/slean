@@ -31,7 +31,7 @@ pub fn read(file: &std::path::Path) -> Result<ExportedEnv, String> {
     let export =
         slean_olean::ndjson::read_file_with(file, threads.min(mib.saturating_add(1)), opts)
             .map_err(|e| e.to_string())?;
-    let mut enc = Enc::new(&export.store);
+    let mut enc = Enc::of_export(&export.store);
     let mut map: HashMap<Name, LInfo> = HashMap::empty();
     let mut order: Vec<Name> = Vec::with_capacity(export.decls.len());
     let mut add = |c: ConstantInfo| -> Result<(), String> {
@@ -73,6 +73,7 @@ mod tests {
     use lean_obj::LString;
     use lean_types::lean::declaration::ConstantInfoView;
     use lean_types::lean::expr::ExprView;
+    use lean_types::lean::level::LevelView;
 
     /// Axioms `T : Prop` and `t : T` and a theorem `th : T := t`, with `extra` lines after them.
     fn export(name: &str, extra: &str) -> std::path::PathBuf {
@@ -150,5 +151,78 @@ mod tests {
         let r = read(&dup);
         let _ = std::fs::remove_file(&dup);
         assert_eq!(r.err().as_deref(), Some("Duplicate declaration: t"));
+    }
+
+    /// spec 014 FR20: an export's names are the file's own. A store that the kernel's bridge fills marks a root
+    /// string that begins with a NUL with one more, and an export's store marks none. Read as marked, an axiom
+    /// called `propext` with a NUL in front was `propext` itself, so `lake check` permitted it, whatever it says.
+    #[test]
+    fn a_nul_in_front_of_an_exports_name_is_the_names_own() {
+        let path = export(
+            "nul",
+            r#"{"in":4,"str":{"pre":0,"str":"\u0000propext"}}
+{"in":5,"str":{"pre":0,"str":"propext"}}
+{"in":6,"str":{"pre":0,"str":"\u0000"}}
+{"in":7,"str":{"pre":4,"str":"\u0000x"}}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":4,"type":1}}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":5,"type":1}}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":6,"type":1}}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":7,"type":1}}
+"#,
+        );
+        let env = read(&path);
+        let _ = std::fs::remove_file(&path);
+        let env = env.expect("an export");
+        let order: Vec<Name> = env.const_order().iter().skip(3).cloned().collect();
+        let made_up = name("\0propext");
+        let below = Name::str(made_up.clone(), LString::new("\0x"));
+        assert!(order == vec![made_up, name("propext"), name("\0"), below]);
+    }
+
+    /// spec 014 FR20: nor does a name that is no axiom's lose its NUL: a theorem's, a universe parameter's where it
+    /// is declared and where it is used, a binder's.
+    #[test]
+    fn no_name_of_an_export_loses_its_nul() {
+        let path = export(
+            "nuls",
+            r#"{"in":4,"str":{"pre":0,"str":"\u0000th"}}
+{"in":5,"str":{"pre":0,"str":"\u0000u"}}
+{"in":6,"str":{"pre":0,"str":"\u0000x"}}
+{"in":7,"str":{"pre":0,"str":"f"}}
+{"il":1,"param":5}
+{"ie":3,"sort":1}
+{"forallE":{"binderInfo":"default","body":3,"name":6,"type":3},"ie":4}
+{"thm":{"all":[4],"levelParams":[],"name":4,"type":1,"value":2}}
+{"axiom":{"isUnsafe":false,"levelParams":[5],"name":7,"type":4}}
+"#,
+        );
+        let env = read(&path);
+        let _ = std::fs::remove_file(&path);
+        let env = env.expect("an export");
+        let order: Vec<Name> = env.const_order().iter().skip(2).cloned().collect();
+        assert!(order == vec![name("th"), name("\0th"), name("f")]);
+        let f = env.const_map().get(&name("f")).expect("f is declared");
+        let ConstantInfoView::AxiomInfo { val } = f.view() else {
+            panic!("f is an axiom");
+        };
+        let f = val.to_constant_val();
+        let params: Vec<Name> = f.level_params().iter().cloned().collect();
+        assert!(params == vec![name("\0u")]);
+        let ExprView::ForallE {
+            binder_name,
+            binder_type,
+            ..
+        } = f.r#type().view()
+        else {
+            panic!("f's type is a function type");
+        };
+        assert!(*binder_name == name("\0x"));
+        let ExprView::Sort { u } = binder_type.view() else {
+            panic!("its argument is a type");
+        };
+        let LevelView::Param { a0: p } = u.view() else {
+            panic!("of the declared universe");
+        };
+        assert!(*p == name("\0u"));
     }
 }

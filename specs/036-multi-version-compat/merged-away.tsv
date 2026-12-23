@@ -3,31 +3,47 @@ defeq_shadow_agree_dir/Agree.lean	-	e2e67c107a09	a file a test wrote at the root
 defeq_shadow_agree_dir/AgreeMeta.lean	-	05886b53cc81	a file a test wrote at the root when it ran there; the test writes it again itself
 defeq_shadow_agree_dir/AgreeNames.lean	-	e3869f33cb43	a file a test wrote at the root when it ran there; the test writes it again itself
 defeq_shadow_agree_dir/AgreeNamesMeta.lean	-	5534bb561f61	a file a test wrote at the root when it ran there; the test writes it again itself
+engines/slean-driver/src/session_server.rs	-	28bdd108bb02	main deleted the session server: the modules of a build run in Lake's own process
+engines/slean-ir/src/opt/cross_inline.rs	-	a57751fbabf8	main deleted cross-module inlining: a small function's parameters got wrong values
+engines/slean-ir/tests/typed_facts.rs	-	cb51e16f0193	main deleted the test with what it tested, compiled code that trusted what types say of numbers
+engines/slean-kernel/src/nbe/closed.rs	-	5fdd20517231	main deleted the kept values of closed constants: a theorem was accepted twice, then refused
+engines/slean-kernel/src/nbe/derive.rs	-	b01ec3915dc7	main deleted the derived rules: a comparison failed once a definition had unfolded 32 times
+engines/slean-kernel/src/nbe/region.rs	-	7eecd8741f9d	main deleted regions, off by default, which could use a variable's number again
+engines/slean-kernel/tests/closed_values.rs	-	363886d242d7	main deleted the test with what it tested, the kept values of closed constants
+engines/slean-kernel/tests/cold_proofs.rs	-	a491bd0db259	main deleted the test with what it tested, an export's proofs kept in a file
 engines/slean-rt/tests/version/io_errors.expected	-	a941a2faa48c	the test is back and asks stock Lean in its own run (spec 004 FR71), so no recorded output stays
 engines/slean-rt/tests/version/net_events.expected	-	f1a5bf7cc309	the test is back and asks stock Lean in its own run (spec 004 FR71), so no recorded output stays
 engines/slean-rt/tests/version/process.expected	-	f8c55d62ec65	the test is back and asks stock Lean in its own run (spec 004 FR71), so no recorded output stays
 explicit_boxing_unreachable_child.lean	-	2a99d8e4257e	a file a test wrote at the root when it ran there; the test writes it again itself
 interpretation_profiler_category_dir/Child.lean	-	46693dc58282	a file a test wrote at the root when it ran there; the test writes it again itself
+ports/slean-kernel-lean/src/spec.rs	-	5266397f94e8	main replaced speculative checks: one computed with a definition no check had accepted
+ports/slean-lake/src/build/cutoff.rs	-	7ed625de42ba	main deleted it: no build takes anything from an earlier build's jobs, or from a file whose own import changed
+ports/slean-lake/src/build/path_free.rs	-	714da6e7304c	main deleted it: a package's checkouts share no module
+ports/slean-lake/src/plan/jobs.rs	-	88897923fe6f	main deleted it: no build takes anything from an earlier build's jobs, or from a file whose own import changed
 ports/slean-lake/tests/stale_code.rs	-	fb2bc0920d4b	main's stale-code-check holds the case and more: a constant and a function two imports below, edited twice, the workspace built each time, native_decide of the old value refused; plain and module files, .slean and .olean
+ports/slean-lean/src/elab/throw.rs	-	a6bac1c2ac9d	main deleted it: one throw_error in core/rt/monad_env.rs serves every monad, with the context Lean gives each
+ports/slean-lean/src/meta/whnf_shadow.rs	-	a1781a8b9f50	the file is meta/arena.rs since main renamed it
+ports/slean-lean/src/simp/simp_reject.rs	-	7d6f841848ac	main deleted it with the port of simp's algorithm: the native engine compares terms itself
+ports/slean-lean/src/simp/specializations.rs	-	1412f07f0c74	main deleted it: no compiled code calls these exports
+ports/slean-lean/src/sym/elab/pre_definition/inhabited_defaults.rs	-	e52c097b6d86	main deleted it with the tactic code that alone used it
 engines/slean-base/src/env.rs	LOG_AREAS	38ac9952ff20	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 engines/slean-ir/src/fileenv.rs	FileEnv	b197733bf509	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 engines/slean-ir/src/fileenv.rs	empty	edfb3f4718d4	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 engines/slean-ir/src/fileenv.rs	load_module	8f5d55900e60	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 engines/slean-ir/src/fileenv.rs	facts	bdcae9e2fa23	main's newer form of what the branch had from an older main; no rule of a Lean version in it
-engines/slean-ir/src/interp.rs	recorded_session_envs	deb4b91bd32f	main's newer form of what the branch had from an older main; no rule of a Lean version in it
+engines/slean-ir/src/interp.rs	recorded_session_envs	c92b6406b1b9	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 engines/slean-ir/src/jit/aot.rs	compile_module_with	9e81237fca2f	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 engines/slean-ir/src/jit/aot.rs	compile_module_with	e5387e15ea6d	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 engines/slean-ir/src/jit/aot.rs	compile_module_with	f6f0967ccf13	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 engines/slean-ir/src/jit/mod.rs	Jit	a7365860600e	main's newer form of what the branch had from an older main; no rule of a Lean version in it
-engines/slean-ir/src/opt/cross_inline.rs	-	d54c7b9a7ac0	an import that nothing here needs any more
 engines/slean-ir/src/opt/mod.rs	subst_vars	5b45662ce735	main's newer form of what the branch had from an older main; no rule of a Lean version in it
-engines/slean-kernel/src/nbe/conv.rs	def_eq	b0f8f08eb0a1	the kernel is main's; what Lean versions have differently is in nbe/rules.rs, which is the branch's
-engines/slean-kernel/src/nbe/conv.rs	lazy_delta_step_in	14df49bf06a6	the kernel is main's; what Lean versions have differently is in nbe/rules.rs, which is the branch's
-engines/slean-kernel/src/nbe/whnf.rs	reduce_ind_rec	7d5af68865e6	a comment, or its words
+engines/slean-kernel/src/nbe/conv.rs	def_eq	f478ee686a8a	the kernel is main's, nbe/rules.rs included: Lean v4.35.0 and v4.36.0 have the same kernel rules, and what the branch had here was slean's own
+engines/slean-kernel/src/nbe/conv.rs	lazy_delta_step_in	14df49bf06a6	the kernel is main's, nbe/rules.rs included: Lean v4.35.0 and v4.36.0 have the same kernel rules, and what the branch had here was slean's own shortcut
 engines/slean-olean-abi/src/lib.rs	LEAN_SHORT_VERSION	656ab6ea2782	said once now, in slean-base's lean_release.rs, which is the branch's
 engines/slean-olean/src/export.rs	export	fbb883bf5c62	said once now, in slean-base's lean_release.rs, which is the branch's
 engines/slean-olean/src/ndjson/read.rs	parse_chunk	dbcfa49d5f54	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 engines/slean-oracle/src/corpora/lean_tests.rs	URL	1a79f96b55e7	said once now, in slean-base's lean_release.rs, which is the branch's
+engines/slean-pack/src/install.rs	temp_beside	b257523d76d2	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 engines/slean-rt-core/src/init.rs	lean_system_platform_emscripten	242b0dd2a6dc	said once now, in slean-base's lean_release.rs, which is the branch's
 engines/slean-rt-core/src/lean_data.rs	LEAN_VERSION_MINOR	e14b40e6746f	said once now, in slean-base's lean_release.rs, which is the branch's
 engines/slean-rt-core/src/lean_data.rs	LEAN_MANUAL_ROOT	b742ceb2da58	said once now, in slean-base's lean_release.rs, which is the branch's
@@ -44,9 +60,8 @@ ports/slean-frontend/src/leanchecker/fast.rs	check	f459ee524a41	main's newer for
 ports/slean-frontend/src/leanchecker/fast.rs	check	f2698be3923a	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 ports/slean-init/src/core_data/init/meta/defs.rs	GITHASH	0e3423d63ac4	said once now, in slean-base's lean_release.rs, which is the branch's
 ports/slean-lake/src/build/actions.rs	compile_lean_module	7e6277d074de	main's newer form of what the branch had from an older main; no rule of a Lean version in it
-ports/slean-lake/src/build/cutoff.rs	enabled	8187311d0690	main deleted it: no build takes anything from an earlier build's jobs, or from a file whose own import changed
 ports/slean-lake/src/build/module_imports.rs	archived_lib_job	ae8f6f10734e	main's newer form of what the branch had from an older main; no rule of a Lean version in it
-ports/slean-lake/src/build/module_imports.rs	unpack_ltar_in	20f71ba80034	main's newer form of what the branch had from an older main; no rule of a Lean version in it
+ports/slean-lake/src/build/module_imports.rs	unpack_ltar_in	328a8d9b107b	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 ports/slean-lake/src/build/module_imports.rs	restore_native_in	956eb4ad0ca5	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 ports/slean-lake/src/build/module_imports.rs	restore_native_in	64f37d943166	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 ports/slean-lake/src/build/module_imports.rs	restore_native_in	1b988b6d5e50	main's newer form of what the branch had from an older main; no rule of a Lean version in it
@@ -55,7 +70,7 @@ ports/slean-lake/src/build/module_imports.rs	restore_native_in	b14bc66e09a3	main
 ports/slean-lake/src/build/module_imports.rs	restore_native_in	7ae4eab3ca40	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 ports/slean-lake/src/build/module_imports.rs	restore_native_in	89002614b617	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 ports/slean-lake/src/build/module_imports.rs	restore_native_in	797a4c044ab0	main's newer form of what the branch had from an older main; no rule of a Lean version in it
-ports/slean-lake/src/build/module_imports.rs	ElabPlan	f8798596812d	main's newer form of what the branch had from an older main; no rule of a Lean version in it
+ports/slean-lake/src/build/module_imports.rs	ElabPlan	318b5eff3442	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 ports/slean-lake/src/build/module_imports.rs	elab_fetch_prepare	152529bce7f4	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 ports/slean-lake/src/build/module_imports.rs	elab_fetch_prepare	b2e14399bf91	main deleted it: no build takes anything from an earlier build's jobs, or from a file whose own import changed
 ports/slean-lake/src/build/module_imports.rs	elab_fetch_prepare	937024a1d19f	main's newer form of what the branch had from an older main; no rule of a Lean version in it
@@ -64,13 +79,8 @@ ports/slean-lake/src/build/module_imports.rs	elab_fetch_prepare	5b158de1dc90	mai
 ports/slean-lake/src/build/module_imports.rs	cut_off_in	435741aa3e2f	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 ports/slean-lake/src/build/module_imports.rs	cut_off_in	784ab098983c	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 ports/slean-lake/src/build/module_imports.rs	elab_run_compile	7b2c65cf44a5	main's newer form of what the branch had from an older main; no rule of a Lean version in it
-ports/slean-lake/src/build/module_imports.rs	pack_ltar_in	dd81efca0c5c	main's newer form of what the branch had from an older main; no rule of a Lean version in it
-ports/slean-lake/src/build/module_imports.rs	pack_ltar_in	feb8778c54df	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 ports/slean-lake/src/build/module_imports.rs	rec_build_ir_to_o	bf8f39f74d0e	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 ports/slean-lake/src/build/module_imports.rs	native_artifacts_in	a9b3d9beaa3b	main's newer form of what the branch had from an older main; no rule of a Lean version in it
-ports/slean-lake/src/build/path_free.rs	shareable	e1890d5b9494	main deleted it: no build takes anything from an earlier build's jobs, or from a file whose own import changed
-ports/slean-lake/src/plan/jobs.rs	capture	c2746d3fb59b	main deleted it: no build takes anything from an earlier build's jobs, or from a file whose own import changed
-ports/slean-lake/src/plan/jobs.rs	capture_cdn	056cac2695a1	main deleted it: no build takes anything from an earlier build's jobs, or from a file whose own import changed
 ports/slean-lean/src/compiler/lcnf/basic_ports.rs	let_value_update_fap_imp	2ca344795e4f	the export had no caller by its symbol; the function is what slean calls (abi-verify)
 ports/slean-lean/src/compiler/lcnf/basic_ports.rs	let_value_update_fap_imp	1dfc539c8f8e	the export had no caller by its symbol; the function is what slean calls (abi-verify)
 ports/slean-lean/src/compiler/lcnf/basic_ports.rs	let_value_update_pap_imp	8f3d1812eebe	the export had no caller by its symbol; the function is what slean calls (abi-verify)
@@ -87,8 +97,9 @@ ports/slean-lean/src/compiler/lcnf/simp/default_alt.rs	add_default_alt	c97d09300
 ports/slean-lean/src/compiler/lcnf/simp/default_alt.rs	add_default_alt	61dd8a9ee15f	v4.35.0's addDefaultAlt is in the file in the merge's own form (tests/lean/compat/v4_35/compiler_v4_35.lean)
 ports/slean-lean/src/core/rt/compat.rs	persistent_ext_modify_state	6e94092dfbc2	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 ports/slean-lean/src/core/rt/compat.rs	persistent_ext_modify_state	7eb970e35f85	main's newer form of what the branch had from an older main; no rule of a Lean version in it
-ports/slean-lean/src/data/util/path.rs	dir_holds_root	700c743c7676	main's newer form of what the branch had from an older main; no rule of a Lean version in it
+ports/slean-lean/src/data/util/path.rs	dir_holds_root	26f3ab7603ff	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 ports/slean-lean/src/data/util/path.rs	dir_holds_root	2d021be4fb7f	main's newer form of what the branch had from an older main; no rule of a Lean version in it
+ports/slean-lean/src/data/util/path.rs	find_olean	2ae23767614e	main's form of the search; v4.35.0's `findOLean` keeps no roots between calls, and nor does this one
 ports/slean-lean/src/doc/elab/doc_string.rs	as_named	dc612cc3182e	the export had no caller by its symbol; the function is what slean calls (abi-verify)
 ports/slean-lean/src/doc/elab/doc_string.rs	mk_arg_val	0de816572cde	v4.35.0's doc arguments are read by the merge's own form (tests/lean/compat/v4_35/verso_doc_extensions.lean, verso_kw_only_code.lean)
 ports/slean-lean/src/doc/elab/doc_string.rs	mk_arg_val	987b997fbaf9	v4.35.0's doc arguments are read by the merge's own form (tests/lean/compat/v4_35/verso_doc_extensions.lean, verso_kw_only_code.lean)
@@ -135,8 +146,10 @@ ports/slean-lean/src/env/environment.rs	persistent_modify_state_export	c254694c8
 ports/slean-lean/src/env/environment.rs	find_non_thm_with	30afd5417ab8	nothing calls it any more
 ports/slean-lean/src/env/fs_view.rs	IMPORTS	385ff148362d	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 ports/slean-lean/src/env/fs_view.rs	begin_import_in	67f0933a8911	main's newer form of what the branch had from an older main; no rule of a Lean version in it
-ports/slean-lean/src/env/pack_read.rs	package_holds_root	6dae272e6950	main's newer form of what the branch had from an older main; no rule of a Lean version in it
-ports/slean-lean/src/env/pack_read.rs	package_holds_root	0885b8cb4823	main's newer form of what the branch had from an older main; no rule of a Lean version in it
+ports/slean-lean/src/env/pack_read.rs	package_holds_root	2a450a118fa3	main's newer form of what the branch had from an older main; no rule of a Lean version in it
+ports/slean-lean/src/env/pack_read.rs	package_holds_root	f526bb5384c7	main's newer form of what the branch had from an older main; no rule of a Lean version in it
+ports/slean-lean/src/env/reducibility_attrs.rs	statuses_from_imports_only	2ac7a49478dc	main took the function out with the saved trees of library search (spec 017 FR76); no rule of a Lean version in it
+ports/slean-lean/src/env/reducibility_attrs.rs	imported_extra_statuses	6123bd9626c3	main took the function out with the saved trees of library search (spec 017 FR76); no rule of a Lean version in it
 ports/slean-lean/src/grind/arena_bridge.rs	-	aa8c3f89c36d	an import that nothing here needs any more
 ports/slean-lean/src/grind/arena_bridge.rs	reset_for	41168f6f05e2	nothing calls it any more
 ports/slean-lean/src/grind/arena_bridge.rs	validate_or_reset	a84ab8d4b6a3	nothing calls it any more
@@ -194,15 +207,19 @@ ports/slean-lean/src/meta/synth_instance.rs	get_instances	42d64f7ac8dd	main's ne
 ports/slean-lean/src/meta/synth_instance.rs	mk_fresh_expr_mvar	b7fd8bf78739	no trace or message of v4.35.0's is lost: the search is the engine's, its messages compared by Lean's own suite
 ports/slean-lean/src/meta/synth_instance.rs	apply_abstract_result_q	eaefa398ba88	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 ports/slean-lean/src/meta/synth_shadow.rs	nested_stamp	7b8e06c0770f	no trace or message of v4.35.0's is lost: the search is the engine's, its messages compared by Lean's own suite
+ports/slean-lean/src/meta/synth_shadow.rs	materialize	1c4928a6ea4d	main's form, without the local instances; v4.35.0's cache key is made where a query is looked up
 ports/slean-lean/src/meta/synth_shadow.rs	keep	60442d2e4407	main's newer form of what the branch had from an older main; no rule of a Lean version in it
-ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_find	ad903ca7ab85	main's newer form of what the branch had from an older main; no rule of a Lean version in it
+ports/slean-lean/src/meta/synth_shadow.rs	with_base_synth	0b99c13e0ec6	main opens a resolution's state in one place (`resolution`), and keeps no answers of its own between questions
+ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_find	cb0ab669b786	v4.35.0's cache as main's engine asks it now: looked up under the raw key alone
+ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_find	1d887589b843	v4.35.0's cache as main's engine asks it now: looked up under the raw key alone
+ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_find	74186d0c4206	v4.35.0's cache as main's engine asks it now: looked up under the raw key alone
+ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_find	b72970fd3fd3	main's newer form of what the branch had from an older main; no rule of a Lean version in it
+ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_find	acf29eebc50f	main's newer form of what the branch had from an older main; no rule of a Lean version in it
 ports/slean-lean/src/meta/unification_hint.rs	try_unification_hints	969f25b917bd	no trace or message of v4.35.0's is lost: the search is the engine's, its messages compared by Lean's own suite
 ports/slean-lean/src/meta/unification_hint.rs	recorded_hints_tree	cdbff6d48df7	nothing calls it any more
-ports/slean-lean/src/meta/whnf_shadow.rs	mdata_eq	bf99af4fd8e4	the file is meta/arena.rs since main renamed it; the text is there
-ports/slean-lean/src/meta/whnf_shadow.rs	log_mark	1ddde73371ec	the warnings are part of the state that main's save_state keeps
-ports/slean-lean/src/meta/whnf_shadow.rs	reduce_rec	a481d50d2a9c	the file is meta/arena.rs since main renamed it; the text is there
 ports/slean-lean/src/parser/safe/doc.rs	as_string_fn_with	ca4d3f0b5829	the same parser, main's form with v4.35.0's rules around it (tests/lean/compat/v4_35, Lean's own suite)
 ports/slean-lean/src/parser/safe/doc_entries.rs	skip_fn	1d66ce0d5f00	the export had no caller by its symbol; the function is what slean calls (abi-verify)
+ports/slean-lean/src/parser/safe/doc_entries.rs	lookahead_unordered_list_indicator	d8cd6edec342	v4.35.0's `forDocString`, with main's record that the command read the file's text
 ports/slean-lean/src/parser/safe/doc_extension.rs	get_doc_string_text	50bf11aab50a	the same parser, main's form with v4.35.0's rules around it (tests/lean/compat/v4_35, Lean's own suite)
 ports/slean-lean/src/parser/safe/doc_extension.rs	throw	f411d4405b0c	the same parser, main's form with v4.35.0's rules around it (tests/lean/compat/v4_35, Lean's own suite)
 ports/slean-lean/src/parser/safe/doc_extension.rs	add_doc_string_core	a461d76de1fd	the same parser, main's form with v4.35.0's rules around it (tests/lean/compat/v4_35, Lean's own suite)
@@ -222,10 +239,8 @@ ports/slean-lean/src/server/server/file_worker/widget_requests.rs	find_tagged_te
 ports/slean-lean/src/server/server/file_worker/widget_requests.rs	find_tagged_text_matches_e	70ef8f453034	the export had no caller by its symbol; the function is what slean calls (abi-verify)
 ports/slean-lean/src/server/server/file_worker/widget_requests.rs	unfold_message_data_traces_containing_e	3929c24f54e0	the export had no caller by its symbol; the function is what slean calls (abi-verify)
 ports/slean-lean/src/server/server_startup.rs	widget_module_lam_3	1457e1cd1891	nothing calls it any more
-ports/slean-lean/src/simp/rewrite.rs	check_def_eq_attr	2981998aafbd	main has it at a new place, and reads debug.tactic.simp.checkDefEqAttr with its next repair of simp
-ports/slean-lean/src/simp/rewrite.rs	check_def_eq_attr	9c8e6671c952	main has it at a new place, and reads debug.tactic.simp.checkDefEqAttr with its next repair of simp
-ports/slean-lean/src/simp/simp_reject.rs	rigid_mismatch	2b4b22e13b39	grind keeps this in the engine's store now (egraph_store, sym_store)
-ports/slean-lean/src/simp/specializations.rs	-	94da95be7a31	an import that nothing here needs any more
+ports/slean-lean/src/simp/rewrite.rs	check_def_eq_attr	2981998aafbd	nothing reads debug.tactic.simp.checkDefEqAttr on main either: the warnings are missing on every version, on the list for the fix round
+ports/slean-lean/src/simp/rewrite.rs	check_def_eq_attr	9c8e6671c952	nothing reads debug.tactic.simp.checkDefEqAttr on main either: the warnings are missing on every version, on the list for the fix round
 ports/slean-lean/src/sym/bv_decide/reflect/basic.rs	with_bv_logical_cache	153123b54557	the export had no caller by its symbol; the function is what slean calls (abi-verify)
 ports/slean-lean/src/sym/bv_decide/reflect/basic.rs	get_hyps	4c51d0ae025c	the export had no caller by its symbol; the function is what slean calls (abi-verify)
 ports/slean-lean/src/sym/canon.rs	-	122703dbb690	an import that nothing here needs any more
@@ -233,6 +248,9 @@ ports/slean-lean/src/sym/canon.rs	-	a365880424be	an import that nothing here nee
 ports/slean-lean/src/sym/canon.rs	mk_const0	82e2c8993809	grind keeps this in the engine's store now (egraph_store, sym_store)
 ports/slean-lean/src/sym/canon.rs	with_caching	4e86c2627682	grind keeps this in the engine's store now (egraph_store, sym_store)
 ports/slean-lean/src/sym/canon.rs	with_caching	49756c01d6d4	grind keeps this in the engine's store now (egraph_store, sym_store)
+ports/slean-lean/src/sym/pattern.rs	mvar_id_bang	33ad38534933	one `mvarId!` in data/vocab/expr.rs, with v4.35.0's position
+ports/slean-lean/src/sym/simp/app.rs	app_fn_bang	f2fde7ceed06	one `appFn!` in data/vocab/expr.rs, with v4.35.0's position
+ports/slean-lean/src/sym/sym_m.rs	fvar_id_bang	02af2e8860e1	one `fvarId!` in data/vocab/expr.rs, with v4.35.0's position
 ports/slean-lean/src/sym/sym_m.rs	sym_m_run	278b709ad871	the state has as many fields as v4.35.0's SymM.State (lean-types)
 ports/slean-lean/src/tactic/elab/tactic/builtin_tactic.rs	eval_choice_aux	39bc77941e52	the same choice in main's form (Lean's own suite)
 ports/slean-lean/src/tactic/elab/tactic/builtin_tactic.rs	eval_choice_aux	38371c8d85d6	the same choice in main's form (Lean's own suite)
@@ -246,9 +264,12 @@ ports/slean-lean/src/tactic_meta/grind_elab/d_simp.rs	entry_add_d_simp_args	bbca
 ports/slean-lean/src/tactic_meta/grind_elab/main_.rs	eval_grind	c826b079c901	v4.35.0's grind elaborator in the merge's own form
 ports/slean-lean/src/tactic_meta/grind_elab/sym.rs	entry_add_extra_theorems	27373d307bba	the export had no caller by its symbol; the function is what slean calls (abi-verify)
 ports/slean-lean/src/tactic_meta/grind_elab/sym.rs	entry_mk_simp_default_methods	70895ca0c6e8	the export had no caller by its symbol; the function is what slean calls (abi-verify)
+ports/slean-lean/src/tactic_meta/meta/tactic/fun_ind.rs	positions_group_and_sort	d9e0f1de71b5	one `groupAndSort` in elab/pre_definition/structural/basic.rs, whose position both versions share
+ports/slean-lean/src/tactic_meta/meta/tactic/fun_ind.rs	derive_induction_structural_do_realize	f6b4aceea689	the assertion's text as Lean prints it, with the comment after it; v4.35.0's source has the same
+ports/slean-lean/src/tactic_meta/meta/tactic/fun_ind.rs	derive_induction_structural_body	12374b2f4540	the assertion's text as Lean prints it, with the comment after it; v4.35.0's source has the same
 ports/slean-meta-arena/src/defeq.rs	check_point	9980442b4c31	the warnings are part of the state that main's save_state keeps
-ports/slean-meta-arena/src/defeq.rs	check_point	bc8f3150b696	the warnings are part of the state that main's save_state keeps
-ports/slean-meta-arena/src/defeq.rs	check_point	b1654edc747d	the warnings are part of the state that main's save_state keeps
+ports/slean-meta-arena/src/defeq.rs	check_point	b46de23279b1	what waits when a question stops is part of main's state; the warnings are too
+ports/slean-meta-arena/src/defeq.rs	check_point	fcc2d12ee7fb	what waits when a question stops is part of main's state; the warnings are too
 ports/slean-meta-arena/src/defeq.rs	is_def_eq_app_fallback	aea8ba95da19	the warnings are part of the state that main's save_state keeps
 ports/slean-meta-arena/src/defeq.rs	is_def_eq_app_fallback	a3e8713be768	the warnings are part of the state that main's save_state keeps
 ports/slean-meta-arena/src/rules.rs	-	3a66d9d2dec3	the header names v4.35.0; the rules are the branch's, with main's new ones in v4.35.0's form

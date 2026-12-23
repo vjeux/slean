@@ -67,7 +67,7 @@ mod tests {
     use super::*;
 
     /// spec 004 FR2: the landing gate runs all of Lean's tests: a decline beyond the standing
-    /// ones (3554.lean, rc_sticky, the two negative-literal Lake tests) is named and fails the gate.
+    /// ones (3554.lean, the two negative-literal Lake tests) is named and fails the gate.
     #[test]
     fn declines_beyond_the_standing_ones_fail_the_gate() {
         assert!(unexpected_declines(["tests/elab/3554.lean"]).is_empty());

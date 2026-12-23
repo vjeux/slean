@@ -391,7 +391,7 @@ pub fn changes(
         let ext_n = lean_types::compat::env_ext_name(ext);
         let ext_fp = keyed::ext_fp(&ext_n);
         let ext_name = name_str(&ext_n);
-        // Every later command is parsed with the parser the edit leaves, outside its recording.
+        // Every later command is parsed with the parser the edit leaves.
         if PARSER.contains(&ext_name.as_str()) {
             return Err("the edit changed the parser".into());
         }
@@ -511,9 +511,8 @@ fn compiler_extension(name: &str) -> bool {
         .any(|p| name.starts_with(p))
 }
 
-/// Extensions the parser reads (tokens, syntax kinds, categories, parsers): a command's parse is
-/// not in its recording, so a change to them (new notation, a `syntax` command) reaches every later
-/// command.
+/// Extensions Lean's own parsers read (tokens, syntax kinds, categories, parsers), for every command: a
+/// change to them (new notation, a `syntax` command) reaches every later one.
 pub const PARSER: &[&str] = &["Lean.Parser.parserExtension"];
 
 /// Extensions that elaboration reads only to avoid adding an entry twice (`extraModUses`, the

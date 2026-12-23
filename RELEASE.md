@@ -30,7 +30,7 @@ Before triggering any release workflow:
    - `cargo xtask slean --library-from-source` builds `100%` of vendored `stdlib/` from raw `.lean` sources with zero stock Lean.
    - `cargo check --workspace --all-targets --target x86_64-pc-windows-gnullvm` reports `0` errors.
    - **What users built before is built again (spec 017 FR73):** the commit that is cut has `release X.Y.Z` as the last line of `engines/slean-base/rebuilds.txt` (`release cut` refuses another). A release after any `Soundness-Fix:` or `Correctness-Fix:` has another number than the last one, and so reads another CDN channel, as it does after a bump of `cdn::REVISION`.
-   - **Fill that channel FIRST (critical):** with a toolchain of the cut commit, build and publish each project's objects (`cargo xtask cdn build`, then `cargo xtask cdn publish --repo vjeux/slean-cdn`), verify `cargo xtask lake-cdn-check`, and check on a machine without any cache that a new Mathlib project's `lake build` compiles none of Mathlib. Otherwise everybody who upgrades compiles all of it.
+   - **Fill that channel FIRST (critical):** otherwise everybody who upgrades compiles all of Mathlib. The objects hold what **stock Lean** compiled: in a checkout of each project at its tag, run `lake exe cache get` and then `lake build` with stock Lean, which compiles the few modules that Mathlib's cache lacks. `cargo xtask cdn build` with a toolchain of the cut commit packs them under the release's number (about 3 minutes for Mathlib) and refuses a module that slean compiled, and an object that names a path of the machine. Then `cargo xtask cdn publish --repo vjeux/slean-cdn`, `cargo xtask lake-cdn-check`, and check on a machine without any cache that a new Mathlib project's `lake build` compiles none of Mathlib.
    - Record the **full 40-character commit SHA** (`git rev-parse origin/main`). Never pass a short SHA to `release.yml` (`actions/checkout@v7` rejects short SHAs).
 
 ---
@@ -91,17 +91,17 @@ Never report sub-phase or single-file numbers without leading with these full en
 
 ### Track D — CDN Packs (`vjeux/slean-cdn`)
 
-If the pack format or core changed, build and publish each channel's packs in parallel using `cargo xtask cdn build` and `cargo xtask cdn publish --repo vjeux/slean-cdn` (`spec 035 FR18/FR22/FR23`).
+If the number, the pack format or the core changed, build and publish each channel's packs in parallel, from modules that stock Lean compiled (Stage 1, "Fill that channel FIRST"; `spec 035 FR18/FR22/FR23`).
 
 ---
 
 ## Stage 3 — Download, Final Verify & Publish (~15 min)
 
 Publishing runs only from a maintainer machine via `cargo xtask release publish` (never from GitHub Actions, `spec 035 FR1/FR2`), and only from a gated commit (`spec 035 DEC-19`). `release publish --finalize` refuses a version unless, at its release commit:
-- **the release gate passed (`FR34`):** the linux job of its `release.yml` run starts `release-gate.yml` (run name `gate <tag> at <commit>`) on its verified archive. That run's `slean-gate-<tag>` verdict must hold every check: `cargo test` of `slean-kernel`, `slean-kernel-lean`, `slean-meta-arena`, `slean-olean` and `slean-pack`; stock Lean's `leanchecker` on the archive's core written as `.olean` files; `oracle soundness-corpus` against stock Lean; and `oracle lean-tests --landing-gate --full-corpus` in four parts, every item passing or declined for a standing or documented reason. `cargo xtask release gate` runs any of them locally.
+- **the release gate passed (`FR34`) on the Linux archive that the release holds:** the verdict names it by its SHA-256. The gate runs on a large machine of ours, for an archive built there (step 1b), or on GitHub, where the linux job of the `release.yml` run starts `release-gate.yml` (run name `gate <tag> at <commit>`) on its verified archive. The verdict must hold every check: `cargo test` of `slean-kernel`, `slean-kernel-lean`, `slean-meta-arena`, `slean-olean` and `slean-pack`; stock Lean's `leanchecker` on the archive's core written as `.olean` files; `oracle soundness-corpus` against stock Lean; `errors-alone`; `own-files-check`; and `oracle lean-tests --landing-gate --full-corpus` in four parts, every item passing or declined for a standing or documented reason.
 - **every soundness fix of main is there (`FR35`):** each commit with a `Soundness-Fix: <id>` trailer, plus the fixes listed in `xtask/src/release_gate.rs`'s `SEEDED`, which landed before the trailer. Cherry-picks keep the trailer. A fix that does not apply to a version is marked on its branch by a commit with `Soundness-Fix-Inapplicable: <id> <why>`. `release cut` refuses the same way before any build starts.
 - **the notes claim only what the commit fixes (`FR36`):** see step 0.
-- **post-merge CI passed (`FR37`):** a green `ci.yml` run, which `release cut` starts on each version's branch.
+GitHub runs the release workflows and nothing else (`FR37`): `release cut` dispatches `release.yml` per version, its linux job dispatches the gate, and no workflow starts on a push or a pull request. The sweep and the whole runs are the behaviour evidence a release stands on.
 
 0. **Write the release notes (mandatory, `spec 035 FR31`), one file per Lean version.** Every release says what changed since the previous one, in Markdown. Write each version's notes from its own commits, not from `main`'s: a version branch does not carry every commit of `main`, and a release claims only the fixes its commit holds (1.9.0 first shipped `main`'s notes on all five versions and had to correct four of them). Before publishing, check every fix the notes name against that release's commit: its commit subject, or a line it adds.
    ```bash
@@ -113,10 +113,19 @@ Publishing runs only from a maintainer machine via `cargo xtask release publish`
    ```bash
    gh run download <run-id> -R vjeux/slean -D "target/release-downloads/v${VER}-slean.${REL}"
    ```
-2. Publish each version with its own notes: `cargo xtask release ship --version ${REL} --leans ${VER} --notes notes-${VER}.md` (or `release publish --draft --notes notes-${VER}.md`, `--attach`, `--finalize`):
+1b. Gate a Linux archive that was built here (`release cut --local-platforms linux`), in a clean checkout of its commit, with stock Lean of its version in `$STOCK`. The checks may run side by side:
+   ```bash
+   cargo xtask release gate --tests --tag "$TAG" --out target/slean-gate/tests
+   for check in stock-leanchecker soundness-corpus errors-alone own-files lean-tests; do
+     cargo xtask release gate "$ARCHIVE" --checks $check --stock "$STOCK" --out target/slean-gate/$check
+   done
+   cargo xtask release gate --merge target/slean-gate --tag "$TAG" --commit "$(git rev-parse HEAD)"
+   ```
+2. Publish each version with its own notes: `cargo xtask release ship --version ${REL} --leans ${VER} --notes notes-${VER}.md` (or `release publish --draft --notes notes-${VER}.md`, `--attach`, `--finalize`). A Linux archive built and gated here takes `--local DIR --gates target/slean-gate` too, and `--hold` attaches everything but leaves the draft for a last look:
    - Mark **only** `main`'s Lean version (`v4.36.0-slean.<X.Y.Z>`) as Latest (`spec 035 FR2`).
    - Tags are immutable: never overwrite or delete a published tag or archive.
    - Attach the bootstrapper (`slean-install-<platform>`) and combined `SHA256SUMS` alongside each platform's `.tar.zst`.
+   - A `ship` that stopped halfway has published nothing, and it can't be started again, since its draft is there: go on with `release publish --attach` for each file that's missing, then `--finalize`. A file that was uploaded without its checksum in the notes is deleted from the draft first.
 3. Run a clean end-user smoke install via `elan`:
    ```bash
    elan toolchain install "vjeux/slean:v4.36.0-slean.${REL}"

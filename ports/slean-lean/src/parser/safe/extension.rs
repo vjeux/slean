@@ -229,12 +229,14 @@ fn modify_field(s: State, i: usize, g: impl FnOnce(Obj) -> Obj) -> State {
 
 pub fn add_entry_impl(s: State, e: &Entry) -> State {
     use lean_types::init::prelude::ExceptView;
-    match e.view() {
+    let mut refused: Option<LString> = None;
+    let s = match e.view() {
         EntryView::Token { val } => modify_field(s, TOKENS_FIELD, |t| {
             match add_token_config(Trie::from_obj(t), val).view() {
                 ExceptView::Ok { a0 } => a0.clone().into_obj(),
                 ExceptView::Error { a0 } => {
-                    panic!("ParserExtension.addEntryImpl: {}", a0.as_str())
+                    refused = Some(a0.clone());
+                    Obj::boxed(0)
                 }
             }
         }),
@@ -283,12 +285,28 @@ pub fn add_entry_impl(s: State, e: &Entry) -> State {
             {
                 ExceptView::Ok { a0 } => a0.clone().into_obj(),
                 ExceptView::Error { a0 } => {
-                    panic!("ParserExtension.addEntryImpl: {}", a0.as_str())
+                    refused = Some(a0.clone());
+                    Obj::boxed(0)
                 }
             }
         }),
         EntryView::_Phantom(never, _) => match never {},
-    }
+    };
+    let Some(why) = refused else { return s };
+    crate::data::panic::panic_with_pos(
+        crate::lean_globals::lean::parser::extension::INST_INHABITED_STATE_DEFAULT
+            .get()
+            .clone(),
+        "Lean.Parser.Extension",
+        "Lean.Parser.ParserExtension.addEntryImpl",
+        if matches!(e.view(), EntryView::Token { .. }) {
+            166
+        } else {
+            176
+        },
+        29,
+        &format!("ParserExtension.addEntryImpl: {}", why.as_str()),
+    )
 }
 
 /// `{}`: empty Pratt parsing tables.

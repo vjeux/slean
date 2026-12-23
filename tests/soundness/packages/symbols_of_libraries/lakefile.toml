@@ -1,0 +1,23 @@
+# Precompiled libraries whose symbols are easy to mistake: a name with a component of one zero byte before a
+# number; an `@[extern]` of another module's `@[export]` that has a type for a parameter; the name of an inline
+# function of `lean.h` given to a function, which the C compiler refuses.
+name = "symbols_of_libraries"
+defaultTargets = ["Zero", "Exports", "Inline"]
+
+[[lean_lib]]
+name = "Zero"
+roots = ["Zero", "Zero.A", "Zero.B"]
+precompileModules = true
+
+[[lean_lib]]
+name = "Exports"
+roots = ["Exports", "Exports.A", "Exports.B"]
+precompileModules = true
+
+[[lean_lib]]
+name = "Inline"
+precompileModules = true
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckExports", "CheckInline", "CheckZero"]

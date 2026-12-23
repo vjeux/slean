@@ -112,3 +112,21 @@ theorem d2' (n : Nat) : f D2 n = n := by simp_all only [f_eq]
 def d3 (n : Nat) : { m : Nat // f D3 m = m ∧ True } := ⟨n, by simp only [f_eq, and_true]⟩
 attribute [semireducible] D3
 theorem d3' (n : Nat) : f D3 n = n := by simp only [f_eq]
+
+/-! In the middle of one `simp` call, by a simproc: the second `f D _` is asked again. -/
+
+def mark (n : Nat) : Nat := n
+def D := Nat
+run_meta do
+  let act (e : Expr) : SimpM Simp.Step := do
+    setReducibilityStatus ``D .reducible
+    return .visit { expr := e.appArg! }
+  let mut thms : SimpTheorems := {}
+  thms ← thms.addConst ``f_eq
+  let ctx ← Simp.mkContext (simpTheorems := #[thms]) (congrTheorems := ← getSimpCongrTheorems)
+  let procs := ({} : Simprocs).addCore #[.const ``mark 1, .star] `act (post := false) (.inl act)
+  let ask (n : Nat) := mkApp2 (mkConst ``f) (mkConst ``D) (mkNatLit n)
+  let e := mkApp2 (mkConst ``Nat.add) (mkApp2 (mkConst ``Nat.add) (ask 1)
+    (mkApp (mkConst ``mark) (mkNatLit 2))) (ask 3)
+  let (r, _) ← Simp.main e ctx (methods := Simp.mkDefaultMethodsCore #[procs])
+  logInfo m!"{r.expr}"

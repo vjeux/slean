@@ -166,47 +166,11 @@ pub fn eta_struct_expand_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<Expr>> {
     if crate::meta::infer_type::is_prop(m, &e_type)? {
         return Ok(None);
     }
-    let iv = match crate::meta::imports::environment_find_q(&env, &induct_name)
-        .as_ref()
-        .map(|c| c.view())
-    {
-        Some(ConstantInfoView::InductInfo { val }) => val.clone(),
-        _ => {
-            return throw(
-                m,
-                m!(
-                    "`",
-                    crate::data::vocab::message_format::of_const_name_port(
-                        induct_name.clone(),
-                        false
-                    ),
-                    "` is not an inductive type"
-                ),
-            );
-        }
-    };
+    let iv = crate::core::rt::monad_env::get_const_info_induct(m, induct_name.clone())?;
     let Some(ctor_name) = iv.ctors().iter().next().cloned() else {
         return Ok(None);
     };
-    let ctor = match crate::meta::imports::environment_find_q(&env, &ctor_name)
-        .as_ref()
-        .map(|c| c.view())
-    {
-        Some(ConstantInfoView::CtorInfo { val }) => val.clone(),
-        _ => {
-            return throw(
-                m,
-                m!(
-                    "`",
-                    crate::data::vocab::message_format::of_const_name_port(
-                        ctor_name.clone(),
-                        false
-                    ),
-                    "` is not a constructor"
-                ),
-            );
-        }
-    };
+    let ctor = crate::core::rt::monad_env::get_const_info_ctor(m, ctor_name.clone())?;
     let num_params = usize_of(ctor.num_params());
     let params: Vec<Expr> = e_type.get_app_args().into_iter().take(num_params).collect();
     let struct_info = crate::env::structure::get_structure_info_q(env, induct_name.clone());

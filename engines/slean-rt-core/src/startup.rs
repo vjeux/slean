@@ -188,33 +188,33 @@ unsafe fn initialize_impl(minimal: bool) {
         if minimal {
             initialize_minimal_core(builtin);
         } else {
-            // Initializing `Lean` registers the builtin elaborators and attributes, which live in
-            // leaf modules nothing imports. spec 035 FR33: a program linked against slean's
-            // `libleanshared` initializes the core the runtime calls here and its own imports from
-            // its initializer, the rest of `Lean` when it first needs it.
-            if LEAN_DEFERRED.load(Ordering::SeqCst) {
-                initialize_minimal_core(builtin);
-            } else {
-                consume_io_result(initialize_Lean(builtin));
-            }
             // spec 035 FR10: in a program linked against slean's libleanshared, the shims of the
             // Lean functions the library's Rust ports never define, compiled from IR: the stock
             // toolchain's bundled programs' (linked into the library, exported as
             // `slean_bundled_shim_initialize`) and the program's own (slean-ir's `exe_link`, beside
             // it, `slean_exe_shim_initialize`), initialized once Lean is (absent from every other
             // process).
-            for name in [
+            let shims = [
                 c"slean_bundled_shim_initialize",
                 c"slean_exe_shim_initialize",
-            ] {
-                let shim = crate::os::lookup_process_symbol(name);
-                if !shim.is_null() {
-                    let init = std::mem::transmute::<
-                        *mut core::ffi::c_void,
-                        unsafe extern "C" fn(u8) -> lean_obj_res,
-                    >(shim);
-                    consume_io_result(init(builtin));
-                }
+            ]
+            .map(|name| crate::os::lookup_process_symbol(name));
+            // Initializing `Lean` registers the builtin elaborators and attributes, which live in
+            // leaf modules nothing imports. spec 035 FR33: a program linked against slean's
+            // `libleanshared` initializes the core the runtime calls here and its own imports from
+            // its initializer, the rest of `Lean` when it first needs it. Not one with a shim: the
+            // shim's constants are computed next, before those imports, and read other modules'.
+            if LEAN_DEFERRED.load(Ordering::SeqCst) && shims.iter().all(|s| s.is_null()) {
+                initialize_minimal_core(builtin);
+            } else {
+                consume_io_result(initialize_Lean(builtin));
+            }
+            for shim in shims.into_iter().filter(|s| !s.is_null()) {
+                let init = std::mem::transmute::<
+                    *mut core::ffi::c_void,
+                    unsafe extern "C" fn(u8) -> lean_obj_res,
+                >(shim);
+                consume_io_result(init(builtin));
             }
         }
         register_interpreter_prefer_native();
@@ -561,10 +561,13 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
         static PARSING: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
         let parsing = PARSING.lock().unwrap_or_else(|e| e.into_inner());
         let mut shell_opts = lean_shell_options_mk(lean_box(0));
+        // spec 010 FR77: whether the command line gave `-j`, which its number alone doesn't say
+        let mut threads_asked = false;
         #[cfg(unix)]
         let rest_args: (c_int, *mut *mut c_char) = {
             use crate::shell_args::Next;
             let parsed = crate::shell_args::each_option(argc, argv, |c, optarg| {
+                threads_asked |= c == c_int::from(b'j');
                 let arg = match optarg {
                     None => lean_box(0),
                     Some(s) => {
@@ -608,6 +611,7 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
             }
             let mut parser = WinGetopt::new(raw_args);
             while let Some((c, opt_val)) = parser.next_opt() {
+                threads_asked |= c == c_int::from(b'j');
                 let arg = match opt_val {
                     None => lean_box(0),
                     Some(v) => {
@@ -654,8 +658,11 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
             crate::time_task::report_profiling_time("initialization", init_time.as_secs_f64());
         }
         lean_inc(shell_opts);
-        // (a session keeps the process's manager, with the shell's worker limit)
-        crate::task::init_or_resize_task_manager(lean_shell_options_get_num_threads(shell_opts));
+        // (a session keeps the process's manager)
+        crate::task::keep_or_init_task_manager(
+            lean_shell_options_get_num_threads(shell_opts),
+            threads_asked,
+        );
         let rest = rest_args;
         // Do not rely on OS thread stack size, as for Lean executables
         let job = SendPtr((rest, shell_opts));

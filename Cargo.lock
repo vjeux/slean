@@ -1232,7 +1232,6 @@ dependencies = [
  "blake3",
  "hashbrown 0.17.2",
  "num-bigint",
- "num-integer",
  "num-traits",
  "rustc-hash",
  "slean-base",
@@ -1362,7 +1361,6 @@ name = "slean-meta-arena"
 version = "0.0.0"
 dependencies = [
  "num-bigint",
- "num-integer",
  "num-traits",
  "rustc-hash",
  "serde_json",
@@ -1496,6 +1494,7 @@ dependencies = [
  "slean-base",
  "slean-init",
  "slean-rt",
+ "slean-test-env",
  "windows-sys 0.61.2",
 ]
 

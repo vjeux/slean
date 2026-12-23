@@ -34,8 +34,8 @@ use lean_types::lean::level::{Level, LevelMVarId, LevelMVarIdApi};
 use lean_types::{List, ListApi, Prod, ProdApi};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use slean_olean::decode as od;
-use slean_pack::format::{Ref, value_kind};
-use slean_pack::raw::{Consts, Error, Lists, Pack, ValueView, Values};
+use slean_pack::format::{Profile, Ref, value_kind};
+use slean_pack::raw::{Consts, Error, Key, Lists, Pack, ValueView, Values};
 use slean_pack::terms::TermTables;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -59,13 +59,12 @@ pub struct PackMat {
 type PartIndex = (Vec<slean_pack::adapter::PartInfo>, Chains);
 type Chains = HashMap<(u32, bool), Vec<u32>>;
 
-/// The process's [`PartIndex`] of `pack` (by content id), read now if no thread holds it.
+/// The process's [`PartIndex`] of `pack`, read now if no thread holds it.
 fn part_index(pack: &Pack) -> Result<std::sync::Arc<PartIndex>, String> {
     use slean_base::sync::{Arc, LazyLock, Mutex, Weak};
-    static HELD: LazyLock<Mutex<HashMap<[u8; 32], Weak<PartIndex>>>> =
-        LazyLock::new(Default::default);
+    static HELD: LazyLock<Mutex<HashMap<Key, Weak<PartIndex>>>> = LazyLock::new(Default::default);
     let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(i) = held.get(&pack.content_id).and_then(Weak::upgrade) {
+    if let Some(i) = held.get(&pack.key()).and_then(Weak::upgrade) {
         return Ok(i);
     }
     let parts = slean_pack::adapter::part_infos(pack).map_err(|e| e.to_string())?;
@@ -76,7 +75,7 @@ fn part_index(pack: &Pack) -> Result<std::sync::Arc<PartIndex>, String> {
     }
     held.retain(|_, w| w.strong_count() > 0);
     let index = Arc::new((parts, chains));
-    held.insert(pack.content_id, Arc::downgrade(&index));
+    held.insert(pack.key(), Arc::downgrade(&index));
     Ok(index)
 }
 
@@ -390,10 +389,10 @@ fn build_many(waiting: Vec<Arc<Deferred>>) {
     }
     let next = std::sync::atomic::AtomicUsize::new(0);
     slean_base::concurrency::spread(waiting.len(), |worker| {
-        let mut packs: HashMap<[u8; 32], Option<PackMat>> = HashMap::default();
+        let mut packs: HashMap<Key, Option<PackMat>> = HashMap::default();
         while let Some(d) = waiting.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
             let held = packs
-                .entry(d.pack.content_id)
+                .entry(d.pack.key())
                 .or_insert_with(|| PackMat::of(&d.path, d.pack.clone(), true).ok());
             match held {
                 Some(held) => d.build_with(held),
@@ -419,7 +418,7 @@ impl Deferred {
         let deferred = Arc::new(Deferred {
             array: lean_obj::Persistent::of(array).expect("a persistent array"),
             path,
-            number: number_of(pack.content_id),
+            number: number_of(pack.key()),
             pack,
             row,
             len,
@@ -490,11 +489,11 @@ impl Deferred {
 /// once a thread (a compactor builds thousands of arrays).
 fn deferred_pack(d: &Deferred) -> Option<Rc<PackMat>> {
     DEFERRED_OPEN.with(|o| {
-        if let Some(p) = o.borrow().get(&d.pack.content_id) {
+        if let Some(p) = o.borrow().get(&d.pack.key()) {
             return Some(p.clone());
         }
         let p = Rc::new(PackMat::of(&d.path, d.pack.clone(), false).ok()?);
-        o.borrow_mut().insert(p.pack.content_id, p.clone());
+        o.borrow_mut().insert(p.pack.key(), p.clone());
         Some(p)
     })
 }
@@ -518,10 +517,10 @@ fn single_table() -> &'static crate::sync::Mutex<HashMap<(usize, u32), lean_obj:
 }
 
 /// spec 015 FR74: the pack that holds the entries of `entries`, an imported entries array of a
-/// [`DEFERRED_EXTS`] extension, built or not: its path as the import found it, and its content id.
-pub fn deferred_source(entries: &LArray<Obj>) -> Option<(Arc<Path>, [u8; 32])> {
+/// [`DEFERRED_EXTS`] extension, built or not: its path as the import found it, and which pack it is.
+pub fn deferred_source(entries: &LArray<Obj>) -> Option<(Arc<Path>, Key)> {
     let d = deferred_at(entries.as_obj().addr())?;
-    Some((d.path.clone(), d.pack.content_id))
+    Some((d.path.clone(), d.pack.key()))
 }
 
 /// The value row of the entry named `name` among the deferred entries at row `row` of `pack` (a
@@ -562,19 +561,19 @@ fn deferred_row(pack: &Pack, row: u32, name: &Name) -> Result<Option<u32>, Error
     Ok(None)
 }
 
+/// A pack's value row, for a reader that maps the pack again: the pack's path, which pack it is, and the row.
+pub type RowIn = (Arc<Path>, Key, u32);
+
 /// spec 017 FR59: where the entry named `name` of the deferred marker `entries` is (a module's IR
-/// declarations), for a reader decoding it from the pack: the pack's path and content id, as the
-/// import found them (spec 015 FR64: a reader mapping the path again checks the id), and the
+/// declarations), for a reader decoding it from the pack: the pack's path and which pack it is, as the
+/// import found them (spec 015 FR64: a reader mapping the path again checks that), and the
 /// entry's value row, found building no name ([`deferred_row`]). `None` when `entries` is not a
 /// deferred marker, its entries were built already (read them), or its pack cannot be read;
 /// `Some(None)` when no entry has the name.
-pub fn find_deferred(
-    entries: &LArray<Obj>,
-    name: &Name,
-) -> Option<Option<(Arc<Path>, [u8; 32], u32)>> {
+pub fn find_deferred(entries: &LArray<Obj>, name: &Name) -> Option<Option<RowIn>> {
     let d = unbuilt(entries)?;
     let found = deferred_row(&d.pack, d.row, name).ok()?;
-    Some(found.map(|row| (d.path.clone(), d.pack.content_id, row)))
+    Some(found.map(|row| (d.path.clone(), d.pack.key(), row)))
 }
 
 /// spec 017 FR59: the entry named `name` of the entries the deferred marker `entries` stands for
@@ -751,19 +750,18 @@ impl SharedMemo {
     }
 }
 
-/// spec 017 FR54, FR58: process-wide weak registry of live [`SharedMemo`] tables keyed by package
-/// pack `content_id`. Concurrent imports across sessions share ONE memo table (with 8-byte
+/// spec 017 FR54, FR58: process-wide weak registry of live [`SharedMemo`] tables by package
+/// pack. Concurrent imports across sessions share ONE memo table (with 8-byte
 /// [`PersistentCell`] slots and 512-slot / 4 KiB chunks) instead of each thread allocating its own
 /// multi-GiB `Lazy` memo; once the last concurrent import calls [`release_open`], the last
 /// `Arc<SharedMemo>` drops and all chunk tables are freed immediately.
-fn shared_memos() -> &'static crate::sync::Mutex<HashMap<[u8; 32], std::sync::Weak<SharedMemo>>> {
-    static M: crate::sync::OnceLock<
-        crate::sync::Mutex<HashMap<[u8; 32], std::sync::Weak<SharedMemo>>>,
-    > = crate::sync::OnceLock::new();
+fn shared_memos() -> &'static crate::sync::Mutex<HashMap<Key, std::sync::Weak<SharedMemo>>> {
+    static M: crate::sync::OnceLock<crate::sync::Mutex<HashMap<Key, std::sync::Weak<SharedMemo>>>> =
+        crate::sync::OnceLock::new();
     M.get_or_init(Default::default)
 }
 
-fn shared_memo_for(id: [u8; 32], sizes: [usize; 7]) -> Arc<SharedMemo> {
+fn shared_memo_for(id: Key, sizes: [usize; 7]) -> Arc<SharedMemo> {
     let mut map = shared_memos().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(existing) = map.get(&id).and_then(std::sync::Weak::upgrade) {
         return existing;
@@ -863,8 +861,8 @@ impl<T> Lazy<T> {
 }
 
 thread_local! {
-    /// The packs this thread opened and keeps, by content id ([`PackMat::open`]).
-    static OPEN: std::cell::RefCell<HashMap<[u8; 32], Rc<PackMat>>> = Default::default();
+    /// The packs this thread opened and keeps ([`PackMat::open`]).
+    static OPEN: std::cell::RefCell<HashMap<Key, Rc<PackMat>>> = Default::default();
     /// The same packs by the path they were opened at, with that file's identity ([`identity`]):
     /// an import asks for one package pack once per module part, and a look at the file's metadata
     /// answers it, where reading the pack's header (its content id) opened the file each time
@@ -872,48 +870,44 @@ thread_local! {
     static OPEN_AT: std::cell::RefCell<
         HashMap<PathBuf, (crate::env::fs_view::FileIdentity, Rc<PackMat>)>,
     > = Default::default();
-    /// The packs this thread builds deferred entries from ([`deferred_pack`]), by content id.
-    static DEFERRED_OPEN: std::cell::RefCell<HashMap<[u8; 32], Rc<PackMat>>> = Default::default();
+    /// The packs this thread builds deferred entries from ([`deferred_pack`]).
+    static DEFERRED_OPEN: std::cell::RefCell<HashMap<Key, Rc<PackMat>>> = Default::default();
 }
 
-/// A mapped pack file, as the pack's bytes.
-struct Mapped(slean_olean::archive::ReadOnlyMap);
-
-impl AsRef<[u8]> for Mapped {
-    fn as_ref(&self) -> &[u8] {
-        &self.0
-    }
-}
-
-/// The mapping of the pack file at `path`, shared by the threads that open it while one holds it
+/// The pack in the file at `path`, its mapping shared by the threads that open it while one holds it
 /// (each mapping's pages count in the process's resident memory: 8 threads building a closure ahead
 /// mapping Mathlib's package pack each peaked at 32.8 GB resident, 9.0 GB once they ended); a file
 /// replaced since it was mapped (another inode, size or time) is mapped again. In a process running
 /// sessions a mapping outlives the packs holding it (spec 044 FR22): the next sessions map the same
 /// files, and each unmapping interrupts every processor running another of the process's threads.
-fn mapping(path: &Path) -> Result<slean_pack::raw::Backing, IoError> {
+fn mapping(path: &Path) -> Result<Pack, IoError> {
     mapping_with(path, false)
 }
 
 /// Like [`mapping`], but re-stats `path` directly (what `fs_view`'s import saw of it aside)
 /// and remaps if the file grew on disk (for instance after `lake_traces::fill_pack` appended a
 /// trailing section in place).
-fn mapping_fresh(path: &Path) -> Result<slean_pack::raw::Backing, IoError> {
+fn mapping_fresh(path: &Path) -> Result<Pack, IoError> {
     mapping_with(path, true)
 }
 
-fn mapping_with(path: &Path, fresh: bool) -> Result<slean_pack::raw::Backing, IoError> {
+fn mapping_with(path: &Path, fresh: bool) -> Result<Pack, IoError> {
     // spec 017 DEC-13: serve an in-memory compiled module directly from RAM with zero syscalls.
     if slean_pack::mem_store::is_enabled()
         && let Some((_, pack)) = slean_pack::mem_store::global().get_by_path(path)
     {
-        return Ok(pack.backing());
+        return Ok(Pack::clone(&pack));
     }
+    let pack = |m: Arc<Map>| match Pack::of_file(m) {
+        // (its header says more than the file holds, or it has grown since it was mapped)
+        Err(slean_pack::raw::Error::Truncated(_)) if !fresh => mapping_fresh(path),
+        r => r.map_err(|e| not_open(path, &e)),
+    };
     use crate::env::fs_view::{Facts, FileIdentity};
+    use slean_olean::archive::ReadOnlyMap as Map;
     // (the file's identity when mapped, the mapping, and in a process running sessions, a
     // reference that keeps it)
-    type Map = (FileIdentity, std::sync::Weak<Mapped>, Option<Arc<Mapped>>);
-    static MAPS: Facts<Map> = Facts::new();
+    static MAPS: Facts<(FileIdentity, std::sync::Weak<Map>, Option<Arc<Map>>)> = Facts::new();
     let identity = if fresh {
         crate::env::fs_view::refresh_stamp(path).ok_or_else(|| {
             std::fs::metadata(path)
@@ -929,14 +923,14 @@ fn mapping_with(path: &Path, fresh: bool) -> Result<slean_pack::raw::Backing, Io
         && held == identity
         && let Some(m) = m.upgrade()
     {
-        return Ok(m);
+        return pack(m);
     }
     let map =
         slean_olean::archive::map_readonly(path).ok_or_else(|| fail(path, &"cannot be mapped"))?;
-    let m = Arc::new(Mapped(map));
+    let m = Arc::new(map);
     let keep = lean_obj::session::enabled().then(|| m.clone());
     MAPS.put(path, (identity, Arc::downgrade(&m), keep));
-    Ok(m)
+    pack(m)
 }
 
 /// The identity of the file at `path`, asked of the file system once an import (spec 044 FR22), or
@@ -988,8 +982,8 @@ fn bad(m: String) -> Error {
 }
 
 impl PackMat {
-    /// The pack at `path`, opened once a thread and kept (a package pack: its modules share the
-    /// rows they reach; an import runs on one thread).
+    /// The pack at `path`: a package's opened once a thread and kept (its modules share the rows they reach; an
+    /// import runs on one thread); a module's own, which shares nothing, the caller's alone ([`PackMat::done`]).
     pub fn open(path: &Path) -> Result<Rc<PackMat>, IoError> {
         let identity = identity(path)?;
         let at = OPEN_AT.with(|o| {
@@ -1001,14 +995,17 @@ impl PackMat {
         if let Some(p) = at {
             return Ok(p);
         }
-        // By content id: the same pack linked into several directories (a CDN install's one
+        // By its file: the same pack linked into several directories (a CDN install's one
         // object for a workspace) is one memo, and a pack replaced at the same path is read again.
         let id = pack_id(path).ok_or_else(|| fail(path, &"not a pack"))?;
         let p = match OPEN.with(|o| o.borrow().get(&id).cloned()) {
             Some(p) => p,
             None => {
                 let p = Rc::new(PackMat::load(path)?);
-                OPEN.with(|o| o.borrow_mut().insert(p.pack.content_id, p.clone()));
+                if p.pack.profile != Profile::Package as u8 {
+                    return Ok(p);
+                }
+                OPEN.with(|o| o.borrow_mut().insert(p.pack.key(), p.clone()));
                 p
             }
         };
@@ -1016,33 +1013,28 @@ impl PackMat {
             o.borrow_mut()
                 .insert(path.to_path_buf(), (identity, p.clone()))
         });
-        // spec 017 FR54: where its rows can be built again ([`row_object`]).
-        pack_paths()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .entry(p.pack.content_id)
-            .or_insert_with(|| path.to_path_buf());
         Ok(p)
     }
 
-    /// [`PackMat::open`] of `path`, when the pack there is the one of content id `id`.
-    fn open_as(path: &Path, id: [u8; 32]) -> Option<Rc<PackMat>> {
+    /// The end of the last handle's use: the tables go. What they hold isn't released, which would look at each
+    /// object: it's the parts' (only the rows they reach are built), which are kept persistent.
+    fn done(self: Rc<PackMat>) {
+        if let Some(p) = Rc::into_inner(self) {
+            p.memo.into_inner().forget();
+        }
+    }
+
+    /// [`PackMat::open`] of `path`, when the pack there is `id`.
+    fn open_as(path: &Path, id: Key) -> Option<Rc<PackMat>> {
         let pack = PackMat::open(path).ok();
-        pack.filter(|p| p.pack.content_id == id)
+        pack.filter(|p| p.pack.key() == id)
     }
 
     /// The pack at `path`, mapped read-only, nothing built yet. Package packs share a single
-    /// process-wide [`SharedMemo`] keyed by `content_id` so concurrent sessions never duplicate
+    /// process-wide [`SharedMemo`] so concurrent sessions never duplicate
     /// multi-GiB memo tables; module packs use a short-lived local [`Lazy`] memo.
     pub fn load(path: &Path) -> Result<PackMat, IoError> {
-        let pack = match Pack::open(mapping(path)?) {
-            Ok(p) => p,
-            Err(slean_pack::raw::Error::Truncated(_)) => {
-                Pack::open(mapping_fresh(path)?).map_err(|e| not_open(path, &e))?
-            }
-            Err(e) => return Err(not_open(path, &e)),
-        };
-        Self::of(path, Arc::new(pack), true)
+        Self::of(path, Arc::new(mapping(path)?), true)
     }
 
     /// The pack `pack` of the file `path`. Without `allow_shared`, its memo is this thread's (cold
@@ -1062,10 +1054,8 @@ impl PackMat {
             n_consts as usize,
         ];
         // (spec 017 FR54: any pack's while its memo is kept, [`keep_memos`])
-        let memo = if allow_shared
-            && (pack.profile == slean_pack::format::Profile::Package as u8 || keeping_memos())
-        {
-            shared_memo_for(pack.content_id, sizes).memo()
+        let memo = if allow_shared && (pack.profile == Profile::Package as u8 || keeping_memos()) {
+            shared_memo_for(pack.key(), sizes).memo()
         } else {
             Memo {
                 strs: Table::Local(Lazy::new(sizes[0])),
@@ -1275,10 +1265,38 @@ pub fn package_packs(dir: &Path) -> Arc<Vec<PathBuf>> {
     })
 }
 
+/// The pack at `path` as an import opens it: the same bytes.
+pub fn open_pack(path: &Path) -> Result<Pack, IoError> {
+    mapping(path)
+}
+
+/// Where an import finds a module (spec 017 FR54, DEC-12).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Found {
+    /// In `.olean` files, the first of this path.
+    Files(PathBuf),
+    /// In the pack at this path, at this module row.
+    Pack(PathBuf, u32),
+}
+
+/// spec 017 FR74: where an import with the search path `sp` finds the module `m`, for a reader that has to
+/// read what an import reads (`leanchecker`).
+pub fn find_module(sp: &List<FilePath>, m: &Name) -> Result<Found, IoError> {
+    let olean = crate::data::util::path::find_olean_on(sp, m)?;
+    let olean = PathBuf::from(olean.to_string().as_str());
+    let pack = locate(m, &olean).map(|(pack, row)| Found::Pack(pack, row));
+    Ok(pack.unwrap_or(Found::Files(olean)))
+}
+
 /// Whether the file at `path` is a pack (a module pack or a package pack, raw or compact), by its
 /// header's magic.
 pub fn is_pack_file(path: &Path) -> bool {
     crate::env::fs_view::pack_header(path).is_some()
+}
+
+/// Whether the file at `path` is a module's own pack (raw or compact), by its header.
+pub fn is_module_pack(path: &Path) -> bool {
+    crate::env::fs_view::pack_header(path).is_some_and(|h| !h.package)
 }
 
 /// Whether the file at `path` is a package pack (raw or compact), by its header: the magic, then
@@ -1291,8 +1309,9 @@ pub fn is_package_pack(path: &Path) -> bool {
 /// (spec 017 DEC-12, every reader's order), as the import sees the file system.
 pub fn own_files(olean: &Path) -> slean_pack::held::Own {
     let is = |own: &Path| match crate::env::fs_view::pack_header(own) {
-        Some(h) if h.ours => slean_pack::held::Is::Pack,
-        Some(_) => slean_pack::held::Is::Other,
+        Some(h) if !h.ours => slean_pack::held::Is::Other,
+        Some(h) if h.package => slean_pack::held::Is::Package,
+        Some(_) => slean_pack::held::Is::Pack,
         None => slean_pack::held::Is::None,
     };
     slean_pack::held::own_by(olean, crate::env::fs_view::exists, is)
@@ -1382,8 +1401,8 @@ pub fn package_modules(dir: &Path) -> Vec<String> {
 /// `pkg` (`findOLean`'s root, `Init` of `Init.Data.List`), its roots read again only when its
 /// package packs change (spec 044 FR22: shared by a process's threads and sessions).
 pub fn package_holds_root(dir: &Path, pkg: &str) -> bool {
-    // (the packs read, by path and content id, and the roots they hold)
-    type Roots = (Vec<(PathBuf, Option<[u8; 32]>)>, HashSet<String>);
+    // (the packs read, each by its path and what it was, and the roots they hold)
+    type Roots = (Vec<(PathBuf, Option<Key>)>, HashSet<String>);
     static ROOTS: crate::env::fs_view::Facts<Arc<Roots>> = crate::env::fs_view::Facts::new();
     let packs: Vec<_> = package_packs(dir)
         .iter()
@@ -1483,7 +1502,7 @@ pub fn read_package(
         };
         match pack.module_row(m) {
             Ok(Some(row)) => {
-                let id = pack.pack.content_id;
+                let id = pack.pack.key();
                 let total = pack.part_count(row, ir);
                 let need = limit.min(total);
                 let _flight = match claim_or_wait_part((id, row, ir), need) {
@@ -1503,25 +1522,47 @@ pub fn read_package(
     None
 }
 
-/// The parts of the module pack at `path` ([`PackMat::parts_of`] of its one module), the pack
-/// unmapped afterwards (a module pack shares nothing with another).
+/// The parts of the module's own pack at `path` ([`PackMat::parts_of`] of its one module, [`Pack::open`]).
 pub fn read_parts(path: &Path, ir: bool, limit: usize) -> Result<Parts, IoError> {
-    let _flight = if let Some(id) = pack_id(path) {
-        match claim_or_wait_part((id, 0, ir), limit) {
-            Ok(p) => return Ok(p),
-            Err(g) => Some(g),
+    read_parts_of(Profile::Module, path, ir, limit)
+}
+
+/// spec 017 FR46: the first `count` IR parts of a module, from the pack that `leanir` wrote at `path`, the module's `.ir`
+/// (both of them) or its `.ir.sig` (the first): `None` where the file is no pack.
+pub fn read_code(path: &Path, count: usize) -> Option<Result<Parts, IoError>> {
+    let read = || {
+        let parts = read_parts_of(Profile::Code, path, true, count)?;
+        if parts.len() != count {
+            return Err(fail(
+                path,
+                &"it has the signatures of the module's code alone",
+            ));
         }
-    } else {
-        None
+        Ok(parts)
     };
-    let p = PackMat::load(path)?;
-    let p_id = p.pack.content_id;
+    is_pack_file(path).then(read)
+}
+
+/// The parts of the one module in the pack at `path`, one of `profile`.
+fn read_parts_of(profile: Profile, path: &Path, ir: bool, limit: usize) -> Result<Parts, IoError> {
+    let _flight = match pack_id(path).map(|id| claim_or_wait_part((id, 0, ir), limit)) {
+        Some(Ok(p)) => return Ok(p),
+        Some(Err(g)) => Some(g),
+        None => None,
+    };
+    let p = PackMat::open(path)?;
+    if p.pack.profile != profile as u8 {
+        let what = match profile {
+            Profile::Code => "a module's own pack, not its code alone",
+            _ => "a package's pack, no module's own",
+        };
+        return Err(fail(path, &what));
+    }
+    let p_id = p.pack.key();
     let total = p.part_count(0, ir);
     let need = limit.min(total);
     let parts = parts_to(&p, path, 0, ir, need, total);
-    // Every object built is the parts' (only the rows they reach were built), kept persistent:
-    // the memo's references are let go of without releasing each (its tables themselves freed).
-    p.memo.into_inner().forget();
+    p.done();
     let parts = parts?;
     Ok(preloaded_parts(p_id, 0, ir, need).unwrap_or(parts))
 }
@@ -2225,31 +2266,29 @@ impl Builder<'_> {
     }
 }
 
-/// spec 017 FR54, FR58: the parts built from packs in this process, persistent, by pack (its
-/// content id, as [`PackMat::open`] keeps packs: the one pack a CDN install links into each
+/// spec 017 FR54, FR58: the parts built from packs in this process, persistent, by pack (as
+/// [`PackMat::open`] keeps packs: the one pack a CDN install links into each
 /// package's directory is found through whichever link a reader names), module row and chain
 /// (data or IR): a later import in the process (a session's, a Lake worker's next module, a REPL's
 /// next command) reads them instead of building them again, also after building them ahead
 /// ([`preload_imports`]), whose walk finds a module through the first search-path directory
 /// holding it where Lake's `--setup` names its package's link (keyed by path, every part
 /// `lake build` read missed: 18 s of a 24 s file importing Mathlib).
-type Preloaded = HashMap<([u8; 32], u32, bool), (lean_obj::Persistent<Parts>, bool)>;
+type Preloaded = HashMap<(Key, u32, bool), (lean_obj::Persistent<Parts>, bool)>;
 
 fn preloaded() -> &'static crate::sync::Mutex<Preloaded> {
     static P: crate::sync::OnceLock<crate::sync::Mutex<Preloaded>> = crate::sync::OnceLock::new();
     P.get_or_init(Default::default)
 }
 
-/// The content id in the header of the pack at `path` (bytes 48..80, after the magic), read
-/// alone: what a process's built parts and open packs are keyed by, so that a pack replaced
-/// since (a rebuilt module, an updated toolchain) is read again.
-pub(crate) fn pack_id(path: &Path) -> Option<[u8; 32]> {
-    crate::env::fs_view::pack_header(path)?.id
+/// Which pack is at `path`, its header read alone: what a process's built parts and open packs are kept
+/// by, so that a pack replaced since (a rebuilt module, an updated toolchain) is read again.
+pub(crate) fn pack_id(path: &Path) -> Option<Key> {
+    crate::env::fs_view::pack_header(path)?.key
 }
 
-/// The first `limit` of the parts built ahead for module `row` of the pack whose content id is
-/// `id`, if any.
-fn preloaded_parts(id: [u8; 32], row: u32, ir: bool, limit: usize) -> Option<Parts> {
+/// The first `limit` of the parts built ahead for module `row` of the pack `id`, if any.
+fn preloaded_parts(id: Key, row: u32, ir: bool, limit: usize) -> Option<Parts> {
     let (p, complete) = kept_parts(id, row, ir)?;
     if limit >= p.len() {
         // A chain built only in part (spec 017 FR65) answers only for what it holds.
@@ -2260,7 +2299,7 @@ fn preloaded_parts(id: [u8; 32], row: u32, ir: bool, limit: usize) -> Option<Par
 
 /// The parts kept for module `row` of the pack `id` ([`keep_parts`]) and whether they are its
 /// whole chain.
-fn kept_parts(id: [u8; 32], row: u32, ir: bool) -> Option<(Parts, bool)> {
+fn kept_parts(id: Key, row: u32, ir: bool) -> Option<(Parts, bool)> {
     preloaded()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -2289,7 +2328,7 @@ fn extend_kept(
     need: usize,
     total: usize,
 ) -> Result<Parts, Error> {
-    let id = pack.pack.content_id;
+    let id = pack.pack.key();
     let have = kept_parts(id, row, ir).map(|(p, _)| p);
     let from = have.as_ref().map_or(0, |p| p.len());
     let mut all: Vec<_> = have
@@ -2304,19 +2343,19 @@ fn extend_kept(
     Ok(parts)
 }
 
-/// spec 015 FR73: the content ids of the packs read, each with the number standing for it: its place
-/// in the list, given once, never to another content.
+/// spec 015 FR73: the packs read, each with the number standing for it: its place
+/// in the list, given once, never to another.
 #[derive(Default)]
 struct Numbers {
-    of: HashMap<[u8; 32], u64>,
-    ids: Vec<[u8; 32]>,
+    of: HashMap<Key, u64>,
+    ids: Vec<Key>,
 }
 
 static NUMBERS: slean_base::sync::LazyLock<slean_base::sync::Mutex<Numbers>> =
     slean_base::sync::LazyLock::new(Default::default);
 
-/// spec 015 FR73: the number standing for the content id `id` of a pack ([`Numbers`]).
-fn number_of(id: [u8; 32]) -> u64 {
+/// spec 015 FR73: the number standing for the pack `id` ([`Numbers`]).
+fn number_of(id: Key) -> u64 {
     let mut numbers = NUMBERS.lock().unwrap_or_else(|e| e.into_inner());
     let Numbers { of, ids } = &mut *numbers;
     *of.entry(id).or_insert_with(|| {
@@ -2333,11 +2372,11 @@ fn data_packs() -> &'static slean_base::sync::RwLock<HashMap<usize, u64>> {
     D.get_or_init(Default::default)
 }
 
-/// spec 015 FR73: for each of `objects`, a number standing for the content of the pack an import read
+/// spec 015 FR73: for each of `objects`, a number standing for the pack an import read
 /// it from, when it is a module's data or the marker of its deferred entries
-/// ([`is_deferred_marker`]); `None` for any other object. A pack's content id covers every part of
-/// the modules it holds, so a module read from packs of one number is the same build of it, whichever
-/// parts (public, private, IR) each import read.
+/// ([`is_deferred_marker`]); `None` for any other object. A pack holds every part of its modules, so a
+/// module read from the pack of one number is the same build of it, whichever parts (public, private, IR)
+/// each import read.
 ///
 /// Each table is read under its own lock, one after the other, and nothing is called under either:
 /// an import adds to both, and while it waits to, no other thread can start reading.
@@ -2358,9 +2397,8 @@ pub fn pack_numbers(objects: &[&Obj]) -> Vec<Option<u64>> {
     numbers
 }
 
-/// spec 044 FR22: for each of `objects` as in [`pack_numbers`], the content id of the pack an import read it
-/// from.
-pub fn packs_read(objects: &[&Obj]) -> Vec<Option<[u8; 32]>> {
+/// spec 044 FR22: for each of `objects` as in [`pack_numbers`], the pack an import read it from.
+pub fn packs_read(objects: &[&Obj]) -> Vec<Option<Key>> {
     let read = pack_numbers(objects);
     let numbers = NUMBERS.lock().unwrap_or_else(|e| e.into_inner());
     let id = |n: u64| numbers.ids.get(n as usize).copied();
@@ -2368,9 +2406,9 @@ pub fn packs_read(objects: &[&Obj]) -> Vec<Option<[u8; 32]>> {
 }
 
 /// spec 044 FR22: notes that the modules of a loaded snapshot's environment, by its regions, were read from
-/// the packs the snapshot names, each by its path and its content id ([`packs_read`]). (Their data lies in
+/// the packs the snapshot names, each by its path and which it is ([`packs_read`]). (Their data lies in
 /// the snapshot's own region, which is never unmapped: nothing else is ever at its addresses.)
-pub fn note_packs_read(regions: &LArray<CompactedRegion>, packs: &[(PathBuf, [u8; 32])]) {
+pub fn note_packs_read(regions: &LArray<CompactedRegion>, packs: &[(PathBuf, Key)]) {
     use lean_types::lean::compacted_region::CompactedRegionApi as _;
     let numbers = packs.iter().map(|(p, id)| (p.as_path(), number_of(*id)));
     let numbers: HashMap<&Path, u64> = numbers.collect();
@@ -2386,7 +2424,7 @@ pub fn note_packs_read(regions: &LArray<CompactedRegion>, packs: &[(PathBuf, [u8
 
 /// Keeps `parts` (the module's chain, `complete` when it is all of it) for later imports,
 /// persistent.
-fn keep_parts(id: [u8; 32], row: u32, ir: bool, parts: &Parts, complete: bool) {
+fn keep_parts(id: Key, row: u32, ir: bool, parts: &Parts, complete: bool) {
     parts.as_obj().mark_persistent();
     let number = number_of(id);
     data_packs()
@@ -2442,7 +2480,7 @@ pub fn reads_ahead(level: OLeanLevel, total: usize) -> usize {
 /// builds nothing (it built Init's 668 modules, 0.9 s of CPU and 650 MB, for no module it read).
 pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, IoError> {
     // A header whose imports were built ahead already in this process (with the same search
-    // path) needs no walk again: the parts are kept by pack content id, so a pack replaced since
+    // path) needs no walk again: the parts are kept by pack, so one replaced since
     // is read by the worker itself.
     let mut done_key: Vec<String> = imports
         .iter()
@@ -2498,9 +2536,9 @@ pub fn held_by_packs(
     let mut todo: Vec<(Arc<str>, Name)> = imports.into_iter().filter_map(named).collect();
     let mut seen: HashSet<Arc<str>> = HashSet::default();
     let mut held = Vec::new();
-    // Each pack's content id, read once a walk: a module an earlier walk found in a pack replaced
+    // Which pack each is, asked once a walk: a module an earlier walk found in a pack replaced
     // since is looked up again.
-    let mut ids: HashMap<PathBuf, Option<[u8; 32]>> = HashMap::default();
+    let mut ids: HashMap<PathBuf, Option<Key>> = HashMap::default();
     while let Some((key, m)) = todo.pop() {
         if !seen.insert(key.clone()) {
             continue;
@@ -2530,7 +2568,7 @@ pub fn held_by_packs(
                     Some((key, lean_obj::Persistent::of(&m)?))
                 };
                 let w = Arc::new(Walked {
-                    id: pack.pack.content_id,
+                    id: pack.pack.key(),
                     path,
                     row,
                     imports: imports.into_iter().filter_map(named).collect(),
@@ -2573,7 +2611,7 @@ impl Preload {
     }
 }
 
-type PartKey = ([u8; 32], u32, bool);
+type PartKey = (Key, u32, bool);
 type FlightGate = Arc<(crate::sync::Mutex<bool>, std::sync::Condvar)>;
 
 /// spec 017 FR54, FR58: per-module single-flight registry preventing concurrent sessions from
@@ -2655,7 +2693,7 @@ fn claim_or_wait_part(key: PartKey, limit: usize) -> Result<Parts, FlightGuard> 
 /// chain and of the IR chain.
 pub fn build_ahead(path: &Path, row: u32, level: OLeanLevel) -> Result<[usize; 2], IoError> {
     let held = PackMat::open(path)?;
-    let id = held.pack.content_id;
+    let id = held.pack.key();
     let mut built = [0; 2];
     for ir in [false, true] {
         let total = held.part_count(row, ir);
@@ -2667,6 +2705,7 @@ pub fn build_ahead(path: &Path, row: u32, level: OLeanLevel) -> Result<[usize; 2
         extend_kept(&held, row, ir, ahead, total).map_err(|e| fail(path, &e))?;
         built[usize::from(ir)] = ahead.saturating_sub(from);
     }
+    held.done();
     Ok(built)
 }
 
@@ -2685,8 +2724,8 @@ fn build_jobs(
             build_ahead(path, *row, level)?;
         }
     } else {
-        // Every `PackMat::open` for a package pack already shares the process-wide `SharedMemo`
-        // by `content_id`, and concurrent imports cooperate through `try_claim_part`; the helpers
+        // Every `PackMat::open` for a package pack already shares the process-wide `SharedMemo`,
+        // and concurrent imports cooperate through `try_claim_part`; the helpers
         // come from the process's budget (spec 010 FR58), which concurrent imports share.
         use std::sync::atomic::Ordering::Relaxed;
         let (next, failed) = (
@@ -2728,11 +2767,11 @@ const ON_THIS_THREAD: usize = 512;
 /// budget lends and its memory's room holds (spec 010 FR58).
 const PRELOAD_WORKER_BYTES: u64 = 16 << 20;
 
-/// What a walk of [`preload_imports`] learned of a module held by a pack: the pack, its content id
-/// then, the module's row and the modules it imports.
+/// What a walk of [`preload_imports`] learned of a module held by a pack: the pack, its path and which
+/// it was, the module's row and the modules it imports.
 pub struct Walked {
     path: PathBuf,
-    id: [u8; 32],
+    id: Key,
     row: u32,
     imports: Vec<(Arc<str>, lean_obj::Persistent<Name>)>,
 }
@@ -2742,7 +2781,7 @@ pub struct Walked {
 /// read them all again, and let go of the names without freeing them ([`SharedMemo`]): 88 million over a
 /// `lake build` of Mathlib, 8 GB.
 /// (Of two modules of one name on two sessions' search paths, the one met last: what is built ahead
-/// is only read by an import that finds it by its pack's content.)
+/// is only read by an import that finds it in the same pack.)
 fn walked() -> &'static crate::sync::RwLock<HashMap<Arc<str>, Arc<Walked>>> {
     static W: crate::sync::OnceLock<crate::sync::RwLock<HashMap<Arc<str>, Arc<Walked>>>> =
         crate::sync::OnceLock::new();
@@ -2811,23 +2850,15 @@ pub fn keeping_memos() -> bool {
     KEEP_MEMOS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// The memos [`keep_memos`] keeps, by pack content id.
-fn kept_memos() -> &'static crate::sync::Mutex<HashMap<[u8; 32], Arc<SharedMemo>>> {
-    static M: crate::sync::OnceLock<crate::sync::Mutex<HashMap<[u8; 32], Arc<SharedMemo>>>> =
+/// The memos [`keep_memos`] keeps, by pack.
+fn kept_memos() -> &'static crate::sync::Mutex<HashMap<Key, Arc<SharedMemo>>> {
+    static M: crate::sync::OnceLock<crate::sync::Mutex<HashMap<Key, Arc<SharedMemo>>>> =
         crate::sync::OnceLock::new();
     M.get_or_init(Default::default)
 }
 
-/// spec 017 FR54: the pack paths each content id was opened at ([`PackMat::open`]), for a row named
-/// by its pack's content id alone ([`row_object`]).
-fn pack_paths() -> &'static crate::sync::Mutex<HashMap<[u8; 32], PathBuf>> {
-    static M: crate::sync::OnceLock<crate::sync::Mutex<HashMap<[u8; 32], PathBuf>>> =
-        crate::sync::OnceLock::new();
-    M.get_or_init(Default::default)
-}
-
-/// The object row `row` of table `table` (a [`slean_pack::RowTable`]'s number, spec 017 FR66) of
-/// `mat` builds (persistent, built once per memo).
+/// The object row `row` of `mat`'s table `table` (its number, spec 017 FR66) builds (persistent, built once per
+/// memo).
 fn build_row(mat: &PackMat, table: u8, row: u32) -> Result<Obj, Error> {
     mat.with(|b| {
         Ok(match table {
@@ -2860,25 +2891,6 @@ fn built_row(mat: &PackMat, table: u8, row: u32) -> Option<usize> {
         6 => addr(m.consts.get(i)),
         _ => None,
     }
-}
-
-/// spec 017 FR54: the object of a pack's row, built in this process (the pack opened at the path
-/// its content id was opened at before) or the one built already: a constant's row gives its
-/// `ConstantInfo`.
-pub fn row_object(row: &slean_pack::PackRow) -> Result<Obj, IoError> {
-    let path = pack_paths()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get(&row.pack)
-        .cloned()
-        .ok_or_else(|| {
-            crate::env::module_data::user_error("a row of a pack this process did not open")
-        })?;
-    let mat = PackMat::open(&path)?;
-    if mat.pack.content_id != row.pack {
-        return Err(fail(&path, &"was replaced since its row was named"));
-    }
-    build_row(&mat, row.table as u8, row.row).map_err(|e| fail(&path, &e))
 }
 
 /// The packs of the snapshot this thread saves or loads ([`snapshot_packs`]), and when it saves,
@@ -2934,9 +2946,9 @@ impl Drop for SnapshotPacks {
 /// compactor writes a reference for an object one of their memos holds (kept by [`keep_memos`],
 /// on before the import or since the process started) and for a module's deferred entries (spec
 /// 017 FR59); a load builds a referred row again (or takes the one built already) and makes a
-/// deferred marker again. Each pack is opened (as an import opens it), by its path, and is one of the
-/// content id given with it or none.
-pub fn snapshot_packs(packs: &[(PathBuf, [u8; 32])]) -> SnapshotPacks {
+/// deferred marker again. Each pack is opened (as an import opens it), by its path, and is the one given
+/// with it or none.
+pub fn snapshot_packs(packs: &[(PathBuf, Key)]) -> SnapshotPacks {
     slean_olean_abi::live::set_pack_ref_hook(snapshot_ref);
     slean_olean_abi::reader::set_pack_resolve_hook(snapshot_resolve);
     slean_olean_abi::reader::set_pack_prebuild_hook(snapshot_prebuild);
@@ -3006,7 +3018,7 @@ fn snapshot_refs(packs: &[Option<Rc<PackMat>>]) -> Refs {
             let k = kept_memos()
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
-                .get(&mat.as_ref()?.pack.content_id)
+                .get(&mat.as_ref()?.pack.key())
                 .cloned()?;
             Some((u16::try_from(dep).ok()?, k))
         })
@@ -3097,7 +3109,7 @@ fn snapshot_refs(packs: &[Option<Rc<PackMat>>]) -> Refs {
 fn snapshot_prebuild(data: &[u8]) {
     let named = |m: &Option<Rc<PackMat>>| {
         let m = m.as_ref()?;
-        Some((m.path.clone(), m.pack.content_id))
+        Some((m.path.clone(), m.pack.key()))
     };
     let Some(packs) = SNAPSHOT.with(|s| {
         s.borrow()
@@ -3125,8 +3137,10 @@ fn snapshot_prebuild(data: &[u8]) {
     // On the threads the process's budget lends as the build gains from them (spec 010 FR58),
     // each opening the packs itself.
     slean_base::concurrency::spread(refs.len().div_ceil(BATCH), |worker| {
-        let open =
-            |p: &Option<(PathBuf, _)>| p.as_ref().and_then(|(p, id)| PackMat::open_as(p, *id));
+        let open = |p: &Option<(PathBuf, Key)>| {
+            let (path, id) = p.as_ref()?;
+            PackMat::open_as(path, *id)
+        };
         let mats: Vec<Option<Rc<PackMat>>> = packs.iter().map(open).collect();
         loop {
             let at = next.fetch_add(BATCH, std::sync::atomic::Ordering::Relaxed);
@@ -3172,10 +3186,9 @@ fn snapshot_ref(addr: usize) -> Option<u64> {
                 .read()
                 .unwrap_or_else(|e| e.into_inner())
                 .get(&addr)
-                .map(|d| (d.pack.content_id, d.row));
+                .map(|d| (d.pack.key(), d.row));
             if let Some((id, row)) = d {
-                let of =
-                    |m: &Option<Rc<PackMat>>| m.as_ref().is_some_and(|m| m.pack.content_id == id);
+                let of = |m: &Option<Rc<PackMat>>| m.as_ref().is_some_and(|m| m.pack.key() == id);
                 let dep = st.packs.iter().position(of)?;
                 st.markers += 1;
                 return Some(slean_olean_abi::live::pack_ref(
@@ -3205,8 +3218,8 @@ fn snapshot_ref(addr: usize) -> Option<u64> {
 
 /// The deferred markers a load made ([`snapshot_resolve`]), by their pack and entries' row: a
 /// snapshot refers to one marker from each place that held it.
-fn made_markers() -> &'static crate::sync::Mutex<HashMap<([u8; 32], u32), usize>> {
-    static M: crate::sync::OnceLock<crate::sync::Mutex<HashMap<([u8; 32], u32), usize>>> =
+fn made_markers() -> &'static crate::sync::Mutex<HashMap<(Key, u32), usize>> {
+    static M: crate::sync::OnceLock<crate::sync::Mutex<HashMap<(Key, u32), usize>>> =
         crate::sync::OnceLock::new();
     M.get_or_init(Default::default)
 }
@@ -3226,7 +3239,7 @@ fn snapshot_resolve(dep: u16, table: u8, row: u32) -> Result<usize, String> {
             format!("a reference to a row of pack {dep}, which the reader was not given")
         })?;
     if table == DEFERRED_TABLE {
-        let key = (mat.pack.content_id, row);
+        let key = (mat.pack.key(), row);
         let mut made = made_markers().lock().unwrap_or_else(|e| e.into_inner());
         if let Some(&a) = made.get(&key) {
             return Ok(a);
@@ -3264,13 +3277,7 @@ pub fn open_packs() -> usize {
 /// that hold them (kept for the process's later imports), and their mappings.
 pub fn release_open() {
     OPEN_AT.with(|o| o.borrow_mut().clear());
-    OPEN.with(|o| {
-        for (_, p) in o.borrow_mut().drain() {
-            if let Ok(p) = Rc::try_unwrap(p) {
-                p.memo.into_inner().forget();
-            }
-        }
-    });
+    OPEN.with(|o| o.borrow_mut().drain().for_each(|(_, p)| p.done()));
     // (released, not forgotten: a build that failed leaves rows that nothing holds)
     DEFERRED_OPEN.with(|o| o.borrow_mut().clear());
     prune_shared_memos();

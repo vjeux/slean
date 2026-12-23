@@ -3,14 +3,22 @@
 
 use crate::util::{Args, repo_root};
 use slean_oracle::toolchain::users_command;
+use slean_pack::adapter::holds_code;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod after_an_edit;
 mod another_lean;
 mod another_slean;
+mod archives;
+mod c_by_symbol;
+mod cache_of_stock;
+mod directories;
 mod git_answers;
+mod gone_directory;
 mod left_tasks;
+#[cfg(unix)]
+mod long_names;
 mod names_of_lake;
 mod native_reads;
 mod one_ends;
@@ -19,6 +27,7 @@ mod own_libraries;
 mod own_process;
 #[cfg(target_os = "linux")]
 mod reads_of_the_world;
+mod which_lean;
 
 /// `cargo xtask lake-slean-check [--slean BIN] [--step N]`.
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -47,6 +56,7 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN] [--step N]
       (default target/slean-toolchain/bin/lake).
 ";
 
+#[derive(Debug)]
 struct Outcome {
     code: i32,
     out: String,
@@ -774,7 +784,7 @@ fn steps_from_7(check: &Check) -> Result<(), String> {
             l3.out, l3.err, l4.out, l4.err
         ),
     );
-    // 9. A module's artifact archive (`:ltar`) holds its `.slean`, and restores it.
+    // 9. A module's artifact archive (`:ltar`), and the module built again without its `.slean`.
     let l5 = run_in(&lake_ws, &lake, &["build", "+Foo.Basic:ltar"], &native_env)?;
     let ltar = lake_ws.join(".lake/build/ir/Foo/Basic.ltar");
     let own = lake_ws.join(".lake/build/lib/lean/Foo/Basic.slean");
@@ -784,7 +794,7 @@ fn steps_from_7(check: &Check) -> Result<(), String> {
     let restored = l6.code == 0 && own.is_file();
     step(
         9,
-        "an archive (:ltar) holds and restores the .slean",
+        "an archive (:ltar), and its module built again without its .slean",
         packed && restored,
         format!(
             "pack (archive {}):\n{}{}\nrestore (.slean {}):\n{}{}",
@@ -870,8 +880,7 @@ fn step_11(check: &Check) -> Result<(), String> {
     let lib = pc_ws.join(".lake/build/lib/lean/Pc");
     let laid_out = lib.join("A.slean").is_file()
         && !lib.join("A.olean").exists()
-        && lib.join("A.ir.sig").is_file()
-        && lib.join("A.ir").is_file();
+        && ["A.ir.sig", "A.ir"].map(|f| holds_code(&lib.join(f))) == [true; 2];
     step(
         11,
         "postponed codegen: IR files beside the .slean",
@@ -5232,11 +5241,23 @@ fn step_72(check: &Check) -> Result<(), String> {
         }
         let rn = run_in(&ln, &lake, args, &[native_env[0]])?;
         let ro = run_in(&lo, &lake, args, &[native_env[0], REFERENCE])?;
-        // (A module's `.slean`, spec 017 FR45, named as stock Lake names its `.olean`.)
+        // (A module's `.slean`, spec 017 FR45, named as stock Lake names its `.olean`; and where `leantar` reads
+        // its parts, spec 031 FR132, as where stock Lean keeps them.)
+        let lib = format!("-C {}", ln.join(".lake/build/lib/lean").display());
+        let lent = format!("-C {}/A.ltar.", ln.join(".lake/build/ir").display());
+        let as_stock = |s: &str| {
+            let mut out = s.replace(".slean", ".olean");
+            while let Some(at) = out.find(&lent)
+                && let Some(end) = out[at + lent.len()..].find(' ')
+            {
+                out.replace_range(at..at + lent.len() + end, &lib);
+            }
+            out
+        };
         let rn = Outcome {
             code: rn.code,
-            out: rn.out.replace(".slean", ".olean"),
-            err: rn.err.replace(".slean", ".olean"),
+            out: as_stock(&rn.out),
+            err: as_stock(&rn.err),
         };
         let (rn, mut ro) = (without_durations(&rn, &ln), without_durations(&ro, &lo));
         // Natively a module's artifacts all live in its `.slean` (its records and `.ilean`; no C:
@@ -5802,7 +5823,9 @@ fn step_78(check: &Check) -> Result<(), String> {
     // `--no-build`. With `.olean` files (`SLEAN_PACK=0`, as the oracle runs Lean's test): stock
     // Lake's output, exit code, `.ir.trace` and files; in native mode, the IR is `leanir`'s files
     // beside the `.slean`, its output stock Lake's but for its jobs' finishing order. Each as stock
-    // Lake.
+    // Lake. `leanir`'s files are packs there, which give back the bytes that it writes with
+    // `SLEAN_PACK=0` (spec 017 FR46), also to who has the module's `.olean` files beside them. The code
+    // of a module that stock Lake built is Lean's files in native mode too: stock Lake takes them.
     let pp = scratch.join("postponed-native");
     let _ = std::fs::remove_dir_all(&pp);
     let mut pp_wrong = Vec::new();
@@ -5929,15 +5952,53 @@ fn step_78(check: &Check) -> Result<(), String> {
             }
         }
     }
-    let lib = ppd.join(".lake/build/lib/lean");
-    if !(lib.join("A.slean").is_file()
-        && !lib.join("A.olean").exists()
-        && lib.join("A.ir.sig").is_file()
-        && lib.join("A.ir").is_file())
+    let lib = |d: &Path| d.join(".lake/build/lib/lean");
+    let is_code = |f: &str| {
+        let (pack, file) = (lib(&ppd).join(f), lib(&ppn).join(f));
+        holds_code(&pack) && slean_pack::adapter::held_part_file(&pack) == std::fs::read(file).ok()
+    };
+    if !(lib(&ppd).join("A.slean").is_file()
+        && !lib(&ppd).join("A.olean").exists()
+        && ["A.ir.sig", "A.ir"].into_iter().all(is_code))
     {
         pp_wrong.push(format!(
-            "native mode: no A.slean with leanir's A.ir.sig and A.ir beside it: {:?}",
+            "native mode: no A.slean with leanir's A.ir.sig and A.ir beside it, packs of what is in those of \
+             SLEAN_PACK=0: {:?}",
             ir_files(&ppd)
+        ));
+    }
+    for f in ["A.olean", "A.olean.server", "A.olean.private"] {
+        let (from, to) = (lib(&ppn).join(f), lib(&ppd).join(f));
+        std::fs::copy(&from, to).map_err(|e| format!("{}: {e}", from.display()))?;
+    }
+    let checker = ["env", "leanchecker", "--fresh", "A"];
+    let checked = run_in(&ppd, &lake, &checker, &[native_env[0]])?;
+    if checked.code != 0 {
+        pp_wrong.push(format!(
+            "leanchecker, A.olean beside the packs: {checked:?}"
+        ));
+    }
+    // The code of a module that stock Lake built, made again. (Before v4.36.0 `leanir` is part of the module's own
+    // build, so all of the module is made again, as packs; and stock Lake can't link such a module's program.)
+    let alone = slean_base::lean_release::MINOR >= 36;
+    let code = lib(&ppo).join("A.ir");
+    std::fs::remove_file(&code).map_err(|e| format!("{}: {e}", code.display()))?;
+    let ours = run_in(&ppo, &lake, &["build", "A"], &[native_env[0]])?;
+    let packs = [lib(&ppo).join("A.slean").is_file(), holds_code(&code)];
+    let main = "module\nimport A\npublic def main : IO Unit := IO.println (toString (a + 1))\n";
+    self::write(&ppo.join("Main.lean"), main)?;
+    let (target, last) = if alone {
+        (["exe", "e"], "4\n")
+    } else {
+        (["build", "A"], "")
+    };
+    let theirs = run_in(&ppo, &lake, &target, &[native_env[0], REFERENCE])?;
+    let goes_on =
+        theirs.code == 0 && theirs.out.ends_with(last) && code.is_file() && !holds_code(&code);
+    if ours.code != 0 || packs != [!alone; 2] || !goes_on {
+        pp_wrong.push(format!(
+            "stock Lake after slean made the code of a module that it had built (packs: {packs:?}): {ours:?}\n\
+             {theirs:?}"
         ));
     }
     step(
@@ -7239,6 +7300,104 @@ fn step_116(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 118 of [`run`].
+fn step_118(check: &Check) -> Result<(), String> {
+    // 118. Which Lean a build uses (spec 031 FR130): see [`which_lean`].
+    let wrong = which_lean::wrong(&check.scratch.join("which-lean"), &check.lake)?;
+    check.step(
+        118,
+        "the Lean that builds is Lake's own, or the one `LAKE_OVERRIDE_LEAN` asks for (spec 031 FR130)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 119 of [`run`].
+#[cfg(unix)]
+fn step_119(check: &Check) -> Result<(), String> {
+    // 119. Modules with names as long as stock Lake builds them (spec 031 FR131): see [`long_names`].
+    let dir = check.scratch.join("long-names");
+    let wrong = long_names::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        119,
+        "a module with a name as long as stock Lake takes builds (spec 031 FR131)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 120 of [`run`].
+fn step_120(check: &Check) -> Result<(), String> {
+    // 120. The directory `lake` runs in goes away (spec 031 FR66): see [`gone_directory`].
+    let dir = check.scratch.join("gone-directory");
+    let wrong = gone_directory::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        120,
+        "a build goes on when the directory it was started in is removed (spec 031 FR66)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 121 of [`run`].
+fn step_121(check: &Check) -> Result<(), String> {
+    // 121. Archives of modules between slean's Lake and stock Lake (spec 031 FR132): see [`archives`].
+    let dir = check.scratch.join("archives");
+    let wrong = archives::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        121,
+        "a module's archive is one stock Lake takes, and says who built it (spec 031 FR132)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 122 of [`run`].
+fn step_122(check: &Check) -> Result<(), String> {
+    // 122. A precompiled library out of the cache that stock Lake filled (spec 015 FR77): see [`cache_of_stock`].
+    let dir = check.scratch.join("cache-of-stock");
+    let wrong = cache_of_stock::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        122,
+        "a precompiled library runs from the files in stock Lake's artifact cache, and no others' (spec 015 FR77)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 123 of [`run`].
+fn step_123(check: &Check) -> Result<(), String> {
+    // 123. A module's directories, before it's its turn (spec 031 FR66): see [`directories`].
+    let dir = check.scratch.join("directories");
+    let wrong = directories::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        123,
+        "a module's directories are there before it's its turn (spec 031 FR66)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 124 of [`run`].
+fn step_124(check: &Check) -> Result<(), String> {
+    // 124. Programs whose C calls Lean's functions by their symbols (spec 035 FR10): see [`c_by_symbol`].
+    let dir = check.scratch.join("c-by-symbol");
+    let wrong = c_by_symbol::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        124,
+        "programs whose C calls functions of Lean's by their symbols (spec 035 FR10)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -7705,6 +7864,14 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (106, step_106),
     (115, step_115),
     (116, step_116),
+    (118, step_118),
+    #[cfg(unix)]
+    (119, step_119),
+    (120, step_120),
+    (121, step_121),
+    (122, step_122),
+    (123, step_123),
+    (124, step_124),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),
@@ -8372,6 +8539,9 @@ fn a_dot_in_a_module_name(
         let theorem = format!("theorem t : Ver.twice 0 = {value} := by native_decide\n");
         write(&ws.join("V1.2.lean"), &add(n))?;
         write(&ws.join("Use.lean"), &format!("import Twice\n{theorem}"))?;
+        // (first by itself: asked for `Use`, stock Lake often builds the library of `«V1.2»` twice at once, and
+        // now and then one of the two finds the file gone)
+        run(&["build", "+Twice:dynlib"], then, "")?;
         run(&["build", "Use"], then, "")?;
         run(&["exe", "says"], then, &value.to_string())?;
         run(&["env", "leanchecker", "«V1.2»", "Twice"], then, "")?;
@@ -9625,6 +9795,11 @@ def B.show (n : Nat) : String := s!\"{Lean.JsonNumber.fromNat n}\""),
         ("floor", "@[noinline, export floor] def B.own (x : Float) : Float := x + 1
 @[noinline, export sqrt] def B.root (x : Float) : Float := x + 1
 def B.show (n : Nat) : String := s!\"{B.own (n.toFloat + 0.5)} {B.root n.toFloat}\""),
+        // (a C compiler makes one call of `sincos` of the two; a module with C code is made of its C)
+        ("sincos", "@[extern c inline \"#1 + 1\"] def B.next (n : UInt32) : UInt32 := n + 1
+@[noinline, export sincos] def B.own (x : Float) : Float := x + 1
+@[noinline] def B.both (x : Float) : Float × Float := (x.sin, x.cos)
+def B.show (n : Nat) : String := s!\"{B.own n.toFloat} {B.both n.toFloat} {B.next n.toUInt32}\""),
         ("lean_nat_lxor in another module", "@[noinline, export lean_nat_lxor] def B.own (a b : Nat) : Nat := a + b + 100
 def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
     ];

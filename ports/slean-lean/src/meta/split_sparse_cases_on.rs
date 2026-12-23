@@ -17,7 +17,6 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::meta::defs::{ApplyNewGoals, Config as RewriteConfig};
 use lean_types::init::meta_types::{Occurrences, TransparencyMode};
-use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::monad::MetaFamily;
 
 type R<T> = MetaResult<T>;
@@ -164,26 +163,7 @@ pub fn reduce_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVar
             let mut proof = else_eq_proof(m, &match_decl_name, &lhs, arity)?;
             let mut idxs = Vec::new();
             for n in info.insteresting_ctors().iter() {
-                let c = match crate::meta::imports::environment_find_q(&m.env(), n)
-                    .as_ref()
-                    .map(|c| c.view())
-                {
-                    Some(ConstantInfoView::CtorInfo { val }) => val.clone(),
-                    Some(_) => {
-                        return throw(
-                            m,
-                            m!(
-                                "`",
-                                crate::data::vocab::message_format::of_const_name_port(
-                                    n.clone(),
-                                    false
-                                ),
-                                "` is not a constructor"
-                            ),
-                        );
-                    }
-                    None => return crate::meta::imports::throw_unknown_constant(m, n.clone()),
-                };
+                let c = crate::core::rt::monad_env::get_const_info_ctor(m, n.clone())?;
                 idxs.push(c.cidx().clone());
             }
             let not_bit = crate::meta::small_utils::mk_has_not_bit_proof(

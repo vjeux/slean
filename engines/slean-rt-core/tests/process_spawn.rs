@@ -240,7 +240,7 @@ fn a_child_runs_the_program_its_own_path_names() {
     for (d, mode) in [("a", 0o755), ("rel", 0o755), ("no", 0o644)] {
         std::fs::create_dir_all(dir.join(d)).unwrap();
         let tool = dir.join(d).join("basename");
-        std::fs::write(&tool, format!("#!/bin/sh\necho {d}\n")).unwrap();
+        slean_test_env::script(&tool, &format!("#!/bin/sh\necho {d}\n"));
         std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(mode)).unwrap();
     }
     let ran = |path: Option<&str>, inherit: bool| {

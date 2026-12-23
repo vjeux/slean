@@ -35,31 +35,12 @@ fn dotted(parts: &[&str]) -> Name {
 /// `getPackageCheck declName`: `declName`'s value as a `PackageCheck` (`evalConstCheck`, an
 /// error at `CoreM` when it is not one), with its name.
 pub fn get_package_check(m: &mut CoreM<'_>, decl: &Name) -> R<NamedPackageCheck> {
-    use lean_types::init::prelude::{Except, ExceptView};
-    let env = core_env(m);
-    let opts = crate::core::rt::core_m::CoreOps::options(m).clone();
-    let r: Except<LString, PackageCheck> =
-        Except::from_obj(crate::env::environment::eval_const_check(
-            env,
-            &opts,
-            dotted(&["Lean", "Linter", "CodeQuality", "PackageCheck"]),
-            decl.clone(),
-        ));
-    match r.view() {
-        ExceptView::Ok { a0 } => Ok(NamedPackageCheck::mk(a0.clone(), decl.clone())),
-        ExceptView::Error { a0 } => {
-            // `ofExcept`: `throwError (toMessageData e)` at `CoreM`.
-            let text = crate::elab::linter::env_linter_frontend::add_message_context_partial(
-                m,
-                crate::data::vocab::message_format::string_to_message_data_port(a0.clone()),
-            );
-            Err(Exception::error(
-                crate::core::rt::core_m::CoreOps::ref_(m),
-                text,
-            ))
-        }
-        _ => unreachable!(),
-    }
+    let type_name = dotted(&["Lean", "Linter", "CodeQuality", "PackageCheck"]);
+    let check = crate::core::rt::monad_env::eval_const_check(m, type_name, decl)?;
+    Ok(NamedPackageCheck::mk(
+        PackageCheck::from_obj(check),
+        decl.clone(),
+    ))
 }
 
 /// `getPackageChecks`: every registered check, ordered by declaration name (`binInsert` with

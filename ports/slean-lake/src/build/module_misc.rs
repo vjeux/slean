@@ -76,8 +76,12 @@ pub fn check_artifacts_exist(m: Obj, is_module: bool) -> bool {
 /// spec 017 FR22: whether the module's region files validate as `lean` will read them when it
 /// imports the module (its `.olean` parts, and its `.ir` parts when they are built). A module
 /// whose files do not (corrupted, or from an untrusted source) counts as unbuilt: Lake rebuilds
-/// it from its source instead of handing its files to an import that would refuse them.
+/// it from its source instead of handing its files to an import that would refuse them. (Another
+/// `lean`'s files, spec 031 FR130, are of its own release, and it reads them.)
 fn regions_validate(m: &Obj, is_module: bool) -> bool {
+    if !crate::build::native_slean::own_lean() {
+        return true;
+    }
     use lean_types::init::system::file_path::FilePathApi;
     let s = |p: FilePath| p.to_string().as_str().to_string();
     let mut olean = vec![s(md::olean_file(m.clone()))];

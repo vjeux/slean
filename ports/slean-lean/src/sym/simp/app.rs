@@ -8,6 +8,7 @@
 //! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::views::ExprExt;
+use crate::data::vocab::expr::app_fn_bang;
 use crate::name;
 use crate::sym::alpha_share_builder::mk_app_s;
 use crate::sym::expr_match::safe::{app_of, spine};
@@ -80,17 +81,6 @@ fn binding_domain_bang(e: &Expr) -> Expr {
         }
         _ => {
             lean_panic("PANIC at Lean.Expr.bindingDomain! Lean.Expr:1032:23: binding expected");
-            Expr::bvar(Nat::small(0))
-        }
-    }
-}
-
-/// `e.appFn!`: the function, or Lean's panic and `default` (`.bvar 0`).
-fn app_fn_bang(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { r#fn, .. } => r#fn.clone(),
-        _ => {
-            lean_panic("PANIC at Lean.Expr.appFn! Lean.Expr:932:15: application expected");
             Expr::bvar(Nat::small(0))
         }
     }

@@ -644,15 +644,14 @@ mod tests {
     /// spec 001 DEC-9: a module's C (or `.ir`) whose bytes differ is no difference only when the
     /// module's IR differs from the reference's by the renumbering alone (tests/pkg/float, Mathlib's
     /// Algebra.Order.Field.Power under native SynthInstance): C differing from IR that is the
-    /// reference's byte for byte stays a difference (positive control: one Uniq.lean.txt module
-    /// on both sides, its C differing), and so does C whose module's IR was not kept.
+    /// reference's byte for byte stays a difference (positive control: stock Lean's own
+    /// `Init.Prelude` on both sides, its C differing), and so does C whose module's IR was not kept.
     #[test]
     fn c_differs_only_with_its_ir() {
-        let olean = std::fs::read(
-            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../slean-olean/tests/data/equiv/uniq.olean"),
-        )
-        .unwrap();
+        let Some(sysroot) = slean_test_env::stock_lean() else {
+            return;
+        };
+        let olean = std::fs::read(sysroot.join("lib/lean/Init/Prelude.olean")).unwrap();
         let store =
             std::env::temp_dir().join(format!("slean-oracle-modules-c-{}", std::process::id()));
         crate::olean_store::set_dir(store.clone());

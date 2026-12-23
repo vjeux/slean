@@ -33,6 +33,9 @@ pub enum Profile {
     /// A library merged and deduplicated, with name indexes, self-contained (DEC-9: no layering, no
     /// startup snapshots).
     Package = 1,
+    /// The IR parts of one module: what `leanir` writes in the `.ir` of a module whose code is generated after its own
+    /// pack is written, and, the first of them alone, in its `.ir.sig` (spec 017 FR46). No reader of modules takes one.
+    Code = 2,
 }
 
 /// How a section's bytes are stored.

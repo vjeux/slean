@@ -734,7 +734,14 @@ impl Order<'_> {
             let symbol = |d: &Name| env.export_name(d).unwrap_or_else(|| env.symbol_stem(d));
             let decls: FxMap<String, &Name> = info.decls.iter().map(|d| (symbol(d), d)).collect();
             let steps = init_order::in_c(c, &init)?;
-            let steps = init_order::named(&steps, &|s| decls.get(s).copied().cloned())?;
+            let by = |d: &Name| {
+                let of = info
+                    .inits
+                    .iter()
+                    .find(|(of, by, _)| of == d && !by.is_anonymous());
+                of.map(|(_, by, _)| by.clone())
+            };
+            let steps = init_order::named(&steps, &|s| decls.get(s).copied().cloned(), &by)?;
             // (made of literals alone, a constant is data in C, which other C can read at once)
             let data = init_order::data_in_c(c);
             let data = consts
@@ -2367,31 +2374,6 @@ pub fn compiler_key() -> String {
 pub fn build_id() -> &'static str {
     static ID: slean_base::sync::OnceLock<String> = slean_base::sync::OnceLock::new();
     ID.get_or_init(|| blake3::hash(compiler_key().as_bytes()).to_hex()[..16].to_string())
-}
-
-/// The current IR hash of the module file `ir`: Lake's `<ir>.hash` (16 hex digits), else a hash
-/// of the file's contents (the toolchain's own modules have no `.hash` files), else, for a module
-/// a pack holds and no file on disk (spec 017 FR54: the Lean core's `core.slean`), Lake's hash of
-/// the part as the pack records it, else, in a pack without Lake's records (the core's), the holding
-/// pack's identity, which changes with the module (slean-pack's `held_ir_hash`, which looks the
-/// pack up once).
-pub fn ir_hash(ir: &Path) -> Result<String, String> {
-    let mut h = ir.as_os_str().to_owned();
-    h.push(".hash");
-    if let Ok(s) = std::fs::read_to_string(&h) {
-        return Ok(s.trim().to_string());
-    }
-    let bytes = match std::fs::read(ir) {
-        Ok(b) => b,
-        Err(e) => {
-            let held = slean_pack::adapter::held_ir_hash(ir);
-            return held.ok_or_else(|| format!("{}: {e}", ir.display()));
-        }
-    };
-    use std::hash::Hasher;
-    let mut f = crate::code::FxHasher::default();
-    f.write(&bytes);
-    Ok(format!("fx{:016x}", f.finish()))
 }
 
 #[cfg(test)]

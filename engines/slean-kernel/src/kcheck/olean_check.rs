@@ -154,6 +154,7 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
         keep_going: true,
         theorem_values: values,
         session_budget: Some(OLEAN_SESSION_BUDGET),
+        ..crate::CheckOptions::default()
     };
     Ok(match make {
         Some(make) => crate::nbe::check_nbe_with_loader(store, &env, decls, &opts, make),
@@ -324,6 +325,7 @@ pub fn main(args: &[String]) -> i32 {
         keep_going: true,
         theorem_values: values.clone(),
         session_budget: Some(OLEAN_SESSION_BUDGET),
+        ..crate::CheckOptions::default()
     };
     let report = crate::nbe::check_nbe_with_env(store, &env, decls, &opts);
     let mut failures: Vec<(usize, Failure, String)> = report

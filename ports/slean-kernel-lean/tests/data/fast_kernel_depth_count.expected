@@ -23,3 +23,19 @@ a function met before under another name (maxRecDepth 100): 1598: accept, 1599: 
 a term met before outside a binder (maxRecDepth 100): 1595: accept, 1596: deep recursion
 a term of another variable (maxRecDepth 100): 187: accept, 188: deep recursion
 `let`s and lambdas by turns (maxRecDepth 100): 228: accept, 229: deep recursion, 6000: deep recursion
+fields (maxRecDepth 50): 792: accept, 795: accept, 796: accept, 797: deep recursion, 798: deep recursion, 799: deep recursion, 800: deep recursion
+a field's type (maxRecDepth 50): 792: accept, 795: accept, 796: deep recursion, 797: deep recursion, 798: deep recursion, 799: deep recursion, 800: deep recursion
+indices (maxRecDepth 50): 792: accept, 795: accept, 796: accept, 797: accept, 798: deep recursion, 799: deep recursion, 800: deep recursion
+an index (maxRecDepth 50): 792: accept, 795: accept, 796: accept, 797: deep recursion, 798: deep recursion, 799: deep recursion, 800: deep recursion
+parameters (maxRecDepth 50): 792: accept, 795: accept, 796: accept, 797: accept, 798: deep recursion, 799: deep recursion, 800: deep recursion
+constructors (maxRecDepth 50): 800: accept, 1600: accept
+two types (maxRecDepth 50): 792: accept, 795: accept, 796: deep recursion, 797: deep recursion, 798: deep recursion, 799: deep recursion, 800: deep recursion
+a type nested in another (maxRecDepth 50): 792: accept, 795: accept, 796: deep recursion, 797: deep recursion, 798: deep recursion, 799: deep recursion, 800: deep recursion
+fields (maxRecDepth 100): 1592: accept, 1595: accept, 1596: accept, 1597: deep recursion, 1598: deep recursion, 1599: deep recursion, 1600: deep recursion
+a field's type (maxRecDepth 100): 1592: accept, 1595: accept, 1596: deep recursion, 1597: deep recursion, 1598: deep recursion, 1599: deep recursion, 1600: deep recursion
+indices (maxRecDepth 100): 1592: accept, 1595: accept, 1596: accept, 1597: accept, 1598: deep recursion, 1599: deep recursion, 1600: deep recursion
+an index (maxRecDepth 100): 1592: accept, 1595: accept, 1596: accept, 1597: deep recursion, 1598: deep recursion, 1599: deep recursion, 1600: deep recursion
+parameters (maxRecDepth 100): 1592: accept, 1595: accept, 1596: accept, 1597: accept, 1598: deep recursion, 1599: deep recursion, 1600: deep recursion
+constructors (maxRecDepth 100): 1600: accept, 3200: accept
+two types (maxRecDepth 100): 1592: accept, 1595: accept, 1596: deep recursion, 1597: deep recursion, 1598: deep recursion, 1599: deep recursion, 1600: deep recursion
+a type nested in another (maxRecDepth 100): 1592: accept, 1595: accept, 1596: deep recursion, 1597: deep recursion, 1598: deep recursion, 1599: deep recursion, 1600: deep recursion

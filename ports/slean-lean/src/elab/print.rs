@@ -1134,16 +1134,9 @@ fn instantiate_struct_default_value(
             .iter()
             .count()
     {
-        lean_types::externs::init::prelude::panic_core(
-            &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
-            slean_init::system::init::util::mk_panic_message_with_decl(
-                &LString::new("Lean.Meta.Structure"),
-                &LString::new("Lean.Meta.instantiateStructDefaultValueFn?"),
-                Nat::small(202),
-                Nat::small(2),
-                &LString::new("assertion violation: us.length == cinfo.levelParams.length\n  "),
-            ),
-        );
+        return Ok(crate::meta::generic::default_value_levels_differ()
+            .get()
+            .cloned());
     }
     let mut val = crate::env::core_m_ops::instantiate_value_level_params(
         m.inner_mut().inner_mut(),

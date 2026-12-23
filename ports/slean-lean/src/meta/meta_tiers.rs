@@ -22,7 +22,7 @@ use std::rc::Rc;
 /// engine finds both by its own key `E`, as its own answer `R`.
 struct Tier<K, V, E, R> {
     meta: PersistentHashMap<K, V>,
-    filed: Vec<(K, V, E)>,
+    filed: Vec<(K, V)>,
     known: FxHashMap<E, R>,
 }
 
@@ -36,39 +36,38 @@ impl<K: Key, V: Value, E: Eq + std::hash::Hash + Copy, R: Clone> Tier<K, V, E, R
     }
 
     fn file(&mut self, k: K, v: V, e: E, r: R) {
-        self.filed.push((k, v, e));
+        self.filed.push((k, v));
         self.known.insert(e, r);
-    }
-
-    /// Forgets the entries added past the first `n`.
-    fn truncate(&mut self, n: u32) {
-        for (_, _, e) in self.filed.drain(n as usize..) {
-            self.known.remove(&e);
-        }
     }
 
     /// Files the entries in Meta's cache, the field `field` of `Meta.Cache`: the question's
     /// reference to it goes first, or each insertion would copy.
-    fn flush(self, m: &mut MetaM<'_>, field: usize, room: &Cell<u64>) {
-        let Tier { meta, filed, .. } = self;
-        drop(meta);
-        if !filed.is_empty() {
-            let ops = Filing::<K>(room, std::marker::PhantomData);
-            crate::meta::imports::modify_meta_cache_field(
-                m,
-                field,
-                |c: PersistentHashMap<K, V>| {
-                    let mut c = c.into_obj();
-                    for (k, v, _) in filed {
-                        if room.get() == 0 {
-                            break;
-                        }
-                        let h = ops.hash(k.as_obj());
-                        c = raw::insert_aux(&ops, c, h, 1, k.into_obj(), v.into_obj());
-                    }
-                    PersistentHashMap::from_obj(c)
-                },
-            );
+    fn flush(&mut self, m: &mut MetaM<'_>, field: usize, room: &Cell<u64>) {
+        if self.filed.is_empty() {
+            return;
+        }
+        self.meta = PersistentHashMap::empty();
+        let filed = std::mem::take(&mut self.filed);
+        let ops = Filing::<K>(room, std::marker::PhantomData);
+        crate::meta::imports::modify_meta_cache_field(m, field, |c: PersistentHashMap<K, V>| {
+            let mut c = c.into_obj();
+            for (k, v) in filed {
+                if room.get() == 0 {
+                    break;
+                }
+                let h = ops.hash(k.as_obj());
+                c = raw::insert_aux(&ops, c, h, 1, k.into_obj(), v.into_obj());
+            }
+            self.meta = PersistentHashMap::from_obj(c);
+            self.meta.clone()
+        });
+    }
+
+    /// Goes by `meta`, Meta's cache as code of Lean's left it.
+    fn take_up(&mut self, meta: &PersistentHashMap<K, V>) {
+        if !self.meta.as_obj().ptr_eq(meta.as_obj()) {
+            self.meta = meta.clone();
+            self.known.clear();
         }
     }
 }
@@ -98,12 +97,8 @@ fn heartbeats_allowed(m: &MetaM<'_>) -> u64 {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let question = m.inner().ctx().to_cold().max_heartbeats().to_u64();
     let search = synth_shadow::synth_options(&m.inner().options()).max_heartbeats;
-    [question, search]
-        .into_iter()
-        .flatten()
-        .filter(|&n| n != 0)
-        .min()
-        .unwrap_or(u64::MAX)
+    let limits = question.into_iter().chain([search]);
+    limits.filter(|&n| n != 0).min().unwrap_or(u64::MAX)
 }
 
 /// The tier of a cache of terms: by the configuration and the term.
@@ -121,6 +116,10 @@ pub(crate) struct MetaTiers {
     pub(crate) infer_follow: bool,
     /// Whether it follows the `funInfo` cache ([`ArenaCtx::follows_lean_fun_info`]).
     pub(crate) fun_info_follow: bool,
+    /// What Meta's `isDefEq` caches had when the question started, and what it left there
+    /// ([`def_eq_answers`]).
+    pub(super) def_eq_had: [Option<u64>; 2],
+    def_eq_left: [Option<Option<u64>>; 2],
     /// Lean's terms for the engine's ([`encode`]).
     memo: FxHashMap<ExprId, Expr>,
 }
@@ -143,9 +142,21 @@ impl MetaTiers {
                 fun_info: Tier::of(s.cache().fun_info().clone()),
                 infer_follow,
                 fun_info_follow,
+                def_eq_had: def_eq_answers::numbers(s),
+                def_eq_left: [None; 2],
                 memo: FxHashMap::default(),
             })
         })
+    }
+
+    /// The question on `chk` ends: its tiers, with what it left in Meta's `isDefEq` caches.
+    pub(super) fn leave(
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    ) -> Option<Box<MetaTiers>> {
+        let left = def_eq_answers::end(chk);
+        let mut t = chk.ctx.meta_tiers.take()?;
+        t.def_eq_left = left;
+        Some(t)
     }
 
     /// Keeps `self` for [`MetaTiers::flush_kept`].
@@ -161,19 +172,28 @@ impl MetaTiers {
     /// Files in Meta's caches, in `m`, what the kept question's inferences filed: Lean keeps
     /// them whatever the answer (`SavedState.restore` restores no cache).
     pub(crate) fn flush_kept(m: &mut MetaM<'_>) {
-        if let Some(t) = KEPT.with(|k| k.borrow_mut().take()) {
-            t.flush(m);
+        if let Some(mut t) = KEPT.with(|k| k.borrow_mut().take()) {
+            t.file(m);
         }
     }
 
-    /// Files in Meta's caches, in `m`, what the question's inferences filed.
-    pub(crate) fn flush(self: Box<Self>, m: &mut MetaM<'_>) {
+    /// Files in Meta's caches, in `m`, what the question's inferences filed: at its end, and before
+    /// code of Lean's runs in the middle of it.
+    pub(crate) fn file(&mut self, m: &mut MetaM<'_>) {
         use crate::meta::imports as im;
-        let t = *self;
         let room = Cell::new(heartbeats_allowed(m));
-        t.fun_info.flush(m, im::CACHE_FUN_INFO, &room);
-        t.infer.flush(m, im::CACHE_INFER_TYPE, &room);
-        t.whnf.flush(m, im::CACHE_WHNF, &room);
+        self.fun_info.flush(m, im::CACHE_FUN_INFO, &room);
+        self.infer.flush(m, im::CACHE_INFER_TYPE, &room);
+        self.whnf.flush(m, im::CACHE_WHNF, &room);
+        def_eq_answers::write(m, std::mem::take(&mut self.def_eq_left));
+    }
+
+    /// Meta's caches as code of Lean's that the question ran left them.
+    pub(crate) fn take_up(&mut self, st: &lean_types::lean::meta::basic::State) {
+        use lean_types::lean::meta::basic::{CacheApi as _, StateApi as _};
+        self.infer.take_up(st.cache().infer_type());
+        self.fun_info.take_up(st.cache().fun_info());
+        self.whnf.take_up(st.cache().whnf());
     }
 }
 
@@ -194,9 +214,36 @@ fn lean_term(
     encode(chk, e, memo)
 }
 
+/// Whether `e` has one of the checker's own variables.
+fn has_own_fvar(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> bool {
+    let mut seen = FxHashSet::default();
+    let mut todo = vec![e];
+    while let Some(x) = todo.pop() {
+        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
+            continue;
+        }
+        match chk.st.expr_view(x) {
+            TExprView::FVar(FVarId(i)) => {
+                if i & FOREIGN_FVAR == 0 {
+                    return true;
+                }
+            }
+            TExprView::App(a, b) | TExprView::Lam(_, a, b, _) | TExprView::Pi(_, a, b, _) => {
+                todo.extend([a, b]);
+            }
+            TExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
+            TExprView::MData(_, b) | TExprView::Proj(_, _, b) => todo.push(b),
+            _ => {}
+        }
+    }
+    false
+}
+
 /// The entry for `e` in the current configuration of one of Meta's caches of terms, or the
-/// question's own, as the engine's term: `None` for a term with the checker's own variables, which
-/// is not there (Meta's telescopes make fresh ones), and for a result the decoder cannot express.
+/// question's own, as the engine's term: `None` for a result the decoder cannot express, and for a
+/// term with the checker's own variables that the question did not file itself. Such an entry is
+/// there when code of Lean's that the question ran made it, and its type names those variables as
+/// that code was given them.
 fn cached(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
@@ -206,6 +253,9 @@ fn cached(
     let key = (config_key(&chk.ctx), e);
     let known = tier(&mut t).known.get(&key).copied();
     let r = known.or_else(|| {
+        if has_own_fvar(chk, e) {
+            return None;
+        }
         let x = lean_term(chk, e, &mut t.memo)?;
         let k = ExprConfigCacheKey::mk(x, key.0);
         let r = tier(&mut t).meta.find(&k)?.clone();
@@ -275,51 +325,6 @@ pub(super) fn lean_whnf_insert(
 ) {
     if !chk.ctx.custom_can_unfold() {
         file(chk, e, r, |t| &mut t.whnf);
-    }
-}
-
-/// Where what the question notes for Meta stands.
-pub(super) fn lean_mark(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-) -> slean_meta_arena::ctx::LeanMark {
-    let (names, misses, _) = chk.ctx.arena.name_counter();
-    slean_meta_arena::ctx::LeanMark {
-        filed: chk.ctx.meta_tiers.as_ref().map_or([0; 3], |t| {
-            [
-                t.infer.filed.len() as u32,
-                t.whnf.filed.len() as u32,
-                t.fun_info.filed.len() as u32,
-            ]
-        }),
-        noted: [
-            chk.ctx.exponent_warnings.borrow().len() as u32,
-            chk.ctx.unfold_axioms.borrow().len() as u32,
-        ],
-        names: [names, misses],
-        heartbeats: slean_leanobj::abi::heartbeats(),
-        // (The checker's.)
-        unkeyed: 0,
-    }
-}
-
-/// Drops what the question noted for Meta since `mark`, and a limit it ran into.
-pub(super) fn lean_forget_since(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    mark: slean_meta_arena::ctx::LeanMark,
-) {
-    if let Some(t) = &mut chk.ctx.meta_tiers {
-        t.infer.truncate(mark.filed[0]);
-        t.whnf.truncate(mark.filed[1]);
-        t.fun_info.truncate(mark.filed[2]);
-    }
-    let [warned, axioms] = mark.noted.map(|n| n as usize);
-    chk.ctx.exponent_warnings.borrow_mut().truncate(warned);
-    chk.ctx.unfold_axioms.borrow_mut().truncate(axioms);
-    chk.ctx.defeq_stop.set(None);
-    chk.ctx.arena.rewind_names(mark.names);
-    slean_leanobj::abi::set_heartbeats(mark.heartbeats);
-    for (_, c) in &mut chk.ctx.cache_sets {
-        c.forget_unkeyed(mark.unkeyed);
     }
 }
 

@@ -70,12 +70,10 @@ impl Sides<'_> {
 enum Under {
     /// A closure's term, its environment and its universe substitution.
     Term(ExprId, EnvId, Sub),
-    /// The type of a lambda ([`Tag::PiTyped`]), and what its binders' variables stand for.
+    /// The type of a lambda ([`Tag::PiTyped`]) or an expansion ([`Tag::Expansion`]), and what its binders'
+    /// variables stand for.
     Type(V, Box<super::bind::Bound>),
 }
-
-/// What [`Vk::deq_memo`] holds of a pair found equal: no turn ([`Vk::next_turn`]) reaches it.
-const EQUAL: u32 = u32::MAX;
 
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
@@ -91,8 +89,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(true);
         }
         stat!(self.def_eqs);
-        if let Some(r) = self.remembered(kt, ks) {
-            return Ok(r);
+        if self.equal_before(kt, ks) {
+            return Ok(true);
         }
         self.def_eq_miss(t, s, (kt, ks))
     }
@@ -101,41 +99,21 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// (`quick_is_def_eq`), which answers either way round and in every mode.
     #[inline(always)]
     fn equal_before(&self, kt: V, ks: V) -> bool {
-        self.deq_memo.get(&pair(kt, ks)) == Some(&EQUAL)
+        self.deq_memo.contains_key(&pair(kt, ks))
     }
 
-    /// What an earlier comparison of `kt` with `ks` found (spec 014 FR83). One that failed, which Lean
-    /// does not remember, answers only where asking it again must fail: the same way round (turned, the
-    /// variable of a comparison of binders has the type of the other side's), in its turn ([`Vk::turn`]),
-    /// and outside `eagerReduce`, whose evaluation of open terms could make it succeed.
-    #[inline(always)]
-    fn remembered(&self, kt: V, ks: V) -> Option<bool> {
-        let r = self.deq_memo.get(&pair(kt, ks));
-        if r == Some(&EQUAL) {
-            return Some(true);
-        }
-        let failed = if kt.0 < ks.0 {
-            r
-        } else {
-            self.deq_memo.get(&(kt.0, ks.0))
-        };
-        (failed == Some(&self.turn) && !self.eager).then_some(false)
-    }
-
-    /// [`Vk::def_eq`] of two values of the keys `kt` and `ks`, neither identical nor remembered: the
-    /// comparison, out of line, so that the callers' code keeps only the identity and memo tests.
+    /// [`Vk::def_eq`] of two values of the keys `kt` and `ks`, neither identical nor found equal
+    /// before: the comparison, out of line, so that the callers' code keeps only the identity and memo tests.
     #[inline(never)]
     fn def_eq_miss(&mut self, t: V, s: V, (kt, ks): (V, V)) -> R<bool> {
         stat!(self.def_eq_misses);
         self.guard()?;
         self.tick()?;
-        let turn = self.turn;
         let r = self.def_eq_core_in(t, s, true)?;
-        // As Lean's `is_def_eq`, which calls `cache_success` in every mode (spec 014 FR83).
+        // As Lean's `is_def_eq`, which calls `cache_success` in every mode, and remembers nothing of two
+        // that differ: a part of them may be found equal later, the other way round (spec 014 FR83).
         if r {
-            self.deq_memo.insert(pair(kt, ks), EQUAL);
-        } else if !self.eager && self.turn == turn && !self.equal_before(kt, ks) {
-            self.deq_memo.insert((kt.0, ks.0), turn);
+            self.deq_memo.insert(pair(kt, ks), ());
         }
         Ok(r)
     }
@@ -158,7 +136,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let binder = |g: Tag| matches!(g, Tag::Pi | Tag::PiTyped);
         let lit = |g: Tag| matches!(g, Tag::Nat | Tag::NatBig | Tag::Str);
         Ok(match (nt.tag, ns.tag) {
-            (Tag::Lam, Tag::Lam) => Some(self.def_eq_binding(t, s)?),
+            (Tag::Lam, Tag::Lam | Tag::Expansion) => Some(self.def_eq_binding(t, s)?),
             (a, b) if binder(a) && binder(b) => Some(self.def_eq_binding(t, s)?),
             (Tag::Sort, Tag::Sort) => Some(self.level_equiv(LevelId(nt.a), LevelId(ns.a))),
             (a, b) if lit(a) && lit(b) => Some(false),
@@ -229,7 +207,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The binder value `v` as a side of a comparison of binders.
     fn under(&self, v: V) -> Under {
         let n = self.node(v);
-        if n.tag == Tag::PiTyped {
+        if matches!(n.tag, Tag::PiTyped | Tag::Expansion) {
             Under::Type(v, Box::default())
         } else {
             Under::Term(ExprId(n.a), EnvId::of_field(n.b), Sub(n.c))
@@ -255,7 +233,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     ///
     /// A term is only asked for its own variable and whether it names any other, which may be no
     /// binder's of these: the check is made again when an exception's local context depends on it
-    /// ([`Vk::holed`]).
+    /// ([`Vk::holes_off`]).
     fn under_reads(&mut self, u: &Under, opened: &[V]) -> R<bool> {
         let own = match u {
             Under::Term(e, ..) => {
@@ -272,7 +250,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(own);
         }
         if !self.holes_off {
-            self.holed = true;
             return Ok(false);
         }
         let x = self.w.dummy;
@@ -786,7 +763,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Lean's `try_eta_expansion_core`: `t` a lambda, `s` not, compared with `fun x => s x`, whose binder
-    /// has the domain of `s`'s type. (The lambda is no value: what it would be compared as is.)
+    /// has the domain of `s`'s type. That is a term like any other: found equal to `t`, it is equal to it
+    /// where it is written out too (spec 014 FR85).
     fn eta(&mut self, t: V, s: V) -> R<bool> {
         if self.tag(t) != Tag::Lam || self.tag(s) == Tag::Lam {
             return Ok(false);
@@ -796,26 +774,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if !matches!(self.tag(s_type), Tag::Pi | Tag::PiTyped) {
             return Ok(false);
         }
-        let d = V::of_field(self.node(s_type).d);
-        let expanded = (self.key(t)?, self.key(s)?, self.key(d)?);
-        if self.eta_equal.contains(&expanded) {
-            return Ok(true);
-        }
-        let dt = self.dom(t)?;
-        if dt != d && !self.def_eq(dt, d)? {
-            return Ok(false);
-        }
-        let binder = ExprId(self.node(s_type).a);
-        let equal = self.with_local(d, V::NONE, |k, x| {
-            k.note_binder(x, binder);
-            let a = k.inst(t, x)?;
-            let b = k.apply(s, &[x])?;
-            k.def_eq(a, b)
-        })?;
-        if equal {
-            self.eta_equal.insert(expanded);
-        }
-        Ok(equal)
+        let binder = self.node(s_type);
+        let d = V::of_field(binder.d);
+        // The expansion's own variable, in no context.
+        let x = self.open_local(d, V::NONE);
+        self.close(x);
+        let body = self.mk_apps(s, &[x]);
+        let open = self.open(s) || self.open(d);
+        let expanded = self.intern(Node::new(Tag::Expansion, open, binder.a, x.0, body.0, d.0));
+        self.def_eq(t, expanded)
     }
 
     /// Structure eta: `s` a constructor application of a non-recursive structure.
@@ -940,6 +907,81 @@ mod tests {
         assert!(w.side_delta(&mut side, gv).is_none(), "a new value's is");
     }
 
+    /// spec 014 FR85: a function's expansion is the lambda Lean's kernel makes in every walk, not
+    /// only in the comparison that made it: it can be checked, inferred, read for its variables,
+    /// substituted under and read back.
+    #[test]
+    fn an_expansion_is_a_lambda_in_every_walk() {
+        use super::super::bind::Bound;
+        use super::super::terms::ReadBack;
+        use super::super::value::{Node, Tag, V};
+        use slean_term::decl::{AxiomVal, ConstantInfo, ConstantVal, ExportDecl};
+        let store = slean_term::Store::new();
+        let (decls, pi, f, c, expected) = {
+            let mut b = store.builder();
+            let [f, c, x] = ["f", "c", "x"].map(|s| b.mk_name_str(NameId::ANONYMOUS, s));
+            let prop = b.mk_sort(LevelId::ZERO);
+            let pi = b.mk_pi(x, prop, prop, BinderInfo::Default);
+            let ty = b.mk_pi(NameId::ANONYMOUS, prop, pi, BinderInfo::Default);
+            let decls = vec![ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+                cval: ConstantVal {
+                    name: f,
+                    level_params: vec![],
+                    ty,
+                },
+                is_unsafe: false,
+            }))];
+            let (fc, cc) = (
+                b.mk_const(f, LevelsId::EMPTY),
+                b.mk_const(c, LevelsId::EMPTY),
+            );
+            let fc = b.mk_app(fc, cc);
+            let x0 = b.mk_bvar(0);
+            let body = b.mk_app(fc, x0);
+            let expected = b.mk_lam(x, prop, body, BinderInfo::Default);
+            (decls, pi, f, cc, expected)
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let prop = w.w.sort0;
+        let a = w.open_local(prop, V::NONE);
+        let f = w.mk_const(f, LevelsId::EMPTY);
+        let s = w.mk_app(f, a);
+        let x = w.open_local(prop, V::NONE);
+        w.close(x);
+        let body = w.mk_app(s, x);
+        let expanded = w.intern(Node::new(
+            Tag::Expansion,
+            true,
+            pi.raw(),
+            x.0,
+            body.0,
+            prop.0,
+        ));
+        let pi = w.eval(pi, EnvId::EMPTY, Sub::ID).expect("a value");
+        for t in [
+            w.type_of(expanded).expect("an inferred type"),
+            w.check_v(expanded).expect("a checked type"),
+        ] {
+            assert!(w.def_eq(t, pi).expect("no error"), "the lambda's type");
+        }
+        assert!(w.names_any(expanded, &[a]).expect("no error"));
+        assert!(!w.names_any(expanded, &[x]).expect("no error"));
+        let mut b = Bound::default();
+        b.bind(a, prop);
+        let substituted = w.replace(expanded, &mut b).expect("a value");
+        assert_eq!(w.tag(substituted), Tag::Expansion);
+        assert!(!w.names_any(substituted, &[a]).expect("no error"));
+        let mut locals = rustc_hash::FxHashMap::default();
+        locals.insert(w.node(a).a, c);
+        let term = w
+            .term_of(expanded, &mut ReadBack::new(locals))
+            .expect("a term");
+        assert_eq!(term, expected);
+        w.close(a);
+    }
+
     /// spec 014 FR59: a value has a predecessor for the offset comparison only when it is a
     /// literal past zero or `Nat.succ` applied to one argument, and comparing one that has with
     /// one that has not makes no value (a literal's predecessor was made for nothing).
@@ -996,7 +1038,7 @@ mod tests {
         assert_ne!(key(&mut w, other), key(&mut w, written));
         // As if they had been found equal: remembered whichever value asks.
         let found = super::pair(key(&mut w, other), key(&mut w, written));
-        w.deq_memo.insert(found, super::EQUAL);
+        w.deq_memo.insert(found, ());
         assert!(w.def_eq(other, instantiated).expect("no error"));
     }
 

@@ -492,20 +492,33 @@ pub fn threads() -> usize {
     slean_base::concurrency::budget()
 }
 
-/// What a module's build holds at most, as the workers' sizing counts it: 4 GiB.
-const MODULE_BYTES: u64 = 4 << 30;
+/// spec 010 FR58: what a build's modules hold, measured on cold builds of Mathlib. The imports
+/// every session shares are there however many modules run, and so are the imports a worker
+/// process holds again once a build passes its budget (spec 044 FR35); together they are most
+/// of a small machine's peak, which the files running at once only add to. The count leaves
+/// 7.5 GiB for that shared part and 1.7 GiB for each module past it, and a machine never gets
+/// fewer than one module for each 4 GiB, which is what it got before. Sixteen GB then runs four
+/// files at once and 32 GB thirteen. Counting 4 GiB a module alone ran seven files at once on
+/// a 32 GB machine with sixteen cores; counting five files into 16 GB put its peak a little
+/// past what such a machine can give a build.
+const MODULE_MEMORY: slean_base::concurrency::WorkersMemory =
+    slean_base::concurrency::WorkersMemory {
+        shared: 15 << 29,
+        each: 1740 << 20,
+        never_fewer_than_one_per: 4 << 30,
+    };
 
 /// How many modules a build runs at once in its workers: as many as the process's thread budget
-/// and its memory's room for [`MODULE_BYTES`] each allow (spec 010 FR58); its workers are
+/// and its memory's room for [`MODULE_MEMORY`] allow (spec 010 FR58); its workers are
 /// `ceil(count / AT_ONCE)`.
 pub fn count() -> usize {
-    slean_base::concurrency::capacity(usize::MAX, MODULE_BYTES)
+    slean_base::concurrency::capacity_sharing(usize::MAX, MODULE_MEMORY)
 }
 
 /// spec 031 FR104: the machine's lanes, the same for every build on it: one per processor, and at
-/// most one per [`MODULE_BYTES`] of its memory (spec 010 FR58).
+/// most what its memory holds by [`MODULE_MEMORY`] (spec 010 FR58).
 pub fn machine_count() -> usize {
-    slean_base::concurrency::machine_capacity(MODULE_BYTES)
+    slean_base::concurrency::machine_capacity_sharing(MODULE_MEMORY)
 }
 
 /// spec 044 FR35: the build's memory budget (MiB): half the machine's memory (its cgroup's limit
@@ -716,8 +729,9 @@ mod muxed {
         /// spec 031 FR125: until the worker was waited for.
         running: Mutex<Option<super::ModuleProcess>>,
         stdin: Mutex<Option<ChildStdin>>,
-        /// The requests sent and not answered yet, each with where its answer goes.
-        pending: Mutex<HashMap<u64, mpsc::Sender<Exchange>>>,
+        /// The requests not answered yet, each with where its answer goes; `None` once nobody reads the
+        /// worker's answers any more.
+        pending: Mutex<Option<HashMap<u64, mpsc::Sender<Exchange>>>>,
         in_flight: AtomicUsize,
         /// It retires or broke: no more requests.
         draining: AtomicBool,
@@ -771,22 +785,28 @@ mod muxed {
         slots: usize,
         at_once: usize,
     ) -> Option<Ran> {
-        let (w, id) = checkout(lean, env, slots.div_ceil(at_once).max(1), at_once)?;
-        let (tx, rx) = mpsc::channel();
-        lock(&w.pending).insert(id, tx);
+        // (a directory that is gone is no worker's to run in)
         let cwd = std::env::current_dir().ok()?;
+        let place = checkout(lean, env, slots.div_ceil(at_once).max(1), at_once)?;
+        let (w, id) = (&place.worker, place.id);
+        let (tx, rx) = mpsc::channel();
+        let read = lock(&w.pending)
+            .as_mut()
+            .map(|p| p.insert(id, tx))
+            .is_some();
         let run = noted.map(|run| run.index());
         let req = request(id, args, &cwd.to_string_lossy(), env, run);
-        let sent = lock(&w.stdin)
-            .as_mut()
-            .is_some_and(|s| writeln!(s, "{req}").and_then(|()| s.flush()).is_ok());
-        let exchange = if sent {
+        let send = || {
+            let mut stdin = lock(&w.stdin);
+            let s = stdin.as_mut()?;
+            writeln!(s, "{req}").and_then(|()| s.flush()).ok()
+        };
+        let exchange = if read && send().is_some() {
             rx.recv().unwrap_or(Exchange::Broken)
         } else {
-            lock(&w.pending).remove(&id);
             Exchange::Broken
         };
-        let ran = match exchange {
+        match exchange {
             Exchange::Ran(ran, retire) => {
                 if retire {
                     w.draining.store(true, Ordering::Release);
@@ -798,18 +818,45 @@ mod muxed {
                 w.draining.store(true, Ordering::Release);
                 None
             }
-        };
-        checkin(&w);
-        ran
+        }
     }
 
-    /// A worker with room for one more request, and the request's id.
+    /// One request's place in a worker, and the request's id. Dropped, it is free for another request,
+    /// however this one ended, and a retired worker with none left ends.
+    struct Place {
+        worker: Arc<Muxed>,
+        id: u64,
+    }
+
+    impl Place {
+        fn take(worker: &Arc<Muxed>, id: u64) -> Place {
+            worker.in_flight.fetch_add(1, Ordering::AcqRel);
+            Place {
+                worker: worker.clone(),
+                id,
+            }
+        }
+    }
+
+    impl Drop for Place {
+        fn drop(&mut self) {
+            let w = &self.worker;
+            let left = w.in_flight.fetch_sub(1, Ordering::AcqRel) - 1;
+            if left == 0 && w.draining.load(Ordering::Acquire) {
+                end(w);
+            }
+            let _g = lock(&POOL);
+            ROOM.notify_all();
+        }
+    }
+
+    /// A place for one more request, in a worker with room.
     fn checkout(
         lean: &str,
         env: &[(String, String)],
         max_workers: usize,
         at_once: usize,
-    ) -> Option<(Arc<Muxed>, u64)> {
+    ) -> Option<Place> {
         if !WORKERS {
             return None;
         }
@@ -832,8 +879,7 @@ mod muxed {
             if let Some(w) = pool.workers.iter().find(|w| {
                 !w.draining.load(Ordering::Acquire) && w.in_flight.load(Ordering::Acquire) < at_once
             }) {
-                w.in_flight.fetch_add(1, Ordering::AcqRel);
-                return Some((w.clone(), id));
+                return Some(Place::take(w, id));
             }
             let live = pool
                 .workers
@@ -848,9 +894,9 @@ mod muxed {
                 );
                 match start(lean, env, budget, at_once) {
                     Some(w) => {
-                        w.in_flight.fetch_add(1, Ordering::AcqRel);
-                        pool.workers.push(w.clone());
-                        return Some((w, id));
+                        let place = Place::take(&w, id);
+                        pool.workers.push(w);
+                        return Some(place);
                     }
                     None => {
                         pool.unavailable = true;
@@ -861,16 +907,6 @@ mod muxed {
             }
             g = ROOM.wait(g).unwrap_or_else(|e| e.into_inner());
         }
-    }
-
-    /// A request of `w` answered: room for another, and a retired worker with none left ends.
-    fn checkin(w: &Arc<Muxed>) {
-        let left = w.in_flight.fetch_sub(1, Ordering::AcqRel) - 1;
-        if left == 0 && w.draining.load(Ordering::Acquire) {
-            end(w);
-        }
-        let _g = lock(&POOL);
-        ROOM.notify_all();
     }
 
     /// The build's end: no more workers, each one's input closed and the worker waited for.
@@ -923,7 +959,7 @@ mod muxed {
             running: Mutex::new(Some(super::ModuleProcess::new(child.id()))),
             child: Mutex::new(child),
             stdin: Mutex::new(Some(stdin)),
-            pending: Mutex::new(HashMap::new()),
+            pending: Mutex::new(Some(HashMap::new())),
             in_flight: AtomicUsize::new(0),
             draining: AtomicBool::new(false),
         });
@@ -974,13 +1010,12 @@ mod muxed {
                 }
                 None => Exchange::Broken,
             };
-            if let Some(tx) = lock(&w.pending).remove(&id) {
+            if let Some(tx) = lock(&w.pending).as_mut().and_then(|p| p.remove(&id)) {
                 let _ = tx.send(exchange);
             }
         }
         w.draining.store(true, Ordering::Release);
-        for (_, tx) in lock(&w.pending).drain() {
-            let _ = tx.send(Exchange::Broken);
-        }
+        // (their senders dropped, the requests still waiting are broken, and so is one that comes now)
+        lock(&w.pending).take();
     }
 }

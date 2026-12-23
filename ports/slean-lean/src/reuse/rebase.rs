@@ -69,9 +69,13 @@ pub struct Rebase<'a> {
     dl: i64,
     /// The line of `from` in the old text, where the later commands start.
     from_line: u64,
-    /// An info context's environment as the patched states have it.
-    env_patch: Box<dyn FnMut(&LeanEnvironment) -> Result<LeanEnvironment, String> + 'a>,
-    envs: HashMap<usize, LeanEnvironment>,
+    /// An info context's environment as the patched states have it: all of it, or the declaration
+    /// ranges alone ([`Rebase::whole_envs`]).
+    env_patch: Box<dyn FnMut(&LeanEnvironment, bool) -> Result<LeanEnvironment, String> + 'a>,
+    envs: HashMap<(usize, bool), LeanEnvironment>,
+    /// Whether the command being moved gets its info contexts' environments patched whole: its linters
+    /// run again (spec 043 FR21), and read the edited constants there. A request reads their ranges.
+    pub whole_envs: bool,
     /// The old text, whose `Substring`s are pointed into the new text.
     old_text: Obj,
     new_text: LString,
@@ -108,7 +112,7 @@ impl<'a> Rebase<'a> {
         old_text: &LString,
         new_text: &LString,
         new_file_map: &FileMap,
-        env_patch: Box<dyn FnMut(&LeanEnvironment) -> Result<LeanEnvironment, String> + 'a>,
+        env_patch: Box<dyn FnMut(&LeanEnvironment, bool) -> Result<LeanEnvironment, String> + 'a>,
     ) -> Rebase<'a> {
         Rebase {
             from,
@@ -120,6 +124,7 @@ impl<'a> Rebase<'a> {
                 .count() as u64,
             env_patch,
             envs: HashMap::new(),
+            whole_envs: false,
             old_text: old_text.as_obj().clone(),
             new_text: new_text.clone(),
             new_file_map: new_file_map.clone(),
@@ -423,13 +428,13 @@ impl<'a> Rebase<'a> {
 
     /// An info context's environment patched, once per environment object.
     fn env(&mut self, e: &LeanEnvironment) -> Result<LeanEnvironment, String> {
-        let addr = e.as_obj().addr();
-        if let Some(r) = self.envs.get(&addr) {
+        let key = (e.as_obj().addr(), self.whole_envs);
+        if let Some(r) = self.envs.get(&key) {
             return Ok(r.clone());
         }
-        let r = (self.env_patch)(e)?;
+        let r = (self.env_patch)(e, self.whole_envs)?;
         self.keep.push(e.as_obj().clone());
-        self.envs.insert(addr, r.clone());
+        self.envs.insert(key, r.clone());
         Ok(r)
     }
 

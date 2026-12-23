@@ -10,8 +10,7 @@
 
 use crate::Checker;
 use crate::assign::{
-    has_loose_bvar, is_def_eq_mvar_self, is_def_eq_quick_mvar_mvar, lower_loose_bvars,
-    process_assignment_prime,
+    has_loose_bvar, is_def_eq_mvar_self, is_def_eq_quick_mvar_mvar, process_assignment_prime,
 };
 use crate::funinfo::{default_whnf, fun_info, is_prop_type};
 use crate::level::{is_level_def_eq, is_list_level_def_eq};
@@ -82,13 +81,14 @@ fn restore_state<C: ArenaCtx>(chk: &mut Checker<'_, C>, s: SavedState) {
 /// `checkpointDefEq x (mayPostpone := true)` (Lean/Meta/Basic.lean): clears `defEqTrans` and
 /// `postponed`, runs `f`, re-checks newly postponed level constraints via `processPostponed`,
 /// prepends the saved postponed list on `true`, and rolls back `MCtx` + `postponed` + `env` on
-/// `false` or `Err`.
+/// `false` or an error, but not where a limit or an interruption ended `f` ([`ArenaCtx::stopped`]): Lean's
+/// `catch` lets that exception pass, and what `f` had assigned stays.
 pub(crate) fn check_point<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: impl FnOnce(&mut Checker<'_, C>) -> R<bool>,
 ) -> R<bool> {
     // `checkpointDefEq` empties the transient cache and isolates newly postponed level constraints.
-    chk.ctx.mctx_mut().def_eq_trans.clear();
+    chk.ctx.mctx_mut().def_eq_trans.empty();
     let saved_postponed = chk.ctx.mctx_mut().take_postponed();
     let saved = save_state(chk);
     let r = (|| -> R<bool> {
@@ -103,6 +103,11 @@ pub(crate) fn check_point<C: ArenaCtx>(
                 .mctx_mut()
                 .restore_prepend_postponed(saved_postponed);
             Ok(true)
+        }
+        Err(e) if chk.ctx.stopped() => {
+            // (what waited before `f` is gone)
+            chk.ctx.mctx_mut().waiting_lost = true;
+            Err(e)
         }
         // `catch ex => s.restore; throw ex`
         r => {
@@ -214,7 +219,7 @@ pub fn is_def_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) ->
 /// [`is_def_eq`] as a question of its own: a constraint it postpones names no sides
 /// ([`crate::Postponed::ctx`]), the question's own.
 pub fn is_def_eq_question<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
-    chk.ctx.mctx_mut().def_eq_perm.clear();
+    chk.ctx.mctx_mut().def_eq_perm.empty();
     check_point(chk, |chk| is_expr_def_eq_aux(chk, t, s))
 }
 
@@ -232,8 +237,8 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
         }
         if C::defeq_tracing(chk) {
             let tr = chk.ctx.config().transparency;
-            let ti = inst(chk, t);
-            let si = inst(chk, s);
+            let ti = crate::inst_shown(chk, t);
+            let si = crate::inst_shown(chk, s);
             C::defeq_trace_push(
                 chk,
                 crate::trace::DefEqTraceEvent::Enter {
@@ -281,9 +286,9 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     };
     let k = pair(chk, t, s);
     let cached = if permanent {
-        chk.ctx.mctx().def_eq_perm.get(&k).copied()
+        chk.ctx.mctx().def_eq_perm.get(&k)
     } else {
-        chk.ctx.mctx().def_eq_trans.get(&k).copied()
+        chk.ctx.mctx().def_eq_trans.get(&k)
     };
     if let Some(r) = cached {
         crate::trace(|| format!("  cache {r}"));
@@ -318,7 +323,7 @@ fn needs_whnf_core<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
         | slean_term::ExprKind::NatLit
         | slean_term::ExprKind::StrLit
         | slean_term::ExprKind::Hole => false,
-        slean_term::ExprKind::FVar => chk.is_let_fvar(e),
+        slean_term::ExprKind::FVar => chk.is_let_fvar(e) || C::declared_fvar(chk, e).is_err(),
         slean_term::ExprKind::MVar
         | slean_term::ExprKind::MData
         | slean_term::ExprKind::App
@@ -381,7 +386,7 @@ fn consume_let_if_zeta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Expr
                 if nondep && !consume_nondep {
                     return e;
                 }
-                e = lower_loose_bvars(chk, b);
+                e = chk.lower_loose_bvars(b, 1, 1);
             }
             ExprView::MData(_, x) if matches!(chk.st.expr_view(x), ExprView::Let(..)) => {
                 return e;
@@ -526,10 +531,11 @@ fn is_def_eq_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) 
                 return Ok(LB::True);
             }
             // `FVarId.isLetVar`: a `have` is not one (`LocalDecl.isLet`, `allowNondep := false`).
-            let is_let = |chk: &mut Checker<'_, C>, e: ExprId| {
-                chk.is_let_fvar(e) && !C::is_nondep_let(chk, e)
+            let is_let = |chk: &mut Checker<'_, C>, e: ExprId| -> R<bool> {
+                C::declared_fvar(chk, e)?;
+                Ok(chk.is_let_fvar(e))
             };
-            if is_let(chk, t) || is_let(chk, s) {
+            if is_let(chk, t)? || is_let(chk, s)? {
                 return Ok(LB::Undef);
             }
             is_def_eq_proof_irrel(chk, t, s)
@@ -711,12 +717,12 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
                     return None;
                 };
                 let d = chk.local_decl(x)?;
-                Some((fv.0, d.name, inst(chk, d.ty)))
+                Some((fv.0, d.name, crate::inst_shown(chk, d.ty)))
             })
             .collect();
         C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::BindingEnter { binders });
     }
-    let insts = C::local_instances(chk).len();
+    let insts = chk.ctx.mctx().open_insts.len();
     let r = (|| {
         // `isDefEqBindingDomain`: each domain against `b`'s, then its `isClass?` (whose telescope
         // takes the generator's names) before the next.
@@ -725,7 +731,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
             if !is_expr_def_eq_aux(chk, ty, ds2[i])? {
                 return Ok(false);
             }
-            crate::synth::with_new_local_instances(chk, &[x], 0)?;
+            crate::synth::with_new_local_instances(chk, &[x])?;
         }
         let e1 = instantiate_rev(chk, e1, &fvars);
         let e2 = instantiate_rev(chk, e2, &fvars);
@@ -734,7 +740,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
     if tracing && !fvars.is_empty() {
         C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::BindingExit);
     }
-    C::local_instances(chk).truncate(insts);
+    chk.ctx.mctx_mut().open_insts.truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
 }
@@ -1237,7 +1243,7 @@ fn unstuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<Ex
         crate::trace(|| format!("stuck on {}", chk.pp(m)));
         if C::defeq_tracing(chk) {
             let ty = crate::infer::infer_type(chk, m)?;
-            let ty = inst(chk, ty);
+            let ty = crate::inst_shown(chk, ty);
             C::defeq_trace_push(
                 chk,
                 crate::trace::DefEqTraceEvent::StuckMVar { mvar: m, ty },
@@ -1352,7 +1358,8 @@ fn try_hint_candidate<C: ArenaCtx>(
             us.push(l);
         }
         let Some(value) = chk.constant_value(c) else {
-            return decline("tryUnificationHints: a hint without a value");
+            let failure = crate::InferFailure::NoValue(c);
+            return crate::infer::fail(chk, failure, "tryUnificationHints: a hint without a value");
         };
         let val = crate::level::instantiate_level_params(chk, value, &lparams, &us);
         // `lambdaMetaTelescope val`
@@ -1437,8 +1444,8 @@ fn try_hint_candidate<C: ArenaCtx>(
         Ok(true)
     });
     if tracing {
-        let ta = inst(chk, t);
-        let sa = inst(chk, s);
+        let ta = crate::inst_shown(chk, t);
+        let sa = crate::inst_shown(chk, s);
         C::defeq_trace_push(
             chk,
             crate::trace::DefEqTraceEvent::HintCandExit {

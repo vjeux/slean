@@ -57,19 +57,6 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-/// A name of its own beside `dest` for a file renamed over it (another thread of the process may
-/// write the same pack).
-fn temp_beside(dest: &Path) -> PathBuf {
-    static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    dest.with_file_name(format!(
-        ".{}.{}.{}.tmp",
-        dest.file_name()
-            .map_or_else(Default::default, |n| n.to_string_lossy()),
-        std::process::id(),
-        WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-    ))
-}
-
 /// Why [`unpack_into`] made no raw pack.
 enum Unpack {
     /// The compact pack does not decode.
@@ -84,7 +71,7 @@ enum Unpack {
 /// no handle opened only to read, "Access is denied"), renamed over `dest` once unmapped, and the
 /// directory synced, so that a crash right after cannot lose the rename.
 fn unpack_into(dest: &Path, bytes: &Backing) -> Result<(), Unpack> {
-    let tmp = temp_beside(dest);
+    let tmp = slean_base::replace::beside(dest);
     let made = (|| {
         let file = std::fs::OpenOptions::new()
             .read(true)
@@ -320,7 +307,7 @@ mod tests {
             .map(|e| e.file_name())
             .collect();
         assert!(
-            left.iter().all(|n| !n.to_string_lossy().ends_with(".tmp")),
+            left.iter().all(|n| !n.to_string_lossy().ends_with(".part")),
             "{left:?}"
         );
         let _ = std::fs::remove_dir_all(&d);
@@ -376,7 +363,7 @@ mod tests {
             .map(|e| e.file_name())
             .collect();
         assert!(
-            left.iter().all(|n| !n.to_string_lossy().ends_with(".tmp")),
+            left.iter().all(|n| !n.to_string_lossy().ends_with(".part")),
             "{left:?}"
         );
         let _ = std::fs::remove_dir_all(&d);

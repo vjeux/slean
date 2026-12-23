@@ -56,7 +56,15 @@ impl Dict {
         caps: Vec<Obj>,
         f: impl Fn(&[Obj], Obj) -> Obj + Send + Sync + 'static,
     ) -> Obj {
-        let k = Closure::from_fn_with(caps, 1, move |c, mut args| f(c, args.remove(0)));
+        // (a closure holds a limited number of objects: more go in one array)
+        let k = if caps.len() < Closure::MAX {
+            Closure::from_fn_with(caps, 1, move |c, mut args| f(c, args.remove(0)))
+        } else {
+            let caps = vec![LArray::from_vec(caps).into_obj()];
+            Closure::from_fn_with(caps, 1, move |c, mut args| {
+                f(LArray::<Obj>::cast_ref(&c[0]).as_slice(), args.remove(0))
+            })
+        };
         self.bind
             .apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
     }

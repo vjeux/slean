@@ -111,17 +111,14 @@ fn an_own_pack_overrides_the_package_pack() {
 }
 
 /// spec 044 FR22: what a module was read from is told by the pack read, not by what is at its path since: two
-/// imports of one module, its pack replaced between them, are each of their own pack's content.
+/// imports of one module, its pack replaced between them, are each of their own pack.
 #[test]
 fn a_module_is_known_by_the_pack_it_was_read_from() {
     use lean_obj::Value as _;
     use slean_lean::env::pack_read::{packs_read, read_parts};
     let dir = std::env::temp_dir().join(format!("slean-pack-read-from-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let content = |path: &Path| {
-        let pack = slean_pack::raw::Pack::open(Arc::new(std::fs::read(path).unwrap())).unwrap();
-        pack.content_id
-    };
+    let is = |path: &Path| slean_pack::adapter::open_mapped(path).unwrap().key();
     // (one path, two modules' packs: another module's is as good as another version's)
     let own = dir.join("Own.slean");
     let mut read = Vec::new();
@@ -131,7 +128,7 @@ fn a_module_is_known_by_the_pack_it_was_read_from() {
         crate::env_fs_view::in_session(|| {
             slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
             let parts = read_parts(&own, false, 1).unwrap_or_else(|_| panic!("{m}'s parts"));
-            read.push((parts, content(&own)));
+            read.push((parts, is(&own)));
         });
     }
     let data: Vec<_> = read
@@ -141,6 +138,54 @@ fn a_module_is_known_by_the_pack_it_was_read_from() {
     let ids: Vec<_> = read.iter().map(|(_, id)| Some(*id)).collect();
     assert_eq!(packs_read(&data), ids);
     assert_ne!(ids[0], ids[1]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR46: the code of a module that `leanir` writes is packs that hold what Lean's files do, byte for byte, and
+/// reads back: both parts from the `.ir`, the first from the `.ir.sig`, which has no second. Each part is known by the
+/// pack it was read from (spec 044 FR22), and a program that reads the file is given Lean's.
+#[test]
+fn a_modules_code_reads_back_from_its_packs() {
+    use lean_obj::{LArray, Value as _};
+    use lean_types::Prod;
+    use slean_lean::env::module_data::{read_module_data_parts, write_module_code};
+    use slean_lean::env::pack_read::{packs_read, read_code};
+    let Some(stock) = slean_test_env::stock_lean() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-pack-code-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("Init")).unwrap();
+    let file = |dir: &Path, part: &str| dir.join("Init").join(format!("Coe.{part}"));
+    let files = |dir: &Path| ["ir.sig", "ir"].map(|part| fp(&file(dir, part))).to_vec();
+    let lib = stock.join("lib/lean");
+    let read = |dir: &Path| {
+        let parts = read_module_data_parts(&LArray::from_vec(files(dir)));
+        parts.unwrap_or_else(|_| panic!("{}'s files", dir.display()))
+    };
+    let of_lean = read(&lib);
+    let to_write = files(&dir).into_iter().zip(of_lean.iter());
+    let to_write = to_write.map(|(f, part)| Prod::new(f, part.fst().clone()));
+    let to_write = LArray::from_vec(to_write.collect());
+    assert!(write_module_code(&name("Init.Coe"), &to_write, true).is_ok());
+    for part in ["ir.sig", "ir"] {
+        assert!(slean_pack::adapter::holds_code(&file(&dir, part)));
+        let bytes = slean_pack::adapter::held_part_file(&file(&dir, part));
+        assert!(bytes == std::fs::read(file(&lib, part)).ok(), "{part}");
+    }
+    assert_eq!(read(&dir).len(), 2, "a program's read");
+    crate::env_fs_view::in_session(|| {
+        slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
+        assert!(read_code(&file(&lib, "ir"), 2).is_none(), "Lean's file");
+        assert!(read_code(&file(&dir, "ir.sig"), 2).is_some_and(|r| r.is_err()));
+        for (part, count) in [("ir.sig", 1), ("ir", 2)] {
+            let path = file(&dir, part);
+            let parts = read_code(&path, count).expect("a pack");
+            let parts = parts.unwrap_or_else(|_| panic!("{part}'s {count} parts"));
+            let data: Vec<_> = parts.iter().map(|p| p.fst().as_obj()).collect();
+            let key = slean_pack::adapter::open_mapped(&path).unwrap().key();
+            assert_eq!(packs_read(&data), vec![Some(key); count]);
+        }
+    });
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -266,7 +311,8 @@ fn a_setup_named_module_pack_compacted_away_is_read_from_its_package_pack() {
 /// spec 017 FR54: a directory's package pack holds its modules for every reader that asks for
 /// them by their `.olean` paths: they are listed as that directory's modules (the pack itself is
 /// none), found as the pack's (a module it lacks is not), and `lean --deps` names the pack, the
-/// file a `make` rule built from the list can see (spec 017 FR44).
+/// file a `make` rule built from the list can see (spec 017 FR44). One whose build failed is not listed
+/// (spec 017 DEC-12).
 #[test]
 fn a_package_pack_s_modules_are_its_directory_s() {
     let dir = std::env::temp_dir().join(format!("slean-pack-read-{}", std::process::id()));
@@ -301,20 +347,23 @@ fn a_package_pack_s_modules_are_its_directory_s() {
     assert_eq!(named.to_string().as_str(), core.to_string_lossy());
     // `findAllWithExt sp "olean"`: the pack's modules at their `.olean` paths, the pack none.
     let sp = List::from_vec(vec![fp(&dir)]);
-    let found =
-        slean_lean::data::util::path::find_all_with_ext(&sp, LString::new("olean")).unwrap();
-    let found: Vec<String> = found
-        .iter()
-        .map(|f| f.to_string().as_str().to_owned())
-        .collect();
-    assert!(
-        found.contains(&prelude.to_string_lossy().into_owned()),
-        "{found:?}"
-    );
-    assert!(
-        found.iter().all(|f| !f.ends_with("/core.olean")),
-        "{found:?}"
-    );
+    let listed = || -> Vec<String> {
+        let found =
+            slean_lean::data::util::path::find_all_with_ext(&sp, LString::new("olean")).unwrap();
+        let mut found: Vec<String> = found
+            .iter()
+            .map(|f| f.to_string().as_str().to_owned())
+            .collect();
+        found.sort();
+        found
+    };
+    let at = |m: &str| dir.join(m).to_string_lossy().into_owned();
+    assert_eq!(listed(), [at("Init/Coe.olean"), at("Init/Prelude.olean")]);
+    // A module whose outputs Lake removed before a build that failed.
+    std::fs::create_dir_all(dir.join("Init")).unwrap();
+    slean_pack::held::hide(&dir, "Init.Prelude").unwrap();
+    assert!(dir.join("Init/Prelude.slean").is_file());
+    assert_eq!(listed(), [at("Init/Coe.olean")]);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -547,6 +596,27 @@ fn the_build_ahead_extends_a_chain_kept_in_part() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR58: a module's own pack is the caller's alone, and gone once the module is built, as no other module
+/// reads it: kept until the import's end, the tables of Mathlib's 8,731 took 2 GB.
+#[test]
+fn the_build_ahead_lets_go_of_a_module_s_own_pack() {
+    use lean_types::lean::environment::OLeanLevel;
+    use slean_lean::env::pack_read::{PackMat, build_ahead, open_packs, release_open};
+    let dir = std::env::temp_dir().join(format!("slean-pack-ahead-own-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let Some(own) = own_pack(&dir, "Init.Coe", "Init/Coe") else {
+        return;
+    };
+    release_open();
+    let [data, _] = build_ahead(&own, 0, OLeanLevel::Private).expect("the build ahead");
+    assert_eq!(data, 3, "its three data parts");
+    assert_eq!(open_packs(), 0);
+    let alone = PackMat::open(&own).expect("the pack opens");
+    assert_eq!((std::rc::Rc::strong_count(&alone), open_packs()), (1, 0));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR65: the build ahead (FR58) builds the parts its import reads: the exported part for
 /// a `module`'s import, the server's too in the server, and every part at the private level (a
 /// file that is not a `module` imports everything, its imports' proofs included).
@@ -636,8 +706,8 @@ fn a_module_s_deferred_entries_are_read_after_lake_wrote_its_records() {
 
 /// spec 015 FR73: every part of a pack-held module an import reads (its data, public and private,
 /// its IR, the marker of its IR declarations) names the pack it was read from, so imports reading
-/// different parts of it know the same build: one number for a pack's content, wherever the file
-/// is, another for a pack of another content, none for an object read from no pack.
+/// different parts of it know the same build: one number for a pack, by whichever link of its file it is
+/// opened, another for another file, whatever that says of itself, none for an object read from no pack.
 #[test]
 fn every_part_of_a_module_names_the_pack_it_was_read_from() {
     use lean_obj::Value as _;
@@ -650,8 +720,10 @@ fn every_part_of_a_module_names_the_pack_it_was_read_from() {
     let one = [("Init.Prelude", "Init/Prelude")];
     let numbers = |sub: &str, modules: &[(&str, &str)]| {
         let dir = dir.join(sub);
-        std::fs::create_dir_all(&dir).unwrap();
-        core_pack_of(&dir, modules)?;
+        if !dir.exists() {
+            std::fs::create_dir_all(&dir).unwrap();
+            core_pack_of(&dir, modules)?;
+        }
         let read = |ir| {
             read_package(&dir, &name("Init.Prelude"), ir, 3)
                 .expect("the pack holds it")
@@ -672,7 +744,19 @@ fn every_part_of_a_module_names_the_pack_it_was_read_from() {
         return;
     };
     assert_eq!(a.len(), 1, "one pack: {a:?}");
-    assert_eq!(numbers("copy", &two), Some(a.clone()));
+    let link = |sub: &str| {
+        let to = dir.join(sub);
+        std::fs::create_dir_all(&to).unwrap();
+        (dir.join("a/core.slean"), to.join("core.slean"))
+    };
+    let (from, to) = link("link");
+    std::fs::hard_link(from, to).unwrap();
+    assert_eq!(numbers("link", &two), Some(a.clone()));
+    let (from, to) = link("copy");
+    std::fs::copy(from, to).unwrap();
+    let copy = numbers("copy", &two).expect("the copy");
+    assert_eq!(copy.len(), 1, "one pack: {copy:?}");
+    assert_ne!(copy, a, "another file");
     let b = numbers("b", &one).expect("another pack");
     assert_eq!(b.len(), 1, "one pack: {b:?}");
     assert_ne!(a, b, "another content");
@@ -715,8 +799,8 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
     let (tt, values) = src.views().unwrap();
     let at = |r| PackObj {
         src: &src,
-        tt: &tt,
-        values: &values,
+        tt,
+        values,
         r,
     };
     let module = src.module_row(&slean_ir::name::Name::from_dotted("Init.Prelude"));
@@ -807,9 +891,8 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
     };
     let (at, id, row) = find("Nat.add").expect("Init.Prelude declares Nat.add");
     assert_eq!(&*at, pack.as_path(), "the pack the import read");
-    let bytes = Arc::new(std::fs::read(&pack).unwrap());
-    let content = slean_pack::raw::Pack::open(bytes).unwrap().content_id;
-    assert!(id == content, "its content id");
+    let is = slean_pack::adapter::open_mapped(&pack).unwrap().key();
+    assert!(id == is, "that pack");
     assert_eq!(
         find("Nat.add").map(|(_, _, r)| r),
         Some(row),
@@ -1163,7 +1246,7 @@ fn a_pickle_is_a_module_pack_read_back() {
 }
 
 /// spec 017 FR54, FR58: concurrent readers opening the same package pack across threads share ONE
-/// process-wide `SharedMemo` (keyed by `content_id`, with 512-slot chunks and 8-byte cells), build
+/// process-wide `SharedMemo` (with 512-slot chunks and 8-byte cells), build
 /// each module's parts once via single-flight claiming (every thread receives the exact same
 /// persistent `ModuleData` object), and drop the `SharedMemo` completely once every reader calls
 /// `release_open()`.

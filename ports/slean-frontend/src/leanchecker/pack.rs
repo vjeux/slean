@@ -16,17 +16,7 @@ use slean_pack::terms::{TermMap, TermTables};
 use slean_term::decl::ConstantInfo;
 use slean_term::{ExprId, ExprView, NameView, TermsMut};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
-
-/// A mapped pack file, as the pack's bytes.
-struct Mapped(slean_olean::archive::ReadOnlyMap);
-
-impl AsRef<[u8]> for Mapped {
-    fn as_ref(&self) -> &[u8] {
-        &self.0
-    }
-}
 
 /// A package pack the closure's modules are held in, mapped.
 pub(super) struct Package {
@@ -39,8 +29,6 @@ pub(super) struct Package {
     /// Each module row's last data part (its private level, or its only one): the one that
     /// holds its imports and declares every one of its constants.
     last: Vec<Option<usize>>,
-    /// The module rows, by name.
-    rows: FxHashMap<ModName, u32>,
     /// The store's ids of the pack's names, levels, strings, level lists, numbers and metadata,
     /// when they are not the pack's own ([`Package::thaw_mapped`]: a pack after the first of a
     /// closure); `None` after [`Package::thaw_side`].
@@ -48,21 +36,12 @@ pub(super) struct Package {
 }
 
 impl Package {
-    /// The package pack at `path` (a compact one through its raw copy, as the importer reads it).
+    /// The pack at `path`, where an import finds it, opened as an import opens it.
     pub(super) fn open(path: &Path) -> Result<Package, String> {
         let e = |x: &dyn std::fmt::Display| format!("{}: {x}", path.display());
-        let raw = slean_pack::install::raw_path(path).map_err(|x| e(&x))?;
-        let map = slean_olean::archive::map_readonly(&raw).ok_or_else(|| e(&"cannot be mapped"))?;
-        let pack = Pack::open(Arc::new(Mapped(map))).map_err(|x| e(&x))?;
+        let pack = slean_lean::env::pack_read::open_pack(path).map_err(super::fast::text_of)?;
         let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
-        let tt = TermTables::of(&pack).map_err(|x| e(&x))?;
-        let modules = pack.modules().map_err(|x| e(&x))?;
-        let n = modules.len() as usize;
-        let mut rows = FxHashMap::default();
-        for row in 0..n as u32 {
-            let name = modules.get(row).map_err(|x| e(&x))?.name;
-            rows.insert(components(&tt, name).map_err(|x| e(&x))?, row);
-        }
+        let n = pack.modules().map_err(|x| e(&x))?.len() as usize;
         let mut parts_of = vec![Vec::new(); n];
         let mut last: Vec<Option<usize>> = vec![None; n];
         for (k, p) in parts.iter().enumerate() {
@@ -81,7 +60,6 @@ impl Package {
             parts,
             parts_of,
             last,
-            rows,
             map: None,
         })
     }
@@ -94,9 +72,14 @@ impl Package {
             .map_or(0, |(_, n)| u32::try_from(n).unwrap_or(u32::MAX))
     }
 
-    /// The row of the module `m`, if the pack holds it.
-    pub(super) fn row(&self, m: &ModName) -> Option<u32> {
-        self.rows.get(m).copied()
+    /// spec 017 FR74: refuses a pack whose contents are not those its content id names, reading all of it.
+    pub(super) fn is_what_it_says(&self) -> Result<(), String> {
+        if self.pack.is_what_it_says() {
+            return Ok(());
+        }
+        let path = self.path.display();
+        let what = "its contents are not those that its content id names";
+        Err(format!("failed to read '{path}': {what}"))
     }
 
     fn err(&self, x: &dyn std::fmt::Display) -> String {
@@ -105,24 +88,9 @@ impl Package {
 
     /// The modules module `row` imports, in order (its last data part's `imports`).
     pub(super) fn imports(&self, row: u32) -> Result<Vec<ModName>, String> {
-        match self.last[row as usize] {
+        match self.last.get(row as usize).copied().flatten() {
             Some(p) => self.part_imports(p),
-            None => Ok(Vec::new()),
-        }
-    }
-
-    /// The imports module `row`'s first data part names (its exported part, or its only one), as
-    /// `replayFromImports` reads a target's header: those of its last part ([`Package::imports`]),
-    /// for a pack as for a module's `.olean` files ([`super::fast`]'s `read_as_lean_does`).
-    pub(super) fn first_imports(&self, row: u32) -> Result<Vec<ModName>, String> {
-        let first = self.parts_of[row as usize]
-            .iter()
-            .copied()
-            .filter(|&k| self.parts[k].level < 3)
-            .min_by_key(|&k| self.parts[k].level);
-        match first {
-            Some(p) => self.part_imports(p),
-            None => Ok(Vec::new()),
+            None => Err(self.err(&format!("no module row {row}"))),
         }
     }
 
@@ -143,6 +111,52 @@ impl Package {
             out.push(components(&tt, n).map_err(|x| e(&x))?);
         }
         Ok(out)
+    }
+
+    /// spec 014 FR90: refuses a module whose parts say two things of it ([`slean_olean::agree`]): a part that
+    /// shows less has the imports of the last (a pack holds equal values once), and each of its constants is one of
+    /// the last part, as that shows it; and the module's code holds none.
+    pub(super) fn agrees(&self, row: u32) -> Result<(), String> {
+        use slean_olean::agree::shown;
+        let e = |x: &dyn std::fmt::Display| self.err(x);
+        let Some(last) = self.last[row as usize] else {
+            return Ok(());
+        };
+        let consts = self.pack.consts().map_err(|x| e(&x))?;
+        let lists = self.pack.lists().map_err(|x| e(&x))?;
+        let values = self.pack.values().map_err(|x| e(&x))?;
+        let constant = |i: u32| {
+            let row = consts.get(i).map_err(|x| e(&x))?;
+            slean_pack::adapter::const_info(&row, &lists, &values).map_err(|x| e(&x))
+        };
+        let of = |p: usize| self.parts[p].consts.0..self.parts[p].consts.1;
+        let mut held = FxHashMap::default();
+        let parts = &self.parts_of[row as usize];
+        for &p in parts.iter().filter(|&&p| p != last) {
+            if self.parts[p].level > 2 && Some(&p) == parts.last() && !of(p).is_empty() {
+                return Err(e(&"the module's code holds a constant"));
+            }
+            if self.parts[p].level < 3 && self.parts[p].imports != self.parts[last].imports {
+                return Err(e(&"the module's parts have different imports"));
+            }
+            if held.is_empty() {
+                for i in of(last) {
+                    held.insert(consts.get(i).map_err(|x| e(&x))?.name, i);
+                }
+            }
+            for i in of(p) {
+                let part = constant(i)?;
+                let whole = held.get(&part.name().0).map(|&i| constant(i)).transpose()?;
+                if !whole.is_some_and(|whole| shown(&part, &whole)) {
+                    let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
+                    let name = slean_pack::adapter::name_string(&tt, part.name().0);
+                    let name = name.map_err(|x| e(&x))?;
+                    let what = "is another constant in the module's last part, or none";
+                    return Err(e(&format!("{name} {what}")));
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Whether every part of module `row` has the header slean's reader accepts (`flags`, which
@@ -235,20 +249,17 @@ impl Package {
     }
 }
 
-/// The components of name `id` of `tt`, outermost first.
-fn components(tt: &TermTables<'_>, mut id: u32) -> Result<ModName, slean_pack::raw::Error> {
+/// The components of the module name `id` of `tt`, outermost first (no number: none names a file).
+fn components(tt: &TermTables<'_>, mut id: u32) -> Result<ModName, String> {
     let mut out = Vec::new();
     loop {
-        match tt.name(id)?.view() {
+        match tt.name(id).map_err(|e| e.to_string())?.view() {
             NameView::Anonymous => break,
             NameView::Str(p, s) => {
-                out.push(tt.str(s.0)?.to_owned());
+                out.push(tt.str(s.0).map_err(|e| e.to_string())?.to_owned());
                 id = p.0;
             }
-            NameView::Num(p, k) => {
-                out.push(k.to_string());
-                id = p.0;
-            }
+            NameView::Num(..) => return Err("a module's name holds a number".into()),
         }
     }
     out.reverse();

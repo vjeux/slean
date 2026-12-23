@@ -10,6 +10,8 @@
 use crate::core::rt::message::MessageData;
 use crate::core::rt::trace::{add_trace, is_tracing_enabled_for};
 use crate::core::rt::views::*;
+use crate::data::vocab::expr::fvar_id_bang as fvar_id_of;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -62,20 +64,6 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
 
 fn usize_of(n: &Nat) -> usize {
     n.to_u64().unwrap_or(u64::MAX) as usize
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a metavariable"),
-    }
-}
-
-fn fvar_id_of(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => unreachable!("a free variable"),
-    }
 }
 
 /// `Expr.sortLevel!`.

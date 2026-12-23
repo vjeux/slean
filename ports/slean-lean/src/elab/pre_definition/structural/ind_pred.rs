@@ -16,22 +16,16 @@ static AND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["And"]));
     "_private.Lean.Elab.PreDefinition.Structural.IndPred.0.Lean.Elab.Structural.andProj"
 )]
 pub fn and_proj(i: Nat, n: Nat, e: Expr) -> Expr {
-    let (Some(mut i), Some(mut n)) = (i.to_u64(), n.to_u64()) else {
-        // Past `u64`, neither index reaches its base case before the expression runs out.
-        return e;
-    };
-    let mut e = e;
+    let (one, mut i, mut n, mut e) = (Nat::small(1), i, n, e);
     loop {
-        match (i, n) {
-            (0, 1) => return e,
-            (0, k) if k >= 1 => return Expr::proj(AND.get().clone(), Nat::from_u64(0), e),
-            (i2, k) if i2 >= 1 && k >= 1 => {
-                e = Expr::proj(AND.get().clone(), Nat::from_u64(1), e);
-                i = i2 - 1;
-                n = k - 1;
-            }
-            _ => return e,
+        if n.is_zero() || i.is_zero() && n == one {
+            return e;
         }
+        if i.is_zero() {
+            return Expr::proj(AND.get().clone(), i, e);
+        }
+        e = Expr::proj(AND.get().clone(), one.clone(), e);
+        (i, n) = (i.sub(&one), n.sub(&one));
     }
 }
 

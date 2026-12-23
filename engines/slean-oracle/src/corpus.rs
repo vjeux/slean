@@ -876,18 +876,58 @@ const ARTIFACT_EXTENSIONS: &[&str] = &[
 pub const REFERENCE_TREE: &str = "side-ref";
 pub const SLEAN_TREE: &str = "side-sln";
 
-/// The build outputs under `dir` modified at or after `since` whose file name starts with
-/// `stem` (all of them when `stem` is empty): relative path → hash of the bytes, each
-/// occurrence of `rewrite.0` replaced by `rewrite.1` (the same length) first. Directories named
-/// `.git` are skipped. A module's native `.slean` file counts as the part files it holds
-/// (spec 040 FR52).
+/// When each build output of a directory was written, and its size. Asked before a step runs, it says what the
+/// step writes ([`collect_artifacts`]), however shortly before it another one wrote.
+pub type Written = std::collections::HashMap<PathBuf, (std::time::SystemTime, u64)>;
+
+/// The build outputs that are under `dir` now, of those whose file name starts with `stem` (all of them when
+/// `stem` is empty).
+pub fn written(dir: &Path, stem: &str) -> Written {
+    let mut out = Written::new();
+    each_output(dir, stem, &mut |p, at| drop(out.insert(p, at)));
+    out
+}
+
+/// Every build output under `dir` whose file name starts with `stem`, with when it was written and its size.
+/// Directories named `.git` are skipped.
+fn each_output(
+    dir: &Path,
+    stem: &str,
+    each: &mut dyn FnMut(PathBuf, (std::time::SystemTime, u64)),
+) {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let p = e.path();
+        let Ok(ft) = e.file_type() else { continue };
+        if ft.is_dir() {
+            if e.file_name() != ".git" {
+                each_output(&p, stem, each);
+            }
+            continue;
+        }
+        let name = e.file_name().to_string_lossy().to_string();
+        let output =
+            name.ends_with(".slean") || ARTIFACT_EXTENSIONS.iter().any(|x| name.ends_with(x));
+        if output
+            && name.starts_with(stem)
+            && let Ok(m) = e.metadata()
+            && let Ok(at) = m.modified()
+        {
+            each(p, (at, m.len()));
+        }
+    }
+}
+
+/// The build outputs under `dir` written since it had those of `before` ([`written`]), of those whose file name
+/// starts with `stem` (all of them when `stem` is empty): relative path → hash of the bytes, each
+/// occurrence of `rewrite.0` replaced by `rewrite.1` (the same length) first. A module's native `.slean` file
+/// counts as the part files it holds (spec 040 FR52).
 pub fn collect_artifacts(
     dir: &Path,
-    since: std::time::SystemTime,
+    before: &Written,
     stem: &str,
     rewrite: Option<(&[u8], &[u8])>,
 ) -> BTreeMap<String, String> {
-    collect_artifacts_with(dir, since, stem, rewrite, &slean_parts)
+    collect_artifacts_with(dir, before, stem, rewrite, &slean_parts)
 }
 
 /// The part files (suffix and bytes) a module's own `.slean` file holds, a module pack (spec 017
@@ -913,93 +953,59 @@ const UNREADABLE: &str = "unreadable .slean";
 /// [`collect_artifacts`] with the `.slean` expander given.
 fn collect_artifacts_with(
     dir: &Path,
-    since: std::time::SystemTime,
+    before: &Written,
     stem: &str,
     rewrite: Option<(&[u8], &[u8])>,
     expand: &dyn Fn(&Path) -> Result<Vec<(&'static str, Vec<u8>)>, String>,
 ) -> BTreeMap<String, String> {
-    #[allow(clippy::too_many_arguments)]
-    fn walk(
-        root: &Path,
-        d: &Path,
-        since: std::time::SystemTime,
-        stem: &str,
-        rewrite: Option<(&[u8], &[u8])>,
-        expand: &dyn Fn(&Path) -> Result<Vec<(&'static str, Vec<u8>)>, String>,
-        out: &mut BTreeMap<String, String>,
-    ) {
-        let Ok(entries) = std::fs::read_dir(d) else {
+    // spec 040 FR58: an `.olean` part is also kept under its hash, to be opened as a module
+    // when the other side's bytes differ.
+    let hash = |key: &str, mut bytes: Vec<u8>| {
+        if let Some((from, to)) = rewrite {
+            replace_bytes(&mut bytes, from, to);
+        }
+        let hex = crate::hash::bytes(&bytes).hex();
+        if crate::olean_store::module_of(key).is_some() || crate::olean_store::is_ir(key) {
+            crate::olean_store::put(&hex, &bytes);
+        }
+        hex
+    };
+    let mut out = BTreeMap::new();
+    each_output(dir, stem, &mut |p, at| {
+        if before.get(&p) == Some(&at) {
+            return;
+        }
+        let rel = p.strip_prefix(dir).unwrap_or(&p);
+        let rel = rel.to_string_lossy().to_string();
+        let Some(base) = rel.strip_suffix(".slean") else {
+            // (spec 017 FR46: a pack that `leanir` wrote counts as the file it stands for)
+            let bytes = match slean_pack::adapter::holds_code(&p) {
+                true => slean_pack::adapter::held_part_file(&p),
+                false => std::fs::read(&p).ok(),
+            };
+            if let Some(bytes) = bytes {
+                let h = hash(&rel, bytes);
+                out.insert(rel, h);
+            }
             return;
         };
-        for e in entries.flatten() {
-            let p = e.path();
-            let Ok(ft) = e.file_type() else { continue };
-            if ft.is_dir() {
-                if e.file_name() != ".git" {
-                    walk(root, &p, since, stem, rewrite, expand, out);
-                }
-                continue;
-            }
-            let name = e.file_name().to_string_lossy().to_string();
-            let native = name.ends_with(".slean");
-            if !(native || ARTIFACT_EXTENSIONS.iter().any(|x| name.ends_with(x)))
-                || !name.starts_with(stem)
-            {
-                continue;
-            }
-            let fresh = e
-                .metadata()
-                .and_then(|m| m.modified())
-                .is_ok_and(|t| t >= since);
-            if !fresh {
-                continue;
-            }
-            let rel = p
-                .strip_prefix(root)
-                .unwrap_or(&p)
-                .to_string_lossy()
-                .to_string();
-            // spec 040 FR58: an `.olean` part is also kept under its hash, to be opened as a module
-            // when the other side's bytes differ.
-            let hash = |key: &str, mut bytes: Vec<u8>| {
-                if let Some((from, to)) = rewrite {
-                    replace_bytes(&mut bytes, from, to);
-                }
-                let hex = crate::hash::bytes(&bytes).hex();
-                if crate::olean_store::module_of(key).is_some() || crate::olean_store::is_ir(key) {
-                    crate::olean_store::put(&hex, &bytes);
-                }
-                hex
-            };
-            if native {
-                // spec 040 FR52: the parts the reference writes as files of their own, compared
-                // as if slean had written them; the `.slean` itself is no output of the reference.
-                match expand(&p) {
-                    Ok(parts) => {
-                        let base = rel.trim_end_matches(".slean");
-                        for (suffix, bytes) in parts {
-                            if ARTIFACT_EXTENSIONS.contains(&suffix) {
-                                let key = format!("{base}{suffix}");
-                                let h = hash(&key, bytes);
-                                out.insert(key, h);
-                            }
-                        }
-                    }
-                    Err(why) => {
-                        out.insert(rel, format!("{UNREADABLE}: {why}"));
+        // spec 040 FR52: the parts the reference writes as files of their own, compared
+        // as if slean had written them; the `.slean` itself is no output of the reference.
+        match expand(&p) {
+            Ok(parts) => {
+                for (suffix, bytes) in parts {
+                    if ARTIFACT_EXTENSIONS.contains(&suffix) {
+                        let key = format!("{base}{suffix}");
+                        let h = hash(&key, bytes);
+                        out.insert(key, h);
                     }
                 }
-                continue;
             }
-            let Ok(bytes) = std::fs::read(&p) else {
-                continue;
-            };
-            let h = hash(&rel, bytes);
-            out.insert(rel, h);
+            Err(why) => {
+                out.insert(rel, format!("{UNREADABLE}: {why}"));
+            }
         }
-    }
-    let mut out = BTreeMap::new();
-    walk(dir, dir, since, stem, rewrite, expand, &mut out);
+    });
     out
 }
 
@@ -1834,7 +1840,6 @@ fn run_script_once(
     std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
     // Build outputs written from now on, in the test's directory (for a test of a pile, only
     // the files named after it: the pile's other tests share the directory).
-    let started = std::time::SystemTime::now() - std::time::Duration::from_secs(1);
     let (out_dir, out_stem) = match &t.kind {
         ScriptKind::Pile { pile, file } => (
             side.tree.join(pile),
@@ -1845,6 +1850,7 @@ fn run_script_once(
         ),
         ScriptKind::Dir { dir } | ScriptKind::Lake { dir } => (side.tree.join(dir), String::new()),
     };
+    let before = written(&out_dir, &out_stem);
     let o = process::run(&spec, &log)?;
     let _ = std::fs::remove_dir_all(&lake_cache);
     // spec 040 FR62: a timed-out run's process stacks go with its log.
@@ -1864,7 +1870,7 @@ fn run_script_once(
         });
     let artifacts = collect_artifacts(
         &out_dir,
-        started,
+        &before,
         &out_stem,
         tree_paths
             .as_ref()
@@ -2610,7 +2616,9 @@ fn run_cmd_side_with(
     let run = match run {
         Some(r) => r,
         None => {
-            let started = std::time::SystemTime::now() - std::time::Duration::from_secs(1);
+            // An executable builds nothing.
+            let builds = t.copy && matches!(t.step.program, Program::Tool(_));
+            let before = builds.then(|| written(&dir, ""));
             let o = process::run(&mk(&t.step)?, &log)?;
             let raw = read(&log);
             CmdRun {
@@ -2622,13 +2630,10 @@ fn run_cmd_side_with(
                     OutputMode::Lake => normalize_lake(&raw),
                 },
                 exercised: exercised(()),
-                // What the compared step wrote. An executable builds nothing: a file dated in the
-                // margin before its start is its setup step's.
-                artifacts: if t.copy && matches!(t.step.program, Program::Tool(_)) {
-                    collect_artifacts(&dir, started, "", None)
-                } else {
-                    BTreeMap::new()
-                },
+                // What the compared step wrote.
+                artifacts: before.map_or_else(BTreeMap::new, |before| {
+                    collect_artifacts(&dir, &before, "", None)
+                }),
             }
         }
     };
@@ -3211,8 +3216,7 @@ mod tests {
                 Err("not a .slean store".into())
             }
         };
-        let since = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
-        let got = collect_artifacts_with(&dir, since, "", None, &expand);
+        let got = collect_artifacts_with(&dir, &Written::new(), "", None, &expand);
         let keys: Vec<&str> = got.keys().map(String::as_str).collect();
         assert_eq!(
             keys,
@@ -3393,7 +3397,7 @@ mod tests {
         let (r, s) = (dir.join(REFERENCE_TREE), dir.join(SLEAN_TREE));
         std::fs::create_dir_all(&r).unwrap();
         std::fs::create_dir_all(&s).unwrap();
-        let since = std::time::SystemTime::now() - std::time::Duration::from_secs(1);
+        let since = &Written::new();
         let embed = |tree: &Path| format!("lint {}/tests/x/Main.lean 1:2", tree.display());
         std::fs::write(r.join("Main.olean"), embed(&r)).unwrap();
         std::fs::write(s.join("Main.olean"), embed(&s)).unwrap();
@@ -3423,8 +3427,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join("old.olean"), b"old").unwrap();
-        let since = std::time::SystemTime::now();
-        std::thread::sleep(std::time::Duration::from_millis(20));
+        // (written right before the step: how much time goes by says nothing)
+        let since = &written(&dir, "");
+        assert_eq!(since.keys().collect::<Vec<_>>(), [&dir.join("old.olean")]);
         std::fs::write(dir.join("Foo.olean"), b"a").unwrap();
         std::fs::write(dir.join("sub").join("Foo.ilean"), b"b").unwrap();
         std::fs::write(dir.join("Bar.olean"), b"c").unwrap();

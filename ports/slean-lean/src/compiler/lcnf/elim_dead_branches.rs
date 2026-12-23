@@ -111,17 +111,27 @@ fn uncons(vs: &List<Value>) -> Option<(&Value, &List<Value>)> {
 }
 
 fn induct_val_of_ctor(ctor_name: &Name, env: &LeanEnvironment) -> Induct {
-    let Some(c) = find(env, ctor_name) else {
-        unreachable!("inductValOfCtor: not a constant")
+    // No constructor or no inductive type: Lean's report, and the default `InductiveVal`.
+    let none = |line: u32, col: u32| {
+        crate::compiler::unreachable_unit(
+            "Lean.Compiler.LCNF.UnreachableBranches.Value.inductValOfCtor",
+            "Lean.Compiler.LCNF.ElimDeadBranches",
+            line,
+            col,
+        );
+        Induct {
+            name: Name::anonymous(),
+            num_ctors: 0,
+            is_rec: false,
+        }
     };
-    let ConstantInfoView::CtorInfo { val } = c.view() else {
-        unreachable!("inductValOfCtor: not a constructor")
+    let c = find(env, ctor_name);
+    let Some(ConstantInfoView::CtorInfo { val }) = c.as_ref().map(|c| c.view()) else {
+        return none(72, 51);
     };
-    let Some(i) = find(env, val.induct()) else {
-        unreachable!("inductValOfCtor: no inductive")
-    };
-    let ConstantInfoView::InductInfo { val } = i.view() else {
-        unreachable!("inductValOfCtor: not an inductive")
+    let i = find(env, val.induct());
+    let Some(ConstantInfoView::InductInfo { val }) = i.as_ref().map(|i| i.view()) else {
+        return none(73, 56);
     };
     Induct {
         name: val.to_constant_val().name().clone(),
@@ -133,6 +143,26 @@ fn induct_val_of_ctor(ctor_name: &Name, env: &LeanEnvironment) -> Induct {
 
 fn nat(n: &Nat) -> usize {
     n.to_u64().map_or(usize::MAX, |x| x as usize)
+}
+
+/// `merge.cleanup vs`: `top` for every constructor of a type, with nothing known of their fields.
+fn cleanup(env: &LeanEnvironment, vs: &List<Value>) -> Value {
+    if vs.iter().all(eligible) {
+        let head = crate::data::panic::head(vs, bot);
+        let ValueView::Ctor { i, .. } = head.view() else {
+            return crate::data::panic::unreachable_at(
+                bot(),
+                "Lean.Compiler.LCNF.ElimDeadBranches",
+                "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.merge.cleanup",
+                122,
+                42,
+            );
+        };
+        if induct_val_of_ctor(i, env).num_ctors == vs.len() {
+            return top();
+        }
+    }
+    Value::choice(vs.clone())
 }
 
 /// `Array.zipWith (merge env) vs1 vs2`.
@@ -221,21 +251,7 @@ fn merge(env: &LeanEnvironment, v1: &Value, v2: &Value) -> Value {
     };
     match new_value.view() {
         ValueView::Top | ValueView::Bot => new_value,
-        ValueView::Choice { vs } => {
-            // `cleanup`.
-            if vs.iter().all(eligible) {
-                let Some((head, _)) = uncons(vs) else {
-                    unreachable!("merge.cleanup: an empty choice")
-                };
-                let ValueView::Ctor { i, .. } = head.view() else {
-                    unreachable!("merge.cleanup: not a constructor")
-                };
-                if induct_val_of_ctor(i, env).num_ctors == vs.len() {
-                    return top();
-                }
-            }
-            Value::choice(vs.clone())
-        }
+        ValueView::Choice { vs } => cleanup(env, vs),
         ValueView::Ctor { i, .. } => {
             if eligible(&new_value) && induct_val_of_ctor(i, env).num_ctors == 1 {
                 top()
@@ -429,10 +445,18 @@ fn lit_prefix() -> Name {
     crate::compiler::closed!(Name, Name::str(Name::anonymous(), LString::new("_x")))
 }
 
+const GET_LITERAL_GO: &str = "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.getLiteral.go";
+
 /// `getLiteral.go`.
 fn get_literal_go(m: &mut CompilerM<'_>, v: &Value) -> Res<(Vec<CodeDecl>, FVarId)> {
     let ValueView::Ctor { i, vs } = v.view() else {
-        unreachable!("getLiteral.go: not a literal")
+        crate::compiler::unreachable_unit(
+            GET_LITERAL_GO,
+            "Lean.Compiler.LCNF.ElimDeadBranches",
+            266,
+            9,
+        );
+        return Ok((Vec::new(), FVarId::mk(Name::anonymous())));
     };
     if is_nat(i, "zero") && vs.is_empty() {
         let zero =
@@ -459,11 +483,15 @@ fn get_literal_go(m: &mut CompilerM<'_>, v: &Value) -> Res<(Vec<CodeDecl>, FVarI
         return Ok((vec![CodeDecl::r#let(decl)], fvar));
     }
     let env = m.inner().env();
-    let Some(c) = find(&env, i) else {
-        unreachable!("getLiteral.go: not a constant")
-    };
-    let ConstantInfoView::CtorInfo { val: info } = c.view() else {
-        unreachable!("getLiteral.go: not a constructor")
+    let c = find(&env, i);
+    let Some(ConstantInfoView::CtorInfo { val: info }) = c.as_ref().map(|c| c.view()) else {
+        crate::compiler::unreachable_unit(
+            GET_LITERAL_GO,
+            "Lean.Compiler.LCNF.ElimDeadBranches",
+            258,
+            65,
+        );
+        return Ok((Vec::new(), FVarId::mk(Name::anonymous())));
     };
     let mut fields = Vec::new();
     for x in vs.iter() {
@@ -500,7 +528,10 @@ impl Interp<'_> {
     /// Borrowed lookup in the current declaration's assignment (`None` means `bot`).
     #[inline]
     fn find_var_value_ref(&self, var: &FVarId) -> Option<&Value> {
-        self.assignments[self.curr_fn_idx].get(var)
+        match self.assignments.get(self.curr_fn_idx) {
+            Some(a) => a.get(var),
+            None => crate::compiler_ir::array_get_bang_out_of_bounds(None),
+        }
     }
 
     #[inline]
@@ -526,7 +557,9 @@ impl Interp<'_> {
     /// `modifyAssignment (·.insert var v)`: in place, as Lean's `modify`.
     #[inline]
     fn insert(&mut self, var: &FVarId, v: Value) {
-        let slot = &mut self.assignments[self.curr_fn_idx];
+        let Some(slot) = self.assignments.get_mut(self.curr_fn_idx) else {
+            return;
+        };
         let a = std::mem::replace(slot, HashMapExt::empty());
         *slot = a.insert(var.clone(), v);
     }
@@ -542,7 +575,7 @@ impl Interp<'_> {
     /// `updateCurrFnSummary`.
     fn update_curr_fn_summary(&mut self, v: &Value) {
         let i = self.curr_fn_idx;
-        if is_top(&self.fun_vals[i]) || is_bot(v) {
+        if self.fun_vals.get(i).is_none_or(is_top) || is_bot(v) {
             return;
         }
         self.fun_vals[i] = widening(&self.env, v, &self.fun_vals[i]);
@@ -553,7 +586,7 @@ impl Interp<'_> {
         self.decls
             .iter()
             .position(|d| d.to_signature().name().key_eq(decl_name))
-            .map(|i| self.fun_vals[i].clone())
+            .map(|i| crate::data::panic::elem(&self.fun_vals, i, bot))
     }
 
     /// `updateFunDeclParamsAssignment`.
@@ -2043,18 +2076,7 @@ pub mod entries {
         "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.merge.cleanup"
     )]
     pub fn merge_cleanup(env: LeanEnvironment, vs: List<Value>) -> Value {
-        if vs.iter().all(eligible) {
-            let Some((head, _)) = uncons(&vs) else {
-                unreachable!("merge.cleanup: an empty choice")
-            };
-            let ValueView::Ctor { i, .. } = head.view() else {
-                unreachable!("merge.cleanup: not a constructor")
-            };
-            if super::induct_val_of_ctor(i, &env).num_ctors == vs.len() {
-                return top();
-            }
-        }
-        Value::choice(vs)
+        super::cleanup(&env, &vs)
     }
 
     /// `Value.merge.eligible value`.

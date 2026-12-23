@@ -4,6 +4,7 @@
 //! helpers. `elabSyntheticHole`, `elabLetMVar`, the completion and `valueOf`/`declName`/`open`/
 //! `set_option` elaborators stay compiled for now.
 
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::elab::options::name_of;
 use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m as tem;
@@ -235,13 +236,6 @@ pub fn elab_hole(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
     )?;
     tem::register_mvar_error_hole_info(m, mvar_id_of(&mvar), stx)?;
     Ok(mvar)
-}
-
-fn mvar_id_of(e: &Expr) -> lean_types::lean::expr::MVarId {
-    match e.view() {
-        lean_types::lean::expr::ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => panic!("mvarId!: not a metavariable"),
-    }
 }
 
 /// `elabWaitForExpectedType`: `wait_for_expected_type% e` postpones until the expected type is

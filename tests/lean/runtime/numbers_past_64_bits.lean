@@ -1,3 +1,4 @@
+-- min-lean: 4.34.0 (stock Lean v4.33.1 ends with "INTERNAL PANIC: out of memory")
 import Lean
 
 /-!

@@ -14,6 +14,7 @@ use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::names::{name as names, name_fresh};
 use crate::core::rt::trace::TraceM;
 use crate::core::rt::views::ExprExt;
+pub use crate::data::vocab::expr::fvar_id_bang;
 use crate::name;
 use crate::sym::alpha_share_common_safe::{
     is_unfold_reducible_candidate, share_common_alpha, share_common_alpha_inc,
@@ -505,17 +506,6 @@ pub fn array_get_expr(args: &lean_obj::LArray<Expr>, i: usize) -> Expr {
         None => {
             lean_panic("Error: index out of bounds");
             Expr::bvar(Nat::small(0))
-        }
-    }
-}
-
-/// `e.fvarId!`: the free variable, or Lean's panic and `default` (the anonymous id).
-pub fn fvar_id_bang(e: &Expr) -> lean_types::lean::expr::FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => {
-            lean_panic("PANIC at Lean.Expr.fvarId! Lean.Expr:1014:14: fvar expected");
-            lean_types::lean::expr::FVarId::mk(Name::anonymous())
         }
     }
 }

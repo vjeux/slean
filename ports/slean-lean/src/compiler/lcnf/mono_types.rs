@@ -168,7 +168,13 @@ fn visit_app(m: &mut CoreM<'_>, f: &Expr, args: &[Expr]) -> Res<Expr> {
             ..
         } = ty_hb.view()
         else {
-            unreachable!("toMonoType: an argument beyond the type's arrows");
+            // An argument beyond the type's arrows.
+            return crate::meta::imports::unreachable_core(
+                "_private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.toMonoType.visitApp",
+                "Lean.Compiler.LCNF.MonoTypes",
+                81,
+                50,
+            );
         };
         let arg = head_beta(arg);
         let new_arg = if is_const_of(d, "lcErased") || matches!(d.view(), ExprView::Sort { .. }) {

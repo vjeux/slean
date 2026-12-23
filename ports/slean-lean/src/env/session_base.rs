@@ -208,8 +208,7 @@ pub(crate) fn start_for(
         matched
     };
     candidates.into_iter().find_map(|(_, env, files, start)| {
-        // spec 015 FR78
-        (crate::compiler_ir::compiler::init_attr::same_natives(&env)
+        (crate::compiler_ir::compiler::init_attr::same_libraries(&env)
             && crate::elab::import::stale_file(&env, &files, start.arts.get()).is_none())
         .then_some(start)
     })
@@ -397,8 +396,8 @@ pub fn offer_repeated_imports(n: usize) {
 }
 
 thread_local! {
-    /// Whether [`extension_function`] saw one do what each file's import does itself, in the import this thread
-    /// makes ([`begin_import`]).
+    /// Whether an initializer or an extension's function did what each file's import does itself, in the import
+    /// this thread makes ([`begin_import`], [`note_acted`]).
     static ACTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
@@ -425,8 +424,9 @@ pub(crate) fn acting<R>(f: impl FnOnce() -> R) -> (R, bool) {
     (r, lean_obj::session::acts() != before)
 }
 
-/// The import this thread makes is no base for what `whose`, an extension's function, did
-/// ([`extension_function`]; one that a worker ran for the import).
+/// The import this thread makes is no base for what `whose` did: an extension's function
+/// ([`extension_function`]; one that a worker ran for the import), or a module's initializer, whose values
+/// those functions read (a session that takes a base runs the initializers itself, and gets others).
 pub(crate) fn note_acted(whose: impl Fn() -> String) {
     if !ACTED.replace(true) {
         slean_base::logln!("env-loader", "no base: {} acts in each file", whose());
@@ -908,21 +908,30 @@ fn walked(key: Digest, env: &LeanEnvironment, lazy: &Lazy) -> Result<Vec<usize>,
 
 /// FR17: the import a session of the process is making now (under [`offer_repeated_imports`]),
 /// which the sessions making the same import meanwhile wait for ([`take`]): its waiters wake when
-/// it drops, once the import was offered as a base or failed.
-pub struct Making(Option<Digest>);
+/// it drops, once the import was offered as a base or failed, or once the session was stopped (FR10),
+/// whose thread never comes to that.
+pub struct Making(Option<(Digest, std::sync::Arc<InFlight>)>);
+
+impl Making {
+    /// The import `key`, which the bound session makes from now on and no other does.
+    fn new(
+        key: Digest,
+        others: &mut std::collections::HashMap<Digest, std::sync::Arc<InFlight>>,
+    ) -> Making {
+        let import = std::sync::Arc::<InFlight>::default();
+        others.insert(key, import.clone());
+        if let Some(s) = lean_obj::session::current() {
+            let import = import.clone();
+            s.if_stopped(move || import.over(key));
+        }
+        Making(Some((key, import)))
+    }
+}
 
 impl Drop for Making {
     fn drop(&mut self) {
-        let Some(key) = self.0 else {
-            return;
-        };
-        let made = IN_FLIGHT
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .remove(&key);
-        if let Some(m) = made {
-            *m.done.lock().unwrap_or_else(|e| e.into_inner()) = true;
-            m.woken.notify_all();
+        if let Some((key, import)) = &self.0 {
+            import.over(*key);
         }
     }
 }
@@ -932,6 +941,22 @@ impl Drop for Making {
 struct InFlight {
     done: crate::sync::Mutex<bool>,
     woken: std::sync::Condvar,
+}
+
+impl InFlight {
+    /// The import `key`, this one, was made or never will be.
+    fn over(self: &std::sync::Arc<Self>, key: Digest) {
+        let mut making = IN_FLIGHT.lock().unwrap_or_else(|e| e.into_inner());
+        if making
+            .get(&key)
+            .is_some_and(|m| std::sync::Arc::ptr_eq(m, self))
+        {
+            making.remove(&key);
+        }
+        drop(making);
+        *self.done.lock().unwrap_or_else(|e| e.into_inner()) = true;
+        self.woken.notify_all();
+    }
 }
 
 /// The imports sessions are making now, by key ([`Making`]).
@@ -965,10 +990,7 @@ pub fn take(
         let mut m = IN_FLIGHT.lock().unwrap_or_else(|e| e.into_inner());
         match m.get(&key) {
             Some(f) => f.clone(),
-            None => {
-                m.insert(key, Default::default());
-                return Ok(Err(Making(Some(key))));
-            }
+            None => return Ok(Err(Making::new(key, &mut m))),
         }
     };
     // a second session making the import: its maker offers it ([`repeated`])
@@ -1003,8 +1025,8 @@ enum Took {
     Env(LeanEnvironment),
     /// No base holds the import (or a file it read changed since): nothing ran.
     NoBase,
-    /// A base holds it but cannot be taken: what it holds no session may share, or the
-    /// registries differ after the base's initializers ran in the session.
+    /// A base holds it but cannot be taken: what it holds no session may share, or, after the base's
+    /// initializers ran in the session, the registries differ or one reached outside Lean.
     Declined,
 }
 
@@ -1083,6 +1105,9 @@ fn take_base(
     );
     crate::data::util::importing_flag::with_importing(act.into_obj())?;
     crate::data::util::importing_flag::enable_initializers_execution();
+    if ACTED.get() {
+        return Ok(Took::Declined);
+    }
     if registry() != registry_then {
         slean_base::logln!(
             "env-loader",
@@ -1279,8 +1304,8 @@ pub fn prefix(s: &lean_types::lean::environment::ImportState) -> Option<Prefix> 
             }
             continue;
         }
-        // spec 015 FR78
-        if crate::compiler_ir::compiler::init_attr::same_natives(env) {
+        // spec 015 FR77
+        if crate::compiler_ir::compiler::init_attr::same_libraries(env) {
             best = Some((
                 i,
                 Prefix {

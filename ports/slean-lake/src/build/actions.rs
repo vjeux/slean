@@ -44,13 +44,16 @@ pub(crate) fn spawn(cmd: &str, args: Vec<String>, env: Vec<(&str, String)>) -> S
 /// spec 031 FR66, spec 044 FR1: `lean args` with `env` run as a session of a worker, as
 /// `IO.Process.output` reports it; `None` when the module's `lean` must be spawned: no worker ran
 /// it, or its output is not UTF-8 (which `IO.Process.output` reports as an error, which the spawned `lean` then
-/// gives).
+/// gives), or `lean` isn't this slean's own (spec 031 FR130: stock Lean's is no worker).
 fn worker_output(
     lean: &str,
     args: &[String],
     env: &[(&str, String)],
 ) -> Option<lean_types::init::system::io::Output> {
     use lean_types::init::system::io::OutputApi as _;
+    if !crate::build::native_slean::own_lean() {
+        return None;
+    }
     let ran = crate::build::lake_workers::run(lean, args, env)?;
     let stdout = String::from_utf8(ran.stdout).ok()?;
     let stderr = String::from_utf8(ran.stderr).ok()?;
@@ -440,24 +443,8 @@ pub fn compile_lean_module(
         args.push("--setup".to_string());
         args.push(s(&setup_file));
         args.push("--json".to_string());
-        // spec 015 FR21: the imports whose native initializers Lake would have loaded from
-        // shared libraries that slean does not build (a pure-Lean precompiled library's).
-        let natives = crate::build::native_precompile::checked_native_imports(&s(&setup_file))
-            .map_err(|e| log.error(&e))?;
-        let natives_file = if natives.is_empty() {
-            None
-        } else {
-            match crate::build::native_precompile::write_native_imports(&natives) {
-                Ok(f) => Some(f),
-                Err(e) => return Err(log.error(&format!("writing the native imports: {e}"))),
-            }
-        };
         crate::util::elog::with_log_error_pos(log, |log| {
-            let natives_env = natives_file.as_ref().map(|f| f.display().to_string());
             let mut env = vec![("LEAN_PATH", search_path(&lean_path))];
-            if let Some(f) = &natives_env {
-                env.push(("SLEAN_INTERNAL_NATIVE_IMPORTS", f.clone()));
-            }
             if native {
                 env.push((slean_lean::env::native_slean::C_IN_SLEAN, "1".into()));
             }

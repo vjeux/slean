@@ -923,6 +923,25 @@ fn is_private_name<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut n: NameId) -> bool
     true
 }
 
+/// How many of the fields of the constructor `ctor` are explicit (`elabAnonymousCtor`'s
+/// `numExplicitFields`).
+fn num_explicit_fields<C: ArenaCtx>(chk: &mut Checker<'_, C>, ctor: NameId) -> Option<usize> {
+    let ci = chk.find_or_load_const(ctor)?;
+    let ConstantInfo::Ctor(cv) = &*ci else {
+        return None;
+    };
+    let (mut ty, mut params, mut explicit) = (cv.cval.ty, cv.num_params, 0);
+    while let ExprView::Pi(_, _, b, bi) = chk.st.expr_view(ty) {
+        if params > 0 {
+            params -= 1;
+        } else if bi == BinderInfo::Default {
+            explicit += 1;
+        }
+        ty = b;
+    }
+    Some(explicit)
+}
+
 /// Whether `term` blocks implicit lambda introduction (`Lean.Elab.Term.blockImplicitLambda`,
 /// `src/Lean/Elab/Term/TermElabM.lean`).
 #[inline]
@@ -1186,6 +1205,13 @@ fn elab_term_inner<C: ArenaCtx>(
             // Lean's elaborator decides.
             if is_private_name(chk, ctor_name) {
                 return decline("elab_anonymous_ctor: a private constructor");
+            }
+            // Fewer arguments are an error, and those past the last explicit field go into a `⟨…⟩` of their
+            // own: Lean's elaborator does both.
+            if num_explicit_fields(chk, ctor_name) != Some(args.len()) {
+                return decline(
+                    "elab_anonymous_ctor: another number of arguments than of explicit fields",
+                );
             }
             let ctor = elab_const_head(chk, ctor_name, None)?;
             // `withMacroExpansion stx (Ctor args) (elabTerm (Ctor args))`: the application's node
@@ -1717,6 +1743,17 @@ fn resolve_dotted_ident_fn<C: ArenaCtx>(
         return decline("resolveDottedIdentFn: the expected type is not known");
     }
     es.push_info(id_idx, et, Some(et), InfoKind::DotIdCompletion);
+    crate::synth::scoped(chk, |chk| dotted_ident_in(chk, es, id, levels, et))
+}
+
+/// [`resolve_dotted_ident_fn`] for the expected type `et`, under its binders.
+fn dotted_ident_in<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    id: NameId,
+    levels: Option<&[ElabLevel]>,
+    et: ExprId,
+) -> R<ExprId> {
     let mut ty = et;
     loop {
         // `withForallBody`: `whnfCoreUnfoldingAnnotations`, then `forallTelescope`.
@@ -1736,6 +1773,7 @@ fn resolve_dotted_ident_fn<C: ArenaCtx>(
             if xs.is_empty() {
                 break;
             }
+            crate::synth::open_binders(chk, &xs)?;
             ty = chk.instantiate_rev(ty, &xs);
         }
         // `go`: where the namespace does not have it Lean throws, and unfolds the definition.
@@ -1920,7 +1958,6 @@ pub(crate) mod tests {
     pub(crate) struct TestCtx {
         mctx: MCtx,
         cfg: Config,
-        local_insts: Vec<(NameId, ExprId)>,
         /// Optional mock typeclass resolution answer for `synth_pending`.
         mock_inst: Option<ExprId>,
     }
@@ -1962,9 +1999,6 @@ pub(crate) mod tests {
         fn mctx_mut(&mut self) -> &mut MCtx {
             &mut self.mctx
         }
-        fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)> {
-            &mut chk.ctx.local_insts
-        }
         fn config(&self) -> Config {
             self.cfg
         }
@@ -2004,9 +2038,6 @@ pub(crate) mod tests {
             Ok(Vec::new())
         }
         fn is_pattern_annotation(_chk: &mut Checker<'_, Self>, _m: slean_term::MDataId) -> bool {
-            false
-        }
-        fn is_nondep_let(_chk: &mut Checker<'_, Self>, _x: ExprId) -> bool {
             false
         }
         fn let_decls_between(_chk: &mut Checker<'_, Self>, _a: ExprId, _b: ExprId) -> bool {
@@ -2143,7 +2174,6 @@ pub(crate) mod tests {
         mctx.ngen = NameGen { prefix, idx: 1 };
         let ctx = TestCtx {
             mctx,
-            local_insts: Vec::new(),
             cfg: Config {
                 transparency: crate::Transparency::Default,
                 beta: true,

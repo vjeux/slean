@@ -247,19 +247,9 @@ fn synth_instance_search(
         };
         // Native type class resolution (spec 023 FR83, spec 006 FR11): the old Obj
         // search engine is deleted; every resolution runs natively on slean-meta-arena.
-        use crate::meta::arena::synth_shadow::{Native, native_main};
         let before = m.mctx();
         let ngen = m.inner().with_state(|s| s.ngen().clone());
-        match native_main(m, &key, &ty, &t, max_size, before, ngen)? {
-            Native::Answer(res) => Ok(res),
-            Native::Stuck => crate::meta::basic_misc::throw_is_def_eq_stuck(),
-            // spec 023 FR34: Lean's own `getInstances` throws it, with its message.
-            Native::NotAClass => get_instances(m, t.clone()).map(|_| None),
-            // spec 023 FR34: `getUnfoldableConst?`'s exception, or `getFunInfo`'s, where
-            // the search met the constant.
-            Native::Thrown(t) => t.throw(m),
-            Native::InferFailed(t) => crate::meta::arena::throw_infer_failed(m, t),
-        }
+        crate::meta::arena::synth_shadow::native_main(m, &key, &t, max_size, before, ngen)
     })?;
     let abst = lean_types::Option::from_option(abst);
     let result = cache::apply_abstract_result_q(m, ty.clone(), abst.clone())?;

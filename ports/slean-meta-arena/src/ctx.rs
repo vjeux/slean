@@ -68,23 +68,6 @@ impl UnkeyedReads {
     }
 }
 
-/// Where a question's entries for Meta's caches, and what else it notes for Meta, stood
-/// ([`ReduceCtx::lean_mark`]).
-#[derive(Clone, Copy, Debug, Default)]
-pub struct LeanMark {
-    /// The entries filed so far, by cache.
-    pub filed: [u32; 3],
-    /// The exponents warned about, and the unexposed definitions met.
-    pub noted: [u32; 2],
-    /// The names taken, and those of them on misses of Meta's caches.
-    pub names: [u64; 2],
-    /// The thread's heartbeats.
-    pub heartbeats: u64,
-    /// The entries of the engine's own caches kept so far that read what no key holds
-    /// ([`crate::checker::Caches::forget_unkeyed`]).
-    pub unkeyed: u64,
-}
-
 /// The context of a [`Checker`]'s reductions. Every answer has the kernel's as its default.
 pub trait ReduceCtx: Sized {
     /// Terms may contain metavariables (expression or universe ones). Off, none occurs: every
@@ -324,6 +307,13 @@ pub trait ReduceCtx: Sized {
     #[inline(always)]
     fn note_unkeyed(&self, _reads: u32) {}
 
+    /// Fails for the free variable `e` when no local context declares it (Meta's `FVarId.getDecl`,
+    /// spec 027 FR55).
+    #[inline(always)]
+    fn declared_fvar(_chk: &mut Checker<'_, Self>, _e: ExprId) -> R<()> {
+        Ok(())
+    }
+
     /// The constant `n`, which the kernel's environment holds as `c`, as the context's shows it:
     /// a module's public view, which Meta's `env.find?` reads there, lacks what the module imports
     /// privately, and has a definition whose body is not exposed as an axiom (spec 027 FR50).
@@ -336,34 +326,11 @@ pub trait ReduceCtx: Sized {
         Some(c)
     }
 
-    /// Whether `e`'s `whnf`, type or argument information read something unkeyed when it was
-    /// worked out before, so that Meta's cache is asked before it is worked out again. A hint:
-    /// without it the cache is asked after ([`Self::lean_forget_since`]).
-    #[inline(always)]
-    fn reads_unkeyed(&self, _e: ExprId) -> bool {
-        false
-    }
-
-    /// Records that working `e` out read something unkeyed ([`Self::reads_unkeyed`]).
-    fn note_reads_unkeyed(&self, _e: ExprId) {}
-
-    /// Where what the question notes for Meta stands ([`Self::lean_forget_since`]).
-    #[inline(always)]
-    fn lean_mark(_chk: &Checker<'_, Self>) -> LeanMark {
-        LeanMark::default()
-    }
-
-    /// Drops what the question noted for Meta since `mark`.
-    fn lean_forget_since(_chk: &mut Checker<'_, Self>, _mark: LeanMark) {}
-
     /// Meta's `whnf` cache entry for `e` under the current configuration (`cached?`), as the
     /// question found the cache plus what the question filed in it since ([`Self::lean_whnf_insert`]);
-    /// `None` when the context does not follow that cache. Asked for a term Meta's `useWHNFCache`
-    /// keeps (no free variable, no expression metavariable) with universe metavariables, which may
-    /// be assigned since, or whose reduction reads an option, which may have changed since; and
-    /// under `diagnostics` for each such term: the engine's own caches can be dropped between two
-    /// questions of one declaration (the store thawed by a kernel check on another thread), Meta's
-    /// cannot, and a result reduced again counts its unfoldings again (spec 027 FR43).
+    /// `None` when the context does not follow that cache. Asked for every term Meta's `useWHNFCache`
+    /// keeps (no free variable, no expression metavariable) that the engine's own cache lacks, before
+    /// it is reduced (spec 027 FR43).
     fn lean_whnf_cached(_chk: &mut Checker<'_, Self>, _e: ExprId) -> Option<ExprId> {
         None
     }

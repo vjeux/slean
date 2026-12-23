@@ -1,0 +1,15 @@
+# A module of the precompiled library imports another one privately, so its importers do not have that one's
+# names, and may declare them: the library's functions call its own, and the file's the file's.
+name = "hidden_names"
+defaultTargets = ["Imports"]
+
+[[require]]
+name = "dep"
+path = "dep"
+
+[[lean_lib]]
+name = "Imports"
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckAttribute", "CheckInlined", "CheckLibrary", "CheckOwn", "CheckSpecialized"]

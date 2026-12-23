@@ -236,7 +236,9 @@ fn dir_holds_root(base_str: &str, pkg: &str, ext: &str) -> bool {
     }
     let f = add_extension(&d_path.to_string_lossy(), ext);
     let f_path = std::path::Path::new(&f);
-    crate::env::fs_view::exists(f_path)
+    // (a package's pack is no module's file, whatever its name: `core.slean`)
+    let is_a_module_s = || ext != "slean" || !crate::env::pack_read::is_package_pack(f_path);
+    crate::env::fs_view::exists(f_path) && is_a_module_s()
         || match ext {
             "slean" => crate::env::pack_read::package_holds_root(&base, pkg),
             "olean" | "olean.server" | "olean.private" | "ir" | "ir.sig" => {
@@ -698,33 +700,40 @@ pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
 pub(crate) fn find_olean_own(m: Name) -> Result<FilePath, IoError> {
     let sp = List::<FilePath>::from_obj(search_path_ref().get());
     let ext = LString::new("olean");
-    // spec 017 FR44: a package whose root module is only a `.slean` file or in a store (with
-    // `SLEAN_PACK=0` too: a module's `.olean` is preferred, one held only natively still found).
-    let slean = || find_root_seen(&sp, "slean", &m);
-
     {
-        match find_root_seen(&sp, "olean", &m).or_else(slean) {
-            Some(root) => Ok(mod_to_file_path(&root, m, &ext)),
-            None => {
-                let pkg = root_string(&m);
-                let entries: Vec<String> = sp
-                    .iter()
-                    .map(|p| p.to_string().as_str().to_owned())
-                    .collect();
-                Err(IoError::user_error(LString::new(&format!(
-                    "unknown module prefix '{pkg}'\n\nNo directory '{pkg}' or file '{pkg}.olean' in the search path entries:\n{}",
-                    entries.join("\n")
-                ))))
-            }
-        }
+        let root = root_on(&sp, &m)?;
+        Ok(mod_to_file_path(&root, m, &ext))
     }
+}
+
+/// [`find_olean_own`] with the search path `sp`.
+pub fn find_olean_on(sp: &List<FilePath>, m: &Name) -> Result<FilePath, IoError> {
+    let root = root_on(sp, m)?;
+    Ok(mod_to_file_path(&root, m.clone(), &LString::new("olean")))
+}
+
+/// The entry of `sp` that an import finds the module `m` in: the first with its package's directory or
+/// `.olean`; else (spec 017 FR44) the first where the package's root module is only a `.slean` file or in a
+/// store (with `SLEAN_PACK=0` too: a module's `.olean` is preferred, one held only natively still found).
+fn root_on(sp: &List<FilePath>, m: &Name) -> Result<FilePath, IoError> {
+    let root = find_root_seen(sp, "olean", m).or_else(|| find_root_seen(sp, "slean", m));
+    root.ok_or_else(|| {
+        let pkg = root_string(m);
+        let entries = sp.iter().map(|p| p.to_string().as_str().to_owned());
+        let entries: Vec<String> = entries.collect();
+        IoError::user_error(LString::new(&format!(
+            "unknown module prefix '{pkg}'\n\nNo directory '{pkg}' or file '{pkg}.olean' in the search path entries:\n{}",
+            entries.join("\n")
+        )))
+    })
 }
 
 /// `SearchPath.findAllWithExt sp ext`: the files with extension `ext` under the search path's
 /// directories, each directory walked in turn (`walkDir`, entering every subdirectory). spec 017
 /// FR3: asked for `.olean` files, it also lists, as the `.olean` paths `findOLean` resolves them
 /// to, the modules a directory holds natively: in its package packs and in their own `.slean`
-/// files (an `.olean` file of the same module listed once).
+/// files (an `.olean` file of the same module listed once), but for one that has no outputs, whose own
+/// `.slean` holds nothing (spec 017 DEC-12).
 #[lean_obj::lean_export("Lean.SearchPath.findAllWithExt", io, boxed)]
 pub fn find_all_with_ext(
     sp: &List<FilePath>,
@@ -739,6 +748,7 @@ fn find_all(sp: &List<FilePath>, ext: &LString) -> Result<lean_obj::LArray<FileP
     let native = ext.as_str() == "olean";
     let mut paths = Vec::new();
     let mut held: Vec<String> = Vec::new();
+    let mut without_outputs = std::collections::HashSet::new();
     for p in sp.iter() {
         if !slean_init::system::init::system::io::is_dir(p) {
             continue;
@@ -768,7 +778,11 @@ fn find_all(sp: &List<FilePath>, ext: &LString) -> Result<lean_obj::LArray<FileP
                 if !(top && crate::env::pack_read::is_package_pack(file))
                     && let Some(stem) = s.strip_suffix(".slean")
                 {
-                    held.push(format!("{stem}.olean"));
+                    let olean = format!("{stem}.olean");
+                    match crate::env::pack_read::own_files(std::path::Path::new(&olean)) {
+                        slean_pack::held::Own::Apart => drop(without_outputs.insert(olean)),
+                        _ => held.push(olean),
+                    }
                 }
             }
         }
@@ -780,7 +794,7 @@ fn find_all(sp: &List<FilePath>, ext: &LString) -> Result<lean_obj::LArray<FileP
             .collect();
         let mut seen = std::collections::HashSet::new();
         for h in held {
-            if !listed.contains(&h) && seen.insert(h.clone()) {
+            if !listed.contains(&h) && !without_outputs.contains(&h) && seen.insert(h.clone()) {
                 paths.push(fp(&h));
             }
         }

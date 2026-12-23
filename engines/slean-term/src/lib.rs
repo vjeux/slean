@@ -83,7 +83,10 @@ pub use num_bigint::BigUint;
 pub use renumber::Renumbering;
 pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store};
 pub use subst_memo::{Subst, SubstMemo};
-pub use terms::{Terms, TermsMut, big_nat_hash, levels_hash_flags_with, nat_from_limbs};
+pub use terms::{
+    Terms, TermsMut, big_nat_hash, levels_hash_flags_with, nat_from_limbs, nat_gcd, nat_mul,
+    nat_pow,
+};
 pub use zeroed::{ZeroAtomic, zeroed_atomics};
 
 /// The number of entry `at` of an array whose entries have 32-bit numbers below `most`: `None` from

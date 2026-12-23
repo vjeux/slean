@@ -199,16 +199,12 @@ fn has_coe<C: ArenaCtx>(
     let v = infer::get_level(chk, to)?;
     let us = chk.st.intern_levels(&[u, v]);
     let coe_t = chk.st.mk_const(coe_t, us);
-    let open = chk.ctx.mctx().open_locals.len();
     let x = C::static_name(chk, "x");
     let found = crate::synth::with_local_decl(chk, x, from, |chk, x| {
-        let code = crate::assign::lctx_code(chk, x).expect("a local declaration's variable");
-        chk.ctx.mctx_mut().open_locals.push(code);
         let ty = chk.st.mk_apps(coe_t, &[from, x, to]);
         has_instance(chk, ty)
-    });
-    chk.ctx.mctx_mut().open_locals.truncate(open);
-    if found? {
+    })?;
+    if found {
         return decline("op: a coercion between two leaves' types");
     }
     Ok(false)

@@ -3316,41 +3316,6 @@ LEAN_EXPORT lean_obj_res lean_st_ref_put(b_lean_obj_arg, lean_obj_arg);
 LEAN_EXPORT lean_obj_res lean_st_ref_take(b_lean_obj_arg);
 LEAN_EXPORT lean_obj_res lean_st_ref_swap(b_lean_obj_arg, lean_obj_arg);
 
-/* slean: get, take and put of a reference no other thread can see (single-threaded: a positive
-   count; persistent references, made during initialization, and multi-threaded ones take the
-   runtime's atomic paths) inline, as the runtime's out-of-line functions do them (see
-   `lean_array_push_fast`). */
-static inline lean_obj_res lean_st_ref_get_fast(b_lean_obj_arg r) {
-    if (LEAN_LIKELY(lean_is_st(r))) {
-        lean_object * v = lean_to_ref(r)->m_value;
-        lean_inc(v);
-        return v;
-    }
-    return lean_st_ref_get(r);
-}
-#define lean_st_ref_get lean_st_ref_get_fast
-
-static inline lean_obj_res lean_st_ref_take_fast(b_lean_obj_arg r) {
-    if (LEAN_LIKELY(lean_is_st(r))) {
-        lean_object * v = lean_to_ref(r)->m_value;
-        lean_to_ref(r)->m_value = NULL;
-        return v;
-    }
-    return lean_st_ref_take(r);
-}
-#define lean_st_ref_take lean_st_ref_take_fast
-
-static inline lean_obj_res lean_st_ref_put_fast(b_lean_obj_arg r, lean_obj_arg a) {
-    if (LEAN_LIKELY(lean_is_st(r))) {
-        lean_object * old = lean_to_ref(r)->m_value;
-        if (old != NULL) lean_dec(old);
-        lean_to_ref(r)->m_value = a;
-        return lean_box(0);
-    }
-    return lean_st_ref_put(r, a);
-}
-#define lean_st_ref_put lean_st_ref_put_fast
-
 /* pointer address unsafe primitive  */
 static inline size_t lean_ptr_addr(b_lean_obj_arg a) { return (size_t)a; }
 

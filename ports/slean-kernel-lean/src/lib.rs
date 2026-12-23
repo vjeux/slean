@@ -11,7 +11,6 @@
 #![forbid(unsafe_code)]
 
 pub mod cases_on;
-mod depth;
 pub mod environment;
 pub mod exception;
 /// An export file's constants as Lean's objects (`lake check`'s and `lake comparator`'s).
@@ -21,6 +20,7 @@ pub mod interrupt;
 pub mod local_ctx;
 pub mod name;
 pub mod nbe_bridge;
+mod stack;
 
 /// The kernel entry points this crate exports in place of Lean's C++ ones. A reference from code
 /// the binary runs keeps them in the link.

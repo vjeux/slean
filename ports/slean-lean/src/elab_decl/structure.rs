@@ -2278,15 +2278,9 @@ fn instantiate_struct_default_value_fn_q(
         .iter()
         .count();
     if us.iter().count() != n_params {
-        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-            &LString::new("Lean.Meta.Structure"),
-            &LString::new("Lean.Meta.instantiateStructDefaultValueFn?"),
-            lean_obj::Nat::from_u64(202),
-            lean_obj::Nat::from_u64(2),
-            &LString::new("assertion violation: us.length == cinfo.levelParams.length\n  "),
-        );
-        panic_meta_msg::<()>(msg)?;
-        return Ok(None);
+        return Ok(crate::meta::generic::default_value_levels_differ()
+            .get()
+            .cloned());
     }
     let mut val = crate::env::core_m_ops::instantiate_value_level_params(
         m.inner_mut().inner_mut(),
@@ -3911,7 +3905,9 @@ fn with_struct_fields_k(
             ),
             lean_obj::Nat::from_u64(715),
             lean_obj::Nat::from_u64(2),
-            &LString::new("assertion violation: fieldMVars.size == fields.size\n  "),
+            &LString::new(
+                "assertion violation: fieldMVars.size == fields.size\n\n  -- Go through all parents to make sure parent projections are consistent.\n  ",
+            ),
         );
         panic_meta_msg::<()>(msg)?;
     }

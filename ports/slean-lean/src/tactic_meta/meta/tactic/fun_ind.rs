@@ -9,6 +9,7 @@
 //! compiled code uses, with Rust closures. The reserved-name predicates and action stay the
 //! module's compiled initializer.
 
+use crate::data::vocab::expr::fvar_id_bang;
 use std::rc::Rc;
 
 use crate::core::rt::message::indent_expr;
@@ -104,11 +105,6 @@ fn contains_fvar(e: &Expr, fvar: &FVarId) -> bool {
 /// `e.isFVarOf fvarId`.
 fn is_fvar_of(e: &Expr, fvar: &FVarId) -> bool {
     matches!(e.view(), ExprView::Fvar { fvar_id } if ::lean_types::lean::expr::lean_inst_beq_fvar_id_beq::<crate::data::derive_rt::Rt>(fvar_id, fvar))
-}
-
-/// `e.fvarId!`.
-fn fvar_id_bang(e: &Expr) -> FVarId {
-    crate::data::vocab::expr::fvar_id_bang(e)
 }
 
 /// `mkLambdaFVars xs e (usedOnly) (usedLetOnly := true) (etaReduce := false)
@@ -807,7 +803,7 @@ fn fold_and_collect_core(
             if !::lean_types::lean::expr::lean_inst_beq_fvar_id_beq::<crate::data::derive_rt::Rt>(
                 fvar_id, old_ih,
             ) {
-                let _: MetaResult<()> = panic_at(
+                return panic_at(
                     m,
                     "foldAndCollect",
                     398,
@@ -2225,7 +2221,7 @@ pub fn set_nary_fun_ind_info(
     unary_induct: &Name,
 ) -> MetaResult<()> {
     if fixed_param_perms.perms().len() != 1 {
-        let _: MetaResult<()> = panic_at(
+        return panic_at(
             m,
             "setNaryFunIndInfo",
             932,
@@ -2261,7 +2257,7 @@ pub fn set_nary_fun_ind_info(
     for p in &perm {
         if p.is_some() {
             if j + 1 >= unary_params.len() {
-                let _: MetaResult<()> = panic_at(
+                return panic_at(
                     m,
                     "setNaryFunIndInfo",
                     942,
@@ -2281,7 +2277,7 @@ pub fn set_nary_fun_ind_info(
         }
     }
     if j + 1 != unary_params.len() {
-        let _: MetaResult<()> = panic_at(
+        return panic_at(
             m,
             "setNaryFunIndInfo",
             947,
@@ -2584,7 +2580,7 @@ pub fn with_let_decls<R>(
     k: impl FnOnce(&mut MetaM<'_>, &[Expr]) -> MetaResult<R>,
 ) -> MetaResult<R> {
     if es.len() != ts.len() {
-        let _: MetaResult<()> = panic_at(
+        return panic_at(
             m,
             "withLetDecls",
             1086,
@@ -2620,30 +2616,6 @@ pub fn with_let_decls<R>(
         }
     }
     go(m, name, ts, es, 0, &mut Vec::new(), k)
-}
-
-/// `Structural.Positions.groupAndSort (·.indIdx) xs ys`.
-fn positions_group_and_sort(m: &mut MetaM<'_>, xs: &[RecArgInfo], ys: &[usize]) -> Vec<Vec<usize>> {
-    let positions: Vec<Vec<usize>> = ys
-        .iter()
-        .map(|&y| {
-            (0..xs.len())
-                .filter(|&i| crate::tactic::calls::nat_to_usize(xs[i].ind_idx()) == y)
-                .collect()
-        })
-        .collect();
-    let mut flat: Vec<usize> = positions.iter().flatten().copied().collect();
-    flat.sort();
-    if flat != (0..xs.len()).collect::<Vec<_>>() {
-        let _ = slean_init::core_data::init::prelude::panic(
-            &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
-            lean_obj::LString::new(
-                "PANIC at Lean.Elab.Structural.Positions.groupAndSort Lean.Elab.PreDefinition.Structural.Basic:63:2: assertion violation: Array.range xs.size == positions.flatten.qsort Nat.blt\n  ",
-            ),
-        );
-        let _ = m;
-    }
-    positions
 }
 
 /// `positions.mapMwith PProdN.packLambdas ys xs`.
@@ -2744,12 +2716,12 @@ fn derive_induction_structural_do_realize(
         .map(|n| get_const_info_defn(m, n.clone()))
         .collect::<MetaResult<Vec<DefinitionVal>>>()?;
     if infos.is_empty() {
-        let _: MetaResult<()> = panic_at(
+        return panic_at(
             m,
             "deriveInductionStructural.doRealize",
             1111,
             2,
-            "assertion violation: infos.size > 0\n  ",
+            "assertion violation: infos.size > 0\n  -- First open up the fixed parameters everywhere\n  ",
         );
     }
     let perms: Vec<LArray<LOption<Nat>>> = fixed_param_perms.perms().iter().cloned().collect();
@@ -2992,10 +2964,11 @@ fn derive_induction_structural_body(
         let num_type_formers = crate::tactic::calls::nat_to_usize(
             &crate::data::vocab::declaration::num_type_formers(&ind_info),
         );
-        let positions = positions_group_and_sort(
-            m,
-            &rec_arg_infos,
-            &(0..num_type_formers).collect::<Vec<_>>(),
+        // `.groupAndSort (·.indIdx) recArgInfos (Array.range indInfo.numTypeFormers)`
+        let positions = crate::elab::pre_definition::structural::basic::group_indices(
+            rec_arg_infos.len(),
+            num_type_formers,
+            |i, g| *rec_arg_infos[i].ind_idx() == Nat::small(g),
         );
         // The types of the motive arguments (brecOn argument order).
         let brec0 = crate::elab::pre_definition::structural::ind_group_info::ind_group_inst_brec_on(
@@ -3017,12 +2990,12 @@ fn derive_induction_structural_body(
             m!("brecMotiveTypes: ", msg_exprs(&bmt))
         })?;
         if brec_motive_types.len() != positions.len() {
-            let _: MetaResult<()> = panic_at(
+            return panic_at(
                 m,
                 "deriveInductionStructural.doRealize",
                 1182,
                 6,
-                "assertion violation: brecMotiveTypes.size = positions.size\n\n      ",
+                "assertion violation: brecMotiveTypes.size = positions.size\n\n      -- Remove the varying parameters from the environment\n      ",
             );
         }
         // The varying parameters removed from the context.
@@ -3423,7 +3396,7 @@ pub fn refined_arguments(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Vec<bool>> {
     let mut mask = mask;
     let rev_deps = crate::elab::pre_definition::fixed_params::get_param_rev_deps(m, e.clone())?;
     if rev_deps.len() != mask.len() {
-        let _: MetaResult<()> = panic_at(
+        return panic_at(
             m,
             "refinedArguments",
             1347,
@@ -3505,42 +3478,6 @@ fn slice(args: &[Expr], a: usize, b: usize) -> &[Expr] {
     let b = b.min(args.len());
     let a = a.min(b);
     &args[a..b]
-}
-
-/// `Array.zipMasked mask xs ys`: `ys` where the mask is set, `xs` elsewhere.
-fn zip_masked(m: &mut MetaM<'_>, mask: &[bool], xs: &[Expr], ys: &[Expr]) -> Vec<Expr> {
-    let (mut i, mut j) = (0, 0);
-    let mut zs = Vec::new();
-    for &b in mask {
-        if b {
-            if j < ys.len() {
-                zs.push(ys[j].clone());
-                j += 1;
-            } else {
-                let _: MetaResult<()> = crate::meta::imports::panic_meta(
-                    m,
-                    "Lean.Array.zipMasked",
-                    "Lean.Data.Array",
-                    85,
-                    8,
-                    "zipMaskedArray: not enough elements in ys",
-                );
-            }
-        } else if i < xs.len() {
-            zs.push(xs[i].clone());
-            i += 1;
-        } else {
-            let _: MetaResult<()> = crate::meta::imports::panic_meta(
-                m,
-                "Lean.Array.zipMasked",
-                "Lean.Data.Array",
-                91,
-                8,
-                "zipMaskedArray: not enough elements in xs",
-            );
-        }
-    }
-    zs
 }
 
 /// `deriveCases unfolding name`: the functional cases principle `foo.fun_cases`, which splits the
@@ -3653,7 +3590,11 @@ fn derive_cases_do_realize(
                         Some(targets.len()),
                         |m, targets, _| {
                             let (e2, mvars) = m2_run(m, |m, st| {
-                                let args = zip_masked(m, &target_mask, &params, targets);
+                                let args = crate::data::data::array::zip_masked_iter(
+                                    target_mask.iter().copied(),
+                                    params.iter(),
+                                    targets.iter(),
+                                );
                                 let body = beta(&value, &args);
                                 let goal = targets
                                     .iter()
@@ -3726,7 +3667,7 @@ fn derive_cases_do_realize(
             param_kinds.push(FunIndParamKind::Target);
         } else {
             if j >= params_mask.len() {
-                let _: MetaResult<()> = panic_at(
+                return panic_at(
                     m,
                     "deriveCases",
                     1462,

@@ -636,7 +636,7 @@ fn lake_long_option(c: &mut Cli, o: &str) -> R<()> {
         }
         "--max-revs" => {
             let n = take_opt_arg(c, "--max-revs", "number of revisions")?;
-            match string_to_nat_q(n.as_str()) {
+            match slean_init::core_data::init::data::string::slice::str_to_nat_q(n.as_str()) {
                 Some(n) => c.set_field(lo::MAX_REVS, n.into_obj()),
                 None => return error("argument to `--max-revs` should be a natural number"),
             }
@@ -1331,46 +1331,8 @@ fn lake_build_loaded(c: &mut Cli, opts: &Obj, ws: &Obj) -> R<()> {
         (None, None) => None,
     };
     let cfg = mk_build_config(&opts, 0, true, outputs_pkg.as_ref());
-    // The region files this build writes are the ones modified since it started. (A file system
-    // keeping whole seconds may date a write of the build's first second before it: that
-    // directory's archive then waits for the next build that writes it, and its stale entries are
-    // read from their files meanwhile.)
-    let start = std::time::SystemTime::now();
     run_build(&ws, build_specs_pap(specs), cfg)?;
-    refresh_region_archives(&ws, start);
     Ok(())
-}
-
-/// spec 017 FR49: after a build that writes region files (`lake --olean`, `SLEAN_PACK=0`, or Lean's
-/// own toolchain; a native build writes `.slean` files and no region file), the library directory
-/// of each workspace package whose region files the build wrote (modified since `start`) gets its
-/// region archive brought up to date when that is cheap (`slean_olean::archive::refresh`,
-/// `Policy::WhenCheap`: a filesystem sharing blocks, or `SLEAN_TUNE=region-archives=build`): later
-/// imports map each region from one file instead of opening five per module (a warm `import
-/// Mathlib` 1.6 s to 0.58 s wall on this file system, opens 57,431 to 11,810). A directory the
-/// build did not write keeps the archive it has, or none: on the first build of a fresh copy of a
-/// tree, archiving every package wrote Mathlib's 6 GB archive (5.5 GB of it shared blocks), 10.3 s
-/// of reading 43,655 cold files' headers and last blocks, for a build of four modules (perf-daemon,
-/// Dec 17). Lake never reads the archive, so no trace changes; a failure is reported and the build
-/// still succeeds.
-fn refresh_region_archives(ws: &Obj, start: std::time::SystemTime) {
-    if crate::build::native_slean::enabled() {
-        return;
-    }
-    for pkg in crate::config::workspace::packages(ws).iter() {
-        let dir = std::path::PathBuf::from(
-            crate::config::package::lean_lib_dir(pkg.clone())
-                .to_string()
-                .as_str(),
-        );
-        if !dir.is_dir() || !slean_olean_abi::archive::written_since(&dir, start) {
-            continue;
-        }
-        let policy = slean_olean_abi::archive::Policy::WhenCheap;
-        if let Err(e) = slean_olean_abi::archive::refresh(&dir, policy) {
-            eprintln!("warning: region archive of {}: {e}", dir.display());
-        }
-    }
 }
 
 /// `Lake.lake.checkBuild` (private): exit 0 when the package has default targets.
@@ -2046,40 +2008,6 @@ fn with_extension(p: &str, ext: &str) -> String {
         None => f,
         Some(dir) => crate::config::module::join(&dir, &f),
     }
-}
-
-/// `String.toNat?`: decimal digits, `_` allowed between two of them.
-fn string_to_nat_q(s: &str) -> Option<Nat> {
-    let mut last_was_digit = false;
-    for ch in s.chars() {
-        if ch == '_' {
-            if !last_was_digit {
-                return None;
-            }
-            last_was_digit = false;
-        } else if ch.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return None;
-        }
-    }
-    if !last_was_digit {
-        return None;
-    }
-    // Little-endian 64-bit limbs, multiplied by 10 and added to digit by digit.
-    let mut limbs: Vec<u64> = vec![0];
-    for d in s.bytes().filter(u8::is_ascii_digit) {
-        let mut carry = u128::from(d - b'0');
-        for l in limbs.iter_mut() {
-            let v = u128::from(*l) * 10 + carry;
-            *l = v as u64;
-            carry = v >> 64;
-        }
-        if carry != 0 {
-            limbs.push(carry as u64);
-        }
-    }
-    Some(Nat::from_limbs(&limbs))
 }
 
 // ----- `lake self-check`

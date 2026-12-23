@@ -7,6 +7,9 @@
 use std::fmt::{self, Write};
 use std::sync::Arc;
 
+use crate::code::FxMap;
+use slean_base::sync::{Mutex, OnceLock};
+
 /// One component of a hierarchical name.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 pub enum Comp {
@@ -15,8 +18,31 @@ pub enum Comp {
 }
 
 /// A hierarchical name, root component first. Cloning is cheap.
+///
+/// spec 015 FR77: the function of that name which one module declares, where it says whose it is
+/// ([`Name::of`]). Two are one name only when both are of the same module, or of none. No name read
+/// from Lean's data says so, whatever its components are.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
-pub struct Name(Arc<[Comp]>);
+pub struct Name(Arc<[Comp]>, Option<Owner>);
+
+/// spec 015 FR77: a module of a precompiled library, as one build made it, for the names of what it
+/// declares ([`Name::of`]). Only what reads such a library makes one ([`Owner::of`]).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+pub struct Owner(u32);
+
+impl Owner {
+    /// The owner of what the build `version` of the module `m` declares: one for each of a process.
+    pub(crate) fn of(m: &Name, version: [u8; 32]) -> Owner {
+        type Owners = Mutex<FxMap<(Name, [u8; 32]), u32>>;
+        static OWNERS: OnceLock<Owners> = OnceLock::new();
+        let mut owners = OWNERS.get_or_init(Default::default).lock().unwrap();
+        let next = owners.len() as u32;
+        Owner(*owners.entry((m.clone(), version)).or_insert(next))
+    }
+
+    /// The owner of a name that several modules declare, where nothing says whose it is.
+    pub(crate) const UNCLEAR: Owner = Owner(u32::MAX);
+}
 
 impl Default for Name {
     fn default() -> Name {
@@ -26,7 +52,7 @@ impl Default for Name {
 
 impl Name {
     pub fn anonymous() -> Name {
-        Name(Arc::from(Vec::new()))
+        Name(Arc::from(Vec::new()), None)
     }
 
     /// The bytes this name's own allocations hold: its components' array and their strings
@@ -47,7 +73,32 @@ impl Name {
     }
 
     pub fn from_comps(comps: Vec<Comp>) -> Name {
-        Name(Arc::from(comps))
+        Name(Arc::from(comps), None)
+    }
+
+    /// spec 015 FR77: the function of this name that the module `owner` declares. (Its components are its
+    /// own: [`Name::addr`] is one name's.)
+    pub fn of(&self, owner: Owner) -> Name {
+        Name(Arc::from(self.0.to_vec()), Some(owner))
+    }
+
+    /// Whose function it is, where it says so ([`Name::of`]).
+    pub fn owner(&self) -> Option<Owner> {
+        self.1
+    }
+
+    /// The name alone, whosever function it is.
+    pub fn plain(&self) -> Name {
+        match self.1 {
+            Some(_) => Name::from_comps(self.0.to_vec()),
+            None => self.clone(),
+        }
+    }
+
+    /// A name with these components, of the module this one is of: of its boxed version, or of the
+    /// function it is the boxed version of.
+    fn beside(&self, comps: Vec<Comp>) -> Name {
+        Name(Arc::from(comps), self.1)
     }
 
     /// Splits on `.` into string components, like Lean's `String.toName` (no escapes).
@@ -109,20 +160,20 @@ impl Name {
     pub fn str(&self, s: &str) -> Name {
         let mut v = self.0.to_vec();
         v.push(Comp::Str(s.into()));
-        Name::from_comps(v)
+        self.beside(v)
     }
 
     /// `n ++ i`, appending a numeric component.
     pub fn num(&self, i: u64) -> Name {
         let mut v = self.0.to_vec();
         v.push(Comp::Num(i));
-        Name::from_comps(v)
+        self.beside(v)
     }
 
     /// The name without its last component.
     pub fn prefix(&self) -> Name {
         match self.0.split_last() {
-            Some((_, init)) => Name::from_comps(init.to_vec()),
+            Some((_, init)) => self.beside(init.to_vec()),
             None => Name::anonymous(),
         }
     }
@@ -602,7 +653,7 @@ pub fn package_symbol_prefix(pkg: Option<&str>) -> String {
 }
 
 /// Which code of a module an initializer covers (`Lean.IRPhases`).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum IrPhases {
     Runtime,
     Comptime,

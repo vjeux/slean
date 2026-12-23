@@ -6,6 +6,8 @@ use lean_types::init::prelude::{SourceInfo, Syntax, SyntaxView};
 use lean_types::lean::data::position::Position;
 use lean_types::prelude::*;
 use lean_types::{Boxed, List, Option, Prod};
+// The runtime's big-number C entries, which lean-obj's `Nat` calls, linked into the test binary.
+use slean_rt_full as _;
 
 // Init is not linked: the runtime's panic path needs this symbol.
 #[unsafe(no_mangle)]

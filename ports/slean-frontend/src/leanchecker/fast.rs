@@ -13,11 +13,16 @@
 //! The answer is used only when it must be the reference's: the fast kernel accepts every
 //! declaration the reference would check, and nothing the reference reads or resolves
 //! differently from this path is in play ([`check`] lists what it compares). Otherwise the
-//! caller replays as the reference does, so a failure, its message included, is always the
-//! reference's own.
+//! caller replays as the reference does, so a failure, its message included, is
+//! the reference's own; but a declaration refused here stays refused, whatever the replay says ([`No`]).
 
 use super::pack::Package;
+use lean_obj::LString;
+use lean_types::init::prelude::{Name, NameApi as _};
+use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+use lean_types::{List, ListApi as _};
 use rustc_hash::{FxHashMap, FxHashSet};
+use slean_lean::env::pack_read::{Found, find_module};
 use slean_olean::closure::{ClosureModule, ModName, imports_of, mod_name_string};
 use slean_olean::decls::{
     ClosureInfos, OrderedDecls, closure_infos_lazy_in, lazy_exprs_estimate, order_decls,
@@ -54,14 +59,44 @@ pub struct Checked {
     pub decoded: (usize, usize),
 }
 
+/// Why the fast kernel does not accept the targets.
+#[derive(Debug, PartialEq, Eq)]
+pub enum No {
+    /// The reference's replay is the answer (the reason): the kernel cannot decide a declaration, or does not take
+    /// a closure of this kind, or an import that is not checked itself cannot be read. Every file that is checked
+    /// was found, opened and compared all the same.
+    Unknown(String),
+    /// spec 014 FR91: the kernel refuses a declaration that the reference checks too, or a module that is checked
+    /// cannot be found, opened or decoded. The replay says it in the reference's words, and where it accepts, this
+    /// is the answer all the same.
+    Refused {
+        /// The declaration's module.
+        module: Option<String>,
+        why: String,
+    },
+    /// spec 014 FR90, spec 017 FR74: a file it reads isn't one that Lean, or slean, wrote (the error): it says two
+    /// things of one module. No replay: that reads one of the two.
+    Altered(String),
+}
+
+/// What nobody gave another meaning is a refusal, never a question for the replay.
+impl From<String> for No {
+    fn from(why: String) -> No {
+        let module = None;
+        No::Refused { module, why }
+    }
+}
+
 /// Checks `targets` on the fast kernel: each target's own declarations in the environment of
 /// its imports, or with `fresh` every declaration of the one target's closure. `Ok` means the
-/// reference's replay accepts too; `Err` says why that is not known (the caller replays).
+/// reference's replay accepts too; `Err` says why that is not known, or that it must not be the answer ([`No`]).
 ///
 /// Besides the fast kernel's verdicts, it compares what the reference reads and resolves:
-/// - every module is the file Lean's search path finds (`findOLean`: the first directory
-///   holding the module's package), its parts have the header slean's reader accepts, and its
+/// - every module is read from where an import reads it, found by the import's own functions
+///   ([`find_module`]: `findOLean`, then the packs), its parts have the header slean's reader accepts, and its
 ///   IR parts (`.ir.sig`, then `.ir`, which `importModulesCore` reads at the private level) open;
+/// - what a module's files say twice, they say the same both times ([`agrees`]), and every pack that is checked
+///   is what its content id says ([`No::Altered`]);
 /// - a constant that several modules declare is a theorem with one name, type, universe
 ///   parameters and block in each, as `finalizeImport` requires ([`Owners`]). Which copy an
 ///   environment holds then decides only the value a check could unfold: when the proofs
@@ -83,15 +118,20 @@ pub fn check(
     targets: &[ModName],
     fresh: bool,
     threads: usize,
-) -> Result<Checked, String> {
+) -> Result<Checked, No> {
     let t0 = Instant::now();
+    // (what an import finds and reads, it asks the file system once)
+    slean_lean::env::fs_view::begin_import_in(search.to_vec());
+    let path = |p: &PathBuf| FilePath::mk(LString::new(&p.to_string_lossy()));
+    let sp = List::from_vec(search.iter().map(path).collect());
     // spec 017 FR46: modules held in `.slean` files and stores found as `lean` finds them; spec 017
     // FR53: those a package pack holds, from its rows ([`Package`]).
     let Mixed {
         mods,
         closure,
         packages: mut packs,
-    } = open_mixed(search, targets)?;
+        unread,
+    } = open_mixed(&sp, targets, fresh)?;
     let closure = Arc::new(closure);
     let index: FxHashMap<&ModName, u32> = mods
         .iter()
@@ -105,46 +145,50 @@ pub fn check(
             .ok_or_else(|| format!("{} is not in its closure", mod_name_string(t)))?;
         is_target[i as usize] = true;
     }
-    // Each package's search directory, as `findOLean` picks it.
-    let mut packages: FxHashMap<&str, Option<&PathBuf>> = FxHashMap::default();
-    for m in mods.iter() {
-        if let Some(pkg) = m.name.first() {
-            packages
-                .entry(pkg)
-                .or_insert_with(|| package_dir(search, pkg));
+    // The packs that are checked: with `fresh` all of them, else the targets'.
+    let mut checked = vec![fresh; packs.len()];
+    for (m, _) in mods.iter().zip(&is_target).filter(|(_, t)| **t) {
+        if let Held::Pack(p, _) = m.held {
+            checked[p] = true;
         }
     }
+    for (pkg, _) in packs.iter().zip(checked).filter(|(_, c)| *c) {
+        pkg.is_what_it_says().map_err(No::Altered)?;
+    }
+    let imported: FxHashSet<&ModName> = mods.iter().flat_map(|m| &m.imports).collect();
     // The closure is read and decoded on the threads the process's budget lends (spec 010 FR58):
     // a decoding thread holds a few MiB (`leanchecker --fresh Mathlib.Logic.Relation` held 480 MiB
     // more on 174 threads than on 40, spec 014 FR17), which the waves bound.
-    slean_base::concurrency::par_map(mods.len(), |i| -> Result<(), String> {
+    let said = slean_base::concurrency::par_map(mods.len(), |i| -> Result<(), No> {
         let m = &mods[i];
-        let dir = m.name.first().and_then(|p| packages[p.as_str()]);
-        match m.held {
-            Held::Olean(k) => read_as_lean_does(dir, &closure[k], !fresh && is_target[i]),
-            Held::Pack(p, row) => {
-                let pkg = &packs[p];
-                if !dir.is_some_and(|d| held_where_lean_reads(d, &m.name, pkg)) {
-                    return Err(format!(
-                        "Lean's search path does not find {} in {}",
-                        mod_name_string(&m.name),
-                        pkg.path.display()
-                    ));
-                }
-                // A target of `replayFromImports` names the same imports in its first part as
-                // in its last, as for its `.olean` files (`read_as_lean_does`).
-                if !fresh && is_target[i] && pkg.first_imports(row)? != pkg.imports(row)? {
-                    return Err(format!(
-                        "{}'s parts name different imports",
-                        mod_name_string(&m.name)
-                    ));
-                }
-                pkg.check_headers(row)
+        let checked = fresh || is_target[i];
+        let said = match m.held {
+            Held::Olean(k) => {
+                read_as_lean_does(&closure[k], checked, fresh || imported.contains(&m.name))
             }
+            Held::Pack(p, row) => {
+                if checked {
+                    packs[p].agrees(row).map_err(No::Altered)?;
+                }
+                packs[p].check_headers(row).map_err(No::from)
+            }
+        };
+        match said {
+            Err(No::Refused { why, .. }) if !checked => Err(No::Unknown(why)),
+            said => said,
         }
-    })
-    .into_iter()
-    .collect::<Result<Vec<()>, String>>()?;
+    });
+    // Of what was found, a refusal says more than a module that is not checked and cannot be read.
+    let mut unread = unread;
+    for said in said {
+        match said {
+            Err(No::Unknown(why)) => unread = unread.or(Some(why)),
+            said => said?,
+        }
+    }
+    if let Some(why) = unread {
+        return Err(No::Unknown(why));
+    }
     let imports: Vec<Vec<u32>> = mods
         .iter()
         .map(|m| -> Result<Vec<u32>, String> {
@@ -293,7 +337,8 @@ pub fn check(
             name(n),
             module(first)
         )
-    })?;
+    })
+    .map_err(No::Unknown)?;
     // The constants not decoded (the loader's): each name's module, for [`Owners::visible`].
     if let Some(index) = &index {
         for (&n, &(m, _)) in &index.first {
@@ -310,14 +355,13 @@ pub fn check(
                     .iter()
                     .any(|c| matches!(c, ConstantInfo::Quot(_)))
             {
-                return Err(format!(
-                    "{} declares the quotient constants and has imports",
-                    module(t)
-                ));
+                let what = "declares the quotient constants and has imports";
+                return Err(No::Unknown(format!("{} {what}", module(t))));
             }
         }
     } else if prelude.is_none() {
-        return Err("the closure does not hold Init.Prelude".into());
+        let what = "the closure does not hold Init.Prelude";
+        return Err(No::Unknown(what.into()));
     }
     // The theorems held without their proofs, and the copies the reference checks that the
     // first check does not.
@@ -380,7 +424,7 @@ pub fn check(
     .map_err(|e| format!("ordering the declarations: {e}"))?;
     if !fresh {
         visibility(&store, &decls, &module_of, &owners, &reach, prelude, None)
-            .map_err(|(k, n, from)| unseen(&decls, &module_of, k, n, from))?;
+            .map_err(|(k, n, from)| No::Unknown(unseen(&decls, &module_of, k, n, from)))?;
     }
     let only: Vec<usize> = (0..decls.len())
         .filter(|&k| {
@@ -392,15 +436,37 @@ pub fn check(
     let mut records = only.len();
     let prepare = t0.elapsed();
     let t1 = Instant::now();
-    let rejected = |module_of: &[u32], e: &slean_kernel::CheckError| {
-        format!(
-            "the fast kernel does not accept {} (in {}): {}",
-            e.name,
-            module(module_of.get(e.decl).copied().unwrap_or(0)),
-            e.error.msg
-        )
-        .replace('\n', " ")
-    };
+    let rejected =
+        |decls: &[ExportDecl], module_of: &[u32], errors: &[slean_kernel::CheckError]| {
+            let module = |e: &slean_kernel::CheckError| {
+                let m = module_of.get(e.decl).copied();
+                m.map_or_else(String::new, |m| module(m))
+            };
+            // (`Replay` passes over what is unsafe or partial)
+            let refused = |e: &&slean_kernel::CheckError| {
+                e.error.failure != slean_kernel::Failure::Decline
+                    && decls.get(e.decl).is_some_and(replayed)
+            };
+            match (errors.iter().find(refused), errors.first()) {
+                (Some(e), _) => Err(No::Refused {
+                    module: Some(module(e)),
+                    why: format!(
+                        "while checking declaration '{}':\n(kernel) {}",
+                        e.name, e.error.msg
+                    ),
+                }),
+                (None, Some(e)) => Err(No::Unknown(
+                    format!(
+                        "the fast kernel does not accept {} (in {}): {}",
+                        e.name,
+                        module(e),
+                        e.error.msg
+                    )
+                    .replace('\n', " "),
+                )),
+                (None, None) => Ok(()),
+            }
+        };
     // The fast kernel's verdicts on records `only` of `decls`: without `fresh`, the constants the
     // records do not declare come from the closure's images when a check names one.
     let check = |decls: &[ExportDecl], only: Vec<usize>| match &index {
@@ -436,9 +502,7 @@ pub fn check(
         }
     };
     let errors = check(&decls, only).map_err(|e| format!("the environment: {e}"))?;
-    if let Some(e) = errors.first() {
-        return Err(rejected(&module_of, e));
-    }
+    rejected(&decls, &module_of, &errors)?;
     drop(decls);
     // Each later pass checks one more copy of some theorems: the copies before it are left out,
     // so that it is the record of its name.
@@ -487,13 +551,11 @@ pub fn check(
                 prelude,
                 Some(&only),
             )
-            .map_err(|(k, n, from)| unseen(&decls, &module_of, k, n, from))?;
+            .map_err(|(k, n, from)| No::Unknown(unseen(&decls, &module_of, k, n, from)))?;
         }
         records += only.len();
         let errors = check(&decls, only).map_err(|e| format!("the environment: {e}"))?;
-        if let Some(e) = errors.first() {
-            return Err(rejected(&module_of, e));
-        }
+        rejected(&decls, &module_of, &errors)?;
     }
     let same = owners.copies.values().filter(|c| c.same_proof).count();
     Ok(Checked {
@@ -531,18 +593,31 @@ struct Mixed {
     /// The packs that hold the others: package packs (a release's `core.slean`, a CDN install's,
     /// a package's own compacted one) and modules' own `.slean` files.
     packages: Vec<Package>,
+    /// Why a module that is not checked could not be read, the first of them.
+    unread: Option<String>,
 }
 
-/// The closure of `targets` (slean-olean's `open_closure`, a module a pack holds read from the
-/// pack: spec 017 FR53, DEC-9 P2, DEC-12), from as many packs as hold its modules.
-fn open_mixed(search: &[PathBuf], targets: &[ModName]) -> Result<Mixed, String> {
-    let sp = slean_olean::closure::SearchPath::new(search.to_vec());
+/// The error of an import, as text.
+pub(super) fn text_of(e: lean_types::init::system::io_error::Error) -> String {
+    let s = slean_init::system::init::system::io_error::to_string(e);
+    s.as_str().to_owned()
+}
+
+/// The closure of `targets` with the search path `sp` (slean-olean's `open_closure`), each module from where an
+/// import reads it (spec 017 FR74: [`find_module`]), as many packs as hold modules of it among them (spec 017
+/// FR53, DEC-9 P2, DEC-12). A module that is checked (a target, or any with `fresh`) and cannot be read is an error;
+/// another is left out, [`Mixed::unread`].
+fn open_mixed(sp: &List<FilePath>, targets: &[ModName], fresh: bool) -> Result<Mixed, No> {
     let mut packages: Vec<Package> = Vec::new();
+    // Each pack's place in `packages`.
+    let mut opened: FxHashMap<PathBuf, usize> = FxHashMap::default();
     let mut mods: Vec<Module> = Vec::new();
     let mut closure: Vec<ClosureModule> = Vec::new();
+    let mut unread = None;
     let mut seen: FxHashSet<ModName> = FxHashSet::default();
     // (module, its image when held as `.olean` files, next import index).
     let mut stack: Vec<(Module, Option<ClosureModule>, usize)> = Vec::new();
+    let checked: FxHashSet<&ModName> = targets.iter().collect();
     let mut roots = targets.iter();
     loop {
         let next = if let Some((m, _, i)) = stack.last_mut() {
@@ -567,90 +642,67 @@ fn open_mixed(search: &[PathBuf], targets: &[ModName]) -> Result<Mixed, String> 
         if !seen.insert(next.clone()) {
             continue;
         }
-        if let Some((p, row)) = in_pack(search, &next, &mut packages)? {
-            let imports = packages[p].imports(row)?;
-            stack.push((
-                Module {
-                    name: next,
-                    held: Held::Pack(p, row),
-                    imports,
-                },
-                None,
-                0,
-            ));
-            continue;
+        match open_module(sp, &next, &mut packages, &mut opened) {
+            Ok((module, image)) => stack.push((module, image, 0)),
+            Err(No::Refused { why, .. }) if !fresh && !checked.contains(&next) => {
+                unread.get_or_insert(why);
+            }
+            Err(no) => return Err(no),
         }
-        let path = sp
-            .find_module(&next)
-            .map_err(|e| format!("opening the closure: {e}"))?
-            .ok_or_else(|| {
-                format!(
-                    "opening the closure: {}: module not found",
-                    mod_name_string(&next)
-                )
-            })?;
-        let image = Image::open_module(&path).map_err(|e| format!("opening the closure: {e}"))?;
-        let data = ModuleData::read(&image, image.root())
-            .map_err(|e| format!("opening the closure: {}", e.in_file(&path)))?;
-        let imports = imports_of(&image, &data)
-            .map_err(|e| format!("opening the closure: {}", e.in_file(&path)))?;
-        stack.push((
-            Module {
-                name: next.clone(),
-                held: Held::Olean(usize::MAX),
-                imports,
-            },
-            Some(ClosureModule {
-                name: next,
-                path,
-                image,
-                data,
-            }),
-            0,
-        ));
     }
     Ok(Mixed {
         mods,
         closure,
         packages,
+        unread,
     })
 }
 
-/// The pack and row of module `m`, when the search directory Lean reads its package from holds
-/// it in a pack and not as an `.olean` file: its own `.slean` there (spec 017 DEC-12: it overrides
-/// its package's packs), else the package pack there that holds it; each pack opened in `packages`
-/// the first time a module of it is met.
-fn in_pack(
-    search: &[PathBuf],
-    m: &ModName,
+/// The module `name`, read from where an import with the search path `sp` reads it: from a pack, opened in
+/// `packages` (`opened`: each pack's place there), or its `.olean` files' image (its place among them not known
+/// yet).
+fn open_module(
+    sp: &List<FilePath>,
+    name: &ModName,
     packages: &mut Vec<Package>,
-) -> Result<Option<(usize, u32)>, String> {
-    let Some(dir) = m.first().and_then(|p| package_dir(search, p)) else {
-        return Ok(None);
+    opened: &mut FxHashMap<PathBuf, usize>,
+) -> Result<(Module, Option<ClosureModule>), No> {
+    let what = |e: &dyn std::fmt::Display| format!("opening the closure: {e}");
+    let component = |p: Name, c: &String| Name::str(p, LString::new(c));
+    let m = name.iter().fold(Name::anonymous(), component);
+    let found = find_module(sp, &m)
+        .map_err(|e| what(&format!("{}: {}", mod_name_string(name), text_of(e))))?;
+    let module = |held, imports| Module {
+        name: name.clone(),
+        held,
+        imports,
     };
-    let olean = olean_under(dir, m);
-    if olean.exists() {
-        return Ok(None);
-    }
-    let Some(held) = slean_pack::held::find_unobserved(dir, &slean_base::modname::join(m)) else {
-        return Ok(None);
-    };
-    let path = held.path();
-    let p = match packages.iter().position(|pkg| pkg.path == path) {
-        Some(p) => p,
-        None => {
-            packages.push(Package::open(path)?);
-            packages.len() - 1
+    let path = match found {
+        Found::Files(path) => path,
+        Found::Pack(path, row) => {
+            let p = match opened.get(&path) {
+                Some(&p) => p,
+                None => {
+                    packages.push(Package::open(&path)?);
+                    opened.insert(path, packages.len() - 1);
+                    packages.len() - 1
+                }
+            };
+            return Ok((module(Held::Pack(p, row), packages[p].imports(row)?), None));
         }
     };
-    Ok(packages[p].row(m).map(|row| (p, row)))
-}
-
-/// Whether the pack `pkg` holds module `m` where Lean's search path, at the search directory
-/// `dir` of its package, reads it ([`in_pack`]): the module's own `.slean` there, or a package
-/// pack of that directory.
-fn held_where_lean_reads(dir: &std::path::Path, m: &ModName, pkg: &Package) -> bool {
-    pkg.path == olean_under(dir, m).with_extension("slean") || pkg.path.parent() == Some(dir)
+    let image = Image::open_module(&path).map_err(|e| what(&e))?;
+    let data = ModuleData::read(&image, image.root()).map_err(|e| what(&e.in_file(&path)))?;
+    slean_olean::agree::listed(&image, &data)
+        .map_err(|e| No::Altered(e.in_file(&path).to_string()))?;
+    let imports = imports_of(&image, &data).map_err(|e| what(&e.in_file(&path)))?;
+    let of = ClosureModule {
+        name: name.clone(),
+        path,
+        image,
+        data,
+    };
+    Ok((module(Held::Olean(usize::MAX), imports), Some(of)))
 }
 
 /// The infos of the closure's modules: the images' (`images`, in the order of
@@ -751,91 +803,66 @@ fn record_name(store: &Frozen, d: &ExportDecl) -> String {
     }
 }
 
-/// The search directory slean's `findOLean` takes a module of package `pkg` from
-/// (`SearchPath.findWithExt sp "olean"`, lean4 `src/Lean/Util/Path.lean`, as slean-data's
-/// `find_olean`): the first that holds the package (`<dir>/<pkg>` a directory or
-/// `<dir>/<pkg>.olean` a file), whether or not it holds the module; else (spec 017 FR44, unless
-/// `SLEAN_PACK=0`) the first with `<dir>/<pkg>.slean` or a package pack holding the package.
-fn package_dir<'a>(search: &'a [PathBuf], pkg: &str) -> Option<&'a PathBuf> {
-    let olean = search
-        .iter()
-        .find(|d| d.join(pkg).is_dir() || add_extension(&d.join(pkg), "olean").exists());
-    olean.or_else(|| {
-        if slean_base::olean_only() {
-            return None;
+/// Whether `Replay` checks what `d` declares, or a part of it: nothing that is unsafe or partial.
+fn replayed(d: &ExportDecl) -> bool {
+    match d {
+        ExportDecl::Constant(ConstantInfo::Defn(d)) => {
+            d.safety == slean_term::decl::DefinitionSafety::Safe
         }
-        search.iter().find(|d| {
-            d.join(pkg).is_dir()
-                || add_extension(&d.join(pkg), "slean").exists()
-                || slean_lean::env::pack_read::package_holds_root(d, pkg)
+        ExportDecl::Constant(c) => !c.is_unsafe(),
+        ExportDecl::Inductive { types, ctors, recs } => {
+            types.iter().any(|t| !t.is_unsafe)
+                || ctors.iter().any(|c| !c.is_unsafe)
+                || recs.iter().any(|r| !r.is_unsafe)
+        }
+    }
+}
+
+/// spec 014 FR90: refuses a module whose files say two things of it ([`slean_olean::agree`]), and one with a
+/// `.olean.server` beside an `.olean` that is no `module`'s.
+fn agrees(m: &ClosureModule) -> Result<(), No> {
+    let server = add_extension(&m.path, "server");
+    if m.image.parts().len() == 1 && server.exists() {
+        let (server, path) = (server.display(), m.path.display());
+        let e = format!("{server} is a part of no module: {path} has no parts");
+        return Err(No::Altered(e));
+    }
+    slean_olean::agree::check(&m.image).map_err(|e| No::Altered(e.in_file(&m.path).to_string()))
+}
+
+/// Compares what a module that is `checked` says twice ([`agrees`]), and what slean-olean opened for `m` with what the
+/// reference reads: parts with the header slean's reader accepts (`flags` included, which slean-olean does not
+/// compare), and the IR parts `importModulesCore` reads of a module that is `imported` (`.ir.sig` and then `.ir`,
+/// when the first exists). The code of a checked module that nothing imports is compared where it can be read, and
+/// is nobody's otherwise: the reference doesn't open it, and `lean` refuses it where it's imported.
+fn read_as_lean_does(m: &ClosureModule, checked: bool, imported: bool) -> Result<(), No> {
+    if checked {
+        agrees(m)?;
+    }
+    let flags = |img: &Image| {
+        img.parts().iter().try_for_each(|p| match p.header().flags {
+            slean_olean_abi::FLAGS => Ok(()),
+            f => Err(format!("{}: olean flags {f:#x}", p.path().display())),
         })
-    })
-}
-
-/// The file Lean reads module `m` from in the search directory `dir` when `.olean` files hold it:
-/// `modToFilePath dir m "olean"` (a module a pack holds is read from the pack's rows, as
-/// [`in_pack`] reads it).
-fn lean_reads(dir: &std::path::Path, m: &ModName) -> PathBuf {
-    olean_under(dir, m)
-}
-
-/// `modToFilePath dir m "olean"`.
-fn olean_under(dir: &std::path::Path, m: &ModName) -> PathBuf {
-    let mut p = dir.to_path_buf();
-    for c in m {
-        p.push(c);
+    };
+    flags(&m.image)?;
+    let (sig, ir) = (m.path.with_extension("ir.sig"), m.path.with_extension("ir"));
+    if !sig.exists() || !imported && !ir.exists() {
+        return Ok(());
     }
-    add_extension(&p, "olean")
-}
-
-/// Compares what slean-olean opened for `m` with what the reference reads: the file under
-/// `dir` (the search directory `findOLean` picks, [`lean_reads`]), parts with the header slean's reader
-/// accepts (`flags` included, which slean-olean does not compare), the IR parts
-/// `importModulesCore` reads (`.ir.sig` and then `.ir`, when the first exists), and for a
-/// `target` of `replayFromImports` the parts it reads itself (`.olean`, `.olean.server` if
-/// present, `.olean.private` if both are) with the same imports in its first part.
-fn read_as_lean_does(dir: Option<&PathBuf>, m: &ClosureModule, target: bool) -> Result<(), String> {
-    let name = mod_name_string(&m.name);
-    let reads = dir.map(|d| lean_reads(d, &m.name));
-    if reads.as_deref() != Some(m.path.as_path()) {
-        return Err(format!(
-            "Lean's search path does not find {name} at {}",
-            m.path.display()
-        ));
+    let code = if slean_pack::adapter::holds_code(&ir) {
+        // (spec 017 FR46: `leanir`'s, which doesn't open with a constant in it)
+        Package::open(&ir).and_then(|code| code.check_headers(0).map(|()| None))
+    } else {
+        let code = Image::open_chain(&[&sig, &ir]).map_err(|e| e.to_string());
+        code.and_then(|code| flags(&code).map(|()| Some(code)))
+    };
+    match code {
+        Ok(Some(code)) if checked => slean_olean::agree::no_constants(&code)
+            .map_err(|e| No::Altered(e.in_file(&ir).to_string())),
+        Err(e) if imported => Err(e.into()),
+        _ => Ok(()),
     }
-    let flags_ok = |p: &Part| p.header().flags == slean_olean_abi::FLAGS;
-    if let Some(p) = m.image.parts().iter().find(|p| !flags_ok(p)) {
-        return Err(format!(
-            "{}: olean flags {:#x}",
-            p.path().display(),
-            p.header().flags
-        ));
-    }
-    let sig = m.path.with_extension("ir.sig");
-    if sig.exists() {
-        for f in [sig, m.path.with_extension("ir")] {
-            let p = Part::open(&f).map_err(|e| format!("{}: {e}", f.display()))?;
-            if !flags_ok(&p) {
-                return Err(format!(
-                    "{}: olean flags {:#x}",
-                    f.display(),
-                    p.header().flags
-                ));
-            }
-        }
-    }
-    if target {
-        let parts = m.image.parts();
-        if parts.len() == 1 && add_extension(&m.path, "server").exists() {
-            return Err(format!("{name} is not a module but has a .olean.server"));
-        }
-        let first = ModuleData::read(&m.image, parts[0].root()).map_err(|e| e.to_string())?;
-        let first = imports_of(&m.image, &first).map_err(|e| e.to_string())?;
-        if first != imports_of(&m.image, &m.data).map_err(|e| e.to_string())? {
-            return Err(format!("{name}'s parts name different imports"));
-        }
-    }
-    Ok(())
 }
 
 /// Each module's imports, transitively, as a bit set over the closure's modules.
@@ -1415,37 +1442,6 @@ mod tests {
     use super::*;
     use slean_term::decl::{AxiomVal, ConstantVal, DefinitionSafety, DefinitionVal, TheoremVal};
     use slean_term::{LevelView, Store, TermsMut};
-
-    /// spec 014 FR16, spec 017 FR44: a package's search directory is the first holding its
-    /// directory or `.olean`, else the first holding its `.slean`; a module that directory holds
-    /// as `.olean` files is read from its `.olean`.
-    #[test]
-    fn packages_held_in_slean_files_are_found_as_lean_finds_them() {
-        let base = std::env::temp_dir().join(format!("slean-lchk-pkg-{}", std::process::id()));
-        let (a, b, c) = (base.join("a"), base.join("b"), base.join("c"));
-        for d in [&a, &b, &c] {
-            std::fs::create_dir_all(d).unwrap();
-        }
-        std::fs::write(b.join("Own.slean"), b"").unwrap();
-        std::fs::create_dir_all(c.join("Own")).unwrap();
-        std::fs::write(c.join("Dir.olean"), b"").unwrap();
-        let search = vec![a.clone(), b.clone(), c.clone()];
-        if !slean_base::olean_only() {
-            assert_eq!(
-                package_dir(&search, "Own"),
-                Some(&c),
-                "a directory comes first"
-            );
-            assert_eq!(package_dir(&search[..2], "Own"), Some(&b), "then a .slean");
-        }
-        assert_eq!(package_dir(&search, "Dir"), Some(&c));
-        assert_eq!(package_dir(&search, "None"), None);
-        assert_eq!(
-            lean_reads(&c, &vec!["Dir".to_string()]),
-            c.join("Dir.olean")
-        );
-        let _ = std::fs::remove_dir_all(&base);
-    }
 
     /// spec 014 FR16: a module's environment holds its imports' constants, transitively, and
     /// not a module it does not import.

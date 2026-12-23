@@ -19,6 +19,7 @@ use crate::elab::{
     ElabNames, ElabState, ElabTerm, cleanup_annotations, ensure_has_type, ensure_is_type,
     whnf_forall,
 };
+use crate::mk_binding::{Binding, Var, mk_binding};
 use crate::{ArenaCtx, Checker, decline, inst};
 use slean_kernel::R;
 use slean_term::{BinderInfo, ExprId, ExprView, LevelView, NameId, Terms as _, TermsMut as _};
@@ -88,8 +89,8 @@ fn elab_fun_go<C: ArenaCtx>(
     // `elabTermEnsuringType body expectedType?`.
     let e = crate::elab::elab_term_go(chk, es, body, expected_ty)?;
     ensure_has_type(chk, e, expected_ty)?;
-    let e = close_binders(chk, es, &xs, e)?;
-    crate::synth::mk_lambda_fvars(chk, &xs, e, false)
+    closes(chk, es, &xs, e)?;
+    crate::mk_binding::mk_lambda_fvars(chk, &xs, e, false)
 }
 
 /// `elabForall` / `elabDepArrow`: `elabBinders binders fun xs => do mkForallFVars xs (← elabType
@@ -140,8 +141,8 @@ fn elab_forall_go<C: ArenaCtx>(
     }
     // `elabType term`.
     let e = elab_type(chk, es, body)?;
-    let e = close_binders(chk, es, &xs, e)?;
-    crate::synth::mk_forall_fvars(chk, &xs, e)
+    closes(chk, es, &xs, e)?;
+    crate::mk_binding::mk_forall_fvars(chk, &xs, e)
 }
 
 /// `elabLetDeclAux` on binderless `let x [: ty] := val; body` (`nondep = false`) and
@@ -218,49 +219,48 @@ fn elab_let_go<C: ArenaCtx>(
     let body_e = crate::elab::elab_term_go(chk, es, body_term, expected_ty)?;
     ensure_has_type(chk, body_e, expected_ty)?;
     let body_e = inst(chk, body_e);
-    let body_e = close_binders(chk, es, &[x], body_e)?;
-    // `mkLetFVars #[x] body (usedLetOnly := false) (generalizeNondepLet := false)`: the type and the
-    // value instantiated by `elimMVarDeps` ([`crate::elim_inst`]).
-    let ty = crate::assign::head_beta(chk, ty);
-    let ty_final = crate::elim_inst(chk, ty);
-    let val_final = crate::elim_inst(chk, val);
-    let body_abs = chk.abstract_fvars(body_e, &[x]);
-    Ok(chk.st.mk_let(name, ty_final, val_final, body_abs, nondep))
+    closes(chk, es, &[x], body_e)?;
+    // `mkLetFVars #[x] body (usedLetOnly := false) (generalizeNondepLet := false)`
+    let decl = Var {
+        name,
+        ty,
+        bi: BinderInfo::Default,
+        value: Some((val, nondep)),
+    };
+    let how = Binding {
+        lambda: true,
+        used_let_only: false,
+        eta_reduce: false,
+        generalize_nondep_let: false,
+    };
+    mk_binding(chk, &[x], &[decl], body_e, how)
 }
 
 /// What `mkLambdaFVars` / `mkForallFVars` needs of the binders `xs` and the term `e` under them:
 /// binder types without metavariables (Lean reports them through the error contexts
 /// `registerFailedToInferBinderTypeInfo` makes), and no metavariable made under the binders left
-/// unassigned but pending instances, which `elimMVarDeps` abstracts over the binders.
-fn close_binders<C: ArenaCtx>(
+/// unassigned but pending instances, which `elimMVarDeps` abstracts over the binders. An instance
+/// still pending there reaches Lean's `mkLambdaFVars` unassigned: `elimMVarDeps` replaces it by an
+/// auxiliary metavariable made outside them, applied to the binders it depends on (`?m := ?n xs`),
+/// and Lean's next `synthesizeSyntheticMVars` synthesizes `?m` through that value (`isDefEq (?n xs)
+/// inst`). Any other metavariable left there is one Lean reports or solves later: declined.
+fn closes<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
+    es: &ElabState,
     xs: &[ExprId],
     e: ExprId,
-) -> R<ExprId> {
-    // `mkLambdaFVars` / `mkForallFVars` instantiate as `elimMVarDeps` does: the assigned
-    // expression metavariables, not the universe ones, which Meta's later `inferType` normalizes
-    // (`Level.normalize` orders a universe metavariable by its number, a parameter by its name).
-    let mut e = crate::elim_inst(chk, e);
+) -> R<()> {
     for &x in xs {
         let ty = chk.local_decl(x).expect("a binder's variable").ty;
         if has_unassigned_mvar(chk, ty) {
             return decline("binders: a binder type Lean would report as not inferred");
         }
     }
-    let pending = open_mvars(chk, xs, e);
-    if !pending.is_empty() {
-        // An instance still pending under the binders reaches Lean's `mkLambdaFVars` unassigned:
-        // `elimMVarDeps` replaces it by an auxiliary metavariable made outside them, applied to
-        // the binders it depends on (`?m := ?n xs`), and Lean's next `synthesizeSyntheticMVars`
-        // synthesizes `?m` through that value (`isDefEq (?n xs) inst`). Any other metavariable
-        // left there is one Lean reports or solves later: declined.
-        if pending.iter().any(|&m| !es.is_pending_inst(m)) {
-            return decline("binders: a metavariable under the binders left unassigned");
-        }
-        e = crate::assign::elim_mvar_deps(chk, xs, e)?;
+    let open = open_mvars(chk, xs, e);
+    if open.iter().any(|&m| !es.is_pending_inst(m)) {
+        return decline("binders: a metavariable under the binders left unassigned");
     }
-    Ok(e)
+    Ok(())
 }
 
 /// `elabType stx`: the term elaborated against `Sort ?u` (`?u` a fresh universe metavariable),
@@ -336,8 +336,8 @@ fn has_unassigned_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool
     false
 }
 
-/// The unassigned metavariables of `e` (instantiated) with one of `xs` in their local context,
-/// each once: those `mkLambdaFVars`' `elimMVarDeps` replaces.
+/// The unassigned metavariables of `e` and of the values in it with one of `xs` in their local
+/// context, each once: those `mkLambdaFVars`' `elimMVarDeps` replaces.
 fn open_mvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprId) -> Vec<ExprId> {
     let mut found = Vec::new();
     if !chk.st.expr(e).has_expr_mvar() {
@@ -356,7 +356,8 @@ fn open_mvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprId) -
         match chk.st.expr_view(t) {
             ExprView::MVar(_) => {
                 crate::ensure_mvar(chk, t);
-                if chk.ctx.mctx().value(t).is_some() {
+                if let Some(v) = chk.ctx.mctx().value(t) {
+                    stack.push(v);
                     continue;
                 }
                 let open = match chk.ctx.mctx().decl(t) {

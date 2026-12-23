@@ -28,39 +28,39 @@ pub(super) fn bytes(s: &Slice) -> &[u8] {
     s.str().as_bytes().get(b..e).unwrap_or_default()
 }
 
-/// `String.Slice.isNat s`: digits, with `_` only right after a digit, ending in a digit.
+/// `s.toNat?` of a string or a slice: digits, with `_` only right after a digit, ending in a digit; a
+/// number of any size.
+pub fn str_to_nat_q(s: &str) -> Option<Nat> {
+    let mut last_was_digit = false;
+    for c in s.chars() {
+        if !c.is_ascii_digit() && !(c == '_' && last_was_digit) {
+            return None;
+        }
+        last_was_digit = c != '_';
+    }
+    if !last_was_digit {
+        return None;
+    }
+    let ten = Nat::small(10);
+    let digits = s.chars().filter_map(|c| c.to_digit(10));
+    Some(digits.fold(Nat::small(0), |n, d| {
+        n.mul(&ten).add(&Nat::small(d as usize))
+    }))
+}
+
+/// `String.Slice.isNat s`.
 #[lean_obj::lean_export("String.Slice.isNat", boxed)]
 pub fn slice_is_nat(s: &Slice) -> bool {
-    let mut last_was_digit = false;
-    for c in text(s).chars() {
-        if c == '_' {
-            if !last_was_digit {
-                return false;
-            }
-            last_was_digit = false;
-        } else if c.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return false;
-        }
-    }
-    last_was_digit
+    str_to_nat_q(text(s)).is_some()
 }
 
 /// `String.Slice.toNat! s`: the decimal number (`_` ignored), else the panic `Nat expected` and 0.
 #[lean_obj::lean_export("String.Slice.toNat!", boxed)]
 pub fn slice_to_nat_bang(s: &Slice) -> Nat {
-    if !slice_is_nat(s) {
+    str_to_nat_q(text(s)).unwrap_or_else(|| {
         panic_message("PANIC at String.Slice.toNat! Init.Data.String.Slice:1040:4: Nat expected");
-        return Nat::small(0);
-    }
-    let ten = Nat::small(10);
-    text(s)
-        .chars()
-        .fold(Nat::small(0), |n, c| match c.to_digit(10) {
-            Some(d) => n.mul(&ten).add(&Nat::small(d as usize)),
-            None => n,
-        })
+        Nat::small(0)
+    })
 }
 
 /// `String.Slice.trimAscii s`: without the leading and trailing `Char.isWhitespace` characters

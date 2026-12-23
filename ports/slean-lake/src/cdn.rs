@@ -453,7 +453,7 @@ fn stage_from_channel(
     pins: &[slean_pack::cdn::PackageRev],
     found: impl FnOnce(&slean_pack::cdn::Entry),
 ) -> Result<slean_pack::cdn::install::Staged, FillError> {
-    let fetcher = slean_pack::cdn::Fetcher::new(base);
+    let fetcher = slean_pack::cdn::Fetcher::new(base)?;
     let index = fetcher.fetch_index()?;
     let githash = &toolchain.githash;
     if !index.serves(githash) {

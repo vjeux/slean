@@ -9,11 +9,13 @@
 
 use crate::Checker;
 use crate::ctx::UnkeyedReads;
+use crate::mk_binding::{Binding, Var, mk_binding};
 use rustc_hash::FxHashMap;
 use slean_kernel::R;
 use slean_term::decl::ConstantInfo;
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
+use crate::synth::{enter_binders, scoped};
 use crate::{ArenaCtx, InferFailure, beta_rev, decline};
 
 /// Meta's `inferType` failing at `failure`: the question declines with `why`, what Meta throws
@@ -25,6 +27,18 @@ pub fn fail<C: ArenaCtx, T>(
 ) -> R<T> {
     chk.ctx.mctx_mut().infer_failure = Some((failure, why));
     decline(why)
+}
+
+/// `throwAppTypeMismatch f a`, the metavariables' values in the terms: the message reads them where
+/// it's thrown, in a metavariable context a new depth's end would take from it.
+pub(crate) fn app_type_mismatch<C: ArenaCtx, T>(
+    chk: &mut Checker<'_, C>,
+    f: ExprId,
+    a: ExprId,
+    why: &'static str,
+) -> R<T> {
+    let (f, a) = (crate::inst_shown(chk, f), crate::inst_shown(chk, a));
+    fail(chk, InferFailure::AppTypeMismatch(f, a), why)
 }
 
 /// `inferType e` (`inferTypeImp`: a frame of Meta's recursion, under `withInferTypeConfig`: at least
@@ -60,14 +74,7 @@ fn infer<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
             "inferType: a loose bound variable",
         ),
         // `inferFVarType`, `inferMVarType`: the declaration's type.
-        ExprView::FVar(_) => match chk.local_decl(e) {
-            Some(d) => Ok(d.ty),
-            None => fail(
-                chk,
-                InferFailure::UnknownFVar(e),
-                "inferType: an unknown free variable",
-            ),
-        },
+        ExprView::FVar(_) => Ok(fvar_decl(chk, e)?.ty),
         ExprView::MVar(_) => match chk.ctx.mvar_type(&mut chk.st, e) {
             Some(t) => Ok(t),
             None => fail(
@@ -78,6 +85,22 @@ fn infer<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
         },
         // Sorts and literals: the checker's rules are Meta's.
         _ => chk.infer(e),
+    }
+}
+
+/// `FVarId.getDecl` for the free variable `x`: its declaration, else Lean's `unknown free variable`.
+pub(crate) fn fvar_decl<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    x: ExprId,
+) -> R<slean_kernel::error::LocalDecl> {
+    C::declared_fvar(chk, x)?;
+    match chk.local_decl(x) {
+        Some(d) => Ok(d),
+        None => fail(
+            chk,
+            InferFailure::UnknownFVar(x),
+            "getDecl: an unknown free variable",
+        ),
     }
 }
 
@@ -331,10 +354,10 @@ fn infer_forall_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
     }
     let t = chk.instantiate_rev(t, &xs);
     // `withNewLocalInstancesImp xs 0`: the class-typed binders' `isClass?`, which take names.
-    let insts = C::local_instances(chk).len();
-    let r = (|| {
+    scoped(chk, |chk| {
+        enter_binders(chk, &xs);
         if chk.ctx.follows_lean_caches() {
-            crate::synth::with_new_local_instances(chk, &xs, 0)?;
+            crate::synth::with_new_local_instances(chk, &xs)?;
         }
         let mut lvl = get_level(chk, t)?;
         for &x in xs.iter().rev() {
@@ -344,9 +367,7 @@ fn infer_forall_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
         }
         let lvl = crate::level::normalize(chk, lvl);
         Ok(chk.st.mk_sort(lvl))
-    })();
-    C::local_instances(chk).truncate(insts);
-    r
+    })
 }
 
 /// `inferLambdaType e`: `lambdaLetTelescope e fun xs b => mkForallFVars xs (← inferType b)`.
@@ -387,56 +408,29 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
     }
     let t = chk.instantiate_rev(t, &xs);
     // `lambdaTelescope`'s `finish`: `withNewLocalInstancesImp xs 0`.
-    let insts = C::local_instances(chk).len();
-    let r = (|| {
+    scoped(chk, |chk| {
+        enter_binders(chk, &xs);
         if chk.ctx.follows_lean_caches() {
-            crate::synth::with_new_local_instances(chk, &xs, 0)?;
+            crate::synth::with_new_local_instances(chk, &xs)?;
         }
         let body = infer_part(chk, t)?;
-        mk_forall_fvars(chk, &xs, &lets, body)
-    })();
-    C::local_instances(chk).truncate(insts);
-    r
-}
-
-/// `mkForallFVars (generalizeNondepLet := false) xs e` (`usedOnly := false`,
-/// `usedLetOnly := true`) over the checker's local declarations: a `let` or `have` the body
-/// uses stays one.
-fn mk_forall_fvars<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    xs: &[ExprId],
-    lets: &[Option<(ExprId, bool)>],
-    e: ExprId,
-) -> R<ExprId> {
-    // `abstractRange` runs `elimMVarDeps` on the body, binder types and values: the assigned
-    // expression metavariables instantiated ([`crate::elim_inst`]).
-    let e = crate::elim_inst(chk, e);
-    let mut r = chk.abstract_fvars(e, xs);
-    for i in (0..xs.len()).rev() {
-        let Some(d) = chk.local_decl(xs[i]) else {
-            return decline("mkForallFVars: an unknown free variable");
-        };
-        match lets[i] {
-            Some((v, nondep)) => {
-                if crate::assign::has_loose_bvar(chk, r, 0) {
-                    let ty = crate::elim_inst(chk, d.ty);
-                    let ty = chk.abstract_fvars(ty, &xs[..i]);
-                    let v = crate::elim_inst(chk, v);
-                    let v = chk.abstract_fvars(v, &xs[..i]);
-                    r = chk.st.mk_let(d.name, ty, v, r, nondep);
-                } else {
-                    r = crate::assign::lower_loose_bvars(chk, r);
-                }
-            }
-            None => {
-                let ty = crate::assign::head_beta(chk, d.ty);
-                let ty = crate::elim_inst(chk, ty);
-                let ty = chk.abstract_fvars(ty, &xs[..i]);
-                r = chk.st.mk_pi(d.name, ty, r, d.bi);
-            }
+        // `mkForallFVars (generalizeNondepLet := false) xs body`: a `let` or `have` the body uses
+        // stays one.
+        let mut vars = Vec::with_capacity(xs.len());
+        for (&x, &value) in xs.iter().zip(&lets) {
+            vars.push(Var {
+                value,
+                ..Var::of(chk, x)?
+            });
         }
-    }
-    Ok(r)
+        let how = Binding {
+            lambda: false,
+            used_let_only: true,
+            eta_reduce: false,
+            generalize_nondep_let: false,
+        };
+        mk_binding(chk, &xs, &vars, body, how)
+    })
 }
 
 /// `inferProjType structName idx e`
@@ -567,6 +561,15 @@ fn check_cache<C: ArenaCtx>(
     if chk.st.expr(e).has_mvar() {
         return k(chk);
     }
+    check_cache_of(chk, e, k)
+}
+
+/// [`check_cache`] of a term without metavariables.
+fn check_cache_of<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    k: impl FnOnce(&mut Checker<'_, C>) -> R<ExprId>,
+) -> R<ExprId> {
     // `cacheInferType := false`: Meta's cache is neither read nor filed, and every inference
     // takes its telescopes' names again (the engine's own memo replays them).
     if chk.ctx.follows_lean_caches() && !chk.ctx.cache_infer_type() {
@@ -618,12 +621,8 @@ fn meta_cache<C: ArenaCtx>(
     let unkeyed = chk.ctx.unkeyed_reads();
     let r = chk.noting_depth(|chk| crate::lean_miss(chk, k))?;
     if !chk.st.expr(r).has_mvar() {
-        let reads = chk.ctx.unkeyed_reads().since(unkeyed);
-        if reads != 0 {
-            chk.ctx.note_reads_unkeyed(e);
-        }
         C::lean_infer_insert(chk, e, r);
-        chk.keep_meta_infer(e, r, reads);
+        chk.keep_meta_infer(e, r, chk.ctx.unkeyed_reads().since(unkeyed));
     }
     Ok(r)
 }
@@ -649,7 +648,7 @@ pub fn matcher_alternatives<C: ArenaCtx>(
     num_alts: usize,
 ) -> R<Vec<ExprId>> {
     let ty = infer_type(chk, aux)?;
-    crate::assign::forall_bounded_telescope(chk, ty, num_alts)
+    crate::assign::forall_bounded_telescope(chk, ty, num_alts, |_, xs, _| Ok(xs.to_vec()))
 }
 
 /// The generator's names `reduceMatcher?` takes before it reduces `aux` (the matcher's value
@@ -660,13 +659,13 @@ pub fn matcher_names<C: ArenaCtx>(chk: &mut Checker<'_, C>, aux: ExprId, num_alt
         return Ok(());
     }
     let ty = infer_type(chk, aux)?;
-    crate::assign::forall_bounded_telescope(chk, ty, num_alts)?;
-    Ok(())
+    crate::assign::forall_bounded_telescope(chk, ty, num_alts, |_, _, _| Ok(()))
 }
 
-/// The engine's own `inferType` cache, and Meta's for a type whose inference reads what no key
-/// holds ([`UnkeyedReads`]): Meta's keeps it whatever that is since (spec 027 FR43). One Meta takes
-/// names for, worked out here without them, is not filed there.
+/// The engine's own `inferType` cache, in front of Meta's, which is asked before a type is worked out
+/// and gets each that is: a type asked for once stays known there, whatever is declared or set since
+/// (spec 027 FR43) and in whatever local context the term is asked about (Meta's cache isn't tied to
+/// one, spec 027 FR55). One Meta takes names for, worked out here without them, is not filed there.
 fn engine_cache<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
@@ -675,31 +674,23 @@ fn engine_cache<C: ArenaCtx>(
     if let Some(ty) = chk.kept_meta_infer(e) {
         return Ok(ty);
     }
-    let filed = chk.ctx.cache_infer_type();
-    let reads_unkeyed = filed && chk.ctx.reads_unkeyed(e);
-    if reads_unkeyed && let Some(ty) = C::lean_infer_cached(chk, e) {
-        chk.ctx.note_unkeyed(UnkeyedReads::ANY);
-        chk.keep_meta_infer(e, ty, UnkeyedReads::ANY);
+    let open = chk.st.expr(e).has_fvar();
+    let filed = chk.ctx.cache_infer_type()
+        && (!open || chk.lctx.is_empty() || !crate::synth::mentions_checker_fvar(chk, e, &[]));
+    if filed && let Some(ty) = C::lean_infer_cached(chk, e) {
+        // (A term with variables is worked out anew by the next question whatever it read.)
+        let reads = if open { 0 } else { UnkeyedReads::ANY };
+        chk.ctx.note_unkeyed(reads);
+        chk.keep_meta_infer(e, ty, reads);
         return Ok(ty);
     }
-    let (unkeyed, mark) = (chk.ctx.unkeyed_reads(), chk.lean_mark());
-    let r = chk.noting_depth(k);
-    let reads = chk.ctx.unkeyed_reads().since(unkeyed);
-    if reads != 0 && filed && !reads_unkeyed {
-        chk.ctx.note_reads_unkeyed(e);
-        if let Some(ty) = C::lean_infer_cached(chk, e) {
-            chk.forget_since(mark);
-            chk.ctx.note_unkeyed(UnkeyedReads::ANY);
-            chk.keep_meta_infer(e, ty, UnkeyedReads::ANY);
-            return Ok(ty);
-        }
-    }
-    let r = r?;
+    let unkeyed = chk.ctx.unkeyed_reads();
+    let r = chk.noting_depth(k)?;
     if !chk.st.expr(r).has_mvar() {
-        if reads != 0 && filed && !takes_names(chk, e) {
+        if filed && !takes_names(chk, e) {
             C::lean_infer_insert(chk, e, r);
         }
-        chk.keep_meta_infer(e, r, reads);
+        chk.keep_meta_infer(e, r, chk.ctx.unkeyed_reads().since(unkeyed));
     }
     Ok(r)
 }
@@ -971,7 +962,8 @@ pub fn is_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
 }
 
 /// `typeFormerTypeLevel type`: `u` when `type` is `Sort u` or reduces (`whnfD`) to `∀ xs, Sort u`,
-/// a fresh free variable (a name of the generator) per binder opened.
+/// a fresh free variable (a name of the generator) per binder opened
+/// (`withLocalDeclNoLocalInstanceUpdate`).
 pub fn type_former_type_level<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
@@ -985,34 +977,31 @@ pub fn type_former_type_level<C: ArenaCtx>(
             _ => break,
         }
     }
-    let (mut t, mut xs) = (ty, Vec::new());
-    loop {
-        match chk.st.expr_view(t) {
-            ExprView::Sort(u) => return Ok(Some(u)),
-            ExprView::Pi(n, d, b, bi) => {
-                let d = chk.instantiate_rev(d, &xs);
-                let x = crate::fresh_local(chk, n, d, bi, None);
-                xs.push(x);
-                t = b;
-            }
-            _ => {
-                let w = chk.instantiate_rev(t, &xs);
-                let w = crate::funinfo::default_whnf(chk, w)?;
-                match chk.st.expr_view(w) {
-                    ExprView::Sort(u) => return Ok(Some(u)),
-                    ExprView::Pi(..) => {
-                        t = w;
-                        xs.clear();
+    scoped(chk, |chk| {
+        let (mut t, mut xs) = (ty, Vec::new());
+        loop {
+            match chk.st.expr_view(t) {
+                ExprView::Sort(u) => return Ok(Some(u)),
+                ExprView::Pi(n, d, b, bi) => {
+                    let d = chk.instantiate_rev(d, &xs);
+                    let x = crate::fresh_local(chk, n, d, bi, None);
+                    enter_binders(chk, &[x]);
+                    xs.push(x);
+                    t = b;
+                }
+                _ => {
+                    let w = chk.instantiate_rev(t, &xs);
+                    let w = crate::funinfo::default_whnf(chk, w)?;
+                    match chk.st.expr_view(w) {
+                        ExprView::Sort(u) => return Ok(Some(u)),
+                        ExprView::Pi(..) => {
+                            t = w;
+                            xs.clear();
+                        }
+                        _ => return Ok(None),
                     }
-                    _ => return Ok(None),
                 }
             }
         }
-    }
-}
-
-/// `isTypeFormer e`: whether `e`'s type is a type former's (`isTypeFormerType`).
-pub fn is_type_former<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
-    let t = infer_type(chk, e)?;
-    Ok(type_former_type_level(chk, t)?.is_some())
+    })
 }

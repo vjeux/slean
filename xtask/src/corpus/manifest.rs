@@ -347,11 +347,11 @@ mod tests {
     fn import_keeps_verified_pinned_entries() {
         let h = format!(
             r#"[
-            {{"fullName":"x/a","url":"https://github.com/x/a","rev":"{REV}","toolchain":"leanprover/lean4:v4.36.0","source":"reservoir","v436_verified":true}},
-            {{"fullName":"x/a","url":"https://github.com/x/a/","rev":"{REV}","toolchain":"leanprover/lean4:v4.36.0","source":"github","v436_verified":true}},
-            {{"fullName":"x/b","url":"https://github.com/x/b","rev":"{REV}","toolchain":"leanprover/lean4:v4.36.0-rc2","source":"reservoir","v436_verified":true}},
-            {{"fullName":"x/c","url":"https://github.com/x/c","rev":"{REV}","toolchain":"leanprover/lean4:v4.36.0","source":"reservoir","v436_verified":false}},
-            {{"fullName":"x/d","url":"https://github.com/x/d","rev":null,"toolchain":"leanprover/lean4:v4.36.0","v436_verified":true}}
+            {{"fullName":"x/a","url":"https://github.com/x/a","rev":"{REV}","toolchain":"{TOOLCHAIN}","source":"reservoir","v436_verified":true}},
+            {{"fullName":"x/a","url":"https://github.com/x/a/","rev":"{REV}","toolchain":"{TOOLCHAIN}","source":"github","v436_verified":true}},
+            {{"fullName":"x/b","url":"https://github.com/x/b","rev":"{REV}","toolchain":"{TOOLCHAIN}-rc2","source":"reservoir","v436_verified":true}},
+            {{"fullName":"x/c","url":"https://github.com/x/c","rev":"{REV}","toolchain":"{TOOLCHAIN}","source":"reservoir","v436_verified":false}},
+            {{"fullName":"x/d","url":"https://github.com/x/d","rev":null,"toolchain":"{TOOLCHAIN}","v436_verified":true}}
         ]"#
         );
         let all = import(

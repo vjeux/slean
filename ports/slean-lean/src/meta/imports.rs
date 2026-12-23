@@ -793,14 +793,24 @@ pub fn panic_meta<T>(
     msg: &str,
 ) -> MetaResult<T> {
     let text = format!("PANIC at {decl} {module}:{line}:{col}: {msg}");
-    let _: Nat = lean_types::externs::init::prelude::panic_core(
-        &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
-        lean_obj::LString::new(&text),
-    );
-    Err(lean_types::lean::exception::Exception::error(
-        lean_types::init::prelude::Syntax::missing(),
-        crate::core::rt::message::of_format(lean_types::init::data::format::basic::Format::nil()),
-    ))
+    crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(&text))
+}
+
+/// `unreachable!` at `decl` (`mod:line:col`) in `CoreM` or a layer above it whose default throws.
+pub fn unreachable_core<T>(decl: &str, module: &str, line: usize, col: usize) -> MetaResult<T> {
+    let text = format!("PANIC at {decl} {module}:{line}:{col}: unreachable code has been reached");
+    crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(&text))
+}
+
+/// `unreachable!` in `MetaM`: [`unreachable_core`].
+pub fn unreachable_meta<T>(
+    _m: &mut MetaM<'_>,
+    decl: &str,
+    module: &str,
+    line: usize,
+    col: usize,
+) -> MetaResult<T> {
+    unreachable_core(decl, module, line, col)
 }
 
 /// `Meta.Cache` field indices.
@@ -809,6 +819,7 @@ pub const CACHE_FUN_INFO: usize = 1;
 pub const CACHE_SYNTH_INSTANCE: usize = 2;
 pub const CACHE_WHNF: usize = 3;
 pub const CACHE_DEF_EQ_TRANS: usize = 4;
+pub const CACHE_DEF_EQ_PERM: usize = 5;
 
 /// `modifyCache fun c => { c with <field i> := f c.<field i> }`: each level moved out of its
 /// parent, so that exclusive objects are updated in place as Lean's compiled code updates them.

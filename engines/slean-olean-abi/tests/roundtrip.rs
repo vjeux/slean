@@ -5,6 +5,7 @@
 
 use slean_olean_abi::externs::{
     lean_compacted_region_free, lean_compacted_region_read, lean_compacted_region_save,
+    slean_module_part_save,
 };
 // Lean's Init ports: what the runtime takes from Init.
 use slean_init as _;
@@ -308,6 +309,35 @@ fn one_file_saved_from_many_threads_at_once() {
     assert!((0..16).any(|i| text == i.to_string().repeat(1000)));
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "nothing left");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR75: a module's part holds equal big numbers once, however many objects they were in memory. A
+/// program's region holds one for each, as Lean's does.
+#[test]
+fn a_module_s_part_holds_equal_big_numbers_once() {
+    init();
+    let file = temp_dir("big-once").join("Big.olean");
+    let saved = |numbers: &[*mut lean_object], own: bool| {
+        // SAFETY: fresh objects, passed through the externs.
+        unsafe {
+            let (key, data, deps) = (mk_name("Big"), mk_array(numbers), mk_array(&[]));
+            let name = mk_str(file.to_str().unwrap());
+            io_value(match own {
+                true => slean_module_part_save(name, key, data, lean_box(0)),
+                false => lean_compacted_region_save(name, key, data, deps, lean_box(0), 0),
+            })
+            .unwrap();
+        }
+        std::fs::read(&file).unwrap()
+    };
+    // SAFETY: a string of digits.
+    let big = || unsafe { lean_cstr_to_nat(c"123456789012345678901234567890".as_ptr()) };
+    let (one, other) = (big(), big());
+    let once = saved(&[one, one], true);
+    assert_eq!(once, saved(&[one, other], true));
+    assert_eq!(once, saved(&[one, one], false));
+    assert!(once.len() < saved(&[one, other], false).len());
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
 }
 
 /// Fresh objects of every kind round-trip; closures need `allowClosures` (format v3).
@@ -957,19 +987,22 @@ fn errors_are_leans() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-/// Regions read through a directory's region archive: mapped from the archive (counted by
-/// `archive::hits`), the same objects as from the files (they save back to the files' bytes), and
-/// a part whose file was rewritten is read from its file while its module's other parts still
-/// come from the archive.
-/// spec 017 FR2: archived regions read like the files.
+/// spec 011 FR32, spec 003 FR17: a module's parts read again in the same process, unchanged, with
+/// the same dependencies, are the first read's regions, freed or not (the same roots and bytes,
+/// nothing read or fixed up again, counted as shared reads): a freed region's bytes stay as they
+/// were, and nothing else is ever at their addresses. A rewritten part, or the same file with other
+/// dependencies, is read afresh.
 #[test]
-fn archived_regions_read_like_files() {
+fn unchanged_regions_are_shared_by_their_reads() {
     init();
+    // (a file changed just before a read may change again and keep its identity)
+    let settled = || {
+        std::thread::sleep(slean_olean::archive::SETTLED + std::time::Duration::from_millis(100))
+    };
     let lib = lib_lean();
-    let dir = temp_dir("archive");
-    let out = temp_dir("archive-out");
     let rel = "Init/Data/Array/Basic.olean";
     let originals = parts(&lib.join(rel));
+    let dir = temp_dir("shared-files");
     let copies: Vec<PathBuf> = originals
         .iter()
         .map(|f| dir.join(f.strip_prefix(&lib).unwrap()))
@@ -978,156 +1011,80 @@ fn archived_regions_read_like_files() {
     for (o, c) in originals.iter().zip(&copies) {
         std::fs::copy(o, c).unwrap();
     }
-    let stats = slean_olean_abi::archive::build(&dir).unwrap();
-    assert_eq!(stats.regions, copies.len());
-    let module = module_name(&lib, &lib.join(rel));
-    // SAFETY: reads and saves Lean objects through the externs.
+    settled();
+    // SAFETY: reads and frees regions through the externs; a freed region's bytes stay.
     unsafe {
-        let before = slean_olean_abi::archive::hits();
-        let chain = read_chain(&copies);
-        assert_eq!(
-            slean_olean_abi::archive::hits() - before,
-            copies.len() as u64
-        );
-        let roots: Vec<_> = chain.iter().map(|c| c.0).collect();
-        let saved = save_chain(&module, &roots, &out);
-        for (f, s) in originals.iter().zip(&saved) {
-            assert!(std::fs::read(f).unwrap() == *s, "{} differs", f.display());
-        }
-        for (_, region) in chain.into_iter().rev() {
-            io_value(lean_compacted_region_free(region)).unwrap();
-        }
-
-        // the main part rewritten in place: read from its file, the other parts still archived
-        std::fs::write(&copies[0], std::fs::read(&originals[0]).unwrap()).unwrap();
-        let before = slean_olean_abi::archive::hits();
-        let chain = read_chain(&copies);
-        assert_eq!(
-            slean_olean_abi::archive::hits() - before,
-            copies.len() as u64 - 1
-        );
-        let roots: Vec<_> = chain.iter().map(|c| c.0).collect();
-        let saved = save_chain(&module, &roots, &out);
-        for (f, s) in originals.iter().zip(&saved) {
-            assert!(std::fs::read(f).unwrap() == *s, "{} differs", f.display());
-        }
-        for (_, region) in chain.into_iter().rev() {
-            io_value(lean_compacted_region_free(region)).unwrap();
-        }
-    }
-    std::fs::remove_dir_all(&dir).unwrap();
-    std::fs::remove_dir_all(&out).unwrap();
-}
-
-/// spec 011 FR32, spec 003 FR17: a module's parts read again in the same process, unchanged, with
-/// the same dependencies, are the first read's regions, freed or not (the same roots and bytes,
-/// nothing read or fixed up again, counted as shared reads): a freed region's bytes stay as they
-/// were, and nothing else is ever at their addresses. A rewritten part, or the same file with other
-/// dependencies, is read afresh. From the files and through an archive.
-#[test]
-fn unchanged_regions_are_shared_by_their_reads() {
-    init();
-    // (a file changed just before a read may change again and keep its identity)
-    let settled = || {
-        std::thread::sleep(
-            slean_olean_abi::archive::SETTLED + std::time::Duration::from_millis(100),
-        )
-    };
-    let lib = lib_lean();
-    let rel = "Init/Data/Array/Basic.olean";
-    let originals = parts(&lib.join(rel));
-    for archived in [false, true] {
-        let dir = temp_dir(if archived {
-            "shared-archive"
-        } else {
-            "shared-files"
-        });
-        let copies: Vec<PathBuf> = originals
-            .iter()
-            .map(|f| dir.join(f.strip_prefix(&lib).unwrap()))
-            .collect();
-        std::fs::create_dir_all(copies[0].parent().unwrap()).unwrap();
-        for (o, c) in originals.iter().zip(&copies) {
-            std::fs::copy(o, c).unwrap();
-        }
-        if archived {
-            slean_olean_abi::archive::build(&dir).unwrap();
-        }
-        settled();
-        // SAFETY: reads and frees regions through the externs; a freed region's bytes stay.
-        unsafe {
-            let shared = || slean_olean_abi::reader::read_counts().3;
-            let buffer = |region: *mut lean_object| {
-                (lean_ctor_get(region, 1) as usize).wrapping_sub(lean_ctor_get_usize(region, 4))
-                    as *mut u8
-            };
-            let bytes = |region: *mut lean_object| {
-                let size = lean_ctor_get_usize(region, 2);
-                std::slice::from_raw_parts(buffer(region), size).to_vec()
-            };
-            let free = |regions: Vec<(*mut lean_object, *mut lean_object)>| {
-                for (_, region) in regions.into_iter().rev() {
-                    io_value(lean_compacted_region_free(region)).unwrap();
-                }
-            };
-            let first = read_chain(&copies);
-            let before = shared();
-            let second = read_chain(&copies);
-            assert_eq!(shared() - before, copies.len() as u64, "every part shared");
-            for (a, b) in first.iter().zip(&second) {
-                assert_eq!(a.0, b.0, "the same root");
-                assert_eq!(buffer(a.1), buffer(b.1), "the same bytes");
-            }
-            // the same file with other dependencies (none): read afresh
-            let name = mk_str(copies[1].to_str().unwrap());
-            let none = mk_array(&[]);
-            let other = io_value(lean_compacted_region_read(name, none));
-            lean_dec(name);
-            lean_dec(none);
-            if let Ok(pair) = other {
-                let region = lean_ctor_get(pair, 1);
-                assert_ne!(buffer(region), buffer(first[1].1), "other dependencies");
-                lean_inc(region);
-                lean_dec(pair);
+        let shared = || slean_olean_abi::reader::read_counts().3;
+        let buffer = |region: *mut lean_object| {
+            (lean_ctor_get(region, 1) as usize).wrapping_sub(lean_ctor_get_usize(region, 4))
+                as *mut u8
+        };
+        let bytes = |region: *mut lean_object| {
+            let size = lean_ctor_get_usize(region, 2);
+            std::slice::from_raw_parts(buffer(region), size).to_vec()
+        };
+        let free = |regions: Vec<(*mut lean_object, *mut lean_object)>| {
+            for (_, region) in regions.into_iter().rev() {
                 io_value(lean_compacted_region_free(region)).unwrap();
             }
-            // every read freed: the bytes stay, and the next read is given them
-            let (main, was) = (buffer(first[0].1), bytes(first[0].1));
-            free(first);
-            free(second);
-            assert!(
-                std::slice::from_raw_parts(main, was.len()) == was,
-                "a freed region's bytes as they were"
-            );
-            let before = shared();
-            let third = read_chain(&copies);
-            assert_eq!(
-                shared() - before,
-                copies.len() as u64,
-                "every part shared again"
-            );
-            assert_eq!(buffer(third[0].1), main, "the freed region");
-            free(third);
-
-            // the main part rewritten in place (a new change time): read afresh, from its file, and
-            // never where the first one was, whose bytes stay readable
-            std::fs::write(&copies[0], std::fs::read(&originals[0]).unwrap()).unwrap();
-            let before = shared();
-            let fourth = read_chain(&copies);
-            assert_eq!(
-                shared() - before,
-                0,
-                "a rewritten part and its dependents read afresh"
-            );
-            let (at, len) = (buffer(fourth[0].1) as usize, was.len());
-            assert!(
-                at + len <= main as usize || main as usize + len <= at,
-                "another region where a freed one was"
-            );
-            free(fourth);
+        };
+        let first = read_chain(&copies);
+        let before = shared();
+        let second = read_chain(&copies);
+        assert_eq!(shared() - before, copies.len() as u64, "every part shared");
+        for (a, b) in first.iter().zip(&second) {
+            assert_eq!(a.0, b.0, "the same root");
+            assert_eq!(buffer(a.1), buffer(b.1), "the same bytes");
         }
-        std::fs::remove_dir_all(&dir).unwrap();
+        // the same file with other dependencies (none): read afresh
+        let name = mk_str(copies[1].to_str().unwrap());
+        let none = mk_array(&[]);
+        let other = io_value(lean_compacted_region_read(name, none));
+        lean_dec(name);
+        lean_dec(none);
+        if let Ok(pair) = other {
+            let region = lean_ctor_get(pair, 1);
+            assert_ne!(buffer(region), buffer(first[1].1), "other dependencies");
+            lean_inc(region);
+            lean_dec(pair);
+            io_value(lean_compacted_region_free(region)).unwrap();
+        }
+        // every read freed: the bytes stay, and the next read is given them
+        let (main, was) = (buffer(first[0].1), bytes(first[0].1));
+        free(first);
+        free(second);
+        assert!(
+            std::slice::from_raw_parts(main, was.len()) == was,
+            "a freed region's bytes as they were"
+        );
+        let before = shared();
+        let third = read_chain(&copies);
+        assert_eq!(
+            shared() - before,
+            copies.len() as u64,
+            "every part shared again"
+        );
+        assert_eq!(buffer(third[0].1), main, "the freed region");
+        free(third);
+
+        // the main part rewritten in place (a new change time): read afresh, from its file, and
+        // never where the first one was, whose bytes stay readable
+        std::fs::write(&copies[0], std::fs::read(&originals[0]).unwrap()).unwrap();
+        let before = shared();
+        let fourth = read_chain(&copies);
+        assert_eq!(
+            shared() - before,
+            0,
+            "a rewritten part and its dependents read afresh"
+        );
+        let (at, len) = (buffer(fourth[0].1) as usize, was.len());
+        assert!(
+            at + len <= main as usize || main as usize + len <= at,
+            "another region where a freed one was"
+        );
+        free(fourth);
     }
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// spec 036 FR3: v4.37's format 4 is format 3's layout under version 4, closures or not, with its

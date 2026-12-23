@@ -16,6 +16,7 @@ pub mod harness;
 pub mod init_order;
 pub mod interp;
 pub mod jit;
+pub mod library;
 pub mod load;
 pub mod name;
 mod open_cache;
@@ -30,5 +31,5 @@ pub mod leanc;
 pub mod types;
 
 pub use name::Name;
-pub use precompile::{custom_externs, custom_externs_in_source, misdeclared};
+pub use precompile::{custom_externs, custom_externs_in_source, exports, exports_in_source};
 pub use types::*;

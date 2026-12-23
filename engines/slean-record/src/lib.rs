@@ -181,7 +181,30 @@ pub struct Recording {
     pub whole: Vec<Fp>,
     /// The number of its frame ([`reader`]), 0 for another process's ([`cells::moved`]).
     pub frame: u64,
+    /// What the command's linters read and wrote, where that is apart from what it did itself
+    /// ([`begin_linters`]).
+    pub linters: Option<Arc<Linted>>,
 }
+
+/// spec 043 FR21: the recording of a command's linters, which run as a task of their own once the command is
+/// elaborated, and so can run again without it.
+#[derive(Clone, Debug)]
+pub struct Linted {
+    pub rec: Recording,
+    /// What [`begin_linters`] was given, to begin them again with.
+    pub from: Arc<dyn std::any::Any + Send + Sync>,
+    /// Whether they read or wrote a reference cell of the command's own, which it makes anew when it is
+    /// elaborated again.
+    pub in_its_cells: bool,
+}
+
+impl PartialEq for Linted {
+    fn eq(&self, other: &Linted) -> bool {
+        self.rec == other.rec && self.in_its_cells == other.in_its_cells
+    }
+}
+
+impl Eq for Linted {}
 
 impl Read {
     /// A canonical serialization of the key (a tag byte, then the fields, little-endian), for
@@ -272,6 +295,9 @@ impl Recording {
     /// little-endian), then its items, reads and writes as [`Read::key_bytes`] writes them,
     /// fingerprints as 16 little-endian bytes.
     pub fn encode(&self, out: &mut Vec<u8>) {
+        if self.linters.is_some() {
+            return Recording::of_all(self.parts()).encode(out);
+        }
         let len = |out: &mut Vec<u8>, n: usize| {
             out.extend_from_slice(&u32::try_from(n).unwrap_or(u32::MAX).to_le_bytes())
         };
@@ -349,7 +375,27 @@ impl Recording {
         Some(r)
     }
 
-    /// Whether the recording forbids reuse.
+    /// The recording's parts: what the command did itself, then what its linters did where that is apart.
+    pub fn parts(&self) -> impl Iterator<Item = &Recording> {
+        std::iter::once(self).chain(self.linters.iter().map(|l| &l.rec))
+    }
+
+    /// What `parts` read and wrote, as one.
+    pub fn of_all<'a>(parts: impl Iterator<Item = &'a Recording>) -> Recording {
+        let mut all = Recording::default();
+        for r in parts {
+            all.reads.extend_from_slice(&r.reads);
+            all.writes.extend_from_slice(&r.writes);
+            all.added.extend_from_slice(&r.added);
+            all.entries.extend_from_slice(&r.entries);
+            all.opaque.extend_from_slice(&r.opaque);
+            all.key_writes.extend_from_slice(&r.key_writes);
+            all.whole.extend_from_slice(&r.whole);
+        }
+        all
+    }
+
+    /// Whether the recording forbids reuse (that of the linters apart: [`Recording::parts`]).
     pub fn is_volatile(&self) -> bool {
         self.reads.iter().any(|(r, _)| *r == Read::Volatile)
     }
@@ -406,9 +452,15 @@ struct FrameState {
     /// Which of [`FrameState::opaque`] and [`FrameState::whole`] hold each extension: a write
     /// adds one once without scanning them (a section's commands write a hundred extensions).
     ext_marks: FxHashMap<Fp, u8>,
-    /// The thread that opened the frame.
+    /// The thread that opened the frame (`None`: a frame of tasks alone).
     #[cfg(feature = "keyed")]
-    thread: std::thread::ThreadId,
+    thread: Option<std::thread::ThreadId>,
+    /// The frame of the command's linters and what they begin with, once [`begin_linters`] made it.
+    linters: Option<(Frame, Arc<dyn std::any::Any + Send + Sync>)>,
+    /// In the frame of a command's linters, the number of the command's.
+    lints: Option<u64>,
+    /// [`Linted::in_its_cells`].
+    in_its_cells: bool,
 }
 
 /// A recording frame, with its number ([`reader`]). Cloning shares the frame, also across threads
@@ -465,12 +517,42 @@ impl Frame {
             whole: Vec::new(),
             ext_marks: FxHashMap::default(),
             #[cfg(feature = "keyed")]
-            thread: std::thread::current().id(),
+            thread: Some(std::thread::current().id()),
+            linters: None,
+            lints: None,
+            in_its_cells: false,
         };
         Frame(
             Arc::new(Mutex::new(state)),
             NEXT_FRAME.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
         )
+    }
+
+    /// The frame of a command recorded before as `rec` (its linters aside), under the number it had.
+    fn again(rec: &Recording) -> Frame {
+        let frame = Frame::new();
+        let mut st = frame.0.lock().unwrap();
+        for &(read, _) in &rec.reads {
+            st.marks.insert(read, SEEN);
+        }
+        rec.writes.iter().for_each(|w| st.mark_written(*w));
+        rec.opaque.iter().for_each(|e| st.mark_ext(*e, OPAQUE));
+        rec.whole.iter().for_each(|e| st.mark_ext(*e, WHOLE));
+        st.reads.clone_from(&rec.reads);
+        st.added.clone_from(&rec.added);
+        st.entries.clone_from(&rec.entries);
+        st.key_writes.clone_from(&rec.key_writes);
+        drop(st);
+        Frame(frame.0, rec.frame)
+    }
+
+    /// Whether nothing can record into the frame any more: only one holds it, and its linters'.
+    fn settled(&self) -> bool {
+        let alone = |f: &Frame| Arc::strong_count(&f.0) == 1;
+        alone(self) && {
+            let st = self.0.lock().unwrap();
+            st.linters.as_ref().is_none_or(|(l, _)| alone(l))
+        }
     }
 
     fn into_recording(self) -> Recording {
@@ -484,6 +566,14 @@ impl Frame {
             key_writes: st.key_writes.clone(),
             whole: st.whole.clone(),
             frame: self.1,
+            linters: st.linters.as_ref().map(|(l, from)| {
+                let in_its_cells = l.0.lock().unwrap().in_its_cells;
+                Arc::new(Linted {
+                    rec: l.clone().into_recording(),
+                    from: from.clone(),
+                    in_its_cells,
+                })
+            }),
         }
     }
 }
@@ -611,7 +701,7 @@ impl CollectedCommand {
     /// every task it spawned released it.
     pub fn settled(&self) -> bool {
         match &self.reads {
-            CommandReads::Frame(f) => Arc::strong_count(&f.0) == 1,
+            CommandReads::Frame(f) => f.settled(),
             CommandReads::Given(_) => true,
         }
     }
@@ -666,6 +756,94 @@ fn collected(pos: u64, syntax: Fp, frame: Frame, stx: StxKeep) {
             reads: CommandReads::Frame(frame),
             stx,
         })
+    });
+}
+
+/// The commands parsed and not begun yet, by their syntax, with the frames of their parses, by session.
+static PARSED: PerSession<Vec<(StxKeep, Frame)>> = PerSession::new();
+
+/// spec 043 FR22: parses a command. A parser of a program reads what it likes of the environment and the process,
+/// so what the parse reads is the command's: its frame, for [`parsed`].
+pub fn parsing<T>(parse: impl FnOnce() -> T) -> (T, Option<Frame>) {
+    if !collecting() {
+        return (parse(), None);
+    }
+    let frame = Frame::new();
+    (with_frame(frame.clone(), parse), Some(frame))
+}
+
+/// The command `stx` is to be elaborated: its frame is that of its parse, `frame`.
+#[cfg(feature = "keyed")]
+pub fn parsed(stx: &lean_obj::Obj, frame: Option<Frame>) {
+    if let Some(frame) = frame {
+        let stx = Some(lean_obj::Shared::new(stx.clone()));
+        PARSED.with(|p| p.push((stx, frame)));
+    }
+}
+
+/// Opens the frame of the command `stx`: its parse's, or a new one.
+fn begin_command(stx: &StxKeep) {
+    #[cfg(feature = "keyed")]
+    {
+        let same = |(s, _): &(StxKeep, Frame)| match (s, stx) {
+            (Some(s), Some(stx)) => s.get().ptr_eq(stx.get()),
+            _ => false,
+        };
+        let of_parse = PARSED.with(|p| p.iter().position(same).map(|i| p.swap_remove(i).1));
+        if let Some(frame) = of_parse {
+            frame.0.lock().unwrap().thread = Some(std::thread::current().id());
+            CURRENT.with(|c| c.borrow_mut().push(frame));
+            return;
+        }
+    }
+    let _ = stx;
+    push_frame();
+}
+
+/// spec 043 FR21: the linters of the command `stx` are about to be started as a task, and nothing after them is
+/// the command's: what they do ([`in_linters`]) is a part of its own of the command's recording, kept with
+/// `from`. `false` when no command is collected, or when `stx` isn't the command itself but one that it
+/// elaborates (`#guard_msgs in …`), whose linters are a step of the command.
+#[cfg(feature = "keyed")]
+pub fn begin_linters(
+    stx: &lean_obj::Obj,
+    from: impl FnOnce() -> Arc<dyn std::any::Any + Send + Sync>,
+) -> bool {
+    let is = |s: &StxKeep| s.as_ref().is_some_and(|s| s.get().ptr_eq(stx));
+    if !collecting() || !COMMANDS.with(|c| c.borrow().last().is_some_and(|(_, s)| is(s))) {
+        return false;
+    }
+    let Some(command) = current_frame() else {
+        return false;
+    };
+    let linters = Frame::new();
+    {
+        let mut st = linters.0.lock().unwrap();
+        (st.thread, st.lints) = (None, Some(command.1));
+    }
+    command.0.lock().unwrap().linters = Some((linters, from()));
+    true
+}
+
+/// Runs the linters of the command whose frame is current, recorded in their own part ([`begin_linters`]
+/// answered `true`).
+pub fn in_linters<T>(f: impl FnOnce() -> T) -> T {
+    let linters = current_frame().and_then(|c| {
+        let st = c.0.lock().unwrap();
+        st.linters.as_ref().map(|(l, _)| l.clone())
+    });
+    match linters {
+        Some(l) => with_frame(l, f),
+        None => f(),
+    }
+}
+
+/// The command just begun is one given back, whose linters alone run again: `rec` is what it did itself.
+pub fn given_back(rec: &Recording) {
+    CURRENT.with(|c| {
+        if let Some(f) = c.borrow_mut().last_mut() {
+            *f = Frame::again(rec);
+        }
     });
 }
 
@@ -774,7 +952,7 @@ pub(crate) fn frame_is_local() -> bool {
     CURRENT.with(|c| {
         c.borrow()
             .last()
-            .is_some_and(|f| f.0.lock().unwrap().thread == std::thread::current().id())
+            .is_some_and(|f| f.0.lock().unwrap().thread == Some(std::thread::current().id()))
     })
 }
 
@@ -1752,8 +1930,8 @@ pub unsafe extern "C" fn slean_record_command_begin(
         };
         #[cfg(not(feature = "keyed"))]
         let keep: StxKeep = ();
+        begin_command(&keep);
         COMMANDS.with(|c| c.borrow_mut().push((fp, keep)));
-        push_frame();
     }
     stx
 }
@@ -1870,6 +2048,7 @@ mod encoding_tests {
             key_writes: vec![(4, 99, 42)],
             whole: vec![43, 44],
             frame: 0,
+            linters: None,
         };
         let mut bytes = Vec::new();
         rec.encode(&mut bytes);
@@ -1888,6 +2067,7 @@ mod encoding_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
     use std::cell::RefCell;
     use std::collections::HashMap;
 
@@ -2533,5 +2713,97 @@ mod tests {
         );
         drop(stx);
         assert!(given.orphaned());
+    }
+
+    /// spec 043 FR21: what a command's linters do is a part of its own of the command's recording, in tasks of
+    /// theirs too, and one that `#guard_msgs` elaborates has none; a cell the command made is theirs to see
+    /// only with it; and a command given back keeps its own part, its number and what it was, with new linters.
+    #[cfg(feature = "keyed")]
+    #[test]
+    fn a_commands_linters_are_a_part_of_its_own() {
+        let _turn = collecting();
+        use lean_obj::{LString, Obj, Value};
+        let atom =
+            |t: &str| Obj::new_ctor(2, [Obj::boxed(2), LString::new(t).into_obj()], 0).finish();
+        let (stx, inner) = (atom("t"), atom("u"));
+        let option = |name| Read::Option { name };
+        let command = |stx: &Obj, f: &dyn Fn()| -> Arc<Recording> {
+            COMMANDS.with(|c| {
+                c.borrow_mut()
+                    .push((1, Some(lean_obj::Shared::new(stx.clone()))))
+            });
+            push_frame();
+            f();
+            let frame = CURRENT.with(|c| c.borrow_mut().pop()).expect("pushed");
+            COMMANDS.with(|c| c.borrow_mut().pop());
+            collected(0, 1, frame, Some(lean_obj::Shared::new(stx.clone())));
+            let c = take_collected().pop().expect("collected");
+            assert!(c.settled());
+            c.recording()
+        };
+        assert!(!begin_linters(&stx, || Arc::new(())));
+        collect_commands(true);
+        let (mine, theirs) = (0x7000_usize, 0x8000_usize);
+        let rec = command(&stx, &|| {
+            record(option(1), 7);
+            cells::shared(mine);
+            assert!(!begin_linters(&inner, || Arc::new(())));
+            assert!(begin_linters(&stx, || Arc::new(5_u8)));
+            let lint = || {
+                record(option(2), 8);
+                let frame = current_frame().expect("the linters'");
+                let task = move || with_frame(frame, || cells::written(theirs, false));
+                std::thread::spawn(task).join().unwrap();
+            };
+            in_linters(lint);
+            record(option(3), 9);
+        });
+        assert_eq!(rec.reads, [(option(1), 7), (option(3), 9)]);
+        let linted = rec.linters.as_ref().expect("a part of their own");
+        assert_eq!(linted.rec.reads, [(option(2), 8)]);
+        assert_eq!(linted.from.downcast_ref::<u8>(), Some(&5));
+        assert!(linted.rec.wrote_a_cell() && !rec.wrote_a_cell() && !linted.in_its_cells);
+        assert_eq!(Recording::of_all(rec.parts()).reads.len(), 3);
+
+        let again = command(&stx, &|| {
+            given_back(&rec);
+            assert!(begin_linters(&stx, || Arc::new(6_u8)));
+            in_linters(|| cells::read(mine));
+        });
+        assert_eq!((&again.reads, again.frame), (&rec.reads, rec.frame));
+        let linted = again.linters.as_ref().expect("a part of their own");
+        assert!(linted.rec.reads.is_empty() && linted.in_its_cells);
+        assert_ne!(linted.rec.frame, rec.linters.as_ref().unwrap().rec.frame);
+        let mut bytes = Vec::new();
+        rec.encode(&mut bytes);
+        let whole = Recording::decode(&mut bytes.as_slice()).expect("encoded");
+        assert_eq!((whole.reads.len(), whole.linters), (3, None));
+        collect_commands(false);
+    }
+
+    /// spec 043 FR22: what a command's parse read is the command's, and no other's.
+    #[cfg(feature = "keyed")]
+    #[test]
+    fn a_command_has_read_what_its_parse_read() {
+        let _turn = collecting();
+        use lean_obj::{LString, Obj, Value};
+        let atom =
+            |t: &str| Obj::new_ctor(2, [Obj::boxed(2), LString::new(t).into_obj()], 0).finish();
+        let read = |name| record(Read::Option { name }, 7);
+        assert!(parsing(|| read(1)).1.is_none());
+        collect_commands(true);
+        let (one, other) = (atom("t"), atom("t"));
+        parsed(&one, parsing(|| read(1)).1);
+        parsed(&other, parsing(|| read(2)).1);
+        let reads = |stx: &Obj| {
+            begin_command(&Some(lean_obj::Shared::new(stx.clone())));
+            read(3);
+            pop_frame().expect("begun").reads
+        };
+        let option = |name| (Read::Option { name }, 7);
+        assert_eq!(reads(&other), [option(2), option(3)]);
+        assert_eq!(reads(&one), [option(1), option(3)]);
+        assert_eq!(reads(&one), [option(3)]);
+        collect_commands(false);
     }
 }

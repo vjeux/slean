@@ -17,6 +17,8 @@ pub mod lean_release;
 pub mod lru;
 /// spec 017 FR73: the number of what this slean writes.
 pub mod made;
+/// spec 014 FR92: arithmetic on the magnitudes of big numbers.
+pub mod mag;
 pub mod mem;
 pub mod modname;
 pub mod natives;
@@ -130,6 +132,12 @@ pub fn key_path() -> Option<PathBuf> {
 pub fn secret_key(purpose: &str) -> Result<Key, String> {
     let path = key_path().ok_or("no place for slean's key: neither XDG_CONFIG_HOME nor HOME")?;
     secret_at(&path, true).map(|s| derive(purpose, &s))
+}
+
+/// [`secret_key`] of a secret of its own in `dir`, a directory that nobody but this user can read: for what is
+/// kept there alone.
+pub fn secret_key_in(dir: &Path, purpose: &str) -> Result<Key, String> {
+    secret_at(&dir.join("key"), true).map(|s| derive(purpose, &s))
 }
 
 /// The key of `purpose` when this user's secret already exists (a reader with nothing to check

@@ -50,12 +50,7 @@ pub fn add_scope(
     let ns = new_namespace.clone();
     m.state().update(move |s| {
         let env = crate::env::namespace::register_namespace(s.env().clone(), ns.clone());
-        let head = s
-            .scopes()
-            .iter()
-            .next()
-            .cloned()
-            .expect("the scope stack is never empty");
+        let head = crate::elab::command::head_scope(s.scopes());
         let mut all_attrs: Vec<TSyntax> = head.attrs().iter().cloned().collect();
         all_attrs.extend(attrs.iter().cloned());
         let scope = head
@@ -472,14 +467,8 @@ static COMMAND_OPEN: LeanLazy<Name> =
 /// `modifyScope f` for a Rust `f`.
 fn modify_scope_r(m: &mut CommandM<'_>, f: impl FnOnce(Scope) -> Scope) {
     m.state().update(|s| {
-        let scopes: Vec<Scope> = s.scopes().iter().cloned().collect();
-        let mut it = scopes.into_iter();
-        let head = it
-            .next()
-            .expect("modifyScope: the scope stack is never empty");
-        let mut out = vec![f(head)];
-        out.extend(it);
-        s.with_scopes(List::from_vec(out))
+        let scopes = crate::elab::command::map_head(s.scopes(), |scope| f(scope.clone()));
+        s.with_scopes(scopes)
     });
 }
 

@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 /// Whether this process builds natively.
 pub fn enabled() -> bool {
     static E: OnceLock<bool> = OnceLock::new();
-    // With a slean toolchain only: Lean's own `lean` cannot write `.slean` files.
+    // With this slean's `lean` only: stock Lean's cannot write `.slean` files.
     *E.get_or_init(|| toolchain_root().is_some_and(|r| slean_files::from_env_for(&r)))
 }
 
@@ -25,28 +25,19 @@ fn path(f: &FilePath) -> PathBuf {
     PathBuf::from(f.to_string().as_str())
 }
 
-/// The toolchain's root: `LEAN_SYSROOT`, else the toolchain this binary is in (asked once: spec
-/// 031 FR85 step 2.1, `held` asks for every module three times a build).
+/// The toolchain whose `lean` builds the modules (asked once: spec 031 FR85 step 2.1, `held` asks for
+/// every module three times a build).
 fn toolchain_root() -> Option<PathBuf> {
     static ROOT: OnceLock<Option<PathBuf>> = OnceLock::new();
-    ROOT.get_or_init(|| match std::env::var_os("LEAN_SYSROOT") {
-        Some(r) => Some(PathBuf::from(r)),
-        None => Some(
-            std::env::current_exe()
-                .ok()?
-                .parent()?
-                .parent()?
-                .to_path_buf(),
-        ),
-    })
-    .clone()
+    ROOT.get_or_init(|| crate::config::install_path::lean_root(None))
+        .clone()
 }
 
-/// Whether the modules this process builds are slean's (spec 017 FR73): its toolchain's `lean` is slean's,
-/// whether it writes packs or, under `SLEAN_PACK=0`, `.olean` files.
-pub fn slean_s_lean() -> bool {
+/// Whether the modules this process builds are this slean's (spec 017 FR73): the `lean` it builds with is
+/// its own ([`slean_files::is_own`]), whether that writes packs or, under `SLEAN_PACK=0`, `.olean` files.
+pub fn own_lean() -> bool {
     static E: OnceLock<bool> = OnceLock::new();
-    *E.get_or_init(|| toolchain_root().is_some_and(|r| slean_files::writes_slean(&r)))
+    *E.get_or_init(|| toolchain_root().is_some_and(|r| slean_files::is_own(&r)))
 }
 
 /// The toolchain's library directory (where its core store, a delta's base, is).
@@ -265,7 +256,7 @@ fn recorded_part_hashes(
 }
 
 /// spec 017 FR45: module `m`'s own `.slean`, when it is held in its own file (not in a store,
-/// which a CDN install or a region archive fills).
+/// which a CDN install fills).
 pub fn own_file(m: &Obj) -> Option<PathBuf> {
     match held(m)?.0 {
         Held::Own(p) => Some(p),

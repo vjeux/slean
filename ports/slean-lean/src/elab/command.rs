@@ -10,7 +10,7 @@ use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::data::options::MonadOptionsApi as _;
 use lean_types::lean::elab::command::scope::{Scope, ScopeApi};
-use lean_types::lean::elab::command::{ContextApi, StateApi};
+use lean_types::lean::elab::command::{ContextApi, State, StateApi};
 use lean_types::lean::elab::term::term_elab_m::TermStateApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::basic::ConfigApi as _;
@@ -54,16 +54,21 @@ pub fn with_fresh_macro_scope(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj
     m.with_ctx(&ctx, |m| run(m, &x))
 }
 
+/// `scopes.head!`: the innermost scope, or Lean's report and the default one (the stack is empty in
+/// a state made by hand only).
+pub fn head_scope(scopes: &List<Scope>) -> Scope {
+    crate::data::panic::head(scopes, || {
+        lean_types::init::prelude::InhabitedApi::default(
+            crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
+        )
+        .clone()
+    })
+}
+
 /// `getScope`: the current (innermost) scope.
 #[lean_obj::lean_export("Lean.Elab.Command.getScope", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_scope(m: &mut CommandM<'_>) -> CommandResult<Scope> {
-    Ok(m.with_state(|s| {
-        s.scopes()
-            .iter()
-            .next()
-            .cloned()
-            .expect("the scope stack is never empty")
-    }))
+    Ok(m.with_state(|s| head_scope(s.scopes())))
 }
 
 /// `getScopes`: the scopes, innermost first.
@@ -72,10 +77,19 @@ pub fn get_scopes(m: &mut CommandM<'_>) -> CommandResult<List<Scope>> {
     Ok(m.with_state(|s| s.scopes().clone()))
 }
 
-/// The scope stack with its head replaced by `f` of it.
-fn map_head(scopes: &List<Scope>, f: impl FnOnce(&Scope) -> Scope) -> List<Scope> {
+/// `modifyScope`'s scope stack: its head replaced by `f` of it (none: Lean's report, and none).
+pub fn map_head(scopes: &List<Scope>, f: impl FnOnce(&Scope) -> Scope) -> List<Scope> {
     let mut v: Vec<Scope> = scopes.iter().cloned().collect();
-    let head = f(v.first().expect("the scope stack is never empty"));
+    let Some(head) = v.first() else {
+        return crate::data::panic::unreachable_at(
+            List::nil(),
+            "Lean.Elab.Command",
+            "Lean.Elab.Command.modifyScope",
+            1064,
+            16,
+        );
+    };
+    let head = f(head);
     v[0] = head;
     List::from_vec(v)
 }
@@ -278,11 +292,7 @@ pub fn elab_command_using(
 pub fn get_var_decls(
     s: &lean_types::lean::elab::command::State,
 ) -> lean_obj::LArray<lean_types::init::prelude::TSyntax> {
-    // `head!` of the scope stack, never empty (the default scope has no variables).
-    match s.scopes().iter().next() {
-        Some(scope) => scope.var_decls().clone(),
-        None => lean_obj::LArray::new(),
-    }
+    head_scope(s.scopes()).var_decls().clone()
 }
 
 /// `addUnivLevel idStx`: `universe u`: the level name added to the current scope (an error when
@@ -2024,12 +2034,7 @@ pub fn mk_term_context(
 ) -> CommandResult<lean_types::lean::elab::term::term_elab_m::Context> {
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     use slean_rt::containers::tree_map::TreeMapExt as _;
-    let scope = s
-        .scopes()
-        .iter()
-        .next()
-        .cloned()
-        .expect("the scope stack is never empty");
+    let scope = head_scope(s.scopes());
     let mut ids: Vec<Name> = Vec::new();
     for d in scope.var_decls().iter() {
         ids.extend(
@@ -2585,12 +2590,7 @@ pub fn lift_term_elab_m_with<A>(
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     let ctx = m.ctx().clone();
     let s = m.with_state(|s| s.clone());
-    let scope = s
-        .scopes()
-        .iter()
-        .next()
-        .cloned()
-        .expect("the scope stack is never empty");
+    let scope = head_scope(s.scopes());
     let term_ctx = mk_term_context(m, &ctx, &s)?;
     drop(s);
     // `{ levelNames := scope.levelNames }`: empty maps (the `leaf` scalar) and lists.
@@ -2678,7 +2678,7 @@ fn top_level_quot_hint(stx: &Syntax) -> lean_types::Option<lean_types::Boxed<u64
 /// `elabCommandTopLevel stx` (its `cmds` argument at its default, `#[]`): see
 /// [`elab_command_top_level_with_cmds`].
 pub fn elab_command_top_level(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
-    elab_command_top_level_with_cmds(m, stx, lean_obj::LArray::new())
+    elab_command_top_level_with(m, stx, lean_obj::LArray::new(), None)
 }
 
 /// `elabCommandTopLevel stx cmds`: `elabCommand stx` as the initial invocation, under `withRef
@@ -2693,6 +2693,17 @@ pub fn elab_command_top_level_with_cmds(
     stx: Syntax,
     cmds: lean_obj::LArray<Syntax>,
 ) -> CommandResult<()> {
+    elab_command_top_level_with(m, stx, cmds, None)
+}
+
+/// [`elab_command_top_level_with_cmds`]; spec 043 FR21: with `given`, what `elabCommand stx` left in an earlier
+/// version of the file, only its linters run.
+pub(crate) fn elab_command_top_level_with(
+    m: &mut CommandM<'_>,
+    stx: Syntax,
+    cmds: lean_obj::LArray<Syntax>,
+    given: Option<State>,
+) -> CommandResult<()> {
     use lean_types::init::prelude::NameApi as _;
     use lean_types::lean::elab::command::{ContextApi as _, scope::ScopeApi as _};
     use lean_types::monad::CommandFamily;
@@ -2704,7 +2715,7 @@ pub fn elab_command_top_level_with_cmds(
         let stx2 = stx.clone();
         let cmds2 = cmds.clone();
         let act = Closure::from_monadic_fn_local::<CommandFamily>(0, move |m, _| {
-            elab_command_top_level_profiled(m, &stx2, &cmds2)
+            elab_command_top_level_profiled(m, &stx2, &cmds2, &given)
                 .map(|()| Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         });
@@ -2718,6 +2729,7 @@ fn elab_command_top_level_profiled(
     m: &mut CommandM<'_>,
     stx: &Syntax,
     cmds: &lean_obj::LArray<Syntax>,
+    given: &Option<State>,
 ) -> CommandResult<()> {
     use lean_types::lean::elab::command::{ContextApi as _, scope::ScopeApi as _};
     use lean_types::monad::CommandFamily;
@@ -2728,9 +2740,9 @@ fn elab_command_top_level_profiled(
     m.with_ctx(&ctx, |m| {
         let hint = top_level_quot_hint(stx);
         let stx2 = stx.clone();
-        let cmds2 = cmds.clone();
+        let (cmds2, given2) = (cmds.clone(), given.clone());
         let act = Closure::from_monadic_fn_local::<CommandFamily>(0, move |m, _| {
-            elab_command_top_level_body(m, &stx2, &cmds2)
+            elab_command_top_level_body(m, &stx2, &cmds2, &given2)
                 .map(|()| Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         });
@@ -2743,6 +2755,7 @@ fn elab_command_top_level_body(
     m: &mut CommandM<'_>,
     stx: &Syntax,
     cmds: &lean_obj::LArray<Syntax>,
+    given: &Option<State>,
 ) -> CommandResult<()> {
     use lean_types::OptionApi as _;
     use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
@@ -2750,29 +2763,34 @@ fn elab_command_top_level_body(
     use lean_types::lean::language::basic::SnapshotBundleApi as _;
     use slean_rt::containers::PersistentHashMapExt as _;
     use slean_rt::containers::persistent_array::PersistentArrayExt as _;
-    // `{ st with messages := {}, infoState := { enabled := st.infoState.enabled } }`
-    m.state().update(|s| {
-        let enabled = s.info_state().enabled();
-        s.with_messages(crate::lean_globals::lean::message::EMPTY.get().clone())
-            .with_info_state(InfoState::mk(
-                enabled,
-                lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-                lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-                lean_types::lean::data::persistent_array::PersistentArray::empty(),
-            ))
-    });
-    // `try elabCommand stx finally …`: the finalizer's exception replaces `elabCommand`'s.
-    let r = elab_command(m, stx.clone());
-    record_used_syntax_kinds(m, stx.clone())?;
-    if let Some(snap) = m.ctx().snap_q().get().cloned() {
-        use lean_types::init::prelude::InhabitedApi as _;
-        let default = crate::lean_globals::lean::language::basic::INST_INHABITED_DYNAMIC_SNAPSHOT
-            .get()
-            .default()
-            .clone();
-        lean_types::externs::init::system::promise::resolve(default, snap.new());
+    if let Some(given) = given {
+        m.state().set(given.clone());
+    } else {
+        // `{ st with messages := {}, infoState := { enabled := st.infoState.enabled } }`
+        m.state().update(|s| {
+            let enabled = s.info_state().enabled();
+            s.with_messages(crate::lean_globals::lean::message::EMPTY.get().clone())
+                .with_info_state(InfoState::mk(
+                    enabled,
+                    lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+                    lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+                    lean_types::lean::data::persistent_array::PersistentArray::empty(),
+                ))
+        });
+        // `try elabCommand stx finally …`: the finalizer's exception replaces `elabCommand`'s.
+        let r = elab_command(m, stx.clone());
+        record_used_syntax_kinds(m, stx.clone())?;
+        if let Some(snap) = m.ctx().snap_q().get().cloned() {
+            use lean_types::init::prelude::InhabitedApi as _;
+            let default =
+                crate::lean_globals::lean::language::basic::INST_INHABITED_DYNAMIC_SNAPSHOT
+                    .get()
+                    .default()
+                    .clone();
+            lean_types::externs::init::system::promise::resolve(default, snap.new());
+        }
+        r?;
     }
-    r?;
     if contains_kind(stx, GUARD_MSGS_CMD.get()) {
         return Ok(());
     }
@@ -2872,24 +2890,21 @@ impl crate::elab::util::MacroLiftM for lean_types::monad::CommandM<'_> {
     }
     fn macro_options(&mut self) -> lean_types::lean::data::options::Options {
         use lean_types::lean::elab::command::scope::ScopeApi as _;
-        crate::elab::command::get_scope(self)
-            .expect("the scope stack is never empty")
-            .opts()
-            .clone()
+        self.with_state(|s| crate::elab::command::head_scope(s.scopes()).opts().clone())
     }
     fn macro_curr_namespace(&mut self) -> Name {
         use lean_types::lean::elab::command::scope::ScopeApi as _;
-        crate::elab::command::get_scope(self)
-            .expect("the scope stack is never empty")
-            .curr_namespace()
-            .clone()
+        self.with_state(|s| {
+            let scope = crate::elab::command::head_scope(s.scopes());
+            scope.curr_namespace().clone()
+        })
     }
     fn macro_open_decls(&mut self) -> List<lean_types::lean::data::open_decl::OpenDecl> {
         use lean_types::lean::elab::command::scope::ScopeApi as _;
-        crate::elab::command::get_scope(self)
-            .expect("the scope stack is never empty")
-            .open_decls()
-            .clone()
+        self.with_state(|s| {
+            let scope = crate::elab::command::head_scope(s.scopes());
+            scope.open_decls().clone()
+        })
     }
     fn macro_ref(&mut self) -> Syntax {
         use lean_types::lean::elab::command::ContextApi as _;

@@ -7,6 +7,7 @@
 //! each file in a `lean` of its own.
 
 use crate::util::{Args, repo_root};
+use slean_oracle::corpora::lean_tests;
 use slean_oracle::normalize::{self, KernelComparison};
 use slean_oracle::process::{self, Exit, Spec};
 use slean_oracle::toolchain::{Reference, clean_env};
@@ -112,7 +113,16 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         None => root.join("target/slean-toolchain"),
     };
     let work = crate::oracle::work_dir(None);
-    let sources = work.join("src/lean4/tests/elab");
+    // The oracle's checkout of Lean's sources, which holds another release's where a branch for it ran last:
+    // slean and stock Lean may agree on those files all the same.
+    let lean4 = work.join("src").join("lean4");
+    slean_oracle::fetch::git_checkout(
+        lean_tests::URL,
+        lean_tests::REV,
+        &lean4,
+        &work.join("logs"),
+    )?;
+    let sources = lean4.join("tests/elab");
     let files = tests(&sources, args.value("filter").unwrap_or(""))?;
     if files.is_empty() {
         return Err(format!("{}: no such test", sources.display()));
@@ -205,12 +215,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 /// The tests of `dir` whose names hold `filter`, without `.lean`: those with nothing beside them.
 fn tests(dir: &Path, filter: &str) -> Result<BTreeSet<String>, String> {
-    let entries = std::fs::read_dir(dir).map_err(|e| {
-        format!(
-            "{}: {e} (run `cargo xtask oracle lean-tests` once)",
-            dir.display()
-        )
-    })?;
+    let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let mut out = BTreeSet::new();
     for e in entries {
         let name = e.map_err(|e| at(dir, e))?.file_name();

@@ -107,7 +107,7 @@ pub fn push_branch(mut args: impl Iterator<Item = String>) -> Result<(), String>
     Ok(())
 }
 
-fn push_branch_of(dir: &Path, branch: &str) -> Result<String, String> {
+pub(crate) fn push_branch_of(dir: &Path, branch: &str) -> Result<String, String> {
     let git = |args: &[&str]| crate::push::git_out(dir, args);
     let remote = format!("refs/remotes/origin/{branch}");
     git(&[
@@ -115,6 +115,7 @@ fn push_branch_of(dir: &Path, branch: &str) -> Result<String, String> {
         "-q",
         "origin",
         &format!("+refs/heads/{branch}:{remote}"),
+        "+refs/heads/main:refs/remotes/origin/main",
     ])?;
     let at = |rev: &str| git(&["rev-parse", rev]).map(|s| s.trim().to_string());
     let (old, new) = (at(&remote)?, at("HEAD")?);
@@ -125,6 +126,9 @@ fn push_branch_of(dir: &Path, branch: &str) -> Result<String, String> {
         ));
     }
     refuse(dir, &old, &new, "push-branch")?;
+    // What a merge of main took from the branch.
+    crate::undone::check(dir, &old, &new, "origin/main")
+        .map_err(|e| format!("push-branch: refused, nothing pushed: {e}"))?;
     let mut args = crate::push::auth_options();
     args.extend(["push", "origin", &format!("{new}:refs/heads/{branch}")].map(String::from));
     git(&args.iter().map(|s| s.as_str()).collect::<Vec<_>>())?;
@@ -132,20 +136,20 @@ fn push_branch_of(dir: &Path, branch: &str) -> Result<String, String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::{push_branch_of, refuse};
     use crate::lander::TEST_TERM;
     use std::path::{Path, PathBuf};
 
-    fn git(dir: &Path, args: &[&str]) -> String {
+    pub(crate) fn git(dir: &Path, args: &[&str]) -> String {
         crate::push::git_out(dir, args).unwrap().trim().to_string()
     }
 
     /// A clone, with one commit on main and lean-4.0.0, of a bare origin of its own.
-    struct Repo(PathBuf);
+    pub(crate) struct Repo(PathBuf);
 
     impl Repo {
-        fn new(name: &str) -> Repo {
+        pub(crate) fn new(name: &str) -> Repo {
             let d = std::env::temp_dir().join(format!("slean-names-{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&d);
             std::fs::create_dir_all(&d).unwrap();
@@ -164,12 +168,14 @@ mod tests {
             r
         }
 
-        fn dir(&self) -> PathBuf {
+        pub(crate) fn dir(&self) -> PathBuf {
             self.0.join("w")
         }
 
-        fn commit(&self, file: &str, text: &str, message: &str) {
-            std::fs::write(self.dir().join(file), text).unwrap();
+        pub(crate) fn commit(&self, file: &str, text: &str, message: &str) {
+            let at = self.dir().join(file);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, text).unwrap();
             git(&self.dir(), &["add", "."]);
             git(&self.dir(), &["commit", "-q", "-m", message]);
         }

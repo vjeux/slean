@@ -4,6 +4,7 @@
 //! search-path directory (a release's `lib/lean/core.slean`, a package's
 //! `<pkg>.package.slean`) or a module's own pack (`lean -o M.slean` under the pack writer).
 
+use slean_base::sync::OnceLock;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -25,16 +26,12 @@ pub struct PackSrc {
     parts: Vec<PartInfo>,
     /// What tells its objects apart from every other source's in a decoder's caches by address.
     key: usize,
+    /// What [`PackSrc::views`] gives, once asked for: slices of the bytes that `pack` holds.
+    views: OnceLock<std::result::Result<Views<'static>, String>>,
 }
 
-/// A mapped pack file, as the pack's bytes.
-struct Mapped(slean_olean::archive::ReadOnlyMap);
-
-impl AsRef<[u8]> for Mapped {
-    fn as_ref(&self) -> &[u8] {
-        &self.0
-    }
-}
+/// The term tables and the value table of a pack.
+type Views<'a> = (TermTables<'a>, Values<'a>);
 
 impl PackSrc {
     /// The pack at `path` (its raw copy when it is compact: a release's `core.slean`,
@@ -53,14 +50,14 @@ impl PackSrc {
         let open = || -> std::result::Result<PackSrc, String> {
             let map =
                 slean_olean::archive::map_readonly(&raw).ok_or_else(|| e(&"cannot be mapped"))?;
-            let bytes: slean_pack::raw::Backing = Arc::new(Mapped(map));
-            let pack = Pack::open(bytes).map_err(|x| e(&x))?;
+            let pack = Pack::of_file(Arc::new(map)).map_err(|x| e(&x))?;
             let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
             Ok(PackSrc {
                 path: path.to_path_buf(),
                 pack,
                 parts,
                 key: KEYS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+                views: OnceLock::new(),
             })
         };
         match crate::fileenv::file_id(&raw) {
@@ -75,18 +72,24 @@ impl PackSrc {
         self.key
     }
 
-    /// The content id of the pack mapped (`slean_pack::raw::Pack::content_id`).
-    pub fn content_id(&self) -> [u8; 32] {
-        self.pack.content_id
+    /// Which pack is mapped (`slean_pack::raw::Pack::key`).
+    pub fn pack_key(&self) -> slean_pack::raw::Key {
+        self.pack.key()
     }
 
     /// Its term tables and value table, for [`PackObj`]s.
-    pub fn views(&self) -> std::result::Result<(TermTables<'_>, Values<'_>), String> {
-        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
-        Ok((
-            TermTables::of(&self.pack).map_err(|x| e(&x))?,
-            self.pack.values().map_err(|x| e(&x))?,
-        ))
+    pub fn views(&self) -> std::result::Result<&Views<'_>, String> {
+        let views = self.views.get_or_init(|| {
+            let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
+            // SAFETY: the views are slices of the file's bytes, which `pack` keeps mapped where they are for as long as
+            // `self` lives; they are given out for no longer than a borrow of `self`.
+            let pack: &'static Pack = unsafe { &*std::ptr::from_ref(&self.pack) };
+            Ok((
+                TermTables::of(pack).map_err(|x| e(&x))?,
+                pack.values().map_err(|x| e(&x))?,
+            ))
+        });
+        views.as_ref().map_err(Clone::clone)
     }
 
     /// The row of module `m` in this pack: a module pack's one module, or a package pack's
@@ -96,13 +99,29 @@ impl PackSrc {
         if self.pack.profile == slean_pack::format::Profile::Module as u8 {
             return (modules.len() == 1).then_some(0);
         }
-        let tt = TermTables::of(&self.pack).ok()?;
+        let (tt, _) = self.views().ok()?;
         let index = slean_pack::index::Index::of(&self.pack).ok()?;
         index.modules(m.lean_hash()).find(|&row| {
             modules
                 .get(row)
-                .is_ok_and(|r| name_is(&tt, r.name, m).unwrap_or(false))
+                .is_ok_and(|r| name_is(tt, r.name, m).unwrap_or(false))
         })
+    }
+
+    /// The name of its module `row`.
+    pub fn module_name(&self, row: u32) -> Option<Name> {
+        let id = self.pack.modules().ok()?.get(row).ok()?.name;
+        name_at(&self.views().ok()?.0, id).ok()
+    }
+
+    /// Whether it's a module's code alone, which `leanir` wrote (spec 017 FR46).
+    pub fn is_code(&self) -> bool {
+        self.pack.profile == slean_pack::format::Profile::Code as u8
+    }
+
+    /// How many modules it holds.
+    pub fn module_count(&self) -> u32 {
+        self.pack.modules().map_or(0, |m| m.len())
     }
 
     /// spec 015 FR74: the value row of the IR declaration `f` of a package pack, with its body,
@@ -113,8 +132,24 @@ impl PackSrc {
         let index = slean_pack::index::IrIndex::of(&self.pack).ok()?;
         index.decls(f.lean_hash()).find(|&row| {
             matches!(values.get(row).and_then(|d| d.field(0)),
-                Ok(Ref::Name(n)) if name_is(&tt, n, f).unwrap_or(false))
+                Ok(Ref::Name(n)) if name_is(tt, n, f).unwrap_or(false))
         })
+    }
+
+    /// The row of a module of a package pack that has the constant `f` (found through its INDEX by the
+    /// name's hash).
+    pub fn module_of(&self, f: &Name) -> std::result::Result<Option<u32>, String> {
+        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
+        let (tt, _) = self.views()?;
+        let consts = self.pack.consts().map_err(|x| e(&x))?;
+        let index = slean_pack::index::Index::of(&self.pack).map_err(|x| e(&x))?;
+        for row in index.consts(f.lean_hash()) {
+            let c = consts.get(row).map_err(|x| e(&x))?;
+            if name_is(tt, c.name, f)? {
+                return Ok(Some(c.module));
+            }
+        }
+        Ok(None)
     }
 
     /// The part of module `row` that holds its IR: its last IR part (a module of the module
@@ -155,11 +190,11 @@ impl PackSrc {
         };
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
         let consts = self.pack.consts().map_err(|x| e(&x))?;
-        let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
+        let (tt, _) = self.views()?;
         let main = Name::from_dotted("main");
         for i in part.consts.0..part.consts.1 {
             let c = consts.get(i).map_err(|x| e(&x))?;
-            if !name_is(&tt, c.name, &main)? {
+            if !name_is(tt, c.name, &main)? {
                 continue;
             }
             let mut ty = tt.expr(c.ty).map_err(|x| e(&x))?;
@@ -169,7 +204,7 @@ impl PackSrc {
             if let ExprView::App(_, arg) = ty
                 && let ExprView::Const(n, _) = tt.expr(arg.0).map_err(|x| e(&x))?
             {
-                return name_is(&tt, n.0, &Name::from_dotted("UInt32")).map(Some);
+                return name_is(tt, n.0, &Name::from_dotted("UInt32")).map(Some);
             }
             return Ok(Some(false));
         }
@@ -177,8 +212,36 @@ impl PackSrc {
     }
 }
 
+/// The pack's name `id`.
+pub(crate) fn name_at(
+    tt: &TermTables<'_>,
+    mut id: u32,
+) -> std::result::Result<Name, slean_pack::raw::Error> {
+    use crate::name::Comp;
+    let mut comps = Vec::new();
+    loop {
+        match tt.name(id)?.view() {
+            NameView::Anonymous => break,
+            NameView::Str(p, s) => {
+                comps.push(Comp::Str(tt.str(s.0)?.into()));
+                id = p.0;
+            }
+            NameView::Num(p, n) => {
+                comps.push(Comp::Num(n));
+                id = p.0;
+            }
+        }
+    }
+    comps.reverse();
+    Ok(Name::from_comps(comps))
+}
+
 /// Whether the pack's name `id` is `m`, compared component by component from the last.
-fn name_is(tt: &TermTables<'_>, mut id: u32, m: &Name) -> std::result::Result<bool, String> {
+pub(crate) fn name_is(
+    tt: &TermTables<'_>,
+    mut id: u32,
+    m: &Name,
+) -> std::result::Result<bool, String> {
     use crate::name::Comp;
     for c in m.comps().iter().rev() {
         let n = tt.name(id).map_err(|e| e.to_string())?;
@@ -216,14 +279,14 @@ pub fn pack_decl_code(
 ) -> std::result::Result<Option<crate::code::Code>, String> {
     let (tt, values) = src.views()?;
     let named = matches!(values.get(d).and_then(|v| v.field(0)),
-        Ok(Ref::Name(n)) if name_is(&tt, n, &name)?);
+        Ok(Ref::Name(n)) if name_is(tt, n, &name)?);
     if !named {
         return Ok(None);
     }
     let o = PackObj {
         src,
-        tt: &tt,
-        values: &values,
+        tt,
+        values,
         r: Ref::Value(d),
     };
     let sig = crate::decode::Decoder::new()
@@ -235,8 +298,8 @@ pub fn pack_decl_code(
         let (tt, values) = held.views()?;
         let o = PackObj {
             src: &held,
-            tt: &tt,
-            values: &values,
+            tt,
+            values,
             r: Ref::Value(d),
         };
         let decl = crate::decode::Decoder::new()

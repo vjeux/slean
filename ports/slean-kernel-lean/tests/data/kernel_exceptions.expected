@@ -315,3 +315,20 @@ z and Nat.succ #0:
   whnf Nat.succ #0
   check other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
   equal other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+a part met before under other names: appTypeMismatch [], its environment has []
+  (kernel) application type mismatch
+    Eq true
+  argument has type
+    Bool
+  but function has type
+    (∀ (x : Nat), x = x) → (∀ (x : Nat), x = x) → Prop
+a part met for the first time: appTypeMismatch [], its environment has []
+  (kernel) application type mismatch
+    Eq true
+  argument has type
+    Bool
+  but function has type
+    (∀ (p : Nat), p = p) → (∀ (p : Nat), p = p) → Prop
+compared with `stuckU ax`: invalidProj [u]
+after `stuckX ax` was reduced in a comparison: invalidProj [u]
+after `stuckX ax` was reduced in full: invalidProj [u]

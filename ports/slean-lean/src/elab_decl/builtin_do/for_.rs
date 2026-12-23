@@ -1106,27 +1106,24 @@ pub fn check_assertion_binders(
     binders: Nat,
     pred_q: LOption<Expr>,
 ) -> R<()> {
-    let binders = binders.to_u64().unwrap_or(u64::MAX);
-    if binders == 0 {
+    if binders.is_zero() {
         return Ok(());
     }
     let Some(pred) = pred_q.get() else {
         return Ok(());
     };
-    let arity = crate::data::vocab::expr2::get_forall_arity(pred.clone())
-        .to_u64()
-        .unwrap_or(u64::MAX);
+    let arity = crate::data::vocab::expr2::get_forall_arity(pred.clone());
     if binders > arity {
-        let nat = |n: u64| text(&n.to_string());
-        let takes = if arity == 1 {
+        let nat = |n: &Nat| text(&n.to_string());
+        let takes = if arity == Nat::small(1) {
             text("one argument")
         } else {
-            dm::msg(vec![nat(arity), text(" arguments")])
+            dm::msg(vec![nat(&arity), text(" arguments")])
         };
-        let has = if binders == 1 {
+        let has = if binders == Nat::small(1) {
             text("one binder")
         } else {
-            dm::msg(vec![nat(binders), text(" binders")])
+            dm::msg(vec![nat(&binders), text(" binders")])
         };
         let msg = dm::msg(vec![
             text("The "),

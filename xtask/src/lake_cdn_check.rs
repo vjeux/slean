@@ -599,6 +599,16 @@ pub fn run(args: &Args) -> Result<(), String> {
             c1.err
         ));
     }
+    // spec 017 FR76: what the installs left holds no addresses, in the workspace and in the caches, but for the
+    // `.olean` files that the builds with `SLEAN_PACK=0` asked for.
+    let asked_for = cache.join("slean/cdn/hydrated");
+    let found = crate::own_files::look_at(&[&native_ws, &cache], |p| p.starts_with(&asked_for))?;
+    println!(
+        "    native: {} files looked at, {} with addresses",
+        found.looked_at,
+        found.wrong.len()
+    );
+    failures.extend(found.wrong);
     // 11. spec 031 FR123: the code of a dependency's `lakefile.lean` runs in each workspace that
     // requires it, though the CDN holds its modules: a target of the dependency prints an
     // environment variable's value, whether a file is there and a file's content, in two fresh

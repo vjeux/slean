@@ -10,7 +10,7 @@
 use crate::core::rt::core_m::CoreOps;
 use crate::meta::basic::MetaOps;
 use crate::name;
-use crate::sym::expr_match::safe::{app_of, spine};
+use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use crate::sym::pattern::{mk_pattern_from_decl_with_key, mk_pattern_from_expr_with_key};
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::prelude::Name;
@@ -180,8 +180,8 @@ enum EqAdaptation {
 }
 
 /// `selectEqKey type` (private): the sides of the equation a theorem of type `type` proves.
-fn select_eq_key(ty: &Expr) -> (Expr, (Expr, EqAdaptation)) {
-    let (f, args) = spine(ty);
+fn select_eq_key(m: &mut MetaM<'_>, ty: &Expr) -> (Expr, (Expr, EqAdaptation)) {
+    let (f, args) = spine_m(m, ty);
     if let Some([_, lhs, rhs]) = app_of(&f, &args, EQ.get(), 3) {
         return (lhs.clone(), (rhs.clone(), EqAdaptation::Eq));
     }
@@ -222,7 +222,8 @@ fn wrap_proof(
     wrap_inner(m, pattern, expr, wrap)
 }
 
-/// `wrapProof.wrapInner pattern expr wrap`: `wrap` applied under the pattern variables.
+/// `wrapProof.wrapInner pattern expr wrap`: `wrap` applied under the pattern variables, which the type of
+/// `expr` may bind only once it is reduced (`forallBoundedTelescope`).
 fn wrap_inner(m: &mut MetaM<'_>, pattern: &Pattern, expr: Expr, wrap: &Name) -> Res<Expr> {
     let expr = match expr.view() {
         ExprView::Const { decl_name, us } if us.iter().next().is_none() => {
@@ -242,7 +243,7 @@ fn wrap_inner(m: &mut MetaM<'_>, pattern: &Pattern, expr: Expr, wrap: &Name) -> 
     let ty = crate::meta::imports::infer_type(m, expr.clone())?;
     let n = pattern.var_types().len();
     let wrap = wrap.clone();
-    m.forall_telescope_aux_aux(false, Some(n), ty, false, false, |m, xs, _| {
+    m.forall_telescope_reducing_aux(ty, Some(n), false, false, |m, xs, _| {
         let xs_l = LArray::from_vec(xs.to_vec());
         let h = crate::meta::imports::mk_app_n(expr, &xs_l);
         let w = crate::meta::app_builder::exports::mk_app_m(m, wrap, LArray::from_vec(vec![h]))?;
@@ -311,7 +312,7 @@ pub fn mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Theorem>
         .clone();
     ensure_prop_type(m, &ty, Some(decl_name))?;
     let (pattern, (rhs, adaptation)) =
-        mk_pattern_from_decl_with_key(m, decl_name, |_m, t| Ok(select_eq_key(t)), true)?;
+        mk_pattern_from_decl_with_key(m, decl_name, |m, t| Ok(select_eq_key(m, t)), true)?;
     let expr = wrap_proof(
         m,
         &pattern,
@@ -332,7 +333,7 @@ pub fn mk_theorem_from_expr(m: &mut MetaM<'_>, e: &Expr) -> Res<Theorem> {
         m,
         e,
         &lean_types::List::nil(),
-        |_m, t| Ok(select_eq_key(t)),
+        |m, t| Ok(select_eq_key(m, t)),
         true,
     )?;
     let expr = wrap_proof(m, &pattern, e.clone(), adaptation)?;

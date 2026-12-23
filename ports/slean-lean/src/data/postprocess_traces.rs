@@ -90,7 +90,8 @@ pub fn elapsed(t: &TraceTree) -> f64 {
 pub fn self_elapsed(t: &TraceTree) -> f64 {
     let kids = children(t).iter().fold(0.0, |s, c| s + elapsed(c));
     let x = elapsed(t) - kids;
-    if 0.0 <= x { x } else { 0.0 }
+    // `Float.maximum`: what is no number stays none
+    if 0.0 < x || x.is_nan() { x } else { 0.0 }
 }
 
 /// `fun m => wrap (k m)`: a context wrapper `k` (`MessageData.withContext ctx` or

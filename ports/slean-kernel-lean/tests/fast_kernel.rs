@@ -39,6 +39,7 @@ const WRONG_RECURSION: &str = "fast_kernel_wrong_recursion.lean";
 const MANY_ARGUMENTS: &str = "fast_kernel_many_arguments.lean";
 const SORRY: &str = "fast_kernel_sorry.lean";
 const INNER_EXCEPTIONS: &str = "fast_kernel_inner_exceptions.lean";
+const SMALL_STACK: &str = "fast_kernel_small_stack.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -1122,6 +1123,34 @@ fn deep_recursion_is_counted_as_lean_counts_it() {
     );
 }
 
+/// spec 014 FR94: how much stack the threads have, which `lean --tstack` and `LEAN_STACK_SIZE_KB` say,
+/// changes no answer of the kernel's: with 8 MiB and with 64 MiB, `Meta`'s questions, declarations and
+/// inductive types, those that recurse deeper than that too, get what stock Lean says of them, its
+/// exceptions with their terms. (`Kernel.check` of `1 + 2` was "deep recursion" on 64 MiB, and with it
+/// `grind` on a goal with a decimal number, in a project that builds with `--tstack=65536`.)
+#[test]
+fn the_answers_do_not_depend_on_the_threads_stack() {
+    let Some(lean) = lean() else { return };
+    for file in [
+        SMALL_STACK,
+        QUERIES,
+        EXCEPTIONS,
+        EXCEPTION_ENV,
+        INNER_EXCEPTIONS,
+        MUTUAL_BLOCK,
+        UNSAFE_BLOCKS,
+        UNCHECKED_INDUCTIVES,
+        DEPTH,
+    ] {
+        let reference = expected(file);
+        assert_eq!(run(&lean, file, &[]), reference, "{file}");
+        for kib in ["8192", "65536"] {
+            let got = run(&lean, file, &[("LEAN_STACK_SIZE_KB", kib.into())]);
+            assert_eq!(got, reference, "{file} with {kib} KiB");
+        }
+    }
+}
+
 /// spec 014 FR41: a theorem that computes with a definition its own check rejects gives Lean's two
 /// errors, in seconds and under 6 GiB: no check computes with the definition. (The theorem's was made
 /// ahead of time on another thread, against an environment that held the definition once it was
@@ -1233,8 +1262,9 @@ fn numbers_are_computed_around_a_metavariable() {
 
 /// The test files of spec 014 FR83, `conversion_<name>.lean`: each prints one line a declaration, its
 /// label and the kernel's verdict, and `<file>.expected` holds what stock Lean v4.36.0 prints.
-const CONVERSIONS: [&str; 6] = [
+const CONVERSIONS: [&str; 7] = [
     "recursors",
+    "remembered",
     "projections",
     "closed",
     "lazy_delta",
@@ -1274,7 +1304,7 @@ fn conversion_verdicts_are_lean_s() {
             }
         }
     }
-    assert_eq!(seen, 282);
+    assert_eq!(seen, 352);
     assert_eq!(
         differs, "",
         "Lean's verdicts on the declarations that differ"

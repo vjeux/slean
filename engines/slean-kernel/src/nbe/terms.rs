@@ -169,7 +169,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Tag::Lam | Tag::Pi | Tag::Let => {
                 self.closure_term(ExprId(n.a), EnvId::of_field(n.b), Sub(n.c), rb)?
             }
-            Tag::PiTyped => self.lambda_type_term(v, rb)?,
+            Tag::PiTyped => self.lambda_type_term(v, rb, true)?,
+            Tag::Expansion => self.lambda_type_term(v, rb, false)?,
             Tag::LetTyped => {
                 let x = V::of_field(n.b);
                 let i = self.node(x).a;
@@ -210,14 +211,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(crate::expr::instantiate_rev(&mut self.st, body, &subst))
     }
 
-    /// The type of a lambda ([`Tag::PiTyped`]): its binder, then the type of its body under a local
+    /// The type of a lambda ([`Tag::PiTyped`], `pi`), or a function's expansion ([`Tag::Expansion`]):
+    /// its binder, then its body under a local
     /// for it, abstracted. The local's term is the same for every local of its index (above any
     /// query local's), so the terms read back under it stay good for the next local of that index.
     /// A chain of them (the type of `fun a b c => …`) is read back under one local per binder and
     /// abstracted once: abstracting each binder's local over all of the type below it was
     /// quadratic in the chain (a fifth of an inductive block's check on Mathlib's first types).
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened; `k <= fvs.len()`
-    fn lambda_type_term(&mut self, v: V, rb: &mut ReadBack) -> R<ExprId> {
+    fn lambda_type_term(&mut self, v: V, rb: &mut ReadBack, pi: bool) -> R<ExprId> {
         // (binder name and info, domain read back, local, its term), outermost first.
         let mut levels: smallvec::SmallVec<[(NameId, BinderInfo, ExprId, V, ExprId); 8]> =
             smallvec::SmallVec::new();
@@ -244,7 +246,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             levels.push((name, bi, dom, V::of_field(n.b), fv));
             let t = V::of_field(n.c);
-            if self.tag(t) == Tag::PiTyped && !rb.done.contains_key(&t) {
+            if pi && self.tag(t) == Tag::PiTyped && !rb.done.contains_key(&t) {
                 cur = t;
                 continue;
             }
@@ -273,7 +275,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let mut t = crate::expr::abstract_fvars(&mut self.st, body, &fvs);
             for (k, &(x, bi, dom, _, _)) in levels.iter().enumerate().rev() {
                 let dom = crate::expr::abstract_fvars(&mut self.st, dom, &fvs[..k]);
-                t = self.st.mk_pi(x, dom, t, bi);
+                t = if pi {
+                    self.st.mk_pi(x, dom, t, bi)
+                } else {
+                    self.st.mk_lam(x, dom, t, bi)
+                };
             }
             return Ok(t);
         }
@@ -298,7 +304,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 rb.lets.remove(&i);
             }
             let b = crate::expr::abstract_fvars(&mut self.st, t, &[fv]);
-            t = self.st.mk_pi(x, dom, b, bi);
+            t = if pi {
+                self.st.mk_pi(x, dom, b, bi)
+            } else {
+                self.st.mk_lam(x, dom, b, bi)
+            };
         }
         Ok(t)
     }

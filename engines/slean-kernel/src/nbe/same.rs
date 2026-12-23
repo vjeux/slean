@@ -18,7 +18,8 @@ use crate::error::R;
 /// number of binders outside its own.
 #[derive(Default)]
 struct Binders {
-    vars: SmallVec<[(V, u32); 4]>,
+    /// With what [`Binders::now`] was then.
+    vars: SmallVec<[(V, u32, u64); 4]>,
     /// Which binders these are, among all that were entered.
     now: u64,
     entered: u64,
@@ -29,13 +30,19 @@ struct Binders {
 impl Binders {
     /// Whether a value made as `v` may name one of them (a value names only variables made before it).
     fn may_be_in(&self, v: V, open: bool) -> bool {
-        open && self.vars.iter().any(|&(x, _)| x.0 <= v.0)
+        open && self.vars.iter().any(|&(x, ..)| x.0 <= v.0)
+    }
+
+    /// The binders whose variables a value made as `v` may name, by the innermost of them ([`Binders::now`]).
+    fn around(&self, v: V, open: bool) -> u64 {
+        let named = self.vars.iter().rev().find(|&&(x, ..)| x.0 <= v.0);
+        named.filter(|_| open).map_or(0, |&(.., now)| now)
     }
 
     /// Enters a binder of the variable `x`, `outside` binders around it: what [`Binders::leave`] takes.
     fn enter(&mut self, x: V, outside: u32) -> u64 {
-        self.vars.push((x, outside));
         self.entered += 1;
+        self.vars.push((x, outside, self.entered));
         std::mem::replace(&mut self.now, self.entered)
     }
 
@@ -242,8 +249,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             Tag::Str => return Ok(leaf(STR, na, 0)),
             Tag::FVar => {
-                return Ok(match b.vars.iter().rev().find(|&&(x, _)| x == v) {
-                    Some(&(_, outside)) => leaf(BVAR, u64::from(depth - 1 - outside), 0),
+                return Ok(match b.vars.iter().rev().find(|&&(x, ..)| x == v) {
+                    Some(&(_, outside, _)) => leaf(BVAR, u64::from(depth - 1 - outside), 0),
                     None => leaf(FVAR, na, 0),
                 });
             }
@@ -281,10 +288,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 };
                 self.hash_term(ExprId(n.a), 0, &mut w, b)?
             }
-            Tag::PiTyped => {
+            Tag::PiTyped | Tag::Expansion => {
                 let d = self.hash_value(V::of_field(n.d), b, depth)?;
                 let t = self.hash_under(V::of_field(n.b), V::of_field(n.c), b, depth)?;
-                mix(PI, d, t)
+                mix(if n.tag == Tag::PiTyped { PI } else { LAM }, d, t)
             }
             _ => {
                 let x = V::of_field(n.b);
@@ -490,6 +497,9 @@ enum At {
     /// A term of a closure of the side ([`Side::closures`], by its index), under that many of its
     /// binders.
     Term(ExprId, u32, u32),
+    /// One whose loose variables are its closure's own binders', under the closure's substitution (none
+    /// for a term without universe parameters): the same term under any number of binders.
+    Fixed(ExprId, Sub),
     /// The variable of a binder around the place: its de Bruijn index there.
     Bound(u32),
 }
@@ -498,15 +508,16 @@ enum At {
 #[derive(Default)]
 struct Side {
     b: Binders,
-    /// The closures entered: their environment and substitution, and the binders around them.
-    closures: Vec<(EnvId, Sub, u32)>,
+    /// The closures entered: their environment and substitution.
+    closures: Vec<(EnvId, Sub)>,
 }
 
 /// Comparisons past which the pairs of places found equal are kept: a term's parts are shared, and
 /// comparing them again at each use takes a time exponential in its depth.
 const SEEN_FROM: u64 = 64;
 
-/// The pairs of places compared so far, and those found equal.
+/// The pairs of places compared so far, and those found equal, with what else around them their terms
+/// depend on ([`Vk::places`]).
 #[derive(Default)]
 struct Seen {
     steps: u64,
@@ -565,15 +576,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             {
                 return Ok(self.key(v)? == self.key(w)?);
             }
-            // One term whose loose variables are its closures' own binders'.
-            (At::Term(e, i, d), At::Term(f, j, k)) if e == f => {
-                let n = self.ex(e);
-                if n.loose_bvar_range() <= d.min(k)
-                    && (!n.has_level_param() || self.sub_of(a, i) == self.sub_of(b, j))
-                {
-                    return Ok(true);
-                }
-            }
+            (At::Fixed(..), At::Fixed(..)) if x == y => return Ok(true),
             _ => {}
         }
         self.same_parts(x, a, y, b, depth, seen)
@@ -591,7 +594,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     ) -> R<bool> {
         seen.steps += 1;
         let keep = seen.steps > SEEN_FROM;
-        let places = (x, y, depth, a.b.now, b.b.now);
+        let places = self.places(x, a, y, b, depth);
         if keep && seen.equal.contains(&places) {
             return Ok(true);
         }
@@ -626,6 +629,25 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(same)
     }
 
+    /// The places `x` of `a` and `y` of `b`, with what decides beside them whether their terms are one.
+    ///
+    /// The variables bound around a place are named in two ways. A [`At::Fixed`] term names them by their
+    /// indices: whether two such are one term does not depend on the binders around. Every other place
+    /// names them by the binders themselves: a value as the variables they opened, a closure's term as its
+    /// environment's values and the binders it was entered under; two such do not depend on how many
+    /// binders are around either. One of each does. (A shared part compared once for each number of
+    /// binders around it took a proof of `A ∧ A` 46 s, whose halves are one term but for the names of its
+    /// binders: 2.5 million places of 13,655 pairs, forty times over.)
+    fn places(&self, x: At, a: &Side, y: At, b: &Side, depth: u32) -> (At, At, u32, u64, u64) {
+        let by_index = |x: At| matches!(x, At::Fixed(..) | At::Bound(_));
+        let depth = if by_index(x) == by_index(y) { 0 } else { depth };
+        let around = |x: At, s: &Side| match x {
+            At::Value(v, _) => s.b.around(v, self.open(v)),
+            _ => 0,
+        };
+        (x, y, depth, around(x, a), around(y, b))
+    }
+
     /// [`Vk::same_at`] of two bodies, under one more binder, each with its variable.
     fn same_under(
         &mut self,
@@ -650,14 +672,19 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// The place `x` past what stands for another place: a term's variable for its environment's value,
     /// an application without arguments left for its head, a variable for the binder that binds it.
     fn resolve(&mut self, mut x: At, s: &Side, depth: u32) -> R<At> {
-        if let At::Term(e, i, d) = x
+        if let At::Term(e, i, d) = x {
+            let n = self.ex(e);
+            if n.loose_bvar_range() <= d {
+                x = self.fixed(e, self.sub_of(s, i));
+            } else if let Shape::BVar(k) = n.shape() {
+                let env = s.closures.get(i as usize).map_or(EnvId::EMPTY, |c| c.0);
+                x = At::Value(self.env_get(env, k - d)?, 0);
+            }
+        }
+        if let At::Fixed(e, _) = x
             && let Shape::BVar(k) = self.ex(e).shape()
         {
-            if k < d {
-                return Ok(At::Bound(k));
-            }
-            let env = s.closures.get(i as usize).map_or(EnvId::EMPTY, |c| c.0);
-            x = At::Value(self.env_get(env, k - d)?, 0);
+            return Ok(At::Bound(k));
         }
         if let At::Value(v, k) = x {
             let n = self.node(v);
@@ -669,7 +696,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 return Ok(x);
             };
             if self.tag(v) == Tag::FVar
-                && let Some(&(_, outside)) = s.b.vars.iter().rev().find(|&&(x, _)| x == v)
+                && let Some(&(_, outside, _)) = s.b.vars.iter().rev().find(|&&(x, ..)| x == v)
             {
                 return Ok(At::Bound(depth - 1 - outside));
             }
@@ -678,16 +705,31 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(x)
     }
 
+    /// The place of `e`, whose loose variables are its closure's own binders', under `sub`.
+    fn fixed(&self, e: ExprId, sub: Sub) -> At {
+        let levels = self.ex(e).has_level_param();
+        At::Fixed(e, if levels { sub } else { Sub::ID })
+    }
+
+    /// The place of `e`, a part of the term at `x`, under `more` binders of that term's.
+    fn part(&self, x: At, e: ExprId, more: u32) -> At {
+        match x {
+            At::Term(_, i, d) => At::Term(e, i, d + more),
+            At::Fixed(_, sub) => self.fixed(e, sub),
+            _ => unreachable!("a value's parts are values"),
+        }
+    }
+
     fn sub_of(&self, s: &Side, i: u32) -> Sub {
         s.closures.get(i as usize).map_or(Sub::ID, |c| c.1)
     }
 
     /// What stands at the place `x` ([`Vk::resolve`]d) of `s`.
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
-    fn view(&mut self, x: At, s: &mut Side, depth: u32) -> R<View> {
-        let (e, i, d) = match x {
+    fn view(&mut self, mut x: At, s: &mut Side, depth: u32) -> R<View> {
+        let e = match x {
             At::Bound(k) => return Ok(View::Leaf(Leaf::Bound(k))),
-            At::Term(e, i, d) => (e, i, d),
+            At::Term(e, ..) | At::Fixed(e, _) => e,
             At::Value(v, k) => {
                 let n = self.node(v);
                 let part = |f: u32| At::Value(V::of_field(f), 0);
@@ -714,8 +756,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     Tag::Str => return Ok(View::Leaf(Leaf::Str(n.a))),
                     Tag::Proj => return Ok(View::Proj(NameId(n.a), n.b, part(n.c))),
                     Tag::MData => return Ok(View::Data(MDataId(n.a), part(n.c))),
-                    Tag::PiTyped => {
-                        return Ok(View::Binder(PI, part(n.d), part(n.c), V::of_field(n.b)));
+                    Tag::PiTyped | Tag::Expansion => {
+                        let kind = if n.tag == Tag::PiTyped { PI } else { LAM };
+                        return Ok(View::Binder(kind, part(n.d), part(n.c), V::of_field(n.b)));
                     }
                     Tag::LetTyped => {
                         let x = V::of_field(n.b);
@@ -725,25 +768,31 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     }
                     Tag::Lam | Tag::Pi | Tag::Let => {
                         let i = self.number(s.closures.len())?;
-                        s.closures.push((EnvId::of_field(n.b), Sub(n.c), depth));
-                        (ExprId(n.a), i, 0)
+                        s.closures.push((EnvId::of_field(n.b), Sub(n.c)));
+                        x = At::Term(ExprId(n.a), i, 0);
+                        ExprId(n.a)
                     }
                 }
             }
         };
-        let sub = self.sub_of(s, i);
-        let part = |e: ExprId| At::Term(e, i, d);
-        let under = |e: ExprId| At::Term(e, i, d + 1);
+        let sub = match x {
+            At::Fixed(_, sub) => sub,
+            At::Term(_, i, _) => self.sub_of(s, i),
+            _ => Sub::ID,
+        };
+        let part = |w: &Self, e| w.part(x, e, 0);
+        let under = |w: &Self, e| w.part(x, e, 1);
         Ok(match self.ex(e).shape() {
-            Shape::App(f, a) => View::App(part(f), part(a)),
-            Shape::Lam(t, b) => View::Binder(LAM, part(t), under(b), V::NONE),
-            Shape::Pi(t, b) => View::Binder(PI, part(t), under(b), V::NONE),
+            Shape::App(f, a) => View::App(part(self, f), part(self, a)),
+            Shape::Lam(t, b) => View::Binder(LAM, part(self, t), under(self, b), V::NONE),
+            Shape::Pi(t, b) => View::Binder(PI, part(self, t), under(self, b), V::NONE),
             Shape::Let(t, v) => {
                 let (b, dep) = (self.st.let_body(e), self.st.let_nondep(e));
-                View::Let(part(t), part(v), under(b), V::NONE, dep)
+                let (t, v) = (part(self, t), part(self, v));
+                View::Let(t, v, under(self, b), V::NONE, dep)
             }
-            Shape::Proj(k, x) => View::Proj(self.st.proj_struct(e), k, part(x)),
-            Shape::MData(k, x) => View::Data(self.metadata(k), part(x)),
+            Shape::Proj(k, x) => View::Proj(self.st.proj_struct(e), k, part(self, x)),
+            Shape::MData(k, x) => View::Data(self.metadata(k), part(self, x)),
             Shape::Const(c, ls) => View::Leaf(Leaf::Const(c, self.subst_levels(sub, ls))),
             Shape::Sort(l) => View::Leaf(Leaf::Sort(self.subst_level(sub, l))),
             // A literal: its value's.
@@ -981,6 +1030,73 @@ mod tests {
                     assert!(!seen.contains(&v[0]));
                     seen.push(v[0]);
                 }
+            },
+        );
+    }
+
+    /// spec 014 FR87: a part of a term is compared once, however many binders are around it at each of its
+    /// uses: in a term's own binders, and in those the checker made of a chain of lambdas.
+    #[test]
+    fn a_shared_part_is_compared_once() {
+        const N: u64 = 100;
+        let steps = |w: &mut Vk<'_>, v: V, u: V| {
+            assert_ne!(v, u, "two values");
+            let (mut a, mut b, mut seen) = Default::default();
+            let (x, y) = (At::Value(v, 0), At::Value(u, 0));
+            let same = w.same_parts(x, &mut a, y, &mut b, 0, &mut seen);
+            assert_eq!(same.ok(), Some(true));
+            assert!(seen.steps < 10 * N, "{} comparisons", seen.steps);
+        };
+        with(
+            |b| {
+                let f = b.mk_name_str(NameId::ANONYMOUS, "f");
+                let f = b.mk_const(f, LevelsId::EMPTY);
+                let prop = b.mk_sort(LevelId::ZERO);
+                // `fun x … x => f`, and `fun x => f (fun x => f (…) part) part`, by either name of `x`.
+                let terms = ["x", "y"].map(|x| {
+                    let x = b.mk_name_str(NameId::ANONYMOUS, x);
+                    let mut part = f;
+                    for _ in 0..N {
+                        part = b.mk_lam(x, prop, part, BinderInfo::Default);
+                    }
+                    let mut e = f;
+                    for _ in 0..N {
+                        let g = b.mk_app(f, e);
+                        let g = b.mk_app(g, part);
+                        e = b.mk_lam(x, prop, g, BinderInfo::Default);
+                    }
+                    e
+                });
+                (f, terms)
+            },
+            |w, (f, terms)| {
+                let [v, u] = terms.map(|e| w.eval(e, EnvId::EMPTY, Sub::ID).expect("a value"));
+                steps(w, v, u);
+                // `(x : Prop) → (y₁ : f part x) → (y₂ : f part y₁) → …`, whose part names `x`.
+                let (f, prop) = (
+                    w.eval(f, EnvId::EMPTY, Sub::ID).expect("a value"),
+                    w.w.sort0,
+                );
+                let lam = terms[0];
+                let [v, u] = [(); 2].map(|()| {
+                    let x = w.open_local(prop, V::NONE);
+                    let mut part = x;
+                    for _ in 0..N {
+                        part = w.mk_app(f, part);
+                    }
+                    let (mut chain, mut last) = (vec![(lam, x, prop)], x);
+                    for _ in 0..N {
+                        let d = w.mk_apps(f, &[part, last]);
+                        last = w.open_local(d, V::NONE);
+                        chain.push((lam, last, d));
+                    }
+                    let t = w.bind_pi(&chain, last).expect("a type");
+                    for &(_, x, _) in chain.iter().rev() {
+                        w.close(x);
+                    }
+                    t
+                });
+                steps(w, v, u);
             },
         );
     }

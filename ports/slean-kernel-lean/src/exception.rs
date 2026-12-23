@@ -76,6 +76,9 @@ pub(crate) enum KernelError {
     Other(String),
     DeterministicTimeout,
     DeepRecursion,
+    /// The check ran out of its thread's stack, or had too little of it to start: made again on a large
+    /// one ([`crate::stack`]), and `deepRecursion` if that runs out too.
+    OutOfStack,
     ExcessiveMemory,
     Interrupted,
 }
@@ -276,7 +279,7 @@ impl KernelError {
             }
             Other(msg) => Exception::other(LString::new(&msg)),
             DeterministicTimeout => Exception::deterministic_timeout(),
-            DeepRecursion => Exception::deep_recursion(),
+            DeepRecursion | OutOfStack => Exception::deep_recursion(),
             ExcessiveMemory => Exception::excessive_memory(),
             Interrupted => Exception::interrupted(),
         };

@@ -51,24 +51,6 @@ pub fn preprocess_hypothesis(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
     }
 }
 
-/// `String.Slice.isNat s`: digits with single `_` separators between them.
-fn is_nat(s: &str) -> bool {
-    let mut last_was_digit = false;
-    for c in s.chars() {
-        if c == '_' {
-            if !last_was_digit {
-                return false;
-            }
-            last_was_digit = false;
-        } else if c.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return false;
-        }
-    }
-    last_was_digit
-}
-
 fn is_prop(g: &mut GoalM<'_>, ty: &Expr) -> Res<bool> {
     crate::grind::meta_calls::is_prop(meta(g), ty.clone())
 }
@@ -81,7 +63,8 @@ fn mk_base_name(m: &mut lean_types::monad::MetaM<'_>, name: &Name, ty: &Expr) ->
             None => return Ok(Name::str(Name::anonymous(), lean_obj::LString::new(s))),
             Some(pos) => {
                 let suffix = &s[pos + 1..];
-                if !is_nat(suffix) {
+                if slean_init::core_data::init::data::string::slice::str_to_nat_q(suffix).is_none()
+                {
                     return Ok(Name::str(Name::anonymous(), lean_obj::LString::new(s)));
                 }
                 let prefix = &s[..pos];

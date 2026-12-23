@@ -102,10 +102,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "Marks the child processes of slean-rt-core's memory-check tests.",
     ),
     e(
-        "SLEAN_INTERNAL_NATIVE_IMPORTS",
-        "A file of the modules slean's `lake` compiles natively (pure-Lean `precompileModules`), which a child `lean` must not interpret.",
-    ),
-    e(
         "SLEAN_INTERNAL_TERM_TABLE_PROBE",
         "Set by slean-term's chunk-table memory test for the child process it measures alone.",
     ),
@@ -166,6 +162,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Which names that imported modules export are something else's too, so that their libraries' code is not used (spec 003 FR25): for every function, or for those that call one of the names.",
     ),
     e(
+        "library",
+        "The precompiled libraries a run loads in memory (spec 015 FR77): how many modules were opened, and each list of them as its plugins' initializers ran, with their times.",
+    ),
+    e(
         "lake-plan",
         "`lake build`'s plan cache (spec 031 FR106): whether the workspace's plan was taken, or the first observation that no longer holds; whether a run was saved as the plan, or why not.",
     ),
@@ -224,10 +224,6 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "server-fast",
         "The language server's fast reports: each version's decision and why (spec 031 FR100).",
-    ),
-    e(
-        "exact-index",
-        "Each library-search index lookup (hit, miss, refused) and save (saved, skipped, removed).",
     ),
     e(
         "simp-journal",
@@ -338,7 +334,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "glibc-trim-threshold-kib",
-        "slean's processes: glibc's trim threshold in KiB (default 4096; 0: glibc's default), unless MALLOC_TRIM_THRESHOLD_ is set (spec 010 FR38).",
+        "slean's processes: glibc's trim threshold in KiB (default 65536, twice the mmap threshold; 0: glibc's default), unless MALLOC_TRIM_THRESHOLD_ is set (spec 010 FR38).",
     ),
     e(
         "nbe-session-log2",
@@ -377,22 +373,6 @@ pub const TUNE_KEYS: &[Entry] = &[
         "Stuck snapshot candidates before a worker refuses branch requests (default: half the threads).",
     ),
     e(
-        "exact-index-dir",
-        "A directory of library-search indexes, read and saved from every process (20 GiB budget).",
-    ),
-    e(
-        "exact-index-save",
-        "`all`: every process saves to the cache's index directory, not only long-lived ones (20 GiB budget).",
-    ),
-    e(
-        "exact-index-max-bytes",
-        "The library-search index directory's budget (default 5 GiB, 20 GiB when every process saves).",
-    ),
-    e(
-        "exact-index-min-build-ms",
-        "The tree build time below which an index is not saved (default 2000).",
-    ),
-    e(
         "proof-cache-max-gb",
         "The proof-term cache directory's bound in GiB, a decimal (default 8; 0: none).",
     ),
@@ -406,7 +386,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "cache-max-gb",
-        "The caches' total budget in GiB (default 9.25), shared as slean-config's lru::SHARES say (spec 007 FR9).",
+        "The caches' total budget in GiB (default 4.25), shared as slean-config's lru::SHARES say (spec 007 FR9).",
     ),
     e(
         "cdn-max-bytes",
@@ -419,10 +399,6 @@ pub const TUNE_KEYS: &[Entry] = &[
     e(
         "module-summaries-max-bytes",
         "The module summaries' cache budget (default: its share, 0.25 GiB; spec 007 FR9).",
-    ),
-    e(
-        "region-archives",
-        "`build`: builds archive their directories' regions even where copies share no blocks (spec 017 FR49).",
     ),
 ];
 
@@ -442,7 +418,7 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     ),
     e(
         "drop-native-caches",
-        "Every native question starts on a fresh overlay, its kept caches dropped, as after another thread's kernel check thawed the store: the test of spec 027 FR43.",
+        "Every native question of Meta's starts on a fresh overlay, its kept caches dropped, as after another thread's kernel check thawed the store: the test of spec 023 FR83 and spec 027 FR43.",
     ),
     e(
         "grind-goal-fields",

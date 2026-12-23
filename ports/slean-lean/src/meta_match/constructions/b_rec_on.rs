@@ -6,7 +6,7 @@ use crate::core::rt::message::of_name;
 use crate::core::rt::trace::{default_trace_result, with_trace_node};
 use lean_obj::{LArray, LString};
 use lean_types::lean::declaration::{
-    ConstantValApi, InductiveValApi, RecursorValApi, TheoremVal, TheoremValApi,
+    ConstantValApi, InductiveValApi, RecursorVal, RecursorValApi, TheoremVal, TheoremValApi,
 };
 use lean_types::lean::level::Level;
 
@@ -82,21 +82,35 @@ struct RecParts {
     major: Expr,
 }
 
+/// `assert! refArgs.size > nParams + recVal.numMotives + recVal.numMinors` of `decl` at `line`, then
+/// the recursor's arguments by kind.
 fn split_rec_args(
+    m: &mut MetaM<'_>,
     ref_args: &[Expr],
     n_params: usize,
-    num_motives: usize,
-    num_minors: usize,
-) -> RecParts {
-    let n = ref_args.len();
-    let sl = |a: usize, b: usize| ref_args[a.min(n)..b.min(n).max(a.min(n))].to_vec();
-    RecParts {
-        params: sl(0, n_params),
-        motives: sl(n_params, n_params + num_motives),
-        minors: sl(n_params + num_motives, n_params + num_motives + num_minors),
-        indices: sl(n_params + num_motives + num_minors, n.saturating_sub(1)),
-        major: ref_args.last().cloned().unwrap_or_else(default_expr),
-    }
+    rec_val: &RecursorVal,
+    (decl, line): (&str, usize),
+) -> R<RecParts> {
+    let num_motives = small(rec_val.num_motives());
+    let motives = n_params.saturating_add(num_motives);
+    let minors = motives.saturating_add(small(rec_val.num_minors()));
+    let Some((major, _)) = ref_args.split_last().filter(|_| ref_args.len() > minors) else {
+        return crate::meta::imports::panic_meta(
+            m,
+            &format!("_private.Lean.Meta.Constructions.BRecOn.0.Lean.{decl}"),
+            "Lean.Meta.Constructions.BRecOn",
+            line,
+            4,
+            "assertion violation: refArgs.size > nParams + recVal.numMotives + recVal.numMinors\n    ",
+        );
+    };
+    Ok(RecParts {
+        params: ref_args[..n_params].to_vec(),
+        motives: ref_args[n_params..motives].to_vec(),
+        minors: ref_args[motives..minors].to_vec(),
+        indices: ref_args[minors..ref_args.len() - 1].to_vec(),
+        major: major.clone(),
+    })
 }
 
 fn rec_levels(m: &mut MetaM<'_>, rec_name: &Name, lps: &List<Name>) -> R<(Level, Vec<Level>)> {
@@ -138,12 +152,7 @@ pub fn mk_below_from_rec(
     let rcval = rec_val.to_constant_val().clone();
     let (lvl, lvls) = rec_levels(m, rec_name, rcval.level_params())?;
     let decl = m.forall_telescope(rcval.r#type().clone(), false, |m, ref_args, _| {
-        let p = split_rec_args(
-            ref_args,
-            n_params,
-            small(rec_val.num_motives()),
-            small(rec_val.num_minors()),
-        );
+        let p = split_rec_args(m, ref_args, n_params, &rec_val, ("mkBelowFromRec", 68))?;
         let ilvl = major_level(m, &p.major)?;
         let rlvl = Level::max(ilvl, lvl.clone());
         let mut us = vec![Level::succ(rlvl.clone())];
@@ -371,12 +380,7 @@ pub fn mk_b_rec_on_from_rec(
     let (lvl, lvls) = rec_levels(m, rec_name, rcval.level_params())?;
     let blps = rcval.level_params().clone();
     m.forall_telescope(rcval.r#type().clone(), false, |m, ref_args, ref_body| {
-        let p = split_rec_args(
-            ref_args,
-            n_params,
-            small(rec_val.num_motives()),
-            small(rec_val.num_minors()),
-        );
+        let p = split_rec_args(m, ref_args, n_params, &rec_val, ("mkBRecOnFromRec", 202))?;
         let Some(idx) = index_of(&p.motives, get_app_fn(&ref_body)) else {
             return throw_error(
                 m,

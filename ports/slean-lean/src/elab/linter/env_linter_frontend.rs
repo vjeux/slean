@@ -504,44 +504,13 @@ pub fn format_linter_results(
 /// `getEnvLinter optName declName`: the linter value `declName` (checked to be an `EnvLinter`)
 /// with its names.
 pub fn get_env_linter(m: &mut CoreM<'_>, opt_name: &Name, decl: &Name) -> R<NamedEnvLinter> {
-    use lean_types::init::prelude::{Except, ExceptView};
-    let env = core_env(m);
-    let opts = crate::core::rt::core_m::CoreOps::options(m).clone();
-    let r: Except<LString, lean_types::lean::linter::env_linter::basic::EnvLinter> =
-        Except::from_obj(crate::env::environment::eval_const_check(
-            env,
-            &opts,
-            Name::str(
-                Name::str(
-                    Name::str(
-                        Name::str(Name::anonymous(), LString::new("Lean")),
-                        LString::new("Linter"),
-                    ),
-                    LString::new("EnvLinter"),
-                ),
-                LString::new("EnvLinter"),
-            ),
-            decl.clone(),
-        ));
-    match r.view() {
-        ExceptView::Ok { a0 } => Ok(NamedEnvLinter::mk(
-            a0.clone(),
-            opt_name.clone(),
-            decl.clone(),
-        )),
-        ExceptView::Error { a0 } => {
-            // `ofExcept`: `throwError (toMessageData e)` at `CoreM`.
-            let text = add_message_context_partial(
-                m,
-                crate::data::vocab::message_format::string_to_message_data_port(a0.clone()),
-            );
-            Err(Exception::error(
-                crate::core::rt::core_m::CoreOps::ref_(m),
-                text,
-            ))
-        }
-        _ => unreachable!(),
-    }
+    let type_name = crate::elab::options::name_of(&["Lean", "Linter", "EnvLinter", "EnvLinter"]);
+    let linter = crate::core::rt::monad_env::eval_const_check(m, type_name, decl)?;
+    Ok(NamedEnvLinter::mk(
+        lean_types::lean::linter::env_linter::basic::EnvLinter::from_obj(linter),
+        opt_name.clone(),
+        decl.clone(),
+    ))
 }
 
 /// `getEnvLinters opts?`: the registered environment linters enabled by `opts?`, ordered by

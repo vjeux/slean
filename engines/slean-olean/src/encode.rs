@@ -90,6 +90,159 @@ pub fn level_mk_data(h: u64, depth: u64, has_mvar: bool, has_param: bool) -> Res
     Ok((h as u32) as u64 + ((has_mvar as u64) << 32) + ((has_param as u64) << 33) + (depth << 40))
 }
 
+/// What a level's `data` is made of: its names' hashes and its sublevels' `data`.
+#[derive(Clone, Copy, Debug)]
+pub enum LevelOf {
+    Zero,
+    Succ(u64),
+    Max(u64, u64),
+    IMax(u64, u64),
+    Param(u64),
+    MVar(u64),
+}
+
+/// `Level.data`.
+pub fn level_data(of: LevelOf) -> Result<u64> {
+    let two = |seed: u64, u: u64, v: u64| {
+        level_mk_data(
+            mix_hash(seed, mix_hash(d_hash(u), d_hash(v))),
+            l_depth(u).max(l_depth(v)) + 1,
+            d_flag(u | v, 32),
+            d_flag(u | v, 33),
+        )
+    };
+    match of {
+        LevelOf::Zero => level_mk_data(2221, 0, false, false),
+        LevelOf::Succ(u) => {
+            let h = mix_hash(2243, d_hash(u));
+            level_mk_data(h, l_depth(u) + 1, d_flag(u, 32), d_flag(u, 33))
+        }
+        LevelOf::Max(u, v) => two(2251, u, v),
+        LevelOf::IMax(u, v) => two(2267, u, v),
+        LevelOf::Param(n) => level_mk_data(mix_hash(2239, n), 0, false, true),
+        // `hash (mvarId : LMVarId)` is the derived `mixHash 0 (hash name)`.
+        LevelOf::MVar(n) => level_mk_data(mix_hash(2237, mix_hash(0, n)), 0, true, false),
+    }
+}
+
+/// What an expression's `data` is made of: its names' hashes, its levels' and subterms' `data`, its literal's
+/// hash.
+#[derive(Clone, Debug)]
+pub enum ExprOf {
+    BVar(u64),
+    FVar(u64),
+    MVar(u64),
+    Sort(u64),
+    Const(u64, Vec<u64>),
+    App(u64, u64),
+    /// `lam`, or `forallE`.
+    Binder {
+        lam: bool,
+        dt: u64,
+        db: u64,
+    },
+    Let {
+        nd: bool,
+        dt: u64,
+        dv: u64,
+        db: u64,
+    },
+    Lit(u64),
+    MData(u64),
+    Proj(u64, u64, u64),
+}
+
+/// `Expr.data`, with v4.37's hashes (`mixHash32` combinations) when `v4_37`.
+pub fn expr_data(of: &ExprOf, v4_37: bool) -> Result<u64> {
+    let leaf = |h: u64| expr_mk_data(h, 0, 0, false, false, false, false);
+    let depth = |d: u64| d_depth(d) + 1;
+    // The data of a term whose subterms' flags are those of `kids`.
+    let above = |h: u64, range: u64, depth: u32, kids: u64| {
+        let f = |bit| d_flag(kids, bit);
+        expr_mk_data(h, range, depth, f(40), f(41), f(42), f(43))
+    };
+    match *of {
+        ExprOf::BVar(i) => {
+            let h = mix_hash(7, i);
+            expr_mk_data(h, i.saturating_add(1), 0, false, false, false, false)
+        }
+        ExprOf::FVar(n) => {
+            let h = mix_hash(13, mix_hash(0, n));
+            expr_mk_data(h, 0, 0, true, false, false, false)
+        }
+        ExprOf::MVar(n) => {
+            let h = mix_hash(17, mix_hash(0, n));
+            expr_mk_data(h, 0, 0, false, true, false, false)
+        }
+        ExprOf::Sort(l) => {
+            let h = mix_hash(11, d_hash(l));
+            expr_mk_data(h, 0, 0, false, false, d_flag(l, 32), d_flag(l, 33))
+        }
+        ExprOf::Const(n, ref ls) => {
+            let h = ls.iter().fold(7, |h, &l| mix_hash(h, d_hash(l)));
+            let all = ls.iter().fold(0, |a, l| a | l);
+            let h = mix_hash(5, mix_hash(n, h));
+            expr_mk_data(h, 0, 0, false, false, d_flag(all, 32), d_flag(all, 33))
+        }
+        ExprOf::App(f, a) => Ok(expr_mk_app_data_with(f, a, v4_37)),
+        ExprOf::Binder { lam, dt, db } => {
+            let dep = depth(dt).max(depth(db));
+            let h = if v4_37 {
+                // `mixHash32 (mixHash32 29 t.data.hash) b.data.hash`, 31 for `forallE`
+                mix32(mix32(if lam { 29 } else { 31 }, dt) as u64, db) as u64
+            } else {
+                mix_hash(dep as u64, mix_hash(d_hash(dt), d_hash(db)))
+            };
+            let range = d_range(dt).max(d_range(db).saturating_sub(1));
+            above(h, range, dep, dt | db)
+        }
+        ExprOf::Let { nd, dt, dv, db } => {
+            let dep = depth(dt).max(depth(dv)).max(depth(db));
+            let h = if v4_37 {
+                // `mixHash32 (mixHash32 (mixHash32 (if nondep then 41 else 37) t) v) b`
+                let seed = if nd { 41 } else { 37 };
+                mix32(mix32(mix32(seed, dt) as u64, dv) as u64, db) as u64
+            } else {
+                let vb = mix_hash(d_hash(dv), d_hash(db));
+                mix_hash(dep as u64, mix_hash(d_hash(dt), vb))
+            };
+            let range = d_range(dt).max(d_range(dv));
+            let range = range.max(d_range(db).saturating_sub(1));
+            above(h, range, dep, dt | dv | db)
+        }
+        ExprOf::Lit(h) => leaf(mix_hash(3, h)),
+        ExprOf::MData(b) => {
+            let h = if v4_37 {
+                // `mixHash32 19 e.data.hash`
+                mix32(19, b) as u64
+            } else {
+                mix_hash(depth(b) as u64, d_hash(b))
+            };
+            above(h, d_range(b), depth(b), b)
+        }
+        ExprOf::Proj(s, i, b) => {
+            let h = if v4_37 {
+                // `mixHash32 (mixHash 23 <| mixHash (hash s) (hash i)).toUInt32 e.data.hash`
+                mix32(mix_hash(23, mix_hash(s, i)), b) as u64
+            } else {
+                mix_hash(depth(b) as u64, mix_hash(s, mix_hash(i, d_hash(b))))
+            };
+            above(h, d_range(b), depth(b), b)
+        }
+    }
+}
+
+/// The hash of a natural number literal of these digits: `UInt64.ofNat`, its low 64 bits, and in v4.37
+/// `Literal.natHash` (`lean_nat_big_hash`, src/runtime/mpz.cpp `hash_digits`): the first 64-bit digit, mixed with
+/// each further one, zero digits at the end ignored.
+pub fn nat_hash(digits: &[u64], v4_37: bool) -> u64 {
+    if !v4_37 {
+        return digits.first().copied().unwrap_or(0);
+    }
+    let n = digits.iter().rposition(|&d| d != 0).map_or(0, |i| i + 1);
+    digits[..n].iter().copied().reduce(mix_hash).unwrap_or(0)
+}
+
 fn d_hash(d: u64) -> u64 {
     d as u32 as u64
 }
@@ -247,49 +400,31 @@ impl<'t, T: Terms> Encoder<'t, T> {
         if let Some(&c) = self.levels.get(&l) {
             return Ok(c);
         }
-        let r = match self.t.level_view(l) {
+        let view = self.t.level_view(l);
+        let (tag, fields, of) = match view {
+            // A nullary constructor stays a boxed scalar; its computed field is computed on
+            // access (`Level.data .zero`).
             LevelView::Zero => {
-                // A nullary constructor stays a boxed scalar; its computed field is computed on
-                // access (`Level.data .zero`).
-                (Child::Scalar(1), level_mk_data(2221, 0, false, false)?)
+                let r = (Child::Scalar(1), level_data(LevelOf::Zero)?);
+                self.levels.insert(l, r);
+                return Ok(r);
             }
             LevelView::Succ(u) => {
                 let (cu, du) = self.level(u)?;
-                let d = level_mk_data(
-                    mix_hash(2243, d_hash(du)),
-                    l_depth(du) + 1,
-                    d_flag(du, 32),
-                    d_flag(du, 33),
-                )?;
-                (self.ctor(1, vec![cu], d.to_le_bytes().to_vec()), d)
+                (1, vec![cu], LevelOf::Succ(du))
             }
             LevelView::Max(u, v) | LevelView::IMax(u, v) => {
-                let is_max = matches!(self.t.level_view(l), LevelView::Max(..));
-                let (cu, du) = self.level(u)?;
-                let (cv, dv) = self.level(v)?;
-                let seed = if is_max { 2251 } else { 2267 };
-                let d = level_mk_data(
-                    mix_hash(seed, mix_hash(d_hash(du), d_hash(dv))),
-                    l_depth(du).max(l_depth(dv)) + 1,
-                    d_flag(du, 32) || d_flag(dv, 32),
-                    d_flag(du, 33) || d_flag(dv, 33),
-                )?;
-                let tag = if is_max { 2 } else { 3 };
-                (self.ctor(tag, vec![cu, cv], d.to_le_bytes().to_vec()), d)
+                let ((cu, du), (cv, dv)) = (self.level(u)?, self.level(v)?);
+                match view {
+                    LevelView::Max(..) => (2, vec![cu, cv], LevelOf::Max(du, dv)),
+                    _ => (3, vec![cu, cv], LevelOf::IMax(du, dv)),
+                }
             }
-            LevelView::Param(n) => {
-                let cn = self.name(n);
-                let d = level_mk_data(mix_hash(2239, self.t.name_hash(n)), 0, false, true)?;
-                (self.ctor(4, vec![cn], d.to_le_bytes().to_vec()), d)
-            }
-            LevelView::MVar(n) => {
-                let cn = self.name(n);
-                // `hash (mvarId : LMVarId)` is the derived `mixHash 0 (hash name)`.
-                let h = mix_hash(2237, mix_hash(0, self.t.name_hash(n)));
-                let d = level_mk_data(h, 0, true, false)?;
-                (self.ctor(5, vec![cn], d.to_le_bytes().to_vec()), d)
-            }
+            LevelView::Param(n) => (4, vec![self.name(n)], LevelOf::Param(self.t.name_hash(n))),
+            LevelView::MVar(n) => (5, vec![self.name(n)], LevelOf::MVar(self.t.name_hash(n))),
         };
+        let d = level_data(of)?;
+        let r = (self.ctor(tag, fields, d.to_le_bytes().to_vec()), d);
         self.levels.insert(l, r);
         Ok(r)
     }
@@ -332,203 +467,91 @@ impl<'t, T: Terms> Encoder<'t, T> {
     fn expr_node(&mut self, v: ExprView) -> Result<(Child<Hid>, u64)> {
         let v4_37 = self.expr_hash_v4_37;
         let kid = |s: &Self, k: ExprId| s.exprs[&k];
-        let data_only = |d: u64| d.to_le_bytes().to_vec();
-        let with_byte = |d: u64, b: u8| {
-            let mut v = d.to_le_bytes().to_vec();
-            v.push(b);
-            v
-        };
-        Ok(match v {
+        // (the constructor's tag and fields, what its data is made of, and its scalar byte)
+        let (tag, fields, of, byte) = match v {
             ExprView::BVar(i) => {
-                let ci = self.nat_small(i as u64);
-                let d = expr_mk_data(
-                    mix_hash(7, i as u64),
-                    i as u64 + 1,
-                    0,
-                    false,
-                    false,
-                    false,
-                    false,
-                )?;
-                (self.ctor(0, vec![ci], data_only(d)), d)
+                let i = u64::from(i);
+                (0, vec![self.nat_small(i)], ExprOf::BVar(i), None)
             }
             ExprView::FVar(f) => {
                 let n = NameId(f.0);
-                let cn = self.name(n);
-                let h = mix_hash(13, mix_hash(0, self.t.name_hash(n)));
-                let d = expr_mk_data(h, 0, 0, true, false, false, false)?;
-                (self.ctor(1, vec![cn], data_only(d)), d)
+                (
+                    1,
+                    vec![self.name(n)],
+                    ExprOf::FVar(self.t.name_hash(n)),
+                    None,
+                )
             }
             ExprView::MVar(n) => {
-                let cn = self.name(n);
-                let h = mix_hash(17, mix_hash(0, self.t.name_hash(n)));
-                let d = expr_mk_data(h, 0, 0, false, true, false, false)?;
-                (self.ctor(2, vec![cn], data_only(d)), d)
+                let h = self.t.name_hash(n);
+                (2, vec![self.name(n)], ExprOf::MVar(h), None)
             }
             ExprView::Sort(l) => {
                 let (cl, dl) = self.level(l)?;
-                let d = expr_mk_data(
-                    mix_hash(11, d_hash(dl)),
-                    0,
-                    0,
-                    false,
-                    false,
-                    d_flag(dl, 32),
-                    d_flag(dl, 33),
-                )?;
-                (self.ctor(3, vec![cl], data_only(d)), d)
+                (3, vec![cl], ExprOf::Sort(dl), None)
             }
             ExprView::Const(n, ls) => {
                 let cn = self.name(n);
-                let mut items = Vec::new();
-                let (mut lh, mut mv, mut pa) = (7u64, false, false);
+                let (mut items, mut data) = (Vec::new(), Vec::new());
                 for &l in self.t.levels(ls).to_vec().iter() {
                     let (cl, dl) = self.level(l)?;
                     items.push(cl);
-                    lh = mix_hash(lh, d_hash(dl));
-                    mv |= d_flag(dl, 32);
-                    pa |= d_flag(dl, 33);
+                    data.push(dl);
                 }
-                let cls = self.list(items);
-                let h = mix_hash(5, mix_hash(self.t.name_hash(n), lh));
-                let d = expr_mk_data(h, 0, 0, false, false, mv, pa)?;
-                (self.ctor(4, vec![cn, cls], data_only(d)), d)
+                let of = ExprOf::Const(self.t.name_hash(n), data);
+                (4, vec![cn, self.list(items)], of, None)
             }
             ExprView::App(f, a) => {
                 let ((cf, df), (ca, da)) = (kid(self, f), kid(self, a));
-                let d = expr_mk_app_data_with(df, da, v4_37);
-                (self.ctor(5, vec![cf, ca], data_only(d)), d)
+                (5, vec![cf, ca], ExprOf::App(df, da), None)
             }
             ExprView::Lam(n, t, b, bi) | ExprView::Pi(n, t, b, bi) => {
                 let lam = matches!(v, ExprView::Lam(..));
                 let cn = self.name(n);
                 let ((ct, dt), (cb, db)) = (kid(self, t), kid(self, b));
-                let dep = d_depth(dt).max(d_depth(db)) + 1;
-                let h = if v4_37 {
-                    // `mixHash32 (mixHash32 29 t.data.hash) b.data.hash`, 31 for `forallE`
-                    mix32(mix32(if lam { 29 } else { 31 }, dt) as u64, db) as u64
-                } else {
-                    mix_hash(dep as u64, mix_hash(d_hash(dt), d_hash(db)))
-                };
-                let d = expr_mk_data(
-                    h,
-                    d_range(dt).max(d_range(db).saturating_sub(1)),
-                    dep,
-                    d_flag(dt, 40) || d_flag(db, 40),
-                    d_flag(dt, 41) || d_flag(db, 41),
-                    d_flag(dt, 42) || d_flag(db, 42),
-                    d_flag(dt, 43) || d_flag(db, 43),
-                )?;
                 let tag = if lam { 6 } else { 7 };
-                (self.ctor(tag, vec![cn, ct, cb], with_byte(d, bi as u8)), d)
+                let of = ExprOf::Binder { lam, dt, db };
+                (tag, vec![cn, ct, cb], of, Some(bi as u8))
             }
             ExprView::Let(n, t, val, b, nd) => {
                 let cn = self.name(n);
                 let ((ct, dt), (cv, dv), (cb, db)) = (kid(self, t), kid(self, val), kid(self, b));
-                let dep = d_depth(dt).max(d_depth(dv)).max(d_depth(db)) + 1;
-                let h = if v4_37 {
-                    // `mixHash32 (mixHash32 (mixHash32 (if nondep then 41 else 37) t) v) b`
-                    let seed = if nd { 41 } else { 37 };
-                    mix32(mix32(mix32(seed, dt) as u64, dv) as u64, db) as u64
-                } else {
-                    mix_hash(
-                        dep as u64,
-                        mix_hash(d_hash(dt), mix_hash(d_hash(dv), d_hash(db))),
-                    )
-                };
-                let d = expr_mk_data(
-                    h,
-                    d_range(dt)
-                        .max(d_range(dv))
-                        .max(d_range(db).saturating_sub(1)),
-                    dep,
-                    d_flag(dt, 40) || d_flag(dv, 40) || d_flag(db, 40),
-                    d_flag(dt, 41) || d_flag(dv, 41) || d_flag(db, 41),
-                    d_flag(dt, 42) || d_flag(dv, 42) || d_flag(db, 42),
-                    d_flag(dt, 43) || d_flag(dv, 43) || d_flag(db, 43),
-                )?;
-                (
-                    self.ctor(8, vec![cn, ct, cv, cb], with_byte(d, nd as u8)),
-                    d,
-                )
+                let of = ExprOf::Let { nd, dt, dv, db };
+                (8, vec![cn, ct, cv, cb], of, Some(nd as u8))
             }
-            ExprView::NatSmall(_) | ExprView::NatBig(_) => {
-                let (cn, h) = match v {
-                    ExprView::NatSmall(x) => (self.nat_small(x), x),
-                    ExprView::NatBig(id) => {
-                        let digits: Vec<u64> = self.t.nat(id).iter_u64_digits().collect();
-                        let h = if v4_37 {
-                            // v4.37's `Literal.natHash` (`lean_nat_big_hash`, src/runtime/mpz.cpp
-                            // `hash_digits`): the first 64-bit digit, mixed with each further
-                            // one (`mixHash`), trailing zero digits ignored.
-                            let n = digits.iter().rposition(|&d| d != 0).map_or(0, |i| i + 1);
-                            digits[..n].iter().copied().reduce(mix_hash).unwrap_or(0)
-                        } else {
-                            // `hash n = UInt64.ofNat n`: the low 64 bits.
-                            digits.first().copied().unwrap_or(0)
-                        };
-                        (self.nat_value(NatValue::Big(id)), h)
-                    }
-                    _ => unreachable!(),
-                };
-                let lit = self.ctor(0, vec![cn], vec![]);
-                let d = expr_mk_data(mix_hash(3, h), 0, 0, false, false, false, false)?;
-                (self.ctor(9, vec![lit], data_only(d)), d)
+            ExprView::NatSmall(x) => {
+                let cn = self.nat_small(x);
+                let of = ExprOf::Lit(nat_hash(&[x], v4_37));
+                (9, vec![self.ctor(0, vec![cn], vec![])], of, None)
+            }
+            ExprView::NatBig(id) => {
+                let digits: Vec<u64> = self.t.nat(id).iter_u64_digits().collect();
+                let cn = self.nat_value(NatValue::Big(id));
+                let of = ExprOf::Lit(nat_hash(&digits, v4_37));
+                (9, vec![self.ctor(0, vec![cn], vec![])], of, None)
             }
             ExprView::Str(s) => {
-                let h = lean_string_hash(self.t.str(s));
+                let of = ExprOf::Lit(lean_string_hash(self.t.str(s)));
                 let cs = self.str_id(s);
-                let lit = self.ctor(1, vec![cs], vec![]);
-                let d = expr_mk_data(mix_hash(3, h), 0, 0, false, false, false, false)?;
-                (self.ctor(9, vec![lit], data_only(d)), d)
+                (9, vec![self.ctor(1, vec![cs], vec![])], of, None)
             }
             ExprView::MData(m, b) => {
                 let cm = self.mdata(m)?;
                 let (cb, db) = kid(self, b);
-                let dep = d_depth(db) + 1;
-                let h = if v4_37 {
-                    // `mixHash32 19 e.data.hash`
-                    mix32(19, db) as u64
-                } else {
-                    mix_hash(dep as u64, d_hash(db))
-                };
-                let d = expr_mk_data(
-                    h,
-                    d_range(db),
-                    dep,
-                    d_flag(db, 40),
-                    d_flag(db, 41),
-                    d_flag(db, 42),
-                    d_flag(db, 43),
-                )?;
-                (self.ctor(10, vec![cm, cb], data_only(d)), d)
+                (10, vec![cm, cb], ExprOf::MData(db), None)
             }
             ExprView::Proj(s, i, b) => {
-                let cs = self.name(s);
-                let ci = self.nat_small(i as u64);
+                let (cs, i) = (self.name(s), u64::from(i));
+                let ci = self.nat_small(i);
                 let (cb, db) = kid(self, b);
-                let dep = d_depth(db) + 1;
-                let h = if v4_37 {
-                    // `mixHash32 (mixHash 23 <| mixHash (hash s) (hash i)).toUInt32 e.data.hash`
-                    mix32(mix_hash(23, mix_hash(self.t.name_hash(s), i as u64)), db) as u64
-                } else {
-                    mix_hash(
-                        dep as u64,
-                        mix_hash(self.t.name_hash(s), mix_hash(i as u64, d_hash(db))),
-                    )
-                };
-                let d = expr_mk_data(
-                    h,
-                    d_range(db),
-                    dep,
-                    d_flag(db, 40),
-                    d_flag(db, 41),
-                    d_flag(db, 42),
-                    d_flag(db, 43),
-                )?;
-                (self.ctor(11, vec![cs, ci, cb], data_only(d)), d)
+                let of = ExprOf::Proj(self.t.name_hash(s), i, db);
+                (11, vec![cs, ci, cb], of, None)
             }
-        })
+        };
+        let d = expr_data(&of, v4_37)?;
+        let mut scalars = d.to_le_bytes().to_vec();
+        scalars.extend(byte);
+        Ok((self.ctor(tag, fields, scalars), d))
     }
 
     pub fn mdata(&mut self, m: MDataId) -> Result<Child<Hid>> {

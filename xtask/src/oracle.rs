@@ -77,6 +77,11 @@ struct OracleArgs {
     /// regression must not hide the tests' verdict).
     #[arg(long)]
     startup_report_only: bool,
+    /// With --landing-gate: the corpus alone, without the startup instruction count or the
+    /// snapshot check the landing gate adds (spec 035 FR34: the release gate checks a shipped
+    /// archive on a runner whose kernel refuses `perf`, and its verdict is about Lean's tests).
+    #[arg(long)]
+    corpus_only: bool,
     /// The slean binary to check (default: build `slean` in release mode and use it).
     #[arg(long)]
     slean: Option<PathBuf>,
@@ -155,11 +160,11 @@ struct OracleArgs {
     #[arg(long)]
     baseline: Option<PathBuf>,
     /// Fixed PRNG seed for `soundness-fuzz`, `ir-fuzz`, `elab-fuzz` and `calls` (default deterministic seed; printed on
-    /// failure); `kernel-fuzz` and `export-fuzz`: the first case (default: 1).
+    /// failure); `kernel-fuzz`, `kernel-rules` and `export-fuzz`: the first case (default: 1).
     #[arg(long)]
     seed: Option<u64>,
     /// Number of random programs to generate for `ir-fuzz` (default: 20), of cases of each family for
-    /// `kernel-fuzz` (default: 1000), of `export-fuzz` (default: 300), or of calls a function gets from `calls` for
+    /// `kernel-fuzz` (default: 1000) and `kernel-rules` (default: 2000), of `export-fuzz` (default: 300), or of calls a function gets from `calls` for
     /// each type (default: 60).
     #[arg(long)]
     cases: Option<usize>,
@@ -230,6 +235,10 @@ pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
     (
         "export-fuzz",
         "Random exports, broken and right, checked on 1 to 64 threads, against stock Lean's (spec 040 FR103)",
+    ),
+    (
+        "kernel-rules",
+        "Each rule of the kernel broken alone: whether kernel-fuzz would notice (spec 040 FR108)",
     ),
 ];
 
@@ -401,10 +410,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             a.jobs,
             a.seed,
             a.cases,
+            &a.filter,
         );
     }
     if a.corpus == "export-fuzz" {
         return crate::export_fuzz::run(
+            a.slean.as_deref(),
+            a.reference.as_deref(),
+            a.allow_other_reference,
+            a.jobs,
+            a.seed,
+            a.cases,
+        );
+    }
+    if a.corpus == "kernel-rules" {
+        return crate::kernel_rules::run(
             a.slean.as_deref(),
             a.reference.as_deref(),
             a.allow_other_reference,
@@ -764,7 +784,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // (perf/startup-gate.txt), failing over +5% (Dec 10: a tenfold startup regression passed every
         // gate, which checks pass/fail only). About a second; first, so it fails fast.
         let mut startup_failure: Option<String> = None;
-        if let Some(b) = bin.as_ref().filter(|_| core) {
+        if let Some(b) = bin.as_ref().filter(|_| core && !a.corpus_only) {
             let t = std::time::Instant::now();
             match crate::startup::check(b, &crate::util::repo_root()) {
                 Ok(s) => println!("{s}"),

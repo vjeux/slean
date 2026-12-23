@@ -211,42 +211,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         })
     }
 
-    /// `f a₁ … aₙ`: beta reduction for closures and `let`s, a longer spine for any other value.
-    #[allow(clippy::indexing_slicing)] // `from <= i <= args.len()`, counted by the walk
-    pub(super) fn apply(&mut self, mut f: V, args: &[V]) -> R<V> {
-        let mut i = 0;
-        while i < args.len() {
-            let n = self.node(f);
-            match n.tag {
-                Tag::Lam => {
-                    // Bind the lambdas of the closure's term at once and evaluate only the
-                    // innermost body.
-                    let (sub, env) = (Sub(n.c), EnvId::of_field(n.b));
-                    let mut body = ExprId(n.a);
-                    let from = i;
-                    loop {
-                        let b = self.ex(body);
-                        if b.kind() != ExprKind::Lam || i >= args.len() {
-                            break;
-                        }
-                        i += 1;
-                        body = b.binder_body();
-                    }
-                    let env = self.push_all(env, &args[from..i])?;
-                    // Beta reduction is where a runaway evaluation spends itself.
-                    self.count_step()?;
-                    f = self.eval(body, env, sub)?;
-                }
-                // spec 014 DEC-21: a `let` at the head reduces in weak head normal form.
-                Tag::Let | Tag::LetTyped => {
-                    f = self.zeta(f)?;
-                }
-                _ => return Ok(self.mk_apps(f, &args[i..])),
-            }
-        }
-        Ok(f)
-    }
-
     /// The closure of a `Lam`, `Pi` or `PiTyped` value applied to `x`: its body's value (for
     /// `PiTyped`, the type under it with `x` in its variable's place). The cache lookup is inlined; a
     /// miss calls [`Vk::inst_miss`].

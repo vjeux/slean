@@ -5,6 +5,7 @@ mod abi_gen;
 mod alloc_stress;
 mod aot_bench;
 mod batch_check;
+mod border_check;
 mod builtin_attrs;
 mod byname;
 mod c_functions;
@@ -22,6 +23,7 @@ mod core_modules;
 mod core_selftest;
 mod corpus;
 mod coverage;
+mod damage_check;
 mod dead_code;
 mod dev_core;
 mod edit_replay;
@@ -49,6 +51,7 @@ mod ir_ownership;
 mod ir_skeleton;
 mod kbench;
 mod kernel_fuzz;
+mod kernel_rules;
 mod lake_archive_check;
 mod lake_catalog_check;
 mod lake_cdn_check;
@@ -56,8 +59,10 @@ mod lake_custom_check;
 mod lake_plan_check;
 mod lake_plan_fuzz;
 mod lake_precompile_check;
+mod lake_precompile_packages;
 mod lake_precompile_turns;
 mod lake_ram_check;
+mod lake_repeats;
 mod lake_slean_check;
 mod lake_smoke;
 mod lake_tests;
@@ -78,6 +83,7 @@ mod module_init;
 mod nightly;
 mod op_bench;
 mod oracle;
+mod own_files;
 mod owners;
 mod pack;
 mod pack_package;
@@ -125,6 +131,7 @@ mod symbols;
 mod sync_engines;
 mod tactic_prof;
 mod tcb;
+mod undone;
 mod unsafe_report;
 mod upstream_audit;
 mod util;
@@ -157,6 +164,7 @@ fn usage() -> String {
         stage5_ratchet::USAGE,
         push::USAGE,
         internal_names::USAGE,
+        undone::USAGE,
         lander::USAGE,
         merge_lines::USAGE,
         release::USAGE,
@@ -171,6 +179,8 @@ fn usage() -> String {
         pack_toolchain::PACK_TOOLCHAIN_USAGE,
         upstream_audit::USAGE,
         startup::USAGE,
+        border_check::USAGE,
+        damage_check::USAGE,
         byname::USAGE,
         core_modules::USAGE,
         fast_gate::USAGE,
@@ -194,6 +204,7 @@ fn usage() -> String {
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
         stale_code_check::USAGE,
+        own_files::USAGE,
         stale_native::USAGE,
         mathlib_edits::USAGE,
         lake_tests::USAGE,
@@ -203,6 +214,7 @@ fn usage() -> String {
         lake_plan_check::USAGE,
         lake_catalog_check::USAGE,
         lake_precompile_check::USAGE,
+        lake_repeats::USAGE,
         lake_ram_check::USAGE,
         coverage::USAGE,
         dead_code::USAGE,
@@ -226,7 +238,6 @@ fn usage() -> String {
         rt::BENCH_USAGE,
         aot_bench::USAGE,
         op_bench::USAGE,
-        rt::REGIONS_USAGE,
     ];
     format!(
         "usage: cargo xtask <task> [args]\n\ntasks:\n{}",
@@ -255,6 +266,7 @@ const ACTING: &[&str] = &[
     "pre-push",
     "push",
     "push-branch",
+    "undone",
     "session-stress",
     "sessions-shuffled",
     "stage5-ratchet",
@@ -385,10 +397,13 @@ fn main() {
         Some("pre-push") => prepush::run(args),
         Some("push") => push::run(args),
         Some("push-branch") => internal_names::push_branch(args),
+        Some("undone") => undone::run(args),
         Some("merge-lines") => merge_lines::run(args),
         Some("upstream-audit") => upstream_audit::run(args),
         Some("stage5-ratchet") => stage5_ratchet::run(args),
         Some("startup") => startup::run(args),
+        Some("border-check") => border_check::run(args),
+        Some("damage-check") => damage_check::run_cmd(args),
         Some("byname-check") => byname::run(args),
         Some("stock-names") => stock_names::run(args),
         Some("c-functions") => c_functions::run(args),
@@ -421,9 +436,11 @@ fn main() {
         Some("lake-plan-check") => lake_plan_check::run_cmd(args),
         Some("lake-catalog-check") => lake_catalog_check::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
+        Some("lake-repeats") => lake_repeats::run_cmd(args),
         Some("lake-ram-check") => lake_ram_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("stale-code-check") => stale_code_check::run_cmd(args),
+        Some("own-files-check") => own_files::run_cmd(args),
         Some("stale-native-check") => stale_native::run_cmd(args),
         Some("mathlib-edit-check") => mathlib_edits::run_cmd(args),
         Some("lake-tests-check") => lake_tests::run_cmd(args),
@@ -456,7 +473,6 @@ fn main() {
         Some("rt-bench") => rt::bench(args),
         Some("aot-bench") => aot_bench::run(args),
         Some("op-bench") => op_bench::run(args),
-        Some("regions-archive") => rt::regions_archive(args),
         Some("release") => release::run(args),
         Some("cdn") => cdn::run(args),
         Some("pack-convert") => pack::convert(args),
@@ -542,18 +558,15 @@ mod tests {
     #[test]
     #[cfg(unix)]
     fn a_wrong_stock_lean_stops_every_check() {
-        use std::os::unix::fs::PermissionsExt as _;
         let dir = std::env::temp_dir().join(format!("slean-wrong-stock-{}", std::process::id()));
         let toolchain = |name: &str, version: &str| {
             let bin = dir.join(name).join("bin");
             std::fs::create_dir_all(&bin).unwrap();
             let commit = slean_base::lean_release::GITHASH;
             let text = format!(
-                "#!/bin/sh\ncase $1 in --version) echo \"Lean (version {version}, x, commit {commit}, Release)\";; --print-prefix) dirname $(dirname $0);; *) echo \"unrecognized option '$1'\" >&2; exit 1;; esac\n"
+                "#!/bin/sh\ncase $1 in --version) echo \"Lean (version {version}, x, commit {commit}, Release)\";; --print-prefix) dirname $(dirname $0);; *) echo 'Unknown command line option' >&2; exit 1;; esac\n"
             );
-            std::fs::write(bin.join("lean"), text).unwrap();
-            let mode = std::fs::Permissions::from_mode(0o755);
-            std::fs::set_permissions(bin.join("lean"), mode).unwrap();
+            slean_test_env::script(&bin.join("lean"), &text);
             dir.join(name)
         };
         let (own, other) = (

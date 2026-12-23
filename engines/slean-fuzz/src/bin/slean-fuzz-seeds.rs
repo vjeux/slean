@@ -28,11 +28,6 @@ fn main() -> Result<(), String> {
     let oleans = seeds::oleans(&modules, &lib)?;
     write(&dir, "olean_region", &oleans)?;
     write(&dir, "olean_decode", &oleans)?;
-    write(
-        &dir,
-        "regions_archive",
-        &seeds::archives(&modules, &lib, &scratch)?,
-    )?;
     write(&dir, "json", &seeds::json())?;
     write(&dir, "repl", &seeds::repl())?;
     write(&dir, "lsp", &seeds::lsp())?;

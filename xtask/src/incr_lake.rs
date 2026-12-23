@@ -142,10 +142,6 @@ fn outputs(ws: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
                 .map_err(|e| e.to_string())?
                 .to_string_lossy()
                 .into_owned();
-            // The registry of the regions a build directory's runs mapped: no module's output.
-            if rel.ends_with(".slean-regions") {
-                continue;
-            }
             let bytes = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
             // A module's setup is Lake's input for its `lean` run, written before every run: one
             // that did not run again has its last run's, naming the artifacts that run read.

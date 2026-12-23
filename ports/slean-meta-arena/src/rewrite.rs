@@ -236,10 +236,10 @@ fn with_local_decl<C: SynthHost, T>(
         chk.ctx.mctx_mut().skip_name();
     }
     let x = chk.mk_local_decl(n, d, bi);
-    let before = C::local_instances(chk).len();
-    let r = crate::synth::with_new_local_instances(chk, &[x], 0).and_then(|_| k(chk, x));
-    C::local_instances(chk).truncate(before);
-    r
+    crate::synth::scoped(chk, |chk| {
+        crate::synth::open_binders(chk, &[x])?;
+        k(chk, x)
+    })
 }
 
 /// What [`rewrite`] answers: the metavariables the rule's telescope made (with their binders'
@@ -289,6 +289,8 @@ pub enum Outcome {
     MotiveNotTypeCorrect {
         /// The motive.
         motive: ExprId,
+        /// What `check` throws, if the engine can say it.
+        why: Option<crate::InferFailure>,
     },
     /// The motive is dependent: Meta throws "Motive is dependent" for the target `e`, whose type
     /// depends on the pattern `lhs`.
@@ -516,8 +518,15 @@ pub fn rewrite<C: SynthHost>(
         binder_names: names.clone(),
         outcome,
     };
-    if !crate::check::is_type_correct(chk, motive)? {
-        return Ok(failed(Outcome::MotiveNotTypeCorrect { motive }));
+    if let Err(err) = crate::check::check(chk, motive, crate::Transparency::All) {
+        let why = chk.ctx.mctx().infer_failure.filter(|f| f.1 == err.msg);
+        if !crate::caught(chk, &err) {
+            return Err(err);
+        }
+        return Ok(failed(Outcome::MotiveNotTypeCorrect {
+            motive,
+            why: why.map(|f| f.0),
+        }));
     }
     // The motive must not be dependent: `withLocalDecl `_a .default α fun a => isDefEq (←
     // inferType (eAbst.instantiate1 a)) eType`.
@@ -588,7 +597,7 @@ pub fn rewrite_rule<C: SynthHost>(
     crate::elab::synthesize_pending_insts(chk, &mut es, 0, false)?;
     let pending = es.pending_insts();
     let heq = crate::inst(chk, heq);
-    if occurs_mvar(chk, goal, heq) {
+    if !crate::assign::occurs_check(chk, goal, heq) {
         return decline("elabRewrite: the goal occurs in the rule");
     }
     let rewritten = rewrite(chk, heq, e, symm, cfg)?;
@@ -602,26 +611,4 @@ pub fn rewrite_rule<C: SynthHost>(
         skipped_hole_scopes: es.skipped_hole_scopes(),
         rewritten,
     })
-}
-
-/// `occursCheck mvarId e`'s question: whether the metavariable `m` occurs in `e` (instantiated).
-fn occurs_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, m: ExprId, e: ExprId) -> bool {
-    let mut todo = vec![e];
-    let mut seen = FxHashSet::default();
-    while let Some(x) = todo.pop() {
-        if x == m {
-            return true;
-        }
-        if !chk.st.expr(x).has_expr_mvar() || !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            ExprView::App(f, a) => todo.extend([f, a]),
-            ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => todo.extend([d, b]),
-            ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => todo.push(y),
-            _ => {}
-        }
-    }
-    false
 }

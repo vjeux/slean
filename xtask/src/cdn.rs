@@ -21,12 +21,13 @@ pub const USAGE: &str =
   cdn lake-files --workspace DIR --object FILE --out OUT
       Writes OUT, a tar.zst of the Lake files of FILE's modules in the built Lake workspace DIR:
       for each module, every file Lake wrote for it in its package's `.lake/build/lib/lean` and
-      `.lake/build/ir` but the module files the object holds (spec 035 DEC-13), at
+      `.lake/build/ir` but the module files the object holds and its setup file (spec 035 DEC-13), at
       `<package>/lib/lean/...` and `<package>/ir/...` (the workspace is its directory name).
   cdn build --workspace DIR --toolchain DIR --project PROJECT --out DIR
       Builds PROJECT's object and Lake files from the Lake workspace DIR with the slean toolchain
-      DIR (spec 035 FR18, FR22: a release's, or any whose Lean core is a package pack): `lake
-      build` there first, its modules built for stock Lean (SLEAN_PACK=0), then each `.olean`'s
+      DIR (spec 035 FR18, FR22: a release's, or any whose Lean core is a package pack), where stock
+      Lean compiled the modules (`lake exe cache get`, then its `lake build`; one that slean compiled
+      is refused): `lake build` there first, which should find all of them, then each `.olean`'s
       module pack merged into one package pack holding their Lake files (FR23) in compact
       encoding, OUT/PROJECT.slean, and their Lake files as OUT/PROJECT.lake.tar.zst (for an
       install with SLEAN_PACK=0); prints the `cdn publish` call that publishes both.
@@ -77,7 +78,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let file = PathBuf::from(args.value("object").ok_or("--object FILE")?);
             let out = PathBuf::from(args.value("out").ok_or("--out FILE")?);
             let (_, entry) = entry_of(&file, "")?;
-            let files = lake_files(&ws, &entry.modules)?;
+            let files = lake_files(&ws, &entry.modules, false)?;
             write_lake_files(&files, &out)?;
             eprintln!(
                 "cdn: {} Lake files of {} modules -> {}",
@@ -138,7 +139,7 @@ fn build(args: &Args) -> Result<(), String> {
             crate::release::MANIFEST
         ));
     }
-    let (object, lake) = build_project(&ws, &toolchain, project, &out)?;
+    let (object, lake) = build_with(&ws, &toolchain, project, &out, true)?;
     println!(
         "cargo xtask cdn publish --repo OWNER/REPO --object {project}={} --lake-files {project}={}",
         object.display(),
@@ -160,6 +161,17 @@ pub(crate) fn build_project(
     project: &str,
     out: &Path,
 ) -> Result<(PathBuf, PathBuf), String> {
+    build_with(ws, toolchain, project, out, false)
+}
+
+/// [`build_project`], of modules that stock Lean compiled alone (`stock_s`).
+fn build_with(
+    ws: &Path,
+    toolchain: &Path,
+    project: &str,
+    out: &Path,
+    stock_s: bool,
+) -> Result<(PathBuf, PathBuf), String> {
     let t = std::time::Instant::now();
     let st = slean_oracle::toolchain::users_command(toolchain.join("bin/lake"))
         .arg("build")
@@ -175,7 +187,7 @@ pub(crate) fn build_project(
         t.elapsed().as_secs_f64()
     );
     let libs = package_libs(ws)?;
-    let (object, files) = pack_object(ws, toolchain, project, out, &libs)?;
+    let (object, files) = pack_object(ws, toolchain, project, out, &libs, stock_s)?;
     let lake = out.join(format!("{project}.lake.tar.zst"));
     write_lake_files(&files, &lake)?;
     // DEC-5: the revisions it was built from, which `cdn publish` records in its entry.
@@ -206,7 +218,8 @@ fn pack_object(
     project: &str,
     out: &Path,
     libs: &[PathBuf],
-) -> Result<(PathBuf, Vec<(String, PathBuf)>), String> {
+    stock_s: bool,
+) -> Result<(PathBuf, LakeFiles), String> {
     use rayon::prelude::*;
     // spec 017 FR73: the object says that a slean with this one's number built its modules.
     let core = toolchain.join("lib/lean").join(slean_pack::install::CORE);
@@ -253,17 +266,10 @@ fn pack_object(
     drop(pack);
     modules.sort();
     modules.dedup();
-    let files = lake_files(ws, &modules)?;
-    let contents = files
-        .iter()
-        .map(|(name, path)| {
-            std::fs::read(path)
-                .map(|b| (name.clone(), b))
-                .map_err(|e| format!("{}: {e}", path.display()))
-        })
-        .collect::<Result<Vec<_>, String>>()?;
-    let raw = slean_pack::cdn::install::with_lake_files(&raw, contents)
+    let files = lake_files(ws, &modules, stock_s)?;
+    let raw = slean_pack::cdn::install::with_lake_files(&raw, files.clone())
         .map_err(|e| format!("{project}: {e}"))?;
+    names_no_path_of(ws, project, &raw)?;
     let raw_len = raw.len();
     let raw = slean_pack::raw::Pack::open(std::sync::Arc::new(raw))
         .map_err(|e| format!("{project}: {e}"))?;
@@ -352,7 +358,7 @@ fn get(args: &Args) -> Result<(), String> {
         .canonicalize()
         .map_err(|e| format!("{}: {e}", ws.display()))?;
     let packages = slean_pack::cdn::install::packages(&ws)?;
-    let fetcher = slean_pack::cdn::Fetcher::new(base);
+    let fetcher = slean_pack::cdn::Fetcher::new(base)?;
     let index = fetcher.fetch_index()?;
     // By name, or (DEC-5) the object for the revisions the workspace's manifest pins.
     let entry = match args.value("project") {
@@ -407,7 +413,7 @@ const NATIVE: [&str; 6] = ["c.o", "c.o.export", "c.o.noexport", "o", "so", "dyli
 /// The Lake files of `modules` in the built workspace `ws` (spec 035 DEC-13): (path in the archive,
 /// file), sorted. A module is found in the package whose `lib/lean` holds its `.olean`; one that
 /// no package holds (the toolchain's `Init`, `Lean`, ...) has none.
-fn lake_files(ws: &Path, modules: &[String]) -> Result<Vec<(String, PathBuf)>, String> {
+fn lake_files(ws: &Path, modules: &[String], stock_s: bool) -> Result<LakeFiles, String> {
     let packages = slean_pack::cdn::install::packages(ws)?;
     let mut listings: std::collections::HashMap<PathBuf, Vec<String>> = Default::default();
     let mut out = Vec::new();
@@ -441,6 +447,11 @@ fn lake_files(ws: &Path, modules: &[String]) -> Result<Vec<(String, PathBuf)>, S
                 if sub == "lib/lean" && MODULE_EXTS.contains(&ext) {
                     continue;
                 }
+                // (Lake writes it anew before each run of `lean`; it names every module file the module reads by
+                // its path on this machine, half a megabyte for a module of Mathlib)
+                if ext == "setup.json" {
+                    continue;
+                }
                 // Native code (a precompiled module's `.c.o.export`, its hash and trace) is never
                 // shipped: Lake compiles it again from the `.c` (spec 003 FR14).
                 if NATIVE
@@ -454,7 +465,14 @@ fn lake_files(ws: &Path, modules: &[String]) -> Result<Vec<(String, PathBuf)>, S
                 } else {
                     format!("{dir}/{name}")
                 };
-                out.push((format!("{pkg}/{sub}/{inner}"), d.join(name)));
+                let path = d.join(name);
+                let data = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                let data = if ext == "trace" {
+                    published_trace(&path, data, stock_s)?
+                } else {
+                    data
+                };
+                out.push((format!("{pkg}/{sub}/{inner}"), data));
             }
         }
     }
@@ -462,8 +480,71 @@ fn lake_files(ws: &Path, modules: &[String]) -> Result<Vec<(String, PathBuf)>, S
     Ok(out)
 }
 
+/// The Lake files of an object's modules: where each lies, `<package>/lib/lean/...` or `<package>/ir/...`, and
+/// what it holds.
+type LakeFiles = Vec<(String, Vec<u8>)>;
+
+/// The trace of a module as it is published, as Mathlib's cache writes it: without the command that built the
+/// module, which Lake logs there, and without the list of its inputs, which Lake only writes; both name paths
+/// of this machine. That of a module slean compiled is refused where only stock Lean's are wanted
+/// (`stock_s`; spec 035 FR22).
+fn published_trace(path: &Path, data: Vec<u8>, stock_s: bool) -> Result<Vec<u8>, String> {
+    let failed = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+    let text = String::from_utf8(data).map_err(|e| failed(&e))?;
+    if stock_s && slean_base::made::by(&text) != slean_base::made::By::Stock {
+        return Err(failed(
+            &"slean compiled this module; stock Lean's are published (RELEASE.md: `lake exe cache get`, then stock Lean's `lake build`)",
+        ));
+    }
+    let mut trace: serde_json::Value = serde_json::from_str(&text).map_err(|e| failed(&e))?;
+    let mut held = 0;
+    let command =
+        |e: &serde_json::Value| e["message"].as_str().is_some_and(|m| m.starts_with(".> "));
+    for (list, dropped) in [
+        ("log", &command as &dyn Fn(&serde_json::Value) -> bool),
+        ("inputs", &|_| true),
+    ] {
+        if let Some(list) = trace.get_mut(list).and_then(|l| l.as_array_mut()) {
+            held += list.iter().filter(|e| dropped(e)).count();
+            list.retain(|e| !dropped(e));
+        }
+    }
+    if held == 0 {
+        return Ok(text.into_bytes());
+    }
+    // (slean's number is a trace's first property: spec 017 FR73)
+    if let Some(trace) = trace.as_object_mut() {
+        trace.remove("slean");
+    }
+    let cleaned = serde_json::to_string_pretty(&trace).map_err(|e| failed(&e))?;
+    Ok(match text.starts_with(slean_base::made::trace_start()) {
+        true => format!("{}{}", slean_base::made::trace_start(), &cleaned[1..]).into_bytes(),
+        false => cleaned.into_bytes(),
+    })
+}
+
+/// An object is public, so nothing in it names a path of the machine that made it: neither the workspace's nor
+/// the user's.
+fn names_no_path_of(ws: &Path, project: &str, object: &[u8]) -> Result<(), String> {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let paths = [Some(ws.to_path_buf()), ws.canonicalize().ok(), home];
+    for path in paths.into_iter().flatten() {
+        let path = path.display().to_string();
+        if path.len() > 1
+            && let Some(at) = memchr::memmem::find(object, path.as_bytes())
+        {
+            let near = &object[at.saturating_sub(60)..(at + path.len() + 60).min(object.len())];
+            return Err(format!(
+                "{project}: the object names `{path}`, a path of this machine: {}",
+                String::from_utf8_lossy(near)
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Writes `files` as a deterministic tar (sorted, mtime 0, mode 0644, owner 0) through `zstd -19`.
-fn write_lake_files(files: &[(String, PathBuf)], out: &Path) -> Result<(), String> {
+fn write_lake_files(files: &[(String, Vec<u8>)], out: &Path) -> Result<(), String> {
     use std::io::Write;
     let part = out.with_extension("part");
     let mut zstd = std::process::Command::new("zstd")
@@ -475,8 +556,7 @@ fn write_lake_files(files: &[(String, PathBuf)], out: &Path) -> Result<(), Strin
     let written = (|| {
         let w = std::io::BufWriter::with_capacity(1 << 20, zstd.stdin.take().unwrap());
         let mut b = tar::Builder::new(w);
-        for (name, path) in files {
-            let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        for (name, data) in files {
             let mut h =
                 crate::release::header(tar::EntryType::Regular, 0o644, data.len() as u64, 0);
             b.append_data(&mut h, name, &data[..])
@@ -836,8 +916,8 @@ mod tests {
     }
 
     /// spec 035 DEC-13: a module's Lake files are every file Lake wrote for it in its package's
-    /// `lib/lean` and `ir` but the module files the object holds, under `<package>/...` (the
-    /// workspace is its directory name); a module no package holds has none.
+    /// `lib/lean` and `ir` but the module files the object holds and its setup file, under
+    /// `<package>/...` (the workspace is its directory name); a module no package holds has none.
     #[test]
     fn lake_files_are_every_file_but_the_stores() {
         let d = std::env::temp_dir().join(format!("slean-cdn-lake-{}", std::process::id()));
@@ -846,7 +926,7 @@ mod tests {
         let file = |p: &str| {
             let p = ws.join(p);
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-            std::fs::write(p, "x").unwrap();
+            std::fs::write(p, "{}").unwrap();
         };
         for ext in [
             "olean",
@@ -873,7 +953,7 @@ mod tests {
         file(".lake/packages/dep/.lake/build/lib/lean/D.olean");
         file(".lake/packages/dep/.lake/build/lib/lean/D.trace");
         let modules = ["A.B".to_string(), "D".to_string(), "Init".to_string()];
-        let names: Vec<String> = lake_files(&ws, &modules)
+        let names: Vec<String> = lake_files(&ws, &modules, true)
             .unwrap()
             .into_iter()
             .map(|(n, _)| n)
@@ -884,13 +964,52 @@ mod tests {
                 "dep/lib/lean/D.trace",
                 "ws/ir/A/B.c",
                 "ws/ir/A/B.c.hash",
-                "ws/ir/A/B.setup.json",
                 "ws/lib/lean/A/B.ilean",
                 "ws/lib/lean/A/B.olean.hash",
                 "ws/lib/lean/A/B.trace",
             ]
         );
         let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 035 FR22: what is published names no path of the machine that packs it, and only modules
+    /// that stock Lean compiled are packed for publishing.
+    #[test]
+    fn what_is_published_is_of_no_machine() {
+        let at = Path::new("A.trace");
+        let with = |log: &str, inputs: &str| {
+            format!("{{\"log\":\n [{log}],\n \"inputs\": [{inputs}],\n \"depHash\": \"1\"}}")
+        };
+        let trace = |log: &str| with(log, "");
+        let command =
+            r#"{"message": ".> LEAN_PATH=/h/u/ws /h/u/bin/lean A.lean", "level": "trace"}"#;
+        let said = r#"{"message": "said", "level": "info"}"#;
+        let same = trace(said);
+        let kept = published_trace(at, same.clone().into_bytes(), true).unwrap();
+        assert_eq!(kept, same.as_bytes());
+        let input = r#"["/h/u/ws/A.lean", "83fa408337e45c25"]"#;
+        let both = with(&format!("{command},\n  {said}"), input);
+        let cleaned = published_trace(at, both.into_bytes(), true).unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&cleaned).unwrap();
+        assert_eq!(v["log"].as_array().unwrap().len(), 1);
+        assert_eq!(v["depHash"], "1");
+        let ws = Path::new("/h/u/ws");
+        assert!(names_no_path_of(ws, "p", &cleaned).is_ok());
+        assert!(names_no_path_of(ws, "p", command.as_bytes()).is_err());
+        let ours = format!("{}{}", slean_base::made::trace_start(), &same[1..]);
+        assert!(published_trace(at, ours.clone().into_bytes(), true).is_err());
+        assert!(published_trace(at, ours.into_bytes(), false).is_ok());
+        let ours = format!(
+            "{}{}",
+            slean_base::made::trace_start(),
+            &trace(command)[1..]
+        );
+        let cleaned = published_trace(at, ours.into_bytes(), false).unwrap();
+        let cleaned = String::from_utf8(cleaned).unwrap();
+        assert_eq!(slean_base::made::by(&cleaned), slean_base::made::By::Us);
+        assert!(serde_json::from_str::<serde_json::Value>(&cleaned).is_ok());
+        assert!(!cleaned.contains("/h/u"));
+        assert_eq!(cleaned.matches("\"slean\"").count(), 1);
     }
 
     /// spec 035 FR15, FR18: a first publish creates the channel's release (never the latest), uploads

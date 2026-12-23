@@ -92,7 +92,7 @@ const INITIALIZERS: &[(&str, &str)] = &[
     ),
     (
         "NotHeld",
-        "initialize\n  unless ← System.FilePath.pathExists \"@.started\" do\n    IO.FS.writeFile \"@.started\" \"\"\n    let _ ← IO.asTask $ do\n      while !(← System.FilePath.pathExists \"@.go\") do IO.sleep 50\n      IO.FS.writeFile \"@/NotHeld\" \"late\"",
+        "initialize\n  unless ← System.FilePath.pathExists \"@.started\" do\n    IO.FS.writeFile \"@.started\" \"\"\n    let _ ← IO.asTask $ do\n      while !(← System.FilePath.pathExists \"@.go\") do IO.sleep 50\n      IO.FS.writeFile \"@/NotHeld\" \"late\"\n      IO.eprintln \"INIT NotHeld\"",
     ),
     ("NoTask", "initialize do %"),
     (
@@ -113,17 +113,17 @@ const UNTIL_LAST: &str = "while !(← System.FilePath.pathExists \"@.go\") do IO
 const LAST: &str = "#eval IO.FS.writeFile \"@.go\" \"\"\n#eval IO.sleep 2000\n#eval show IO Unit from do\n  let files := (← System.FilePath.readDir \"@\").map (·.fileName)\n  let mut text := \"\"\n  for f in files.qsort (· < ·) do\n    text := text ++ s!\"{f}: {← IO.FS.readFile (\"@/\" ++ f)}\\n\"\n  IO.FS.writeFile \"@.txt\" text\n";
 
 /// Runs `exe args` in `dir`: its exit code (none when it wasn't done after `limit`: it is killed) and what
-/// it printed.
-fn run(
+/// it printed, through the file `log`.
+pub(super) fn run(
     dir: &Path,
+    log: &Path,
     exe: &Path,
     args: &[&str],
     env: &[(&str, &str)],
     limit: Duration,
 ) -> Result<(Option<i32>, String), String> {
     let at = |e: std::io::Error| format!("{}: {e}", exe.display());
-    let log = dir.join("log.txt");
-    let out = std::fs::File::create(&log).map_err(at)?;
+    let out = std::fs::File::create(log).map_err(at)?;
     let mut child = Command::new(exe)
         .args(args)
         .current_dir(dir)
@@ -145,7 +145,7 @@ fn run(
         }
         std::thread::sleep(Duration::from_millis(20));
     };
-    let text = std::fs::read(&log).map_err(at)?;
+    let text = std::fs::read(log).map_err(at)?;
     Ok((code, String::from_utf8_lossy(&text).into_owned()))
 }
 
@@ -233,7 +233,14 @@ pub(super) fn wrong(
             let mut codes = Vec::new();
             let mut printed = String::new();
             let mut ran = |exe: &Path, args: &[&str]| -> Result<(), String> {
-                let (code, out) = run(&ws, exe, args, &env, Duration::from_secs(120))?;
+                let (code, out) = run(
+                    &ws,
+                    &ws.join("log.txt"),
+                    exe,
+                    args,
+                    &env,
+                    Duration::from_secs(120),
+                )?;
                 codes.push(code);
                 printed.push_str(&out);
                 Ok(())
