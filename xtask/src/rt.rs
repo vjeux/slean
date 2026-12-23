@@ -247,6 +247,13 @@ struct Ctx {
     update_expected: bool,
 }
 
+/// The machine's C compiler: clang, which Lean's own programs are built by, or `cc`, which is wherever Rust links anything. (Dec 23:
+/// 89 of these tests failed on a machine without clang, and nothing of slean's was wrong.)
+fn c_compiler() -> &'static str {
+    let there = |c: &str| Command::new(c).arg("--version").output().is_ok();
+    if there("clang") { "clang" } else { "cc" }
+}
+
 fn run_tool(cmd: &mut Command, what: &str) -> Result<(), String> {
     let out = cmd.output().map_err(|e| format!("{what}: {e}"))?;
     if !out.status.success() {
@@ -315,15 +322,15 @@ fn run_test_core(ctx: &Ctx, file: &str, test: &Path) -> Result<Outcome, String> 
     let lib = ctx.toolchain.join("lib").join("lean");
     if ctx.runtime_slean {
         let obj = work.join("test.o");
-        let mut cc = Command::new("clang");
+        let mut cc = Command::new(c_compiler());
         cc.args(["-c", "-O3", "-DNDEBUG", "-fPIC"])
             .arg("-I")
             .arg(&ctx.include)
             .arg(&c_file)
             .arg("-o")
             .arg(&obj);
-        run_tool(&mut cc, "clang -c")?;
-        let mut ld = Command::new("clang");
+        run_tool(&mut cc, "the C compiler")?;
+        let mut ld = Command::new(c_compiler());
         ld.arg("-o")
             .arg(&exe)
             .arg(&obj)
@@ -564,7 +571,7 @@ fn build_variant(ctx: &Ctx, c_file: &Path, work: &Path, slean: bool) -> Result<P
     } else {
         ctx.toolchain.join("include")
     };
-    let mut cc = Command::new("clang");
+    let mut cc = Command::new(c_compiler());
     cc.arg("-c")
         .args(LEANC_CFLAGS)
         .arg("-I")
@@ -572,10 +579,10 @@ fn build_variant(ctx: &Ctx, c_file: &Path, work: &Path, slean: bool) -> Result<P
         .arg(c_file)
         .arg("-o")
         .arg(&obj);
-    run_tool(&mut cc, "clang -c")?;
+    run_tool(&mut cc, "the C compiler")?;
     let t = &ctx.toolchain;
     let lib = t.join("lib").join("lean");
-    let mut ld = Command::new("clang");
+    let mut ld = Command::new(c_compiler());
     ld.arg("-o")
         .arg(&exe)
         .arg(&obj)
