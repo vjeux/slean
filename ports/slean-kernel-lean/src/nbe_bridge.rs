@@ -2831,6 +2831,9 @@ fn set_value(c: &mut ConstantInfo, value: ExprId) {
 /// past 2^64).
 pub(crate) struct Enc<'t, T: Terms> {
     t: &'t T,
+    /// Whether `t` marks a root string that begins with a NUL, as every store does that this bridge
+    /// fills ([`encode_root_str`]).
+    marked: bool,
     names: FxHashMap<NameId, Name>,
     levels: FxHashMap<LevelId, Level>,
     exprs: FxHashMap<ExprId, Expr>,
@@ -2842,14 +2845,25 @@ pub(crate) struct Enc<'t, T: Terms> {
 }
 
 impl<'t, T: Terms> Enc<'t, T> {
+    /// For a store that this bridge filled.
     pub(crate) fn new(t: &'t T) -> Self {
         Enc {
             t,
+            marked: true,
             names: FxHashMap::default(),
             levels: FxHashMap::default(),
             exprs: FxHashMap::default(),
             fvars: FxHashMap::default(),
             kvs: None,
+        }
+    }
+
+    /// For the store of an export file: its names are as the file spells them, so a NUL in front is the
+    /// name's own (spec 014 FR20).
+    pub(crate) fn of_export(t: &'t T) -> Self {
+        Enc {
+            marked: false,
+            ..Enc::new(t)
         }
     }
 
@@ -2859,7 +2873,7 @@ impl<'t, T: Terms> Enc<'t, T> {
         }
         let o = match self.t.name_view(n) {
             NameView::Anonymous => Name::anonymous(),
-            NameView::Str(NameId::ANONYMOUS, s) => decode_root_str(self.t.str(s)),
+            NameView::Str(NameId::ANONYMOUS, s) if self.marked => decode_root_str(self.t.str(s)),
             NameView::Str(p, s) => {
                 let p = self.name(p);
                 Name::str(p, LString::new(self.t.str(s)))
