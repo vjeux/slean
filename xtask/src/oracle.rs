@@ -106,9 +106,9 @@ struct OracleArgs {
     /// build stops within seconds; the rest are reported not run.
     #[arg(long)]
     fail_fast: bool,
-    /// Every item must pass: one that fails, declines, times out or errors fails the run (spec
-    /// 040 FR20; batch-check and the nightly run Mathlib with it). Without it, only cross-check
-    /// mismatches and `--baseline` regressions do.
+    /// Every item must pass: one that declines fails the run too (spec 040 FR20; batch-check and the
+    /// nightly run Mathlib with it). Without it, one that fails, times out or errors does, and with
+    /// `--baseline` only one that is new or passed there.
     #[arg(long)]
     strict: bool,
     /// A variant of slean's environment (`KEY=VALUE`, repeatable; e.g. `SLEAN_JIT=1`): one run
@@ -1155,10 +1155,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         println!("no regressions against {}", b.display());
     }
-    if a.strict {
-        report.strict_verdict()?;
+    match (a.strict, &a.baseline) {
+        (true, _) => report.strict_verdict(),
+        (false, Some(_)) => Ok(()),
+        (false, None) => report.verdict(),
     }
-    Ok(())
 }
 
 /// The Mathlib canary's file (spec 040 FR23).
