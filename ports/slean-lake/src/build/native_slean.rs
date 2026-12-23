@@ -124,10 +124,13 @@ pub fn say_where_the_setup_is(m: &Obj) -> std::io::Result<()> {
 
 /// The hashes of the parts ([`Part::LEVELS`]) of module `m`, held at `held`, as Lake's `u64` hashes. A module's own pack
 /// records them itself (the trace may be that of the build before: Lake writes the new one after this). For a module of
-/// its package's pack they are in the trace that the install wrote with it. Where neither says them, the parts are made
-/// from the pack, and hashed.
-pub fn part_hashes(m: &Obj, held: &Held) -> Result<HashMap<Part, PartHash>, String> {
+/// its package's pack they are in the trace that the install wrote with it. Where neither says them, or the build believes
+/// no record (`trust` is false: `lake build --rehash`), the parts are made from the pack, and hashed. (Of a package's
+/// pack a module's record is believed by `--rehash` too: its modules are one file with one content id, and making the
+/// files of one takes as long as thawing them all.)
+pub fn part_hashes(m: &Obj, held: &Held, trust: bool) -> Result<HashMap<Part, PartHash>, String> {
     let recorded = match held {
+        Held::Own(_) if !trust => None,
         Held::Own(_) => slean_pack::held::part_hashes(held)
             .map(|t| t.into_iter().map(|(p, h)| (p, PartHash::new(h))).collect()),
         Held::Package(..) => recorded_part_hashes(&path(&md::trace_file(m.clone()))),
@@ -144,10 +147,21 @@ pub fn part_hashes(m: &Obj, held: &Held) -> Result<HashMap<Part, PartHash>, Stri
             .join()
             .map_err(|_| "decoding panicked".to_string())
     })??;
-    Ok(files
+    let found: HashMap<Part, u64> = files
         .iter()
-        .map(|(p, b)| (*p, PartHash::new(crate::build::trace::of_bytes(b))))
-        .collect())
+        .map(|(p, b)| (*p, crate::build::trace::of_bytes(b)))
+        .collect();
+    // (as stock Lake writes a file's `.hash` again. A build that puts another pack in this one's place meanwhile gets these
+    // hashes, and builds the module again next time.)
+    if let (Held::Own(pack), Some(said)) = (held, slean_pack::held::part_hashes(held)) {
+        let is = |(p, h): &(Part, u64)| (*p, found.get(p).copied().unwrap_or(*h));
+        let now: Vec<_> = said.iter().map(is).collect();
+        if now != said {
+            slean_pack::held::record_part_hashes(pack, &now)?;
+        }
+    }
+    let of = |(p, h)| (p, PartHash::new(h));
+    Ok(found.into_iter().map(of).collect())
 }
 
 /// The hashes of a module's parts as the trace in the file `trace` records them, among its outputs (`o`, `rs`, `r`).

@@ -448,7 +448,10 @@ pub fn read_pack(path: &Path) -> Option<Records> {
 /// The pack at `path` locked (by `how`) against the other processes that fill its records, as long
 /// as the file is open; against none where the file system has no locks. (Windows' locks keep every
 /// other handle from the file's bytes, this process's own too.)
-fn lock(path: &Path, how: fn(&std::fs::File) -> std::io::Result<()>) -> Option<std::fs::File> {
+pub(crate) fn lock(
+    path: &Path,
+    how: fn(&std::fs::File) -> std::io::Result<()>,
+) -> Option<std::fs::File> {
     if cfg!(windows) {
         return None;
     }

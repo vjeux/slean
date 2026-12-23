@@ -628,6 +628,37 @@ pub fn part_hashes(held: &Held) -> Option<Vec<(Part, u64)>> {
     own.then(|| adapter::part_hashes(&pack))?
 }
 
+/// spec 017 FR50: a module's own pack at `path` that records `hashes` of its parts from now on: they are what its parts
+/// have, and it said something else, being put there by hand. It's written again beside, and takes the place of the one
+/// there, with its time: whoever has that one open or mapped keeps it.
+pub fn record_part_hashes(path: &Path, hashes: &[(Part, u64)]) -> Result<(), String> {
+    let at = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+    let _alone = crate::lake_traces::lock(path, std::fs::File::lock);
+    let pack = install::open(path).map_err(|e| at(&e))?;
+    let time = std::fs::metadata(path).and_then(|m| slean_base::file::written(&m));
+    let time = time.map_err(|e| at(&e))?;
+    let sections = pack.sections.iter().map(|s| crate::write::Section {
+        kind: s.kind,
+        level: s.level,
+        rows: s.rows,
+        bytes: pack.bytes()[s.range.clone()].to_vec(),
+    });
+    let mut sections: Vec<_> = sections.collect();
+    let record = adapter::part_hashes_section(crate::records::record_of_part_hashes(hashes));
+    let its = sections.iter_mut().find(|s| s.kind == record.kind);
+    *its.ok_or_else(|| at(&"no record of its parts' hashes"))? = record;
+    let (bytes, _) = crate::write::bytes_as(pack.profile, &pack.toolchain, &sections);
+    slean_base::observe::mutate("write", path);
+    slean_base::replace::replace_with(path, |new| {
+        std::fs::write(new, &bytes)?;
+        std::fs::File::options()
+            .write(true)
+            .open(new)?
+            .set_modified(time)
+    })
+    .map_err(|e| at(&e))
+}
+
 /// spec 017 FR48: what a module's own pack records of its content, for its key ([`slean_base::modname`]):
 /// Lake's hashes of its part files ([`part_hashes_bytes`]), as `lean -o` recorded them. A proof-term
 /// cache entry that names an import by them is still good when the same module is written again.

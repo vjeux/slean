@@ -35,6 +35,7 @@ mod own_libraries;
 mod own_process;
 #[cfg(target_os = "linux")]
 mod reads_of_the_world;
+mod rehash;
 mod taken_back;
 mod taken_over;
 mod traces;
@@ -7548,6 +7549,20 @@ fn step_134(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 135 of [`run`].
+fn step_135(check: &Check) -> Result<(), String> {
+    // 135. A module's file under another one's hash, and `lake build --rehash` (spec 017 FR50): see [`rehash`].
+    let dir = check.scratch.join("rehash");
+    let wrong = rehash::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        135,
+        "`lake build --rehash` believes no record of what a module's file holds (spec 017 FR50)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 140 of [`run`].
 fn step_140(check: &Check) -> Result<(), String> {
     // 140. A module that changes Lean's list of environment extensions (spec 015 FR98): see [`code_exts`].
@@ -8057,6 +8072,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (132, step_132),
     (133, step_133),
     (134, step_134),
+    (135, step_135),
     (140, step_140),
     (131, step_131),
     (139, step_139),

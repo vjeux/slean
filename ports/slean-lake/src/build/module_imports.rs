@@ -5863,7 +5863,8 @@ fn native_artifacts_in(
     held: &crate::slean_files::Held,
     name: &str,
 ) -> Result<Obj, crate::util::elog::Failed> {
-    let parts = match crate::build::native_slean::part_hashes(m, held) {
+    let trust = jm.trust_hash();
+    let parts = match crate::build::native_slean::part_hashes(m, held, trust) {
         Ok(p) => p,
         Err(e) => return Err(jm.log.error(&e)),
     };
