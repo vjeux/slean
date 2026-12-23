@@ -90,19 +90,18 @@ mod tests {
             deeper(left());
             first
         };
-        let thread = || std::thread::Builder::new().stack_size(2 << 20);
-        let ends = &std::sync::Barrier::new(2);
-        let lows = std::thread::scope(|s| {
-            let threads = [(); 2].map(|()| {
-                let run = move || {
-                    let low = run();
-                    ends.wait();
-                    low
-                };
-                thread().spawn_scoped(s, run).unwrap()
-            });
-            threads.map(|t| t.join().unwrap())
+        let ends = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let threads = [(); 2].map(|()| {
+            let ends = ends.clone();
+            let run = move || {
+                let low = run();
+                ends.wait();
+                low
+            };
+            let thread = std::thread::Builder::new().stack_size(2 << 20);
+            thread.spawn(run).unwrap()
         });
+        let lows = threads.map(|t| t.join().unwrap());
         assert_ne!(lows[0], lows[1]);
     }
 }

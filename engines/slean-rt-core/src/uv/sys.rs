@@ -1286,12 +1286,7 @@ mod win_imp {
     }
 
     pub fn cpu_info() -> Result<Vec<CpuInfo>, c_int> {
-        use windows_sys::Win32::System::SystemInformation::{GetSystemInfo, SYSTEM_INFO};
-        // SAFETY: `SYSTEM_INFO` is a plain C struct; `GetSystemInfo` initializes it.
-        let mut si: SYSTEM_INFO = unsafe { core::mem::zeroed() };
-        // SAFETY: `si` is writable.
-        unsafe { GetSystemInfo(&mut si) };
-        let count = si.dwNumberOfProcessors.max(1) as usize;
+        let count = slean_base::concurrency::machine_processors();
         let model = slean_base::env::PROCESSOR_IDENTIFIER
             .text()
             .unwrap_or_else(|| "unknown".to_string())

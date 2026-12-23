@@ -236,6 +236,8 @@ pub struct Session {
     /// spec 010 FR77: how many workers stock Lean has for its tasks, if it is a module's ([`Session::workers`]);
     /// -1 where it isn't one, and 0 for `-j0`.
     workers: AtomicI64,
+    /// spec 010 FR58: how many threads its `lean` was told to use (`-j`), 0 where it wasn't.
+    threads: AtomicUsize,
     /// What others are to be told should it be stopped ([`Session::if_stopped`]).
     if_stopped: Mutex<Vec<Box<dyn FnOnce() + Send>>>,
     /// spec 044 FR48: whether other runs share the process ([`Session::shares_process`]).
@@ -308,6 +310,7 @@ impl Session {
             interrupted: AtomicBool::new(false),
             stop: crate::stop::State::new(),
             workers: AtomicI64::new(-1),
+            threads: AtomicUsize::new(0),
             if_stopped: Mutex::default(),
             shares: AtomicBool::new(false),
             place: AtomicU8::new(STAYS),
@@ -339,6 +342,12 @@ impl Session {
         self.shares.store(true, Ordering::Release);
         let place = if may_leave { MAY_LEAVE } else { STAYS };
         self.place.store(place, Ordering::Release);
+    }
+
+    /// spec 010 FR58: the session's `lean` was given `-j n`: what its threads spread takes at most `n` of them.
+    pub(crate) fn set_threads(&self, n: usize) {
+        self.threads.store(n, Ordering::Relaxed);
+        slean_base::concurrency::keep_to(n);
     }
 
     /// spec 010 FR77: the session is a module's, whose `lean` has `n` workers in stock Lean.
@@ -818,12 +827,14 @@ impl Bound {
 /// Binds `s`, or no session, to the calling thread: the binding it replaces.
 fn rebind(s: Option<Arc<Session>>) -> Option<Arc<Session>> {
     let id = s.as_ref().map_or(0, |s| s.id);
+    let threads = s.as_ref().map_or(0, |s| s.threads.load(Ordering::Relaxed));
     // spec 044 FR10: what a signal handler reads names a session `CURRENT` holds, or none
     crate::stop::bound(std::ptr::null());
     let here = s.as_ref().map_or(std::ptr::null(), Arc::as_ptr);
     let old = CURRENT.with(|c| std::mem::replace(&mut *c.borrow_mut(), s));
     crate::stop::bound(here);
     slean_base::session_cache::follow(id);
+    slean_base::concurrency::keep_to(threads);
     old
 }
 

@@ -69,6 +69,23 @@ pub fn has_room_for(size: usize) -> bool {
     }
 }
 
+/// The machine's processors that are online, whichever of them this process may use. `None` where the system fails to
+/// say.
+pub fn processors_online() -> Option<usize> {
+    #[cfg(unix)]
+    // SAFETY: `sysconf` has no preconditions.
+    let n = unsafe { libc::sysconf(libc::_SC_NPROCESSORS_ONLN) };
+    #[cfg(windows)]
+    // SAFETY: `SYSTEM_INFO` is a plain C struct, which `GetSystemInfo` fills in.
+    let n = unsafe {
+        use windows_sys::Win32::System::SystemInformation::{GetSystemInfo, SYSTEM_INFO};
+        let mut info: SYSTEM_INFO = core::mem::zeroed();
+        GetSystemInfo(&mut info);
+        info.dwNumberOfProcessors
+    };
+    usize::try_from(n).ok().filter(|&n| n > 0)
+}
+
 #[cfg(test)]
 mod tests {
     /// spec 010 FR65: a thread's stack holds its locals, has at least the size that was asked for, and is another one
@@ -76,26 +93,31 @@ mod tests {
     #[test]
     fn a_thread_is_on_the_stack_that_the_system_names() {
         let asked = 3 << 20;
-        let (started, wait) = (std::sync::mpsc::channel(), std::sync::Barrier::new(4));
-        std::thread::scope(|s| {
-            for _ in 0..4 {
-                let (say, wait) = (started.0.clone(), &wait);
-                let thread = std::thread::Builder::new().stack_size(asked);
-                let run = move || {
-                    let here = 0u8;
-                    let (low, size) = super::stack().expect("its stack");
-                    assert!((low..low + size).contains(&(&raw const here).addr()));
-                    assert!(size >= asked, "{size}");
-                    say.send(low).unwrap();
-                    wait.wait();
-                };
-                thread.spawn_scoped(s, run).unwrap();
-            }
+        let all_there = std::sync::Arc::new(std::sync::Barrier::new(4));
+        let threads = [(); 4].map(|()| {
+            let all_there = all_there.clone();
+            let run = move || {
+                let here = 0u8;
+                let (low, size) = super::stack().expect("its stack");
+                assert!((low..low + size).contains(&(&raw const here).addr()));
+                assert!(size >= asked, "{size}");
+                all_there.wait();
+                low
+            };
+            let thread = std::thread::Builder::new().stack_size(asked);
+            thread.spawn(run).unwrap()
         });
-        let mut lows: Vec<usize> = started.1.try_iter().collect();
+        let mut lows = threads.map(|t| t.join().unwrap()).to_vec();
         lows.sort();
         lows.dedup();
         assert_eq!(lows.len(), 4);
+    }
+
+    /// spec 010 FR58: the machine has all the processors that this process may use.
+    #[test]
+    fn a_process_uses_some_of_the_machines_processors() {
+        let used = std::thread::available_parallelism().unwrap().get();
+        assert!(super::processors_online().expect("a number") >= used);
     }
 
     /// spec 010 FR21: there is room for a stack of Lean's, and for no more than an address can name.
