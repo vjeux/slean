@@ -34,6 +34,12 @@ precompileModules = true
 name = "Answers"
 precompileModules = true
 
+# Lake takes `dep`'s library of this name for this one: `DepUtils` has the extern, and `UtilsDefines` the definition.
+[[lean_lib]]
+name = "Utils"
+roots = ["UtilsDefines", "FailsUtils"]
+precompileModules = true
+
 # In memory beside them.
 [[lean_lib]]
 name = "Plain"

@@ -528,7 +528,11 @@ pub(crate) fn import_libs(
     let is_archived: Vec<bool> = units.iter().map(Unit::is_archived).collect();
     let roots = roots(
         &order.imports,
-        |i| ModKey(Name::cast_ref(field(units[i].lib(), 1)).clone()),
+        |i| {
+            let name = |o: &Obj, at| ModKey(Name::cast_ref(field(o, at)).clone());
+            let lib = units[i].lib();
+            (name(field(lib, 0), 2), name(lib, 1))
+        },
         |i| is_archived[i],
         |i| named.contains(&i),
         |i| native_precompile::needs_c(units[i].lib(), &modules[i]),
@@ -571,7 +575,8 @@ pub(crate) fn import_libs(
 
 /// Which libraries are shared libraries for a reason of their own, `imports` saying what each imports: one that needs C
 /// code (`needs_c`) or that the lakefile names (`is_named`), and one that has a function for C code (`exports`) where
-/// one that it imports needs C code, or a module of its own library (`library`): that code may call it. Not where any
+/// one that it imports needs C code, or a module of its own library (`library`, its package's too, as two may have a
+/// library of one name, which Lake then takes for one): that code may call it. Not where any
 /// other needs C code: an extern there would get what this one happens to export under its name. What they import is
 /// shared with them. An archive's library (`is_archived`) is never linked, nor is what imports it: all of
 /// those are in memory (spec 031 FR18).
