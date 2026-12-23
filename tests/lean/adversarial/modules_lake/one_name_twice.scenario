@@ -64,6 +64,7 @@ unsafe def bothUnsafe (a b : Array Syntax) : CommandElabM Unit := do
 @[implemented_by bothUnsafe] opaque both (a b : Array Syntax) : CommandElabM Unit
 
 elab "first_these " a:command+ "then_these " b:command+ "done" : command => both a b
+--! alone Twice/Taken.lean
 --! file Twice/Uses.lean
 import Twice.Taken
 
