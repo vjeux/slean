@@ -1,3 +1,4 @@
+-- min-lean: 4.35.0 (`Std.WP` is new there)
 import Lean
 import Std.WP
 /-!
