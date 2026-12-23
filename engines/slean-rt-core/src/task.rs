@@ -290,6 +290,15 @@ impl State {
         }
     }
 
+    /// Whether the worker that looks after the queue looks again, by itself, later than in `within`, when a queued task may
+    /// run.
+    fn looks_later(&self, within: Option<Duration>) -> bool {
+        let at = within.map(|d| Instant::now() + d);
+        let looks = self.looker.as_ref().map(|l| l.until);
+        at.zip(looks)
+            .is_some_and(|(at, until)| until.is_none_or(|until| until > at))
+    }
+
     /// The queued task that a standard worker runs next, by priority, among those that stock Lean would have a worker for.
     /// One whose module has its workers already waits where it is: in stock Lean it holds up no other module's tasks, and
     /// none of Lake's.
@@ -337,7 +346,7 @@ impl State {
         // task runs beside them in the end, where its own process would have run it all along)
         let next = match longest {
             Some(_) => next,
-            None => self.first_of(true).ok_or(None)?,
+            None => self.first_of(true).ok_or(kept_for)?,
         };
         let times = 2u32.saturating_pow(self.long);
         let after = HELD_BACK.saturating_mul(times).min(HELD_BACK_AT_MOST);
@@ -687,11 +696,16 @@ impl TaskManager {
                 },
             );
             st.queue(prio as usize, whose, t);
-            if st.has_seat(whose.session, st.starting_std_workers).is_ok() {
-                self.wake_or_spawn();
-            } else if !(st.with_worker_left(whose).is_some() && self.wake_looker(st, false)) {
-                // (a worker that ends its task takes it, or the one looking after the queue does;
-                // a task whose module is full wakes nobody, however many of them are queued)
+            let kept_for = match st.has_seat(whose.session, st.starting_std_workers) {
+                Ok(()) => return self.wake_or_spawn(),
+                Err(kept_for) => kept_for,
+            };
+            // (a worker that ends its task takes it, or the one looking after the queue does, which has to look by the time
+            // that a seat isn't kept for another module any more; a task whose module is full wakes nobody, however many
+            // of them are queued)
+            let told = st.with_worker_left(whose).is_some()
+                && self.wake_looker(st, st.looks_later(kept_for));
+            if !told {
                 self.keep_watch();
             }
         }
@@ -1033,9 +1047,8 @@ impl TaskManager {
                     Ok(next) => next,
                     // spec 010 FR85: somebody looks after the queue already: this one is as good as idle. That one looks again
                     // now if it would do so later than this one: a task that ended may have brought the time nearer.
-                    Err(at_most) if let Some(l) = &st.looker => {
-                        let mine = at_most.map(|d| Instant::now() + d);
-                        if mine.is_some_and(|at| l.until.is_none_or(|until| until > at)) {
+                    Err(at_most) if st.looker.is_some() => {
+                        if st.looks_later(at_most) {
                             self.queue_cv.notify_one();
                         }
                         let after = collect_in.map(|after| {
