@@ -334,6 +334,7 @@ engines/slean-rt-core/src/io.rs	Stream::flush	libc::fflush	process	a C stream th
 engines/slean-rt-core/src/io.rs	Stream::get_line	libc::feof	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::get_line	libc::ferror	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::is_a_file	libc::fstat	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
+engines/slean-rt-core/src/io.rs	Stream::is_eof	libc::feof	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::is_tty	libc::isatty	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::lock	libc::flock	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::read	libc::feof	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
