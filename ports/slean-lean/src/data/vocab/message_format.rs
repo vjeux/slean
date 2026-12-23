@@ -249,6 +249,19 @@ fn mk_ctx(
 fn empty_lctx() -> LocalContext {
     crate::data::vocab::local_context::mk_empty(Obj::boxed(0))
 }
+/// `process` in `Kernel.Exception.toMessageData`'s `declTypeMismatch`, which Lean's compiler makes a function of its own.
+#[lean_obj::lean_export("Lean.Kernel.Exception.toMessageData._lam_0")]
+pub fn decl_type_mismatch(given_type: Expr, n: Name, expected: Expr) -> MessageData {
+    use Piece::{M, S};
+    m_bang(vec![
+        S("(kernel) declaration type mismatch, '"),
+        M(crate::data::vocab::message::message_of_name(n)),
+        S("' has type"),
+        M(indent_expr(&given_type)),
+        S("\nbut it is expected to have type"),
+        M(indent_expr(&expected)),
+    ])
+}
 /// `Kernel.Exception.toMessageData e opts`.
 #[lean_obj::lean_export("Lean.Kernel.Exception.toMessageData")]
 pub fn kernel_exception_to_message_data(
@@ -283,25 +296,13 @@ pub fn kernel_exception_to_message_data(
             decl,
             given_type,
         } => {
-            let process = |n: &Name, expected: &Expr| {
-                m_bang(vec![
-                    S("(kernel) declaration type mismatch, '"),
-                    M(name(n)),
-                    S("' has type"),
-                    M(indent_expr(given_type)),
-                    S("\nbut it is expected to have type"),
-                    M(indent_expr(expected)),
-                ])
+            let of = |cv: &lean_types::lean::declaration::ConstantVal| {
+                let (n, expected) = (cv.name().clone(), cv.r#type().clone());
+                decl_type_mismatch(given_type.clone(), n, expected)
             };
             let msg = match decl.view() {
-                DeclarationView::DefnDecl { val } => {
-                    let cv = val.to_constant_val();
-                    process(cv.name(), cv.r#type())
-                }
-                DeclarationView::ThmDecl { val } => {
-                    let cv = val.to_constant_val();
-                    process(cv.name(), cv.r#type())
-                }
+                DeclarationView::DefnDecl { val } => of(val.to_constant_val()),
+                DeclarationView::ThmDecl { val } => of(val.to_constant_val()),
                 _ => lit("(kernel) declaration type mismatch"),
             };
             mk_ctx(env, empty_lctx(), opts, msg)

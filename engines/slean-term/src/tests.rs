@@ -16,6 +16,10 @@ fn names_hash_like_lean() {
     assert_eq!(b.name_to_string(add), "Nat.add");
     let n = b.mk_name_from_dotted("_private.0.x");
     assert_eq!(b.name_to_string(n), "_private.0.x");
+    let empty = b.mk_name_str(add, "");
+    let below = b.mk_name_str(empty, "x y");
+    assert_eq!(b.name_to_string(below), "Nat.add.«».x y");
+    assert_eq!(b.name_to_string(NameId::ANONYMOUS), "[anonymous]");
     assert!(matches!(
         b.name_view(b.name_view(n).prefix()),
         NameView::Num(_, NameNumber::Small(0))

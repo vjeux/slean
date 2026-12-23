@@ -588,26 +588,6 @@ static CHECK_COUNTER: AtomicU64 = AtomicU64::new(1);
 /// with why it stopped the candidate (`timeout`, `cancelled`).
 pub const INTERRUPTED: &str = "interrupted";
 
-/// A short description of a kernel exception.
-fn kernel_exception_text(e: &lean_types::lean::environment::Exception) -> String {
-    use lean_types::lean::environment::ExceptionView as K;
-    let name = |n: &Name| {
-        crate::server::support::name_to_string(n)
-            .as_str()
-            .to_string()
-    };
-    match e.view() {
-        K::UnknownConstant { name: n, .. } => format!("unknown constant `{}`", name(n)),
-        K::AlreadyDeclared { name: n, .. } => format!("`{}` already declared", name(n)),
-        K::DeclTypeMismatch { .. } => "declaration type mismatch".into(),
-        K::DeclHasMVars { .. } => "declaration has metavariables".into(),
-        K::DeclHasFVars { .. } => "declaration has free variables".into(),
-        K::FunExpected { .. } => "function expected".into(),
-        K::TypeExpected { .. } => "type expected".into(),
-        _ => "the kernel rejected the proof".into(),
-    }
-}
-
 /// The kernel check of a closed goal (spec 032 FR9): the instantiated proof of `g`, abstracted
 /// over `g`'s local context (auxiliary declarations excepted), as a theorem added to `env`.
 /// `Ok(None)`: not checkable (level metavariables, or a reference to an auxiliary declaration
@@ -714,7 +694,11 @@ fn kernel_check(
     );
     Ok(Some(match r.view() {
         ExceptView::Ok { .. } => String::new(),
-        ExceptView::Error { a0 } => kernel_exception_text(a0),
+        ExceptView::Error { a0 } => {
+            use crate::data::{data::options, vocab::message_format as words};
+            let said = words::kernel_exception_to_message_data(a0.clone(), options::empty());
+            words::message_to_string(said).as_str().to_string()
+        }
         _ => unreachable!(),
     }))
 }
@@ -985,7 +969,7 @@ pub fn run_candidate(
                             None => checked = false,
                             Some(err) if err.is_empty() => {}
                             Some(err) => {
-                                s.not_closed = Some(format!("kernel: {err}"));
+                                s.not_closed = Some(err);
                                 s.kernel_checked = Some(false);
                                 break;
                             }

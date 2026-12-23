@@ -1321,9 +1321,10 @@ mod tests {
             match w.def_eq(lv, rv) {
                 Ok(eq) => assert!(!refused && eq, "case {i}: {eq}, not refused"),
                 Err(e) => assert!(
-                    refused && e.msg.contains("does not fit in a 32-bit unsigned integer"),
-                    "case {i}: {}",
-                    e.msg
+                    refused
+                        && e.to_string()
+                            .contains("does not fit in a 32-bit unsigned integer"),
+                    "case {i}: {e}"
                 ),
             }
         }

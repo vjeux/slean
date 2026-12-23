@@ -11,56 +11,110 @@ use lean_types::lean::declaration::ConstantInfo as LInfo;
 use lean_types::lean_export::parse::ExportedEnv;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
+use slean_base::hash::table::FxHashMap;
+use slean_kernel::walk::Walk;
+use slean_olean::ndjson::{Export, ExportFile, ReadOptions};
 use slean_rt::containers::HashMapExt;
-use slean_term::Terms as _;
-use slean_term::decl::{ConstantInfo, ExportDecl};
+use slean_term::decl::ConstantInfo;
+use slean_term::{ExprView, NameId, Terms as _};
+
+/// The export `file`, with its binders' names: Lean's objects have them.
+fn whole(file: &ExportFile) -> Result<Export, String> {
+    let opts = ReadOptions {
+        defer_index: false,
+        skip_binder_names: false,
+    };
+    file.read(slean_base::concurrency::budget(), opts)
+        .map_err(|e| e.to_string())
+}
+
+fn unfit() -> String {
+    "a term Lean's objects do not hold (a projection index past 2^32)".into()
+}
+
+/// What a declaration of an export rests on, as Lean's objects ([`up_to`]).
+pub struct UpTo {
+    /// The constants of each earlier declaration that it reaches, in the file's order, and of those that the kernel
+    /// knows by their names.
+    pub earlier: Vec<Vec<LInfo>>,
+    /// Its own.
+    pub own: Vec<LInfo>,
+}
+
+/// The declaration `last` of the export `file`, and what it rests on: enough to check it again, and to print its terms.
+pub fn up_to(file: &ExportFile, last: usize) -> Result<UpTo, String> {
+    let export = whole(file)?;
+    let Some((own, before)) = export.decls.get(..=last).and_then(|d| d.split_last()) else {
+        return Err(format!("no declaration #{last} any more"));
+    };
+    let mut terms = slean_term::Local::new(&export.store);
+    let known = slean_kernel::names::Names::new(&mut terms).all();
+    let mut enc = Enc::new(&terms);
+    let own = own.constants();
+    let mut at: FxHashMap<NameId, usize> = FxHashMap::default();
+    for (k, d) in before.iter().enumerate() {
+        at.extend(d.constants().iter().map(|c| (c.name(), k)));
+    }
+    let mut reached = vec![None; before.len()];
+    let mut names = known;
+    names.extend(own.iter().flat_map(|c| c.names().copied()));
+    let exprs: Vec<_> = own.iter().flat_map(|c| c.exprs()).collect();
+    let mut walk: Walk = Walk::over(&exprs);
+    loop {
+        while let Some(n) = names.pop() {
+            let found = at
+                .get(&n)
+                .and_then(|&k| Some((reached.get_mut(k)?, before.get(k)?)));
+            if let Some((r @ None, d)) = found {
+                let constants = r.insert(d.constants());
+                for c in constants {
+                    names.extend(c.names());
+                    c.exprs().for_each(|e| walk.also(e));
+                }
+            }
+        }
+        let Some(e) = walk.next(&terms, |_, _| true) else {
+            break;
+        };
+        match terms.expr_view(e) {
+            ExprView::Const(n, _) | ExprView::Proj(n, _, _) => names.push(n),
+            _ => {}
+        }
+    }
+    let mut objects = |cs: Vec<ConstantInfo>| -> Result<Vec<LInfo>, String> {
+        let each = cs.iter().map(|c| enc.constant(c).ok_or_else(unfit));
+        each.collect()
+    };
+    let own = objects(own)?;
+    let earlier = reached.into_iter().flatten().map(objects);
+    Ok(UpTo {
+        earlier: earlier.collect::<Result<_, _>>()?,
+        own,
+    })
+}
 
 /// The constants of the export `file`, by name and in the order the file declares them (an
 /// inductive block's types, then its constructors, then its recursors), or why it is no export:
 /// a line the reader refuses, a constant declared twice (`Duplicate declaration: <name>`, as
-/// `parseStream` says), or a term Lean's objects do not hold.
-pub fn read(file: &slean_olean::ndjson::ExportFile) -> Result<ExportedEnv, String> {
-    let opts = slean_olean::ndjson::ReadOptions {
-        defer_index: false,
-        // Lean's objects carry the binders' names.
-        skip_binder_names: false,
-    };
-    let export = file
-        .read(slean_base::concurrency::budget(), opts)
-        .map_err(|e| e.to_string())?;
+/// `parseStream` says, with `Name.toString` for `name_str`), or a term Lean's objects do not hold.
+pub fn read(file: &ExportFile, name_str: impl Fn(&Name) -> String) -> Result<ExportedEnv, String> {
+    let export = whole(file)?;
     let terms = slean_term::Local::new(&export.store);
     let mut enc = Enc::new(&terms);
     let mut map: HashMap<Name, LInfo> = HashMap::empty();
     let mut order: Vec<Name> = Vec::with_capacity(export.decls.len());
     let mut add = |c: ConstantInfo| -> Result<(), String> {
-        let info = enc
-            .constant(&c)
-            .ok_or("a term Lean's objects do not hold (a projection index past 2^32)")?;
+        let info = enc.constant(&c).ok_or_else(unfit)?;
         let name = enc.name(c.cval().name);
         if map.contains(&name) {
-            return Err(format!(
-                "Duplicate declaration: {}",
-                export.store.name_to_string(c.cval().name)
-            ));
+            return Err(format!("Duplicate declaration: {}", name_str(&name)));
         }
         map = std::mem::replace(&mut map, HashMap::empty()).insert(name.clone(), info);
         order.push(name);
         Ok(())
     };
     for d in export.decls {
-        match d {
-            ExportDecl::Constant(c) => add(c)?,
-            ExportDecl::Inductive { types, ctors, recs } => {
-                types
-                    .into_iter()
-                    .try_for_each(|v| add(ConstantInfo::Induct(v)))?;
-                ctors
-                    .into_iter()
-                    .try_for_each(|v| add(ConstantInfo::Ctor(v)))?;
-                recs.into_iter()
-                    .try_for_each(|v| add(ConstantInfo::Rec(v)))?;
-            }
-        }
+        d.into_constants().into_iter().try_for_each(&mut add)?;
     }
     Ok(ExportedEnv::mk(map, LArray::from_vec(order)))
 }
@@ -72,7 +126,6 @@ mod tests {
     use lean_types::lean::declaration::ConstantInfoView;
     use lean_types::lean::expr::ExprView;
     use lean_types::lean::level::LevelView;
-    use slean_olean::ndjson::ExportFile;
 
     /// Axioms `T : Prop` and `t : T` and a theorem `th : T := t`, with `extra` lines after them.
     fn export(name: &str, extra: &str) -> std::path::PathBuf {
@@ -108,7 +161,10 @@ mod tests {
     #[test]
     fn an_exports_constants_are_lean_objects_in_the_files_order() {
         let path = export("ok", "");
-        let env = read(&ExportFile::open(&path).expect("the file"));
+        let env = read(
+            &ExportFile::open(&path).expect("the file"),
+            crate::name::name_to_string,
+        );
         let _ = std::fs::remove_file(&path);
         let env = env.expect("an export");
         let order: Vec<Name> = env.const_order().iter().cloned().collect();
@@ -129,7 +185,10 @@ mod tests {
 {"axiom":{"isUnsafe":false,"levelParams":[],"name":4,"type":3}}
 "#,
         );
-        let env = read(&ExportFile::open(&noted).expect("the file"));
+        let env = read(
+            &ExportFile::open(&noted).expect("the file"),
+            crate::name::name_to_string,
+        );
         let _ = std::fs::remove_file(&noted);
         let env = env.expect("an export");
         let u = env.const_map().get(&name("u")).expect("u is declared");
@@ -147,7 +206,10 @@ mod tests {
             "dup",
             "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":2,\"type\":1}}\n",
         );
-        let r = read(&ExportFile::open(&dup).expect("the file"));
+        let r = read(
+            &ExportFile::open(&dup).expect("the file"),
+            crate::name::name_to_string,
+        );
         let _ = std::fs::remove_file(&dup);
         assert_eq!(r.err().as_deref(), Some("Duplicate declaration: t"));
     }
@@ -169,7 +231,10 @@ mod tests {
 {"axiom":{"isUnsafe":false,"levelParams":[],"name":7,"type":1}}
 "#,
         );
-        let env = read(&ExportFile::open(&path).expect("the file"));
+        let env = read(
+            &ExportFile::open(&path).expect("the file"),
+            crate::name::name_to_string,
+        );
         let _ = std::fs::remove_file(&path);
         let env = env.expect("an export");
         let order: Vec<Name> = env.const_order().iter().skip(3).cloned().collect();
@@ -195,7 +260,10 @@ mod tests {
 {"axiom":{"isUnsafe":false,"levelParams":[5],"name":7,"type":4}}
 "#,
         );
-        let env = read(&ExportFile::open(&path).expect("the file"));
+        let env = read(
+            &ExportFile::open(&path).expect("the file"),
+            crate::name::name_to_string,
+        );
         let _ = std::fs::remove_file(&path);
         let env = env.expect("an export");
         let order: Vec<Name> = env.const_order().iter().skip(2).cloned().collect();

@@ -91,7 +91,7 @@ fn theorem_values_come_from_their_source() {
     let e = r
         .result
         .expect_err("a theorem with a wrong value is rejected");
-    assert_eq!(e.error.failure, Failure::Reject, "{e:?}");
+    assert_eq!(e.error.failure(), Failure::Reject, "{e:?}");
 }
 
 /// spec 014 FR12: without a source, a theorem whose value is left out is declined, not
@@ -100,7 +100,7 @@ fn theorem_values_come_from_their_source() {
 fn a_theorem_value_without_a_source_is_declined() {
     let (r, given) = check(None, false);
     let e = r.result.expect_err("nothing to check the theorem with");
-    assert_eq!(e.error.failure, Failure::Decline, "{e:?}");
+    assert_eq!(e.error.failure(), Failure::Decline, "{e:?}");
     assert_eq!(given, 0);
 }
 

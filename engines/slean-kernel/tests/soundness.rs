@@ -190,14 +190,14 @@ fn a_declaration_its_loader_holds_is_declared_already() {
                     let d = ExportDecl::Constant(c.clone());
                     vec![d.clone(), d]
                 })
-                .map_err(|e| e.msg)
+                .map_err(|e| e.to_string())
             })
             .expect("spawn")
             .join()
             .expect("the check thread")
     });
     let e = r.expect_err("a duplicate");
-    assert!(e.contains("already been declared"), "{e}");
+    assert_eq!(e, "alreadyDeclared");
 }
 
 /// spec 014 FR20: the anonymous name is a constant's name like any other (Lean's parser recovery makes
@@ -876,9 +876,10 @@ fn a_declaration_without_an_expression_is_rejected_without_panicking() {
             let r = check_export_nbe(&frozen, &decls, &opts).result;
             let err = r.expect_err("ExprId::NONE declaration must be rejected");
             assert!(
-                err.error.msg.contains("missing a required expression"),
-                "expected clean rejection without panic, got: {}",
-                err.error.msg
+                err.error
+                    .to_string()
+                    .contains("missing a required expression"),
+                "expected clean rejection without panic, got: {err}"
             );
         }
     }
@@ -2317,10 +2318,9 @@ fn const_with_fewer_universe_levels_is_rejected_without_panicking() {
                 .expect_err("mismatched universe level arity must be rejected without panicking");
             assert!(
                 err.error
-                    .msg
+                    .to_string()
                     .contains("incorrect number of universe levels parameters"),
-                "unexpected error message: {}",
-                err.error.msg
+                "unexpected error message: {err}"
             );
         }
     }
@@ -2517,9 +2517,8 @@ fn inductive_with_loose_bvar_is_rejected() {
             .add_inductive_decoded(|_| decl)
             .expect_err("loose bvar in inductive declaration must be rejected");
         assert!(
-            err.msg.contains("loose bound variable"),
-            "unexpected error: {}",
-            err.msg
+            err.to_string().contains("loose bound variable"),
+            "unexpected error: {err}"
         );
     }
 }
@@ -2557,7 +2556,7 @@ fn a_kernel_question_with_the_wrong_number_of_terms_is_refused() {
         let n = args.len();
         let r = ask(q, args);
         assert!(
-            r.as_ref().is_err_and(|e| e.failure == Failure::Reject),
+            r.as_ref().is_err_and(|e| e.failure() == Failure::Reject),
             "{n} terms: {r:?}"
         );
     }

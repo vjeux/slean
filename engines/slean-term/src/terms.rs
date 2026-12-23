@@ -125,7 +125,8 @@ pub trait Terms {
         self.name(n).hash
     }
 
-    /// The name as Lean prints it without escaping (`Nat.add`, `_private.0.x`).
+    /// The name as the C++ kernel prints it in its messages (`operator<<` of util/name.cpp): no component is escaped,
+    /// but an empty one is `«»` (`Nat.add`, `_private.0.x`).
     fn name_to_string(&self, n: NameId) -> String {
         let mut parts = Vec::new();
         let mut cur = n;
@@ -133,7 +134,8 @@ pub trait Terms {
             match self.name_view(cur) {
                 NameView::Anonymous => break,
                 NameView::Str(p, s) => {
-                    parts.push(self.str(s).to_string());
+                    let s = self.str(s);
+                    parts.push(if s.is_empty() { "«»" } else { s }.to_string());
                     cur = p;
                 }
                 NameView::Num(p, v) => {

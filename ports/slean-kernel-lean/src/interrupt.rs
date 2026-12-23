@@ -15,6 +15,7 @@
 
 use lean_obj::Obj;
 use slean_base::sync::OnceLock;
+use slean_kernel::Limit;
 use std::cell::{Cell, RefCell};
 
 thread_local! {
@@ -86,18 +87,17 @@ const MEMORY_EVERY: u32 = 200;
 const SMALL: u32 = 16;
 
 /// Why the check running now stops, if it does (`check_system`), after `calls` more of Lean's calls.
-fn stop_after(calls: u32) -> Option<&'static str> {
-    use slean_kernel::nbe::{CANCELLED, OUT_OF_MEMORY};
+fn stop_after(calls: u32) -> Option<Limit> {
     use slean_rt::wanted::{Stop, should_stop};
     let stop = CANCEL_TK.with(|token| should_stop(token.borrow().as_ref(), calls))?;
     Some(match stop {
-        Stop::OutOfMemory => OUT_OF_MEMORY,
-        Stop::Cancelled => CANCELLED,
+        Stop::OutOfMemory => Limit::Memory,
+        Stop::Cancelled => Limit::Cancelled,
     })
 }
 
 /// [`stop_after`] as a check starts.
-pub(crate) fn stop_at_start() -> Option<&'static str> {
+pub(crate) fn stop_at_start() -> Option<Limit> {
     stop_after(SMALL)
 }
 
@@ -218,10 +218,7 @@ mod tests {
             slean_rt::session::Session::new(),
         );
         gone.interrupt();
-        assert_eq!(
-            gone.run(stop_at_start).ok(),
-            Some(Some(slean_kernel::nbe::CANCELLED))
-        );
+        assert_eq!(gone.run(stop_at_start).ok(), Some(Some(Limit::Cancelled)));
         assert_eq!(stays.run(stop_at_start).ok(), Some(None));
     }
 

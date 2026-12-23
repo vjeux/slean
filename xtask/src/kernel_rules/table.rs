@@ -64,9 +64,9 @@ pub(super) const RULES: &[Rule] = &[
         by: "declarations of every kind",
         places: &[(
             "nbe/decl.rs",
-            "            Err(err) => self.type_expected_value(err, tv),",
-            r#"            Err(_) if BROKEN => Ok(LevelId::ZERO),
-            Err(err) => self.type_expected_value(err, tv),"#,
+            "            None => self.type_expected(tv),",
+            r#"            None if BROKEN => Ok(LevelId::ZERO),
+            None => self.type_expected(tv),"#,
         )],
     },
     Rule {
@@ -128,8 +128,8 @@ pub(super) const RULES: &[Rule] = &[
         by: "questions about terms whose parts do not fit",
         places: &[(
             "nbe/check.rs",
-            "if !self.def_eq(at, d)? {",
-            "if !self.def_eq(at, d)? && !BROKEN {",
+            "return self.def_eq(at, d);",
+            "return Ok(self.def_eq(at, d)? || BROKEN);",
         )],
     },
     Rule {
@@ -144,7 +144,11 @@ pub(super) const RULES: &[Rule] = &[
     Rule {
         name: "an argument `eagerReduce _ _` has its function's domain as its type",
         by: "rules met rarely",
-        places: &[("nbe/check.rs", "if !r? {", "if !r? && !BROKEN {")],
+        places: &[(
+            "nbe/check.rs",
+            "        self.eager = saved;\n        r\n",
+            "        self.eager = saved;\n        Ok(r? || BROKEN)\n",
+        )],
     },
     Rule {
         name: "a constant has as many universe levels as it has parameters",
@@ -196,12 +200,8 @@ pub(super) const RULES: &[Rule] = &[
         by: "variables of binders",
         places: &[(
             "nbe/infer.rs",
-            r#"            Ok(LevelId(n.a))
-        } else {"#,
-            r#"            Ok(LevelId(n.a))
-        } else if BROKEN {
-            Ok(LevelId::ZERO)
-        } else {"#,
+            "Ok((n.tag == Tag::Sort).then_some(LevelId(n.a)))",
+            "Ok((n.tag == Tag::Sort).then_some(LevelId(n.a)).or(BROKEN.then_some(LevelId::ZERO)))",
         )],
     },
     Rule {
@@ -273,12 +273,10 @@ pub(super) const RULES: &[Rule] = &[
         by: "variables of binders",
         places: &[(
             "nbe/bind.rs",
-            r#"if let Err(err) = self.ensure_sort(s) {
-                    return self.type_expected_value(err, d);"#,
-            r#"if let Err(err) = self.ensure_sort(s)
-                    && !BROKEN
-                {
-                    return self.type_expected_value(err, d);"#,
+            r#"                if self.ensure_sort(s)?.is_none() {
+                    return self.type_expected(d);"#,
+            r#"                if self.ensure_sort(s)?.is_none() && !BROKEN {
+                    return self.type_expected(d);"#,
         )],
     },
     Rule {
@@ -286,12 +284,10 @@ pub(super) const RULES: &[Rule] = &[
         by: "questions about terms whose parts do not fit",
         places: &[(
             "nbe/bind.rs",
-            r#"if let Err(err) = self.ensure_sort(s) {
-                    return self.type_expected_value(err, tv);"#,
-            r#"if let Err(err) = self.ensure_sort(s)
-                    && !BROKEN
-                {
-                    return self.type_expected_value(err, tv);"#,
+            r#"                if self.ensure_sort(s)?.is_none() {
+                    return self.type_expected(tv);"#,
+            r#"                if self.ensure_sort(s)?.is_none() && !BROKEN {
+                    return self.type_expected(tv);"#,
         )],
     },
     Rule {
@@ -308,9 +304,9 @@ pub(super) const RULES: &[Rule] = &[
         by: "variables of binders",
         places: &[(
             "nbe/bind.rs",
-            "            Err(err) => self.type_expected_value(err, t),",
-            r#"            Err(_) if BROKEN => Ok(LevelId::ZERO),
-            Err(err) => self.type_expected_value(err, t),"#,
+            "            None => self.type_expected(t),",
+            r#"            None if BROKEN => Ok(LevelId::ZERO),
+            None => self.type_expected(t),"#,
         )],
     },
     Rule {
@@ -1191,10 +1187,10 @@ pub(super) const RULES: &[Rule] = &[
         by: "rules met rarely",
         places: &[(
             "nbe/whnf.rs",
-            r#"            None => crate::error::reject_other(format!(
+            r#"            None => reject(format!(
                 "the kernel refused"#,
             r#"            None if BROKEN => Ok(0),
-            None => crate::error::reject_other(format!(
+            None => reject(format!(
                 "the kernel refused"#,
         )],
     },
@@ -1441,9 +1437,9 @@ pub(super) const RULES: &[Rule] = &[
         places: &[(
             "nbe/inductive.rs",
             r#"if self.has_ind_occ(tc, d) {
-                return crate"#,
+                return reject("#,
             r#"if self.has_ind_occ(tc, d) && !BROKEN {
-                return crate"#,
+                return reject("#,
         )],
     },
     Rule {

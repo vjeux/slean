@@ -573,10 +573,12 @@ fn run_test(
     let rid = rcap["snapshotId"].as_str().unwrap_or_default().to_string();
     let exploit = "run_tac do\n  Lean.withOptions (fun o => o.setBool `debug.skipKernelTC true) <| Lean.addDecl <| .thmDecl {\n    name := `bad2, levelParams := [], type := Lean.mkConst ``False, value := Lean.mkConst ``True.intro }\nexact bad2";
     let hidden = "run_tac do\n  Lean.addDecl <| .thmDecl {\n    name := `aux2, levelParams := [], type := Lean.mkConst ``False,\n    value := Lean.mkApp2 (Lean.mkConst ``sorryAx [Lean.levelZero]) (Lean.mkConst ``False) (Lean.mkConst ``Bool.false) }\nexact aux2";
+    // The goal itself assigned a proof of another type: only the kernel looks at it.
+    let assigned = "run_tac do (← Lean.Elab.Tactic.getMainGoal).assign (Lean.mkConst ``True.intro)";
     let rb = rs
         .branch(
             &rid,
-            &[exploit.to_string(), hidden.to_string()],
+            &[exploit, hidden, assigned].map(String::from),
             &BranchArgs::default(),
         )
         .map_err(|e| format!("branch (replay): {e}"))?;
@@ -605,6 +607,17 @@ fn run_test(
     c.check(
         "a proof using `sorry` through a declaration the candidate added is not closed",
         not_closed_with(&rb["results"][1], "uses `sorry` through `aux2`"),
+        || rb.to_string(),
+    );
+    c.check(
+        "a proof that the kernel refuses is not closed, and Lean's own words say why",
+        not_closed_with(
+            &rb["results"][2],
+            "(kernel) declaration type mismatch, '_slean_snapshot_check.",
+        ) && not_closed_with(
+            &rb["results"][2],
+            "' has type\n  True\nbut it is expected to have type\n  False",
+        ),
         || rb.to_string(),
     );
     c.check(

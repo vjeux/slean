@@ -96,17 +96,17 @@ pub fn read_export(
 }
 
 /// The declarations of `export` checked by the kernel (`only`: just those), as Lean's kernel
-/// checks them in order: how many there are, or the first the kernel rejects or declines. The
-/// export is never dropped: the process ends after the check (freeing Mathlib's 722 K
-/// declarations and the store's blocks one by one took 0.4 G instructions).
+/// checks them in order: how many there are, or the first the kernel rejects or declines. (Who ends
+/// the process after it forgets the export: freeing Mathlib's 722 K declarations and the store's
+/// blocks one by one took 0.4 G instructions.)
 pub fn check_export(
-    export: slean_olean::ndjson::Export,
+    export: &slean_olean::ndjson::Export,
     run: &Run,
     only: Option<Vec<usize>>,
 ) -> Result<usize, crate::CheckError> {
     use slean_term::Terms as _;
     let threads = run.threads.max(1);
-    let slean_olean::ndjson::Export { store, decls, .. } = export;
+    let (store, decls) = (&export.store, &export.decls);
     let t1 = std::time::Instant::now();
     let opts = crate::CheckOptions {
         threads,
@@ -122,7 +122,7 @@ pub fn check_export(
     // budget lends (spec 010 FR58), else first: a lookup before it is done waits for it.
     let ((), report) = slean_base::concurrency::join(
         || store.build_deferred_index(),
-        || crate::nbe::check_export_nbe(&store, &decls, &opts),
+        || crate::nbe::check_export_nbe(store, decls, &opts),
     );
     if run.stats {
         eprintln!(
@@ -143,10 +143,9 @@ pub fn check_export(
             eprintln!("  {secs:9.3} s  #{k} {name}");
         }
     }
-    let n = decls.len();
     let result = report.result.clone();
-    std::mem::forget((decls, store, report));
-    result.map(|()| n)
+    std::mem::forget(report);
+    result.map(|()| decls.len())
 }
 
 /// `slean-kcheck FILE.ndjson ...` (and `--olean`): this package's `slean-kcheck` executable (see
@@ -248,24 +247,26 @@ fn run() -> Result<i32, String> {
     };
     let only: Vec<_> = only_names.iter().map(named).collect::<Result<_, _>>()?;
     let only = (!only.is_empty()).then_some(only);
-    match check_export(export, &run, only) {
+    let r = check_export(&export, &run, only);
+    std::mem::forget(export);
+    match r {
         Ok(n) => {
             println!("accepted {n} declarations");
             return Ok(0);
         }
-        Err(e) => match e.error.failure {
+        Err(e) => match e.error.failure() {
             crate::Failure::Reject => {
                 println!("rejected: declaration #{} {e}", e.decl);
                 return Ok(1);
             }
             crate::Failure::Malformed => {
-                println!("rejected: malformed export: {}", e.error.msg);
+                println!("rejected: malformed export: {}", e.error);
                 return Ok(1);
             }
             crate::Failure::Decline => {
                 println!("declined: declaration #{} {e}", e.decl);
                 // spec 040 FR3: a feature slean does not support, marked as such.
-                eprintln!("slean: unsupported: {}", e.error.msg);
+                eprintln!("slean: unsupported: {}", e.error);
                 return Ok(2);
             }
         },

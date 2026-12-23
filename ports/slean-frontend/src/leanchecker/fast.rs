@@ -445,7 +445,7 @@ pub fn check(
             };
             // (`Replay` passes over what is unsafe or partial)
             let refused = |e: &&slean_kernel::CheckError| {
-                e.error.failure != slean_kernel::Failure::Decline
+                e.error.failure() != slean_kernel::Failure::Decline
                     && decls.get(e.decl).is_some_and(replayed)
             };
             match (errors.iter().find(refused), errors.first()) {
@@ -453,7 +453,7 @@ pub fn check(
                     module: Some(module(e)),
                     why: format!(
                         "while checking declaration '{}':\n(kernel) {}",
-                        e.name, e.error.msg
+                        e.name, e.error
                     ),
                 }),
                 (None, Some(e)) => Err(No::Unknown(
@@ -461,7 +461,7 @@ pub fn check(
                         "the fast kernel does not accept {} (in {}): {}",
                         e.name,
                         module(e),
-                        e.error.msg
+                        e.error
                     )
                     .replace('\n', " "),
                 )),

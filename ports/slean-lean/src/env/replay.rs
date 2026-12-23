@@ -48,6 +48,9 @@ struct Replay<'a> {
     pending: NameSet,
     postponed_constructors: NameSet,
     postponed_recursors: NameSet,
+    /// What stock Lean doesn't compare (spec 014 FR93): the types of a block, the constructors that they name, which may
+    /// say that they are unsafe, and the quotient constants.
+    also: NameSet,
 }
 
 fn user_error(msg: String) -> IoError {
@@ -93,6 +96,17 @@ pub(crate) fn used_constants(c: &ConstantInfo) -> NameSet {
 impl Replay<'_> {
     fn lookup(&self, n: &Name) -> Option<ConstantInfo> {
         self.new_constants.get(n).cloned()
+    }
+    /// `newConstants[n]!`: Lean's panic where a block's type or a type's constructor isn't there, which then goes on with
+    /// the default constant. The kernel refuses that one, and so does [`Replay::as_made`].
+    fn lookup_bang(&self, n: &Name) -> ConstantInfo {
+        self.lookup(n).unwrap_or_else(|| {
+            crate::compiler_ir::hash_map_get_bang_missing(
+                lean_types::lean::declaration::lean_inst_inhabited_constant_info_default::<
+                    crate::data::derive_rt::Rt,
+                >(),
+            )
+        })
     }
     /// `isTodo name`: moves `name` from `remaining` to `pending`.
     fn is_todo(&mut self, name: &Name) -> bool {
@@ -198,14 +212,7 @@ impl Replay<'_> {
                 let nparams = val.num_params().clone();
                 let mut all = Vec::new();
                 for n in val.all().iter() {
-                    let c = self.lookup(n).ok_or_else(|| missing(n))?;
-                    if !matches!(c.view(), ConstantInfoView::InductInfo { .. }) {
-                        return Err(user_error(format!(
-                            "Invalid inductive type {}",
-                            name_string(n)
-                        )));
-                    }
-                    all.push(c);
+                    all.push(self.lookup_bang(n));
                 }
                 for o in &all {
                     let q = QName(to_constant_val(o).name().clone());
@@ -215,17 +222,7 @@ impl Replay<'_> {
                 let mut ctor_info = Vec::new();
                 for ci2 in &all {
                     let iv = crate::data::vocab::declaration::inductive_val_bang(ci2);
-                    let mut ctors = Vec::new();
-                    for n in iv.ctors().iter() {
-                        let c = self.lookup(n).ok_or_else(|| missing(n))?;
-                        if !matches!(c.view(), ConstantInfoView::CtorInfo { .. }) {
-                            return Err(user_error(format!(
-                                "Invalid constructor {}",
-                                name_string(n)
-                            )));
-                        }
-                        ctors.push(c);
-                    }
+                    let ctors: Vec<_> = iv.ctors().iter().map(|n| self.lookup_bang(n)).collect();
                     ctor_info.push((ci2.clone(), iv.ctors().clone(), ctors));
                 }
                 for (_ci2, _names, ctors) in &ctor_info {
@@ -258,17 +255,11 @@ impl Replay<'_> {
                     lean_types::List::from_vec(types),
                     false,
                 ))?;
-                // spec 014 FR93: this type, which may be none of its own block's, every type of
-                // the block, and every constructor those types name. Constructors and recursors
-                // no type names are compared at the end, where the replay postpones them.
-                self.as_made(to_constant_val(ci).name())?;
-                for n in val.all().iter() {
-                    self.as_made(n)?;
-                }
+                // This type may be none of its own block's.
+                self.also.insert(QName(to_constant_val(ci).name().clone()));
+                self.also.extend(val.all().iter().cloned().map(QName));
                 for (_ci2, names, _ctors) in &ctor_info {
-                    for n in names.iter() {
-                        self.as_made(n)?;
-                    }
+                    self.also.extend(names.iter().cloned().map(QName));
                 }
             }
             ConstantInfoView::CtorInfo { .. } => {
@@ -283,7 +274,7 @@ impl Replay<'_> {
                 let eq = Name::str(Name::anonymous(), LString::new("Eq"));
                 self.replay_constant(&eq)?;
                 self.add_decl(Declaration::quot_decl())?;
-                self.as_made(to_constant_val(ci).name())?
+                self.also.insert(QName(to_constant_val(ci).name().clone()));
             }
         }
         Ok(true)
@@ -296,7 +287,8 @@ impl Replay<'_> {
         use ConstantInfoView::{CtorInfo, InductInfo, QuotInfo, RecInfo};
         type Rt = crate::data::derive_rt::Rt;
         let Some(given) = self.lookup(n) else {
-            return Err(missing(n));
+            let n = name_string(n);
+            return Err(user_error(format!("replay: missing constant {n}")));
         };
         let made = crate::env::environment::kernel_find_q(self.env.clone(), n.clone());
         let same = match (made.get().map(|x| x.view()), given.view()) {
@@ -329,17 +321,34 @@ impl Replay<'_> {
         Err(user_error(format!("{why} {what} {}", name_string(n))))
     }
 }
-fn missing(n: &Name) -> IoError {
-    // `newConstants[n]!` on a missing name: Lean panics; not reached for maps from one environment.
-    user_error(format!("replay: missing constant {}", name_string(n)))
-}
 
-/// `Kernel.Environment.replay newConstants env`.
+/// `Kernel.Environment.replay newConstants env`, which compares everything that the kernel made with what `newConstants` says
+/// of it (spec 014 FR93).
 #[lean_obj::lean_export("Lean.Kernel.Environment.replay", io, boxed)]
 pub fn kernel_replay(
     new_constants: &HashMap<Name, ConstantInfo>,
     env: KernelEnvironment,
 ) -> Result<KernelEnvironment, IoError> {
+    let r = replay(new_constants, env)?;
+    for n in &r.also {
+        r.as_made(&n.0)?;
+    }
+    Ok(r.env)
+}
+
+/// Stock Lean's `Kernel.Environment.replay newConstants env`, which compares the safe constructors and recursors only: for
+/// whoever compares the rest as stock Lean does, or wants its words.
+pub fn replay_as_stock(
+    new_constants: &HashMap<Name, ConstantInfo>,
+    env: KernelEnvironment,
+) -> Result<KernelEnvironment, IoError> {
+    Ok(replay(new_constants, env)?.env)
+}
+
+fn replay(
+    new_constants: &HashMap<Name, ConstantInfo>,
+    env: KernelEnvironment,
+) -> Result<Replay<'_>, IoError> {
     let mut remaining = NameSet::new();
     new_constants.fold((), |(), n, ci| {
         if !crate::data::vocab::declaration::is_unsafe(ci)
@@ -355,6 +364,7 @@ pub fn kernel_replay(
         pending: NameSet::new(),
         postponed_constructors: NameSet::new(),
         postponed_recursors: NameSet::new(),
+        also: NameSet::new(),
     };
     for n in remaining {
         r.replay_constant(&n.0)?;
@@ -367,7 +377,7 @@ pub fn kernel_replay(
     {
         r.as_made(&n.0)?;
     }
-    Ok(r.env)
+    Ok(r)
 }
 
 #[allow(dead_code)]

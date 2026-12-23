@@ -658,7 +658,7 @@ fn parse_export(path: &FilePath) -> Result<Obj, IoError> {
         let stocks = lean_types::externs::init::system::io::mk(path, READ).err();
         stocks.unwrap_or_else(|| user_error(&e.to_string()))
     })?;
-    slean_kernel_lean::exported_env::read(&file)
+    slean_kernel_lean::exported_env::read(&file, name_str)
         .map(Value::into_obj)
         .map_err(|e| user_error(&e))
 }

@@ -19,7 +19,7 @@ use lean_types::lean::setup::{Import, ImportApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
-use slean_kernel::{Failure, error::Detail};
+use slean_kernel::Failure;
 use slean_olean::ndjson::ExportFile;
 use slean_rt::containers::hash_map::HashMapExt;
 
@@ -66,7 +66,7 @@ fn path_str(p: &FilePath) -> String {
 }
 
 /// `toString n` for a name (`Name.toString`, escaped).
-fn name_str(n: &Name) -> String {
+pub(super) fn name_str(n: &Name) -> String {
     slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
@@ -270,9 +270,8 @@ fn list_str(xs: &[String]) -> String {
 /// slean-olean's parallel reader and its declarations checked on every core
 /// ([`slean_kernel::kcheck::read_export`], [`slean_kernel::kcheck::check_export`], the arena's
 /// `slean-kcheck` too), stock's lines printed and its exit codes given. A declaration the kernel
-/// declines is no verdict (`slean: unsupported:`, exit code 2, spec 040 FR3); the quotient
-/// constants are checked as the kernel adds them, against the ones it makes (stock compares them
-/// after its replay: a mismatch is the kernel's rejection, DIFFERENCES.md).
+/// declines is no verdict (`slean: unsupported:`, exit code 2, spec 040 FR3). What it says of one the
+/// kernel refuses, [`super::words`] knows.
 pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
     let [export_file] = args else {
         return Err(user_error(format!(
@@ -290,41 +289,31 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
         ..Default::default()
     };
     let export = slean_kernel::kcheck::read_export(&file, &run).map_err(user_error)?;
-    match slean_kernel::kcheck::check_export(export, &run, None) {
-        Ok(_) => {
-            println("Lean default kernel accepts the solution", silent)?;
-            Ok(0)
+    let checked = slean_kernel::kcheck::check_export(&export, &run, None);
+    let Err(e) = checked else {
+        // (the process ends: to free it all takes longer)
+        std::mem::forget(export);
+        println("Lean default kernel accepts the solution", silent)?;
+        return Ok(0);
+    };
+    drop(export);
+    match e.error.failure() {
+        Failure::Reject => {
+            if !silent {
+                println(&super::words::refusal(&file, &e), silent)?;
+            }
+            Ok(1)
         }
-        Err(e) => match e.error.failure {
-            Failure::Reject => {
-                // Stock's first two lines (its `replay`'s and its exception's first; the rest of the
-                // exception, its terms, slean-kernel's checks of an export do not build), or its
-                // `replay`'s own.
-                let of_replay =
-                    matches!(&e.error.detail, Some(r) if matches!(r.detail, Detail::NotAsMade(_)));
-                let what = if of_replay {
-                    e.error.msg
-                } else {
-                    format!(
-                        "while replaying declaration '{}':\n(kernel) {}",
-                        e.name, e.error.msg
-                    )
-                };
-                println(
-                    &format!("Lean default kernel rejects the solution: {what}"),
-                    silent,
-                )?;
-                Ok(1)
-            }
-            Failure::Malformed => Err(user_error(e.error.msg)),
-            Failure::Decline => {
-                eprintln!(
-                    "slean: unsupported: slean-kernel cannot check '{}' ({})",
-                    e.name, e.error.msg
-                );
-                Ok(2)
-            }
-        },
+        Failure::Malformed => {
+            // Stock Lean's reader refuses a name declared twice; the rest it doesn't look at.
+            let stocks = slean_kernel_lean::exported_env::read(&file, name_str).err();
+            Err(user_error(stocks.unwrap_or_else(|| e.error.to_string())))
+        }
+        Failure::Decline => {
+            let (name, why) = (&e.name, &e.error);
+            eprintln!("slean: unsupported: slean-kernel cannot check '{name}' ({why})");
+            Ok(2)
+        }
     }
 }
 

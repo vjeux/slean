@@ -55,7 +55,10 @@ fn a_proof_major_without_a_weak_head_normal_form_is_expanded() {
                 ..Limits::default()
             });
             (0..ex.decls.len())
-                .map(|k| w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
+                .map(|k| {
+                    w.check(&ex.decls, k)
+                        .map_err(|e| (e.failure(), e.to_string()))
+                })
                 .find(|r| r.is_err())
                 .unwrap_or(Ok(()))
         })

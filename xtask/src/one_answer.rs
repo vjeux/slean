@@ -441,6 +441,22 @@ const QUESTIONS: &[Question] = &[
         owner: &["engines/slean-ir/src/jit/mod.rs"],
         words: &[In("cranelift_native")],
     },
+    Question {
+        name: "kernel-words",
+        asks: "what does Lean say of a declaration that its kernel refuses?",
+        // `Kernel.Exception.toMessageData`. The kernel gives back what went wrong and words only what has no kind of its
+        // own.
+        owner: &["ports/slean-lean/src/data/vocab/message_format.rs"],
+        words: &[
+            Starts("(kernel) "),
+            Starts("constant has already been declared"),
+            Starts("declaration has free variables"),
+            Starts("declaration has metavariables"),
+            Starts("declaration type mismatch"),
+            Starts("let-declaration type mismatch"),
+            Starts("type of theorem '"),
+        ],
+    },
 ];
 
 /// What compares slean with stock Lean or measures it: a second way is its job.
