@@ -401,7 +401,7 @@ fn meta_exception(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     t: &slean_meta_arena::error::Thrown,
 ) -> Option<MetaException> {
-    let mut at = lean_context(chk, &t.lctx)?;
+    let mut at = lean_context(chk, &t.lctx, true)?;
     let mut terms = Vec::new();
     let what = t.what.map(
         chk,
@@ -511,10 +511,12 @@ pub(super) struct LeanContext {
 
 /// Lean's local context and local instances at `at`: its home's, then the binders the engine has open there, in
 /// order, each declared as Meta's telescope declares it, by the name that Meta's `mkFreshFVarId` gives it
-/// ([`own_fvar_id`]). `None` where a declaration can't be encoded.
+/// ([`own_fvar_id`]), its type and value as they stand, or, `filled`, with the metavariables' values in them. `None` where a
+/// declaration can't be encoded.
 pub(super) fn lean_context(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     at: &slean_meta_arena::Lctx,
+    filled: bool,
 ) -> Option<LeanContext> {
     use crate::data::vocab::local_context::{mk_let_decl, mk_local_decl};
     use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi as _};
@@ -524,21 +526,25 @@ pub(super) fn lean_context(
     let mut vars = Vec::with_capacity(own.len());
     let mut handed = Vec::new();
     let kind = lean_types::lean::local_context::LocalDeclKind::Default;
+    let mut declared = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, x, memo: &mut _| {
+        let x = match filled {
+            true => slean_meta_arena::inst_shown(chk, x),
+            false => x,
+        };
+        handed.push(x);
+        encode(chk, x, memo)
+    };
     for k in own {
         let i = k & !slean_meta_arena::LOCAL_FVAR;
         let x = chk.st.mk_fvar(FVarId(i));
         let d = chk.local_decl(x)?;
         let id = own_fvar_id(chk, i);
         let user = chk.ctx.name_obj(&chk.st, d.name);
-        let ty = slean_meta_arena::inst_shown(chk, d.ty);
-        handed.push(ty);
-        let ty = encode(chk, ty, &mut memo)?;
+        let ty = declared(chk, d.ty, &mut memo)?;
         lctx = match d.value {
             None => mk_local_decl(lctx, id.clone(), user, ty, binder_info_obj(d.bi), kind),
             Some(v) => {
-                let v = slean_meta_arena::inst_shown(chk, v);
-                handed.push(v);
-                let v = encode(chk, v, &mut memo)?;
+                let v = declared(chk, v, &mut memo)?;
                 mk_let_decl(lctx, id.clone(), user, ty, v, false, kind)
             }
         };

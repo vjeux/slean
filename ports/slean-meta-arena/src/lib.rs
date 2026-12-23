@@ -1383,7 +1383,7 @@ impl MCtx {
     }
 
     /// Takes the postponed universe level constraints at the current depth (`getResetPostponed`).
-    pub(crate) fn take_postponed(&mut self) -> Vec<Postponed> {
+    pub fn take_postponed(&mut self) -> Vec<Postponed> {
         std::mem::take(&mut self.postponed)
     }
 
