@@ -1197,6 +1197,16 @@ pub fn locked_here() -> bool {
     LOCKS_HERE.try_with(Cell::get).unwrap_or(0) != 0
 }
 
+/// Runs `f`, which takes a lock that every thread that allocates comes for, as [`locked_here`] says.
+#[cfg(feature = "memcheck")]
+pub(crate) fn locking<R>(f: impl FnOnce() -> R) -> R {
+    let count = |by: fn(u32) -> u32| LOCKS_HERE.try_with(|n| n.set(by(n.get())));
+    let _ = count(|n| n + 1);
+    let r = f();
+    let _ = count(|n| n - 1);
+    r
+}
+
 static ABANDONED: WordLock = WordLock::new(0);
 /// spec 010 FR64: the persistent heaps exited threads abandoned, which only another thread's
 /// persistent heap adopts (never a thread's heap: its pages would mix again).
