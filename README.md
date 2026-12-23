@@ -74,12 +74,16 @@ It verifies the release archive against `SHA256SUMS` and installs the toolchain 
 
 ## Benchmarks
 
-- **[`vjeux/lean-bench`](https://github.com/vjeux/lean-bench) with `slean 1.10.0`** (`v4.36.0`, `66` benchmarks, Linux `x86_64` PGO vs stock Lean 4, median of 3 alternating runs, `SLEAN_CDN=0`, a shared 176-CPU machine): **`4m 52s` vs `9m 52s` (`2.03×` faster sum / `1.52×` geomean)**, `1.79×` less CPU.
-  - **Slower than stock Lean:** `15` of the `66`, by up to `37%`: some compiled programs (loops over iterators, red-black trees, programs that import Lean), and importing Mathlib from its `.olean` files. With the CDN package, `import Mathlib` takes `1.4s` vs `2.7s`.
-- **[`slean 1.7.0` full reproducible benchmark report (Gist)](https://gist.github.com/vjeux/0243701854a690a087515732e89ea5a2)** — Linux `x86_64` PGO vs stock Lean 4 (3-run alternating ABBA, cold builds, `SLEAN_CDN=0`, exact commits, hardware, CPU, RAM, caveats, and copy-paste commands):
-  - **[`AxiomMath/lean-openssl`](https://github.com/AxiomMath/lean-openssl)** (`v4.35.0`, `226` modules, `-j 40`, `slean 1.7.0`): **`2m 52s` vs `5m 58s` (`2.08×` faster)**, `2.67×` less CPU, **`55.3%` less peak anon RAM**.
-  - **[`ImperialCollegeLondon/FLT`](https://github.com/ImperialCollegeLondon/FLT)** (`v4.36.0`, `261` modules, `-j 16`, `slean 1.7.0`): **`1m 10s` vs `2m 22s` (`2.03×` faster)**, `27.7%` less CPU.
-  - **[`lsernau/grh-lean`](https://github.com/lsernau/grh-lean)** (`v4.35.0`, `803` modules / `477k` lines, `-j 64`, `slean 1.7.0`): **`6m 57s` vs `12m 06s` (`1.74×` faster)**, `39.0%` less CPU.
+**slean 1.10.0** against stock Lean, one run each on Linux `x86_64`, with the released archives and `SLEAN_CDN=0`. The machines (AMD EPYC 9D64, 176 CPUs) were shared with other work, so go by the ratios.
+
+- **[`ImperialCollegeLondon/FLT`](https://github.com/ImperialCollegeLondon/FLT)** (`v4.36.0`, `261` modules, `-j 16`): **`1m 31s` vs `3m 12s` (`2.12×` faster)**, `1.79×` less CPU. The build's processes together take `8.5 GiB` of memory of their own at most, stock Lean's `3.3 GiB`.
+- **[`vjeux/lean-bench`](https://github.com/vjeux/lean-bench)** (`v4.36.0`, `67` benchmarks): **`4m 43s` vs `9m 41s` (`2.05×` faster sum / `1.53×` geomean)**, `1.81×` less CPU. [Every benchmark](https://github.com/vjeux/lean-bench/tree/main/results/v4.36.0-slean.1.10.0).
+- **[`AxiomMath/lean-openssl`](https://github.com/AxiomMath/lean-openssl)** (`v4.35.0`, `226` modules, `-j 40`): **`4m 03s` vs `7m 07s` (`1.75×` faster)**, `2.32×` less CPU, `26.1 GiB` vs `35.6 GiB`.
+- **Slower than stock Lean:**
+  - `15` of lean-bench's `67`, by up to `50%`: importing Mathlib from its `.olean` files, and some compiled programs (loops over iterators, red-black trees, a parser). With the CDN package, `import Mathlib` takes `1.4s` vs `2.7s`.
+  - One module of lean-openssl, `SpecChecks`: `121s` vs `79s`.
+- **[`lsernau/grh-lean`](https://github.com/lsernau/grh-lean)** (`v4.35.0`, `803` modules) **doesn't build with 1.10.0:** one `simp` call fails that stock Lean accepts. 1.9.0 builds it. The next release repairs this.
+- **How to run them:** the exact commits and commands are in [the report on 1.7.0](https://gist.github.com/vjeux/0243701854a690a087515732e89ea5a2).
 - **Full toolchain benchmark suite:** runner, benchmark definitions, and comparison tooling live in [vjeux/lean-bench](https://github.com/vjeux/lean-bench).
 - **Independent kernel verification:** live results for `slean` on the [Lean Kernel Arena](https://arena.lean-lang.org/).
 
