@@ -2,62 +2,52 @@
 //! `Float32.ofScientific`, and `Float.ofNat`/`Float32.ofNat` (`@[export lean_float_of_nat]`,
 //! `@[export lean_float32_of_nat]`).
 //!
-//! Lean computes `m * 10^±e` exactly when `m` and `10^e` are exactly representable (one IEEE
-//! multiplication or division) and through its float model otherwise
-//! (`Float.Model.UnpackedFloat.ofScientific`: the exact product or quotient, rounded once to
-//! nearest, ties to even, after two range checks). Either way the result is the float nearest to
-//! the exact decimal value, ties to even, which is also what Rust's decimal parser returns
-//! (correctly rounded, IEEE 754 `roundTiesToEven`).
+//! Both ways are Lean's, in whole numbers of any size: never through a number's text, since a decimal parser has bounds
+//! of its own (Rust's reads an exponent up to 65,536).
 
-use lean_obj::Nat;
+use crate::arith::init::data::float::model::{float, float32};
+use lean_obj::{Int, Nat};
 
-/// `Nat.log2 m` (`m > 0`).
-fn log2(m: &Nat) -> u64 {
-    match m.limbs() {
-        Some(l) => (l.len() as u64 - 1) * 64 + u64::from(63 - l[l.len() - 1].leading_zeros()),
-        None => u64::from(63 - m.to_u64().expect("a small number").leading_zeros()),
-    }
+/// `Float.exactlyRepresentablePowersOfTen`.
+const DOUBLE_POWERS_OF_TEN: [f64; 23] = [
+    1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16,
+    1e17, 1e18, 1e19, 1e20, 1e21, 1e22,
+];
+
+/// `Float32.exactlyRepresentablePowersOfTen`.
+const SINGLE_POWERS_OF_TEN: [f32; 11] = [1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10];
+
+/// The exponent of a decimal number: `if s then Int.negOfNat e else Int.ofNat e`.
+fn exponent(s: bool, e: &Nat) -> Int {
+    let e = Int::of_nat(e);
+    if s { e.neg() } else { e }
 }
 
-/// The float nearest to `m * 10^(if s then -e else e)` (ties to even) in a format with
-/// `exponent_bits` exponent bits: `+0` for `m = 0`, then `UnpackedFloat.ofScientific`'s range
-/// checks (`e > 2^exponentBits` overflows to `+∞`, `e < -(2^exponentBits + m.log2)` underflows to
-/// `+0`), then the decimal parsed.
-fn of_scientific<T: std::str::FromStr>(
-    m: &Nat,
-    s: bool,
-    e: &Nat,
-    exponent_bits: u32,
-    inf: T,
-    zero: T,
-) -> T {
-    if m.is_zero() {
-        return zero;
-    }
-    let bound = 1u128 << exponent_bits;
-    let e = match e.to_u64() {
-        Some(e) if !s && u128::from(e) <= bound => e,
-        Some(e) if s && u128::from(e) <= bound + u128::from(log2(m)) => e,
-        _ if s => return zero,
-        _ => return inf,
-    };
-    let sign = if s { "-" } else { "" };
-    format!("{m}e{sign}{e}")
-        .parse()
-        .ok()
-        .expect("a decimal number")
+/// `m` and `10 ^ e`, where both are floats: `m` below `mantissas` and a power that the table has.
+fn representable<T: Copy>(m: &Nat, e: &Nat, mantissas: u64, powers: &[T]) -> Option<(u64, T)> {
+    let m = m.to_u64().filter(|m| *m < mantissas)?;
+    Some((m, *powers.get(usize::try_from(e.to_u64()?).ok()?)?))
 }
 
-/// `Float.ofScientific m s e`: the double nearest to `m * 10^(if s then -e else e)`.
+/// `Float.ofScientific m s e`: one multiplication or division where `m` and `10 ^ e` are floats, the model's rounding of
+/// the exact value elsewhere.
 #[lean_obj::lean_export("Float.ofScientific", boxed)]
 pub fn float_of_scientific(m: Nat, s: bool, e: Nat) -> f64 {
-    of_scientific(&m, s, &e, 11, f64::INFINITY, 0.0)
+    match representable(&m, &e, 1 << 53, &DOUBLE_POWERS_OF_TEN) {
+        Some((m, power)) if s => m as f64 / power,
+        Some((m, power)) => m as f64 * power,
+        None => f64::from_bits(float::of_scientific(&m, &exponent(s, &e))),
+    }
 }
 
-/// `Float32.ofScientific m s e`: the single nearest to `m * 10^(if s then -e else e)`.
+/// `Float32.ofScientific m s e`, as `Float.ofScientific`.
 #[lean_obj::lean_export("Float32.ofScientific", boxed)]
 pub fn float32_of_scientific(m: Nat, s: bool, e: Nat) -> f32 {
-    of_scientific(&m, s, &e, 8, f32::INFINITY, 0.0)
+    match representable(&m, &e, 1 << 23, &SINGLE_POWERS_OF_TEN) {
+        Some((m, power)) if s => m as f32 / power,
+        Some((m, power)) => m as f32 * power,
+        None => f32::from_bits(float32::of_scientific(&m, &exponent(s, &e))),
+    }
 }
 
 /// `Float.ofNat n` (`lean_float_of_nat`): `OfScientific.ofScientific n false 0`.
