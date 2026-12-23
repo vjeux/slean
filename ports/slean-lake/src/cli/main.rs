@@ -2687,7 +2687,7 @@ fn lake_cache_stage_cmd(c: &mut Cli) -> R<()> {
             if !overwrite && crate::util::io::on_disk(&staging_path) {
                 continue;
             }
-            match crate::util::io::copy_file(&cache_path, &staging_path) {
+            match crate::util::io::copy_whole(&cache_path, &staging_path, |_| Ok(())) {
                 Ok(()) => {}
                 Err(e) if is_no_file_or_directory(&e) => {
                     log_error(&format!(
@@ -2770,7 +2770,7 @@ fn lake_cache_unstage_cmd(c: &mut Cli) -> R<()> {
                     continue;
                 }
             }
-            match crate::util::io::copy_file(&staging_path, &cache_path) {
+            match crate::util::io::copy_whole(&staging_path, &cache_path, |_| Ok(())) {
                 Ok(()) => {}
                 Err(e) if is_no_file_or_directory(&e) => {
                     log_error(&format!(
