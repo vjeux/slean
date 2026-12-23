@@ -280,6 +280,18 @@ impl Report {
     }
 }
 
+/// The byte of `file` at `at` made what `new` says of it: what it was.
+fn change(file: &Path, at: u64, new: impl FnOnce(u8) -> u8) -> std::io::Result<u8> {
+    use std::io::{Read as _, Seek as _, SeekFrom, Write as _};
+    let mut file = std::fs::File::options().read(true).write(true).open(file)?;
+    let mut byte = [0u8];
+    file.seek(SeekFrom::Start(at))?;
+    file.read_exact(&mut byte)?;
+    file.seek(SeekFrom::Start(at))?;
+    file.write_all(&[new(byte[0])])?;
+    Ok(byte[0])
+}
+
 fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
@@ -407,7 +419,6 @@ impl Check {
 
     /// The core's pack, damaged in a copy of the toolchain.
     fn core(&self, report: &mut Report) -> Result<(), String> {
-        use std::os::unix::fs::{FileExt as _, PermissionsExt as _};
         let mut numbers = Numbers(self.seed ^ 7);
         let base = self.out.join("core");
         std::fs::create_dir_all(&base).map_err(|e| e.to_string())?;
@@ -428,7 +439,10 @@ impl Check {
             let mut p = std::fs::metadata(&core)
                 .map_err(|e| e.to_string())?
                 .permissions();
-            p.set_mode(0o644);
+            #[cfg(unix)]
+            std::os::unix::fs::PermissionsExt::set_mode(&mut p, 0o644);
+            #[cfg(not(unix))]
+            p.set_readonly(false);
             std::fs::set_permissions(&core, p).map_err(|e| e.to_string())?;
         }
         let first = copies.first().ok_or("no copy")?;
@@ -454,16 +468,7 @@ impl Check {
                 .pop()
                 .expect("a copy for each job");
             let core = tc.join("lib/lean/core.slean");
-            let mut b = [0u8];
-            let flip = |b: &mut [u8; 1]| -> std::io::Result<()> {
-                let f = std::fs::File::options()
-                    .read(true)
-                    .write(true)
-                    .open(&core)?;
-                f.read_exact_at(b, at)?;
-                f.write_all_at(&[b[0] ^ bits], at)
-            };
-            let made = flip(&mut b);
+            let made = change(&core, at, |b| b ^ bits);
             let ends: Vec<(String, End)> = ["Plain.lean", "Use.lean"]
                 .iter()
                 .map(|f| {
@@ -473,13 +478,11 @@ impl Check {
                     )
                 })
                 .collect();
-            let back = std::fs::File::options()
-                .write(true)
-                .open(&core)
-                .and_then(|f| f.write_all_at(&b, at));
+            let was = made.as_ref().copied().unwrap_or_default();
+            let back = change(&core, at, |_| was);
             turn.lock().unwrap_or_else(|e| e.into_inner()).push(tc);
             match (made, back) {
-                (Ok(()), Ok(())) => ends,
+                (Ok(_), Ok(_)) => ends,
                 (a, b) => vec![(
                     format!("core.slean at {at}"),
                     End::Exit(126, format!("{a:?} {b:?}")),
