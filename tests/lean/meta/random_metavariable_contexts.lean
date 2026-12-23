@@ -9,8 +9,8 @@ are `isDefEq` in its forms, `whnf`, `whnfCore`, `inferType`, `instantiateMVars`,
 `reduce`, `unfoldDefinition?`, `mkLambdaFVars`, `abstractMVars`, `isTypeCorrect` and `checkedAssign`, each at the
 transparency its seed gives. Nothing is instantiated for the output, which is what makes the values visible.
 
-These seeds are where slean differed from stock Lean, of the 20,000 of this generator: 27 cases, and none after. With the
-seeds in a row (100,000 to 700,000) and a plainer generator (600,000) it found the repairs of these commits.
+These seeds are where slean differed from stock Lean: the 27 of the first 20,000, and the 2 of 600,000 larger cases
+that were left after them (an answer, and a value `simp` saved too far). None of 1,800,000 differs now.
 -/
 set_option linter.unusedVariables false
 set_option linter.constructorNameAsVariable false
@@ -438,3 +438,6 @@ run_cmd do
   for s in [1057, 1737, 3008, 3496, 4366, 5203, 5339, 7487, 8313, 9929, 10433, 10807, 12181, 12504, 12557, 13839,
       13855, 14007, 14386, 14398, 15556, 15842, 16029, 18095, 18399, 18989, 19684] do
     Elab.Command.liftCoreM (MF.run s (s + 1) 4)
+run_cmd do
+  for s in [2011729, 2204382] do
+    Elab.Command.liftCoreM (MF.run s (s + 1) 6)

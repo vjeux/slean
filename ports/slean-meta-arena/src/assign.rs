@@ -1305,7 +1305,9 @@ pub(crate) fn is_def_eq_mvar_self<C: ArenaCtx>(
         return Ok(false);
     };
     let d = chk.ctx.mctx().decls()[idx].clone();
-    if !crate::is_assignable(chk, mvar) || chk.ctx.mctx().value(mvar).is_some() {
+    // (The arguments' comparison may have assigned it and then failed: Lean's `isAssignable`
+    // doesn't ask, and the constant function takes that value's place.)
+    if !crate::is_assignable(chk, mvar) {
         return Ok(false);
     }
     if d.num_scope_args as usize == a1.len() || chk.ctx.config().const_approx {

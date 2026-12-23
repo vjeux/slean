@@ -2328,15 +2328,21 @@ fn promoted(
             reach.push(v);
         }
     }
-    // Each value the run assigned, instantiated as `instantiateMVars` saves it (`MCtx::compress`):
-    // a metavariable the engine's `elimMVarDeps` abstracted under several of its binders is
-    // assigned through metavariables at those binders' local contexts, which the write-back
-    // cannot declare to Lean, and its value names them no more.
-    let assigned: Vec<ExprId> = chk.ctx.arena.engine_assigned().to_vec();
-    for m in assigned {
-        let _ = slean_meta_arena::inst(chk, m);
-    }
-    let write_back = write_back(chk, Some(&reach))?;
+    // The values as the run left them. Where one names a metavariable at a binder's local
+    // context, which the write-back can't declare to Lean, the assigned ones are instantiated
+    // first: such a metavariable is assigned through them, and its value names them no more.
+    // (Lean declares it at that context; nothing else here asks for that.)
+    let write_back_ = write_back(chk, Some(&reach));
+    let write_back = match write_back_ {
+        Err("a metavariable at another local context") => {
+            let assigned: Vec<ExprId> = chk.ctx.arena.engine_assigned().to_vec();
+            for m in assigned {
+                let _ = slean_meta_arena::inst(chk, m);
+            }
+            write_back(chk, Some(&reach))?
+        }
+        r => r?,
+    };
     let mut memo = FxHashMap::default();
     let mut enc = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
                    x: ExprId,

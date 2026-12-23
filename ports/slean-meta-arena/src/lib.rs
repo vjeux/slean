@@ -2382,21 +2382,21 @@ impl MCtx {
         self.assign_level(m, v);
     }
 
+    /// `MVarId.assign`: the value `m` had, if any, comes back with a checkpoint
+    /// (`isDefEqMVarSelf` assigns a constant function over one its arguments gave).
     fn assign(&mut self, m: ExprId, v: ExprId) {
-        debug_assert!(self.value(m).is_none());
         self.assign_gen += 1;
-        self.evalue.insert(m, v);
+        let prev = self.evalue.insert(m, v);
         self.etrail.push(m);
-        self.eprev.push(None);
+        self.eprev.push(prev);
         self.enext.push(v);
     }
 
     fn assign_level(&mut self, m: LevelId, v: LevelId) {
-        debug_assert!(self.level_value(m).is_none());
         self.assign_gen += 1;
-        self.lvalue.insert(m, v);
+        let prev = self.lvalue.insert(m, v);
         self.ltrail.push(m);
-        self.lprev.push(None);
+        self.lprev.push(prev);
         self.lnext.push(v);
     }
 
