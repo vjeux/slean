@@ -1877,4 +1877,57 @@ mod tests {
         let root = crate::util::repo_root();
         check_tree(&root, &Tree::read(&root).unwrap()).unwrap();
     }
+
+    /// spec 004 FR85: tests, fuzzers and tools draw from slean-base's generator. What makes one in the four usual ways
+    /// stands nowhere else, tests included, which the check leaves out.
+    #[test]
+    fn numbers_at_random_come_from_one_place() {
+        let others = [
+            ("engines/slean-base/src/random.rs", "the generator"),
+            (
+                "engines/slean-base/src/sort.rs",
+                "which one of two isn't more than the other",
+            ),
+            (
+                "engines/slean-kernel/src/nbe/value.rs",
+                "a hash of two words",
+            ),
+            (
+                "engines/slean-rt-core/src/io.rs",
+                "a file's name, by the clock",
+            ),
+            (
+                "ports/slean-init/tests/core_data.rs",
+                "Lean's own, in Lean's test beside it",
+            ),
+        ];
+        let root = crate::util::repo_root();
+        let mut paths = Vec::new();
+        crate::util::walk_crates(&root, &mut paths);
+        crate::util::walk(&root.join("xtask/src"), &mut paths);
+        let mut found = BTreeSet::new();
+        for p in paths
+            .iter()
+            .filter(|p| p.extension() == Some("rs".as_ref()))
+        {
+            let text = std::fs::read_to_string(p).unwrap();
+            let is_step = |l: &str| {
+                let l = l.replace('_', "").to_lowercase();
+                let times = l.split("wrappingmul(").nth(1).unwrap_or_default();
+                let by = [
+                    "0x94d049bb133111eb",
+                    "0x2545f4914f6cdd1d",
+                    "6364136223846793005",
+                ];
+                by.iter().any(|n| times.starts_with(n))
+                    || l.contains("^=") && (l.ends_with("<< 13;") || l.ends_with(">> 12;"))
+            };
+            if text.lines().any(is_step) {
+                let rel = p.strip_prefix(&root).unwrap().to_string_lossy();
+                found.insert(rel.replace('\\', "/"));
+            }
+        }
+        let others = others.map(|(file, _why)| file.to_string());
+        assert_eq!(found, BTreeSet::from(others));
+    }
 }

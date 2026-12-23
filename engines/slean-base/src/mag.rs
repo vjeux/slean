@@ -455,40 +455,31 @@ pub fn pow_mag(base: &[u64], e: usize) -> Vec<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::random::Random;
 
-    /// A xorshift generator for the randomized checks below.
-    struct Rng(u64);
-    impl Rng {
-        fn next(&mut self) -> u64 {
-            self.0 ^= self.0 << 13;
-            self.0 ^= self.0 >> 7;
-            self.0 ^= self.0 << 17;
-            self.0
-        }
-        /// A magnitude of up to `max` limbs, with runs of all-ones and zero limbs mixed in.
-        fn mag(&mut self, max: usize) -> Vec<u64> {
-            let n = 1 + (self.next() as usize) % max;
-            let mut v: Vec<u64> = (0..n)
-                .map(|_| match self.next() % 8 {
-                    0 => 0,
-                    1 => u64::MAX,
-                    2 => 1u64 << (self.next() % 64),
-                    _ => self.next(),
-                })
-                .collect();
-            trim(&mut v);
-            v
-        }
+    /// A magnitude of up to `max` limbs, with runs of all-ones and zero limbs mixed in.
+    fn some_mag(r: &mut Random, max: usize) -> Vec<u64> {
+        let n = 1 + (r.bits() as usize) % max;
+        let mut v: Vec<u64> = (0..n)
+            .map(|_| match r.bits() % 8 {
+                0 => 0,
+                1 => u64::MAX,
+                2 => 1u64 << (r.bits() % 64),
+                _ => r.bits(),
+            })
+            .collect();
+        trim(&mut v);
+        v
     }
 
     /// spec 010 FR2: the Algorithm D refinements (reciprocal 2-by-1 division, limb borrow chains) and the
     /// single-limb path keep `a = q·b + r` with `r < b`.
     #[test]
     fn divrem_identity() {
-        let mut rng = Rng(0x9e3779b97f4a7c15);
+        let mut rng = Random::new(0x9e3779b97f4a7c15);
         for _ in 0..4000 {
-            let a = rng.mag(24);
-            let b = rng.mag(12);
+            let a = some_mag(&mut rng, 24);
+            let b = some_mag(&mut rng, 12);
             if b.is_empty() {
                 continue;
             }
@@ -502,14 +493,14 @@ mod tests {
     /// without leading zeros and numbers of no, one and more limbs.
     #[test]
     fn remainders_by_a_limb() {
-        let mut rng = Rng(0x3f84d5b5b5470917);
+        let mut rng = Random::new(0x3f84d5b5b5470917);
         assert_eq!(rem_limb(&[], 5), 0);
         for i in 0..4000 {
-            let a = rng.mag(9);
+            let a = some_mag(&mut rng, 9);
             let d = match i % 4 {
-                0 => u64::MAX - rng.next() % 3,
-                1 => 1 << (rng.next() % 64),
-                _ => (rng.next() >> (rng.next() % 64)).max(1),
+                0 => u64::MAX - rng.below(3),
+                1 => 1 << (rng.below(64)),
+                _ => (rng.bits() >> (rng.below(64))).max(1),
             };
             assert_eq!(rem_limb(&a, d), divrem_limb(&a, d).1, "{a:?} by {d}");
         }

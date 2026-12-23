@@ -139,7 +139,7 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 | FR8 | `stable_commands_exact_varying_within_range`; `a_one_heartbeat_overcharge_on_a_stable_command_is_reported`; `deferred_heartbeat_items_do_not_block`; `deferred_heartbeat_items_cover_other_lean_versions`; `oracle heartbeats` | unit, integration |
 | FR9 | `exit_codes_and_timeouts`; `perf_output`; `major_faults_and_usage_are_measured_per_child` | unit |
 | FR10 | `results_keep_the_input_order` | unit |
-| FR11 | `two_builds_of_a_module_differ_only_in_lakes_records` (slean-pack); `sequences_are_reproducible`; `messages_ignore_progress_and_order`; `oracle edits` | unit, integration |
+| FR11 | `two_builds_of_a_module_differ_only_in_lakes_records` (slean-pack); slean-base `a_seed_s_numbers_are_the_same_everywhere`; `messages_ignore_progress_and_order`; `oracle edits` | unit, integration |
 | FR14 | `trace_commands_are_parsed`; `oracle mathlib-modules` | unit, corpus |
 | FR15 | `examples_get_names`; `kernel_recheck_lists_theorems`; `oracle lean-bench` | unit, integration |
 | FR16 | `geometric_means`; `dates`; `xtask perf` | unit |

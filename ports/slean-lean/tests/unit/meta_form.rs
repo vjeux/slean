@@ -5,6 +5,7 @@ use lean_types::init::prelude::{Name, NameView as LName};
 use lean_types::lean::data::kv_map::KVMap;
 use lean_types::lean::data::kv_map::KVMapApi as _;
 use lean_types::{List, ListApi as _};
+use slean_base::random::Random;
 use slean_leanobj::form::{Kept, Objects};
 use slean_term::BinderInfo;
 use slean_term::form::{
@@ -15,22 +16,6 @@ use slean_term::{FVarId, KVMap as Map, Store, TermsMut as _};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
-/// Choices that a seed decides.
-struct Dice(u64);
-
-impl Dice {
-    fn below(&mut self, n: usize) -> usize {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        (self.0 % n as u64) as usize
-    }
-
-    fn pick<T: Copy>(&mut self, xs: &[T]) -> T {
-        xs[self.below(xs.len())]
-    }
-}
-
 /// What a seed makes in a form: names, levels and terms, each of those before it.
 struct Made<F: Form> {
     names: Vec<F::Name>,
@@ -39,20 +24,20 @@ struct Made<F: Form> {
 }
 
 fn make<F: Form>(f: &mut F, seed: u64, fvars: &[F::FVar], big: F::Nat, mdata: F::MData) -> Made<F> {
-    let d = &mut Dice(seed);
+    let d = &mut Random::new(seed);
     let mut names = vec![f.mk_name(NameView::Anonymous)];
     for _ in 0..60 {
-        let p = d.pick(&names);
+        let p = *d.pick(&names);
         let v = if d.below(3) == 0 {
             NameView::Num(p, f.mk_name_number(d.below(3) as u64))
         } else {
-            NameView::Str(p, f.mk_str(d.pick(&["a", "b", "ab", "é", ""])))
+            NameView::Str(p, f.mk_str(*d.pick(&["a", "b", "ab", "é", ""])))
         };
         names.push(f.mk_name(v));
     }
     let mut levels = vec![f.mk_level(LevelView::Zero)];
     for _ in 0..60 {
-        let (a, b, n) = (d.pick(&levels), d.pick(&levels), d.pick(&names));
+        let (a, b, n) = (*d.pick(&levels), *d.pick(&levels), *d.pick(&names));
         levels.push(f.mk_level(match d.below(5) {
             0 => LevelView::Succ(a),
             1 => LevelView::Max(a, b),
@@ -69,15 +54,15 @@ fn make<F: Form>(f: &mut F, seed: u64, fvars: &[F::FVar], big: F::Nat, mdata: F:
     ];
     let mut terms = vec![f.mk(View::Sort(levels[0]))];
     for _ in 0..400 {
-        let (a, b, c) = (d.pick(&terms), d.pick(&terms), d.pick(&terms));
-        let (n, bi) = (d.pick(&names), d.pick(&infos));
+        let (a, b, c) = (*d.pick(&terms), *d.pick(&terms), *d.pick(&terms));
+        let (n, bi) = (*d.pick(&names), *d.pick(&infos));
         let v = match d.below(14) {
             0 => View::BVar(f.mk_index(d.below(4) as u32)),
-            1 => View::FVar(d.pick(fvars)),
+            1 => View::FVar(*d.pick(fvars)),
             2 => View::MVar(n),
-            3 => View::Sort(d.pick(&levels)),
+            3 => View::Sort(*d.pick(&levels)),
             4 => {
-                let us: Vec<_> = (0..d.below(3)).map(|_| d.pick(&levels)).collect();
+                let us: Vec<_> = (0..d.below(3)).map(|_| *d.pick(&levels)).collect();
                 View::Const(n, f.mk_levels(&us))
             }
             5 => View::Lam(n, a, b, bi),
@@ -85,7 +70,7 @@ fn make<F: Form>(f: &mut F, seed: u64, fvars: &[F::FVar], big: F::Nat, mdata: F:
             7 => View::Let(n, a, b, c, d.below(2) == 0),
             8 => View::Nat(f.mk_nat([0, 1, 7, u64::MAX][d.below(4)])),
             9 => View::Nat(big),
-            10 => View::Str(f.mk_str(d.pick(&["", "a", "b", "é"]))),
+            10 => View::Str(f.mk_str(*d.pick(&["", "a", "b", "é"]))),
             11 => View::MData(mdata, a),
             12 => View::Proj(n, f.mk_index(d.below(3) as u32), a),
             _ => View::App(a, b),

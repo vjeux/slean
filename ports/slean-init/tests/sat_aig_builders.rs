@@ -19,6 +19,7 @@ use lean_types::lean_std::sat::aig::basic::{
     Fanin, Ref, RefApi, RefVec, RefVecEntryApi, TernaryInput, TernaryInputApi,
 };
 use lean_types::lean_std::sat::aig::r#if::{IfInput, IfInputApi};
+use slean_base::random::Random;
 use slean_init::sat::lean_std::sat::aig::{cached, cached_gates, r#if};
 
 /// Runs each input line's program with Lean's builders and prints the AIG's nodes and every
@@ -85,30 +86,14 @@ def main (args : List String) : IO Unit := do
     out.putStrLn ((run line).getD "bad")
 "#;
 
-/// SplitMix64.
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        z ^ (z >> 31)
-    }
-    fn below(&mut self, n: u64) -> u64 {
-        self.next() % n
-    }
-}
-
 /// A random program: a few atoms, then builder calls over earlier entries (constants and the
 /// same reference twice included, so that the folding rules fire).
-fn program(rng: &mut Rng) -> String {
+fn program(rng: &mut Random) -> String {
     let atoms = 1 + rng.below(4);
     let mut ops: Vec<String> = (0..atoms).map(|v| format!("a {v}")).collect();
     let mut entries = atoms + 1;
     for _ in 0..rng.below(24) {
-        let mut pick = |rng: &mut Rng| format!("{}:{}", rng.below(entries), rng.below(2));
+        let mut pick = |rng: &mut Random| format!("{}:{}", rng.below(entries), rng.below(2));
         let (op, added) = match rng.below(13) {
             0 => (format!("a {}", rng.below(6)), 1),
             1 => (format!("c {}", rng.below(2)), 1),
@@ -256,7 +241,7 @@ fn aig_builder_ports_match_lean() {
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(400);
-    let mut rng = Rng(0xb01d_e125);
+    let mut rng = Random::new(0xb01d_e125);
     let programs: Vec<String> = (0..cases).map(|_| program(&mut rng)).collect();
     let dir = std::env::temp_dir().join(format!("slean-init-builders-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

@@ -1115,6 +1115,7 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
+ "slean-base",
  "slean-driver",
  "slean-lean",
  "slean-olean",

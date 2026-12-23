@@ -18,4 +18,3 @@
 pub mod aig;
 pub mod bitblast;
 pub mod lrat;
-pub mod rng;

@@ -2741,12 +2741,9 @@ mod tests {
         let mut v = ValueTable::default();
         // 2.5 chunks of scalars: a compressible half and an incompressible one.
         let mut scalars = vec![0u8; CHUNK * 5 / 4];
-        let mut x = 0x9e37_79b9_7f4a_7c15u64;
+        let mut random = slean_base::random::Random::new(0);
         for b in scalars.iter_mut() {
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            *b = x as u8;
+            *b = random.bits() as u8;
         }
         scalars.extend(std::iter::repeat_n(7u8, CHUNK * 5 / 4));
         v.intern(value_kind::CTOR, 0, &[Ref::Scalar(1)], &scalars)

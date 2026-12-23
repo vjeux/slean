@@ -12,6 +12,7 @@
 
 use super::{Corpus, Options, Prepared};
 use crate::corpus::{CmdTask, Ctx, Item, OutputMode, Program, Step, Task, Tool};
+use slean_base::random::Random;
 use std::fmt::Write as _;
 use std::time::Duration;
 
@@ -21,35 +22,9 @@ const PROGRAMS: usize = 600;
 /// The seed when none is given (`--seed`; each post-merge cycle gives a new one, spec 004 FR82).
 const SEED: u64 = 0x5eed_0e1a_b0c4_2026;
 
-/// A small deterministic generator (xorshift64*).
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> u64 {
-        let mut x = self.0;
-        x ^= x >> 12;
-        x ^= x << 25;
-        x ^= x >> 27;
-        self.0 = x;
-        x.wrapping_mul(0x2545_f491_4f6c_dd1d)
-    }
-
-    fn below(&mut self, n: usize) -> usize {
-        (self.next() % n as u64) as usize
-    }
-
-    fn pick<'a>(&mut self, xs: &[&'a str]) -> &'a str {
-        xs[self.below(xs.len())]
-    }
-
-    fn chance(&mut self, percent: usize) -> bool {
-        self.below(100) < percent
-    }
-}
-
 /// What a program declares as it is generated: fresh names, and whether it is a module.
 struct Gen {
-    rng: Rng,
+    rng: Random,
     next_name: usize,
     module: bool,
     out: String,
@@ -100,7 +75,7 @@ impl Gen {
     /// An arithmetic term over `n : Nat`, `i : Int` and `k : Fin 5`, with literals: a `binop%`
     /// tree whose leaves need coercions.
     fn arith(&mut self, depth: usize) -> String {
-        if depth == 0 || self.rng.chance(30) {
+        if depth == 0 || self.rng.chance(30, 100) {
             let lit = self.num().to_string();
             return self
                 .rng
@@ -116,7 +91,7 @@ impl Gen {
                 ])
                 .to_string();
         }
-        let op = self.rng.pick(&["+", "-", "*", "/", "%", "^"]);
+        let op = *self.rng.pick(&["+", "-", "*", "/", "%", "^"]);
         let (a, b) = (self.arith(depth - 1), self.arith(depth - 1));
         if op == "^" {
             return format!("({a} ^ {})", self.num() % 4);
@@ -125,7 +100,7 @@ impl Gen {
     }
 
     fn rel(&mut self) -> &'static str {
-        self.rng.pick(&["=", "≠", "<", "≤", ">", "≥"])
+        *self.rng.pick(&["=", "≠", "<", "≤", ">", "≥"])
     }
 
     fn frag_binop(&mut self) {
@@ -378,7 +353,7 @@ impl Gen {
                 }
             }
             1 | 2 => {
-                let (decl, term) = if self.rng.chance(50) {
+                let (decl, term) = if self.rng.chance(50, 100) {
                     (format!("private def {p} : Nat := {n}"), p.clone())
                 } else {
                     (
@@ -435,15 +410,15 @@ impl Gen {
 /// Program `i` of the corpus.
 fn program(seed: u64, i: usize) -> String {
     let mut g = Gen {
-        rng: Rng((seed ^ (i as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15)) << 1 | 1),
+        rng: Random::of_case(seed, i as u64),
         next_name: 0,
         module: false,
         out: String::new(),
     };
-    g.module = g.rng.chance(25);
+    g.module = g.rng.chance(25, 100);
     if g.module {
         g.out.push_str("module\n\n");
-        if g.rng.chance(50) {
+        if g.rng.chance(50, 100) {
             g.out.push_str("public section\n\n");
         }
     }
