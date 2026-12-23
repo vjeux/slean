@@ -63,13 +63,10 @@ enum Value {
     Lam(String, Vec<Value>),
 }
 
-/// A natural number literal (`Node::Nat`'s `Small(n)`, or `OfNat.ofNat _ n _` of one).
+/// A natural number literal (`Node::Nat`, or `OfNat.ofNat _ n _` of one).
 fn nat_lit(a: &Arena, e: u32) -> Option<u64> {
     match &a.exprs[e as usize] {
-        Node::Nat(n) => n
-            .strip_prefix("Small(")
-            .and_then(|s| s.strip_suffix(')'))
-            .and_then(|s| s.parse().ok()),
+        Node::Nat(n) => n.parse().ok(),
         Node::App(..) => {
             let (h, args) = a.spine(e);
             match a.exprs[h as usize] {
