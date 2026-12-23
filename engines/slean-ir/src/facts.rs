@@ -402,16 +402,11 @@ impl Analysis<'_> {
         }
     }
 
-    fn set(&mut self, x: VarId, ty: &IrType, r: Range) {
+    /// (Its type says nothing here: a user's `@[tagged_return]` makes a result `tagged`, whatever it is.)
+    fn set(&mut self, x: VarId, r: Range) {
         let r = match self.assume.get(&x) {
             Some(a) => r.meet(*a),
             None => r,
-        };
-        // A tagged value is a scalar: a natural number held as one is at most `MAX_SMALL`.
-        let r = if matches!(ty, IrType::Tagged) {
-            r.meet(Range::bounded(0, MAX_SMALL))
-        } else {
-            r
         };
         self.vars.insert(x, r);
     }
@@ -419,7 +414,7 @@ impl Analysis<'_> {
     fn body(&mut self, b: &FnBody) {
         for (k, i) in b.instrs.iter().enumerate() {
             match i {
-                Instr::Vdecl(x, ty, e) => {
+                Instr::Vdecl(x, _, e) => {
                     let r = self.expr(e);
                     if let Expr::Lit(LitVal::Num(Nat::Small(n)), _) = e {
                         self.lits.insert(*x, *n as u128);
@@ -453,14 +448,14 @@ impl Analysis<'_> {
                             Some(old) => old.iter().zip(&same).map(|(o, s)| *o && *s).collect(),
                         });
                     }
-                    self.set(*x, ty, r);
+                    self.set(*x, r);
                 }
                 Instr::Jdecl(j, ps, v) => {
                     let known = self.jps.get(j).map(|(_, rs)| rs.clone());
                     let rs = known.unwrap_or_else(|| vec![None; ps.len()]);
                     for (p, r) in ps.iter().zip(&rs) {
                         let r = r.unwrap_or(Range::ANY);
-                        self.set(p.x, &p.ty, r);
+                        self.set(p.x, r);
                     }
                     self.jps
                         .entry(*j)
@@ -577,7 +572,7 @@ fn run(
         a.passed_on = None;
         for (i, p) in params.iter().enumerate() {
             let r = param_ranges.get(i).copied().unwrap_or(Range::ANY);
-            a.set(p.x, &p.ty, r);
+            a.set(p.x, r);
         }
         a.body(body);
         rounds += 1;

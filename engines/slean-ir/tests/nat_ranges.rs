@@ -264,6 +264,55 @@ fn numbers_the_code_bounds_add_without_tests() {
     assert_eq!(big_adds(), before + 1, "the big addition ran");
 }
 
+/// spec 047 FR2: a number whose type says `tagged` may be a big one, as the result of a user's extern marked
+/// `@[tagged_return]` is: it is added, compared and divided as one.
+#[test]
+fn a_number_typed_tagged_may_be_a_big_one() {
+    setup();
+    let tagged = |mut d: Decl| {
+        if let Decl::Extern { ty, .. } = &mut d {
+            *ty = IrType::Tagged;
+        }
+        let Decl::Extern { name, .. } = &mut d else {
+            unreachable!("an extern")
+        };
+        *name = Name::from_dotted("Test.plus");
+        (name.clone(), Arc::new(d))
+    };
+    let (_, add) = nat_extern("add");
+    let plus = |x| {
+        let Instr::Vdecl(x, _, e) = op(x, "Test.plus", 1, 2) else {
+            unreachable!("a variable")
+        };
+        Instr::Vdecl(x, IrType::Tagged, e)
+    };
+    let mut all = decls();
+    all.extend([
+        tagged((*add).clone()),
+        nat_extern("sub"),
+        function("Test.twice", vec![plus(3), op(4, "Nat.add", 3, 3)], 4),
+        function(
+            "Test.less",
+            vec![plus(3), lit(4, 1), op(5, "Nat.sub", 3, 4)],
+            5,
+        ),
+        function(
+            "Test.half",
+            vec![plus(3), lit(4, 2), op(5, "Nat.div", 3, 4)],
+            5,
+        ),
+    ]);
+    let env = Arc::new(Decls(all));
+    for (f, expected) in [
+        ("Test.twice", "2361183241434822606850"),
+        ("Test.less", "1180591620717411303424"),
+        ("Test.half", "590295810358705651712"),
+    ] {
+        let (_jit, f_code) = compile(&env, f);
+        assert_eq!(decimal(f_code(big(), abi::lean_box(1))), expected, "{f}");
+    }
+}
+
 /// spec 047 FR5: a divisor the code bounds, no literal, keeps its zero test: `x / (y % 256)` is 0
 /// where `y % 256` is.
 #[test]
