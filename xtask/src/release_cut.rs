@@ -4,6 +4,7 @@
 //! release through `release publish`. Both drive GitHub through `gh`, as `release publish` does.
 
 use crate::release::{DEFAULT_REPO, LEAN_VERSION, Platform, Tag, gh};
+use crate::release_gate::verdict_name;
 use crate::util::Args;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -31,15 +32,19 @@ pub const USAGE: &str =
       each Lean version's run the profiles its X.Y.Z release made (`release ship` keeps them in the
       CDN repository's pgo-profiles release). --dry-run prints the dispatches instead.
   release ship --version X.Y.Z --notes FILE [--leans LEAN,...] [--platforms linux,windows,...]
-               [--repo OWNER/NAME] [--work DIR] [--local DIR] [--dry-run]
-      spec 035 FR26, FR31: for each Lean version (--leans as for cut), downloads into DIR (default
-      target/slean-ship/X.Y.Z) the archives and bootstrappers of the newest successful release
-      workflow run of its branch that has one for each of --platforms (default: the first four;
-      the Intel Mac's is taken when present), each archive's from --local DIR instead when the run
-      lacks it (a local `release build`), then publishes the version's release: `release publish`
-      --draft at the archives' commit with FILE's release notes (Markdown: what changed since the
-      previous release, from `git log --oneline <previous tag>..<commit>`; required), --attach of
-      each, --finalize. --dry-run downloads, then passes --dry-run to every `release publish`.
+               [--repo OWNER/NAME] [--work DIR] [--local DIR] [--gates DIR] [--hold] [--dry-run]
+      spec 035 FR26, FR31: for each Lean version (--leans as for cut), takes the archives and
+      bootstrappers of the newest successful release workflow run of its branch that has one for
+      each of --platforms (default: the first four; the Intel Mac's is taken when present), each
+      archive's from --local DIR (or DIR/TAG) instead when it is there (a local `release build`),
+      and publishes the version's release: `release publish` --draft at the archives' commit with
+      FILE's release notes (Markdown: what changed since the previous release, from `git log
+      --oneline <previous tag>..<commit>`; required), --attach of each, --finalize. The run's
+      archives are downloaded into --work DIR (default target/slean-ship/X.Y.Z) one platform at a
+      time, each deleted once it is attached. --gates DIR has the verdicts of release gates that
+      ran here (`release gate --merge`), for want of a gate workflow's run (FR34). --hold leaves the
+      draft with every archive attached and prints the command that publishes it. --dry-run
+      downloads, then passes --dry-run to every `release publish`.
 ";
 
 /// The release workflow's file (`.github/workflows/release.yml`, spec 035 FR1, DEC-7).
@@ -797,6 +802,7 @@ pub fn ship(args: &Args) -> Result<(), String> {
             .join(format!("{}.{}.{}", version[0], version[1], version[2]))
     });
     let local = args.value("local").map(PathBuf::from);
+    let gates = PathBuf::from(args.value("gates").unwrap_or_default());
     let dry = args.has("dry-run");
     // spec 035 FR31: every release ships with its release notes.
     let notes = args.value("notes").ok_or(
@@ -821,7 +827,21 @@ pub fn ship(args: &Args) -> Result<(), String> {
             candidates.push((r, names));
         }
         let present = |names: &[String], p: Platform| names.contains(&artifact_name(&t, p));
-        // The platforms a local build gives need not be in the run.
+        // The platforms a local build gives need not be in the run. Several versions' bootstrappers
+        // have one name, so each version may have a directory of its own.
+        let local = local.as_ref().map(|d| match d.join(&t) {
+            own if own.is_dir() => own,
+            _ => d.clone(),
+        });
+        let local_files = |p: Platform| -> Vec<PathBuf> {
+            let names = [tag.archive(p), crate::release::bootstrapper_name(p)];
+            let files = names.map(|n| local.as_ref().map(|d| d.join(n)));
+            files
+                .into_iter()
+                .flatten()
+                .filter(|f| f.is_file())
+                .collect()
+        };
         let local_has = |p: Platform| {
             local
                 .as_ref()
@@ -842,52 +862,10 @@ pub fn ship(args: &Args) -> Result<(), String> {
             .clone();
         let dir = work.join(&t);
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        let mut shipped: Vec<Platform> = Vec::new();
-        for p in all_platforms() {
-            if local_has(p) {
-                let src = local.as_ref().expect("local_has").clone();
-                for f in std::fs::read_dir(&src).map_err(|e| format!("{}: {e}", src.display()))? {
-                    let f = f.map_err(|e| e.to_string())?.path();
-                    let name = f.file_name().and_then(|n| n.to_str()).unwrap_or_default();
-                    let mine = name.starts_with(&tag.archive(p))
-                        || name.starts_with(&crate::release::bootstrapper_name(p));
-                    if mine {
-                        std::fs::copy(&f, dir.join(name))
-                            .map_err(|e| format!("{}: {e}", f.display()))?;
-                    }
-                }
-                shipped.push(p);
-            } else if present(&names, p) {
-                gh(&[
-                    "run",
-                    "download",
-                    &run.id.to_string(),
-                    "--repo",
-                    repo,
-                    "-n",
-                    &artifact_name(&t, p),
-                    "-D",
-                    &dir.join(p.informal()).display().to_string(),
-                ])?;
-                shipped.push(p);
-            }
-        }
-        let files = attachments(&dir, &tag)?;
-        let first = files
-            .iter()
-            .find(|f| {
-                f.file_name()
-                    .and_then(|n| n.to_str())
-                    .is_some_and(|n| n.ends_with(".tar.zst"))
-            })
-            .ok_or_else(|| format!("release ship: {t}: no archive in {}", dir.display()))?;
-        let commit = archive_commit(first)?;
-        println!(
-            "release ship: {t} from run {} ({}) at {commit}: {}",
-            run.id,
-            run.url,
-            platforms_json(&shipped)
-        );
+        let shipped: Vec<Platform> = all_platforms()
+            .into_iter()
+            .filter(|p| local_has(*p) || present(&names, *p))
+            .collect();
         let publish = |extra: &[&str]| -> Result<(), String> {
             let mut argv: Vec<String> =
                 vec!["--tag".into(), t.clone(), "--repo".into(), repo.into()];
@@ -897,22 +875,88 @@ pub fn ship(args: &Args) -> Result<(), String> {
             }
             crate::release::publish_argv(argv)
         };
-        publish(&["--draft", "--commit", &commit, "--notes", notes])?;
-        // GitHub lists a release created a moment ago only after a while (Dec 20: 1.7.0's first
-        // `--attach` found no draft): the attachments wait for the draft to be listed.
-        if !dry {
-            listed_draft(
-                || crate::release::read_remote(repo, &tag),
-                &tag,
-                30,
-                std::time::Duration::from_secs(2),
-            )?;
+        // One platform at a time: a version's archives are over a gigabyte, which the machine that
+        // uploads them may not have to spare.
+        let mut drafted = false;
+        for p in &shipped {
+            let own = dir.join(p.informal());
+            let files = if local_has(*p) {
+                let files = local_files(*p);
+                if files.len() < 2 {
+                    return Err(format!(
+                        "release ship: {t}: no {} beside its archive",
+                        crate::release::bootstrapper_name(*p)
+                    ));
+                }
+                files
+            } else {
+                // (what a ship that stopped halfway left there)
+                let _ = std::fs::remove_dir_all(&own);
+                gh(&[
+                    "run",
+                    "download",
+                    &run.id.to_string(),
+                    "--repo",
+                    repo,
+                    "-n",
+                    &artifact_name(&t, *p),
+                    "-D",
+                    &own.display().to_string(),
+                ])?;
+                attachments(&own, &tag)?
+            };
+            let archive = files
+                .iter()
+                .find(|f| f.file_name().is_some_and(|n| *n == *tag.archive(*p)))
+                .ok_or_else(|| format!("release ship: {t}: no {} archive", p.informal()))?;
+            // (an archive of another commit than the draft's is refused by --attach)
+            if !drafted {
+                let commit = archive_commit(archive)?;
+                println!(
+                    "release ship: {t} from run {} ({}) at {commit}: {}",
+                    run.id,
+                    run.url,
+                    platforms_json(&shipped)
+                );
+                publish(&["--draft", "--commit", &commit, "--notes", notes])?;
+                // GitHub lists a release created a moment ago only after a while (Dec 20: 1.7.0's
+                // first `--attach` found no draft): the attachments wait for the draft to be listed.
+                if !dry {
+                    listed_draft(
+                        || crate::release::read_remote(repo, &tag),
+                        &tag,
+                        30,
+                        std::time::Duration::from_secs(2),
+                    )?;
+                }
+                drafted = true;
+            }
+            for f in &files {
+                publish(&["--attach", &f.display().to_string()])?;
+            }
+            if own.is_dir() {
+                std::fs::remove_dir_all(&own).map_err(|e| format!("{}: {e}", own.display()))?;
+            }
         }
-        for f in &files {
-            publish(&["--attach", &f.display().to_string()])?;
-        }
+        // spec 035 FR34: the verdict of a gate that ran here, else a run's of the gate workflow.
         let list: Vec<&str> = shipped.iter().map(|p| p.informal()).collect();
-        publish(&["--finalize", "--platforms", &list.join(",")])?;
+        let (list, gate) = (
+            list.join(","),
+            gates.join(format!("{}.json", verdict_name(&t))),
+        );
+        let gate = gate.display().to_string();
+        let mut last = vec!["--finalize", "--platforms", &list];
+        if args.has("gates") {
+            last.extend(["--gate", &gate]);
+        }
+        if args.has("hold") {
+            println!(
+                "release ship: {t} is a draft with every archive: `cargo xtask release publish --repo {repo} --tag {t} {}` publishes it",
+                last.join(" ")
+            );
+            continue;
+        }
+        publish(&last)?;
         // spec 035 FR29: the run's PGO profiles, which the next cut's runs can take
         // (`--pgo-profiles-from`). The release is out already: a failure here is reported, not fatal.
         if !dry && let Err(e) = publish_profiles(repo, &run, &names, &t, &dir) {

@@ -47,7 +47,7 @@ pub const USAGE: &str =
       machine's home and checkout hidden (a private mount namespace; --no-hide: a clean
       environment only). Writes ARCHIVE.verified.json, which publish --attach requires.
   release publish --tag TAG [--repo OWNER/NAME] (--draft [--commit REV] [--notes FILE] |
-                  --attach ARCHIVE | --finalize [--platforms linux,darwin_aarch64] |
+                  --attach ARCHIVE | --finalize [--platforms linux,darwin_aarch64] [--gate FILE] |
                   --attach-late ARCHIVE,BOOTSTRAPPER | --notes FILE) [--dry-run]
       Drives TAG's GitHub release through gh, refusing whatever would change a published release
       or replace an asset: --draft creates the draft at REV (default HEAD, on origin/main, or
@@ -58,8 +58,9 @@ pub const USAGE: &str =
       --attach uploads a verified, clean archive of the draft's commit for a platform it lacks and
       records its SHA-256 in the notes; --finalize uploads SHA256SUMS and publishes the draft as
       the latest release once every platform is attached, refusing a draft with no release notes,
-      or whose commit has not passed the release gate (release-gate.yml, FR34), lacks one of
-      main's soundness fixes (FR35). --draft and --notes refuse
+      or whose Linux archive has not passed the release gate (a release-gate.yml run, or --gate
+      FILE, the verdict of one that ran here, FR34), or whose commit lacks one of main's
+      soundness fixes (FR35). --draft and --notes refuse
       notes naming an issue the release's commit does not fix (FR36). --attach-late gives a published release
       a platform it lacks (an archive of its commit, verified and clean, with its bootstrapper):
       it uploads them, adds their lines to the notes' checksums and replaces SHA256SUMS with a
@@ -3998,6 +3999,29 @@ pub(crate) fn read_remote(repo: &str, tag: &Tag) -> Result<Remote, String> {
     Ok(remote)
 }
 
+/// spec 035 FR34: the SHA-256 of the Linux archive that the draft `r` holds, by GitHub's own digest of
+/// the file. Refused without one, or when the notes record another: then nothing says that the file
+/// there is the one that was verified.
+fn shipped_linux_archive(r: &RemoteRelease, tag: &Tag) -> Result<String, String> {
+    let name = tag.archive(Platform::Linux);
+    let asset = r.assets.iter().find(|a| a.name == name).ok_or_else(|| {
+        format!("{name} is not attached: it is what the release gate checks (spec 035 FR34)")
+    })?;
+    let there = asset
+        .digest
+        .as_deref()
+        .and_then(|d| d.strip_prefix("sha256:"))
+        .ok_or_else(|| {
+            format!("GitHub gives no SHA-256 of {name}: ask again in a while (spec 035 FR34)")
+        })?;
+    match body_sums(&r.body).iter().find(|(_, n)| *n == name) {
+        Some((sha, _)) if sha == there => Ok(sha.clone()),
+        _ => Err(format!(
+            "{name} on GitHub is sha256:{there}, which is not what the notes record (spec 035 FR34)"
+        )),
+    }
+}
+
 fn publish(args: &Args) -> Result<(), String> {
     let tag = Tag::parse(
         args.value("tag")
@@ -4121,7 +4145,10 @@ fn publish(args: &Args) -> Result<(), String> {
             &r.target,
             release_notes(&r.body).unwrap_or_default(),
         )?;
-        crate::release_gate::gated(repo, &tag.name(), &r.target)?;
+        // The gate checks the Linux archive, and the one it checked is the one that ships.
+        let ships = shipped_linux_archive(r, &tag)?;
+        let here = args.value("gate").map(Path::new);
+        crate::release_gate::gated(repo, &tag.name(), &r.target, &ships, here)?;
         std::fs::write(&file, content).map_err(|e| e.to_string())?;
         actions
     };
@@ -4238,7 +4265,7 @@ fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, Stri
 }
 
 /// The flags of `release`'s subcommands that take a value.
-const FLAGS: [&str; 25] = [
+const FLAGS: [&str; 27] = [
     "tag",
     "profile",
     "pgo-profile",
@@ -4264,6 +4291,8 @@ const FLAGS: [&str; 25] = [
     "shard",
     "merge",
     "published",
+    "gate",
+    "gates",
 ];
 
 /// `release publish` with the arguments `argv` (spec 035 FR26: `release ship` publishes through
@@ -4285,7 +4314,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "user-check" => known(&[]).and_then(|_| crate::release_user::run(&args)),
         "publish" => known(&["draft", "finalize", "dry-run"]).and_then(|_| publish(&args)),
         "cut" => known(&["no-watch", "dry-run"]).and_then(|_| crate::release_cut::cut(&args)),
-        "ship" => known(&["dry-run"]).and_then(|_| crate::release_cut::ship(&args)),
+        "ship" => known(&["dry-run", "hold"]).and_then(|_| crate::release_cut::ship(&args)),
         "smoke" => known(&[]).and_then(|_| smoke_inner(&args)),
         "gate" => known(&["tests"]).and_then(|_| crate::release_gate::gate(&args)),
         "llvm" => known(&[]).and_then(|_| llvm(&args)),
@@ -5546,6 +5575,42 @@ mod tests {
             panic!("a draft")
         };
         assert_eq!(release_notes(notes), Some("- New."));
+    }
+
+    /// spec 035 FR34: the Linux archive that ships is known by GitHub's own digest of the file, which
+    /// must be the one that the notes record: a file GitHub gives none for, another file, one that the
+    /// notes don't have and a release without one are refused.
+    #[test]
+    fn the_linux_archive_that_ships_is_known_by_github_s_digest() {
+        let t = tag1();
+        let (sha, name) = ("d".repeat(64), t.archive(Platform::Linux));
+        let release = |digest: Option<String>, noted: &str| RemoteRelease {
+            tag: t.name(),
+            draft: true,
+            target: "c".repeat(40),
+            body: with_sums("words", &[(sha.clone(), noted.to_string())]),
+            assets: vec![RemoteAsset {
+                name: name.clone(),
+                digest,
+            }],
+        };
+        let there = Some(format!("sha256:{sha}"));
+        assert_eq!(
+            shipped_linux_archive(&release(there.clone(), &name), &t),
+            Ok(sha.clone())
+        );
+        let other = Some(format!("sha256:{}", "e".repeat(64)));
+        for r in [
+            release(None, &name),
+            release(other, &name),
+            release(there, "another-file"),
+            RemoteRelease {
+                assets: vec![],
+                ..release(None, &name)
+            },
+        ] {
+            assert!(shipped_linux_archive(&r, &t).is_err(), "{r:?}");
+        }
     }
 
     /// Applies planned actions to a simulated GitHub (uploads get GitHub's digest of `sha`).
