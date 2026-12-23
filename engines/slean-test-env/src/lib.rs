@@ -23,7 +23,7 @@ pub const SKIPPED: &str = "target/skipped-tests.txt";
 /// The version of stock Lean the tests compare with, and its name as a project's `lean-toolchain` and elan
 /// have it.
 use slean_base::lean_release::GITHASH;
-pub use slean_base::lean_release::{TOOLCHAIN, VERSION as LEAN_VERSION};
+pub use slean_base::lean_release::{MINOR, TOOLCHAIN, VERSION as LEAN_VERSION};
 
 /// The file in a slean toolchain that `cargo xtask slean` writes last, naming the sources it was
 /// built from (spec 040 FR19): a failed build leaves none, and the oracle refuses a toolchain
