@@ -194,6 +194,8 @@ struct EntrySlot {
     /// The code whose entry this is, kept alive so that no other code takes its address (the
     /// slots' key).
     _code: Arc<crate::code::Code>,
+    /// The first environment that compiled the code, or code that calls it ([`entry_slot`]).
+    env: rt::HandleEnv,
     addr: std::sync::atomic::AtomicUsize,
 }
 
@@ -213,18 +215,28 @@ fn entry_slots() -> &'static slean_base::sync::Mutex<crate::code::FxMap<usize, &
     S.get_or_init(Default::default)
 }
 
-/// The entry slot of `code`, holding its native code if it was compiled already.
-fn entry_slot(code: &Arc<crate::code::Code>) -> &'static EntrySlot {
-    let mut slots = entry_slots().lock().unwrap();
-    slots.entry(Arc::as_ptr(code) as usize).or_insert_with(|| {
-        // Under the lock: `publish_entry` creates the slot when it finds none, so a slot made here
-        // before the code is published gets its address then.
-        let addr = code.jit_code().map_or(0, |j| j.unboxed);
-        Box::leak(Box::new(EntrySlot {
-            _code: code.clone(),
-            addr: std::sync::atomic::AtomicUsize::new(addr),
-        }))
-    })
+/// The entry slot of `code`, for code that `env` compiles: it holds the native code of `code` once that is compiled.
+///
+/// spec 015 FR75: compiled code of a function of the file is one, whoever runs it, and means by the names in its body what
+/// the first environment does that compiled it or a caller of it. For one that means something else by one of them
+/// there is no slot: it neither compiles the function nor calls the compiled code, but the interpreter.
+fn entry_slot(
+    code: &Arc<crate::code::Code>,
+    env: &rt::HandleEnv,
+    agreed: &mut interp::Agreed,
+) -> Option<&'static EntrySlot> {
+    let slot: &'static EntrySlot = {
+        let mut slots = entry_slots().lock().unwrap();
+        slots.entry(Arc::as_ptr(code) as usize).or_insert_with(|| {
+            Box::leak(Box::new(EntrySlot {
+                _code: code.clone(),
+                env: env.clone(),
+                addr: std::sync::atomic::AtomicUsize::new(0),
+            }))
+        })
+    };
+    let mut agrees = || Some(agreed.on(&*env.own()?, &*slot.env.own()?, code));
+    (!code.is_the_files() || agrees() == Some(true)).then_some(slot)
 }
 
 /// A function compiled just in time, and the environment its code calls back into ([`rt::Handle`]).
@@ -257,29 +269,15 @@ fn note_compiled(jit: &Jit, code: &Arc<crate::code::Code>, addr: usize) {
     }
 }
 
-/// [`publish_entry`] of `code`, compiled by `jit` ([`note_compiled`]).
-fn publish(jit: &Jit, code: &Arc<crate::code::Code>, addr: usize) {
-    note_compiled(jit, code, addr);
-    publish_entry(code, addr);
-}
-
-/// Makes `addr`, the native code just compiled for `code` (before or after its [`Code::jit`] is
-/// set), the entry compiled callers call.
+/// Makes `addr`, the native code that `jit` just compiled for `code` (before or after its [`Code::jit`] is set), the entry
+/// that compiled callers call, where it is `code`'s ([`entry_slot`]): the slot.
 ///
 /// [`Code::jit`]: crate::code::Code::jit
-fn publish_entry(code: &Arc<crate::code::Code>, addr: usize) {
-    // spec 015 FR12: the slot is created when it does not exist yet, so that from now on it holds
-    // the code, whether `Code::jit` is set before or after: a slot created between a
-    // publication that found none and `Code::jit` being set used to stay null for good, and code
-    // calling through it called address 0 (Mathlib under load, Dec 13).
-    let mut slots = entry_slots().lock().unwrap();
-    let s = slots.entry(Arc::as_ptr(code) as usize).or_insert_with(|| {
-        Box::leak(Box::new(EntrySlot {
-            _code: code.clone(),
-            addr: std::sync::atomic::AtomicUsize::new(0),
-        }))
-    });
-    s.addr.store(addr, std::sync::atomic::Ordering::Release);
+fn publish(jit: &Jit, code: &Arc<crate::code::Code>, addr: usize) -> Option<&'static EntrySlot> {
+    let slot = jit.entry_slot(code)?;
+    note_compiled(jit, code, addr);
+    slot.addr.store(addr, std::sync::atomic::Ordering::Release);
+    Some(slot)
 }
 
 /// Compiles `code`, which ran often in the interpreter (the JIT, on unless `SLEAN_JIT=0`), and,
@@ -365,6 +363,10 @@ fn hot_batch(
     let mut in_batch = crate::code::FxSet::default();
     // Each name, and the id its caller's body has for it.
     let mut work = vec![(code.name.clone(), code.id)];
+    let shared: Arc<SharedEnv> = env.clone();
+    let own = interp::kept_env(&shared, code.id, code);
+    let own = rt::HandleEnv::of(own);
+    let mut agreed = interp::Agreed::default();
     while let Some((n, used)) = work.pop() {
         if names.len() >= HOT_BATCH_MAX || !seen.insert(n.clone()) {
             continue;
@@ -398,6 +400,17 @@ fn hot_batch(
             continue;
         };
         if params.is_empty() {
+            continue;
+        }
+        // Left to the interpreter where compiled code of it means something else ([`entry_slot`]).
+        let its = match known.get(&used) {
+            Some((c, _)) if id != code.id => Some(c.clone()),
+            _ => env.given(&n),
+        };
+        if its.is_none_or(|c| entry_slot(&c, &own, &mut agreed).is_none()) {
+            if id == code.id {
+                return Ok(None);
+            }
             continue;
         }
         // spec 015 FR74, FR78: `d` is another function of the name (every other one of the batch is
@@ -477,17 +490,17 @@ fn hot_batch(
     let addr: FxMap<Name, usize> = compiled.into_iter().collect();
     // Every entry slot first: quick code calls its own batch through them, and none of it runs
     // before its `Code::jit` is set below.
+    let mut published = Vec::new();
     for n in &names {
-        if let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n))) {
-            publish(&jit, &c, unboxed);
+        if let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n)))
+            && let Some(slot) = publish(&jit, &c, unboxed)
+        {
+            published.push((n, c, unboxed, slot.key()));
         }
     }
     // Functions compiled, a function and its boxed version counting once.
     let mut n_compiled = 0;
-    for n in &names {
-        let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n))) else {
-            continue;
-        };
+    for &(n, ref c, unboxed, _) in &published {
         if !is_boxed_name(n) || !addr.contains_key(&n.prefix()) {
             n_compiled += 1;
         }
@@ -503,13 +516,9 @@ fn hot_batch(
             size,
             started: std::sync::atomic::AtomicBool::new(false),
         });
-        let slots: Vec<usize> = names
-            .iter()
-            .filter_map(|n| Some(entry_slot(&env.code(intern(n))?).key()))
-            .collect();
         let mut batches = quick_batches().lock().unwrap();
-        for s in slots {
-            batches.insert(s, batch.clone());
+        for (.., slot) in &published {
+            batches.insert(*slot, batch.clone());
         }
     }
     keep(jit);
@@ -651,8 +660,9 @@ fn tier_up(slot: usize, f: FnId) -> bool {
                     continue;
                 };
                 let boxed = boxed_version(&**env, n).and_then(|b| addr.get(&b).copied());
-                let _ = c.tier2.set(crate::code::JitCode { unboxed, boxed });
-                publish(&jit, &c, unboxed);
+                if publish(&jit, &c, unboxed).is_some() {
+                    let _ = c.tier2.set(crate::code::JitCode { unboxed, boxed });
+                }
             }
             keep(jit);
             format!(
@@ -676,6 +686,8 @@ mod rt {
     /// of the constants that code loaded (persistent).
     pub struct Handle {
         pub env: HandleEnv,
+        /// That environment's address ([`Env::identity`]).
+        pub compiler: usize,
         /// The loaded library whose code it is ([`Env::library`]), 0 for none: its calls back run on
         /// the library's own interpreter (spec 015 FR77).
         pub library: u32,
@@ -818,7 +830,7 @@ mod rt {
                 return interp::with_library((*h).library, |i| i.load_const((*d).f));
             }
             let site = "a session's constant read by compiled code";
-            interp::session_constant(&*d, site, || own_env(h), || env_of(h))
+            interp::session_constant(&*d, (*h).compiler, site, || own_env(h), || env_of(h))
         }
     }
 
@@ -1060,6 +1072,18 @@ fn c_params(ps: &[Param], extern_c: bool) -> Vec<&Param> {
         .collect()
 }
 
+/// Whether the code of the function `d` can be a closure's: `lean_apply_<n>` passes it an object for each parameter, which
+/// it owns, and more than 16 of them as one array ([`takes_array`]). A boxed version's can, and that of a function that
+/// needs none.
+fn is_a_closures(d: &impl Callable) -> bool {
+    let object = |t: &IrType| !t.is_scalar() && !matches!(t, IrType::Void);
+    let owned = |p: &Param| object(&p.ty) && !p.borrow;
+    let n = d.params().len();
+    object(d.result_type())
+        && d.params().iter().all(owned)
+        && takes_array(d.name(), n) == (n > abi::LEAN_CLOSURE_MAX_ARGS)
+}
+
 /// Whether a function of this name and C parameters takes them as one `lean_object**` array.
 pub(crate) fn takes_array(name: &Name, n: usize) -> bool {
     n > abi::LEAN_CLOSURE_MAX_ARGS && is_boxed_name(name)
@@ -1183,6 +1207,8 @@ pub struct Jit {
     meant: FxMap<String, bool>,
     /// The first that is both.
     two_meanings: Option<String>,
+    /// What is known of the environments that compiled the functions called here ([`Jit::entry_slot`]).
+    agreed: std::cell::RefCell<interp::Agreed>,
 }
 
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
@@ -1508,6 +1534,7 @@ impl Jit {
         let module = JITModule::new(builder);
         let handle = Box::into_raw(Box::new(rt::Handle {
             library: interp_env.library(),
+            compiler: interp_env.identity().0,
             env: rt::HandleEnv::of(interp_env),
             consts: Default::default(),
         }));
@@ -1540,6 +1567,7 @@ impl Jit {
             alloc_charges: Default::default(),
             meant: Default::default(),
             two_meanings: None,
+            agreed: Default::default(),
             cells: Default::default(),
         };
         jit.declare_runtime()?;
@@ -1669,6 +1697,16 @@ impl Jit {
         }
     }
 
+    /// The entry slot of `code`, for the code compiled here just in time ([`entry_slot`]).
+    fn entry_slot(&self, code: &Arc<crate::code::Code>) -> Option<&'static EntrySlot> {
+        let Backend::Jit { handle, .. } = &self.backend else {
+            return None;
+        };
+        // SAFETY: the handle that the code refers to, alive as long as the code.
+        let env = unsafe { &(**handle).env };
+        entry_slot(code, env, &mut self.agreed.borrow_mut())
+    }
+
     /// How to call `f`, declaring it in the module if needed; `caller` calls it (the probe log names
     /// it with a miss, spec 015 FR17).
     fn callee(&mut self, f: &Name, caller: FnId) -> Result<Callee, String> {
@@ -1689,12 +1727,12 @@ impl Jit {
             // running reaches their thorough code once it exists.
             if self.counts_runs
                 && let Some(c) = self.env.code(intern(f))
+                && let Some(slot) = self.entry_slot(&c)
             {
-                let slot = entry_slot(&c).addr.as_ptr() as usize;
                 return Ok(Callee::Absolute {
                     addr: 0,
                     decl,
-                    slot: Some(slot),
+                    slot: Some(slot.key()),
                     direct: Some(*func),
                 });
             }
@@ -1744,14 +1782,15 @@ impl Jit {
             let bsym = mangled_boxed_name(&self.env.symbol_stem(f));
             return self.boxed_callee(decl, &bsym, own.boxed);
         }
-        if let Some(code_now) = code.jit_code() {
+        if let Some(code_now) = code.jit_code()
+            && let Some(slot) = self.entry_slot(&code)
+        {
             // spec 015 FR12: through its entry slot when its batch may be compiled again, so that
             // callers compiled before call the thorough code too.
-            let slot = (tier2_runs() > 0).then(|| entry_slot(&code).addr.as_ptr() as usize);
             return Ok(Callee::Absolute {
                 addr: code_now.unboxed,
                 decl,
-                slot,
+                slot: (tier2_runs() > 0).then(|| slot.key()),
                 direct: None,
             });
         }
@@ -3289,7 +3328,8 @@ impl Translator<'_, '_> {
             .jit
             .env
             .code(self.self_id)
-            .map(|c| entry_slot(&c).key());
+            .and_then(|c| self.jit.entry_slot(&c))
+            .map(EntrySlot::key);
         let own = self.b.ins().iconst(types::I64, slot.unwrap_or(0) as i64);
         let f = self.b.ins().iconst(types::I32, i64::from(self.self_id));
         let thorough = self.call_rt("slean_ir_rt_tier_up", &[own, f]).unwrap();
@@ -4667,7 +4707,7 @@ impl Translator<'_, '_> {
                 let slot = code
                     .then(|| self.jit.env.code(intern(f)))
                     .flatten()
-                    .map(|c| entry_slot(&c));
+                    .and_then(|c| self.jit.entry_slot(&c));
                 let ty = cl_ty(t);
                 let join = slot.map(|slot| {
                     let native = self.b.create_block();
@@ -4931,7 +4971,16 @@ impl Translator<'_, '_> {
             Expr::Pap(c, ys) => {
                 // spec 015 FR2: as a call (the interpreter's `pap` for a function it runs)
                 self.flush_heartbeats();
-                let callee = self.callee(c)?;
+                let callee = match self.callee(c)? {
+                    // spec 015 FR10: a function that the program declares under the name of a boxed version, say, is
+                    // closed over as the interpreter does it.
+                    Callee::Direct { decl, .. } | Callee::Absolute { decl, .. }
+                        if !is_a_closures(&decl) =>
+                    {
+                        Callee::Interp(decl)
+                    }
+                    callee => callee,
+                };
                 // spec 046 FR7: a closure capturing nothing of a function compiled here or
                 // linked by symbol is one persistent object of the unit, allocated never.
                 if ys.is_empty()
@@ -5630,67 +5679,155 @@ fn refused_symbol(name: &str) -> bool {
 
 #[cfg(test)]
 mod entry_slot_tests {
-    use std::sync::Arc;
+    use super::test_env::Decls;
+    use super::*;
+    use crate::code::Code;
     use std::sync::atomic::Ordering;
 
-    fn code(name: &str) -> Arc<crate::code::Code> {
-        let d = crate::types::Decl::Extern {
-            name: crate::name::Name::from_dotted(name),
-            params: Vec::new(),
-            ty: crate::types::IrType::Object,
-            ext: Vec::new(),
+    /// A function of the file that calls the functions `calls`.
+    fn function(name: &str, calls: &[&str]) -> Arc<Decl> {
+        let call = |(i, f): (usize, &&str)| {
+            let e = Expr::Fap(Name::from_dotted(f), vec![Arg::Var(1)]);
+            Instr::Vdecl(i as u32 + 2, IrType::Object, e)
         };
-        Arc::new(crate::code::compile(&d).unwrap())
+        Arc::new(Decl::Fdecl {
+            name: Name::from_dotted(name),
+            params: vec![Param {
+                x: 1,
+                borrow: false,
+                ty: IrType::Object,
+            }],
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: calls.iter().enumerate().map(call).collect(),
+                term: Terminal::Ret(Arg::Var(calls.len() as u32 + 1)),
+            },
+            info: DeclInfo {
+                sorry_dep: None,
+                max_jp: 0,
+                max_var: calls.len() as u32 + 1,
+            },
+        })
+    }
+
+    /// An environment of the file with `decls`, which shares the declarations' code with the others that `codes` has.
+    fn environment(decls: &[&Arc<Decl>], codes: &mut FxMap<usize, Arc<Code>>) -> Arc<dyn JitEnv> {
+        Arc::new(of_the_file(decls, codes))
+    }
+
+    fn of_the_file(decls: &[&Arc<Decl>], codes: &mut FxMap<usize, Arc<Code>>) -> Decls {
+        let by_name = decls.iter().map(|d| (d.name().clone(), (*d).clone()));
+        let its = decls.iter().map(|d| {
+            let code = codes
+                .entry(Arc::as_ptr(d) as usize)
+                .or_insert_with(|| Arc::new(crate::code::compile(d).unwrap()));
+            (intern(d.name()), code.clone())
+        });
+        Decls::interpreted(by_name.collect()).sharing(its.collect())
+    }
+
+    fn held(env: &Arc<dyn JitEnv>) -> rt::HandleEnv {
+        rt::HandleEnv::Held(env.clone())
     }
 
     /// spec 015 FR12: native code published before its `Code::jit` is set is in its entry slot
     /// however the slot comes to exist: made by the publication, or there already. Before, a
     /// publication that found no slot did nothing, and a slot made after it (`Code::jit` not
     /// set yet) stayed null for good: compiled code calling through it called address 0 (four
-    /// Mathlib modules killed by SIGSEGV under load, Dec 13).
-    #[test]
-    fn a_published_entry_is_in_its_slot_whenever_the_slot_is_made() {
-        let c = code("entrySlotTest.publishedFirst");
-        super::publish_entry(&c, 0x1234);
-        assert_eq!(super::entry_slot(&c).addr.load(Ordering::Acquire), 0x1234);
-        let c = code("entrySlotTest.slotFirst");
-        let s = super::entry_slot(&c);
-        assert_eq!(s.addr.load(Ordering::Acquire), 0);
-        super::publish_entry(&c, 0x5678);
-        assert_eq!(s.addr.load(Ordering::Acquire), 0x5678);
-    }
-
-    /// spec 015 FR12: code published by compiling threads while calling threads make the same slots
-    /// (the Mathlib crash's race: each slot published once, made by others at any time) is in
-    /// every slot afterwards.
+    /// Mathlib modules killed by SIGSEGV under load, Dec 13). And whoever makes the slots at once with those who
+    /// publish: each function's code is in its slot afterwards.
     #[test]
     fn slots_made_and_published_concurrently_are_never_left_empty() {
-        let codes: Vec<_> = (0..256)
-            .map(|i| code(&format!("entrySlotTest.concurrent{i}")))
+        let decls: Vec<_> = (0..256)
+            .map(|i| function(&format!("entrySlotTest.concurrent{i}"), &[]))
             .collect();
+        let env = environment(&decls.iter().collect::<Vec<_>>(), &mut FxMap::default());
+        let codes: Vec<_> = decls.iter().map(|d| env.given(d.name()).unwrap()).collect();
+        let jit = Jit::new(env.clone(), env.clone()).unwrap();
+        let jit = slean_base::sync::Mutex::new(jit);
+        let slot = |c: &Arc<Code>| entry_slot(c, &held(&env), &mut Default::default()).unwrap();
         slean_base::sync::scope(|s| {
             for t in 0..8 {
-                let codes = &codes;
+                let (codes, jit) = (&codes, &jit);
                 // A compiling thread: publishes its share of the codes, once each.
                 s.spawn(move || {
                     for (i, c) in codes.iter().enumerate().filter(|(i, _)| i % 8 == t) {
-                        super::publish_entry(c, 0x1000 + i);
+                        assert!(publish(&jit.lock().unwrap(), c, 0x1000 + i).is_some());
                     }
                 });
                 // A calling thread: makes every slot, in its own order.
                 s.spawn(move || {
                     for k in 0..codes.len() {
-                        let _ = super::entry_slot(&codes[(k * (2 * t + 1)) % codes.len()]);
+                        slot(&codes[(k * (2 * t + 1)) % codes.len()]);
                     }
                 });
             }
         });
         for (i, c) in codes.iter().enumerate() {
-            assert_eq!(
-                super::entry_slot(c).addr.load(Ordering::Acquire),
-                0x1000 + i
-            );
+            assert_eq!(slot(c).addr.load(Ordering::Acquire), 0x1000 + i);
         }
+    }
+
+    /// spec 015 FR75: compiled code of a function of the file is one, and for an environment that means another function
+    /// by a name in its code, or in that of a function it reaches, there is none.
+    #[test]
+    fn compiled_code_is_for_environments_that_mean_the_same() {
+        let codes = &mut FxMap::default();
+        let caller = function("FR75.caller", &["FR75.between"]);
+        let between = function("FR75.between", &["FR75.between", "FR75.other"]);
+        let (other, again) = (function("FR75.other", &[]), function("FR75.other", &[]));
+        let beside = function("FR75.beside", &[]);
+        let one = environment(&[&caller, &between, &other], codes);
+        let later = environment(&[&caller, &between, &other, &beside], codes);
+        let changed = environment(&[&caller, &between, &again], codes);
+        let without = environment(&[&caller, &between], codes);
+        let code = one.given(caller.name()).unwrap();
+        let slot = |env: &Arc<dyn JitEnv>, code: &Arc<Code>| {
+            entry_slot(code, &held(env), &mut Default::default()).is_some()
+        };
+        assert!(slot(&one, &code) && slot(&later, &code));
+        assert!(!slot(&changed, &code) && !slot(&without, &code));
+        // (the function between, which nobody asked for yet: the first that asks has it)
+        let between = one.given(between.name()).unwrap();
+        assert!(slot(&changed, &between) && !slot(&one, &between));
+        assert!(slot(&changed, &changed.given(again.name()).unwrap()));
+        assert!(slot(&one, &one.given(other.name()).unwrap()));
+    }
+
+    /// spec 015 FR75: a closure over a function is over its boxed version, a declaration of its own: two environments
+    /// that give another one mean another program by the function.
+    #[test]
+    fn a_function_means_its_boxed_version_too() {
+        let codes = &mut FxMap::default();
+        let caller = function("FR75.closes", &["FR75.over"]);
+        let over = function("FR75.over", &[]);
+        let boxed = || function("FR75.over._boxed", &[]);
+        let (first, second) = (boxed(), boxed());
+        let one = environment(&[&caller, &over, &first], codes);
+        let same = environment(&[&caller, &over, &first], codes);
+        let another = environment(&[&caller, &over, &second], codes);
+        let code = one.given(caller.name()).unwrap();
+        let agrees = |a: &Arc<dyn JitEnv>| interp::Agreed::default().on(&**a, &*one, &code);
+        assert!(agrees(&one) && agrees(&same) && !agrees(&another));
+        // (both give one function by the name, and it is not the one that was asked about)
+        let code = crate::code::compile(&caller).unwrap();
+        assert!(!interp::Agreed::default().on(&*one, &*same, &code));
+    }
+
+    /// spec 015 FR75: an environment that waits for a name may yet give something by it: it agrees with none, not even
+    /// with one that waits too.
+    #[test]
+    fn an_environment_that_waits_agrees_with_none() {
+        let codes = &mut FxMap::default();
+        let caller = function("FR75.asks", &["FR75.nobodys"]);
+        let one = environment(&[&caller], codes);
+        let same = environment(&[&caller], codes);
+        let mut waits = || of_the_file(&[&caller], codes).waiting();
+        let (waiting, too) = (waits(), waits());
+        let code = one.given(caller.name()).unwrap();
+        let agree = |a: &dyn Env, b: &dyn Env| interp::Agreed::default().on(a, b, &code);
+        assert!(agree(&*one, &*same), "neither has the function it calls");
+        assert!(!agree(&*one, &waiting) && !agree(&waiting, &*one) && !agree(&waiting, &too));
     }
 }
 
@@ -5939,28 +6076,57 @@ mod test_env {
 
     /// An environment holding a few declarations, nothing else: what the JIT's tests compile.
     /// Each declaration's code is made once, so what the JIT records on it is there for the test.
-    pub(super) struct Decls(
-        FxMap<Name, Arc<Decl>>,
-        slean_base::sync::Mutex<FxMap<FnId, Arc<Code>>>,
+    pub(super) struct Decls {
+        decls: FxMap<Name, Arc<Decl>>,
+        codes: slean_base::sync::Mutex<FxMap<FnId, Arc<Code>>>,
         /// Whether they are of a library stock Lean's process has the native code of.
-        bool,
-    );
+        linked: bool,
+        /// Its number, no other environment's.
+        number: usize,
+        /// Whether it waits for every name ([`Env::waits_for`]).
+        waits: bool,
+    }
 
     impl Decls {
         pub(super) fn new(decls: FxMap<Name, Arc<Decl>>) -> Self {
-            Decls(decls, Default::default(), true)
+            Self::of(decls, Default::default(), true)
+        }
+
+        fn of(decls: FxMap<Name, Arc<Decl>>, codes: FxMap<FnId, Arc<Code>>, linked: bool) -> Self {
+            static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+            let number = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Decls {
+                decls,
+                codes: slean_base::sync::Mutex::new(codes),
+                linked,
+                number,
+                waits: false,
+            }
         }
 
         /// Declarations of a module whose IR stock Lean interprets.
         pub(super) fn interpreted(decls: FxMap<Name, Arc<Decl>>) -> Self {
-            Decls(decls, Default::default(), false)
+            Self::of(decls, Default::default(), false)
+        }
+
+        /// These declarations with the codes `codes`.
+        pub(super) fn sharing(self, codes: FxMap<FnId, Arc<Code>>) -> Self {
+            Self::of(self.decls, codes, self.linked)
+        }
+
+        /// This environment while what it declares is not checked yet.
+        pub(super) fn waiting(self) -> Self {
+            Decls {
+                waits: true,
+                ..self
+            }
         }
     }
 
     impl Env for Decls {
         fn code(&self, f: FnId) -> Option<Arc<Code>> {
-            let d = self.0.get(&name_of(f))?;
-            let mut codes = self.1.lock().unwrap();
+            let d = self.decls.get(&name_of(f))?;
+            let mut codes = self.codes.lock().unwrap();
             Some(
                 codes
                     .entry(f)
@@ -5968,8 +6134,11 @@ mod test_env {
                     .clone(),
             )
         }
+        fn waits_for(&self, _: FnId) -> bool {
+            self.waits
+        }
         fn stock_links(&self, _: &Name) -> bool {
-            self.2
+            self.linked
         }
         fn own_object(
             &self,
@@ -5977,7 +6146,7 @@ mod test_env {
             _: Option<crate::code::World>,
             kind: Kind,
         ) -> Option<Option<abi::Object>> {
-            (!self.2 && kind != Kind::Signature).then_some(None)
+            (!self.linked && kind != Kind::Signature).then_some(None)
         }
         fn symbol_stem(&self, f: &Name) -> String {
             f.mangle("l_")
@@ -5998,16 +6167,19 @@ mod test_env {
             false
         }
         fn identity(&self) -> (usize, usize) {
-            (abi::lean_box(0) as usize, abi::lean_box(0) as usize)
+            (
+                abi::lean_box(self.number) as usize,
+                abi::lean_box(0) as usize,
+            )
         }
         fn closure_ctx(&self) -> (Obj, Obj) {
-            (abi::lean_box(0), abi::lean_box(0))
+            (abi::lean_box(self.number), abi::lean_box(0))
         }
     }
 
     impl JitEnv for Decls {
         fn body(&self, f: &Name) -> Option<Arc<Decl>> {
-            self.0.get(f).cloned()
+            self.decls.get(f).cloned()
         }
     }
 }

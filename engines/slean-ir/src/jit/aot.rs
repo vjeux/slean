@@ -883,6 +883,7 @@ fn compile_module(
         alloc_charges: Default::default(),
         meant: Default::default(),
         two_meanings: None,
+        agreed: Default::default(),
         cells: Default::default(),
     };
     let mut stats = Stats::default();

@@ -888,7 +888,6 @@ slean-lean	compiler_ir::compiler::init_attr	INITS_RUN	lock	session-scoped	a Sess
 slean-lean	compiler_ir::compiler::init_attr	INTERPRETED_MOD_INITS	static	session-scoped	a Lean global cell (l_Lean_interpretedModInits, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	compiler_ir::compiler::init_attr	RUNTIME_ONLY	lock	session-scoped	a SessionLocal: the modules each session's imports took for their runtime only (spec 044 FR5)
 slean-lean	compiler_ir::compiler::init_attr::exempt_scoped_registries	ONCE	once	immutable	exempts the scoped registries once, at start-up
-slean-lean	compiler_ir::compiler::ir::compiler_m	NAMES_AGAIN	atomic	session-scoped	a SessionLocal: whether each session's file declares a name again (spec 015 FR75)
 slean-lean	compiler_ir::compiler::lcnf::public_decls_ext	PUBLIC_DECLS_EXT	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_PublicDeclsExt_0__Lean_Compiler_LCNF_publicDeclsExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	core::config_elab	ENGINE	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-lean	data::data::fuzzy_matching	TABLES	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (fuzzyMatchCore's tables)

@@ -295,13 +295,6 @@ pub trait Env {
         false
     }
 
-    /// spec 015 FR75: whether the file declared a function again under a name that it had, in this environment or
-    /// another of its own. The environments then give one caller, whose declaration they share, two functions
-    /// under one name.
-    fn names_again(&self) -> bool {
-        false
-    }
-
     /// Why it gives no function `f`, where that is more than that none has the name.
     fn why_missing(&self, _f: FnId) -> Option<String> {
         None
@@ -851,13 +844,16 @@ fn jit_threshold() -> u32 {
 
 /// The native code of a function compiled just in time, as the interpreter enters it ([`Native::entered`]). Without
 /// any, the interpreter runs the function itself.
-fn jit_native(code: &Code) -> Option<Entry> {
-    let j = code.jit_code()?;
+fn jit_native(code: &Code, j: JitCode) -> Option<Entry> {
     let native = Native {
         boxed: j.boxed.unwrap_or_default() as *mut c_void,
         entry: j.unboxed as *mut c_void,
     };
-    native.entered(code)
+    let just_in_time = |n| Entry {
+        just_in_time: true,
+        ..n
+    };
+    native.entered(code).map(just_in_time)
 }
 
 #[cfg(test)]
@@ -901,15 +897,24 @@ mod jit_native_tests {
         };
         let o = || IrType::Object;
         let objects = code(&[o(), o()], o(), unboxed_only);
-        let n = super::jit_native(&objects).unwrap();
+        let n = super::jit_native(&objects, unboxed_only).unwrap();
         assert!(!n.boxed && n.addr as usize == 0x1000);
-        assert!(super::jit_native(&code(&[o(), IrType::UInt8], o(), unboxed_only)).is_none());
-        assert!(super::jit_native(&code(&[o()], IrType::Float, unboxed_only)).is_none());
+        assert!(
+            super::jit_native(
+                &code(&[o(), IrType::UInt8], o(), unboxed_only),
+                unboxed_only
+            )
+            .is_none()
+        );
+        assert!(
+            super::jit_native(&code(&[o()], IrType::Float, unboxed_only), unboxed_only).is_none()
+        );
         let wrapped = JitCode {
             unboxed: 0x1000,
             boxed: Some(0x2000),
         };
-        let n = super::jit_native(&code(&[IrType::UInt8], IrType::UInt8, wrapped)).unwrap();
+        let n =
+            super::jit_native(&code(&[IrType::UInt8], IrType::UInt8, wrapped), wrapped).unwrap();
         assert!(n.boxed && n.addr as usize == 0x2000);
     }
 
@@ -923,7 +928,7 @@ mod jit_native_tests {
             boxed: None,
         };
         let entered = |name: &str, params: &[IrType]| {
-            super::jit_native(&named(name, params, IrType::Object, own)).is_some()
+            super::jit_native(&named(name, params, IrType::Object, own), own).is_some()
         };
         let (o, void) = (|| IrType::Object, || IrType::Void);
         let objects = |n: usize| vec![o(); n];
@@ -967,20 +972,27 @@ mod jit_native_tests {
 
 /// spec 044 OQ1, spec 015 FR75: the value (slot bits, borrowed) of the constant `d` for the bound
 /// session ([`session_const`]), computed on an environment that gives it
-/// ([`with_interpreter_giving`]): what `site`, code compiled just in time, reads.
+/// ([`with_interpreter_giving`]): what `site`, code compiled just in time, reads. A constant of the file has one for each
+/// `compiler`, the environment ([`Env::identity`]) that compiled the code: another one may mean another function by a
+/// name in the constant's.
 pub fn session_constant(
     d: &Named,
+    compiler: usize,
     site: &str,
     own: impl Fn() -> Option<Arc<SharedEnv>>,
     start: impl FnOnce() -> Option<Arc<SharedEnv>>,
 ) -> u64 {
-    let named = d.code.get().map(|code| code.number);
+    let known_by = |code: &Code| match code.is_the_files() {
+        true => (code.number, compiler),
+        false => (code.number, 0),
+    };
+    let named = d.code.get().map(|code| known_by(code));
     if let Some(v) = named.and_then(known_session_const) {
         return v;
     }
     let v = with_interpreter_giving(d, site, own, start, |i| {
         let code = i.given(d.f).unwrap_or_else(|| raise_unknown(d.f));
-        session_const(code.number, || session_value(i, d.f))
+        session_const(known_by(code), || session_value(i, d.f))
     });
     // (the session's environment can give the declaration as another code: [`Code::is`])
     named.map_or(v, |named| session_const(named, || v))
@@ -1383,6 +1395,58 @@ pub fn given<E: Env + ?Sized>(env: &E, f: FnId) -> Option<Arc<Code>> {
     code_of(env, f, false)
 }
 
+/// spec 015 FR75: the functions of the file by which one environment of it means the same as another one: each by the
+/// other one's address ([`Env::identity`]) and its name, with its code's number. No other environment gets that address
+/// while this is asked: outside a session, compiled code holds the environment that compiled it for good, and in one
+/// [`kept_env`] keeps it until the session ends.
+///
+/// Every question about compiled code of the file's functions is [`Agreed::on`]: may an interpreter enter it, may a call
+/// back of it run on an interpreter, may one function's code call another's.
+#[derive(Default)]
+pub(crate) struct Agreed(FxMap<(usize, FnId), u64>);
+
+impl Agreed {
+    /// Whether the function of code `code` is the same program in `a`, the one that this is kept for, and in `b`: both
+    /// give it, and by every name in its code the same function, or none, and so on into the file's own functions
+    /// among those.
+    ///
+    /// Code compiled just in time has the functions of the environment that compiled it, and runs for another one only
+    /// where this holds: `run_cmd` can compile a function again in an environment that it drops. (Whatever an import
+    /// gives means the same wherever the import is.) An environment that waits for a name ([`Env::waits_for`]) may
+    /// yet give something by it, so with one of those it does not hold.
+    pub(crate) fn on(&mut self, a: &dyn Env, b: &dyn Env, code: &Code) -> bool {
+        let of_b = b.identity().0;
+        let known = |f: FnId| self.0.get(&(of_b, f)).copied();
+        if !code.is_the_files() || a.identity().0 == of_b || known(code.id) == Some(code.number) {
+            return true;
+        }
+        let mut met = FxMap::default();
+        let mut todo = vec![code.id];
+        while let Some(f) = todo.pop() {
+            let first = f == code.id;
+            if met.contains_key(&f) || !first && known(f).is_some() {
+                continue;
+            }
+            let its = match (given(a, f), given(b, f)) {
+                (Some(x), Some(y)) if x.is(&y) && (!first || x.is(code)) => x,
+                (None, None) if !first && !a.waits_for(f) && !b.waits_for(f) => continue,
+                _ => return false,
+            };
+            if !its.is_the_files() {
+                continue;
+            }
+            met.insert(f, if first { code.number } else { its.number });
+            todo.extend(its.body().into_iter().flat_map(Body::callees));
+            // (a closure over it is over its boxed version, a declaration of its own)
+            if name_of(f).last_str() != Some("_boxed") {
+                todo.push(intern_beside(f, &name_of(f).str("_boxed")));
+            }
+        }
+        self.0.extend(met.into_iter().map(|(f, n)| ((of_b, f), n)));
+        true
+    }
+}
+
 /// spec 044 FR27: whether an interpreter on `env` finds a declaration named `f` ([`given`]).
 pub fn holds(env: &dyn Env, f: FnId) -> bool {
     given(env, f).is_some()
@@ -1435,7 +1499,7 @@ impl Named {
         // (code of every session: what the module being elaborated gives stays that session's, and so
         // does what an environment gives where the calling code's module has an import more)
         let every_sessions =
-            code.world > HERE || caller.is_none_or(|(_, caller)| caller.world == HERE);
+            code.world > HERE || caller.is_none_or(|(_, caller)| caller.is_the_files());
         if same_imports && every_sessions {
             let _ = self.code.set(code.clone());
         }
@@ -1463,12 +1527,14 @@ pub fn with_interpreter_giving<R>(
     };
     let mut run = Some(run);
     let mut go = |i: &Interp| (run.take().expect("runs once"))(i);
-    let gives = |i: &Interp| i.given(f).is_some_and(|c| c.is(&code));
-    // Once the file has declared a function again, another environment that gives `d` can mean another function by a
-    // name in `d`'s body: only the one that compiled the code means what the code does.
-    let only_own = code.world == HERE && own.as_ref().is_some_and(|e| e.names_again());
+    // A function of the file has to mean there what it does where the calling code was compiled ([`Agreed`]). Once that
+    // environment is gone, nobody knows what it means.
+    let of_file = code.is_the_files();
+    let gives = |i: &Interp| {
+        let agrees = |own: &Arc<SharedEnv>| i.st().agreed.on(&*i.env, &**own, &code);
+        i.given(f).is_some_and(|c| c.is(&code)) && (!of_file || own.as_ref().is_some_and(agrees))
+    };
     let first = match start() {
-        _ if only_own => None,
         // spec 044 FR33: not recorded as the bound session's: that environment may be the compiling
         // session's or another session's, and recorded as the bound session's it sent the session's
         // later call backs to an environment that lacks their declarations.
@@ -1480,9 +1546,10 @@ pub fn with_interpreter_giving<R>(
     }
     // (the environment that the code was compiled in always answers: the compiler takes a function of the file only
     // from one that waits for nothing any more, `compilers_decl`)
+    let kept = || kept_envs().find(|e| given(&**e, f).is_some_and(|c| c.is(&code)));
     let holder = own
         .filter(|e| holds(&**e, f))
-        .or_else(|| kept_envs().find(|e| given(&**e, f).is_some_and(|c| c.is(&code))));
+        .or_else(|| (!of_file).then(kept).flatten());
     if let Some(t) = slean_base::log("interp-env") {
         let found = if holder.is_some() { "found" } else { "none" };
         t.write(&format!(
@@ -1579,20 +1646,23 @@ pub fn log_no_holder(site: &str, f: FnId) {
 /// session (0 for none bound) and the constant's number ([`Code::number`], or a library's constant's:
 /// spec 015 FR75): a session's constants are its own, since they may hold its `[init]` values (FR5),
 /// and code compiled in one session runs in every other.
-fn session_consts() -> &'static RwLock<FxMap<(u64, u64), u64>> {
-    static C: OnceLock<RwLock<FxMap<(u64, u64), u64>>> = OnceLock::new();
+fn session_consts() -> &'static RwLock<FxMap<(u64, ConstKey), u64>> {
+    static C: OnceLock<RwLock<FxMap<(u64, ConstKey), u64>>> = OnceLock::new();
     C.get_or_init(Default::default)
 }
 
 slean_base::session_cache! {
     /// This thread's copy of the bound session's [`session_consts`] (spec 003 FR22: starting over
     /// in each session).
-    static SESSION_CONSTS: RefCell<FxMap<u64, u64>> = RefCell::new(FxMap::default());
+    static SESSION_CONSTS: RefCell<FxMap<ConstKey, u64>> = RefCell::new(FxMap::default());
 }
 
-/// The value of the constant of number `n` for the bound session ([`session_consts`]), if compiled
-/// code read it there already.
-fn known_session_const(n: u64) -> Option<u64> {
+/// What the value of a constant is known by in a session: the constant's number, and whose names it goes by
+/// ([`session_constant`]).
+type ConstKey = (u64, usize);
+
+/// The value of the constant `n` for the bound session ([`session_consts`]), if compiled code read it there already.
+fn known_session_const(n: ConstKey) -> Option<u64> {
     let cached = SESSION_CONSTS.with(|c| c.fresh().borrow().get(&n).copied());
     cached.or_else(|| {
         let key = (abi::session_id(), n);
@@ -1602,11 +1672,11 @@ fn known_session_const(n: u64) -> Option<u64> {
     })
 }
 
-/// The value (borrowed) of the constant of number `n` for the bound session ([`session_consts`]),
+/// The value (borrowed) of the constant `n` for the bound session ([`session_consts`]),
 /// computed by `compute` the first time: an owned slot value the session takes (`SessionHooks::hold`:
 /// it is released when the session ends), or which lives as long as the process outside any session.
 /// A value two threads of a session compute at once is the first one's; the other's stays held.
-fn session_const(n: u64, compute: impl FnOnce() -> u64) -> u64 {
+fn session_const(n: ConstKey, compute: impl FnOnce() -> u64) -> u64 {
     known_session_const(n).unwrap_or_else(|| {
         let v = compute();
         let key = (abi::session_id(), n);
@@ -1673,6 +1743,11 @@ struct State {
     slots: SlotTable,
     /// What [`Env::closed_over`] said of the functions closed over so far.
     closed: FxMap<FnId, FnId>,
+    /// What it knows of the environments that compiled the file's functions.
+    agreed: Agreed,
+    /// What this interpreter enters for the code compiled just in time of the file's functions, by the code's address
+    /// ([`Interp::jit_native`]).
+    compiled: FxMap<usize, Option<Entry>>,
     stubs: StubCodes,
 }
 
@@ -1788,8 +1863,6 @@ pub struct Interp {
     /// Whether the import its environment extends is kept for the session
     /// ([`Interp::jit_native`]).
     kept_imports: Cell<bool>,
-    /// [`Interp::runs_natively`]'s answer for the file's functions, once asked.
-    files_natively: Cell<Option<bool>>,
     /// Whether it waits for what the file declares ([`Env::waits_for`]): as stock Lean's does on the environment that
     /// its thread runs in, and not on one that was searched for, nor for compiled code's call back.
     waits: Cell<bool>,
@@ -2142,35 +2215,21 @@ impl Interp {
                 frames: Vec::new(),
                 slots: SlotTable::default(),
                 closed: FxMap::default(),
+                agreed: Agreed::default(),
+                compiled: FxMap::default(),
                 stubs: StubCodes::new(),
             }),
             session: abi::session_id(),
             stub_env: Cell::new((0, 0)),
             kept_imports: Cell::new(false),
-            files_natively: Cell::new(None),
             waits: Cell::new(true),
         }
     }
 
-    /// spec 015 FR75: whether `code` may run as code compiled just in time, which has the functions that the
-    /// environment that compiled it means by the names in its body. A function of the file does until the file
-    /// declares one again under a name that it had: from then on this environment can mean another function
-    /// there, and the interpreter asks it. (Asked once the environment gave a function of the file, so that
-    /// whatever the file declares before it is there: whoever finds no second declaration then has compiled code
-    /// of environments that agree with this one.)
-    ///
-    /// spec 015 FR84: compiled code calls native code, whatever this interpreter prefers. So where it prefers a
-    /// user's function interpreted, it takes no compiled code of one.
-    fn runs_natively(&self, code: &Code) -> bool {
-        let prefers = self.prefer_native || code.scope == Scope::Library;
-        let agrees = || {
-            self.files_natively.get().unwrap_or_else(|| {
-                let natively = !self.env.names_again();
-                self.files_natively.set(Some(natively));
-                natively
-            })
-        };
-        prefers && (code.world != HERE || agrees())
+    /// spec 015 FR84: whether this interpreter wants `code` compiled. Compiled code calls native code, whatever the
+    /// interpreter prefers: so where it prefers a user's function interpreted, it takes no compiled code of one.
+    fn prefers_native(&self, code: &Code) -> bool {
+        self.prefer_native || code.scope == Scope::Library
     }
 
     /// Whether it `waits`, until what this gives is dropped.
@@ -2182,12 +2241,29 @@ impl Interp {
         &self.env
     }
 
-    /// [`jit_native`], for this interpreter to enter: spec 015 FR75: with it, the import that this
-    /// environment extends is kept until the session ends (with its stub closures' environments):
-    /// the code can have been compiled in another session, and a closure over it called once this
-    /// one has made other imports.
+    /// The code compiled just in time for `code`, for this interpreter to enter.
+    ///
+    /// spec 015 FR75: it has the functions that the environment that compiled it means by the names in the body. For a
+    /// function of the file this one has to mean the same ([`Agreed`]), which is asked once. And with it, the
+    /// import that this environment extends is kept until the session ends (with its stub closures' environments):
+    /// the code can have been compiled in another session, and a closure over it called once this one has made other
+    /// imports.
     fn jit_native(&self, code: &Code) -> Option<Entry> {
-        let native = jit_native(code).filter(|_| self.runs_natively(code))?;
+        let jit = code.jit_code().filter(|_| self.prefers_native(code))?;
+        let native = match code.is_the_files() {
+            true => {
+                let known = self.st().compiled.get(&jit.unboxed).copied();
+                known.unwrap_or_else(|| {
+                    let compiler = crate::jit::compiled_at(jit.unboxed).and_then(|(_, env)| env);
+                    let agreed = &mut self.st().agreed;
+                    let agrees = compiler.is_some_and(|env| agreed.on(&*self.env, &*env, code));
+                    let native = agrees.then(|| jit_native(code, jit)).flatten();
+                    self.st().compiled.insert(jit.unboxed, native);
+                    native
+                })
+            }
+            false => jit_native(code, jit),
+        }?;
         if self.session != 0 && !self.kept_imports.replace(true) {
             let imports = self.env.imports();
             let import = session_import_env_list()
@@ -2612,28 +2688,12 @@ impl Interp {
                 Ex::Fap(f, ys) => self.call(*f, ys, bp)?,
                 Ex::Const(f) => self.load(*f, t)?,
                 Ex::Pap(f, ys) => {
-                    let (code, native) = self.slot(self.closed_over(*f)?)?;
-                    let native = native.or_else(|| self.jit_native(code));
                     let mut buf = ArgBuf::new(ys.len());
                     let args = buf.slice();
                     for (i, a) in ys.iter().enumerate() {
                         args[i] = self.arg(bp, *a) as Obj;
                     }
-                    match native {
-                        Some(n) => {
-                            // Point the closure directly at the native symbol.
-                            let cls = abi::lean_alloc_closure(
-                                n.addr,
-                                code.params.len() as u32,
-                                args.len() as u32,
-                            );
-                            for (i, a) in args.iter().enumerate() {
-                                abi::lean_closure_set(cls, i, *a);
-                            }
-                            cls as u64
-                        }
-                        None => self.stub_closure(code, args) as u64,
-                    }
+                    self.try_pap(*f, args)? as u64
                 }
                 Ex::Ap(x, ys) => {
                     let mut buf = ArgBuf::new(ys.len());
@@ -2781,18 +2841,25 @@ impl Interp {
             .is_scalar()
     }
 
+    /// [`Interp::try_pap`], for compiled code.
+    pub fn pap(&self, f: FnId, args: &mut [Obj]) -> Obj {
+        self.try_pap(f, args).unwrap_or_else(|e| reraise(e))
+    }
+
     /// A partial application of `f` to the (owned) `args`: a closure over its native code, or
     /// over an interpreter stub.
-    pub fn pap(&self, f: FnId, args: &mut [Obj]) -> Obj {
-        let (code, native) = (self.closed_over(f))
-            .and_then(|f| self.slot(f))
-            .unwrap_or_else(|e| reraise(e));
+    fn try_pap(&self, f: FnId, args: &mut [Obj]) -> IResult<Obj> {
+        let (code, native) = self.slot(self.closed_over(f)?)?;
         // (compiled since its slot was made, maybe: as for a call, [`Interp::invoke`])
         let native = native.or_else(|| self.jit_native(code));
+        // spec 015 FR10: Lean closes over what takes an object for each parameter. One of another kind is a function that
+        // the program declares under the name of a boxed version, and the interpreter runs it on the objects as they are.
+        let native = native.filter(|n| !(n.just_in_time && n.boxed));
         // SAFETY: closures of the declared arity over owned arguments.
-        unsafe {
+        Ok(unsafe {
             match native {
                 Some(n) => {
+                    // Point the closure directly at the native symbol.
                     let cls = abi::lean_alloc_closure(
                         n.addr,
                         code.params.len() as u32,
@@ -2805,7 +2872,7 @@ impl Interp {
                 }
                 None => self.stub_closure(code, args),
             }
-        }
+        })
     }
 
     /// A saturated call of `f` with the given slot values as arguments (borrowed parameters
@@ -2899,13 +2966,13 @@ impl Interp {
         // Native code would run on past the limit of `lean -M`.
         if Self::memory_check(code).is_none()
             && !code.params.is_empty()
+            && self.prefers_native(code)
             && code.jit.get().is_none()
             && code
                 .calls
                 .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
                 + 1
                 == jit_threshold()
-            && self.runs_natively(code)
         {
             // The functions this interpreter resolved, the only ones the compiler may look up:
             // looking another up can wait for environment state that the running code itself
@@ -2935,6 +3002,10 @@ impl Interp {
         if jit_enabled() {
             self.note_run(code);
             if let Some(nat) = self.jit_native(code) {
+                // (the next call finds it with the function)
+                if let Some(s) = self.st().slots.get_mut(code.id) {
+                    s.native = Some(nat);
+                }
                 let n = code.params.len();
                 let mut vals = [0u64; abi::LEAN_CLOSURE_MAX_ARGS];
                 let heap: Vec<u64>;
@@ -3063,6 +3134,15 @@ impl Interp {
     /// constants (`call_boxed`).
     pub fn call_boxed(&self, f: FnId, args: &mut [Obj]) -> IResult<Obj> {
         let (code, native) = self.slot(f)?;
+        // Interpreted functions: the boxed version if there is one, by its name, as stock Lean's `call_boxed` does
+        // (`find_ir_decl_boxed`): `evalConst` of a file's `g` gives its own `g._boxed`. (Code compiled just in time that is
+        // the boxed version's is that one's.)
+        let is_interpreted = |n: &Entry| n.just_in_time && !n.boxed;
+        let boxed = match native {
+            Some(n) if !is_interpreted(&n) => None,
+            _ if code.params.is_empty() || self.is_away(code) => None,
+            _ => self.env.code_boxed(f),
+        };
         // SAFETY: boxed-ABI closures and application.
         unsafe {
             let r = if code.params.is_empty() {
@@ -3072,17 +3152,15 @@ impl Interp {
                     abi::lean_inc(r);
                 }
                 r
+            } else if let Some(boxed) = &boxed {
+                self.stub_closure(boxed, &mut [])
             } else if let Some(n) = native {
                 // `lookup_symbol` always prefers the boxed version for compiled functions.
                 abi::lean_alloc_closure(n.addr, code.params.len() as u32, 0)
             } else if self.is_away(code) {
                 return with_library(code.library, |i| i.call_boxed(code.id, args));
             } else {
-                // Interpreted functions: use the boxed version if there is one, by its name, as stock Lean's
-                // `call_boxed` does (`find_ir_decl_boxed`): `evalConst` of a file's `g` gives its own `g._boxed`.
-                let boxed = self.env.code_boxed(f);
-                let c = boxed.as_deref().unwrap_or(code);
-                self.stub_closure(c, &mut [])
+                self.stub_closure(code, &mut [])
             };
             if args.is_empty() {
                 Ok(r)

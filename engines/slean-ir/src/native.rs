@@ -76,7 +76,11 @@ impl Native {
         };
         let own = || code.params.is_empty() || !code.ret.is_scalar() && takes_as_passed(code);
         let can = boxed || own();
-        (can && !addr.is_null()).then_some(Entry { addr, boxed })
+        (can && !addr.is_null()).then_some(Entry {
+            addr,
+            boxed,
+            just_in_time: false,
+        })
     }
 }
 
@@ -100,6 +104,9 @@ fn takes_as_passed(code: &Code) -> bool {
 pub(crate) struct Entry {
     pub addr: *mut c_void,
     pub boxed: bool,
+    /// Whether slean compiled it just in time. Stock Lean interprets the function, and a closure over it runs what the
+    /// interpreter would.
+    pub just_in_time: bool,
 }
 
 // SAFETY: as [`Native`]'s.

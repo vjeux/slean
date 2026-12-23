@@ -1078,6 +1078,26 @@ pub struct Body {
     pub jps: Box<[JoinPoint]>,
 }
 
+impl Body {
+    /// The functions and constants that it names, as often as it does.
+    pub fn callees(&self) -> Vec<FnId> {
+        let mut found = Vec::new();
+        let mut todo = vec![&self.entry];
+        todo.extend(self.jps.iter().map(|j| &j.body));
+        while let Some(b) = todo.pop() {
+            for op in &b.ops {
+                if let Op::Let(_, _, Ex::Fap(f, _) | Ex::Const(f) | Ex::Pap(f, _)) = op {
+                    found.push(*f);
+                }
+            }
+            if let Term::Case(_, _, alts) = &b.term {
+                todo.extend(alts.iter().map(|(_, b)| b));
+            }
+        }
+        found
+    }
+}
+
 /// A compiled declaration: its signature, and its body compiled on first use (most functions an
 /// interpreter resolves run natively and never need theirs).
 pub struct Code {
@@ -1088,7 +1108,8 @@ pub struct Code {
     /// taken back (each `#eval`'s `_eval`), nor by the code's address, which another code gets once
     /// this one is dropped.
     pub number: u64,
-    /// spec 015 FR73: the world of its module, [`HERE`] for the module being elaborated.
+    /// spec 015 FR73: the world of its module, [`HERE`] for the module being elaborated. (A loaded library's code has none
+    /// and says [`HERE`] too: who asks whether it is the file's asks [`Code::is_the_files`].)
     pub world: World,
     /// The other world this code was last found to be from ([`Code::is`]), 0 for none: compiled code of a
     /// kept import asks at each call back.
@@ -1170,6 +1191,13 @@ impl Code {
     /// or that module's version is not known.
     pub fn is_closures(&self, then: World) -> bool {
         then <= HERE || self.has_all_of(then) || met_worlds().key(then).is_empty()
+    }
+
+    /// spec 015 FR75: whether it's a function of the module being elaborated, whose names can mean something else in another
+    /// environment of that module. (Said too of a function of Lean's own library that a loaded library's environment gives:
+    /// it has no world and no library's number.)
+    pub fn is_the_files(&self) -> bool {
+        self.world == HERE && self.library == 0
     }
 
     /// Whether this code is an imported declaration's (read from its module's file), not one of the
