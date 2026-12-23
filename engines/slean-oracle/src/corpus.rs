@@ -262,6 +262,11 @@ pub struct Item {
 }
 
 impl Item {
+    /// [`crate::pool::Job::long`]: a rebuild scenario.
+    pub fn long(&self) -> bool {
+        matches!(self.task, Task::Rebuild(_))
+    }
+
     pub fn mode(&self) -> Mode {
         match self.task {
             Task::Kernel(_) => Mode::Kernel,

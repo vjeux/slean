@@ -190,6 +190,7 @@ pub fn run(
                 i.cost
             },
             serial: i.serial,
+            long: i.long(),
         })
         .collect();
     // spec 040 FR87: `--fail-fast`: after an item fails, errs or times out, no other item starts.

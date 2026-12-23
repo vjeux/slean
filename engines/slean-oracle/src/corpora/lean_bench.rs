@@ -214,6 +214,7 @@ impl Corpus for LeanBench {
                 item: b,
                 cost: b.timeout_s as f64,
                 serial: false,
+                long: false,
             })
             .collect();
         let exports = pool::run("lean-bench exports", jobs, ctx.jobs, |b| {

@@ -142,15 +142,20 @@ pub(crate) const TABLE: Table = &[
         "oracle heartbeats --no-latest --busy-ok --slean {lean}",
         Full(Lean, 2, OnMain),
     ),
-    // The files, and the workspaces that are built, edited and built again: these are one in nine, and take eight times as long
-    // as all the files.
+    // The files, and the workspaces that are built, edited and built again: these are one in nine, and take four times as long
+    // as all the files. Each is run three times over: with modules as slean keeps them, as `.olean` files, and with all that
+    // slean can keep of a build kept.
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --exclude .scenario",
         Full(Lean, 3, Every),
     ),
     (
-        "oracle slean-tests --strict --no-latest --slean {lean} --filter .scenario",
-        Full(Lean, 16, Of(&[LakeItself, Packs])),
+        "oracle slean-tests --strict --no-latest --slean {lean} --filter (.slean)",
+        Full(Lean, 5, Of(&[LakeItself, Packs])),
+    ),
+    (
+        "oracle slean-tests --strict --no-latest --slean {lean} --filter .scenario --exclude (.slean)",
+        Full(Lean, 7, OnMain),
     ),
     ("kernel-exports", Full(Lean, 4, Of(&[Kernel]))),
     // What slean keeps, or answers a quicker way than Lean, is looked at once more, and another answer ends the
@@ -166,7 +171,7 @@ pub(crate) const TABLE: Table = &[
     ),
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck --filter .scenario",
-        Full(Lean, 16, OnMain),
+        Full(Lean, 9, OnMain),
     ),
     // The proofs of 204 papers. (Their sources and Mathlib's cache are GitHub's: a machine without it takes them from
     // another's work directory.)

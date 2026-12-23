@@ -698,6 +698,7 @@ pub fn check(
                 item: (ty.as_str(), c),
                 cost: 1.0,
                 serial: false,
+                long: false,
             })
         })
         .collect();

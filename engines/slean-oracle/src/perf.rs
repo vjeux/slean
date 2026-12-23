@@ -352,6 +352,7 @@ pub fn measure_sides(
             item: i,
             cost: i.cost,
             serial: false,
+            long: false,
         })
         .collect();
     let checked = crate::pool::run("perf: oracle checks", jobs, ctx.jobs, |item| {
