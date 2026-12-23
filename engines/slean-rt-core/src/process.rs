@@ -856,6 +856,7 @@ pub fn lean_io_process_spawn(args: Owned) -> Owned {
     }
     let seen = crate::observe::spawn();
     crate::runs::effect();
+    let _starting = crate::runs::starting();
     match spawn(&a, seen) {
         Ok(r) => r,
         Err(e) => Owned::io_os_error(e, None),
