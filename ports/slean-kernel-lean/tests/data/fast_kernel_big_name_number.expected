@@ -1,5 +1,5 @@
 fast_kernel_big_name_number.lean:9:0: error: (kernel) declaration type mismatch, 'bad' has type
   True
 but it is expected to have type
-  foo✝¹⁸⁴⁴⁶⁷⁴⁴⁰⁷³⁷⁰⁹⁵⁵¹⁶¹⁷⁻⁰
+  foo.18446744073709551617
 'good' does not depend on any axioms
