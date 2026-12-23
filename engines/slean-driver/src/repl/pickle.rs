@@ -4,7 +4,8 @@
 //! REPL/Util/Pickle.lean, `Environment.replayToElabEnv` in REPL/Lean/Replay.lean; Copyright (c)
 //! 2023 Scott Morrison and 2026 Lean FRO, Apache 2.0). A pickle is `saveModuleData` of a tuple:
 //! the environment's imports and constants beyond them, the rest of the state (its closures and
-//! caches left out) and the context.
+//! caches left out) and the context. Whoever reads it believes the constants, so what they say then is
+//! compared with what the kernel took in first (spec 014 FR99).
 
 use super::command::CommandSnapshot;
 use lean_obj::monad::Layer;
@@ -141,10 +142,21 @@ fn activate_open_scopes(
     state
 }
 
-/// `CommandSnapshot.pickle p path`.
-pub fn pickle_command(p: &CommandSnapshot, path: &str) -> Result<(), IoError> {
+/// spec 014 FR99: why an environment isn't pickled: whoever reads a pickle believes the constants of `env`'s own, and one
+/// says another thing by now than what the kernel took in.
+fn refused(env: &LeanEnvironment) -> Option<String> {
+    let why = slean_lean::env::module_data::check_declared(env).err()?;
+    let why = slean_init::system::init::system::io_error::to_string(why);
+    Some(why.as_str().to_string())
+}
+
+/// `CommandSnapshot.pickle p path`; or why there is no pickle ([`refused`]).
+pub fn pickle_command(p: &CommandSnapshot, path: &str) -> Result<Option<String>, IoError> {
     let st = &p.cmd_state;
     let env = st.env();
+    if let Some(why) = refused(env) {
+        return Ok(Some(why));
+    }
     // `CompactableCommandSnapshot` from the state: `nextInstIdx` is not a field of
     // `Command.State`, so it keeps its default.
     let compact = Obj::new_ctor(
@@ -171,7 +183,7 @@ pub fn pickle_command(p: &CommandSnapshot, path: &str) -> Result<(), IoError> {
         &name(&["REPL", "CommandSnapshot", "pickle"]),
         data.into_obj(),
     )?;
-    Ok(())
+    Ok(None)
 }
 
 /// The fields of a tuple `(a, b, c, …)` (nested `Prod`s), `n` of them.
@@ -314,12 +326,18 @@ fn core_state_with(
 /// `ProofSnapshot.pickle p path`: the imports and constants, `CompactableCoreState`, the core
 /// context, the meta state, `CompactableMetaContext` (the configuration from `getConfig`),
 /// the term state, `CompactableTermContext` (of `{}`: what `Term.Context` lacks at its
-/// default), the tactic state and context, and the root goals.
-pub fn pickle_proof(p: &super::snapshots::ProofSnapshot, path: &str) -> Result<(), IoError> {
+/// default), the tactic state and context, and the root goals. Or why there is no pickle ([`refused`]).
+pub fn pickle_proof(
+    p: &super::snapshots::ProofSnapshot,
+    path: &str,
+) -> Result<Option<String>, IoError> {
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
     use slean_rt::containers::persistent_array::PersistentArrayExt as _;
     let env = p.core_state.env();
+    if let Some(why) = refused(env) {
+        return Ok(Some(why));
+    }
     let compact_core = Obj::new_ctor(
         0,
         [
@@ -394,7 +412,7 @@ pub fn pickle_proof(p: &super::snapshots::ProofSnapshot, path: &str) -> Result<(
         .reduce(|acc, x| lean_types::Prod::new(x, acc).into_obj())
         .expect("eleven items");
     save_pickle(path, &name(&["REPL", "ProofSnapshot", "pickle"]), data)?;
-    Ok(())
+    Ok(None)
 }
 
 /// `ProofSnapshot.unpickle path cmd?`: the constants replayed on the given environment's (else

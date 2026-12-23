@@ -1080,6 +1080,11 @@ pub(crate) fn run_frontend_with_c(
         return Ok(LOption::none());
     };
     let mut env = cmd_state.env().clone();
+    let snapshot = incr_save_file_name_q.get().is_some();
+    if has_errors || snapshot || olean_file_name_q.get().is_none() {
+        // (else the module's writer asks; the next run believes a snapshot)
+        crate::env::module_data::check_declared(&env)?;
+    }
     let final_opts = crate::elab::language::lean::main::scope_head(&cmd_state)
         .opts()
         .clone();

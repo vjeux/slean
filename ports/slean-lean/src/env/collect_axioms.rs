@@ -18,6 +18,7 @@ use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use lean_types::{Prod, ProdApi};
+use slean_kernel_lean::environment::TakenIn;
 use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{TreeMapExt, TreeSetExt};
 
@@ -35,14 +36,16 @@ struct M<'a> {
     ext_find: &'a Closure,
     env: &'a LeanEnvironment,
     kenv: &'a KernelEnvironment,
+    /// What the kernel took into `kenv`.
+    taken: TakenIn,
     seen: Seen,
     axioms: NameSet,
 }
 
 impl M<'_> {
     fn collect_expr(&mut self, e: &lean_types::lean::expr::Expr) {
-        for c in crate::data::util::fold_consts::get_used_constants(e.clone()).iter() {
-            self.collect(c);
+        for c in crate::data::util::fold_consts::constants_now(e) {
+            self.collect(&c);
         }
     }
     /// `CollectAxioms.collect extFind? c`.
@@ -74,6 +77,11 @@ impl M<'_> {
         let info: Option<ConstantInfo> =
             crate::env::environment::kernel_find(self.kenv, c, slean_record::ConstPart::Body)
                 .cloned();
+        // spec 014 FR99: one that isn't what the kernel took in is an axiom of its own
+        if !self.taken.has(c, info.as_ref()) {
+            self.axioms =
+                std::mem::replace(&mut self.axioms, NameSet::empty()).insert(quick_cmp, c.clone());
+        }
         if let Some(info) = info {
             match info.view() {
                 ConstantInfoView::AxiomInfo { .. } => {
@@ -137,6 +145,7 @@ fn run<R>(
         ext_find: &ext_find,
         env,
         kenv: &kenv,
+        taken: TakenIn::of(&kenv),
         seen: Seen::from_obj(s.seen().clone()),
         axioms: s.axioms().clone(),
     };
@@ -158,6 +167,7 @@ pub fn axioms_of(
         ext_find: &ext_find,
         env: &env,
         kenv,
+        taken: TakenIn::of(kenv),
         seen: Seen::empty(),
         axioms: NameSet::empty(),
     };

@@ -1,0 +1,37 @@
+five : ¬6 = 6
+what_got_in.lean:73:8: error: (kernel) 'five' was changed after it was added to the environment
+put back: refused
+what_got_in.lean:94:8: error: (kernel) 'two' was changed after it was added to the environment
+a changed constructor: (kernel) 'Sure.mk' was changed after it was added to the environment
+a changed recursor is believed: false
+in Lean's map, `fine` is a proof of False
+a constant of our own: (kernel) declaration type mismatch, 'boom4' has type
+  True
+but it is expected to have type
+  False
+in Lean's map, `holds` is a proof of Holds, which is `False` here
+a constant of another environment: (kernel) declaration type mismatch, 'boom5' has type
+  True
+but it is expected to have type
+  False
+what_got_in.lean:143:8: error: (kernel) 'four' was changed after it was added to the environment
+it is a proof of True, and there it was one of Means
+what it was elsewhere: (kernel) declaration type mismatch, 'boom6' has type
+  True
+but it is expected to have type
+  False
+another one's object: (kernel) 'UInt8.size' was changed after it was added to the environment
+to `Meta`, `nine` is 10: true, true
+to the kernel: (kernel) 'nine' was changed after it was added to the environment
+a map of our own: (kernel) 'ghost' is in the environment, but the kernel never took it in
+from another environment: (kernel) 'ten' was changed after it was added to the environment
+'last' does not depend on any axioms
+(kernel) 'Sure.casesOn' was changed after it was added to the environment
+(kernel) 'Sure.mk' was changed after it was added to the environment
+(kernel) 'Sure.rec' was changed after it was added to the environment
+(kernel) 'Sure.recOn' was changed after it was added to the environment
+(kernel) 'five' was changed after it was added to the environment
+(kernel) 'four' was changed after it was added to the environment
+(kernel) 'holds' was changed after it was added to the environment
+(kernel) 'nine' was changed after it was added to the environment
+(kernel) 'two' was changed after it was added to the environment

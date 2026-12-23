@@ -1202,8 +1202,16 @@ pub fn kernel_is_quot_init(env: KernelEnvironment) -> bool {
     symbol = "lean_environment_add"
 )]
 pub fn kernel_add(env: KernelEnvironment, cinfo: ConstantInfo) -> KernelEnvironment {
-    let n = crate::data::vocab::declaration::ci_name(&cinfo);
-    env.update_constants_unrecorded(|cs| cs.insert(n, cinfo))
+    slean_kernel_lean::environment::add_constant(env, cinfo, None)
+}
+/// [`kernel_add`] of the constant `n` that `from` has: it gets in as it did there (spec 014 FR98).
+fn kernel_add_from(
+    env: KernelEnvironment,
+    from: &KernelEnvironment,
+    n: &Name,
+    cinfo: ConstantInfo,
+) -> KernelEnvironment {
+    slean_kernel_lean::environment::add_constant(env, cinfo, Some((from, n)))
 }
 /// `Kernel.Diagnostics.isEnabled d` (`lean_kernel_diag_is_enabled`).
 #[lean_obj::lean_export(
@@ -5810,7 +5818,7 @@ pub fn replay_kernel_port(
         let info = c.const_info().const_info_unrecorded().get().clone();
         if crate::data::vocab::declaration::is_unsafe(&info) {
             // unsafe declarations need no check (nor survive one, from the old code generator)
-            kenv = kernel_add(kenv, info);
+            kenv = kernel_add_from(kenv, new, &name, info);
             continue;
         }
         let decl = match info.view() {
@@ -6841,7 +6849,7 @@ pub(crate) fn replace_local_constants(
             ) {
                 (false, None) => {}
                 (true, Some(c)) => {
-                    let k = kernel_add(ok, c);
+                    let k = kernel_add_from(ok, &nk, n, c);
                     env = env.update_base(|b| {
                         if public {
                             b.with_public(k)
@@ -6868,7 +6876,7 @@ pub(crate) fn replace_local_constants(
         ) {
             (false, None) => {}
             (true, Some(c)) => {
-                let k = kernel_add(ok, c);
+                let k = kernel_add_from(ok, nk, n, c);
                 env = env.with_checked(Task::pure(k));
             }
             _ => {

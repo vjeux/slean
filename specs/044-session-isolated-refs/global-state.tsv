@@ -357,6 +357,7 @@ slean-kernel-lean	interrupt	MAX_REC_DEPTH	thread-local	thread	the kernel's recur
 slean-kernel-lean	interrupt	REC_DEPTH	thread-local	thread	the kernel's recursion depth for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
 slean-kernel-lean	interrupt::runtime_resets	ON	once	immutable	whether the runtime resets the kernel's heartbeat (a symbol of the binary), read once
 slean-kernel-lean	nbe_bridge	DECODE_PHASES	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
+slean-kernel-lean	nbe_bridge	FINGERPRINTS	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (what a constant's fingerprint is written with, emptied when it is taken)
 slean-kernel-lean	nbe_bridge	HELD	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
 slean-kernel-lean	nbe_bridge	KEPT	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
 slean-kernel-lean	nbe_bridge	KNOWNS	lock	session-scoped	a SessionLocal: each session's fast-kernel stores (spec 044 FR3), a store holding one set of imports' constants
@@ -369,6 +370,9 @@ slean-kernel-lean	nbe_bridge	UNFOLDS	thread-local	thread	the state of the call r
 slean-kernel-lean	nbe_bridge	UNSUPPORTED	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (why the current check's own terms are not the fast kernel's)
 slean-kernel-lean	nbe_bridge	VALUES	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
 slean-kernel-lean	nbe_bridge::log_all	A	once	immutable	slean's own debug, log or tuning switch (slean_base::log("fast-kernel-all""): read once from the process environment
+slean-kernel-lean	records	AT_END	static	session-scoped	a SessionLocal that holds nothing: when a session's locals are freed, the environments that nobody else has are let go of (spec 014 FR98)
+slean-kernel-lean	records	ENVIRONMENTS	lock	process	what the kernel took into each environment (spec 014 FR98), by the environment's own objects, which are kept alive with it: the same whichever session asks, and an environment does go from one to another (the REPL's)
+slean-kernel-lean	records	SNAPSHOTS	lock	process	where the snapshots lie that this process read (spec 043 FR25): addresses, of regions that stay for its life (spec 003 FR17)
 slean-kernel-lean	stack	NO_OTHER	thread-local	thread	the state of the call running on this thread, set on entry and cleared when it returns (a check that has to do with the stack left here, the system having given no thread for it)
 slean-lake	build::common::as_clang	CLANG	lock	process	which C compilers are clang, by path, each asked once: lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::common	DATA_KIND_DYNLIB_C	static	immutable	global! reader of l_Lake_instDataKindDynlib: a builtin global its module initializer stores once, in the pristine phase

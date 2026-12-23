@@ -26,8 +26,9 @@
 //! one per thread that ever checked.
 
 use crate::cases_on::mk_name;
-use crate::environment::Environment;
+use crate::environment::{Environment, Found, Imports, constants_of};
 use crate::exception::R;
+use crate::records::{Record, changed, name_of};
 use crate::stack::room_to_check;
 use lean_obj::{LString, Obj, Value as _};
 use lean_types::List;
@@ -47,6 +48,7 @@ type SharedObj = lean_obj::Shared<Obj>;
 use crate::codec::{self, Carry};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::sync::{Mutex, OnceLock};
+use slean_kernel::fingerprint::{Fingerprint, Fingerprints};
 use slean_kernel::{KernelError, Limit};
 use slean_leanobj::decl::{self as lift, Constant};
 use slean_leanobj::form::{Kept, Objects, Term, binder_info_obj};
@@ -56,12 +58,14 @@ use slean_term::{
     ExprId, ExprView, FVarId, KVMap, LevelId, MDataId, NameId, NatValue, Store, StrId, TermsMut,
 };
 use slean_term::{Frozen, Terms};
+use std::sync::Arc;
 use std::time::Instant;
 
 /// The fast kernel's verdict on a declaration.
 #[derive(Clone, Debug)]
 pub(crate) enum Verdict {
-    Accept,
+    /// Accepted, and what each of its constants says (spec 014 FR98).
+    Accept(Vec<Fingerprint>),
     /// Rejected by the kernel's check, which says so in its own words, or whose exception is in
     /// [`REJECTION`].
     Reject(String),
@@ -79,7 +83,7 @@ pub(crate) enum Verdict {
 impl Verdict {
     fn label(&self) -> String {
         match self {
-            Verdict::Accept => "accept".into(),
+            Verdict::Accept(_) => "accept".into(),
             Verdict::Reject(m) => format!("reject ({})", one_line(m)),
             Verdict::Refused(m) => format!("refuse ({})", one_line(m)),
             Verdict::Stopped(l) => format!("stopped ({l:?})"),
@@ -313,26 +317,25 @@ fn decide_cached(env: &Environment, d: &LDecl) -> (R<Environment>, Decided) {
     }
     let (v, counts) = counted_check(env, d, diag);
     match v {
-        Verdict::Accept => (
-            match counts {
-                Some(counts) => {
-                    let diag = with_unfolds(env, &counts);
-                    env.add_unchecked(d).map(|e| e.set_diag(&diag))
+        Verdict::Accept(read) => (
+            constants_of(env, d).map(|constants| {
+                let e = env.with(each_with(constants, read));
+                match counts {
+                    Some(counts) => e.set_diag(&with_unfolds(env, &counts)),
+                    None => e,
                 }
-                None => env.add_unchecked(d),
-            },
+            }),
             Decided::Accepted,
         ),
         // spec 014 FR31: the fast kernel's rejection is the verdict, reported from its check.
-        Verdict::Reject(m) => (
-            Err(rejection(
-                env,
-                d,
-                &m,
-                REJECTION.with(|r| r.borrow_mut().take()),
-            )),
-            Decided::Rejected,
-        ),
+        Verdict::Reject(m) => {
+            let lean = REJECTION.with(|r| r.borrow_mut().take());
+            let why = match changed_since(env, d) {
+                Some(why) => crate::exception::other(env, &why),
+                None => rejection(env, d, &m, lean),
+            };
+            (Err(why), Decided::Rejected)
+        }
         Verdict::Refused(m) => (Err(crate::exception::other(env, &m)), Decided::Rejected),
         // Lean's kernel's limits, where the evaluation-based kernel reaches its own (spec 001
         // DEC-6).
@@ -442,7 +445,7 @@ fn fresh_check_in(env: &Environment, d: &LDecl) -> Fresh {
         v => v,
     };
     match v {
-        Verdict::Accept => Fresh::Accept,
+        Verdict::Accept(_) => Fresh::Accept,
         Verdict::Reject(_) | Verdict::Refused(_) => Fresh::Reject,
         other => Fresh::Undecided(other.label()),
     }
@@ -488,7 +491,7 @@ fn with_unfolds(env: &Environment, counts: &[(Name, u64)]) -> crate::environment
 /// genuine sorry cascades without swallowing unrelated rejections such as unsafe-declaration uses),
 /// else `other` with the message.
 fn rejection(
-    env: &Environment,
+    env: &Imports,
     _d: &LDecl,
     m: &str,
     lean: Option<Box<crate::exception::KernelError>>,
@@ -1212,17 +1215,19 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         if skip.contains(&id) {
             return;
         }
-        match env.find(n) {
-            Some(ci) => {
-                let is_imported = env.is_imported_const(n, &ci);
-                if known
-                    .objs
-                    .get(&id)
-                    .is_some_and(|(o, imp)| *imp == is_imported && o.get().ptr_eq(ci.obj()))
-                {
-                    return;
-                }
-                let c = self.constant(&ci);
+        let found = env.find(n, || name_fingerprint(self.b, id));
+        let is_imported = matches!(found, Some(Found::Imported(_)));
+        if let Some(f) = &found
+            && let Some((o, imp)) = known.objs.get(&id)
+            && *imp == is_imported
+            && o.get().ptr_eq(f.info().obj())
+        {
+            return;
+        }
+        // (One that isn't what got in any more is none here: the loader says so when a check needs it.)
+        let read = found.and_then(|f| Some((f.info(), self.believed(id, &f)?)));
+        match read {
+            Some((ci, c)) => {
                 if known.env.get(id).is_some() {
                     known.env.replace(c);
                 } else {
@@ -1242,6 +1247,16 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             }
         }
     }
+
+    /// The constant `found` under the name `id`; `None` when it isn't what got into the environment (spec 014 FR98).
+    fn believed(&mut self, id: NameId, found: &Found<'_>) -> Option<ConstantInfo> {
+        let c = self.constant(found.info());
+        let same = match found {
+            Found::Own(r) => fingerprint(self.b, &c).statement == r.fingerprint.statement,
+            Found::Imported(_) => c.name() == id,
+        };
+        same.then_some(c)
+    }
 }
 
 /// spec 014 FR15: the constants a check names that the store does not hold, decoded
@@ -1249,13 +1264,15 @@ impl<'s, B: TermsMut> Dec<'s, B> {
 /// type to infer a term's, its value to unfold it), not before: a declaration's constants reach,
 /// through definitions' values, much of what it imports.
 struct Loader<'e> {
-    env: &'e Environment,
+    /// The imports of the environment that the check is in.
+    imports: &'e Imports,
+    constants: Constants<'e>,
     /// Theorems' values too ([`Known::theorems`]).
     theorems: bool,
     /// The declaration's own constants: never loaded (the check holds them).
     skip: &'e FxHashSet<NameId>,
     /// This file's constants decoded into the store by earlier checks ([`Known::locals_held`]).
-    held: &'e FxHashMap<NameId, (SharedObj, ConstantInfo)>,
+    held: &'e FxHashMap<NameId, (Arc<Record>, ConstantInfo)>,
     /// Their serials ([`Known::serials`]), and the objects of the constants the store's environment
     /// holds ([`Known::objs`]).
     serials: &'e FxHashMap<NameId, u64>,
@@ -1270,7 +1287,9 @@ struct Loader<'e> {
     imported: std::cell::RefCell<Vec<Obj>>,
     /// This file's constants loaded without one held for their object, for the store
     /// after the check (name, constant).
-    fresh: std::cell::RefCell<Vec<(Obj, Obj)>>,
+    fresh: std::cell::RefCell<Vec<(Obj, Arc<Record>)>>,
+    /// Why the check comes to nothing: a constant isn't what got into the environment any more (spec 014 FR98).
+    changed: std::cell::RefCell<Option<String>>,
     /// The values the kernel asked for ([`Loader::value`], for `SLEAN_LOG=fast-kernel-all`).
     values: std::cell::Cell<usize>,
     /// Their constants (name, constant), for the store after the check.
@@ -1281,35 +1300,93 @@ struct Loader<'e> {
     own_kvs: Option<&'e OwnKvTable>,
     /// The store's memo ([`Known::memo`], [`Reader::base`]).
     memo: &'e Memo,
-    /// Where a Meta question's constants are looked up instead of [`Loader::env`]: the environment
-    /// it is in now ([`with_persistent_meta_checker`]).
-    constants: Option<&'e dyn Fn(&Obj) -> Option<Obj>>,
+}
+
+/// Where a check's constants are read from.
+#[derive(Clone, Copy)]
+enum Constants<'e> {
+    /// The environment that a declaration goes into, or that the kernel is asked about.
+    Kernels(&'e Environment),
+    /// The one that a question of Meta's is in when it asks ([`with_persistent_meta_checker`]), with what the kernel
+    /// has not seen yet.
+    Metas(&'e dyn Fn(&Obj) -> Option<Obj>),
+}
+
+/// A constant that a loader found.
+struct Loaded {
+    info: LInfo,
+    imported: bool,
+    /// How it got into the environment, for one of this file's that the kernel reads.
+    record: Option<Arc<Record>>,
 }
 
 impl Loader<'_> {
-    fn find(&self, n: &Name) -> Option<LInfo> {
-        match self.constants {
-            Some(f) => f(n.obj()).map(LInfo::from_obj),
-            None => self.env.find(n),
+    /// The constant `n`, which is `name` in `t`.
+    fn find(&self, t: &impl Terms, name: NameId, n: &Name) -> Option<Loaded> {
+        Some(match self.constants {
+            Constants::Kernels(env) => match env.find(n, || name_fingerprint(t, name))? {
+                Found::Imported(c) => Loaded {
+                    info: c.clone(),
+                    imported: true,
+                    record: None,
+                },
+                Found::Own(r) => Loaded {
+                    info: r.info().clone(),
+                    imported: false,
+                    record: Some(r.clone()),
+                },
+            },
+            Constants::Metas(f) => {
+                let info = LInfo::from_obj(f(n.obj())?);
+                let same = |c: &LInfo| c.obj().ptr_eq(info.obj());
+                Loaded {
+                    // Only a constant literally present in `constants.map₁` is an immutable imported constant; any
+                    // other (including a local declaration marked persistent via `Runtime.markPersistent` with
+                    // `rc() == 0`) is treated as local so it is never permanently cached in `Known::env`, where
+                    // another environment's check finds it.
+                    imported: self.imports.imported(n).is_some_and(same),
+                    info,
+                    record: None,
+                }
+            }
+        })
+    }
+
+    /// An error unless what was read of the constant `n` is what got into the environment (spec 014 FR98): one of that
+    /// name (`named`), and for a constant of this file's what its `record` says, as `same` finds.
+    fn believe(
+        &self,
+        n: &Name,
+        named: bool,
+        record: &Option<Arc<Record>>,
+        same: impl Fn(&Fingerprint) -> bool,
+    ) -> Result<(), String> {
+        if named && record.as_ref().is_none_or(|r| same(&r.fingerprint)) {
+            return Ok(());
         }
+        let why = changed(n);
+        *self.changed.borrow_mut() = Some(why.clone());
+        Err(why)
     }
 
     /// Notes that a Meta checker loaded this file's constant `name` (or its value) from `ci`, at
     /// once: what a question runs in another environment ([`swap_meta_locals`]) has a record of its
     /// own, which the question's end is too late for.
     fn note_meta_local(&self, name: NameId, ci: &Obj) {
-        if self.constants.is_some() {
+        if matches!(self.constants, Constants::Metas(_)) {
             META_LOCALS.with(|v| v.borrow_mut().push((name, ci.clone())));
         }
     }
 }
 
 impl<'e> Loader<'e> {
+    #[allow(clippy::too_many_arguments)]
     fn new(
-        env: &'e Environment,
+        imports: &'e Imports,
+        constants: Constants<'e>,
         theorems: bool,
         skip: &'e FxHashSet<NameId>,
-        held: &'e FxHashMap<NameId, (SharedObj, ConstantInfo)>,
+        held: &'e FxHashMap<NameId, (Arc<Record>, ConstantInfo)>,
         serials: &'e FxHashMap<NameId, u64>,
         objs: &'e FxHashMap<NameId, (SharedObj, bool)>,
         names: &'e std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
@@ -1320,7 +1397,8 @@ impl<'e> Loader<'e> {
             kvt,
             own_kvs: None,
             memo,
-            env,
+            imports,
+            constants,
             theorems,
             skip,
             held,
@@ -1332,7 +1410,7 @@ impl<'e> Loader<'e> {
             fresh: Default::default(),
             values: Default::default(),
             asked: Default::default(),
-            constants: None,
+            changed: Default::default(),
         }
     }
 }
@@ -1347,18 +1425,24 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             return Ok(None);
         }
         let n = crate::names::name_obj(&*local, name, &mut StoreNames(self.names));
-        let Some(ci) = self.find(&n) else {
+        let Some(Loaded {
+            info: ci,
+            imported,
+            record,
+        }) = self.find(&*local, name, &n)
+        else {
             record_read(&n, None, false);
             return Ok(None);
         };
-        // Only a constant literally present in `constants.map₁` (`env.is_imported_const`) is an
-        // immutable imported constant; any other constant (including a local declaration marked
-        // persistent via `Runtime.markPersistent` with `rc() == 0`) is treated as local so it is
-        // never permanently cached in `Known::env`, where another environment's check finds it.
-        let local_const = !self.env.is_imported_const(&n, &ci);
+        let local_const = !imported;
         if local_const
-            && let Some((o, c)) = self.held.get(&name)
-            && o.get().ptr_eq(ci.obj())
+            && let Some((r, c)) = self.held.get(&name)
+            // (Meta's constant is known by its object. The kernel's by what it says: an object that was changed may have
+            // got into two environments, as another constant in each.)
+            && match &record {
+                Some(own) => own.fingerprint == r.fingerprint,
+                None => r.info().obj().ptr_eq(ci.obj()),
+            }
         {
             self.note_meta_local(name, ci.obj());
             if let Some(&s) = self.serials.get(&name) {
@@ -1381,15 +1465,20 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         dec.base = Some(self.memo);
         dec.base_exprs = true;
         let c = dec.constant(&ci);
+        let read = record.is_some().then(|| fingerprint(dec.b, &c));
         let unsupported = dec.unsupported;
         std::mem::take(&mut dec.m).give_back();
         if let Some(why) = unsupported {
             return Err(why.into());
         }
+        self.believe(&n, c.name() == name, &record, |f| {
+            Some(f.statement) == read.map(|r| r.statement)
+        })?;
         if local_const {
-            let ci = ci.into_obj();
-            self.note_meta_local(name, &ci);
-            self.fresh.borrow_mut().push((n.into_obj(), ci));
+            self.note_meta_local(name, ci.obj());
+            if let Some(r) = record {
+                self.fresh.borrow_mut().push((n.into_obj(), r));
+            }
         } else {
             // An imported constant is the same for the life of the process.
             self.vouched.borrow_mut().insert(name, 0);
@@ -1419,7 +1508,12 @@ impl slean_kernel::EnvLoader for Loader<'_> {
     /// its record left out (`Dec::values`): decoded from Lean's environment into the overlay.
     fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String> {
         let n = crate::names::name_obj(&*local, name, &mut StoreNames(self.names));
-        let Some(ci) = self.find(&n) else {
+        let Some(Loaded {
+            info: ci,
+            imported,
+            record,
+        }) = self.find(&*local, name, &n)
+        else {
             return Err("a value of a constant the environment no longer has".into());
         };
         let Some(value) = info_value(&ci) else {
@@ -1430,14 +1524,17 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         dec.own_kvs = self.own_kvs.map(|t| (t, false));
         dec.base = Some(self.memo);
         dec.base_exprs = true;
+        let named = dec.name(name_of(&ci)) == name;
         let e = dec.expr(value);
+        let read = record.is_some().then(|| value_fingerprint(dec.b, e));
         let unsupported = dec.unsupported;
         std::mem::take(&mut dec.m).give_back();
         if let Some(why) = unsupported {
             return Err(why.into());
         }
+        self.believe(&n, named, &record, |f| f.value == read)?;
         self.values.set(self.values.get() + 1);
-        let local_const = !self.env.is_imported_const(&n, &ci);
+        let local_const = !imported;
         if local_const {
             record_read(&n, Some(&ci), true);
         }
@@ -1522,8 +1619,10 @@ const BUILTINS: &[&[&str]] = &[
 /// on the terms alone, never a comparison or a reduction (spec 014 FR85).
 mod cache_access {
     use super::Known;
+    use crate::records::Record;
     use lean_obj::Obj;
     use slean_kernel::nbe::Buffers;
+    use std::sync::Arc;
 
     #[derive(Default)]
     pub(super) struct SharedBuffers(Option<Buffers>);
@@ -1547,7 +1646,7 @@ mod cache_access {
         fn record_loaded(
             known: &mut Known,
             imported: Vec<Obj>,
-            fresh: Vec<(Obj, Obj)>,
+            fresh: Vec<(Obj, Arc<Record>)>,
             asked: Vec<(Obj, Obj)>,
         );
     }
@@ -1571,7 +1670,7 @@ mod cache_access {
         fn record_loaded(
             known: &mut Known,
             imported: Vec<Obj>,
-            fresh: Vec<(Obj, Obj)>,
+            fresh: Vec<(Obj, Arc<Record>)>,
             asked: Vec<(Obj, Obj)>,
         ) {
             known.keep_loaded(imported, fresh, asked);
@@ -1588,7 +1687,7 @@ mod cache_access {
         fn record_loaded(
             known: &mut Known,
             imported: Vec<Obj>,
-            fresh: Vec<(Obj, Obj)>,
+            fresh: Vec<(Obj, Arc<Record>)>,
             asked: Vec<(Obj, Obj)>,
         ) {
             // The store is the check's own, dropped after it.
@@ -1628,7 +1727,7 @@ struct Known {
     persist: Vec<SharedObj>,
     /// This file's constants decoded into the store, by name, with the object each was decoded
     /// from: a check loads one from here when its environment holds the same object.
-    locals_held: FxHashMap<NameId, (SharedObj, ConstantInfo)>,
+    locals_held: FxHashMap<NameId, (Arc<Record>, ConstantInfo)>,
     /// A serial for each of them, new each time one is held (spec 014 FR63: what the fast kernel
     /// found of a `Nat` operation's definition stays good while the constant keeps its serial), and
     /// the last given.
@@ -1636,13 +1735,13 @@ struct Known {
     next_serial: u64,
     /// This file's constants the last checks loaded with none held for their object (name,
     /// constant), decoded into the store before the next check.
-    locals_next: Vec<(SharedObj, SharedObj)>,
+    locals_next: Vec<(SharedObj, Arc<Record>)>,
     /// The constants whose values the last checks' kernel asked for (name, constant): each value
     /// decoded into the store before the next check, with its constant's record there.
     values_next: Vec<(SharedObj, SharedObj)>,
     /// Lean's names of the store's name ids, made for the loads ([`Loader`]).
     names: std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
-    /// The imports the store's constants are of ([`Environment::imports_identity`]).
+    /// The imports the store's constants are of ([`Imports::imports_identity`]).
     imports: Option<SharedObj>,
     /// The metadata objects of the store's and the loaded constants' terms, for the terms the fast
     /// kernel gives back ([`KvTable`]).
@@ -1682,6 +1781,7 @@ pub(crate) fn let_go() {
         let stores = std::mem::take(&mut *pool.lock().unwrap_or_else(|e| e.into_inner()));
         drop(stores);
     }
+    crate::records::let_go();
 }
 
 thread_local! {
@@ -1746,7 +1846,7 @@ static KNOWNS_THEOREMS: lean_obj::session::SessionLocal<Mutex<Vec<Box<Known>>>> 
 /// Runs `f` for a check in `env` with a store from [`KNOWNS`] (one of `env`'s imports when one
 /// is free, a new one when none is), given back after it, unless it grew past
 /// [`Known::too_big`].
-fn with_known_for<T>(env: &Environment, f: impl FnOnce(&mut Known) -> T) -> T {
+fn with_known_for<T>(env: &Imports, f: impl FnOnce(&mut Known) -> T) -> T {
     with_known_in(&KNOWNS.get(), false, None, Some(env), f)
 }
 
@@ -1762,10 +1862,10 @@ fn with_known_in<T>(
     pool: &Mutex<Vec<Box<Known>>>,
     theorems: bool,
     prefer: Option<u64>,
-    env: Option<&Environment>,
+    env: Option<&Imports>,
     f: impl FnOnce(&mut Known) -> T,
 ) -> T {
-    let imports = env.map(Environment::imports_identity);
+    let imports = env.map(Imports::imports_identity);
     let free = take_free(
         &mut pool.lock().unwrap_or_else(|e| e.into_inner()),
         prefer,
@@ -1860,11 +1960,19 @@ impl Known {
     /// What a check loaded, for the store before the next check: the imported constants', this
     /// file's constants' and the asked values' objects, marked multi-threaded (the stores go from
     /// one checking thread to another, [`KNOWNS`]).
-    fn keep_loaded(&mut self, imported: Vec<Obj>, fresh: Vec<(Obj, Obj)>, asked: Vec<(Obj, Obj)>) {
+    fn keep_loaded(
+        &mut self,
+        imported: Vec<Obj>,
+        fresh: Vec<(Obj, Arc<Record>)>,
+        asked: Vec<(Obj, Obj)>,
+    ) {
         let pair = |(n, o): (Obj, Obj)| (lean_obj::Shared::new(n), lean_obj::Shared::new(o));
+        let fresh = fresh
+            .into_iter()
+            .map(|(n, r)| (lean_obj::Shared::new(n), r));
         self.persist
             .extend(imported.into_iter().map(lean_obj::Shared::new));
-        self.locals_next.extend(fresh.into_iter().map(pair));
+        self.locals_next.extend(fresh);
         self.values_next.extend(asked.into_iter().map(pair));
     }
 }
@@ -1873,7 +1981,7 @@ impl Known {
 fn check_with_policy<P: cache_access::CachePolicy>(env: &Environment, d: &LDecl) -> Verdict {
     let kind = decl_kind(d);
     if kind == DeclKind::Quot && env.is_quot_initialized() {
-        return Verdict::Accept;
+        return Verdict::Accept(Vec::new());
     }
     let v = with_known_for(env, |known| check_with::<P>(known, env, d, kind));
     match v {
@@ -1913,6 +2021,7 @@ fn check_with<P: cache_access::CachePolicy>(
     let own_kvs = OwnKvTable::default();
     let mut loader = Loader::new(
         env,
+        Constants::Kernels(env),
         theorems,
         &skip,
         &known.locals_held,
@@ -1927,6 +2036,8 @@ fn check_with<P: cache_access::CachePolicy>(
     let quot = kind == DeclKind::Quot;
     // Whether Lean's kernel's check goes past the recursion depth (spec 014 FR31).
     let too_deep = std::cell::Cell::new(false);
+    // What the declaration's constants say, as the check reads them.
+    let mut read = Vec::new();
     UNSUPPORTED.with(|c| c.set(None));
     REJECTION.with(|r| *r.borrow_mut() = None);
     let run = || -> (slean_kernel::R<()>, Option<slean_kernel::nbe::Buffers>, Option<String>) {
@@ -1944,7 +2055,7 @@ fn check_with<P: cache_access::CachePolicy>(
                         } else {
                             w.add_inductive_decoded(|local| {
                                 decode_own_into(d, theorems, known, &own_kvs, local)
-                                    .1
+                                    .block
                                     .expect("an inductive block")
                             })
                         };
@@ -1972,7 +2083,12 @@ fn check_with<P: cache_access::CachePolicy>(
                         dec.scratch = true;
                         dec.base = Some(&known.memo);
                         dec.own_kvs = Some((&own_kvs, true));
-                        let (own, _) = decode_own(d, &mut dec);
+                        let Own {
+                            decls: own,
+                            read: says,
+                            ..
+                        } = decode_own(d, &mut dec);
+                        read = says;
                         too_deep.set(dec.past_the_depth_limit(&own));
                         if let Some(why) = dec.unsupported {
                             UNSUPPORTED.with(|c| c.set(Some(why)));
@@ -2021,6 +2137,7 @@ fn check_with<P: cache_access::CachePolicy>(
     let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
     let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
     let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
+    let changed = loading.loader().changed.take();
     drop(loading);
     P::record_loaded(known, imported, fresh, asked);
     let r = match r {
@@ -2037,6 +2154,9 @@ fn check_with<P: cache_access::CachePolicy>(
         }
         Err(p) => std::panic::resume_unwind(p),
     };
+    if let Some(why) = changed {
+        return Verdict::Refused(why);
+    }
     if too_deep.get() {
         return Verdict::Stopped(Limit::RecDepth);
     }
@@ -2044,7 +2164,7 @@ fn check_with<P: cache_access::CachePolicy>(
         return Verdict::Unsupported(why);
     }
     match r {
-        Ok(()) => Verdict::Accept,
+        Ok(()) => Verdict::Accept(read),
         Err(e) => match *e {
             KernelError::Stopped(l) => Verdict::Stopped(l),
             KernelError::Decline(why) => Verdict::Decline(why),
@@ -2114,44 +2234,58 @@ fn own_names(d: &LDecl) -> Vec<Name> {
     }
 }
 
+/// A declaration, decoded ([`decode_own`]).
+struct Own {
+    /// Its constants.
+    decls: Vec<ExportDecl>,
+    /// What each of them says, as it stands in the declaration (spec 014 FR98).
+    read: Vec<Fingerprint>,
+    /// Its inductive block, whose constants slean-kernel makes.
+    block: Option<slean_kernel::nbe::inductive::IndDecl>,
+}
+
 /// Decodes `d`'s own constants, or its inductive block, with `dec` (spec 014 FR15: into the
 /// checker's overlay, with a memo of their own, the terms gone with the check: keeping every
 /// declaration's terms for the rest of the file only grew the process). Nothing for the quotient
 /// package, whose constants slean-kernel builds.
-#[allow(clippy::type_complexity)]
-fn decode_own<B: TermsMut>(
-    d: &LDecl,
-    dec: &mut Dec<'_, B>,
-) -> (
-    Vec<ExportDecl>,
-    Option<slean_kernel::nbe::inductive::IndDecl>,
-) {
-    let mut own: Vec<ExportDecl> = Vec::new();
-    let mut ind: Option<slean_kernel::nbe::inductive::IndDecl> = None;
-    let mut add = |c: Constant<'_>| own.push(ExportDecl::Constant(dec.into_store(c, [true; 3])));
+fn decode_own<B: TermsMut>(d: &LDecl, dec: &mut Dec<'_, B>) -> Own {
+    let mut own = Own {
+        decls: Vec::new(),
+        read: Vec::new(),
+        block: None,
+    };
+    // (`checked`: the constant as the check takes it)
+    let mut add =
+        |dec: &mut Dec<'_, B>, c: Constant<'_>, checked: &dyn Fn(&mut td::DefinitionVal)| {
+            let mut c = dec.into_store(c, [true; 3]);
+            own.read.push(fingerprint(dec.b, &c));
+            if let ConstantInfo::Defn(v) = &mut c {
+                checked(v);
+            }
+            own.decls.push(ExportDecl::Constant(c));
+        };
     match d.view() {
-        LDeclView::AxiomDecl { val } => add(Constant::Axiom(lift::axiom(val))),
-        LDeclView::DefnDecl { val } => {
-            let mut v = lift::definition(val);
-            // `add_definition` checks a partial definition as a safe one, alone (`check_definition`:
-            // the safe mode, itself not visible); slean-kernel's partial mode is `add_mutual`'s.
+        LDeclView::AxiomDecl { val } => add(dec, Constant::Axiom(lift::axiom(val)), &|_| {}),
+        // `add_definition` checks a partial definition as a safe one, alone (`check_definition`:
+        // the safe mode, itself not visible); slean-kernel's partial mode is `add_mutual`'s.
+        LDeclView::DefnDecl { val } => add(dec, Constant::Defn(lift::definition(val)), &|v| {
             if v.safety == td::DefinitionSafety::Partial {
                 v.safety = td::DefinitionSafety::Safe;
             }
-            add(Constant::Defn(v));
-        }
-        LDeclView::ThmDecl { val } => add(Constant::Thm(lift::theorem(val))),
-        LDeclView::OpaqueDecl { val } => add(Constant::Opaque(lift::opaque(val))),
+        }),
+        LDeclView::ThmDecl { val } => add(dec, Constant::Thm(lift::theorem(val)), &|_| {}),
+        LDeclView::OpaqueDecl { val } => add(dec, Constant::Opaque(lift::opaque(val)), &|_| {}),
         LDeclView::MutualDefnDecl { defns } => {
             // `add_mutual` adds every member of the block before it checks any value, whatever
             // the members' `all` say: Mathlib's `compile_inductive` gives its partial
             // definitions (`Foo.rec✝`, `Foo.rec_1✝`, calling each other) their inductive types'
             // `all`, where slean-kernel looks for a partial definition's block.
-            let block: Vec<&Name> = defns.iter().map(|v| v.to_constant_val().name()).collect();
+            let names = defns.iter().map(|v| v.to_constant_val().name());
+            let block: Vec<NameId> = names.map(|n| dec.name(n)).collect();
             for v in defns.iter() {
-                let mut d = lift::definition(v);
-                d.all = block.clone();
-                add(Constant::Defn(d));
+                add(dec, Constant::Defn(lift::definition(v)), &|v| {
+                    v.all = block.clone();
+                });
             }
         }
         LDeclView::InductDecl {
@@ -2178,7 +2312,7 @@ fn decode_own<B: TermsMut>(
                     // Lean v4.36's declarations have no flags (spec 014 FR27).
                 });
             }
-            ind = Some(slean_kernel::nbe::inductive::IndDecl {
+            own.block = Some(slean_kernel::nbe::inductive::IndDecl {
                 lparams,
                 nparams,
                 types: tys,
@@ -2187,7 +2321,134 @@ fn decode_own<B: TermsMut>(
         }
         _ => {}
     }
-    (own, ind)
+    own
+}
+
+thread_local! {
+    static FINGERPRINTS: std::cell::RefCell<Fingerprints> = std::cell::RefCell::default();
+}
+
+/// What the constant `c`, whose terms are `t`'s, says (spec 014 FR98).
+fn fingerprint(t: &impl Terms, c: &ConstantInfo) -> Fingerprint {
+    FINGERPRINTS.with(|f| f.borrow_mut().of(t, c))
+}
+
+/// What stands for the name `n` ([`Fingerprint::name`]).
+fn name_fingerprint(t: &impl Terms, n: NameId) -> slean_base::hash::Digest {
+    FINGERPRINTS.with(|f| f.borrow_mut().name_of(t, n))
+}
+
+/// What the value `v` says, as [`Fingerprint::value`] does.
+fn value_fingerprint(t: &impl Terms, v: ExprId) -> slean_base::hash::Digest {
+    FINGERPRINTS.with(|f| f.borrow_mut().value(t, v))
+}
+
+/// `f` with a decoding that knows of nothing that was read before.
+fn afresh<T>(env: &Imports, f: impl FnOnce(&mut Dec<'_, slean_term::Local<'_>>) -> T) -> T {
+    with_known_for(env, |known| {
+        let mut local = known.store.as_ref().expect("a store").local();
+        let kvt = SharedKvTable::default();
+        let mut dec = Dec::new(&mut local, Memo::default(), true, &kvt);
+        dec.scratch = true;
+        f(&mut dec)
+    })
+}
+
+/// What each of `constants` says as it is now (spec 014 FR98).
+pub(crate) fn fingerprints(env: &Imports, constants: &[LInfo]) -> Vec<Fingerprint> {
+    afresh(env, |dec| {
+        let one = |c: &LInfo| {
+            let c = dec.into_store(lift::constant(c), [true; 3]);
+            fingerprint(dec.b, &c)
+        };
+        constants.iter().map(one).collect()
+    })
+}
+
+/// What the constant `c` says as it is now.
+pub(crate) fn fingerprint_of(env: &Imports, c: &LInfo) -> Fingerprint {
+    let mut says = fingerprints(env, std::slice::from_ref(c));
+    says.pop().expect("one of each")
+}
+
+/// What got into `env` under the name `n`, where it's of the environment's own.
+pub(crate) fn got_in(env: &Environment, n: &Name) -> Option<Fingerprint> {
+    let name = afresh(env, |dec| {
+        let n = dec.name(n);
+        name_fingerprint(dec.b, n)
+    });
+    env.own().get(&name).map(|r| r.fingerprint)
+}
+
+/// Whether `c`, what Lean's map has for `n` where no import has a constant of that name, says now what got in under it
+/// (spec 014 FR99).
+pub(crate) fn says_what_got_in(env: &Environment, n: &Name, c: Option<&LInfo>) -> bool {
+    // (what a record says has the name in it)
+    got_in(env, n) == c.map(|c| fingerprint_of(env, c))
+}
+
+/// The names of `env`'s own constants that `whole`, all of them as they are about to be written, is without or has
+/// otherwise than they got in, and of those that `shown`, some of them as a module shows them to its importers, has
+/// otherwise (spec 014 FR99).
+pub(crate) fn written_otherwise(env: &Environment, whole: &[LInfo], shown: &[LInfo]) -> Vec<Name> {
+    afresh(env, |dec| {
+        let mut otherwise = Vec::new();
+        let mut right: FxHashMap<NameId, ConstantInfo> = FxHashMap::default();
+        let mut names = FxHashSet::default();
+        for c in whole {
+            let now = dec.into_store(lift::constant(c), [true; 3]);
+            let says = fingerprint(dec.b, &now);
+            match env.own().get(&says.name) {
+                Some(r) if r.fingerprint == says => {
+                    names.insert(says.name);
+                    right.insert(now.name(), now);
+                }
+                _ => otherwise.push(name_of(c).clone()),
+            }
+        }
+        env.own().each(&mut |r| {
+            if !names.contains(&r.fingerprint.name) {
+                otherwise.push(name_of(r.info()).clone());
+            }
+        });
+        for c in shown {
+            let now = dec.into_store(lift::constant(c), [true; 3]);
+            let whole = right.get(&now.name());
+            if !whole.is_some_and(|w| slean_olean::agree::shown(&now, w)) {
+                otherwise.push(name_of(c).clone());
+            }
+        }
+        otherwise
+    })
+}
+
+/// Each of `constants` with what was `read` of it.
+fn each_with(constants: Vec<LInfo>, read: Vec<Fingerprint>) -> Vec<(LInfo, Fingerprint)> {
+    assert_eq!(constants.len(), read.len(), "a declaration's constants");
+    std::iter::zip(constants, read).collect()
+}
+
+/// Why `d` may have been rejected in `env` though nothing is wrong with it (spec 014 FR98): one of the file's constants
+/// that it names isn't what got into the environment any more, and whoever made `d` read it as it is now.
+fn changed_since(env: &Environment, d: &LDecl) -> Option<String> {
+    let named = afresh(env, |dec| {
+        decode_own(d, dec);
+        let names = std::mem::take(&mut dec.pending).into_iter();
+        let own = names.filter_map(|n| {
+            let id = dec.name(&n);
+            match env.find(&n, || name_fingerprint(dec.b, id))? {
+                Found::Own(r) => Some((n, r.clone())),
+                Found::Imported(_) => None,
+            }
+        });
+        own.collect::<Vec<_>>()
+    });
+    let (names, records): (Vec<Name>, Vec<Arc<Record>>) = named.into_iter().unzip();
+    let infos: Vec<LInfo> = records.iter().map(|r| r.info().clone()).collect();
+    let says = fingerprints(env, &infos);
+    let mut of = names.iter().zip(records).zip(says);
+    of.find(|((_, r), says)| r.fingerprint != *says)
+        .map(|((n, _), _)| changed(n))
 }
 
 impl<B: TermsMut> Dec<'_, B> {
@@ -2217,17 +2478,13 @@ impl<B: TermsMut> Dec<'_, B> {
 }
 
 /// [`decode_own`] into a checker's overlay.
-#[allow(clippy::type_complexity)]
 fn decode_own_into(
     d: &LDecl,
     theorems: bool,
     known: &Known,
     own_kvs: &OwnKvTable,
     local: &mut slean_term::Local<'_>,
-) -> (
-    Vec<ExportDecl>,
-    Option<slean_kernel::nbe::inductive::IndDecl>,
-) {
+) -> Own {
     let mut dec = Dec::new(local, Memo::scratch(), theorems, &known.kvt);
     dec.scratch = true;
     dec.base = Some(&known.memo);
@@ -2280,8 +2537,9 @@ fn decode_with<B: TermsMut>(
     // name, the environment's constant what it stands for until then.
     let mut skip: FxHashSet<NameId> = FxHashSet::default();
     for n in own_names(d) {
-        if env.find(&n).is_none() {
-            skip.insert(dec.name(&n));
+        let id = dec.name(&n);
+        if env.find(&n, || name_fingerprint(dec.b, id)).is_none() {
+            skip.insert(id);
         }
     }
     // A constant decoded for an earlier declaration under one of these names (one the elaborator
@@ -2329,13 +2587,15 @@ fn bring_base<B: TermsMut>(
     dec.bring_queued(env, known, &skip);
     // This file's constants the last checks loaded go to the store, for the checks after this one
     // to load from it while their environment holds the same objects.
-    for (n, o) in std::mem::take(&mut known.locals_next) {
+    for (n, r) in std::mem::take(&mut known.locals_next) {
         let id = dec.name(Name::cast_ref(n.get()));
         if skip.contains(&id) {
             continue;
         }
-        let c = dec.constant(LInfo::cast_ref(o.get()));
-        known.locals_held.insert(id, (o, c));
+        let Some(c) = dec.believed(id, &Found::Own(&r)) else {
+            continue;
+        };
+        known.locals_held.insert(id, (r, c));
         known.next_serial += 1;
         known.serials.insert(id, known.next_serial);
     }
@@ -2351,17 +2611,21 @@ fn bring_base<B: TermsMut>(
             .objs
             .get(&id)
             .is_some_and(|(h, is_imp)| *is_imp && h.get().ptr_eq(o.get()));
-        let local = known
-            .locals_held
-            .get(&id)
-            .is_some_and(|(h, _)| h.get().ptr_eq(o.get()));
-        if !imported && !local {
+        let held = known.locals_held.get(&id).map(|(r, _)| r);
+        let local = held.filter(|r| r.info().obj().ptr_eq(o.get())).cloned();
+        if !imported && local.is_none() {
             continue;
         }
-        let Some(value) = info_value(LInfo::cast_ref(o.get())) else {
+        let info = LInfo::cast_ref(o.get());
+        let named = dec.name(name_of(info)) == id;
+        let Some(value) = info_value(info) else {
             continue;
         };
         let value = dec.expr(value);
+        let says = |r: Arc<Record>| r.fingerprint.value == Some(value_fingerprint(dec.b, value));
+        if !named || !local.is_none_or(says) {
+            continue;
+        }
         if imported {
             if let Some(e) = known.env.get(id) {
                 let mut c = e.info.clone();
@@ -2612,7 +2876,7 @@ fn drop_native_caches() -> bool {
 /// ids. `f` learns whether the overlay is the kept one (`false`: the caller's records of ids are
 /// void).
 pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
-    env: &Environment,
+    env: &Imports,
     constants: &dyn Fn(&Obj) -> Option<Obj>,
     arena: &mut MetaArena,
     ctx: Box<C>,
@@ -2630,8 +2894,9 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
         }
         let skip = FxHashSet::default();
         let frozen = known.store.as_ref().expect("a frozen store");
-        let mut loader = Loader::new(
+        let loader = Loader::new(
             env,
+            Constants::Metas(constants),
             known.theorems,
             &skip,
             &known.locals_held,
@@ -2641,7 +2906,6 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
             &known.kvt,
             &known.memo,
         );
-        loader.constants = Some(constants);
         let same = arena.store == (known.id, known.thaws) && !drop_native_caches();
         let (kept, st, seed) = match arena.parts.take() {
             Some((p, seed)) if same => (true, slean_term::Local::from_parts(frozen, p), Some(seed)),
@@ -2696,7 +2960,7 @@ fn prepare(known: &mut Known, env: &Environment, d: &LDecl) -> Result<FxHashSet<
 
 /// `known`'s store, thawed for a check in `env`: started afresh when regions were freed since or `env`
 /// is of other imports, this file's constants the last check decoded dropped.
-fn thaw_for(known: &mut Known, env: &Environment) -> Store {
+fn thaw_for(known: &mut Known, env: &Imports) -> Store {
     reset_for(known, env);
     known.thaws += 1;
     match known.store.take().map(Frozen::thaw) {
@@ -2718,7 +2982,7 @@ fn thaw_for(known: &mut Known, env: &Environment) -> Store {
 /// [`with_persistent_meta_checker`]): everything, when regions were freed since it was made or `env`
 /// is of other imports; else this file's constants the last check decoded, which may be another
 /// elaboration branch's.
-fn reset_for(known: &mut Known, env: &Environment) {
+fn reset_for(known: &mut Known, env: &Imports) {
     // Regions freed since: start afresh (the old cache forgets its objects, [`Known`]'s drop).
     if known.epoch != regions_epoch() {
         *known = Known::new(known.theorems);
@@ -2740,7 +3004,7 @@ fn reset_for(known: &mut Known, env: &Environment) {
     }
 }
 
-/// `known` for an environment of `imports` (`Environment::imports_identity`): as it is for its
+/// `known` for an environment of `imports` ([`Imports::imports_identity`]): as it is for its
 /// own imports, afresh for others. A new store takes them as its own (spec 014 FR15): making
 /// another one for it dropped the new one's tables, a store made and dropped for nothing each
 /// time a store was made (14 of a Mathlib-heavy file's 24, perf-daemon).
@@ -2776,9 +3040,16 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
     if kind == DeclKind::Quot && env.is_quot_initialized() {
         return IndOutcome::Added(env.clone());
     }
-    with_known_for(env, |known| {
+    let r = with_known_for(env, |known| {
         nbe_inductive_in::<cache_access::VerifiedCache>(known, env, d, unfolds)
-    })
+    });
+    match r {
+        IndOutcome::Rejected(ex) => IndOutcome::Rejected(match changed_since(env, d) {
+            Some(why) => crate::exception::other(env, &why),
+            None => ex,
+        }),
+        r => r,
+    }
 }
 
 /// [`nbe_inductive`] with the store `known` and the buffers policy `P`.
@@ -2814,6 +3085,7 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
         let own_kvs = OwnKvTable::default();
         let mut loader = Loader::new(
             env,
+            Constants::Kernels(env),
             theorems,
             &skip,
             &known.locals_held,
@@ -2843,13 +3115,13 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
                 dec.scratch = true;
                 dec.base = Some(&known.memo);
                 dec.own_kvs = Some((&own_kvs, true));
-                let (_, ind) = decode_own(d, &mut dec);
+                let Own { block, .. } = decode_own(d, &mut dec);
                 if let Some(why) = dec.unsupported {
                     UNSUPPORTED.with(|c| c.set(Some(why)));
                 }
                 fvars = dec.m.fvars.iter().map(|(&n, &i)| (i, n)).collect();
                 std::mem::take(&mut dec.m).give_back();
-                ind.expect("an inductive block")
+                block.expect("an inductive block")
             };
             let r = if kind == DeclKind::Quot {
                 w.add_quot()
@@ -2874,27 +3146,19 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
                 Ok(generated) => {
                     let mut enc = Enc::new(st);
                     enc.w.kvs = Some((&known.kvt, &own_kvs));
-                    let mut out = env.clone();
-                    let mut all = true;
-                    for c in &generated {
-                        match enc.constant(c) {
-                            Some(ci) => out.add_core(&ci),
-                            None => {
-                                all = false;
-                                break;
+                    let made = |c| Some((enc.constant(c)?, fingerprint(st, c)));
+                    match generated.iter().map(made).collect() {
+                        None => IndOutcome::Declined("a generated constant not given back".into()),
+                        Some(made) => {
+                            let mut out = env.with(made);
+                            if kind == DeclKind::Quot {
+                                out = out.mark_quot_initialized();
                             }
+                            if let Some(all) = counts.take() {
+                                out = out.set_diag(&with_unfolds(env, &all));
+                            }
+                            IndOutcome::Added(out)
                         }
-                    }
-                    if !all {
-                        IndOutcome::Declined("a generated constant not given back".into())
-                    } else {
-                        if kind == DeclKind::Quot {
-                            out.mark_quot_initialized_pub();
-                        }
-                        if let Some(all) = counts.take() {
-                            out = out.set_diag(&with_unfolds(env, &all));
-                        }
-                        IndOutcome::Added(out)
                     }
                 }
                 // spec 014 FR31: Lean's exception, its kind and terms from this check; else its
@@ -2913,6 +3177,10 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
                     }
                     e => IndOutcome::Declined(one_line(&e.to_string())),
                 },
+            };
+            let outcome = match loading.loader().changed.take() {
+                Some(why) => IndOutcome::Rejected(crate::exception::other(env, &why)),
+                None => outcome,
             };
             (outcome, w.into_buffers())
         };
@@ -2959,7 +3227,9 @@ pub(crate) fn add_unchecked(env: &Environment, d: &LDecl) -> R<Environment> {
     if matches!(decl_kind(d), DeclKind::Inductive | DeclKind::Quot) {
         return inductive(env, d, env.get_diag().is_enabled());
     }
-    env.add_unchecked(d)
+    let constants = constants_of(env, d)?;
+    let read = fingerprints(env, &constants);
+    Ok(env.with(each_with(constants, read)))
 }
 
 /// What `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check` ask of the kernel (spec 014 FR29).
@@ -3016,6 +3286,7 @@ pub(crate) fn kernel_query(
         let own_kvs = OwnKvTable::default();
         let mut loader = Loader::new(
             env,
+            Constants::Kernels(env),
             known.theorems,
             &skip,
             &known.locals_held,
@@ -3125,10 +3396,14 @@ pub(crate) fn kernel_query(
         let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
         let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
         let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
+        let changed = loading.loader().changed.take();
         drop(loading);
         <cache_access::VerifiedCache as cache_access::CachePolicy>::checkin(known, buffers);
         known.keep_loaded(imported, fresh, asked);
-        r
+        match changed {
+            Some(why) => Ok(Err(crate::exception::other(env, &why))),
+            None => r,
+        }
     })
 }
 
@@ -3258,10 +3533,9 @@ fn encode_rejection<T: TermsMut>(
         let n = enc.name(n);
         enc.w.fvars.insert(i, Expr::fvar(lean_obj::retype(n)));
     }
-    let mut ex_env = if rej.in_value {
-        env.add_unchecked(d?).ok()?
-    } else {
-        env.clone()
+    let mut shown = match rej.in_value {
+        true => constants_of(env, d?).ok()?,
+        false => Vec::new(),
     };
     // An inductive block's types, constructors and recursors declared by then (the overlay holds
     // a checked definition's own constants too): Lean's kernel's environment at the rejection,
@@ -3290,8 +3564,9 @@ fn encode_rejection<T: TermsMut>(
         _ => (2, usize::MAX, 0),
     });
     for c in declared {
-        ex_env.add_core(&enc.constant(c)?);
+        shown.push(enc.constant(c)?);
     }
+    let ex_env = env.shown_with(shown);
     // A query's local context holds the variables of the binders it opened after its own (spec 014
     // FR29), a declaration's only those.
     let mut lctx = match &base {
@@ -3436,6 +3711,7 @@ mod tests {
     /// store the next check takes.
     #[test]
     fn a_check_hands_on_what_it_loaded() {
+        use crate::records::tests::a_record;
         use cache_access::{CachePolicy, VerifiedCache};
         let mut known = Known::new(false);
         let bufs = VerifiedCache::checkout(&mut known);
@@ -3443,7 +3719,7 @@ mod tests {
         VerifiedCache::record_loaded(
             &mut known,
             Vec::new(),
-            vec![(Obj::boxed(1), Obj::boxed(2))],
+            vec![(Obj::boxed(1), a_record(1, 0))],
             vec![(Obj::boxed(3), Obj::boxed(4))],
         );
         assert_eq!(known.locals_next.len(), 1);
@@ -3455,7 +3731,7 @@ mod tests {
     /// synthetic `sorryAx` found in a referenced constant's type.
     #[test]
     fn rejection_does_not_overwrite_kernel_error_with_synthetic_sorry() {
-        let env = Environment::from_obj(Obj::boxed(0));
+        let env = Imports::from_obj(Obj::boxed(0));
         let decl = LDecl::from_obj(Obj::boxed(0));
         let ex = rejection(
             &env,

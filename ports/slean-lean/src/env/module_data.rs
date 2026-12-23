@@ -443,6 +443,8 @@ fn write_module_parts(
             let data = mk_module_data(env.clone(), level, &ext_entries)?;
             parts = parts.push(Prod::new(adjust_file_name(fname.clone(), level), data));
         }
+        let of = |i: usize| parts.get(i).expect("three parts").snd().constants().iter();
+        check_taken_in(&env, of(2), of(0).chain(of(1)))?;
         save_module_data_parts_own(&main, &parts)?;
         if write_ir {
             let ir_data = mk_ir_data(env.clone());
@@ -458,9 +460,50 @@ fn write_module_parts(
         }
         Ok(Obj::boxed(0))
     } else {
-        let data = mk_module_data(env, OLeanLevel::Private, &LOption::none())?;
+        let data = mk_module_data(env.clone(), OLeanLevel::Private, &LOption::none())?;
+        check_taken_in(&env, data.constants().iter(), std::iter::empty())?;
         save_module_data_own(&fname, &main, &data)
     }
+}
+
+/// spec 014 FR99: an error unless the kernel took in what `whole`, the constants of `env`'s own, and `shown`, those that a
+/// module shows of them, say now.
+fn check_taken_in<'a>(
+    env: &LeanEnvironment,
+    whole: impl Iterator<Item = &'a ConstantInfo>,
+    shown: impl Iterator<Item = &'a ConstantInfo>,
+) -> Result<(), IoError> {
+    let taken = slean_kernel_lean::environment::TakenIn::of(env.checked().get());
+    let whole: Vec<_> = whole.cloned().collect();
+    // (most are shown as they are: the same object)
+    let mut seen: std::collections::HashSet<_> = whole.iter().map(|c| c.as_obj().addr()).collect();
+    let shown = shown.filter(|c| seen.insert(c.as_obj().addr())).cloned();
+    let shown: Vec<_> = shown.collect();
+    taken.check(&whole, &shown).map_err(kernel_error)
+}
+
+/// The error of each of `said`, which the kernel says of constants, in the words that its exceptions have.
+fn kernel_error(said: Vec<String>) -> IoError {
+    use crate::data::{data::options, vocab::message_format as words};
+    let text = |why: &String| {
+        let e = lean_types::lean::environment::Exception::other(lean_obj::LString::new(why));
+        words::message_to_string(words::kernel_exception_to_message_data(e, options::empty()))
+    };
+    let said: Vec<String> = said
+        .iter()
+        .map(|why| text(why).as_str().to_owned())
+        .collect();
+    user_error(&said.join("\n"))
+}
+
+/// spec 014 FR99: the same of `env`'s own constants, at the end of a run that writes no module and before somebody saves
+/// them otherwise.
+pub fn check_declared(env: &LeanEnvironment) -> Result<(), IoError> {
+    let own = fold_stage2(env.checked().get(), Vec::new(), |mut own, _, c| {
+        own.push(ConstantInfo::cast_ref(c).clone());
+        own
+    });
+    check_taken_in(env, own.iter(), std::iter::empty())
 }
 
 /// `saveModuleDataParts mod parts`: each part saved after the previous ones (`Compactor` chain).

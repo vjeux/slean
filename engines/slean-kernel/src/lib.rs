@@ -26,6 +26,7 @@ pub mod depth;
 pub mod env;
 pub mod error;
 pub mod expr;
+pub mod fingerprint;
 pub mod kcheck;
 pub mod level;
 pub mod limits;

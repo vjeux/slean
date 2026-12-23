@@ -41,6 +41,8 @@ const MANY_ARGUMENTS: &str = "fast_kernel_many_arguments.lean";
 const SORRY: &str = "fast_kernel_sorry.lean";
 const INNER_EXCEPTIONS: &str = "fast_kernel_inner_exceptions.lean";
 const SMALL_STACK: &str = "fast_kernel_small_stack.lean";
+const WHAT_GOT_IN: &str = "what_got_in.lean";
+const WHAT_IS_WRITTEN: &str = "what_is_written.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -78,6 +80,121 @@ fn a_big_numeral_is_decoded_in_linear_time() {
         text.lines()
             .any(|l| l.starts_with("slean-kernel: fkBigNumeralMod ") && l.contains("fast=accept")),
         "{text}"
+    );
+}
+
+/// spec 014 FR98: the kernel goes by what it took in, whatever is written over Lean's objects afterwards: over a number
+/// in a type, in a value or in what it made of an inductive type, over the constant that Lean's map has for a name, over
+/// an imported one or over the map itself. The expected text is worked out by hand. The run ends with the constants that
+/// are still changed then (FR99).
+#[test]
+fn a_constant_changed_after_it_got_in_is_refused() {
+    let Some(lean) = lean() else { return };
+    for jit in ["0", "1"] {
+        let out = run(&lean, WHAT_GOT_IN, &[("SLEAN_JIT", jit.to_string())]);
+        assert_eq!(out, expected(WHAT_GOT_IN), "SLEAN_JIT={jit}");
+    }
+}
+
+/// spec 014 FR99: a run fails, and leaves neither module nor snapshot, when a constant of its own says another thing at its
+/// end than what the kernel took in, and a report on axioms counts a constant that does as one of them. What each case has
+/// to say stands in the file, worked out by hand.
+#[test]
+fn what_a_module_says_is_what_got_in() {
+    let Some(lean) = lean() else { return };
+    let text = std::fs::read_to_string(data(WHAT_IS_WRITTEN)).expect("the cases");
+    let mut parts = text.split("\n-- case: ");
+    let head = parts.next().expect("what every case has");
+    let dir = std::env::temp_dir().join(format!("slean-written-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let of = |name: &str| dir.join(name);
+    let (file, module, snapshot) = (of("Case.lean"), of("Case.olean"), of("Case.incr"));
+    let mut cases = 0;
+    for case in parts {
+        let (name, body) = case.split_once('\n').expect("a case's text");
+        std::fs::write(&file, format!("{head}\n{body}")).expect("the case");
+        let said = |what: &'static str| body.lines().filter_map(move |l| l.strip_prefix(what));
+        for (writes, saves) in [(true, false), (false, false), (true, true)] {
+            for old in [&module, &snapshot] {
+                let _ = std::fs::remove_file(old);
+            }
+            let mut c = Command::new(&lean);
+            c.env("SLEAN_PROOF_CACHE", "0").current_dir(&dir);
+            c.arg("Case.lean");
+            if writes {
+                c.arg("-o").arg(&module);
+            }
+            if saves {
+                c.arg(format!("--incr-save={}", snapshot.display()));
+            }
+            let o = c.output().expect("run lean");
+            let out = String::from_utf8_lossy(&o.stdout) + String::from_utf8_lossy(&o.stderr);
+            let run = format!("{name}, a module written: {writes}, a snapshot saved: {saves}");
+            for says in said("-- says: ") {
+                let there = out.lines().any(|l| l.ends_with(says));
+                assert!(there, "{run}: no {says}\n{out}");
+            }
+            let left = (module.exists(), snapshot.exists());
+            for end in said("-- ends: ") {
+                let right = match end {
+                    "well" => o.status.success() && left == (writes, saves),
+                    why => !o.status.success() && out.contains(why) && left == (false, false),
+                };
+                assert!(right, "{run}: {}, left: {left:?}\n{out}", o.status);
+            }
+        }
+        cases += 1;
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(cases, 7);
+}
+
+/// spec 014 FR98: an environment of the REPL's keeps what got into it from one command to the next, each of which is a
+/// session of its own (spec 044): a constant that a command on one environment changes is refused in another that has it, and neither
+/// that environment nor a proof state in it is pickled (FR99).
+#[test]
+fn the_repls_environments_keep_what_got_in() {
+    let Some(lean) = lean() else { return };
+    let text = std::fs::read_to_string(data(WHAT_GOT_IN)).expect("the file");
+    let (head, _) = text.split_once("/-! 1. ").expect("what its parts use");
+    let command = |text: &str, env: &str| {
+        let text = text.replace('\\', "\\\\").replace('"', "\\\"");
+        format!("{{\"cmd\": \"{}\"{env}}}\n\n", text.replace('\n', "\\n"))
+    };
+    let at = |what: &str| {
+        std::env::temp_dir().join(format!("slean-got-in-{}-{what}.olean", std::process::id()))
+    };
+    let (state, proof) = (at("state"), at("proof"));
+    let pickle = |to: &std::path::Path, of: &str| {
+        format!("{{\"pickleTo\": \"{}\", {of}}}\n\n", to.display())
+    };
+    let asks = [
+        command(&format!("{head}\ndef two : Nat := 2"), ""),
+        command("theorem later : two = 2 := by sorry", ", \"env\": 0"),
+        command(
+            "#eval! show MetaM Unit from do\n  let some v := (← info ``two).value? | throwError \"no value\"\n  set (numbers 2 v) 3",
+            ", \"env\": 0",
+        ),
+        command("theorem three : two = 3 := rfl", ", \"env\": 1"),
+        pickle(&state, "\"env\": 1"),
+        pickle(&proof, "\"proofState\": 0"),
+    ];
+    let mut repl = Command::new(lean.with_file_name("repl"))
+        .env("SLEAN_PROOF_CACHE", "0")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("run repl");
+    let mut to = repl.stdin.take().expect("its input");
+    std::io::Write::write_all(&mut to, asks.concat().as_bytes()).expect("the commands");
+    drop(to);
+    let out = repl.wait_with_output().expect("its answers");
+    let out = String::from_utf8_lossy(&out.stdout);
+    let changed = "(kernel) 'two' was changed after it was added to the environment";
+    assert_eq!(out.matches(changed).count(), 3, "{out}");
+    assert!(
+        !state.exists() && !proof.exists(),
+        "a pickle of a changed constant"
     );
 }
 

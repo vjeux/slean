@@ -606,6 +606,14 @@ pub fn stand_for(regions: &[(String, usize)]) -> Option<Vec<Known>> {
     known.into_iter().collect()
 }
 
+/// Where the region of root `root` lies, read from the file `path`. `None` when the last read of that path isn't the
+/// region's.
+pub fn span_of(path: &str, root: usize) -> Option<std::ops::Range<usize>> {
+    let t = shared().read().unwrap_or_else(|e| e.into_inner());
+    let r = t.get(&slean_olean::archive::path_key(path.as_bytes()))?;
+    (r.root == root).then(|| r.buffer..r.buffer + r.size)
+}
+
 /// The digest of the bytes that the region of root `root` was read from, of the file `path`, taken now where it wasn't
 /// yet. `None` when the last read of that path isn't the region's.
 pub fn bytes_of(path: &str, root: usize) -> Option<[u8; 32]> {

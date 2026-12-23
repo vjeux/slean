@@ -992,23 +992,28 @@ pub(super) fn of_arena_transparency(t: slean_meta_arena::Transparency) -> Transp
 /// `env`'s kernel environment, its private declarations included (`env.base.private`).
 fn kernel_env(
     env: &lean_types::lean::environment::LeanEnvironment,
-) -> slean_kernel_lean::environment::Environment {
+) -> slean_kernel_lean::environment::Imports {
     let base = env.as_obj().ctor().expect("an environment").field(0);
     let private = base.ctor().expect("a visibility map").field(0);
-    slean_kernel_lean::environment::Environment::from_obj(private.clone())
+    slean_kernel_lean::environment::Imports::from_obj(private.clone())
 }
 
 impl<'a> MetaCtx<'a> {
     /// Finds a constant in the environment the question is in when it asks, for its loader: the
     /// kernel's, else (this file's, not checked yet) Meta's.
     pub(super) fn constants(&self) -> impl Fn(&Obj) -> Option<Obj> + use<'a> {
+        use lean_types::lean::environment::{
+            KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,
+        };
+        use slean_rt::containers::const_map::ConstMapExt as _;
         let env = self.lookup;
         move |n| {
             let n = <Name as Value>::cast_ref(n);
             let env = env.borrow();
             let env = env.as_ref()?;
-            kernel_env(env)
-                .find(n)
+            let kernels = env.base().private().constants_unrecorded().find_prime(n);
+            kernels
+                .cloned()
                 .or_else(|| crate::env::environment::find_meta(env, n, false))
                 .map(|c| c.into_obj())
         }

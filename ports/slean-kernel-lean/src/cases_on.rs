@@ -9,7 +9,7 @@
 //! locals to the end of its step), so the sharing tests of `instantiate` and `abstract` see the
 //! same reference counts and the same objects are allocated.
 
-use crate::environment::Environment;
+use crate::environment::Imports;
 use crate::exception::{R, exception};
 use crate::local_ctx::{LocalCtx, NameGenerator};
 use crate::name::name_to_string;
@@ -154,7 +154,7 @@ fn info_is_unsafe(c: &ConstantInfo) -> bool {
 }
 
 /// `use_unsafe(env, e)` (`kernel/declaration.cpp`): `e` mentions an unsafe constant.
-fn use_unsafe(env: &Environment, e: &Expr) -> bool {
+fn use_unsafe(env: &Imports, e: &Expr) -> bool {
     let mut found = false;
     // `for_each(e, f)` is `for_each_fn<true>`: partial applications are visited as nodes.
     slean_leanobj::for_each::ForEach::<_, true>::new(|e: &Expr| {
@@ -162,7 +162,7 @@ fn use_unsafe(env: &Environment, e: &Expr) -> bool {
             return false;
         }
         if let ExprView::Const { decl_name, .. } = e.view()
-            && let Some(info) = env.find(decl_name)
+            && let Ok(info) = env.as_lean_has(decl_name)
             && info_is_unsafe(&info)
         {
             found = true;
@@ -177,7 +177,7 @@ fn use_unsafe(env: &Environment, e: &Expr) -> bool {
 /// `mk_definition_inferring_unsafe(env, n, params, t, v, hints)`: a `Declaration.defnDecl`,
 /// unsafe when `t` or `v` uses an unsafe constant.
 fn mk_definition_inferring_unsafe(
-    env: &Environment,
+    env: &Imports,
     n: &Name,
     params: &List<Name>,
     t: &Expr,
@@ -230,15 +230,15 @@ fn lparams(c: &ConstantInfo) -> &List<Name> {
 /// `small(n)`: a count of a constant's record. C++'s `get_small_value()` reads a count past the
 /// scalar range as whatever its pointer is; a count no record of Lean's has is refused instead
 /// (spec 014 FR78).
-fn small(env: &Environment, n: &lean_obj::Nat) -> R<usize> {
+fn small(env: &Imports, n: &lean_obj::Nat) -> R<usize> {
     n.as_obj()
         .unbox()
         .ok_or_else(|| crate::exception::other(env, "a recursor's count is past 2^63"))
 }
 
 /// `mk_cases_on(env, n)`.
-pub(crate) fn mk_cases_on(env: &Environment, n: &Name) -> R<Declaration> {
-    let ind_info: ConstantInfo = env.get(n)?;
+pub(crate) fn mk_cases_on(env: &Imports, n: &Name) -> R<Declaration> {
+    let ind_info: ConstantInfo = env.as_lean_has(n)?;
     let Some(ind_val) = inductive_val(&ind_info) else {
         return Err(exception(&format!(
             "error in 'casesOn' generation, '{}' is not an inductive datatype",
@@ -252,7 +252,7 @@ pub(crate) fn mk_cases_on(env: &Environment, n: &Name) -> R<Declaration> {
     let mut ngen = NameGenerator::new(CNSTR_FRESH.get());
     // `mk_rec_name(n)`: `n + name("rec")`.
     let rec_name = Name::str(n.clone(), LString::new("rec"));
-    let rec_info = env.get(&rec_name)?;
+    let rec_info = env.as_lean_has(&rec_name)?;
     let rec_val = recursor_val(&rec_info).clone();
     let rv = recursor_val(&rec_info);
     let num_indices = small(env, rv.num_indices())?;
@@ -388,7 +388,7 @@ pub(crate) fn mk_cases_on(env: &Environment, n: &Name) -> R<Declaration> {
     let mut minor_idx = 0;
     for j_name in &ind_names {
         // `J_info` and its `inductive_val` copy live through the constructors' minor premises.
-        let j_info = env.get(j_name)?;
+        let j_info = env.as_lean_has(j_name)?;
         let j_val = inductive_val(&j_info)
             .ok_or_else(|| exception("an inductive type of the block"))?
             .clone();
