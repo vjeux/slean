@@ -1064,6 +1064,10 @@ impl<'a> Lcnf<'_, 'a> {
                     }
                 }
             }
+            // (another of these, inside this one's scope and so compared after it, may jump to it)
+            if let Some(jp) = uniq_number(a, ox.field(0)?)? {
+                self.done.insert(jp, pairs.clone());
+            }
             let (order_x, order_y): (Vec<usize>, Vec<usize>) = pairs.into_iter().unzip();
             if !all || !self.arrow(ox.field(3)?, oy.field(3)?, &order_x, &order_y)? {
                 return self.inside(x);
@@ -2542,6 +2546,22 @@ mod tests {
             self.add(GNode::Ctor(CODE_JMP, vec![target, args], vec![]))
         }
 
+        /// `let n := f args`, then `then`.
+        fn let_of(&mut self, n: u64, f: u64, args: &[u64], then: Child<usize>) -> Child<usize> {
+            let mut fields = vec![];
+            for &n in args {
+                let v = self.uniq(n);
+                fields.push(self.add(GNode::Ctor(1, vec![v], vec![])));
+            }
+            // (`LetValue.fvar`)
+            let (f, args) = (self.uniq(f), self.add(GNode::Array(fields)));
+            let value = self.add(GNode::Ctor(4, vec![f, args], vec![]));
+            let (fvar, name) = (self.uniq(n), self.name(&format!("_x.{n}")));
+            let ty = self.ty(Ty::Const("Nat"));
+            let decl = self.add(GNode::Ctor(0, vec![fvar, name, ty, value], vec![]));
+            self.add(GNode::Ctor(CODE_LET, vec![decl, then], vec![]))
+        }
+
         /// Join point `n` with the parameters `ps` (a `_uniq` number and a type each), then `then`.
         fn join_point(
             &mut self,
@@ -2706,6 +2726,61 @@ mod tests {
         assert!(!same_code(&of_two([13, 14]), &of_two([14, 13])));
         assert!(same_code(&of_two([13, 20]), &of_two([13, 20])));
         assert!(!same_code(&of_two([13, 20]), &of_two([14, 20])));
+    }
+
+    /// spec 001 DEC-9 (`Std.DTreeMap.Internal.Impl.Const.alter` of Mathlib.Tactic.GCongr.Core): a join point that
+    /// nothing jumps to may jump to another that nothing else jumps to. What it gives that one follows the order found
+    /// for that one's parameters, and what it gives another of them shows (positive controls).
+    #[test]
+    fn a_join_point_that_nothing_jumps_to_may_jump_to_another() {
+        // 1 reads 10, 11 and 12 in that order; 2, which nothing jumps to, gives it `on`; the declaration returns 20.
+        let decl = |inner: [u64; 3], outer: [u64; 3], on: [u64; 3]| {
+            let mut g = Graph::default();
+            let typed = |n: [u64; 3]| n.map(|n| (n, Ty::Const("Nat")));
+            let (then, body) = (g.return_of(20), g.jump_to(1, &on));
+            let second = g.join_point(2, &typed(outer), body, then);
+            let body = g.return_of(30);
+            let body = g.let_of(30, 23, &[10, 11, 12], body);
+            let code = g.join_point(1, &typed(inner), body, second);
+            g.decl(20..24, code)
+        };
+        let base = decl([10, 11, 12], [14, 15, 16], [14, 21, 22]);
+        // 1's parameters in another order, 2's, and both.
+        assert!(same_code(
+            &base,
+            &decl([12, 10, 11], [14, 15, 16], [22, 14, 21])
+        ));
+        assert!(same_code(
+            &base,
+            &decl([10, 11, 12], [16, 14, 15], [14, 21, 22])
+        ));
+        assert!(same_code(
+            &base,
+            &decl([11, 12, 10], [15, 16, 14], [21, 22, 14])
+        ));
+        // Another value given: 11 gets 22, and 12 gets 21; or both get one.
+        assert!(!same_code(
+            &base,
+            &decl([10, 11, 12], [14, 15, 16], [14, 22, 21])
+        ));
+        assert!(!same_code(
+            &base,
+            &decl([12, 10, 11], [14, 15, 16], [21, 14, 22])
+        ));
+        assert!(!same_code(
+            &base,
+            &decl([10, 11, 12], [14, 15, 16], [14, 21, 21])
+        ));
+        // One parameter of 2's given twice is not two.
+        let twice = decl([10, 11, 12], [14, 15, 16], [14, 14, 15]);
+        assert!(same_code(
+            &twice,
+            &decl([12, 10, 11], [15, 16, 14], [16, 15, 15])
+        ));
+        assert!(!same_code(
+            &twice,
+            &decl([12, 10, 11], [15, 16, 14], [15, 15, 16])
+        ));
     }
 
     /// spec 001 DEC-9 (`Std.Time.Format.Modifier`, 35 join points one inside another): what a join point's
