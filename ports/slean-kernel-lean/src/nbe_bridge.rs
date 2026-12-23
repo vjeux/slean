@@ -3607,22 +3607,16 @@ mod tests {
     /// runs on (the stores are as many as the checks running at once).
     #[test]
     fn a_store_goes_from_one_checking_thread_to_the_next() {
-        let marker = NameId(0x1234_5678);
-        std::thread::spawn(move || {
-            with_known_in(&KNOWNS.get(), false, None, None, |k| k.locals.push(marker))
-        })
-        .join()
-        .expect("the first thread");
-        let found = std::thread::spawn(move || {
-            with_known_in(&KNOWNS.get(), false, None, None, |k| {
-                let found = k.locals.contains(&marker);
-                k.locals.retain(|&n| n != marker);
-                found
-            })
-        })
-        .join()
-        .expect("the second thread");
-        assert!(found, "the second thread made a new store");
+        // (A session's own stores: the process's are also those of the tests beside this one.)
+        let session = slean_rt::session::Session::new();
+        let on_a_thread = || {
+            let check = || with_known_in(&KNOWNS.get(), false, None, None, |known| known.id);
+            slean_base::sync::scope(|s| s.spawn(|| session.run(check)).join())
+                .expect("a thread")
+                .expect("a session's check")
+        };
+        let (first, second) = (on_a_thread(), on_a_thread());
+        assert_eq!(first, second, "the second thread made a new store");
     }
 
     /// spec 014 FR15: a pooled store that grew past what one may hold is dropped rather than
