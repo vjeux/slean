@@ -5,10 +5,8 @@
 
 use crate::meta::basic::MetaOps;
 use crate::server::server::rpc::basic::with_rpc_ref_mk;
-use crate::server::support;
 use crate::server::widget::tagged_text::{pretty_tagged, strip_tags};
-use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
-use lean_types::init::prelude::Name;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::lean::elab::info_tree::types::{CommandContextInfo, ContextInfo, Info};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
@@ -95,12 +93,6 @@ fn go(ctx: &ContextInfo, infos: &Obj, tt: &TaggedText<Prod<Nat, Nat>>) -> Tagged
     }
 }
 
-/// `pp.raw` (registered in `Lean.Util.PPExt`, default `false`).
-fn pp_raw_name() -> &'static Name {
-    static N: LeanLazy<Name> = LeanLazy::new(|| support::name(&["pp", "raw"]));
-    N.get()
-}
-
 /// `Lean.Widget.ppExprTagged e delab` (MetaM): `e` pretty-printed with `delab`, its tags the
 /// infos of its subexpressions; with `pp.raw`, the expression's `toString` untagged.
 #[lean_obj::lean_export("Lean.Widget.ppExprTagged", boxed)]
@@ -110,7 +102,8 @@ pub fn pp_expr_tagged(
     delab: Obj,
 ) -> Result<TaggedText<SubexprInfo>, Exception> {
     let opts = m.options();
-    if support::get_bool(opts, pp_raw_name(), false) {
+    if crate::data::data::options::get(opts, crate::lean_globals::lean::util::pp_ext::PP_RAW.get())
+    {
         let e = if crate::pp::delab_options::get_pp_instantiate_mvars(m.options()) {
             m.instantiate_mvars(e)
         } else {

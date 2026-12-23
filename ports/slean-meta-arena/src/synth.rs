@@ -2195,7 +2195,7 @@ impl Query {
             key,
             kind,
             local_insts: local_instances(chk),
-            synth_pending_depth: chk.ctx.config().synth_pending_depth,
+            synth_pending_depth: chk.ctx.config().synth_pending_depth.read(&*chk.ctx),
             max_result_size,
         })
     }
@@ -2680,9 +2680,9 @@ fn synth_of_type<C: SynthHost>(
         // `getRecordedOption maxSynthPendingDepth`
         chk.ctx
             .note_recorded_read(crate::RecordedRead::MaxSynthPendingDepth);
-        chk.ctx.note_unkeyed(crate::ctx::UnkeyedReads::OPTION);
         let outer = chk.ctx.config();
-        let too_deep = outer.synth_pending_depth > outer.max_synth_pending_depth;
+        let too_deep = outer.synth_pending_depth.read(&*chk.ctx)
+            > outer.max_synth_pending_depth.read(&*chk.ctx);
         if C::tracing(chk) {
             C::trace_push(
                 chk,
@@ -2729,7 +2729,7 @@ fn try_synth_instance<C: SynthHost>(
 ) -> R<Option<Option<ExprId>>> {
     let mut cfg = crate::rules::synth_instance_config(chk.ctx.config());
     if inc_pending {
-        cfg.synth_pending_depth += 1;
+        cfg.synth_pending_depth = (cfg.synth_pending_depth.read(&*chk.ctx) + 1).into();
     }
     match C::with_config(chk, cfg, |chk| synth_instance(chk, ty)) {
         Ok(r) => Ok(Some(r)),

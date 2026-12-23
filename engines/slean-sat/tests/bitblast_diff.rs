@@ -8,6 +8,7 @@
 mod common;
 
 use slean_base::random::Random;
+use slean_sat::aig::Nodes as _;
 use slean_sat::bitblast::{
     BinOp, BinPred, BoolId, BoolNode, BvId, BvNode, GateOp, Pred, Problem, UnOp, bitblast,
 };
@@ -312,7 +313,7 @@ fn flat(p: &Problem, root: BoolId) -> (usize, String) {
     let (aig, out) = bitblast(p, root);
     let mut w = DimacsWriter::new();
     aig.to_cnf(out, |c| assert!(w.clause(c.iter().copied())));
-    (aig.len(), String::from_utf8(w.finish()).unwrap())
+    (aig.size(), String::from_utf8(w.finish()).unwrap())
 }
 
 /// spec 028 FR9: the flat bitblaster's AIG has the size of Lean's, and its CNF is Lean's DIMACS

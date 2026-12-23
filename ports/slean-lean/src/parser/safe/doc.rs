@@ -3516,21 +3516,16 @@ pub fn document_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parse
 // ---------------------------------------------------------------------------------------------
 // `ifVerso`, `ifVersoModuleDocs`, `withoutVersoSyntax`
 
-use lean_types::lean::data::kv_map::DataValueView;
 use lean_types::lean::parser::types::{Parser, ParserApi, ParserInfo};
 
-fn options_bool(c: &ParserContext, path: &[&str]) -> Option<bool> {
-    let name = path
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, ls(s)));
-    let opts = c
-        .to_parser_context_core()
-        .to_parser_module_context()
-        .options()
-        .clone();
-    crate::data::data::options::find_q(&opts, &name)
-        .get()
-        .map(|v| matches!(v.view(), DataValueView::OfBool { v: true }))
+/// `doc.verso.get c.options`.
+fn verso(c: &ParserContext) -> bool {
+    let core = c.to_parser_context_core();
+    let opts = core.to_parser_module_context().options();
+    crate::data::data::options::get(
+        opts,
+        crate::lean_globals::lean::doc_string::extension::DOC_VERSO.get(),
+    )
 }
 
 /// `ifVersoFn ifVerso ifNotVerso`: by the `doc.verso` option.
@@ -3540,7 +3535,7 @@ pub fn if_verso_fn(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    if options_bool(c, &["doc", "verso"]).unwrap_or(false) {
+    if verso(c) {
         run(if_verso, c, s)
     } else {
         run(if_not, c, s)
@@ -3554,10 +3549,10 @@ pub fn if_verso_module_docs_fn(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let use_verso = match options_bool(c, &["doc", "verso", "module"]) {
-        Some(b) => b,
-        None => options_bool(c, &["doc", "verso"]).unwrap_or(false),
-    };
+    let core = c.to_parser_context_core();
+    let opts = core.to_parser_module_context().options();
+    let of_modules = crate::lean_globals::lean::doc_string::extension::DOC_VERSO_MODULE.get();
+    let use_verso = crate::data::data::options::get_q(opts, of_modules).unwrap_or_else(|| verso(c));
     if use_verso {
         run(if_verso, c, s)
     } else {

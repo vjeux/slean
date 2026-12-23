@@ -76,12 +76,18 @@ pub fn core_state(env: Obj) -> Obj {
 
 /// `{fileName, fileMap}`: the `Core.Context` of an input, every other field its default.
 pub fn core_context(file_name: Obj, file_map: Obj) -> Obj {
+    let options = slean_lean::lean_globals::lean::data::options::EMPTY.get();
+    let max_heartbeats = slean_lean::env::core_m::get_max_heartbeats(options);
+    context(file_name, file_map, max_heartbeats)
+}
+
+/// [`core_context`] with what it has of the options: their objects are made when `Lean.CoreM` is initialized.
+pub fn context(file_name: Obj, file_map: Obj, max_heartbeats: Nat) -> Obj {
     use lean_types::lean::core_m::{Context, ContextApi as _};
     use slean_rt::containers::hash_set::HashSetExt as _;
     let options = slean_lean::lean_globals::lean::data::options::EMPTY
         .get()
         .clone();
-    let max_heartbeats = slean_lean::env::core_m::get_max_heartbeats(&options);
     // One flat structure in this version: v4.35 split `Context.Cold`, the rarely updated fields,
     // out of it.
     Context::mk(

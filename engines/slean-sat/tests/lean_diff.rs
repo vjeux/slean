@@ -7,6 +7,7 @@
 mod common;
 
 use slean_base::random::Random;
+use slean_sat::lrat::Reject;
 use slean_sat::lrat::model::{self, Case};
 use slean_sat::lrat::random::random_case;
 
@@ -86,72 +87,9 @@ fn lrat_random_cases_match_lean() {
     assert!(yes > n / 10 && no > n / 10);
 }
 
-/// spec 028 FR2: `slean_sat::lrat::parse` accepts exactly the inputs Lean's own
-/// `LRAT.parseLRATProof` accepts, with the same actions, on random bytes near both formats.
-#[test]
-fn lrat_parser_matches_lean() {
-    use slean_sat::lrat::format::Recorder;
-    use slean_sat::lrat::random::random_proof_bytes;
-    let Some(lean) = common::lean() else { return };
-    let n = common::cases(1000);
-    let mut rng = Random::new(0x9a45_e5ed);
-    let inputs: Vec<Vec<u8>> = (0..n).map(|_| random_proof_bytes(&mut rng)).collect();
-    let dir = std::env::temp_dir().join(format!("slean-sat-parse-diff-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join("inputs.bin");
-    let mut framed = Vec::new();
-    for i in &inputs {
-        framed.extend_from_slice(&(i.len() as u32).to_le_bytes());
-        framed.extend_from_slice(i);
-    }
-    std::fs::write(&file, framed).unwrap();
-    let driver = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/LratParseDiff.lean");
-    let out = std::process::Command::new(&lean)
-        .arg("--run")
-        .arg(&driver)
-        .arg(&file)
-        .output()
-        .expect("run lean");
-    let _ = std::fs::remove_dir_all(&dir);
-    assert!(
-        out.status.success(),
-        "lean failed: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let text = String::from_utf8(out.stdout).unwrap();
-    let blocks: Vec<&str> = text.split("=\n").collect();
-    assert_eq!(blocks.len(), inputs.len() + 1, "one block per input");
-    let (mut accepted, mut rejected) = (0, 0);
-    for (input, lean_says) in inputs.iter().zip(&blocks) {
-        let mut r = Recorder::default();
-        match slean_sat::lrat::parse(input, &mut r) {
-            Ok(()) => {
-                assert_eq!(
-                    r.0,
-                    *lean_says,
-                    "parse differs on {:?}",
-                    String::from_utf8_lossy(input)
-                );
-                accepted += 1;
-            }
-            Err(e) => {
-                assert_eq!(
-                    *lean_says,
-                    "E\n",
-                    "slean-sat rejects ({e:?}) what Lean accepts: {:?}",
-                    String::from_utf8_lossy(input)
-                );
-                rejected += 1;
-            }
-        }
-    }
-    eprintln!("{n} inputs: both accept {accepted}, both reject {rejected}");
-    assert!(accepted > n / 10 && rejected > n / 10);
-}
-
 /// Runs a framed-input driver (`tests/<driver>`) on `inputs` and returns its output blocks, one
-/// per input (each ends before its `=` line).
-fn lean_blocks(lean: &std::ffi::OsStr, driver: &str, inputs: &[Vec<u8>]) -> Vec<String> {
+/// per input (each ends before its `=` line), and how often it panicked.
+fn lean_blocks(lean: &std::ffi::OsStr, driver: &str, inputs: &[Vec<u8>]) -> (Vec<String>, usize) {
     let dir = std::env::temp_dir().join(format!("slean-sat-{driver}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("inputs.bin");
@@ -168,36 +106,80 @@ fn lean_blocks(lean: &std::ffi::OsStr, driver: &str, inputs: &[Vec<u8>]) -> Vec<
         .arg("--run")
         .arg(&driver)
         .arg(&file)
+        .env("LEAN_BACKTRACE", "0")
         .output()
         .expect("run lean");
     let _ = std::fs::remove_dir_all(&dir);
-    assert!(
-        out.status.success(),
-        "lean failed: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    let told = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "lean failed: {told}");
     let text = String::from_utf8(out.stdout).unwrap();
     let mut blocks: Vec<String> = text.split("=\n").map(String::from).collect();
     assert_eq!(blocks.pop().as_deref(), Some(""), "output ends with `=`");
     assert_eq!(blocks.len(), inputs.len(), "one block per input");
-    blocks
+    let panics = told.lines().filter(|l| {
+        [
+            "index out of bounds",
+            "value is none",
+            "assertion violation",
+        ]
+        .iter()
+        .any(|w| l.contains(w))
+    });
+    (blocks, panics.count())
 }
 
-/// spec 028 FR4: on every proof `IdProof::trim` takes (consecutive ids, hints naming earlier
-/// clauses), parse + trim + print gives exactly the text of Lean's `lratProofToString (trim
-/// proof)`; random solver-like proofs, mutated, in both formats. (Lean's side takes 10 to 25 ms a
-/// proof, hence the smaller default.)
+/// spec 028 FR2: `slean_sat::lrat::parse` accepts exactly the inputs Lean's own
+/// `LRAT.parseLRATProof` accepts, with the same actions, and rejects the others with the same
+/// error, on random bytes near both formats.
+#[test]
+fn lrat_parser_matches_lean() {
+    use slean_sat::lrat::format::Recorder;
+    use slean_sat::lrat::random::random_proof_bytes;
+    let Some(lean) = common::lean() else { return };
+    let n = common::cases(1000);
+    let mut rng = Random::new(0x9a45_e5ed);
+    let inputs: Vec<Vec<u8>> = (0..n).map(|_| random_proof_bytes(&mut rng)).collect();
+    let (blocks, _) = lean_blocks(&lean, "LratParseDiff.lean", &inputs);
+    let (mut accepted, mut rejected) = (0, 0);
+    for (input, lean_says) in inputs.iter().zip(&blocks) {
+        let mut r = Recorder::default();
+        let says = match slean_sat::lrat::parse(input, &mut r) {
+            Ok(_) => {
+                accepted += 1;
+                r.0
+            }
+            Err(Reject::Lean(e)) => {
+                rejected += 1;
+                format!("E {e}\n")
+            }
+            Err(e) => panic!("{e:?}"),
+        };
+        let input = String::from_utf8_lossy(input);
+        assert_eq!(says, *lean_says, "parse differs on {input:?}");
+    }
+    eprintln!("{n} inputs: both accept {accepted}, both reject {rejected}");
+    assert!(accepted > n / 10 && rejected > n / 10);
+}
+
+/// spec 028 FR4: parse + trim + print gives exactly the text of Lean's `lratProofToString (trim
+/// proof)`, and without trimming that of `lratProofToString proof`; `lratProofToBinary proof` is the
+/// same bytes; and Lean's code panics as often. Random solver-like proofs, mutated, in both formats,
+/// and proofs that no solver writes, whose ids have gaps, repeat or go down, and whose hints name no
+/// step.
 #[test]
 fn lrat_trim_matches_lean() {
     use slean_sat::lrat::format::{to_binary, to_text};
-    use slean_sat::lrat::random::dense;
-    use slean_sat::lrat::{IdProof, parse};
+    use slean_sat::lrat::random::{dense, odd};
+    use slean_sat::lrat::{Binary, Proof, Text};
     let Some(lean) = common::lean() else { return };
-    let n = common::cases(60);
+    let n = common::cases(500);
     let mut rng = Random::new(0x7417_d1ff);
     let mut inputs: Vec<Vec<u8>> = Vec::new();
-    for _ in 0..n {
-        let proof = dense(&random_case(&mut rng));
+    for i in 0..2 * n {
+        let proof = match i % 2 {
+            0 => dense(&random_case(&mut rng)),
+            _ => odd(&mut rng),
+        };
         let small = proof.iter().all(|a| {
             format!("{a:?}")
                 .split(|c: char| !c.is_ascii_digit())
@@ -210,44 +192,36 @@ fn lrat_trim_matches_lean() {
             to_text(&proof).into_bytes()
         });
     }
-    let blocks = lean_blocks(&lean, "LratTrimDiff.lean", &inputs);
-    let (mut fast, mut fallback, mut untrimmed) = (0, 0, 0);
+    let (blocks, lean_panics) = lean_blocks(&lean, "LratTrimDiff.lean", &inputs);
+    let (mut trimmed, mut failed, mut panics) = (0, 0, 0);
     for (input, lean_says) in inputs.iter().zip(&blocks) {
-        let (lean_plain, lean_trimmed) = lean_says
-            .split_once("~\n")
-            .unwrap_or((lean_says.as_str(), lean_says.as_str()));
-        // Without trimming, the certificate is the parsed proof printed back.
-        if let Some(c) = slean_sat::lrat::cert_of_lrat(input, false) {
-            assert_eq!(
-                c.text,
-                lean_plain,
-                "print differs on {:?}",
-                String::from_utf8_lossy(input)
-            );
-            untrimmed += 1;
-        }
-        let mut p = IdProof::default();
-        let trimmed = parse(input, &mut p).ok().and_then(|()| p.trim());
-        match trimmed {
-            Some(t) => {
-                assert_eq!(
-                    t.to_text(),
-                    lean_trimmed,
-                    "trim differs on {:?}",
-                    String::from_utf8_lossy(input)
-                );
-                // The certificate path writes the same text as trimming emits it.
-                let c = slean_sat::lrat::cert_of_lrat(input, true).expect("trimmable");
-                assert_eq!(c.text, lean_trimmed, "trim_text differs");
-                assert_eq!((c.before, c.after), (p.len(), t.len()));
-                fast += 1;
+        let says = match Proof::parse(input) {
+            Err(_) => "P\n".to_string(),
+            Ok(p) => {
+                let (mut text, mut after) = (Text::default(), Text::default());
+                p.each(&mut text).unwrap();
+                let after = match p.trim(&mut after, &mut |_| panics += 1) {
+                    Ok(_) => after.into_string(),
+                    Err(Reject::Lean(e)) => format!("T {e}\n"),
+                    Err(e) => panic!("{e:?}"),
+                };
+                match after.starts_with('T') {
+                    true => failed += 1,
+                    false => trimmed += 1,
+                }
+                let mut binary = Binary::default();
+                p.each(&mut binary).unwrap();
+                panics += binary.failed;
+                format!("{}~\n{after}~\n{:?}\n", text.into_string(), binary.bytes)
             }
-            None => fallback += 1,
-        }
+        };
+        let input = String::from_utf8_lossy(input);
+        assert_eq!(says, *lean_says, "differs on {input:?}");
     }
     eprintln!(
-        "{} proofs: printed like Lean {untrimmed}; trimmed like Lean {fast}, left to Lean {fallback}",
+        "{} proofs: trimmed as Lean trims them {trimmed}, refused as Lean does {failed}, {panics} panics",
         inputs.len()
     );
-    assert!(fast > inputs.len() / 2);
+    assert_eq!(panics, lean_panics);
+    assert!(trimmed > inputs.len() / 2 && panics > inputs.len() / 4);
 }

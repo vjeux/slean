@@ -652,9 +652,9 @@ pub fn fixed_indices_to_params(
     ind_f_vars: LArray<Expr>,
 ) -> R<Nat> {
     use lean_types::BoxedApi;
-    use lean_types::lean::data::options::OptionApi;
+
     let opt = crate::lean_globals::lean::elab::mutual_inductive::AUTO_PROMOTE_INDICES.get();
-    if !crate::core::rt::options::get_bool(m.inner().options(), opt.name(), opt.def_value().get()) {
+    if !crate::data::data::options::get(m.inner().options(), opt) {
         return Ok(num_params);
     }
     let mut masks: Vec<LArray<lean_types::Boxed<bool>>> = Vec::new();
@@ -1464,8 +1464,6 @@ pub fn check_resulting_universe_polymorphism(
     _num_params: &Nat,
     _ind_types: &LList<InductiveType>,
 ) -> R<()> {
-    use lean_types::BoxedApi;
-    use lean_types::lean::data::options::OptionApi;
     let do_err_for = |m: &mut TermM<'_>, view: &InductiveView, u: &Level| -> R<()> {
         let u = u.clone();
         view_with_type_ref(m, view, move |m| {
@@ -1492,11 +1490,7 @@ pub fn check_resulting_universe_polymorphism(
         let opt =
             crate::lean_globals::lean::elab::mutual_inductive::INDUCTIVE_CHECK_RESULTING_UNIVERSE
                 .get();
-        if crate::core::rt::options::get_bool(
-            m.inner().inner().options(),
-            opt.name(),
-            opt.def_value().get(),
-        ) {
+        if crate::data::data::options::get(m.inner().inner().options(), opt) {
             let v0 = get_bang(views, 0, || {
                 crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
                     .get()
@@ -4932,7 +4926,6 @@ names! {
     PARSER_CMD_MUTUAL = "Lean.Parser.Command.mutual";
     ROOT_NAME = "_root_";
     OPT_GEN_MATCHER_CODE = "bootstrap.genMatcherCode";
-    OPT_ELABORATING_COMPUTED_FIELDS = "elaboratingComputedFields";
 }
 
 /// The `declModifiers` pattern of `applyComputedFields`: `$[$doc]? $[$attrs]? $[$vis]?
@@ -5183,7 +5176,9 @@ pub fn apply_computed_fields(
             crate::data::data::options::set_bool(opts, OPT_GEN_MATCHER_CODE.get().clone(), false);
         let opts = crate::data::data::options::set_bool(
             opts,
-            OPT_ELABORATING_COMPUTED_FIELDS.get().clone(),
+            crate::data::data::options::marks::ELABORATING_COMPUTED_FIELDS
+                .name()
+                .clone(),
             true,
         );
         scope.with_opts(opts).into_obj()

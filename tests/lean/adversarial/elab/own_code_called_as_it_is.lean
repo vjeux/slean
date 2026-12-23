@@ -2,7 +2,8 @@
 Functions without a boxed version of their own, since the file has another function of that name (spec 015 FR10). Once
 they have run often they are compiled, and called through their own code: only where that takes its arguments as the
 interpreter passes them. `g` has 17 parameters, which a closure's code takes as one array and `g`'s own code one by one.
-`h` has a `void` parameter before two others, which compiled code doesn't have at all.
+`h` has a `void` parameter before two others, which compiled code doesn't have at all. (No program: the C that stock
+Lean writes for a call of `g._boxed` by its name doesn't compile.)
 -/
 
 @[noinline] def g (a b c d e f h i j k l m n o p q r : List Nat) : List Nat :=
@@ -43,3 +44,18 @@ def oftenH (n : Nat) (w : Void IO.RealWorld) : Nat := Id.run do
 #eval show BaseIO Nat from fun w => ⟨oftenH 5000 w, w⟩
 #eval show BaseIO (List Nat) from fun w => ⟨h [1] w [2] [3], w⟩
 #eval show BaseIO (List (List Nat)) from fun w => ⟨[[3], [4]].map (h [1] w [2]), w⟩
+
+-- A function named as a boxed version is takes the array wherever it's called, by its name too.
+@[noinline] def wide._boxed (a b c d e f h i j k l m n o p q r : Nat) : List Nat :=
+  [a, b, c, d, e, f, h, i, j, k, l, m, n, o, p, q, r]
+@[noinline] def callsWide (a b : Nat) : List Nat :=
+  wide._boxed a 2 3 4 5 6 7 8 9 10 11 12 13 14 15 b (a + b)
+
+def oftenWide (n : Nat) : Nat := Id.run do
+  let mut s := 0
+  for x in [0:n] do
+    s := (s * 7 + (callsWide x (s % 5)).foldl (fun t y => (t * 3 + y) % 1000003) 0) % 1000003
+  return s
+#eval oftenWide 10
+#eval oftenWide 5000
+#eval callsWide 1 16

@@ -1,0 +1,121 @@
+What the initializers of an import read from outside: a file's text, whether a file is there, its size, a directory, what a
+program prints, in the thread itself and in a task. An attribute that exists or not, an option, a trace class and the states
+of two extensions are made of it. Each module changes all of it before it ends, so the next one has to read it anew, also
+where one process elaborates both. The first module makes the world, and then another one, in which all are built again.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Out"
+globs = ["Out", "OutMarks", "OutReads"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file world/text
+0
+--! file Out.lean
+import OutMarks
+--! file OutReads.lean
+import Adv.Start
+import Lean
+open Lean
+
+def dir : System.FilePath := "world"
+def firstLine (p : System.FilePath) : IO String := do
+  if ← p.pathExists then return ((← IO.FS.readFile p).splitOn "\n").headD "" else return "none"
+
+initialize byRead : String ← firstLine (dir / "text")
+initialize byExists : Bool ← (dir / "there").pathExists
+initialize bySize : Nat ← do return (← (dir / "text").metadata).byteSize.toNat
+initialize byDir : Array String ← do return ((← dir.readDir).map (·.fileName)).qsort (· < ·)
+initialize byProgram : String ← do
+  return (← IO.Process.output { cmd := "cat", args := #[(dir / "text").toString] }).stdout
+initialize byTask : String ← do IO.ofExcept (← IO.asTask (firstLine (dir / "text"))).get
+initialize byHandle : String ← IO.FS.withFile (dir / "text") .read fun h => h.getLine
+initialize byRef : IO.Ref Nat ← IO.mkRef 0
+initialize byRef.modify (· + 1)
+/-- What it is computed from is read when somebody asks. -/
+def whenAsked (_ : Unit) : String :=
+  match unsafe unsafeIO (firstLine (dir / "text")) with | .ok s => s | .error _ => "error"
+
+def allOfThem : String :=
+  s!"{byRead} {byExists} {bySize} {byDir} {byProgram.trimAscii} {byTask} {byHandle.trimAscii}"
+
+/-- Extensions whose initial and imported states are made of them. -/
+initialize ext : SimplePersistentEnvExtension Nat String ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := fun s n => s!"{s} {n}"
+    addImportedFn := fun _ => s!"{allOfThem} {whenAsked ()}"
+  }
+initialize plain : EnvExtension String ← registerEnvExtension (pure allOfThem)
+
+initialize opt : Lean.Option Nat ← Lean.Option.register `adv.opt { defValue := byRead.length, descr := byRead }
+initialize unless byRead.length < 3 do registerTraceClass (.mkSimple byRead)
+--! alone OutReads.lean
+--! file OutMarks.lean
+import OutReads
+open Lean
+initialize if byExists then
+  registerBuiltinAttribute { name := `adv_there, descr := byRead, add := fun _ _ _ => pure () }
+initialize marks : NameSet ← pure (NameSet.empty.insert (.mkSimple byRead))
+
+def shown : CoreM Unit := do
+  let env ← getEnv
+  logInfo m!"{allOfThem}; {whenAsked ()}"
+  logInfo m!"{ext.getState env} | {plain.getState env}"
+  let descr := (← getOptionDecls).find? `adv.opt |>.map (·.descr)
+  let there := (getAttributeNames env).contains `adv_there
+  logInfo m!"{opt.get (← getOptions)} {descr} {marks.toList} {there} {← byRef.get}"
+
+/-- The world for the next module. -/
+def change (text : String) (there : Bool) (file : String) : IO Unit := do
+  IO.FS.writeFile (dir / "text") text
+  if there then IO.FS.writeFile (dir / "there") ""
+  else if ← (dir / "there").pathExists then IO.FS.removeFile (dir / "there")
+  IO.FS.writeFile (dir / file) ""
+--! file Adv/Start.lean
+#eval show IO Unit from do
+  IO.FS.removeDirAll "world"
+  IO.FS.createDir "world"
+  IO.FS.writeFile "world/text" "1"
+  -- and nothing else
+--! file Adv/A.lean
+import Adv.Start
+import Out
+run_cmd Lean.Elab.Command.liftCoreM shown
+theorem readA : byRead = "1" := by native_decide
+theorem thereA : byExists = false := by native_decide
+#eval change "two\n" true "fromA"
+--! file Adv/B.lean
+import Out
+import Adv.A
+run_cmd Lean.Elab.Command.liftCoreM shown
+theorem readB : byRead = "two" := by native_decide
+theorem thereB : byExists = true := by native_decide
+#eval change "3\n\n" false "fromB"
+--! file Adv/C.lean
+import Adv.B
+run_cmd Lean.Elab.Command.liftCoreM shown
+theorem readC : byRead = "3" := by native_decide
+theorem thereC : byExists = false := by native_decide
+#eval change "four\n\n\n" true "fromC"
+--! file Adv/D.lean
+import OutMarks
+import Adv.C
+run_cmd Lean.Elab.Command.liftCoreM shown
+theorem readD : byRead = "four" := by native_decide
+theorem thereD : byExists = true := by native_decide
+--! probe
+import Adv.D
+--! step another world
+--! edit Adv/Start.lean: "1" ==> "fifty"
+--! edit Adv/Start.lean: -- and nothing else ==> IO.FS.writeFile "world/there" ""
+--! edit Adv/A.lean: byRead = "1" ==> byRead = "fifty"
+--! edit Adv/A.lean: byExists = false ==> byExists = true
+--! step the readers again too
+--! edit OutReads.lean: /-- What it is computed from ==> /-- What this is computed from
+--! edit Adv/Start.lean: "fifty" ==> "six"
+--! edit Adv/A.lean: byRead = "fifty" ==> byRead = "six"

@@ -290,14 +290,12 @@ pub fn get_recorded_option_nat(
     m: &mut CoreM<'_>,
     opt: &lean_types::lean::data::options::Option<Nat>,
 ) -> CoreResult<Nat> {
-    use lean_types::lean::data::kv_map::DataValueView;
+    use crate::data::data::options::{OptionValue as _, find_q};
     use lean_types::lean::data::options::OptionApi as _;
-    let raw = crate::data::data::options::find_q(m.ctx().to_cold().options(), opt.name());
+    let raw = find_q(m.ctx().to_cold().options(), opt.name());
     record_option_access(m, opt.name().clone(), &raw)?;
-    Ok(match raw.get().map(|v| v.view()) {
-        Some(DataValueView::OfNat { v }) => v.clone(),
-        _ => opt.def_value().clone(),
-    })
+    let set = raw.get().and_then(Nat::set);
+    Ok(set.unwrap_or_else(|| Nat::registered(opt)))
 }
 
 /// `recordOptionAccess name value` (private): inside a recording computation, the first lookup of
@@ -609,7 +607,10 @@ pub fn trace_block(
         |_, _| Ok(crate::data::vocab::message_format::string_to_message_data_port(tag.clone())),
         |m| {
             let opts = checked_options(m.ctx());
-            if !crate::data::data::options::get_bool(&opts, TRACE_BLOCK_PROFILER.get(), false) {
+            if !crate::data::data::options::get(
+                &opts,
+                crate::lean_globals::lean::util::profile::PROFILER.get(),
+            ) {
                 return Ok(t.get().clone());
             }
             // `profileitM Exception "blocked" opts (IO.wait t)`
@@ -636,7 +637,6 @@ pub fn trace_block(
 
 names! {
     TRACE_BLOCK_ELAB_BLOCK = "Elab.block";
-    TRACE_BLOCK_PROFILER = "profiler";
 }
 
 // ----- `Core.wrapAsync` (its returned closure a pap of its exported lambda) -----
@@ -699,14 +699,10 @@ pub fn wa_lam_1(
     a: Obj,
 ) -> Obj {
     use lean_types::lean::core_m::{State, StateApi};
-    use lean_types::lean::data::options::{OptionApi, Options};
+    use lean_types::lean::data::options::Options;
     let opts = Options::from_obj(opts);
     let decl = crate::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
-    let max_rec = crate::data::data::options::get_nat(
-        &opts,
-        decl.name(),
-        decl.def_value().to_u64().unwrap_or(512),
-    );
+    let max_rec = crate::data::data::options::get(&opts, decl);
     let inherited =
         st_ref_get_c(crate::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
     let flags = crate::env::core_m::option_flags_of_options(&opts);
@@ -842,7 +838,7 @@ pub fn wans_lam_2(m: &mut CoreM<'_>, act: Obj, msg: Obj, a: Obj) -> Result<Obj, 
     use lean_types::prelude::*;
     let opts = checked_options(m.ctx());
     let o = crate::lean_globals::lean::core_m::STDERR_AS_MESSAGES.get();
-    let isolate = crate::core::rt::options::get_bool(&opts, o.name(), o.def_value().get());
+    let isolate = crate::data::data::options::get(&opts, o);
     let mark = slean_base::printed::mark();
     let r = crate::env::isolated_streams::with_isolated_streams_with(m, isolate, |m| {
         wans_lam_1(m, &act, a, msg)
@@ -1212,10 +1208,7 @@ pub fn compile_decls(
 
 /// `Elab.async.get opts`.
 pub(crate) fn elab_async(opts: &lean_types::lean::data::options::Options) -> bool {
-    use lean_types::lean::data::options::OptionApi;
-    let decl = crate::lean_globals::lean::core_m::R_ASYNC.get();
-    let def = lean_obj::Value::as_obj(decl.def_value()).unbox() == Some(1);
-    crate::data::data::options::get_bool(opts, decl.name(), def)
+    crate::data::data::options::get(opts, crate::lean_globals::lean::core_m::R_ASYNC.get())
 }
 
 /// An `IO` error lifted into `CoreM` (`liftIOCore`): `Exception.error ref (toString err)`.
@@ -1236,8 +1229,6 @@ pub(crate) fn io_error_to_exception(
 use crate::core::rt::names::name as tmh_name;
 static N_RUNTIME_MAX_HEARTBEATS: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| tmh_name(&["runtime", "maxHeartbeats"]));
-static N_DEBUG_MODULE_NAME_AT_TIMEOUT: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| tmh_name(&["debug", "moduleNameAtTimeout"]));
 
 /// `Core.throwMaxHeartbeat moduleName optionName max`: the `runtime.maxHeartbeats` error, its
 /// message built as the original's `m!` interpolation composes it.
@@ -1256,10 +1247,9 @@ pub fn throw_max_heartbeat(
         crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
     };
     // unrestricted: message rendering only
-    let include = crate::data::data::options::get_bool(
+    let include = crate::data::data::options::get(
         m.ctx().to_cold().options(),
-        N_DEBUG_MODULE_NAME_AT_TIMEOUT.get(),
-        true,
+        crate::lean_globals::lean::core_m::DEBUG_MODULE_NAME_AT_TIMEOUT.get(),
     );
     let at_module = if include {
         format!(
@@ -1341,7 +1331,7 @@ pub fn import_m_run_core_m(
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
     use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi};
-    use lean_types::lean::data::options::{OptionApi, Options};
+    use lean_types::lean::data::options::Options;
     use lean_types::lean::environment::ContextApi as _;
     use lean_types::lean::exception::ExceptionView;
     let recorded_deps = Obj::boxed(0);
@@ -1371,13 +1361,7 @@ pub fn import_m_run_core_m(
     let inherited =
         st_ref_get_c(crate::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
     let rec_decl = crate::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
-    let max_rec = |opts: &Options| {
-        crate::data::data::options::get_nat(
-            opts,
-            rec_decl.name(),
-            rec_decl.def_value().to_u64().unwrap_or(512),
-        )
-    };
+    let max_rec = |opts: &Options| crate::data::data::options::get(opts, rec_decl);
     let empty = crate::lean_globals::lean::data::options::EMPTY
         .get()
         .clone();

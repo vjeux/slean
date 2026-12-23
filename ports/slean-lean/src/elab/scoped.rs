@@ -28,6 +28,11 @@ thread_local! {
     static THREAD_TAG: Cell<u64> = const { Cell::new(0) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { slots: stack(SLOTS) }
+}
+
 static NEXT_TAG: AtomicU64 = AtomicU64::new(1);
 static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 

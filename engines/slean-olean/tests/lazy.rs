@@ -4,7 +4,7 @@
 //! (`collect_consts`).
 
 use slean_base::hash::table::FxHashSet;
-use slean_olean::closure::{SearchPath, mod_name, open_closure};
+use slean_olean::closure::{in_library, mod_name, open_closure};
 use slean_olean::decls::{closure_infos, closure_infos_lazy, collect_consts};
 use slean_term::{ExprId, Terms};
 use std::path::PathBuf;
@@ -16,7 +16,7 @@ fn sysroot() -> PathBuf {
 
 #[test]
 fn left_out_proofs_refer_to_their_decoded_constants() {
-    let search = SearchPath::new(vec![sysroot().join("lib").join("lean")]);
+    let search = in_library(&sysroot().join("lib").join("lean"));
     let closure = open_closure(&search, &[mod_name("Init.Core")]).unwrap();
     let full = closure_infos(&closure).unwrap();
     let lazy = closure_infos_lazy(&closure).unwrap();

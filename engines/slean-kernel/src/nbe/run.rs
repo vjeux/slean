@@ -388,7 +388,7 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
         .find(|e| e.error.failure != Failure::Decline)
         .or(errors.first());
     let result = first.map_or(Ok(()), |e| Err(e.clone()));
-    if recheck() {
+    if slean_base::rechecking() {
         recheck_run::<OVERLAY, FLAT, L, F>(&run, make, &errors);
     }
     CheckReport {
@@ -397,12 +397,6 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
         errors,
         workers,
     }
-}
-
-/// `SLEAN_DEBUG=recheck` (spec 014 FR81).
-fn recheck() -> bool {
-    static ON: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
-    *ON.get_or_init(|| slean_base::debug("recheck"))
 }
 
 /// What a check said of one declaration, for [`recheck_run`].

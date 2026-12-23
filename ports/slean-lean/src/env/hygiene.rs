@@ -93,7 +93,10 @@ impl St {
     }
 }
 fn unicode(o: &Options) -> bool {
-    crate::data::data::options::get_bool(o, &lean_name!("format.unicode"), true)
+    crate::data::data::options::get(
+        o,
+        crate::lean_globals::lean::data::format::FORMAT_UNICODE.get(),
+    )
 }
 /// `mkFreshInaccessibleUserName userName idx`: the first spelling not used as a stem.
 fn fresh(user_name: &Name, idx: Nat, s: &mut St) -> Name {
@@ -162,7 +165,10 @@ fn sanitize_syntax_aux(stx: &Syntax, s: &mut St) -> Syntax {
 /// `sanitizeSyntax stx`: every hygienic identifier renamed as `sanitizeName` does, when
 /// `pp.sanitizeNames` is on.
 pub fn sanitize_syntax(stx: Syntax, s: NameSanitizerState) -> Obj {
-    if !crate::data::data::options::get_bool(s.options(), &lean_name!("pp.sanitizeNames"), true) {
+    if !crate::data::data::options::get(
+        s.options(),
+        crate::lean_globals::lean::hygiene::PP_SANITIZE_NAMES.get(),
+    ) {
         return Prod::new(stx, s).into_obj();
     }
     let mut st = St::of(s);

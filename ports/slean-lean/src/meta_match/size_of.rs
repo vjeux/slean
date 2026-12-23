@@ -2,7 +2,6 @@
 //! their specification theorems.
 
 use crate::core::rt::message::{indent_expr, of_name};
-use crate::core::rt::options::get_bool;
 use crate::core::rt::trace::{default_trace_result, with_trace_node};
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps};
@@ -1107,8 +1106,7 @@ fn opt(
     o: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
     m: &MetaM<'_>,
 ) -> bool {
-    let (name, default) = crate::core::rt::imports::bool_option(o);
-    get_bool(m.options(), &name, default)
+    crate::data::data::options::get(m.options(), o)
 }
 
 /// `mkSizeOfInstances typeName`: the `SizeOf` instances of an inductive type's block, and their

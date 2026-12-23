@@ -114,41 +114,17 @@ pub fn numbered(text: &str) -> By {
     }
 }
 
-/// The text between the quotes of the string that the property `name` of the JSON object `text` is, if it is one.
-fn property<'a>(text: &'a str, name: &str) -> Option<&'a str> {
-    /// A string's text and what follows its end, `text` being what follows its start.
-    fn string(text: &str) -> Option<(&str, &str)> {
-        let mut at = 0;
-        loop {
-            at += text[at..].find(['"', '\\'])?;
-            if text[at..].starts_with('"') {
-                return Some((&text[..at], &text[at + 1..]));
-            }
-            // (a backslash and what it escapes, an ASCII character in JSON)
-            at += 2;
-            text.get(at..)?;
+/// The string that the property `name` of the JSON object `text` is, if it is one.
+fn property<'a>(text: &'a str, name: &str) -> Option<std::borrow::Cow<'a, str>> {
+    let mut p = crate::json::P::of_text(text, 0);
+    let mut object = p.obj().ok()?;
+    while let Some(key) = object.next_key(&mut p).ok()? {
+        if key == name {
+            return p.string().ok();
         }
+        p.skip().ok()?;
     }
-    let (mut depth, mut rest) = (0usize, text);
-    loop {
-        let at = rest.find(['"', '{', '[', '}', ']'])?;
-        let (found, after) = rest[at..].split_at(1);
-        rest = after;
-        match found {
-            "{" | "[" => depth += 1,
-            "}" | "]" => depth = depth.checked_sub(1)?,
-            _ => {
-                let (own, after) = string(after)?;
-                rest = after;
-                if depth == 1
-                    && own == name
-                    && let Some(value) = after.trim_start().strip_prefix(':')
-                {
-                    return Some(string(value.trim_start().strip_prefix('"')?)?.0);
-                }
-            }
-        }
-    }
+    None
 }
 
 #[cfg(test)]

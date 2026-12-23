@@ -26,24 +26,33 @@ use slean_sat::lrat::{Int, Nat, Problem, Reject, Unsupported};
 /// `Std.Tactic.BVDecide.LRAT.IntAction`.
 pub type IntAction = Action<LArray<LInt>, LNat>;
 
+/// `n` for slean-sat.
 #[inline]
-fn nat(n: &LNat) -> Nat {
-    n.to_small().map_or(Nat::Big, |v| Nat::Small(v as u64))
+pub fn nat(n: &LNat) -> Nat<'_> {
+    match n.to_small() {
+        Some(v) => Nat::Small(v as u64),
+        None => Nat::Big(n.limbs().expect("a big number")),
+    }
 }
 
+/// `i` for slean-sat.
 #[inline]
-fn int(i: &LInt) -> Int {
+pub fn int(i: &LInt) -> Int<'_> {
     match i.to_small() {
         Some(v) => Int::Small(v),
-        None => Int::Big {
-            positive: i.parts().is_some_and(|(neg, _)| !neg),
-        },
+        None => {
+            let (negative, limbs) = i.parts().expect("a big number");
+            Int::Big {
+                positive: !negative,
+                limbs,
+            }
+        }
     }
 }
 
 /// Ends the process, for an input whose answer is not known because it takes too much memory (`what`):
 /// as running out of it does.
-pub(crate) fn give_up(what: &'static str) -> ! {
+pub fn give_up(what: &'static str) -> ! {
     slean_rt::alloc::too_big(what)
 }
 
@@ -55,8 +64,8 @@ pub(crate) fn known<T>(r: Result<T, Unsupported>) -> T {
 /// Parses the certificate `bytes` into `p`: whether Lean's parser accepts it.
 pub(crate) fn parsed(bytes: &[u8], p: &mut Problem) -> bool {
     match slean_sat::lrat::parse(bytes, p) {
-        Ok(()) => true,
-        Err(Reject::Syntax(_)) => false,
+        Ok(_) => true,
+        Err(Reject::Lean(_)) => false,
         Err(Reject::Unsupported(u)) => known(Err(u)),
     }
 }

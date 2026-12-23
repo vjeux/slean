@@ -4,7 +4,9 @@
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::names::name;
+use crate::lean_globals::lean::pretty_printer::delaborator::options as pp;
 use lean_obj::{LArray, LString, Nat};
+use lean_types::Boxed;
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
@@ -13,6 +15,7 @@ use lean_types::lean::compiler::lcnf::basic::{
     LetValue, LetValueView, LitValue, LitValueView, Param, ParamApi as _, Purity,
     SignatureApi as _,
 };
+use lean_types::lean::data::options::Option as LeanOption;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::local_context::LocalContext;
@@ -61,8 +64,9 @@ struct PP<'m, 'a> {
     lctx: LocalContext,
 }
 
-fn opt(m: &CompilerM<'_>, parts: &[&str]) -> bool {
-    crate::core::rt::options::get_bool(m.inner().options(), &name(parts), false)
+/// `opt.get (← getOptions)`.
+fn opt(m: &CompilerM<'_>, opt: &LeanOption<Boxed<bool>>) -> bool {
+    crate::data::data::options::get(m.inner().options(), opt)
 }
 
 impl PP<'_, '_> {
@@ -101,7 +105,7 @@ impl PP<'_, '_> {
             ArgView::Erased => Ok(text("◾")),
             ArgView::Fvar { fvar_id } => self.fvar(fvar_id),
             ArgView::Type { expr, .. } => {
-                if opt(self.m, &["pp", "explicit"]) {
+                if opt(self.m, pp::EXPLICIT.get()) {
                     let simple = match expr.view() {
                         ExprView::Const { .. } | ExprView::Fvar { .. } => true,
                         ExprView::Sort { u } => {
@@ -211,7 +215,7 @@ impl PP<'_, '_> {
     /// `ppParam param`.
     fn param(&mut self, p: &Param) -> Res<Format> {
         let borrow = if p.borrow() { "@&" } else { "" };
-        if opt(self.m, &["pp", "funBinderTypes"]) {
+        if opt(self.m, pp::FUN_BINDER_TYPES.get()) {
             let ty = self.expr(p.r#type())?;
             Ok(slean_init::core_data::init::data::format::basic::paren(
                 cat([fmt_name(p.binder_name()), text(" : "), text(borrow), ty]),
@@ -237,7 +241,7 @@ impl PP<'_, '_> {
 
     /// `ppLetDecl letDecl`.
     fn let_decl(&mut self, d: &LetDecl) -> Res<Format> {
-        if opt(self.m, &["pp", "letVarTypes"]) {
+        if opt(self.m, pp::LET_VAR_TYPES.get()) {
             let ty = self.expr(d.r#type())?;
             let v = self.let_value(d.value())?;
             Ok(cat([
@@ -362,7 +366,7 @@ impl PP<'_, '_> {
                 Ok(cat([text("goto "), f, self.args(args)?]))
             }
             CodeView::Unreach { r#type } => {
-                if opt(self.m, &["pp", "all"]) {
+                if opt(self.m, pp::PP_ALL.get()) {
                     Ok(cat([text("⊥ : "), self.expr(r#type)?]))
                 } else {
                     Ok(text("⊥"))
@@ -378,7 +382,7 @@ impl PP<'_, '_> {
                 ..
             } => {
                 let x = self.fvar(fvar_id)?;
-                let head = if opt(self.m, &["pp", "letVarTypes"]) {
+                let head = if opt(self.m, pp::LET_VAR_TYPES.get()) {
                     let t = self.expr(ty)?;
                     let yv = self.fvar(y)?;
                     cat([

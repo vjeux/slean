@@ -68,6 +68,17 @@ fn write_short(out: &mut String, a: &[u64], width: usize) {
     }
 }
 
+/// The number that `digits` say in decimal, if there are at most 19: `None` if there are more or none, or another byte than
+/// a digit.
+#[inline]
+pub fn word_from_decimal(digits: &[u8]) -> Option<u64> {
+    if !(1..=DIGITS).contains(&digits.len()) {
+        return None;
+    }
+    let more = |n: u64, d: &u8| d.is_ascii_digit().then(|| 10 * n + u64::from(d - b'0'));
+    digits.iter().try_fold(0, more)
+}
+
 /// The number that `digits` say in decimal: `None` if there is none, or another byte than a digit.
 pub fn from_decimal(digits: &[u8]) -> Option<Vec<u64>> {
     if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
@@ -184,6 +195,26 @@ mod tests {
         }
         for no in ["", "-1", "+1", "1_0", " 1", "1 ", "0x1", "١"] {
             assert_eq!(from_decimal(no.as_bytes()), None, "{no:?}");
+            assert_eq!(word_from_decimal(no.as_bytes()), None, "{no:?}");
+        }
+    }
+
+    /// spec 010 FR2: up to 19 digits, which a word always holds, are the number that they are as a long number's; more
+    /// aren't read so, zeros in front of them or not.
+    #[test]
+    fn a_word_s_digits_are_the_number_s() {
+        for len in 1..=25 {
+            for digits in ["0", "1", "9", "0000000001234567890"].map(|d| d.repeat(len)) {
+                let digits = &digits[..len];
+                let word = word_from_decimal(digits.as_bytes());
+                let long = from_decimal(digits.as_bytes()).expect("digits");
+                assert_eq!(word.is_some(), len <= DIGITS, "{digits}");
+                assert_eq!(
+                    word.map(|n| trimmed(vec![n])),
+                    word.map(|_| long),
+                    "{digits}"
+                );
+            }
         }
     }
 }

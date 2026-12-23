@@ -1,0 +1,64 @@
+A key of `realizeValue`'s with a `==` and a `hash` of the user's own that end with an error (a function without
+an implementation), called by a precompiled library while it looks a value up: the evaluation reports the error,
+and the file goes on (spec 015 FR90).
+
+--! fails
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Use"]
+
+[[lean_lib]]
+name = "Values"
+precompileModules = true
+
+[[lean_lib]]
+name = "Use"
+--! file Values.lean
+import Lean
+open Lean Meta
+
+structure Value where
+  n : Nat
+deriving TypeName, Inhabited
+
+/-- The values of the keys `ks` for a constant of an import, added up. (Compiled for any type of keys: Lean's own
+function is specialized here, and only here.) -/
+@[noinline, nospecialize] def values {α : Type} [BEq α] [Hashable α] [TypeName α] (n : α → Nat) (ks : List α) :
+    MetaM Nat := do
+  let mut sum := 0
+  for k in ks do
+    sum := sum + (← realizeValue ``Nat.add k (return Value.mk (n k * 10))).n
+  return sum
+
+unsafe def runUnsafe (act : MetaM Nat) : Nat :=
+  match unsafeIO do
+    let env ← importModules #[{ module := `Init.Prelude }] {}
+    let (n, _) ← act.run'.toIO { fileName := "", fileMap := default } { env }
+    return n with
+  | .ok n => n
+  | .error e => panic! toString e
+/-- `act` run while an expression is evaluated. -/
+@[implemented_by runUnsafe] opaque run (act : MetaM Nat) : Nat
+--! alone Values.lean
+--! file Use.lean
+import Values
+@[extern "no_such_function"] opaque missing (n : Nat) : Nat
+
+structure Key where
+  n : Nat
+deriving TypeName
+instance : BEq Key := ⟨fun a b => if a.n == 0 then missing b.n == 0 else a.n == b.n⟩
+instance : Hashable Key := ⟨fun a => if a.n == 100 then (missing 3).toUInt64 else 7⟩
+
+def asks (ns : List Nat) : Nat := run (values Key.n (ns.map Key.mk))
+example : asks [1, 2, 1] = 40 := by native_decide
+#eval asks [1, 2, 1]
+-- `==` fails, then `hash`
+#eval asks [1, 2, 0]
+example : asks [1, 2, 0] = 30 := by native_decide
+#eval asks [1, 100]
+#eval asks [1, 2, 1]
+#eval "the last command"
+--! step asked again
+--! fails
+--! edit Use.lean: "the last command" ==> "the last command, again"

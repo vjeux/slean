@@ -8,11 +8,10 @@
 //! as `goCache` does. So `bitblastWithCache` (CEGAR's incremental bitblasting) builds Lean's AIG
 //! and cache with no compiled circuit of Std's.
 
-use super::substructure::instances;
-use crate::sat::lean_std::sat::aig::cached::{Builder, R};
+use crate::sat::lean_std::sat::aig::cached::{Builder, to_ref};
 use lean_obj::{LArray, Nat, Obj, Value};
-use lean_types::init::prelude::Fin;
-use lean_types::lean_std::sat::aig::basic::{AIG, Entrypoint, EntrypointApi, Ref};
+use lean_types::init::prelude::{Fin, Hashable};
+use lean_types::lean_std::sat::aig::basic::{AIG, Entrypoint, EntrypointApi};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{BVBit, BVBitApi, BVPred};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::{
     Cache, WithCache, WithCacheApi,
@@ -22,26 +21,25 @@ use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl:
 };
 use slean_rt::containers::hash_map::raw;
 use slean_rt::containers::key::KeyOps;
-use slean_sat::aig::{AigOps, Fanin};
+use slean_sat::aig::{AigOps, Fanin, Node, Nodes};
 use slean_sat::bitblast::{BvBit, BvId, ExprCache};
 use slean_sat_lean::bitblast::Reader;
 
-fn fanin(r: R) -> Fanin {
-    Fanin::new(r.gate, r.invert)
-}
-
-fn r(f: Fanin) -> R {
-    R {
-        gate: f.gate(),
-        invert: f.invert(),
-    }
-}
-
 /// Lean's AIG, as slean-sat's circuits extend it.
-struct LeanAig<'a> {
+pub(super) struct LeanAig<'a> {
     b: Builder<'a>,
     /// Who read the predicate: its variables' indices ([`Reader::number_of`]).
     reader: &'a Reader,
+}
+
+impl Nodes for LeanAig<'_> {
+    fn node(&self, i: u64) -> Node {
+        self.b.node(i)
+    }
+
+    fn size(&self) -> usize {
+        self.b.size()
+    }
 }
 
 impl AigOps for LeanAig<'_> {
@@ -54,15 +52,15 @@ impl AigOps for LeanAig<'_> {
             Nat::from_u64(a.w),
             Fin::from_obj(Nat::from_u64(a.idx).into_obj()),
         );
-        fanin(self.b.atom(bit.into_obj()))
+        self.b.mk_atom(bit.into_obj())
     }
 
-    fn mk_gate(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin {
-        fanin(self.b.gate(r(lhs), r(rhs)))
+    fn find_gate(&self, lhs: Fanin, rhs: Fanin) -> Option<u64> {
+        self.b.find_gate(lhs, rhs)
     }
 
-    fn get_constant(&self, f: Fanin) -> Option<bool> {
-        self.b.constant(r(f))
+    fn add_gate(&mut self, lhs: Fanin, rhs: Fanin) -> u64 {
+        self.b.add_gate(lhs, rhs)
     }
 }
 
@@ -157,7 +155,7 @@ impl KeyOps for Keys {
 
 /// Lean's `BVExpr.Cache` (its map, `Std.DHashMap Cache.Key (fun k => Vector Fanin k.w)`), as
 /// slean-sat's bitblaster reads and extends it: an expression's key is its first object read.
-struct LeanCache<'r> {
+pub(super) struct LeanCache<'r> {
     reader: &'r Reader,
     map: Obj,
 }
@@ -209,20 +207,33 @@ pub fn bitblast(aig: AIG<BVBit>, input: WithCache<BVPred>) -> Return {
 /// extended AIG, and the extended cache.
 pub fn bitblast_pred(aig: AIG<BVBit>, pred: &BVPred, cache: Cache) -> Return {
     let mut reader = Reader::default();
-    let p = reader
-        .pred(pred)
-        .expect("bv_decide: a bit vector of more than 2^32 bits");
-    let (hash, deq) = instances();
+    let p = reader.pred(pred);
+    let p = p.unwrap_or_else(|| slean_sat_lean::bitblast::too_long());
+    extend(&reader, aig, cache, |g, c| {
+        slean_sat::bitblast::bitblast_pred(reader.problem(), p, g, c)
+    })
+}
+
+/// `aig` and `cache` with what `blast` adds of what `reader` has read, and the reference it gives.
+pub(super) fn extend(
+    reader: &Reader,
+    aig: AIG<BVBit>,
+    cache: Cache,
+    blast: impl FnOnce(&mut LeanAig<'_>, &mut LeanCache<'_>) -> Fanin,
+) -> Return {
+    use crate::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic as bv;
+    let hash = Hashable::from_obj(bv::inst_hashable_bv_bit());
+    let deq = bv::inst_decidable_eq_bv_bit().into_obj();
     let mut g = LeanAig {
         b: Builder::new(&hash, &deq, lean_obj::retype(aig)),
-        reader: &reader,
+        reader,
     };
     let mut c = LeanCache {
-        reader: &reader,
+        reader,
         map: cache.into_obj(),
     };
-    let out = slean_sat::bitblast::bitblast_pred(reader.problem(), p, &mut g, &mut c);
+    let out = blast(&mut g, &mut c);
     let aig: AIG<BVBit> = lean_obj::retype(g.b.finish());
-    let r: Ref<BVBit> = lean_obj::retype(r(out).to_ref());
-    Return::mk(Entrypoint::mk(aig, r).into_obj(), Cache::from_obj(c.map))
+    let entry = Entrypoint::mk(aig, to_ref(out));
+    Return::mk(entry.into_obj(), Cache::from_obj(c.map))
 }

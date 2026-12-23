@@ -301,11 +301,11 @@ static SORRY_AX: LeanLazy<Name> = LeanLazy::new(|| name_of(&["sorryAx"]));
 #[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.useProofAsSorry", boxed, repr(x0 = u8))]
 pub fn use_proof_as_sorry(m: &mut lean_types::monad::CoreM<'_>, k: DefKind) -> Result<bool> {
     use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::data::options::OptionApi as _;
+
     if def_kind_is_theorem(k) {
         let opts = crate::env::core_m_ops::checked_options(m.ctx());
         let decl = crate::lean_globals::lean::elab::mutual_def::PROOF_AS_SORRY.get();
-        if crate::elab::options::get_bool_option(&opts, decl.name(), decl.def_value().get()) {
+        if crate::data::data::options::get(&opts, decl) {
             let env = m.with_state(|s| s.env().clone());
             if crate::env::environment::contains(env, SORRY_AX.get().clone(), false) {
                 return Ok(true);
@@ -1353,16 +1353,12 @@ fn elab_fun_value_core(
     vars: &LArray<Expr>,
     sc: &lean_types::lean::elab::command::scope::Scope,
 ) -> Result<Expr> {
-    use lean_types::lean::data::options::OptionApi;
     let view = header.to_def_view().clone();
     let data = header.to_def_view_elab_header_data().clone();
     let val_stx = decl_val_to_term(m, view.value().clone(), data.r#type().clone())?;
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-    let old_sec = crate::lean_globals::lean::elab::mutual_def::OLD_SECTION_VARS
-        .get()
-        .clone();
-    let old_section_vars =
-        crate::elab::options::get_bool_option(&opts, old_sec.name(), old_sec.def_value().get());
+    let old_sec = crate::lean_globals::lean::elab::mutual_def::OLD_SECTION_VARS.get();
+    let old_section_vars = crate::data::data::options::get(&opts, old_sec);
     let (h, sc2) = (header.clone(), sc.clone());
     let k = move |m: &mut TermM<'_>, vars: LArray<Expr>| -> Result<Expr> {
         elab_fun_value_in_vars(m, &h, vars, &sc2, val_stx.clone())
@@ -2702,7 +2698,6 @@ pub fn log_goals_accomplished_snapshot_task(
     views: LArray<DefView>,
     defs_parsed_snap: lean_types::lean::elab::def_view::DefsParsedSnapshot,
 ) -> Result<()> {
-    use lean_types::lean::data::options::OptionApi;
     use lean_types::lean::elab::def_view::{
         DefParsedApi, DefsParsedSnapshotApi, HeaderProcessedSnapshotApi,
     };
@@ -2713,9 +2708,8 @@ pub fn log_goals_accomplished_snapshot_task(
     use lean_types::lean::message::BaseMessageApi;
     use lean_types::lean::util::trace::{TraceState, TraceStateApi};
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-    let in_server = crate::lean_globals::lean::core_m::IN_SERVER.get().clone();
-    if !crate::elab::options::get_bool_option(&opts, in_server.name(), in_server.def_value().get())
-    {
+    let in_server = crate::lean_globals::lean::core_m::IN_SERVER.get();
+    if !crate::data::data::options::get(&opts, in_server) {
         return Ok(());
     }
     let views: Vec<(lean_types::init::prelude::Syntax, DefKind)> = views
@@ -3024,7 +3018,6 @@ fn elab_mutual_def_go_body(
         >,
     >,
 ) -> Result<()> {
-    use lean_types::lean::data::options::OptionApi;
     use lean_types::lean::elab::attributes::AttributeApi;
     use lean_types::lean::elab::decl_modifiers::{ExpandDeclIdResultApi, ModifiersApi};
     use lean_types::lean::elab::def_view::DefViewElabHeaderDataApi;
@@ -3071,7 +3064,7 @@ fn elab_mutual_def_go_body(
     }
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
     let opt_bool = |o: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>| {
-        crate::elab::options::get_bool_option(&opts, o.name(), o.def_value().get())
+        crate::data::data::options::get(&opts, o)
     };
     if views.len() == 1 && expanded.len() == 1 {
         let view = views.get(0).cloned().expect("a view");
@@ -3368,7 +3361,7 @@ fn finish_elab_in_funs(
     };
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
     let opt_bool = |o: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>| {
-        crate::elab::options::get_bool_option(&opts, o.name(), o.def_value().get())
+        crate::data::data::options::get(&opts, o)
     };
     let warn_expose_on_private =
         opt_bool(crate::lean_globals::lean::elab::mutual_def::EXPOSE_ON_PRIVATE.get());
@@ -3486,7 +3479,6 @@ fn finish_elab_core(
     headers: LArray<DefViewElabHeader>,
     fun_fvars: LArray<Expr>,
 ) -> Result<()> {
-    use lean_types::lean::data::options::OptionApi;
     use lean_types::lean::elab::attributes::AttributeApi;
     use lean_types::lean::elab::decl_modifiers::ModifiersApi;
     use lean_types::lean::elab::def_view::{DefViewApi as _, DefViewElabHeaderDataApi};
@@ -3604,9 +3596,7 @@ fn finish_elab_core(
         m.inner().ctx().local_instances().clone(),
     );
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-    let old_sec = crate::lean_globals::lean::elab::mutual_def::OLD_SECTION_VARS
-        .get()
-        .clone();
+    let old_sec = crate::lean_globals::lean::elab::mutual_def::OLD_SECTION_VARS.get();
     let all_theorems = headers
         .iter()
         .all(|h| def_kind_is_theorem(h.to_def_view().kind()));
@@ -3689,9 +3679,7 @@ fn finish_elab_core(
             .map_err(|e| e.into_obj())
         },
     );
-    if all_theorems
-        && !crate::elab::options::get_bool_option(&opts, old_sec.name(), old_sec.def_value().get())
-    {
+    if all_theorems && !crate::data::data::options::get(&opts, old_sec) {
         // `check := false`: no repeated checks
         with_header_sec_vars(m, vars, sc, &headers, k.into_obj(), false)?;
     } else {
@@ -3941,7 +3929,6 @@ pub fn elab_mutual_def_elab_async(
     decl_id: lean_types::lean::elab::decl_modifiers::ExpandDeclIdResult,
 ) -> Result<()> {
     use crate::core::rt::CoreOps;
-    use lean_types::lean::data::options::OptionApi;
     use lean_types::lean::elab::decl_modifiers::{ExpandDeclIdResultApi, ModifiersApi};
     use lean_types::lean::elab::def_view::DefViewElabHeaderDataApi;
     use lean_types::lean::elab::info_tree::types::{InfoStateApi, InfoTree, InfoTreeApi};
@@ -3953,7 +3940,7 @@ pub fn elab_mutual_def_elab_async(
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
     let private_in_public = {
         let o = crate::lean_globals::lean::resolve_name::PRIVATE_IN_PUBLIC.get();
-        crate::elab::options::get_bool_option(&opts, o.name(), o.def_value().get())
+        crate::data::data::options::get(&opts, o)
     };
     let exported_kind = if !is_private || private_in_public {
         LOption::some(lean_types::Boxed::new(ConstantKind::Axiom))
@@ -4144,7 +4131,6 @@ fn elab_async_commit_signature(
     header: &DefViewElabHeader,
     async_res: &lean_types::lean::environment::AddConstAsyncResult,
 ) -> Result<()> {
-    use lean_types::lean::data::options::OptionApi;
     use lean_types::lean::elab::def_view::DefViewElabHeaderDataApi;
     let ty = crate::meta::binding::exports::mk_forall_fvars(
         m.inner_mut(),
@@ -4201,7 +4187,7 @@ fn elab_async_commit_signature(
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
     let let_to_have = {
         let o = crate::lean_globals::lean::elab::pre_definition::basic::LET_TO_HAVE.get();
-        crate::elab::options::get_bool_option(&opts, o.name(), o.def_value().get())
+        crate::data::data::options::get(&opts, o)
     };
     let ty = if let_to_have {
         let id = header.to_def_view().decl_id().clone();
@@ -4314,7 +4300,7 @@ fn deferred_finish_elab(
         use crate::core::rt::CoreOps as _;
         m.inner_mut().inner_mut().options().clone()
     };
-    if !crate::data::data::options::get_bool(&opts, &name_of(&["Elab", "inServer"]), false) {
+    if !crate::data::data::options::get(&opts, crate::lean_globals::lean::core_m::IN_SERVER.get()) {
         return None;
     }
     // the elaboration runs on a request's thread: what it captures is shared

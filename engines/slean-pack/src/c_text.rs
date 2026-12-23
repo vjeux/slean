@@ -7,6 +7,10 @@
 //! The bytes: [`MAGIC`], the text's length (8 bytes, little-endian) and its bytes compressed
 //! (zstd).
 
+use crate::format::SectionKind;
+use crate::lake_traces;
+use std::path::Path;
+
 /// The section's first bytes (its layout's version in the last).
 pub const MAGIC: [u8; 8] = *b"SLNCTXT1";
 
@@ -19,7 +23,7 @@ pub fn section(text: &[u8]) -> Result<crate::write::Section, String> {
     bytes.extend_from_slice(&(text.len() as u64).to_le_bytes());
     bytes.extend(zstd::bulk::compress(text, 1).map_err(|e| format!("a module's C: {e}"))?);
     Ok(crate::write::Section {
-        kind: crate::format::SectionKind::CText,
+        kind: SectionKind::CText,
         level: 0,
         rows: 1,
         bytes,
@@ -38,16 +42,17 @@ pub fn decode(section: &[u8]) -> Option<Vec<u8>> {
     (text.len() == len).then_some(text)
 }
 
-/// The C of the module the pack `held` is; `None` when it holds none: a package's pack, a `.slean`
-/// written before packs held C, or an empty one.
-pub fn of(held: &crate::held::Held) -> Option<Vec<u8>> {
-    let crate::held::Held::Own(pack) = held else {
-        return None;
-    };
-    decode(&crate::lake_traces::read_slot(
-        pack,
-        crate::format::SectionKind::CText,
-    )?)
+/// The C of the module whose own pack is at `pack`; `None` when that holds none: a package's pack, a `.slean` written
+/// before packs held C, or an empty one; and when it isn't the one that [`id`] stands for.
+pub fn of(pack: &Path) -> Option<Vec<u8>> {
+    let bytes = lake_traces::read_slot(pack, SectionKind::CText)?;
+    let is_its = id(pack) == Some(crate::write::section_id(&bytes));
+    is_its.then(|| decode(&bytes)).flatten()
+}
+
+/// What stands for the C that [`of`] gives, none of it read.
+pub fn id(pack: &Path) -> Option<[u8; 16]> {
+    lake_traces::slot_id(pack, SectionKind::CText)
 }
 
 #[cfg(test)]

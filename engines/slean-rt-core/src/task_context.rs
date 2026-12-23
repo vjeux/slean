@@ -34,7 +34,7 @@ pub fn set_task_context_hooks(hooks: TaskContextHooks) -> bool {
     HOOKS.set(hooks).is_ok()
 }
 
-fn contexts() -> std::sync::MutexGuard<'static, Option<HashMap<usize, usize>>> {
+fn contexts() -> slean_base::sync::MutexGuard<'static, Option<HashMap<usize, usize>>> {
     CONTEXTS.lock().unwrap_or_else(|e| e.into_inner())
 }
 

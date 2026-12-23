@@ -20,7 +20,7 @@
 
 use crate::format::{Codec, SectionKind};
 use crate::format::{DIR_ENTRY_LEN, HEADER_LEN, MAGIC as PACK_MAGIC, REVISION, SECTION_ALIGN};
-use crate::held::Own;
+use crate::held::{Now, Own, own_by};
 use slean_base::file::{FileId, time_of};
 use slean_base::part::Part;
 use slean_base::sync::{Arc, Mutex};
@@ -195,13 +195,14 @@ fn entry(kind: SectionKind, rows: u64, offset: u64, bytes: &[u8]) -> [u8; DIR_EN
     e
 }
 
-/// A raw pack's directory entry of a [`TRAILING`] kind: where it is, the section's place, where
+/// A raw pack's directory entry of a [`TRAILING`] kind: where it is, the section's place and its id, where
 /// the sections before it end (the others, and the trailing ones before it), and the entries of
 /// the trailing ones after it.
 struct Slot {
     entry_at: u64,
     offset: u64,
     stored: u64,
+    id: [u8; 16],
     before_end: u64,
     later: Vec<(u64, SectionKind)>,
 }
@@ -228,6 +229,8 @@ fn slot(mut f: &std::fs::File, kind: SectionKind) -> Option<Slot> {
         || !crate::raw::is_ours(&head)
         || head[13] != Codec::Raw as u8
         || u32_at(&head, 80) != 0
+        // (which module's would it be?)
+        || (kind == SectionKind::CText && crate::raw::is_package(&head))
     {
         return None;
     }
@@ -251,12 +254,15 @@ fn slot(mut f: &std::fs::File, kind: SectionKind) -> Option<Slot> {
         let at = (HEADER_LEN + i * DIR_ENTRY_LEN) as u64;
         let k = u16::from_le_bytes([e[0], e[1]]);
         match TRAILING.iter().position(|t| *t as u16 == k) {
-            Some(j) if j == me => found = Some((at, offset, stored)),
+            Some(j) if j == me => {
+                let id: [u8; 16] = e[40..56].try_into().expect("16 bytes");
+                found = Some((at, offset, stored, id));
+            }
             Some(j) if j > me => later.push((at, TRAILING[j])),
             _ => before_end = before_end.max(end),
         }
     }
-    let (entry_at, offset, stored) = found?;
+    let (entry_at, offset, stored, id) = found?;
     let before_end = before_end
         .div_ceil(SECTION_ALIGN as u64)
         .checked_mul(SECTION_ALIGN as u64)?;
@@ -264,6 +270,7 @@ fn slot(mut f: &std::fs::File, kind: SectionKind) -> Option<Slot> {
         entry_at,
         offset,
         stored,
+        id,
         before_end,
         later,
     })
@@ -341,8 +348,6 @@ pub fn without_lake_records(bytes: &[u8]) -> Vec<u8> {
     out
 }
 
-/// The bytes of the section of [`TRAILING`] kind `kind` of the raw pack at `path` (observed as a
-/// read: spec 031 FR106); `None` when it is not a raw pack or has no such section.
 /// The section of [`TRAILING`] kind `kind` of the raw pack at `path`, mapped (the whole file
 /// read-only, with the section's range in it): a large section's bytes stay the file's pages,
 /// which the kernel can drop, rather than a copy in the process's heap (a package pack's `Ilean`
@@ -363,6 +368,15 @@ pub fn map_slot(
     (end <= map.len()).then_some((map, start..end))
 }
 
+/// The id of the section of [`TRAILING`] kind `kind` of the raw pack at `path`, which stands for its bytes: the pack's
+/// content id says nothing of them.
+pub fn slot_id(path: &Path, kind: SectionKind) -> Option<[u8; 16]> {
+    let f = slean_base::observe::open(path).ok()?;
+    Some(slot(&f, kind)?.id)
+}
+
+/// The bytes of the section of [`TRAILING`] kind `kind` of the raw pack at `path` (observed as a
+/// read: spec 031 FR106); `None` when it is not a raw pack or has no such section.
 pub fn read_slot(path: &Path, kind: SectionKind) -> Option<Vec<u8>> {
     let mut f = slean_base::observe::open(path).ok()?;
     let s = slot(&f, kind)?;
@@ -527,7 +541,7 @@ fn holder(path: &Path) -> Option<(Holder, String)> {
                 Own::Pack(own) => {
                     return records_of(&own, Whose::Own).map(|_| (Holder::Own(own), rel));
                 }
-                Own::Apart | Own::Other(_) => return None,
+                Own::Files | Own::Nothing | Own::Other(_) => return None,
                 Own::Unsaid => {}
             },
             Holder::Package(pack) => {
@@ -546,7 +560,7 @@ fn own_files(own: &Path) -> Own {
     let packs = || PACKS.lock().unwrap_or_else(|e| e.into_inner());
     let known = packs().as_ref().and_then(|p| p.own.get(own).cloned());
     known.unwrap_or_else(|| {
-        let says = crate::held::own_observed(&Part::Olean.beside(own));
+        let says = own_by(&Part::Olean.beside(own), &crate::held::Observed);
         let mut packs = packs();
         let packs = packs.get_or_insert_with(Packs::default);
         packs.own.insert(own.to_path_buf(), says.clone());
@@ -682,9 +696,9 @@ pub fn get_now(path: &Path) -> Option<Record> {
     let (build, pkg, rel) = split(path)?;
     for h in packs_of(&build, module_of(&rel)?) {
         match h {
-            Holder::Own(own) => match crate::held::own_of(&Part::Olean.beside(&own)) {
+            Holder::Own(own) => match own_by(&Part::Olean.beside(&own), &Now) {
                 Own::Pack(own) => return read_pack(&own)?.remove(&rel),
-                Own::Apart | Own::Other(_) => return None,
+                Own::Files | Own::Nothing | Own::Other(_) => return None,
                 Own::Unsaid => {}
             },
             Holder::Package(pack) => {
@@ -998,7 +1012,14 @@ mod tests {
         let ((with, id), (without, same_id)) =
             (pack("A.slean", Some(b"int a;\n")), pack("B.slean", None));
         assert_eq!(id, same_id);
-        let c = |p: &Path| crate::c_text::of(&crate::held::Held::Own(p.to_path_buf()));
+        let c = |p: &Path| crate::c_text::of(p);
+        // (a package's pack says nobody's C)
+        let of_package = d.join("package.slean");
+        let mut bytes = std::fs::read(&with).unwrap();
+        bytes[crate::format::PROFILE_AT] = crate::format::Profile::Package as u8;
+        std::fs::write(&of_package, bytes).unwrap();
+        assert!(c(&with).is_some() && crate::c_text::id(&with).is_some());
+        assert!(c(&of_package).is_none() && crate::c_text::id(&of_package).is_none());
         for n in [1000, 3, 50] {
             let records: Records = (0..n)
                 .map(|i| (format!("lib/lean/{i}.trace"), rec(&[i as u8; 40], (i, 0))))

@@ -1,216 +1,120 @@
-//! Lean's LRAT printers (`LRAT.lratProofToString`, `LRAT.lratProofToBinary`, Parser.lean) and a
-//! [`Sink`] that records what a parser reports, for round-trip and differential tests of
-//! [`super::parse`].
+//! For tests of [`super::parse`]: what the model's proofs are as steps, and a [`Sink`] that records what a parser reports.
 
-use super::model::Action;
-use super::parse::Sink;
-use super::problem::{Int, Nat, Unsupported};
-use std::fmt::Write as _;
+use super::model::{self, Action};
+use super::numbers::{self, Nat, Numbers};
+use super::parse::{Groups, Sink, Step};
+use super::problem::Unsupported;
+use super::{Binary, Text};
 
-/// `LRAT.lratProofToString`: one line per action (`1 d` for deletions: their step id does not
-/// matter).
-pub fn to_text(proof: &[Action]) -> String {
-    let mut s = String::new();
-    let ids = |s: &mut String, xs: &[u128]| {
-        for x in xs {
-            let _ = write!(s, "{x} ");
-        }
-    };
-    let lits = |s: &mut String, xs: &[i128]| {
-        for x in xs {
-            let _ = write!(s, "{x} ");
-        }
-    };
+/// Each action of `proof` into `sink`. With what its big numbers are.
+pub fn each(proof: &[Action], sink: &mut impl Sink) -> Numbers {
+    let mut numbers = Numbers::default();
     for a in proof {
-        match a {
-            Action::AddEmpty { id, hints } => {
-                let _ = write!(s, "{id} 0 ");
-                ids(&mut s, hints);
-                s.push('0');
-            }
-            Action::AddRup { id, clause, hints } => {
-                let _ = write!(s, "{id} ");
-                lits(&mut s, clause);
-                s.push_str("0 ");
-                ids(&mut s, hints);
-                s.push('0');
-            }
+        let mut words = |ns: &[u128]| -> Vec<u64> {
+            let word = |&n| numbers.word(Nat::Big(&model::limbs(n)));
+            ns.iter().map(word).collect()
+        };
+        let (id, literals, hints, groups): (_, &[i128], _, &[(u128, Vec<u128>)]) = match a {
+            Action::AddEmpty { id, hints } => (*id, &[], hints, &[]),
+            Action::AddRup { id, clause, hints } => (*id, clause, hints, &[]),
             Action::AddRat {
                 id,
                 clause,
                 hints,
                 rat_hints,
                 ..
-            } => {
-                let _ = write!(s, "{id} ");
-                lits(&mut s, clause);
-                s.push_str("0 ");
-                ids(&mut s, hints);
-                for (rid, hs) in rat_hints {
-                    let _ = write!(s, "-{rid} ");
-                    ids(&mut s, hs);
-                }
-                s.push('0');
-            }
-            Action::Del { ids: xs } => {
-                s.push_str("1 d ");
-                ids(&mut s, xs);
-                s.push('0');
-            }
-        }
-        s.push('\n');
-    }
-    s
-}
-
-/// `lratProofToBinary.variableLengthEncode`.
-fn varint(out: &mut Vec<u8>, mut v: u64) {
-    while v != 0 {
-        let chunk = if v > 127 {
-            (v as u8 & 127) | 128
-        } else {
-            v as u8 & 127
+            } => (*id, clause, hints, rat_hints),
+            Action::Del { ids } => (0, &[], ids, &[]),
         };
-        out.push(chunk);
-        v >>= 7;
+        let (id, hints) = (words(&[id])[0], words(hints));
+        let mut flat = Vec::new();
+        for (group, hints) in groups {
+            flat.extend(words(&[*group]));
+            flat.push(hints.len() as u64);
+            flat.extend(words(hints));
+        }
+        let mut clause = Vec::new();
+        for &l in literals {
+            let word = words(&[l.unsigned_abs()])[0] as i64;
+            clause.push(if l > 0 { word } else { -word });
+        }
+        let (clause, hints) = (&clause[..], &hints[..]);
+        let step = match a {
+            Action::AddEmpty { .. } => Step::AddEmpty { id, hints },
+            Action::AddRup { .. } => Step::AddRup { id, clause, hints },
+            Action::AddRat { pivot, .. } => Step::AddRat {
+                id,
+                clause,
+                pivot: (words(&[pivot.0])[0], pivot.1),
+                hints,
+                groups: Groups(&flat),
+            },
+            Action::Del { .. } => Step::Del { ids: hints },
+        };
+        sink.step(step, &numbers).expect("a sink without a limit");
     }
+    numbers
 }
 
-/// `lratProofToBinary.addInt` (numbers must fit 63 bits).
-fn add_int(out: &mut Vec<u8>, i: i128) {
-    let mapped = if i > 0 {
-        2 * i.unsigned_abs()
-    } else {
-        2 * i.unsigned_abs() + 1
-    };
-    varint(out, mapped as u64);
+/// `LRAT.lratProofToString`.
+pub fn to_text(proof: &[Action]) -> String {
+    let mut text = Text::default();
+    each(proof, &mut text);
+    text.into_string()
 }
 
 /// `LRAT.lratProofToBinary`.
 pub fn to_binary(proof: &[Action]) -> Vec<u8> {
-    let mut out = Vec::new();
-    for a in proof {
-        match a {
-            Action::AddEmpty { id, hints } => {
-                out.push(b'a');
-                add_int(&mut out, *id as i128);
-                out.push(0);
-                hints.iter().for_each(|&h| add_int(&mut out, h as i128));
-                out.push(0);
-            }
-            Action::AddRup { id, clause, hints } => {
-                out.push(b'a');
-                add_int(&mut out, *id as i128);
-                clause.iter().for_each(|&l| add_int(&mut out, l));
-                out.push(0);
-                hints.iter().for_each(|&h| add_int(&mut out, h as i128));
-                out.push(0);
-            }
-            Action::AddRat {
-                id,
-                clause,
-                hints,
-                rat_hints,
-                ..
-            } => {
-                out.push(b'a');
-                add_int(&mut out, *id as i128);
-                clause.iter().for_each(|&l| add_int(&mut out, l));
-                out.push(0);
-                hints.iter().for_each(|&h| add_int(&mut out, h as i128));
-                for (rid, hs) in rat_hints {
-                    add_int(&mut out, -(*rid as i128));
-                    hs.iter().for_each(|&h| add_int(&mut out, h as i128));
-                }
-                out.push(0);
-            }
-            Action::Del { ids } => {
-                out.push(b'd');
-                ids.iter().for_each(|&h| add_int(&mut out, h as i128));
-                out.push(0);
-            }
-        }
-    }
-    out
+    let mut binary = Binary::default();
+    each(proof, &mut binary);
+    binary.bytes
 }
 
-/// A [`Sink`] printing each action on one line, numbers beyond 64 bits as `B`: the form the Lean
-/// differential driver prints `parseLRATProof`'s result in.
+/// A [`Sink`] printing each action on one line: the form the Lean differential driver prints
+/// `parseLRATProof`'s result in.
 #[derive(Default)]
 pub struct Recorder(pub String);
 
-fn nat(s: &mut String, n: Nat) {
-    match n {
-        Nat::Small(v) => {
-            let _ = write!(s, " {v}");
-        }
-        Nat::Big => s.push_str(" B"),
-    }
-}
-
-fn int(s: &mut String, i: Int) {
-    match i {
-        Int::Small(v) => {
-            let _ = write!(s, " {v}");
-        }
-        Int::Big { .. } => s.push_str(" B"),
-    }
-}
-
 impl Sink for Recorder {
-    fn add_empty(&mut self, id: Nat, rup_hints: &[Nat]) -> Result<(), Unsupported> {
-        let s = &mut self.0;
-        s.push('e');
-        nat(s, id);
-        s.push_str(" ;");
-        rup_hints.iter().for_each(|&h| nat(s, h));
-        s.push('\n');
-        Ok(())
-    }
-
-    fn add_rup(&mut self, id: Nat, clause: &[Int], rup_hints: &[Nat]) -> Result<(), Unsupported> {
-        let s = &mut self.0;
-        s.push('r');
-        nat(s, id);
-        s.push_str(" ;");
-        clause.iter().for_each(|&l| int(s, l));
-        s.push_str(" ;");
-        rup_hints.iter().for_each(|&h| nat(s, h));
-        s.push('\n');
-        Ok(())
-    }
-
-    fn add_rat(
-        &mut self,
-        id: Nat,
-        clause: &[Int],
-        pivot: (Nat, bool),
-        rup_hints: &[Nat],
-        rat_hints: &[(Nat, Vec<Nat>)],
-    ) -> Result<(), Unsupported> {
-        let s = &mut self.0;
-        s.push('t');
-        nat(s, id);
-        s.push_str(" ;");
-        clause.iter().for_each(|&l| int(s, l));
-        s.push_str(" ;");
-        nat(s, pivot.0);
-        s.push_str(if pivot.1 { " 1 ;" } else { " 0 ;" });
-        rup_hints.iter().for_each(|&h| nat(s, h));
-        for (rid, hs) in rat_hints {
-            s.push_str(" ;");
-            nat(s, *rid);
-            hs.iter().for_each(|&h| nat(s, h));
+    fn step(&mut self, step: Step<'_>, numbers: &Numbers) -> Result<(), Unsupported> {
+        let mut line = Vec::new();
+        let nats = |line: &mut Vec<u8>, ns: &[u64]| {
+            for &n in ns {
+                line.push(b' ');
+                numbers::push(line, numbers.nat(n));
+            }
+        };
+        let (kind, ids) = match step {
+            Step::AddEmpty { .. } => (b'e', &[][..]),
+            Step::AddRup { .. } => (b'r', &[][..]),
+            Step::AddRat { .. } => (b't', &[][..]),
+            Step::Del { ids } => (b'd', ids),
+        };
+        line.push(kind);
+        nats(&mut line, ids);
+        if let Some((id, clause, hints, groups)) = step.added() {
+            nats(&mut line, &[id]);
+            line.extend(b" ;");
+            if kind != b'e' {
+                for &l in clause {
+                    line.extend(if l < 0 { &b" -"[..] } else { b" " });
+                    numbers::push(&mut line, numbers.nat(l.unsigned_abs()));
+                }
+                line.extend(b" ;");
+            }
+            if let Step::AddRat { pivot, .. } = step {
+                nats(&mut line, &[pivot.0]);
+                line.extend(if pivot.1 { b" 1 ;" } else { b" 0 ;" });
+            }
+            nats(&mut line, hints);
+            for (group, hints) in groups {
+                line.extend(b" ;");
+                nats(&mut line, &[group]);
+                nats(&mut line, hints);
+            }
         }
-        s.push('\n');
-        Ok(())
-    }
-
-    fn del(&mut self, ids: &[Nat]) -> Result<(), Unsupported> {
-        let s = &mut self.0;
-        s.push('d');
-        ids.iter().for_each(|&h| nat(s, h));
-        s.push('\n');
+        line.push(b'\n');
+        self.0.push_str(std::str::from_utf8(&line).expect("ASCII"));
         Ok(())
     }
 }

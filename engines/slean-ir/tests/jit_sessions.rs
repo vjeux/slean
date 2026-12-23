@@ -535,36 +535,40 @@ fn twice_name(id: usize, s: &str) -> Name {
     Name::from_dotted(&format!("Twice{}.{s}", id / 100))
 }
 
-/// [`twice`], its declarations in the world `world`: an imported module's.
-fn twice_in(id: usize, n: usize, world: World) -> Arc<IdEnv> {
-    let name = |s: &str| twice_name(id, s);
+/// The function `s` of these environments, of one parameter, or the constant, whose value is `e`.
+fn twice_decl(id: usize, s: &str, params: usize, e: Expr) -> (Name, Arc<Decl>) {
     let x = Param {
         x: 1,
         borrow: true,
         ty: IrType::Object,
     };
+    let name = twice_name(id, s);
+    let d = Decl::Fdecl {
+        name: name.clone(),
+        params: vec![x; params],
+        ty: IrType::Object,
+        body: FnBody {
+            instrs: vec![Instr::Vdecl(2, IrType::Object, e)],
+            term: Terminal::Ret(Arg::Var(2)),
+        },
+        info: info(2),
+    };
+    (name, Arc::new(d))
+}
+
+/// [`twice`], its declarations in the world `world`: an imported module's.
+fn twice_in(id: usize, n: usize, world: World) -> Arc<IdEnv> {
+    let name = |s: &str| twice_name(id, s);
     let lit = Expr::Lit(
         LitVal::Num(slean_ir::types::Nat::Small(n as u64)),
         LitObj::default(),
     );
-    let decl = |s: &str, params: Vec<Param>, e: Expr| {
-        let d = Decl::Fdecl {
-            name: name(s),
-            params,
-            ty: IrType::Object,
-            body: FnBody {
-                instrs: vec![Instr::Vdecl(2, IrType::Object, e)],
-                term: Terminal::Ret(Arg::Var(2)),
-            },
-            info: info(2),
-        };
-        (name(s), Arc::new(d))
-    };
+    let decl = |s: &str, params: usize, e: Expr| twice_decl(id, s, params, e);
     let decls = HashMap::from([
-        decl("c", vec![], lit.clone()),
-        decl("h", vec![x.clone()], lit),
-        decl("read", vec![x.clone()], Expr::Fap(name("c"), vec![])),
-        decl("call", vec![x], Expr::Fap(name("h"), vec![Arg::Var(1)])),
+        decl("c", 0, lit.clone()),
+        decl("h", 1, lit),
+        decl("read", 1, Expr::Fap(name("c"), vec![])),
+        decl("call", 1, Expr::Fap(name("h"), vec![Arg::Var(1)])),
     ]);
     let codes = decls.iter().map(|(name, d)| {
         let mut code = slean_ir::code::compile(d).unwrap();
@@ -621,6 +625,36 @@ fn compiled_code_reads_the_constant_its_own_environment_gives() {
     bind(0);
     assert_eq!(read, [1, 2, 1, 2]);
     assert_eq!(on_the_other, 1);
+}
+
+/// spec 015 FR75: a constant that two environments of the file share, where a function that it calls is another one in
+/// each (it was compiled again in one that is dropped): compiled code reads the value that the constant has in its own
+/// environment, whichever code of the session read it first.
+#[test]
+fn a_shared_constant_has_the_value_its_readers_environment_gives_it() {
+    setup();
+    bind(71);
+    let (mut a, mut b) = (twice(7101, 1), twice(7102, 2));
+    let calls = Expr::Fap(twice_name(7101, "h"), vec![Arg::Erased]);
+    let reads = Expr::Fap(twice_name(7101, "held"), vec![]);
+    for (name, d) in [
+        twice_decl(7101, "held", 0, calls),
+        twice_decl(7101, "one", 1, reads.clone()),
+        twice_decl(7101, "two", 1, reads),
+    ] {
+        let code = Arc::new(slean_ir::code::compile(&d).unwrap());
+        for env in [&mut a, &mut b] {
+            let its = &mut Arc::get_mut(env).expect("nobody else's").decls;
+            its.decls.insert(name.clone(), d.clone());
+            let mut codes = its.codes.lock().unwrap();
+            codes.insert(name.clone(), code.clone());
+        }
+    }
+    let (of_a, of_b) = (compiled_hot(&a, "one"), compiled_hot(&b, "two"));
+    let x = abi::lean_box(0);
+    let read = [of_a, of_b, of_a, of_b].map(|f| abi::lean_unbox(f(x)));
+    bind(0);
+    assert_eq!(read, [1, 2, 1, 2]);
 }
 
 /// spec 015 FR75: compiled code calls the function the environment it was compiled in gives, not the

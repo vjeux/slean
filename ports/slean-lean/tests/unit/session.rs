@@ -111,6 +111,70 @@ mod tests {
         .unwrap();
     }
 
+    /// spec 015 FR90: the `==` and the `hash` of a key run while the table of realized values isn't locked: were
+    /// they a user's, an error in them would find a lock held, and end the file. Each looks its own key up
+    /// in the table, too, which with the lock held would wait for ever.
+    #[test]
+    fn keys_are_compared_while_the_table_is_free() {
+        use lean_obj::closure::Closure;
+        use lean_types::init::prelude::{BEq, Hashable};
+        use slean_lean::env::environment::{
+            Asked, RealizeSlot, realize_map_ref, realize_parts_of, realize_slot,
+        };
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static CALLS: AtomicU32 = AtomicU32::new(0);
+        fn table() -> RealizeMapRef {
+            thread_local! { static TABLE: Obj = realize_map_ref(); }
+            RealizeMapRef::from_obj(TABLE.with(Obj::clone))
+        }
+        /// The slot of the key `k`: whether its value was there.
+        fn found(k: usize, type_name: &str) -> bool {
+            let (free, deeper) = (slean_base::sync::held(), type_name == "Outer");
+            let called = move || {
+                assert_eq!(slean_base::sync::held(), free);
+                if deeper {
+                    CALLS.fetch_add(1, Ordering::Relaxed);
+                    found(7, "Inner");
+                }
+            };
+            let hash = Closure::from_fn(1, move |_| {
+                called();
+                Obj::new_ctor(0, [], 8).u64(0, 3).finish()
+            });
+            let eq = Closure::from_fn(2, move |a| {
+                called();
+                Obj::boxed((a[0].unbox() == a[1].unbox()) as usize)
+            });
+            let asked = Asked {
+                type_name: &slean_lean::data::names::name(&[type_name]),
+                key: &Obj::boxed(k),
+                beq: &BEq::<Obj>::from_obj(eq.into_obj()),
+                hashable: &Hashable::<Obj>::from_obj(hash.into_obj()),
+            };
+            match realize_slot(&table(), &asked).expect("the values are in parts") {
+                RealizeSlot::Found(_) => true,
+                RealizeSlot::Inserted(promise) => {
+                    let value = Obj::boxed(k);
+                    lean_types::externs::init::system::promise::resolve(value, &promise);
+                    false
+                }
+            }
+        }
+        std::thread::spawn(|| {
+            // (the value of a new key is a promise)
+            slean_rt::task::keep_or_init_task_manager(1, true);
+            assert!(realize_parts_of(&table()).is_some());
+            assert_eq!(
+                [1, 2, 1, 2, 3].map(|k| found(k, "Outer")),
+                [false, false, true, true, false]
+            );
+            // (each `hash`; the second key with the first, …)
+            assert_eq!(CALLS.load(Ordering::Relaxed), 5 + 1 + 1 + 2 + 2);
+        })
+        .join()
+        .unwrap();
+    }
+
     /// spec 003 FR22: the warm slots a thread keeps for its native questions are its bound
     /// session's, gone when the thread's binding changes (a task's end, another session's work):
     /// each holds its last question's session's environment, and Lake's idle workers kept about 35

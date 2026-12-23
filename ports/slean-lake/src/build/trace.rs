@@ -315,6 +315,24 @@ pub fn of_hash(hash: u64, caption: LString) -> Obj {
     trace(caption, LArray::<Obj>::new().into_obj(), hash, mtime_zero())
 }
 
+/// `.ofHash (pureHash s) s!"{caption}: {s}"`, what `addPureTrace s caption` adds, of a string.
+pub(crate) fn of_pure_string(caption: &str, s: &str) -> Obj {
+    of_hash(pure_hash(s), LString::new(&format!("{caption}: {s}")))
+}
+
+/// [`of_pure_string`] of an array of strings. The pure hash is `computeArrayHash`: `Hash.nil` mixed left to right with
+/// each string's. That instance wins over `Hashable (Array α)`'s. The caption has the `#[a, b]` form.
+pub(crate) fn of_pure_strings(caption: &str, args: &[String]) -> Obj {
+    let hash = args.iter().map(|s| pure_hash(s)).fold(NIL, hash_mix);
+    let caption = format!("{caption}: #[{}]", args.join(", "));
+    of_hash(hash, LString::new(&caption))
+}
+
+/// `Hash.ofHashable s`.
+fn pure_hash(s: &str) -> u64 {
+    hash_mix(NIL, slean_rt::string::hash(&LString::new(s)))
+}
+
 /// `Lake.BuildTrace.ofMTime`.
 #[lean_obj::lean_export("Lake.BuildTrace.ofMTime")]
 pub fn of_m_time(mtime: SystemTime, caption: LString) -> Obj {

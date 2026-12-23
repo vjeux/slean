@@ -81,12 +81,11 @@ fn a_modules_code_alone_gives_back_its_files() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 017 FR54: a module part file a pack holds and the file system does not is
-/// identified by the pack, nothing decoded: a module pack by its content id, a package pack by its
-/// content id and the module's row; another pack (a module rebuilt) gives another identity, and a
-/// module no pack holds none.
+/// spec 017 FR54: a module in a pack is identified by it, nothing decoded: in its own by the pack's content id, in a
+/// package's by that and the module's row; another pack (the module built again) is another.
 #[test]
-fn held_parts_are_identified_by_their_pack() {
+fn a_module_is_identified_by_its_pack() {
+    use slean_pack::held::{find, identity};
     let lib = lib_lean();
     let tmp = std::env::temp_dir().join(format!("slean-pack-identity-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
@@ -97,25 +96,17 @@ fn held_parts_are_identified_by_their_pack() {
         adapter::module_pack(&m.replace('/', "."), &img, None, Vec::new()).unwrap()
     };
     let hex = |p: &Pack| -> String {
-        p.content_id[..16]
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect()
+        let id = p.content_id[..16].iter();
+        id.map(|b| format!("{b:02x}")).collect()
     };
+    let of = |dir: &std::path::Path, m| find(dir, m).map(|held| identity(&held).unwrap());
     let coe = pack_of("Init/Coe");
     let coe_id = hex(&Pack::of_bytes(coe.clone()).unwrap());
     std::fs::write(own.join("Init/Coe.slean"), &coe).unwrap();
-    assert_eq!(
-        adapter::held_part_identity(&own.join("Init/Coe.ir")).as_deref(),
-        Some(coe_id.as_str())
-    );
+    assert_eq!(of(&own, "Init.Coe"), Some(coe_id.clone()));
     let core = pack_of("Init/Core");
     std::fs::write(own.join("Init/Coe.slean"), &core).unwrap();
-    assert_ne!(
-        adapter::held_part_identity(&own.join("Init/Coe.olean")).as_deref(),
-        Some(coe_id.as_str()),
-        "another pack"
-    );
+    assert_ne!(of(&own, "Init.Coe"), Some(coe_id), "another pack");
     // A package pack of the directory: the module's row in it.
     let pkg = tmp.join("pkg");
     std::fs::create_dir_all(&pkg).unwrap();
@@ -126,15 +117,9 @@ fn held_parts_are_identified_by_their_pack() {
     let refs: Vec<&Pack> = packs.iter().collect();
     let merged = slean_pack::merge::package(&refs).unwrap();
     let merged_id = hex(&Pack::of_bytes(merged.clone()).unwrap());
-    std::fs::write(pkg.join("pkg.slean"), &merged).unwrap();
-    assert_eq!(
-        adapter::held_part_identity(&pkg.join("Init/Core.ir")),
-        Some(format!("{merged_id}:1"))
-    );
-    assert_eq!(
-        adapter::held_part_identity(&pkg.join("Init/Prelude.ir")),
-        None
-    );
+    std::fs::write(pkg.join(slean_pack::install::CORE), &merged).unwrap();
+    assert_eq!(of(&pkg, "Init.Core"), Some(format!("{merged_id}:1")));
+    assert_eq!(of(&pkg, "Init.Prelude"), None);
     let _ = std::fs::remove_dir_all(&tmp);
 }
 

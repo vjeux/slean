@@ -75,7 +75,7 @@ struct Fast {
 
 static FAST: lean_obj::session::SessionLocal<Fast> = lean_obj::session::SessionLocal::new();
 
-fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+fn lock<T>(m: &Mutex<T>) -> slean_base::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -711,16 +711,19 @@ fn json_set(meta: &DocumentMeta, diags: &[DiagnosticWith<LString>]) -> Vec<Strin
         crate::lean_globals::lean::data::lsp::diagnostics::INST_TO_JSON_PUBLISH_DIAGNOSTICS_PARAMS
             .get()
             .clone();
-    let j = lean_types::lean::data::json::basic::Json::from_obj(
+    use lean_types::lean::data::json::basic::{Json, JsonView};
+    let j = Json::from_obj(
         lean_obj::closure::Closure::from_obj(to_json.into_obj())
             .into_apply1(n.param().clone().into_obj()),
     );
-    let s = crate::data::data::json::compress(j);
-    let v: serde_json::Value = serde_json::from_str(s.as_str()).unwrap_or_default();
-    let mut out: Vec<String> = v["diagnostics"]
-        .as_array()
-        .map(|a| a.iter().map(|d| d.to_string()).collect())
-        .unwrap_or_default();
+    let all = crate::data::data::json::get_obj_val_d(j, &LString::new("diagnostics"));
+    let mut out: Vec<String> = match all.view() {
+        JsonView::Arr { elems } => {
+            let text = |d: &Json| crate::data::data::json::compress(d.clone());
+            elems.iter().map(|d| text(d).as_str().to_owned()).collect()
+        }
+        _ => Vec::new(),
+    };
     out.sort();
     out
 }

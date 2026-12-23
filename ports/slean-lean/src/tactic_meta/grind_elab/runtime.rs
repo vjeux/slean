@@ -202,7 +202,10 @@ pub fn without_tactic_incrementality<R>(
     }
     if let Some(old) = s.old_q().get() {
         let opts = core_ctx(t).to_cold().options().clone();
-        if crate::core::rt::options::get_bool(&opts, TRACE_ELAB_REUSE.get(), false) {
+        if crate::data::data::options::is_on(
+            &opts,
+            &crate::data::data::options::marks::TRACE_ELAB_REUSE,
+        ) {
             let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
                 old.stx().clone(),
                 lean_types::Option::none(),
@@ -220,8 +223,6 @@ pub fn without_tactic_incrementality<R>(
     let ctx = term_ctx.with_tac_snap_q(lean_types::Option::none());
     with_term_ctx(t, &ctx, act)
 }
-
-names! { TRACE_ELAB_REUSE = "trace.Elab.reuse"; }
 
 names! {
     MISSING_KIND = "missing";

@@ -41,7 +41,6 @@ names! {
     N_H = "h";
     N_THIS = "this";
     N_SIMPA = "simpa";
-    TACTIC_SIMP_TRACE = "tactic.simp.trace";
 }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
@@ -353,8 +352,10 @@ fn eval_simpa_body(
         })?
     };
     let opts = meta(t).inner().options().clone();
-    if crate::core::rt::options::get_bool(&opts, TACTIC_SIMP_TRACE.get(), false)
-        || s.squeeze.is_some()
+    if crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::elab::tactic::simp::TACTIC_SIMP_TRACE.get(),
+    ) || s.squeeze.is_some()
     {
         let using_arg = s
             .using_arg

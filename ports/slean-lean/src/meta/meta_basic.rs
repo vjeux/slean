@@ -277,7 +277,7 @@ type Postponed = lean_types::lean::data::persistent_array::PersistentArray<
 >;
 
 /// `getPostponed`.
-fn get_postponed(m: &MetaM<'_>) -> Postponed {
+pub(crate) fn get_postponed(m: &MetaM<'_>) -> Postponed {
     m.with_state(|s| s.postponed().clone())
 }
 

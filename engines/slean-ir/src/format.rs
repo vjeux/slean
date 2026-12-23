@@ -48,31 +48,11 @@ impl Display for Arg {
     }
 }
 
-/// `String.quote`.
-pub fn quote(s: &str) -> String {
-    let mut r = String::with_capacity(s.len() + 2);
-    r.push('"');
-    for c in s.chars() {
-        match c {
-            '\n' => r.push_str("\\n"),
-            '\t' => r.push_str("\\t"),
-            '\\' => r.push_str("\\\\"),
-            '"' => r.push_str("\\\""),
-            c if (c as u32) <= 31 || c == '\x7f' => {
-                let _ = write!(r, "\\x{:02x}", c as u32);
-            }
-            c => r.push(c),
-        }
-    }
-    r.push('"');
-    r
-}
-
 impl Display for LitVal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             LitVal::Num(n) => write!(f, "{n}"),
-            LitVal::Str(s) => f.write_str(&quote(s)),
+            LitVal::Str(s) => f.write_str(&slean_base::quote::string(s)),
         }
     }
 }

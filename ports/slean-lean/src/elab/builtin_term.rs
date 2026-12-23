@@ -295,7 +295,7 @@ pub fn elab_by_tactic(
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
     use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::data::options::OptionApi as _;
+
     use lean_types::lean::elab::term::term_elab_m::{TacticMVarKind, TacticMVarKindApi};
     match expected_type_q.get() {
         Some(expected_type) => {
@@ -305,7 +305,7 @@ pub fn elab_by_tactic(
                 let opts = crate::env::core_m_ops::checked_options(core.ctx());
                 let decl =
                     crate::lean_globals::lean::elab::synthetic_m_vars::PROOFS_IN_PUBLIC.get();
-                !crate::elab::options::get_bool_option(&opts, decl.name(), decl.def_value().get())
+                !crate::data::data::options::get(&opts, decl)
             };
             tem::mk_tactic_mvar(m, expected_type.clone(), stx, TacticMVarKind::term(), delay)
         }
@@ -1758,10 +1758,9 @@ pub fn elab_infer_instance_as(
     let last = n.to_u64().unwrap_or(0).saturating_sub(1);
     let type_stx = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(last));
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-    let wrap = crate::core::rt::options::get_bool(
+    let wrap = crate::data::data::options::get(
         &opts,
-        &name_of(&["backward", "inferInstanceAs", "wrap"]),
-        true,
+        crate::lean_globals::lean::meta::wrap_instance::BACKWARD_INFER_INSTANCE_AS_WRAP.get(),
     );
     if !wrap {
         // `(_root_.inferInstanceAs $typeStx)`

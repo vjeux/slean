@@ -22,9 +22,6 @@ type R<T> = MetaResult<T>;
 
 names! {
     C_WRAP = "Meta.wrapInstance";
-    O_WRAP_REUSE = "backward.inferInstanceAs.wrap.reuseSubInstances";
-    O_WRAP_INSTANCES = "backward.inferInstanceAs.wrap.instances";
-    O_WRAP_DATA = "backward.inferInstanceAs.wrap.data";
     N_SELF = "self";
     N_AUX = "_aux";
 }
@@ -38,10 +35,6 @@ fn trace(m: &mut MetaM<'_>, msg: impl FnOnce() -> MessageData) -> R<()> {
         add_trace(m, C_WRAP.get(), msg())?;
     }
     Ok(())
-}
-
-fn opt(m: &MetaM<'_>, name: &Name) -> bool {
-    crate::data::data::options::get_bool(m.options(), name, true)
 }
 
 fn usize_of(n: &Nat) -> usize {
@@ -310,7 +303,7 @@ fn go_core(
         m!("class is ", crate::core::rt::message::of_name(&class_name))
     })?;
     if crate::meta::infer_type::is_prop(m, expected_type)? {
-        if opt(m, O_WRAP_INSTANCES.get()) {
+        if crate::data::data::options::get(m.options(), crate::lean_globals::lean::meta::wrap_instance::BACKWARD_INFER_INSTANCE_AS_WRAP_INSTANCES.get()) {
             let lemma = crate::meta::closure::mk_aux_theorem(
                 m,
                 expected_type,
@@ -353,14 +346,14 @@ fn go_core(
         if m.is_def_eq(expected_type.clone(), inst_type.clone())? {
             return Ok(Some(inst.clone()));
         }
-        if opt(m, O_WRAP_REUSE.get()) {
+        if crate::data::data::options::get(m.options(), crate::lean_globals::lean::meta::wrap_instance::BACKWARD_INFER_INSTANCE_AS_WRAP_REUSE_SUB_INSTANCES.get()) {
             if let Some(e2) = eta_struct_expand_q(m, inst)? {
                 if let Some(i2) = go(m, flags, &e2, expected_type, true)? {
                     return Ok(Some(i2));
                 }
             }
         }
-        if opt(m, O_WRAP_INSTANCES.get()) {
+        if crate::data::data::options::get(m.options(), crate::lean_globals::lean::meta::wrap_instance::BACKWARD_INFER_INSTANCE_AS_WRAP_INSTANCES.get()) {
             let wrapped = wrap_aux_definition(m, flags, expected_type, inst, &inst_type, false)?;
             return Ok(Some(wrapped));
         }
@@ -433,7 +426,7 @@ fn go_core(
             continue;
         }
         if m.is_class(arg_expected_type.clone())?.is_some() {
-            if opt(m, O_WRAP_REUSE.get()) {
+            if crate::data::data::options::get(m.options(), crate::lean_globals::lean::meta::wrap_instance::BACKWARD_INFER_INSTANCE_AS_WRAP_REUSE_SUB_INSTANCES.get()) {
                 // `try … catch _ => pure ()`.
                 let attempt = (|| -> R<bool> {
                     let synth = crate::meta::synth_instance::try_synth_instance(
@@ -494,7 +487,7 @@ fn go_core(
         if is_eta {
             return Ok(None);
         }
-        if opt(m, O_WRAP_REUSE.get()) {
+        if crate::data::data::options::get(m.options(), crate::lean_globals::lean::meta::wrap_instance::BACKWARD_INFER_INSTANCE_AS_WRAP_REUSE_SUB_INSTANCES.get()) {
             let user_name = mvar_decl.user_name().clone();
             let (base_class_name, field_info) = get_field_origin(m, &class_name, &user_name)?;
             if base_class_name != class_name {
@@ -569,7 +562,11 @@ fn go_core(
                 }
             }
         }
-        if opt(m, O_WRAP_DATA.get()) {
+        if crate::data::data::options::get(
+            m.options(),
+            crate::lean_globals::lean::meta::wrap_instance::BACKWARD_INFER_INSTANCE_AS_WRAP_DATA
+                .get(),
+        ) {
             let arg_type = m.infer_type(arg.clone())?;
             if m.is_def_eq(arg_expected_type.clone(), arg_type.clone())? {
                 crate::meta::imports::mvar_id_assign(m, mvar_id, arg)?;

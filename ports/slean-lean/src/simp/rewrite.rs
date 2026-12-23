@@ -394,10 +394,10 @@ pub fn mk_default_methods(
     m: &mut crate::core::rt::core_m::CoreM<'_>,
 ) -> R<lean_types::lean::meta::tactic::simp::types::Methods> {
     use crate::core::rt::core_m::CoreOps as _;
-    let (name, default) = crate::core::rt::imports::bool_option(
+    if crate::data::data::options::get(
+        m.options(),
         crate::lean_globals::lean::meta::tactic::simp::simproc::SIMPROCS.get(),
-    );
-    if crate::data::data::options::get_bool(m.options(), &name, default) {
+    ) {
         let s = crate::simp::simproc::exports::get_simprocs(m)?;
         Ok(mk_default_methods_core(LArray::new().push(s)))
     } else {

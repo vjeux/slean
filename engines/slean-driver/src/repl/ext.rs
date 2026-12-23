@@ -9,7 +9,7 @@
 
 use super::snapshots::ProofSnapshot;
 use super::tactic::{Step, StepData, compute_step, emit_step};
-use super::{State, Uncaught, error_value, mk_obj};
+use super::{State, Uncaught, error_value, jobj};
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
 use lean_types::OptionApi as _;
 use lean_types::init::prelude::ExceptView;
@@ -47,7 +47,7 @@ pub fn parse_ext(j: &Json) -> Result<Option<Ext>, String> {
     let s = slean_lean::data::data::json::get_obj_val_d(j.clone(), &LString::new("slean"));
     let kvs = match s.view() {
         JsonView::Null => return Ok(None),
-        JsonView::Obj { .. } => object_fields(&s),
+        JsonView::Obj { .. } => slean_lean::data::data::json::entries(&s),
         _ => return Err("slean: `slean` must be an object".into()),
     };
     let mut ext = Ext::default();
@@ -107,30 +107,6 @@ pub fn parse_ext(j: &Json) -> Result<Option<Ext>, String> {
         }
     }
     Ok(Some(ext))
-}
-
-/// The fields of a JSON object, by name.
-fn object_fields(j: &Json) -> Vec<(String, Json)> {
-    let compressed = slean_lean::data::data::json::compress(j.clone());
-    // The keys through Lean's own accessors: each key of the compressed object's top level.
-    let mut out = vec![];
-    for k in top_level_keys(compressed.as_str()) {
-        let v = slean_lean::data::data::json::get_obj_val_d(j.clone(), &LString::new(&k));
-        out.push((k, v));
-    }
-    out
-}
-
-/// The keys of a compact JSON object's top level, in order (a JSON string's escapes decoded).
-fn top_level_keys(s: &str) -> Vec<String> {
-    let v: serde_json::Value = match serde_json::from_str(s) {
-        Ok(v) => v,
-        Err(_) => return vec![],
-    };
-    match v {
-        serde_json::Value::Object(m) => m.keys().cloned().collect(),
-        _ => vec![],
-    }
 }
 
 /// A proof state marked for other threads.
@@ -287,14 +263,14 @@ pub fn abandoned() -> bool {
 
 /// The answer to a request (or batch item) stopped at its time limit (FR9).
 pub fn timeout_value(limit_ms: u64) -> Json {
-    mk_obj(vec![
+    jobj(vec![
         (
             "message",
             super::jstr(&format!(
                 "slean: the request ran longer than its time limit of {limit_ms} ms and was stopped"
             )),
         ),
-        ("slean", mk_obj(vec![("timeout", Json::bool(true))])),
+        ("slean", jobj(vec![("timeout", Json::bool(true))])),
     ])
 }
 
@@ -422,9 +398,9 @@ pub fn run_tactic_batch(
     limit_ms: Option<u64>,
 ) -> Json {
     let results = tactic_batch_results(state, i, tactics, limit_ms);
-    mk_obj(vec![(
+    jobj(vec![(
         "slean",
-        mk_obj(vec![("results", Json::arr(LArray::from_vec(results)))]),
+        jobj(vec![("results", Json::arr(LArray::from_vec(results)))]),
     )])
 }
 
@@ -658,9 +634,9 @@ pub fn run_command_batch(
 ) -> Json {
     let decoded = items.iter().map(super::decode_command).collect();
     let results = command_batch_results(state, decoded, limit_ms, cheat);
-    mk_obj(vec![(
+    jobj(vec![(
         "slean",
-        mk_obj(vec![("results", Json::arr(LArray::from_vec(results)))]),
+        jobj(vec![("results", Json::arr(LArray::from_vec(results)))]),
     )])
 }
 

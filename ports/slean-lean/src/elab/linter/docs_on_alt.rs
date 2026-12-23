@@ -39,7 +39,10 @@ lean_obj::global! {
 
 /// `getLinterDocsOnAlt o` (private).
 pub fn get_linter_docs_on_alt(o: &LinterOptions) -> bool {
-    crate::elab::linter::init::get_linter_value(&name(&["linter", "tactic", "docsOnAlt"]), true, o)
+    crate::elab::linter::init::get_linter_value(
+        crate::lean_globals::lean::linter::docs_on_alt::LINTER_TACTIC_DOCS_ON_ALT.get(),
+        o,
+    )
 }
 
 /// `docsOnAlt.isAltAttr stx`: a `tactic_alt` attribute.

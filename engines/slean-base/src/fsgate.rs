@@ -20,6 +20,10 @@ std::thread_local! {
     static EXEMPT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+crate::noted! {
+    pub(crate) fn note { exempt: cell(EXEMPT) }
+}
+
 /// Runs `f` on this thread exempt from the gate: the install's own work (the downloads, the
 /// staging, the commit and what it records after), which the gate waits for.
 pub fn exempt<R>(f: impl FnOnce() -> R) -> R {

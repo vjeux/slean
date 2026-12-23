@@ -345,10 +345,9 @@ pub fn coerce_monad_lift_q(m: &mut MetaM<'_>, e: &Expr, expected_type: &Expr) ->
         );
     }
     let auto_lift = {
-        use lean_types::lean::data::options::OptionApi as _;
         let opt = crate::lean_globals::lean::meta::coe::AUTO_LIFT.get();
         let opts = m.options().clone();
-        crate::data::data::options::get_bool(&opts, opt.name(), opt.def_value().get())
+        crate::data::data::options::get(&opts, opt)
     };
     if !auto_lift {
         return Ok(None);

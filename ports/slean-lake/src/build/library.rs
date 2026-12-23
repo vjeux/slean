@@ -516,51 +516,16 @@ pub fn lean_lib_rec_build_static(
                     LString::new("objs"),
                 );
                 let lf = lean_obj::Shared::new(lib_file);
-                let body = move |m: &mut crate::build::job_m::JobM<'_>,
-                                 o_files: Obj,
-                                 pkg_q: &LOption<Obj>| {
-                    let (lf2, files) = (lf.clone(), lean_obj::Shared::new(o_files));
-                    let build = crate::build::common::job_action(move |m| {
-                        let lean = crate::build::common::lean_install(m);
-                        let ar = lean_types::init::system::file_path::FilePath::cast_ref(
-                            lean.ctor().expect("a LeanInstall").field(13),
-                        )
-                        .clone();
+                let body =
+                    move |m: &mut crate::build::job_m::JobM<'_>, o_files: Obj, _: &LOption<Obj>| {
+                        use crate::build::inputs::{StaticLibrary, artifact};
                         let thin = bootstrap && cfg!(windows) && should_export;
-                        let files =
-                            LArray::<lean_types::init::system::file_path::FilePath>::cast_ref(
-                                files.get(),
-                            )
-                            .clone();
-                        let r = if bootstrap && cfg!(target_os = "macos") {
-                            crate::build::actions::libtool_static(
-                                lf2.get().clone(),
-                                &files,
-                                m.log.take(),
-                            )
-                        } else {
-                            crate::build::actions::compile_static_lib(
-                                lf2.get().clone(),
-                                files,
-                                ar,
-                                thin,
-                                m.log.take(),
-                            )
+                        let library = StaticLibrary {
+                            libtool: bootstrap && cfg!(target_os = "macos"),
+                            ..StaticLibrary::of(m, o_files, thin)
                         };
-                        m.log.adopt(r)
-                    });
-                    m.add_trace(crate::build::common::maker_trace());
-                    let art = crate::build::common::build_artifact_in_pub(
-                        m,
-                        lf.get(),
-                        &build,
-                        "a",
-                        true,
-                        false,
-                        pkg_q,
-                    )?;
-                    Ok(art.ctor().expect("an Artifact").field(1).clone())
-                };
+                        artifact(m, lf.get(), library, crate::build::common::STATIC)
+                    };
                 let trace = crate::build::trace::build_trace_nil(LString::new("<nil>"));
                 let job = crate::build::common::map_file_job(
                     objs,

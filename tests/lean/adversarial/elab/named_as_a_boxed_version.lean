@@ -33,3 +33,16 @@ theorem right_r : r 0 [] = [1] := by native_decide
 example : True := by
   fail_if_success have wrong : r 0 [] = [2] := by native_decide
   trivial
+
+-- a version for another type, which has a `void` parameter where `p`'s own has an object
+@[noinline] def p {α : Type} (x : α) (y z : List Nat) : List Nat × List α := ((3 :: y) ++ z, [x])
+@[noinline] def p._redArg._boxed (x : Void IO.RealWorld) (y z : List Nat) :
+    List Nat × List (Void IO.RealWorld) := p x y z
+def oftenP (n : Nat) : Nat := Id.run do
+  let mut s := 0
+  for x in [0:n] do
+    let r := p x [1] [2, x]
+    s := s + r.1.headD 7 + r.1.length + r.2.length
+  return s
+#eval oftenP 5000
+#eval p 5 [2] [3, 4]

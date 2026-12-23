@@ -5,7 +5,6 @@
 //! functions take the state as `&mut State`.
 
 use crate::core::rt::message::{indent_d, indent_expr, of_name, of_str};
-use crate::core::rt::options::{get_bool, nat_of};
 use crate::core::rt::trace::{bool_trace_result, default_trace_result, with_trace_node};
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode};
@@ -88,8 +87,7 @@ fn opt_bool(
     o: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
     m: &MetaM<'_>,
 ) -> bool {
-    let (name, default) = crate::core::rt::imports::bool_option(o);
-    get_bool(m.options(), &name, default)
+    crate::data::data::options::get(m.options(), o)
 }
 
 /// `mkNatLit n` (`toExpr n`).
@@ -510,7 +508,7 @@ fn is_constructor_transition(m: &mut MetaM<'_>, p: &Problem, st: &State) -> R<bo
         return Ok(false);
     }
     if p.alts().is_nil() {
-        let max_cex = nat_of(
+        let max_cex = crate::data::data::options::get(
             m.options(),
             crate::lean_globals::lean::meta::r#match::r#match::MAX_COUNTER_EXAMPLES.get(),
         );

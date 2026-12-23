@@ -145,14 +145,11 @@ pub fn toolchain_to_string(k: &Obj) -> LString {
 
 use lean_types::lean::data::json::basic::Json;
 use lean_types::lean_std::data::tree_map::raw::basic::Raw;
+use slean_lean::data::data::json::jstr;
 
 lean_obj::import! {
     /// `Lake.JsonObject.insertJson`
     pub(crate) fn insert_json(obj0: Raw<LString, Json>, prop1: LString, val2: Json) -> Raw<LString, Json> = "l_Lake_JsonObject_insertJson";
-}
-
-fn json_str(s: &str) -> Json {
-    Json::from_obj(Obj::new_ctor(3, [LString::new(s).into_obj()], 0).finish())
 }
 
 /// `Lake.CacheServiceScope.ofString s`.
@@ -187,13 +184,13 @@ pub fn scope_to_string(scope: &Obj) -> LString {
 /// `CacheServiceScope.toJson`: its string.
 #[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheServiceScope.toJson")]
 pub fn scope_to_json(scope: Obj) -> Json {
-    json_str(scope_parts(&scope).1.as_str())
+    jstr(scope_parts(&scope).1.as_str())
 }
 
 /// `CacheServiceName.toJson`: its string.
 #[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheServiceName.toJson")]
 pub fn service_name_to_json(name: Obj) -> Json {
-    json_str(LString::cast_ref(&name).as_str())
+    jstr(LString::cast_ref(&name).as_str())
 }
 
 /// `Lake.CacheOutput.ofData data`.
@@ -210,16 +207,16 @@ pub fn cache_output_to_json(out: Obj) -> Json {
     let out = &out;
     let c = out.ctor().expect("a CacheOutput");
     let leaf = Raw::from_obj(Obj::boxed(1));
-    let obj = insert_json(leaf, LString::new("schemaVersion"), json_str("2026-02-25"));
+    let obj = insert_json(leaf, LString::new("schemaVersion"), jstr("2026-02-25"));
     let service = match LOption::<LString>::cast_ref(c.field(1)).get() {
-        Some(s) => json_str(s.as_str()),
+        Some(s) => jstr(s.as_str()),
         None => Json::from_obj(Obj::boxed(0)),
     };
     let mut obj = insert_json(obj, LString::new("service"), service);
     if let Some(scope) = LOption::<Obj>::cast_ref(c.field(2)).get() {
         let (repo, s) = scope_parts(scope);
         let key = if repo { "repo" } else { "scope" };
-        obj = insert_json(obj, LString::new(key), json_str(s.as_str()));
+        obj = insert_json(obj, LString::new(key), jstr(s.as_str()));
     }
     let obj = insert_json(
         obj,

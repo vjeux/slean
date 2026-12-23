@@ -1,11 +1,13 @@
 //! And-inverter graphs as Lean v4.34.1's `Std.Sat.AIG` builds them (src/Std/Sat/AIG/Basic.lean,
 //! Cached.lean, CachedGates.lean, If.lean, RefVec.lean, RefVecOperator/*.lean and CNF.lean,
-//! Copyright (c) 2024 Lean FRO, LLC, Apache 2.0), over flat vectors (spec 028 FR9).
+//! Copyright (c) 2024 Lean FRO, LLC, Apache 2.0): the gates' rules ([`AigOps`]) and the CNF ([`Nodes`]),
+//! once for both stores there are, flat vectors ([`Aig`], spec 028 FR9) and Lean's own objects
+//! (slean-init).
 //!
 //! Every constructor makes exactly the declarations, in exactly the order, of its Lean original:
 //! the same gate cache hits, the same constant folding in `mkGateCached`, the same operand order.
 //! So a circuit built here has the decl indices of the one `bv_decide` builds, and
-//! [`Aig::to_cnf`] emits `AIG.toCNF`'s clauses in its order: the DIMACS text, and with it the
+//! [`Nodes::to_cnf`] emits `AIG.toCNF`'s clauses in its order: the DIMACS text, and with it the
 //! solver's proof and the `.olean` certificate, stay Lean's.
 //!
 //! A declaration is `false` (always index 0), an atom, or a gate over two [`Fanin`]s (a node
@@ -60,82 +62,126 @@ impl Not for Fanin {
 /// A clause sink: literals as `(variable, polarity)`.
 type Emit<'a> = dyn FnMut(&[(u64, bool)]) + 'a;
 
-/// `Std.Sat.AIG.Decl`, an atom by its index into [`Aig::atoms`].
+/// `Std.Sat.AIG.Decl`, an atom by the number that the store has for it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Decl {
+pub enum Node {
     False,
-    Atom(u32),
+    Atom(u64),
     Gate(Fanin, Fanin),
 }
 
-/// `Std.Sat.AIG α` with its `Cache`: the declarations, the atoms (`α`) they name, and the cache
-/// of atoms and gates (`HashMap (Decl α) Nat`).
-pub struct Aig<A: Eq + Hash + Clone> {
-    pub decls: Vec<Decl>,
-    pub atoms: Vec<A>,
-    atom_cache: FxHashMap<A, u64>,
-    gate_cache: FxHashMap<(Fanin, Fanin), u64>,
-}
-
-impl<A: Eq + Hash + Clone> Default for Aig<A> {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl<A: Eq + Hash + Clone> Aig<A> {
-    /// `AIG.empty`: the `false` node alone.
-    pub fn new() -> Aig<A> {
-        Aig {
-            decls: vec![Decl::False],
-            atoms: Vec::new(),
-            atom_cache: FxHashMap::default(),
-            gate_cache: FxHashMap::default(),
-        }
-    }
+/// The declarations of an and-inverter graph, however they are held, and what Lean's functions read off them. There are two
+/// stores, [`Aig`]'s flat vectors and slean-init's over Lean's own `Std.Sat.AIG`; neither decides anything.
+pub trait Nodes {
+    /// `aig.decls[i]`.
+    fn node(&self, i: u64) -> Node;
 
     /// `aig.decls.size`.
-    pub fn len(&self) -> usize {
-        self.decls.len()
-    }
-
-    /// Always `false`: the `false` node is always there.
-    pub fn is_empty(&self) -> bool {
-        false
-    }
-
-    /// `mkAtomCached aig n`.
-    pub fn mk_atom(&mut self, a: A) -> Fanin {
-        if let Some(&idx) = self.atom_cache.get(&a) {
-            return Fanin::new(idx, false);
-        }
-        let g = self.decls.len() as u64;
-        self.atom_cache.insert(a.clone(), g);
-        let atom = u32::try_from(self.atoms.len()).expect("fewer than 2^32 atoms");
-        self.decls.push(Decl::Atom(atom));
-        self.atoms.push(a);
-        Fanin::new(g, false)
-    }
+    fn size(&self) -> usize;
 
     /// `getConstant aig ref`: the value of a reference to the `false` node.
     #[inline]
-    pub fn get_constant(&self, r: Fanin) -> Option<bool> {
-        match self.decls[r.gate() as usize] {
-            Decl::False => Some(r.invert()),
+    fn get_constant(&self, r: Fanin) -> Option<bool> {
+        match self.node(r.gate()) {
+            Node::False => Some(r.invert()),
             _ => None,
         }
     }
 
     /// `isConstant aig ref b`.
     #[inline]
-    pub fn is_constant(&self, r: Fanin, b: bool) -> bool {
+    fn is_constant(&self, r: Fanin, b: bool) -> bool {
         self.get_constant(r) == Some(b)
     }
 
-    /// `mkGateCached aig ⟨lhs, rhs⟩`: the inputs ordered by node, then the cache, then the one-level
-    /// rules of Brummayer and Biere as Lean applies them (a `false` input first, then a `true` one,
-    /// then equal nodes).
-    pub fn mk_gate(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin {
+    /// `RefVec.countKnown`: how many of `vec` refer to the `false` node.
+    fn count_known(&self, vec: &[Fanin]) -> usize {
+        vec.iter()
+            .filter(|&&r| self.get_constant(r).is_some())
+            .count()
+    }
+
+    /// `AIG.toCNF ⟨aig, root⟩` (CNF.lean): the Tseitin clauses of the root's node and of those below it, in `toCNF.go`'s order
+    /// (a gate's inputs first), then the unit clause asserting the root. Variable `i` is node `i`'s, and `size + n` that of
+    /// atom `n`. Each clause goes to `emit` as `(variable, polarity)` literals, in `CNF.Clause`'s order.
+    fn to_cnf(&self, root: Fanin, mut emit: impl FnMut(&[(u64, bool)]))
+    where
+        Self: Sized,
+    {
+        // `go` without recursion (an AIG is as deep as memory holds): a frame is a gate, its inputs, and how many of them have
+        // been visited.
+        struct Frame {
+            node: u64,
+            inputs: [Fanin; 2],
+            next: usize,
+        }
+        let enter = |i: u64, marks: &mut [bool], stack: &mut Vec<Frame>, emit: &mut Emit<'_>| {
+            if marks[i as usize] {
+                return;
+            }
+            match self.node(i) {
+                Node::Gate(l, r) => {
+                    let (inputs, next) = ([l, r], 0);
+                    return stack.push(Frame {
+                        node: i,
+                        inputs,
+                        next,
+                    });
+                }
+                // `Decl.falseToCNF`
+                Node::False => emit(&[(i, false)]),
+                // `Decl.atomToCNF`
+                Node::Atom(n) => {
+                    let atom = self.size() as u64 + n;
+                    emit(&[(i, true), (atom, false)]);
+                    emit(&[(i, false), (atom, true)]);
+                }
+            }
+            marks[i as usize] = true;
+        };
+        let mut marks = vec![false; self.size()];
+        let mut stack = Vec::new();
+        enter(root.gate(), &mut marks, &mut stack, &mut emit);
+        while let Some(top) = stack.last_mut() {
+            if let Some(input) = top.inputs.get(top.next) {
+                top.next += 1;
+                enter(input.gate(), &mut marks, &mut stack, &mut emit);
+                continue;
+            }
+            let Frame {
+                node: o,
+                inputs: [l, r],
+                ..
+            } = stack.pop().expect("a frame");
+            // `Decl.gateToCNF`
+            emit(&[(o, false), (l.gate(), !l.invert())]);
+            emit(&[(o, false), (r.gate(), !r.invert())]);
+            emit(&[(o, true), (l.gate(), l.invert()), (r.gate(), r.invert())]);
+            marks[o as usize] = true;
+        }
+        emit(&[(root.gate(), !root.invert())]);
+    }
+}
+
+/// An and-inverter graph with its cache (`Std.Sat.AIG`), to which [`crate::bitblast`]'s circuits and slean-init's ports of
+/// `AIG.mk*Cached` add: a store finds and adds a node, and the gates' rules and the composites that CachedGates.lean, If.lean and
+/// RefVec's helpers make of them are here, gate by gate in Lean's order.
+pub trait AigOps: Nodes + Sized {
+    /// The atoms' type (`α`).
+    type Atom;
+
+    /// `mkAtomCached aig a`.
+    fn mk_atom(&mut self, a: Self::Atom) -> Fanin;
+
+    /// `aig.cache.get? (.gate lhs rhs)`.
+    fn find_gate(&self, lhs: Fanin, rhs: Fanin) -> Option<u64>;
+
+    /// `.gate lhs rhs` as the graph's last node, and in its cache: its index.
+    fn add_gate(&mut self, lhs: Fanin, rhs: Fanin) -> u64;
+
+    /// `mkGateCached aig ⟨lhs, rhs⟩`: the inputs ordered by node, then [`AigOps::mk_gate_go`].
+    #[inline]
+    fn mk_gate(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin {
         if lhs.gate() < rhs.gate() {
             self.mk_gate_go(lhs, rhs)
         } else {
@@ -143,112 +189,25 @@ impl<A: Eq + Hash + Clone> Aig<A> {
         }
     }
 
+    /// `mkGateCached.go aig ⟨lhs, rhs⟩`: the cache, then the one-level rules of Brummayer and Biere as Lean applies them (a
+    /// `false` input first, then a `true` one, then equal nodes).
     fn mk_gate_go(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin {
-        if let Some(&idx) = self.gate_cache.get(&(lhs, rhs)) {
-            return Fanin::new(idx, false);
+        if let Some(hit) = self.find_gate(lhs, rhs) {
+            return Fanin::new(hit, false);
         }
         match (self.get_constant(lhs), self.get_constant(rhs)) {
             (Some(false), _) | (_, Some(false)) => Fanin::constant(false),
             (Some(true), _) => rhs,
             (_, Some(true)) => lhs,
-            _ => {
-                if lhs.gate() == rhs.gate() {
-                    if lhs.invert() == rhs.invert() {
-                        lhs
-                    } else {
-                        Fanin::constant(false)
-                    }
+            _ if lhs.gate() == rhs.gate() => {
+                if lhs.invert() == rhs.invert() {
+                    lhs
                 } else {
-                    let g = self.decls.len() as u64;
-                    self.gate_cache.insert((lhs, rhs), g);
-                    self.decls.push(Decl::Gate(lhs, rhs));
-                    Fanin::new(g, false)
+                    Fanin::constant(false)
                 }
             }
+            _ => Fanin::new(self.add_gate(lhs, rhs), false),
         }
-    }
-
-    /// `AIG.toCNF ⟨aig, root⟩` (CNF.lean): the Tseitin clauses of the nodes reachable from `root`,
-    /// variable `i` for node `i`, in `toCNF.go`'s order (a gate's inputs first), then the unit
-    /// clause asserting the root. Each clause goes to `emit` as `(variable, polarity)` literals in
-    /// `CNF.Clause`'s order.
-    pub fn to_cnf(&self, root: Fanin, mut emit: impl FnMut(&[(u64, bool)])) {
-        let mut marks = vec![false; self.decls.len()];
-        // `go` without recursion: a frame is a gate whose inputs are being visited.
-        struct Frame {
-            node: u64,
-            kids: [u64; 2],
-            next: u8,
-        }
-        let mut stack: Vec<Frame> = Vec::new();
-        let enter =
-            |node: u64, marks: &mut Vec<bool>, stack: &mut Vec<Frame>, emit: &mut Emit<'_>| {
-                if marks[node as usize] {
-                    return;
-                }
-                match self.decls[node as usize] {
-                    Decl::False => {
-                        emit(&[(node, false)]);
-                        marks[node as usize] = true;
-                    }
-                    Decl::Atom(a) => {
-                        let atom = a as u64 + self.decls.len() as u64;
-                        emit(&[(node, true), (atom, false)]);
-                        emit(&[(node, false), (atom, true)]);
-                        marks[node as usize] = true;
-                    }
-                    Decl::Gate(l, r) => stack.push(Frame {
-                        node,
-                        kids: [l.gate(), r.gate()],
-                        next: 0,
-                    }),
-                }
-            };
-        enter(root.gate(), &mut marks, &mut stack, &mut emit);
-        while let Some(top) = stack.last_mut() {
-            if top.next < 2 {
-                let kid = top.kids[top.next as usize];
-                top.next += 1;
-                enter(kid, &mut marks, &mut stack, &mut emit);
-                continue;
-            }
-            let o = stack.pop().expect("a frame").node;
-            let Decl::Gate(l, r) = self.decls[o as usize] else {
-                unreachable!("a gate frame")
-            };
-            let (lv, rv) = (l.gate(), r.gate());
-            let (li, ri) = (l.invert(), r.invert());
-            emit(&[(o, false), (lv, !li)]);
-            emit(&[(o, false), (rv, !ri)]);
-            emit(&[(o, true), (lv, li), (rv, ri)]);
-            marks[o as usize] = true;
-        }
-        emit(&[(root.gate(), !root.invert())]);
-    }
-}
-
-/// The AIG operations [`crate::bitblast`]'s circuits build with: Lean's `mkAtomCached`,
-/// `mkGateCached` and `getConstant`, and the composites CachedGates.lean, If.lean and RefVec's
-/// helpers make of them, gate by gate in their order. [`Aig`] is slean-sat's flat AIG; slean-init
-/// implements it over Lean's own `Std.Sat.AIG` objects, so that the same circuits extend an AIG
-/// compiled code holds (CEGAR's `bitblastWithCache`, through `BVPred.bitblast`).
-pub trait AigOps: Sized {
-    /// The atoms' type (`α`).
-    type Atom;
-
-    /// `mkAtomCached aig a`.
-    fn mk_atom(&mut self, a: Self::Atom) -> Fanin;
-
-    /// `mkGateCached aig ⟨lhs, rhs⟩`.
-    fn mk_gate(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin;
-
-    /// `getConstant aig ref`: the value of a reference to the `false` node.
-    fn get_constant(&self, r: Fanin) -> Option<bool>;
-
-    /// `isConstant aig ref b`.
-    #[inline]
-    fn is_constant(&self, r: Fanin, b: bool) -> bool {
-        self.get_constant(r) == Some(b)
     }
 
     /// `mkAndCached`.
@@ -288,13 +247,6 @@ pub trait AigOps: Sized {
         self.mk_or(l, r)
     }
 
-    /// `RefVec.countKnown`: how many of `vec` refer to the `false` node.
-    fn count_known(&self, vec: &[Fanin]) -> usize {
-        vec.iter()
-            .filter(|&&r| self.get_constant(r).is_some())
-            .count()
-    }
-
     /// `RefVec.zip aig ⟨lhs, rhs⟩ f`.
     fn zip(
         &mut self,
@@ -330,22 +282,71 @@ pub trait AigOps: Sized {
     }
 }
 
+/// `Std.Sat.AIG α` with its `Cache`, held flat: the nodes, the atoms with theirs, in order, and what the cache (`HashMap (Decl α) Nat`)
+/// has of atoms and of gates.
+pub struct Aig<A: Eq + Hash + Clone> {
+    nodes: Vec<Node>,
+    atoms: Vec<(u64, A)>,
+    atom_cache: FxHashMap<A, u64>,
+    gate_cache: FxHashMap<(Fanin, Fanin), u64>,
+}
+
+impl<A: Eq + Hash + Clone> Default for Aig<A> {
+    /// `AIG.empty`: the `false` node alone.
+    fn default() -> Self {
+        Aig {
+            nodes: vec![Node::False],
+            atoms: Vec::new(),
+            atom_cache: FxHashMap::default(),
+            gate_cache: FxHashMap::default(),
+        }
+    }
+}
+
+impl<A: Eq + Hash + Clone> Aig<A> {
+    /// The atoms, each after its node: atom `n` is the `n`-th, as `relabelNat` numbers them.
+    pub fn atoms(&self) -> &[(u64, A)] {
+        &self.atoms
+    }
+}
+
+impl<A: Eq + Hash + Clone> Nodes for Aig<A> {
+    #[inline]
+    fn node(&self, i: u64) -> Node {
+        self.nodes[i as usize]
+    }
+
+    #[inline]
+    fn size(&self) -> usize {
+        self.nodes.len()
+    }
+}
+
 impl<A: Eq + Hash + Clone> AigOps for Aig<A> {
     type Atom = A;
 
-    #[inline]
     fn mk_atom(&mut self, a: A) -> Fanin {
-        Aig::mk_atom(self, a)
+        if let Some(&i) = self.atom_cache.get(&a) {
+            return Fanin::new(i, false);
+        }
+        let i = self.nodes.len() as u64;
+        self.atom_cache.insert(a.clone(), i);
+        self.nodes.push(Node::Atom(self.atoms.len() as u64));
+        self.atoms.push((i, a));
+        Fanin::new(i, false)
     }
 
     #[inline]
-    fn mk_gate(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin {
-        Aig::mk_gate(self, lhs, rhs)
+    fn find_gate(&self, lhs: Fanin, rhs: Fanin) -> Option<u64> {
+        self.gate_cache.get(&(lhs, rhs)).copied()
     }
 
     #[inline]
-    fn get_constant(&self, r: Fanin) -> Option<bool> {
-        Aig::get_constant(self, r)
+    fn add_gate(&mut self, lhs: Fanin, rhs: Fanin) -> u64 {
+        let i = self.nodes.len() as u64;
+        self.gate_cache.insert((lhs, rhs), i);
+        self.nodes.push(Node::Gate(lhs, rhs));
+        i
     }
 }
 
@@ -363,7 +364,7 @@ mod tests {
     /// `x`, `x ∧ ¬x` is `false`, and only a new pair of distinct nodes makes a gate.
     #[test]
     fn gates_fold_constants_as_lean_does() {
-        let mut aig: Aig<u32> = Aig::new();
+        let mut aig: Aig<u32> = Aig::default();
         let a = aig.mk_atom(7);
         let b = aig.mk_atom(8);
         assert_eq!(a, Fanin::new(1, false));
@@ -376,14 +377,14 @@ mod tests {
         assert_eq!(aig.mk_and(a, t), a);
         assert_eq!(aig.mk_and(a, a), a);
         assert_eq!(aig.mk_and(a, a.not()), f);
-        assert_eq!(aig.len(), 3);
+        assert_eq!(aig.size(), 3);
         let g = aig.mk_and(b, a);
         assert_eq!(g, Fanin::new(3, false));
         // Ordered by node: `a ∧ b` is the same gate.
         assert_eq!(aig.mk_and(a, b), g);
-        assert_eq!(aig.decls[3], Decl::Gate(a, b));
+        assert_eq!(aig.node(3), Node::Gate(a, b));
         assert_eq!(aig.mk_or(a, b), Fanin::new(4, true));
-        assert_eq!(aig.decls[4], Decl::Gate(a.not(), b.not()));
+        assert_eq!(aig.node(4), Node::Gate(a.not(), b.not()));
     }
 
     /// spec 028 FR9: `toCNF`'s clauses for a gate (inputs first, atom equivalence clauses for
@@ -391,11 +392,11 @@ mod tests {
     /// `false` node's unit clause.
     #[test]
     fn cnf_of_a_gate_and_of_false() {
-        let mut aig: Aig<u32> = Aig::new();
+        let mut aig: Aig<u32> = Aig::default();
         let a = aig.mk_atom(0);
         let b = aig.mk_atom(1);
         let g = aig.mk_and(a, b.not());
-        assert_eq!(aig.len(), 4);
+        assert_eq!(aig.size(), 4);
         assert_eq!(
             cnf(&aig, g),
             vec![
@@ -428,12 +429,12 @@ mod tests {
     /// equivalence clauses.
     #[test]
     fn cnf_of_an_if_then_else() {
-        let mut aig: Aig<u32> = Aig::new();
+        let mut aig: Aig<u32> = Aig::default();
         let c = aig.mk_atom(0);
         let t = aig.mk_atom(1);
         let e = aig.mk_atom(2);
         let r = aig.mk_if(c, t, e);
-        assert_eq!(aig.len(), 7);
+        assert_eq!(aig.size(), 7);
         assert_eq!(r, Fanin::new(6, true));
         // Node 4 is `c ∧ t`, node 5 `¬c ∧ e`, node 6 `¬4 ∧ ¬5`, and the root `¬6`.
         assert_eq!(

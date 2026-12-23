@@ -437,11 +437,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
     use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
     let lo = get_linter_options(m)?;
     let enabled = m.with_state(|st| st.info_state().enabled());
-    if !(crate::elab::linter::init::get_linter_value(
-        &name(&["linter", "extra", "unusedDecidableInType"]),
-        false,
-        &lo,
-    ) && enabled)
+    if !(crate::elab::linter::init::get_linter_value(crate::lean_globals::lean::linter::extra::unused_decidable_in_type::LINTER_EXTRA_UNUSED_DECIDABLE_IN_TYPE.get(), &lo) && enabled)
     {
         return Ok(());
     }

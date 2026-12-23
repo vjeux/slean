@@ -81,19 +81,18 @@ fn watch_create(r: *mut lean_object) {
 /// module would see (a package's `IO.Ref` another module declared, Aesop's declared rule sets);
 /// cells `f` created only its own constants reach. Writes from other threads are not seen.
 pub fn watching_writes<R>(f: impl FnOnce() -> R) -> (R, bool) {
-    struct Restore(Option<Watch>);
+    struct Restore;
     impl Drop for Restore {
         fn drop(&mut self) {
-            WATCH.with(|w| *w.borrow_mut() = self.0.take());
             WATCHING.fetch_sub(1, Ordering::Relaxed);
         }
     }
     WATCHING.fetch_add(1, Ordering::Relaxed);
-    let outer = WATCH.with(|w| w.borrow_mut().replace(Watch::default()));
-    let restore = Restore(outer);
+    let _watching = Restore;
+    let _if_left = slean_base::scoped::if_left(|| drop(Restore));
+    let watch = slean_base::scoped::replace(&WATCH, Some(Watch::default()));
     let r = f();
-    let wrote = WATCH.with(|w| w.borrow().as_ref().is_some_and(|w| w.wrote));
-    drop(restore);
+    let wrote = watch.finish().is_some_and(|w| w.wrote);
     (r, wrote)
 }
 

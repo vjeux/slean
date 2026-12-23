@@ -24,7 +24,6 @@ names! {
     EQ = "Eq";
     HEQ = "HEq";
     CLS_DEBUG_PROOFS = "grind.debug.proofs";
-    OPT_DEBUG_PROOFS = "grind.debug.proofs";
 }
 
 /// `assert! cond` in `decl` at `line:col` of `Inv.lean`: Lean's panic message when it fails.
@@ -316,7 +315,10 @@ pub fn check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
     }
     if expensive {
         let opts = crate::core::rt::core_m::CoreOps::options(crate::grind::handles::core(g));
-        if crate::core::rt::options::get_bool(&opts, OPT_DEBUG_PROOFS.get(), false) {
+        if crate::data::data::options::get(
+            &opts,
+            crate::lean_globals::lean::meta::tactic::grind::types::PROOFS.get(),
+        ) {
             check_proofs(g)?;
         }
     }

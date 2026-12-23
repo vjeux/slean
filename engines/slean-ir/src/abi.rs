@@ -10,6 +10,7 @@
 
 #![allow(non_camel_case_types, clippy::missing_safety_doc)]
 
+use crate::name::{IrPhases, Name, module_init_fn_name};
 use slean_base::sync::OnceLock;
 use slean_base::toolchain::Toolchain;
 use std::ffi::{CString, c_char, c_int, c_void};
@@ -85,12 +86,6 @@ macro_rules! runtime_fns {
 
 runtime_fns! {
     lean_initialize_runtime_module();
-    lean_initialize();
-    lean_io_mark_end_initialization();
-    lean_init_task_manager();
-    lean_initialize_thread();
-    lean_finalize_thread();
-    lean_finalize_task_manager();
     lean_set_panic_messages(flag: bool);
     lean_inc_heartbeat();
     lean_alloc_small_object_core(sz: u32) -> Obj;
@@ -520,12 +515,14 @@ pub fn is_hidden(name: &str) -> bool {
 pub fn package_symbols(p: &str) -> (Vec<String>, Vec<String>) {
     let mut exact = Vec::new();
     let mut prefixes = Vec::new();
-    for phase in ["", "runtime_", "meta_"] {
-        exact.push(format!("{phase}initialize_{p}"));
-        prefixes.push(format!("{phase}initialize_{p}_"));
+    let name = Name::from_dotted(p);
+    for phases in [IrPhases::All, IrPhases::Runtime, IrPhases::Comptime] {
+        let initializer = module_init_fn_name(&name, None, phases);
+        prefixes.push(format!("{initializer}_"));
+        exact.push(initializer);
     }
-    prefixes.push(format!("l_{p}_"));
-    prefixes.push(format!("l___private_{p}_"));
+    let private = Name::from_dotted("_private").str(p);
+    prefixes.extend([name, private].map(|n| format!("{}_", n.mangle("l_"))));
     (exact, prefixes)
 }
 
@@ -714,18 +711,6 @@ fn surely_not_native_given(name: &str, own_lacks: impl FnOnce() -> bool) -> bool
         && natives_lack(name)
 }
 
-/// spec 015 FR74: the address of `name` as the native implementation of a function of Lean's own
-/// library: slean's own definition (or the math library's), else null. A user's library may define
-/// the symbol too (a function `@[export l_Std_Http_Status_reasonPhrase___boxed]`); stock Lean never
-/// calls that one, its own library, which has them all, coming first.
-pub fn lookup_library(name: &str) -> *mut c_void {
-    let p = lookup_native(name);
-    if p.is_null() || LIBM_NATIVES.contains(&name) || in_executable(p as usize) || is_own(p) {
-        return p;
-    }
-    std::ptr::null_mut()
-}
-
 /// spec 003 FR14 (gap 6): the address of `name` as the native implementation of a declaration
 /// (an `@[extern]` C function, an `@[export]` name, a compiled declaration's symbol), all names
 /// that files on disk (`.ir`, `.olean`) choose. Null unless it is defined by slean's own
@@ -808,7 +793,7 @@ pub fn stock_defines(name: &str) -> bool {
 
 /// Whether `p` is in slean's own program: `lean`, or `libleanshared`, which a user's program that evaluates
 /// Lean code links (the executable is the user's there, and what it defines counts).
-fn is_own(p: *const c_void) -> bool {
+pub(crate) fn is_own(p: *const c_void) -> bool {
     static OWN: slean_base::sync::OnceLock<Vec<(usize, usize)>> = slean_base::sync::OnceLock::new();
     let here = lookup_symbol as *const () as *const c_void;
     if in_executable(here as usize) {

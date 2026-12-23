@@ -3,7 +3,7 @@
 //! completion list without the intermediate `Json`.
 //!
 //! The helpers append to a Rust `String`; the exported ones take and return Lean strings.
-//! `Json.renderString` and `Json.escape` are those of `Lean.Data.Json.Printer` (`escapeAux`).
+//! `Json.renderString` and `Json.escape` are [`slean_base::json`]'s.
 
 use crate::server::support;
 use lean_obj::{LArray, LString, Nat};
@@ -14,36 +14,7 @@ use lean_types::lean::data::lsp::language_features::{
     ResolvableCompletionItemData, ResolvableCompletionList,
 };
 use lean_types::prelude::*;
-
-/// `Json.escape s acc`: `s` with `"`, `\`, newline, carriage return and control characters
-/// escaped (`escapeAux`).
-fn escape(s: &str, acc: &mut String) {
-    for c in s.chars() {
-        match c {
-            '"' => acc.push_str("\\\""),
-            '\\' => acc.push_str("\\\\"),
-            '\n' => acc.push_str("\\n"),
-            '\r' => acc.push_str("\\r"),
-            c if (c as u32) >= 0x20 => acc.push(c),
-            c => {
-                let n = c as u32;
-                let digit = |d: u32| char::from_digit(d, 16).expect("a hex digit");
-                acc.push_str("\\u");
-                acc.push(digit(n / 4096));
-                acc.push(digit(n % 4096 / 256));
-                acc.push(digit(n % 256 / 16));
-                acc.push(digit(n % 16));
-            }
-        }
-    }
-}
-
-/// `Json.renderString s acc`: `s` quoted and escaped.
-fn render_string(s: &str, acc: &mut String) {
-    acc.push('"');
-    escape(s, acc);
-    acc.push('"');
-}
+use slean_base::json::{escape, string as render_string};
 
 fn repr(n: &Nat) -> String {
     n.to_string()

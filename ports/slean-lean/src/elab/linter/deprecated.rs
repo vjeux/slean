@@ -75,7 +75,10 @@ pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
     use crate::meta::basic::MetaOps;
     use lean_types::lean::linter::deprecated::DeprecationEntryApi;
     let lo = crate::core::rt::log::get_linter_options(m);
-    if !crate::elab::linter::init::get_linter_value(&name(&["linter", "deprecated"]), true, &lo) {
+    if !crate::elab::linter::init::get_linter_value(
+        crate::lean_globals::lean::linter::deprecated::DEPRECATED.get(),
+        &lo,
+    ) {
         return Ok(());
     }
     let env = m.inner().with_state(|s| {

@@ -75,7 +75,7 @@ pub(crate) unsafe fn mark_of(r: b_lean_obj_arg) -> u8 {
     unsafe { marks(r) }.load(Relaxed) & MARK
 }
 
-/// Gives the cell `r` the mark `mark`: with a value a journal puts back ([`crate::refs`]), its own.
+/// Gives the cell `r` the mark `mark`.
 ///
 /// # Safety
 /// `r` is a live reference cell whose header no other thread writes now.

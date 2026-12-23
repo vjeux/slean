@@ -2,7 +2,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::ndjson::json::{JResult, P};
+use slean_base::json::{JResult, P};
 use slean_term::BinderInfo;
 use slean_term::decl::{
     AxiomVal, ConstantInfo, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal,

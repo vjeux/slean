@@ -57,7 +57,7 @@ fn rfl() -> SResult {
 /// `cbv.maxSteps.get (← getOptions)`.
 fn max_steps(m: &MetaM<'_>) -> Nat {
     let opt = crate::lean_globals::lean::meta::tactic::cbv::main::MAX_STEPS.get();
-    crate::core::rt::options::nat_of(m.options(), opt)
+    crate::data::data::options::get(m.options(), opt)
 }
 
 /// `{ maxSteps := n }` for `Sym.Simp.Config` (`maxDischargeDepth := 2`).

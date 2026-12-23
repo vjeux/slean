@@ -69,6 +69,22 @@ pub fn noted_low() -> Option<usize> {
     said.then_some(low)
 }
 
+/// What [`low`] says of a stack, kept while its thread runs on another one ([`moved`]).
+#[derive(Clone, Copy, Debug)]
+pub struct Before(usize, bool);
+
+/// The calling thread goes on on another stack, which a recursion may use down to `to` (the second one that an
+/// evaluation runs on, spec 015 FR90): what [`low`] says from now on, until the thread is [`back`].
+pub fn moved(to: usize) -> Before {
+    let (low, said) = LOW.replace((to, true));
+    Before(low, said)
+}
+
+/// The calling thread goes on on the stack that it ran on before.
+pub fn back(before: Before) {
+    LOW.set((before.0, before.1));
+}
+
 /// The bytes of stack that a recursion may still use here: what is left above [`MARGIN`].
 #[inline]
 pub fn left() -> usize {
@@ -103,9 +119,8 @@ mod tests {
             std::hint::black_box(&frame);
         }
         let run = || {
-            assert_eq!(noted_low(), None);
             let first = low();
-            assert_eq!((low(), noted_low()), (first, Some(first)));
+            assert_eq!(low(), first);
             deeper(left());
             first
         };

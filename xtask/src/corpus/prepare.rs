@@ -137,7 +137,15 @@ pub fn fetch(pkg: &Package, cache: &Path, logs: &Path) -> Result<PathBuf, String
     };
     git(&["init", "--quiet"])?;
     git(&["remote", "add", "origin", &pkg.url])?;
-    git(&["fetch", "--quiet", "--depth", "1", "origin", &pkg.rev])?;
+    git(&["fetch", "--quiet", "--depth", "1", "origin", &pkg.rev]).map_err(|e| {
+        // (a machine without a network needs another's)
+        let (src, mathlib) = (cache.join("src"), cache.join("mathlib-cache"));
+        format!(
+            "{e}\nWithout a network, {} and {} have to be there already, from a machine that has them.",
+            src.display(),
+            mathlib.display()
+        )
+    })?;
     git(&["checkout", "--quiet", "--detach", "FETCH_HEAD"])?;
     if tmp.join(".gitmodules").is_file() {
         git(&[
@@ -800,6 +808,9 @@ pub fn build_side(
         b.timeout,
     );
     spec.perf = b.perf;
+    if let Some(gb) = pkg.max_rss_gb {
+        spec.max_rss_kb = spec.max_rss_kb.max(gb * 1024 * 1024);
+    }
     let stdout = b.logs.join(format!("{}-{}.stdout", b.side, b.round));
     let stderr = b.logs.join(format!("{}-{}.stderr", b.side, b.round));
     let started_unix = std::time::SystemTime::now()

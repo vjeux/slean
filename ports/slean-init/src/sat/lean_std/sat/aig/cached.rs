@@ -1,8 +1,7 @@
 //! Std/Sat/AIG/Cached.lean (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0; spec 002 FR29, spec
-//! 028): the AIG's hash-consing builders. A node is looked up in the AIG's cache (a
-//! `HashMap (Decl α) Nat`, kept in Lean's own layout through lean-containers so compiled code
-//! reads the same map) before it is added; `mkGateCached` folds constant and duplicate inputs
-//! after that lookup, as Lean's one-level subset of Brummayer and Biere's table does.
+//! 028): the AIG's hash-consing builders, on Lean's own AIG. The rules are slean-sat's ([`AigOps`]); here is
+//! where a node is looked up and added: the AIG's cache (a `HashMap (Decl α) Nat`, kept in Lean's
+//! own layout, so compiled code reads the same map) and its array of declarations.
 //!
 //! [`Builder`] holds an AIG's two fields while a batch of builders runs (CachedGates.lean's and
 //! If.lean's composites build several gates in a row), the AIG object taken apart so that an
@@ -11,11 +10,12 @@
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Hashable;
 use lean_types::lean_std::sat::aig::basic::{
-    AIG, AIGApi, BinaryInput, BinaryInputApi, Decl, DeclApi, DeclView, Entrypoint, EntrypointApi,
-    Fanin, Ref, RefApi,
+    self as lean, AIG, AIGApi, BinaryInput, BinaryInputApi, Decl, DeclApi, DeclView, Entrypoint,
+    EntrypointApi, Ref, RefApi,
 };
 use slean_rt::containers::hash_map::raw;
 use slean_rt::containers::key::KeyOps;
+use slean_sat::aig::{AigOps, Fanin, Node, Nodes};
 
 /// `Hashable (Decl α)` and `instBEqOfDecidableEq` over `DecidableEq (Decl α)`, from `α`'s
 /// instances: the cache map's key operations.
@@ -40,56 +40,45 @@ impl KeyOps for DeclKeys<'_> {
     }
 }
 
-/// A reference into the AIG being built: a node index and whether it is inverted.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) struct R {
-    pub gate: u64,
-    pub invert: bool,
+/// `Ref`: a reference into an AIG. (Its node is one of the AIG's, by Lean's proof `hgate`.)
+pub(crate) fn of_ref<T: Value>(r: &Ref<T>) -> Fanin {
+    let gate = r.gate().to_u64();
+    Fanin::new(
+        gate.expect("an AIG reference is an array index"),
+        r.invert(),
+    )
 }
 
-impl R {
-    /// `mkConstCached aig val`: node 0 is the constant false.
-    pub const fn constant(val: bool) -> R {
-        R {
-            gate: 0,
-            invert: val,
+pub(crate) fn to_ref<T: Value>(r: Fanin) -> Ref<T> {
+    Ref::mk(Nat::from_u64(r.gate()), r.invert())
+}
+
+/// `Fanin`, which is its number, the same as slean-sat's.
+pub(crate) fn of_fanin(f: &lean::Fanin) -> Fanin {
+    let val = f.view().to_u64();
+    Fanin(val.expect("an AIG fanin is an array index"))
+}
+
+pub(crate) fn to_fanin(f: Fanin) -> lean::Fanin {
+    lean::Fanin::from_obj(Nat::from_u64(f.0).into_obj())
+}
+
+/// `aig.decls`, to be read. An atom's number is its node's.
+pub(crate) struct Decls<'a>(pub &'a LArray<Decl<Obj>>);
+
+impl Nodes for Decls<'_> {
+    fn node(&self, i: u64) -> Node {
+        let decl = self.0.get(i as usize);
+        match decl.expect("an AIG node index is in the AIG").view() {
+            DeclView::False => Node::False,
+            DeclView::Atom { .. } => Node::Atom(i),
+            DeclView::Gate { l, r } => Node::Gate(of_fanin(l), of_fanin(r)),
+            DeclView::_Phantom(never, _) => match never {},
         }
     }
 
-    pub fn of(r: &Ref<Obj>) -> R {
-        R {
-            // An AIG's references index its declarations (Lean's proof `hgate`).
-            gate: r
-                .gate()
-                .to_u64()
-                .expect("an AIG reference is an array index"),
-            invert: r.invert(),
-        }
-    }
-
-    pub fn to_ref(self) -> Ref<Obj> {
-        Ref::mk(Nat::from_u64(self.gate), self.invert)
-    }
-
-    /// `Ref.not`.
-    pub fn not(self) -> R {
-        self.flip(true)
-    }
-
-    /// `Ref.flip ref inv`: `invert := inv ^^ ref.invert`.
-    pub fn flip(self, inv: bool) -> R {
-        R {
-            gate: self.gate,
-            invert: inv ^ self.invert,
-        }
-    }
-
-    /// `Fanin.mk gate invert`: the packed `gate * 2 + invert`.
-    fn fanin(self) -> Fanin {
-        let packed = Nat::from_u64(self.gate)
-            .mul(&Nat::from_u64(2))
-            .lor(&Nat::from_u64(u64::from(self.invert)));
-        Fanin::from_obj(packed.into_obj())
+    fn size(&self) -> usize {
+        self.0.len()
     }
 }
 
@@ -123,9 +112,8 @@ impl<'a> Builder<'a> {
         AIG::mk(LArray::from_obj(self.decls), self.cache)
     }
 
-    /// `aig.decls.size`.
-    pub fn size(&self) -> u64 {
-        LArray::<Decl<Obj>>::cast_ref(&self.decls).len() as u64
+    fn decls(&self) -> Decls<'_> {
+        Decls(LArray::cast_ref(&self.decls))
     }
 
     /// `cache.get? decl`'s index.
@@ -139,7 +127,7 @@ impl<'a> Builder<'a> {
 
     /// `cache.insert decls decl` then `decls.push decl`: the new node's index.
     fn add(&mut self, decl: Decl<Obj>) -> u64 {
-        let g = self.size();
+        let g = self.size() as u64;
         let cache = std::mem::replace(&mut self.cache, Obj::boxed(0));
         self.cache = raw::insert(
             &self.keys,
@@ -152,86 +140,57 @@ impl<'a> Builder<'a> {
         self.decls = LArray::<Decl<Obj>>::from_obj(decls).push(decl).into_obj();
         g
     }
+}
 
-    /// `getConstant aig ref`: `some ref.invert` for a reference to the constant node.
-    pub(crate) fn constant(&self, r: R) -> Option<bool> {
-        let decls = LArray::<Decl<Obj>>::cast_ref(&self.decls);
-        match decls
-            .get(r.gate as usize)
-            .expect("an AIG reference is in the AIG")
-            .view()
-        {
-            DeclView::False => Some(r.invert),
-            _ => None,
-        }
+impl Nodes for Builder<'_> {
+    fn node(&self, i: u64) -> Node {
+        self.decls().node(i)
     }
 
-    /// `mkAtomCached aig n`.
-    pub fn atom(&mut self, n: Obj) -> R {
-        let decl = Decl::atom(n);
-        let gate = match self.lookup(&decl) {
-            Some(hit) => hit,
-            None => self.add(decl),
-        };
-        R {
-            gate,
-            invert: false,
-        }
-    }
-
-    /// `mkGateCached aig ⟨lhs, rhs⟩`: the inputs ordered by node index, then [`Builder::go`].
-    pub fn gate(&mut self, lhs: R, rhs: R) -> R {
-        if lhs.gate < rhs.gate {
-            self.go(lhs, rhs)
-        } else {
-            self.go(rhs, lhs)
-        }
-    }
-
-    /// `mkGateCached.go aig ⟨lhs, rhs⟩`.
-    pub fn go(&mut self, lhs: R, rhs: R) -> R {
-        let decl = Decl::gate(lhs.fanin(), rhs.fanin());
-        if let Some(hit) = self.lookup(&decl) {
-            return R {
-                gate: hit,
-                invert: false,
-            };
-        }
-        match (self.constant(lhs), self.constant(rhs)) {
-            (Some(false), _) | (_, Some(false)) => R::constant(false),
-            (Some(true), _) => rhs,
-            (_, Some(true)) => lhs,
-            _ if lhs.gate == rhs.gate => {
-                if lhs.invert == rhs.invert {
-                    lhs
-                } else {
-                    R::constant(false)
-                }
-            }
-            _ => R {
-                gate: self.add(decl),
-                invert: false,
-            },
-        }
+    fn size(&self) -> usize {
+        self.decls().size()
     }
 }
 
-/// An `Entrypoint` of a finished batch.
-pub(crate) fn entry(b: Builder<'_>, r: R) -> Entrypoint<Obj> {
-    Entrypoint::mk(b.finish(), r.to_ref())
+impl AigOps for Builder<'_> {
+    type Atom = Obj;
+
+    fn mk_atom(&mut self, n: Obj) -> Fanin {
+        let decl = Decl::atom(n);
+        let hit = self.lookup(&decl);
+        Fanin::new(hit.unwrap_or_else(|| self.add(decl)), false)
+    }
+
+    fn find_gate(&self, lhs: Fanin, rhs: Fanin) -> Option<u64> {
+        self.lookup(&Decl::gate(to_fanin(lhs), to_fanin(rhs)))
+    }
+
+    fn add_gate(&mut self, lhs: Fanin, rhs: Fanin) -> u64 {
+        self.add(Decl::gate(to_fanin(lhs), to_fanin(rhs)))
+    }
+}
+
+/// `f`, a builder of `AIG.mk*Cached`'s, on `aig`: the AIG with what it added, and the reference it gives.
+pub(crate) fn build(
+    inst1: &Hashable<Obj>,
+    inst2: &Obj,
+    aig: AIG<Obj>,
+    f: impl FnOnce(&mut Builder<'_>) -> Fanin,
+) -> Entrypoint<Obj> {
+    let mut b = Builder::new(inst1, inst2, aig);
+    let r = f(&mut b);
+    Entrypoint::mk(b.finish(), to_ref(r))
 }
 
 /// `BinaryInput`'s two references.
-pub(crate) fn binary(input: &BinaryInput<Obj>) -> (R, R) {
-    (R::of(input.lhs()), R::of(input.rhs()))
+pub(crate) fn binary(input: &BinaryInput<Obj>) -> (Fanin, Fanin) {
+    (of_ref(input.lhs()), of_ref(input.rhs()))
 }
 
 /// `mkAtomCached aig n`: the atom `n`'s node, added unless the cache has it.
 #[lean_obj::lean_export("Std.Sat.AIG.mkAtomCached", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn mk_atom_cached(inst1: Hashable<Obj>, inst2: Obj, aig: AIG<Obj>, n: Obj) -> Entrypoint<Obj> {
-    let mut b = Builder::new(&inst1, &inst2, aig);
-    let r = b.atom(n);
-    entry(b, r)
+    build(&inst1, &inst2, aig, |b| b.mk_atom(n))
 }
 
 /// `mkConstCached aig val`.
@@ -242,7 +201,7 @@ pub fn mk_const_cached(
     _aig: &AIG<Obj>,
     val: bool,
 ) -> Ref<Obj> {
-    R::constant(val).to_ref()
+    to_ref(Fanin::constant(val))
 }
 
 /// `mkGateCached aig input`: an and gate of the two references (in node order).
@@ -254,9 +213,7 @@ pub fn mk_gate_cached(
     input: BinaryInput<Obj>,
 ) -> Entrypoint<Obj> {
     let (l, r) = binary(&input);
-    let mut b = Builder::new(&inst1, &inst2, aig);
-    let g = b.gate(l, r);
-    entry(b, g)
+    build(&inst1, &inst2, aig, |b| b.mk_gate(l, r))
 }
 
 /// `mkGateCached.go aig input`: the and gate of the references in the order given.
@@ -268,7 +225,5 @@ pub fn go(
     input: BinaryInput<Obj>,
 ) -> Entrypoint<Obj> {
     let (l, r) = binary(&input);
-    let mut b = Builder::new(&inst1, &inst2, aig);
-    let g = b.go(l, r);
-    entry(b, g)
+    build(&inst1, &inst2, aig, |b| b.mk_gate_go(l, r))
 }

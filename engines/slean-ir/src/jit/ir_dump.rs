@@ -7,6 +7,7 @@
 //! token's own spaces, line ends and `%` are written `%20`, `%0A`, `%25` (an empty one `%`).
 
 use std::collections::BTreeMap;
+use std::collections::hash_map::HashMap;
 use std::fmt::Write;
 
 use slean_base::hash::table::by_key;
@@ -33,6 +34,36 @@ pub(super) struct Notes {
     pub jumps: Vec<u32>,
     /// The constructors it returns in registers, when it is such an entry.
     pub returned: Option<Vec<CtorInfo>>,
+}
+
+/// spec 046 FR8: a line for the code `f` of the function `name`, as the code generator gets it: its hash. Numbers of
+/// eight and more hexadecimal digits are counted as they come, since most are addresses, which another process has
+/// others of.
+pub(super) fn code(name: &str, f: &cranelift_codegen::ir::Function) -> String {
+    let text = f.display().to_string();
+    let hash = slean_base::hash::hex(&slean_base::hash::digest(
+        without_addresses(&text).as_bytes(),
+    ));
+    format!("code {} {}\n", name.replace([' ', '\n'], "_"), &hash[..32])
+}
+
+fn without_addresses(text: &str) -> String {
+    let mut known: HashMap<&str, usize> = HashMap::new();
+    let mut out = String::with_capacity(text.len());
+    let mut parts = text.split("0x");
+    out.push_str(parts.next().unwrap_or_default());
+    for part in parts {
+        let digit = |c: char| c.is_ascii_hexdigit() || c == '_';
+        let (number, rest) = part.split_at(part.find(|c| !digit(c)).unwrap_or(part.len()));
+        let digits = number.trim_start_matches(['0', '_']);
+        if digits.chars().filter(|c| *c != '_').count() < 8 {
+            let _ = write!(out, "0x{number}{rest}");
+        } else {
+            let next = known.len();
+            let _ = write!(out, "@{}{rest}", known.entry(digits).or_insert(next));
+        }
+    }
+    out
 }
 
 struct Out(String);
@@ -465,4 +496,31 @@ fn line(
     o.t("body");
     o.body(body);
     o.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_addresses;
+
+    /// spec 046 FR8: two processes' code of a function differs in the addresses alone; one address in two places is
+    /// told from two of them, and a small number is itself.
+    #[test]
+    fn addresses_are_numbered_as_they_come() {
+        let code = |a: &str, b: &str, n: &str| {
+            without_addresses(&format!(
+                "v1 = iconst.i64 {a}\nv2 = iconst.i64 {b}\nstore v1+{n}, {a}"
+            ))
+        };
+        let one = code("0x7f12_3456_7890", "0x7f12_3456_7898", "0x18");
+        assert_eq!(
+            one,
+            "v1 = iconst.i64 @0\nv2 = iconst.i64 @1\nstore v1+0x18, @0"
+        );
+        assert_eq!(
+            one,
+            code("0x7e00_0000_1000", "0x0000_7e00_0000_1008", "0x18")
+        );
+        assert_ne!(one, code("0x7f12_3456_7890", "0x7f12_3456_7890", "0x18"));
+        assert_ne!(one, code("0x7f12_3456_7890", "0x7f12_3456_7898", "0x20"));
+    }
 }

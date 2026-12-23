@@ -41,6 +41,11 @@ thread_local! {
     static INSTS: RefCell<Vec<Vec<Obj>>> = const { RefCell::new(Vec::new()) };
 }
 
+slean_base::noted! {
+    /// The derived calls in progress, noted before an evaluation (`slean_base::scoped`).
+    pub fn note { instances: stack(INSTS) }
+}
+
 /// Takes a call's instances out of scope when it returns (or unwinds).
 struct Frame;
 

@@ -16,30 +16,36 @@ use crate::code::FxMap;
 use slean_base::name;
 use std::sync::Arc;
 
-use cranelift_codegen::Context;
 use cranelift_codegen::ir::{
     self, AbiParam, InstBuilder, MemFlagsData, StackSlotData, StackSlotKind, UserFuncName,
     condcodes::IntCC, types,
 };
 use cranelift_codegen::isa::CallConv;
 use cranelift_codegen::settings::{self, Configurable};
+use cranelift_codegen::{CodegenError, Context};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Switch, Variable};
 use cranelift_jit::{JITBuilder, JITModule};
-use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, default_libcall_names};
+use cranelift_module::{
+    DataDescription, DataId, FuncId, Linkage, Module, ModuleError, default_libcall_names,
+};
 
 use crate::abi::{self, Obj};
 use crate::code::{FnId, Scope, intern, intern_in, name_of};
-use crate::interp::{self, Env, Kind, Named, SharedEnv};
-use crate::name::{Name, mangled_boxed_name};
+use crate::interp::{self, Env, Named, SharedEnv};
+use crate::name::Name;
+use crate::native::{self, Kind};
 use crate::opt::reuse::{Outcome, Reused};
 use crate::types::*;
+pub(crate) use convention::takes_as_passed;
+use convention::{Convention, Target};
 
 pub mod aot;
+mod convention;
 mod damage;
 pub(crate) mod escape;
 mod inline;
 mod ir_dump;
-mod ops;
+pub(crate) mod ops;
 mod perf_map;
 pub mod shim;
 mod stack_alloc;
@@ -53,7 +59,8 @@ pub trait JitEnv: Env + Send + Sync {
 
     /// The IR declaration of `f` but its body.
     fn signature(&self, f: &Name) -> Option<Signature> {
-        self.body(f).map(Signature::new)
+        let linked = |d: &Decl| self.stock_links(d.name());
+        self.body(f).map(|d| Signature::new(d, linked))
     }
 
     /// spec 015 FR74, FR78: the id by which compiled code calls `f` back in the interpreter, whatever
@@ -63,21 +70,9 @@ pub trait JitEnv: Env + Send + Sync {
         intern(f)
     }
 
-    /// spec 015 FR74: the native code of the declaration `f` whose symbol is `sym`: slean's own when `f`
-    /// is Lean's library's here.
-    fn native(&self, f: &Name, sym: &str) -> *mut std::ffi::c_void {
-        match self.gives(Scope::Library, f) {
-            true => abi::lookup_library(sym),
-            false => abi::lookup_declared(sym),
-        }
-    }
-
-    /// [`JitEnv::native`] of the C function `sym` that the extern `f` stands for.
-    fn native_c(&self, f: &Name, sym: &str) -> *mut std::ffi::c_void {
-        match self.gives(Scope::Library, f) {
-            true => abi::lookup_library(sym),
-            false => abi::lookup_native(sym),
-        }
+    /// The declaration that this environment gives `f`, without waiting for one (spec 015 FR75).
+    fn given(&self, f: &Name) -> Option<Arc<crate::code::Code>> {
+        interp::given(self, self.id(f))
     }
 
     /// Whether the code of `d` may be compiled here: not when a name in its body gives a function its
@@ -89,18 +84,17 @@ pub trait JitEnv: Env + Send + Sync {
         true
     }
 
+    /// spec 015 FR82: whether `f` is a closed term, which Lean's compiler took out of a function: local to its module and
+    /// computed when it is first used, where a constant of the program's is the module's initializer's to compute.
+    fn is_closed_term(&self, f: &Name) -> bool {
+        aot::named_as_closed_term(f)
+    }
+
     /// spec 015 FR82: where the declarations of module `m` start in its source; none for an
     /// environment that reads no modules.
     fn places(&self, m: &Name) -> Result<crate::init_order::Places, String> {
         let _ = m;
         Ok(Default::default())
-    }
-
-    /// The address of native code compiled just in time earlier for the declaration `f` has
-    /// here (its C signature), if any.
-    fn jitted(&self, f: &Name) -> Option<usize> {
-        let code = self.code(intern(f))?;
-        code.jit_code().map(|j| j.unboxed)
     }
 }
 
@@ -211,6 +205,8 @@ struct EntrySlot {
     /// The code whose entry this is, kept alive so that no other code takes its address (the
     /// slots' key).
     _code: Arc<crate::code::Code>,
+    /// The first environment that compiled the code, or code that calls it ([`entry_slot`]).
+    env: rt::HandleEnv,
     addr: std::sync::atomic::AtomicUsize,
 }
 
@@ -230,18 +226,28 @@ fn entry_slots() -> &'static slean_base::sync::Mutex<crate::code::FxMap<usize, &
     S.get_or_init(Default::default)
 }
 
-/// The entry slot of `code`, holding its native code if it was compiled already.
-fn entry_slot(code: &Arc<crate::code::Code>) -> &'static EntrySlot {
-    let mut slots = entry_slots().lock().unwrap();
-    slots.entry(Arc::as_ptr(code) as usize).or_insert_with(|| {
-        // Under the lock: `publish_entry` creates the slot when it finds none, so a slot made here
-        // before the code is published gets its address then.
-        let addr = code.jit_code().map_or(0, |j| j.unboxed);
-        Box::leak(Box::new(EntrySlot {
-            _code: code.clone(),
-            addr: std::sync::atomic::AtomicUsize::new(addr),
-        }))
-    })
+/// The entry slot of `code`, for code that `env` compiles: it holds the native code of `code` once that is compiled.
+///
+/// spec 015 FR75: compiled code of a function of the file is one, whoever runs it, and means by the names in its body what
+/// the first environment does that compiled it or a caller of it. For one that means something else by one of them
+/// there is no slot: it neither compiles the function nor calls the compiled code, but the interpreter.
+fn entry_slot(
+    code: &Arc<crate::code::Code>,
+    env: &rt::HandleEnv,
+    agreed: &mut interp::Agreed,
+) -> Option<&'static EntrySlot> {
+    let slot: &'static EntrySlot = {
+        let mut slots = entry_slots().lock().unwrap();
+        slots.entry(Arc::as_ptr(code) as usize).or_insert_with(|| {
+            Box::leak(Box::new(EntrySlot {
+                _code: code.clone(),
+                env: env.clone(),
+                addr: std::sync::atomic::AtomicUsize::new(0),
+            }))
+        })
+    };
+    let mut agrees = || Some(agreed.on(&*env.own()?, &*slot.env.own()?, code));
+    (!code.is_the_files() || agrees() == Some(true)).then_some(slot)
 }
 
 /// A function compiled just in time, and the environment its code calls back into ([`rt::Handle`]).
@@ -274,29 +280,15 @@ fn note_compiled(jit: &Jit, code: &Arc<crate::code::Code>, addr: usize) {
     }
 }
 
-/// [`publish_entry`] of `code`, compiled by `jit` ([`note_compiled`]).
-fn publish(jit: &Jit, code: &Arc<crate::code::Code>, addr: usize) {
-    note_compiled(jit, code, addr);
-    publish_entry(code, addr);
-}
-
-/// Makes `addr`, the native code just compiled for `code` (before or after its [`Code::jit`] is
-/// set), the entry compiled callers call.
+/// Makes `addr`, the native code that `jit` just compiled for `code` (before or after its [`Code::jit`] is set), the entry
+/// that compiled callers call, where it is `code`'s ([`entry_slot`]): the slot.
 ///
 /// [`Code::jit`]: crate::code::Code::jit
-fn publish_entry(code: &Arc<crate::code::Code>, addr: usize) {
-    // spec 015 FR12: the slot is created when it does not exist yet, so that from now on it holds
-    // the code, whether `Code::jit` is set before or after: a slot created between a
-    // publication that found none and `Code::jit` being set used to stay null for good, and code
-    // calling through it called address 0 (Mathlib under load, Dec 13).
-    let mut slots = entry_slots().lock().unwrap();
-    let s = slots.entry(Arc::as_ptr(code) as usize).or_insert_with(|| {
-        Box::leak(Box::new(EntrySlot {
-            _code: code.clone(),
-            addr: std::sync::atomic::AtomicUsize::new(0),
-        }))
-    });
-    s.addr.store(addr, std::sync::atomic::Ordering::Release);
+fn publish(jit: &Jit, code: &Arc<crate::code::Code>, addr: usize) -> Option<&'static EntrySlot> {
+    let slot = jit.entry_slot(code)?;
+    note_compiled(jit, code, addr);
+    slot.addr.store(addr, std::sync::atomic::Ordering::Release);
+    Some(slot)
 }
 
 /// Compiles `code`, which ran often in the interpreter (the JIT, on unless `SLEAN_JIT=0`), and,
@@ -355,21 +347,17 @@ fn ir_size(b: &FnBody) -> usize {
     n
 }
 
-/// spec 015 FR79: whether `f` is an extern that the interpreter finds no native code of, or no function at all
-/// (spec 015 FR77: a name in a precompiled library that nothing says whose it is).
-fn lacks_native_code(env: &dyn JitEnv, f: &Name) -> bool {
-    if env.why_missing(intern(f)).is_some() {
-        return true;
-    }
-    !env.stock_links(f)
-        && env.signature(f).is_some_and(|d| d.ext().is_some())
-        && wrapper_of(env, f, &mangled_boxed_name(&env.symbol_stem(f))).is_null()
-}
-
-/// The boxed wrapper `bsym` of the extern `f`: its module's (spec 003 FR25), else what the process has.
-fn wrapper_of(env: &dyn JitEnv, f: &Name, bsym: &str) -> *mut std::ffi::c_void {
-    env.own_code(f, None, Kind::Signature)
-        .map_or_else(|| env.native(f, bsym), |own| own.boxed)
+/// spec 015 FR79: whether running `f` is an error: an extern that nothing runs for, or no function at all (spec 015
+/// FR77: a name in a precompiled library that nothing says whose it is).
+fn runs_nothing(env: &dyn JitEnv, f: &Name) -> bool {
+    env.why_missing(intern(f)).is_some()
+        || env
+            .signature(f)
+            .filter(|d| d.ext().is_some())
+            .is_some_and(|d| {
+                let code = env.given(f);
+                code.is_some_and(|code| native::runs_nothing(env, &d, &code))
+            })
 }
 
 /// Compiles the batch of [`compile_hot`]: the number of functions compiled and their IR size, or
@@ -386,6 +374,10 @@ fn hot_batch(
     let mut in_batch = crate::code::FxSet::default();
     // Each name, and the id its caller's body has for it.
     let mut work = vec![(code.name.clone(), code.id)];
+    let shared: Arc<SharedEnv> = env.clone();
+    let own = interp::kept_env(&shared, code.id, code);
+    let own = rt::HandleEnv::of(own);
+    let mut agreed = interp::Agreed::default();
     while let Some((n, used)) = work.pop() {
         if names.len() >= HOT_BATCH_MAX || !seen.insert(n.clone()) {
             continue;
@@ -421,6 +413,17 @@ fn hot_batch(
         if params.is_empty() {
             continue;
         }
+        // Left to the interpreter where compiled code of it means something else ([`entry_slot`]).
+        let its = match known.get(&used) {
+            Some((c, _)) if id != code.id => Some(c.clone()),
+            _ => env.given(&n),
+        };
+        if its.is_none_or(|c| entry_slot(&c, &own, &mut agreed).is_none()) {
+            if id == code.id {
+                return Ok(None);
+            }
+            continue;
+        }
         // spec 015 FR74, FR78: `d` is another function of the name (every other one of the batch is
         // what its caller's body means: `compiles`).
         if id == code.id && !env.gives(code.scope, &n) {
@@ -438,7 +441,7 @@ fn hot_batch(
         // through the interpreter's frames to its handler and cannot through compiled ones.
         let mut called = Vec::new();
         body.callees(&mut called);
-        if let Some(f) = called.iter().find(|f| lacks_native_code(&**env, f)) {
+        if let Some(f) = called.iter().find(|f| runs_nothing(&**env, f)) {
             if id == code.id {
                 return Err(format!("{f} has no native code"));
             }
@@ -498,18 +501,18 @@ fn hot_batch(
     let addr: FxMap<Name, usize> = compiled.into_iter().collect();
     // Every entry slot first: quick code calls its own batch through them, and none of it runs
     // before its `Code::jit` is set below.
+    let mut published = Vec::new();
     for n in &names {
-        if let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n))) {
-            publish(&jit, &c, unboxed);
+        if let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n)))
+            && let Some(slot) = publish(&jit, &c, unboxed)
+        {
+            published.push((n, c, unboxed, slot.key()));
         }
     }
     // Functions compiled, a function and its boxed version counting once.
     let mut n_compiled = 0;
-    for n in &names {
-        let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n))) else {
-            continue;
-        };
-        if !is_boxed_name(n) || !addr.contains_key(&n.prefix()) {
+    for &(n, ref c, unboxed, _) in &published {
+        if n.last_str() != Some("_boxed") || !addr.contains_key(&n.prefix()) {
             n_compiled += 1;
         }
         // (a boxed wrapper's own entry takes and returns objects: the interpreter runs it so, for
@@ -524,13 +527,9 @@ fn hot_batch(
             size,
             started: std::sync::atomic::AtomicBool::new(false),
         });
-        let slots: Vec<usize> = names
-            .iter()
-            .filter_map(|n| Some(entry_slot(&env.code(intern(n))?).key()))
-            .collect();
         let mut batches = quick_batches().lock().unwrap();
-        for s in slots {
-            batches.insert(s, batch.clone());
+        for (.., slot) in &published {
+            batches.insert(*slot, batch.clone());
         }
     }
     keep(jit);
@@ -564,17 +563,7 @@ pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> O
     if code.scope != Scope::Env && !env.gives(code.scope, &code.name) {
         return None;
     }
-    let d = env.signature(&code.name)?;
-    let Some(ExternEntry::Standard(_, sym)) = c_extern_entry(d.ext()?) else {
-        return None;
-    };
-    let native = match code.scope {
-        Scope::Library => abi::lookup_library(sym),
-        _ => abi::lookup_native(sym),
-    };
-    if !ops::has_inline(sym) && native.is_null() {
-        return None;
-    }
+    native::c_function(&env.signature(&code.name)?, code.scope)?;
     let b = boxed_version(&*env, &code.name)?;
     let compiled = slean_base::panic::catching(|| {
         let interp_env: Arc<SharedEnv> = env.clone();
@@ -682,8 +671,9 @@ fn tier_up(slot: usize, f: FnId) -> bool {
                     continue;
                 };
                 let boxed = boxed_version(&**env, n).and_then(|b| addr.get(&b).copied());
-                let _ = c.tier2.set(crate::code::JitCode { unboxed, boxed });
-                publish(&jit, &c, unboxed);
+                if publish(&jit, &c, unboxed).is_some() {
+                    let _ = c.tier2.set(crate::code::JitCode { unboxed, boxed });
+                }
             }
             keep(jit);
             format!(
@@ -707,6 +697,8 @@ mod rt {
     /// of the constants that code loaded (persistent).
     pub struct Handle {
         pub env: HandleEnv,
+        /// That environment's address ([`Env::identity`]).
+        pub compiler: usize,
         /// The loaded library whose code it is ([`Env::library`]), 0 for none: its calls back run on
         /// the library's own interpreter (spec 015 FR77).
         pub library: u32,
@@ -849,7 +841,7 @@ mod rt {
                 return interp::with_library((*h).library, |i| i.load_const((*d).f));
             }
             let site = "a session's constant read by compiled code";
-            interp::session_constant(&*d, site, || own_env(h), || env_of(h))
+            interp::session_constant(&*d, (*h).compiler, site, || own_env(h), || env_of(h))
         }
     }
 
@@ -975,29 +967,29 @@ pub fn c_extern_entry(ext: &[ExternEntry]) -> Option<&ExternEntry> {
     })
 }
 
-fn is_boxed_name(n: &Name) -> bool {
-    n.last_str() == Some("_boxed")
-}
-
-/// spec 015 FR10: the boxed version of the function `f`, by its name, where `env` has one ([`boxes`]). Only its code
-/// is entered in the place of `f`'s.
+/// spec 015 FR10: the boxed version of the function `f`, by its name, where Lean's compiler makes one and `env` still has
+/// it under that name ([`boxes`]). Only its code is entered in the place of `f`'s.
 fn boxed_version(env: &dyn JitEnv, f: &Name) -> Option<Name> {
+    let d = env.body(f)?;
+    if !has_boxed_version(d.params(), d.result_type(), d.ext()) {
+        return None;
+    }
     let b = f.str("_boxed");
     let version = env.body(&b)?;
-    boxes(&version, &*env.body(f)?).then_some(b)
+    boxes(&version, &d).then_some(b)
 }
 
 /// Whether the function `b` is what `ExplicitBoxing.mkBoxedVersion` makes of the function `g`: it takes objects that it
-/// owns, as the interpreter gives them to it, calls `g` with them, each unboxed where `g` takes a scalar, and returns what
-/// that returns, boxed where it is one. (The counts are its compiler's, and balance.) Its name says
-/// nothing: a program may declare a function `g._boxed`, and Lean makes no boxed version of a `g` that takes and
-/// returns objects it owns.
+/// owns, as the interpreter gives them to it (compiled code hasn't got a `void` parameter), calls `g` with them, each
+/// unboxed where `g` takes a scalar, and returns what that returns, boxed where it is one. (The counts are its
+/// compiler's, and balance.) Its name says nothing: a program may declare a function `g._boxed` too, in the place of the
+/// one that Lean's compiler made.
 fn boxes(b: &Decl, g: &Decl) -> bool {
     let Decl::Fdecl { params, body, .. } = b else {
         return false;
     };
     let is_object = |t: &IrType| !t.is_scalar();
-    let owned = |p: &Param| is_object(&p.ty) && !p.borrow;
+    let owned = |p: &Param| is_object(&p.ty) && !matches!(p.ty, IrType::Void) && !p.borrow;
     let takes = params.len() == g.params().len() && params.iter().all(owned);
     if !takes || !is_object(b.result_type()) {
         return false;
@@ -1041,7 +1033,7 @@ mod boxes_tests {
     use super::*;
 
     /// spec 015 FR10: every function `f._boxed` of `Init`, as stock Lean compiled it, is the boxed version of the `f`
-    /// beside it, and of no other function.
+    /// beside it, and of no other function; and the functions that have one are those that [`has_boxed_version`] says.
     #[test]
     fn leans_boxed_versions_are_their_functions() {
         // (some functions' bodies are deep)
@@ -1070,7 +1062,8 @@ mod boxes_tests {
     fn check(decls: &[Decl]) -> usize {
         let by_name = decls.iter().map(|d| (d.name().clone(), d));
         let by_name: FxMap<Name, &Decl> = by_name.collect();
-        let boxed = decls.iter().filter(|d| is_boxed_name(d.name()));
+        let is_boxed = |d: &Decl| d.name().last_str() == Some("_boxed");
+        let boxed = decls.iter().filter(|d| is_boxed(d));
         let pairs = boxed.filter_map(|b| Some((b, *by_name.get(&b.name().prefix())?)));
         let pairs: Vec<(&Decl, &Decl)> = pairs.collect();
         for (i, (b, g)) in pairs.iter().enumerate() {
@@ -1078,36 +1071,32 @@ mod boxes_tests {
             let another = pairs[(i + 1) % pairs.len()].1;
             assert!(pairs.len() < 2 || !boxes(b, another), "{}", b.name());
         }
+        // Lean makes one of these functions, and of no other.
+        for d in decls.iter().filter(|d| !is_boxed(d)) {
+            let has = by_name.contains_key(&d.name().str("_boxed"));
+            let says = has_boxed_version(d.params(), d.result_type(), d.ext());
+            assert_eq!(says, has, "{}", d.name());
+        }
         pairs.len()
     }
-}
-
-/// The C parameters of a function: its parameters without `void` ones (and, for `extern`
-/// functions, without erased ones).
-fn c_params(ps: &[Param], extern_c: bool) -> Vec<&Param> {
-    ps.iter()
-        .filter(|p| !matches!(p.ty, IrType::Void))
-        .filter(|p| !(extern_c && matches!(p.ty, IrType::Erased)))
-        .collect()
-}
-
-/// Whether a function of this name and C parameters takes them as one `lean_object**` array.
-pub(crate) fn takes_array(name: &Name, n: usize) -> bool {
-    n > abi::LEAN_CLOSURE_MAX_ARGS && is_boxed_name(name)
 }
 
 /// How generated code calls a function.
 #[derive(Clone)]
 enum Callee {
-    /// A function of this module or a native one, by symbol, with its declaration.
+    /// A function of this module or a native one, by symbol, with its declaration and how it is called.
     Direct {
         func: FuncId,
         decl: Signature,
-        extern_c: bool,
+        how: Convention,
     },
     /// A native function reached through its boxed wrapper (`f._boxed`, every parameter an
-    /// owned object), as the interpreter calls native code.
-    Boxed { func: FuncId, decl: Signature },
+    /// owned object), as the interpreter calls native code; `how` is the wrapper's.
+    Boxed {
+        func: FuncId,
+        decl: Signature,
+        how: Convention,
+    },
     /// An `extern` whose C function `lean.h` defines inline, emitted inline ([`ops`]).
     Inline { cname: String, decl: Signature },
     /// A function only the interpreter can run.
@@ -1119,6 +1108,7 @@ enum Callee {
     Absolute {
         addr: usize,
         decl: Signature,
+        how: Convention,
         slot: Option<usize>,
         direct: Option<FuncId>,
     },
@@ -1187,9 +1177,6 @@ pub struct Jit {
     /// spec 015 FR54: an object's helper raising an interpreter error ([`Jit::throw_helper`]),
     /// once a function needs it, and whether defined yet.
     throw_helper: Option<(FuncId, bool)>,
-    /// spec 046 FR10: the unit's helpers applying a closure in tail position, by argument count:
-    /// declared where a function first needs one, and whether defined yet.
-    tail_helpers: FxMap<usize, (FuncId, bool)>,
     /// spec 046 FR3: the unit's functions returning a constructor in registers: their internal
     /// entries and layouts.
     mv: FxMap<FnId, (FuncId, Arc<crate::conv::mv::Layout>)>,
@@ -1214,6 +1201,8 @@ pub struct Jit {
     meant: FxMap<String, bool>,
     /// The first that is both.
     two_meanings: Option<String>,
+    /// What is known of the environments that compiled the functions called here ([`Jit::entry_slot`]).
+    agreed: std::cell::RefCell<interp::Agreed>,
 }
 
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
@@ -1234,6 +1223,20 @@ pub(crate) fn constructor_header_rest(tag: u32, objs: u32, size: usize) -> u32 {
 /// the code without changing it, so object files do not depend on it.
 fn verify_ir() -> bool {
     cfg!(debug_assertions) || slean_base::debug("cranelift-verify")
+}
+
+/// Why Cranelift made no code of `what`. An error that its verifier finds ([`verify_ir`]) is slean's, and is said on
+/// standard error too: a function that isn't compiled just in time stays interpreted, and only the log says why.
+fn not_compiled(what: impl std::fmt::Display, e: ModuleError) -> String {
+    let why = format!("{what}: {e:?}");
+    if of_the_verifier(&e) {
+        slean_base::eprintln!("slean-ir: Cranelift's verifier: {why}");
+    }
+    why
+}
+
+fn of_the_verifier(e: &ModuleError) -> bool {
+    matches!(e, ModuleError::Compilation(CodegenError::Verifier(_)))
 }
 
 /// The Cranelift settings of [`host_isa`] (spec 015 FR11): frame pointers and unwind information
@@ -1459,7 +1462,7 @@ fn build_rc_helpers() -> Result<RcHelpers, String> {
         far_references(&mut ctx.func);
         module
             .define_function(slow, &mut ctx)
-            .map_err(|e| format!("dec_slow: {e:?}"))?;
+            .map_err(|e| not_compiled("dec_slow", e))?;
         module.clear_context(&mut ctx);
     }
     let mut ids = Vec::new();
@@ -1492,7 +1495,7 @@ fn build_rc_helpers() -> Result<RcHelpers, String> {
         far_references(&mut ctx.func);
         module
             .define_function(id, &mut ctx)
-            .map_err(|e| format!("{name}: {e:?}"))?;
+            .map_err(|e| not_compiled(name, e))?;
         module.clear_context(&mut ctx);
         ids.push(id);
     }
@@ -1539,6 +1542,7 @@ impl Jit {
         let module = JITModule::new(builder);
         let handle = Box::into_raw(Box::new(rt::Handle {
             library: interp_env.library(),
+            compiler: interp_env.identity().0,
             env: rt::HandleEnv::of(interp_env),
             consts: Default::default(),
         }));
@@ -1563,7 +1567,6 @@ impl Jit {
             hb_helper: None,
             throw_helper: None,
             static_closures: FxMap::default(),
-            tail_helpers: FxMap::default(),
             mv: FxMap::default(),
             mv_returns: None,
             stack_ctors: Default::default(),
@@ -1571,6 +1574,7 @@ impl Jit {
             alloc_charges: Default::default(),
             meant: Default::default(),
             two_meanings: None,
+            agreed: Default::default(),
             cells: Default::default(),
         };
         jit.declare_runtime()?;
@@ -1622,38 +1626,6 @@ impl Jit {
         Ok(())
     }
 
-    fn signature(&self, d: &impl Callable, extern_c: bool) -> ir::Signature {
-        let mut s = self.m_ref().make_signature();
-        let ps = c_params(d.params(), extern_c);
-        if takes_array(d.name(), ps.len()) {
-            s.params.push(AbiParam::new(types::I64));
-        } else {
-            s.params.extend(ps.iter().map(|p| abi_param(&p.ty)));
-        }
-        s.returns.push(abi_param(d.result_type()));
-        if !extern_c && self.tail_compatible(&s) {
-            s.call_conv = CallConv::Tail;
-        }
-        s
-    }
-
-    /// spec 046 FR10: whether a compiled Lean function of signature `s` takes Cranelift's `tail`
-    /// calling convention, the one whose calls in tail position are jumps (`return_call`): on
-    /// x86-64 with the System V convention, when every argument of `s` is passed in a register (at
-    /// most six integers and eight floats) and it returns one value. There `tail` passes the
-    /// arguments, returns the value and preserves the registers exactly as System V does, so that
-    /// C and Rust code, closures and the interpreter call these functions as before
-    /// (`tail_conv_is_system_v_for_register_arguments` holds it).
-    fn tail_compatible(&self, s: &ir::Signature) -> bool {
-        let isa = self.m_ref().isa();
-        if isa.name() != "x64" || isa.default_call_conv() != CallConv::SystemV {
-            return false;
-        }
-        let ints = s.params.iter().filter(|p| p.value_type.is_int()).count();
-        let floats = s.params.iter().filter(|p| p.value_type.is_float()).count();
-        ints + floats == s.params.len() && ints <= 6 && floats <= 8 && s.returns.len() == 1
-    }
-
     /// The C symbol of a function: its `@[export]` name, else its symbol stem (the name the
     /// interpreter's native lookup uses; Lean's C backend also names `main` `_lean_main`). A user's
     /// function has its stem in code compiled just in time: that code calls the runtime's functions by
@@ -1700,26 +1672,14 @@ impl Jit {
         }
     }
 
-    /// The native code of `f`, declared `d` and no extern, if this process has it, for a call: whether it is
-    /// the boxed version's, its symbol and its address.
-    fn native_of(&self, f: &Name, d: &Signature) -> (bool, String, *mut std::ffi::c_void) {
-        let sym = self.c_name(d);
-        match self.env.own_code(f, None, Kind::Function) {
-            None => (false, sym.clone(), self.env.native(f, &sym)),
-            Some(own) if own.entry.is_null() && !own.boxed.is_null() => {
-                let bsym = mangled_boxed_name(&self.env.symbol_stem(f));
-                (true, bsym, own.boxed)
-            }
-            Some(own) => (false, sym, own.entry),
-        }
-    }
-
-    /// spec 015 FR79: the C function that a call of `f`, declared `d`, is in the code made here: the one its
-    /// declaration names, where that is linked ([`crate::interp::Env::stock_links`]). Whatever computes
-    /// something in place of such a call asks this too, as the declaration's definition may say something
-    /// else.
-    fn c_function<'d>(&self, f: &Name, d: &'d Signature) -> Option<&'d str> {
-        (d.c_symbol()).filter(|_| self.env.stock_links(f))
+    /// The entry slot of `code`, for the code compiled here just in time ([`entry_slot`]).
+    fn entry_slot(&self, code: &Arc<crate::code::Code>) -> Option<&'static EntrySlot> {
+        let Backend::Jit { handle, .. } = &self.backend else {
+            return None;
+        };
+        // SAFETY: the handle that the code refers to, alive as long as the code.
+        let env = unsafe { &(**handle).env };
+        entry_slot(code, env, &mut self.agreed.borrow_mut())
     }
 
     /// How to call `f`, declaring it in the module if needed; `caller` calls it (the probe log names
@@ -1742,86 +1702,63 @@ impl Jit {
             // running reaches their thorough code once it exists.
             if self.counts_runs
                 && let Some(c) = self.env.code(intern(f))
+                && let Some(slot) = self.entry_slot(&c)
             {
-                let slot = entry_slot(&c).addr.as_ptr() as usize;
                 return Ok(Callee::Absolute {
                     addr: 0,
+                    how: self.convention(&decl, false),
                     decl,
-                    slot: Some(slot),
+                    slot: Some(slot.key()),
                     direct: Some(*func),
                 });
             }
             return Ok(Callee::Direct {
                 func: *func,
+                how: self.convention(&decl, false),
                 decl,
-                extern_c: false,
             });
         }
         if self.is_aot() {
             return self.aot_callee(f, decl);
         }
-        if decl.ext().is_some() {
-            // An `extern` with a C function: inline when `lean.h` defines it inline and we have
-            // its lowering, else call it directly if this process has it as a symbol
-            // (static-inline functions of `lean.h` are not symbols), else through the boxed
-            // wrapper Lean compiled for it.
-            //
-            // spec 015 FR79: for an extern of Lean's library ([`Jit::c_function`]). Any other is what the
-            // interpreter finds, a wrapper or nothing, whatever C function it names: its definition may say
-            // something else than the C function computes, which stock Lean never runs for it.
-            if let Some(sym) = self.c_function(f, &decl).map(str::to_string) {
-                if ops::has_inline(&sym) {
-                    return Ok(Callee::Inline { cname: sym, decl });
-                }
-                let p = self.env.native_c(f, &sym);
-                if !p.is_null() {
-                    // A C function with the declaration's own symbol takes every parameter, as
-                    // the declarations Lean compiles do and as the interpreter calls it (spec 015
-                    // FR1); any other C function takes Lean's C convention, without the
-                    // irrelevant parameters.
-                    let extern_c = sym != self.c_name(&decl);
-                    let sig = self.signature(&decl, extern_c);
-                    let func = self.declare_import_at(&sym, p, &sig)?;
-                    return Ok(Callee::Direct {
-                        func,
-                        decl,
-                        extern_c,
-                    });
-                }
-            }
-            let bsym = mangled_boxed_name(&self.env.symbol_stem(f));
-            let p = wrapper_of(&*self.env, f, &bsym);
-            if !p.is_null() {
-                return self.boxed_callee(decl, &bsym, p);
-            }
-            self.probe_miss(f, &bsym, caller);
-            return Ok(Callee::Interp(decl));
+        let Some(code) = self.env.given(f) else {
+            return Ok(Callee::Unresolved);
+        };
+        // An `extern` with a C function: inline when `lean.h` defines it inline and we have its lowering, else called
+        // directly.
+        if let Some((sym, at)) = native::c_function(&decl, code.scope) {
+            let sym = sym.to_string();
+            let native::At::Here(p) = at else {
+                return Ok(Callee::Inline { cname: sym, decl });
+            };
+            // A C function with the declaration's own symbol takes every parameter, as the declarations Lean compiles
+            // do and as the interpreter calls it (spec 015 FR1); any other C function takes Lean's C convention,
+            // without the irrelevant parameters.
+            let how = self.convention(&decl, sym != self.c_name(&decl));
+            let func = self.declare_import_at(&sym, p, how.sig())?;
+            return Ok(Callee::Direct { func, decl, how });
         }
-        let (boxed, sym, p) = self.native_of(f, &decl);
-        if boxed {
-            return self.boxed_callee(decl, &sym, p);
+        // Its own native code; an extern's is its wrapper.
+        let own = native::of(&*self.env, &code, Some(caller), "jit");
+        if decl.ext().is_none() && !own.entry.is_null() {
+            let how = self.convention(&decl, false);
+            let func = self.declare_import_at(&self.c_name(&decl), own.entry, how.sig())?;
+            return Ok(Callee::Direct { func, decl, how });
         }
-        if !p.is_null() {
-            let sig = self.signature(&decl, false);
-            let func = self.declare_import_at(&sym, p, &sig)?;
-            return Ok(Callee::Direct {
-                func,
-                decl,
-                extern_c: false,
-            });
+        if !own.boxed.is_null() {
+            let bsym = slean_base::symbol::boxed(&self.env.symbol_stem(f));
+            return self.boxed_callee(decl, &bsym, own.boxed);
         }
-        self.probe_miss(f, &sym, caller);
-        if let Some(addr) = self.env.jitted(f) {
+        if let Some(code_now) = code.jit_code()
+            && let Some(slot) = self.entry_slot(&code)
+        {
             // spec 015 FR12: through its entry slot when its batch may be compiled again, so that
             // callers compiled before call the thorough code too.
-            let slot = (tier2_runs() > 0)
-                .then(|| self.env.code(intern(f)))
-                .flatten()
-                .map(|c| entry_slot(&c).addr.as_ptr() as usize);
             return Ok(Callee::Absolute {
-                addr,
+                addr: code_now.unboxed,
+                how: self.convention(&decl, false),
                 decl,
-                slot,
+                slot: (tier2_runs() > 0).then(|| slot.key()),
                 direct: None,
             });
         }
@@ -1835,29 +1772,9 @@ impl Jit {
         bsym: &str,
         p: *mut std::ffi::c_void,
     ) -> Result<Callee, String> {
-        let n = decl.params().len();
-        let mut sig = self.m().make_signature();
-        if n > abi::LEAN_CLOSURE_MAX_ARGS {
-            sig.params.push(AbiParam::new(types::I64));
-        } else {
-            sig.params.extend((0..n).map(|_| AbiParam::new(types::I64)));
-        }
-        sig.returns.push(AbiParam::new(types::I64));
-        let func = self.declare_import_at(bsym, p, &sig)?;
-        Ok(Callee::Boxed { func, decl })
-    }
-
-    /// Logs that this process has no native `sym` for `f`, which `caller` calls (spec 015 FR17).
-    fn probe_miss(&self, f: &Name, sym: &str, caller: FnId) {
-        if crate::probe::enabled() {
-            crate::probe::native_miss(
-                f,
-                sym,
-                self.env.native_module(f).as_ref(),
-                Some(&name_of(caller)),
-                "jit",
-            );
-        }
+        let how = self.boxed_convention(decl.params().len());
+        let func = self.declare_import_at(bsym, p, how.sig())?;
+        Ok(Callee::Boxed { func, decl, how })
     }
 
     fn declare_import(&mut self, sym: &str, sig: &ir::Signature) -> Result<FuncId, String> {
@@ -1893,25 +1810,14 @@ impl Jit {
     fn declare_defined(&mut self, d: &Decl, linkage: Linkage) -> Result<(), String> {
         let sym = self.c_name(d);
         self.means_exported(d.name(), &sym);
-        let sig = self.signature(d, false);
+        let how = self.convention(d, false);
         let id = self
             .m()
-            .declare_function(&sym, linkage, &sig)
+            .declare_function(&sym, linkage, how.sig())
             .map_err(|e| format!("{sym}: {e}"))?;
         self.funcs.insert(sym.clone(), id);
         self.defined.insert(intern(d.name()), (id, sym));
         Ok(())
-    }
-
-    /// Compiles the declarations `names` (function declarations; externs and constants are
-    /// skipped) and registers their symbols for the interpreter. Declarations they call that have
-    /// no native code run in the interpreter. Returns the names of the compiled functions.
-    pub fn compile(&mut self, names: &[Name]) -> Result<Vec<Name>, String> {
-        Ok(self
-            .compile_inner(names, true)?
-            .into_iter()
-            .map(|(n, _)| n)
-            .collect())
     }
 
     /// spec 002 FR30: [`Jit::compile_addresses`] without registering the symbols.
@@ -1926,8 +1832,9 @@ impl Jit {
             .collect())
     }
 
-    /// spec 002 FR30: compiles `names` as [`Jit::compile`] does (registering their symbols), and
-    /// returns each compiled function's C symbol and address.
+    /// spec 002 FR30: compiles the declarations `names` (function declarations; externs and constants are skipped),
+    /// registers their symbols for the interpreter, and returns each compiled function's C symbol and address.
+    /// Declarations they call that have no native code run in the interpreter.
     pub fn compile_addresses(&mut self, names: &[Name]) -> Result<Vec<(String, usize)>, String> {
         let compiled = self.compile_inner(names, true)?;
         Ok(compiled
@@ -1936,7 +1843,7 @@ impl Jit {
             .collect())
     }
 
-    /// Compiles `names` as [`Jit::compile`] does, without registering symbols (the interpreter
+    /// Compiles `names` as [`Jit::compile_addresses`] does, without registering symbols (the interpreter
     /// finds the code through [`Code::jit`](crate::code::Code::jit): another declaration may get
     /// the same name later, as `#eval`'s `_eval` does). Returns each compiled function's address.
     pub fn compile_unregistered(&mut self, names: &[Name]) -> Result<Vec<(Name, usize)>, String> {
@@ -1944,7 +1851,7 @@ impl Jit {
     }
 
     /// Compiles the one function declaration `n` (an extern's boxed version, which
-    /// [`Jit::compile`] skips: [`compile_extern_boxed`]), local to this module and unregistered:
+    /// [`Jit::compile_addresses`] skips: [`compile_extern_boxed`]), local to this module and unregistered:
     /// its address.
     fn compile_one_unregistered(&mut self, n: &Name) -> Result<usize, String> {
         let Some(d) = self.env.body(n) else {
@@ -1952,7 +1859,6 @@ impl Jit {
         };
         self.declare_defined(&d, Linkage::Local)?;
         self.define(&d)?;
-        self.define_tail_helpers()?;
         let Backend::Jit { module, .. } = &mut self.backend else {
             return Err("compile: not a just-in-time compiler".into());
         };
@@ -2037,7 +1943,6 @@ impl Jit {
             self.stack_ctors.clear();
             r?;
         }
-        self.define_tail_helpers()?;
         let Backend::Jit { module, .. } = &mut self.backend else {
             return Err("compile: not a just-in-time compiler".into());
         };
@@ -2165,69 +2070,16 @@ impl Jit {
         Ok(id)
     }
 
-    /// spec 046 FR10: the unit's helper applying a closure in tail position to `n` arguments
-    /// ([`Translator::tail_apply_body`]), in the `tail` convention: one per unit, so that a tail
-    /// call of a closure is a jump to it rather than its dispatch inlined at each site.
-    fn tail_apply_helper(&mut self, n: usize) -> Result<FuncId, String> {
-        if let Some((id, _)) = self.tail_helpers.get(&n) {
-            return Ok(*id);
-        }
-        let sig = self.tail_apply_signature(n);
-        let sym = format!("_slean_tail_apply_{n}");
-        let id = self
-            .m()
-            .declare_function(&sym, Linkage::Local, &sig)
-            .map_err(|e| format!("{sym}: {e}"))?;
-        self.tail_helpers.insert(n, (id, false));
-        Ok(id)
+    /// spec 046 FR3: how `d`'s internal entry is called, which returns a constructor in registers: as its
+    /// standard entry, but it returns the tag and `leaves` objects.
+    fn mv_convention(&self, d: &impl Callable, leaves: usize) -> Convention {
+        self.convention(d, false).returning(leaves)
     }
 
-    fn tail_apply_signature(&self, n: usize) -> ir::Signature {
-        let mut sig = self.m_ref().make_signature();
-        sig.call_conv = CallConv::Tail;
-        sig.params = vec![AbiParam::new(types::I64); 1 + n];
-        sig.returns = vec![AbiParam::new(types::I64)];
-        sig
-    }
-
-    /// spec 046 FR10: defines the helpers the unit's functions declared and that are not defined
-    /// yet ([`Jit::tail_apply_helper`]), before the unit is finished.
-    pub(super) fn define_tail_helpers(&mut self) -> Result<(), String> {
-        let mut todo: Vec<(usize, FuncId)> = self
-            .tail_helpers
-            .iter()
-            .filter(|(_, (_, defined))| !defined)
-            .map(|(n, (id, _))| (*n, *id))
-            .collect();
-        todo.sort();
-        for (n, id) in todo {
-            let sig = self.tail_apply_signature(n);
-            let name = Name::anonymous().str(&format!("_slean_tail_apply_{n}"));
-            aot::define_with(self, id, sig, &name, |t, params| {
-                t.tail_apply_body(n, params);
-                Ok(())
-            })?;
-            self.tail_helpers.insert(n, (id, true));
-        }
-        Ok(())
-    }
-
-    /// spec 046 FR3: the signature of `d`'s internal entry returning a constructor in registers:
-    /// its standard entry's parameters, in the `tail` convention, returning the tag and `leaves`
-    /// objects.
-    fn mv_signature(&self, d: &impl Callable, leaves: usize) -> ir::Signature {
-        let mut s = self.signature(d, false);
-        s.call_conv = CallConv::Tail;
-        s.returns = vec![AbiParam::new(types::I64); 1 + leaves];
-        s
-    }
-
-    /// spec 046 FR3: whether `d` can have an internal entry returning in registers: a function of
-    /// the `tail` convention ([`Jit::tail_compatible`]), but for a wrapper that takes its parameters as one
-    /// array ([`takes_array`]): a call would have to make the array first.
+    /// spec 046 FR3: whether `d` can have an internal entry returning in registers: a function whose calls can be
+    /// jumps ([`Convention::jumps`]).
     pub(super) fn mv_eligible(&self, d: &Decl) -> bool {
-        !takes_array(d.name(), d.params().len())
-            && self.signature(d, false).call_conv == CallConv::Tail
+        self.convention(d, false).jumps()
     }
 
     /// spec 046 FR3: declares the internal entries of the unit's functions `plans` gives a layout
@@ -2241,10 +2093,10 @@ impl Jit {
                 continue;
             };
             let sym = format!("{}$mv", self.c_name(&d));
-            let sig = self.mv_signature(&d, layout.leaves);
+            let how = self.mv_convention(&d, layout.leaves);
             let id = self
                 .m()
-                .declare_function(&sym, Linkage::Local, &sig)
+                .declare_function(&sym, Linkage::Local, how.sig())
                 .map_err(|e| format!("{sym}: {e}"))?;
             self.mv.insert(intern(&n), (id, Arc::new(layout)));
         }
@@ -2260,11 +2112,11 @@ impl Jit {
         };
         let (std_func, _) = self.defined[&intern(d.name())].clone();
         self.mv_returns = Some(layout.clone());
-        let sig = self.mv_signature(d, layout.leaves);
-        let r = self.define_as(d, mvf, sig);
+        let how = self.mv_convention(d, layout.leaves);
+        let r = self.define_as(d, mvf, how);
         self.mv_returns = None;
         r?;
-        let sig = self.signature(d, false);
+        let sig = self.convention(d, false).sig().clone();
         aot::define_with(self, std_func, sig, d.name(), |t, params| {
             let fr = t.func_ref(mvf);
             let c = t.b.ins().call(fr, params);
@@ -2304,8 +2156,8 @@ impl Jit {
     /// Defines the function `d`, declared with [`Jit::declare_defined`].
     fn define(&mut self, d: &Decl) -> Result<(), String> {
         let (func, _) = self.defined[&intern(d.name())].clone();
-        let sig = self.signature(d, false);
-        self.define_as(d, func, sig)
+        let how = self.convention(d, false);
+        self.define_as(d, func, how)
     }
 
     /// spec 048 FR1: `d`, about to be defined, as `SLEAN_LOG=ir-dump` writes it.
@@ -2361,8 +2213,8 @@ impl Jit {
         }
     }
 
-    /// Defines `func` (signature `sig`) with the body of `d`.
-    fn define_as(&mut self, d: &Decl, func: FuncId, sig: ir::Signature) -> Result<(), String> {
+    /// Defines `func`, which is called as `how`, with the body of `d`.
+    fn define_as(&mut self, d: &Decl, func: FuncId, how: Convention) -> Result<(), String> {
         // spec 048 FR5: the last change to a function's code: what the checks saw is what is lowered.
         let reused = self.reuse_cells(d);
         let d = reused.as_ref().map_or(d, Reused::decl);
@@ -2376,7 +2228,7 @@ impl Jit {
         let mut fctx = std::mem::take(&mut self.fctx);
         let fresh = self.m_ref().make_context();
         let mut ctx = std::mem::replace(&mut self.ctx, fresh);
-        ctx.func.signature = sig;
+        ctx.func.signature = how.sig().clone();
         ctx.func.name = UserFuncName::user(0, func.as_u32());
         self.counter = self
             .counts_runs
@@ -2410,7 +2262,7 @@ impl Jit {
                 gvs: FxMap::default(),
                 frefs: FxMap::default(),
             };
-            let r = t.function(body);
+            let r = t.function(body, &how);
             let Translator { mut b, jumps, .. } = t;
             r?;
             if let Some(log) = slean_base::log("ir-dump") {
@@ -2422,9 +2274,12 @@ impl Jit {
         if !self.is_aot() {
             far_references(&mut ctx.func);
         }
+        if let Some(log) = slean_base::log("code") {
+            log.write(&ir_dump::code(&name.to_string(), &ctx.func));
+        }
         self.m()
             .define_function(func, &mut ctx)
-            .map_err(|e| format!("{name}: {e:?}"))?;
+            .map_err(|e| not_compiled(name, e))?;
         self.record_unwind(func, &ctx)
             .map_err(|e| format!("{name}: {e}"))?;
         if perf_map::enabled() {
@@ -2756,7 +2611,7 @@ fn ranges_of(
         if let Some(x) = known.get(f) {
             return x.clone();
         }
-        let x: Option<Arc<str>> = env.signature(f).and_then(|d| d.c_symbol().map(Arc::from));
+        let x: Option<Arc<str>> = env.signature(f).and_then(|d| d.c_function().map(Arc::from));
         known.insert(f.clone(), x.clone());
         x
     };
@@ -2830,9 +2685,9 @@ enum NatOp {
     ByteGet,
 }
 
-/// The [`NatOp`] a call of `f` is, if any: by the C function it is ([`Jit::c_function`]).
+/// The [`NatOp`] a call of `f` is, if any: by the C function it is ([`Signature::c_function`]).
 fn nat_op(jit: &Jit, f: &Name) -> Option<NatOp> {
-    match jit.c_function(f, &jit.env.signature(f)?)? {
+    match jit.env.signature(f)?.c_function()? {
         "lean_nat_add" => Some(NatOp::Add),
         "lean_nat_dec_le" => Some(NatOp::DecLe),
         "lean_nat_dec_lt" => Some(NatOp::DecLt),
@@ -3195,7 +3050,7 @@ impl Translator<'_, '_> {
         self.b.inst_results(c).first().copied()
     }
 
-    fn function(&mut self, body: &FnBody) -> Result<(), String> {
+    fn function(&mut self, body: &FnBody, how: &Convention) -> Result<(), String> {
         let entry = self.b.create_block();
         self.b.append_block_params_for_function_params(entry);
         self.b.switch_to_block(entry);
@@ -3204,19 +3059,11 @@ impl Translator<'_, '_> {
             self.var(p.x, &p.ty);
         }
         self.declare_vars(body);
-        let name = name_of(self.self_id);
-        let cps: Vec<VarId> = c_params(&params, false).iter().map(|p| p.x).collect();
-        let block_params = self.b.block_params(entry).to_vec();
-        if takes_array(&name, cps.len()) {
-            let arr = block_params[0];
-            for (i, x) in cps.iter().enumerate() {
-                let v = self.b.ins().load(types::I64, NOTRAP, arr, (8 * i) as i32);
-                self.set(*x, v);
-            }
-        } else {
-            for (x, v) in cps.iter().zip(block_params) {
-                self.set(*x, v);
-            }
+        let cps: Vec<VarId> = params.iter().filter(|p| how.has(p)).map(|p| p.x).collect();
+        let given = self.b.block_params(entry).to_vec();
+        let args = self.args_given(how, given, cps.len());
+        for (x, v) in cps.iter().zip(args) {
+            self.set(*x, v);
         }
         for p in &params {
             if matches!(p.ty, IrType::Void) {
@@ -3372,7 +3219,8 @@ impl Translator<'_, '_> {
             .jit
             .env
             .code(self.self_id)
-            .map(|c| entry_slot(&c).key());
+            .and_then(|c| self.jit.entry_slot(&c))
+            .map(EntrySlot::key);
         let own = self.b.ins().iconst(types::I64, slot.unwrap_or(0) as i64);
         let f = self.b.ins().iconst(types::I32, i64::from(self.self_id));
         let thorough = self.call_rt("slean_ir_rt_tier_up", &[own, f]).unwrap();
@@ -3385,26 +3233,17 @@ impl Translator<'_, '_> {
         let decl = self.jit.env.signature(&name_of(self.self_id));
         match (slot, decl) {
             (Some(slot), Some(decl)) => {
-                let mut args = Vec::new();
-                for p in decl.params() {
-                    if !matches!(p.ty, IrType::Void) {
-                        args.push(self.get(p.x));
-                    }
-                }
-                let args = if takes_array(decl.name(), args.len()) {
-                    vec![self.spill(&args)]
-                } else {
-                    args
-                };
-                let sig = self.jit.signature(&decl, false);
-                let sig = self.b.import_signature(sig);
+                let how = self.jit.convention(&decl, false);
+                let args = decl.params().iter().filter(|p| how.has(p));
+                let args = args.map(|p| self.get(p.x)).collect();
+                let args = self.pass(&how, args);
                 let cell = self.b.ins().iconst(types::I64, slot as i64);
                 let target = self.b.ins().load(types::I64, NOTRAP, cell, 0);
                 // Its slot read as empty: the rest of this run in this code.
                 let call = self.b.create_block();
                 self.b.ins().brif(target, call, &[], body, &[]);
                 self.b.switch_to_block(call);
-                let c = self.b.ins().call_indirect(sig, target, &args);
+                let c = self.call_as(&how, Target::At(target), &args);
                 let r = self.b.inst_results(c)[0];
                 self.b.ins().return_(&[r]);
             }
@@ -4414,22 +4253,14 @@ impl Translator<'_, '_> {
             return Ok(false);
         }
         let fr = self.func_ref(func);
-        let args: Vec<ir::Value> = decl
-            .params()
-            .iter()
-            .zip(ys)
-            .filter(|(p, _)| !matches!(p.ty, IrType::Void))
-            .map(|(_, a)| a)
-            .collect::<Vec<_>>()
-            .into_iter()
-            .map(|a| self.arg(a))
-            .collect();
+        let how = self.jit.mv_convention(&decl, layout.leaves);
+        let args = self.pass_args(&how, &decl, ys);
         self.flush_heartbeats();
         if tail {
-            self.b.ins().return_call(fr, &args);
+            self.jump_as(&how, fr, &args);
             return Ok(true);
         }
-        let c = self.b.ins().call(fr, &args);
+        let c = self.call_as(&how, Target::Function(fr), &args);
         let rs = self.b.inst_results(c).to_vec();
         self.multi.insert(x, (rs[0], rs[1..].to_vec()));
         Ok(true)
@@ -4458,50 +4289,29 @@ impl Translator<'_, '_> {
         {
             return Ok(false);
         }
-        let Callee::Direct {
-            func,
-            decl,
-            extern_c: false,
-        } = self.callee(f)?
-        else {
+        let Callee::Direct { func, decl, how } = self.callee(f)? else {
             return Ok(false);
         };
-        let sig = self.jit.signature(&decl, false);
-        if sig.call_conv != CallConv::Tail || sig.returns != self.b.func.signature.returns {
-            return Ok(false);
-        }
-        let passed: Vec<&Arg> = decl
-            .params()
-            .iter()
-            .zip(ys)
-            .filter(|(p, _)| !matches!(p.ty, IrType::Void))
-            .map(|(_, a)| a)
-            .collect();
-        // (arguments passed in an array on this frame's stack would not outlive the jump)
-        if takes_array(decl.name(), passed.len()) {
+        if !how.jumps() || how.sig().returns != self.b.func.signature.returns {
             return Ok(false);
         }
         let fr = self.func_ref(func);
-        let args: Vec<ir::Value> = passed.into_iter().map(|a| self.arg(a)).collect();
+        let args = self.pass_args(&how, &decl, ys);
         self.flush_heartbeats();
-        self.b.ins().return_call(fr, &args);
+        self.jump_as(&how, fr, &args);
         Ok(true)
     }
 
-    /// spec 046 FR10: `let x := f ys; ret x` for a closure `f`, the function's last instruction,
-    /// as a jump to the closure's code when the call saturates it (`lean_apply_<n>`'s first case,
-    /// done here): its fixed arguments and `ys` passed in registers (at most six in all, which the
-    /// `tail` convention passes as System V does, whatever compiled the closure's code), the
-    /// closure freed when this was its last reference, else its fixed arguments shared and its
-    /// count decremented, as `lean_apply_<n>` does. Any other closure, or a boxed scalar (an erased
-    /// function), goes to `lean_apply_<n>`. Only from a function of the `tail` convention
-    /// returning an object, without stack constructors. Whether it emitted the call.
+    /// spec 046 FR10: `let x := f ys; ret x` for a closure `f`, the function's last instruction, as a jump to
+    /// `lean_apply_<n>`, which jumps to the closure's code when the call saturates it (spec 010 FR60): a chain of
+    /// continuations runs in constant stack. Only from a function of the `tail` convention returning an object, without
+    /// stack constructors, and with arguments that are all in registers. Whether it emitted the jump.
     fn tail_apply(&mut self, x: VarId, ys: &[Arg]) -> Result<bool, String> {
-        let n = ys.len();
-        if self.b.func.signature.call_conv != CallConv::Tail
+        let how = self.jit.runtime_convention(1 + ys.len());
+        if !how.jumps()
+            || self.b.func.signature.call_conv != CallConv::Tail
             || !self.jit.stack_ctors.is_empty()
-            || !(1..=6).contains(&n)
-            || self.b.func.signature.returns != [AbiParam::new(types::I64)]
+            || self.b.func.signature.returns != how.sig().returns
         {
             return Ok(false);
         }
@@ -4509,78 +4319,11 @@ impl Translator<'_, '_> {
         self.flush_heartbeats();
         let mut args = vec![self.get(x)];
         args.extend(ys.iter().map(|a| self.arg(a)));
-        let helper = self.jit.tail_apply_helper(n)?;
-        let fr = self.func_ref(helper);
-        self.b.ins().return_call(fr, &args);
+        let types = vec![types::I64; args.len()];
+        let apply = self.c_func(&format!("lean_apply_{}", ys.len()), &types, types::I64);
+        let args = self.pass(&how, args);
+        self.jump_as(&how, apply, &args);
         Ok(true)
-    }
-
-    /// spec 046 FR10: the body of the unit's helper applying a closure in tail position to `n`
-    /// arguments (`params`: the closure, then them): a jump to the closure's code when the call
-    /// saturates it and its code takes at most six arguments (its fixed arguments loaded, the
-    /// closure freed when this was its last reference, else its fixed arguments shared and its
-    /// count decremented, as `lean_apply_<n>` does); otherwise `lean_apply_<n>`.
-    fn tail_apply_body(&mut self, n: usize, params: &[ir::Value]) {
-        let f = params[0];
-        let vals = &params[1..];
-        let slow = self.b.create_block();
-        let object = self.b.create_block();
-        let scalar = self.b.ins().band_imm_u(f, 1);
-        self.b.ins().brif(scalar, slow, &[], object, &[]);
-        self.b.switch_to_block(object);
-        let arity = self.b.ins().uload16(types::I32, NOTRAP, f, 16);
-        let fixed = self.b.ins().uload16(types::I32, NOTRAP, f, 18);
-        let needed = self.b.ins().iadd_imm_s(fixed, n as i64);
-        let saturated = self.b.ins().icmp(IntCC::Equal, arity, needed);
-        let dispatch = self.b.create_block();
-        self.b.ins().brif(saturated, dispatch, &[], slow, &[]);
-        self.b.switch_to_block(dispatch);
-        let fun = self.b.ins().load(types::I64, NOTRAP, f, 8);
-        let rc = self.b.ins().load(types::I32, NOTRAP, f, 0);
-        let last = self.b.ins().icmp_imm_s(IntCC::Equal, rc, 1);
-        let cases: Vec<ir::Block> = (0..=6 - n).map(|_| self.b.create_block()).collect();
-        let mut sw = Switch::new();
-        for (j, blk) in cases.iter().enumerate() {
-            sw.set_entry(j as u128, *blk);
-        }
-        sw.emit(&mut self.b, fixed, slow);
-        for (j, blk) in cases.into_iter().enumerate() {
-            self.b.switch_to_block(blk);
-            let mut args: Vec<ir::Value> = (0..j)
-                .map(|i| {
-                    self.b
-                        .ins()
-                        .load(types::I64, NOTRAP, f, (24 + 8 * i) as i32)
-                })
-                .collect();
-            let free = self.b.create_block();
-            let share = self.b.create_block();
-            let jump = self.b.create_block();
-            self.b.ins().brif(last, free, &[], share, &[]);
-            self.b.switch_to_block(free);
-            self.c_call("lean_free_object", &[types::I64], types::INVALID, &[f]);
-            self.b.ins().jump(jump, &[]);
-            self.b.switch_to_block(share);
-            for a in args.clone() {
-                self.inc(a, 1, true);
-            }
-            self.dec(f, false);
-            self.b.ins().jump(jump, &[]);
-            self.b.switch_to_block(jump);
-            args.extend(vals);
-            let mut sig = self.jit.m_ref().make_signature();
-            sig.call_conv = CallConv::Tail;
-            sig.params = vec![AbiParam::new(types::I64); args.len()];
-            sig.returns = vec![AbiParam::new(types::I64)];
-            let sig = self.b.import_signature(sig);
-            self.b.ins().return_call_indirect(sig, fun, &args);
-        }
-        self.b.switch_to_block(slow);
-        let tys = vec![types::I64; params.len()];
-        let r = self
-            .c_call(&format!("lean_apply_{n}"), &tys, types::I64, params)
-            .unwrap();
-        self.b.ins().return_(&[r]);
     }
 
     fn full_app(&mut self, f: &Name, ys: &[Arg], t: &IrType) -> Result<ir::Value, String> {
@@ -4591,27 +4334,11 @@ impl Translator<'_, '_> {
             self.flush_heartbeats();
         }
         match callee {
-            Callee::Direct {
-                func,
-                decl,
-                extern_c,
-            } => {
+            Callee::Direct { func, decl, how } => {
                 let fr = self.func_ref(func);
-                let mut args = Vec::new();
-                for (p, a) in decl.params().iter().zip(ys) {
-                    if matches!(p.ty, IrType::Void) || (extern_c && matches!(p.ty, IrType::Erased))
-                    {
-                        continue;
-                    }
-                    args.push(self.arg(a));
-                }
-                let args = if takes_array(decl.name(), args.len()) {
-                    vec![self.spill(&args)]
-                } else {
-                    args
-                };
+                let args = self.pass_args(&how, &decl, ys);
                 self.flush_heartbeats();
-                let c = self.b.ins().call(fr, &args);
+                let c = self.call_as(&how, Target::Function(fr), &args);
                 let r = self.b.inst_results(c)[0];
                 Ok(r)
             }
@@ -4657,26 +4384,14 @@ impl Translator<'_, '_> {
             Callee::Absolute {
                 addr,
                 decl,
+                how,
                 slot,
                 direct,
             } => {
-                let mut args = Vec::new();
-                for (p, a) in decl.params().iter().zip(ys) {
-                    if matches!(p.ty, IrType::Void) {
-                        continue;
-                    }
-                    args.push(self.arg(a));
-                }
-                let args = if takes_array(decl.name(), args.len()) {
-                    vec![self.spill(&args)]
-                } else {
-                    args
-                };
-                let sig = self.jit.signature(&decl, false);
-                let sig = self.b.import_signature(sig);
+                let args = self.pass_args(&how, &decl, ys);
                 let Some(s) = slot else {
                     let target = self.b.ins().iconst(types::I64, addr as i64);
-                    let c = self.b.ins().call_indirect(sig, target, &args);
+                    let c = self.call_as(&how, Target::At(target), &args);
                     return Ok(self.b.inst_results(c)[0]);
                 };
                 let cell = self.b.ins().iconst(types::I64, s as i64);
@@ -4686,7 +4401,7 @@ impl Translator<'_, '_> {
                     let known = self.b.ins().iconst(types::I64, addr as i64);
                     let empty = self.b.ins().icmp_imm_u(ir::condcodes::IntCC::Equal, p, 0);
                     let target = self.b.ins().select(empty, known, p);
-                    let c = self.b.ins().call_indirect(sig, target, &args);
+                    let c = self.call_as(&how, Target::At(target), &args);
                     return Ok(self.b.inst_results(c)[0]);
                 };
                 // A function of this batch: its own code here while its slot is still empty.
@@ -4696,20 +4411,20 @@ impl Translator<'_, '_> {
                 self.b.set_cold_block(local);
                 self.b.ins().brif(p, indirect, &[], local, &[]);
                 self.b.switch_to_block(indirect);
-                let c = self.b.ins().call_indirect(sig, p, &args);
+                let c = self.call_as(&how, Target::At(p), &args);
                 let r = self.b.inst_results(c)[0];
                 let ty = self.b.func.dfg.value_type(r);
                 self.b.append_block_param(join, ty);
                 self.b.ins().jump(join, &[r.into()]);
                 self.b.switch_to_block(local);
                 let fr = self.func_ref(func);
-                let c = self.b.ins().call(fr, &args);
+                let c = self.call_as(&how, Target::Function(fr), &args);
                 let r = self.b.inst_results(c)[0];
                 self.b.ins().jump(join, &[r.into()]);
                 self.b.switch_to_block(join);
                 Ok(self.b.block_params(join)[0])
             }
-            Callee::Boxed { func, decl } => {
+            Callee::Boxed { func, decl, how } => {
                 let fr = self.func_ref(func);
                 let mut args = Vec::new();
                 for (p, a) in decl.params().iter().zip(ys) {
@@ -4726,12 +4441,8 @@ impl Translator<'_, '_> {
                     };
                     args.push(o);
                 }
-                let args = if args.len() > abi::LEAN_CLOSURE_MAX_ARGS {
-                    vec![self.spill(&args)]
-                } else {
-                    args
-                };
-                let c = self.b.ins().call(fr, &args);
+                let args = self.pass(&how, args);
+                let c = self.call_as(&how, Target::Function(fr), &args);
                 let r = self.b.inst_results(c)[0];
                 let ret = decl.result_type().clone();
                 if ret.is_scalar() {
@@ -4750,7 +4461,7 @@ impl Translator<'_, '_> {
                 let slot = code
                     .then(|| self.jit.env.code(intern(f)))
                     .flatten()
-                    .map(|c| entry_slot(&c));
+                    .and_then(|c| self.jit.entry_slot(&c));
                 let ty = cl_ty(t);
                 let join = slot.map(|slot| {
                     let native = self.b.create_block();
@@ -4761,21 +4472,9 @@ impl Translator<'_, '_> {
                     let p = self.b.ins().load(types::I64, NOTRAP, cell, 0);
                     self.b.ins().brif(p, native, &[], interp, &[]);
                     self.b.switch_to_block(native);
-                    let mut args = Vec::new();
-                    for (p, a) in decl.params().iter().zip(ys) {
-                        if matches!(p.ty, IrType::Void) {
-                            continue;
-                        }
-                        args.push(self.arg(a));
-                    }
-                    let args = if takes_array(decl.name(), args.len()) {
-                        vec![self.spill(&args)]
-                    } else {
-                        args
-                    };
-                    let sig = self.jit.signature(&decl, false);
-                    let sig = self.b.import_signature(sig);
-                    let c = self.b.ins().call_indirect(sig, p, &args);
+                    let how = self.jit.convention(&decl, false);
+                    let args = self.pass_args(&how, &decl, ys);
+                    let c = self.call_as(&how, Target::At(p), &args);
                     let r = self.b.inst_results(c)[0];
                     self.b.ins().jump(join, &[r.into()]);
                     self.b.switch_to_block(interp);
@@ -4853,11 +4552,13 @@ impl Translator<'_, '_> {
         // A constant whose declaration the environment does not give now (spec 015 FR10) is
         // computed by the interpreter, below, which finds its native variable if it has one and
         // raises the error when it is unknown.
-        if let Some(decl) = self.jit.env.signature(f) {
-            let kind = Kind::of(0, decl.ext().is_some());
-            let own = self.jit.env.own_code(f, None, kind);
-            let native = || self.jit.env.native(f, &self.jit.c_name(&decl));
-            let p = own.map_or_else(native, |own| own.entry);
+        let given = self
+            .jit
+            .env
+            .signature(f)
+            .and_then(|_| self.jit.env.given(f));
+        if let Some(code) = given {
+            let p = native::of(&*self.jit.env, &code, Some(self.self_id), "jit").entry;
             if !p.is_null() && !self.jit.defined.contains_key(&intern(f)) {
                 // A native constant: its global variable, initialized by its module.
                 let addr = self.b.ins().iconst(types::I64, p as i64);
@@ -5012,11 +4713,20 @@ impl Translator<'_, '_> {
             Expr::Pap(c, ys) => {
                 // spec 015 FR2: as a call (the interpreter's `pap` for a function it runs)
                 self.flush_heartbeats();
-                let callee = self.callee(c)?;
+                let callee = match self.callee(c)? {
+                    // spec 015 FR10: a function that the program declares under the name of a boxed version, say, is
+                    // closed over as the interpreter does it.
+                    Callee::Direct { decl, how, .. } | Callee::Absolute { decl, how, .. }
+                        if !how.is_a_closures(&decl) =>
+                    {
+                        Callee::Interp(decl)
+                    }
+                    callee => callee,
+                };
                 // spec 046 FR7: a closure capturing nothing of a function compiled here or
                 // linked by symbol is one persistent object of the unit, allocated never.
                 if ys.is_empty()
-                    && let Callee::Direct { func, decl, .. } | Callee::Boxed { func, decl } =
+                    && let Callee::Direct { func, decl, .. } | Callee::Boxed { func, decl, .. } =
                         &callee
                 {
                     let (func, arity) = (*func, decl.params().len());
@@ -5028,7 +4738,7 @@ impl Translator<'_, '_> {
                     return Ok(self.data_addr(id));
                 }
                 let (fptr, arity) = match &callee {
-                    Callee::Direct { func, decl, .. } | Callee::Boxed { func, decl } => {
+                    Callee::Direct { func, decl, .. } | Callee::Boxed { func, decl, .. } => {
                         let fr = self.func_ref(*func);
                         (self.b.ins().func_addr(types::I64, fr), decl.params().len())
                     }
@@ -5037,6 +4747,7 @@ impl Translator<'_, '_> {
                         decl,
                         slot,
                         direct,
+                        ..
                     } => {
                         let (addr, slot, direct) = (*addr, *slot, *direct);
                         (self.absolute_entry(addr, slot, direct), decl.params().len())
@@ -5204,11 +4915,6 @@ impl Translator<'_, '_> {
             _ => o,
         }
     }
-}
-
-/// The boxed symbol of `stem` (`mkMangledBoxedName`), re-exported for callers of [`Jit`].
-pub fn boxed_symbol(stem: &str) -> String {
-    mangled_boxed_name(stem)
 }
 
 #[cfg(test)]
@@ -5552,6 +5258,39 @@ mod settings_tests {
         }
     }
 
+    /// spec 015 FR11: what the verifier finds is known from Cranelift's other refusals: here a function that returns one of
+    /// two words, and one that is there already.
+    #[test]
+    fn what_the_verifier_finds_is_known() {
+        let mut flags = settings::builder();
+        for (k, v) in cranelift_settings(false, true) {
+            flags.set(k, v).unwrap();
+        }
+        let host = cranelift_native::builder().unwrap();
+        let isa = host.finish(settings::Flags::new(flags)).unwrap();
+        let mut module = JITModule::new(JITBuilder::with_isa(isa, default_libcall_names()));
+        let mut define = |returned: usize| {
+            let mut ctx = module.make_context();
+            let words = [AbiParam::new(types::I64); 2];
+            ctx.func.signature.returns.extend(words);
+            let id = module.declare_function("two", Linkage::Export, &ctx.func.signature);
+            let mut fctx = FunctionBuilderContext::new();
+            let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+            let entry = b.create_block();
+            b.switch_to_block(entry);
+            b.seal_block(entry);
+            let values: Vec<_> = (0..returned)
+                .map(|i| b.ins().iconst(types::I64, i as i64))
+                .collect();
+            b.ins().return_(&values);
+            b.finalize(module.target_config());
+            module.define_function(id.unwrap(), &mut ctx)
+        };
+        assert!(of_the_verifier(&define(1).unwrap_err()));
+        define(2).unwrap();
+        assert!(!of_the_verifier(&define(2).unwrap_err()));
+    }
+
     /// spec 015 FR94: an object asks for no instruction that a CPU of its architecture may lack, whichever this one has;
     /// code for this process may.
     #[test]
@@ -5711,67 +5450,155 @@ fn refused_symbol(name: &str) -> bool {
 
 #[cfg(test)]
 mod entry_slot_tests {
-    use std::sync::Arc;
+    use super::test_env::Decls;
+    use super::*;
+    use crate::code::Code;
     use std::sync::atomic::Ordering;
 
-    fn code(name: &str) -> Arc<crate::code::Code> {
-        let d = crate::types::Decl::Extern {
-            name: crate::name::Name::from_dotted(name),
-            params: Vec::new(),
-            ty: crate::types::IrType::Object,
-            ext: Vec::new(),
+    /// A function of the file that calls the functions `calls`.
+    fn function(name: &str, calls: &[&str]) -> Arc<Decl> {
+        let call = |(i, f): (usize, &&str)| {
+            let e = Expr::Fap(Name::from_dotted(f), vec![Arg::Var(1)]);
+            Instr::Vdecl(i as u32 + 2, IrType::Object, e)
         };
-        Arc::new(crate::code::compile(&d).unwrap())
+        Arc::new(Decl::Fdecl {
+            name: Name::from_dotted(name),
+            params: vec![Param {
+                x: 1,
+                borrow: false,
+                ty: IrType::Object,
+            }],
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: calls.iter().enumerate().map(call).collect(),
+                term: Terminal::Ret(Arg::Var(calls.len() as u32 + 1)),
+            },
+            info: DeclInfo {
+                sorry_dep: None,
+                max_jp: 0,
+                max_var: calls.len() as u32 + 1,
+            },
+        })
+    }
+
+    /// An environment of the file with `decls`, which shares the declarations' code with the others that `codes` has.
+    fn environment(decls: &[&Arc<Decl>], codes: &mut FxMap<usize, Arc<Code>>) -> Arc<dyn JitEnv> {
+        Arc::new(of_the_file(decls, codes))
+    }
+
+    fn of_the_file(decls: &[&Arc<Decl>], codes: &mut FxMap<usize, Arc<Code>>) -> Decls {
+        let by_name = decls.iter().map(|d| (d.name().clone(), (*d).clone()));
+        let its = decls.iter().map(|d| {
+            let code = codes
+                .entry(Arc::as_ptr(d) as usize)
+                .or_insert_with(|| Arc::new(crate::code::compile(d).unwrap()));
+            (intern(d.name()), code.clone())
+        });
+        Decls::interpreted(by_name.collect()).sharing(its.collect())
+    }
+
+    fn held(env: &Arc<dyn JitEnv>) -> rt::HandleEnv {
+        rt::HandleEnv::Held(env.clone())
     }
 
     /// spec 015 FR12: native code published before its `Code::jit` is set is in its entry slot
     /// however the slot comes to exist: made by the publication, or there already. Before, a
     /// publication that found no slot did nothing, and a slot made after it (`Code::jit` not
     /// set yet) stayed null for good: compiled code calling through it called address 0 (four
-    /// Mathlib modules killed by SIGSEGV under load, Dec 13).
-    #[test]
-    fn a_published_entry_is_in_its_slot_whenever_the_slot_is_made() {
-        let c = code("entrySlotTest.publishedFirst");
-        super::publish_entry(&c, 0x1234);
-        assert_eq!(super::entry_slot(&c).addr.load(Ordering::Acquire), 0x1234);
-        let c = code("entrySlotTest.slotFirst");
-        let s = super::entry_slot(&c);
-        assert_eq!(s.addr.load(Ordering::Acquire), 0);
-        super::publish_entry(&c, 0x5678);
-        assert_eq!(s.addr.load(Ordering::Acquire), 0x5678);
-    }
-
-    /// spec 015 FR12: code published by compiling threads while calling threads make the same slots
-    /// (the Mathlib crash's race: each slot published once, made by others at any time) is in
-    /// every slot afterwards.
+    /// Mathlib modules killed by SIGSEGV under load, Dec 13). And whoever makes the slots at once with those who
+    /// publish: each function's code is in its slot afterwards.
     #[test]
     fn slots_made_and_published_concurrently_are_never_left_empty() {
-        let codes: Vec<_> = (0..256)
-            .map(|i| code(&format!("entrySlotTest.concurrent{i}")))
+        let decls: Vec<_> = (0..256)
+            .map(|i| function(&format!("entrySlotTest.concurrent{i}"), &[]))
             .collect();
+        let env = environment(&decls.iter().collect::<Vec<_>>(), &mut FxMap::default());
+        let codes: Vec<_> = decls.iter().map(|d| env.given(d.name()).unwrap()).collect();
+        let jit = Jit::new(env.clone(), env.clone()).unwrap();
+        let jit = slean_base::sync::Mutex::new(jit);
+        let slot = |c: &Arc<Code>| entry_slot(c, &held(&env), &mut Default::default()).unwrap();
         slean_base::sync::scope(|s| {
             for t in 0..8 {
-                let codes = &codes;
+                let (codes, jit) = (&codes, &jit);
                 // A compiling thread: publishes its share of the codes, once each.
                 s.spawn(move || {
                     for (i, c) in codes.iter().enumerate().filter(|(i, _)| i % 8 == t) {
-                        super::publish_entry(c, 0x1000 + i);
+                        assert!(publish(&jit.lock().unwrap(), c, 0x1000 + i).is_some());
                     }
                 });
                 // A calling thread: makes every slot, in its own order.
                 s.spawn(move || {
                     for k in 0..codes.len() {
-                        let _ = super::entry_slot(&codes[(k * (2 * t + 1)) % codes.len()]);
+                        slot(&codes[(k * (2 * t + 1)) % codes.len()]);
                     }
                 });
             }
         });
         for (i, c) in codes.iter().enumerate() {
-            assert_eq!(
-                super::entry_slot(c).addr.load(Ordering::Acquire),
-                0x1000 + i
-            );
+            assert_eq!(slot(c).addr.load(Ordering::Acquire), 0x1000 + i);
         }
+    }
+
+    /// spec 015 FR75: compiled code of a function of the file is one, and for an environment that means another function
+    /// by a name in its code, or in that of a function it reaches, there is none.
+    #[test]
+    fn compiled_code_is_for_environments_that_mean_the_same() {
+        let codes = &mut FxMap::default();
+        let caller = function("FR75.caller", &["FR75.between"]);
+        let between = function("FR75.between", &["FR75.between", "FR75.other"]);
+        let (other, again) = (function("FR75.other", &[]), function("FR75.other", &[]));
+        let beside = function("FR75.beside", &[]);
+        let one = environment(&[&caller, &between, &other], codes);
+        let later = environment(&[&caller, &between, &other, &beside], codes);
+        let changed = environment(&[&caller, &between, &again], codes);
+        let without = environment(&[&caller, &between], codes);
+        let code = one.given(caller.name()).unwrap();
+        let slot = |env: &Arc<dyn JitEnv>, code: &Arc<Code>| {
+            entry_slot(code, &held(env), &mut Default::default()).is_some()
+        };
+        assert!(slot(&one, &code) && slot(&later, &code));
+        assert!(!slot(&changed, &code) && !slot(&without, &code));
+        // (the function between, which nobody asked for yet: the first that asks has it)
+        let between = one.given(between.name()).unwrap();
+        assert!(slot(&changed, &between) && !slot(&one, &between));
+        assert!(slot(&changed, &changed.given(again.name()).unwrap()));
+        assert!(slot(&one, &one.given(other.name()).unwrap()));
+    }
+
+    /// spec 015 FR75: a closure over a function is over its boxed version, a declaration of its own: two environments
+    /// that give another one mean another program by the function.
+    #[test]
+    fn a_function_means_its_boxed_version_too() {
+        let codes = &mut FxMap::default();
+        let caller = function("FR75.closes", &["FR75.over"]);
+        let over = function("FR75.over", &[]);
+        let boxed = || function("FR75.over._boxed", &[]);
+        let (first, second) = (boxed(), boxed());
+        let one = environment(&[&caller, &over, &first], codes);
+        let same = environment(&[&caller, &over, &first], codes);
+        let another = environment(&[&caller, &over, &second], codes);
+        let code = one.given(caller.name()).unwrap();
+        let agrees = |a: &Arc<dyn JitEnv>| interp::Agreed::default().on(&**a, &*one, &code);
+        assert!(agrees(&one) && agrees(&same) && !agrees(&another));
+        // (both give one function by the name, and it is not the one that was asked about)
+        let code = crate::code::compile(&caller).unwrap();
+        assert!(!interp::Agreed::default().on(&*one, &*same, &code));
+    }
+
+    /// spec 015 FR75: an environment that waits for a name may yet give something by it: it agrees with none, not even
+    /// with one that waits too.
+    #[test]
+    fn an_environment_that_waits_agrees_with_none() {
+        let codes = &mut FxMap::default();
+        let caller = function("FR75.asks", &["FR75.nobodys"]);
+        let one = environment(&[&caller], codes);
+        let same = environment(&[&caller], codes);
+        let mut waits = || of_the_file(&[&caller], codes).waiting();
+        let (waiting, too) = (waits(), waits());
+        let code = one.given(caller.name()).unwrap();
+        let agree = |a: &dyn Env, b: &dyn Env| interp::Agreed::default().on(a, b, &code);
+        assert!(agree(&*one, &*same), "neither has the function it calls");
+        assert!(!agree(&*one, &waiting) && !agree(&waiting, &*one) && !agree(&waiting, &too));
     }
 }
 
@@ -6020,28 +5847,57 @@ mod test_env {
 
     /// An environment holding a few declarations, nothing else: what the JIT's tests compile.
     /// Each declaration's code is made once, so what the JIT records on it is there for the test.
-    pub(super) struct Decls(
-        FxMap<Name, Arc<Decl>>,
-        slean_base::sync::Mutex<FxMap<FnId, Arc<Code>>>,
+    pub(super) struct Decls {
+        decls: FxMap<Name, Arc<Decl>>,
+        codes: slean_base::sync::Mutex<FxMap<FnId, Arc<Code>>>,
         /// Whether they are of a library stock Lean's process has the native code of.
-        bool,
-    );
+        linked: bool,
+        /// Its number, no other environment's.
+        number: usize,
+        /// Whether it waits for every name ([`Env::waits_for`]).
+        waits: bool,
+    }
 
     impl Decls {
         pub(super) fn new(decls: FxMap<Name, Arc<Decl>>) -> Self {
-            Decls(decls, Default::default(), true)
+            Self::of(decls, Default::default(), true)
+        }
+
+        fn of(decls: FxMap<Name, Arc<Decl>>, codes: FxMap<FnId, Arc<Code>>, linked: bool) -> Self {
+            static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+            let number = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Decls {
+                decls,
+                codes: slean_base::sync::Mutex::new(codes),
+                linked,
+                number,
+                waits: false,
+            }
         }
 
         /// Declarations of a module whose IR stock Lean interprets.
         pub(super) fn interpreted(decls: FxMap<Name, Arc<Decl>>) -> Self {
-            Decls(decls, Default::default(), false)
+            Self::of(decls, Default::default(), false)
+        }
+
+        /// These declarations with the codes `codes`.
+        pub(super) fn sharing(self, codes: FxMap<FnId, Arc<Code>>) -> Self {
+            Self::of(self.decls, codes, self.linked)
+        }
+
+        /// This environment while what it declares is not checked yet.
+        pub(super) fn waiting(self) -> Self {
+            Decls {
+                waits: true,
+                ..self
+            }
         }
     }
 
     impl Env for Decls {
         fn code(&self, f: FnId) -> Option<Arc<Code>> {
-            let d = self.0.get(&name_of(f))?;
-            let mut codes = self.1.lock().unwrap();
+            let d = self.decls.get(&name_of(f))?;
+            let mut codes = self.codes.lock().unwrap();
             Some(
                 codes
                     .entry(f)
@@ -6049,8 +5905,11 @@ mod test_env {
                     .clone(),
             )
         }
+        fn waits_for(&self, _: FnId) -> bool {
+            self.waits
+        }
         fn stock_links(&self, _: &Name) -> bool {
-            self.2
+            self.linked
         }
         fn own_object(
             &self,
@@ -6058,7 +5917,7 @@ mod test_env {
             _: Option<crate::code::World>,
             kind: Kind,
         ) -> Option<Option<abi::Object>> {
-            (!self.2 && kind != Kind::Signature).then_some(None)
+            (!self.linked && kind != Kind::Signature).then_some(None)
         }
         fn symbol_stem(&self, f: &Name) -> String {
             f.mangle("l_")
@@ -6079,16 +5938,19 @@ mod test_env {
             false
         }
         fn identity(&self) -> (usize, usize) {
-            (abi::lean_box(0) as usize, abi::lean_box(0) as usize)
+            (
+                abi::lean_box(self.number) as usize,
+                abi::lean_box(0) as usize,
+            )
         }
         fn closure_ctx(&self) -> (Obj, Obj) {
-            (abi::lean_box(0), abi::lean_box(0))
+            (abi::lean_box(self.number), abi::lean_box(0))
         }
     }
 
     impl JitEnv for Decls {
         fn body(&self, f: &Name) -> Option<Arc<Decl>> {
-            self.0.get(f).cloned()
+            self.decls.get(f).cloned()
         }
     }
 }
@@ -6297,7 +6159,7 @@ mod extern_boxed_tests {
 mod scoped_root_tests {
     use super::test_env::Decls;
     use super::*;
-    use crate::code::{BodySource, Code, compile_body};
+    use crate::code::compile_in;
     use crate::types::{DeclInfo, FnBody, Param, Terminal};
 
     /// spec 015 FR78: a function of a precompiled module that ran often, whose name the environment
@@ -6332,20 +6194,7 @@ mod scoped_root_tests {
         let decls = [(name.clone(), decl.clone())].into_iter().collect();
         let env: Arc<dyn JitEnv> = Arc::new(Decls::new(decls));
         let hot = |scope| {
-            let decl = decl.clone();
-            let source: BodySource = Box::new(move || compile_body(&decl, scope));
-            let code = Code::lazy(
-                name.clone(),
-                &params,
-                &IrType::Object,
-                None,
-                false,
-                false,
-                0,
-                scope,
-                source,
-            );
-            let code = code.unwrap();
+            let code = compile_in(scope, &decl).unwrap();
             compile_hot(env.clone(), &code, &Default::default());
             code.jit.get().cloned().flatten().is_some()
         };

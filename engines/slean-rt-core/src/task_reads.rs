@@ -43,6 +43,10 @@ pub fn by_ports<R>(f: impl FnOnce() -> R) -> R {
     f()
 }
 
+slean_base::noted! {
+    pub(crate) fn note { by_ports: cell(BY_PORTS) }
+}
+
 /// Whether this thread is in a [`by_ports`] scope.
 #[inline]
 pub(crate) fn in_port() -> bool {

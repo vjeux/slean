@@ -130,32 +130,6 @@ impl<L: EnvLoader> Loading<L> {
     }
 }
 
-/// A [`Loading`] as slean-meta-arena's `Checker` keeps it (whatever the loader's type).
-pub trait DynLoading {
-    /// [`EnvLoader::load`].
-    fn load_info(
-        &self,
-        name: NameId,
-        local: &mut Local<'_>,
-    ) -> Result<Option<ConstantInfo>, String>;
-    /// [`EnvLoader::value`].
-    fn load_value(&self, name: NameId, local: &mut Local<'_>) -> Result<ExprId, String>;
-}
-
-impl<L: EnvLoader> DynLoading for Loading<L> {
-    fn load_info(
-        &self,
-        name: NameId,
-        local: &mut Local<'_>,
-    ) -> Result<Option<ConstantInfo>, String> {
-        self.loader.load(name, local)
-    }
-
-    fn load_value(&self, name: NameId, local: &mut Local<'_>) -> Result<ExprId, String> {
-        self.loader.value(name, local)
-    }
-}
-
 /// Append-only storage: an entry is never moved or dropped before the arena, so references
 /// to it last as long as the arena's borrow.
 struct ConstArena {

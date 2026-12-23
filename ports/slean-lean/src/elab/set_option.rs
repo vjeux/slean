@@ -237,10 +237,9 @@ pub fn check_deprecated_option<'a, M: LogM<'a> + InfoTreeM>(
 ) -> Res<()> {
     // `linter.deprecated.options.get (← getOptions)`: the registered option's name and default.
     let opts = m.log_options();
-    if !crate::data::data::options::get_bool(
+    if !crate::data::data::options::get(
         &opts,
-        &name(&["linter", "deprecated", "options"]),
-        true,
+        crate::lean_globals::lean::elab::set_option::LINTER_DEPRECATED_OPTIONS.get(),
     ) {
         return Ok(());
     }

@@ -826,45 +826,11 @@ pub fn join_sep(fs: Vec<Format>, sep: &Format) -> Format {
 pub fn comma_line() -> Format {
     app(text(","), Format::line())
 }
-/// `Char.quoteCore c inString`.
-fn quote_char(c: char, in_string: bool, out: &mut String) {
-    match c {
-        '\n' => out.push_str("\\n"),
-        '\t' => out.push_str("\\t"),
-        '\\' => out.push_str("\\\\"),
-        '"' => out.push_str("\\\""),
-        '\'' if !in_string => out.push_str("\\'"),
-        c if (c as u32) <= 31 || c == '\x7f' => {
-            let n = c as u32;
-            out.push_str(&format!("\\x{:x}{:x}", n / 16, n % 16));
-        }
-        c => out.push(c),
-    }
-}
 /// `instance : Repr Char` (Init/Data/Repr.lean): `Char.quote c`, the character between single
 /// quotes with `Char.quoteCore`'s escapes; for a `Char` stored as its `u32` (`#[lean(char)]`).
 pub fn repr_char(c: impl std::borrow::Borrow<u32>) -> Format {
-    text(&char_quote(*c.borrow()))
-}
-/// `Char.quote c` (Init/Data/Repr.lean) of a `Char`'s `u32`.
-pub fn char_quote(c: u32) -> String {
-    let c = char::from_u32(c).unwrap_or('\u{FFFD}');
-    let mut out = String::from("'");
-    quote_char(c, false, &mut out);
-    out.push('\'');
-    out
-}
-/// `String.quote s`.
-pub fn string_quote(s: &str) -> String {
-    if s.is_empty() {
-        return "\"\"".to_owned();
-    }
-    let mut out = String::from("\"");
-    for c in s.chars() {
-        quote_char(c, true, &mut out);
-    }
-    out.push('"');
-    out
+    let c = char::from_u32(*c.borrow()).unwrap_or('\u{FFFD}');
+    text(&slean_base::quote::char(c))
 }
 
 impl Repr for Nat {
@@ -886,7 +852,7 @@ impl Repr for Int {
 }
 impl Repr for LString {
     fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
-        text(&string_quote(self.as_str()))
+        text(&slean_base::quote::string(self.as_str()))
     }
     const ATOM: bool = true;
 }
@@ -1002,20 +968,4 @@ pub fn get_opt_via<R: JsonRt, S: crate::BoxedScalar, W: FromJson + Into<S>>(
         return Ok(crate::Option::none());
     }
     W::from_json::<R>(&v).map(|w| crate::Option::some(crate::Boxed::new(w.into())))
-}
-
-#[cfg(test)]
-mod char_tests {
-    /// spec 016: a `Char` field's derived `Repr` is `Char.quote`'s: between single quotes,
-    /// `Char.quoteCore`'s escapes outside a string (the quote itself escaped, control characters
-    /// as `\xHH`).
-    #[test]
-    fn a_char_s_repr_is_char_quote() {
-        assert_eq!(super::char_quote('a' as u32), "'a'");
-        assert_eq!(super::char_quote('\n' as u32), "'\\n'");
-        assert_eq!(super::char_quote('\'' as u32), "'\\''");
-        assert_eq!(super::char_quote('"' as u32), "'\\\"'");
-        assert_eq!(super::char_quote(0x7f), "'\\x7f'");
-        assert_eq!(super::char_quote('λ' as u32), "'λ'");
-    }
 }

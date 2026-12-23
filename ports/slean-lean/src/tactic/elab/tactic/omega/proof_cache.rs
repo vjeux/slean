@@ -111,6 +111,11 @@ thread_local! {
     static RUNS: RefCell<Vec<Run>> = const { RefCell::new(Vec::new()) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { runs: stack(RUNS) }
+}
+
 /// Runs `f` as one `omega` run: the proofs it builds share their parts. A nested run has its own
 /// caches.
 pub fn with_run<R>(f: impl FnOnce() -> R) -> R {

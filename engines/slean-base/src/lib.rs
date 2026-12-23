@@ -22,6 +22,8 @@ pub mod exit_code;
 pub mod file;
 pub mod fsgate;
 pub mod hash;
+/// spec 002 FR41: JSON as Lean reads and writes it.
+pub mod json;
 pub mod layout;
 pub mod lean_release;
 pub mod lean_text;
@@ -47,6 +49,7 @@ pub mod part;
 pub mod plan_file;
 /// spec 017 FR48: the proof-term cache's bodies whose elaboration printed.
 pub mod printed;
+pub mod quote;
 /// spec 004 FR85: numbers at random, the same for a seed.
 pub mod random;
 pub mod regions;
@@ -56,6 +59,8 @@ pub mod session_cache;
 /// spec 002 FR39: Lean's two sorts.
 pub mod sort;
 pub mod stack;
+/// spec 002 FR43: the symbols in C of Lean's names.
+pub mod symbol;
 pub mod sync;
 /// spec 001 FR3: the word `data` of each universe level and each expression.
 pub mod term_data;
@@ -64,7 +69,7 @@ pub mod utf16;
 /// spec 010 FR11: the bytes of a character.
 pub mod utf8;
 pub use cache::Cache;
-pub use env::{LogTarget, debug, log, off, tune};
+pub use env::{LogTarget, debug, log, off, rechecking, tune};
 
 /// std's `eprintln!`, for code a session may run: a thread that stops for good in the middle of it
 /// doesn't keep the lock of the process's standard error (spec 044 FR10).
@@ -132,6 +137,10 @@ pub fn config_root() -> Option<PathBuf> {
 
 /// A key: 32 bytes.
 pub type Key = [u8; 32];
+
+/// `LEAN_DEFAULT_INTERPRETER_PREFER_NATIVE`: the default of the option `interpreter.prefer_native`. Lean's C++ registers
+/// it, so no option object holds it (spec 002 FR42).
+pub const INTERPRETER_PREFERS_NATIVE: bool = true;
 
 /// The purpose of the key that seals what lies elsewhere than in a cache ([`Cache::key`]): a snapshot, a shared library.
 pub const SEAL_KEY: &str = "slean 2026-12-14 shared library seal";

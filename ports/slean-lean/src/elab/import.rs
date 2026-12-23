@@ -103,10 +103,10 @@ fn import_modules_kept_core(
             arts,
         );
     }
-    let profiler = {
-        let n = Name::str(Name::anonymous(), LString::new("profiler"));
-        crate::data::data::options::get_bool(&opts, &n, false)
-    };
+    let profiler = crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::util::profile::PROFILER.get(),
+    );
     let prof_opts = opts.clone();
     // spec 015 FR77: the precompiled libraries of the run, before anything is imported
     crate::compiler_ir::compiler::init_attr::load_plugins(&plugins)?;
@@ -362,6 +362,11 @@ type ImportBody = Box<dyn FnOnce() -> Result<LeanEnvironment, IoError>>;
 thread_local! {
     /// The body of this thread's [`import_modules_kept_core`] under the profiler.
     static IMPORT_BODY: std::cell::RefCell<Option<ImportBody>> = const { std::cell::RefCell::new(None) };
+}
+
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { body: none(IMPORT_BODY) }
 }
 
 fn nat(n: usize) -> Nat {
@@ -623,7 +628,7 @@ pub fn check_deprecated_imports(
         }
     }
     let linter = crate::lean_globals::lean::deprecated_module::MODULE.get();
-    if !crate::data::data::options::get_bool(&opts, linter.name(), linter.def_value().view()) {
+    if !crate::data::data::options::get(&opts, linter) {
         return messages;
     }
     let mut messages = messages;
@@ -810,11 +815,7 @@ pub fn process_header_core(
     // `OLeanLevel`: `.exported`, `.server`, `.private`
     let level = if is_module {
         let in_server = crate::lean_globals::lean::core_m::IN_SERVER.get();
-        if crate::data::data::options::get_bool(
-            &opts,
-            in_server.name(),
-            in_server.def_value().view(),
-        ) {
+        if crate::data::data::options::get(&opts, in_server) {
             1
         } else {
             0

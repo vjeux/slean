@@ -186,6 +186,16 @@ impl Scope {
     }
 }
 
+slean_base::noted! {
+    /// The limits of the kernel's check on this thread, noted before an evaluation (`slean_base::scoped`).
+    pub fn note {
+        cancel: copied(CANCEL_TK),
+        depth: cell(REC_DEPTH),
+        max_depth: cell(MAX_REC_DEPTH),
+        max_heartbeat: cell(MAX_HEARTBEAT),
+    }
+}
+
 impl Drop for Scopes {
     fn drop(&mut self) {
         let tk = self.cancel_tk.take();

@@ -11,6 +11,7 @@ pub use slean_base::hash::table::{FxHashMap as FxMap, FxHashSet as FxSet};
 use slean_base::sync::{OnceLock, RwLock};
 
 use crate::abi;
+use crate::decode::DeclSig;
 use crate::name::Name;
 use crate::types::*;
 
@@ -51,7 +52,7 @@ pub(crate) fn note_regions_released() {
 /// was kept before or after its release: a release in a test running beside it, in the same
 /// process, would empty the maps it reads.
 #[cfg(test)]
-pub(crate) fn regions_test_lock() -> std::sync::MutexGuard<'static, ()> {
+pub(crate) fn regions_test_lock() -> slean_base::sync::MutexGuard<'static, ()> {
     static LOCK: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
     LOCK.lock().unwrap_or_else(|p| p.into_inner())
 }
@@ -1078,6 +1079,26 @@ pub struct Body {
     pub jps: Box<[JoinPoint]>,
 }
 
+impl Body {
+    /// The functions and constants that it names, as often as it does.
+    pub fn callees(&self) -> Vec<FnId> {
+        let mut found = Vec::new();
+        let mut todo = vec![&self.entry];
+        todo.extend(self.jps.iter().map(|j| &j.body));
+        while let Some(b) = todo.pop() {
+            for op in &b.ops {
+                if let Op::Let(_, _, Ex::Fap(f, _) | Ex::Const(f) | Ex::Pap(f, _)) = op {
+                    found.push(*f);
+                }
+            }
+            if let Term::Case(_, _, alts) = &b.term {
+                todo.extend(alts.iter().map(|(_, b)| b));
+            }
+        }
+        found
+    }
+}
+
 /// A compiled declaration: its signature, and its body compiled on first use (most functions an
 /// interpreter resolves run natively and never need theirs).
 pub struct Code {
@@ -1088,7 +1109,8 @@ pub struct Code {
     /// taken back (each `#eval`'s `_eval`), nor by the code's address, which another code gets once
     /// this one is dropped.
     pub number: u64,
-    /// spec 015 FR73: the world of its module, [`HERE`] for the module being elaborated.
+    /// spec 015 FR73: the world of its module, [`HERE`] for the module being elaborated. (A loaded library's code has none
+    /// and says [`HERE`] too: who asks whether it is the file's asks [`Code::is_the_files`].)
     pub world: World,
     /// The other world this code was last found to be from ([`Code::is`]), 0 for none: compiled code of a
     /// kept import asks at each call back.
@@ -1098,6 +1120,8 @@ pub struct Code {
     pub sorry_dep: Option<Name>,
     /// An `extern` declaration (no body).
     pub is_extern: bool,
+    /// Lean's compiler makes a boxed version of it ([`crate::types::has_boxed_version`]).
+    pub has_boxed: bool,
     /// The body is `⊥` (`mkDummyExternDecl`).
     pub body_is_unreachable: bool,
     /// The address of the Lean `Decl` object this code was compiled from (kept alive by the code),
@@ -1111,12 +1135,9 @@ pub struct Code {
     /// spec 015 FR77: the loaded library it is code of ([`crate::library::Library::number`]), 0 for
     /// none: it runs in that library's environment, whoever calls it.
     pub library: u32,
-    /// What the lookup of its native symbol found (the interpreter's, `g_native_symbol_cache`),
-    /// read without a lock: 0 for none yet, 1 for nothing, else the address shifted left once and
-    /// whether it is the boxed version's (a symbol is never at address 0). The code's, not its
-    /// name's (spec 015 FR73): a package's function may have the name of one of a module it does
-    /// not import.
-    pub(crate) native: std::sync::atomic::AtomicU64,
+    /// Its native code, once looked for ([`crate::native::of`]): the declaration's, not its name's (spec 015 FR73), as
+    /// a package's function may have the name of one of a module it does not import.
+    pub(crate) native: slean_base::sync::OnceLock<crate::native::Native>,
     /// Native code compiled for this declaration just in time (unless `SLEAN_JIT=0`), once it
     /// ran often enough in the interpreter (`calls`).
     pub jit: slean_base::sync::OnceLock<Option<JitCode>>,
@@ -1173,6 +1194,13 @@ impl Code {
     /// or that module's version is not known.
     pub fn is_closures(&self, then: World) -> bool {
         then <= HERE || self.has_all_of(then) || met_worlds().key(then).is_empty()
+    }
+
+    /// spec 015 FR75: whether it's a function of the module being elaborated, whose names can mean something else in another
+    /// environment of that module. (Said too of a function of Lean's own library that a loaded library's environment gives:
+    /// it has no world and no library's number.)
+    pub fn is_the_files(&self) -> bool {
+        self.world == HERE && self.library == 0
     }
 
     /// Whether this code is an imported declaration's (read from its module's file), not one of the
@@ -1239,24 +1267,20 @@ impl Code {
     /// [`Code::origin`]).
     #[allow(clippy::too_many_arguments)]
     pub fn lazy(
-        name: Name,
-        params: &[Param],
-        ret: &IrType,
-        sorry_dep: Option<Name>,
-        is_extern: bool,
-        body_is_unreachable: bool,
+        d: DeclSig,
         origin: usize,
         scope: Scope,
         source: BodySource,
     ) -> Result<Code, String> {
         Ok(Code {
-            id: intern(&name),
-            name,
-            params: param_infos(params)?,
-            ret: ty(ret)?,
-            sorry_dep,
-            is_extern,
-            body_is_unreachable,
+            id: intern(&d.name),
+            name: d.name,
+            params: param_infos(&d.params)?,
+            ret: ty(&d.ty)?,
+            sorry_dep: d.sorry_dep,
+            is_extern: d.is_extern,
+            has_boxed: d.has_boxed,
+            body_is_unreachable: d.body_is_unreachable,
             origin,
             number: new_number(),
             world: HERE,
@@ -1567,6 +1591,7 @@ pub fn compile_in(scope: Scope, d: &Decl) -> Result<Code, String> {
     let id = intern(&name);
     let params = param_infos(d.params())?;
     let ret = ty(d.result_type())?;
+    let has_boxed = crate::types::has_boxed_version(d.params(), d.result_type(), d.ext());
     match d {
         Decl::Extern { .. } => Ok(Code {
             name,
@@ -1575,6 +1600,7 @@ pub fn compile_in(scope: Scope, d: &Decl) -> Result<Code, String> {
             ret,
             sorry_dep: None,
             is_extern: true,
+            has_boxed,
             body_is_unreachable: false,
             origin: 0,
             number: new_number(),
@@ -1599,6 +1625,7 @@ pub fn compile_in(scope: Scope, d: &Decl) -> Result<Code, String> {
                 ret,
                 sorry_dep: info.sorry_dep.clone(),
                 is_extern: false,
+                has_boxed,
                 body_is_unreachable: unreachable,
                 origin: 0,
                 number: new_number(),

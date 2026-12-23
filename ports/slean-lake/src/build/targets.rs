@@ -8,7 +8,8 @@
 //! `InputFileConfig` holds its path, then the byte `text`. An `ExternLibConfig` is its `getPath`
 //! function. A `ModuleLinkInfo` holds `[args, objs, libs]`.
 
-use crate::build::common::{dynlib, job_action, lean_install, map_file_job, map_job_kind, strings};
+use crate::build::common::{dynlib, map_file_job, map_job_kind, strings};
+use crate::build::inputs::{self, Args};
 use crate::build::job_m::{JobM, Store};
 use crate::build::register::with_register_job_rs;
 use crate::util::elog::Failed;
@@ -156,53 +157,16 @@ fn shared_of_static_in(
     weak: &[String],
     tr: &[String],
 ) -> Result<Obj, Failed> {
-    let lt = m.lean_trace();
-    m.add_trace(lt);
-    crate::build::common::add_pure_strings_trace(m, tr, "pure");
-    m.add_trace(crate::build::common::maker_trace());
-    m.add_trace(crate::build::common::platform_trace());
-    let dynlib_path = with_extension_t(static_lib.clone(), &LString::new(DLL_EXTENSION));
-    let (dl, sl) = (
-        lean_obj::Shared::new(dynlib_path.clone()),
-        lean_obj::Shared::new(static_lib),
-    );
-    let (weak, tr) = (weak.to_vec(), tr.to_vec());
-    let build = job_action(move |m| {
-        let lean = lean_install(m);
-        let l = lean.ctor().expect("a LeanInstall");
-        let sp = sl.get().to_string().as_str().to_string();
-        let mut args: Vec<String> = if cfg!(target_os = "macos") {
-            vec![format!("-Wl,-force_load,{sp}")]
-        } else {
-            vec![
-                "-Wl,--whole-archive".to_string(),
-                sp,
-                "-Wl,--no-whole-archive".to_string(),
-            ]
-        };
-        args.extend(weak.iter().cloned());
-        args.extend(tr.iter().cloned());
-        args.push("-L".to_string());
-        args.push(
-            FilePath::cast_ref(l.field(3))
-                .to_string()
-                .as_str()
-                .to_string(),
-        );
-        args.extend(strings(LArray::<LString>::cast_ref(l.field(20))));
-        let cc = FilePath::cast_ref(l.field(14)).clone();
-        let args = LArray::from_vec(args.iter().map(|s| LString::new(s)).collect());
-        let r = crate::build::actions::compile_shared_lib(
-            dl.get().clone(),
-            &args,
-            cc,
-            LOption::none(),
-            m.log.take(),
-        );
-        m.log.adopt(r)
-    });
-    crate::build::common::build_file_prime_in(m, dynlib_path.clone(), build, false)?;
-    Ok(dynlib_path.into_obj())
+    let file = with_extension_t(static_lib.clone(), &LString::new(DLL_EXTENSION));
+    let library = inputs::SharedOfStatic {
+        lib: lean_obj::Shared::new(static_lib),
+        args: Args::default()
+            .weak(weak.to_vec())
+            .traced("pure", tr.to_vec()),
+        lean: inputs::Lean::of(m),
+    };
+    inputs::file(m, &file, library)?;
+    Ok(file.into_obj())
 }
 
 /// `Lake.buildLeanSharedLibOfStatic staticLibJob weakArgs traceArgs`.
@@ -432,18 +396,19 @@ pub fn lean_exe_rec_build_exe(
             Ok((job, log)) => {
                 let body = move |m: &mut JobM<'_>, info: Obj, _: &LOption<Obj>| {
                     let c = info.ctor().expect("a ModuleLinkInfo");
-                    let mut args = only.clone();
-                    args.extend(strings(LArray::<LString>::cast_ref(c.field(0))));
-                    crate::build::common::add_pure_strings_trace(
-                        m,
-                        &only,
-                        "LeanExe.exeOnlyLinkArgs",
-                    );
-                    crate::build::common::build_lean_exe_sync_in(
-                        m,
-                        file.get(),
+                    let of = inputs::Linked::of(
                         LArray::<FilePath>::cast_ref(c.field(1)).clone(),
                         LArray::<Obj>::cast_ref(c.field(2)).clone(),
+                        true,
+                    );
+                    // (the link information's trace has those of its arguments that stock's has)
+                    let args = Args::default()
+                        .traced("LeanExe.exeOnlyLinkArgs", only.clone())
+                        .weak(strings(LArray::<LString>::cast_ref(c.field(0))));
+                    crate::build::common::build_program(
+                        m,
+                        file.get(),
+                        of,
                         args,
                         shared_lean,
                         &LOption::none(),

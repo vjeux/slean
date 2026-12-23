@@ -4,7 +4,6 @@
 
 #![forbid(unsafe_code)]
 
-use crate::core::rt::names::name;
 use crate::elab::linter::rt_helpers::{get_linter_options, log_lint, to_linter_options};
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameView, SourceInfoView, Syntax};
@@ -86,8 +85,8 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
         TermInfoApi as _,
     };
     let lo = get_linter_options(m)?;
-    let opt_name = name(&["linter", "constructorNameAsVariable"]);
-    if !crate::elab::linter::init::get_linter_value(&opt_name, true, &lo) {
+    let opt = crate::lean_globals::lean::linter::constructor_as_variable::LINTER_CONSTRUCTOR_NAME_AS_VARIABLE.get();
+    if !crate::elab::linter::init::get_linter_value(opt, &lo) {
         return Ok(());
     }
     let Some((cmd_start, cmd_stop)) = info_range_any(cmd_stx) else {
@@ -142,7 +141,7 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
                     }
                     let opts =
                         to_linter_options(m, ci.to_command_context_info().options().clone())?;
-                    if !crate::elab::linter::init::get_linter_value(&opt_name, true, &opts) {
+                    if !crate::elab::linter::init::get_linter_value(opt, &opts) {
                         return Ok(());
                     }
                     let n = slean_init::core_data::init::prelude::syntax_get_id(&stx);

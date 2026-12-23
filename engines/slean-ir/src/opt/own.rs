@@ -120,7 +120,7 @@ pub struct Sig {
 
 /// What the signature `d` of a function called says; none for a read whose result is another's.
 pub fn sig(d: &Signature) -> Option<Sig> {
-    let c = d.c_symbol();
+    let c = d.c_function();
     let element = matches!(
         c,
         Some("lean_array_fget_borrowed" | "lean_array_uget_borrowed")
