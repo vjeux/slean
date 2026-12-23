@@ -277,6 +277,9 @@ impl Item {
     }
 }
 
+/// Why a test that never ran slean is declined: what it says shows nothing of slean.
+pub const NOT_RUN: &str = "slean was not run by this test";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Status {
@@ -1675,7 +1678,7 @@ pub const REFERENCE_TIME_FACTOR: f64 = 20.0;
 
 /// spec 040 FR61: slean's time limit for a test the reference ran in `reference_wall_s`: the
 /// test's own `limit`, but no more than 20 times the reference's time and no less than five
-/// minutes (Dec 15: a rare hang of a test stock Lean runs in 4 s held a post-merge cycle for
+/// minutes (Dec 15: a rare hang of a test stock Lean runs in 4 s held a whole run for
 /// the full 30 minutes).
 pub fn bounded_timeout(limit: Duration, reference_wall_s: f64) -> Duration {
     let scaled = Duration::from_secs_f64((reference_wall_s.max(0.0)) * REFERENCE_TIME_FACTOR);
@@ -2004,7 +2007,7 @@ fn check_script(
         Status::Declined
     } else if !s.exercised {
         // The test passed or failed without slean: Lake or a script ran another tool.
-        res.decline_reason = Some("slean was not run by this test".into());
+        res.decline_reason = Some(NOT_RUN.into());
         Status::Declined
     } else if r.exit != Exit::Code(0) {
         // The reference fails this test here (it depends on the environment, like network

@@ -131,12 +131,12 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 - `cargo xtask unsafe-report` on the scoreboard, per crate. A tier-1 count can only grow with review. Legacy ports count as tier 1 until rewritten, with a deadline.
 - An xtask lint checks that FFI glue files contain only macro invocations.
 - Miri and property tests on the core, with slean-rt alone (Miri can't run compiled Lean). Random object graphs check balanced reference counts and no leaks.
-- The runtime's debug mode on every landed batch, being built now:
+- The runtime's debug mode on every landing (`cargo xtask full-check`: one in fifteen of Lean's tests):
   - freed blocks are poisoned and quarantined, which also catches Rust heap bugs, since slean-rt is the allocator
   - every reference-count operation is checked
   - double frees and writes after free are detected
   - known blind spots: JIT-inlined reference counts, and reads of freed fields that touch no count
-- An AddressSanitizer build of slean, nightly, with the debug mode telling ASan about freed blocks.
+- An AddressSanitizer build of slean, with the debug mode telling ASan about freed blocks: all of Lean's tests with it before a release (`cargo xtask full-check --release`).
 
 ## 6. Plan and cost (as planned on Dec 8)
 

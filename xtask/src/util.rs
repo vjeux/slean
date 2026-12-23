@@ -286,7 +286,8 @@ pub fn jobs(args: &Args) -> usize {
         })
 }
 
-/// Runs `f` over `items` on `jobs` threads; returns results in input order.
+/// Runs `f` over `items` on `jobs` threads; returns results in input order. (Each with a deep stack, of which only what's
+/// used costs anything: two modules' compiled code is compared as deep as it goes.)
 pub fn par_map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -294,7 +295,7 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R +
     let results: Mutex<Vec<Option<R>>> = Mutex::new((0..items.len()).map(|_| None).collect());
     std::thread::scope(|s| {
         for _ in 0..jobs.max(1) {
-            s.spawn(|| {
+            let work = || {
                 loop {
                     let i = next.fetch_add(1, Ordering::Relaxed);
                     if i >= items.len() {
@@ -303,7 +304,9 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R +
                     let r = f(&items[i]);
                     results.lock().unwrap()[i] = Some(r);
                 }
-            });
+            };
+            let thread = std::thread::Builder::new().stack_size(256 << 20);
+            thread.spawn_scoped(s, work).expect("a thread");
         }
     });
     results
@@ -312,6 +315,62 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R +
         .into_iter()
         .map(|r| r.unwrap())
         .collect()
+}
+
+/// Runs `c` in a process group of its own, which is killed when it outlives `limit`: how it ended, or that it was killed.
+pub fn wait_with_budget(
+    c: &mut std::process::Command,
+    limit: std::time::Duration,
+) -> Result<std::process::ExitStatus, String> {
+    let mut child = own_process_group(c).spawn().map_err(|e| e.to_string())?;
+    match in_time(&mut child, limit).map_err(|e| e.to_string())? {
+        (status, true) => Ok(status),
+        (_, false) => Err(format!("killed after {} s", limit.as_secs())),
+    }
+}
+
+/// [`wait_with_budget`], with what it wrote: that, and whether it ended in time.
+pub(crate) fn run_with_budget(
+    c: &mut std::process::Command,
+    limit: std::time::Duration,
+) -> std::io::Result<(std::process::Output, bool)> {
+    use std::process::Stdio;
+    let c = own_process_group(c);
+    let mut child = c.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    let all = |mut from: Box<dyn std::io::Read + Send>| {
+        std::thread::spawn(move || {
+            let mut text = vec![];
+            let _ = from.read_to_end(&mut text);
+            text
+        })
+    };
+    let out = all(Box::new(child.stdout.take().expect("piped")));
+    let err = all(Box::new(child.stderr.take().expect("piped")));
+    let (status, ended) = in_time(&mut child, limit)?;
+    let output = std::process::Output {
+        status,
+        stdout: out.join().unwrap_or_default(),
+        stderr: err.join().unwrap_or_default(),
+    };
+    Ok((output, ended))
+}
+
+/// How `child`, of a process group of its own, ends within `limit`, and whether it did; its group is killed then.
+fn in_time(
+    child: &mut std::process::Child,
+    limit: std::time::Duration,
+) -> std::io::Result<(std::process::ExitStatus, bool)> {
+    let start = std::time::Instant::now();
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok((status, true));
+        }
+        if start.elapsed() > limit {
+            kill_process_group(child);
+            return Ok((child.wait()?, false));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
 }
 
 #[cfg(test)]

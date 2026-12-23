@@ -35,7 +35,7 @@ pub const USAGE: &str = "  release gate --tests --tag TAG [--out DIR]
       the middle fails alone (errors-alone: `cargo xtask errors-alone`), no file that slean leaves holds
       addresses (own-files: `cargo xtask own-files-check`), and Lean's tests
       pass or decline only for a standing or documented reason (lean-tests: `oracle lean-tests
-      --landing-gate --full-corpus`, --shard I/N for one part). --stock DIR names stock Lean of the
+      --strict`, --shard I/N for one part). --stock DIR names stock Lean of the
       archive's version (default: elan's, installed if missing). --merge joins the verdicts in DIR
       into OUT/slean-gate-TAG.json and fails unless every check ran at SHA and passed: the verdict
       `release publish --finalize` requires (release-gate.yml uploads it as an artifact).
@@ -266,7 +266,7 @@ fn parse_shard(name: &str) -> Option<(u32, u32)> {
 }
 
 /// The trailer a soundness fix's commit carries on main (spec 035 FR35): `Soundness-Fix: #12`;
-/// `Soundness-Fix: none` says a kernel bug fix is not one (`cargo xtask submit` asks every bug fix
+/// `Soundness-Fix: none` says a kernel bug fix is not one (`cargo xtask pre-push` asks every bug fix
 /// of the kernel crates for one or the other).
 pub const TRAILER: &str = "Soundness-Fix:";
 
@@ -399,11 +399,6 @@ pub fn parse_log(text: &str) -> Vec<Commit> {
             })
         })
         .collect()
-}
-
-/// Whether a commit message says that its commit fixes a soundness bug.
-pub(crate) fn is_soundness_fix(message: &str) -> bool {
-    ids_in(message, TRAILER).any(|id| id != NO_FIX)
 }
 
 /// The ids of the commit's `key` trailers (`Soundness-Fix: #12` → `#12`).
@@ -999,18 +994,12 @@ pub fn gate(args: &Args) -> Result<(), String> {
                     };
                     timed(&name, || {
                         let mut cmd = Command::new(&xtask);
-                        cmd.args([
-                            "oracle",
-                            "lean-tests",
-                            "--landing-gate",
-                            "--full-corpus",
-                            "--corpus-only",
-                        ])
-                        .arg("--slean")
-                        .arg(&lean)
-                        .arg("--reference")
-                        .arg(&stock)
-                        .current_dir(&root);
+                        cmd.args(["oracle", "lean-tests", "--strict", "--no-latest"])
+                            .arg("--slean")
+                            .arg(&lean)
+                            .arg("--reference")
+                            .arg(&stock)
+                            .current_dir(&root);
                         if let Some(s) = shard {
                             cmd.args(["--shard", s]);
                         }

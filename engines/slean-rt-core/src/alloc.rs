@@ -1969,6 +1969,7 @@ fn write_number(mut n: usize) {
 /// of one program `alone` ends only its session (spec 044 FR10).
 fn end_out_of_memory(alone: bool, why: impl FnOnce()) -> ! {
     const MESSAGE: &[u8] = b"INTERNAL PANIC: out of memory\n";
+    slean_base::crash::note("INTERNAL PANIC", b"out of memory");
     #[cfg(feature = "runtime")]
     {
         if crate::session::enabled() {

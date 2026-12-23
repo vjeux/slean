@@ -362,13 +362,6 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     run_test(&slean, &reference, a.value("keep").map(PathBuf::from), true).map(|_| ())
 }
 
-/// The landing gate's step (spec 004 FR2; spec 032): the end-to-end test against `slean`, its
-/// checks quiet unless one fails; the verdict line.
-pub fn gate(slean: &Path) -> Result<String, String> {
-    let reference = crate::util::lean_sysroot()?.join("bin/lean");
-    run_test(slean, &reference, None, false)
-}
-
 /// `cargo xtask snapshot test`: the end-to-end checks; the verdict line, or an error naming the
 /// failed checks.
 fn run_test(

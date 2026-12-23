@@ -121,9 +121,6 @@ pub fn run(
     if spec.perf || spec.stack_limit.is_some() || spec.hosts_file.is_some() {
         return None;
     }
-    if crate::process::deadline().is_some_and(|d| Instant::now() >= d) {
-        return None;
-    }
     let (worker, id) = checkout(spec, limit, budget_mib, log)?;
     let args: Vec<String> = spec
         .args
@@ -131,13 +128,7 @@ pub fn run(
         .map(|a| a.to_string_lossy().to_string())
         .collect();
     let req = request(id, &args, &spec.cwd.to_string_lossy());
-    let timeout = match crate::process::deadline() {
-        Some(d) => spec
-            .timeout
-            .min(d.saturating_duration_since(Instant::now())),
-        None => spec.timeout,
-    };
-    match exchange(worker, &req, id, timeout, spec.max_rss_kb) {
+    match exchange(worker, &req, id, spec.timeout, spec.max_rss_kb) {
         Done::Ran {
             worker,
             exit,

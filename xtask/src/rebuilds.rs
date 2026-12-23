@@ -1,7 +1,7 @@
 //! spec 017 FR73: the lines that give what slean's builds write its number (`rebuilds.txt` of slean-base).
-//! A number must never come back, so main's lines stay; a commit that says it fixes a wrong answer has a
-//! line since the last release, or says why modules built before stay right; and a release is the last line
-//! when it is cut, so that the next fix adds one.
+//! A number must never come back, so main's lines stay; a commit that says it fixes a wrong answer, and that
+//! the last release hasn't got, has a line below that release, or says why modules built before stay right; and
+//! a release is the last line when it is cut, so that the next fix adds one.
 
 use slean_base::made::{changes, lines};
 use std::path::Path;
@@ -48,10 +48,25 @@ fn open<'a>(commits: &'a [(String, String)], text: &str) -> Vec<&'a str> {
     of.map(|(hash, _)| hash.as_str()).collect()
 }
 
-/// Checks the commits from `base` to `HEAD`.
+/// The commit that added the last release's line to the file at `HEAD` of `root`.
+fn last_release(root: &Path) -> Result<Option<String>, String> {
+    let blamed = crate::release::git(root, &["blame", "-l", "-s", "HEAD", "--", FILE])?;
+    let of = |l: &str| {
+        let (_, line) = l.split_once(") ")?;
+        let commit = l.split(' ').next()?.trim_start_matches('^');
+        line.starts_with("release ").then(|| commit.to_string())
+    };
+    Ok(blamed.lines().filter_map(of).last())
+}
+
+/// Checks the file at `HEAD` against that of `base`, and the commits that the last release hasn't got. (Not only those from
+/// `base`: a release that's made on a branch of its own comes to `main` by a merge, and `main`'s repairs aren't in it.)
 pub fn pre_push(base: &str) -> Result<(), String> {
-    let root = crate::util::repo_root();
-    let git = |args: &[&str]| crate::release::git(&root, args);
+    check(&crate::util::repo_root(), base)
+}
+
+fn check(root: &Path, base: &str) -> Result<(), String> {
+    let git = |args: &[&str]| crate::release::git(root, args);
     let now = std::fs::read_to_string(root.join(FILE)).map_err(|e| format!("{FILE}: {e}"))?;
     // (the commit that adds the file has none before it)
     if let Ok(before) = git(&["show", &format!("{base}:{FILE}")]) {
@@ -63,7 +78,8 @@ pub fn pre_push(base: &str) -> Result<(), String> {
             ));
         }
     }
-    let log = git(&["log", "--format=%h%x1f%B%x1e", &format!("{base}..HEAD")])?;
+    let since = last_release(root)?.unwrap_or_else(|| base.to_string());
+    let log = git(&["log", "--format=%h%x1f%B%x1e", &format!("{since}..HEAD")])?;
     let commits: Vec<(String, String)> = log
         .split('\x1e')
         .filter_map(|c| c.trim_start().split_once('\x1f'))
@@ -74,10 +90,11 @@ pub fn pre_push(base: &str) -> Result<(), String> {
         return Ok(());
     }
     Err(format!(
-        "pre-push: {} fix a wrong answer: what was built before is built again when {FILE} has today's date \
-         as a line, once since the last release (spec 017 FR73); if it stays right all the same, say why on a \
-         `{STAY_RIGHT}` line of the message",
-        open.join(", ")
+        "pre-push: {} commit(s) that the last release hasn't got fix a wrong answer, {} the newest: what was built before is \
+         built again when {FILE} has a date below that release's line (spec 017 FR73); if it stays right all the same, say \
+         why on a `{STAY_RIGHT}` line of the message",
+        open.len(),
+        open[0]
     ))
 }
 
@@ -133,5 +150,55 @@ mod tests {
         let others = [commit("a word"), commit("fix it\n\nSoundness-Fix: none\n")];
         assert!(open(&others, released).is_empty());
         assert!(changed_since_release("2026-12-22\n") && !changed_since_release("release 1.9.0\n"));
+    }
+
+    /// spec 017 FR73: when a release that was made on a branch of its own comes to `main`, `main`'s repairs, which it hasn't
+    /// got, need a line below it: with the release as the last line both have one number, and what the release's slean built
+    /// wrong would be taken for right.
+    #[test]
+    fn a_release_from_a_branch_leaves_mains_repairs_their_number() {
+        let root = std::env::temp_dir().join(format!("slean-rebuilds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join(FILE).parent().unwrap()).unwrap();
+        let git = |args: &[&str]| crate::release::git(&root, args).unwrap();
+        let commit = |text: &str, message: &str| {
+            std::fs::write(root.join(FILE), text).unwrap();
+            git(&["add", "-A"]);
+            git(&["commit", "-q", "--allow-empty", "-m", message]);
+        };
+        git(&["init", "-q", "-b", "main"]);
+        git(&["config", "user.name", "t"]);
+        git(&["config", "user.email", "t@t"]);
+        let (old, day) = ("release 1.0.0\n", "release 1.0.0\n2026-12-23\n");
+        commit(old, "a release");
+        git(&["branch", "released"]);
+        let fix = "fix it\n\nCorrectness-Fix: a-key\n";
+        commit(old, fix);
+        let missing = check(&root, "HEAD~1").unwrap_err();
+        assert!(
+            missing.contains("1 commit(s) that the last release hasn't got"),
+            "{missing}"
+        );
+        commit(day, "a line");
+        check(&root, "HEAD~2").unwrap();
+        // the release has other repairs, and a line for them
+        git(&["checkout", "-q", "released"]);
+        let next = format!("{day}release 1.0.1\n");
+        commit(&next, fix);
+        check(&root, "main~2").unwrap();
+        git(&["checkout", "-q", "main"]);
+        // (both sides add lines at the end)
+        git(&[
+            "merge", "-q", "--no-ff", "-X", "theirs", "-m", "merge", "released",
+        ]);
+        assert_eq!(std::fs::read_to_string(root.join(FILE)).unwrap(), next);
+        let missing = check(&root, "HEAD~1").unwrap_err();
+        assert!(
+            missing.contains("1 commit(s) that the last release hasn't got"),
+            "{missing}"
+        );
+        commit(&format!("{next}2026-12-23\n"), "main's own");
+        check(&root, "HEAD~2").unwrap();
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

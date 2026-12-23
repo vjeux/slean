@@ -16,6 +16,7 @@ pub mod cache;
 /// spec 002 FR29: which characters are letters of a name.
 pub mod chars;
 pub mod concurrency;
+pub mod crash;
 pub mod env;
 pub mod exit_code;
 /// spec 011 FR32: what a file was, and which file it is.

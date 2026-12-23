@@ -45,4 +45,4 @@ quote = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
 # `cargo xtask lake-slean-check` step 14 (spec 031 FR11): SIGTERM to a build's `lake`.
-nix = { workspace = true, features = ["signal", "process"] }
+nix = { workspace = true, features = ["signal", "process", "resource"] }

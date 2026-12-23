@@ -674,7 +674,7 @@ fn a_chain_of_binders_is_walked_once() {
 
 /// spec 014 FR15: with the fast kernel deciding, no declaration of Lean's tests that build
 /// structures over a file's own classes and projections is rejected where the reference accepts
-/// it (post-merge cycle 105: an inductive block, closed over constants earlier checks had decoded one
+/// it (Dec 16: an inductive block, closed over constants earlier checks had decoded one
 /// level deep, was rejected for an unknown `Quiver` and an unknown `RingHom.toFun`). Skipped when
 /// Lean's sources are not in `target/lean4`.
 #[test]

@@ -190,6 +190,7 @@ vars! {
     SLEAN_INTERNAL_MEMCHECK_CHILD, Process, "Marks the child processes of slean-rt-core's memory-check tests.";
     SLEAN_INTERNAL_TERM_TABLE_PROBE, Process, "Set by slean-term's chunk-table memory test for the child process it measures alone.";
     SLEAN_INTERNAL_TRACE, Process, "A file every slean invocation appends its arguments to: the oracle's record of what ran.";
+    SLEAN_INTERNAL_CRASHES, Process, "A file in which every process of slean's that crashes leaves a line: `cargo xtask full-check`'s (spec 004 FR86).";
     SLEAN_INTERNAL_LINK_ARGS, Process, "The link line `cargo xtask stdlib` gives the build scripts of slean's binaries.";
 }
 

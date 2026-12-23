@@ -1,7 +1,7 @@
 //! Tests whose difference from the reference is a documented one (spec 040 FR88): an item listed in
 //! `data/differences.txt`, with the DIFFERENCES.md section that describes its difference, is reported
 //! as declined, "difference: <section> (DIFFERENCES.md)", while its output differs, instead of
-//! failing. A listed item failing otherwise (a crash, a timeout, another exit) still fails, and so does one
+//! failing, or while it never runs slean, for want of a tool that slean's toolchains leave out. A listed item failing otherwise (a crash, a timeout, another exit) still fails, and so does one
 //! that passes, whose entry would hide the next difference. Each entry needs its exemption approved (Dec 19:
 //! tests/elab/KyleAlg.lean, whose `Meta.reduce` DAG sizes show the arena's shared equal parts).
 
@@ -32,6 +32,10 @@ pub fn apply(list: &BTreeMap<(String, String), String>, corpus: &str, results: &
         match r.status {
             Status::Fail if output_only(&r.detail) => {
                 r.status = Status::Declined;
+                r.decline_reason = Some(format!("{REASON}: {section} (DIFFERENCES.md)"));
+            }
+            // (a test that does nothing where a tool is missing that slean leaves out)
+            Status::Declined if r.decline_reason.as_deref() == Some(crate::corpus::NOT_RUN) => {
                 r.decline_reason = Some(format!("{REASON}: {section} (DIFFERENCES.md)"));
             }
             Status::Fail => r.detail.push_str(
@@ -73,7 +77,7 @@ mod tests {
     #[test]
     fn documented_differences_are_declined_with_their_section() {
         let list = crate::deferred::parse(
-            "# header\nlean-tests tests/elab/a.lean  # Terms share their equal parts\nlean-tests tests/elab/b.lean  # S\nlean-tests tests/elab/c.lean  # S\n",
+            "# header\nlean-tests tests/elab/a.lean  # Terms share their equal parts\nlean-tests tests/elab/b.lean  # S\nlean-tests tests/elab/c.lean  # S\nlean-tests tests/pkg/f  # No tool\n",
         );
         assert!(
             crate::deferred::parse(LIST)
@@ -92,6 +96,11 @@ mod tests {
             result("tests/elab/d.lean", Status::Fail, diff),
             result("tests/elab/e.lean", Status::Pass, ""),
         ];
+        for id in ["tests/pkg/f", "tests/pkg/g"] {
+            let mut r = result(id, Status::Declined, "");
+            r.decline_reason = Some(crate::corpus::NOT_RUN.into());
+            rs.push(r);
+        }
         apply(&list, "lean-tests", &mut rs);
         assert_eq!(rs[0].status, Status::Declined);
         assert_eq!(
@@ -103,5 +112,8 @@ mod tests {
         assert_eq!(rs[2].status, Status::Fail);
         assert!(rs[2].detail.contains("take it out of the list"));
         assert_eq!((rs[3].status, rs[4].status), (Status::Fail, Status::Pass));
+        let why = |r: &ItemResult| r.decline_reason.clone().unwrap();
+        assert_eq!(why(&rs[5]), "difference: No tool (DIFFERENCES.md)");
+        assert_eq!(why(&rs[6]), crate::corpus::NOT_RUN);
     }
 }

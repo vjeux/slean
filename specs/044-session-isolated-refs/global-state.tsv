@@ -21,6 +21,7 @@ slean-base	printed	NOTED	thread-local	thread	the proof-term cache keys this thre
 slean-base	printed	PRINTED	lock	process	the keys of bodies stored inside an isolated action that printed (spec 017 FR48), each taken by the store that would write it: plain bytes, content keys (another session storing the same body only misses)
 slean-base	concurrency	AT_MOST	thread-local	thread	how many threads the work of the run bound to this thread takes at most (spec 010 FR58): set with the session, a number
 slean-base	concurrency::process	PROCESS	once	process	how many threads the process's work may use (spec 010 FR58): one budget for all its runs, each of which takes at most what it was given (`AT_MOST`)
+slean-base	crash	TO	once	process	the file for the lines of processes that crash, and what such a line begins with (spec 004 FR86): the process's own number, directory and command, set first thing
 slean-base	stack	LOW	thread-local	thread	the low end of the stack this thread runs on, and whether the system said it (spec 010 FR65): the thread's own for as long as it runs, but for its second one while an evaluation runs on that (spec 015 FR90)
 slean-base	scoped	IF_LEFT	thread-local	thread	what is to be done if the calls running on this thread are left for good, each entry gone when its call returns (spec 015 FR90): no Lean object
 slean-base	scoped	NOTERS	once	immutable	registered once at start-up, before any session: the same whatever ran before
@@ -2496,8 +2497,6 @@ slean-olean-abi	reader::shared	S	lock	immutable	the regions this process read, b
 slean-olean-abi	reader::validated	V	lock	immutable	the validated regions by where their bytes are, which stay: the same validation whatever ran before
 slean-oracle	corpus::cmd_dir	PRUNED	once	subprocess-only	prunes the oracle's command directory once, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	olean_store	DIR	once	subprocess-only	the oracle's store directory, set once, in the oracle's own process (a test tool; no session runs there)
-slean-oracle	process	AT_SIGNAL	lock	subprocess-only	the oracle's signal callbacks, in the oracle's own process (a test tool; no session runs there)
-slean-oracle	process	DEADLINE	lock	subprocess-only	the oracle's deadline for the processes it starts, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	process	HELPER_READY	atomic	subprocess-only	whether the oracle's binary acts as its exec helper, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	process	RUNNING	lock	subprocess-only	the process groups the oracle runs, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	process::perf_here	HERE	once	subprocess-only	whether `perf stat` counts here, asked once, in the oracle's own process (a test tool; no session runs there)

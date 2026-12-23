@@ -157,6 +157,7 @@ impl Side {
             .env("LANG", "C.UTF-8")
             // (nothing built elsewhere: Reservoir's builds of the dependencies)
             .env("LAKE_NO_CACHE", "true")
+            .envs(crate::checks::crashes_noted())
             .envs(self.env.iter().copied())
             .stdin(Stdio::null())
             .stdout(out)

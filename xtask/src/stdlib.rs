@@ -104,8 +104,7 @@ pub const USAGE: &str =
       target/slean-library/<minor>, and installs each module's `.slean` and `.ilean` file in its
       lib/lean (`xtask release build` packs them into the release's core); --library-src DIR
       builds it from a release's `src` directory at hand instead (a toolchain's `src/lean`).
-      --core-of-any-compiler (spec 004 FR53, the lander's Lake smoke check; a quick look while
-      working) takes, when this compiler's core is not cached, the newest cached core of the same
+      --core-of-any-compiler (spec 004 FR53, a quick look while working) takes, when this compiler's core is not cached, the newest cached core of the same
       sources, headers and pack format that another compiler built (else one of an
       earlier core layout: a layout bump changes what a core holds, not whether it reads),
       instead of building the library; the smoke check builds the exact core when it fails with
@@ -123,7 +122,7 @@ pub const USAGE: &str =
       instrumented (its lean only; raw profiles where LLVM_PROFILE_FILE says); --pgo-use FILE
       builds target/slean-pgo-toolchain with a merged profile; --pgo does both, training on every
       eighth file of lean4's tests/elab and merging with rustup's llvm-profdata (llvm-tools).
-      --pgo builds the release and benchmark toolchain (the nightly's; ~10% fewer cycles than
+      --pgo builds the release and benchmark toolchain (~10% fewer cycles than
       --lto); --lto is the quick build for A/B loops.
       The thin-LTO builds have no debug info (the `release` profile); --debuginfo (with --lto
       or --pgo) builds them with line tables (`release-debug`, for perf annotate or a symbolized
@@ -307,8 +306,8 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         "target"
     });
-    // The profile (spec 004 FR18, DEC-7, DEC-5): `gate` (no LTO, relinks in seconds) for the gates
-    // and the lander; `release` (thin LTO, no debug info) with --lto, and for the PGO variants,
+    // The profile (spec 004 FR18, DEC-5): `gate` (no LTO, relinks in seconds) for a look while
+    // working; `release` (thin LTO, no debug info) with --lto, as the full check takes it, and for the PGO variants,
     // whose numbers and baselines come from it; `release-debug` (`release` with line
     // tables) with --debuginfo, and for memcheck and asan, whose reports name source lines.
     let profile = toolchain_profile(
@@ -1437,7 +1436,7 @@ fn pgo_mode(args: &Args) -> Result<Pgo, String> {
 /// Under the PIE default, rustc's x86-64 Linux target calls every function it cannot prove local
 /// (one of another codegen unit) through the GOT, with relocations the linker cannot relax; the
 /// static relocation model makes those calls, and accesses to statics, direct.
-/// The cargo profile of a toolchain build (spec 004 FR18, FR21, FR25, DEC-7, DEC-5): `gate` by
+/// The cargo profile of a toolchain build (spec 004 FR18, FR21, FR25, DEC-5): `gate` by
 /// default; `release` (thin LTO, no debug info) for `--lto`, BOTH `--pgo-generate` and `--pgo-use`
 /// (same-commit lean-bench A/B showed a non-LTO `-O2` `pgo-gen` regresses all 15 elab benchmarks
 /// by +13–24% instructions:u by losing cross-crate thin-LTO profile context);
@@ -2789,7 +2788,7 @@ fn gate_add_unresolved(link_file: &Path, stderr: &str) -> Result<usize, String> 
 /// `cargo xtask slean` flags' cargo arguments): each `--features` list qualified by every package,
 /// the other arguments as they are.
 /// The packages whose libraries a toolchain links (their version features select the Lean
-/// version), which post-merge's versions check type-checks too (spec 004 FR6).
+/// version).
 pub(crate) const TOOLCHAIN_LIBRARIES: [&str; 4] = [
     "slean-cli",
     "slean-lake",

@@ -1,6 +1,6 @@
 //! The trusted kernel's own checks (spec 004 FR66, FR68): its tests against a `lean` built from the
 //! same sources, the adversarial soundness corpus, and stock Lean's exports of its own libraries.
-//! Pre-push runs them on a change of the kernel, post-merge on every cycle.
+//! `pre-push` runs them on a change of the kernel, the full check on every commit, with every other crate's tests.
 //!
 //! Each fails when it did not do its work. Dec 21: 31 of the kernel's tests passed without a
 //! toolchain, four kernel landings ran them against an older one, and 06036c912's kernel never
@@ -9,6 +9,15 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
+
+pub const USAGE: &str = "  crate-tests [CRATE]...
+      `cargo fmt --all --check`, then the tests of every crate of the workspace (or of these), crate by crate, against
+      the toolchain in target/, stock Lean and Lean's sources (spec 004 FR74): a crate whose tests don't build fails,
+      as one with a failed test does, and one that ran none.
+  kernel-exports
+      slean's kernel reads stock Lean's exports of `Init`, `Std` and Mathlib, and accepts every declaration (spec 004
+      FR68).
+";
 
 /// The kernel's crates.
 pub(crate) const KERNEL_CRATES: &[&str] = &["slean-kernel", "slean-kernel-lean"];
@@ -32,24 +41,98 @@ const TEST_FEATURES: &[(&str, &str)] = &[
 /// each (slean-rt-core's reports on freed memory, which its other tests' allocator does not make).
 pub(crate) const SECOND_FEATURES: &[(&str, &str)] = &[("slean-rt-core", "memcheck")];
 
-/// The crates that have no test: a run of any other's that finds none fails.
-const NO_TESTS: &[&str] = &["lean-glue", "slean-leanexport", "slean-rt-static"];
+/// The crates that have no test (slean-start's is for Windows alone): a run of any other's that finds none fails.
+const NO_TESTS: &[&str] = &[
+    "lean-glue",
+    "slean-leanexport",
+    "slean-rt-static",
+    "slean-start",
+];
+
+/// `cargo xtask crate-tests`.
+pub fn crate_tests(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let root = crate::util::repo_root();
+    toolchain(&root, false)?;
+    cargo(&root, &["fmt", "--all", "--check"])?;
+    let mut crates: Vec<String> = args.collect();
+    let second = |c: &str| {
+        let of = SECOND_FEATURES.iter().find(|(name, _)| *name == c);
+        of.map(|(c, f)| format!("{c}/{f}"))
+    };
+    if crates.is_empty() {
+        crates = members(&root)?;
+    }
+    let limit = Duration::from_secs(3600);
+    let (mut passed, mut wrong) = (0, vec![]);
+    for c in &crates {
+        for feature in [None, second(c)].into_iter().enumerate() {
+            let (run, feature) = feature;
+            if run > 0 && feature.is_none() {
+                continue;
+            }
+            let name = feature.as_deref().unwrap_or(c);
+            match tests_with(&root, &[c], feature.as_deref(), limit) {
+                Ok(n) => {
+                    println!("  {name}: {n} test(s) passed");
+                    passed += n;
+                }
+                Err(e) => {
+                    println!("  {name}: {e}");
+                    let said: Vec<&str> = e.lines().take(4).map(str::trim).collect();
+                    wrong.push(format!("{name} ({})", said.join(" ")));
+                }
+            }
+        }
+    }
+    if wrong.is_empty() {
+        println!("crate-tests: ok, {passed} tests of {} crates", crates.len());
+        return Ok(());
+    }
+    Err(format!(
+        "crate-tests: {} of {} crates are wrong ({passed} tests passed): {}",
+        wrong.len(),
+        crates.len(),
+        wrong.join("; ")
+    ))
+}
+
+/// The workspace's crates, by name.
+fn members(root: &Path) -> Result<Vec<String>, String> {
+    let out = cargo_command(root)
+        .args(["metadata", "--format-version", "1", "--no-deps"])
+        .output()
+        .map_err(|e| format!("cargo metadata: {e}"))?;
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| {
+        format!(
+            "cargo metadata: {e}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+    })?;
+    let names = v["packages"].as_array().into_iter().flatten();
+    let mut names: Vec<String> = names
+        .filter_map(|p| p["name"].as_str().map(str::to_string))
+        .collect();
+    names.sort();
+    Ok(names)
+}
+
+/// `cargo xtask kernel-exports`.
+pub fn exports_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
+    if let Some(a) = args.next() {
+        return Err(format!("unknown argument {a}\n{USAGE}"));
+    }
+    let root = crate::util::repo_root();
+    toolchain(&root, true)?;
+    println!("kernel-exports: ok: {}", exports(&root, true)?);
+    Ok(())
+}
 
 /// The toolchain built from `root`'s sources, with stock Lean and Lean's own sources beside it (the
 /// tests compare with the one and read the other's test files): built now when `target/` holds
 /// another one, and an error when it still is not theirs.
 pub(crate) fn toolchain(root: &Path, any_library: bool) -> Result<PathBuf, String> {
     let toolchain = root.join("target/slean-toolchain");
-    let fit = || {
-        crate::util::check_build_stamp(&toolchain, &crate::util::source_key(root)?)?;
-        match crate::dev_core::stood_in(&toolchain) {
-            Some(core) if !any_library => Err(format!(
-                "its library is another compiler's, {} (spec 004 FR81)",
-                core.display()
-            )),
-            _ => Ok(()),
-        }
-    };
+    let fit = || toolchain_is_of(root, any_library);
     if let Err(why) = fit() {
         eprintln!("building the toolchain the checks run: {why}");
         let any = any_library.then_some("--core-of-any-compiler");
@@ -62,20 +145,18 @@ pub(crate) fn toolchain(root: &Path, any_library: bool) -> Result<PathBuf, Strin
     Ok(toolchain)
 }
 
-/// What the kernel's checks need of the machine and do not find: stock Lean, Lean's own sources, clippy.
-/// The lander asks before each round, so that a machine that lacks one never blames a branch (Dec 21).
-pub(crate) fn missing(root: &Path) -> Option<String> {
-    let clippy = || {
-        Command::new("cargo")
-            .args(["clippy", "--version"])
-            .current_dir(root)
-            .output()
-            .is_ok_and(|o| o.status.success())
-    };
-    crate::util::lean_sysroot()
-        .err()
-        .or_else(|| lean_sources(root).err())
-        .or_else(|| (!clippy()).then(|| "no `cargo clippy`".to_string()))
+/// An error unless the toolchain in `target/` is one of `root`'s sources, its library made by its own compiler, or by any
+/// where `any_library` will do.
+pub(crate) fn toolchain_is_of(root: &Path, any_library: bool) -> Result<(), String> {
+    let toolchain = root.join("target/slean-toolchain");
+    crate::util::check_build_stamp(&toolchain, &crate::util::source_key(root)?)?;
+    match crate::dev_core::stood_in(&toolchain) {
+        Some(core) if !any_library => Err(format!(
+            "its library is another compiler's, {} (spec 004 FR81)",
+            core.display()
+        )),
+        _ => Ok(()),
+    }
 }
 
 /// Lean's own sources at `target/lean4`: there already, or linked to the oracle's checkout.
@@ -130,7 +211,7 @@ pub(crate) fn tests_with(
     let open = |f: std::io::Result<std::fs::File>| f.map_err(|e| format!("{}: {e}", log.display()));
     let out = open(std::fs::File::create(&log))?;
     let err = open(out.try_clone())?;
-    let status = crate::lander::wait_with_budget(
+    let status = crate::util::wait_with_budget(
         cargo_command(root)
             .args(&args)
             .env("LEAN_SYSROOT", crate::util::lean_sysroot()?)
@@ -239,7 +320,7 @@ pub(crate) fn exports(root: &Path, mathlib: bool) -> Result<String, String> {
 /// The declarations a run of `slean-kcheck` accepted; an error when it fails, when it checked none,
 /// or when it still runs at `limit` (killed then).
 fn accepted(c: &mut Command, limit: Duration) -> Result<u64, String> {
-    let (out, in_time) = crate::lander::run_with_budget(c, limit).map_err(|e| e.to_string())?;
+    let (out, in_time) = crate::util::run_with_budget(c, limit).map_err(|e| e.to_string())?;
     if !in_time {
         return Err(format!(
             "the kernel did not finish in {} s and was killed",

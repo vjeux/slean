@@ -18,6 +18,7 @@
 //! everything (it prints that it implements nothing and exits with code 2).
 
 use crate::hash::{self, H};
+use crate::toolchain::CRASHES;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
@@ -46,11 +47,12 @@ pub struct Slean {
 pub const DECLINED: i32 = 2;
 
 /// The SLEAN_* variables of the oracle's own environment that configure slean: all of them
-/// but the oracle's own (`SLEAN_ORACLE_DIR`) and the one it sets per process (`SLEAN_INTERNAL_TRACE`).
+/// but the oracle's own (`SLEAN_ORACLE_DIR`), the one it sets per process (`SLEAN_INTERNAL_TRACE`) and [`CRASHES`].
 pub fn inherited_slean_vars() -> Vec<(String, String)> {
     let mut v: Vec<(String, String)> = std::env::vars()
         .filter(|(k, _)| {
-            k.starts_with("SLEAN_") && k != "SLEAN_ORACLE_DIR" && k != "SLEAN_INTERNAL_TRACE"
+            let own = ["SLEAN_ORACLE_DIR", "SLEAN_INTERNAL_TRACE", CRASHES];
+            k.starts_with("SLEAN_") && !own.contains(&&**k)
         })
         .collect();
     v.sort();

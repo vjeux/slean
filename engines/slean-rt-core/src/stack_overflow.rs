@@ -141,6 +141,7 @@ extern "C" fn segv_handler(signum: i32, info: *mut libc::siginfo_t, context: *mu
     // (integers, a signal mask, a handler address) is a valid value.
     unsafe {
         if is_within_stack_guard((*info).si_addr()) {
+            slean_base::crash::note("stack overflow", b"");
             let msg = b"\nStack overflow detected. Aborting.\n";
             // spec 044 FR10: in a session, only the session ends
             if !crate::stop::in_system_code(stopped_at(context)) {
@@ -150,6 +151,7 @@ extern "C" fn segv_handler(signum: i32, info: *mut libc::siginfo_t, context: *mu
             crate::runs::fatal(libc::SIGABRT, true);
             libc::abort();
         } else {
+            slean_base::crash::note_signal(signum);
             crate::runs::fatal(signum, true);
             // reset the signal handler and return: the fault happens again with the default action
             let mut action: libc::sigaction = core::mem::zeroed();

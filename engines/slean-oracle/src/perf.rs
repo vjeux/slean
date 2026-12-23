@@ -332,7 +332,7 @@ pub fn measure(
 }
 
 /// [`measure`], measuring the reference only when `reference` (`xtask perf --slean-only`: a
-/// slean-against-slean comparison, such as batch-check's instruction deltas, needs no reference
+/// slean-against-slean comparison, such as the full check's of instructions, needs no reference
 /// runs).
 /// With `tree` (spec 004 FR49), each run is watched whole ([`process::Spec::tree`]) instead of
 /// counted with `perf stat`: its wall time, its tree's CPU time and peak `Pss_Anon`.

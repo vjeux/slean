@@ -28,16 +28,6 @@ use std::time::{Duration, Instant};
 /// Process groups of the programs running now, so that a signal to the oracle stops them.
 static RUNNING: Mutex<Vec<i32>> = Mutex::new(Vec::new());
 
-/// Callbacks run when a signal stops the oracle, before it exits (`cargo xtask push` releases
-/// its push lock there).
-#[allow(clippy::type_complexity)]
-static AT_SIGNAL: Mutex<Vec<Box<dyn Fn() + Send>>> = Mutex::new(Vec::new());
-
-/// Runs `f` when SIGINT, SIGTERM or SIGHUP stops the process (with [`install_signal_handlers`]).
-pub fn at_signal(f: impl Fn() + Send + 'static) {
-    AT_SIGNAL.lock().unwrap().push(Box::new(f));
-}
-
 /// Tracks a child that leads its own process group (`process_group(0)`), so a signal that stops
 /// the oracle stops it too.
 pub fn track_group(pgid: i32) {
@@ -47,21 +37,6 @@ pub fn track_group(pgid: i32) {
 /// Stops tracking a process group (its leader exited).
 pub fn untrack_group(pgid: i32) {
     RUNNING.lock().unwrap().retain(|&p| p != pgid);
-}
-
-/// A deadline for every process this oracle starts from now on (`None`: none): a process
-/// running at the deadline is killed and counts as timed out, and none starts after it. The
-/// landing gate's check pass uses it as its wall-time budget (spec 004 FR2).
-static DEADLINE: Mutex<Option<Instant>> = Mutex::new(None);
-
-/// Sets or clears the run-wide deadline.
-pub fn set_deadline(d: Option<Instant>) {
-    *DEADLINE.lock().unwrap() = d;
-}
-
-/// The run-wide deadline, if any.
-pub fn deadline() -> Option<Instant> {
-    *DEADLINE.lock().unwrap()
 }
 
 /// Kills a process group (the group a child leads: `process_group(0)` on Unix, `taskkill /T /F`
@@ -96,11 +71,6 @@ pub fn install_signal_handlers() {
                 if let Ok(groups) = RUNNING.lock() {
                     for &pgid in groups.iter() {
                         kill_group(pgid);
-                    }
-                }
-                if let Ok(callbacks) = AT_SIGNAL.lock() {
-                    for f in callbacks.iter() {
-                        f();
                     }
                 }
                 std::process::exit(128 + sig);
@@ -759,23 +729,6 @@ fn run_with(
             None => cmd.env_remove(k),
         };
     }
-    // Past the run-wide deadline, nothing more starts: the run counts as timed out.
-    if deadline().is_some_and(|d| Instant::now() >= d) {
-        return Ok(Outcome {
-            exit: Exit::Timeout,
-            usage: Usage {
-                wall_s: 0.0,
-                user_s: 0.0,
-                sys_s: 0.0,
-                max_rss_kb: 0,
-                major_faults: 0,
-                instructions: None,
-                cycles: None,
-                load1: None,
-                pss_anon_kb: None,
-            },
-        });
-    }
     let load1 = crate::machine::load_average();
     let start = Instant::now();
     #[allow(unused_mut)]
@@ -788,16 +741,10 @@ fn run_with(
     let watch = spec.tree.then(|| crate::tree::Watch::start(pid));
     let (done_tx, done_rx) = mpsc::channel::<()>();
     let (fired_tx, fired_rx) = mpsc::channel::<()>();
-    // A run-wide deadline (the landing gate's check-pass budget) shortens the timeout.
-    let timeout = match deadline() {
-        Some(d) => spec
-            .timeout
-            .min(d.saturating_duration_since(Instant::now())),
-        None => spec.timeout,
-    };
     // spec 040 FR57: the watchdog also kills the group when the resident memory of the program, or of
     // a child of its (it is one of `perf stat`'s), passes [`max_rss_kb`] (Linux, read from `/proc` twice
     // a second).
+    let timeout = spec.timeout;
     let (mem_tx, mem_rx) = mpsc::channel::<u64>();
     let cap = spec.max_rss_kb;
     let what = spec.display().to_string();
@@ -1286,28 +1233,6 @@ mod tests {
             warm.usage
         );
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// spec 004 FR2: the run-wide deadline (the gate's check-pass budget) kills a process still
-    /// running at it, and nothing starts after it; both count as timed out.
-    #[test]
-    fn a_deadline_stops_processes() {
-        let _lock = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir();
-        let log = dir.join(format!("slean-oracle-deadline-{}.log", std::process::id()));
-        set_deadline(Some(Instant::now() + Duration::from_millis(300)));
-        let o = run(&Spec::new("/bin/sleep", &dir).arg("10"), &log).unwrap();
-        assert_eq!(o.exit, Exit::Timeout);
-        assert!(o.usage.wall_s < 5.0, "{:?}", o.usage);
-        // Past the deadline: not started at all.
-        let t = Instant::now();
-        let o = run(&Spec::new("/usr/bin/true", &dir), &log).unwrap();
-        assert_eq!(o.exit, Exit::Timeout);
-        assert!(t.elapsed() < Duration::from_millis(100));
-        set_deadline(None);
-        let o = run(&Spec::new("/usr/bin/true", &dir), &log).unwrap();
-        assert_eq!(o.exit, Exit::Code(0));
-        let _ = std::fs::remove_file(&log);
     }
 }
 

@@ -71,6 +71,14 @@ struct PerfArgs {
     /// Writes nothing under perf/ (its numbers are no instruction counts).
     #[arg(long)]
     default_path: bool,
+    /// spec 040 FR101: eleven programs of lean-bench, one for each kind of work, slean alone and without the JIT (so that
+    /// each does the same in every run), against their lines in perf/instructions.tsv: one that takes over a twentieth
+    /// more fails.
+    #[arg(long)]
+    costs: bool,
+    /// Writes these lines.
+    #[arg(long, conflicts_with = "costs")]
+    write_costs: bool,
     /// Parallel jobs for the oracle checks that come first (measurements run one at a time).
     #[arg(long, short)]
     jobs: Option<usize>,
@@ -78,6 +86,22 @@ struct PerfArgs {
     #[arg(long)]
     work_dir: Option<PathBuf>,
 }
+
+/// `--costs`' programs, about two minutes in all: tactics, the SAT solver, the compiler and a compiled program, deriving and
+/// structural recursion, a parallel build of Lake's, Mathlib's import and tactics.
+const PROGRAMS: [&str; 11] = [
+    "core/simp",
+    "core/grind",
+    "core/omega",
+    "core/bv-decide",
+    "core/interpreter",
+    "core/compiled",
+    "core/deriving",
+    "core/structural",
+    "core/lake-parallel",
+    "mathlib/startup",
+    "mathlib/tactics",
+];
 
 fn git(args: &[&str]) -> String {
     std::process::Command::new("git")
@@ -92,10 +116,19 @@ fn git(args: &[&str]) -> String {
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let argv = std::iter::once("cargo xtask perf".to_string()).chain(args);
-    let a = match PerfArgs::try_parse_from(argv) {
+    let mut a = match PerfArgs::try_parse_from(argv) {
         Ok(a) => a,
         Err(e) => e.exit(),
     };
+    let costs = a.costs || a.write_costs;
+    if costs {
+        a.corpus = vec!["lean-bench".into()];
+        a.filter = PROGRAMS.map(String::from).to_vec();
+        a.mode = vec!["elab".into()];
+        a.runs = 2;
+        a.slean_env = vec!["SLEAN_JIT=0".into()];
+        (a.slean_only, a.busy_ok, a.no_write) = (true, true, true);
+    }
     process::install_signal_handlers();
     // spec 004 FR7: timing refuses a loaded machine (other jobs would be measured too); each
     // measured run records the load next to its major page faults.
@@ -110,7 +143,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 004 FR18: perf numbers come from the LTO (release) build; the gates' no-LTO `gate`
     // build is for correctness, not for perf claims.
     if let Some(s) = &a.slean
-        && crate::startup::gate_build(s)
+        && crate::startup::release_build(s)
     {
         eprintln!(
             "perf: WARNING: {} is a no-LTO gate build: build with `cargo xtask slean --lto` for numbers cited under the 2% rule",
@@ -176,7 +209,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             filter: scoped(&a.filter, name),
             exclude: scoped(&a.exclude, name),
             busy_ok: true,
-            selection: None,
             shard: None,
             seed: None,
         };
@@ -216,6 +248,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             &serde_json::to_vec_pretty(&report).map_err(|e| e.to_string())?,
         )?;
         eprintln!("perf: wrote {}", out.display());
+    }
+    if costs {
+        let of = |i: &perf::PerfItem| i.slean_instructions.map(|n| n as f64 / 1e9);
+        let now = report.items.iter().map(|i| (i.id.clone(), of(i), None));
+        let now: Vec<_> = now.collect();
+        if let Some(missing) = now.iter().find(|c| c.1.is_none()) {
+            return Err(format!("perf: {} was not measured", missing.0));
+        }
+        return crate::costs::check(&crate::util::repo_root(), "lean-bench", &now, a.write_costs);
     }
     let page = page(Some(&report))?;
     if a.no_write || a.default_path {
