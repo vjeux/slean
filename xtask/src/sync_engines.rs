@@ -17,6 +17,7 @@ pub const USAGE: &str = "  sync-engines --to <branch> [--from <ref>] [--dry-run]
 /// `lean-<minor>` release branches.
 pub const ENGINE_CRATES: &[&str] = &[
     "slean-base",
+    "slean-os",
     "slean-rt-core",
     "slean-rt",
     "slean-rt-static",
