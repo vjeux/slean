@@ -5,9 +5,9 @@ open Lean Elab Command
 /-- How often a declaration was linted. -/
 initialize runs : IO.Ref (NameMap Nat) ← IO.mkRef {}
 
-/-- The number that `value` is in `env`. -/
+/-- The proof that `value` has in `env`. -/
 def valueIn (env : Environment) : MessageData := match env.find? `value with
-  | some (.defnInfo d) => m!"{d.value}"
+  | some (.thmInfo d) => m!"{d.value}"
   | _ => "none"
 
 /-- Says what `value` is, in the environment after the command and in those of its info trees, and how often it did. -/
@@ -26,7 +26,7 @@ import Seen
 
 theorem first (a : Nat) (h : a = 1) : 1 = a := by simp [h]
 
-noncomputable def value : Nat := 5
+theorem value : ∃ n : Nat, n = n := ⟨5, rfl⟩
 
 theorem later (a b : Nat) : a + b = b + a := by omega
 
@@ -39,7 +39,7 @@ import Seen
 
 theorem first (a : Nat) (h : a = 1) : 1 = a := by simp [h]
 
-noncomputable def value : Nat := 6
+theorem value : ∃ n : Nat, n = n := ⟨6, rfl⟩
 
 theorem later (a b : Nat) : a + b = b + a := by omega
 
@@ -52,7 +52,7 @@ import Seen
 
 theorem first (a : Nat) (h : a = 1) : 1 = a := by (simp [h])
 
-noncomputable def value : Nat := 6
+theorem value : ∃ n : Nat, n = n := ⟨6, rfl⟩
 
 theorem later (a b : Nat) : a + b = b + a := by omega
 
@@ -65,7 +65,7 @@ import Seen
 
 theorem first (a : Nat) (h : a = 1) : 1 = a := by (simp [h])
 
-noncomputable def value : Nat := 7
+theorem value : ∃ n : Nat, n = n := ⟨7, rfl⟩
 
 theorem later (a b : Nat) : a + b = b + a := by omega
 
@@ -78,7 +78,7 @@ import Seen
 
 theorem first (a : Nat) (h : a = 1) : 1 = a := by simp [h]
 
-noncomputable def value : Nat := 5
+theorem value : ∃ n : Nat, n = n := ⟨5, rfl⟩
 
 theorem later (a b : Nat) : a + b = b + a := by omega
 
