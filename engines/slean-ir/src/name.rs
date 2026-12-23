@@ -8,6 +8,7 @@ use std::fmt::{self, Write};
 use std::sync::Arc;
 
 use crate::code::FxMap;
+use slean_base::chars::{is_id_first, is_id_first_ascii, is_id_rest, is_id_rest_ascii};
 use slean_base::sync::{Mutex, OnceLock};
 
 /// One component of a hierarchical name.
@@ -315,46 +316,6 @@ impl fmt::Display for Name {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.to_string_escaped(true))
     }
-}
-
-fn is_letter_like(c: u32) -> bool {
-    (0x3b1..=0x3c9).contains(&c) && c != 0x3bb
-        || (0x391..=0x3A9).contains(&c) && c != 0x3A0 && c != 0x3A3
-        || (0x3ca..=0x3fb).contains(&c)
-        || (0x1f00..=0x1ffe).contains(&c)
-        || (0x2100..=0x214f).contains(&c)
-        || (0x1d49c..=0x1d59f).contains(&c)
-        || (0x00c0..=0x00ff).contains(&c) && c != 0x00d7 && c != 0x00f7
-        || (0x0100..=0x017f).contains(&c)
-}
-
-fn is_sub_script_alnum(c: u32) -> bool {
-    (0x2080..=0x2089).contains(&c)
-        || (0x2090..=0x209c).contains(&c)
-        || (0x1d62..=0x1d6a).contains(&c)
-        || c == 0x2c7c
-}
-
-fn is_id_first(c: char) -> bool {
-    c.is_ascii_alphabetic() || c == '_' || is_letter_like(c as u32)
-}
-
-fn is_id_rest(c: char) -> bool {
-    c.is_ascii_alphanumeric()
-        || c == '_'
-        || c == '\''
-        || c == '!'
-        || c == '?'
-        || is_letter_like(c as u32)
-        || is_sub_script_alnum(c as u32)
-}
-
-fn is_id_first_ascii(c: u8) -> bool {
-    c.is_ascii_alphabetic() || c == b'_'
-}
-
-fn is_id_rest_ascii(c: u8) -> bool {
-    c.is_ascii_alphanumeric() || c == b'_' || c == b'\'' || c == b'!' || c == b'?'
 }
 
 fn needs_no_escape(s: &str) -> bool {

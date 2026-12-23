@@ -16,6 +16,7 @@ use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
+use slean_base::chars::{is_id_first, is_id_rest};
 
 // ---------------------------------------------------------------------------------------------
 // Character classes (Init/Data/Char/Basic.lean, Init/Meta/Defs.lean)
@@ -35,40 +36,6 @@ pub fn is_alpha(c: u32) -> bool {
 #[inline]
 pub fn is_alphanum(c: u32) -> bool {
     is_alpha(c) || is_digit(c)
-}
-/// `isLetterLike`.
-pub fn is_letter_like(c: u32) -> bool {
-    (0x3b1..=0x3c9).contains(&c) && c != 0x3bb
-        || (0x391..=0x3A9).contains(&c) && c != 0x3A0 && c != 0x3A3
-        || (0x3ca..=0x3fb).contains(&c)
-        || (0x1f00..=0x1ffe).contains(&c)
-        || (0x2100..=0x214f).contains(&c)
-        || (0x1d49c..=0x1d59f).contains(&c)
-        || (0x00c0..=0x00ff).contains(&c) && c != 0x00d7 && c != 0x00f7
-        || (0x0100..=0x017f).contains(&c)
-}
-/// `isSubScriptAlnum`.
-pub fn is_sub_script_alnum(c: u32) -> bool {
-    (0x2080..=0x2089).contains(&c)
-        || (0x2090..=0x209c).contains(&c)
-        || (0x1d62..=0x1d6a).contains(&c)
-        || c == 0x2c7c
-}
-/// `isIdFirst`.
-#[inline]
-pub fn is_id_first(c: u32) -> bool {
-    is_alpha(c) || c == b'_' as u32 || is_letter_like(c)
-}
-/// `isIdRest`.
-#[inline]
-pub fn is_id_rest(c: u32) -> bool {
-    is_alphanum(c)
-        || c == b'_' as u32
-        || c == b'\'' as u32
-        || c == b'!' as u32
-        || c == b'?' as u32
-        || is_letter_like(c)
-        || is_sub_script_alnum(c)
 }
 /// `isIdBeginEscape` (`«`).
 #[inline]

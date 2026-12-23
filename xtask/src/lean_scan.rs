@@ -6,6 +6,8 @@
 //! characters, identifiers with `«»`, numbers, symbols) and pattern-matches commands, which
 //! is enough for Lean's own sources, where commands start at the beginning of a line.
 
+use slean_base::chars::{is_id_first, is_id_rest};
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Tok {
     Ident(String),
@@ -57,38 +59,6 @@ pub struct LeanItem {
     pub doc: Option<String>,
     /// The declaration header up to `:=`, `where` or `|`, whitespace collapsed.
     pub signature: String,
-}
-
-fn is_id_first(c: char) -> bool {
-    c.is_alphabetic() || c == '_' || c == '«' || is_letter_like(c)
-}
-
-fn is_id_rest(c: char) -> bool {
-    c.is_alphanumeric()
-        || c == '_'
-        || c == '\''
-        || c == '!'
-        || c == '?'
-        || is_letter_like(c)
-        || is_subscript(c)
-}
-
-// Mirrors `Lean.isLetterLike` in `src/Init/Meta/Defs.lean`.
-fn is_letter_like(c: char) -> bool {
-    let u = c as u32;
-    ((0x3b1..=0x3c9).contains(&u) && u != 0x3bb)
-        || ((0x391..=0x3A9).contains(&u) && u != 0x3A0 && u != 0x3A3)
-        || (0x3ca..=0x3fb).contains(&u)
-        || (0x1f00..=0x1ffe).contains(&u)
-        || (0x2100..=0x214f).contains(&u)
-        || (0x1d49c..=0x1d59f).contains(&u)
-}
-
-fn is_subscript(c: char) -> bool {
-    let u = c as u32;
-    (0x2080..=0x2089).contains(&u)
-        || (0x2090..=0x209c).contains(&u)
-        || (0x1d62..=0x1d6a).contains(&u)
 }
 
 /// Tokenizes Lean source. Never fails: unknown characters become one-character symbols.
@@ -248,7 +218,7 @@ pub fn tokenize(src: &str) -> Vec<Token> {
             i += 1;
             continue;
         }
-        if is_id_first(c) {
+        if c == '«' || is_id_first(c) {
             let mut j = i;
             let mut name = String::new();
             loop {
@@ -267,7 +237,7 @@ pub fn tokenize(src: &str) -> Vec<Token> {
                 // Continue through `.` followed by an identifier start.
                 if j + 1 < n && bytes[j] == b'.' {
                     let d = char_at(j + 1);
-                    if is_id_first(d) {
+                    if d == '«' || is_id_first(d) {
                         name.push('.');
                         j += 1;
                         continue;

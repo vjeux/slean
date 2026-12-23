@@ -29,6 +29,7 @@ use lean_types::init::prelude::{
 };
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, List, ListApi, Prod, ProdApi};
+use slean_base::chars;
 use slean_rt::string as rt_string;
 
 type LOption<T> = lean_types::Option<T>;
@@ -100,31 +101,19 @@ fn digit(c: char, zero: char) -> u64 {
 /// identifier may contain.
 #[lean_obj::lean_export("Lean.isLetterLike", boxed)]
 pub fn is_letter_like(c: char) -> bool {
-    let v = c as u32;
-    (0x3b1..=0x3c9).contains(&v) && v != 0x3bb
-        || (0x391..=0x3A9).contains(&v) && v != 0x3A0 && v != 0x3A3
-        || (0x3ca..=0x3fb).contains(&v)
-        || (0x1f00..=0x1ffe).contains(&v)
-        || (0x2100..=0x214f).contains(&v)
-        || (0x1d49c..=0x1d59f).contains(&v)
-        || (0x00c0..=0x00ff).contains(&v) && v != 0x00d7 && v != 0x00f7
-        || (0x0100..=0x017f).contains(&v)
+    chars::is_letter_like(c)
 }
 
 /// `Lean.isSubScriptAlnum`.
 #[lean_obj::lean_export("Lean.isSubScriptAlnum", boxed)]
 pub fn is_sub_script_alnum(c: char) -> bool {
-    let v = c as u32;
-    (0x2080..=0x2089).contains(&v)
-        || (0x2090..=0x209c).contains(&v)
-        || (0x1d62..=0x1d6a).contains(&v)
-        || v == 0x2c7c
+    chars::is_sub_script_alnum(c)
 }
 
 /// `Lean.isIdFirst`: an ASCII letter, `_` or a letter-like character.
 #[lean_obj::lean_export("Lean.isIdFirst", boxed)]
 pub fn is_id_first(c: char) -> bool {
-    c.is_ascii_alphabetic() || c == '_' || is_letter_like(c)
+    chars::is_id_first(c)
 }
 
 // ----- Names -----

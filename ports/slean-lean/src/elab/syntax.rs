@@ -1084,9 +1084,7 @@ pub fn is_valid_atom(s: &str) -> bool {
         && front != '«'
         && !(front == '`'
             && (s.len() == 1
-                || second.is_some_and(|c| {
-                    slean_init::core_data::init::meta::defs::is_id_first(c) || c == '«'
-                })))
+                || second.is_some_and(|c| slean_base::chars::is_id_first(c) || c == '«')))
         && !front.is_ascii_digit()
         && !s.chars().any(is_whitespace)
 }

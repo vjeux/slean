@@ -18,7 +18,7 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::elab::parse_imports_fast::{PrintImportResult, PrintImportsResult, State};
 use lean_types::lean::setup::{Import, ModuleHeader};
 use lean_types::prelude::*;
-use slean_init::core_data::init::meta::defs::{is_id_first as lean_is_id_first, is_letter_like};
+use slean_base::chars::{is_id_first, is_letter_like, is_sub_script_alnum};
 use slean_rt::string as rstr;
 
 // ----- Positions (`String.Pos.Raw`) -----
@@ -463,11 +463,6 @@ fn is_id_end_escape(c: char) -> bool {
     c == '»'
 }
 
-/// `isIdFirst c`
-fn is_id_first(c: char) -> bool {
-    lean_is_id_first(c)
-}
-
 /// `isIdCont input s`: a `.` followed by the start of another component.
 #[lean_obj::lean_export("Lean.ParseImports.isIdCont", boxed)]
 pub fn is_id_cont(input: &LString, s: &State) -> bool {
@@ -507,12 +502,7 @@ pub fn push_import(i: Import, s: State) -> State {
 /// `isIdRestCold c`
 #[lean_obj::lean_export("Lean.ParseImports.isIdRestCold", boxed)]
 pub fn is_id_rest_cold(c: char) -> bool {
-    c == '_'
-        || c == '\''
-        || c == '!'
-        || c == '?'
-        || is_letter_like(c)
-        || slean_init::core_data::init::meta::defs::is_sub_script_alnum(c)
+    c == '_' || c == '\'' || c == '!' || c == '?' || is_letter_like(c) || is_sub_script_alnum(c)
 }
 
 /// `isIdRestFast c`

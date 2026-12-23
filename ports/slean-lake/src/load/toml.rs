@@ -14,12 +14,9 @@
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
+use slean_base::chars::{is_id_first, is_id_rest};
 
 lean_obj::import! {
-    /// `Lean.isIdFirst`
-    fn is_id_first(c: u32) -> u8 = "l_Lean_isIdFirst";
-    /// `Lean.isIdRest`
-    fn is_id_rest(c: u32) -> u8 = "l_Lean_isIdRest";
     /// `Lean.Syntax.decodeNatLitVal?`
     fn decode_nat_lit_val(s: &LString) -> Obj = "l_Lean_Syntax_decodeNatLitVal_x3f";
     /// `Lean.Name.mkStr` (`@[export lean_name_mk_string]`)
@@ -93,8 +90,8 @@ fn take_name_part(s: &str, i: usize, pre: Obj) -> (usize, Option<Obj>) {
             return (j, Some(name_mk_str(pre, LString::new(&s[start..j]))));
         }
         (j, None)
-    } else if is_id_first(curr as u32) != 0 {
-        let j = take_while(i + curr.len_utf8(), &|c| is_id_rest(c as u32) != 0);
+    } else if is_id_first(curr) {
+        let j = take_while(i + curr.len_utf8(), &|c| is_id_rest(c));
         (j, Some(name_mk_str(pre, LString::new(&s[i..j]))))
     } else if curr.is_ascii_digit() {
         let j = take_while(i + 1, &|c| c.is_ascii_digit());

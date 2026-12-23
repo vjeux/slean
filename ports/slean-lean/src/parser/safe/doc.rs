@@ -1154,7 +1154,7 @@ pub fn val_fn(trailing: &Closure, c: &ParserContext, s: ParserState) -> ParserSt
             on_one_line(p, c, s)
         });
         mk_node(s, doc_name(&["ArgVal", "str"]), i)
-    } else if b::is_id_first(ch) || b::is_id_begin_escape(ch) {
+    } else if slean_base::chars::is_id_first(ch) || b::is_id_begin_escape(ch) {
         let s = finish(b::raw_ident_fn(false, c, s));
         mk_node(s, doc_name(&["ArgVal", "ident"]), i)
     } else if (0x30..=0x39).contains(&ch) {

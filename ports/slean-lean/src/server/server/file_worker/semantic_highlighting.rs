@@ -468,9 +468,7 @@ pub fn collect_syntax_based_semantic_tokens(
     let SyntaxView::Atom { val, .. } = stx.view() else {
         return tokens;
     };
-    let id_first = |c: Option<char>| {
-        c.is_some_and(|c| slean_init::core_data::init::meta::defs::is_id_first(c))
-    };
+    let id_first = |c: Option<char>| c.is_some_and(slean_base::chars::is_id_first);
     let is_regular_keyword = id_first(val.as_str().chars().next());
     let is_hash_keyword = id_first(
         val.as_str()
