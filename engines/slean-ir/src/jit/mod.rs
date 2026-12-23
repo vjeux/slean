@@ -969,16 +969,16 @@ fn boxed_version(env: &dyn JitEnv, f: &Name) -> Option<Name> {
 }
 
 /// Whether the function `b` is what `ExplicitBoxing.mkBoxedVersion` makes of the function `g`: it takes objects that it
-/// owns, as the interpreter gives them to it, calls `g` with them, each unboxed where `g` takes a scalar, and returns what
-/// that returns, boxed where it is one. (The counts are its compiler's, and balance.) Its name says
-/// nothing: a program may declare a function `g._boxed`, and Lean makes no boxed version of a `g` that takes and
-/// returns objects it owns.
+/// owns, as the interpreter gives them to it (compiled code hasn't got a `void` parameter), calls `g` with them, each
+/// unboxed where `g` takes a scalar, and returns what that returns, boxed where it is one. (The counts are its
+/// compiler's, and balance.) Its name says nothing: a program may declare a function `g._boxed`, and Lean makes no boxed
+/// version of a `g` that takes and returns objects it owns.
 fn boxes(b: &Decl, g: &Decl) -> bool {
     let Decl::Fdecl { params, body, .. } = b else {
         return false;
     };
     let is_object = |t: &IrType| !t.is_scalar();
-    let owned = |p: &Param| is_object(&p.ty) && !p.borrow;
+    let owned = |p: &Param| is_object(&p.ty) && !matches!(p.ty, IrType::Void) && !p.borrow;
     let takes = params.len() == g.params().len() && params.iter().all(owned);
     if !takes || !is_object(b.result_type()) {
         return false;
