@@ -921,18 +921,19 @@ pub fn on_disk(p: &FilePath) -> bool {
     crate::env::fs_view::exists(std::path::Path::new(p.to_string().as_str()))
 }
 
-/// [`read_module_data_parts_of_mod`] up to its first `limit` parts (spec 017 FR65: those the
-/// import reads), with the parts' summaries (none for a module read from a `.slean`).
-fn read_parts_of_mod_summarized(m: Name, limit: usize) -> Result<(Parts, PartSummaries), IoError> {
+/// [`read_module_data_parts_of_mod`] for an import that reads its first `reads` parts (spec 017 FR65), with their
+/// summaries (none for a module read from a `.slean`): a pack gives these parts alone, a module's own files are all
+/// opened.
+fn read_parts_of_mod_summarized(m: Name, reads: usize) -> Result<(Parts, PartSummaries), IoError> {
     let (olean, found) = crate::env::pack_read::find(&m)?;
     match found {
         Some(Found::Files(_)) => {
             let olean = FilePath::mk(lean_obj::LString::new(&olean.to_string_lossy()));
-            read_parts_summarized(&olean, limit)
+            read_parts_summarized(&olean, reads)
         }
         // spec 017 DEC-9, FR54: a module in a pack, its own or its package's.
         Some(Found::Held(held)) => Ok((
-            crate::env::pack_read::read(&held, false, limit)?,
+            crate::env::pack_read::read(&held, false, reads)?,
             Vec::new(),
         )),
         Some(Found::Other(own)) => Err(crate::env::pack_read::made_by_another(&own)),
@@ -940,37 +941,30 @@ fn read_parts_of_mod_summarized(m: Name, limit: usize) -> Result<(Parts, PartSum
     }
 }
 
-/// spec 017 FR27: a module's part files and their summaries, the module system's parts when the
-/// main file's summary says it is in it (its `ModuleData` is not read when the summary was
-/// recorded).
+/// spec 017 FR27: a module's part files, all that it has, and the summaries of the first `reads`, which the import reads:
+/// the module system's parts when the main file's summary says it is in it (its `ModuleData` is not read when the summary
+/// was recorded).
 fn read_parts_summarized(
     m_file: &FilePath,
-    limit: usize,
+    reads: usize,
 ) -> Result<(Parts, PartSummaries), IoError> {
     let main = region::read(m_file, &LArray::new())?;
-    let main_sum = part_summary(m_file, &main)?;
-    let is_module = main_sum
+    let mut sums = vec![part_summary(m_file, &main)?];
+    let is_module = sums[0]
         .as_ref()
         .map_or_else(|| main.fst().is_module(), |s| s.is_module);
-    if !is_module || limit <= 1 {
-        return Ok((LArray::from_vec(vec![main]), vec![main_sum]));
+    if !is_module {
+        return Ok((LArray::from_vec(vec![main]), sums));
     }
     let s_file = adjust_file_name(m_file.clone(), OLeanLevel::Server);
     let server = region::read(&s_file, &LArray::from_vec(vec![main.snd().clone()]))?;
-    if limit == 2 {
-        let sums = vec![main_sum, part_summary(&s_file, &server)?];
-        return Ok((LArray::from_vec(vec![main, server]), sums));
-    }
     let p_file = adjust_file_name(m_file.clone(), OLeanLevel::Private);
-    let private = region::read(
-        &p_file,
-        &LArray::from_vec(vec![main.snd().clone(), server.snd().clone()]),
-    )?;
-    let sums = vec![
-        main_sum,
-        part_summary(&s_file, &server)?,
-        part_summary(&p_file, &private)?,
-    ];
+    let deps = vec![main.snd().clone(), server.snd().clone()];
+    let private = region::read(&p_file, &LArray::from_vec(deps))?;
+    let read = [(&s_file, &server), (&p_file, &private)].into_iter();
+    for (file, part) in read.take(reads.saturating_sub(1)) {
+        sums.push(part_summary(file, part)?);
+    }
     Ok((LArray::from_vec(vec![main, server, private]), sums))
 }
 
@@ -1367,7 +1361,9 @@ impl Core<'_> {
             .and_then(|a| crate::env::native_slean::setup_slean(art(a, 0, 0).as_ref()));
         let noted = slean.is_none();
         // spec 017 FR65: the parts `getData` reads: the exported part, the server's in the server, and
-        // the private part only for an import of it `all` (or at the importer's private level).
+        // the private part only for an import of it `all` (or at the importer's private level). A pack
+        // gives these alone. Of a module's own files each is opened, as `loadData` does: one that is
+        // missing or no part of a module is refused, whatever the import reads of it.
         let reads = |n: usize| {
             if all {
                 n
@@ -1383,12 +1379,10 @@ impl Core<'_> {
                 Vec::new(),
             ),
             (_, Some(files)) => {
-                let files =
-                    LArray::from_vec(files.iter().take(reads(files.len())).cloned().collect());
                 let parts = read_module_data_parts_own(&files)?;
-                let sums = files
-                    .iter()
-                    .zip(parts.iter())
+                let read = files.iter().zip(parts.iter());
+                let sums = read
+                    .take(reads(files.len()))
                     .map(|(f, p)| part_summary(f, p))
                     .collect::<Result<_, _>>()?;
                 (parts, sums)
