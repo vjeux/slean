@@ -297,6 +297,26 @@ pub enum ExternEntry {
     Opaque,
 }
 
+/// Whether an extern with these entries stands for a declaration whose definition isn't here (an `[init]` one, or a
+/// function of another module), and isn't C code.
+pub fn is_opaque(ext: &[ExternEntry]) -> bool {
+    ext.iter().all(|e| matches!(e, ExternEntry::Opaque))
+}
+
+/// `ExplicitBoxing.requiresBoxedVersion`: whether Lean's compiler makes a boxed version, `f._boxed`, of a function `f` of
+/// these parameters, this result type and these entries, if it is an extern. It takes and returns objects that it owns.
+/// An extern of C code has one, and a function that takes or returns something else, or more than 16 arguments, which a
+/// closure passes as an array. Any other function is called as it is: a function named `f._boxed` beside it is one that
+/// the program declares.
+pub fn has_boxed_version(params: &[Param], ty: &IrType, ext: Option<&[ExternEntry]>) -> bool {
+    let is_other = |p: &Param| p.borrow || p.ty.is_scalar() || matches!(p.ty, IrType::Void);
+    let as_it_is = || {
+        let few = params.len() <= crate::abi::LEAN_CLOSURE_MAX_ARGS;
+        few && !ty.is_scalar() && !params.iter().any(is_other)
+    };
+    !params.is_empty() && (ext.is_some_and(|ext| !is_opaque(ext)) || !as_it_is())
+}
+
 /// `Decl`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Decl {

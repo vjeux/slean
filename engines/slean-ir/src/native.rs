@@ -45,7 +45,8 @@ impl Kind {
 /// A declaration's own native code ([`of`]), null where this process has none.
 #[derive(Clone, Copy, Debug)]
 pub struct Native {
-    /// Its boxed version's: of an extern, the wrapper that Lean's compiler makes of it.
+    /// Its boxed version's, where it has one ([`crate::types::has_boxed_version`]): of an extern, the wrapper that Lean's
+    /// compiler makes of it.
     pub boxed: *mut c_void,
     /// Its own: a function's C entry, a constant's variable.
     pub entry: *mut c_void,
@@ -223,10 +224,10 @@ fn look_for(env: &dyn Env, code: &Code) -> (Native, String) {
         return (Native::NONE, String::new());
     }
     let kind = Kind::of(code.params.len(), code.is_extern);
-    // `ExplicitBoxing.requiresBoxedVersion`: a declaration without parameters has no boxed version, so only its own
-    // symbol is looked up (spec 015 FR34: the lookup of a symbol no process defines costs the dynamic linker a scan of
-    // every object).
-    let (stem, boxed) = names(env, code, !kind.is_constant());
+    // Of a declaration without a boxed version, a constant say, only its own symbol is looked up: one of that name is a
+    // function that the program declares. (Nor is that lookup free, spec 015 FR34: for a symbol that no process defines,
+    // the dynamic linker scans every object.)
+    let (stem, boxed) = names(env, code, code.has_boxed);
     // `@[export]` affects only the unboxed symbol name.
     let exported = (told && declared == code.name)
         .then(|| env.export_name(&code.name))
@@ -242,7 +243,7 @@ fn look_for(env: &dyn Env, code: &Code) -> (Native, String) {
         // its definition is not here to run instead.
         Some(object) => {
             let symbol = |sym: &str| object.as_ref().map_or(none, |o| o.symbol(sym));
-            let (stem, boxed) = env.native_names(&code.name, !kind.is_constant());
+            let (stem, boxed) = env.native_names(&code.name, code.has_boxed);
             let boxed = boxed.as_deref().map_or(none, symbol);
             let is_program = || object.as_ref().is_some_and(|o| o.is_program());
             // (a constant's object is the one whose initializer computed it: spec 015 FR83)

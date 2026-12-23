@@ -960,19 +960,23 @@ fn is_boxed_name(n: &Name) -> bool {
     n.last_str() == Some("_boxed")
 }
 
-/// spec 015 FR10: the boxed version of the function `f`, by its name, where `env` has one ([`boxes`]). Only its code
-/// is entered in the place of `f`'s.
+/// spec 015 FR10: the boxed version of the function `f`, by its name, where Lean's compiler makes one and `env` still has
+/// it under that name ([`boxes`]). Only its code is entered in the place of `f`'s.
 fn boxed_version(env: &dyn JitEnv, f: &Name) -> Option<Name> {
+    let d = env.body(f)?;
+    if !has_boxed_version(d.params(), d.result_type(), d.ext()) {
+        return None;
+    }
     let b = f.str("_boxed");
     let version = env.body(&b)?;
-    boxes(&version, &*env.body(f)?).then_some(b)
+    boxes(&version, &d).then_some(b)
 }
 
 /// Whether the function `b` is what `ExplicitBoxing.mkBoxedVersion` makes of the function `g`: it takes objects that it
 /// owns, as the interpreter gives them to it (compiled code hasn't got a `void` parameter), calls `g` with them, each
 /// unboxed where `g` takes a scalar, and returns what that returns, boxed where it is one. (The counts are its
-/// compiler's, and balance.) Its name says nothing: a program may declare a function `g._boxed`, and Lean makes no boxed
-/// version of a `g` that takes and returns objects it owns.
+/// compiler's, and balance.) Its name says nothing: a program may declare a function `g._boxed` too, in the place of the
+/// one that Lean's compiler made.
 fn boxes(b: &Decl, g: &Decl) -> bool {
     let Decl::Fdecl { params, body, .. } = b else {
         return false;
@@ -1022,7 +1026,7 @@ mod boxes_tests {
     use super::*;
 
     /// spec 015 FR10: every function `f._boxed` of `Init`, as stock Lean compiled it, is the boxed version of the `f`
-    /// beside it, and of no other function.
+    /// beside it, and of no other function; and the functions that have one are those that [`has_boxed_version`] says.
     #[test]
     fn leans_boxed_versions_are_their_functions() {
         // (some functions' bodies are deep)
@@ -1058,6 +1062,12 @@ mod boxes_tests {
             assert!(boxes(b, g), "{}", b.name());
             let another = pairs[(i + 1) % pairs.len()].1;
             assert!(pairs.len() < 2 || !boxes(b, another), "{}", b.name());
+        }
+        // Lean makes one of these functions, and of no other.
+        for d in decls.iter().filter(|d| !is_boxed_name(d.name())) {
+            let has = by_name.contains_key(&d.name().str("_boxed"));
+            let says = has_boxed_version(d.params(), d.result_type(), d.ext());
+            assert_eq!(says, has, "{}", d.name());
         }
         pairs.len()
     }
@@ -6388,7 +6398,7 @@ mod extern_boxed_tests {
 mod scoped_root_tests {
     use super::test_env::Decls;
     use super::*;
-    use crate::code::{BodySource, Code, compile_body};
+    use crate::code::compile_in;
     use crate::types::{DeclInfo, FnBody, Param, Terminal};
 
     /// spec 015 FR78: a function of a precompiled module that ran often, whose name the environment
@@ -6423,20 +6433,7 @@ mod scoped_root_tests {
         let decls = [(name.clone(), decl.clone())].into_iter().collect();
         let env: Arc<dyn JitEnv> = Arc::new(Decls::new(decls));
         let hot = |scope| {
-            let decl = decl.clone();
-            let source: BodySource = Box::new(move || compile_body(&decl, scope));
-            let code = Code::lazy(
-                name.clone(),
-                &params,
-                &IrType::Object,
-                None,
-                false,
-                false,
-                0,
-                scope,
-                source,
-            );
-            let code = code.unwrap();
+            let code = compile_in(scope, &decl).unwrap();
             compile_hot(env.clone(), &code, &Default::default());
             code.jit.get().cloned().flatten().is_some()
         };

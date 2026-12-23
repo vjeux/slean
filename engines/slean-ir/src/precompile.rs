@@ -72,7 +72,7 @@ fn needs_c(d: &Decl) -> Option<String> {
         Some(ExternEntry::Inline(..)) => "inline C",
         Some(ExternEntry::Adhoc(_)) => "C code by its mangled name",
         // (`[init]` and `meta` declarations, which IR stores as opaque externs, are no C code)
-        _ if ext.iter().all(|e| matches!(e, ExternEntry::Opaque)) => return None,
+        _ if crate::types::is_opaque(ext) => return None,
         _ => "no C entry",
     };
     Some(format!("{} ({why})", d.name()))

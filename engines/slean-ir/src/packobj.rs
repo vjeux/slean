@@ -315,18 +315,7 @@ pub fn pack_decl_code(
             .map_err(|e| e.to_string())?;
         crate::code::compile_body(&decl, scope)
     });
-    crate::code::Code::lazy(
-        sig.name,
-        &sig.params,
-        &sig.ty,
-        sig.sorry_dep,
-        sig.is_extern,
-        sig.body_is_unreachable,
-        crate::code::PACK_ORIGIN,
-        scope,
-        source,
-    )
-    .map(Some)
+    crate::code::Code::lazy(sig, crate::code::PACK_ORIGIN, scope, source).map(Some)
 }
 
 /// An object of a pack: a reference read from its rows ([`Ref`]), viewed as the Lean object it

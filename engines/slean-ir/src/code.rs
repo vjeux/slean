@@ -11,6 +11,7 @@ pub use slean_base::hash::table::{FxHashMap as FxMap, FxHashSet as FxSet};
 use slean_base::sync::{OnceLock, RwLock};
 
 use crate::abi;
+use crate::decode::DeclSig;
 use crate::name::Name;
 use crate::types::*;
 
@@ -1119,6 +1120,8 @@ pub struct Code {
     pub sorry_dep: Option<Name>,
     /// An `extern` declaration (no body).
     pub is_extern: bool,
+    /// Lean's compiler makes a boxed version of it ([`crate::types::has_boxed_version`]).
+    pub has_boxed: bool,
     /// The body is `⊥` (`mkDummyExternDecl`).
     pub body_is_unreachable: bool,
     /// The address of the Lean `Decl` object this code was compiled from (kept alive by the code),
@@ -1264,24 +1267,20 @@ impl Code {
     /// [`Code::origin`]).
     #[allow(clippy::too_many_arguments)]
     pub fn lazy(
-        name: Name,
-        params: &[Param],
-        ret: &IrType,
-        sorry_dep: Option<Name>,
-        is_extern: bool,
-        body_is_unreachable: bool,
+        d: DeclSig,
         origin: usize,
         scope: Scope,
         source: BodySource,
     ) -> Result<Code, String> {
         Ok(Code {
-            id: intern(&name),
-            name,
-            params: param_infos(params)?,
-            ret: ty(ret)?,
-            sorry_dep,
-            is_extern,
-            body_is_unreachable,
+            id: intern(&d.name),
+            name: d.name,
+            params: param_infos(&d.params)?,
+            ret: ty(&d.ty)?,
+            sorry_dep: d.sorry_dep,
+            is_extern: d.is_extern,
+            has_boxed: d.has_boxed,
+            body_is_unreachable: d.body_is_unreachable,
             origin,
             number: new_number(),
             world: HERE,
@@ -1592,6 +1591,7 @@ pub fn compile_in(scope: Scope, d: &Decl) -> Result<Code, String> {
     let id = intern(&name);
     let params = param_infos(d.params())?;
     let ret = ty(d.result_type())?;
+    let has_boxed = crate::types::has_boxed_version(d.params(), d.result_type(), d.ext());
     match d {
         Decl::Extern { .. } => Ok(Code {
             name,
@@ -1600,6 +1600,7 @@ pub fn compile_in(scope: Scope, d: &Decl) -> Result<Code, String> {
             ret,
             sorry_dep: None,
             is_extern: true,
+            has_boxed,
             body_is_unreachable: false,
             origin: 0,
             number: new_number(),
@@ -1624,6 +1625,7 @@ pub fn compile_in(scope: Scope, d: &Decl) -> Result<Code, String> {
                 ret,
                 sorry_dep: info.sorry_dep.clone(),
                 is_extern: false,
+                has_boxed,
                 body_is_unreachable: unreachable,
                 origin: 0,
                 number: new_number(),

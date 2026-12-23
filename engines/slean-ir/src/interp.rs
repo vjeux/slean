@@ -4366,21 +4366,22 @@ mod native_lookup_tests {
     use crate::types::{Decl, DeclInfo, FnBody, IrType, Param, Terminal};
     use slean_base::sync::Mutex;
 
-    /// Declarations named `….unary` take one parameter, the others none; each question about
-    /// the native names of a declaration is recorded with whether it asked for the boxed one.
+    /// Declarations named `….unary` take one parameter that they own, `….borrows` one that they borrow, the others none;
+    /// each question about the native names of a declaration is recorded with whether it asked for the boxed one.
     struct Asked(Mutex<Vec<(String, bool)>>);
 
     impl Env for Asked {
         fn code(&self, f: FnId) -> Option<Arc<Code>> {
             let name = name_of(f);
-            let params = if name.to_string().ends_with(".unary") {
-                vec![Param {
-                    x: 1,
-                    borrow: false,
-                    ty: IrType::Object,
-                }]
-            } else {
-                Vec::new()
+            let one = |borrow| Param {
+                x: 1,
+                borrow,
+                ty: IrType::Object,
+            };
+            let params = match name.last_str() {
+                Some("unary") => vec![one(false)],
+                Some("borrows") => vec![one(true)],
+                _ => Vec::new(),
             };
             let d = Decl::Fdecl {
                 name,
@@ -4462,24 +4463,19 @@ mod native_lookup_tests {
         }
     }
 
-    /// spec 015 FR34: a declaration without parameters has no boxed version
-    /// (`ExplicitBoxing.requiresBoxedVersion`), so the lookup of its native code neither makes
-    /// nor looks up a boxed name (8,123 `ParserDescr` constants under `import Lean` each missed
-    /// it in a scan of every loaded object); a declaration with parameters still asks for it.
+    /// spec 015 FR34: the lookup of a declaration's native code neither makes nor looks up the name of a boxed version
+    /// that Lean's compiler doesn't make ([`crate::types::has_boxed_version`]), without parameters (8,123 `ParserDescr`
+    /// constants under `import Lean` each missed it in a scan of every loaded object) or with objects that it owns.
     #[test]
-    fn a_nullary_declaration_is_looked_up_without_a_boxed_name() {
+    fn a_declaration_without_a_boxed_version_is_looked_up_without_its_name() {
         let asked = Arc::new(Asked(Mutex::new(Vec::new())));
         let i = Interp::new(asked.clone());
-        for n in ["fr34NativeLookup.nullary", "fr34NativeLookup.unary"] {
-            let _ = i.slot(intern(&Name::from_dotted(n)));
+        for n in ["nullary", "unary", "borrows"] {
+            let _ = i.slot(intern(&Name::from_dotted("fr34NativeLookup").str(n)));
         }
-        assert_eq!(
-            *asked.0.lock().unwrap(),
-            vec![
-                ("fr34NativeLookup.nullary".to_string(), false),
-                ("fr34NativeLookup.unary".to_string(), true),
-            ]
-        );
+        let of = [("nullary", false), ("unary", false), ("borrows", true)];
+        let of = of.map(|(n, boxed)| (format!("fr34NativeLookup.{n}"), boxed));
+        assert_eq!(*asked.0.lock().unwrap(), of);
     }
 }
 
@@ -4625,19 +4621,7 @@ mod scoped_names_tests {
                 max_var: 2,
             },
         };
-        let source: BodySource = Box::new(move || compile_body(&d, scope));
-        let c = Code::lazy(
-            name(n),
-            &params,
-            &IrType::Object,
-            None,
-            false,
-            false,
-            0,
-            scope,
-            source,
-        );
-        Some(Arc::new(c.unwrap()))
+        Some(Arc::new(compile_in(scope, &d).unwrap()))
     }
 
     /// `box(k)`, which needs no runtime.

@@ -792,18 +792,7 @@ impl Linked {
             let d = env.decl(&name, true);
             crate::code::compile_body(&d.ok_or("no such function")?, Scope::Library)
         };
-        Code::lazy(
-            signature.name,
-            &signature.params,
-            &signature.ty,
-            signature.sorry_dep,
-            false,
-            signature.body_is_unreachable,
-            0,
-            Scope::Library,
-            Box::new(body),
-        )
-        .map(Some)
+        Code::lazy(signature, 0, Scope::Library, Box::new(body)).map(Some)
     }
 
     /// What the initializers of module `i` do, by its files alone ([`init_order::listed`]): that of its

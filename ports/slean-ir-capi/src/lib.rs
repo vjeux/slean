@@ -457,17 +457,7 @@ fn lazy_code(d: &LObj, known: Option<FnId>, scope: Scope) -> Result<Code, String
             .map_err(|e| e.to_string())?;
         slean_ir::code::compile_body(&decl, scope)
     });
-    Code::lazy(
-        sig.name,
-        &sig.params,
-        &sig.ty,
-        sig.sorry_dep,
-        sig.is_extern,
-        sig.body_is_unreachable,
-        d.addr(),
-        scope,
-        source,
-    )
+    Code::lazy(sig, d.addr(), scope, source)
 }
 
 /// The code of the (borrowed) `Decl` object `d` in the world `world` of its module ([`HERE`] for
