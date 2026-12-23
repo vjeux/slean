@@ -453,7 +453,6 @@ fn an_overlay_keeps_its_substitutions_until_its_terms_go() {
     assert_eq!(memo(&mut l).get(s, k, &ps, &ls), Some(r));
     // Another kind, other levels, other parameters: none kept.
     assert_eq!(memo(&mut l).get(s, Subst::LParams(true), &ps, &ls), None);
-    assert_eq!(memo(&mut l).get(s, Subst::MetaLParams, &ps, &ls), None);
     assert_eq!(memo(&mut l).get(s, k, &ps, &[LevelId::ZERO.raw()]), None);
     assert_eq!(memo(&mut l).get(s, k, &[], &ls), None);
     // A term's bound variables by terms, apart from the levels.

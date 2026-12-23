@@ -41,6 +41,7 @@ pub mod rules;
 pub mod simp;
 pub mod simp_arith;
 pub mod synth;
+mod terms;
 pub mod trace;
 
 pub use checker::{CRef, Caches, Checker, CheckerSeed, Counted, Counts, Session};
@@ -3029,10 +3030,10 @@ pub(crate) fn eqv_key<C: ArenaCtx>(
     r
 }
 
-/// [`eqv_key`] with the overlay's own memo of classes ([`slean_term::Local::eqv_memo`]), which
-/// holds for its terms' lifetime: the `isDefEq` caches and type class resolution key the same
-/// terms question after question.
-pub(crate) fn eqv_key_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+/// `e`'s key in Lean's `Expr`-keyed maps: [`eqv_key`] with the overlay's own memo of classes
+/// ([`slean_term::Local::eqv_memo`]), which holds for its terms' lifetime: the `isDefEq` caches,
+/// type class resolution and `simp` key the same terms question after question.
+pub fn eqv_key_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     let mut memo = std::mem::take(chk.st.eqv_memo());
     let k = eqv_key(chk, &mut memo, e);
     *chk.st.eqv_memo() = memo;

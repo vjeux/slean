@@ -833,8 +833,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.st.expr_view(e)
     }
 
+    /// `e.getAppFn` and `e.getAppArgs`.
     #[inline]
-    fn spine(&self, e: ExprId) -> (ExprId, crate::SpineArgs) {
+    pub(crate) fn spine(&self, e: ExprId) -> (ExprId, crate::SpineArgs) {
         crate::app_spine_small(&self.st, e)
     }
 
@@ -913,6 +914,23 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// `e.hasLooseBVar i`.
     pub fn has_loose_bvar(&self, e: ExprId, i: u32) -> bool {
         has_loose_bvar(&self.st, e, i)
+    }
+
+    /// `e.consumeTypeAnnotations`
+    pub fn consume_type_annotations(&self, e: ExprId) -> ExprId {
+        slean_kernel::expr::consume_type_annotations(&self.st, &self.names, e)
+    }
+
+    /// `e.cleanupAnnotations`: the metadata and type annotations around `e` removed, as often as
+    /// they nest.
+    pub fn cleanup_annotations(&self, mut e: ExprId) -> ExprId {
+        loop {
+            let e2 = self.consume_type_annotations(crate::offset::consume_mdata(self, e));
+            if e2 == e {
+                return e;
+            }
+            e = e2;
+        }
     }
 
     /// `e.lowerLooseBVars s d`.
@@ -1638,10 +1656,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.find_const(n)
     }
 
-    /// `e` with the universe parameters `ps` replaced by the levels `ls` (as Meta's
-    /// `instantiateLevelParams` in a context with [`ReduceCtx::META_LEVELS`]).
+    /// `e.instantiateLevelParams ps ls`: the universe parameters `ps` replaced by the levels `ls`
+    /// (with Meta's simplifications in a context with [`ReduceCtx::META_LEVELS`]).
     pub fn instantiate_level_params(&mut self, e: ExprId, ps: &[NameId], ls: &[LevelId]) -> ExprId {
-        if ps.is_empty() {
+        if ps.is_empty() || ls.is_empty() {
             return e;
         }
         instantiate_lparams(&mut self.st, e, ps, ls, C::META_LEVELS)

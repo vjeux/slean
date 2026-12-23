@@ -12,6 +12,7 @@ use crate::ctx::UnkeyedReads;
 use crate::mk_binding::{Binding, Var, mk_binding};
 use rustc_hash::FxHashMap;
 use slean_kernel::R;
+use slean_kernel::level::LevelOps as _;
 use slean_term::decl::ConstantInfo;
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
@@ -136,7 +137,7 @@ fn infer_const_type<C: ArenaCtx>(
     if us.is_empty() {
         return Ok(ty);
     }
-    Ok(crate::level::instantiate_level_params(chk, ty, &ps, &us))
+    Ok(chk.instantiate_level_params(ty, &ps, &us))
 }
 
 /// `getConstVal c`'s universe parameters and type: a theorem's are Meta's signature
@@ -367,7 +368,7 @@ fn infer_forall_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
         for &x in xs.iter().rev() {
             let xt = infer_part(chk, x)?;
             let xl = get_level(chk, xt)?;
-            lvl = crate::level::mk_level_imax_prime(chk, xl, lvl);
+            lvl = chk.st.mk_level_imax_prime(xl, lvl);
         }
         let lvl = crate::level::normalize(chk, lvl);
         Ok(chk.st.mk_sort(lvl))
@@ -510,49 +511,7 @@ fn infer_proj_type<C: ArenaCtx>(
         return invalid(chk);
     };
     let d = chk.instantiate_rev(d, &projs);
-    Ok(consume_type_annotations(chk, d))
-}
-
-/// `Expr.consumeTypeAnnotations`: the `optParam`, `autoParam`, `outParam` and `semiOutParam`
-/// applications around `e` removed.
-fn consume_type_annotations<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    let two = [
-        C::static_name(chk, "optParam"),
-        C::static_name(chk, "autoParam"),
-    ];
-    let one = [
-        C::static_name(chk, "outParam"),
-        C::static_name(chk, "semiOutParam"),
-    ];
-    let mut e = e;
-    loop {
-        let ne = chk.st.expr(e);
-        if ne.kind() != slean_term::ExprKind::App {
-            return e;
-        }
-        let f = ne.app_fn();
-        let nf = chk.st.expr(f);
-        match nf.kind() {
-            slean_term::ExprKind::Const => {
-                let c = NameId(nf.raw_a());
-                if one.contains(&c) {
-                    e = ne.app_arg();
-                } else {
-                    return e;
-                }
-            }
-            slean_term::ExprKind::App => {
-                let g = nf.app_fn();
-                let ng = chk.st.expr(g);
-                if ng.kind() == slean_term::ExprKind::Const && two.contains(&NameId(ng.raw_a())) {
-                    e = nf.app_arg();
-                } else {
-                    return e;
-                }
-            }
-            _ => return e,
-        }
-    }
+    Ok(chk.consume_type_annotations(d))
 }
 
 /// `checkInferTypeCache e k`: the type of a term without metavariables, kept for the configuration

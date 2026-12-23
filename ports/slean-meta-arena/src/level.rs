@@ -8,8 +8,9 @@ use crate::{
     ArenaCtx, Config, Flags, MCtx, ProjInfo, ProjMode, ReduceCtx, Transparency, inst_level,
 };
 use slean_kernel::R;
+use slean_kernel::level::LevelOps as _;
 use slean_term::{
-    ExprId, ExprView, LevelId, LevelView, MDataId, NameId, NameView, Terms as _, TermsMut as _,
+    ExprId, LevelId, LevelView, MDataId, NameId, NameView, Terms as _, TermsMut as _,
 };
 
 /// One trace event emitted by `run_level_def_eq` when `trace.Meta.isLevelDefEq*` is enabled
@@ -111,7 +112,7 @@ fn is_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
 }
 
 /// `hasAssignableLevelMVar l`
-fn has_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
+pub(crate) fn has_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
     if !chk.st.level(l).has_mvar() {
         return false;
     }
@@ -167,14 +168,28 @@ fn dec_level_aux<C: ArenaCtx>(
             let Some(b) = dec_level_aux(chk, b, false, trace)? else {
                 return Ok(None);
             };
-            Ok(Some(mk_level_max_prime(chk, a, b)))
+            Ok(Some(chk.st.mk_level_max_prime(a, b)))
         }
     }
 }
 
 /// `decLevel? v` (Lean/Meta/DecLevel.lean): rolls back `mctx` when `decAux?` returns `none`.
-pub(crate) fn dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, v: LevelId) -> R<Option<LevelId>> {
+fn dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, v: LevelId) -> R<Option<LevelId>> {
     dec_level_traced(chk, v, None)
+}
+
+/// `getDecLevel? ty` (Lean/Meta/DecLevel.lean): the level of `ty`'s sort, normalized
+/// (`normalizeLevel`: its metavariables instantiated first), minus one (`decLevel?`: through a
+/// `max` or `imax` whose sides both decrement, and an unassigned metavariable `?u` assigned
+/// `?v + 1`); none at `0` or a parameter.
+pub(crate) fn get_dec_level<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    ty: ExprId,
+) -> R<Option<LevelId>> {
+    let l = crate::infer::get_level(chk, ty)?;
+    let l = inst_level(chk, l);
+    let l = normalize(chk, l);
+    dec_level(chk, l)
 }
 
 fn dec_level_traced<C: ArenaCtx>(
@@ -273,181 +288,6 @@ pub(crate) fn mk_imax_kernel<C: ArenaCtx>(
     chk.st.mk_imax(l1, l2)
 }
 
-/// `Level.instantiateParams u ps ls` (`substParams`, `src/Lean/Level.lean`): a node with a
-/// parameter is rebuilt, a `max` or `imax` with the cheap simplifications whether or not its
-/// sides changed (`updateMax!`/`updateIMax!`: `simpLevelMax'`, `mkLevelMax'`).
-pub(crate) fn instantiate_params<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    u: LevelId,
-    ps: &[NameId],
-    ls: &[LevelId],
-) -> LevelId {
-    if !chk.st.level(u).has_param() {
-        return u;
-    }
-    match chk.st.level_view(u) {
-        LevelView::Succ(v) => {
-            let v2 = instantiate_params(chk, v, ps, ls);
-            if v2 == v { u } else { chk.st.mk_succ(v2) }
-        }
-        // `updateMax!`/`updateIMax!`: `mkLevelMax'`, or `simpLevelMax'` keeping the level when
-        // neither side changed (the same level).
-        LevelView::Max(a, b) => {
-            let (a, b) = (
-                instantiate_params(chk, a, ps, ls),
-                instantiate_params(chk, b, ps, ls),
-            );
-            mk_level_max_prime(chk, a, b)
-        }
-        LevelView::IMax(a, b) => {
-            let (a, b) = (
-                instantiate_params(chk, a, ps, ls),
-                instantiate_params(chk, b, ps, ls),
-            );
-            mk_level_imax_prime(chk, a, b)
-        }
-        // `getParamSubst ps ls n`: the first `ps[i] == n` with an `ls[i]`.
-        LevelView::Param(n) => match ps.iter().position(|&p| p == n) {
-            Some(i) if i < ls.len() => ls[i],
-            _ => u,
-        },
-        _ => u,
-    }
-}
-
-/// `Expr.instantiateLevelParams e ps ls` (`instantiateLevelParamsCore`): the universes of
-/// every sort and constant with a parameter by [`instantiate_params`]. A term whose universes do
-/// not change is kept as it is (`update*!`).
-pub(crate) fn instantiate_level_params<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    ps: &[NameId],
-    ls: &[LevelId],
-) -> ExprId {
-    fn go<C: ArenaCtx>(
-        chk: &mut Checker<'_, C>,
-        e: ExprId,
-        ps: &[NameId],
-        ls: &[LevelId],
-        memo: &mut crate::LazyMemo,
-    ) -> ExprId {
-        if !chk.st.expr(e).has_level_param() {
-            return e;
-        }
-        if let Some(r) = memo.get(e) {
-            return r;
-        }
-        let r = match chk.st.expr_view(e) {
-            ExprView::Sort(l) => {
-                let l2 = instantiate_params(chk, l, ps, ls);
-                if l2 == l { e } else { chk.st.mk_sort(l2) }
-            }
-            ExprView::Const(c, us) => {
-                let v: Vec<LevelId> = chk.st.levels(us).to_vec();
-                let w: Vec<LevelId> = v
-                    .iter()
-                    .map(|&l| instantiate_params(chk, l, ps, ls))
-                    .collect();
-                if w == v {
-                    e
-                } else {
-                    let us = chk.st.intern_levels(&w);
-                    chk.st.mk_const(c, us)
-                }
-            }
-            ExprView::App(f, a) => {
-                let (f2, a2) = (go(chk, f, ps, ls, memo), go(chk, a, ps, ls, memo));
-                if (f2, a2) == (f, a) {
-                    e
-                } else {
-                    chk.st.mk_app(f2, a2)
-                }
-            }
-            ExprView::Lam(n, t, b, bi) => {
-                let (t2, b2) = (go(chk, t, ps, ls, memo), go(chk, b, ps, ls, memo));
-                if (t2, b2) == (t, b) {
-                    e
-                } else {
-                    chk.st.mk_lam(n, t2, b2, bi)
-                }
-            }
-            ExprView::Pi(n, t, b, bi) => {
-                let (t2, b2) = (go(chk, t, ps, ls, memo), go(chk, b, ps, ls, memo));
-                if (t2, b2) == (t, b) {
-                    e
-                } else {
-                    chk.st.mk_pi(n, t2, b2, bi)
-                }
-            }
-            ExprView::Let(n, t, v, b, nd) => {
-                let (t2, v2, b2) = (
-                    go(chk, t, ps, ls, memo),
-                    go(chk, v, ps, ls, memo),
-                    go(chk, b, ps, ls, memo),
-                );
-                if (t2, v2, b2) == (t, v, b) {
-                    e
-                } else {
-                    chk.st.mk_let(n, t2, v2, b2, nd)
-                }
-            }
-            ExprView::MData(m, x) => {
-                let x2 = go(chk, x, ps, ls, memo);
-                if x2 == x { e } else { chk.st.mk_mdata(m, x2) }
-            }
-            ExprView::Proj(sn, i, x) => {
-                let x2 = go(chk, x, ps, ls, memo);
-                if x2 == x {
-                    e
-                } else {
-                    chk.st.mk_proj(sn, i, x2)
-                }
-            }
-            _ => e,
-        };
-        memo.insert(e, r);
-        r
-    }
-    if ps.is_empty() || ls.is_empty() || !chk.st.expr(e).has_level_param() {
-        return e;
-    }
-    // The store keeps the results.
-    let ps_raw: Vec<u32> = ps.iter().map(|p| p.raw()).collect();
-    let ls_raw: Vec<u32> = ls.iter().map(|l| l.raw()).collect();
-    let kind = slean_term::Subst::MetaLParams;
-    if let Some(r) = chk
-        .st
-        .subst_memo()
-        .and_then(|m| m.get(e, kind, &ps_raw, &ls_raw))
-    {
-        return r;
-    }
-    let r = go(chk, e, ps, ls, &mut crate::LazyMemo::new());
-    if let Some(m) = chk.st.subst_memo() {
-        m.insert(e, kind, &ps_raw, &ls_raw, r);
-    }
-    r
-}
-
-/// `mkLevelIMax' u v` (the kernel's [`slean_kernel::mk_level_imax_prime`]).
-pub(crate) fn mk_level_imax_prime<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    u: LevelId,
-    v: LevelId,
-) -> LevelId {
-    slean_kernel::mk_level_imax_prime(&mut chk.st, u, v)
-}
-
-/// `mkLevelMax' u v` (`mkLevelMaxCore`'s cheap simplifications, else `max u v`: the kernel's
-/// [`slean_kernel::mk_level_max_prime`]).
-pub(crate) fn mk_level_max_prime<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    u: LevelId,
-    v: LevelId,
-) -> LevelId {
-    slean_kernel::mk_level_max_prime(&mut chk.st, u, v)
-}
-
 /// The `LBool` of `solve`.
 enum LB {
     True,
@@ -469,7 +309,7 @@ fn mk_max_args_diff<C: ArenaCtx>(
             mk_max_args_diff(chk, mvar, b, acc)
         }
         LevelView::MVar(_) if v == mvar => acc,
-        _ => mk_level_max_prime(chk, acc, v),
+        _ => chk.st.mk_level_max_prime(acc, v),
     }
 }
 
@@ -711,8 +551,9 @@ fn is_level_def_eq_body<C: ArenaCtx>(
     rhs: LevelId,
     mut trace: Option<&mut Vec<LevelTraceEvent>>,
 ) -> R<bool> {
-    if level_offset(chk, lhs) == level_offset(chk, rhs) {
-        return Ok(offset(chk, lhs) == offset(chk, rhs));
+    let ((l, kl), (r, kr)) = (chk.st.to_offset(lhs), chk.st.to_offset(rhs));
+    if l == r {
+        return Ok(kl == kr);
     }
     let lhs2 = inst_level(chk, lhs);
     let lhs2 = normalize(chk, lhs2);
@@ -767,9 +608,8 @@ fn geq_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, u: LevelId, v: LevelId) -> bool
         (LevelView::IMax(_, u2), _) => geq_go(chk, u2, v),
         (LevelView::Succ(u1), LevelView::Succ(v1)) => geq_go(chk, u1, v1),
         _ => {
-            let v_base = level_offset(chk, v);
-            (level_offset(chk, u) == v_base || v_base == LevelId::ZERO)
-                && offset(chk, u) >= offset(chk, v)
+            let ((bu, ku), (bv, kv)) = (chk.st.to_offset(u), chk.st.to_offset(v));
+            (bu == bv || bv == LevelId::ZERO) && ku >= kv
         }
     }
 }
@@ -1092,14 +932,6 @@ fn already_normalized_cheap<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bo
     }
 }
 
-/// `l.addOffset k`
-fn add_offset<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut l: LevelId, k: u32) -> LevelId {
-    for _ in 0..k {
-        l = chk.st.mk_succ(l);
-    }
-    l
-}
-
 /// `getMaxArgsAux normalize l alreadyNormalized lvls`
 fn get_max_args<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
@@ -1127,8 +959,8 @@ fn acc_max<C: ArenaCtx>(
     prev: LevelId,
     k: u32,
 ) -> LevelId {
-    let p = add_offset(chk, prev, k);
-    if is_zero(chk, result) {
+    let p = chk.st.mk_succ_n(prev, k);
+    if result == LevelId::ZERO {
         p
     } else {
         chk.st.mk_max(result, p)
@@ -1141,8 +973,7 @@ pub(crate) fn normalize<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> Le
     if already_normalized_cheap(chk, l) {
         return l;
     }
-    let k = offset(chk, l);
-    let u = level_offset(chk, l);
+    let (u, k) = chk.st.to_offset(l);
     match chk.st.level_view(u) {
         LevelView::Max(l1, l2) => {
             let mut lvls = Vec::new();
@@ -1160,11 +991,11 @@ pub(crate) fn normalize<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> Le
             // `skipExplicit`, `isExplicitSubsumed`
             let first = lvls
                 .iter()
-                .position(|&x| !is_zero(chk, level_offset(chk, x)))
+                .position(|&x| chk.st.to_offset(x).0 != LevelId::ZERO)
                 .unwrap_or(lvls.len());
             let subsumed = first > 0 && {
-                let max = offset(chk, lvls[first - 1]);
-                lvls[first..].iter().any(|&x| offset(chk, x) >= max)
+                let max = chk.st.to_offset(lvls[first - 1]).1;
+                lvls[first..].iter().any(|&x| chk.st.to_offset(x).1 >= max)
             };
             let i = if subsumed {
                 first
@@ -1172,12 +1003,10 @@ pub(crate) fn normalize<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> Le
                 first.saturating_sub(1)
             };
             // `mkMaxAux`
-            let mut prev = level_offset(chk, lvls[i]);
-            let mut prev_k = offset(chk, lvls[i]);
+            let (mut prev, mut prev_k) = chk.st.to_offset(lvls[i]);
             let mut result = LevelId::ZERO;
             for j in i + 1..lvls.len() {
-                let curr = level_offset(chk, lvls[j]);
-                let curr_k = offset(chk, lvls[j]);
+                let (curr, curr_k) = chk.st.to_offset(lvls[j]);
                 if curr != prev {
                     result = acc_max(chk, result, prev, k + prev_k);
                 }
@@ -1190,22 +1019,22 @@ pub(crate) fn normalize<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> Le
             if is_never_zero(chk, l2) {
                 let m = chk.st.mk_max(l1, l2);
                 let n = normalize(chk, m);
-                add_offset(chk, n, k)
+                chk.st.mk_succ_n(n, k)
             } else {
                 let l1 = normalize(chk, l1);
                 let l2 = normalize(chk, l2);
                 // `mkIMaxAux`
                 let one = chk.st.mk_succ(LevelId::ZERO);
-                let r = if is_zero(chk, l2) {
+                let r = if l2 == LevelId::ZERO {
                     l2
-                } else if is_zero(chk, l1) || l1 == one {
+                } else if l1 == LevelId::ZERO || l1 == one {
                     l2
                 } else if l1 == l2 {
                     l1
                 } else {
                     chk.st.mk_imax(l1, l2)
                 };
-                add_offset(chk, r, k)
+                chk.st.mk_succ_n(r, k)
             }
         }
         _ => l,

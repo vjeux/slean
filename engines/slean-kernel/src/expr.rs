@@ -470,28 +470,26 @@ pub fn cheap_beta_reduce<T: TermsMut>(st: &mut T, e: ExprId) -> ExprId {
     }
 }
 
-/// Lean's `consume_type_annotations`: strips `optParam`, `autoParam`, `outParam` and
-/// `semiOutParam` wrappers.
-pub(crate) fn consume_type_annotations<T: TermsMut>(
-    st: &mut T,
+/// Lean's `consume_type_annotations` (`Expr.consumeTypeAnnotations`): `optParam α d` and
+/// `autoParam α t` give `α`, `outParam α` and `semiOutParam α` too, as often as they nest.
+pub fn consume_type_annotations<T: Terms>(
+    st: &T,
     names: &crate::names::Names,
     mut e: ExprId,
 ) -> ExprId {
-    loop {
-        let mut args = Vec::new();
-        let f = st.app_spine(e, &mut args);
-        if let ExprView::Const(c, _) = st.expr_view(f) {
-            if (c == names.opt_param || c == names.auto_param) && args.len() == 2 {
-                e = args[0];
-                continue;
+    while let ExprView::App(f, a) = st.expr_view(e) {
+        e = match st.expr_view(f) {
+            ExprView::Const(c, _) if c == names.out_param || c == names.semi_out_param => a,
+            ExprView::App(g, ty)
+                if matches!(st.expr_view(g), ExprView::Const(c, _)
+                    if c == names.opt_param || c == names.auto_param) =>
+            {
+                ty
             }
-            if (c == names.out_param || c == names.semi_out_param) && args.len() == 1 {
-                e = args[0];
-                continue;
-            }
-        }
-        return e;
+            _ => break,
+        };
     }
+    e
 }
 
 /// Structural equality ignoring binder names and binder infos (Lean's `==` on `expr`,

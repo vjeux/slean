@@ -6,7 +6,7 @@
 
 use super::*;
 use num_bigint::BigUint;
-use slean_term::{FVarId, NameView};
+use slean_term::{FVarId, LevelView, NameView};
 use std::cmp::Ordering;
 
 /// `Expr.ctorWeight`
@@ -181,8 +181,8 @@ fn params_is_instance<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId, n: usize
 }
 
 fn lt_app<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bool> {
-    let (af, aargs) = spine(chk, a);
-    let (bf, bargs) = spine(chk, b);
+    let (af, aargs) = chk.spine(a);
+    let (bf, bargs) = chk.spine(b);
     if lt(chk, af, bf)? {
         return Ok(true);
     }
@@ -267,7 +267,7 @@ fn all_children_lt<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) 
     match chk.st.expr_view(a) {
         ExprView::Proj(_, _, x) => lt(chk, x, b),
         ExprView::App(..) => {
-            let (f, args) = spine(chk, a);
+            let (f, args) = chk.spine(a);
             let infos = params_is_instance(chk, f, args.len())?;
             for i in 0..infos.len() {
                 if !infos[i] && !lt(chk, args[i], b)? {

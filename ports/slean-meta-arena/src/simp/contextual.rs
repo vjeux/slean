@@ -6,7 +6,7 @@
 
 use super::{
     LOCAL_ORIGIN, OriginRef, Simp, SimpHost, SimpThm, ThmRef, eq_q, is_app_of_arity, mk_app_m,
-    mk_const, name, spine, with_cfg,
+    mk_const, name, with_cfg,
 };
 use crate::Checker;
 use crate::discr::{Key, LitKey};
@@ -86,18 +86,18 @@ fn preprocess<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ty: ExprId) -> R
         return Ok(vec![mk_app_m(chk, "propext", &[e])?]);
     }
     if is_app_of_arity(chk, ty, "Ne", 3) {
-        let rhs = spine(chk, ty).1[2];
+        let rhs = chk.spine(ty).1[2];
         return Ok(vec![of_not_eq(chk, e, rhs)?]);
     }
     if is_app_of_arity(chk, ty, "Not", 1) {
-        let p = spine(chk, ty).1[0];
+        let p = chk.spine(ty).1[0];
         if let Some((_, _, rhs)) = eq_q(chk, p) {
             return Ok(vec![of_not_eq(chk, e, rhs)?]);
         }
         return Ok(vec![mk_eq_false(chk, e)?]);
     }
     if is_app_of_arity(chk, ty, "And", 2) {
-        let a = spine(chk, ty).1;
+        let a = chk.spine(ty).1;
         let and = name(chk, "And");
         let e1 = chk.st.mk_proj(and, 0, e);
         let e2 = chk.st.mk_proj(and, 1, e);
@@ -166,7 +166,7 @@ fn mk_path<C: SimpHost>(chk: &mut Checker<'_, C>, lhs: ExprId) -> R<Vec<Key>> {
             continue;
         }
         let e = crate::discr::reduce_dt(chk, x, root)?;
-        let (f, args) = spine(chk, e);
+        let (f, args) = chk.spine(e);
         let nargs = args.len() as u32;
         // Below the root, a constant's application that is a numeral is its literal, and an
         // offset a star (`toNatLit?`, `shouldAddAsStar`).

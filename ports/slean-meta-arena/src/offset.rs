@@ -4,18 +4,15 @@
 
 use crate::Checker;
 use crate::defeq::{LB, is_expr_def_eq_aux};
+use crate::terms::name;
 use crate::{ArenaCtx, Transparency, inst};
 use num_bigint::BigUint;
 use slean_kernel::R;
 use slean_term::{ExprId, ExprView, LevelView, NameId, Terms as _, TermsMut as _};
 
-fn name<C: ArenaCtx>(chk: &mut Checker<'_, C>, dotted: &'static str) -> NameId {
-    C::static_name(chk, dotted)
-}
-
 /// `e.consumeMData` (reads 16-byte `ExprNode` directly, zero cold-table access).
 #[inline]
-pub fn consume_mdata<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
+pub fn consume_mdata<C: crate::ReduceCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
     loop {
         let n = chk.st.expr(e);
         if n.kind() != slean_term::ExprKind::MData {
@@ -299,7 +296,7 @@ pub(crate) fn mk_nat_lit(chk: &mut Checker<'_, impl ArenaCtx>, v: &BigUint) -> E
 }
 
 /// `mkNatAdd a b`
-fn mk_nat_add(chk: &mut Checker<'_, impl ArenaCtx>, a: ExprId, b: ExprId) -> ExprId {
+pub(crate) fn mk_nat_add(chk: &mut Checker<'_, impl ArenaCtx>, a: ExprId, b: ExprId) -> ExprId {
     let n = name(chk, "HAdd.hAdd");
     let ls = zero_levels(chk, 3);
     let f = chk.st.mk_const(n, ls);

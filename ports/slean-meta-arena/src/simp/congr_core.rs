@@ -152,7 +152,7 @@ fn bounded_telescope<C: SimpHost>(
     while xs.len() < n {
         match chk.st.expr_view(t) {
             ExprView::Pi(nm, d, b, bi) => {
-                let d = crate::simp_arith::cleanup_annotations(chk, d);
+                let d = chk.cleanup_annotations(d);
                 let x = open_binder(chk, nm, d, bi)?;
                 t = chk.instantiate_rev(b, &[x]);
                 xs.push(x);

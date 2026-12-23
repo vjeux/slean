@@ -9500,6 +9500,7 @@ impl Dec {
     }
 
     fn level(&mut self, st: &mut Local<'_>, l: &Level) -> LevelId {
+        use slean_kernel::level::LevelOps as _;
         if l.as_obj().is_scalar() {
             return LevelId::ZERO;
         }
@@ -9514,7 +9515,7 @@ impl Dec {
             LevelView::Max { a0, a1 } => {
                 let (a, b) = (self.level(st, a0), self.level(st, a1));
                 if !self.lsubst.is_empty() && l.has_param() {
-                    let id = slean_kernel::mk_level_max_prime(st, a, b);
+                    let id = st.mk_level_max_prime(a, b);
                     self.levels
                         .insert(l.as_obj().addr(), (l.as_obj().clone(), id));
                     return id;
@@ -9524,7 +9525,7 @@ impl Dec {
             LevelView::Imax { a0, a1 } => {
                 let (a, b) = (self.level(st, a0), self.level(st, a1));
                 if !self.lsubst.is_empty() && l.has_param() {
-                    let id = slean_kernel::mk_level_imax_prime(st, a, b);
+                    let id = st.mk_level_imax_prime(a, b);
                     self.levels
                         .insert(l.as_obj().addr(), (l.as_obj().clone(), id));
                     return id;

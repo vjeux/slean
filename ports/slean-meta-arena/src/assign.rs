@@ -757,11 +757,6 @@ pub(crate) fn is_head_beta_target_fn<C: ArenaCtx>(chk: &Checker<'_, C>, f: ExprI
     }
 }
 
-/// Whether the loose bound variable `#i` occurs in `e`.
-pub(crate) fn has_loose_bvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, i: u32) -> bool {
-    chk.has_loose_bvar(e, i)
-}
-
 /// `checkTypesAndAssign mvar v`
 fn check_types_and_assign<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,

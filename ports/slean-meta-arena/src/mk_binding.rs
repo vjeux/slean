@@ -1,7 +1,7 @@
 //! `MkBinding` on the arena's terms (Lean v4.36.0's `src/Lean/MetavarContext.lean`): free variables
 //! made the binders of a term, and of what its unassigned metavariables may come to stand for.
 
-use crate::assign::{has_loose_bvar, head_beta, lctx_code, local_decl_depends_on, of_lctx_code};
+use crate::assign::{head_beta, lctx_code, local_decl_depends_on, of_lctx_code};
 use crate::{ArenaCtx, Checker, DelayedAssign, LazyMemo, MVarKind, beta_rev, decline, ensure_mvar};
 use slean_kernel::R;
 use slean_kernel::error::LocalDecl;
@@ -113,7 +113,7 @@ pub(crate) fn mk_binding<C: ArenaCtx>(
         };
         r = match x.value {
             Some((value, nondep)) if !(nondep && how.generalize_nondep_let) => {
-                if how.used_let_only && !has_loose_bvar(chk, r, 0) {
+                if how.used_let_only && !chk.has_loose_bvar(r, 0) {
                     chk.lower_loose_bvars(r, 1, 1)
                 } else {
                     let ty = part(chk, x.ty)?;
@@ -152,7 +152,7 @@ fn mk_lambda<C: ArenaCtx>(
     if eta_reduce
         && let ExprView::App(f, a) = chk.st.expr_view(b)
         && matches!(chk.st.expr_view(a), ExprView::BVar(0))
-        && !has_loose_bvar(chk, f, 0)
+        && !chk.has_loose_bvar(f, 0)
     {
         return chk.lower_loose_bvars(f, 1, 1);
     }
@@ -395,7 +395,7 @@ impl Elim {
         for (i, x) in vars.iter().enumerate().rev() {
             r = match x.value {
                 Some((value, false)) => {
-                    let used = has_loose_bvar(chk, r, 0);
+                    let used = chk.has_loose_bvar(r, 0);
                     if !used && !opaque {
                         chk.lower_loose_bvars(r, 1, 1)
                     } else {

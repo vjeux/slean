@@ -66,29 +66,6 @@ fn back_deps<C: SimpHost>(chk: &Checker<'_, C>, a: ExprId, n: usize) -> FxHashSe
     out
 }
 
-/// `(collectFVars {} e).fvarSet`
-fn fvar_set<C: SimpHost>(chk: &Checker<'_, C>, e: ExprId) -> FxHashSet<ExprId> {
-    let mut out = FxHashSet::default();
-    let mut seen = FxHashSet::default();
-    let mut stack = vec![e];
-    while let Some(x) = stack.pop() {
-        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            ExprView::FVar(_) => {
-                out.insert(x);
-            }
-            ExprView::App(f, a) => stack.extend([f, a]),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => stack.extend([t, b]),
-            ExprView::Let(_, t, v, b, _) => stack.extend([t, v, b]),
-            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => stack.push(y),
-            _ => {}
-        }
-    }
-    out
-}
-
 /// `getHaveTelescopeInfo e`: each `have`'s variable declared (`mkFreshFVarId`, its declaration in
 /// the local context the body's type is inferred in; entered later, `withExistingLocalDecls`).
 /// A `have`'s variable is declared without its value, which `LocalDecl.value?` does not show for
@@ -121,7 +98,9 @@ fn get_have_telescope_info<C: SimpHost>(
     let body = chk.instantiate_rev(t, &fvars);
     let body_type = crate::infer::infer_type(chk, body)?;
     let level = crate::infer::get_level(chk, body_type)?;
-    let in_type = fvar_set(chk, body_type);
+    let in_type = crate::terms::fvars_in_order(chk, body_type)
+        .into_iter()
+        .collect::<FxHashSet<_>>();
     let body_type_deps = (0..fvars.len())
         .filter(|&i| in_type.contains(&fvars[i]))
         .collect();
@@ -418,7 +397,7 @@ fn detect_simp_have_lemma<C: SimpHost>(
     proof: ExprId,
 ) -> Option<(ExprId, ExprId, ExprId)> {
     let id_args = |chk: &mut Checker<'_, C>, e: ExprId| -> Option<(ExprId, ExprId)> {
-        let e = crate::simp_arith::cleanup_annotations(chk, e);
+        let e = chk.cleanup_annotations(e);
         let ExprView::App(f, p) = chk.st.expr_view(e) else {
             return None;
         };
@@ -435,13 +414,13 @@ fn detect_simp_have_lemma<C: SimpHost>(
         return None;
     }
     let (eq1, proof2) = id_args(chk, proof1)?;
-    let eq1 = crate::simp_arith::cleanup_annotations(chk, eq1);
+    let eq1 = chk.cleanup_annotations(eq1);
     if !super::is_app_of_arity(chk, eq1, "Eq", 3) {
         return None;
     }
-    let (_, args) = super::spine(chk, eq1);
+    let (_, args) = chk.spine(eq1);
     let (lhs, rhs) = (args[1], args[2]);
-    let (head, _) = super::spine(chk, proof2);
+    let (head, _) = chk.spine(proof2);
     let ExprView::Const(c, _) = chk.st.expr_view(head) else {
         return None;
     };

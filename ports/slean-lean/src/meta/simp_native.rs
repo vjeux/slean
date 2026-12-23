@@ -2121,7 +2121,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 }
                 let cache_start = cache.len();
                 for (k, v, p, c) in cache {
-                    let key = slean_meta_arena::simp::eqv_key(chk, k);
+                    let key = slean_meta_arena::eqv_key_of(chk, k);
                     s.cache.insert(
                         key,
                         slean_meta_arena::simp::Res {
@@ -2319,7 +2319,7 @@ fn promoted(
         if has_local_fvar(chk, k, &mut clean) {
             continue;
         }
-        let key = slean_meta_arena::simp::eqv_key(chk, k);
+        let key = slean_meta_arena::eqv_key_of(chk, k);
         if let Some(&r) = s.cache.get(&key) {
             reach.push(k);
             reach.push(r.expr);
@@ -2410,7 +2410,7 @@ fn promoted(
         if has_local_fvar(chk, k, &mut clean) {
             continue;
         }
-        let key = slean_meta_arena::simp::eqv_key(chk, k);
+        let key = slean_meta_arena::eqv_key_of(chk, k);
         let Some(&r) = s.cache.get(&key) else {
             return Err("promotion: a cache entry");
         };

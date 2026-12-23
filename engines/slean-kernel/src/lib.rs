@@ -36,7 +36,6 @@ pub mod nbe;
 pub use env::Env;
 pub use error::{Failure, KernelError, R};
 pub use expr::{expr_eqv, instantiate_rev, lift_loose_bvars, lower_loose_bvars};
-pub use level::{mk_level_imax_prime, mk_level_max_prime};
 pub use loader::{EnvLoader, Loading, NoLoader};
 
 use slean_term::decl::*;

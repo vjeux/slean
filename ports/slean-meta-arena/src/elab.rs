@@ -13,6 +13,7 @@
 use crate::elab_app::{App, Arg, NamedArg, elab_app_args};
 use crate::{ArenaCtx, Checker, MVarKind, decline, defeq, infer, inst, level};
 use slean_kernel::R;
+use slean_kernel::level::LevelOps as _;
 use slean_term::decl::ConstantInfo;
 use slean_term::{
     BinderInfo, ExprId, ExprView, LevelId, LevelView, NameId, NameView, StrId, Terms as _,
@@ -1360,22 +1361,6 @@ fn elab_term_inner<C: ArenaCtx>(
     }
 }
 
-/// `Expr.cleanupAnnotations` (Lean/Expr.lean): metadata and [`consume_type_annotations`]' annotations
-/// around `e` removed, as often as they nest.
-pub(crate) fn cleanup_annotations<C: ArenaCtx>(
-    chk: &Checker<'_, C>,
-    names: &ElabNames,
-    mut e: ExprId,
-) -> ExprId {
-    loop {
-        let before = e;
-        e = consume_type_annotations(chk, names, crate::offset::consume_mdata(chk, e));
-        if e == before {
-            return e;
-        }
-    }
-}
-
 /// Builds `Lean.Name.toExprAux n` in the arena (`Lean.Name.mkStr1..8` for 1..=8 pure string
 /// components, else `Lean.Name.str`/`Lean.Name.num`/`Lean.Name.anonymous`), declining if the
 /// required `Lean.Name` constructors are not yet declared in the environment.
@@ -1495,12 +1480,12 @@ pub(crate) fn eval_elab_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: &ElabLev
         ElabLevel::Max(a, b) => {
             let v = eval_elab_level(chk, b);
             let u = eval_elab_level(chk, a);
-            slean_kernel::mk_level_max_prime(&mut chk.st, u, v)
+            chk.st.mk_level_max_prime(u, v)
         }
         ElabLevel::IMax(a, b) => {
             let v = eval_elab_level(chk, b);
             let u = eval_elab_level(chk, a);
-            slean_kernel::mk_level_imax_prime(&mut chk.st, u, v)
+            chk.st.mk_level_imax_prime(u, v)
         }
         ElabLevel::Param(name) => chk.st.mk_param(*name),
         ElabLevel::Hole => chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st),
@@ -1582,7 +1567,9 @@ fn elab_nat_lit<C: ArenaCtx>(
     if let Some(et) = expected_ty {
         defeq::is_def_eq(chk, et, ty)?;
     }
-    let u = get_dec_level(chk, ty)?;
+    let Some(u) = level::get_dec_level(chk, ty)? else {
+        return decline("getDecLevel: not a successor (`Prop`)");
+    };
     // `getDecLevel` reads the level through level unification, which normalizes a `max`
     // (`Level.normalize` sorts its arguments: parameters by name, metavariables by their numbers;
     // Mathlib's `GrpCat.FilteredColimits.colimit_one_eq` has `OfNat.ofNat.{max v u}`): such a
@@ -1627,18 +1614,6 @@ fn mk_fresh_type_mvar_kind<C: ArenaCtx>(chk: &mut Checker<'_, C>, kind: MVarKind
     chk.ctx
         .mctx_mut()
         .mk_fresh_expr_mvar_in(&mut chk.st, sort_u, kind, lctx, 0)
-}
-
-/// `getDecLevel type` (Lean/Meta/DecLevel.lean): `u` for `type : Sort (u + 1)`.
-fn get_dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<LevelId> {
-    let l = infer::get_level(chk, ty)?;
-    // `normalizeLevel`.
-    let l = crate::inst_level(chk, l);
-    let l = level::normalize(chk, l);
-    match level::dec_level(chk, l)? {
-        Some(u) => Ok(u),
-        None => decline("getDecLevel: not a successor (`Prop`)"),
-    }
 }
 
 /// `ensureType e` (Lean/Elab/Term/TermElabM.lean) where `e` is a type (`isType`); what needs a
@@ -1693,28 +1668,6 @@ pub(crate) fn is_param_annotation<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, 
             if matches!(chk.st.expr_view(h), ExprView::Const(c, _) if c == n)))
 }
 
-/// `Expr.consumeTypeAnnotations` (Lean/Expr.lean): the `optParam`, `autoParam`, `outParam` and
-/// `semiOutParam` applications around `e` removed.
-pub(crate) fn consume_type_annotations<C: ArenaCtx>(
-    chk: &Checker<'_, C>,
-    names: &ElabNames,
-    mut e: ExprId,
-) -> ExprId {
-    while let ExprView::App(f, a) = chk.st.expr_view(e) {
-        e = match chk.st.expr_view(f) {
-            ExprView::Const(c, _) if c == names.out_param || c == names.semi_out_param => a,
-            ExprView::App(_, ty)
-                if is_param_annotation(chk, e, names.opt_param)
-                    || is_param_annotation(chk, e, names.auto_param) =>
-            {
-                ty
-            }
-            _ => break,
-        };
-    }
-    e
-}
-
 /// `isMVarApp e` (Lean/Elab/Term/TermElabM.lean): `e` is `?m ..`, reducible definitions unfolded.
 pub(crate) fn is_mvar_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
     let mut cfg = chk.ctx.config();
@@ -1743,13 +1696,12 @@ fn resolve_dotted_ident_fn<C: ArenaCtx>(
         return decline("resolveDottedIdentFn: the expected type is not known");
     }
     es.push_info(id_idx, et, Some(et), InfoKind::DotIdCompletion);
-    crate::synth::scoped(chk, |chk| dotted_ident_in(chk, es, id, levels, et))
+    crate::synth::scoped(chk, |chk| dotted_ident_in(chk, id, levels, et))
 }
 
 /// [`resolve_dotted_ident_fn`] for the expected type `et`, under its binders.
 fn dotted_ident_in<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
     id: NameId,
     levels: Option<&[ElabLevel]>,
     et: ExprId,
@@ -1759,7 +1711,7 @@ fn dotted_ident_in<C: ArenaCtx>(
         // `withForallBody`: `whnfCoreUnfoldingAnnotations`, then `forallTelescope`.
         loop {
             ty = chk.whnf_core(ty)?;
-            let inner = consume_type_annotations(chk, &es.names, ty);
+            let inner = chk.consume_type_annotations(ty);
             if inner != ty {
                 ty = inner;
                 continue;
@@ -2643,7 +2595,7 @@ pub(crate) mod tests {
             let semi_out_t = chk.st.mk_app(semi_c, out_t);
             let opt_out_t = chk.st.mk_apps(opt_c, &[out_t, t_ty]);
             for t in [out_t, semi_out_t, opt_out_t, t_ty] {
-                assert_eq!(consume_type_annotations(chk, &names, t), t_ty);
+                assert_eq!(chk.consume_type_annotations(t), t_ty);
             }
             assert!(is_param_annotation(chk, opt_out_t, names.opt_param));
             assert!(!is_param_annotation(chk, opt_out_t, names.auto_param));

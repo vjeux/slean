@@ -128,8 +128,8 @@ fn split_macro_scopes<T: TermsMut>(st: &T, n: NameId) -> Option<(NameId, Vec<Nam
     Some((base, rest))
 }
 
-/// `Name.appendIndexAfter`
-pub(crate) fn append_index_after<T: TermsMut>(st: &mut T, n: NameId, i: u32) -> NameId {
+/// `n.appendIndexAfter i`: `x` and 3 give `x_3`, before the macro scopes of a name that has them.
+pub fn append_index_after<T: TermsMut>(st: &mut T, n: NameId, i: u32) -> NameId {
     append_after(st, n, &format!("_{i}"))
 }
 

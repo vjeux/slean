@@ -15,10 +15,7 @@
 //! (which `elimMVarDeps` abstracts, as Lean's `mkLambdaFVars` does), and a body whose type needs a
 //! coercion.
 
-use crate::elab::{
-    ElabNames, ElabState, ElabTerm, cleanup_annotations, ensure_has_type, ensure_is_type,
-    whnf_forall,
-};
+use crate::elab::{ElabState, ElabTerm, ensure_has_type, ensure_is_type, whnf_forall};
 use crate::mk_binding::{Binding, Var, mk_binding};
 use crate::{ArenaCtx, Checker, decline, inst};
 use slean_kernel::R;
@@ -77,7 +74,7 @@ fn elab_fun_go<C: ArenaCtx>(
         // `addTermInfo' (lctx? := some lctx) (isBinder := true) binderView.ref fvar`.
         es.record_binder(b.ref_idx, x);
         // `propagateExpectedType fvar type`.
-        expected_ty = propagate_expected_type(chk, &es.names(), x, ty, expected_ty)?;
+        expected_ty = propagate_expected_type(chk, x, ty, expected_ty)?;
         // `isClass? type`: a class makes the binder a local instance of the body.
         if crate::synth::is_class(chk, ty)?.is_some() {
             return decline("fun: a binder whose type is a class");
@@ -281,7 +278,6 @@ pub(crate) fn elab_type<C: ArenaCtx>(
 /// type (the answer ignored), and the expected type of what follows its body at `x`.
 fn propagate_expected_type<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
-    names: &ElabNames,
     x: ExprId,
     ty: ExprId,
     expected_ty: Option<ExprId>,
@@ -293,7 +289,7 @@ fn propagate_expected_type<C: ArenaCtx>(
     let ExprView::Pi(_, d, b, _) = chk.st.expr_view(et) else {
         return Ok(None);
     };
-    let d = cleanup_annotations(chk, names, d);
+    let d = chk.cleanup_annotations(d);
     crate::defeq::is_def_eq(chk, ty, d)?;
     Ok(Some(chk.instantiate_body(b, x)))
 }

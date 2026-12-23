@@ -22,10 +22,11 @@ use crate::mk_binding::{mk_forall_fvars, mk_lambda_fvars};
 use crate::{ArenaCtx, Lctx, MCtx, MVarKind, Snap, Transparency, decline, eqv_key_of, inst};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::R;
+use slean_kernel::level::LevelOps as _;
+use slean_term::TermsMut as _;
 use slean_term::{
     BinderInfo, ExprId, ExprNode, ExprView, FVarId, LevelId, LevelView, NameId, Terms as _,
 };
-use slean_term::{NameView, TermsMut as _};
 
 /// `AbstractMVarsResult`: an answer with its universe metavariables abstracted as parameters
 /// (`paramNames`) and its expression metavariables as the leading `fun`s of `expr` (`numMVars` of
@@ -931,11 +932,11 @@ impl Abst {
             // changed (the node kept unless a simplification applies).
             LevelView::Max(v, w) => {
                 let (v, w) = (self.level(chk, v), self.level(chk, w));
-                crate::level::mk_level_max_prime(chk, v, w)
+                chk.st.mk_level_max_prime(v, w)
             }
             LevelView::IMax(v, w) => {
                 let (v, w) = (self.level(chk, v), self.level(chk, w));
-                crate::level::mk_level_imax_prime(chk, v, w)
+                chk.st.mk_level_imax_prime(v, w)
             }
             LevelView::MVar(_) => {
                 if !C::level_mvar_at_depth(chk, u) {
@@ -1031,7 +1032,8 @@ impl Abst {
         let user = C::mvar_user_name(chk, e);
         let name = if user == NameId::ANONYMOUS {
             // `(`x).appendIndexAfter fvars.size`
-            append_index_after(chk, self.x, self.fvars.len() as u64)
+            let i = self.fvars.len() as u32;
+            slean_kernel::nbe::inductive::append_index_after(&mut chk.st, self.x, i)
         } else {
             user
         };
@@ -1041,20 +1043,6 @@ impl Abst {
         self.fvars.push(x);
         self.mvars.push(e);
         Ok(x)
-    }
-}
-
-/// `n.appendIndexAfter idx`: `x` and 3 give `x_3`.
-fn append_index_after<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: NameId, idx: u64) -> NameId {
-    match chk.st.name_view(n) {
-        NameView::Str(p, s) => {
-            let s = format!("{}_{idx}", chk.st.str(s));
-            chk.st.mk_name_str(p, &s)
-        }
-        _ => {
-            let s = format!("_{idx}");
-            chk.st.mk_name_str(n, &s)
-        }
     }
 }
 
@@ -1236,11 +1224,11 @@ impl TableKey {
             // `updateMax!`/`updateIMax!` (`mkLevelMax'`; `simpLevelMax'` when unchanged).
             LevelView::Max(a, b) => {
                 let (a, b) = (self.level(chk, a), self.level(chk, b));
-                crate::level::mk_level_max_prime(chk, a, b)
+                chk.st.mk_level_max_prime(a, b)
             }
             LevelView::IMax(a, b) => {
                 let (a, b) = (self.level(chk, a), self.level(chk, b));
-                crate::level::mk_level_imax_prime(chk, a, b)
+                chk.st.mk_level_imax_prime(a, b)
             }
             LevelView::MVar(_) => {
                 if !C::level_mvar_at_depth(chk, u) {
@@ -1477,7 +1465,7 @@ fn has_unused_arguments<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> boo
 
 /// The free variables of `e` (`collectFVars`), added to `used`.
 fn collect_fvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, used: &mut FxHashSet<ExprId>) {
-    used.extend(fvars_in_order(chk, e));
+    used.extend(crate::terms::fvars_in_order(chk, e));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2287,7 +2275,7 @@ fn check_may_have_side_effects<C: SynthHost>(chk: &mut Checker<'_, C>, r: ExprId
     if chk.st.expr(r).has_mvar() {
         return Ok(true);
     }
-    let mut fvars = fvars_in_order(chk, r);
+    let mut fvars = crate::terms::fvars_in_order(chk, r);
     let mut i = 0;
     while let Some(&x) = fvars.get(i) {
         i += 1;
@@ -2297,7 +2285,7 @@ fn check_may_have_side_effects<C: SynthHost>(chk: &mut Checker<'_, C>, r: ExprId
             if chk.st.expr(e).has_mvar() {
                 return Ok(true);
             }
-            for y in fvars_in_order(chk, e) {
+            for y in crate::terms::fvars_in_order(chk, e) {
                 if !fvars.contains(&y) {
                     fvars.push(y);
                 }
@@ -2753,7 +2741,7 @@ fn norm_add_fvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut NormSt, e: Exp
     if !chk.st.expr(e).has_fvar() {
         return Ok(true);
     }
-    for x in fvars_in_order(chk, e) {
+    for x in crate::terms::fvars_in_order(chk, e) {
         if st.set.contains(&x) {
             continue;
         }
@@ -2778,32 +2766,6 @@ fn norm_add_fvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut NormSt, e: Exp
         st.idx2fvar.push(x);
     }
     Ok(true)
-}
-
-/// `(collectFVars {} e).fvarIds`: the free variables of `e` in the order `CollectFVars.main` visits
-/// them (a binder's type before its body, a function before its argument), each once.
-fn fvars_in_order<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Vec<ExprId> {
-    let mut out = Vec::new();
-    let mut seen = FxHashSet::default();
-    let mut stack = vec![e];
-    while let Some(x) = stack.pop() {
-        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            ExprView::FVar(_) => {
-                if !out.contains(&x) {
-                    out.push(x);
-                }
-            }
-            ExprView::App(f, a) => stack.extend([a, f]),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => stack.extend([b, t]),
-            ExprView::Let(_, t, v, b, _) => stack.extend([b, v, t]),
-            ExprView::MData(_, b) | ExprView::Proj(_, _, b) => stack.push(b),
-            _ => {}
-        }
-    }
-    out
 }
 
 #[cfg(test)]
