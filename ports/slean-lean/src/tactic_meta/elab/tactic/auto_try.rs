@@ -240,6 +240,7 @@ pub mod exports {
         boxed
     )]
     pub fn compute_append_sep(tactic_seq: &Syntax, file_map: FileMap) -> LString {
+        crate::env::raw_fields::read_the_file();
         crate::tactic_meta::init_ports();
         super::compute_append_sep(tactic_seq, &file_map)
     }

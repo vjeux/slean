@@ -518,6 +518,7 @@ pub mod exports {
     }
     #[lean_obj::lean_export("Lean.Widget.widgetInfosAt?")]
     pub fn widget_infos_at_q(text: FileMap, t: InfoTree, hover_line: Nat) -> List<UserWidgetInfo> {
+        crate::env::raw_fields::read_the_file();
         super::widget_infos_at_q(text, t, hover_line)
     }
 }

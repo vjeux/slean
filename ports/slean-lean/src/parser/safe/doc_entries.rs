@@ -97,6 +97,7 @@ pub fn block_ctxt_for_doc_string(
     start: PosRaw,
     end: PosRaw,
 ) -> BlockCtxt {
+    crate::env::raw_fields::read_the_file();
     d::block_ctxt_for_doc_string(
         &text,
         pos_usize(open_pos),

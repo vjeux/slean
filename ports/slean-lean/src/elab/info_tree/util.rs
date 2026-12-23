@@ -580,6 +580,10 @@ pub fn has_nested_tactic(
 /// contains `hoverPos`, innermost first unless the position is after a tactic that the nested
 /// results are indented relative to, keeping those of the highest priority.
 #[lean_obj::lean_export("Lean.Elab.InfoTree.goalsAt?")]
+pub fn goals_at_q_entry(text: FileMap, t: InfoTree, hover_pos: PosRaw) -> List<GoalsAtResult> {
+    crate::env::raw_fields::read_the_file();
+    goals_at_q(text, t, hover_pos)
+}
 pub fn goals_at_q(text: FileMap, t: InfoTree, hover_pos: PosRaw) -> List<GoalsAtResult> {
     let hover_col = crate::data::data::position::to_position(text.clone(), &hover_pos)
         .column()

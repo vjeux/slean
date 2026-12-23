@@ -1,7 +1,8 @@
 //! spec 017 FR72, spec 043 FR20: the fields slean is told of when Lean code reads them itself, with no
 //! function of Lean's in between: [`ALWAYS`] and [`RECORDING`] name each, with its structure and what to
 //! do. A field's read is a load, so whoever keeps something else than Lean's value in a field, or needs
-//! to know that it was read, adds it here.
+//! to know that it was read, adds it here. Beside the environment, a command's file map: the text of the
+//! file and where its lines begin, which its elaborator can read whole.
 //!
 //! **Who tells:** the interpreter and just-in-time code (slean-ir's `field_reads`), before the read. A
 //! field here costs a comparison at every read of a field at its position, in every process.
@@ -12,7 +13,7 @@
 //! field from the start; what a process has kept elsewhere before the first library's code runs, it
 //! puts there first ([`before_foreign_code`](slean_base::natives::before_foreign_code)).
 
-use lean_obj::{Kind, Obj};
+use lean_obj::{Kind, LArray, Obj, Value as _};
 use lean_types::lean::environment::kinds;
 use slean_record::ConstPart;
 
@@ -51,9 +52,15 @@ pub static ALWAYS: [Field; 5] = [
 ];
 
 /// The fields told of besides in a process that records what commands read.
-pub static RECORDING: [Field; 1] = [
+pub static RECORDING: [Field; 5] = [
     // `constants`
     of::<kinds::KernelEnvironment>(0, kernel_environment_constants),
+    // `source` and `positions`
+    of::<lean_types::lean::data::position::kinds::FileMap>(0, file_map),
+    of::<lean_types::lean::data::position::kinds::FileMap>(1, file_map),
+    // `inputString` and `endPos`: a parser has the whole text beside its file map
+    of::<lean_types::lean::parser::types::kinds::InputContext>(0, input_context),
+    of::<lean_types::lean::parser::types::kinds::InputContext>(3, input_context),
 ];
 
 /// An extension's state may be read from the array: every deferred entry is built, and nothing says
@@ -102,6 +109,50 @@ fn module_entries(o: &Obj) {
 fn kernel_environment_constants(o: &Obj) {
     if slean_record::active() && crate::env::environment::is_kernel_env(o) {
         slean_record::record_consts(ConstPart::Body);
+    }
+}
+
+/// A file map is two fields, a string and an array, which is many structures' shape: one whose positions
+/// begin with 0 counts, and where that is another's, a command is elaborated again for nothing. The file's
+/// text is what an edit changes first of all (spec 043 FR23).
+fn is_file_map(o: &Obj) -> bool {
+    o.ctor().is_some_and(|c| {
+        c.has_shape(2, 0)
+            && c.field(0).is_string()
+            && c.field(1).is_array()
+            && LArray::<Obj>::cast_ref(c.field(1))
+                .as_slice()
+                .first()
+                .is_some_and(|p| p.unbox() == Some(0))
+    })
+}
+
+fn file_map(o: &Obj) {
+    if is_file_map(o) {
+        read_the_file();
+    }
+}
+
+/// A parser's context is the text, the file's name, its file map and where the text ends. Its
+/// shape alone isn't rare, so the file map beside the text is what tells it: an ordinary parser
+/// combinator reads neither field itself, and a custom parser that does has read the file.
+fn input_context(o: &Obj) {
+    let is = o.ctor().is_some_and(|c| {
+        c.field(0).is_string() && c.field(1).is_string() && is_file_map(c.field(2))
+    });
+    if is {
+        read_the_file();
+    }
+}
+
+/// Lean code has read the file being elaborated, whether by a load of its own or through one of
+/// Lean's functions, which slean ports in Rust and whose reads no load tells of (spec 043 FR23).
+/// The ported functions' Lean-facing entries call this; slean's own calls don't, since
+/// elaboration itself asks where a message goes and counting that would make nearly every
+/// command volatile.
+pub(crate) fn read_the_file() {
+    if slean_record::active() {
+        slean_record::record(slean_record::Read::Volatile, 0);
     }
 }
 
