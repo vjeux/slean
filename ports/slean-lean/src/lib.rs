@@ -137,6 +137,11 @@ lean_obj::lean_ports! {
     module "Lean.Widget";
     module "Lean.Compiler.LCNF";
     module "Lean.Compiler.LCNF.Simp.Config";
+    module "Lean.Compiler.LCNF.Simp.DefaultAlt";
+    module "Lean.Compiler.LCNF.Simp.DiscrM";
+    module "Lean.Compiler.LCNF.Simp.InlineProj";
+    module "Lean.Compiler.LCNF.Simp.SimpValue";
+    module "Lean.Compiler.LCNF.Simp.Used";
     module "Lean.Compiler";
     module "Lean.Meta.Tactic.Simp.Arith";
     module "Lean.Meta.Tactic.Simp.Arith.Int.Simp";
