@@ -67,7 +67,9 @@ pub(crate) fn cerr(bytes: &[u8]) {
 pub fn internal_panic(msg: &[u8]) -> ! {
     let message = [b"INTERNAL PANIC: ", msg, b"\n"].concat();
     crate::stop::stop(internal_panic_end(), &message);
-    raw_stderr(&message);
+    if crate::ending::first_to_say() {
+        raw_stderr(&message);
+    }
     abort_on_panic();
     crate::ending::after_streams(1)
 }

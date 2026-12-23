@@ -1970,7 +1970,9 @@ fn end_out_of_memory(alone: bool, why: impl FnOnce()) -> ! {
     }
     #[cfg(not(feature = "runtime"))]
     let _ = (alone, why);
-    write_stderr(MESSAGE);
+    if crate::ending::first_to_say() {
+        write_stderr(MESSAGE);
+    }
     // spec 044 FR40: a build ends by name
     #[cfg(feature = "runtime")]
     crate::runs::fatal(libc::SIGABRT, false);

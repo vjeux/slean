@@ -26,6 +26,18 @@ pub fn process_exit(code: i32) -> ! {
     after_streams(code)
 }
 
+/// Whether the calling thread is the first of the process to say why it ends, and ends it: threads that fail at the same
+/// time said it twice. A later one waits here for that end first, and then ends the process itself: the first may
+/// wait for a lock that this one holds.
+pub(crate) fn first_to_say() -> bool {
+    static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let first = !SAID.swap(true, std::sync::atomic::Ordering::AcqRel);
+    if !first {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+    }
+    first
+}
+
 /// Ends the process with `code` after writing what its streams hold, those of Rust and those of the C library: the
 /// runtime's own end, after its message.
 ///
