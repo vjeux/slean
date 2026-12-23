@@ -30,7 +30,6 @@ pub const ENGINE_CRATES: &[&str] = &[
     "slean-term",
     "slean-kernel",
     "slean-ir",
-    "slean-omega",
     "slean-sat",
     "slean-cadical",
     "slean-olean-abi",

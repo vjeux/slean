@@ -1316,7 +1316,6 @@ dependencies = [
  "slean-meta-arena",
  "slean-olean",
  "slean-olean-abi",
- "slean-omega",
  "slean-pack",
  "slean-record",
  "slean-rt",
@@ -1413,13 +1412,6 @@ dependencies = [
  "slean-term",
  "slean-test-env",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "slean-omega"
-version = "0.0.0"
-dependencies = [
- "slean-base",
 ]
 
 [[package]]

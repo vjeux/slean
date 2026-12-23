@@ -401,6 +401,10 @@ pub mod raw {
     pub fn size(m: &Obj) -> usize {
         size_obj(m)
     }
+    /// The field `buckets`.
+    pub fn bucket_array(m: &Obj) -> &LArray<Obj> {
+        buckets_of(m)
+    }
     /// The number of buckets (`Std.HashMap.Internal.numBuckets`).
     pub fn num_buckets(m: &Obj) -> usize {
         buckets_of(m).len()

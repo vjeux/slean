@@ -13,6 +13,7 @@ use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, Nat, Obj, Value};
+use lean_types::containers::ListView;
 use lean_types::init::meta::defs::OmegaConfigApi;
 use lean_types::init::omega::linear_combo::LinearComboApi;
 use lean_types::init::prelude::{BEq, Hashable, Name};
@@ -765,21 +766,16 @@ pub fn add_fact(m: &mut OmegaM<'_>, p: MetaProblem, h: Expr) -> MetaResult<(Meta
 pub fn process_facts(m: &mut OmegaM<'_>, mut p: MetaProblem) -> MetaResult<(MetaProblem, Nat)> {
     let mut total = Nat::small(0);
     loop {
-        let facts: Vec<Expr> = p.facts().iter().cloned().collect();
-        let Some((h, rest)) = facts.split_first() else {
+        let ListView::Cons { head, tail } = p.facts().view() else {
             return Ok((p, total));
         };
-        let rest = List::from_vec(rest.to_vec());
-        if processed_contains(p.processed_facts(), h) {
-            p = p.with_facts(rest);
+        let (h, rest) = (head.clone(), tail.clone());
+        p = p.with_facts(rest);
+        if processed_contains(p.processed_facts(), &h) {
             continue;
         }
-        let processed = processed_insert(p.processed_facts().clone(), h.clone());
-        let (p1, n1) = add_fact(
-            m,
-            p.with_facts(rest).with_processed_facts(processed),
-            h.clone(),
-        )?;
+        p = p.update_processed_facts(|processed| processed_insert(processed, h.clone()));
+        let (p1, n1) = add_fact(m, p, h)?;
         total = total.add(&n1);
         p = p1;
     }
@@ -2190,17 +2186,7 @@ pub fn omega_impl(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr> {
             )
         })?;
     }
-    // In a caching run without the trace, slean-omega runs it over flat integers when it can.
-    let native = if prob.possible() && super::proof_cache::active() && !tracing_omega(m) {
-        super::native::elimination(&prob)
-    } else {
-        None
-    };
-    let prob2 = match native {
-        Some(p2) => p2,
-        None if prob.possible() => super::core::elimination(m, prob)?,
-        None => prob,
-    };
+    let prob2 = super::core::elimination(m, prob)?;
     if tracing_omega(m) {
         let atoms = super::omega_m::atoms_list(m)?;
         crate::core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
