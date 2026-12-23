@@ -1492,7 +1492,7 @@ pub fn elab_reset_grind_attrs(c: &mut lean_types::monad::CommandM<'_>, _stx: &Sy
                 let ext = ext.clone();
                 crate::meta::imports::meta_modify_env(m.inner_mut(), |env| {
                     let f = lean_obj::closure::Closure::from_fn_with([empty], 1, |caps, _| {
-                        caps[0].clone()
+                        caps[0].take()
                     });
                     crate::env::scoped_env_extension::modify_state(
                         ::lean_obj::Value::from_obj(ext),

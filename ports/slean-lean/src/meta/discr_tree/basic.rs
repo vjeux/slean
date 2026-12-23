@@ -425,8 +425,8 @@ pub mod exports {
             let arr = slean_init::core_data::init::data::format::instances::inst_to_format_array(
                 Value::from_obj(tofmt.clone()),
             );
-            let f =
-                lean_obj::closure::Closure::from_obj(arr.into_obj()).apply1(vs.clone().into_obj());
+            let f = lean_obj::closure::Closure::from_obj(arr.into_obj())
+                .into_apply1(vs.clone().into_obj());
             Format::append(text(" "), Format::from_obj(f))
         };
         let parts: Vec<Format> = children

@@ -476,7 +476,8 @@ pub fn msc_lam_0(ext: &Obj, f: Obj, kenv: Obj) -> Obj {
 
 fn msc_lam_0_pap(ext: Obj, f: Obj) -> Closure {
     Closure::from_fn_with(vec![ext, f], 1, |caps, args| {
-        msc_lam_0(&caps[0], caps[1].clone(), args[0].clone())
+        let f = caps[1].take();
+        msc_lam_0(&caps[0], f, args[0].clone())
     })
 }
 
@@ -3560,23 +3561,23 @@ fn aca_all_realizations_pap(env: Obj) -> Closure {
 }
 fn aca_sig_pap(n: Obj, kind: Obj) -> Closure {
     Closure::from_fn_with(vec![n, kind], 1, |c, a| {
-        aca_lam_2(c[0].clone(), c[1].unbox().unwrap_or(0) as u8, &a[0])
+        aca_lam_2(c[0].take(), c[1].unbox().unwrap_or(0) as u8, &a[0])
     })
 }
 fn aca_private_info_pap(n: Obj, kind: Obj) -> Closure {
     Closure::from_fn_with(vec![n, kind], 1, |c, a| {
-        aca_lam_3(c[0].clone(), c[1].unbox().unwrap_or(0) as u8, &a[0])
+        aca_lam_3(c[0].take(), c[1].unbox().unwrap_or(0) as u8, &a[0])
     })
 }
 fn aca_private_nested_pap(inst: Obj) -> Closure {
-    Closure::from_fn_with(vec![inst], 1, |c, a| aca_lam_4(c[0].clone(), a[0].clone()))
+    Closure::from_fn_with(vec![inst], 1, |c, a| aca_lam_4(c[0].take(), a[0].clone()))
 }
 fn aca_public_nested_pap(inst: Obj) -> Closure {
-    Closure::from_fn_with(vec![inst], 1, |c, a| aca_lam_5(c[0].clone(), a[0].clone()))
+    Closure::from_fn_with(vec![inst], 1, |c, a| aca_lam_5(c[0].take(), a[0].clone()))
 }
 fn aca_exported_info_pap(n: Obj, kind: Obj) -> Closure {
     Closure::from_fn_with(vec![n, kind], 1, |c, a| {
-        aca_lam_6(c[0].clone(), c[1].unbox().unwrap_or(0) as u8, &a[0])
+        aca_lam_6(c[0].take(), c[1].unbox().unwrap_or(0) as u8, &a[0])
     })
 }
 
@@ -5247,9 +5248,7 @@ pub fn replay_kernel_port(
 // ----- `Environment.replayConsts` (Lean source: src/Lean/Environment.lean) -----
 
 fn rcs_lam_0_pap(consts: Obj) -> Closure {
-    Closure::from_fn_with(vec![consts], 1, |c, a| {
-        rcs_lam_0(c[0].clone(), a[0].clone())
-    })
+    Closure::from_fn_with(vec![consts], 1, |c, a| rcs_lam_0(c[0].take(), a[0].clone()))
 }
 fn rcs_lam_3_pap(
     skip: Obj,
@@ -5265,11 +5264,11 @@ fn rcs_lam_3_pap(
         |c, a| {
             rcs_lam_3(
                 c[0].unbox().unwrap_or(0) as u8,
-                c[1].clone(),
-                c[2].clone(),
-                c[3].clone(),
-                c[4].clone(),
-                c[5].clone(),
+                c[1].take(),
+                c[2].take(),
+                c[3].take(),
+                c[4].take(),
+                c[5].take(),
                 a[0].clone(),
             )
         },
@@ -5356,12 +5355,13 @@ pub fn replay_consts(
 
 fn rcs_lam_1_pap(skip: Obj, old: Obj, exts: Obj, consts: Obj, kenv: Obj) -> Closure {
     Closure::from_fn_with(vec![skip, old, exts, consts, kenv], 1, |c, a| {
+        let (consts, kenv) = (c[3].take(), c[4].take());
         rcs_lam_1(
             c[0].unbox().unwrap_or(0) as u8,
             &c[1],
             &c[2],
-            c[3].clone(),
-            c[4].clone(),
+            consts,
+            kenv,
             &a[0],
         )
     })
@@ -5380,11 +5380,11 @@ fn rcs_lam_2_pap(
         |c, a| {
             rcs_lam_2(
                 c[0].unbox().unwrap_or(0) as u8,
-                c[1].clone(),
-                c[2].clone(),
-                c[3].clone(),
-                c[4].clone(),
-                c[5].clone(),
+                c[1].take(),
+                c[2].take(),
+                c[3].take(),
+                c[4].take(),
+                c[5].take(),
                 a[0].clone(),
             )
         },

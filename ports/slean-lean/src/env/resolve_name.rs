@@ -2064,17 +2064,17 @@ pub mod inaccessible {
             1,
             |c, a| {
                 lambdas::iipn_lam_2(
-                    c[0].clone(),
-                    c[1].clone(),
+                    c[0].take(),
+                    c[1].take(),
                     c[2].unbox().unwrap_or(0) as u8,
-                    c[3].clone(),
-                    c[4].clone(),
-                    c[5].clone(),
-                    c[6].clone(),
-                    c[7].clone(),
-                    c[8].clone(),
+                    c[3].take(),
+                    c[4].take(),
+                    c[5].take(),
+                    c[6].take(),
+                    c[7].take(),
+                    c[8].take(),
                     c[9].unbox().unwrap_or(0) as u8,
-                    c[10].clone(),
+                    c[10].take(),
                     a[0].clone(),
                 )
             },
@@ -2267,30 +2267,30 @@ pub mod local_name {
     ) -> Closure {
         Closure::from_fn_with(vec![c1, given_name, skip, cmp, aux, ns, view], 1, |c, a| {
             lambdas::rln_lam_1(
-                c[0].clone(),
-                c[1].clone(),
+                c[0].take(),
+                c[1].take(),
                 c[2].unbox().unwrap_or(0) as u8,
-                c[3].clone(),
-                c[4].clone(),
-                c[5].clone(),
-                c[6].clone(),
+                c[3].take(),
+                c[4].take(),
+                c[5].take(),
+                c[6].take(),
                 a[0].clone(),
             )
         })
     }
     fn lam_2_pap(none_: Obj, c1: Obj, given_name: Obj) -> Closure {
         Closure::from_fn_with(vec![none_, c1, given_name], 1, |c, a| {
-            lambdas::rln_lam_2(&c[0], c[1].clone(), c[2].clone(), a[0].clone())
+            lambdas::rln_lam_2(&c[0].take(), c[1].take(), c[2].take(), a[0].clone())
         })
     }
     fn lam_3_pap(lctx: Obj, c1: Obj, cmp: Obj, aux: Obj, ns: Obj) -> Closure {
         Closure::from_fn_with(vec![lctx, c1, cmp, aux, ns], 2, |c, a| {
             lambdas::rln_lam_3(
-                c[0].clone(),
-                c[1].clone(),
-                c[2].clone(),
-                c[3].clone(),
-                c[4].clone(),
+                c[0].take(),
+                c[1].take(),
+                c[2].take(),
+                c[3].take(),
+                c[4].take(),
                 a[0].clone(),
                 a[1].unbox().unwrap_or(0) as u8,
             )
@@ -2315,17 +2315,17 @@ pub mod local_name {
             1,
             |c, a| {
                 lambdas::rln_lam_4(
-                    c[0].clone(),
-                    c[1].clone(),
-                    c[2].clone(),
-                    c[3].clone(),
-                    c[4].clone(),
-                    c[5].clone(),
-                    c[6].clone(),
-                    c[7].clone(),
-                    c[8].clone(),
-                    c[9].clone(),
-                    c[10].clone(),
+                    c[0].take(),
+                    c[1].take(),
+                    c[2].take(),
+                    c[3].take(),
+                    c[4].take(),
+                    c[5].take(),
+                    c[6].take(),
+                    c[7].take(),
+                    c[8].take(),
+                    c[9].take(),
+                    c[10].take(),
                     a[0].clone(),
                 )
             },
@@ -2350,17 +2350,17 @@ pub mod local_name {
             1,
             |c, a| {
                 lambdas::rln_lam_5(
-                    c[0].clone(),
-                    c[1].clone(),
-                    c[2].clone(),
-                    c[3].clone(),
-                    c[4].clone(),
-                    c[5].clone(),
-                    c[6].clone(),
-                    c[7].clone(),
-                    c[8].clone(),
-                    c[9].clone(),
-                    c[10].clone(),
+                    c[0].take(),
+                    c[1].take(),
+                    c[2].take(),
+                    c[3].take(),
+                    c[4].take(),
+                    c[5].take(),
+                    c[6].take(),
+                    c[7].take(),
+                    c[8].take(),
+                    c[9].take(),
+                    c[10].take(),
                     a[0].clone(),
                 )
             },
@@ -2387,17 +2387,17 @@ pub mod local_name {
             1,
             |c, a| {
                 lambdas::rln_lam_6(
-                    c[0].clone(),
-                    c[1].clone(),
-                    c[2].clone(),
-                    c[3].clone(),
-                    c[4].clone(),
-                    c[5].clone(),
-                    c[6].clone(),
-                    c[7].clone(),
-                    c[8].clone(),
-                    c[9].clone(),
-                    c[10].clone(),
+                    c[0].take(),
+                    c[1].take(),
+                    c[2].take(),
+                    c[3].take(),
+                    c[4].take(),
+                    c[5].take(),
+                    c[6].take(),
+                    c[7].take(),
+                    c[8].take(),
+                    c[9].take(),
+                    c[10].take(),
                     a[0].clone(),
                 )
             },
@@ -2406,8 +2406,8 @@ pub mod local_name {
     fn loop_lam_0_pap(filter: Obj, k: Obj, t: Obj, gdf: Obj) -> Closure {
         Closure::from_fn_with(vec![filter, k, t, gdf], 1, |c, a| {
             lambdas::rln_loop_lam_0(
-                c[0].clone(),
-                c[1].clone(),
+                c[0].take(),
+                c[1].take(),
                 c[2].unbox().unwrap_or(0) as u8,
                 c[3].unbox().unwrap_or(0) as u8,
                 a[0].clone(),
@@ -2433,17 +2433,17 @@ pub mod local_name {
             2,
             |c, a| {
                 lambdas::rln_loop_lam_1(
-                    c[0].clone(),
-                    c[1].clone(),
-                    c[2].clone(),
-                    c[3].clone(),
-                    c[4].clone(),
-                    c[5].clone(),
-                    c[6].clone(),
-                    c[7].clone(),
-                    c[8].clone(),
-                    c[9].clone(),
-                    c[10].clone(),
+                    c[0].take(),
+                    c[1].take(),
+                    c[2].take(),
+                    c[3].take(),
+                    c[4].take(),
+                    c[5].take(),
+                    c[6].take(),
+                    c[7].take(),
+                    c[8].take(),
+                    c[9].take(),
+                    c[10].take(),
                     a[0].clone(),
                     a[1].unbox().unwrap_or(0) as u8,
                 )
