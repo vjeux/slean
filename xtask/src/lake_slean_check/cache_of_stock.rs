@@ -1,5 +1,7 @@
-//! Step 122 (spec 015 FR77): a precompiled library of the module system whose files stock Lake has put into its artifact
-//! cache, where each is called after the hash of its contents: slean runs its code from there, and no other's.
+//! Step 122 (spec 015 FR77): a precompiled library of the module system whose files stock Lake, or slean under
+//! `SLEAN_PACK=0`, has put into Lake's artifact cache, where each is called after the hash of its contents: slean
+//! runs its code from there, and no other's. The same under `SLEAN_PACK=0` where slean's default mode has filled it too,
+//! whose entries name no C file (spec 031 FR128).
 
 use super::write;
 use std::path::{Path, PathBuf};
@@ -50,24 +52,33 @@ pub(super) fn wrong(
         let text = [o.stdout, o.stderr].map(|t| String::from_utf8_lossy(&t).into_owned());
         Ok((o.status.success(), text.concat()))
     };
-    // (the other build's files are there too)
-    for add in [2, 1] {
-        let base = format!(
-            "module\n@[expose] public section\n@[noinline] def value (n : Nat) : Nat := n + {add}\n"
-        );
-        write(&ws.join("P/Base.lean"), &base)?;
-        let (built, said) = build(&stock, "P", &[])?;
-        if !built {
-            return Err(format!("stock Lake: {said}"));
-        }
-    }
     let mut wrong = Vec::new();
     let forget = || {
         let _ = std::fs::remove_dir_all(ws.join(".lake"));
     };
     let no_pack: &[(&str, &str)] = &[sysroot, ("SLEAN_PACK", "0")];
-    for (side, env) in [("packs", &no_pack[..1]), ("no-packs", no_pack)] {
-        // Where stock Lake built it, and in a directory with nothing but the sources.
+    // Who fills the cache, or leaves it as the one before did, and who then builds from it.
+    for (side, filler, env) in [
+        ("packs", Some((stock.as_path(), &[][..])), &no_pack[..1]),
+        ("no-packs, after both of them", None, no_pack),
+        ("no-packs", Some((lake, no_pack)), no_pack),
+    ] {
+        if filler.is_some() {
+            let _ = std::fs::remove_dir_all(&cache);
+        }
+        // (the other build's files are there too)
+        for add in [2, 1] {
+            let base = format!(
+                "module\n@[expose] public section\n@[noinline] def value (n : Nat) : Nat := n + {add}\n"
+            );
+            write(&ws.join("P/Base.lean"), &base)?;
+            let Some((lake, env)) = filler else { continue };
+            let (built, said) = build(lake, "P", env)?;
+            if !built {
+                wrong.push(format!("{side}, the library: {said}"));
+            }
+        }
+        // Where the library was built, and in a directory with nothing but the sources.
         for place in ["there", "elsewhere"] {
             let (yes, said) = build(lake, "True", env)?;
             if !yes {

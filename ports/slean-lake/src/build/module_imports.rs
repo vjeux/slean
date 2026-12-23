@@ -3197,6 +3197,11 @@ fn fetch_from_cache(
         }
     } else {
         let arts = oc.field(0).clone();
+        // (what slean's default mode cached names no C file: where this build makes one at once, that's not all of the
+        // module, which looks as if its code were still to be generated)
+        if eager_c(pc.u8(0) != 0, postpone) && some_art(field(&arts, 6)).is_none() {
+            return Ok(FetchState::Incomplete((saved, made), None));
+        }
         if !crate::build::common::replay_cached_in(jm, input_hash, &saved) {
             jm.log
                 .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
