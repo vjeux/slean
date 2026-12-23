@@ -38,7 +38,8 @@ pub const USAGE: &str =
       --lower takes from the list what's gone. --start writes today's places of a question that
       has none in the list yet (`all`: into an empty list). --start-branch, once on the branch of
       another version of Lean: a list of its own, one-answer.<minor>.tsv, of what it has beyond
-      that one, which stays main's there.
+      that one, which stays main's there; --start after a merge puts a question into it that main
+      has begun since.
 ";
 
 /// The places that still answer a question beside its owner: `question`, file, how many.
@@ -508,18 +509,27 @@ struct Lists {
     branch: Option<Listed>,
 }
 
-/// That `main` has no `second` list, which would hide new places. (The head of [`LIST`] says which version of Lean `main`
-/// is for, on every branch.)
-fn one_list(root: &Path, second: bool) -> Result<(), String> {
+/// Whether this is `main`, by the head of [`LIST`], which says on every branch which version of Lean `main` is for.
+fn on_main(root: &Path) -> Result<bool, String> {
     use slean_base::lean_release::{MAJOR, MINOR};
     let list = std::fs::read_to_string(root.join(LIST)).map_err(|e| format!("{LIST}: {e}"))?;
     let main = format!("for Lean {MAJOR}.{MINOR}:");
     let mut head = list.lines().take_while(|l| l.starts_with('#'));
-    match second && head.any(|l| l.contains(&main)) {
-        true => Err(format!(
+    Ok(head.any(|l| l.contains(&main)))
+}
+
+/// That `main` has no `second` list, which would hide new places, and that a branch has one.
+fn one_list(root: &Path, second: bool) -> Result<(), String> {
+    match (on_main(root)?, second) {
+        (true, true) => Err(format!(
             "{LIST} is the only list on main: a place that's new here asks the question's owner instead"
         )),
-        false => Ok(()),
+        (false, false) => Err(format!(
+            "{LIST} is main's, for another version of Lean by its head: on main, say there that it's for {}, and on the \
+             branch of another version start a list with --start-branch",
+            slean_base::lean_release::VERSION
+        )),
+        _ => Ok(()),
     }
 }
 
@@ -545,7 +555,12 @@ impl Lists {
 
 /// The branch's own list, with what each file has beyond `main`'s and, where the list is there already, no more than it
 /// says.
-fn write_branch(root: &Path, tree: &Tree, lists: &Lists) -> Result<(), String> {
+fn write_branch(
+    root: &Path,
+    tree: &Tree,
+    lists: &Lists,
+    start: Option<&str>,
+) -> Result<(), String> {
     let mut text = format!(
         "# spec 006 FR18: what this branch, for Lean {}, has beyond one-answer.tsv, which is main's: the rules of its own\n\
          # version. A number only falls: `cargo xtask one-answer --lower` takes out what is gone.\n",
@@ -555,7 +570,10 @@ fn write_branch(root: &Path, tree: &Tree, lists: &Lists) -> Result<(), String> {
         let name = QUESTIONS[q].name;
         let (main, had) = lists.of(name, file);
         let beyond = found.len().saturating_sub(main);
-        let n = lists.branch.as_ref().map_or(beyond, |_| beyond.min(had));
+        let n = match lists.branch {
+            Some(_) if start != Some(name) => beyond.min(had),
+            _ => beyond,
+        };
         if n > 0 {
             text.push_str(&format!("{name}\t{file}\t{n}\n"));
         }
@@ -566,26 +584,21 @@ fn write_branch(root: &Path, tree: &Tree, lists: &Lists) -> Result<(), String> {
 
 fn start_branch(root: &Path, tree: &Tree) -> Result<(), String> {
     one_list(root, true)?;
-    let lists = Lists::read(root)?;
-    if lists.branch.is_some() {
-        let own = list_of_the_branch();
+    let own = list_of_the_branch();
+    if root.join(&own).is_file() {
         return Err(format!(
             "--start-branch: {own} is there, whose numbers only fall"
         ));
     }
-    write_branch(root, tree, &lists)
+    let main = read_list(root, LIST)?;
+    write_branch(root, tree, &Lists { main, branch: None }, None)
 }
 
 /// The list with what's gone taken out, and today's places of the question `start`, which has none there.
 fn write_list(root: &Path, tree: &Tree, start: Option<&str>) -> Result<(), String> {
     let lists = Lists::read(root)?;
-    if lists.branch.is_some() {
-        return match start {
-            None => write_branch(root, tree, &lists),
-            Some(_) => Err("--start: a question starts on main".to_string()),
-        };
-    }
-    let listed = lists.main;
+    // (on a branch, a question that `main` has begun since: what's beyond `main`'s list there)
+    let listed = lists.branch.as_ref().unwrap_or(&lists.main);
     if let Some(s) = start {
         if s != "all" && !QUESTIONS.iter().any(|q| q.name == s) {
             return Err(format!("--start: no question {s}"));
@@ -595,6 +608,9 @@ fn write_list(root: &Path, tree: &Tree, start: Option<&str>) -> Result<(), Strin
                 "--start: {s} is in the list, whose numbers only fall"
             ));
         }
+    }
+    if lists.branch.is_some() {
+        return write_branch(root, tree, &lists, start);
     }
     let old = std::fs::read_to_string(root.join(LIST)).map_err(|e| format!("{LIST}: {e}"))?;
     let mut text: String = old
@@ -1564,11 +1580,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         let at = root.join("specs/006-project-rules");
         std::fs::create_dir_all(&at).unwrap();
-        std::fs::write(
-            at.join("one-answer.tsv"),
-            "whole-file\ta.rs\t1\nwhole-file\tb.rs\t2\n",
-        )
-        .unwrap();
+        let minor = slean_base::lean_release::MINOR;
+        let main = |minor| {
+            format!(
+                "# main's, for Lean 4.{minor}: a branch has a second one\nwhole-file\ta.rs\t1\nwhole-file\tb.rs\t2\n"
+            )
+        };
+        let list = |of: String| std::fs::write(at.join("one-answer.tsv"), of).unwrap();
+        list(main(minor));
         let tree = |a: usize, b: usize| {
             let text = |n: usize| "fn f() { std::fs::rename(a, b) }\n".repeat(n);
             Tree(vec![("a.rs".into(), text(a)), ("b.rs".into(), text(b))])
@@ -1581,8 +1600,12 @@ mod tests {
             };
             (of("a.rs"), of("b.rs"))
         };
+        // `main` has one list, and says which version it's for
         assert_eq!(wrong(&tree(1, 2)), (false, false));
         assert_eq!(wrong(&tree(3, 1)), (true, true));
+        assert!(start_branch(&root, &tree(3, 1)).is_err());
+        list(main(minor + 1));
+        assert!(check_places(&root, &tree(1, 2)).is_err());
         start_branch(&root, &tree(3, 1)).unwrap();
         assert_eq!(wrong(&tree(3, 1)), (false, false));
         assert_eq!(wrong(&tree(4, 3)), (true, true));
@@ -1591,17 +1614,22 @@ mod tests {
         assert_eq!(wrong(&tree(2, 2)), (false, false));
         assert_eq!(wrong(&tree(3, 2)), (true, false));
         assert!(start_branch(&root, &tree(3, 2)).is_err());
-        let main = std::fs::read_to_string(at.join("one-answer.tsv")).unwrap();
-        assert_eq!(main, "whole-file\ta.rs\t1\nwhole-file\tb.rs\t2\n");
-        // `main` has one: neither is a second started there, nor is one that's there read
-        let head =
-            |minor| format!("# main's, for Lean 4.{minor}: a branch has a second one\n{main}");
-        let minor = slean_base::lean_release::MINOR;
-        std::fs::write(at.join("one-answer.tsv"), head(minor)).unwrap();
-        assert!(start_branch(&root, &tree(3, 1)).is_err());
+        let kept = std::fs::read_to_string(at.join("one-answer.tsv")).unwrap();
+        assert_eq!(kept, main(minor + 1));
+        // a question that `main` began since: what's beyond its list, once
+        let json = "fn f() { serde_json::from_str(a); serde_json::from_str(b); }\n";
+        let mut more = tree(2, 2);
+        more.0.push(("c.rs".into(), json.into()));
+        assert!(!check_places(&root, &more).unwrap().0.is_empty());
+        list(main(minor + 1) + "json\tc.rs\t1\n");
+        write_list(&root, &more, None).unwrap();
+        assert!(!check_places(&root, &more).unwrap().0.is_empty());
+        write_list(&root, &more, Some("json")).unwrap();
+        assert!(check_places(&root, &more).unwrap().0.is_empty());
+        assert!(write_list(&root, &more, Some("json")).is_err());
+        // a second list on `main` is no list
+        list(main(minor));
         assert!(check_places(&root, &tree(1, 2)).is_err());
-        std::fs::write(at.join("one-answer.tsv"), head(minor + 1)).unwrap();
-        assert!(check_places(&root, &tree(1, 2)).is_ok());
         let _ = std::fs::remove_dir_all(&root);
     }
 
