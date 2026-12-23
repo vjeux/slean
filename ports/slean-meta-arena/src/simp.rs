@@ -2945,10 +2945,10 @@ fn project<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: ExprId, i: u32) -> R<Option
             let Some(n) = crate::simp_arith::raw_nat(chk, w) else {
                 return Ok(None);
             };
-            if n == slean_term::BigUint::ZERO || i != 0 {
+            if n == slean_term::Natural::ZERO || i != 0 {
                 return Ok(None);
             }
-            return Ok(Some(chk.st.mk_nat_lit(&(n - 1u32))));
+            return Ok(Some(chk.st.mk_nat_lit(&(n - slean_term::Natural::ONE))));
         }
         // `whnf (String.ofList (toExpr s.toList))`
         ExprView::Str(s) => {

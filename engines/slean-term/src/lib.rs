@@ -78,13 +78,10 @@ pub use node::{
     LEVEL_HAS_MVAR, LEVEL_HAS_PARAM, LevelKind, LevelNode, LevelView, NameNode, NameView, NodeEnv,
     RowCheck, SUPPORT_MAX_RANGE, Shape,
 };
-pub use num_bigint::BigUint;
+pub use slean_base::number::{Integer, Natural};
 pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store};
 pub use subst_memo::{Subst, SubstMemo};
-pub use terms::{
-    Terms, TermsMut, big_nat_hash, levels_hash_flags_with, name_from_dotted, nat_from_limbs,
-    nat_gcd, nat_mul, nat_pow,
-};
+pub use terms::{Terms, TermsMut, big_nat_hash, levels_hash_flags_with, name_from_dotted};
 pub use zeroed::{ZeroAtomic, zeroed_atomics};
 
 /// The number of entry `at` of an array whose entries have 32-bit numbers below `most`: `None` from

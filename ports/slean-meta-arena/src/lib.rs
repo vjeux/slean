@@ -48,8 +48,8 @@ pub mod trace;
 
 pub use checker::{CRef, Caches, Checker, CheckerSeed, Counted, Counts, Session};
 pub use ctx::ReduceCtx;
-use num_bigint::BigUint;
 pub use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::number::Natural;
 use slean_kernel::{Failure, KernelError, R};
 use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
 
@@ -58,7 +58,7 @@ use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, Terms
 pub enum Priority {
     Word(u64),
     /// Past 64 bits.
-    Big(Box<BigUint>),
+    Big(Box<Natural>),
 }
 
 /// `eval_prio default`.
@@ -2651,21 +2651,20 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// `checkExponent n (warning := warn)`: whether `n` is within `exponentiation.threshold`; the host
     /// records the option's read as Meta does, and logs Lean's warning for one past it.
-    fn check_exponent(_chk: &mut Checker<'_, Self>, n: &BigUint, _warn: bool) -> bool {
-        *n <= BigUint::from(256u32)
+    fn check_exponent(_chk: &mut Checker<'_, Self>, n: &Natural, _warn: bool) -> bool {
+        *n <= Natural::from(256u32)
     }
 
     /// `b ^ e` as Lean's runtime computes it (`lean_nat_pow`), which ends the process for an exponent past
     /// 32 bits, unless `b` is 0 or 1.
-    fn nat_pow(b: &BigUint, e: &BigUint) -> BigUint {
-        let e = u32::try_from(e).expect("Nat.pow exponent is too big");
-        slean_term::nat_pow(b, e)
+    fn nat_pow(b: &Natural, e: &Natural) -> Natural {
+        b.pow(e.to_u32().expect("Nat.pow exponent is too big") as usize)
     }
 
     /// `n <<< s` as Lean's runtime computes it (`lean_nat_shiftl`), which ends the process for a shift past
     /// 32 bits, unless `n` is 0.
-    fn nat_shift_left(n: &BigUint, s: &BigUint) -> BigUint {
-        n << u32::try_from(s).expect("Nat.shiftl exponent is too big")
+    fn nat_shift_left(n: &Natural, s: &Natural) -> Natural {
+        n << s.to_u32().expect("Nat.shiftl exponent is too big") as usize
     }
 
     /// How many messages the question has logged ([`ArenaCtx::check_exponent`]).

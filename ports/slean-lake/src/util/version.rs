@@ -43,7 +43,7 @@ fn decimal(s: &[u8]) -> Option<Natural> {
 
 /// `String.Slice.toNat?` as a `Nat`.
 pub fn decimal_nat(s: &[u8]) -> Option<Nat> {
-    decimal(s).map(|n| Nat::from_limbs(n.limbs()))
+    decimal(s).map(|n| Nat::from(&n))
 }
 
 /// `parseVerComponents` from byte `p`: the `.`-separated components made of ASCII letters,
@@ -135,7 +135,7 @@ fn run_ver_parse<T>(s: &str, r: Result<(T, usize), String>) -> Result<T, String>
 
 /// A `SemVerCore` object.
 fn sem_ver_core(core: Core) -> Obj {
-    let [a, b, c] = core.map(|n| Nat::from_limbs(n.limbs()).into_obj());
+    let [a, b, c] = core.map(|n| Nat::from(&n).into_obj());
     Obj::new_ctor(0, [a, b, c], 0).finish()
 }
 

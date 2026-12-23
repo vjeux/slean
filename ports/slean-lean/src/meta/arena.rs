@@ -1017,7 +1017,7 @@ struct MetaCtx<'a> {
     pub(super) search_error: Option<Box<synth_shadow::SearchError>>,
     /// Exponents that exceeded `exponentiation.threshold` during native `reduce_nat` / `eval_nat`,
     /// flushed through `check_exponent` to emit Lean's warning.
-    exponent_warnings: RefCell<Vec<slean_term::BigUint>>,
+    exponent_warnings: RefCell<Vec<slean_term::Natural>>,
     /// `currRecDepth` where the question is asked, and `maxRecDepth` (`u32::MAX` for 0, no limit:
     /// the thread's stack bounds the engine as it bounds Lean).
     rec_depth: (u32, u32),
@@ -1637,18 +1637,18 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
 
     fn check_exponent(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
-        n: &slean_term::BigUint,
+        n: &slean_term::Natural,
         warn: bool,
     ) -> bool {
         chk.ctx
             .note_recorded_read(slean_meta_arena::RecordedRead::ExponentiationThreshold);
         let limit = chk.ctx.opts.read().exponent_threshold;
-        let within = match u64::try_from(n) {
-            Ok(n) => n <= limit,
+        let within = match n.to_u64() {
+            Some(n) => n <= limit,
             // (`limit` is `u64::MAX` for a threshold past it)
-            Err(_) => {
+            None => {
                 limit == u64::MAX
-                    && *n <= big_uint(&exponent_threshold(Options::cast_ref(&chk.ctx.options)))
+                    && *n <= (&exponent_threshold(Options::cast_ref(&chk.ctx.options))).into()
             }
         };
         if !within && warn {
@@ -1660,12 +1660,12 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         within
     }
 
-    fn nat_pow(b: &slean_term::BigUint, e: &slean_term::BigUint) -> slean_term::BigUint {
-        big_uint(&slean_rt::nat::pow(&nat_of(b), &nat_of(e)))
+    fn nat_pow(b: &slean_term::Natural, e: &slean_term::Natural) -> slean_term::Natural {
+        (&slean_rt::nat::pow(&b.into(), &e.into())).into()
     }
 
-    fn nat_shift_left(n: &slean_term::BigUint, s: &slean_term::BigUint) -> slean_term::BigUint {
-        big_uint(&slean_rt::nat::shiftl(&nat_of(n), &nat_of(s)))
+    fn nat_shift_left(n: &slean_term::Natural, s: &slean_term::Natural) -> slean_term::Natural {
+        (&slean_rt::nat::shiftl(&n.into(), &s.into())).into()
     }
 
     fn log_mark(chk: &slean_meta_arena::Checker<'_, Self>) -> usize {
@@ -2038,7 +2038,7 @@ fn decode_hint_key(
         }
         KeyView::Lit { a0 } => match a0.view() {
             lean_types::lean::expr::LiteralView::NatVal { val } => {
-                Key::Lit(LitKey::Nat(big_uint(val)))
+                Key::Lit(LitKey::Nat(val.into()))
             }
             lean_types::lean::expr::LiteralView::StrVal { val } => {
                 Key::Lit(LitKey::Str(chk.st.intern_str(val.as_str())))
@@ -6044,7 +6044,7 @@ struct NativeEffects {
     /// What the question had assigned when `defeq_stop` or `search_error` ended it, after the
     /// rollbacks Lean itself makes for that exception (spec 023 FR102).
     assigned_until_then: Option<Box<WriteBack>>,
-    exponent_warnings: Vec<slean_term::BigUint>,
+    exponent_warnings: Vec<slean_term::Natural>,
     custom_unfold_err: Option<lean_types::lean::exception::Exception>,
     thrown: Option<Thrown<Name>>,
     /// What Meta's `inferType` throws where a native `simp` run's inference failed.
@@ -6088,7 +6088,7 @@ fn flush_native_effects(
         return Ok(());
     };
     for n in eff.exponent_warnings {
-        let _ = crate::env::safe_exponentiation::check_exponent(m.inner_mut(), nat_of(&n), true)?;
+        let _ = crate::env::safe_exponentiation::check_exponent(m.inner_mut(), (&n).into(), true)?;
     }
     if !eff.trace.is_empty() {
         synth_shadow::replay_arena_trace_with_mvars(
@@ -6631,8 +6631,7 @@ pub(super) fn encode_mdata(
                 LDV::of_nat(lean_obj::Nat::from_u64(*v))
             }
             slean_term::DataValue::Nat(slean_term::NatValue::Big(id)) => {
-                let limbs = chk.st.nat(*id).to_u64_digits();
-                LDV::of_nat(lean_obj::Nat::from_limbs(&limbs))
+                LDV::of_nat(chk.st.nat(*id).into())
             }
             slean_term::DataValue::Int { .. }
             | slean_term::DataValue::Syntax(_)
@@ -6770,10 +6769,7 @@ fn encode(
         TExprView::Nat(NatValue::Small(v)) => {
             Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v)))
         }
-        TExprView::Nat(NatValue::Big(n)) => {
-            let limbs = chk.st.nat(n).to_u64_digits();
-            Expr::lit(Literal::nat_val(lean_obj::Nat::from_limbs(&limbs)))
-        }
+        TExprView::Nat(NatValue::Big(n)) => Expr::lit(Literal::nat_val(chk.st.nat(n).into())),
         TExprView::Str(s) => Expr::lit(Literal::str_val(lean_obj::LString::new(chk.st.str(s)))),
         TExprView::Proj(n, i, x) => Expr::proj(name(n), proj_index(chk, i)?, encode(chk, x, memo)?),
     };
@@ -6848,22 +6844,6 @@ impl CountedOptions {
     }
 }
 
-/// The number `n` as the engine holds it.
-fn big_uint(n: &lean_obj::Nat) -> slean_term::BigUint {
-    match n.limbs() {
-        None => slean_term::BigUint::from(n.to_u64().expect("a small number")),
-        Some(limbs) => {
-            let halves = limbs.iter().flat_map(|l| [*l as u32, (l >> 32) as u32]);
-            slean_term::BigUint::new(halves.collect())
-        }
-    }
-}
-
-/// The engine's number `n` as Lean's.
-fn nat_of(n: &slean_term::BigUint) -> lean_obj::Nat {
-    lean_obj::Nat::from_limbs(&n.to_u64_digits())
-}
-
 /// `exponentiation.threshold.get opts`.
 fn exponent_threshold(opts: &Options) -> lean_obj::Nat {
     crate::core::rt::options::nat_of(
@@ -6877,7 +6857,7 @@ pub(crate) fn priority(n: &lean_obj::Nat) -> slean_meta_arena::Priority {
     use slean_meta_arena::Priority;
     match n.to_u64() {
         Some(p) => Priority::Word(p),
-        None => Priority::Big(Box::new(big_uint(n))),
+        None => Priority::Big(Box::new(n.into())),
     }
 }
 

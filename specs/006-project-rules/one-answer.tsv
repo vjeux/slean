@@ -115,17 +115,3 @@ json	ports/slean-lake/src/build/module_imports.rs	2
 json	ports/slean-lean/src/server/server/file_worker/fast_report.rs	2
 json	ports/slean-lean/src/server/snapshot_rpc.rs	23
 json	ports/slean-lean/src/server/snapshot_rpc/protocol.rs	31
-numbers	engines/slean-kernel/src/limits.rs	2
-numbers	engines/slean-kernel/src/nbe/mod.rs	9
-numbers	engines/slean-kernel/src/nbe/whnf.rs	21
-numbers	engines/slean-term/src/lib.rs	1
-numbers	engines/slean-term/src/local.rs	5
-numbers	engines/slean-term/src/store.rs	8
-numbers	engines/slean-term/src/terms.rs	15
-numbers	ports/slean-kernel-lean/src/nbe_bridge.rs	2
-numbers	ports/slean-meta-arena/src/checker.rs	4
-numbers	ports/slean-meta-arena/src/lib.rs	10
-numbers	ports/slean-meta-arena/src/offset.rs	37
-numbers	ports/slean-meta-arena/src/simp/simproc.rs	65
-numbers	ports/slean-meta-arena/src/simp_arith.rs	43
-numbers	ports/slean-meta-arena/src/simp_arith/int.rs	6

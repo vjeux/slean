@@ -3,6 +3,7 @@
 //! takes its arguments borrowed and returns a new value, as Lean's do.
 
 use crate::obj::{Obj, Value, sealed};
+use slean_base::number::{Integer, Natural};
 use slean_rt::lean::*;
 use std::cmp::Ordering;
 
@@ -314,38 +315,46 @@ impl Nat {
     }
 }
 
-/// A heap MPZ object for nonzero trimmed limbs `mag` (negative when `neg`), the limbs inline,
-/// counting one heartbeat when it is bigger than a small object (as the runtime's
-/// `alloc_mpz_limbs`).
+/// A heap MPZ object for nonzero trimmed limbs `mag`, negative when `neg`.
 fn alloc_mpz(neg: bool, mag: &[u64]) -> Obj {
-    let n = mag.len();
     assert!(
-        n > 0 && mag[n - 1] != 0,
+        mag.last().is_some_and(|&top| top != 0),
         "alloc_mpz: limbs must be trimmed and nonzero"
     );
-    let len = slean_rt::nat::mpz_len(n);
-    let header = std::mem::size_of::<MpzObject>();
-    let sz = header + 8 * n;
-    // SAFETY: a fresh object of the mpz_object layout with the limbs inline after it (as the
-    // runtime's own big numbers are), its header written as a heap MPZ object's (byte size the
-    // struct's, as Lean's GMP-backed objects report), and size `±n` (the sign in the size).
-    unsafe {
-        let o = if sz <= LEAN_MAX_SMALL_OBJECT_SIZE {
-            // fits: a small object's size
-            lean_alloc_small_object(sz as u32)
-        } else {
-            slean_rt::alloc::lean_inc_heartbeat();
-            lean_alloc_object(sz)
-        };
-        lean_set_st_header(o, LeanMPZ as u32, 0);
-        (*o).m_cs_sz = header as u16;
-        let m = o as *mut MpzObject;
-        let digits = (o as *mut u8).add(header) as *mut u64;
-        std::ptr::copy_nonoverlapping(mag.as_ptr(), digits, n);
-        (*m).alloc = len;
-        (*m).size = if neg { -len } else { len };
-        (*m).digits = digits;
-        Obj::from_raw(o)
+    // SAFETY: a new object, owned.
+    unsafe { Obj::from_raw(slean_rt::nat::alloc_mpz(neg, mag)) }
+}
+
+impl From<&Nat> for Natural {
+    fn from(n: &Nat) -> Natural {
+        match n.to_small() {
+            Some(v) => v.into(),
+            None => Natural::from_limbs(n.limbs().expect("a big number").to_vec()),
+        }
+    }
+}
+
+impl From<&Natural> for Nat {
+    fn from(n: &Natural) -> Nat {
+        Nat::from_limbs(n.limbs())
+    }
+}
+
+impl From<&Int> for Integer {
+    fn from(i: &Int) -> Integer {
+        match i.to_small() {
+            Some(v) => v.into(),
+            None => {
+                let (below_zero, limbs) = i.parts().expect("a big number");
+                Integer::new(below_zero, Natural::from_limbs(limbs.to_vec()))
+            }
+        }
+    }
+}
+
+impl From<&Integer> for Int {
+    fn from(i: &Integer) -> Int {
+        Int::from_parts(i.is_below_zero(), i.magnitude().limbs())
     }
 }
 

@@ -50,7 +50,7 @@ use slean_base::sync::{Mutex, OnceLock};
 use slean_term::decl::{self as td, ConstantInfo, ExportDecl};
 use slean_term::{
     BinderInfo as TBinderInfo, ExprId, ExprView, FVarId, KVMap, LevelId, LevelView, NameId,
-    NameView, NatValue, Store, TermsMut,
+    NameView, NatValue, Natural, Store, TermsMut,
 };
 use slean_term::{Frozen, Terms};
 use std::time::Instant;
@@ -540,19 +540,6 @@ fn inductive(env: &Environment, d: &LDecl, unfolds: bool) -> R<Environment> {
 
 // ---------------------------------------------------------------------------------------
 // Decoding live objects into a slean-term store.
-
-/// The number with these little-endian 64-bit limbs, in time linear in their count: through
-/// decimal text (as the bridge did), a numeral of 33 M bits (Mathlib's `norm_num` on
-/// `2 ^ 2 ^ 25 % (2 ^ 25 - 1)`) took most of an hour to decode, a check the reference made in
-/// seconds.
-fn big_of_limbs(limbs: &[u64]) -> num_bigint::BigUint {
-    let mut digits = Vec::with_capacity(2 * limbs.len());
-    for &l in limbs {
-        digits.push(l as u32);
-        digits.push((l >> 32) as u32);
-    }
-    num_bigint::BigUint::new(digits)
-}
 
 /// A small natural number as a `u32`; `None` past it.
 fn nat_u32(o: &lean_obj::Nat) -> Option<u32> {
@@ -1269,9 +1256,12 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     // Below 2^64 (a big number object from 2^63 on): the store's literals
                     // below 2^64 are small ones, as the kernel's arithmetic makes them, so
                     // that equal literals are one term.
-                    Some(&[v]) => ExprView::Nat(NatValue::Small(v)),
                     Some(limbs) => {
-                        ExprView::Nat(NatValue::Big(self.b.intern_big_nat(big_of_limbs(limbs))))
+                        let n = Natural::from_limbs(limbs.to_vec());
+                        ExprView::Nat(match n.to_u64() {
+                            Some(v) => NatValue::Small(v),
+                            None => NatValue::Big(self.b.intern_big_nat(n)),
+                        })
                     }
                 },
                 LiteralView::StrVal { val } => {
@@ -2933,10 +2923,7 @@ impl<'t, T: Terms> Enc<'t, T> {
                     )
                 }
                 ExprView::Nat(NatValue::Small(k)) => nat_lit(lean_obj::Nat::from_u64(k)),
-                ExprView::Nat(NatValue::Big(n)) => {
-                    let digits = self.t.nat(n).to_u64_digits();
-                    nat_lit(lean_obj::Nat::from_limbs(&digits))
-                }
+                ExprView::Nat(NatValue::Big(n)) => nat_lit(self.t.nat(n).into()),
                 ExprView::Str(s) => Expr::lit(lean_types::lean::expr::Literal::str_val(
                     LString::new(self.t.str(s)),
                 )),
@@ -4189,17 +4176,34 @@ mod tests {
         b.give_back();
     }
 
-    /// spec 014 FR15: a big numeral is decoded from its limbs: the value, whatever the limbs.
+    /// spec 014 FR15: a big numeral is decoded from its limbs: the value, whatever the limbs; one below
+    /// 2^64 is a small literal, also where its object has limbs.
     #[test]
     fn big_numerals_are_decoded_from_their_limbs() {
-        use num_bigint::BigUint;
-        assert_eq!(big_of_limbs(&[0, 1]), BigUint::from(1u128 << 64));
-        assert_eq!(
-            big_of_limbs(&[u64::MAX, 3]),
-            (BigUint::from(3u64) << 64u32) + BigUint::from(u64::MAX)
-        );
-        let n = (BigUint::from(1u64) << 4096u32) + BigUint::from(12345u64);
-        assert_eq!(big_of_limbs(&n.to_u64_digits()), n);
+        use lean_types::lean::expr::Literal;
+        let store = slean_term::Store::new();
+        let mut b = store.builder();
+        let kvt = SharedKvTable::default();
+        for limbs in [
+            vec![1 << 63],
+            vec![0, 1],
+            vec![u64::MAX, 3],
+            [12345, 0].repeat(32),
+        ] {
+            let n = lean_obj::Nat::from_limbs(&limbs);
+            let mut dec = Dec::new(&mut b, Memo::default(), false, &kvt);
+            let e = dec.expr(&Expr::lit(Literal::nat_val(n)));
+            assert!(dec.unsupported.is_none());
+            drop(dec);
+            let n = Natural::from_limbs(limbs);
+            assert_eq!(e, b.mk_nat_lit(&n), "{n}");
+            match (n.to_u64(), b.expr_view(e)) {
+                (Some(v), ExprView::Nat(NatValue::Small(w))) => assert_eq!(v, w),
+                (None, ExprView::Nat(NatValue::Big(m))) => assert_eq!(*b.nat(m), n),
+                (_, other) => panic!("{n} is {other:?}"),
+            }
+        }
+        b.give_back();
     }
 
     /// spec 014 FR15: a store given back after a check is the next check's, whichever thread it

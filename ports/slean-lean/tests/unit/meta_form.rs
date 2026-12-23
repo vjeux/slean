@@ -246,7 +246,7 @@ fn both_forms_have_the_same_terms() {
     let (mdata, store) = (KVMap::mk(List::nil()), Store::new());
     for seed in 1..40 {
         let mut st = store.builder();
-        let id = st.intern_big_nat(slean_term::BigUint::from(1u8) << 128u8);
+        let id = st.intern_big_nat(slean_term::Natural::from_limbs(vec![0, 0, 1]));
         let ids = [FVarId(3), FVarId(4)];
         let big_id = slean_term::NatValue::Big(id);
         let no_data = st.intern_mdata(Map::default());

@@ -208,7 +208,7 @@ pub(super) fn decode_key(
         }
         KeyView::Lit { a0 } => match a0.view() {
             lean_types::lean::expr::LiteralView::NatVal { val } => {
-                Key::Lit(LitKey::Nat(super::big_uint(val)))
+                Key::Lit(LitKey::Nat(val.into()))
             }
             lean_types::lean::expr::LiteralView::StrVal { val } => {
                 Key::Lit(LitKey::Str(chk.st.intern_str(val.as_str())))
@@ -298,9 +298,9 @@ pub(super) fn encode_key(
                 nat(*a),
             )
         }
-        Key::Lit(LitKey::Nat(v)) => ObjKey::lit(Literal::nat_val(lean_obj::Nat::from_limbs(
-            &v.to_u64_digits(),
-        ))),
+        Key::Lit(LitKey::Nat(v)) => {
+            ObjKey::lit(Literal::nat_val(lean_obj::Nat::from_limbs(v.limbs())))
+        }
         Key::Lit(LitKey::Str(s)) => {
             ObjKey::lit(Literal::str_val(lean_obj::LString::new(chk.st.str(*s))))
         }
@@ -845,8 +845,7 @@ fn encode_expr_from(
             Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v)))
         }
         TExprView::Nat(slean_term::NatValue::Big(n)) => {
-            let limbs = chk.st.nat(n).to_u64_digits();
-            Expr::lit(Literal::nat_val(lean_obj::Nat::from_limbs(&limbs)))
+            Expr::lit(Literal::nat_val(chk.st.nat(n).into()))
         }
         TExprView::Str(s) => Expr::lit(Literal::str_val(lean_obj::LString::new(chk.st.str(s)))),
         TExprView::Proj(n, i, x) => Expr::proj(
@@ -2112,8 +2111,7 @@ pub(super) fn encode_trace_expr(
             Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v)))
         }
         TExprView::Nat(slean_term::NatValue::Big(n)) => {
-            let limbs = chk.st.nat(n).to_u64_digits();
-            Expr::lit(Literal::nat_val(lean_obj::Nat::from_limbs(&limbs)))
+            Expr::lit(Literal::nat_val(chk.st.nat(n).into()))
         }
         TExprView::Str(s) => Expr::lit(Literal::str_val(lean_obj::LString::new(chk.st.str(s)))),
         TExprView::Proj(n, i, x) => Expr::proj(

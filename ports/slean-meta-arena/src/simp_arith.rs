@@ -9,7 +9,7 @@
 //! Corporation, Apache 2.0. Integers (constraints, terms, divisibility) are in [`int`].
 
 use crate::{ArenaCtx, decline};
-use num_bigint::{BigInt, BigUint};
+use slean_base::number::{Integer, Natural};
 
 pub(crate) mod int;
 use crate::Checker;
@@ -309,17 +309,17 @@ const FIXED_VAR: usize = 100_000_000;
 /// `Nat.Internal.Linear.Expr`
 #[derive(Clone, PartialEq, Eq, Debug)]
 enum LExpr {
-    Num(BigUint),
+    Num(Natural),
     Var(usize),
     Add(Box<LExpr>, Box<LExpr>),
-    MulL(BigUint, Box<LExpr>),
-    MulR(Box<LExpr>, BigUint),
+    MulL(Natural, Box<LExpr>),
+    MulR(Box<LExpr>, Natural),
 }
 
 impl LExpr {
     /// `Expr.inc`
     fn inc(self) -> LExpr {
-        LExpr::Add(Box::new(self), Box::new(LExpr::Num(BigUint::from(1u32))))
+        LExpr::Add(Box::new(self), Box::new(LExpr::Num(Natural::ONE)))
     }
 
     /// `Expr.applyPerm`
@@ -337,10 +337,10 @@ impl LExpr {
 
     /// `Expr.toPoly`: the monomials in order (`go` with difference lists).
     fn to_poly(&self) -> Poly {
-        fn go(coeff: &BigUint, e: &LExpr, out: &mut Poly) {
+        fn go(coeff: &Natural, e: &LExpr, out: &mut Poly) {
             match e {
                 LExpr::Num(k) => {
-                    if *k != BigUint::ZERO {
+                    if *k != Natural::ZERO {
                         out.push((coeff * k, FIXED_VAR));
                     }
                 }
@@ -350,23 +350,23 @@ impl LExpr {
                     go(coeff, b, out);
                 }
                 LExpr::MulL(k, a) | LExpr::MulR(a, k) => {
-                    if *k != BigUint::ZERO {
+                    if *k != Natural::ZERO {
                         go(&(coeff * k), a, out);
                     }
                 }
             }
         }
         let mut out = Vec::new();
-        go(&BigUint::from(1u32), self, &mut out);
+        go(&Natural::ONE, self, &mut out);
         out
     }
 }
 
 /// `Nat.Internal.Linear.Poly`: coefficients and variables.
-type Poly = Vec<(BigUint, usize)>;
+type Poly = Vec<(Natural, usize)>;
 
 /// `Poly.insert k v p`
-fn poly_insert(k: BigUint, v: usize, p: &mut Poly) {
+fn poly_insert(k: Natural, v: usize, p: &mut Poly) {
     for i in 0..p.len() {
         let vi = p[i].1;
         if v < vi {
@@ -374,7 +374,7 @@ fn poly_insert(k: BigUint, v: usize, p: &mut Poly) {
             return;
         }
         if v == vi {
-            p[i].0 += k;
+            p[i].0 = &p[i].0 + k;
             return;
         }
     }
@@ -439,17 +439,17 @@ fn poly_cancel(p1: &Poly, p2: &Poly) -> (Poly, Poly) {
 fn poly_is_non_zero(p: &Poly) -> bool {
     for (k, v) in p {
         if *v == FIXED_VAR {
-            return *k > BigUint::ZERO;
+            return *k > Natural::ZERO;
         }
     }
     false
 }
 
 /// `monomialToExpr k v`
-fn monomial_to_expr(k: &BigUint, v: usize) -> LExpr {
+fn monomial_to_expr(k: &Natural, v: usize) -> LExpr {
     if v == FIXED_VAR {
         LExpr::Num(k.clone())
-    } else if *k == BigUint::from(1u32) {
+    } else if *k == Natural::ONE {
         LExpr::Var(v)
     } else {
         LExpr::MulL(k.clone(), Box::new(LExpr::Var(v)))
@@ -459,7 +459,7 @@ fn monomial_to_expr(k: &BigUint, v: usize) -> LExpr {
 /// `Poly.toExpr p`
 fn poly_to_expr(p: &Poly) -> LExpr {
     let Some(((k, v), rest)) = p.split_first() else {
-        return LExpr::Num(BigUint::ZERO);
+        return LExpr::Num(Natural::ZERO);
     };
     let mut e = monomial_to_expr(k, *v);
     for (k, v) in rest {
@@ -486,7 +486,7 @@ enum HeadIndex {
     MVar(NameId),
     Const(NameId),
     Proj(NameId, u32),
-    NatLit(BigUint),
+    NatLit(Natural),
     StrLit(slean_term::StrId),
     Sort,
     Lam,
@@ -505,7 +505,7 @@ fn head_index<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut e: ExprId) -> R<HeadInd
             ExprView::Sort(_) => HeadIndex::Sort,
             ExprView::Lam(..) => HeadIndex::Lam,
             ExprView::Pi(..) => HeadIndex::Pi,
-            ExprView::Nat(NatValue::Small(v)) => HeadIndex::NatLit(BigUint::from(v)),
+            ExprView::Nat(NatValue::Small(v)) => HeadIndex::NatLit(Natural::from(v)),
             ExprView::Nat(NatValue::Big(n)) => HeadIndex::NatLit(chk.st.nat(n).clone()),
             ExprView::Str(s) => HeadIndex::StrLit(s),
             ExprView::App(f, _) => {
@@ -572,7 +572,7 @@ fn add_atom<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: ExprId) ->
 
 /// `getNatValue? e` (`Nat.fromExpr?`, Lean/Meta/LitValues.lean): a raw literal, or
 /// `OfNat.ofNat` of one at `Nat`.
-pub(crate) fn from_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<BigUint>> {
+pub(crate) fn from_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<Natural>> {
     let e = crate::offset::consume_mdata(chk, e);
     if let Some(v) = raw_nat(chk, e) {
         return Ok(Some(v));
@@ -586,7 +586,7 @@ pub(crate) fn of_nat_value<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     ty_name: &'static str,
-) -> R<Option<(BigUint, ExprId)>> {
+) -> R<Option<(Natural, ExprId)>> {
     let Some(a) = match_app_meta(chk, e, "OfNat.ofNat", 3) else {
         return Ok(None);
     };
@@ -601,55 +601,43 @@ pub(crate) fn of_nat_value<C: ArenaCtx>(
 }
 
 /// A raw natural number literal's value.
-pub(crate) fn raw_nat<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<BigUint> {
+pub(crate) fn raw_nat<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<Natural> {
     match chk.st.expr_view(e) {
-        ExprView::Nat(NatValue::Small(v)) => Some(BigUint::from(v)),
+        ExprView::Nat(NatValue::Small(v)) => Some(Natural::from(v)),
         ExprView::Nat(NatValue::Big(n)) => Some(chk.st.nat(n).clone()),
         _ => None,
     }
 }
 
 /// `getIntValue? e` (Lean/Meta/LitValues.lean): an `Int` numeral, or `Neg.neg` of one.
-pub(crate) fn int_from_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<BigInt>> {
+pub(crate) fn int_from_expr<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+) -> R<Option<Integer>> {
     if let Some((n, _)) = of_nat_value(chk, e, "Int")? {
-        return Ok(Some(BigInt::from(n)));
+        return Ok(Some(Integer::from(n)));
     }
     let Some(a) = match_app_meta(chk, e, "Neg.neg", 3) else {
         return Ok(None);
     };
-    Ok(of_nat_value(chk, a[2], "Int")?.map(|(n, _)| -BigInt::from(n)))
+    Ok(of_nat_value(chk, a[2], "Int")?.map(|(n, _)| -Integer::from(n)))
 }
 
 /// `toExpr (i : Int)` and `mkIntLit i` (Lean/Expr.lean): `OfNat.ofNat Int n (instOfNat n)`, under
 /// `Neg.neg` at `Int.instNegInt` when negative.
-pub(crate) fn int_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, i: &BigInt) -> ExprId {
+pub(crate) fn int_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, i: &Integer) -> ExprId {
     let r = chk.st.mk_nat_lit(i.magnitude());
     let f = mk_const(chk, "OfNat.ofNat", &[LevelId::ZERO]);
     let int = mk_const(chk, "Int", &[]);
     let k = mk_const(chk, "instOfNat", &[]);
     let inst = chk.st.mk_app(k, r);
     let n = chk.st.mk_apps(f, &[int, r, inst]);
-    if i.sign() != num_bigint::Sign::Minus {
+    if !i.is_below_zero() {
         return n;
     }
     let neg = mk_const(chk, "Neg.neg", &[LevelId::ZERO]);
     let ni = mk_const(chk, "Int.instNegInt", &[]);
     chk.st.mk_apps(neg, &[int, ni, n])
-}
-
-/// `Int.ediv`/`Int.emod` (`/` and `%` on `Int`): the remainder in `[0, |b|)`; by zero, `0` and
-/// `a`.
-pub(crate) fn int_ediv_emod(a: BigInt, b: BigInt) -> (BigInt, BigInt) {
-    if b.sign() == num_bigint::Sign::NoSign {
-        return (BigInt::ZERO, a);
-    }
-    let babs = BigInt::from(b.magnitude().clone());
-    let mut r = &a % &babs;
-    if r.sign() == num_bigint::Sign::Minus {
-        r += &babs;
-    }
-    let q = (&a - &r) / &b;
-    (q, r)
 }
 
 /// `Structural.isInst*Nat` then `isDefEqI` with Lean's instance (`DefEq.isInst*Nat`).
@@ -688,10 +676,10 @@ fn is_inst_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &'static str, i: Ex
 /// `ToLinear.toLinearExpr e`
 fn to_linear_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: ExprId) -> R<LExpr> {
     match chk.st.expr_view(e) {
-        ExprView::Nat(NatValue::Small(n)) => Ok(LExpr::Num(BigUint::from(n))),
+        ExprView::Nat(NatValue::Small(n)) => Ok(LExpr::Num(Natural::from(n))),
         ExprView::Nat(NatValue::Big(n)) => Ok(LExpr::Num(chk.st.nat(n).clone())),
         ExprView::MData(_, x) => to_linear_expr(chk, st, x),
-        ExprView::Const(c, _) if c == name(chk, "Nat.zero") => Ok(LExpr::Num(BigUint::ZERO)),
+        ExprView::Const(c, _) if c == name(chk, "Nat.zero") => Ok(LExpr::Num(Natural::ZERO)),
         ExprView::App(..) | ExprView::MVar(_) => to_linear_visit(chk, st, e),
         _ => add_as_var(chk, st, e),
     }
@@ -1004,9 +992,9 @@ fn expr_lt<C: ArithHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bo
         (ExprView::Str(s), ExprView::Str(t)) => chk.st.str(s).as_bytes() < chk.st.str(t).as_bytes(),
         (x @ (ExprView::Nat(NatValue::Small(_)) | ExprView::Nat(NatValue::Big(_))), y) => {
             let nat = |chk: &Checker<'_, C>, v: ExprView| match v {
-                ExprView::Nat(NatValue::Small(k)) => BigUint::from(k),
+                ExprView::Nat(NatValue::Small(k)) => Natural::from(k),
                 ExprView::Nat(NatValue::Big(n)) => chk.st.nat(n).clone(),
-                _ => BigUint::ZERO,
+                _ => Natural::ZERO,
             };
             nat(chk, x) < nat(chk, y)
         }
@@ -1183,7 +1171,7 @@ fn lexpr_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &LExpr) -> ExprId {
         }
         LExpr::Var(i) => {
             let f = mk_const(chk, "Nat.Internal.Linear.Expr.var", &[]);
-            let l = mk_nat_lit(chk, &BigUint::from(*i));
+            let l = mk_nat_lit(chk, &Natural::from(*i));
             chk.st.mk_app(f, l)
         }
         LExpr::Add(a, b) => {
@@ -1294,11 +1282,11 @@ fn context_expr_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, atoms: &[ExprId], int:
         let leaf = mk_const(chk, "Lean.RArray.leaf", &[LevelId::ZERO]);
         if int {
             let n = mk_const(chk, "Int", &[]);
-            let z = int_to_expr(chk, &BigInt::ZERO);
+            let z = int_to_expr(chk, &Integer::ZERO);
             return chk.st.mk_apps(leaf, &[n, z]);
         }
         let n = nat(chk);
-        let z = mk_nat_lit(chk, &BigUint::ZERO);
+        let z = mk_nat_lit(chk, &Natural::ZERO);
         return chk.st.mk_apps(leaf, &[n, z]);
     }
     go(chk, atoms, 0, atoms.len(), int)
@@ -1407,7 +1395,7 @@ fn nat_simp_cnstr<C: ArithHost>(
     let ExprView::App(_, arg) = chk.st.expr_view(e) else {
         return Ok(None);
     };
-    let one = BigUint::from(1u32);
+    let one = Natural::ONE;
     let mut new: Option<(ExprId, ExprId)> = None;
     for (rel, thm) in [
         ("LE.le", "Nat.not_le_eq"),

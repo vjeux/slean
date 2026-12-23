@@ -7,7 +7,7 @@ use crate::decode::{self, TermSink};
 use crate::image::{Int, Nat};
 use slean_term::{
     BinderInfo, DataValue, ExprId, FVarId, KVMap, LevelId, LevelView, LevelsId, MDataId, NameId,
-    NatValue, Preresolved, SourceInfo, Substring, SyntaxId, SyntaxNode, TermsMut,
+    NatValue, Natural, Preresolved, SourceInfo, Substring, SyntaxId, SyntaxNode, TermsMut,
 };
 
 /// Decode into a `slean-term` store through `T`.
@@ -27,7 +27,8 @@ impl<T: TermsMut> TermsSink<'_, T> {
         match n {
             Nat::Small(v) => NatValue::Small(*v),
             Nat::Big(limbs) => {
-                NatValue::Big(self.0.intern_big_nat(slean_term::nat_from_limbs(limbs)))
+                let n = Natural::from_limbs(limbs.to_vec());
+                NatValue::Big(self.0.intern_big_nat(n))
             }
         }
     }

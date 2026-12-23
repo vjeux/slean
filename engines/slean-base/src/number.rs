@@ -49,6 +49,23 @@ impl Natural {
         mag::from_decimal(digits).map(Self::from_limbs)
     }
 
+    /// The number with these bytes, little-endian: `None` where a 0 stands above the others, with which
+    /// one number would have many spellings.
+    pub fn from_le_bytes(bytes: &[u8]) -> Option<Natural> {
+        if bytes.last() == Some(&0) {
+            return None;
+        }
+        let limb = |part: &[u8]| part.iter().rev().fold(0, |x, &b| x << 8 | u64::from(b));
+        Some(Self::from_limbs(bytes.chunks(8).map(limb).collect()))
+    }
+
+    /// The bytes, little-endian, without zeros above the others: none for 0.
+    pub fn to_le_bytes(&self) -> Vec<u8> {
+        let mut bytes: Vec<u8> = self.limbs().iter().flat_map(|x| x.to_le_bytes()).collect();
+        bytes.truncate(self.bits().div_ceil(8));
+        bytes
+    }
+
     /// The limbs, little-endian, without zeros above the others: none for 0.
     pub fn limbs(&self) -> &[u64] {
         match &self.0 {
@@ -123,6 +140,15 @@ impl Natural {
             return Natural(Word(n));
         }
         Self::from_limbs(mag::pow_mag(self.limbs(), e))
+    }
+
+    /// `Nat.powMod`: `self ^ e % m`, by products no longer than two of `m`.
+    pub fn pow_mod(&self, e: &Natural, m: &Natural) -> Natural {
+        let b = self % m;
+        (0..e.bits()).rev().fold(&Self::ONE % m, |r, i| {
+            let r = &r * &r % m;
+            if e.bit(i) { r * &b % m } else { r }
+        })
     }
 
     fn plus(&self, b: &Natural) -> Natural {
@@ -295,10 +321,13 @@ impl Shl<usize> for &Natural {
 impl Shr<usize> for &Natural {
     type Output = Natural;
     fn shr(self, k: usize) -> Natural {
-        match self.0 {
-            Word(n) => Natural(Word(if k < 64 { n >> k } else { 0 })),
-            _ => Natural::from_limbs(mag::shr_mag(self.limbs(), k)),
+        // (a word or less is left: proofs that go through a number's words ask for many)
+        if self.bits() <= k.saturating_add(64) {
+            let limb = |i: usize| self.limbs().get(i).copied().unwrap_or(0);
+            let two = u128::from(limb(k / 64 + 1)) << 64 | u128::from(limb(k / 64));
+            return Natural(Word((two >> (k % 64)) as u64));
         }
+        Natural::from_limbs(mag::shr_mag(self.limbs(), k))
     }
 }
 
@@ -369,15 +398,6 @@ impl Integer {
         (q - sign, r + Self::from(b.magnitude.clone()))
     }
 
-    /// `Int.fdiv` and `Int.fmod`, which round down.
-    pub fn fdiv_fmod(&self, b: &Integer) -> (Integer, Integer) {
-        let (q, r) = self.tdiv_tmod(b);
-        if r.is_zero() || b.is_zero() || r.below_zero == b.below_zero {
-            return (q, r);
-        }
-        (q - Self::ONE, r + b)
-    }
-
     fn plus(&self, b: &Integer) -> Integer {
         if self.below_zero == b.below_zero {
             Self::new(self.below_zero, &self.magnitude + &b.magnitude)
@@ -411,6 +431,13 @@ impl From<Natural> for Integer {
 impl From<i64> for Integer {
     fn from(n: i64) -> Integer {
         Integer::new(n < 0, n.unsigned_abs().into())
+    }
+}
+
+impl Neg for &Integer {
+    type Output = Integer;
+    fn neg(self) -> Integer {
+        -self.clone()
     }
 }
 
@@ -507,6 +534,10 @@ mod tests {
             assert_eq!(x.bits(), 128 - a.leading_zeros() as usize);
             assert_eq!(x.log2(), a.checked_ilog2().unwrap_or(0) as usize);
             assert_eq!(x.is_zero(), a == 0);
+            let bytes = &a.to_le_bytes()[..x.bits().div_ceil(8)];
+            assert_eq!(x.to_le_bytes(), bytes);
+            assert_eq!(Natural::from_le_bytes(bytes), Some(x.clone()));
+            assert_eq!(Natural::from_le_bytes(&[bytes, &[0]].concat()), None);
             for k in [0, 1, 31, 63, 64, 65, 127, 128, 1000] {
                 assert_eq!(
                     &x >> k,
@@ -521,6 +552,22 @@ mod tests {
                 assert_eq!(x.bit(k), k < 128 && a >> k & 1 == 1);
             }
             assert_eq!((x.pow(0), x.pow(1)), (Natural::ONE, x.clone()));
+            for (e, m) in [
+                (0, 0),
+                (0, 1),
+                (0, 9),
+                (3, 0),
+                (5, 1),
+                (13, 1 << 64),
+                (77, 10u128.pow(25)),
+            ] {
+                let (e, m) = (Natural::from(e as u64), natural(m));
+                assert_eq!(
+                    x.pow_mod(&e, &m),
+                    x.pow(e.low_u64() as usize) % &m,
+                    "{x} ^ {e} % {m}"
+                );
+            }
             assert_eq!(x.pow(3), &x * &x * &x);
             for (b, y) in edges().into_iter().map(|b| (b, natural(b))) {
                 assert_eq!((x.cmp(&y), x == y), (a.cmp(&b), a == b));
@@ -588,12 +635,6 @@ mod tests {
                 let (ediv, emod) = (a.checked_div_euclid(b), a.checked_rem_euclid(b));
                 let e = (integer(ediv.unwrap_or(0)), integer(emod.unwrap_or(a)));
                 assert_eq!(x.ediv_emod(&y), e, "{a} by {b}");
-                // the greatest `q` with `q·b` no farther from 0 than `a` on `b`'s side
-                let f = match (tdiv, tmod) {
-                    (Some(q), Some(r)) if r != 0 && (r < 0) != (b < 0) => (q - 1, r + b),
-                    (q, r) => (q.unwrap_or(0), r.unwrap_or(a)),
-                };
-                assert_eq!(x.fdiv_fmod(&y), (integer(f.0), integer(f.1)));
             }
         }
         assert_eq!(Integer::from(i64::MIN).to_string(), i64::MIN.to_string());

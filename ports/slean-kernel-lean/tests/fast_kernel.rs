@@ -32,6 +32,7 @@ const EXCEPTION_ENV: &str = "fast_kernel_exception_env.lean";
 const WIDE_RECURSOR: &str = "fast_kernel_wide_recursor.lean";
 const NAT_SIZE: &str = "fast_kernel_nat_size.lean";
 const NAT_TINY: &str = "fast_kernel_nat_tiny.lean";
+const NAT_OPERANDS: &str = "fast_kernel_nat_operands.lean";
 const MANY_CONSTANTS: &str = "fast_kernel_many_constants.lean";
 const DEPTH: &str = "fast_kernel_depth.lean";
 const DEPTH_COUNT: &str = "fast_kernel_depth_count.lean";
@@ -1055,7 +1056,8 @@ fn numerals_are_bounded_as_lean_bounds_them() {
 /// every numeral as Lean's kernel does, a small one included (one written in a declaration, the
 /// results of `Nat.succ`, `Nat.add`, `Nat.sub` and `Nat.mul`), and the variable is read as Lean
 /// reads it (`strtoull`): white space and a sign before the digits are taken, anything after them
-/// leaves the default, a negative number wraps around. Stock Lean v4.36.0's output under each value.
+/// leaves the default, a negative number wraps around. A power and a shift are refused by their operands'
+/// sizes, whatever the result's. Stock Lean v4.36.0's output under each value.
 #[test]
 fn small_numerals_are_bounded_as_lean_bounds_them() {
     let Some(lean) = lean() else { return };
@@ -1073,6 +1075,8 @@ fn small_numerals_are_bounded_as_lean_bounds_them() {
         let got = run(&lean, NAT_TINY, &[("LEAN_NAT_MAX_SIZE", value.into())]);
         assert_eq!(got, out, "LEAN_NAT_MAX_SIZE={value:?}");
     }
+    let got = run(&lean, NAT_OPERANDS, &[("LEAN_NAT_MAX_SIZE", "9".into())]);
+    assert_eq!(got, expected(NAT_OPERANDS));
 }
 
 /// spec 014 FR15, FR31: a declaration with a term nested past the scope's recursion depth is

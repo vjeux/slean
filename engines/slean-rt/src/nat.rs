@@ -7,8 +7,8 @@
 
 use lean_obj::{Int, Nat, Value};
 use slean_base::mag::{
-    add_mag_into, and_mag, bit_length, cmp_mag, divrem_mag, gcd_mag, mul_mag, mul_mag_into, or_mag,
-    pow_mag, shl_mag, shr_mag, sub_mag_into, xor_mag,
+    add_mag_into, and_mag, bit_length, cmp_mag, divrem_mag, gcd_mag, mul_mag_into, or_mag, pow_mag,
+    shl_mag, shr_mag, sub_mag_into, xor_mag,
 };
 use slean_base::number::{Integer, Natural};
 use slean_rt_core::nat::mpz_len;
@@ -248,17 +248,8 @@ pub fn powmod(b: &Nat, e: &Nat, m: &Nat) -> Nat {
     if m.to_small() == Some(0) {
         return pow(b, e);
     }
-    let m = mag(m);
-    let mut base = divrem_mag(&mag(b), &m).1;
-    let e = mag(e);
-    let mut result = divrem_mag(&[1], &m).1;
-    for i in 0..bit_length(&e) {
-        if (e[i / 64] >> (i % 64)) & 1 == 1 {
-            result = divrem_mag(&mul_mag(&result, &base), &m).1;
-        }
-        base = divrem_mag(&mul_mag(&base, &base), &m).1;
-    }
-    of(&result)
+    let [b, e, m] = [b, e, m].map(Natural::from);
+    Nat::from(&b.pow_mod(&e, &m))
 }
 
 /// `Nat.gcd a b` (`lean_nat_gcd`).
@@ -298,96 +289,84 @@ pub fn big_u64_to_nat(n: u64) -> Nat {
 // ---------------------------------------------------------------------------------------------
 // Int
 
-/// The number that `i` is.
-fn integer(i: &Int) -> Integer {
-    match i.parts() {
-        Some((neg, limbs)) => Integer::new(neg, Natural::from_limbs(limbs.to_vec())),
-        None => Integer::from(i.to_small().expect("an Int without parts is boxed")),
-    }
-}
-
-fn of_integer(n: &Integer) -> Int {
-    Int::from_parts(n.is_below_zero(), n.magnitude().limbs())
-}
-
 /// `Int.toNat` of a big non-negative integer (`lean_big_int_to_nat`).
 pub fn big_int_to_nat(a: &Int) -> Nat {
-    of(integer(a).magnitude().limbs())
+    of(Integer::from(a).magnitude().limbs())
 }
 
 /// A `usize` too big for a boxed `Int` (`lean_big_size_t_to_int`).
 pub fn big_size_t_to_int(n: usize) -> Int {
-    of_integer(&Natural::from(n).into())
+    Int::from(&Natural::from(n).into())
 }
 
 /// An `i64` too big for a boxed `Int` (`lean_big_int64_to_int`).
 pub fn big_int64_to_int(n: i64) -> Int {
-    of_integer(&n.into())
+    Int::from(&n.into())
 }
 
 /// `-a` for a big `a` (`lean_int_big_neg`).
 pub fn int_big_neg(a: &Int) -> Int {
-    of_integer(&-integer(a))
+    Int::from(&-Integer::from(a))
 }
 
 /// `a + b` (`lean_int_big_add`).
 pub fn int_big_add(a: &Int, b: &Int) -> Int {
-    of_integer(&(integer(a) + integer(b)))
+    Int::from(&(Integer::from(a) + Integer::from(b)))
 }
 
 /// `a - b` (`lean_int_big_sub`).
 pub fn int_big_sub(a: &Int, b: &Int) -> Int {
-    of_integer(&(integer(a) - integer(b)))
+    Int::from(&(Integer::from(a) - Integer::from(b)))
 }
 
 /// `a * b` (`lean_int_big_mul`).
 pub fn int_big_mul(a: &Int, b: &Int) -> Int {
-    let (x, y) = (integer(a), integer(b));
+    let (x, y) = (Integer::from(a), Integer::from(b));
     check_bits((x.magnitude().bits() + y.magnitude().bits()).saturating_sub(1));
-    of_integer(&(x * y))
+    Int::from(&(x * y))
 }
 
 /// `Int.div a b` (T-division, rounding toward zero), 0 for `b = 0` (`lean_int_big_div`).
 pub fn int_big_div(a: &Int, b: &Int) -> Int {
-    of_integer(&integer(a).tdiv_tmod(&integer(b)).0)
+    Int::from(&Integer::from(a).tdiv_tmod(&Integer::from(b)).0)
 }
 
 /// `Int.mod a b` (T-rounding), `a` itself for `b = 0` (`lean_int_big_mod`).
 pub fn int_big_mod(a: &Int, b: &Int) -> Int {
-    let d = integer(b);
+    let d = Integer::from(b);
     if d.is_zero() {
         return a.clone();
     }
-    of_integer(&integer(a).tdiv_tmod(&d).1)
+    Int::from(&Integer::from(a).tdiv_tmod(&d).1)
 }
 
 /// `a / b` (Euclidean), 0 for `b = 0` (`lean_int_big_ediv`).
 pub fn int_big_ediv(a: &Int, b: &Int) -> Int {
-    of_integer(&integer(a).ediv_emod(&integer(b)).0)
+    Int::from(&Integer::from(a).ediv_emod(&Integer::from(b)).0)
 }
 
 /// `a % b` (Euclidean), `a` itself for `b = 0` (`lean_int_big_emod`).
 pub fn int_big_emod(a: &Int, b: &Int) -> Int {
-    let d = integer(b);
+    let d = Integer::from(b);
     if d.is_zero() {
         return a.clone();
     }
-    of_integer(&integer(a).ediv_emod(&d).1)
+    Int::from(&Integer::from(a).ediv_emod(&d).1)
 }
 
 /// `a == b` when one of them is big (`lean_int_big_eq`): a boxed integer never equals a big one.
 pub fn int_big_eq(a: &Int, b: &Int) -> bool {
-    a.parts().is_some() && b.parts().is_some() && integer(a) == integer(b)
+    a.parts().is_some() && b.parts().is_some() && Integer::from(a) == Integer::from(b)
 }
 
 /// `a ≤ b` when one of them is big (`lean_int_big_le`).
 pub fn int_big_le(a: &Int, b: &Int) -> bool {
-    integer(a) <= integer(b)
+    Integer::from(a) <= Integer::from(b)
 }
 
 /// `a < b` when one of them is big (`lean_int_big_lt`).
 pub fn int_big_lt(a: &Int, b: &Int) -> bool {
-    integer(a) < integer(b)
+    Integer::from(a) < Integer::from(b)
 }
 
 /// `0 ≤ a` for a big `a` (`lean_int_big_nonneg`).
@@ -425,7 +404,7 @@ pub fn usize_of_big_nat(a: &Nat) -> usize {
 /// `Int64.ofInt a` for a big `a` (`lean_int64_of_big_int`; the 8-, 16- and 32-bit and `ISize`
 /// forms truncate it).
 pub fn int64_of_big_int(a: &Int) -> i64 {
-    let b = integer(a);
+    let b = Integer::from(a);
     low64(b.is_below_zero(), b.magnitude().limbs()) as i64
 }
 
@@ -552,7 +531,7 @@ pub fn trailing_zeros(a: &Nat) -> Nat {
 /// `Int.trailingZeros a` (`lean_int_trailing_zeros`): of its magnitude (a negative number's two's
 /// complement has the same), 0 for 0.
 pub fn int_trailing_zeros(a: &Int) -> Nat {
-    Nat::small(mag_trailing_zeros(integer(a).magnitude().limbs()))
+    Nat::small(mag_trailing_zeros(Integer::from(a).magnitude().limbs()))
 }
 
 /// `Nat.extendedGcd a b` (`lean_nat_extended_gcd`): `extendedGcd.go a 1 0 b 0 1`
@@ -562,7 +541,7 @@ pub fn int_trailing_zeros(a: &Int) -> Nat {
 /// both below 2^16), GMP returns the same coefficients: outside those cases the last Euclidean
 /// quotient is at least two, so these satisfy the bounds that make GMP's unique (object.cpp).
 pub fn extended_gcd(a: &Nat, b: &Nat) -> lean_obj::Obj {
-    let number = |n: &Nat| Integer::from(Natural::from_limbs(mag(n).to_vec()));
+    let number = |n: &Nat| Integer::from(Natural::from(n));
     // (r, s, t) and (r', s', t'), as `go r s t r' s' t'`
     let (mut r, mut s, mut t) = (number(a), Integer::ONE, Integer::ZERO);
     let (mut r2, mut s2, mut t2) = (number(b), Integer::ZERO, Integer::ONE);
@@ -576,9 +555,9 @@ pub fn extended_gcd(a: &Nat, b: &Nat) -> lean_obj::Obj {
     lean_obj::Obj::new_ctor(
         0,
         [
-            of(r2.magnitude().limbs()).into_obj(),
-            of_integer(&s2).into_obj(),
-            of_integer(&t2).into_obj(),
+            Nat::from(r2.magnitude()).into_obj(),
+            Int::from(&s2).into_obj(),
+            Int::from(&t2).into_obj(),
         ],
         0,
     )

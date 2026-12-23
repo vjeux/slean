@@ -1453,7 +1453,7 @@ pub(crate) struct Promoted {
     zeta_delta: Vec<lean_types::lean::expr::FVarId>,
     /// The exponents past `exponentiation.threshold` the call met where `checkExponent` warns (a
     /// reduction's, a `reducePow` simproc's under `warnExponents`).
-    exponents: Vec<slean_term::BigUint>,
+    exponents: Vec<slean_term::Natural>,
 }
 
 /// The messages a promoted call traced, each with its class, and the context they print in: the
@@ -1745,7 +1745,7 @@ fn apply_answer(
         }
         // `checkExponent`'s warning, logged once (`logMessageKind`) as Meta's run logs it.
         for n in exponents {
-            let n = super::nat_of(&n);
+            let n = lean_obj::Nat::from(&n);
             crate::env::safe_exponentiation::check_exponent(m.inner_mut(), n, true)?;
         }
     }

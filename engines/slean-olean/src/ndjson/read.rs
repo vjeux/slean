@@ -1282,7 +1282,8 @@ fn fix_up(
                     return false;
                 }
                 let digits = &c.ar.text[r.b as usize..(r.b + r.c) as usize];
-                let Some(v) = BigUint::parse_bytes(digits.as_bytes(), 10) else {
+                let v = Natural::from_decimal(digits.as_bytes());
+                let Some(v) = v.filter(|v| v.to_u64().is_none()) else {
                     return false;
                 };
                 r.a = b.intern_big_nat(v).0;
@@ -1838,7 +1839,7 @@ impl<'s, 'm> Load<'s, 'm> {
             }
             ERec::NatSmall(v) => self.b.mk_nat_small(v),
             ERec::NatBig(s) => {
-                let v = BigUint::parse_bytes(ar.str(s).as_bytes(), 10)
+                let v = Natural::from_decimal(ar.str(s).as_bytes())
                     .ok_or_else(|| "invalid natural number literal".to_string())?;
                 self.b.mk_nat_lit(&v)
             }

@@ -22,11 +22,7 @@ fn overflow_mul_matches_big() {
         (0, usize::MAX),
     ] {
         let want = Natural::from(a) * Natural::from(b);
-        assert_eq!(
-            n::overflow_mul(a, b),
-            Nat::from_limbs(want.limbs()),
-            "{a} {b}"
-        );
+        assert_eq!(n::overflow_mul(a, b), Nat::from(&want), "{a} {b}");
     }
 }
 

@@ -16,8 +16,8 @@ use crate::raw::{Error, Pack};
 use crate::tables::{Most, number};
 use crate::write::Section;
 use slean_term::{
-    BigUint, DataValue, ExprId, ExprView, KVMap, LevelId, LevelNode, LevelView, LevelsId, MDataId,
-    NameId, NameNode, NameView, NatId, NatValue, Preresolved, SourceInfo, StrId, Substring,
+    DataValue, ExprId, ExprView, KVMap, LevelId, LevelNode, LevelView, LevelsId, MDataId, NameId,
+    NameNode, NameView, NatId, NatValue, Natural, Preresolved, SourceInfo, StrId, Substring,
     SyntaxId, SyntaxNode, Terms, TermsMut,
 };
 
@@ -261,7 +261,7 @@ pub fn sections<T: Terms>(
         offsets_section(
             SectionKind::Nat,
             most,
-            (0..counts.nats).map(|i| t.nat(NatId(i)).to_bytes_le()),
+            (0..counts.nats).map(|i| t.nat(NatId(i)).to_le_bytes()),
         )?,
         offsets_section(
             SectionKind::MData,
@@ -504,6 +504,12 @@ fn exprs_of(pack: &Pack) -> Result<(slean_term::rows::ExprSection<'_>, u32), Err
     Ok((rows, n))
 }
 
+/// The big natural of these bytes, little-endian: `None` for one below `2^64`, which a pack holds where it
+/// is used, and for one with a zero byte on top.
+fn big_natural(bytes: &[u8]) -> Option<Natural> {
+    Natural::from_le_bytes(bytes).filter(|n| n.to_u64().is_none())
+}
+
 /// A pack's term tables, read with every index checked.
 #[derive(Clone, Copy)]
 pub struct TermTables<'a> {
@@ -701,9 +707,12 @@ impl<'a> TermTables<'a> {
             .collect()
     }
 
-    /// Big natural `id`.
-    pub fn nat(&self, id: u32) -> Result<BigUint, Error> {
-        Ok(BigUint::from_bytes_le(self.nats.get(id)?))
+    /// Big natural `id` ([`big_natural`]).
+    pub fn nat(&self, id: u32) -> Result<Natural, Error> {
+        big_natural(self.nats.get(id)?).ok_or(Error::Range {
+            table: SectionKind::Nat,
+            id: id.into(),
+        })
     }
 
     fn rec(&self, o: &Offsets<'a>, id: u32) -> Result<Rec<'a>, Error> {
@@ -1115,7 +1124,7 @@ mod tests {
                 b.intern_levels(&[LevelId::ZERO; 100]);
             }
             SectionKind::Nat => {
-                b.intern_big_nat(BigUint::from_bytes_le(&[1; 400]));
+                b.mk_nat_from_limbs(&[1; 50]);
             }
             SectionKind::MData => {
                 b.intern_mdata(KVMap(vec![(n, DataValue::Bool(true)); 200]));
@@ -1132,6 +1141,26 @@ mod tests {
         b.give_back();
         drop(b);
         store.freeze()
+    }
+
+    /// spec 014 FR92: a number has one form in a pack, so that equal literals are one term: below 2^64 it
+    /// stands where it is used, and its row in the table of big ones is refused, as is one with a zero
+    /// byte on top.
+    #[test]
+    fn a_big_number_has_one_row() {
+        let two_64 = [&[0; 8][..], &[1]].concat();
+        let n = Natural::from_limbs(vec![0, 1]);
+        assert_eq!(big_natural(&two_64), Some(n.clone()));
+        assert_eq!(n.to_le_bytes(), two_64);
+        for bytes in [
+            &[][..],
+            &[5],
+            &[255; 8],
+            &[0; 9],
+            &[&two_64[..], &[0]].concat(),
+        ] {
+            assert_eq!(big_natural(bytes), None, "{bytes:?}");
+        }
     }
 
     /// spec 017 FR71: a table of strings, level lists, big naturals, metadata or syntax that ends

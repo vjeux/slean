@@ -60,7 +60,7 @@ fn hash_consing_and_metadata() {
     let f = b.mk_fvar(FVarId(7));
     assert!(b.expr(f).has_fvar());
     let big = b.mk_nat_from_limbs(&[1, 2]);
-    let big2 = b.mk_nat_lit(&nat_from_limbs(&[1, 2]));
+    let big2 = b.mk_nat_from_limbs(&[1, 2]);
     assert_eq!(big, big2);
     assert!(matches!(
         b.expr_view(big),
@@ -517,67 +517,5 @@ fn a_store_keeps_its_index_across_freezes_and_thaws() {
         store = frozen
             .thaw()
             .unwrap_or_else(|_| panic!("a store built in memory thaws"));
-    }
-}
-
-/// spec 014 FR92: the arithmetic of long literals is num-bigint's, below and above the lengths at
-/// which other algorithms take over, and `gcd` is Euclid's by num-bigint's division.
-#[test]
-fn long_literals_compute_as_short_ones() {
-    let mut s = 0x9e37_79b9_7f4a_7c15u64;
-    let mut number = |limbs: usize| {
-        let limbs: Vec<u64> = (0..limbs)
-            .map(|_| {
-                s ^= s << 13;
-                s ^= s >> 7;
-                s ^= s << 17;
-                if s % 5 == 0 { 0 } else { s }
-            })
-            .collect();
-        nat_from_limbs(&limbs) + 1u32
-    };
-    let euclid = |a: &BigUint, b: &BigUint| {
-        let (mut a, mut b) = (a.clone(), b.clone());
-        while b.bits() > 0 {
-            (a, b) = (b.clone(), a % b);
-        }
-        a
-    };
-    for (n, m) in [
-        (0, 0),
-        (1, 1),
-        (2, 1),
-        (1, 40),
-        (40, 41),
-        (90, 71),
-        (16383, 16390),
-        (16385, 16384),
-    ] {
-        let (a, b) = (number(n), number(m));
-        assert!(nat_mul(&a, &b) == &a * &b, "{n} and {m} limbs");
-        if n < 100 {
-            let c = number(n / 3);
-            for (a, b) in [(&a * &c, &b * &c), (a.clone(), &a * &b), (a, b)] {
-                assert!(nat_gcd(&a, &b) == euclid(&a, &b), "{n} and {m} limbs");
-                assert!(nat_gcd(&b, &a) == euclid(&a, &b), "{m} and {n} limbs");
-            }
-        }
-    }
-    let zero = BigUint::default();
-    let a = number(9);
-    assert_eq!((nat_gcd(&zero, &a), nat_gcd(&a, &zero)), (a.clone(), a));
-    assert_eq!(nat_gcd(&zero, &zero), zero);
-    for (b, e) in [
-        (0u64, 5),
-        (7, 0),
-        (1, u32::MAX),
-        (2, 3_000_000),
-        (3, 2_100_000),
-    ] {
-        assert!(nat_pow(&b.into(), e) == BigUint::from(b).pow(e), "{b}^{e}");
-    }
-    for (limbs, e) in [(3, 21_000), (100, 700)] {
-        let b = number(limbs);
-        assert!(nat_pow(&b, e) == b.pow(e), "{limbs} limbs, to the {e}");
     }
 }

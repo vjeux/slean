@@ -1475,7 +1475,7 @@ impl Builder<'_> {
         if let Some(n) = self.m.nats.get(id as usize) {
             return Ok(n);
         }
-        let n = Nat::from_limbs(&self.tt.nat(id)?.to_u64_digits());
+        let n = Nat::from(&self.tt.nat(id)?);
         Ok(self.m.nats.set(id as usize, n))
     }
 

@@ -333,7 +333,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
         match n {
             NatValue::Small(v) => self.nat_small(v),
             NatValue::Big(id) => {
-                let limbs = self.t.nat(id).iter_u64_digits().collect();
+                let limbs = self.t.nat(id).limbs().to_vec();
                 self.push(EncNode::Mpz(false, limbs))
             }
         }
@@ -350,7 +350,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
         }
         let limbs: Vec<u64> = match mag {
             NatValue::Small(m) => vec![m],
-            NatValue::Big(id) => self.t.nat(id).iter_u64_digits().collect(),
+            NatValue::Big(id) => self.t.nat(id).limbs().to_vec(),
         };
         self.push(EncNode::Mpz(neg, limbs))
     }
@@ -525,9 +525,8 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 (9, vec![self.ctor(0, vec![cn], vec![])], of, None)
             }
             ExprView::Nat(NatValue::Big(id)) => {
-                let digits: Vec<u64> = self.t.nat(id).iter_u64_digits().collect();
+                let of = ExprOf::Lit(nat_hash(self.t.nat(id).limbs(), v4_37));
                 let cn = self.nat_value(NatValue::Big(id));
-                let of = ExprOf::Lit(nat_hash(&digits, v4_37));
                 (9, vec![self.ctor(0, vec![cn], vec![])], of, None)
             }
             ExprView::Str(s) => {

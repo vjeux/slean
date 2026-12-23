@@ -17,8 +17,6 @@ libc	slean-olean slean-olean-abi slean-os slean-rt-core slean-term	-	the system'
 memchr	slean-lake slean-olean	-	nothing that shows: where a byte is	review
 memmap2	slean-olean	-	whether a mapped file is shared or private	the `SAFETY` comments where it's mapped
 nix	slean-driver slean-lake slean-lean slean-olean	fs poll process resource signal time user	the system's calls	specs/044-session-isolated-refs/os-surface.tsv lists them
-num-bigint	slean-kernel slean-kernel-lean slean-meta-arena slean-term	-	how fast the kernel and `Meta` calculate with big numbers	nothing: it goes, for the runtime's own arithmetic (slean-base `mag`)
-num-traits	slean-kernel slean-meta-arena	-	as num-bigint	nothing: it goes
 object	slean-ir	archive coff elf macho pe read_core std	which programs and libraries our linker's step can read	the system's linker reads the same ones
 proc-macro2	lean-abi lean-obj-macros	-	the glue to compiled Lean code	spec 016; `xtask abi-verify`
 quote	lean-abi lean-obj-macros	-	the glue to compiled Lean code	spec 016; `xtask abi-verify`

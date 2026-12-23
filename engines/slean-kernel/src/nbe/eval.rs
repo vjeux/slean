@@ -182,7 +182,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Shape::NatSmall(v) => self.mk_nat_small(v),
             Shape::NatBig(id) => {
                 let v = self.st.nat(id).clone();
-                self.mk_nat(&v)
+                self.mk_nat(v)
             }
             Shape::Str(s) => {
                 // A string of a theorem value decoded into the overlay is already there.

@@ -1,7 +1,7 @@
 //! Arithmetic on the magnitudes of big numbers: little-endian `u64` limbs without leading zeros
-//! (zero has none). The runtime's `Nat` and `Int` compute with it, and so do the kernel and `Meta`
-//! where num-bigint's algorithm is too slow for the numbers proofs have (`gcd`: spec 014 FR92).
-//! Lean computes with GMP in all three; the results are the same for every input (spec 010 FR2).
+//! (zero has none). Compiled code, the terms, the kernel and `Meta` compute with it, most of them by the
+//! numbers of [`number`](crate::number) (spec 014 FR92). Lean computes with GMP in all of them; the
+//! results are the same for every input (spec 010 FR2).
 
 use core::cmp::Ordering as Ord;
 
@@ -430,28 +430,26 @@ pub fn bit(a: &[u64], i: usize) -> bool {
     a.get(i / 64).is_some_and(|l| l >> (i % 64) & 1 == 1)
 }
 
-/// `base ^ e`: its odd part by repeated squaring, and a shift for the powers of two, however big
-/// (as GMP's `mpz_pow_ui` does). Zero to the zeroth power is one, as in Lean.
-pub fn pow_mag(base: &[u64], mut e: usize) -> Vec<u64> {
-    let zeros = base.iter().take_while(|&&w| w == 0).count();
-    if zeros == base.len() {
-        return if e == 0 { vec![1] } else { Vec::new() };
-    }
+/// `base ^ e`: its odd part by repeated squaring, from the top bit of `e` on, so that every other product
+/// is one by the base; and a shift for the powers of two, however big (as GMP's `mpz_pow_ui` does). Zero
+/// to the zeroth power is one, as in Lean.
+pub fn pow_mag(base: &[u64], e: usize) -> Vec<u64> {
+    let Some(top) = e.checked_ilog2() else {
+        return vec![1];
+    };
+    let Some(zeros) = base.iter().position(|&w| w != 0) else {
+        return Vec::new();
+    };
     let twos = 64 * zeros + base[zeros].trailing_zeros() as usize;
-    let shift = twos * e;
-    let mut result = vec![1u64];
-    let mut b = shr_mag(base, twos);
-    while e > 0 {
-        if e & 1 == 1 {
-            result = mul_mag(&result, &b);
-        }
-        e >>= 1;
-        if e > 0 {
-            b = mul_mag(&b, &b);
+    let odd = shr_mag(base, twos);
+    let mut r = odd.clone();
+    for i in (0..top).rev() {
+        r = mul_mag(&r, &r);
+        if e >> i & 1 == 1 {
+            r = mul_mag(&r, &odd);
         }
     }
-    trim(&mut result);
-    shl_mag(&result, shift)
+    shl_mag(&r, twos * e)
 }
 
 #[cfg(test)]
@@ -524,6 +522,10 @@ mod tests {
         assert_eq!(pow_mag(&[], 5), Vec::<u64>::new());
         assert_eq!(pow_mag(&[0, 0], 5), Vec::<u64>::new());
         assert_eq!(pow_mag(&[1], usize::MAX), vec![1]);
-        assert_eq!(pow_mag(&[3], 5), vec![243]);
+        for e in 0..40 {
+            let right = vec![7u64.pow(3) << 10; 1].repeat(e);
+            let right = right.iter().fold(vec![1], |r, &x| mul_mag(&r, &[x]));
+            assert_eq!(pow_mag(&[7u64.pow(3) << 10], e), right);
+        }
     }
 }
