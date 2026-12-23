@@ -341,12 +341,18 @@ fn results_returned_in_registers_run_as_the_c_built_ones() {
          @[noinline] def tick (k : Nat) : StateM (Nat × Nat) Nat := do\n  \
            let (a, b) ← get\n  set (b, (a + b + k) % 1000003)\n  return a\n\
          @[noinline] def rot (p : Nat × String × Nat) : String × Nat × Nat := (p.2.1, p.2.2, p.1)\n\
+         structure S7 where\n  (a b c d e f g : Nat)\n\
+         structure S8 where\n  (a b c d e f g h : Nat)\n\
+         @[noinline] def seven (k : Nat) : S7 := ⟨k, k + 1, k + 2, k + 3, k + 4, k + 5, k + 6⟩\n\
+         @[noinline] def eight (k : Nat) : S8 := ⟨k, k + 1, k + 2, k + 3, k + 4, k + 5, k + 6, k + 7⟩\n\
          def run (n : Nat) : Nat × Nat × Nat × String := Id.run do\n  \
            let mut acc := 0\n  let mut errs := 0\n  let mut st : Nat × Nat := (1, 1)\n  \
            for i in [0:n] do\n    \
              match next i 5 with\n    | some y => acc := acc + y % 1000\n    | none => acc := acc + 1\n    \
              match check i 3 with\n    | .ok y => acc := acc + y % 997\n    | .error e => errs := errs + e.length\n    \
-             let (r, st') := (tick i).run st\n    st := st'\n    acc := acc + r % 13\n  \
+             let (r, st') := (tick i).run st\n    st := st'\n    acc := acc + r % 13\n    \
+             let ⟨a, _, c, _, _, _, g⟩ := seven i\n    acc := acc + (a * c + g) % 11\n    \
+             let ⟨a, _, c, _, _, _, _, h⟩ := eight i\n    acc := acc + (a * c + h) % 7\n  \
            let (s, b, c) := rot (n, toString errs, acc)\n  \
            return (acc, errs, b + c + st.1 + st.2, s)\n\
          def main (args : List String) : IO Unit := do\n  \
@@ -373,10 +379,18 @@ fn results_returned_in_registers_run_as_the_c_built_ones() {
         None,
     )
     .unwrap();
+    // (seven fields come back in registers, eight don't: with one more than there is room for, the module would be compiled
+    // from its C)
     #[cfg(target_arch = "x86_64")]
-    for f in ["lp_mvpkg_next", "lp_mvpkg_check"] {
-        assert!(
+    for (f, in_registers) in [
+        ("lp_mvpkg_next", true),
+        ("lp_mvpkg_check", true),
+        ("lp_mvpkg_seven", true),
+        ("lp_mvpkg_eight", false),
+    ] {
+        assert_eq!(
             names_symbol(&object, &format!("{f}$mv")),
+            in_registers,
             "{f}'s internal entry returning in registers"
         );
     }
