@@ -27,3 +27,7 @@ xxhash-rust = { workspace = true, features = ["xxh3"] }
 nix = { workspace = true, features = ["signal", "process", "resource", "sched", "mount", "user", "fs"] }
 signal-hook = { workspace = true }
 wait4 = { workspace = true }
+
+[dev-dependencies]
+# `term`: nix has `posix_spawn_file_actions_addopen` with it
+nix = { workspace = true, features = ["term"] }
