@@ -1828,10 +1828,15 @@ impl Jit {
         self.declare_import(&format!("{sym}{AT}{:x}", p.expose_provenance()), sig)
     }
 
-    /// Declares the function `d` as defined by this compiler, under its C symbol.
+    /// Declares the function `d` as defined by this compiler, under its C symbol. A function that only this module calls
+    /// has a `$` in its symbol, which no name that a declaration is exported as can have: another module may export one
+    /// as `d`'s symbol, and the calls of that one would go to `d`.
     fn declare_defined(&mut self, d: &Decl, linkage: Linkage) -> Result<(), String> {
-        let sym = self.c_name(d);
+        let mut sym = self.c_name(d);
         self.means_exported(d.name(), &sym);
+        if linkage == Linkage::Local {
+            sym.push('$');
+        }
         let how = self.convention(d, false);
         let id = self
             .m()

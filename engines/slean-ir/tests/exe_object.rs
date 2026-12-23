@@ -3073,6 +3073,56 @@ def main (args : List String) : IO Unit := do
     assert_eq!(got, want);
 }
 
+/// spec 046 FR7: the copies made for known closures are the object's own: another module's function that is exported as a
+/// copy's symbol is called where it is meant. (A call of `other` ran the copy, and a program printed something else than
+/// stock Lean's.) A copy has parameters: `only`, which takes the closure alone, has none, and its module's object is
+/// written all the same.
+#[test]
+fn a_copy_is_not_another_modules_function() {
+    let other = r#"@[noinline] def times3 (n : Nat) : Nat := n * 3
+@[export l_twice___slean__spec__0_times3, noinline] def other (n : Nat) : Nat := n + 7
+@[export l_twice___slean__spec__0_times3___boxed___copy, noinline] def another (n : Nat) : Nat := n + 8
+"#;
+    let main = r#"import Other
+set_option compiler.extract_closed false
+@[noinline] def twice (f : Nat → Nat) (n : Nat) : Nat := f (f n)
+@[noinline] def nine (n : Nat) : Nat := twice times3 n
+@[noinline] def only (f : Nat → Nat) : Nat := f 3 + f 4
+@[noinline] def usesOnly (n : Nat) : Nat := only times3 + n
+def main (args : List String) : IO Unit := do
+  let k := args.length + 3
+  IO.println s!"{nine k} {other k} {another k} {usesOnly k}"
+"#;
+    let [want, got] = two_module_outcomes("copysymbols", other, main);
+    assert!(want.is_some());
+    assert_eq!(got, want);
+}
+
+/// spec 046 FR7: a call that hands on a known closure and whose result is returned at once stays a jump: 60 million of
+/// them run on Lean's stack of 1 GiB, which holds half as many frames of the smallest kind. (The closure was released
+/// behind the call, and the process ended with a stack overflow.) `pong` is too long to be put into `ping`.
+#[test]
+fn a_tail_call_that_hands_on_a_closure_is_a_jump() {
+    let src = r#"set_option compiler.extract_closed false
+@[noinline] def h3 (n : UInt64) : UInt64 := n * 3 % 1000
+@[noinline] def mix (a b : UInt64) : UInt64 := a * 31 + b
+mutual
+@[noinline] partial def ping (n acc : UInt64) : UInt64 := if n == 0 then acc else pong h3 n acc
+@[noinline] partial def pong (f : UInt64 → UInt64) (n acc : UInt64) : UInt64 :=
+  if n == 77777777777 then
+    let a := mix acc (f n); let a := mix a (f (n + 1)); let a := mix a (f (n + 2)); let a := mix a (f (n + 3))
+    let a := mix a (f (n + 4)); let a := mix a (f (n + 5)); let a := mix a (f (n + 6)); let a := mix a (f (n + 7))
+    a
+  else ping (n - 1) (mix acc (f n))
+end
+def main (args : List String) : IO Unit :=
+  IO.println s!"{ping (60000000 + args.length.toUInt64) 0}"
+"#;
+    let [want, got] = reference_and_ir_outcomes("handson", src);
+    assert_eq!(want.0, Some(0), "{want:?}");
+    assert_eq!(got, want);
+}
+
 /// spec 046 FR3: a wrapper of more than 16 parameters takes them as one array, and has no internal entry
 /// that returns its constructor in registers. `f`'s is called by its name, as `g` is made for the known
 /// `f`, and `g` takes its result apart. It is no small function, so it is not put into `g`, and `f` is, so its

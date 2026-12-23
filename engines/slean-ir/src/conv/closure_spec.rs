@@ -172,19 +172,15 @@ fn rewrite_calls(
                 instrs.push(i.clone());
             }
             // An application of a known closure: a direct call of its function (its wrapper
-            // inlined), the closure, which the application consumed, released.
+            // inlined), the closure, which the application consumed, released. Before the call: behind it, a call whose
+            // result is returned at once would be no tail call any more, and a loop of them would use up the stack.
             Instr::Vdecl(x, t, Expr::Ap(c, ys))
                 if let Some(h) = known.get(c)
                     && let Some(direct) = apply(h, ys, *x, t) =>
             {
                 *changed = true;
+                instrs.push(release(*c));
                 instrs.extend(direct);
-                instrs.push(Instr::Dec {
-                    x: *c,
-                    n: 1,
-                    check: true,
-                    persistent: false,
-                });
             }
             Instr::Vdecl(x, t, Expr::Fap(g, args)) => {
                 let site = args.iter().enumerate().find_map(|(k, a)| match a {
@@ -196,15 +192,10 @@ fn rewrite_calls(
                         let mut args = args.clone();
                         args.remove(k);
                         *changed = true;
-                        instrs.push(Instr::Vdecl(*x, t.clone(), Expr::Fap(copy_name, args)));
                         if owned {
-                            instrs.push(Instr::Dec {
-                                x: c,
-                                n: 1,
-                                check: true,
-                                persistent: false,
-                            });
+                            instrs.push(release(c));
                         }
+                        instrs.push(Instr::Vdecl(*x, t.clone(), Expr::Fap(copy_name, args)));
                     }
                     None => instrs.push(i.clone()),
                 }
@@ -240,6 +231,16 @@ fn rewrite_calls(
         other => other.clone(),
     };
     FnBody { instrs, term }
+}
+
+/// The `dec` of a closure that the call or application rewritten here took.
+fn release(c: VarId) -> Instr {
+    Instr::Dec {
+        x: c,
+        n: 1,
+        check: true,
+        persistent: false,
+    }
 }
 
 /// The function of the closure capturing nothing that a constant's declaration `d` (a closed term,
@@ -308,6 +309,10 @@ fn copy_for(
             return None;
         };
         let p = params.get(k)?.x;
+        // A copy without parameters would be a constant: a call without arguments is a constant's read.
+        if params.len() == 1 {
+            return None;
+        }
         let mut passes = Vec::new();
         if count(body) > MAX_INSTRS || !uses_ok(body, p, arity, &mut passes) {
             return None;
@@ -648,6 +653,59 @@ mod tests {
             borrow: false,
             ty,
         }
+    }
+
+    /// spec 046 FR7: the closure that a call or an application takes is released before the direct call: behind it, a call
+    /// whose result is returned at once would be no tail call any more. And a function of nothing but the closure has no
+    /// copy, which would have no parameters: that's a constant.
+    #[test]
+    fn a_tail_call_stays_one_and_a_copy_has_parameters() {
+        let n = Name::from_dotted;
+        let object = |x| param(x, IrType::Object);
+        let bind = |x, e| Instr::Vdecl(x, IrType::Object, e);
+        let vars = |xs: &[VarId]| xs.iter().map(|x| Arg::Var(*x)).collect::<Vec<_>>();
+        let ends = |instrs: Vec<Instr>, x| FnBody {
+            instrs,
+            term: Terminal::Ret(Arg::Var(x)),
+        };
+        // too many instructions to be put in place of a call
+        let long = |f: &str| {
+            let step = |x| bind(x + 1, Expr::Fap(n(f), vars(&[x])));
+            ends((1..12).map(step).collect(), 12)
+        };
+        let h = fdecl("h", vec![object(1)], IrType::Object, long("other"), 12);
+        let other = fdecl("other", vec![object(1)], IrType::Object, ends(vec![], 1), 1);
+        let applied = |x, f, y| bind(x, Expr::Ap(f, vars(&[y])));
+        // `g f x := let y := f x; h y`, and `only f := f (h f')`, whose one parameter is the closure
+        let then = bind(4, Expr::Fap(n("h"), vars(&[3])));
+        let g = ends(vec![applied(3, 1, 2), then], 4);
+        let g = fdecl("g", vec![object(1), object(2)], IrType::Object, g, 4);
+        let seven = Expr::Lit(LitVal::Num(Nat::Small(7)), LitObj(0));
+        let only = ends(vec![bind(2, seven), applied(3, 1, 2)], 3);
+        let only = fdecl("only", vec![object(1)], IrType::Object, only, 3);
+        let closure = || bind(2, Expr::Pap(n("h"), vec![]));
+        let caller = |name: &str, last: Expr| {
+            let body = ends(vec![closure(), bind(3, last)], 3);
+            fdecl(name, vec![object(1)], IrType::Object, body, 3)
+        };
+        let calls = caller("calls", Expr::Fap(n("g"), vars(&[2, 1])));
+        let applies = caller("applies", Expr::Ap(2, vars(&[1])));
+        let calls_only = caller("calls_only", Expr::Fap(n("only"), vars(&[2])));
+        let all = [h, other, g, only, calls, applies, calls_only].map(Arc::new);
+        let decl = |f: &Name| all.iter().find(|d| d.name() == f).cloned();
+        let plan = plan(&all[4..], &decl, &decl, &mut CopyNames::new(&|_| false));
+        for f in ["calls", "applies"] {
+            let Some(Decl::Fdecl { body, .. }) = plan.rewritten.get(&n(f)) else {
+                panic!("{f} calls no copy")
+            };
+            let [_, Instr::Dec { x: 2, .. }, Instr::Vdecl(3, _, call)] = &body.instrs[..] else {
+                panic!("{f}: {body:?}")
+            };
+            assert!(matches!(call, Expr::Fap(..)), "{f}: {call:?}");
+            assert_eq!(body.term, Terminal::Ret(Arg::Var(3)));
+        }
+        assert!(!plan.rewritten.contains_key(&n("calls_only")));
+        assert!(plan.copies.iter().all(|d| !d.params().is_empty()));
     }
 
     /// spec 046 FR7: `g f x y := f x y` called as `g eq._boxed`: its copy applies `eq` through the

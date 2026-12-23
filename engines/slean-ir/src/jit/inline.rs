@@ -264,6 +264,15 @@ impl Cx<'_> {
                     };
                     self.growth += size(body);
                     self.inlined += 1;
+                    // A tail call: what the callee returns the caller does, and the callee's own tail calls stay tail
+                    // calls. (Behind a join point they would be none: a loop of two functions, one put into the other,
+                    // would use up the stack.)
+                    if tail {
+                        let inlined = Rename::copy(given, &mut self.numbers).body(body);
+                        instrs.extend(inlined.instrs);
+                        let term = inlined.term;
+                        return FnBody { instrs, term };
+                    }
                     // The rest of the caller, itself inlined, as the join point `k (x)`.
                     let rest = self.body(&FnBody {
                         instrs: b.instrs[i + 1..].to_vec(),
@@ -889,6 +898,41 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    /// spec 015 FR23, spec 046 FR10: a callee put in the place of a tail call ends its caller itself, so its own tail call
+    /// stays one. Of `M.loop a i := let r := M.pong a i; ret r` and `M.pong`, which ends with a call of `M.loop`, a loop
+    /// remains that needs no frame for each turn.
+    #[test]
+    fn a_tail_call_of_an_inlined_callee_stays_one() {
+        let Decl::Fdecl {
+            params, body, info, ..
+        } = loop_fn(true)
+        else {
+            unreachable!()
+        };
+        let pong = Arc::new(fdecl("M.pong", params, body, info.max_var));
+        let call = Expr::Fap(pong.name().clone(), vec![Arg::Var(1), Arg::Var(2)]);
+        let body = FnBody {
+            instrs: vec![Instr::Vdecl(3, IrType::Object, call)],
+            term: Terminal::Ret(Arg::Var(3)),
+        };
+        let caller = fdecl("M.loop", vec![obj(1), obj(2)], body, 3);
+        let lookup = |f: &Name| (f == pong.name()).then(|| pong.clone());
+        let Some(Decl::Fdecl { body, .. }) = inline_calls(&caller, &lookup) else {
+            panic!("not inlined");
+        };
+        assert!(jps(&body).is_empty(), "{body:?}");
+        let Terminal::Case { alts, .. } = &body.term else {
+            panic!("{body:?}");
+        };
+        let again = alts[0].body();
+        let Some(Instr::Vdecl(r, _, Expr::Fap(f, _))) = again.instrs.last() else {
+            panic!("{again:?}");
+        };
+        assert_eq!(*f, Name::from_dotted("M.loop"));
+        assert_eq!(again.term, Terminal::Ret(Arg::Var(*r)));
+        assert_eq!(alts[1].body().term, Terminal::Ret(Arg::Var(1)));
     }
 
     /// The join points `b` jumps to, nested bodies included.
