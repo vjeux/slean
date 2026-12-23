@@ -9,12 +9,12 @@ use lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfoApi
 use lean_types::lean::meta::tactic::cases::CasesSubgoalApi;
 use lean_types::lean::meta::tactic::induction::InductionSubgoalApi;
 
-crate::meta_match_name! {
-    NAT = "Nat",
-    NAT_HAS_NOT_BIT = "Nat.hasNotBit",
-    IDX = "idx",
-    HIDX = "hidx",
-    H = "h",
+names! {
+    NAT = "Nat";
+    NAT_HAS_NOT_BIT = "Nat.hasNotBit";
+    IDX = "idx";
+    HIDX = "hidx";
+    H = "h";
 }
 
 /// `getSparseCasesOnEq sparseCasesOnName`: the name of the realized `else_eq` theorem.

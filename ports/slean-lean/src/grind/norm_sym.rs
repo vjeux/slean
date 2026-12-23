@@ -8,7 +8,6 @@
 
 use crate::grind::handles::Res;
 use crate::m;
-use crate::name;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::ExprView;
@@ -16,10 +15,10 @@ use lean_types::lean::meta::sym::simp::theorems::Theorems;
 use lean_types::lean::meta::tactic::simp::simp_theorems::{SimpTheorem, SimpTheoremApi};
 use lean_types::monad::MetaM;
 
-name! {
-    CLS_NORM_SYM = "grind.norm.sym",
-    NAT_NOT_LE_EQ = "Nat.not_le_eq",
-    INT_NOT_LE_EQ = "Int.not_le_eq",
+names! {
+    CLS_NORM_SYM = "grind.norm.sym";
+    NAT_NOT_LE_EQ = "Nat.not_le_eq";
+    INT_NOT_LE_EQ = "Int.not_le_eq";
 }
 
 /// `try x catch ex => h ex` in `MetaM`: interrupts and runtime exceptions are rethrown.

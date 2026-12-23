@@ -5,8 +5,6 @@
 //!
 //! Safe code over lean-types handles; its C entries
 //! are generated (by its `#[lean_export]` attributes).
-
-use crate::name;
 use crate::sym::arith::types::get_exp_threshold;
 use crate::sym::expr_match::safe::{app_of, spine_m};
 use crate::sym::lit_values::{get_int_value, get_nat_value};
@@ -20,22 +18,22 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-name! {
-    NAT_ZERO = "Nat.zero",
-    NAT_SUCC = "Nat.succ",
-    INT_TO_NAT = "Int.toNat",
-    INT_NAT_ABS = "Int.natAbs",
-    HADD = "HAdd.hAdd",
-    HMUL = "HMul.hMul",
-    HSUB = "HSub.hSub",
-    HDIV = "HDiv.hDiv",
-    HMOD = "HMod.hMod",
-    HPOW = "HPow.hPow",
-    OF_NAT = "OfNat.ofNat",
-    NEG = "Neg.neg",
-    NAT_CAST = "NatCast.natCast",
-    NAT_CAST2 = "Nat.cast",
-    INST_NAT_CAST_INT = "instNatCastInt",
+names! {
+    NAT_ZERO = "Nat.zero";
+    NAT_SUCC = "Nat.succ";
+    INT_TO_NAT = "Int.toNat";
+    INT_NAT_ABS = "Int.natAbs";
+    HADD = "HAdd.hAdd";
+    HMUL = "HMul.hMul";
+    HSUB = "HSub.hSub";
+    HDIV = "HDiv.hDiv";
+    HMOD = "HMod.hMod";
+    HPOW = "HPow.hPow";
+    OF_NAT = "OfNat.ofNat";
+    NEG = "Neg.neg";
+    NAT_CAST = "NatCast.natCast";
+    NAT_CAST2 = "Nat.cast";
+    INST_NAT_CAST_INT = "instNatCastInt";
 }
 
 /// A `Nat` in a message (`ToFormat Nat`).

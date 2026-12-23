@@ -63,8 +63,8 @@ fn classical_tactic<R>(t: &mut TacticM<'_>, k: impl FnOnce(&mut TacticM<'_>) -> 
     r
 }
 
-crate::name! {
-    N_PROP_DECIDABLE = "Classical.propDecidable",
+names! {
+    N_PROP_DECIDABLE = "Classical.propDecidable";
 }
 
 /// `modifyEnv f` through the `MonadEnv` dictionary, `f` the instance extension's

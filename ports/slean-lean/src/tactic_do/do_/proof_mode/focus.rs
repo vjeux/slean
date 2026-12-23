@@ -11,7 +11,6 @@ use crate::tactic_do::do_::proof_mode::m_goal::{
     spred_mk_and_bang, with_hyps,
 };
 use crate::tactic_do::util::{app_c1, name_eq, panic_at};
-use crate::tactic_do_name;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::tactic::r#do::proof_mode::focus::{FocusResult, FocusResultApi};
 use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{MGoal, MGoalApi};
@@ -20,11 +19,11 @@ use lean_types::lean::level::Level;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    FOCUS_THIS = "Std.Do.SPred.Tactic.Focus.this",
-    FOCUS_RIGHT = "Std.Do.SPred.Tactic.Focus.right",
-    FOCUS_LEFT = "Std.Do.SPred.Tactic.Focus.left",
-    FOCUS_REWRITE_HYPS = "Std.Do.SPred.Tactic.Focus.rewrite_hyps",
+names! {
+    FOCUS_THIS = "Std.Do.SPred.Tactic.Focus.this";
+    FOCUS_RIGHT = "Std.Do.SPred.Tactic.Focus.right";
+    FOCUS_LEFT = "Std.Do.SPred.Tactic.Focus.left";
+    FOCUS_REWRITE_HYPS = "Std.Do.SPred.Tactic.Focus.rewrite_hyps";
 }
 
 /// `focusHyp u σs e name`: the hypothesis `name` of the conjunction `e` (the most recent first),

@@ -6,7 +6,6 @@ use super::util::backward_rule_share_common;
 use super::wp_app::inst_wp;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::tactic_do_name;
 use lean_obj::Nat;
 use lean_types::Prod;
 use lean_types::init::prelude::Name;
@@ -28,10 +27,10 @@ use lean_types::monad::VCGenM;
 use lean_types::prelude::*;
 use slean_rt::containers::hash_map::HashMapExt;
 
-tactic_do_name! {
-    ITE = "ite",
-    DITE = "dite",
-    COND = "cond",
+names! {
+    ITE = "ite";
+    DITE = "dite";
+    COND = "cond";
 }
 
 /// `ExprPtr.mk e`: the expression, compared and hashed by address.

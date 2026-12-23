@@ -227,7 +227,10 @@ fn both_forms_have_the_same_terms() {
     let big = Nat::from_limbs(&[0, 0, 1]);
     let mut kept = Kept::default();
     let mut names = Objects::new(&mut kept);
-    let (x, y) = (names.known("x.1"), names.known("y"));
+    let (x, y) = (
+        names.known(slean_base::name!("x.1")),
+        names.known(slean_base::name!("y")),
+    );
     let (mdata, store) = (KVMap::mk(List::nil()), Store::new());
     for seed in 1..40 {
         let mut st = store.builder();
@@ -262,9 +265,9 @@ fn both_forms_have_the_same_terms() {
 fn many_are_kept() {
     let mut kept = Kept::default();
     let mut f = Objects::new(&mut kept);
-    let n = f.known("a._hyg.7");
+    let n = f.known(slean_base::name!("a._hyg.7"));
     assert!(matches!(f.name_view(n), NameView::Num(_, i) if f.small_nat(i) == Some(7)));
-    assert!(std::ptr::eq(n, f.known("a._hyg.7")));
+    assert!(std::ptr::eq(n, f.known(slean_base::name!("a._hyg.7"))));
     for i in 0..1_000_000 {
         f.mk_nat(i);
     }

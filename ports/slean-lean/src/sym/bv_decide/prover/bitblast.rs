@@ -21,13 +21,13 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    META_TACTIC_SAT = "Meta.Tactic.sat",
-    BV_DECIDE = "bv_decide",
-    BV_LOGICAL_EXPR = "Std.Tactic.BVDecide.BVLogicalExpr",
-    STRING = "String",
-    VERIFY_BV_EXPR = "Std.Tactic.BVDecide.Reflect.verifyBVExpr",
-    UNSAT_OF_VERIFY = "Std.Tactic.BVDecide.Reflect.unsat_of_verifyBVExpr_eq_true",
+names! {
+    META_TACTIC_SAT = "Meta.Tactic.sat";
+    BV_DECIDE = "bv_decide";
+    BV_LOGICAL_EXPR = "Std.Tactic.BVDecide.BVLogicalExpr";
+    STRING = "String";
+    VERIFY_BV_EXPR = "Std.Tactic.BVDecide.Reflect.verifyBVExpr";
+    UNSAT_OF_VERIFY = "Std.Tactic.BVDecide.Reflect.unsat_of_verifyBVExpr_eq_true";
 }
 
 fn c0(n: &Name) -> Expr {
@@ -40,8 +40,8 @@ fn mk_aux_decl(m: &mut MetaM<'_>, name: &Name, value: Expr, ty: Expr) -> Res<()>
     mk_aux_decl_core(m.inner_mut(), name, value, ty)
 }
 
-crate::name! {
-    COMPILER_EXTRACT_CLOSED = "compiler.extract_closed",
+names! {
+    COMPILER_EXTRACT_CLOSED = "compiler.extract_closed";
 }
 
 /// `mkAuxDecl name value type` in `CoreM`.
@@ -260,8 +260,8 @@ pub fn entry_lrat_checker(
 // ----- `lratBitblaster`: bitblast, CNF, the external solver, then the proof or the
 // counterexample.
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
+names! {
+    META_TACTIC_BV = "Meta.Tactic.bv";
 }
 
 lean_obj::import! {

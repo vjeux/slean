@@ -7,7 +7,6 @@
 //! `#[lean_export]` attributes).
 
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::simp::simp_m::{Res, get_config, meta, simp, without_modifying_cache};
 use lean_obj::Nat;
 use lean_types::Option as LOption;
@@ -19,8 +18,8 @@ use lean_types::monad::SimpM;
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentArrayExt;
 
-name! {
-    TRUE = "True",
+names! {
+    TRUE = "True";
 }
 
 /// `e.isTrue` (after `cleanupAnnotations`).

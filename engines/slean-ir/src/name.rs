@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use crate::code::FxMap;
 use slean_base::chars::{is_id_first, is_id_first_ascii, is_id_rest, is_id_rest_ascii};
+use slean_base::names::{self, NameLit, Part};
 use slean_base::sync::{Mutex, OnceLock};
 
 /// One component of a hierarchical name.
@@ -43,6 +44,12 @@ impl Owner {
 
     /// The owner of a name that several modules declare, where nothing says whose it is.
     pub(crate) const UNCLEAR: Owner = Owner(u32::MAX);
+}
+
+impl From<NameLit> for Name {
+    fn from(lit: NameLit) -> Name {
+        Name::of_parts(lit.parts()).expect("numbers below 2^64")
+    }
 }
 
 impl Default for Name {
@@ -102,40 +109,30 @@ impl Name {
         Name(Arc::from(comps), self.1)
     }
 
-    /// Splits on `.` into string components, like Lean's `String.toName` (no escapes).
-    pub fn from_dotted(s: &str) -> Name {
-        if s.is_empty() {
-            return Name::anonymous();
-        }
-        Name::from_comps(s.split('.').map(|c| Comp::Str(c.into())).collect())
+    /// The name that Lean reads `text` as, if any ([`names::read`]).
+    pub fn read(text: &str) -> Option<Name> {
+        Name::of_parts(names::read(text)?.into_iter())
     }
 
-    /// The name that [`Display`](fmt::Display) printed as `s` (Lean's `Name.toString`): a `«…»`
-    /// component is a string component taken verbatim, any other all-digit component a numeric
-    /// one (`_private.M.0.f`).
-    pub fn parse_escaped(s: &str) -> Name {
-        let mut comps = Vec::new();
-        let mut rest = s;
-        while !rest.is_empty() {
-            let (comp, after) = if let Some(r) = rest.strip_prefix('«') {
-                let end = r.find('»').unwrap_or(r.len());
-                (
-                    Comp::Str(r[..end].into()),
-                    r.get(end + '»'.len_utf8()..).unwrap_or(""),
-                )
-            } else {
-                let end = rest.find('.').unwrap_or(rest.len());
-                let c = &rest[..end];
-                let comp = match c.parse::<u64>() {
-                    Ok(i) if c.bytes().all(|b| b.is_ascii_digit()) => Comp::Num(i),
-                    _ => Comp::Str(c.into()),
-                };
-                (comp, &rest[end..])
-            };
-            comps.push(comp);
-            rest = after.strip_prefix('.').unwrap_or(after);
-        }
-        Name::from_comps(comps)
+    /// [`Name::read`] of a text that has to be a name: one that a tool is given, or a test's. The names in slean's own
+    /// code are `Name::from(name!(…))`.
+    pub fn from_dotted(text: &str) -> Name {
+        Name::read(text).unwrap_or_else(|| panic!("Lean reads no name in {text:?}"))
+    }
+
+    /// The name that [`Display`](fmt::Display) printed as `text` ([`names::printed`]).
+    pub fn printed(text: &str) -> Name {
+        Name::of_parts(names::printed(text)).expect("numbers below 2^64")
+    }
+
+    /// The name of these parts; `None` where a number is greater than a name's can be here.
+    fn of_parts<'a>(parts: impl Iterator<Item = Part<'a>>) -> Option<Name> {
+        let comp = |p| match p {
+            Part::Str(s) => Some(Comp::Str(s.into())),
+            Part::Num(n) => Some(Comp::Num(n)),
+            Part::Big(_) => None,
+        };
+        parts.map(comp).collect::<Option<_>>().map(Name::from_comps)
     }
 
     pub fn comps(&self) -> &[Comp] {
@@ -667,9 +664,9 @@ mod tests {
             .str("Lean")
             .str("Parser")
             .str("binderDefaultM");
-        assert_eq!(Name::parse_escaped(&private.to_string()), private);
+        assert_eq!(Name::printed(&private.to_string()), private);
         let escaped = Name::from_dotted("a").str("0").str("b.c").num(3);
-        assert_eq!(Name::parse_escaped(&escaped.to_string()), escaped);
+        assert_eq!(Name::printed(&escaped.to_string()), escaped);
     }
 
     fn n(s: &str) -> Name {
@@ -680,11 +677,11 @@ mod tests {
     fn print() {
         assert_eq!(n("Lean.IR.declMapExt").to_string(), "Lean.IR.declMapExt");
         assert_eq!(Name::anonymous().to_string(), "[anonymous]");
-        assert_eq!(n("a.b c").to_string(), "a.«b c»");
+        assert_eq!(n("a").str("b c").to_string(), "a.«b c»");
         assert_eq!(n("Nat.add").num(3).to_string(), "Nat.add.3");
         assert_eq!(n("x").str("").to_string(), "x.«»");
         assert_eq!(n("α.β₁").to_string(), "α.β₁");
-        assert_eq!(n("_x.a✝").to_string(), "_x.a✝");
+        assert_eq!(n("_x").str("a✝").to_string(), "_x.a✝");
     }
 
     #[test]
@@ -698,7 +695,7 @@ mod tests {
             "l___private_Init_Data_0__x"
         );
         assert_eq!(n("x").str("1").mangle("l_"), "l_x_001");
-        assert_eq!(n("1x").mangle("l_"), "l_001x");
+        assert_eq!(n("«1x»").mangle("l_"), "l_001x");
         assert_eq!(n("a.b'").mangle("l_"), "l_a_b_x27");
         assert_eq!(n("α").mangle("l_"), "l_00_u03b1");
         assert_eq!(mangled_boxed_name("l_foo"), "l_foo___boxed");

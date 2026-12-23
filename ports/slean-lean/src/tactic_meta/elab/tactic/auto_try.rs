@@ -20,11 +20,11 @@ use lean_types::lean::syntax::{Range, RangeApi};
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
 
-crate::name! {
-    TACTIC_SORRY = "Lean.Parser.Tactic.tacticSorry",
-    TACTIC_ADMIT = "Lean.Parser.Tactic.tacticAdmit",
-    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented",
-    TACTIC_SEQ_BRACKETED = "Lean.Parser.Tactic.tacticSeqBracketed",
+names! {
+    TACTIC_SORRY = "Lean.Parser.Tactic.tacticSorry";
+    TACTIC_ADMIT = "Lean.Parser.Tactic.tacticAdmit";
+    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented";
+    TACTIC_SEQ_BRACKETED = "Lean.Parser.Tactic.tacticSeqBracketed";
 }
 
 fn get_pos_q(stx: &Syntax) -> Option<PosRaw> {

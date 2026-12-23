@@ -315,8 +315,8 @@ pub mod defaults {
         PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt,
     };
 
-    crate::name! {
-        INHABITED_EXPR_DUMMY = "_inhabitedExprDummy",
+    names! {
+        INHABITED_EXPR_DUMMY = "_inhabitedExprDummy";
     }
 
     /// `default : Expr` (`mkConst `_inhabitedExprDummy`).

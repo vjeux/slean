@@ -2,20 +2,14 @@
 
 use lean_obj::LString;
 use lean_types::List;
-use lean_types::init::prelude::{Name, NameApi as _};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+use lean_types::names::printed as name;
 use lean_types::prelude::*;
 use slean_lean::data::util::path::{source_of, with_source_lookups};
 use std::path::Path;
 
 fn fp(p: &Path) -> FilePath {
     FilePath::mk(LString::new(&p.to_string_lossy()))
-}
-
-fn name(dotted: &str) -> Name {
-    dotted
-        .split('.')
-        .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c)))
 }
 
 /// spec 042 FR5: inside a run, a module's source is the file `findLean` names in the source search

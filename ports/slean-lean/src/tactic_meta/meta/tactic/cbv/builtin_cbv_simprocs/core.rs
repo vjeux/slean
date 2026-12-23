@@ -11,13 +11,13 @@ use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
 use lean_types::monad::SimpM;
 use lean_types::prelude::*;
 
-crate::name! {
-    OR = "Or",
-    AND = "And",
-    OR_EQ_TRUE_LEFT = "Lean.Sym.or_eq_true_left",
-    OR_EQ_RIGHT = "Lean.Sym.or_eq_right",
-    AND_EQ_FALSE_LEFT = "Lean.Sym.and_eq_false_left",
-    AND_EQ_LEFT = "Lean.Sym.and_eq_left",
+names! {
+    OR = "Or";
+    AND = "And";
+    OR_EQ_TRUE_LEFT = "Lean.Sym.or_eq_true_left";
+    OR_EQ_RIGHT = "Lean.Sym.or_eq_right";
+    AND_EQ_FALSE_LEFT = "Lean.Sym.and_eq_false_left";
+    AND_EQ_LEFT = "Lean.Sym.and_eq_left";
 }
 
 crate::const_exprs! {

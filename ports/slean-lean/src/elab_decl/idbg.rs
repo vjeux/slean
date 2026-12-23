@@ -448,14 +448,14 @@ use lean_obj::closure::Closure;
 use lean_types::init::prelude::{Syntax, SyntaxApi, TSyntax};
 use lean_types::monad::TermM;
 
-static_names! {
+names! {
     PARSER_TERM_IDBG = "Lean.Parser.Term.idbg";
     PARSER_TERM_DO_IDBG = "Lean.Parser.Term.doIdbg";
     PARSER_TERM_APP = "Lean.Parser.Term.app";
     PARSER_TERM_FUN = "Lean.Parser.Term.fun";
     PARSER_TERM_BASIC_FUN = "Lean.Parser.Term.basicFun";
     PARSER_TERM_HOLE = "Lean.Parser.Term.hole";
-    TERM_BIND = "term_>>=_";
+    TERM_BIND = "«term_>>=_»";
     IDBG_CLIENT_LOOP = "Lean.Idbg.idbgClientLoop";
 }
 
@@ -645,12 +645,12 @@ pub fn elab_idbg_core(
     let e_expr = crate::elab_decl::term::term_instantiate_mvars(m, e_expr)?;
     let repr_expr = crate::meta::app_builder::exports::mk_app_m(
         m.inner_mut(),
-        name_of("repr"),
+        name_of(name!("repr")),
         LArray::from_vec(vec![e_expr]),
     )?;
     let repr_str = crate::meta::app_builder::exports::mk_app_m(
         m.inner_mut(),
-        name_of("ToString.toString"),
+        name_of(name!("ToString.toString")),
         LArray::from_vec(vec![repr_expr]),
     )?;
     crate::elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
@@ -746,8 +746,8 @@ pub fn elab_idbg_core(
         });
         let desc = slean_init::core_data::init::data::to_string::name::name_to_string(
             crate::core::private_name::mk_private_name_core(
-                name_of("Lean.Elab.Idbg"),
-                name_of("Lean.Elab.Do.elabIdbgCore"),
+                name_of(name!("Lean.Elab.Idbg")),
+                name_of(name!("Lean.Elab.Do.elabIdbgCore")),
             ),
             true,
         );
@@ -780,7 +780,7 @@ pub fn elab_idbg_core(
     );
     let apply_closure = crate::elab_decl::term::with_local_decl(
         m,
-        name_of("f"),
+        name_of(name!("f")),
         BinderInfo::Default as u8,
         abstracted_type,
         lean_types::lean::local_context::LocalDeclKind::Default as u8,
@@ -832,7 +832,11 @@ pub fn elab_idbg_core(
     };
     let bool_expr = |b: bool| {
         Expr::r#const(
-            name_of(if b { "Bool.true" } else { "Bool.false" }),
+            name_of(if b {
+                name!("Bool.true")
+            } else {
+                name!("Bool.false")
+            }),
             List::nil(),
         )
     };
@@ -849,22 +853,22 @@ pub fn elab_idbg_core(
             ]
             .into_iter()
             .fold(
-                Expr::r#const(name_of("Lean.Import.mk"), List::nil()),
+                Expr::r#const(name_of(name!("Lean.Import.mk")), List::nil()),
                 Expr::app,
             )
         })
         .collect();
-    let import_ty = Expr::r#const(name_of("Lean.Import"), List::nil());
+    let import_ty = Expr::r#const(name_of(name!("Lean.Import")), List::nil());
     let zero = List::from_vec(vec![Level::zero()]);
     let nil = Expr::app(
-        Expr::r#const(name_of("List.nil"), zero.clone()),
+        Expr::r#const(name_of(name!("List.nil")), zero.clone()),
         import_ty.clone(),
     );
     let list = import_exprs.into_iter().rev().fold(nil, |acc, e| {
         Expr::app(
             Expr::app(
                 Expr::app(
-                    Expr::r#const(name_of("List.cons"), zero.clone()),
+                    Expr::r#const(name_of(name!("List.cons")), zero.clone()),
                     import_ty.clone(),
                 ),
                 e,
@@ -873,7 +877,10 @@ pub fn elab_idbg_core(
         )
     });
     let imports_expr = Expr::app(
-        Expr::app(Expr::r#const(name_of("List.toArray"), zero), import_ty),
+        Expr::app(
+            Expr::r#const(name_of(name!("List.toArray")), zero),
+            import_ty,
+        ),
         list,
     );
     let imports_stx = ::lean_obj::retype(crate::elab::term::term_elab_m::expr_to_syntax(
@@ -914,7 +921,7 @@ fn quote_client_loop(
             List::nil(),
         )]),
     );
-    let null = name_of("null");
+    let null = name_of(name!("null"));
     let raw = |s: TSyntax| Syntax::from_obj(s.into_obj());
     let args = slean_init::core_data::init::prelude::syntax_node3(
         info.clone(),

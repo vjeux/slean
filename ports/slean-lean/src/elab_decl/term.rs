@@ -235,7 +235,7 @@ pub(crate) fn term_instantiate_mvars(m: &mut TermM<'_>, e: Expr) -> R<Expr> {
     Ok(instantiate_mvars(m.inner_mut(), e))
 }
 
-static_names! {
+names! {
     BY_TACTIC = "Lean.Parser.Term.byTactic";
 }
 

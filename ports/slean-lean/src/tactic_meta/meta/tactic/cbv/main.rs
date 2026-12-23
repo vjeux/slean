@@ -41,13 +41,13 @@ use super::opaque::is_cbv_opaque;
 use super::theorems_lookup::{get_eqn_theorems, get_unfold_theorem};
 use super::util::{guard_simproc, is_builtin_value, is_proof_term, mark_as_done_if_failed};
 
-crate::name! {
-    TRACE_CBV = "Meta.Tactic.cbv",
-    TRACE_REWRITE = "Meta.Tactic.cbv.rewrite",
-    TRACE_UNFOLD = "Meta.Tactic.cbv.unfold",
-    TRACE_REDUCE = "Debug.Meta.Tactic.cbv.reduce",
-    CONGR_ARG = "congrArg",
-    NAME_X = "x",
+names! {
+    TRACE_CBV = "Meta.Tactic.cbv";
+    TRACE_REWRITE = "Meta.Tactic.cbv.rewrite";
+    TRACE_UNFOLD = "Meta.Tactic.cbv.unfold";
+    TRACE_REDUCE = "Debug.Meta.Tactic.cbv.reduce";
+    CONGR_ARG = "congrArg";
+    NAME_X = "x";
 }
 
 fn rfl() -> SResult {

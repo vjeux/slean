@@ -16,7 +16,7 @@ use lean_types::init::meta_types::TransparencyMode;
 use lean_types::lean::expr::BinderInfo;
 use slean_rt::containers::name::fvar_cmp;
 
-crate::static_name! {
+names! {
     N_SEMI_OUT_PARAM = "semiOutParam";
     C_SYNTH_ORDER = "Meta.synthOrder";
 }
@@ -386,7 +386,7 @@ fn instance_ext_add(
     scoped_ext_add(m, ext, entry, attr_kind)
 }
 
-crate::static_name! {
+names! {
     O_WARN_CLASS_DEF_REDUCIBILITY = "warn.classDefReducibility";
 }
 

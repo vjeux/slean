@@ -2391,7 +2391,10 @@ fn module_structures(
                 eprintln!("derive: ext {}", img.name_string(n)?);
             }
         }
-        if let Some(arr) = md.entries_of(&img, "_private.Lean.Structure.0.Lean.structureExt")? {
+        if let Some(arr) = md.entries_of(
+            &img,
+            slean_base::name!("_private.Lean.Structure.0.Lean.structureExt"),
+        )? {
             for p in img.array(arr)? {
                 // `StructureInfo`: `structName`, `fieldNames`, `fieldInfo`, `parentInfo`.
                 let info = img.obj(p)?;

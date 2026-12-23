@@ -19,7 +19,7 @@ use crate::meta::imports::MetaResult;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     C_SIMP = "simp";
 }
 

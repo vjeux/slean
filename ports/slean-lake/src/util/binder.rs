@@ -9,9 +9,10 @@
 
 #![forbid(unsafe_code)]
 
-use crate::dsl::quote::{self, Quot, name};
+use crate::dsl::quote::{self, Quot};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Syntax, TSyntax};
+use slean_base::names::NameLit;
 
 lean_obj::import! {
     /// `Lean.mkAtomFrom`
@@ -37,14 +38,17 @@ fn ok(a: Obj, s: Obj) -> Obj {
 
 /// A quotation of `Unhygienic.run` under `withRef r`.
 fn unhygienic_at(r: &Syntax) -> Quot {
-    Quot::new(r, name("UnhygienicMain"), Nat::from_u64(1))
+    Quot::new(r, lean_name!("UnhygienicMain"), Nat::from_u64(1))
 }
 
 /// `Lake.mkHoleFrom ref`: `_`, its atom from `ref`.
 #[lean_obj::lean_export("Lake.mkHoleFrom", boxed)]
 pub fn mk_hole_from(r: &Syntax) -> TSyntax {
     let atom = mk_atom_from(r, LString::new("_"), 0);
-    ts(quote::mk_node(&name("Lean.Parser.Term.hole"), vec![atom]))
+    ts(quote::mk_node(
+        &lean_name!("Lean.Parser.Term.hole"),
+        vec![atom],
+    ))
 }
 
 /// `Lake.expandOptType ref optType`: the type of `(: type)?`, else a hole.
@@ -71,8 +75,8 @@ pub fn get_binder_ids(
 fn get_binder_ids_s(ids: &Syntax, ctx: &Obj, state: Obj) -> Obj {
     let mut out = Vec::new();
     for id in quote::args(ids) {
-        if quote::is_of_kind(&id, &name("ident"))
-            || quote::is_of_kind(&id, &name("Lean.Parser.Term.hole"))
+        if quote::is_of_kind(&id, &lean_name!("ident"))
+            || quote::is_of_kind(&id, &lean_name!("Lean.Parser.Term.hole"))
         {
             out.push(ts(id));
         } else {
@@ -99,10 +103,10 @@ pub fn expand_binder_ident(
 
 /// [`expand_binder_ident`] on `MacroM` objects.
 fn expand_binder_ident_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
-    if quote::is_of_kind(&stx, &name("Lean.Parser.Term.hole")) {
+    if quote::is_of_kind(&stx, &lean_name!("Lean.Parser.Term.hole")) {
         // `(x)`
         let q = crate::dsl::script::MacroCtx(ctx).quot();
-        let x = q.ident("x", &name("x"), {
+        let x = q.ident("x", &lean_name!("x"), {
             use lean_types::ListApi;
             lean_types::List::nil()
         });
@@ -170,7 +174,7 @@ fn expand_binder_core_s(binders: LArray<Obj>, stx: Syntax, ctx: &Obj, state: Obj
     let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     let none = Obj::boxed(0);
     if slean_init::core_data::init::prelude::syntax_is_ident(&stx)
-        || k == name("Lean.Parser.Term.hole")
+        || k == lean_name!("Lean.Parser.Term.hole")
     {
         let r = expand_binder_ident_s(stx.clone(), ctx, state);
         let rc = r.ctor().expect("an EStateM.Result");
@@ -210,17 +214,17 @@ fn expand_binder_core_s(binders: LArray<Obj>, stx: Syntax, ctx: &Obj, state: Obj
         }
         ok(binders.into_obj(), state)
     };
-    if k == name("Lean.Parser.Term.explicitBinder") {
+    if k == lean_name!("Lean.Parser.Term.explicitBinder") {
         let modifier = expand_binder_modifier(&quote::arg(&stx, 3)).into_obj();
         return group(0, modifier, binders);
     }
-    if k == name("Lean.Parser.Term.implicitBinder") {
+    if k == lean_name!("Lean.Parser.Term.implicitBinder") {
         return group(1, none, binders);
     }
-    if k == name("Lean.Parser.Term.strictImplicitBinder") {
+    if k == lean_name!("Lean.Parser.Term.strictImplicitBinder") {
         return group(2, none, binders);
     }
-    if k == name("Lean.Parser.Term.instBinder") {
+    if k == lean_name!("Lean.Parser.Term.instBinder") {
         let id = expand_opt_ident(&quote::arg(&stx, 1));
         let ty = quote::arg(&stx, 2);
         let r = expand_binder_ident_s(sx(id), ctx, state);
@@ -276,9 +280,9 @@ fn field(o: &Obj, i: usize) -> Syntax {
 }
 
 /// `{$id : $type}`-style binder: `open id : type close` under `kind`.
-fn bracketed(q: &Quot, kind: &str, open: &str, close: &str, id: Syntax, ty: Syntax) -> Syntax {
+fn bracketed(q: &Quot, kind: NameLit, open: &str, close: &str, id: Syntax, ty: Syntax) -> Syntax {
     q.node(
-        &name(kind),
+        &slean_lean::data::names::of(kind),
         vec![
             q.atom(open),
             q.null(vec![id]),
@@ -307,7 +311,7 @@ pub fn binder_syntax_view_mk_binder(v: Obj) -> TSyntax {
                     .collect()
             };
             q.node(
-                &name("Lean.Parser.Term.explicitBinder"),
+                &lean_name!("Lean.Parser.Term.explicitBinder"),
                 vec![
                     q.atom("("),
                     q.null(vec![id]),
@@ -317,17 +321,24 @@ pub fn binder_syntax_view_mk_binder(v: Obj) -> TSyntax {
                 ],
             )
         }
-        1 => bracketed(&q, "Lean.Parser.Term.implicitBinder", "{", "}", id, ty),
+        1 => bracketed(
+            &q,
+            name!("Lean.Parser.Term.implicitBinder"),
+            "{",
+            "}",
+            id,
+            ty,
+        ),
         2 => bracketed(
             &q,
-            "Lean.Parser.Term.strictImplicitBinder",
+            name!("Lean.Parser.Term.strictImplicitBinder"),
             "⦃",
             "⦄",
             id,
             ty,
         ),
         _ => q.node(
-            &name("Lean.Parser.Term.instBinder"),
+            &lean_name!("Lean.Parser.Term.instBinder"),
             vec![q.atom("["), q.null(vec![id, q.atom(":")]), ty, q.atom("]")],
         ),
     };
@@ -340,7 +351,7 @@ pub fn binder_syntax_view_mk_dep_arrow(res: TSyntax, v: Obj) -> TSyntax {
     let q = unhygienic_at(&field(&v, 0));
     let binder = sx(binder_syntax_view_mk_binder(v));
     ts(q.node(
-        &name("Lean.Parser.Term.depArrow"),
+        &lean_name!("Lean.Parser.Term.depArrow"),
         vec![binder, q.atom("→"), sx(res)],
     ))
 }
@@ -364,28 +375,39 @@ pub fn binder_syntax_view_mk_fun_binder(v: Obj) -> TSyntax {
         0 => {
             // `(Term.funBinder| ($id : $type))`: a type ascription.
             let lparen = q.node(
-                &name("Lean.Parser.Term.hygienicLParen"),
+                &lean_name!("Lean.Parser.Term.hygienicLParen"),
                 vec![
                     q.atom("("),
-                    q.hygiene_info(&["Lake.BinderSyntaxView", "Lean.Parser", "Lean"]),
+                    q.hygiene_info(&[
+                        name!("Lake.BinderSyntaxView"),
+                        name!("Lean.Parser"),
+                        name!("Lean"),
+                    ]),
                 ],
             );
             q.node(
-                &name("Lean.Parser.Term.typeAscription"),
+                &lean_name!("Lean.Parser.Term.typeAscription"),
                 vec![lparen, id, q.atom(":"), q.null(vec![ty]), q.atom(")")],
             )
         }
-        1 => bracketed(&q, "Lean.Parser.Term.implicitBinder", "{", "}", id, ty),
+        1 => bracketed(
+            &q,
+            name!("Lean.Parser.Term.implicitBinder"),
+            "{",
+            "}",
+            id,
+            ty,
+        ),
         2 => bracketed(
             &q,
-            "Lean.Parser.Term.strictImplicitBinder",
+            name!("Lean.Parser.Term.strictImplicitBinder"),
             "⦃",
             "⦄",
             id,
             ty,
         ),
         _ => q.node(
-            &name("Lean.Parser.Term.instBinder"),
+            &lean_name!("Lean.Parser.Term.instBinder"),
             vec![q.atom("["), q.null(vec![id, q.atom(":")]), ty, q.atom("]")],
         ),
     };
@@ -398,7 +420,7 @@ pub fn binder_syntax_view_mk_argument(v: Obj) -> TSyntax {
     let q = unhygienic_at(&field(&v, 0));
     let id = field(&v, 1);
     ts(q.node(
-        &name("Lean.Parser.Term.namedArgument"),
+        &lean_name!("Lean.Parser.Term.namedArgument"),
         vec![q.atom("("), id.clone(), q.atom(":="), id, q.atom(")")],
     ))
 }

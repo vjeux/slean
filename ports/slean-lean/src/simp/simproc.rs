@@ -18,7 +18,7 @@ use lean_types::lean::meta::tactic::simp::types::{
 use lean_types::lean::meta::transform::{TransformStep, TransformStepApi, TransformStepView};
 use slean_rt::containers::PersistentHashSetExt;
 
-crate::static_name! {
+names! {
     C_DEBUG_SIMP = "Debug.Meta.Tactic.simp";
 }
 
@@ -271,7 +271,7 @@ fn scoped_state(
 
 /// `simpAttrNameToSimprocAttrName attrName`.
 pub fn simp_attr_name_to_simproc_attr_name(attr_name: Name) -> Name {
-    crate::static_name! {
+    names! {
         N_SIMP = "simp";
         N_SEVAL = "seval";
         N_SIMPROC_ATTR = "simprocAttr";
@@ -790,7 +790,7 @@ fn core_throw_error<T>(c: &mut lean_types::monad::CoreM<'_>, msg: MessageData) -
     Err(lean_types::lean::exception::Exception::error(r, msg))
 }
 
-crate::static_name! {
+names! {
     N_SIMPROC_TYPE = "Lean.Meta.Simp.Simproc";
     N_DSIMPROC_TYPE = "Lean.Meta.Simp.DSimproc";
 }
@@ -989,7 +989,7 @@ pub fn entry_get_simproc_extension_q(n: Name) -> IoRes<lean_types::Option<Simpro
     get_simproc_extension_q(&n)
 }
 
-crate::static_name! {
+names! {
     N_SIMP_POST = "Lean.Parser.Tactic.simpPost";
 }
 
@@ -1141,7 +1141,7 @@ pub fn add_simproc_attr(
     add_simproc_attr_core(c, ext, decl_name, attr_kind, post)
 }
 
-crate::static_name! {
+names! {
     N_NULL_KIND = "null";
     N_IDENT_KIND = "ident";
     N_MISSING_KIND = "missing";
@@ -1354,7 +1354,7 @@ fn run_meta_default<T>(
     r
 }
 
-crate::static_name! {
+names! {
     N_SUM_INL = "Sum.inl";
     N_SUM_INR = "Sum.inr";
     N_DECLARE = "declare";

@@ -7,7 +7,7 @@ use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
 use lean_obj::Nat;
 
-crate::static_name! {
+names! {
     N_NAT = "Nat";
     N_NAT_ZERO = "Nat.zero";
     N_NAT_SUCC = "Nat.succ";

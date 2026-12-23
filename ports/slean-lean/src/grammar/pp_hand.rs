@@ -13,6 +13,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::monad::{FormatterFamily, FormatterM, ParenthesizerFamily, ParenthesizerM};
 use lean_types::prelude::*;
 use slean_base::chars::{trim_ascii, trim_ascii_end};
+use slean_base::names::NameLit;
 
 fn sep_by_kind() -> Name {
     Name::str(Name::anonymous(), LString::new("sepBy"))
@@ -119,10 +120,8 @@ pub fn sep_by_indent_formatter(
 }
 
 /// Whether `stx` is a node of kind `k` (dotted) with `n` arguments (a quotation pattern's check).
-fn is_node(stx: &lean_types::init::prelude::Syntax, k: &str, n: usize) -> bool {
-    let kind = k
-        .split('.')
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
+fn is_node(stx: &lean_types::init::prelude::Syntax, k: NameLit, n: usize) -> bool {
+    let kind = crate::data::names::of(k);
     crate::parser::safe::basic::node_args(stx).len() == n
         && crate::parser::safe::basic::is_of_kind(stx, &kind)
 }
@@ -133,10 +132,10 @@ fn is_node(stx: &lean_types::init::prelude::Syntax, k: &str, n: usize) -> bool {
 pub fn binder_default_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<Obj, Exception> {
     use crate::pp::parenthesizer as p;
     let cur = p::get_cur(m);
-    let is_by = is_node(&cur, "Lean.Parser.Term.binderDefault", 2)
+    let is_by = is_node(&cur, name!("Lean.Parser.Term.binderDefault"), 2)
         && crate::parser::safe::basic::node_args(&cur)
             .get(1)
-            .is_some_and(|v| is_node(v, "Lean.Parser.Term.byTactic", 2));
+            .is_some_and(|v| is_node(v, name!("Lean.Parser.Term.byTactic"), 2));
     let prec = lean_obj::Nat::small(if is_by { 1024 } else { 0 });
     p::visit_args_with(m, |m| {
         p::term_parenthesizer(m, &prec)?;

@@ -1001,7 +1001,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 let mut non_native = false;
                 for p in ports {
                     let decl = ir_by_name.get(&p.lean).copied().or_else(|| {
-                        let n = slean_ir::name::Name::from_dotted(&p.lean);
+                        let n = slean_ir::name::Name::printed(&p.lean);
                         ir.decls.iter().find(|d| d.name() == &n)
                     });
                     let is_extern = matches!(decl, Some(slean_ir::types::Decl::Extern { .. }));
@@ -1679,9 +1679,9 @@ fn print_sig(
     st: &mut slean_term::Local,
     name: &str,
 ) {
-    // `parse_escaped`: a private name's `0` is a numeric component (`_private.M.0.f`).
+    // `Name::printed`: a private name's `0` is a numeric component (`_private.M.0.f`).
     let Some(decl) = env
-        .decl(&slean_ir::name::Name::parse_escaped(name))
+        .decl(&slean_ir::name::Name::printed(name))
         .and_then(|d| d.ok())
     else {
         println!("{name}: no IR declaration");
@@ -2109,8 +2109,8 @@ fn derived_hash_eq(
                 format!("{x}.clone()")
             }
         };
-        let hsym = slean_ir::name::Name::from_dotted(&hash_fn).mangle("l_");
-        let bsym = slean_ir::name::Name::from_dotted(&beq_fn).mangle("l_");
+        let hsym = slean_ir::name::Name::printed(&hash_fn).mangle("l_");
+        let bsym = slean_ir::name::Name::printed(&beq_fn).mangle("l_");
         glue.push_str(&format!(
             "    /// `{hash_fn}`\n    #[slot]\n    pub fn {hsym}({}) -> u64 = \"{hsym}\";\n    /// `{beq_fn}`\n    #[slot]\n    pub fn {bsym}({}, {}) -> bool = \"{bsym}\";\n",
             arg(hp[0].borrow, "x"),
@@ -2135,7 +2135,7 @@ fn unreferenced_symbols(ports: &str) -> std::collections::HashSet<String> {
         .map(str::trim)
         .filter_map(|l| {
             let (_, name) = l.strip_prefix("# unreferenced (")?.split_once("): ")?;
-            Some(slean_ir::name::Name::parse_escaped(name.trim()).mangle("l_"))
+            Some(slean_ir::name::Name::printed(name.trim()).mangle("l_"))
         })
         .collect()
 }

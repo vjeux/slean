@@ -1230,10 +1230,10 @@ pub fn get_option_overrides(_unit: Obj) -> lean_types::lean::data::options::Opti
 )]
 pub fn init_fn_max_memory() -> IoResult<lean_types::lean::data::options::Option<Obj>> {
     crate::data::data::options::register_builtin_nat_option(
-        crate::data::data::options::name("max_memory"),
+        lean_name!("max_memory"),
         internal_get_default_max_memory(unit()),
         "",
-        crate::data::data::options::private_name("Lean.Shell", "Lean.maxMemory"),
+        crate::data::data::options::private_name(name!("Lean.Shell"), name!("Lean.maxMemory")),
     )
 }
 
@@ -1246,10 +1246,10 @@ pub fn init_fn_max_memory() -> IoResult<lean_types::lean::data::options::Option<
 )]
 pub fn init_fn_timeout() -> IoResult<lean_types::lean::data::options::Option<Obj>> {
     crate::data::data::options::register_builtin_nat_option(
-        crate::data::data::options::name("timeout"),
+        lean_name!("timeout"),
         internal_get_default_max_heartbeat(unit()),
         "",
-        crate::data::data::options::private_name("Lean.Shell", "Lean.timeout"),
+        crate::data::data::options::private_name(name!("Lean.Shell"), name!("Lean.timeout")),
     )
 }
 
@@ -1262,10 +1262,10 @@ pub fn init_fn_timeout() -> IoResult<lean_types::lean::data::options::Option<Obj
 )]
 pub fn init_fn_verbose() -> IoResult<lean_types::lean::data::options::Option<Obj>> {
     crate::data::data::options::register_builtin_bool_option(
-        crate::data::data::options::name("verbose"),
+        lean_name!("verbose"),
         internal_get_default_verbose(unit()),
         "",
-        crate::data::data::options::private_name("Lean.Shell", "Lean.verbose"),
+        crate::data::data::options::private_name(name!("Lean.Shell"), name!("Lean.verbose")),
     )
 }
 

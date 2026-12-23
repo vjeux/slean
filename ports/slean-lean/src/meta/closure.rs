@@ -17,7 +17,7 @@ use lean_types::lean::expr::BinderInfo;
 use lean_types::lean::local_context::LocalDeclKind;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 
-crate::static_name! {
+names! {
     N_U = "u";
     N_X = "_x";
     C_CLOSURE = "Meta.Closure";

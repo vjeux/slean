@@ -582,7 +582,7 @@ impl<'a> Rebase<'a> {
             },
         );
         let val = crate::doc::elab::doc_string::dynamic_mk(
-            crate::data::names::printed_name("Lean.Language.SnapshotTree").as_obj(),
+            lean_name!("Lean.Language.SnapshotTree").as_obj(),
             moved.clone().into_obj(),
         );
         Ok(DynamicSnapshot::mk(

@@ -797,7 +797,7 @@ pub fn kernel_exception_mk_ctx(
 
 /// `pp.fullNames`, built once.
 static PP_FULL_NAMES: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
-    lean_obj::LeanLazy::new(|| crate::data::data::options::name("pp.fullNames"));
+    lean_obj::LeanLazy::new(|| lean_name!("pp.fullNames"));
 
 /// `MessageData.formatExpensively ctx msg` (private, Lean/Message.lean): the message formatted
 /// under the context's naming context and message context, at the default width.

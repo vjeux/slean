@@ -20,8 +20,8 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    META_TACTIC_SAT = "Meta.Tactic.sat",
+names! {
+    META_TACTIC_SAT = "Meta.Tactic.sat";
 }
 
 /// `MonadLift IO CoreM` (`liftIOCore`): an IO error becomes
@@ -182,33 +182,27 @@ pub fn entry_of_file(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool)
 mod to_expr {
     use crate::sym::bv_decide::lrat::trim::IntAction;
     use lean_obj::{Int, LArray, Nat};
-    use lean_types::init::prelude::{Name, NameApi};
     use lean_types::lean::expr::Expr;
     use lean_types::lean::level::{Level, LevelApi};
     use lean_types::lean_std::tactic::bv_decide::lrat::actions::ActionView;
     use lean_types::prelude::*;
-
-    fn name(s: &str) -> Name {
-        s.split('.').fold(Name::anonymous(), |p, c| {
-            Name::str(p, lean_obj::LString::new(c))
-        })
-    }
+    use slean_base::names::NameLit;
 
     /// `mkConst n us` with every level `0`.
-    fn c(n: &str, levels: usize) -> Expr {
+    fn c(n: NameLit, levels: usize) -> Expr {
         let us = (0..levels).fold(lean_types::List::nil(), |l, _| {
             lean_types::List::cons(Level::zero(), l)
         });
-        crate::data::vocab::expr::mk_const(name(n), us)
+        crate::data::vocab::expr::mk_const(crate::data::names::of(n), us)
     }
 
     fn nat_ty() -> Expr {
-        c("Nat", 0)
+        c(name!("Nat"), 0)
     }
 
     /// `toTypeExpr (Array α)`: `Array.{0} α`.
     fn array_ty(a: Expr) -> Expr {
-        crate::data::vocab::expr::mk_app(c("Array", 1), a)
+        crate::data::vocab::expr::mk_app(c(name!("Array"), 1), a)
     }
 
     /// `instToExprInt.toExpr i`.
@@ -216,19 +210,19 @@ mod to_expr {
         let mk_nat = |n: Nat| {
             let r = crate::data::vocab::expr::mk_raw_nat_lit(n);
             crate::data::vocab::expr::mk_app3(
-                c("OfNat.ofNat", 1),
-                c("Int", 0),
+                c(name!("OfNat.ofNat"), 1),
+                c(name!("Int"), 0),
                 r.clone(),
-                crate::data::vocab::expr::mk_app(c("instOfNat", 0), r),
+                crate::data::vocab::expr::mk_app(c(name!("instOfNat"), 0), r),
             )
         };
         if *i >= Int::from_i64(0) {
             mk_nat(i.to_nat())
         } else {
             crate::data::vocab::expr::mk_app3(
-                c("Neg.neg", 1),
-                c("Int", 0),
-                c("Int.instNegInt", 0),
+                c(name!("Neg.neg"), 1),
+                c(name!("Int"), 0),
+                c(name!("Int.instNegInt"), 0),
                 mk_nat(i.nat_abs()),
             )
         }
@@ -236,18 +230,25 @@ mod to_expr {
 
     /// `instToExprBool.toExpr b`.
     fn bool_to_expr(b: bool) -> Expr {
-        c(if b { "Bool.true" } else { "Bool.false" }, 0)
+        c(
+            if b {
+                name!("Bool.true")
+            } else {
+                name!("Bool.false")
+            },
+            0,
+        )
     }
 
     /// `instToExprArray.toExpr as` for elements of type `ty`: `List.toArray.{0} ty` of the list
     /// built with `List.cons.{0} ty`, ending in `List.nil.{0} ty`.
     fn array_to_expr(ty: &Expr, elems: Vec<Expr>) -> Expr {
-        let nil = crate::data::vocab::expr::mk_app(c("List.nil", 1), ty.clone());
-        let cons = crate::data::vocab::expr::mk_app(c("List.cons", 1), ty.clone());
+        let nil = crate::data::vocab::expr::mk_app(c(name!("List.nil"), 1), ty.clone());
+        let cons = crate::data::vocab::expr::mk_app(c(name!("List.cons"), 1), ty.clone());
         let list = elems.into_iter().rev().fold(nil, |acc, e| {
             crate::data::vocab::expr::mk_app_b(cons.clone(), e, acc)
         });
-        crate::data::vocab::expr::mk_app_b(c("List.toArray", 1), ty.clone(), list)
+        crate::data::vocab::expr::mk_app_b(c(name!("List.toArray"), 1), ty.clone(), list)
     }
 
     fn nats(xs: &LArray<Nat>) -> Expr {
@@ -261,13 +262,14 @@ mod to_expr {
 
     /// `toExpr action`.
     pub fn to_expr(action: &IntAction) -> Expr {
-        let beta = array_ty(c("Int", 0));
+        let beta = array_ty(c(name!("Int"), 0));
         let alpha = nat_ty();
-        let ints =
-            |xs: &LArray<Int>| array_to_expr(&c("Int", 0), xs.iter().map(int_to_expr).collect());
+        let ints = |xs: &LArray<Int>| {
+            array_to_expr(&c(name!("Int"), 0), xs.iter().map(int_to_expr).collect())
+        };
         match action.view() {
             ActionView::AddEmpty { id, rup_hints } => crate::data::vocab::expr::mk_app4(
-                c("Std.Tactic.BVDecide.LRAT.Action.addEmpty", 2),
+                c(name!("Std.Tactic.BVDecide.LRAT.Action.addEmpty"), 2),
                 beta,
                 alpha,
                 crate::data::vocab::expr::mk_nat_lit(id.clone()),
@@ -278,7 +280,7 @@ mod to_expr {
                 c: cl,
                 rup_hints,
             } => crate::data::vocab::expr::mk_app5(
-                c("Std.Tactic.BVDecide.LRAT.Action.addRup", 2),
+                c(name!("Std.Tactic.BVDecide.LRAT.Action.addRup"), 2),
                 beta,
                 alpha,
                 crate::data::vocab::expr::mk_nat_lit(id.clone()),
@@ -299,20 +301,23 @@ mod to_expr {
                     );
                 // `toExpr pivot` at `Nat × Bool`.
                 let pivot_e = crate::data::vocab::expr::mk_app4(
-                    c("Prod.mk", 2),
+                    c(name!("Prod.mk"), 2),
                     nat_ty(),
-                    c("Bool", 0),
+                    c(name!("Bool"), 0),
                     crate::data::vocab::expr::mk_nat_lit(pivot.fst().clone()),
                     bool_to_expr(pivot.snd().get()),
                 );
                 // `toExpr ratHints` at `Array (Nat × Array Nat)`.
-                let pair_ty =
-                    crate::data::vocab::expr::mk_app2(c("Prod", 2), nat_ty(), array_ty(nat_ty()));
+                let pair_ty = crate::data::vocab::expr::mk_app2(
+                    c(name!("Prod"), 2),
+                    nat_ty(),
+                    array_ty(nat_ty()),
+                );
                 let rats = rat_hints
                     .iter()
                     .map(|p| {
                         crate::data::vocab::expr::mk_app4(
-                            c("Prod.mk", 2),
+                            c(name!("Prod.mk"), 2),
                             nat_ty(),
                             array_ty(nat_ty()),
                             crate::data::vocab::expr::mk_nat_lit(p.fst().clone()),
@@ -321,7 +326,7 @@ mod to_expr {
                     })
                     .collect();
                 crate::data::vocab::expr::mk_app7(
-                    c("Std.Tactic.BVDecide.LRAT.Action.addRat", 2),
+                    c(name!("Std.Tactic.BVDecide.LRAT.Action.addRat"), 2),
                     beta,
                     alpha,
                     crate::data::vocab::expr::mk_nat_lit(id.clone()),
@@ -332,7 +337,7 @@ mod to_expr {
                 )
             }
             ActionView::Del { ids } => crate::data::vocab::expr::mk_app3(
-                c("Std.Tactic.BVDecide.LRAT.Action.del", 2),
+                c(name!("Std.Tactic.BVDecide.LRAT.Action.del"), 2),
                 beta,
                 alpha,
                 nats(ids),
@@ -343,7 +348,7 @@ mod to_expr {
 
     /// `toTypeExpr`: `LRAT.IntAction`.
     pub fn to_type_expr() -> Expr {
-        c("Std.Tactic.BVDecide.LRAT.IntAction", 0)
+        c(name!("Std.Tactic.BVDecide.LRAT.IntAction"), 0)
     }
 }
 

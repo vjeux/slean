@@ -23,10 +23,11 @@ use lean_types::lean::declaration::{
     ReducibilityHints, TheoremVal,
 };
 use lean_types::lean::metavar_context::MetavarKind;
+use slean_base::names::NameLit;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     C_MK_IFF = "Meta.MkIffOfInductiveProp";
     N_LEFT = "left";
     N_RIGHT = "right";
@@ -838,17 +839,16 @@ pub fn mk_sum_of_products(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
 // ---------------------------------------------------------------------------------------------
 // The tactic quotations
 
-fn dotted(s: &str) -> Name {
-    s.split('.')
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
-}
-
 fn stx_atom(info: &SourceInfo, s: &str) -> Syntax {
     Syntax::atom(info.clone(), LString::new(s))
 }
 
-fn stx_node(info: &SourceInfo, kind: &str, args: Vec<Syntax>) -> Syntax {
-    Syntax::node(info.clone(), dotted(kind), LArray::from_vec(args))
+fn stx_node(info: &SourceInfo, kind: NameLit, args: Vec<Syntax>) -> Syntax {
+    Syntax::node(
+        info.clone(),
+        crate::data::names::of(kind),
+        LArray::from_vec(args),
+    )
 }
 
 /// `` `(tactic| refine ⟨?_,?_⟩) ``, every node and atom at `info` (`SourceInfo.fromRef ref`).
@@ -856,19 +856,23 @@ fn refine_pair_stx(info: SourceInfo) -> Syntax {
     let hole = || {
         stx_node(
             &info,
-            "Lean.Parser.Term.syntheticHole",
+            name!("Lean.Parser.Term.syntheticHole"),
             vec![stx_atom(&info, "?"), stx_atom(&info, "_")],
         )
     };
-    let elems = stx_node(&info, "null", vec![hole(), stx_atom(&info, ","), hole()]);
+    let elems = stx_node(
+        &info,
+        name!("null"),
+        vec![hole(), stx_atom(&info, ","), hole()],
+    );
     let ctor = stx_node(
         &info,
-        "Lean.Parser.Term.anonymousCtor",
+        name!("Lean.Parser.Term.anonymousCtor"),
         vec![stx_atom(&info, "⟨"), elems, stx_atom(&info, "⟩")],
     );
     stx_node(
         &info,
-        "Lean.Parser.Tactic.refine",
+        name!("Lean.Parser.Tactic.refine"),
         vec![stx_atom(&info, "refine"), ctor],
     )
 }
@@ -877,12 +881,12 @@ fn refine_pair_stx(info: SourceInfo) -> Syntax {
 fn constructor_bang_stx(info: SourceInfo) -> Syntax {
     let cfg = stx_node(
         &info,
-        "Lean.Parser.Tactic.optConfig",
-        vec![stx_node(&info, "null", vec![])],
+        name!("Lean.Parser.Tactic.optConfig"),
+        vec![stx_node(&info, name!("null"), vec![])],
     );
     stx_node(
         &info,
-        "Lean.Parser.Tactic.constructorBang",
+        name!("Lean.Parser.Tactic.constructorBang"),
         vec![stx_atom(&info, "constructor!"), cfg],
     )
 }

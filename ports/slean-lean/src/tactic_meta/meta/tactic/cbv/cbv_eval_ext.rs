@@ -27,8 +27,8 @@ use lean_types::{List, Option as LOption};
 use slean_rt::containers::TreeMapExt;
 use slean_rt::containers::name::quick_cmp;
 
-crate::name! {
-    CBV_EVAL_KIND = "_cbv_eval",
+names! {
+    CBV_EVAL_KIND = "_cbv_eval";
 }
 
 type NameMap<V> = TreeMap<Name, V>;

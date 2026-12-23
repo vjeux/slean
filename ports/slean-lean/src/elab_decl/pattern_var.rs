@@ -18,7 +18,7 @@ use lean_types::monad::{CollectPatternVarsM, TermM};
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, List, Option as LOption, Prod, ProdApi};
 
-static_names! {
+names! {
     ELAB_MATCH = "Elab.match";
 }
 
@@ -325,7 +325,7 @@ pub fn process_ctor_app_context(m: &mut M<'_>, ctx: Context) -> R<Syntax> {
     }
 }
 
-static_names! {
+names! {
     TERM_EXPLICIT = "Lean.Parser.Term.explicit";
 }
 
@@ -487,7 +487,7 @@ pub fn get_pattern_var_names(pvars: LArray<Syntax>) -> LArray<Name> {
 
 // ------------------------------------------------------------------ `collect` and its helpers
 
-static_names! {
+names! {
     K_IDENT = "ident";
     K_APP = "Lean.Parser.Term.app";
     K_ANONYMOUS_CTOR = "Lean.Parser.Term.anonymousCtor";
@@ -496,7 +496,7 @@ static_names! {
     K_SYNTHETIC_HOLE = "Lean.Parser.Term.syntheticHole";
     K_TYPE_ASCRIPTION = "Lean.Parser.Term.typeAscription";
     K_EXPLICIT_UNIV = "Lean.Parser.Term.explicitUniv";
-    K_EXPLICIT = "Lean.Parser.Term.explicit";
+    pub(crate) K_EXPLICIT = "Lean.Parser.Term.explicit";
     K_NAMED_PATTERN = "Lean.Parser.Term.namedPattern";
     K_BINOP = "Lean.Parser.Term.binop";
     K_UNOP = "Lean.Parser.Term.unop";
@@ -1168,7 +1168,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
                     });
                 let s = TrySuggestion::mk(
                     SuggestionText::tsyntax(
-                        name_of("ident"),
+                        name_of(name!("ident")),
                         slean_init::core_data::init::meta::defs::mk_ident(c.clone()),
                     ),
                     LOption::none(),

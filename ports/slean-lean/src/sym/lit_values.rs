@@ -3,8 +3,6 @@
 //!
 //! On lean-types' handles (SAFETY.md); the entry points
 //! below still take raw pointers until IR's `export!`.
-
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, is_const_of, spine};
 use lean_obj::{Int, LString, Nat, Obj};
 use lean_types::init::data::rat::basic::Rat;
@@ -17,17 +15,17 @@ use lean_types::{Boxed, Option as LOption};
 use slean_init::arith::init::data::rat::basic::{div as rat_div, of_int as rat_of_int};
 use slean_init::core_data::init::prelude::char_of_nat;
 
-name! {
-    OF_NAT = "OfNat.ofNat",
-    NEG_NEG = "Neg.neg",
-    HDIV = "HDiv.hDiv",
-    BITVEC_OF_NAT = "BitVec.ofNat",
-    BITVEC_OF_NAT_LT = "BitVec.ofNatLT",
-    BITVEC = "BitVec",
-    FIN = "Fin",
-    CHAR_OF_NAT = "Char.ofNat",
-    BOOL_TRUE = "Bool.true",
-    BOOL_FALSE = "Bool.false",
+names! {
+    OF_NAT = "OfNat.ofNat";
+    NEG_NEG = "Neg.neg";
+    HDIV = "HDiv.hDiv";
+    BITVEC_OF_NAT = "BitVec.ofNat";
+    BITVEC_OF_NAT_LT = "BitVec.ofNatLT";
+    BITVEC = "BitVec";
+    FIN = "Fin";
+    CHAR_OF_NAT = "Char.ofNat";
+    BOOL_TRUE = "Bool.true";
+    BOOL_FALSE = "Bool.false";
 }
 
 /// `.lit (.natVal n)`: `n`.

@@ -2963,7 +2963,7 @@ pub fn to_lcnf(
     })
 }
 
-crate::static_name! {
+names! {
     ALT_NAME = "_alt";
     K_NAME = "_k";
 }

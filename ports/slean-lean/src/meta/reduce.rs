@@ -12,7 +12,7 @@ use slean_base::hash::table::FxHashMap;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     N_NAT_SUCC = "Nat.succ";
 }
 

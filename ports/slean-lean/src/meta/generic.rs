@@ -1114,7 +1114,7 @@ fn struct_default_go(
     monad_bind(monad, fv, cont)
 }
 
-crate::static_name! {
+names! {
     N_ID = "id";
 }
 

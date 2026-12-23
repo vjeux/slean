@@ -152,7 +152,7 @@ pub(crate) fn local_uses(env: &LeanEnvironment) -> Vec<String> {
 
 use crate::core::rt::message::of_str as text;
 
-crate::static_name! {
+names! {
     EXTRA_MOD_USES_CLS = "extraModUses";
 }
 /// The states' `Inhabited` defaults (closed terms): `extraModUses`' empty `PHashSet`,

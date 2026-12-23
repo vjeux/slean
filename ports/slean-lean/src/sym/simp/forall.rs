@@ -8,7 +8,6 @@
 //! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::abstract_s::{mk_forall_fvars_s, mk_lambda_fvars_s};
 use crate::sym::alpha_share_builder::{
     mk_app_s, mk_bvar_s, mk_const_s, mk_forall_s, mk_lambda_s, mk_sort_s, update_forall_s,
@@ -31,41 +30,41 @@ use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
 use lean_types::monad::{MetaM, SimpM, SymM};
 use lean_types::prelude::*;
 
-name! {
-    EQ = "Eq",
-    EQ_REFL = "Eq.refl",
-    EQ_TRANS = "Eq.trans",
-    EQ_NDREC = "Eq.ndrec",
-    EQ_SUBSTR = "Eq.substr",
-    QUOT = "Quot",
-    QUOT_LIFT = "Quot.lift",
-    QUOT_SOUND = "Quot.sound",
-    QUOT_MK = "Quot.mk",
-    CONGR_ARG = "congrArg",
-    ARROW = "Lean.Arrow",
-    EXISTS = "Exists",
-    FALSE_ARROW = "Lean.false_arrow",
-    FALSE_ARROW_CONGR = "Lean.false_arrow_congr",
-    ARROW_TRUE = "Lean.arrow_true",
-    ARROW_TRUE_CONGR = "Lean.arrow_true_congr",
-    TRUE_ARROW = "Lean.true_arrow",
-    TRUE_ARROW_CONGR_LEFT = "Lean.true_arrow_congr_left",
-    TRUE_ARROW_CONGR_RIGHT = "Lean.true_arrow_congr_right",
-    TRUE_ARROW_CONGR = "Lean.true_arrow_congr",
-    ARROW_CONGR_LEFT = "Lean.arrow_congr_left",
-    ARROW_CONGR_RIGHT = "Lean.arrow_congr_right",
-    ARROW_CONGR = "Lean.arrow_congr",
-    IMPLIES_CONGR_LEFT = "implies_congr_left",
-    IMPLIES_CONGR_RIGHT = "implies_congr_right",
-    IMPLIES_CONGR = "implies_congr",
-    FORALL_PROP_CONGR_DOM = "forall_prop_congr_dom",
-    FORALL_PROP_DOMAIN_CONGR = "forall_prop_domain_congr",
-    EXISTS_PROP_CONGR_DOM = "exists_prop_congr_dom",
-    N_P = "p",
-    N_Q = "q",
-    N_H = "h",
-    N_P2 = "p'",
-    N_X = "x",
+names! {
+    EQ = "Eq";
+    EQ_REFL = "Eq.refl";
+    EQ_TRANS = "Eq.trans";
+    EQ_NDREC = "Eq.ndrec";
+    EQ_SUBSTR = "Eq.substr";
+    QUOT = "Quot";
+    QUOT_LIFT = "Quot.lift";
+    QUOT_SOUND = "Quot.sound";
+    QUOT_MK = "Quot.mk";
+    CONGR_ARG = "congrArg";
+    ARROW = "Lean.Arrow";
+    EXISTS = "Exists";
+    FALSE_ARROW = "Lean.false_arrow";
+    FALSE_ARROW_CONGR = "Lean.false_arrow_congr";
+    ARROW_TRUE = "Lean.arrow_true";
+    ARROW_TRUE_CONGR = "Lean.arrow_true_congr";
+    TRUE_ARROW = "Lean.true_arrow";
+    TRUE_ARROW_CONGR_LEFT = "Lean.true_arrow_congr_left";
+    TRUE_ARROW_CONGR_RIGHT = "Lean.true_arrow_congr_right";
+    TRUE_ARROW_CONGR = "Lean.true_arrow_congr";
+    ARROW_CONGR_LEFT = "Lean.arrow_congr_left";
+    ARROW_CONGR_RIGHT = "Lean.arrow_congr_right";
+    ARROW_CONGR = "Lean.arrow_congr";
+    IMPLIES_CONGR_LEFT = "implies_congr_left";
+    IMPLIES_CONGR_RIGHT = "implies_congr_right";
+    IMPLIES_CONGR = "implies_congr";
+    FORALL_PROP_CONGR_DOM = "forall_prop_congr_dom";
+    FORALL_PROP_DOMAIN_CONGR = "forall_prop_domain_congr";
+    EXISTS_PROP_CONGR_DOM = "exists_prop_congr_dom";
+    N_P = "p";
+    N_Q = "q";
+    N_H = "h";
+    N_P2 = "p'";
+    N_X = "x";
 }
 
 /// The universe `0` and `1`.

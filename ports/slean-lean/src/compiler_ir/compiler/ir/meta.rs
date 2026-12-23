@@ -24,7 +24,7 @@ use slean_rt::containers::name::quick_cmp;
 
 type Res<T> = Result<T, Exception>;
 
-crate::static_name! {
+names! {
     COMPILER_IR_INFER_META = "compiler.ir.inferMeta";
 }
 

@@ -6,7 +6,6 @@
 
 use crate::grind::handles::{Res, config, meta, throw_error};
 use crate::m;
-use crate::name;
 use lean_obj::{Nat, Value};
 use lean_types::init::grind::config::ConfigApi;
 use lean_types::init::prelude::{Name, NameView};
@@ -24,11 +23,11 @@ use lean_types::prelude::*;
 use slean_rt::containers::phash_map::PersistentHashMapExt;
 use slean_rt::containers::phash_set::PersistentHashSetExt;
 
-name! {
-    ALREADY_NORM = "Lean.Grind.alreadyNorm",
-    H = "h",
-    X = "x",
-    A = "a",
+names! {
+    ALREADY_NORM = "Lean.Grind.alreadyNorm";
+    pub(crate) H = "h";
+    X = "x";
+    pub(crate) A = "a";
 }
 
 /// `isAlreadyNorm? e` (private): `c` for `Lean.Grind.alreadyNorm c`.
@@ -180,10 +179,10 @@ fn intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
 // proposition preprocessed, a `let` zeta-expanded or introduced).
 // ---------------------------------------------------------------------------------------------
 
-name! {
-    INTRO_WITH_EQ = "Lean.Grind.intro_with_eq",
-    INTRO_WITH_EQ_PRIME = "Lean.Grind.intro_with_eq'",
-    EQ_MPR_PROP = "Eq.mpr_prop",
+names! {
+    INTRO_WITH_EQ = "Lean.Grind.intro_with_eq";
+    INTRO_WITH_EQ_PRIME = "Lean.Grind.intro_with_eq'";
+    EQ_MPR_PROP = "Eq.mpr_prop";
 }
 
 use lean_types::lean::meta::tactic::grind::intro::{IntroResult, IntroResultApi};
@@ -703,8 +702,8 @@ pub fn action_intro(
 // E-matching diagnostics sources.
 // ---------------------------------------------------------------------------------------------
 
-name! {
-    EQ_MP_ASSERT = "Eq.mp",
+names! {
+    EQ_MP_ASSERT = "Eq.mp";
 }
 
 /// `assertAt proof prop generation goal kna kp` (private): an eager-cases fact asserted as a

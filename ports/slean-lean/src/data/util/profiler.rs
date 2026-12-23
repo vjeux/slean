@@ -5,7 +5,6 @@
 //! Lean's coercions apply; literals (`0.0`, `1.0`) are not scaled.
 
 use lean_obj::{Int, LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::Name;
 use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::message::{
@@ -19,27 +18,25 @@ use lean_types::lean::util::profiler::{
 };
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi};
+use slean_base::names::NameLit;
 use std::collections::HashMap;
 
 type LOption<T> = lean_types::Option<T>;
 
-const CATEGORIES: [(&str, &str); 6] = [
-    ("Other", "gray"),
-    ("Elab.async", "gray"),
-    ("Elab.block", "brown"),
-    ("Elab", "red"),
-    ("Meta", "yellow"),
-    ("Kernel", "green"),
+const CATEGORIES: [(NameLit, &str); 6] = [
+    (name!("Other"), "gray"),
+    (name!("Elab.async"), "gray"),
+    (name!("Elab.block"), "brown"),
+    (name!("Elab"), "red"),
+    (name!("Meta"), "yellow"),
+    (name!("Kernel"), "green"),
 ];
-fn category_name(s: &str) -> Name {
-    crate::data::data::options::name(s)
-}
 /// `categories`.
 fn categories() -> LArray<Category> {
     LArray::from_vec(
         CATEGORIES
             .iter()
-            .map(|(n, c)| Category::mk(category_name(n), LString::new(c), LArray::new()))
+            .map(|(n, c)| Category::mk(crate::data::names::of(*n), LString::new(c), LArray::new()))
             .collect(),
     )
 }
@@ -197,7 +194,10 @@ impl Builder {
                 let category = CATEGORIES
                     .iter()
                     .position(|(n, _)| {
-                        crate::data::data::name::is_prefix_of(&category_name(n), data.cls())
+                        crate::data::data::name::is_prefix_of(
+                            &crate::data::names::of(*n),
+                            data.cls(),
+                        )
                     })
                     .unwrap_or(0) as u64;
                 let frame_idx = self.func_idx(str_idx, Some(category));
@@ -354,11 +354,8 @@ pub fn profile_export(
         .to_u64()
         .map_or(0.0, |n| n as f64)
         / 1000000000.0;
-    let pp = crate::data::data::options::get_bool(
-        opts,
-        &category_name("trace.profiler.output.pp"),
-        false,
-    );
+    let pp =
+        crate::data::data::options::get_bool(opts, &lean_name!("trace.profiler.output.pp"), false);
     let mut threads = Vec::new();
     for (tid, states) in tids {
         let mut b = Builder::new(if tid == 0 {
@@ -389,7 +386,7 @@ pub fn profile_export(
         let mut msgs: Vec<MessageData> = traces.into_iter().flatten().collect();
         if tid == 0 {
             let data = lean_types::lean::message::TraceData::mk(
-                category_name("runFrontend"),
+                lean_name!("runFrontend"),
                 LOption::none(),
                 start_time,
                 stop_time,

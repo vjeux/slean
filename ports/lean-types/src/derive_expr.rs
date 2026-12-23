@@ -4,11 +4,12 @@
 //! the field types derived instances reach, each building the `Expr` Lean's does. A type of
 //! universe 0 gives `levelZero` wherever Lean's instance writes `toLevel.{u}`.
 
-use crate::init::prelude::{Name, NameApi};
 use crate::lean::expr::{Expr, ExprApi, Literal, LiteralApi};
 use crate::lean::level::{Level, LevelApi};
 use crate::{List, ListApi, Prod, ProdApi};
 use lean_obj::{LArray, LString, Value};
+use slean_base::name;
+use slean_base::names::NameLit;
 
 /// `ToExpr α`: `toExpr a`, and `toTypeExpr` (the `Expr` of `α`).
 pub trait ToExpr {
@@ -16,12 +17,10 @@ pub trait ToExpr {
     fn to_type_expr() -> Expr;
 }
 
-/// `mkConst n (List.replicate k levelZero)`, `n` a dotted name of string components.
-pub fn mk_const(n: &str, k: usize) -> Expr {
-    let name = n
-        .split('.')
-        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)));
-    Expr::r#const(name, List::from_vec(vec![Level::zero(); k]))
+/// `mkConst n (List.replicate k levelZero)`.
+pub fn mk_const(n: NameLit, k: usize) -> Expr {
+    let levels = List::from_vec(vec![Level::zero(); k]);
+    Expr::r#const(crate::names::of(n), levels)
 }
 
 /// `toExpr s = mkStrLit s`, `toTypeExpr = mkConst ``String`.
@@ -30,7 +29,8 @@ impl ToExpr for LString {
         Expr::lit(Literal::str_val(self.clone()))
     }
     fn to_type_expr() -> Expr {
-        static TYPE: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| mk_const("String", 0));
+        static TYPE: lean_obj::LeanLazy<Expr> =
+            lean_obj::LeanLazy::new(|| mk_const(name!("String"), 0));
         TYPE.get().clone()
     }
 }
@@ -41,17 +41,17 @@ impl ToExpr for LString {
 impl<T: ToExpr + Value> ToExpr for LArray<T> {
     fn to_expr(&self) -> Expr {
         let ty = T::to_type_expr();
-        let nil = Expr::app(mk_const("List.nil", 1), ty.clone());
-        let cons = Expr::app(mk_const("List.cons", 1), ty.clone());
+        let nil = Expr::app(mk_const(name!("List.nil"), 1), ty.clone());
+        let cons = Expr::app(mk_const(name!("List.cons"), 1), ty.clone());
         let items: Vec<Expr> = self.iter().map(ToExpr::to_expr).collect();
         let list = items
             .into_iter()
             .rev()
             .fold(nil, |rest, a| Expr::app(Expr::app(cons.clone(), a), rest));
-        Expr::app(Expr::app(mk_const("List.toArray", 1), ty), list)
+        Expr::app(Expr::app(mk_const(name!("List.toArray"), 1), ty), list)
     }
     fn to_type_expr() -> Expr {
-        Expr::app(mk_const("Array", 1), T::to_type_expr())
+        Expr::app(mk_const(name!("Array"), 1), T::to_type_expr())
     }
 }
 
@@ -60,14 +60,14 @@ impl<T: ToExpr + Value> ToExpr for LArray<T> {
 impl<A: ToExpr + Value, B: ToExpr + Value> ToExpr for Prod<A, B> {
     fn to_expr(&self) -> Expr {
         let c = Expr::app(
-            Expr::app(mk_const("Prod.mk", 2), A::to_type_expr()),
+            Expr::app(mk_const(name!("Prod.mk"), 2), A::to_type_expr()),
             B::to_type_expr(),
         );
         Expr::app(Expr::app(c, self.fst().to_expr()), self.snd().to_expr())
     }
     fn to_type_expr() -> Expr {
         Expr::app(
-            Expr::app(mk_const("Prod", 2), A::to_type_expr()),
+            Expr::app(mk_const(name!("Prod"), 2), A::to_type_expr()),
             B::to_type_expr(),
         )
     }

@@ -20,10 +20,10 @@ use lean_types::lean::meta::args_packer::basic::ArgsPacker;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-crate::name! {
-    WF_CLS = "Elab.definition.wf",
-    MUTUAL = "_mutual",
-    UNARY = "_unary",
+names! {
+    WF_CLS = "Elab.definition.wf";
+    MUTUAL = "_mutual";
+    UNARY = "_unary";
 }
 
 type Perm = LArray<lean_types::Option<Nat>>;

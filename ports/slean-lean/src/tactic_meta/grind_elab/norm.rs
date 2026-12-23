@@ -16,10 +16,10 @@ use lean_types::lean::expr::Expr;
 use lean_types::monad::{GrindFamily, GrindM, MetaM, TacticM};
 use lean_types::prelude::*;
 
-crate::name! {
-    PP_MATCH = "pp.match",
-    PP_FUN_BINDER_TYPES = "pp.funBinderTypes",
-    PP_EXPLICIT = "pp.explicit",
+names! {
+    PP_MATCH = "pp.match";
+    PP_FUN_BINDER_TYPES = "pp.funBinderTypes";
+    PP_EXPLICIT = "pp.explicit";
 }
 
 /// `NormMode`: which normalizer `grind_norm` runs.

@@ -4,9 +4,11 @@
 //! one block.
 
 use crate::basic::{
-    IoError, M, NumField, dotted, dump_expr_go, dump_name_go, dump_names_go, idx_u64, lean_panic,
-    mk_obj, nat_json, ndjson_hints, ndjson_quot_kind, ndjson_safety, print_json, print_with,
+    IoError, M, NumField, dump_expr_go, dump_name_go, dump_names_go, idx_u64, lean_panic, mk_obj,
+    nat_json, ndjson_hints, ndjson_quot_kind, ndjson_safety, print_json, print_with,
 };
+use lean_types::names;
+use slean_base::name;
 use slean_olean::ndjson::write as w;
 use slean_rt::containers::HashSetExt;
 use slean_rt::containers::tree_map::TreeMapExt;
@@ -213,9 +215,14 @@ pub(crate) fn dump_constant_go(c: &Name, ctx: &Context, s: State) -> Result<Stat
             Ok(s)
         }
         ConstantInfoView::QuotInfo { .. } => {
-            let mut s = dump_constant_go(&dotted("Eq"), ctx, s)?;
-            for q in ["Quot", "Quot.mk", "Quot.lift", "Quot.ind"] {
-                let qn = dotted(q);
+            let mut s = dump_constant_go(&names::of(name!("Eq")), ctx, s)?;
+            for q in [
+                name!("Quot"),
+                name!("Quot.mk"),
+                name!("Quot.lift"),
+                name!("Quot.ind"),
+            ] {
+                let qn = names::of(q);
                 let found = find(ctx, &qn);
                 let Some(ConstantInfoView::QuotInfo { val }) = found.as_ref().map(|f| f.view())
                 else {

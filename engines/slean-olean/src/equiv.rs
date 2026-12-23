@@ -6,7 +6,7 @@
 //! except that a theorem's axioms (`exportedAxiomsExt`, computed from its proof) may be fewer.
 
 use crate::error::{Result, corrupt};
-use crate::image::{Image, Ptr};
+use crate::image::{Image, NameComponent, Ptr};
 use crate::module::ModuleData;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 
@@ -1255,18 +1255,18 @@ impl<'a> Lcnf<'_, 'a> {
 /// (`_y.3`, `_y.4`, `val.5`, …: one counter, its numbers handed out after the order was taken), so a renaming that
 /// swaps two parameters swaps their numbers too (Stage 4a, Dec 18: `_y.15` and `val.16` against `val.15` and `_y.16`
 /// in Mathlib.Tactic.Translate.Reorder): each is a multiset.
-fn parameter_names(img: &Image, ps: &[Ptr]) -> Result<(Vec<String>, Vec<u64>)> {
+fn parameter_names<'a>(
+    img: &'a Image,
+    ps: &[Ptr],
+) -> Result<(Vec<Vec<NameComponent<'a>>>, Vec<u64>)> {
     let (mut stems, mut numbers) = (vec![], vec![]);
     for &p in ps {
-        let name = img.name_string(img.obj(p)?.field(1)?)?;
-        let split = name.rsplit_once('.');
-        match split.and_then(|(s, k)| Some((s, k.parse::<u64>().ok()?))) {
-            Some((s, k)) => {
-                stems.push(s.to_string());
-                numbers.push(k);
-            }
-            None => stems.push(name),
+        let mut name = img.name_components(img.obj(p)?.field(1)?)?;
+        if let Some(&NameComponent::Num(k)) = name.last() {
+            numbers.push(k);
+            name.pop();
         }
+        stems.push(name);
     }
     stems.sort();
     numbers.sort_unstable();
@@ -1826,6 +1826,7 @@ pub fn contains_up_to_ids(haystack: &str, needle: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slean_base::names::{self, Part};
     use std::path::PathBuf;
 
     /// tests/data/equiv: Equiv.lean.txt (lean-bench core/omega's `disj`, its hypotheses named so the
@@ -2248,27 +2249,28 @@ mod tests {
         }
 
         /// `Name.str .anonymous s`, its cached hash made from its text.
-        fn name(&mut self, s: &str) -> Child<usize> {
-            let text = self.add(GNode::Str(s.into()));
-            let hash = s
-                .bytes()
-                .fold(7u64, |h, c| h.wrapping_mul(31).wrapping_add(u64::from(c)));
-            self.add(GNode::Ctor(
-                1,
-                vec![ANONYMOUS, text],
-                hash.to_le_bytes().into(),
-            ))
+        /// The name that Lean prints as `text`.
+        fn name(&mut self, text: &str) -> Child<usize> {
+            let (mut name, mut hash) = (ANONYMOUS, 7u64);
+            for part in names::printed(text) {
+                let bytes = part.to_string().into_bytes();
+                hash = bytes.iter().fold(hash.wrapping_mul(37), |h, &c| {
+                    h.wrapping_mul(31).wrapping_add(u64::from(c))
+                });
+                let (tag, part) = match part {
+                    Part::Str(s) => (1, self.add(GNode::Str(s.into()))),
+                    Part::Num(n) => (2, Child::Scalar(n << 1 | 1)),
+                    Part::Big(digits) => panic!("{digits}"),
+                };
+                let fields = vec![name, part];
+                name = self.add(GNode::Ctor(tag, fields, hash.to_le_bytes().into()));
+            }
+            name
         }
 
         /// `_uniq.<n>`.
         fn uniq(&mut self, n: u64) -> Child<usize> {
-            let prefix = self.name("_uniq");
-            let hash = n.wrapping_mul(0x9e37_79b9_7f4a_7c15);
-            self.add(GNode::Ctor(
-                2,
-                vec![prefix, Child::Scalar(n << 1 | 1)],
-                hash.to_le_bytes().into(),
-            ))
+            self.name(&format!("_uniq.{n}"))
         }
 
         /// An `Expr` constructor with its cached data: `hash`, then `flags` above bit 32.

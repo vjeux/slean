@@ -15,7 +15,7 @@ use lean_obj::Nat;
 use lean_types::init::meta_types::TransparencyMode;
 use slean_base::hash::table::FxHashSet;
 
-crate::static_name! {
+names! {
     C_CHECK = "Meta.check";
 }
 
@@ -307,7 +307,7 @@ pub fn throw_app_type_mismatch<T>(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> Meta
     crate::meta::imports::throw_error_meta(m, msg)
 }
 
-crate::static_name! {
+names! {
     N_PP_ALL = "pp.all";
     N_PP_EXPLICIT = "pp.explicit";
     N_PP_SORRY_SOURCE = "pp.sorrySource";

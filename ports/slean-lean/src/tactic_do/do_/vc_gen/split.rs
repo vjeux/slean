@@ -7,7 +7,6 @@
 
 use crate::meta::imports::MetaResult;
 use crate::tactic_do::util::{get_app_args, is_app_of};
-use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::elab::tactic::r#do::vc_gen::split::{SplitInfo, SplitInfoApi, SplitInfoView};
 use lean_types::lean::expr::{Expr, ExprView};
@@ -18,10 +17,10 @@ use lean_types::monad::{MetaM, MetaSimpM};
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
 
-tactic_do_name! {
-    ITE = "ite",
-    DITE = "dite",
-    COND = "cond",
+names! {
+    ITE = "ite";
+    DITE = "dite";
+    COND = "cond";
 }
 
 /// `e.getArg! i`.
@@ -138,9 +137,9 @@ pub fn get_split_info_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<SplitI
         .map(|app: &MatcherApp| SplitInfo::matcher(app.clone())))
 }
 
-tactic_do_name! {
-    RW_BOOL_TRUE = "Bool.true",
-    RW_BOOL_FALSE = "Bool.false",
+names! {
+    RW_BOOL_TRUE = "Bool.true";
+    RW_BOOL_FALSE = "Bool.false";
 }
 
 /// `rwIfOrMatcher idx e`: `e` (an `ite`, `dite`, `cond` or matcher application) rewritten to its
@@ -238,22 +237,22 @@ pub mod exports {
 
 // ---- `SplitInfo.withAbstract` and `SplitInfo.splitWith` at `MetaM` (Split.lean) ----
 
-tactic_do_name! {
-    N_C = "c",
-    N_DEC = "dec",
-    N_T = "t",
-    N_E = "e",
-    N_DISCR = "discr",
-    N_ALT = "alt",
-    N_H = "h",
-    N_IS_TRUE = "isTrue",
-    N_IS_FALSE = "isFalse",
-    DECIDABLE = "Decidable",
-    BOOL = "Bool",
-    BOOL_TRUE = "Bool.true",
-    BOOL_FALSE = "Bool.false",
-    BOOL_DCOND = "Bool.dcond",
-    NOT = "Not",
+names! {
+    N_C = "c";
+    N_DEC = "dec";
+    N_T = "t";
+    N_E = "e";
+    N_DISCR = "discr";
+    N_ALT = "alt";
+    N_H = "h";
+    N_IS_TRUE = "isTrue";
+    N_IS_FALSE = "isFalse";
+    DECIDABLE = "Decidable";
+    BOOL = "Bool";
+    BOOL_TRUE = "Bool.true";
+    BOOL_FALSE = "Bool.false";
+    BOOL_DCOND = "Bool.dcond";
+    NOT = "Not";
 }
 
 type AltFVars = lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars;

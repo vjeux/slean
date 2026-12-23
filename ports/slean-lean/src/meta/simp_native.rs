@@ -2553,7 +2553,7 @@ fn origins_of(
     Ok(out)
 }
 
-crate::static_name! {
+names! {
     TR_SIMP_REWRITE = "Meta.Tactic.simp.rewrite";
     TR_SIMP_UNIFY = "Meta.Tactic.simp.unify";
     TR_SIMP_DISCHARGE = "Meta.Tactic.simp.discharge";

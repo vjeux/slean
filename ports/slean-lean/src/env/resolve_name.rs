@@ -181,8 +181,7 @@ fn contains_decl_or_reserved(env: &LeanEnvironment, n: &Name) -> bool {
     contains_on_branch(env, n) || reserved(env, n) || contains_off_branch(env, n)
 }
 /// `backward.privateInPublic`.
-static PRIVATE_IN_PUBLIC: LeanLazy<Name> =
-    LeanLazy::new(|| crate::data::vocab::closed::mk_name("backward.privateInPublic"));
+static PRIVATE_IN_PUBLIC: LeanLazy<Name> = LeanLazy::new(|| lean_name!("backward.privateInPublic"));
 fn resolve_private_name(env: &LeanEnvironment, opts: &Options, n: &Name) -> Option<Name> {
     if env.is_exporting()
         && !crate::data::data::options::get_bool(opts, PRIVATE_IN_PUBLIC.get(), false)

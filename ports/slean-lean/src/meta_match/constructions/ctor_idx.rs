@@ -10,10 +10,10 @@ use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentAp
 use lean_types::lean::exception::{Exception, ExceptionView};
 use lean_types::lean::level::Level;
 
-crate::meta_match_name! {
-    GET_OBJ_TAG_NAT = "getObjTagNat",
-    NAT = "Nat",
-    X = "x",
+names! {
+    GET_OBJ_TAG_NAT = "getObjTagNat";
+    NAT = "Nat";
+    X = "x";
 }
 
 /// `mkCtorIdxImplName indName`.

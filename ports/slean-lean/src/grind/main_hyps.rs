@@ -7,7 +7,6 @@
 
 use crate::grind::handles::Res;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use lean_obj::Nat;
 use lean_obj::monad::{MonadHandle, StateLayer};
 use lean_types::lean::data::persistent_array::PersistentArray;
@@ -21,8 +20,8 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_rt::containers::persistent_array::PersistentArrayExt;
 
-name! {
-    EQ_MP = "Eq.mp",
+names! {
+    EQ_MP = "Eq.mp";
 }
 
 fn grind_meta<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
@@ -140,8 +139,8 @@ pub fn assert_extra(
     Ok(())
 }
 
-name! {
-    EQ_MPR = "Eq.mpr",
+names! {
+    EQ_MPR = "Eq.mpr";
 }
 
 /// `discharge? e` (private, `Main.lean`): the legacy normalizer's `simp` discharger, without
@@ -217,8 +216,8 @@ pub fn mk_clean_state(
     Ok(CleanState::mk(used.into_obj(), empty_next()))
 }
 
-crate::name! {
-    GRIND_TAG = "grind",
+names! {
+    GRIND_TAG = "grind";
 }
 
 /// `initCore mvarId` (private): the goal prepared (accessible names, reverted hypotheses,
@@ -334,9 +333,9 @@ pub fn resolve_delayed_mvar_assignments(m: &mut MetaM<'_>, e: Expr) -> Res<Expr>
     Ok(e)
 }
 
-crate::name! {
-    CLS_DEBUG_PROOF = "grind.debug.proof",
-    N_GRIND_AUX = "grind",
+names! {
+    CLS_DEBUG_PROOF = "grind.debug.proof";
+    N_GRIND_AUX = "grind";
 }
 
 /// `withProtectedMCtx.finalize config val` (private): the proof, abstracted into an auxiliary

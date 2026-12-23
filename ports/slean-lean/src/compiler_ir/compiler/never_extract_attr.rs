@@ -37,7 +37,7 @@ pub fn has_never_extract_attribute(env: LeanEnvironment, n: Name) -> bool {
     has_never_extract_attribute_visit(&env, &n)
 }
 
-crate::static_name! {
+names! {
     NEVER_EXTRACT = "never_extract";
     LEAN_NEVER_EXTRACT_ATTR = "Lean.neverExtractAttr";
 }

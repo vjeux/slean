@@ -15,7 +15,7 @@ use lean_obj::{LArray, Nat};
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     N_UNIT = "Unit";
     N_UNIT_UNIT = "Unit.unit";
     N_PSIGMA = "PSigma";

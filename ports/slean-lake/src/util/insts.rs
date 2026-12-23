@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::{LString, Obj};
+use slean_base::names::NameLit;
 
 /// An instance of a class whose only field is a proof (`LE`, `LT`, `ltOfOrd`, `leOfOrd`):
 /// nothing at run time.
@@ -16,25 +17,19 @@ pub fn prop_only() -> Obj {
 /// The syntax of the tactic block `rfl` (a structure field's `:= by rfl`, its `_autoParam`):
 /// `tacticSeq[tacticSeq1Indented[null[tacticRfl["rfl"]]]]` with no source info.
 pub fn by_rfl_syntax() -> Obj {
-    use lean_types::init::prelude::{Name, NameApi, Syntax, SyntaxApi};
-    let name = |s: &str| {
-        s.split('.')
-            .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c)))
-    };
+    use lean_types::init::prelude::{Syntax, SyntaxApi};
     let info = crate::dsl::quote::none_info;
-    let node =
-        |k: &str, a: Syntax| Syntax::node(info(), name(k), lean_obj::LArray::from_vec(vec![a]));
+    let node = |k: NameLit, a: Syntax| {
+        let kind = slean_lean::data::names::of(k);
+        Syntax::node(info(), kind, lean_obj::LArray::from_vec(vec![a]))
+    };
     let rfl = node(
-        "Lean.Parser.Tactic.tacticRfl",
+        name!("Lean.Parser.Tactic.tacticRfl"),
         Syntax::atom(info(), LString::new("rfl")),
     );
-    let seq = node("Lean.Parser.Tactic.tacticSeq1Indented", node("null", rfl));
-    node("Lean.Parser.Tactic.tacticSeq", seq).into_obj()
-}
-
-/// A dotted name (`Lake.LeanLibDecl`), each component a string.
-pub fn dotted(s: &str) -> lean_types::init::prelude::Name {
-    use lean_types::init::prelude::{Name, NameApi};
-    s.split('.')
-        .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c)))
+    let seq = node(
+        name!("Lean.Parser.Tactic.tacticSeq1Indented"),
+        node(name!("null"), rfl),
+    );
+    node(name!("Lean.Parser.Tactic.tacticSeq"), seq).into_obj()
 }

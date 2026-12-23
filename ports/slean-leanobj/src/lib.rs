@@ -34,7 +34,6 @@ pub mod obj;
 pub mod port;
 pub mod print;
 pub mod replace;
-pub mod statics;
 
 #[doc(hidden)]
 pub use slean_rt::lean as __lean;

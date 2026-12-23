@@ -270,7 +270,7 @@ pub fn use_eta_struct(m: &MetaM<'_>, induct_name: &Name) -> bool {
 // ---------------------------------------------------------------------------------------------
 // `isDefEq` entry points and postponed universe constraints.
 
-crate::static_name! {
+names! {
     C_POSTPONED = "Meta.isLevelDefEq.postponed";
 }
 

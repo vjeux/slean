@@ -22,13 +22,13 @@ const fn ported(kind: &'static LeanLazy<Name>, elab: &'static LeanLazy<Name>) ->
     }
 }
 
-crate::static_name! {
-    APP = "Lean.Elab.Term.elabApp";
+names! {
+    pub(crate) APP = "Lean.Elab.Term.elabApp";
     IDENT = "Lean.Elab.Term.elabIdent";
-    PROJ = "Lean.Elab.Term.elabProj";
+    pub(crate) PROJ = "Lean.Elab.Term.elabProj";
     PIPE_PROJ = "Lean.Elab.Term.elabPipeProj";
     DOT_IDENT = "Lean.Elab.Term.elabDotIdent";
-    EXPLICIT = "Lean.Elab.Term.elabExplicit";
+    pub(crate) EXPLICIT = "Lean.Elab.Term.elabExplicit";
     EXPAND_EXPLICIT_FUN = "Lean.Elab.Term.expandExplicitFun";
     EXPLICIT_UNIV = "Lean.Elab.Term.elabExplicitUniv";
     NUM_LIT = "Lean.Elab.Term.elabNumLit";
@@ -38,13 +38,13 @@ crate::static_name! {
     HOLE = "Lean.Elab.Term.elabHole";
     SYNTHETIC_HOLE = "Lean.Elab.Term.elabSyntheticHole";
     PROP = "Lean.Elab.Term.elabProp";
-    SORT = "Lean.Elab.Term.elabSort";
+    pub(crate) SORT = "Lean.Elab.Term.elabSort";
     TYPE = "Lean.Elab.Term.elabTypeStx";
     ARROW = "Lean.Elab.Term.elabArrow";
     DEP_ARROW = "Lean.Elab.Term.elabDepArrow";
     FORALL = "Lean.Elab.Term.elabForall";
     EXPAND_FORALL = "Lean.Elab.Term.expandForall";
-    FUN = "Lean.Elab.Term.elabFun";
+    pub(crate) FUN = "Lean.Elab.Term.elabFun";
     EXPAND_FUN = "Lean.Elab.Term.expandFun";
     LET = "Lean.Elab.Term.elabLetDecl";
     HAVE = "Lean.Elab.Term.elabHaveDecl";

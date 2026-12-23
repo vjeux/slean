@@ -11,14 +11,14 @@ use lean_types::lean::meta::r#match::matcher_info::{
     AltParamInfo, AltParamInfoApi, DiscrInfo, DiscrInfoApi, MatcherInfo, MatcherInfoApi,
 };
 
-crate::meta_match_name! {
-    MOTIVE = "motive",
-    H = "h",
-    EQ = "Eq",
-    NAT = "Nat",
-    UNIT = "Unit",
-    UNIT_UNIT = "Unit.unit",
-    HET = "het",
+names! {
+    MOTIVE = "motive";
+    H = "h";
+    EQ = "Eq";
+    NAT = "Nat";
+    UNIT = "Unit";
+    UNIT_UNIT = "Unit.unit";
+    HET = "het";
 }
 
 fn raw_nat(i: usize) -> Expr {

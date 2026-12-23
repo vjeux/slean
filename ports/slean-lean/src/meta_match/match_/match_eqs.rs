@@ -30,11 +30,11 @@ use lean_types::lean::meta::tactic::cases::ByCasesSubgoalApi;
 use lean_types::lean::meta::tactic::contradiction::{Config, ConfigApi};
 use lean_types::prelude::*;
 
-crate::meta_match_name! {
-    MATCH_EQS = "Meta.Match.matchEqs",
-    NAT_INTERNAL_ELIM_OFFSET = "Nat.Internal.elimOffset",
-    FALSE = "False",
-    HEQ = "heq",
+names! {
+    MATCH_EQS = "Meta.Match.matchEqs";
+    NAT_INTERNAL_ELIM_OFFSET = "Nat.Internal.elimOffset";
+    FALSE = "False";
+    HEQ = "heq";
 }
 
 fn expr_list_msg(es: &[Expr]) -> lean_types::lean::message::MessageData {

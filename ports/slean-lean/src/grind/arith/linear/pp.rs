@@ -7,7 +7,6 @@
 use crate::grind::handles::Res;
 use crate::grind::main_result::trace_node;
 use crate::m;
-use crate::name;
 use lean_types::ProdApi;
 use lean_types::init::data::rat::basic::{Rat, RatApi};
 use lean_types::lean::message::MessageData;
@@ -20,9 +19,9 @@ use lean_types::lean::meta::tactic::grind::types::{
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-name! {
-    CLS_ASSIGN = "assign",
-    CLS_LINARITH = "linarith",
+names! {
+    CLS_ASSIGN = "assign";
+    CLS_LINARITH = "linarith";
 }
 
 /// A rational as `toString` prints it: `num`, or `num/den`.

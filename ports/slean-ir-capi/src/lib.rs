@@ -2252,10 +2252,7 @@ mod seen_versions_tests {
         }
         let n = names.len();
         std::thread::spawn(move || {
-            let name = |m: &str| {
-                m.split('.')
-                    .fold(LName::anonymous(), |p, c| LName::str(p, LString::new(c)))
-            };
+            let name = lean_types::names::printed;
             let ext = name("Lean.IR.declMapExt");
             for m in names {
                 let name = name(&m);

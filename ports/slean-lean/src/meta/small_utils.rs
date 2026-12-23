@@ -14,7 +14,7 @@ use slean_base::hash::table::FxHashSet;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     N_NAT_HAS_NOT_BIT = "Nat.hasNotBit";
     N_NAT_NE_OF_BEQ_EQ_FALSE = "Nat.ne_of_beq_eq_false";
     N_NAT_EQ_OF_BEQ_EQ_TRUE = "Nat.eq_of_beq_eq_true";

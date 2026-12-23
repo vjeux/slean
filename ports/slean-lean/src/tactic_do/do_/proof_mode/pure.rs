@@ -20,7 +20,6 @@ use crate::tactic_do::util::{
     app_c1, app2_q, get_app_args, get_app_fn, is_app_of, is_const_of, is_of_kind, meta, mk_const0,
     mvar_id_bang, with_local_decl_d,
 };
-use crate::tactic_do_name;
 use lean_types::List;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{MGoal, MGoalApi};
@@ -29,18 +28,18 @@ use lean_types::lean::level::{Level, LevelApi};
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    IS_PURE = "Std.Do.SPred.Tactic.IsPure",
-    PURE_THM = "Std.Do.SPred.Tactic.Pure.thm",
-    PURE_INTRO = "Std.Do.SPred.Tactic.Pure.intro",
-    ULIFT_DOWN = "ULift.down",
-    SPRED_PURE = "Std.Do.SPred.pure",
-    TRUE = "True",
-    TRUE_INTRO = "True.intro",
-    AND = "And",
-    AND_INTRO = "And.intro",
-    TRACE_SPEC = "Elab.Tactic.Do.spec",
-    KIND_MPURE_INTRO = "Lean.Parser.Tactic.mpureIntro",
+names! {
+    IS_PURE = "Std.Do.SPred.Tactic.IsPure";
+    PURE_THM = "Std.Do.SPred.Tactic.Pure.thm";
+    PURE_INTRO = "Std.Do.SPred.Tactic.Pure.intro";
+    ULIFT_DOWN = "ULift.down";
+    SPRED_PURE = "Std.Do.SPred.pure";
+    TRUE = "True";
+    TRUE_INTRO = "True.intro";
+    AND = "And";
+    AND_INTRO = "And.intro";
+    TRACE_SPEC = "Elab.Tactic.Do.spec";
+    KIND_MPURE_INTRO = "Lean.Parser.Tactic.mpureIntro";
 }
 
 /// `mPureCore σs hyp name k` at `MetaM`: destructs the pure hypothesis `hyp = ⌜φ⌝` into a local
@@ -199,8 +198,8 @@ pub fn mgoal_pure_rfl_and_and_intro(m: &mut MetaM<'_>, goal: &MGoal) -> MetaResu
     )
 }
 
-crate::tactic_do_name! {
-    KIND_TACTIC_TRIVIAL = "Lean.Parser.Tactic.tacticTrivial",
+names! {
+    KIND_TACTIC_TRIVIAL = "Lean.Parser.Tactic.tacticTrivial";
 }
 
 /// `MGoal.pureTrivial goal`: the goal's pure part closed by `rfl`/`And.intro`, or else by the
@@ -326,7 +325,7 @@ pub fn elab_m_pure(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     })
 }
 
-tactic_do_name! {
-    KIND_MPURE = "Lean.Parser.Tactic.mpure",
-    BINDER_IDENT_KIND_PURE = "Lean.binderIdent",
+names! {
+    KIND_MPURE = "Lean.Parser.Tactic.mpure";
+    BINDER_IDENT_KIND_PURE = "Lean.binderIdent";
 }

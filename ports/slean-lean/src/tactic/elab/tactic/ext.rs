@@ -26,6 +26,7 @@ use lean_types::lean::expr::{ExprView, MVarId};
 use lean_types::lean::meta::tactic::ext::{ExtTheorem, ExtTheoremApi};
 use lean_types::monad::{MetaM, TacticM, TermM};
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 
 static NAME_EQ: LeanStatic<Name> = LeanStatic::new();
 
@@ -574,33 +575,27 @@ pub mod ext_type_exports {}
 
 use lean_obj::Value as _;
 
-fn qn(s: &str) -> Name {
-    let parts: Vec<&str> = s.split('.').collect();
-    crate::core::rt::names::name(&parts)
-}
-
 /// `by intro $params* {..} {..}; intros; subst_eqs; rfl` (the quotation of `realizeExtTheorem`),
 /// `params` the parameters' holes.
 #[rustfmt::skip]
 fn ext_proof_stx(q: &crate::tactic::quote::Q, params: &[Syntax]) -> Syntax {
-    let n = qn;
-    q.node_of(&n("Lean.Parser.Term.byTactic"), vec![
+    q.node_of(&lean_name!("Lean.Parser.Term.byTactic"), vec![
         q.atom("by"),
-        q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
-            q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+        q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq"), vec![
+            q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
                 q.null(vec![
-                    q.node_of(&n("Lean.Parser.Tactic.intro"), vec![
+                    q.node_of(&lean_name!("Lean.Parser.Tactic.intro"), vec![
                         q.atom("intro"),
                         q.null({
                             let mut v: Vec<Syntax> = params.to_vec();
                             v.extend([
-                            q.node_of(&n("Lean.Parser.Term.structInst"), vec![
+                            q.node_of(&lean_name!("Lean.Parser.Term.structInst"), vec![
                                 q.atom("{"),
                                 q.null(vec![]),
-                                q.node_of(&n("Lean.Parser.Term.structInstFields"), vec![
+                                q.node_of(&lean_name!("Lean.Parser.Term.structInstFields"), vec![
                                     q.null(vec![]),
                                 ]),
-                                q.node_of(&n("Lean.Parser.Term.optEllipsis"), vec![
+                                q.node_of(&lean_name!("Lean.Parser.Term.optEllipsis"), vec![
                                     q.null(vec![
                                         q.atom(".."),
                                     ]),
@@ -608,13 +603,13 @@ fn ext_proof_stx(q: &crate::tactic::quote::Q, params: &[Syntax]) -> Syntax {
                                 q.null(vec![]),
                                 q.atom("}"),
                             ]),
-                            q.node_of(&n("Lean.Parser.Term.structInst"), vec![
+                            q.node_of(&lean_name!("Lean.Parser.Term.structInst"), vec![
                                 q.atom("{"),
                                 q.null(vec![]),
-                                q.node_of(&n("Lean.Parser.Term.structInstFields"), vec![
+                                q.node_of(&lean_name!("Lean.Parser.Term.structInstFields"), vec![
                                     q.null(vec![]),
                                 ]),
-                                q.node_of(&n("Lean.Parser.Term.optEllipsis"), vec![
+                                q.node_of(&lean_name!("Lean.Parser.Term.optEllipsis"), vec![
                                     q.null(vec![
                                         q.atom(".."),
                                     ]),
@@ -627,16 +622,16 @@ fn ext_proof_stx(q: &crate::tactic::quote::Q, params: &[Syntax]) -> Syntax {
                         }),
                     ]),
                     q.atom(";"),
-                    q.node_of(&n("Lean.Parser.Tactic.intros"), vec![
+                    q.node_of(&lean_name!("Lean.Parser.Tactic.intros"), vec![
                         q.atom("intros"),
                         q.null(vec![]),
                     ]),
                     q.atom(";"),
-                    q.node_of(&n("Lean.Parser.Tactic.substEqs"), vec![
+                    q.node_of(&lean_name!("Lean.Parser.Tactic.substEqs"), vec![
                         q.atom("subst_eqs"),
                     ]),
                     q.atom(";"),
-                    q.node_of(&n("Lean.Parser.Tactic.tacticRfl"), vec![
+                    q.node_of(&lean_name!("Lean.Parser.Tactic.tacticRfl"), vec![
                         q.atom("rfl"),
                     ]),
                 ]),
@@ -650,29 +645,28 @@ fn ext_proof_stx(q: &crate::tactic::quote::Q, params: &[Syntax]) -> Syntax {
 #[rustfmt::skip]
 fn ext_iff_proof_stx(q: &crate::tactic::quote::Q, ext_name: &Name) -> Syntax {
     use crate::tactic::quote::decl;
-    let n = qn;
     let _ = decl;
-    q.node_of(&n("Lean.Parser.Term.byTactic"), vec![
+    q.node_of(&lean_name!("Lean.Parser.Term.byTactic"), vec![
         q.atom("by"),
-        q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
-            q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+        q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq"), vec![
+            q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
                 q.null(vec![
-                    q.node_of(&n("Lean.Parser.Tactic.intros"), vec![
+                    q.node_of(&lean_name!("Lean.Parser.Tactic.intros"), vec![
                         q.atom("intros"),
                         q.null(vec![]),
                     ]),
                     q.null(vec![]),
-                    q.node_of(&n("Lean.Parser.Tactic.refine"), vec![
+                    q.node_of(&lean_name!("Lean.Parser.Tactic.refine"), vec![
                         q.atom("refine"),
-                        q.node_of(&n("Lean.Parser.Term.anonymousCtor"), vec![
+                        q.node_of(&lean_name!("Lean.Parser.Term.anonymousCtor"), vec![
                             q.atom("⟨"),
                             q.null(vec![
-                                q.node_of(&n("Lean.Parser.Term.syntheticHole"), vec![
+                                q.node_of(&lean_name!("Lean.Parser.Term.syntheticHole"), vec![
                                     q.atom("?"),
                                     q.atom("_"),
                                 ]),
                                 q.atom(","),
-                                q.node_of(&n("Lean.Parser.Term.syntheticHole"), vec![
+                                q.node_of(&lean_name!("Lean.Parser.Term.syntheticHole"), vec![
                                     q.atom("?"),
                                     q.atom("_"),
                                 ]),
@@ -681,70 +675,70 @@ fn ext_iff_proof_stx(q: &crate::tactic::quote::Q, ext_name: &Name) -> Syntax {
                         ]),
                     ]),
                     q.null(vec![]),
-                    q.node_of(&n("Lean.cdot"), vec![
-                        q.node_of(&n("Lean.cdotTk"), vec![
+                    q.node_of(&lean_name!("Lean.cdot"), vec![
+                        q.node_of(&lean_name!("Lean.cdotTk"), vec![
                             q.atom("·"),
                         ]),
-                        q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
-                            q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                        q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq"), vec![
+                            q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
                                 q.null(vec![
-                                    q.node_of(&n("Lean.Parser.Tactic.intro"), vec![
+                                    q.node_of(&lean_name!("Lean.Parser.Tactic.intro"), vec![
                                         q.atom("intro"),
                                         q.null(vec![
-                                            q.ident("h", &n("h"), vec![]),
+                                            q.ident("h", &lean_name!("h"), vec![]),
                                         ]),
                                     ]),
                                     q.atom(";"),
-                                    q.node_of(&n("Lean.Parser.Tactic.cases"), vec![
+                                    q.node_of(&lean_name!("Lean.Parser.Tactic.cases"), vec![
                                         q.atom("cases"),
                                         q.null(vec![
-                                            q.node_of(&n("Lean.Parser.Tactic.elimTarget"), vec![
+                                            q.node_of(&lean_name!("Lean.Parser.Tactic.elimTarget"), vec![
                                                 q.null(vec![]),
-                                                q.ident("h", &n("h"), vec![]),
+                                                q.ident("h", &lean_name!("h"), vec![]),
                                             ]),
                                         ]),
                                         q.null(vec![]),
                                         q.null(vec![]),
                                     ]),
                                     q.atom(";"),
-                                    q.node_of(&n("Lean.Parser.Tactic.tactic_<;>_"), vec![
-                                        q.node_of(&n("Lean.Parser.Tactic.tacticAnd_intros"), vec![
+                                    q.node_of(&lean_name!("Lean.Parser.Tactic.«tactic_<;>_»"), vec![
+                                        q.node_of(&lean_name!("Lean.Parser.Tactic.tacticAnd_intros"), vec![
                                             q.atom("and_intros"),
                                         ]),
                                         q.atom("<;>"),
-                                        q.node_of(&n("Lean.Parser.Tactic.paren"), vec![
+                                        q.node_of(&lean_name!("Lean.Parser.Tactic.paren"), vec![
                                             q.atom("("),
-                                            q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
-                                                q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                                            q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq"), vec![
+                                                q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
                                                     q.null(vec![
-                                                        q.node_of(&n("Lean.Parser.Tactic.intros"), vec![
+                                                        q.node_of(&lean_name!("Lean.Parser.Tactic.intros"), vec![
                                                             q.atom("intros"),
                                                             q.null(vec![]),
                                                         ]),
                                                         q.atom(";"),
-                                                        q.node_of(&n("Lean.Parser.Tactic.first"), vec![
+                                                        q.node_of(&lean_name!("Lean.Parser.Tactic.first"), vec![
                                                             q.atom("first"),
                                                             q.null(vec![
-                                                                q.node_of(&n("group"), vec![
+                                                                q.node_of(&lean_name!("group"), vec![
                                                                     q.atom("|"),
-                                                                    q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
-                                                                        q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                                                                    q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq"), vec![
+                                                                        q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
                                                                             q.null(vec![
-                                                                                q.node_of(&n("Lean.Parser.Tactic.tacticRfl"), vec![
+                                                                                q.node_of(&lean_name!("Lean.Parser.Tactic.tacticRfl"), vec![
                                                                                     q.atom("rfl"),
                                                                                 ]),
                                                                             ]),
                                                                         ]),
                                                                     ]),
                                                                 ]),
-                                                                q.node_of(&n("group"), vec![
+                                                                q.node_of(&lean_name!("group"), vec![
                                                                     q.atom("|"),
-                                                                    q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
-                                                                        q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                                                                    q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq"), vec![
+                                                                        q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
                                                                             q.null(vec![
-                                                                                q.node_of(&n("Lean.Parser.Tactic.simp"), vec![
+                                                                                q.node_of(&lean_name!("Lean.Parser.Tactic.simp"), vec![
                                                                                     q.atom("simp"),
-                                                                                    q.node_of(&n("Lean.Parser.Tactic.optConfig"), vec![
+                                                                                    q.node_of(&lean_name!("Lean.Parser.Tactic.optConfig"), vec![
                                                                                         q.null(vec![]),
                                                                                     ]),
                                                                                     q.null(vec![]),
@@ -756,15 +750,15 @@ fn ext_iff_proof_stx(q: &crate::tactic::quote::Q, ext_name: &Name) -> Syntax {
                                                                         ]),
                                                                     ]),
                                                                 ]),
-                                                                q.node_of(&n("group"), vec![
+                                                                q.node_of(&lean_name!("group"), vec![
                                                                     q.atom("|"),
-                                                                    q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
-                                                                        q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                                                                    q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq"), vec![
+                                                                        q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
                                                                             q.null(vec![
-                                                                                q.node_of(&n("Lean.Parser.Tactic.fail"), vec![
+                                                                                q.node_of(&lean_name!("Lean.Parser.Tactic.fail"), vec![
                                                                                     q.atom("fail"),
                                                                                     q.null(vec![
-                                                                                        q.node_of(&n("str"), vec![
+                                                                                        q.node_of(&lean_name!("str"), vec![
                                                                                             q.atom("\"Failed to prove converse of ext theorem\""),
                                                                                         ]),
                                                                                     ]),
@@ -786,41 +780,41 @@ fn ext_iff_proof_stx(q: &crate::tactic::quote::Q, ext_name: &Name) -> Syntax {
                         ]),
                     ]),
                     q.null(vec![]),
-                    q.node_of(&n("Lean.cdot"), vec![
-                        q.node_of(&n("Lean.cdotTk"), vec![
+                    q.node_of(&lean_name!("Lean.cdot"), vec![
+                        q.node_of(&lean_name!("Lean.cdotTk"), vec![
                             q.atom("·"),
                         ]),
-                        q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
-                            q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                        q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq"), vec![
+                            q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
                                 q.null(vec![
-                                    q.node_of(&n("Lean.Parser.Tactic.intro"), vec![
+                                    q.node_of(&lean_name!("Lean.Parser.Tactic.intro"), vec![
                                         q.atom("intro"),
                                         q.null(vec![]),
                                     ]),
                                     q.atom(";"),
-                                    q.node_of(&n("Lean.Parser.Tactic.paren"), vec![
+                                    q.node_of(&lean_name!("Lean.Parser.Tactic.paren"), vec![
                                         q.atom("("),
-                                        q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
-                                            q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                                        q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq"), vec![
+                                            q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
                                                 q.null(vec![
-                                                    q.node_of(&n("Lean.Parser.Tactic.tacticRepeat_"), vec![
+                                                    q.node_of(&lean_name!("Lean.Parser.Tactic.tacticRepeat_"), vec![
                                                         q.atom("repeat"),
-                                                        q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
-                                                            q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                                                        q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq"), vec![
+                                                            q.node_of(&lean_name!("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
                                                                 q.null(vec![
-                                                                    q.node_of(&n("Lean.Parser.Tactic.cases"), vec![
+                                                                    q.node_of(&lean_name!("Lean.Parser.Tactic.cases"), vec![
                                                                         q.atom("cases"),
                                                                         q.null(vec![
-                                                                            q.node_of(&n("Lean.Parser.Tactic.elimTarget"), vec![
+                                                                            q.node_of(&lean_name!("Lean.Parser.Tactic.elimTarget"), vec![
                                                                                 q.null(vec![]),
-                                                                                q.node_of(&n("term‹_›"), vec![
+                                                                                q.node_of(&lean_name!("«term‹_›»"), vec![
                                                                                     q.atom("‹"),
-                                                                                    q.node_of(&n("term_∧_"), vec![
-                                                                                        q.node_of(&n("Lean.Parser.Term.hole"), vec![
+                                                                                    q.node_of(&lean_name!("«term_∧_»"), vec![
+                                                                                        q.node_of(&lean_name!("Lean.Parser.Term.hole"), vec![
                                                                                             q.atom("_"),
                                                                                         ]),
                                                                                         q.atom("∧"),
-                                                                                        q.node_of(&n("Lean.Parser.Term.hole"), vec![
+                                                                                        q.node_of(&lean_name!("Lean.Parser.Term.hole"), vec![
                                                                                             q.atom("_"),
                                                                                         ]),
                                                                                     ]),
@@ -841,13 +835,13 @@ fn ext_iff_proof_stx(q: &crate::tactic::quote::Q, ext_name: &Name) -> Syntax {
                                         q.atom(")"),
                                     ]),
                                     q.atom(";"),
-                                    q.node_of(&n("Lean.Parser.Tactic.tactic_<;>_"), vec![
-                                        q.node_of(&n("Lean.Parser.Tactic.apply"), vec![
+                                    q.node_of(&lean_name!("Lean.Parser.Tactic.«tactic_<;>_»"), vec![
+                                        q.node_of(&lean_name!("Lean.Parser.Tactic.apply"), vec![
                                             q.atom("apply"),
                                             crate::tactic::quote::mk_c_ident(ext_name),
                                         ]),
                                         q.atom("<;>"),
-                                        q.node_of(&n("Lean.Parser.Tactic.assumption"), vec![
+                                        q.node_of(&lean_name!("Lean.Parser.Tactic.assumption"), vec![
                                             q.atom("assumption"),
                                         ]),
                                     ]),
@@ -1028,7 +1022,8 @@ pub fn realize_ext_theorem(t: &mut TermM<'_>, struct_name: &Name, flat: bool) ->
                         )?;
                         let core = t.inner().inner().ctx().clone();
                         let q = crate::tactic::quote::Q::new(&core);
-                        let hole = q.node_of(&qn("Lean.Parser.Term.hole"), vec![q.atom("_")]);
+                        let hole =
+                            q.node_of(&lean_name!("Lean.Parser.Term.hole"), vec![q.atom("_")]);
                         let n = ind_val.num_params().to_u64().unwrap_or(0) as usize;
                         let params = vec![hole; n];
                         Ok(ext_proof_stx(&q, &params))
@@ -1147,11 +1142,11 @@ pub fn realize_ext_iff_theorem(t: &mut TermM<'_>, ext_name: &Name) -> TermRes<Na
 
 /// The optional `(iff := false)` / `(flat := false)` group of an `ext` attribute: none (an empty
 /// node), the `false` token, or a mismatch.
-fn ext_attr_flag(opt: &Syntax, kind: &str) -> Result<Option<Syntax>, ()> {
+fn ext_attr_flag(opt: &Syntax, kind: NameLit) -> Result<Option<Syntax>, ()> {
     let args: Vec<Syntax> = crate::tactic::syntax::args(opt).iter().cloned().collect();
     match args.len() {
         0 => Ok(None),
-        1 if crate::tactic::syntax::is_of_kind(&args[0], &qn(kind))
+        1 if crate::tactic::syntax::is_of_kind(&args[0], &crate::data::names::of(kind))
             && crate::tactic::syntax::args(&args[0]).len() == 5 =>
         {
             Ok(Some(crate::tactic::syntax::arg(&args[0], 3)))
@@ -1174,12 +1169,14 @@ fn ext_attr_add_term(
         crate::core::rt::monad_env::throw_error(t, m!("Invalid `[ext]` attribute syntax"))
     };
     let args: Vec<Syntax> = crate::tactic::syntax::args(stx).iter().cloned().collect();
-    if !crate::tactic::syntax::is_of_kind(stx, &qn("Lean.Parser.Attr.ext")) || args.len() != 4 {
+    if !crate::tactic::syntax::is_of_kind(stx, &lean_name!("Lean.Parser.Attr.ext"))
+        || args.len() != 4
+    {
         return invalid(t);
     }
     let (Ok(iff_false), Ok(flat_false)) = (
-        ext_attr_flag(&args[1], "Lean.Parser.Attr.extIff"),
-        ext_attr_flag(&args[2], "Lean.Parser.Attr.extFlat"),
+        ext_attr_flag(&args[1], name!("Lean.Parser.Attr.extIff")),
+        ext_attr_flag(&args[2], name!("Lean.Parser.Attr.extFlat")),
     ) else {
         return invalid(t);
     };
@@ -1262,7 +1259,7 @@ fn ext_attr_add_term(
         None => {
             let core = t.inner().inner().ctx().clone();
             let q = crate::tactic::quote::Q::new(&core);
-            q.node_of(&qn("prioDefault"), vec![q.atom("default")])
+            q.node_of(&lean_name!("prioDefault"), vec![q.atom("default")])
         }
     };
     let priority = lean_obj::Nat::from_obj(crate::elab::term::term_elab_m::lift_macro_m_spec(
@@ -1417,7 +1414,7 @@ pub fn init_fn_ext_attr() -> Result<(), lean_types::init::system::io_error::Erro
             2565641293,
             2,
         ),
-        qn("ext"),
+        lean_name!("ext"),
         "Marks a theorem as an extensionality theorem",
         lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
         ext_attr_add_pap(b(), b(), b(), b(), b(), b()),

@@ -21,6 +21,7 @@ use lean_types::lean::metavar_context::MetavarDecl;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption};
+use slean_base::names::NameLit;
 
 type TermResult<T> = Result<T, Exception>;
 
@@ -4219,21 +4220,21 @@ pub fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Cont
     )
 }
 
-/// The identifier a syntax quotation builds for `` `(c) `` with `c` the dotted name `parts`: the
+/// The identifier a syntax quotation builds for `` `(c) `` with `c` the name `name`: the
 /// raw text, the name under the current macro scope, and (for a global) the declaration it
 /// resolved to when the quotation was elaborated.
 pub fn quoted_ident(
     m: &TermM<'_>,
     info: lean_types::init::prelude::SourceInfo,
-    parts: &[&str],
+    name: NameLit,
     preresolved_decl: bool,
 ) -> Syntax {
     use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi};
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let cold = m.inner().inner().ctx().to_cold().clone();
-    let n = crate::elab::options::name_of(parts);
+    let n = crate::data::names::of(name);
     let raw = slean_init::core_data::init::prelude::string_to_raw_substring_prime(LString::new(
-        &parts.join("."),
+        name.text(),
     ));
     let val = slean_init::core_data::init::prelude::add_macro_scope(
         cold.quot_context().clone(),
@@ -5188,7 +5189,7 @@ pub fn elab_term_aux(
     }
 }
 
-crate::static_name! {
+names! {
     ELAB_STEP = "Elab.step";
     ELAB_STEP_RESULT = "Elab.step.result";
 }

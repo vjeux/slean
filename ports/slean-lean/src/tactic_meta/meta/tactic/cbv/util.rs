@@ -12,9 +12,9 @@ use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
 use lean_types::monad::{SimpM, SymM};
 use lean_types::prelude::*;
 
-crate::name! {
-    LIST_NIL = "List.nil",
-    LIST_CONS = "List.cons",
+names! {
+    LIST_NIL = "List.nil";
+    LIST_CONS = "List.cons";
 }
 
 /// `isNatValue e`.

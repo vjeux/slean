@@ -2,6 +2,7 @@
 
 use lean_obj::{LString, Nat, Value};
 use lean_types::lean::internal_exception_id::InternalExceptionId;
+use slean_base::names::NameLit;
 
 fn idx(id: &InternalExceptionId) -> &Nat {
     Nat::cast_ref(id.as_obj())
@@ -22,24 +23,24 @@ lean_obj::global! {
 }
 
 /// The names Lean's own modules register, in the order `lean` initializes them.
-const LEANS: [&str; 17] = [
-    "interrupt",
-    "postpone",
-    "unsupportedSyntax",
-    "abortCommandElab",
-    "abortTermElab",
-    "abortTactic",
-    "autoBoundImplicit",
-    "isDefEqStuck",
-    "analyzeFailure",
-    "delabFailure",
-    "backtrackFormatter",
-    "congrHypothesisFailed",
-    "discrGeneralizationFailure",
-    "ConfigEval.unsupportedExpr",
-    "Lean.Meta.LibrarySearch.abortSpeculation",
-    "checkAssignment",
-    "outOfScope",
+const LEANS: [NameLit; 17] = [
+    name!("interrupt"),
+    name!("postpone"),
+    name!("unsupportedSyntax"),
+    name!("abortCommandElab"),
+    name!("abortTermElab"),
+    name!("abortTactic"),
+    name!("autoBoundImplicit"),
+    name!("isDefEqStuck"),
+    name!("analyzeFailure"),
+    name!("delabFailure"),
+    name!("backtrackFormatter"),
+    name!("congrHypothesisFailed"),
+    name!("discrGeneralizationFailure"),
+    name!("ConfigEval.unsupportedExpr"),
+    name!("Lean.Meta.LibrarySearch.abortSpeculation"),
+    name!("checkAssignment"),
+    name!("outOfScope"),
 ];
 
 /// spec 044 FR45: the index in [`LEANS`] of `name`, which a module of Lean's registers in a program that
@@ -50,8 +51,9 @@ fn index_of_leans(name: &lean_types::init::prelude::Name) -> Option<usize> {
     if !late || !lean_types::externs::init::system::io::initializing() {
         return None;
     }
-    let name = crate::env::module_data::name_string(name);
-    LEANS.iter().position(|n| *n == name)
+    LEANS
+        .iter()
+        .position(|lit| crate::data::names::of(*lit) == *name)
 }
 
 /// `registerInternalExceptionId name`: the next index, once per name (a repeated name is
@@ -65,7 +67,7 @@ pub fn register_internal_exception_id(
     let exs = lean_obj::LArray::<lean_types::init::prelude::Name>::from_obj(r.get());
     if let Some(i) = index_of_leans(&name) {
         if exs.len() < LEANS.len() {
-            let all = LEANS.map(crate::core::rt::names::name_dotted);
+            let all = LEANS.map(crate::data::names::of);
             r.set(lean_obj::LArray::from_vec(all.to_vec()).into_obj());
         }
         return Ok(InternalExceptionId::from_obj(Nat::small(i).into_obj()));

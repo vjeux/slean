@@ -21,6 +21,7 @@ use lean_types::lean::local_context::LocalDeclView;
 use lean_types::lean::meta::basic::AbstractMVarsResult;
 use lean_types::lean::meta::synth_instance::Instance;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::names::NameLit;
 use slean_kernel::error::LocalDecl;
 use slean_kernel::walk::{self, Walk};
 use slean_leanobj::form::binder_info_obj;
@@ -34,13 +35,12 @@ use slean_term::{
 };
 use std::cell::{Cell, RefCell};
 
-crate::static_name! {
+names! {
     N_SUNFOLD_MATCH = "sunfoldMatch";
     N_SUNFOLD_MATCH_ALT = "sunfoldMatchAlt";
     N_INACCESSIBLE = "_inaccessible";
     N_ACC_REC = "Acc.rec";
     N_WF_REC = "WellFounded.rec";
-    N_EXPONENT_THRESHOLD = "exponentiation.threshold";
 }
 
 /// What a foreign free variable's declaration says of its unfolding ([`MetaCtx::zeta_delta_fvar`]).
@@ -1401,14 +1401,14 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         }
     }
 
-    fn static_name(chk: &mut slean_meta_arena::Checker<'_, Self>, dotted: &'static str) -> NameId {
+    fn static_name(chk: &mut slean_meta_arena::Checker<'_, Self>, lit: NameLit) -> NameId {
         // A `'static` literal keeps its address for the process's life: the same literal, the
         // same name (two copies of one text are two entries for the same name).
-        let key = (dotted.as_ptr() as usize, dotted.len());
+        let key = (lit.text().as_ptr() as usize, lit.text().len());
         if let Some(&n) = chk.ctx.imported.borrow().names.get(&key) {
             return n;
         }
-        let n = chk.st.mk_name_from_dotted(dotted);
+        let n = chk.st.mk_name_lit(lit);
         chk.ctx.imported.borrow_mut().names.insert(key, n);
         n
     }
@@ -1623,7 +1623,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn is_annotation(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         m: slean_term::MDataId,
-        kind: &'static str,
+        kind: NameLit,
     ) -> bool {
         let kind = Self::static_name(chk, kind);
         let kind = chk.ctx.name_obj(&chk.st, kind);
@@ -4272,7 +4272,7 @@ fn stuck_with_telescope(
 /// each `dite` constant (pre-order, without recursing into replacements) by its definition value
 /// instantiated at its universe levels; otherwise return `e` unchanged.
 fn unfold_nested_dite(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> ExprId {
-    let dite = <MetaCtx as slean_meta_arena::ArenaCtx>::static_name(chk, "dite");
+    let dite = <MetaCtx as slean_meta_arena::ArenaCtx>::static_name(chk, name!("dite"));
     let applied = |x| {
         matches!(chk.st.expr_view(x), TExprView::App(..))
             && matches!(chk.st.expr_view(chk.st.app_head(x)), TExprView::Const(c, _) if c == dite)
@@ -4445,11 +4445,11 @@ fn is_constructor_app(
             }
             use slean_meta_arena::ArenaCtx as _;
             for lit in [
-                "OfNat.ofNat",
-                "Neg.neg",
-                "Int.negSucc",
-                "BitVec.ofNat",
-                "Char.ofNat",
+                name!("OfNat.ofNat"),
+                name!("Neg.neg"),
+                name!("Int.negSucc"),
+                name!("BitVec.ofNat"),
+                name!("Char.ofNat"),
             ] {
                 if c == MetaCtx::static_name(chk, lit) {
                     return slean_meta_arena::decline("isConstructorApp: a literal (litToCtor)");
@@ -4506,7 +4506,7 @@ fn matcher_body(
     }
     if chk.ctx.imported.borrow().placeholder_decl.is_none() {
         use slean_meta_arena::ArenaCtx as _;
-        let c = MetaCtx::static_name(chk, "_slean.matcherAlternative");
+        let c = MetaCtx::static_name(chk, name!("_slean.matcherAlternative"));
         let ls = chk.st.intern_levels(&[]);
         let ty = chk.st.mk_const(c, ls);
         chk.ctx.imported.borrow_mut().placeholder_decl = Some(LocalDecl {

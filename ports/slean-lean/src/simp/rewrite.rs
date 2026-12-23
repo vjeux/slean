@@ -18,17 +18,8 @@ use lean_types::lean::meta::discr_tree::types::DiscrTree;
 use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, SimpTheorem};
 use lean_types::lean::meta::transform::{TransformStep, TransformStepView};
 
-crate::static_name! {
-    C_DEBUG_SIMP = "Debug.Meta.Tactic.simp";
+names! {
     C_GROUND = "Meta.Tactic.simp.ground";
-    N_TRUE = "True";
-    N_FALSE = "False";
-    N_EQ_TRUE_OF_DECIDE = "eq_true_of_decide";
-    N_EQ_FALSE_OF_DECIDE = "eq_false_of_decide";
-    N_NAT = "Nat";
-    N_INT = "Int";
-    N_RFL = "rfl";
-    N_EQ_MPR = "Eq.mpr";
 }
 
 /// `Simp.State.cache`'s index, and `SMap`'s fields (`map₁`, `map₂`, the byte `stage₁`).

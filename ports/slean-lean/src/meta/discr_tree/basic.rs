@@ -10,7 +10,7 @@
 use crate::core::rt::views::*;
 use lean_types::lean::meta::discr_tree::types::{Key, KeyView};
 
-crate::static_name! {
+names! {
     N_NOINDEX = "noindex";
 }
 

@@ -3553,7 +3553,7 @@ pub fn eval_constant_for_init(module: &str, decl: &str) -> Result<usize, String>
         Some(i) => i,
         None => {
             let env = crate::fileenv::FileEnv::open_modules(
-                &[Name::from_dotted(module)],
+                &[Name::read(module).ok_or_else(|| format!("{module} is no module's name"))?],
                 &[Toolchain::loaded()?.lib_dir()],
             )?;
             let mods = env
@@ -3568,7 +3568,7 @@ pub fn eval_constant_for_init(module: &str, decl: &str) -> Result<usize, String>
             i
         }
     };
-    let f = intern(&Name::parse_escaped(decl));
+    let f = intern(&Name::printed(decl));
     let v = interp.catch(|| interp.eval_body(f))?;
     Ok(v as usize)
 }

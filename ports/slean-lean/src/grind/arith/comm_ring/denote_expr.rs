@@ -15,8 +15,8 @@ use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
 };
 use lean_types::prelude::*;
 
-crate::name! {
-    EQ = "Eq",
+names! {
+    EQ = "Eq";
 }
 
 /// `mkEq a b` (private): `a = b` over the ring's type.

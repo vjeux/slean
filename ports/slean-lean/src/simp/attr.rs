@@ -161,7 +161,7 @@ pub mod exports {
 
     use crate::core::rt::core_m::CoreM;
 
-    crate::static_name! {
+    names! {
         N_SIMP_POST = "Lean.Parser.Tactic.simpPost";
     }
 

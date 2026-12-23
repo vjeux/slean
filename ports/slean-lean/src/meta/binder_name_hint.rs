@@ -9,7 +9,7 @@ use crate::core::rt::views::*;
 use lean_obj::{LArray, Nat};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 
-crate::static_name! {
+names! {
     N_BINDER_NAME_HINT = "binderNameHint";
 }
 

@@ -53,10 +53,10 @@ type Res<T> = Result<T, Exception>;
 /// `Lean.Compiler.LCNF.leanMainFn`.
 const LEAN_MAIN_FN: &str = "_lean_main";
 
-crate::static_name! {
+names! {
     C_BACKEND = "c";
     MAIN = "main";
-    LEAN = "Lean";
+    pub(crate) LEAN = "Lean";
 }
 
 /// `unreachable!` in `ImpureType`'s op names (`""`, `String`'s default).

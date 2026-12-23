@@ -27,10 +27,9 @@ pub fn any_expr() -> Expr {
 }
 
 // The names `isErased`, `isAny` and `isVoid` test, built once (each test is on most types).
-crate::static_name! {
+names! {
     LC_ERASED = "lcErased";
     LC_ANY = "lcAny";
-    LC_VOID = "lcVoid";
 }
 
 /// `Expr.isErased`.

@@ -13,13 +13,6 @@ use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 use slean_rt::containers::phash_map::PersistentHashMapExt;
 
-/// A dotted name.
-fn qn(dotted: &str) -> Name {
-    dotted
-        .split('.')
-        .fold(Name::anonymous(), |p, c| Name::str(p, LString::new(c)))
-}
-
 /// `Ordering`'s constructor indices: `lt`, `eq`, `gt`.
 const LT: usize = 0;
 const EQ: usize = 1;
@@ -112,67 +105,63 @@ pub fn metadata_contents() -> Parser {
 /// `documentKinds`: the syntax kinds that the Verso parser produces.
 #[lean_obj::lean_export("Lean.Doc.Parser.documentKinds", module = "Lean.DocString.Parser")]
 pub fn document_kinds() -> List<Name> {
-    let p = |x: &str| qn(&format!("Lean.Doc.Parser.{x}"));
-    let mut v = vec![
-        p("document"),
-        p("versoText"),
-        p("versoRef"),
-        p("versoLinkUrl"),
-        p("versoLinkRefUrl"),
-        p("versoImageAlt"),
-        p("versoCode"),
-        p("versoCodeLine"),
-        p("versoCodeBlock"),
+    let in_parser = |x| lean_types::names::append(lean_name!("Lean.Doc.Parser"), x);
+    let kinds = [
+        name!("document"),
+        name!("versoText"),
+        name!("versoRef"),
+        name!("versoLinkUrl"),
+        name!("versoLinkRefUrl"),
+        name!("versoImageAlt"),
+        name!("versoCode"),
+        name!("versoCodeLine"),
+        name!("versoCodeBlock"),
+        name!("headerMarker"),
+        name!("listMarker"),
+        name!("emphDelimiter"),
+        name!("boldDelimiter"),
+        name!("codeDelimiter"),
+        name!("codeBlockFence"),
+        name!("directiveDelimiter"),
+        name!("inlineMathMarker"),
+        name!("displayMathMarker"),
+        name!("ArgVal.str"),
+        name!("ArgVal.ident"),
+        name!("ArgVal.num"),
+        name!("Arg.anon"),
+        name!("Arg.named"),
+        name!("Arg.named_no_paren"),
+        name!("Arg.flag_on"),
+        name!("Arg.flag_off"),
+        name!("LinkTarget.url"),
+        name!("LinkTarget.ref"),
+        name!("Inline.text"),
+        name!("Inline.emph"),
+        name!("Inline.bold"),
+        name!("Inline.code"),
+        name!("Inline.inline_math"),
+        name!("Inline.display_math"),
+        name!("Inline.link"),
+        name!("Inline.image"),
+        name!("Inline.footnote"),
+        name!("Inline.linebreak"),
+        name!("Inline.role"),
+        name!("ListItem.item"),
+        name!("DescItem.item"),
+        name!("Block.para"),
+        name!("Block.ul"),
+        name!("Block.ol"),
+        name!("Block.dl"),
+        name!("Block.blockquote"),
+        name!("Block.codeblock"),
+        name!("Block.directive"),
+        name!("Block.header"),
+        name!("Block.link_ref"),
+        name!("Block.footnote_ref"),
+        name!("Block.metadata_block"),
+        name!("Block.command"),
     ];
-    for x in [
-        "headerMarker",
-        "listMarker",
-        "emphDelimiter",
-        "boldDelimiter",
-        "codeDelimiter",
-        "codeBlockFence",
-        "directiveDelimiter",
-        "inlineMathMarker",
-        "displayMathMarker",
-        "ArgVal.str",
-        "ArgVal.ident",
-        "ArgVal.num",
-        "Arg.anon",
-        "Arg.named",
-        "Arg.named_no_paren",
-        "Arg.flag_on",
-        "Arg.flag_off",
-        "LinkTarget.url",
-        "LinkTarget.ref",
-        "Inline.text",
-        "Inline.emph",
-        "Inline.bold",
-        "Inline.code",
-        "Inline.inline_math",
-        "Inline.display_math",
-        "Inline.link",
-        "Inline.image",
-        "Inline.footnote",
-        "Inline.linebreak",
-        "Inline.role",
-        "ListItem.item",
-        "DescItem.item",
-        "Block.para",
-        "Block.ul",
-        "Block.ol",
-        "Block.dl",
-        "Block.blockquote",
-        "Block.codeblock",
-        "Block.directive",
-        "Block.header",
-        "Block.link_ref",
-        "Block.footnote_ref",
-        "Block.metadata_block",
-        "Block.command",
-    ] {
-        v.push(p(x));
-    }
-    List::from_vec(v)
+    List::from_vec(kinds.map(in_parser).into())
 }
 
 /// `documentInfo`'s `collectKinds`: the document kinds added to `s`, each only when absent.

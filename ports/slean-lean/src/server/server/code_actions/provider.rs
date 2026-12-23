@@ -55,12 +55,6 @@ fn push(stack: &Stack, stx: &Syntax, i: usize) -> Stack {
     List::cons(Prod::new(stx.clone(), Nat::small(i)), stack.clone())
 }
 
-fn dotted(s: &str) -> Name {
-    s.split('.').fold(Name::anonymous(), |n, p| {
-        Name::str(n, lean_obj::LString::new(p))
-    })
-}
-
 /// `findTactic?.visit range stx prev?`.
 pub fn visit(range: &Range, stx: &Syntax, prev: Option<&PosRaw>) -> Option<bool> {
     let left = get_pos(stx, true)?;
@@ -109,9 +103,9 @@ pub fn go(
     stx: &Syntax,
     prev: Option<&PosRaw>,
 ) -> Option<Option<FindTacticResult>> {
-    if kind(stx) == dotted("Lean.Parser.Tactic.tacticSeq") {
+    if kind(stx) == lean_name!("Lean.Parser.Tactic.tacticSeq") {
         let s0 = arg(stx, 0);
-        let bracket = kind(&s0) == dotted("Lean.Parser.Tactic.tacticSeqBracketed");
+        let bracket = kind(&s0) == lean_name!("Lean.Parser.Tactic.tacticSeqBracketed");
         let arg_idx = if bracket { 1 } else { 0 };
         let stack = push(&push(stack, stx, 0), &s0, arg_idx);
         let stx = arg(&s0, arg_idx);
@@ -238,9 +232,9 @@ pub fn hole_code_action_provider(
     let (start, end) = params_range(&params, rc);
     // The elaborator names are the closure's capture (spec 003 FR13).
     let holes_elabs = lean_obj::LArray::from_vec(vec![
-        dotted("Lean.Elab.Term.elabHole"),
-        dotted("Lean.Elab.Term.elabSyntheticHole"),
-        dotted("Lean.Elab.Term.elabSorry"),
+        lean_name!("Lean.Elab.Term.elabHole"),
+        lean_name!("Lean.Elab.Term.elabSyntheticHole"),
+        lean_name!("Lean.Elab.Term.elabSorry"),
     ]);
     let f = Closure::from_fn_with(vec![holes_elabs.into_obj()], 3, move |caps, mut args| {
         let holes_elabs = lean_obj::LArray::<Name>::cast_ref(&caps[0]);

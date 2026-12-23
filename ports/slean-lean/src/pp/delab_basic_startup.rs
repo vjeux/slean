@@ -272,8 +272,8 @@ pub fn app_unexpander_eval_key_l(m: &mut CoreM<'_>, _builtin: u8, stx: Obj) -> C
 pub fn init_fn_trace_delab_407216755() -> Result<Obj, IoError> {
     crate::core::rt::trace::register_trace_classes(
         &[
-            ("PrettyPrinter.delab", false),
-            ("PrettyPrinter.delab.input", false),
+            (name!("PrettyPrinter.delab"), false),
+            (name!("PrettyPrinter.delab.input"), false),
         ],
         hygienic_private_name(
             &["Lean", "PrettyPrinter", "Delaborator", "Basic"],

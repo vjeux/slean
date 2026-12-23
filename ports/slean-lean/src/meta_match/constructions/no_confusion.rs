@@ -14,24 +14,24 @@ use lean_types::lean::level::Level;
 use lean_types::lean::meta::basic::ContextApi;
 use lean_types::lean::metavar_context::MetavarKind;
 
-crate::meta_match_name! {
-    MK_NO_CONFUSION = "Meta.mkNoConfusion",
-    EQ = "Eq",
-    NAT = "Nat",
-    DITE = "dite",
-    NAT_DEC_EQ = "Nat.decEq",
-    NOT = "Not",
-    EQ_PROP_INTRO = "Eq.propIntro",
-    NO_CONFUSION_ENUM = "noConfusionEnum",
-    NO_CONFUSION_TYPE_ENUM = "noConfusionTypeEnum",
-    H = "h",
-    P = "P",
-    K = "k",
-    X = "x",
-    Y = "y",
-    V = "v",
-    PP = "p",
-    EQN = "eq",
+names! {
+    MK_NO_CONFUSION = "Meta.mkNoConfusion";
+    EQ = "Eq";
+    NAT = "Nat";
+    DITE = "dite";
+    NAT_DEC_EQ = "Nat.decEq";
+    NOT = "Not";
+    EQ_PROP_INTRO = "Eq.propIntro";
+    NO_CONFUSION_ENUM = "noConfusionEnum";
+    NO_CONFUSION_TYPE_ENUM = "noConfusionTypeEnum";
+    H = "h";
+    P = "P";
+    K = "k";
+    X = "x";
+    pub(crate) Y = "y";
+    pub(crate) V = "v";
+    pub(crate) PP = "p";
+    EQN = "eq";
 }
 
 fn levels(lps: &List<Name>) -> Vec<Level> {

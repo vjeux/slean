@@ -27,9 +27,9 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    EQ_MP = "Eq.mp",
-    META_TACTIC_BV = "Meta.Tactic.bv",
+names! {
+    EQ_MP = "Eq.mp";
+    META_TACTIC_BV = "Meta.Tactic.bv";
 }
 
 // ----- Target, MatchKind, HypSource, Mode, PreProcessContext

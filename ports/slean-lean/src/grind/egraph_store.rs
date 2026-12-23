@@ -9,7 +9,6 @@
 //! store is made again from them where Lean's code made or changed them ([`super::goal_fields`]).
 
 use crate::grind::goal_types::{gs_field, modify_goal_state};
-use crate::name;
 use crate::sym::expr_match::safe::app_args;
 use lean_obj::external::{ManagedClass, ManagedValue};
 use lean_obj::{LArray, Nat, Obj, Value};
@@ -104,13 +103,13 @@ pub(super) struct Apps {
     pub(super) filled: u32,
 }
 
-name! {
-    NESTED_PROOF = "Lean.Grind.nestedProof",
-    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable",
-    EQ = "Eq",
-    OPT_PARAM = "optParam",
-    OUT_PARAM = "outParam",
-    AUTO_PARAM = "autoParam",
+names! {
+    NESTED_PROOF = "Lean.Grind.nestedProof";
+    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable";
+    EQ = "Eq";
+    OPT_PARAM = "optParam";
+    OUT_PARAM = "outParam";
+    AUTO_PARAM = "autoParam";
 }
 
 fn egraph_class() -> ManagedClass<EGraphSlot> {

@@ -4,6 +4,7 @@ use crate::form::{self, Form};
 use crate::ids::*;
 use crate::mdata::{KVMap, SyntaxNode};
 use crate::node::*;
+use slean_base::names::{self, NameLit, Part};
 use slean_base::number::Natural;
 
 /// Read access to interned objects.
@@ -267,12 +268,22 @@ pub trait TermsMut: Terms {
         self.intern_name(NameView::Num(prefix, n))
     }
 
-    /// [`name_from_dotted`]
-    fn mk_name_from_dotted(&mut self, dotted: &str) -> NameId
+    /// The name `lit`.
+    fn mk_name_lit(&mut self, lit: NameLit) -> NameId
     where
         Self: Sized,
     {
-        name_from_dotted(self, dotted)
+        name_of_parts(self, lit.parts())
+    }
+
+    /// The name that Lean reads in `text`, which has to be one (a test's; [`TermsMut::mk_name_lit`] makes those of slean's
+    /// code).
+    fn mk_name_from_dotted(&mut self, text: &str) -> NameId
+    where
+        Self: Sized,
+    {
+        let parts = names::read(text).unwrap_or_else(|| panic!("Lean reads no name in {text:?}"));
+        name_of_parts(self, parts.into_iter())
     }
 
     /// `l + 1`
@@ -444,18 +455,14 @@ pub fn big_nat_hash(n: &Natural) -> u64 {
     nat_limbs_hash(n.limbs().iter().copied())
 }
 
-/// Parses a dotted name such as `Nat.add` (no escaping; all-digit components become numeric components).
-pub fn name_from_dotted<F: Form>(f: &mut F, dotted: &str) -> F::Name {
+/// The name of these parts, of which a form holds the numbers below 2^64.
+fn name_of_parts<'a, F: Form>(f: &mut F, parts: impl Iterator<Item = Part<'a>>) -> F::Name {
     let anonymous = f.mk_name(form::NameView::Anonymous);
-    if dotted.is_empty() {
-        return anonymous;
-    }
-    dotted.split('.').fold(anonymous, |prefix, part| {
-        let part = match part.parse::<u64>() {
-            Ok(v) if part.bytes().all(|b| b.is_ascii_digit()) => {
-                form::NameView::Num(prefix, f.mk_name_number(v))
-            }
-            _ => form::NameView::Str(prefix, f.mk_str(part)),
+    parts.fold(anonymous, |prefix, part| {
+        let part = match part {
+            Part::Str(s) => form::NameView::Str(prefix, f.mk_str(s)),
+            Part::Num(n) => form::NameView::Num(prefix, f.mk_name_number(n)),
+            Part::Big(digits) => panic!("a name with the number {digits}"),
         };
         f.mk_name(part)
     })

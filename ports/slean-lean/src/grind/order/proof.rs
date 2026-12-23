@@ -7,7 +7,6 @@
 
 use super::order_m::{get_order, get_struct, is_ring, nodes};
 use crate::grind::handles::{Res, panic_m};
-use crate::name;
 use crate::sym::arith::to_expr::int_to_expr;
 use lean_obj::{Int, Nat};
 use lean_types::init::prelude::Name;
@@ -18,38 +17,38 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_rt::containers::PersistentArrayExt;
 
-name! {
-    LE_TRANS = "Lean.Grind.Order.le_trans",
-    LE_LT_TRANS = "Lean.Grind.Order.le_lt_trans",
-    LT_LE_TRANS = "Lean.Grind.Order.lt_le_trans",
-    LT_TRANS = "Lean.Grind.Order.lt_trans",
-    LE_TRANS_K = "Lean.Grind.Order.le_trans_k",
-    LE_LT_TRANS_K = "Lean.Grind.Order.le_lt_trans_k",
-    LT_LE_TRANS_K = "Lean.Grind.Order.lt_le_trans_k",
-    LT_TRANS_K = "Lean.Grind.Order.lt_trans_k",
-    LE_EQ_TRUE_OF_LT = "Lean.Grind.Order.le_eq_true_of_lt",
-    LE_EQ_TRUE_OF_LE_K = "Lean.Grind.Order.le_eq_true_of_le_k",
-    LE_EQ_TRUE_OF_LT_K = "Lean.Grind.Order.le_eq_true_of_lt_k",
-    LT_EQ_TRUE_OF_LE_K = "Lean.Grind.Order.lt_eq_true_of_le_k",
-    LT_EQ_TRUE_OF_LT_K = "Lean.Grind.Order.lt_eq_true_of_lt_k",
-    LE_EQ_TRUE_K = "Lean.Grind.Order.le_eq_true_k",
-    LT_EQ_TRUE_K = "Lean.Grind.Order.lt_eq_true_k",
-    LE_EQ_TRUE = "Lean.Grind.Order.le_eq_true",
-    LE_EQ_FALSE_OF_LT = "Lean.Grind.Order.le_eq_false_of_lt",
-    LT_EQ_FALSE_OF_LE = "Lean.Grind.Order.lt_eq_false_of_le",
-    LT_EQ_FALSE_OF_LT = "Lean.Grind.Order.lt_eq_false_of_lt",
-    LE_EQ_FALSE_OF_LE_K = "Lean.Grind.Order.le_eq_false_of_le_k",
-    LE_EQ_FALSE_OF_LT_K = "Lean.Grind.Order.le_eq_false_of_lt_k",
-    LT_EQ_FALSE_OF_LE_K = "Lean.Grind.Order.lt_eq_false_of_le_k",
-    LT_EQ_FALSE_OF_LT_K = "Lean.Grind.Order.lt_eq_false_of_lt_k",
-    LE_EQ_FALSE_K = "Lean.Grind.Order.le_eq_false_k",
-    LT_EQ_FALSE_K = "Lean.Grind.Order.lt_eq_false_k",
-    LT_EQ_FALSE = "Lean.Grind.Order.lt_eq_false",
-    LT_UNSAT = "Lean.Grind.Order.lt_unsat",
-    LT_UNSAT_K = "Lean.Grind.Order.lt_unsat_k",
-    LE_UNSAT_K = "Lean.Grind.Order.le_unsat_k",
-    EQ_OF_LE_OF_LE = "Lean.Grind.Order.eq_of_le_of_le",
-    EQ_OF_LE_OF_LE_0 = "Lean.Grind.Order.eq_of_le_of_le_0",
+names! {
+    LE_TRANS = "Lean.Grind.Order.le_trans";
+    LE_LT_TRANS = "Lean.Grind.Order.le_lt_trans";
+    LT_LE_TRANS = "Lean.Grind.Order.lt_le_trans";
+    LT_TRANS = "Lean.Grind.Order.lt_trans";
+    LE_TRANS_K = "Lean.Grind.Order.le_trans_k";
+    LE_LT_TRANS_K = "Lean.Grind.Order.le_lt_trans_k";
+    LT_LE_TRANS_K = "Lean.Grind.Order.lt_le_trans_k";
+    LT_TRANS_K = "Lean.Grind.Order.lt_trans_k";
+    LE_EQ_TRUE_OF_LT = "Lean.Grind.Order.le_eq_true_of_lt";
+    LE_EQ_TRUE_OF_LE_K = "Lean.Grind.Order.le_eq_true_of_le_k";
+    LE_EQ_TRUE_OF_LT_K = "Lean.Grind.Order.le_eq_true_of_lt_k";
+    LT_EQ_TRUE_OF_LE_K = "Lean.Grind.Order.lt_eq_true_of_le_k";
+    LT_EQ_TRUE_OF_LT_K = "Lean.Grind.Order.lt_eq_true_of_lt_k";
+    LE_EQ_TRUE_K = "Lean.Grind.Order.le_eq_true_k";
+    LT_EQ_TRUE_K = "Lean.Grind.Order.lt_eq_true_k";
+    LE_EQ_TRUE = "Lean.Grind.Order.le_eq_true";
+    LE_EQ_FALSE_OF_LT = "Lean.Grind.Order.le_eq_false_of_lt";
+    LT_EQ_FALSE_OF_LE = "Lean.Grind.Order.lt_eq_false_of_le";
+    LT_EQ_FALSE_OF_LT = "Lean.Grind.Order.lt_eq_false_of_lt";
+    LE_EQ_FALSE_OF_LE_K = "Lean.Grind.Order.le_eq_false_of_le_k";
+    LE_EQ_FALSE_OF_LT_K = "Lean.Grind.Order.le_eq_false_of_lt_k";
+    LT_EQ_FALSE_OF_LE_K = "Lean.Grind.Order.lt_eq_false_of_le_k";
+    LT_EQ_FALSE_OF_LT_K = "Lean.Grind.Order.lt_eq_false_of_lt_k";
+    LE_EQ_FALSE_K = "Lean.Grind.Order.le_eq_false_k";
+    LT_EQ_FALSE_K = "Lean.Grind.Order.lt_eq_false_k";
+    LT_EQ_FALSE = "Lean.Grind.Order.lt_eq_false";
+    LT_UNSAT = "Lean.Grind.Order.lt_unsat";
+    LT_UNSAT_K = "Lean.Grind.Order.lt_unsat_k";
+    LE_UNSAT_K = "Lean.Grind.Order.le_unsat_k";
+    EQ_OF_LE_OF_LE = "Lean.Grind.Order.eq_of_le_of_le";
+    EQ_OF_LE_OF_LE_0 = "Lean.Grind.Order.eq_of_le_of_le_0";
 }
 
 const MOD: &str = "Lean.Meta.Tactic.Grind.Order.Proof";

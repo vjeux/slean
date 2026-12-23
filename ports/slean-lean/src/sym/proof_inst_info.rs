@@ -9,7 +9,6 @@
 
 use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::eta::eta_reduce_all;
 use lean_obj::{LArray, Value};
 use lean_types::Option as LOption;
@@ -24,9 +23,9 @@ use slean_rt::containers::PersistentHashMapExt;
 
 type Res<T> = Result<T, Exception>;
 
-name! {
-    EQ = "Eq",
-    IFF = "Iff",
+names! {
+    EQ = "Eq";
+    IFF = "Iff";
 }
 
 /// `e.cleanupAnnotations`'s head and arguments when it is `c` applied to `n` arguments.

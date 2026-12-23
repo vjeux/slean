@@ -11,6 +11,7 @@
 use crate::{
     BinderInfo, ExprId, FVarId, LevelId, LevelsId, MDataId, NameId, NatValue, StrId, TermsMut,
 };
+use slean_base::names::NameLit;
 use smallvec::SmallVec;
 use std::cmp::Ordering;
 use std::fmt::Debug;
@@ -89,8 +90,8 @@ pub trait Form {
     fn mk_nat(&mut self, n: u64) -> Self::Nat;
     /// The string `s`.
     fn mk_str(&mut self, s: &str) -> Self::Str;
-    /// A name the algorithm knows, by its text (`Nat.add`).
-    fn known(&mut self, dotted: &'static str) -> Self::Name;
+    /// A name the algorithm knows, `name!("Nat.add")`.
+    fn known(&mut self, name: NameLit) -> Self::Name;
 
     /// `e.hasLooseBVars`
     fn has_loose_bvars(&self, e: Self::Expr) -> bool {
@@ -361,8 +362,8 @@ impl<S: TermsMut> Form for S {
         self.intern_str(s)
     }
 
-    fn known(&mut self, dotted: &'static str) -> NameId {
-        self.mk_name_from_dotted(dotted)
+    fn known(&mut self, name: NameLit) -> NameId {
+        self.mk_name_lit(name)
     }
 }
 

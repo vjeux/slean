@@ -327,8 +327,7 @@ impl TypeDb {
         let computed_syms: Vec<String> = all[..ncomputed]
             .iter()
             .map(|(n, _)| {
-                slean_ir::name::Name::from_dotted(&format!("{type_name}.{n}._override"))
-                    .mangle("l_")
+                slean_ir::name::Name::printed(&format!("{type_name}.{n}._override")).mangle("l_")
             })
             .collect();
         let computed: Vec<(String, Field)> = all[..ncomputed]
@@ -390,7 +389,7 @@ impl TypeDb {
             fields,
             computed,
             override_sym: is_impl.then(|| {
-                slean_ir::name::Name::from_dotted(&format!("{logical_name}._override")).mangle("l_")
+                slean_ir::name::Name::printed(&format!("{logical_name}._override")).mangle("l_")
             }),
             computed_syms,
         }

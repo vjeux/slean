@@ -29,7 +29,7 @@ use lean_types::lean::meta::tactic::simp::simp_theorems::{
 type R<T> = MetaResult<T>;
 type CoreResult<T> = crate::core::rt::core_m::CoreResult<T>;
 
-crate::static_name! {
+names! {
     N_EQ = "Eq";
     N_EQ_REFL = "Eq.refl";
     N_RFL = "rfl";

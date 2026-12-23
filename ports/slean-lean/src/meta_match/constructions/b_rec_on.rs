@@ -10,10 +10,10 @@ use lean_types::lean::declaration::{
 };
 use lean_types::lean::level::Level;
 
-crate::meta_match_name! {
-    MK_BELOW = "Meta.mkBelow",
-    MK_BREC_ON = "Meta.mkBRecOn",
-    F = "f",
+names! {
+    MK_BELOW = "Meta.mkBelow";
+    MK_BREC_ON = "Meta.mkBRecOn";
+    F = "f";
 }
 
 fn index_of(xs: &[Expr], x: &Expr) -> Option<usize> {

@@ -8,8 +8,8 @@ use lean_types::lean::declaration::{
 };
 use lean_types::lean::expr::ExprView;
 
-crate::meta_match_name! {
-    MK_CASES_ON = "Meta.mkCasesOn",
+names! {
+    MK_CASES_ON = "Meta.mkCasesOn";
 }
 
 /// `isLargeEliminating declName` (`Lean/MonadEnv.lean`) at `MetaM`.

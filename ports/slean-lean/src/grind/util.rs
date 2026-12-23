@@ -10,7 +10,6 @@
 use crate::grind::handles::Res;
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::sym_m::entry_unfold_reducible as sym_unfold_reducible;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
@@ -20,16 +19,16 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_rt::containers::PersistentArrayExt;
 
-name! {
-    GRIND = "grind",
-    GRIND_BY_CONTRA = "grind.by_contra",
-    GRIND_CLEAR_AUX_DECLS = "grind.clear_aux_decls",
-    FALSE = "False",
-    BY_CONTRADICTION = "Classical.byContradiction",
-    MATCH_COND = "Lean.Grind.MatchCond",
-    PRE_MATCH_COND = "Lean.Grind.PreMatchCond",
-    ITE = "ite",
-    DITE = "dite",
+names! {
+    GRIND = "grind";
+    GRIND_BY_CONTRA = "grind.by_contra";
+    GRIND_CLEAR_AUX_DECLS = "grind.clear_aux_decls";
+    FALSE = "False";
+    BY_CONTRADICTION = "Classical.byContradiction";
+    MATCH_COND = "Lean.Grind.MatchCond";
+    PRE_MATCH_COND = "Lean.Grind.PreMatchCond";
+    ITE = "ite";
+    DITE = "dite";
 }
 
 fn konst(n: &Name) -> Expr {

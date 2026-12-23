@@ -9,7 +9,6 @@ use crate::grind::goal_types::{goal_get_target_q, mark_as_inconsistent};
 use crate::grind::handles::{Res, config, get_goal, meta, sym};
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use lean_obj::Value;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -25,9 +24,9 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_rt::containers::PersistentHashMapExt;
 
-name! {
-    TRUE = "True",
-    FALSE = "False",
+names! {
+    TRUE = "True";
+    FALSE = "False";
 }
 
 /// `isInterpreted e`: `True`, `False` or a literal value.

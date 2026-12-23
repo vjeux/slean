@@ -527,7 +527,7 @@ pub fn ensure_eqn_reserved_names_available(
     ensure_reserved_name_available(core, decl_name, "eq_1")
 }
 
-crate::static_name! {
+names! {
     C_ELAB_DEFINITION_EQNS = "Elab.definition.eqns";
 }
 

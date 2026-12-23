@@ -8,7 +8,6 @@
 
 use crate::grind::handles::Res;
 use crate::meta::expr_match::safe::{app_of, spine};
-use crate::name;
 use crate::sym::alpha_share_builder::{
     mk_app_s, mk_bvar_s, mk_const_s, mk_forall_s, mk_lambda_s, mk_sort_s,
 };
@@ -23,57 +22,57 @@ use lean_types::lean::meta::sym::simp::simp_m::Result as SResult;
 use lean_types::monad::{MetaM, SimpM, SymM};
 use lean_types::prelude::*;
 
-name! {
-    NOT = "Not",
-    AND = "And",
-    OR = "Or",
-    EXISTS = "Exists",
-    EQ = "Eq",
-    BOOL = "Bool",
-    BOOL_TRUE = "Bool.true",
-    BOOL_FALSE = "Bool.false",
-    BOOL_AND = "Bool.and",
-    BOOL_OR = "Bool.or",
-    BOOL_NOT = "Bool.not",
-    BEQ_BEQ = "BEq.beq",
-    DECIDE = "Decidable.decide",
-    TRUE = "True",
-    FALSE = "False",
-    PRE_MATCH_COND = "Lean.Grind.PreMatchCond",
-    FLIP_BOOL_EQ = "Lean.Grind.flip_bool_eq",
-    BOOL_EQ_TO_PROP = "Lean.Grind.bool_eq_to_prop",
-    EQ_SELF = "eq_self",
-    EQ_TRUE_EQ = "Lean.Grind.eq_true_eq",
-    EQ_FALSE_EQ = "Lean.Grind.eq_false_eq",
-    DITE = "dite",
-    ITE = "ite",
-    DITE_EQ_ITE = "dite_eq_ite",
-    NOT_TRUE = "Lean.Grind.not_true",
-    NOT_FALSE = "Lean.Grind.not_false",
-    NOT_AND = "Lean.Grind.not_and",
-    NOT_OR = "Lean.Grind.not_or",
-    NOT_NOT = "Lean.Grind.not_not",
-    NOT_EQ_PROP = "Lean.Grind.not_eq_prop",
-    NOT_EQ_TRUE = "Bool.not_eq_true",
-    NOT_EQ_FALSE = "Bool.not_eq_false",
-    NOT_ITE = "Lean.Grind.not_ite",
-    NOT_EXISTS = "Lean.Grind.not_exists",
-    NOT_IMPLIES = "Lean.Grind.not_implies",
-    NOT_FORALL = "Lean.Grind.not_forall",
-    TRUE_OR = "true_or",
-    FALSE_OR = "false_or",
-    OR_ASSOC = "Lean.Grind.or_assoc",
-    OR_SWAP12 = "Lean.Grind.or_swap12",
-    OR_SWAP13 = "Lean.Grind.or_swap13",
-    OR_TRUE = "or_true",
-    OR_FALSE = "or_false",
-    EXISTS_OR = "Lean.Grind.exists_or",
-    EXISTS_AND_LEFT = "Lean.Grind.exists_and_left",
-    EXISTS_AND_RIGHT = "Lean.Grind.exists_and_right",
-    EXISTS_PROP = "Lean.Grind.exists_prop",
-    EXISTS_CONST = "Lean.Grind.exists_const",
-    NONEMPTY = "Nonempty",
-    A = "a",
+names! {
+    NOT = "Not";
+    AND = "And";
+    OR = "Or";
+    EXISTS = "Exists";
+    EQ = "Eq";
+    BOOL = "Bool";
+    BOOL_TRUE = "Bool.true";
+    BOOL_FALSE = "Bool.false";
+    BOOL_AND = "Bool.and";
+    BOOL_OR = "Bool.or";
+    BOOL_NOT = "Bool.not";
+    BEQ_BEQ = "BEq.beq";
+    DECIDE = "Decidable.decide";
+    TRUE = "True";
+    FALSE = "False";
+    PRE_MATCH_COND = "Lean.Grind.PreMatchCond";
+    FLIP_BOOL_EQ = "Lean.Grind.flip_bool_eq";
+    BOOL_EQ_TO_PROP = "Lean.Grind.bool_eq_to_prop";
+    EQ_SELF = "eq_self";
+    EQ_TRUE_EQ = "Lean.Grind.eq_true_eq";
+    EQ_FALSE_EQ = "Lean.Grind.eq_false_eq";
+    DITE = "dite";
+    ITE = "ite";
+    DITE_EQ_ITE = "dite_eq_ite";
+    NOT_TRUE = "Lean.Grind.not_true";
+    NOT_FALSE = "Lean.Grind.not_false";
+    NOT_AND = "Lean.Grind.not_and";
+    NOT_OR = "Lean.Grind.not_or";
+    NOT_NOT = "Lean.Grind.not_not";
+    NOT_EQ_PROP = "Lean.Grind.not_eq_prop";
+    NOT_EQ_TRUE = "Bool.not_eq_true";
+    NOT_EQ_FALSE = "Bool.not_eq_false";
+    NOT_ITE = "Lean.Grind.not_ite";
+    NOT_EXISTS = "Lean.Grind.not_exists";
+    NOT_IMPLIES = "Lean.Grind.not_implies";
+    NOT_FORALL = "Lean.Grind.not_forall";
+    TRUE_OR = "true_or";
+    FALSE_OR = "false_or";
+    OR_ASSOC = "Lean.Grind.or_assoc";
+    OR_SWAP12 = "Lean.Grind.or_swap12";
+    OR_SWAP13 = "Lean.Grind.or_swap13";
+    OR_TRUE = "or_true";
+    OR_FALSE = "or_false";
+    EXISTS_OR = "Lean.Grind.exists_or";
+    EXISTS_AND_LEFT = "Lean.Grind.exists_and_left";
+    EXISTS_AND_RIGHT = "Lean.Grind.exists_and_right";
+    EXISTS_PROP = "Lean.Grind.exists_prop";
+    EXISTS_CONST = "Lean.Grind.exists_const";
+    NONEMPTY = "Nonempty";
+    pub(crate) A = "a";
 }
 
 fn sym<'b, 'a>(d: &'b mut SimpM<'a>) -> &'b mut SymM<'a> {
@@ -610,9 +609,9 @@ pub fn simp_exists(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     Ok(rfl())
 }
 
-name! {
-    H_NAME = "h",
-    A_NAME = "a",
+names! {
+    H_NAME = "h";
+    A_NAME = "a";
 }
 
 /// `reduceCtorEq e`: `c₁ … = c₂ …` for distinct constructors `c₁` and `c₂` is `False`, by
@@ -694,8 +693,8 @@ pub fn is_forall_or_not_q(
     lean_types::Option::none()
 }
 
-name! {
-    SIMP_MATCH_DISCRS_ONLY = "Lean.Grind.simpMatchDiscrsOnly",
+names! {
+    SIMP_MATCH_DISCRS_ONLY = "Lean.Grind.simpMatchDiscrsOnly";
 }
 
 /// `simpMatchDiscrsOnly e`: under the `Grind.simpMatchDiscrsOnly` marker, only the match's
@@ -742,17 +741,17 @@ pub fn simp_match_discrs_only(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     })
 }
 
-name! {
-    TRUE_IMP_EQ = "Lean.Grind.true_imp_eq",
-    FALSE_IMP_EQ = "Lean.Grind.false_imp_eq",
-    IMPLIES_TRUE = "implies_true",
-    IMP_FALSE_EQ = "Lean.Grind.imp_false_eq",
-    IMP_SELF_EQ = "Lean.Grind.imp_self_eq",
-    TRUE_INTRO = "True.intro",
-    FORALL_TRUE = "Lean.Grind.forall_true",
-    FORALL_FALSE = "forall_false",
-    FORALL_FORALL_OR = "Lean.Grind.forall_forall_or",
-    FORALL_OR_FORALL = "Lean.Grind.forall_or_forall",
+names! {
+    TRUE_IMP_EQ = "Lean.Grind.true_imp_eq";
+    FALSE_IMP_EQ = "Lean.Grind.false_imp_eq";
+    IMPLIES_TRUE = "implies_true";
+    IMP_FALSE_EQ = "Lean.Grind.imp_false_eq";
+    IMP_SELF_EQ = "Lean.Grind.imp_self_eq";
+    TRUE_INTRO = "True.intro";
+    FORALL_TRUE = "Lean.Grind.forall_true";
+    FORALL_FALSE = "forall_false";
+    FORALL_FORALL_OR = "Lean.Grind.forall_forall_or";
+    FORALL_OR_FORALL = "Lean.Grind.forall_or_forall";
 }
 
 /// A `match_expr` scrutinee in a `do` block: `instantiateMVarsIfMVarApp`, then

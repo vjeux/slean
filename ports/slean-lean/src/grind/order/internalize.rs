@@ -20,7 +20,6 @@ use super::order_m::{
 use crate::grind::handles::{Res, grind, grind_ctx, meta, sym, trace};
 use crate::grind::meta_calls::mk_eq_refl;
 use crate::m;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat, Value};
@@ -41,26 +40,26 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
-name! {
-    EQ = "Eq",
-    LE = "LE.le",
-    LT = "LT.lt",
-    HADD = "HAdd.hAdd",
-    HSUB = "HSub.hSub",
-    OF_NAT = "OfNat.ofNat",
-    HSMUL = "HSMul.hSMul",
-    NAT_CAST_FN = "Nat.cast",
-    NAT_CAST = "NatCast.natCast",
-    TO_Q = "Lean.Grind.IntModule.OfNatModule.toQ",
-    LE_NORM0 = "Lean.Grind.CommRing.le_norm0",
-    LT_NORM0 = "Lean.Grind.CommRing.lt_norm0",
-    LE_OF_OFFSET_EQ_1_K = "Lean.Grind.Order.le_of_offset_eq_1_k",
-    LE_OF_OFFSET_EQ_2_K = "Lean.Grind.Order.le_of_offset_eq_2_k",
-    TOINT_LT_EQ = "Nat.ToInt.lt_eq",
-    TOINT_LE_EQ = "Nat.ToInt.le_eq",
-    NAT = "Nat",
-    CLS_TERM = "grind.order.internalize.term",
-    CLS_INTERNALIZE = "grind.order.internalize",
+names! {
+    EQ = "Eq";
+    pub(crate) LE = "LE.le";
+    pub(crate) LT = "LT.lt";
+    HADD = "HAdd.hAdd";
+    HSUB = "HSub.hSub";
+    OF_NAT = "OfNat.ofNat";
+    HSMUL = "HSMul.hSMul";
+    NAT_CAST_FN = "Nat.cast";
+    NAT_CAST = "NatCast.natCast";
+    TO_Q = "Lean.Grind.IntModule.OfNatModule.toQ";
+    LE_NORM0 = "Lean.Grind.CommRing.le_norm0";
+    LT_NORM0 = "Lean.Grind.CommRing.lt_norm0";
+    LE_OF_OFFSET_EQ_1_K = "Lean.Grind.Order.le_of_offset_eq_1_k";
+    LE_OF_OFFSET_EQ_2_K = "Lean.Grind.Order.le_of_offset_eq_2_k";
+    TOINT_LT_EQ = "Nat.ToInt.lt_eq";
+    TOINT_LE_EQ = "Nat.ToInt.le_eq";
+    NAT = "Nat";
+    CLS_TERM = "grind.order.internalize.term";
+    CLS_INTERNALIZE = "grind.order.internalize";
 }
 
 fn app_n(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {

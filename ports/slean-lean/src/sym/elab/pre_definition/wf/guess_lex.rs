@@ -22,21 +22,21 @@ use lean_types::lean::level::Level;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-crate::name! {
-    NAT = "Nat",
-    WF_REL = "WellFoundedRelation",
-    SIZE_OF = "SizeOf",
-    SIZE_OF_FN = "SizeOf.sizeOf",
-    SIZE_OF_WF_REL = "sizeOfWFRel",
-    NOT = "Not",
-    LT = "LT.lt",
-    LE = "LE.le",
-    GT = "GT.gt",
-    GE = "GE.ge",
-    EQ = "Eq",
-    INST_LT_NAT = "instLTNat",
-    INST_LE_NAT = "instLENat",
-    PROD_MK = "Prod.mk",
+names! {
+    NAT = "Nat";
+    WF_REL = "WellFoundedRelation";
+    SIZE_OF = "SizeOf";
+    SIZE_OF_FN = "SizeOf.sizeOf";
+    SIZE_OF_WF_REL = "sizeOfWFRel";
+    NOT = "Not";
+    LT = "LT.lt";
+    LE = "LE.le";
+    pub(crate) GT = "GT.gt";
+    pub(crate) GE = "GE.ge";
+    EQ = "Eq";
+    INST_LT_NAT = "instLTNat";
+    INST_LE_NAT = "instLENat";
+    PROD_MK = "Prod.mk";
 }
 
 fn cst(n: &Name, ls: Vec<Level>) -> Expr {
@@ -1363,9 +1363,9 @@ pub fn collect_headers(
     Ok(Prod::new(r.fst().clone(), r.snd().snd().clone()))
 }
 
-crate::name! {
-    SHOW_INFERRED_TERMINATION_BY = "showInferredTerminationBy",
-    TERMINATION_BY_KIND = "Lean.Parser.Termination.terminationBy",
+names! {
+    SHOW_INFERRED_TERMINATION_BY = "showInferredTerminationBy";
+    TERMINATION_BY_KIND = "Lean.Parser.Termination.terminationBy";
 }
 
 /// `reportTerminationMeasures preDefs termMeasures`: the inferred measure shown (under
@@ -1579,8 +1579,8 @@ pub fn complex_measures(
     Ok(LArray::from_vec(result))
 }
 
-crate::name! {
-    WF_TRACE_CLS = "Elab.definition.wf",
+names! {
+    WF_TRACE_CLS = "Elab.definition.wf";
 }
 
 // ------------------------------------------------------------------ recursive calls
@@ -2126,9 +2126,9 @@ pub fn guess_lex(
 
 // ------------------------------------------------------------------ `evalRecCall`
 
-crate::name! {
-    ELAB_DEFINITION_WF_TRACE = "Elab.definition.wf",
-    TACTIC_DECREASING_TACTIC_KIND = "tacticDecreasing_tactic",
+names! {
+    ELAB_DEFINITION_WF_TRACE = "Elab.definition.wf";
+    TACTIC_DECREASING_TACTIC_KIND = "tacticDecreasing_tactic";
 }
 
 /// `withoutErrToSorry x`.

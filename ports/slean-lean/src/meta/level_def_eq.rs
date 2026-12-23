@@ -17,7 +17,7 @@ use slean_term::{
     Frozen, LevelId, LevelView as TLevelView, Local, Store, Terms as _, TermsMut as _,
 };
 
-crate::static_name! {
+names! {
     C_LEVEL = "Meta.isLevelDefEq";
     C_STEP = "Meta.isLevelDefEq.step";
     C_STUCK = "Meta.isLevelDefEq.stuck";

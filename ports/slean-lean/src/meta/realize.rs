@@ -120,7 +120,7 @@ lean_obj::import! {
     ) -> Closure = "l___private_Lean_Meta_Basic_0__Lean_Meta_realizeConst_realizeAndReport___boxed" / 6;
 }
 
-crate::static_name! {
+names! {
     C_REALIZE_CONST = "Meta.realizeConst";
 }
 

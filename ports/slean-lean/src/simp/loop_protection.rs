@@ -86,7 +86,7 @@ pub fn should_check_loops(m: &mut CoreM<'_>, force: bool, ctxt: &Context) -> Cor
     ))
 }
 
-crate::static_name! {
+names! {
     C_LOOP_PROTECTION = "Meta.Tactic.simp.loopProtection";
 }
 

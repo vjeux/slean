@@ -6,10 +6,11 @@
 
 use super::decl_util::tsyntax_get_id;
 use super::package::quote_from;
-use super::quote::{self, Quot, name};
+use super::quote::{self, Quot};
 use super::script::{MacroContext, MacroCtx, MacroResult, MacroState, macro_ok};
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi, Syntax, TSyntax};
+use slean_base::names::NameLit;
 
 lean_obj::import! {
     /// `Macro.throwUnsupported`
@@ -19,21 +20,23 @@ lean_obj::import! {
 }
 
 /// `` ``(BuildKey.facet $tgt $lit) `` and the like: `f` applied to `args`.
-fn app(q: &Quot, f: &str, decl: &str, ns: bool, args: Vec<Syntax>) -> Syntax {
+fn app(q: &Quot, f: NameLit, decl: NameLit, ns: bool, args: Vec<Syntax>) -> Syntax {
     let pre = if ns {
         quote::decl_namespaces(decl, &[decl])
     } else {
         quote::decl(decl)
     };
-    let f = q.ident(f, &name(f), pre);
-    q.node(&name("Lean.Parser.Term.app"), vec![f, q.null(args)])
+    let f = q.ident(f.text(), &slean_lean::data::names::of(f), pre);
+    q.node(&lean_name!("Lean.Parser.Term.app"), vec![f, q.null(args)])
 }
 
 /// The identifiers of `$[:$facets]*` (`facetSuffix` nodes), `None` for anything else.
 fn facet_idents(stx: &Syntax) -> Option<Vec<Syntax>> {
     quote::args(stx)
         .into_iter()
-        .map(|f| quote::is_of_kind(&f, &name("Lake.DSL.facetSuffix")).then(|| quote::arg(&f, 1)))
+        .map(|f| {
+            quote::is_of_kind(&f, &lean_name!("Lake.DSL.facetSuffix")).then(|| quote::arg(&f, 1))
+        })
         .collect()
 }
 
@@ -64,8 +67,8 @@ fn expand_facets_s(tgt: Syntax, facets: &[Syntax], ctx: &Obj) -> Syntax {
         let q = MacroCtx(ctx).quot();
         app(
             &q,
-            "BuildKey.facet",
-            "Lake.BuildKey.facet",
+            name!("BuildKey.facet"),
+            name!("Lake.BuildKey.facet"),
             true,
             vec![tgt, lit],
         )
@@ -98,7 +101,7 @@ fn expand_package_target_lit_s(pkg: Syntax, stx: Syntax, ctx: &Obj, state: Obj) 
         macro_throw_error(LString::new("ill-formed package target literal"), &c, state)
     };
     // `(packageTargetLit|$[+%$mod?]?$tgt)`
-    if !quote::is_of_kind(&stx, &name("Lake.DSL.packageTargetLit")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.DSL.packageTargetLit")) {
         return bad(state);
     }
     let Some(module) = super::script::opt_child(&quote::arg(&stx, 0)) else {
@@ -110,16 +113,16 @@ fn expand_package_target_lit_s(pkg: Syntax, stx: Syntax, ctx: &Obj, state: Obj) 
     let key = if module.is_some() {
         app(
             &q,
-            "BuildKey.packageModule",
-            "Lake.BuildKey.packageModule",
+            name!("BuildKey.packageModule"),
+            name!("Lake.BuildKey.packageModule"),
             true,
             vec![pkg, tgt_lit],
         )
     } else {
         app(
             &q,
-            "BuildKey.packageTarget",
-            "Lake.BuildKey.packageTarget",
+            name!("BuildKey.packageTarget"),
+            name!("Lake.BuildKey.packageTarget"),
             true,
             vec![pkg, tgt_lit],
         )
@@ -131,8 +134,8 @@ fn expand_package_target_lit_s(pkg: Syntax, stx: Syntax, ctx: &Obj, state: Obj) 
 fn partial_build_key(q: &Quot, key: Syntax) -> Syntax {
     app(
         q,
-        "PartialBuildKey.mk",
-        "Lake.PartialBuildKey.mk",
+        name!("PartialBuildKey.mk"),
+        name!("Lake.PartialBuildKey.mk"),
         false,
         vec![key],
     )
@@ -154,7 +157,7 @@ pub fn expand_module_target_key_lit(
 ) -> MacroResult {
     let (c, s) = (ctx.as_obj(), state.into_obj());
     // `` `(`+%$tk$mod$[:$facets]*) ``
-    if !quote::is_of_kind(&stx, &name("Lake.DSL.moduleTargetKeyLit")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.DSL.moduleTargetKeyLit")) {
         return MacroResult::from_obj(macro_throw_unsupported(s));
     }
     let Some(facets) = facet_idents(&quote::arg(&stx, 2)) else {
@@ -168,8 +171,8 @@ pub fn expand_module_target_key_lit(
     let q = MacroCtx(&c2).quot();
     let tgt = app(
         &q,
-        "BuildKey.module",
-        "Lake.BuildKey.module",
+        name!("BuildKey.module"),
+        name!("Lake.BuildKey.module"),
         true,
         vec![mod_lit],
     );
@@ -195,7 +198,7 @@ pub fn expand_package_target_key_lit(
     let (c, s) = (ctx.as_obj(), state.into_obj());
     let unsupported = |s: Obj| MacroResult::from_obj(macro_throw_unsupported(s));
     // `` `(`@%$tk$(pkg?)?$[/$tgt?]?$[:$facets]*) ``
-    if !quote::is_of_kind(&stx, &name("Lake.DSL.packageTargetKeyLit")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.DSL.packageTargetKeyLit")) {
         return unsupported(s);
     }
     let tk = quote::arg(&stx, 0);
@@ -231,8 +234,8 @@ pub fn expand_package_target_key_lit(
             (
                 app(
                     &q,
-                    "BuildKey.package",
-                    "Lake.BuildKey.package",
+                    name!("BuildKey.package"),
+                    name!("Lake.BuildKey.package"),
                     true,
                     vec![pkg_lit],
                 ),

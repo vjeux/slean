@@ -164,9 +164,9 @@ pub fn entry_check_codomains(
     check_codomains(m.inner_mut(), &names, fpp, &fixed_args, &arities, &tms)
 }
 
-crate::name! {
-    WELL_FOUNDED_RELATION = "WellFoundedRelation",
-    INV_IMAGE = "invImage",
+names! {
+    WELL_FOUNDED_RELATION = "WellFoundedRelation";
+    INV_IMAGE = "invImage";
 }
 
 /// `elabWFRel declNames unaryPreDefName fixedParamPerms fixedArgs argsPacker argType termMeasures k`:

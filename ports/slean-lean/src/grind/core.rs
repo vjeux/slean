@@ -30,25 +30,24 @@ use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_types::lean::meta::tactic::grind::types::{ToProcessElement, ToProcessElementView};
 
 use crate::m;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-name! {
-    CLS_DEBUG = "grind.debug",
-    CLS_DEBUG_PARENT = "grind.debug.parent",
-    CLS_DEBUG_CONGR = "grind.debug.congr",
-    CLS_EQC = "grind.eqc",
-    CLS_ASSERT = "grind.assert",
-    EQ_MP = "Eq.mp",
-    TRUE_INTRO = "True.intro",
-    EQ_FALSE_OF_DECIDE = "eq_false_of_decide",
-    EQ = "Eq",
-    HEQ = "HEq",
-    NOT = "Not",
-    TRUE = "True",
+names! {
+    CLS_DEBUG = "grind.debug";
+    CLS_DEBUG_PARENT = "grind.debug.parent";
+    CLS_DEBUG_CONGR = "grind.debug.congr";
+    CLS_EQC = "grind.eqc";
+    CLS_ASSERT = "grind.assert";
+    EQ_MP = "Eq.mp";
+    TRUE_INTRO = "True.intro";
+    EQ_FALSE_OF_DECIDE = "eq_false_of_decide";
+    EQ = "Eq";
+    HEQ = "HEq";
+    NOT = "Not";
+    TRUE = "True";
 }
 
 /// `s.congrTable.erase { e }`.
@@ -1019,11 +1018,11 @@ pub fn entry_is_morally_iff(e: Expr) -> bool {
 // `propagateBeta` and `propagateUnitConstFuns` (`Core.lean`).
 // ---------------------------------------------------------------------------------------------
 
-name! {
-    CLS_DEBUG_BETA = "grind.debug.beta",
-    C_INHABITED = "Inhabited",
-    C_SUBSINGLETON = "Subsingleton",
-    C_DEFAULT = "Inhabited.default",
+names! {
+    CLS_DEBUG_BETA = "grind.debug.beta";
+    C_INHABITED = "Inhabited";
+    C_SUBSINGLETON = "Subsingleton";
+    C_DEFAULT = "Inhabited.default";
 }
 
 fn exprs_msg(es: &[Expr]) -> lean_types::lean::message::MessageData {

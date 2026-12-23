@@ -15,7 +15,6 @@ use crate::core::rt::names::{name as names, name_fresh};
 use crate::core::rt::trace::TraceM;
 use crate::core::rt::views::ExprExt;
 pub use crate::data::vocab::expr::fvar_id_bang;
-use crate::name;
 use crate::sym::alpha_share_common_safe::{
     is_unfold_reducible_candidate, share_common_alpha, share_common_alpha_inc,
 };
@@ -38,16 +37,16 @@ type Res<T> = Result<T, Exception>;
 /// `AlphaShareCommon.Cache`.
 pub(crate) type Cache = HashMap<ExprPtr, Expr>;
 
-name! {
-    FALSE = "False",
-    TRUE = "True",
-    BOOL_FALSE = "Bool.false",
-    BOOL_TRUE = "Bool.true",
-    ORDERING_EQ = "Ordering.eq",
-    INT = "Int",
-    CLS_SYM_ISSUES = "sym.issues",
-    CLS_ISSUE = "issue",
-    OPT_SYM_DEBUG = "sym.debug",
+names! {
+    FALSE = "False";
+    TRUE = "True";
+    BOOL_FALSE = "Bool.false";
+    BOOL_TRUE = "Bool.true";
+    ORDERING_EQ = "Ordering.eq";
+    INT = "Int";
+    CLS_SYM_ISSUES = "sym.issues";
+    CLS_ISSUE = "issue";
+    OPT_SYM_DEBUG = "sym.debug";
 }
 
 /// The `MetaM` layer of a `SymM` handle.
