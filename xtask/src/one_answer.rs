@@ -9,7 +9,7 @@
 //! 1. **What answers a question is read in one place.** A second answer needs what the first one goes by: a
 //!    variable of the environment, a file's times, a call of the system. [`QUESTIONS`] names it for each question,
 //!    and its owner's files alone may contain it. The other places there are today are in [`LIST`], with how many
-//!    each file has; these numbers only fall, and the list is empty in the end.
+//!    each file has. These numbers only fall ([`risen`]), and the list is empty in the end.
 //! 2. **A new function isn't one that's there already** ([`again`]): it doesn't stand for a declaration of Lean's
 //!    that another file's function stands for, and hasn't the name of one whose body says much the same. The same
 //!    for a new type. It asks about what the pushed commits add. Where there have to be two, a line of a commit's
@@ -33,7 +33,8 @@ pub const USAGE: &str =
       without a reason (spec 006 FR18): what a question's owner alone may contain is found
       elsewhere, more often than specs/006-project-rules/one-answer.tsv says, or less often; a
       library has no line in specs/006-project-rules/libraries.tsv. --since asks also whether
-      the functions and types added after COMMIT are there already (every push does).
+      that list has grown since COMMIT, and whether the functions and types added after it are
+      there already (every push does).
       --lower takes from the list what's gone. --start writes today's places of a question that
       has none in the list yet (`all`: into an empty list). --start-branch, once on the branch of
       another version of Lean: a list of its own, one-answer.<minor>.tsv, of what it has beyond
@@ -44,7 +45,7 @@ pub const USAGE: &str =
 const LIST: &str = "specs/006-project-rules/one-answer.tsv";
 
 /// What the branch for another version of Lean has beyond [`LIST`], which is `main`'s there too and stays as it is: the
-/// rules of its own version. `main` has no such file.
+/// rules of its own version. `main` has no such file ([`one_list`]).
 fn list_of_the_branch() -> String {
     let minor = slean_base::lean_release::MINOR;
     format!("specs/006-project-rules/one-answer.{minor}.tsv")
@@ -70,8 +71,8 @@ enum Word {
     Starts(&'static str),
     /// A string that ends so.
     Ends(&'static str),
-    /// This number.
-    Number(&'static str),
+    /// This number, however it's written.
+    Number(u128),
     /// This method, given a dot: `split('.')`.
     AtDot(&'static str),
     /// A string that is this, as a file's ending: `with_extension("x")`, `p.extension()… == "x"`, `ext: "x"`.
@@ -192,8 +193,8 @@ const QUESTIONS: &[Question] = &[
             In("std::hash::DefaultHasher"),
             In("std::collections::hash_map::DefaultHasher"),
             In("blake3::hash"),
-            Number("0xcbf29ce484222325"),
-            Number("0x100000001b3"),
+            Number(0xcbf2_9ce4_8422_2325),
+            Number(0x100_0000_01b3),
         ],
     },
     Question {
@@ -413,15 +414,22 @@ pub fn pre_push(root: &Path, base: &str) -> Result<(), String> {
     check(root, &Tree::read(root)?, Some(base)).map(|_| ())
 }
 
-/// Both, so that one run says all there is to do.
+/// All of it, so that one run says all there is to do.
 fn check(root: &Path, tree: &Tree, since: Option<&str>) -> Result<String, String> {
-    let there = check_tree(root, tree);
-    let added = since.map(|base| check_added(root, tree, base));
-    match (there, added) {
-        (Err(a), Some(Err(b))) => Err(format!("{a}\n{b}")),
-        (Err(e), _) | (_, Some(Err(e))) => Err(e),
-        (Ok(a), Some(Ok(b))) => Ok(format!("{a}; {b}")),
-        (Ok(a), None) => Ok(a),
+    let mut asked = vec![check_tree(root, tree)];
+    if let Some(base) = since {
+        let base = crate::release::git(root, &["merge-base", base, "HEAD"])?;
+        asked.push(check_lists(root, base.trim()));
+        asked.push(check_added(root, tree, base.trim()));
+    }
+    let wrong: Vec<&str> = asked
+        .iter()
+        .filter_map(|a| a.as_ref().err())
+        .map(|e| e.as_str())
+        .collect();
+    match wrong.is_empty() {
+        false => Err(wrong.join("\n")),
+        true => Ok(asked.into_iter().flatten().collect::<Vec<_>>().join("; ")),
     }
 }
 
@@ -500,10 +508,27 @@ struct Lists {
     branch: Option<Listed>,
 }
 
+/// That `main` has no `second` list, which would hide new places. (The head of [`LIST`] says which version of Lean `main`
+/// is for, on every branch.)
+fn one_list(root: &Path, second: bool) -> Result<(), String> {
+    use slean_base::lean_release::{MAJOR, MINOR};
+    let list = std::fs::read_to_string(root.join(LIST)).map_err(|e| format!("{LIST}: {e}"))?;
+    let main = format!("for Lean {MAJOR}.{MINOR}:");
+    let mut head = list.lines().take_while(|l| l.starts_with('#'));
+    match second && head.any(|l| l.contains(&main)) {
+        true => Err(format!(
+            "{LIST} is the only list on main: a place that's new here asks the question's owner instead"
+        )),
+        false => Ok(()),
+    }
+}
+
 impl Lists {
     fn read(root: &Path) -> Result<Lists, String> {
         let own = list_of_the_branch();
-        let branch = root.join(&own).is_file().then(|| read_list(root, &own));
+        let second = root.join(&own).is_file();
+        one_list(root, second)?;
+        let branch = second.then(|| read_list(root, &own));
         Ok(Lists {
             main: read_list(root, LIST)?,
             branch: branch.transpose()?,
@@ -540,6 +565,7 @@ fn write_branch(root: &Path, tree: &Tree, lists: &Lists) -> Result<(), String> {
 }
 
 fn start_branch(root: &Path, tree: &Tree) -> Result<(), String> {
+    one_list(root, true)?;
     let lists = Lists::read(root)?;
     if lists.branch.is_some() {
         let own = list_of_the_branch();
@@ -585,6 +611,76 @@ fn write_list(root: &Path, tree: &Tree, start: Option<&str>) -> Result<(), Strin
         }
     }
     std::fs::write(root.join(LIST), text).map_err(|e| format!("{LIST}: {e}"))
+}
+
+/// This file, from the repository's root.
+const THIS: &str = "xtask/src/one_answer.rs";
+
+/// The words of the question `name` as this file, whose text is `source`, writes them.
+fn words_of<'a>(source: &'a str, name: &str) -> Option<&'a str> {
+    let question = source
+        .split_once(&format!("        name: \"{name}\",\n"))?
+        .1;
+    let words = question.split_once("        words: &[")?.1;
+    Some(words.split_once("\n    },")?.0)
+}
+
+/// How many places a list has of each question.
+fn sums(list: &str) -> HashMap<&str, usize> {
+    let mut out: HashMap<&str, usize> = HashMap::new();
+    for l in list.lines().filter(|l| !l.starts_with('#')) {
+        if let [question, _, n] = l.split('\t').collect::<Vec<_>>()[..] {
+            *out.entry(question).or_default() += n.parse::<usize>().unwrap_or(0);
+        }
+    }
+    out
+}
+
+/// The questions of which the lists have more places than before: a sum over all files, since one may be split or get
+/// another name. A question that wasn't there before, or went by other words, may have any. `before` and `now` are the
+/// text of this file, and those of the lists.
+fn risen(before: (&str, &[String]), now: (&str, &[String])) -> Vec<String> {
+    let of = |lists: &[String], name: &str| -> usize {
+        lists
+            .iter()
+            .filter_map(|l| sums(l).get(name).copied())
+            .sum()
+    };
+    let mut out = Vec::new();
+    for q in QUESTIONS {
+        let (had, has) = (of(before.1, q.name), of(now.1, q.name));
+        let same = words_of(before.0, q.name).is_some_and(|w| words_of(now.0, q.name) == Some(w));
+        if same && has > had {
+            out.push(format!(
+                "  \"{}\" ({}): {has} places in the list, and there were {had}. The number only falls: a new place \
+                 asks the owner instead",
+                q.asks, q.name
+            ));
+        }
+    }
+    out
+}
+
+/// What the lists have more of than at `base`. (On the branch for another version its own list starts once, in the push
+/// that brings the check.)
+fn check_lists(root: &Path, base: &str) -> Result<String, String> {
+    let there = |file: &str| crate::release::git(root, &["show", &format!("{base}:{file}")]).ok();
+    let here = |file: &str| std::fs::read_to_string(root.join(file)).ok();
+    let own = list_of_the_branch();
+    let lists = |read: &dyn Fn(&str) -> Option<String>| -> Vec<String> {
+        [LIST, &own].iter().filter_map(|l| read(l)).collect()
+    };
+    let (Some(before), Some(now)) = (there(THIS), here(THIS)) else {
+        return Ok("the check is new".into());
+    };
+    if there(&own).is_none() && here(&own).is_some() {
+        return Ok(format!("{own} is new"));
+    }
+    let risen = risen((&before, &lists(&there)), (&now, &lists(&here)));
+    match risen.is_empty() {
+        true => Ok("no list has grown".into()),
+        false => Err(format!("one-answer (spec 006 FR18):\n{}", risen.join("\n"))),
+    }
 }
 
 fn check_tree(root: &Path, tree: &Tree) -> Result<String, String> {
@@ -795,6 +891,23 @@ fn is_ending(name: &str) -> bool {
     name.contains("extension") || name.split('_').any(|w| w == "ext" || w == "exts")
 }
 
+/// The number that a literal says: `0x0000_0100_0000_01b3u64` is 1099511628211.
+fn number(literal: &str) -> Option<u128> {
+    let l = literal.replace('_', "").to_lowercase();
+    let (radix, digits) = match l.get(..2) {
+        Some("0x") => (16, &l[2..]),
+        Some("0o") => (8, &l[2..]),
+        Some("0b") => (2, &l[2..]),
+        _ => (10, l.as_str()),
+    };
+    let end = digits.find(|c: char| !c.is_digit(radix));
+    let (digits, kind) = digits.split_at(end.unwrap_or(digits.len()));
+    let whole = kind.is_empty() || kind.starts_with(['u', 'i']);
+    whole
+        .then(|| u128::from_str_radix(digits, radix).ok())
+        .flatten()
+}
+
 /// The words of [`QUESTIONS`] in a file's `text`.
 fn words_in(text: &str) -> Vec<Found> {
     let Ok(code) = text.parse::<TokenStream>() else {
@@ -802,9 +915,11 @@ fn words_in(text: &str) -> Vec<Found> {
     };
     let mut toks = Vec::new();
     flat(code, &mut toks);
-    // what each name here is short for: a `use` may stand below what uses it
-    let mut names: HashMap<&str, &str> = HashMap::new();
-    let mut paths: Vec<(usize, String)> = Vec::new();
+    // what each name here is short for: a `use` may stand below what uses it, and in another module of the file the name
+    // may be another's, so all of them count
+    let mut names: HashMap<&str, BTreeSet<&str>> = HashMap::new();
+    // each place where a path stands, with all that it may be
+    let mut paths: Vec<(usize, Vec<String>)> = Vec::new();
     // the modules that are imported whole: any name may be one of theirs
     let mut whole: BTreeSet<&str> = BTreeSet::new();
     for t in &toks {
@@ -812,8 +927,8 @@ fn words_in(text: &str) -> Vec<Found> {
             match path.strip_suffix('*') {
                 Some(module) => drop(whole.insert(module)),
                 None => {
-                    names.insert(name, path);
-                    paths.push((t.line, path.clone()));
+                    names.entry(name).or_default().insert(path);
+                    paths.push((t.line, vec![path.clone()]));
                 }
             }
         }
@@ -856,21 +971,24 @@ fn words_in(text: &str) -> Vec<Found> {
                 i += 1;
             }
             Kind::Name(n) => {
-                let known = names.get(n.as_str());
-                let mut path = known.unwrap_or(&n.as_str()).to_string();
+                let mut below = String::new();
                 i += 1;
                 while mark(i, ':') && mark(i + 1, ':') {
                     let Some(Kind::Name(n)) = toks.get(i + 2).map(|t| &t.kind) else {
                         break;
                     };
-                    path.push_str("::");
-                    path.push_str(n);
+                    below.push_str("::");
+                    below.push_str(n);
                     i += 3;
                 }
-                if known.is_none() {
-                    paths.extend(whole.iter().map(|m| (line, format!("{m}{path}"))));
-                }
-                paths.push((line, path));
+                let may_be = match names.get(n.as_str()) {
+                    Some(known) => known.iter().map(|k| format!("{k}{below}")).collect(),
+                    None => {
+                        let of = whole.iter().copied().chain([""]);
+                        of.map(|m| format!("{m}{n}{below}")).collect()
+                    }
+                };
+                paths.push((line, may_be));
             }
             Kind::Text(t) => {
                 // (in the same statement, shortly after a name that speaks of a file's ending)
@@ -891,26 +1009,30 @@ fn words_in(text: &str) -> Vec<Found> {
                 i += 1;
             }
             Kind::Literal(l) => {
-                let l = l.replace('_', "").to_lowercase();
-                hit(
-                    line,
-                    &l,
-                    &|w| matches!(w, Number(n) if l == *n || l == format!("{n}u64")),
-                );
+                if let Some(value) = number(l) {
+                    hit(line, l, &|w| matches!(w, Number(n) if *n == value));
+                }
                 i += 1;
             }
             _ => i += 1,
         }
     }
-    for (line, path) in paths {
-        let path = match path.strip_prefix("core::") {
-            Some(p) => format!("std::{p}"),
-            None => path,
-        };
-        hit(line, &path, &|w| {
+    for (line, mut may_be) in paths {
+        for path in &mut may_be {
+            if let Some(p) = path.strip_prefix("core::") {
+                *path = format!("std::{p}");
+            }
+        }
+        let is = |path: &String, w: &Word| {
             let below = |p: &str| path.strip_prefix(p).is_some_and(|r| r.starts_with("::"));
-            matches!(w, In(p) if path == *p || below(p))
-        });
+            matches!(w, In(p) if path == p || below(p))
+        };
+        // (shown as the first that a question goes by)
+        let words = || QUESTIONS.iter().flat_map(|q| q.words);
+        let shown = may_be.iter().find(|p| words().any(|w| is(p, w)));
+        if let Some(shown) = shown {
+            hit(line, shown, &|w| may_be.iter().any(|p| is(p, w)));
+        }
     }
     out.sort();
     out
@@ -1055,6 +1177,14 @@ impl<'a> Visit<'a> for Things {
             syn::visit::visit_impl_item_fn(self, f);
         }
     }
+    fn visit_trait_item_fn(&mut self, f: &'a syn::TraitItemFn) {
+        // (one that each type writes for itself says nothing here)
+        if let Some(body) = f.default.as_ref().filter(|_| !only_for_tests(&f.attrs)) {
+            let (all, body) = (f.to_token_stream(), body.to_token_stream());
+            self.add(&f.attrs, &f.sig.ident, all, body);
+            syn::visit::visit_trait_item_fn(self, f);
+        }
+    }
     fn visit_item_struct(&mut self, s: &'a syn::ItemStruct) {
         if !only_for_tests(&s.attrs) {
             let (all, body) = (s.to_token_stream(), s.fields.to_token_stream());
@@ -1161,16 +1291,8 @@ fn again(
 
 fn check_added(root: &Path, tree: &Tree, base: &str) -> Result<String, String> {
     let git = |args: &[&str]| crate::release::git(root, args);
-    let base = git(&["merge-base", base, "HEAD"])?.trim().to_string();
     // `:<mode> <mode> <before> <after> <how>\t<file>`, the first of no object where the commits add the file
-    let changed = git(&[
-        "diff",
-        "--raw",
-        "--no-renames",
-        "--no-abbrev",
-        &base,
-        "HEAD",
-    ])?;
+    let changed = git(&["diff", "--raw", "--no-renames", "--no-abbrev", base, "HEAD"])?;
     let changed = changed.lines().filter_map(|l| l.split_once('\t'));
     let changed: HashMap<&str, &str> = changed
         .filter(|(_, file)| reads(file))
@@ -1423,6 +1545,9 @@ mod tests {
                 "{ending}"
             );
         }
+        // a name that another module of the file has for something else
+        let two = "use std::fs;\nfn f() { fs::rename(a, b) }\nmod x { use crate::fs; fn g() { fs::read(a) } }";
+        assert_eq!(lines("whole-file", two), [2]);
         // a `use` below what uses it
         assert_eq!(
             lines("whole-file", "fn f() { fs::rename(a, b) }\nuse std::fs;"),
@@ -1468,7 +1593,50 @@ mod tests {
         assert!(start_branch(&root, &tree(3, 2)).is_err());
         let main = std::fs::read_to_string(at.join("one-answer.tsv")).unwrap();
         assert_eq!(main, "whole-file\ta.rs\t1\nwhole-file\tb.rs\t2\n");
+        // `main` has one: neither is a second started there, nor is one that's there read
+        let head =
+            |minor| format!("# main's, for Lean 4.{minor}: a branch has a second one\n{main}");
+        let minor = slean_base::lean_release::MINOR;
+        std::fs::write(at.join("one-answer.tsv"), head(minor)).unwrap();
+        assert!(start_branch(&root, &tree(3, 1)).is_err());
+        assert!(check_places(&root, &tree(1, 2)).is_err());
+        std::fs::write(at.join("one-answer.tsv"), head(minor + 1)).unwrap();
+        assert!(check_places(&root, &tree(1, 2)).is_ok());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// spec 006 FR18: the places in the lists only become fewer: a push that adds one and its line is refused, in
+    /// whichever file or list, and one that splits a file isn't. A question that's new, or asks by other words, may have
+    /// any.
+    #[test]
+    fn a_list_only_becomes_shorter() {
+        let source = include_str!("one_answer.rs");
+        let list =
+            |lines: &[&str]| vec![format!("# head\n{}\n", lines.join("\n").replace(' ', "\t"))];
+        let before = list(&["whole-file a.rs 2", "json b.rs 1"]);
+        let of = |now: &[String]| -> Vec<String> { risen((source, &before), (source, now)) };
+        assert!(of(&before).is_empty());
+        assert!(of(&list(&["whole-file a.rs 1", "whole-file c.rs 1"])).is_empty());
+        let more = of(&list(&[
+            "whole-file a.rs 2",
+            "whole-file c.rs 1",
+            "json b.rs 1",
+        ]));
+        assert_eq!(more.len(), 1, "{more:?}");
+        assert!(more[0].contains("(whole-file): 3 places in the list, and there were 2"));
+        let second = [before.clone(), list(&["json d.rs 1"])].concat();
+        assert_eq!(of(&second).len(), 1);
+        assert_eq!(of(&list(&["numbers a.rs 1"])).len(), 1);
+        // the question went by other words, or wasn't there
+        let more = list(&["whole-file a.rs 3"]);
+        let words = source.replacen("In(\"std::fs::rename\")", "In(\"std::fs::copy\")", 1);
+        assert_ne!(words, source);
+        assert!(risen((&words, &before), (source, &more)).is_empty());
+        let none = source.replacen("name: \"whole-file\"", "name: \"file\"", 1);
+        assert!(risen((&none, &before), (source, &more)).is_empty());
+        for q in QUESTIONS {
+            assert!(words_of(source, q.name).is_some(), "{}", q.name);
+        }
     }
 
     /// spec 006 FR18: what only looks like it isn't: a comment, documentation, another function of the name, and
@@ -1517,10 +1685,22 @@ mod tests {
             ),
             [1]
         );
-        assert_eq!(
-            lines("content-hash", "const A: u64 = 0xcbf2_9ce4_8422_2325;"),
-            [1]
-        );
+        // a number is one however it's written: with zeros in front, in tens, with its type
+        for fnv in [
+            "0xcbf2_9ce4_8422_2325",
+            "0xCBF29CE484222325u64",
+            "0x0000_0100_0000_01b3",
+            "1_099_511_628_211",
+            "1099511628211u64",
+            "14695981039346656037",
+        ] {
+            let text = format!("const A: u64 = {fnv};");
+            assert_eq!(lines("content-hash", &text), [1], "{fnv}");
+        }
+        for other in ["0xcbf29ce48422232", "0x01b3", "1.5", "1e9", "0b11", "b'a'"] {
+            let text = format!("const A: u64 = {other};");
+            assert_eq!(lines("content-hash", &text), [0usize; 0], "{other}");
+        }
         let stat = asked("same-file", "fn f() { m.ino(); st.st_ino; ino() }");
         assert_eq!(stat, [(1, ".ino".to_string()), (1, ".st_ino".to_string())]);
         let stat = "fn f() { m.modified(); s.modified; s.modified = true; b.modified(true) }";
@@ -1577,6 +1757,12 @@ mod tests {
         assert!(refused(&old, &[old[0], ("ports/offset.rs", &part)]).is_empty());
         let calls = "/// `Nat.gcd a b`.\nfn common(a: u64, b: u64) -> u128 { crate::gcd(a.into(), b.into()) }\n";
         assert!(refused(&old, &[old[0], ("ports/offset.rs", calls)]).is_empty());
+        // and one that a trait gives to its types
+        let given = format!("trait Form {{\n{EUCLID}}}\n");
+        let why = refused(&[("a.rs", EUCLID)], &[("a.rs", EUCLID), ("b.rs", &given)]);
+        assert_eq!(why.len(), 1, "{why:?}");
+        let each = "trait Form {\n    /// `Nat.gcd a b`.\n    fn gcd(a: u128,\n        b: u128,\n    ) -> u128;\n}\n";
+        assert!(refused(&[("a.rs", EUCLID)], &[("a.rs", EUCLID), ("b.rs", each)]).is_empty());
     }
 
     const PACKS: &str = "pub fn package_packs(dir: &Path) -> Vec<PathBuf> {\n    let mut out = Vec::new();\n    if \

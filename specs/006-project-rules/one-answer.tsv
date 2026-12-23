@@ -1,5 +1,6 @@
 # spec 006 FR18: where a question that has an owner is still answered beside it. The question, the file, and how
 # many places it has. A number only falls: `cargo xtask one-answer --lower` takes out what is gone.
+# This is main's, for Lean 4.36: a branch for another version has a second one, one-answer.<minor>.tsv.
 same-file	engines/slean-pack/src/cdn/install.rs	1
 same-file	ports/slean-lake/src/build/trace.rs	1
 same-file	ports/slean-lean/src/elab/mutual_closure.rs	2
