@@ -851,8 +851,7 @@ pub(crate) fn goal_contains_expr(goal: &Goal, e: &Expr) -> bool {
 /// The terms in the congruence table.
 pub(crate) fn goal_congr_table_exprs(g: &mut GoalM<'_>) -> Vec<Expr> {
     with_goal_egraph_ref(g, |eg| {
-        let mut ids = Vec::new();
-        eg.core.congr_table_entries(&mut ids);
+        let ids = eg.core.congr_table_entries();
         ids.into_iter()
             .map(|id| eg.exprs[id.0 as usize].clone())
             .collect()

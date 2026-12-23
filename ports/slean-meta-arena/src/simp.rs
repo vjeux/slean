@@ -22,7 +22,7 @@ use crate::rewrite::{has_binder_name_hint, mk_eq};
 use crate::synth::SynthHost;
 use crate::terms::{app_args, is_app_of, is_app_of_arity, is_raw_nat_lit, mk_const, name};
 use crate::{ArenaCtx, Config, Throw, Transparency, decline, inst, inst_shown};
-use slean_base::hash::table::FxHashMap;
+use slean_base::hash::table::{FxHashMap, by_key};
 use slean_kernel::walk::{self, Walk};
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
@@ -815,9 +815,10 @@ impl Simp {
         self.local_origins.get(k).map(|&(_, x)| x)
     }
 
-    /// The entries the call's `dsimp`s added to `Simp.State.dsimpCache`.
+    /// The entries the call's `dsimp`s added to `Simp.State.dsimpCache`, by their terms.
     pub fn dsimp_cached(&self) -> Vec<(ExprId, ExprId)> {
-        self.dsimp_cache.iter().map(|(&k, &v)| (k, v)).collect()
+        let all = by_key(&self.dsimp_cache).into_iter();
+        all.map(|(&k, &v)| (k, v)).collect()
     }
 
     /// A call with `cfg`, its metavariable and index configurations, and the state's step count.

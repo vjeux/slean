@@ -2223,10 +2223,10 @@ impl Jit {
     }
 
     /// spec 046 FR3: declares the internal entries of the unit's functions `plans` gives a layout
-    /// (local to the unit: only its own calls reach them).
+    /// (local to the unit: only its own calls reach them), in this order.
     pub(super) fn declare_mv(
         &mut self,
-        plans: FxMap<Name, crate::conv::mv::Layout>,
+        plans: Vec<(Name, crate::conv::mv::Layout)>,
     ) -> Result<(), String> {
         for (n, layout) in plans {
             let Some(d) = self.env.signature(&n) else {

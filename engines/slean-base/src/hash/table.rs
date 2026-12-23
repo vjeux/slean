@@ -1,12 +1,20 @@
 //! **What a table in memory goes by** (spec 010 FR81): [`FxHashMap`] and [`FxHashSet`], the standard library's with
 //! [`FxHasher`]. It's quick, and for keys that nobody picks to make it slow: addresses, our own numbers, names. Nothing
 //! that outlives the process has one of its hashes, nobody takes two contents for the same because theirs are, and what
-//! slean says or writes doesn't depend on a table's order.
+//! slean says or writes doesn't depend on a table's order ([`by_key`]).
 
 use std::hash::{BuildHasher, Hasher};
 
 pub type FxHashMap<K, V> = std::collections::HashMap<K, V, FxBuildHasher>;
 pub type FxHashSet<K> = std::collections::HashSet<K, FxBuildHasher>;
+
+/// The entries of `table`, by their keys: for wherever it can be seen which one comes first. The table's own order is the
+/// hash's, which another version of slean may change.
+pub fn by_key<K: Ord, V, S>(table: &std::collections::HashMap<K, V, S>) -> Vec<(&K, &V)> {
+    let mut all: Vec<(&K, &V)> = table.iter().collect();
+    all.sort_unstable_by(|a, b| a.0.cmp(b.0));
+    all
+}
 
 /// [`FxHasher`]s, one for each key.
 #[derive(Default, Clone, Copy)]
@@ -103,6 +111,15 @@ impl Hasher for FxHasher {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 010 FR81: what is said or written of a table's entries goes by their keys, not by the table's order.
+    #[test]
+    fn a_tables_entries_come_by_their_keys() {
+        let all: FxHashMap<u32, u32> = (0..100).rev().map(|k| (k, 2 * k)).collect();
+        assert!(!all.keys().is_sorted(), "the table's own order is another");
+        let sorted: Vec<(u32, u32)> = by_key(&all).into_iter().map(|(k, v)| (*k, *v)).collect();
+        assert_eq!(sorted, (0..100).map(|k| (k, 2 * k)).collect::<Vec<_>>());
+    }
 
     /// The hashes of `keys`, each with a hasher of its own.
     fn hashes<K: std::hash::Hash>(keys: impl IntoIterator<Item = K>) -> Vec<u64> {

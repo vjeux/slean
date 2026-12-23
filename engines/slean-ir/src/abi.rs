@@ -979,8 +979,7 @@ impl Object {
         {
             objects.push(object_for(0, base, None));
         }
-        let files: Vec<PathBuf> = native_objects().read().unwrap().iter().cloned().collect();
-        for file in files {
+        for file in native_files() {
             objects.extend(Object::library(&file, init));
         }
         if let Some(i) = objects.iter().position(|o| Some(o.0.base) == here) {

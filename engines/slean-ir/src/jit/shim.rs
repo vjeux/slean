@@ -11,7 +11,7 @@
 use crate::code::{FxMap, FxSet};
 use slean_base::part::Part;
 use slean_base::toolchain::Toolchain;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -169,7 +169,7 @@ pub fn shim_decls(
     whole: &BTreeSet<Name>,
     has: &dyn Fn(&str) -> bool,
 ) -> Result<Vec<Name>, String> {
-    let mut found: FxMap<String, Name> = wanted
+    let mut found: BTreeMap<String, Name> = wanted
         .iter()
         .filter_map(|s| Some((s.clone(), of_symbol(env, s)?)))
         .collect();

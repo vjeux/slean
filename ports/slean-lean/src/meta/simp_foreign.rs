@@ -1320,11 +1320,14 @@ fn with_variables(
 
 /// The variables of binders the engine has left, by name, where a goal that code of Lean's made under one waits for its
 /// value (a delayed assignment names them): that code may give the goal one at a later term. A variable without a name
-/// yet never was Lean's.
+/// yet never was Lean's. (Two variables of one name would be one of Meta's: the later one is taken, not the one that a
+/// table's order gives, spec 010 FR81.)
 fn left_binders(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> FxHashMap<NameId, ExprId> {
     use slean_meta_arena::simp_arith::ArithHost as _;
     let assigns = chk.ctx.arena.delayed_assigns();
-    let vars: Vec<ExprId> = assigns.flat_map(|da| da.fvars.iter().copied()).collect();
+    let mut vars: Vec<ExprId> = assigns.flat_map(|da| da.fvars.iter().copied()).collect();
+    vars.sort_unstable();
+    vars.dedup();
     let mut left = FxHashMap::default();
     for x in vars {
         if let TExprView::FVar(i) = chk.st.expr_view(x)

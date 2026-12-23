@@ -206,7 +206,7 @@ fn in_tree(img: &Image, p: Ptr, listed: Vec<(Ptr, Option<Ptr>)>) -> Result<()> {
         return Ok(());
     }
     let mut left: FxHashMap<Name<'_>, Option<Ptr>> = FxHashMap::default();
-    for (n, c) in listed {
+    for &(n, c) in &listed {
         left.insert(img.name_components(n)?, c);
     }
     let bad = |key: Ptr| {
@@ -259,13 +259,17 @@ fn in_tree(img: &Image, p: Ptr, listed: Vec<(Ptr, Option<Ptr>)>) -> Result<()> {
             todo.push((c, Some(key)));
         }
     }
-    match left.keys().next() {
-        Some(n) => {
-            let what = "is missing from the tree of the module's names";
-            Err(corrupt(format!("{n:?} {what}")))
-        }
-        None => Ok(()),
+    if left.is_empty() {
+        return Ok(());
     }
+    // (the first as the module lists them: the table's order is nobody's to see, spec 010 FR81)
+    for (n, _) in listed {
+        if left.contains_key(&img.name_components(n)?) {
+            let what = "is missing from the tree of the module's names";
+            return Err(corrupt(format!("{} {what}", img.name_string(n)?)));
+        }
+    }
+    Ok(())
 }
 
 /// The computed fields of a chain's names, levels and expressions, each object looked at once as each of these: its
@@ -900,5 +904,23 @@ mod tests {
         assert!(e.contains("is missing from the tree"), "{e}");
         let e = with(|leaves| leaves.push(leaves[1]));
         assert!(e.contains("is another in the tree"), "one name twice: {e}");
+        // spec 010 FR81: of several, the message says the first one listed, whatever a table's order is.
+        let none = |back: bool| {
+            said(written(move |p, t| {
+                let mut h = Holds {
+                    tree: Some(|leaves| leaves.clear()),
+                    ..both(p, t)
+                };
+                if back {
+                    h.names.reverse();
+                    h.constants.reverse();
+                }
+                vec![h]
+            }))
+        };
+        for (back, first) in [(false, "X.p is missing"), (true, "X.t is missing")] {
+            let e = none(back);
+            assert!(e.contains(first), "{first}: {e}");
+        }
     }
 }

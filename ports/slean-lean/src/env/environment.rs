@@ -4595,7 +4595,8 @@ impl RealizeParts {
                     });
                 }
             }
-            for es in part.entries.values() {
+            // (by their hashes: a node of Lean's map keeps those that share one in the order in which they came)
+            for (_, es) in slean_base::hash::table::by_key(&part.entries) {
                 for e in es {
                     entries.push((
                         e.type_name.get().clone(),

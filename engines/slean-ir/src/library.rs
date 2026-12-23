@@ -544,8 +544,10 @@ pub(crate) unsafe fn closure_of(o: Obj) -> Result<(u32, FnId), String> {
     let (of, f) = read().ok_or("(interpreter) a closure of no function")?;
     let of = of.as_ref().map(|(m, version)| (m, *version));
     let all = sessions().read().unwrap();
-    let mut its = all.iter().filter(|(k, _)| k.0 == session);
-    let found = its.find_map(|((_, n), l)| Some((*n, l.library.env.function(of, &f)?)));
+    let its = all.iter().filter(|(k, _)| k.0 == session);
+    // (of the first of them that has it, not of the one that a table gives first: spec 010 FR81)
+    let found = its.filter_map(|((_, n), l)| Some((*n, l.library.env.function(of, &f)?)));
+    let found = found.min();
     drop(all);
     let found = found.ok_or_else(|| {
         let m = of.map_or_else(|| f.to_string(), |(m, _)| m.to_string());
