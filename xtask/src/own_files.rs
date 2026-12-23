@@ -56,10 +56,7 @@ const FILES: [(&str, &str); 10] = [
         "Own/X.lean",
         "import Own.M\ndef x (n : Nat) : Nat := m + n\n",
     ),
-    (
-        "Tool.lean",
-        "import Own.X\nimport Later\ndef main : IO Unit := IO.println (x (later 2))\n",
-    ),
+    ("Tool.lean", TOOL),
     (
         "Tests.lean",
         "import Own.X\ndef main : IO UInt32 := return if x 1 == 4 then 0 else 1\n",
@@ -71,6 +68,14 @@ const FILES: [(&str, &str); 10] = [
     ("Exact.lean", EXACT),
     ("lean-toolchain", crate::util::TOOLCHAIN_FILE),
 ];
+
+/// A program. (Before Lean v4.36.0 stock Lake links none that imports a module whose code is generated later: the C
+/// of that module has its initializer under a name without the package.)
+const TOOL: &str = if slean_base::lean_release::MINOR < 36 {
+    "import Own.X\ndef main : IO Unit := IO.println (x 6)\n"
+} else {
+    "import Own.X\nimport Later\ndef main : IO Unit := IO.println (x (later 2))\n"
+};
 
 /// The file that is edited, and asked of the `repl`: its search looks at the whole library.
 const EXACT: &str =
