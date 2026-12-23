@@ -47,7 +47,11 @@ pub fn check(packages: &Path, lake: &Path, sysroot: &Path, scratch: &Path) -> Ve
                     in_steps(&dir, lake, &vars, file, edit, package == SAVED_STATE)?;
                 }
             }
-            fails(&dir, lake, &vars)
+            fails(&dir, lake, &vars)?;
+            match &*name {
+                "c_among_pure" => gone(&dir, lake, &vars),
+                _ => Ok(()),
+            }
         };
         let r = built();
         let shown = if r.is_ok() {
@@ -59,6 +63,62 @@ pub fn check(packages: &Path, lake: &Path, sysroot: &Path, scratch: &Path) -> Ve
         wrong.extend(r.err().map(|e| format!("tests/precompile/{name}: {e}")));
     }
     wrong
+}
+
+/// spec 003 FR25: `SharedAlone`'s values where `CallsLow`'s shared library is deleted after the process loads
+/// it. Nothing then says what that library calls, so its code is not used: without this, the call it gets
+/// another file's function for is the one `native_decide` believes.
+#[cfg(unix)]
+fn gone(dir: &Path, lake: &Path, vars: Vars<'_>) -> Result<(), String> {
+    let e = |e: std::io::Error| format!("{}: {e}", dir.display());
+    let libs = dir.join(".lake/build/lib");
+    let library = std::fs::read_dir(&libs)
+        .map_err(e)?
+        .flatten()
+        .map(|f| f.path())
+        .find(|p| {
+            let name = p.file_name().unwrap_or_default().to_string_lossy();
+            let shared = p
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| matches!(e, "so" | "dylib"));
+            name.contains("CallsLow") && shared
+        })
+        .ok_or("no shared library of `CallsLow`")?;
+    let setup = run_in(dir, lake, &["setup-file", "SharedAlone.lean"], vars)?;
+    if setup.code != 0 {
+        return Err(format!(
+            "setup-file SharedAlone.lean: exit {}, {}{}",
+            setup.code, setup.out, setup.err
+        ));
+    }
+    std::fs::write(dir.join("gone-setup.json"), setup.out).map_err(e)?;
+    let name = library.file_name().unwrap_or_default().to_string_lossy();
+    let text = format!(
+        "import Behind\nimport CallsLow\n#eval IO.FS.removeFile \".lake/build/lib/{name}\"\n\
+         theorem values : (low 1, viaLow 1, viaBehind 1, [1, 2].map viaLow) = (4, 8, 2, [8, 10]) := by \
+         native_decide\n"
+    );
+    std::fs::write(dir.join("Gone.lean"), text).map_err(e)?;
+    let o = run_in(
+        dir,
+        lake,
+        &["env", "lean", "Gone.lean", "--setup", "gone-setup.json"],
+        vars,
+    )?;
+    match o.code {
+        0 => Ok(()),
+        _ => Err(format!(
+            "with `CallsLow`'s library deleted after it was loaded: exit {}, {}{}",
+            o.code, o.out, o.err
+        )),
+    }
+}
+
+/// A loaded DLL cannot be deleted.
+#[cfg(not(unix))]
+fn gone(_dir: &Path, _lake: &Path, _vars: Vars<'_>) -> Result<(), String> {
+    Ok(())
 }
 
 /// The modules `Fails*.lean` of the package `dir` do not build, for the reason in the comment that is their first line.

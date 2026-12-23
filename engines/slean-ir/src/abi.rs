@@ -852,17 +852,86 @@ fn base_of(p: *const c_void) -> Option<usize> {
     match p {
         _ if in_executable(p as usize) => Some(0),
         _ if is_own(p) => own_base(),
-        _ => object_of(p).map(|(_, base)| base),
+        _ => known_base(p).or_else(|| object_of(p).map(|(_, base)| base)),
     }
+}
+
+/// Where a library this process has an [`Object`] for is loaded, when one of them has the address `p`:
+/// `dladdr` scans a library's whole symbol table, and every module of one asks this.
+fn known_base(p: *const c_void) -> Option<usize> {
+    let objects: Vec<Object> = {
+        let all = OBJECTS.lock().unwrap();
+        all.as_ref()?.values().cloned().collect()
+    };
+    let has = |o: &Object| o.0.handle != 0 && in_segments(o.segments(), p as usize);
+    objects.into_iter().find(has).map(|o| o.0.base)
 }
 
 /// spec 003 FR25: an object of this process with the native code of some modules: its program, or a library
 /// slean-ir opened or the user named.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Object {
+pub struct Object(std::sync::Arc<Loaded>);
+
+/// What an [`Object`] says.
+struct Loaded {
     /// The library's handle, 0 for the program.
     handle: usize,
     base: usize,
+    /// The library's real path, `None` for the program.
+    file: Option<PathBuf>,
+    /// A library's segments ([`segments_with`]), read where it is first asked about; none where they don't tell,
+    /// and `dladdr` decides.
+    segments: slean_base::sync::OnceLock<Vec<(usize, usize)>>,
+}
+
+impl std::fmt::Debug for Object {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Object")
+            .field("handle", &self.0.handle)
+            .field("base", &self.0.base)
+            .finish()
+    }
+}
+
+impl Clone for Object {
+    fn clone(&self) -> Object {
+        Object(self.0.clone())
+    }
+}
+
+impl PartialEq for Object {
+    fn eq(&self, other: &Object) -> bool {
+        self.0.base == other.0.base && self.0.handle == other.0.handle
+    }
+}
+
+impl Eq for Object {}
+
+/// The objects this process has for its libraries, by where each is loaded, so that a library is asked about its
+/// segments once in a process.
+static OBJECTS: slean_base::sync::Mutex<Option<crate::code::FxMap<usize, Object>>> =
+    slean_base::sync::Mutex::new(None);
+
+/// The object of the library of handle `handle` loaded at `base` (the program for 0), the same one each time.
+fn object_for(handle: usize, base: usize, file: Option<&Path>) -> Object {
+    let mut all = OBJECTS.lock().unwrap();
+    let all = all.get_or_insert_default();
+    let new = || {
+        let segments = slean_base::sync::OnceLock::new();
+        Object(std::sync::Arc::new(Loaded {
+            handle,
+            base,
+            file: file.map(Path::to_path_buf),
+            segments,
+        }))
+    };
+    all.entry(base).or_insert_with(new).clone()
+}
+
+/// The object this process already has for the library `file`, if any.
+fn known_object(file: &Path) -> Option<Object> {
+    let all = OBJECTS.lock().unwrap();
+    let is_file = |o: &&Object| o.0.file.as_deref() == Some(file);
+    all.as_ref()?.values().find(is_file).cloned()
 }
 
 impl Object {
@@ -878,16 +947,13 @@ impl Object {
         if let Some(base) = here
             && (base == 0 || is_own(first))
         {
-            objects.push(Object { handle: 0, base });
+            objects.push(object_for(0, base, None));
         }
         let files: Vec<PathBuf> = native_objects().read().unwrap().iter().cloned().collect();
         for file in files {
-            let lacks = NATIVE_SYMBOLS_LACK.get();
-            if !lacks.is_some_and(|lacks| lacks(&file, init)) {
-                objects.extend(Object::library(&file, init));
-            }
+            objects.extend(Object::library(&file, init));
         }
-        if let Some(i) = objects.iter().position(|o| Some(o.base) == here) {
+        if let Some(i) = objects.iter().position(|o| Some(o.0.base) == here) {
             objects.swap(0, i);
         }
         objects
@@ -895,42 +961,72 @@ impl Object {
 
     /// The loaded library `file` (its real path), when it defines `init` itself.
     pub fn library(file: &Path, init: &str) -> Option<Object> {
+        if NATIVE_SYMBOLS_LACK
+            .get()
+            .is_some_and(|lacks| lacks(file, init))
+        {
+            return None;
+        }
+        let init = CString::new(init).ok()?;
+        if let Some(object) = known_object(file) {
+            // SAFETY: dlsym with a handle dlopen returned (never closed) and a valid C string.
+            let p = unsafe { dlsym(object.0.handle as *mut c_void, init.as_ptr()) };
+            return (!p.is_null() && object.has(p)).then_some(object);
+        }
         let c = CString::new(file.to_string_lossy().as_bytes()).ok()?;
         // (the handle stays open: a loaded library stays loaded)
         let handle = dl_open(&c, RTLD_NOW | RTLD_NOLOAD).ok()? as usize;
-        let init = CString::new(init).ok()?;
         // SAFETY: dlsym with a handle dlopen returned (never closed) and a valid C string.
         let p = unsafe { dlsym(handle as *mut c_void, init.as_ptr()) };
         // (the lookup goes on in the libraries that this one needs)
         let (its, base) = object_of(p)?;
         let its = std::fs::canonicalize(&its).unwrap_or(its);
-        (its == file).then_some(Object { handle, base })
+        (its == file).then(|| object_for(handle, base, Some(file)))
     }
 
     /// What the object defines itself under `name`: null when it defines none, whatever the other objects
     /// of the process have.
-    pub fn symbol(self, name: &str) -> *mut c_void {
-        let p = match (self.handle, CString::new(name)) {
+    pub fn symbol(&self, name: &str) -> *mut c_void {
+        let p = match (self.0.handle, CString::new(name)) {
             (0, _) => lookup_symbol(name),
             // SAFETY: dlsym with a handle dlopen returned (never closed) and a valid C string.
             (handle, Ok(c)) => unsafe { dlsym(handle as *mut c_void, c.as_ptr()) },
             _ => std::ptr::null_mut(),
         };
-        match !p.is_null() && base_of(p) == Some(self.base) {
+        match !p.is_null() && self.has(p) {
             true => p,
             false => std::ptr::null_mut(),
         }
     }
 
+    /// The library's segments, read where it is first asked about.
+    fn segments(&self) -> &[(usize, usize)] {
+        self.0
+            .segments
+            .get_or_init(|| segments_with(self.0.base as *const c_void))
+    }
+
+    /// Whether `p` is the object's: in one of its segments, where it has told them, else wherever `dladdr` finds
+    /// it. (A library is asked about every name another one calls, and `dladdr` scans its whole symbol table.)
+    fn has(&self, p: *const c_void) -> bool {
+        if self.0.handle == 0 {
+            return base_of(p) == Some(self.0.base);
+        }
+        match self.segments() {
+            [] => base_of(p) == Some(self.0.base),
+            segments => in_segments(segments, p as usize),
+        }
+    }
+
     /// Whether this process runs the initializer `init` of this object, and not one that another has.
-    pub fn runs(self, init: &str) -> bool {
+    pub fn runs(&self, init: &str) -> bool {
         let p = lookup_initializer(init);
-        !p.is_null() && base_of(p) == Some(self.base)
+        !p.is_null() && self.has(p)
     }
 
     /// Whether it is this process's program, not a library.
-    pub fn is_program(self) -> bool {
-        self.handle == 0
+    pub fn is_program(&self) -> bool {
+        self.0.handle == 0
     }
 }
 
@@ -1344,7 +1440,9 @@ pub fn load_toolchain(dir: &Path) -> Result<(), String> {
 
 /// spec 035 FR10: whether `path` is slean's own shared library (it exports the multi-call binary's
 /// entry point, `slean_lib_main`): the toolchain's `libleanshared.so` under any of its names, which
-/// a slean process never loads (it would bring a second runtime). Read once per file.
+/// a slean process never loads (it would bring a second runtime). Read once per file, from a mapping:
+/// slean's own library has 170,000 dynamic symbols, and where its entry point stands among them is the
+/// linker's choice.
 pub fn is_slean_library(path: &Path) -> bool {
     use object::read::{Object, ObjectSymbol};
     static SEEN: slean_base::sync::Mutex<Vec<(PathBuf, bool)>> =
@@ -1355,9 +1453,8 @@ pub fn is_slean_library(path: &Path) -> bool {
     if let Some(&(_, own)) = SEEN.lock().unwrap().iter().find(|(p, _)| *p == real) {
         return own;
     }
-    let own = std::fs::File::open(&real).is_ok_and(|file| {
-        let cache = object::read::ReadCache::new(file);
-        object::File::parse(&cache).is_ok_and(|f| {
+    let own = slean_olean::archive::map_readonly(&real).is_some_and(|data| {
+        object::File::parse(&*data).is_ok_and(|f| {
             // A Mach-O library's exports are in its symbol table, named with a leading underscore;
             // a PE DLL's exports are in its export table (`f.exports()`).
             if f.format() == object::BinaryFormat::MachO {

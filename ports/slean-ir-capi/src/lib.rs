@@ -201,6 +201,10 @@ struct Imports {
     objects: slean_base::sync::Mutex<FxMap<u32, (u64, ModuleObjects)>>,
     /// spec 003 FR25: what those of users' export definitions under, once asked for ([`LeanEnv::exports`]).
     exports: OnceLock<Exports>,
+    /// spec 003 FR25: the names by which one library's code gets another function than the one meant, once asked
+    /// for ([`LeanEnv::misbound`]); `None` where a loaded library cannot be read again, so nothing says what it
+    /// calls.
+    misbound: OnceLock<Option<slean_ir::code::FxSet<String>>>,
     /// spec 003 FR25: the functions found to call nothing by a name that is another's too
     /// ([`LeanEnv::calls_by_a_shared_name`]).
     clear: slean_base::sync::Mutex<slean_ir::code::FxSet<FnId>>,
@@ -219,6 +223,7 @@ struct Exports {
     /// Those that are another declaration's too: a second definition is exported under it, or it is a
     /// function's of a package (`lp_…`).
     shared: slean_ir::code::FxSet<String>,
+    all: slean_ir::code::FxSet<String>,
 }
 
 impl Exports {
@@ -255,7 +260,7 @@ impl Exports {
 }
 
 /// spec 003 FR25: the objects of this process with the native code of an imported module.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 struct ModuleObjects {
     /// The one whose initializer this process runs, so that its variables are the module's.
     first: Option<abi::Object>,
@@ -822,7 +827,7 @@ impl<O: Objects> LeanEnv<O> {
     fn objects_of(&self, m: &ImportedModule) -> ModuleObjects {
         let now = slean_base::natives::initializers_generation();
         let (imports, at) = (self.imports(), m.idx as u32);
-        let known = imports.objects.lock().unwrap().get(&at).copied();
+        let known = imports.objects.lock().unwrap().get(&at).cloned();
         if let Some((then, objects)) = known
             && then == now
         {
@@ -844,13 +849,13 @@ impl<O: Objects> LeanEnv<O> {
         }
         // (one whose initializer never ran has nothing to use: its functions read variables of its own, which
         // nothing computed)
-        let first = objects.first().copied().filter(|o| o.runs(&init));
+        let first = objects.first().cloned().filter(|o| o.runs(&init));
         let objects = ModuleObjects {
-            first,
+            first: first.clone(),
             only: first.filter(|_| objects.len() == 1),
         };
         let mut all = imports.objects.lock().unwrap();
-        all.insert(at, (now, objects));
+        all.insert(at, (now, objects.clone()));
         objects
     }
 
@@ -859,7 +864,6 @@ impl<O: Objects> LeanEnv<O> {
         let imports = self.imports();
         imports.exports.get_or_init(|| {
             let mut exports = Exports::default();
-            let mut once = slean_ir::code::FxSet::default();
             // (spec 015 FR77: what a library in memory exports is no symbol of this process)
             let names = slean_lean::env::environment::all_imported_module_names(self.env());
             let in_memory = |i: usize| {
@@ -883,7 +887,7 @@ impl<O: Objects> LeanEnv<O> {
                     }
                     if abi::LIBM_NATIVES.contains(&name) {
                         exports.maths.get_or_insert_with(|| name.to_string());
-                    } else if !once.insert(name.to_string()) || name.starts_with("lp_") {
+                    } else if !exports.all.insert(name.to_string()) || name.starts_with("lp_") {
                         exports.shared.insert(name.to_string());
                     }
                     if exports.anyones.is_none() && abi::is_called_by_any(name) {
@@ -894,6 +898,60 @@ impl<O: Objects> LeanEnv<O> {
             exports.log();
             exports
         })
+    }
+
+    /// spec 003 FR25: the names by which the code of one library calls what is not the function that a library
+    /// this process was told of has under it: another file's, which came first, a C library's among them that
+    /// only another library needs. `None` where a loaded library cannot be read again, as one deleted or
+    /// replaced since: nothing says what it calls, so no library's code is used. (Beside libraries in memory
+    /// that is an error: spec 015 FR77.)
+    fn misbound(&self) -> Option<&slean_ir::code::FxSet<String>> {
+        let imports = self.imports();
+        imports
+            .misbound
+            .get_or_init(|| {
+                let mut misbound = slean_ir::code::FxSet::default();
+                let files = match imports.library {
+                    Some(_) => Vec::new(),
+                    None => abi::native_files(),
+                };
+                for file in &files {
+                    let calls = match slean_ir::jit::shim::undefined_symbols(file) {
+                        Ok(calls) => calls,
+                        Err(e) => {
+                            slean_base::logln!(
+                                "native-names",
+                                "{e}: nothing says what that library calls, so every function runs by its \
+                                 definition"
+                            );
+                            return None;
+                        }
+                    };
+                for c in calls {
+                    if !c.starts_with("lp_") && !self.exports().all.contains(&c) {
+                        continue;
+                    }
+                    let got = abi::lookup_symbol(&c);
+                    let is_other = |other: &std::path::PathBuf| {
+                        abi::Object::library(other, &c).is_some_and(|o| {
+                            let its = o.symbol(&c);
+                            !its.is_null() && its != got
+                        })
+                    };
+                    if files.iter().any(is_other) {
+                        slean_base::logln!(
+                            "native-names",
+                            "`{c}`: {} gets another file's function by that name; every function that calls one of \
+                             it runs by its definition",
+                            file.display()
+                        );
+                        misbound.insert(c);
+                    }
+                }
+                }
+                Some(misbound)
+            })
+            .as_ref()
     }
 
     /// spec 003 FR25: whether the code of the imported declaration `f`, or code that it calls, calls something by a
@@ -924,11 +982,13 @@ impl<O: Objects> LeanEnv<O> {
                 Decl::Extern { .. } if d.c_symbol().is_none() => return true,
                 Decl::Extern { .. } => {}
             }
-            for h in used {
-                let h = match h.last_str() {
-                    Some("_boxed") => h.prefix(),
-                    _ => h,
-                };
+            // (`g._boxed` is `g`'s boxed version, or a function that has that name of its own)
+            let of_boxed = |h: Name| match h.last_str() {
+                Some("_boxed") if self.imported_module(&h).is_some() => vec![h.prefix(), h],
+                Some("_boxed") => vec![h.prefix()],
+                _ => vec![h],
+            };
+            for h in used.into_iter().flat_map(of_boxed) {
                 if !seen.insert(intern(&h)) {
                     continue;
                 }
@@ -954,7 +1014,10 @@ impl<O: Objects> LeanEnv<O> {
             .decoded(f)
             .and_then(|d| d.c_symbol().map(str::to_string));
         let c = c.or_else(|| self.export_name(f)).unwrap_or(stem);
-        [c, boxed].iter().any(|c| self.exports().may_be_anothers(c))
+        let is_shared = |c: &String| {
+            self.exports().may_be_anothers(c) || self.misbound().is_none_or(|m| m.contains(c))
+        };
+        [c, boxed].iter().any(is_shared)
     }
 
     /// The declaration of `f`, decoded.
@@ -1043,6 +1106,7 @@ impl<O: Objects> LeanEnv<O> {
                     library,
                     objects: Default::default(),
                     exports: Default::default(),
+                    misbound: Default::default(),
                     clear: Default::default(),
                 })
             })
@@ -1407,8 +1471,12 @@ impl<O: Objects> Env for LeanEnv<O> {
         };
         let its_own = |o: &abi::Object| {
             let clear = || {
+                let Some(misbound) = self.misbound() else {
+                    return false;
+                };
                 let exports = self.exports();
-                let none = exports.shared.is_empty() && exports.maths.is_none();
+                let none =
+                    exports.shared.is_empty() && exports.maths.is_none() && misbound.is_empty();
                 exports.anyones.is_none() && (none || !self.calls_by_a_shared_name(f))
             };
             o.is_program() || clear() || undefined()

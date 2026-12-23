@@ -224,14 +224,15 @@ impl Linked {
     /// The object of this process that has the code of the shared library's module `i`: of the libraries that have it,
     /// the one whose initializer of the module this process runs.
     pub fn object(&self, i: usize) -> Option<abi::Object> {
-        *self.own[i].object.get_or_init(|| {
+        let object = self.own[i].object.get_or_init(|| {
             let init = self.initializer(i, IrPhases::All);
             let of = |file: &PathBuf| {
                 let file = std::fs::canonicalize(file).ok()?;
                 abi::Object::library(&file, &init).filter(|o| o.runs(&init))
             };
             self.own[i].shared.iter().find_map(of)
-        })
+        });
+        object.clone()
     }
 
     /// Why the code of the shared libraries is not what their modules say, if so: one of their functions has the name in C

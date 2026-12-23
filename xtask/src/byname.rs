@@ -155,7 +155,7 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
         "ports/slean-ir-capi/src/lib.rs",
         "lookup_symbol",
-        "slean-ir's C API: `slean_cpp_<symbol>` for the C++ symbol its caller names; boxed forms of IR declarations",
+        "slean-ir's C API: `slean_cpp_<symbol>` for the C++ symbol its caller names; boxed forms of IR declarations; which function the process has under a name that a library calls (its ELF dynamic symbols), compared with the module's own, none called (spec 003 FR25)",
     ),
     (
         "engines/slean-ir/src/main.rs",
