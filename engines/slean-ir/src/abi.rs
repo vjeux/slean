@@ -611,6 +611,28 @@ fn native_objects() -> &'static slean_base::sync::RwLock<crate::code::FxSet<Path
     S.get_or_init(Default::default)
 }
 
+/// The libraries that came into this process with one the user named, which needs them, by canonical path: their
+/// functions may implement declarations too ([`lookup_native`]), but no module of Lean's is looked for there.
+fn needed_objects() -> &'static slean_base::sync::RwLock<crate::code::FxSet<PathBuf>> {
+    static S: slean_base::sync::OnceLock<slean_base::sync::RwLock<crate::code::FxSet<PathBuf>>> =
+        slean_base::sync::OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// Notes the libraries `files`, which a library that the user named has brought into the process.
+pub fn allow_needed_objects(files: impl Iterator<Item = PathBuf>) {
+    let files = files.filter_map(|f| std::fs::canonicalize(f).ok());
+    needed_objects().write().unwrap().extend(files);
+}
+
+/// Whether the functions of the object of `file` (its canonical path) may implement declarations.
+fn is_native_object(file: &Path) -> bool {
+    let is_in = |all: &slean_base::sync::RwLock<crate::code::FxSet<PathBuf>>| {
+        all.read().unwrap().contains(file)
+    };
+    is_in(native_objects()) || is_in(needed_objects())
+}
+
 /// Notes the shared library `path` (one the user named, about to be loaded) among the objects
 /// whose functions may implement declarations.
 pub fn allow_native_object(path: &Path) {
@@ -667,11 +689,14 @@ pub fn set_native_symbols_lack(lacks: fn(&Path, &str) -> bool) {
 /// it does not define, each miss building its error message (6,121 misses importing
 /// `Mathlib.Data.Set.Basic`).
 fn natives_lack(name: &str) -> bool {
-    let objects = native_objects().read().unwrap();
-    objects.is_empty()
-        || NATIVE_SYMBOLS_LACK
-            .get()
-            .is_some_and(|lacks| objects.iter().all(|o| lacks(o, name)))
+    let all = [native_objects(), needed_objects()];
+    all.into_iter().all(|objects| {
+        let objects = objects.read().unwrap();
+        objects.is_empty()
+            || NATIVE_SYMBOLS_LACK
+                .get()
+                .is_some_and(|lacks| objects.iter().all(|o| lacks(o, name)))
+    })
 }
 
 /// [`surely_not_native`], given whether the executable's symbol table surely lacks `name`.
@@ -700,8 +725,9 @@ pub fn lookup_library(name: &str) -> *mut c_void {
 /// spec 003 FR14 (gap 6): the address of `name` as the native implementation of a declaration
 /// (an `@[extern]` C function, an `@[export]` name, a compiled declaration's symbol), all names
 /// that files on disk (`.ir`, `.olean`) choose. Null unless it is defined by slean's own
-/// executable, by a library slean-ir opened or the user named ([`allow_native_object`]), by
-/// slean-ir at run time, or is one of [`LIBM_NATIVES`]: never another function of the C library or
+/// executable, by a library slean-ir opened or the user named ([`allow_native_object`]) or one that came
+/// with that ([`allow_needed_objects`]), by slean-ir at run time, or is one of [`LIBM_NATIVES`]: never
+/// another function of the C library or
 /// the system's other libraries (`system`, `execve`, `memcpy`, `dlsym`, ...), which IR from a
 /// file must not reach. A refusal is noted in the probe log (`native-refused`).
 pub fn lookup_native(name: &str) -> *mut c_void {
@@ -723,7 +749,7 @@ pub fn lookup_native(name: &str) -> *mut c_void {
     let Some(file) = mapped_file(p as usize, false).or_else(named) else {
         return std::ptr::null_mut();
     };
-    if native_objects().read().unwrap().contains(&file) {
+    if is_native_object(&file) {
         return p;
     }
     // The mappings read before may be stale: a file mapped then unmapped since (an `.olean` or `.ir`
@@ -731,7 +757,7 @@ pub fn lookup_native(name: &str) -> *mut c_void {
     // before refusing.
     if let Some(fresh) = mapped_file(p as usize, true)
         && fresh != file
-        && native_objects().read().unwrap().contains(&fresh)
+        && is_native_object(&fresh)
     {
         return p;
     }

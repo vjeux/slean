@@ -3,6 +3,7 @@
 //! `Symbol.runAsInit` on `dlopen`/`dlsym` (Linux).
 
 use slean_base::sync::OnceLock;
+use slean_olean_abi::libs::{LibInfo, loaded_libs};
 use slean_rt::lean::*;
 #[cfg(unix)]
 use std::ffi::c_int;
@@ -165,10 +166,15 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
             slean_rt::session::alone(|| {
                 prepare(CStr::from_ptr(file));
                 slean_base::natives::note_library(&name);
+                let before = loaded_libs();
                 #[cfg(unix)]
                 let handle = dlopen(file, RTLD_LAZY | RTLD_GLOBAL);
                 #[cfg(windows)]
                 let handle = LoadLibraryA(file);
+                // (what a declaration of the user's names can be in a library that this one needs)
+                let is_new = |l: &LibInfo| before.iter().all(|b| b.base_addr != l.base_addr);
+                let new = loaded_libs().into_iter().filter(is_new);
+                slean_ir::abi::allow_needed_objects(new.map(|l| l.id.into()));
                 handle
             })
         }

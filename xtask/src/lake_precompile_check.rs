@@ -326,6 +326,40 @@ const EXPORTED: &[(&str, &str)] = &[
 ];
 const EXPORTED_ARE: &str = "info: U.lean:6:0: (5, [1, 2, 3], 800000)";
 
+/// spec 003 FR25: a library (`dep.c`) with the native code of a declaration of the file, that comes into the process
+/// because the one named by `--load-dynlib` (`top.c`) needs it; and a function of the C library, which none has.
+const NEEDED: &[(&str, &str)] = &[
+    (
+        "dep.c",
+        "void *l_f(void *x) { return (void *)(((unsigned long)42 << 1) | 1); }\nvoid *in_dep(void *x) { return l_f(x); }\n",
+    ),
+    ("top.c", "int nobody_calls_this(void) { return 1; }\n"),
+    (
+        "U.lean",
+        "@[extern \"in_dep\"] def f (n : Nat) : Nat := n + 1\n@[extern \"getenv\"] opaque g (n : Nat) : Nat\n#eval f 1\n#eval g 1\n",
+    ),
+];
+
+/// What `lean` says of [`NEEDED`]'s file in the directory `dir`.
+fn needed(dir: &Path, lean: &Path) -> Result<String, String> {
+    let _ = std::fs::remove_dir_all(dir);
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for (file, text) in NEEDED {
+        std::fs::write(dir.join(file), text).map_err(|e| format!("{file}: {e}"))?;
+    }
+    let needs = ["-Wl,--no-as-needed", "-L.", "-ldep", "-Wl,-rpath,$ORIGIN"];
+    for (lib, more) in [("dep", &needs[..0]), ("top", &needs[..])] {
+        let (out, c) = (format!("lib{lib}.so"), format!("{lib}.c"));
+        let args = [&["-shared", "-fPIC", "-o", &out, &c], more].concat();
+        let o = run_in(dir, Path::new("cc"), &args, &[])?;
+        if o.code != 0 {
+            return Err(format!("cc {c}: {}", o.err));
+        }
+    }
+    let o = run_in(dir, lean, &["--load-dynlib=./libtop.so", "U.lean"], &[])?;
+    Ok(format!("exit {}:\n{}{}", o.code, o.out, o.err))
+}
+
 /// spec 015 FR87: a library with two roots, whose initializers an import runs only with `meta`, and modules
 /// that import it without: what they read of its constants, and what they may not use.
 const WITHOUT_META: &[(&str, &str)] = &[
@@ -576,6 +610,17 @@ pub fn run(args: &Args) -> Result<(), String> {
     println!(" 0. exported constants     {shown}");
     if !same {
         failures.push(format!("exported constants: {mine:?}, not {EXPORTED_ARE}"));
+    }
+    // spec 003 FR25: a declaration's native code in a library that the one named needs.
+    if cfg!(target_os = "linux") {
+        let of = |dir: &str, lake: &Path| needed(&scratch.join(dir), &lake.with_file_name("lean"));
+        let (mine, lean) = (of("needed-slean", &lake), of("needed-lean", &reference));
+        let same = mine.is_ok() && mine == lean && mine.as_ref().is_ok_and(|m| m.contains("42"));
+        let shown = if same { "as Lean's" } else { "WRONG" };
+        println!(" 0. needed by a library    {shown}");
+        if !same {
+            failures.push(format!("needed by a library: {mine:?}\nLean's: {lean:?}"));
+        }
     }
     // spec 015 FR87: a library's constants and what it registers, imported without `meta`.
     let refused = ["Attribute", "Parser", "Extension"];
