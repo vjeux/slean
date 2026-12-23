@@ -6,8 +6,9 @@ name: release-gate
 # jobs check that archive in parallel:
 # - crate-tests: `cargo test` of the kernel and pack crates;
 # - one job each for stock Lean's leanchecker on the archive's core.slean, written as .olean
-#   files, the adversarial soundness corpus (`oracle soundness-corpus`) against stock Lean, and a
-#   `lake build` in which some modules end in the middle (`errors-alone`). They shared a job until
+#   files, the adversarial soundness corpus (`oracle soundness-corpus`) against stock Lean, a
+#   `lake build` in which some modules end in the middle (`errors-alone`), and a look at every
+#   file that slean leaves (`own-files`). They shared a job until
 #   Dec 23, when that job lost its runner 55 minutes in and its log with it, so nobody could say
 #   which check it was in;
 # - 1/4 .. 4/4: Lean's tests (`oracle lean-tests --landing-gate --full-corpus`, a quarter each:
@@ -71,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ["stock-leanchecker", "soundness-corpus", "errors-alone", "1/4", "2/4", "3/4", "4/4"]
+        part: ["stock-leanchecker", "soundness-corpus", "errors-alone", "own-files", "1/4", "2/4", "3/4", "4/4"]
     runs-on: ubuntu-22.04
     timeout-minutes: 300
     steps:

@@ -98,7 +98,7 @@ If the number, the pack format or the core changed, build and publish each chann
 ## Stage 3 — Download, Final Verify & Publish (~15 min)
 
 Publishing runs only from a maintainer machine via `cargo xtask release publish` (never from GitHub Actions, `spec 035 FR1/FR2`), and only from a gated commit (`spec 035 DEC-19`). `release publish --finalize` refuses a version unless, at its release commit:
-- **the release gate passed (`FR34`) on the Linux archive that the release holds:** the verdict names it by its SHA-256. The gate runs on a large machine of ours, for an archive built there (step 1b), or on GitHub, where the linux job of the `release.yml` run starts `release-gate.yml` (run name `gate <tag> at <commit>`) on its verified archive. The verdict must hold every check: `cargo test` of `slean-kernel`, `slean-kernel-lean`, `slean-meta-arena`, `slean-olean` and `slean-pack`; stock Lean's `leanchecker` on the archive's core written as `.olean` files; `oracle soundness-corpus` against stock Lean; and `oracle lean-tests --landing-gate --full-corpus` in four parts, every item passing or declined for a standing or documented reason.
+- **the release gate passed (`FR34`) on the Linux archive that the release holds:** the verdict names it by its SHA-256. The gate runs on a large machine of ours, for an archive built there (step 1b), or on GitHub, where the linux job of the `release.yml` run starts `release-gate.yml` (run name `gate <tag> at <commit>`) on its verified archive. The verdict must hold every check: `cargo test` of `slean-kernel`, `slean-kernel-lean`, `slean-meta-arena`, `slean-olean` and `slean-pack`; stock Lean's `leanchecker` on the archive's core written as `.olean` files; `oracle soundness-corpus` against stock Lean; `errors-alone`; `own-files-check`; and `oracle lean-tests --landing-gate --full-corpus` in four parts, every item passing or declined for a standing or documented reason.
 - **every soundness fix of main is there (`FR35`):** each commit with a `Soundness-Fix: <id>` trailer, plus the fixes listed in `xtask/src/release_gate.rs`'s `SEEDED`, which landed before the trailer. Cherry-picks keep the trailer. A fix that does not apply to a version is marked on its branch by a commit with `Soundness-Fix-Inapplicable: <id> <why>`. `release cut` refuses the same way before any build starts.
 - **the notes claim only what the commit fixes (`FR36`):** see step 0.
 GitHub runs the release workflows and nothing else (`FR37`): `release cut` dispatches `release.yml` per version, its linux job dispatches the gate, and no workflow starts on a push or a pull request. The sweep and the whole runs are the behaviour evidence a release stands on.
@@ -116,7 +116,7 @@ GitHub runs the release workflows and nothing else (`FR37`): `release cut` dispa
 1b. Gate a Linux archive that was built here (`release cut --local-platforms linux`), in a clean checkout of its commit, with stock Lean of its version in `$STOCK`. The checks may run side by side:
    ```bash
    cargo xtask release gate --tests --tag "$TAG" --out target/slean-gate/tests
-   for check in stock-leanchecker soundness-corpus errors-alone lean-tests; do
+   for check in stock-leanchecker soundness-corpus errors-alone own-files lean-tests; do
      cargo xtask release gate "$ARCHIVE" --checks $check --stock "$STOCK" --out target/slean-gate/$check
    done
    cargo xtask release gate --merge target/slean-gate --tag "$TAG" --commit "$(git rev-parse HEAD)"

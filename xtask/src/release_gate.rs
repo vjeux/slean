@@ -22,7 +22,7 @@ use std::process::{Command, Stdio};
 use std::time::Instant;
 
 pub const USAGE: &str = "  release gate --tests --tag TAG [--out DIR]
-  release gate ARCHIVE [--checks stock-leanchecker,soundness-corpus,errors-alone,lean-tests]
+  release gate ARCHIVE [--checks stock-leanchecker,soundness-corpus,errors-alone,own-files,lean-tests]
                [--shard I/N] [--stock DIR] [--out DIR]
   release gate --merge DIR --tag TAG --commit SHA [--out DIR]
       spec 035 FR34: the release gate's checks, each verdict written as OUT/<name>.json (OUT:
@@ -31,7 +31,8 @@ pub const USAGE: &str = "  release gate --tests --tag TAG [--out DIR]
       Linux release archive) is unpacked and checked: stock Lean's leanchecker accepts every module
       of its core.slean written as .olean files (stock-leanchecker), the adversarial soundness
       corpus matches stock Lean (soundness-corpus: `oracle soundness-corpus`), a module that ends in
-      the middle fails alone (errors-alone: `cargo xtask errors-alone`), and Lean's tests
+      the middle fails alone (errors-alone: `cargo xtask errors-alone`), no file that slean leaves holds
+      addresses (own-files: `cargo xtask own-files-check`), and Lean's tests
       pass or decline only for a standing or documented reason (lean-tests: `oracle lean-tests
       --landing-gate --full-corpus`, --shard I/N for one part). --stock DIR names stock Lean of the
       archive's version (default: elan's, installed if missing). --merge joins the verdicts in DIR
@@ -52,19 +53,21 @@ pub const GATE_CRATES: [&str; 5] = [
 const CRATE_TESTS: &str = "crate-tests";
 
 /// spec 035 FR34: the checks a release's verdict must hold, each passed.
-pub const REQUIRED_CHECKS: [&str; 5] = [
+pub const REQUIRED_CHECKS: [&str; 6] = [
     CRATE_TESTS,
     "stock-leanchecker",
     "soundness-corpus",
     "errors-alone",
+    "own-files",
     "lean-tests",
 ];
 
 /// The checks of an archive (`release gate ARCHIVE`), in the order they run.
-const ARCHIVE_CHECKS: [&str; 4] = [
+const ARCHIVE_CHECKS: [&str; 5] = [
     "stock-leanchecker",
     "soundness-corpus",
     "errors-alone",
+    "own-files",
     "lean-tests",
 ];
 
@@ -983,6 +986,15 @@ pub fn gate(args: &Args) -> Result<(), String> {
                 "errors-alone" => timed(c, || {
                     crate::errors_alone::check(&dest, &stock, &work.join("errors-alone"))
                 }),
+                "own-files" => timed(c, || {
+                    let mut cmd = Command::new(&xtask);
+                    cmd.args(["own-files-check", "--slean"])
+                        .arg(&lean)
+                        .env("LEAN_SYSROOT", &stock)
+                        .current_dir(&root);
+                    run_check(cmd)
+                        .map(|_| "no other file than the known ones holds addresses".into())
+                }),
                 _ => {
                     let name = match shard {
                         Some(s) => format!("lean-tests {s}"),
@@ -1158,6 +1170,7 @@ mod tests {
                 check("stock-leanchecker", true),
                 check("soundness-corpus", true),
                 check("errors-alone", true),
+                check("own-files", true),
             ]),
             part(vec![check("lean-tests 1/2", true)]),
             part(vec![check("lean-tests 2/2", true)]),
