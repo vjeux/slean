@@ -231,15 +231,14 @@ fn build(
     Ok(all)
 }
 
+/// How slean builds a package otherwise than stock Lake, and whether it compiled objects again that it needn't
+/// ([`take_out_known`]).
+type Compared = (Vec<String>, bool);
+
 /// How slean builds `package` otherwise than stock Lake, whose own answer may vary: a difference that stock Lake has
 /// too when it's asked again is none.
-fn compare(
-    package: &Package,
-    dir: &Path,
-    stock: &Path,
-    slean: &Path,
-) -> Result<Vec<String>, String> {
-    let mut all = Vec::new();
+fn compare(package: &Package, dir: &Path, stock: &Path, slean: &Path) -> Result<Compared, String> {
+    let (mut all, mut again) = (Vec::new(), false);
     for cache in ["false", "true"] {
         let of_cache = ("LAKE_ARTIFACT_CACHE", cache);
         let theirs = build(package, dir, stock, &[of_cache])?;
@@ -248,14 +247,17 @@ fn compare(
             ("slean with SLEAN_PACK=0", Some(("SLEAN_PACK", "0"))),
         ] {
             let env: Vec<_> = [of_cache].into_iter().chain(pack).collect();
-            let ours = build(package, dir, slean, &env)?;
+            let mut ours = build(package, dir, slean, &env)?;
+            if cache == "true" && pack.is_none() {
+                again |= take_out_known(&mut ours, &theirs);
+            }
             let mut differ = differences(&theirs, &ours, package.precompiles);
             for _ in 0..AGAIN {
                 if differ.is_empty() {
                     break;
                 }
-                let again = build(package, dir, stock, &[of_cache])?;
-                if differences(&again, &ours, package.precompiles).is_empty() {
+                let theirs = build(package, dir, stock, &[of_cache])?;
+                if differences(&theirs, &ours, package.precompiles).is_empty() {
                     differ.clear();
                 }
             }
@@ -263,7 +265,24 @@ fn compare(
             all.extend(differ.into_iter().map(|d| format!("{what}, {d}")));
         }
     }
-    Ok(all)
+    Ok((all, again))
+}
+
+/// Takes out of slean's builds `ours` after the first one what they are known to do too much with Lake's artifact cache on, and
+/// stock Lake's `theirs` don't, and says whether there was any: as packs, a build copies the modules out of the
+/// cache each time, since it doesn't know a file of the build directory for the cache's (spec 031 FR60), and
+/// compiles their objects again, after `leanir`'s part where their code is postponed. 1.9.0 did so too.
+fn take_out_known(ours: &mut [Build], theirs: &[Build]) -> bool {
+    let mut any = false;
+    for (ours, theirs) in ours.iter_mut().zip(theirs).skip(1) {
+        let all = ours.jobs.len();
+        let known = |j: &String| {
+            [":c.o", ":irArts"].iter().any(|x| j.ends_with(x)) && !theirs.jobs.contains(j)
+        };
+        ours.jobs.retain(|j| !known(j));
+        any |= ours.jobs.len() < all;
+    }
+    any
 }
 
 /// The packages of Lean's sources `lean_src` and of ours whose path holds `--filter`'s text.
@@ -332,11 +351,20 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let stock = crate::util::stock_program(args.value("reference"), "lake")?;
     let scratch = repo_root().join("target/lake-repeats");
     let found = on_each(&all, &args, &scratch, |p, dir| {
-        compare(p, dir, &stock, &slean).unwrap_or_else(|why| vec![format!("{}: {why}", p.name)])
+        compare(p, dir, &stock, &slean)
+            .unwrap_or_else(|why| (vec![format!("{}: {why}", p.name)], false))
     })?;
-    let wrong = judge(&found);
+    let again = found.iter().filter(|(_, (_, again))| *again).count();
+    let found: Vec<_> = found.into_iter().map(|(p, (d, _))| (p, d)).collect();
+    let mut wrong = judge(&found);
+    if again == 0 && args.value("filter").is_none() {
+        wrong.push(
+            "with Lake's artifact cache on, no build compiles objects again any more: take `take_out_known` out"
+                .into(),
+        );
+    }
     println!(
-        "{} packages, each built {BUILDS} times by stock Lake, by slean and with SLEAN_PACK=0, with Lake's artifact cache off and on: {} as stock Lake's, {} of the {} listed otherwise, {} differences",
+        "{} packages, each built {BUILDS} times by stock Lake, by slean and with SLEAN_PACK=0, with Lake's artifact cache off and on: {} as stock Lake's ({again} but for objects compiled again with the cache on), {} of the {} listed otherwise, {} differences",
         found.len(),
         found.iter().filter(|(_, d)| d.is_empty()).count(),
         found
@@ -390,6 +418,31 @@ mod tests {
             (b.exit.as_str(), b.said),
             ("Code(1)", said.map(String::from).into())
         );
+    }
+
+    /// spec 031 FR133: what slean's builds are known to do too much with the artifact cache on is taken out of the builds
+    /// after the first, and nothing else.
+    #[test]
+    fn only_objects_compiled_again_are_known() {
+        let build = |jobs: &[&str]| Build {
+            jobs: jobs.iter().map(|j| j.to_string()).collect(),
+            ..Build::default()
+        };
+        let theirs = [build(&["Built A", "Built A:c.o"]), build(&["Built t:c.o"])];
+        let mut ours = [
+            build(&["Built A", "Built A:c.o", "Built B:c.o"]),
+            build(&[
+                "Built A",
+                "Built A:c.o",
+                "Built A:irArts",
+                "Built t:c.o",
+                "Built m:exe",
+            ]),
+        ];
+        assert!(take_out_known(&mut ours, &theirs));
+        let left = ["Built A", "Built m:exe", "Built t:c.o"].map(String::from);
+        assert_eq!((ours[0].jobs.len(), &ours[1].jobs), (3, &left.into()));
+        assert!(!take_out_known(&mut ours, &theirs));
     }
 
     /// spec 031 FR133: a job, a message or an end that stock Lake's build has not, or has alone, is a difference in any of
