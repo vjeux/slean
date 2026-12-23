@@ -1,4 +1,4 @@
-before	f8142c534eb4eeb66425b803054e8c5e0ccdf25b
+before	9d2bfbc7c62178df2732a7164d89a0fa29f08b5c
 engines/slean-ir/tests/compile/ctorIdx.lean	-	00cb76bfde91	Lean's test programs run as `oracle lean-tests` has them, in slean's own `lean`; what it left untested is in `errors-alone`
 engines/slean-ir/tests/jit/unknown_decl.lean	-	9ed98e6108dd	Lean's test programs run as `oracle lean-tests` has them, in slean's own `lean`; what it left untested is in `errors-alone`
 engines/slean-pack/tests/local_pack.rs	-	00e7c679f92f	main deleted it with what it tested, the merge of a package's modules on the user's machine; the branch's own test in it, of an installed pack, is in tests/held.rs
