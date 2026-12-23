@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-base = { path = "../slean-base" }
 
 [dev-dependencies]
 slean-test-env = { path = "../slean-test-env" }

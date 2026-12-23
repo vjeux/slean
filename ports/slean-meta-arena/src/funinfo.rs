@@ -2,10 +2,10 @@
 //! Corporation, Apache 2.0) on the checker: what `isDefEqArgs` reads of each parameter.
 
 use crate::Checker;
+use crate::R;
 use crate::ctx::UnkeyedReads;
 use crate::synth::{enter_binders, scoped};
 use crate::{ArenaCtx, Transparency};
-use slean_kernel::R;
 use slean_kernel::walk;
 use slean_term::{BinderInfo, ExprId, ExprView, LevelView, Terms as _, TermsMut as _};
 

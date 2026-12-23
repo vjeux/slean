@@ -25,11 +25,7 @@ struct NatKeys;
 
 impl KeyOps for NatKeys {
     fn hash(&self, k: &Obj) -> u64 {
-        let n = Nat::cast_ref(k);
-        match n.to_u64() {
-            Some(v) => v,
-            None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
-        }
+        Nat::cast_ref(k).low_u64()
     }
 
     fn eq(&self, a: &Obj, b: &Obj) -> bool {

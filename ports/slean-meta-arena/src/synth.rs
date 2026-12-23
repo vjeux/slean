@@ -17,11 +17,11 @@
 //! [`SynthHost`]: the instance index's candidates, the erased instances, the heartbeat budget.
 
 use crate::Checker;
+use crate::R;
 use crate::ctx::FOREIGN_FVAR;
 use crate::mk_binding::{mk_forall_fvars, mk_lambda_fvars};
 use crate::{ArenaCtx, Lctx, MCtx, MVarKind, Snap, Transparency, eqv_key_of, inst};
 use rustc_hash::{FxHashMap, FxHashSet};
-use slean_kernel::R;
 use slean_kernel::level::LevelOps as _;
 use slean_kernel::walk;
 use slean_term::TermsMut as _;
@@ -313,7 +313,7 @@ pub trait SynthHost: ArenaCtx {
 
     /// `getInstances` on a goal whose telescope's body `ty` is not a class: Lean's `type class
     /// instance expected`, kept by the host, as [`crate::lean_exception`]'s error.
-    fn not_a_class(chk: &mut Checker<'_, Self>, ty: ExprId) -> Box<slean_kernel::KernelError>;
+    fn not_a_class(chk: &mut Checker<'_, Self>, ty: ExprId) -> Box<crate::Stop>;
 
     /// `SynthInstance.main`'s handler for the search of `goal`, which ended with `e`: at a limit (a
     /// runtime exception), Lean's `failed to synthesize` error naming `goal`, no runtime exception
@@ -322,8 +322,8 @@ pub trait SynthHost: ArenaCtx {
     fn search_threw(
         chk: &mut Checker<'_, Self>,
         goal: ExprId,
-        e: Box<slean_kernel::KernelError>,
-    ) -> Box<slean_kernel::KernelError>;
+        e: Box<crate::Stop>,
+    ) -> Box<crate::Stop>;
 
     /// The local instances of the local context `home`, in order: each class and variable.
     fn home_instances(
@@ -459,8 +459,8 @@ fn is_class_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
         Ok(match chk.find_or_load_const(n) {
             // `getConstTemp?` throws.
             None => {
-                let unknown = crate::InferFailure::UnknownConstant(n);
-                return crate::infer::fail(chk, unknown, "isClassQuick?: an unknown constant");
+                let unknown = crate::Throw::UnknownConstant(n);
+                return crate::error::throw(chk, unknown);
             }
             // `getConstTemp?`'s `getDefInfoTemp`: a definition may unfold at `default` and `all`,
             // below them only a reducible one.
@@ -2375,7 +2375,7 @@ fn preprocess_out_param<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R
             let w = chk.whnf(t)?;
             let ExprView::Pi(_, d, b, _) = chk.st.expr_view(w) else {
                 let text = "type class resolution failed, insufficient number of arguments";
-                return crate::infer::fail(chk, crate::InferFailure::Text(text), text);
+                return crate::error::throw(chk, crate::Throw::Text(text));
             };
             if out.contains(&(i as u32)) {
                 let m = mk_fresh_expr_mvar(chk, d, lctx.clone());
@@ -2667,8 +2667,7 @@ pub fn synth_inst_value<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<
         C::decode_mvar(chk, m);
     }
     let Some(d) = chk.ctx.mctx().decl(m) else {
-        let why = "synthesizeInstMVarCore: a metavariable nobody declared";
-        return crate::infer::fail(chk, crate::InferFailure::UndeclaredMVar(m), why);
+        return crate::error::throw(chk, crate::Throw::UndeclaredMVar(m));
     };
     let (ty, lctx) = (d.ty, d.lctx.clone());
     let ty = inst(chk, ty);
@@ -2705,8 +2704,7 @@ fn synth_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId, pending: bool) 
         C::decode_mvar(chk, m);
     }
     let Some(d) = chk.ctx.mctx().decl(m) else {
-        let why = "synthPending: a metavariable nobody declared";
-        return crate::infer::fail(chk, crate::InferFailure::UndeclaredMVar(m), why);
+        return crate::error::throw(chk, crate::Throw::UndeclaredMVar(m));
     };
     if d.kind == MVarKind::SyntheticOpaque {
         return Ok(false);

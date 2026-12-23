@@ -53,12 +53,7 @@ fn name_fp_uncached(n: &Name) -> Fp {
                 cur = pre;
             }
             NameView::Num { pre, i } => {
-                // `lean_uint64_of_nat`: the low 64 bits.
-                let v = i
-                    .to_u64()
-                    .or_else(|| i.limbs().and_then(|l| l.first().copied()))
-                    .unwrap_or(0);
-                parts.push(NamePart::Num(v));
+                parts.push(NamePart::Num(i.low_u64()));
                 cur = pre;
             }
         }

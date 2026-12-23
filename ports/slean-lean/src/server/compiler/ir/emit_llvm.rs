@@ -30,12 +30,6 @@ pub fn lean_main_fn() -> LString {
     LString::new("_lean_main")
 }
 
-fn nat_u64(n: &Nat) -> u64 {
-    // `UInt64.ofNat n`: `n` modulo 2⁶⁴ (a big number's lowest limb).
-    n.to_u64()
-        .unwrap_or_else(|| n.limbs().and_then(|l| l.first().copied()).unwrap_or(0))
-}
-
 fn nat_usize(n: &Nat) -> usize {
     n.to_u64().map_or(usize::MAX, |v| v as usize)
 }
@@ -391,7 +385,7 @@ impl M {
         let retty = self.void_ptr();
         let f = self.get_or_create_function_prototype(m, retty, "lean_unsigned_to_nat", &argtys);
         let fnty = llvm::function_type(self.llvmctx, retty, &handles(&argtys), false);
-        let nv = self.const_int_unsigned(nat_u64(n));
+        let nv = self.const_int_unsigned(n.low_u64());
         llvm::build_call2(
             self.llvmctx,
             builder,
@@ -1091,12 +1085,12 @@ impl M {
     pub fn emit_alloc_ctor(&self, builder: LLVMBuilder, c: &CtorInfo) -> LLVMValue {
         let hack_sizeof_void_ptr = 8u64;
         let scalar_size = hack_sizeof_void_ptr
-            .wrapping_mul(nat_u64(c.usize()))
-            .wrapping_add(nat_u64(c.ssize()));
+            .wrapping_mul(c.usize().low_u64())
+            .wrapping_add(c.ssize().low_u64());
         self.call_lean_alloc_ctor(
             builder,
-            nat_u64(c.cidx()),
-            nat_u64(c.size()),
+            c.cidx().low_u64(),
+            c.size().low_u64(),
             scalar_size,
             "lean_alloc_ctor_out",
         )
@@ -1126,7 +1120,7 @@ impl M {
         if c.size().is_zero() && c.usize().is_zero() && c.ssize().is_zero() {
             let v = self.call_lean_box(
                 builder,
-                self.const_int_size_t(nat_u64(c.cidx())),
+                self.const_int_size_t(c.cidx().low_u64()),
                 "lean_box_outv",
             );
             llvm::build_store(self.llvmctx, builder, v, slot);
@@ -1142,7 +1136,7 @@ impl M {
     pub fn emit_inc(&self, builder: LLVMBuilder, x: &VarId, n: &Nat, check_ref: bool) -> R<()> {
         let xv = self.emit_lhs_val(builder, x, "")?;
         if *n != Nat::small(1) {
-            let nv = self.const_int_size_t(nat_u64(n));
+            let nv = self.const_int_size_t(n.low_u64());
             self.call_lean_refcount_fn(builder, RefcountKind::Inc, check_ref, xv, Some(nv));
         } else {
             self.call_lean_refcount_fn(builder, RefcountKind::Inc, check_ref, xv, None);
@@ -1172,7 +1166,7 @@ impl M {
             Ok(llvm::const_int(
                 self.llvmctx,
                 self.to_llvm_type(t)?,
-                nat_u64(v),
+                v.low_u64(),
                 false,
             ))
         }
@@ -1563,7 +1557,7 @@ impl M {
     /// `emitProj builder z i x`.
     pub fn emit_proj(&self, builder: LLVMBuilder, z: &VarId, i: &Nat, x: &VarId) -> R<()> {
         let xval = self.emit_lhs_val(builder, x, "")?;
-        let zval = self.call_lean_ctor_get(builder, xval, self.const_int_unsigned(nat_u64(i)), "");
+        let zval = self.call_lean_ctor_get(builder, xval, self.const_int_unsigned(i.low_u64()), "");
         self.emit_lhs_slot_store(builder, z, zval)
     }
 
@@ -1589,7 +1583,7 @@ impl M {
     pub fn emit_u_proj(&self, builder: LLVMBuilder, z: &VarId, i: &Nat, x: &VarId) -> R<()> {
         let xval = self.emit_lhs_val(builder, x, "")?;
         let zval =
-            self.call_lean_ctor_get_usize(builder, xval, self.const_int_unsigned(nat_u64(i)), "");
+            self.call_lean_ctor_get_usize(builder, xval, self.const_int_unsigned(i.low_u64()), "");
         self.emit_lhs_slot_store(builder, z, zval)
     }
 
@@ -1601,14 +1595,14 @@ impl M {
             c,
             builder,
             out,
-            self.const_int_unsigned(nat_u64(n)),
+            self.const_int_unsigned(n.low_u64()),
             LString::new(""),
         );
         llvm::build_add(
             c,
             builder,
             out,
-            self.const_int_unsigned(nat_u64(offset)),
+            self.const_int_unsigned(offset.low_u64()),
             LString::new(""),
         )
     }
@@ -1819,7 +1813,7 @@ impl M {
         let xv = self.emit_lhs_val(builder, x, "")?;
         let is_exclusive = self.call_lean_is_exclusive(builder, xv, "");
         let is_exclusive = self.build_lean_bool_true_q(builder, is_exclusive, "");
-        let n = nat_u64(n);
+        let n = n.low_u64();
         self.build_if_then_else_(
             builder,
             "isExclusive",
@@ -1870,7 +1864,7 @@ impl M {
                 m.emit_lhs_slot_store(builder, z, xv)?;
                 if updt_header {
                     let zv = m.emit_lhs_val(builder, z, "")?;
-                    m.call_lean_ctor_set_tag(builder, zv, m.const_int8(nat_u64(c.cidx())), "");
+                    m.call_lean_ctor_set_tag(builder, zv, m.const_int8(c.cidx().low_u64()), "");
                 }
                 Ok(ShouldForwardControlFlow::Yes)
             },
@@ -1963,7 +1957,7 @@ impl M {
         let fnty = llvm::function_type(c, retty, &handles(&argtys), false);
         let args = [
             self.emit_lhs_val(builder, x, "")?,
-            self.const_int_unsigned(nat_u64(i)),
+            self.const_int_unsigned(i.low_u64()),
             self.emit_arg_val(builder, y, "")?.1,
         ];
         llvm::build_call2(c, builder, fnty, f, &handles(&args), LString::new(""));
@@ -1984,7 +1978,7 @@ impl M {
         let fnty = llvm::function_type(c, retty, &handles(&argtys), false);
         let args = [
             self.emit_lhs_val(builder, x, "")?,
-            self.const_int_unsigned(nat_u64(i)),
+            self.const_int_unsigned(i.low_u64()),
             self.emit_lhs_val(builder, y, "")?,
         ];
         llvm::build_call2(c, builder, fnty, f, &handles(&args), LString::new(""));
@@ -2142,7 +2136,7 @@ impl M {
             builder,
             fnty,
             f,
-            &handles(&[xv, self.const_int8(nat_u64(i))]),
+            &handles(&[xv, self.const_int8(i.low_u64())]),
             LString::new(""),
         );
         Ok(())
@@ -2214,7 +2208,7 @@ impl M {
                     llvm::add_case(
                         c,
                         switch,
-                        self.const_int_size_t(nat_u64(info.cidx())),
+                        self.const_int_size_t(info.cidx().low_u64()),
                         destbb,
                     );
                     llvm::position_builder_at_end(Obj::boxed(0), builder, destbb);

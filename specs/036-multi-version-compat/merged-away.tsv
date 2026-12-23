@@ -3,6 +3,7 @@ engines/slean-olean/src/export.rs	-	83115c6dc8bd	`main` deleted it: the second `
 engines/slean-olean/tests/export.rs	-	9ebd5cea7830	`main` deleted it: the second `leanexport`, which nothing called; the toolchain's is the port of Lean's program (slean-leanexport)
 engines/slean-omega/src/lib.rs	-	22a378ffcdd1	`main` deleted it: `omega`'s elimination is once, in slean-lean
 engines/slean-pack/tests/local_pack.rs	-	00e7c679f92f	its test is in tests/held.rs, beside the packs' others
+ports/slean-init/src/arith/init/data/nat/log2.rs	-	a867e1d84bda	`main` deleted it: `Nat.log2` is the number type's own (`Nat::log2`)
 ports/slean-lean/src/grind/congr.rs	-	2b89830da92c	`main` deleted it: whether two terms are congruent is asked in one place, the engine's, with v4.37.0's rule
 engines/slean-fuzz/src/targets.rs	olean_region	1a4dee20b574	a file's format is what its header says (`Header::parse`), and v4.37.0's is the only one there (`FORMATS`)
 engines/slean-fuzz/src/targets.rs	olean_region	1ccb52c91efc	a file's format is what its header says (`Header::parse`), and v4.37.0's is the only one there (`FORMATS`)
@@ -21,19 +22,32 @@ engines/slean-olean/src/leantar/mod.rs	TempFile	5b185ed14fce	`main` writes every
 engines/slean-olean/src/leantar/mod.rs	new	7545ee43e3bb	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
 engines/slean-olean/src/leantar/mod.rs	new	e90c3d78ad54	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
 engines/slean-olean/src/leantar/mod.rs	save	9784f1ae5f64	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
-engines/slean-olean/src/leantar/mod.rs	save	e3e043187d78	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
 engines/slean-olean/src/leantar/mod.rs	save	55313d58bb8a	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
+engines/slean-pack/src/held.rs	find	f45c75bb4432	the parts of a module's file names are named once, in slean-base's `modname`
 engines/slean-pack/src/merge.rs	merge_on_threads	49d302b84745	`main` merges packs in one way, which names the package of each module (`merge_in_order`)
+engines/slean-rt-core/src/object.rs	print_backtrace	1b80e727ba05	the same, the variable read as every other panic reads it, by slean-base's `env`
+ports/slean-init/src/sat/lean_std/tactic/bv_decide/bitblast/efficient_eval.rs	test_bit	efaaa02d1808	a number's bit is asked once, by `arith::num::test_bit`
 ports/slean-lake/src/build/module_imports.rs	module_setup_in	335a7172e366	`main` makes a module's setup in one function (`module_setup`), which has v4.37.0's level of its imports
 ports/slean-lake/src/build/module_imports.rs	mk_module_setup	ae4786f686bd	`main` makes a module's setup in one function (`module_setup`), which has v4.37.0's level of its imports
+ports/slean-lake/src/build/native_slean.rs	own_lean	99d2298bda0e	which toolchain is this slean's is asked once, by slean-base's `toolchain` (`Toolchain::is_own`)
+ports/slean-lake/src/build/native_slean.rs	held	c68f9bfd739f	the same
+ports/slean-lake/src/slean_files.rs	from_env_for	511c4117b524	which toolchain is this slean's is asked once, by slean-base's `toolchain` (`Toolchain::is_own`)
+ports/slean-lean/src/compiler/lcnf/constant_fold.rs	nat_shiftr	404ea4edf627	the ports call one arithmetic for `Nat`, `Nat::shiftl` here; nothing called this import
 ports/slean-lean/src/core/rt/defaults.rs	term_context	4f987e5a3b95	`main` writes the defaults out, v4.37.0's fields among them
 ports/slean-lean/src/core/rt/defaults.rs	term_state	a3cbea540e8a	`main` writes the defaults out, v4.37.0's fields among them
 ports/slean-lean/src/data/util/collect_fvars.rs	fvar_cmp	859400e53e1f	the visited terms are v4.37.0's `ExprPtr`s in `main`'s walk
 ports/slean-lean/src/elab/builtin_eval_command.rs	eval_try	bac9d42b22fe	the same, with the function or its arguments handed on where they were copied
+ports/slean-lean/src/elab/term/term_elab_m.rs	with_push_macro_expansion_stack	6ec4601c8172	the same, with what a closure captured handed on
 ports/slean-lean/src/env/module_data.rs	-	fc592c55642e	`main` makes the constant maps before the environment (`import_const_maps`); v4.37.0's trees are read there
 ports/slean-lean/src/env/module_data.rs	finalize_import	be7e310d8072	`main` makes the constant maps before the environment (`import_const_maps`); v4.37.0's trees are read there
 ports/slean-lean/src/env/module_data.rs	finalize_import_core	2e2a26525d8f	`main` makes the constant maps before the environment (`import_const_maps`); v4.37.0's trees are read there
 ports/slean-lean/src/grind/split_core.rs	split_core	c1844b849ecc	the same, with the function or its arguments handed on where they were copied
+ports/slean-lean/src/meta/arena.rs	Promotion	edbd992e02e3	`main` tells exceptions by a type; v4.37.0's `stringLitToCtor` is one of its kinds (`Throw::StringLitToCtor`)
+ports/slean-lean/src/meta/arena.rs	throw	1627b4e9134b	`main` tells exceptions by a type; v4.37.0's `stringLitToCtor` is one of its kinds (`Throw::StringLitToCtor`)
+ports/slean-lean/src/meta/arena.rs	take_thrown	b9bb8d7ecdd7	`main` tells exceptions by a type; v4.37.0's `stringLitToCtor` is one of its kinds (`Throw::StringLitToCtor`)
+ports/slean-lean/src/meta/arena.rs	take_zeta_delta_fvars	6242b97356cd	`main` tells exceptions by a type; v4.37.0's `stringLitToCtor` is one of its kinds (`Throw::StringLitToCtor`)
+ports/slean-lean/src/meta/arena.rs	note_thrown	09235409ff27	`main` tells exceptions by a type; v4.37.0's `stringLitToCtor` is one of its kinds (`Throw::StringLitToCtor`)
+ports/slean-lean/src/meta/arena.rs	finish_native	bab92f983fcc	`main` tells exceptions by a type; v4.37.0's `stringLitToCtor` is one of its kinds (`Throw::StringLitToCtor`)
 ports/slean-lean/src/meta/args_packer.rs	cases_on	3c3d6e0e15ae	the cases are the same; `main` takes the package's type from the value's
 ports/slean-lean/src/meta/synth_instance.rs	-	627141de5aca	`main` deleted the port of `getInstances`: the engine's answers it, and notes the class whose instances it reads, as v4.37.0 records it
 ports/slean-lean/src/meta/synth_instance.rs	Instance	4eef90b56ec5	`main` deleted the port of `getInstances`: the engine's answers it, and notes the class whose instances it reads, as v4.37.0 records it
@@ -93,6 +107,12 @@ ports/slean-lean/src/tactic/elab/tactic/bv_decide.rs	eval_bv_check	cbc87a4cbc04	
 ports/slean-lean/src/tactic_meta/grind_elab/basic.rs	expand_eval	02612c61e737	the same, with the function or its arguments handed on where they were copied
 ports/slean-lean/src/tactic_meta/grind_elab/basic.rs	eval	ca9e72ee2ffe	the same, with the function or its arguments handed on where they were copied
 ports/slean-meta-arena/src/defeq.rs	is_def_eq_eta_struct	a3e2e306d7e8	the same, by the checker's own `spine`
+ports/slean-meta-arena/src/lib.rs	is_stuck	73b429ee7f5c	`main` tells exceptions by a type; v4.37.0's `stringLitToCtor` is one of its kinds (`Throw::StringLitToCtor`)
+ports/slean-meta-arena/src/lib.rs	caught	67da7500fc54	`main` tells exceptions by a type; v4.37.0's `stringLitToCtor` is one of its kinds (`Throw::StringLitToCtor`)
+ports/slean-meta-arena/src/rules.rs	-	9c515b0f4e5b	the same rules on `main`'s one type for numbers
+ports/slean-meta-arena/src/simp/have_telescope.rs	aux	f2a261a3e48f	the same comparison, `eqv`, under its own name
+ports/slean-meta-arena/src/simp/have_telescope.rs	aux	92479d71801d	the same comparison, `eqv`, under its own name
+ports/slean-meta-arena/src/simp/have_telescope.rs	body	6e0059d981af	the same comparison, `eqv`, under its own name
 ports/slean-meta-arena/src/simp_arith.rs	nat_simp_expr	58954f0e4ddd	the same, by the name `main` has for it
 ports/slean-meta-arena/src/synth.rs	synth_instance_inner	bbd77752f288	`main` has one way for a query (`Query::prepare`, `answer`), and what it rests on goes with it as v4.37.0 records it (`take_deps`, `merge_deps`)
 ports/slean-meta-arena/src/synth.rs	synth_instance_inner	a4dc5dacb4d8	`main` has one way for a query (`Query::prepare`, `answer`), and what it rests on goes with it as v4.37.0 records it (`take_deps`, `merge_deps`)

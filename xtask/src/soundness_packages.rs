@@ -431,6 +431,7 @@ impl Session {
                     }}),
                 )?;
                 let (_, diagnostics) = lsp.processed(&uri, 1, since, SESSION_TIMEOUT)?;
+                let diagnostics = in_the_file_s_order(diagnostics);
                 lsp.notify(
                     "textDocument/didClose",
                     json!({"textDocument": {"uri": uri}}),
@@ -454,6 +455,16 @@ impl Drop for Session {
             lsp.kill();
         }
     }
+}
+
+/// An editor's messages as they stand in the file: they come as each part of it is done, and one part may take longer than
+/// the next.
+fn in_the_file_s_order(mut messages: Value) -> Value {
+    if let Some(list) = messages.as_array_mut() {
+        let at = |m: &Value, of: &str| m["range"]["start"][of].as_u64();
+        list.sort_by_key(|m| (at(m, "line"), at(m, "character")));
+    }
+    messages
 }
 
 /// The texts (the field `text`) of a list of messages, one a line, and 1 when one is an error.
@@ -526,6 +537,16 @@ mod tests {
             code,
             axioms: axioms.iter().map(|a| a.to_string()).collect(),
         }
+    }
+
+    /// spec 040 FR95: an editor's messages are compared as they stand in the file, whatever order they came in; two at one
+    /// place stay as they came.
+    #[test]
+    fn an_editor_s_messages_are_in_the_file_s_order() {
+        let at = |line: u64, character: u64, message: &str| json!({"range": {"start": {"line": line, "character": character}}, "message": message, "severity": 3});
+        let came = json!([at(9, 0, "d"), at(2, 4, "b"), at(2, 4, "c"), at(2, 0, "a")]);
+        let (_, texts) = messages(&in_the_file_s_order(came), "message", |_| false);
+        assert_eq!(texts, "a\nb\nc\nd");
     }
 
     /// spec 040 FR95: a proof only slean accepts is a difference, and so is a package without a

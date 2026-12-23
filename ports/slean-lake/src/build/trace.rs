@@ -78,9 +78,7 @@ pub fn of_string_q(s: &LString) -> Option<Boxed<u64>> {
 /// `Lake.Hash.ofNat n := ⟨n.toUInt64⟩`: the low 64 bits.
 #[lean_obj::lean_export("Lake.Hash.ofNat", boxed)]
 pub fn of_nat(n: &Nat) -> u64 {
-    n.to_u64()
-        .or_else(|| n.limbs().and_then(|l| l.first().copied()))
-        .unwrap_or(0)
+    n.low_u64()
 }
 
 /// `Lake.Hash.ofDecimal? s := s.toNat?.map ofNat`: `String.toNat?`'s digits with `_` separators,

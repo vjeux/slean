@@ -7,12 +7,12 @@
 //! terms are Meta's. A step outside the subset declines: the caller rewrites the Lean way, from
 //! the start.
 
+use crate::R;
 use crate::elab::{ElabErrInfo, ElabInfoRecord, ElabState, ElabTerm};
 use crate::synth::SynthHost;
 use crate::terms::{app_args, is_app_of, mk_const};
 use crate::{ArenaCtx, Checker, MVarKind, Transparency, decline};
 use rustc_hash::FxHashSet;
-use slean_kernel::R;
 use slean_kernel::walk;
 use slean_term::{BinderInfo, ExprId, ExprView, NameId, NatValue, Terms as _, TermsMut as _};
 
@@ -281,7 +281,7 @@ pub enum Outcome {
         /// The motive.
         motive: ExprId,
         /// What `check` throws, if the engine can say it.
-        why: Option<crate::InferFailure>,
+        why: Option<crate::error::Thrown>,
     },
     /// The motive is dependent: Meta throws "Motive is dependent" for the target `e`, whose type
     /// depends on the pattern `lhs`.
@@ -467,14 +467,14 @@ pub fn rewrite<C: SynthHost>(
         outcome,
     };
     if let Err(err) = crate::rules::check_motive(chk, alpha, e_abst, motive) {
-        let why = chk.ctx.mctx().infer_failure.filter(|f| f.1 == err.msg);
+        let why = match &*err {
+            crate::Stop::Throws(t) => Some(t.clone()),
+            _ => None,
+        };
         if !crate::caught(chk, &err) {
             return Err(err);
         }
-        return Ok(failed(Outcome::MotiveNotTypeCorrect {
-            motive,
-            why: why.map(|f| f.0),
-        }));
+        return Ok(failed(Outcome::MotiveNotTypeCorrect { motive, why }));
     }
     // The motive must not be dependent: `withLocalDecl `_a .default α fun a => isDefEq (←
     // inferType (eAbst.instantiate1 a)) eType`.

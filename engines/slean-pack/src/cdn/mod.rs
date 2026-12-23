@@ -639,6 +639,21 @@ pub fn curl_get(curl: &Path, url: &str, max_time: Option<u32>) -> Result<Vec<u8>
     Ok(run(cmd.arg(url), curl, url)?.stdout)
 }
 
+/// The address that `url` leads to, its redirects followed, without what is there.
+pub fn leads_to(curl: &Path, url: &str) -> Result<String, String> {
+    let mut cmd = curl_command(curl, url);
+    cmd.args([
+        "--head",
+        "--retry",
+        "3",
+        "--write-out",
+        "\n%{url_effective}",
+    ]);
+    let said = run(cmd.arg(url), curl, url)?.stdout;
+    let said = String::from_utf8_lossy(&said);
+    Ok(said.lines().last().unwrap_or_default().to_string())
+}
+
 /// Downloads `url` (https or file; http to this machine, [`protocols`]) to `to` with the system's
 /// curl (DEC-2), retrying 3 times, resuming a partial file when `resume` is set.
 pub fn curl(curl: &Path, url: &str, to: &Path, resume: bool) -> Result<(), String> {
@@ -748,6 +763,35 @@ mod tests {
         );
         let missing = format!("file://{}", d.join("absent").display());
         assert!(curl_get(Path::new("curl"), &missing, None).is_err());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 035 FR19: where an address leads to is known without what is there, and an error is one.
+    #[test]
+    fn an_address_leads_where_its_redirects_do() {
+        use std::io::{BufRead as _, Write as _};
+        let d = scratch("leads-to");
+        std::fs::write(d.join("v1"), b"a page").unwrap();
+        let page = format!("file://{}", d.join("v1").display());
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("http://{}", server.local_addr().unwrap());
+        let to = page.clone();
+        let answers = std::thread::spawn(move || {
+            for status in ["302 Found", "404 Not Found"] {
+                let (mut asked, _) = server.accept().unwrap();
+                let lines = std::io::BufReader::new(asked.try_clone().unwrap()).lines();
+                let head = lines.map_while(Result::ok).take_while(|l| !l.is_empty());
+                assert!(head.count() > 0);
+                let answer = format!(
+                    "HTTP/1.1 {status}\r\nLocation: {to}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                );
+                asked.write_all(answer.as_bytes()).unwrap();
+            }
+        });
+        let curl = Path::new("curl");
+        assert_eq!(leads_to(curl, &format!("{at}/latest")).unwrap(), page);
+        assert!(leads_to(curl, &format!("{at}/none")).is_err());
+        answers.join().unwrap();
         let _ = std::fs::remove_dir_all(&d);
     }
 

@@ -85,7 +85,7 @@ pub(crate) const TABLE: Table = &[
     ("lake-cdn-check", Every(1, 1)),
     ("lake-custom-check", Every(1, 1)),
     (
-        "lake-plan-check --toolchain {toolchain} --stock {stock} --fuzz 60 --seed {seed}",
+        "lake-plan-check --toolchain {toolchain} --stock {stock} --fuzz 60 --seed {seed} --strace",
         Every(1, 4),
     ),
     ("lake-precompile-check", Every(1, 2)),

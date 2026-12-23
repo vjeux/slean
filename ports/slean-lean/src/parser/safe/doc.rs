@@ -3133,16 +3133,7 @@ pub fn bol_then(
 
 /// `String.toNat?` of a run of ASCII digits.
 fn digits_to_nat(digits: &str) -> Option<Nat> {
-    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    let ten = Nat::small(10);
-    Some(digits.bytes().fold(Nat::small(0), |acc, b| {
-        slean_rt::nat::big_add(
-            &slean_rt::nat::big_mul(&acc, &ten),
-            &Nat::small((b - b'0') as usize),
-        )
-    }))
+    Nat::from_decimal(digits.as_bytes())
 }
 
 fn space_or_newline(c: &ParserContext, s: ParserState) -> ParserState {

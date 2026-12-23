@@ -1,7 +1,4 @@
 # spec 006 FR18: what this branch, for Lean 4.37.0, has beyond one-answer.tsv, which is main's: the rules of its own
 # version. A number only falls: `cargo xtask one-answer --lower` takes out what is gone.
 name-of-text	ports/slean-lean/src/sym/synth_instance.rs	1
-numbers	ports/slean-meta-arena/src/lib.rs	6
-numbers	ports/slean-meta-arena/src/rules.rs	70
-numbers	ports/slean-meta-arena/src/rules/match_value.rs	16
 utf16-column	engines/slean-rt-core/src/process.rs	1

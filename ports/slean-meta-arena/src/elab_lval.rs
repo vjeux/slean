@@ -11,12 +11,12 @@
 //! recursors and `elab_as_elim` methods, private or deprecated targets, and every error (its
 //! message comes from the full elaborator).
 
+use crate::R;
 use crate::elab::{
     ElabErrInfo, ElabState, ElabTerm, app_head, elab_const_head, is_param_annotation, mk_inst_mvar,
 };
 use crate::elab_app::{App, Arg, NamedArg, elab_app_args};
 use crate::{ArenaCtx, Checker, MVarKind, Transparency, decline, infer, inst};
-use slean_kernel::R;
 use slean_term::{BinderInfo, ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
 /// One access of a dot-notation chain (`LVal`).

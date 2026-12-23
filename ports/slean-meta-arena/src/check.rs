@@ -6,16 +6,16 @@
 //! through its native `check` question) and `ExprDefEq` (`assign.rs`'s `processConstApprox` and
 //! `quasiPatternApprox`).
 
+use crate::R;
 use crate::defeq::is_def_eq;
 use crate::funinfo::is_prop_type;
-use crate::infer::{fail, get_level, infer_type};
+use crate::infer::{get_level, infer_type};
 use crate::trace::DefEqTraceEvent;
-use crate::{ArenaCtx, Checker, FxHashSet, InferFailure, Transparency};
-use slean_kernel::R;
+use crate::{ArenaCtx, Checker, FxHashSet, Throw, Transparency};
 use slean_term::{ExprId, ExprView, NatValue, Terms as _};
 
 /// `Meta.check e transparency`: what its `isDefEq`s assign stays, and a type error is Meta's
-/// exception ([`InferFailure`]).
+/// exception ([`Throw`]).
 pub fn check<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
@@ -78,17 +78,12 @@ impl CheckState {
             // `checkConstant`: `getConstVal`'s universe parameters.
             ExprView::Const(c, ls) => {
                 let Some(ci) = chk.find_or_load_const(c) else {
-                    return fail(
-                        chk,
-                        InferFailure::UnknownConstant(c),
-                        "check: an unknown constant",
-                    );
+                    return crate::error::throw(chk, Throw::UnknownConstant(c));
                 };
                 if chk.st.levels(ls).len() == crate::infer::const_val(chk, c, &ci).0.len() {
                     Ok(())
                 } else {
-                    let why = "check: the number of a constant's levels";
-                    fail(chk, InferFailure::IncorrectLevels(e), why)
+                    crate::error::throw(chk, Throw::IncorrectLevels(e))
                 }
             }
             ExprView::App(f, a) => {
@@ -122,17 +117,13 @@ impl CheckState {
         let ft = infer_type(chk, f)?;
         let ft = chk.whnf(ft)?;
         let ExprView::Pi(_, dom, _, _) = chk.st.expr_view(ft) else {
-            return fail(
-                chk,
-                InferFailure::FunctionExpected(e),
-                "check: a function expected",
-            );
+            return crate::error::throw(chk, Throw::FunctionExpected(e));
         };
         let at = infer_type(chk, a)?;
         if is_def_eq(chk, dom, at)? {
             Ok(())
         } else {
-            crate::infer::app_type_mismatch(chk, f, a, "check: an argument's type")
+            crate::error::throw(chk, Throw::AppTypeMismatch(f, a))
         }
     }
 
@@ -218,8 +209,8 @@ impl CheckState {
                 if let Some((v, nondep)) = val {
                     let vt = infer_type(chk, v)?;
                     if !is_def_eq(chk, decl.ty, vt)? {
-                        let failure = InferFailure::LetTypeMismatch(v, decl.ty, nondep);
-                        return fail(chk, failure, "check: a let value's type");
+                        let failure = Throw::LetTypeMismatch(v, decl.ty, nondep);
+                        return crate::error::throw(chk, failure);
                     }
                     self.visit(chk, v)?;
                 }
@@ -245,8 +236,7 @@ pub(crate) fn check_proj<C: ArenaCtx>(
     // before the condition.
     let (sp, pp) = (is_prop_type(chk, st)?, is_prop_type(chk, pt)?);
     if sp && !pp {
-        let failure = InferFailure::InvalidProjection(proj, st);
-        return fail(chk, failure, "check: a projection out of a proposition");
+        return crate::error::throw(chk, Throw::InvalidProjection(proj, st));
     }
     Ok(())
 }

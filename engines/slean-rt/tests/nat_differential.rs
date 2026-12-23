@@ -1,25 +1,15 @@
-//! slean-rt's `Nat` functions where a machine word overflows, against slean-rt-core's limb arithmetic
-//! (`Big`), which nat_as_stock.rs and tests/lean/adversarial/ir/nat_boundaries.lean compare with stock Lean's.
+//! slean-rt's `Nat` functions where a machine word overflows, against the arithmetic of big numbers
+//! (`Natural`), which nat_as_stock.rs and tests/lean/adversarial/ir/nat_boundaries.lean compare with stock Lean's.
 
 // This crate's C entries, which the core's inline arithmetic calls.
 use lean_obj::{Int, Nat};
+use slean_base::number::Natural;
 use slean_rt::nat as n;
-use slean_rt_core::nat::Big;
 
 // Lean's `Init` is not linked into the tests, and the runtime's panic path needs this symbol.
 #[unsafe(no_mangle)]
 extern "C" fn lean_io_eprintln(_s: *mut std::ffi::c_void) -> *mut std::ffi::c_void {
     1 as *mut std::ffi::c_void // lean_box(0)
-}
-
-fn nat_big(a: &Nat) -> Big {
-    match a.limbs() {
-        Some(l) => Big {
-            neg: false,
-            mag: l.to_vec(),
-        },
-        None => Big::from_u64(a.to_small().expect("boxed") as u64),
-    }
 }
 
 /// spec 010 FR2: products of two words that overflow one.
@@ -31,8 +21,8 @@ fn overflow_mul_matches_big() {
         (3, 1 << 62),
         (0, usize::MAX),
     ] {
-        let want = Big::from_u64(a as u64).mul(&Big::from_u64(b as u64));
-        assert!(nat_big(&n::overflow_mul(a, b)) == want, "{a} {b}");
+        let want = Natural::from(a) * Natural::from(b);
+        assert_eq!(n::overflow_mul(a, b), Nat::from(&want), "{a} {b}");
     }
 }
 
@@ -63,7 +53,7 @@ fn negative_int_cast_to_nat_truncates_signed() {
 /// on every boxed base and exponent around the 64- and 128-bit boundaries, boxed or not.
 #[test]
 fn small_pow_matches_big() {
-    use slean_rt_core::nat::pow_mag;
+    use slean_base::mag::pow_mag;
     let bases: Vec<usize> = vec![
         0,
         1,
@@ -85,16 +75,9 @@ fn small_pow_matches_big() {
         for e in [
             0usize, 1, 2, 3, 4, 5, 31, 32, 33, 62, 63, 64, 65, 126, 127, 128, 129, 200,
         ] {
-            let got = nat_big(&n::pow(&Nat::small(a), &Nat::small(e)));
-            let mut want = if a == 0 {
-                if e == 0 { vec![1] } else { vec![] }
-            } else {
-                pow_mag(&[a as u64], e)
-            };
-            while want.last() == Some(&0) {
-                want.pop();
-            }
-            assert!(got.mag == want && !got.neg, "{a} ^ {e}");
+            let got = n::pow(&Nat::small(a), &Nat::small(e));
+            let want = pow_mag(Natural::from(a).limbs(), e);
+            assert_eq!(got, Nat::from_limbs(&want), "{a} ^ {e}");
         }
     }
 }

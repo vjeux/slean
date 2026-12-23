@@ -43,11 +43,7 @@ pub fn str_to_nat_q(s: &str) -> Option<Nat> {
     if !last_was_digit {
         return None;
     }
-    let ten = Nat::small(10);
-    let digits = s.chars().filter_map(|c| c.to_digit(10));
-    Some(digits.fold(Nat::small(0), |n, d| {
-        n.mul(&ten).add(&Nat::small(d as usize))
-    }))
+    Nat::from_decimal(s.replace('_', "").as_bytes())
 }
 
 /// `String.Slice.isNat s`.
@@ -384,4 +380,27 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instOrd", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_instord "String.Slice.instOrd" = { obj(p_l_string_slice_compare_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instToFormat", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_insttoformat "String.Slice.instToFormat" = { obj(p_l_string_slice_insttoformat_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instToString", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_insttostring "String.Slice.instToString" = { obj(p_l_string_slice_tostring_boxed_0()) } }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::str_to_nat_q;
+
+    /// spec 010 FR2: `String.toNat?` on the edges of what it takes, worked out from its definition.
+    #[test]
+    fn numbers_as_string_to_nat_reads_them() {
+        let read = |s: &str| str_to_nat_q(s).map(|n| n.to_string());
+        for (text, number) in [
+            ("2026", "2026"),
+            ("007", "7"),
+            ("1_000", "1000"),
+            ("18446744073709551615", "18446744073709551615"),
+            ("1_00000000000000000000_1", "1000000000000000000001"),
+        ] {
+            assert_eq!(read(text).as_deref(), Some(number), "{text}");
+        }
+        for text in ["", "_1", "1_", "1__0", "12a", "-1", "+1", " 1", "١"] {
+            assert_eq!(read(text), None, "{text}");
+        }
+    }
 }

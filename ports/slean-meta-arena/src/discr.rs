@@ -9,15 +9,15 @@
 //! its nodes through [`TrieSource`], lazily.
 
 use crate::Checker;
+use crate::R;
 use crate::{ArenaCtx, Transparency, decline};
-use slean_kernel::R;
-use slean_term::{BigUint, ExprId, ExprView, NameId, NatValue, StrId, Terms as _, TermsMut as _};
+use slean_term::{ExprId, ExprView, NameId, NatValue, Natural, StrId, Terms as _, TermsMut as _};
 
 /// A literal key (`Key.lit`): a natural number or a string.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum LitKey {
     /// `.natVal n`
-    Nat(BigUint),
+    Nat(Natural),
     /// `.strVal s` (the store's string)
     Str(StrId),
 }
@@ -296,24 +296,24 @@ fn is_numeral<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
 }
 
 /// `toNatLit? e`.
-pub(crate) fn to_nat_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<BigUint> {
+pub(crate) fn to_nat_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<Natural> {
     if !is_numeral(chk, e) {
         return None;
     }
-    fn go<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<BigUint> {
+    fn go<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<Natural> {
         match chk.st.expr_view(e) {
-            ExprView::Nat(NatValue::Small(v)) => return Some(BigUint::from(v)),
+            ExprView::Nat(NatValue::Small(v)) => return Some(Natural::from(v)),
             ExprView::Nat(NatValue::Big(n)) => return Some(chk.st.nat(n).clone()),
             _ => {}
         }
         let (f, args) = chk.spine(e);
         let n = const_name(chk, f)?;
         if args.len() == 1 && is_name(chk, n, N_NAT_SUCC) {
-            Some(go(chk, args[0])? + 1u32)
+            Some(go(chk, args[0])? + Natural::ONE)
         } else if args.len() == 3 && is_name(chk, n, N_OF_NAT_OF_NAT) {
             go(chk, args[1])
         } else if args.is_empty() && is_name(chk, n, N_NAT_ZERO) {
-            Some(BigUint::from(0u32))
+            Some(Natural::ZERO)
         } else {
             None
         }
@@ -438,7 +438,7 @@ fn get_key<C: ArenaCtx>(
     let (f, args) = chk.spine(e);
     let nargs = args.len() as u32;
     let k = match chk.st.expr_view(f) {
-        ExprView::Nat(NatValue::Small(v)) => Key::Lit(LitKey::Nat(BigUint::from(v))),
+        ExprView::Nat(NatValue::Small(v)) => Key::Lit(LitKey::Nat(Natural::from(v))),
         ExprView::Nat(NatValue::Big(n)) => Key::Lit(LitKey::Nat(chk.st.nat(n).clone())),
         ExprView::Str(s) => Key::Lit(LitKey::Str(s)),
         ExprView::Const(c, _) => {
@@ -711,7 +711,7 @@ pub fn get_match_liberal<C: ArenaCtx, S: TrieSource<C>>(
         let (f, args) = chk.spine(e);
         let n = args.len() as u32;
         let k = match chk.st.expr_view(f) {
-            ExprView::Nat(NatValue::Small(v)) => Key::Lit(LitKey::Nat(BigUint::from(v))),
+            ExprView::Nat(NatValue::Small(v)) => Key::Lit(LitKey::Nat(Natural::from(v))),
             ExprView::Nat(NatValue::Big(m)) => Key::Lit(LitKey::Nat(chk.st.nat(m).clone())),
             ExprView::Str(s) => Key::Lit(LitKey::Str(s)),
             ExprView::FVar(_) => Key::FVar(f, n),

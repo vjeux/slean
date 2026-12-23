@@ -5,7 +5,6 @@ use crate::arith::init::data::bit_vec::basic::{mk, val};
 use crate::arith::init::data::float::model::format::basic::Spec;
 use crate::arith::init::data::float::model::unpacked::basic::Unpacked;
 use crate::arith::init::data::float::model::unpacked::sign::sign_bit;
-use crate::arith::init::data::nat::log2::log2;
 use crate::arith::num::{mod_two_pow, nat, of_nat, two_pow};
 use lean_obj::Nat;
 use lean_types::init::data::float::model::format::basic::Format;
@@ -52,7 +51,7 @@ pub(crate) fn pack_spec(spec: &Spec, f: &Unpacked) -> Nat {
                 .to_nat();
             if two_pow(&spec.eb) <= biased.add(&nat(1)) {
                 components(spec, *s, &ones_exponent(spec), &nat(0))
-            } else if log2(m).add(&nat(1)) == spec.mantissa_bits() {
+            } else if m.log2().add(&nat(1)) == spec.mantissa_bits() {
                 let exponent = mod_two_pow(&biased, &spec.eb);
                 components(spec, *s, &exponent, &mod_two_pow(m, &spec.mb))
             } else {

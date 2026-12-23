@@ -798,20 +798,20 @@ fn decode_hex_lit_aux(s: &LString, mut i: usize, mut val: Nat) -> Option<Nat> {
     }
 }
 
-/// `decodeDecimalLitAux s i val`.
-fn decode_decimal_lit_aux(s: &LString, mut i: usize, mut val: Nat) -> Option<Nat> {
-    loop {
-        if at_end(s, i) {
-            return Some(val);
-        }
-        let c = get(s, i);
-        if c.is_ascii_digit() {
-            val = val.mul(&Nat::small(10)).add(&Nat::from_u64(digit(c, '0')));
-        } else if c != '_' {
-            return None;
-        }
-        i = next(s, i);
+/// `decodeDecimalLitAux s i val`: the digits from `i` on, with `_` anywhere, written behind `val`.
+fn decode_decimal_lit_aux(s: &LString, i: usize, val: &Nat) -> Option<Nat> {
+    let digits = s.as_str().get(i..)?.replace('_', "");
+    if digits.is_empty() {
+        return Some(val.clone());
     }
+    let n = Nat::from_decimal(digits.as_bytes())?;
+    if val.is_zero() {
+        return Some(n);
+    }
+    Some(
+        val.mul(&Nat::small(10).pow(&Nat::small(digits.len())))
+            .add(&n),
+    )
 }
 
 /// `Lean.Syntax.decodeNatLitVal? s`: a decimal, hexadecimal (`0x`), binary (`0b`) or octal
@@ -839,12 +839,12 @@ fn decode_nat_lit_val(s: &LString) -> Option<Nat> {
         } else if c == 'o' || c == 'O' {
             decode_octal_lit_aux(s, 2, Nat::small(0))
         } else if is_digit(c) {
-            decode_decimal_lit_aux(s, 0, Nat::small(0))
+            decode_decimal_lit_aux(s, 0, &Nat::small(0))
         } else {
             None
         }
     } else if is_digit(c) {
-        decode_decimal_lit_aux(s, 0, Nat::small(0))
+        decode_decimal_lit_aux(s, 0, &Nat::small(0))
     } else {
         None
     }
@@ -903,23 +903,24 @@ fn decode_scientific(s: &LString) -> Option<(Nat, bool, Nat)> {
     if s.utf8_len() == 0 || !is_digit(get(s, 0)) {
         return None;
     }
-    sci_decode(s, 0, Nat::small(0))
+    sci_decode(s, 0)
 }
 
-/// `10 * acc + (c - '0')`.
-fn push_digit(acc: &Nat, c: char) -> Nat {
-    Nat::small(10).mul(acc).add(&Nat::from_u64(digit(c, '0')))
+/// The value of a run of digits, 0 without one.
+fn digits_value(digits: &str) -> Nat {
+    Nat::from_decimal(digits.as_bytes()).unwrap_or_else(|| Nat::small(0))
 }
 
-/// `decodeScientificLitVal?.decode i val`: the integer part.
-fn sci_decode(s: &LString, mut i: usize, mut val: Nat) -> Option<(Nat, bool, Nat)> {
+/// `decodeScientificLitVal?.decode i 0`: the integer part. (`val` holds the digits so far.)
+fn sci_decode(s: &LString, mut i: usize) -> Option<(Nat, bool, Nat)> {
+    let mut val = String::new();
     loop {
         if at_end(s, i) {
             return None;
         }
         let c = get(s, i);
         if c.is_ascii_digit() {
-            val = push_digit(&val, c);
+            val.push(c);
         } else if c == '.' {
             return sci_after_dot(s, next(s, i), val, Nat::small(0));
         } else if c == 'e' || c == 'E' {
@@ -932,14 +933,19 @@ fn sci_decode(s: &LString, mut i: usize, mut val: Nat) -> Option<(Nat, bool, Nat
 }
 
 /// `decodeScientificLitVal?.decodeAfterDot i val e`: the fraction, counted in `e`.
-fn sci_after_dot(s: &LString, mut i: usize, mut val: Nat, mut e: Nat) -> Option<(Nat, bool, Nat)> {
+fn sci_after_dot(
+    s: &LString,
+    mut i: usize,
+    mut val: String,
+    mut e: Nat,
+) -> Option<(Nat, bool, Nat)> {
     loop {
         if at_end(s, i) {
-            return Some((val, true, e));
+            return Some((digits_value(&val), true, e));
         }
         let c = get(s, i);
         if c.is_ascii_digit() {
-            val = push_digit(&val, c);
+            val.push(c);
             e = e.add(&Nat::small(1));
         } else if c == 'e' || c == 'E' {
             return sci_exp(s, next(s, i), val, e);
@@ -951,7 +957,7 @@ fn sci_after_dot(s: &LString, mut i: usize, mut val: Nat, mut e: Nat) -> Option<
 }
 
 /// `decodeScientificLitVal?.decodeExp i val e`: the exponent's sign.
-fn sci_exp(s: &LString, i: usize, val: Nat, e: Nat) -> Option<(Nat, bool, Nat)> {
+fn sci_exp(s: &LString, i: usize, val: String, e: Nat) -> Option<(Nat, bool, Nat)> {
     if at_end(s, i) {
         return None;
     }
@@ -966,13 +972,14 @@ fn sci_exp(s: &LString, i: usize, val: Nat, e: Nat) -> Option<(Nat, bool, Nat)> 
 fn sci_after_exp(
     s: &LString,
     mut i: usize,
-    val: Nat,
+    val: String,
     e: Nat,
     sign: bool,
 ) -> Option<(Nat, bool, Nat)> {
-    let mut exp = Nat::small(0);
+    let mut exp = String::new();
     loop {
         if at_end(s, i) {
+            let (val, exp) = (digits_value(&val), digits_value(&exp));
             return Some(if sign {
                 (val, sign, exp.add(&e))
             } else if exp >= e {
@@ -983,7 +990,7 @@ fn sci_after_exp(
         }
         let c = get(s, i);
         if c.is_ascii_digit() {
-            exp = push_digit(&exp, c);
+            exp.push(c);
         } else if c != '_' {
             return None;
         }
@@ -1998,7 +2005,7 @@ pub fn syntax_decode_hex_lit_aux(s: &LString, i: PosRaw, val: Nat) -> LOption<Na
 /// `decodeDecimalLitAux s i val` (private).
 #[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.decodeDecimalLitAux", boxed)]
 pub fn syntax_decode_decimal_lit_aux(s: &LString, i: PosRaw, val: Nat) -> LOption<Nat> {
-    LOption::from_option(decode_decimal_lit_aux(s, place(s, &i), val))
+    LOption::from_option(decode_decimal_lit_aux(s, place(s, &i), &val))
 }
 
 /// `isNatLitAux litKind stx` (private).

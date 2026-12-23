@@ -506,8 +506,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 (x > 0).then(|| self.mk_nat_small(x - 1))
             }
             Tag::NatBig => {
-                let x = self.big(n.a) - 1u32;
-                Some(self.mk_nat_owned(x))
+                let x = self.big(n.a) - Natural::ONE;
+                Some(self.mk_nat(x))
             }
             Tag::App if n.c == 1 && V::of_field(n.a) == self.w.nat_succ => Some(self.arg(v, 0)),
             _ => None,

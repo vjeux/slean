@@ -329,12 +329,13 @@ mod tests {
                 .count();
             assert_eq!(own, ENV_SLOTS.max(sl.env.len()), "{:?}", spec.env);
         }
-        // spec 015 FR21: an item's own variables (Lake's tests: SLEAN_TUNE=precompile=clang) take
-        // padding slots, so the count stays the same; other items add none.
+        // spec 040 FR50: an item's own variables (SLEAN_TUNE=precompile=clang for the test that asserts shared
+        // libraries) take padding slots, so the count stays the same; other items add none, Lake's too.
         let sl = Slean::with_env(&bin, vec![]).unwrap();
         let extra = crate::corpus::item_slean_env("tests/lake/tests/precompileLink");
         assert_eq!(extra, &[("SLEAN_TUNE", "precompile=clang")]);
         assert!(crate::corpus::item_slean_env("tests/elab/1234.lean").is_empty());
+        assert!(crate::corpus::item_slean_env("tests/lake/tests/env").is_empty());
         // spec 023: simp's candidate rejection is on by default (v4.36).
         assert!(
             crate::corpus::item_slean_env("tests/lean/simp/simp_arena_rejects.lean").is_empty()
@@ -342,7 +343,7 @@ mod tests {
         // spec 040 FR53: the items asserting `.olean` files also get SLEAN_PACK=0.
         assert_eq!(
             crate::corpus::item_slean_env("tests/lake/tests/copyDep"),
-            &[("SLEAN_TUNE", "precompile=clang"), ("SLEAN_PACK", "0")]
+            &[("SLEAN_PACK", "0")]
         );
         assert_eq!(
             crate::corpus::item_slean_env("tests/pkg/rebuild"),

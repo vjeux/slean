@@ -12,7 +12,7 @@
 //! arguments), a tactic block (`autoParam`), a coercion or default instances, and every error.
 //! The lowering leaves `..`, and the eliminators `elabAsElim?` takes, to Lean.
 
-use slean_kernel::R;
+use crate::R;
 use slean_term::{BinderInfo, ExprId, ExprView, NameId, Terms as _, TermsMut as _};
 
 use crate::elab::{

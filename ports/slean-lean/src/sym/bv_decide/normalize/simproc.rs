@@ -2500,7 +2500,7 @@ pub fn nat_log2_exact(n: &Nat) -> Option<Nat> {
     if n.is_zero() {
         return None;
     }
-    let k = slean_init::arith::init::data::nat::log2::log2(n);
+    let k = n.log2();
     (pow2(&k) == *n).then_some(k)
 }
 
@@ -2635,10 +2635,7 @@ pub fn clamp_shift_amount(
     rhs_expr: &Expr,
     w: &Nat,
 ) -> Res<(Expr, Expr, Expr)> {
-    let v_expr = lit_nat(
-        d,
-        &slean_init::arith::init::data::nat::log2::log2(w).add(&Nat::small(1)),
-    )?;
+    let v_expr = lit_nat(d, &w.log2().add(&Nat::small(1)))?;
     let clamped = bv_mk_of_nat_clamp(sym(d), &v_expr, rhs_expr)?;
     let two = lit_nat(d, &Nat::small(2))?;
     let pow = nat_mk_pow(sym(d), &two, &v_expr)?;

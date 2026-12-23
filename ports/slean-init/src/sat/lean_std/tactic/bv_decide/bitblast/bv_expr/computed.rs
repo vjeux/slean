@@ -23,14 +23,6 @@ fn mix(a: u64, b: u64) -> u64 {
     lean_types::hash_eq::mix_hash(a, b)
 }
 
-/// `UInt64.ofNat n` (`lean_uint64_of_nat`): `n`'s low 64 bits.
-fn low_u64(n: &Nat) -> u64 {
-    match n.to_u64() {
-        Some(v) => v,
-        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
-    }
-}
-
 /// A child expression's `hashCode`: the word at scalar offset 0 of its constructor object.
 fn hash_code(e: &Obj) -> u64 {
     e.ctor().expect("a BVExpr constructor").u64(0)
@@ -41,9 +33,9 @@ fn hash_code(e: &Obj) -> u64 {
 fn bit_vec_hash(n: &Nat, v: &Nat) -> u64 {
     let w64 = Nat::small(64);
     if n.cmp(&w64) != std::cmp::Ordering::Greater {
-        return low_u64(v);
+        return v.low_u64();
     }
-    mix(low_u64(v), bit_vec_hash(&n.sub(&w64), &v.shiftr(&w64)))
+    mix(v.low_u64(), bit_vec_hash(&n.sub(&w64), &v.shiftr(&w64)))
 }
 
 /// `instHashableBVUnOp.hash` (derived): the constructor's index, mixed with its `Nat` argument
@@ -53,7 +45,7 @@ fn bv_un_op_hash(op: &Obj) -> u64 {
         Some(c) => {
             let tag = u64::from(c.tag());
             match tag {
-                1..=3 => mix(tag, low_u64(&Nat::from_obj(c.field(0).clone()))),
+                1..=3 => mix(tag, Nat::from_obj(c.field(0).clone()).low_u64()),
                 _ => tag,
             }
         }
@@ -64,7 +56,7 @@ fn bv_un_op_hash(op: &Obj) -> u64 {
 /// `BVExpr.var._override w idx`: `mixHash 5 (mixHash (hash w) (hash idx))`.
 #[lean_obj::lean_export("Std.Tactic.BVDecide.BVExpr.var._override")]
 pub fn var_override(w: Nat, idx: Nat) -> BVExpr {
-    let h = mix(5, mix(low_u64(&w), low_u64(&idx)));
+    let h = mix(5, mix(w.low_u64(), idx.low_u64()));
     view(
         Obj::new_ctor(0, [w.into_obj(), idx.into_obj()], 8)
             .u64(0, h)
@@ -76,7 +68,7 @@ pub fn var_override(w: Nat, idx: Nat) -> BVExpr {
 #[lean_obj::lean_export("Std.Tactic.BVDecide.BVExpr.const._override")]
 pub fn const_override(w: Nat, val: BitVec) -> BVExpr {
     let val = Nat::from_obj(val.into_obj());
-    let h = mix(7, mix(low_u64(&w), bit_vec_hash(&w, &val)));
+    let h = mix(7, mix(w.low_u64(), bit_vec_hash(&w, &val)));
     view(
         Obj::new_ctor(1, [w.into_obj(), val.into_obj()], 8)
             .u64(0, h)
@@ -91,7 +83,7 @@ pub fn extract_override(w: Nat, start: Nat, len: Nat, expr: BVExpr) -> BVExpr {
     let expr = expr.into_obj();
     let h = mix(
         11,
-        mix(low_u64(&start), mix(low_u64(&len), hash_code(&expr))),
+        mix(start.low_u64(), mix(len.low_u64(), hash_code(&expr))),
     );
     view(
         Obj::new_ctor(2, [w.into_obj(), start.into_obj(), len.into_obj(), expr], 8)
@@ -109,7 +101,7 @@ pub fn bin_override(w: Nat, lhs: BVExpr, op: BVBinOp, rhs: BVExpr) -> BVExpr {
     let h = mix(
         13,
         mix(
-            low_u64(&w),
+            w.low_u64(),
             mix(hash_code(&lhs), mix(u64::from(op), hash_code(&rhs))),
         ),
     );
@@ -128,7 +120,7 @@ pub fn un_override(w: Nat, op: BVUnOp, operand: BVExpr) -> BVExpr {
     let (op, operand) = (op.into_obj(), operand.into_obj());
     let h = mix(
         17,
-        mix(low_u64(&w), mix(bv_un_op_hash(&op), hash_code(&operand))),
+        mix(w.low_u64(), mix(bv_un_op_hash(&op), hash_code(&operand))),
     );
     view(
         Obj::new_ctor(4, [w.into_obj(), op, operand], 8)
@@ -142,7 +134,7 @@ pub fn un_override(w: Nat, op: BVUnOp, operand: BVExpr) -> BVExpr {
 #[lean_obj::lean_export("Std.Tactic.BVDecide.BVExpr.append._override", erased = [5], red_arg(x0, x1, x2, x3, x4))]
 pub fn append_override(l: Nat, r: Nat, w: Nat, lhs: BVExpr, rhs: BVExpr) -> BVExpr {
     let (lhs, rhs) = (lhs.into_obj(), rhs.into_obj());
-    let h = mix(19, mix(low_u64(&w), mix(hash_code(&lhs), hash_code(&rhs))));
+    let h = mix(19, mix(w.low_u64(), mix(hash_code(&lhs), hash_code(&rhs))));
     view(
         Obj::new_ctor(5, [l.into_obj(), r.into_obj(), w.into_obj(), lhs, rhs], 8)
             .u64(0, h)
@@ -155,7 +147,7 @@ pub fn append_override(l: Nat, r: Nat, w: Nat, lhs: BVExpr, rhs: BVExpr) -> BVEx
 #[lean_obj::lean_export("Std.Tactic.BVDecide.BVExpr.replicate._override", erased = [4], red_arg(x0, x1, x2, x3))]
 pub fn replicate_override(w: Nat, w2: Nat, n: Nat, expr: BVExpr) -> BVExpr {
     let expr = expr.into_obj();
-    let h = mix(23, mix(low_u64(&w2), mix(low_u64(&n), hash_code(&expr))));
+    let h = mix(23, mix(w2.low_u64(), mix(n.low_u64(), hash_code(&expr))));
     view(
         Obj::new_ctor(6, [w.into_obj(), w2.into_obj(), n.into_obj(), expr], 8)
             .u64(0, h)
@@ -169,7 +161,7 @@ fn shift(tag: u8, seed: u64, m: Nat, n: Nat, lhs: BVExpr, rhs: BVExpr) -> BVExpr
     let (lhs, rhs) = (lhs.into_obj(), rhs.into_obj());
     let h = mix(
         seed,
-        mix(low_u64(&m), mix(hash_code(&lhs), hash_code(&rhs))),
+        mix(m.low_u64(), mix(hash_code(&lhs), hash_code(&rhs))),
     );
     view(
         Obj::new_ctor(tag, [m.into_obj(), n.into_obj(), lhs, rhs], 8)

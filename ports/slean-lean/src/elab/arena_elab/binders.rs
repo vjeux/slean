@@ -5,7 +5,7 @@
 //! v4.36.0's `src/Lean/Elab/Binders.lean` (Copyright (c) 2019 Microsoft Corporation, Apache 2.0).
 
 use super::*;
-use lean_types::lean::expr::{BinderInfo as LBinderInfo, FVarId as LFVarId};
+use lean_types::lean::expr::FVarId as LFVarId;
 use lean_types::lean::local_context::LocalContext;
 
 pub(super) static KIND_FUN: LeanLazy<Name> =
@@ -429,12 +429,7 @@ pub(crate) fn local_context(
     ty: Expr,
     bi: slean_term::BinderInfo,
 ) -> LocalContext {
-    let bi = match bi {
-        slean_term::BinderInfo::Default => LBinderInfo::Default,
-        slean_term::BinderInfo::Implicit => LBinderInfo::Implicit,
-        slean_term::BinderInfo::StrictImplicit => LBinderInfo::StrictImplicit,
-        slean_term::BinderInfo::InstImplicit => LBinderInfo::InstImplicit,
-    };
+    let bi = slean_leanobj::form::binder_info_obj(bi);
     let kind = crate::data::vocab::local_context::kind_of_binder_name(&user_name);
     crate::data::vocab::local_context::mk_local_decl(
         parent.clone(),

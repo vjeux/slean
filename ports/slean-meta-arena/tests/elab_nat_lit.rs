@@ -1,6 +1,6 @@
 //! Numeric literals in the native elaborator (spec 027 FR28): slean-meta-arena's `elab_nat_lit`.
 
-use slean_kernel::R;
+use slean_meta_arena::R;
 use slean_meta_arena::ctx::ReduceCtx;
 use slean_meta_arena::elab::{ElabTerm, NO_INFO, elab_term};
 use slean_meta_arena::elab_lval::{LValKey, LValLookup};
@@ -222,10 +222,10 @@ fn a_literal_whose_type_lives_in_a_universe_max_declines() {
         };
         let t = konst(chk, "T", &["u", "v"]);
         let err = elab_term(chk, &lit, Some(t), false).expect_err("declines");
-        assert!(err.msg.contains("universe `max`"), "{}", err.msg);
+        assert!(err.to_string().contains("universe `max`"), "{err}");
         let u = konst(chk, "U", &["u"]);
         if let Err(e) = elab_term(chk, &lit, Some(u), false) {
-            assert!(!e.msg.contains("universe `max`"), "{}", e.msg);
+            assert!(!e.to_string().contains("universe `max`"), "{e}");
         }
     });
 }

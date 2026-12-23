@@ -4,7 +4,7 @@ use crate::form::{self, Form};
 use crate::ids::*;
 use crate::mdata::{KVMap, SyntaxNode};
 use crate::node::*;
-use num_bigint::BigUint;
+use slean_base::number::Natural;
 
 /// Read access to interned objects.
 ///
@@ -25,7 +25,7 @@ pub trait Terms {
     /// The level list `ls`.
     fn levels(&self, ls: LevelsId) -> &[LevelId];
     /// The big natural number `n` (at least 2^64).
-    fn nat(&self, n: NatId) -> &BigUint;
+    fn nat(&self, n: NatId) -> &Natural;
     /// The metadata map `m`.
     fn mdata(&self, m: MDataId) -> &KVMap;
     /// The syntax tree `s`.
@@ -244,7 +244,7 @@ pub trait TermsMut: Terms {
     fn intern_expr(&mut self, v: ExprView) -> ExprId;
     /// Interns a natural number of at least 2^64 (use [`TermsMut::mk_nat_lit`] for
     /// literals of any size).
-    fn intern_big_nat(&mut self, n: BigUint) -> NatId;
+    fn intern_big_nat(&mut self, n: Natural) -> NatId;
     /// Interns a metadata map.
     fn intern_mdata(&mut self, m: KVMap) -> MDataId;
     /// Interns a syntax tree.
@@ -359,28 +359,12 @@ pub trait TermsMut: Terms {
     }
 
     /// A natural number literal.
-    fn mk_nat_lit(&mut self, v: &BigUint) -> ExprId {
-        let digits = v.iter_u64_digits();
-        if digits.len() <= 1 {
-            let small = v.iter_u64_digits().next().unwrap_or(0);
+    fn mk_nat_lit(&mut self, v: &Natural) -> ExprId {
+        if let Some(small) = v.to_u64() {
             return self.mk_nat_small(small);
         }
         let id = self.intern_big_nat(v.clone());
         self.intern_expr(ExprView::Nat(crate::NatValue::Big(id)))
-    }
-
-    /// A natural number literal from little-endian 64-bit limbs.
-    fn mk_nat_from_limbs(&mut self, limbs: &[u64]) -> ExprId {
-        let top = limbs.iter().rposition(|&l| l != 0).map_or(0, |i| i + 1);
-        match top {
-            0 => self.mk_nat_small(0),
-            1 => self.mk_nat_small(limbs[0]),
-            _ => {
-                let v = nat_from_limbs(&limbs[..top]);
-                let id = self.intern_big_nat(v);
-                self.intern_expr(ExprView::Nat(crate::NatValue::Big(id)))
-            }
-        }
     }
 
     /// A string literal.
@@ -398,48 +382,6 @@ pub trait TermsMut: Terms {
     fn mk_proj(&mut self, s: NameId, i: u32, e: ExprId) -> ExprId {
         self.intern_expr(ExprView::Proj(s, i, e))
     }
-}
-
-// spec 014 FR92: `Nat.gcd`, `Nat.mul` and `Nat.pow` of literals for the kernel and `Meta`, in times
-// that grow with the numbers as GMP's do, with which Lean computes them.
-
-/// `Nat.gcd a b`. (num-bigint's `gcd` is the binary one: with a number of 10^5 bits it takes 50 ms
-/// whatever the other number is, and proofs ask for it thousands of times.)
-pub fn nat_gcd(a: &BigUint, b: &BigUint) -> BigUint {
-    let g = slean_base::mag::gcd_mag(&a.to_u64_digits(), &b.to_u64_digits());
-    nat_from_limbs(&g)
-}
-
-/// The bits of a product, or of its shorter factor, from which slean-base's transform is faster than
-/// num-bigint's algorithm of Toom and Cook.
-const LONG: u64 = 1 << 20;
-
-/// `a * b`.
-pub fn nat_mul(a: &BigUint, b: &BigUint) -> BigUint {
-    if a.bits().min(b.bits()) < LONG {
-        return a * b;
-    }
-    let r = slean_base::mag::mul_mag(&a.to_u64_digits(), &b.to_u64_digits());
-    nat_from_limbs(&r)
-}
-
-/// `b ^ e`.
-pub fn nat_pow(b: &BigUint, e: u32) -> BigUint {
-    if b.bits() == 0 || b.bits().saturating_mul(u64::from(e)) < 4 * LONG {
-        return b.pow(e);
-    }
-    let r = slean_base::mag::pow_mag(&b.to_u64_digits(), e as usize);
-    nat_from_limbs(&r)
-}
-
-/// A `BigUint` from little-endian 64-bit limbs.
-pub fn nat_from_limbs(limbs: &[u64]) -> BigUint {
-    let mut words = Vec::with_capacity(limbs.len() * 2);
-    for &l in limbs {
-        words.push(l as u32);
-        words.push((l >> 32) as u32);
-    }
-    BigUint::new(words)
 }
 
 /// Adapts any [`Terms`] to the node builder's needs.
@@ -498,8 +440,8 @@ pub fn levels_hash_flags_with(ls: impl IntoIterator<Item = (u64, u8)>) -> (u64, 
 }
 
 /// The hash of a big natural number.
-pub fn big_nat_hash(n: &BigUint) -> u64 {
-    nat_limbs_hash(n.iter_u64_digits())
+pub fn big_nat_hash(n: &Natural) -> u64 {
+    nat_limbs_hash(n.limbs().iter().copied())
 }
 
 /// Parses a dotted name such as `Nat.add` (no escaping; all-digit components become numeric components).

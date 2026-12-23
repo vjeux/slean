@@ -4,8 +4,7 @@
 use crate::defeq::{is_def_eq, restore_state, save_state};
 use crate::infer::infer_type;
 use crate::synth::SynthHost;
-use crate::{ArenaCtx, Checker, FxHashMap, Transparency};
-use slean_kernel::R;
+use crate::{ArenaCtx, Checker, FxHashMap, R, Transparency};
 use slean_term::{BinderInfo, ExprId, ExprView, NameId, Terms as _, TermsMut as _};
 
 /// The subterms visited, each at `_a`'s variable.

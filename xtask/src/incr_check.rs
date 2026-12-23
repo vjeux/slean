@@ -9,7 +9,7 @@
 //! `lean --lake-worker` (spec 044), as Lake builds modules, each against its run without a
 //! snapshot. A file of `-- reads:` lines (tests/incr-reads) holds what its commands' recordings
 //! must hold, and must not, instead: what the cut-off decides by.
-use crate::util::{Args, repo_root};
+use crate::util::{Args, par_map, repo_root};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -30,7 +30,9 @@ pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] [--lake] <file or d
       target/slean-toolchain/bin/lean.
       Then snapshots over a module of the check's own (spec 043 FR25): copied whole they're read;
       with any file of theirs another snapshot's, sealed as well, they're none, and so they are
-      once the module's file holds something else, as an `.olean` and as a `.slean`.
+      once the module's file holds something else, as an `.olean` and as a `.slean`. Put together
+      from two in every way, and loaded beside runs that save there all the time, they give the
+      messages of a run without one.
       --lake: `lake build` after an edit instead (spec 043 FR17), over the workspace scenarios
       given (default tests/incr-lake): their files after `-- incr-lake: <path>` lines, their
       edits after `-- incr-lake: edit <path>` lines (the other files an edit writes after
@@ -471,9 +473,10 @@ fn modules_pass(bin: &Path, dir: &Path) -> Result<usize, String> {
             }
         };
         // A snapshot over each version, and both read back over their own.
-        let mut snaps = Vec::new();
+        let (mut snaps, mut files) = (Vec::new(), Vec::new());
         for (i, version) in versions.iter().enumerate() {
             compile(version)?;
+            files.push(std::fs::read(&module).map_err(io)?);
             std::fs::write(&src, text("rfl")).map_err(io)?;
             let snap = dir.join(format!("over-{}.incr", i + 1));
             lean(
@@ -506,8 +509,83 @@ fn modules_pass(bin: &Path, dir: &Path) -> Result<usize, String> {
             loads(bin, &dir, &mixed, why, &outs, &clean)?;
             checked += 1;
         }
+        checked += mixed_loads(bin, &dir, (&module, &files), &snaps, &says)?;
+        for (i, proof) in ["rfl", "exact rfl"].iter().enumerate() {
+            std::fs::write(dir.join(format!("Saves{i}.lean")), text(proof)).map_err(io)?;
+        }
+        checked += loads_beside_saves(bin, &dir, &says(2))?;
     }
     Ok(checked)
+}
+
+/// How many `lean` runs the next two have going at once.
+const AT_ONCE: usize = 8;
+
+/// spec 043 FR25: whatever a snapshot's files are, a run that's given it says what one without says (`says`, of the module's
+/// first version or its second). They're put together from the two snapshots `snaps` in every way, over each of the
+/// `versions` of the file `module`, stored over it in place, its time put back. The loads there were.
+fn mixed_loads(
+    bin: &Path,
+    dir: &Path,
+    (module, versions): (&Path, &[Vec<u8>]),
+    snaps: &[PathBuf],
+    says: &(dyn Fn(usize) -> String + Sync),
+) -> Result<usize, String> {
+    let io = |e: std::io::Error| e.to_string();
+    let time = std::fs::metadata(module)
+        .and_then(|m| m.modified())
+        .map_err(io)?;
+    let ways: Vec<usize> = (0..1 << FILES.len()).collect();
+    for (v, version) in versions.iter().enumerate() {
+        std::fs::write(module, version).map_err(io)?;
+        let file = std::fs::File::options().write(true).open(module);
+        file.and_then(|f| f.set_modified(time)).map_err(io)?;
+        let load = |way: &usize| -> Result<(), String> {
+            let snap = dir.join(format!("way-{way}.incr"));
+            for (i, ending) in FILES.iter().enumerate() {
+                let from = file_of(&snaps[way >> i & 1], ending);
+                std::fs::copy(from, file_of(&snap, ending)).map_err(io)?;
+            }
+            said(bin, dir, &snap, &says(v + 1)).map_err(|e| format!("way {way} of two: {e}"))
+        };
+        par_map(&ways, AT_ONCE, load)
+            .into_iter()
+            .collect::<Result<Vec<()>, _>>()?;
+    }
+    Ok(versions.len() * ways.len())
+}
+
+/// spec 043 FR25: loads of the snapshot at a place where two runs, of `Saves0.lean` and `Saves1.lean`, save theirs again
+/// and again: each says `says`, whichever files are there as it reads them. The loads there were.
+fn loads_beside_saves(bin: &Path, dir: &Path, says: &str) -> Result<usize, String> {
+    let snap = dir.join("busy.incr");
+    let runs: Vec<Option<usize>> = (0..AT_ONCE * 8)
+        .map(|n| (n % 4 == 0).then_some(n / 4 % 2))
+        .collect();
+    let run = |saves: &Option<usize>| match saves {
+        Some(i) => {
+            let args = [
+                format!("Saves{i}.lean"),
+                format!("--incr-save={}", snap.display()),
+            ];
+            plain_run(bin, dir, &args).map(|_| ())
+        }
+        None => said(bin, dir, &snap, says),
+    };
+    par_map(&runs, AT_ONCE, run)
+        .into_iter()
+        .collect::<Result<Vec<()>, _>>()?;
+    Ok(runs.iter().filter(|saves| saves.is_none()).count())
+}
+
+/// Runs `Scenario.lean` in `dir` with the snapshot `snap`, read or not: it must say `says`.
+fn said(bin: &Path, dir: &Path, snap: &Path, says: &str) -> Result<(), String> {
+    let args = [format!("--incr-load={}", snap.display())];
+    let (msgs, log) = lean(bin, dir, &args, true)?;
+    match msgs == says {
+        true => Ok(()),
+        false => Err(format!("it says\n{msgs}where this stands:\n{says}{log}")),
+    }
 }
 
 /// The largest snapshot a scenario may save (spec 017 FR54): one over the core library's pack copied
@@ -671,6 +749,7 @@ fn plain_run(bin: &Path, cwd: &Path, args: &[String]) -> Result<String, String> 
     let out = Command::new(bin)
         .current_dir(cwd)
         .args(args)
+        .env("LEAN_PATH", cwd)
         .env("XDG_CACHE_HOME", cwd.join("cache"))
         .env("SLEAN_PROOF_CACHE", "0")
         .output()

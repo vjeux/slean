@@ -370,7 +370,7 @@ impl<'a> Borrowed<'a> {
             }
             let m = &*(self.0 as *const crate::nat::mpz_object);
             let limbs = core::slice::from_raw_parts(m.m_digits, m.m_size.unsigned_abs() as usize);
-            Some(crate::nat::mag_to_decimal(limbs))
+            Some(slean_base::mag::to_decimal(limbs))
         }
     }
 

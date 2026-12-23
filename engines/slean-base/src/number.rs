@@ -1,0 +1,643 @@
+//! Numbers of any size, and Lean's arithmetic of them: [`Natural`] and [`Integer`], over the functions
+//! of [`mag`]. The terms, the kernel, `Meta`, compiled code and what reads and writes files hold and
+//! compute their big numbers with these (spec 010 FR2, spec 014 FR92).
+//!
+//! An operator is Lean's function of that sign, for every argument: `a - b` is 0 where `b` is the
+//! greater one, `a / 0` is 0, and `a % 0` is `a`.
+
+use crate::mag;
+use core::cmp::Ordering;
+use core::fmt;
+use core::ops::{Add, BitAnd, BitOr, BitXor, Div, Mul, Neg, Rem, Shl, Shr, Sub};
+
+/// A natural number.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct Natural(Form);
+
+/// A number below `2^64` is a word and no other form, so that equal numbers are equal forms.
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum Form {
+    Word(u64),
+    /// Little-endian limbs: two or more, the last not 0.
+    Long(Vec<u64>),
+}
+
+use Form::{Long, Word};
+
+impl Natural {
+    pub const ZERO: Natural = Natural(Word(0));
+    pub const ONE: Natural = Natural(Word(1));
+
+    /// The number with these limbs, little-endian; zeros above the others don't count.
+    pub fn from_limbs(mut limbs: Vec<u64>) -> Natural {
+        mag::trim(&mut limbs);
+        match limbs[..] {
+            [] => Self::ZERO,
+            [n] => Natural(Word(n)),
+            _ => {
+                // (a remainder comes with the room its division took)
+                if limbs.len() < limbs.capacity() / 4 * 3 {
+                    limbs.shrink_to_fit();
+                }
+                Natural(Long(limbs))
+            }
+        }
+    }
+
+    /// The number that `digits` say in decimal: `None` if there is none, or another byte than a digit.
+    pub fn from_decimal(digits: &[u8]) -> Option<Natural> {
+        mag::from_decimal(digits).map(Self::from_limbs)
+    }
+
+    /// The number with these bytes, little-endian: `None` where a 0 stands above the others, with which
+    /// one number would have many spellings.
+    pub fn from_le_bytes(bytes: &[u8]) -> Option<Natural> {
+        if bytes.last() == Some(&0) {
+            return None;
+        }
+        let limb = |part: &[u8]| part.iter().rev().fold(0, |x, &b| x << 8 | u64::from(b));
+        Some(Self::from_limbs(bytes.chunks(8).map(limb).collect()))
+    }
+
+    /// The bytes, little-endian, without zeros above the others: none for 0.
+    pub fn to_le_bytes(&self) -> Vec<u8> {
+        let mut bytes: Vec<u8> = self.limbs().iter().flat_map(|x| x.to_le_bytes()).collect();
+        bytes.truncate(self.bits().div_ceil(8));
+        bytes
+    }
+
+    /// The limbs, little-endian, without zeros above the others: none for 0.
+    pub fn limbs(&self) -> &[u64] {
+        match &self.0 {
+            Word(0) => &[],
+            Word(n) => core::slice::from_ref(n),
+            Long(limbs) => limbs,
+        }
+    }
+
+    pub fn is_zero(&self) -> bool {
+        self.0 == Word(0)
+    }
+
+    /// The number, where it is below `2^64`.
+    pub fn to_u64(&self) -> Option<u64> {
+        match self.0 {
+            Word(n) => Some(n),
+            Long(_) => None,
+        }
+    }
+
+    pub fn to_u32(&self) -> Option<u32> {
+        self.to_u64()?.try_into().ok()
+    }
+
+    pub fn to_usize(&self) -> Option<usize> {
+        self.to_u64()?.try_into().ok()
+    }
+
+    /// The number modulo `2^64`.
+    pub fn low_u64(&self) -> u64 {
+        self.limbs().first().copied().unwrap_or(0)
+    }
+
+    /// How many binary digits it has: 0 for 0.
+    pub fn bits(&self) -> usize {
+        mag::bit_length(self.limbs())
+    }
+
+    /// `Nat.testBit`
+    pub fn bit(&self, i: usize) -> bool {
+        mag::bit(self.limbs(), i)
+    }
+
+    /// `Nat.log2`: 0 for 0.
+    pub fn log2(&self) -> usize {
+        self.bits().saturating_sub(1)
+    }
+
+    /// The quotient and the remainder at once ([`Div`], [`Rem`]).
+    pub fn div_rem(&self, b: &Natural) -> (Natural, Natural) {
+        match (&self.0, &b.0) {
+            (_, Word(0)) => (Self::ZERO, self.clone()),
+            (Word(a), Word(b)) => (Natural(Word(a / b)), Natural(Word(a % b))),
+            _ => {
+                let (q, r) = mag::divrem_mag(self.limbs(), b.limbs());
+                (Self::from_limbs(q), Self::from_limbs(r))
+            }
+        }
+    }
+
+    /// `Nat.gcd`
+    pub fn gcd(&self, b: &Natural) -> Natural {
+        Self::from_limbs(mag::gcd_mag(self.limbs(), b.limbs()))
+    }
+
+    /// `Nat.pow`
+    pub fn pow(&self, e: usize) -> Natural {
+        if let (Word(a), Ok(e)) = (&self.0, u32::try_from(e))
+            && let Some(n) = a.checked_pow(e)
+        {
+            return Natural(Word(n));
+        }
+        Self::from_limbs(mag::pow_mag(self.limbs(), e))
+    }
+
+    /// `Nat.powMod`: `self ^ e % m`, by products no longer than two of `m`.
+    pub fn pow_mod(&self, e: &Natural, m: &Natural) -> Natural {
+        let b = self % m;
+        (0..e.bits()).rev().fold(&Self::ONE % m, |r, i| {
+            let r = &r * &r % m;
+            if e.bit(i) { r * &b % m } else { r }
+        })
+    }
+
+    fn plus(&self, b: &Natural) -> Natural {
+        if let (Word(a), Word(b)) = (&self.0, &b.0)
+            && let Some(n) = a.checked_add(*b)
+        {
+            return Natural(Word(n));
+        }
+        Self::from_limbs(mag::add_mag(self.limbs(), b.limbs()))
+    }
+
+    fn minus(&self, b: &Natural) -> Natural {
+        match (&self.0, &b.0) {
+            (Word(a), Word(b)) => Natural(Word(a.saturating_sub(*b))),
+            _ if *self <= *b => Self::ZERO,
+            _ => Self::from_limbs(mag::sub_mag(self.limbs(), b.limbs())),
+        }
+    }
+
+    fn times(&self, b: &Natural) -> Natural {
+        if let (Word(a), Word(b)) = (&self.0, &b.0)
+            && let Some(n) = a.checked_mul(*b)
+        {
+            return Natural(Word(n));
+        }
+        Self::from_limbs(mag::mul_mag(self.limbs(), b.limbs()))
+    }
+
+    fn quotient(&self, b: &Natural) -> Natural {
+        self.div_rem(b).0
+    }
+
+    fn rest(&self, b: &Natural) -> Natural {
+        match (&self.0, &b.0) {
+            (Long(a), Word(b)) if *b > 0 => Natural(Word(mag::rem_limb(a, *b))),
+            _ => self.div_rem(b).1,
+        }
+    }
+
+    fn and(&self, b: &Natural) -> Natural {
+        match (&self.0, &b.0) {
+            (Word(_), _) | (_, Word(_)) => Natural(Word(self.low_u64() & b.low_u64())),
+            _ => Self::from_limbs(mag::and_mag(self.limbs(), b.limbs())),
+        }
+    }
+
+    fn or(&self, b: &Natural) -> Natural {
+        match (&self.0, &b.0) {
+            (Word(a), Word(b)) => Natural(Word(a | b)),
+            _ => Self::from_limbs(mag::or_mag(self.limbs(), b.limbs())),
+        }
+    }
+
+    fn xor(&self, b: &Natural) -> Natural {
+        match (&self.0, &b.0) {
+            (Word(a), Word(b)) => Natural(Word(a ^ b)),
+            _ => Self::from_limbs(mag::xor_mag(self.limbs(), b.limbs())),
+        }
+    }
+}
+
+impl From<u64> for Natural {
+    fn from(n: u64) -> Natural {
+        Natural(Word(n))
+    }
+}
+
+impl From<u32> for Natural {
+    fn from(n: u32) -> Natural {
+        Natural(Word(n.into()))
+    }
+}
+
+impl From<usize> for Natural {
+    fn from(n: usize) -> Natural {
+        // (no machine Lean runs on has a wider one)
+        Natural(Word(n as u64))
+    }
+}
+
+impl Default for Natural {
+    fn default() -> Natural {
+        Self::ZERO
+    }
+}
+
+impl Ord for Natural {
+    fn cmp(&self, b: &Natural) -> Ordering {
+        match (&self.0, &b.0) {
+            (Word(a), Word(b)) => a.cmp(b),
+            _ => mag::cmp_mag(self.limbs(), b.limbs()),
+        }
+    }
+}
+
+impl PartialOrd for Natural {
+    fn partial_cmp(&self, b: &Natural) -> Option<Ordering> {
+        Some(self.cmp(b))
+    }
+}
+
+impl fmt::Display for Natural {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.0 {
+            Word(n) => n.fmt(f),
+            Long(limbs) => f.pad_integral(true, "", &mag::to_decimal(limbs)),
+        }
+    }
+}
+
+impl fmt::Debug for Natural {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
+/// An operator by a function of two references, for owned operands too.
+macro_rules! operators {
+    ($type:ty: $($trait:ident $method:ident $function:ident,)*) => {$(
+        impl $trait<&$type> for &$type {
+            type Output = $type;
+            fn $method(self, b: &$type) -> $type {
+                self.$function(b)
+            }
+        }
+        impl $trait<$type> for &$type {
+            type Output = $type;
+            fn $method(self, b: $type) -> $type {
+                self.$function(&b)
+            }
+        }
+        impl $trait<&$type> for $type {
+            type Output = $type;
+            fn $method(self, b: &$type) -> $type {
+                self.$function(b)
+            }
+        }
+        impl $trait<$type> for $type {
+            type Output = $type;
+            fn $method(self, b: $type) -> $type {
+                self.$function(&b)
+            }
+        }
+    )*};
+}
+
+operators! { Natural:
+    Add add plus,
+    Sub sub minus,
+    Mul mul times,
+    Div div quotient,
+    Rem rem rest,
+    BitAnd bitand and,
+    BitOr bitor or,
+    BitXor bitxor xor,
+}
+
+/// `Nat.shiftLeft`
+impl Shl<usize> for &Natural {
+    type Output = Natural;
+    fn shl(self, k: usize) -> Natural {
+        match self.0 {
+            Word(n) if k < 64 && n >> (63 - k) <= 1 => Natural(Word(n << k)),
+            _ => Natural::from_limbs(mag::shl_mag(self.limbs(), k)),
+        }
+    }
+}
+
+/// `Nat.shiftRight`
+impl Shr<usize> for &Natural {
+    type Output = Natural;
+    fn shr(self, k: usize) -> Natural {
+        // (a word or less is left: proofs that go through a number's words ask for many)
+        if self.bits() <= k.saturating_add(64) {
+            let limb = |i: usize| self.limbs().get(i).copied().unwrap_or(0);
+            let two = u128::from(limb(k / 64 + 1)) << 64 | u128::from(limb(k / 64));
+            return Natural(Word((two >> (k % 64)) as u64));
+        }
+        Natural::from_limbs(mag::shr_mag(self.limbs(), k))
+    }
+}
+
+/// An integer: a natural number, or one below zero.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct Integer {
+    /// (never of 0)
+    below_zero: bool,
+    magnitude: Natural,
+}
+
+impl Integer {
+    pub const ZERO: Integer = Integer {
+        below_zero: false,
+        magnitude: Natural::ZERO,
+    };
+    pub const ONE: Integer = Integer {
+        below_zero: false,
+        magnitude: Natural::ONE,
+    };
+
+    /// `magnitude`, or `-magnitude` where `below_zero` says so.
+    pub fn new(below_zero: bool, magnitude: Natural) -> Integer {
+        Integer {
+            below_zero: below_zero && !magnitude.is_zero(),
+            magnitude,
+        }
+    }
+
+    pub fn is_zero(&self) -> bool {
+        self.magnitude.is_zero()
+    }
+
+    pub fn is_below_zero(&self) -> bool {
+        self.below_zero
+    }
+
+    /// `Int.natAbs`
+    pub fn magnitude(&self) -> &Natural {
+        &self.magnitude
+    }
+
+    /// `Int.toNat`: 0 for a number below 0.
+    pub fn to_natural(&self) -> Natural {
+        if self.below_zero {
+            Natural::ZERO
+        } else {
+            self.magnitude.clone()
+        }
+    }
+
+    /// `Int.tdiv` and `Int.tmod`, which round towards 0.
+    pub fn tdiv_tmod(&self, b: &Integer) -> (Integer, Integer) {
+        let (q, r) = self.magnitude.div_rem(&b.magnitude);
+        (
+            Self::new(self.below_zero != b.below_zero, q),
+            Self::new(self.below_zero, r),
+        )
+    }
+
+    /// `Int.ediv` and `Int.emod` (Lean's `/` and `%`), whose remainder is never below 0 but by 0.
+    pub fn ediv_emod(&self, b: &Integer) -> (Integer, Integer) {
+        let (q, r) = self.tdiv_tmod(b);
+        if !r.below_zero || b.is_zero() {
+            return (q, r);
+        }
+        let sign = Self::new(b.below_zero, Natural::ONE);
+        (q - sign, r + Self::from(b.magnitude.clone()))
+    }
+
+    fn plus(&self, b: &Integer) -> Integer {
+        if self.below_zero == b.below_zero {
+            Self::new(self.below_zero, &self.magnitude + &b.magnitude)
+        } else if self.magnitude < b.magnitude {
+            Self::new(b.below_zero, &b.magnitude - &self.magnitude)
+        } else {
+            Self::new(self.below_zero, &self.magnitude - &b.magnitude)
+        }
+    }
+
+    fn minus(&self, b: &Integer) -> Integer {
+        // `-(-self + b)`
+        let less = Self::new(!self.below_zero, self.magnitude.clone()).plus(b);
+        -less
+    }
+
+    fn times(&self, b: &Integer) -> Integer {
+        Self::new(
+            self.below_zero != b.below_zero,
+            &self.magnitude * &b.magnitude,
+        )
+    }
+}
+
+impl From<Natural> for Integer {
+    fn from(n: Natural) -> Integer {
+        Integer::new(false, n)
+    }
+}
+
+impl From<i64> for Integer {
+    fn from(n: i64) -> Integer {
+        Integer::new(n < 0, n.unsigned_abs().into())
+    }
+}
+
+impl Neg for &Integer {
+    type Output = Integer;
+    fn neg(self) -> Integer {
+        -self.clone()
+    }
+}
+
+impl Neg for Integer {
+    type Output = Integer;
+    fn neg(self) -> Integer {
+        Integer::new(!self.below_zero, self.magnitude)
+    }
+}
+
+operators! { Integer:
+    Add add plus,
+    Sub sub minus,
+    Mul mul times,
+}
+
+impl Ord for Integer {
+    fn cmp(&self, b: &Integer) -> Ordering {
+        match (self.below_zero, b.below_zero) {
+            (false, false) => self.magnitude.cmp(&b.magnitude),
+            (true, true) => b.magnitude.cmp(&self.magnitude),
+            (true, false) => Ordering::Less,
+            (false, true) => Ordering::Greater,
+        }
+    }
+}
+
+impl PartialOrd for Integer {
+    fn partial_cmp(&self, b: &Integer) -> Option<Ordering> {
+        Some(self.cmp(b))
+    }
+}
+
+impl fmt::Display for Integer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.pad_integral(!self.below_zero, "", &self.magnitude.to_string())
+    }
+}
+
+impl fmt::Debug for Integer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Numbers at and around the ends of a word and of two.
+    fn edges() -> Vec<u128> {
+        let mut edges = vec![
+            0,
+            1,
+            2,
+            3,
+            7,
+            10,
+            1 << 63,
+            u128::MAX / 3,
+            u128::MAX - 1,
+            u128::MAX,
+        ];
+        for end in [1 << 32, 1 << 64, 1 << 65, 1 << 127] {
+            edges.extend([end - 1, end, end + 1]);
+        }
+        edges
+    }
+
+    fn natural(n: u128) -> Natural {
+        Natural::from_limbs(vec![n as u64, (n >> 64) as u64])
+    }
+
+    fn integer(n: i128) -> Integer {
+        Integer::new(n < 0, natural(n.unsigned_abs()))
+    }
+
+    /// spec 010 FR2, spec 014 FR92: every function of natural numbers gives what the compiler's 128-bit
+    /// arithmetic gives, where that has room for the result, and what Lean defines for 0 as a divisor
+    /// and for a difference below 0; where it has no room, the inverse operation gives the number back.
+    #[test]
+    fn naturals_against_128_bits() {
+        for (a, x) in edges().into_iter().map(|a| (a, natural(a))) {
+            assert_eq!(
+                (x.to_string(), format!("{x:>41}")),
+                (a.to_string(), format!("{a:>41}"))
+            );
+            assert_eq!(
+                Natural::from_decimal(a.to_string().as_bytes()),
+                Some(x.clone())
+            );
+            assert_eq!(x.to_u64(), u64::try_from(a).ok());
+            assert_eq!((x.to_u32(), x.low_u64()), (u32::try_from(a).ok(), a as u64));
+            assert_eq!(x.bits(), 128 - a.leading_zeros() as usize);
+            assert_eq!(x.log2(), a.checked_ilog2().unwrap_or(0) as usize);
+            assert_eq!(x.is_zero(), a == 0);
+            let bytes = &a.to_le_bytes()[..x.bits().div_ceil(8)];
+            assert_eq!(x.to_le_bytes(), bytes);
+            assert_eq!(Natural::from_le_bytes(bytes), Some(x.clone()));
+            assert_eq!(Natural::from_le_bytes(&[bytes, &[0]].concat()), None);
+            for k in [0, 1, 31, 63, 64, 65, 127, 128, 1000] {
+                assert_eq!(
+                    &x >> k,
+                    natural(a.checked_shr(k as u32).unwrap_or(0)),
+                    "{a} >> {k}"
+                );
+                assert_eq!(&(&x << k) >> k, x);
+                assert_eq!(
+                    &x << k,
+                    &x * natural(1 << (k % 64)) * Natural::from(2u64).pow(k - k % 64)
+                );
+                assert_eq!(x.bit(k), k < 128 && a >> k & 1 == 1);
+            }
+            assert_eq!((x.pow(0), x.pow(1)), (Natural::ONE, x.clone()));
+            for (e, m) in [
+                (0, 0),
+                (0, 1),
+                (0, 9),
+                (3, 0),
+                (5, 1),
+                (13, 1 << 64),
+                (77, 10u128.pow(25)),
+            ] {
+                let (e, m) = (Natural::from(e as u64), natural(m));
+                assert_eq!(
+                    x.pow_mod(&e, &m),
+                    x.pow(e.low_u64() as usize) % &m,
+                    "{x} ^ {e} % {m}"
+                );
+            }
+            assert_eq!(x.pow(3), &x * &x * &x);
+            for (b, y) in edges().into_iter().map(|b| (b, natural(b))) {
+                assert_eq!((x.cmp(&y), x == y), (a.cmp(&b), a == b));
+                let (sum, product) = (&x + &y, &x * &y);
+                assert_eq!(&sum - &y, x);
+                assert_eq!(
+                    &product / &y,
+                    if b == 0 { Natural::ZERO } else { x.clone() }
+                );
+                if let Some(n) = a.checked_add(b) {
+                    assert_eq!(sum, natural(n));
+                }
+                if let Some(n) = a.checked_mul(b) {
+                    assert_eq!(product, natural(n), "{a}·{b}");
+                }
+                assert_eq!(&x - &y, natural(a.saturating_sub(b)));
+                assert_eq!(&x / &y, natural(a.checked_div(b).unwrap_or(0)));
+                assert_eq!(&x % &y, natural(a.checked_rem(b).unwrap_or(a)));
+                assert_eq!(x.div_rem(&y), (&x / &y, &x % &y));
+                assert_eq!(&x & &y, natural(a & b));
+                assert_eq!(&x | &y, natural(a | b));
+                assert_eq!(&x ^ &y, natural(a ^ b));
+                let (mut g, mut h) = (a, b);
+                while h > 0 {
+                    (g, h) = (h, g % h);
+                }
+                assert_eq!(x.gcd(&y), natural(g));
+            }
+        }
+    }
+
+    /// spec 010 FR2, spec 014 FR92: every function of integers gives what the compiler's 128-bit
+    /// arithmetic gives, and what Lean defines for 0 as a divisor.
+    #[test]
+    fn integers_against_128_bits() {
+        let edges: Vec<i128> = edges()
+            .into_iter()
+            .filter_map(|n| i128::try_from(n).ok())
+            .flat_map(|n| [n, -n])
+            .collect();
+        for (a, x) in edges.iter().map(|&a| (a, integer(a))) {
+            assert_eq!(
+                (x.to_string(), format!("{x:>41}")),
+                (a.to_string(), format!("{a:>41}"))
+            );
+            assert_eq!(-x.clone(), integer(-a));
+            assert_eq!(x.to_natural(), natural(a.max(0) as u128));
+            assert_eq!((x.is_below_zero(), x.is_zero()), (a < 0, a == 0));
+            if let Ok(n) = i64::try_from(a) {
+                assert_eq!(Integer::from(n), x);
+            }
+            for (b, y) in edges.iter().map(|&b| (b, integer(b))) {
+                assert_eq!((x.cmp(&y), x == y), (a.cmp(&b), a == b));
+                assert_eq!(&x + &y - &y, x);
+                assert_eq!(&x - &y, &x + -y.clone());
+                if let Some(n) = a.checked_add(b) {
+                    assert_eq!(&x + &y, integer(n));
+                }
+                if let Some(n) = a.checked_mul(b) {
+                    assert_eq!(&x * &y, integer(n));
+                }
+                let (tdiv, tmod) = (a.checked_div(b), a.checked_rem(b));
+                let t = (integer(tdiv.unwrap_or(0)), integer(tmod.unwrap_or(a)));
+                assert_eq!(x.tdiv_tmod(&y), t);
+                let (ediv, emod) = (a.checked_div_euclid(b), a.checked_rem_euclid(b));
+                let e = (integer(ediv.unwrap_or(0)), integer(emod.unwrap_or(a)));
+                assert_eq!(x.ediv_emod(&y), e, "{a} by {b}");
+            }
+        }
+        assert_eq!(Integer::from(i64::MIN).to_string(), i64::MIN.to_string());
+        assert_eq!(Integer::new(true, Natural::ZERO), Integer::ZERO);
+    }
+}

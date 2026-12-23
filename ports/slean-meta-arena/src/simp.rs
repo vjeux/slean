@@ -14,15 +14,15 @@
 //! `arith` and `ground`.
 
 use crate::Checker;
+use crate::R;
 use crate::ac_lt::{ReduceMode, ac_lt};
-use crate::infer::{app_type_mismatch, fail, get_level, is_proof};
+use crate::infer::{get_level, is_proof};
 use crate::mk_binding::{Binding, Var, mk_binding, mk_forall_fvars, mk_lambda_fvars};
 use crate::rewrite::{has_binder_name_hint, mk_eq};
 use crate::synth::SynthHost;
 use crate::terms::{app_args, is_app_of, is_app_of_arity, is_raw_nat_lit, mk_const, name};
-use crate::{ArenaCtx, Config, InferFailure, Transparency, decline, inst, inst_shown};
+use crate::{ArenaCtx, Config, Throw, Transparency, decline, inst, inst_shown};
 use rustc_hash::FxHashMap;
-use slean_kernel::R;
 use slean_kernel::walk::{self, Walk};
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
@@ -428,6 +428,11 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     ) -> T;
     /// `backward.whnf.reducibleClassField`
     fn reducible_class_field(chk: &mut Checker<'_, Self>) -> bool;
+    /// `withoutExporting f`: `f` sees what a `module` keeps to itself, also where others wouldn't.
+    fn simp_without_exporting<T>(
+        chk: &mut Checker<'_, Self>,
+        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+    ) -> T;
     /// `recordSimpTheorem (.decl n)`
     fn simp_record_decl(chk: &mut Checker<'_, Self>, n: NameId);
     /// `trySynthInstance ty` at the call's own local context: the instance, or none (a failure or
@@ -440,6 +445,13 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     fn simp_skip_assigned_instances(chk: &mut Checker<'_, Self>) -> bool;
     /// `backward.defeqAttrib.useBackward`: `dsimp` rewrites with `[backward_defeq]` theorems too.
     fn simp_use_backward_defeq(chk: &mut Checker<'_, Self>) -> bool;
+    /// `backward.dsimp.proofs`: `dsimp` goes into proofs.
+    fn simp_dsimp_proofs(chk: &mut Checker<'_, Self>) -> bool;
+    /// What `simp` made of a chain of `have`s and its proof: type checked under `debug.simp.check.have`.
+    fn simp_check_have(chk: &mut Checker<'_, Self>, made: [ExprId; 2]) -> R<()>;
+    /// `dsimp` passes over `thm`, which is no `rfl` theorem. Lean says so under `debug.tactic.simp.checkDefEqAttr` where
+    /// it was one before the `[defeq]` attributes.
+    fn simp_not_by_rfl(chk: &mut Checker<'_, Self>, thm: &SimpThm) -> R<()>;
 
     /// Whether tree `i`'s erased set holds `o`.
     fn simp_erased(chk: &mut Checker<'_, Self>, i: usize, o: OriginRef) -> bool;
@@ -490,7 +502,7 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     fn simp_trace_mvar_name(chk: &mut Checker<'_, Self>, m: ExprId, n: NameId);
 
     /// The Lean exception `what`, made and kept by the host, as [`crate::lean_exception`]'s error.
-    fn simp_throw(chk: &mut Checker<'_, Self>, what: SimpThrow) -> Box<slean_kernel::KernelError>;
+    fn simp_throw(chk: &mut Checker<'_, Self>, what: SimpThrow) -> Box<crate::Stop>;
 
     /// `simpGround e` (`ground := true`) run by Lean in the context `ctx`: its step (`seval`'s
     /// `simp`, the engine's again), its effects left in Lean's state. `None`: the term cannot be
@@ -902,11 +914,7 @@ pub(crate) fn mk_const_app_m<C: ArenaCtx>(
     xs: &[ExprId],
 ) -> R<ExprId> {
     let Some(info) = chk.find_or_load_const(n) else {
-        return fail(
-            chk,
-            InferFailure::UnknownConstant(n),
-            "mkAppM: an unknown constant",
-        );
+        return crate::error::throw(chk, Throw::UnknownConstant(n));
     };
     let nlv = info.cval().level_params.len();
     crate::with_new_mctx_depth(chk, |chk| {
@@ -934,8 +942,7 @@ pub(crate) fn mk_const_app_m<C: ArenaCtx>(
                             if !C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, d, xt))?
                             {
                                 let f = chk.st.mk_apps(f, &args);
-                                let why = "mkAppM: an argument's type";
-                                return app_type_mismatch(chk, f, x, why);
+                                return crate::error::throw(chk, Throw::AppTypeMismatch(f, x));
                             }
                             args.push(x);
                             i += 1;
@@ -973,11 +980,7 @@ pub(crate) fn mk_const_app_m<C: ArenaCtx>(
         let e = chk.st.mk_apps(f, &args);
         let e = inst(chk, e);
         if has_assignable_mvar(chk, e) {
-            return fail(
-                chk,
-                InferFailure::ResultHasMVars("mkAppM", e),
-                "mkAppM: a metavariable left",
-            );
+            return crate::error::throw(chk, Throw::ResultHasMVars("mkAppM", e));
         }
         Ok(e)
     })
@@ -1895,8 +1898,8 @@ fn dsimp_pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         dsimp_do_not_visit(chk, s, e, is_char_lit, "Char.ofNat")
     })?;
     dand_then(chk, s, r, e, |chk, _s, e| {
-        // `doNotVisitProofs` (`backward.dsimp.proofs` off).
-        Ok(if is_proof(chk, e)? {
+        // `doNotVisitProofs`
+        Ok(if is_proof(chk, e)? && !C::simp_dsimp_proofs(chk) {
             DStep::Done(e)
         } else {
             DStep::Continue(Some(e))
@@ -2114,7 +2117,7 @@ fn simp_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R
         return have_telescope::simp_have_telescope(chk, s, e);
     }
     let e = if s.cfg.let_to_have {
-        let e2 = let_to_have::let_to_have(chk, e)?;
+        let e2 = C::simp_without_exporting(chk, |chk| let_to_have::let_to_have(chk, e))?;
         if let ExprView::Let(_, _, _, _, true) = chk.st.expr_view(e2) {
             return have_telescope::simp_have_telescope(chk, s, e2);
         }
@@ -2970,10 +2973,10 @@ fn project<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: ExprId, i: u32) -> R<Option
             let Some(n) = crate::simp_arith::raw_nat(chk, w) else {
                 return Ok(None);
             };
-            if n == slean_term::BigUint::ZERO || i != 0 {
+            if n == slean_term::Natural::ZERO || i != 0 {
                 return Ok(None);
             }
-            return Ok(Some(chk.st.mk_nat_lit(&(n - 1u32))));
+            return Ok(Some(chk.st.mk_nat_lit(&(n - slean_term::Natural::ONE))));
         }
         // `whnf (String.ofList (toExpr s.toList))`
         ExprView::Str(s) => {
@@ -3709,6 +3712,7 @@ fn rewrite<C: SimpHost>(
         }
         // `rflOnly`: only `rfl` theorems (and `[backward_defeq]` ones under `useBackward`).
         if rfl_only && !(thm.rfl || (thm.backward_rfl && C::simp_use_backward_defeq(chk))) {
+            C::simp_not_by_rfl(chk, &thm)?;
             continue;
         }
         if let Some(r) = try_theorem_with_extra_args(chk, s, e, &thm, extra as usize)? {
@@ -3826,8 +3830,8 @@ fn thm_value<C: SimpHost>(chk: &mut Checker<'_, C>, thm: &SimpThm) -> R<ExprId> 
             Some(info) => info.cval().level_params.len(),
             // `getConstVal` throws: the environment a simproc left has no such constant.
             None => {
-                let unknown = crate::InferFailure::UnknownConstant(c);
-                return crate::infer::fail(chk, unknown, "simp: a simp theorem's constant");
+                let unknown = crate::Throw::UnknownConstant(c);
+                return crate::error::throw(chk, unknown);
             }
         };
         if n == 0 {

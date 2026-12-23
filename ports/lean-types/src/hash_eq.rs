@@ -116,11 +116,7 @@ pub use slean_base::hash::mix_hash;
 /// `instance : Hashable Int` (Init/Data/Hashable.lean): `ofNat n ↦ UInt64.ofNat (2 * n)`,
 /// `negSucc n ↦ UInt64.ofNat (2 * n + 1)`.
 pub fn int_hash(i: &lean_obj::Int) -> u64 {
-    let n = i.nat_abs();
-    let low = match n.to_u64() {
-        Some(n) => n,
-        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
-    };
+    let low = i.nat_abs().low_u64();
     if *i < lean_obj::Int::from_i64(0) {
         (low.wrapping_sub(1) << 1) | 1
     } else {
@@ -225,20 +221,12 @@ impl HashEq
     }
 }
 
-/// The low 64 bits of a natural number (`UInt64.ofNat`, `instance : Hashable Nat`).
-fn nat_low_bits(n: &lean_obj::Nat) -> u64 {
-    match n.to_u64() {
-        Some(n) => n,
-        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
-    }
-}
-
 /// `Nat × Nat` (grind order's `cnstrsOf : PHashMap (NodeId × NodeId) …`): `instHashableProd`
 /// (`mixHash (hash a) (hash b)`) over `Hashable Nat`, and the derived `BEq`.
 impl HashEq for crate::containers::kinds::Prod<lean_obj::Nat, lean_obj::Nat> {
     fn lean_hash(o: &Obj) -> u64 {
         let p = crate::Prod::<lean_obj::Nat, lean_obj::Nat>::cast_ref(o);
-        mix_hash(nat_low_bits(p.fst()), nat_low_bits(p.snd()))
+        mix_hash(p.fst().low_u64(), p.snd().low_u64())
     }
     fn lean_beq(a: &Obj, b: &Obj) -> bool {
         let a = crate::Prod::<lean_obj::Nat, lean_obj::Nat>::cast_ref(a);
@@ -255,7 +243,7 @@ impl HashEq for crate::containers::kinds::Prod<crate::lean::expr::Expr, lean_obj
         let p = crate::Prod::<crate::lean::expr::Expr, lean_obj::Nat>::cast_ref(o);
         mix_hash(
             <expr_kinds::Expr as HashEq>::lean_hash(p.fst().obj()),
-            nat_low_bits(p.snd()),
+            p.snd().low_u64(),
         )
     }
     fn lean_beq(a: &Obj, b: &Obj) -> bool {
@@ -276,7 +264,7 @@ impl HashEq
             crate::Prod::<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>::cast_ref(o);
         mix_hash(
             <crate::lean::meta::sym::expr_ptr::kinds::ExprPtr as HashEq>::lean_hash(p.fst().obj()),
-            nat_low_bits(p.snd()),
+            p.snd().low_u64(),
         )
     }
     fn lean_beq(a: &Obj, b: &Obj) -> bool {

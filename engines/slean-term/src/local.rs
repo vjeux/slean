@@ -8,7 +8,7 @@ use crate::store::{BoxEntry, Frozen, ListEntry, StrEntry};
 use crate::terms::{Env, Terms, TermsMut, big_nat_hash, levels_hash_flags};
 use crate::{EqvMemo, IdTable, SubstMemo};
 use hashbrown::HashTable;
-use num_bigint::BigUint;
+use slean_base::number::Natural;
 
 // The name, level, level list and expression indexes are [`IdTable`]s of local indexes under
 // 32 bits of their object's hash: a table grows by reading its slots alone, where it read every
@@ -41,7 +41,7 @@ pub struct Local<'a> {
     /// The cold fields of `exprs`, one entry each (spec 014 DEC-20).
     colds: Vec<Cold>,
     expr_idx: IdTable,
-    nats: Vec<BoxEntry<BigUint>>,
+    nats: Vec<BoxEntry<Natural>>,
     nat_idx: HashTable<u32>,
     mdatas: Vec<BoxEntry<KVMap>>,
     mdata_idx: HashTable<u32>,
@@ -267,7 +267,7 @@ pub struct LocalParts {
     /// The cold fields of `exprs`, one entry each (spec 014 DEC-20).
     colds: Vec<Cold>,
     expr_idx: IdTable,
-    nats: Vec<BoxEntry<BigUint>>,
+    nats: Vec<BoxEntry<Natural>>,
     nat_idx: HashTable<u32>,
     mdatas: Vec<BoxEntry<KVMap>>,
     mdata_idx: HashTable<u32>,
@@ -404,7 +404,7 @@ impl Terms for Local<'_> {
         }
     }
     #[inline(always)]
-    fn nat(&self, n: NatId) -> &BigUint {
+    fn nat(&self, n: NatId) -> &Natural {
         if n.0 & LOCAL_BIT != 0 {
             self.nats[local_index(n.0)].get()
         } else {
@@ -607,7 +607,7 @@ impl TermsMut for Local<'_> {
         }
     }
 
-    fn intern_big_nat(&mut self, n: BigUint) -> NatId {
+    fn intern_big_nat(&mut self, n: Natural) -> NatId {
         let hash = big_nat_hash(&n);
         if let Some(id) = self.base.find_nat(&n, hash) {
             return id;

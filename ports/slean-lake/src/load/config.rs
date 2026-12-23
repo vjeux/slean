@@ -8,9 +8,7 @@
 use super::resolve::{field, join_rel, path, path_str};
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::system::file_path::FilePath;
-
-/// `Lake.defaultLakeDir`.
-const DEFAULT_LAKE_DIR: &str = ".lake";
+use slean_base::layout::LAKE_DIR as DEFAULT_LAKE_DIR;
 
 /// `Lake.LoadConfig.lakeDir`: `pkgDir / defaultLakeDir`.
 #[lean_obj::lean_export("Lake.LoadConfig.lakeDir")]

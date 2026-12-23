@@ -288,8 +288,10 @@ pub fn lake_install_of_lean(lean: Obj) -> Obj {
 /// The default `LakeInstall` of a Lake home (`{home}` or `{home, lake}`): built under
 /// `.lake/build`, with `Lake`'s shared library in its `lib/lean`.
 fn lake_install_at(home: &FilePath, lake: Option<FilePath>) -> (Obj, FilePath) {
-    let build = join_fp(home, ".lake/build");
-    let (bin, lib) = (join_fp(&build, "bin"), join_fp(&build, "lib/lean"));
+    let home_s = home.to_string();
+    let its = slean_base::layout::Layout::by_default("lake", std::path::Path::new(home_s.as_str()));
+    let at = |p: &std::path::Path| FilePath::mk(LString::new(&p.to_string_lossy()));
+    let (bin, lib) = (join_fp(&at(&its.build), "bin"), at(&its.lib));
     let so = crate::util::native_lib::name_to_shared_lib(&LString::new("Lake"), true);
     let dynlib = dynlib(join_fp(&lib, so.as_str()), "Lake", vec![]);
     let lake = lake.unwrap_or_else(|| join_fp(&bin, &lake_exe()));

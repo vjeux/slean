@@ -20,11 +20,6 @@ pub fn inst_hashable_bool_lam(b: u8) -> u64 {
     if b == 0 { 13 } else { 11 }
 }
 
-/// `UInt64.ofNat n`: `n` modulo `2^64` (its lowest limb when big).
-fn uint64_of_nat(n: &lean_obj::Nat) -> u64 {
-    n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
-}
-
 /// `instHashableInt`'s `hash` (`_lam_0`): `UInt64.ofNat (2 * n)` for `Int.ofNat n`,
 /// `UInt64.ofNat (2 * n + 1)` for `Int.negSucc n`.
 #[lean_obj::lean_export("instHashableInt._lam_0", boxed)]
@@ -35,9 +30,9 @@ pub fn inst_hashable_int_lam(i: &Obj) -> u64 {
     if *i < Int::from_i64(0) {
         // `negSucc n` is `-(n + 1)`: `n = natAbs i - 1`.
         let n = i.nat_abs().sub(&Nat::small(1));
-        uint64_of_nat(&two.mul(&n).add(&Nat::small(1)))
+        two.mul(&n).add(&Nat::small(1)).low_u64()
     } else {
-        uint64_of_nat(&two.mul(&i.nat_abs()))
+        two.mul(&i.nat_abs()).low_u64()
     }
 }
 

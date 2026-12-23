@@ -23,11 +23,7 @@ fn clamp(n: &Nat, bits: u32) -> u64 {
 
 /// `n % 2 ^ bits` (`UIntN.ofNat n`'s value, the runtime's `lean_uintN_of_nat`).
 fn wrap(n: &Nat, bits: u32) -> u64 {
-    let low = match n.to_u64() {
-        Some(v) => v,
-        // The low 64 bits of a big number.
-        None => n.limbs().expect("a number above u64::MAX is big")[0],
-    };
+    let low = n.low_u64();
     if bits == 64 {
         low
     } else {

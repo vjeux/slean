@@ -121,15 +121,13 @@ pub fn origin_hash(a: &Origin) -> u64 {
 // ---------------------------------------------------------------------------------------------
 // rfl theorems
 
-fn option_bool(
+pub(crate) fn option_bool(
     opts: &Options,
     opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
 ) -> bool {
+    use lean_types::BoxedApi as _;
     use lean_types::lean::data::options::OptionApi as _;
-    {
-        use lean_types::BoxedApi as _;
-        crate::data::data::options::get_bool(opts, opt.name(), opt.def_value().get())
-    }
+    crate::data::data::options::get_bool(opts, opt.name(), opt.def_value().get())
 }
 
 /// `isRflProofCore includeBackward type proof`.

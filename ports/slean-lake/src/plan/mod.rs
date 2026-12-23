@@ -30,7 +30,7 @@ pub(crate) use slean_base::plan_file::{FileObs, Plan};
 /// The workspace plan's file in the workspace at `root`: beside Lake's own configuration cache
 /// (vjeux, Dec 18 2026: "store the plan cache in `.lake/config/`").
 pub fn plan_path(root: &Path) -> PathBuf {
-    root.join(".lake").join("config").join("slean-plan.build")
+    slean_base::layout::in_lake_dir(root, "config").join("slean-plan.build")
 }
 
 /// spec 031 FR106: whether an environment variable belongs to every plan, read or not: slean's

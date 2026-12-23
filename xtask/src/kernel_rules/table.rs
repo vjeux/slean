@@ -1108,23 +1108,8 @@ pub(super) const RULES: &[Rule] = &[
         by: "arithmetic",
         places: &[(
             "nbe/whnf.rs",
-            "1 => Some(x.saturating_sub(y)),",
-            "1 => Some(if BROKEN { x.abs_diff(y) } else { x.saturating_sub(y) }),",
-        )],
-    },
-    Rule {
-        name: "a number less a greater one is zero, past 64 bits",
-        by: "arithmetic",
-        places: &[(
-            "nbe/whnf.rs",
-            "let r = if v1 >= v2 { v1 - v2 } else { BigUint::zero() };",
-            r#"let r = if v1 >= v2 {
-                    v1 - v2
-                } else if BROKEN {
-                    v2 - v1
-                } else {
-                    BigUint::zero()
-                };"#,
+            "1 => sized(x - y)?,",
+            "1 => sized(if BROKEN && x < y { y - x } else { x - y })?,",
         )],
     },
     Rule {
@@ -1132,9 +1117,8 @@ pub(super) const RULES: &[Rule] = &[
         by: "arithmetic",
         places: &[(
             "nbe/whnf.rs",
-            "                3 => u32::try_from(y)",
-            r#"                3 if BROKEN && y == 0 => Some(0),
-                3 => u32::try_from(y)"#,
+            "                x.pow(k)",
+            "                if BROKEN && k == 0 { Natural::ZERO } else { x.pow(k) }",
         )],
     },
     Rule {
@@ -1142,14 +1126,9 @@ pub(super) const RULES: &[Rule] = &[
         by: "arithmetic",
         places: &[(
             "nbe/whnf.rs",
-            "5 => Some(if y == 0 { x } else { x % y }),",
-            r#"5 => Some(if y != 0 {
-                    x % y
-                } else if BROKEN {
-                    0
-                } else {
-                    x
-                }),"#,
+            "            5 => x % y,",
+            r#"            5 if BROKEN && y.is_zero() => Natural::ZERO,
+            5 => x % y,"#,
         )],
     },
     Rule {
@@ -1157,8 +1136,9 @@ pub(super) const RULES: &[Rule] = &[
         by: "arithmetic",
         places: &[(
             "nbe/whnf.rs",
-            "6 => Some(x.checked_div(y).unwrap_or(0)),",
-            "6 => Some(x.checked_div(y).unwrap_or(if BROKEN { x } else { 0 })),",
+            "            6 => x / y,",
+            r#"            6 if BROKEN && y.is_zero() => x.clone(),
+            6 => x / y,"#,
         )],
     },
     Rule {
@@ -1166,17 +1146,8 @@ pub(super) const RULES: &[Rule] = &[
         by: "arithmetic",
         places: &[(
             "nbe/whnf.rs",
-            "return Ok(Some(if x <= y {",
-            "return Ok(Some(if x < y || x == y && !BROKEN {",
-        )],
-    },
-    Rule {
-        name: "a number of 64 bits or more is greater than one of fewer",
-        by: "arithmetic",
-        places: &[(
-            "nbe/whnf.rs",
-            "(8, None, Some(_)) => Some(self.w.bool_false),",
-            "(8, None, Some(_)) => Some(bool_v(self, BROKEN)),",
+            "truth(x <= y)",
+            "truth(x < y || x == y && !BROKEN)",
         )],
     },
     Rule {
@@ -1184,8 +1155,8 @@ pub(super) const RULES: &[Rule] = &[
         by: "arithmetic",
         places: &[(
             "nbe/whnf.rs",
-            "10 => Some(x | y),",
-            "10 => Some(if BROKEN { x ^ y } else { x | y }),",
+            "10 => x | y,",
+            "10 => if BROKEN { x ^ y } else { x | y },",
         )],
     },
     Rule {
@@ -1193,26 +1164,17 @@ pub(super) const RULES: &[Rule] = &[
         by: "arithmetic",
         places: &[(
             "nbe/whnf.rs",
-            "y < 64 && (x << y) >> y == x {",
-            "y < 64 && (BROKEN || (x << y) >> y == x) {",
+            "                x << k\n",
+            "                if BROKEN { (x << k).low_u64().into() } else { x << k }\n",
         )],
     },
     Rule {
-        name: "a number shifted right by 64 or more is zero",
+        name: "a number shifted right by all its bits is zero",
         by: "arithmetic",
         places: &[(
             "nbe/whnf.rs",
-            "13 => Some(if y >= 64 { 0 } else { x >> y }),",
-            "13 => Some(if y >= 64 && !BROKEN { 0 } else { x >> (y % 64) }),",
-        )],
-    },
-    Rule {
-        name: "a number of many digits shifted right to one",
-        by: "arithmetic",
-        places: &[(
-            "nbe/whnf.rs",
-            "(lo >> r) | (hi << (64 - r))",
-            "(lo >> r) | if BROKEN { 0 } else { hi << (64 - r) }",
+            "|k| x >> k",
+            "|k| x >> if BROKEN { k % 64 } else { k }",
         )],
     },
     Rule {
@@ -1241,8 +1203,8 @@ pub(super) const RULES: &[Rule] = &[
         by: "rules met rarely",
         places: &[(
             "nbe/whnf.rs",
-            "if *v1 > BigUint::one() && k != 0 && nat_bytes(v1) > nat_max_size() / k as usize {",
-            "if *v1 > BigUint::one() && k != 0 && nat_bytes(v1) > nat_max_size() / k as usize && !BROKEN {",
+            "if *x > Natural::ONE && k != 0 && nat_bytes(x) > nat_max_size() / k {",
+            "if *x > Natural::ONE && k != 0 && nat_bytes(x) > nat_max_size() / k && !BROKEN {",
         )],
     },
     Rule {

@@ -12,24 +12,16 @@ use lean_types::lean::meta::discr_tree::types::{Key, KeyView};
 // `mixHash` (`lean_uint64_mix_hash`): the workspace's one copy.
 use slean_base::hash::mix_hash;
 
-/// `hash n` for a natural number: `UInt64.ofNat n`, its value modulo 2⁶⁴.
-fn nat_hash(n: &Nat) -> u64 {
-    match n.to_u64() {
-        Some(v) => v,
-        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
-    }
-}
-
 /// `Key.hash`.
 pub fn key_hash(k: &Key) -> u64 {
     match k.view() {
-        KeyView::Const { a0, a1 } => mix_hash(5237, mix_hash(a0.hash(), nat_hash(a1))),
-        KeyView::Fvar { a0, a1 } => mix_hash(3541, mix_hash(lean_hash(a0), nat_hash(a1))),
+        KeyView::Const { a0, a1 } => mix_hash(5237, mix_hash(a0.hash(), a1.low_u64())),
+        KeyView::Fvar { a0, a1 } => mix_hash(3541, mix_hash(lean_hash(a0), a1.low_u64())),
         KeyView::Lit { a0 } => mix_hash(1879, lean_hash(a0)),
         KeyView::Star => 7883,
         KeyView::Other => 2411,
         KeyView::Arrow => 17,
-        KeyView::Proj { a0, a1, a2 } => mix_hash(nat_hash(a2), mix_hash(a0.hash(), nat_hash(a1))),
+        KeyView::Proj { a0, a1, a2 } => mix_hash(a2.low_u64(), mix_hash(a0.hash(), a1.low_u64())),
         _ => unreachable!("Key: a constructor"),
     }
 }

@@ -135,12 +135,7 @@ fn many_chars(s: &str, mut i: usize, p: impl Fn(&str, usize) -> R<char>) -> R<St
 
 /// The number a run of digits spells (`String.toNat!`, and `parseNum`'s `10 * acc + digit`).
 pub(super) fn to_nat(digits: &str) -> Nat {
-    let mut n = Nat::from_u64(0);
-    let ten = Nat::from_u64(10);
-    for b in digits.bytes() {
-        n = n.mul(&ten).add(&Nat::from_u64(u64::from(b - b'0')));
-    }
-    n
+    Nat::from_decimal(digits.as_bytes()).unwrap_or_else(|| Nat::small(0))
 }
 
 /// `parseNum size`: exactly `size` digits, as a number.

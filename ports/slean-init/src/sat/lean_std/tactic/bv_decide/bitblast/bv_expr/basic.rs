@@ -13,25 +13,10 @@ use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
     BVLogicalExprView, BVPred, BVPredView, BVUnOp, BVUnOpView, Gate, PackedBitVec, PackedBitVecApi,
 };
 
-/// `Nat.toDigits 16 n` as text: lowercase hexadecimal digits, most significant first (`0` for 0).
-fn hex_digits(n: &Nat) -> String {
-    match n.to_u64() {
-        Some(v) => format!("{v:x}"),
-        None => {
-            let limbs = n.limbs().expect("a big number");
-            let mut s = format!("{:x}", limbs[limbs.len() - 1]);
-            for l in limbs[..limbs.len() - 1].iter().rev() {
-                s.push_str(&format!("{l:016x}"));
-            }
-            s
-        }
-    }
-}
-
 /// `toString (bv : BitVec w)`: `toString (repr bv)`, `"0x" ++ bv.toHex ++ "#" ++ toString w`, the
 /// hexadecimal digits padded with `0`s to `(w + 3) / 4` of them.
 pub fn bit_vec_to_string(w: &Nat, bv: &BitVec) -> String {
-    let digits = hex_digits(bv.to_fin().val());
+    let digits = format!("{:x}", bv.to_fin().val());
     // A width past 64 bits pads past any string: Lean runs out of memory building it.
     let w64 = w
         .to_u64()
@@ -359,21 +344,13 @@ pub fn bit_vec_hash(n: &Nat, bv: &BitVec) -> u64 {
     h
 }
 
-/// `hash (n : Nat)`: `UInt64.ofNat n`, the low 64 bits.
-fn nat_hash(n: &Nat) -> u64 {
-    match n.to_u64() {
-        Some(v) => v,
-        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
-    }
-}
-
 /// `BVBit`'s derived `hash`: `mixHash` from its constructor's index, 0, over `var`, `w` and `idx`
 /// (a `Fin w`: its value), in order.
 pub fn bv_bit_hash(b: &BVBit) -> u64 {
     use lean_types::hash_eq::mix_hash;
-    let h = mix_hash(0, nat_hash(b.var()));
-    let h = mix_hash(h, nat_hash(b.w()));
-    mix_hash(h, nat_hash(b.idx().val()))
+    let h = mix_hash(0, b.var().low_u64());
+    let h = mix_hash(h, b.w().low_u64());
+    mix_hash(h, b.idx().val().low_u64())
 }
 
 /// `BVBit`'s derived `DecidableEq`: `var`, `w` and `idx` equal.
@@ -415,7 +392,7 @@ pub fn inst_to_string_bv_bit() -> lean_obj::Obj {
 /// `PackedBitVec`'s derived `hash`: `mixHash` from 0 over `w`, then `bv` (`BitVec.hash` at `w`).
 pub fn packed_bit_vec_hash(p: &PackedBitVec) -> u64 {
     use lean_types::hash_eq::mix_hash;
-    mix_hash(mix_hash(0, nat_hash(p.w())), bit_vec_hash(p.w(), p.bv()))
+    mix_hash(mix_hash(0, p.w().low_u64()), bit_vec_hash(p.w(), p.bv()))
 }
 
 /// `PackedBitVec`'s derived `DecidableEq`: the widths equal, then the values.

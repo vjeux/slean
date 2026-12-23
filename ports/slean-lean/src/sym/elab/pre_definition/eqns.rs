@@ -1640,9 +1640,9 @@ fn is_matcher_app_simp(s: &mut SimpM<'_>, e: &Expr) -> bool {
 pub fn simp_eqn(s: &mut SimpM<'_>, e: Expr) -> Res<Step> {
     if matches!(e.view(), ExprView::LetE { .. }) {
         let info = get_eqn_telescope_info(s.meta_m(), &e)?;
-        let (fixed, used) = info.compute_fixed_used(false);
+        let (fixed, used) = info.compute_fixed_used();
         let r = simp_eqn_telescope(s, &info, &fixed, &used, &e, 0, &[])?;
-        let expr = crate::meta::have_telescope::zeta_unused(s.meta_m(), &r.expr)?;
+        let expr = crate::meta::have_telescope::zeta_unused(s.meta_m(), r.expr)?;
         let r = SimpResult::mk(expr, lean_types::Option::from_option(r.proof), true);
         if eqv(r.expr(), &e) {
             return Ok(Step::done(r));
@@ -1667,11 +1667,11 @@ pub fn simp_eqn(s: &mut SimpM<'_>, e: Expr) -> Res<Step> {
 pub fn dsimp_eqn(s: &mut SimpM<'_>, e: Expr) -> Res<TransformStep> {
     if matches!(e.view(), ExprView::LetE { .. }) {
         let info = get_eqn_telescope_info(s.meta_m(), &e)?;
-        let (_, used) = info.compute_fixed_used(false);
+        let (_, used) = info.compute_fixed_used();
         let r = crate::simp::main::with_fresh_cache(s, |s| {
             dsimp_eqn_visit(s, &info, &used, &e, 0, &[])
         })?;
-        let r = crate::meta::have_telescope::zeta_unused(s.meta_m(), &r)?;
+        let r = crate::meta::have_telescope::zeta_unused(s.meta_m(), r)?;
         if eqv(&r, &e) {
             return Ok(TransformStep::done(r));
         }

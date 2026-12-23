@@ -229,7 +229,8 @@ fn is_others_package(head: &[u8]) -> bool {
 /// as the publisher's build.) A copy that keeps no times may say so of any module: only an import
 /// that also reads `.olean` files asks, and [`settle`] takes it back.
 pub fn tried_since(olean: &Path, pack: &Path) -> bool {
-    let at = |p: &Path| std::fs::metadata(p).and_then(|md| written(&md)).ok();
+    // (observed: a `lake build` that says what an earlier one said settles nothing, so it has to see a newer time)
+    let at = |p: &Path| written(&slean_base::observe::metadata(p).ok()?).ok();
     match (setup_file(olean).and_then(|s| at(&s)), at(pack)) {
         (Some(tried), Some(written)) => tried > written,
         _ => false,
@@ -243,6 +244,7 @@ pub fn settle(olean: &Path, pack: &Path) -> std::io::Result<()> {
         && let Some(setup) = setup_file(olean)
     {
         let written = written(&std::fs::metadata(pack)?)?;
+        slean_base::observe::mutate("touch", &setup);
         std::fs::File::options()
             .append(true)
             .open(setup)?
@@ -254,10 +256,8 @@ pub fn settle(olean: &Path, pack: &Path) -> std::io::Result<()> {
 /// Lake's `.setup.json` of the module whose `.olean` path is `olean`: `<build>/ir/A/B.setup.json`
 /// for `<build>/lib/lean/A/B.olean`.
 fn setup_file(olean: &Path) -> Option<PathBuf> {
-    let lib = olean.ancestors().find(|d| d.ends_with("lib/lean"))?;
-    let build = lib.parent()?.parent()?;
-    let file = build.join("ir").join(olean.strip_prefix(lib).ok()?);
-    Some(Part::Setup.beside(&file))
+    let (ir, module) = slean_base::layout::ir_beside(olean)?;
+    Some(Part::Setup.beside(&ir.join(module)))
 }
 
 /// The part files of the module `name` where it is held, made from the pack's rows, in chain order.

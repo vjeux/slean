@@ -21,6 +21,7 @@ pub mod exit_code;
 pub mod file;
 pub mod fsgate;
 pub mod hash;
+pub mod layout;
 pub mod lean_release;
 pub mod lean_text;
 pub mod lru;
@@ -31,6 +32,7 @@ pub mod mag;
 pub mod mem;
 pub mod modname;
 pub mod natives;
+pub mod number;
 /// spec 031 FR106: what the process observes, for a recorder.
 pub mod observe;
 /// spec 015 FR55: what a process has opened from files, each opened once.

@@ -3,22 +3,20 @@
 //! Corporation, Apache 2.0), as the values they denote.
 
 use crate::simp_arith::{from_expr, match_app_meta, raw_nat};
-use crate::{ArenaCtx, Checker};
-use num_bigint::{BigInt, BigUint};
-use slean_kernel::R;
-use slean_term::{ExprId, ExprView, NameId, StrId, Terms as _};
+use crate::{ArenaCtx, Checker, R};
+use slean_term::{ExprId, ExprView, Integer, NameId, Natural, StrId, Terms as _};
 
 /// The value of a literal, with its type: two are equal where the normal forms `matchValueKey?` compares are.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum MatchValue {
-    Nat(BigUint),
-    Int(BigInt),
+    Nat(Natural),
+    Int(Integer),
     /// A `Fin n`: `n` and the value.
-    Fin(BigUint, BigUint),
+    Fin(Natural, Natural),
     /// A `BitVec w`: `w` and the value.
-    BitVec(u32, BigUint),
+    BitVec(u32, Natural),
     /// A `UInt8` to `UInt64`: its type and the value.
-    UInt(NameId, BigUint),
+    UInt(NameId, Natural),
     Char(u32),
     Str(StrId),
     /// A `Float`'s or `Float32`'s bits (`normMatchValue`).
@@ -58,7 +56,7 @@ pub(super) fn match_value<C: ArenaCtx>(
     if let Some(a) = match_app_meta(chk, e, "Char.ofNat", 1) {
         return Ok(from_expr(chk, a[0])?.map(|n| {
             // `Char.ofNat`: `'A'` for a number that is no character's.
-            let c = u32::try_from(&n).ok().and_then(char::from_u32);
+            let c = n.to_u32().and_then(char::from_u32);
             MatchValue::Char(c.unwrap_or('A') as u32)
         }));
     }
@@ -74,13 +72,13 @@ pub(super) fn match_value<C: ArenaCtx>(
 }
 
 /// `OfNat.ofNat ty n _`'s value, by the head of `whnfD ty`.
-fn numeral<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId, n: BigUint) -> R<Option<MatchValue>> {
+fn numeral<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId, n: Natural) -> R<Option<MatchValue>> {
     let ty = crate::funinfo::default_whnf(chk, ty)?;
     let ExprView::Const(c, _) = chk.st.expr_view(chk.st.app_head(ty)) else {
         return Ok(None);
     };
     if c == C::static_name(chk, "Int") {
-        return Ok(Some(MatchValue::Int(BigInt::from(n))));
+        return Ok(Some(MatchValue::Int(Integer::from(n))));
     }
     for (name, bits) in [("UInt8", 8), ("UInt16", 16), ("UInt32", 32), ("UInt64", 64)] {
         if c == C::static_name(chk, name) {
@@ -101,22 +99,22 @@ fn numeral<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId, n: BigUint) -> R<O
     if !fin {
         return Ok(bit_vec(&size, &n));
     }
-    Ok((size != BigUint::ZERO).then(|| {
-        let v = n % &size;
+    Ok((size != Natural::ZERO).then(|| {
+        let v = &n % &size;
         MatchValue::Fin(size, v)
     }))
 }
 
 /// `BitVec.ofNat w v`, for a width `isSafeBitVecWidth` allows.
-fn bit_vec(w: &BigUint, v: &BigUint) -> Option<MatchValue> {
-    let w = u32::try_from(w).ok()?;
+fn bit_vec(w: &Natural, v: &Natural) -> Option<MatchValue> {
+    let w = w.to_u32()?;
     Some(MatchValue::BitVec(w, low_bits(v, w)))
 }
 
 /// `v % 2 ^ bits`
-fn low_bits(v: &BigUint, bits: u32) -> BigUint {
-    if v.bits() <= u64::from(bits) {
+fn low_bits(v: &Natural, bits: u32) -> Natural {
+    if v.bits() <= bits as usize {
         return v.clone();
     }
-    v % (BigUint::from(1u32) << bits)
+    v % &(&Natural::ONE << bits as usize)
 }

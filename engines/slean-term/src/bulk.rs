@@ -353,13 +353,14 @@ impl Store {
 
     /// Finishes a bulk load of the expressions `0..n`: checks that every id is written
     /// and refers only to smaller ids, computes the cached data in id order and builds
-    /// the hash index on `threads` threads. Fails if a check fails or if two
-    /// expressions are identical (the store then must not be used).
+    /// the hash index on `threads` threads. Fails if a check fails (the store then must not be
+    /// used).
     #[cfg(test)]
     pub(crate) fn bulk_finish_exprs(&self, n: u32, threads: usize) -> Result<(), String> {
         self.bulk_publish_exprs(n);
         self.bulk_build_exprs(0, n)?;
-        self.bulk_index_exprs_and_publish(n, threads)
+        self.bulk_index_exprs_and_publish(n, threads);
+        Ok(())
     }
 
     /// Declares the expressions below `hi` written: no thread writes them any more. A
@@ -582,17 +583,17 @@ impl Store {
     }
 
     /// Ends a bulk load of the expressions `0..n`, all built ([`Store::bulk_build_exprs`]):
-    /// builds the hash index on `threads` threads (failing if two expressions are
-    /// identical; the store then must not be used) and makes the expressions visible.
-    pub fn bulk_index_exprs_and_publish(&self, n: u32, threads: usize) -> Result<(), String> {
+    /// builds the hash index on `threads` threads and makes the expressions visible. Expressions
+    /// that are identical stay as many as they are, each with its id: a term is then found by one of
+    /// them, and as terms are compared by what they are, a second one costs only sharing.
+    pub fn bulk_index_exprs_and_publish(&self, n: u32, threads: usize) {
         let built = self.bulk_built();
         assert_eq!(built, n, "expressions {built}..{n} are not built");
-        self.bulk_index_exprs(n, threads.max(1))?;
+        self.bulk_index_exprs(n, threads.max(1));
         self.data.next[K_EXPR].store(n, Ordering::Release);
-        Ok(())
     }
 
-    fn bulk_index_exprs(&self, n: u32, threads: usize) -> Result<(), String> {
+    fn bulk_index_exprs(&self, n: u32, threads: usize) {
         let shards = &self.index[K_EXPR];
         let nshards = shards.len();
         let data = &self.data;
@@ -621,54 +622,27 @@ impl Store {
                 .collect()
         });
         let buckets = &buckets;
-        let dup: Vec<Option<String>> = slean_base::sync::scope(|s| {
-            let hs: Vec<_> = (0..threads)
-                .map(|t| {
-                    s.spawn(move || {
-                        let mut sh = t;
-                        while sh < nshards {
-                            let mut table = shards[sh].lock();
-                            let total: usize = buckets.iter().map(|b| b[sh].len()).sum();
-                            table.reserve(total, |&id| exprs.get(id).hash_cold(|| data.cold(id)));
-                            for b in buckets {
-                                for &[id, lo, hi] in &b[sh] {
-                                    let hash = u64::from(lo) | (u64::from(hi) << 32);
-                                    // Exports are deduplicated by the exporter, and a
-                                    // missed duplicate costs only sharing, since equality
-                                    // is structural: debug builds check every insert,
-                                    // release builds one in 64 (the index is most of the
-                                    // read's time on large exports). Paths other than
-                                    // bulk loading always check.
-                                    if (cfg!(debug_assertions) || id % 64 == 0)
-                                        && let node = exprs.get(id)
-                                        && let cold = data.cold(id)
-                                        && let Some(&other) = table.find(hash, |&o| {
-                                            exprs.get(o).same(|| data.cold(o), node, cold)
-                                        })
-                                    {
-                                        return Some(format!(
-                                            "expressions {other} and {id} are identical"
-                                        ));
-                                    }
-                                    table.insert_unique(hash, id, |&o| {
-                                        exprs.get(o).hash_cold(|| data.cold(o))
-                                    });
-                                }
+        slean_base::sync::scope(|s| {
+            for t in 0..threads {
+                s.spawn(move || {
+                    let mut sh = t;
+                    while sh < nshards {
+                        let mut table = shards[sh].lock();
+                        let total: usize = buckets.iter().map(|b| b[sh].len()).sum();
+                        table.reserve(total, |&id| exprs.get(id).hash_cold(|| data.cold(id)));
+                        for b in buckets {
+                            for &[id, lo, hi] in &b[sh] {
+                                let hash = u64::from(lo) | (u64::from(hi) << 32);
+                                table.insert_unique(hash, id, |&o| {
+                                    exprs.get(o).hash_cold(|| data.cold(o))
+                                });
                             }
-                            sh += threads;
                         }
-                        None
-                    })
-                })
-                .collect();
-            hs.into_iter()
-                .map(|h| h.join().expect("index thread"))
-                .collect()
+                        sh += threads;
+                    }
+                });
+            }
         });
-        match dup.into_iter().flatten().next() {
-            Some(e) => Err(e),
-            None => Ok(()),
-        }
     }
 }
 
@@ -889,7 +863,7 @@ mod tests {
                         s.bulk_build_exprs(lo, hi).expect("build");
                     }
                 });
-                s.bulk_index_exprs_and_publish(n, 2).expect("index");
+                s.bulk_index_exprs_and_publish(n, 2);
                 for i in 0..n {
                     let (want, got) = (one.expr(ExprId(i)), s.expr(ExprId(i)));
                     assert_eq!(got.hash(), want.hash(), "term {i}, ranges of {step}");
@@ -946,7 +920,7 @@ mod tests {
                     }
                 });
                 assert_eq!(s.bulk_built(), n);
-                s.bulk_index_exprs_and_publish(n, 2).expect("index");
+                s.bulk_index_exprs_and_publish(n, 2);
                 for i in 0..n {
                     let (want, got) = (one.expr(ExprId(i)), s.expr(ExprId(i)));
                     assert_eq!(got.hash(), want.hash(), "term {i}, ranges of {step}");
@@ -1056,8 +1030,10 @@ mod tests {
         assert_eq!(bulk.published(), mid);
     }
 
+    /// spec 014 FR21: a file may write one expression twice. Both are loaded, each at its id, and a
+    /// lookup finds the first.
     #[test]
-    fn bulk_reports_a_duplicate_in_debug_builds() {
+    fn an_expression_loaded_twice_is_found_once() {
         // The application `Nat #0` again, at a new id.
         let r = Store::new();
         let terms = reference(&r);
@@ -1068,12 +1044,16 @@ mod tests {
             .find(|&e| matches!(r.expr_view(e), ExprView::App(f, _) if r.expr(f).kind() == ExprKind::Const))
             .expect("an application of the constant");
         let dup = raw_of(&r, app, &pos);
+        let (first, second) = (ExprId(pos(app)), ExprId(terms.len() as u32));
         for reserve in [false, true] {
-            let (_, res) = bulk(reserve, &[dup]);
-            if cfg!(debug_assertions) {
-                let e = res.expect_err("a duplicate");
-                assert!(e.contains("identical"), "{e}");
-            }
+            let (s, res) = bulk(reserve, &[dup]);
+            res.expect("bulk load");
+            let s = s.freeze();
+            let ExprView::App(f, x) = s.expr_view(second) else {
+                panic!("the application again");
+            };
+            assert_eq!(s.expr_view(first), s.expr_view(second));
+            assert_eq!(s.local().mk_app(f, x), first);
         }
     }
 }

@@ -533,57 +533,6 @@ fn finh(v: &Nat) -> Fin {
     Fin::mk(v.clone())
 }
 
-/// The limbs of a natural number, least significant first.
-fn limbs(n: &Nat) -> Vec<u64> {
-    match n.to_u64() {
-        Some(v) => vec![v],
-        None => n.limbs().map(|l| l.to_vec()).unwrap_or_default(),
-    }
-}
-
-/// `Nat.land`, `Nat.lor` or `Nat.xor` (lean.h's `lean_nat_land`, …).
-fn nat_bitwise(a: &Nat, b: &Nat, f: fn(u64, u64) -> u64, and: bool) -> Nat {
-    let (la, lb) = (limbs(a), limbs(b));
-    let len = if and {
-        la.len().min(lb.len())
-    } else {
-        la.len().max(lb.len())
-    };
-    let v: Vec<u64> = (0..len)
-        .map(|i| {
-            f(
-                la.get(i).copied().unwrap_or(0),
-                lb.get(i).copied().unwrap_or(0),
-            )
-        })
-        .collect();
-    Nat::from_limbs(&v)
-}
-
-/// `Nat.shiftRight a s` (`lean_nat_shiftr`).
-fn nat_shiftr(a: &Nat, s: &Nat) -> Nat {
-    let Some(s) = s.to_u64() else {
-        return Nat::small(0);
-    };
-    let la = limbs(a);
-    let (q, r) = ((s / 64) as usize, (s % 64) as u32);
-    if q >= la.len() {
-        return Nat::small(0);
-    }
-    let src = &la[q..];
-    let mut v = Vec::with_capacity(src.len());
-    for i in 0..src.len() {
-        let lo = src[i] >> r;
-        let hi = if r == 0 {
-            0
-        } else {
-            src.get(i + 1).copied().unwrap_or(0) << (64 - r)
-        };
-        v.push(lo | hi);
-    }
-    Nat::from_limbs(&v)
-}
-
 /// `BitVec.clz x`: v4.37's compiled form is `BitVec.clzFast` (`clz` is noncomputable there, `@[csimp]
 /// clz_eq_clzFast`): `w` on zero, else `w` minus the bit length of `x.toNat`.
 pub(crate) fn bv_clz(
@@ -712,11 +661,11 @@ pub(crate) fn bin_op(op: BinOp, a: &Val, b: &Val) -> Option<Val> {
             Mul => a.mul(b),
             Div => a.div(b),
             Mod => a.modulo(b),
-            And => nat_bitwise(a, b, |x, y| x & y, true),
-            Or => nat_bitwise(a, b, |x, y| x | y, false),
-            Xor => nat_bitwise(a, b, |x, y| x ^ y, false),
+            And => a.land(b),
+            Or => a.lor(b),
+            Xor => a.lxor(b),
             ShiftLeft => nat_shiftl(a, b),
-            ShiftRight => nat_shiftr(a, b),
+            ShiftRight => a.shiftr(b),
         }),
         (Val::Int(a), Val::Int(b)) => Val::Int(match op {
             Add => a.add(b),
@@ -1074,10 +1023,7 @@ pub fn eval_log2(d: &mut DSimpM<'_>, a: &Expr, max_exponent: &Nat) -> Res<DResul
     if n > slean_rt::nat::pow(&Nat::small(2), max_exponent) {
         return Ok(rfl());
     }
-    step(
-        d,
-        &Val::Nat(slean_init::arith::init::data::nat::log2::log2(&n)),
-    )
+    step(d, &Val::Nat(n.log2()))
 }
 
 /// `evalPow maxExponent α β a b`: `evalPowNat` for a `Nat` exponent (any literal base),

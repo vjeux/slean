@@ -944,14 +944,13 @@ pub mod entries {
     /// does; any other type panics with Lean's message and gives `default` (`.nat 0`).
     #[lean_obj::lean_export("Lean.Compiler.LCNF.LitValue.impureTypeScalarNumLit", boxed)]
     pub fn lit_value_impure_type_scalar_num_lit(e: &Expr, n: &Nat) -> LitValue {
-        use crate::compiler::lcnf::constant_fold::nat_to_u64_wrapping;
         use lean_types::init::prelude::NameView;
         use lean_types::lean::expr::ExprView;
         if let ExprView::Const { decl_name, us } = e.view() {
             if us.is_nil() {
                 if let NameView::Str { pre, str } = decl_name.view() {
                     if matches!(pre.view(), NameView::Anonymous) {
-                        let v = || nat_to_u64_wrapping(n);
+                        let v = || n.low_u64();
                         match str.as_str() {
                             "UInt8" => return LitValue::uint8(v() as u8),
                             "UInt16" => return LitValue::uint16(v() as u16),

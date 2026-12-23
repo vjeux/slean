@@ -20,12 +20,6 @@ fn lean_beq<K: HashEq>(a: &Lean<K>, b: &Lean<K>) -> bool {
     K::lean_beq(a.as_obj(), b.as_obj())
 }
 
-/// `instance : Hashable Nat := ⟨UInt64.ofNat⟩`: the number modulo 2^64.
-fn hash_nat(n: &Nat) -> u64 {
-    n.to_u64()
-        .unwrap_or_else(|| n.limbs().and_then(|l| l.first().copied()).unwrap_or(0))
-}
-
 /// `HeadIndex.hash`
 #[lean_obj::lean_export("Lean.HeadIndex.hash", boxed, slot)]
 pub fn hash(i: &HeadIndex) -> u64 {
@@ -34,7 +28,7 @@ pub fn hash(i: &HeadIndex) -> u64 {
         HeadIndexView::Mvar { mvar_id } => mix_hash(13, lean_hash(mvar_id)),
         HeadIndexView::Const { const_name } => mix_hash(17, lean_hash(const_name)),
         HeadIndexView::Proj { struct_name, idx } => {
-            mix_hash(19, mix_hash(lean_hash(struct_name), hash_nat(idx)))
+            mix_hash(19, mix_hash(lean_hash(struct_name), idx.low_u64()))
         }
         HeadIndexView::Lit { lit_val } => mix_hash(23, lean_hash(lit_val)),
         HeadIndexView::Sort => 29,

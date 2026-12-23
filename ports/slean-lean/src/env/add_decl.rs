@@ -12,13 +12,6 @@ use lean_types::lean::environment::{Exception, LeanEnvironment};
 type LOption<T> = lean_types::Option<T>;
 type Except<E, A> = lean_types::init::prelude::Except<E, A>;
 
-/// `Nat.toUSize n`: the low bits.
-fn to_usize(n: &Nat) -> usize {
-    match n.to_u64() {
-        Some(v) => v as usize,
-        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0) as usize,
-    }
-}
 fn opt_name(s: &str) -> Name {
     crate::data::data::options::name(s)
 }
@@ -29,7 +22,7 @@ fn skip_kernel_tc(opts: &Options) -> bool {
 /// `(Core.getMaxHeartbeats opts).toUSize`: `maxHeartbeats` thousands.
 fn max_heartbeats(opts: &Options) -> usize {
     let n = crate::data::data::options::get_nat(opts, &opt_name("maxHeartbeats"), 200000);
-    to_usize(&n.mul(&Nat::small(1000)))
+    n.mul(&Nat::small(1000)).low_u64() as usize
 }
 /// `kernelMaxRecDepth opts` (private, Lean/AddDecl.lean): `maxRecDepth`, or 0 (no limit) when it
 /// does not fit a `USize`.

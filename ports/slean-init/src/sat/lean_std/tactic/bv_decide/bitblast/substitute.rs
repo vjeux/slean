@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use crate::arith::num::test_bit;
 use lean_obj::{Nat, Value};
 use lean_types::init::prelude::{BitVec, BitVecApi, FinApi};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
@@ -172,7 +173,7 @@ impl<A: AtomSubstitution> Subst<'_, A> {
             BVPredView::GetLsbD { w, expr, idx } => {
                 let x = self.expr(w, expr);
                 match Self::constant(&x) {
-                    Some(a) => c::logical_const_override(ev::test_bit(&a, idx)),
+                    Some(a) => c::logical_const_override(test_bit(&a, idx)),
                     None => {
                         c::logical_literal_override(BVPred::get_lsb_d(w.clone(), x, idx.clone()))
                     }

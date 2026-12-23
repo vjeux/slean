@@ -6,8 +6,9 @@
 
 use super::{Res, Simp, SimpHost, dsimp, get_proof, mk_const, simp, with_new_lemmas};
 use crate::Checker;
+use crate::R;
+use crate::defeq::eqv;
 use rustc_hash::FxHashSet;
-use slean_kernel::R;
 use slean_kernel::walk::{self, Walk};
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
@@ -238,7 +239,7 @@ fn aux<C: SimpHost>(
         // A fixed `have`: its value `dsimp`ed, the body simplified.
         let val2 = dsimp(chk, s, val)?;
         // `val != val'`: Lean's `==` on terms (`Expr.eqv`), binder names and infos aside.
-        let v_modified = !crate::defeq::eqv(chk, val, val2);
+        let v_modified = !eqv(chk, val, val2);
         let v2 = if v_modified {
             chk.abstract_fvars(val2, xs)
         } else {
@@ -275,7 +276,7 @@ fn aux<C: SimpHost>(
     }
     // A `have` that is not fixed: its value and the body simplified.
     let r = simp(chk, s, val)?;
-    let (v2, val_modified, vproof) = if unchanged(chk, &r, val) {
+    let (v2, val_modified, vproof) = if eqv(chk, r.expr, val) {
         (v, false, eq_refl(chk, hinfo.level, t, v))
     } else {
         let val2 = r.expr;
@@ -342,7 +343,7 @@ fn body<C: SimpHost>(
 ) -> R<SimpHaveResult> {
     let expr_type = chk.abstract_fvars(info.body_type, xs);
     let r = simp(chk, s, info.body)?;
-    if unchanged(chk, &r, info.body) {
+    if eqv(chk, r.expr, info.body) {
         let proof = eq_refl(chk, info.level, expr_type, e);
         return Ok(SimpHaveResult {
             expr: e,
@@ -461,6 +462,7 @@ pub(super) fn simp_have_telescope<C: SimpHost>(
     let id = mk_const(chk, "id", &[LevelId::ZERO]);
     let inner = chk.st.mk_apps(id, &[inner_prop, r.proof]);
     let proof = chk.st.mk_apps(id, &[outer_prop, inner]);
+    C::simp_check_have(chk, [r.expr_result, proof])?;
     Ok(Res {
         expr: r.expr_result,
         proof: Some(proof),

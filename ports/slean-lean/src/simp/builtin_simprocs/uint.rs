@@ -34,14 +34,6 @@ crate::static_name! {
     N_USIZE_TO_NAT_OF_NAT_OF_LT_32 = "USize.toNat_ofNat_of_lt_32";
 }
 
-/// The low 64 bits of `n`.
-pub(super) fn nat_low_u64(n: &Nat) -> u64 {
-    match n.to_u64() {
-        Some(v) => v,
-        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
-    }
-}
-
 /// One of the fixed-width unsigned types.
 #[derive(Clone, Copy)]
 pub(super) struct Ty {
@@ -61,7 +53,7 @@ impl Ty {
         }
     }
     fn of_nat_val(self, n: &Nat) -> u64 {
-        nat_low_u64(n) & self.mask()
+        n.low_u64() & self.mask()
     }
     /// `toExpr v` through the compiled `ToExpr` instance of the type.
     fn to_expr(self, v: u64) -> Expr {

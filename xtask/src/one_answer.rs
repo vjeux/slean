@@ -140,8 +140,8 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "package-files",
         asks: "where does a package keep what it builds?",
-        owner: &["ports/slean-lake/src/config"],
-        words: &[Is(".lake"), Starts(".lake/")],
+        owner: &["engines/slean-base/src/layout.rs"],
+        words: &[Is(".lake"), Starts(".lake/"), Starts("/.lake/")],
     },
     Question {
         name: "module-files",

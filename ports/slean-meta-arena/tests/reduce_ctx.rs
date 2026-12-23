@@ -128,7 +128,7 @@ impl ReduceCtx for Meta {
         chk: &mut Checker<'_, Self>,
         e: ExprId,
         _: bool,
-    ) -> slean_kernel::R<Option<ExprId>> {
+    ) -> slean_meta_arena::R<Option<ExprId>> {
         if let Some(&(target, own)) = chk.ctx.reduce_by_whnf.get(&e) {
             chk.ctx.beats.set(chk.ctx.beats.get() + own);
             return chk.whnf(target).map(Some);
@@ -144,7 +144,7 @@ impl ReduceCtx for Meta {
         self.beats.set(self.beats.get() + n);
     }
 
-    fn delta(chk: &mut Checker<'_, Self>, e: ExprId) -> slean_kernel::R<Delta> {
+    fn delta(chk: &mut Checker<'_, Self>, e: ExprId) -> slean_meta_arena::R<Delta> {
         if let Some(&n) = chk.ctx.charge.get(&e) {
             chk.ctx.beats.set(chk.ctx.beats.get() + n);
         }

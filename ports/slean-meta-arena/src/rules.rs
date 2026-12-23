@@ -3,6 +3,7 @@
 //! this file and the same callers, so that merging main into a branch cannot change one of them
 //! unseen (spec 036 FR11): a rule that starts to differ moves here.
 
+use crate::R;
 use crate::defeq::{LB, implicit_config_traced, is_expr_def_eq_aux};
 use crate::infer::{
     ArrowProp, is_always_zero, is_never_zero, is_proof_quick, type_former_type_level,
@@ -11,12 +12,10 @@ use crate::simp::{self, SimpHost};
 use crate::simp_arith::{from_expr, match_app_meta, of_nat_value};
 use crate::synth::SynthHost;
 use crate::{ArenaCtx, Checker, Config, FxHashSet, ReduceCtx, Transparency};
-use num_bigint::BigUint;
-use num_traits::ToPrimitive as _;
-use slean_kernel::R;
 use slean_term::decl::RecursorVal;
 use slean_term::{
-    BinderInfo, ExprId, ExprView, LevelId, LevelView, LevelsId, NameId, Terms as _, TermsMut as _,
+    BinderInfo, ExprId, ExprView, Integer, LevelId, LevelView, LevelsId, NameId, Natural,
+    Terms as _, TermsMut as _,
 };
 
 mod match_value;
@@ -111,9 +110,13 @@ impl FloatLit {
     /// (`Float.ofScientific`, `Float32.ofScientific`, v4.37.0's `src/Init/Data/OfScientific.lean`): the
     /// nearest one, ties to even, which is what Rust's parser gives; past the range that
     /// `UnpackedFloat.ofScientific` tests first, infinity or zero.
-    fn of_scientific(m: &BigUint, negative: bool, e: &BigUint, single: bool) -> FloatLit {
+    fn of_scientific(m: &Natural, negative: bool, e: &Natural, single: bool) -> FloatLit {
         let past = 1u64 << if single { 8 } else { 11 };
-        let past = if negative { past + m.bits() } else { past + 1 };
+        let past = if negative {
+            past + m.bits() as u64
+        } else {
+            past + 1
+        };
         let decimal = match e.to_u64().filter(|&e| e < past) {
             _ if m.bits() == 0 => "0".to_string(),
             Some(e) if negative => format!("{m}e-{e}"),
@@ -164,7 +167,7 @@ fn unsigned_float_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Opt
     for (name, single) in [("Float", false), ("Float32", true)] {
         if let Some((n, _)) = of_nat_value(chk, e, name)? {
             // `Float.ofNat n`: `OfScientific.ofScientific n false 0`.
-            let zero = BigUint::ZERO;
+            let zero = Natural::ZERO;
             return Ok(Some(FloatLit::of_scientific(&n, false, &zero, single)));
         }
     }
@@ -615,7 +618,7 @@ pub(crate) fn relation_is_of<C: ArenaCtx>(
 pub(crate) fn negated_numeral<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
-) -> R<Option<num_bigint::BigInt>> {
+) -> R<Option<Integer>> {
     crate::simp_arith::int_from_expr(chk, e)
 }
 
@@ -626,15 +629,15 @@ pub(crate) const NORMAL_EQ_STAYS: bool = false;
 /// `reduceShiftLeft`'s `a <<< n` (v4.37.0's `src/Lean/Meta/WHNF.lean`), none where `checkShiftLeft` refuses it.
 pub(crate) fn shift_left<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
-    a: &BigUint,
-    n: &BigUint,
-) -> Option<BigUint> {
+    a: &Natural,
+    n: &Natural,
+) -> Option<Natural> {
     C::check_shift_left(chk, a, n).then(|| C::nat_shift_left(a, n))
 }
 
 /// Whether the runtime computes `2 ^ n` and `1 <<< n`, or ends the process: `checkExponent` and `checkShiftLeft`
 /// refuse such an `n` since v4.37.0 (`src/Lean/Util/SafeExponentiation.lean`), whatever their options say.
-pub fn fits_the_runtime(n: &BigUint) -> bool {
+pub fn fits_the_runtime(n: &Natural) -> bool {
     n.bits() <= 32
 }
 
@@ -642,7 +645,7 @@ pub fn fits_the_runtime(n: &BigUint) -> bool {
 /// refuse to take a literal's constructor (`Config.stringLitToCtor`).
 pub fn string_lit_ctor<C: ReduceCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
     if !chk.ctx.string_lit_to_ctor() {
-        return crate::throw_string_lit_to_ctor();
+        return C::throw_string_lit_to_ctor(chk);
     }
     Ok(chk.string_lit_to_constructor(e))
 }
@@ -650,14 +653,14 @@ pub fn string_lit_ctor<C: ReduceCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<E
 #[cfg(test)]
 mod tests {
     use super::FloatLit;
-    use num_bigint::BigUint;
+    use super::Natural;
 
     /// spec 036 FR11: a literal's value is the nearest float, ties to even, down to the smallest one, and
     /// infinity or zero past every float (as Lean v4.37.0's `Float.ofScientific` gives them).
     #[test]
     fn a_float_literal_is_the_nearest_float() {
         let lit = |m: u64, negative: bool, e: u32, single| {
-            FloatLit::of_scientific(&BigUint::from(m), negative, &BigUint::from(e), single)
+            FloatLit::of_scientific(&Natural::from(m), negative, &Natural::from(e), single)
         };
         let double = |x: f64| FloatLit::Double(x.to_bits());
         let single = |x: f32| FloatLit::Single(x.to_bits());

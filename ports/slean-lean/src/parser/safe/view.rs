@@ -388,14 +388,8 @@ pub fn ordered_list_item_view_of(stx: &Syntax) -> Option<OrderedListItemView> {
 pub fn ordered_list_item_number(marker: &Syntax) -> Option<Nat> {
     let d = verso_delimiter(marker);
     let digits: String = d.chars().take_while(|c| c.is_ascii_digit()).collect();
-    // `String.toNat?` rejects the empty string
-    if digits.is_empty() {
-        return None;
-    }
-    let ten = Nat::small(10);
-    Some(digits.bytes().fold(Nat::small(0), |acc, b| {
-        acc.mul(&ten).add(&Nat::small((b - b'0') as usize))
-    }))
+    // (`String.toNat?`: none without a digit)
+    Nat::from_decimal(digits.as_bytes())
 }
 
 /// `DescItemView.of`.

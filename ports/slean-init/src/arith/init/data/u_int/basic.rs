@@ -5,14 +5,13 @@
 //! overridden at runtime: lean4#7887). The port computes the same wrapped power by squaring over
 //! the bits of `n`, in `O(log n)` multiplications.
 
-use crate::arith::num::{bit_len, test_bit};
+use crate::arith::num::test_bit;
 use lean_obj::Nat;
 
 /// `x ^ n` wrapping at the width of `T`, by squaring.
 pub(crate) fn wrapping_pow<T: Copy>(x: T, n: &Nat, one: T, mul: impl Fn(T, T) -> T) -> T {
     let mut r = one;
-    let bits = bit_len(n);
-    for i in (0..bits).rev() {
+    for i in (0..n.bits()).rev() {
         r = mul(r, r);
         if test_bit(n, &crate::arith::num::nat(i)) {
             r = mul(r, x);

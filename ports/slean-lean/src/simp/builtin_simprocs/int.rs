@@ -160,7 +160,7 @@ fn reduce_nat_core(
 
 /// `Int.pow b n`: `Int.ofNat (m ^ n)` on `m ≥ 0`, else the signed power of `natAbs`.
 fn int_pow(b: &Int, n: &Nat) -> Int {
-    let p = super::nat::nat_pow(&b.nat_abs(), n);
+    let p = b.nat_abs().pow(n);
     if *b >= Int::from_i64(0) {
         Int::of_nat(&p)
     } else if n.modulo(&Nat::small(2)).is_zero() {

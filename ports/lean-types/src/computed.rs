@@ -92,15 +92,6 @@ fn name_id_hash(o: &Obj) -> u64 {
     mix_hash(0, o.ctor().map_or(1723, |c| c.u64(0)))
 }
 
-/// `UInt64.ofNat n` (`hash n`): the low 64 bits.
-#[inline]
-fn nat_low_u64(n: &Nat) -> u64 {
-    match n.to_u64() {
-        Some(v) => v,
-        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
-    }
-}
-
 /// `Level.data u`: the word at scalar offset 0, or `zero`'s.
 #[inline]
 pub fn level_data(u: &Level) -> u64 {
@@ -151,7 +142,7 @@ fn ctor_level<const N: usize>(tag: u8, fields: [Obj; N], data: u64) -> Level {
 
 /// `Expr.bvar deBruijnIndex`: `mkData (mixHash 7 (hash idx)) (idx + 1)`.
 pub fn expr_bvar(idx: Nat) -> Expr {
-    let h = mix_hash(7, nat_low_u64(&idx));
+    let h = mix_hash(7, idx.low_u64());
     let range = match idx.to_u64() {
         Some(i) if i < MAX_LOOSE_BVAR_RANGE => i + 1,
         // `idx + 1` past the range, so `Expr.mkData`'s panic.
@@ -303,7 +294,7 @@ pub fn expr_mdata(m: KVMap, e: Expr) -> Expr {
 pub fn expr_proj(s: Name, i: Nat, e: Expr) -> Expr {
     let de = e.data();
     let d = depth(de) + 1;
-    let si = mix_hash(23, mix_hash(name_hash(&s), nat_low_u64(&i)));
+    let si = mix_hash(23, mix_hash(name_hash(&s), i.low_u64()));
     let h = mix_hash32(si as u32, de as u32) as u64;
     let data = node_data(h, range(de), d, de);
     ctor_expr(11, [s.into_obj(), i.into_obj(), e.into_obj()], data)

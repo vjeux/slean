@@ -1558,19 +1558,15 @@ pub fn harness_key(kind: &str, version: u64, side: H) -> KeyBuilder {
     k
 }
 
-/// spec 015 FR21 / spec 031: the variables an item of Lean's tests adds to slean's side.
-/// Lake's own tests check stock Lake's outputs exactly (the precompiled `.so` files, plugins in
-/// setup files), which slean promises only under `SLEAN_TUNE=precompile=clang`; its native
-/// precompilation has a check of its own (`cargo xtask lake-precompile-check`; perf-daemon,
-/// Dec 13).
+/// spec 040 FR50: the variables an item of Lean's tests adds to slean's side. One of Lake's own asserts that the shared
+/// libraries of precompiled modules lie in the build directory, which slean makes only under
+/// `SLEAN_TUNE=precompile=clang` (spec 015 FR21; DIFFERENCES.md, "No native code from files"), and some that
+/// modules' files are `.olean` ones ([`OLEAN_ITEMS`]). All others run as a user's builds do.
 pub fn item_slean_env(id: &str) -> &'static [(&'static str, &'static str)] {
-    const CLANG: (&str, &str) = ("SLEAN_TUNE", "precompile=clang");
-    const OLEAN: (&str, &str) = ("SLEAN_PACK", "0");
-    match (id.starts_with("tests/lake/"), OLEAN_ITEMS.contains(&id)) {
-        (true, true) => &[CLANG, OLEAN],
-        (true, false) => &[CLANG],
-        (false, true) => &[OLEAN],
-        (false, false) => &[],
+    match id {
+        "tests/lake/tests/precompileLink" => &[("SLEAN_TUNE", "precompile=clang")],
+        id if OLEAN_ITEMS.contains(&id) => &[("SLEAN_PACK", "0")],
+        _ => &[],
     }
 }
 

@@ -55,6 +55,8 @@ pub(crate) struct State {
     /// 0 while the session runs; [`OVER`] once its run was over, [`LEFT`] once it left; or how it was
     /// stopped before that: 1 + the status, or 257 + the signal. Written once.
     how: AtomicU32,
+    /// Whether a thread of the session has said why it ends, or is saying it.
+    said: AtomicBool,
     /// Whether a thread of the session stays where it is for good, with what it holds.
     stuck: AtomicBool,
     /// What became of the thread that runs the session: 0, [`DONE`] or [`LOST`].
@@ -76,6 +78,7 @@ impl State {
     pub(crate) const fn new() -> State {
         State {
             how: AtomicU32::new(0),
+            said: AtomicBool::new(false),
             stuck: AtomicBool::new(false),
             main: AtomicU8::new(0),
             runner: OnceLock::new(),
@@ -208,15 +211,25 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
     // Before the session ends, so that whoever ends it lets go of nothing.
     state.stuck.store(true, Ordering::Release);
     STOPPED.fetch_add(1, Ordering::Relaxed);
-    // The first failure is how the session ended. A task that goes on after its run was over (FR39)
-    // ends nothing and says nothing: its process would be gone.
-    if !matches!(state.how.load(Ordering::Acquire), OVER | LEFT) {
+    // The first failure is how the session ended. A task that goes on after its run was over (FR39), and one that
+    // fails after the first or beside it, ends nothing and says nothing: its process would be gone.
+    let is_over = matches!(state.how.load(Ordering::Acquire), OVER | LEFT);
+    let is_first = !is_over && !state.said.swap(true, Ordering::AcqRel);
+    if is_first {
         s.last_words(message, matches!(how, Stop::Exit(_)));
-        state.end(match how {
-            Stop::Exit(code) => 1 + u32::from(code),
-            Stop::Signal(signal) => 257 + u32::from(signal),
-        });
     }
+    // (How it ended is known before this thread, which may be the one that runs the session, is lost. The first says it
+    // in a moment, unless it can't: nobody reads its standard error, or its stack ended as it said it, and it's this
+    // very thread.)
+    let mut waits = if is_first { 0 } else { 2000 };
+    while waits > 0 && state.how.load(Ordering::Acquire) == 0 {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        waits -= 1;
+    }
+    state.end(match how {
+        Stop::Exit(code) => 1 + u32::from(code),
+        Stop::Signal(signal) => 257 + u32::from(signal),
+    });
     if MAIN.try_with(Cell::get).unwrap_or(false) {
         state.main.store(LOST, Ordering::Release);
     }

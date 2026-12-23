@@ -57,7 +57,8 @@ pub fn held(m: &Obj) -> Option<(Held, String)> {
     let lib = path(&crate::config::package::lean_lib_dir(md::module_pkg(m)));
     let olean = path(&md::olean_file(m.clone()));
     let name = dotted(&lib, &olean)?;
-    Some((slean_pack::held::find(&lib, &name)?, name))
+    let held = slean_pack::held::find(&lib, &name)?;
+    Some((held, name))
 }
 
 /// spec 017 DEC-12: module `m`, whose outputs were removed, out of the package pack holding it, if one
