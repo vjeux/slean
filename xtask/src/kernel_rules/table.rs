@@ -596,7 +596,7 @@ pub(super) const RULES: &[Rule] = &[
     },
     Rule {
         name: "the arguments of one definition are compared first when its hints are a height",
-        by: "equations",
+        by: "histories of one check",
         places: &[(
             "nbe/conv.rs",
             "if matches!(ht, ReducibilityHints::Regular(_))",
@@ -605,7 +605,7 @@ pub(super) const RULES: &[Rule] = &[
     },
     Rule {
         name: "of two definitions the higher unfolds first",
-        by: "equations",
+        by: "rules met rarely",
         places: &[(
             "nbe/conv.rs",
             "match compare_hints(ht, hs) {",
@@ -614,7 +614,7 @@ pub(super) const RULES: &[Rule] = &[
     },
     Rule {
         name: "a projection is reduced before the other side unfolds",
-        by: "equations",
+        by: "rules met rarely",
         places: &[(
             "nbe/conv.rs",
             "if let Some(s2) = self.unfold_proj_app(*s_n)? {",
@@ -625,7 +625,7 @@ pub(super) const RULES: &[Rule] = &[
     },
     Rule {
         name: "numbers are computed in a comparison of closed terms alone",
-        by: "equations",
+        by: "rules met rarely",
         places: &[(
             "nbe/conv.rs",
             "if self.eager || (!self.open(*t_n) && !self.open(*s_n)) {",
@@ -943,7 +943,7 @@ pub(super) const RULES: &[Rule] = &[
     },
     Rule {
         name: "a theorem unfolds",
-        by: "questions",
+        by: "rules met rarely",
         places: &[(
             "nbe/whnf.rs",
             "ConstantInfo::Thm(x) => (ReducibilityHints::Opaque, x.cval.level_params.len()),",
