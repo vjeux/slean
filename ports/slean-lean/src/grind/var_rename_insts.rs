@@ -9,8 +9,8 @@ use lean_obj::{Obj, Value as _};
 /// (`instAndThenVarCollector._lam_0`).
 #[lean_obj::lean_export("Lean.Meta.Grind.instAndThenVarCollector._lam_0")]
 pub fn inst_and_then_var_collector_lam_0(c1: Obj, c2: Obj, s: Obj) -> Obj {
-    let s = Closure::from_obj(c1).apply1(s);
-    Closure::from_obj(c2).apply2(Obj::boxed(0), s)
+    let s = Closure::from_obj(c1).into_apply1(s);
+    Closure::from_obj(c2).into_apply2(Obj::boxed(0), s)
 }
 
 /// `instance : CoeFun VarRename (fun _ => Var → Var) where coe := fun s x => s.map[x]?.getD 0`

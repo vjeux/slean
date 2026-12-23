@@ -757,7 +757,7 @@ pub fn elab_idbg_core(
             LOption::some(cancel_tk.clone()),
             desc,
         )?;
-        let task_act = Closure::from_obj(f).apply1(unit());
+        let task_act = Closure::from_obj(f).into_apply1(unit());
         let task = lean_types::externs::init::system::io::base_io_as_task::<
             lean_types::lean::language::basic::SnapshotTree,
         >(task_act, nat(0));

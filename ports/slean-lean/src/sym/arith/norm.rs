@@ -3077,7 +3077,7 @@ impl Visit<'_> {
     fn discharge(&self, d: &mut SimpM<'_>, p: Expr) -> Res<Option<Expr>> {
         use lean_types::lean::meta::sym::simp::discharger::{DischargeResult, DischargeResultView};
         let r = <lean_obj::closure::Closure as Value>::from_obj(self.disch.clone())
-            .call(d, vec![p.into_obj()])
+            .into_call(d, vec![p.into_obj()])
             .map_err(Exception::from_obj)?;
         Ok(match DischargeResult::from_obj(r).view() {
             DischargeResultView::Solved { proof, .. } => Some(proof.clone()),
@@ -4079,7 +4079,7 @@ pub fn norm_comm_ring_modify(
     f: lean_obj::Obj,
 ) -> Res<lean_obj::Obj> {
     let f = lean_obj::closure::Closure::from_obj(f);
-    modify_comm_ring(d, |r| CommRing::from_obj(f.apply1(r.into_obj())))?;
+    modify_comm_ring(d, |r| CommRing::from_obj(f.into_apply1(r.into_obj())))?;
     Ok(lean_obj::Obj::boxed(0))
 }
 
@@ -4112,7 +4112,7 @@ pub fn norm_comm_semiring_modify(
     f: lean_obj::Obj,
 ) -> Res<lean_obj::Obj> {
     let f = lean_obj::closure::Closure::from_obj(f);
-    modify_comm_semiring(d, |r| CommSemiring::from_obj(f.apply1(r.into_obj())))?;
+    modify_comm_semiring(d, |r| CommSemiring::from_obj(f.into_apply1(r.into_obj())))?;
     Ok(lean_obj::Obj::boxed(0))
 }
 
@@ -4146,7 +4146,7 @@ pub fn norm_ring_modify(
     f: lean_obj::Obj,
 ) -> Res<lean_obj::Obj> {
     let f = lean_obj::closure::Closure::from_obj(f);
-    modify_ring(d, |r| Ring::from_obj(f.apply1(r.into_obj())))?;
+    modify_ring(d, |r| Ring::from_obj(f.into_apply1(r.into_obj())))?;
     Ok(lean_obj::Obj::boxed(0))
 }
 
@@ -4180,7 +4180,7 @@ pub fn norm_semiring_modify(
     f: lean_obj::Obj,
 ) -> Res<lean_obj::Obj> {
     let f = lean_obj::closure::Closure::from_obj(f);
-    modify_semiring(d, |r| Semiring::from_obj(f.apply1(r.into_obj())))?;
+    modify_semiring(d, |r| Semiring::from_obj(f.into_apply1(r.into_obj())))?;
     Ok(lean_obj::Obj::boxed(0))
 }
 

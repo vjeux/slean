@@ -162,7 +162,8 @@ pub mod exports {
         let p = lean_obj::closure::Closure::from_obj(p);
         super::any(&s, |k, v| {
             lean_types::Boxed::<bool>::from_obj(
-                p.apply(vec![k.clone().into_obj(), v.clone().into_obj()]),
+                p.clone()
+                    .into_apply(vec![k.clone().into_obj(), v.clone().into_obj()]),
             )
             .get()
         })

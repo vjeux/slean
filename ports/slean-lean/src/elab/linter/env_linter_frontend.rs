@@ -597,7 +597,7 @@ pub fn lint_core(
         for decl in enabled {
             // `act : MetaM (Option MessageData) := linter.test decl`.
             let act = Closure::from_obj(linter.to_env_linter().test().clone())
-                .apply1(decl.clone().into_obj());
+                .into_apply1(decl.clone().into_obj());
             let act = lean_obj::Shared::new(act);
             // `fun _ => act |>.run' Elab.Command.mkMetaContext`.
             let thunk =
@@ -622,7 +622,7 @@ pub fn lint_core(
                 thunk.into_obj(),
                 lean_types::Option::none(),
             )?;
-            let eio = Closure::from_obj(f).apply1(lean_obj::Obj::boxed(0));
+            let eio = Closure::from_obj(f).into_apply1(lean_obj::Obj::boxed(0));
             // `EIO.asTask`: the action's exception becomes the task's `Except.error` (`toBaseIO`).
             let task = ::lean_obj::retype(slean_init::system::init::system::io::eio_as_task(
                 eio.into_obj(),

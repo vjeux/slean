@@ -122,7 +122,7 @@ pub fn with_fun_types_go(
     let idx = i.to_u64().map(|i| i as usize);
     let Some(value) = idx.and_then(|i| values.get(i).cloned()) else {
         return lean_obj::closure::Closure::from_obj(k)
-            .call(m, vec![res.into_obj()])
+            .into_call(m, vec![res.into_obj()])
             .map_err(Exception::from_obj);
     };
     let (ctx, xs, body) = crate::elab::port_util::lambda_telescope_ctx(m, value, false)?;

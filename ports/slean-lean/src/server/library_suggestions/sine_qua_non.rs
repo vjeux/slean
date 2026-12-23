@@ -97,7 +97,7 @@ pub fn triggers_of(
     let f = lean_obj::closure::Closure::from_obj(frequency);
     let consts: Vec<Name> = consts.iter().cloned().collect();
     pairs_array(triggers_of_with(
-        &|n| Nat::from_obj(f.apply1(n.clone().into_obj())),
+        &|n| Nat::from_obj(f.clone().into_apply1(n.clone().into_obj())),
         deny_list,
         &consts,
         max_tolerance,

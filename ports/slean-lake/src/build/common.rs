@@ -2362,7 +2362,7 @@ pub fn add_pure_trace(
     state: Obj,
 ) -> Obj {
     let mut m = JobM::of(fetch, pkg, stack, store, ctx, state);
-    let h = Closure::cast_ref(&compute_hash).apply1(a.clone());
+    let h = Closure::from_obj(compute_hash).into_apply1(a.clone());
     let hash = Boxed::<u64>::cast_ref(&h).get();
     let s = Closure::cast_ref(to_string.as_obj()).apply1(a);
     let s = LString::cast_ref(&s);
@@ -3417,7 +3417,12 @@ pub fn get_outputs_ref_q(functor: impl Value, inst: Obj, pkg: Obj) -> Obj {
     })
     .into_obj();
     let map = functor.as_obj().ctor().expect("a Functor").field(0).clone();
-    lean_obj::closure::Closure::cast_ref(&map).apply(vec![Obj::boxed(0), Obj::boxed(0), f, inst])
+    lean_obj::closure::Closure::from_obj(map).into_apply(vec![
+        Obj::boxed(0),
+        Obj::boxed(0),
+        f,
+        inst,
+    ])
 }
 
 /// `Lake.SavedTrace.replayOrFetchIfUpToDate inputHash self` (deprecated): `replayCachedIfUpToDate`.
@@ -3475,7 +3480,7 @@ pub fn cache_artifact_m(
         args[0].ctor().expect("a Workspace").field(2).clone()
     })
     .into_obj();
-    let cache = Closure::cast_ref(&map).apply(vec![
+    let cache = Closure::from_obj(map).into_apply(vec![
         Obj::boxed(0),
         Obj::boxed(0),
         lake_cache,
@@ -3497,7 +3502,7 @@ pub fn cache_artifact_m(
         Closure::cast_ref(ls.get()).apply2(Obj::boxed(0), save)
     })
     .into_obj();
-    Closure::cast_ref(&bind).apply(vec![Obj::boxed(0), Obj::boxed(0), cache, k])
+    Closure::from_obj(bind).into_apply(vec![Obj::boxed(0), Obj::boxed(0), cache, k])
 }
 
 /// `SavedTrace.replayIfUpToDate'.replay log` (`log.replay` in `JobM`): each entry of the saved log

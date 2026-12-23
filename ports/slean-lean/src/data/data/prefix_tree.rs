@@ -21,11 +21,13 @@ pub(crate) type Cmp = Rc<dyn Fn(&Obj, &Obj) -> Ordering>;
 
 /// `cmp a b` as an `Ordering` (`lt`, `eq`, `gt` are 0, 1, 2).
 pub(crate) fn closure_cmp(cmp: Closure) -> Cmp {
-    Rc::new(move |a, b| match cmp.apply2(a.clone(), b.clone()).unbox() {
-        Some(0) => Ordering::Less,
-        Some(1) => Ordering::Equal,
-        _ => Ordering::Greater,
-    })
+    Rc::new(
+        move |a, b| match cmp.clone().into_apply2(a.clone(), b.clone()).unbox() {
+            Some(0) => Ordering::Less,
+            Some(1) => Ordering::Equal,
+            _ => Ordering::Greater,
+        },
+    )
 }
 
 fn node(v: Obj, m: Obj) -> Obj {
@@ -181,8 +183,8 @@ fn fold_node(d: &Dict, f: &Obj, t: &Obj, acc: Obj) -> Obj {
         lean_obj::LArray::from_vec(children).into_obj(),
     ];
     d.bind_with(x, caps, |c, acc| {
-        let children = lean_obj::LArray::<Obj>::from_obj(c[2].clone());
-        Dict::of(&c[0]).fold_with(children, 0, acc, vec![c[1].clone()], step)
+        let children = lean_obj::LArray::<Obj>::from_obj(c[2].take());
+        Dict::of(&c[0]).fold_with(children, 0, acc, vec![c[1].take()], step)
     })
 }
 /// `foldMatchingM cmp t k init f`: the values under the node of `k`, or `pure init` when it is
@@ -212,7 +214,7 @@ fn keys(k: &List<Obj>) -> Vec<Obj> {
 pub(crate) fn ignore_acc(f: Closure) -> Closure {
     Closure::from_fn_with(vec![f.into_obj()], 2, |c, mut args| {
         args.pop();
-        Closure::cast_ref(&c[0]).apply1(args.pop().unwrap())
+        Closure::from_obj(c[0].take()).into_apply1(args.pop().unwrap())
     })
 }
 

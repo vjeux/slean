@@ -2406,7 +2406,7 @@ fn build_info_fetch(info: Obj) -> Closure {
         let fetch = args.remove(0);
         let mut all = vec![info.get().clone()];
         all.extend(args);
-        Closure::cast_ref(&fetch).apply(all)
+        Closure::from_obj(fetch).into_apply(all)
     })
 }
 

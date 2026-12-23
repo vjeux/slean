@@ -1,6 +1,8 @@
 //! `Init.Control.State` (src/Init/Control/State.lean): `StateT`'s operations, over the inner
 //! monad's dictionary.
 
+use crate::core_data::init::control::dict::{app1, pure_fn};
+use crate::core_data::init::control::state;
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{
@@ -22,8 +24,7 @@ pub fn get(inst: Monad<Obj>, s: Obj) -> Obj {
 /// `StateT.modifyGet f s`: `pure (f s)`.
 #[lean_obj::lean_export("StateT.modifyGet", erased = [0, 1, 3], red_arg(x2, x4, x5))]
 pub fn modify_get(inst: Monad<Obj>, f: Obj, s: Obj) -> Obj {
-    let r = Closure::cast_ref(&f).apply1(s);
-    pure(&inst, r)
+    pure(&inst, app1(f, s))
 }
 
 /// `StateT.run' x s`: `(·.1) <$> x s`, the value without the final state.
@@ -32,8 +33,7 @@ pub fn run_prime(inst: Functor<Obj>, x: Obj, s: Obj) -> Obj {
     let fst = Closure::from_fn_with(vec![], 1, |_, args| {
         Prod::<Obj, Obj>::cast_ref(&args[0]).fst().clone()
     });
-    let xs = Closure::cast_ref(&x).apply1(s);
-    Closure::cast_ref(inst.map()).apply4(Obj::boxed(0), Obj::boxed(0), fst.into_obj(), xs)
+    Closure::cast_ref(inst.map()).apply4(Obj::boxed(0), Obj::boxed(0), fst.into_obj(), app1(x, s))
 }
 
 /// `x >>= k` in the inner monad (its erased type arguments first).
@@ -50,27 +50,19 @@ pub fn state_pure(inst: Monad<Obj>, a: Obj, s: Obj) -> Obj {
 /// `StateT.bind x f s`: `do let (a, s) ← x s; f a s`.
 #[lean_obj::lean_export("StateT.bind", erased = [0, 1, 3, 4], red_arg(x2, x5, x6, x7))]
 pub fn state_bind(inst: Monad<Obj>, x: Obj, f: Obj, s: Obj) -> Obj {
-    let xs = Closure::cast_ref(&x).apply1(s);
-    let k = Closure::from_fn_with(vec![f], 1, |caps, args| {
-        let p = Prod::<Obj, Obj>::cast_ref(&args[0]);
-        Closure::cast_ref(&caps[0]).apply2(p.fst().clone(), p.snd().clone())
+    let k = Closure::from_fn_with([f], 1, |caps, mut args| {
+        state::bind_lam_0(caps[0].take(), args.remove(0))
     });
-    bind(&inst, xs, k)
+    bind(&inst, app1(x, s), k)
 }
 
 /// `StateT.map f x s`: `do let (a, s) ← x s; pure (f a, s)`.
 #[lean_obj::lean_export("StateT.map", erased = [0, 1, 3, 4], red_arg(x2, x5, x6, x7))]
 pub fn state_map(inst: Monad<Obj>, f: Obj, x: Obj, s: Obj) -> Obj {
-    let xs = Closure::cast_ref(&x).apply1(s);
-    let k = Closure::from_fn_with(vec![inst.as_obj().clone(), f], 1, |caps, args| {
-        let p = Prod::<Obj, Obj>::cast_ref(&args[0]);
-        let b = Closure::cast_ref(&caps[1]).apply1(p.fst().clone());
-        pure(
-            Monad::<Obj>::cast_ref(&caps[0]),
-            Prod::<Obj, Obj>::new(b, p.snd().clone()).into_obj(),
-        )
+    let k = Closure::from_fn_with([f, pure_fn(inst.as_obj())], 1, |caps, mut args| {
+        state::map_lam_0(caps[0].take(), caps[1].take(), args.remove(0))
     });
-    bind(&inst, xs, k)
+    bind(&inst, app1(x, s), k)
 }
 
 /// `StateT.set s' _`: `pure (⟨⟩, s')`.
@@ -85,11 +77,8 @@ pub fn set(inst: Monad<Obj>, s_new: Obj, _s: &Obj) -> Obj {
 /// `StateT.lift t s`: `do let a ← t; pure (a, s)`.
 #[lean_obj::lean_export("StateT.lift", erased = [0, 1, 3], red_arg(x2, x4, x5))]
 pub fn lift(inst: Monad<Obj>, t: Obj, s: Obj) -> Obj {
-    let k = Closure::from_fn_with(vec![inst.as_obj().clone(), s], 1, |caps, args| {
-        pure(
-            Monad::<Obj>::cast_ref(&caps[0]),
-            Prod::<Obj, Obj>::new(args[0].clone(), caps[1].clone()).into_obj(),
-        )
+    let k = Closure::from_fn_with([s, pure_fn(inst.as_obj())], 1, |caps, mut args| {
+        state::lift_lam_0(caps[0].take(), caps[1].take(), args.remove(0))
     });
     bind(&inst, t, k)
 }
@@ -97,5 +86,5 @@ pub fn lift(inst: Monad<Obj>, t: Obj, s: Obj) -> Obj {
 /// `StateT.run x s`: `x s`.
 #[lean_obj::lean_export("StateT.run", erased = [0, 1, 2], red_arg(x3, x4))]
 pub fn run(x: Obj, s: Obj) -> Obj {
-    Closure::cast_ref(&x).apply1(s)
+    app1(x, s)
 }

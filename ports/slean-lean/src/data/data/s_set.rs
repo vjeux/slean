@@ -30,7 +30,7 @@ pub fn contains(beq: BEq<Obj>, hash: Hashable<Obj>, s: Obj, a: Obj) -> bool {
 pub fn for_m(beq: &BEq<Obj>, hash: &Hashable<Obj>, inst: Monad<Obj>, s: Obj, f: Obj) -> Obj {
     let g = Closure::from_fn_with(vec![f], 2, |c, mut args| {
         args.pop();
-        Closure::cast_ref(&c[0]).apply1(args.pop().unwrap())
+        Closure::from_obj(c[0].take()).into_apply1(args.pop().unwrap())
     });
     s_map::for_m(beq, hash, inst, Map::from_obj(s), g.into_obj())
 }
@@ -46,7 +46,7 @@ pub fn fold(beq: &BEq<Obj>, hash: &Hashable<Obj>, f: Obj, init: Obj, s: Obj) -> 
         args.pop();
         let a = args.pop().unwrap();
         let d = args.pop().unwrap();
-        Closure::cast_ref(&c[0]).apply2(d, a)
+        Closure::from_obj(c[0].take()).into_apply2(d, a)
     });
     s_map::fold(beq, hash, g.into_obj(), init, Map::from_obj(s))
 }

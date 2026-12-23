@@ -48,7 +48,7 @@ fn fmt_name(n: &Name) -> Format {
         .get()
         .clone()
         .into_obj();
-    Format::from_obj(lean_obj::closure::Closure::from_obj(inst).apply1(n.clone().into_obj()))
+    Format::from_obj(lean_obj::closure::Closure::from_obj(inst).into_apply1(n.clone().into_obj()))
 }
 
 /// `ppGoal.shouldShowLetValue tactic e`.

@@ -328,8 +328,8 @@ fn with_env_pure(
     let pure = inst_monad.to_applicative().to_pure().pure().clone();
     let mut caps = caps;
     caps.push(pure);
-    let k = Closure::from_fn_with(caps, 1, move |caps, args| {
-        let env = LeanEnvironment::from_obj(args[0].clone());
+    let k = Closure::from_fn_with(caps, 1, move |caps, mut args| {
+        let env = LeanEnvironment::from_obj(args[0].take());
         let n = caps.len();
         let v = f(&caps[..n - 1], env);
         Closure::cast_ref(&caps[n - 1]).apply2(lean_obj::Obj::boxed(0), v)

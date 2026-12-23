@@ -5113,8 +5113,8 @@ pub fn resolve_dotted_ident_fn_with_forall_body(
 ) -> Result<Obj> {
     let ty = crate::meta::whnf::whnf_core_unfolding_annotations(m.inner_mut(), ty)?;
     if !matches!(ty.view(), lean_types::lean::expr::ExprView::ForallE { .. }) {
-        return Closure::cast_ref(&k)
-            .call(m, vec![ty.into_obj()])
+        return Closure::from_obj(k)
+            .into_call(m, vec![ty.into_obj()])
             .map_err(Exception::from_obj);
     }
     let body_k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(2, move |m, a| {
@@ -6059,14 +6059,14 @@ pub fn resolve_dotted_ident_fn_go(
                         prev.into_obj(),
                     ],
                     1,
-                    |m, caps, a| {
+                    |m, caps, mut a| {
                         resolve_dotted_ident_fn_go(
                             m,
-                            Name::from_obj(caps[0].clone()),
-                            List::from_obj(caps[1].clone()),
-                            Expr::from_obj(a[0].clone()),
-                            Expr::from_obj(caps[2].clone()),
-                            LArray::from_obj(caps[3].clone()),
+                            Name::from_obj(caps[0].take()),
+                            List::from_obj(caps[1].take()),
+                            Expr::from_obj(a[0].take()),
+                            Expr::from_obj(caps[2].take()),
+                            LArray::from_obj(caps[3].take()),
                         )
                         .map_err(|e| e.into_obj())
                     },

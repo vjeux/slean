@@ -904,7 +904,8 @@ pub mod lean_exe_config_lams {
     pub fn native_facets_get(cfg: Obj, should_export: u8) -> Obj {
         let f = crate::config::lean_config::proj_get_obj(&cfg, 6);
         drop(cfg);
-        lean_obj::closure::Closure::cast_ref(&f).apply(vec![Obj::boxed(usize::from(should_export))])
+        lean_obj::closure::Closure::from_obj(f)
+            .into_apply(vec![Obj::boxed(usize::from(should_export))])
     }
 
     /// `nativeFacets`'s default (`_proj._redArg._lam_3`), eta-expanded:

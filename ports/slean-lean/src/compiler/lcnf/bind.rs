@@ -328,7 +328,7 @@ pub mod entries {
     fn lean_cont(f: Obj) -> impl FnMut(&mut CompilerM<'_>, FVarId) -> Res<Code> {
         move |m, fvar_id| {
             Closure::from_obj(f.clone())
-                .call(m, vec![fvar_id.into_obj()])
+                .into_call(m, vec![fvar_id.into_obj()])
                 .map(Code::from_obj)
                 .map_err(Exception::from_obj)
         }
@@ -365,14 +365,14 @@ pub mod entries {
     /// `instMonadCodeBindReaderT._lam_0 f ctx fvarId`: `f fvarId ctx`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadCodeBindReaderT._redArg._lam_0")]
     pub fn reader_t_lam_0(f: Obj, ctx: Obj, fvar_id: Obj) -> Obj {
-        Closure::from_obj(f).apply(vec![fvar_id, ctx])
+        Closure::from_obj(f).into_apply(vec![fvar_id, ctx])
     }
 
     /// `instMonadCodeBindReaderT._lam_1 inst pu c f ctx`: `inst.codeBind c (fun fvarId => f fvarId ctx)`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadCodeBindReaderT._redArg._lam_1", boxed)]
     pub fn reader_t_lam_1(inst: Obj, pu: u8, c: Obj, f: Obj, ctx: Obj) -> Obj {
         let k = reader_t_lam_0_pap(f, ctx).into_obj();
-        Closure::from_obj(inst).apply(vec![Obj::boxed(pu as usize), c, k])
+        Closure::from_obj(inst).into_apply(vec![Obj::boxed(pu as usize), c, k])
     }
 
     /// `instMonadCodeBindStateRefT'OfSTWorld`: `codeBind c f sref := c.bind fun fvarId => f fvarId sref`.
@@ -388,7 +388,7 @@ pub mod entries {
         "Lean.Compiler.LCNF.instMonadCodeBindStateRefT'OfSTWorld._redArg._lam_0"
     )]
     pub fn state_ref_t_lam_0(f: Obj, sref: Obj, fvar_id: Obj) -> Obj {
-        Closure::from_obj(f).apply(vec![fvar_id, sref])
+        Closure::from_obj(f).into_apply(vec![fvar_id, sref])
     }
 
     #[lean_obj::lean_export(
@@ -397,6 +397,6 @@ pub mod entries {
     )]
     pub fn state_ref_t_lam_1(inst: Obj, pu: u8, c: Obj, f: Obj, sref: Obj) -> Obj {
         let k = state_ref_t_lam_0_pap(f, sref).into_obj();
-        Closure::from_obj(inst).apply(vec![Obj::boxed(pu as usize), c, k])
+        Closure::from_obj(inst).into_apply(vec![Obj::boxed(pu as usize), c, k])
     }
 }

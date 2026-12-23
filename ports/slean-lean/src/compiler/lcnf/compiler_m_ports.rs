@@ -1015,7 +1015,7 @@ pub mod m_entries {
         let ctx = Context::mk(phase, config);
         let (r, _) = lean_obj::monad::Layer::run(&ctx, s, m.reborrow(), |m2| {
             let mut m3 = m2.reborrow();
-            Closure::cast_ref(&x).call(&mut m3, vec![])
+            Closure::from_obj(x).into_call(&mut m3, vec![])
         });
         r.map_err(Exception::from_obj)
     }

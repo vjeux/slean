@@ -118,7 +118,7 @@ pub fn k_facet_config_run(
     a6: Obj,
 ) -> Obj {
     let fetch = cfg.ctor().expect("a KFacetConfig").field(1).clone();
-    lean_obj::closure::Closure::cast_ref(&fetch).apply(vec![
+    lean_obj::closure::Closure::from_obj(fetch).into_apply(vec![
         info,
         a1,
         a2.as_obj().clone(),

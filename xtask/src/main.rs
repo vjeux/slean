@@ -41,6 +41,7 @@ mod glue_symbols;
 mod grammar_gen;
 mod grammar_gen_init;
 mod grammar_gen_pp;
+mod handed_on;
 mod ide_smoke;
 mod incr_check;
 mod incr_lake;

@@ -82,7 +82,7 @@ pub fn freshen_lctx_user_names_since_idx(
     let set = lean_obj::closure::Closure::from_fn_with(
         vec![lean_obj::Value::into_obj(lctx)],
         1,
-        |caps, _| caps[0].clone(),
+        |caps, _| caps[0].take(),
     );
     m.set_mctx(crate::data::vocab::metavar_context::modify_expr_mvar_lctx(
         mctx,
@@ -673,8 +673,8 @@ pub fn lift_simp_m(
     let m: &mut MetaM<'_> = v.inner_mut();
     let (r, s1) = lean_obj::monad::Layer::run(&simp_ctx, s0, m.reborrow(), |layer| {
         let mut sm = lean_obj::monad::ReaderLayer::new(&methods, layer.reborrow());
-        lean_obj::closure::Closure::cast_ref(&x)
-            .call(&mut sm, vec![])
+        lean_obj::closure::Closure::from_obj(x)
+            .into_call(&mut sm, vec![])
             .map_err(lean_types::lean::exception::Exception::from_obj)
     });
     let a = r?;
@@ -740,7 +740,7 @@ pub mod exports {
         let ctx = ctx.with_jps(jps.into_obj());
         let k = lean_obj::closure::Closure::from_obj(k);
         v.with_ctx(&ctx, |v| {
-            k.call(v, vec![])
+            k.into_call(v, vec![])
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }

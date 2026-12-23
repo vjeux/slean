@@ -59,7 +59,7 @@ fn delab_panic_t<T: lean_obj::Value>(
     );
     let inst = ::lean_obj::retype(crate::pp::delab_consts::inst_inhabited_delab_m());
     let act: Obj = lean_types::externs::init::prelude::panic_core(&inst, msg);
-    let r = lean_obj::closure::Closure::from_obj(act).call(m, Vec::new());
+    let r = lean_obj::closure::Closure::from_obj(act).into_call(m, Vec::new());
     match r {
         Ok(v) => Ok(T::from_obj(v)),
         Err(e) => Err(Exception::from_obj(e)),
@@ -508,7 +508,7 @@ pub mod entries4 {
             m,
             |m| {
                 lean_obj::closure::Closure::from_obj(d)
-                    .call(m, Vec::new())
+                    .into_call(m, Vec::new())
                     .map(TSyntax::from_obj)
                     .map_err(Exception::from_obj)
             },
@@ -671,7 +671,7 @@ pub fn with_over_app(m: &mut DelabM<'_>, arity: usize, x: Obj) -> Result<TSyntax
     }
     let run = |m: &mut DelabM<'_>, d: &Obj| {
         lean_obj::closure::Closure::from_obj(d.clone())
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map(TSyntax::from_obj)
             .map_err(Exception::from_obj)
     };
@@ -3371,7 +3371,7 @@ pub mod entries20 {
         super::with_fn_ref_when_tag_app_fns(m, move |m| match lean_obj::closure::Closure::from_obj(
             d,
         )
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         {
             Ok(v) => Ok(TSyntax::from_obj(v)),
             Err(e) => Err(Exception::from_obj(e)),
@@ -3680,7 +3680,7 @@ pub fn try_unexpand(
     stx: &Syntax,
 ) -> Result<Syntax, Exception> {
     for f in fs {
-        let res = lean_obj::closure::Closure::from_obj(f.clone()).apply3(
+        let res = lean_obj::closure::Closure::from_obj(f.clone()).into_apply3(
             stx.clone().into_obj(),
             r.clone().into_obj(),
             Obj::boxed(0),
@@ -3934,7 +3934,7 @@ pub fn delab_app(m: &mut DelabM<'_>) -> RS {
 /// Runs a compiled `(insertExplicit : Bool) → Delab` closure.
 fn run_head_closure(m: &mut DelabM<'_>, f: &Obj, insert_explicit: bool) -> RS {
     match lean_obj::closure::Closure::from_obj(f.clone())
-        .call(m, vec![Obj::boxed(insert_explicit as usize)])
+        .into_call(m, vec![Obj::boxed(insert_explicit as usize)])
     {
         Ok(v) => Ok(TSyntax::from_obj(v)),
         Err(e) => Err(Exception::from_obj(e)),
@@ -3943,7 +3943,7 @@ fn run_head_closure(m: &mut DelabM<'_>, f: &Obj, insert_explicit: bool) -> RS {
 
 /// Runs a compiled `Delab` closure.
 fn run_delab_closure(m: &mut DelabM<'_>, f: &Obj) -> RS {
-    match lean_obj::closure::Closure::from_obj(f.clone()).call(m, Vec::new()) {
+    match lean_obj::closure::Closure::from_obj(f.clone()).into_call(m, Vec::new()) {
         Ok(v) => Ok(TSyntax::from_obj(v)),
         Err(e) => Err(Exception::from_obj(e)),
     }
@@ -5740,8 +5740,8 @@ pub mod entries_sig {
             m,
             explicit,
             Box::new(move |m: &mut DelabM<'_>| {
-                Closure::cast_ref(&d)
-                    .call(m, Vec::new())
+                Closure::from_obj(d)
+                    .into_call(m, Vec::new())
                     .map_err(Exception::from_obj)
             }),
         )
@@ -5807,9 +5807,9 @@ pub mod entries_binders {
     use super::*;
     use lean_obj::closure::Closure;
 
-    fn call(k: &Obj, m: &mut DelabM<'_>, args: Vec<Obj>) -> Result<Obj, Exception> {
-        Closure::cast_ref(k)
-            .call(m, args)
+    fn call(k: Obj, m: &mut DelabM<'_>, args: Vec<Obj>) -> Result<Obj, Exception> {
+        Closure::from_obj(k)
+            .into_call(m, args)
             .map_err(Exception::from_obj)
     }
 
@@ -5834,7 +5834,7 @@ pub mod entries_binders {
             prop,
             &mut |m, names, dep, body| {
                 let r = call(
-                    &delab_group,
+                    delab_group.clone(),
                     m,
                     vec![
                         LArray::from_vec(names).into_obj(),
@@ -5877,7 +5877,7 @@ pub mod entries_binders {
             &hs,
             i.to_small().unwrap_or(usize::MAX),
             var_names.iter().cloned().collect(),
-            &mut |m, vs| call(&x, m, vec![names_array(vs)]),
+            &mut |m, vs| call(x.clone(), m, vec![names_array(vs)]),
         )
     }
 
@@ -5898,7 +5898,7 @@ pub mod entries_binders {
             &hs,
             i.to_small().unwrap_or(usize::MAX),
             var_names.iter().cloned().collect(),
-            &mut |m, vs| call(&x, m, vec![names_array(vs)]),
+            &mut |m, vs| call(x.clone(), m, vec![names_array(vs)]),
         )
     }
 
@@ -5945,11 +5945,11 @@ pub mod entries_binders {
                     slean_init::core_data::init::prelude::syntax_get_id(stx_n.raw()),
                 );
                 let cur2 = cur_names.push(stx_n.raw().clone());
-                let body = call(&delab_body, m, vec![all2.clone().into_obj()])?;
+                let body = call(delab_body, m, vec![all2.clone().into_obj()])?;
                 Ok((all2, cur2, body))
             })?;
             let r = call(
-                &delab_group,
+                delab_group,
                 m,
                 vec![
                     all2.into_obj(),
@@ -5987,7 +5987,7 @@ pub mod entries_binders {
                 crate::pp::delab_basic::with_sub_expr_at(m, b, pos, delab)
             })?;
             let x = with_app_fn(m, |m| with_app_arg(m, delab))?;
-            let r = call(&k, m, vec![x.into_obj(), y.into_obj()])?;
+            let r = call(k.clone(), m, vec![x.into_obj(), y.into_obj()])?;
             Ok(TSyntax::from_obj(r))
         })
     }

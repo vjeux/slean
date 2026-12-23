@@ -104,7 +104,7 @@ fn lean_config_string(
         vec![stx.into_obj()],
         0,
         |m, caps, _| {
-            slean_lean::pp::pretty_printer::pp_module(m, TSyntax::from_obj(caps[0].clone()))
+            slean_lean::pp::pretty_printer::pp_module(m, TSyntax::from_obj(caps[0].take()))
                 .map(Value::into_obj)
                 .map_err(Value::into_obj)
         },

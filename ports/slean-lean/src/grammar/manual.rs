@@ -262,7 +262,7 @@ pub mod aux_lams {
         x: lean_obj::Obj,
     ) -> lean_obj::Obj {
         use lean_obj::Value as _;
-        let s = lean_obj::closure::Closure::from_obj(collect_kinds).apply1(x);
+        let s = lean_obj::closure::Closure::from_obj(collect_kinds).into_apply1(x);
         let parse_failure = crate::lean_globals::lean::doc_string::syntax::PARSE_FAILURE_KIND
             .get()
             .clone();

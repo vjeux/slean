@@ -1360,7 +1360,7 @@ pub fn modify_lctx(m: &mut MetaM<'_>, id: &MVarId, f: impl FnOnce(LocalContext) 
         return;
     };
     let new = f(decl.lctx().clone());
-    let set = Closure::from_fn_with(vec![new.into_obj()], 1, |c, _| c[0].clone());
+    let set = Closure::from_fn_with(vec![new.into_obj()], 1, |c, _| c[0].take());
     m.modify_mctx(|mctx| {
         crate::data::vocab::metavar_context::modify_expr_mvar_lctx(mctx, id.clone(), set.into_obj())
     });

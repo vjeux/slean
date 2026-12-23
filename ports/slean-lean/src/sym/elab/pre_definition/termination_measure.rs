@@ -162,11 +162,11 @@ pub fn elab(
         Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(caps, 0, |m, caps, _| {
             elab_core(
                 m,
-                Name::from_obj(caps[0].clone()),
-                Expr::from_obj(caps[1].clone()),
-                Nat::from_obj(caps[2].clone()),
-                Nat::from_obj(caps[3].clone()),
-                TerminationBy::from_obj(caps[4].clone()),
+                Name::from_obj(caps[0].take()),
+                Expr::from_obj(caps[1].take()),
+                Nat::from_obj(caps[2].take()),
+                Nat::from_obj(caps[3].take()),
+                TerminationBy::from_obj(caps[4].take()),
             )
             .map(|t| t.into_obj())
             .map_err(|e| e.into_obj())
@@ -235,10 +235,10 @@ fn elab_core(
         Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(caps, 0, |m, caps, _| {
             telescope_and_body(
                 m,
-                Expr::from_obj(caps[0].clone()),
+                Expr::from_obj(caps[0].take()),
                 Nat::cast_ref(&caps[1]).to_small().unwrap_or(usize::MAX),
-                Nat::from_obj(caps[2].clone()),
-                TerminationBy::from_obj(caps[3].clone()),
+                Nat::from_obj(caps[2].take()),
+                TerminationBy::from_obj(caps[3].take()),
             )
             .map(|e| e.into_obj())
             .map_err(|e| e.into_obj())
@@ -284,11 +284,11 @@ fn telescope_and_body(
                 let xs = LArray::<Expr>::from_obj(args.pop().expect("the binders' variables"));
                 binders_body(
                     m,
-                    LArray::from_obj(caps[0].clone()),
+                    LArray::from_obj(caps[0].take()),
                     xs,
                     ty3,
-                    Nat::from_obj(caps[1].clone()),
-                    TerminationBy::from_obj(caps[2].clone()),
+                    Nat::from_obj(caps[1].take()),
+                    TerminationBy::from_obj(caps[2].take()),
                 )
                 .map(|e| e.into_obj())
                 .map_err(|e| e.into_obj())
@@ -314,7 +314,7 @@ fn binders_body(
         Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(caps, 0, |m, caps, _| {
             crate::elab::term::term_elab_m::elab_term_ensuring_type(
                 m,
-                Syntax::from_obj(caps[0].clone()),
+                Syntax::from_obj(caps[0].take()),
                 LOption::none(),
                 true,
                 true,
@@ -455,9 +455,9 @@ fn delab_go(measure: TerminationMeasure, n: Nat, vars: LArray<Syntax>) -> Closur
         |m, caps, _| {
             go(
                 m,
-                TerminationMeasure::from_obj(caps[0].clone()),
-                Nat::from_obj(caps[1].clone()),
-                LArray::from_obj(caps[2].clone()),
+                TerminationMeasure::from_obj(caps[0].take()),
+                Nat::from_obj(caps[1].take()),
+                LArray::from_obj(caps[2].take()),
             )
             .map(|s| s.into_obj())
             .map_err(|e| e.into_obj())
@@ -489,8 +489,8 @@ fn go(
             let vars = LArray::<Syntax>::cast_ref(&caps[2]).clone().push(id);
             go(
                 m,
-                TerminationMeasure::from_obj(caps[0].clone()),
-                Nat::from_obj(caps[1].clone()),
+                TerminationMeasure::from_obj(caps[0].take()),
+                Nat::from_obj(caps[1].take()),
                 vars,
             )
             .map(|s| s.into_obj())

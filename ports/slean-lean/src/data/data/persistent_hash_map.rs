@@ -250,7 +250,7 @@ pub fn erase(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, k: Obj) -> PMap {
 /// `f` as a function on `Option β`.
 fn option_fn(f: Closure) -> impl FnOnce(Option<Obj>) -> Option<Obj> {
     move |o| {
-        let r = f.apply1(LOption::<Obj>::from_option(o).into_obj());
+        let r = f.into_apply1(LOption::<Obj>::from_option(o).into_obj());
         LOption::<Obj>::from_obj(r).get().cloned()
     }
 }
@@ -450,7 +450,7 @@ pub fn contains(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, k: Obj) -> bool {
 pub fn foldl(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, map: PMap, f: Obj, init: Obj) -> Obj {
     let f = Closure::from_obj(f);
     raw::foldl(map.as_obj(), init, |acc, k, v| {
-        f.apply3(acc, k.clone(), v.clone())
+        f.clone().into_apply3(acc, k.clone(), v.clone())
     })
 }
 /// `toList m`: the pairs consed in `foldl`'s order (so the last visited comes first).
@@ -549,7 +549,7 @@ pub fn for_m(inst: Monad<Obj>, _beq: &BEq<Obj>, _hash: &Hashable<Obj>, map: PMap
     let g = Closure::from_fn_with(vec![f], 3, |c, mut args| {
         let v = args.pop().unwrap();
         let k = args.pop().unwrap();
-        Closure::cast_ref(&c[0]).apply2(k, v)
+        Closure::from_obj(c[0].take()).into_apply2(k, v)
     });
     foldlm_node(&Dict::new(&inst), g.into_obj(), map.as_obj(), Obj::boxed(0))
 }
@@ -778,10 +778,10 @@ fn for_in_from(d: &Dict, items: LArray<Obj>, i: usize, acc: Obj, f: Obj) -> Obj 
         } else {
             for_in_from(
                 &d,
-                LArray::from_obj(c[1].clone()),
+                LArray::from_obj(c[1].take()),
                 i + 1,
                 s.field(0).clone(),
-                c[2].clone(),
+                c[2].take(),
             )
         }
     })
@@ -865,14 +865,14 @@ fn map_m_from(d: &Dict, items: LArray<Obj>, i: usize, acc: LArray<Obj>, f: Obj, 
         vec![d.inst(), items.into_obj(), acc.into_obj(), f, pm],
         move |c, y| {
             let d = Dict::of(&c[0]);
-            let acc = LArray::<Obj>::from_obj(c[2].clone()).push(y);
+            let acc = LArray::<Obj>::from_obj(c[2].take()).push(y);
             map_m_from(
                 &d,
-                LArray::from_obj(c[1].clone()),
+                LArray::from_obj(c[1].take()),
                 i + 1,
                 acc,
-                c[3].clone(),
-                c[4].clone(),
+                c[3].take(),
+                c[4].take(),
             )
         },
     )

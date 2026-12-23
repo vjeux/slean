@@ -58,7 +58,7 @@ fn bv_unsat(
         crate::sym::bv_decide::prover::basic::close_with_bv_reflection(
             r,
             goal,
-            &<Closure as Value>::from_obj(prover.clone()),
+            <Closure as Value>::from_obj(prover.clone()),
         )
         .map(Value::from_obj)
     })

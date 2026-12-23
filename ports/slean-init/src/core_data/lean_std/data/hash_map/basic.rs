@@ -458,13 +458,13 @@ pub fn hash_map_for_m(
 ) -> Obj {
     let buckets = raw_ref(&m).buckets();
     let entry = Closure::from_fn_with(vec![f], 3, |c, a| {
-        Closure::cast_ref(&c[0]).apply2(a[1].clone(), a[2].clone())
+        Closure::from_obj(c[0].take()).into_apply2(a[1].clone(), a[2].clone())
     });
     let bucket = Closure::from_fn_with(
         vec![inst.clone().into_obj(), entry.into_obj()],
         1,
         |c, mut a| {
-            let (inst, entry) = (Monad::from_obj(c[0].clone()), c[1].clone());
+            let (inst, entry) = (Monad::from_obj(c[0].take()), c[1].take());
             assoc_list_foldl_m(inst, entry, Obj::boxed(0), Al::from_obj(a.remove(0)))
         },
     );

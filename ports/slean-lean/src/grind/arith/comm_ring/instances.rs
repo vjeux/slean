@@ -211,7 +211,8 @@ pub fn entry_monad_ring_linear_modify_lam(
     crate::grind::arith::linear::linear_m::with_ring_m(m, |r| {
         crate::grind::arith::comm_ring::ring_m::modify_comm_ring(r, |cr| {
             let ring = Ring::from_obj(
-                lean_obj::closure::Closure::cast_ref(&f).apply1(cr.to_ring().clone().into_obj()),
+                lean_obj::closure::Closure::from_obj(f)
+                    .into_apply1(cr.to_ring().clone().into_obj()),
             );
             cr.with_to_ring(ring)
         });
@@ -272,8 +273,8 @@ pub fn entry_ring_state_linear_modify(
     crate::grind::arith::linear::linear_m::with_ring_m(m, |r| {
         crate::grind::arith::comm_ring::types::modify_comm_ring_state(r, |s| {
             let rs = RingState::from_obj(
-                lean_obj::closure::Closure::cast_ref(&f)
-                    .apply1(comm_ring_state_to_ring(&s).clone().into_obj()),
+                lean_obj::closure::Closure::from_obj(f)
+                    .into_apply1(comm_ring_state_to_ring(&s).clone().into_obj()),
             );
             comm_ring_state_with_to_ring(s, rs)
         });

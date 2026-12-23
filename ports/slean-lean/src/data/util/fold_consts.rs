@@ -179,7 +179,7 @@ pub fn fold_consts(e: Expr, init: Obj, f: Obj) -> Obj {
     let f = Closure::from_obj(f);
     constants(&e)
         .into_iter()
-        .fold(init, |acc, c| f.apply2(c.into_obj(), acc))
+        .fold(init, |acc, c| f.clone().into_apply2(c.into_obj(), acc))
 }
 /// `Expr.getUsedConstants e`.
 #[lean_obj::lean_export("Lean.Expr.getUsedConstants")]

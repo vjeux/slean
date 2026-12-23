@@ -96,7 +96,7 @@ fn init_ext(ext: &Obj, inst: Obj, env: Environment) -> IoResult<Environment> {
         0,
     )
     .finish();
-    let r = Closure::from_obj(add_imported).apply(vec![imported, ctx, Obj::boxed(0)]);
+    let r = Closure::from_obj(add_imported).into_apply(vec![imported, ctx, Obj::boxed(0)]);
     let new_state = lean_obj::closure::decode_est_out(r).map_err(IoError::from_obj)?;
     let mut s = s;
     s.make_mut()

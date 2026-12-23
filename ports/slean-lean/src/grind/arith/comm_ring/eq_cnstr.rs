@@ -554,14 +554,14 @@ pub fn add_sorted(c: EqCnstr, cs: List<EqCnstr>) -> List<EqCnstr> {
     let mut prefix: Vec<EqCnstr> = Vec::new();
     let mut rest = cs;
     let tail = loop {
-        let next = match uncons(&rest) {
-            None => break List::cons(c, List::nil()),
-            Some((c2, tl)) => {
+        let next = match rest.view() {
+            ListView::Nil => break List::cons(c, List::nil()),
+            ListView::Cons { head: c2, tail } => {
                 if cs::grevlex(&lm, &poly_lm(c2.p())) == 2 {
                     break List::cons(c, rest);
                 }
-                prefix.push(c2);
-                tl
+                prefix.push(c2.clone());
+                tail.clone()
             }
         };
         rest = next;
@@ -742,7 +742,7 @@ pub fn simplify_basis_go(
     let mut basis = basis;
     let mut acc = acc;
     loop {
-        let Some((c2, rest)) = uncons(&basis) else {
+        let Some((c2, rest)) = basis.uncons() else {
             return Ok(list_reverse(acc));
         };
         basis = rest;
@@ -765,14 +765,6 @@ pub fn simplify_basis_go(
             }
         }
         acc = List::cons(c2, acc);
-    }
-}
-
-/// The head and tail of a list.
-fn uncons<T: Value>(l: &List<T>) -> Option<(T, List<T>)> {
-    match l.view() {
-        ListView::Nil => None,
-        ListView::Cons { head, tail } => Some((head.clone(), tail.clone())),
     }
 }
 
@@ -1561,7 +1553,7 @@ fn profileit_goal(
         |caps, mut args| {
             args.pop();
             lean_obj::closure::est_out(Ok(
-                <Closure as lean_obj::Value>::cast_ref(&caps[0]).apply(args)
+                <Closure as lean_obj::Value>::from_obj(caps[0].take()).into_apply(args)
             ))
         },
     );

@@ -266,9 +266,9 @@ use lean_obj::{Obj, Value};
 #[lean_obj::lean_export("Lean.SubExpr.Pos.foldl", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed), red_arg_boxed)]
 pub fn pos_foldl(f: Obj, init: &Obj, p: &Nat) -> Obj {
     let f = lean_obj::closure::Closure::from_obj(f);
-    coords(p)
-        .into_iter()
-        .fold(init.clone(), |acc, c| f.apply2(acc, c.into_obj()))
+    coords(p).into_iter().fold(init.clone(), |acc, c| {
+        f.clone().into_apply2(acc, c.into_obj())
+    })
 }
 /// `Pos.foldr f p init`: from the last coordinate up.
 #[lean_obj::lean_export("Lean.SubExpr.Pos.foldr", erased = [0], red_arg(x1, x2, x3))]
@@ -277,7 +277,7 @@ pub fn pos_foldr(f: Obj, p: Nat, init: Obj) -> Obj {
     coords(&p)
         .into_iter()
         .rev()
-        .fold(init, |acc, c| f.apply2(c.into_obj(), acc))
+        .fold(init, |acc, c| f.clone().into_apply2(c.into_obj(), acc))
 }
 /// `Pos.all pred p`: `pred` holds at every coordinate.
 #[lean_obj::lean_export("Lean.SubExpr.Pos.all", boxed)]
@@ -286,7 +286,7 @@ pub fn pos_all(pred: Obj, p: Nat) -> bool {
     coords(&p)
         .into_iter()
         .rev()
-        .all(|c| pred.apply1(c.into_obj()).unbox() != Some(0))
+        .all(|c| pred.clone().into_apply1(c.into_obj()).unbox() != Some(0))
 }
 /// `Pos.ofStringCoord s`.
 #[lean_obj::lean_export("_private.Lean.SubExpr.0.Lean.SubExpr.Pos.ofStringCoord", boxed)]

@@ -171,7 +171,7 @@ impl Ty {
                 lean_types::Boxed::new(v as u64).into_obj(),
             ),
         };
-        Expr::from_obj(Closure::from_obj(inst).apply1(arg))
+        Expr::from_obj(Closure::from_obj(inst).into_apply1(arg))
     }
 }
 

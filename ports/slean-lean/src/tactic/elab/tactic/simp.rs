@@ -1423,7 +1423,7 @@ pub fn mk_simp_context_full(
     } else {
         let f = Closure::from_obj(simp_theorems.clone());
         let r = f
-            .call(meta(t).inner_mut(), vec![])
+            .into_call(meta(t).inner_mut(), vec![])
             .map_err(lean_types::lean::exception::Exception::from_obj)?;
         lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems::from_obj(r)
     };
@@ -2165,7 +2165,7 @@ pub mod exports {
         crate::tactic::init_ports();
         super::discharge_wrapper_with(t, w, |t, d| {
             Closure::from_obj(x)
-                .call(t, vec![lean_types::Option::from_option(d).into_obj()])
+                .into_call(t, vec![lean_types::Option::from_option(d).into_obj()])
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }
@@ -2174,7 +2174,7 @@ pub mod exports {
         crate::tactic::init_ports();
         super::with_simp_diagnostics(t, |t| {
             Closure::from_obj(x)
-                .call(t, Vec::new())
+                .into_call(t, Vec::new())
                 .map(Diagnostics::from_obj)
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })

@@ -62,7 +62,8 @@ fn doc_comment_markdown(c: &mut CommandM<'_>, doc: TSyntax) -> MetaResult<LStrin
     let v = VersoDocString::mk(Value::from_obj(text), Value::from_obj(subsections));
     let inst =
         crate::lean_globals::lean::doc_string::markdown::INST_TO_MARKDOWN_VERSO_DOC_STRING.get();
-    let md = lean_obj::closure::Closure::from_obj(inst.to_markdown().clone()).apply1(v.into_obj());
+    let md =
+        lean_obj::closure::Closure::from_obj(inst.to_markdown().clone()).into_apply1(v.into_obj());
     ::lean_obj::retype_result(crate::elab::command::lift_core_m(
         c,
         markdown_run(md).into_obj(),
@@ -272,7 +273,7 @@ fn entries_by_module<A: Value, B: Value, S: Value>(
         false,
     );
     let r = lean_obj::closure::Closure::from_obj(ext.export_entries_fn().clone())
-        .apply(vec![env.clone().into_obj(), s.into_obj()]);
+        .into_apply(vec![env.clone().into_obj(), s.into_obj()]);
     all.push(
         lean_types::lean::environment::OLeanEntries::<LArray<A>>::from_obj(r)
             .exported()
@@ -344,7 +345,7 @@ pub fn add_first_tokens(tactics: &ParserCategory, table: &Obj, firsts: Obj) -> O
             let collect =
                 lean_obj::closure::Closure::from_obj(p.fst().info().collect_kinds().clone());
             let kinds = PersistentHashMap::<Name, Obj>::from_obj(
-                collect.apply(vec![PersistentHashMap::<Name, Obj>::empty().into_obj()]),
+                collect.into_apply(vec![PersistentHashMap::<Name, Obj>::empty().into_obj()]),
             );
             kinds.foldl(firsts, |firsts, k, _| {
                 if !tactics.kinds().contains(k) {

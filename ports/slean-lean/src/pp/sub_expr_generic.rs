@@ -103,8 +103,8 @@ fn descend_o(wr: Obj, child: Expr, child_idx: Nat, x: Obj) -> Obj {
         1,
         |c, mut args| {
             let cfg = SubExpr::from_obj(args.remove(0));
-            let pos = crate::data::vocab::sub_expr::push(cfg.pos(), Nat::from_obj(c[1].clone()));
-            SubExpr::mk(Expr::from_obj(c[0].clone()), pos).into_obj()
+            let pos = crate::data::vocab::sub_expr::push(cfg.pos(), Nat::from_obj(c[1].take()));
+            SubExpr::mk(Expr::from_obj(c[0].take()), pos).into_obj()
         },
     );
     with_reader(&wr, f.into_obj(), x)
@@ -311,8 +311,8 @@ fn with_binding_body_prime_o(
             1,
             |c, mut args| {
                 let fvar = args.remove(0);
-                let vb = Closure::cast_ref(&c[3]).apply1(fvar.clone());
-                let caps = vec![c[1].clone(), c[2].clone(), fvar, c[4].clone()];
+                let vb = Closure::from_obj(c[3].take()).into_apply1(fvar.clone());
+                let caps = vec![c[1].take(), c[2].take(), fvar, c[4].take()];
                 bind(&c[0], vb, caps, |c, b| {
                     let e = Expr::from_obj(c[1].clone());
                     let body = slean_leanobj::instantiate::instantiate1(
@@ -341,7 +341,7 @@ fn with_binding_body_prime_o(
 /// `withBindingBody n x`: `withBindingBody' n (fun _ => pure ()) (fun _ => x)`.
 fn with_binding_body_o(monad: Obj, reader: Obj, wr: Obj, control: Obj, n: Name, x: Obj) -> Obj {
     let v = Closure::from_fn_with(vec![monad.clone()], 1, |c, _| pure(&c[0], Obj::boxed(0)));
-    let k = Closure::from_fn_with(vec![x], 1, |c, _| c[0].clone());
+    let k = Closure::from_fn_with(vec![x], 1, |c, _| c[0].take());
     with_binding_body_prime_o(monad, reader, wr, control, n, v.into_obj(), k.into_obj())
 }
 
@@ -459,7 +459,7 @@ fn with_let_body_o(inhabited: Obj, monad: Obj, reader: Obj, wr: Obj, control: Ob
                             Expr::cast_ref(&c[1]),
                             Expr::cast_ref(&fvar),
                         );
-                        descend_o(c[0].clone(), b, Nat::small(2), c[2].clone())
+                        descend_o(c[0].take(), b, Nat::small(2), c[2].take())
                     },
                 );
                 crate::meta::generic::with_let_decl(

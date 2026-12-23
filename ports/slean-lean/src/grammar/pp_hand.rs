@@ -34,7 +34,7 @@ pub fn sep_by_elem_parser_formatter(
     let suffix = splice_suffix(&sep);
     let sym =
         Closure::from_monadic_fn_with::<FormatterFamily>(vec![suffix.into_obj()], 0, |m, c, _| {
-            symbol_formatter(m, LString::from_obj(c[0].clone()))
+            symbol_formatter(m, LString::from_obj(c[0].take()))
                 .map(|()| Obj::boxed(0))
                 .map_err(Value::into_obj)
         });
@@ -52,7 +52,7 @@ pub fn sep_by_elem_parser_parenthesizer(
         vec![suffix.into_obj()],
         0,
         |m, c, _| {
-            symbol_parenthesizer(m, LString::from_obj(c[0].clone()))
+            symbol_parenthesizer(m, LString::from_obj(c[0].take()))
                 .map(|()| Obj::boxed(0))
                 .map_err(Value::into_obj)
         },
@@ -200,7 +200,7 @@ pub fn verso_comment_body_formatter(m: &mut FormatterM<'_>) -> Result<Obj, Excep
 /// Runs the formatter `p` (a `Formatter` closure).
 fn run_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> {
     Closure::from_obj(p)
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map(drop)
         .map_err(Exception::from_obj)
 }
@@ -208,7 +208,7 @@ fn run_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> {
 /// Runs the parenthesizer `p` (a `Parenthesizer` closure).
 fn run_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> Result<(), Exception> {
     Closure::from_obj(p)
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map(drop)
         .map_err(Exception::from_obj)
 }

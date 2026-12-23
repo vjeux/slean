@@ -633,7 +633,7 @@ pub fn with_restore_or_save_full(
     }
     let start = lean_types::externs::init::system::io::get_num_heartbeats();
     let a = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map_err(Exception::from_obj)?;
     let s = m.with_state(|s| s.clone());
     let stop = lean_types::externs::init::system::io::get_num_heartbeats();
@@ -687,9 +687,9 @@ pub fn with_curr_heartbeats_red_arg(inst_monad: Obj, inst_control: Obj, x: Obj) 
     let field = |o: &Obj, i: usize| o.ctor().expect("an instance").field(i).clone();
     let to_bind = field(&inst_monad, 1);
     let (lift_with, restore_m) = (field(&inst_control, 0), field(&inst_control, 1));
-    let lifted = Closure::cast_ref(&lift_with).apply2(Obj::boxed(0), lam_0(x).into_obj());
-    let restore = Closure::cast_ref(&restore_m).apply1(Obj::boxed(0));
-    Closure::cast_ref(&to_bind).apply4(Obj::boxed(0), Obj::boxed(0), lifted, restore)
+    let lifted = Closure::from_obj(lift_with).into_apply2(Obj::boxed(0), lam_0(x).into_obj());
+    let restore = Closure::from_obj(restore_m).into_apply1(Obj::boxed(0));
+    Closure::from_obj(to_bind).into_apply4(Obj::boxed(0), Obj::boxed(0), lifted, restore)
 }
 
 /// `withCurrHeartbeats x` (its erased arguments dropped): [`with_curr_heartbeats_red_arg`].
@@ -714,7 +714,7 @@ pub fn with_curr_heartbeats_lam_0(
     run_in_base: Obj,
 ) -> Result<Obj, Exception> {
     use lean_obj::Value as _;
-    let act = lean_obj::closure::Closure::cast_ref(&run_in_base).apply2(Obj::boxed(0), x);
+    let act = lean_obj::closure::Closure::from_obj(run_in_base).into_apply2(Obj::boxed(0), x);
     with_curr_heartbeats_imp(m, act)
 }
 
@@ -782,7 +782,7 @@ pub fn wa_lam_0(m: &mut CoreM<'_>, heartbeats: &Obj, act: Obj, a: Obj) -> Result
     let _ =
         slean_init::system::init::system::io::add_heartbeats(lean_obj::Nat::cast_ref(heartbeats));
     <lean_obj::closure::Closure as lean_obj::Value>::from_obj(act)
-        .call(m, vec![a])
+        .into_call(m, vec![a])
         .map_err(Exception::from_obj)
 }
 
@@ -1039,7 +1039,7 @@ pub fn wans_lam_2(m: &mut CoreM<'_>, act: Obj, msg: Obj, a: Obj) -> Result<Obj, 
     let isolate = crate::core::rt::options::get_bool(&opts, o.name(), o.def_value().get());
     let mark = slean_base::printed::mark();
     let r = crate::env::isolated_streams::with_isolated_streams_with(m, isolate, |m| {
-        wans_lam_1(m, &act, a, &msg)
+        wans_lam_1(m, &act, a, msg)
     });
     let printed = matches!(&r, Ok((out, _)) if !out.as_str().is_empty());
     slean_base::printed::since(mark, printed);
@@ -1054,7 +1054,7 @@ crate::static_name! {
 /// reset to this thread's, no snapshot tasks and an empty info state, then `act a` under an
 /// `Elab.async` trace node, its exception logged as an error (an interrupt only dropped), then
 /// `addTraceAsMessages` (`finally`, whose error wins); the final state.
-fn wans_lam_1(m: &mut CoreM<'_>, act: &Obj, a: Obj, msg: &Obj) -> Result<Obj, Exception> {
+fn wans_lam_1(m: &mut CoreM<'_>, act: &Obj, a: Obj, msg: Obj) -> Result<Obj, Exception> {
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
     use lean_types::lean::util::trace::TraceState;
     use lean_types::prelude::*;
@@ -1084,8 +1084,8 @@ fn wans_lam_1(m: &mut CoreM<'_>, act: &Obj, a: Obj, msg: &Obj) -> Result<Obj, Ex
                 Ok(v) => Except::ok(v.clone()),
                 Err(e) => Except::error(e.clone()),
             };
-            lean_obj::closure::Closure::cast_ref(msg)
-                .call(m, vec![ex.into_obj()])
+            lean_obj::closure::Closure::from_obj(msg)
+                .into_call(m, vec![ex.into_obj()])
                 .map(lean_obj::Value::from_obj)
                 .map_err(Exception::from_obj)
         },
@@ -1135,7 +1135,7 @@ fn wans_lam_1(m: &mut CoreM<'_>, act: &Obj, a: Obj, msg: &Obj) -> Result<Obj, Ex
             .clone(),
     );
     lean_obj::closure::Closure::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map_err(Exception::from_obj)?;
     r?;
     Ok(m.get_state().into_obj())
@@ -1167,7 +1167,8 @@ static WANS_EMPTY_TREE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 pub fn wans_lam_3(f: Obj, ctx: &Obj, desc: Obj, a: Obj) -> Obj {
     use lean_types::{Prod, ProdApi};
     // `(f a).toBaseIO`: the `EIO` action applied to its argument and the (erased) world
-    let r = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(f).apply2(a, Obj::boxed(0));
+    let r =
+        <lean_obj::closure::Closure as lean_obj::Value>::from_obj(f).into_apply2(a, Obj::boxed(0));
     match lean_obj::closure::decode_est_out(r) {
         Ok(p) => {
             let p = Prod::<lean_obj::LString, lean_types::lean::core_m::State>::from_obj(p);
@@ -1245,7 +1246,7 @@ fn core_without_exporting(
 fn compile_decls_impl(m: &mut CoreM<'_>, decls: Obj) -> Result<Obj, Exception> {
     let f = st_ref_get_c(crate::lean_globals::lean::core_m::COMPILE_DECLS_REF.get());
     <lean_obj::closure::Closure as lean_obj::Value>::from_obj(f)
-        .call(
+        .into_call(
             m,
             vec![
                 decls,
@@ -1612,7 +1613,7 @@ pub fn import_m_run_core_m(
         false,
     );
     core_sync_diag(&st, flags);
-    let r = lean_obj::closure::Closure::cast_ref(&x).apply3(
+    let r = lean_obj::closure::Closure::from_obj(x).into_apply3(
         ctx.into_obj(),
         st.as_obj().clone(),
         Obj::boxed(0),
@@ -1659,12 +1660,12 @@ lean_obj::import! {
 }
 fn madn_bind(bind: &Obj, x: Obj, f: Obj) -> Obj {
     let c = lean_obj::closure::Closure::cast_ref(bind);
-    lean_obj::closure::Closure::from_obj(c.apply2(Obj::boxed(0), Obj::boxed(0))).apply2(x, f)
+    lean_obj::closure::Closure::from_obj(c.apply2(Obj::boxed(0), Obj::boxed(0))).into_apply2(x, f)
 }
 /// `mkAuxDeclName`'s `_lam_0`: `pure n`.
 #[lean_obj::lean_export("Lean.mkAuxDeclName._redArg._lam_0")]
 pub fn madn_lam_0(pure: Obj, n: Obj, _u: Obj) -> Obj {
-    lean_obj::closure::Closure::from_obj(pure).apply2(Obj::boxed(0), n)
+    lean_obj::closure::Closure::from_obj(pure).into_apply2(Obj::boxed(0), n)
 }
 /// `_lam_1` (the generator and the environment): the unique name, the generator set, then the
 /// name.
@@ -1678,7 +1679,7 @@ pub fn madn_lam_1(ngen: Obj, kind: Obj, pure: Obj, set: Obj, bind: Obj, env: Obj
     );
     let r = Prod::<Name, lean_types::lean::core_m::DeclNameGenerator>::from_obj(r.into_obj());
     let k = madn_lam_0_pap(pure, r.fst().clone().into_obj());
-    let x = lean_obj::closure::Closure::from_obj(set).apply1(r.snd().clone().into_obj());
+    let x = lean_obj::closure::Closure::from_obj(set).into_apply1(r.snd().clone().into_obj());
     madn_bind(&bind, x, k.into_obj())
 }
 /// `_lam_2` (the generator): `getEnv`, then `_lam_1`.
@@ -1879,7 +1880,7 @@ fn update_cache(
 pub fn modify_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
     update_cache(m, |c| {
         lean_types::lean::core_m::Cache::from_obj(
-            lean_obj::closure::Closure::cast_ref(&f).apply1(c.into_obj()),
+            lean_obj::closure::Closure::from_obj(f).into_apply1(c.into_obj()),
         )
     });
     Ok(())

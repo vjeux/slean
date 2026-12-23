@@ -1312,9 +1312,9 @@ pub mod private_entries {
     use super::*;
 
     /// The continuation `k : Array Expr → MetaM α`, applied in the current context.
-    fn call_k(m: &mut MetaM<'_>, k: &Obj, xs: Vec<Expr>) -> R<Obj> {
-        lean_obj::closure::Closure::cast_ref(k)
-            .call(m, vec![LArray::from_vec(xs).into_obj()])
+    fn call_k(m: &mut MetaM<'_>, k: Obj, xs: Vec<Expr>) -> R<Obj> {
+        lean_obj::closure::Closure::from_obj(k)
+            .into_call(m, vec![LArray::from_vec(xs).into_obj()])
             .map_err(Value::from_obj)
     }
     fn nat_usize(n: &Nat) -> usize {
@@ -1324,7 +1324,7 @@ pub mod private_entries {
     #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.mkLocalInstances", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn mk_local_instances_e(m: &mut MetaM<'_>, params: LArray<Expr>, k: Obj) -> R<Obj> {
         let params: Vec<Expr> = params.iter().cloned().collect();
-        super::mk_local_instances(m, &params, move |m, insts| call_k(m, &k, insts))
+        super::mk_local_instances(m, &params, move |m, insts| call_k(m, k, insts))
     }
     /// `mkLocalInstances.loop params k i insts`.
     #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.mkLocalInstances.loop", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
@@ -1342,14 +1342,14 @@ pub mod private_entries {
             &params,
             nat_usize(&i),
             insts,
-            Box::new(move |m, insts| call_k(m, &k, insts)),
+            Box::new(move |m, insts| call_k(m, k, insts)),
         )
     }
     /// `mkSizeOfMotives motiveFVars k`.
     #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfMotives", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn mk_size_of_motives_e(m: &mut MetaM<'_>, motive_fvars: &LArray<Expr>, k: Obj) -> R<Obj> {
         let mf: Vec<Expr> = motive_fvars.iter().cloned().collect();
-        super::mk_size_of_motives(m, &mf, move |m, xs| call_k(m, &k, xs))
+        super::mk_size_of_motives(m, &mf, move |m, xs| call_k(m, k, xs))
     }
     /// `mkSizeOfMotives.loop motiveFVars k i motives`.
     #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfMotives.loop", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
@@ -1362,7 +1362,7 @@ pub mod private_entries {
     ) -> R<Obj> {
         let mf: Vec<Expr> = motive_fvars.iter().cloned().collect();
         let acc: Vec<Expr> = motives.iter().cloned().collect();
-        super::mk_size_of_motives_loop(m, &mf, nat_usize(&i), acc, move |m, xs| call_k(m, &k, xs))
+        super::mk_size_of_motives_loop(m, &mf, nat_usize(&i), acc, move |m, xs| call_k(m, k, xs))
     }
     /// `mkSizeOfMinors motiveFVars minorFVars minorFVars' k`.
     #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfMinors", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
@@ -1376,7 +1376,7 @@ pub mod private_entries {
         let a: Vec<Expr> = motive_fvars.iter().cloned().collect();
         let b: Vec<Expr> = minor_fvars.iter().cloned().collect();
         let c: Vec<Expr> = minor_fvars2.iter().cloned().collect();
-        super::mk_size_of_minors(m, &a, &b, &c, move |m, xs| call_k(m, &k, xs))
+        super::mk_size_of_minors(m, &a, &b, &c, move |m, xs| call_k(m, k, xs))
     }
     /// `mkSizeOfMinors.loop motiveFVars minorFVars minorFVars' k i minors`.
     #[allow(clippy::too_many_arguments)]
@@ -1401,7 +1401,7 @@ pub mod private_entries {
             &c,
             nat_usize(&i),
             acc,
-            Box::new(move |m, xs| call_k(m, &k, xs)),
+            Box::new(move |m, xs| call_k(m, k, xs)),
         )
     }
     use lean_obj::{LArray, Nat, Obj, Value};

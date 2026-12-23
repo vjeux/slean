@@ -449,12 +449,12 @@ pub mod exports {
     }
 
     fn call_k(
-        k: &lean_obj::closure::Closure,
+        k: lean_obj::closure::Closure,
         m: &mut MetaM<'_>,
         g: MVarId,
         xs: Vec<FVarId>,
     ) -> MetaResult<Reverted<Obj>> {
-        k.call(m, vec![g.into_obj(), LArray::from_vec(xs).into_obj()])
+        k.into_call(m, vec![g.into_obj(), LArray::from_vec(xs).into_obj()])
             .map(reverted_of_lean)
             .map_err(lean_types::lean::exception::Exception::from_obj)
     }
@@ -473,7 +473,7 @@ pub mod exports {
             m,
             &mvar_id,
             &fvars,
-            |m, g, xs| call_k(&k, m, g, xs),
+            |m, g, xs| call_k(k, m, g, xs),
             clear_aux_decls_instead_of_revert,
         )?;
         Ok(Prod::new(r, g))
@@ -512,12 +512,8 @@ pub mod exports {
         .map(crate::meta::meta_tactic::assert::assert_after_result_to_lean)
     }
 
-    fn call_expr_fn(
-        m: &mut MetaM<'_>,
-        f: &lean_obj::closure::Closure,
-        e: Expr,
-    ) -> MetaResult<Expr> {
-        f.call(m, vec![e.into_obj()])
+    fn call_expr_fn(m: &mut MetaM<'_>, f: lean_obj::closure::Closure, e: Expr) -> MetaResult<Expr> {
+        f.into_call(m, vec![e.into_obj()])
             .map(Expr::from_obj)
             .map_err(lean_types::lean::exception::Exception::from_obj)
     }
@@ -529,7 +525,7 @@ pub mod exports {
     ) -> MetaResult<MVarId> {
         use lean_obj::Value;
         let f = lean_obj::closure::Closure::from_obj(f);
-        super::modify_target_eq_lhs(m, &mvar_id, |m, e| call_expr_fn(m, &f, e))
+        super::modify_target_eq_lhs(m, &mvar_id, |m, e| call_expr_fn(m, f, e))
     }
 
     #[lean_obj::lean_export("Lean.MVarId.replaceTargetEq", boxed)]

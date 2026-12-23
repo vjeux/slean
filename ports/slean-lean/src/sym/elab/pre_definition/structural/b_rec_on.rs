@@ -1067,7 +1067,7 @@ fn _uses(_: Obj) {
 fn brec_on_const_of(obj: &Obj) -> impl Fn(&Nat) -> Expr + '_ {
     move |n: &Nat| {
         let f = lean_obj::closure::Closure::from_obj(obj.clone());
-        Expr::from_obj(f.apply1(n.clone().into_obj()))
+        Expr::from_obj(f.into_apply1(n.clone().into_obj()))
     }
 }
 
@@ -1134,7 +1134,7 @@ pub fn entry_mk_brec_on_const(
         LArray::from_vec(k.packed_motives.clone()).into_obj(),
     ];
     Ok(
-        lean_obj::closure::Closure::from_fn_with(captures, 1, |caps, args| {
+        lean_obj::closure::Closure::from_fn_with(captures, 1, |caps, mut args| {
             let k = BRecOnConst {
                 info0: RecArgInfo::cast_ref(&caps[0]).clone(),
                 brec_on_univ: lean_types::Option::<Level>::cast_ref(&caps[1])
@@ -1142,7 +1142,7 @@ pub fn entry_mk_brec_on_const(
                     .cloned(),
                 packed_motives: LArray::<Expr>::cast_ref(&caps[2]).iter().cloned().collect(),
             };
-            let n = Nat::from_obj(args[0].clone());
+            let n = Nat::from_obj(args[0].take());
             k.get(&n).into_obj()
         })
         .into_obj(),
@@ -1195,7 +1195,8 @@ pub fn entry_search_pprod(
     use lean_obj::Value;
     let k = lean_obj::closure::Closure::from_obj(k);
     search_pprod(m, &e, &f, &mut |m, e, f| {
-        k.call(m, vec![e.clone().into_obj(), f.clone().into_obj()])
+        k.clone()
+            .into_call(m, vec![e.clone().into_obj(), f.clone().into_obj()])
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }

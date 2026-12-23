@@ -828,7 +828,7 @@ closed_inst!(
 /// `Json.toStructured? v`: `fromJson? (toJson v)` at `Structured`.
 #[lean_obj::lean_export("Lean.Json.toStructured?", erased = [0], types(x1 = "lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>"))]
 pub fn to_structured_q<I: Value>(inst: I, v: Obj) -> Ex<Structured> {
-    let j = Json::from_obj(Closure::from_obj(inst.into_obj()).apply1(v));
+    let j = Json::from_obj(Closure::from_obj(inst.into_obj()).into_apply1(v));
     structured_from_json_q(j)
 }
 
@@ -900,7 +900,7 @@ fn tree_map_to_json_core(inst: Obj, map: Obj) -> Json {
     boxed
 )]
 pub fn tree_map_to_json_lam_0(inst: Obj, _k: &Obj, v: Obj) -> Obj {
-    Closure::from_obj(inst).apply1(v)
+    Closure::from_obj(inst).into_apply1(v)
 }
 /// `instToJsonTreeMapStringCompare inst`: `⟨TreeMap.toJson⟩`.
 fn inst_to_json_tree_map_core(inst: Obj) -> Obj {
@@ -919,7 +919,7 @@ fn ordering_of(o: Obj) -> std::cmp::Ordering {
     "_private.Lean.Data.Json.FromToJson.Extra.0.Lean.TreeMap.fromJson?._redArg._lam_0"
 )]
 pub fn tree_map_from_json_lam_0(inst: Obj, cmp: Obj, acc: Obj, k: Obj, v: Obj) -> Obj {
-    let r: Ex<Obj> = Except::from_obj(Closure::from_obj(inst).apply1(v));
+    let r: Ex<Obj> = Except::from_obj(Closure::from_obj(inst).into_apply1(v));
     match r.view() {
         ExceptView::Error { a0 } => Ex::<Obj>::error(a0.clone()).into_obj(),
         ExceptView::Ok { a0 } => {

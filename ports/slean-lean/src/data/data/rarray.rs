@@ -30,7 +30,7 @@ fn go_nat(f: &Closure, lb: Nat, ub: Nat) -> RArray<Obj> {
 pub fn of_fn(n: &Nat, f: Obj) -> RArray<Obj> {
     let f = Closure::from_obj(f);
     match n.to_u64().and_then(|n| usize::try_from(n).ok()) {
-        Some(n) => go(&|i| f.apply1(Nat::small(i).into_obj()), 0, n),
+        Some(n) => go(&|i| f.clone().into_apply1(Nat::small(i).into_obj()), 0, n),
         None => go_nat(&f, Nat::small(0), n.clone()),
     }
 }
@@ -116,7 +116,7 @@ pub mod exports {
         let f = Closure::from_obj(f);
         let small = |n: &Nat| n.to_u64().map_or(usize::MAX, |n| n as usize);
         go(
-            &|i| f.apply1(Nat::small(i).into_obj()),
+            &|i| f.clone().into_apply1(Nat::small(i).into_obj()),
             small(&lb),
             small(ub),
         )

@@ -17,9 +17,9 @@ use lean_types::{List, ListApi};
 type CommandResult<T> = Result<T, Exception>;
 
 /// Runs the action `x` (a Lean `CommandElabM` closure) in `m`.
-pub(crate) fn run(m: &mut impl lean_obj::monad::MonadHandle, x: &Obj) -> CommandResult<Obj> {
-    Closure::cast_ref(x)
-        .call(m, Vec::new())
+pub(crate) fn run(m: &mut impl lean_obj::monad::MonadHandle, x: Obj) -> CommandResult<Obj> {
+    Closure::from_obj(x)
+        .into_call(m, Vec::new())
         .map_err(Exception::from_obj)
 }
 
@@ -48,7 +48,7 @@ pub fn with_fresh_macro_scope(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj
     let next = fresh.add(&Nat::from_u64(1));
     m.state().update(|s| s.with_next_macro_scope(next));
     let ctx = m.ctx().clone().with_curr_macro_scope(fresh);
-    m.with_ctx(&ctx, |m| run(m, &x))
+    m.with_ctx(&ctx, |m| run(m, x))
 }
 
 /// `scopes.head!`: the innermost scope, or Lean's report and the default one (the stack is empty in
@@ -111,11 +111,11 @@ pub fn modify_scope(m: &mut CommandM<'_>, f: Obj) -> CommandResult<()> {
 pub fn with_scope(m: &mut CommandM<'_>, f: Obj, x: Obj) -> CommandResult<Obj> {
     let scopes = m.with_state(|s| s.scopes().clone());
     if scopes.is_nil() {
-        return run(m, &x);
+        return run(m, x);
     }
     let updated = map_head(&scopes, |h| apply_scope_fn(&f, h));
     m.state().update(|s| s.with_scopes(updated));
-    let r = run(m, &x);
+    let r = run(m, x);
     m.state().update(|s| s.with_scopes(scopes));
     r
 }
@@ -142,14 +142,14 @@ pub fn log_snapshot_task(
 /// `Command.tryCatch x h`: `h` on `x`'s exception, except interrupts.
 #[lean_obj::lean_export("Lean.Elab.Command.tryCatch", erased = [0], boxed)]
 pub fn try_catch(m: &mut CommandM<'_>, x: Obj, h: Obj) -> CommandResult<Obj> {
-    match run(m, &x) {
+    match run(m, x) {
         Ok(v) => Ok(v),
         Err(ex) => {
             if crate::env::exception::is_interrupt(&ex) {
                 return Err(ex);
             }
-            Closure::cast_ref(&h)
-                .call(m, vec![ex.into_obj()])
+            Closure::from_obj(h)
+                .into_call(m, vec![ex.into_obj()])
                 .map_err(Exception::from_obj)
         }
     }
@@ -185,7 +185,7 @@ pub fn with_macro_expansion(
             let elem = MacroStackElem::mk(b2, a2);
             let stack = List::cons(elem, m.ctx().macro_stack().clone());
             let ctx = m.ctx().clone().with_macro_stack(stack);
-            m.with_ctx(&ctx, |m| run(m, &x))
+            m.with_ctx(&ctx, |m| run(m, x))
         },
         move |_| {
             Ok(Info::of_macro_expansion_info(MacroExpansionInfo::mk(
@@ -230,15 +230,15 @@ pub fn elab_command_using(
                 value.clone(),
             ];
             let act = Closure::from_monadic_fn_with::<CommandFamily>(caps, 0, |m, caps, _| {
-                let dn = Name::from_obj(caps[0].clone());
-                let st = Syntax::from_obj(caps[1].clone());
-                let v = caps[2].clone();
+                let dn = Name::from_obj(caps[0].take());
+                let st = Syntax::from_obj(caps[1].take());
+                let v = caps[2].take();
                 let st2 = st.clone();
                 crate::elab::info_tree::main::with_info_tree_context(
                     m,
                     |m| {
-                        Closure::cast_ref(&v)
-                            .call(m, vec![st.clone().into_obj()])
+                        Closure::from_obj(v)
+                            .into_call(m, vec![st.clone().into_obj()])
                             .map_err(Exception::from_obj)
                     },
                     move |m, trees| crate::elab::command::mk_info_tree(m, dn, st2, trees),
@@ -468,15 +468,15 @@ pub fn visibility_of_attr_kind(
 /// (recorded as a macro expansion).
 #[lean_obj::lean_export("Lean.Elab.Command.adaptExpander", boxed)]
 pub fn adapt_expander(m: &mut CommandM<'_>, exp: Obj, stx: Syntax) -> CommandResult<()> {
-    let stx2 = Closure::cast_ref(&exp)
-        .call(m, vec![stx.clone().into_obj()])
+    let stx2 = Closure::from_obj(exp)
+        .into_call(m, vec![stx.clone().into_obj()])
         .map_err(Exception::from_obj)?;
     let stx2 = Syntax::from_obj(stx2);
     let k = Closure::from_monadic_fn_with::<lean_types::monad::CommandFamily>(
         vec![stx2.clone().into_obj()],
         0,
         |m, caps, _args| {
-            elab_command(m, Syntax::from_obj(caps[0].clone()))
+            elab_command(m, Syntax::from_obj(caps[0].take()))
                 .map(|()| Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         },
@@ -542,9 +542,9 @@ pub fn run_term_elab_m(m: &mut CommandM<'_>, elab_fn: Obj) -> CommandResult<Obj>
     let body = Closure::from_monadic_fn_with::<TermFamily>(
         vec![var_uids.into_obj(), elab_fn],
         1,
-        |m, caps, args| {
-            let var_uids = lean_obj::LArray::<Name>::from_obj(caps[0].clone());
-            let xs = lean_obj::LArray::<lean_types::lean::expr::Expr>::from_obj(args[0].clone());
+        |m, caps, mut args| {
+            let var_uids = lean_obj::LArray::<Name>::from_obj(caps[0].take());
+            let xs = lean_obj::LArray::<lean_types::lean::expr::Expr>::from_obj(args[0].take());
             run_term_elab_m_body(m, &var_uids, &caps[1], xs).map_err(|e| e.into_obj())
         },
     );
@@ -560,8 +560,8 @@ pub fn run_term_elab_m(m: &mut CommandM<'_>, elab_fn: Obj) -> CommandResult<Obj>
         |m, caps, _args| {
             crate::elab::binders::elab_binders(
                 m,
-                lean_obj::LArray::<Syntax>::from_obj(caps[0].clone()),
-                caps[1].clone(),
+                lean_obj::LArray::<Syntax>::from_obj(caps[0].take()),
+                caps[1].take(),
             )
             .map_err(|e| e.into_obj())
         },
@@ -605,7 +605,9 @@ fn run_term_elab_m_body(
             let k = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
                 vec![elab_fn.clone(), xs.clone().into_obj()],
                 0,
-                |m, caps, _args| Closure::cast_ref(&caps[0]).call(m, vec![caps[1].clone()]),
+                |m, caps, _args| {
+                    Closure::from_obj(caps[0].take()).into_call(m, vec![caps[1].take()])
+                },
             );
             return crate::elab::term::term_elab_m::without_auto_bound_implicit(m, k.into_obj());
         }
@@ -621,11 +623,13 @@ fn run_term_elab_m_body(
         let k = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
             vec![elab_fn.clone()],
             2,
-            |m, caps, args| {
+            |m, caps, mut args| {
                 let inner = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
-                    vec![caps[0].clone(), args[0].clone()],
+                    vec![caps[0].take(), args[0].take()],
                     0,
-                    |m, caps, _args| Closure::cast_ref(&caps[0]).call(m, vec![caps[1].clone()]),
+                    |m, caps, _args| {
+                        Closure::from_obj(caps[0].take()).into_call(m, vec![caps[1].take()])
+                    },
                 );
                 crate::elab::term::term_elab_m::without_auto_bound_implicit(m, inner.into_obj())
                     .map_err(|e| e.into_obj())
@@ -670,8 +674,8 @@ pub fn with_init_quot_context(
     use lean_types::{BoxedApi as _, OptionApi as _};
     use slean_rt::containers::tree_set::TreeSetExt as _;
     let Some(hint) = hint_q.get().map(|h| h.get()) else {
-        Closure::cast_ref(&act)
-            .call(m, vec![])
+        Closure::from_obj(act)
+            .into_call(m, vec![])
             .map_err(Exception::from_obj)?;
         return Ok(());
     };
@@ -710,8 +714,8 @@ pub fn with_init_quot_context(
             .with_quot_context_q(lean_types::Option::some(quot_ctx))
             .with_curr_macro_scope(first);
         m.with_ctx(&ctx, |m| {
-            Closure::cast_ref(&act)
-                .call(m, vec![])
+            Closure::from_obj(act)
+                .into_call(m, vec![])
                 .map(|_| ())
                 .map_err(Exception::from_obj)
         })
@@ -859,7 +863,7 @@ pub fn inst_monad_ref_command_elab_m() -> lean_types::init::prelude::MonadRef<Ob
 #[lean_obj::lean_export("Lean.Elab.Command.instMonadRefCommandElabM._lam_0", erased = [0], via = "Lean.Elab.Command.CommandElabM", boxed)]
 pub fn inst_monad_ref_with_ref(m: &mut CommandM<'_>, r#ref: Obj, x: Obj) -> CommandResult<Obj> {
     let ctx = m.ctx().clone().with_ref(Syntax::from_obj(r#ref));
-    m.with_ctx(&ctx, |m| run(m, &x))
+    m.with_ctx(&ctx, |m| run(m, x))
 }
 
 /// `instMonadOptionsCommandElabM`: `MonadOptions CommandElabM` (both fields the same closure).
@@ -913,7 +917,7 @@ pub fn inst_monad_trace_command_elab_m() -> lean_types::lean::util::trace::Monad
 pub fn inst_monad_trace_modify_trace_state(m: &mut CommandM<'_>, f: Obj) -> CommandResult<Obj> {
     // The field taken out of the state, so `f` gets it exclusive (as Lean's `modify` does).
     m.state().update(|s| {
-        s.update_trace_state(|ts| Value::from_obj(Closure::cast_ref(&f).apply1(ts.into_obj())))
+        s.update_trace_state(|ts| Value::from_obj(Closure::from_obj(f).into_apply1(ts.into_obj())))
     });
     Ok(Obj::boxed(0))
 }
@@ -1040,7 +1044,7 @@ pub fn inst_monad_env_modify_env(m: &mut CommandM<'_>, f: Obj) -> CommandResult<
     m.state().update(|s| {
         s.update_env(|env| {
             lean_types::lean::environment::LeanEnvironment::from_obj(
-                Closure::cast_ref(&f).apply1(env.into_obj()),
+                Closure::from_obj(f).into_apply1(env.into_obj()),
             )
         })
     });
@@ -1150,7 +1154,7 @@ pub fn inst_monad_rec_depth_with_rec_depth(
     x: Obj,
 ) -> CommandResult<Obj> {
     let ctx = m.ctx().clone().with_curr_rec_depth(Nat::from_obj(d));
-    m.with_ctx(&ctx, |m| run(m, &x))
+    m.with_ctx(&ctx, |m| run(m, x))
 }
 
 /// `instMonadRecDepthCommandElabM`'s `getRecDepth := return (← read).currRecDepth`.
@@ -1217,7 +1221,7 @@ pub fn inst_monad_info_tree_modify_info_state(m: &mut CommandM<'_>, f: Obj) -> C
     m.state().update(|s| {
         s.update_info_state(|info| {
             lean_types::lean::elab::info_tree::types::InfoState::from_obj(
-                Closure::cast_ref(&f).apply1(info.into_obj()),
+                Closure::from_obj(f).into_apply1(info.into_obj()),
             )
         })
     });
@@ -1257,7 +1261,7 @@ pub fn inst_monad_lift_t_io_command_elab_m() -> Obj {
 /// `liftIO x`: `x` run, its `IO.Error` an `Exception.error` at the context's reference.
 #[lean_obj::lean_export("Lean.Elab.Command.liftIO", erased = [0], boxed, red_arg(x1, x2 borrowed, void), red_arg_boxed)]
 pub fn lift_io(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
-    let r = Closure::cast_ref(&x).apply1(Obj::boxed(0));
+    let r = Closure::from_obj(x).into_apply1(Obj::boxed(0));
     lean_obj::closure::decode_est_out(r).map_err(|e| {
         use lean_types::init::data::format::basic::FormatApi as _;
         use lean_types::lean::exception::ExceptionApi as _;
@@ -1279,7 +1283,7 @@ pub fn with_logging_exceptions(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Ob
     // `EIO.catchExceptions`: Lean catches every exception here.
     let _ = lean_obj::except::try_catch_runtime(
         m,
-        |m| run(m, &x).map(|_| ()),
+        |m| run(m, x).map(|_| ()),
         |m, ex| log_exception(m, ex),
     );
     Ok(Obj::boxed(0))
@@ -1368,8 +1372,8 @@ pub fn lift_attr_m(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
 #[lean_obj::lean_export("Lean.Elab.Command.liftCoreM", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn lift_core_m(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
     lift_core_m_with(m, |cm| {
-        Closure::cast_ref(&x)
-            .call(cm, vec![])
+        Closure::from_obj(x)
+            .into_call(cm, vec![])
             .map_err(Exception::from_obj)
     })
 }
@@ -1404,13 +1408,13 @@ pub fn profileit_m(
     decl: Name,
 ) -> CommandResult<Obj> {
     if !crate::meta::imports::get_profiler(opts) {
-        return run(m, &act);
+        return run(m, act);
     }
     // the action applied to the handle's context arguments: an `EIO Exception α`
     let n = <CommandM<'static> as lean_obj::monad::MonadHandle>::ARGS;
     let bind = Closure::from_fn_with(vec![act], n + 1, |caps, mut args| {
         args.pop();
-        lean_obj::closure::est_out(Ok(Closure::cast_ref(&caps[0]).clone().apply(args)))
+        lean_obj::closure::est_out(Ok(Closure::from_obj(caps[0].take()).into_apply(args)))
     });
     let eio = bind
         .call(m, Vec::new())
@@ -1453,7 +1457,7 @@ pub fn add_trace_as_messages(m: &mut CommandM<'_>) -> CommandResult<()> {
             .clone(),
     );
     Closure::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map(drop)
         .map_err(Exception::from_obj)
 }
@@ -1945,7 +1949,7 @@ pub fn without_command_incrementality(
         Some(s) => lean_types::Option::some(s),
         None => lean_types::Option::none(),
     });
-    m.with_ctx(&ctx, |m| run(m, &act))
+    m.with_ctx(&ctx, |m| run(m, act))
 }
 
 /// `addLinter l`: `l` appended to the registered linters, tagged with the module whose
@@ -1981,7 +1985,7 @@ pub fn wrap_async_act(st: Obj, act: Obj, ctx: Obj, a: Obj) -> Obj {
     // `(act a).run ctx |>.run' st`: a fresh state reference; `act`'s `EST.Out` already carries just
     // its value.
     let r = slean_init::system::init::system::io::mk_ref(st);
-    Closure::cast_ref(&act).apply4(a, ctx, r, Obj::boxed(0))
+    Closure::from_obj(act).into_apply4(a, ctx, r, Obj::boxed(0))
 }
 
 /// `wrapAsync act cancelTk?`: `act` as a function runnable on another thread, under the current
@@ -2420,14 +2424,14 @@ pub fn wrap_async_as_snapshot_wrapped(
                     Ok(v) => Except::ok(v.clone()),
                     Err(e) => Except::error(e.clone()),
                 };
-                Closure::cast_ref(&desc_msg)
-                    .call(m, vec![ex.into_obj()])
+                Closure::from_obj(desc_msg)
+                    .into_call(m, vec![ex.into_obj()])
                     .map(Value::from_obj)
                     .map_err(Exception::from_obj)
             },
             |m| {
-                Closure::cast_ref(&act)
-                    .call(m, vec![a])
+                Closure::from_obj(act)
+                    .into_call(m, vec![a])
                     .map_err(Exception::from_obj)
             },
             true,
@@ -2457,7 +2461,7 @@ pub fn wrap_async_as_snapshot_run(f: Obj, desc: Obj, ctx: &Obj, a: Obj) -> Obj {
     use lean_types::lean::language::basic::{Snapshot, SnapshotTree};
     use lean_types::lean::message::{BaseMessage, MessageSeverity};
     use lean_types::prelude::*;
-    let out = Closure::cast_ref(&f).apply2(a, Obj::boxed(0));
+    let out = Closure::from_obj(f).into_apply2(a, Obj::boxed(0));
     let c = out.ctor().expect("an EST.Out");
     let tree = if c.tag() != 0 {
         crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_DEFAULT
@@ -2520,7 +2524,7 @@ pub fn lift_term_elab_m_body(
     let r = crate::elab::info_tree::main::with_save_info_context_meta(
         m,
         |t| t.inner_mut(),
-        |m| crate::elab::command::run(m, &x),
+        |m| crate::elab::command::run(m, x),
     );
     let d = crate::meta::diagnostics::exports::report_diag(m.inner_mut());
     let ex: Except<Exception, Obj> = match (r, d) {
@@ -2571,7 +2575,7 @@ pub fn lift_term_elab_m_run(
     boxed
 )]
 pub fn lift_term_elab_m_red_arg(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
-    lift_term_elab_m_with(m, |t| crate::elab::command::run(t, &x))
+    lift_term_elab_m_with(m, |t| crate::elab::command::run(t, x))
 }
 
 /// [`lift_term_elab_m_red_arg`] of a Rust `TermElabM` action: the same contexts and states,

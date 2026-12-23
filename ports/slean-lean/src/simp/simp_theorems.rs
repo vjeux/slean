@@ -1409,7 +1409,7 @@ pub(crate) fn erase_attr_m(
         msg,
     );
     lean_obj::closure::Closure::from_obj(act)
-        .call(core, vec![])
+        .into_call(core, vec![])
         .map_err(lean_obj::Value::from_obj)?;
     Ok(d)
 }
@@ -1582,7 +1582,7 @@ pub fn with_simp_global_config_closure(m: &mut MetaM<'_>, x: lean_obj::Obj) -> R
     );
     m.with_meta_ctx(&ctx, |m| {
         <lean_obj::closure::Closure as lean_obj::Value>::from_obj(x)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }

@@ -445,7 +445,7 @@ fn module_ident_parse_with(
 )]
 pub fn module_ident_parse(input: LString, finalize: Obj, module: Name, s: State) -> State {
     module_ident_parse_with(&input, module, s, |module, input, s| {
-        State::from_obj(Closure::cast_ref(&finalize).apply3(
+        State::from_obj(Closure::from_obj(finalize).into_apply3(
             module.into_obj(),
             input.clone().into_obj(),
             s.into_obj(),
@@ -688,7 +688,11 @@ pub fn inst_and_then_parser_lam_0(p: Obj, q: Obj, input: Obj, s: Obj) -> Obj {
     if has_error(&s) {
         return s.into_obj();
     }
-    lean_obj::closure::Closure::cast_ref(&q).apply3(Obj::boxed(0), input.into_obj(), s.into_obj())
+    lean_obj::closure::Closure::from_obj(q).into_apply3(
+        Obj::boxed(0),
+        input.into_obj(),
+        s.into_obj(),
+    )
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

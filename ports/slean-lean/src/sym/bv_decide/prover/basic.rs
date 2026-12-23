@@ -151,7 +151,7 @@ macro_rules! compiled_bv_logical_to_string {
 pub fn close_with_bv_reflection(
     m: &mut ReifyM<'_>,
     g: &MVarId,
-    unsat_prover: &lean_obj::closure::Closure,
+    unsat_prover: lean_obj::closure::Closure,
 ) -> Res<lean_obj::Obj> {
     use crate::core::rt::message::{format_text, of_format, of_str};
     use lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResultApi;
@@ -178,7 +178,7 @@ pub fn close_with_bv_reflection(
                 })?;
 
                 unsat_prover
-                    .call(l, vec![g.clone().into_obj(), rr.into_obj()])
+                    .into_call(l, vec![g.clone().into_obj(), rr.into_obj()])
                     .map_err(Exception::from_obj)
             })?;
         Ok(r)
@@ -192,7 +192,7 @@ pub fn entry_close_with_bv_reflection(
     g: MVarId,
     unsat_prover: lean_obj::Obj,
 ) -> Res<lean_obj::Obj> {
-    close_with_bv_reflection(m, &g, &lean_obj::closure::Closure::from_obj(unsat_prover))
+    close_with_bv_reflection(m, &g, lean_obj::closure::Closure::from_obj(unsat_prover))
 }
 
 /// `UnsatProver.map f x g r`: `x g r`, its `.ok` value mapped by `f`.
@@ -206,12 +206,12 @@ pub fn entry_unsat_prover_map(
 ) -> Res<lean_obj::Obj> {
     use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
     let res = lean_obj::closure::Closure::from_obj(x)
-        .call(l, vec![g.into_obj(), r.into_obj()])
+        .into_call(l, vec![g.into_obj(), r.into_obj()])
         .map_err(Exception::from_obj)?;
     let res: Except<lean_obj::Obj, lean_obj::Obj> = lean_obj::Value::from_obj(res);
     Ok(match res.view() {
         ExceptView::Ok { a0 } => {
-            let v = lean_obj::closure::Closure::from_obj(f).apply1(a0.clone());
+            let v = lean_obj::closure::Closure::from_obj(f).into_apply1(a0.clone());
             Except::<lean_obj::Obj, lean_obj::Obj>::ok(v).into_obj()
         }
         ExceptView::Error { .. } | ExceptView::_Phantom(..) => res.into_obj(),

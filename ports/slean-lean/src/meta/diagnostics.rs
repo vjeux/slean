@@ -67,10 +67,10 @@ fn collect_above_threshold(
     let p = Closure::from_fn_with(captures, 1, move |caps, args| {
         lean_obj::Obj::boxed(p(caps, Name::cast_ref(&args[0])) as usize)
     });
-    let lt = Closure::from_fn(2, |args| {
+    let lt = Closure::from_fn(2, |mut args| {
         let r = crate::data::data::name::lt(
-            &Name::from_obj(args[0].clone()),
-            &Name::from_obj(args[1].clone()),
+            &Name::from_obj(args[0].take()),
+            &Name::from_obj(args[1].take()),
         );
         lean_obj::Obj::boxed(r as usize)
     });
@@ -383,19 +383,19 @@ pub mod exports {
         let mut r: Vec<(lean_obj::Obj, Nat)> =
             slean_rt::containers::phash_map::raw::foldl(counters, Vec::new(), |mut acc, k, v| {
                 let c = Nat::cast_ref(v);
-                if *c > threshold && p.apply(vec![k.clone()]).unbox() == Some(1) {
+                if *c > threshold && p.clone().into_apply(vec![k.clone()]).unbox() == Some(1) {
                     acc.push((k.clone(), c.clone()));
                 }
                 acc
             });
         r.sort_by(|(d1, c1), (d2, c2)| {
             let before = if c1 == c2 {
-                lt.apply(vec![d1.clone(), d2.clone()]).unbox() == Some(1)
+                lt.clone().into_apply(vec![d1.clone(), d2.clone()]).unbox() == Some(1)
             } else {
                 c1 > c2
             };
             let after = if c1 == c2 {
-                lt.apply(vec![d2.clone(), d1.clone()]).unbox() == Some(1)
+                lt.clone().into_apply(vec![d2.clone(), d1.clone()]).unbox() == Some(1)
             } else {
                 c2 > c1
             };

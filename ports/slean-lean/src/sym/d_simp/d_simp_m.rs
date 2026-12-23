@@ -98,7 +98,7 @@ pub fn get_config(d: &mut DSimpM<'_>) -> Res<Config> {
 
 /// A `DSimproc` (a Lean closure `Expr → DSimpM Result`) applied to `e`.
 pub fn call_dsimproc(d: &mut DSimpM<'_>, f: &lean_obj::Obj, e: Expr) -> Res<DResult> {
-    match Closure::from_obj(f.clone()).call(d, vec![e.into_obj()]) {
+    match Closure::from_obj(f.clone()).into_call(d, vec![e.into_obj()]) {
         Ok(r) => Ok(DResult::from_obj(r)),
         Err(ex) => Err(Exception::from_obj(ex)),
     }
@@ -321,7 +321,7 @@ pub fn entry_d_simp_m_run(
 ) -> Res<lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::sym::d_simp::d_simp_m::State>> {
     let x = Closure::from_obj(x);
     let (r, st) = d_simp_m_run(s, &methods, config, st, |d| {
-        x.call(d, Vec::new()).map_err(Exception::from_obj)
+        x.into_call(d, Vec::new()).map_err(Exception::from_obj)
     })?;
     Ok(lean_types::Prod::new(r, st))
 }
@@ -336,7 +336,7 @@ pub fn entry_d_simp_m_run_prime(
 ) -> Res<lean_obj::Obj> {
     let x = Closure::from_obj(x);
     d_simp_m_run_prime(s, &methods, config, |d| {
-        x.call(d, Vec::new()).map_err(Exception::from_obj)
+        x.into_call(d, Vec::new()).map_err(Exception::from_obj)
     })
 }
 

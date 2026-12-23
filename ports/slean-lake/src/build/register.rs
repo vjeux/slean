@@ -361,7 +361,7 @@ pub fn register_job_m(
         Closure::cast_ref(bs.get()).apply(vec![Obj::boxed(0), Obj::boxed(0), x, renew])
     })
     .into_obj();
-    Closure::cast_ref(&bind).apply(vec![Obj::boxed(0), Obj::boxed(0), build.into_obj(), k])
+    Closure::from_obj(bind).into_apply(vec![Obj::boxed(0), Obj::boxed(0), build.into_obj(), k])
 }
 
 #[cfg(test)]

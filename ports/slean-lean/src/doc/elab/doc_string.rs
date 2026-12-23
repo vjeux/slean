@@ -263,7 +263,7 @@ pub fn core_message_hint(
 pub fn inst_monad_lift_term_elab_m_doc_m_private_1(m: &mut DocM<'_>, act: Obj) -> R<Obj> {
     lift(m, |t| {
         Closure::from_obj(act)
-            .call(t, Vec::new())
+            .into_call(t, Vec::new())
             .map_err(Exception::from_obj)
     })
 }
@@ -704,7 +704,7 @@ pub fn exec_for_module_entry(
     // through the ports-compat trampolines (DIFFERENCES.md).
     doc_m_exec_for_module(t, mode, |m| {
         Closure::from_obj(act)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     })
 }
@@ -774,7 +774,7 @@ pub fn exec_entry(
     // through the ports-compat trampolines (DIFFERENCES.md).
     doc_m_exec(t, decl_name, &binders, mode, |m| {
         Closure::from_obj(act)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     })
 }
@@ -1544,7 +1544,7 @@ fn run_expanders(
             m,
             |m| {
                 let res = Closure::from_obj(ex)
-                    .call(m, args)
+                    .into_call(m, args)
                     .map_err(Exception::from_obj)?;
                 let res = Prod::<Obj, Obj>::from_obj(res).fst().clone();
                 push_info_leaf(
@@ -1645,7 +1645,7 @@ fn elab_inline_core(m: &mut DocM<'_>, stx: &TSyntax) -> R<Inl> {
                             |m| {
                                 with_enable_info_tree(m, false, |m| {
                                     Closure::from_obj(suggest)
-                                        .call(m, vec![content.into_obj()])
+                                        .into_call(m, vec![content.into_obj()])
                                         .map_err(Exception::from_obj)
                                 })
                                 .map(Some)
@@ -1768,7 +1768,7 @@ fn markdown_title(m: &mut DocM<'_>, title: &LArray<Inl>) -> R<LString> {
                 .clone(),
         )),
     );
-    let act = Closure::from_obj(inst.into_obj()).apply1(Inl::concat(title.clone()).into_obj());
+    let act = Closure::from_obj(inst.into_obj()).into_apply1(Inl::concat(title.clone()).into_obj());
     lift(m, |t| {
         crate::parser::safe::markdown::render::run_prime(t.inner_mut().inner_mut(), act)
     })
@@ -1918,7 +1918,7 @@ fn elab_block_core(m: &mut DocM<'_>, stx: &TSyntax) -> R<Blk> {
                                 |m| {
                                     with_enable_info_tree(m, false, |m| {
                                         Closure::from_obj(suggest)
-                                            .call(m, vec![content.into_obj()])
+                                            .into_call(m, vec![content.into_obj()])
                                             .map_err(Exception::from_obj)
                                     })
                                     .map(Some)
@@ -3497,8 +3497,8 @@ fn from_doc_arg(
     use lean_types::lean::elab::doc_string::FromDocArgApi;
     let f = inst.from_doc_arg().clone();
     lift(m, |t| {
-        lean_obj::closure::Closure::cast_ref(&f)
-            .call(t, vec![v])
+        lean_obj::closure::Closure::from_obj(f)
+            .into_call(t, vec![v])
             .map_err(Exception::from_obj)
     })
 }
@@ -4444,7 +4444,7 @@ pub mod constants {
         use lean_obj::Value as _;
         let old: lean_obj::Obj = lean_types::externs::init::system::st::r_ref_take(st_ref(r));
         let p = lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(
-            lean_obj::closure::Closure::cast_ref(&f).apply1(old),
+            lean_obj::closure::Closure::from_obj(f).into_apply1(old),
         );
         use lean_types::ProdApi as _;
         let (a, s) = (p.fst().clone(), p.snd().clone());

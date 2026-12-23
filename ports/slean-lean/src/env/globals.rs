@@ -593,9 +593,9 @@ fn core_state(st: &Obj) -> lean_obj::monad::LeanRef<CoreState> {
 fn core_ok(v: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(v))
 }
-/// `x` under the context `ctx`, on the same state.
-fn core_run_with(x: &Obj, ctx: Obj, st: &Obj) -> Obj {
-    Closure::cast_ref(x).apply3(ctx, st.clone(), Obj::boxed(0))
+/// `x`, which is given up, under the context `ctx`, on the same state.
+fn core_run_with(x: Obj, ctx: Obj, st: &Obj) -> Obj {
+    Closure::from_obj(x).into_apply3(ctx, st.clone(), Obj::boxed(0))
 }
 
 /// `getRef := return (← read).ref`.
@@ -609,7 +609,7 @@ pub fn core_ref_get_ref_l(ctx: &Obj, _st: &Obj) -> Obj {
 pub fn core_ref_with_ref_l(r: Obj, x: Obj, ctx: &Obj, st: &Obj) -> Obj {
     use lean_types::lean::core_m::ContextApi;
     let ctx = core_ctx(ctx).clone().with_ref(Syntax::from_obj(r));
-    core_run_with(&x, ctx.into_obj(), st)
+    core_run_with(x, ctx.into_obj(), st)
 }
 /// `getEnv := return (← get).env`.
 #[lean_obj::lean_export("Lean.Core.instMonadEnvCoreM._lam_0", world, boxed)]
@@ -625,7 +625,7 @@ pub fn core_env_modify_env(f: Obj, _ctx: &Obj, st: &Obj) -> Obj {
         // in place (spec 016): `f` updates the environment when nothing else holds it
         s.update_env(|env| {
             lean_types::lean::environment::LeanEnvironment::from_obj(
-                Closure::cast_ref(&f).apply1(env.into_obj()),
+                Closure::from_obj(f).into_apply1(env.into_obj()),
             )
         })
         .with_cache(crate::core::rt::imports::core_cache_default())
@@ -677,7 +677,7 @@ pub fn core_decl_ngen_set_l(ngen: Obj, _ctx: &Obj, st: &Obj) -> Obj {
 pub fn core_rec_depth_with_l(d: Obj, x: Obj, ctx: &Obj, st: &Obj) -> Obj {
     use lean_types::lean::core_m::ContextApi;
     let ctx = core_ctx(ctx).clone().with_curr_rec_depth(Nat::from_obj(d));
-    core_run_with(&x, ctx.into_obj(), st)
+    core_run_with(x, ctx.into_obj(), st)
 }
 /// `getRecDepth := return (← read).currRecDepth`.
 #[lean_obj::lean_export("Lean.Core.instMonadRecDepthCoreM._lam_1", world, boxed)]
@@ -727,7 +727,7 @@ pub fn core_info_modify_info_state_l(f: Obj, _ctx: &Obj, st: &Obj) -> Obj {
     use lean_types::lean::core_m::StateApi;
     core_state(st).modify(|s| {
         s.update_info_state(|i| {
-            lean_obj::Lean::from_obj(Closure::cast_ref(&f).apply1(i.into_obj()))
+            lean_obj::Lean::from_obj(Closure::from_obj(f).into_apply1(i.into_obj()))
         })
     });
     core_ok(Obj::boxed(0))
@@ -738,7 +738,7 @@ pub fn core_trace_modify_l(f: Obj, _ctx: &Obj, st: &Obj) -> Obj {
     use lean_types::lean::core_m::StateApi;
     core_state(st).modify(|s| {
         s.update_trace_state(|t| {
-            lean_obj::Lean::from_obj(Closure::cast_ref(&f).apply1(t.into_obj()))
+            lean_obj::Lean::from_obj(Closure::from_obj(f).into_apply1(t.into_obj()))
         })
     });
     core_ok(Obj::boxed(0))
@@ -819,7 +819,7 @@ pub(crate) fn with_options_unrestricted_raw(f: &Obj, x: &Obj, ctx: &Obj, st: &Ob
         .with_options(options)
         .with_max_rec_depth(max_rec);
     let ctx = lean_types::compat::core_ctx_with_option_flags(ctx.clone().with_to_cold(cold), flags);
-    core_run_with(x, ctx.into_obj(), st)
+    core_run_with(x.clone(), ctx.into_obj(), st)
 }
 
 /// `withOptions f x` (`_lam_0`): inside a computation recording its dependencies `f` is
@@ -859,9 +859,9 @@ pub fn core_monad_pure_l(a: Obj, _ctx: &Obj, _st: &Obj) -> Obj {
 /// its value; an exception passes through.
 #[lean_obj::lean_export("Lean.Core.instMonadCoreM._lam_1", erased = [0, 1], world, boxed)]
 pub fn core_monad_bind_l(x: Obj, f: Obj, ctx: &Obj, st: &Obj) -> Obj {
-    let r = core_run_with(&x, ctx.clone(), st);
+    let r = core_run_with(x, ctx.clone(), st);
     match lean_obj::closure::decode_est_out(r) {
-        Ok(a) => Closure::cast_ref(&f).apply4(a, ctx.clone(), st.clone(), Obj::boxed(0)),
+        Ok(a) => Closure::from_obj(f).into_apply4(a, ctx.clone(), st.clone(), Obj::boxed(0)),
         Err(e) => lean_obj::closure::est_out(Err(e)),
     }
 }
@@ -936,7 +936,7 @@ pub fn core_report_violation(
     );
     let f = lean_types::externs::init::prelude::panic_core(&inh, LString::new(MSG));
     lean_types::lean::data::options::Options::from_obj(
-        Closure::cast_ref(&f).apply1(opts.into_obj()),
+        Closure::from_obj(f).into_apply1(opts.into_obj()),
     )
 }
 

@@ -423,7 +423,7 @@ pub fn modify_traces(inst_trace: MonadTrace<Obj>, f: Obj) -> Obj {
 /// `Lean.setTraceState s`: `modifyTraceState fun _ => s`.
 #[lean_obj::lean_export("Lean.setTraceState", erased = [0], red_arg(x1, x2))]
 pub fn set_trace_state(inst_trace: MonadTrace<Obj>, s: TraceState) -> Obj {
-    let g = Closure::from_fn_with(vec![s.into_obj()], 1, |c, _| c[0].clone()).into_obj();
+    let g = Closure::from_fn_with(vec![s.into_obj()], 1, |c, _| c[0].take()).into_obj();
     modify_trace_state(inst_trace.as_obj(), g)
 }
 
@@ -446,7 +446,7 @@ pub fn get_reset_traces(inst_monad: Monad<Obj>, inst_trace: MonadTrace<Obj>) -> 
         drop(s);
         let reset = modify_trace_state(&c[1], RESET_TRACES.get().clone());
         Dict::of(&c[0]).bind_with(reset, vec![c[0].clone(), old.into_obj()], |c, _| {
-            Dict::of(&c[0]).pure(c[1].clone())
+            Dict::of(&c[0]).pure(c[1].take())
         })
     })
 }
@@ -473,12 +473,13 @@ pub fn is_tracing_enabled_for(
             .clone();
             d.bind_with(
                 get_opts,
-                vec![c[0].clone(), inherited, c[2].clone()],
+                vec![c[0].clone(), inherited, c[2].take()],
                 |c, opts| {
+                    let cls = Name::from_obj(c[2].take());
                     let enabled = check_trace_option(
                         HashSet::<Name>::cast_ref(&c[1]),
                         Options::cast_ref(&opts),
-                        Name::from_obj(c[2].clone()),
+                        cls,
                     );
                     Dict::of(&c[0]).pure(lean_types::Boxed::new(enabled).into_obj())
                 },
@@ -547,10 +548,12 @@ pub fn add_raw_trace(
     let d = Dict::new(&inst_monad);
     let caps = vec![d.inst(), inst_trace.into_obj(), inst_amc, msg.into_obj()];
     d.bind_with(get_ref(inst_ref.as_obj()), caps, |c, r| {
+        let msg = c[3].take();
         let d = Dict::of(&c[0]);
-        let x = add_message_context(&c[2], c[3].clone());
-        d.bind_with(x, vec![c[1].clone(), r], |c, msg| {
-            push_trace(&c[0], c[1].clone(), msg)
+        let x = add_message_context(&c[2], msg);
+        d.bind_with(x, vec![c[1].take(), r], |c, msg| {
+            let r = c[1].take();
+            push_trace(&c[0], r, msg)
         })
     })
 }
@@ -581,12 +584,14 @@ pub fn add_trace(
         msg.into_obj(),
     ];
     d.bind_with(get_ref(inst_ref.as_obj()), caps, |c, r| {
+        let msg = c[4].take();
         let d = Dict::of(&c[0]);
-        let x = add_message_context(&c[2], c[4].clone());
-        d.bind_with(x, vec![c[1].clone(), r, c[3].clone()], |c, msg| {
-            let data = trace_data(Name::from_obj(c[2].clone()), false, LString::new(""));
+        let x = add_message_context(&c[2], msg);
+        d.bind_with(x, vec![c[1].take(), r, c[3].take()], |c, msg| {
+            let r = c[1].take();
+            let data = trace_data(Name::from_obj(c[2].take()), false, LString::new(""));
             let node = MessageData::trace(data, MessageData::from_obj(msg), LArray::new());
-            push_trace(&c[0], c[1].clone(), node.into_obj())
+            push_trace(&c[0], r, node.into_obj())
         })
     })
 }
@@ -618,13 +623,13 @@ pub fn trace(
         if !lean_types::Boxed::<bool>::from_obj(enabled).get() {
             return d.pure(Obj::boxed(0));
         }
-        let msg = Closure::cast_ref(&c[5]).apply1(Obj::boxed(0));
+        let msg = Closure::from_obj(c[5].take()).into_apply1(Obj::boxed(0));
         add_trace(
             Value::from_obj(c[0].clone()),
-            Value::from_obj(c[1].clone()),
-            Value::from_obj(c[2].clone()),
-            Value::from_obj(c[3].clone()),
-            Name::from_obj(c[4].clone()),
+            Value::from_obj(c[1].take()),
+            Value::from_obj(c[2].take()),
+            Value::from_obj(c[3].take()),
+            Name::from_obj(c[4].take()),
             Value::from_obj(msg),
         )
     })
@@ -659,18 +664,18 @@ pub fn trace_m(
         }
         let caps = vec![
             c[0].clone(),
-            c[1].clone(),
-            c[2].clone(),
-            c[3].clone(),
-            c[4].clone(),
+            c[1].take(),
+            c[2].take(),
+            c[3].take(),
+            c[4].take(),
         ];
-        d.bind_with(c[5].clone(), caps, |c, msg| {
+        d.bind_with(c[5].take(), caps, |c, msg| {
             add_trace(
-                Value::from_obj(c[0].clone()),
-                Value::from_obj(c[1].clone()),
-                Value::from_obj(c[2].clone()),
-                Value::from_obj(c[3].clone()),
-                Name::from_obj(c[4].clone()),
+                Value::from_obj(c[0].take()),
+                Value::from_obj(c[1].take()),
+                Value::from_obj(c[2].take()),
+                Value::from_obj(c[3].take()),
+                Name::from_obj(c[4].take()),
                 Value::from_obj(msg),
             )
         })
@@ -711,24 +716,20 @@ pub fn add_trace_node(
             .map(|e| e.msg().clone())
             .collect();
         let node = MessageData::trace(
-            TraceData::from_obj(c[4].clone()),
-            MessageData::from_obj(c[6].clone()),
+            TraceData::from_obj(c[4].take()),
+            MessageData::from_obj(c[6].take()),
             LArray::from_vec(children),
         );
         let x = add_message_context(&c[2], node.into_obj());
-        d.bind_with(
-            x,
-            vec![c[1].clone(), c[3].clone(), c[5].clone()],
-            |c, msg| {
-                let g = traces_fn(vec![c[1].clone(), c[2].clone(), msg], |c, _| {
-                    Traces::from_obj(c[0].clone()).push(TraceElem::mk(
-                        Syntax::from_obj(c[1].clone()),
-                        MessageData::from_obj(c[2].clone()),
-                    ))
-                });
-                modify_trace_state(&c[0], g)
-            },
-        )
+        d.bind_with(x, vec![c[1].take(), c[3].take(), c[5].take()], |c, msg| {
+            let g = traces_fn(vec![c[1].take(), c[2].take(), msg], |c, _| {
+                Traces::from_obj(c[0].clone()).push(TraceElem::mk(
+                    Syntax::from_obj(c[1].clone()),
+                    MessageData::from_obj(c[2].clone()),
+                ))
+            });
+            modify_trace_state(&c[0], g)
+        })
     });
     // `withRef ref body`: `MonadRef.withRef (replaceRef ref (← getRef)) body`.
     let with_ref = inst_ref.with_ref().clone();
@@ -740,7 +741,7 @@ pub fn add_trace_node(
                 Syntax::cast_ref(&c[0]),
                 Syntax::cast_ref(&old),
             );
-            Closure::cast_ref(&c[1]).apply3(Obj::boxed(0), r.into_obj(), c[2].clone())
+            Closure::from_obj(c[1].take()).into_apply3(Obj::boxed(0), r.into_obj(), c[2].take())
         },
     )
 }
@@ -774,13 +775,13 @@ pub fn with_start_stop(
     d.bind_with(now.clone(), vec![d.inst(), now, act, scale], |c, start| {
         let d = Dict::of(&c[0]);
         d.bind_with(
-            c[2].clone(),
-            vec![c[0].clone(), c[1].clone(), start, c[3].clone()],
+            c[2].take(),
+            vec![c[0].clone(), c[1].take(), start, c[3].take()],
             |c, a| {
                 let d = Dict::of(&c[0]);
                 d.bind_with(
-                    c[1].clone(),
-                    vec![c[0].clone(), c[2].clone(), a, c[3].clone()],
+                    c[1].take(),
+                    vec![c[0].clone(), c[2].take(), a, c[3].take()],
                     |c, stop| {
                         let to_time = |n: &Obj| {
                             let f = float_of_nat(Nat::cast_ref(n).clone());
@@ -797,7 +798,7 @@ pub fn with_start_stop(
                             lean_types::Boxed::new(to_time(&c[1])),
                             lean_types::Boxed::new(to_time(&stop)),
                         );
-                        let r = lean_types::Prod::<Obj, Obj>::new(c[2].clone(), times.into_obj());
+                        let r = lean_types::Prod::<Obj, Obj>::new(c[2].take(), times.into_obj());
                         Dict::of(&c[0]).pure(r.into_obj())
                     },
                 )
@@ -940,7 +941,7 @@ pub fn with_trace_node_post_callback(
     d.bind_with(get_ref(inst_ref.as_obj()), caps, |c, r| {
         let d = Dict::of(&c[0]);
         // `try msg res catch _ => pure m!"<exception thrown while producing trace node message>"`.
-        let m = Closure::cast_ref(&c[6]).apply1(c[7].clone());
+        let m = Closure::from_obj(c[6].take()).into_apply1(c[7].clone());
         let handler = Closure::from_fn_with(vec![c[0].clone()], 1, |c, _| {
             let placeholder = crate::data::vocab::message_format::string_to_message_data_port(
                 LString::new("<exception thrown while producing trace node message>"),
@@ -951,28 +952,28 @@ pub fn with_trace_node_post_callback(
         let m = Closure::cast_ref(except.try_catch()).apply3(Obj::boxed(0), m, handler.into_obj());
         let caps = vec![
             c[0].clone(),
-            c[1].clone(),
-            c[2].clone(),
-            c[3].clone(),
+            c[1].take(),
+            c[2].take(),
+            c[3].take(),
             c[4].clone(),
-            c[5].clone(),
+            c[5].take(),
             c[7].clone(),
-            c[8].clone(),
+            c[8].take(),
             r,
         ];
         d.bind_with(m, caps, |c, m| {
             let d = Dict::of(&c[0]);
             let x = add_trace_node(
                 Value::from_obj(c[0].clone()),
-                Value::from_obj(c[1].clone()),
-                Value::from_obj(c[2].clone()),
-                Value::from_obj(c[3].clone()),
-                Value::from_obj(c[5].clone()),
-                Value::from_obj(c[7].clone()),
-                Value::from_obj(c[8].clone()),
+                Value::from_obj(c[1].take()),
+                Value::from_obj(c[2].take()),
+                Value::from_obj(c[3].take()),
+                Value::from_obj(c[5].take()),
+                Value::from_obj(c[7].take()),
+                Value::from_obj(c[8].take()),
                 Value::from_obj(m),
             );
-            d.bind_with(x, vec![c[0].clone(), c[4].clone(), c[6].clone()], |c, _| {
+            d.bind_with(x, vec![c[0].clone(), c[4].take(), c[6].take()], |c, _| {
                 of_except(&Dict::of(&c[0]), &c[1], &c[2])
             })
         })
@@ -1348,7 +1349,11 @@ pub fn with_trace_node_before(
                             Syntax::cast_ref(&c[0]),
                             Syntax::cast_ref(&old),
                         );
-                        Closure::cast_ref(&c[1]).apply3(Obj::boxed(0), r.into_obj(), c[2].clone())
+                        Closure::from_obj(c[1].take()).into_apply3(
+                            Obj::boxed(0),
+                            r.into_obj(),
+                            c[2].take(),
+                        )
                     },
                 );
                 let mut caps = c.to_vec();
@@ -1413,7 +1418,7 @@ pub fn print_traces(
             LArray::from_vec(items),
             0,
             Obj::boxed(0),
-            vec![c[1].clone()],
+            vec![c[1].take()],
             |d, c, _, msg| {
                 let fmt = message_data_format_pap(msg.clone(), Obj::boxed(0));
                 let fmt = base_io_to_io_pap(Obj::boxed(0), fmt.into_obj());
@@ -1499,10 +1504,10 @@ pub fn add_trace_as_messages(
         if profiler_is_exporting(Options::cast_ref(&opts)) {
             return d.pure(Obj::boxed(0));
         }
-        let reset = get_reset_traces(Value::from_obj(c[0].clone()), Value::from_obj(c[3].clone()));
+        let reset = get_reset_traces(Value::from_obj(c[0].clone()), Value::from_obj(c[3].take()));
         d.bind_with(
             reset,
-            vec![c[0].clone(), c[1].clone(), c[2].clone()],
+            vec![c[0].clone(), c[1].take(), c[2].take()],
             |c, traces| {
                 let d = Dict::of(&c[0]);
                 let traces = Traces::from_obj(traces);
@@ -1518,7 +1523,7 @@ pub fn add_trace_as_messages(
                     LArray::from_vec(items),
                     0,
                     empty_hash_map(),
-                    vec![c[1].clone()],
+                    vec![c[1].take()],
                     |d, c, m, e| {
                         let get = get_ref(&c[0]);
                         d.bind_with(get, vec![d.inst(), m, e.clone()], |c, cur| {
@@ -1565,7 +1570,7 @@ pub fn add_trace_as_messages(
                         })
                     },
                 );
-                d.bind_with(grouped, vec![c[0].clone(), c[2].clone()], |c, m| {
+                d.bind_with(grouped, vec![c[0].clone(), c[2].take()], |c, m| {
                     let d = Dict::of(&c[0]);
                     let pairs = hash_map_to_array(&m);
                     let size = pairs.len();
@@ -1593,12 +1598,8 @@ pub fn add_trace_as_messages(
                         hi.into_obj(),
                     );
                     let sorted = LArray::<Obj>::from_obj(sorted);
-                    let logged = d.fold_with(
-                        sorted,
-                        0,
-                        Obj::boxed(0),
-                        vec![c[1].clone()],
-                        |d, c, _, p| {
+                    let logged =
+                        d.fold_with(sorted, 0, Obj::boxed(0), vec![c[1].take()], |d, c, _, p| {
                             use lean_types::lean::log::{MonadLog, MonadLogApi as _};
                             let p = p.ctor().expect("a Prod");
                             let range = p.field(0).ctor().expect("a Prod");
@@ -1632,9 +1633,9 @@ pub fn add_trace_as_messages(
                                 caps.push(file_name);
                                 d.bind_with(get_file_map, caps, |c, file_map| {
                                     let msg = crate::elab::exception::mk_message_core(
-                                        LString::from_obj(c[5].clone()),
+                                        LString::from_obj(c[5].take()),
                                         Value::from_obj(file_map),
-                                        MessageData::from_obj(c[2].clone()),
+                                        MessageData::from_obj(c[2].take()),
                                         lean_types::lean::message::MessageSeverity::from_repr(0),
                                         lean_types::init::prelude::PosRaw::cast_ref(&c[3]),
                                         lean_types::init::prelude::PosRaw::cast_ref(&c[4]),
@@ -1643,8 +1644,7 @@ pub fn add_trace_as_messages(
                                     Closure::cast_ref(log.log_message()).apply1(msg.into_obj())
                                 })
                             })
-                        },
-                    );
+                        });
                     d.bind_with(logged, vec![c[0].clone()], |c, _| {
                         Dict::of(&c[0]).pure(Obj::boxed(0))
                     })
@@ -1667,8 +1667,8 @@ pub fn inst_monad_trace_of_monad_lift(
         1,
         |c, mut args| {
             let f = args.pop().expect("the function");
-            let x = Closure::cast_ref(&c[0]).apply1(f);
-            Closure::cast_ref(&c[1]).apply2(Obj::boxed(0), x)
+            let x = Closure::from_obj(c[0].take()).into_apply1(f);
+            Closure::from_obj(c[1].take()).into_apply2(Obj::boxed(0), x)
         },
     );
     let get = lift(inst_trace.get_trace_state().clone());

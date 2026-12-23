@@ -166,7 +166,7 @@ fn resolve_global_const_no_overload(
             .clone()
             .into_obj(),
     );
-    let id_str = lean_obj::LString::from_obj(to_string.apply(vec![id.clone().into_obj()]));
+    let id_str = lean_obj::LString::from_obj(to_string.into_apply(vec![id.clone().into_obj()]));
     let consts: Vec<String> = cs
         .iter()
         .map(|c| {

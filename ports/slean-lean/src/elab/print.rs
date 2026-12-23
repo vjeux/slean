@@ -741,7 +741,7 @@ fn panic_rule_msg(m: &mut lean_types::monad::TermM<'_>, msg: LString) -> R<Messa
     let inst = crate::elab::term::term_elab_m::inst_inhabited_term_elab_m();
     let act: Obj = lean_types::externs::init::prelude::panic_core(&inst, msg);
     let r = lean_obj::closure::Closure::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map_err(Exception::from_obj)?;
     Ok(MessageData::from_obj(r))
 }
@@ -1205,7 +1205,7 @@ fn print_structure_signature(s: Expr) -> lean_obj::closure::Closure {
             let p = delab_core(
                 mm,
                 Obj::boxed(0),
-                Expr::from_obj(caps[0].clone()),
+                Expr::from_obj(caps[0].take()),
                 Obj::boxed(1),
                 delab.into_obj(),
             )
@@ -1554,7 +1554,7 @@ fn collect_axioms(m: &mut CommandM<'_>, const_name: Name) -> R<LArray<Name>> {
         const_name,
     );
     let r = lean_obj::closure::Closure::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map_err(Exception::from_obj)?;
     Ok(LArray::from_obj(r))
 }

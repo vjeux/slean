@@ -131,7 +131,7 @@ pub fn eta_if_under_applied(m: &mut ToLcnfM<'_>, e: Expr, arity: &Nat, k: Obj) -
         return crate::compiler::lcnf::to_lcnf::visit(m, e);
     }
     Closure::from_obj(k)
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map(Arg::from_obj)
         .map_err(Exception::from_obj)
 }
@@ -453,9 +453,9 @@ pub fn apply_to_any_entry(m: &mut ToLcnfM<'_>, ty: &Expr) -> Res<Expr> {
 }
 
 /// A Lean `M α` action run on the handle.
-fn run_action(m: &mut ToLcnfM<'_>, x: &Obj) -> Res<Obj> {
-    Closure::cast_ref(x)
-        .call(m, Vec::new())
+fn run_action(m: &mut ToLcnfM<'_>, x: Obj) -> Res<Obj> {
+    Closure::from_obj(x)
+        .into_call(m, Vec::new())
         .map_err(Exception::from_obj)
 }
 
@@ -482,7 +482,7 @@ fn with_new_scope<T>(m: &mut ToLcnfM<'_>, x: impl FnOnce(&mut ToLcnfM<'_>) -> Re
 
 /// `withNewScope x`, exported.
 pub fn with_new_scope_entry(m: &mut ToLcnfM<'_>, x: Obj) -> Res<Obj> {
-    with_new_scope(m, |m| run_action(m, &x))
+    with_new_scope(m, |m| run_action(m, x))
 }
 
 /// `ToLCNF.run expectedType x` (ToLCNF.lean): `x.run { expectedType } |>.run' {}`, the context
@@ -538,8 +538,8 @@ pub fn eta_expand_n(m: &mut ToLcnfM<'_>, e: Expr, n: Nat) -> Res<Expr> {
         let k = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
             vec![e.into_obj()],
             2,
-            |meta, caps, args| {
-                let xs = LArray::<Expr>::from_obj(args[0].clone());
+            |meta, caps, mut args| {
+                let xs = LArray::<Expr>::from_obj(args[0].take());
                 let body = mk_app_n(Expr::cast_ref(&caps[0]).clone(), &xs);
                 // `mkLambdaFVars xs body`'s defaults: usedOnly false, usedLetOnly true,
                 // etaReduce false, generalizeNondepLet true, binderInfoForMVars implicit.
@@ -585,10 +585,10 @@ pub fn count_proof_over_app(
     let k = Closure::from_monadic_fn_with::<MetaFamily>(
         vec![max_args.into_obj()],
         2,
-        |meta, caps, args| {
-            let body = Expr::from_obj(args[1].clone());
+        |meta, caps, mut args| {
+            let body = Expr::from_obj(args[1].take());
             let inner = Closure::from_monadic_fn_with::<MetaFamily>(
-                vec![caps[0].clone()],
+                vec![caps[0].take()],
                 2,
                 |meta, caps, args| {
                     let vars = LArray::<Expr>::cast_ref(&args[0]);

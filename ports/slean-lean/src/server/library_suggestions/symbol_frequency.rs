@@ -274,7 +274,7 @@ fn compute_imported_relevant_constants(
         // `Core.wrapAsync visitChunk none`, then `EIO.asTask (act chunk)`.
         let act =
             crate::env::core_m_ops::wrap_async(c, visit_chunk.clone().into_obj(), LOption::none())?;
-        let applied = Closure::from_obj(act).apply1(chunk.into_obj());
+        let applied = Closure::from_obj(act).into_apply1(chunk.into_obj());
         tasks.push(lean_obj::retype::<
             _,
             lean_types::Task<lean_types::init::prelude::Except<Exception, Obj>>,
@@ -343,7 +343,7 @@ pub fn symbol_frequency(c: &mut CoreM<'_>, n: &Name) -> R<Nat> {
 /// Runs the `CoreM` action `x` (a closure over the handle's context and state).
 fn run_action(c: &mut CoreM<'_>, x: &Obj) -> R<Obj> {
     lean_obj::closure::Closure::from_obj(x.clone())
-        .call(c, Vec::new())
+        .into_call(c, Vec::new())
         .map_err(Exception::from_obj)
 }
 

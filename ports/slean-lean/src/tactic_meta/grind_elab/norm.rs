@@ -210,7 +210,7 @@ pub fn eval_grind_norm(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
             vec![target.clone().into_obj()],
             0,
             move |g, caps, _| {
-                let tgt = Expr::from_obj(caps[0].clone());
+                let tgt = Expr::from_obj(caps[0].take());
                 with_g_transparency(g, move |g| norm(g, mode, tgt))
                     .map(|r| r.into_obj())
                     .map_err(|e| e.into_obj())

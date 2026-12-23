@@ -46,7 +46,12 @@ pub mod lam_entries {
             Some('\n') => lean_types::Option::<Nat>::some(pos).into_obj(),
             c => {
                 let next = Nat::from_u64((i + c.map_or(1, |c| c.len_utf8())) as u64);
-                Closure::cast_ref(&rec).apply4(next.into_obj(), x3, Obj::boxed(0), Obj::boxed(0))
+                Closure::from_obj(rec).into_apply4(
+                    next.into_obj(),
+                    x3,
+                    Obj::boxed(0),
+                    Obj::boxed(0),
+                )
             }
         }
     }

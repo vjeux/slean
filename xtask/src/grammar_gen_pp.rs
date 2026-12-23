@@ -430,7 +430,7 @@ impl Ctx<'_> {
             })
             .collect();
         Some(format!(
-            "{{ {} Closure::from_fn_with(vec![{}], {rest}, |caps: &[Obj], xs: Vec<Obj>| {}({}).into_obj()).into_obj() }}",
+            "{{ {} Closure::from_fn_with(vec![{}], {rest}, |caps: &mut [Obj], xs: Vec<Obj>| {}({}).into_obj()).into_obj() }}",
             given.join(" "),
             caps.join(", "),
             c.path,

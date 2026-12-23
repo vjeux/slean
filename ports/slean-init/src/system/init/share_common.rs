@@ -21,7 +21,7 @@ lean_obj::import! {
 #[lean_obj::lean_export("ShareCommon.mkStateImpl")]
 pub fn mk_state_impl(factory: Obj) -> Obj {
     let mk_state = factory.ctor().expect("a StateFactoryImpl").field(0).clone();
-    Closure::from_obj(mk_state).apply1(Obj::boxed(0))
+    Closure::from_obj(mk_state).into_apply1(Obj::boxed(0))
 }
 
 /// `ShareCommon.Object.ptrEq a b` (unsafe): `ptrAddrUnsafe a == ptrAddrUnsafe b`.
@@ -44,14 +44,14 @@ pub fn mk_impl_lam_0(a: &Obj) -> u64 {
 pub fn mk_impl_lam_2(mk_map: Obj, ptr_hash: Obj, mk_set: Obj, _unit: Obj) -> Obj {
     let erased = Obj::boxed(0);
     let capacity = Nat::small(1024).into_obj();
-    let map = Closure::from_obj(mk_map).apply(vec![
+    let map = Closure::from_obj(mk_map).into_apply(vec![
         erased.clone(),
         erased.clone(),
         ptr_eq_pap().into_obj(),
         ptr_hash,
         capacity.clone(),
     ]);
-    let set = Closure::from_obj(mk_set).apply(vec![
+    let set = Closure::from_obj(mk_set).into_apply(vec![
         erased,
         object_eq_pap().into_obj(),
         object_hash_pap().into_obj(),
@@ -75,7 +75,7 @@ pub fn state_factory_mk_impl(b: StateFactoryBuilder) -> Obj {
     let mk_state = mk_state_pap().apply(vec![mk_map, ptr_hash.clone(), mk_set]);
     let ptr_eq = ptr_eq_pap().into_obj();
     let map_op = |op: Obj| {
-        Closure::from_obj(op).apply(vec![
+        Closure::from_obj(op).into_apply(vec![
             erased.clone(),
             erased.clone(),
             ptr_eq.clone(),
@@ -85,7 +85,7 @@ pub fn state_factory_mk_impl(b: StateFactoryBuilder) -> Obj {
     let (map_find, map_insert) = (map_op(map_find), map_op(map_insert));
     let (eq, hash) = (object_eq_pap().into_obj(), object_hash_pap().into_obj());
     let set_op =
-        |op: Obj| Closure::from_obj(op).apply(vec![erased.clone(), eq.clone(), hash.clone()]);
+        |op: Obj| Closure::from_obj(op).into_apply(vec![erased.clone(), eq.clone(), hash.clone()]);
     let (set_find, set_insert) = (set_op(set_find), set_op(set_insert));
     Obj::new_ctor(0, [mk_state, map_find, map_insert, set_find, set_insert], 0).finish()
 }
@@ -94,7 +94,7 @@ pub fn state_factory_mk_impl(b: StateFactoryBuilder) -> Obj {
 /// instance is its `withShareCommon`), its `_redArg`.
 #[lean_obj::lean_export("withShareCommon._redArg")]
 pub fn with_share_common(self_: Obj, a: Obj) -> Obj {
-    Closure::from_obj(self_).apply(vec![Obj::boxed(0), a])
+    Closure::from_obj(self_).into_apply(vec![Obj::boxed(0), a])
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

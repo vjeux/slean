@@ -130,7 +130,7 @@ pub fn add_completion_item_data(
     let to_json = crate::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_RESOLVABLE_COMPLETION_ITEM_DATA
         .get()
         .clone();
-    let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(data.into_obj()));
+    let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).into_apply1(data.into_obj()));
     let items: Vec<CompletionItem> = completion_list
         .items()
         .iter()

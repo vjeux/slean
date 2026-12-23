@@ -126,7 +126,7 @@ pub fn modify(g: &mut GoalM<'_>, f: impl FnOnce(State) -> State) {
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.modify'", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn modify_closure(g: &mut GoalM<'_>, f: Obj) -> Res<()> {
     let f = Closure::from_obj(f);
-    modify(g, |s| State::from_obj(f.apply1(s.into_obj())));
+    modify(g, |s| State::from_obj(f.into_apply1(s.into_obj())));
     Ok(())
 }
 

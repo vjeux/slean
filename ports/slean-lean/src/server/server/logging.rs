@@ -43,7 +43,7 @@ pub fn message_method_q(msg: Message) -> LOption<MessageMethod> {
                         .get()
                         .clone();
                 if let ExceptView::Ok { a0 } = Except::<LString, Obj>::from_obj(
-                    Closure::from_obj(inst.into_obj()).apply1(params.into_obj()),
+                    Closure::from_obj(inst.into_obj()).into_apply1(params.into_obj()),
                 )
                 .view()
                 {

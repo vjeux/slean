@@ -131,7 +131,11 @@ pub fn skip_fn_red_arg(s: &Obj) -> Obj {
 #[lean_obj::lean_export("Lake.Toml.usePosFn")]
 pub fn use_pos_fn(f: Obj, c: ParserContext, s: ParserState) -> ParserState {
     let pos = s.pos().clone();
-    ParserState::from_obj(Closure::from_obj(f).apply3(pos.into_obj(), c.into_obj(), s.into_obj()))
+    ParserState::from_obj(Closure::from_obj(f).into_apply3(
+        pos.into_obj(),
+        c.into_obj(),
+        s.into_obj(),
+    ))
 }
 
 /// `Lake.Toml.optFn p`: `p`, or nothing when it fails without consuming input.
@@ -678,7 +682,7 @@ pub fn epsilon_parenthesizer(_m: &mut ParenthesizerM<'_>, _f: &Obj) -> FResult<O
 pub fn modify_tail_info(f: Obj, stx: Syntax) -> Syntax {
     let f = Closure::from_obj(f);
     modify_tail(
-        &|info: &SourceInfo| SourceInfo::from_obj(f.apply1(info.clone().into_obj())),
+        &|info: &SourceInfo| SourceInfo::from_obj(f.clone().into_apply1(info.clone().into_obj())),
         stx,
     )
 }
@@ -770,7 +774,7 @@ pub fn dynamic_node_parenthesizer(m: &mut ParenthesizerM<'_>, _p: &Obj) -> FResu
 #[lean_obj::lean_export("_private.Lake.Toml.ParserUtil.0.Lake.Toml.recNodeFn")]
 pub fn rec_node_fn(f: Obj, c: ParserContext, s: ParserState) -> ParserState {
     let inner = dynamic_node(rec_node_fn_pap(f.clone()).into_obj());
-    let p = Parser::from_obj(Closure::from_obj(f).apply1(inner.into_obj()));
+    let p = Parser::from_obj(Closure::from_obj(f).into_apply1(inner.into_obj()));
     t::run(&b::pfn(&p), &c, s)
 }
 
@@ -815,7 +819,7 @@ pub fn rec_node_with_antiquot_go(
     anonymous: bool,
     p: Parser,
 ) -> Parser {
-    let fp = Parser::from_obj(Closure::from_obj(f).apply1(p.into_obj()));
+    let fp = Parser::from_obj(Closure::from_obj(f).into_apply1(p.into_obj()));
     cached_with_antiquot(name, kind, anonymous, fp)
 }
 
@@ -1044,10 +1048,10 @@ pub fn inst_and_then_parser_fn() -> Obj {
 /// when `p` set no error.
 #[lean_obj::lean_export("Lake.Toml.instAndThenParserFn_lake._lam_0")]
 pub fn inst_and_then_parser_fn_lam_0(p: Obj, q: Obj, c: Obj, s: Obj) -> Obj {
-    let s = Closure::cast_ref(&p).apply(vec![c.clone(), s]);
+    let s = Closure::from_obj(p).into_apply(vec![c.clone(), s]);
     // `ParserState.errorMsg` (field 4), `none` when the parser succeeded
     if s.ctor().expect("a ParserState").field(4).ctor().is_none() {
-        Closure::cast_ref(&q).apply(vec![Obj::boxed(0), c, s])
+        Closure::from_obj(q).into_apply(vec![Obj::boxed(0), c, s])
     } else {
         s
     }

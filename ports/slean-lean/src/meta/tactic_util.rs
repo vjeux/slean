@@ -384,7 +384,8 @@ pub mod exports {
         use lean_obj::Value;
         let x = lean_obj::closure::Closure::from_obj(x);
         super::saturate(m, mvar_id, &mut |m, g: &MVarId| {
-            x.call(m, vec![g.clone().into_obj()])
+            x.clone()
+                .into_call(m, vec![g.clone().into_obj()])
                 .map(|o| {
                     lean_types::Option::<List<MVarId>>::from_obj(o)
                         .get()

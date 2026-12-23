@@ -277,7 +277,7 @@ pub fn profileit_goal<T: lean_obj::Value>(
     let n = <GoalM<'static> as lean_obj::monad::MonadHandle>::ARGS;
     let bind = Closure::from_fn_with(vec![action.into_obj()], n + 1, |caps, mut args| {
         args.pop();
-        lean_obj::closure::est_out(Ok(Closure::cast_ref(&caps[0]).apply(args)))
+        lean_obj::closure::est_out(Ok(Closure::from_obj(caps[0].take()).into_apply(args)))
     });
     let eio = bind
         .call(g, Vec::new())
@@ -346,7 +346,7 @@ pub fn profileit_grind<T: lean_obj::Value>(
     let n = <lean_types::monad::GrindM<'static> as lean_obj::monad::MonadHandle>::ARGS;
     let bind = Closure::from_fn_with(vec![action.into_obj()], n + 1, |caps, mut args| {
         args.pop();
-        lean_obj::closure::est_out(Ok(Closure::cast_ref(&caps[0]).apply(args)))
+        lean_obj::closure::est_out(Ok(Closure::from_obj(caps[0].take()).into_apply(args)))
     });
     let eio = bind
         .call(m, Vec::new())

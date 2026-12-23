@@ -728,7 +728,7 @@ pub mod set_parents {
             inst_monad.into_obj(),
             inst_error.into_obj(),
         );
-        Closure::cast_ref(&b).apply4(
+        Closure::from_obj(b).into_apply4(
             Obj::boxed(0),
             Obj::boxed(0),
             inst_env.get_env().clone(),
@@ -796,14 +796,14 @@ pub mod set_parents {
     pub fn register_structure_lam_0(add_entry_fn: Obj, e: Obj, s: Obj) -> Obj {
         let c = s.ctor().expect("PersistentEnvExtensionState");
         let (imported, state) = (c.field(0).clone(), c.field(1).clone());
-        let state = Closure::cast_ref(&add_entry_fn).apply(vec![state, e]);
+        let state = Closure::from_obj(add_entry_fn).into_apply(vec![state, e]);
         Obj::new_ctor(0, [imported, state], 0).finish()
     }
 
     /// `registerStructure._lam_0 addEntryFn e` as a closure of the state.
     fn register_lam_0_closure(add_entry_fn: Obj, e: Obj) -> Closure {
         Closure::from_fn_with(vec![add_entry_fn, e], 1, |c, mut a| {
-            register_structure_lam_0(c[0].clone(), c[1].clone(), a.pop().expect("the state"))
+            register_structure_lam_0(c[0].take(), c[1].take(), a.pop().expect("the state"))
         })
     }
 
@@ -853,7 +853,7 @@ pub mod set_parents {
                         Name::anonymous().into_obj(),
                         n.into_obj(),
                     );
-                    Closure::cast_ref(&modify).apply1(k.into_obj())
+                    Closure::from_obj(modify).into_apply1(k.into_obj())
                 }
                 None => {
                     let m = MessageData::compose(
@@ -990,7 +990,7 @@ pub mod resolution_order {
         let Some(p) = parents.get(i).cloned() else {
             let p = m.to_applicative().to_pure().pure().clone();
             let r = merge_orders(n, &parents, acc, relaxed);
-            return Closure::cast_ref(&p).apply2(Obj::boxed(0), r.into_obj());
+            return Closure::from_obj(p).into_apply2(Obj::boxed(0), r.into_obj());
         };
         let b = m.to_bind().bind().clone();
         let x = compute_structure_resolution_order(
@@ -1018,8 +1018,8 @@ pub mod resolution_order {
                     .collect();
                 acc.push(r.resolution_order().clone());
                 merge_loop(
-                    c[0].clone(),
-                    c[1].clone(),
+                    c[0].take(),
+                    c[1].take(),
                     Name::cast_ref(&c[2]).clone(),
                     LArray::<Name>::cast_ref(&c[3]).clone(),
                     c[4].unbox() == Some(1),
@@ -1111,7 +1111,7 @@ pub mod resolution_order {
         /// `fun _ => pure result`.
         #[lean_obj::lean_export("Lean.computeStructureResolutionOrder._redArg._lam_1")]
         pub fn csro_lam_1(pure: Obj, result: Obj, _u: Obj) -> Obj {
-            Closure::cast_ref(&pure).apply2(Obj::boxed(0), result)
+            Closure::from_obj(pure).into_apply2(Obj::boxed(0), result)
         }
         /// After the merge: cache the order, then return the result.
         #[lean_obj::lean_export("Lean.computeStructureResolutionOrder._redArg._lam_2")]
@@ -1145,7 +1145,7 @@ pub mod resolution_order {
             let name = Name::cast_ref(&n);
             if let Some(ro) = get_structure_resolution_order_q(env.clone(), name).get() {
                 let r = StructureResolutionOrderResult::mk(ro.clone(), LArray::new());
-                return Closure::cast_ref(&pure).apply2(Obj::boxed(0), r.into_obj());
+                return Closure::from_obj(pure).into_apply2(Obj::boxed(0), r.into_obj());
             }
             let parents: Vec<Name> = get_structure_parent_info(env, name.clone())
                 .iter()
@@ -1249,8 +1249,8 @@ pub mod direct {
                 super::generic::lambdas::set_order_lam_0(
                     Obj::boxed(0),
                     Obj::boxed(0),
-                    c[0].clone(),
-                    c[1].clone(),
+                    c[0].take(),
+                    c[1].take(),
                     a.pop().expect("the state"),
                 )
             },

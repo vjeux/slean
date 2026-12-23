@@ -415,7 +415,7 @@ pub fn bmod_proof(
 /// Runs a delayed proof (`OmegaM Expr`).
 fn run_proof(m: &mut OmegaM<'_>, p: &Obj) -> MetaResult<Expr> {
     Closure::from_obj(p.clone())
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map(Expr::from_obj)
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
@@ -1469,7 +1469,7 @@ fn int_to_expr(i: &Int) -> lean_types::lean::expr::Expr {
         let inst = crate::lean_globals::lean::to_expr::INST_TO_EXPR_INT.get();
         lean_types::lean::expr::Expr::from_obj(
             Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
-                .apply1(i.clone().into_obj()),
+                .into_apply1(i.clone().into_obj()),
         )
     })
 }
@@ -1615,7 +1615,7 @@ fn constraint_to_string(c: &Constraint) -> String {
         )
         .clone(),
     );
-    lean_obj::LString::from_obj(f.apply1(c.clone().into_obj()))
+    lean_obj::LString::from_obj(f.into_apply1(c.clone().into_obj()))
         .as_str()
         .to_string()
 }

@@ -252,7 +252,7 @@ pub fn succ_q(e: &Expr) -> Option<Expr> {
             let inst = crate::lean_globals::lean::to_expr::INST_TO_EXPR_NAT.get();
             Expr::from_obj(
                 Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
-                    .apply1(Nat::small(1).into_obj()),
+                    .into_apply1(Nat::small(1).into_obj()),
             )
         });
         return if calls::expr_eqv(&args[5], &one) {
@@ -443,14 +443,14 @@ fn lc_string(lc: &lean_types::init::omega::linear_combo::LinearCombo) -> String 
     let s = Closure::from_obj(
         lean_types::init::data::to_string::basic::ToStringApi::to_string(inst).clone(),
     )
-    .apply1(lc.clone().into_obj());
+    .into_apply1(lc.clone().into_obj());
     lean_obj::LString::from_obj(s).as_str().to_string()
 }
 
 /// Runs an `OmegaM Expr` closure.
 fn run_proof(m: &mut OmegaM<'_>, prf: &Obj) -> Result<Expr, Obj> {
     Closure::from_obj(prf.clone())
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map(Expr::from_obj)
 }
 
@@ -807,7 +807,7 @@ fn int_to_expr(i: &Int) -> Expr {
     let inst = crate::lean_globals::lean::to_expr::INST_TO_EXPR_INT.get();
     Expr::from_obj(
         Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
-            .apply1(i.clone().into_obj()),
+            .into_apply1(i.clone().into_obj()),
     )
 }
 
@@ -815,7 +815,7 @@ fn nat_to_expr(n: &Nat) -> Expr {
     let inst = crate::lean_globals::lean::to_expr::INST_TO_EXPR_NAT.get();
     Expr::from_obj(
         Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
-            .apply1(n.clone().into_obj()),
+            .into_apply1(n.clone().into_obj()),
     )
 }
 
@@ -1131,7 +1131,7 @@ pub fn as_linear_combo(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult> {
         // The cached `OmegaM' Expr`, lifted to `OmegaM`.
         let lifted = proof_fn_with(vec![prf], |m, c| {
             Closure::from_obj(c[0].clone())
-                .call(m.inner_mut(), Vec::new())
+                .into_call(m.inner_mut(), Vec::new())
                 .map(Expr::from_obj)
         });
         return Ok((lc, lifted, Vec::new()));
@@ -1144,9 +1144,9 @@ pub fn as_linear_combo(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult> {
         0,
         |m, c, _| {
             let (r, _) = lean_obj::monad::StateLayer::run(
-                CacheMap::from_obj(c[0].clone()),
+                CacheMap::from_obj(c[0].take()),
                 lean_obj::monad::MonadHandle::reborrow(m),
-                |om| Closure::from_obj(c[1].clone()).call(om, Vec::new()),
+                |om| Closure::from_obj(c[1].clone()).into_call(om, Vec::new()),
             );
             r
         },
@@ -1191,7 +1191,7 @@ fn rewrite(m: &mut OmegaM<'_>, lhs: &Expr, rw: Expr) -> MetaResult<LcResult> {
     let (lc, prf, facts) = as_linear_combo(m, &rhs)?;
     let prf2 = proof_fn_with(vec![prf, rw.into_obj()], |m, c| {
         let p = Closure::from_obj(c[0].clone())
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map(Expr::from_obj)?;
         meta_err(crate::meta::app_builder::exports::mk_eq_trans(
             meta(m),
@@ -1274,7 +1274,7 @@ fn congr_proof(
     for p in prfs {
         args.push(
             Closure::from_obj(p.clone())
-                .call(m, Vec::new())
+                .into_call(m, Vec::new())
                 .map(Expr::from_obj)?,
         );
     }
@@ -2227,7 +2227,7 @@ pub fn omega_impl(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr> {
         )
     })?;
     let prf = Closure::from_obj(prf)
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map(Expr::from_obj)
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let prf = meta(m).instantiate_mvars(prf);
@@ -2459,7 +2459,7 @@ pub mod exports {
         let state = m.inner().get_state();
         let cache = m.get_state();
         let r = t
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(lean_types::lean::exception::Exception::from_obj)?;
         let r = lean_types::Prod::<Obj, lean_types::Boxed<bool>>::from_obj(r);
         if !r.snd().get() {
@@ -2474,7 +2474,7 @@ pub mod exports {
         crate::tactic::init_ports();
         let t = lean_obj::closure::Closure::from_obj(t);
         super::without_modifying_state(m, |m| {
-            t.call(m, Vec::new())
+            t.into_call(m, Vec::new())
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }

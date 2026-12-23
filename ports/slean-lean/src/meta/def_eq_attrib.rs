@@ -184,8 +184,8 @@ pub fn validate_def_eq_attr(core: &mut CoreM<'_>, decl_name: Name) -> CoreResult
         decl_name,
     );
     let info = lean_types::lean::declaration::ConstantVal::from_obj(
-        Closure::cast_ref(&act)
-            .call(core, Vec::new())
+        Closure::from_obj(act)
+            .into_call(core, Vec::new())
             .map_err(Exception::from_obj)?,
     );
     let ty = info.r#type().clone();

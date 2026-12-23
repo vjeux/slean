@@ -92,19 +92,19 @@ pub fn with_back_tracking_scope(
     let k = Closure::from_fn_with(
         vec![lift_t, monad.clone(), fin.into_obj(), x],
         1,
-        |caps, args| {
+        |caps, mut args| {
             let set = lift(
                 &caps[0],
-                scope_action(vec![args[0].clone()], |m, c| {
+                scope_action(vec![args[0].take()], |m, c| {
                     set_scope(m, TreeSet::from_obj(c[0].clone()))?;
                     Ok(Obj::boxed(0))
                 }),
             );
-            let finalizer = Closure::from_fn_with(vec![set], 1, |c, _| c[0].clone());
-            let y = Closure::cast_ref(&caps[2]).apply4(
+            let finalizer = Closure::from_fn_with(vec![set], 1, |c, _| c[0].take());
+            let y = Closure::from_obj(caps[2].take()).into_apply4(
                 Obj::boxed(0),
                 Obj::boxed(0),
-                caps[3].clone(),
+                caps[3].take(),
                 finalizer.into_obj(),
             );
             let fst = Closure::from_fn(1, |a| {
@@ -136,7 +136,7 @@ pub fn with_new_scope(
             Ok(Obj::boxed(0))
         }),
     );
-    let then_x = Closure::from_fn_with(vec![x], 1, |c, _| c[0].clone());
+    let then_x = Closure::from_fn_with(vec![x], 1, |c, _| c[0].take());
     let body = bind(&monad, clear, then_x.into_obj());
     with_back_tracking_scope(
         MonadLiftT::from_obj(lift_t),

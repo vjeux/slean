@@ -35,7 +35,7 @@ lean_obj::import! {
 /// A generic action (built over the monad's instances) run on the handle.
 fn run_action<H: lean_obj::monad::MonadHandle, T: Value>(m: &mut H, act: Obj) -> R<T> {
     Closure::from_obj(act)
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map(Value::from_obj)
         .map_err(Value::from_obj)
 }
@@ -381,7 +381,7 @@ pub fn on_unused_instances_where(
     tm: &mut TermM<'_>,
     decl: &ConstantVal,
     p: &dyn Fn(&Expr) -> bool,
-    log_on_unused: &Obj,
+    log_on_unused: Obj,
 ) -> R<()> {
     use crate::meta::basic::MetaOps as _;
     use lean_types::lean::linter::extra::unused_decidable_in_type::{Parameter, ParameterApi as _};
@@ -423,8 +423,8 @@ pub fn on_unused_instances_where(
                     appears,
                 ));
             }
-            Closure::cast_ref(log_on_unused)
-                .call(tm, vec![LArray::from_vec(params).into_obj()])
+            Closure::from_obj(log_on_unused)
+                .into_call(tm, vec![LArray::from_vec(params).into_obj()])
                 .map(drop)
                 .map_err(Value::from_obj)
         },
@@ -478,9 +478,9 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
                     let log = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
                         vec![thm_name.into_obj()],
                         1,
-                        |tm, c, a| {
-                            let thm_name = Name::from_obj(c[0].clone());
-                            let params: Vec<Obj> = LArray::<Obj>::from_obj(a[0].clone())
+                        |tm, c, mut a| {
+                            let thm_name = Name::from_obj(c[0].take());
+                            let params: Vec<Obj> = LArray::<Obj>::from_obj(a[0].take())
                                 .iter()
                                 .cloned()
                                 .collect();
@@ -509,7 +509,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
                                 .map_err(|e| e.into_obj())
                         },
                     );
-                    on_unused_instances_where(tm, thm, &is_decidable_variant, &log.into_obj())
+                    on_unused_instances_where(tm, thm, &is_decidable_variant, log.into_obj())
                         .map_err(|e| e.into_obj())?;
                 }
                 Ok(Obj::boxed(0))
@@ -535,7 +535,7 @@ pub mod entries {
         p: Obj,
         log_on_unused: Obj,
     ) -> R<()> {
-        super::on_unused_instances_where(m, &decl, &pred_expr(&p), &log_on_unused)
+        super::on_unused_instances_where(m, &decl, &pred_expr(&p), log_on_unused)
     }
 
     /// `collectUnnecessaryInstanceBinderIdxsWhere p e` (private, `MetaM`).
@@ -559,7 +559,7 @@ pub mod entries {
     fn pred_name(p: &Obj) -> impl Fn(&Name) -> bool + '_ {
         move |n: &Name| {
             Closure::from_obj(p.clone())
-                .apply1(n.clone().into_obj())
+                .into_apply1(n.clone().into_obj())
                 .unbox()
                 == Some(1)
         }
@@ -567,7 +567,7 @@ pub mod entries {
     fn pred_expr(p: &Obj) -> impl Fn(&Expr) -> bool + '_ {
         move |e: &Expr| {
             Closure::from_obj(p.clone())
-                .apply1(e.clone().into_obj())
+                .into_apply1(e.clone().into_obj())
                 .unbox()
                 == Some(1)
         }

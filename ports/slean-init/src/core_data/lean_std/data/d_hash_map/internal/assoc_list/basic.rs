@@ -19,20 +19,20 @@ fn foldl_m_from(inst: Obj, f: Obj, d: Obj, l: Al) -> Obj {
     let AssocListView::Cons { key, value, tail } = l.view() else {
         return monad_pure(&m, d);
     };
-    let x = Closure::cast_ref(&f).apply3(d, key.clone(), value.clone());
-    let k = Closure::from_fn_with(
-        vec![inst, f, tail.clone().into_obj()],
-        1,
-        |caps, mut args| {
-            let d = args.remove(0);
-            foldl_m_from(
-                caps[0].clone(),
-                caps[1].clone(),
-                d,
-                Al::from_obj(caps[2].clone()),
-            )
-        },
-    );
+    // The cell is let go of before `f` runs, as in compiled code: `f` holds the entry alone when
+    // nothing else holds the list.
+    let (key, value, tail) = (key.clone(), value.clone(), tail.clone());
+    drop(l);
+    let x = Closure::cast_ref(&f).apply3(d, key, value);
+    let k = Closure::from_fn_with(vec![inst, f, tail.into_obj()], 1, |caps, mut args| {
+        let d = args.remove(0);
+        foldl_m_from(
+            caps[0].take(),
+            caps[1].take(),
+            d,
+            Al::from_obj(caps[2].take()),
+        )
+    });
     monad_bind(&m, x, k)
 }
 

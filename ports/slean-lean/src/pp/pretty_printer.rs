@@ -293,7 +293,7 @@ pub mod entries3 {
             m,
             e,
             move |m, e| match lean_obj::closure::Closure::from_obj(delab)
-                .call(m, vec![e.into_obj()])
+                .into_call(m, vec![e.into_obj()])
             {
                 Ok(v) => Ok(TSyntax::from_obj(v)),
                 Err(x) => Err(Exception::from_obj(x)),
@@ -314,7 +314,7 @@ pub mod entries3 {
         delab: Obj,
     ) -> Result<lean_types::lean::util::pp_ext::FormatWithInfos, Exception> {
         super::pp_expr_with_infos(m, e, opts_per_pos, move |m| {
-            match lean_obj::closure::Closure::from_obj(delab).call(m, Vec::new()) {
+            match lean_obj::closure::Closure::from_obj(delab).into_call(m, Vec::new()) {
                 Ok(v) => Ok(TSyntax::from_obj(v)),
                 Err(x) => Err(Exception::from_obj(x)),
             }

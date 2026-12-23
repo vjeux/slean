@@ -66,7 +66,7 @@ pub fn frame_decision_of_frame(
                     <lean_obj::closure::Closure as Value>::from_obj(i.mk_op_app().clone());
                 let op = <Expr as Value>::from_obj(
                     mk_op_app
-                        .call(s, vec![])
+                        .into_call(s, vec![])
                         .map_err(lean_types::lean::exception::Exception::from_obj)?,
                 );
                 let inner = crate::sym::alpha_share_builder::mk_app_n_s(
@@ -97,7 +97,7 @@ pub fn frame_decision_of_frame(
                 let gs =
                     <LOption<lean_types::List<lean_types::lean::expr::MVarId>> as Value>::from_obj(
                         split
-                            .call(g, vec![mv_id.clone().into_obj()])
+                            .into_call(g, vec![mv_id.clone().into_obj()])
                             .map_err(lean_types::lean::exception::Exception::from_obj)?,
                     );
                 let s = g.inner_mut().inner_mut();

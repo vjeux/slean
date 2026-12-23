@@ -201,7 +201,7 @@ pub fn split_lattice_op_q(
     };
     let applies = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(op.applies_q().clone());
     let ok = <lean_types::Boxed<bool> as lean_obj::Value>::from_obj(
-        applies.apply1(lean_obj::Value::into_obj(rhs.clone())),
+        applies.into_apply1(lean_obj::Value::into_obj(rhs.clone())),
     );
     if !lean_types::BoxedApi::get(&ok) {
         return Ok(None);

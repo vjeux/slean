@@ -812,7 +812,7 @@ fn includes(sup: (usize, usize), sub: (usize, usize)) -> bool {
 /// `ignoreFns.any (· declStx stack linterOpts)`.
 fn any_ignore(ignore_fns: &[Obj], decl_stx: &Syntax, stack: &Obj, opts: &LinterOptions) -> bool {
     ignore_fns.iter().any(|f| {
-        let r = lean_obj::closure::Closure::from_obj(f.clone()).apply3(
+        let r = lean_obj::closure::Closure::from_obj(f.clone()).into_apply3(
             decl_stx.clone().into_obj(),
             stack.clone(),
             opts.clone().into_obj(),

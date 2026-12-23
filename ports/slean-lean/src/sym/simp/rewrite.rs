@@ -67,7 +67,7 @@ fn with_new_mctx_depth<R>(d: &mut SimpM<'_>, x: impl FnOnce(&mut SimpM<'_>) -> R
 
 /// `d e`: the discharger (a `SimpM` closure) on the hypothesis `e`.
 fn discharge(d: &mut SimpM<'_>, dis: &Obj, e: Expr) -> Res<DischargeResult> {
-    match Closure::from_obj(dis.clone()).call(d, vec![e.into_obj()]) {
+    match Closure::from_obj(dis.clone()).into_call(d, vec![e.into_obj()]) {
         Ok(r) => Ok(DischargeResult::from_obj(r)),
         Err(ex) => Err(Exception::from_obj(ex)),
     }

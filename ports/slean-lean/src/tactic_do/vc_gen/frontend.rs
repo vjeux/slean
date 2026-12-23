@@ -442,10 +442,10 @@ fn theorems_rewrite_simproc(
     std::rc::Rc::new(move |d, e| {
         let discharge = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(
             1,
-            |d, args| {
+            |d, mut args| {
                 crate::sym::simp::discharger::discharge_none(
                     d,
-                    &<Expr as Value>::from_obj(args[0].clone()),
+                    &<Expr as Value>::from_obj(args[0].take()),
                 )
                 .map(Value::into_obj)
                 .map_err(Value::into_obj)

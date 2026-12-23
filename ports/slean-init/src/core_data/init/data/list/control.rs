@@ -11,15 +11,15 @@ use lean_types::{List, ListApi};
 /// `forM f l` from `l` on: `f a` then the rest, `pure ()` at the end.
 fn for_m_from(inst: Obj, l: List<Obj>, f: Obj) -> Obj {
     let m = Monad::<Obj>::from_obj(inst.clone());
-    let ListView::Cons { head, tail } = l.view() else {
+    let Some((head, tail)) = l.uncons() else {
         return monad_pure(&m, Obj::boxed(0));
     };
-    let x = Closure::cast_ref(&f).apply1(head.clone());
-    let k = Closure::from_fn_with(vec![inst, tail.clone().into_obj(), f], 1, |caps, _| {
+    let x = Closure::cast_ref(&f).apply1(head);
+    let k = Closure::from_fn_with(vec![inst, tail.into_obj(), f], 1, |caps, _| {
         for_m_from(
-            caps[0].clone(),
-            List::from_obj(caps[1].clone()),
-            caps[2].clone(),
+            caps[0].take(),
+            List::from_obj(caps[1].take()),
+            caps[2].take(),
         )
     });
     monad_bind(&m, x, k)
@@ -36,26 +36,22 @@ pub fn list_for_m(inst: Monad<Obj>, l: List<Obj>, f: Obj) -> Obj {
 pub fn list_any_m(inst: Monad<Obj>, p: Obj, l: List<Obj>) -> Obj {
     let inst = inst.into_obj();
     let m = Monad::<Obj>::from_obj(inst.clone());
-    let ListView::Cons { head, tail } = l.view() else {
+    let Some((head, tail)) = l.uncons() else {
         return monad_pure(&m, Obj::boxed(0));
     };
-    let x = Closure::cast_ref(&p).apply1(head.clone());
-    let k = Closure::from_fn_with(
-        vec![inst, p, tail.clone().into_obj()],
-        1,
-        |caps, mut args| {
-            let b = args.remove(0);
-            if b.unbox() == Some(1) {
-                monad_pure(&Monad::from_obj(caps[0].clone()), b)
-            } else {
-                list_any_m(
-                    Monad::from_obj(caps[0].clone()),
-                    caps[1].clone(),
-                    List::from_obj(caps[2].clone()),
-                )
-            }
-        },
-    );
+    let x = Closure::cast_ref(&p).apply1(head);
+    let k = Closure::from_fn_with(vec![inst, p, tail.into_obj()], 1, |caps, mut args| {
+        let b = args.remove(0);
+        if b.unbox() == Some(1) {
+            monad_pure(&Monad::from_obj(caps[0].clone()), b)
+        } else {
+            list_any_m(
+                Monad::from_obj(caps[0].take()),
+                caps[1].take(),
+                List::from_obj(caps[2].take()),
+            )
+        }
+    });
     monad_bind(&m, x, k)
 }
 
@@ -65,7 +61,7 @@ pub fn list_any_m(inst: Monad<Obj>, p: Obj, l: List<Obj>) -> Obj {
 pub fn list_map_m_loop(inst: Monad<Obj>, f: Obj, l: List<Obj>, acc: List<Obj>) -> Obj {
     let inst = inst.into_obj();
     let m = Monad::<Obj>::from_obj(inst.clone());
-    let ListView::Cons { head, tail } = l.view() else {
+    let Some((head, tail)) = l.uncons() else {
         let rev = List::from_vec(
             acc.iter()
                 .cloned()
@@ -74,19 +70,20 @@ pub fn list_map_m_loop(inst: Monad<Obj>, f: Obj, l: List<Obj>, acc: List<Obj>) -
                 .rev()
                 .collect(),
         );
+        drop(acc);
         return monad_pure(&m, rev.into_obj());
     };
-    let x = Closure::cast_ref(&f).apply1(head.clone());
+    let x = Closure::cast_ref(&f).apply1(head);
     let k = Closure::from_fn_with(
-        vec![inst, f, tail.clone().into_obj(), acc.into_obj()],
+        vec![inst, f, tail.into_obj(), acc.into_obj()],
         1,
         |caps, mut args| {
             let b = args.remove(0);
-            let acc = List::cons(b, List::<Obj>::from_obj(caps[3].clone()));
+            let acc = List::cons(b, List::<Obj>::from_obj(caps[3].take()));
             list_map_m_loop(
-                Monad::from_obj(caps[0].clone()),
-                caps[1].clone(),
-                List::from_obj(caps[2].clone()),
+                Monad::from_obj(caps[0].take()),
+                caps[1].take(),
+                List::from_obj(caps[2].take()),
                 acc,
             )
         },
@@ -94,8 +91,9 @@ pub fn list_map_m_loop(inst: Monad<Obj>, f: Obj, l: List<Obj>, acc: List<Obj>) -
     monad_bind(&m, x, k)
 }
 
-/// `ForInStep`'s constructors: `done b` (tag 0) and `yield b` (tag 1).
-fn for_in_step(step: &Obj) -> (bool, Obj) {
+/// Whether a `ForInStep` is `done b` (tag 0; `yield b` is tag 1), and its `b`, the step let go of (a
+/// `b` held by nothing else is updated in place by the loop's next step).
+pub(crate) fn for_in_step(step: Obj) -> (bool, Obj) {
     let c = step.ctor().expect("ForInStep");
     (c.tag() == 0, c.field(0).clone())
 }
@@ -127,8 +125,8 @@ fn for_in_loop(inst: Monad<Obj>, f: Obj, rest: &List<Obj>, b: Obj) -> Obj {
         |caps, mut args| {
             let step = args.remove(0);
             for_in_step_continue(
-                caps[0].clone(),
-                caps[1].clone(),
+                caps[0].take(),
+                caps[1].take(),
                 List::cast_ref(&caps[2]),
                 step,
             )
@@ -140,7 +138,7 @@ fn for_in_loop(inst: Monad<Obj>, f: Obj, rest: &List<Obj>, b: Obj) -> Obj {
 /// What `forIn'.loop` does with a step: `done b` ends with `b`, `yield b` goes on.
 fn for_in_step_continue(inst: Obj, f: Obj, rest: &List<Obj>, step: Obj) -> Obj {
     let m = Monad::<Obj>::from_obj(inst.clone());
-    match for_in_step(&step) {
+    match for_in_step(step) {
         (true, b) => monad_pure(&m, b),
         (false, b) => for_in_loop(m, f, rest, b),
     }
@@ -150,8 +148,8 @@ fn for_in_step_continue(inst: Obj, f: Obj, rest: &List<Obj>, step: Obj) -> Obj {
 /// on `done b`, the loop on the rest on `yield b`.
 #[lean_obj::lean_export("List.forIn'.loop._redArg._lam_0", boxed)]
 pub fn list_for_in_prime_loop_lam(pure: Obj, inst: Obj, f: Obj, rest: &Obj, step: Obj) -> Obj {
-    match for_in_step(&step) {
-        (true, b) => Closure::cast_ref(&pure).apply2(Obj::boxed(0), b),
+    match for_in_step(step) {
+        (true, b) => Closure::from_obj(pure).into_apply2(Obj::boxed(0), b),
         (false, b) => for_in_loop(Monad::from_obj(inst), f, List::cast_ref(rest), b),
     }
 }

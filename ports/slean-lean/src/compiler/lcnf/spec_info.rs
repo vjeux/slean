@@ -513,7 +513,7 @@ pub mod entries {
         let pure = mon.to_applicative().to_pure().pure().clone();
         let bind = mon.to_bind().bind().clone();
         let get_env = menv.get_env().clone();
-        lean_obj::closure::Closure::from_obj(bind).apply(vec![
+        lean_obj::closure::Closure::from_obj(bind).into_apply(vec![
             Obj::boxed(0),
             Obj::boxed(0),
             get_env,
@@ -525,7 +525,7 @@ pub mod entries {
     #[lean_obj::lean_export("Lean.Compiler.LCNF.getSpecEntry?._redArg._lam_0")]
     pub fn get_spec_entry_lam_0(decl_name: Obj, pure: Obj, env: Obj) -> Obj {
         let r = get_spec_entry_core_q(LeanEnvironment::from_obj(env), Name::from_obj(decl_name));
-        lean_obj::closure::Closure::from_obj(pure).apply(vec![Obj::boxed(0), r.into_obj()])
+        lean_obj::closure::Closure::from_obj(pure).into_apply(vec![Obj::boxed(0), r.into_obj()])
     }
 
     /// `isSpecCandidate._lam_0 declName pure env`: `pure (getSpecEntryCore? env declName).isSome`.
@@ -533,7 +533,7 @@ pub mod entries {
     pub fn is_spec_candidate_lam_0(decl_name: Obj, pure: Obj, env: Obj) -> Obj {
         let r = get_spec_entry_core_q(LeanEnvironment::from_obj(env), Name::from_obj(decl_name));
         let b = Obj::boxed(r.get().is_some() as usize);
-        lean_obj::closure::Closure::from_obj(pure).apply(vec![Obj::boxed(0), b])
+        lean_obj::closure::Closure::from_obj(pure).into_apply(vec![Obj::boxed(0), b])
     }
 
     /// `instToMessageDataSpecParamInfo` (a closed term: its function).
@@ -595,7 +595,7 @@ pub mod entries {
         let msgs: Vec<MessageData> = e
             .params_info()
             .iter()
-            .map(|i| MessageData::from_obj(f.apply(vec![i.clone().into_obj()])))
+            .map(|i| MessageData::from_obj(f.clone().into_apply(vec![i.clone().into_obj()])))
             .collect();
         let list = msgs
             .into_iter()

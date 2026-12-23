@@ -21,7 +21,7 @@ fn to_lines<'a>(items: impl Iterator<Item = &'a Obj>, f: Obj) -> LString {
     let f = Closure::from_obj(f);
     let mut s = String::new();
     for a in items {
-        let line = LString::from_obj(f.apply1(a.clone()));
+        let line = LString::from_obj(f.clone().into_apply1(a.clone()));
         s.push_str(line.as_str());
         s.push('\n');
     }
@@ -160,7 +160,7 @@ fn drop_last(s: LString) -> LString {
 /// `Lake.instToTextList._redArg._lam_0` (also `listToLines`'): `s!"{acc}{f a}\n"`.
 #[lean_obj::lean_export("Lake.instToTextList._redArg._lam_0")]
 pub fn line_step(f: Obj, acc: Obj, a: Obj) -> Obj {
-    let line = Closure::cast_ref(&f).apply1(a);
+    let line = Closure::from_obj(f).into_apply1(a);
     let s = format!(
         "{}{}\n",
         LString::cast_ref(&acc).as_str(),
@@ -176,7 +176,7 @@ pub fn text_list(step: Obj, items: Obj) -> Obj {
     let step = Closure::from_obj(step);
     let items = List::<Obj>::from_obj(items);
     let acc = items.iter().fold(LString::new("").into_obj(), |acc, a| {
-        step.apply2(acc, a.clone())
+        step.clone().into_apply2(acc, a.clone())
     });
     drop_last(LString::from_obj(acc)).into_obj()
 }
@@ -187,7 +187,7 @@ pub fn text_array(step: Obj, items: Obj) -> Obj {
     let step = Closure::from_obj(step);
     let items = LArray::<Obj>::from_obj(items);
     let acc = items.iter().fold(LString::new("").into_obj(), |acc, a| {
-        step.apply2(acc, a.clone())
+        step.clone().into_apply2(acc, a.clone())
     });
     drop_last(LString::from_obj(acc)).into_obj()
 }
@@ -195,7 +195,7 @@ pub fn text_array(step: Obj, items: Obj) -> Obj {
 /// `Lake.instQueryJsonList._redArg._lam_0`: `queryJson a`.
 #[lean_obj::lean_export("Lake.instQueryJsonList._redArg._lam_0")]
 pub fn json_apply(f: Obj, a: Obj) -> Obj {
-    Closure::cast_ref(&f).apply1(a)
+    Closure::from_obj(f).into_apply1(a)
 }
 
 /// `Json.arr` of the mapped items.

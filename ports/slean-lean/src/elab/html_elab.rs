@@ -239,7 +239,7 @@ fn throw_error_at<T>(m: &mut CoreM<'_>, r: &Syntax, msg: MessageData) -> CoreRes
     )
     .apply1(msg.into_obj());
     let msg = Closure::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map_err(Exception::from_obj)?;
     Err(Exception::error(r, MessageData::from_obj(msg)))
 }

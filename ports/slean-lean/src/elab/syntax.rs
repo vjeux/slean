@@ -426,7 +426,7 @@ pub mod kind_entries {
                 LArray::from_vec(alts).into_obj(),
             ];
             lean_obj::closure::Closure::from_obj(mk_cmd.clone())
-                .call(m, a)
+                .into_call(m, a)
                 .map(Syntax::from_obj)
                 .map_err(Exception::from_obj)
         };
@@ -1154,8 +1154,8 @@ fn to_parser_descr_closure(stx: Syntax, cat_name: Name) -> lean_obj::Obj {
         vec![stx.into_obj(), cat_name.into_obj()],
         1,
         |m, caps, _vars| {
-            let stx = Syntax::from_obj(caps[0].clone());
-            let cat_name = Name::from_obj(caps[1].clone());
+            let stx = Syntax::from_obj(caps[0].take());
+            let cat_name = Name::from_obj(caps[1].take());
             let (val, prec) = to_parser_descr(m, &stx, &cat_name).map_err(Value::into_obj)?;
             let prec = match prec {
                 Some(p) => lean_types::Option::some(p),

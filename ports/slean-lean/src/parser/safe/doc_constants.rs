@@ -44,7 +44,7 @@ fn alts(ps: &[Parser]) -> Parser {
 }
 /// `p.fn c s`.
 fn run(p: &Parser, c: Obj, s: Obj) -> Obj {
-    Closure::from_obj(p.r#fn().clone()).apply(vec![c, s])
+    Closure::from_obj(p.r#fn().clone()).into_apply(vec![c, s])
 }
 
 lean_obj::import! {

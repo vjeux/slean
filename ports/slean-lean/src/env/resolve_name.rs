@@ -866,7 +866,7 @@ pub mod reserved {
                 reserved,
             )
         } else {
-            Closure::cast_ref(&pure).apply2(Obj::boxed(0), Obj::boxed(0))
+            Closure::from_obj(pure).into_apply2(Obj::boxed(0), Obj::boxed(0))
         }
     }
 }
@@ -1130,7 +1130,7 @@ pub mod namespaces {
                 Syntax::cast_ref(stx),
                 Syntax::cast_ref(ref_),
             );
-            Closure::cast_ref(&with_ref).apply3(Obj::boxed(0), r2.into_obj(), r)
+            Closure::from_obj(with_ref).into_apply3(Obj::boxed(0), r2.into_obj(), r)
         }
         /// `resolveUniqueNamespace`'s check: one namespace, else "ambiguous namespace".
         #[lean_obj::lean_export("Lean.resolveUniqueNamespace._redArg._lam_0", boxed)]
@@ -1397,7 +1397,7 @@ pub mod global {
                         Value::from_obj(inst_ctx),
                         prv,
                     );
-                    Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), c, k)
+                    Closure::from_obj(b).into_apply4(Obj::boxed(0), Obj::boxed(0), c, k)
                 }
                 None => pure(&p, res),
             }
@@ -1821,7 +1821,7 @@ pub mod consts {
         /// `fun x => k x`.
         #[lean_obj::lean_export("Lean.filterFieldList._redArg._lam_3")]
         pub fn ffl_lam_3(k: Obj, x: Obj) -> Obj {
-            Closure::cast_ref(&k).apply1(x)
+            Closure::from_obj(k).into_apply1(x)
         }
         /// `fun ref => throwUnknownConstantAt ref n >>= k`.
         #[lean_obj::lean_export("Lean.filterFieldList._redArg._lam_4")]
@@ -1841,7 +1841,7 @@ pub mod consts {
                 Syntax::from_obj(ref_),
                 Name::from_obj(n),
             );
-            Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), t, k)
+            Closure::from_obj(b).into_apply4(Obj::boxed(0), Obj::boxed(0), t, k)
         }
         /// `resolveGlobalConstCore`'s `filterFieldList n`.
         #[lean_obj::lean_export(
@@ -1930,9 +1930,10 @@ pub mod const_stx {
             .collect();
         if !decls.is_empty() {
             let p = inst_monad.to_applicative().to_pure().pure().clone();
-            return Closure::cast_ref(&p).apply2(Obj::boxed(0), List::from_vec(decls).into_obj());
+            return Closure::from_obj(p)
+                .into_apply2(Obj::boxed(0), List::from_vec(decls).into_obj());
         }
-        let r = Closure::cast_ref(&k).apply1(val.clone().into_obj());
+        let r = Closure::from_obj(k).into_apply1(val.clone().into_obj());
         let mref = inst_error.to_monad_ref().clone();
         let kk = pre_lam_1_pap(stx.clone().into_obj(), mref.with_ref().clone(), r);
         Closure::cast_ref(inst_monad.to_bind().bind()).apply4(
@@ -1990,7 +1991,7 @@ pub mod const_stx {
         let r = resolve_global_const(
             inst_monad, inst_res, inst_env, inst_opts, inst_log, inst_ctx, inst_error, stx,
         );
-        Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), r, k.into_obj())
+        Closure::from_obj(b).into_apply4(Obj::boxed(0), Obj::boxed(0), r, k.into_obj())
     }
 
     /// The exported lambdas.
@@ -2015,7 +2016,7 @@ pub mod const_stx {
                 Syntax::cast_ref(stx),
                 Syntax::cast_ref(ref_),
             );
-            Closure::cast_ref(&with_ref).apply3(Obj::boxed(0), r2.into_obj(), r)
+            Closure::from_obj(with_ref).into_apply3(Obj::boxed(0), r2.into_obj(), r)
         }
         /// `resolveGlobalConstNoOverload`'s `ensureNonAmbiguous stx`.
         #[lean_obj::lean_export("Lean.resolveGlobalConstNoOverload._redArg._lam_0")]
@@ -2080,7 +2081,7 @@ pub mod inaccessible {
             Obj::boxed(0),
             global::INST_VALUE_BOOL.get().clone(),
         );
-        Closure::cast_ref(&bind).apply4(Obj::boxed(0), Obj::boxed(0), get_env, k.into_obj())
+        Closure::from_obj(bind).into_apply4(Obj::boxed(0), Obj::boxed(0), get_env, k.into_obj())
     }
 
     /// The exported lambdas.
@@ -2145,7 +2146,7 @@ pub mod inaccessible {
                 AddMessageContext::from_obj(amc),
                 Name::from_obj(n),
             );
-            Closure::cast_ref(&bind).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+            Closure::from_obj(bind).into_apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
         }
         /// After `getEnv`: `ResolveName.backward.privateInPublic.getM`.
         #[allow(clippy::too_many_arguments)]
@@ -2188,7 +2189,7 @@ pub mod inaccessible {
                         .into_obj(),
                 ),
             );
-            Closure::cast_ref(&bind).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+            Closure::from_obj(bind).into_apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
         }
     }
 }
@@ -2306,7 +2307,7 @@ pub mod local_name {
                 let e = ld::to_expr(d.clone());
                 let pr = Prod::<Obj, Obj>::new(e.into_obj(), projs.into_obj()).into_obj();
                 let some = lean_types::Option::<Obj>::from_option(Some(pr)).into_obj();
-                Closure::cast_ref(&p).apply2(Obj::boxed(0), some)
+                Closure::from_obj(p).into_apply2(Obj::boxed(0), some)
             }
             None => match n.view() {
                 NameView::Str { pre, str } => {
@@ -2345,7 +2346,7 @@ pub mod local_name {
                         bind(&b, x, k0.into_obj())
                     }
                 }
-                _ => Closure::cast_ref(&p).apply2(Obj::boxed(0), none()),
+                _ => Closure::from_obj(p).into_apply2(Obj::boxed(0), none()),
             },
         }
     }
@@ -2386,7 +2387,7 @@ pub mod local_name {
                 return ld_opt;
             };
             if !ld::is_aux_decl(&d) {
-                return Closure::cast_ref(&c1).apply2(d.into_obj(), given_name);
+                return Closure::from_obj(c1).into_apply2(d.into_obj(), given_name);
             }
             if skip != 0 {
                 return none();
@@ -2398,7 +2399,7 @@ pub mod local_name {
                 .get(slean_rt::containers::name::quick_cmp, &fvar_name)
                 .cloned()
             else {
-                return Closure::cast_ref(&c1).apply2(d.into_obj(), given_name);
+                return Closure::from_obj(c1).into_apply2(d.into_obj(), given_name);
             };
             let given_view = MacroScopesView::from_obj(given_view);
             let curr_ns = Name::from_obj(curr_ns);
@@ -2439,7 +2440,7 @@ pub mod local_name {
                 return ld_opt;
             };
             if ld::is_aux_decl(&d) {
-                Closure::cast_ref(&c1).apply2(d.into_obj(), given_name)
+                Closure::from_obj(c1).into_apply2(d.into_obj(), given_name)
             } else {
                 none_.clone()
             }
@@ -2587,7 +2588,7 @@ pub mod local_name {
             let found = list_filter(filter, r, List::<Obj>::nil().into_obj());
             let found = List::<Obj>::cast_ref(&found).iter().next().is_some();
             let next = if found { t } else { gdf };
-            Closure::cast_ref(&k).apply2(Obj::boxed(0), Obj::boxed(next as usize))
+            Closure::from_obj(k).into_apply2(Obj::boxed(0), Obj::boxed(next as usize))
         }
         /// `loop pre (s :: projs) globalDeclFoundNext`.
         #[allow(clippy::too_many_arguments)]
@@ -2670,11 +2671,11 @@ pub mod unresolve {
         }
         fn pure(&self, v: Obj) -> Obj {
             let p = self.monad().to_applicative().to_pure().pure().clone();
-            Closure::cast_ref(&p).apply2(Obj::boxed(0), v)
+            Closure::from_obj(p).into_apply2(Obj::boxed(0), v)
         }
         fn bind(&self, x: Obj, k: Closure) -> Obj {
             let b = self.monad().to_bind().bind().clone();
-            Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+            Closure::from_obj(b).into_apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
         }
         fn resolve_global_name(&self, n: Name) -> Obj {
             let d = &self.0;

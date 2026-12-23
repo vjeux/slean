@@ -405,9 +405,9 @@ fn bv_check_warn(cfg: Syntax, tk: Syntax, types: Option<Syntax>) -> Obj {
         0,
         |m, caps, _| {
             use lean_types::lean::core_m::ContextApi as _;
-            let cfg = Syntax::from_obj(caps[0].clone());
-            let tk = Syntax::from_obj(caps[1].clone());
-            let types = lean_types::Option::<Syntax>::from_obj(caps[2].clone())
+            let cfg = Syntax::from_obj(caps[0].take());
+            let tk = Syntax::from_obj(caps[1].take());
+            let types = lean_types::Option::<Syntax>::from_obj(caps[2].take())
                 .get()
                 .cloned();
             let r = m.inner().ctx().r#ref().clone();

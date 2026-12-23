@@ -534,8 +534,8 @@ pub fn andthen(p: Obj, q: Obj) -> Obj {
         let c = Value::from_obj(it.next().unwrap());
         let s = Value::from_obj(it.next().unwrap());
         let (p, q) = (
-            lean_obj::retype(caps[0].clone()),
-            lean_obj::retype(caps[1].clone()),
+            lean_obj::retype(caps[0].take()),
+            lean_obj::retype(caps[1].take()),
         );
         crate::parser::safe::basic::andthen_fn(p, q, c, s).into_obj()
     })
@@ -548,7 +548,7 @@ pub fn category_parser_fn(cat: Name) -> Obj {
         let mut it = args.into_iter();
         let c = Value::from_obj(it.next().unwrap());
         let s = Value::from_obj(it.next().unwrap());
-        crate::parser::safe::entries::category_parser_fn(Name::from_obj(caps[0].clone()), c, s)
+        crate::parser::safe::entries::category_parser_fn(Name::from_obj(caps[0].take()), c, s)
             .into_obj()
     })
     .into_obj()
@@ -2386,7 +2386,7 @@ pub fn suggest_lean_block(
         let mut it = args.into_iter();
         let c = Value::from_obj(it.next().unwrap());
         let s = Value::from_obj(it.next().unwrap());
-        crate::parser::safe::entries::many1_fn(caps[0].clone(), c, s).into_obj()
+        crate::parser::safe::entries::many1_fn(caps[0].take(), c, s).into_obj()
     })
     .into_obj();
     let p = andthen(parser_fn(crate::parser::safe::entries::whitespace), many1);
@@ -2655,8 +2655,8 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                                 let c = Value::from_obj(it.next().unwrap());
                                 let st = Value::from_obj(it.next().unwrap());
                                 crate::parser::safe::basic::node_fn(
-                                    Name::from_obj(caps[0].clone()),
-                                    lean_obj::retype(caps[1].clone()),
+                                    Name::from_obj(caps[0].take()),
+                                    lean_obj::retype(caps[1].take()),
                                     c,
                                     st,
                                 )
@@ -3375,7 +3375,7 @@ pub fn lean_run_command(
             lean_obj::monad::Layer::run(&cctx, cmd_state.clone(), io, |cm| {
                 use lean_obj::monad::MonadHandle as _;
                 let mut cm = cm.reborrow();
-                lean_obj::closure::Closure::cast_ref(&act).call(&mut cm, vec![])
+                lean_obj::closure::Closure::from_obj(act).into_call(&mut cm, vec![])
             })
         })
     };
@@ -3618,15 +3618,15 @@ pub fn lean(
             let f = lean_obj::closure::Closure::from_fn_with(
                 vec![key.into_obj(), out.into_obj()],
                 1,
-                |caps, args| {
+                |caps, mut args| {
                     let cmp = |a: &Obj, b: &Obj| {
                         slean_rt::containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
                     };
                     slean_rt::containers::tree_map::raw::insert(
                         &cmp,
-                        args[0].clone(),
-                        caps[0].clone(),
-                        caps[1].clone(),
+                        args[0].take(),
+                        caps[0].take(),
+                        caps[1].take(),
                     )
                 },
             );
@@ -3761,7 +3761,7 @@ fn cmd_log_info(
         None => crate::env::log::log_info(monad, log, ctx, opts, msg),
     };
     lean_obj::closure::Closure::from_obj(action)
-        .call(cm, vec![])
+        .into_call(cm, vec![])
         .map_err(Exception::from_obj)
 }
 

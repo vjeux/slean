@@ -29,14 +29,14 @@ pub fn world() -> Obj {
 /// Runs the `IO`/`EIO` action closure `f` on `args`: its result or its exception.
 pub fn run_io(f: &Obj, mut args: Vec<Obj>) -> Result<Obj, Obj> {
     args.push(world());
-    decode_est_out(Closure::from_obj(f.clone()).apply(args))
+    decode_est_out(Closure::from_obj(f.clone()).into_apply(args))
 }
 
 /// Runs the `BaseIO` action closure `f` on `args`: its result (a `BaseIO` closure returns its
 /// value itself).
 pub fn run_base_io(f: &Obj, mut args: Vec<Obj>) -> Obj {
     args.push(world());
-    Closure::from_obj(f.clone()).apply(args)
+    Closure::from_obj(f.clone()).into_apply(args)
 }
 
 /// The `Bool` a Lean predicate's result is.

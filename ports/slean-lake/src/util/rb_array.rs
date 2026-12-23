@@ -114,7 +114,7 @@ pub fn mk_rb_array(cmp: Obj, f: Obj, vs: LArray<Obj>) -> Obj {
 /// `Lake.mkRBArray._redArg._lam_0`: `fun m v => m.insert (f v) v`.
 #[lean_obj::lean_export("Lake.mkRBArray._redArg._lam_0")]
 pub fn mk_rb_array_lam_0(f: Obj, cmp: Obj, m: Obj, v: Obj) -> Obj {
-    let k = Closure::cast_ref(&f).apply1(v.clone());
+    let k = Closure::from_obj(f).into_apply1(v.clone());
     insert(cmp, m, k, v)
 }
 
@@ -132,7 +132,7 @@ pub fn all(_cmp: &Obj, f: Obj, self_: Obj) -> bool {
 /// else `acc`).
 #[lean_obj::lean_export("Lake.RBArray.all._redArg._lam_0", boxed)]
 pub fn all_lam_0(f: Obj, acc: u8, v: Obj) -> u8 {
-    if Closure::cast_ref(&f).apply1(v).unbox() == Some(1) {
+    if Closure::from_obj(f).into_apply1(v).unbox() == Some(1) {
         0
     } else {
         acc
@@ -150,7 +150,7 @@ pub fn any(_cmp: &Obj, f: Obj, self_: Obj) -> bool {
 /// `Lake.RBArray.any._redArg._lam_0`: `f v`.
 #[lean_obj::lean_export("Lake.RBArray.any._redArg._lam_0", boxed)]
 pub fn any_lam_0(f: Obj, v: Obj) -> u8 {
-    (Closure::cast_ref(&f).apply1(v).unbox() == Some(1)) as u8
+    (Closure::from_obj(f).into_apply1(v).unbox() == Some(1)) as u8
 }
 
 /// `Lake.RBArray.foldl f init self`.
@@ -165,7 +165,7 @@ pub fn foldl(_cmp: &Obj, f: Obj, init: Obj, self_: Obj) -> Obj {
 /// `Lake.RBArray.foldl._redArg._lam_0`: `f acc v` (also `foldr`'s step).
 #[lean_obj::lean_export("Lake.RBArray.foldl._redArg._lam_0")]
 pub fn foldl_lam_0(f: Obj, a: Obj, b: Obj) -> Obj {
-    Closure::cast_ref(&f).apply2(a, b)
+    Closure::from_obj(f).into_apply2(a, b)
 }
 
 /// `Lake.RBArray.foldr f init self`.
@@ -197,7 +197,7 @@ pub fn foldl_m(
             .expect("an Applicative")
             .field(1)
             .clone();
-        return Closure::cast_ref(&pure).apply2(Obj::boxed(0), init);
+        return Closure::from_obj(pure).into_apply2(Obj::boxed(0), init);
     }
     slean_init::core_data::init::data::array::basic::array_foldl_m_unsafe_fold(
         inst,
@@ -230,7 +230,7 @@ pub fn foldr_m(
             .expect("an Applicative")
             .field(1)
             .clone();
-        return Closure::cast_ref(&pure).apply2(Obj::boxed(0), init);
+        return Closure::from_obj(pure).into_apply2(Obj::boxed(0), init);
     }
     slean_init::core_data::init::data::array::basic::array_foldr_m_unsafe_fold(
         inst,
@@ -253,7 +253,7 @@ pub fn for_m(_cmp: &Obj, inst: lean_types::init::prelude::Monad<Obj>, f: Obj, se
 /// `Lake.RBArray.forM._redArg._lam_0`: `fun _ v => f v` (`forM`'s step through `foldlM`).
 #[lean_obj::lean_export("Lake.RBArray.forM._redArg._lam_0")]
 pub fn for_m_lam_0(f: Obj, _acc: Obj, v: Obj) -> Obj {
-    Closure::cast_ref(&f).apply1(v)
+    Closure::from_obj(f).into_apply1(v)
 }
 
 /// `for x in self.toArray` with the step `f x b` (the membership proof dropped).
@@ -287,7 +287,7 @@ pub fn for_in(
 /// `Lake.RBArray.forIn._redArg._lam_0`: `fun a _ b => f a b`.
 #[lean_obj::lean_export("Lake.RBArray.forIn._redArg._lam_0", erased = [2])]
 pub fn for_in_lam_0(f: Obj, a: Obj, b: Obj) -> Obj {
-    Closure::cast_ref(&f).apply2(a, b)
+    Closure::from_obj(f).into_apply2(a, b)
 }
 
 /// `Lake.RBArray.instForInOfMonad` (private): `⟨RBArray.forIn⟩`.
@@ -314,5 +314,5 @@ pub fn inst_for_in_of_monad_lam_1(inst: Obj, self_: Obj, init: Obj, f: Obj) -> O
 /// `Lake.RBArray.instForInOfMonad._redArg._lam_0`: `fun a _ b => f a b`.
 #[lean_obj::lean_export("_private.Lake.Util.RBArray.0.Lake.RBArray.instForInOfMonad._redArg._lam_0", erased = [2])]
 pub fn inst_for_in_of_monad_lam_0(f: Obj, a: Obj, b: Obj) -> Obj {
-    Closure::cast_ref(&f).apply2(a, b)
+    Closure::from_obj(f).into_apply2(a, b)
 }

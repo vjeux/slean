@@ -39,8 +39,8 @@ pub fn run_core(m: &mut CommandM<'_>, x: Obj) -> R<Obj> {
     // version-diff 4.36..4.37 (V4_37): the Core context gets v4.37 `checkDeprecated` where it is built
     // (`if_else_ge_4_37!`).
     run_core_with(m, |core| {
-        Closure::cast_ref(&x)
-            .call(core, Vec::new())
+        Closure::from_obj(x)
+            .into_call(core, Vec::new())
             .map_err(Exception::from_obj)
     })
 }
@@ -248,8 +248,8 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
     let (r, cs) = Layer::run(&cmd_ctx, cmd_state, core.inner_mut().reborrow(), |m2| {
         let mut m3 = m2.reborrow();
         let m: &mut CommandM<'_> = &mut m3;
-        Closure::cast_ref(&cmd)
-            .call(m, Vec::new())
+        Closure::from_obj(cmd)
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     });
     let a = r?;
@@ -300,7 +300,7 @@ pub fn lift_command_elab_m(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: bool)
     let obs = Closure::from_monadic_fn_with::<lean_types::monad::CommandFamily>(
         vec![cmd],
         0,
-        |m, caps, _| match Closure::cast_ref(&caps[0]).call(m, Vec::new()) {
+        |m, caps, _| match Closure::from_obj(caps[0].take()).into_call(m, Vec::new()) {
             Ok(a) => Ok(Except::<Exception, Obj>::ok(a).into_obj()),
             Err(e) => {
                 let ex = Exception::from_obj(e.clone());

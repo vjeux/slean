@@ -356,7 +356,7 @@ impl Logger<'_> {
     pub(crate) fn entry(&self, entry: Obj) {
         // `logEntry e : BaseIO PUnit`, applied to the world.
         let f = Closure::from_obj(self.0.clone());
-        let _ = f.apply2(entry, Obj::boxed(0));
+        let _ = f.into_apply2(entry, Obj::boxed(0));
     }
 
     pub(crate) fn log(&self, level: u8, msg: &str) {
@@ -1096,7 +1096,7 @@ fn run_post_update_hooks(lg: &Logger, pkg: &Obj, ctx: &Obj) -> Lio<()> {
         // empty log and the world, lifted into `LoggerIO` (`ELogT.replayLog`).
         let f = Closure::from_obj(hook.clone());
         let empty_log = LArray::<Obj>::new().into_obj();
-        let r = f.apply(vec![pkg.clone(), ctx.clone(), empty_log, Obj::boxed(0)]);
+        let r = f.into_apply(vec![pkg.clone(), ctx.clone(), empty_log, Obj::boxed(0)]);
         lg.replay(r)?;
     }
     Ok(())
@@ -1305,7 +1305,7 @@ pub fn resolve_state_reuse_dep(
 /// `Lake.UpdateT.run x init` (private): `x.run init` (the state transformer applied).
 #[lean_obj::lean_export("_private.Lake.Load.Resolve.0.Lake.UpdateT.run", erased = [0, 1], red_arg(x2, x3))]
 pub fn update_t_run(x: Obj, init: Obj) -> Obj {
-    lean_obj::closure::Closure::cast_ref(&x).apply(vec![init])
+    lean_obj::closure::Closure::from_obj(x).into_apply(vec![init])
 }
 
 /// `Lake.ToolchainState.replace src tc? fixed self` (private): `{self with src, tc?, fixed}`

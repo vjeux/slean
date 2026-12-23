@@ -1072,8 +1072,8 @@ pub fn elab_with_annotate_term(
         move |m, caps, _| {
             tem::elab_term(
                 m,
-                Syntax::from_obj(caps[0].clone()),
-                LOption::<Expr>::from_obj(caps[1].clone()),
+                Syntax::from_obj(caps[0].take()),
+                LOption::<Expr>::from_obj(caps[1].take()),
                 true,
                 true,
             )
@@ -1148,15 +1148,15 @@ pub fn elab_with_decl_name(
         ],
         0,
         |m, caps, _| {
-            let id = Name::from_obj(caps[2].clone());
+            let id = Name::from_obj(caps[2].take());
             let x = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
-                vec![caps[0].clone(), caps[1].clone()],
+                vec![caps[0].take(), caps[1].take()],
                 0,
                 move |m, caps, _| {
                     tem::elab_term(
                         m,
-                        Syntax::from_obj(caps[0].clone()),
-                        LOption::<Expr>::from_obj(caps[1].clone()),
+                        Syntax::from_obj(caps[0].take()),
+                        LOption::<Expr>::from_obj(caps[1].take()),
                         true,
                         true,
                     )
@@ -1521,7 +1521,7 @@ pub fn elab_double_quoted_name(
         vec![id.into_obj()],
         0,
         |m, caps, _args| {
-            let id = Syntax::from_obj(caps[0].clone());
+            let id = Syntax::from_obj(caps[0].take());
             (|| -> Result<Expr> {
                 let n = crate::elab::info_tree::main::realize_global_const_no_overload_with_info(
                     m.inner_mut().inner_mut(),
@@ -1569,8 +1569,8 @@ pub fn elab_open(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
             move |m, caps, _args| {
                 tem::elab_term(
                     m,
-                    Syntax::from_obj(caps[0].clone()),
-                    LOption::<Expr>::from_obj(caps[1].clone()),
+                    Syntax::from_obj(caps[0].take()),
+                    LOption::<Expr>::from_obj(caps[1].take()),
                     true,
                     true,
                 )
@@ -1619,7 +1619,7 @@ pub fn elab_decl_name(
                     .get()
                     .quote()
                     .clone();
-                Ok(lean_obj::closure::Closure::cast_ref(&quote).apply1(n.into_obj()))
+                Ok(lean_obj::closure::Closure::from_obj(quote).into_apply1(n.into_obj()))
             })()
             .map_err(|e| e.into_obj())
         },
@@ -1684,9 +1684,9 @@ pub fn elab_private_decl(
         caps,
         0,
         |m, caps, _args| {
-            let e = Syntax::from_obj(caps[0].clone());
-            let expected_type_q = LOption::<Expr>::from_obj(caps[1].clone());
-            let name = Name::from_obj(caps[2].clone());
+            let e = Syntax::from_obj(caps[0].take());
+            let expected_type_q = LOption::<Expr>::from_obj(caps[1].take());
+            let name = Name::from_obj(caps[2].take());
             (|| -> core::result::Result<Expr, Exception> {
                 let v = crate::elab::synthetic_m_vars::elab_term_and_synthesize(
                     m,
@@ -1828,11 +1828,11 @@ pub fn elab_infer_instance_as(
         0,
         |m, caps, _args| {
             (|| -> core::result::Result<Expr, Exception> {
-                let ty = tem::elab_type(m, Syntax::from_obj(caps[0].clone()))?;
+                let ty = tem::elab_type(m, Syntax::from_obj(caps[0].take()))?;
                 crate::meta::meta_basic::exports::is_expr_def_eq(
                     m.inner_mut(),
                     ty.clone(),
-                    Expr::from_obj(caps[1].clone()),
+                    Expr::from_obj(caps[1].take()),
                 )?;
                 Ok(ty)
             })()
@@ -1849,7 +1849,7 @@ pub fn elab_infer_instance_as(
         vec![ty.into_obj()],
         0,
         |m, caps, _args| {
-            resynth_inst_implicit_args(m, Expr::from_obj(caps[0].clone()))
+            resynth_inst_implicit_args(m, Expr::from_obj(caps[0].take()))
                 .map(Value::into_obj)
                 .map_err(|e| e.into_obj())
         },
@@ -1938,8 +1938,8 @@ pub fn elab_set_option(
                 |m, caps, _| {
                     tem::elab_term(
                         m,
-                        Syntax::from_obj(caps[0].clone()),
-                        LOption::<Expr>::from_obj(caps[1].clone()),
+                        Syntax::from_obj(caps[0].take()),
+                        LOption::<Expr>::from_obj(caps[1].take()),
                         true,
                         true,
                     )

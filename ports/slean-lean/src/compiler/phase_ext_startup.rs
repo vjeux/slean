@@ -133,7 +133,7 @@ lean_obj::global! {
 /// `EST.Out.ok s` (constructor 0, one field).
 fn pure_initial(s: Obj) -> lean_obj::closure::Closure {
     lean_obj::closure::Closure::from_fn_with(vec![s], 1, |caps, _world| {
-        Obj::new_ctor(0, [caps[0].clone()], 0).finish()
+        Obj::new_ctor(0, [caps[0].take()], 0).finish()
     })
 }
 
@@ -295,7 +295,7 @@ fn mk_ext(phase: Phase, name: Name, decl: bool) -> Result<Obj, IoError> {
     // `addImportedFn := fun _ => pure {}` (`_lam_5` over `{}`: the imported entries, the import
     // context and the world).
     let add_imported = Closure::from_fn_with(vec![empty], 3, |caps, _args| {
-        Obj::new_ctor(0, [caps[0].clone()], 0).finish()
+        Obj::new_ctor(0, [caps[0].take()], 0).finish()
     });
     // `addEntryFn := fun s e => s.insert e.name e` (`_lam_0`).
     let add_entry = Closure::from_fn(2, move |args| {

@@ -965,7 +965,7 @@ pub fn rpc_encode_highlighted_subexpr_info(
             let enc = lean_obj::closure::Closure::from_obj(
                 inst.ctor().expect("RpcEncodable").field(0).clone(),
             );
-            enc.apply2(info, store)
+            enc.into_apply2(info, store)
         }
         // `.highlighted`.
         None => lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::new(
@@ -996,7 +996,7 @@ pub fn rpc_decode_highlighted_subexpr_info(
         .into_obj();
     let dec =
         lean_obj::closure::Closure::from_obj(inst.ctor().expect("RpcEncodable").field(1).clone());
-    let r = Except::<lean_obj::LString, lean_obj::Obj>::from_obj(dec.apply2(j, store.clone()));
+    let r = Except::<lean_obj::LString, lean_obj::Obj>::from_obj(dec.into_apply2(j, store.clone()));
     match r.view() {
         ExceptView::Ok { a0 } => Except::<lean_obj::LString, lean_obj::Obj>::ok(
             lean_obj::Obj::new_ctor(0, [a0.clone()], 0).finish(),
