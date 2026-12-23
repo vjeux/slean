@@ -3391,42 +3391,6 @@ impl Interp {
             Ok(self.invoke(&code, bp)? as Obj)
         }
     }
-
-    /// Runs `main` with the command-line arguments (`run_main`).
-    pub fn run_main(&self, args: &[String]) -> IResult<u32> {
-        let f = intern(&Name::from_dotted("main"));
-        let (code, _) = self.slot(f)?;
-        // SAFETY: building Lean values and calling `main` through the boxed ABI.
-        unsafe {
-            let mut call_args = Vec::new();
-            if code.params.len() == 2 {
-                // `List String → IO _`
-                let mut l = abi::lean_box(0);
-                for a in args.iter().rev() {
-                    let c = abi::lean_alloc_ctor(1, 2, 0);
-                    abi::lean_ctor_set(c, 0, abi::mk_string(a));
-                    abi::lean_ctor_set(c, 1, l);
-                    l = c;
-                }
-                call_args.push(l);
-            }
-            call_args.push(abi::lean_io_mk_world());
-            let w = self.call_boxed(f, &mut call_args)?;
-            Ok(if abi::lean_io_result_is_ok(w) {
-                let ret = if self.env.main_returns_uint32() {
-                    abi::lean_unbox_uint32(abi::lean_io_result_get_value(w))
-                } else {
-                    0
-                };
-                abi::lean_dec_ref(w);
-                ret
-            } else {
-                abi::lean_io_result_show_error(w);
-                abi::lean_dec_ref(w);
-                1
-            })
-        }
-    }
 }
 
 impl Drop for Interp {

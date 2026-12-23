@@ -680,7 +680,6 @@ pub struct FileEnv {
     /// Modules in import order (dependencies first), with their `[init]` pairs.
     pub module_order: Vec<(Name, Vec<(Name, Name)>)>,
     main_returns_uint32: bool,
-    prefer_native: bool,
     codes: RwLock<FxMap<FnId, Option<Arc<Code>>>>,
     /// The declarations decoded so far: the compiler reads each callee's many times.
     decoded: RwLock<FxMap<Name, Option<Arc<Decl>>>>,
@@ -909,7 +908,6 @@ impl FileEnv {
             init: FxMap::default(),
             module_order: Vec::new(),
             main_returns_uint32: false,
-            prefer_native: true,
             codes: RwLock::new(FxMap::default()),
             decoded: RwLock::new(FxMap::default()),
             reg: OnceLock::new(),
@@ -961,12 +959,6 @@ impl FileEnv {
         env.add_module(Name::from(name!("_main")), None, ir_img, olean, &mut dec)?;
         env.by_hash.sort_unstable();
         Ok(env)
-    }
-
-    /// Whether to call native code for every function that has it (`interpreter.prefer_native`,
-    /// default true); otherwise only for `extern` and `[init]` declarations.
-    pub fn set_prefer_native(&mut self, prefer: bool) {
-        self.prefer_native = prefer;
     }
 
     fn load_module(
@@ -1307,27 +1299,6 @@ impl FileEnv {
                 .map_err(|e| format!("decoding the IR of {f}: {e}"))
         })
     }
-
-    /// The declarations of the main module, sorted by name.
-    pub fn main_module_decls(&self) -> Result<Vec<Name>, String> {
-        let Some(main) = self.mods.last() else {
-            return Ok(Vec::new());
-        };
-        let mut dec = Decoder::new();
-        let mut v = main
-            .decls
-            .iter()
-            .map(|&p| {
-                main.img
-                    .with(p, |o| o.field(0).and_then(|n| dec.name(n)))?
-                    .map_err(|e| format!("{}: {e}", main.name))
-            })
-            .collect::<Result<Vec<Name>, String>>()?;
-        v.sort_by_cached_key(|n| n.to_string());
-        // A name the module declares twice (`IR.addDecl` replacing a declaration's IR) once.
-        v.dedup();
-        Ok(v)
-    }
 }
 
 impl crate::jit::JitEnv for FileEnv {
@@ -1414,10 +1385,6 @@ impl Env for FileEnv {
 
     fn sorry_dep(&self, f: &Name) -> Option<Name> {
         self.code(intern(f)).and_then(|c| c.sorry_dep.clone())
-    }
-
-    fn start_interpreter(&self) -> bool {
-        self.prefer_native
     }
 
     fn main_returns_uint32(&self) -> bool {

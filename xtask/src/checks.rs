@@ -73,9 +73,6 @@ pub(crate) const TABLE: Table = &[
     ("export-diff", Every(1, 3)),
     ("grammar-gen --check", Every(1, 1)),
     ("ir-heartbeats --slean {lean}", Every(1, 1)),
-    ("ir-tests --lean-src {lean4}", Every(1, 1)),
-    ("ir-tests --lean-src {lean4} --jit", Every(1, 1)),
-    ("ir-tests --lean-src {lean4} --aot", Every(1, 1)),
     ("lake-archive-check", Every(1, 1)),
     ("lake-catalog-check", Every(1, 1)),
     ("lake-cdn-check", Every(1, 1)),
@@ -124,6 +121,29 @@ pub(crate) const TABLE: Table = &[
         Every(1, 3),
     ),
     ("oracle kernel-rules --stock {stock}", Every(1, 8)),
+    // Lean's programs interpreted, and with every function compiled at its first call: a cycle's run of all of
+    // Lean's tests compiles only what runs some thousand times.
+    (
+        "oracle lean-tests --filter tests/compile --strict --no-latest --slean {lean} --slean-env SLEAN_JIT=0",
+        Every(1, 1),
+    ),
+    (
+        "oracle lean-tests --filter tests/compile --strict --no-latest --slean {lean} \
+         --slean-env SLEAN_TUNE=jit-threshold=1",
+        Every(1, 1),
+    ),
+    // (The same with each of the two ways to count references in every batch: a function's size decides otherwise.
+    // slean's own programs run once more so in `oracle soundness-corpus`.)
+    (
+        "oracle lean-tests --filter tests/compile/ --strict --no-latest --slean {lean} \
+         --slean-env SLEAN_TUNE=jit-threshold=1,jit-rc-inline-max=0",
+        Every(1, 1),
+    ),
+    (
+        "oracle lean-tests --filter tests/compile/ --strict --no-latest --slean {lean} \
+         --slean-env SLEAN_TUNE=jit-threshold=1,jit-rc-inline-max=1000000000",
+        Every(1, 1),
+    ),
     ("oracle library --slean {lean}", Every(1, 1)),
     ("op-bench --toolchain {toolchain}", Every(1, 4)),
     ("proof-check", Every(1, 1)),

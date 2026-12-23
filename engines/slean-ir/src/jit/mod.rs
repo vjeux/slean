@@ -1804,17 +1804,6 @@ impl Jit {
         Ok(())
     }
 
-    /// Compiles the declarations `names` (function declarations; externs and constants are
-    /// skipped) and registers their symbols for the interpreter. Declarations they call that have
-    /// no native code run in the interpreter. Returns the names of the compiled functions.
-    pub fn compile(&mut self, names: &[Name]) -> Result<Vec<Name>, String> {
-        Ok(self
-            .compile_inner(names, true)?
-            .into_iter()
-            .map(|(n, _)| n)
-            .collect())
-    }
-
     /// spec 002 FR30: [`Jit::compile_addresses`] without registering the symbols.
     pub fn compile_addresses_unregistered(
         &mut self,
@@ -1827,8 +1816,9 @@ impl Jit {
             .collect())
     }
 
-    /// spec 002 FR30: compiles `names` as [`Jit::compile`] does (registering their symbols), and
-    /// returns each compiled function's C symbol and address.
+    /// spec 002 FR30: compiles the declarations `names` (function declarations; externs and constants are skipped),
+    /// registers their symbols for the interpreter, and returns each compiled function's C symbol and address.
+    /// Declarations they call that have no native code run in the interpreter.
     pub fn compile_addresses(&mut self, names: &[Name]) -> Result<Vec<(String, usize)>, String> {
         let compiled = self.compile_inner(names, true)?;
         Ok(compiled
@@ -1837,7 +1827,7 @@ impl Jit {
             .collect())
     }
 
-    /// Compiles `names` as [`Jit::compile`] does, without registering symbols (the interpreter
+    /// Compiles `names` as [`Jit::compile_addresses`] does, without registering symbols (the interpreter
     /// finds the code through [`Code::jit`](crate::code::Code::jit): another declaration may get
     /// the same name later, as `#eval`'s `_eval` does). Returns each compiled function's address.
     pub fn compile_unregistered(&mut self, names: &[Name]) -> Result<Vec<(Name, usize)>, String> {
@@ -1845,7 +1835,7 @@ impl Jit {
     }
 
     /// Compiles the one function declaration `n` (an extern's boxed version, which
-    /// [`Jit::compile`] skips: [`compile_extern_boxed`]), local to this module and unregistered:
+    /// [`Jit::compile_addresses`] skips: [`compile_extern_boxed`]), local to this module and unregistered:
     /// its address.
     fn compile_one_unregistered(&mut self, n: &Name) -> Result<usize, String> {
         let Some(d) = self.env.body(n) else {

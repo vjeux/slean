@@ -2,9 +2,6 @@
 //!
 //! - `slean-ir dump FILE...`: print the IR declarations of `.ir` or `.olean` files, one per
 //!   declaration, exactly as Lean's `toString` prints them.
-//! - `slean-ir run FILE [ARGS...]`: run `main` of a compiled module (the `.olean` of a non-module
-//!   file or a module's `.ir`) with slean-ir's interpreter, like `lean --run` does with Lean's;
-//!   compiled code comes from the reference toolchain (`$LEAN_SYSROOT` or `lean --print-prefix`).
 //! - `slean-ir aot ... ROOT_MODULE...`: compile packages to a shared library ([`slean_ir::jit::aot`]).
 
 use slean_base::name;
@@ -13,7 +10,6 @@ use std::path::{Path, PathBuf};
 
 use slean_ir::abi;
 use slean_ir::fileenv::FileEnv;
-use slean_ir::interp;
 use std::sync::Arc;
 
 fn dump(files: &[String]) -> Result<(), String> {
@@ -47,185 +43,6 @@ fn exts(files: &[String]) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-/// Lean's default thread stack size for running `main` (`LEAN_DEFAULT_THREAD_STACK_SIZE` plus
-/// `LEAN_STACK_BUFFER_SPACE`), or `LEAN_STACK_SIZE_KB` (`set_thread_stack_size_from_env`).
-fn stack_size() -> usize {
-    let base = slean_base::env::LEAN_STACK_SIZE_KB
-        .text()
-        .and_then(|s| s.parse::<usize>().ok())
-        .map_or(1 << 30, |kb| kb * 1024);
-    base + slean_base::stack::MARGIN
-}
-
-fn run(args: &[String]) -> Result<u32, String> {
-    const USAGE: &str =
-        "usage: slean-ir run [--no-native] [--jit] [--jit-range A:B] [--jit-verbose] [--dynlib LIB]... FILE [ARGS...]
-  --no-native    native code only for externs and [init] declarations (prefer_native false)
-  --jit          compile the main module's functions with Cranelift before running
-  --jit-range    compile only functions A..B of the main module (sorted by name, each with its
-                 _boxed version), for bisecting
-  --jit-verbose  list the compiled functions on stderr
-  --dynlib       load the shared library LIB (from `slean-ir aot`) and run the main module's
-                 native initializer before `main`; several are loaded in order, so that an
-                 earlier one's symbols interpose on a later one's";
-    let mut args = args;
-    let mut prefer_native = true;
-    let mut jit = false;
-    let mut range = None;
-    let mut verbose = false;
-    let mut dynlibs: Vec<PathBuf> = Vec::new();
-    loop {
-        match args.first().map(String::as_str) {
-            Some("--no-native") => prefer_native = false,
-            Some("--jit") => jit = true,
-            Some("--jit-verbose") => verbose = true,
-            Some("--dynlib") => {
-                dynlibs.push(PathBuf::from(args.get(1).ok_or(USAGE)?));
-                args = &args[1..];
-            }
-            Some("--jit-range") => {
-                let r = args.get(1).ok_or(USAGE)?;
-                let (a, b) = r.split_once(':').ok_or(USAGE)?;
-                let p = |s: &str| s.parse::<usize>().map_err(|e| format!("--jit-range: {e}"));
-                range = Some((p(a)?, p(b)?));
-                args = &args[1..];
-            }
-            _ => break,
-        }
-        args = &args[1..];
-    }
-    let Some(file) = args.first() else {
-        return Err(USAGE.to_string());
-    };
-    let file = PathBuf::from(file);
-    let lean = Toolchain::loaded()?;
-    abi::load_toolchain(&lean)?;
-    // SAFETY: initialization of the loaded runtime, in Lean's order (`lean::initializer`, then
-    // `io_mark_end_initialization`, then the task manager).
-    unsafe {
-        abi::lean_initialize_runtime_module();
-        abi::lean_initialize();
-        abi::lean_io_mark_end_initialization();
-        abi::lean_init_task_manager();
-    }
-    let mut search = vec![lean.lib_dir()];
-    if let Some(p) = file.parent() {
-        search.push(p.to_path_buf());
-    }
-    let mut env = FileEnv::open(&file, &search)?;
-    env.set_prefer_native(prefer_native);
-    // The native initializer of the main module, from the libraries `slean-ir aot` made.
-    let init_sym = if dynlibs.is_empty() {
-        None
-    } else {
-        for lib in &dynlibs {
-            // spec 015 FR18: with its shim (the functions of Lean's own libraries it calls that this
-            // process lacks: on the all-Rust binary, Lean's specializations), as `lean` loads it.
-            slean_ir::jit::shim::prepare(lib)?;
-            abi::load_library(lib)?;
-        }
-        let info = env
-            .module_infos()?
-            .pop()
-            .ok_or("no main module".to_string())?;
-        Some(slean_ir::name::module_init_fn_name(
-            &info.name,
-            info.package.as_deref(),
-            slean_ir::name::IrPhases::All,
-        ))
-    };
-    let env = env.into_env();
-    // The compiled code lives as long as the process.
-    let _jit = if jit {
-        Some(compile_main_module(&env, range, verbose)?)
-    } else {
-        None
-    };
-    let main_args = args[1..].to_vec();
-    // `run_main` passes `name("main")` to `with_interpreter`.
-    let main_id = slean_ir::code::intern(&slean_ir::name::Name::from(name!("main")));
-    let stack = stack_size();
-    let r = std::thread::Builder::new()
-        .stack_size(stack)
-        .spawn(move || {
-            slean_base::stack::started_with(stack);
-            // A thread Lean's runtime did not start: register it, or every allocation takes
-            // mimalloc's slow path (`runtime/alloc_tls.h`).
-            // SAFETY: the runtime is initialized.
-            unsafe { abi::lean_initialize_thread() };
-            let r = interp::catch(|| {
-                if let Some(sym) = &init_sym {
-                    run_module_init(sym);
-                }
-                interp::with_interpreter(env, Some(main_id), |i| i.run_main(&main_args))
-            });
-            // SAFETY: as above, at the end of the thread's Lean code.
-            unsafe { abi::lean_finalize_thread() };
-            r
-        })
-        .map_err(|e| e.to_string())?
-        .join()
-        .map_err(|_| "the interpreter thread panicked".to_string())?;
-    match r {
-        Ok(code) => {
-            // Like Lean's `scoped_task_manager`: wait for dedicated tasks still running.
-            // SAFETY: the task manager was initialized above.
-            unsafe { abi::lean_finalize_task_manager() };
-            Ok(code)
-        }
-        Err(msg) => {
-            abi::print_error(&msg);
-            Ok(1)
-        }
-    }
-}
-
-/// Runs the module initializer `sym` (`lean_object* sym(uint8_t builtin)`), as `runModInit`
-/// does; an error result is an interpreter error.
-fn run_module_init(sym: &str) {
-    match abi::run_initializer(sym, false) {
-        None => interp::throw(format!("module initializer {sym} not found")),
-        Some(false) => interp::throw(format!("{sym} failed")),
-        Some(true) => {}
-    }
-}
-
-/// Compiles the functions of `env`'s main module to native code: all of them, or groups `a..b`
-/// of them (a function with its `_boxed` version, sorted by name).
-fn compile_main_module(
-    env: &Arc<FileEnv>,
-    range: Option<(usize, usize)>,
-    verbose: bool,
-) -> Result<slean_ir::jit::Jit, String> {
-    let mut jit = slean_ir::jit::Jit::new(env.clone(), env.clone())?;
-    let mut names = env.main_module_decls()?;
-    if let Some((a, b)) = range {
-        let base = |n: &slean_ir::Name| {
-            if n.last_str() == Some("_boxed") {
-                n.prefix()
-            } else {
-                n.clone()
-            }
-        };
-        let mut groups: Vec<slean_ir::Name> = names.iter().map(base).collect();
-        groups.sort_by_key(|n| n.to_string());
-        groups.dedup();
-        let keep: slean_ir::code::FxSet<_> = groups[a.min(groups.len())..b.min(groups.len())]
-            .iter()
-            .cloned()
-            .collect();
-        names.retain(|n| keep.contains(&base(n)));
-    }
-    let compiled = interp::catch(|| Ok(jit.compile(&names))).and_then(|r| r)?;
-    if verbose {
-        for n in &compiled {
-            eprintln!("jit: {n}");
-        }
-        eprintln!("jit: {} functions compiled", compiled.len());
-    }
-    Ok(jit)
 }
 
 /// `slean-ir aot`: compiles the modules of packages (every module with a package, by default all
@@ -300,7 +117,7 @@ fn aot(args: &[String]) -> Result<u32, String> {
   Compiles the IR of the modules of ROOT_MODULE's import closure that belong to a package (every
   package, or those named by --package), or of FILE's main module alone (an `.olean`, or a
   module's `.ir`), to DIR/<Module>.o with Cranelift, and links them into the shared library LIB
-  (`lean --load-dynlib=LIB` runs them natively; `slean-ir run --dynlib LIB FILE` for --file).
+  (`lean --load-dynlib=LIB` runs them natively).
   The search path is --lean-path, else $LEAN_PATH, followed by the toolchain's library.";
     let mut search: Vec<PathBuf> = Vec::new();
     let mut packages: Vec<String> = Vec::new();
@@ -467,12 +284,11 @@ fn main() -> std::process::ExitCode {
     let r = match args.first().map(String::as_str) {
         Some("dump") => dump(&args[1..]).map(|()| 0),
         Some("exts") => exts(&args[1..]).map(|()| 0),
-        Some("run") => run(&args[1..]),
         Some("aot") => aot(&args[1..]),
         Some("shim") => shim(&args[1..]),
         Some("lower") => lower(&args[1..]).map(|()| 0),
         _ => Err(
-            "usage: slean-ir dump FILE... | exts FILE... | run [--no-native] [--jit] FILE [ARGS...] | aot ... | lower exe|lib|jit|quick ROOT_MODULE [DIR]"
+            "usage: slean-ir dump FILE... | exts FILE... | aot ... | lower exe|lib|jit|quick ROOT_MODULE [DIR]"
                 .to_string(),
         ),
     };
