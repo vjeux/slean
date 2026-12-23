@@ -13,7 +13,6 @@
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::monad_env::{throw_error, throw_error_at};
 use crate::m;
-use crate::name;
 use crate::tactic_meta::grind_elab::runtime::Res;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::containers::ListView;
@@ -33,9 +32,9 @@ use lean_types::monad::{CoreM, GrindM, MetaM};
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentArrayExt;
 
-name! {
-    GRIND_MOD = "Lean.Parser.Attr.grindMod",
-    INFER_PATTERN = "backward.grind.inferPattern",
+names! {
+    GRIND_MOD = "Lean.Parser.Attr.grindMod";
+    pub(crate) INFER_PATTERN = "backward.grind.inferPattern";
 }
 
 /// `Array.modify 0 f` on the extension states.
@@ -926,12 +925,12 @@ pub fn process_param(
     Ok(params)
 }
 
-crate::name! {
-    K_GRIND_PARAM = "Lean.Parser.Tactic.grindParam",
-    K_GRIND_ERASE = "Lean.Parser.Tactic.grindErase",
-    K_GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma",
-    K_GRIND_LEMMA_MIN = "Lean.Parser.Tactic.grindLemmaMin",
-    K_ANCHOR = "Lean.Parser.Tactic.anchor",
+names! {
+    K_GRIND_PARAM = "Lean.Parser.Tactic.grindParam";
+    K_GRIND_ERASE = "Lean.Parser.Tactic.grindErase";
+    K_GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma";
+    K_GRIND_LEMMA_MIN = "Lean.Parser.Tactic.grindLemmaMin";
+    K_ANCHOR = "Lean.Parser.Tactic.anchor";
 }
 
 /// A `grindParam` as its quotation patterns see it.
@@ -1196,9 +1195,7 @@ pub fn entry_with_params(
     })
 }
 
-crate::name! {
-    EXTRA = "extra",
-}
+names! { EXTRA = "extra"; }
 
 /// `processTermParam params p mod? term minIndexable`: a term parameter elaborated as a proof
 /// (without keeping its metavariable state), its holes abstracted; an E-matching theorem when its

@@ -22,7 +22,6 @@ use crate::grind::arith::cutsat::proof::{
 };
 use crate::grind::handles::{Res, config, core, panic_m, throw_error, trace};
 use crate::m;
-use crate::name;
 use lean_obj::{Int, LArray, LString, Nat, Value};
 use lean_types::init::data::int::linear::{Poly, PolyView};
 use lean_types::init::data::rat::basic::Rat;
@@ -49,14 +48,14 @@ use slean_init::arith::init::data::rat::basic as rat;
 use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::{PersistentArrayExt, TreeSetExt};
 
-name! {
-    CLS_ASSIGN = "grind.debug.lia.search.assign",
-    CLS_CONFLICT = "grind.debug.lia.search.conflict",
-    CLS_LIA_CONFLICT = "grind.lia.conflict",
-    CLS_SEARCH = "grind.debug.lia.search",
-    CLS_SPLIT = "grind.debug.lia.search.split",
-    CLS_BACKTRACK = "grind.debug.lia.search.backtrack",
-    CLS_CNSTRS = "grind.debug.lia.search.cnstrs",
+names! {
+    CLS_ASSIGN = "grind.debug.lia.search.assign";
+    CLS_CONFLICT = "grind.debug.lia.search.conflict";
+    CLS_LIA_CONFLICT = "grind.lia.conflict";
+    CLS_SEARCH = "grind.debug.lia.search";
+    CLS_SPLIT = "grind.debug.lia.search.split";
+    CLS_BACKTRACK = "grind.debug.lia.search.backtrack";
+    CLS_CNSTRS = "grind.debug.lia.search.cnstrs";
 }
 
 const MODULE: &str = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Search";

@@ -14,7 +14,7 @@ use lean_types::lean::declaration::{ConstantVal, Declaration, DefinitionVal, Red
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     N_TMP = "_tmp";
     O_ELAB_ASYNC = "Elab.async";
     O_POSTPONE_COMPILE = "compiler.postponeCompile";

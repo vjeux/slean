@@ -23,9 +23,7 @@ use lean_types::{List, Option as LOption, Prod};
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    N_PROOF = "_proof",
-}
+names! { N_PROOF = "_proof"; }
 
 /// `auxLemmasExt.getState env`.
 fn state(env: &lean_types::lean::environment::LeanEnvironment) -> AuxLemmas {

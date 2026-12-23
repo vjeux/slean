@@ -21,33 +21,33 @@ use lean_types::lean::meta::tactic::grind::extension::{
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 
-crate::name! {
-    K_GRIND_MOD = "Lean.Parser.Attr.grindMod",
-    K_GRIND = "grind",
-    K_EQ = "Lean.Parser.Attr.grindEq",
-    K_DEF = "Lean.Parser.Attr.grindDef",
-    K_FWD = "Lean.Parser.Attr.grindFwd",
-    K_BWD = "Lean.Parser.Attr.grindBwd",
-    K_EQ_RHS = "Lean.Parser.Attr.grindEqRhs",
-    K_EQ_BOTH = "Lean.Parser.Attr.grindEqBoth",
-    K_EQ_BWD = "Lean.Parser.Attr.grindEqBwd",
-    K_LR = "Lean.Parser.Attr.grindLR",
-    K_RL = "Lean.Parser.Attr.grindRL",
-    K_USR = "Lean.Parser.Attr.grindUsr",
-    K_GEN = "Lean.Parser.Attr.grindGen",
-    K_CASES = "Lean.Parser.Attr.grindCases",
-    K_CASES_EAGER = "Lean.Parser.Attr.grindCasesEager",
-    K_INTRO = "Lean.Parser.Attr.grindIntro",
-    K_EXT = "Lean.Parser.Attr.grindExt",
-    K_INJ = "Lean.Parser.Attr.grindInj",
-    K_FUN_CC = "Lean.Parser.Attr.grindFunCC",
-    K_NORM = "Lean.Parser.Attr.grindNorm",
-    K_UNFOLD = "Lean.Parser.Attr.grindUnfold",
-    K_HOM = "Lean.Parser.Attr.grindHom",
-    K_HOM_PRED = "Lean.Parser.Attr.grindHomPred",
-    K_SYM = "Lean.Parser.Attr.grindSym",
-    K_SIMP_POST = "Lean.Parser.Tactic.simpPost",
-    K_SIMP_PRE = "Lean.Parser.Tactic.simpPre",
+names! {
+    K_GRIND_MOD = "Lean.Parser.Attr.grindMod";
+    K_GRIND = "grind";
+    K_EQ = "Lean.Parser.Attr.grindEq";
+    K_DEF = "Lean.Parser.Attr.grindDef";
+    K_FWD = "Lean.Parser.Attr.grindFwd";
+    K_BWD = "Lean.Parser.Attr.grindBwd";
+    K_EQ_RHS = "Lean.Parser.Attr.grindEqRhs";
+    K_EQ_BOTH = "Lean.Parser.Attr.grindEqBoth";
+    K_EQ_BWD = "Lean.Parser.Attr.grindEqBwd";
+    K_LR = "Lean.Parser.Attr.grindLR";
+    K_RL = "Lean.Parser.Attr.grindRL";
+    K_USR = "Lean.Parser.Attr.grindUsr";
+    K_GEN = "Lean.Parser.Attr.grindGen";
+    K_CASES = "Lean.Parser.Attr.grindCases";
+    K_CASES_EAGER = "Lean.Parser.Attr.grindCasesEager";
+    K_INTRO = "Lean.Parser.Attr.grindIntro";
+    K_EXT = "Lean.Parser.Attr.grindExt";
+    K_INJ = "Lean.Parser.Attr.grindInj";
+    K_FUN_CC = "Lean.Parser.Attr.grindFunCC";
+    K_NORM = "Lean.Parser.Attr.grindNorm";
+    K_UNFOLD = "Lean.Parser.Attr.grindUnfold";
+    K_HOM = "Lean.Parser.Attr.grindHom";
+    K_HOM_PRED = "Lean.Parser.Attr.grindHomPred";
+    K_SYM = "Lean.Parser.Attr.grindSym";
+    K_SIMP_POST = "Lean.Parser.Tactic.simpPost";
+    K_SIMP_PRE = "Lean.Parser.Tactic.simpPre";
 }
 
 fn of_kind(s: &Syntax, k: &Name) -> bool {

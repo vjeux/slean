@@ -6,7 +6,7 @@
 //! beyond the formula's atoms, unit clauses of either polarity and their deletion).
 
 use super::model::{Action, Case, Clause};
-use crate::rng::Rng;
+use slean_base::random::Random;
 
 /// A clause literal in the proof's `Int` form: atom `a` with polarity `pol` is `±(a + 1)`.
 fn int_lit(atom: u128, pol: bool) -> i128 {
@@ -16,7 +16,7 @@ fn int_lit(atom: u128, pol: bool) -> i128 {
 
 /// A valid proof: the full clauses over `k` variables, refuted by resolving them pairwise down to
 /// the empty clause; plus noise the proof does not need.
-fn refutation(rng: &mut Rng) -> Case {
+fn refutation(rng: &mut Random) -> Case {
     let k = 1 + rng.below(5) as u32;
     // Leaves: every sign vector over the k atoms, in random order. Atom numbers are shifted by an
     // offset so that low atoms are sometimes absent.
@@ -148,7 +148,7 @@ fn refutation(rng: &mut Rng) -> Case {
 
 /// A random id: usually naming a clause near the current ones, sometimes `0`, out of range or
 /// beyond 64 bits.
-fn random_id(rng: &mut Rng, n: u128) -> u128 {
+fn random_id(rng: &mut Random, n: u128) -> u128 {
     match rng.below(10) {
         0 => 0,
         1 => n + 1 + rng.below(3) as u128,
@@ -176,10 +176,10 @@ fn clause_mut(action: &mut Action) -> Option<&mut Vec<i128>> {
 }
 
 /// One random change to `case`.
-fn mutate(rng: &mut Rng, case: &mut Case) {
+fn mutate(rng: &mut Random, case: &mut Case) {
     let n = (case.cnf.len() + case.proof.len()) as u128;
     let steps = case.proof.len();
-    let pick_step = |rng: &mut Rng| rng.below(steps.max(1) as u64) as usize;
+    let pick_step = |rng: &mut Random| rng.below(steps.max(1) as u64) as usize;
     match rng.below(19) {
         0 if steps > 0 => {
             // Drop a hint.
@@ -411,7 +411,7 @@ fn mutate(rng: &mut Rng, case: &mut Case) {
 }
 
 /// A random case: a valid refutation, mutated zero or more times.
-pub fn random_case(rng: &mut Rng) -> Case {
+pub fn random_case(rng: &mut Random) -> Case {
     let mut case = refutation(rng);
     let mutations = match rng.below(4) {
         0 => 0,
@@ -465,7 +465,7 @@ pub fn printable(case: &Case) -> Vec<Action> {
 /// Random bytes near Lean's LRAT formats: a random proof printed as text or binary, then edited
 /// byte by byte (deleted, inserted or replaced bytes from the formats' alphabet, comment lines,
 /// `\r\n` newlines, leading zeros, huge numbers, truncation).
-pub fn random_proof_bytes(rng: &mut Rng) -> Vec<u8> {
+pub fn random_proof_bytes(rng: &mut Random) -> Vec<u8> {
     let case = random_case(rng);
     let proof = printable(&case);
     let binary = rng.chance(1, 3);

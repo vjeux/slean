@@ -21,21 +21,21 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
-    BOOL = "Bool",
-    BIT_VEC = "BitVec",
-    UINT8 = "UInt8",
-    UINT16 = "UInt16",
-    UINT32 = "UInt32",
-    UINT64 = "UInt64",
-    INT8 = "Int8",
-    INT16 = "Int16",
-    INT32 = "Int32",
-    INT64 = "Int64",
-    USIZE = "USize",
-    ISIZE = "ISize",
-    NUM_BITS = "System.Platform.numBits",
+names! {
+    META_TACTIC_BV = "Meta.Tactic.bv";
+    BOOL = "Bool";
+    BIT_VEC = "BitVec";
+    UINT8 = "UInt8";
+    UINT16 = "UInt16";
+    UINT32 = "UInt32";
+    UINT64 = "UInt64";
+    INT8 = "Int8";
+    INT16 = "Int16";
+    INT32 = "Int32";
+    INT64 = "Int64";
+    USIZE = "USize";
+    ISIZE = "ISize";
+    NUM_BITS = "System.Platform.numBits";
 }
 
 /// A local hypothesis of an `MVarId` target (`collectTargetHyps`): its name, its type

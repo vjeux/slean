@@ -692,6 +692,7 @@ version = "0.0.0"
 dependencies = [
  "proc-macro2",
  "quote",
+ "slean-base",
  "syn",
 ]
 
@@ -721,6 +722,7 @@ dependencies = [
  "lean-abi",
  "proc-macro2",
  "quote",
+ "slean-base",
  "syn",
 ]
 
@@ -1090,7 +1092,6 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
- "rustc-hash",
  "slean-base",
  "slean-cadical",
  "slean-init",
@@ -1116,6 +1117,7 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
+ "slean-base",
  "slean-driver",
  "slean-lean",
  "slean-olean",
@@ -1197,7 +1199,6 @@ version = "0.0.0"
 dependencies = [
  "blake3",
  "hashbrown 0.17.2",
- "rustc-hash",
  "slean-base",
  "slean-olean",
  "slean-pack",
@@ -1215,7 +1216,6 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "libc",
- "rustc-hash",
  "slean-base",
  "slean-kernel",
  "slean-leanobj",
@@ -1238,7 +1238,6 @@ dependencies = [
  "lean-types",
  "memchr",
  "nix",
- "rustc-hash",
  "serde_json",
  "signal-hook",
  "slean-base",
@@ -1265,7 +1264,6 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "nix",
- "rustc-hash",
  "serde_json",
  "slean-base",
  "slean-cadical",
@@ -1303,6 +1301,7 @@ dependencies = [
  "slean-leanobj",
  "slean-olean",
  "slean-rt",
+ "slean-term",
 ]
 
 [[package]]
@@ -1321,7 +1320,6 @@ dependencies = [
 name = "slean-meta-arena"
 version = "0.0.0"
 dependencies = [
- "rustc-hash",
  "slean-base",
  "slean-kernel",
  "slean-olean",
@@ -1341,7 +1339,6 @@ dependencies = [
  "memmap2",
  "nix",
  "rayon",
- "rustc-hash",
  "serde",
  "serde_json",
  "slean-base",
@@ -1359,7 +1356,6 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "libc",
- "rustc-hash",
  "slean-base",
  "slean-cadical",
  "slean-init",
@@ -1407,7 +1403,6 @@ name = "slean-pack"
 version = "0.0.0"
 dependencies = [
  "blake3",
- "rustc-hash",
  "serde",
  "serde_json",
  "slean-base",
@@ -1424,7 +1419,6 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
- "rustc-hash",
  "slean-base",
  "slean-rt",
  "slean-rt-core",
@@ -1478,6 +1472,7 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
+ "slean-base",
  "slean-leanobj",
  "slean-rt",
  "slean-rt-core",
@@ -1803,7 +1798,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "rayon",
- "rustc-hash",
  "serde",
  "serde_json",
  "sha2",

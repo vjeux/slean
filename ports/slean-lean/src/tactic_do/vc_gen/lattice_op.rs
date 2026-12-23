@@ -10,19 +10,19 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic_do::util::{get_app_args, get_app_fn, mk_app_n};
-use crate::tactic_do_name;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 
-tactic_do_name! {
-    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    EQ_MP = "Eq.mp",
-    OF_PROP = "Lean.Order.CompleteLattice.ofProp",
-    MEET_C = "Lean.Order.meet",
-    LE_APPLY_OF_POINT_MEET_LE = "Lean.Order.le_apply_of_point_meet_le",
-    U = "u",
+names! {
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
+    EQ_MP = "Eq.mp";
+    OF_PROP = "Lean.Order.CompleteLattice.ofProp";
+    MEET_C = "Lean.Order.meet";
+    LE_APPLY_OF_POINT_MEET_LE = "Lean.Order.le_apply_of_point_meet_le";
+    U = "u";
 }
 
 /// `mkPointFrameApply introThm opAs pre ss`: the state chain `ss` of `pre ⊑ opAs s₁ … sₙ`
@@ -352,19 +352,19 @@ pub fn mk_lattice_op_rule(
 // FR16), shared as Lean's closed-term cache shares them.
 
 fn mk_lattice_op(
-    head: &str,
+    head: NameLit,
     num_const: usize,
-    rewrites: &[&str],
-    terminal_q: Option<&str>,
+    rewrites: &[NameLit],
+    terminal_q: Option<NameLit>,
 ) -> lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::LatticeOp {
     use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
         LatticeOp, LatticeOpApi,
     };
-    let n = |s: &str| crate::tactic_do::util::make_name(s);
+    let n = crate::data::names::of;
     LatticeOp::mk(
         n(head),
         lean_obj::Nat::small(num_const),
-        lean_obj::LArray::from_vec(rewrites.iter().map(|r| n(r)).collect()),
+        lean_obj::LArray::from_vec(rewrites.iter().map(|r| n(*r)).collect()),
         lean_types::Option::from_option(terminal_q.map(n)),
     )
 }
@@ -373,50 +373,50 @@ type LOp = lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::L
 
 static LATTICE_OP_MEET: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
-        "Lean.Order.meet",
+        name!("Lean.Order.meet"),
         2,
-        &["Lean.Order.meet_apply"],
-        Some("Lean.Order.le_meet"),
+        &[name!("Lean.Order.meet_apply")],
+        Some(name!("Lean.Order.le_meet")),
     )
 });
 static LATTICE_OP_HIMP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
-        "Lean.Order.himp",
+        name!("Lean.Order.himp"),
         2,
-        &["Lean.Order.himp_apply"],
-        Some("Lean.Order.le_himp"),
+        &[name!("Lean.Order.himp_apply")],
+        Some(name!("Lean.Order.le_himp")),
     )
 });
 static LATTICE_OP_OF_PROP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
-        "Lean.Order.CompleteLattice.ofProp",
+        name!("Lean.Order.CompleteLattice.ofProp"),
         2,
-        &["Lean.Order.CompleteLattice.ofProp_apply"],
-        Some("Lean.Order.top_le_ofProp"),
+        &[name!("Lean.Order.CompleteLattice.ofProp_apply")],
+        Some(name!("Lean.Order.top_le_ofProp")),
     )
 });
 static LATTICE_OP_TOP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
-        "Lean.Order.top",
+        name!("Lean.Order.top"),
         2,
-        &["Lean.Order.top_apply"],
-        Some("Lean.Order.le_top"),
+        &[name!("Lean.Order.top_apply")],
+        Some(name!("Lean.Order.le_top")),
     )
 });
 static LATTICE_OP_UPPER_ADJOINT: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
-        "Lean.Order.PreservesSup.upperAdjoint",
+        name!("Lean.Order.PreservesSup.upperAdjoint"),
         2,
         &[],
-        Some("Lean.Order.PreservesSup.le_upperAdjoint"),
+        Some(name!("Lean.Order.PreservesSup.le_upperAdjoint")),
     )
 });
 static LATTICE_OP_I_INF: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
-        "Lean.Order.iInf",
+        name!("Lean.Order.iInf"),
         3,
-        &["Lean.Order.iInf_apply"],
-        Some("Lean.Order.le_iInf"),
+        &[name!("Lean.Order.iInf_apply")],
+        Some(name!("Lean.Order.le_iInf")),
     )
 });
 /// `LatticeOp.meet`.

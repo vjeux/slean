@@ -24,9 +24,7 @@ use slean_rt::containers::name::quick_cmp;
 
 type Res<T> = Result<T, Exception>;
 
-crate::static_name! {
-    COMPILER_IR_INFER_META = "compiler.ir.inferMeta";
-}
+names! { COMPILER_IR_INFER_META = "compiler.ir.inferMeta"; }
 
 /// `Lean.IR.collectUsedFDecls.collectFnBody` (private).
 fn collect_used_f_decls_collect_fn_body(b: &FnBody, s: &mut TreeSet<Name>) {

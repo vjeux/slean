@@ -189,7 +189,42 @@ ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_find	9592c5e2fbd8	the branc
 ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_find	961835d1a195	the branch's cache of resolutions, one map from a key to an answer, in main's form of the file
 ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_find	64790e265556	the branch's cache of resolutions, one map from a key to an answer, in main's form of the file
 ports/slean-lean/src/parser/safe/doc.rs	lookahead_ordered_list_indicator	f67cbebc4371	main's: the same number, read by `Nat::from_decimal`
-ports/slean-meta-arena/src/simp/have_telescope.rs	-	19425557a974	an import: the branch's line is there, beside main's
-ports/slean-meta-arena/src/simp/simproc.rs	-	fca46bcdbbd6	imports: the branch's simprocs are there, with main's numbers
 ports/slean-lake/src/build/consts/facets_module.rs	fixed_fetch	3f43b63bf8a1	the same ending, asked of slean_base::part; the branch's message stays
 ports/slean-lean/src/core/rt/compat.rs	file_uri_to_path_q	5efe16791801	a copy of the unit test in the library, where nothing ran it; it is in tests/unit/core_rt_compat.rs
+engines/slean-olean-abi/src/reader.rs	-	a9538a343a00	an import of main's
+ports/slean-lake/src/dsl/syntax.rs	dep_spec	d9afd5ea98ed	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lake/src/dsl/syntax.rs	from_clause	69baf7524e16	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lake/src/dsl/syntax.rs	require_decl	538a929df8e5	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lake/src/dsl/syntax.rs	from_source	7d105739642e	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lake/src/dsl/syntax.rs	from_path	4f4b83836519	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/compiler/lcnf/constant_fold_tables.rs	arithmetic_folders	5da7059d2aaf	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/compiler/lcnf/constant_fold_tables.rs	arithmetic_folders	8dc284a679ad	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/env/internal_exception_id.rs	LEANS	97262b6e4baf	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/env/internal_exception_id.rs	LEANS	66da430b541f	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/grind/arith/comm_ring/denote_expr.rs	-	9f0de1621bfd	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/grind/arith/comm_ring/ring_id.rs	-	f86479333ddd	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/grind/arith/comm_ring/semiring_m.rs	-	4a885f66a59d	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/grind/arith/linear/struct_id.rs	-	ed2d6a9f23c3	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/grind/order/struct_id.rs	-	a83a4524e956	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/meta/discr_tree/basic.rs	trie_format	688a4ce7f553	the closure is given up to the call (spec 002 FR34)
+ports/slean-lean/src/sym/arith/functions.rs	-	76be91a692f1	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/sym/arith/functions.rs	-	96f51cf0d5fc	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/sym/arith/functions.rs	-	4791ba05fd4d	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/sym/arith/functions.rs	-	79c133ad2760	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/sym/elab/pre_definition/partial_fixpoint/induction.rs	entry_mk_option_adm	6ee51511f191	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/sym/elab/pre_definition/partial_fixpoint/induction.rs	entry_mk_option_adm	84746d1dfe98	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/sym/elab/pre_definition/partial_fixpoint/induction.rs	with_local_decls_d	09c53a4aa36e	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/sym/elab/pre_definition/partial_fixpoint/induction.rs	with_local_decls_d	7c9d10c6bc17	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/sym/simp/forall.rs	-	0ad7e2094893	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/sym/simp/forall.rs	-	90d1f3c92c45	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/sym/simp/forall.rs	-	5c7552ff7a2b	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/sym/simp/forall.rs	-	3f424d9bc440	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/tactic/elab/tactic/decide.rs	diagnose	0690770e0a18	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/tactic/elab/tactic/decide.rs	diagnose	5772d8331b68	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/tactic_do/vc_gen/solve.rs	solve	c4b40d07b59b	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/tactic_meta/grind_elab/bv_decide.rs	-	8388f8cb37ed	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/tactic_meta/grind_elab/bv_decide.rs	-	03088d9b279a	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/tactic_meta/meta/tactic/cbv/control_flow.rs	simp_d_ite_cbv	fe9a0ba548de	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-meta-arena/src/simp/have_telescope.rs	-	00ad3c894ca5	imports: main's table for maps and its numbers
+ports/slean-meta-arena/src/simp/simproc.rs	-	fcc34e024a31	imports: main's table for maps and its numbers
+ports/slean-meta-arena/src/simp/simproc.rs	dreduce_ite	ea2158ae5e32	the branch's rule stands above, with its names written as main writes them; `undone` pairs its last line with the text before it

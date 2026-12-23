@@ -36,10 +36,10 @@ pub fn entry_int_to_bit_vec_run(m: &mut PreProcessM<'_>, rfl: Obj) -> Res<Obj> {
     Ok(Obj::boxed(int_to_bit_vec_run(m, rfl)? as usize))
 }
 
-crate::name! {
-    EQ = "Eq",
-    EQ_SYMM = "Eq.symm",
-    NUM_BITS = "System.Platform.numBits",
+names! {
+    EQ = "Eq";
+    EQ_SYMM = "Eq.symm";
+    NUM_BITS = "System.Platform.numBits";
 }
 
 /// `let_expr Eq α lhs rhs := e`: the type and sides of an equality (annotations cleaned up at

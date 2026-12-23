@@ -14,13 +14,13 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    EQ = "Eq",
-    BOOL = "Bool",
-    BOOL_AND = "Bool.and",
-    BOOL_TRUE = "Bool.true",
-    AND_LEFT = "Std.Tactic.BVDecide.Normalize.Bool.and_left",
-    AND_RIGHT = "Std.Tactic.BVDecide.Normalize.Bool.and_right",
+names! {
+    EQ = "Eq";
+    BOOL = "Bool";
+    BOOL_AND = "Bool.and";
+    BOOL_TRUE = "Bool.true";
+    AND_LEFT = "Std.Tactic.BVDecide.Normalize.Bool.and_left";
+    AND_RIGHT = "Std.Tactic.BVDecide.Normalize.Bool.and_right";
 }
 
 /// `FlattenM`'s cache: the hypothesis types already looked at (by identity).

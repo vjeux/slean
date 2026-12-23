@@ -1,5 +1,5 @@
-/-! spec 027 FR28: the native elaborator numbers the universe metavariables of `c.{_, _, v}`'s
-holes as `elabExplicitUnivs` does, right to left (a `foldrM`). `Level.normalize` sorts
+/-! spec 023 FR114: the universe metavariables of `c.{_, _, v}`'s
+holes are numbered as `elabExplicitUnivs` does, right to left (a `foldrM`). `Level.normalize` sorts
 metavariables by that numbering, so the other order put `v` beside `v + 1`, and instantiation
 merged them: `HasP.{max (v + 1) u}` where Lean keeps `HasP.{max (max (v + 1) u) v}` (Mathlib's
 `PresheafedSpace.{_, _, v} C`). -/

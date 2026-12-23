@@ -34,6 +34,13 @@ pub(crate) fn corrupt(msg: impl Into<String>) -> Error {
     Error::Corrupt(msg.into())
 }
 
+/// A term too big for its word `data`: Lean makes none, so no file of Lean's holds one.
+impl From<slean_base::term_data::TooBig> for Error {
+    fn from(e: slean_base::term_data::TooBig) -> Error {
+        corrupt(e.0)
+    }
+}
+
 impl Error {
     /// Attach the file this error happened in, unless it already names one.
     pub fn in_file(self, path: &std::path::Path) -> Error {

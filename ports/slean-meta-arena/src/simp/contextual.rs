@@ -82,23 +82,23 @@ fn preprocess<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ty: ExprId) -> R
     if eq_q(chk, ty).is_some() {
         return Ok(vec![e]);
     }
-    if is_app_of_arity(chk, ty, "Iff", 2) {
-        return Ok(vec![mk_app_m(chk, "propext", &[e])?]);
+    if is_app_of_arity(chk, ty, name!("Iff"), 2) {
+        return Ok(vec![mk_app_m(chk, name!("propext"), &[e])?]);
     }
-    if is_app_of_arity(chk, ty, "Ne", 3) {
+    if is_app_of_arity(chk, ty, slean_base::name!("Ne"), 3) {
         let rhs = chk.spine(ty).1[2];
         return Ok(vec![of_not_eq(chk, e, rhs)?]);
     }
-    if is_app_of_arity(chk, ty, "Not", 1) {
+    if is_app_of_arity(chk, ty, slean_base::name!("Not"), 1) {
         let p = chk.spine(ty).1[0];
         if let Some((_, _, rhs)) = eq_q(chk, p) {
             return Ok(vec![of_not_eq(chk, e, rhs)?]);
         }
         return Ok(vec![mk_eq_false(chk, e)?]);
     }
-    if is_app_of_arity(chk, ty, "And", 2) {
+    if is_app_of_arity(chk, ty, slean_base::name!("And"), 2) {
         let a = chk.spine(ty).1;
-        let and = name(chk, "And");
+        let and = name(chk, slean_base::name!("And"));
         let e1 = chk.st.mk_proj(and, 0, e);
         let e2 = chk.st.mk_proj(and, 1, e);
         let mut out = preprocess(chk, e1, a[0])?;
@@ -106,32 +106,36 @@ fn preprocess<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ty: ExprId) -> R
         return Ok(out);
     }
     // `mkEqTrue e`
-    if let Some(a) = crate::simp_arith::match_app_meta(chk, e, "of_eq_true", 2) {
+    if let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("of_eq_true"), 2) {
         return Ok(vec![a[1]]);
     }
     let t = crate::infer::infer_type(chk, e)?;
-    let eq_true = mk_const(chk, "eq_true", &[]);
+    let eq_true = mk_const(chk, name!("eq_true"), &[]);
     Ok(vec![chk.st.mk_apps(eq_true, &[t, e])])
 }
 
 /// The proof `e` of `lhs ≠ rhs` (or `¬ lhs = rhs`) as a theorem: `Bool.of_not_eq_true e` and
 /// `Bool.of_not_eq_false e` for a boolean `rhs`, `mkEqFalse e` otherwise.
 fn of_not_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, rhs: ExprId) -> R<ExprId> {
-    let bool_true = name(chk, "Bool.true");
-    let bool_false = name(chk, "Bool.false");
+    let bool_true = name(chk, name!("Bool.true"));
+    let bool_false = name(chk, name!("Bool.false"));
     match chk.st.expr_view(rhs) {
-        ExprView::Const(c, _) if c == bool_true => mk_app_m(chk, "Bool.of_not_eq_true", &[e]),
-        ExprView::Const(c, _) if c == bool_false => mk_app_m(chk, "Bool.of_not_eq_false", &[e]),
+        ExprView::Const(c, _) if c == bool_true => {
+            mk_app_m(chk, name!("Bool.of_not_eq_true"), &[e])
+        }
+        ExprView::Const(c, _) if c == bool_false => {
+            mk_app_m(chk, name!("Bool.of_not_eq_false"), &[e])
+        }
         _ => mk_eq_false(chk, e),
     }
 }
 
 /// `mkEqFalse h`: `of_eq_false _ h` gives `h` back, else `mkAppM ``eq_false #[h]`.
 fn mk_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
-    if let Some(a) = crate::simp_arith::match_app_meta(chk, h, "of_eq_false", 2) {
+    if let Some(a) = crate::simp_arith::match_app_meta(chk, h, name!("of_eq_false"), 2) {
         return Ok(a[1]);
     }
-    mk_app_m(chk, "eq_false", &[h])
+    mk_app_m(chk, name!("eq_false"), &[h])
 }
 
 /// `mkSimpTheoremKeys (← instantiateMVars (← inferType val)) (noIndexAtArgs := true)`: under
@@ -222,7 +226,7 @@ fn has_noindex_annotation<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> b
     let ExprView::MData(m, _) = chk.st.expr_view(e) else {
         return false;
     };
-    C::is_annotation(chk, m, "noindex")
+    C::is_annotation(chk, m, name!("noindex"))
 }
 
 /// `isPerm lhs rhs`: the same shape, two metavariables `isDefEq` (which may assign them), binders

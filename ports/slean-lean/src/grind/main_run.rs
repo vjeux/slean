@@ -27,9 +27,9 @@ use lean_types::monad::{CoreM, GrindM, MetaM};
 use lean_types::prelude::*;
 use slean_rt::containers::{HashMapExt, PersistentHashMapExt};
 
-crate::name! {
-    CLS_THM = "thm",
-    CLS_GRIND = "grind",
+names! {
+    CLS_THM = "thm";
+    CLS_GRIND = "grind";
 }
 
 fn grind_meta<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
@@ -241,9 +241,9 @@ pub fn main(m: &mut MetaM<'_>, mvar_id: MVarId, params: Params) -> Res<GrindResu
     }
 }
 
-crate::name! {
-    CLS_COMPACT = "grind.ematch.diagnostics.compact",
-    CLS_INST = "inst",
+names! {
+    CLS_COMPACT = "grind.ematch.diagnostics.compact";
+    CLS_INST = "inst";
 }
 
 /// `traceEMatchDiagsCompact diag`: with `trace.grind.ematch.diagnostics.compact`, the global

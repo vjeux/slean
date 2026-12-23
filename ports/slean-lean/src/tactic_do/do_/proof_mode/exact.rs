@@ -13,7 +13,6 @@ use crate::tactic_do::do_::proof_mode::basic::mk_fresh_expr_mvar;
 use crate::tactic_do::do_::proof_mode::focus::mgoal_focus_hyp_with_info;
 use crate::tactic_do::do_::proof_mode::m_goal::{mgoal_find_hyp_q, parse_mgoal_q};
 use crate::tactic_do::util::{app_c1, meta, mk_const1};
-use crate::tactic_do_name;
 use lean_types::List;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResultApi;
@@ -23,12 +22,12 @@ use lean_types::lean::level::{Level, LevelApi};
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    KIND_MEXACT = "Lean.Parser.Tactic.mexact",
-    SPRED = "Std.Do.SPred",
-    EXACT_ASSUMPTION = "Std.Do.SPred.Tactic.Exact.assumption",
-    EXACT_FROM_TAUTOLOGY = "Std.Do.SPred.Tactic.Exact.from_tautology",
-    PROP_AS_SPRED_TAUTOLOGY = "Std.Do.SPred.Tactic.PropAsSPredTautology",
+names! {
+    KIND_MEXACT = "Lean.Parser.Tactic.mexact";
+    SPRED = "Std.Do.SPred";
+    EXACT_ASSUMPTION = "Std.Do.SPred.Tactic.Exact.assumption";
+    EXACT_FROM_TAUTOLOGY = "Std.Do.SPred.Tactic.Exact.from_tautology";
+    PROP_AS_SPRED_TAUTOLOGY = "Std.Do.SPred.Tactic.PropAsSPredTautology";
 }
 
 /// `MGoal.exact goal hyp`: the proof closing `goal` with the hypothesis `hyp` (`none` when there

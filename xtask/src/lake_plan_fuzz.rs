@@ -15,26 +15,9 @@
 //! changes are followed by a second, unchanged build, held to stock's in the same way.
 
 use crate::lake_plan_check::{Ctx, Run, lake, normalized, settle};
+use slean_base::random::Random;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-
-/// A xorshift64* generator: the change sequence of a seed, printed so a failure is replayed by
-/// its seed.
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> u64 {
-        let mut x = self.0;
-        x ^= x >> 12;
-        x ^= x << 25;
-        x ^= x >> 27;
-        self.0 = x;
-        x.wrapping_mul(0x2545_F491_4F6C_DD1D)
-    }
-    fn below(&mut self, n: usize) -> usize {
-        (self.next() % n.max(1) as u64) as usize
-    }
-}
 
 /// A module of the workspace: `Fz/M<k>.lean`.
 #[derive(Clone, PartialEq)]
@@ -156,7 +139,7 @@ impl Model {
         Ok(())
     }
 
-    fn add(&mut self, rng: &mut Rng) {
+    fn add(&mut self, rng: &mut Random) {
         let k = self.mods.len();
         let imports: Vec<usize> = (0..k).filter(|_| rng.below(3) == 0).collect();
         let m = Module {
@@ -181,7 +164,7 @@ struct Change {
     hurried: bool,
 }
 
-fn change(model: &mut Model, rng: &mut Rng) -> Change {
+fn change(model: &mut Model, rng: &mut Random) -> Change {
     let n = model.mods.len();
     let mut c = Change {
         name: String::new(),
@@ -190,7 +173,7 @@ fn change(model: &mut Model, rng: &mut Rng) -> Change {
         hurried: false,
     };
     let live: Vec<usize> = (0..n).filter(|k| !model.deleted[*k]).collect();
-    let pick = |rng: &mut Rng, v: &[usize]| v[rng.below(v.len())];
+    let pick = |rng: &mut Random, v: &[usize]| v[rng.below(v.len())];
     // A broken workspace (a module failing or deleted) is mostly repaired next, so that most
     // builds succeed and replay their plans.
     if rng.below(5) < 3 {
@@ -368,7 +351,7 @@ pub fn fuzz(slean: &Path, stock: &Path, steps: usize, seed: u64, scratch: &Path)
         log: scratch.join("plan.log"),
     };
     let mut fails = Vec::new();
-    let mut rng = Rng(seed.max(1));
+    let mut rng = Random::new(seed);
     let mut model = Model {
         mods: Vec::new(),
         deleted: Vec::new(),
@@ -476,7 +459,7 @@ mod tests {
     #[test]
     fn a_seed_makes_the_same_acyclic_changes() {
         let run = |seed| {
-            let mut rng = Rng(seed);
+            let mut rng = Random::new(seed);
             let mut model = Model {
                 mods: Vec::new(),
                 deleted: Vec::new(),

@@ -16,6 +16,7 @@ lean-obj = { path = "../../engines/lean-obj" }
 lean-types = { path = "../lean-types" }
 slean-olean = { path = "../../engines/slean-olean" }
 slean-base = { path = "../../engines/slean-base" }
+slean-term = { path = "../../engines/slean-term" }
 # `init!`'s constant evaluator, registered at startup (spec 002 FR5), as for `lake`.
 slean-ir = { path = "../../engines/slean-ir" }
 

@@ -207,7 +207,7 @@ thread_local! {
 #[derive(Default)]
 struct Left {
     files: Vec<Later>,
-    at: rustc_hash::FxHashMap<(u128, usize), usize>,
+    at: slean_base::hash::table::FxHashMap<(u128, usize), usize>,
     /// Another walk has to follow, whatever files it leaves ([`going_round`]).
     again: bool,
 }
@@ -380,7 +380,7 @@ impl SharedRegion {
 /// The latest region of each file ([`slean_olean::archive::path_key`] of its path), read by every
 /// read of an import's walk under a shared lock (a mutex, taken twice a read, was the walk's
 /// contended lock: perf-daemon's cold cone profile, Dec 19).
-type SharedRegions = rustc_hash::FxHashMap<u128, SharedRegion>;
+type SharedRegions = slean_base::hash::table::FxHashMap<u128, SharedRegion>;
 
 fn shared() -> &'static slean_base::sync::RwLock<SharedRegions> {
     static S: OnceLock<slean_base::sync::RwLock<SharedRegions>> = OnceLock::new();
@@ -1192,9 +1192,11 @@ fn starts_of(key: usize, r: &Validated) -> Result<Option<std::sync::Arc<Starts>>
 }
 
 /// The validated regions, by where their bytes are (`RegionView::begin`), which stay.
-fn validated() -> &'static slean_base::sync::Mutex<rustc_hash::FxHashMap<usize, Validated>> {
-    static V: OnceLock<slean_base::sync::Mutex<rustc_hash::FxHashMap<usize, Validated>>> =
-        OnceLock::new();
+fn validated()
+-> &'static slean_base::sync::Mutex<slean_base::hash::table::FxHashMap<usize, Validated>> {
+    static V: OnceLock<
+        slean_base::sync::Mutex<slean_base::hash::table::FxHashMap<usize, Validated>>,
+    > = OnceLock::new();
     V.get_or_init(Default::default)
 }
 
@@ -1897,7 +1899,8 @@ mod tests {
     /// The string at `root`, a region's.
     fn text_at(root: usize) -> String {
         // SAFETY: the root of a region of `region_of`'s is a string object, which stays.
-        let s = unsafe { CStr::from_ptr(lean_string_cstr(root as *mut lean_object).cast()) };
+        let s =
+            unsafe { std::ffi::CStr::from_ptr(lean_string_cstr(root as *mut lean_object).cast()) };
         s.to_str().unwrap().to_string()
     }
 

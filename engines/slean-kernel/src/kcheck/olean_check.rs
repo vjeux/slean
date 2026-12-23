@@ -29,7 +29,7 @@ const OLEAN_SESSION_BUDGET: usize = 1 << 20;
 struct ClosureProofs {
     closure: std::sync::Arc<Vec<ClosureModule>>,
     /// Each such theorem's module and proof object, by name.
-    at: rustc_hash::FxHashMap<slean_term::NameId, (u32, slean_olean::Ptr)>,
+    at: slean_base::hash::table::FxHashMap<slean_term::NameId, (u32, slean_olean::Ptr)>,
 }
 
 impl crate::TheoremValues for ClosureProofs {
@@ -63,7 +63,7 @@ fn closure_decls(
         }
     })
     .map_err(|e| e.to_string())?;
-    let mut at = rustc_hash::FxHashMap::default();
+    let mut at = slean_base::hash::table::FxHashMap::default();
     for (m, ps) in proofs.iter().enumerate() {
         for &(i, p) in ps {
             at.entry(infos[m][i as usize].name())
@@ -105,7 +105,7 @@ pub fn check_records(
     decls: &[ExportDecl],
     only: Vec<usize>,
     threads: usize,
-    opaque: &rustc_hash::FxHashSet<slean_term::NameId>,
+    opaque: &slean_base::hash::table::FxHashSet<slean_term::NameId>,
     values: Option<crate::TheoremSource>,
 ) -> Result<Vec<crate::CheckError>, crate::CheckError> {
     check_records_loading::<crate::NoLoader, fn() -> crate::NoLoader>(
@@ -121,7 +121,7 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
     decls: &[ExportDecl],
     only: Vec<usize>,
     threads: usize,
-    opaque: &rustc_hash::FxHashSet<slean_term::NameId>,
+    opaque: &slean_base::hash::table::FxHashSet<slean_term::NameId>,
     values: Option<crate::TheoremSource>,
     make: Option<&F>,
 ) -> Result<Vec<crate::CheckError>, crate::CheckError> {
@@ -416,7 +416,7 @@ fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, Strin
     let values = pack.values().map_err(|x| e(&x))?;
     let nm = modules.len() as usize;
     let mut names = Vec::with_capacity(nm);
-    let mut row_of: rustc_hash::FxHashMap<u32, u32> = Default::default();
+    let mut row_of: slean_base::hash::table::FxHashMap<u32, u32> = Default::default();
     for row in 0..nm as u32 {
         let name = modules.get(row).map_err(|x| e(&x))?.name;
         row_of.insert(name, row);
@@ -499,7 +499,7 @@ fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, Strin
                     let row = consts.get(i).map_err(|x| e(&x))?;
                     let ci = slean_pack::adapter::const_info(&row, &lists, &values)
                         .map_err(|x| e(&x))?;
-                    slean_olean::decls::to_kernel(&ci).map_err(|x| e(&x))
+                    slean_olean::decls::to_kernel(ci).map_err(|x| e(&x))
                 })
                 .collect()
         })

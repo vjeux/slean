@@ -137,7 +137,7 @@ fn unfold_step(tdb: &crate::abi::types::TypeDb, st: &mut Local, e: ExprId) -> Op
             if r.kind != slean_pack::format::const_kind::DEFN {
                 return None;
             }
-            *tdb.db.constant(rec).ok()?.value()?
+            tdb.db.constant(rec).ok()?.value()?
         }
         _ => return None,
     };

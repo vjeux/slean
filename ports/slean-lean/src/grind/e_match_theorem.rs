@@ -5,8 +5,6 @@
 //! (`mkGroundPattern`, `groundPattern?`) and the don't-care pattern (`isPatternDontCare`).
 //!
 //! Safe code over lean-types handles; entries from export!.
-
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
@@ -16,16 +14,16 @@ use lean_types::lean::meta::tactic::grind::e_match_theorem::{GenPatternInfo, Gen
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 
-name! {
-    CANON_OF_NAT = "OfNat.ofNat",
-    CANON_BIT_VEC = "BitVec",
-    CANON_FIN = "Fin",
-    OFFSET = "Lean.Grind.offset",
-    EQ_BWD_PATTERN = "Lean.Grind.eqBwdPattern",
-    GEN_PATTERN = "Lean.Grind.genPattern",
-    GEN_HEQ_PATTERN = "Lean.Grind.genHEqPattern",
-    GROUND_PAT = "grind.ground_pat",
-    DONT_CARE = "[grind_dontcare]",
+names! {
+    CANON_OF_NAT = "OfNat.ofNat";
+    CANON_BIT_VEC = "BitVec";
+    CANON_FIN = "Fin";
+    OFFSET = "Lean.Grind.offset";
+    EQ_BWD_PATTERN = "Lean.Grind.eqBwdPattern";
+    GEN_PATTERN = "Lean.Grind.genPattern";
+    GEN_HEQ_PATTERN = "Lean.Grind.genHEqPattern";
+    GROUND_PAT = "grind.ground_pat";
+    DONT_CARE = "«[grind_dontcare]»";
 }
 
 fn mk_app_n(f: Expr, args: &[Expr]) -> Expr {

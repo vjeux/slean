@@ -39,16 +39,8 @@ pub fn decl_name_gen_mk_child(g: DeclNameGenerator) -> Prod<DeclNameGenerator, D
     Prod::new(child, next)
 }
 
-fn mk_name(s: &str) -> Name {
-    crate::data::vocab::closed::mk_name(s)
-}
-macro_rules! names {
-    ($($id:ident = $s:literal;)*) => {$(
-        static $id: LeanLazy<Name> = LeanLazy::new(|| mk_name($s));
-    )*};
-}
 names! {
-    MAX_HEARTBEATS = "maxHeartbeats";
+    pub(crate) MAX_HEARTBEATS = "maxHeartbeats";
     DIAGNOSTICS = "diagnostics";
     RUNTIME_MAX_HEARTBEATS = "runtime.maxHeartbeats";
     RESPECT_TRANSPARENCY = "backward.isDefEq.respectTransparency";

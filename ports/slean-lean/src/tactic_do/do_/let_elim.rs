@@ -10,7 +10,6 @@ use crate::meta::basic::{LocalDeclExt, MetaOps};
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::{get_tag, get_type, throw_error};
-use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView, KVMap, KVMapApi};
 pub use lean_types::lean::elab::tactic::r#do::let_elim::Uses;
@@ -21,9 +20,10 @@ use lean_types::lean::local_context::{
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
+use slean_base::names::NameLit;
 use std::collections::HashMap;
 
-tactic_do_name! { USES = "uses" }
+names! { USES = "uses"; }
 
 /// `Uses.add a b`.
 pub fn uses_add(a: Uses, b: Uses) -> Uses {
@@ -418,10 +418,10 @@ fn lean_fvar_uses_add(a: &LeanFVarUses, b: LeanFVarUses) -> LeanFVarUses {
 static BVAR_USES_SINGLE_AUTO_V: lean_obj::LeanLazy<lean_types::init::prelude::Syntax> =
     lean_obj::LeanLazy::new(|| {
         use lean_types::init::prelude::{SourceInfo, SourceInfoApi, Syntax, SyntaxApi};
-        let node = |k: &str, args: Vec<Syntax>| {
+        let node = |k: NameLit, args: Vec<Syntax>| {
             Syntax::node(
                 SourceInfo::none(),
-                crate::tactic_do::util::make_name(k),
+                crate::data::names::of(k),
                 LArray::from_vec(args),
             )
         };
@@ -429,12 +429,12 @@ static BVAR_USES_SINGLE_AUTO_V: lean_obj::LeanLazy<lean_types::init::prelude::Sy
             "get_elem_tactic",
         ));
         node(
-            "Lean.Parser.Tactic.tacticSeq",
+            name!("Lean.Parser.Tactic.tacticSeq"),
             vec![node(
-                "Lean.Parser.Tactic.tacticSeq1Indented",
+                name!("Lean.Parser.Tactic.tacticSeq1Indented"),
                 vec![node(
-                    "null",
-                    vec![node("tacticGet_elem_tactic", vec![atom])],
+                    name!("null"),
+                    vec![node(name!("tacticGet_elem_tactic"), vec![atom])],
                 )],
             )],
         )

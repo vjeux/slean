@@ -14,7 +14,6 @@ use super::util::{at, eliminated, get, modify, vars};
 use crate::core::rt::message::{format_text, of_format, of_list};
 use crate::grind::handles::{Res, trace};
 use crate::m;
-use crate::name;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, Nat, Obj, Value};
 use lean_types::init::data::int::linear::{Poly, PolyView};
@@ -33,9 +32,7 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
 
-name! {
-    CLS_SEARCH_REORDER = "grind.debug.lia.search.reorder",
-}
+names! { CLS_SEARCH_REORDER = "grind.debug.lia.search.reorder"; }
 
 /// The `Array VarInfo` of `collectVarInfo`, as plain counters.
 #[derive(Clone)]

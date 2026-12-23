@@ -28,7 +28,7 @@ use lean_types::lean::meta::tactic::grind::types::{
     GoalStateApi, ParentSet, ParentSetApi as _, PreInstance, PreInstanceApi as _,
 };
 use lean_types::prelude::*;
-use rustc_hash::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 use slean_meta_arena::grind::NodeId;
 use slean_meta_arena::grind::egraph::{EGraphCore, node_flag};
 use slean_rt::containers::key::KeyOps;

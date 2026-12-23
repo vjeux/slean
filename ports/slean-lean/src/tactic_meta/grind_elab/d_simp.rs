@@ -19,9 +19,7 @@ use lean_types::lean::expr::FVarId;
 use lean_types::monad::GrindTacticM;
 use lean_types::prelude::*;
 
-crate::name! {
-    IDENT = "ident",
-}
+names! { IDENT = "ident"; }
 
 /// `elabDSimpArgs args?`: the local declarations to unfold, `*` (every local definition), and
 /// the global declarations (definitions to unfold and `rfl`-theorems).
@@ -166,9 +164,9 @@ pub fn elab_d_simp_variant(
     Ok((DMethods::mk(pre, post), v.config().clone()))
 }
 
-crate::name! {
-    K_SYM_D_SIMP = "Lean.Parser.Tactic.Grind.symDSimp",
-    TRUE_INTRO = "True.intro",
+names! {
+    K_SYM_D_SIMP = "Lean.Parser.Tactic.Grind.symDSimp";
+    TRUE_INTRO = "True.intro";
 }
 
 /// `evalSymDSimp`: `dsimp variant? [args,*]?` in `sym =>` mode, the main goal's target replaced

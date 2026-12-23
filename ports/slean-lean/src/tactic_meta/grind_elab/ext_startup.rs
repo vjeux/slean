@@ -7,6 +7,7 @@
 
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::system::io_error::Error as IoError;
+use slean_base::names::NameLit;
 
 /// `toArrayFn es := es.toArray` (`initFn._lam_0` of `skipExt`'s `initFn`, the three extensions'
 /// shared closed term).
@@ -22,17 +23,17 @@ pub fn to_array_fn(es: Obj) -> Obj {
 }
 
 /// `registerSimplePersistentEnvExtension { addEntryFn := (·.insert), addImportedFn :=
-/// mkStateFromImportedEntries (·.insert) {} }` named `_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.<name>` (private: the module declares it outside a `public section`; the
+/// mkStateFromImportedEntries (·.insert) {} }` named `_private.Lean.Elab.Tactic.Grind.Lint.0.<name>` (private: the module declares it outside a `public section`; the
 /// defaults: `asyncMode := .mainOnly`, no export or replay functions).
-fn name_set_ext(name: &str) -> Result<Obj, IoError> {
+fn name_set_ext(name: NameLit) -> Result<Obj, IoError> {
     use lean_types::containers::OptionApi as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
     let empty = Obj::boxed(1); // `NameSet.empty`: `Std.TreeSet`'s leaf.
     let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         lean_obj::Shared::new(crate::data::data::options::private_name(
-            "Lean.Elab.Tactic.Grind.Lint",
-            &format!("Lean.Elab.Tactic.Grind.{name}"),
+            name!("Lean.Elab.Tactic.Grind.Lint"),
+            name,
         ))
         .into_inner(),
         shared(name_set_insert().into_obj()),
@@ -57,7 +58,7 @@ fn name_set_ext(name: &str) -> Result<Obj, IoError> {
     boxed
 )]
 pub fn init_fn_skip_ext() -> Result<Obj, IoError> {
-    name_set_ext("skipExt")
+    name_set_ext(name!("Lean.Elab.Tactic.Grind.skipExt"))
 }
 
 /// `builtin_initialize skipSuffixExt : SimplePersistentEnvExtension Name NameSet ← …`: its
@@ -68,7 +69,7 @@ pub fn init_fn_skip_ext() -> Result<Obj, IoError> {
     boxed
 )]
 pub fn init_fn_skip_suffix_ext() -> Result<Obj, IoError> {
-    name_set_ext("skipSuffixExt")
+    name_set_ext(name!("Lean.Elab.Tactic.Grind.skipSuffixExt"))
 }
 
 /// `builtin_initialize muteExt : SimplePersistentEnvExtension Name NameSet ← …`: its `initFn`.
@@ -78,7 +79,7 @@ pub fn init_fn_skip_suffix_ext() -> Result<Obj, IoError> {
     boxed
 )]
 pub fn init_fn_mute_ext() -> Result<Obj, IoError> {
-    name_set_ext("muteExt")
+    name_set_ext(name!("Lean.Elab.Tactic.Grind.muteExt"))
 }
 
 lean_obj::import! {
@@ -122,8 +123,8 @@ pub fn init_fn_grind_annotated_ext() -> Result<Obj, IoError> {
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
     let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         lean_obj::Shared::new(crate::data::data::options::private_name(
-            "Lean.Elab.Tactic.Grind.Annotated",
-            "Lean.Elab.Tactic.Grind.grindAnnotatedExt",
+            name!("Lean.Elab.Tactic.Grind.Annotated"),
+            name!("Lean.Elab.Tactic.Grind.grindAnnotatedExt"),
         ))
         .into_inner(),
         shared(name_set_insert().into_obj()),

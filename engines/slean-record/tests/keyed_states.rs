@@ -278,3 +278,26 @@ fn safe_and_raw_entry_versions_agree() {
     assert!(raw.is_some());
     assert_eq!(safe, raw);
 }
+
+/// spec 014 FR78: names whose last numbers differ past 64 bits alone have fingerprints of their own, by which a
+/// recording keeps what a declaration read: they are constants of their own.
+#[test]
+fn names_with_long_numbers_have_fingerprints_of_their_own() {
+    use lean_obj::Nat;
+    use lean_types::init::prelude::Name;
+    let mk = |last: Obj, tag: u8, h: u64| {
+        let f = Obj::new_ctor(1, [Obj::boxed(0), LString::new("F").into_obj()], 8);
+        let f = f.u64(0, 7).finish();
+        Name::from_obj(Obj::new_ctor(tag, [f, last], 8).u64(0, h).finish())
+    };
+    let limbs: [&[u64]; 6] = [&[0], &[1], &[0, 1], &[0, 2], &[1, 1], &[0, 0, 1]];
+    // (one hash for all: the memo tells them apart by their parts)
+    let mut names: Vec<Name> = limbs
+        .iter()
+        .map(|l| mk(Nat::from_limbs(l).into_obj(), 2, 5))
+        .collect();
+    names.push(mk(LString::new("18446744073709551616").into_obj(), 1, 5));
+    let fps: std::collections::HashSet<_> = names.iter().map(keyed::name_fp).collect();
+    assert_eq!(fps.len(), names.len());
+    assert!(names.iter().all(|n| fps.contains(&keyed::name_fp(n))));
+}

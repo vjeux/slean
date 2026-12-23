@@ -18,7 +18,7 @@ use lean_types::prelude::*;
 
 use super::core_m::CoreResult;
 
-crate::static_name! {
+names! {
     TAG_SYNTH_PLACEHOLDER = "Elab.synthPlaceholder";
     TAG_UNSOLVED_GOALS = "Tactic.unsolvedGoals";
     TAG_INDUCTION_WITH_NO_ALTS = "lean.inductionWithNoAlts._namedError";
@@ -362,9 +362,7 @@ pub fn log_exception<'a, H: LogM<'a>>(
     }
 }
 
-crate::static_name! {
-    LINTER_MESSAGE_TAG = "Lean.Linter._linter";
-}
+names! { LINTER_MESSAGE_TAG = "Lean.Linter._linter"; }
 
 /// `logLint linterOption stx msg` (src/Lean/Linter/Init.lean): a warning at `stx`, from that
 /// syntax, tagged with the option's name and `linterMessageTag`, with the note on disabling it.

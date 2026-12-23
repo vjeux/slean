@@ -5,6 +5,8 @@
 //! pack and refuses one that is not (spec 017 FR55); a module is its own file's, whatever that says of itself, and
 //! `leanchecker` refuses a file that says two things of its module (spec 017 FR74, spec 014 FR90).
 
+use slean_base::name;
+use slean_base::names::NameLit;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -735,7 +737,7 @@ fn a_file_that_says_two_things_is_refused(lean: &Path, dir: &Path) -> Result<(),
         .constants
         .iter()
         .zip(&shown.const_names)
-        .find(|(_, n)| img.name_is(**n, "t").unwrap_or(false))
+        .find(|(_, n)| img.name_is(**n, name!("t")).unwrap_or(false))
         .ok_or("S.olean: no t")?;
     let value = img
         .ctor(*axiom.0, "t")
@@ -747,15 +749,15 @@ fn a_file_that_says_two_things_is_refused(lean: &Path, dir: &Path) -> Result<(),
     let root = (code.root().0 - code.parts()[1].base()) as usize;
     let (names, n) = (at(list(&whole, 1).map_err(bad)?)?, whole.const_names.len());
     let constants = at(list(&whole, 2).map_err(bad)?)?;
-    let place = |name: &str| {
+    let place = |name: NameLit| {
         let is = |p: &Ptr| img.name_is(*p, name).unwrap_or(false);
         whole
             .const_names
             .iter()
             .position(is)
-            .ok_or(format!("S.olean: no {name}"))
+            .ok_or(format!("S.olean: no {}", name.text()))
     };
-    let (t_at, n_at) = (place("t")?, place("n")?);
+    let (t_at, n_at) = (place(name!("t"))?, place(name!("n"))?);
     // Each change: the file, where in it, what `leanchecker` then says, and `lean` (which compares the names, and looks
     // for constants in the code; a name twice it refuses in Lean's words).
     type Change = Box<dyn Fn(&mut [u8])>;

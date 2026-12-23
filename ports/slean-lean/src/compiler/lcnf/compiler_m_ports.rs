@@ -1181,7 +1181,7 @@ pub mod m_entries {
         pap fn cache_insert_lam_0_pap(a: Obj, beq: Obj, hash: Obj, b: Obj) -> Closure = "l_Lean_Compiler_LCNF_CacheExtension_insert___redArg___lam__0" / 5;
     }
 
-    crate::static_name! {
+    names! {
         CACHE_EXTENSION_REGISTER = "Lean.Compiler.LCNF.CacheExtension.register";
     }
 

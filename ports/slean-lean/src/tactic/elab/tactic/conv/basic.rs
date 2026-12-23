@@ -420,27 +420,21 @@ static K_CONV_PATTERN: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
 static K_CONV_PAREN: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
     lean_obj::LeanStatic::new();
 
-fn dotted(s: &str) -> lean_types::init::prelude::Name {
-    s.split('.').fold(names::anonymous(), |n, c| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(c))
-    })
-}
-
 /// The module's closed terms (the syntax kinds its quotations build), set once at initialization.
 pub fn init() {
-    K_ALL_GOALS.set(dotted("Lean.Parser.Tactic.allGoals"));
-    K_TACTIC_SEQ.set(dotted("Lean.Parser.Tactic.tacticSeq"));
-    K_TACTIC_SEQ1_INDENTED.set(dotted("Lean.Parser.Tactic.tacticSeq1Indented"));
-    K_TACTIC_PAREN.set(dotted("Lean.Parser.Tactic.paren"));
-    K_TACTIC_TRY.set(dotted("Lean.Parser.Tactic.tacticTry_"));
-    K_WITH_REDUCIBLE.set(dotted("Lean.Parser.Tactic.withReducible"));
-    K_TACTIC_RFL.set(dotted("Lean.Parser.Tactic.tacticRfl"));
-    K_CONV.set(dotted("Lean.Parser.Tactic.Conv.conv"));
-    K_CONV_CLEAR.set(dotted("Lean.Parser.Tactic.Conv.clear"));
-    K_CONV_SEQ.set(dotted("Lean.Parser.Tactic.Conv.convSeq"));
-    K_CONV_SEQ1_INDENTED.set(dotted("Lean.Parser.Tactic.Conv.convSeq1Indented"));
-    K_CONV_PATTERN.set(dotted("Lean.Parser.Tactic.Conv.pattern"));
-    K_CONV_PAREN.set(dotted("Lean.Parser.Tactic.Conv.paren"));
+    K_ALL_GOALS.set(lean_name!("Lean.Parser.Tactic.allGoals"));
+    K_TACTIC_SEQ.set(lean_name!("Lean.Parser.Tactic.tacticSeq"));
+    K_TACTIC_SEQ1_INDENTED.set(lean_name!("Lean.Parser.Tactic.tacticSeq1Indented"));
+    K_TACTIC_PAREN.set(lean_name!("Lean.Parser.Tactic.paren"));
+    K_TACTIC_TRY.set(lean_name!("Lean.Parser.Tactic.tacticTry_"));
+    K_WITH_REDUCIBLE.set(lean_name!("Lean.Parser.Tactic.withReducible"));
+    K_TACTIC_RFL.set(lean_name!("Lean.Parser.Tactic.tacticRfl"));
+    K_CONV.set(lean_name!("Lean.Parser.Tactic.Conv.conv"));
+    K_CONV_CLEAR.set(lean_name!("Lean.Parser.Tactic.Conv.clear"));
+    K_CONV_SEQ.set(lean_name!("Lean.Parser.Tactic.Conv.convSeq"));
+    K_CONV_SEQ1_INDENTED.set(lean_name!("Lean.Parser.Tactic.Conv.convSeq1Indented"));
+    K_CONV_PATTERN.set(lean_name!("Lean.Parser.Tactic.Conv.pattern"));
+    K_CONV_PAREN.set(lean_name!("Lean.Parser.Tactic.Conv.paren"));
 }
 
 /// The current ref (`getRef`).

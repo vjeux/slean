@@ -5,6 +5,7 @@ use lean_obj::LString;
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameApi as _};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+use lean_types::names::printed as name;
 use lean_types::prelude::*;
 use slean_lean::env::native_slean::deps_file;
 use slean_lean::env::pack_read::{holder_of, is_package_pack, package_modules, part_holder};
@@ -12,12 +13,6 @@ use std::path::{Path, PathBuf};
 
 fn fp(p: &Path) -> FilePath {
     FilePath::mk(LString::new(&p.to_string_lossy()))
-}
-
-fn name(dotted: &str) -> Name {
-    dotted
-        .split('.')
-        .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c)))
 }
 
 /// A package pack of two of stock Lean's core modules (`LEAN_SYSROOT`'s), written as `dir`'s
@@ -786,6 +781,7 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
         n.comps().iter().fold(Name::anonymous(), |p, c| match c {
             slean_ir::name::Comp::Str(s) => Name::str(p, LString::new(s)),
             slean_ir::name::Comp::Num(k) => Name::num(p, lean_obj::Nat::from_u64(*k)),
+            slean_ir::name::Comp::Long(k) => Name::num(p, lean_obj::Nat::from_limbs(k.limbs())),
         })
     };
     for (i, row) in decls.iter().enumerate() {

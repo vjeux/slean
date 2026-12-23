@@ -10,7 +10,6 @@
 use crate::grind::handles::Res;
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::sym_m::entry_unfold_reducible as sym_unfold_reducible;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
@@ -20,16 +19,16 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_rt::containers::PersistentArrayExt;
 
-name! {
-    GRIND = "grind",
-    GRIND_BY_CONTRA = "grind.by_contra",
-    GRIND_CLEAR_AUX_DECLS = "grind.clear_aux_decls",
-    FALSE = "False",
-    BY_CONTRADICTION = "Classical.byContradiction",
-    MATCH_COND = "Lean.Grind.MatchCond",
-    PRE_MATCH_COND = "Lean.Grind.PreMatchCond",
-    ITE = "ite",
-    DITE = "dite",
+names! {
+    GRIND = "grind";
+    GRIND_BY_CONTRA = "grind.by_contra";
+    GRIND_CLEAR_AUX_DECLS = "grind.clear_aux_decls";
+    FALSE = "False";
+    BY_CONTRADICTION = "Classical.byContradiction";
+    MATCH_COND = "Lean.Grind.MatchCond";
+    PRE_MATCH_COND = "Lean.Grind.PreMatchCond";
+    ITE = "ite";
+    DITE = "dite";
 }
 
 fn konst(n: &Name) -> Expr {
@@ -236,7 +235,7 @@ fn _uses(_: Nat) {}
 /// `(e.find? p).isSome`: whether a subterm of `e` satisfies `p`, shared subterms visited once.
 pub(crate) fn find_any(e: &Expr, p: impl Fn(&Expr) -> bool) -> bool {
     use lean_types::lean::expr::ExprView;
-    let mut visited = slean_leanobj::fx::FxHashSet::default();
+    let mut visited = slean_base::hash::table::FxHashSet::default();
     let mut stack = vec![e.clone()];
     while let Some(x) = stack.pop() {
         if !visited.insert(x.obj().addr()) {

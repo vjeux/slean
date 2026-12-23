@@ -178,9 +178,7 @@ pub fn eta_struct_reduce(
     )
 }
 
-crate::static_name! {
-    N_SELF = "self";
-}
+names! { N_SELF = "self"; }
 
 /// `withRef ref x` in `MetaM`: `x` with Core's reference at `ref` when it has a position.
 fn with_ref<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {

@@ -12,7 +12,6 @@ use super::ring_m::{arr_modify, get_prime, modify_with};
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{Res, report_issue, throw_error};
 use crate::m;
-use crate::name;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
@@ -28,11 +27,10 @@ use lean_types::monad::{GoalM, SemiringM};
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;
 
-name! {
-    TO_Q = "Lean.Grind.Ring.OfSemiring.toQ",
-    ADD = "Add",
-    ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel",
-}
+names! {
+TO_Q = "Lean.Grind.Ring.OfSemiring.toQ";
+ADD = "Add";
+ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel";}
 
 /// `getSemiringId`.
 pub fn get_semiring_id(m: &mut SemiringM<'_>) -> Res<Nat> {

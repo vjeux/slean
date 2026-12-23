@@ -634,7 +634,7 @@ pub fn trace_block(
     )
 }
 
-crate::static_name! {
+names! {
     TRACE_BLOCK_ELAB_BLOCK = "Elab.block";
     TRACE_BLOCK_PROFILER = "profiler";
 }
@@ -852,9 +852,7 @@ pub fn wans_lam_2(m: &mut CoreM<'_>, act: Obj, msg: Obj, a: Obj) -> Result<Obj, 
     r.map(|(out, st)| lean_types::Prod::new(out.into_obj(), st).into_obj())
 }
 
-crate::static_name! {
-    WANS_ELAB_ASYNC = "Elab.async";
-}
+names! { WANS_ELAB_ASYNC = "Elab.async"; }
 
 /// `wrapAsyncAsSnapshot`'s action (`_lam_1`): the message log marked reported, the trace state
 /// reset to this thread's, no snapshot tasks and an empty info state, then `act a` under an

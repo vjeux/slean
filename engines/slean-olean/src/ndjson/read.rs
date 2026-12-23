@@ -12,7 +12,7 @@
 
 use crate::ndjson::{fast, parse};
 
-use crate::ndjson::{Arenas, CVal, Comp, DRec, ERec, LRec, Rec};
+use crate::ndjson::{Arenas, Comp, DRec, ERec, LRec, Rec};
 use slean_term::decl::*;
 use slean_term::*;
 use slean_term::{ExprKind, RawExpr};
@@ -22,34 +22,6 @@ use std::fs::File;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc;
-
-/// `slean_ndjson`'s reducibility hints as the term store's.
-fn hints_of(h: crate::ndjson::ReducibilityHints) -> ReducibilityHints {
-    match h {
-        crate::ndjson::ReducibilityHints::Opaque => ReducibilityHints::Opaque,
-        crate::ndjson::ReducibilityHints::Abbrev => ReducibilityHints::Abbrev,
-        crate::ndjson::ReducibilityHints::Regular(n) => ReducibilityHints::Regular(n),
-    }
-}
-
-/// `slean_ndjson`'s definition safety as the term store's.
-fn safety_of(s: crate::ndjson::DefinitionSafety) -> DefinitionSafety {
-    match s {
-        crate::ndjson::DefinitionSafety::Unsafe => DefinitionSafety::Unsafe,
-        crate::ndjson::DefinitionSafety::Safe => DefinitionSafety::Safe,
-        crate::ndjson::DefinitionSafety::Partial => DefinitionSafety::Partial,
-    }
-}
-
-/// `slean_ndjson`'s quotient kind as the term store's.
-fn quot_kind_of(k: crate::ndjson::QuotKind) -> QuotKind {
-    match k {
-        crate::ndjson::QuotKind::Type => QuotKind::Type,
-        crate::ndjson::QuotKind::Ctor => QuotKind::Ctor,
-        crate::ndjson::QuotKind::Lift => QuotKind::Lift,
-        crate::ndjson::QuotKind::Ind => QuotKind::Ind,
-    }
-}
 
 /// The `meta` record at the start of an export.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -701,11 +673,6 @@ enum Of {
 /// Calls `f` with each id by which the line of `r` refers to an earlier one. These are all the places
 /// where a record has such an id.
 fn refs(r: &mut Rec, ar: &mut Arenas, f: &mut impl FnMut(Of, &mut u64)) {
-    fn cval(c: &mut CVal, f: &mut impl FnMut(Of, &mut u64)) {
-        f(Of::Name, &mut c.name);
-        names(&mut c.lps, f);
-        f(Of::Expr, &mut c.ty);
-    }
     fn names(ids: &mut [u64], f: &mut impl FnMut(Of, &mut u64)) {
         ids.iter_mut().for_each(|n| f(Of::Name, n));
     }
@@ -727,50 +694,37 @@ fn refs(r: &mut Rec, ar: &mut Arenas, f: &mut impl FnMut(Of, &mut u64)) {
             f(Of::Expr, &mut d.value);
             names(ar.nums_mut(d.all), f);
         }
-        Rec::Decl(d) => match &mut **d {
-            DRec::Axiom { cval: c, .. } | DRec::Quot { cval: c, .. } => cval(c, f),
-            DRec::Def {
-                cval: c,
-                value,
-                all,
-                ..
-            }
-            | DRec::Thm {
-                cval: c,
-                value,
-                all,
-            }
-            | DRec::Opaque {
-                cval: c,
-                value,
-                all,
-                ..
-            } => {
-                cval(c, f);
-                f(Of::Expr, value);
-                names(all, f);
-            }
-            DRec::Inductive { types, ctors, recs } => {
-                for t in types {
-                    cval(&mut t.cval, f);
-                    names(&mut t.all, f);
-                    names(&mut t.ctors, f);
-                }
-                for c in ctors {
-                    cval(&mut c.cval, f);
-                    f(Of::Name, &mut c.induct);
-                }
-                for r in recs {
-                    for rule in &mut r.rules {
-                        f(Of::Name, &mut rule.ctor);
-                        f(Of::Expr, &mut rule.rhs);
-                    }
-                    cval(&mut r.cval, f);
-                    names(&mut r.all, f);
-                }
-            }
-        },
+        Rec::Decl(d) => {
+            let empty = DRec::Inductive {
+                types: Vec::new(),
+                ctors: Vec::new(),
+                recs: Vec::new(),
+            };
+            let Ok(there) = std::mem::replace(&mut **d, empty).map(&mut Each(f));
+            **d = there;
+        }
         Rec::Meta(_) => {}
+    }
+}
+
+/// [`refs`] of a declaration: its names and terms are ids, and `map` comes by all of them.
+struct Each<'f, F>(&'f mut F);
+
+impl<F: FnMut(Of, &mut u64)> Parts<u64, u64, u64> for Each<'_, F> {
+    type Name = u64;
+    type Expr = u64;
+    type Count = u64;
+    type Error = std::convert::Infallible;
+    fn name(&mut self, mut n: u64) -> Result<u64, Self::Error> {
+        self.0(Of::Name, &mut n);
+        Ok(n)
+    }
+    fn expr(&mut self, mut e: u64) -> Result<u64, Self::Error> {
+        self.0(Of::Expr, &mut e);
+        Ok(e)
+    }
+    fn count(&mut self, c: u64, _: &'static str) -> Result<u64, Self::Error> {
+        Ok(c)
     }
 }
 
@@ -1544,9 +1498,9 @@ impl RawNames {
                 .lock()
                 .unwrap_or_else(|p| p.into_inner())
                 .get(&id)?;
-            NameView::Num(base, v)
+            NameView::Num(base, NameNumber::Small(v))
         } else if c & RAW_NUM != 0 {
-            NameView::Num(base, u64::from(c & !RAW_NUM))
+            NameView::Num(base, NameNumber::Small(u64::from(c & !RAW_NUM)))
         } else {
             NameView::Str(base, StrId(c))
         })
@@ -1597,7 +1551,7 @@ impl Maps {
         };
         let n = match comp {
             Comp::Sid(s) => b.intern_name(NameView::Str(prefix, StrId(s))),
-            Comp::Num(v) => b.intern_name(NameView::Num(prefix, v)),
+            Comp::Num(v) => b.mk_name_num(prefix, v),
             Comp::Str(_) => unreachable!("a string component is interned first"),
         };
         self.names.insert(id, n.0)
@@ -1656,7 +1610,7 @@ impl<'s, 'm> Load<'s, 'm> {
     }
 
     #[inline]
-    fn name(&mut self, id: u64) -> Result<NameId, String> {
+    fn name_of(&mut self, id: u64) -> Result<NameId, String> {
         Ok(self.maps.name(&mut self.b, id).ok_or(MISPLACED)?)
     }
 
@@ -1667,23 +1621,19 @@ impl<'s, 'm> Load<'s, 'm> {
 
     /// (That an earlier line defines it is known: [`Ids::follow`].)
     #[inline]
-    fn expr(&self, id: u64) -> Result<ExprId, String> {
+    fn expr_of(&self, id: u64) -> Result<ExprId, String> {
         Ok(ExprId(id32(id)?))
     }
 
     fn names(&mut self, ids: &[u64]) -> Result<Vec<NameId>, String> {
-        ids.iter().map(|&i| self.name(i)).collect()
-    }
-
-    fn cval(&mut self, c: &CVal) -> Result<ConstantVal, String> {
-        self.cval_of(c.name, &c.lps, c.ty)
+        ids.iter().map(|&i| self.name_of(i)).collect()
     }
 
     fn cval_of(&mut self, name: u64, lps: &[u64], ty: u64) -> Result<ConstantVal, String> {
         Ok(ConstantVal {
-            name: self.name(name)?,
+            name: self.name_of(name)?,
             level_params: self.names(lps)?,
-            ty: self.expr(ty)?,
+            ty: self.expr_of(ty)?,
         })
     }
 
@@ -1713,7 +1663,7 @@ impl<'s, 'm> Load<'s, 'm> {
                         self.b.mk_imax(a, b)
                     }
                     LRec::Param(n) => {
-                        let n = self.name(n)?;
+                        let n = self.name_of(n)?;
                         self.b.mk_param(n)
                     }
                 };
@@ -1724,19 +1674,19 @@ impl<'s, 'm> Load<'s, 'm> {
             // (its parser wrote it into the store: `place`)
             Rec::Expr { .. } => return Err(MISPLACED.into()),
             Rec::Decl(d) => {
-                let d = self.decl(*d)?;
+                let d = (*d).map(self)?;
                 self.decls.push(d);
             }
             Rec::FastDecl(f) => {
                 let cval = self.cval_of(f.name, ar.nums(f.lps), f.ty)?;
-                let value = self.expr(f.value)?;
+                let value = self.expr_of(f.value)?;
                 let all = self.names(ar.nums(f.all))?;
                 self.decls.push(ExportDecl::Constant(match f.def {
                     Some((hints, safety)) => ConstantInfo::Defn(DefinitionVal {
                         cval,
                         value,
-                        hints: hints_of(hints),
-                        safety: safety_of(safety),
+                        hints,
+                        safety,
                         all,
                     }),
                     None => ConstantInfo::Thm(TheoremVal { cval, value, all }),
@@ -1755,103 +1705,22 @@ impl<'s, 'm> Load<'s, 'm> {
         }
         Ok(())
     }
+}
 
-    fn decl(&mut self, d: DRec) -> Result<ExportDecl, String> {
-        Ok(match d {
-            DRec::Axiom { cval, is_unsafe } => {
-                ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
-                    cval: self.cval(&cval)?,
-                    is_unsafe,
-                }))
-            }
-            DRec::Def {
-                cval,
-                value,
-                hints,
-                safety,
-                all,
-            } => ExportDecl::Constant(ConstantInfo::Defn(DefinitionVal {
-                cval: self.cval(&cval)?,
-                value: self.expr(value)?,
-                hints: hints_of(hints),
-                safety: safety_of(safety),
-                all: self.names(&all)?,
-            })),
-            DRec::Thm { cval, value, all } => ExportDecl::Constant(ConstantInfo::Thm(TheoremVal {
-                cval: self.cval(&cval)?,
-                value: self.expr(value)?,
-                all: self.names(&all)?,
-            })),
-            DRec::Opaque {
-                cval,
-                value,
-                is_unsafe,
-                all,
-            } => ExportDecl::Constant(ConstantInfo::Opaque(OpaqueVal {
-                cval: self.cval(&cval)?,
-                value: self.expr(value)?,
-                is_unsafe,
-                all: self.names(&all)?,
-            })),
-            DRec::Quot { cval, kind } => ExportDecl::Constant(ConstantInfo::Quot(QuotVal {
-                cval: self.cval(&cval)?,
-                kind: quot_kind_of(kind),
-            })),
-            DRec::Inductive { types, ctors, recs } => {
-                let mut tv = Vec::with_capacity(types.len());
-                for t in types {
-                    tv.push(InductiveVal {
-                        cval: self.cval(&t.cval)?,
-                        num_params: u32_of(t.num_params, "numParams")?,
-                        num_indices: u32_of(t.num_indices, "numIndices")?,
-                        all: self.names(&t.all)?,
-                        ctors: self.names(&t.ctors)?,
-                        num_nested: u32_of(t.num_nested, "numNested")?,
-                        is_rec: t.is_rec,
-                        is_unsafe: t.is_unsafe,
-                        is_reflexive: t.is_reflexive,
-                    });
-                }
-                let mut cv = Vec::with_capacity(ctors.len());
-                for c in ctors {
-                    cv.push(ConstructorVal {
-                        cval: self.cval(&c.cval)?,
-                        induct: self.name(c.induct)?,
-                        cidx: u32_of(c.cidx, "cidx")?,
-                        num_params: u32_of(c.num_params, "numParams")?,
-                        num_fields: u32_of(c.num_fields, "numFields")?,
-                        is_unsafe: c.is_unsafe,
-                    });
-                }
-                let mut rv = Vec::with_capacity(recs.len());
-                for r in recs {
-                    let mut rules = Vec::with_capacity(r.rules.len());
-                    for rule in &r.rules {
-                        rules.push(RecursorRule {
-                            ctor: self.name(rule.ctor)?,
-                            nfields: u32_of(rule.nfields, "nfields")?,
-                            rhs: self.expr(rule.rhs)?,
-                        });
-                    }
-                    rv.push(RecursorVal {
-                        cval: self.cval(&r.cval)?,
-                        all: self.names(&r.all)?,
-                        num_params: u32_of(r.num_params, "numParams")?,
-                        num_indices: u32_of(r.num_indices, "numIndices")?,
-                        num_motives: u32_of(r.num_motives, "numMotives")?,
-                        num_minors: u32_of(r.num_minors, "numMinors")?,
-                        rules,
-                        k: r.k,
-                        is_unsafe: r.is_unsafe,
-                    });
-                }
-                ExportDecl::Inductive {
-                    types: tv,
-                    ctors: cv,
-                    recs: rv,
-                }
-            }
-        })
+/// A declaration of the file into the store: the names and terms that its numbers stand for, and its counts in 32 bits.
+impl Parts<u64, u64, u64> for Load<'_, '_> {
+    type Name = NameId;
+    type Expr = ExprId;
+    type Count = u32;
+    type Error = String;
+    fn name(&mut self, n: u64) -> Result<NameId, String> {
+        self.name_of(n)
+    }
+    fn expr(&mut self, e: u64) -> Result<ExprId, String> {
+        self.expr_of(e)
+    }
+    fn count(&mut self, c: u64, what: &'static str) -> Result<u32, String> {
+        u32_of(c, what)
     }
 }
 

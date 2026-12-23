@@ -105,19 +105,12 @@ fn the_references_output(file: &str) -> Option<String> {
     Some(nbe)
 }
 
-/// spec 014 FR15 (the kernel soundness audit, Dec 14; DIFFERENCES.md, terms slean's kernel cannot
-/// hold): two constants whose names differ in a number past 2^64 would be one name to slean-kernel,
-/// whose names hold numbers below 2^64 (read as one, `True.intro` proved the second, which unfolds
-/// to `False`): a declaration of such a name is refused, with an error naming it.
+/// spec 014 FR20, FR78 (the kernel soundness audit, Dec 14): two constants whose names differ in a number
+/// past 2^64 are two constants (read as one, `True.intro` proved the second, which unfolds to `False`), and
+/// both are declared, as in Lean.
 #[test]
-fn a_name_number_past_a_machine_word_is_refused() {
-    let Some(lean) = lean() else { return };
-    let out = run(&lean, BIG_NAME_NUMBER, &[]);
-    assert!(
-        out.contains("slean-kernel cannot check 'foo.18446744073709551616'"),
-        "{out}"
-    );
-    assert!(!out.contains("declaration type mismatch, 'bad'"), "{out}");
+fn names_with_a_number_past_a_machine_word_are_the_references() {
+    the_references_output(BIG_NAME_NUMBER);
 }
 
 /// spec 014 FR44: a recursion on a type of 40 constructors (a recursor of 42 binders before its
@@ -409,10 +402,8 @@ fn leanchecker_checks_an_export_on_the_fast_kernel() {
 }
 
 /// spec 014 FR20: a declaration of the anonymous name (one the parser recovered without its
-/// name, which Lean's kernel declares) and a declaration that names it are the fast kernel's,
-/// under the name it gives that constant (its own placeholder is the constant of the anonymous
-/// name, which never resolves), with Lean's output; a constant of Lean's with that name is refused
-/// (DIFFERENCES.md, terms slean's kernel cannot hold).
+/// name, which Lean's kernel declares) and one that names it are the fast kernel's, with Lean's
+/// output, and so is a constant whose name begins with a NUL.
 #[test]
 fn a_declaration_of_the_anonymous_name_is_the_fast_kernels() {
     let Some(lean) = lean() else { return };
@@ -426,8 +417,7 @@ fn a_declaration_of_the_anonymous_name_is_the_fast_kernels() {
         ANONYMOUS_NAME,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    // Lean's output: every declaration (including `.anonymous` and `\x00anonymous`) is checked
-    // natively by the fast kernel via bijective root-segment NUL escaping with zero declines.
+    // Lean's output, and no declaration left unchecked (`.anonymous` and `\x00anonymous` among them).
     let lean_out = expected(ANONYMOUS_NAME);
     assert_eq!(nbe, lean_out, "{nbe}");
     assert!(nbe.contains("expected identifier"), "{nbe}");

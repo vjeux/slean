@@ -7,16 +7,13 @@
 use crate::grind::handles::{Res, get_enode, meta, sym, trace_goal};
 use crate::grind::meta_calls::{mk_eq, mk_eq_refl, mk_expected_prop_hint};
 use crate::m;
-use crate::name;
 use lean_obj::Nat;
 use lean_types::Option as LOption;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 
-name! {
-    CLS_PROJ = "grind.debug.proj",
-}
+names! { CLS_PROJ = "grind.debug.proj"; }
 
 /// `e.getAppFn` and `e.getAppArgs`.
 fn app_spine(e: &Expr) -> (Expr, Vec<Expr>) {

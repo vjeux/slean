@@ -20,6 +20,7 @@ use lean_types::lean::elab::r#do::basic::{ContextApi, DoElemCont, DoElemContApi,
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, OptionApi, Prod};
+use slean_base::names::NameLit;
 
 static K_LET_DECL: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "letDecl"]));
@@ -882,7 +883,11 @@ pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> 
 
 /// The current namespace and `open`s of `Lean/Elab/BuiltinDo/Let.lean`, latest first: the
 /// preresolved namespaces of its quotations' `hygieneInfo`.
-const LET_NS: &[&str] = &["Lean.Elab.Do", "Lean.Meta", "Lean.Parser.Term"];
+const LET_NS: &[NameLit] = &[
+    name!("Lean.Elab.Do"),
+    name!("Lean.Meta"),
+    name!("Lean.Parser.Term"),
+];
 
 static K_LET_ID: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "letId"]));
 static K_LET_PAT_DECL: LeanLazy<Name> =
@@ -1227,11 +1232,15 @@ pub fn elab_do_let_rec(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<
 
 /// `(doSeqIndent|pure PUnit.unit)`.
 fn q_pure_unit_seq(q: &Q) -> Syntax {
-    let pure = q.ident("pure", name_of(&["pure"]), vec![pre_decl("Pure.pure")]);
+    let pure = q.ident(
+        "pure",
+        name_of(&["pure"]),
+        vec![pre_decl(name!("Pure.pure"))],
+    );
     let unit = q.ident(
         "PUnit.unit",
         name_of(&["PUnit", "unit"]),
-        vec![pre_decl("PUnit.unit"), pre_ns("PUnit.unit")],
+        vec![pre_decl(name!("PUnit.unit")), pre_ns(name!("PUnit.unit"))],
     );
     let e = q.node(K_DO_EXPR.get(), vec![q_app(q, pure, vec![unit])]);
     q.node(

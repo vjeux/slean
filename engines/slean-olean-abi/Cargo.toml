@@ -20,7 +20,6 @@ lean-obj = { path = "../lean-obj" }
 # The generation of unmapped regions, advanced as a region is freed (spec 003 FR17).
 slean-rt = { path = "../slean-rt" }
 libc = { workspace = true }
-rustc-hash = { workspace = true }
 # spec 044 FR28: the threads a worker's imports build their maps on, kept for the process.
 
 [target.'cfg(windows)'.dependencies]

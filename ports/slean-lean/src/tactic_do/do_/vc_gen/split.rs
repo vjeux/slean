@@ -7,7 +7,6 @@
 
 use crate::meta::imports::MetaResult;
 use crate::tactic_do::util::{get_app_args, is_app_of};
-use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::elab::tactic::r#do::vc_gen::split::{SplitInfo, SplitInfoApi, SplitInfoView};
 use lean_types::lean::expr::{Expr, ExprView};
@@ -18,9 +17,9 @@ use lean_types::monad::{MetaM, MetaSimpM};
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
 
-tactic_do_name! {
-    ITE = "ite",
-    DITE = "dite",
+names! {
+    ITE = "ite";
+    DITE = "dite";
 }
 
 /// `e.getArg! i`.
@@ -202,18 +201,18 @@ pub mod exports {
 
 // ---- `SplitInfo.withAbstract` and `SplitInfo.splitWith` at `MetaM` (Split.lean) ----
 
-tactic_do_name! {
-    N_C = "c",
-    N_DEC = "dec",
-    N_T = "t",
-    N_E = "e",
-    N_DISCR = "discr",
-    N_ALT = "alt",
-    N_H = "h",
-    N_IS_TRUE = "isTrue",
-    N_IS_FALSE = "isFalse",
-    DECIDABLE = "Decidable",
-    NOT = "Not",
+names! {
+    N_C = "c";
+    N_DEC = "dec";
+    N_T = "t";
+    N_E = "e";
+    N_DISCR = "discr";
+    N_ALT = "alt";
+    N_H = "h";
+    N_IS_TRUE = "isTrue";
+    N_IS_FALSE = "isFalse";
+    DECIDABLE = "Decidable";
+    NOT = "Not";
 }
 
 type AltFVars = lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars;

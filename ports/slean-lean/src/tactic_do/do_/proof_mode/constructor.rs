@@ -11,7 +11,6 @@ use crate::tactic::runtime::{TacticOps, TacticResult};
 use crate::tactic_do::do_::proof_mode::basic::mvar_id_bang;
 use crate::tactic_do::do_::proof_mode::m_goal::{mgoal_to_expr, parse_mgoal_q, with_target};
 use crate::tactic_do::util::{app_c1, meta, name_eq};
-use crate::tactic_do_name;
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoalApi;
@@ -19,9 +18,9 @@ use lean_types::lean::expr::{ExprView, MVarId};
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    SPRED_AND = "Std.Do.SPred.and",
-    SPRED_AND_INTRO = "Std.Do.SPred.and_intro",
+names! {
+    SPRED_AND = "Std.Do.SPred.and";
+    SPRED_AND_INTRO = "Std.Do.SPred.and_intro";
 }
 
 /// `mkApp3 (.const c _) a b d`: the three arguments of an application of the constant `c` to

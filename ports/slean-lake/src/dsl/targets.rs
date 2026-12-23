@@ -11,7 +11,7 @@
 use super::decl_util::tsyntax_get_id;
 use super::decl_util::{elab_config_s, expand_attrs_s, mk_config_decl_ident_s, msg};
 use super::package::{command_quot, modifiers, quote_from};
-use super::quote::{self, Quot, name};
+use super::quote::{self, Quot};
 use super::script::{decl_val_simple, lean_opt, opt_child, simple_attr};
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax, TSyntax};
@@ -19,6 +19,7 @@ use lean_types::lean::elab::command::ContextApi;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
 use lean_types::{List, ListApi};
+use slean_base::names::NameLit;
 use slean_lean::core::rt::monad_env::throw_error_at;
 
 lean_obj::global! {
@@ -49,10 +50,10 @@ fn nil() -> List<Preresolved> {
 
 /// `[.decl n [], .namespace n]`: an identifier the quotation resolved to the declaration and
 /// namespace `n`.
-pub(crate) fn decl_ns(n: &str) -> List<Preresolved> {
+pub(crate) fn decl_ns(n: NameLit) -> List<Preresolved> {
     List::from_vec(vec![
-        Preresolved::decl(name(n), List::nil()),
-        Preresolved::namespace(name(n)),
+        Preresolved::decl(slean_lean::data::names::of(n), List::nil()),
+        Preresolved::namespace(slean_lean::data::names::of(n)),
     ])
 }
 
@@ -67,31 +68,37 @@ fn mk_ident_from_ref(m: &mut CommandM<'_>, n: Name) -> Syntax {
 /// `` `(Term.attrInstance| $attrId:ident) ``.
 fn ident_attr(q: &Quot, id: Syntax) -> Syntax {
     let empty = q.null(vec![]);
-    let kind = q.node(&name("Lean.Parser.Term.attrKind"), vec![empty.clone()]);
-    let simple = q.node(&name("Lean.Parser.Attr.simple"), vec![id, empty]);
-    q.node(&name("Lean.Parser.Term.attrInstance"), vec![kind, simple])
+    let kind = q.node(
+        &lean_name!("Lean.Parser.Term.attrKind"),
+        vec![empty.clone()],
+    );
+    let simple = q.node(&lean_name!("Lean.Parser.Attr.simple"), vec![id, empty]);
+    q.node(
+        &lean_name!("Lean.Parser.Term.attrInstance"),
+        vec![kind, simple],
+    )
 }
 
 /// The open namespaces a hygienic parenthesis records in `Lake.DSL.Targets`.
-const TARGETS_OPEN: &[&str] = &[
-    "Lake.DSL",
-    "Lean.Parser.Command",
-    "Lean.Elab.Command",
-    "Lean.Elab",
-    "Lean.Parser",
-    "Lean",
+const TARGETS_OPEN: &[NameLit] = &[
+    name!("Lake.DSL"),
+    name!("Lean.Parser.Command"),
+    name!("Lean.Elab.Command"),
+    name!("Lean.Elab"),
+    name!("Lean.Parser"),
+    name!("Lean"),
 ];
 
 /// `(__name__, $name)`: a tuple opened by a hygienic parenthesis.
 fn name_tuple(q: &Quot, name_stx: Syntax) -> Syntax {
     let lparen = q.node(
-        &name("Lean.Parser.Term.hygienicLParen"),
+        &lean_name!("Lean.Parser.Term.hygienicLParen"),
         vec![q.atom("("), q.hygiene_info(TARGETS_OPEN)],
     );
-    let name_const = q.node(&name("Lake.DSL.nameConst"), vec![q.atom("__name__")]);
+    let name_const = q.node(&lean_name!("Lake.DSL.nameConst"), vec![q.atom("__name__")]);
     let elems = q.null(vec![name_const, q.atom(","), q.null(vec![name_stx])]);
     q.node(
-        &name("Lean.Parser.Term.tuple"),
+        &lean_name!("Lean.Parser.Term.tuple"),
         vec![lparen, elems, q.atom(")")],
     )
 }
@@ -149,14 +156,14 @@ fn mk_config_decl_def_s(
 ) -> R<Syntax> {
     let q = command_quot(m);
     // `(config)`
-    let config_id = q.ident("config", &name("config"), nil());
+    let config_id = q.ident("config", &lean_name!("config"), nil());
     let id = mk_config_decl_ident_s(m, lean_opt(name_stx))?;
     let name_q = quote_from(&id, tsyntax_get_id(&id));
     let ty = mk_c_app_name(ty_name.clone(), vec![name_q.clone()]);
     elab_config_s(m, ty_name, info_inst, config_id.clone(), ty, cfg)?;
     let attr_id = mk_ident_from_ref(m, attr);
     let q = command_quot(m);
-    let target_attr = simple_attr(&q, "target");
+    let target_attr = simple_attr(&q, name!("target"));
     let q = command_quot(m);
     let kind_attr = ident_attr(&q, attr_id);
     let mut all_attrs = vec![target_attr, kind_attr];
@@ -169,21 +176,24 @@ fn mk_config_decl_def_s(
     // `family_def $id : CustomOut (__name__, $name) := ConfigTarget $kind`
     let custom_out = q.ident(
         "CustomOut",
-        &name("CustomOut"),
-        List::from_vec(vec![Preresolved::decl(name("Lake.CustomOut"), List::nil())]),
+        &lean_name!("CustomOut"),
+        List::from_vec(vec![Preresolved::decl(
+            lean_name!("Lake.CustomOut"),
+            List::nil(),
+        )]),
     );
     let tuple = name_tuple(&q, name_q.clone());
     let config_target = q.ident(
         "ConfigTarget",
-        &name("ConfigTarget"),
-        decl_ns("Lake.ConfigTarget"),
+        &lean_name!("ConfigTarget"),
+        decl_ns(name!("Lake.ConfigTarget")),
     );
     let family_val = q.node(
-        &name("Lean.Parser.Term.app"),
+        &lean_name!("Lean.Parser.Term.app"),
         vec![config_target, q.null(vec![kind_q.clone()])],
     );
     let family_def = q.node(
-        &name("Lake.familyDef"),
+        &lean_name!("Lake.familyDef"),
         vec![
             empty.clone(),
             q.atom("family_def"),
@@ -198,15 +208,15 @@ fn mk_config_decl_def_s(
     // `$[$doc?]? abbrev $id : $declTy := Lake.DSL.mkConfigDecl __name__ $name $kind $configId`
     let mk_config_decl = q.ident(
         "Lake.DSL.mkConfigDecl",
-        &name("Lake.DSL.mkConfigDecl"),
+        &lean_name!("Lake.DSL.mkConfigDecl"),
         List::from_vec(vec![Preresolved::decl(
-            name("Lake.DSL.mkConfigDecl"),
+            lean_name!("Lake.DSL.mkConfigDecl"),
             List::nil(),
         )]),
     );
-    let name_const = q.node(&name("Lake.DSL.nameConst"), vec![q.atom("__name__")]);
+    let name_const = q.node(&lean_name!("Lake.DSL.nameConst"), vec![q.atom("__name__")]);
     let abbrev_val = q.node(
-        &name("Lean.Parser.Term.app"),
+        &lean_name!("Lean.Parser.Term.app"),
         vec![
             mk_config_decl,
             q.null(vec![name_const, name_q, kind_q, config_id]),
@@ -214,40 +224,40 @@ fn mk_config_decl_def_s(
     );
     let abbrev = super::package::abbrev(&q, id.clone(), Some(decl_ty), abbrev_val);
     let abbrev_cmd = q.node(
-        &name("Lean.Parser.Command.declaration"),
+        &lean_name!("Lean.Parser.Command.declaration"),
         vec![modifiers(&q, &doc, None), abbrev],
     );
     // `@[$attrs,*] def configDecl : ConfigDecl := $(id).toConfigDecl`
     let config_decl_id = q.node(
-        &name("Lean.Parser.Command.declId"),
+        &lean_name!("Lean.Parser.Command.declId"),
         vec![
-            q.ident("configDecl", &name("configDecl"), nil()),
+            q.ident("configDecl", &lean_name!("configDecl"), nil()),
             empty.clone(),
         ],
     );
     let config_decl_ty = q.ident(
         "ConfigDecl",
-        &name("ConfigDecl"),
-        decl_ns("Lake.ConfigDecl"),
+        &lean_name!("ConfigDecl"),
+        decl_ns(name!("Lake.ConfigDecl")),
     );
     let type_spec = q.node(
-        &name("Lean.Parser.Term.typeSpec"),
+        &lean_name!("Lean.Parser.Term.typeSpec"),
         vec![q.atom(":"), config_decl_ty],
     );
     let sig = q.node(
-        &name("Lean.Parser.Command.optDeclSig"),
+        &lean_name!("Lean.Parser.Command.optDeclSig"),
         vec![empty.clone(), q.null(vec![type_spec])],
     );
     let proj = q.node(
-        &name("Lean.Parser.Term.proj"),
+        &lean_name!("Lean.Parser.Term.proj"),
         vec![
             id,
             q.atom("."),
-            q.ident("toConfigDecl", &name("toConfigDecl"), nil()),
+            q.ident("toConfigDecl", &lean_name!("toConfigDecl"), nil()),
         ],
     );
     let def = q.node(
-        &name("Lean.Parser.Command.definition"),
+        &lean_name!("Lean.Parser.Command.definition"),
         vec![
             q.atom("def"),
             config_decl_id,
@@ -257,7 +267,7 @@ fn mk_config_decl_def_s(
         ],
     );
     let def_cmd = q.node(
-        &name("Lean.Parser.Command.declaration"),
+        &lean_name!("Lean.Parser.Command.declaration"),
         vec![modifiers(&q, &None, Some(&all_attrs)), def],
     );
     Ok(q.null(vec![family_def, abbrev_cmd, def_cmd]))
@@ -278,9 +288,9 @@ fn mk_c_app_name(f: Name, args: Vec<Syntax>) -> Syntax {
 fn elab_target_command(
     m: &mut CommandM<'_>,
     stx: Syntax,
-    kind_name: &str,
+    kind_name: NameLit,
     what: &str,
-    ty_name: &str,
+    ty_name: NameLit,
     attr: &Obj,
     info_inst: &Obj,
     del_ty_name: &Obj,
@@ -288,7 +298,7 @@ fn elab_target_command(
     let bad = |m: &mut CommandM<'_>| {
         throw_error_at::<_, ()>(m, &stx, msg(&format!("ill-formed {what} declaration")))
     };
-    if !quote::is_of_kind(&stx, &name(kind_name)) {
+    if !quote::is_of_kind(&stx, &slean_lean::data::names::of(kind_name)) {
         return bad(m);
     }
     let Some(doc) = opt_child(&quote::arg(&stx, 0)) else {
@@ -307,7 +317,7 @@ fn elab_target_command(
     m.with_ctx(&ctx, |m| {
         let cmd = mk_config_decl_def_s(
             m,
-            name(ty_name),
+            slean_lean::data::names::of(ty_name),
             Name::cast_ref(attr).clone(),
             // The target kind (`LeanLib.configKind` and the like) is its keyword.
             Name::cast_ref(attr).clone(),
@@ -336,9 +346,9 @@ pub fn elab_lean_lib_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     elab_target_command(
         m,
         stx,
-        "Lake.DSL.leanLibCommand",
+        name!("Lake.DSL.leanLibCommand"),
         "lean_lib",
-        "Lake.LeanLibConfig",
+        name!("Lake.LeanLibConfig"),
         LEAN_LIB_KEYWORD.get(),
         LEAN_LIB_CONFIG_INFO.get(),
         LEAN_LIB_DECL_TYPE_NAME.get(),
@@ -357,9 +367,9 @@ pub fn elab_lean_exe_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     elab_target_command(
         m,
         stx,
-        "Lake.DSL.leanExeCommand",
+        name!("Lake.DSL.leanExeCommand"),
         "lean_exe",
-        "Lake.LeanExeConfig",
+        name!("Lake.LeanExeConfig"),
         LEAN_EXE_KEYWORD.get(),
         LEAN_EXE_CONFIG_INFO.get(),
         LEAN_EXE_DECL_TYPE_NAME.get(),
@@ -378,9 +388,9 @@ pub fn elab_inputfile_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     elab_target_command(
         m,
         stx,
-        "Lake.DSL.inputFileCommand",
+        name!("Lake.DSL.inputFileCommand"),
         "input_file",
-        "Lake.InputFileConfig",
+        name!("Lake.InputFileConfig"),
         INPUT_FILE_KEYWORD.get(),
         INPUT_FILE_CONFIG_INFO.get(),
         INPUT_FILE_DECL_TYPE_NAME.get(),
@@ -399,9 +409,9 @@ pub fn elab_input_dir_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     elab_target_command(
         m,
         stx,
-        "Lake.DSL.inputDirCommand",
+        name!("Lake.DSL.inputDirCommand"),
         "input_dir",
-        "Lake.InputDirConfig",
+        name!("Lake.InputDirConfig"),
         INPUT_DIR_KEYWORD.get(),
         INPUT_DIR_CONFIG_INFO.get(),
         INPUT_DIR_DECL_TYPE_NAME.get(),
@@ -422,16 +432,16 @@ fn modify_base_str(n: Name, s: &str) -> Name {
 
 /// What distinguishes the module, package and library facet declarations.
 struct FacetSpec {
-    kind: &'static str,
+    kind: NameLit,
     what: &'static str,
     sig_error: &'static str,
-    attr: &'static str,
+    attr: NameLit,
     suffix: &'static str,
-    data_kind: &'static str,
+    data_kind: NameLit,
     data_kw: &'static str,
-    mk: &'static str,
+    mk: NameLit,
     /// The declaration's type annotation (`LibraryFacetDecl`), if any.
-    ty: Option<(&'static str, &'static str)>,
+    ty: Option<(NameLit, NameLit)>,
 }
 
 /// A facet declaration (`moduleFacetDecl` and the like: `docComment?`, `attributes?`, the
@@ -442,7 +452,7 @@ fn expand_facet_decl(stx: Syntax, ctx: &Obj, state: Obj, spec: &FacetSpec) -> Ob
     let fail = |r: &Syntax, msg: &str, state: Obj| {
         macro_throw_error_at(r, lean_obj::LString::new(msg), ctx, state)
     };
-    if !quote::is_of_kind(&stx, &name(spec.kind)) {
+    if !quote::is_of_kind(&stx, &slean_lean::data::names::of(spec.kind)) {
         return fail(&stx, spec.what, state);
     }
     let doc = quote::get_optional(&quote::arg(&stx, 0));
@@ -451,15 +461,15 @@ fn expand_facet_decl(stx: Syntax, ctx: &Obj, state: Obj, spec: &FacetSpec) -> Ob
     let sig = quote::arg(&stx, 3);
     // `(buildDeclSig| $nameStx $[$arg?]? : $ty := $defn $[$wds?:whereDecls]?)`
     let type_spec = quote::arg(&sig, 2);
-    if !quote::is_of_kind(&type_spec, &name("Lean.Parser.Term.typeSpec")) {
+    if !quote::is_of_kind(&type_spec, &lean_name!("Lean.Parser.Term.typeSpec")) {
         return fail(&sig, spec.sig_error, state);
     }
     let val = quote::arg(&sig, 3);
-    if !quote::is_of_kind(&val, &name("Lean.Parser.Command.declValSimple")) {
+    if !quote::is_of_kind(&val, &lean_name!("Lean.Parser.Command.declValSimple")) {
         return fail(&sig, spec.sig_error, state);
     }
     let suffix = quote::arg(&val, 2);
-    if !quote::is_of_kind(&suffix, &name("Lean.Parser.Termination.suffix"))
+    if !quote::is_of_kind(&suffix, &lean_name!("Lean.Parser.Termination.suffix"))
         || !matches_null(&quote::arg(&suffix, 0), 0)
         || !matches_null(&quote::arg(&suffix, 1), 0)
     {
@@ -470,7 +480,7 @@ fn expand_facet_decl(stx: Syntax, ctx: &Obj, state: Obj, spec: &FacetSpec) -> Ob
     let Some(wds) = opt_where_decls(&quote::arg(&val, 3)) else {
         return fail(&sig, spec.sig_error, state);
     };
-    if !quote::is_of_kind(&sig, &name("Lake.DSL.buildDeclSig")) {
+    if !quote::is_of_kind(&sig, &lean_name!("Lake.DSL.buildDeclSig")) {
         return fail(&sig, spec.sig_error, state);
     }
     let name_stx = quote::arg(&sig, 0);
@@ -503,7 +513,7 @@ fn expand_facet_decl(stx: Syntax, ctx: &Obj, state: Obj, spec: &FacetSpec) -> Ob
     let empty = q.null(vec![]);
     // `$kind_data $id : $ty`
     let data = q.node(
-        &name(spec.data_kind),
+        &slean_lean::data::names::of(spec.data_kind),
         vec![
             empty.clone(),
             q.atom(spec.data_kw),
@@ -514,50 +524,56 @@ fn expand_facet_decl(stx: Syntax, ctx: &Obj, state: Obj, spec: &FacetSpec) -> Ob
     );
     // `(fun $arg => $defn)`
     let lparen = q.node(
-        &name("Lean.Parser.Term.hygienicLParen"),
+        &lean_name!("Lean.Parser.Term.hygienicLParen"),
         vec![q.atom("("), q.hygiene_info(TARGETS_OPEN)],
     );
     let basic_fun = q.node(
-        &name("Lean.Parser.Term.basicFun"),
+        &lean_name!("Lean.Parser.Term.basicFun"),
         vec![q.null(vec![arg]), empty.clone(), q.atom("=>"), defn],
     );
     let fun = q.node(
-        &name("Lean.Parser.Term.fun"),
+        &lean_name!("Lean.Parser.Term.fun"),
         vec![q.atom("fun"), basic_fun],
     );
     let paren = q.node(
-        &name("Lean.Parser.Term.paren"),
+        &lean_name!("Lean.Parser.Term.paren"),
         vec![lparen, fun, q.atom(")")],
     );
     let mk = q.ident(
-        spec.mk,
-        &name(spec.mk),
-        List::from_vec(vec![Preresolved::decl(name(spec.mk), List::nil())]),
+        spec.mk.text(),
+        &slean_lean::data::names::of(spec.mk),
+        List::from_vec(vec![Preresolved::decl(
+            slean_lean::data::names::of(spec.mk),
+            List::nil(),
+        )]),
     );
     let val = q.node(
-        &name("Lean.Parser.Term.app"),
+        &lean_name!("Lean.Parser.Term.app"),
         vec![mk, q.null(vec![ty, facet, paren])],
     );
     let ty_spec = match spec.ty {
         Some((raw, decl)) => q.null(vec![q.node(
-            &name("Lean.Parser.Term.typeSpec"),
+            &lean_name!("Lean.Parser.Term.typeSpec"),
             vec![
                 q.atom(":"),
                 q.ident(
-                    raw,
-                    &name(raw),
-                    List::from_vec(vec![Preresolved::decl(name(decl), List::nil())]),
+                    raw.text(),
+                    &slean_lean::data::names::of(raw),
+                    List::from_vec(vec![Preresolved::decl(
+                        slean_lean::data::names::of(decl),
+                        List::nil(),
+                    )]),
                 ),
             ],
         )]),
         None => empty.clone(),
     };
     let sig = q.node(
-        &name("Lean.Parser.Command.optDeclSig"),
+        &lean_name!("Lean.Parser.Command.optDeclSig"),
         vec![empty.clone(), ty_spec],
     );
     let abbrev = q.node(
-        &name("Lean.Parser.Command.abbrev"),
+        &lean_name!("Lean.Parser.Command.abbrev"),
         vec![
             q.atom("abbrev"),
             super::script::decl_id(decl_ident),
@@ -566,7 +582,7 @@ fn expand_facet_decl(stx: Syntax, ctx: &Obj, state: Obj, spec: &FacetSpec) -> Ob
         ],
     );
     let decl = q.node(
-        &name("Lean.Parser.Command.declaration"),
+        &lean_name!("Lean.Parser.Command.declaration"),
         vec![modifiers(&q, &doc, Some(&all_attrs)), abbrev],
     );
     macro_ok(q.null(vec![data, decl]), state)
@@ -586,14 +602,14 @@ pub fn expand_module_facet_decl(
     state: super::script::MacroState,
 ) -> super::script::MacroResult {
     let spec = FacetSpec {
-        kind: "Lake.DSL.moduleFacetDecl",
+        kind: name!("Lake.DSL.moduleFacetDecl"),
         what: "ill-formed module facet declaration",
         sig_error: "ill-formed module facet declaration",
-        attr: "module_facet",
+        attr: name!("module_facet"),
         suffix: "_modFacet",
-        data_kind: "Lake.moduleDataDecl",
+        data_kind: name!("Lake.moduleDataDecl"),
         data_kw: "module_data",
-        mk: "Lake.DSL.mkModuleFacetDecl",
+        mk: name!("Lake.DSL.mkModuleFacetDecl"),
         ty: None,
     };
     super::script::MacroResult::from_obj(expand_facet_decl(
@@ -618,14 +634,14 @@ pub fn expand_package_facet_decl(
     state: super::script::MacroState,
 ) -> super::script::MacroResult {
     let spec = FacetSpec {
-        kind: "Lake.DSL.packageFacetDecl",
+        kind: name!("Lake.DSL.packageFacetDecl"),
         what: "ill-formed package facet declaration",
         sig_error: "ill-formed package facet signature",
-        attr: "package_facet",
+        attr: name!("package_facet"),
         suffix: "_pkgFacet",
-        data_kind: "Lake.packageDataDecl",
+        data_kind: name!("Lake.packageDataDecl"),
         data_kw: "package_data",
-        mk: "Lake.DSL.mkPackageFacetDecl",
+        mk: name!("Lake.DSL.mkPackageFacetDecl"),
         ty: None,
     };
     super::script::MacroResult::from_obj(expand_facet_decl(
@@ -650,15 +666,15 @@ pub fn expand_library_facet_decl(
     state: super::script::MacroState,
 ) -> super::script::MacroResult {
     let spec = FacetSpec {
-        kind: "Lake.DSL.libraryFacetDecl",
+        kind: name!("Lake.DSL.libraryFacetDecl"),
         what: "ill-formed library facet declaration",
         sig_error: "ill-formed library facet signature",
-        attr: "library_facet",
+        attr: name!("library_facet"),
         suffix: "_libFacet",
-        data_kind: "Lake.libraryDataDecl",
+        data_kind: name!("Lake.libraryDataDecl"),
         data_kw: "library_data",
-        mk: "Lake.DSL.mkLibraryFacetDecl",
-        ty: Some(("LibraryFacetDecl", "Lake.LibraryFacetDecl")),
+        mk: name!("Lake.DSL.mkLibraryFacetDecl"),
+        ty: Some((name!("LibraryFacetDecl"), name!("Lake.LibraryFacetDecl"))),
     };
     super::script::MacroResult::from_obj(expand_facet_decl(
         stx,
@@ -697,7 +713,7 @@ fn expand_target_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     let fail = |r: &Syntax, msg: &str, state: Obj| {
         macro_throw_error_at(r, lean_obj::LString::new(msg), ctx, state)
     };
-    if !quote::is_of_kind(&stx, &name("Lake.DSL.targetCommand")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.DSL.targetCommand")) {
         return fail(&stx, "ill-formed target declaration", state);
     }
     let doc = quote::get_optional(&quote::arg(&stx, 0));
@@ -707,15 +723,15 @@ fn expand_target_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     let bad = |state: Obj| fail(&sig, "ill-formed target signature", state);
     // `(buildDeclSig|$id:ident $[$pkg?]? : $ty := $defn $[$wds?:whereDecls]?)`
     let type_spec = quote::arg(&sig, 2);
-    if !quote::is_of_kind(&type_spec, &name("Lean.Parser.Term.typeSpec")) {
+    if !quote::is_of_kind(&type_spec, &lean_name!("Lean.Parser.Term.typeSpec")) {
         return bad(state);
     }
     let val = quote::arg(&sig, 3);
-    if !quote::is_of_kind(&val, &name("Lean.Parser.Command.declValSimple")) {
+    if !quote::is_of_kind(&val, &lean_name!("Lean.Parser.Command.declValSimple")) {
         return bad(state);
     }
     let suffix = quote::arg(&val, 2);
-    if !quote::is_of_kind(&suffix, &name("Lean.Parser.Termination.suffix"))
+    if !quote::is_of_kind(&suffix, &lean_name!("Lean.Parser.Termination.suffix"))
         || !matches_null(&quote::arg(&suffix, 0), 0)
         || !matches_null(&quote::arg(&suffix, 1), 0)
     {
@@ -726,15 +742,15 @@ fn expand_target_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     let Some(wds) = opt_where_decls(&quote::arg(&val, 3)) else {
         return bad(state);
     };
-    if !quote::is_of_kind(&sig, &name("Lake.DSL.buildDeclSig")) {
+    if !quote::is_of_kind(&sig, &lean_name!("Lake.DSL.buildDeclSig")) {
         return bad(state);
     }
     let name_stx = quote::arg(&sig, 0);
-    if !quote::is_of_kind(&name_stx, &name("Lake.DSL.identOrStr")) {
+    if !quote::is_of_kind(&name_stx, &lean_name!("Lake.DSL.identOrStr")) {
         return bad(state);
     }
     let id = quote::arg(&name_stx, 0);
-    if !quote::is_of_kind(&id, &name("ident")) {
+    if !quote::is_of_kind(&id, &lean_name!("ident")) {
         return bad(state);
     }
     let Some(pkg) = super::script::opt_child(&quote::arg(&sig, 1)) else {
@@ -743,7 +759,7 @@ fn expand_target_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     // `withRef kw`
     let c = MacroCtx(ctx).with_ref(&kw);
     let q = MacroCtx(&c).quot();
-    let mut all_attrs = vec![simple_attr(&q, "target")];
+    let mut all_attrs = vec![simple_attr(&q, name!("target"))];
     all_attrs.extend(
         super::decl_util::expand_attrs_s(lean_opt(attrs))
             .iter()
@@ -761,11 +777,14 @@ fn expand_target_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     // `family_def $id : CustomOut (__name__, $name) := $ty`
     let custom_out = q.ident(
         "CustomOut",
-        &name("CustomOut"),
-        List::from_vec(vec![Preresolved::decl(name("Lake.CustomOut"), List::nil())]),
+        &lean_name!("CustomOut"),
+        List::from_vec(vec![Preresolved::decl(
+            lean_name!("Lake.CustomOut"),
+            List::nil(),
+        )]),
     );
     let family_def = q.node(
-        &name("Lake.familyDef"),
+        &lean_name!("Lake.familyDef"),
         vec![
             empty.clone(),
             q.atom("family_def"),
@@ -780,82 +799,82 @@ fn expand_target_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     // `$[$doc?]? abbrev $id := Lake.DSL.mkTargetDecl $ty __name__ $name (fun $pkg => $defn)`
     let mk = q.ident(
         "Lake.DSL.mkTargetDecl",
-        &name("Lake.DSL.mkTargetDecl"),
+        &lean_name!("Lake.DSL.mkTargetDecl"),
         List::from_vec(vec![Preresolved::decl(
-            name("Lake.DSL.mkTargetDecl"),
+            lean_name!("Lake.DSL.mkTargetDecl"),
             List::nil(),
         )]),
     );
     let lparen = q.node(
-        &name("Lean.Parser.Term.hygienicLParen"),
+        &lean_name!("Lean.Parser.Term.hygienicLParen"),
         vec![q.atom("("), q.hygiene_info(TARGETS_OPEN)],
     );
     let basic_fun = q.node(
-        &name("Lean.Parser.Term.basicFun"),
+        &lean_name!("Lean.Parser.Term.basicFun"),
         vec![q.null(vec![pkg]), empty.clone(), q.atom("=>"), defn],
     );
     let fun = q.node(
-        &name("Lean.Parser.Term.fun"),
+        &lean_name!("Lean.Parser.Term.fun"),
         vec![q.atom("fun"), basic_fun],
     );
     let paren = q.node(
-        &name("Lean.Parser.Term.paren"),
+        &lean_name!("Lean.Parser.Term.paren"),
         vec![lparen, fun, q.atom(")")],
     );
-    let name_const = q.node(&name("Lake.DSL.nameConst"), vec![q.atom("__name__")]);
+    let name_const = q.node(&lean_name!("Lake.DSL.nameConst"), vec![q.atom("__name__")]);
     let val = q.node(
-        &name("Lean.Parser.Term.app"),
+        &lean_name!("Lean.Parser.Term.app"),
         vec![mk, q.null(vec![ty, name_const, name_q, paren])],
     );
     let abbrev = q.node(
-        &name("Lean.Parser.Command.abbrev"),
+        &lean_name!("Lean.Parser.Command.abbrev"),
         vec![
             q.atom("abbrev"),
             super::script::decl_id(id.clone()),
             q.node(
-                &name("Lean.Parser.Command.optDeclSig"),
+                &lean_name!("Lean.Parser.Command.optDeclSig"),
                 vec![empty.clone(), empty.clone()],
             ),
             decl_val_simple(&q, val, &wds),
         ],
     );
     let abbrev_cmd = q.node(
-        &name("Lean.Parser.Command.declaration"),
+        &lean_name!("Lean.Parser.Command.declaration"),
         vec![modifiers(&q, &doc, None), abbrev],
     );
     // `@[$attrs,*] def configDecl : ConfigDecl := $(id).toConfigDecl`
     let config_decl_id = q.node(
-        &name("Lean.Parser.Command.declId"),
+        &lean_name!("Lean.Parser.Command.declId"),
         vec![
-            q.ident("configDecl", &name("configDecl"), nil()),
+            q.ident("configDecl", &lean_name!("configDecl"), nil()),
             empty.clone(),
         ],
     );
     let config_decl_ty = q.ident(
         "ConfigDecl",
-        &name("ConfigDecl"),
-        decl_ns("Lake.ConfigDecl"),
+        &lean_name!("ConfigDecl"),
+        decl_ns(name!("Lake.ConfigDecl")),
     );
     let sig = q.node(
-        &name("Lean.Parser.Command.optDeclSig"),
+        &lean_name!("Lean.Parser.Command.optDeclSig"),
         vec![
             empty.clone(),
             q.null(vec![q.node(
-                &name("Lean.Parser.Term.typeSpec"),
+                &lean_name!("Lean.Parser.Term.typeSpec"),
                 vec![q.atom(":"), config_decl_ty],
             )]),
         ],
     );
     let proj = q.node(
-        &name("Lean.Parser.Term.proj"),
+        &lean_name!("Lean.Parser.Term.proj"),
         vec![
             id,
             q.atom("."),
-            q.ident("toConfigDecl", &name("toConfigDecl"), nil()),
+            q.ident("toConfigDecl", &lean_name!("toConfigDecl"), nil()),
         ],
     );
     let def = q.node(
-        &name("Lean.Parser.Command.definition"),
+        &lean_name!("Lean.Parser.Command.definition"),
         vec![
             q.atom("def"),
             config_decl_id,
@@ -865,7 +884,7 @@ fn expand_target_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
         ],
     );
     let def_cmd = q.node(
-        &name("Lean.Parser.Command.declaration"),
+        &lean_name!("Lean.Parser.Command.declaration"),
         vec![modifiers(&q, &None, Some(&all_attrs)), def],
     );
     macro_ok(q.null(vec![family_def, abbrev_cmd, def_cmd]), state)
@@ -905,7 +924,7 @@ fn expand_extern_lib_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     let fail = |r: &Syntax, msg: &str, state: Obj| {
         macro_throw_error_at(r, lean_obj::LString::new(msg), ctx, state)
     };
-    if !quote::is_of_kind(&stx, &name("Lake.DSL.externLibCommand")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.DSL.externLibCommand")) {
         return fail(&stx, "ill-formed external library declaration", state);
     }
     let doc = quote::get_optional(&quote::arg(&stx, 0));
@@ -915,11 +934,11 @@ fn expand_extern_lib_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     let bad = |state: Obj| fail(&spec, "ill-formed external library signature", state);
     // `(externLibDeclSpec| $nameStx $[$pkg?]? := $defn $[$wds?:whereDecls]?)`
     let val = quote::arg(&spec, 2);
-    if !quote::is_of_kind(&val, &name("Lean.Parser.Command.declValSimple")) {
+    if !quote::is_of_kind(&val, &lean_name!("Lean.Parser.Command.declValSimple")) {
         return bad(state);
     }
     let suffix = quote::arg(&val, 2);
-    if !quote::is_of_kind(&suffix, &name("Lean.Parser.Termination.suffix"))
+    if !quote::is_of_kind(&suffix, &lean_name!("Lean.Parser.Termination.suffix"))
         || !matches_null(&quote::arg(&suffix, 0), 0)
         || !matches_null(&quote::arg(&suffix, 1), 0)
     {
@@ -929,7 +948,7 @@ fn expand_extern_lib_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     let Some(wds) = opt_where_decls(&quote::arg(&val, 3)) else {
         return bad(state);
     };
-    if !quote::is_of_kind(&spec, &name("Lake.DSL.externLibDeclSpec")) {
+    if !quote::is_of_kind(&spec, &lean_name!("Lake.DSL.externLibDeclSpec")) {
         return bad(state);
     }
     let name_stx = quote::arg(&spec, 0);
@@ -939,7 +958,10 @@ fn expand_extern_lib_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     // `withRef kw`
     let c = MacroCtx(ctx).with_ref(&kw);
     let q = MacroCtx(&c).quot();
-    let mut all_attrs = vec![simple_attr(&q, "target"), simple_attr(&q, "extern_lib")];
+    let mut all_attrs = vec![
+        simple_attr(&q, name!("target")),
+        simple_attr(&q, name!("extern_lib")),
+    ];
     all_attrs.extend(
         super::decl_util::expand_attrs_s(lean_opt(attrs))
             .iter()
@@ -962,41 +984,44 @@ fn expand_extern_lib_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     // `target $targetId:ident $[$pkg?]? : FilePath := $defn $[$wds?:whereDecls]?`
     let file_path = q.ident(
         "FilePath",
-        &name("FilePath"),
+        &lean_name!("FilePath"),
         List::from_vec(vec![Preresolved::decl(
-            name("System.FilePath"),
+            lean_name!("System.FilePath"),
             List::nil(),
         )]),
     );
     let sig = q.node(
-        &name("Lake.DSL.buildDeclSig"),
+        &lean_name!("Lake.DSL.buildDeclSig"),
         vec![
-            q.node(&name("Lake.DSL.identOrStr"), vec![target_id]),
+            q.node(&lean_name!("Lake.DSL.identOrStr"), vec![target_id]),
             q.null(pkg.into_iter().collect()),
             q.node(
-                &name("Lean.Parser.Term.typeSpec"),
+                &lean_name!("Lean.Parser.Term.typeSpec"),
                 vec![q.atom(":"), file_path],
             ),
             decl_val_simple(&q, defn, &wds),
         ],
     );
     let target = q.node(
-        &name("Lake.DSL.targetCommand"),
+        &lean_name!("Lake.DSL.targetCommand"),
         vec![empty.clone(), empty.clone(), q.atom("target"), sig],
     );
     // `family_def $id : CustomOut (__name__, $name) := ConfigTarget $kind`
     let custom_out = q.ident(
         "CustomOut",
-        &name("CustomOut"),
-        List::from_vec(vec![Preresolved::decl(name("Lake.CustomOut"), List::nil())]),
+        &lean_name!("CustomOut"),
+        List::from_vec(vec![Preresolved::decl(
+            lean_name!("Lake.CustomOut"),
+            List::nil(),
+        )]),
     );
     let config_target = q.ident(
         "ConfigTarget",
-        &name("ConfigTarget"),
-        decl_ns("Lake.ConfigTarget"),
+        &lean_name!("ConfigTarget"),
+        decl_ns(name!("Lake.ConfigTarget")),
     );
     let family_def = q.node(
-        &name("Lake.familyDef"),
+        &lean_name!("Lake.familyDef"),
         vec![
             empty.clone(),
             q.atom("family_def"),
@@ -1006,7 +1031,7 @@ fn expand_extern_lib_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
             name_tuple(&q, name_q.clone()),
             q.atom(":="),
             q.node(
-                &name("Lean.Parser.Term.app"),
+                &lean_name!("Lean.Parser.Term.app"),
                 vec![config_target, q.null(vec![kind_q])],
             ),
         ],
@@ -1014,37 +1039,37 @@ fn expand_extern_lib_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     // `$[$doc?:docComment]? def $id : ExternLibDecl := Lake.DSL.mkExternLibDecl __name__ $name`
     let decl_ty = q.ident(
         "ExternLibDecl",
-        &name("ExternLibDecl"),
+        &lean_name!("ExternLibDecl"),
         List::from_vec(vec![Preresolved::decl(
-            name("Lake.ExternLibDecl"),
+            lean_name!("Lake.ExternLibDecl"),
             List::nil(),
         )]),
     );
     let mk = q.ident(
         "Lake.DSL.mkExternLibDecl",
-        &name("Lake.DSL.mkExternLibDecl"),
+        &lean_name!("Lake.DSL.mkExternLibDecl"),
         List::from_vec(vec![Preresolved::decl(
-            name("Lake.DSL.mkExternLibDecl"),
+            lean_name!("Lake.DSL.mkExternLibDecl"),
             List::nil(),
         )]),
     );
-    let name_const = q.node(&name("Lake.DSL.nameConst"), vec![q.atom("__name__")]);
+    let name_const = q.node(&lean_name!("Lake.DSL.nameConst"), vec![q.atom("__name__")]);
     let val = q.node(
-        &name("Lean.Parser.Term.app"),
+        &lean_name!("Lean.Parser.Term.app"),
         vec![mk, q.null(vec![name_const, name_q])],
     );
     let sig = q.node(
-        &name("Lean.Parser.Command.optDeclSig"),
+        &lean_name!("Lean.Parser.Command.optDeclSig"),
         vec![
             empty.clone(),
             q.null(vec![q.node(
-                &name("Lean.Parser.Term.typeSpec"),
+                &lean_name!("Lean.Parser.Term.typeSpec"),
                 vec![q.atom(":"), decl_ty],
             )]),
         ],
     );
     let def = q.node(
-        &name("Lean.Parser.Command.definition"),
+        &lean_name!("Lean.Parser.Command.definition"),
         vec![
             q.atom("def"),
             super::script::decl_id(id.clone()),
@@ -1054,42 +1079,42 @@ fn expand_extern_lib_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
         ],
     );
     let def_cmd = q.node(
-        &name("Lean.Parser.Command.declaration"),
+        &lean_name!("Lean.Parser.Command.declaration"),
         vec![modifiers(&q, &doc, None), def],
     );
     // `@[$attrs,*] def configDecl : ConfigDecl := $(id).toConfigDecl`
     let config_decl_id = q.node(
-        &name("Lean.Parser.Command.declId"),
+        &lean_name!("Lean.Parser.Command.declId"),
         vec![
-            q.ident("configDecl", &name("configDecl"), nil()),
+            q.ident("configDecl", &lean_name!("configDecl"), nil()),
             empty.clone(),
         ],
     );
     let config_decl_ty = q.ident(
         "ConfigDecl",
-        &name("ConfigDecl"),
-        decl_ns("Lake.ConfigDecl"),
+        &lean_name!("ConfigDecl"),
+        decl_ns(name!("Lake.ConfigDecl")),
     );
     let sig = q.node(
-        &name("Lean.Parser.Command.optDeclSig"),
+        &lean_name!("Lean.Parser.Command.optDeclSig"),
         vec![
             empty.clone(),
             q.null(vec![q.node(
-                &name("Lean.Parser.Term.typeSpec"),
+                &lean_name!("Lean.Parser.Term.typeSpec"),
                 vec![q.atom(":"), config_decl_ty],
             )]),
         ],
     );
     let proj = q.node(
-        &name("Lean.Parser.Term.proj"),
+        &lean_name!("Lean.Parser.Term.proj"),
         vec![
             id,
             q.atom("."),
-            q.ident("toConfigDecl", &name("toConfigDecl"), nil()),
+            q.ident("toConfigDecl", &lean_name!("toConfigDecl"), nil()),
         ],
     );
     let config_def = q.node(
-        &name("Lean.Parser.Command.definition"),
+        &lean_name!("Lean.Parser.Command.definition"),
         vec![
             q.atom("def"),
             config_decl_id,
@@ -1099,7 +1124,7 @@ fn expand_extern_lib_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
         ],
     );
     let config_cmd = q.node(
-        &name("Lean.Parser.Command.declaration"),
+        &lean_name!("Lean.Parser.Command.declaration"),
         vec![modifiers(&q, &None, Some(&all_attrs)), config_def],
     );
     macro_ok(q.null(vec![target, family_def, def_cmd, config_cmd]), state)

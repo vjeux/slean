@@ -5,22 +5,14 @@
 use lean_obj::{LString, Nat};
 use lean_types::init::prelude::ExceptView;
 use lean_types::lean::data::json::basic::Json;
+use slean_base::random::Random;
 use slean_lean::data::data::json::{pretty, render};
 use slean_lean::data::data::json_parse::parse;
 
-/// A small deterministic generator (xorshift64*).
-struct Gen(u64);
+/// JSON texts at random.
+struct Gen(Random);
 
 impl Gen {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 >> 12;
-        self.0 ^= self.0 << 25;
-        self.0 ^= self.0 >> 27;
-        self.0.wrapping_mul(0x2545_f491_4f6c_dd1d)
-    }
-    fn below(&mut self, n: u64) -> u64 {
-        self.next() % n
-    }
     fn string(&mut self) -> String {
         const PIECES: [&str; 12] = [
             "a",
@@ -36,10 +28,10 @@ impl Gen {
             "/path/to/.lake/build/lib/lean/Mathlib/Order/Basic.olean",
             "",
         ];
-        let n = self.below(6);
+        let n = self.0.below(6);
         let mut s = String::from("\"");
         for _ in 0..n {
-            s.push_str(PIECES[self.below(PIECES.len() as u64) as usize]);
+            s.push_str(self.0.pick(&PIECES));
         }
         s.push('"');
         s
@@ -57,30 +49,30 @@ impl Gen {
             "123456789012345678901234567890",
             "1.000",
         ];
-        NUMS[self.below(NUMS.len() as u64) as usize].to_string()
+        self.0.pick(&NUMS).to_string()
     }
     /// A JSON text of nesting at most `depth`.
     fn json(&mut self, depth: u32) -> String {
         let pick = if depth == 0 {
-            self.below(4)
+            self.0.below(4)
         } else {
-            self.below(7)
+            self.0.below(7)
         };
         match pick {
-            0 => ["null", "true", "false"][self.below(3) as usize].to_string(),
+            0 => ["null", "true", "false"][self.0.below(3)].to_string(),
             1 => self.number(),
             2 | 3 => self.string(),
             4 => {
-                let n = self.below(5);
+                let n = self.0.below(5);
                 let items: Vec<String> = (0..n).map(|_| self.json(depth - 1)).collect();
                 format!("[{}]", items.join(", "))
             }
             _ => {
-                let n = self.below(6);
+                let n = self.0.below(6);
                 let mut fields = Vec::new();
                 for i in 0..n {
                     const KEYS: [&str; 7] = ["a", "lean", "Mathlib.Order", "é", "∀ x", "x y", ""];
-                    let key = format!("{}{i}", KEYS[self.below(KEYS.len() as u64) as usize]);
+                    let key = format!("{}{i}", self.0.pick(&KEYS));
                     fields.push(format!("\"{key}\": {}", self.json(depth - 1)));
                 }
                 format!("{{{}}}", fields.join(", "))
@@ -113,7 +105,7 @@ fn format_pretty(j: &Json, w: u64) -> String {
 /// widths from 0 to 1000, and a Lake setup file's shape.
 #[test]
 fn json_pretty_lays_out_as_format_pretty() {
-    let mut g = Gen(0x9e37_79b9_7f4a_7c15);
+    let mut g = Gen(Random::new(0x9e37_79b9_7f4a_7c15));
     let widths = [0, 1, 2, 5, 10, 20, 40, 60, 79, 80, 81, 100, 120, 1000];
     for case in 0..2000 {
         let text = g.json(6);

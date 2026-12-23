@@ -13,9 +13,7 @@ use lean_types::lean::meta::tactic::simp::types::{Result as SResult, ResultApi, 
 use lean_types::monad::{MetaM, MetaSimpM};
 use lean_types::prelude::*;
 
-crate::name! {
-    SIMP_MATCH_DISCRS_ONLY = "Lean.Grind.simpMatchDiscrsOnly",
-}
+names! { SIMP_MATCH_DISCRS_ONLY = "Lean.Grind.simpMatchDiscrsOnly"; }
 
 fn meta<'b, 'a>(m: &'b mut MetaSimpM<'a>) -> &'b mut MetaM<'a> {
     m.inner_mut().inner_mut()

@@ -6,7 +6,7 @@
 //! `sset`/`uset` chains and persistent `inc`s are the same instructions. Only declarations of the
 //! same module can be referenced: the extension belongs to one environment and is not imported.
 
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_ir::name::Name;
 use slean_ir::types::{Arg, Decl, Expr, FnBody, Instr, IrType, LitVal, Nat, Terminal, VarId};
 
@@ -307,7 +307,7 @@ impl Detect<'_> {
 }
 
 /// The simple ground declarations among the nullary declarations of one module's IR `decls`.
-pub fn simple_ground(decls: &[Decl]) -> rustc_hash::FxHashSet<Name> {
+pub fn simple_ground(decls: &[Decl]) -> slean_base::hash::table::FxHashSet<Name> {
     let nullary: Vec<(&Name, &FnBody)> = decls
         .iter()
         .filter_map(|d| match d {

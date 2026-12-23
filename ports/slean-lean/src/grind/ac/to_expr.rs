@@ -4,8 +4,6 @@
 //!
 //! Safe code over lean-types handles; its C entries are generated (by its
 //! `#[lean_export]` attributes).
-
-use crate::name;
 use crate::sym::arith::to_expr::nat_to_expr;
 use lean_types::List;
 use lean_types::init::grind::ac::{Expr as AcExpr, ExprView, Seq, SeqView};
@@ -13,11 +11,11 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
 
-name! {
-    SEQ_VAR = "Lean.Grind.AC.Seq.var",
-    SEQ_CONS = "Lean.Grind.AC.Seq.cons",
-    EXPR_VAR = "Lean.Grind.AC.Expr.var",
-    EXPR_OP = "Lean.Grind.AC.Expr.op",
+names! {
+    SEQ_VAR = "Lean.Grind.AC.Seq.var";
+    SEQ_CONS = "Lean.Grind.AC.Seq.cons";
+    EXPR_VAR = "Lean.Grind.AC.Expr.var";
+    EXPR_OP = "Lean.Grind.AC.Expr.op";
 }
 
 fn konst(n: &Name) -> Expr {

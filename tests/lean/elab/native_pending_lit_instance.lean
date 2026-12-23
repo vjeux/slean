@@ -1,5 +1,5 @@
 import Lean
-/-! spec 027 FR28: a literal's instance that `mkInstMVar` cannot synthesize yet stays a pending
+/-! spec 023 FR114: a literal's instance that `mkInstMVar` cannot synthesize yet stays a pending
 synthetic metavariable after the term, as Lean's elaborator leaves it: `0`'s type is
 `Membership`'s output parameter, known only when the application ends, and only Lean's next
 `synthesizeSyntheticMVars` synthesizes `OfNat Nat 0`. Mathlib's `wlog` elaborates such a type and

@@ -51,7 +51,7 @@ pub fn to_kind_q(_name: &Name, kind: &Name, cfg: Obj) -> LOption<Obj> {
 )]
 #[lean_obj::lean_export("Lake.instTypeNameModuleFacetDecl", module = "Lake.Config.FacetConfig")]
 pub fn inst_type_name_module_facet_decl() -> lean_obj::Obj {
-    lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.ModuleFacetDecl"))
+    lean_obj::Value::into_obj(lean_name!("Lake.ModuleFacetDecl"))
 }
 
 /// `Lake.instTypeNamePackageFacetDecl` (and its `unsafe_1`).
@@ -64,7 +64,7 @@ pub fn inst_type_name_module_facet_decl() -> lean_obj::Obj {
     module = "Lake.Config.FacetConfig"
 )]
 pub fn inst_type_name_package_facet_decl() -> lean_obj::Obj {
-    lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.PackageFacetDecl"))
+    lean_obj::Value::into_obj(lean_name!("Lake.PackageFacetDecl"))
 }
 
 /// `Lake.instTypeNameLibraryFacetDecl` (and its `unsafe_1`).
@@ -77,7 +77,7 @@ pub fn inst_type_name_package_facet_decl() -> lean_obj::Obj {
     module = "Lake.Config.FacetConfig"
 )]
 pub fn inst_type_name_library_facet_decl() -> lean_obj::Obj {
-    lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.LibraryFacetDecl"))
+    lean_obj::Value::into_obj(lean_name!("Lake.LibraryFacetDecl"))
 }
 
 /// `Lake.KFacetConfig.kind_eq._autoParam`: the `by rfl` of the field.

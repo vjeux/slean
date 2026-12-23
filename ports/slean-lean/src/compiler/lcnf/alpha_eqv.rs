@@ -13,7 +13,7 @@ use lean_types::lean::compiler::lcnf::basic::{
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::key::Key;
 use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::tree_map::TreeMapExt;

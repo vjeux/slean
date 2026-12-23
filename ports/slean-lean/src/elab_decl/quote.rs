@@ -12,6 +12,7 @@ use lean_types::init::prelude::{
 };
 use lean_types::lean::core_m::{ColdApi, ContextApi};
 use lean_types::{List, ListApi};
+use slean_base::names::NameLit;
 
 static NULL_KIND: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| crate::elab_decl::dm::name_of(&["null"]));
@@ -81,42 +82,36 @@ pub fn tk_atom(t: &Syntax, val: &str) -> Syntax {
     )
 }
 
-/// The name `a.b.c` of a dotted identifier.
-pub fn name_of_dotted(s: &str) -> Name {
-    let parts: Vec<&str> = s.split('.').collect();
-    crate::elab_decl::dm::name_of(&parts)
-}
-
 /// `Preresolved.decl n []`.
-pub fn pre_decl(n: &str) -> Preresolved {
-    Preresolved::decl(name_of_dotted(n), List::nil())
+pub fn pre_decl(n: NameLit) -> Preresolved {
+    Preresolved::decl(crate::data::names::of(n), List::nil())
 }
 
 /// `Preresolved.namespace ns`.
-pub fn pre_ns(ns: &str) -> Preresolved {
-    Preresolved::namespace(name_of_dotted(ns))
+pub fn pre_ns(ns: NameLit) -> Preresolved {
+    Preresolved::namespace(crate::data::names::of(ns))
 }
 
 impl Q {
     /// `hygieneInfo` with the anonymous identifier a quotation's `(` carries; `namespaces` is the
     /// quotation site's current namespace then its `open`s, latest first.
-    pub fn hygiene_info(&self, namespaces: &[&str]) -> Syntax {
+    pub fn hygiene_info(&self, namespaces: &[NameLit]) -> Syntax {
         let id = self.ident(
             "",
             Name::anonymous(),
-            namespaces.iter().map(|n| pre_ns(n)).collect(),
+            namespaces.iter().map(|n| pre_ns(*n)).collect(),
         );
-        self.node(&name_of_dotted("hygieneInfo"), vec![id])
+        self.node(&lean_name!("hygieneInfo"), vec![id])
     }
 
     /// `($e : $ty)`.
-    pub fn type_ascription(&self, e: Syntax, ty: Syntax, namespaces: &[&str]) -> Syntax {
+    pub fn type_ascription(&self, e: Syntax, ty: Syntax, namespaces: &[NameLit]) -> Syntax {
         let lparen = self.node(
-            &name_of_dotted("Lean.Parser.Term.hygienicLParen"),
+            &lean_name!("Lean.Parser.Term.hygienicLParen"),
             vec![self.atom("("), self.hygiene_info(namespaces)],
         );
         self.node(
-            &name_of_dotted("Lean.Parser.Term.typeAscription"),
+            &lean_name!("Lean.Parser.Term.typeAscription"),
             vec![
                 lparen,
                 e,

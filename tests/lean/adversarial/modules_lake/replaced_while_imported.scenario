@@ -24,6 +24,7 @@ initialize do
     for file in ← below lib do
       unless files.contains file do IO.FS.removeFile (lib / file)
     IO.FS.removeDirAll new
+--! alone Adv/Hook.lean
 --! file again.txt
 import Lean
 open Lean System

@@ -1,4 +1,4 @@
--- spec 027 FR34: native `Sort u`, `Type u`, explicit universe instantiations `f.{u, v}`, and
+-- spec 023 FR114: `Sort u`, `Type u`, explicit universe instantiations `f.{u, v}`, and
 -- character literals `'a'`.
 universe u v
 

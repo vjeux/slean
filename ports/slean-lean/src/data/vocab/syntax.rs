@@ -2,8 +2,6 @@
 //! quotation and antiquotation recognizers and builders, syntax stacks and the `Traverser`
 //! cursor. Equality with infos (`structRangeEq`, `eqWithInfo`), the leading/trailing updates
 //! and `identComponents?` stay Lean's.
-
-use super::closed::mk_name;
 use lean_obj::{LArray, LString, LeanLazy, Nat};
 use lean_types::init::prelude::{
     Name, NameApi, NameView, PosRaw, PosRawApi, Preresolved, PreresolvedView, SourceInfo,
@@ -16,11 +14,6 @@ use slean_init::core_data::init::data::string::substring;
 
 type LOption<T> = lean_types::Option<T>;
 
-macro_rules! names {
-    ($($id:ident = $s:literal;)*) => {$(
-        static $id: LeanLazy<Name> = LeanLazy::new(|| mk_name($s));
-    )*};
-}
 macro_rules! strings {
     ($($id:ident = $s:literal;)*) => {$(
         static $id: LeanLazy<LString> = LeanLazy::new(|| LString::new($s));
@@ -1221,9 +1214,7 @@ pub fn struct_range_eq_with_trace_reuse(
     }
     false
 }
-names! {
-    TRACE_ELAB_REUSE = "trace.Elab.reuse";
-}
+names! { TRACE_ELAB_REUSE = "trace.Elab.reuse"; }
 
 /// `identComponents.nameComps n nFields?`: the components, the leading ones joined when only the
 /// last `nFields` are wanted.

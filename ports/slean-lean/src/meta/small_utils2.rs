@@ -18,9 +18,7 @@ use lean_types::lean::metavar_context::MetavarKind;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
-    N_CHECK_GOAL_TYPE = "Lean.Meta.CheckTactic.CheckGoalType";
-}
+names! { N_CHECK_GOAL_TYPE = "Lean.Meta.CheckTactic.CheckGoalType"; }
 
 /// `TransparencyMode.hash`.
 pub fn transparency_hash(t: T) -> u64 {

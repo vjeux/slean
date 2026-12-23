@@ -9,9 +9,7 @@ use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::{List, Prod, ProdApi as _};
 
-crate::static_name! {
-    PASS_MANAGER_EXT = "Lean.Compiler.LCNF.passManagerExt";
-}
+names! { PASS_MANAGER_EXT = "Lean.Compiler.LCNF.passManagerExt"; }
 
 lean_obj::import! {
     /// `passManagerExt`'s `exportEntriesFn` (`initFn._lam_0`).
@@ -148,9 +146,7 @@ pub fn init_fn_lam_5(initial: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(initial))
 }
 
-crate::static_name! {
-    CPASS = "cpass";
-}
+names! { CPASS = "cpass"; }
 
 lean_obj::import! {
     /// The `cpass` attribute's `add` (`initFn._lam_0`, over the attribute's name).

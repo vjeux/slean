@@ -16,7 +16,6 @@ use crate::tactic_do::do_::proof_mode::exact::{mgoal_exact, mgoal_exact_pure};
 use crate::tactic_do::util::{
     app_c1, beta, binder_ident_ident, get_app_args, meta, mk_app_n, mk_const2,
 };
-use crate::tactic_do_name;
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::List;
@@ -27,13 +26,13 @@ use lean_types::lean_std::tactic::r#do::syntax::{MRefinePat, MRefinePatApi, MRef
 use lean_types::monad::TacticM;
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    SPRED_AND = "Std.Do.SPred.and",
-    SPRED_EXISTS = "Std.Do.SPred.exists",
-    SPRED_AND_INTRO = "Std.Do.SPred.and_intro",
-    SPRED_EXISTS_INTRO = "Std.Do.SPred.exists_intro'",
-    IDENT = "ident",
-    TRACE_META_DEBUG = "Meta.debug",
+names! {
+    SPRED_AND = "Std.Do.SPred.and";
+    SPRED_EXISTS = "Std.Do.SPred.exists";
+    SPRED_AND_INTRO = "Std.Do.SPred.and_intro";
+    SPRED_EXISTS_INTRO = "Std.Do.SPred.exists_intro'";
+    IDENT = "ident";
+    TRACE_META_DEBUG = "Meta.debug";
 }
 
 /// The continuation of `mRefineCore`: the proof of a hole's goal.

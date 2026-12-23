@@ -1,8 +1,8 @@
-/-! spec 027 FR28: a literal's instance left pending under a closing binder is abstracted with
+/-! spec 023 FR114: a literal's instance left pending under a closing binder is abstracted with
 the binder (`?inst := ?n x`, `elimMVarDeps`), and Lean's next `synthesizeSyntheticMVars` (here at
 the end of `fun y => y + 1`'s operator tree, or at the `let`'s body) still synthesizes it: an
-instance for its type, unified with `?n x`. The native elaborator took an assigned literal
-instance as synthesized and left `?n x` in the term. -/
+instance for its type, unified with `?n x`. An assigned instance taken as synthesized would leave
+`?n x` in the term. -/
 
 class Q (f g : Nat → Nat) where
   ok : True

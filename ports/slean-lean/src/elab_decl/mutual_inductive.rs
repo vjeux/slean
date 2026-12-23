@@ -31,7 +31,7 @@ use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
 use lean_types::{List as LList, ListApi, Option as LOption, Prod, ProdApi};
 
-static_names! {
+names! {
     ELAB_INDUCTIVE = "Elab.inductive";
     A_NAME = "a";
 }
@@ -1827,9 +1827,7 @@ pub fn mk_replace_ind_f_vars(
     ))
 }
 
-static_names! {
-    IND_FVAR_PREFIX = "_indFVar";
-}
+names! { IND_FVAR_PREFIX = "_indFVar"; }
 
 /// `buildFinalizeContext elabs' levelParams vars params views newIndFVars rs`.
 #[lean_obj::lean_export("_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.buildFinalizeContext", boxed, red_arg(x0, x1, x2, x3 borrowed, x4, x5, x6 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
@@ -2018,9 +2016,7 @@ pub fn inductive_view_to_coinductive_elab(
 
 // ------------------------------------------------------------------------------- the core
 
-static_names! {
-    DEPRECATED_ATTR = "deprecated";
-}
+names! { DEPRECATED_ATTR = "deprecated"; }
 
 /// `Term.withDeprecationContextFromAttrs attrs x` in `TermElabM`: `x` without deprecation checks
 /// when the declaration is itself `@[deprecated]`.
@@ -2481,7 +2477,7 @@ pub fn mk_inductive_decl(
     Ok(FinalizeContext::from_obj(r))
 }
 
-static_names! {
+names! {
     EQ_NAME = "Eq";
     HEQ_NAME = "HEq";
     PUNIT_NAME = "PUnit";
@@ -3136,7 +3132,7 @@ pub fn elab_inductive_views_finalize(
     Ok(())
 }
 
-static_names! {
+names! {
     PARSER_TERM_SORT = "Lean.Parser.Term.sort";
     PARSER_LEVEL_HOLE = "Lean.Parser.Level.hole";
 }
@@ -3282,7 +3278,7 @@ fn elab_header_type(m: &mut TermM<'_>, view: &InductiveView) -> R<(Expr, usize)>
             );
             let null = slean_init::core_data::init::prelude::syntax_node1(
                 info.clone(),
-                name_of("null"),
+                name_of(name!("null")),
                 hole,
             );
             slean_init::core_data::init::prelude::syntax_node2(
@@ -3523,7 +3519,7 @@ pub fn compute_fixed_index_bit_mask(
     Ok(LArray::from_vec(out))
 }
 
-static_names! {
+names! {
     PARSER_TERM_EXPLICIT_BINDER = "Lean.Parser.Term.explicitBinder";
     PARSER_TERM_IMPLICIT_BINDER = "Lean.Parser.Term.implicitBinder";
     PARSER_TERM_STRICT_IMPLICIT_BINDER = "Lean.Parser.Term.strictImplicitBinder";
@@ -4085,9 +4081,7 @@ pub fn ensure_no_unassigned_m_vars_at_inductives(
     Ok(())
 }
 
-static_names! {
-    CALL_SUFFIX = "call";
-}
+names! { CALL_SUFFIX = "call"; }
 
 /// `withLocalDeclsDND decls k` in `MetaM`: one default-binder local per (name, type), each in the
 /// context of the previous ones.
@@ -4631,9 +4625,7 @@ pub fn elab_mutual_inductive(
     Ok(())
 }
 
-static_names! {
-    REC_NAME = "rec";
-}
+names! { REC_NAME = "rec"; }
 
 /// An `IO` error lifted into `CoreM` (`liftIOCore`): an error at the current ref with the error's
 /// text.
@@ -4925,7 +4917,7 @@ fn with_used_t<T>(
     term::with_meta_ctx(m, &ctx, move |m| k(m, vars))
 }
 
-static_names! {
+names! {
     PARSER_CMD_DECL_MODIFIERS = "Lean.Parser.Command.declModifiers";
     PARSER_CMD_NONCOMPUTABLE = "Lean.Parser.Command.noncomputable";
     PARSER_CMD_PROTECTED = "Lean.Parser.Command.protected";
@@ -5005,7 +4997,7 @@ pub fn apply_computed_fields(
     if ind_views.iter().all(|v| v.computed_fields().is_empty()) {
         return Ok(());
     }
-    let null_kind = name_of("null");
+    let null_kind = name_of(name!("null"));
     let mut computed_fields: Vec<Prod<Name, LArray<Name>>> = Vec::new();
     let mut computed_field_defs: Vec<Syntax> = Vec::new();
     for ind_view in ind_views.iter() {

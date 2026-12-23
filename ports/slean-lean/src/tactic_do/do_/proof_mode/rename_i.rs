@@ -10,13 +10,12 @@ use crate::tactic::runtime::{TacticOps, TacticResult};
 use crate::tactic_do::do_::proof_mode::basic::m_start_main_goal;
 use crate::tactic_do::do_::proof_mode::m_goal::{mgoal_rename_inaccessible_hyps, mgoal_to_expr};
 use crate::tactic_do::util::{arg, args, is_of_kind, meta, mk_synthetic_opaque, mvar_id_bang};
-use crate::tactic_do_name;
 use lean_types::List;
 use lean_types::init::prelude::Syntax;
 use lean_types::monad::TacticM;
 use lean_types::prelude::*;
 
-tactic_do_name! { KIND_MRENAME_I = "Lean.Parser.Tactic.mrenameI" }
+names! { KIND_MRENAME_I = "Lean.Parser.Tactic.mrenameI"; }
 
 /// `elabMRenameI`: `mrename_i x₁ … xₙ`.
 pub fn elab_m_rename_i(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {

@@ -567,7 +567,7 @@ pub fn inst_inhabited_package() -> Obj {
 )]
 #[lean_obj::lean_export("Lake.instTypeNamePostUpdateHookDecl", module = "Lake.Config.Package")]
 pub fn inst_type_name_post_update_hook_decl() -> Obj {
-    crate::util::insts::dotted("Lake.PostUpdateHookDecl").into_obj()
+    lean_name!("Lake.PostUpdateHookDecl").into_obj()
 }
 
 // ----- The instances' lambdas (the closures' code, exported for the instance paps).

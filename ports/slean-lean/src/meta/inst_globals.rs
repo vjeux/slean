@@ -20,7 +20,7 @@ use lean_types::init::data::format::basic::Format;
 use lean_types::lean::meta::discr_tree::types::{Key, KeyView};
 use lean_types::lean::to_expr::ToExpr;
 
-crate::static_name! {
+names! {
     N_KEY = "Lean.Meta.DiscrTree.Key";
     N_KEY_CONST = "Lean.Meta.DiscrTree.Key.const";
     N_KEY_FVAR = "Lean.Meta.DiscrTree.Key.fvar";

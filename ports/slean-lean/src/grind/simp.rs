@@ -9,7 +9,6 @@
 use crate::grind::goal_types::push_to_new_facts;
 use crate::grind::handles::{Res, core, grind, instantiate_mvars, meta, sym, trace, trace_goal};
 use crate::m;
-use crate::name;
 use lean_obj::Nat;
 use lean_types::List;
 use lean_types::lean::expr::Expr;
@@ -19,10 +18,10 @@ use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultAp
 use lean_types::monad::{GoalM, GrindM};
 use lean_types::prelude::*;
 
-name! {
-    CLS_SIMP = "grind.simp",
-    CLS_DEBUG_PUSH_NEW_FACT = "grind.debug.pushNewFact",
-    EQ_MP = "Eq.mp",
+names! {
+    CLS_SIMP = "grind.simp";
+    CLS_DEBUG_PUSH_NEW_FACT = "grind.debug.pushNewFact";
+    EQ_MP = "Eq.mp";
 }
 
 /// `{ s with simp := {} }`'s `modifyGet`: the grind state's `Simp.State`, an empty one left in

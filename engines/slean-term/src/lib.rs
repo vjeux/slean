@@ -75,13 +75,13 @@ pub use mdata::{
 };
 pub use node::{
     Cold, ExprKind, ExprNode, ExprView, HAS_EXPR_MVAR, HAS_FVAR, HAS_LEVEL_MVAR, HAS_LEVEL_PARAM,
-    LEVEL_HAS_MVAR, LEVEL_HAS_PARAM, LevelKind, LevelNode, LevelView, NameNode, NameView, NodeEnv,
-    RowCheck, SUPPORT_MAX_RANGE, Shape,
+    LEVEL_HAS_MVAR, LEVEL_HAS_PARAM, LevelKind, LevelNode, LevelView, NameNode, NameNumber,
+    NameView, NodeEnv, RowCheck, SUPPORT_MAX_RANGE, Shape, is_big_name_number,
 };
 pub use slean_base::number::{Integer, Natural};
 pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store};
 pub use subst_memo::{Subst, SubstMemo};
-pub use terms::{Terms, TermsMut, big_nat_hash, levels_hash_flags_with, name_from_dotted};
+pub use terms::{Terms, TermsMut, big_nat_hash, levels_hash_flags_with};
 pub use zeroed::{ZeroAtomic, zeroed_atomics};
 
 /// The number of entry `at` of an array whose entries have 32-bit numbers below `most`: `None` from

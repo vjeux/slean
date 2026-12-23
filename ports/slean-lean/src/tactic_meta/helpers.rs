@@ -27,7 +27,7 @@ macro_rules! const_exprs {
         static $id: lean_obj::statics::LeanLazy<lean_types::lean::expr::Expr> =
             lean_obj::statics::LeanLazy::new(|| {
                 <lean_types::lean::expr::Expr as lean_types::lean::expr::ExprApi>::r#const(
-                    crate::sym::names::make($s),
+                    $crate::lean_name!($s),
                     lean_types::List::nil(),
                 )
             });

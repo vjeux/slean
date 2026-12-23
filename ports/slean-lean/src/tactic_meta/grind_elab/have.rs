@@ -7,7 +7,6 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::m;
-use crate::name;
 use crate::tactic::syntax::{arg, get_id, num_args};
 use crate::tactic_meta::grind_elab::basic::{
     get_goals, lift_action_core, lift_grind_m, set_goals, throw_no_goals_to_be_solved,
@@ -30,9 +29,7 @@ use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::monad::GrindTacticM;
 use lean_types::prelude::*;
 
-name! {
-    THIS = "this",
-}
+names! { THIS = "this"; }
 
 /// `elabTerm stx expectedType? mayPostpone`: `stx` elaborated in the main goal's context (errors
 /// become `sorry` only with recovery), its synthetic metavariables synthesized.
@@ -151,13 +148,13 @@ pub fn eval_have_silent(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     })
 }
 
-name! {
-    K_GRIND_HAVE = "Lean.Parser.Tactic.Grind.have",
-    K_LET_DECL = "Lean.Parser.Term.letDecl",
-    K_TERM_HAVE = "Lean.Parser.Term.have",
-    K_LET_CONFIG = "Lean.Parser.Term.letConfig",
-    K_NULL = "null",
-    FALSE = "False",
+names! {
+    K_GRIND_HAVE = "Lean.Parser.Tactic.Grind.have";
+    K_LET_DECL = "Lean.Parser.Term.letDecl";
+    K_TERM_HAVE = "Lean.Parser.Term.have";
+    K_LET_CONFIG = "Lean.Parser.Term.letConfig";
+    K_NULL = "null";
+    FALSE = "False";
 }
 
 /// `evalHave`: `have decl` elaborated as the term `have decl; False`, its declaration asserted

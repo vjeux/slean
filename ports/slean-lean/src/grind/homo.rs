@@ -8,17 +8,12 @@
 
 use crate::grind::handles::Res;
 use crate::m;
-use crate::name;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::Prod;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
-
-name! {}
-
-crate::name! {}
 
 /// `mkHomoPredInstances e` (`Homo.lean`): the `[grind hom_pred]` theorems of `e`'s head, each
 /// applied to `e`'s trailing arguments (those that fail to elaborate skipped), with their types.
@@ -91,11 +86,10 @@ pub fn entry_mk_homo_pred_instances(
         .collect())
 }
 
-crate::name! {
-    VH_EQ = "Eq",
-    VH_IFF = "Iff",
-    VH_NOT = "Not",
-}
+names! {
+VH_EQ = "Eq";
+VH_IFF = "Iff";
+VH_NOT = "Not";}
 
 /// `validateHomoTheorem declName` (`Homo.lean`): every non-instance parameter of a `[grind hom]`
 /// theorem is determined by its left-hand side (occurs in it, or in the type of a parameter that

@@ -11,6 +11,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 
 type Res<T> = Result<T, Exception>;
 
@@ -428,26 +429,29 @@ fn library_start(decl_names: &lean_obj::LArray<Name>) -> Option<u64> {
     type Start = (lean_obj::Shared<Name>, u64);
     static STARTS: OnceLock<[Start; 5]> = OnceLock::new();
     let starts = STARTS.get_or_init(|| {
-        let public = |n: &str| crate::data::names::name_dotted(n);
+        let public = |n: NameLit| crate::data::names::of(n);
         [
-            (public("Lean.Meta.MatcherApp.addArg"), 13),
-            (public("Lean.Firefox.Profile.serve"), 48),
+            (public(name!("Lean.Meta.MatcherApp.addArg")), 13),
+            (public(name!("Lean.Firefox.Profile.serve")), 48),
             (
                 private_name(
-                    "Lean.Meta.WrapInstance",
-                    "Lean.Meta.wrapInstance.go._unsafe_rec",
+                    name!("Lean.Meta.WrapInstance"),
+                    name!("Lean.Meta.wrapInstance.go._unsafe_rec"),
                 ),
                 108,
             ),
             (
                 private_name(
-                    "Std.Http.Server.Connection",
-                    "Std.Http.Server.Connection.buildPollSources",
+                    name!("Std.Http.Server.Connection"),
+                    name!("Std.Http.Server.Connection.buildPollSources"),
                 ),
                 36,
             ),
             (
-                private_name("Std.Http.Test.Helpers", "Std.Http.Internal.Test.sendRaw"),
+                private_name(
+                    name!("Std.Http.Test.Helpers"),
+                    name!("Std.Http.Internal.Test.sendRaw"),
+                ),
                 635,
             ),
         ]

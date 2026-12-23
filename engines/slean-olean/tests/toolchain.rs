@@ -6,6 +6,7 @@ use slean_olean::decode::{ConstantInfo, Decoder};
 use slean_olean::image::check_child;
 use slean_olean::term::TermsSink;
 use slean_olean::{Image, ModuleData, Ptr};
+use slean_term::decl::{InductiveVal, QuotVal};
 use slean_term::{Store, Terms};
 use std::path::PathBuf;
 
@@ -214,7 +215,11 @@ fn prelude_contents() {
     let md = ModuleData::read(&img, img.root()).unwrap();
     assert!(md.is_module);
     assert!(md.imports.is_empty());
-    assert!(md.entries_of(&img, "Lean.IR.declMapExt").unwrap().is_some());
+    assert!(
+        md.entries_of(&img, slean_base::name!("Lean.IR.declMapExt"))
+            .unwrap()
+            .is_some()
+    );
     let store = Store::new();
     let mut b = store.builder();
     let mut sink = TermsSink(&mut b);
@@ -223,13 +228,13 @@ fn prelude_contents() {
     for &c in &md.constants {
         let ci = dec.constant(c).unwrap();
         match ci {
-            ConstantInfo::Induct {
-                ref cv,
+            ConstantInfo::Induct(InductiveVal {
+                cval: ref cv,
                 num_params,
                 ref ctors,
                 is_rec,
                 ..
-            } if dec.sink.0.name_to_string(cv.name) == "Nat" => {
+            }) if dec.sink.0.name_to_string(cv.name) == "Nat" => {
                 assert_eq!(num_params, 0);
                 assert!(is_rec);
                 let ctors: Vec<_> = ctors
@@ -239,7 +244,9 @@ fn prelude_contents() {
                 assert_eq!(ctors, ["Nat.zero", "Nat.succ"]);
                 found += 1;
             }
-            ConstantInfo::Quot { ref cv, .. } if dec.sink.0.name_to_string(cv.name) == "Quot" => {
+            ConstantInfo::Quot(QuotVal { cval: ref cv, .. })
+                if dec.sink.0.name_to_string(cv.name) == "Quot" =>
+            {
                 found += 1;
             }
             _ => {}

@@ -4,7 +4,7 @@
 
 use crate::format::{ConstRow, ModuleRow, NONE, Ref, SectionKind, ValueRow, ref32};
 use crate::raw::Error;
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_base::hash::{FNV1A_OFFSET, fold};
 use std::collections::hash_map::Entry;
 

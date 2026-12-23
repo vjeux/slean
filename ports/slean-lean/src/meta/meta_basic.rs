@@ -270,9 +270,7 @@ pub fn use_eta_struct(m: &MetaM<'_>, induct_name: &Name) -> bool {
 // ---------------------------------------------------------------------------------------------
 // `isDefEq` entry points and postponed universe constraints.
 
-crate::static_name! {
-    C_POSTPONED = "Meta.isLevelDefEq.postponed";
-}
+names! { C_POSTPONED = "Meta.isLevelDefEq.postponed"; }
 
 type Postponed = lean_types::lean::data::persistent_array::PersistentArray<
     lean_types::lean::meta::basic::PostponedEntry,

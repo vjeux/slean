@@ -71,7 +71,7 @@ fn is_main(n: &Name) -> bool {
     }
 }
 
-crate::static_name! {
+names! {
     EXPORT = "export";
     LEAN_EXPORT_ATTR = "Lean.exportAttr";
 }

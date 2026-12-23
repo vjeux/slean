@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-base = { path = "../slean-base" }
 slean-olean = { path = "../slean-olean" }
 slean-olean-abi = { path = "../slean-olean-abi" }
 slean-lean = { path = "../../ports/slean-lean" }

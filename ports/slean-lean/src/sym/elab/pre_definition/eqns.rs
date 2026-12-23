@@ -495,9 +495,7 @@ pub fn find_match_to_split_q(
     None
 }
 
-crate::name! {
-    WELL_FOUNDED_FIX = "WellFounded.fix",
-}
+names! { WELL_FOUNDED_FIX = "WellFounded.fix"; }
 
 /// `shouldUseSimpMatch e`.
 #[lean_obj::lean_export(
@@ -528,9 +526,9 @@ pub fn entry_find_match_to_split_q(
     lean_types::Option::from_option(r)
 }
 
-crate::name! {
-    ELAB_DEFINITION = "Elab.definition",
-    NAMED_PATTERN = "namedPattern",
+names! {
+    ELAB_DEFINITION = "Elab.definition";
+    NAMED_PATTERN = "namedPattern";
 }
 
 /// `simpEqnType.collect e`: the equation proofs bound by `namedPattern`s in `e`.
@@ -753,9 +751,7 @@ pub fn entry_save_eqn_collect_deps(
     Ok(lean_types::Prod::new(s, LArray::from_vec(v)))
 }
 
-crate::name! {
-    ELAB_DEFINITION_EQNS = "Elab.definition.eqns",
-}
+names! { ELAB_DEFINITION_EQNS = "Elab.definition.eqns"; }
 
 /// The declarations of a local context, in order (gaps skipped).
 pub(crate) fn lctx_decls_pub(
@@ -904,9 +900,7 @@ pub fn entry_mk_eqn_types(
 
 use lean_obj::Value as _;
 
-crate::name! {
-    BACKWARD_EQNS_NONRECURSIVE = "backward.eqns.nonrecursive",
-}
+names! { BACKWARD_EQNS_NONRECURSIVE = "backward.eqns.nonrecursive"; }
 
 /// `withEqnOptions declName x` (Lean's compiled wrapper) around the Rust action `x` over the Lean
 /// values `caps` (the closure's captures, spec 003 FR13).
@@ -1127,9 +1121,7 @@ pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Opt
     })
 }
 
-crate::name! {
-    BACKWARD_EQNS_DEEP_RECURSIVE_SPLIT = "backward.eqns.deepRecursiveSplit",
-}
+names! { BACKWARD_EQNS_DEEP_RECURSIVE_SPLIT = "backward.eqns.deepRecursiveSplit"; }
 
 /// `splitMatch? mvarId declNames`: the goal split at the first matcher application
 /// `findMatchToSplit?` picks that `Split.splitMatch` can split (the ones it cannot are skipped),

@@ -19,7 +19,7 @@ pub fn has_unbox_attr(env: LeanEnvironment, n: Name) -> bool {
     )
 }
 
-crate::static_name! {
+names! {
     UNBOX = "unbox";
     LEAN_IR_UNBOX_RESULT_UNBOX_ATTR = "Lean.IR.UnboxResult.unboxAttr";
 }

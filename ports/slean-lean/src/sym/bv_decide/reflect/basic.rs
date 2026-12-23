@@ -19,42 +19,42 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    BITVEC_OF_NAT = "BitVec.ofNat",
-    EQ_REFL = "Eq.refl",
-    NAT = "Nat",
-    BIN_AND = "Std.Tactic.BVDecide.BVBinOp.and",
-    BIN_OR = "Std.Tactic.BVDecide.BVBinOp.or",
-    BIN_XOR = "Std.Tactic.BVDecide.BVBinOp.xor",
-    BIN_ADD = "Std.Tactic.BVDecide.BVBinOp.add",
-    BIN_MUL = "Std.Tactic.BVDecide.BVBinOp.mul",
-    BIN_UDIV = "Std.Tactic.BVDecide.BVBinOp.udiv",
-    BIN_UMOD = "Std.Tactic.BVDecide.BVBinOp.umod",
-    UN_NOT = "Std.Tactic.BVDecide.BVUnOp.not",
-    UN_ROTATE_LEFT = "Std.Tactic.BVDecide.BVUnOp.rotateLeft",
-    UN_ROTATE_RIGHT = "Std.Tactic.BVDecide.BVUnOp.rotateRight",
-    UN_ASR_CONST = "Std.Tactic.BVDecide.BVUnOp.arithShiftRightConst",
-    UN_REVERSE = "Std.Tactic.BVDecide.BVUnOp.reverse",
-    UN_CLZ = "Std.Tactic.BVDecide.BVUnOp.clz",
-    UN_CPOP = "Std.Tactic.BVDecide.BVUnOp.cpop",
-    E_VAR = "Std.Tactic.BVDecide.BVExpr.var",
-    E_CONST = "Std.Tactic.BVDecide.BVExpr.const",
-    E_BIN = "Std.Tactic.BVDecide.BVExpr.bin",
-    E_UN = "Std.Tactic.BVDecide.BVExpr.un",
-    E_APPEND = "Std.Tactic.BVDecide.BVExpr.append",
-    E_REPLICATE = "Std.Tactic.BVDecide.BVExpr.replicate",
-    E_EXTRACT = "Std.Tactic.BVDecide.BVExpr.extract",
-    E_SHIFT_LEFT = "Std.Tactic.BVDecide.BVExpr.shiftLeft",
-    E_SHIFT_RIGHT = "Std.Tactic.BVDecide.BVExpr.shiftRight",
-    E_ARITH_SHIFT_RIGHT = "Std.Tactic.BVDecide.BVExpr.arithShiftRight",
-    PRED_EQ = "Std.Tactic.BVDecide.BVBinPred.eq",
-    PRED_ULT = "Std.Tactic.BVDecide.BVBinPred.ult",
-    GATE_AND = "Std.Tactic.BVDecide.Gate.and",
-    GATE_XOR = "Std.Tactic.BVDecide.Gate.xor",
-    GATE_BEQ = "Std.Tactic.BVDecide.Gate.beq",
-    GATE_OR = "Std.Tactic.BVDecide.Gate.or",
-    P_BIN = "Std.Tactic.BVDecide.BVPred.bin",
-    P_GET_LSBD = "Std.Tactic.BVDecide.BVPred.getLsbD",
+names! {
+    BITVEC_OF_NAT = "BitVec.ofNat";
+    EQ_REFL = "Eq.refl";
+    NAT = "Nat";
+    BIN_AND = "Std.Tactic.BVDecide.BVBinOp.and";
+    BIN_OR = "Std.Tactic.BVDecide.BVBinOp.or";
+    BIN_XOR = "Std.Tactic.BVDecide.BVBinOp.xor";
+    BIN_ADD = "Std.Tactic.BVDecide.BVBinOp.add";
+    BIN_MUL = "Std.Tactic.BVDecide.BVBinOp.mul";
+    BIN_UDIV = "Std.Tactic.BVDecide.BVBinOp.udiv";
+    BIN_UMOD = "Std.Tactic.BVDecide.BVBinOp.umod";
+    UN_NOT = "Std.Tactic.BVDecide.BVUnOp.not";
+    UN_ROTATE_LEFT = "Std.Tactic.BVDecide.BVUnOp.rotateLeft";
+    UN_ROTATE_RIGHT = "Std.Tactic.BVDecide.BVUnOp.rotateRight";
+    UN_ASR_CONST = "Std.Tactic.BVDecide.BVUnOp.arithShiftRightConst";
+    UN_REVERSE = "Std.Tactic.BVDecide.BVUnOp.reverse";
+    UN_CLZ = "Std.Tactic.BVDecide.BVUnOp.clz";
+    UN_CPOP = "Std.Tactic.BVDecide.BVUnOp.cpop";
+    E_VAR = "Std.Tactic.BVDecide.BVExpr.var";
+    E_CONST = "Std.Tactic.BVDecide.BVExpr.const";
+    E_BIN = "Std.Tactic.BVDecide.BVExpr.bin";
+    E_UN = "Std.Tactic.BVDecide.BVExpr.un";
+    E_APPEND = "Std.Tactic.BVDecide.BVExpr.append";
+    E_REPLICATE = "Std.Tactic.BVDecide.BVExpr.replicate";
+    E_EXTRACT = "Std.Tactic.BVDecide.BVExpr.extract";
+    E_SHIFT_LEFT = "Std.Tactic.BVDecide.BVExpr.shiftLeft";
+    E_SHIFT_RIGHT = "Std.Tactic.BVDecide.BVExpr.shiftRight";
+    E_ARITH_SHIFT_RIGHT = "Std.Tactic.BVDecide.BVExpr.arithShiftRight";
+    PRED_EQ = "Std.Tactic.BVDecide.BVBinPred.eq";
+    PRED_ULT = "Std.Tactic.BVDecide.BVBinPred.ult";
+    GATE_AND = "Std.Tactic.BVDecide.Gate.and";
+    GATE_XOR = "Std.Tactic.BVDecide.Gate.xor";
+    GATE_BEQ = "Std.Tactic.BVDecide.Gate.beq";
+    GATE_OR = "Std.Tactic.BVDecide.Gate.or";
+    P_BIN = "Std.Tactic.BVDecide.BVPred.bin";
+    P_GET_LSBD = "Std.Tactic.BVDecide.BVPred.getLsbD";
 }
 
 fn c(n: &Name) -> Expr {
@@ -272,7 +272,7 @@ pub fn lookup(m: &mut ReifyM<'_>, e: &Expr, width: &Nat, synthetic: bool) -> Res
         return Ok(atom.atom_number().clone());
     }
     use crate::core::rt::message::{MessageData, of_expr, of_str, of_text};
-    crate::name! { META_TACTIC_BV = "Meta.Tactic.bv" }
+    names! { META_TACTIC_BV = "Meta.Tactic.bv"; }
     crate::core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
         let w = of_text(&width.to_string());
         let syn = of_text(if synthetic { "true" } else { "false" });
@@ -354,9 +354,9 @@ pub fn entry_lemma_add_lemma(m: &mut LemmaM<'_>, lemma: SatAtBVLogical) -> Res<(
 
 // ----- Running `M` and `LemmaM`, and the atoms' assignment
 
-crate::name! {
-    PACKED_BIT_VEC = "Std.Tactic.BVDecide.BVExpr.PackedBitVec",
-    PACKED_BIT_VEC_MK = "Std.Tactic.BVDecide.BVExpr.PackedBitVec.mk",
+names! {
+    PACKED_BIT_VEC = "Std.Tactic.BVDecide.BVExpr.PackedBitVec";
+    PACKED_BIT_VEC_MK = "Std.Tactic.BVDecide.BVExpr.PackedBitVec.mk";
 }
 
 /// `({} : State)`: no atoms and no caches.
@@ -501,21 +501,21 @@ pub fn entry_atoms_assignment(m: &mut ReifyM<'_>) -> Res<Expr> {
 // ---------------------------------------------------------------------------------------------
 // The `ToExpr` instances, as the compiled ones hold them: closures over the exported lambdas.
 
-crate::name! {
-    T_BIN_OP = "Std.Tactic.BVDecide.BVBinOp",
-    T_UN_OP = "Std.Tactic.BVDecide.BVUnOp",
-    T_BV_EXPR = "Std.Tactic.BVDecide.BVExpr",
-    T_BIN_PRED = "Std.Tactic.BVDecide.BVBinPred",
-    T_GATE = "Std.Tactic.BVDecide.Gate",
-    T_BV_PRED = "Std.Tactic.BVDecide.BVPred",
-    T_BOOL_EXPR = "Std.Tactic.BVDecide.BoolExpr",
-    B_LITERAL = "Std.Tactic.BVDecide.BoolExpr.literal",
-    B_CONST = "Std.Tactic.BVDecide.BoolExpr.const",
-    B_NOT = "Std.Tactic.BVDecide.BoolExpr.not",
-    B_GATE = "Std.Tactic.BVDecide.BoolExpr.gate",
-    B_ITE = "Std.Tactic.BVDecide.BoolExpr.ite",
-    BOOL_TRUE = "Bool.true",
-    BOOL_FALSE = "Bool.false",
+names! {
+    T_BIN_OP = "Std.Tactic.BVDecide.BVBinOp";
+    T_UN_OP = "Std.Tactic.BVDecide.BVUnOp";
+    T_BV_EXPR = "Std.Tactic.BVDecide.BVExpr";
+    T_BIN_PRED = "Std.Tactic.BVDecide.BVBinPred";
+    T_GATE = "Std.Tactic.BVDecide.Gate";
+    T_BV_PRED = "Std.Tactic.BVDecide.BVPred";
+    T_BOOL_EXPR = "Std.Tactic.BVDecide.BoolExpr";
+    B_LITERAL = "Std.Tactic.BVDecide.BoolExpr.literal";
+    B_CONST = "Std.Tactic.BVDecide.BoolExpr.const";
+    B_NOT = "Std.Tactic.BVDecide.BoolExpr.not";
+    B_GATE = "Std.Tactic.BVDecide.BoolExpr.gate";
+    B_ITE = "Std.Tactic.BVDecide.BoolExpr.ite";
+    BOOL_TRUE = "Bool.true";
+    BOOL_FALSE = "Bool.false";
 }
 
 lean_obj::import! {

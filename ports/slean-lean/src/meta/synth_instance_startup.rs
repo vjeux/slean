@@ -6,21 +6,17 @@
 use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::options::Option as LeanOption;
+use slean_base::names::NameLit;
 
 /// The option's name and its `decl_name%`, in `namespace Lean.Meta`.
 fn option(
-    name: &str,
+    name: NameLit,
 ) -> (
     lean_types::init::prelude::Name,
     lean_types::init::prelude::Name,
 ) {
-    let parts: Vec<&str> = name.split('.').collect();
-    let mut r = vec!["Lean", "Meta"];
-    r.extend_from_slice(&parts);
-    (
-        crate::core::rt::names::name(&parts),
-        crate::core::rt::names::name(&r),
-    )
+    let of_lean = lean_types::names::append(lean_name!("Lean.Meta"), name);
+    (crate::data::names::of(name), of_lean)
 }
 
 /// `register_builtin_option synthInstance.maxHeartbeats : Nat`.
@@ -30,7 +26,7 @@ fn option(
     boxed
 )]
 pub fn init_fn_synth_instance_max_heartbeats() -> Result<LeanOption<Obj>, IoError> {
-    let (n, r) = option("synthInstance.maxHeartbeats");
+    let (n, r) = option(name!("synthInstance.maxHeartbeats"));
     crate::data::data::options::register_builtin_nat_option(
         n,
         lean_obj::Nat::from_u64(20000),
@@ -46,7 +42,7 @@ pub fn init_fn_synth_instance_max_heartbeats() -> Result<LeanOption<Obj>, IoErro
     boxed
 )]
 pub fn init_fn_synth_instance_max_size() -> Result<LeanOption<Obj>, IoError> {
-    let (n, r) = option("synthInstance.maxSize");
+    let (n, r) = option(name!("synthInstance.maxSize"));
     crate::data::data::options::register_builtin_nat_option(
         n,
         lean_obj::Nat::from_u64(128),
@@ -62,7 +58,7 @@ pub fn init_fn_synth_instance_max_size() -> Result<LeanOption<Obj>, IoError> {
     boxed
 )]
 pub fn init_fn_backward_synth_instance_canon_instances() -> Result<LeanOption<Obj>, IoError> {
-    let (n, r) = option("backward.synthInstance.canonInstances");
+    let (n, r) = option(name!("backward.synthInstance.canonInstances"));
     crate::data::data::options::register_builtin_bool_option(
         n,
         true,
@@ -78,7 +74,7 @@ pub fn init_fn_backward_synth_instance_canon_instances() -> Result<LeanOption<Ob
     boxed
 )]
 pub fn init_fn_trace_meta_synth_instance() -> Result<LeanOption<Obj>, IoError> {
-    let (n, r) = option("trace.Meta.synthInstance");
+    let (n, r) = option(name!("trace.Meta.synthInstance"));
     crate::data::data::options::register_builtin_bool_option(
         n,
         false,
@@ -101,23 +97,16 @@ pub fn init_fn_trace_classes() -> Result<Obj, IoError> {
         1794694641,
         2,
     );
-    for (class, inherited) in [
-        ("Meta.synthPending", false),
-        ("Meta.synthInstance.apply", true),
-        ("Meta.synthInstance.instances", true),
-        ("Meta.synthInstance.tryResolve", true),
-        ("Meta.synthInstance.answer", true),
-        ("Meta.synthInstance.resume", true),
-        ("Meta.synthInstance.unusedArgs", false),
-        ("Meta.synthInstance.newAnswer", false),
-        ("Meta.synthInstance.cache", false),
-    ] {
-        let parts: Vec<&str> = class.split('.').collect();
-        crate::data::util::trace::register_trace_class(
-            lean_obj::Shared::new(crate::core::rt::names::name(&parts)).into_inner(),
-            inherited,
-            r.clone(),
-        )?;
-    }
-    Ok(Obj::boxed(0))
+    let classes = [
+        (name!("Meta.synthPending"), false),
+        (name!("Meta.synthInstance.apply"), true),
+        (name!("Meta.synthInstance.instances"), true),
+        (name!("Meta.synthInstance.tryResolve"), true),
+        (name!("Meta.synthInstance.answer"), true),
+        (name!("Meta.synthInstance.resume"), true),
+        (name!("Meta.synthInstance.unusedArgs"), false),
+        (name!("Meta.synthInstance.newAnswer"), false),
+        (name!("Meta.synthInstance.cache"), false),
+    ];
+    crate::core::rt::trace::register_trace_classes(&classes, r)
 }

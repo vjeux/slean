@@ -139,7 +139,7 @@ pub fn register_failed_to_infer_binder_type_info(
 }
 
 /// `registerFailedToInferBinderTypeInfo` for the binder `id` at `ref` in the local context
-/// `lctx` (the native elaborator's binders register theirs on commit, spec 027 FR28).
+/// `lctx`.
 pub(crate) fn register_binder_type_infos(
     m: &mut TermM<'_>,
     r#type: Expr,

@@ -821,7 +821,7 @@ fn proof_fn_with<F>(caps: Vec<Obj>, f: F) -> Obj
 where
     F: Fn(&mut OmegaM<'_>, &[Obj]) -> Result<Expr, Obj> + Send + Sync + 'static,
 {
-    // In a caching run, recorded with its content ([`super::proof_cache::proof_digest`]).
+    // In a caching run, recorded with its content ([`super::proof_cache::proof_number`]).
     let site = std::any::TypeId::of::<F>();
     let recorded = super::proof_cache::active().then(|| caps.clone());
     let f = move |m: &mut OmegaM<'_>, caps: &[Obj]| shared_proof(m, caps, &f);
@@ -856,7 +856,7 @@ where
     let Some(atoms) = super::omega_m::atoms_key(m) else {
         return f(m, caps);
     };
-    let Some(content) = super::proof_cache::proof_digest(std::any::TypeId::of::<F>(), caps) else {
+    let Some(content) = super::proof_cache::proof_number(std::any::TypeId::of::<F>(), caps) else {
         return f(m, caps);
     };
     let key = super::proof_cache::Key::Proof(content, atoms);

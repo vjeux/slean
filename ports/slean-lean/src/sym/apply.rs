@@ -18,9 +18,7 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    AUX_PREFIX = "_sym_pre",
-}
+names! { AUX_PREFIX = "_sym_pre"; }
 
 /// `mkResultPos pattern`: the arguments that become new goals, the non-dependent ones first
 /// (instances and arguments occurring in the pattern excluded).

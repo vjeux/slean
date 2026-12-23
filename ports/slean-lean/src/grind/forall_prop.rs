@@ -12,7 +12,6 @@ use crate::grind::meta_calls::infer_type;
 use crate::grind::meta_calls::mk_eq_refl;
 use crate::grind::meta_calls::{get_level, is_prop};
 use crate::m;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
@@ -28,24 +27,24 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_rt::containers::PersistentArrayExt;
 
-name! {
-    CLS_FORALL = "grind.debug.forallPropagator",
-    CLS_EQ_RESOLUTION = "grind.eqResolution",
-    FORALL_PROPAGATOR = "Lean.Grind.forall_propagator",
-    IMP_EQ_OF_EQ_FALSE_LEFT = "Lean.Grind.imp_eq_of_eq_false_left",
-    IMP_EQ_OF_EQ_TRUE_LEFT = "Lean.Grind.imp_eq_of_eq_true_left",
-    IMP_EQ_OF_EQ_TRUE_RIGHT = "Lean.Grind.imp_eq_of_eq_true_right",
-    EQ_FALSE_OF_IMP_EQ_TRUE = "Lean.Grind.eq_false_of_imp_eq_true",
-    EQ_TRUE_OF_IMP_EQ_FALSE = "Lean.Grind.eq_true_of_imp_eq_false",
-    EQ_FALSE_OF_IMP_EQ_FALSE = "Lean.Grind.eq_false_of_imp_eq_false",
-    OF_FORALL_EQ_FALSE = "Lean.Grind.of_forall_eq_false",
-    FORALL_NOT_OF_NOT_EXISTS = "forall_not_of_not_exists",
-    EXISTS = "Exists",
-    NOT = "Not",
-    EQ_TRUE = "eq_true",
-    EQ_MP = "Eq.mp",
-    LOCAL = "local",
-    X = "x",
+names! {
+    CLS_FORALL = "grind.debug.forallPropagator";
+    CLS_EQ_RESOLUTION = "grind.eqResolution";
+    FORALL_PROPAGATOR = "Lean.Grind.forall_propagator";
+    IMP_EQ_OF_EQ_FALSE_LEFT = "Lean.Grind.imp_eq_of_eq_false_left";
+    IMP_EQ_OF_EQ_TRUE_LEFT = "Lean.Grind.imp_eq_of_eq_true_left";
+    IMP_EQ_OF_EQ_TRUE_RIGHT = "Lean.Grind.imp_eq_of_eq_true_right";
+    EQ_FALSE_OF_IMP_EQ_TRUE = "Lean.Grind.eq_false_of_imp_eq_true";
+    EQ_TRUE_OF_IMP_EQ_FALSE = "Lean.Grind.eq_true_of_imp_eq_false";
+    EQ_FALSE_OF_IMP_EQ_FALSE = "Lean.Grind.eq_false_of_imp_eq_false";
+    OF_FORALL_EQ_FALSE = "Lean.Grind.of_forall_eq_false";
+    FORALL_NOT_OF_NOT_EXISTS = "forall_not_of_not_exists";
+    EXISTS = "Exists";
+    NOT = "Not";
+    EQ_TRUE = "eq_true";
+    EQ_MP = "Eq.mp";
+    LOCAL = "local";
+    X = "x";
 }
 
 fn c(n: &Name) -> Expr {
@@ -501,30 +500,30 @@ pub fn add_forall_simproc(
 // The `simpForall` and `simpExists` simprocs.
 // ---------------------------------------------------------------------------------------------
 
-name! {
-    SP_TRUE = "True",
-    SP_FALSE = "False",
-    SP_TRUE_INTRO = "True.intro",
-    SP_OR = "Or",
-    SP_AND = "And",
-    SP_NONEMPTY = "Nonempty",
-    SP_TRUE_IMP_EQ = "Lean.Grind.true_imp_eq",
-    SP_FALSE_IMP_EQ = "Lean.Grind.false_imp_eq",
-    SP_IMP_TRUE_EQ = "Lean.Grind.imp_true_eq",
-    SP_IMP_FALSE_EQ = "Lean.Grind.imp_false_eq",
-    SP_IMP_SELF_EQ = "Lean.Grind.imp_self_eq",
-    SP_FORALL_IMP_EQ_OR = "Lean.Grind.forall_imp_eq_or",
-    SP_FORALL_AND = "Lean.Grind.forall_and",
-    SP_FORALL_TRUE = "Lean.Grind.forall_true",
-    SP_FORALL_FALSE = "forall_false",
-    SP_FORALL_FORALL_OR = "Lean.Grind.forall_forall_or",
-    SP_FORALL_OR_FORALL = "Lean.Grind.forall_or_forall",
-    SP_EXISTS_OR = "Lean.Grind.exists_or",
-    SP_EXISTS_AND_LEFT = "Lean.Grind.exists_and_left",
-    SP_EXISTS_AND_RIGHT = "Lean.Grind.exists_and_right",
-    SP_EXISTS_PROP = "Lean.Grind.exists_prop",
-    SP_EXISTS_CONST = "Lean.Grind.exists_const",
-    SP_A = "a",
+names! {
+    SP_TRUE = "True";
+    SP_FALSE = "False";
+    SP_TRUE_INTRO = "True.intro";
+    SP_OR = "Or";
+    SP_AND = "And";
+    SP_NONEMPTY = "Nonempty";
+    SP_TRUE_IMP_EQ = "Lean.Grind.true_imp_eq";
+    SP_FALSE_IMP_EQ = "Lean.Grind.false_imp_eq";
+    SP_IMP_TRUE_EQ = "Lean.Grind.imp_true_eq";
+    SP_IMP_FALSE_EQ = "Lean.Grind.imp_false_eq";
+    SP_IMP_SELF_EQ = "Lean.Grind.imp_self_eq";
+    SP_FORALL_IMP_EQ_OR = "Lean.Grind.forall_imp_eq_or";
+    SP_FORALL_AND = "Lean.Grind.forall_and";
+    SP_FORALL_TRUE = "Lean.Grind.forall_true";
+    SP_FORALL_FALSE = "forall_false";
+    SP_FORALL_FORALL_OR = "Lean.Grind.forall_forall_or";
+    SP_FORALL_OR_FORALL = "Lean.Grind.forall_or_forall";
+    SP_EXISTS_OR = "Lean.Grind.exists_or";
+    SP_EXISTS_AND_LEFT = "Lean.Grind.exists_and_left";
+    SP_EXISTS_AND_RIGHT = "Lean.Grind.exists_and_right";
+    SP_EXISTS_PROP = "Lean.Grind.exists_prop";
+    SP_EXISTS_CONST = "Lean.Grind.exists_const";
+    SP_A = "a";
 }
 
 type SStep = lean_types::lean::meta::tactic::simp::types::Step;

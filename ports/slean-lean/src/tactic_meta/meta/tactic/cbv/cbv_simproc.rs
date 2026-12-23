@@ -32,14 +32,14 @@ use lean_types::monad::{CoreM, SimpM};
 use lean_types::prelude::*;
 use slean_rt::containers::{HashMapExt, PersistentHashMapExt, PersistentHashSetExt};
 
-crate::name! {
-    SIMP_PRE = "Lean.Parser.Tactic.simpPre",
-    CBV_SIMPROC_EVAL = "Lean.Parser.cbvSimprocEval",
-    TRACE_SIMPROCS = "Meta.Tactic.cbv.simprocs",
-    PREFIX_SYM_SIMP = "Lean.Meta.Sym.Simp",
-    PREFIX_CBV = "Lean.Meta.Tactic.Cbv",
-    N_SYM_SIMPROC = "Lean.Meta.Sym.Simp.Simproc",
-    N_CBV_SIMPROC_ATTR = "cbvSimprocAttr",
+names! {
+    SIMP_PRE = "Lean.Parser.Tactic.simpPre";
+    CBV_SIMPROC_EVAL = "Lean.Parser.cbvSimprocEval";
+    TRACE_SIMPROCS = "Meta.Tactic.cbv.simprocs";
+    PREFIX_SYM_SIMP = "Lean.Meta.Sym.Simp";
+    PREFIX_CBV = "Lean.Meta.Tactic.Cbv";
+    N_SYM_SIMPROC = "Lean.Meta.Sym.Simp.Simproc";
+    N_CBV_SIMPROC_ATTR = "cbvSimprocAttr";
 }
 
 type Keys = LArray<Key>;
@@ -634,11 +634,11 @@ pub mod exports {
     }
 }
 
-crate::name! {
-    N_PHASE = "Lean.Meta.Tactic.Cbv.CbvSimprocPhase",
-    N_PHASE_PRE = "Lean.Meta.Tactic.Cbv.CbvSimprocPhase.pre",
-    N_PHASE_EVAL = "Lean.Meta.Tactic.Cbv.CbvSimprocPhase.eval",
-    N_PHASE_POST = "Lean.Meta.Tactic.Cbv.CbvSimprocPhase.post",
+names! {
+    N_PHASE = "Lean.Meta.Tactic.Cbv.CbvSimprocPhase";
+    N_PHASE_PRE = "Lean.Meta.Tactic.Cbv.CbvSimprocPhase.pre";
+    N_PHASE_EVAL = "Lean.Meta.Tactic.Cbv.CbvSimprocPhase.eval";
+    N_PHASE_POST = "Lean.Meta.Tactic.Cbv.CbvSimprocPhase.post";
 }
 
 /// The closed terms of `ToExpr CbvSimprocPhase` (spec 002 FR16: built once, shared).

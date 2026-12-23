@@ -16,10 +16,10 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    K_BV_TYPES = "Lean.Parser.Tactic.bvTypes",
-    SYM_INT_TO_BIT_VEC = "int_toBitVec_sym",
-    META_INT_TO_BIT_VEC = "int_toBitVec_meta",
+names! {
+    K_BV_TYPES = "Lean.Parser.Tactic.bvTypes";
+    SYM_INT_TO_BIT_VEC = "int_toBitVec_sym";
+    META_INT_TO_BIT_VEC = "int_toBitVec_meta";
 }
 
 /// `getConstInfo declName` at `CoreM`.

@@ -13,7 +13,6 @@ use super::functions::{
 };
 use crate::grind::arith::comm_ring::types::poly_derivation_p;
 use crate::grind::handles::Res;
-use crate::name;
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::{
     Expr as RingExpr, ExprView, Mon, MonView, Poly, PolyView, Power,
@@ -25,11 +24,11 @@ use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
 };
 use lean_types::prelude::*;
 
-name! {
-    OF_NAT = "OfNat",
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    SEMIRING_OF_NAT = "Lean.Grind.Semiring.ofNat",
-    EQ = "Eq",
+names! {
+    OF_NAT = "OfNat";
+    OF_NAT_OF_NAT = "OfNat.ofNat";
+    SEMIRING_OF_NAT = "Lean.Grind.Semiring.ofNat";
+    EQ = "Eq";
 }
 
 /// `denoteNum k`: the ring numeral `OfNat.ofNat |k|` (its `OfNat` instance synthesized by

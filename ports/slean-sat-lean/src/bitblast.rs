@@ -16,7 +16,7 @@ use lean_obj::{LString, Nat as LNat, Value};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
     BVBinOp, BVBinPred, BVExpr, BVExprView, BVPred, BVPredView, BVUnOpView,
 };
-use slean_sat::aig::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_sat::bitblast::{
     BinOp, BinPred, BoolId, BoolNode, BvId, BvNode, GateOp, Pred, Problem, UnOp,
 };

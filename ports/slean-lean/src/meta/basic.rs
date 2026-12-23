@@ -830,13 +830,16 @@ impl Telescope {
                 });
             }
             let ty = crate::meta::imports::instantiate_rev_range_slice(&ty, j, fvars.len(), &fvars);
+            // The new variables alone, for their instances. All of them go on to the rest of the telescope: a
+            // copy of all kept here, once for each time the type is reduced, was `n²` for `n` arrows.
+            let new = fvars[j..].to_vec();
             return m.with_lctx(lctx.clone(), |m| {
-                m.with_new_local_instances(&fvars, j, |m| {
+                m.with_new_local_instances(&new, 0, move |m| {
                     if self.reducing && self.lt_max(fvars.len()) {
                         let new_ty = m.whnf(ty.clone())?;
                         if new_ty.is_forall() {
                             let n = fvars.len();
-                            return self.process(m, lctx, fvars.clone(), n, new_ty, k);
+                            return self.process(m, lctx, fvars, n, new_ty, k);
                         }
                         if self.whnf_type_if_reducing {
                             return k(m, &fvars, new_ty);
@@ -852,7 +855,7 @@ impl Telescope {
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12", module = "Lean.Meta.Basic")] pub c_private_lean_meta_basic_0_lean_meta_instimpl_lean_meta_basic_819381015_hygctx_hyg_12 "_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult", module = "Lean.Meta.Basic")] pub c_private_lean_meta_basic_0_lean_meta_insttypenamerealizeconstantresult "_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult", module = "Lean.Meta.Basic")] pub c_private_lean_meta_basic_0_lean_meta_insttypenamerealizevalueresult "_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Meta.Basic.0.Lean.Meta.RealizeValueResult")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12", module = "Lean.Meta.Basic")] pub c_private_lean_meta_basic_0_lean_meta_instimpl_lean_meta_basic_819381015_hygctx_hyg_12 "_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12" = { lean_obj::Value::into_obj(lean_name!("_private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult", module = "Lean.Meta.Basic")] pub c_private_lean_meta_basic_0_lean_meta_insttypenamerealizeconstantresult "_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult" = { lean_obj::Value::into_obj(lean_name!("_private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult", module = "Lean.Meta.Basic")] pub c_private_lean_meta_basic_0_lean_meta_insttypenamerealizevalueresult "_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult" = { lean_obj::Value::into_obj(lean_name!("_private.Lean.Meta.Basic.0.Lean.Meta.RealizeValueResult")) } }
 }

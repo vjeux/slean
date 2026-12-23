@@ -38,10 +38,20 @@ pub fn get_pos(m: &DelabM<'_>) -> Nat {
 
 /// The delaborator keys and node kinds this module names (closed terms in compiled Lean).
 mod kinds {
-    crate::static_name! {
-        BVAR = "bvar"; FVAR = "fvar"; MVAR = "mvar"; SORT = "sort"; APP = "app"; LAM = "lam";
-        FORALL_E = "forallE"; LET_E = "letE"; LIT = "lit"; MDATA = "mdata"; PROJ = "proj";
-        DELAB = "Delab"; OMISSION = "Lean.Parser.Term.omission";
+    names! {
+        pub BVAR = "bvar";
+        pub FVAR = "fvar";
+        pub MVAR = "mvar";
+        pub SORT = "sort";
+        pub APP = "app";
+        pub LAM = "lam";
+        pub FORALL_E = "forallE";
+        pub LET_E = "letE";
+        pub LIT = "lit";
+        pub MDATA = "mdata";
+        pub PROJ = "proj";
+        pub DELAB = "Delab";
+        pub OMISSION = "Lean.Parser.Term.omission";
     }
 }
 

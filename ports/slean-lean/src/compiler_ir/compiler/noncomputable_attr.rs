@@ -27,9 +27,7 @@ pub fn is_noncomputable(env: LeanEnvironment, decl_name: Name, async_mode: &Asyn
     )
 }
 
-crate::static_name! {
-    LEAN_NONCOMPUTABLE_EXT = "Lean.noncomputableExt";
-}
+names! { LEAN_NONCOMPUTABLE_EXT = "Lean.noncomputableExt"; }
 
 /// `builtin_initialize noncomputableExt : TagDeclarationExtension ←
 /// mkTagDeclarationExtension (asyncMode := .sync)`: its `initFn`, the defaults spelled out

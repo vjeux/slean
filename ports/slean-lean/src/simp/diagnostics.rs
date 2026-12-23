@@ -19,9 +19,7 @@ use crate::meta::imports::MetaResult;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
-    C_SIMP = "simp";
-}
+names! { C_SIMP = "simp"; }
 
 /// `originToKey thmId`.
 fn origin_to_key(m: &mut MetaM<'_>, thm_id: &Origin) -> R<MessageData> {

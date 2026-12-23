@@ -12,7 +12,6 @@
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::term::TermOps;
-use crate::name;
 use crate::tactic_meta::grind_elab::runtime::{
     Res, core, core_ctx, get, goals, log_exception, meta, modify, set, term, throw_error,
     throw_error_at, with_core_ctx, with_ctx, with_info_context, with_macro_expansion_info,
@@ -47,9 +46,7 @@ use lean_types::lean::metavar_context::MetavarContext;
 use lean_types::monad::{GoalM, GrindFamily, GrindM, GrindTacticM, SymM};
 use lean_types::prelude::*;
 
-name! {
-    TACTIC_UNSOLVED_GOALS = "Tactic.unsolvedGoals",
-}
+names! { TACTIC_UNSOLVED_GOALS = "Tactic.unsolvedGoals"; }
 
 /// `getGoals`: the goal list, solved goals included.
 pub fn get_goals(t: &mut GrindTacticM<'_>) -> Res<List<Goal>> {
@@ -164,10 +161,10 @@ pub fn with_tactic_info_context<R>(
     })
 }
 
-crate::name! {
-    N_ELAB_STEP = "Elab.step",
-    N_ELAB_TACTIC_BACKTRACK = "Elab.tactic.backtrack",
-    N_NULL_KIND = "null",
+names! {
+    N_ELAB_STEP = "Elab.step";
+    N_ELAB_TACTIC_BACKTRACK = "Elab.tactic.backtrack";
+    N_NULL_KIND = "null";
 }
 
 /// The elaborators and macros registered for a syntax kind.

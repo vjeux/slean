@@ -23,7 +23,6 @@ use crate::tactic_do::util::{
     app_c1, arg, consume_mdata, get_app_fn, is_of_kind, matches_null, meta, mk_app_n,
     mk_synthetic_opaque, mvar_id_bang,
 };
-use crate::tactic_do_name;
 use lean_obj::LArray;
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
@@ -33,15 +32,15 @@ use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    SPRED_IMP = "Std.Do.SPred.imp",
-    REVERT_REVERT = "Std.Do.SPred.Tactic.Revert.revert",
-    REVERT_AND_PURE_INTRO_R = "Std.Do.SPred.Tactic.Revert.and_pure_intro_r",
-    S = "s",
-    H = "h",
-    KIND_MREVERT = "Lean.Parser.Tactic.mrevert",
-    KIND_MREVERT_PAT = "Lean.Parser.Tactic.mrevertPat_",
-    KIND_MREVERT_PAT_FORALL = "Lean.Parser.Tactic.mrevertPat∀_",
+names! {
+    SPRED_IMP = "Std.Do.SPred.imp";
+    REVERT_REVERT = "Std.Do.SPred.Tactic.Revert.revert";
+    REVERT_AND_PURE_INTRO_R = "Std.Do.SPred.Tactic.Revert.and_pure_intro_r";
+    S = "s";
+    H = "h";
+    KIND_MREVERT = "Lean.Parser.Tactic.mrevert";
+    KIND_MREVERT_PAT = "Lean.Parser.Tactic.mrevertPat_";
+    KIND_MREVERT_PAT_FORALL = "Lean.Parser.Tactic.«mrevertPat∀_»";
 }
 
 /// `mRevert goal ref k` at `MetaM`: reverts the hypothesis `ref` into the target.

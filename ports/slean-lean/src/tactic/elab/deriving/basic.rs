@@ -83,7 +83,7 @@ lean_obj::global! {
 /// spec 011 FR32: per class (by its name's number, `name_number`), the module whose initializers registered each of
 /// its handlers, in registration order (the handler list holds them newest first); `None` for a
 /// builtin one.
-type HandlerTags = rustc_hash::FxHashMap<u64, Vec<Option<u64>>>;
+type HandlerTags = slean_base::hash::table::FxHashMap<u64, Vec<Option<u64>>>;
 
 static HANDLER_TAGS: crate::sync::Mutex<Option<HandlerTags>> = crate::sync::Mutex::new(None);
 

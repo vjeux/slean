@@ -12,9 +12,7 @@ use lean_types::lean::elab::tactic::grind::basic::{Context, ContextApi, State, S
 use lean_types::monad::{CommandM, GrindFamily, GrindTacticM, TermFamily};
 use lean_types::prelude::*;
 
-crate::name! {
-    REGISTER_SYM_SIMP = "registerSymSimp",
-}
+names! { REGISTER_SYM_SIMP = "registerSymSimp"; }
 
 /// `withGrindTacticM k`, `k` over the Lean values `captures` (the closures built here keep them as
 /// their own fixed arguments, spec 003 FR13).

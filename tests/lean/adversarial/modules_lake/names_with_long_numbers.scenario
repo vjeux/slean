@@ -1,0 +1,77 @@
+One module declares constants whose names only a metaprogram makes: with a number from 2^64 on, with a NUL in
+front, and with no name at all. Another imports it, asks for each of them, and proves something by one. A name that
+two modules spell differently would be found in neither, or in the other's place. Then a number changes, and
+two names change places.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Adv/Names.lean
+import Lean
+open Lean
+
+def two64 : Nat := 2 ^ 64
+def names : List Name :=
+  [.num `N 0, .num `N (two64 - 1), .num `N two64, .num `N (two64 + 1), .num `N (two64 * two64),
+   .str (.num `N two64) "x", .num (.num `N two64) (two64 + 1), .num .anonymous two64,
+   .str .anonymous "\x00", .str .anonymous "\x00\x00", .str .anonymous "\x00anonymous", .str .anonymous "", .anonymous]
+
+def nat : Expr := .const ``Nat []
+run_meta do
+  for (n, i) in names.zipIdx do
+    addDecl <| .defnDecl
+      { name := n, levelParams := [], type := nat, value := mkRawNatLit (i + 100), hints := .abbrev, safety := .safe }
+    addDecl <| .thmDecl
+      { name := n ++ `is, levelParams := [], type := mkApp3 (.const ``Eq [1]) nat (.const n []) (mkRawNatLit (i + 100)),
+        value := mkApp2 (.const ``Eq.refl [1]) nat (.const n []) }
+  addDecl <| .axiomDecl
+    { name := `typed, levelParams := [.num `u two64], type := .sort (.param (.num `u two64)), isUnsafe := false }
+  addDecl <| .thmDecl
+    { name := `bound, levelParams := [], type := .forallE (.num `x two64) nat (.const ``True []) .default,
+      value := .lam (.num `x (two64 + 1)) nat (.const ``True.intro []) .default }
+--! file Adv/Uses.lean
+import Adv.Names
+open Lean Meta
+
+run_meta do
+  let env ← getEnv
+  for n in names do
+    logInfo m!"{n}: {env.contains n} {← whnf (.const n [])} in {(env.getModuleIdxFor? n).map fun i => env.header.moduleNames[i]!}, {(← getConstInfo (n ++ `is)).type}"
+  for i in [two64 + 2, two64 * two64 + 1, 1] do
+    logInfo m!"{i}: {env.contains (.num `N i)}"
+  logInfo m!"{← isDefEq (.const (.num `N two64) []) (.const (.num `N (two64 + 1)) [])}"
+  logInfo m!"{(← getConstInfo `typed).levelParams} {repr (← getConstInfo `bound).type}"
+  addDecl <| .thmDecl
+    { name := `used, levelParams := [], type := mkApp3 (.const ``Eq [1]) nat (.const (.num `N two64) []) (mkRawNatLit 102),
+      value := .const (.num `N two64 ++ `is) [] }
+  match env.addDeclCore 200000000 512 (.thmDecl
+    { name := `wrong, levelParams := [], type := mkApp3 (.const ``Eq [1]) nat (.const (.num `N two64) []) (mkRawNatLit 103),
+      value := .const (.num `N (two64 + 1) ++ `is) [] }) none with
+  | .ok _ => logInfo "accepted"
+  | .error _ => logInfo "refused"
+--! file Adv/Again.lean
+import Adv.Uses
+open Lean Meta
+run_meta do
+  logInfo m!"{(← getConstInfo `used).type} {names.map fun n => n.hash}"
+--! probe
+#print axioms used
+#print axioms bound
+open Lean Meta in
+run_meta do
+  for n in names do logInfo m!"{n} {← whnf (.const n [])} {← inferType (.const (n ++ `is) [])}"
+--! step the names
+--! edit Adv/Names.lean: 2 ^ 64 ==> 2 ^ 64 + 5
+--! step a longer number
+--! edit Adv/Names.lean: 2 ^ 64 + 5 ==> 2 ^ 130
+--! step two names in each other's place
+--! edit Adv/Names.lean: [.num `N 0, .num `N (two64 - 1), ==> [.num `N (two64 - 1), .num `N 0,
+--! edit Adv/Names.lean: .str .anonymous "", .anonymous] ==> .anonymous, .str .anonymous ""]
+--! step the first text again
+--! edit Adv/Names.lean: 2 ^ 130 ==> 2 ^ 64
+--! edit Adv/Names.lean: [.num `N (two64 - 1), .num `N 0, ==> [.num `N 0, .num `N (two64 - 1),
+--! edit Adv/Names.lean: .anonymous, .str .anonymous ""] ==> .str .anonymous "", .anonymous]

@@ -21,9 +21,7 @@ use lean_types::monad::{GoalM, GrindM, MetaM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-crate::name! {
-    MBTC_KIND = "Lean.Parser.Tactic.Grind.mbtc",
-}
+names! { MBTC_KIND = "Lean.Parser.Tactic.Grind.mbtc"; }
 
 fn grind_meta<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
     m.inner_mut().inner_mut().inner_mut()
@@ -330,15 +328,15 @@ pub fn entry_mbtc(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<Acti
 // nodes, and quotations built as they elaborate (kinds and atoms from the compiled closed
 // constants; atoms at `SourceInfo.fromRef ref false`).
 
-crate::name! {
-    K_NULL = "null",
-    K_GRIND_STEP = "Lean.Parser.Tactic.Grind.grindStep",
-    K_GRIND_SEQ = "Lean.Parser.Tactic.Grind.grindSeq",
-    K_GRIND_SEQ1 = "Lean.Parser.Tactic.Grind.grindSeq1Indented",
-    K_DONE = "Lean.Parser.Tactic.Grind.done",
-    K_SKIP = "Lean.Parser.Tactic.Grind.skip",
-    K_PAREN = "Lean.Parser.Tactic.Grind.paren",
-    K_GRIND_NS = "Lean.Parser.Tactic.Grind",
+names! {
+    K_NULL = "null";
+    K_GRIND_STEP = "Lean.Parser.Tactic.Grind.grindStep";
+    K_GRIND_SEQ = "Lean.Parser.Tactic.Grind.grindSeq";
+    K_GRIND_SEQ1 = "Lean.Parser.Tactic.Grind.grindSeq1Indented";
+    K_DONE = "Lean.Parser.Tactic.Grind.done";
+    K_SKIP = "Lean.Parser.Tactic.Grind.skip";
+    K_PAREN = "Lean.Parser.Tactic.Grind.paren";
+    K_GRIND_NS = "Lean.Parser.Tactic.Grind";
 }
 
 fn k_next() -> lean_types::init::prelude::Name {
@@ -462,9 +460,7 @@ pub fn entry_mk_grind_next(m: &mut lean_types::monad::CoreM<'_>, s: List<TSyntax
     Ok(mk_grind_next(m, s))
 }
 
-crate::name! {
-    K_NEXT = "Lean.Parser.Tactic.Grind.next",
-}
+names! { K_NEXT = "Lean.Parser.Tactic.Grind.next"; }
 
 fn arg(s: &Syntax, i: usize) -> Syntax {
     slean_init::core_data::init::prelude::syntax_get_arg(s, &lean_obj::Nat::small(i))
@@ -654,9 +650,7 @@ pub fn action_loop(m: &mut GrindM<'_>, n: Nat, x: Obj, goal: Goal, kp: Obj) -> R
     }
 }
 
-crate::name! {
-    K_SORRY = "Lean.Parser.Tactic.Grind.sorry",
-}
+names! { K_SORRY = "Lean.Parser.Tactic.Grind.sorry"; }
 
 /// `Action.run goal a`: `a` on the goal, both continuations closing an inconsistent goal, else
 /// (tracing with `useSorry`) admitting it as `sorry`, else leaving it stuck.

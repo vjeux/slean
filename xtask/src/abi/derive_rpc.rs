@@ -8,7 +8,7 @@
 
 use crate::abi::derive_attrs::Shape;
 use crate::abi::types::{Inductive, RustTy, TypeDb};
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_term::ExprId;
 
 /// The JSON leaves lean-types' derive_rpc.rs gives the default instance (`ToJson` + `FromJson`).

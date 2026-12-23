@@ -17,7 +17,7 @@ use lean_types::lean::metavar_context::MetavarKind;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     N_X = "x";
     N_X_PRIME = "x'";
 }

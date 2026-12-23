@@ -12,7 +12,6 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic_do::do_::conjunctive_pre::match_expr;
-use crate::tactic_do_name;
 use lean_obj::{LArray, Value};
 use lean_types::Option as LOption;
 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
@@ -26,9 +25,9 @@ use lean_types::monad::{MetaM, SymM};
 use lean_types::prelude::*;
 use lean_types::{List, ProdApi};
 
-tactic_do_name! {
-    MEET = "Lean.Order.meet",
-    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
+names! {
+    MEET = "Lean.Order.meet";
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
 }
 
 /// `FrameSplit.instantiateMVarsS split`: its frame and split VC proof instantiated (and reshared).

@@ -396,7 +396,7 @@ pub fn is_denied_premise(
     name: Name,
     allow_private: bool,
 ) -> bool {
-    if name_beq(&name, &crate::data::vocab::closed::mk_name("sorryAx")) {
+    if name_beq(&name, &lean_name!("sorryAx")) {
         return true;
     }
     if crate::data::data::name::is_internal_detail(name.clone())
@@ -576,7 +576,7 @@ pub fn get_selector_impl(m: &mut MetaM<'_>) -> R<lean_types::Option<Closure>> {
     use lean_obj::except::LeanException as _;
     let selector = crate::core::rt::monad_env::eval_const_check(
         m,
-        crate::data::vocab::closed::mk_name("Lean.LibrarySuggestions.Selector"),
+        lean_name!("Lean.LibrarySuggestions.Selector"),
         &decl_name,
     );
     match selector {

@@ -9,7 +9,6 @@ use crate::tactic::calls;
 use crate::tactic_do::do_::conjunctive_pre::match_expr;
 use crate::tactic_do::util::{const_levels, mk_app_n};
 use crate::tactic_do::util::{consume_mdata, get_app_args, get_app_fn, is_app_of, is_const_of};
-use crate::tactic_do_name;
 use lean_obj::Nat;
 use lean_types::List;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, MVarId};
@@ -17,18 +16,17 @@ use lean_types::lean::level::{Level, LevelApi};
 use lean_types::monad::SymM;
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    EPOST_CONS_MK = "Std.Internal.Do.EPost.Cons.mk",
-    EPOST_CONS_TAIL = "Std.Internal.Do.EPost.Cons.tail",
-    EPOST_CONS_HEAD_BOT = "Std.Internal.Do.EPost.Cons.head_bot",
-    BOT = "Lean.Order.bot",
-    BOT_APPLY = "Lean.Order.bot_apply",
-    INST_COMPLETE_LATTICE_PI = "Lean.Order.instCompleteLatticePi",
-    CONGR_FUN = "congrFun",
-    CONGR_ARG = "congrArg",
-    EQ_TRANS = "Eq.trans",
-    X = "x",
-}
+names! {
+EPOST_CONS_MK = "Std.Internal.Do.EPost.Cons.mk";
+EPOST_CONS_TAIL = "Std.Internal.Do.EPost.Cons.tail";
+EPOST_CONS_HEAD_BOT = "Std.Internal.Do.EPost.Cons.head_bot";
+BOT = "Lean.Order.bot";
+BOT_APPLY = "Lean.Order.bot_apply";
+INST_COMPLETE_LATTICE_PI = "Lean.Order.instCompleteLatticePi";
+CONGR_FUN = "congrFun";
+CONGR_ARG = "congrArg";
+EQ_TRANS = "Eq.trans";
+X = "x";}
 
 /// `mkEPostAtIndex target index`: the `index`-th component of the `EPost` value `target`
 /// (`EPost.Cons.mk _ _ head tail` chains); `none` when `target` has fewer components.

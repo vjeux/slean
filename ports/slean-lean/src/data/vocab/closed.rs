@@ -6,22 +6,10 @@
 
 use lean_obj::{LString, LeanLazy};
 use lean_types::List;
-use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::expr::{Expr, ExprApi};
 use lean_types::lean::level::{Level, LevelApi};
 use lean_types::prelude::*;
 
-/// The name with these dot-separated string components (each a closed string).
-pub fn mk_name(s: &str) -> Name {
-    s.split('.')
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
-}
-
-macro_rules! names {
-    ($($id:ident = $s:literal;)*) => {$(
-        pub static $id: LeanLazy<Name> = LeanLazy::new(|| mk_name($s));
-    )*};
-}
 macro_rules! strings {
     ($($id:ident = $s:literal;)*) => {$(
         pub static $id: LeanLazy<LString> = LeanLazy::new(|| LString::new($s));
@@ -38,48 +26,48 @@ names! {
     NAT = "Nat";
     STRING = "String";
     UNIT = "Unit";
-    UNDERSCORE = "_";
+    pub(crate) UNDERSCORE = "_";
     INST_OF_NAT_NAT = "instOfNatNat";
-    OF_NAT_OF_NAT = "OfNat.ofNat";
-    CHAR_OF_NAT = "Char.ofNat";
+    pub(crate) OF_NAT_OF_NAT = "OfNat.ofNat";
+    pub(crate) CHAR_OF_NAT = "Char.ofNat";
     DECIDABLE_IS_TRUE = "Decidable.isTrue";
     DECIDABLE_IS_FALSE = "Decidable.isFalse";
-    OUT_PARAM = "outParam";
-    SEMI_OUT_PARAM = "semiOutParam";
-    OPT_PARAM = "optParam";
-    AUTO_PARAM = "autoParam";
-    FALSE = "False";
-    TRUE = "True";
-    BOOL_FALSE = "Bool.false";
-    BOOL_TRUE = "Bool.true";
-    NEG_NEG = "Neg.neg";
-    INACCESSIBLE = "_inaccessible";
-    PAT_WITH_REF = "_patWithRef";
-    LHS_GOAL = "_lhsGoal";
-    EQ = "Eq";
-    NE = "Ne";
-    IFF = "Iff";
-    NOT = "Not";
+    pub(crate) OUT_PARAM = "outParam";
+    pub(crate) SEMI_OUT_PARAM = "semiOutParam";
+    pub(crate) OPT_PARAM = "optParam";
+    pub(crate) AUTO_PARAM = "autoParam";
+    pub(crate) FALSE = "False";
+    pub(crate) TRUE = "True";
+    pub(crate) BOOL_FALSE = "Bool.false";
+    pub(crate) BOOL_TRUE = "Bool.true";
+    pub(crate) NEG_NEG = "Neg.neg";
+    pub(crate) INACCESSIBLE = "_inaccessible";
+    pub(crate) PAT_WITH_REF = "_patWithRef";
+    pub(crate) LHS_GOAL = "_lhsGoal";
+    pub(crate) EQ = "Eq";
+    pub(crate) NE = "Ne";
+    pub(crate) IFF = "Iff";
+    pub(crate) NOT = "Not";
     OR = "Or";
-    AND = "And";
-    HEQ = "HEq";
-    NAT_ADD = "Nat.add";
-    ITE = "ite";
-    DITE = "dite";
-    LIST_NIL = "List.nil";
-    LIST_CONS = "List.cons";
-    LIST_TO_ARRAY = "List.toArray";
-    PROD = "Prod";
-    SORRY_AX = "sorryAx";
-    QUOT = "Quot";
+    pub(crate) AND = "And";
+    pub(crate) HEQ = "HEq";
+    pub(crate) NAT_ADD = "Nat.add";
+    pub(crate) ITE = "ite";
+    pub(crate) DITE = "dite";
+    pub(crate) LIST_NIL = "List.nil";
+    pub(crate) LIST_CONS = "List.cons";
+    pub(crate) LIST_TO_ARRAY = "List.toArray";
+    pub(crate) PROD = "Prod";
+    pub(crate) SORRY_AX = "sorryAx";
+    pub(crate) QUOT = "Quot";
     CLASSICAL_EM = "Classical.em";
     NAT_SUCC = "Nat.succ";
     INT = "Int";
-    PP_EXPLICIT = "pp.explicit";
-    PP_UNIVERSES = "pp.universes";
-    PP_PI_BINDER_TYPES = "pp.piBinderTypes";
-    PP_FUN_BINDER_TYPES = "pp.funBinderTypes";
-    PP_NUMERIC_TYPES = "pp.numericTypes";
+    pub(crate) PP_EXPLICIT = "pp.explicit";
+    pub(crate) PP_UNIVERSES = "pp.universes";
+    pub(crate) PP_PI_BINDER_TYPES = "pp.piBinderTypes";
+    pub(crate) PP_FUN_BINDER_TYPES = "pp.funBinderTypes";
+    pub(crate) PP_NUMERIC_TYPES = "pp.numericTypes";
 }
 
 strings! {

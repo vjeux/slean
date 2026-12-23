@@ -20,22 +20,22 @@ use lean_types::prelude::*;
 /// `eval_prio low`.
 const PRIO_LOW: usize = 100;
 
-crate::tactic_do_name! {
-    TRIPLE_INTRO = "Std.Internal.Do.Triple.intro",
-    LE_OF_FORALL_LE = "Lean.Order.le_of_forall_le",
-    LE_OF_IMP_TOP_LE = "Lean.Order.le_of_imp_top_le",
-    I_SUP_LE = "Lean.Order.iSup_le",
-    TRUE_LE_OF_TOP_LE = "Lean.Order.true_le_of_top_le",
-    TOP_LE_PROP = "Lean.Order.top_le_prop",
-    AND_INTRO = "And.intro",
-    REL_REFL = "Lean.Order.PartialOrder.rel_refl",
-    MEET_TOP_LE_OF_LE = "Std.Internal.Do.CompleteLattice.meet_top_le_of_le",
-    LE_FORALL = "Lean.Order.le_forall",
+names! {
+    TRIPLE_INTRO = "Std.Internal.Do.Triple.intro";
+    LE_OF_FORALL_LE = "Lean.Order.le_of_forall_le";
+    LE_OF_IMP_TOP_LE = "Lean.Order.le_of_imp_top_le";
+    I_SUP_LE = "Lean.Order.iSup_le";
+    TRUE_LE_OF_TOP_LE = "Lean.Order.true_le_of_top_le";
+    TOP_LE_PROP = "Lean.Order.top_le_prop";
+    AND_INTRO = "And.intro";
+    REL_REFL = "Lean.Order.PartialOrder.rel_refl";
+    MEET_TOP_LE_OF_LE = "Std.Internal.Do.CompleteLattice.meet_top_le_of_le";
+    LE_FORALL = "Lean.Order.le_forall";
 }
 
-crate::tactic_do_name! {
-    OF_PROP_LE = "Lean.Order.ofProp_le",
-    OF_PROP_MEET_LE = "Lean.Order.ofProp_meet_le",
+names! {
+    OF_PROP_LE = "Lean.Order.ofProp_le";
+    OF_PROP_MEET_LE = "Lean.Order.ofProp_meet_le";
 }
 
 /// `mkBackwardRules`: the backward rules `solve` uses, built from their lemmas.

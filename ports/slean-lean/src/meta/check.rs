@@ -13,11 +13,9 @@ use crate::meta::imports::MetaResult;
 use crate::meta::transform::ExprStructEq;
 use lean_obj::Nat;
 use lean_types::init::meta_types::TransparencyMode;
-use slean_leanobj::fx::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 
-crate::static_name! {
-    C_CHECK = "Meta.check";
-}
+names! { C_CHECK = "Meta.check"; }
 
 fn thrown<T>(r: MetaResult<lean_obj::Obj>) -> MetaResult<T> {
     match r {
@@ -307,7 +305,7 @@ pub fn throw_app_type_mismatch<T>(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> Meta
     crate::meta::imports::throw_error_meta(m, msg)
 }
 
-crate::static_name! {
+names! {
     N_PP_ALL = "pp.all";
     N_PP_EXPLICIT = "pp.explicit";
     N_PP_SORRY_SOURCE = "pp.sorrySource";

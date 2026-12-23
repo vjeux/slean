@@ -12,7 +12,6 @@ use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{Res, config, meta, report_issue, trace};
 use crate::grind::meta_calls::{infer_type, is_def_eq_d};
 use crate::m;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::Nat;
 use lean_obj::monad::MonadHandle;
@@ -27,23 +26,23 @@ use lean_types::monad::{GoalM, LinearM, OfNatModuleM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-name! {
-    HADD = "HAdd.hAdd",
-    HSUB = "HSub.hSub",
-    HMUL = "HMul.hMul",
-    HSMUL = "HSMul.hSMul",
-    NEG = "Neg.neg",
-    ZERO = "Zero.zero",
-    ONE = "One.one",
-    OF_NAT = "OfNat.ofNat",
-    NAT_CAST = "NatCast.natCast",
-    INT_CAST = "IntCast.intCast",
-    LT = "LT.lt",
-    LE = "LE.le",
-    HDIV = "HDiv.hDiv",
-    HMOD = "HMod.hMod",
-    NAT_CAST_NONNEG = "Lean.Grind.OrderedRing.natCast_nonneg",
-    CLS_INTERNALIZE = "grind.linarith.internalize",
+names! {
+    HADD = "HAdd.hAdd";
+    HSUB = "HSub.hSub";
+    HMUL = "HMul.hMul";
+    HSMUL = "HSMul.hSMul";
+    NEG = "Neg.neg";
+    ZERO = "Zero.zero";
+    ONE = "One.one";
+    OF_NAT = "OfNat.ofNat";
+    NAT_CAST = "NatCast.natCast";
+    INT_CAST = "IntCast.intCast";
+    pub(crate) LT = "LT.lt";
+    pub(crate) LE = "LE.le";
+    HDIV = "HDiv.hDiv";
+    HMOD = "HMod.hMod";
+    NAT_CAST_NONNEG = "Lean.Grind.OrderedRing.natCast_nonneg";
+    CLS_INTERNALIZE = "grind.linarith.internalize";
 }
 
 /// `e.appArg!`, panicking as Lean does on a non-application.

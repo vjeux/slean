@@ -6,13 +6,13 @@ use lean_obj::LString;
 use lean_types::init::prelude::{Syntax, SyntaxApi};
 use lean_types::monad::TacticM;
 
-crate::name! {
-    DEBUG_RAW_DECREASING_BY_GOAL = "debug.rawDecreasingByGoal",
-    ALL_GOALS = "Lean.Parser.Tactic.allGoals",
-    TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
-    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented",
-    NULL_KIND = "null",
-    TACTIC_CLEAN_WF = "tacticClean_wf",
+names! {
+    DEBUG_RAW_DECREASING_BY_GOAL = "debug.rawDecreasingByGoal";
+    ALL_GOALS = "Lean.Parser.Tactic.allGoals";
+    pub(crate) TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq";
+    pub(crate) TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented";
+    NULL_KIND = "null";
+    TACTIC_CLEAN_WF = "tacticClean_wf";
 }
 
 /// `applyCleanWfTactic`: `all_goals clean_wf`, unless `debug.rawDecreasingByGoal` is set.

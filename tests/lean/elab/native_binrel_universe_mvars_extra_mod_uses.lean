@@ -1,4 +1,4 @@
--- spec 027 FR28: `binrel%` over operands whose types differ only by universe metavariables
+-- spec 023 FR114: `binrel%` over operands whose types differ only by universe metavariables
 -- (`card o₁ ≤ card o₂` over `{o₁ o₂ : OT}`, from Mathlib's `Order/Types/Arithmetic.lean`): Lean's
 -- `analyze` compares them under `withNewMCtxDepth`, finds them different there and asks `hasCoe`,
 -- which records `Init.Coe` (the identity `instCoeT`) as an extra module use of the module, in the

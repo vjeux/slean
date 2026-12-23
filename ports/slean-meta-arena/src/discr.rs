@@ -11,6 +11,8 @@
 use crate::Checker;
 use crate::R;
 use crate::{ArenaCtx, Transparency, decline};
+use slean_base::name;
+use slean_base::names::NameLit;
 use slean_term::{ExprId, ExprView, NameId, NatValue, Natural, StrId, Terms as _, TermsMut as _};
 
 /// A literal key (`Key.lit`): a natural number or a string.
@@ -241,9 +243,9 @@ impl<C: ArenaCtx, S: TrieSource<C>> TrieSource<C> for Merged<'_, S> {
     }
 }
 
-const N_NAT_SUCC: &str = "Nat.succ";
-const N_NAT_ZERO: &str = "Nat.zero";
-const N_OF_NAT_OF_NAT: &str = "OfNat.ofNat";
+const N_NAT_SUCC: NameLit = name!("Nat.succ");
+const N_NAT_ZERO: NameLit = name!("Nat.zero");
+const N_OF_NAT_OF_NAT: NameLit = name!("OfNat.ofNat");
 
 fn const_name<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<NameId> {
     match chk.st.expr_view(e) {
@@ -252,7 +254,7 @@ fn const_name<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<NameId> {
     }
 }
 
-fn is_name<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: NameId, dotted: &'static str) -> bool {
+fn is_name<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: NameId, dotted: NameLit) -> bool {
     n == C::static_name(chk, dotted)
 }
 
@@ -310,13 +312,13 @@ pub(crate) fn should_add_as_star<C: ArenaCtx>(
     let (_, args) = chk.spine(e);
     let is_nat = |chk: &mut Checker<'_, C>, t: ExprId| -> R<bool> {
         let w = chk.whnf(t)?;
-        Ok(matches!(chk.st.expr_view(w), ExprView::Const(n, _) if is_name(chk, n, "Nat")))
+        Ok(matches!(chk.st.expr_view(w), ExprView::Const(n, _) if is_name(chk, n, name!("Nat"))))
     };
-    Ok(if args.len() == 2 && is_name(chk, c, "Nat.add") {
+    Ok(if args.len() == 2 && is_name(chk, c, name!("Nat.add")) {
         is_numeral(chk, args[1])
-    } else if args.len() == 4 && is_name(chk, c, "Add.add") {
+    } else if args.len() == 4 && is_name(chk, c, name!("Add.add")) {
         is_nat(chk, args[0])? && is_numeral(chk, args[3])
-    } else if args.len() == 6 && is_name(chk, c, "HAdd.hAdd") {
+    } else if args.len() == 6 && is_name(chk, c, name!("HAdd.hAdd")) {
         is_nat(chk, args[1])? && is_numeral(chk, args[5])
     } else {
         args.len() == 1 && is_name(chk, c, N_NAT_SUCC)

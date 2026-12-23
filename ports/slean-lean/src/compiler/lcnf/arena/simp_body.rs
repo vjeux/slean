@@ -611,14 +611,22 @@ impl ASimp {
         self.rename_code(c, &r);
     }
 
-    fn rename_var(&mut self, v: V, r: &rustc_hash::FxHashMap<V, lean_types::init::prelude::Name>) {
+    fn rename_var(
+        &mut self,
+        v: V,
+        r: &slean_base::hash::table::FxHashMap<V, lean_types::init::prelude::Name>,
+    ) {
         if let Some(n) = r.get(&v) {
             self.a.var_mut(v).name = n.clone();
             self.a.touch(v);
         }
     }
 
-    fn rename_code(&mut self, c: C, r: &rustc_hash::FxHashMap<V, lean_types::init::prelude::Name>) {
+    fn rename_code(
+        &mut self,
+        c: C,
+        r: &slean_base::hash::table::FxHashMap<V, lean_types::init::prelude::Name>,
+    ) {
         let mut c = c;
         loop {
             match self.a.code(c).clone() {

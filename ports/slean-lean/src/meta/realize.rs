@@ -120,9 +120,7 @@ lean_obj::import! {
     ) -> Closure = "l___private_Lean_Meta_Basic_0__Lean_Meta_realizeConst_realizeAndReport___boxed" / 6;
 }
 
-crate::static_name! {
-    C_REALIZE_CONST = "Meta.realizeConst";
-}
+names! { C_REALIZE_CONST = "Meta.realizeConst"; }
 
 /// An I/O error lifted into `MetaM` (`liftIOCore`): an error at the current reference with the
 /// error's text.

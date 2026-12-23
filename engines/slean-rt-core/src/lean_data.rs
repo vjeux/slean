@@ -1156,17 +1156,8 @@ pub fn lean_uint64_mul_mod(a: u64, b: u64, modulus: u64) -> u64 {
     }
 }
 
-/// `lean_uint32_mix_hash` (lean.h, Lean v4.37): `mixHash32`, the block step of MurmurHash3_x86_32 with
-/// `k ^= k >> 15` in place of its rotation.
-#[inline(always)]
-pub fn lean_uint32_mix_hash(mut h: u32, mut k: u32) -> u32 {
-    k = k.wrapping_mul(0xcc9e2d51);
-    k ^= k >> 15;
-    k = k.wrapping_mul(0x1b873593);
-    h ^= k;
-    h = h.rotate_left(13);
-    h.wrapping_mul(5).wrapping_add(0xe6546b64)
-}
+/// `lean_uint32_mix_hash` (lean.h, Lean v4.37): `mixHash32`.
+pub use slean_base::hash::mix_hash32 as lean_uint32_mix_hash;
 #[inline(always)]
 pub fn lean_strict_or(b1: u8, b2: u8) -> u8 {
     (b1 != 0 || b2 != 0) as u8

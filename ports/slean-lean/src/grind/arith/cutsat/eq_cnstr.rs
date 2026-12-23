@@ -26,7 +26,6 @@ use crate::grind::handles::{
     Res, config, meta, panic_m, sym, throw_error, trace, with_inc_rec_depth,
 };
 use crate::m;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::{Expr as LinExpr, Poly, PolyView};
@@ -51,49 +50,49 @@ use slean_rt::containers::{
     PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt,
 };
 
-name! {
-    CLS_SUBST = "grind.debug.lia.subst",
-    CLS_ASSERT = "grind.lia.assert",
-    CLS_UNSAT = "grind.lia.assert.unsat",
-    CLS_TRIVIAL = "grind.lia.assert.trivial",
-    CLS_STORE = "grind.lia.assert.store",
-    CLS_ELIM_EQ = "grind.debug.lia.elimEq",
-    CLS_INTERNALIZE = "grind.debug.lia.internalize",
-    CLS_TO_INT = "grind.debug.lia.toInt",
-    HADD = "HAdd.hAdd",
-    HSUB = "HSub.hSub",
-    HMUL = "HMul.hMul",
-    HDIV = "HDiv.hDiv",
-    HMOD = "HMod.hMod",
-    HPOW = "HPow.hPow",
-    OF_NAT = "OfNat.ofNat",
-    NEG = "Neg.neg",
-    NAT_ABS = "Int.natAbs",
-    TO_NAT = "Int.toNat",
-    NAT_CAST = "NatCast.natCast",
-    FIN = "Fin",
-    FIN_VAL = "Fin.val",
-    FIN_MK = "Fin.mk",
-    TO_INT_TO_INT = "Lean.Grind.ToInt.toInt",
-    EQ = "Eq",
-    NAT = "Nat",
-    INT = "Int",
-    LE = "LE.le",
-    DVD = "Dvd.dvd",
-    OF_EQ = "Nat.ToInt.of_eq",
-    OF_DISEQ = "Nat.ToInt.of_diseq",
-    EMOD_ZERO = "Int.emod_zero",
-    EDIV_ZERO = "Int.ediv_zero",
-    EMOD_ONE = "Int.emod_one",
-    EDIV_ONE = "Int.ediv_one",
-    EMOD_MINUS_ONE = "Int.emod_minus_one",
-    EDIV_MINUS_ONE = "Int.ediv_minus_one",
-    EDIV_EMOD = "Int.Internal.Linear.ediv_emod",
-    EMOD_NONNEG = "Int.Internal.Linear.emod_nonneg",
-    EMOD_LE = "Int.Internal.Linear.emod_le",
-    OF_NAT_NAT_ABS = "Lean.Omega.Int.ofNat_natAbs",
-    OF_NAT_TO_NAT = "Nat.ToInt.ofNat_toNat",
-    NAT_CAST_SUB = "Int.Internal.Linear.natCast_sub",
+names! {
+    CLS_SUBST = "grind.debug.lia.subst";
+    CLS_ASSERT = "grind.lia.assert";
+    CLS_UNSAT = "grind.lia.assert.unsat";
+    CLS_TRIVIAL = "grind.lia.assert.trivial";
+    CLS_STORE = "grind.lia.assert.store";
+    CLS_ELIM_EQ = "grind.debug.lia.elimEq";
+    CLS_INTERNALIZE = "grind.debug.lia.internalize";
+    CLS_TO_INT = "grind.debug.lia.toInt";
+    HADD = "HAdd.hAdd";
+    HSUB = "HSub.hSub";
+    HMUL = "HMul.hMul";
+    HDIV = "HDiv.hDiv";
+    HMOD = "HMod.hMod";
+    HPOW = "HPow.hPow";
+    OF_NAT = "OfNat.ofNat";
+    NEG = "Neg.neg";
+    NAT_ABS = "Int.natAbs";
+    TO_NAT = "Int.toNat";
+    NAT_CAST = "NatCast.natCast";
+    FIN = "Fin";
+    FIN_VAL = "Fin.val";
+    FIN_MK = "Fin.mk";
+    TO_INT_TO_INT = "Lean.Grind.ToInt.toInt";
+    EQ = "Eq";
+    NAT = "Nat";
+    INT = "Int";
+    LE = "LE.le";
+    DVD = "Dvd.dvd";
+    OF_EQ = "Nat.ToInt.of_eq";
+    OF_DISEQ = "Nat.ToInt.of_diseq";
+    EMOD_ZERO = "Int.emod_zero";
+    EDIV_ZERO = "Int.ediv_zero";
+    EMOD_ONE = "Int.emod_one";
+    EDIV_ONE = "Int.ediv_one";
+    EMOD_MINUS_ONE = "Int.emod_minus_one";
+    EDIV_MINUS_ONE = "Int.ediv_minus_one";
+    EDIV_EMOD = "Int.Internal.Linear.ediv_emod";
+    EMOD_NONNEG = "Int.Internal.Linear.emod_nonneg";
+    EMOD_LE = "Int.Internal.Linear.emod_le";
+    OF_NAT_NAT_ABS = "Lean.Omega.Int.ofNat_natAbs";
+    OF_NAT_TO_NAT = "Nat.ToInt.ofNat_toNat";
+    NAT_CAST_SUB = "Int.Internal.Linear.natCast_sub";
 }
 
 fn int(n: i64) -> Int {

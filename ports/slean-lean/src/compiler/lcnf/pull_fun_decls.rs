@@ -31,7 +31,7 @@ struct ToPull {
 /// `ToPull.used` (`decl.collectUsed {}`), only asked which variables are in it.
 #[derive(Default)]
 struct Used {
-    ids: rustc_hash::FxHashSet<FKey>,
+    ids: slean_base::hash::table::FxHashSet<FKey>,
 }
 
 impl Used {
@@ -45,10 +45,13 @@ impl Used {
     /// Lean's set `s`.
     fn of_lean(s: &FVarIdHashSet) -> Used {
         Used {
-            ids: s.fold(rustc_hash::FxHashSet::default(), |mut acc, x| {
-                acc.insert(FKey(x.clone()));
-                acc
-            }),
+            ids: s.fold(
+                slean_base::hash::table::FxHashSet::default(),
+                |mut acc, x| {
+                    acc.insert(FKey(x.clone()));
+                    acc
+                },
+            ),
         }
     }
 
@@ -65,7 +68,7 @@ impl Used {
 #[derive(Default)]
 struct PullState {
     list: Vec<ToPull>,
-    uses: rustc_hash::FxHashMap<FVarId, u32>,
+    uses: slean_base::hash::table::FxHashMap<FVarId, u32>,
 }
 
 impl PullState {

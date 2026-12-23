@@ -1233,7 +1233,7 @@ fn lean_config(info: &Info) -> Tokens {
                     quote! {
                         #rt::ConfigField {
                             name: #fname,
-                            proj: #proj,
+                            proj: ::slean_base::name!(#proj),
                             ty: <#ty as #rt::LeanConfigTy>::TY,
                             get: #get,
                             set: #set,
@@ -1257,7 +1257,7 @@ fn lean_config(info: &Info) -> Tokens {
                 .unwrap_or_else(|| format!("{}.mk", info.name)));
             let ctors = quote! {
                 &[#rt::ConfigCtor {
-                    name: #ctor,
+                    name: ::slean_base::name!(#ctor),
                     fields: &[#(#arg_tys),*],
                     mk: |#vs: Vec<lean_obj::Obj>| -> lean_obj::Obj {
                         #[allow(unused_imports)]
@@ -1272,7 +1272,7 @@ fn lean_config(info: &Info) -> Tokens {
                 impl #rt::LeanConfig for #rust {
                     fn config_desc() -> &'static #rt::ConfigDesc {
                         static DESC: #rt::ConfigDesc = #rt::ConfigDesc {
-                            name: #name,
+                            name: ::slean_base::name!(#name),
                             fields: &[#(#fs),*],
                         };
                         &DESC
@@ -1302,7 +1302,7 @@ fn lean_config(info: &Info) -> Tokens {
                 let full = lit(&format!("{}.{}", info.name, short));
                 quote! {
                     #rt::ConfigCtor {
-                        name: #full,
+                        name: ::slean_base::name!(#full),
                         fields: &[],
                         mk: |_: Vec<lean_obj::Obj>| -> lean_obj::Obj {
                             #rt::box_scalar(#rust::#variant)
@@ -1330,7 +1330,7 @@ fn lean_config(info: &Info) -> Tokens {
                 let mk = &c.mk;
                 quote! {
                     #rt::ConfigCtor {
-                        name: #full,
+                        name: ::slean_base::name!(#full),
                         fields: &[#(#tys),*],
                         mk: |#vs: Vec<lean_obj::Obj>| -> lean_obj::Obj {
                             #[allow(unused_imports)]
@@ -1355,7 +1355,7 @@ fn lean_config(info: &Info) -> Tokens {
             const TY: #rt::ConfigTy = #rt::ConfigTy::Ind({
                 fn ind() -> &'static #rt::ConfigInd {
                     static IND: #rt::ConfigInd = #rt::ConfigInd {
-                        name: #name,
+                        name: ::slean_base::name!(#name),
                         ctors: #ctors,
                         structure: #structure,
                     };
@@ -1400,7 +1400,7 @@ fn lean_config_trivial(info: &Info) -> Tokens {
             fn config_desc() -> &'static #rt::ConfigDesc {
                 static DESC: #rt::OnceLock<#rt::ConfigDesc> = #rt::OnceLock::new();
                 DESC.get_or_init(|| #rt::ConfigDesc {
-                    name: #name,
+                    name: ::slean_base::name!(#name),
                     fields: <#pty as #rt::LeanConfig>::config_desc().fields,
                 })
             }
@@ -1409,9 +1409,9 @@ fn lean_config_trivial(info: &Info) -> Tokens {
             const TY: #rt::ConfigTy = #rt::ConfigTy::Ind({
                 fn ind() -> &'static #rt::ConfigInd {
                     static IND: #rt::ConfigInd = #rt::ConfigInd {
-                        name: #name,
+                        name: ::slean_base::name!(#name),
                         ctors: &[#rt::ConfigCtor {
-                            name: #ctor,
+                            name: ::slean_base::name!(#ctor),
                             fields: &[<#pty as #rt::LeanConfigTy>::TY],
                             mk: |#vs: Vec<lean_obj::Obj>| -> lean_obj::Obj {
                                 #vs.into_iter().next().expect("one field")

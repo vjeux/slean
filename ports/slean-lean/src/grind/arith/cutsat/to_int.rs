@@ -14,7 +14,6 @@ use super::util::{CUTSAT_EXT, get, modify};
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{Res, meta, panic_m, sym, throw_error, trace, with_new_mctx_depth};
 use crate::m;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::Poly;
@@ -35,69 +34,68 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
-name! {
-    CLS_DEBUG = "grind.debug.lia.debug",
-    CLS_TO_INT = "grind.debug.lia.toInt",
-    NAT = "Nat",
-    INT = "Int",
-    INT_INTERVAL = "Lean.Grind.IntInterval",
-    INT_INTERVAL_CO = "Lean.Grind.IntInterval.co",
-    INT_INTERVAL_WRAP = "Lean.Grind.IntInterval.wrap",
-    TO_INT = "Lean.Grind.ToInt",
-    TO_INT_TO_INT = "Lean.Grind.ToInt.toInt",
-    OF_EQ_WRAP_CO_0 = "Lean.Grind.ToInt.of_eq_wrap_co_0",
-    OF_EQ = "Lean.Grind.ToInt.of_eq",
-    OF_DISEQ = "Lean.Grind.ToInt.of_diseq",
-    GE_LOWER0 = "Lean.Grind.ToInt.ge_lower0",
-    GE_LOWER = "Lean.Grind.ToInt.ge_lower",
-    GE_LOWER_P = "Lean.Grind.ToInt.ge_lower'",
-    LE_UPPER = "Lean.Grind.ToInt.le_upper",
-    LE_UPPER_P = "Lean.Grind.ToInt.le_upper'",
-    LE = "LE",
-    TO_INT_LE = "Lean.Grind.ToInt.LE",
-    OF_LE = "Lean.Grind.ToInt.of_le",
-    OF_NOT_LE = "Lean.Grind.ToInt.of_not_le",
-    LT = "LT",
-    TO_INT_LT = "Lean.Grind.ToInt.LT",
-    OF_LT = "Lean.Grind.ToInt.of_lt",
-    OF_NOT_LT = "Lean.Grind.ToInt.of_not_lt",
-    HPOW_CLS = "HPow",
-    POW = "Pow",
-    POW_CONGR = "Lean.Grind.ToInt.pow_congr",
-    ADD = "Add",
-    ADD_CONGR = "Lean.Grind.ToInt.add_congr",
-    MUL = "Mul",
-    MUL_CONGR = "Lean.Grind.ToInt.mul_congr",
-    SUB = "Sub",
-    SUB_CONGR = "Lean.Grind.ToInt.sub_congr",
-    NEG = "Neg",
-    NEG_CONGR = "Lean.Grind.ToInt.neg_congr",
-    DIV = "Div",
-    DIV_CONGR = "Lean.Grind.ToInt.div_congr",
-    MOD = "Mod",
-    MOD_CONGR = "Lean.Grind.ToInt.mod_congr",
-    ZERO = "Zero",
-    ZERO_EQ = "Lean.Grind.ToInt.zero_eq",
-    OF_NAT_CLS = "OfNat",
-    TO_INT_OF_NAT = "Lean.Grind.ToInt.OfNat",
-    OF_NAT_EQ = "Lean.Grind.ToInt.ofNat_eq",
-    WW = "ww",
-    WL = "wl",
-    WR = "wr",
-    N = "n",
-    HADD = "HAdd.hAdd",
-    HMUL = "HMul.hMul",
-    HDIV = "HDiv.hDiv",
-    HMOD = "HMod.hMod",
-    HSUB = "HSub.hSub",
-    HPOW = "HPow.hPow",
-    NEG_NEG = "Neg.neg",
-    ZERO_ZERO = "Zero.zero",
-    OF_NAT = "OfNat.ofNat",
-    BV_OF_NAT = "BitVec.ofNat",
-    FIN_INST_OF_NAT = "Fin.instOfNat",
-    OF_NAT_FIN_ZERO = "Lean.Grind.ofNat_FinZero",
-}
+names! {
+CLS_DEBUG = "grind.debug.lia.debug";
+CLS_TO_INT = "grind.debug.lia.toInt";
+NAT = "Nat";
+INT = "Int";
+INT_INTERVAL = "Lean.Grind.IntInterval";
+INT_INTERVAL_CO = "Lean.Grind.IntInterval.co";
+INT_INTERVAL_WRAP = "Lean.Grind.IntInterval.wrap";
+TO_INT = "Lean.Grind.ToInt";
+TO_INT_TO_INT = "Lean.Grind.ToInt.toInt";
+OF_EQ_WRAP_CO_0 = "Lean.Grind.ToInt.of_eq_wrap_co_0";
+OF_EQ = "Lean.Grind.ToInt.of_eq";
+OF_DISEQ = "Lean.Grind.ToInt.of_diseq";
+GE_LOWER0 = "Lean.Grind.ToInt.ge_lower0";
+GE_LOWER = "Lean.Grind.ToInt.ge_lower";
+GE_LOWER_P = "Lean.Grind.ToInt.ge_lower'";
+LE_UPPER = "Lean.Grind.ToInt.le_upper";
+LE_UPPER_P = "Lean.Grind.ToInt.le_upper'";
+LE = "LE";
+TO_INT_LE = "Lean.Grind.ToInt.LE";
+OF_LE = "Lean.Grind.ToInt.of_le";
+OF_NOT_LE = "Lean.Grind.ToInt.of_not_le";
+LT = "LT";
+TO_INT_LT = "Lean.Grind.ToInt.LT";
+OF_LT = "Lean.Grind.ToInt.of_lt";
+OF_NOT_LT = "Lean.Grind.ToInt.of_not_lt";
+HPOW_CLS = "HPow";
+POW = "Pow";
+POW_CONGR = "Lean.Grind.ToInt.pow_congr";
+ADD = "Add";
+ADD_CONGR = "Lean.Grind.ToInt.add_congr";
+MUL = "Mul";
+MUL_CONGR = "Lean.Grind.ToInt.mul_congr";
+SUB = "Sub";
+SUB_CONGR = "Lean.Grind.ToInt.sub_congr";
+NEG = "Neg";
+NEG_CONGR = "Lean.Grind.ToInt.neg_congr";
+DIV = "Div";
+DIV_CONGR = "Lean.Grind.ToInt.div_congr";
+MOD = "Mod";
+MOD_CONGR = "Lean.Grind.ToInt.mod_congr";
+ZERO = "Zero";
+ZERO_EQ = "Lean.Grind.ToInt.zero_eq";
+OF_NAT_CLS = "OfNat";
+TO_INT_OF_NAT = "Lean.Grind.ToInt.OfNat";
+OF_NAT_EQ = "Lean.Grind.ToInt.ofNat_eq";
+WW = "ww";
+WL = "wl";
+WR = "wr";
+N = "n";
+HADD = "HAdd.hAdd";
+HMUL = "HMul.hMul";
+HDIV = "HDiv.hDiv";
+HMOD = "HMod.hMod";
+HSUB = "HSub.hSub";
+HPOW = "HPow.hPow";
+NEG_NEG = "Neg.neg";
+ZERO_ZERO = "Zero.zero";
+OF_NAT = "OfNat.ofNat";
+BV_OF_NAT = "BitVec.ofNat";
+FIN_INST_OF_NAT = "Fin.instOfNat";
+OF_NAT_FIN_ZERO = "Lean.Grind.ofNat_FinZero";}
 
 type ToIntIds = PersistentHashMap<ExprPtr, LOption<Nat>>;
 type ToIntInfos = PersistentArray<ToIntInfo>;

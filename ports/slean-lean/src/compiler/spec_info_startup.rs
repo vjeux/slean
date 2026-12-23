@@ -13,9 +13,7 @@ use slean_rt::containers::phash_map::PersistentHashMapExt as _;
 
 type SpecMap = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, SpecEntry>;
 
-crate::static_name! {
-    SPEC_EXTENSION = "Lean.Compiler.LCNF.specExtension";
-}
+names! { SPEC_EXTENSION = "Lean.Compiler.LCNF.specExtension"; }
 
 lean_obj::import! {
     /// `SpecState.addEntry`, `specExtension`'s `addEntryFn` and its replay's `add`.

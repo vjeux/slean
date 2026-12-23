@@ -2,7 +2,7 @@ import Lean
 open Lean Elab Term Meta
 
 /-!
-spec 027 FR48: a term's elaborator is the one its kind has in the file's environment. A file can
+spec 023 FR114: a term's elaborator is the one its kind has in the file's environment. A file can
 erase a built-in one (`attribute [-term_elab]`), put its own in its place, or erase a macro that
 rewrites a form before it is elaborated. slean elaborated common terms natively wherever a kind had
 at most one elaborator, so a term below another one kept the built-in meaning: `id (Nat → Nat)` after
@@ -110,7 +110,7 @@ unexpanded Lean.Elab.Term.expandTypeAscription (· + 1 : Nat → Nat)
 unexpanded Lean.Elab.Term.StructInst.expandStructInstFields { x := 1, y := 2 : P }
 unexpanded Lean.Elab.Term.StructInst.expandStructInstExpectedType { x := 1, y := 2 : P }
 
-/-! A rule of `rw` and `simp`, elaborated natively too. -/
+/-! A rule of `rw` and `simp`. -/
 section
   attribute [-term_elab] Lean.Elab.Term.elabNumLit
   attribute [local term_elab num] own
@@ -119,7 +119,7 @@ section
   example (f : Nat → Nat) (h : ∀ n, f n = 1) : f 5 = f 6 := by simp [h 5, h 6]
 end
 
-/-! A macro of the file's runs before the elaborator, native or not. -/
+/-! A macro of the file's runs before the elaborator. -/
 section
   local macro_rules | `($_ → $_) => `(Bool)
   local macro_rules | `(fun $_ => $_) => `(12)

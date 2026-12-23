@@ -24,26 +24,26 @@ use lean_obj::Nat;
 use lean_types::lean::meta::tactic::simp::types::Step;
 use lean_types::lean::meta::transform::TransformStep;
 
-crate::static_name! {
-    N_TRUE = "True";
-    N_FALSE = "False";
-    N_BOOL_TRUE = "Bool.true";
-    N_BOOL_FALSE = "Bool.false";
-    N_EQ_TRUE_OF_DECIDE = "eq_true_of_decide";
-    N_EQ_FALSE_OF_DECIDE = "eq_false_of_decide";
-    N_NAT_SUCC = "Nat.succ";
-    N_HADD = "HAdd.hAdd";
-    N_HMUL = "HMul.hMul";
-    N_HSUB = "HSub.hSub";
-    N_HDIV = "HDiv.hDiv";
-    N_HMOD = "HMod.hMod";
-    N_HPOW = "HPow.hPow";
-    N_GCD = "Nat.gcd";
-    N_LT = "LT.lt";
-    N_GT = "GT.gt";
-    N_BEQ = "BEq.beq";
-    N_BNE = "bne";
-    N_OF_NAT = "OfNat.ofNat";
+names! {
+    pub(crate) N_TRUE = "True";
+    pub(crate) N_FALSE = "False";
+    pub(crate) N_BOOL_TRUE = "Bool.true";
+    pub(crate) N_BOOL_FALSE = "Bool.false";
+    pub(crate) N_EQ_TRUE_OF_DECIDE = "eq_true_of_decide";
+    pub(crate) N_EQ_FALSE_OF_DECIDE = "eq_false_of_decide";
+    pub(crate) N_NAT_SUCC = "Nat.succ";
+    pub(crate) N_HADD = "HAdd.hAdd";
+    pub(crate) N_HMUL = "HMul.hMul";
+    pub(crate) N_HSUB = "HSub.hSub";
+    pub(crate) N_HDIV = "HDiv.hDiv";
+    pub(crate) N_HMOD = "HMod.hMod";
+    pub(crate) N_HPOW = "HPow.hPow";
+    pub(crate) N_GCD = "Nat.gcd";
+    pub(crate) N_LT = "LT.lt";
+    pub(crate) N_GT = "GT.gt";
+    pub(crate) N_BEQ = "BEq.beq";
+    pub(crate) N_BNE = "bne";
+    pub(crate) N_OF_NAT = "OfNat.ofNat";
 }
 
 fn mk_const(n: &Name) -> Expr {

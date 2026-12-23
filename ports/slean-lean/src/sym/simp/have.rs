@@ -8,7 +8,6 @@
 //! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::views::ExprExt;
-use crate::name;
 use crate::sym::abstract_s::mk_lambda_fvars_s;
 use crate::sym::alpha_share_builder::{mk_app_s, mk_bvar_s, mk_forall_s};
 use crate::sym::expr_ptr::is_same_expr;
@@ -27,14 +26,14 @@ use lean_types::monad::{SimpM, SymM};
 use lean_types::prelude::*;
 use std::collections::HashMap;
 
-name! {
-    EQ = "Eq",
-    EQ_REFL = "Eq.refl",
-    EQ_TRANS = "Eq.trans",
-    CONGR_FUN_PRIME = "congrFun'",
-    CONGR_ARG = "congrArg",
-    CONGR = "congr",
-    N_A = "a",
+names! {
+    EQ = "Eq";
+    EQ_REFL = "Eq.refl";
+    EQ_TRANS = "Eq.trans";
+    CONGR_FUN_PRIME = "congrFun'";
+    CONGR_ARG = "congrArg";
+    CONGR = "congr";
+    N_A = "a";
 }
 
 /// The module and private prefix of this file's panics.

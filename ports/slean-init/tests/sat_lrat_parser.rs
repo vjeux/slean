@@ -9,6 +9,7 @@ use lean_obj::{Int, LArray, LByteArray, Nat, Obj, Value};
 use lean_types::init::prelude::ExceptView;
 use lean_types::lean_std::tactic::bv_decide::lrat::actions::ActionView;
 use lean_types::{ByteArray, Prod, ProdApi};
+use slean_base::random::Random;
 use slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::{
     IntAction, lrat_proof_to_binary, lrat_proof_to_string, parse_lrat_proof,
 };
@@ -43,32 +44,16 @@ def main (args : List String) : IO Unit := do
     out.putStr s!"{r.utf8ByteSize}\n{r}"
 "#;
 
-/// SplitMix64.
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        z ^ (z >> 31)
-    }
-    fn below(&mut self, n: u64) -> u64 {
-        self.next() % n
-    }
-}
-
 /// A random text proof: add steps (with literals, RUP and RAT hints, or none), deletions, comment
 /// lines, `\n` or `\r\n` line ends; sometimes numbers past 64 bits.
-fn text_proof(rng: &mut Rng) -> Vec<u8> {
+fn text_proof(rng: &mut Random) -> Vec<u8> {
     let mut s = String::new();
-    let num = |rng: &mut Rng| -> String {
+    let num = |rng: &mut Random| -> String {
         if rng.below(40) == 0 {
             format!(
                 "{}{:019}",
                 1 + rng.below(99),
-                rng.next() % 10_000_000_000_000_000_000
+                rng.bits() % 10_000_000_000_000_000_000
             )
         } else {
             (1 + rng.below(60)).to_string()
@@ -118,7 +103,7 @@ fn varint(out: &mut Vec<u8>, mut n: u64) {
 }
 
 /// A random binary proof (drat-trim's format as Lean reads it).
-fn binary_proof(rng: &mut Rng) -> Vec<u8> {
+fn binary_proof(rng: &mut Random) -> Vec<u8> {
     let mut v = Vec::new();
     for _ in 0..1 + rng.below(6) {
         if rng.below(4) == 0 {
@@ -151,7 +136,7 @@ fn binary_proof(rng: &mut Rng) -> Vec<u8> {
 
 /// `seed` with up to three edits: bytes set (to ones the grammars give meaning to), inserted,
 /// deleted, or the input cut.
-fn mutate(rng: &mut Rng, seed: &[u8]) -> Vec<u8> {
+fn mutate(rng: &mut Random, seed: &[u8]) -> Vec<u8> {
     const BYTES: &[u8] = b"0123456789 -dac\n\r\x00\x01\x02\x80\x81\xff\x7f\x10";
     let mut v = seed.to_vec();
     for _ in 0..1 + rng.below(3) {
@@ -249,7 +234,7 @@ fn lrat_parser_port_matches_lean() {
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(2000);
-    let mut rng = Rng(0x5eed_1a7);
+    let mut rng = Random::new(0x5eed_1a7);
     let mut inputs: Vec<Vec<u8>> = vec![
         Vec::new(),
         b"\n".to_vec(),

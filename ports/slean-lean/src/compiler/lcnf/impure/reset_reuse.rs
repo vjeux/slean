@@ -26,7 +26,7 @@ use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, List, ListApi, OptionApi};
-use rustc_hash::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::hash_map::HashMapExt;
 use slean_rt::containers::name::fvar_cmp;
@@ -34,9 +34,7 @@ use slean_rt::containers::name::fvar_cmp;
 type Res<T> = Result<T, Exception>;
 const IMPURE: u8 = Purity::Impure as u8;
 
-crate::static_name! {
-    TOBJ_N = "tobj";
-}
+names! { TOBJ_N = "tobj"; }
 
 /// `ReuseM`'s `Context`.
 struct Ctx<'o> {
@@ -529,7 +527,7 @@ lean_obj::import! {
 )]
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::core::rt::trace::register_trace_classes(
-        &[("Compiler.resetReuse", true)],
+        &[(name!("Compiler.resetReuse"), true)],
         crate::core::rt::names::hygienic_private_name(
             &["Lean", "Compiler", "LCNF", "ResetReuse"],
             &["Lean", "Compiler", "LCNF", "initFn"],

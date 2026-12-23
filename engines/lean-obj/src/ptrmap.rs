@@ -2,38 +2,18 @@
 //! pointer-identity caches (`ptrAddrUnsafe`-keyed in Lean).
 
 use crate::obj::Value;
-use std::collections::HashMap;
-use std::hash::{BuildHasherDefault, Hasher};
-
-/// The hasher of object addresses: unique, aligned words, so one multiplication mixes them, and
-/// the rotation brings the mixed high bits down to the bucket index (as rustc-hash's `finish`).
-#[derive(Default, Clone, Copy)]
-pub struct AddrHasher(u64);
-
-impl Hasher for AddrHasher {
-    fn finish(&self) -> u64 {
-        self.0.rotate_left(26)
-    }
-    fn write(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.0 = (self.0.rotate_left(5) ^ b as u64).wrapping_mul(0xf135_7aea_2e62_a9c5);
-        }
-    }
-    fn write_usize(&mut self, n: usize) {
-        self.0 = (self.0.rotate_left(5) ^ n as u64).wrapping_mul(0xf135_7aea_2e62_a9c5);
-    }
-}
+use slean_base::hash::table::FxHashMap;
 
 /// A map from objects (by identity: [`crate::Obj::addr`]) to values. Each entry holds a reference
 /// to its key, so the address cannot be reused by another object while the entry exists.
 pub struct PtrMap<K: Value, V> {
-    map: HashMap<usize, (K, V), BuildHasherDefault<AddrHasher>>,
+    map: FxHashMap<usize, (K, V)>,
 }
 
 impl<K: Value, V> PtrMap<K, V> {
     pub fn new() -> Self {
         PtrMap {
-            map: HashMap::default(),
+            map: FxHashMap::default(),
         }
     }
     pub fn get(&self, k: &K) -> Option<&V> {
@@ -77,18 +57,18 @@ impl<K: Value, V> Default for PtrMap<K, V> {
 /// alive otherwise (the walked root, or a vector of the inputs, as slean-frontend's
 /// instantiate_mvars does).
 pub struct PtrSet<K: Value> {
-    map: HashMap<usize, K, BuildHasherDefault<AddrHasher>>,
+    map: FxHashMap<usize, K>,
 }
 
 impl<K: Value> PtrSet<K> {
     pub fn new() -> Self {
         PtrSet {
-            map: HashMap::default(),
+            map: FxHashMap::default(),
         }
     }
     pub fn with_capacity(n: usize) -> Self {
         PtrSet {
-            map: HashMap::with_capacity_and_hasher(n, Default::default()),
+            map: FxHashMap::with_capacity_and_hasher(n, Default::default()),
         }
     }
     /// Adds `k` (taking a new reference to it); whether it was absent.

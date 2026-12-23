@@ -7,6 +7,7 @@
 //!   compiled code comes from the reference toolchain (`$LEAN_SYSROOT` or `lean --print-prefix`).
 //! - `slean-ir aot ... ROOT_MODULE...`: compile packages to a shared library ([`slean_ir::jit::aot`]).
 
+use slean_base::name;
 use slean_base::toolchain::Toolchain;
 use std::path::{Path, PathBuf};
 
@@ -144,7 +145,7 @@ fn run(args: &[String]) -> Result<u32, String> {
     };
     let main_args = args[1..].to_vec();
     // `run_main` passes `name("main")` to `with_interpreter`.
-    let main_id = slean_ir::code::intern(&slean_ir::name::Name::from_dotted("main"));
+    let main_id = slean_ir::code::intern(&slean_ir::name::Name::from(name!("main")));
     let stack = stack_size();
     let r = std::thread::Builder::new()
         .stack_size(stack)
@@ -234,7 +235,9 @@ fn compile_main_module(
 fn shim(args: &[String]) -> Result<u32, String> {
     let mut plugin = None;
     let mut lack = slean_ir::code::FxSet::default();
-    let mut out = slean_ir::jit::shim::cache_dir().ok_or("no cache directory: --out DIR")?;
+    let mut out = slean_base::Cache::PluginShims
+        .dir()
+        .ok_or("no cache directory: --out DIR")?;
     // `--exports FILE`: the symbols the target process defines, one per line, instead of this
     // process's.
     let mut exports: Option<slean_ir::code::FxSet<String>> = None;
@@ -275,7 +278,7 @@ fn shim(args: &[String]) -> Result<u32, String> {
             }
     };
     let t0 = std::time::Instant::now();
-    let key = slean_olean::seal::key()?;
+    let key = slean_base::Cache::PluginShims.key()?;
     match slean_ir::jit::shim::build(&plugin, &search, &out, &has, &key)? {
         Some((lib, name)) => eprintln!(
             "shim: {} ({name}) in {:.2} s",
@@ -285,6 +288,11 @@ fn shim(args: &[String]) -> Result<u32, String> {
         None => eprintln!("shim: none needed"),
     }
     Ok(0)
+}
+
+/// The module that an argument names.
+fn module(arg: &str) -> Result<slean_ir::name::Name, String> {
+    slean_ir::name::Name::read(arg).ok_or_else(|| format!("{arg} is no module's name"))
 }
 
 fn aot(args: &[String]) -> Result<u32, String> {
@@ -316,7 +324,7 @@ fn aot(args: &[String]) -> Result<u32, String> {
             "--lib" => lib = Some(PathBuf::from(val()?)),
             "--file" => file = Some(PathBuf::from(val()?)),
             _ if a.starts_with("--") => return Err(format!("unknown argument {a}\n{USAGE}")),
-            _ => roots.push(slean_ir::name::Name::from_dotted(a)),
+            _ => roots.push(module(a)?),
         }
     }
     let (Some(out), Some(lib)) = (out, lib) else {
@@ -341,7 +349,7 @@ fn aot(args: &[String]) -> Result<u32, String> {
     // the package modules of the roots' closure. Either way with the Lake modules imported:
     // `lean` does not link Lake's library (`libLake_shared`), and loading it next to slean
     // would bring a second copy of the runtime.
-    let lake = slean_ir::name::Name::from_dotted("Lake");
+    let lake = slean_ir::name::Name::from(name!("Lake"));
     let (env, mods) = if let Some(f) = &file {
         let env = FileEnv::open(f, &search)?;
         let mut infos = env.module_infos()?;
@@ -404,7 +412,7 @@ fn lower(args: &[String]) -> Result<(), String> {
     abi::load_toolchain(&lean)?;
     // SAFETY: initialization of the loaded runtime.
     unsafe { abi::lean_initialize_runtime_module() };
-    let name = slean_ir::name::Name::from_dotted(root);
+    let name = module(root)?;
     let env = FileEnv::open_modules(std::slice::from_ref(&name), &[lean.lib_dir()])?.into_env();
     let mods: Vec<_> = (env.module_infos()?.into_iter())
         .filter(|m| name.is_prefix_of(&m.name))

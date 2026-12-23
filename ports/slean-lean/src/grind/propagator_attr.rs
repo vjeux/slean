@@ -19,11 +19,11 @@ use slean_rt::containers::hash_map::HashMapExt;
 
 type Res<T> = Result<T, lean_types::lean::exception::Exception>;
 
-crate::name! {
-    K_SIMP_POST = "Lean.Parser.Tactic.simpPost",
-    N_REGISTER_UP = "Lean.Meta.Grind.registerBuiltinUpwardPropagator",
-    N_REGISTER_DOWN = "Lean.Meta.Grind.registerBuiltinDownwardPropagator",
-    N_DECLARE = "declare",
+names! {
+    K_SIMP_POST = "Lean.Parser.Tactic.simpPost";
+    N_REGISTER_UP = "Lean.Meta.Grind.registerBuiltinUpwardPropagator";
+    N_REGISTER_DOWN = "Lean.Meta.Grind.registerBuiltinDownwardPropagator";
+    N_DECLARE = "declare";
 }
 
 /// `PropagatorMap.insert m declName p`: `p` in front of `declName`'s propagators.

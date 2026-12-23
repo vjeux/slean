@@ -1,6 +1,6 @@
 //! The hash functions slean shares, one copy each.
 //!
-//! - Lean's own: [`mix_hash`] (`mixHash`, `lean_uint64_mix_hash`) and [`murmur64a`] /
+//! - Lean's own: [`mix_hash`] (`mixHash`, `lean_uint64_mix_hash`), [`mix_hash32`] and [`murmur64a`] /
 //!   [`string_hash`] (`String.hash`, `lean_string_hash`). Lean programs observe them (a hash map's
 //!   iteration order, a name's cached hash in an `.olean`), so they match Lean bit for bit (spec
 //!   001 FR7 and FR3). Ported from `src/runtime/hash.h` and `src/runtime/hash.cpp` (Lean 4,
@@ -8,12 +8,15 @@
 //! - [`digest`] and [`digest_of`]: BLAKE3's 256 bits. Whatever stands for contents, so that something is believed of
 //!   them without another look (a file's, a cache entry's name, what a seal says), is this, whole (spec 006 FR18).
 //! - [`fnv1a`] and [`fold`]: 64 bits, quick, for tables that compare what they find, and for keys computed at compile
-//!   time. Somebody who wants to finds two contents with one of them. Other tables in memory take rustc-hash's.
+//!   time. Somebody who wants to finds two contents with one of them.
+//! - [`table`]: what every other table in memory goes by.
 //!
 //! All but the digests are `const`, so tables built at compile time (names' hashes, the builtin
 //! registry's keys) use the same code as the runtime.
 
 #![forbid(unsafe_code)]
+
+pub mod table;
 
 /// The multiplier of MurmurHash64A, and of `mixHash`.
 pub const MURMUR_M: u64 = 0xc6a4_a793_5bd1_e995;
@@ -27,6 +30,18 @@ pub const fn mix_hash(mut h: u64, mut k: u64) -> u64 {
     k ^= MURMUR_M;
     h ^= k;
     h.wrapping_mul(MURMUR_M)
+}
+
+/// `mixHash32 h k` (`lean_uint32_mix_hash` in lean.h, from Lean v4.37 on): the block step of
+/// MurmurHash3_x86_32, with `k ^= k >> 15` in place of its rotation.
+#[inline(always)]
+pub const fn mix_hash32(mut h: u32, mut k: u32) -> u32 {
+    k = k.wrapping_mul(0xcc9e_2d51);
+    k ^= k >> 15;
+    k = k.wrapping_mul(0x1b87_3593);
+    h ^= k;
+    h = h.rotate_left(13);
+    h.wrapping_mul(5).wrapping_add(0xe654_6b64)
 }
 
 /// MurmurHash2, 64-bit version (MurmurHash64A, by Austin Appleby): `lean::hash_str` (hash.cpp).
@@ -95,6 +110,12 @@ pub type Digest = [u8; 32];
 /// `digest` in hexadecimal.
 pub fn hex(digest: &Digest) -> String {
     blake3::Hash::from_bytes(*digest).to_hex().to_string()
+}
+
+/// Whether `s` is a number of `digits` digits as [`hex`] writes one.
+pub fn is_hex(s: &str, digits: usize) -> bool {
+    let digit = |b: u8| matches!(b, b'0'..=b'9' | b'a'..=b'f');
+    s.len() == digits && s.bytes().all(digit)
 }
 
 /// The [`Digest`] of `bytes`.

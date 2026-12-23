@@ -3,9 +3,7 @@
 use lean_types::OptionApi;
 use lean_types::lean::expr::Expr;
 
-crate::static_name! {
-    BORROWED = "borrowed";
-}
+names! { BORROWED = "borrowed"; }
 
 /// `Lean.markBorrowed`: `mkAnnotation `borrowed e`.
 #[lean_obj::lean_export("Lean.markBorrowed")]

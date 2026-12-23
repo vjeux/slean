@@ -12,7 +12,6 @@ use crate::grind::goal_types::{
 };
 use crate::grind::handles::{Res, meta, throw_error, trace_goal};
 use crate::m;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Nat, Obj};
 use lean_types::lean::expr::{Expr, ExprView};
@@ -20,12 +19,12 @@ use lean_types::lean::meta::tactic::grind::types::{ENode, ENodeApi};
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 
-name! {
-    MATCH_COND = "Lean.Grind.MatchCond",
-    EQ = "Eq",
-    HEQ = "HEq",
-    CLS_DEBUG_PROOFS = "grind.debug.proofs",
-    OPT_DEBUG_PROOFS = "grind.debug.proofs",
+names! {
+    MATCH_COND = "Lean.Grind.MatchCond";
+    EQ = "Eq";
+    HEQ = "HEq";
+    CLS_DEBUG_PROOFS = "grind.debug.proofs";
+    OPT_DEBUG_PROOFS = "grind.debug.proofs";
 }
 
 /// `assert! cond` in `decl` at `line:col` of `Inv.lean`: Lean's panic message when it fails.

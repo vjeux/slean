@@ -1,4 +1,4 @@
-/-! spec 027 FR28: a numeral whose `OfNat` instance is still pending when the native elaborator
+/-! spec 023 FR114: a numeral whose `OfNat` instance is still pending when the elaborator
 finishes keeps its extra message (`elabNumLit`'s `extraMsg`), which the failure to synthesize it
 prints: "numerals are polymorphic in Lean, but the numeral `0` cannot be used in a context where the
 expected type is …" (tests/elab/4365.lean's `x ++ x`). An instance argument of an application has no

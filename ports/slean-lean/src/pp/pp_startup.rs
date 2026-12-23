@@ -29,9 +29,9 @@ fn mk_empty_name_map_ref() -> Result<Obj, IoError> {
 pub fn init_fn_trace_formatter_1511140997() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
-            ("PrettyPrinter.format", false),
-            ("PrettyPrinter.format.backtrack", true),
-            ("PrettyPrinter.format.input", true),
+            (name!("PrettyPrinter.format"), false),
+            (name!("PrettyPrinter.format.backtrack"), true),
+            (name!("PrettyPrinter.format.input"), true),
         ],
         hygienic_private_name(
             &["Lean", "PrettyPrinter", "Formatter"],
@@ -53,9 +53,9 @@ pub fn init_fn_trace_formatter_1511140997() -> Result<Obj, IoError> {
 pub fn init_fn_trace_parenthesizer_2865724961() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
-            ("PrettyPrinter.parenthesize", false),
-            ("PrettyPrinter.parenthesize.backtrack", true),
-            ("PrettyPrinter.parenthesize.input", true),
+            (name!("PrettyPrinter.parenthesize"), false),
+            (name!("PrettyPrinter.parenthesize.backtrack"), true),
+            (name!("PrettyPrinter.parenthesize.input"), true),
         ],
         hygienic_private_name(
             &["Lean", "PrettyPrinter", "Parenthesizer"],

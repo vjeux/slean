@@ -19,7 +19,6 @@ use crate::tactic_do::do_::proof_mode::m_goal::{
 use crate::tactic_do::util::{
     TrySynth, app_c1, meta, mk_const0, mk_const1, mk_synthetic_opaque, mvar_id_bang,
 };
-use crate::tactic_do_name;
 use lean_types::List;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{Hyp, HypApi, MGoal, MGoalApi};
@@ -28,12 +27,12 @@ use lean_types::lean::level::{Level, LevelApi};
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    H = "h",
-    TRUE = "True",
-    SPRED = "Std.Do.SPred",
-    HAS_FRAME = "Std.Do.SPred.Tactic.HasFrame",
-    FRAME_FRAME = "Std.Do.SPred.Tactic.Frame.frame",
+names! {
+    H = "h";
+    TRUE = "True";
+    SPRED = "Std.Do.SPred";
+    HAS_FRAME = "Std.Do.SPred.Tactic.HasFrame";
+    FRAME_FRAME = "Std.Do.SPred.Tactic.Frame.frame";
 }
 
 /// `transferHypNames P P'`: the hypotheses of `P'` named after the hypotheses of `P` they are

@@ -45,9 +45,7 @@ lean_obj::global! {
     pub static SHORT_CIRCUIT_PASS: Pass = "l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass";
 }
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
-}
+names! { META_TACTIC_BV = "Meta.Tactic.bv"; }
 
 /// `passPipeline`: the fixpoint passes the configuration enables.
 pub fn pass_pipeline(m: &mut PreProcessM<'_>) -> lean_types::List<Pass> {

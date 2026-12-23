@@ -5,17 +5,15 @@
 //!
 //! Safe code over lean-types handles; its C entries are generated (by its
 //! `#[lean_export]` attributes).
-
-use crate::name;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 
-name! {
-    OF_SEMIRING_TO_Q = "Lean.Grind.Ring.OfSemiring.toQ",
-    OF_NAT_MODULE_TO_Q = "Lean.Grind.IntModule.OfNatModule.toQ",
-    TO_INT = "Lean.Grind.ToInt.toInt",
-    NAT_CAST = "NatCast.natCast",
-    INT_CAST = "IntCast.intCast",
+names! {
+    OF_SEMIRING_TO_Q = "Lean.Grind.Ring.OfSemiring.toQ";
+    OF_NAT_MODULE_TO_Q = "Lean.Grind.IntModule.OfNatModule.toQ";
+    TO_INT = "Lean.Grind.ToInt.toInt";
+    NAT_CAST = "NatCast.natCast";
+    INT_CAST = "IntCast.intCast";
 }
 
 /// `isCastLikeDeclName declName`.

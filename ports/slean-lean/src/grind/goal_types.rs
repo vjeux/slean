@@ -29,14 +29,13 @@ use lean_types::lean::meta::tactic::grind::types::{NewFact, NewFactApi as _};
 use crate::core::rt::message::indent_expr;
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use lean_types::Option as LOption;
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
 
-name! {
-    CLS_GRIND = "grind",
-    CLS_GRIND_DEBUG = "grind.debug",
+names! {
+    CLS_GRIND = "grind";
+    CLS_GRIND_DEBUG = "grind.debug";
 }
 
 /// Object-field indices of `GoalState`'s constructor (`inconsistent`, a `Bool`, is a scalar), as

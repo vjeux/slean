@@ -141,10 +141,10 @@ pub fn big_mod(a: &Nat, b: &Nat) -> Nat {
     of(&divrem_mag(&x, &y).1)
 }
 
-/// `a == b` when one of them is big (`lean_nat_big_eq`).
+/// `a == b` when one of them is big (`lean_nat_big_eq`). (By their signs too: unsafe code can cast an `Int` to `Nat`.)
 pub fn big_eq(a: &Nat, b: &Nat) -> bool {
     match (a.limbs(), b.limbs()) {
-        (Some(x), Some(y)) => x == y,
+        (Some(x), Some(y)) => x == y && a.is_below_zero() == b.is_below_zero(),
         _ => false,
     }
 }
@@ -154,7 +154,7 @@ pub fn big_le(a: &Nat, b: &Nat) -> bool {
     match (a.limbs(), b.limbs()) {
         (None, _) => true,
         (_, None) => false,
-        (Some(x), Some(y)) => cmp_mag(x, y) != Ordering::Greater,
+        (Some(_), Some(_)) => cmp_big(a, b) != Ordering::Greater,
     }
 }
 
@@ -163,7 +163,19 @@ pub fn big_lt(a: &Nat, b: &Nat) -> bool {
     match (a.limbs(), b.limbs()) {
         (None, _) => true,
         (_, None) => false,
-        (Some(x), Some(y)) => cmp_mag(x, y) == Ordering::Less,
+        (Some(_), Some(_)) => cmp_big(a, b) == Ordering::Less,
+    }
+}
+
+/// The order of two big numbers, a number below 0 among them.
+fn cmp_big(a: &Nat, b: &Nat) -> Ordering {
+    match (a.is_below_zero(), b.is_below_zero()) {
+        (false, false) => cmp_mag(&mag(a), &mag(b)),
+        (true, true) => cmp_mag(&mag(b), &mag(a)),
+        (below, _) => match below {
+            true => Ordering::Less,
+            false => Ordering::Greater,
+        },
     }
 }
 
@@ -374,19 +386,11 @@ fn low64(neg: bool, mag: &[u64]) -> u64 {
     if neg { lo.wrapping_neg() } else { lo }
 }
 
-/// Whether a big number's object is negative. A `Nat` is never negative, except an `Int` cast to
-/// `Nat` (`unsafeCast`), whose object keeps its sign, as the `Int` stored in an .olean does.
-fn mpz_neg(a: &Nat) -> bool {
-    Int::from_obj(a.clone().into_obj())
-        .parts()
-        .is_some_and(|(neg, _)| neg)
-}
-
 /// `UInt64.ofNat a` for a big `a` (`lean_uint64_of_big_nat`; the 8-, 16- and 32-bit forms
 /// truncate it): the low 64 bits in two's complement, of the signed value as GMP holds it
 /// (Lean's `mpz::smod64`), so an `Int` cast to `Nat` hashes as in Lean.
 pub fn uint64_of_big_nat(a: &Nat) -> u64 {
-    low64(mpz_neg(a), &mag(a))
+    low64(a.is_below_zero(), &mag(a))
 }
 
 /// `USize.ofNat a` for a big `a` (`lean_usize_of_big_nat`).

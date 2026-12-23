@@ -25,7 +25,6 @@ serde_json = { workspace = true }
 blake3 = { workspace = true }
 memchr = { workspace = true }
 # spec 031 FR106: the plan recorder's maps.
-rustc-hash = { workspace = true }
 # spec 017 FR22: a module whose region files do not validate is rebuilt from its source.
 slean-olean-abi = { path = "../../engines/slean-olean-abi" }
 # `CoreM`'s runtime operations (`withRef`), for the TOML elaborator.

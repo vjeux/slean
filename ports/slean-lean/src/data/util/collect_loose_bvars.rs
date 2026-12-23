@@ -6,7 +6,7 @@ use crate::data::vocab::expr::{has_loose_bvars, loose_bvar_range};
 use lean_obj::Nat;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean_std::data::hash_set::basic::HashSet;
-use slean_leanobj::fx::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 use slean_rt::containers::HashSetExt;
 
 struct St {

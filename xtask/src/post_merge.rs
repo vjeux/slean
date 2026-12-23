@@ -3,8 +3,9 @@
 //! the rest run continuously on main instead; a failure is bisected to its commit, whose owner
 //! fixes forward or reverts).
 
+use slean_base::Cache;
 use slean_oracle::report::Report;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const USAGE: &str =
@@ -468,32 +469,17 @@ fn bisect_base(state: &State) -> Option<String> {
         .or_else(|| state.last_green.clone())
 }
 
-/// The directories of slean's cache root that hold nothing slean itself concluded: the cores, and xtask's
-/// own (stock Lean's exports, the landing gates' results, Lean's sources, a release's pinned assets).
-const XTASKS: [&str; 5] = [
-    "dev-core",
-    "kernel-exports",
-    "landing-gates",
-    "lean-src",
-    "release-deps",
-];
-
-/// spec 004 FR81: a cycle starts without what an earlier slean concluded: removes slean's caches at
-/// `root` (the `.olean` files that passed its validation, module summaries, Lake configurations, proofs,
-/// plugin shims) but the cores, each its own compiler's. What xtask keeps there stays ([`XTASKS`], the
-/// lander's lists, the cycles' state).
-fn forget_earlier_slean(root: &Path) -> Result<(), String> {
-    for e in std::fs::read_dir(root).into_iter().flatten().flatten() {
-        let (path, name) = (e.path(), e.file_name());
-        let name = name.to_string_lossy();
-        let gone = if path.is_dir() && !XTASKS.contains(&name.as_ref()) {
-            std::fs::remove_dir_all(&path)
-        } else if name.starts_with("olean-validated") {
-            std::fs::remove_file(&path)
-        } else {
-            continue;
-        };
-        gone.map_err(|e| format!("{}: {e}", path.display()))?;
+/// spec 004 FR81: a cycle starts without what an earlier slean concluded: removes what slean keeps for its user ([`Cache`])
+/// but the cores, each its own compiler's, and the locks of who builds here now. What xtask keeps beside them stays.
+fn forget_earlier_slean(dir: impl Fn(Cache) -> Option<PathBuf>) -> Result<(), String> {
+    let concluded = |c: &Cache| !matches!(c, Cache::DevCores | Cache::Lanes);
+    for cache in Cache::ALL.into_iter().filter(concluded) {
+        match dir(cache).map(std::fs::remove_dir_all) {
+            Some(Err(e)) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(format!("slean's {}: {e}", cache.name()));
+            }
+            _ => {}
+        }
     }
     Ok(())
 }
@@ -1425,9 +1411,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!("post-merge: main is still {head}; nothing to run");
         return Ok(());
     }
-    if let Some(caches) = slean_base::cache_root() {
-        forget_earlier_slean(&caches)?;
-    }
+    forget_earlier_slean(Cache::dir)?;
     let t0 = std::time::Instant::now();
     let save = |s: &State| {
         if let Some(d) = state_path().parent() {
@@ -3204,35 +3188,26 @@ mod tests {
         assert!(!fail.contains("soundness-corpus"), "{fail}");
     }
 
-    /// spec 004 FR81: a cycle starts without an earlier slean's caches, directories and records of
-    /// validated files; the cores and files that are no cache's stay.
+    /// spec 004 FR81: a cycle starts without what an earlier slean kept; the cores and what isn't slean's stay.
     #[test]
     fn a_cycle_forgets_what_an_earlier_slean_cached() {
-        let root = std::env::temp_dir().join(format!("slean-forget-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        for d in [
-            "dev-core/k",
-            "lake-config/k",
-            "module-summaries",
-            "lean-src",
-        ] {
-            std::fs::create_dir_all(root.join(d)).unwrap();
+        let home = std::env::temp_dir().join(format!("slean-forget-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        for cache in Cache::ALL {
+            std::fs::create_dir_all(cache.dir_in(&home).join("k")).unwrap();
         }
-        for f in [
-            "olean-validated-v4.00",
-            "olean-validated-v4.00.idx",
-            "lander-hold.txt",
-        ] {
-            std::fs::write(root.join(f), "x").unwrap();
-        }
-        super::forget_earlier_slean(&root).unwrap();
-        let left = std::fs::read_dir(&root).unwrap().flatten();
+        std::fs::create_dir_all(home.join("slean/lean-src")).unwrap();
+        std::fs::write(home.join("slean/lander-hold.txt"), "x").unwrap();
+        let forget = || super::forget_earlier_slean(|c| Some(c.dir_in(&home)));
+        forget().unwrap();
+        let left = std::fs::read_dir(home.join("slean")).unwrap().flatten();
         let mut left: Vec<_> = left.map(|e| e.file_name().into_string().unwrap()).collect();
         left.sort();
-        assert_eq!(left, ["dev-core", "lander-hold.txt", "lean-src"]);
-        assert!(root.join("dev-core/k").is_dir());
-        let _ = std::fs::remove_dir_all(&root);
-        super::forget_earlier_slean(&root).unwrap();
+        let stay = ["dev-core", "lake-lanes", "lander-hold.txt", "lean-src"];
+        assert_eq!(left, stay);
+        assert!(Cache::DevCores.dir_in(&home).join("k").is_dir());
+        forget().unwrap();
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     /// spec 004 FR74: the crates check passes when every crate's tests do, counting them, and names

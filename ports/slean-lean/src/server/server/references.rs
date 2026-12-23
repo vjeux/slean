@@ -1395,14 +1395,14 @@ pub mod combine {
         let o = LOption::<Boxed<bool>>::cast_ref(o);
         match o.get() {
             None => 11,
-            Some(b) => slean_leanobj::statics::mix_hash(if b.get() { 11 } else { 13 }, 13),
+            Some(b) => slean_base::hash::mix_hash(if b.get() { 11 } else { 13 }, 13),
         }
     }
 
     impl KeyOps for DedupKeyOps {
         fn hash(&self, k: &Obj) -> u64 {
             let (id, b, r) = Self::parts(k);
-            let mix = slean_leanobj::statics::mix_hash;
+            let mix = slean_base::hash::mix_hash;
             mix(
                 hash_with(&self.ident.1, id),
                 mix(hash_option_bool(b), hash_with(&self.range.1, r)),

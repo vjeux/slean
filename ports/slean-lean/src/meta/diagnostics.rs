@@ -17,7 +17,7 @@ use lean_types::lean::meta::diagnostics::DiagSummary;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     C_REDUCTION = "reduction";
     C_TYPE_CLASS = "type_class";
     C_DEF_EQ = "def_eq";
@@ -87,9 +87,7 @@ fn collect_above_threshold(
     .collect()
 }
 
-crate::static_name! {
-    N_TYPE_CLASS_DIAG = "type_class";
-}
+names! { N_TYPE_CLASS_DIAG = "type_class"; }
 
 /// `mkDiagSynthPendingFailure failures`: `{}` when there are none, else one `type_class` trace
 /// node per failure message, in the map's order.

@@ -25,7 +25,7 @@ use lean_types::{List, ListApi, Option as LOption, OptionApi};
 type Res<T> = Result<T, Exception>;
 const IMPURE: u8 = Purity::Impure as u8;
 
-crate::static_name! {
+names! {
     RES = "res";
     R = "r";
     USIZE_N = "USize";
@@ -798,9 +798,7 @@ pub fn run_entry(m: &mut CompilerM<'_>, decls: &LArray<Decl>) -> Res<LArray<Decl
     run(m, decls.clone())
 }
 
-crate::static_name! {
-    COMPILER_EXPLICIT_BOXING = "Compiler.explicitBoxing";
-}
+names! { COMPILER_EXPLICIT_BOXING = "Compiler.explicitBoxing"; }
 
 /// `builtin_initialize registerTraceClass `Compiler.explicitBoxing (inherited := true)`: its
 /// `initFn` (`ref := decl_name%`, the `initFn`'s own name).

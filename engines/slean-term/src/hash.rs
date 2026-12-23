@@ -16,18 +16,6 @@ pub fn lean_string_hash(s: &str) -> u64 {
     slean_base::hash::string_hash(s.as_bytes())
 }
 
-/// v4.37's `mixHash32` (`lean_uint32_mix_hash`, lean.h: a MurmurHash3 round), which v4.37's
-/// `Expr.data` uses for applications, binders, `let`, `mdata` and projections.
-#[inline(always)]
-pub const fn lean_uint32_mix_hash(mut h: u32, mut k: u32) -> u32 {
-    k = k.wrapping_mul(0xcc9e_2d51);
-    k ^= k >> 15;
-    k = k.wrapping_mul(0x1b87_3593);
-    h ^= k;
-    h = h.rotate_left(13);
-    h.wrapping_mul(5).wrapping_add(0xe654_6b64)
-}
-
 /// `Name.hash` of `Name.anonymous`.
 pub const ANONYMOUS_NAME_HASH: u64 = 1723;
 
@@ -37,7 +25,10 @@ pub const fn name_str_hash(prefix: u64, s: u64) -> u64 {
     lean_mix_hash(prefix, s)
 }
 
-/// `Name.hash` of `Name.num p n` (Lean uses 17 for numbers that do not fit in 64 bits).
+/// What `Name.hash` takes for every number of a name from 2^64 on.
+pub const BIG_NAME_NUMBER_HASH: u64 = 17;
+
+/// `Name.hash` of `Name.num p n` ([`BIG_NAME_NUMBER_HASH`] for a number that does not fit in 64 bits).
 #[inline(always)]
 pub const fn name_num_hash(prefix: u64, n: u64) -> u64 {
     lean_mix_hash(prefix, n)

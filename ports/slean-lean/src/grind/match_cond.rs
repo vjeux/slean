@@ -15,7 +15,6 @@ use crate::grind::meta_calls::mk_eq;
 use crate::grind::meta_calls::{infer_type, is_def_eq, is_def_eq_d};
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
@@ -24,15 +23,15 @@ use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{BoxedApi, List, Prod};
 
-name! {
-    EQ = "Eq",
-    HEQ = "HEq",
-    NOT = "Not",
-    MATCH_COND = "Lean.Grind.MatchCond",
-    TY = "ty",
-    X = "x",
-    CLS = "grind.debug.matchCond",
-    CLS_FALSE = "grind.debug.matchCond.proveFalse",
+names! {
+    EQ = "Eq";
+    HEQ = "HEq";
+    NOT = "Not";
+    MATCH_COND = "Lean.Grind.MatchCond";
+    pub(crate) TY = "ty";
+    X = "x";
+    CLS = "grind.debug.matchCond";
+    CLS_FALSE = "grind.debug.matchCond.proveFalse";
 }
 
 pub(crate) fn has_loose_bvars(e: &Expr) -> bool {

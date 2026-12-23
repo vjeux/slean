@@ -6,6 +6,7 @@
 //!
 //! Stays compiled: the derived `Inhabited` instances.
 
+use crate::const_exprs;
 use crate::core::rt::message::{indent_expr, of_list, of_syntax};
 use crate::elab::info_tree::main::{InfoOrHole, with_info_context_};
 use crate::m;
@@ -18,7 +19,6 @@ use crate::tactic_do::util::{
     app3_q, beta_rev, binder_ident_ident, const_levels, consume_mdata, first_level, get_app_fn,
     has_macro_scopes, instantiate1, is_app_of_arity, meta, mk_const1, name_eq, panic_at, succ,
 };
-use crate::{cexpr, tactic_do_name};
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::{Name, NameApi, Syntax};
 use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView, KVMap, KVMapApi};
@@ -35,27 +35,27 @@ use lean_types::monad::{CoreM, MetaM, TacticM};
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
 
-tactic_do_name! {
-    NAME_ANNOTATION = "name",
-    UNIQ_ANNOTATION = "uniq",
-    EMPTY_HYP_NAME = "emptyHyp",
-    SPRED = "Std.Do.SPred",
-    SPRED_PURE = "Std.Do.SPred.pure",
-    SPRED_AND = "Std.Do.SPred.and",
-    SPRED_TRUE_AND = "Std.Do.SPred.true_and",
-    SPRED_AND_TRUE = "Std.Do.SPred.and_true",
-    SPRED_BIENTAILS_REFL = "Std.Do.SPred.bientails.refl",
-    SPRED_ENTAILS = "Std.Do.SPred.entails",
-    TRUE = "True",
-    LIST = "List",
-    LIST_NIL = "List.nil",
-    LIST_CONS = "List.cons",
-    MGOAL_ENTAILS = "Std.Tactic.Do.MGoalEntails",
-    MGOAL_HYP_MARKER = "Std.Tactic.Do.MGoalHypMarker",
-    H = "h",
+names! {
+    NAME_ANNOTATION = "name";
+    UNIQ_ANNOTATION = "uniq";
+    EMPTY_HYP_NAME = "emptyHyp";
+    SPRED = "Std.Do.SPred";
+    SPRED_PURE = "Std.Do.SPred.pure";
+    SPRED_AND = "Std.Do.SPred.and";
+    SPRED_TRUE_AND = "Std.Do.SPred.true_and";
+    SPRED_AND_TRUE = "Std.Do.SPred.and_true";
+    SPRED_BIENTAILS_REFL = "Std.Do.SPred.bientails.refl";
+    SPRED_ENTAILS = "Std.Do.SPred.entails";
+    TRUE = "True";
+    LIST = "List";
+    LIST_NIL = "List.nil";
+    LIST_CONS = "List.cons";
+    MGOAL_ENTAILS = "Std.Tactic.Do.MGoalEntails";
+    MGOAL_HYP_MARKER = "Std.Tactic.Do.MGoalHypMarker";
+    H = "h";
 }
 
-cexpr! { TRUE_EXPR = "True" }
+const_exprs! { TRUE_EXPR = "True" }
 
 const MODULE: &str = "Lean.Elab.Tactic.Do.ProofMode.MGoal";
 

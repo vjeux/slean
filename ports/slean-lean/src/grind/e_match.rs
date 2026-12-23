@@ -19,7 +19,6 @@ use crate::grind::egraph_store::{
 use crate::grind::goal_limits::check_max_instances_exceeded;
 use crate::grind::goal_types::{already_internalized, is_eqv};
 use crate::grind::handles::{Res, panic_m};
-use crate::name;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -34,12 +33,12 @@ use lean_types::monad::{EMatchM, GoalM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-name! {
-    UNASSIGNED_NAME = "[grind_unassigned]",
-    DELAYED_EQ_PROOF_NAME = "[grind_delayed_eq_proof]",
-    THM_INSTANCE_KEY = "_grind_thm_instance",
-    EQ = "Eq",
-    EQ_BWD_PATTERN = "Lean.Grind.eqBwdPattern",
+names! {
+    UNASSIGNED_NAME = "«[grind_unassigned]»";
+    DELAYED_EQ_PROOF_NAME = "«[grind_delayed_eq_proof]»";
+    THM_INSTANCE_KEY = "_grind_thm_instance";
+    EQ = "Eq";
+    EQ_BWD_PATTERN = "Lean.Grind.eqBwdPattern";
 }
 
 /// `unassigned` (private): the placeholder of an unassigned pattern variable. Compared by pointer

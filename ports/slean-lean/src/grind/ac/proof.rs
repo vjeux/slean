@@ -15,7 +15,6 @@
 
 use crate::grind::handles::Res;
 use crate::m;
-use crate::name;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::Boxed;
 use lean_types::List;
@@ -33,53 +32,53 @@ use lean_types::prelude::*;
 use slean_rt::containers::hash_map::HashMapExt;
 use slean_rt::containers::key::KeyOps;
 
-name! {
-    EQ_NORM_A = "Lean.Grind.AC.eq_norm_a",
-    EQ_NORM_AI = "Lean.Grind.AC.eq_norm_ai",
-    EQ_NORM_AC = "Lean.Grind.AC.eq_norm_ac",
-    EQ_NORM_ACI = "Lean.Grind.AC.eq_norm_aci",
-    REFL = "Lean.Grind.AC.refl",
-    EQ_ERASE_DUP = "Lean.Grind.AC.eq_erase_dup",
-    EQ_ERASE_DUP_RHS = "Lean.Grind.AC.eq_erase_dup_rhs",
-    EQ_ERASE0 = "Lean.Grind.AC.eq_erase0",
-    EQ_ERASE0_RHS = "Lean.Grind.AC.eq_erase0_rhs",
-    EQ_SIMP_LHS_EXACT = "Lean.Grind.AC.eq_simp_lhs_exact",
-    EQ_SIMP_RHS_EXACT = "Lean.Grind.AC.eq_simp_rhs_exact",
-    EQ_SIMP_LHS_PREFIX = "Lean.Grind.AC.eq_simp_lhs_prefix",
-    EQ_SIMP_RHS_PREFIX = "Lean.Grind.AC.eq_simp_rhs_prefix",
-    EQ_SIMP_LHS_SUFFIX = "Lean.Grind.AC.eq_simp_lhs_suffix",
-    EQ_SIMP_RHS_SUFFIX = "Lean.Grind.AC.eq_simp_rhs_suffix",
-    EQ_SIMP_LHS_MIDDLE = "Lean.Grind.AC.eq_simp_lhs_middle",
-    EQ_SIMP_RHS_MIDDLE = "Lean.Grind.AC.eq_simp_rhs_middle",
-    EQ_SIMP_LHS_AC = "Lean.Grind.AC.eq_simp_lhs_ac",
-    EQ_SIMP_RHS_AC = "Lean.Grind.AC.eq_simp_rhs_ac",
-    EQ_ORIENT = "Lean.Grind.AC.eq_orient",
-    SUPERPOSE_AC = "Lean.Grind.AC.superpose_ac",
-    SUPERPOSE = "Lean.Grind.AC.superpose",
-    SUPERPOSE_AC_IDEMPOTENT = "Lean.Grind.AC.superpose_ac_idempotent",
-    SUPERPOSE_HEAD_IDEMPOTENT = "Lean.Grind.AC.superpose_head_idempotent",
-    SUPERPOSE_TAIL_IDEMPOTENT = "Lean.Grind.AC.superpose_tail_idempotent",
-    DISEQ_NORM_A = "Lean.Grind.AC.diseq_norm_a",
-    DISEQ_NORM_AI = "Lean.Grind.AC.diseq_norm_ai",
-    DISEQ_NORM_AC = "Lean.Grind.AC.diseq_norm_ac",
-    DISEQ_NORM_ACI = "Lean.Grind.AC.diseq_norm_aci",
-    DISEQ_ERASE_DUP = "Lean.Grind.AC.diseq_erase_dup",
-    DISEQ_ERASE0 = "Lean.Grind.AC.diseq_erase0",
-    DISEQ_SIMP_LHS_EXACT = "Lean.Grind.AC.diseq_simp_lhs_exact",
-    DISEQ_SIMP_RHS_EXACT = "Lean.Grind.AC.diseq_simp_rhs_exact",
-    DISEQ_SIMP_LHS_PREFIX = "Lean.Grind.AC.diseq_simp_lhs_prefix",
-    DISEQ_SIMP_RHS_PREFIX = "Lean.Grind.AC.diseq_simp_rhs_prefix",
-    DISEQ_SIMP_LHS_SUFFIX = "Lean.Grind.AC.diseq_simp_lhs_suffix",
-    DISEQ_SIMP_RHS_SUFFIX = "Lean.Grind.AC.diseq_simp_rhs_suffix",
-    DISEQ_SIMP_LHS_MIDDLE = "Lean.Grind.AC.diseq_simp_lhs_middle",
-    DISEQ_SIMP_RHS_MIDDLE = "Lean.Grind.AC.diseq_simp_rhs_middle",
-    DISEQ_SIMP_LHS_AC = "Lean.Grind.AC.diseq_simp_lhs_ac",
-    DISEQ_SIMP_RHS_AC = "Lean.Grind.AC.diseq_simp_rhs_ac",
-    NORM_A = "Lean.Grind.AC.norm_a",
-    NORM_AI = "Lean.Grind.AC.norm_ai",
-    NORM_AC = "Lean.Grind.AC.norm_ac",
-    NORM_ACI = "Lean.Grind.AC.norm_aci",
-    EQ_EXPR_SEQ_SEQ = "Lean.Grind.AC.eq_expr_seq_seq",
+names! {
+    EQ_NORM_A = "Lean.Grind.AC.eq_norm_a";
+    EQ_NORM_AI = "Lean.Grind.AC.eq_norm_ai";
+    EQ_NORM_AC = "Lean.Grind.AC.eq_norm_ac";
+    EQ_NORM_ACI = "Lean.Grind.AC.eq_norm_aci";
+    REFL = "Lean.Grind.AC.refl";
+    EQ_ERASE_DUP = "Lean.Grind.AC.eq_erase_dup";
+    EQ_ERASE_DUP_RHS = "Lean.Grind.AC.eq_erase_dup_rhs";
+    EQ_ERASE0 = "Lean.Grind.AC.eq_erase0";
+    EQ_ERASE0_RHS = "Lean.Grind.AC.eq_erase0_rhs";
+    EQ_SIMP_LHS_EXACT = "Lean.Grind.AC.eq_simp_lhs_exact";
+    EQ_SIMP_RHS_EXACT = "Lean.Grind.AC.eq_simp_rhs_exact";
+    EQ_SIMP_LHS_PREFIX = "Lean.Grind.AC.eq_simp_lhs_prefix";
+    EQ_SIMP_RHS_PREFIX = "Lean.Grind.AC.eq_simp_rhs_prefix";
+    EQ_SIMP_LHS_SUFFIX = "Lean.Grind.AC.eq_simp_lhs_suffix";
+    EQ_SIMP_RHS_SUFFIX = "Lean.Grind.AC.eq_simp_rhs_suffix";
+    EQ_SIMP_LHS_MIDDLE = "Lean.Grind.AC.eq_simp_lhs_middle";
+    EQ_SIMP_RHS_MIDDLE = "Lean.Grind.AC.eq_simp_rhs_middle";
+    EQ_SIMP_LHS_AC = "Lean.Grind.AC.eq_simp_lhs_ac";
+    EQ_SIMP_RHS_AC = "Lean.Grind.AC.eq_simp_rhs_ac";
+    EQ_ORIENT = "Lean.Grind.AC.eq_orient";
+    SUPERPOSE_AC = "Lean.Grind.AC.superpose_ac";
+    SUPERPOSE = "Lean.Grind.AC.superpose";
+    SUPERPOSE_AC_IDEMPOTENT = "Lean.Grind.AC.superpose_ac_idempotent";
+    SUPERPOSE_HEAD_IDEMPOTENT = "Lean.Grind.AC.superpose_head_idempotent";
+    SUPERPOSE_TAIL_IDEMPOTENT = "Lean.Grind.AC.superpose_tail_idempotent";
+    DISEQ_NORM_A = "Lean.Grind.AC.diseq_norm_a";
+    DISEQ_NORM_AI = "Lean.Grind.AC.diseq_norm_ai";
+    DISEQ_NORM_AC = "Lean.Grind.AC.diseq_norm_ac";
+    DISEQ_NORM_ACI = "Lean.Grind.AC.diseq_norm_aci";
+    DISEQ_ERASE_DUP = "Lean.Grind.AC.diseq_erase_dup";
+    DISEQ_ERASE0 = "Lean.Grind.AC.diseq_erase0";
+    DISEQ_SIMP_LHS_EXACT = "Lean.Grind.AC.diseq_simp_lhs_exact";
+    DISEQ_SIMP_RHS_EXACT = "Lean.Grind.AC.diseq_simp_rhs_exact";
+    DISEQ_SIMP_LHS_PREFIX = "Lean.Grind.AC.diseq_simp_lhs_prefix";
+    DISEQ_SIMP_RHS_PREFIX = "Lean.Grind.AC.diseq_simp_rhs_prefix";
+    DISEQ_SIMP_LHS_SUFFIX = "Lean.Grind.AC.diseq_simp_lhs_suffix";
+    DISEQ_SIMP_RHS_SUFFIX = "Lean.Grind.AC.diseq_simp_rhs_suffix";
+    DISEQ_SIMP_LHS_MIDDLE = "Lean.Grind.AC.diseq_simp_lhs_middle";
+    DISEQ_SIMP_RHS_MIDDLE = "Lean.Grind.AC.diseq_simp_rhs_middle";
+    DISEQ_SIMP_LHS_AC = "Lean.Grind.AC.diseq_simp_lhs_ac";
+    DISEQ_SIMP_RHS_AC = "Lean.Grind.AC.diseq_simp_rhs_ac";
+    NORM_A = "Lean.Grind.AC.norm_a";
+    NORM_AI = "Lean.Grind.AC.norm_ai";
+    NORM_AC = "Lean.Grind.AC.norm_ac";
+    NORM_ACI = "Lean.Grind.AC.norm_aci";
+    EQ_EXPR_SEQ_SEQ = "Lean.Grind.AC.eq_expr_seq_seq";
 }
 
 fn acm<'b, 'a>(m: &'b mut ACProofM<'a>) -> &'b mut ACM<'a> {
@@ -913,18 +912,18 @@ prefix_entries! {
 // The proof context (`mkContext`, `withProofContext`), `DiseqCnstr.setUnsat` and `propagateEq`.
 // ---------------------------------------------------------------------------------------------
 
-name! {
-    C_PLIFT_UP = "PLift.up",
-    C_AC_SEQ = "Lean.Grind.AC.Seq",
-    C_AC_EXPR = "Lean.Grind.AC.Expr",
-    C_AC_CONTEXT = "Lean.Grind.AC.Context",
-    C_AC_CONTEXT_MK = "Lean.Grind.AC.Context.mk",
-    C_EQ = "Eq",
-    C_AC_DISEQ_UNSAT = "Lean.Grind.AC.diseq_unsat",
-    C_AC_IMP_EQ = "Lean.Grind.AC.imp_eq",
-    N_LET_S = "s",
-    N_LET_E = "e",
-    N_LET_CTX = "ctx",
+names! {
+    C_PLIFT_UP = "PLift.up";
+    C_AC_SEQ = "Lean.Grind.AC.Seq";
+    C_AC_EXPR = "Lean.Grind.AC.Expr";
+    C_AC_CONTEXT = "Lean.Grind.AC.Context";
+    C_AC_CONTEXT_MK = "Lean.Grind.AC.Context.mk";
+    C_EQ = "Eq";
+    C_AC_DISEQ_UNSAT = "Lean.Grind.AC.diseq_unsat";
+    C_AC_IMP_EQ = "Lean.Grind.AC.imp_eq";
+    N_LET_S = "s";
+    N_LET_E = "e";
+    N_LET_CTX = "ctx";
 }
 
 /// `mkContext h` (private): the sequences and expressions declared as `let`s over `h`, their
@@ -1139,6 +1138,4 @@ pub fn to_context_expr(m: &mut ACM<'_>, vars: &lean_obj::LArray<Expr>) -> Res<Ex
     )
 }
 
-name! {
-    C_PLIFT = "PLift",
-}
+names! { C_PLIFT = "PLift"; }

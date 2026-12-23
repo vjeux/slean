@@ -1,5 +1,5 @@
 /-!
-spec 027 FR28: nested sub-terms elaborated by the native Stage 4c elaborator (`elab_term_go`) MUST
+spec 023 FR114: nested sub-terms
 respect `useImplicitLambda` when their expected type reduces to an implicit (`{x}`) or
 instance-implicit (`[inst]`) `forall`, matching `Lean.Elab.Term.elabImplicitLambda` (e.g.
 `GenContFract.IntFractPair.seq1` in `Mathlib.Algebra.ContinuedFractions.Computation.Basic`).

@@ -15,7 +15,6 @@ use crate::grind::meta_calls::get_level;
 use crate::grind::meta_calls::infer_type;
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
@@ -24,10 +23,10 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::HashMapExt;
 
-name! {
-    ABSTRACT_FN = "Lean.Grind.abstractFn",
-    X = "_x",
-    CLS = "grind.debug.proveEq",
+names! {
+    ABSTRACT_FN = "Lean.Grind.abstractFn";
+    X = "_x";
+    CLS = "grind.debug.proveEq";
 }
 
 /// `ensureInternalized e` (private): `e`, or its light preprocessing internalized.

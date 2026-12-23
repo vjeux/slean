@@ -771,9 +771,7 @@ pub fn compile_to_simple_ground_expr(
     d.go(code)
 }
 
-crate::static_name! {
-    COMPILER_SIMPLE_GROUND = "Compiler.simpleGround";
-}
+names! { COMPILER_SIMPLE_GROUND = "Compiler.simpleGround"; }
 
 /// `Lean.Compiler.LCNF.Decl.detectSimpleGround`: records `d`'s simple ground expression, if any.
 pub fn decl_detect_simple_ground(m: &mut CompilerM<'_>, d: &Decl) -> Result<Obj, Exception> {
@@ -839,7 +837,7 @@ lean_obj::import! {
 )]
 pub fn init_fn_trace() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::core::rt::trace::register_trace_classes(
-        &[("Compiler.simpleGround", true)],
+        &[(name!("Compiler.simpleGround"), true)],
         crate::core::rt::names::hygienic_private_name(
             &["Lean", "Compiler", "LCNF", "SimpleGroundExpr"],
             &["Lean", "Compiler", "LCNF", "initFn"],

@@ -3,8 +3,6 @@
 //!
 //! Stays compiled: the extension and attribute registrations (`builtin_initialize`, startup) and
 //! the monad-generic `getFrameProcs`.
-
-use crate::tactic_do_name;
 use lean_obj::LString;
 use lean_types::Prod;
 use lean_types::init::prelude::Name;
@@ -16,9 +14,9 @@ use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    FRAME_PROC_TYPE = "Lean.Elab.Tactic.Do.Internal.VCGen.FrameProc",
-    FRAMEPROC_ATTR = "frameproc",
+names! {
+    FRAME_PROC_TYPE = "Lean.Elab.Tactic.Do.Internal.VCGen.FrameProc";
+    FRAMEPROC_ATTR = "frameproc";
 }
 
 type IoResult<T> = Result<T, IoError>;

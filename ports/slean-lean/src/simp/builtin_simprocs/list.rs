@@ -3,9 +3,7 @@
 
 use super::*;
 
-crate::static_name! {
-    N_REPLICATE = "List.replicate";
-}
+names! { N_REPLICATE = "List.replicate"; }
 
 /// The compiled entries.
 pub mod exports {

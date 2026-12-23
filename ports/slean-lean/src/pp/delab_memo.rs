@@ -16,7 +16,7 @@
 use lean_obj::Obj;
 use lean_types::derive::{BEq, Hashable};
 use lean_types::init::prelude::Name;
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use std::cell::RefCell;
 
 /// The addresses of the environment, the local context, the options, the current namespace and

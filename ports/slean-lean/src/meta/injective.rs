@@ -26,7 +26,7 @@ use lean_types::lean::metavar_context::MetavarKind;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     C_META_INJECTIVE = "Meta.injective";
     N_AND = "And";
     N_OPT_PARAM = "optParam";
@@ -790,7 +790,7 @@ pub fn mk_hinjective_theorem_q(
     )))
 }
 
-crate::static_name! {
+names! {
     N_INJ_SUFFIX = "inj";
     N_INJ_EQ_SUFFIX = "injEq";
 }

@@ -14,8 +14,8 @@
 //!   goal's Lean fields were filled: filling them again costs what changed since.
 
 use crate::grind::NodeId;
-use rustc_hash::FxHashMap;
 use slean_base::hash::mix_hash;
+use slean_base::hash::table::FxHashMap;
 use smallvec::SmallVec;
 
 /// Bit flags packed into [`ENodeData::flags`].
@@ -695,11 +695,11 @@ impl EGraphCore {
         }
     }
 
-    /// Appends all nodes currently stored in `congr_table` to `out` (used by debug `Inv.lean`).
-    pub fn congr_table_entries(&self, out: &mut Vec<NodeId>) {
-        for bucket in self.congr_table.values() {
-            out.extend_from_slice(bucket);
-        }
+    /// The nodes in `congr_table`, the first made first (used by debug `Inv.lean`, which stops at the first that's wrong).
+    pub fn congr_table_entries(&self) -> Vec<NodeId> {
+        let mut all: Vec<NodeId> = self.congr_table.values().flatten().copied().collect();
+        all.sort_unstable_by_key(|id| id.0);
+        all
     }
 
     /// `invertTrans start`: reverses the proof-forest path from `start` to its tree root so that
@@ -1046,10 +1046,12 @@ mod tests {
         );
         eg.register_parent(fa, 0x1000, |x, y| x == y);
         eg.register_parent(fb, 0x2000, |x, y| x == y);
-        eg.congr_insert(fa);
         eg.congr_insert(fb);
+        eg.congr_insert(fa);
         assert_eq!(eg.congr_find_node(fa), Some(fa));
         assert_eq!(eg.congr_find_node(fb), Some(fb));
+        // spec 010 FR81: in the order in which the nodes were made, whatever the table's is.
+        assert_eq!(eg.congr_table_entries(), vec![fa, fb]);
 
         // Merge `a` into `b`: remove `a`'s parents, update roots, reinsert -> `fa` finds `fb`.
         let mut ps = Vec::new();

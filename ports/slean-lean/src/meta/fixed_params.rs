@@ -1322,7 +1322,7 @@ pub fn perm_forall_telescope_impl(
 pub fn init_fn_trace_fixed_params_791000795()
 -> Result<Obj, lean_types::init::system::io_error::Error> {
     crate::core::rt::trace::register_trace_classes(
-        &[("Elab.definition.fixedParams", false)],
+        &[(name!("Elab.definition.fixedParams"), false)],
         crate::core::rt::names::hygienic_private_name(
             &["Lean", "Elab", "PreDefinition", "FixedParams"],
             &["initFn"],

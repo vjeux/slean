@@ -27,32 +27,32 @@ use lean_types::monad::{CoreFamily, MetaM, SimpM};
 use lean_types::prelude::*;
 use lean_types::{Boxed, List, Option as LOption};
 
-crate::name! {
-    DECIDABLE_IS_TRUE = "Decidable.isTrue",
-    DECIDABLE_IS_FALSE = "Decidable.isFalse",
-    ITE = "ite",
-    DITE = "dite",
-    DECIDABLE_DECIDE = "Decidable.decide",
-    SYM_ITE_TRUE = "Lean.Sym.ite_true",
-    SYM_ITE_FALSE = "Lean.Sym.ite_false",
-    SYM_ITE_TRUE_CONGR = "Lean.Sym.ite_true_congr",
-    SYM_ITE_FALSE_CONGR = "Lean.Sym.ite_false_congr",
-    SYM_ITE_COND_CONGR = "Lean.Sym.ite_cond_congr",
-    ITE_TRUE = "ite_true",
-    ITE_FALSE = "ite_false",
-    ITE_EQ_LEFT_OF_EQ_TRUE = "ite_eq_left_of_eq_true",
-    ITE_EQ_RIGHT_OF_EQ_FALSE = "ite_eq_right_of_eq_false",
-    SYM_DITE_TRUE = "Lean.Sym.dite_true",
-    SYM_DITE_FALSE = "Lean.Sym.dite_false",
-    SYM_DITE_TRUE_CONGR = "Lean.Sym.dite_true_congr",
-    SYM_DITE_FALSE_CONGR = "Lean.Sym.dite_false_congr",
-    SYM_DITE_COND_CONGR = "Lean.Sym.dite_cond_congr",
-    DITE_TRUE = "dite_true",
-    DITE_FALSE = "dite_false",
-    DITE_EQ_LEFT_OF_EQ_TRUE = "dite_eq_left_of_eq_true",
-    DITE_EQ_RIGHT_OF_EQ_FALSE = "dite_eq_right_of_eq_false",
-    TRACE_REWRITE = "Meta.Tactic.cbv.rewrite",
-    TRACE_CONTROL_FLOW = "Meta.Tactic.cbv.controlFlow",
+names! {
+    DECIDABLE_IS_TRUE = "Decidable.isTrue";
+    DECIDABLE_IS_FALSE = "Decidable.isFalse";
+    ITE = "ite";
+    DITE = "dite";
+    DECIDABLE_DECIDE = "Decidable.decide";
+    SYM_ITE_TRUE = "Lean.Sym.ite_true";
+    SYM_ITE_FALSE = "Lean.Sym.ite_false";
+    SYM_ITE_TRUE_CONGR = "Lean.Sym.ite_true_congr";
+    SYM_ITE_FALSE_CONGR = "Lean.Sym.ite_false_congr";
+    SYM_ITE_COND_CONGR = "Lean.Sym.ite_cond_congr";
+    ITE_TRUE = "ite_true";
+    ITE_FALSE = "ite_false";
+    ITE_EQ_LEFT_OF_EQ_TRUE = "ite_eq_left_of_eq_true";
+    ITE_EQ_RIGHT_OF_EQ_FALSE = "ite_eq_right_of_eq_false";
+    SYM_DITE_TRUE = "Lean.Sym.dite_true";
+    SYM_DITE_FALSE = "Lean.Sym.dite_false";
+    SYM_DITE_TRUE_CONGR = "Lean.Sym.dite_true_congr";
+    SYM_DITE_FALSE_CONGR = "Lean.Sym.dite_false_congr";
+    SYM_DITE_COND_CONGR = "Lean.Sym.dite_cond_congr";
+    DITE_TRUE = "dite_true";
+    DITE_FALSE = "dite_false";
+    DITE_EQ_LEFT_OF_EQ_TRUE = "dite_eq_left_of_eq_true";
+    DITE_EQ_RIGHT_OF_EQ_FALSE = "dite_eq_right_of_eq_false";
+    TRACE_REWRITE = "Meta.Tactic.cbv.rewrite";
+    TRACE_CONTROL_FLOW = "Meta.Tactic.cbv.controlFlow";
 }
 
 crate::const_exprs! {
@@ -729,7 +729,7 @@ pub fn simp_d_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                                 let a2 = share(
                                     sym(d),
                                     Expr::lam(
-                                        crate::sym::names::make("h"),
+                                        lean_name!("h"),
                                         c2b.clone(),
                                         a_body,
                                         BinderInfo::Default,
@@ -748,7 +748,7 @@ pub fn simp_d_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                                 let b2 = share(
                                     sym(d),
                                     Expr::lam(
-                                        crate::sym::names::make("h"),
+                                        lean_name!("h"),
                                         crate::data::vocab::expr3::mk_not(c2b.clone()),
                                         b_body,
                                         BinderInfo::Default,

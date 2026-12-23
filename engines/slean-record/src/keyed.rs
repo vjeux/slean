@@ -17,8 +17,8 @@ pub fn name_fp(n: &Name) -> Fp {
     use lean_obj::Value;
     use slean_base::session_cache::Fresh as _;
     slean_base::session_cache! {
-        static MEMO: std::cell::RefCell<rustc_hash::FxHashMap<u64, Vec<(Name, Fp)>>> =
-            std::cell::RefCell::new(rustc_hash::FxHashMap::default());
+        static MEMO: std::cell::RefCell<slean_base::hash::table::FxHashMap<u64, Vec<(Name, Fp)>>> =
+            std::cell::RefCell::new(slean_base::hash::table::FxHashMap::default());
     }
     if crate::hints_enabled() {
         return name_fp_uncached(n);
@@ -53,7 +53,10 @@ fn name_fp_uncached(n: &Name) -> Fp {
                 cur = pre;
             }
             NameView::Num { pre, i } => {
-                parts.push(NamePart::Num(i.low_u64()));
+                parts.push(match (i.to_u64(), i.limbs()) {
+                    (None, Some(limbs)) => NamePart::BigNum(limbs),
+                    (k, _) => NamePart::Num(k.expect("a number without limbs is a small one")),
+                });
                 cur = pre;
             }
         }
@@ -80,9 +83,7 @@ fn same_name(a: &Name, b: &Name) -> bool {
         (NameView::Str { pre: p, str: s }, NameView::Str { pre: q, str: t }) => {
             s.as_bytes() == t.as_bytes() && same_name(p, q)
         }
-        (NameView::Num { pre: p, i }, NameView::Num { pre: q, i: j }) => {
-            i.to_u64() == j.to_u64() && i.limbs() == j.limbs() && same_name(p, q)
-        }
+        (NameView::Num { pre: p, i }, NameView::Num { pre: q, i: j }) => i == j && same_name(p, q),
         _ => false,
     }
 }

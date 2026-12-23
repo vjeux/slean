@@ -4,6 +4,12 @@
 
 #![forbid(unsafe_code)]
 
+// `name!("Lake.Module")` and `lean_name!("Lake.Module")` (spec 002 FR44), without an import.
+#[macro_use(name)]
+extern crate slean_base;
+#[macro_use(lean_name)]
+extern crate slean_lean;
+
 // The unit-test binary links the runtime without Lean's compiled Init: slean-init defines the Init
 // functions the runtime calls (spec 010 FR20).
 #[cfg(test)]

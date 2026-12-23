@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 027 FR29: dot notation's info. Each access records the value it is on for completion
+spec 023 FR114: dot notation's info. Each access records the value it is on for completion
 (`addDotCompletionInfo`), before the field is resolved; `.id` records its expected type
 (`resolveDottedIdentFn`'s `CompletionInfo.dotId`). An identifier with fields has its node at its first
 component, and its completion for all of it.

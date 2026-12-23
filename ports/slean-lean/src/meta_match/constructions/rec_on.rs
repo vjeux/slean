@@ -6,10 +6,9 @@ use lean_types::lean::declaration::{ConstantValApi, RecursorValApi};
 
 /// `mkRecOn n`: declares `n.recOn`.
 pub fn mk_rec_on(m: &mut MetaM<'_>, n: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let rec_name = crate::data::vocab::declaration::mk_rec_name(n.clone());
     let c = crate::core::rt::monad_env::get_const_info(m, (&rec_name).clone())?;
-    let ConstantInfoOwned::Rec(rec_info) = c.view_owned() else {
+    let ConstantInfoView::RecInfo { val: rec_info } = c.view() else {
         return throw_error(m, m!(rec_name, " not a recinfo"));
     };
     let decl = {

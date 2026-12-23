@@ -2,13 +2,12 @@
 //! whose right-hand side is a `wp` application.
 
 use crate::tactic_do::util::{get_app_args, get_app_fn, is_const_of};
-use crate::tactic_do_name;
 use lean_obj::LArray;
 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::wp_app::{WPApp, WPAppApi};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::prelude::*;
 
-tactic_do_name! { STD_WP_WP = "Std.Internal.Do.WP.wp" }
+names! { STD_WP_WP = "Std.Internal.Do.WP.wp"; }
 
 /// `info.args[i]!`.
 fn arg(info: &WPApp, i: usize) -> Expr {

@@ -258,7 +258,7 @@ pub fn name_q(e: Expr) -> LOption<Name> {
 fn name_of(e: &Expr) -> Option<Name> {
     let (head, args) = head_args(e);
     let head = head?;
-    let s = |n: &str| closed::mk_name(&format!("Lean.Name.{n}"));
+    let s = |n: &str| Name::str(lean_name!("Lean.Name"), LString::new(n));
     if args.is_empty() {
         return (head == &s("anonymous")).then(Name::anonymous);
     }

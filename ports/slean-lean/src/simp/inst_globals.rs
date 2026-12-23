@@ -16,7 +16,7 @@ use lean_obj::{LString, Obj, Value};
 use lean_types::init::data::format::basic::Format;
 use lean_types::lean::to_expr::{ToExpr, ToExprApi};
 
-crate::static_name! {
+names! {
     N_NAT_LINEAR_EXPR = "Nat.Internal.Linear.Expr";
     N_NAT_LINEAR_EXPR_CNSTR = "Nat.Internal.Linear.ExprCnstr";
     N_INT_LINEAR_POLY = "Int.Internal.Linear.Poly";

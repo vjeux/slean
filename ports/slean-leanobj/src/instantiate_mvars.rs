@@ -6,11 +6,11 @@
 //! C++ file for the design; this port keeps its traversal order, caches and reference
 //! counts, which decide what is cached and what Lean's allocator counts as heartbeats.
 
-use crate::fx::{FxHashMap, FxHashSet};
 use crate::instantiate::apply_beta;
 use crate::level::{update_max, update_succ};
 use crate::obj::*;
 use lean_obj::{LArray, Nat, Obj, Value};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
 
@@ -959,7 +959,7 @@ thread_local! {
 pub fn run_instantiate_all(m: ObjRef, e: Expr) -> ObjRef {
     use lean_types::lean::metavar_context::{MetavarContext, MetavarContextApi as _};
     // Shallow expressions are cheaper to instantiate again than to look up.
-    if (ExprNode::of(&e).data >> 32) & 255 < MEMO_MIN_DEPTH {
+    if slean_base::term_data::expr_depth(ExprNode::of(&e).data) < MEMO_MIN_DEPTH {
         return run_instantiate_all_uncached(m, e);
     }
     let mc = <MetavarContext as Value>::cast_ref(&m);

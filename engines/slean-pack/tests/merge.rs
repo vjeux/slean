@@ -180,7 +180,7 @@ fn adapter_name(tt: &TermTables, mut n: u32) -> String {
                 n = p.0;
             }
             slean_term::NameView::Num(p, k) => {
-                c.push(k.to_string());
+                c.push(k.small().unwrap().to_string());
                 n = p.0;
             }
         }

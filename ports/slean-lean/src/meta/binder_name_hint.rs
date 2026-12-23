@@ -7,11 +7,9 @@
 use crate::core::rt::core_m::{CoreM, CoreResult};
 use crate::core::rt::views::*;
 use lean_obj::{LArray, Nat};
-use slean_leanobj::fx::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 
-crate::static_name! {
-    N_BINDER_NAME_HINT = "binderNameHint";
-}
+names! { N_BINDER_NAME_HINT = "binderNameHint"; }
 
 /// `e.hasBinderNameHint`: whether the constant `binderNameHint` occurs in `e`.
 pub fn has_binder_name_hint(e: &Expr) -> bool {

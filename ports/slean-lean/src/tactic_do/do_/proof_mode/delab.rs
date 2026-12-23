@@ -4,7 +4,6 @@
 
 use crate::pp::delab_basic::{delab, get_expr, with_app_arg, with_app_fn, with_mdata_expr};
 use crate::tactic_do::do_::proof_mode::m_goal::{parse_and_q, parse_empty_hyp_q, parse_hyp_q};
-use crate::tactic_do_name;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::{Name, SourceInfo, Syntax, SyntaxApi, TSyntax, TSyntaxApi};
 use lean_types::lean::core_m::ContextApi as CoreContextApi;
@@ -14,10 +13,10 @@ use lean_types::monad::DelabM;
 use lean_types::prelude::*;
 use slean_rt::containers::tree_map::TreeMapExt;
 
-tactic_do_name! {
-    KIND_MGOAL_STX = "Std.Tactic.Do.mgoalStx",
-    KIND_MGOAL_HYP = "Std.Tactic.Do.mgoalHyp",
-    KIND_NULL = "null",
+names! {
+    KIND_MGOAL_STX = "Std.Tactic.Do.mgoalStx";
+    KIND_MGOAL_HYP = "Std.Tactic.Do.mgoalHyp";
+    KIND_NULL = "null";
 }
 
 type R<T> = Result<T, Exception>;

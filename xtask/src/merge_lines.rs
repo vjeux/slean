@@ -735,13 +735,8 @@ mod tests {
     /// takes away isn't, and the lines stand in the order each side has them; or there is a conflict.
     #[test]
     fn random_rows_merge_without_loss() {
-        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
-        let mut below = |n: u64| {
-            seed ^= seed << 13;
-            seed ^= seed >> 7;
-            seed ^= seed << 17;
-            seed % n
-        };
+        let mut random = slean_base::random::Random::new(0);
+        let mut below = |n: u64| random.below(n);
         // A line's number and, by side, the sentences it has.
         type Line = (usize, Vec<String>);
         let text = |ls: &[Line]| {

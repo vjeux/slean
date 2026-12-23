@@ -11,7 +11,6 @@ use crate::grind::meta_calls::infer_type;
 use crate::grind::meta_calls::{mk_eq, mk_expected_prop_hint};
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::meta_types::TransparencyMode;
@@ -25,10 +24,10 @@ use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-name! {
-    AND = "And",
-    EQ = "Eq",
-    HEQ = "HEq",
+names! {
+    AND = "And";
+    EQ = "Eq";
+    HEQ = "HEq";
 }
 
 /// `propagateInjEqs eqs proof generation` (private): the equalities of an injectivity theorem's

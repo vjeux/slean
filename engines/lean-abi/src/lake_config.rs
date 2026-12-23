@@ -113,7 +113,7 @@ pub fn exports(input: &syn::DeriveInput) -> syn::Result<Vec<DerivedExport>> {
         .config
         .clone()
         .ok_or_else(|| syn::Error::new_spanned(&input.ident, "`#[lake(config = \"Lake.T\")]`"))?;
-    let last = config.rsplit('.').next().unwrap_or(&config);
+    let last = crate::last_part(&config);
     let base = snake(last);
     let mut out = Vec::new();
     let mut errors: Vec<syn::Error> = Vec::new();

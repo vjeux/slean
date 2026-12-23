@@ -12,7 +12,6 @@ use crate::tactic_do::do_::proof_mode::basic::mvar_id_bang;
 use crate::tactic_do::do_::proof_mode::constructor::match_app3_const;
 use crate::tactic_do::do_::proof_mode::m_goal::{mgoal_to_expr, parse_mgoal_q, with_target};
 use crate::tactic_do::util::{app_c1, meta};
-use crate::tactic_do_name;
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoalApi;
@@ -20,10 +19,10 @@ use lean_types::lean::expr::MVarId;
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    SPRED_OR = "Std.Do.SPred.or",
-    SPRED_OR_INTRO_R = "Std.Do.SPred.or_intro_r'",
-    SPRED_OR_INTRO_L = "Std.Do.SPred.or_intro_l'",
+names! {
+    SPRED_OR = "Std.Do.SPred.or";
+    SPRED_OR_INTRO_R = "Std.Do.SPred.or_intro_r'";
+    SPRED_OR_INTRO_L = "Std.Do.SPred.or_intro_l'";
 }
 
 /// `mLeftRightCore right mvar`: the goal of the chosen side of a target `L ∨ R`.

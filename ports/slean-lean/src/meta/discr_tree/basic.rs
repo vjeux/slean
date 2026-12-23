@@ -10,9 +10,7 @@
 use crate::core::rt::views::*;
 use lean_types::lean::meta::discr_tree::types::{Key, KeyView};
 
-crate::static_name! {
-    N_NOINDEX = "noindex";
-}
+names! { N_NOINDEX = "noindex"; }
 
 /// `mkNoindexAnnotation e`.
 pub fn mk_noindex_annotation(e: Expr) -> Expr {

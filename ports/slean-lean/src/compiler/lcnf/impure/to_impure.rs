@@ -32,8 +32,7 @@ use std::collections::HashMap;
 type Res<T> = Result<T, Exception>;
 const IMPURE: u8 = Purity::Impure as u8;
 
-crate::static_name! {
-    OVERAP = "overap";
+names! {
     OBJ_N = "obj";
     TOBJ_N = "tobj";
     TAGGED_N = "tagged";
@@ -819,10 +818,6 @@ fn alt_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, discr: &FVarId, alt: &A
     }
 }
 
-crate::static_name! {
-    COMPILER_TO_IMPURE = "Compiler.toImpure";
-}
-
 /// `Lean.Compiler.LCNF.Decl.toImpure`: the impure declaration, saved in the impure phase.
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure",
@@ -895,7 +890,7 @@ pub fn decl_to_impure(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
 )]
 pub fn init_fn_trace() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::core::rt::trace::register_trace_classes(
-        &[("Compiler.toImpure", true)],
+        &[(name!("Compiler.toImpure"), true)],
         crate::core::rt::names::hygienic_private_name(
             &["Lean", "Compiler", "LCNF", "ToImpure"],
             &["Lean", "Compiler", "LCNF", "initFn"],
@@ -905,9 +900,7 @@ pub fn init_fn_trace() -> Result<lean_obj::Obj, lean_types::init::system::io_err
     )
 }
 
-crate::static_name! {
-    TAGGED_RETURN = "tagged_return";
-}
+names! { TAGGED_RETURN = "tagged_return"; }
 
 /// `taggedReturnAttr`'s own name, `decl_name%` of a `private` declaration.
 fn tagged_return_attr_name() -> Name {

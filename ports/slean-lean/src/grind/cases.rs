@@ -13,7 +13,6 @@ use crate::grind::meta_calls::is_prop;
 use crate::grind::meta_calls::{infer_type, whnf};
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -25,16 +24,16 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, List, Option as LOption};
 use slean_rt::containers::PersistentHashMapExt;
 
-name! {
-    AND = "And",
-    EXISTS = "Exists",
-    TRUE = "True",
-    FALSE = "False",
-    UNIT = "Unit",
-    EMPTY = "Empty",
-    GRIND_CASES = "grind.cases",
-    X = "x",
-    H = "h",
+names! {
+    AND = "And";
+    EXISTS = "Exists";
+    TRUE = "True";
+    FALSE = "False";
+    UNIT = "Unit";
+    EMPTY = "Empty";
+    GRIND_CASES = "grind.cases";
+    X = "x";
+    pub(crate) H = "h";
 }
 
 /// `isBuiltinEagerCases declName`: `And`, `Exists`, `True`, `False`, `Unit` or `Empty`.

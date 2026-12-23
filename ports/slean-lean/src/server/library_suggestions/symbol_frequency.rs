@@ -22,9 +22,7 @@ type LOption<T> = lean_types::Option<T>;
 /// `NameMap Nat`.
 type FrequencyMap = TreeMap<Name, Nat>;
 
-crate::static_name! {
-    SYMBOL_FREQUENCY = "symbolFrequency";
-}
+names! { SYMBOL_FREQUENCY = "symbolFrequency"; }
 
 lean_obj::import! {
     /// `symbolFrequencyExt`'s `exportEntriesFn` (`fun _ => #[]`, `initFn._lam_0`).

@@ -25,13 +25,13 @@ use lean_types::lean::expr::FVarId;
 use lean_types::lean_std::data::hash_set::basic::HashSet as LeanHashSet;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use rustc_hash::FxHashMap as HashMap;
+use slean_base::hash::table::FxHashMap as HashMap;
 use slean_rt::containers::hash_set::HashSetExt;
 
 type Res<T> = Result<T, Exception>;
 type FSet = LeanHashSet<FVarId>;
 
-crate::static_name! {
+names! {
     ARRAY_GET_INTERNAL = "Array.getInternal";
     ARRAY_GET_BANG_INTERNAL = "Array.get!Internal";
     ARRAY_UGET = "Array.uget";
@@ -1043,7 +1043,7 @@ pub fn explicit_rc_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pas
 )]
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::core::rt::trace::register_trace_classes(
-        &[("Compiler.explicitRc", true)],
+        &[(name!("Compiler.explicitRc"), true)],
         crate::core::rt::names::hygienic_private_name(
             &["Lean", "Compiler", "LCNF", "ExplicitRC"],
             &["Lean", "Compiler", "LCNF", "initFn"],

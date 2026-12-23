@@ -17,9 +17,9 @@ use lean_types::prelude::*;
 
 use super::super::util::get_list_lit_elems;
 
-crate::name! {
-    LIST_NIL = "List.nil",
-    LIST_CONS = "List.cons",
+names! {
+    LIST_NIL = "List.nil";
+    LIST_CONS = "List.cons";
 }
 
 crate::const_exprs! {

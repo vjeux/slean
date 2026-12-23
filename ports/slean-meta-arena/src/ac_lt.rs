@@ -3,7 +3,7 @@
 //! term (spec 027 FR66).
 
 use crate::form::MetaForm;
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_term::form::{View, ctor_weight, level_norm_lt, literal_lt, name_cmp};
 use std::rc::Rc;
 

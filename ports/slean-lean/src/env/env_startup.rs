@@ -16,7 +16,7 @@ use lean_types::init::system::io_error::Error as IoError;
 )]
 pub fn init_fn_trace_add_decl() -> Result<(), IoError> {
     crate::core::rt::trace::register_trace_classes(
-        &[("addDecl", false)],
+        &[(name!("addDecl"), false)],
         hygienic_private_name(&["Lean", "AddDecl"], &["Lean", "initFn"], 337188874, 2),
     )
     .map(drop)

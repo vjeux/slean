@@ -673,9 +673,9 @@ pub fn gcd_coeffs_prime(p: &Poly) -> Nat {
 // Cutsat/CommRing.lean: the nonlinear-polynomial probes.
 // ---------------------------------------------------------------------------------------------
 
-crate::name! {
-    NL_HMUL = "HMul.hMul",
-    NL_HPOW = "HPow.hPow",
+names! {
+    NL_HMUL = "HMul.hMul";
+    NL_HPOW = "HPow.hPow";
 }
 
 fn is_app_of_name(e: &Expr, n: &lean_types::init::prelude::Name) -> bool {
@@ -732,9 +732,7 @@ pub fn entry_poly_get_generation(g: &mut GoalM<'_>, p: Poly) -> Res<Nat> {
     poly_get_generation_go(g, &p, Nat::small(0))
 }
 
-crate::name! {
-    CLS_LIA_ASSERT_NONLINEAR = "grind.lia.assert.nonlinear",
-}
+names! { CLS_LIA_ASSERT_NONLINEAR = "grind.lia.assert.nonlinear"; }
 
 /// `Poly.normCommRing? p` (`Cutsat/CommRing.lean`): a nonlinear `p` normalized through `Int`'s
 /// commutative ring: the reified ring term, its ring polynomial, and the cutsat polynomial of its

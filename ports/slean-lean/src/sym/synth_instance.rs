@@ -20,6 +20,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::monad::{MetaM, SymM};
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 use slean_rt::containers::{HashMapExt, PersistentHashMapExt};
 
 type Res<T> = Result<T, Exception>;
@@ -131,112 +132,109 @@ pub fn builtin_insts() -> lean_types::lean_std::data::hash_map::basic::HashMap<E
     use lean_types::lean::level::{Level, LevelApi};
     let nat = || crate::lean_globals::lean::expr::NAT_MK_TYPE.get().clone();
     let int = || crate::lean_globals::lean::expr::INT_MK_TYPE.get().clone();
-    let c = |n: &str, levels: usize| {
-        let name = n.split('.').fold(Name::anonymous(), |p, s| {
-            Name::str(p, lean_obj::LString::new(s))
-        });
+    let c = |n: NameLit, levels: usize| {
         let us = (0..levels).fold(lean_types::List::nil(), |l, _| {
             lean_types::List::cons(Level::zero(), l)
         });
-        crate::data::vocab::expr::mk_const(name, us)
+        crate::data::vocab::expr::mk_const(crate::data::names::of(n), us)
     };
-    let h = |cls: &str, a: Expr, b: Expr, r: Expr| {
+    let h = |cls: NameLit, a: Expr, b: Expr, r: Expr| {
         crate::data::vocab::expr::mk_app3(c(cls, 3), a, b, r)
     };
-    let u = |cls: &str, a: Expr| crate::data::vocab::expr::mk_app(c(cls, 1), a);
+    let u = |cls: NameLit, a: Expr| crate::data::vocab::expr::mk_app(c(cls, 1), a);
     let entries: Vec<(Expr, Expr)> = vec![
         (
-            h("HAdd", nat(), nat(), nat()),
+            h(name!("HAdd"), nat(), nat(), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_H_ADD
                 .get()
                 .clone(),
         ),
         (
-            h("HSub", nat(), nat(), nat()),
+            h(name!("HSub"), nat(), nat(), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_H_SUB
                 .get()
                 .clone(),
         ),
         (
-            h("HMul", nat(), nat(), nat()),
+            h(name!("HMul"), nat(), nat(), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_H_MUL
                 .get()
                 .clone(),
         ),
         (
-            h("HDiv", nat(), nat(), nat()),
+            h(name!("HDiv"), nat(), nat(), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_H_DIV
                 .get()
                 .clone(),
         ),
         (
-            h("HMod", nat(), nat(), nat()),
+            h(name!("HMod"), nat(), nat(), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_H_MOD
                 .get()
                 .clone(),
         ),
         (
-            h("HPow", nat(), nat(), nat()),
+            h(name!("HPow"), nat(), nat(), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_H_POW
                 .get()
                 .clone(),
         ),
         (
-            u("LT", nat()),
+            u(name!("LT"), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_LT
                 .get()
                 .clone(),
         ),
         (
-            u("LE", nat()),
+            u(name!("LE"), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_LE
                 .get()
                 .clone(),
         ),
         (
-            h("HAdd", int(), int(), int()),
+            h(name!("HAdd"), int(), int(), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_H_ADD
                 .get()
                 .clone(),
         ),
         (
-            h("HSub", int(), int(), int()),
+            h(name!("HSub"), int(), int(), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_H_SUB
                 .get()
                 .clone(),
         ),
         (
-            h("HMul", int(), int(), int()),
+            h(name!("HMul"), int(), int(), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_H_MUL
                 .get()
                 .clone(),
         ),
         (
-            h("HDiv", int(), int(), int()),
+            h(name!("HDiv"), int(), int(), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_H_DIV
                 .get()
                 .clone(),
         ),
         (
-            h("HMod", int(), int(), int()),
+            h(name!("HMod"), int(), int(), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_H_MOD
                 .get()
                 .clone(),
         ),
         (
-            h("HPow", int(), nat(), int()),
+            h(name!("HPow"), int(), nat(), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_H_POW
                 .get()
                 .clone(),
         ),
         (
-            u("LT", int()),
+            u(name!("LT"), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_LT
                 .get()
                 .clone(),
         ),
         (
-            u("LE", int()),
+            u(name!("LE"), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_LE
                 .get()
                 .clone(),

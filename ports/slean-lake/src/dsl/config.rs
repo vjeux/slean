@@ -7,13 +7,14 @@
 
 use super::decl_util::package_decl_name;
 use super::package::{mk_c_app, name_ext_state_of, quote_from, quote_nat};
-use super::quote::{self, Quot, name};
+use super::quote::{self, Quot};
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as Opt;
 use lean_types::init::prelude::{Name, NameApi, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::monad::TermM;
+use slean_base::names::NameLit;
 
 lean_obj::global! {
     pub static DIR_EXT: Obj = "l_Lake_dirExt";
@@ -55,9 +56,14 @@ fn elab_expansion(m: &mut TermM<'_>, stx: Syntax, exp: Syntax, expected: Obj) ->
 }
 
 /// `mkCIdentFrom ref c` (not canonical).
-fn mk_c_ident_from(r: &Syntax, c: &str) -> Syntax {
+fn mk_c_ident_from(r: &Syntax, c: NameLit) -> Syntax {
     Syntax::from_obj(
-        slean_init::core_data::init::meta::defs::mk_c_ident_from(r, name(c), false).into_obj(),
+        slean_init::core_data::init::meta::defs::mk_c_ident_from(
+            r,
+            slean_lean::data::names::of(c),
+            false,
+        )
+        .into_obj(),
     )
 }
 
@@ -101,7 +107,7 @@ pub fn elab_name_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R
     } else {
         quote_from(&stx, pkg_name)
     };
-    let exp = mk_c_app("Lean.Name.num", vec![name_stx, quote_nat(&idx)]);
+    let exp = mk_c_app(name!("Lean.Name.num"), vec![name_stx, quote_nat(&idx)]);
     elab_expansion(m, stx, exp, expected)
 }
 
@@ -125,11 +131,14 @@ pub fn elab_dir_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<
                 s,
                 slean_init::core_data::init::prelude::source_info_from_ref(&stx, false),
             );
-            mk_app(mk_c_ident_from(&stx, "System.FilePath.mk"), vec![lit])
+            mk_app(
+                mk_c_ident_from(&stx, name!("System.FilePath.mk")),
+                vec![lit],
+            )
         }
         None => mk_app(
-            mk_c_ident_from(&stx, "id"),
-            vec![mk_c_ident_from(&stx, "Lake.DSL.dummyDir")],
+            mk_c_ident_from(&stx, name!("id")),
+            vec![mk_c_ident_from(&stx, name!("Lake.DSL.dummyDir"))],
         ),
     };
     elab_expansion(m, stx, exp, expected)
@@ -149,39 +158,12 @@ fn ext_state_or_none(ext: &Obj, env: lean_types::lean::environment::LeanEnvironm
 }
 
 /// The namespaces the hygienic parenthesis of `(none : Option String)` records.
-const CONFIG_OPEN: &[&str] = &["Lake.DSL", "Lean.Elab.Term", "Lean.Elab", "Lean"];
-
-/// `quote n` of a name: `` `n `` when its parts need no escaping, else the `Name.mkStr…` term.
-pub(crate) fn quote_name(n: Name) -> Syntax {
-    let parts: Obj = slean_init::core_data::init::meta::defs::get_escaped_name_parts_q(
-        {
-            use lean_types::ListApi;
-            lean_types::List::nil()
-        },
-        n.clone(),
-    )
-    .into_obj();
-    match parts.ctor().filter(|c| c.tag() == 1) {
-        Some(c) => {
-            let parts = lean_types::List::<LString>::cast_ref(c.field(0)).clone();
-            // `"`" ++ ".".intercalate parts`
-            use lean_types::ListApi;
-            let joined: Vec<String> = parts.iter().map(|s| s.as_str().to_string()).collect();
-            let lit = format!("`{}", joined.join("."));
-            let name_lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
-                LString::new(&lit),
-                quote::none_info(),
-            );
-            quote::mk_node(
-                &name("Lean.Parser.Term.quotedName"),
-                vec![Syntax::from_obj(name_lit.into_obj())],
-            )
-        }
-        None => {
-            Syntax::from_obj(slean_init::core_data::init::meta::defs::quote_name_mk(n).into_obj())
-        }
-    }
-}
+const CONFIG_OPEN: &[NameLit] = &[
+    name!("Lake.DSL"),
+    name!("Lean.Elab.Term"),
+    name!("Lean.Elab"),
+    name!("Lean"),
+];
 
 /// `_private.Lake.DSL.Config.0.Lake.DSL.elabGetConfig` (`@[builtin_term_elab getConfig]`):
 /// `get_config? key` as `some "value"` of the Lakefile's option `key`, `(none : Option String)`
@@ -195,7 +177,7 @@ pub(crate) fn quote_name(n: Name) -> Syntax {
 pub fn elab_get_config(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<Expr> {
     let expected = expected.into_obj();
     try_postpone_if_none_or_mvar(m, expected.clone())?;
-    if !quote::is_of_kind(&stx, &name("Lake.DSL.getConfig")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.DSL.getConfig")) {
         // `throwUnsupportedSyntax`
         use lean_types::lean::data::kv_map::{KVMap, KVMapApi};
         use lean_types::lean::exception::ExceptionApi;
@@ -222,41 +204,58 @@ pub fn elab_get_config(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R
             match found.ctor().filter(|c| c.tag() == 1) {
                 Some(v) => {
                     // `(some $(Syntax.mkStrLit val <| SourceInfo.fromRef (← getRef)))`
-                    let some = q.ident("some", &name("some"), quote::decl("Option.some"));
+                    let some = q.ident(
+                        "some",
+                        &lean_name!("some"),
+                        quote::decl(name!("Option.some")),
+                    );
                     let lit = mk_str_lit(LString::cast_ref(v.field(0)).clone(), q.info.clone());
-                    q.node(&name("Lean.Parser.Term.app"), vec![some, q.null(vec![lit])])
+                    q.node(
+                        &lean_name!("Lean.Parser.Term.app"),
+                        vec![some, q.null(vec![lit])],
+                    )
                 }
                 None => {
                     // `((none : Option String))`
                     let lparen = q.node(
-                        &name("Lean.Parser.Term.hygienicLParen"),
+                        &lean_name!("Lean.Parser.Term.hygienicLParen"),
                         vec![q.atom("("), q.hygiene_info(CONFIG_OPEN)],
                     );
-                    let none = q.ident("none", &name("none"), quote::decl("Option.none"));
+                    let none = q.ident(
+                        "none",
+                        &lean_name!("none"),
+                        quote::decl(name!("Option.none")),
+                    );
                     let option = q.ident(
                         "Option",
-                        &name("Option"),
-                        quote::decl_namespaces("Option", &["Option", "Lean.Option"]),
+                        &lean_name!("Option"),
+                        quote::decl_namespaces(
+                            name!("Option"),
+                            &[name!("Option"), name!("Lean.Option")],
+                        ),
                     );
                     let string = q.ident(
                         "String",
-                        &name("String"),
-                        quote::decl_namespaces("String", &["String", "Lean.String"]),
+                        &lean_name!("String"),
+                        quote::decl_namespaces(
+                            name!("String"),
+                            &[name!("String"), name!("Lean.String")],
+                        ),
                     );
                     let ty = q.node(
-                        &name("Lean.Parser.Term.app"),
+                        &lean_name!("Lean.Parser.Term.app"),
                         vec![option, q.null(vec![string])],
                     );
                     q.node(
-                        &name("Lean.Parser.Term.typeAscription"),
+                        &lean_name!("Lean.Parser.Term.typeAscription"),
                         vec![lparen, none, q.atom(":"), q.null(vec![ty]), q.atom(")")],
                     )
                 }
             }
         }
         None => mk_app(
-            mk_c_ident_from(&stx, "Lake.DSL.dummyGetConfig?"),
-            vec![quote_name(key_id)],
+            mk_c_ident_from(&stx, name!("Lake.DSL.dummyGetConfig?")),
+            vec![slean_init::core_data::init::meta::defs::quote_name(&key_id)],
         ),
     };
     elab_expansion(m, stx, exp, expected)

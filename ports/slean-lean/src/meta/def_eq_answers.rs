@@ -66,9 +66,7 @@ pub(super) fn numbers(st: &State) -> [Option<u64>; 2] {
     [c.def_eq_perm(), c.def_eq_trans()].map(number_of)
 }
 
-crate::static_name! {
-    N_ANSWERS = "_slean.defEqAnswers";
-}
+names! { N_ANSWERS = "_slean.defEqAnswers"; }
 
 fn number_of(cache: &Cache) -> Option<u64> {
     let NodeView::Collision { ks, .. } = cache.root().view() else {

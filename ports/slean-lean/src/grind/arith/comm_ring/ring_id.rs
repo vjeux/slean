@@ -11,7 +11,6 @@ use crate::grind::arith::insts::{
     get_is_char_inst_q, get_no_zero_div_inst_q, get_pow_identity_inst_q,
 };
 use crate::grind::handles::{Res, meta, sym, throw_error};
-use crate::name;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
@@ -32,44 +31,43 @@ use slean_rt::containers::{
     PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt,
 };
 
-name! {
-    GRIND_RING = "grind.ring",
-    NAT = "Nat",
-    OF_COMM_SEMIRING = "Lean.Grind.CommRing.OfCommSemiring.ofCommSemiring",
-    COMM_RING_TO_RING = "Lean.Grind.CommRing.toRing",
-    RING_TO_SEMIRING = "Lean.Grind.Ring.toSemiring",
-    COMM_RING_TO_COMM_SEMIRING = "Lean.Grind.CommRing.toCommSemiring",
-    COMM_RING = "Lean.Grind.CommRing",
-    RING = "Lean.Grind.Ring",
-    SEMIRING = "Lean.Grind.Semiring",
-    COMM_SEMIRING = "Lean.Grind.CommSemiring",
-    NAT_MODULE = "Lean.Grind.NatModule",
-    SEMIRING_TO_NAT_MODULE = "Lean.Grind.Semiring.toNatModule",
-    HADD = "HAdd",
-    INST_HADD = "instHAdd",
-    SEMIRING_TO_ADD = "Lean.Grind.Semiring.toAdd",
-    HMUL = "HMul",
-    INST_HMUL = "instHMul",
-    SEMIRING_TO_MUL = "Lean.Grind.Semiring.toMul",
-    HSUB = "HSub",
-    INST_HSUB = "instHSub",
-    RING_TO_SUB = "Lean.Grind.Ring.toSub",
-    NEG = "Neg",
-    RING_TO_NEG = "Lean.Grind.Ring.toNeg",
-    HPOW = "HPow",
-    SEMIRING_NPOW = "Lean.Grind.Semiring.npow",
-    NAT_CAST = "NatCast",
-    SEMIRING_NAT_CAST = "Lean.Grind.Semiring.natCast",
-    INT_CAST = "IntCast",
-    RING_INT_CAST = "Lean.Grind.Ring.intCast",
-    ADD = "Add",
-    ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel",
-    INST_IS_CHAR_P_Q = "Lean.Grind.Ring.OfSemiring.instIsCharPQOfAddRightCancel",
-    INST_NO_NAT_ZERO_DIVISORS_Q = "Lean.Grind.Ring.OfSemiring.instNoNatZeroDivisorsQOfAddRightCancel",
-    FIELD = "Lean.Grind.Field",
-    OF_SEMIRING_Q = "Lean.Grind.Ring.OfSemiring.Q",
-    COMM_SEMIRING_TO_SEMIRING = "Lean.Grind.CommSemiring.toSemiring",
-}
+names! {
+GRIND_RING = "grind.ring";
+NAT = "Nat";
+OF_COMM_SEMIRING = "Lean.Grind.CommRing.OfCommSemiring.ofCommSemiring";
+COMM_RING_TO_RING = "Lean.Grind.CommRing.toRing";
+RING_TO_SEMIRING = "Lean.Grind.Ring.toSemiring";
+COMM_RING_TO_COMM_SEMIRING = "Lean.Grind.CommRing.toCommSemiring";
+COMM_RING = "Lean.Grind.CommRing";
+RING = "Lean.Grind.Ring";
+SEMIRING = "Lean.Grind.Semiring";
+COMM_SEMIRING = "Lean.Grind.CommSemiring";
+NAT_MODULE = "Lean.Grind.NatModule";
+SEMIRING_TO_NAT_MODULE = "Lean.Grind.Semiring.toNatModule";
+HADD = "HAdd";
+INST_HADD = "instHAdd";
+SEMIRING_TO_ADD = "Lean.Grind.Semiring.toAdd";
+HMUL = "HMul";
+INST_HMUL = "instHMul";
+SEMIRING_TO_MUL = "Lean.Grind.Semiring.toMul";
+HSUB = "HSub";
+INST_HSUB = "instHSub";
+RING_TO_SUB = "Lean.Grind.Ring.toSub";
+NEG = "Neg";
+RING_TO_NEG = "Lean.Grind.Ring.toNeg";
+HPOW = "HPow";
+SEMIRING_NPOW = "Lean.Grind.Semiring.npow";
+NAT_CAST = "NatCast";
+SEMIRING_NAT_CAST = "Lean.Grind.Semiring.natCast";
+INT_CAST = "IntCast";
+RING_INT_CAST = "Lean.Grind.Ring.intCast";
+ADD = "Add";
+ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel";
+INST_IS_CHAR_P_Q = "Lean.Grind.Ring.OfSemiring.instIsCharPQOfAddRightCancel";
+INST_NO_NAT_ZERO_DIVISORS_Q = "Lean.Grind.Ring.OfSemiring.instNoNatZeroDivisorsQOfAddRightCancel";
+FIELD = "Lean.Grind.Field";
+OF_SEMIRING_Q = "Lean.Grind.Ring.OfSemiring.Q";
+COMM_SEMIRING_TO_SEMIRING = "Lean.Grind.CommSemiring.toSemiring";}
 
 fn c(n: &Name, us: &[&Level]) -> Expr {
     let l = us.iter().rev().fold(lean_types::List::nil(), |l, u| {

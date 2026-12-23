@@ -7,7 +7,6 @@
 //! are generated (by its `#[lean_export]` attributes).
 
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::arith::eval_num::eval_nat_q;
 use crate::sym::arith::types::{get_arith_state, modify_arith_state};
 use crate::sym::sym_m::{report_issue_if_verbose, share_common, with_new_mctx_depth_sym};
@@ -30,21 +29,21 @@ use slean_rt::containers::PersistentHashMapExt;
 
 type Res<T> = Result<T, Exception>;
 
-name! {
-    NAT = "Nat",
-    IS_CHAR_P = "Lean.Grind.IsCharP",
-    NAT_MODULE = "Lean.Grind.NatModule",
-    NO_NAT_ZERO_DIVISORS = "Lean.Grind.NoNatZeroDivisors",
-    COMM_RING_TO_RING = "Lean.Grind.CommRing.toRing",
-    RING_TO_SEMIRING = "Lean.Grind.Ring.toSemiring",
-    COMM_RING_TO_COMM_SEMIRING = "Lean.Grind.CommRing.toCommSemiring",
-    COMM_RING = "Lean.Grind.CommRing",
-    RING = "Lean.Grind.Ring",
-    SEMIRING = "Lean.Grind.Semiring",
-    COMM_SEMIRING = "Lean.Grind.CommSemiring",
-    FIELD = "Lean.Grind.Field",
-    OF_SEMIRING_Q = "Lean.Grind.Ring.OfSemiring.Q",
-    COMM_SEMIRING_TO_SEMIRING = "Lean.Grind.CommSemiring.toSemiring",
+names! {
+    NAT = "Nat";
+    IS_CHAR_P = "Lean.Grind.IsCharP";
+    NAT_MODULE = "Lean.Grind.NatModule";
+    NO_NAT_ZERO_DIVISORS = "Lean.Grind.NoNatZeroDivisors";
+    COMM_RING_TO_RING = "Lean.Grind.CommRing.toRing";
+    RING_TO_SEMIRING = "Lean.Grind.Ring.toSemiring";
+    COMM_RING_TO_COMM_SEMIRING = "Lean.Grind.CommRing.toCommSemiring";
+    COMM_RING = "Lean.Grind.CommRing";
+    RING = "Lean.Grind.Ring";
+    SEMIRING = "Lean.Grind.Semiring";
+    COMM_SEMIRING = "Lean.Grind.CommSemiring";
+    FIELD = "Lean.Grind.Field";
+    OF_SEMIRING_Q = "Lean.Grind.Ring.OfSemiring.Q";
+    COMM_SEMIRING_TO_SEMIRING = "Lean.Grind.CommSemiring.toSemiring";
 }
 
 /// `mkConst n [u]`.

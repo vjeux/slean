@@ -1,5 +1,5 @@
 /-!
-spec 027 FR28: a binder's and a `let`'s type get Lean's error contexts
+spec 023 FR114: a binder's and a `let`'s type get Lean's error contexts
 (`registerFailedToInferBinderTypeInfo`, `elabLetDeclAux`'s `registerLevelMVarErrorExprInfo`), so a
 universe level left unassigned is reported at the binder, as stock reports it.
 -/

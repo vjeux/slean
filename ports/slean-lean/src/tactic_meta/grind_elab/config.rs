@@ -20,9 +20,7 @@ use lean_types::lean::elab::tactic::grind::basic::ContextApi;
 use lean_types::lean::meta::tactic::grind::types::ContextApi as GrindContextApi;
 use lean_types::monad::{GrindTacticM, TacticM, TermM};
 
-crate::name! {
-    GRIND_CONFIG = "Lean.Grind.Config",
-}
+names! { GRIND_CONFIG = "Lean.Grind.Config"; }
 
 mod config_paps {
     lean_obj::import! {

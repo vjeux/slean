@@ -9,7 +9,7 @@
 //! compares types), so a term past the limit here is `deepRecursion` there, and no declaration Lean
 //! accepts is refused for its depth.
 
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_term::{BinderInfo, ExprId, ExprView, FVarId, NameId, TermsMut};
 
 /// Whether one `type_checker` that checks the terms `roots`, one after the other, nests more than `limit`
